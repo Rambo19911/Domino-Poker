@@ -12,7 +12,9 @@ import {
   eventFrame,
   gameOverFrame,
   free,
-  fivesFrames,
+  fivesEventFrame,
+  fivesFrame,
+  fivesTable,
   human,
   listFrame,
   matchOverTable,
@@ -225,10 +227,26 @@ describe("the table of the room", () => {
     expect(run(frame(stateFrame())).room).toBeNull();
   });
 
-  it("drops a table of All Fives, which it can not draw, and keeps what it held", () => {
-    for (const held of [seated(), from(seated(), frame(stateFrame()))]) {
-      for (const message of fivesFrames()) expect(from(held, frame(message))).toBe(held);
-    }
+  it("holds a table of All Fives as it holds Classic's, with the passes of a move on any arm", () => {
+    const first = from(seated(), frame(fivesFrame()), { type: "pick", tile: { side1: 1, side2: 5 } });
+    expect(first.room?.table?.view).toEqual(fivesTable());
+    expect(from(first, frame(fivesFrame())).room?.picked).toEqual({ side1: 1, side2: 5 });
+    const moved = from(
+      first,
+      frame(
+        fivesEventFrame(
+          [
+            { type: "PLAYED", seat: 0, tile: { side1: 1, side2: 5 }, end: "up", source: "player", sum: 6, points: 0 },
+            { type: "PASSED", seat: 1 }
+          ],
+          fivesTable({ turnId: 7 }, { turn: 2 }),
+          0,
+          30_000
+        )
+      )
+    );
+    expect(moved.room?.table?.passes).toEqual({ seats: [1], from: 30_000 });
+    expect(moved.room?.picked).toBeNull();
   });
 
   it("shows each pass of a move in turn, from when the server sent it", () => {

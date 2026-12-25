@@ -1,24 +1,25 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { legalPlays, type End, type Tile } from "@domino-poker/core/classic";
-import { tileEquals } from "@domino-poker/core";
+import type { fives, Rules, Tile } from "@domino-poker/core/classic";
 
 import { clockOf, playOf, reactionSeats } from "../../../lib/classic/players";
 import type { ClassicLive } from "../../../lib/classic/rooms/classicLive";
-import { knownAt, resultShown, roomPayout, roomPlaces, roomScene, type RoomPayout, type SeatWords } from "../../../lib/classic/rooms/roomScene";
+import { knownAt, resultShown, roomPayout, roomPlaces, roomScene, seatsOnly, tapInRoom, type RoomPayout, type SeatWords } from "../../../lib/classic/rooms/roomScene";
 import { ownerLoadout, roomScreen, type AfterResult, type LeaveKind, type RoomScreen, type SeatSlot } from "../../../lib/classic/rooms/roomScreen";
 import type { HeldRoom } from "../../../lib/classic/rooms/roomsState";
 import { landedScene, namesOf, type TableScene } from "../../../lib/classic/scene";
-import { tapOutcome } from "../../../lib/classic/tap";
-import type { TablePlaces } from "../../../lib/classic/tableLayout";
+import { DESKTOP, FIVES_DESKTOP, type TablePlaces } from "../../../lib/classic/tableLayout";
 import type { SeatNames } from "../../../lib/classic/tableWords";
 import type { ClassicTexts } from "../../../lib/classic/texts";
 import type { TutorialPlayer } from "../../../lib/classic/tutorial/experience";
 import { useTutorial, type TableTutorial } from "../../../lib/classic/tutorial/useTutorial";
+import { FIVES_TABLE_EMBLEM_SRC, type FivesScene } from "../../../lib/fives/scene";
+import { fivesTexts } from "../../../lib/fives/texts";
+import { reachedWords } from "../../../lib/fives/words";
 import type { AppStrings, Locale } from "../../../lib/i18n";
 import type { LinkState } from "../../../lib/live/sharedConnection";
-import { CLASSIC_BUBBLES, classicPhoneBubbles } from "../../../lib/reactions/bubblePlaces";
+import { CLASSIC_BUBBLES, classicPhoneBubbles, fivesPhoneBubbles, type BubblePlaces } from "../../../lib/reactions/bubblePlaces";
 import { classicPhoneButton, DESKTOP_BUTTON } from "../../../lib/reactions/buttonPlaces";
 import { classicPhoneGifts, DESKTOP_GIFTS } from "../../../lib/reactions/giftPlaces";
 import { formatNumber } from "../../../lib/text/format";
@@ -27,7 +28,7 @@ import { classicMoment, type TableMoment } from "../../../lib/audio/tableMoment"
 import { useCountdownSound, useCueSounds } from "../../../lib/audio/useTableSounds";
 import { classicPlay } from "../../../lib/slam/tablePlay";
 import { classicLightning } from "../../../lib/slam/strike";
-import { useLanding } from "../../../lib/slam/useLanding";
+import { TileDown, useLanding } from "../../../lib/slam/useLanding";
 import { EmblemPicture } from "../../../lib/store/EmblemPicture";
 import { tableEmblem, type TableEmblem } from "../../../lib/store/tableEmblem";
 import { useVictory, winnerFirst } from "../../../lib/victory/useVictory";
@@ -50,13 +51,25 @@ import { Presence } from "../../usePresence";
 import { box, Profile } from "../ClassicSeats";
 import { CLASSIC_EMBLEM_SRC, Standings, TableContent, TableShell, useTablePlaces, winnerLine } from "../ClassicTable";
 
-/** Where the chat sits on the computer's stage: in the side panel's column, under the panel during a match and `gap` below it, the whole column before one. */
-const CHAT_DOCK = { x: 1360, w: 500, bottom: 1040, underPanel: 640, gap: 20, alone: 128 };
+/** Where the chat sits on the computer's stage: in the side panel's column, during a match `gap` below the panel (from its game's `chatTop`), the whole column before one. */
+const CHAT_DOCK = { x: 1360, w: 500, bottom: 1040, gap: 20, alone: 128 };
+
+/**
+ * What a room's table has of its game's own: its places on a computer, the mark under its tiles, where a phone
+ * shows the players' reactions, and where a computer's chat begins during a match. All Fives' panel is the
+ * higher one: over the rounds so far it lists up to five plays that scored, and two rounds still fit under them.
+ */
+const TABLES: Readonly<Record<Rules, { readonly desktop: TablePlaces; readonly mark: string; readonly phoneBubbles: (at: TablePlaces) => BubblePlaces; readonly chatTop: number }>> = {
+  classic: { desktop: DESKTOP, mark: CLASSIC_EMBLEM_SRC, phoneBubbles: classicPhoneBubbles, chatTop: 640 },
+  fives: { desktop: FIVES_DESKTOP, mark: FIVES_TABLE_EMBLEM_SRC, phoneBubbles: fivesPhoneBubbles, chatTop: 800 }
+};
+
+const rulesOf = ({ view }: HeldRoom): Rules => view.rules ?? "classic";
 
 /**
  * A room's table in every state (design 05, "Saskarne"): the seats before a
  * match, with what the player may do at each, and the room's moments in the
- * middle; the match itself on the Classic table; its result with the owner's
+ * middle; the match itself on the table of its game; its result with the owner's
  * choice; the table's chat. What to draw is `roomScreen`'s and `roomScene`'s;
  * this draws it and sends what the player does.
  */
@@ -94,7 +107,8 @@ export function ClassicRoomTable({
   /** The dialogs over it: inside the table's shell, whose colours they wear. */
   readonly children?: ReactNode;
 }) {
-  const { viewport, at } = useTablePlaces();
+  const rules = rulesOf(room);
+  const { viewport, at } = useTablePlaces(TABLES[rules].desktop);
   const [leaving, setLeaving] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [draft, setDraft] = useState("");
@@ -103,17 +117,18 @@ export function ClassicRoomTable({
   // The passes come with the tile, and between two ticks of the page's clock the table does not show them yet.
   const known = sceneOf(room, screen, room.table === null ? now : knownAt(room.table, now), words);
   const moment = momentOf(room, known, screen, now);
-  const victory = useVictory(moment, room.view.seats.map((seat) => ("loadout" in seat ? seat.loadout?.victory : undefined)), useCueSounds(audio));
+  const victory = useVictory(moment, room.view.seats.map((seat) => ("loadout" in seat ? seat.loadout?.victory : undefined)), useCueSounds(audio, moment));
   const landing = useLanding(moment, known && winnerFirst(classicPlay(known)), victory.onCue, known === null ? undefined : classicLightning(known));
   const scene = played && landedScene(played, landing);
   const phone = viewport.phone;
   // The first game's hints: for the match while it is the room's stage, until its result is shown.
-  const tutorial = useTutorial(matchInPlay(scene, room, now), player);
+  const tutorial = useTutorial(matchInPlay(scene, room, now), player, rules);
   useCountdownSound(moment, audio);
   useLeaveWarning(room.you !== null);
 
   const reactions = useMemo(() => live.reactions(room.view.id), [live, room.view.id]);
-  const turnClock = clockOf(room, played);
+  const seated = played && seatsOnly(played);
+  const turnClock = clockOf(room, seated);
 
   const leaveNow = () => {
     setLeaving(false);
@@ -127,12 +142,12 @@ export function ClassicRoomTable({
   const chat = <RoomChat room={room} link={link} live={live} guest={guest} t={t} labels={labels} problem={chatProblem} draft={draft} onDraft={setDraft} />;
 
   return (
-    <TableReactions labels={labels} room={room.view.id} on={room.view.state === "PLAYING"} seats={reactionSeats(room, played)} line={reactions} clock={turnClock}>
-      <PlayerWindows labels={labels} playClick={() => audio.play("uiClick")} table={{ play: playOf(room, played, now), clock: turnClock }}>
+    <TableReactions labels={labels} room={room.view.id} on={room.view.state === "PLAYING"} seats={reactionSeats(room, seated)} line={reactions} clock={turnClock}>
+      <PlayerWindows labels={labels} playClick={() => audio.play("uiClick")} table={{ play: playOf(room, seated, now), clock: turnClock }}>
         <TableShell
           viewport={viewport}
           at={at}
-          label={t("tableLabel")}
+          label={tableLabel(rules, t, locale)}
           room="mp"
           exitLabel={exitWords(screen, room, t)}
           onExit={askToLeave}
@@ -158,15 +173,15 @@ export function ClassicRoomTable({
           {scene === null ? (
             <SeatsStage room={room} screen={screen} at={at} phone={phone} t={t} live={live} />
           ) : (
-            <MatchStage room={room} scene={scene} at={at} phone={phone} t={t} locale={locale} live={live} tutorial={tutorial} />
+            <TileDown value={landing.down}>
+              <MatchStage room={room} scene={scene} at={at} phone={phone} t={t} locale={locale} live={live} tutorial={tutorial} />
+            </TileDown>
           )}
-          <GiftIcons places={phone ? classicPhoneGifts(at) : DESKTOP_GIFTS} />
-          <ReactionBubbles places={phone ? classicPhoneBubbles(at) : CLASSIC_BUBBLES} />
-          <ReactionButton place={phone ? classicPhoneButton(at) : DESKTOP_BUTTON} />
+          <ReactionsOnTable at={at} phone={phone} rules={rules} />
           {phone ? (
             <ChatToggle at={at} open={chatOpen} t={t} onToggle={() => setChatOpen(!chatOpen)} />
           ) : (
-            <div className="classicChatDock" style={box(chatDock(scene !== null))}>
+            <div className="classicChatDock" style={box(chatDock(scene === null ? CHAT_DOCK.alone : TABLES[rules].chatTop))}>
               {chat}
             </div>
           )}
@@ -176,11 +191,24 @@ export function ClassicRoomTable({
   );
 }
 
+/** What the players say to each other without words, each at its place on the table. */
+function ReactionsOnTable({ at, phone, rules }: { readonly at: TablePlaces; readonly phone: boolean; readonly rules: Rules }) {
+  return (
+    <>
+      <GiftIcons places={phone ? classicPhoneGifts(at) : DESKTOP_GIFTS} />
+      <ReactionBubbles places={phone ? TABLES[rules].phoneBubbles(at) : CLASSIC_BUBBLES} />
+      <ReactionButton place={phone ? classicPhoneButton(at) : DESKTOP_BUTTON} />
+    </>
+  );
+}
+
+const tableLabel = (rules: Rules, t: ClassicTexts, locale: Locale): string => (rules === "fives" ? fivesTexts(locale)("tableLabel") : t("tableLabel"));
+
 /** The emblem of the room's owner, before the match and in it. */
-const roomEmblem = ({ view }: HeldRoom): TableEmblem => tableEmblem(CLASSIC_EMBLEM_SRC, ownerLoadout(view));
+const roomEmblem = (room: HeldRoom): TableEmblem => tableEmblem(TABLES[rulesOf(room)].mark, ownerLoadout(room.view));
 
 /** The match on the table, while it is the room's stage. */
-function sceneOf(room: HeldRoom, screen: RoomScreen, now: number, words: SeatWords): TableScene | null {
+function sceneOf(room: HeldRoom, screen: RoomScreen, now: number, words: SeatWords): TableScene | FivesScene | null {
   return screen.stage === "match" && room.table !== null ? roomScene(room, room.table, now, words) : null;
 }
 
@@ -198,29 +226,26 @@ function exitWords(screen: RoomScreen, room: HeldRoom, t: ClassicTexts): string 
 /** A tile tapped in the hand: it goes down when it fits one way only; it is picked when the player must choose its end. */
 function tapTile(room: HeldRoom, live: ClassicLive, tile: Tile): void {
   const phase = room.table?.view.phase;
-  if (phase?.kind !== "playing" || phase.hand === undefined) return;
-  const outcome = tapOutcome(
-    legalPlays(phase.hand, phase.line).filter((play) => tileEquals(play.tile, tile)),
-    phase.line
-  );
+  if (phase?.kind !== "playing") return;
+  const outcome = tapInRoom(phase, tile);
   if (outcome.kind === "play") live.play(room.view.id, outcome.play.tile, outcome.play.end);
   else if (outcome.kind === "choose") live.local({ type: "pick", tile });
 }
 
 /** The end chosen for the tile picked. */
-function playAtEnd(room: HeldRoom, live: ClassicLive, side: End): void {
+function playAtEnd(room: HeldRoom, live: ClassicLive, side: fives.Arm): void {
   if (room.picked !== null) live.play(room.view.id, room.picked, side);
 }
 
 /** What the table's sounds follow; `null` while the room's match is on but has not come yet. A player is at the table before the match starts, so who finds one there joins it half-way. */
-function momentOf(room: HeldRoom, scene: TableScene | null, screen: RoomScreen, now: number): TableMoment | null {
+function momentOf(room: HeldRoom, scene: TableScene | FivesScene | null, screen: RoomScreen, now: number): TableMoment | null {
   const { state } = room.view;
   if (scene === null && (state === "PLAYING" || state === "RESULT")) return null;
   return classicMoment(scene, { result: resultShown(room, now), countdown: screen.countdown, fromStart: false });
 }
 
 /** The match while it is played: none before it, and none once its result is on the screen. */
-function matchInPlay(scene: TableScene | null, room: HeldRoom, now: number): TableScene | null {
+function matchInPlay<Scene>(scene: Scene | null, room: HeldRoom, now: number): Scene | null {
   return resultShown(room, now) ? null : scene;
 }
 
@@ -236,7 +261,7 @@ function MatchStage({
   tutorial
 }: {
   readonly room: HeldRoom;
-  readonly scene: TableScene;
+  readonly scene: TableScene | FivesScene;
   readonly at: TablePlaces;
   readonly phone: boolean;
   readonly t: ClassicTexts;
@@ -253,7 +278,7 @@ function MatchStage({
       ) : null}
       <TableContent
         scene={scene}
-        at={aboveChat(at, phone)}
+        at={aboveChat(at, phone, rulesOf(room))}
         t={t}
         locale={locale}
         phone={phone}
@@ -337,14 +362,13 @@ function ChatToggle({ at, open, t, onToggle }: { readonly at: TablePlaces; reado
   );
 }
 
-function chatDock(match: boolean) {
-  const y = match ? CHAT_DOCK.underPanel : CHAT_DOCK.alone;
+function chatDock(y: number) {
   return { x: CHAT_DOCK.x, y, w: CHAT_DOCK.w, h: CHAT_DOCK.bottom - y };
 }
 
 /** A match's places in a room: on a computer the side panel ends above the chat under it, however many rounds it lists. */
-function aboveChat(at: TablePlaces, phone: boolean): TablePlaces {
-  return phone ? at : { ...at, panel: { ...at.panel, bottom: CHAT_DOCK.underPanel - CHAT_DOCK.gap } };
+function aboveChat(at: TablePlaces, phone: boolean, rules: Rules): TablePlaces {
+  return phone ? at : { ...at, panel: { ...at.panel, bottom: TABLES[rules].chatTop - CHAT_DOCK.gap } };
 }
 
 /** The table before a match: each seat with what it offers, and the room's moment in the middle. */
@@ -604,7 +628,7 @@ function ResultDialog({
   onLeave
 }: {
   readonly room: HeldRoom;
-  readonly scene: TableScene;
+  readonly scene: TableScene | FivesScene;
   readonly screen: RoomScreen;
   readonly balance: number | null;
   readonly t: ClassicTexts;
@@ -616,10 +640,14 @@ function ResultDialog({
   const payout = roomPayout(room);
   const who: SeatNames = { names: namesOf(scene), self: scene.self };
   const after = screen.after ?? RESULT_OVER;
+  const winner = standings[0];
   return (
     <Dialog ariaLabelledBy="classic-result-title" className="alertDialog summaryDialog classicResult">
       <h2 id="classic-result-title">{t("resultTitle")}</h2>
-      <div className="winnerBanner">{winnerLine(standings, who, t)}</div>
+      <div className="winnerBanner">
+        {winnerLine(standings, who, t)}
+        {rulesOf(room) === "fives" && winner !== undefined ? <span className="fivesReached">{reachedWords(winner.seat, scene.target, locale, who)}</span> : null}
+      </div>
       <Standings standings={standings} who={who} paid={(seat) => <PaidCoins coins={payout?.coins[seat] ?? 0} t={t} locale={locale} />} />
       <ResultMoney fee={room.view.entryFee} payout={payout} balance={balance} t={t} />
       {screen.owner ? (

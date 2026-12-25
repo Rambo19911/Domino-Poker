@@ -690,6 +690,19 @@ button.classicLobbySeat:disabled {
   font-size: 18px;
 }
 
+/* Why a line did not go lies over the end of the lines while it fades: in the place of a line it
+   would keep them short after it is gone. Without motion it does not fade, and has its own place. */
+@media (prefers-reduced-motion: no-preference) {
+  .classicChatDock .mpChatError {
+    position: absolute;
+    right: 20px;
+    bottom: 88px;
+    left: 20px;
+    background: linear-gradient(rgb(var(--danger-soft-rgb) / 0.14) 0 0), rgb(var(--overlay-rgb));
+    pointer-events: none;
+  }
+}
+
 .classicChatToggle.glass {
   position: absolute;
   display: grid;

@@ -76,10 +76,12 @@ export type ClassicShown<Table> =
  * address (`#classic`, `#fives`) is a match against bots from its setup to its table:
  * the setup over the lobby until the player confirms it and its table can be
  * shown, the table from then on. A seat at a room's table holds the player
- * at the rooms whatever the address says.
+ * at the rooms whatever the address says; they are the rooms of the seat's game
+ * (`seat`) unless the address names a game's rooms.
  */
-export function classicShown<Table>(link: ClassicLink | null, confirmed: ConfirmedMatch<Table> | null, seated: boolean): ClassicShown<Table> {
-  if (seated || link?.kind === "rooms") return { kind: "rooms", rules: link?.rules ?? "classic" };
+export function classicShown<Table>(link: ClassicLink | null, confirmed: ConfirmedMatch<Table> | null, seat: Rules | null): ClassicShown<Table> {
+  if (link?.kind === "rooms") return { kind: "rooms", rules: link.rules };
+  if (seat !== null) return { kind: "rooms", rules: seat };
   if (link === null) return { kind: "none" };
   const { rules } = link;
   if (confirmed === null || confirmed.table === null) return { kind: "setup", rules, busy: confirmed !== null };
@@ -97,8 +99,8 @@ export interface ClassicStack<Table> {
   readonly lobby: LobbyClassic | null;
   /** What Classic shows in place of the lobby, or over it. */
   readonly shown: ClassicShown<Table>;
-  /** The rooms' screen heard from the server whether the player holds a seat. */
-  readonly onSeated: (seated: boolean) => void;
+  /** The rooms' screen heard from the server whether the player holds a seat, and in which game. */
+  readonly onSeated: (seated: boolean, rules?: Rules) => void;
   /** The points a match of each game against bots is played to. */
   readonly targets: Targets;
   /** Leaves a screen of either game, or its setup, for the lobby, with the coin on that game. */
@@ -122,7 +124,7 @@ export function useClassicStack<Table>(loadTable: () => Promise<Table>, getToken
   const [confirmed, setConfirmed] = useState<ConfirmedMatch<Table> | null>(null);
   // A match belongs to one visit of its address: leaving the address (the system's Back too) leaves the match.
   if (confirmed !== null && !isAtMatch(link.link, confirmed)) setConfirmed(null);
-  const shown = classicShown(link.link, confirmed, seat.hold !== "none");
+  const shown = classicShown(link.link, confirmed, seat.held);
   const exit = () => {
     seat.release();
     link.close();

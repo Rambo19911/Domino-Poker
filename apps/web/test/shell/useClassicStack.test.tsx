@@ -25,24 +25,30 @@ const OTHER = { id: "6a1c0f5e-0d0b-4a53-9a55-0a4c86f1b003", seed: "6a1c0f5e-0d0b
 
 describe("classicShown: what Classic shows beside the lobby's own face", () => {
   it("shows nothing at the lobby's own address, whatever was confirmed before it was left", () => {
-    expect(classicShown<Table>(null, null, false)).toEqual({ kind: "none" });
-    expect(classicShown(null, { rules: "classic", level: "hard", table: TABLE, dealt: null }, false)).toEqual({ kind: "none" });
+    expect(classicShown<Table>(null, null, null)).toEqual({ kind: "none" });
+    expect(classicShown(null, { rules: "classic", level: "hard", table: TABLE, dealt: null }, null)).toEqual({ kind: "none" });
   });
 
   it("shows the setup at the bots' address until a match is confirmed: waiting for the choice, then for the table's code", () => {
-    expect(classicShown<Table>(BOTS, null, false)).toEqual({ kind: "setup", rules: "classic", busy: false });
-    expect(classicShown<Table>(BOTS, { rules: "classic", level: "hard", table: null, dealt: null }, false)).toEqual({ kind: "setup", rules: "classic", busy: true });
+    expect(classicShown<Table>(BOTS, null, null)).toEqual({ kind: "setup", rules: "classic", busy: false });
+    expect(classicShown<Table>(BOTS, { rules: "classic", level: "hard", table: null, dealt: null }, null)).toEqual({ kind: "setup", rules: "classic", busy: true });
   });
 
   it("shows the table of the confirmed match once its code has come, with the server's deals or the address's seed", () => {
-    expect(classicShown(BOTS, { rules: "classic", level: "easy", table: TABLE, dealt: DEALT }, false)).toEqual({ kind: "bots", rules: "classic", seed: null, level: "easy", table: TABLE, dealt: DEALT });
-    expect(classicShown({ kind: "bots", rules: "fives", seed: "s 1" }, { rules: "fives", level: "hard", table: TABLE, dealt: null }, false)).toEqual({ kind: "bots", rules: "fives", seed: "s 1", level: "hard", table: TABLE, dealt: null });
+    expect(classicShown(BOTS, { rules: "classic", level: "easy", table: TABLE, dealt: DEALT }, null)).toEqual({ kind: "bots", rules: "classic", seed: null, level: "easy", table: TABLE, dealt: DEALT });
+    expect(classicShown({ kind: "bots", rules: "fives", seed: "s 1" }, { rules: "fives", level: "hard", table: TABLE, dealt: null }, null)).toEqual({ kind: "bots", rules: "fives", seed: "s 1", level: "hard", table: TABLE, dealt: null });
   });
 
   it("shows the rooms at their address, and at any address while a seat holds the player", () => {
-    expect(classicShown<Table>(ROOMS, null, false)).toEqual({ kind: "rooms", rules: "classic" });
-    expect(classicShown<Table>(null, null, true)).toEqual({ kind: "rooms", rules: "classic" });
-    expect(classicShown(BOTS, { rules: "classic", level: "hard", table: TABLE, dealt: null }, true)).toEqual({ kind: "rooms", rules: "classic" });
+    expect(classicShown<Table>(ROOMS, null, null)).toEqual({ kind: "rooms", rules: "classic" });
+    expect(classicShown<Table>(null, null, "classic")).toEqual({ kind: "rooms", rules: "classic" });
+    expect(classicShown(BOTS, { rules: "classic", level: "hard", table: TABLE, dealt: null }, "classic")).toEqual({ kind: "rooms", rules: "classic" });
+  });
+
+  it("shows the rooms of the seat's game, unless the address names a game's rooms", () => {
+    expect(classicShown<Table>(null, null, "fives")).toEqual({ kind: "rooms", rules: "fives" });
+    expect(classicShown<Table>(BOTS, null, "fives")).toEqual({ kind: "rooms", rules: "fives" });
+    expect(classicShown<Table>(ROOMS, null, "fives")).toEqual({ kind: "rooms", rules: "classic" });
   });
 });
 
@@ -173,6 +179,27 @@ describe("useClassicStack: All Fives beside Classic Domino", () => {
     address("#fives");
     expect(result.current.shown).toEqual({ kind: "setup", rules: "fives", busy: false });
     expect(result.current.lobby?.setup?.rules).toBe("fives");
+  });
+});
+
+describe("useClassicStack: a seat at a room's table", () => {
+  const visit = () => mount(loader().load).result;
+
+  it("brings the player back to the rooms of the seat's game on the device's next visit, until the server knows of no seat", () => {
+    const first = visit();
+    act(() => first.current.onSeated(true, "fives"));
+    expect(first.current.shown).toEqual({ kind: "rooms", rules: "fives" });
+    cleanup();
+    const { current } = visit();
+    expect(current.shown).toEqual({ kind: "rooms", rules: "fives" });
+    act(() => current.onSeated(false));
+    cleanup();
+    expect(visit().current.shown).toEqual({ kind: "none" });
+  });
+
+  it("takes a seat that was kept without its game for Classic's", () => {
+    window.localStorage.setItem("domino-poker-classic-seat", "1");
+    expect(visit().current.shown).toEqual({ kind: "rooms", rules: "classic" });
   });
 });
 

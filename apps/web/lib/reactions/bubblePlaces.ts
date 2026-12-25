@@ -41,3 +41,10 @@ export function classicPhoneBubbles({ seats, me, k }: TablePlaces): BubblePlaces
   // The player's own is beside the button that sent it.
   return { size: 64 * k, at: { 0: { x: me.x - 126 * k, y: me.y + 60 * k }, 1: over(1), 2: over(2), 3: over(3) } };
 }
+
+/** The same table for All Fives, where the sum of the open ends stands beside the button: the player's own is on the other side of the avatar, under the tiles that lie open there at a round's end. */
+export function fivesPhoneBubbles(places: TablePlaces): BubblePlaces {
+  const { size, at } = classicPhoneBubbles(places);
+  const { me, k } = places;
+  return { size, at: { ...at, 0: { x: me.x + me.w + 6 * k, y: at[0].y } } };
+}

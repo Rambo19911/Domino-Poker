@@ -5,8 +5,8 @@ import { classic } from "@domino-poker/shared";
 import { stillHeld } from "../../slam/strike";
 
 /**
- * What this client holds of Classic Domino's open rooms (design 05): the room
- * list, the one room on the screen with its table and chat, and the requests
+ * What this client holds of the open rooms of Classic Domino and All Fives
+ * (design 05): the room list, the one room on the screen with its table and chat, and the requests
  * it waits on. One pure reducer over the checked `CLASSIC_*` frames of the
  * socket and the player's own actions, as the cup's `reduceTables`; the
  * screens and the timers only read it.
@@ -25,7 +25,8 @@ import { stillHeld } from "../../slam/strike";
  */
 
 export type RoomView = classic.ClassicRoomView;
-export type TableView = classic.ClassicTableView;
+/** A room's match as the server sends it: Classic's with its line, or All Fives' with the tiles in the order they were played. */
+export type TableView = classic.ClassicTableView | classic.FivesTableView;
 export type ChatLine = classic.ClassicChatLine;
 
 export interface HeldTable {
@@ -34,7 +35,7 @@ export interface HeldTable {
   readonly offset: number;
   /** The seats that passed after the latest move, shown one after another from `from` (server clock). */
   readonly passes: { readonly seats: readonly Seat[]; readonly from: number };
-  /** The end the line's latest tile went to; `null` when the client did not see it go down. */
+  /** The end the line's latest tile went to; `null` when the client did not see it go down, and in All Fives, where the latest tile is the last one laid. */
   readonly lastEnd: End | null;
   /** When the match was seen to end (server clock); `null` while it is played. */
   readonly endedAt: number | null;
@@ -182,7 +183,7 @@ function onFrame(state: RoomsState, message: classic.ClassicServerMessage, now: 
     case "CLASSIC_CHAT":
       return inRoom(state, message.roomId, (room) => ({ ...room, chat: merged(room.chat, message.messages) }));
     default:
-      return isClassicTable(message) ? inRoom(state, message.roomId, (room) => onTable(room, message, now)) : state;
+      return inRoom(state, message.roomId, (room) => onTable(room, message, now));
   }
 }
 
@@ -253,11 +254,12 @@ function roomAfterError(room: HeldRoom | null, code: classic.ClassicErrorCode, r
   return MOVE_REFUSALS.has(code) ? { ...room, moving: null, picked: null } : room;
 }
 
-type AnyTableFrame = Extract<classic.ClassicServerMessage, { type: "CLASSIC_STATE" | "CLASSIC_EVENT" }>;
-type TableFrame = Extract<AnyTableFrame, { table: TableView }>;
+type TableFrame = Extract<classic.ClassicServerMessage, { type: "CLASSIC_STATE" | "CLASSIC_EVENT" }>;
+type LineFrame = Extract<TableFrame, { table: classic.ClassicTableView }>;
+type TableEvent = classic.ClassicTableEvent | classic.FivesTableEvent;
 
-/** The screen draws Classic's line only: a table of All Fives is dropped, not shown as something it is not. */
-const isClassicTable = (message: AnyTableFrame): message is TableFrame => message.table.rules !== "fives";
+/** Whether the frame is of a Classic table, whose tiles lie in one line. */
+const hasLine = (message: TableFrame): message is LineFrame => message.table.rules !== "fives";
 
 function onTable(room: HeldRoom, message: TableFrame, now: number): HeldRoom {
   const before = sameMatch(room.table, message.table.matchId);
@@ -285,7 +287,7 @@ function tableAfter(before: HeldTable | null, message: TableFrame, now: number):
     you,
     offset: serverNow - now,
     passes: passesAfter(before, events, serverNow),
-    lastEnd: lastEndAfter(before, events, view),
+    lastEnd: hasLine(message) ? lastEndAfter(before, message) : null,
     endedAt: endedAtAfter(before, view, serverNow),
     revealed: revealedAfter(before, view)
   };
@@ -297,7 +299,7 @@ function revealedAfter(before: HeldTable | null, { phase, round }: TableView): r
 }
 
 /** A frame with no events keeps the passes being shown; a move starts them anew. */
-function passesAfter(before: HeldTable | null, events: readonly classic.ClassicTableEvent[], serverNow: number): HeldTable["passes"] {
+function passesAfter(before: HeldTable | null, events: readonly TableEvent[], serverNow: number): HeldTable["passes"] {
   return events.length === 0 && before !== null ? before.passes : { seats: passesOf(events), from: serverNow };
 }
 
@@ -305,17 +307,20 @@ function endedAtAfter(before: HeldTable | null, view: TableView, serverNow: numb
   return view.phase.kind !== "matchOver" ? null : (before?.endedAt ?? serverNow);
 }
 
-function passesOf(events: readonly classic.ClassicTableEvent[]): Seat[] {
+function passesOf(events: readonly TableEvent[]): Seat[] {
   return events.flatMap((event) => (event.type === "PASSED" ? [event.seat] : []));
 }
 
 /** How many tiles lie on the table: the round's line while it is played, and as it was left once it is over. */
-function tilesOn(view: TableView): number {
-  return (view.phase.kind === "playing" ? view.phase.line : view.phase.result.line).tiles.length;
+function tilesOn({ phase }: TableView): number {
+  const table = phase.kind === "playing" ? phase : phase.result;
+  return "laid" in table ? table.laid.length : table.line.tiles.length;
 }
 
 /** The end of the tile just played; with none played, the one held while the same line lies there. */
-function lastEndAfter(before: HeldTable | null, events: readonly classic.ClassicTableEvent[], view: TableView): End | null {
+function lastEndAfter(before: HeldTable | null, message: LineFrame): End | null {
+  const { table: view } = message;
+  const events = message.type === "CLASSIC_EVENT" ? message.events : [];
   const played = events.flatMap((event) => (event.type === "PLAYED" ? [event.end] : [])).at(-1);
   if (played !== undefined) {
     return played;

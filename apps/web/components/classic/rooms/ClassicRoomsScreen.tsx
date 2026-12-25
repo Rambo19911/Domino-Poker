@@ -58,14 +58,15 @@ export function ClassicRoomsScreen({
   readonly locale: Locale;
   readonly audio: AudioSettings;
   readonly onExit: () => void;
-  /** Told whether the server seats the player, each time it says so (see `seatHold`). */
-  readonly onSeated?: (seated: boolean) => void;
+  /** Told whether the server seats the player, and in a room of which game, each time it says so (see `seatHold`). */
+  readonly onSeated?: (seated: boolean, rules: Rules) => void;
 }) {
   const rooms = useClassicRooms({ enabled: true, identity: account.identity });
   const seated = rooms === null ? null : seatKnown(rooms.snapshot.state);
+  const seatRules = rooms?.snapshot.state.room?.view.rules ?? "classic";
   useEffect(() => {
-    if (seated !== null) onSeated?.(seated);
-  }, [seated, onSeated]);
+    if (seated !== null) onSeated?.(seated, seatRules);
+  }, [seated, seatRules, onSeated]);
   if (rooms === null) return null;
   return <RoomsScreen game={game} rooms={rooms} account={account} labels={labels} locale={locale} audio={audio} onExit={onExit} />;
 }

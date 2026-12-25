@@ -3,13 +3,25 @@ import { describe, expect, it } from "vitest";
 
 import { EMPTY_ROOMS, reduceRooms, type HeldRoom, type RoomsAction } from "../../../lib/classic/rooms/roomsState";
 import { resultShown, roomPayout, roomPlaces, roomScene as sceneOf, seatLooks } from "../../../lib/classic/rooms/roomScene";
-import { bot, eventFrame, human, matchOverTable, outResult, playingTable, roomFrame, roundOverTable, stateFrame } from "./frames";
+import type { TableScene } from "../../../lib/classic/scene";
+import { isFives, type FivesScene } from "../../../lib/fives/scene";
+import { bot, eventFrame, fivesEventFrame, fivesFrame, fivesMatchOver, fivesOut, fivesRoundOver, fivesTable, human, matchOverTable, outResult, playingTable, roomFrame, roundOverTable, stateFrame } from "./frames";
 
 type Frame = Extract<RoomsAction, { type: "frame" }>["message"];
 const WORDS = { bot: "AI" };
 const PASS = CLASSIC_CONFIG.passPauseMs;
 
-const roomScene = (room: HeldRoom, now: number, words: { bot: string }) => sceneOf(room, room.table!, now, words);
+function roomScene(room: HeldRoom, now: number, words: { bot: string }): TableScene {
+  const scene = sceneOf(room, room.table!, now, words);
+  if (isFives(scene)) throw new Error("not a Classic table");
+  return scene;
+}
+
+function fivesScene(room: HeldRoom, now = 10_000): FivesScene {
+  const scene = sceneOf(room, room.table!, now, WORDS);
+  if (!isFives(scene)) throw new Error("not a table of All Fives");
+  return scene;
+}
 
 const seats = [human("Anna", { avatar: "avatar-03" }), human("Ben"), bot, { kind: "leaverBot" } as const] as const;
 
@@ -176,6 +188,8 @@ describe("passes and the round's result", () => {
     const played = (end: "left" | "right") => roomScene(held(0, eventFrame([put(end)], lineOf(1))), 10_000, WORDS);
     expect(played("left").view.last).toBe(0);
     expect(played("right").view.last).toBe(2);
+    // The one that ended the round is not lit, but the table still knows which it was.
+    expect(roomScene(held(0, eventFrame([put("left")], roundOverTable())), 10_000, WORDS).view).toMatchObject({ last: null, newest: 0 });
   });
 
   it("draws the round's first tile where the server says it lies: the same for one who saw every tile go down and one who joined halfway", () => {
@@ -290,5 +304,48 @@ describe("the match's result", () => {
     const result = { ...room, view: { ...room.view, state: "RESULT" as const } };
     expect(resultShown({ ...result, table: null }, 90_000)).toBe(false);
     expect(resultShown(result, 90_000)).toBe(false);
+  });
+});
+
+describe("a table of All Fives", () => {
+  it("has every tile on its arm in the order they were played, whose it is and the turn as the table's seats run", () => {
+    const scene = fivesScene(held(2, fivesFrame(fivesTable({}, { turn: 2 }), 2)));
+    expect(scene.view.laid.map(({ arm, near, far, seat }) => [arm, near, far, seat])).toEqual([[null, 5, 5, 1], ["left", 5, 1, 3], ["right", 5, 4, 0]]);
+    expect(scene.view).toMatchObject({ turn: 0, passing: null, open: false });
+    expect(scene.totals).toEqual([0, 10, 0, 0]);
+    expect(scene.verdict).toBeNull();
+  });
+
+  it("lets the player play what fits an arm, the spinner's side arms too, and nothing on another's turn", () => {
+    const hand = [{ side1: 3, side2: 5 }, { side1: 1, side2: 6 }, { side1: 2, side2: 3 }] as const;
+    expect(fivesScene(held(0, fivesFrame(fivesTable({}, { hand })))).hand).toEqual({ playable: [hand[0], hand[1]], myTurn: true, picked: null });
+    expect(fivesScene(held(0, fivesFrame(fivesTable({}, { hand, turn: 1 })))).hand).toEqual({ playable: [], myTurn: false, picked: null });
+  });
+
+  it("shows the last passes before the round's result, then the hands and the points as turned to the player", () => {
+    const room = held(1, fivesEventFrame([{ type: "PASSED", seat: 0 }], fivesRoundOver(), 1, 50_000));
+    const passing = fivesScene(room, 50_000);
+    expect(passing.view).toMatchObject({ open: false, passing: 3, turn: 3 });
+    expect(passing.verdict).toBeNull();
+    const over = fivesScene(room, 50_000 + PASS);
+    expect(over.view).toMatchObject({ open: true, passing: null, turn: null });
+    expect(over.view.hands[0]).toEqual([]);
+    expect(over.verdict).toMatchObject({ kind: "out", winner: 0, gain: 20, addends: [9, 7, 3] });
+    expect(over.history).toEqual([{ round: 1, points: [20, 0, 10, 0], seat: 0 }]);
+  });
+
+  it("names nobody as the winner of a round whose lowest hand is shared", () => {
+    const table = { ...fivesRoundOver({ kind: "blockedTie", hands: fivesOut.hands, laid: fivesOut.laid }), gains: [{ round: 1, kind: "blockedTie", seat: null, gain: 0, points: [0, 0, 0, 10] }] as const };
+    const scene = fivesScene(held(1, fivesFrame(table, 1)));
+    expect(scene.verdict).toMatchObject({ kind: "blockedTie" });
+    expect(scene.history).toEqual([{ round: 1, points: [0, 0, 10, 0], seat: null }]);
+  });
+
+  it("ends the match on the play that reached the target, with its places", () => {
+    const room = held(1, fivesFrame(fivesMatchOver(), 1));
+    const scene = fivesScene(room);
+    expect(scene.verdict).toMatchObject({ kind: "target", winner: 0, gain: 5, addends: [1, 4] });
+    expect(scene.lastRound).toBe(true);
+    expect(roomPlaces(room)?.map(({ seat, total }) => [seat, total])).toEqual([[0, 150], [3, 40], [2, 30], [1, 10]]);
   });
 });

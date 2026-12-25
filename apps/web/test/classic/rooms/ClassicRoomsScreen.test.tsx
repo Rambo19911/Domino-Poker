@@ -4,13 +4,14 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ClassicRoomsScreen, type ClassicAccount } from "../../../components/classic/rooms/ClassicRoomsScreen";
+import { soundEffects } from "../../../lib/audio/soundEffects";
 import { getAppStrings } from "../../../lib/i18n";
 import { LiveConnectionProvider } from "../../../lib/live/LiveConnection";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { profileServer } from "../../profile/profileServer";
 import { PUBLIC_KEY } from "../../publicKey";
 import { fakeConnection, type FakeSocket } from "../../live/fakeServer";
-import { bot, bothGamesListFrame, chatFrame, closedFrame, errorFrame, fivesFrames, free, human, leaverBot, listFrame, matchOverTable, playingTable, roomFrame, roundOverTable, stateFrame, summary } from "./frames";
+import { bot, bothGamesListFrame, chatFrame, closedFrame, errorFrame, fivesFrame, fivesMatchOver, fivesRoundOver, fivesTable, free, human, leaverBot, listFrame, matchOverTable, playingTable, roomFrame, roundOverTable, stateFrame, summary } from "./frames";
 
 /**
  * The open rooms as a player uses them: the list, a room's seats, the match, its
@@ -40,7 +41,8 @@ function mount(account: ClassicAccount = anna, game: Rules = "classic") {
   const emit = (frame: object) => act(() => socket.emit(frame));
   /** Whether the shell was last told the player holds a seat. */
   const seated = (): unknown => onSeated.mock.calls.at(-1)?.[0];
-  return { socket, emit, onExit, seated, sent: () => classicSent(socket) };
+  const told = (): unknown => onSeated.mock.calls.at(-1);
+  return { socket, emit, onExit, seated, told, sent: () => classicSent(socket) };
 }
 
 function classicSent(socket: FakeSocket) {
@@ -61,6 +63,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("the player's seat, as the shell is told of it", () => {
@@ -218,13 +221,145 @@ describe("the lobby of All Fives", () => {
     emit(closedFrame("owner_left"));
     expect(screen.getByRole("dialog", { name: "All Fives" })).toBeTruthy();
   });
+});
 
-  it("keeps a room whose match has started on its seats: its table is not drawn yet", () => {
+describe("a room of All Fives", () => {
+  const seats = [human("Anna"), human("Ben"), bot, bot] as const;
+  /** Its match on the screen, as Anna, its owner, sees it. */
+  function playing(table = fivesTable()) {
+    const world = mount(anna, "fives");
+    world.emit(roomFrame({ rules: "fives", target: 150, state: "PLAYING", seats: [...seats] }, 0));
+    world.emit(fivesFrame(table));
+    return world;
+  }
+  const ends = () => [...document.querySelectorAll<HTMLElement>(".fivesEnd")].map((end) => [end.dataset.arm, end.textContent]);
+
+  it("draws the four open ends, and sends the upper one when it is chosen for the tile", () => {
+    const { sent } = playing();
+    expect(ends()).toEqual([["left", "1"], ["right", "4"], ["up", ""], ["down", ""]]);
+    click("Play 1-5");
+    expect(screen.getByText("Choose an end")).toBeTruthy();
+    act(() => fireEvent.click(document.querySelector('button[data-arm="up"]')!));
+    expect(sent().filter((frame) => frame.type === "CLASSIC_PLAY")).toEqual([
+      { type: "CLASSIC_PLAY", roomId: "room-1", turnId: 5, tile: { side1: 1, side2: 5 }, end: "up" }
+    ]);
+    expect(screen.queryByText("Your turn")).toBeNull();
+  });
+
+  it("sends a tile that leaves the same ends wherever it goes at once", () => {
+    const { sent } = playing(fivesTable({}, { hand: [{ side1: 3, side2: 5 }, { side1: 2, side2: 3 }] }));
+    click("Play 3-5");
+    expect(sent().filter((frame) => frame.type === "CLASSIC_PLAY")).toHaveLength(1);
+  });
+
+  it("adds up the open ends, and tells what a tile of the hand can score", () => {
+    playing(fivesTable({}, { hand: [{ side1: 4, side2: 4 }, { side1: 2, side2: 3 }] }));
+    expect(document.querySelector(".fivesSum")!.textContent).toBe("1 + 4= 5");
+    expect(document.querySelector(".fivesHandPoints")).toBeNull();
+    cleanup();
+    playing(fivesTable({}, { hand: [{ side1: 1, side2: 6 }, { side1: 2, side2: 3 }] }));
+    expect(document.querySelector(".fivesHandPoints")!.textContent).toBe("+10");
+  });
+
+  it("tells nothing of a play's points while its slam is in the air, and shows and sounds them once it strikes", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(10_000);
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    vi.spyOn(soundEffects, "openTable").mockReturnValue(() => undefined);
+    vi.spyOn(soundEffects, "loadPlace").mockReturnValue(undefined);
+    const heard = vi.spyOn(audio, "play");
+    const words = (selector: string) => [...document.querySelectorAll(selector)].map((one) => one.textContent);
+    const told = () => [words(".fivesScore"), words(".fivesSum b"), words(".fivesScored li:first-child > :last-child")];
+    const laid = [{ arm: null, near: 5, far: 5, seat: 3 }, { arm: "left", near: 5, far: 1, seat: 0 }, { arm: "right", near: 5, far: 2, seat: 3 }] as const;
     const { emit } = mount(anna, "fives");
-    emit(roomFrame({ rules: "fives", target: 150, state: "PLAYING", seats: [human("Anna"), human("Ben"), bot, bot] }, 0));
-    fivesFrames().forEach(emit);
-    expect(screen.getByRole("heading", { name: "Anna's room" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Close room" })).toBeTruthy();
+    emit(roomFrame({ rules: "fives", target: 150, state: "PLAYING", seats: [human("Anna"), human("Ben", { loadout: { slam: "slam.emerald-wave" } }), bot, bot] }, 0));
+    emit(fivesFrame(fivesTable({}, { laid })));
+    pass(2_000);
+    const before = told();
+    heard.mockClear();
+    // Ben's 2-2 makes 1 + 4.
+    emit(fivesFrame(fivesTable({ totals: [0, 5, 0, 10] }, { laid: [...laid, { arm: "right", near: 2, far: 2, seat: 1 }] }), 0, 12_000));
+    expect(document.querySelectorAll(".classicLineTile")).toHaveLength(4);
+    pass(490);
+    expect(told()).toEqual(before);
+    pass(25);
+    expect(told()).toEqual([["+5"], ["= 5"], ["+5"]]);
+    pass(120);
+    expect(heard).toHaveBeenLastCalledWith("fivesScore1");
+  });
+
+  it("is told apart from a Classic table before its match and in it: by its name and the mark under the tiles", () => {
+    const table = () => [screen.getByRole("main").getAttribute("aria-label"), document.querySelector(".classicEmblem")!.getAttribute("src")];
+    const { emit } = mount(anna, "fives");
+    emit(roomFrame({ rules: "fives", target: 150 }, 0));
+    expect(table()).toEqual(["All Fives table", "/assets/images/all-fives-table.webp"]);
+    emit(roomFrame({ rules: "fives", target: 150, state: "PLAYING", seats: [...seats] }, 0));
+    emit(fivesFrame());
+    expect(table()).toEqual(["All Fives table", "/assets/images/all-fives-table.webp"]);
+    cleanup();
+    mount().emit(roomFrame({}, 0));
+    expect(table()).toEqual(["Classic Domino table", "/assets/images/classic-domino.webp"]);
+  });
+
+  it("has the places of its own game: a higher pill on a computer, and on a phone the player's own reaction where the sum of the ends is not", () => {
+    playing();
+    expect(screen.getByText("Your turn").style.top).toBe("763px");
+    cleanup();
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    vi.stubGlobal("innerWidth", 390);
+    vi.stubGlobal("innerHeight", 844);
+    playing().emit({ type: "CLASSIC_REACTION", roomId: "room-1", seat: 0, reactionId: "😂" });
+    expect(document.querySelector<HTMLElement>('.reactionBubble[data-at="0"]')!.style.left).toBe("243px");
+  });
+
+  it("closes a player's window when a round of it ends", () => {
+    const { emit } = playing();
+    click("Profile of Ben");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    emit(fivesFrame(fivesRoundOver()));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("has the hints of the first match of its own game", () => {
+    window.localStorage.clear();
+    playing();
+    expect(window.localStorage.getItem("domino-poker-fives-tutorial")).not.toBeNull();
+    expect(window.localStorage.getItem("domino-poker-classic-tutorial")).toBeNull();
+  });
+
+  it("tells the shell which game the player's seat is in", () => {
+    const { told } = playing();
+    expect(told()).toEqual([true, "fives"]);
+  });
+
+  it("shows how a round ended and what each seat got in it", () => {
+    const { emit } = playing();
+    emit(fivesFrame(fivesRoundOver()));
+    expect(screen.getByText("3 + 9 + 7 = 19, rounded to 20", { exact: false })).toBeTruthy();
+    expect(within(screen.getByRole("table", { name: "Rounds so far" })).getAllByRole("cell").map((cell) => cell.textContent).slice(-4)).toEqual(["0", "20", "0", "10"]);
+    expect(screen.getByRole("timer").textContent).toBe("Next round in 10");
+  });
+
+  it("shows who reached the points and what each was paid, and plays again on the owner's word", () => {
+    const { emit, sent } = playing();
+    emit(fivesFrame(fivesMatchOver()));
+    emit(roomFrame({ rules: "fives", target: 150, entryFee: 50, state: "RESULT", decideBy: 40_000, seats: [...seats], payout: { shares: [60, 140, 0, 0], burned: 0 } }, 0));
+    click("See the result");
+    click("Skip");
+    const result = within(screen.getByRole("dialog", { name: "Match over" }));
+    expect(result.getByText("Ben wins")).toBeTruthy();
+    expect(result.getByText("Ben reached 150")).toBeTruthy();
+    expect(result.getAllByRole("definition").map((points) => points.textContent)).toEqual(expect.arrayContaining(["150", "40", "30", "10"]));
+    expect(result.getByText("You won 60 coins.")).toBeTruthy();
+    click("Play again");
+    expect(sent()).toContainEqual({ type: "CLASSIC_PLAY_AGAIN", roomId: "room-1" });
+
+    emit(roomFrame({ rules: "fives", target: 150, entryFee: 50, state: "REMATCH", startsAt: 15_000, seats: [...seats] }, 0));
+    expect(screen.getByRole("timer").textContent).toBe("Next match in 5");
+    emit(roomFrame({ rules: "fives", target: 150, entryFee: 50, state: "PLAYING", seats: [...seats] }, 0));
+    emit(fivesFrame(fivesTable({ matchId: "room-1:m2" }, { laid: [] })));
+    expect(document.querySelector(".fivesSum")!.textContent).toBe("Any tile starts");
+    expect(screen.getByText("Your turn")).toBeTruthy();
   });
 });
 
@@ -413,6 +548,24 @@ describe("the score panel beside the chat", () => {
     const chat = document.querySelector<HTMLElement>(".classicChatDock")!;
     expect(px(panel.style.top) + px(panel.style.maxHeight)).toBeLessThan(px(chat.style.top));
     expect(listed()).toEqual(Array.from({ length: 30 }, (_, i) => String(i + 1)));
+  });
+
+  it("ends lower at All Fives, which lists the plays that scored over the rounds, with the chat still under it", () => {
+    /** Where the panel may end at the latest, and where the chat begins. */
+    const split = () => {
+      const { top, maxHeight } = screen.getByRole("complementary", { name: "Points so far" }).style;
+      return { panel: px(top) + px(maxHeight), chat: px(document.querySelector<HTMLElement>(".classicChatDock")!.style.top) };
+    };
+    const classic = mount();
+    classic.emit(roomFrame({ state: "PLAYING", seats: [...seats] }, 0));
+    classic.emit(stateFrame());
+    expect(split()).toEqual({ panel: 620, chat: 640 });
+    cleanup();
+    const fives = mount(anna, "fives");
+    fives.emit(roomFrame({ rules: "fives", target: 150, state: "PLAYING", seats: [...seats] }, 0));
+    fives.emit(fivesFrame());
+    // Five plays that scored and two rounds take the panel down to 778.
+    expect(split()).toEqual({ panel: 780, chat: 800 });
   });
 
   it("comes back to the newest round when a round ends, wherever the list was scrolled to", () => {

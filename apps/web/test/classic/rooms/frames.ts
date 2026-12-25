@@ -8,6 +8,8 @@ import type { classic, PublicKey, PublicLoadout } from "@domino-poker/shared";
 type RoomView = classic.ClassicRoomView;
 type Seat = 0 | 1 | 2 | 3;
 type TableView = classic.ClassicTableView;
+type FivesTableView = classic.FivesTableView;
+type FivesResult = Extract<FivesTableView["phase"], { kind: "roundOver" }>["result"];
 type Frame = classic.ClassicServerMessage;
 
 export const ROOM = "room-1";
@@ -122,17 +124,64 @@ export function stateFrame(table: TableView = playingTable(), you: Seat | null =
   return { type: "CLASSIC_STATE", roomId, serverNow, you, table };
 }
 
-/** The table of an All Fives match on its first turn, and the play that led to it. */
-export function fivesFrames(roomId = ROOM): readonly Frame[] {
-  const { rules: _rules, phase, ...rest } = playingTable();
-  if (phase.kind !== "playing") throw new Error("the round is not in play");
-  const { line: _line, ...open } = phase;
-  const table: classic.FivesTableView = { ...rest, rules: "fives", scoredAt: [0, 0, 0, 1], gains: [], phase: { ...open, laid: [{ arm: null, near: 5, far: 5, seat: 3 }] } };
-  const at = { roomId, serverNow: 10_000, you: 0, table } as const;
-  return [
-    { type: "CLASSIC_STATE", ...at },
-    { type: "CLASSIC_EVENT", ...at, events: [{ type: "PLAYED", seat: 3, tile: { side1: 5, side2: 5 }, end: "left", source: "player", sum: 10, points: 10 }] }
-  ];
+/**
+ * A round of All Fives in play: the spinner 5-5 has a tile on both sides, so all four arms are open,
+ * with 1 and 4 at the line's ends. The receiver holds 1-5, which goes to three of them.
+ */
+export function fivesTable(more: Partial<FivesTableView> = {}, phase: Partial<Extract<FivesTableView["phase"], { kind: "playing" }>> = {}): FivesTableView {
+  const { rules: _rules, phase: inPlay, ...rest } = playingTable();
+  if (inPlay.kind !== "playing") throw new Error("the round is not in play");
+  const { line: _line, ...open } = inPlay;
+  return {
+    ...rest,
+    rules: "fives",
+    target: 150,
+    scoredAt: [0, 0, 0, 1],
+    gains: [],
+    totals: [0, 0, 0, 10],
+    phase: { ...open, hand: [{ side1: 1, side2: 5 }, { side1: 2, side2: 3 }], laid: fivesLaid, ...phase },
+    ...more
+  };
+}
+
+const fivesLaid = [
+  { arm: null, near: 5, far: 5, seat: 3 },
+  { arm: "left", near: 5, far: 1, seat: 1 },
+  { arm: "right", near: 5, far: 4, seat: 2 }
+] as const satisfies FivesResult["laid"];
+
+/** The round is over: seat 1 went out for the pips of the others, 3 + 9 + 7, rounded to 20. */
+export const fivesOut = {
+  kind: "out",
+  winner: 1,
+  gain: 20,
+  hands: [[{ side1: 1, side2: 2 }], [], [{ side1: 4, side2: 5 }], [{ side1: 0, side2: 1 }, { side1: 3, side2: 3 }]],
+  laid: fivesLaid
+} as const satisfies FivesResult;
+
+export function fivesRoundOver(result: FivesResult = fivesOut): FivesTableView {
+  const { turnClock: _clock, ...rest } = fivesTable();
+  return { ...rest, phase: { kind: "roundOver", result, nextLead: 1 }, totals: [0, 20, 0, 10], gains: [{ round: 1, kind: "out", seat: 1, gain: 20, points: [0, 20, 0, 10] }], nextRoundAt: 20_000 };
+}
+
+/** Seat 1 reached 150 with a play: the ends 1 + 4 make its last 5 points. */
+export function fivesMatchOver(): FivesTableView {
+  const { turnClock: _clock, ...rest } = fivesTable();
+  const { hands } = fivesOut;
+  return {
+    ...rest,
+    phase: { kind: "matchOver", result: { kind: "target", winner: 1, hands, laid: fivesLaid }, standings: [1, 0, 3, 2] },
+    totals: [40, 150, 10, 30],
+    gains: [{ round: 1, kind: "target", seat: 1, gain: 0, points: [40, 150, 10, 30] }]
+  };
+}
+
+export function fivesFrame(table: FivesTableView = fivesTable(), you: Seat | null = 0, serverNow = 10_000): Frame {
+  return { type: "CLASSIC_STATE", roomId: ROOM, serverNow, you, table };
+}
+
+export function fivesEventFrame(events: readonly classic.FivesTableEvent[], table: FivesTableView = fivesTable(), you: Seat | null = 0, serverNow = 10_000): Frame {
+  return { type: "CLASSIC_EVENT", roomId: ROOM, serverNow, you, table, events };
 }
 
 export function eventFrame(events: readonly classic.ClassicTableEvent[], table: TableView = playingTable(), you: Seat | null = 0, serverNow = 10_000, roomId = ROOM): Frame {

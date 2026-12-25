@@ -1,17 +1,18 @@
-import { CLASSIC_CONFIG, legalPlays, lineEnds, type Hand, type RoundResult, type Seat, type Tile } from "@domino-poker/core/classic";
-import { tileEquals } from "@domino-poker/core";
-import { DEFAULT_AVATAR_ID, type PublicKey, type PublicLoadout } from "@domino-poker/shared";
+import { CLASSIC_CONFIG, fives, legalPlays, lineEnds, type End, type Hands, type Seat, type Tile } from "@domino-poker/core/classic";
+import { DEFAULT_AVATAR_ID, type classic, type PublicKey, type PublicLoadout } from "@domino-poker/shared";
 
 import { avatarUrl } from "../../auth/avatarUrl";
-import { lastPlayedAt, placesOf, roundRecords, verdictOf, type Four, type HandPlay, type Person, type Place, type SeatLook, type ShownHand, type TableScene, type TableView } from "../scene";
+import { fivesVerdictOf, gainVerdict, isFives, type FivesScene } from "../../fives/scene";
+import { lastPlayedAt, placesOf, roundRecords, verdictOf, type Four, type HandPlay, type Person, type Place, type SeatLook, type SeatsView, type ShownHand, type TableScene } from "../scene";
+import { fivesTapOutcome, tapOutcome, type TapOutcome } from "../tap";
 import type { HeldRoom, HeldTable, RoomView } from "./roomsState";
 
 /**
- * A room's match as the Classic table draws it (`TableScene`): the server's
- * table turned so the player's own seat is at the bottom (a spectator sees seat
- * 0 there), with what this moment shows: the pass on screen, the turn's clock,
- * the seconds to the next round. Pure: the room held and the time in, the scene
- * out.
+ * A room's match as the table draws it (`TableScene`, or All Fives'
+ * `FivesScene`): the server's table turned so the player's own seat is at the
+ * bottom (a spectator sees seat 0 there), with what this moment shows: the pass
+ * on screen, the turn's clock, the seconds to the next round. Pure: the room
+ * held and the time in, the scene out.
  */
 
 /** The words a seat's name is made of: a bot is "AI" and its seat's number, as Domino Poker's multiplayer table names it. */
@@ -72,21 +73,25 @@ function secondsUntil(time: number, at: number): number {
   return Math.max(0, Math.ceil((time - at) / 1000));
 }
 
-export function roomScene(room: HeldRoom, table: HeldTable, now: number, words: SeatWords): TableScene {
+export function roomScene(room: HeldRoom, table: HeldTable, now: number, words: SeatWords): TableScene | FivesScene {
   const { view: game, you } = table;
   const at = now + table.offset;
   const passing = passingAt(table, at);
+  const seated = seatedScene(room, table, passing, at, words);
+  const around = seatsView(table, passing);
+  return game.rules === "fives" ? { ...seated, ...laidScene(game, around, you) } : { ...seated, ...lineScene(game, around, you, table.lastEnd) };
+}
+
+/** What the table shows of either game alike. */
+function seatedScene(room: HeldRoom, table: HeldTable, passing: Seat | null, at: number, words: SeatWords): Omit<TableScene, "view" | "verdict" | "history"> {
+  const { view: game, you } = table;
   const looks = seatLooks(room.view, game.autopilot, words);
-  const result = resultOf(game.phase);
   return {
-    view: lineView(table, result, passing),
     seats: turned(looks, you),
     self: you !== null,
     round: game.round,
     target: game.target,
     totals: turned(game.totals, you),
-    verdict: result === null || passing !== null ? null : verdictOf(turnedResult(result, you)),
-    history: roundRecords(game.gains, (seat) => tableSeat(seat, you)),
     hand: handPlay(room, table, passing, at),
     lastRound: game.phase.kind === "matchOver",
     onward: { kind: "auto", seconds: secondsUntil(game.nextRoundAt ?? at, at) },
@@ -98,29 +103,50 @@ export function roomScene(room: HeldRoom, table: HeldTable, now: number, words: 
   };
 }
 
-/** The round's result, once it is over. */
-function resultOf(phase: HeldTable["view"]["phase"]): RoundResult | null {
-  return phase.kind === "playing" ? null : (phase.result as RoundResult);
+/** Each seat's tiles, and whose turn or pass it is. While a round's last passes are shown its table stays as it was played, and every hand opens after them. */
+function seatsView(table: HeldTable, passing: Seat | null): SeatsView {
+  const { you } = table;
+  const { phase } = table.view;
+  return {
+    hands: turned(handsOf(table), you),
+    open: phase.kind !== "playing" && passing === null,
+    turn: shownSeat(passing ?? (phase.kind === "playing" ? phase.turn : null), you),
+    passing: shownSeat(passing, you)
+  };
 }
 
-/** The line as the player sees it: played on while the round or its last passes go on, then open with every hand. */
-function lineView(table: HeldTable, result: RoundResult | null, passing: Seat | null): TableView {
-  const { view: game, you } = table;
-  const shownAsPlayed = result === null || passing !== null;
-  const line = result === null ? (game.phase as Playing).line : result.line;
-  const newest = lastPlayedAt(table.lastEnd, line.tiles.length);
-  const turnSeat = passing ?? (game.phase.kind === "playing" ? game.phase.turn : null);
+/** Classic's own part of the scene. */
+function lineScene({ phase, gains }: classic.ClassicTableView, around: SeatsView, you: Seat | null, lastEnd: End | null): Pick<TableScene, "view" | "verdict" | "history"> {
+  const line = phase.kind === "playing" ? phase.line : phase.result.line;
+  const newest = lastPlayedAt(lastEnd, line.tiles.length);
   return {
-    line: line.tiles.map((tile) => (tile.seat === undefined ? tile : { ...tile, seat: tableSeat(tile.seat, you) })),
-    first: line.first,
-    last: shownAsPlayed ? newest : null,
-    newest,
-    hands: turned(handsOf(table), you),
-    open: !shownAsPlayed,
-    turn: shownSeat(turnSeat, you),
-    passing: shownSeat(passing, you),
-    ends: shownAsPlayed ? lineEnds(line) : null
+    view: {
+      line: line.tiles.map((tile) => (tile.seat === undefined ? tile : { ...tile, seat: tableSeat(tile.seat, you) })),
+      first: line.first,
+      last: around.open ? null : newest,
+      newest,
+      ...around,
+      ends: around.open ? null : lineEnds(line)
+    },
+    verdict: phase.kind === "playing" || !around.open ? null : verdictOf(turnedResult(phase.result, you)),
+    history: roundRecords(gains, (seat) => tableSeat(seat, you))
   };
+}
+
+/** All Fives' own part of the scene. */
+function laidScene({ phase, gains }: classic.FivesTableView, around: SeatsView, you: Seat | null): Pick<FivesScene, "view" | "verdict" | "history"> {
+  const { laid } = phase.kind === "playing" ? phase : phase.result;
+  return {
+    view: { laid: laid.map((tile) => ({ ...tile, seat: tableSeat(tile.seat, you) })), ...around },
+    verdict: phase.kind === "playing" || !around.open ? null : fivesVerdictOf(turnedResult(phase.result, you)),
+    history: gains.map(({ round, points, seat }) => ({ round, points: turned(points, you), seat: shownSeat(seat, you) }))
+  };
+}
+
+/** The scene for who asks of its seats, its turn and its round, and nothing of its tiles: the players' windows and the reactions. */
+export function seatsOnly(scene: TableScene | FivesScene): TableScene {
+  if (!isFives(scene)) return scene;
+  return { ...scene, view: { ...scene.view, line: [], first: 0, last: null, newest: null, ends: null }, verdict: gainVerdict(scene.verdict), history: [] };
 }
 
 function shownSeat(seat: Seat | null, you: Seat | null): Seat | null {
@@ -152,17 +178,21 @@ function clockOf(table: HeldTable, room: RoomView, looks: Four<SeatLook>, passin
 
 function handPlay(room: HeldRoom, table: HeldTable, passing: Seat | null, at: number): HandPlay {
   const phase = openTurn(table, passing, at);
-  const own: Hand | undefined = phase?.hand;
+  const own = phase?.hand;
   if (phase === null || own === undefined || phase.turn !== table.you || room.moving !== null) {
     return { playable: [], myTurn: false, picked: null };
   }
-  const plays = legalPlays(own, phase.line);
-  return { playable: own.filter((tile: Tile) => plays.some((play) => tileEquals(play.tile, tile))), myTurn: true, picked: room.picked };
+  return { playable: own.filter((tile) => tapInRoom(phase, tile).kind !== "none"), myTurn: true, picked: room.picked };
 }
 
-function turnedResult(result: RoundResult, you: Seat | null): RoundResult {
-  const hands = turned(result.hands, you);
-  return result.kind === "blockedTie" ? { ...result, hands } : { ...result, hands, winner: tableSeat(result.winner, you) };
+/** What a tap on this tile of the player's hand does in the round being played. */
+export function tapInRoom(round: Playing, tile: Tile): TapOutcome<fives.FivesPlay> {
+  return "laid" in round ? fivesTapOutcome(fives.legalPlays([tile], round.laid), round.laid) : tapOutcome(legalPlays([tile], round.line), round.line);
+}
+
+/** The result with each hand and its winner at the table's seats. */
+function turnedResult<Result extends { readonly hands: Hands; readonly winner?: Seat }>(result: Result, you: Seat | null): Result {
+  return { ...result, hands: turned(result.hands, you), ...(result.winner === undefined ? {} : { winner: tableSeat(result.winner, you) }) };
 }
 
 /** The match's places in the table's seats, once it is over; otherwise `null`. */

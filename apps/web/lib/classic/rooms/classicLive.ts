@@ -1,5 +1,5 @@
 import { classic } from "@domino-poker/shared";
-import type { End, Rules, Seat, Tile } from "@domino-poker/core/classic";
+import type { fives, Rules, Seat, Tile } from "@domino-poker/core/classic";
 
 import type { LinkState, SharedConnection } from "../../live/sharedConnection";
 import { giftRefusal, isReactionRefusal, type ReactionLine, type ReactionNews } from "../../reactions/news";
@@ -7,7 +7,7 @@ import { giftRefusal, isReactionRefusal, type ReactionLine, type ReactionNews } 
 import { EMPTY_ROOMS, reduceRooms, type RoomsAction, type RoomsState } from "./roomsState";
 
 /**
- * Classic Domino's side of the app's one connection (design 05, "Saskarne"):
+ * The side of Classic Domino and All Fives of the app's one connection (design 05, "Saskarne"):
  * it checks every Classic frame where it comes in, holds the open rooms'
  * state (`reduceRooms`), sends what the player does, and after a socket comes
  * back asks again for what it followed: the list, the room it shows. A seated
@@ -100,7 +100,7 @@ export class ClassicLive {
   }
 
   /** Plays a tile on the turn the table shows; a turn already sent is not sent again. */
-  play(roomId: string, tile: Tile, end: End): void {
+  play(roomId: string, tile: Tile, end: fives.Arm): void {
     const room = this.snapshot.state.room;
     const turnId = room?.table?.view.turnId;
     if (room === null || room.moving !== null || turnId === undefined) return;
