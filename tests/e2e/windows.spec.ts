@@ -1,5 +1,5 @@
 import { dayDeal } from "@domino-poker/core/pyramid";
-import { PYRAMID_CLEAR_COINS, pyramidDealText, type cup, type DailyRewards, type PyramidDay, type PyramidFinished, type update, type WheelView } from "@domino-poker/shared";
+import { PYRAMID_CLEAR_COINS, pyramidDealText, type cup, type DailyRewards, type PyramidDay, type PyramidFinished, type TreeView, type update, type WheelView } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 
 import { DEFAULT_GLASS_SETTINGS, GLASS_CHANGE_EVENT, GLASS_PRESET_IDS, GLASS_SETTINGS_KEY, glassCss, withPreset, type GlassPresetId, type GlassSettings } from "../../apps/web/lib/glass/settings";
@@ -191,6 +191,9 @@ const spins = (wheel: Partial<WheelView>): DailyRewards => ({
   wheel: { day: "20261223", earned: 3, used: 1, next: "wheel:20261223:2", goldenDays: 4, goldenReady: 0, ...wheel }
 });
 
+/** A tree in the middle of its way, with fruit from before and after it grew. */
+const TREE: TreeView = { step: 2, playedDays: 23, waiting: [{ day: "20261221", coins: 1_000 }, { day: "20261222", coins: 3_000 }, { day: "20261223", coins: 3_000 }], playedToday: true };
+
 const signIn = (page: Page) => page.addInitScript(() => localStorage.setItem("domino-poker-auth-token", "windows-e2e-token"));
 /** A busy development server shows the page a while before its buttons work. */
 async function open(button: Locator, window: Locator): Promise<Locator> {
@@ -281,6 +284,15 @@ const SCENES: Readonly<Record<string, Scene>> = {
     // The ring is a picture of its own: its words lie on its paint in any window.
     await tasks.locator(".sceneStage[data-ring] .prizeWords").evaluateAll((all) => all.forEach((words) => (words.dataset.own = "")));
     await look("wheel-golden", tasks);
+    answers["/daily/rewards"] = { ...spins({ used: 3, next: null }), tree: TREE };
+    await escape(page, tasks);
+    await open(bar.locator(".lobbyDailyButton"), tasks);
+    // The lobby knew of the spin only, so the window is on the wheel when the answer brings the tree.
+    await tasks.getByRole("tab", { name: "Tree" }).click();
+    await expect(tasks.locator(".treeFruit")).toHaveCount(3);
+    await look("tree", tasks);
+    await tasks.locator(".treeWay > button").click();
+    await look("tree-ask", tasks);
     await tasks.getByRole("tab").first().click();
     await look("tasks", tasks);
     await tasks.locator(".dailyInfoButton").first().click();
@@ -710,7 +722,7 @@ test.describe("the daily rewards in a low window", () => {
       await page.setViewportSize(size);
       await signIn(page);
       answers["/weekly/tasks"] = weekly;
-      answers["/daily/rewards"] = spins({ used: 3, next: null });
+      answers["/daily/rewards"] = { ...spins({ used: 3, next: null }), tree: { ...TREE, waiting: [] } };
       const paying = {
         "/daily/tasks/claim": { awarded: 16_000, balance: 9_016_000, alreadyClaimed: false, state: { ...daily, tasks: paid(daily.tasks, "win50_epic") } },
         "/weekly/tasks/claim": { awarded: 100_000, balance: 9_116_000, alreadyClaimed: false, state: { ...weekly, tasks: paid(weekly.tasks, "sp_epic50_x2") } }

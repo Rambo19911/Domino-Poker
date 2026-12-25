@@ -11,6 +11,7 @@ import { badgeAssetPath } from "../leaderboard/badgeAsset";
 import { POT_CHEST_TIERS } from "../mp/potChest";
 import { artPath, artPathsOf, cardPicture, clubScenePath, COIN_PICTURE, sageLoopPath, SMALL_FRAME_PATHS, stickerPath, tabArtPath, themeArt } from "../store/shopArt";
 import { onShow, SHOP_ITEMS, SHOP_TABS } from "../store/shopTabs";
+import { treePicture } from "../tree/treeArt";
 
 /** Whose browser it is, as far as it decides what they will see next. */
 export interface Viewer {
@@ -57,6 +58,8 @@ export function assetsAhead({ worn, sound, season, drawn, moves, isPhone }: View
     ...WINNER_GIFS,
     // The daily rewards.
     ...WHEEL_PICTURES,
+    // What a tree begins with; its later steps come with the window.
+    ...(["acorn", "step-1", "fruit"] as const).map((name) => treePicture(name).src),
     // The player's card and the leaderboard.
     ...TROPHY_IDS.flatMap((id) => artPath(id) ?? []),
     ...badges,

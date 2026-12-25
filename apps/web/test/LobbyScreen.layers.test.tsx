@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import type { DailyRewards, TreeView } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -78,6 +79,7 @@ function weeklyAnswer() {
 }
 
 /** The same functions at every render, as the real hook's are. */
+const refreshAccount = vi.fn();
 const accountToken = () => "token-1";
 const noToken = () => undefined;
 
@@ -88,7 +90,7 @@ function authOf(status: "authenticated" | "anonymous", withUser = true): UseAuth
     user,
     stats: null,
     rankBadge: null,
-    balance: status === "authenticated" ? 1000 : null,
+    balance: status === "authenticated" ? coins : null,
     language: null,
     token: status === "authenticated" ? "token-1" : null,
     register: vi.fn(),
@@ -96,7 +98,7 @@ function authOf(status: "authenticated" | "anonymous", withUser = true): UseAuth
     logout: vi.fn(),
     updateProfile: vi.fn(),
     uploadAvatar: vi.fn(),
-    refresh: vi.fn(),
+    refresh: refreshAccount,
     applyBalance: vi.fn(),
     setLanguage: vi.fn(),
     getToken: status === "authenticated" ? accountToken : noToken
@@ -138,6 +140,10 @@ let weeklyClaimable = false;
 let bossClaimable = false;
 /** The newest version with release notes, on a server where the account has seen 8.4; none: no answer. */
 let newestNotes: string | null = null;
+/** What the server says of the day's spins and of the tree; none: no answer. */
+let rewards: DailyRewards | null = null;
+/** The account's coins as the page knows them. */
+let coins = 1000;
 const localeChange = vi.fn();
 const difficultyChange = vi.fn();
 
@@ -238,6 +244,8 @@ beforeEach(() => {
         return Promise.resolve(Response.json({ lang: "en", hasMore: false, notes: [{ version: newestNotes, appliedAt: 1, appliedWith: null, sections }] }));
       }
       if (newestNotes !== null && url.includes("/update/seen")) return Promise.resolve(Response.json({ version: "8.4" }));
+      if (rewards !== null && url.endsWith("/daily/rewards")) return Promise.resolve(Response.json(rewards));
+      if (url.endsWith("/daily/tree/grow")) return Promise.resolve(Response.json({ error: "insufficient_coins" }, { status: 409 }));
       return String(url).endsWith("/weekly/tasks")
         ? Promise.resolve(new Response(JSON.stringify(weeklyAnswer()), { status: 200, headers: { "Content-Type": "application/json" } }))
         : new Promise<Response>(() => undefined);
@@ -252,6 +260,9 @@ afterEach(() => {
   weeklyClaimable = false;
   bossClaimable = false;
   newestNotes = null;
+  rewards = null;
+  coins = 1000;
+  refreshAccount.mockReset();
   localeChange.mockReset();
   difficultyChange.mockReset();
   window.__dominoInstallPromptEvent = undefined;
@@ -483,6 +494,16 @@ describe("the wheel's branches", () => {
 });
 
 describe("the lobby around its layers", () => {
+  const asked = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/daily/rewards")).length;
+  const tabs = () => screen.getAllByRole("tab").map(({ textContent }) => textContent);
+  /** A day with no spin that waits, one hour before its end; without `tree` the server has none yet. */
+  const dayWith = (tree?: TreeView): DailyRewards => ({
+    serverDay: "20261225",
+    secondsUntilReset: 3_600,
+    wheel: { day: "20261225", earned: 0, used: 0, next: null, goldenDays: 0, goldenReady: 0 },
+    ...(tree === undefined ? {} : { tree })
+  });
+
   it("offers the wheel's and the compact panel's buttons enabled", () => {
     render(<Lobby />);
     const modes = Array.from(document.querySelectorAll<HTMLButtonElement>(".modeWheel button, .compactLobbyPanel button"));
@@ -506,7 +527,6 @@ describe("the lobby around its layers", () => {
   it("asks what waits again each time the daily rewards open: a spin may have been made on another device", async () => {
     render(<Lobby />);
     await settle();
-    const asked = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/daily/rewards")).length;
     const before = asked();
     click(topBarButton(DAILY));
     await settle();
@@ -516,6 +536,45 @@ describe("the lobby around its layers", () => {
     click(topBarButton(DAILY));
     await settle();
     expect(asked()).toBe(before + 2);
+  });
+
+  it("has the tree beside the wheel once the server tells of it, and with only fruit waiting the button pulses and the window opens on it", async () => {
+    rewards = dayWith();
+    const view = render(<Lobby />);
+    await settle();
+    expect(topBarButton(DAILY).className).not.toContain("dailyPulse");
+    click(topBarButton(DAILY));
+    expect(tabs()).toEqual(["Tasks", "Wheel"]);
+    view.unmount();
+
+    rewards = dayWith({ step: 2, playedDays: 8, waiting: [{ day: "20261224", coins: 3_000 }], playedToday: false });
+    render(<Lobby />);
+    await settle();
+    expect(topBarButton(DAILY).className).toContain("dailyPulse");
+    click(topBarButton(DAILY));
+    expect(tabs()).toEqual(["Tasks", "Wheel", "Tree"]);
+    expect(within(screen.getByRole("tabpanel", { name: "Tree" })).getByText("Collect 3,000")).toBeTruthy();
+    expect(document.querySelector(".dailyFoot")?.textContent).toBe("A new day in 01:00:00");
+  });
+
+  it("asks for the tree and the coins again when a step is refused: they were spent on another device", async () => {
+    rewards = dayWith({ step: 0, playedDays: 0, waiting: [], playedToday: false });
+    coins = 100_000;
+    render(<Lobby />);
+    await settle();
+    click(topBarButton(DAILY));
+    await settle();
+    click(screen.getByRole("tab", { name: "Tree" }));
+    click(screen.getByText("Plant it for 100,000"));
+    const before = asked();
+    // The question takes no answer in its first moment.
+    vi.spyOn(performance, "now").mockReturnValue(performance.now() + 1_000);
+    click(screen.getByRole("button", { name: "Grow" }));
+    vi.mocked(performance.now).mockRestore();
+    await settle();
+    expect(within(screen.getByRole("tabpanel")).getByRole("status").textContent).toBe("Could not do that right now. Try again.");
+    expect(asked()).toBe(before + 1);
+    expect(refreshAccount).toHaveBeenCalledTimes(1);
   });
 });
 

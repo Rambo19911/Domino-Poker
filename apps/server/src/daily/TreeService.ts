@@ -6,9 +6,9 @@ import { createUserLock } from "./userLock.js";
 
 /**
  * The UTC day (ms) on which the tree comes into the game, for every account. Days played before it do
- * not count, and until then there is no tree. The game does not have it yet: hence a day far ahead.
+ * not count, and until then there is no tree.
  */
-export const TREE_FIRST_DAY = Date.UTC(2100, 0, 1);
+export const TREE_FIRST_DAY = Date.UTC(2026, 11, 25);
 
 type NotOpen = "not_open";
 type NotBought = "not_next" | "not_enough_days" | "insufficient_coins";

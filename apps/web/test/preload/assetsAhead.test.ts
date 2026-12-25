@@ -54,6 +54,13 @@ describe("what is loaded ahead", () => {
     for (const picture of wheel) expect(first(paths, picture), picture).toBeLessThan(first(paths, "/tab/"));
   });
 
+  it("has what a tree begins with before the store too; the later steps come with the window", () => {
+    const paths = assetsAhead(GUEST);
+    const tree = paths.filter((path) => path.startsWith("/assets/daily/tree/"));
+    expect([...tree].sort()).toEqual(["acorn", "fruit", "step-1"].map((name) => `/assets/daily/tree/${name}.webp`));
+    for (const picture of tree) expect(first(paths, picture), picture).toBeLessThan(first(paths, "/tab/"));
+  });
+
   it("leaves out the slots and the music", () => {
     expect(assetsAhead(GUEST).filter((path) => path.includes("/slots/") || path.includes("music"))).toEqual([]);
   });

@@ -25,6 +25,7 @@ import { CupArena, type ArenaOrigin } from "./cup/CupArena";
 import { CupBranch } from "./cup/CupBranch";
 import { DailyTasksIcon, DailyWindow, type DailyTab } from "./daily/DailyWindow";
 import { TasksTab } from "./daily/TasksTab";
+import { LiveTreeTab, TreeFoot } from "./daily/TreeTab";
 import { WheelFoot, WheelTab } from "./daily/WheelTab";
 import { StoreDialog, StoreIcon } from "./StoreDialog";
 import { SlotsDialog, SlotsIcon, useSlotsAvailable } from "./SlotsDialog";
@@ -80,8 +81,8 @@ const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "dev";
 
 /**
  * Lobby ekrānam vajadzīgā auth daļa. `getToken` ir iekļauts (Leaderboard dialogam
- * vajag bearer "manai vietai"), bet `token`/`refresh` NETIEK padoti — tie pieder
- * `AppShell` router/sesijas slānim.
+ * vajag bearer "manai vietai"), bet `token` NETIEK padots — tas pieder `AppShell`
+ * router/sesijas slānim. `refresh`: only to ask for the coins again after a refused purchase.
  */
 type LobbyAuth = Pick<
   UseAuthUser,
@@ -97,6 +98,7 @@ type LobbyAuth = Pick<
   | "uploadAvatar"
   | "getToken"
   | "applyBalance"
+  | "refresh"
 >;
 
 /** The Daily Pyramid in the lobby. Without the two actions its buttons can not be pressed. */
@@ -208,13 +210,16 @@ export function LobbyScreen({
   const rewards = useDailyRewards(auth.getToken, isAuthed, tasksRefreshSignal);
   // Ikona pulsē, ja KĀDA no dienas/nedēļas balvām ir savācama.
   const anyTaskClaimable = daily.anyClaimable || weekly.anyClaimable;
-  const wheelTabs = wheelTabsOf(rewards, {
-    audio,
-    locale,
-    look: store.worn?.public,
-    onPlay: closeDialog("tasks"),
-    onBalanceChange: auth.applyBalance
-  });
+  const rewardTabs = [
+    ...wheelTabsOf(rewards, {
+      audio,
+      locale,
+      look: store.worn?.public,
+      onPlay: closeDialog("tasks"),
+      onBalanceChange: auth.applyBalance
+    }),
+    ...treeTabsOf(rewards, auth, audio, locale)
+  ];
 
   const openAuth = () => openDialog("auth");
   const openNews = () => openDialog("news");
@@ -267,7 +272,7 @@ export function LobbyScreen({
     const noDialog = dialog === null && setup === undefined;
     return (
       <main className="lobbyShell" data-cup-open={layerOpen ? "" : undefined}>
-        <LobbyTopBar labels={t} locale={locale} isAuthed={isAuthed} rewardWaits={anyTaskClaimable || wheelTabs.some(({ waits }) => waits)} newsUnread={news.unread} storeDot={storeDot.shown} onOpen={openDialog} />
+        <LobbyTopBar labels={t} locale={locale} isAuthed={isAuthed} rewardWaits={anyTaskClaimable || rewardTabs.some(({ waits }) => waits)} newsUnread={news.unread} storeDot={storeDot.shown} onOpen={openDialog} />
 
         <section className="lobbyContent" aria-labelledby="lobby-title" inert={layerOpen}>
           <h1 className="srOnly" id="lobby-title">{t.lobbyTitle}</h1>
@@ -392,7 +397,7 @@ export function LobbyScreen({
                   />
                 )
               },
-              ...wheelTabs
+              ...rewardTabs
             ]}
             onClose={closeDialog("tasks")}
           />
@@ -536,7 +541,7 @@ function LobbyTopBar({
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly isAuthed: boolean;
-  /** A reward of the daily or weekly tasks, or a spin, waits: the button of the daily rewards pulses. */
+  /** A reward of the daily or weekly tasks, a spin or fruit waits: the button of the daily rewards pulses. */
   readonly rewardWaits: boolean;
   /** Some version brought something the player has not read of: the button has a dot. */
   readonly newsUnread: boolean;
@@ -638,6 +643,34 @@ function wheelTabsOf(
       waits: wheel.next !== null,
       body: <WheelTab {...shown} wheel={wheel} spin={spin} />,
       foot: <WheelFoot locale={shown.locale} late={isLate(rewards)} endsAt={endsAt} />
+    }
+  ];
+}
+
+/** The Domino Tree's part of the window; none until the server has told of a tree, and of the coins it is paid with. */
+function treeTabsOf(
+  { rewards, resetAt, refresh, collectFruit, growTree }: ReturnType<typeof useDailyRewards>,
+  { balance, applyBalance, refresh: refreshAccount }: LobbyAuth,
+  audio: AudioSettings,
+  locale: Locale
+): readonly DailyTab[] {
+  const tree = rewards?.tree;
+  if (tree === undefined || resetAt === null || balance === null) return [];
+  const grow: typeof growTree = async (step) => {
+    const reply = await growTree(step);
+    // Refused: the page did not know what the server knows, such as coins spent on another device.
+    if (!reply.ok && reply.status === 409) {
+      void refresh();
+      refreshAccount();
+    }
+    return reply;
+  };
+  return [
+    {
+      id: "tree",
+      waits: tree.waiting.length > 0,
+      body: <LiveTreeTab audio={audio} locale={locale} tree={tree} balance={balance} collectFruit={collectFruit} growTree={grow} onBalanceChange={applyBalance} />,
+      foot: <TreeFoot locale={locale} resetAt={resetAt} />
     }
   ];
 }
