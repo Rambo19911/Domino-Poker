@@ -97,7 +97,7 @@ export function applyTheme(id: ThemeId): void {
 }
 
 /**
- * Inline bootstrap skripts (`beforeInteractive`): pielieto saglabāto tēmu PIRMS
+ * Inline bootstrap skripts (`EarlyScript`): pielieto saglabāto tēmu PIRMS
  * pirmās krāsošanas, lai nav īslaicīga noklusējuma tēmas mirgojuma. Ģenerēts no
  * tām pašām konstantēm (atslēga, noklusējums, derīgie id), lai nekas nav dublēts.
  * Inline skriptā lieto neapstrādātu `localStorage` ar `try/catch` (nav React).

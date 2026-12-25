@@ -16,7 +16,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 declare global {
   interface Window {
-    /** Agrīni notvertais install events (sk. `app/layout.tsx` beforeInteractive skriptu). */
+    /** Agrīni notvertais install events (sk. `INSTALL_CAPTURE` spēles saknes izkārtojumā). */
     __dominoInstallPromptEvent?: BeforeInstallPromptEvent | undefined;
   }
   interface Navigator {
