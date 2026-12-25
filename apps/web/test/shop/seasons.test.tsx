@@ -132,6 +132,8 @@ describe("the club", () => {
     await click(tab("Club"));
     expect(club().dataset.season).toBe(season);
     expect(club().querySelector("header")?.textContent).toBe(words);
+    expect(club().querySelector<HTMLElement>(".seasonDrift")?.dataset.season).toBe(season);
+    expect(club().querySelectorAll(".seasonDrift .driftPiece")).toHaveLength(22);
     expect(names()).toEqual(NAMES[season]);
     expect(within(panel()).getByRole("heading").textContent).toBe(NAMES[season][0]);
   });

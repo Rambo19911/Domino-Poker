@@ -1,0 +1,160 @@
+/* What falls in a season (components/season/SeasonDrift.tsx), behind the content of the place it is
+   in. A piece falls; the <i> in it sways, spins and tilts, each in a time of its own. The graphics
+   card draws all of it anew in every frame of the screen: a strip of ready frames is seen as a
+   stutter, and any property but these four would have the page painted again and again. */
+.seasonDrift {
+  /* Smaller with the window, without a step: whole from 1000 px on. */
+  --drift-scale: clamp(0.4, tan(atan2(100vw, 1000px)), 1);
+
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  color: var(--season);
+  pointer-events: none;
+  /* The way down is as long as this is high. */
+  container-type: size;
+}
+
+.driftPiece {
+  --edge: calc(var(--size) * var(--drift-scale));
+
+  position: absolute;
+  top: calc(var(--y) * 100%);
+  left: calc(var(--x) * (100% - var(--edge)));
+  width: var(--edge);
+  height: var(--edge);
+  opacity: var(--strength);
+}
+
+.driftPiece > i {
+  position: absolute;
+  inset: 0;
+}
+
+.driftPicture,
+.driftPicture::after {
+  background-size: 200% 100%;
+}
+
+/* The same piece in the second light, over the first: it comes and goes with the tilt, and the piece glints. */
+.driftPicture::after {
+  position: absolute;
+  inset: 0;
+  background-image: inherit;
+  background-position: 100% 0;
+  opacity: 0;
+  content: "";
+}
+
+/* The one place that lets it move: not with less motion asked for, not on a spared computer. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-theme-motion="static"]) .driftPiece {
+    animation: driftFall var(--falls) calc(var(--y) * var(--falls) * -1) linear infinite;
+  }
+
+  /* What the sun sends up rises. */
+  :root:not([data-theme-motion="static"]) .seasonDrift[data-plain][data-season="summer"] .driftPiece {
+    animation-direction: reverse;
+  }
+
+  :root:not([data-theme-motion="static"]) .driftPiece > i {
+    animation:
+      driftSway var(--sways) var(--wait) ease-in-out infinite alternate,
+      driftSpin var(--spins) var(--wait) linear infinite var(--way),
+      driftTilt var(--sways) var(--wait) ease-in-out infinite alternate;
+  }
+
+  /* A dandelion's seed hangs from its umbrella: it swings, and never turns over. */
+  :root:not([data-theme-motion="static"]) .seasonDrift[data-season="summer"] .driftPiece:nth-child(odd) > .driftPicture {
+    animation:
+      driftSway var(--sways) var(--wait) ease-in-out infinite alternate,
+      driftHang var(--sways) var(--wait) ease-in-out infinite alternate;
+  }
+
+  /* A point of light has no sides to turn. */
+  :root:not([data-theme-motion="static"]) .driftPiece > .driftPoint {
+    animation: driftSway var(--sways) var(--wait) ease-in-out infinite alternate;
+  }
+
+  :root:not([data-theme-motion="static"]) .driftPicture::after {
+    animation: driftLight var(--sways) var(--wait) ease-in-out infinite alternate;
+  }
+}
+
+/* Each names both its ends: with one left out, Chrome has the page work out the light in every frame, not the graphics card. */
+@keyframes driftFall {
+  from {
+    transform: translateY(calc(var(--y) * -100cqh - 70px));
+  }
+
+  to {
+    transform: translateY(calc((1 - var(--y)) * 100cqh + 70px));
+  }
+}
+
+@keyframes driftSway {
+  from {
+    translate: calc(var(--sway) * var(--drift-scale) * -1) 0;
+  }
+
+  to {
+    translate: calc(var(--sway) * var(--drift-scale)) 0;
+  }
+}
+
+@keyframes driftSpin {
+  from {
+    rotate: 0deg;
+  }
+
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes driftHang {
+  from {
+    rotate: 16deg;
+  }
+
+  to {
+    rotate: -16deg;
+  }
+}
+
+@keyframes driftTilt {
+  from {
+    transform: perspective(500px) rotateX(var(--tilt-x)) rotateY(calc(var(--tilt-y) * -1));
+  }
+
+  to {
+    transform: perspective(500px) rotateX(calc(var(--tilt-x) * -1)) rotateY(var(--tilt-y));
+  }
+}
+
+@keyframes driftLight {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* --- Plain shapes, for a season without pictures: as small on every screen. --- */
+.seasonDrift[data-plain] .driftPiece {
+  --edge: var(--size);
+}
+
+.driftPiece svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.driftPoint {
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--season), rgb(var(--season-rgb) / 0.35) 45%, transparent);
+}

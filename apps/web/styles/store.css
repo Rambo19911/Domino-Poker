@@ -1569,11 +1569,11 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   }
 }
 
-/* --- The seasons: a colour of its own for each, on its goods and in the club. --- */
-:is(.club, .shopCardTag)[data-season="winter"] { --season: #b4dcff; --season-rgb: 122 186 255; }
-:is(.club, .shopCardTag)[data-season="spring"] { --season: #ffc9d6; --season-rgb: 126 226 160; }
-:is(.club, .shopCardTag)[data-season="summer"] { --season: #ffd977; --season-rgb: 255 196 84; }
-:is(.club, .shopCardTag)[data-season="autumn"] { --season: #ffbd72; --season-rgb: 240 146 58; }
+/* --- The seasons: a colour of its own for each, on its goods, in the club and in what falls. --- */
+:is(.club, .shopCardTag, .seasonDrift)[data-season="winter"] { --season: #b4dcff; --season-rgb: 122 186 255; }
+:is(.club, .shopCardTag, .seasonDrift)[data-season="spring"] { --season: #ffc9d6; --season-rgb: 126 226 160; }
+:is(.club, .shopCardTag, .seasonDrift)[data-season="summer"] { --season: #ffd977; --season-rgb: 255 196 84; }
+:is(.club, .shopCardTag, .seasonDrift)[data-season="autumn"] { --season: #ffbd72; --season-rgb: 240 146 58; }
 
 .seasonGlyph {
   display: block;
@@ -1621,8 +1621,7 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 }
 
 .clubScene,
-.club::before,
-.clubDrift {
+.club::before {
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -1640,70 +1639,6 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   background:
     radial-gradient(62% 60% at 50% 50%, rgb(var(--shadow-rgb) / 0.5), transparent);
   content: "";
-}
-
-.clubDrift {
-  overflow: hidden;
-  color: var(--season);
-  pointer-events: none;
-}
-
-.clubDrift i {
-  --size: calc(8px + var(--near) * 11px);
-  --takes: calc(30s - var(--near) * 14s);
-
-  position: absolute;
-  top: calc(var(--y) * 100%);
-  left: calc(var(--x) * 100%);
-  width: var(--size);
-  height: var(--size);
-  opacity: calc(0.4 + var(--near) * 0.45);
-  animation: clubFall var(--takes) calc(var(--y) * var(--takes) * -1) linear infinite;
-}
-
-.clubDrift i:empty {
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--season), rgb(var(--season-rgb) / 0.35) 45%, transparent);
-}
-
-.clubDrift svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  animation: clubSway 5s calc(var(--x) * -5s) ease-in-out infinite alternate;
-}
-
-/* What the sun sends up rises. */
-.club[data-season="summer"] .clubDrift i {
-  animation-direction: reverse;
-}
-
-.club[data-season="autumn"] .clubDrift i {
-  --size: calc(12px + var(--near) * 12px);
-}
-
-[data-theme-motion="static"] .clubDrift :is(i, svg) {
-  animation: none;
-}
-
-@keyframes clubFall {
-  from {
-    transform: translate(-3cqw, calc(var(--y) * -100cqh - 30px));
-  }
-
-  to {
-    transform: translate(5cqw, calc(105cqh - var(--y) * 100cqh));
-  }
-}
-
-@keyframes clubSway {
-  from {
-    transform: rotate(-50deg);
-  }
-
-  to {
-    transform: rotate(70deg);
-  }
 }
 
 /* In the arch's opening, under what hangs from its top: that ends at 17% of the scene. */

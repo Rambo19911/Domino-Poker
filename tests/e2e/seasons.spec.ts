@@ -192,7 +192,7 @@ for (const motion of ["reduce", "no-preference"] as const) {
     test(`the snow ${motion === "reduce" ? "hangs still" : "falls"}`, async ({ page }) => {
       const store = await openStore(page, SIZES[1]!, "en", DAYS.winter);
       await pickTab(store, "Club");
-      const flakes = store.locator(".clubDrift i");
+      const flakes = store.locator(".club .driftPiece");
       const places = () => flakes.evaluateAll((all) => all.map((flake) => Math.round(flake.getBoundingClientRect().top * 10)));
       await expect(flakes.first()).toBeAttached();
       await page.waitForTimeout(300);
