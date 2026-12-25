@@ -84,6 +84,7 @@ export const da = {
   setTryOn: "Prøv",
   setTakeOff: "Tag af",
   setWearAll: "Brug hele kollektionen",
+  setChanged: "Prisen har ændret sig. Der blev ikke trukket nogen mønter.",
   endsInTime: "Slutter om {time}.",
   soon: "Snart",
   comingSoon: "Kommer snart",

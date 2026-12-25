@@ -84,6 +84,7 @@ export const pl = {
   setTryOn: "Przymierz",
   setTakeOff: "Zdejmij",
   setWearAll: "Załóż całą kolekcję",
+  setChanged: "Cena się zmieniła. Nie pobrano monet.",
   endsInTime: "Kończy się za {time}.",
   soon: "Wkrótce",
   comingSoon: "Już wkrótce",

@@ -84,6 +84,7 @@ export const nl = {
   setTryOn: "Even passen",
   setTakeOff: "Uitdoen",
   setWearAll: "Hele collectie gebruiken",
+  setChanged: "De prijs is veranderd. Er zijn geen munten afgeschreven.",
   endsInTime: "Eindigt over {time}.",
   soon: "Binnenkort",
   comingSoon: "Binnenkort",

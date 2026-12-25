@@ -83,6 +83,7 @@ export const en = {
   setTryOn: "Try on",
   setTakeOff: "Take off",
   setWearAll: "Put on the whole collection",
+  setChanged: "The price has changed. No coins were taken.",
   endsInTime: "Ends in {time}.",
   soon: "Soon",
   comingSoon: "Coming soon",

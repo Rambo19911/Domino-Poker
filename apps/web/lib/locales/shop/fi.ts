@@ -84,6 +84,7 @@ export const fi = {
   setTryOn: "Sovita",
   setTakeOff: "Riisu",
   setWearAll: "Käytä koko kokoelmaa",
+  setChanged: "Hinta on muuttunut. Kolikoita ei veloitettu.",
   endsInTime: "Päättyy {time} kuluttua.",
   soon: "Tulossa",
   comingSoon: "Tulossa pian",

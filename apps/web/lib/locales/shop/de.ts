@@ -84,6 +84,7 @@ export const de = {
   setTryOn: "Anprobieren",
   setTakeOff: "Ablegen",
   setWearAll: "Ganze Kollektion anlegen",
+  setChanged: "Der Preis hat sich geändert. Es wurden keine Münzen abgezogen.",
   endsInTime: "Endet in {time}.",
   soon: "Bald",
   comingSoon: "Bald verfügbar",

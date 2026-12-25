@@ -84,6 +84,7 @@ export const es = {
   setTryOn: "Probar",
   setTakeOff: "Quitar",
   setWearAll: "Equipar toda la colección",
+  setChanged: "El precio cambió. No se descontaron monedas.",
   endsInTime: "Termina en {time}.",
   soon: "Pronto",
   comingSoon: "Próximamente",

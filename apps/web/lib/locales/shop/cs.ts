@@ -84,6 +84,7 @@ export const cs = {
   setTryOn: "Vyzkoušet",
   setTakeOff: "Sundat",
   setWearAll: "Použít celou kolekci",
+  setChanged: "Cena se změnila. Žádné mince nebyly odečteny.",
   endsInTime: "Končí za {time}.",
   soon: "Brzy",
   comingSoon: "Již brzy",

@@ -84,6 +84,7 @@ export const lv = {
   setTryOn: "Pielaikot",
   setTakeOff: "Novilkt",
   setWearAll: "Uzvilkt visu kolekciju",
+  setChanged: "Cena ir mainījusies. Monētas netika atskaitītas.",
   endsInTime: "Beidzas pēc {time}.",
   soon: "Drīz",
   comingSoon: "Drīzumā",

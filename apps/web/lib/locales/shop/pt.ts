@@ -84,6 +84,7 @@ export const pt = {
   setTryOn: "Experimentar",
   setTakeOff: "Tirar",
   setWearAll: "Equipar toda a coleção",
+  setChanged: "O preço mudou. Não foram cobradas moedas.",
   endsInTime: "Termina em {time}.",
   soon: "Em breve",
   comingSoon: "Brevemente",

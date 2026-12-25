@@ -84,6 +84,7 @@ export const hu = {
   setTryOn: "Felpróbálás",
   setTakeOff: "Levétel",
   setWearAll: "Teljes kollekció aktiválása",
+  setChanged: "Az ár megváltozott. Nem vontunk le érmét.",
   endsInTime: "{time} múlva véget ér.",
   soon: "Hamarosan",
   comingSoon: "Hamarosan érkezik",

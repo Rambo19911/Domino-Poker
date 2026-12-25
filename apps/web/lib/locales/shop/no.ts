@@ -84,6 +84,7 @@ export const no = {
   setTryOn: "Prøv",
   setTakeOff: "Ta av",
   setWearAll: "Bruk hele kolleksjonen",
+  setChanged: "Prisen har endret seg. Ingen mynter ble trukket.",
   endsInTime: "Avsluttes om {time}.",
   soon: "Snart",
   comingSoon: "Kommer snart",

@@ -84,6 +84,7 @@ export const et = {
   setTryOn: "Proovi selga",
   setTakeOff: "Võta seljast",
   setWearAll: "Kasuta kogu kollektsiooni",
+  setChanged: "Hind on muutunud. Münte ei võetud.",
   endsInTime: "Lõpuni on jäänud {time}.",
   soon: "Varsti",
   comingSoon: "Peagi tulekul",

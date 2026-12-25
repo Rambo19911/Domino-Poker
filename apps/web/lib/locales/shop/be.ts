@@ -84,6 +84,7 @@ export const be = {
   setTryOn: "Прымераць",
   setTakeOff: "Зняць",
   setWearAll: "Ужыць усю калекцыю",
+  setChanged: "Цана змянілася. Манеты не спісаны.",
   endsInTime: "Завяршаецца праз {time}.",
   soon: "Хутка",
   comingSoon: "Хутка ў продажы",

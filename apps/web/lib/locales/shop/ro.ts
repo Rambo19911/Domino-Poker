@@ -84,6 +84,7 @@ export const ro = {
   setTryOn: "Probează",
   setTakeOff: "Dă jos",
   setWearAll: "Echipează toată colecția",
+  setChanged: "Prețul s-a schimbat. Nu s-a retras nicio monedă.",
   endsInTime: "Se încheie în {time}.",
   soon: "Curând",
   comingSoon: "În curând",

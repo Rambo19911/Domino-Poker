@@ -84,6 +84,7 @@ export const uk = {
   setTryOn: "Приміряти",
   setTakeOff: "Зняти",
   setWearAll: "Застосувати всю колекцію",
+  setChanged: "Ціна змінилася. Монети не списано.",
   endsInTime: "Завершується через {time}.",
   soon: "Скоро",
   comingSoon: "Незабаром",

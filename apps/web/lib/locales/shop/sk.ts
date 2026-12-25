@@ -84,6 +84,7 @@ export const sk = {
   setTryOn: "Vyskúšať si",
   setTakeOff: "Vyzliecť",
   setWearAll: "Použiť celú kolekciu",
+  setChanged: "Cena sa zmenila. Žiadne mince neboli odpočítané.",
   endsInTime: "Do konca zostáva {time}.",
   soon: "Čoskoro",
   comingSoon: "Už čoskoro",

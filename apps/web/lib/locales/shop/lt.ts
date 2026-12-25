@@ -84,6 +84,7 @@ export const lt = {
   setTryOn: "Pasimatuoti",
   setTakeOff: "Nusiimti",
   setWearAll: "Naudoti visą kolekciją",
+  setChanged: "Kaina pasikeitė. Monetos nebuvo nuskaičiuotos.",
   endsInTime: "Baigsis po {time}.",
   soon: "Netrukus",
   comingSoon: "Jau netrukus",

@@ -84,6 +84,7 @@ export const sv = {
   setTryOn: "Prova",
   setTakeOff: "Ta av",
   setWearAll: "Använd hela kollektionen",
+  setChanged: "Priset har ändrats. Inga mynt drogs.",
   endsInTime: "Avslutas om {time}.",
   soon: "Snart",
   comingSoon: "Kommer snart",
