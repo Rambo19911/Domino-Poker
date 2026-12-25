@@ -143,6 +143,24 @@
   }
 }
 
+/* --- The atmosphere of a whole screen (components/season/Atmosphere.tsx): over the background of the
+   screen's shell, which has `position: relative; isolation: isolate`, and behind all else there. --- */
+.atmosphere {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* At a table only its two sides, each as wide as the loose tiles that lie there: nothing falls behind the
+   game. The left half of the pieces comes down on the left, the right one on the right. */
+.atmosphere[data-place="table"] .driftPiece {
+  --side: 10.7cqw;
+  --right: clamp(0, (var(--x) - 0.5) * 100000, 1);
+
+  left: calc(var(--right) * (100% - var(--side)) + (var(--x) * 2 - var(--right)) * (var(--side) - var(--edge)));
+}
+
 /* --- Plain shapes, for a season without pictures: as small on every screen. --- */
 .seasonDrift[data-plain] .driftPiece {
   --edge: var(--size);
