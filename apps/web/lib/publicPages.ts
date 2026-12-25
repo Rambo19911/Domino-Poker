@@ -1,9 +1,10 @@
 import { CLASSIC_ON } from "./classic/classicSwitch";
 import { CUP_ON } from "./cup/cupSwitch";
+import { FIVES_ON } from "./fives/fivesSwitch";
 import { publicPages, type BuildParts } from "./site";
 
 /** The parts of the game this build has. */
-export const BUILD_PARTS: BuildParts = { classic: CLASSIC_ON, cup: CUP_ON };
+export const BUILD_PARTS: BuildParts = { classic: CLASSIC_ON, fives: FIVES_ON, cup: CUP_ON };
 
 /**
  * The public pages of this build, in the order the navigation shows them. The one

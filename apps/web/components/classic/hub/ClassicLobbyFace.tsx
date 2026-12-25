@@ -64,7 +64,7 @@ export function ClassicLobbyFace({
         )
       }
     ],
-    rules: own !== null ? (onClose) => <ClassicRulesDialog audio={audio} labels={labels} locale={locale} onClose={onClose} /> : poker.rules,
+    rules: own !== null ? (onClose) => <ClassicRulesDialog audio={audio} labels={labels} locale={locale} rules={own} onClose={onClose} /> : poker.rules,
     leaderboard: own !== null
       ? (onClose) => (
           <ClassicLeaderboardDialog

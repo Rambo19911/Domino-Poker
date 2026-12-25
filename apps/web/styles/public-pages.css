@@ -229,8 +229,8 @@
   position: absolute;
   inset: auto 0 0;
   z-index: 1;
-  /* As wide as its longest line: the links stay on one, so the block is no higher than
-     it must be, and clear of the name under the Boss Arena's plate. */
+  /* As wide as its longest line: up to eight links stay on one, so the block is no higher
+     than it must be, and clear of the name under the Boss Arena's plate. */
   width: max-content;
   max-width: 100%;
   margin: 0 auto;
@@ -273,6 +273,22 @@
 .lobbyAboutLinks a:hover,
 .lobbyAboutLinks a:focus-visible {
   color: var(--text-primary);
+}
+
+/* A build with every game has nine links. On one line they would reach under the player's
+   card at the right here, so they take two, no wider than the text above them, and the
+   lobby gives the second its height: most of it from the free room over the wheel, so that
+   1366 x 768 still shows it all. */
+@media (min-width: 821px) and (max-width: 1439px) and (min-height: 681px) {
+  .lobbyAboutLinks:has(> :nth-child(9)) {
+    max-width: 84ch;
+    margin: 0 auto;
+  }
+
+  .lobbyShell:has(.lobbyAboutLinks > :nth-child(9)) {
+    padding-top: 80px;
+    padding-bottom: 128px;
+  }
 }
 
 /* Tie paši nosacījumi, kuros `responsive.css` pārslēdz `.lobbyShell` uz

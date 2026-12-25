@@ -7,8 +7,8 @@ import { LANGUAGES, NOT_FOUND, SITE_URLS, html, linksIn, mainOf, params, tags, t
 /**
  * The public page about the Weekly Cup as a visitor and a crawler get it: the
  * addresses in the sitemap, the page's head and its HTML, in a build with the
- * cup on, and nothing of it in a build without. And the four builds there are:
- * with neither Classic Domino nor the cup, with either, with both.
+ * cup on, and nothing of it in a build without. And the builds there are: with
+ * and without the cup, each without Classic Domino, with it, and with All Fives too.
  *
  * The switches are read when the modules load, as in a build, so each case
  * loads the site's modules anew under the switches it is about.
@@ -21,14 +21,16 @@ const CUP_URLS = urlsOf("weekly-cup");
 /** Every build has it. */
 const PYRAMID_URLS = urlsOf("daily-pyramid");
 const CLASSIC_URLS = urlsOf("classic-domino-rules");
+const FIVES_URLS = urlsOf("all-fives-rules");
 
 type Switch = "on" | "";
 
-async function site(cupMode: Switch, classicMode: Switch = "") {
+async function site(cupMode: Switch, classicMode: Switch = "", fivesMode: Switch = "") {
   vi.resetModules();
   vi.stubEnv("NEXT_PUBLIC_CUP_MODE", cupMode);
   vi.stubEnv("NEXT_PUBLIC_CLASSIC_MODE", classicMode);
-  const [sitemap, registry, pages, publicPage, shell, route, classicRoute, home, i18n, texts, pageTexts, rulesPage] = await Promise.all([
+  vi.stubEnv("NEXT_PUBLIC_CLASSIC_FIVES", fivesMode);
+  const [sitemap, registry, pages, publicPage, shell, route, classicRoute, fivesRoute, home, i18n, texts, pageTexts, rulesPage] = await Promise.all([
     import("../app/sitemap"),
     import("../lib/publicDocuments"),
     import("../lib/publicPages"),
@@ -36,13 +38,14 @@ async function site(cupMode: Switch, classicMode: Switch = "") {
     import("../lib/publicShell"),
     import("../app/(public)/[locale]/weekly-cup/page"),
     import("../app/(public)/[locale]/classic-domino-rules/page"),
+    import("../app/(public)/[locale]/all-fives-rules/page"),
     import("../app/(public)/[locale]/page"),
     import("../lib/i18n"),
     import("../lib/cup/texts"),
     import("../lib/cup/pageTexts"),
     import("../lib/cup/rulesPage")
   ]);
-  return { sitemap: sitemap.default, registry, pages, publicPage, shell, route, classicRoute, home, i18n, texts, pageTexts, rulesPage };
+  return { sitemap: sitemap.default, registry, pages, publicPage, shell, route, classicRoute, fivesRoute, home, i18n, texts, pageTexts, rulesPage };
 }
 
 afterEach(() => {
@@ -326,23 +329,28 @@ describe("the Weekly Cup's public page, in a build without the cup", () => {
   });
 });
 
-describe("the four builds there are: with neither Classic Domino nor the cup, with either, with both", () => {
+describe("the builds there are: with and without the cup, Classic Domino and All Fives", () => {
   const SITE = ["home", "rules", "howToPlay", "strategy", "about", "dailyPyramid"];
   const ALWAYS = [...SITE_URLS, ...PYRAMID_URLS];
-  const BUILDS: readonly { cupMode: Switch; classicMode: Switch; pages: string[]; urls: string[] }[] = [
-    { cupMode: "", classicMode: "", pages: SITE, urls: ALWAYS },
-    { cupMode: "", classicMode: "on", pages: [...SITE, "classicRules"], urls: [...ALWAYS, ...CLASSIC_URLS] },
-    { cupMode: "on", classicMode: "", pages: [...SITE, "weeklyCup"], urls: [...ALWAYS, ...CUP_URLS] },
-    { cupMode: "on", classicMode: "on", pages: [...SITE, "classicRules", "weeklyCup"], urls: [...ALWAYS, ...CLASSIC_URLS, ...CUP_URLS] }
+  const BUILDS: readonly { cupMode: Switch; classicMode: Switch; fivesMode: Switch; pages: string[]; urls: string[] }[] = [
+    { cupMode: "", classicMode: "", fivesMode: "", pages: SITE, urls: ALWAYS },
+    { cupMode: "", classicMode: "on", fivesMode: "", pages: [...SITE, "classicRules"], urls: [...ALWAYS, ...CLASSIC_URLS] },
+    { cupMode: "", classicMode: "on", fivesMode: "on", pages: [...SITE, "classicRules", "fivesRules"], urls: [...ALWAYS, ...CLASSIC_URLS, ...FIVES_URLS] },
+    { cupMode: "on", classicMode: "", fivesMode: "", pages: [...SITE, "weeklyCup"], urls: [...ALWAYS, ...CUP_URLS] },
+    // All Fives is a game of Classic Domino's module: without Classic its switch means nothing.
+    { cupMode: "on", classicMode: "", fivesMode: "on", pages: [...SITE, "weeklyCup"], urls: [...ALWAYS, ...CUP_URLS] },
+    { cupMode: "on", classicMode: "on", fivesMode: "", pages: [...SITE, "classicRules", "weeklyCup"], urls: [...ALWAYS, ...CLASSIC_URLS, ...CUP_URLS] },
+    { cupMode: "on", classicMode: "on", fivesMode: "on", pages: [...SITE, "classicRules", "fivesRules", "weeklyCup"], urls: [...ALWAYS, ...CLASSIC_URLS, ...FIVES_URLS, ...CUP_URLS] }
   ];
 
-  it.each(BUILDS)("cup '$cupMode', Classic '$classicMode': the pages, the sitemap and the prerendered addresses agree", async ({ cupMode, classicMode, pages, urls }) => {
-    const { sitemap, pages: built, registry, route, classicRoute } = await site(cupMode, classicMode);
+  it.each(BUILDS)("cup '$cupMode', Classic '$classicMode', All Fives '$fivesMode': the pages, the sitemap and the prerendered addresses agree", async ({ cupMode, classicMode, fivesMode, pages, urls }) => {
+    const { sitemap, pages: built, registry, route, classicRoute, fivesRoute } = await site(cupMode, classicMode, fivesMode);
     expect(built.PUBLIC_PAGES).toEqual(pages);
     expect(sitemap().map((entry) => entry.url).sort()).toEqual([...urls].sort());
     expect(registry.validatePublicDocuments(registry.PUBLIC_DOCUMENTS)).toEqual([]);
     expect(route.generateStaticParams()).toHaveLength(cupMode === "on" ? LANGUAGES.length : 0);
     expect(classicRoute.generateStaticParams()).toHaveLength(classicMode === "on" ? LANGUAGES.length : 0);
+    expect(fivesRoute.generateStaticParams()).toHaveLength(pages.includes("fivesRules") ? LANGUAGES.length : 0);
     expect(urls).toHaveLength(ALWAYS.length + (pages.length - SITE.length) * LANGUAGES.length);
   });
 

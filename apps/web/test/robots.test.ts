@@ -17,10 +17,10 @@ const RULES = FILE.rules as Rule[];
  * Visi indeksējamie publiskie ceļi + spēles sakne. Rāpotājam jātiek pie visiem.
  *
  * Every address any build can have: robots.txt is the same file whatever parts of the
- * game a build has, so the pages about Classic Domino and the Weekly Cup, in each of
+ * game a build has, so the pages about Classic Domino, All Fives and the Weekly Cup, in each of
  * their languages, are held to it here too.
  */
-const PUBLIC_PATHS = [GAME_PATH, ...buildPublicDocuments(publicPages({ classic: true, cup: true })).map((doc) => doc.path)];
+const PUBLIC_PATHS = [GAME_PATH, ...buildPublicDocuments(publicPages({ classic: true, fives: true, cup: true })).map((doc) => doc.path)];
 
 /**
  * Servera maršrutu audits, pierakstīts VERBĀLI (11.1). Avots: `apps/server/src/httpServer.ts`
@@ -126,7 +126,7 @@ describe("robots.txt", () => {
   });
 
   it("the Weekly Cup's page is a public page in every language, though the server's weekly tasks are a technical route", () => {
-    expect(PUBLIC_PATHS).toHaveLength(1 + 10 + 21 + 21 + 21);
+    expect(PUBLIC_PATHS).toHaveLength(1 + 10 + 21 + 21 + 21 + 21);
     expect(PUBLIC_PATHS).toContain("/lv/weekly-cup");
     expect(RENDERING_PATHS).toContain("/images/weekly-cup-open-graph.jpg");
     for (const path of PUBLIC_PATHS.filter((address) => address.endsWith("/weekly-cup"))) {

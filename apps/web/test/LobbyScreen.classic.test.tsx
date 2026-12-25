@@ -580,7 +580,7 @@ describe("the coin of three games, in a build with All Fives", () => {
     expect(fetched).toEqual(["poker", "classic", "fives"]);
   });
 
-  it("has Classic's rules on All Fives too, not Domino Poker's", async () => {
+  it("has All Fives' own rules on All Fives", async () => {
     const { ClassicLobbyFace } = await withFives();
     const poker = { branches: [], rules: () => <p>Domino Poker rules</p> } as unknown as LobbyParts;
     const audio = { play: vi.fn() } as unknown as AudioSettings;
@@ -589,7 +589,7 @@ describe("the coin of three games, in a build with All Fives", () => {
         {(parts) => parts.rules(() => undefined)}
       </ClassicLobbyFace>
     );
-    expect(screen.getByRole("dialog", { name: ct("guideTitle") })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: fivesTexts("en")("guideTitle") })).toBeTruthy();
   });
 
   it("is simply there on the game the device kept, with no turn", async () => {

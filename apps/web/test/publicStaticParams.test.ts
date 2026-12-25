@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import * as about from "../app/(public)/[locale]/about/page";
+import * as fivesRules from "../app/(public)/[locale]/all-fives-rules/page";
 import * as classicRules from "../app/(public)/[locale]/classic-domino-rules/page";
 import * as dailyPyramid from "../app/(public)/[locale]/daily-pyramid/page";
 import * as howToPlay from "../app/(public)/[locale]/how-to-play/page";
@@ -21,7 +22,7 @@ import { LANGUAGES } from "./publicPageKit";
 
 type RouteModule = { readonly generateStaticParams?: () => readonly { readonly locale: string }[] };
 
-const ROUTES: Readonly<Record<PublicPage, RouteModule>> = { home, rules, howToPlay, strategy, about, dailyPyramid, classicRules, weeklyCup };
+const ROUTES: Readonly<Record<PublicPage, RouteModule>> = { home, rules, howToPlay, strategy, about, dailyPyramid, classicRules, fivesRules, weeklyCup };
 
 const localesOf = (page: PublicPage): string[] =>
   PUBLIC_DOCUMENTS.filter((doc) => doc.page === page).map((doc) => doc.locale);
@@ -40,11 +41,13 @@ describe("the addresses a public page is prerendered at", () => {
   });
 
   it("are what each route file itself gives to the build, a page the build does not have giving none", () => {
-    for (const page of publicPages({ classic: true, cup: true })) {
+    for (const page of publicPages({ classic: true, fives: true, cup: true })) {
       expect(ROUTES[page].generateStaticParams?.(), page).toEqual(publicStaticParams(page));
     }
     expect(PUBLIC_PAGES).not.toContain("classicRules");
     expect(ROUTES.classicRules.generateStaticParams?.()).toEqual([]);
+    expect(PUBLIC_PAGES).not.toContain("fivesRules");
+    expect(ROUTES.fivesRules.generateStaticParams?.()).toEqual([]);
     expect(PUBLIC_PAGES).not.toContain("weeklyCup");
     expect(ROUTES.weeklyCup.generateStaticParams?.()).toEqual([]);
   });
@@ -52,8 +55,10 @@ describe("the addresses a public page is prerendered at", () => {
   it("are, for the Daily Pyramid's page, the game's 21 languages in every build there is", () => {
     const everyLanguage = LANGUAGES.map((locale) => ({ locale }));
     for (const classic of [false, true]) {
-      for (const cup of [false, true]) {
-        expect(publicStaticParams("dailyPyramid", buildPublicDocuments(publicPages({ classic, cup }))), `classic ${classic}, cup ${cup}`).toEqual(everyLanguage);
+      for (const fives of [false, true]) {
+        for (const cup of [false, true]) {
+          expect(publicStaticParams("dailyPyramid", buildPublicDocuments(publicPages({ classic, fives, cup }))), `classic ${classic}, fives ${fives}, cup ${cup}`).toEqual(everyLanguage);
+        }
       }
     }
     expect(dailyPyramid.generateStaticParams()).toEqual(everyLanguage);

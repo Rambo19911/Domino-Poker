@@ -5,6 +5,7 @@ import { PUBLIC_PAGES } from "../../apps/web/lib/publicPages";
 import { CUP_CONFIG } from "../../packages/shared/src/cup/config";
 import { CLASSIC_RUN } from "./classic-run";
 import { CUP_RUN } from "./cup-mocks";
+import { FIVES_RUN } from "./fives-run";
 import { getLocal } from "./local-http";
 
 // The public page about the Weekly Cup, as a browser without JavaScript and a crawler get
@@ -65,15 +66,15 @@ test.describe("with the Weekly Cup on", () => {
     await expect(page).toHaveURL(/\/uk\/weekly-cup$/u);
     expect(await page.locator("html").getAttribute("lang")).toBe("uk");
     // Ukrainian has no page of the site's section: the Daily Pyramid's page is beside this
-    // one, and Classic Domino's rules in a build with Classic.
-    await expect(page.locator(".publicNav a")).toHaveText(["Daily Pyramid", ...(CLASSIC_RUN ? [/Classic Domino/u] : []), "Виклик тижня"]);
+    // one, and the rules of Classic Domino and of All Fives in a build that has them.
+    await expect(page.locator(".publicNav a")).toHaveText(["Daily Pyramid", ...(CLASSIC_RUN ? [/Classic Domino/u] : []), ...(FIVES_RUN ? [/All Fives/u] : []), "Виклик тижня"]);
   });
 
   test("the site's navigation names every page of this build, the tournament's last, and marks the page one is on", async ({ page }) => {
     await page.goto("/en/weekly-cup");
     const links = page.locator(".publicNav a");
     await expect(links).toHaveCount(PUBLIC_PAGES.length);
-    expect(PUBLIC_PAGES).toHaveLength(CLASSIC_RUN ? 8 : 7);
+    expect(PUBLIC_PAGES).toHaveLength(7 + Number(CLASSIC_RUN) + Number(FIVES_RUN));
     await expect(links.last()).toHaveText("Weekly Challenge");
     await expect(page.locator('.publicNav a[aria-current="page"]')).toHaveText(["Weekly Challenge"]);
     await page.goto("/lv");

@@ -33,7 +33,8 @@ export const SCREENSHOT_FILES = {
   store: { slug: "domino-poker-store-season", width: 1440, height: 810 },
   gifts: { slug: "domino-poker-table-gifts", width: 1440, height: 810 },
   classicTable: { slug: "classic-domino-table", width: 1440, height: 757 },
-  pyramidTable: { slug: "daily-pyramid-table", width: 1440, height: 810 }
+  pyramidTable: { slug: "daily-pyramid-table", width: 1440, height: 810 },
+  fivesTable: { slug: "all-fives-table", width: 1440, height: 757 }
 } as const satisfies Record<string, ScreenshotFile>;
 
 /** The address of a screenshot's file of the given width. */

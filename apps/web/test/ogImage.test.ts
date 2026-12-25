@@ -19,8 +19,8 @@ import { INDEXED_LOCALES, OG_IMAGE, SHARING_IMAGES, SITE_URL, isIndexedLocale, p
 const IMAGES = Object.entries(SHARING_IMAGES) as [string, SharingImage][];
 const fileOf = (image: SharingImage): string => fileURLToPath(new URL(`../public${image.path}`, import.meta.url));
 
-/** The registry of a build with Classic Domino and the Weekly Cup on: every document the site can have. */
-const EVERY_DOCUMENT = buildPublicDocuments(publicPages({ classic: true, cup: true }));
+/** The registry of a build with Classic Domino, All Fives and the Weekly Cup on: every document the site can have. */
+const EVERY_DOCUMENT = buildPublicDocuments(publicPages({ classic: true, fives: true, cup: true }));
 
 /**
  * JPEG izmēri no SOF marķiera. Apzināti bez attēlu bibliotēkas: `sharp` nav apps/web
@@ -45,7 +45,7 @@ function jpegSize(bytes: Buffer): { width: number; height: number } {
 
 describe("kopīgošanas attēli", () => {
   it("the site declares the game's own image, and one for each game beside it", () => {
-    expect(Object.keys(SHARING_IMAGES)).toEqual(["poker", "classic", "cup", "pyramid"]);
+    expect(Object.keys(SHARING_IMAGES)).toEqual(["poker", "classic", "cup", "pyramid", "fives"]);
     expect(new Set(IMAGES.map(([, image]) => image.path)).size).toBe(IMAGES.length);
   });
 
@@ -104,7 +104,7 @@ describe("publisko lapu og:image", () => {
   });
 
   it("a page about Domino Poker shares the game's image, described in the page's language", () => {
-    const section = EVERY_DOCUMENT.filter((doc) => doc.page !== "classicRules" && doc.page !== "weeklyCup" && doc.page !== "dailyPyramid");
+    const section = EVERY_DOCUMENT.filter((doc) => doc.page !== "classicRules" && doc.page !== "fivesRules" && doc.page !== "weeklyCup" && doc.page !== "dailyPyramid");
     expect(section).toHaveLength(10);
     for (const doc of section) {
       expect(doc.image.path).toBe(SHARING_IMAGES.poker.path);
@@ -134,6 +134,17 @@ describe("publisko lapu og:image", () => {
       expect(doc.image.alt, doc.locale).toContain("Weekly Cup");
       // The picture has no table in it and no other game's emblem.
       expect(doc.image.alt, doc.locale).not.toContain("Classic Domino");
+    }
+    expect(new Set(pages.map((doc) => doc.image.alt)).size).toBe(pages.length);
+  });
+
+  it("All Fives' rules page shares its table and emblem, described in each of its languages in that language's own words", () => {
+    const pages = EVERY_DOCUMENT.filter((doc) => doc.page === "fivesRules");
+    expect(pages).toHaveLength(21);
+    for (const doc of pages) {
+      expect(doc.image.path, doc.locale).toBe("/images/all-fives-open-graph.jpg");
+      // German joins the name to its noun with hyphens: "All-Fives-Tisch".
+      expect(doc.image.alt, doc.locale).toMatch(/All[ -]Fives/u);
     }
     expect(new Set(pages.map((doc) => doc.image.alt)).size).toBe(pages.length);
   });

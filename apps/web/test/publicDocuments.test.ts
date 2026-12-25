@@ -170,15 +170,15 @@ describe("kontrakta validators krīt pie bojāta reģistra", () => {
 // The registry of a build WITH Classic Domino: the site's two-language section and the
 // rules page in every language of the game. Built here by the same function the build
 // uses, so these cases do not depend on the switch the tests run under.
-const ALL_PAGES = publicPages({ classic: true, cup: false });
+const ALL_PAGES = publicPages({ classic: true, fives: false, cup: false });
 const WITH_CLASSIC = buildPublicDocuments(ALL_PAGES);
 const GAME_LANGUAGES = locales.map((entry) => entry.code);
 
 describe("the registry of a build with Classic Domino", () => {
   it("is valid, and holds the build without Classic's documents unchanged and first in each language", () => {
     expect(validatePublicDocuments(WITH_CLASSIC, ALL_PAGES)).toEqual([]);
-    expect(WITH_CLASSIC.filter((doc) => doc.page !== "classicRules")).toEqual(buildPublicDocuments(publicPages({ classic: false, cup: false })));
-    expect(buildPublicDocuments(publicPages({ classic: false, cup: false }))).toEqual(PUBLIC_DOCUMENTS);
+    expect(WITH_CLASSIC.filter((doc) => doc.page !== "classicRules")).toEqual(buildPublicDocuments(publicPages({ classic: false, fives: false, cup: false })));
+    expect(buildPublicDocuments(publicPages({ classic: false, fives: false, cup: false }))).toEqual(PUBLIC_DOCUMENTS);
     expect(WITH_CLASSIC.slice(0, 7).map((doc) => `${doc.locale}:${doc.page}`)).toEqual([
       "en:home",
       "en:rules",
@@ -191,7 +191,7 @@ describe("the registry of a build with Classic Domino", () => {
   });
 
   it("writes each page in its own languages: the section in the indexed two, the Daily Pyramid's and the rules page in all of the game's", () => {
-    for (const page of publicPages({ classic: false, cup: false })) expect(writtenIn(page), page).toEqual(page === "dailyPyramid" ? GAME_LANGUAGES : [...INDEXED_LOCALES]);
+    for (const page of publicPages({ classic: false, fives: false, cup: false })) expect(writtenIn(page), page).toEqual(page === "dailyPyramid" ? GAME_LANGUAGES : [...INDEXED_LOCALES]);
     expect(writtenIn("classicRules")).toEqual(GAME_LANGUAGES);
     expect(GAME_LANGUAGES).toHaveLength(21);
     expect(WITH_CLASSIC.filter((doc) => doc.page === "classicRules").map((doc) => doc.locale)).toEqual(GAME_LANGUAGES);
@@ -255,6 +255,33 @@ describe("what a document says beyond its head", () => {
   });
 });
 
+describe("the registry of a build with All Fives too", () => {
+  const PAGES = publicPages({ classic: true, fives: true, cup: true });
+  const WITH_FIVES = buildPublicDocuments(PAGES);
+
+  it("is valid, with one more page in each of the game's languages, and its other documents are the build's without it", () => {
+    expect(validatePublicDocuments(WITH_FIVES, PAGES)).toEqual([]);
+    expect(writtenIn("fivesRules")).toEqual(GAME_LANGUAGES);
+    expect(WITH_FIVES.filter((doc) => doc.page !== "fivesRules")).toEqual(buildPublicDocuments(publicPages({ classic: true, fives: false, cup: true })));
+    // No two pages of the site have one title or one description, All Fives' beside Classic's.
+    expect(new Set(WITH_FIVES.map((doc) => doc.title)).size).toBe(WITH_FIVES.length);
+    expect(new Set(WITH_FIVES.map((doc) => doc.description)).size).toBe(WITH_FIVES.length);
+  });
+
+  it("has a page that plays All Fives, shows its picture and is about no entity the site describes", () => {
+    const own = WITH_FIVES.filter((doc) => doc.page === "fivesRules");
+    expect(own).toHaveLength(21);
+    for (const doc of own) {
+      expect(doc.play.href, doc.locale).toBe("/#fives");
+      expect(doc.play.label, doc.locale).toContain("All Fives");
+      expect(doc.footerNote, doc.locale).toContain("All Fives");
+      expect(doc.footerNote, doc.locale).toContain("Domino Poker");
+      expect(doc.image, doc.locale).toMatchObject(SHARING_IMAGES.fives);
+      expect("subject" in doc, doc.locale).toBe(false);
+    }
+  });
+});
+
 describe("the validator falls on a broken registry of a build with Classic Domino", () => {
   const broken = (): MutableDocument[] => clone(WITH_CLASSIC);
   const rulesIn = (documents: MutableDocument[], locale: string): MutableDocument => {
@@ -269,7 +296,7 @@ describe("the validator falls on a broken registry of a build with Classic Domin
   });
 
   it("the rules page is in the registry of a build without Classic", () => {
-    const problems = validatePublicDocuments(broken(), publicPages({ classic: false, cup: false }));
+    const problems = validatePublicDocuments(broken(), publicPages({ classic: false, fives: false, cup: false }));
     expect(problems).toHaveLength(GAME_LANGUAGES.length);
     expect(new Set(problems)).toEqual(new Set(["neatbalstīta lapa: classicRules"]));
   });

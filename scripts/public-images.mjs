@@ -1,10 +1,10 @@
 // The site's public images, made from the raw pictures `tests/e2e/public-shots.spec.ts` takes.
 //
-//   1. Build the client with both games on and start it and the game server on the e2e ports
+//   1. Build the client with all games on and start it and the game server on the e2e ports
 //      (a production build: a development server draws its own badge into the page):
-//        NEXT_PUBLIC_CUP_MODE=on NEXT_PUBLIC_CLASSIC_MODE=on npm run build -w apps/web
+//        NEXT_PUBLIC_CUP_MODE=on NEXT_PUBLIC_CLASSIC_MODE=on NEXT_PUBLIC_CLASSIC_FIVES=on npm run build -w apps/web
 //   2. Take the raw pictures:
-//        CUP_E2E=1 CLASSIC_E2E=1 PUBLIC_SHOTS_DIR=<folder> npx playwright test public-shots
+//        CUP_E2E=1 CLASSIC_E2E=1 FIVES_E2E=1 PUBLIC_SHOTS_DIR=<folder> npx playwright test public-shots
 //   3. Make the files:
 //        node scripts/public-images.mjs <folder>
 //
@@ -41,7 +41,8 @@ const SCREENSHOTS = [
   { from: "store-season.png", slug: "domino-poker-store-season" },
   { from: "table-gifts.png", slug: "domino-poker-table-gifts" },
   { from: "classic-table.png", slug: "classic-domino-table" },
-  { from: "pyramid-table.png", slug: "daily-pyramid-table" }
+  { from: "pyramid-table.png", slug: "daily-pyramid-table" },
+  { from: "fives-table.png", slug: "all-fives-table" }
 ];
 const WIDTHS = [1440, 800];
 
@@ -54,7 +55,8 @@ const BY_PYRAMID = { size: 290, left: 873, top: 320 };
 const TABLES = [
   { from: "trick-share.png", emblem: "domino_poker_logo.webp", to: "domino-poker-open-graph.jpg" },
   { from: "classic-table-share.png", emblem: "classic-domino.webp", to: "classic-domino-open-graph.jpg" },
-  { from: "pyramid-table-share.png", emblem: "daily-pyramid.webp", to: "daily-pyramid-open-graph.jpg", over: BY_PYRAMID }
+  { from: "pyramid-table-share.png", emblem: "daily-pyramid.webp", to: "daily-pyramid-open-graph.jpg", over: BY_PYRAMID },
+  { from: "fives-table-share.png", emblem: "all-fives.webp", to: "all-fives-open-graph.jpg" }
 ];
 /**
  * The cup's sharing image: its lobby two columns wide, and the emblem beside it on the

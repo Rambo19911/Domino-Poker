@@ -13,7 +13,8 @@ export interface PublicChrome {
   /**
    * `classicRules` is the heading of Classic Domino's rules page (`guideTitle` of the
    * game's texts). Written here once more because the lobby reads this module and must
-   * not load Classic's texts; a test holds the two equal. `weeklyCup` is the cup's
+   * not load Classic's texts; a test holds the two equal. `fivesRules` is the same of
+   * All Fives. `weeklyCup` is the cup's
    * name as people read it (the cup's `title`), written here once more for the same
    * reason and held equal by a test. `dailyPyramid` is a name, the same in every language.
    */
@@ -39,6 +40,7 @@ const CHROME: Record<IndexedLocale, PublicChrome> = {
       about: "About",
       dailyPyramid: "Daily Pyramid",
       classicRules: "Classic Domino rules",
+      fivesRules: "All Fives rules",
       weeklyCup: "Weekly Challenge"
     },
     playCta: "Play Domino Poker",
@@ -59,6 +61,7 @@ const CHROME: Record<IndexedLocale, PublicChrome> = {
       about: "Par spēli",
       dailyPyramid: "Daily Pyramid",
       classicRules: "Classic Domino noteikumi",
+      fivesRules: "All Fives noteikumi",
       weeklyCup: "Nedēļas izaicinājums"
     },
     playCta: "Spēlēt Domino Poker",

@@ -13,7 +13,8 @@
 // patstāvīgi novecojoša adrešu kopija.
 //
 // Classic Domino's rules page is a page of the build only with `NEXT_PUBLIC_CLASSIC_MODE=on`,
-// and the Weekly Cup's page only with `NEXT_PUBLIC_CUP_MODE=on`: four builds in all.
+// All Fives' only with `NEXT_PUBLIC_CLASSIC_FIVES=on` beside it, and the Weekly Cup's page
+// only with `NEXT_PUBLIC_CUP_MODE=on`: six builds in all.
 // Run the script with the SAME values the build had: it then asks for those pages'
 // addresses too, and refuses a page of a part the build was not told it has. Which of the
 // game's languages a page is written in the script does not know (that list cannot be
@@ -37,6 +38,7 @@ import {
 /** The pages of the build: the same switches, read the same way, as `lib/publicPages.ts`. */
 const PUBLIC_PAGES = publicPages({
   classic: buildSwitch(process.env.NEXT_PUBLIC_CLASSIC_MODE),
+  fives: buildSwitch(process.env.NEXT_PUBLIC_CLASSIC_FIVES),
   cup: buildSwitch(process.env.NEXT_PUBLIC_CUP_MODE)
 });
 
@@ -44,6 +46,7 @@ const PUBLIC_PAGES = publicPages({
 const PART_PAGES = [
   { page: "dailyPyramid", name: "Daily Pyramid lapa" },
   { page: "classicRules", name: "Classic Domino noteikumi" },
+  { page: "fivesRules", name: "All Fives noteikumi" },
   { page: "weeklyCup", name: "Weekly Cup lapa" }
 ];
 

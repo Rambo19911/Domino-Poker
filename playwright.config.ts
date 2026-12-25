@@ -26,6 +26,7 @@ if (classicOn && cupOn && database === undefined) throw new Error("CUP_E2E=1 wit
 // rules page with the one, the Weekly Cup's page with the other): the specs must expect
 // the pages the client under test has. The workers inherit this process's environment.
 if (classicOn) process.env.NEXT_PUBLIC_CLASSIC_MODE = "on";
+if (fivesOn) process.env.NEXT_PUBLIC_CLASSIC_FIVES = "on";
 if (cupOn) process.env.NEXT_PUBLIC_CUP_MODE = "on";
 const webEnv = {
   // The client finds the game server on port 4000 by itself; told only when it is elsewhere.

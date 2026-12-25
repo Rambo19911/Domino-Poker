@@ -9,6 +9,7 @@
 
 import { classicRulesContent } from "./classic/rulesPage";
 import { cupRulesContent } from "./cup/rulesPage";
+import { fivesRulesContent } from "./fives/rulesPage";
 import { GAME_ENTITY_ID } from "./gameStructuredData";
 import { locales, type Locale } from "./i18n";
 import { getPublicChrome } from "./publicNav";
@@ -181,6 +182,7 @@ const WRITTEN: Record<PublicPage, (locale: Locale) => PageContent | undefined> =
   about: sectionContent("about"),
   dailyPyramid: pyramidRulesContent,
   classicRules: classicRulesContent,
+  fivesRules: fivesRulesContent,
   weeklyCup: cupRulesContent
 };
 

@@ -7,6 +7,7 @@ import { weeklyTasks } from "../../apps/web/test/boss/weeklyTasks";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { CLASSIC_RUN } from "./classic-run";
 import { CUP_RUN, mockCup, PLAYER, STATES, WEDNESDAY } from "./cup-mocks";
+import { FIVES_RUN, FIVES_RUN_NOTE } from "./fives-run";
 import { serverPort } from "./ports";
 import { openRoomTable } from "./room-table";
 
@@ -16,7 +17,8 @@ import { openRoomTable } from "./room-table";
 //
 // Runs only when PUBLIC_SHOTS_DIR names the folder to write to, in a run with both the
 // Weekly Cup and Classic Domino on (CUP_E2E=1 CLASSIC_E2E=1): the production site has
-// both, and its lobby is the one the pictures show. Take them from a production build
+// both, and its lobby is the one the pictures show. All Fives' table needs its game on as
+// well (FIVES_E2E=1), and a lobby has one more plate then. Take them from a production build
 // (`next build` + `next start` on the run's ports, which Playwright then reuses): a
 // development server draws its own badge into the page.
 //
@@ -154,6 +156,36 @@ test("Classic Domino: a table against bots, some tiles down", async ({ page }) =
   await page.setViewportSize(SHARE);
   await settle(page);
   await page.screenshot({ path: `${dir}/classic-table-share.png` });
+});
+
+test("All Fives: a table against bots, with tiles on all four arms", async ({ page }) => {
+  test.skip(!FIVES_RUN, FIVES_RUN_NOTE);
+  test.setTimeout(120_000);
+  // Not a first match: no hint stands on the table.
+  await page.addInitScript(() => localStorage.setItem("domino-poker-fives-tutorial", "used"));
+  await lobby(page, TRICK);
+  await page.goto("/#fives=public-pictures");
+  await page.getByRole("dialog", { name: "All Fives" }).getByRole("button", { name: "Play", exact: true }).click();
+  const table = page.locator("main.classicScreen:not([data-phone])");
+  const tile = table.locator(".classicHandTile:not([disabled])");
+  const place = table.locator("button.fivesSlot");
+  // A side arm without a tile has a bare dot at its end, one with a tile a number.
+  const arms = table.locator(".fivesEnd:not(.bare)");
+  for (let step = 0; ; step += 1) {
+    if (step > 400) throw new Error("no turn of the player's came with tiles on all four arms");
+    await page.clock.runFor(500);
+    if (await place.first().isVisible()) await place.first().click();
+    else if (await tile.first().isVisible()) {
+      if ((await arms.count()) === 4) break;
+      await tile.first().click();
+    }
+  }
+  await settle(page);
+  await page.screenshot({ path: `${dir}/fives-table.png` });
+
+  await page.setViewportSize(SHARE);
+  await settle(page);
+  await page.screenshot({ path: `${dir}/fives-table-share.png` });
 });
 
 /** The best of the day, by invented names: how often each parked a tile, and the seconds it took. */

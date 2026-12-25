@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { generateMetadata as aboutMetadata } from "../app/(public)/[locale]/about/page";
+import { generateMetadata as fivesRulesMetadata } from "../app/(public)/[locale]/all-fives-rules/page";
 import { generateMetadata as classicRulesMetadata } from "../app/(public)/[locale]/classic-domino-rules/page";
 import { generateMetadata as dailyPyramidMetadata } from "../app/(public)/[locale]/daily-pyramid/page";
 import { generateMetadata as howToPlayMetadata } from "../app/(public)/[locale]/how-to-play/page";
@@ -158,6 +159,8 @@ const ROUTE_METADATA: Readonly<
   dailyPyramid: dailyPyramidMetadata,
   // Classic Domino's rules page: in a build with Classic on (`classicRulesPublicPage.test.ts`).
   classicRules: classicRulesMetadata,
+  // All Fives' rules page: in a build with All Fives on (`fivesRulesPublicPage.test.ts`).
+  fivesRules: fivesRulesMetadata,
   // The Weekly Cup's page: in a build with the cup on (`weeklyCupPublicPage.test.ts`).
   weeklyCup: weeklyCupMetadata
 };

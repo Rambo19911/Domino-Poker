@@ -8,8 +8,9 @@ import { publicPages } from "../lib/site";
 // What the shell shows around a public document: the pages beside it and its other
 // languages. In a build without Classic it is what the two-language section always had.
 
-const WITH_CLASSIC = buildPublicDocuments(publicPages({ classic: true, cup: false }));
-const WITH_BOTH = buildPublicDocuments(publicPages({ classic: true, cup: true }));
+const WITH_CLASSIC = buildPublicDocuments(publicPages({ classic: true, fives: false, cup: false }));
+const WITH_BOTH = buildPublicDocuments(publicPages({ classic: true, fives: false, cup: true }));
+const WITH_ALL = buildPublicDocuments(publicPages({ classic: true, fives: true, cup: true }));
 
 const doc = (locale: Parameters<typeof findPublicDocument>[0], page: Parameters<typeof findPublicDocument>[1], documents = PUBLIC_DOCUMENTS): PublicDocument => {
   const found = findPublicDocument(locale, page, documents);
@@ -70,6 +71,22 @@ describe("a public page's navigation", () => {
       expect(nav?.items.map((item) => item.href), code).toEqual(WITH_BOTH.filter((other) => other.locale === code).map((other) => other.path));
       expect(nav?.items).toHaveLength(8);
       expect(nav?.items.slice(-3).map((item) => item.label), code).toEqual((["dailyPyramid", "classicRules", "weeklyCup"] as const).map((page) => doc(code, page, WITH_BOTH).heading));
+    }
+  });
+});
+
+describe("a public page's navigation in a build with All Fives", () => {
+  it("names its rules after Classic Domino's, as the page is headed, in every language", () => {
+    expect(shellNav(doc("lv", "home", WITH_ALL), WITH_ALL)?.items.slice(-3)).toEqual([
+      { href: "/lv/classic-domino-rules", label: "Classic Domino noteikumi", current: false },
+      { href: "/lv/all-fives-rules", label: "All Fives noteikumi", current: false },
+      { href: "/lv/weekly-cup", label: "Nedēļas izaicinājums", current: false }
+    ]);
+    for (const { code } of locales) {
+      const own = doc(code, "fivesRules", WITH_ALL);
+      const items = shellNav(own, WITH_ALL)?.items;
+      expect(items?.filter((item) => item.current), code).toEqual([{ href: `/${code}/all-fives-rules`, label: own.heading, current: true }]);
+      expect(items?.at(-2)?.current, code).toBe(true);
     }
   });
 });

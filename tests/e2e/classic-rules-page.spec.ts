@@ -4,6 +4,7 @@ import { CLASSIC_CONFIG } from "../../packages/core/src/classic/config";
 import { PUBLIC_DOCUMENTS } from "../../apps/web/lib/publicDocuments";
 import { CLASSIC_RUN } from "./classic-run";
 import { CUP_RUN } from "./cup-mocks";
+import { FIVES_RUN } from "./fives-run";
 import { getLocal } from "./local-http";
 
 // Classic Domino's public rules page (J24), as a browser without JavaScript and a crawler
@@ -59,8 +60,8 @@ test.describe("with Classic Domino on", () => {
     await expect(page).toHaveURL(/\/uk\/classic-domino-rules$/u);
     expect(await page.locator("html").getAttribute("lang")).toBe("uk");
     // Ukrainian has no page of the site's section: the Daily Pyramid's page is beside this
-    // one, and the Weekly Cup's in a build with the cup.
-    await expect(page.locator(".publicNav a")).toHaveCount(CUP_RUN ? 3 : 2);
+    // one, and All Fives' and the Weekly Cup's in a build that has them.
+    await expect(page.locator(".publicNav a")).toHaveCount(2 + Number(FIVES_RUN) + Number(CUP_RUN));
   });
 
   for (const viewport of [

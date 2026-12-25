@@ -44,10 +44,10 @@ export function publicLocaleFor(uiLocale: string): IndexedLocale {
 
 // Publiskās lapas un to slug. Tukšs slug = valodas sākumlapa.
 //
-// `classicRules` is Classic Domino's rules page (J24) and `weeklyCup` the page about
-// the Weekly Cup. Unlike the site's two-language section about Domino Poker
+// `classicRules` is Classic Domino's rules page (J24), `fivesRules` All Fives' and
+// `weeklyCup` the page about the Weekly Cup. Unlike the site's two-language section about Domino Poker
 // (`SectionPage`), each is written in every language of the game and is live only in a
-// build that has the part of the game it is about (`publicPages`). `dailyPyramid`, the
+// build that has the parts of the game it needs (`publicPages`). `dailyPyramid`, the
 // page about the Daily Pyramid, is in every language too, and every build has it.
 // Which languages a page is written in is said where its content is
 // (`publicDocuments.ts`), not here: an address has the same shape in any language, and
@@ -60,6 +60,7 @@ export const PAGE_SLUGS = {
   about: "about",
   dailyPyramid: "daily-pyramid",
   classicRules: "classic-domino-rules",
+  fivesRules: "all-fives-rules",
   weeklyCup: "weekly-cup"
 } as const;
 
@@ -68,11 +69,16 @@ export type PublicPage = keyof typeof PAGE_SLUGS;
 /** The parts of the game a build is made with or without: each has a switch of its own. */
 export interface BuildParts {
   readonly classic: boolean;
+  readonly fives: boolean;
   readonly cup: boolean;
 }
 
-/** The pages that are about one such part, each with the part it is about. */
-const PART_OF_PAGE = { classicRules: "classic", weeklyCup: "cup" } as const satisfies Partial<Record<PublicPage, keyof BuildParts>>;
+/** The pages that are about such parts, each with every part it needs: All Fives is a game of Classic Domino's module. */
+const PARTS_OF_PAGE: Partial<Record<PublicPage, readonly (keyof BuildParts)[]>> = {
+  classicRules: ["classic"],
+  fivesRules: ["classic", "fives"],
+  weeklyCup: ["cup"]
+};
 
 /**
  * A page of the two-language section about Domino Poker: written in exactly the indexed
@@ -89,11 +95,7 @@ const ALL_PAGES = Object.keys(PAGE_SLUGS) as readonly PublicPage[];
  * `publicPages.ts`; this module reads no switch, so a plain Node script can import it.
  */
 export function publicPages(parts: BuildParts): readonly PublicPage[] {
-  const partOf: Partial<Record<PublicPage, keyof BuildParts>> = PART_OF_PAGE;
-  return ALL_PAGES.filter((page) => {
-    const part = partOf[page];
-    return part === undefined || parts[part];
-  });
+  return ALL_PAGES.filter((page) => (PARTS_OF_PAGE[page] ?? []).every((part) => parts[part]));
 }
 
 /** The address of a page in a language: `/<language>` for the home page, `/<language>/<slug>` for the others. */
@@ -146,7 +148,8 @@ export const SHARING_IMAGES = {
   poker: { path: "/images/domino-poker-open-graph.jpg", width: 1200, height: 630 },
   classic: { path: "/images/classic-domino-open-graph.jpg", width: 1200, height: 630 },
   cup: { path: "/images/weekly-cup-open-graph.jpg", width: 1200, height: 630 },
-  pyramid: { path: "/images/daily-pyramid-open-graph.jpg", width: 1200, height: 630 }
+  pyramid: { path: "/images/daily-pyramid-open-graph.jpg", width: 1200, height: 630 },
+  fives: { path: "/images/all-fives-open-graph.jpg", width: 1200, height: 630 }
 } as const satisfies Record<string, SharingImage>;
 
 /** One of the declared sharing images, as a page's language describes it to those who do not see it. */

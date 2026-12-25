@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Production's build: Classic Domino and the Weekly Cup. The switches are read when the
 // lobby's modules load, so they are set before any of them is imported.
@@ -9,6 +9,11 @@ vi.hoisted(() => {
 });
 
 import { lobbyPublicLinks } from "./lobbyPublicLinks";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.resetModules();
+});
 
 describe("the lobby's links to the public pages, in a build with Classic Domino and the Weekly Cup", () => {
   it("are eight: the five about Domino Poker, the Daily Pyramid, Classic Domino's rules, then the tournament", () => {
@@ -32,5 +37,20 @@ describe("the lobby's links to the public pages, in a build with Classic Domino 
       "/en/classic-domino-rules",
       "/en/weekly-cup"
     ]);
+  });
+
+  it("are nine with All Fives too, whose rules stand after Classic Domino's", async () => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_CLASSIC_FIVES", "on");
+    const { lobbyPublicLinks: linksWithFives } = await import("./lobbyPublicLinks");
+    const links = linksWithFives("lv");
+    expect(links).toHaveLength(9);
+    expect(links.slice(-3)).toEqual([
+      { href: "/lv/classic-domino-rules", text: "Classic Domino noteikumi", lang: "lv" },
+      { href: "/lv/all-fives-rules", text: "All Fives noteikumi", lang: "lv" },
+      { href: "/lv/weekly-cup", text: "Nedēļas izaicinājums", lang: "lv" }
+    ]);
+    // A language the public section is not written in is led to the English pages.
+    expect(linksWithFives("de").at(-2)).toEqual({ href: "/en/all-fives-rules", text: "All Fives rules", lang: "en" });
   });
 });
