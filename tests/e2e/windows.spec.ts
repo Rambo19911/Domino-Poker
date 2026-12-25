@@ -36,8 +36,6 @@ type Size = (typeof SIZES)[number];
 const LANGUAGES = process.env.WINDOW_LANGUAGES?.split(",") ?? ["en"];
 /** The least contrast there may be: solid, every word has it; through glass, what is easy to read may have less. */
 const LEAST = { normal: 4.5, easyOnGlass: 3 } as const;
-/** Without a graphics card edges are smoothed a hair differently, and the same words measure a few hundredths less. */
-const SPARE = 0.1;
 
 test.use({ locale: "en-GB", contextOptions: { reducedMotion: "reduce" } });
 test.setTimeout(240_000);
@@ -137,7 +135,7 @@ function lookAt(page: Page, size: Size, language: string): Look {
         const kind = `${glass}, ${easy ? "easy" : "normal"}`;
         if (contrast < (found.get(kind)?.[0] ?? Infinity)) found.set(kind, [contrast, what]);
         const least = easy && glass !== "off" ? LEAST.easyOnGlass : LEAST.normal;
-        if (contrast < least - SPARE) unread.push(what);
+        if (contrast < least) unread.push(what);
       }
     }
     await page.evaluate(() => delete document.documentElement.dataset.theme);
@@ -278,6 +276,10 @@ const SCENES: Readonly<Record<string, Scene>> = {
 
     const bar = page.locator(".lobbyTopBar");
     const tasks = await open(bar.locator(".lobbyDailyButton"), page.locator(".dailyWindow"));
+    // The words of the wheel lie on its painted fields in any window. They are large and bold, and are read at 3 to 1.
+    const fields = tasks.locator(".sceneStage .prizeWords");
+    for (const { words, contrast } of await readings(page, fields)) expect.soft(contrast, `the wheel's "${words}"`).toBeGreaterThanOrEqual(3);
+    await fields.evaluateAll((all) => all.forEach((words) => (words.dataset.own = "")));
     await look("wheel", tasks);
     answers["/daily/rewards"] = spins({ goldenDays: 7, goldenReady: 1, next: "wheel:gold:1" });
     await escape(page, tasks);
@@ -738,7 +740,8 @@ test.describe("the daily rewards in a low window", () => {
       expect(box.y >= 0 && box.y + box.height <= size.height, "on the screen").toBe(true);
       expect(await window.evaluate((element) => element.scrollWidth - element.clientWidth), "scrolls sideways").toBe(0);
       const clock = window.getByRole("region", { name: "Daily" }).getByText(/^Resets in/u);
-      await expect(clock).not.toBeInViewport({ ratio: 1 });
+      // On a computer it all fits where the system's letters are narrow.
+      if (phone) await expect(clock).not.toBeInViewport({ ratio: 1 });
       await page.mouse.move(size.width / 2, size.height / 2);
       await page.mouse.wheel(0, 1_000);
       await expect(clock).toBeInViewport({ ratio: 1 });

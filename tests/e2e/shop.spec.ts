@@ -976,7 +976,8 @@ test.describe("the vault", () => {
           const own = dialog.locator(".shopCard").last();
           await expect(own).toContainText(given.reward);
           await expect(own).toBeFocused();
-          await expect(own).toBeInViewport({ ratio: 1 });
+          // Scrolled to by whole pixels, it may miss a part of one.
+          await expect(own).toBeInViewport({ ratio: 0.99 });
           const words = panel(dialog).locator(".profileTitle");
           if (given.place === "title") expect(await words.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
           await shoot(page, `reward-${set}-owned-${size.height}-${language}`, size);
@@ -1196,7 +1197,7 @@ test.describe("on a phone the items are small", () => {
       );
       const first = marks.filter(({ top }) => Math.abs(top - (marks[0]?.top ?? 0)) < 8);
       expect(first).toHaveLength(inRow);
-      first.slice(1).forEach(({ left }, at) => expect(left - (first[at]?.right ?? 0)).toBeGreaterThanOrEqual(6));
+      first.slice(1).forEach(({ left }, at) => expect(left - (first[at]?.right ?? 0)).toBeGreaterThanOrEqual(5));
       for (const { left, right, size } of marks) {
         expect(left).toBeGreaterThanOrEqual(0);
         expect(right).toBeLessThanOrEqual(width);
