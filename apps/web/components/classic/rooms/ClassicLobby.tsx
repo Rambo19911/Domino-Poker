@@ -13,6 +13,7 @@ import { fivesTexts } from "../../../lib/fives/texts";
 import type { Locale } from "../../../lib/i18n";
 import type { LinkState } from "../../../lib/live/sharedConnection";
 import { BotMark } from "../../cup/BotMark";
+import { Decor } from "../../decor/Decor";
 import { PlayerAvatar } from "../../PlayerAvatar";
 import { usePlayerOpener } from "../../profile/PlayerWindows";
 import { Button } from "../../ui/Button";
@@ -67,6 +68,8 @@ export function ClassicLobby({
   const [filter, setFilter] = useState<LobbyFilter>("all");
   const list = lobbyRows(rooms ?? [], filter, { game, guest, words });
   const offline = link !== "open";
+  /** What stands behind the rooms, once it is known whether there are any. */
+  const decorOf = (place: "classicList" | "classicSide"): ReactNode => rooms !== null && <Decor place={place} full={list.rows.length > 0} />;
 
   return (
     <main className="classicRooms mpLobby" aria-labelledby="classic-rooms-title">
@@ -101,7 +104,10 @@ export function ClassicLobby({
               <RoomList rows={list.rows} canCreate={canOpen && list.counts.all === 0} guest={guest} offline={offline} t={t} onCreate={onCreate} onSit={onSit} onWatch={onWatch} />
             )}
           </section>
-          <HowItWorks game={game} t={t} locale={locale} onRules={onRules} />
+          <HowItWorks game={game} t={t} locale={locale} onRules={onRules}>
+            {decorOf("classicSide")}
+          </HowItWorks>
+          {decorOf("classicList")}
         </div>
       </div>
       {children}
@@ -328,7 +334,20 @@ function FreeCircle({
 }
 
 /** How a room works: the same for both games but for how the match ends. The button opens the game's own rules. */
-function HowItWorks({ game, t, locale, onRules }: { readonly game: Rules; readonly t: ClassicTexts; readonly locale: Locale; readonly onRules: () => void }) {
+function HowItWorks({
+  game,
+  t,
+  locale,
+  onRules,
+  children
+}: {
+  readonly game: Rules;
+  readonly t: ClassicTexts;
+  readonly locale: Locale;
+  readonly onRules: () => void;
+  /** What stands in the empty part of the column, under the button. */
+  readonly children?: ReactNode;
+}) {
   const [target, guide] = game === "fives" ? [fivesTexts(locale)("guideMatchTarget", FIVES_CONFIG.target), fivesTexts(locale)("guideTitle")] : [t("ruleTarget"), t("guideTitle")];
   return (
     <aside className="classicRoomsRules" aria-labelledby="classic-rules-title">
@@ -341,6 +360,7 @@ function HowItWorks({ game, t, locale, onRules }: { readonly game: Rules; readon
       <Button className="classicRoomsGuide" variant="secondary" onClick={onRules}>
         {guide}
       </Button>
+      <div className="classicRoomsRest">{children}</div>
     </aside>
   );
 }

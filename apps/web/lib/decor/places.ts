@@ -114,13 +114,14 @@ export const PLACES = {
       { kind: "object", name: "table", x: 276, y: 4, width: 953, height: 536, opacity: 1, full: 0.17, anchor: [0.5, 0.5] }
     ]
   },
+  // What the rules leave empty in their column: 251 px in Latvian and English. `small` is the least it is shown in.
   classicSide: {
-    region: [338, 765], small: [338, 623], from: WIDE,
+    region: [340, 251], small: [340, 150], from: WIDE,
     pieces: [
-      { kind: "glow", colour: "deep", x: -31, y: 538, width: 400, height: 260, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
-      { kind: "rays", colour: "primary", x: -61, y: 528, width: 460, height: 460, from: -180, to: 0, count: 19, inner: 0.2, arcs: 3, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
-      { kind: "object", name: "fan", x: 61, y: 602, width: 220, height: 124, opacity: 1, full: 0.75, anchor: [0.5, 1] },
-      { kind: "line", x: 24, y: 532, width: 290, height: 24, opacity: 0.85, full: 0.85, anchor: [0.5, 1] }
+      { kind: "glow", colour: "deep", x: -30, y: 24, width: 400, height: 260, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
+      { kind: "rays", colour: "primary", x: -60, y: 14, width: 460, height: 460, from: -180, to: 0, count: 19, inner: 0.2, arcs: 3, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
+      { kind: "object", name: "fan", x: 62, y: 88, width: 220, height: 124, opacity: 1, full: 0.75, anchor: [0.5, 1] },
+      { kind: "line", x: 25, y: 18, width: 290, height: 24, opacity: 0.85, full: 0.85, anchor: [0.5, 1] }
     ]
   },
   cupPath: {

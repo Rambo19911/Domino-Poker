@@ -77,9 +77,18 @@
 }
 
 .classicRoomsBody {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
   min-height: 0;
+  isolation: isolate;
+}
+
+/* The decor behind the list, in the field an empty list has: the column without its padding and the
+   line of words on top. Beside the list, not in it, for the list scrolls. */
+.classicRoomsBody > .decor {
+  grid-area: 1 / 1 / 2 / 2;
+  margin: 48px 24px 24px;
 }
 
 .classicRoomsList {
@@ -318,6 +327,8 @@ button.classicLobbySeat:disabled {
 }
 
 .classicRoomsRules {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
   padding: 16px 24px 24px;
   overflow: auto;
@@ -343,7 +354,25 @@ button.classicLobbySeat:disabled {
 
 /* The way to the game's whole rules, under the room's short list. */
 .classicRoomsGuide {
+  align-self: start;
   margin-top: 16px;
+}
+
+/* What the rules leave empty in their column, down to its edges: as much or as little as the
+   language needs. No higher than the column's padding, it adds nothing to what scrolls. */
+.classicRoomsRest {
+  position: relative;
+  flex: 1 0 24px;
+  margin: 0 -24px -24px;
+  container-type: size;
+  isolation: isolate;
+}
+
+/* So little room that the fan would be a crumb: none then. */
+@container (max-height: 149px) {
+  .classicRoomsRest > .decor {
+    display: none;
+  }
 }
 
 /* The phone and short windows: the panel is the whole window, the wheel in the top-right corner, one column. */
@@ -408,8 +437,13 @@ button.classicLobbySeat:disabled {
     white-space: nowrap;
   }
 
-  .classicRoomsBody {
+  .classicRoomsBody,
+  .classicRoomsRules {
     display: block;
+  }
+
+  .classicRoomsRest {
+    display: none;
   }
 
   .classicRoomsList,
@@ -842,5 +876,17 @@ button.classicLobbySeat:disabled {
 .classicRoomsEmpty {
   flex: 1 1 auto;
   align-content: center;
+}
+
+/* The words stand on the table, only where there is a table: soft dark ground behind them, and a
+   halo for the ends of a long line, which reach past it over the table's gold rim. */
+.classicRoomsBody:has(> .decor) .classicRoomsEmpty {
+  background: radial-gradient(250px 90px, rgb(var(--cup-layer-rgb) / 0.9) 30%, transparent);
+}
+
+.classicRoomsBody:has(> .decor) .classicRoomsEmpty > :not(button) {
+  text-shadow:
+    0 1px 2px rgb(var(--shadow-rgb) / 0.9),
+    0 0 12px rgb(var(--shadow-rgb) / 0.8);
 }
 
