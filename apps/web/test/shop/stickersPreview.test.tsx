@@ -11,7 +11,7 @@ import { wantMotion } from "../slam/table";
 
 /** The packs of stickers in the store: each shows its four, moving as they do at a table. */
 
-const store: UsePlayerStore = { status: "ready", owned: [], worn: { loadout: {}, public: {}, saved: true }, buying: null, load: async () => undefined, buy: async () => "bought", wear: async () => true };
+const store: UsePlayerStore = { status: "ready", owned: [], worn: { loadout: {}, public: {}, saved: true }, buying: null, load: async () => undefined, buy: async () => "bought", buySet: async () => "bought", wear: async () => true, wearAll: async () => true };
 const audio = { play: vi.fn() } as unknown as AudioSettings;
 const click = (element: HTMLElement) => act(() => void fireEvent.click(element));
 const grid = () => document.querySelector<HTMLElement>('.shopGrid[data-kind="sticker_pack"]')!;

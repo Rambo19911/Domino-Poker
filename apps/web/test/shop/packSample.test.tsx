@@ -36,7 +36,9 @@ function Store() {
     buying: null,
     load: async () => undefined,
     buy: async () => "bought",
-    wear
+    buySet: async () => "bought",
+    wear,
+    wearAll: async () => true
   };
   return (
     <StoreDialog

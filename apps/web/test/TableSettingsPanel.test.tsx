@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
+import type { SeasonId } from "@domino-poker/shared";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TableSettingsPanel } from "../components/TableSettingsPanel";
 import { reactionsShown } from "../lib/reactions/shown";
+import { seasonsShown } from "../lib/season/shown";
 import { screenShake, tableEffects } from "../lib/tableEffects";
 
 const EFFECTS = "domino-poker-table-effects";
@@ -64,5 +66,42 @@ describe("the effects of the tables, in the settings", () => {
     expect([control("Table effects").checked, tableEffects.on()]).toEqual([false, false]);
     elsewhere(EFFECTS, "on");
     expect(control("Table effects").checked).toBe(true);
+  });
+});
+
+describe("the switch of the seasons, in the settings", () => {
+  const names = () => screen.getAllByRole("checkbox").map((each) => each.closest("label")?.textContent);
+  /** Opens the settings anew with these seasons ready. */
+  const openWith = (...seasons: SeasonId[]) => {
+    cleanup();
+    vi.stubEnv("NEXT_PUBLIC_STILL", "on");
+    window.__seasons = seasons;
+    render(<TableSettingsPanel locale="en" onClick={click} />);
+  };
+  afterEach(() => {
+    delete window.__seasons;
+    vi.unstubAllEnvs();
+  });
+
+  it("is not there while no season is ready", () => {
+    openWith();
+    expect(names()).toEqual(["Show all tiles the same", "Table effects", "Screen shake", "Stickers and gifts"]);
+  });
+
+  it("comes last once one is, is on, and is a choice of this device", () => {
+    openWith("winter");
+    expect(names()).toEqual(["Show all tiles the same", "Table effects", "Screen shake", "Stickers and gifts", "Seasons"]);
+    expect(control("Seasons").checked).toBe(true);
+    press("Seasons");
+    expect([control("Seasons").checked, seasonsShown.on(), localStorage.getItem("domino-poker-seasons")]).toEqual([false, false, "off"]);
+    expect(click).toHaveBeenCalledTimes(1);
+    press("Seasons");
+    expect(seasonsShown.on()).toBe(true);
+  });
+
+  it("does not hang on the effects of the tables", () => {
+    openWith("winter");
+    press("Table effects");
+    expect([control("Seasons").checked, control("Seasons").disabled]).toEqual([true, false]);
   });
 });

@@ -14,7 +14,7 @@ import { holdClock, stubPen, wantMotion } from "../slam/table";
 
 /** The slams in the store, played by the tables' own effects on a small table. */
 
-const store: UsePlayerStore = { status: "ready", owned: [], worn: { loadout: {}, public: {}, saved: true }, buying: null, load: async () => undefined, buy: async () => "bought", wear: async () => true };
+const store: UsePlayerStore = { status: "ready", owned: [], worn: { loadout: {}, public: {}, saved: true }, buying: null, load: async () => undefined, buy: async () => "bought", buySet: async () => "bought", wear: async () => true, wearAll: async () => true };
 const audio = { play: vi.fn(), effectsOn: true, turnEffectsOn: vi.fn() } as unknown as AudioSettings;
 const labels = getAppStrings("en");
 const open = () =>

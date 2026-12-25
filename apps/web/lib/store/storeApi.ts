@@ -8,7 +8,7 @@ import { jsonInit, requestJson, type AuthResult } from "../auth/authApi";
  * atgriež 401). Cena nāk no servera kataloga; klients tikai parāda.
  */
 
-/** Veiksmīga pirkuma atbilde (`POST /store/buy`). */
+/** Veiksmīga pirkuma atbilde (`POST /store/buy` un `/store/buy-set`). */
 export interface BuyResult {
   readonly owned: true;
   /** `true`, ja prece JAU piederēja (idempotents, bez dubulta debeta). */
@@ -33,6 +33,11 @@ export function apiFetchOwned(token: string): Promise<AuthResult<OwnedAnswer>> {
 /** Nopērk preci par monētām (auth). 402 → `insufficient_coins`; 400 → `unknown_item`. */
 export function apiBuyItem(token: string, itemId: string): Promise<AuthResult<BuyResult>> {
   return requestJson<BuyResult>("/store/buy", jsonInit("POST", { itemId }, token));
+}
+
+/** Buys all that is missing of a season's collection. `price`: the one on the button; 409 `changed` when it costs something else by now, and then nothing is taken. */
+export function apiBuySet(token: string, season: SeasonId, price: number): Promise<AuthResult<BuyResult>> {
+  return requestJson<BuyResult>("/store/buy-set", jsonInit("POST", { season, price }, token));
 }
 
 /** What the player wears (`/store/loadout`). */

@@ -8,7 +8,7 @@ import { itemOfTheme, keptTheme } from "../theme";
 import { createPlayerStore, type PlayerStore, type PlayerStoreState } from "./playerStore";
 import { SHOP_ITEMS } from "./shopTabs";
 
-export type UsePlayerStore = PlayerStoreState & Pick<PlayerStore, "load" | "buy" | "wear">;
+export type UsePlayerStore = PlayerStoreState & Pick<PlayerStore, "load" | "buy" | "buySet" | "wear" | "wearAll">;
 
 const browserTheme = (): string | undefined => itemOfTheme(keptTheme())?.id;
 
@@ -25,7 +25,7 @@ export function usePlayerStore({ status, user, getToken, applyBalance }: Pick<Us
     [signedIn, userId, getToken, applyBalance]
   );
   const state = useSyncExternalStore(store.subscribe, store.get, store.get);
-  return useMemo(() => ({ ...state, load: store.load, buy: store.buy, wear: store.wear }), [state, store]);
+  return useMemo(() => ({ ...state, load: store.load, buy: store.buy, buySet: store.buySet, wear: store.wear, wearAll: store.wearAll }), [state, store]);
 }
 
 const SEEN_KEY = "domino-poker-store-seen";

@@ -1,8 +1,11 @@
-import { getStoreItem, ownedWithRewards, publicLoadoutSchema, vaultString, type LoadoutChoice } from "@domino-poker/shared";
+import { getStoreItem, ownedWithRewards, publicLoadoutSchema, SEASON_SETS, vaultString, type LoadoutChoice, type SeasonId, type StoreItem } from "@domino-poker/shared";
 
+import type { AuthResult } from "../auth/authApi";
+import { readySeasons } from "../season/ready";
 import { readErrorBalance } from "../slots/slotsApi";
 import { deviceSeason, seasonOf, type SeasonNow } from "./season";
-import { apiBuyItem, apiFetchLoadout, apiFetchOwned, apiSaveLoadout, type LoadoutView } from "./storeApi";
+import { collectionItem } from "./seasonOffer";
+import { apiBuyItem, apiBuySet, apiFetchLoadout, apiFetchOwned, apiSaveLoadout, type BuyResult, type LoadoutView } from "./storeApi";
 
 /**
  * What one account has in the store, and the only way to change it: every screen
@@ -16,8 +19,12 @@ export interface PlayerStore {
   /** Asks the server. What is known already stays in view meanwhile, and when the question fails. */
   readonly load: () => Promise<void>;
   readonly buy: (itemId: string) => Promise<BuyOutcome>;
+  /** Buys all that is missing of a season's collection, for the price that `seasonOffer` shows. */
+  readonly buySet: (season: SeasonId) => Promise<BuyOutcome>;
   /** Puts an item in its place; without one the place has the standard look. False: it was not saved. */
   readonly wear: (place: keyof LoadoutChoice, itemId: string | undefined) => Promise<boolean>;
+  /** Puts several items on at once, each in its place, and leaves the other places as they are. False: none of it was saved. */
+  readonly wearAll: (choice: LoadoutChoice) => Promise<boolean>;
 }
 
 export interface PlayerStoreState {
@@ -28,15 +35,30 @@ export interface PlayerStoreState {
   readonly worn: LoadoutView | null;
   /** As the server says it, and by its clock; a guest, who asks it nothing, goes by the device's. */
   readonly season?: SeasonNow | undefined;
-  /** The item being paid for. */
+  /** The item being paid for; of a season's collection, its look. */
   readonly buying: string | null;
 }
 
 /**
  * `owned`: it was the player's already, and cost nothing. `offSeason`: its season has ended, and
- * `season` says so by now. `busy`: another purchase was still under way.
+ * `season` says so by now. `changed`: a collection costs something else by now, nothing was taken,
+ * and `owned` is as the server has it, so the price is the new one. `busy`: another purchase was
+ * still under way.
  */
-export type BuyOutcome = "bought" | "owned" | "insufficient" | "offSeason" | "failed" | "busy";
+export type BuyOutcome = "bought" | "owned" | "insufficient" | "offSeason" | "changed" | "failed" | "busy";
+
+/** One thing to pay for. */
+interface Order {
+  /** The item that is shown as being paid for. */
+  readonly id: string;
+  /** What is owned once it is paid. */
+  readonly goods: readonly string[];
+  readonly season: SeasonId | undefined;
+  readonly send: (token: string) => Promise<AuthResult<BuyResult>>;
+}
+
+/** What the page knows is out of date when the server refuses with one of these. */
+const OUT_OF_DATE: readonly string[] = ["off_season", "changed"];
 
 const NOTHING_KNOWN: PlayerStoreState = { status: "loading", owned: null, worn: null, buying: null };
 const GUEST: PlayerStoreState = { status: "ready", owned: [], worn: { loadout: {}, public: {}, saved: false }, buying: null };
@@ -116,6 +138,52 @@ export function createPlayerStore({ getToken, onBalance, browserTheme }: {
     return loading;
   };
 
+  /** The collection at the price it has by what is known now. */
+  const offered = (season: SeasonId): StoreItem | undefined => (state.owned === null ? undefined : collectionItem(season, state.owned, readySeasons()));
+
+  const pay = async ({ id, goods, season, send }: Order): Promise<BuyOutcome> => {
+    if (state.buying !== null) return "busy";
+    if (token === undefined) return "failed";
+    set({ buying: id });
+    const result = await send(token);
+    changes += 1;
+    if (!result.ok) {
+      // Until the server has said how things are now, it must not look as if it could be bought.
+      if (OUT_OF_DATE.includes(result.error)) await load(token);
+      set({ buying: null });
+      tellBalance(readErrorBalance(result.body));
+      return refusal(result.error, season);
+    }
+    const owned = ownedWithRewards([...(state.owned ?? []), ...goods], undefined, readySeasons());
+    engrave(goods, owned);
+    set({ buying: null, owned, worn: shown() });
+    tellBalance(result.data.balance);
+    return result.data.alreadyOwned ? "owned" : "bought";
+  };
+
+  /** An engraving is worn as soon as it is owned: the answer does not say so, but the server draws it from the same list. */
+  const engrave = (goods: readonly string[], owned: readonly string[]): void => {
+    if (confirmed === null || !goods.some((id) => getStoreItem(id)?.kind === "vault_tier")) return;
+    confirmed = { ...confirmed, public: { ...confirmed.public, vault: vaultString(owned) } };
+  };
+
+  const tellBalance = (balance: number | undefined): void => {
+    if (balance !== undefined && getToken() === token) onBalance(balance);
+  };
+
+  const refusal = (error: string, season: SeasonId | undefined): BuyOutcome => {
+    if (error === "insufficient_coins") return "insufficient";
+    if (error === "changed") return "changed";
+    // Still in season by what is known: the question failed too.
+    return error === "off_season" && season !== state.season?.id ? "offSeason" : "failed";
+  };
+
+  const wearAll = (choice: LoadoutChoice): Promise<boolean> => {
+    const now = shown();
+    if (token === undefined || now === null) return Promise.resolve(false);
+    return choose(token, { ...now.loadout, ...choice });
+  };
+
   return {
     get: () => state,
     subscribe: (listener) => {
@@ -123,31 +191,16 @@ export function createPlayerStore({ getToken, onBalance, browserTheme }: {
       return () => listeners.delete(listener);
     },
     load: () => (token === undefined ? Promise.resolve() : load(token)),
-    buy: async (itemId) => {
-      if (state.buying !== null) return "busy";
-      if (token === undefined) return "failed";
-      set({ buying: itemId });
-      const result = await apiBuyItem(token, itemId);
-      changes += 1;
-      const offSeason = !result.ok && result.error === "off_season";
-      // Until the server has said which season it is, the item must not look as if it could be bought.
-      if (offSeason) await load(token);
-      const balance = result.ok ? result.data.balance : readErrorBalance(result.body);
-      const owned = result.ok ? ownedWithRewards([...(state.owned ?? []), itemId]) : state.owned;
-      // An engraving is worn as soon as it is owned: the answer does not say so, but the server draws it from the same list.
-      if (confirmed !== null && owned !== null && getStoreItem(itemId)?.kind === "vault_tier") confirmed = { ...confirmed, public: { ...confirmed.public, vault: vaultString(owned) } };
-      set({ buying: null, owned, worn: shown() });
-      if (balance !== undefined && getToken() === token) onBalance(balance);
-      if (result.ok) return result.data.alreadyOwned ? "owned" : "bought";
-      // Still in season by what is known: the question failed too.
-      if (offSeason && getStoreItem(itemId)?.season !== state.season?.id) return "offSeason";
-      return result.error === "insufficient_coins" ? "insufficient" : "failed";
+    buy: (itemId) => pay({ id: itemId, goods: [itemId], season: getStoreItem(itemId)?.season, send: (known) => apiBuyItem(known, itemId) }),
+    buySet: async (season) => {
+      const item = offered(season);
+      if (item === undefined) return "failed";
+      const { id, price } = item;
+      const outcome = await pay({ id, goods: SEASON_SETS[season], season, send: (known) => apiBuySet(known, season, price) });
+      // Still the old price by what is known: the question failed too.
+      return outcome === "changed" && offered(season)?.price === price ? "failed" : outcome;
     },
-    wear: (place, itemId) => {
-      const now = shown();
-      if (token === undefined || now === null) return Promise.resolve(false);
-      const { [place]: _before, ...others } = now.loadout;
-      return choose(token, itemId === undefined ? others : { ...others, [place]: itemId });
-    }
+    wear: (place, itemId) => wearAll({ [place]: itemId }),
+    wearAll
   };
 }
