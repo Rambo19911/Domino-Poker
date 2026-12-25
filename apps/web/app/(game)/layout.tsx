@@ -1,8 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
 import "../globals.css";
 import { appStrings, defaultLocale } from "../../lib/i18n";
-import { BootstrapScripts } from "../../components/BootstrapScripts";
+import { BootstrapScripts, EarlyScript } from "../../components/BootstrapScripts";
 import { ClientErrorReporter } from "../../components/ClientErrorReporter";
 import { PwaRegister } from "../../components/PwaRegister";
 import { SITE_NAME, SITE_URL } from "../../lib/site";
@@ -38,6 +37,20 @@ export const viewport: Viewport = {
   viewportFit: "cover"
 };
 
+// Chromium offers to install the game when it likes, mostly before React is there to listen: the
+// offer is kept on `window`, and `InstallPrompt` is told. Once the game is installed the offer is
+// let go here, because `InstallPrompt` may not be on the screen just then.
+const INSTALL_CAPTURE = `
+  window.addEventListener("beforeinstallprompt", function (event) {
+    event.preventDefault();
+    window.__dominoInstallPromptEvent = event;
+    window.dispatchEvent(new Event("domino:installprompt"));
+  });
+  window.addEventListener("appinstalled", function () {
+    window.__dominoInstallPromptEvent = undefined;
+  });
+`;
+
 export default function RootLayout({
   children
 }: Readonly<{
@@ -52,23 +65,7 @@ export default function RootLayout({
         {/* Tēmas un stikla bootstrap PIRMS krāsošanas (FOUC). Kopīgs ar publisko
             sakni, tāpēc dzīvo atsevišķā komponentā, nevis kopēts divreiz. */}
         <BootstrapScripts />
-        {/* Agrīna `beforeinstallprompt` notveršana: Chromium to izšauj nedeterministiskā
-            brīdī (parasti pie ielādes, PIRMS React hidratācijas), tāpēc React `useEffect`
-            klausītājs to var nokavēt. `beforeInteractive` skripts notver eventu uz
-            window un paziņo `InstallPrompt` komponentam ar custom eventu. */}
-        <Script id="pwa-install-capture" strategy="beforeInteractive">{`
-          window.addEventListener("beforeinstallprompt", function (event) {
-            event.preventDefault();
-            window.__dominoInstallPromptEvent = event;
-            window.dispatchEvent(new Event("domino:installprompt"));
-          });
-          // Stash jātīra GLOBĀLI: ja instalēšana notiek, kamēr InstallPrompt nav
-          // uzmontēts (piem. atvērts dialogs), komponenta klausītāja nav — citādi
-          // pēc remount novecojušais events rādītu banneri jau instalējušam.
-          window.addEventListener("appinstalled", function () {
-            window.__dominoInstallPromptEvent = undefined;
-          });
-        `}</Script>
+        <EarlyScript id="pwa-install-capture" code={INSTALL_CAPTURE} />
         {children}
         <ClientErrorReporter />
         <PwaRegister />
