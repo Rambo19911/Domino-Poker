@@ -140,8 +140,8 @@
    A season's own stylesheet says it, on `[data-theme="…"], [data-theme="…"] .glass`, so that a narrow window works it out
    anew; every size is times `--cap-scale`:
      --cap-image, --cap-slice, --cap-width, --cap-outset   the parts of `border-image`
-     --cap-top    how far it stands out above or below the window, whichever is more
-     --cap-side   how far at its left or right
+     --cap-top, --cap-bottom   how far it stands out above the window, and below it
+     --cap-side   how far at its left or right, whichever is more
      --window-line   the window's thin edge, in the place of the border */
 .glass:where([role="dialog"]:not([data-frame="off"], [data-frame="corners"])) {
   border-image: var(--cap-image, none) var(--cap-slice, 0) / var(--cap-width, 0) / var(--cap-outset, 0);

@@ -43,19 +43,35 @@
   background: var(--modal-scrim);
 }
 
-/* While a season is worn, a window leaves room on the screen for what stands out over its edge (`--cap-top`, `--cap-side`,
-   window-frame.css): as much above as below, for it is in the middle. It keeps its own sizes, and gives way only where
-   the screen is too low for both: then what scrolls in it scrolls. One that does not scroll begins under that room. */
+/* While a season is worn, a window leaves room on the screen for what stands out over its edge (`--cap-…`,
+   window-frame.css), on the side where that is. It keeps its own sizes and its place in the middle for as long as both fit.
+   Where they do not it moves away from the cap first, and only then gets lower: what scrolls in it scrolls, and one that
+   does not scroll begins under that room. */
 :is([data-theme="winter"], [data-theme="spring"], [data-theme="summer"], [data-theme="autumn"]) {
   .modalBackdrop:has(> .modalScale > .glass) {
-    --window-room: max(20px, var(--cap-top, 0px) + 6px);
-    --window-side: max(20px, var(--cap-side, 0px) + 3px);
+    --room-above: max(20px, var(--cap-top, 0px) + 6px);
+    --room-below: max(20px, var(--cap-bottom, 0px) + 6px);
+    /* Both together: what a window is lower by (daily.css, vault.css). */
+    --window-room: calc(var(--room-above) + var(--room-below));
+    --window-side: max(20px, var(--cap-side, 0px) + 1px);
     --window-scale: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: safe center;
-    padding: var(--window-room) var(--window-side);
+    padding: var(--room-above) var(--window-side) var(--room-below);
+  }
+
+  /* The side without a cap has as much room as the other, which keeps the window in the middle, and gives it up first. */
+  .modalBackdrop:has(> .modalScale > .glass)::before,
+  .modalBackdrop:has(> .modalScale > .glass)::after {
+    flex: 0 99999 auto;
+    height: max(0px, var(--room-below) - var(--room-above));
+    content: "";
+  }
+
+  .modalBackdrop:has(> .modalScale > .glass)::after {
+    height: max(0px, var(--room-above) - var(--room-below));
   }
 
   /* As weak as a window's own. */
@@ -69,7 +85,7 @@
 
   /* It has a least height, so that it is the same on both of its tabs (settings.css). */
   .modalScale > .settingsDialog {
-    min-height: min(580px, (100dvh - var(--app-top) - 2 * var(--window-room)) / var(--window-scale));
+    min-height: min(580px, (100dvh - var(--app-top) - var(--window-room)) / var(--window-scale));
   }
 
   /* A round's result in a low laptop window: its table and its button both have room. */
@@ -81,11 +97,12 @@
 
   @media (max-width: 480px) {
     .modalBackdrop:has(> .modalScale > .glass) {
-      --window-side: max(12px, var(--cap-side, 0px) + 3px);
+      --window-side: max(12px, var(--cap-side, 0px) + 1px);
     }
 
-    /* These are drawn smaller there (mp-mobile-table.css), all but those that say otherwise. */
-    .modalBackdrop:has(> .modalScale > .alertDialog) {
+    /* These are drawn smaller there (mp-mobile-table.css), all but those that say otherwise, and always stand in the middle. */
+    .modalBackdrop:has(> .modalScale > .alertDialog:not(:where(.dailyWindow))) {
+      --window-room: calc(2 * max(var(--room-above), var(--room-below)));
       --window-scale: 0.82;
     }
 
@@ -97,7 +114,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      max-height: calc((100dvh - var(--app-top) - 2 * var(--window-room)) / var(--window-scale));
+      max-height: calc((100dvh - var(--app-top) - var(--window-room)) / var(--window-scale));
     }
 
     .modalScale > .alertDialog {
@@ -106,7 +123,9 @@
 
     /* What fills the screen has no cap. */
     .modalBackdrop:has(> .modalScale > :is(.storeDialog, .reviewDialog)) {
-      padding: 0;
+      --room-above: 0px;
+      --room-below: 0px;
+      --window-side: 0px;
     }
   }
 
@@ -117,14 +136,18 @@
     }
 
     .modalBackdrop:has(> .modalScale > .reviewDialog) {
-      padding: 0;
+      --room-above: 0px;
+      --room-below: 0px;
+      --window-side: 0px;
     }
   }
 
   @media (orientation: portrait) and (max-width: 768px) {
     .modalBackdrop:has(> .modalScale > .giftDialog) {
+      --room-above: 0px;
+      --room-below: 0px;
+      --window-side: 0px;
       justify-content: flex-end;
-      padding: 0;
     }
   }
 }

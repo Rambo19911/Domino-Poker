@@ -422,17 +422,35 @@ test("a dialog uses a phone's width: the new multiplayer room's, as the settings
 });
 
 // What a season leaves on a window (snow on its top, leaves at its foot) stands out over its edge, and the
-// window gives it that room. The seasons' own stylesheets say it; here two are put on by hand: the one that
-// is highest, over the window, and one that is wide too, under it.
+// window gives it that room. The seasons' own stylesheets say it; here they are put on by hand, at their full size.
+interface Cap {
+  /** Of the picture, and as it is drawn: from the top, the right, the bottom, the left. */
+  readonly slice: string;
+  readonly width: readonly [number, number, number, number];
+  readonly top: number;
+  readonly bottom: number;
+  readonly side: number;
+  readonly outset: string;
+}
 const CAPS = {
-  winter: "--cap-slice: 209 353 0 600; --cap-width: calc(104px * var(--cap-scale)) calc(176px * var(--cap-scale)) 0 calc(300px * var(--cap-scale)); --cap-top: calc(56px * var(--cap-scale)); --cap-side: calc(12px * var(--cap-scale)); --cap-outset: var(--cap-top) var(--cap-side) 0 var(--cap-side)",
-  autumn: "--cap-slice: 0 660 308 20; --cap-width: 0 calc(286px * var(--cap-scale)) calc(134px * var(--cap-scale)) calc(10px * var(--cap-scale)); --cap-top: calc(40px * var(--cap-scale)); --cap-side: calc(40px * var(--cap-scale)); --cap-outset: 0 var(--cap-side) var(--cap-top) 0"
-} as const;
+  winter: { slice: "209 353 0 600", width: [104, 176, 0, 300], top: 56, bottom: 0, side: 12, outset: "var(--cap-top) var(--cap-side) 0 var(--cap-side)" },
+  spring: { slice: "450 800 0 0", width: [180, 320, 0, 0], top: 58, bottom: 0, side: 66, outset: "var(--cap-top) var(--cap-side) 0 0" },
+  summer: { slice: "450 0 0 800", width: [180, 0, 0, 320], top: 39, bottom: 0, side: 40, outset: "var(--cap-top) 0 0 var(--cap-side)" },
+  autumn: { slice: "0 660 308 20", width: [0, 229, 107, 7], top: 0, bottom: 58, side: 45, outset: "0 var(--cap-side) var(--cap-bottom) 0" }
+} as const satisfies Record<string, Cap>;
+type Season = keyof typeof CAPS;
+const SEASONS = Object.keys(CAPS) as readonly Season[];
 
 /** Once a window is open: the page sets the theme of its own accord as it starts. */
-async function wear(page: Page, season: keyof typeof CAPS): Promise<void> {
-  await page.addStyleTag({ content: `[data-theme="${season}"], [data-theme="${season}"] .glass { --cap-image: linear-gradient(#fff, #fff); ${CAPS[season]} }` });
-  await page.evaluate((id) => (document.documentElement.dataset.theme = id), season);
+async function wear(page: Page, season: Season | null): Promise<void> {
+  if (season !== null) {
+    const { slice, width, top, bottom, side, outset } = CAPS[season];
+    const sized = (px: number): string => `calc(${px}px * var(--cap-scale))`;
+    await page.addStyleTag({
+      content: `[data-theme="${season}"], [data-theme="${season}"] .glass { --cap-image: url("/assets/seasons/${season}/cap.avif"); --cap-slice: ${slice}; --cap-width: ${width.map(sized).join(" ")}; --cap-top: ${sized(top)}; --cap-bottom: ${sized(bottom)}; --cap-side: ${sized(side)}; --cap-outset: ${outset} }`
+    });
+  }
+  await page.evaluate((id) => (id === null ? delete document.documentElement.dataset.theme : (document.documentElement.dataset.theme = id)), season);
 }
 
 /** A window of the lobby, open and at rest. */
@@ -446,24 +464,74 @@ async function openFromLobby(page: Page, button: string, dialog: string): Promis
   return window;
 }
 
-/** Whether a window has a cap, how far that stands out over its edges, how much of it the screen cuts off, and whether both its ends fit: if not, the browser draws it smaller, and it hangs in the air. */
+/**
+ * Whether a window has a cap, how far that stands out over its edges, how much of it the screen cuts off, whether both
+ * its ends fit (if not, the browser draws it smaller, and it hangs in the air), and what can not be read for it.
+ */
 const capOf = (window: Locator) =>
-  window.evaluate((element) => {
+  window.evaluate(async (element) => {
     const box = element.getBoundingClientRect();
     const scale = box.width / (element as HTMLElement).offsetWidth;
-    const { borderImageSource, borderImageOutset, borderImageWidth } = getComputedStyle(element);
-    const sides = (told: string): readonly [number, number, number, number] => {
-      const [top = 0, right = top, bottom = top, left = right] = told.split(" ").map((side) => Number.parseFloat(side) * scale);
+    const { borderImageSource, borderImageSlice, borderImageOutset, borderImageWidth } = getComputedStyle(element);
+    const sides = (told: string, times: number): readonly [number, number, number, number] => {
+      const [top = 0, right = top, bottom = top, left = right] = told.split(" ").map((side) => Number.parseFloat(side) * times);
       return [top, right, bottom, left];
     };
-    const out = sides(borderImageOutset);
-    const drawn = sides(borderImageWidth);
+    const out = sides(borderImageOutset, scale);
+    const drawn = sides(borderImageWidth, scale);
     const room = [box.top, innerWidth - box.right, innerHeight - box.bottom, box.left];
+    const worn = borderImageSource !== "none";
+    const [width, height] = [box.width + out[1] + out[3], box.height + out[0] + out[2]];
+
+    // The picture once more, corner by corner as the browser lays it, to be asked where it is opaque.
+    const pen = Object.assign(document.createElement("canvas"), { width: Math.ceil(width), height: Math.ceil(height) }).getContext("2d", { willReadFrequently: true })!;
+    if (worn) {
+      const picture = new Image();
+      picture.src = /url\("(.+)"\)/u.exec(borderImageSource)![1]!;
+      await picture.decode();
+      const slice = sides(borderImageSlice, 1);
+      for (const [y, x] of [[0, 1], [0, 3], [2, 1], [2, 3]] as const) {
+        if ([slice[x], slice[y], drawn[x], drawn[y]].includes(0)) continue;
+        const from = [x === 3 ? 0 : picture.width - slice[x], y === 0 ? 0 : picture.height - slice[y]] as const;
+        pen.drawImage(picture, ...from, slice[x], slice[y], x === 3 ? 0 : width - drawn[x], y === 0 ? 0 : height - drawn[y], drawn[x], drawn[y]);
+      }
+    }
+    const { data } = pen.getImageData(0, 0, pen.canvas.width, pen.canvas.height);
+    /** How much of a part that is seen, not scrolled away, lies over what is opaque. */
+    const over = (part: Element, rect: DOMRect): number => {
+      let [left, top, right, bottom] = [rect.left, rect.top, rect.right, rect.bottom];
+      for (let at: Element | null = part; at !== null && at !== element.parentElement; at = at.parentElement) {
+        if (getComputedStyle(at).overflowY === "visible") continue;
+        const clip = at.getBoundingClientRect();
+        [left, top, right, bottom] = [Math.max(left, clip.left), Math.max(top, clip.top), Math.min(right, clip.right), Math.min(bottom, clip.bottom)];
+      }
+      // What only a screen reader is told is a point.
+      if (right - left < 2 || bottom - top < 2) return 0;
+      let [opaque, all] = [0, 0];
+      for (let y = Math.round(top - box.top + out[0]); y < bottom - box.top + out[0]; y += 1)
+        for (let x = Math.round(left - box.left + out[3]); x < right - box.left + out[3]; x += 1) {
+          all += 1;
+          if ((data[(y * pen.canvas.width + x) * 4 + 3] ?? 0) > 128) opaque += 1;
+        }
+      return opaque / Math.max(all, 1);
+    };
+    const parts: (readonly [string, number])[] = [...element.querySelectorAll("button, a, input")].map((button) => [`<${button.getAttribute("aria-label") ?? button.textContent}>`, over(button, button.getBoundingClientRect())]);
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = texts.nextNode(); node !== null; node = texts.nextNode())
+      for (const word of node.textContent!.matchAll(/\S+/gu)) {
+        const range = document.createRange();
+        range.setStart(node, word.index);
+        range.setEnd(node, word.index + word[0].length);
+        // The letters, without the air over and under them.
+        for (const { x, y, width: wide, height: high } of range.getClientRects()) parts.push([word[0], over(node.parentElement!, new DOMRect(x, y + high * 0.2, wide, high * 0.6))]);
+      }
     return {
-      worn: borderImageSource !== "none",
+      worn,
       out: Math.max(...out),
       cut: Math.max(...out.map((side, nth) => side - room[nth]!)),
-      fits: drawn[1] + drawn[3] <= box.width + out[1] + out[3] + 0.5
+      fits: drawn[1] + drawn[3] <= width + 0.5,
+      // Up to a fifth is the tip of an icicle or of a leaf behind a letter: the word is still read.
+      unread: parts.filter(([, share]) => share > 0.2).map(([what, share]) => `${what}: ${Math.round(share * 100)} %`)
     };
   });
 
@@ -472,7 +540,7 @@ test("on a phone the Store fills the screen and the settings use its width, in a
   for (const season of [null, "winter", "autumn"] as const) {
     await page.goto("/");
     const settings = await openFromLobby(page, ".lobbySettingsButton", ".settingsDialog");
-    if (season !== null) await wear(page, season);
+    await wear(page, season);
     expect(Math.round((await settings.boundingBox())!.width), `the settings, ${season}`).toBe(352);
     expect((await capOf(settings)).worn, `the settings' cap, ${season}`).toBe(season !== null);
     await page.keyboard.press("Escape");
@@ -484,19 +552,21 @@ test("on a phone the Store fills the screen and the settings use its width, in a
 });
 
 for (const [width, height] of [[1920, 910], [1366, 768], [1366, 600], [844, 390], [390, 844]] as const) {
-  test(`what a season leaves on a window is whole on the screen at ${width}x${height}`, async ({ page }) => {
+  test(`what a season leaves on a window is whole on the screen, and behind no word, at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    for (const season of ["winter", "autumn"] as const) {
+    for (const season of SEASONS) {
       await page.goto("/");
       await openFromLobby(page, ".lobbySettingsButton", ".settingsDialog");
       await wear(page, season);
-      for (const [button, dialog] of [[".lobbySettingsButton", ".settingsDialog"], [".lobbyHelpButton", ".rulesDialog"], [".lobbyStoreButton", ".storeDialog"]] as const) {
+      for (const [button, dialog] of [[".lobbySettingsButton", ".settingsDialog"], [".lobbyHelpButton", ".rulesDialog"], [".lobbyLoginButton", ".authDialog"], [".lobbyStoreButton", ".storeDialog"]] as const) {
         const window = await openFromLobby(page, button, dialog);
         const cap = await capOf(window);
         const fills = dialog === ".storeDialog" && width <= 480;
         expect(cap.worn, `${dialog} has it, ${season}`).toBe(!fills);
         if (!fills) expect(cap.out, `${dialog}: it stands out, ${season}`).toBeGreaterThan(10);
-        expect(cap.cut, `${dialog}: cut off by the screen, px, ${season}`).toBeLessThanOrEqual(0);
+        // A phone held sideways is lower than the form to sign in, with a season and without one.
+        if (dialog !== ".authDialog" || height > 480) expect(cap.cut, `${dialog}: cut off by the screen, px, ${season}`).toBeLessThanOrEqual(0);
+        expect(cap.unread, `${dialog}: over the cap, ${season}`).toEqual([]);
         await page.keyboard.press("Escape");
         await expect(window).toHaveCount(0);
       }
@@ -504,16 +574,46 @@ for (const [width, height] of [[1920, 910], [1366, 768], [1366, 600], [844, 390]
   });
 }
 
-test("what a season leaves on a small question is smaller with it, and lies on its edge", async ({ page }) => {
-  await page.setViewportSize({ width: 1366, height: 768 });
+test("a small question stays where it is in every season, and what that leaves on it is smaller with it", async ({ page }) => {
   await page.goto("/");
-  await clickVisiblePlayButton(page, "desktop");
-  const question = await openFromLobby(page, ".exitButton", ".exitDialog");
-  await wear(page, "winter");
-  const cap = await capOf(question);
-  expect(cap).toMatchObject({ worn: true, fits: true });
-  expect(cap.out).toBeLessThan(56);
-  expect(cap.cut).toBeLessThanOrEqual(0);
+  for (const height of [768, 600]) {
+    await page.setViewportSize({ width: 1366, height });
+    if (height === 768) await clickVisiblePlayButton(page, "desktop");
+    const question = await openFromLobby(page, ".exitButton", ".exitDialog");
+    const place = await question.boundingBox();
+    for (const season of SEASONS) {
+      await wear(page, season);
+      expect(await question.boundingBox(), `${season}, ${height}`).toEqual(place);
+      const cap = await capOf(question);
+      expect(cap, `${season}, ${height}`).toMatchObject({ worn: true, fits: true, unread: [] });
+      expect(cap.out).toBeLessThan(Math.max(CAPS[season].top, CAPS[season].bottom, CAPS[season].side));
+      expect(cap.cut).toBeLessThanOrEqual(0);
+    }
+    await wear(page, null);
+  }
+});
+
+test("a window that is too high for a season gives up room on the side of what that leaves on it, and no more", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 600 });
+  await page.goto("/");
+  const settings = await openFromLobby(page, ".lobbySettingsButton", ".settingsDialog");
+  for (const season of SEASONS) {
+    await wear(page, season);
+    const { y, height } = (await settings.boundingBox())!;
+    const { top, bottom } = CAPS[season];
+    expect({ above: Math.round(y), below: Math.round(600 - y - height) }, season).toEqual({ above: Math.max(20, top + 6), below: Math.max(20, bottom + 6) });
+  }
+});
+
+test("all seven rows of the Vault are seen in winter, as without a season", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 910 });
+  await page.goto("/");
+  const store = await openFromLobby(page, ".lobbyStoreButton", ".storeDialog");
+  await expect(store.locator(".vault")).toBeVisible();
+  for (const season of [null, "winter"] as const) {
+    await wear(page, season);
+    expect(await store.locator(".shopScroll").evaluate((list) => list.scrollHeight - list.clientHeight), `scrolls, ${season}`).toBeLessThanOrEqual(0);
+  }
 });
 
 test("with less motion a changed style is in place at once, not a frame later", async ({ page }) => {

@@ -3,9 +3,6 @@
    card draws all of it anew in every frame of the screen: a strip of ready frames is seen as a
    stutter, and any property but these four would have the page painted again and again. */
 .seasonDrift {
-  /* Smaller with the window, without a step: whole from 1000 px on. */
-  --drift-scale: clamp(0.4, tan(atan2(100vw, 1000px)), 1);
-
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -17,7 +14,7 @@
 }
 
 .driftPiece {
-  --edge: calc(var(--size) * var(--drift-scale));
+  --edge: calc(var(--size) * var(--season-scale));
 
   position: absolute;
   top: calc(var(--y) * 100%);
@@ -95,11 +92,11 @@
 
 @keyframes driftSway {
   from {
-    translate: calc(var(--sway) * var(--drift-scale) * -1) 0;
+    translate: calc(var(--sway) * var(--season-scale) * -1) 0;
   }
 
   to {
-    translate: calc(var(--sway) * var(--drift-scale)) 0;
+    translate: calc(var(--sway) * var(--season-scale)) 0;
   }
 }
 

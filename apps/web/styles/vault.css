@@ -61,7 +61,7 @@
    and between the rows. --- */
 .vault {
   --vault-gap: 6px;
-  --vault-size: clamp(33px, (min(900px, 90dvh, 100dvh - var(--app-top)) - 277px) / 12.6, 48px);
+  --vault-size: clamp(33px, (min(900px, 90dvh, 100dvh - var(--app-top) - var(--window-room, 0px)) - 277px) / 12.6, 48px);
   --vault-scale: tan(atan2(var(--vault-size), 80px));
 }
 
