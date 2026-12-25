@@ -23,6 +23,9 @@ export default defineConfig({
   test: {
     include: ["test/**/*.test.ts", "test/**/*.test.tsx"],
     setupFiles: ["test/setup.ts"],
+    // The limit is there to catch a test that hangs, not to measure speed. GitHub's runner is two to
+    // three times slower than a desk computer, and whole games take over 5 s (the default) there.
+    testTimeout: 30_000,
     // Node 25+ pats definē globālu `localStorage`, kas bez `--localstorage-file` ir
     // `undefined` un aizēno happy-dom versiju (51 tests krita uz Node 26). Izslēdzam
     // Node Web Storage testu procesos, lai `localStorage` vienmēr nāk no DOM vides.

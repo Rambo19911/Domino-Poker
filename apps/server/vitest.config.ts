@@ -19,5 +19,9 @@ export default defineConfig({
         new URL("../../packages/core/src/pyramid/index.ts", import.meta.url)
       )
     }
+  },
+  test: {
+    // Catches a test that hangs, not a slow computer: see `apps/web/vitest.config.ts`.
+    testTimeout: 30_000
   }
 });
