@@ -13,7 +13,7 @@ Run them from the repository root. Docker Desktop must be running.
 
 | Command | What it does |
 |---|---|
-| `npm run cup:up` | Builds the images, starts everything, waits until every service is healthy, seeds the test accounts. Safe to run again: it rebuilds only what changed and seeds nothing twice. |
+| `npm run cup:up` | Builds the images, starts everything, waits until every service is healthy, seeds the test accounts. Safe to run again: it rebuilds only what changed and seeds nothing twice. `CLASSIC_MODE=on` before it turns Classic Domino on, `CLASSIC_FIVES=on` both Classic Domino and All Fives. |
 | `npm run cup:down` | Stops and removes the containers. The data stays. |
 | `npm run cup:reset` | `cup:down`, then drops the database. The next `cup:up` starts empty and seeds again. |
 | `npm run cup:near` | Brings the start of the Weekly Cup near: the cup that is open for registration starts at the first whole minute at least 20 seconds away (`npm run cup:near -- 90`: at least 90). Check-in opens at once. Can be run again for the next cup as soon as the one before is paid or refunded, with no reset between. Only this environment has it. |
