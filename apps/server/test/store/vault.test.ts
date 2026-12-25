@@ -43,7 +43,9 @@ describe.each([
       ({ storage, close } = await open());
       await storage.createUser({ id: "u1", username: "u1", usernameNorm: "u1", passwordHash: "x", avatar: "avatar-01", createdAt: 1, updatedAt: 1 });
       const wallet = new WalletService({ coins: storage, clock: () => NOW });
-      await wallet.adminAdjust("u1", "topup", 1_000_000);
+      // As every account has: without it the first look at the balance would pay the bonus in, and who asks late sees 5000 more.
+      const bonus = await wallet.grantSignupBonus("u1");
+      await wallet.adminAdjust("u1", "topup", 1_000_000 - bonus);
       store = new StoreService(wallet);
     });
 
@@ -58,6 +60,11 @@ describe.each([
       expect(await buy(GOLD)).toEqual({ ok: true, alreadyOwned: false, balance: 852_000 });
       expect(await buy(RELIC)).toEqual({ ok: true, alreadyOwned: false, balance: 472_000 });
       expect([...(await store.listOwned("u1"))].sort()).toEqual([SILVER, GOLD, RELIC]);
+    });
+
+    it("says the same balance to who asks again later", async () => {
+      expect(await buy(SILVER)).toEqual({ ok: true, alreadyOwned: false, balance: 972_000 });
+      expect(await buy(SILVER)).toEqual({ ok: true, alreadyOwned: true, balance: 972_000 });
     });
 
     it("charges once for the same engraving asked for many times at once", async () => {

@@ -46,6 +46,10 @@ describe.each(SEASONS)("the collection of the %s", (season) => {
     expect([...ids].sort()).toEqual(sold.sort());
   });
 
+  it("holds only goods that are also sold one by one: a set would sell the others all the same", () => {
+    for (const { item } of seasonSet(season, []).missing) expect([item.retired, item.hidden, item.requires], item.id).toEqual([undefined, undefined, undefined]);
+  });
+
   it("has prices that a tenth can be taken from without a rest", () => {
     for (const { item } of seasonSet(season, []).missing) expect(item.price % 10, item.id).toBe(0);
   });
