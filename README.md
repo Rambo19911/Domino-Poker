@@ -11,7 +11,8 @@ and **Classic Domino**, the traditional block game, in the same lobby.
 
 Take on a strong AI offline, jump into real-time tables with up to four players, or enter the
 **Weekly Challenge**, a live knockout tournament every Saturday. Clear the **Daily Pyramid**, a
-puzzle that is the same for everyone and new every day. Earn gold coins, climb a
+puzzle that is the same for everyone and new every day, and turn the **Daily Wheel** for free
+after a finished game. Earn gold coins, climb a
 global leaderboard, unlock animated themes, and play in your own language — all in a fast,
 installable web app that works on desktop and mobile. One tap on the lobby wheel switches the
 whole lobby to **Classic Domino**, against bots or in open rooms.
@@ -20,7 +21,7 @@ whole lobby to **Classic Domino**, against bots or in open rooms.
 complete, playable game that is actively maintained and refined. `main` holds the core
 game; the branches add to it one after another: `feat/weekly-cup` the Weekly Challenge,
 `feat/classic-domino` Classic Domino, `feat/economy` the store as it is today, and
-`feat/expansion-2` the Daily Pyramid. The live site runs the newest one that is released. It is built and maintained by a **single developer, in their spare
+`feat/expansion-2` the Daily Pyramid and the Daily Wheel. The live site runs the newest one that is released. It is built and maintained by a **single developer, in their spare
 time**. Contributions are welcome (see [Contributing](#contributing)).
 
 **An original game.** Domino Poker's ruleset is **original** — designed from scratch by the
@@ -44,6 +45,9 @@ but the bidding, scoring, and special-tile rules here are their own thing.
   top finishers. Anonymous play always stays free and unaffected.
 - ✅ **Daily & weekly tasks.** Four daily single-player goals and bigger weekly ones pay out
   coins when you claim them.
+- 🎡 **The Daily Wheel.** Every finished game, won or lost, gives your account a free spin, up to
+  three a day. Every prize is gold coins, up to 50,000 on the inner ring, and the chances are shown
+  beside the wheel. A spin can never be bought.
 - 👹 **The Boss Arena.** A branch of its own on the lobby wheel. Meet the Architect, the Warden
   and the Raider, three bots with their own way of playing, in two weekly challenges for coins,
   or buy a ticket for one game against all three. Winning it brings boss points, a ladder of three
@@ -187,6 +191,23 @@ coin.
   server plays the moves over itself before it pays.
 - **Practice.** Easy, Normal and Hard, with three, two and one pocket. No account, no coins, no list.
 
+### The Daily Wheel
+
+The calendar button in the lobby opens **Daily Rewards**: the wheel, and the daily and weekly tasks.
+It is for registered accounts.
+
+- **A spin for a game.** Finish a game of Domino Poker or Classic Domino, the day's pyramid or a
+  Weekly Challenge table, and you get a free spin, win or lose. The first three games of a day count.
+  Slots and practice pyramids do not, nor does an online room you left before its end.
+- **The prizes.** All 12 fields have the same chance. Ten pay from 1,000 to 6,000 coins, the arrows pay
+  500 and spin again, and 0-0 opens the inner ring, where eight equal fields pay 5,000 to 50,000.
+  On average a spin pays 3,325 coins.
+- **The golden spin.** Every seventh day on which you spin gives one more spin, straight on the ring. The
+  days need not follow one another, and a golden spin waits until you use it.
+- **New spins at 00:00 UTC.** Spins left over from the day before can be used for one more hour.
+- **Drawn on the server.** It draws each spin and pays it once, also if you play on two devices.
+  There is no way to pay for a spin.
+
 ### Gold coins, paid rooms & the store
 
 Play is anonymous and free by default. Registered accounts get an **optional gold-coin
@@ -198,6 +219,7 @@ economy** on top, kept fully **server-authoritative** so it can't be cheated:
   prize pot is split **70/30** between the top two registered human finishers (bots and
   players who forfeit are excluded; a lone human takes the whole pot).
 - **The Daily Pyramid**: 1,000 coins for clearing it, once a day.
+- **The Daily Wheel**: up to three free spins a day, one for each finished game.
 - **Daily and weekly tasks**: win single-player games at a set difficulty and length, or
   finish multiplayer games, then claim the reward. Daily tasks reset at 00:00 UTC, weekly
   ones, with the two boss challenges, every Monday.
@@ -254,6 +276,7 @@ Click a picture to see it in full size.
 | **Weekly Challenge** | <a href="Screenshots/weekly-challenge-lobby.png"><img src="Screenshots/weekly-challenge-lobby.png" alt="Main menu wheel with the Daily Pyramid, the Weekly Challenge, Boss Arena and Classic Domino around it, and the countdown to the next Challenge" title="Main menu wheel with the Daily Pyramid, the Weekly Challenge, Boss Arena and Classic Domino around it, and the countdown to the next Challenge" width="150"></a> <a href="Screenshots/weekly-challenge-arena.png"><img src="Screenshots/weekly-challenge-arena.png" alt="Weekly Challenge lobby: next start, prize pool, patrons, path to the final and last week's finalists" title="Weekly Challenge lobby: next start, prize pool, patrons, path to the final and last week's finalists" width="150"></a> <a href="Screenshots/weekly-challenge-bracket.png"><img src="Screenshots/weekly-challenge-bracket.png" alt="Weekly Challenge bracket: every table with its players, and the threads to the tables they went on to" title="Weekly Challenge bracket: every table with its players, and the threads to the tables they went on to" width="150"></a> <a href="Screenshots/weekly-challenge-table.png"><img src="Screenshots/weekly-challenge-table.png" alt="Weekly Challenge table mid-trick, with the table chat and the autopilot mark on an absent player" title="Weekly Challenge table mid-trick, with the table chat and the autopilot mark on an absent player" width="150"></a> <a href="Screenshots/weekly-challenge-final.png"><img src="Screenshots/weekly-challenge-final.png" alt="Final table result with the four prizes and the countdown back to the Challenge Lobby" title="Final table result with the four prizes and the countdown back to the Challenge Lobby" width="150"></a> |
 | **Classic Domino** | <a href="Screenshots/classic-lobby.png"><img src="Screenshots/classic-lobby.png" alt="Main menu wheel showing Classic Domino, with the Daily Pyramid, the Weekly Challenge and Boss Arena on the left and the way back to Domino Poker on the right" title="Main menu wheel showing Classic Domino, with the Daily Pyramid, the Weekly Challenge and Boss Arena on the left and the way back to Domino Poker on the right" width="150"></a> <a href="Screenshots/classic-table.png"><img src="Screenshots/classic-table.png" alt="Classic Domino table against bots: the line of tiles, the player's hand with the playable tiles lit, and the score panel with the open ends" title="Classic Domino table against bots: the line of tiles, the player's hand with the playable tiles lit, and the score panel with the open ends" width="150"></a> <a href="Screenshots/classic-rooms.png"><img src="Screenshots/classic-rooms.png" alt="Classic Domino's open rooms: free rooms and rooms for coins, with people, bots and free seats" title="Classic Domino's open rooms: free rooms and rooms for coins, with people, bots and free seats" width="150"></a> |
 | **Daily Pyramid** | <a href="Screenshots/daily-pyramid.png"><img src="Screenshots/daily-pyramid.png" alt="Daily Pyramid table: 28 tiles in seven rows, two empty pockets, and the best of the day" title="Daily Pyramid table: 28 tiles in seven rows, two empty pockets, and the best of the day" width="150"></a> |
+| **Daily Wheel** | <a href="Screenshots/daily-wheel.png"><img src="Screenshots/daily-wheel.png" alt="Daily Wheel in the Daily Rewards window: two spins ready, the prizes and the chances of each" title="Daily Wheel in the Daily Rewards window: two spins ready, the prizes and the chances of each" width="150"></a> |
 | **Profile, store and rules** | <a href="Screenshots/profile-avatars.png"><img src="Screenshots/profile-avatars.png" alt="Player profile with avatar picker" title="Player profile with avatar picker" width="84"></a> <a href="Screenshots/player-card.png"><img src="Screenshots/player-card.png" alt="Player card: banner, frame, title, seven trophies and results" title="Player card: banner, frame, title, seven trophies and results" width="84"></a> <a href="Screenshots/match-analyst.png"><img src="Screenshots/match-analyst.png" alt="Match Analyst: points lost in a finished game, round by round, with the costliest moment" title="Match Analyst" width="84"></a> <a href="Screenshots/leaderboard.png"><img src="Screenshots/leaderboard.png" alt="Global leaderboard ranked by win rate" title="Global leaderboard ranked by win rate" width="84"></a> <a href="Screenshots/statistics.png"><img src="Screenshots/statistics.png" alt="Personal statistics: bid accuracy and placement" title="Personal statistics: bid accuracy and placement" width="84"></a> <a href="Screenshots/store-themes.png"><img src="Screenshots/store-themes.png" alt="In-game store, Table tab: animated themes to unlock for coins, and the chosen one previewed" title="In-game store, Table tab: animated themes to unlock for coins, and the chosen one previewed" width="150"></a> <a href="Screenshots/store-tiles.png"><img src="Screenshots/store-tiles.png" alt="In-game store, Tiles tab: the Vault, materials from walnut to forged gold, and tile backs" title="In-game store, Tiles tab: the Vault, materials from walnut to forged gold, and tile backs" width="150"></a> <a href="Screenshots/store-frames.png"><img src="Screenshots/store-frames.png" alt="In-game store, Identity tab: avatar frames, with the chosen one shown on the player's own picture" title="In-game store, Identity tab: avatar frames, with the chosen one shown on the player's own picture" width="150"></a> <a href="Screenshots/store-club.png"><img src="Screenshots/store-club.png" alt="In-game store, Club tab: the winter collection" title="In-game store, Club tab: the winter collection" width="150"></a> <a href="Screenshots/settings.png"><img src="Screenshots/settings.png" alt="Settings: difficulty, audio, and what is shown at the table" title="Settings: difficulty, audio, and what is shown at the table" width="84"></a> <a href="Screenshots/rules-multiplayer.png"><img src="Screenshots/rules-multiplayer.png" alt="Multiplayer game rules dialog" title="Multiplayer game rules dialog" width="84"></a> <a href="Screenshots/rules-singleplayer.png"><img src="Screenshots/rules-singleplayer.png" alt="Single-player quick rules reference" title="Single-player quick rules reference" width="84"></a> |
 
 ## Requirements
@@ -501,10 +524,10 @@ a fresh lockfile-based state.
 ```text
 apps/web         Next.js web app: single-player game, multiplayer lobby/table UI, auth/profile,
                  coins, store, Weekly Challenge, Classic Domino, Daily Pyramid,
-                 21-language UI, PWA
+                 Daily Wheel, 21-language UI, PWA
 apps/server      Authoritative server (gateway, rooms, timers, storage, chat, auth, wallet,
                  stats, daily/weekly tasks, store, boss tickets, slots, Weekly Challenge,
-                 Classic Domino, Daily Pyramid)
+                 Classic Domino, Daily Pyramid, Daily Wheel)
 apps/admin       Separate internal "Game Manager" portal (players, moderation, analytics, updates)
 packages/core    Pure TypeScript rules, scoring, state, AI — incl. the `multiplayer/` zone,
                  the `slots/` math, Classic Domino's rules and bots (`classic/`) and the
@@ -657,6 +680,9 @@ statistics, first-match hints and a public rules page in 21 languages.
 **Daily Pyramid** (`feat/expansion-2`): one deal a day for everyone, the list of the day, coins
 for clearing it, practice at three levels and a public rules page in 21 languages.
 
+**Daily Wheel** (`feat/expansion-2`): a free spin for a finished game, up to three a day, a golden
+spin for every seventh day with one, and the daily and weekly tasks in the same window.
+
 **Update service** (`feat/update-service`): releases that wait for a quiet moment, the countdown
 and refunds, What's new in 21 languages and the admin page for updates. Tested on a fake
 VPS; the live site runs on it since version 8.4, and 8.5 was the first release it switched by itself.
@@ -717,4 +743,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: c312e07 -->
+<!-- readme-sync: 889b036 -->

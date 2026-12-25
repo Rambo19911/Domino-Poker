@@ -1,5 +1,5 @@
 import { dayDeal } from "@domino-poker/core/pyramid";
-import { seasonAt, type PyramidDay } from "@domino-poker/shared";
+import { seasonAt, type DailyRewards, type PyramidDay } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
 
@@ -35,7 +35,7 @@ test.skip(!CUP_RUN || !CLASSIC_RUN, "the public pictures show a lobby with the c
 const LOBBY = { width: 1440, height: 971 } as const;
 const BIDDING = { width: 1440, height: 791 } as const;
 const TRICK = { width: 1440, height: 757 } as const;
-/** The Store, a table with gifts and the Daily Pyramid's. */
+/** The Store, a table with gifts, the Daily Pyramid's and the Daily Wheel. */
 const WIDE = { width: 1440, height: 810 } as const;
 /** The Boss Arena in the same shape, so high that its tickets are seen whole. */
 const ARENA = { width: 1760, height: 990 } as const;
@@ -203,6 +203,23 @@ for (const { name, size, best } of [
     await page.screenshot({ path: `${dir}/${name}.png` });
   });
 }
+
+// README's picture: no public page shows the wheel.
+test("the Daily Wheel: two spins ready, one used", async ({ page }) => {
+  await page.setViewportSize(WIDE);
+  await mockCup(page, STATES.notRegistered);
+  const rewards: DailyRewards = {
+    serverDay: "20261223",
+    secondsUntilReset: 41_520,
+    wheel: { day: "20261223", earned: 3, used: 1, next: "wheel:20261223:2", goldenDays: 4, goldenReady: 0 }
+  };
+  await serve(page, answers({ "/daily/rewards": rewards }));
+  await page.goto("/");
+  await page.locator(".lobbyDailyButton[data-claimable]").click();
+  await expect(page.locator(".sideResult")).toHaveText("2 spins ready");
+  await settle(page);
+  await page.screenshot({ path: `${dir}/daily-wheel.png` });
+});
 
 test("the Weekly Cup: its lobby as a guest finds it", async ({ page }) => {
   // Two columns wide: the sharing image has the cup's emblem beside them (`CUP_ARENA` in the script).

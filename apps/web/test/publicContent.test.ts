@@ -1,5 +1,5 @@
 import { TRUMPS } from "@domino-poker/core";
-import { PYRAMID_CLEAR_COINS } from "@domino-poker/shared";
+import { PYRAMID_CLEAR_COINS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { PUBLIC_DOCUMENTS } from "../lib/publicDocuments";
@@ -354,6 +354,21 @@ describe("About", () => {
       expect(getAbout(locale).coinsNote, locale).toMatch(coins);
       expect(getAbout(locale).facts.map(({ value }) => value).join(), locale).toContain("Daily Pyramid");
       expect(getHome(locale).sections.map(({ heading }) => heading), locale).toContain("Daily Pyramid");
+    }
+  });
+
+  it("tells of the free spins, how many there are a day, and that a spin can not be bought", () => {
+    const said = {
+      en: { heading: "Daily Rewards", spins: `up to ${WHEEL_SPINS_A_DAY} a day`, notSold: "a spin can never be bought" },
+      lv: { heading: "Ikdienas balvas", spins: `līdz ${WHEEL_SPINS_A_DAY} dienā`, notSold: "griezienu nekad nevar nopirkt" }
+    };
+    for (const locale of INDEXED_LOCALES) {
+      const { heading, spins, notSold } = said[locale];
+      const home = getHome(locale).sections.find((section) => section.heading === heading)?.paragraphs.join(" ");
+      for (const text of [getAbout(locale).coinsNote, home]) {
+        expect(text, locale).toContain(spins);
+        expect(text, locale).toContain(notSold);
+      }
     }
   });
 });

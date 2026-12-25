@@ -32,7 +32,7 @@
 // vairāki apgalvojumi ir kļūdaini vai pārspīlēti (piem. “četri viena skaita kauliņi
 // nozīmē, ka diviem pretiniekiem tā nav” — patiesībā garantē tikai vienu).
 
-import { PYRAMID_CLEAR_COINS } from "@domino-poker/shared";
+import { PYRAMID_CLEAR_COINS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
 
 import { BUILD_PARTS } from "./publicPages";
 import { SCREENSHOT_FILES, type PublicImage } from "./publicScreenshots";
@@ -398,7 +398,7 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       }
     ],
     coinsNote:
-      `Gold coins are a virtual in-game currency. They are earned by playing, for example ${coins("en")} for clearing the day's Daily Pyramid, and spent inside the game: in the Store on the look of your tiles, avatar, profile card and table, on sounds, stickers and gifts for other players, on optional coin-entry rooms, on tickets for games against the bosses, and on the prizes of the Weekly Challenge. Two things in the Store do more than change looks. The Sage suggests a move a few times per round, also in multiplayer rooms, where the whole table sees how many hints a player has used; its higher levels explain your finished games. The slam Lightning turns one random tile of an opponent face up for the whole table, once per game. Coins cannot be bought, cannot be paid out, and have no real-world value.`
+      `Gold coins are a virtual in-game currency. They are earned by playing, for example ${coins("en")} for clearing the day's Daily Pyramid, and by free spins of the Daily Wheel: a finished game, won or lost, gives an account one, up to ${WHEEL_SPINS_A_DAY} a day, and a spin can never be bought. They are spent inside the game: in the Store on the look of your tiles, avatar, profile card and table, on sounds, stickers and gifts for other players, on optional coin-entry rooms, on tickets for games against the bosses, and on the prizes of the Weekly Challenge. Two things in the Store do more than change looks. The Sage suggests a move a few times per round, also in multiplayer rooms, where the whole table sees how many hints a player has used; its higher levels explain your finished games. The slam Lightning turns one random tile of an opponent face up for the whole table, once per game. Coins cannot be bought, cannot be paid out, and have no real-world value.`
   },
   lv: {
     intro:
@@ -439,7 +439,7 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       }
     ],
     coinsNote:
-      `Zelta monētas ir virtuāla spēles valūta. Tās nopelna spēlējot, piemēram, ${coins("lv")} par dienas piramīdas atrisināšanu spēlē Daily Pyramid, un tērē spēles iekšienē: veikalā kauliņu, avatāra, profila kartes un galda izskatam, skaņām, uzlīmēm un dāvanām citiem spēlētājiem, neobligātajām istabām ar monētu dalības maksu, biļetēm uz spēlēm pret bosiem un Nedēļas izaicinājuma balvām. Divas lietas veikalā maina ne tikai izskatu. The Sage dažas reizes raundā iesaka gājienu, arī istabās ar citiem spēlētājiem, un tur viss galds redz, cik padomu spēlētājs izmantojis; tā augstākie līmeņi izskaidro tavas pabeigtās spēles. Sitiens Lightning reizi spēlē atver visam galdam vienu nejaušu pretinieka kauliņu. Monētas nevar nopirkt, nevar izmaksāt, un tām nav reālas naudas vērtības.`
+      `Zelta monētas ir virtuāla spēles valūta. Tās nopelna spēlējot, piemēram, ${coins("lv")} par dienas piramīdas atrisināšanu spēlē Daily Pyramid, un ar bezmaksas rata griezieniem: par pabeigtu spēli, uzvarētu vai zaudētu, konts saņem vienu griezienu, līdz ${WHEEL_SPINS_A_DAY} dienā, un griezienu nekad nevar nopirkt. Monētas tērē spēles iekšienē: veikalā kauliņu, avatāra, profila kartes un galda izskatam, skaņām, uzlīmēm un dāvanām citiem spēlētājiem, neobligātajām istabām ar monētu dalības maksu, biļetēm uz spēlēm pret bosiem un Nedēļas izaicinājuma balvām. Divas lietas veikalā maina ne tikai izskatu. The Sage dažas reizes raundā iesaka gājienu, arī istabās ar citiem spēlētājiem, un tur viss galds redz, cik padomu spēlētājs izmantojis; tā augstākie līmeņi izskaidro tavas pabeigtās spēles. Sitiens Lightning reizi spēlē atver visam galdam vienu nejaušu pretinieka kauliņu. Monētas nevar nopirkt, nevar izmaksāt, un tām nav reālas naudas vērtības.`
   }
 };
 
@@ -477,6 +477,13 @@ const HOME: Record<IndexedLocale, HomeContent> = {
         paragraphs: [
           "A puzzle for one player: take away pairs of free tiles that make 12 until the pyramid is gone. Everyone gets the same deal each day, and every deal can be cleared.",
           "The best of the day are on one list. You can practise on as many new pyramids as you like, without an account."
+        ]
+      },
+      {
+        heading: "Daily Rewards",
+        paragraphs: [
+          `Finish a game, win or lose, and your account gets a free spin of the Daily Wheel, up to ${WHEEL_SPINS_A_DAY} a day. Every prize is gold coins, the chances are shown beside the wheel, and a spin can never be bought.`,
+          "The daily and weekly tasks are in the same window, and they pay gold coins too."
         ]
       },
       {
@@ -535,6 +542,13 @@ const HOME: Record<IndexedLocale, HomeContent> = {
         paragraphs: [
           "Mīkla vienam spēlētājam: noņem pa diviem brīviem kauliņiem, kas kopā dod 12, līdz piramīda ir tukša. Katru dienu visiem kauliņi ir izdalīti vienādi, un katru piramīdu var atrisināt.",
           "Dienas labākie ir vienā sarakstā. Trenēties vari ar jaunām piramīdām, cik vien gribi, arī bez konta."
+        ]
+      },
+      {
+        heading: "Ikdienas balvas",
+        paragraphs: [
+          `Pabeidz spēli, uzvarot vai zaudējot, un tavs konts saņem bezmaksas rata griezienu, līdz ${WHEEL_SPINS_A_DAY} dienā. Visas balvas ir zelta monētas, iespējas ir redzamas blakus ratam, un griezienu nekad nevar nopirkt.`,
+          "Tajā pašā logā ir dienas un nedēļas uzdevumi, un arī tie dod zelta monētas."
         ]
       },
       {
