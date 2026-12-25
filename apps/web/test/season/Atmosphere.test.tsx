@@ -24,11 +24,6 @@ beforeEach(() => {
   device.clear();
   heard.length = 0;
   pictureTakes = 16;
-  // happy-dom holds what an observer of the page calls by this alone: once memory is cleared, it hears nothing more.
-  vi.stubGlobal("WeakRef", class<T> {
-    constructor(private readonly held: T) {}
-    deref = () => this.held;
-  });
   vi.stubGlobal("matchMedia", (query: string) => ({
     get matches() {
       return device.has(query);

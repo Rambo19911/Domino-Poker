@@ -9,3 +9,13 @@ if ("DOMMatrix" in globalThis) {
     }
   };
 }
+
+// happy-dom holds what a `MutationObserver` calls by a `WeakRef` alone: once memory is cleared the
+// observer hears nothing more, and the test fails now and then. A browser holds it as long as it observes.
+globalThis.WeakRef = class<T extends WeakKey> {
+  readonly [Symbol.toStringTag] = "WeakRef";
+  constructor(private readonly held: T) {}
+  deref(): T {
+    return this.held;
+  }
+};
