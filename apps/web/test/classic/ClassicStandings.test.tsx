@@ -148,7 +148,7 @@ describe("Classic Domino's leaderboard", () => {
     const { dialog } = await openBoard();
     const pictures = [...dialog.querySelectorAll("img.lbAvatarImg")].map((img) => img.getAttribute("src") ?? "");
     expect(pictures[0]).toContain("avatar-03");
-    expect(pictures[1]).toMatch(new RegExp(`/auth/avatar/${PUBLIC_KEY}\\?v=7$`, "u"));
+    expect(pictures[1]).toMatch(new RegExp(`/auth/avatar/${PUBLIC_KEY}\\?v=7&s=96$`, "u"));
   });
 
   it("marks the signed-in player's own row", async () => {

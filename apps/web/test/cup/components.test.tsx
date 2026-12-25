@@ -84,7 +84,7 @@ describe("a person's picture in the cup, as every other game draws it", () => {
 
   it("draws an uploaded picture from the server, at its version", () => {
     const { container } = render(<CupPlayerAvatar player={{ u: keyOf("u1"), n: "Marta", a: "custom:u1:42" }} size={34} />);
-    expect(srcOf(container)).toMatch(/\/auth\/avatar\/u1\?v=42$/u);
+    expect(srcOf(container)).toMatch(/\/auth\/avatar\/u1\?v=42&s=96$/u);
   });
 
   it("keeps its size, loads late in a long list, rings the viewer's own, and is hidden from assistive technology", () => {
