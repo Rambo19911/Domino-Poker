@@ -35,7 +35,7 @@ export function VaultSection({ ref, labels: t, locale, shopper, status, buying, 
   const shown = VAULT_TILES.find((tile) => tileKey(tile) === picked);
 
   return (
-    <ShopBody ref={ref} labels={t} phone={phone} panel={shown === undefined ? null : panelOf(shown)} onPutAway={onPutAway}>
+    <ShopBody ref={ref} labels={t} phone={phone} shelf={status === "loading" ? undefined : "store.vault_tier"} panel={shown === undefined ? null : panelOf(shown)} onPutAway={onPutAway}>
       <div className="vault">
         <VaultProgress locale={locale} owned={owned} highlighted={highlighted} onHighlight={setHighlighted} />
         <VaultPyramid

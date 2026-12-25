@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { boxIn, PLACES, seenOf, type Box, type Piece, type Place, type PlaceName, type Size } from "../../lib/decor/places";
+import { boxIn, dropUnder, PLACES, seenOf, type Box, type Piece, type Place, type PlaceName, type Size } from "../../lib/decor/places";
 
 const NAMES = Object.keys(PLACES) as PlaceName[];
 
@@ -28,7 +28,10 @@ describe("where the decor stands", () => {
   it("has pictures in the places that are to have them", () => {
     const without = NAMES.filter((name) => LAID.every((laid) => laid.name !== name || laid.pictures.length === 0));
     // They are a line, their shelves are full, or they are only light behind something.
-    expect(without).toEqual(["boss.architect", "boss.warden", "boss.raider", "bossLine", "pyramidLevel", "pyramidToday", "dailyTree", "dailyTasks", "store.vault_tier", "storePanel"]);
+    expect(without).toEqual([
+      "boss.architect", "boss.warden", "boss.raider", "bossLine", "pyramidLevel", "pyramidToday", "dailyTree", "dailyTasks",
+      "store.tile_back", "store.avatar_frame", "store.medallion", "store.vault_tier", "storePicked", "storePanel"
+    ]);
   });
 });
 
@@ -49,6 +52,39 @@ describe("a place in a region of another size", () => {
 
   it("never gets larger than it was drawn", () => {
     expect(at([2000, 1000], [0.5, 1])).toEqual({ x: 1500, y: 700, width: 200, height: 100 });
+  });
+});
+
+describe("an object under goods that end somewhere in its region", () => {
+  // The slams' row of tiles: in a region of 918 x 645 it is seen from 525 to 642, 117 px high.
+  const slams = PLACES["store.slam_fx"];
+  const under = (end: number, size: Size = slams.region) => dropUnder(slams, size, end);
+
+  it("stands where it was drawn while they end 16 px over it", () => {
+    expect(under(0)).toBe(0);
+    expect(under(509)).toBe(0);
+  });
+
+  it("goes down as far as they come nearer, down to the edge of its region", () => {
+    expect(under(511)).toBeCloseTo(1.9, 1);
+    const sage = PLACES["store.bot_assistant"];
+    // Seen 247 px high, and 91 px over the edge.
+    expect(dropUnder(sage, sage.region, 300)).toBeGreaterThan(30);
+  });
+
+  it("has no room once they leave less than its height and 16 px", () => {
+    expect(under(513)).toBeUndefined();
+    expect(under(900)).toBeUndefined();
+  });
+
+  it("asks for less room where it is smaller itself", () => {
+    expect(under(430, [918, 520])).toBeUndefined();
+    expect(under(400, [918, 520])).toBe(0);
+  });
+
+  it("is not there where a shelf has none", () => {
+    const backs = PLACES["store.tile_back"];
+    expect(dropUnder(backs, backs.region, 0)).toBeUndefined();
   });
 });
 

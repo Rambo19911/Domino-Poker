@@ -302,27 +302,21 @@ export const PLACES = {
     region: [918, 645], small: [918, 520], from: WIDE,
     pieces: [
       { kind: "glow", colour: "deep", x: -106, y: 431, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
-      { kind: "object", name: "chain", x: 20, y: 334, width: 872, height: 491, opacity: 0.66, full: 0.14, anchor: [0.5, 1] },
-      { kind: "rays", colour: "gold", x: 834, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [1, 0.5] },
-      { kind: "glow", colour: "gold", x: 884, y: 491, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [1, 1] }
+      { kind: "object", name: "chain", x: 20, y: 334, width: 872, height: 491, opacity: 0.66, full: 0.14, anchor: [0.5, 1] }
     ]
   },
   "store.sound_pack": {
     region: [918, 645], small: [918, 520], from: WIDE,
     pieces: [
       { kind: "glow", colour: "deep", x: -106, y: 432, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
-      { kind: "object", name: "chain", x: 20, y: 234, width: 872, height: 491, opacity: 0.66, full: 0.14, anchor: [0.5, 1] },
-      { kind: "rays", colour: "gold", x: 834, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [1, 0.5] },
-      { kind: "glow", colour: "gold", x: 884, y: 492, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [1, 1] }
+      { kind: "object", name: "chain", x: 20, y: 234, width: 872, height: 491, opacity: 0.66, full: 0.14, anchor: [0.5, 1] }
     ]
   },
   "store.theme": {
     region: [918, 645], small: [918, 520], from: WIDE,
     pieces: [
       { kind: "glow", colour: "deep", x: -106, y: 432, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
-      { kind: "object", name: "chain", x: 20, y: 328, width: 872, height: 491, opacity: 0.66, full: 0.14, anchor: [0.5, 1] },
-      { kind: "rays", colour: "gold", x: 834, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [1, 0.5] },
-      { kind: "glow", colour: "gold", x: 884, y: 492, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [1, 1] }
+      { kind: "object", name: "chain", x: 20, y: 328, width: 872, height: 491, opacity: 0.66, full: 0.14, anchor: [0.5, 1] }
     ]
   },
   "store.title": {
@@ -330,9 +324,7 @@ export const PLACES = {
     pieces: [
       { kind: "glow", colour: "deep", x: -106, y: 428, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
       { kind: "rays", colour: "gold", x: 164, y: 193, width: 580, height: 580, from: -180, to: 0, count: 33, inner: 0.26, arcs: 0, opacity: 0.3, full: 0.13, anchor: [0.5, 1] },
-      { kind: "object", name: "fan", x: 275, y: 347, width: 365, height: 205, opacity: 0.66, full: 0.14, anchor: [0.5, 1] },
-      { kind: "rays", colour: "gold", x: 834, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [1, 0.5] },
-      { kind: "glow", colour: "gold", x: 884, y: 488, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [1, 1] }
+      { kind: "object", name: "fan", x: 275, y: 347, width: 365, height: 205, opacity: 0.66, full: 0.14, anchor: [0.5, 1] }
     ]
   },
   "store.nameplate": {
@@ -340,9 +332,7 @@ export const PLACES = {
     pieces: [
       { kind: "glow", colour: "deep", x: -106, y: 435, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
       { kind: "rays", colour: "gold", x: 154, y: 184, width: 600, height: 600, from: -180, to: 0, count: 33, inner: 0.26, arcs: 0, opacity: 0.3, full: 0.13, anchor: [0.5, 1] },
-      { kind: "object", name: "fan", x: 268, y: 343, width: 377, height: 212, opacity: 0.66, full: 0.14, anchor: [0.5, 1] },
-      { kind: "rays", colour: "gold", x: 834, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [1, 0.5] },
-      { kind: "glow", colour: "gold", x: 884, y: 495, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [1, 1] }
+      { kind: "object", name: "fan", x: 268, y: 343, width: 377, height: 212, opacity: 0.66, full: 0.14, anchor: [0.5, 1] }
     ]
   },
   "store.victory_fx": {
@@ -350,9 +340,7 @@ export const PLACES = {
     pieces: [
       { kind: "glow", colour: "deep", x: -106, y: 434, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
       { kind: "rays", colour: "gold", x: -16, y: 136, width: 940, height: 940, from: -180, to: 0, count: 33, inner: 0.26, arcs: 0, opacity: 0.3, full: 0.13, anchor: [0.5, 1] },
-      { kind: "object", name: "cup", x: -23, y: 175, width: 951, height: 535, opacity: 0.66, full: 0.14, anchor: [0.5, 1] },
-      { kind: "rays", colour: "gold", x: 834, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [1, 0.5] },
-      { kind: "glow", colour: "gold", x: 884, y: 494, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [1, 1] }
+      { kind: "object", name: "cup", x: -23, y: 175, width: 951, height: 535, opacity: 0.66, full: 0.14, anchor: [0.5, 1] }
     ]
   },
   "store.sticker_pack": {
@@ -360,18 +348,14 @@ export const PLACES = {
     pieces: [
       { kind: "glow", colour: "deep", x: -106, y: 432, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
       { kind: "rays", colour: "gold", x: 149, y: 173, width: 610, height: 610, from: -180, to: 0, count: 33, inner: 0.26, arcs: 0, opacity: 0.3, full: 0.13, anchor: [0.5, 1] },
-      { kind: "object", name: "fan", x: 265, y: 335, width: 384, height: 216, opacity: 0.66, full: 0.14, anchor: [0.5, 1] },
-      { kind: "rays", colour: "gold", x: 834, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [1, 0.5] },
-      { kind: "glow", colour: "gold", x: 884, y: 492, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [1, 1] }
+      { kind: "object", name: "fan", x: 265, y: 335, width: 384, height: 216, opacity: 0.66, full: 0.14, anchor: [0.5, 1] }
     ]
   },
   "store.banner": {
     region: [918, 645], small: [918, 520], from: WIDE,
     pieces: [
       { kind: "glow", colour: "deep", x: -106, y: 437, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
-      { kind: "object", name: "coins", x: -31, y: 274, width: 969, height: 545, opacity: 0.66, full: 0.14, anchor: [0.5, 1] },
-      { kind: "rays", colour: "gold", x: 834, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [1, 0.5] },
-      { kind: "glow", colour: "gold", x: 884, y: 497, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [1, 1] }
+      { kind: "object", name: "coins", x: -31, y: 274, width: 969, height: 545, opacity: 0.66, full: 0.14, anchor: [0.5, 1] }
     ]
   },
   "store.bot_assistant": {
@@ -379,28 +363,44 @@ export const PLACES = {
     pieces: [
       { kind: "glow", colour: "deep", x: -106, y: 437, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
       { kind: "rays", colour: "primary", x: 54, y: 168, width: 800, height: 800, from: -180, to: 0, count: 33, inner: 0.4, arcs: 3, opacity: 0.28, full: 0.28, anchor: [0.5, 1] },
-      { kind: "object", name: "table", x: 111, y: 223, width: 686, height: 386, opacity: 0.69, full: 0.42, anchor: [0.5, 0.5] },
-      { kind: "rays", colour: "gold", x: 834, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [1, 0.5] },
-      { kind: "glow", colour: "gold", x: 884, y: 497, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [1, 1] }
+      { kind: "object", name: "table", x: 111, y: 223, width: 686, height: 386, opacity: 0.69, full: 0.42, anchor: [0.5, 1] }
     ]
+  },
+  // Shelves that are full: only the light at their foot.
+  "store.tile_back": {
+    region: [918, 645], small: [918, 520], from: WIDE,
+    pieces: [{ kind: "glow", colour: "deep", x: -106, y: 435, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] }]
+  },
+  "store.avatar_frame": {
+    region: [918, 645], small: [918, 520], from: WIDE,
+    pieces: [{ kind: "glow", colour: "deep", x: -106, y: 436, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] }]
+  },
+  "store.medallion": {
+    region: [918, 645], small: [918, 520], from: WIDE,
+    pieces: [{ kind: "glow", colour: "deep", x: -106, y: 435, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] }]
   },
   "store.vault_tier": {
     region: [918, 645], small: [918, 520], from: WIDE,
     pieces: [
       { kind: "glow", colour: "deep", x: -106, y: 433, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
       { kind: "glow", colour: "deep", x: 74, y: 18, width: 760, height: 660, opacity: 0.45, full: 0.45, anchor: [0.5, 1] },
-      { kind: "rays", colour: "gold", x: -166, y: 8, width: 1240, height: 1240, from: -170, to: -10, count: 37, inner: 0.3, arcs: 0, opacity: 0.28, full: 0.28, anchor: [0.5, 1] },
-      { kind: "rays", colour: "gold", x: 834, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [1, 0.5] },
-      { kind: "glow", colour: "gold", x: 884, y: 493, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [1, 1] }
+      { kind: "rays", colour: "gold", x: -166, y: 8, width: 1240, height: 1240, from: -170, to: -10, count: 37, inner: 0.3, arcs: 0, opacity: 0.28, full: 0.28, anchor: [0.5, 1] }
     ]
   },
-  storePanel: {
-    region: [360, 645], small: [360, 520], from: WIDE,
+  // Behind the thing picked: light in the middle of its picture, and at the button under it. The picture is as large in
+  // every window, and so is the light: the region is that of the lowest one.
+  storePicked: {
+    region: [360, 369], from: WIDE,
     pieces: [
-      { kind: "rays", colour: "gold", x: -84, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [0.5, 0.5] },
-      { kind: "line", x: 26, y: 471, width: 300, height: 24, opacity: 0.85, full: 0.85, anchor: [0.5, 1] },
-      { kind: "glow", colour: "gold", x: -34, y: 502, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [0.5, 1] }
+      { kind: "glow", colour: "deep", x: -55, y: -107, width: 470, height: 470, opacity: 0.8, full: 0.8, anchor: [0.5, 0] },
+      { kind: "rays", colour: "gold", x: -80, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [0.5, 0] },
+      { kind: "glow", colour: "gold", x: -30, y: 226, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [0.5, 1] }
     ]
+  },
+  // Between the words of the thing picked and its button: how far apart they are differs by thing and by language.
+  storePanel: {
+    region: [324, 24], from: WIDE,
+    pieces: [{ kind: "line", x: 12, y: 0, width: 300, height: 24, opacity: 0.85, full: 0.85, anchor: [0.5, 0.5] }]
   },
   // `full`: the tree has grown off it.
   treeScene: {
@@ -422,6 +422,18 @@ export function boxIn(region: Size, size: Size, { x, y, width, height, anchor }:
   const scale = Math.min(1, size[0] / region[0], size[1] / region[1]);
   const along = (side: 0 | 1, at: number): number => anchor[side] * size[side] + (at - anchor[side] * region[side]) * scale;
   return { x: along(0, x), y: along(1, y), width: width * scale, height: height * scale };
+}
+
+/** The air between the goods on a shelf and the object under them. */
+const AIR = 16;
+
+/** How far the object of a place goes down, in a region of the size `size`, to stand clear of what ends at `end` there. Undefined: it has no room, or there is none. */
+export function dropUnder({ region, pieces }: Place, size: Size, end: number): number | undefined {
+  const object = pieces.find(({ kind }) => kind === "object");
+  if (object === undefined) return undefined;
+  const { y, height } = seenOf(object, boxIn(region, size, object));
+  const drop = Math.max(0, end + AIR - y);
+  return y + drop + height <= size[1] ? drop : undefined;
 }
 
 /** What the eye sees of a piece that lies in `box`. */

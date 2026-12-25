@@ -58,13 +58,20 @@ export function ShopSection({ ref, kind, items, phone, pickedId, onPick, onPutAw
 }) {
   const { labels: t, locale, shopper, player, status } = rest;
   const cards = cardsOf(kind, items, shopper);
-  const shown = cards.find(({ id }) => id === pickedId) ?? (phone ? undefined : cards.find(({ item }) => item !== null));
+  const shown = shownOf(cards, pickedId, phone);
   return (
-    <ShopBody ref={ref} labels={t} phone={phone} panel={shown === undefined ? null : panelOf(kind, shown, rest, onPickItem)} onPutAway={onPutAway}>
+    <ShopBody
+      ref={ref}
+      labels={t}
+      phone={phone}
+      shelf={status === "loading" ? undefined : `store.${kind}`}
+      panel={shown === undefined ? null : panelOf(kind, shown, rest, onPickItem)}
+      onPutAway={onPutAway}
+    >
       <ul
         className="shopGrid"
         data-kind={kind}
-        data-pictures={kind === "sound_pack" || kind === "sticker_pack" || items.some((item) => cardPicture(kind, item) !== undefined) || undefined}
+        data-pictures={hasPictures(kind, items) || undefined}
         data-millions={items.some((item) => item.price >= 1_000_000) || undefined}
         aria-busy={status === "loading"}
       >
@@ -77,6 +84,13 @@ export function ShopSection({ ref, kind, items, phone, pickedId, onPick, onPutAw
     </ShopBody>
   );
 }
+
+/** The one picked. Beside the cards there always is one: until then the first that is no standard look. */
+const shownOf = (cards: readonly ShownItem[], pickedId: string | undefined, phone: boolean): ShownItem | undefined =>
+  cards.find(({ id }) => id === pickedId) ?? (phone ? undefined : cards.find(({ item }) => item !== null));
+
+const hasPictures = (kind: StoreItemKind, items: readonly StoreItem[]): boolean =>
+  kind === "sound_pack" || kind === "sticker_pack" || items.some((item) => cardPicture(kind, item) !== undefined);
 
 /** Stand where the cards will, until the server has answered. */
 export function waitingCards(count: number): ReactNode {

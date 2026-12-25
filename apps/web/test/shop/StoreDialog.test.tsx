@@ -357,6 +357,58 @@ describe("the store with every item of the catalogue", () => {
   });
 });
 
+describe("the decor of a shelf", () => {
+  /** The place of each decor there is, in a window with room for it, whose column is 918 x 645 with goods down to `end`. */
+  const places = () => [...document.querySelectorAll<HTMLElement>(".decor")].map(({ dataset }) => dataset.place).sort();
+  const roomy = () => document.querySelector(".shopBody")!.hasAttribute("data-roomy");
+  function layOut(end: number): void {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: !query.includes("max-width: 480px"), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(private readonly told: (entries: readonly unknown[]) => void) {}
+      observe() {
+        queueMicrotask(() => act(() => this.told([{ contentRect: { width: 918, height: 645 } }])));
+      }
+      disconnect() {}
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(918);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.matches(".shopGrid") ? end : 645;
+    });
+  }
+  afterEach(() => vi.restoreAllMocks());
+
+  it("is not there while the goods are not known, but for the light behind the one picked", async () => {
+    layOut(400);
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    let known = () => {};
+    const asked = new Promise<void>((resolve) => (known = resolve));
+    vi.mocked(fetch).mockImplementation(async (...call) => {
+      await asked;
+      return answer(...call);
+    });
+    await store({ initialTab: "table" });
+    expect(places()).toEqual(["storePanel", "storePicked"]);
+    known();
+    await settle();
+    expect(places()).toEqual(["store.theme", "storePanel", "storePicked"]);
+    expect(roomy()).toBe(true);
+  });
+
+  it("is light alone behind the tiles of the vault, which fill it", async () => {
+    layOut(400);
+    await store({ initialTab: "tiles" });
+    expect(places()).toEqual(["store.vault_tier", "storePanel", "storePicked"]);
+    expect(roomy()).toBe(false);
+  });
+
+  it("has no object once the goods leave it no room", async () => {
+    layOut(600);
+    await store({ initialTab: "table" });
+    expect(places()).toEqual(["store.theme", "storePanel", "storePicked"]);
+    expect(roomy()).toBe(false);
+  });
+});
+
 describe("an item in the panel", () => {
   it("is shown on the player who looks at it, with what it is for", async () => {
     const shown = await item("Table", "Emblems", "Wisdom Owl");

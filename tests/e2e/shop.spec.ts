@@ -146,6 +146,8 @@ function cutOff(dialog: Locator): Promise<string[]> {
     return [...element.querySelectorAll<HTMLElement>("h2, button, img, span, p")].flatMap((part) => {
       // What is for a screen reader alone is not drawn.
       if (part.closest('[aria-hidden="true"]') !== null && part.tagName !== "IMG") return [];
+      // Its pictures have a wide clear rim. What is seen of them is asked in decor-store.spec.ts.
+      if (part.closest(".decor") !== null) return [];
       if (part.getClientRects().length === 0) return [];
       const box = part.getBoundingClientRect();
       if (box.width <= 1 && part.tagName !== "IMG") return [];

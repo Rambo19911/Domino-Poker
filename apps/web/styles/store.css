@@ -196,6 +196,63 @@
   background: rgb(var(--shadow-rgb) / 0.27);
 }
 
+/* What stands behind the things and the one picked, and between the words of that one and its button: only in the
+   windows that have the decor. */
+.shopPanelRest {
+  display: none;
+}
+
+@media (min-width: 1101px) and (min-height: 601px) {
+  .shopBody {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .shopBody > .decor {
+    grid-area: 1 / 1 / 2 / 2;
+  }
+
+  /* The panel's ground lies under its light, not over it. */
+  .shopBody > .decor[data-place="storePicked"] {
+    grid-area: 1 / 2 / 2 / 3;
+    background: rgb(var(--shadow-rgb) / 0.27);
+  }
+
+  .shopPanel:has(~ .decor[data-place="storePicked"]) {
+    background: none;
+  }
+
+  /* The object with its light stands under the things, or is not there (ShopBody.tsx). */
+  .shopBody > .decor[data-place^="store."] > :is([data-kind="object"], [data-kind="rays"]) {
+    translate: 0 var(--shelf-drop, 0);
+  }
+
+  .shopBody:not([data-roomy]) > .decor > [data-kind="object"] {
+    display: none;
+  }
+
+  /* All that is empty over the panel's foot, and its two gaps of 10 px: it adds nothing to what scrolls. */
+  .shopPanelRest {
+    position: relative;
+    isolation: isolate;
+    display: block;
+    flex: 1 0 10px;
+    order: 1;
+    margin: -10px 0;
+    container-type: size;
+  }
+
+  .shopPanel > :is(.vaultNews, .shopItemLine, .shopItemButtons, .shopItemUnder) {
+    order: 2;
+  }
+}
+
+@container (max-height: 59px) {
+  .shopPanelRest > .decor {
+    display: none;
+  }
+}
+
 .shopGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
