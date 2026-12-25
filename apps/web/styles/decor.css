@@ -134,8 +134,7 @@
   inset: 0;
   background: var(--primary);
   mask-size: 100% 100%;
-  mix-blend-mode: color;
-  opacity: 0.8;
+  mix-blend-mode: hue;
 }
 
 .decorLacquer[data-tint="danger"] {
