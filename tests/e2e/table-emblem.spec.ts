@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 
 import { STORE_CATALOG } from "@domino-poker/shared";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
 import { Client } from "pg";
+import { test } from "./strong-computer";
 
 import { CLASSIC_RUN } from "./classic-run";
 import { CUP_RUN } from "./cup-mocks";

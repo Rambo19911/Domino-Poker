@@ -3,8 +3,9 @@ import { createHash, randomUUID } from "node:crypto";
 import type { DominoTile, RevealedTile } from "@domino-poker/core";
 import type { PlacedTile, Seat } from "@domino-poker/core/classic";
 import type { classic } from "@domino-poker/shared";
-import { expect, test, type Browser, type Page, type WebSocketRoute } from "@playwright/test";
+import { expect, type Browser, type Page, type WebSocketRoute } from "@playwright/test";
 import { Client } from "pg";
+import { test } from "./strong-computer";
 
 import { DESKTOP, heldRects, phonePlaces } from "../../apps/web/lib/classic/tableLayout";
 import { fullLine } from "../../apps/web/test/classic/lines";

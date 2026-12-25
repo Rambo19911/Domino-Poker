@@ -1,5 +1,6 @@
 import { STICKER_PACKS, type ReactionId } from "@domino-poker/shared";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./strong-computer";
 
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { coveredBy, GAMES, openClassicAs, openDomino, SIZES, type Size } from "./full-tables";

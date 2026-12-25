@@ -1,7 +1,8 @@
 import { seasonAt, type SeasonId } from "@domino-poker/shared";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { newcomer } from "./newcomer";
 import { serverOrigin, serverPort } from "./ports";
+import { test } from "./strong-computer";
 
 // The Store's Club tab: the collection of the season it is, whole on every screen, in a scene
 // of its own that stands still where less motion is asked for. The season is the server's: in

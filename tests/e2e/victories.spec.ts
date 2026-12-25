@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./strong-computer";
 
 import { THEME_SLUGS } from "../../packages/shared/src/store-catalog";
 import { SHOWN_MS } from "../../apps/web/lib/victory/effects/victoryFx";

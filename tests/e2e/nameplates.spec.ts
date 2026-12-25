@@ -1,6 +1,7 @@
 import { STORE_CATALOG } from "@domino-poker/shared";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { serverPort } from "./ports";
+import { test } from "./strong-computer";
 
 // The nameplates themselves: a name can be read on each of them whatever the theme, and
 // the one that moves stands still for who asked for less motion. Where they stand at the

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./strong-computer";
 
 // What a slammed tile does to a real table, on the page that has one to slam tiles on
 // (apps/web/app/dev/slams): the table shakes, but nothing a finger or a mouse can press

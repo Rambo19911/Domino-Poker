@@ -1,7 +1,8 @@
 import { getFullSet, isTrump, tileKey } from "@domino-poker/core";
 import { ownedWithRewards, publicLoadoutSchema, STORE_CATALOG, vaultString } from "@domino-poker/shared";
-import { expect, test, type Locator, type Page, type Request, type Route } from "@playwright/test";
+import { expect, type Locator, type Page, type Request, type Route } from "@playwright/test";
 import { serverPort } from "./ports";
+import { test } from "./strong-computer";
 
 // The store's window: a shop window on a computer, the whole screen on a phone. Its
 // sizes, that nothing in it is cut off, that the keyboard reaches and leaves it, and what

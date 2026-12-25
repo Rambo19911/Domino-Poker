@@ -1,7 +1,8 @@
 import { getFullSet } from "@domino-poker/core";
 import type { PlacedTile, Seat } from "@domino-poker/core/classic";
 import type { PublicLoadout } from "@domino-poker/shared";
-import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
+import { expect, type Page, type WebSocketRoute } from "@playwright/test";
+import { test } from "./strong-computer";
 
 import { tileLook } from "../../apps/web/lib/tileLook";
 import { fullLine } from "../../apps/web/test/classic/lines";

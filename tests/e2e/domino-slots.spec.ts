@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { newcomer } from "./newcomer";
 import { serverOrigin } from "./ports";
+import { test } from "./strong-computer";
 
 /**
  * T7.3 — Domino Slots pilnais pārlūka ceļš.

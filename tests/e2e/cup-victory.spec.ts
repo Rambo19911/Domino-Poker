@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 
 import { cup } from "@domino-poker/shared";
-import { expect, test, type Browser, type Page, type WebSocketRoute } from "@playwright/test";
+import { expect, type Browser, type Page, type WebSocketRoute } from "@playwright/test";
 import { Client } from "pg";
+import { test } from "./strong-computer";
 
 import { keyOf } from "../../apps/web/test/publicKey";
 import { publicFrame, reply, seatFrame, seatsOf, type SeatFrameInput } from "../../apps/web/test/cup/table/messages";

@@ -1,5 +1,6 @@
 import { spinCoins, WHEEL_FIELDS, type WheelStop } from "@domino-poker/shared";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
+import { test } from "./strong-computer";
 
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { startRelease, type ReleaseServer } from "./release-server";

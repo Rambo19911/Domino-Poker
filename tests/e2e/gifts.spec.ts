@@ -1,5 +1,6 @@
 import { GIFT_PRICES, type GiftId } from "@domino-poker/shared";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { test } from "./strong-computer";
 
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { coveredBy, GAMES, openClassicAs, openDomino, SIZES, type Size } from "./full-tables";

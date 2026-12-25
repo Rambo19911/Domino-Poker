@@ -1,4 +1,5 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { test } from "./strong-computer";
 
 import { type Notes, type ReleaseServer, startRelease } from "./release-server";
 import { PAGE_VERSION } from "./update-mocks";

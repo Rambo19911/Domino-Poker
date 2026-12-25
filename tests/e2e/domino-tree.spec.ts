@@ -1,5 +1,6 @@
 import { TREE_STEPS } from "@domino-poker/shared";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
+import { test } from "./strong-computer";
 
 import { bestLine, click, dealOn, play, tap, type Press } from "./pyramid-run";
 import { startRelease, type ReleaseServer } from "./release-server";

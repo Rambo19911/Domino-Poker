@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { openRoomTable, type RoomMoment, type Tile } from "./room-table";
+import { test } from "./strong-computer";
 
 // How tiles come down on the real tables: one move has one effect, whatever the table is
 // drawn again for; what can be pressed stays in its place and can be pressed meanwhile;

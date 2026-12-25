@@ -99,6 +99,22 @@ jobs:
 
       - run: npx playwright install --with-deps chromium
 
+      # The game writes in the system's own letters. This machine has none that a player would see, and its
+      # stand-ins are wider, so words ran out of their places. Roboto is what an Android phone has.
+      - name: Letters of an Android phone
+        run: |
+          sudo apt-get install -y fonts-roboto-unhinted
+          mkdir -p ~/.config/fontconfig
+          cat > ~/.config/fontconfig/fonts.conf <<'XML'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <alias binding="same"><family>system-ui</family><prefer><family>Roboto</family></prefer></alias>
+            <alias binding="same"><family>sans-serif</family><prefer><family>Roboto</family></prefer></alias>
+          </fontconfig>
+          XML
+          fc-match system-ui | grep Roboto
+
       - run: npx playwright test ${{ matrix.part }}
         env:
           CI: "true"
