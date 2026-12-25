@@ -2,7 +2,7 @@
 
 **Play Domino Poker free in your browser — no download, no sign-up required.** A trick-taking
 domino game with a strong offline AI, real-time four-seat tables and a weekly live tournament,
-and **Classic Domino**, the traditional block game, in the same lobby.
+with **Classic Domino**, the traditional block game, and **All Fives** in the same lobby.
 
 [![CI](https://github.com/Rambo19911/Domino-Poker/actions/workflows/ci.yml/badge.svg)](https://github.com/Rambo19911/Domino-Poker/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
@@ -15,13 +15,13 @@ puzzle that is the same for everyone and new every day, turn the **Daily Wheel**
 after a finished game, and grow a **Domino Tree** that gives coins on the days you play. Earn gold coins, climb a
 global leaderboard, unlock animated themes, and play in your own language — all in a fast,
 installable web app that works on desktop and mobile. One tap on the lobby wheel switches the
-whole lobby to **Classic Domino**, against bots or in open rooms.
+whole lobby to **Classic Domino** or **All Fives**, against bots or in open rooms.
 
 **Status.** This is the codebase behind [domino-poker.com](https://domino-poker.com/) — a
 complete, playable game that is actively maintained and refined. `main` holds the core
 game; the branches add to it one after another: `feat/weekly-cup` the Weekly Challenge,
 `feat/classic-domino` Classic Domino, `feat/economy` the store as it is today, and
-`feat/expansion-2` the Daily Pyramid, the Daily Wheel and the Domino Tree. The live site runs the newest one that is released. It is built and maintained by a **single developer, in their spare
+`feat/expansion-2` the Daily Pyramid, the Daily Wheel, the Domino Tree and All Fives. The live site runs the newest one that is released. It is built and maintained by a **single developer, in their spare
 time**. Contributions are welcome (see [Contributing](#contributing)).
 
 **An original game.** Domino Poker's ruleset is **original** — designed from scratch by the
@@ -54,7 +54,7 @@ but the bidding, scoring, and special-tile rules here are their own thing.
 - 👹 **The Boss Arena.** A branch of its own on the lobby wheel. Meet the Architect, the Warden
   and the Raider, three bots with their own way of playing, in two weekly challenges for coins,
   or buy a ticket for one game against all three. Winning it brings boss points, a ladder of three
-  titles and a trophy, never coins. Their faces react to your bids and the tricks you take. The arena is open from Classic Domino's side of the lobby too.
+  titles and a trophy, never coins. Their faces react to your bids and the tricks you take. The arena is open whichever game the lobby shows.
 - 🏆 **The Weekly Challenge.** A live knockout tournament every Saturday: register for
   coins, check in, and play your way from the heats to a four-player final for a guaranteed
   prize pool. Watch any live table while you wait, or become a **Patron** and add to the prizes.
@@ -62,6 +62,9 @@ but the bidding, scoring, and special-tile rules here are their own thing.
   match the open ends, go out first, play to 50–300 points. Practise against three bots
   (**Easy / Normal / Hard**) in your browser, or sit down in an open room with other people.
   A few short hints guide you through your first match, and only that one.
+- 🖐️ **All Fives.** The third game: match the open ends, and whenever they add up to a multiple of
+  five, whoever just played scores that many points. The first double opens four ways to build.
+  Against the same three bots or in open rooms, with a leaderboard and statistics of its own.
 - 🔺 **The Daily Pyramid.** A puzzle for one player: take away pairs of free tiles that make 12
   until all 28 are gone. Everyone gets the same deal each day, every deal can be cleared, and the
   best of the day are on one list. Practise on as many new pyramids as you like, also as a guest.
@@ -156,9 +159,10 @@ engine as multiplayer, so every table plays exactly like a normal game.
 
 ### Classic Domino
 
-A second game with its own rules, tables, rooms and leaderboard. The branch on the right of the
-lobby wheel flips the coin in the centre: the wheel, the rules and the leaderboard are then
-Classic Domino's, and the choice is remembered on your device.
+A second game with its own rules, tables, rooms and leaderboard. The plates on the right of the
+lobby wheel switch the coin in the centre to another game: the wheel, the rules and the leaderboard
+are then Classic Domino's, and the choice is remembered on your device. A narrow window and a phone
+have one plate, for the next game.
 
 - **The rules in short.** Each of the four players is dealt seven tiles, so there is nothing to
   draw. Whoever holds the double six starts the first round. Play a tile that matches an open
@@ -178,10 +182,30 @@ Classic Domino's, and the choice is remembered on your device.
 - **Its own leaderboard.** Ranked by the share of rated games won, from 10 rated games up. A
   game is rated when all four players are registered people.
 
+### All Fives
+
+The third game on the lobby's coin. Tiles are matched as in Classic Domino, but most points are made
+during the round.
+
+- **The rules in short.** Each of the four players is dealt seven tiles. The first player is drawn
+  and may lead any tile; after that the winner of a round leads. After each tile the open ends are
+  added up: 5, 10, 15 and so on score exactly that many points for whoever played it. A double at
+  an end counts both halves.
+- **The spinner.** The first double of a round is the only one with four sides to build on: when
+  both its long sides have a tile, two more arms open.
+- **The end of a round.** Whoever goes out scores the pips left in the other three hands, to the
+  nearest five. If nobody can play, the lowest hand scores them; a tie for the lowest scores nothing.
+- **The end of the match.** You choose the points to play to, from 50 to 300 in steps of 50; it
+  starts at 150. The match stops the moment someone reaches them, also in the middle of a round.
+- **At the table.** Each open end shows what it counts, the sum is always in sight, and a tile that
+  can score says how many points it brings.
+- **Bots and rooms.** The three bot levels, the open rooms, the 20 seconds a turn and the entry fees
+  are those of [Classic Domino](#classic-domino). The leaderboard and the statistics are All Fives' own.
+
 ### The Daily Pyramid
 
-A puzzle for one player, opened from its own circle on the lobby wheel, from either side of the
-coin.
+A puzzle for one player, opened from its own circle on the lobby wheel, whichever game the coin
+shows.
 
 - **The rules in short.** All 28 tiles lie face up in seven rows. A tile is free when no other
   lies on it. Take away two free tiles whose points make 12 together; 6-6 and 0-0 go alone. A free
@@ -200,8 +224,8 @@ The calendar button in the lobby opens **Daily Rewards**: the wheel, the [Domino
 and the daily and weekly tasks.
 It is for registered accounts.
 
-- **A spin for a game.** Finish a game of Domino Poker or Classic Domino, the day's pyramid or a
-  Weekly Challenge table, and you get a free spin, win or lose. The first three games of a day count.
+- **A spin for a game.** Finish a game of Domino Poker, Classic Domino or All Fives, the day's
+  pyramid or a Weekly Challenge table, and you get a free spin, win or lose. The first three games of a day count.
   Slots and practice pyramids do not, nor does an online room you left before its end.
 - **The prizes.** All 12 fields have the same chance. Ten pay from 1,000 to 6,000 coins, the arrows pay
   500 and spin again, and 0-0 opens the inner ring, where eight equal fields pay 5,000 to 50,000.
@@ -281,8 +305,8 @@ Anonymous users have no wallet, can't join paid rooms, and earn nothing — the 
 never gated behind coins. **Coins can't be bought with money.** Everything in the store
 but The Sage and Lightning only changes looks and sounds. Lightning shows the whole table one
 tile of an opponent, once per game, in every kind of game. The Sage does help: it suggests a move from what you can already see, also in
-multiplayer, so the table is shown each hint you use. It plays no part in the Weekly Challenge
-or Classic Domino.
+multiplayer, so the table is shown each hint you use. It plays no part in the Weekly Challenge,
+Classic Domino or All Fives.
 
 ## Demo
 
@@ -300,8 +324,9 @@ Click a picture to see it in full size.
 | | Screenshots |
 | --- | --- |
 | **Domino Poker** | <a href="Screenshots/gameplay-bidding.png"><img src="Screenshots/gameplay-bidding.png" alt="Single-player table: choosing how many tricks to bid" title="Single-player table: choosing how many tricks to bid" width="150"></a> <a href="Screenshots/gameplay-trick.png"><img src="Screenshots/gameplay-trick.png" alt="Single-player table mid-trick: the number to follow, and the tiles that may be played lit" title="Single-player table mid-trick: the number to follow, and the tiles that may be played lit" width="150"></a> <a href="Screenshots/multiplayer-lobby.png"><img src="Screenshots/multiplayer-lobby.png" alt="Multiplayer lobby with public/private rooms and online chat" title="Multiplayer lobby with public/private rooms and online chat" width="150"></a> <a href="Screenshots/boss-arena.png"><img src="Screenshots/boss-arena.png" alt="Boss Arena: the Architect, the Warden and the Raider, and the two weekly challenges" title="Boss Arena: the Architect, the Warden and the Raider, and the two weekly challenges" width="150"></a> <a href="Screenshots/table-gifts.png"><img src="Screenshots/table-gifts.png" alt="Online table with gifts beside the players, and the window for choosing one" title="Online table with gifts beside the players, and the window for choosing one" width="150"></a> |
-| **Weekly Challenge** | <a href="Screenshots/weekly-challenge-lobby.png"><img src="Screenshots/weekly-challenge-lobby.png" alt="Main menu wheel with the Daily Pyramid, the Weekly Challenge, Boss Arena and Classic Domino around it, and the countdown to the next Challenge" title="Main menu wheel with the Daily Pyramid, the Weekly Challenge, Boss Arena and Classic Domino around it, and the countdown to the next Challenge" width="150"></a> <a href="Screenshots/weekly-challenge-arena.png"><img src="Screenshots/weekly-challenge-arena.png" alt="Weekly Challenge lobby: next start, prize pool, patrons, path to the final and last week's finalists" title="Weekly Challenge lobby: next start, prize pool, patrons, path to the final and last week's finalists" width="150"></a> <a href="Screenshots/weekly-challenge-bracket.png"><img src="Screenshots/weekly-challenge-bracket.png" alt="Weekly Challenge bracket: every table with its players, and the threads to the tables they went on to" title="Weekly Challenge bracket: every table with its players, and the threads to the tables they went on to" width="150"></a> <a href="Screenshots/weekly-challenge-table.png"><img src="Screenshots/weekly-challenge-table.png" alt="Weekly Challenge table mid-trick, with the table chat and the autopilot mark on an absent player" title="Weekly Challenge table mid-trick, with the table chat and the autopilot mark on an absent player" width="150"></a> <a href="Screenshots/weekly-challenge-final.png"><img src="Screenshots/weekly-challenge-final.png" alt="Final table result with the four prizes and the countdown back to the Challenge Lobby" title="Final table result with the four prizes and the countdown back to the Challenge Lobby" width="150"></a> |
-| **Classic Domino** | <a href="Screenshots/classic-lobby.png"><img src="Screenshots/classic-lobby.png" alt="Main menu wheel showing Classic Domino, with the Daily Pyramid, the Weekly Challenge and Boss Arena on the left and the way back to Domino Poker on the right" title="Main menu wheel showing Classic Domino, with the Daily Pyramid, the Weekly Challenge and Boss Arena on the left and the way back to Domino Poker on the right" width="150"></a> <a href="Screenshots/classic-table.png"><img src="Screenshots/classic-table.png" alt="Classic Domino table against bots: the line of tiles, the player's hand with the playable tiles lit, and the score panel with the open ends" title="Classic Domino table against bots: the line of tiles, the player's hand with the playable tiles lit, and the score panel with the open ends" width="150"></a> <a href="Screenshots/classic-rooms.png"><img src="Screenshots/classic-rooms.png" alt="Classic Domino's open rooms: free rooms and rooms for coins, with people, bots and free seats" title="Classic Domino's open rooms: free rooms and rooms for coins, with people, bots and free seats" width="150"></a> |
+| **Weekly Challenge** | <a href="Screenshots/weekly-challenge-lobby.png"><img src="Screenshots/weekly-challenge-lobby.png" alt="Main menu wheel with the Daily Pyramid, the Weekly Challenge, Boss Arena, Classic Domino and All Fives around it, and the countdown to the next Challenge" title="Main menu wheel with the Daily Pyramid, the Weekly Challenge, Boss Arena, Classic Domino and All Fives around it, and the countdown to the next Challenge" width="150"></a> <a href="Screenshots/weekly-challenge-arena.png"><img src="Screenshots/weekly-challenge-arena.png" alt="Weekly Challenge lobby: next start, prize pool, patrons, path to the final and last week's finalists" title="Weekly Challenge lobby: next start, prize pool, patrons, path to the final and last week's finalists" width="150"></a> <a href="Screenshots/weekly-challenge-bracket.png"><img src="Screenshots/weekly-challenge-bracket.png" alt="Weekly Challenge bracket: every table with its players, and the threads to the tables they went on to" title="Weekly Challenge bracket: every table with its players, and the threads to the tables they went on to" width="150"></a> <a href="Screenshots/weekly-challenge-table.png"><img src="Screenshots/weekly-challenge-table.png" alt="Weekly Challenge table mid-trick, with the table chat and the autopilot mark on an absent player" title="Weekly Challenge table mid-trick, with the table chat and the autopilot mark on an absent player" width="150"></a> <a href="Screenshots/weekly-challenge-final.png"><img src="Screenshots/weekly-challenge-final.png" alt="Final table result with the four prizes and the countdown back to the Challenge Lobby" title="Final table result with the four prizes and the countdown back to the Challenge Lobby" width="150"></a> |
+| **Classic Domino** | <a href="Screenshots/classic-lobby.png"><img src="Screenshots/classic-lobby.png" alt="Main menu wheel showing Classic Domino, with the Daily Pyramid, the Weekly Challenge and Boss Arena on the left, and All Fives and Domino Poker to switch to on the right" title="Main menu wheel showing Classic Domino, with the Daily Pyramid, the Weekly Challenge and Boss Arena on the left, and All Fives and Domino Poker to switch to on the right" width="150"></a> <a href="Screenshots/classic-table.png"><img src="Screenshots/classic-table.png" alt="Classic Domino table against bots: the line of tiles, the player's hand with the playable tiles lit, and the score panel with the open ends" title="Classic Domino table against bots: the line of tiles, the player's hand with the playable tiles lit, and the score panel with the open ends" width="150"></a> <a href="Screenshots/classic-rooms.png"><img src="Screenshots/classic-rooms.png" alt="Classic Domino's open rooms: free rooms and rooms for coins, with people, bots and free seats" title="Classic Domino's open rooms: free rooms and rooms for coins, with people, bots and free seats" width="150"></a> |
+| **All Fives** | <a href="Screenshots/all-fives-table.png"><img src="Screenshots/all-fives-table.png" alt="All Fives table against bots: tiles on four arms, a number at each open end and their sum, and the points of all four players" title="All Fives table against bots: tiles on four arms, a number at each open end and their sum, and the points of all four players" width="150"></a> |
 | **Daily Pyramid** | <a href="Screenshots/daily-pyramid.png"><img src="Screenshots/daily-pyramid.png" alt="Daily Pyramid table: 28 tiles in seven rows, two empty pockets, and the best of the day" title="Daily Pyramid table: 28 tiles in seven rows, two empty pockets, and the best of the day" width="150"></a> |
 | **Daily Wheel** | <a href="Screenshots/daily-wheel.png"><img src="Screenshots/daily-wheel.png" alt="Daily Wheel in the Daily Rewards window: two spins ready, the prizes and the chances of each" title="Daily Wheel in the Daily Rewards window: two spins ready, the prizes and the chances of each" width="150"></a> |
 | **Domino Tree** | <a href="Screenshots/domino-tree.png"><img src="Screenshots/domino-tree.png" alt="Domino Tree in the Daily Rewards window: a Coin Tree with three fruits to collect, and the five steps with their prices" title="Domino Tree in the Daily Rewards window: a Coin Tree with three fruits to collect, and the five steps with their prices" width="150"></a> |
@@ -313,8 +338,8 @@ Click a picture to see it in full size.
   default SQLite storage uses the built-in `node:sqlite`)
 - **npm** (the repo is an npm-workspaces monorepo with `package-lock.json`)
 - Optional: **PostgreSQL** if `DATABASE_URL` is a `postgres://` or `postgresql://` URL. The
-  Weekly Challenge (`CUP_MODE=on`) and Classic Domino's rooms (`CLASSIC_MODE=on`) need
-  PostgreSQL.
+  Weekly Challenge (`CUP_MODE=on`) and the rooms of Classic Domino and All Fives
+  (`CLASSIC_MODE=on`) need PostgreSQL.
 - Optional: **Docker** for the disposable PostgreSQL tests and the full test stack.
 
 ## Installation
@@ -356,6 +381,7 @@ local play; the rest switches on optional features.
 | `PG_POOL_MAX`, `PG_POOL_IDLE_TIMEOUT_MS`, `PG_POOL_CONNECTION_TIMEOUT_MS`, `ROOM_LEASE_TTL_MS` | PostgreSQL only | `10`, `10000`, `0`, `30000` | Pool limits and room ownership leases |
 | `CUP_MODE` | no | `off` | Weekly Challenge on the server (`on` needs PostgreSQL) |
 | `CLASSIC_MODE` | no | `off` | Classic Domino's rooms and leaderboard on the server (`on` needs PostgreSQL) |
+| `CLASSIC_FIVES` | no | `off` | All Fives on the server; does nothing without `CLASSIC_MODE=on` |
 | `RESEND_API_KEY`, `EMAIL_FROM` | for email | – | Password reset, contact form, admin sign-in codes |
 | `APP_BASE_URL` | no | `http://localhost:3000` | Base URL in password-reset links |
 | `CONTACT_EMAIL` | no | `ADMIN_EMAIL` | Contact form recipient |
@@ -374,6 +400,7 @@ Web and admin build-time variables:
 | `NEXT_PUBLIC_MP_WS_URL` | no | `ws(s)://<host>:4000/ws` | WebSocket URL override for the web app |
 | `NEXT_PUBLIC_CUP_MODE` | no | `off` | Show the Weekly Challenge in the web app (must match `CUP_MODE`) |
 | `NEXT_PUBLIC_CLASSIC_MODE` | no | `off` | Show Classic Domino in the web app (must match `CLASSIC_MODE`) |
+| `NEXT_PUBLIC_CLASSIC_FIVES` | no | `off` | Show All Fives in the web app, together with `NEXT_PUBLIC_CLASSIC_MODE` (must match `CLASSIC_FIVES`) |
 | `NEXT_PUBLIC_ADMIN_API_BASE` | no | `localhost:4000` in dev, same origin in production | Admin portal API base |
 
 ## Usage
@@ -423,6 +450,8 @@ NEXT_PUBLIC_CLASSIC_MODE=on npm run dev
 $env:NEXT_PUBLIC_CLASSIC_MODE = "on"; npm run dev
 ```
 
+All Fives has a switch of its own beside it: add `NEXT_PUBLIC_CLASSIC_FIVES=on` in the same way.
+
 ### Run multiplayer locally (server + web)
 
 Open two terminals from the repo root:
@@ -453,9 +482,10 @@ The full Domino Poker rules are available in the [`docs`](docs) folder:
 - [`docs/PUNKTU_SISTEMA_PIEMERI.md`](docs/PUNKTU_SISTEMA_PIEMERI.md) — scoring examples.
 - [`docs/game_strategy.md`](docs/game_strategy.md) — a few notes on influencing the game (Latvian).
 
-The game shows Classic Domino's rules in its lobby (**Game rules**), and the Daily Pyramid's in
+The game shows Classic Domino's and All Fives' rules in their lobbies (**Game rules**), and the Daily Pyramid's in
 its window and at its table. Public pages in 21 languages: `/en/daily-pyramid` in every build,
-`/en/classic-domino-rules` and `/en/weekly-cup` in builds with that game's switch on.
+`/en/classic-domino-rules`, `/en/all-fives-rules` and `/en/weekly-cup` in builds with that game's
+switches on.
 
 A deeper **tactical guide** — describing ways to influence the flow of a game — also exists,
 but it is kept private and is not published in this repository.
@@ -484,21 +514,22 @@ node scripts/release-notes.ts check # Every waiting release note is readable, an
 ```
 
 `npm run test` skips the tests that need PostgreSQL, and `npm run test:web` those of the Weekly
-Challenge and Classic Domino. `npm run test:all` skips neither: it starts a throwaway PostgreSQL,
-runs the browser tests on the site with both games, and names every test that no run has executed.
+Challenge, Classic Domino and All Fives. `npm run test:all` skips none: it starts a throwaway PostgreSQL,
+runs the browser tests on the site with all of them, and names every test that no run has executed.
 It takes about 20 minutes; the output of each step is in `.cache/test-all`.
 
-One of the two games alone, or both against a PostgreSQL of your own:
+One of them alone, or all against a PostgreSQL of your own:
 
 ```bash
 CUP_E2E=1 npx playwright test tests/e2e/weekly-cup    # Weekly Challenge; the specs play the server's answers
 CLASSIC_E2E=1 npx playwright test tests/e2e/classic-   # Classic Domino; add E2E_DATABASE_URL for its rooms
-CUP_E2E=1 CLASSIC_E2E=1 E2E_DATABASE_URL=postgres://user:password@localhost:5432/domino_e2e \
-  npm run test:web                                    # the whole suite, with both games on
+CLASSIC_E2E=1 FIVES_E2E=1 npx playwright test tests/e2e/fives- # All Fives; add E2E_DATABASE_URL for its rooms
+CUP_E2E=1 CLASSIC_E2E=1 FIVES_E2E=1 E2E_DATABASE_URL=postgres://user:password@localhost:5432/domino_e2e \
+  npm run test:web                                    # the whole suite, with everything on
 ```
 
 ```powershell
-$env:CUP_E2E = "1"; $env:CLASSIC_E2E = "1"
+$env:CUP_E2E = "1"; $env:CLASSIC_E2E = "1"; $env:FIVES_E2E = "1"
 $env:E2E_DATABASE_URL = "postgres://user:password@localhost:5432/domino_e2e"
 npm run test:web
 ```
@@ -551,14 +582,14 @@ a fresh lockfile-based state.
 
 ```text
 apps/web         Next.js web app: single-player game, multiplayer lobby/table UI, auth/profile,
-                 coins, store, Weekly Challenge, Classic Domino, Daily Pyramid,
+                 coins, store, Weekly Challenge, Classic Domino, All Fives, Daily Pyramid,
                  Daily Wheel, Domino Tree, 21-language UI, PWA
 apps/server      Authoritative server (gateway, rooms, timers, storage, chat, auth, wallet,
                  stats, daily/weekly tasks, store, boss tickets, slots, Weekly Challenge,
-                 Classic Domino, Daily Pyramid, Daily Wheel, Domino Tree)
+                 Classic Domino, All Fives, Daily Pyramid, Daily Wheel, Domino Tree)
 apps/admin       Separate internal "Game Manager" portal (players, moderation, analytics, updates)
 packages/core    Pure TypeScript rules, scoring, state, AI — incl. the `multiplayer/` zone,
-                 the `slots/` math, Classic Domino's rules and bots (`classic/`) and the
+                 the `slots/` math, Classic Domino's and All Fives' rules and bots (`classic/`) and the
                  Daily Pyramid's deals and solver (`pyramid/`)
 packages/shared  Protocol contracts + single-source economy constants — one source of truth
 packages/ai_bot  Single-player ISMCTS search bot; `engine` + `ai` consumed by apps/web
@@ -676,7 +707,7 @@ npm run cup:down     # stop it
 ```
 
 The Weekly Challenge is always on there; `CLASSIC_MODE=on npm run cup:up` turns Classic Domino
-on as well.
+on as well, and `CLASSIC_FIVES=on npm run cup:up` both Classic Domino and All Fives.
 
 `cup:reset`, `cup:near`, `cup:fill` and `cup:short` set the Weekly Challenge into specific
 states for testing. Database migrations run with `npm run migrate --workspace apps/server`.
@@ -713,6 +744,9 @@ spin for every seventh day with one, and the daily and weekly tasks in the same 
 
 **Domino Tree** (`feat/expansion-2`): planted and grown in five steps for coins, a fruit with coins
 for every day with a finished game, and its place on the player card.
+
+**All Fives** (`feat/expansion-2`): matches against the three bots, open rooms with entry fees, its
+own leaderboard and statistics, first-match hints and a public rules page in 21 languages.
 
 **Update service** (`feat/update-service`): releases that wait for a quiet moment, the countdown
 and refunds, What's new in 21 languages and the admin page for updates. Tested on a fake
@@ -774,4 +808,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: ba0d145 -->
+<!-- readme-sync: c4a4ff1 -->

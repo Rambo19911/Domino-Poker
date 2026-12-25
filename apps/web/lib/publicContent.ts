@@ -32,6 +32,7 @@
 // vairāki apgalvojumi ir kļūdaini vai pārspīlēti (piem. “četri viena skaita kauliņi
 // nozīmē, ka diviem pretiniekiem tā nav” — patiesībā garantē tikai vienu).
 
+import { FIVES_CONFIG } from "@domino-poker/core/classic";
 import { PYRAMID_CLEAR_COINS, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
 
 import { BUILD_PARTS } from "./publicPages";
@@ -85,7 +86,7 @@ type ScreenshotText = { readonly alt: string; readonly caption: string };
 const SCREENSHOT_TEXT: Record<IndexedLocale, Readonly<Record<ScreenshotSlug, ScreenshotText>>> = {
   en: {
     "domino-poker-single-player-lobby": {
-      alt: "The Domino Poker lobby: the single-player and multiplayer wheel around the game's coin with the round counter at seven, the Daily Pyramid, the Weekly Cup with its countdown and the Boss Arena on the left, and Classic Domino above the player's profile on the right.",
+      alt: "The Domino Poker lobby: the single-player and multiplayer wheel around the game's coin with the round counter at seven, the Daily Pyramid, the Weekly Cup with its countdown and the Boss Arena on the left, and on the right Classic Domino and a third game to switch to, beside the player's profile.",
       caption:
         "The lobby: pick single player or multiplayer, and choose how many rounds the match lasts."
     },
@@ -117,7 +118,7 @@ const SCREENSHOT_TEXT: Record<IndexedLocale, Readonly<Record<ScreenshotSlug, Scr
   },
   lv: {
     "domino-poker-single-player-lobby": {
-      alt: "Domino Poker lobijs: viena spēlētāja un daudzspēlētāju ripa ap spēles monētu ar raundu skaitītāju uz septiņiem, kreisajā pusē Daily Pyramid, Weekly Cup ar laika atskaiti un Boss Arena, labajā — Classic Domino virs spēlētāja profila.",
+      alt: "Domino Poker lobijs: viena spēlētāja un daudzspēlētāju ripa ap spēles monētu ar raundu skaitītāju uz septiņiem, kreisajā pusē Daily Pyramid, Weekly Cup ar laika atskaiti un Boss Arena, labajā — Classic Domino un trešā spēle, uz kurām var pārslēgties, un spēlētāja profils.",
       caption:
         "Lobijs: izvēlies viena spēlētāja vai daudzspēlētāju režīmu un to, cik raundu ilgs partija."
     },
@@ -364,6 +365,9 @@ const coins = (locale: IndexedLocale): string => formatNumber(locale, PYRAMID_CL
 /** The Domino Tree as it is planted, and fully grown. */
 const [PLANTED, GROWN] = [TREE_STEPS[0]!, TREE_STEPS.at(-1)!];
 
+/** The points a match of All Fives can be played to. */
+const { min: SHORTEST, max: LONGEST } = FIVES_CONFIG.target;
+
 const ABOUT: Record<IndexedLocale, AboutContent> = {
   en: {
     intro:
@@ -394,6 +398,11 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
         part: "classic",
         label: "Second game",
         value: "Classic Domino, the traditional block game, with its own rules, rooms and leaderboard"
+      },
+      {
+        part: "fives",
+        label: "Third game",
+        value: "All Fives, domino with points whenever the open ends make a multiple of five, with its own rules, rooms and leaderboard"
       },
       {
         label: "Price",
@@ -435,6 +444,11 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
         part: "classic",
         label: "Otra spēle",
         value: "Classic Domino — klasiskais domino ar saviem noteikumiem, istabām un līderu tabulu"
+      },
+      {
+        part: "fives",
+        label: "Trešā spēle",
+        value: "All Fives — domino, kurā punktus dod atvērto galu summa, kas dalās ar pieciem, ar saviem noteikumiem, istabām un līderu tabulu"
       },
       {
         label: "Cena",
@@ -505,6 +519,14 @@ const HOME: Record<IndexedLocale, HomeContent> = {
         ]
       },
       {
+        part: "fives",
+        heading: "All Fives",
+        paragraphs: [
+          "The third game in the lobby gives points during the round: when the open ends add up to a multiple of five, whoever just played scores that many.",
+          `You choose the points to play to, from ${SHORTEST} to ${LONGEST}, against bots or in open rooms. All Fives has a leaderboard of its own too.`
+        ]
+      },
+      {
         heading: "The Store and your look",
         paragraphs: [
           "Gold coins are earned by playing and spent in the Store: on what your tiles are made of, their backs, avatar frames, titles, banners, emblems, themes and sounds. In the Vault you forge your own 28 tiles step by step, and every season has a collection of its own.",
@@ -568,6 +590,14 @@ const HOME: Record<IndexedLocale, HomeContent> = {
         heading: "Classic Domino",
         paragraphs: [
           "Tajā pašā lobijā ir arī klasiskais domino ar botiem, atvērtām istabām un savu līderu tabulu."
+        ]
+      },
+      {
+        part: "fives",
+        heading: "All Fives",
+        paragraphs: [
+          "Trešā spēle lobijā dod punktus jau raunda laikā: ja atvērto galu summa dalās ar pieciem, tikpat punktu saņem tas, kurš tikko lika kauliņu.",
+          `Tu izvēlies, līdz cik punktiem spēlēt, no ${SHORTEST} līdz ${LONGEST}, pret botiem vai atvērtajās istabās. Arī All Fives ir sava līderu tabula.`
         ]
       },
       {

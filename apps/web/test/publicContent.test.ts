@@ -1,6 +1,7 @@
 import { TRUMPS } from "@domino-poker/core";
+import { FIVES_CONFIG } from "@domino-poker/core/classic";
 import { PYRAMID_CLEAR_COINS, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PUBLIC_DOCUMENTS } from "../lib/publicDocuments";
 import { existsSync, readFileSync } from "node:fs";
@@ -392,6 +393,50 @@ describe("About", () => {
         expect(text, locale).toContain(name);
         expect(text, locale).toContain(noLoss);
       }
+    }
+  });
+});
+
+describe("All Fives on the home and About pages", () => {
+  const said = {
+    en: { fact: "Third game", scoring: "multiple of five", rooms: "open rooms", board: "leaderboard" },
+    lv: { fact: "Trešā spēle", scoring: "dalās ar pieciem", rooms: "atvērtajās istabās", board: "līderu tabula" }
+  };
+
+  /** The two pages' texts in a build with these switches, which are read when the modules load. */
+  async function build(classic: string, fives: string) {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_CLASSIC_MODE", classic);
+    vi.stubEnv("NEXT_PUBLIC_CLASSIC_FIVES", fives);
+    return import("../lib/publicContent");
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("are told in both languages: how it scores, the points a match can be played to, and where it is played", async () => {
+    const content = await build("on", "on");
+    const { min, max } = FIVES_CONFIG.target;
+    for (const locale of INDEXED_LOCALES) {
+      const { fact, scoring, rooms, board } = said[locale];
+      const headings = content.getHome(locale).sections.map(({ heading }) => heading);
+      expect(headings.indexOf("All Fives"), locale).toBe(headings.indexOf("Classic Domino") + 1);
+      const home = content.getHome(locale).sections.find(({ heading }) => heading === "All Fives")?.paragraphs.join(" ");
+      for (const words of [scoring, `${min}`, `${max}`, rooms, board]) expect(home, locale).toContain(words);
+      const about = content.getAbout(locale).facts.find(({ label }) => label === fact)?.value;
+      for (const words of ["All Fives", scoring]) expect(about, locale).toContain(words);
+    }
+  });
+
+  it.each([
+    ["without All Fives", "on", ""],
+    ["with its switch but without Classic Domino", "", "on"]
+  ])("are not told of in a build %s", async (_name, classic, fives) => {
+    const content = await build(classic, fives);
+    for (const locale of INDEXED_LOCALES) {
+      expect(JSON.stringify([content.getHome(locale), content.getAbout(locale), content.getScreenshots(locale)]), locale).not.toContain("All Fives");
     }
   });
 });
