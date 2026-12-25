@@ -33,6 +33,7 @@ import { MpPlayStage } from "../../mp/MpPlayStage";
 import { PlayerWindows } from "../../profile/PlayerWindows";
 import { ReactionMenu } from "../../reactions/ReactionMenu";
 import { TableReactions } from "../../reactions/TableReactions";
+import { Atmosphere } from "../../season/Atmosphere";
 import { countdownClock } from "../../../lib/text/format";
 import { Countdown } from "../../Countdown";
 
@@ -71,6 +72,7 @@ export function CupTableScreen({
   if (screen.kind === "opening") {
     return (
       <main className="gameShell mpRoomBg cupTableShell">
+        <Atmosphere place="table" />
         <div className="cupTableOpening" role="status">
           <span>{t("ttOpening")}</span>
           <button className="mpPrimaryButton" type="button" onClick={api.leave}>
@@ -242,6 +244,7 @@ function ShownTable({
 
   return (
     <main className="gameShell mpRoomBg cupTableShell" data-role={role}>
+      <Atmosphere place="table" />
       <TableReactions labels={labels} room={tableName(view)} on={played && screen.moment.kind !== "countdown"} seats={reactionSeats(table, labels)} line={api.reactions} clock={clock}>
         <PlayerWindows
           labels={labels}

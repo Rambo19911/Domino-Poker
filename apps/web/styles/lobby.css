@@ -1,5 +1,6 @@
 .gameShell {
   position: relative;
+  isolation: isolate;
   min-height: calc(100vh - var(--app-top));
   overflow: hidden;
   background: linear-gradient(
@@ -27,6 +28,7 @@
 
 .lobbyShell {
   position: relative;
+  isolation: isolate;
   display: grid;
   min-height: calc(100vh - var(--app-top));
   place-items: center;

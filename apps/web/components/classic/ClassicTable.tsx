@@ -33,6 +33,7 @@ import { Dialog } from "../Dialog";
 import { ExitDialog, ExitIcon } from "../GameDialogs";
 import { EndWindow, VictoryFirst } from "../mp/EndWindow";
 import { LightningNews } from "../mp/LightningTiles";
+import { Atmosphere } from "../season/Atmosphere";
 import { IconButton } from "../ui/IconButton";
 import { Presence } from "../usePresence";
 import { WinnerGif } from "../WinnerGif";
@@ -205,6 +206,7 @@ export function TableShell({
 }) {
   return (
     <main className={`gameShell ${room === "sp" ? "spRoomBg" : "mpRoomBg"} classicScreen`} data-phone={viewport.phone || undefined} aria-label={label}>
+      <Atmosphere place="table" />
       {viewport.phone ? (
         <div className="classicPhone" style={{ "--k": at.k } as CSSProperties}>
           {children}

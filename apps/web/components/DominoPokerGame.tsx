@@ -43,6 +43,7 @@ import { LiveFaces } from "./live/LiveFaces";
 import { EndWindow, VictoryFirst } from "./mp/EndWindow";
 import { LightningNews } from "./mp/LightningTiles";
 import { PlayerSeat } from "./PlayerSeat";
+import { Atmosphere } from "./season/Atmosphere";
 import { Presence } from "./usePresence";
 import { HelpIcon, RulesDialog } from "./RulesDialog";
 import { SlamEffect } from "./SlamEffect";
@@ -562,6 +563,7 @@ export function DominoPokerGame({
 
   const screen = (
     <main className="gameShell spRoomBg">
+      <Atmosphere place="table" />
       {isPhonePortrait ? (
         <SpMobileTable
           labels={labels}

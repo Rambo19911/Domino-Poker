@@ -15,6 +15,7 @@ import { PlayerWindows } from "../profile/PlayerWindows";
 import { ReactionMenu } from "../reactions/ReactionMenu";
 import { TableReactions } from "../reactions/TableReactions";
 import { ResultActions, type ResultReview } from "../review/ResultActions";
+import { Atmosphere } from "../season/Atmosphere";
 import { Dialog } from "../Dialog";
 import { Presence } from "../usePresence";
 import { WinnerGif } from "../WinnerGif";
@@ -83,6 +84,7 @@ export function MpGameTable({
   const clock = clockOf(table, t);
   return (
     <main className="gameShell mpRoomBg">
+      <Atmosphere place="table" />
       <TableReactions labels={t} room={room} on={table.phase !== "gameEnd"} seats={reactionSeats(table, t)} line={reactions} clock={clock}>
         <PlayerWindows labels={t} playClick={() => audio.play("uiClick")} table={{ play: playOf(table), clock }}>
           <MpPlayStage

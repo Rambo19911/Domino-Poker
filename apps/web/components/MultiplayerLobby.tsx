@@ -20,6 +20,7 @@ import { MpGameTable } from "./mp/MpGameTable";
 import { MpLobbyDialogs } from "./mp/MpLobbyDialogs";
 import { MpMobileLobby } from "./mp/MpMobileLobby";
 import { PlayerWindows } from "./profile/PlayerWindows";
+import { Atmosphere } from "./season/Atmosphere";
 import { useIsPhonePortrait } from "../lib/mobileStage";
 import { Presence } from "./usePresence";
 
@@ -134,6 +135,7 @@ export function MultiplayerLobby({
 
   return (
     <main className="mpLobby">
+      <Atmosphere place="lobby" />
       <PlayerWindows labels={t} playClick={() => audio.play("uiClick")}>
         {isPhonePortrait && !currentRoom ? (
           <MpMobileLobby
