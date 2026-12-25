@@ -70,7 +70,8 @@ for (const [name, size] of Object.entries({ computer: COMPUTER, phone: PHONE }))
       await middle(page, id.replace("emblem.", ""));
       const worn = await stain(page);
       if (shots !== undefined) console.log(name, id, worn.toFixed(1), "own mark", own.toFixed(1));
-      expect.soft(worn, id).toBeLessThanOrEqual(own);
+      // A hundredth to spare: without a graphics card edges are smoothed a hair differently.
+      expect.soft(worn, id).toBeLessThanOrEqual(own * 1.01);
     }
   });
 }

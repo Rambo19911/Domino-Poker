@@ -32,6 +32,13 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: join(configDir, "../..")
   },
+  // Only for the browser tests (`playwright.config.ts` turns it on): the backgrounds stand still.
+  // A production build never does this, so there is nothing to turn off before a deploy.
+  async rewrites() {
+    const still = process.env.NODE_ENV !== "production" && process.env.STILL_BACKGROUNDS === "on";
+    const source = "/assets/backgrounds/:screen(lobby|mp-lobby|sp-room|mp-room).svg";
+    return { beforeFiles: still ? [{ source, destination: "/dev/still-background/:screen" }] : [], afterFiles: [], fallback: [] };
+  },
   async headers() {
     return [
       { source: "/:path*", headers: [...securityHeaders] },

@@ -29,6 +29,8 @@ if (classicOn) process.env.NEXT_PUBLIC_CLASSIC_MODE = "on";
 if (fivesOn) process.env.NEXT_PUBLIC_CLASSIC_FIVES = "on";
 if (cupOn) process.env.NEXT_PUBLIC_CUP_MODE = "on";
 const webEnv = {
+  // Without a graphics card, as on GitHub, the moving backgrounds leave the page 8 frames a second.
+  STILL_BACKGROUNDS: "on",
   // The client finds the game server on port 4000 by itself; told only when it is elsewhere.
   ...(serverPort === 4000 ? {} : { NEXT_PUBLIC_MP_WS_URL: `ws://127.0.0.1:${serverPort}/ws` }),
   ...(cupOn ? { NEXT_PUBLIC_CUP_MODE: "on" } : {}),
@@ -45,6 +47,10 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
+  // GitHub's runner has no graphics card and draws several times slower than a desk computer:
+  // there the limits are to catch a test that hangs, not a slow one.
+  timeout: process.env.CI ? 120_000 : 30_000,
+  expect: { timeout: process.env.CI ? 15_000 : 5_000 },
   workers: 1,
   reporter: process.env.CI ? "github" : "list",
   use: {
