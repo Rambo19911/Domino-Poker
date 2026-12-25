@@ -609,7 +609,7 @@ Screenshots      Public README screenshots and the architecture diagram
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="Screenshots/architecture-dark.svg">
-  <img src="Screenshots/architecture.svg" alt="Domino Poker architecture: players reach Caddy over HTTPS; Caddy serves the Next.js web app (with an offline Web Worker bot for single player) and the admin panel, and proxies /ws and the HTTP API to the Node server on :4000. Inside the server, the WebSocket gateway routes to multiplayer rooms and the Weekly Challenge, both using the shared game rules in packages/core; rooms and the HTTP API settle coins through the wallet; everything persists in PostgreSQL (SQLite in local dev). The HTTP API also calls Resend for account email and Google Translation for lobby chat." width="100%">
+  <img src="Screenshots/architecture.svg" alt="Domino Poker architecture: players reach Caddy over HTTPS; Caddy serves the Next.js web app (with bots in Web Workers for single player) and the admin panel, and proxies /ws and the HTTP API to the Node server on :4000. Inside the server, the WebSocket gateway routes to the Domino Poker rooms, the Weekly Challenge and the Classic rooms (Classic Domino and All Fives); all three use the shared game rules in packages/core and settle coins through the wallet. The HTTP API serves the store, profiles and statistics, and the daily rewards: the pyramid, the wheel, the tree and the tasks. Everything persists in PostgreSQL (SQLite in local dev). The update service waits until nobody plays, then the separate updater switches the release. The HTTP API also calls Resend for account email and Google Translation for chat and release notes." width="100%">
 </picture>
 
 ### How multiplayer works
@@ -808,4 +808,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: 7679320 -->
+<!-- readme-sync: 1bb7cd1 -->
