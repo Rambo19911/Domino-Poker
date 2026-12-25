@@ -29,6 +29,7 @@ import { tableEmblem, type TableEmblem } from "../../lib/store/tableEmblem";
 import { useVictory, winnerFirst } from "../../lib/victory/useVictory";
 import { classicWinner } from "../../lib/victory/winner";
 import type { AudioSettings } from "../../lib/useAudioSettings";
+import { Decor } from "../decor/Decor";
 import { Dialog } from "../Dialog";
 import { ExitDialog, ExitIcon } from "../GameDialogs";
 import { EndWindow, VictoryFirst } from "../mp/EndWindow";
@@ -137,6 +138,7 @@ export function ClassicTable({
       at={at}
       label={rules === "fives" ? fivesTexts(locale)("tableLabel") : t("tableLabel")}
       room="sp"
+      decor="table"
       exitLabel={labels.exit}
       onExit={askToLeave}
       outside={
@@ -183,6 +185,7 @@ export function ClassicTable({
  * The page a Classic table stands on: the stage scaled to the window on a computer
  * with the exit in the corner, the phone table with its own leave button on a
  * phone. `room`: the single-player room's background, or the multiplayer one's.
+ * `decor`: what lies beside the table, if anything does.
  * `outside`: what is drawn over the page, not scaled with the table (dialogs).
  */
 export function TableShell({
@@ -190,6 +193,7 @@ export function TableShell({
   at,
   label,
   room,
+  decor,
   exitLabel,
   onExit,
   outside,
@@ -199,6 +203,7 @@ export function TableShell({
   readonly at: TablePlaces;
   readonly label: string;
   readonly room: "sp" | "mp";
+  readonly decor?: "waitingRoom" | "table";
   readonly exitLabel: string;
   readonly onExit: () => void;
   readonly outside?: ReactNode;
@@ -207,6 +212,7 @@ export function TableShell({
   return (
     <main className={`gameShell ${room === "sp" ? "spRoomBg" : "mpRoomBg"} classicScreen`} data-phone={viewport.phone || undefined} aria-label={label}>
       <Atmosphere place="table" />
+      {decor && <Decor place={decor} full={false} />}
       {viewport.phone ? (
         <div className="classicPhone" style={{ "--k": at.k } as CSSProperties}>
           {children}

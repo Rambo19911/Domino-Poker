@@ -8,6 +8,11 @@
   margin: 0 auto;
 }
 
+/* Of the lobby's decor a room that waits keeps the loose tiles at both sides, where they were. */
+.mpLobby:has(> .mpWaitingRoom) > .decor > :not([data-kind="tiles"]) {
+  display: none;
+}
+
 .mpWaitingTop {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

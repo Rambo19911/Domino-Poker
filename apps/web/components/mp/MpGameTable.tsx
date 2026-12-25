@@ -9,6 +9,7 @@ import type { MpHint } from "../../lib/mp/useMpHint";
 import type { MoveIntent } from "../../lib/mp/MultiplayerClient";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { CoinGif } from "../CoinGif";
+import { Decor } from "../decor/Decor";
 import { ExitDialog } from "../GameDialogs";
 import { PlayerName } from "../PlayerName";
 import { PlayerWindows } from "../profile/PlayerWindows";
@@ -85,6 +86,7 @@ export function MpGameTable({
   return (
     <main className="gameShell mpRoomBg">
       <Atmosphere place="table" />
+      <Decor place="table" full={false} />
       <TableReactions labels={t} room={room} on={table.phase !== "gameEnd"} seats={reactionSeats(table, t)} line={reactions} clock={clock}>
         <PlayerWindows labels={t} playClick={() => audio.play("uiClick")} table={{ play: playOf(table), clock }}>
           <MpPlayStage

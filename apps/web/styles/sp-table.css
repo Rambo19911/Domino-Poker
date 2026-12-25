@@ -4,6 +4,11 @@
   overflow: hidden;
 }
 
+/* What lies beside a table (`Decor` in the shell of each): what falls in a season falls in front of it. */
+.gameShell > .decor {
+  z-index: -2;
+}
+
 .fixedStage {
   position: absolute;
   left: 50%;

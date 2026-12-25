@@ -13,6 +13,16 @@
   font: inherit;
 }
 
+/* The light behind a free seat goes 66 px past it on each side. It lies behind all of the table, and none
+   of it is under the seat itself, which lets it through: its words would be read worse. */
+.classicFreeSeat > .decor {
+  top: -68px;
+  left: -68px;
+  width: 276px;
+  height: 276px;
+  mask-image: radial-gradient(circle, transparent 71px, black 72px);
+}
+
 /* ---- tiles: Domino Poker's tile colours; the size is the font size, a lying tile is .lying ---- */
 
 .classicTile {

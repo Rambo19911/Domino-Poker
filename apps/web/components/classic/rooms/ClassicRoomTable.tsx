@@ -35,6 +35,7 @@ import { useVictory, winnerFirst } from "../../../lib/victory/useVictory";
 import { classicWinner } from "../../../lib/victory/winner";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { CoinIcon } from "../../CoinIcon";
+import { Decor } from "../../decor/Decor";
 import { Dialog } from "../../Dialog";
 import { FlockText } from "../../FlockText";
 import { EndWindow, VictoryFirst } from "../../mp/EndWindow";
@@ -149,6 +150,7 @@ export function ClassicRoomTable({
           at={at}
           label={tableLabel(rules, t, locale)}
           room="mp"
+          decor={scene === null ? "waitingRoom" : "table"}
           exitLabel={exitWords(screen, room, t)}
           onExit={askToLeave}
           outside={
@@ -480,6 +482,7 @@ function FreeSeat({ slot, at, t, roomId, live }: { readonly slot: FreeSlot; read
       <span className="classicFreeSeatText" aria-hidden="true">
         {words.text}
       </span>
+      {onClick && <Decor place="freeSeat" full={false} />}
     </button>
   );
 }

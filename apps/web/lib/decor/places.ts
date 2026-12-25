@@ -238,26 +238,26 @@ export const PLACES = {
     region: [740, 24], small: [584, 24], from: TALL,
     pieces: [{ kind: "line", x: 0, y: 0, width: 740, height: 24, opacity: 0.9, full: 0.9, anchor: [0.5, 0.5] }]
   },
+  // Both are the whole window with the table in its middle. The table is a table already: beside it lie only loose tiles.
   waitingRoom: {
     region: [1918, 905], from: BESIDE_TABLE,
     pieces: [
-      { kind: "glow", colour: "deep", x: 16, y: -25, width: 1400, height: 960, opacity: 0.3, full: 0.3, anchor: [0.5, 1] },
-      { kind: "tiles", x: -6, y: 200, width: 205, height: 496, opacity: 0.8, full: 0.7, anchor: [0, 0.5] },
-      { kind: "tiles", x: 1722, y: 120, width: 190, height: 460, opacity: 0.72, full: 0.63, flip: true, anchor: [1, 0.5] },
-      { kind: "glow", colour: "primary", x: 161, y: 38, width: 232, height: 232, opacity: 0.24, full: 0.24, anchor: [0, 0] },
-      { kind: "glow", colour: "primary", x: 907, y: 44, width: 232, height: 232, opacity: 0.24, full: 0.24, anchor: [0.5, 0] },
-      { kind: "glow", colour: "primary", x: 1039, y: 638, width: 232, height: 232, opacity: 0.24, full: 0.24, anchor: [0.5, 1] },
-      { kind: "rays", colour: "primary", x: 1177, y: 476, width: 660, height: 660, from: -180, to: 0, count: 23, inner: 0.3, arcs: 3, opacity: 0.22, full: 0.22, anchor: [1, 1] }
+      { kind: "glow", colour: "deep", x: 16, y: -25, width: 1400, height: 960, opacity: 0.3, full: 0.3, anchor: [0.5, 0.5] },
+      { kind: "tiles", x: -6, y: 200, width: 205, height: 496, opacity: 0.8, full: 0.8, anchor: [0, 0.5] },
+      { kind: "tiles", x: 1722, y: 120, width: 190, height: 460, opacity: 0.72, full: 0.72, flip: true, anchor: [1, 0.5] }
     ]
   },
+  // While a match is on they are half as strong, and the light ends before the words round the table.
   table: {
     region: [1918, 905], from: BESIDE_TABLE,
     pieces: [
-      { kind: "glow", colour: "deep", x: 16, y: -25, width: 1400, height: 960, opacity: 0.22, full: 0.22, anchor: [0.5, 1] },
-      { kind: "tiles", x: -6, y: 200, width: 205, height: 496, opacity: 0.64, full: 0.56, anchor: [0, 0.5] },
-      { kind: "tiles", x: 1722, y: 300, width: 190, height: 460, opacity: 0.56, full: 0.49, flip: true, anchor: [1, 0.5] }
+      { kind: "glow", colour: "deep", x: 276, y: 155, width: 880, height: 600, opacity: 0.22, full: 0.22, anchor: [0.5, 0.5] },
+      { kind: "tiles", x: -6, y: 200, width: 205, height: 496, opacity: 0.4, full: 0.4, anchor: [0, 0.5] },
+      { kind: "tiles", x: 1722, y: 300, width: 190, height: 460, opacity: 0.35, full: 0.35, flip: true, anchor: [1, 0.5] }
     ]
   },
+  // The light behind a free seat that the player can fill, in the pixels of the table. The table is scaled to its window, so it hangs on the seat.
+  freeSeat: { region: [276, 276], from: WIDE, pieces: [{ kind: "glow", colour: "primary", x: 0, y: 0, width: 276, height: 276, opacity: 0.24, full: 0.24, anchor: [0.5, 0.5] }] },
   // Round the scene, 620 px wide here, whose middle is at 520, 410: with it all of this gets smaller (daily-tree.css).
   // `full`: the tree is fully grown, there is none to come, and it has stars of its own.
   dailyTree: {

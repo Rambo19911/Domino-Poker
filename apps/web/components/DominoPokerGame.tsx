@@ -29,6 +29,7 @@ import { apiFetchOwned } from "../lib/store/storeApi";
 import { useSpReview } from "../lib/review/useSpReview";
 import type { SpGameResult } from "../lib/sp/spReward";
 import { AudioControls, VolumeIcon, VolumeOffIcon } from "./AudioControls";
+import { Decor } from "./decor/Decor";
 import { DominoTileView } from "./DominoTileView";
 import {
   BidDialog,
@@ -564,6 +565,7 @@ export function DominoPokerGame({
   const screen = (
     <main className="gameShell spRoomBg">
       <Atmosphere place="table" />
+      <Decor place="table" full={false} />
       {isPhonePortrait ? (
         <SpMobileTable
           labels={labels}

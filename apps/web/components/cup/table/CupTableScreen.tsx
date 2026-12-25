@@ -24,6 +24,7 @@ import { tableEmblem } from "../../../lib/store/tableEmblem";
 import { tableEffects } from "../../../lib/tableEffects";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { loadLaurel } from "../../../lib/victory/effects/laurelArt";
+import { Decor } from "../../decor/Decor";
 import { Dialog } from "../../Dialog";
 import { ChatIcon } from "../../ui/ChatIcon";
 import { RulesDialog } from "../../RulesDialog";
@@ -245,6 +246,7 @@ function ShownTable({
   return (
     <main className="gameShell mpRoomBg cupTableShell" data-role={role}>
       <Atmosphere place="table" />
+      <Decor place="table" full={false} />
       <TableReactions labels={labels} room={tableName(view)} on={played && screen.moment.kind !== "countdown"} seats={reactionSeats(table, labels)} line={api.reactions} clock={clock}>
         <PlayerWindows
           labels={labels}

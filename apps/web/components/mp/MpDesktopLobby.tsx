@@ -298,9 +298,9 @@ export function MpDesktopLobby({
               </div>
             </section>
           </div>
-          {decorOf("mpShell", publicRooms.length + privateRooms.length)}
         </>
       )}
+      {decorOf("mpShell", publicRooms.length + privateRooms.length)}
     </>
   );
 }
