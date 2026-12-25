@@ -10,10 +10,13 @@ import {
   ownedWithRewards,
   publicLoadoutSchema,
   REWARDS,
+  SEASON_LOOKS,
+  SEASON_SETS,
   STORE_CATALOG,
   titleName,
   trumpsSparkle,
-  vaultString
+  vaultString,
+  type SeasonId
 } from "../src/index.js";
 
 const LORD = "reward.title.lord-of-doubles";
@@ -77,6 +80,47 @@ describe("the emblem of a patron", () => {
 
   it("is worn in the place of an emblem", () => {
     expect(getWearable(EMBLEM)).toMatchObject({ kind: "medallion", name: "Club Patron" });
+  });
+});
+
+describe("the look of a season", () => {
+  const NOTHING_DONE = { bossPoints: 0, clubPatron: false };
+  const SEASONS: readonly SeasonId[] = ["winter", "spring", "summer", "autumn"];
+  const looksOf = (bought: readonly string[], ready?: readonly SeasonId[]): string[] =>
+    ownedWithRewards(bought, NOTHING_DONE, ready).filter((id) => id.startsWith("reward.theme."));
+
+  it.each(SEASONS)("is earned with the last good of the %s, whichever it is, and not before", (season) => {
+    const four = SEASON_SETS[season];
+    expect(looksOf(four, [season])).toEqual([`reward.theme.${season}`]);
+    for (const last of four) expect(looksOf(four.filter((id) => id !== last), [season]), last).toEqual([]);
+  });
+
+  it("is not there before it is ready, also for who has all four", () => {
+    const all = Object.values(SEASON_SETS).flat();
+    expect(looksOf(all, [])).toEqual([]);
+    expect(looksOf(all, ["spring", "summer"])).toEqual(["reward.theme.spring", "reward.theme.summer"]);
+  });
+
+  it("goes by the seasons that are released when nobody names others", () => {
+    const all = Object.values(SEASON_SETS).flat();
+    expect(looksOf(all)).toEqual(SEASON_LOOKS.map((season) => `reward.theme.${season}`));
+  });
+
+  it("is known by its id and its name before it is ready", () => {
+    expect(SEASONS.map((season) => getWearable(`reward.theme.${season}`))).toMatchObject([
+      { kind: "theme", name: "Winter" },
+      { kind: "theme", name: "Spring" },
+      { kind: "theme", name: "Summer" },
+      { kind: "theme", name: "Autumn" }
+    ]);
+  });
+
+  it("takes nothing from the other rewards", () => {
+    expect(ownedWithRewards(SEASON_SETS.winter, { bossPoints: 0, clubPatron: true }, ["winter"])).toEqual([
+      ...SEASON_SETS.winter,
+      "reward.emblem.club-patron",
+      "reward.theme.winter"
+    ]);
   });
 });
 

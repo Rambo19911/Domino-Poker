@@ -4,7 +4,8 @@
  * and from what the player has done.
  */
 import { BOSS_TITLES } from "./bossTickets.js";
-import { getStoreItem, type StoreItem } from "./store-catalog.js";
+import { seasonSet } from "./seasonSets.js";
+import { getStoreItem, type SeasonId, type StoreItem } from "./store-catalog.js";
 import { vaultLevels, vaultSetDone } from "./vault.js";
 
 /** What a player has done that earns rewards. */
@@ -17,15 +18,32 @@ export interface RewardFacts {
 /** Like an item in all but its price, which nobody is ever asked. */
 interface Reward extends StoreItem {
   readonly price: 0;
-  readonly earned: (owned: readonly string[], facts: RewardFacts) => boolean;
+  /** `looks`: the seasons whose look is ready. */
+  readonly earned: (owned: readonly string[], facts: RewardFacts, looks: readonly SeasonId[]) => boolean;
 }
+
+/** The seasons whose look is ready: before that nobody earns it. */
+export const SEASON_LOOKS: readonly SeasonId[] = [];
+
+/** The look of a season, for its whole collection: worn as a theme, all year. */
+const seasonLook = (season: SeasonId, name: string): Reward => ({
+  id: `reward.theme.${season}`,
+  kind: "theme",
+  name,
+  price: 0,
+  earned: (owned, _facts, looks) => looks.includes(season) && seasonSet(season, owned).missing.length === 0
+});
 
 /** Every reward there is. The id is `reward.` and what an item of its kind would have: its picture is found by that. */
 export const REWARDS: readonly Reward[] = [
   { id: "reward.title.lord-of-doubles", kind: "title", name: "Lord of Doubles", price: 0, earned: (owned) => vaultSetDone("doubles", vaultLevels(owned)) },
   { id: "reward.back.master-vault", kind: "tile_back", name: "Master Vault", price: 0, earned: (owned) => vaultSetDone("all", vaultLevels(owned)) },
   ...BOSS_TITLES.map(({ id, name, points }): Reward => ({ id, kind: "title", name, price: 0, earned: (_owned, { bossPoints }) => bossPoints >= points })),
-  { id: "reward.emblem.club-patron", kind: "medallion", name: "Club Patron", price: 0, earned: (_owned, { clubPatron }) => clubPatron }
+  { id: "reward.emblem.club-patron", kind: "medallion", name: "Club Patron", price: 0, earned: (_owned, { clubPatron }) => clubPatron },
+  seasonLook("winter", "Winter"),
+  seasonLook("spring", "Spring"),
+  seasonLook("summer", "Summer"),
+  seasonLook("autumn", "Autumn")
 ];
 
 /**
@@ -33,8 +51,12 @@ export const REWARDS: readonly Reward[] = [
  * server knows the facts; a client asks without them, of a list the server has answered with, and
  * what they earned is in it already.
  */
-export function ownedWithRewards(bought: readonly string[], facts: RewardFacts = { bossPoints: 0, clubPatron: false }): readonly string[] {
-  return [...new Set([...bought, ...REWARDS.filter(({ earned }) => earned(bought, facts)).map(({ id }) => id)])];
+export function ownedWithRewards(
+  bought: readonly string[],
+  facts: RewardFacts = { bossPoints: 0, clubPatron: false },
+  looks: readonly SeasonId[] = SEASON_LOOKS
+): readonly string[] {
+  return [...new Set([...bought, ...REWARDS.filter(({ earned }) => earned(bought, facts, looks)).map(({ id }) => id)])];
 }
 
 /** Finds by its id whatever a player may wear. For what is sold, ask the catalogue (`getStoreItem`). */

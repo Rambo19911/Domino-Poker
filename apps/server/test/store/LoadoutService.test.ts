@@ -1,4 +1,5 @@
 import { getFullSet, tileKey } from "@domino-poker/core";
+import { SEASON_LOOKS, SEASON_SETS } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
@@ -71,6 +72,19 @@ describe("LoadoutService", () => {
     expect(await loadouts.resolvePublicLoadout("u1")).toEqual({ back: MASTER, vault: "3".repeat(28) });
     owned = owned.filter((id) => id !== "vault.6-6.3");
     expect(await loadouts.view("u1")).toMatchObject({ loadout: {} });
+  });
+
+  it.each(["winter", "spring", "summer", "autumn"] as const)("lets the owner of the whole collection of the %s wear its look, and nobody before it is ready", async (season) => {
+    const theme = `reward.theme.${season}`;
+    const [first, ...others] = SEASON_SETS[season];
+    rows.set("u1", { theme });
+    owned = others;
+    expect(await loadouts.view("u1")).toMatchObject({ loadout: {} });
+    expect(await loadouts.save("u1", { theme })).toEqual({ ok: false, error: "not_owned" });
+    owned = [first!, ...others];
+    const ready = SEASON_LOOKS.includes(season);
+    expect((await loadouts.view("u1")).loadout).toEqual(ready ? { theme } : {});
+    expect(await loadouts.save("u1", { theme })).toMatchObject(ready ? { ok: true } : { ok: false, error: "not_owned" });
   });
 
   it("stores nothing of a choice with one bad field", async () => {

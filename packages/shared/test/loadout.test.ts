@@ -9,8 +9,10 @@ import {
   getStoreItem,
   loadoutPlace,
   publicLoadoutSchema,
+  SEASON_SETS,
   vaultLevel,
-  vaultString
+  vaultString,
+  type SeasonId
 } from "../src/index.js";
 
 /** One item for every place, and the vault, as the shop would list them for their owner. */
@@ -88,6 +90,16 @@ describe("checkLoadout", () => {
 
   it("refuses anything that is no object", () => {
     for (const raw of notObjects) expect(checkLoadout(raw, ownsAll)).toEqual({ ok: false, error: "not_an_object" });
+  });
+});
+
+describe("the look of a season", () => {
+  it.each<SeasonId>(["winter", "spring", "summer", "autumn"])("%s: is worn in the place of a theme by who has it, and by nobody else", (season) => {
+    const look = `reward.theme.${season}`;
+    expect(checkLoadout({ theme: look }, [look])).toEqual({ ok: true, loadout: { theme: look } });
+    expect(checkLoadout({ theme: look }, SEASON_SETS[season])).toEqual({ ok: false, error: "not_owned" });
+    expect(cleanLoadout({ theme: look, frame: everyPlace.frame }, [everyPlace.frame])).toEqual({ frame: everyPlace.frame });
+    expect(checkLoadout({ back: look }, [look])).toEqual({ ok: false, error: "wrong_item" });
   });
 });
 
