@@ -1,103 +1,25 @@
-import type { PyramidDay, RoomSummary } from "@domino-poker/shared";
+import { DAILY_TASKS, type BossTicketsAnswer, type PyramidDay, type RoomSummary } from "@domino-poker/shared";
 import { expect, test, type Page } from "@playwright/test";
 
-import { PLACES, seenOf, type Box, type Piece, type PlaceName } from "../../apps/web/lib/decor/places";
+import { BOSSES } from "../../apps/web/lib/boss/bosses";
+import type { DailyTasksView } from "../../apps/web/lib/daily/dailyApi";
+import type { Box } from "../../apps/web/lib/decor/places";
+import { weeklyTasks } from "../../apps/web/test/boss/weeklyTasks";
 import { bot, free, human, listFrame, summary } from "../../apps/web/test/classic/rooms/frames";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
-import { serverPort } from "./ports";
+import { at, expectBehind, expectInside, isOver, LAPTOP, linesIn, objectOf, OWNERS, PHONE, playServer, readBadly, seenIn, SMALL, takeAway, type Size, type Visitor } from "./decor-parts";
 import { readings } from "./readable";
 import { samePicture } from "./same-picture";
 
 // The decor of the screens that have it: it stands behind the content, in the place that is empty, and
 // changes nothing of what was there. How each piece is drawn is tested by its component.
 
-const OWNERS = { width: 1920, height: 910 };
-const LAPTOP = { width: 1366, height: 768 };
-const PHONE = { width: 390, height: 844 };
-type Size = typeof OWNERS;
-
-const at = (place: PlaceName): string => `.decor[data-place="${place}"]`;
-
-/** Every button, tab and row of a screen, by what it says, with its box. */
-const contentOf = (page: Page, screen: string): Promise<readonly string[]> =>
-  page.locator(`${screen} :is(button, input, [role="tab"], li, h1, h2, p, b)`).evaluateAll((all) =>
-    all.map((element) => {
-      const { x, y, width, height } = element.getBoundingClientRect();
-      return `${element.tagName} ${element.textContent}: ${[x, y, width, height].join(" ")}`;
-    })
-  );
-
-const takeAway = (page: Page): Promise<void> => page.locator(".decor").evaluateAll((all) => all.forEach((decor) => decor.remove()));
-
-/** Everything stays where it was once the decor is taken away, and each button is what a click on it meets. */
-async function expectBehind(page: Page, screen: string): Promise<void> {
-  for (const button of await page.locator(`${screen} button:enabled`).all()) await button.click({ trial: true });
-  const withDecor = await contentOf(page, screen);
-  await takeAway(page);
-  expect(await contentOf(page, screen)).toEqual(withDecor);
-}
-
-const PICTURES: readonly Piece["kind"][] = ["object", "tiles"];
-
-/** What is seen of a place's pictures and lines, on the screen, without those a screen has no room for; and the region they lie in. */
-async function seenIn(page: Page, place: PlaceName): Promise<{ readonly region: Box; readonly seen: readonly Box[] }> {
-  const pieces: readonly Piece[] = PLACES[place].pieces;
-  const drawn = page.locator(`${at(place)} > .decorPiece`);
-  await expect(drawn).toHaveCount(pieces.length);
-  const region = (await page.locator(at(place)).boundingBox())!;
-  const boxes = await drawn.evaluateAll((all) => all.map((piece) => piece.getBoundingClientRect().toJSON() as Box));
-  return { region, seen: pieces.flatMap((piece, index) => ((PICTURES.includes(piece.kind) || piece.kind === "line") && boxes[index]!.width > 0 ? [seenOf(piece, boxes[index]!)] : [])) };
-}
-
-function expectInside({ region, seen }: { readonly region: Box; readonly seen: readonly Box[] }): void {
-  expect(seen.length).toBeGreaterThan(0);
-  for (const { x, y, width, height } of seen) {
-    expect(x).toBeGreaterThanOrEqual(region.x);
-    expect(y).toBeGreaterThanOrEqual(region.y);
-    expect(x + width).toBeLessThanOrEqual(region.x + region.width);
-    expect(y + height).toBeLessThanOrEqual(region.y + region.height);
-  }
-}
-
-interface Visitor {
-  readonly size: Size;
-  readonly language?: string;
-  readonly guest?: boolean;
-}
-
-/** The server of a page, played by the test: it knows Marta, or a guest, welcomes them, and then sends what `answer` has for each kind of frame. `told`: what it answers when it is asked over HTTP, by the path. */
-async function playServer(page: Page, { size, language = "en", guest = false }: Visitor, answer: (type: string, now: number) => readonly object[], told: Readonly<Record<string, object>> = {}): Promise<void> {
-  await page.setViewportSize(size);
-  await page.addInitScript(([locale, token]) => {
-    localStorage.setItem("domino-poker-locale", locale!);
-    if (token) localStorage.setItem("domino-poker-auth-token", token);
-  }, [language, guest ? "" : "e2e"]);
-  const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type" };
-  const me = { user: { id: "u-marta", publicKey: "0123456789abcdef0123456789abcdef", username: "Marta", avatar: "avatar-02" }, stats: { wins: 1, losses: 1, gamesPlayed: 2 }, rankBadge: null, balance: 500, language };
-  await page.route((url) => Number(url.port) === serverPort, (route) => {
-    const json = { ...told, ...(guest ? {} : { "/auth/me": me }) }[new URL(route.request().url()).pathname];
-    return route.fulfill(json === undefined ? { status: 404, headers, json: {} } : { status: 200, headers, json });
-  });
-  await page.routeWebSocket(
-    (url) => Number(url.port) === serverPort && url.pathname === "/ws",
-    (ws) =>
-      ws.onMessage((data) => {
-        const { type, clientTime } = JSON.parse(String(data)) as { type: string; clientTime?: number };
-        const send = (frame: object) => ws.send(JSON.stringify(frame));
-        const serverNow = Date.now();
-        if (type === "PING") send({ type: "PONG", clientTime, serverNow });
-        if (type === "HELLO") send({ type: "WELCOME", sessionId: "e2e", playerId: "p0", displayId: guest ? "#83892" : "Marta", reconnectToken: "e2e", serverNow });
-        answer(type, serverNow).forEach(send);
-      })
-  );
-}
-
 test.describe("the open rooms of Classic Domino", () => {
   test.skip(!CLASSIC_RUN, CLASSIC_RUN_NOTE);
 
   const SCREEN = ".classicRooms";
-  const table = (page: Page) => page.locator(`${at("classicList")} > [data-kind="object"]`);
+  const table = (page: Page) => objectOf(page, "classicList");
   const rooms = (count: number) =>
     Array.from({ length: count }, (_, index) => summary({ id: `room-${index}`, entryFee: index % 2 === 0 ? 0 : 50, seats: [human(`Player ${index}`), bot, free, free] }));
 
@@ -165,7 +87,6 @@ test.describe("the open rooms of Classic Domino", () => {
 test.describe("the multiplayer lobby", () => {
   const SCREEN = ".mpLobby";
   const FULL_SCREEN = { width: 1920, height: 1080 };
-  const objectOf = (page: Page, place: PlaceName) => page.locator(`${at(place)} > [data-kind="object"]`);
   const columns = (page: Page) => page.locator(".mpColumn");
 
   /** How many public and how many private rooms the server has. */
@@ -230,17 +151,13 @@ test.describe("the multiplayer lobby", () => {
       }
     });
 
-  // Bubbles has the least contrast of all looks. With two rooms the last words of the smaller window lie on
+  // With two rooms the last words of the smaller window lie on
   // the table, with seven the rooms do. A room whose game is on is dimmed, with the decor and without.
   for (const [size, count] of [[OWNERS, 7], [LAPTOP, 2]] as const)
     test(`words are read well over the decor of ${count} rooms at ${size.width}x${size.height}`, async ({ page }) => {
       await open(page, { size, language: "lv" }, [count, count]);
-      await page.evaluate(() => document.documentElement.setAttribute("data-theme", "bubbles"));
       await expect(objectOf(page, "mpPublic")).toBeVisible();
-      await expect(page.locator(".decorPicture:not([data-ready])")).toHaveCount(0);
-      const words = await readings(page, page.locator(":is(.mpColumn:has(> .decor) .mpHint, .mpRoomRow:not(.isLocked) :is(.mpRoomName, .mpRoomSeats, .mpChip, .mpRoomButton))"));
-      expect(words.length).toBeGreaterThan(count * 4);
-      for (const { words: line, contrast } of words) expect.soft(contrast, line).toBeGreaterThanOrEqual(4.5);
+      expect(await readBadly(page, ":is(.mpColumn:has(> .decor) .mpHint, .mpRoomRow:not(.isLocked) :is(.mpRoomName, .mpRoomSeats, .mpChip, .mpRoomButton))", count * 4)).toEqual([]);
     });
 
   test("a window without room beside the columns has no loose tiles", async ({ page }) => {
@@ -285,9 +202,7 @@ test.describe("the multiplayer lobby", () => {
 
 test.describe("the Daily Pyramid", () => {
   const SCREEN = ".pyramidLayer";
-  const SMALL = { width: 1280, height: 720 };
   const NARROW = { width: 1120, height: 700 };
-  const objectOf = (page: Page, place: PlaceName) => page.locator(`${at(place)} > [data-kind="object"]`);
   const cup = (page: Page) => objectOf(page, "pyramidBest");
   const CLEARED = { status: "cleared", parks: 5, undos: 3, timeMs: 154_000, place: 2 } as const;
 
@@ -304,23 +219,6 @@ test.describe("the Daily Pyramid", () => {
     await page.locator(visitor.size === PHONE ? ".lobbyPlate[data-pyramid-branch]" : ".pyrBranchWheel").click();
     if (best !== null) await expect(page.locator(best === 0 ? ".pyrEmpty" : ".pyrList li")).toHaveCount(Math.max(1, best));
   }
-
-  /** Each line of words in the layer, as wide as its words are. */
-  const linesIn = (page: Page, part: string): Promise<readonly (Box & { readonly words: string })[]> =>
-    page.locator(part).evaluateAll((all) =>
-      all.flatMap((root) => {
-        const lines: (Box & { readonly words: string })[] = [];
-        const words = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-        while (words.nextNode()) {
-          const range = document.createRange();
-          range.selectNode(words.currentNode);
-          for (const { x, y, width, height } of range.getClientRects()) if (width > 0) lines.push({ words: words.currentNode.textContent!, x, y, width, height });
-        }
-        return lines;
-      })
-    );
-
-  const isOver = (a: Box, b: Box): boolean => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
   for (const size of [OWNERS, LAPTOP, SMALL])
     for (const [best, guest] of [[0, false], [0, true], [10, false], [10, true]] as const)
@@ -377,18 +275,13 @@ test.describe("the Daily Pyramid", () => {
         }
       });
 
-  // Bubbles has the least contrast of all looks.
   for (const [size, best] of [[OWNERS, 0], [OWNERS, 10], [LAPTOP, 10], [SMALL, 10]] as const)
     test(`words are read well over the decor of ${best} of the best at ${size.width}x${size.height}`, async ({ page }) => {
       await open(page, { size, language: "uk" }, best);
-      await page.evaluate(() => document.documentElement.setAttribute("data-theme", "bubbles"));
       await expect(cup(page)).toBeVisible();
       // The layer has come in: before that its words are not there to be read.
       await expect(page.locator(".pyramidLayer .cupHead")).toHaveCSS("opacity", "1");
-      await expect(page.locator(".decorPicture:not([data-ready])")).toHaveCount(0);
-      const words = await readings(page, page.locator(`${SCREEN} :is(h2, h3, p, b, small, .pyrPar > span, .pyrNext > span, .pyrListHead span, .pyrList li > span, .lbName, .lbName *)`));
-      expect(words.length).toBeGreaterThan(15);
-      for (const { words: line, contrast } of words) expect.soft(contrast, line).toBeGreaterThanOrEqual(4.5);
+      expect(await readBadly(page, `${SCREEN} :is(h2, h3, p, b, small, .pyrPar > span, .pyrNext > span, .pyrListHead span, .pyrList li > span, .lbName, .lbName *)`, 15)).toEqual([]);
     });
 
   test("there is no cup and no tiles before the day is known, and nothing at all on a phone", async ({ page }) => {
@@ -397,6 +290,155 @@ test.describe("the Daily Pyramid", () => {
     await expect(page.locator(":is(.decorPicture, .decorRays)")).toHaveCount(0);
     await page.goto("about:blank");
     await open(page, { size: PHONE }, 0);
+    await expect(page.locator(".decor")).toHaveCount(0);
+  });
+});
+
+test.describe("the Boss Arena", () => {
+  const SCREEN = ".bossArena";
+  const NARROW = { width: 1101, height: 681 };
+  const middle = ({ x, y, width, height }: Box) => [x + width / 2, y + height / 2] as const;
+
+  async function open(page: Page, visitor: Visitor, tickets: BossTicketsAnswer = { open: { id: "11111111-1111-4111-8111-111111111111", tier: "obsidian", starts: 0 }, points: 4 }): Promise<void> {
+    await playServer(page, visitor, () => [], { "/weekly/tasks": weeklyTasks({ boss30: { progress: 1, claimable: true } }), "/sp/boss-ticket": tickets });
+    await page.goto("/#boss-arena");
+    await expect(page.locator(".bossTicket")).toHaveCount(2);
+    // The layer has come in.
+    await expect(page.locator(`${SCREEN} .cupBody`)).toHaveCSS("opacity", "1");
+  }
+
+  // 1840 px is the narrowest window that has them.
+  for (const [size, language] of [[OWNERS, "lv"], [{ width: 1920, height: 1080 }, "be"], [{ width: 1840, height: 700 }, "uk"]] as const)
+    test(`a monolith stands on each side of the page at ${size.width}x${size.height} (${language})`, async ({ page }) => {
+      await open(page, { size, language });
+      await expect(objectOf(page, "bossArena")).toHaveCount(2);
+      const arena = await seenIn(page, "bossArena");
+      expectInside(arena);
+      const [left, right] = arena.seen;
+      const content = (await page.locator(".bossCards").boundingBox())!;
+      expect(left!.x + left!.width).toBeLessThan(content.x - 8);
+      expect(right!.x).toBeGreaterThan(content.x + content.width + 8);
+      await expectBehind(page, SCREEN);
+    });
+
+  for (const size of [LAPTOP, SMALL, NARROW, { width: 1839, height: 910 }])
+    test(`only light stands behind the page at ${size.width}x${size.height}, and goes along with the portraits`, async ({ page }) => {
+      await open(page, { size });
+      for (const { id } of BOSSES) await expect(page.locator(`${at(id)} > [data-kind="glow"]`)).toHaveCount(1);
+      await expect(page.locator(at("bossArena"))).toHaveCount(0);
+      for (const down of [0, 60]) {
+        await page.locator(".bossBody").evaluate((body, top) => body.scrollTo({ top, behavior: "instant" }), down);
+        for (const [nth, { id }] of BOSSES.entries()) {
+          const [x, y] = middle((await page.locator(`${at(id)} > .decorPiece`).boundingBox())!);
+          const portrait = middle((await page.locator(".bossFigure").nth(nth).boundingBox())!);
+          expect(Math.hypot(x - portrait[0], y - portrait[1])).toBeLessThan(1.5);
+        }
+      }
+      await expectBehind(page, SCREEN);
+    });
+
+  for (const [size, language] of [[OWNERS, "lv"], [LAPTOP, "be"], [NARROW, "fr"]] as const)
+    test(`the line under the portraits goes through nothing at ${size.width}x${size.height} (${language})`, async ({ page }) => {
+      await open(page, { size, language });
+      const line = page.locator(`${at("bossLine")} > .decorPiece`);
+      await expect(line).toBeVisible();
+      const { x, y, width, height } = (await line.boundingBox())!;
+      const inked = { x, y: y + (height * 5) / 24, width, height: (height * 14) / 24 };
+      const around = await page.locator(".bossCard, .bossFigure, .bossChallengesHead > *").evaluateAll((all) => all.map((part) => part.getBoundingClientRect().toJSON() as Box));
+      expect(around.filter((part) => isOver(part, inked))).toEqual([]);
+    });
+
+  for (const size of [OWNERS, LAPTOP])
+    test(`words are read well over the light at ${size.width}x${size.height}`, async ({ page }) => {
+      await open(page, { size, language: "uk" });
+      await expect(page.locator(`${at("boss.raider")} > .decorPiece`)).toBeVisible();
+      expect(await readBadly(page, ".bossPage :is(h3, h4, p, span, strong, b, button)", 20)).toEqual([]);
+    });
+
+  test("there is none of it on a phone", async ({ page }) => {
+    await open(page, { size: PHONE });
+    await expect(page.locator(".decor")).toHaveCount(0);
+  });
+});
+
+test.describe("the tasks of the day and the week", () => {
+  const SCREEN = ".dailyWindow";
+
+  const today = (claimed: boolean): DailyTasksView => ({
+    serverDay: "20261224",
+    secondsUntilReset: 44_427,
+    anyClaimable: false,
+    tasks: DAILY_TASKS.map((task, index) => ({ ...task, progress: claimed ? 1 : 0, claimed, unlocked: claimed || index === 0, claimable: false }))
+  });
+
+  /** The window with both lists; `null`: the server has not said yet what there is to do today. */
+  async function open(page: Page, visitor: Visitor, tasks: DailyTasksView | null = today(false)): Promise<void> {
+    await playServer(page, visitor, () => [], { "/weekly/tasks": weeklyTasks({ mp_finish_20: { progress: 1 } }), ...(tasks === null ? {} : { "/daily/tasks": tasks }) });
+    await page.goto("/");
+    await page.locator(".lobbyDailyButton").click();
+    // The window has come in: before that its words are not there to be read.
+    await expect(page.locator(".modalBackdrop")).toHaveCSS("opacity", "1");
+    if (tasks !== null && visitor.size !== PHONE) await expect(page.locator(".dailyCard")).toHaveCount(7);
+  }
+
+  /** The coins are whole, inside the window, and behind no card and no word. */
+  async function expectFree(page: Page, coins: Box): Promise<void> {
+    expectInside({ region: (await page.locator(SCREEN).boundingBox())!, seen: [coins] });
+    const content = [...(await page.locator(".dailyCard").evaluateAll((all) => all.map((card) => card.getBoundingClientRect().toJSON() as Box))), ...(await linesIn(page, SCREEN))];
+    expect(content.length).toBeGreaterThan(20);
+    expect(content.filter((part) => isOver(part, coins))).toEqual([]);
+  }
+
+  for (const [size, language] of [[OWNERS, "lv"], [OWNERS, "be"], [{ width: 1920, height: 1080 }, "fr"]] as const)
+    test(`coins as wide as the window stand under both lists at ${size.width}x${size.height} (${language})`, async ({ page }) => {
+      await open(page, { size, language });
+      await expect(objectOf(page, "dailyCoins")).toBeVisible();
+      const { seen } = await seenIn(page, "dailyCoins");
+      const edge = (await page.locator(SCREEN).boundingBox())!;
+      expect(seen[0]!.width).toBeGreaterThan(edge.width * 0.85);
+      await expectFree(page, seen[0]!);
+      await expect(page.locator(at("dailyCoinsAside"))).toHaveCount(0);
+      await expectBehind(page, SCREEN, ".tasksRest");
+    });
+
+  // French and Belarusian have the highest lists.
+  for (const [size, language] of [[LAPTOP, "lv"], [LAPTOP, "be"], [SMALL, "fr"], [SMALL, "uk"], [{ width: 1536, height: 730 }, "de"], [{ width: 1101, height: 681 }, "be"]] as const)
+    test(`where the lists leave less, the coins stand under the shorter one at ${size.width}x${size.height} (${language})`, async ({ page }) => {
+      await open(page, { size, language });
+      await expect(objectOf(page, "dailyCoinsAside")).toBeVisible();
+      await expectFree(page, (await seenIn(page, "dailyCoinsAside")).seen[0]!);
+      await expect(page.locator(at("dailyCoins"))).toHaveCount(0);
+      await expectBehind(page, SCREEN, ".tasksRest");
+    });
+
+  for (const [size, claimed] of [[OWNERS, false], [LAPTOP, false], [LAPTOP, true]] as const)
+    test(`words are read well over the light at ${size.width}x${size.height}${claimed ? " with every reward collected" : ""}`, async ({ page }) => {
+      await open(page, { size, language: "uk" }, today(claimed));
+      await expect(page.locator(at("dailyTasks"))).toBeVisible();
+      // What is collected or locked is dimmed, with the decor and without.
+      expect(await readBadly(page, '.dailyWindow :is(h3, .dailyTasksNote, .dailyReset), .dailyCard[data-status="open"] :is(h3, span, button)', 8)).toEqual([]);
+    });
+
+  // The cards let through what is behind them, most of all in the standard look, and what is locked is dimmed besides.
+  for (const size of [OWNERS, LAPTOP, SMALL])
+    test(`the light takes nothing from the words on the cards at ${size.width}x${size.height}`, async ({ page }) => {
+      await open(page, { size, language: "be" });
+      await expect(page.locator(at("dailyTasks"))).toBeVisible();
+      await expect(page.locator(".decorPicture:not([data-ready])")).toHaveCount(0);
+      const words = page.locator(".dailyCard :is(h3, span, button)");
+      const withLight = await readings(page, words);
+      await takeAway(page, ".tasksRest");
+      const without = await readings(page, words);
+      expect(withLight.length).toBeGreaterThan(15);
+      expect(withLight.filter(({ contrast }, nth) => contrast < without[nth]!.contrast - 0.1).map(({ words: line, contrast }) => `${line}: ${contrast}`)).toEqual([]);
+    });
+
+  test("there is none of it before the tasks are known, nor on a phone", async ({ page }) => {
+    await open(page, { size: OWNERS }, null);
+    await expect(page.locator(".decor")).toHaveCount(0);
+    await page.goto("about:blank");
+    await open(page, { size: PHONE });
+    await expect(page.locator(".dailyCard").first()).toBeVisible();
     await expect(page.locator(".decor")).toHaveCount(0);
   });
 });

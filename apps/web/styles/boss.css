@@ -237,6 +237,34 @@
   gap: 20px;
 }
 
+/* What stands behind the page, in the windows that have the decor. The light of a portrait is wider
+   than its card, and lies behind the words of all three. */
+@media (min-width: 1101px) and (min-height: 681px) {
+  .bossArena .cupPanel,
+  .bossCards {
+    isolation: isolate;
+  }
+
+  .bossCards,
+  .bossCard {
+    position: relative;
+  }
+
+  /* 155 px and 35 px past the portrait on each side: up to the head of the layer. */
+  .bossCard > .decor {
+    top: calc(50% - 135px);
+    left: -155px;
+    width: 460px;
+    height: 270px;
+  }
+
+  /* In the middle of the gap under the cards. */
+  .bossCards > .decor {
+    top: calc(100% + 1px);
+    height: 24px;
+  }
+}
+
 .bossChallenge {
   border: 1px solid rgb(var(--border-rgb) / 0.9);
   border-radius: var(--radius-lg);

@@ -168,6 +168,74 @@
   min-width: 0;
 }
 
+/* What the lists leave empty down to the window's foot, for the decor: under both, and under the
+   week's alone, which is the shorter one. It reaches to the window's edges. */
+.tasksRest {
+  display: none;
+}
+
+@media (min-width: 1101px) and (min-height: 601px) {
+  .tasksPane {
+    --to-side: -24px;
+    --to-foot: -14px;
+    position: relative;
+    isolation: isolate;
+    grid-template-rows: auto 1fr;
+    min-height: 100%;
+  }
+
+  .tasksPane > .decor {
+    margin: 0 var(--to-side) var(--to-foot);
+  }
+
+  .tasksRest {
+    position: relative;
+    display: block;
+    grid-area: 2 / 1 / 3 / 3;
+    align-self: stretch;
+    margin: 0 var(--to-side) var(--to-foot);
+    container-type: size;
+    isolation: isolate;
+  }
+
+  .dailyTasks:has(> .tasksRest) {
+    display: flex;
+    flex-direction: column;
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: stretch;
+  }
+
+  /* Where the longer list scrolls, the coins stand at the foot that is seen. */
+  .dailyTasks > .tasksRest {
+    position: sticky;
+    bottom: var(--to-foot);
+    flex: 1 0 0;
+  }
+}
+
+/* Where the coins stand under the week's list, the light comes from behind them there, and does not reach under the
+   cards of the other list. */
+@media (min-width: 1101px) and (min-height: 601px) and (max-height: 859px) {
+  .tasksPane > .decor {
+    container-type: size;
+  }
+
+  .tasksPane > .decor > .decorPiece {
+    translate: 25cqw;
+  }
+
+  .tasksPane > .decor > [data-kind="glow"] {
+    scale: 0.55 1;
+  }
+}
+
+/* So little room that the coins would be a crumb: none then. */
+@container (max-height: 87px) {
+  .tasksRest > .decor {
+    display: none;
+  }
+}
+
 /* The help lies under this line, inside its list: beside the "?" a long name would push it out of the window. */
 .dailyTasksHead {
   position: relative;
@@ -403,6 +471,11 @@
 
   .dailyWindow > .dialogScroll {
     padding: 10px 22px 8px;
+  }
+
+  .tasksPane {
+    --to-side: -22px;
+    --to-foot: -8px;
   }
 }
 

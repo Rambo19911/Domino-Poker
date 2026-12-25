@@ -6,6 +6,7 @@ import { ARENA_EMBLEM_SRC } from "../../lib/boss/bossArt";
 import { isBossTask, type BossArenaView } from "../../lib/boss/bossArena";
 import { cupTexts } from "../../lib/cup/texts";
 import type { DailyClaimView, DailyDifficulty, DailyTasksView } from "../../lib/daily/dailyApi";
+import type { PlaceName } from "../../lib/decor/places";
 import type { AppStrings, Locale } from "../../lib/i18n";
 import { shopTexts } from "../../lib/store/texts";
 import { numberFor } from "../../lib/text/numberFor";
@@ -13,6 +14,7 @@ import type { AudioSettings } from "../../lib/useAudioSettings";
 import { useRewardClaim } from "../../lib/weekly/useRewardClaim";
 import type { WeeklyClaimView, WeeklyTasksView, WeeklyTaskView } from "../../lib/weekly/weeklyApi";
 import { clockText, Countdown } from "../Countdown";
+import { Decor } from "../decor/Decor";
 import { Button } from "../ui/Button";
 
 /** The pictures of the tasks, in `public/assets/daily`; the tasks themselves are the server's. */
@@ -111,23 +113,27 @@ export function TasksTab({ audio, labels: t, locale, state, claim, weeklyState, 
     setShown(next);
   };
 
+  const isKnown = state !== null && weeklyState !== null;
   const draw = (list: TaskList, head: ReactNode): ReactNode => (
     <section className="dailyTasks" aria-label={list.name}>
-      <div className="dailyTasksHead">
-        {head}
-        <Help key={list.id} id={`${list.id}-info-tip`} {...list.help} onPress={() => audio.play("uiClick")} />
+      <div>
+        <div className="dailyTasksHead">
+          {head}
+          <Help key={list.id} id={`${list.id}-info-tip`} {...list.help} onPress={() => audio.play("uiClick")} />
+        </div>
+        <p className="dailyTasksNote">{list.note}</p>
+        <div className="dailyList">
+          {list.rows.map((row) => (
+            <Fragment key={row.id}>
+              <TaskCard labels={t} row={row} loading={claiming === row.id} onClaim={() => list.onClaim(row.id)} />
+              {failed && lastSent === row.id ? <ClaimError text={t.dailyClaimError} /> : null}
+            </Fragment>
+          ))}
+          {list.id === "weekly" && weeklyState !== null ? <ArenaRow locale={locale} waits={bosses.claimable} onOpen={onOpenArena} /> : null}
+        </div>
+        {list.endsAt === null ? null : <ResetLine key={list.id} text={t.dailyResetIn} locale={locale} endsAt={list.endsAt} />}
       </div>
-      <p className="dailyTasksNote">{list.note}</p>
-      <div className="dailyList">
-        {list.rows.map((row) => (
-          <Fragment key={row.id}>
-            <TaskCard labels={t} row={row} loading={claiming === row.id} onClaim={() => list.onClaim(row.id)} />
-            {failed && lastSent === row.id ? <ClaimError text={t.dailyClaimError} /> : null}
-          </Fragment>
-        ))}
-        {list.id === "weekly" && weeklyState !== null ? <ArenaRow locale={locale} waits={bosses.claimable} onOpen={onOpenArena} /> : null}
-      </div>
-      {list.endsAt === null ? null : <ResetLine key={list.id} text={t.dailyResetIn} locale={locale} endsAt={list.endsAt} />}
+      {list.id === "weekly" && isKnown ? <Coins place="dailyCoinsAside" /> : null}
     </section>
   );
 
@@ -136,6 +142,21 @@ export function TasksTab({ audio, labels: t, locale, state, claim, weeklyState, 
       {narrow
         ? draw(shown === "daily" ? daily : weekly, <ListSwitch label={t.tasks} lists={[daily, weekly]} shown={shown} onSelect={select} />)
         : [daily, weekly].map((list) => <Fragment key={list.id}>{draw(list, <h3>{list.name}</h3>)}</Fragment>)}
+      {isKnown ? (
+        <>
+          <Coins place="dailyCoins" />
+          <Decor place="dailyTasks" full={false} />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/** In what the lists leave empty. `lib/decor/places.ts` knows which of its places a window has. */
+function Coins({ place }: { readonly place: PlaceName }) {
+  return (
+    <div className="tasksRest">
+      <Decor place={place} full={false} />
     </div>
   );
 }

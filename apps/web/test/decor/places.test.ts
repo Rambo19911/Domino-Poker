@@ -28,7 +28,7 @@ describe("where the decor stands", () => {
   it("has pictures in the places that are to have them", () => {
     const without = NAMES.filter((name) => LAID.every((laid) => laid.name !== name || laid.pictures.length === 0));
     // They are a line, their shelves are full, or they are only light behind something.
-    expect(without).toEqual(["pyramidLevel", "pyramidToday", "dailyTree", "store.vault_tier", "storePanel"]);
+    expect(without).toEqual(["boss.architect", "boss.warden", "boss.raider", "bossLine", "pyramidLevel", "pyramidToday", "dailyTree", "dailyTasks", "store.vault_tier", "storePanel"]);
   });
 });
 

@@ -17,6 +17,7 @@ import { CoinBalance } from "../CoinBalance";
 import { CoinGif } from "../CoinGif";
 import { clockText, Countdown } from "../Countdown";
 import type { ArenaOrigin } from "../cup/CupArena";
+import { Decor } from "../decor/Decor";
 import { Button } from "../ui/Button";
 import { PresenceContext } from "../usePresence";
 import { WheelDock } from "../WheelDock";
@@ -94,8 +95,10 @@ export function BossArena({ audio, labels: t, locale, view, viewer, balance, res
                       <h3>{text(boss.name)}</h3>
                       <p>{text(boss.about)}</p>
                     </div>
+                    <Decor place={boss.id} full={false} />
                   </article>
                 ))}
+                <Decor place="bossLine" full={false} />
               </div>
 
               <div className="bossChallengesHead">
@@ -142,6 +145,7 @@ export function BossArena({ audio, labels: t, locale, view, viewer, balance, res
               <BossTickets tickets={tickets} balance={balance} audio={audio} labels={t} locale={locale} onPlay={onPlayTicket} onLogin={onLogin} />
             </div>
           </div>
+          <Decor place="bossArena" full={false} />
         </div>
       </div>
     </section>

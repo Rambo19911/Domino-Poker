@@ -102,6 +102,9 @@ const TALL = "(min-width: 1101px) and (min-height: 681px)";
 /** A table is drawn 16:9: only a window wider than that has something beside it. */
 const BESIDE_TABLE = "(min-aspect-ratio: 21/10) and (min-height: 601px)";
 
+const behindPortrait = (colour: Colour, strength: number) =>
+  ({ region: [460, 270], from: TALL, pieces: [{ kind: "glow", colour, x: 0, y: 0, width: 460, height: 270, opacity: strength, full: strength, anchor: [0.5, 0.5] }] }) as const;
+
 export const PLACES = {
   classicList: {
     region: [1505, 699], small: [951, 557], from: WIDE, corners: "tl tr bl br",
@@ -149,23 +152,30 @@ export const PLACES = {
       { kind: "line", x: 25, y: 33, width: 290, height: 24, opacity: 0.85, full: 0.85, anchor: [0.5, 0] }
     ]
   },
+  // On both sides of the arena's page, which is 1180 px wide and scrolls between them.
   bossArena: {
-    region: [1896, 886], from: "(min-width: 1840px) and (min-height: 681px)",
+    region: [1893, 883], from: "(min-width: 1840px) and (min-height: 681px)",
     pieces: [
-      { kind: "glow", colour: "deep", x: -82, y: 398, width: 520, height: 660, opacity: 0.6, full: 0.6, anchor: [0, 1] },
-      { kind: "glow", colour: "danger", x: 1456, y: 398, width: 520, height: 660, opacity: 0.55, full: 0.55, anchor: [1, 1] },
-      { kind: "beam", colour: "primary", x: 13, y: 78, width: 330, height: 760, opacity: 0.22, full: 0.22, anchor: [0, 1] },
-      { kind: "beam", colour: "danger", x: 1551, y: 78, width: 330, height: 760, opacity: 0.22, full: 0.22, anchor: [1, 1] },
-      { kind: "rays", colour: "primary", x: -382, y: 308, width: 1120, height: 1120, from: -128, to: -52, count: 17, inner: 0.3, arcs: 0, opacity: 0.42, full: 0.42, anchor: [0, 1] },
-      { kind: "rays", colour: "danger", x: 1156, y: 308, width: 1120, height: 1120, from: -128, to: -52, count: 17, inner: 0.3, arcs: 0, opacity: 0.42, full: 0.42, anchor: [1, 1] },
-      { kind: "object", name: "monolith", x: 30, y: 456, width: 296, height: 394, opacity: 1, full: 1, anchor: [0, 1] },
-      { kind: "object", name: "monolith", tint: "danger", x: 1568, y: 456, width: 296, height: 394, opacity: 1, full: 1, anchor: [1, 1] },
-      { kind: "glow", colour: "primary", x: 201, y: 31, width: 460, height: 340, opacity: 0.22, full: 0.22, anchor: [0, 0] },
-      { kind: "glow", colour: "guard", x: 601, y: 31, width: 460, height: 340, opacity: 0.24, full: 0.24, anchor: [0.5, 0] },
-      { kind: "glow", colour: "danger", x: 1001, y: 31, width: 460, height: 340, opacity: 0.26, full: 0.26, anchor: [0.5, 0] },
-      { kind: "line", x: 356, y: 302, width: 1180, height: 24, opacity: 0.8, full: 0.8, anchor: [0.5, 0.5] }
+      { kind: "glow", colour: "deep", x: -83, y: 397, width: 520, height: 660, opacity: 0.6, full: 0.6, anchor: [0, 1] },
+      { kind: "glow", colour: "danger", x: 1455, y: 397, width: 520, height: 660, opacity: 0.55, full: 0.55, anchor: [1, 1] },
+      { kind: "beam", colour: "primary", x: 12, y: 77, width: 330, height: 760, opacity: 0.22, full: 0.22, anchor: [0, 1] },
+      { kind: "beam", colour: "danger", x: 1550, y: 77, width: 330, height: 760, opacity: 0.22, full: 0.22, anchor: [1, 1] },
+      { kind: "rays", colour: "primary", x: -383, y: 307, width: 1120, height: 1120, from: -128, to: -52, count: 17, inner: 0.3, arcs: 0, opacity: 0.42, full: 0.42, anchor: [0, 1] },
+      { kind: "rays", colour: "danger", x: 1155, y: 307, width: 1120, height: 1120, from: -128, to: -52, count: 17, inner: 0.3, arcs: 0, opacity: 0.42, full: 0.42, anchor: [1, 1] },
+      { kind: "object", name: "monolith", x: 29, y: 455, width: 296, height: 394, opacity: 1, full: 1, anchor: [0, 1] },
+      { kind: "object", name: "monolith", tint: "danger", x: 1567, y: 455, width: 296, height: 394, opacity: 1, full: 1, anchor: [1, 1] }
     ]
   },
+  // The light behind each portrait. It scrolls with the page, so it hangs on the portrait.
+  "boss.architect": behindPortrait("primary", 0.22),
+  "boss.warden": behindPortrait("guard", 0.24),
+  "boss.raider": behindPortrait("danger", 0.26),
+  // The line in the gap of 26 px under the portraits.
+  bossLine: {
+    region: [1180, 24], small: [1027, 24], from: TALL,
+    pieces: [{ kind: "line", x: 0, y: 0, width: 1180, height: 24, opacity: 0.8, full: 0.8, anchor: [0.5, 0.5] }]
+  },
+
   mpPublic: {
     region: [440, 640], small: [428, 578], from: WIDE, corners: "bl br",
     pieces: [
@@ -256,15 +266,26 @@ export const PLACES = {
       { kind: "beam", colour: "pale", x: 74, y: 20, width: 520, height: 560, opacity: 0.15, full: 0.15, anchor: [0, 0.5] }
     ]
   },
+  // Light at the foot of the window. It ends where the cards of the lists begin, for they let it through.
   dailyTasks: {
-    region: [1057, 731], small: [1057, 630], from: WIDE,
+    region: [1058, 731], small: [974, 647], from: WIDE,
     pieces: [
-      { kind: "glow", colour: "gold", x: -32, y: 510, width: 1120, height: 340, opacity: 0.22, full: 0.22, anchor: [0.5, 1] },
-      { kind: "glow", colour: "deep", x: -92, y: 480, width: 1240, height: 440, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
-      { kind: "rays", colour: "gold", x: 108, y: 290, width: 840, height: 840, from: -180, to: 0, count: 33, inner: 0.24, arcs: 3, opacity: 0.28, full: 0.28, anchor: [0.5, 1] },
-      { kind: "object", name: "coins", x: 6, y: 278, width: 1046, height: 588, opacity: 0.99, full: 0.6, anchor: [0.5, 1] }
+      { kind: "glow", colour: "gold", x: -31, y: 510, width: 1120, height: 340, opacity: 0.22, full: 0.22, anchor: [0.5, 1] },
+      { kind: "glow", colour: "deep", x: -91, y: 480, width: 1240, height: 440, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
+      { kind: "rays", colour: "gold", x: 229, y: 410, width: 600, height: 600, from: -180, to: 0, count: 33, inner: 0.335, arcs: 3, opacity: 0.28, full: 0.28, anchor: [0.5, 1] }
     ]
   },
+  // What both lists leave empty under them, once the window has its full height: the same in every language.
+  dailyCoins: {
+    region: [1058, 206], from: "(min-width: 1101px) and (min-height: 860px)",
+    pieces: [{ kind: "object", name: "coins", x: 6, y: -199, width: 1046, height: 588, opacity: 0.99, full: 0.99, anchor: [0.5, 1] }]
+  },
+  // In a lower window that is as little as 8 px. Under the shorter list there are 119 to 268, by window and language.
+  dailyCoinsAside: {
+    region: [497, 120], from: "(min-width: 1101px) and (min-height: 681px) and (max-height: 859px)",
+    pieces: [{ kind: "object", name: "coins", x: 12, y: -76, width: 460, height: 259, opacity: 0.99, full: 0.99, anchor: [0.5, 1] }]
+  },
+
   "store.slam_fx": {
     region: [918, 645], small: [918, 520], from: WIDE,
     pieces: [

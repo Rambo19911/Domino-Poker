@@ -1,11 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { PLACES, seenOf, type PlaceName } from "../../apps/web/lib/decor/places";
+import type { PlaceName } from "../../apps/web/lib/decor/places";
 import { playedFrames } from "../../apps/web/test/cup/played";
 import { viewOf, type ViewInput } from "../../apps/web/test/cup/views";
 import { CLASSIC_RUN } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE, mockCup, mockLive, OPENS, START, STATES, WEDNESDAY, type CupSetup, type CupWorld, type StateName } from "./cup-mocks";
-import { readings } from "./readable";
+import { at, expectInside, isOver, linesIn, objectOf, readBadly, seenIn } from "./decor-parts";
 
 // The Weekly Cup in the lobby: the branch on the wheel and the cup's own layer.
 // The cup's server is played by `cup-mocks.ts`; no request reaches a real one.
@@ -443,48 +443,12 @@ test.describe("what stands behind the overview", () => {
   const OWNERS: Size = { width: 1920, height: 910 };
   const LAPTOP: Size = { width: 1366, height: 768 };
   const WORDS = { path: ".cupCol:nth-child(2)", know: ".cupCol:nth-child(3)" } as const;
-  const decor = (page: Page, place: PlaceName) => page.locator(`.decor[data-place="${place}"]`);
-  const objectOf = (page: Page, place: PlaceName) => decor(page, place).locator('> [data-kind="object"]');
+  const decor = (page: Page, place: PlaceName) => page.locator(at(place));
 
   /** The overview of a cup with so many players, as the account that plays in it sees it. Nine to sixteen make two stages, 256 make four. */
   async function openOverview(page: Page, size: Size, entries: number, language = "en", state: StateName = "registered"): Promise<void> {
     await page.addInitScript((locale) => localStorage.setItem("domino-poker-locale", locale), language);
     await openArena(page, { ...STATES[state], view: { ...STATES[state].view, entries } }, size);
-  }
-
-  /** The lines of words in a column, each as wide as its words are. */
-  const linesIn = (page: Page, column: string): Promise<Box[]> =>
-    page.locator(column).evaluate((root) => {
-      const lines: Box[] = [];
-      const words = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      while (words.nextNode()) {
-        const range = document.createRange();
-        range.selectNode(words.currentNode);
-        for (const { left, top, right, bottom, width } of range.getClientRects()) if (width > 0) lines.push({ name: words.currentNode.textContent!, left, top, right, bottom });
-      }
-      return lines;
-    });
-
-  /** What is seen of a place's pictures and lines, on the screen. */
-  async function seenIn(page: Page, place: PlaceName): Promise<Box[]> {
-    const { pieces } = PLACES[place];
-    const drawn = decor(page, place).locator("> .decorPiece");
-    await expect(drawn).toHaveCount(pieces.length);
-    const boxes = await drawn.evaluateAll((all) => all.map((piece) => piece.getBoundingClientRect().toJSON() as DOMRect));
-    return pieces.flatMap((piece, index) => {
-      if (piece.kind !== "object" && piece.kind !== "line") return [];
-      const { x, y, width, height } = seenOf(piece, boxes[index]!);
-      return [{ name: piece.kind, left: x, top: y, right: x + width, bottom: y + height }];
-    });
-  }
-
-  function expectInside(seen: readonly Box[], column: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }): void {
-    for (const box of seen) {
-      expect(box.left).toBeGreaterThanOrEqual(column.x);
-      expect(box.top).toBeGreaterThanOrEqual(column.y);
-      expect(box.right).toBeLessThanOrEqual(column.x + column.width);
-      expect(box.bottom).toBeLessThanOrEqual(column.y + column.height);
-    }
   }
 
   // The words above the cup end lowest in French; in Polish and Belarusian on a laptop.
@@ -493,10 +457,10 @@ test.describe("what stands behind the overview", () => {
       await openOverview(page, size, 1, language);
       await expect(page.locator(".cupPath li")).toHaveCount(2);
       await expect(objectOf(page, "cupPodium")).toHaveCSS("opacity", "0.91");
-      const cup = await seenIn(page, "cupPodium");
-      expect(cup).toHaveLength(1);
-      expectInside(cup, (await page.locator(WORDS.path).boundingBox())!);
-      expectApart(cup, await linesIn(page, WORDS.path));
+      const { seen } = await seenIn(page, "cupPodium");
+      expect(seen).toHaveLength(1);
+      expectInside({ region: (await page.locator(WORDS.path).boundingBox())!, seen });
+      expect((await linesIn(page, WORDS.path)).filter((line) => isOver(line, seen[0]!))).toEqual([]);
       // No shadow of it behind the words besides.
       await expect(objectOf(page, "cupPath")).toHaveCSS("opacity", "0");
     });
@@ -508,7 +472,7 @@ test.describe("what stands behind the overview", () => {
         await expect(page.locator(".cupPath li")).toHaveCount(stages);
         await expect(objectOf(page, "cupPath")).toHaveCSS("opacity", "0.2");
         await expect(decor(page, "cupPodium")).toHaveCount(0);
-        expectInside(await seenIn(page, "cupPath"), (await page.locator(WORDS.path).boundingBox())!);
+        expectInside({ region: (await page.locator(WORDS.path).boundingBox())!, seen: (await seenIn(page, "cupPath")).seen });
         await page.goto("about:blank");
       }
     });
@@ -533,10 +497,11 @@ test.describe("what stands behind the overview", () => {
     test(`the fan stands under what is good to know at ${label(size)}: ${state} (${language})`, async ({ page }) => {
       await openOverview(page, size, 1, language, state);
       await expect(objectOf(page, "cupKnow")).toBeVisible();
-      const fan = await seenIn(page, "cupKnow");
-      expect(fan).toHaveLength(2);
-      expectInside(fan, (await page.locator(WORDS.know).boundingBox())!);
-      expectApart(fan, await linesIn(page, WORDS.know));
+      const { seen } = await seenIn(page, "cupKnow");
+      expect(seen).toHaveLength(2);
+      expectInside({ region: (await page.locator(WORDS.know).boundingBox())!, seen });
+      const words = await linesIn(page, WORDS.know);
+      for (const box of seen) expect(words.filter((line) => isOver(line, box))).toEqual([]);
     });
 
   test("where the words leave no room, there is no fan", async ({ page }) => {
@@ -545,18 +510,13 @@ test.describe("what stands behind the overview", () => {
     await expect(decor(page, "cupKnow")).toBeHidden();
   });
 
-  // Bubbles has the least contrast of all looks.
   for (const [size, entries] of [[OWNERS, 1], [OWNERS, 256], [LAPTOP, 22], [LAPTOP, 256], [DESKTOP, 256]] as const)
     test(`the path is read well over it at ${label(size)} for ${entries} registered`, async ({ page }) => {
       await openOverview(page, size, entries, "lv");
-      await page.evaluate(() => document.documentElement.setAttribute("data-theme", "bubbles"));
       await expect(decor(page, "cupPath")).toBeVisible();
       // The layer has come in: before that its words are not there to be read.
       await expect(page.locator(".cupHead")).toHaveCSS("opacity", "1");
-      await expect(page.locator(".decorPicture:not([data-ready])")).toHaveCount(0);
-      const words = await readings(page, page.locator(`:is(${WORDS.path}, ${WORDS.know}) :is(h3, h3 small, p, b, span, dt, dd, .cupKnow div)`));
-      expect(words.length).toBeGreaterThan(15);
-      for (const { words: line, contrast } of words) expect.soft(contrast, line).toBeGreaterThanOrEqual(4.5);
+      expect(await readBadly(page, `:is(${WORDS.path}, ${WORDS.know}) :is(h3, h3 small, p, b, span, dt, dd, .cupKnow div)`, 15)).toEqual([]);
     });
 
   test("a cancelled cup has none of it, nor has a phone", async ({ page }) => {
