@@ -22,6 +22,19 @@
   border-radius: 50%;
 }
 
+/* It counts in the points just made. */
+.fivesEnd.lit {
+  color: var(--coin);
+  animation: fivesLit 0.7s var(--ease-standard);
+}
+
+@keyframes fivesLit {
+  35% {
+    transform: translate(-50%, -50%) scale(1.7);
+    text-shadow: 0 0 14px rgb(var(--coin-rgb) / 0.9);
+  }
+}
+
 /* A place for the tile the player has picked (Classic's slot), with what the ends would make there. */
 .fivesSlot {
   display: grid;
@@ -29,11 +42,11 @@
   color: var(--text-primary);
   font-weight: 800;
   line-height: 1;
-  text-align: center;
   text-shadow: 0 1px 3px rgb(var(--shadow-rgb) / 0.9);
+  white-space: nowrap;
 }
 
-/* No points: "= 26" is in the words' colour, so that it does not read as an end's number. In a place that stands it takes two lines. */
+/* No points: "= 26" is in the words' colour, so that it does not read as an end's number. */
 .fivesSlot > span {
   font-size: 0.86em;
 }
@@ -97,6 +110,19 @@ span.fivesSlot {
   font-weight: 900;
 }
 
+.fivesSum.lit b {
+  color: var(--coin);
+  /* Away from the addition. */
+  transform-origin: left center;
+  animation: fivesSumLit 0.6s var(--ease-standard);
+}
+
+@keyframes fivesSumLit {
+  35% {
+    transform: scale(1.35);
+  }
+}
+
 /* A phone: the total, and its addition under it. */
 .fivesSum[data-phone] {
   flex-direction: column-reverse;
@@ -118,6 +144,73 @@ span.fivesSlot {
 .fivesSum[data-phone] b {
   font-size: calc(26px * var(--k));
   line-height: 1;
+}
+
+.fivesSum[data-phone].lit b {
+  transform-origin: right center;
+}
+
+/* ---- the points of a play ---- */
+
+.fivesScore {
+  position: absolute;
+  /* Over a slammed tile, which stays raised to 9 until its effect is over (lib/slam/board.ts). */
+  z-index: 10;
+  color: var(--coin);
+  font-weight: 900;
+  line-height: 1;
+}
+
+.fivesScore b {
+  position: absolute;
+  -webkit-text-stroke: 0.14em rgb(var(--overlay-rgb) / 0.95);
+  paint-order: stroke fill;
+  text-shadow: 0 0 0.6em rgb(var(--coin-rgb) / 0.65);
+  transform: translate(-50%, -50%);
+  animation: fivesRise 1.4s var(--ease-standard) both;
+}
+
+/* At its largest it takes the room that `scoreAt` keeps free. */
+@keyframes fivesRise {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -20%) scale(0.5);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -60%) scale(1.25);
+  }
+  30%,
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -60%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -130%) scale(0.95);
+  }
+}
+
+.fivesScore i {
+  position: absolute;
+  width: 0.2em;
+  height: 0.2em;
+  margin: -0.1em;
+  border-radius: 50%;
+  background: var(--coin);
+  opacity: 0;
+  animation: fivesSpark 0.8s 0.12s ease-out;
+}
+
+@keyframes fivesSpark {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) translateX(0.6em);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateX(2.6em) scale(0.4);
+  }
 }
 
 /* ---- the side panel: Classic's, with lists of its own ---- */
@@ -272,6 +365,13 @@ span.fivesSlot {
 @media (prefers-reduced-motion: reduce) {
   .fivesEnd {
     transition: none;
+  }
+
+  /* The points are there and are gone: with the motion's last picture they would not be seen at all. */
+  .fivesEnd.lit,
+  .fivesSum.lit b,
+  .fivesScore b {
+    animation: none;
   }
 
   .fivesSlot.fivesSlot {

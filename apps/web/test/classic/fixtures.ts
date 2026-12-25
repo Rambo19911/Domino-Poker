@@ -1,4 +1,4 @@
-import { NO_PASSES, type ClassicState, type End, type Hand, type PlacedTile, type Seat, type Tile } from "@domino-poker/core/classic";
+import { NO_PASSES, type ClassicState, type End, type fives, type Hand, type PlacedTile, type Seat, type Tile } from "@domino-poker/core/classic";
 
 import type { SpMatch } from "../../lib/classic/spMatch";
 
@@ -89,3 +89,28 @@ export const goingOut = (totals: readonly [number, number, number, number]) =>
     plays: ["left", "right"],
     totals
   });
+
+/**
+ * All Fives' turn of the player: 3-1 and then 1-5 at its right are on the table, the ends 3 and 5, and AI 1 has a
+ * tile for whatever the player puts down. 0-3 makes the ends 0 and 5: five points; 5-6 makes 3 and 6: none.
+ */
+export function fivesToPlay({ hands = FIVES_HANDS, ...more }: Partial<fives.FivesState> & { readonly hands?: fives.FivesPlayingPhase["hands"] } = {}): SpMatch<fives.FivesState> {
+  const laid = [
+    { arm: null, near: 3, far: 1, seat: 2 },
+    { arm: "right", near: 1, far: 5, seat: 3 }
+  ] as const;
+  const game: fives.FivesState = {
+    rules: "fives",
+    seed: "fixture",
+    target: 150,
+    totals: [20, 0, 0, 0],
+    scoredAt: [0, 0, 0, 0],
+    round: 2,
+    turnId: 40,
+    gains: [],
+    phase: { kind: "playing", hands, laid, turn: 0, passesInRow: 0, lead: 2, passedOn: NO_PASSES },
+    ...more
+  };
+  return { settings: { rules: "fives", level: "normal", target: game.target, seed: "fixture" }, game, lastEnd: null, beat: { kind: "turn", picked: null }, revealed: [] };
+}
+const FIVES_HANDS = [[tile(0, 3), tile(5, 6), tile(2, 2)], [tile(3, 3), tile(0, 5), tile(6, 1)], [tile(4, 4)], [tile(0, 1)]] as const;

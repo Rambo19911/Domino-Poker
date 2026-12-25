@@ -1,15 +1,17 @@
 import type { TableSound } from "./effectFiles";
 import { LATE_MS } from "./soundEffects";
+import type { ScoreSound } from "./tableSounds";
 
-export type QueuedSound = TableSound | "bidClick";
+export type QueuedSound = TableSound | ScoreSound | "bidClick";
 
 /**
  * How long after the start of the sound before it a sound is heard, in milliseconds;
  * one that is not here never waits. A knock of a tile has died away after 280 ms (only
  * crystal rings on for 480) and a trick's sound after 600 to 780, so each is heard out,
  * and all three have started within the 1.5 s that a finished trick is held on the table.
+ * The points of a tile belong to its knock, and sound into it.
  */
-const GAP_MS: Partial<Record<QueuedSound, number>> = { trickComplete: 350, roundWin: 700, matchWin: 700 };
+const GAP_MS: Partial<Record<QueuedSound, number>> = { fivesScore1: 120, fivesScore2: 120, fivesScore3: 120, trickComplete: 350, roundWin: 700, matchWin: 700 };
 
 /** Plays the sounds of a table's steps one after another, where one step brings several. */
 export class SoundQueue {

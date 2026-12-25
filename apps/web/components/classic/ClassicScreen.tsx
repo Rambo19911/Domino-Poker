@@ -108,7 +108,8 @@ export function ClassicScreen({
   );
 }
 
-function ClassicGame({
+/** One match on its table: the hook that plays it, and what the table tells back. */
+export function ClassicGame({
   settings,
   me,
   player,
@@ -133,11 +134,12 @@ function ClassicGame({
   readonly onPlayAgain: () => void;
   readonly onExit: () => void;
 }) {
-  const { match, act } = useClassicSp(settings, onOver);
+  const { match, act, onDown } = useClassicSp(settings, onOver);
   return (
     <ClassicTable
       match={match}
       act={act}
+      onDown={onDown}
       me={me}
       player={player}
       t={t}

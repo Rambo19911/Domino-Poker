@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { tileEquals } from "@domino-poker/core";
 import type { End, fives, MatchState, Rules, Seat, Tile } from "@domino-poker/core/classic";
 
@@ -23,7 +23,7 @@ import { classicMoment } from "../../lib/audio/tableMoment";
 import { useCueSounds } from "../../lib/audio/useTableSounds";
 import { classicPlay } from "../../lib/slam/tablePlay";
 import { classicLightning } from "../../lib/slam/strike";
-import { openTilesOf, useLanding } from "../../lib/slam/useLanding";
+import { openTilesOf, TileDown, useLanding } from "../../lib/slam/useLanding";
 import { EmblemPicture } from "../../lib/store/EmblemPicture";
 import { tableEmblem, type TableEmblem } from "../../lib/store/tableEmblem";
 import { useVictory, winnerFirst } from "../../lib/victory/useVictory";
@@ -79,6 +79,7 @@ export function useTablePlaces(desktop: TablePlaces = DESKTOP): { readonly viewp
 export function ClassicTable({
   match,
   act,
+  onDown,
   me,
   player,
   t,
@@ -91,6 +92,8 @@ export function ClassicTable({
 }: {
   readonly match: SpMatch<MatchState>;
   readonly act: (action: SpAction) => void;
+  /** Told whether every tile played has hit the table. */
+  readonly onDown?: ((down: boolean) => void) | undefined;
   readonly me: Person;
   /** Who plays, for the tutorial of the first game of Classic. */
   readonly player: TutorialPlayer;
@@ -112,8 +115,10 @@ export function ClassicTable({
   const [bots] = useState(() => (rules === "fives" || tutorialUsed() ? classicBotLooks(match.settings.seed, match.settings.level) : PLAIN_BOTS));
   const played = spScene(match, me, bots);
   const moment = classicMoment(played, { result: standings !== null, countdown: null, fromStart: true });
-  const victory = useVictory(moment, played.seats.map(({ person }) => person.loadout?.victory), useCueSounds(audio));
+  const victory = useVictory(moment, played.seats.map(({ person }) => person.loadout?.victory), useCueSounds(audio, moment));
   const landing = useLanding(moment, winnerFirst(classicPlay(played)), victory.onCue, classicLightning(played));
+  // Before the pause of the next bot begins, which waits for it.
+  useLayoutEffect(() => onDown?.(landing.down), [onDown, landing.down]);
   const scene = landedScene(played, landing);
   // The hints of the first match of the game: until its places are shown.
   const tutorial = useTutorial(standings === null ? scene : null, player, rules);
@@ -155,18 +160,20 @@ export function ClassicTable({
         </>
       }
     >
-      <TableContent
-        scene={scene}
-        at={at}
-        t={t}
-        locale={locale}
-        phone={viewport.phone}
-        emblem={tableEmblem(table.mark, me.loadout)}
-        tutorial={tutorial}
-        onTap={(tile) => act({ type: "tap", tile })}
-        onEnd={(end) => act({ type: "end", end })}
-        onNext={() => act({ type: "next" })}
-      />
+      <TileDown value={landing.down}>
+        <TableContent
+          scene={scene}
+          at={at}
+          t={t}
+          locale={locale}
+          phone={viewport.phone}
+          emblem={tableEmblem(table.mark, me.loadout)}
+          tutorial={tutorial}
+          onTap={(tile) => act({ type: "tap", tile })}
+          onEnd={(end) => act({ type: "end", end })}
+          onNext={() => act({ type: "next" })}
+        />
+      </TileDown>
     </TableShell>
   );
 }

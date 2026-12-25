@@ -6,6 +6,7 @@ import { scoredPlays, type FivesScene, type ScoredPlay } from "../../lib/fives/s
 import { fivesTexts, type FivesTexts } from "../../lib/fives/texts";
 import type { Locale } from "../../lib/i18n";
 import { PlayerName } from "../PlayerName";
+import { useLanded } from "./ScoreBurst";
 
 /** The panel lists so many of the round's plays that scored. */
 const SCORED_SHOWN = 5;
@@ -19,7 +20,7 @@ const SCORED_SHOWN = 5;
 export function FivesPanel({ scene, places: { panel }, t, locale }: { readonly scene: FivesScene; readonly places: TablePlaces; readonly t: ClassicTexts; readonly locale: Locale }) {
   const own = fivesTexts(locale);
   const who: SeatNames = { names: namesOf(scene), self: scene.self };
-  const plays = scoredPlays(scene.view.laid);
+  const plays = scoredPlays(useLanded(scene.view.laid).down);
   return (
     <aside className="classicPanel fivesPanel" style={{ left: panel.x, top: panel.y, width: panel.w, maxHeight: panel.bottom - panel.y }} aria-label={t("scoreLabel")}>
       <header>

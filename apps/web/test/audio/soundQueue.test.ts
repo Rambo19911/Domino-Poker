@@ -24,6 +24,13 @@ describe("the sounds of one step", () => {
     expect(heard).toEqual(["tilePlaced 0", "trickComplete 350", `${end} 1050`]);
   });
 
+  it("are the tile and then, 0.12 seconds after it, its points; a round's end comes behind both", () => {
+    queue.add(["tilePlaced", "fivesScore3"], play);
+    queue.add(["roundWin"], play);
+    after(5_000);
+    expect(heard).toEqual(["tilePlaced 0", "fivesScore3 120", "roundWin 820"]);
+  });
+
   it("are heard at once when each is a step of its own, as against the computer", () => {
     for (const sound of ["tilePlaced", "trickComplete", "roundWin", "deal"] as const) {
       queue.add([sound], play);

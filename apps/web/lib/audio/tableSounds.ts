@@ -1,4 +1,4 @@
-import type { TableSound } from "./effectFiles";
+import type { PLACE_SOUNDS, TableSound } from "./effectFiles";
 import type { SlamCue } from "../slam/player";
 import type { TableMoment } from "./tableMoment";
 
@@ -10,6 +10,14 @@ export const CUE_SOUND: Readonly<Record<SlamCue["cue"], TableSound>> = {
   roundEnd: "roundWin",
   win: "matchWin"
 };
+
+export type ScoreSound = (typeof PLACE_SOUNDS.fives)[number];
+
+/** How much the points of a play in All Fives are made of, seen and heard: 5 and 10, 15 and 20, or more. */
+export function scoreSize(points: number): 1 | 2 | 3 {
+  if (points >= 25) return 3;
+  return points >= 15 ? 2 : 1;
+}
 
 /** So many tiles at once are a whole go round the table: the screen missed it, and nobody waits for its sounds. */
 const MISSED_TILES = 4;
@@ -29,6 +37,12 @@ export function soundsBetween(before: TableMoment | null, after: TableMoment): r
     ...(after.over !== null && after.over !== before.over ? ([after.over === "match" ? "matchWin" : "roundWin"] as const) : []),
     ...(lastSecond(after.countdown, before.countdown) ? (["bidClick"] as const) : [])
   ];
+}
+
+/** The sound of the points that the tile just played has scored in All Fives; `null` for none, and for a tile that has no sound itself. */
+export function scoreSound(before: TableMoment | null, after: TableMoment): ScoreSound | null {
+  const { points = 0 } = after;
+  return points > 0 && soundsBetween(before, after).includes("tilePlaced") ? `fivesScore${scoreSize(points)}` : null;
 }
 
 /** Another round, or another match in the same round, with nothing played in it yet. */

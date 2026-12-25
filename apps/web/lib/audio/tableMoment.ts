@@ -1,4 +1,5 @@
 import type { GameState } from "@domino-poker/core";
+import { fives } from "@domino-poker/core/classic";
 
 import type { TableScene } from "../classic/scene";
 import { isFives, type FivesScene } from "../fives/scene";
@@ -20,6 +21,8 @@ export interface TableMoment {
   readonly fromStart: boolean;
   /** The table tells that nobody could go on, and the round is over with it. Only Classic Domino and All Fives have it. */
   readonly blocked?: boolean;
+  /** What the newest tile has scored by the open ends, 0 for nothing. Only All Fives has it. */
+  readonly points?: number;
 }
 
 /** The end that sounds: the match's in place of its last round's, never both. */
@@ -65,7 +68,8 @@ export function classicMoment(scene: TableScene | FivesScene | null, { result, c
     over: overOf({ round: scene.verdict !== null, match: result, last: scene.lastRound }),
     countdown,
     fromStart,
-    blocked: scene.verdict?.kind === "blocked" || scene.verdict?.kind === "blockedTie"
+    blocked: scene.verdict?.kind === "blocked" || scene.verdict?.kind === "blockedTie",
+    ...(isFives(scene) ? { points: fives.playPoints(fives.sumOf(scene.view.laid)) } : {})
   };
 }
 

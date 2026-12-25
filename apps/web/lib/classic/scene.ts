@@ -1,7 +1,7 @@
 import type { PublicKey, PublicLoadout } from "@domino-poker/shared";
-import { handPips, type End, type Hand, type Hands, type Pip, type PlacedTile, type RoundGain, type RoundResult, type Seat, type Tile } from "@domino-poker/core/classic";
+import { fives, handPips, type End, type Hand, type Hands, type Pip, type PlacedTile, type RoundGain, type RoundResult, type Seat, type Tile } from "@domino-poker/core/classic";
 
-import type { FivesScene } from "../fives/scene";
+import { isFives, type FivesScene } from "../fives/scene";
 import type { Landing, ShownLightning } from "../slam/useLanding";
 
 /**
@@ -43,6 +43,9 @@ export interface TableView extends SeatsView {
   /** The numbers at the two open ends while the round is played; `null` before its first tile and after it. */
   readonly ends: { readonly left: Pip; readonly right: Pip } | null;
 }
+
+/** How long the points of a play in All Fives, and the light of what made them, are on the table; the next bot waits for them. */
+export const POINTS_SHOWN_MS = 1_400;
 
 export type HandPips = Four<number>;
 
@@ -161,7 +164,18 @@ export interface TableScene<View extends SeatsView = TableView> {
 }
 
 /** The table as it may be seen by now: what a tile brings about is told once it is down. */
-export const landedScene = <Scene extends TableScene | FivesScene>(scene: Scene, { down, lightning }: Pick<Landing, "down" | "lightning">): Scene => ({ ...(down ? scene : beforeVerdict(scene)), lightning });
+export const landedScene = <Scene extends TableScene | FivesScene>(scene: Scene, { down, lightning }: Pick<Landing, "down" | "lightning">): Scene => ({ ...(down ? scene : beforePoints(beforeVerdict(scene), scene)), lightning });
+
+/** The totals without what the newest tile has scored by the ends of All Fives. `played`: the scene before anything was taken from it. */
+function beforePoints<Scene extends TableScene | FivesScene>(scene: Scene, played: Scene): Scene {
+  // The gain of a round that ended at the target is those very points, and is not in the totals any more.
+  if (!isFives(played) || played.verdict?.kind === "target") return scene;
+  const { laid } = played.view;
+  const points = fives.playPoints(fives.sumOf(laid));
+  const [a, b, c, d] = scene.totals;
+  const before = (total: number, seat: Seat): number => (laid.at(-1)?.seat === seat ? total - points : total);
+  return { ...scene, totals: [before(a, 0), before(b, 1), before(c, 2), before(d, 3)] };
+}
 
 /**
  * The table while the tile that ends the round is still in the air: it tells of the

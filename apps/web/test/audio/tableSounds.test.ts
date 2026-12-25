@@ -2,8 +2,9 @@ import { createNewGame, type GameState } from "@domino-poker/core";
 import { describe, expect, it } from "vitest";
 
 import { classicMoment, roomMoment, spMoment, type TableMoment } from "../../lib/audio/tableMoment";
-import { soundsBetween } from "../../lib/audio/tableSounds";
+import { scoreSound, soundsBetween } from "../../lib/audio/tableSounds";
 import type { TableScene } from "../../lib/classic/scene";
+import type { FivesScene } from "../../lib/fives/scene";
 import { cupTableView } from "../../lib/cup/table/tableView";
 import { gameOf, seatFrame, seatsOf, type SeatFrameInput } from "../cup/table/messages";
 
@@ -48,6 +49,28 @@ describe("the sounds from one moment of a table to the next", () => {
     expect(soundsBetween(at(4), at(3))).toEqual(["bidClick"]);
     expect(soundsBetween(at(2), at(1))).toEqual(["bidClick"]);
     for (const [before, after] of [[3, 3], [5, 4], [1, 0], [1, null]] as const) expect(soundsBetween(at(before), at(after))).toEqual([]);
+  });
+});
+
+describe("the sound of the points of a play in All Fives", () => {
+  const play = (points: number, more: Partial<TableMoment> = {}) => scoreSound({ ...mid, points: 5 }, { ...mid, tiles: 6, points, ...more });
+
+  it("is the first up to 10, the second up to 20 and the third from 25 on", () => {
+    expect([5, 10, 15, 20, 25, 35].map((points) => play(points))).toEqual(["fivesScore1", "fivesScore1", "fivesScore2", "fivesScore2", "fivesScore3", "fivesScore3"]);
+  });
+
+  it("is none for a play without points, for a table that has none, and for a round's end", () => {
+    expect(play(0)).toBeNull();
+    expect(scoreSound(mid, { ...mid, tiles: 6 })).toBeNull();
+    const last = { ...mid, points: 20 };
+    expect(scoreSound(last, { ...last, over: "round" })).toBeNull();
+    expect(soundsBetween(last, { ...last, over: "round" })).toEqual(["roundWin"]);
+  });
+
+  it("is heard for the tile that ends the round too, and not for what was missed", () => {
+    expect(play(20, { over: "round" })).toBe("fivesScore2");
+    expect(play(20, { tiles: 9 })).toBeNull();
+    expect(scoreSound(null, { ...mid, points: 20 })).toBeNull();
   });
 });
 
@@ -100,5 +123,13 @@ describe("the moment each table shows", () => {
     expect(classicMoment(scene(2, 3, { verdict }), nothing).over).toBe("round");
     expect(classicMoment(scene(2, 3, { verdict, lastRound: true }), nothing).over).toBeNull();
     expect(classicMoment(scene(2, 3, { verdict, lastRound: true }), { ...nothing, result: true }).over).toBe("match");
+  });
+
+  it("is an All Fives table: with the points of its newest tile, which Classic's has not", () => {
+    const laid = [{ arm: null, near: 5, far: 5, seat: 0 }, { arm: "left", near: 5, far: 1, seat: 1 }, { arm: "right", near: 5, far: 4, seat: 2 }];
+    const scene = (tiles: number) => ({ round: 1, view: { laid: laid.slice(0, tiles) }, verdict: null, lastRound: false }) as unknown as FivesScene;
+    const points = (tiles: number) => classicMoment(scene(tiles), { result: false, countdown: null, fromStart: true }).points;
+    expect([0, 1, 2, 3].map(points)).toEqual([0, 10, 0, 5]);
+    expect(spMoment(game, shown).points).toBeUndefined();
   });
 });
