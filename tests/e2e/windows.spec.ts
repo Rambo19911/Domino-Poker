@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { dayDeal } from "@domino-poker/core/pyramid";
 import { PYRAMID_CLEAR_COINS, pyramidDealText, type cup, type DailyRewards, type PyramidDay, type PyramidFinished, type TreeView, type update, type WheelView } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
@@ -18,11 +20,12 @@ import { serverPort } from "./ports";
 import { bestLine, dealOn, play } from "./pyramid-run";
 import { readings } from "./readable";
 import { openRoomTable, type RoomMoment } from "./room-table";
+import { test as strong } from "./strong-computer";
 import { MP_BEFORE_START, MP_ROOM, mockUpdate, openAt, PAGE_VERSION } from "./update-mocks";
 
 // Every window of the game, with Glass off and with each of its styles: it has the one surface
 // of `glass.css`, and its words can be read over the worst there is behind a window, a table
-// full of white tiles.
+// full of white tiles. Its frame (`window-frame.css`) lies over it and covers no word and no button.
 //
 // WINDOW_SHOTS_DIR names a folder to also write pictures to, of each window where it really
 // stands, off and on; WINDOW_SIZES (`1366x768,390x844`) and WINDOW_LANGUAGES what they are of.
@@ -81,6 +84,62 @@ async function overTiles(window: Locator): Promise<void> {
   }, TILES);
 }
 
+/** Small menus, a phone's sheets and the windows that are a phone's whole screen: no frame. */
+const isFrameless = (name: string, { width, height }: Size): boolean =>
+  /^(?:bid|reactions|lobby-chat|classic-chat|cup-chat|cup-grid-table)$/u.test(name) ||
+  (width <= 480 && /^(?:vault|store)/u.test(name)) ||
+  (Math.min(width, height) <= 480 && name === "review") ||
+  (width <= 768 && width < height && name.startsWith("gifts"));
+
+/** How round windows are, in px: the corners are drawn for no rounder one. */
+const ROUND = [16, 18];
+
+/** What the corners of a window are drawn over, and whether the window takes them along when it scrolls. */
+const frameOf = (window: Locator) =>
+  window.evaluate((element) => {
+    const lines = getComputedStyle(element, "::before");
+    const edge = element.getBoundingClientRect();
+    const scale = edge.width / (element as HTMLElement).offsetWidth;
+    const size = Number.parseFloat(lines.getPropertyValue("--frame-size")) * scale;
+    // It begins inside the window's border.
+    const border = element.clientLeft * scale;
+    const [left, right, top, bottom] = [edge.left + border, edge.right - border, edge.top + border, edge.bottom - border];
+    // How far in from the rim a corner is drawn, and how far along it, as parts of its size: a step, and the ends of its
+    // lines. Not the thin dashes further on: they lie at the very rim, where only what is scrolled half out of sight comes.
+    const ink = [[0.38, 0.38], [0.5, 0.17], [0.17, 0.5], [0.56, 0.1], [0.1, 0.56]] as const;
+    const corners = (["tl", "tr", "bl", "br"] as const).filter((at) => lines.getPropertyValue(`--frame-${at}`).trim() !== "none");
+    const drawn = corners.flatMap((at) => ink.map(([w, h]) => new DOMRect(at.endsWith("l") ? left : right - w * size, at.startsWith("t") ? top : bottom - h * size, w * size, h * size)));
+
+    const words: (readonly [string, Element, DOMRect])[] = [];
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = texts.nextNode(); node !== null; node = texts.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      if (node.textContent!.trim() !== "") for (const box of range.getClientRects()) words.push([node.textContent!.trim().slice(0, 40), node.parentElement!, box]);
+    }
+    for (const button of element.querySelectorAll("button, a, input")) words.push([button.getAttribute("aria-label") ?? button.textContent!.slice(0, 40), button, button.getBoundingClientRect()]);
+    /** Without what a part that scrolls hides. */
+    const seen = (part: Element, box: DOMRect): DOMRect => {
+      let [x, y, r, b] = [box.left, box.top, box.right, box.bottom];
+      for (let at: Element | null = part; at !== null && at !== element.parentElement; at = at.parentElement) {
+        if (getComputedStyle(at).overflowY === "visible") continue;
+        const clip = at.getBoundingClientRect();
+        [x, y, r, b] = [Math.max(x, clip.left), Math.max(y, clip.top), Math.min(r, clip.right), Math.min(b, clip.bottom)];
+      }
+      return new DOMRect(x, y, Math.max(0, r - x), Math.max(0, b - y));
+    };
+    // A hair's breadth at the very rim is not seen.
+    const meet = (one: DOMRect, other: DOMRect): boolean => Math.min(Math.min(one.right, other.right) - Math.max(one.left, other.left), Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top)) > 1.5;
+    const wayOut = [...element.querySelectorAll(".uiIconButton")].map((button) => button.getBoundingClientRect()).some((box) => right - box.right < 28 && box.top - top < 28 && box.top >= top);
+    return {
+      drawn: lines.content !== "none",
+      round: Number.parseFloat(getComputedStyle(element).borderTopLeftRadius),
+      covers: [...new Set(words.filter(([, part, box]) => drawn.some((corner) => meet(corner, seen(part, box)))).map(([what]) => what))],
+      atWayOut: wayOut && corners.includes("tr"),
+      goesAlong: getComputedStyle(element).overflowY !== "visible" && element.scrollHeight - element.clientHeight > 1 && /auto|scroll/u.test(getComputedStyle(element).overflowY)
+    };
+  });
+
 interface Look {
   /** One window, as it stands open now; read in the game's own colours, or in those of `themes` too. */
   (name: string, window: Locator, themes?: readonly string[]): Promise<void>;
@@ -105,6 +164,14 @@ function lookAt(page: Page, size: Size, language: string): Look {
       for (const glass of ["off", DEFAULT_GLASS_SETTINGS.preset as GlassPresetId] as const) {
         await setGlass(page, glass);
         await page.screenshot({ path: `${shots}/${name}-${language}-${size.width}-${glass === "off" ? "off" : "on"}.png` });
+      }
+    }
+    if ((await window.getAttribute("role")) === "dialog") {
+      const frame = await frameOf(window);
+      expect(frame.drawn, `${name}: has a frame`).toBe(!isFrameless(name, size));
+      if (frame.drawn) {
+        expect(ROUND, `${name}: how round it is`).toContain(frame.round);
+        expect(frame, `${name}: its frame`).toMatchObject({ covers: [], atWayOut: false, goesAlong: false });
       }
     }
     await overTiles(window);
@@ -278,6 +345,8 @@ const SCENES: Readonly<Record<string, Scene>> = {
     const tasks = await open(bar.locator(".lobbyDailyButton"), page.locator(".dailyWindow"));
     // The words of the wheel lie on its painted fields in any window. They are large and bold, and are read at 3 to 1.
     const fields = tasks.locator(".sceneStage .prizeWords");
+    // Two pictures of the page are compared: the wheel's own must not come in between them.
+    await expect.poll(() => tasks.locator(".sceneStage img").evaluateAll((all) => all.every((one) => (one as HTMLImageElement).complete && (one as HTMLImageElement).naturalWidth > 0))).toBe(true);
     for (const { words, contrast } of await readings(page, fields)) expect.soft(contrast, `the wheel's "${words}"`).toBeGreaterThanOrEqual(3);
     await fields.evaluateAll((all) => all.forEach((words) => (words.dataset.own = "")));
     await look("wheel", tasks);
@@ -709,6 +778,73 @@ function told(scenes: Readonly<Record<string, Scene>>): void {
 }
 
 told(SCENES);
+
+test("no line of a window's corners is cut off by its round edge, at any size", async ({ browser }) => {
+  const styles = readFileSync(join(import.meta.dirname, "../../apps/web/styles/window-frame.css"), "utf8");
+  for (const deviceScaleFactor of [1, 1.25, 1.5, 2, 3]) {
+    const page = await browser.newPage({ deviceScaleFactor, reducedMotion: "reduce" });
+    for (const [frame, width] of [["", 1366], ["corners", 1366], ["", 390]] as const) {
+      await page.setViewportSize({ width, height: 768 });
+      const draw = async (round: number, kind: string = frame): Promise<string> => {
+        await page.setContent(`<style>:root { --coin: #d6ad47; --primary: #b47cff } body { margin: 0; background: #000 } ${styles} div { width: 300px; height: 200px; border-radius: ${round}px }</style><div data-frame="${kind}"></div>`);
+        return (await page.screenshot({ clip: { x: 0, y: 0, width: 300, height: 200 } })).toString("base64");
+      };
+      /** The most that any point of the two pictures differs, of 255. */
+      const apart = (one: string, other: string): Promise<number> =>
+        page.evaluate(async (both) => {
+          const [a, b] = await Promise.all(
+            both.map(async (data) => {
+              const image = new Image();
+              image.src = `data:image/png;base64,${data}`;
+              await image.decode();
+              const pen = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height }).getContext("2d")!;
+              pen.drawImage(image, 0, 0);
+              return pen.getImageData(0, 0, image.width, image.height).data;
+            })
+          );
+          return a!.reduce((most, light, nth) => Math.max(most, Math.abs(light - b![nth]!)), 0);
+        }, [one, other]);
+      const whole = await draw(0);
+      const size = await page.locator("div").evaluate((element) => getComputedStyle(element, "::before").getPropertyValue("--frame-size"));
+      expect(await apart(whole, await draw(0, "off")), "something is drawn").toBeGreaterThan(100);
+      // One step of 255 is Chrome's own: the same picture drawn twice has it too.
+      for (const round of ROUND) expect(await apart(whole, await draw(round)), `whole at ${size}, ${round}px round, ${deviceScaleFactor} dots a px`).toBeLessThanOrEqual(1);
+    }
+    await page.close();
+  }
+});
+
+strong.describe("the light of a window", () => {
+  strong.use({ locale: "en-GB", contextOptions: { reducedMotion: "no-preference" } });
+
+  strong("goes round once as the window opens, and is gone; a spared computer has none", async ({ page }) => {
+    const light = (window: Locator) =>
+      window.evaluate(async (element) => {
+        const [turn] = element.getAnimations({ subtree: true }).filter(({ effect }) => (effect as KeyframeEffect).pseudoElement === "::after" && (effect as KeyframeEffect).target === element);
+        if (turn === undefined) return null;
+        const { duration, iterations } = turn.effect!.getComputedTiming();
+        await turn.finished;
+        return { duration, iterations, left: getComputedStyle(element, "::after").opacity, running: element.getAnimations({ subtree: true }).includes(turn) };
+      });
+    const once = { duration: 2_400, iterations: 1, left: "0", running: false };
+    await mockUpdate(page, { place: "lobby", signedIn: true, language: "en" });
+    // One with its way out in the corner, and one without.
+    await page.goto("/");
+    expect(await light(await open(page.locator(".lobbySettingsButton"), page.locator(".settingsDialog")))).toEqual(once);
+    await page.addInitScript(() => sessionStorage.setItem("domino-poker-screen", "mp-lobby"));
+    await page.goto("/");
+    await expect(page.locator(".mpConn-connected")).toBeVisible({ timeout: 60_000 });
+    const window = page.locator(".mpCreateRoomDialog");
+    const button = page.locator(".mpLobbyActionRow button").first();
+    await open(button, window);
+    expect(await light(window)).toEqual(once);
+
+    await escape(page, window);
+    await page.evaluate(() => (document.documentElement.dataset.themeMotion = "static"));
+    await open(button, window);
+    expect(await light(window)).toBeNull();
+  });
+});
 
 test.describe("the daily rewards in a low window", () => {
   test.use({ hasTouch: true });

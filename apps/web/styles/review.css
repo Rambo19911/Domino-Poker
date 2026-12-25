@@ -998,6 +998,7 @@ button.reviewRow .reviewRowLost > b {
     max-width: none;
     height: 100%;
     padding: 10px 14px 8px;
+    --frame-lines: none;
     border: 0;
     border-radius: 0;
   }

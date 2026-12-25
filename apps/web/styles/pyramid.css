@@ -374,8 +374,11 @@ button.pyrTile {
 .alertDialog.pyrEnd {
   width: 460px;
   max-width: 100%;
-  padding: 26px 28px 22px;
   text-align: center;
+}
+
+.pyrEnd > .dialogScroll {
+  padding: 26px 28px 22px;
 }
 
 .pyrEnd h2 {
@@ -452,9 +455,10 @@ button.pyrTile {
 @media (max-width: 480px), (max-height: 480px) {
   .alertDialog.pyrEnd {
     max-height: calc(100dvh - var(--app-top) - 32px);
+  }
+
+  .pyrEnd > .dialogScroll {
     padding: 20px 16px 16px;
-    overflow: auto;
-    overscroll-behavior: contain;
   }
 }
 

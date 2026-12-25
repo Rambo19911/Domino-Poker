@@ -69,3 +69,5 @@
 /* Last, so that the surface of a window is what glass.css says. */
 @import "../styles/glass.css";
 @import "../styles/glass-controls.css";
+/* The corners and the light of a window: over its surface, so after it. */
+@import "../styles/window-frame.css";

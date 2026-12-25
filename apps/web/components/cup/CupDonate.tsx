@@ -73,64 +73,66 @@ export function CupDonateDialog({ cup, t, f, sending, onGive, onClose }: {
   };
   return (
     <Dialog ariaLabelledBy={TITLE_ID} className="alertDialog cupConfirm cupDonate" onEscape={onClose}>
-      <header className="cupDialogHead">
-        <img src={PATRON_SEAL} alt="" width={44} height={44} draggable={false} />
-        <h2 id={TITLE_ID}>{t("patBecome")}</h2>
-        {balance === null ? null : (
-          <p className="cupDonateBalance">
-            {number(balance)} <Coin />
+      <div className="dialogScroll">
+        <header className="cupDialogHead">
+          <img src={PATRON_SEAL} alt="" width={44} height={44} draggable={false} />
+          <h2 id={TITLE_ID}>{t("patBecome")}</h2>
+          {balance === null ? null : (
+            <p className="cupDonateBalance">
+              {number(balance)} <Coin />
+            </p>
+          )}
+          <IconButton size="sm" label={labels.close} onClick={onClose}>
+            <CloseIcon />
+          </IconButton>
+        </header>
+        <div className="cupDonateAmounts" role="group" aria-label={t("patAmounts")}>
+          {shared.DONATION_CHOICES.map((choice) => (
+            <button key={choice} type="button" aria-pressed={choice === amount} aria-disabled={sending || undefined} onClick={() => (sending ? undefined : pick(choice))}>
+              {number(choice)}
+            </button>
+          ))}
+        </div>
+        <dl className="cupConfirmSums">
+          <div>
+            <dt>{t("patAdded")}</dt>
+            <dd>
+              +{number(added)} <Coin />
+            </dd>
+          </div>
+          <div data-gone="">
+            <dt>{t("patLeaves")}</dt>
+            <dd>
+              {number(amount - added)} <Coin />
+            </dd>
+          </div>
+        </dl>
+        <ul className="cupConfirmTerms">
+          <li>{t("patReturned")}</li>
+          <li>{t("patBadge")}</li>
+          <li>{t("patKeep")}</li>
+        </ul>
+        {cup.takesDonations ? (
+          <div className="cupDonateFoot" onKeyDown={firstPress}>
+            <p role="status">{line()}</p>
+            <div>
+              {/* It stays the same button, and so keeps the focus, whatever it says. */}
+              <Button className="cupDonateGive" aria-disabled={!isReady} onClick={firstClick(() => void give())}>
+                {sending ? shop("giftSending") : asking ? shop("confirm", { price: amount }) : t("patGive", { amount })}
+              </Button>
+              {asking ? (
+                <Button variant="secondary" onClick={() => setAsking(false)}>
+                  {labels.cancel}
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        ) : (
+          <p className="cupDonateClosed" role="status">
+            {donationsClosedText(cup.phase, t)}
           </p>
         )}
-        <IconButton size="sm" label={labels.close} onClick={onClose}>
-          <CloseIcon />
-        </IconButton>
-      </header>
-      <div className="cupDonateAmounts" role="group" aria-label={t("patAmounts")}>
-        {shared.DONATION_CHOICES.map((choice) => (
-          <button key={choice} type="button" aria-pressed={choice === amount} aria-disabled={sending || undefined} onClick={() => (sending ? undefined : pick(choice))}>
-            {number(choice)}
-          </button>
-        ))}
       </div>
-      <dl className="cupConfirmSums">
-        <div>
-          <dt>{t("patAdded")}</dt>
-          <dd>
-            +{number(added)} <Coin />
-          </dd>
-        </div>
-        <div data-gone="">
-          <dt>{t("patLeaves")}</dt>
-          <dd>
-            {number(amount - added)} <Coin />
-          </dd>
-        </div>
-      </dl>
-      <ul className="cupConfirmTerms">
-        <li>{t("patReturned")}</li>
-        <li>{t("patBadge")}</li>
-        <li>{t("patKeep")}</li>
-      </ul>
-      {cup.takesDonations ? (
-        <div className="cupDonateFoot" onKeyDown={firstPress}>
-          <p role="status">{line()}</p>
-          <div>
-            {/* It stays the same button, and so keeps the focus, whatever it says. */}
-            <Button className="cupDonateGive" aria-disabled={!isReady} onClick={firstClick(() => void give())}>
-              {sending ? shop("giftSending") : asking ? shop("confirm", { price: amount }) : t("patGive", { amount })}
-            </Button>
-            {asking ? (
-              <Button variant="secondary" onClick={() => setAsking(false)}>
-                {labels.cancel}
-              </Button>
-            ) : null}
-          </div>
-        </div>
-      ) : (
-        <p className="cupDonateClosed" role="status">
-          {donationsClosedText(cup.phase, t)}
-        </p>
-      )}
     </Dialog>
   );
 }

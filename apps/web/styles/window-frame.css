@@ -1,0 +1,147 @@
+/* The frame of a window: gold corners, and a light that goes once round its edge as it opens.
+   This file alone draws it, so a window made tomorrow has it without a line of its own.
+
+   Who has it:
+     every dialog                 `.glass[role="dialog"]`, which `Dialog.tsx` gives them all
+                                  with a close button in its corner: without that one
+     data-frame                   anything else that is to look like a window: corners and light
+     data-frame="corners"         a panel that stays on the screen (a chat, a list): corners, no light
+     data-frame="off"             a dialog that is to have none (a small menu, a phone's sheet)
+
+   Its colours are the screen's own (tokens.css), read where the window stands, so a new screen
+   palette or `[data-theme]` needs nothing here:
+     --primary   the light and the dot in a corner
+     --coin      the lines of a corner; `--frame-line` says another colour for a screen
+
+   It is drawn over the window by two pseudo-elements and takes no room and no click. A framed
+   element must not use its own `::before` and `::after`, and what is long scrolls INSIDE a
+   window (`.dialogScroll`, dialogs.css): in one that scrolls as a whole the corners go with the text. */
+@property --frame-turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* All of it is as weak as can be (0,0,0): a window that is `fixed` or `absolute` by its own rule
+   stays so, and one that needs a part of the frame otherwise says that part's `--frame-…`. They
+   stand on the window, not on the page: one inside another does not take them over. */
+:where(.glass[role="dialog"], [data-frame]) {
+  --frame-size: 44px;
+  --frame-lap: 2.4s;
+  /* `none` in the place of "": not drawn. */
+  --frame-lines: "";
+  --frame-light: "";
+  /* One drawing, turned four ways. Nothing of it lies where a window is round, up to a radius of 18px at the
+     smallest size: a line there would be cut off. */
+  --frame-tl: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 130 130%22%3E%3Cg fill=%22none%22 stroke=%22%23000%22%3E%3Cpath d=%22M3 80V102M3 108v11M3 124v4M80 3H102M108 3h11M124 3h4%22 stroke-width=%222.6%22/%3E%3Cpath d=%22M12 72V46L46 12H72%22 stroke-opacity=%22.5%22 stroke-width=%222%22/%3E%3Cpath d=%22M20 64V48H48V20H64%22 stroke-opacity=%22.85%22 stroke-width=%222.2%22/%3E%3Cpath d=%22M35.6 28.6 42.6 35.6 35.6 42.6 28.6 35.6Z%22 stroke-width=%222.2%22/%3E%3Ccircle cx=%2235.6%22 cy=%2235.6%22 r=%222.8%22 fill=%22%23000%22 stroke=%22none%22/%3E%3C/g%3E%3C/svg%3E');
+  --frame-tr: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 130 130%22%3E%3Cg fill=%22none%22 stroke=%22%23000%22 transform=%22matrix(-1 0 0 1 130 0)%22%3E%3Cpath d=%22M3 80V102M3 108v11M3 124v4M80 3H102M108 3h11M124 3h4%22 stroke-width=%222.6%22/%3E%3Cpath d=%22M12 72V46L46 12H72%22 stroke-opacity=%22.5%22 stroke-width=%222%22/%3E%3Cpath d=%22M20 64V48H48V20H64%22 stroke-opacity=%22.85%22 stroke-width=%222.2%22/%3E%3Cpath d=%22M35.6 28.6 42.6 35.6 35.6 42.6 28.6 35.6Z%22 stroke-width=%222.2%22/%3E%3Ccircle cx=%2235.6%22 cy=%2235.6%22 r=%222.8%22 fill=%22%23000%22 stroke=%22none%22/%3E%3C/g%3E%3C/svg%3E');
+  --frame-bl: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 130 130%22%3E%3Cg fill=%22none%22 stroke=%22%23000%22 transform=%22matrix(1 0 0 -1 0 130)%22%3E%3Cpath d=%22M3 80V102M3 108v11M3 124v4M80 3H102M108 3h11M124 3h4%22 stroke-width=%222.6%22/%3E%3Cpath d=%22M12 72V46L46 12H72%22 stroke-opacity=%22.5%22 stroke-width=%222%22/%3E%3Cpath d=%22M20 64V48H48V20H64%22 stroke-opacity=%22.85%22 stroke-width=%222.2%22/%3E%3Cpath d=%22M35.6 28.6 42.6 35.6 35.6 42.6 28.6 35.6Z%22 stroke-width=%222.2%22/%3E%3Ccircle cx=%2235.6%22 cy=%2235.6%22 r=%222.8%22 fill=%22%23000%22 stroke=%22none%22/%3E%3C/g%3E%3C/svg%3E');
+  --frame-br: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 130 130%22%3E%3Cg fill=%22none%22 stroke=%22%23000%22 transform=%22matrix(-1 0 0 -1 130 130)%22%3E%3Cpath d=%22M3 80V102M3 108v11M3 124v4M80 3H102M108 3h11M124 3h4%22 stroke-width=%222.6%22/%3E%3Cpath d=%22M12 72V46L46 12H72%22 stroke-opacity=%22.5%22 stroke-width=%222%22/%3E%3Cpath d=%22M20 64V48H48V20H64%22 stroke-opacity=%22.85%22 stroke-width=%222.2%22/%3E%3Cpath d=%22M35.6 28.6 42.6 35.6 35.6 42.6 28.6 35.6Z%22 stroke-width=%222.2%22/%3E%3Ccircle cx=%2235.6%22 cy=%2235.6%22 r=%222.8%22 fill=%22%23000%22 stroke=%22none%22/%3E%3C/g%3E%3C/svg%3E');
+  position: relative;
+}
+
+/* A panel has less room round its words than a dialog. */
+:where([data-frame="corners"]) {
+  --frame-size: 34px;
+  --frame-light: none;
+}
+
+/* What is in these scrolls down to the window's edge, nearer to its side than in any other: larger corners would lie on it. */
+:where(.storeDialog, .playerCardDialog) {
+  --frame-size: 34px;
+}
+
+/* A window with its way out in the corner: that corner is the button's. */
+:where(.glass[role="dialog"]:has(> .uiIconButton, > * > .uiIconButton, > .dialogScroll > * > .uiIconButton)) {
+  --frame-tr: none;
+}
+
+/* In the corner opposite stand the turn's clock, and the slots' way out. */
+:where(.glass[role="dialog"]:has(> .windowClock, > .slotsCloseButton)) {
+  --frame-tl: none;
+}
+
+/* A phone: smaller corners, and no light to draw. */
+@media (max-width: 700px), (max-height: 500px) {
+  :where(.glass[role="dialog"], [data-frame]) {
+    --frame-size: 30px;
+    --frame-light: none;
+  }
+}
+
+/* No light where motion is spared: `lib/theme.ts` marks weak computers and reduced motion. */
+:where(:root[data-theme-motion="static"]) :where(.glass[role="dialog"], [data-frame]) {
+  --frame-light: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.glass[role="dialog"], [data-frame]) {
+    --frame-light: none;
+  }
+}
+
+:where([data-frame="off"]) {
+  --frame-lines: none;
+  --frame-light: none;
+}
+
+/* A system with colours of its own draws its own edges. */
+@media (forced-colors: active) {
+  :where(.glass[role="dialog"], [data-frame]) {
+    --frame-lines: none;
+    --frame-light: none;
+  }
+}
+
+:where(.glass[role="dialog"], [data-frame])::before,
+:where(.glass[role="dialog"], [data-frame])::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* The corners: a mask over the colour of the lines. */
+:where(.glass[role="dialog"], [data-frame])::before {
+  --dot: calc(var(--frame-size) * 0.274);
+  --dot-light: var(--primary) calc(var(--frame-size) * 0.022), transparent calc(var(--frame-size) * 0.026);
+  content: var(--frame-lines);
+  background:
+    radial-gradient(circle at var(--dot) var(--dot), var(--dot-light)),
+    radial-gradient(circle at calc(100% - var(--dot)) var(--dot), var(--dot-light)),
+    radial-gradient(circle at var(--dot) calc(100% - var(--dot)), var(--dot-light)),
+    radial-gradient(circle at calc(100% - var(--dot)) calc(100% - var(--dot)), var(--dot-light)),
+    var(--frame-line, var(--coin));
+  mask:
+    var(--frame-tl) 0 0 / var(--frame-size) no-repeat,
+    var(--frame-tr) 100% 0 / var(--frame-size) no-repeat,
+    var(--frame-bl) 0 100% / var(--frame-size) no-repeat,
+    var(--frame-br) 100% 100% / var(--frame-size) no-repeat;
+  opacity: 0.85;
+}
+
+/* The light: a turning gradient, of which only the edge is seen. It rests at nothing by itself, not
+   by a filled animation, which would keep it on a layer of its own. */
+:where(.glass[role="dialog"], [data-frame])::after {
+  content: var(--frame-light);
+  padding: 1.5px;
+  background: conic-gradient(from var(--frame-turn), transparent 0 72%, rgb(var(--primary-rgb) / 0.7) 85%, var(--white) 88%, rgb(var(--primary-rgb) / 0.7) 90%, transparent 96%);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0;
+  animation: frameTurn var(--frame-lap) linear;
+}
+
+@keyframes frameTurn {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    --frame-turn: 360deg;
+    opacity: 0;
+  }
+}

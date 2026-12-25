@@ -399,6 +399,7 @@ function ChatOverlay({
   return (
     <div
       className="mplChatOverlay glass"
+      data-frame="off"
       role="dialog"
       aria-label={t.mpOnlineChat}
       style={viewportHeight !== undefined ? { height: viewportHeight } : undefined}

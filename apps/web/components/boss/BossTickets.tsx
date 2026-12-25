@@ -233,25 +233,27 @@ function TicketConfirm({ tier, closesOld, balance, busy, labels: t, locale, onCo
   const [after] = useState(balance - price);
   return (
     <Dialog ariaLabelledBy="boss-ticket-title" className="alertDialog cupConfirm bossConfirm" {...(busy ? {} : { onEscape: onCancel })}>
-      <h2 className="bossConfirmTitle" id="boss-ticket-title">
-        <img src={artPath(`ticket.${tier}`)} alt="" width={384} height={384} draggable={false} />
-        {text(NAMES[tier])}
-      </h2>
-      <dl className="cupConfirmSums">
-        <Sum label={text("ticketPrice")} value={numberFor(t, price)} />
-        <Sum label={cupTexts(locale)("confirmBalanceAfter")} value={numberFor(t, after)} />
-      </dl>
-      <ul className="cupConfirmTerms">
-        <li>{aboutTicket(text, tier)}</li>
-        <li data-warn="">{text("ticketOneGame")}</li>
-        <li>{text("ticketIfLeft")}</li>
-        {closesOld ? <li data-warn="">{text("ticketClosesOld")}</li> : null}
-      </ul>
-      <div className="dialogActions" onKeyDown={firstPress}>
-        <Button variant="text" disabled={busy} onClick={onCancel}>{t.cancel}</Button>
-        <Button className="cupAction bossClaim" loading={busy} onClick={firstClick(onConfirm)}>
-          <span>{busy ? text("buying") : text("confirm", { price })}</span>
-        </Button>
+      <div className="dialogScroll">
+        <h2 className="bossConfirmTitle" id="boss-ticket-title">
+          <img src={artPath(`ticket.${tier}`)} alt="" width={384} height={384} draggable={false} />
+          {text(NAMES[tier])}
+        </h2>
+        <dl className="cupConfirmSums">
+          <Sum label={text("ticketPrice")} value={numberFor(t, price)} />
+          <Sum label={cupTexts(locale)("confirmBalanceAfter")} value={numberFor(t, after)} />
+        </dl>
+        <ul className="cupConfirmTerms">
+          <li>{aboutTicket(text, tier)}</li>
+          <li data-warn="">{text("ticketOneGame")}</li>
+          <li>{text("ticketIfLeft")}</li>
+          {closesOld ? <li data-warn="">{text("ticketClosesOld")}</li> : null}
+        </ul>
+        <div className="dialogActions" onKeyDown={firstPress}>
+          <Button variant="text" disabled={busy} onClick={onCancel}>{t.cancel}</Button>
+          <Button className="cupAction bossClaim" loading={busy} onClick={firstClick(onConfirm)}>
+            <span>{busy ? text("buying") : text("confirm", { price })}</span>
+          </Button>
+        </div>
       </div>
     </Dialog>
   );

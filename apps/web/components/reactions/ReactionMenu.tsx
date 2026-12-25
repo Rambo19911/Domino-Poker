@@ -114,7 +114,7 @@ function OpenMenu({ reactions, owned, style, onForeign }: { readonly reactions: 
     ));
 
   return (
-    <section ref={box} className="reactionMenu glass" style={style} role="dialog" aria-label={text("reactions")} tabIndex={-1} data-state={status} data-off={!shown || undefined} data-waits={waits || undefined} onBlur={(event) => leftFor(event) && close()}>
+    <section ref={box} className="reactionMenu glass" data-frame="off" style={style} role="dialog" aria-label={text("reactions")} tabIndex={-1} data-state={status} data-off={!shown || undefined} data-waits={waits || undefined} onBlur={(event) => leftFor(event) && close()}>
       <header>
         <h2>{text("reactions")}</h2>
         <label>

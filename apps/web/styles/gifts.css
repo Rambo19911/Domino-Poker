@@ -324,6 +324,8 @@
   }
 
   .giftDialog {
+    --frame-lines: none;
+    --frame-light: none;
     width: 100%;
     padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
     border-radius: 18px 18px 0 0;

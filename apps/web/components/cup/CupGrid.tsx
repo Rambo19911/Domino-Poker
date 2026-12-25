@@ -406,6 +406,7 @@ function Details({ of: table, room, onClose, children, t }: { readonly of: GridT
     <div
       ref={panel}
       className="cupGridDetails glass"
+      data-frame="off"
       role="dialog"
       aria-label={t("tbTable", { table: table.no })}
       tabIndex={-1}

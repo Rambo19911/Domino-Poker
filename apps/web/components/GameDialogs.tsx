@@ -29,6 +29,7 @@ export function BidDialog({
     <Dialog
       ariaLabelledBy="bid-dialog-title"
       className="bidDialog"
+      frame="off"
       transparent
       place={place}
     >

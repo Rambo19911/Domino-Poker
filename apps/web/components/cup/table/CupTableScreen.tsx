@@ -285,7 +285,7 @@ function ShownTable({
           </MpPlayStage>
 
           {phone && chatOpen ? (
-            <div className="cupTableChatSheet glass" role="dialog" aria-label={t("ttChat")}>
+            <div className="cupTableChatSheet glass" data-frame="off" role="dialog" aria-label={t("ttChat")}>
               <button className="cupTableChatClose" type="button" aria-label={labels.close} onClick={() => showChat(false)}>
                 ×
               </button>

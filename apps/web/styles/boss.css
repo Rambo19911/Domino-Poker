@@ -547,8 +547,10 @@
   .alertDialog.bossConfirm {
     width: min(640px, 100%);
     max-height: calc(100dvh - var(--app-top) - 16px);
+  }
+
+  .bossConfirm > .dialogScroll {
     padding: 12px 18px;
-    overflow: auto;
   }
 
   .bossConfirm .cupConfirmSums {

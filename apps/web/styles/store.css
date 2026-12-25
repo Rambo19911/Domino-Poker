@@ -868,7 +868,9 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
   }
 
+  /* The whole screen: no edge, and so no corners on it. */
   .storeDialog.glass {
+    --frame-lines: none;
     border: 0;
     border-radius: 0;
     box-shadow: none;

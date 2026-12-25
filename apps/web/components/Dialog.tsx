@@ -12,6 +12,7 @@ export function Dialog({
   onEscape,
   resetScrollOnMount = false,
   transparent = false,
+  frame,
   place
 }: {
   readonly ariaLabelledBy: string;
@@ -20,6 +21,8 @@ export function Dialog({
   readonly onEscape?: () => void;
   readonly resetScrollOnMount?: boolean;
   readonly transparent?: boolean;
+  /** The frame of the window (window-frame.css): whole without it. */
+  readonly frame?: "corners" | "off" | undefined;
   /** Drawn with its centre on this point and at this scale, in window pixels; centred in the window without it. */
   readonly place?: { readonly x: number; readonly y: number; readonly scale: number } | undefined;
 }) {
@@ -58,6 +61,7 @@ export function Dialog({
         <section
           ref={dialogRef}
           className={`glass ${className}`}
+          data-frame={frame}
           role="dialog"
           aria-modal="true"
           aria-labelledby={ariaLabelledBy}

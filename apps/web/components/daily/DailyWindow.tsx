@@ -57,31 +57,33 @@ export function DailyWindow({
   };
 
   return (
-    <Dialog ariaLabelledBy="daily-title" className="alertDialog dailyWindow" onEscape={close} resetScrollOnMount>
-      <div className="settingsHeader">
-        <h2 id="daily-title">
-          <DailyTasksIcon /> {t("dailyTitle")}
-        </h2>
-        {alone ? null : (
-          <TabRow
-            locale={locale}
-            tabs={tabs}
-            open={open}
-            onSelect={(id) => {
-              audio.play("uiClick");
-              setOpenId(id);
-            }}
-          />
-        )}
-        <IconButton className="settingsCloseButton" label={labels.close} onClick={close}>
-          <CloseIcon />
-        </IconButton>
-      </div>
+    <Dialog ariaLabelledBy="daily-title" className="alertDialog dailyWindow" onEscape={close}>
+      <div className="dialogScroll">
+        <div className="settingsHeader">
+          <h2 id="daily-title">
+            <DailyTasksIcon /> {t("dailyTitle")}
+          </h2>
+          {alone ? null : (
+            <TabRow
+              locale={locale}
+              tabs={tabs}
+              open={open}
+              onSelect={(id) => {
+                audio.play("uiClick");
+                setOpenId(id);
+              }}
+            />
+          )}
+          <IconButton className="settingsCloseButton" label={labels.close} onClick={close}>
+            <CloseIcon />
+          </IconButton>
+        </div>
 
-      <div className="dailyPane" {...(alone ? {} : { id: panelId(TABS_BASE, open.id), role: "tabpanel", "aria-labelledby": tabId(TABS_BASE, open.id) })}>
-        {open.body}
+        <div className="dailyPane" {...(alone ? {} : { id: panelId(TABS_BASE, open.id), role: "tabpanel", "aria-labelledby": tabId(TABS_BASE, open.id) })}>
+          {open.body}
+        </div>
+        {open.foot === undefined ? null : <p className="dailyFoot">{open.foot}</p>}
       </div>
-      {open.foot === undefined ? null : <p className="dailyFoot">{open.foot}</p>}
     </Dialog>
   );
 }

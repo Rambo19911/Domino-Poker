@@ -141,6 +141,23 @@
   color: var(--text-primary);
 }
 
+/* A window with more in it than a low screen shows: this part of it scrolls, up to the window's edge, for it has the
+   window's padding too. The window itself stands still, and so do its corners (window-frame.css). It has no `overflow`:
+   with one, a window that is higher than the screen would lose its top above it. */
+.alertDialog:has(> .dialogScroll) {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.alertDialog > .dialogScroll {
+  position: relative;
+  padding: 16px 20px;
+  overflow: hidden auto;
+  border-radius: inherit;
+  overscroll-behavior: contain;
+}
+
 .alertDialog h2 {
   display: flex;
   align-items: center;

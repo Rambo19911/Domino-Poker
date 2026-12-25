@@ -47,7 +47,7 @@ export function CreateRoomDialog({
 
   return (
     <Dialog ariaLabelledBy="classic-create-title" className="alertDialog classicCreateDialog" onEscape={onCancel}>
-      <form onSubmit={submit}>
+      <form className="dialogScroll" onSubmit={submit}>
         <h2 id="classic-create-title">{t("createTitle")}</h2>
         <fieldset className="classicChoice targets">
           <legend>{t("createTarget")}</legend>

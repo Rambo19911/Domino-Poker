@@ -338,7 +338,7 @@ function RoomChat({
 /** On a phone the chat opens over the table. */
 function ChatSheet({ t, labels, onClose, chat }: { readonly t: ClassicTexts; readonly labels: AppStrings; readonly onClose: () => void; readonly chat: ReactNode }) {
   return (
-    <div className="cupTableChatSheet glass" role="dialog" aria-label={t("chat")}>
+    <div className="cupTableChatSheet glass" data-frame="off" role="dialog" aria-label={t("chat")}>
       <button className="cupTableChatClose" type="button" aria-label={labels.close} onClick={onClose}>
         ×
       </button>

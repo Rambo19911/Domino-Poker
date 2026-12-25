@@ -34,27 +34,29 @@ export interface PyramidEndProps {
 export function PyramidEnd({ end, par, place, locale, t, ways: [quiet, main], onRetry, onLeave }: PyramidEndProps) {
   return (
     <Dialog ariaLabelledBy="pyramid-end-title" className="alertDialog pyrEnd" place={place} onEscape={onLeave}>
-      <h2 id="pyramid-end-title">{t("clearedTitle")}</h2>
-      <div className="pyrPar">
-        <span>
-          <b>{end.parks}</b>
-          {t("yourParks")}
-        </span>
-        <span>
-          <b>{par}</b>
-          {t("par")}
-        </span>
-      </div>
-      <p className="pyrVerdict">{parWords(end.over, t)}</p>
-      <p>{endLine(end, t)}</p>
-      {end.player === "oneself" ? null : <Outcome end={end} locale={locale} t={t} onRetry={onRetry} />}
-      <div className="dialogActions">
-        <button type="button" className="textButton" onClick={quiet.onPress}>
-          {quiet.label}
-        </button>
-        <button type="button" className="primaryButton" onClick={main.onPress}>
-          {main.label}
-        </button>
+      <div className="dialogScroll">
+        <h2 id="pyramid-end-title">{t("clearedTitle")}</h2>
+        <div className="pyrPar">
+          <span>
+            <b>{end.parks}</b>
+            {t("yourParks")}
+          </span>
+          <span>
+            <b>{par}</b>
+            {t("par")}
+          </span>
+        </div>
+        <p className="pyrVerdict">{parWords(end.over, t)}</p>
+        <p>{endLine(end, t)}</p>
+        {end.player === "oneself" ? null : <Outcome end={end} locale={locale} t={t} onRetry={onRetry} />}
+        <div className="dialogActions">
+          <button type="button" className="textButton" onClick={quiet.onPress}>
+            {quiet.label}
+          </button>
+          <button type="button" className="primaryButton" onClick={main.onPress}>
+            {main.label}
+          </button>
+        </div>
       </div>
     </Dialog>
   );
