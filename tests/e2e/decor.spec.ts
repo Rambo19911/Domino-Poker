@@ -8,7 +8,7 @@ import { weeklyTasks } from "../../apps/web/test/boss/weeklyTasks";
 import { bot, free, human, listFrame, summary } from "../../apps/web/test/classic/rooms/frames";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
-import { at, expectBehind, expectInside, isOver, LAPTOP, linesIn, objectOf, OWNERS, PHONE, playServer, readBadly, seenIn, SMALL, takeAway, type Size, type Visitor } from "./decor-parts";
+import { at, expectBehind, expectInside, isOver, LAPTOP, linesIn, objectOf, openFrom, OWNERS, PHONE, playServer, readBadly, seenIn, SMALL, takeAway, type Size, type Visitor } from "./decor-parts";
 import { readings } from "./readable";
 import { samePicture } from "./same-picture";
 
@@ -215,8 +215,7 @@ test.describe("the Daily Pyramid", () => {
   /** The layer once the server has said who is the best of the day; `null`: it has not said yet. */
   async function open(page: Page, visitor: Visitor, best: number | null, run: PyramidDay["run"] = null): Promise<void> {
     await playServer(page, visitor, () => [], best === null ? {} : { "/daily/pyramid": dayWith(best, run) });
-    await page.goto("/");
-    await page.locator(visitor.size === PHONE ? ".lobbyPlate[data-pyramid-branch]" : ".pyrBranchWheel").click();
+    await openFrom(page, visitor.size === PHONE ? ".lobbyPlate[data-pyramid-branch]" : ".pyrBranchWheel", SCREEN);
     if (best !== null) await expect(page.locator(best === 0 ? ".pyrEmpty" : ".pyrList li")).toHaveCount(Math.max(1, best));
   }
 
@@ -374,8 +373,7 @@ test.describe("the tasks of the day and the week", () => {
   /** The window with both lists; `null`: the server has not said yet what there is to do today. */
   async function open(page: Page, visitor: Visitor, tasks: DailyTasksView | null = today(false)): Promise<void> {
     await playServer(page, visitor, () => [], { "/weekly/tasks": weeklyTasks({ mp_finish_20: { progress: 1 } }), ...(tasks === null ? {} : { "/daily/tasks": tasks }) });
-    await page.goto("/");
-    await page.locator(".lobbyDailyButton").click();
+    await openFrom(page, ".lobbyDailyButton", SCREEN);
     // The window has come in: before that its words are not there to be read.
     await expect(page.locator(".modalBackdrop")).toHaveCSS("opacity", "1");
     if (tasks !== null && visitor.size !== PHONE) await expect(page.locator(".dailyCard")).toHaveCount(7);

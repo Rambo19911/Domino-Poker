@@ -48,6 +48,15 @@ export async function playServer(page: Page, { size, language = "en", guest = fa
   );
 }
 
+/** Opens a layer or a window from the lobby. A busy server shows the page a while before its buttons work, and a click in that time is lost: it is pressed until it opens. */
+export async function openFrom(page: Page, button: string, opened: string): Promise<void> {
+  await page.goto("/");
+  await expect(async () => {
+    if (!(await page.locator(opened).isVisible())) await page.locator(button).click({ timeout: 1_000 });
+    await expect(page.locator(opened)).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 25_000 });
+}
+
 export const at = (place: PlaceName): string => `.decor[data-place="${place}"]`;
 
 export const objectOf = (page: Page, place: PlaceName): Locator => page.locator(`${at(place)} > [data-kind="object"]`);
