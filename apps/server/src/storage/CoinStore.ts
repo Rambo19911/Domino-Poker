@@ -109,6 +109,31 @@ export type ApplyLedgerResult =
   | { readonly ok: true; readonly applied: boolean; readonly balance: number }
   | { readonly ok: false; readonly reason: "insufficient" };
 
+/** One of several debits of one account that are made together. */
+export type LedgerPart = Omit<LedgerEntryInput, "userId" | "minBalance">;
+
+/** What came of them. After a refusal the account has all its coins and none of the rows. */
+export type ApplyLedgersResult =
+  | { readonly ok: true; readonly balance: number }
+  /** `changed`: one of the rows was there already, so what the caller knew of the ledger is old. */
+  | { readonly ok: false; readonly reason: "changed" | "insufficient" };
+
+/**
+ * The one answer to debits written one after another in a transaction, which is taken back unless it
+ * is `ok`. A row that was there counts before missing coins: who asks twice at once with coins for
+ * one is told that it is bought, not that it is too dear.
+ */
+export function allOrNone(results: readonly ApplyLedgerResult[]): ApplyLedgersResult {
+  const last = results.at(-1);
+  if (last === undefined) {
+    throw new Error("No rows to write to the ledger.");
+  }
+  if (results.some((result) => result.ok && !result.applied)) {
+    return { ok: false, reason: "changed" };
+  }
+  return last.ok && results.every(({ ok }) => ok) ? { ok: true, balance: last.balance } : { ok: false, reason: "insufficient" };
+}
+
 /** What coins can be spent on again and again. The one list: the table takes any kind. */
 export type SpendKind = "gift" | "boss_ticket";
 
@@ -208,6 +233,13 @@ export interface CoinStore {
   applyLedger(entry: LedgerEntryInput): Promise<ApplyLedgerResult>;
 
   /**
+   * Writes several debits of one account in one transaction: all of them, or none. Unlike with
+   * `applyLedger`, a row that is there already refuses the whole: the prices were worked out
+   * without it.
+   */
+  applyLedgers(userId: string, entries: readonly LedgerPart[]): Promise<ApplyLedgersResult>;
+
+  /**
    * Takes the price of a spend and writes down what it was for, in one transaction: both or
    * neither. Asked again with the same uuid it takes nothing, also at the same moment.
    */
@@ -237,6 +269,7 @@ export function isCoinStore(value: unknown): value is CoinStore {
     value !== null &&
     typeof (value as CoinStore).getBalance === "function" &&
     typeof (value as CoinStore).applyLedger === "function" &&
+    typeof (value as CoinStore).applyLedgers === "function" &&
     typeof (value as CoinStore).spend === "function" &&
     typeof (value as CoinStore).sumLedgerSince === "function" &&
     typeof (value as CoinStore).listLedgerRefs === "function" &&

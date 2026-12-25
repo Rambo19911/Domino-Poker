@@ -1,11 +1,12 @@
 import {
+  SEASON_SETS,
   STORE_CATALOG,
   SUPPORT_HUMAN_ITEM_ID,
   THEME_PRICE,
   type SeasonId,
   type StoreItem
 } from "@domino-poker/shared";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { UserRecord } from "../../src/auth/AuthStore.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
@@ -194,6 +195,138 @@ describe("StoreService", () => {
       ]);
       expect(await storage.getBalance("u1")).toBe(4900);
       expect(await store.listOwned("u1")).toEqual(["vault.1"]);
+    });
+  });
+
+  describe("the whole collection of a season", () => {
+    const [BACK, FRAME, EMBLEM, BANNER] = SEASON_SETS.winter as [string, string, string, string];
+    const PRICE: Readonly<Record<string, number>> = { [BACK]: 250_000, [FRAME]: 300_000, [EMBLEM]: 250_000, [BANNER]: 150_000 };
+    const RICH = 2_000_000;
+    let told: string[];
+
+    beforeEach(async () => {
+      await wallet.grantSignupBonus("u1"); // 5000
+      await wallet.adminAdjust("u1", "topup", RICH - 5_000);
+      told = [];
+      store = new StoreService(wallet, { isSeasonOpen: (season, now) => season === "winter" && now < 6000, onPurchase: (userId) => told.push(userId) });
+    });
+
+    /** What was paid for each good, from the ledger. */
+    const paid = async (): Promise<Record<string, number>> =>
+      Object.fromEntries((await storage.listLedgerRows("u1", "store_purchase")).map(({ ref, delta }) => [ref, -delta]));
+    const balance = () => storage.getBalance("u1");
+    const buyAll = (price = 855_000) => store.purchaseSet("u1", "winter", price, NOW);
+    const buyOne = (id: string) => store.purchase("u1", id, NOW);
+
+    it("costs who has none of it a tenth less, written down good by good, and is told of once", async () => {
+      expect(await buyAll()).toEqual({ ok: true, alreadyOwned: false, balance: RICH - 855_000 });
+      expect(await paid()).toEqual({ [BACK]: 225_000, [FRAME]: 270_000, [EMBLEM]: 225_000, [BANNER]: 135_000 });
+      expect(await balance()).toBe(RICH - 855_000);
+      expect([...(await store.listOwned("u1"))].sort()).toEqual([...SEASON_SETS.winter].sort());
+      expect(told).toEqual(["u1"]);
+    });
+
+    it("costs who has one good the full price of the other three", async () => {
+      await buyOne(FRAME);
+      expect(await buyAll(650_000)).toEqual({ ok: true, alreadyOwned: false, balance: RICH - 950_000 });
+      expect(await paid()).toEqual(PRICE);
+    });
+
+    it.each([950_000, 854_999, 855_001, 0, -855_000])("is not sold for %i, a price that is not its own", async (price) => {
+      expect(await buyAll(price)).toEqual({ ok: false, reason: "changed" });
+      expect([await balance(), await paid(), told]).toEqual([RICH, {}, []]);
+    });
+
+    it("is not sold at a tenth less once one good of it is owned", async () => {
+      await buyOne(BACK);
+      expect(await buyAll()).toEqual({ ok: false, reason: "changed" });
+      expect([await balance(), await paid()]).toEqual([RICH - 250_000, { [BACK]: 250_000 }]);
+    });
+
+    it("is sold only in its season, by the given time", async () => {
+      expect(await store.purchaseSet("u1", "winter", 855_000, 6000)).toEqual({ ok: false, reason: "off_season", season: "winter" });
+      expect(await store.purchaseSet("u1", "summer", 855_000, NOW)).toEqual({ ok: false, reason: "off_season", season: "summer" });
+      expect([await balance(), await paid()]).toEqual([RICH, {}]);
+    });
+
+    it("says what the player has when the coins do not cover it, and takes none", async () => {
+      await wallet.adminAdjust("u1", "poor", 854_999 - RICH);
+      expect(await buyAll()).toEqual({ ok: false, reason: "insufficient", balance: 854_999 });
+      expect([await paid(), told]).toEqual([{}, []]);
+    });
+
+    it("takes nothing from who has all of it, in any season and whatever price was sent", async () => {
+      for (const id of SEASON_SETS.winter) await buyOne(id);
+      told = [];
+      const owned = { ok: true, alreadyOwned: true, balance: RICH - 950_000 };
+      expect(await buyAll(0)).toEqual(owned);
+      expect(await store.purchaseSet("u1", "winter", 855_000, 6000)).toEqual(owned);
+      expect([await paid(), told]).toEqual([PRICE, []]);
+    });
+
+    it("the same request again, its first answer lost, takes nothing more and says it is owned", async () => {
+      await buyAll();
+      expect(await buyAll()).toEqual({ ok: true, alreadyOwned: true, balance: RICH - 855_000 });
+      expect([await balance(), told]).toEqual([RICH - 855_000, ["u1"]]);
+    });
+
+    describe("when something else is bought after the look at what is owned and before the coins are taken", () => {
+      /** Runs `rival` at the one moment when what the purchase knows can grow old. */
+      function meanwhile(rival: () => Promise<unknown>): void {
+        const look = wallet.listOwnedItems.bind(wallet);
+        vi.spyOn(wallet, "listOwnedItems").mockImplementationOnce(async (userId) => {
+          const owned = await look(userId);
+          await rival();
+          return owned;
+        });
+      }
+
+      it("the same collection: paid once, and both hear that it is owned", async () => {
+        meanwhile(async () => expect(await buyAll()).toMatchObject({ ok: true, alreadyOwned: false }));
+        expect(await buyAll()).toEqual({ ok: true, alreadyOwned: true, balance: RICH - 855_000 });
+        expect([await balance(), told]).toEqual([RICH - 855_000, ["u1"]]);
+      });
+
+      it("the same collection with the last coins: the second does not hear that it is too dear", async () => {
+        await wallet.adminAdjust("u1", "poor", 855_000 - RICH);
+        meanwhile(buyAll);
+        expect(await buyAll()).toEqual({ ok: true, alreadyOwned: true, balance: 0 });
+      });
+
+      it.each([BACK, FRAME, EMBLEM, BANNER])("%s alone: it is paid in full, and the collection takes nothing", async (id) => {
+        meanwhile(() => buyOne(id));
+        expect(await buyAll()).toEqual({ ok: false, reason: "changed" });
+        expect([await balance(), await paid()]).toEqual([RICH - PRICE[id]!, { [id]: PRICE[id] }]);
+      });
+
+      it("another of the missing goods, for who has one: the rest takes nothing", async () => {
+        await buyOne(FRAME);
+        meanwhile(() => buyOne(BANNER));
+        expect(await buyAll(650_000)).toEqual({ ok: false, reason: "changed" });
+        expect(await paid()).toEqual({ [FRAME]: 300_000, [BANNER]: 150_000 });
+      });
+
+      it("the collection, before one of its goods: that one is owned and takes nothing", async () => {
+        meanwhile(buyAll);
+        expect(await buyOne(FRAME)).toEqual({ ok: true, alreadyOwned: true, balance: RICH - 855_000 });
+        expect(await balance()).toBe(RICH - 855_000);
+      });
+
+      it("something of no collection, for the coins that were needed: nothing of it is taken", async () => {
+        await wallet.adminAdjust("u1", "poor", 900_000 - RICH);
+        meanwhile(() => buyOne("theme.bubbles"));
+        expect(await buyAll()).toEqual({ ok: false, reason: "insufficient", balance: 900_000 - THEME_PRICE });
+        expect(await paid()).toEqual({});
+      });
+    });
+
+    it("a crash after the coins were taken and before the answer leaves the four goods, and asking again is free", async () => {
+      vi.spyOn(wallet, "purchaseItems").mockImplementationOnce(async (userId, goods) => {
+        await WalletService.prototype.purchaseItems.call(wallet, userId, goods);
+        throw new Error("The connection is gone.");
+      });
+      await expect(buyAll()).rejects.toThrow("The connection is gone.");
+      expect(await buyAll()).toEqual({ ok: true, alreadyOwned: true, balance: RICH - 855_000 });
     });
   });
 });

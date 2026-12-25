@@ -62,7 +62,7 @@ import {
 } from "../admin/AdminStore.js";
 import { rulePurchase, type BossTicket, type BossTicketChange, type OpenBossTicket } from "../sp/bossTicket.js";
 import { BOSS_TICKET_COLUMNS, changingColumns, countByTier, rowToBossTicket, type BossTicketPurchase, type BossTicketRow, type BossTicketStore, type BuyBossTicketResult } from "./BossTicketStore.js";
-import { assertDebited, listLedgerRowsSql, repeatedSpend, spendEntry, toLedgerRowView, type ApplyLedgerResult, type CoinStore, type LedgerEntryInput, type LedgerReason, type LedgerRow, type LedgerRowView, type SpendInput, type SpendRecord, type SpendResult, type SpendRow, type StoredLedgerRow } from "./CoinStore.js";
+import { allOrNone, assertDebited, listLedgerRowsSql, repeatedSpend, spendEntry, toLedgerRowView, type ApplyLedgerResult, type ApplyLedgersResult, type CoinStore, type LedgerEntryInput, type LedgerPart, type LedgerReason, type LedgerRow, type LedgerRowView, type SpendInput, type SpendRecord, type SpendResult, type SpendRow, type StoredLedgerRow } from "./CoinStore.js";
 import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
 import { countFinishedGamesSql, playedDaysSql, rowToPlayedDay, type FinishedGamesStore } from "./finishedGames.js";
 import type { LoadoutStore } from "./LoadoutStore.js";
@@ -882,6 +882,10 @@ export class SqliteStorage
 
   async applyLedger(entry: LedgerEntryInput): Promise<ApplyLedgerResult> {
     return this.inTransaction(() => this.applyLedgerRow(entry), (result) => result.ok);
+  }
+
+  async applyLedgers(userId: string, entries: readonly LedgerPart[]): Promise<ApplyLedgersResult> {
+    return this.inTransaction(() => allOrNone(entries.map((entry) => this.applyLedgerRow({ ...entry, userId }))), (result) => result.ok);
   }
 
   async spend(input: SpendInput): Promise<SpendResult> {

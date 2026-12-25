@@ -6,7 +6,7 @@ import { parsePublicKey, type ChatMessage } from "@domino-poker/shared";
 import type { AdminStore } from "../../src/admin/AdminStore.js";
 import type { AuthStore, UserRecord } from "../../src/auth/AuthStore.js";
 import { FASTEST_BOSS_GAME_MS, finishBossTicket, startBossTicket } from "../../src/sp/bossTicket.js";
-import type { CoinStore, SpendInput } from "../../src/storage/CoinStore.js";
+import { isCoinStore, type CoinStore, type LedgerPart, type SpendInput } from "../../src/storage/CoinStore.js";
 import type { BossTicketPurchase, BossTicketStore } from "../../src/storage/BossTicketStore.js";
 import type { EntryHoldStore } from "../../src/storage/EntryHoldStore.js";
 import { isFinishedGamesStore, type FinishedGamesStore } from "../../src/storage/finishedGames.js";
@@ -1346,6 +1346,91 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         });
         expect(overdraw).toEqual({ ok: false, reason: "insufficient" });
         expect(await storage.getBalance("user-1")).toBe(250);
+      });
+    });
+
+    describe("several rows of the ledger at once (all of them or none)", () => {
+      const row = (ref: string, price: number, over: Partial<LedgerPart> = {}): LedgerPart => ({ id: `row-${ref}`, delta: -price, reason: "store_purchase", ref, now: 200, ...over });
+      const FOUR = [row("back", 225), row("frame", 270), row("emblem", 225), row("banner", 135)];
+      const rows = () => query("SELECT id, user_id, delta, reason, ref FROM coin_ledger WHERE reason <> 'signup' ORDER BY id");
+      const start = (balance: number, userId = "user-1") => storage.applyLedger({ id: `start-${userId}`, userId, delta: balance, reason: "signup", ref: userId, now: 100 });
+
+      beforeEach(async () => {
+        expect(await storage.createUser(makeUser())).toBe("created");
+      });
+
+      it("writes every row and takes the sum, down to the last coin", async () => {
+        await start(855);
+        expect(await storage.applyLedgers("user-1", FOUR)).toEqual({ ok: true, balance: 0 });
+        expect(await storage.getBalance("user-1")).toBe(0);
+        expect(await rows()).toEqual(
+          [["back", -225], ["banner", -135], ["emblem", -225], ["frame", -270]].map(([ref, delta]) => ({ id: `row-${ref}`, user_id: "user-1", delta, reason: "store_purchase", ref }))
+        );
+        expect(await storage.listLedgerRows("user-1", "store_purchase")).toContainEqual({ ref: "frame", delta: -270, createdAt: 200 });
+      });
+
+      it.each([854, 720, 0])("with %i coins, too few for all four, takes nothing and writes nothing", async (balance) => {
+        if (balance > 0) await start(balance);
+        expect(await storage.applyLedgers("user-1", FOUR)).toEqual({ ok: false, reason: "insufficient" });
+        expect([await storage.getBalance("user-1"), await rows()]).toEqual([balance, []]);
+      });
+
+      it("a dear row that is not covered takes the cheap ones after it along", async () => {
+        await start(300);
+        expect(await storage.applyLedgers("user-1", [row("dear", 400), row("cheap", 100)])).toEqual({ ok: false, reason: "insufficient" });
+        expect([await storage.getBalance("user-1"), await rows()]).toEqual([300, []]);
+      });
+
+      it.each(["back", "emblem", "banner"])("with the row of the %s there already it says so and takes nothing, whatever the balance", async (ref) => {
+        await start(1_000);
+        await storage.applyLedger({ ...row(ref, 250), id: "alone", userId: "user-1" });
+        const before = await rows();
+        // 750 is not enough for the four: that they are no longer the four counts first.
+        expect(await storage.applyLedgers("user-1", FOUR)).toEqual({ ok: false, reason: "changed" });
+        await storage.applyLedger({ id: "more", userId: "user-1", delta: 9_250, reason: "signup", ref: "more", now: 100 });
+        expect(await storage.applyLedgers("user-1", FOUR)).toEqual({ ok: false, reason: "changed" });
+        expect([await storage.getBalance("user-1"), await rows()]).toEqual([10_000, before]);
+      });
+
+      it("asked again it takes nothing more", async () => {
+        await start(2_000);
+        await storage.applyLedgers("user-1", FOUR);
+        expect(await storage.applyLedgers("user-1", FOUR.map((part) => ({ ...part, id: `${part.id}-again` })))).toEqual({ ok: false, reason: "changed" });
+        expect(await storage.getBalance("user-1")).toBe(1_145);
+        expect(await rows()).toHaveLength(4);
+      });
+
+      it("the same row twice in one call is refused, not paid once or twice", async () => {
+        await start(2_000);
+        expect(await storage.applyLedgers("user-1", [row("back", 225), row("back", 225, { id: "twin" })])).toEqual({ ok: false, reason: "changed" });
+        expect([await storage.getBalance("user-1"), await rows()]).toEqual([2_000, []]);
+      });
+
+      it("a last row that can not be written takes back the ones before it", async () => {
+        await start(2_000);
+        // Neither database takes a row without a ref: PostgreSQL throws, SQLite skips the row.
+        const broken = storage.applyLedgers("user-1", [...FOUR.slice(0, 3), row("banner", 135, { ref: undefined as never })]);
+        expect(await broken.catch(() => ({ ok: false }))).toMatchObject({ ok: false });
+        expect([await storage.getBalance("user-1"), await rows()]).toEqual([2_000, []]);
+        expect(await storage.applyLedgers("user-1", FOUR)).toEqual({ ok: true, balance: 1_145 });
+      });
+
+      it("a storage that can not do it is no wallet", () => {
+        expect(isCoinStore(storage)).toBe(true);
+        expect(isCoinStore(Object.assign(Object.create(storage) as object, { applyLedgers: undefined }))).toBe(false);
+      });
+
+      it("no rows at all is a mistake of the caller, not a purchase", async () => {
+        await expect(storage.applyLedgers("user-1", [])).rejects.toThrow("No rows");
+      });
+
+      it("one account's rows are nothing to another", async () => {
+        expect(await storage.createUser(makeUser({ id: "user-2", username: "Two", usernameNorm: "two" }))).toBe("created");
+        await start(1_000);
+        await start(1_000, "user-2");
+        await storage.applyLedgers("user-1", FOUR);
+        expect(await storage.applyLedgers("user-2", FOUR.map((part) => ({ ...part, id: `${part.id}-2` })))).toEqual({ ok: true, balance: 145 });
+        expect(await storage.getBalance("user-1")).toBe(145);
       });
     });
 

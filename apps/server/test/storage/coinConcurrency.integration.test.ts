@@ -1,9 +1,12 @@
+import { SEASON_SETS, STORE_CATALOG } from "@domino-poker/shared";
 import { Client } from "pg";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { UserRecord } from "../../src/auth/AuthStore.js";
 import { finishBossTicket, startBossTicket } from "../../src/sp/bossTicket.js";
+import { openPool } from "../../src/storage/pgPool.js";
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
+import { StoreService } from "../../src/store/StoreService.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
 
 /**
@@ -387,6 +390,96 @@ describeIfPostgres("Coin wallet concurrency (real PostgreSQL, multi-instance)", 
       expect(deleted).toEqual({ status: "fulfilled", value: "deleted" });
       expect((await admin.query("SELECT user_id FROM store_spends UNION ALL SELECT user_id FROM coin_ledger")).rowCount).toBe(0);
     }
+  });
+
+  describe("the whole collection of a season", () => {
+    const RICH = 2_000_000;
+    const FULL: Readonly<Record<string, number>> = Object.fromEntries(STORE_CATALOG.filter(({ season }) => season === "winter").map(({ id, price }) => [id, price]));
+    const [BACK, FRAME] = SEASON_SETS.winter as [string, string, string, string];
+
+    async function openStores(balance = RICH): Promise<[StoreService, StoreService]> {
+      const [a, b] = [await openInstance(), await openInstance()];
+      await seedUser(a, "u1"); // 5000
+      await walletFor(a).adminAdjust("u1", "topup", balance - 5_000);
+      return [storeOf(a), storeOf(b)];
+    }
+    const storeOf = (storage: PostgresStorage) => new StoreService(walletFor(storage), { isSeasonOpen: () => true });
+    const buyAll = (store: StoreService, price = 855_000) => store.purchaseSet("u1", "winter", price, NOW);
+    const balanceOf = async () => (await admin.query<{ balance: number }>("SELECT balance FROM coin_balances")).rows[0]!.balance;
+    const paid = async (): Promise<Record<string, number>> =>
+      Object.fromEntries((await admin.query<{ ref: string; delta: number }>("SELECT ref, delta FROM coin_ledger WHERE reason = 'store_purchase'")).rows.map(({ ref, delta }) => [ref, -delta]));
+    const sumOf = (prices: Readonly<Record<string, number>>) => Object.values(prices).reduce((sum, price) => sum + price, 0);
+
+    it("asked for many times at once, on two instances, takes 855,000 once, and everyone hears that it is owned", async () => {
+      // Just enough for one: who comes second must not hear that the coins are short.
+      const stores = await openStores(855_000);
+      const answers = await Promise.all(Array.from({ length: 12 }, (_unused, n) => buyAll(stores[n % 2]!)));
+
+      expect(answers.every((answer) => answer.ok && answer.balance === 0)).toBe(true);
+      expect(answers.filter((answer) => answer.ok && !answer.alreadyOwned)).toHaveLength(1);
+      expect([await balanceOf(), sumOf(await paid()), Object.keys(await paid()).length]).toEqual([0, 855_000, 4]);
+    });
+
+    it("at once with one of its goods: whoever is first is paid as its button said, and the other takes nothing", async () => {
+      const [a, b] = await openStores();
+      for (let round = 0; round < 24; round += 1) {
+        const id = SEASON_SETS.winter[round % 4]!;
+        const [all, one] = await Promise.all(round % 8 < 4 ? [buyAll(a), b.purchase("u1", id, NOW)] : [b.purchase("u1", id, NOW), buyAll(a)].reverse());
+
+        const now = await paid();
+        expect(await balanceOf()).toBe(RICH - sumOf(now));
+        if (all!.ok) {
+          expect(one).toMatchObject({ ok: true, alreadyOwned: true });
+          expect([sumOf(now), Object.keys(now).length]).toEqual([855_000, 4]);
+        } else {
+          expect(all).toEqual({ ok: false, reason: "changed" });
+          expect(one).toMatchObject({ ok: true, alreadyOwned: false });
+          expect(now).toEqual({ [id]: FULL[id] });
+        }
+        await admin.query("DELETE FROM coin_ledger WHERE reason = 'store_purchase'");
+        await admin.query("UPDATE coin_balances SET balance = $1", [RICH]);
+      }
+    });
+
+    it("waits for a good that is being bought, and then takes nothing", async () => {
+      const [store] = await openStores();
+      // Another server has taken the coins for the back and has not finished.
+      await admin.query("BEGIN");
+      await admin.query("UPDATE coin_balances SET balance = balance - 250000");
+      await admin.query("INSERT INTO coin_ledger (id, user_id, delta, reason, ref, created_at) VALUES ('rival', 'u1', -250000, 'store_purchase', $1, 1)", [BACK]);
+      const all = buyAll(store);
+      await vi.waitFor(async () => expect((await admin.query("SELECT 1 FROM pg_locks l JOIN pg_stat_activity a USING (pid) WHERE NOT l.granted AND a.query LIKE '%coin_balances%'")).rowCount).toBeGreaterThan(0), 5_000);
+      await admin.query("COMMIT");
+
+      expect(await all).toEqual({ ok: false, reason: "changed" });
+      expect([await balanceOf(), await paid()]).toEqual([RICH - 250_000, { [BACK]: 250_000 }]);
+    });
+
+    it("the rest of it at once with one of the rest never takes a price twice", async () => {
+      const [a, b] = await openStores();
+      await a.purchase("u1", FRAME, NOW);
+      const [rest, one] = await Promise.all([buyAll(a, 650_000), b.purchase("u1", BACK, NOW)]);
+      expect(one).toMatchObject({ ok: true });
+      expect(await paid()).toEqual(rest.ok ? FULL : { [FRAME]: 300_000, [BACK]: 250_000 });
+      expect(await balanceOf()).toBe(RICH - sumOf(await paid()));
+    });
+
+    it("a connection that dies at the third good leaves none of them and every coin", async () => {
+      await openStores();
+      const pool = openPool({ connectionString: withSearchPath(postgresUrl!, schemaName) });
+      // The server logs such an error and goes on (`uncaughtException` in index.ts); a test would end with it.
+      pool.on("connect", (client) => client.on("error", () => undefined));
+      const storage = await PostgresStorage.fromPool(pool);
+      instances.push(storage);
+      const store = storeOf(storage);
+      await admin.query(`CREATE FUNCTION die() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_terminate_backend(pg_backend_pid()); RETURN NEW; END $$`);
+      await admin.query(`CREATE TRIGGER die BEFORE INSERT ON coin_ledger FOR EACH ROW WHEN (NEW.ref = 'emblem.snowflake') EXECUTE FUNCTION die()`);
+      await expect(buyAll(store)).rejects.toThrow();
+      expect([await balanceOf(), await paid()]).toEqual([RICH, {}]);
+
+      await admin.query("DROP TRIGGER die ON coin_ledger");
+      expect(await buyAll(store)).toEqual({ ok: true, alreadyOwned: false, balance: RICH - 855_000 });
+    });
   });
 
   /**

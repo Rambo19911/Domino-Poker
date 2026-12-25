@@ -1,4 +1,4 @@
-import { getStoreItem, ownedWithGrants, STORE_CATALOG, type SeasonId, type StoreItem } from "@domino-poker/shared";
+import { getStoreItem, ownedWithGrants, seasonSet, STORE_CATALOG, type SeasonId, type SeasonSet, type StoreItem } from "@domino-poker/shared";
 
 import type { PatronStore } from "../storage/PatronStore.js";
 import { PURCHASE_REASON, type WalletService } from "../wallet/WalletService.js";
@@ -19,6 +19,11 @@ export type PurchaseResult =
   /** `requires`: id of the item the player must own first. */
   | { readonly ok: false; readonly reason: "locked"; readonly requires: string }
   | { readonly ok: false; readonly reason: "insufficient"; readonly balance: number };
+
+export type SetPurchaseResult =
+  | Extract<PurchaseResult, { readonly ok: true } | { readonly reason: "off_season" | "insufficient" }>
+  /** The price sent is not what the missing goods cost now. */
+  | { readonly ok: false; readonly reason: "changed" };
 
 export interface StoreServiceOptions {
   readonly catalog?: readonly StoreItem[];
@@ -58,7 +63,7 @@ export class StoreService {
     }
     const owned = ownedWithGrants(await this.wallet.listOwnedItems(userId));
     if (owned.includes(itemId)) {
-      return { ok: true, alreadyOwned: true, balance: await this.wallet.getBalance(userId) };
+      return this.ownedAlready(userId);
     }
     if (item.retired) {
       return { ok: false, reason: "retired" };
@@ -76,6 +81,45 @@ export class StoreService {
     }
     this.onPurchase(userId);
     return { ok: true, alreadyOwned: !result.applied, balance: result.balance };
+  }
+
+  /**
+   * Buys what the player still misses of a season's collection, for `price`: the one on the button.
+   * If the goods cost anything else now, nothing is taken. The look at what is owned needs no lock:
+   * whatever is bought after it adds a row that this purchase has to write itself, and the ledger
+   * then refuses the whole.
+   */
+  async purchaseSet(userId: string, season: SeasonId, price: number, now: number): Promise<SetPurchaseResult> {
+    const set = await this.setOf(userId, season);
+    if (set.missing.length === 0) {
+      return this.ownedAlready(userId);
+    }
+    if (!this.isSeasonOpen(season, now)) {
+      return { ok: false, reason: "off_season", season };
+    }
+    if (price !== set.price) {
+      return { ok: false, reason: "changed" };
+    }
+    const result = await this.wallet.purchaseItems(userId, set.missing);
+    if (result.ok) {
+      this.onPurchase(userId);
+      return { ok: true, alreadyOwned: false, balance: result.balance };
+    }
+    return result.reason === "changed" ? this.overtaken(userId, season) : { ok: false, reason: "insufficient", balance: await this.wallet.getBalance(userId) };
+  }
+
+  /** Another purchase was first. If it was this same one, sent twice, there is nothing left to buy. */
+  private async overtaken(userId: string, season: SeasonId): Promise<SetPurchaseResult> {
+    const { missing } = await this.setOf(userId, season);
+    return missing.length === 0 ? this.ownedAlready(userId) : { ok: false, reason: "changed" };
+  }
+
+  private async setOf(userId: string, season: SeasonId): Promise<SeasonSet> {
+    return seasonSet(season, await this.wallet.listOwnedItems(userId));
+  }
+
+  private async ownedAlready(userId: string): Promise<Extract<PurchaseResult, { readonly ok: true }>> {
+    return { ok: true, alreadyOwned: true, balance: await this.wallet.getBalance(userId) };
   }
 
   /** What the player bought (from the ledger) and the rewards they have earned; what else comes with an item, `ownedWithGrants` tells. */

@@ -142,6 +142,28 @@ describe("WalletService", () => {
     expect(await wallet.listOwnedItems("u1")).toEqual([]);
   });
 
+  it("purchaseItems takes the given price of each good, under the reason of its kind, and all are owned", async () => {
+    await wallet.adminAdjust("u1", "topup", 1000);
+    const goods = [
+      { item: { id: "back.a", kind: "tile_back" }, price: 90 },
+      { item: { id: "theme.a", kind: "theme" }, price: 300 }
+    ] as const;
+    expect(await wallet.purchaseItems("u1", goods)).toEqual({ ok: true, balance: 610 });
+    expect(await storage.listLedgerRows("u1", "store_purchase")).toEqual([{ ref: "back.a", delta: -90, createdAt: 5000 }]);
+    expect(await storage.listLedgerRows("u1", "theme_purchase")).toEqual([{ ref: "theme.a", delta: -300, createdAt: 5000 }]);
+    expect([...(await wallet.listOwnedItems("u1"))].sort()).toEqual(["back.a", "theme.a"]);
+  });
+
+  it("purchaseItems takes nothing when the coins do not cover all, or one good is owned already", async () => {
+    await wallet.adminAdjust("u1", "topup", 1000);
+    const goods = ["back.a", "back.b"].map((id) => ({ item: { id, kind: "tile_back" as const }, price: 501 }));
+    expect(await wallet.purchaseItems("u1", goods)).toEqual({ ok: false, reason: "insufficient" });
+    await wallet.purchaseItem("u1", "back.b", 1, "store_purchase");
+    expect(await wallet.purchaseItems("u1", goods)).toEqual({ ok: false, reason: "changed" });
+    expect(await storage.getBalance("u1")).toBe(999);
+    expect(await wallet.listOwnedItems("u1")).toEqual(["back.b"]);
+  });
+
   it("sums SP rewards within the last 24h for the daily cap", async () => {
     await wallet.grantSignupBonus("u1");
     await wallet.creditSpReward("u1", "game-A", 100);

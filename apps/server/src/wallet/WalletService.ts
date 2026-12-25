@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 
-import { BOSS_TICKETS, bossPoints, STARTING_COINS, type BossTicketTier, type StoreItemKind, type TreeRecord } from "@domino-poker/shared";
+import { BOSS_TICKETS, bossPoints, STARTING_COINS, type BossTicketTier, type StoreItem, type StoreItemKind, type TreeRecord } from "@domino-poker/shared";
 
 import type { BossTicketStore, BuyBossTicketResult } from "../storage/BossTicketStore.js";
-import type { CoinStore, LedgerEntryInput, Spend, SpendResult } from "../storage/CoinStore.js";
+import type { ApplyLedgersResult, CoinStore, LedgerEntryInput, Spend, SpendResult } from "../storage/CoinStore.js";
 import type { EntryHoldStore } from "../storage/EntryHoldStore.js";
 import type { SlotSpinRecord, SlotStore } from "../storage/SlotStore.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
@@ -37,6 +37,12 @@ type CreditReason = "cup_donation_refund" | "classic_refund" | "classic_payout" 
 
 const TREE_STEP_REF = "tree:step:";
 const TREE_FRUIT_REF = "tree:";
+
+/** A good and what is paid for it here, which is not always its price in the catalogue. */
+export interface PricedGood {
+  readonly item: Pick<StoreItem, "id" | "kind">;
+  readonly price: number;
+}
 
 /** Viena uzvarētāja daļa no mača bankas. */
 export interface PotShare {
@@ -436,6 +442,18 @@ export class WalletService {
       now: this.clock()
     });
     return result.ok ? { ok: true, applied: result.applied, balance: result.balance } : result;
+  }
+
+  /**
+   * Buys several goods at once, each written down with its own price: all of them, or none and no
+   * coins are taken. `changed`: one of them is owned already, so the prices may be old.
+   */
+  async purchaseItems(userId: string, goods: readonly PricedGood[]): Promise<ApplyLedgersResult> {
+    const now = this.clock();
+    return this.coins.applyLedgers(
+      userId,
+      goods.map(({ item, price }) => ({ id: this.createId(), delta: -price, reason: PURCHASE_REASON[item.kind], ref: item.id, now }))
+    );
   }
 
   /**

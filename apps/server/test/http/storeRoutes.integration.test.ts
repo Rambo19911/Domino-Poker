@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 
-import { isSeasonOpen, STORE_CATALOG, THEME_PRICE, type StoreItem } from "@domino-poker/shared";
+import { isSeasonOpen, SEASON_SETS, STORE_CATALOG, THEME_PRICE, type StoreItem } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AuthService } from "../../src/auth/AuthService.js";
@@ -172,6 +172,71 @@ describe("Store HTTP routes (integration)", () => {
     // What was bought in winter is worn in spring.
     const worn = await put("/store/loadout", { loadout: { back: "back.sapphire-frost" } }, token);
     expect([worn.status, await worn.json()]).toEqual([200, { loadout: { back: "back.sapphire-frost" }, public: { back: "back.sapphire-frost" }, saved: true }]);
+  });
+
+  describe("/store/buy-set", () => {
+    // The clock stands in July.
+    const SUMMER = { season: "summer", price: 855_000 };
+    async function registerRich(username: string): Promise<{ token: string; id: string }> {
+      const account = await registerUser(username); // 5000
+      await wallet.adminAdjust(account.id, "topup", 995_000);
+      return account;
+    }
+    const buySet = async (body: unknown, token?: string): Promise<[number, unknown]> => {
+      const res = await post("/store/buy-set", body, token);
+      return [res.status, await res.json()];
+    };
+
+    it("sells the whole collection for the price sent with it, once, however often it is asked for", async () => {
+      const { token, id } = await registerRich("Kate");
+      expect(await buySet(SUMMER, token)).toEqual([200, { owned: true, alreadyOwned: false, balance: 145_000 }]);
+      expect(await buySet(SUMMER, token)).toEqual([200, { owned: true, alreadyOwned: true, balance: 145_000 }]);
+      expect(await wallet.getBalance(id)).toBe(145_000);
+      const { owned } = (await (await get("/store/owned", token)).json()) as { owned: string[] };
+      expect([...owned].sort()).toEqual([...SEASON_SETS.summer].sort());
+      // The good is known as owned at once, so it can be worn.
+      expect((await put("/store/loadout", { loadout: { back: "back.golden-sunburst" } }, token)).status).toBe(200);
+    });
+
+    it("says 402 with the balance when the coins do not cover it", async () => {
+      const { token } = await registerUser("Liam");
+      expect(await buySet(SUMMER, token)).toEqual([402, { error: "insufficient_coins", balance: 5_000 }]);
+    });
+
+    it("says 409 for another season's collection, and when the price is no longer the one on the button", async () => {
+      const { token, id } = await registerRich("Mona");
+      expect(await buySet({ season: "winter", price: 855_000 }, token)).toEqual([409, { error: "off_season", season: "winter" }]);
+      expect((await post("/store/buy", { itemId: "banner.eclipse" }, token)).status).toBe(200);
+      expect(await buySet(SUMMER, token)).toEqual([409, { error: "changed" }]);
+      expect(await wallet.getBalance(id)).toBe(850_000);
+      expect(await buySet({ season: "summer", price: 800_000 }, token)).toEqual([200, { owned: true, alreadyOwned: false, balance: 50_000 }]);
+    });
+
+    it.each([
+      ["an unknown season", { season: "monsoon", price: 855_000 }],
+      ["a word every object knows", { season: "constructor", price: 855_000 }],
+      ["no season", { price: 855_000 }],
+      ["a price that is no whole number", { season: "summer", price: 855_000.5 }],
+      ["a price in words", { season: "summer", price: "855000" }],
+      ["no price", { season: "summer" }],
+      ["no object", null]
+    ])("refuses %s with 400 and takes nothing", async (_what, body) => {
+      const { token, id } = await registerRich("Nora");
+      expect(await buySet(body, token)).toEqual([400, { error: "invalid_input" }]);
+      expect(await wallet.getBalance(id)).toBe(1_000_000);
+    });
+
+    it("is not for a guest (401)", async () => {
+      expect(await buySet(SUMMER)).toEqual([401, { error: "unauthorized" }]);
+    });
+
+    it("counts as one purchase of the 200 an hour", async () => {
+      const { token } = await registerUser("Omar");
+      for (let sent = 1; sent < 200; sent++) await post("/store/buy", { itemId: "vault.1" }, token);
+      expect((await buySet(SUMMER, token))[0]).toBe(402);
+      expect(await buySet(SUMMER, token)).toEqual([429, { error: "rate_limited" }]);
+      expect((await post("/store/buy", { itemId: "vault.1" }, token)).status).toBe(429);
+    });
   });
 
   it("shows a bought engraving in the player's look at once, and the next level in its place", async () => {
