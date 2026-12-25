@@ -170,21 +170,24 @@ function SunRays({ width, from, to, count, inner, arcs }: Rays & { readonly widt
   );
 }
 
+/** The metal of a screen's lines: that of its corners (window-frame.css). */
+const METAL = "var(--frame-line, var(--coin))";
+
 /** A dividing line that thins out at both ends, with a tile in its middle. */
 function Line({ width }: { readonly width: number }) {
-  const gold = useId();
+  const metal = useId();
   const middle = width / 2;
   return (
     <svg viewBox={`0 0 ${width} 24`} fill="none">
-      <linearGradient id={gold} gradientUnits="userSpaceOnUse" x1="0" x2={width} y1="0" y2="0">
-        <stop stopColor="var(--coin)" stopOpacity="0" />
-        <stop offset="0.5" stopColor="var(--coin)" />
-        <stop offset="1" stopColor="var(--coin)" stopOpacity="0" />
+      <linearGradient id={metal} gradientUnits="userSpaceOnUse" x1="0" x2={width} y1="0" y2="0">
+        <stop stopColor={METAL} stopOpacity="0" />
+        <stop offset="0.5" stopColor={METAL} />
+        <stop offset="1" stopColor={METAL} stopOpacity="0" />
       </linearGradient>
-      <path d={`M0 12H${middle - 34}M${middle + 34} 12H${width}`} stroke={`url(#${gold})`} strokeWidth="1.4" />
-      <path d={`M${middle * 0.4} 16H${middle - 40}M${middle + 40} 16H${width - middle * 0.4}`} stroke={`url(#${gold})`} strokeOpacity="0.5" />
-      <rect x={middle - 26} y="5" width="52" height="14" rx="3" stroke="var(--coin)" />
-      <path d={`M${middle} 5v14`} stroke="var(--coin)" />
+      <path d={`M0 12H${middle - 34}M${middle + 34} 12H${width}`} stroke={`url(#${metal})`} strokeWidth="1.4" />
+      <path d={`M${middle * 0.4} 16H${middle - 40}M${middle + 40} 16H${width - middle * 0.4}`} stroke={`url(#${metal})`} strokeOpacity="0.5" />
+      <rect x={middle - 26} y="5" width="52" height="14" rx="3" stroke={METAL} />
+      <path d={`M${middle} 5v14`} stroke={METAL} />
       <g fill="var(--primary)">
         <circle cx={middle - 13} cy="12" r="2" />
         <circle cx={middle + 8} cy="9" r="1.6" />
@@ -204,10 +207,10 @@ function Arch({ width, height }: { readonly width: number; readonly height: numb
   };
   return (
     <svg className="decorArch" viewBox={`0 0 ${width} ${height}`} fill="none">
-      <path d={line(2)} stroke="var(--coin)" strokeWidth="2" />
+      <path d={line(2)} stroke={METAL} strokeWidth="2" />
       <path d={line(12)} stroke="var(--primary)" strokeOpacity="0.45" />
-      <path d={line(22)} stroke="var(--coin)" strokeOpacity="0.6" />
-      <path className="decorKeystone" d={`M${middle - 16} 2L${middle} 0L${middle + 16} 2L${middle + 10} 30H${middle - 10}Z`} stroke="var(--coin)" />
+      <path d={line(22)} stroke={METAL} strokeOpacity="0.6" />
+      <path className="decorKeystone" d={`M${middle - 16} 2L${middle} 0L${middle + 16} 2L${middle + 10} 30H${middle - 10}Z`} stroke={METAL} />
       <circle cx={middle} cy="15" r="4" fill="var(--primary)" />
     </svg>
   );

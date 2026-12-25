@@ -40,7 +40,7 @@ export function PyramidPanel({ content, place, t, ...figures }: Omit<FiguresProp
 }) {
   const [title, about] = titleOf(content, t);
   return (
-    <aside className="classicPanel" style={{ left: place.x, top: place.y, width: place.w }} aria-label={title}>
+    <aside className="classicPanel" data-frame="corners" style={{ left: place.x, top: place.y, width: place.w }} aria-label={title}>
       <header>
         <b>{title}</b>
         <span>{about}</span>

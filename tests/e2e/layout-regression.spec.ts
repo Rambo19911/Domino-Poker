@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { PUBLIC_PAGES } from "../../apps/web/lib/publicPages";
 import { PUBLIC_ROUTES } from "../../apps/web/lib/site";
 import { CUP_RUN, mockCup, STATES } from "./cup-mocks";
+import { isOver, LAPTOP, linesIn, OWNERS, playServer, SMALL } from "./decor-parts";
 import { overlapsOf } from "./lobby-parts";
 
 type ViewportCase = {
@@ -65,6 +66,67 @@ test.describe("layout regression", () => {
     });
   }
 });
+
+// window-frame.css draws them over a panel that stays on the screen, larger with the window.
+test.describe("the corners of a panel take no room, and lie on nothing that is in it", () => {
+  for (const size of [OWNERS, LAPTOP, SMALL]) {
+    const window = `${size.width}x${size.height}`;
+
+    test(`the single-player panel at ${window}`, async ({ page }) => {
+      await playServer(page, { size, guest: true, language: "be" }, () => []);
+      await prepareLayoutPage(page);
+      await clickVisiblePlayButton(page, "desktop");
+      await expect(page.locator(".bidDialog")).toBeVisible();
+      expect(await cornersOf(page, ".infoPanel")).toEqual({ drawn: 2, under: [], moved: [] });
+    });
+
+    // The last column is the chat's: it has one corner, and the longest words over it are French and Finnish. A list that
+    // may come down to its corners has none.
+    for (const [rooms, drawn] of [[0, 5], [3, 5], [4, 3]] as const)
+      test(`the multiplayer lobby's columns with ${rooms} open rooms at ${window}`, async ({ page }) => {
+        const now = Date.now();
+        const open = Array.from({ length: rooms }, (_, index) => ({ id: `room-${index}`, code: "ABC234", visibility: "public", isPrivate: false, status: "WAITING", seatsFilled: 1, seatsTotal: 4, hostDisplayId: `Player ${index}`, createdAt: now, expiresAt: now + 3_000_000, numberOfRounds: 7, entryFee: 0 }));
+        await page.addInitScript(() => sessionStorage.setItem("domino-poker-screen", "mp-lobby"));
+        for (const language of ["fr", "fi"]) {
+          await playServer(page, { size, language }, (type) => (type === "HELLO" ? [{ type: "LOBBY_STATE", rooms: open, onlineCount: 3 }] : []));
+          await page.goto("/");
+          await expect(page.locator(".mpColumnHead .mpChip")).toHaveText([`${rooms}`, "0", /3/]);
+          expect(await cornersOf(page, ".mpColumn"), language).toEqual({ drawn, under: [], moved: [] });
+        }
+      });
+  }
+});
+
+/** How many corners some panels have, what in the panels lies under one, and what stands elsewhere once they are gone. */
+async function cornersOf(page: Page, panels: string): Promise<{ readonly drawn: number; readonly under: readonly string[]; readonly moved: readonly string[] }> {
+  const corners = await page.locator(panels).evaluateAll((all) => {
+    // How far in from the edge a corner is drawn, and how far along it, as parts of its size: a step, and the ends of its lines.
+    const ink = [[0.38, 0.38], [0.5, 0.17], [0.17, 0.5], [0.56, 0.1], [0.1, 0.56]] as const;
+    return all.flatMap((panel) => {
+      const lines = getComputedStyle(panel, "::before");
+      if (lines.content === "none") return [];
+      const { left, right, top, bottom, width } = panel.getBoundingClientRect();
+      // The size may be a part of the window's width: something of that size says how much it is.
+      const ruler = panel.appendChild(document.createElement("i"));
+      ruler.style.cssText = "position: absolute; width: var(--frame-size)";
+      const size = (Number.parseFloat(getComputedStyle(ruler).width) * width) / (panel as HTMLElement).offsetWidth;
+      ruler.remove();
+      return ["tl", "tr", "bl", "br"]
+        .filter((at) => lines.getPropertyValue(`--frame-${at}`) !== "none")
+        .map((at) => ink.map(([along, down]) => ({ x: at.endsWith("l") ? left : right - along * size, y: at.startsWith("t") ? top : bottom - down * size, width: along * size, height: down * size })));
+    });
+  });
+  const boxes = (parts: string) => page.locator(parts).evaluateAll((all) => all.map((part) => ({ ...(part.getBoundingClientRect().toJSON() as DOMRect), words: part.className })));
+  const inside = [...(await linesIn(page, panels)), ...(await boxes(`${panels} :is(button, input, .mpRoomRow)`))];
+  expect(inside.length).toBeGreaterThan(5);
+  const under = inside.filter((part) => corners.flat().some((corner) => isOver(part, corner))).map(({ words }) => words);
+
+  const withThem = await boxes(`${panels}, ${panels} *`);
+  await page.locator(panels).evaluateAll((all) => all.forEach((panel) => panel.removeAttribute("data-frame")));
+  const without = await boxes(`${panels}, ${panels} *`);
+  const moved = withThem.filter((box, index) => JSON.stringify(box) !== JSON.stringify(without[index])).map(({ words }) => words);
+  return { drawn: corners.length, under, moved };
+}
 
 // The Dealer sign and a turn's clock stand under a seat's numbers, between its circle and its tiles.
 test.describe("the numbers beside an avatar", () => {

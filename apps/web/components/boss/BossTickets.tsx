@@ -102,7 +102,7 @@ function TicketList({ tickets, list, balance, audio, labels: t, locale, onPlay, 
       <Ladder points={list.kind === "guest" ? null : list.points} text={text} />
       <ul className="bossChallenges" aria-labelledby="boss-tickets-title" onKeyDown={firstPress}>
         {cards.map(({ tier, action }) => (
-          <li className="bossChallenge bossTicket" key={tier} data-tier={tier} data-status={action.kind === "play" ? "open" : undefined}>
+          <li className="bossChallenge bossTicket" data-frame="corners" key={tier} data-tier={tier} data-status={action.kind === "play" ? "open" : undefined}>
             <img src={artPath(`ticket.${tier}`)} alt="" width={384} height={384} draggable={false} />
             <div className="bossChallengeWords">
               <h4>{text(NAMES[tier])}</h4>
@@ -177,7 +177,7 @@ function noteOf(action: TicketAction, text: ShopTexts): string | null {
 function Ladder({ points, text }: { /** Null for a guest, who has none to count. */ readonly points: number | null; readonly text: ShopTexts }) {
   const next = nextBossTitle(points ?? 0);
   return (
-    <div className="bossPoints">
+    <div className="bossPoints" data-frame="corners">
       {points === null ? null : (
         <p className="bossPointsNow">
           <strong>{text("bossPointsYours", { count: points })}</strong>

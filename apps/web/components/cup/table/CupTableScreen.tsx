@@ -264,7 +264,7 @@ function ShownTable({
             stageOverlay={overlay}
             reactionSide="right"
             showsWinner
-            infoPanelBelow={phone ? undefined : <div className="cupTableChatDock">{chat}</div>}
+            infoPanelBelow={phone ? undefined : <div className="cupTableChatDock" data-frame="corners">{chat}</div>}
             emblem={CUP_EMBLEM}
             onSubmitBid={api.bid}
             onSubmitMove={api.move}

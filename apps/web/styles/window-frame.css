@@ -10,7 +10,7 @@
 
    Its colours are the screen's own (tokens.css), read where the window stands, so a new screen
    palette or `[data-theme]` needs nothing here:
-     --primary   the light and the dot in a corner
+     --primary   the light, the dot in a corner, and one line of a large corner
      --coin      the lines of a corner; `--frame-line` says another colour for a screen
 
    It is drawn over the window by two pseudo-elements and takes no room and no click. A framed
@@ -28,22 +28,82 @@
 :where(.glass[role="dialog"], [data-frame]) {
   --frame-size: 44px;
   --frame-lap: 2.4s;
-  /* `none` in the place of "": not drawn. */
+  /* `none` in the place of "": not drawn. The same for one corner alone. */
   --frame-lines: "";
   --frame-light: "";
-  /* One drawing, turned four ways. Nothing of it lies where a window is round, up to a radius of 18px at the
-     smallest size: a line there would be cut off. */
-  --frame-tl: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 130 130%22%3E%3Cg fill=%22none%22 stroke=%22%23000%22%3E%3Cpath d=%22M3 80V102M3 108v11M3 124v4M80 3H102M108 3h11M124 3h4%22 stroke-width=%222.6%22/%3E%3Cpath d=%22M12 72V46L46 12H72%22 stroke-opacity=%22.5%22 stroke-width=%222%22/%3E%3Cpath d=%22M20 64V48H48V20H64%22 stroke-opacity=%22.85%22 stroke-width=%222.2%22/%3E%3Cpath d=%22M35.6 28.6 42.6 35.6 35.6 42.6 28.6 35.6Z%22 stroke-width=%222.2%22/%3E%3Ccircle cx=%2235.6%22 cy=%2235.6%22 r=%222.8%22 fill=%22%23000%22 stroke=%22none%22/%3E%3C/g%3E%3C/svg%3E');
-  --frame-tr: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 130 130%22%3E%3Cg fill=%22none%22 stroke=%22%23000%22 transform=%22matrix(-1 0 0 1 130 0)%22%3E%3Cpath d=%22M3 80V102M3 108v11M3 124v4M80 3H102M108 3h11M124 3h4%22 stroke-width=%222.6%22/%3E%3Cpath d=%22M12 72V46L46 12H72%22 stroke-opacity=%22.5%22 stroke-width=%222%22/%3E%3Cpath d=%22M20 64V48H48V20H64%22 stroke-opacity=%22.85%22 stroke-width=%222.2%22/%3E%3Cpath d=%22M35.6 28.6 42.6 35.6 35.6 42.6 28.6 35.6Z%22 stroke-width=%222.2%22/%3E%3Ccircle cx=%2235.6%22 cy=%2235.6%22 r=%222.8%22 fill=%22%23000%22 stroke=%22none%22/%3E%3C/g%3E%3C/svg%3E');
-  --frame-bl: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 130 130%22%3E%3Cg fill=%22none%22 stroke=%22%23000%22 transform=%22matrix(1 0 0 -1 0 130)%22%3E%3Cpath d=%22M3 80V102M3 108v11M3 124v4M80 3H102M108 3h11M124 3h4%22 stroke-width=%222.6%22/%3E%3Cpath d=%22M12 72V46L46 12H72%22 stroke-opacity=%22.5%22 stroke-width=%222%22/%3E%3Cpath d=%22M20 64V48H48V20H64%22 stroke-opacity=%22.85%22 stroke-width=%222.2%22/%3E%3Cpath d=%22M35.6 28.6 42.6 35.6 35.6 42.6 28.6 35.6Z%22 stroke-width=%222.2%22/%3E%3Ccircle cx=%2235.6%22 cy=%2235.6%22 r=%222.8%22 fill=%22%23000%22 stroke=%22none%22/%3E%3C/g%3E%3C/svg%3E');
-  --frame-br: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 130 130%22%3E%3Cg fill=%22none%22 stroke=%22%23000%22 transform=%22matrix(-1 0 0 -1 130 130)%22%3E%3Cpath d=%22M3 80V102M3 108v11M3 124v4M80 3H102M108 3h11M124 3h4%22 stroke-width=%222.6%22/%3E%3Cpath d=%22M12 72V46L46 12H72%22 stroke-opacity=%22.5%22 stroke-width=%222%22/%3E%3Cpath d=%22M20 64V48H48V20H64%22 stroke-opacity=%22.85%22 stroke-width=%222.2%22/%3E%3Cpath d=%22M35.6 28.6 42.6 35.6 35.6 42.6 28.6 35.6Z%22 stroke-width=%222.2%22/%3E%3Ccircle cx=%2235.6%22 cy=%2235.6%22 r=%222.8%22 fill=%22%23000%22 stroke=%22none%22/%3E%3C/g%3E%3C/svg%3E');
+  --frame-tl: initial;
+  --frame-tr: initial;
+  --frame-bl: initial;
+  --frame-br: initial;
   position: relative;
 }
 
-/* A panel has less room round its words than a dialog. */
+/* What stays on the screen. How large its corners are, and which it has, is said here for all of it, so that no other
+   stylesheet has a number of its own.
+
+   A panel is read during play, and has little room round its words: small ones. The lines reach 0.38 of the size into it:
+   the small ones touch nothing that stands 13px from two edges. */
 :where([data-frame="corners"]) {
   --frame-size: 34px;
   --frame-light: none;
+}
+
+/* A head stands in the upper corners, or the first room of a list: the lower two alone. The last column of several, and a
+   chat, have the one that is free. */
+:where(.infoPanel, .classicPanel, .mpColumn, .cupCorners, .pyramidLayer .cupPanel, .classicRoomsCorners) {
+  --frame-tl: none;
+  --frame-tr: none;
+}
+
+:where(.mpColumn:last-child, .cupCorners + .cupCorners) {
+  --frame-bl: none;
+}
+
+:where(.classicChatDock, .cupTableChatDock) {
+  --frame-tl: none;
+  --frame-bl: none;
+  --frame-br: none;
+}
+
+/* Lists of rooms scroll, and a corner under a room is worse than none. The fourth room may come down to them, in a small window
+   the third. */
+:where(.mpColumn:has(.mpRoomRow:nth-child(4)), .classicRoomsList:has(.classicRoomRow:nth-child(4)) ~ .classicRoomsCorners) {
+  --frame-lines: none;
+}
+
+@media (max-width: 1100px), (max-height: 680px) {
+  :where(.mpColumn, .classicRoomsCorners) {
+    --frame-lines: none;
+  }
+}
+
+/* On a computer the rest has larger ones: a card, a column, and a layer that fills the screen, by the window's width up to
+   1600px; and what stands on a table, which is made smaller as a whole. */
+@media (min-width: 1200px) {
+  :where(.bossPoints, .bossTicket) {
+    --frame-size: min(47px, 3vw);
+  }
+
+  :where(.mpColumn:not(:last-child), .classicRoomsEmpty, .classicRoomsCorners) {
+    --frame-size: min(78px, 4.9vw);
+  }
+
+  :where(.classicMoment, .classicChatDock, .cupTableChatDock) {
+    --frame-size: 78px;
+  }
+}
+
+/* In a lower or a narrower window the words come down to the foot of these in some language. */
+@media (min-width: 1200px) and (min-height: 720px) {
+  :where(.cupCorners:not(.cupCorners + .cupCorners), .pyramidLayer .cupPanel) {
+    --frame-size: min(104px, 6.5vw);
+  }
+}
+
+@media (min-width: 1400px) and (min-height: 860px) {
+  :where(.mpColumn:last-child, .cupCorners + .cupCorners) {
+    --frame-size: min(78px, 4.9vw);
+  }
 }
 
 /* What is in these scrolls down to the window's edge, nearer to its side than in any other: larger corners would lie on it. */
@@ -80,7 +140,8 @@
   }
 }
 
-:where([data-frame="off"]) {
+/* Nor on a phone's table: its strip of points has 4px round the names. */
+:where([data-frame="off"], .classicPhone :is(.classicPanel, .classicMoment)) {
   --frame-lines: none;
   --frame-light: none;
 }
@@ -102,10 +163,18 @@
   pointer-events: none;
 }
 
-/* The corners: a mask over the colour of the lines. */
+/* The corners: a mask over the colour of the lines. There are two drawings, each turned four ways, and the size says which
+   one it is: the other has no size at all. Up to 60px it is of few and thick lines, none of them where a window is round, up
+   to a radius of 18px: it would be cut off there. Over that it is of fine ones, the outermost unbroken round the corner. */
+:where(.glass[role="dialog"], [data-frame])::before,
+:where([data-frame="corners"])::after {
+  --large: clamp(0px, (var(--frame-size) - 60px) * 100000, var(--frame-size));
+  --small: calc(var(--frame-size) - var(--large));
+}
+
 :where(.glass[role="dialog"], [data-frame])::before {
-  --dot: calc(var(--frame-size) * 0.274);
-  --dot-light: var(--primary) calc(var(--frame-size) * 0.022), transparent calc(var(--frame-size) * 0.026);
+  --dot: calc(var(--small) * 0.274);
+  --dot-light: var(--primary) calc(var(--small) * 0.022), transparent calc(var(--small) * 0.026);
   content: var(--frame-lines);
   background:
     radial-gradient(circle at var(--dot) var(--dot), var(--dot-light)),
@@ -114,10 +183,14 @@
     radial-gradient(circle at calc(100% - var(--dot)) calc(100% - var(--dot)), var(--dot-light)),
     var(--frame-line, var(--coin));
   mask:
-    var(--frame-tl) 0 0 / var(--frame-size) no-repeat,
-    var(--frame-tr) 100% 0 / var(--frame-size) no-repeat,
-    var(--frame-bl) 0 100% / var(--frame-size) no-repeat,
-    var(--frame-br) 100% 100% / var(--frame-size) no-repeat;
+    var(--frame-tl, url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 130 130%22%3E%3Cg fill=%22none%22 stroke=%22%23000%22%3E%3Cpath d=%22M3 80V102M3 108v11M3 124v4M80 3H102M108 3h11M124 3h4%22 stroke-width=%222.6%22/%3E%3Cpath d=%22M12 72V46L46 12H72%22 stroke-opacity=%22.5%22 stroke-width=%222%22/%3E%3Cpath d=%22M20 64V48H48V20H64%22 stroke-opacity=%22.85%22 stroke-width=%222.2%22/%3E%3Cpath d=%22M35.6 28.6 42.6 35.6 35.6 42.6 28.6 35.6Z%22 stroke-width=%222.2%22/%3E%3Ccircle cx=%2235.6%22 cy=%2235.6%22 r=%222.8%22 fill=%22%23000%22 stroke=%22none%22/%3E%3C/g%3E%3C/svg%3E')) 0 0 / var(--small) no-repeat,
+    var(--frame-tr, url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 130 130%22%3E%3Cg fill=%22none%22 stroke=%22%23000%22 transform=%22matrix(-1 0 0 1 130 0)%22%3E%3Cpath d=%22M3 80V102M3 108v11M3 124v4M80 3H102M108 3h11M124 3h4%22 stroke-width=%222.6%22/%3E%3Cpath d=%22M12 72V46L46 12H72%22 stroke-opacity=%22.5%22 stroke-width=%222%22/%3E%3Cpath d=%22M20 64V48H48V20H64%22 stroke-opacity=%22.85%22 stroke-width=%222.2%22/%3E%3Cpath d=%22M35.6 28.6 42.6 35.6 35.6 42.6 28.6 35.6Z%22 stroke-width=%222.2%22/%3E%3Ccircle cx=%2235.6%22 cy=%2235.6%22 r=%222.8%22 fill=%22%23000%22 stroke=%22none%22/%3E%3C/g%3E%3C/svg%3E')) 100% 0 / var(--small) no-repeat,
+    var(--frame-bl, url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 130 130%22%3E%3Cg fill=%22none%22 stroke=%22%23000%22 transform=%22matrix(1 0 0 -1 0 130)%22%3E%3Cpath d=%22M3 80V102M3 108v11M3 124v4M80 3H102M108 3h11M124 3h4%22 stroke-width=%222.6%22/%3E%3Cpath d=%22M12 72V46L46 12H72%22 stroke-opacity=%22.5%22 stroke-width=%222%22/%3E%3Cpath d=%22M20 64V48H48V20H64%22 stroke-opacity=%22.85%22 stroke-width=%222.2%22/%3E%3Cpath d=%22M35.6 28.6 42.6 35.6 35.6 42.6 28.6 35.6Z%22 stroke-width=%222.2%22/%3E%3Ccircle cx=%2235.6%22 cy=%2235.6%22 r=%222.8%22 fill=%22%23000%22 stroke=%22none%22/%3E%3C/g%3E%3C/svg%3E')) 0 100% / var(--small) no-repeat,
+    var(--frame-br, url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 130 130%22%3E%3Cg fill=%22none%22 stroke=%22%23000%22 transform=%22matrix(-1 0 0 -1 130 130)%22%3E%3Cpath d=%22M3 80V102M3 108v11M3 124v4M80 3H102M108 3h11M124 3h4%22 stroke-width=%222.6%22/%3E%3Cpath d=%22M12 72V46L46 12H72%22 stroke-opacity=%22.5%22 stroke-width=%222%22/%3E%3Cpath d=%22M20 64V48H48V20H64%22 stroke-opacity=%22.85%22 stroke-width=%222.2%22/%3E%3Cpath d=%22M35.6 28.6 42.6 35.6 35.6 42.6 28.6 35.6Z%22 stroke-width=%222.2%22/%3E%3Ccircle cx=%2235.6%22 cy=%2235.6%22 r=%222.8%22 fill=%22%23000%22 stroke=%22none%22/%3E%3C/g%3E%3C/svg%3E')) 100% 100% / var(--small) no-repeat,
+    var(--frame-tl, url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 130 130%22%3E%3Cg fill=%22none%22 stroke=%22%23000%22%3E%3Cpath d=%22M3 96V22L22 3H96%22 stroke-width=%221.6%22/%3E%3Cpath d=%22M17 54V37H37V17H54%22 stroke-opacity=%22.85%22/%3E%3Cpath d=%22M3 104V118M3 124v4M104 3H118M124 3h4%22 stroke-opacity=%22.6%22 stroke-width=%221.6%22/%3E%3Cpath d=%22M26 18.9 33.1 26 26 33.1 18.9 26Z%22/%3E%3C/g%3E%3C/svg%3E')) 0 0 / var(--large) no-repeat,
+    var(--frame-tr, url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 130 130%22%3E%3Cg fill=%22none%22 stroke=%22%23000%22 transform=%22matrix(-1 0 0 1 130 0)%22%3E%3Cpath d=%22M3 96V22L22 3H96%22 stroke-width=%221.6%22/%3E%3Cpath d=%22M17 54V37H37V17H54%22 stroke-opacity=%22.85%22/%3E%3Cpath d=%22M3 104V118M3 124v4M104 3H118M124 3h4%22 stroke-opacity=%22.6%22 stroke-width=%221.6%22/%3E%3Cpath d=%22M26 18.9 33.1 26 26 33.1 18.9 26Z%22/%3E%3C/g%3E%3C/svg%3E')) 100% 0 / var(--large) no-repeat,
+    var(--frame-bl, url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 130 130%22%3E%3Cg fill=%22none%22 stroke=%22%23000%22 transform=%22matrix(1 0 0 -1 0 130)%22%3E%3Cpath d=%22M3 96V22L22 3H96%22 stroke-width=%221.6%22/%3E%3Cpath d=%22M17 54V37H37V17H54%22 stroke-opacity=%22.85%22/%3E%3Cpath d=%22M3 104V118M3 124v4M104 3H118M124 3h4%22 stroke-opacity=%22.6%22 stroke-width=%221.6%22/%3E%3Cpath d=%22M26 18.9 33.1 26 26 33.1 18.9 26Z%22/%3E%3C/g%3E%3C/svg%3E')) 0 100% / var(--large) no-repeat,
+    var(--frame-br, url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 130 130%22%3E%3Cg fill=%22none%22 stroke=%22%23000%22 transform=%22matrix(-1 0 0 -1 130 130)%22%3E%3Cpath d=%22M3 96V22L22 3H96%22 stroke-width=%221.6%22/%3E%3Cpath d=%22M17 54V37H37V17H54%22 stroke-opacity=%22.85%22/%3E%3Cpath d=%22M3 104V118M3 124v4M104 3H118M124 3h4%22 stroke-opacity=%22.6%22 stroke-width=%221.6%22/%3E%3Cpath d=%22M26 18.9 33.1 26 26 33.1 18.9 26Z%22/%3E%3C/g%3E%3C/svg%3E')) 100% 100% / var(--large) no-repeat;
   opacity: 0.85;
 }
 
@@ -130,6 +203,20 @@
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   opacity: 0;
   animation: frameTurn var(--frame-lap) linear;
+}
+
+/* What stays on the screen has no light. In its place are the line and the dot that a large corner has in the screen's own colour. */
+:where([data-frame="corners"])::after {
+  content: var(--frame-lines);
+  padding: 0;
+  background: var(--primary);
+  mask:
+    var(--frame-tl, url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 130 130%22%3E%3Cg fill=%22none%22 stroke=%22%23000%22%3E%3Cpath d=%22M10 74V27L27 10H74%22 stroke-opacity=%22.65%22/%3E%3Ccircle cx=%2226%22 cy=%2226%22 r=%222%22 fill=%22%23000%22 stroke=%22none%22/%3E%3C/g%3E%3C/svg%3E')) 0 0 / var(--large) no-repeat,
+    var(--frame-tr, url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 130 130%22%3E%3Cg fill=%22none%22 stroke=%22%23000%22 transform=%22matrix(-1 0 0 1 130 0)%22%3E%3Cpath d=%22M10 74V27L27 10H74%22 stroke-opacity=%22.65%22/%3E%3Ccircle cx=%2226%22 cy=%2226%22 r=%222%22 fill=%22%23000%22 stroke=%22none%22/%3E%3C/g%3E%3C/svg%3E')) 100% 0 / var(--large) no-repeat,
+    var(--frame-bl, url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 130 130%22%3E%3Cg fill=%22none%22 stroke=%22%23000%22 transform=%22matrix(1 0 0 -1 0 130)%22%3E%3Cpath d=%22M10 74V27L27 10H74%22 stroke-opacity=%22.65%22/%3E%3Ccircle cx=%2226%22 cy=%2226%22 r=%222%22 fill=%22%23000%22 stroke=%22none%22/%3E%3C/g%3E%3C/svg%3E')) 0 100% / var(--large) no-repeat,
+    var(--frame-br, url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 130 130%22%3E%3Cg fill=%22none%22 stroke=%22%23000%22 transform=%22matrix(-1 0 0 -1 130 130)%22%3E%3Cpath d=%22M10 74V27L27 10H74%22 stroke-opacity=%22.65%22/%3E%3Ccircle cx=%2226%22 cy=%2226%22 r=%222%22 fill=%22%23000%22 stroke=%22none%22/%3E%3C/g%3E%3C/svg%3E')) 100% 100% / var(--large) no-repeat;
+  opacity: 0.85;
+  animation: none;
 }
 
 /* What a season leaves on a window, its cap: snow on the top, leaves at the foot. A picture in the place of the border, for

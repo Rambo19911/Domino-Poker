@@ -22,6 +22,7 @@ export function ClassicPanel({ scene, places, t }: { readonly scene: TableScene;
   return (
     <aside
       className="classicPanel"
+      data-frame="corners"
       style={{ left: places.panel.x, top: places.panel.y, width: places.panel.w, maxHeight: places.panel.bottom - places.panel.y }}
       aria-label={t("scoreLabel")}
     >

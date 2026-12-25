@@ -16,7 +16,7 @@ export function InfoPanel({
   readonly labels: AppStrings;
 }) {
   return (
-    <aside className="infoPanel" aria-label={labels.gameStatus}>
+    <aside className="infoPanel" data-frame="corners" aria-label={labels.gameStatus}>
       <div className="infoPanelHeader">
         <div className="roundTitle">{labels.roundLabel} {gameState.currentRound}/{gameState.totalRounds}</div>
         {gameState.phase === "playing" ? (

@@ -410,8 +410,6 @@
 }
 
 .pyramidLayer .cupPanel {
-  --frame-tl: none;
-  --frame-tr: none;
   --frame-lines: none;
 }
 

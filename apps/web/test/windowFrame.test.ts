@@ -12,13 +12,14 @@ const read = (...path: string[]): string => readFileSync(join(web, ...path), "ut
 
 /** Every element and component as it is opened, with what is in its braces. */
 const TAGS = /<(?:\w*Dialog|[a-z]\w*)\b(?:[^<>{}]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*>/gu;
+const TAGS_AND_ENDS = new RegExp(`${TAGS.source}|</\\w+>`, "gu");
 const isWindow = (tag: string): boolean => /^<\w*Dialog\b/u.test(tag) || /data-frame/u.test(tag) || (/role="dialog"/u.test(tag) && /\bglass\b/u.test(tag));
 const classesOf = (tag: string): string[] => /className=(?:"([^"]*)"|\{([^\n]*))/u.exec(tag)?.slice(1).join(" ").match(/[A-Za-z][\w-]*/gu) ?? [];
 
-const windows = readdirSync(join(web, "components"), { recursive: true, encoding: "utf8" })
+const files = readdirSync(join(web, "components"), { recursive: true, encoding: "utf8" })
   .filter((name) => name.endsWith(".tsx"))
-  .flatMap((name) => [...read("components", name).matchAll(TAGS)].map(([tag]) => tag))
-  .filter(isWindow);
+  .map((name) => ({ name: name.replaceAll("\\", "/"), source: read("components", name) }));
+const windows = files.flatMap(({ source }) => [...source.matchAll(TAGS)].map(([tag]) => tag)).filter(isWindow);
 const isOff = (tag: string): boolean => /\b(?:data-)?frame="off"/u.test(tag);
 const framed = new Set(windows.filter((tag) => !isOff(tag)).flatMap(classesOf));
 framed.delete("glass");
@@ -35,7 +36,59 @@ const isForWindow = (selector: string): boolean => {
   const itself = selector.replace(/:(?:has|not)\((?:[^()]|\([^()]*\))*\)/gu, "").split(/[\s>+~]+/u).at(-1)!;
   return [...itself.matchAll(/\.([\w-]+)/gu)].some(([, name]) => framed.has(name!));
 };
+/** What stands between an element's opening tag, which ends at `from`, and its closing one. */
+function insideOf(source: string, tag: string, from: number): string {
+  if (tag.endsWith("/>")) return "";
+  const name = /^<(\w+)/u.exec(tag)![1]!;
+  let open = 1;
+  for (const { 0: found, index } of source.slice(from).matchAll(TAGS_AND_ENDS)) {
+    if (found === `</${name}>`) open -= 1;
+    else if (found.startsWith("<") && !found.endsWith("/>") && new RegExp(`^<${name}\\b`, "u").test(found)) open += 1;
+    if (open === 0) return source.slice(from, from + index);
+  }
+  throw new Error(`${tag} is not closed`);
+}
 const told = ({ file, selector }: { readonly file: string; readonly selector: string }): string => `${file}: ${selector}`;
+
+/** The panels that stay on the screen, by the file that draws them, each by its first class. No single run of a browser opens them all. */
+const STAYING: Readonly<Record<string, readonly string[]>> = {
+  "InfoPanel.tsx": ["infoPanel"],
+  "boss/BossTickets.tsx": ["bossChallenge", "bossPoints"],
+  "classic/ClassicPanel.tsx": ["classicPanel"],
+  "classic/FivesPanel.tsx": ["classicPanel"],
+  "classic/rooms/ClassicLobby.tsx": ["classicRoomsCorners", "classicRoomsEmpty", "classicRoomsEmpty"],
+  "classic/rooms/ClassicRoomTable.tsx": ["classicChatDock", "classicMoment"],
+  "cup/CupOverview.tsx": ["cupCorners", "cupCorners"],
+  "cup/table/CupTableScreen.tsx": ["cupTableChatDock"],
+  "mp/MpDesktopLobby.tsx": ["mpColumn", "mpColumn", "mpColumn"],
+  "mp/MpDesktopTable.tsx": ["infoPanel"],
+  "pyramid/PyramidLayer.tsx": ["cupPanel"],
+  "pyramid/PyramidPanel.tsx": ["classicPanel"]
+};
+const cornered = files.flatMap(({ name, source }) =>
+  [...source.matchAll(TAGS)].filter(([tag]) => tag.includes('data-frame="corners"')).map(({ 0: tag, index }) => ({ name, first: classesOf(tag)[0]!, inside: insideOf(source, tag, index + tag.length) }))
+);
+
+describe("the corners of the panels that stay on the screen", () => {
+  it("are on every one of them, and on nothing else: not on a chat itself, which is a window on a phone", () => {
+    const found: Record<string, string[]> = {};
+    for (const { name, first } of cornered) (found[name] ??= []).push(first);
+    for (const names of Object.values(found)) names.sort();
+    expect(found).toEqual(STAYING);
+  });
+
+  it("have nothing framed inside them", () => {
+    expect(cornered.filter(({ inside }) => [...inside.matchAll(TAGS)].some(([tag]) => isWindow(tag) && !isOff(tag))).map(({ name, first }) => `${name}: ${first}`)).toEqual([]);
+  });
+
+  it("have their sizes from window-frame.css alone", () => {
+    expect(rules.filter(({ body }) => /--frame-size\s*:/u.test(body)).map(told)).toEqual([]);
+  });
+
+  it("are of silver where the screen is violet, and of gold everywhere else and in every look that is bought", () => {
+    expect(rules.filter(({ body }) => /--frame-line\s*:/u.test(body)).map(told)).toEqual(["tokens.css: :root:not([data-theme]) .mpLobby"]);
+  });
+});
 
 describe("the frame of a window", () => {
   it("is drawn over the surface of every window, and is off only for a small menu and a phone's sheet", () => {

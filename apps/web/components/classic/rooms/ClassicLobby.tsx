@@ -108,6 +108,7 @@ export function ClassicLobby({
             {decorOf("classicSide")}
           </HowItWorks>
           {decorOf("classicList")}
+          {list.rows.length > 0 && <i className="classicRoomsCorners" data-frame="corners" aria-hidden="true" />}
         </div>
       </div>
       {children}
@@ -185,13 +186,13 @@ function Empty({
 }) {
   if (!canCreate) {
     return (
-      <div className="classicRoomsEmpty">
+      <div className="classicRoomsEmpty" data-frame="corners">
         <b>{t("noRoomsFilter")}</b>
       </div>
     );
   }
   return (
-    <div className="classicRoomsEmpty">
+    <div className="classicRoomsEmpty" data-frame="corners">
       <b>{t("noRooms")}</b>
       <span>{guest ? t("guestCannotCreate") : t("noRoomsHint")}</span>
       {guest ? null : (

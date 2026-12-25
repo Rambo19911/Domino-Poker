@@ -22,7 +22,7 @@ export function FivesPanel({ scene, places: { panel }, t, locale }: { readonly s
   const who: SeatNames = { names: namesOf(scene), self: scene.self };
   const plays = scoredPlays(useLanded(scene.view.laid).down);
   return (
-    <aside className="classicPanel fivesPanel" style={{ left: panel.x, top: panel.y, width: panel.w, maxHeight: panel.bottom - panel.y }} aria-label={t("scoreLabel")}>
+    <aside className="classicPanel fivesPanel" data-frame="corners" style={{ left: panel.x, top: panel.y, width: panel.w, maxHeight: panel.bottom - panel.y }} aria-label={t("scoreLabel")}>
       <header>
         <b>{t("round", { round: scene.round })}</b>
         <span>{t("firstTo", { target: scene.target })}</span>

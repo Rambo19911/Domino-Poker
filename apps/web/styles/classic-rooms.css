@@ -86,9 +86,17 @@
 
 /* The decor behind the list, in the field an empty list has: the column without its padding and the
    line of words on top. Beside the list, not in it, for the list scrolls. */
-.classicRoomsBody > .decor {
+.classicRoomsBody > .decor,
+.classicRoomsCorners {
   grid-area: 1 / 1 / 2 / 2;
   margin: 48px 24px 24px;
+}
+
+/* The corners of that field, once rooms stand in it: the field without any has its own. */
+.classicRoomsCorners {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
 }
 
 .classicRoomsList {

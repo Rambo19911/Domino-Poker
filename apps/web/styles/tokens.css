@@ -284,6 +284,12 @@
   --coin-rgb: 214 173 71;
 }
 
+/* Corners and dividing lines are of the screen's gold; on a violet one, of silver. A look that is
+   bought or a season's says its own metal, or has the gold. */
+:root:not([data-theme]) .mpLobby {
+  --frame-line: #cfc3ee;
+}
+
 .gameShell.mpRoomBg {    /* mp-room.svg — rubīns/dzintars (rozā/oranža); akcents = rubīns */
   --primary: #ff5fd6;
   --primary-rgb: 255 95 214;

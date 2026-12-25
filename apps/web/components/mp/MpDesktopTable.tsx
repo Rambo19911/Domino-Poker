@@ -460,7 +460,7 @@ function MpInfoPanel({
   // Sēdvietas info panelī rāda spēles secībā (gameSeatIndex), nevis vizuāli pagrieztas.
   const ordered = [...table.seats].sort((a, b) => a.gameSeatIndex - b.gameSeatIndex);
   return (
-    <aside className="infoPanel" aria-label={t.gameStatus}>
+    <aside className="infoPanel" data-frame="corners" aria-label={t.gameStatus}>
       <div className="infoPanelHeader">
         <div className="roundTitle">{t.roundLabel} {table.currentRound}/{table.totalRounds}</div>
         {table.phase === "playing" ? (

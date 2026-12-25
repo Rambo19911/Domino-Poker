@@ -183,7 +183,7 @@ export function ClassicRoomTable({
           {phone ? (
             <ChatToggle at={at} open={chatOpen} t={t} onToggle={() => setChatOpen(!chatOpen)} />
           ) : (
-            <div className="classicChatDock" style={box(chatDock(scene === null ? CHAT_DOCK.alone : TABLES[rules].chatTop))}>
+            <div className="classicChatDock" data-frame="corners" style={box(chatDock(scene === null ? CHAT_DOCK.alone : TABLES[rules].chatTop))}>
               {chat}
             </div>
           )}
@@ -507,6 +507,7 @@ function RoomMoment({
   return (
     <section
       className="classicMoment glass"
+      data-frame="corners"
       data-phone={phone || undefined}
       style={{ left: (line.x0 + line.x1) / 2, top: (line.y0 + line.y1) / 2 }}
       aria-live="polite"

@@ -192,7 +192,7 @@ export function MpDesktopLobby({
           </div>
 
           <div className="mpLobbyColumns">
-            <section className="mpColumn" aria-labelledby="mp-public-heading">
+            <section className="mpColumn" data-frame="corners" aria-labelledby="mp-public-heading">
               <header className="mpColumnHead">
                 <h2 id="mp-public-heading">{t.mpPublicRooms}</h2>
                 <span className="mpChip">{publicRooms.length}</span>
@@ -222,7 +222,7 @@ export function MpDesktopLobby({
               {decorOf("mpPublic", publicRooms.length)}
             </section>
 
-            <section className="mpColumn" aria-labelledby="mp-private-heading">
+            <section className="mpColumn" data-frame="corners" aria-labelledby="mp-private-heading">
               <header className="mpColumnHead">
                 <h2 id="mp-private-heading">{t.mpPrivateRooms}</h2>
                 <span className="mpChip">{privateRooms.length}</span>
@@ -252,7 +252,7 @@ export function MpDesktopLobby({
               {decorOf("mpPrivate", privateRooms.length)}
             </section>
 
-            <section className="mpColumn" aria-labelledby="mp-chat-heading">
+            <section className="mpColumn" data-frame="corners" aria-labelledby="mp-chat-heading">
               <header className="mpColumnHead">
                 <h2 id="mp-chat-heading">{t.mpOnlineChat}</h2>
                 <span className="mpChip mpChipOnline">
