@@ -13,7 +13,7 @@ import { browserAudio } from "./browserAudio";
 const TABLE: readonly EffectName[] = ["deal", "tilePlaced", "trickComplete", "roundWin", "matchWin"];
 const OTHERS: readonly EffectName[] = ["bidClick", "uiClick", "coinClaim"];
 const PYRAMID: readonly EffectName[] = ["pyramidPick", "pyramidAlone", "pyramidUndo", "pyramidStuck"];
-const DAILY: readonly EffectName[] = ["wheelTick", "wheelPrize", "wheelRing"];
+const DAILY: readonly EffectName[] = ["wheelTick", "wheelPrize", "wheelRing", "fruitPick", "treeGrow"];
 const FIVES: readonly EffectName[] = ["fivesScore1", "fivesScore2", "fivesScore3"];
 const PYRAMID_FILES = ["pyramid_alone.mp3", "pyramid_pick.mp3", "pyramid_stuck.mp3", "pyramid_undo.mp3"];
 const wood = "sound.wood";
@@ -101,8 +101,8 @@ describe("the page's sound effects", () => {
     expect(page.asked).toHaveLength(4);
   });
 
-  it("asks for the wheel's sounds when the daily rewards open, and plays each from its own file", async () => {
-    const files = ["wheel_tick.mp3", "wheel_prize.mp3", "wheel_ring.mp3"];
+  it("asks for the sounds of the wheel and the tree when the daily rewards open, and plays each from its own file", async () => {
+    const files = ["wheel_tick.mp3", "wheel_prize.mp3", "wheel_ring.mp3", "fruit_pick.mp3", "tree_grow.mp3"];
     page.effects.loadPlace("daily");
     await settled();
     expect(names(page.asked)).toEqual(files);

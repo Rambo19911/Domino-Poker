@@ -10,7 +10,7 @@ export const COMMON_SOUNDS = ["bidClick", "uiClick", "coinClaim"] as const;
 /** The same in every pack too, but heard in one place only, and loaded when it opens. */
 export const PLACE_SOUNDS = {
   pyramid: ["pyramidPick", "pyramidAlone", "pyramidUndo", "pyramidStuck"],
-  daily: ["wheelTick", "wheelPrize", "wheelRing"],
+  daily: ["wheelTick", "wheelPrize", "wheelRing", "fruitPick", "treeGrow"],
   fives: ["fivesScore1", "fivesScore2", "fivesScore3"]
 } as const;
 export type SoundPlace = keyof typeof PLACE_SOUNDS;
@@ -36,6 +36,8 @@ const STANDARD: EffectFiles = {
   wheelTick: ["/assets/sounds/wheel_tick.mp3"],
   wheelPrize: ["/assets/sounds/wheel_prize.mp3"],
   wheelRing: ["/assets/sounds/wheel_ring.mp3"],
+  fruitPick: ["/assets/sounds/fruit_pick.mp3"],
+  treeGrow: ["/assets/sounds/tree_grow.mp3"],
   fivesScore1: ["/assets/sounds/fives_score_1.mp3"],
   fivesScore2: ["/assets/sounds/fives_score_2.mp3"],
   fivesScore3: ["/assets/sounds/fives_score_3.mp3"]

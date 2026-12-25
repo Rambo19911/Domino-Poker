@@ -1,51 +1,67 @@
 "use client";
 
 import type { TreeView } from "@domino-poker/shared";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 
 import type { Locale } from "../../lib/i18n";
-import { countdownClock } from "../../lib/text/format";
+import { countdownClock, formatNumber } from "../../lib/text/format";
 import { treeTexts } from "../../lib/tree/texts";
 import { treePicture } from "../../lib/tree/treeArt";
-import { askWords, fruitLine, growButton, headWords, ruleWords, stepRows, type StepRow, type TreePhase } from "../../lib/tree/treeView";
+import { askWords, fruitLine, growButton, headWords, ruleWords, stepRows, type StepRow } from "../../lib/tree/treeView";
+import { useTreeActions, type TreeNow, type TreePress } from "../../lib/tree/useTreeActions";
+import type { AudioSettings } from "../../lib/useAudioSettings";
 import { Countdown } from "../Countdown";
 import { Button } from "../ui/Button";
 import { TreeScene } from "./TreeScene";
 
-/** What a button of the tree does. `ask` and `no` open and close the question before a step is bought, `grow` buys it. */
-export type TreePress = "collect" | "ask" | "no" | "grow";
-
 /** On a phone the answers lie where the question was opened: a double tap must not buy a step unread. */
 const NO_ANSWER_MS = 400;
 
-/** The Domino Tree in the window of daily rewards, at one moment. */
+/** The Domino Tree in the window of daily rewards. */
+export function LiveTreeTab({
+  audio,
+  locale,
+  balance,
+  ...server
+}: Parameters<typeof useTreeActions>[0] & Pick<ComponentProps<typeof TreeTab>, "locale" | "balance"> & { readonly audio: Pick<AudioSettings, "play"> }) {
+  const { now, tree, press } = useTreeActions(server);
+  const onPress = (does: TreePress): void => {
+    audio.play("uiClick");
+    press(does);
+  };
+  return <TreeTab locale={locale} tree={tree} balance={balance} {...now} onPress={onPress} />;
+}
+
+/** The tree and its words at one moment. */
 export function TreeTab({
   locale,
   tree,
   balance,
   phase = "still",
+  asking = false,
+  motion = null,
+  paid = null,
   onPress
 }: {
   readonly locale: Locale;
   readonly tree: TreeView;
   /** The account's coins. */
   readonly balance: number;
-  readonly phase?: TreePhase | undefined;
   readonly onPress: (does: TreePress) => void;
-}) {
+} & { readonly [Part in keyof TreeNow]?: TreeNow[Part] | undefined }) {
   const fruit = fruitLine(tree, locale);
   return (
     <div className="scenePane treePane">
-      <TreeScene tree={tree} collectWords={fruit?.words ?? ""} locale={locale} onCollect={() => onPress("collect")} />
+      <TreeScene tree={tree} motion={motion} collectWords={fruit?.words ?? ""} locale={locale} onCollect={() => onPress("collect")} />
       <div className="dailySide">
-        <div className="sideResult" data-failed={phase === "failed" || undefined} role="status">
-          {headWords(tree, phase, locale)}
+        <div className="sideResult" data-failed={phase === "failed" || undefined} data-prize={paid !== null || undefined} role="status">
+          {paid === null ? headWords(tree, phase, locale) : <Paid coins={paid} locale={locale} />}
         </div>
         <p>{ruleWords(tree, locale)}</p>
         {fruit === null ? null : (
           <div className="fruitLine">
             {fruit.collects ? (
-              <Button className="dailyMainButton" onClick={() => onPress("collect")}>
+              <Button className="dailyMainButton" loading={asking && phase !== "asked"} onClick={() => onPress("collect")}>
                 {fruit.words}
               </Button>
             ) : (
@@ -53,9 +69,18 @@ export function TreeTab({
             )}
           </div>
         )}
-        <Growing tree={tree} balance={balance} asked={phase === "asked"} collects={fruit?.collects === true} locale={locale} onPress={onPress} />
+        <Growing tree={tree} balance={balance} asked={phase === "asked"} asking={asking} collects={fruit?.collects === true} locale={locale} onPress={onPress} />
       </div>
     </div>
+  );
+}
+
+function Paid({ coins, locale }: { readonly coins: number; readonly locale: Locale }) {
+  return (
+    <>
+      <img src="/assets/coins/spinRight-32.gif" alt="" />
+      <span>+{formatNumber(locale, coins)}</span>
+    </>
   );
 }
 
@@ -64,6 +89,7 @@ function Growing({
   tree,
   balance,
   asked,
+  asking,
   collects,
   locale,
   onPress
@@ -71,6 +97,7 @@ function Growing({
   readonly tree: TreeView;
   readonly balance: number;
   readonly asked: boolean;
+  readonly asking: boolean;
   /** There is fruit to collect: that button comes first. */
   readonly collects: boolean;
   readonly locale: Locale;
@@ -95,25 +122,30 @@ function Growing({
           </Button>
         )}
       </div>
-      {asks ? <Question tree={tree} locale={locale} onPress={onPress} /> : null}
+      {asks ? <Question tree={tree} asking={asking} locale={locale} onPress={onPress} /> : null}
     </div>
   );
 }
 
-function Question({ tree, locale, onPress }: { readonly tree: TreeView; readonly locale: Locale; readonly onPress: (does: TreePress) => void }) {
+const intoView = (question: HTMLElement | null): void => question?.scrollIntoView({ block: "nearest" });
+
+/** In a low window its answers can be below the edge, and no scrollbar would tell: they are brought into view as it opens. */
+function Question({ tree, asking, locale, onPress }: { readonly tree: TreeView; readonly asking: boolean; readonly locale: Locale; readonly onPress: (does: TreePress) => void }) {
   const t = treeTexts(locale);
   const [openedAt] = useState(() => performance.now());
   const answer = (does: TreePress): void => {
     if (performance.now() - openedAt >= NO_ANSWER_MS) onPress(does);
   };
   return (
-    <div className="treeAsk">
+    <div ref={intoView} className="treeAsk">
       <p>{askWords(tree, locale)}</p>
       <div>
-        <Button variant="secondary" onClick={() => answer("no")}>
+        <Button variant="secondary" disabled={asking} onClick={() => answer("no")}>
           {t("treeAskNo")}
         </Button>
-        <Button onClick={() => answer("grow")}>{t("treeAskYes")}</Button>
+        <Button loading={asking} onClick={() => answer("grow")}>
+          {t("treeAskYes")}
+        </Button>
       </div>
     </div>
   );

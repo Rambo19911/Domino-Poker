@@ -18,7 +18,24 @@
   bottom: 16px;
   left: 50%;
   width: max-content;
-  transform: translateX(-50%);
+  translate: -50% 0;
+}
+
+/* The tree that has grown rises from the ground with all that hangs on it. */
+.treeBox[data-motion="rises"] {
+  transform-origin: 50% 100%;
+  animation: treeRise 900ms var(--ease-standard);
+}
+
+@keyframes treeRise {
+  from {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+
+  60% {
+    opacity: 1;
+  }
 }
 
 .treeBox > img {
@@ -36,6 +53,18 @@
   background: none;
   color: var(--white);
   translate: -50% 0;
+}
+
+/* One after another: when each starts, and for how long, is said on it (`TreeScene`). */
+.treeBox[data-motion="falls"] .treeFruit {
+  animation: fruitFall var(--ease-exit) forwards;
+}
+
+@keyframes fruitFall {
+  to {
+    opacity: 0;
+    transform: translateY(90px) scale(0.6);
+  }
 }
 
 .treeFruit img {
@@ -191,6 +220,7 @@
   display: grid;
   gap: 12px;
   align-self: start;
+  scroll-margin-block: 12px;
 }
 
 .treeAsk p {

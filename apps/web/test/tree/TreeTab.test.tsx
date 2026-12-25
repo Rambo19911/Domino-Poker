@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import type { DailyRewards, TreeCollectAnswer, TreeGrowAnswer, TreeView } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DailyWindow } from "../../components/daily/DailyWindow";
-import { TreeFoot, TreeTab } from "../../components/daily/TreeTab";
+import { LiveTreeTab, TreeFoot, TreeTab } from "../../components/daily/TreeTab";
 import { useDailyRewards } from "../../lib/daily/useDailyRewards";
 import { en } from "../../lib/locales/en";
 import type { TreePhase } from "../../lib/tree/treeView";
@@ -119,6 +120,28 @@ describe("the words and buttons of the tree", () => {
     }
   });
 
+  it("bring the question into view as it opens, and then leave the window where the player has scrolled it", () => {
+    const seen = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined);
+    const tab = (phase: TreePhase, balance = 700_000) => <TreeTab locale="en" tree={tree(2, 23)} balance={balance} phase={phase} onPress={vi.fn()} />;
+    const { rerender, container } = render(tab("still"));
+    expect(seen).not.toHaveBeenCalled();
+    rerender(tab("asked"));
+    rerender(tab("asked", 700_001));
+    expect(seen.mock.calls).toEqual([[{ block: "nearest" }]]);
+    expect(seen.mock.contexts).toEqual([container.querySelector(".treeAsk")]);
+    seen.mockRestore();
+  });
+
+  it("wait for the server on the button that was pressed", () => {
+    const waits = (phase: TreePhase) => {
+      cleanup();
+      render(<TreeTab locale="en" tree={tree(2, 23, [3_000])} balance={700_000} phase={phase} asking onPress={vi.fn()} />);
+      return screen.getAllByRole("button", { busy: true }).map(({ textContent }) => textContent);
+    };
+    expect(waits("still")).toEqual(["Collect 3,000"]);
+    expect(waits("asked")).toEqual(["Grow"]);
+  });
+
   it("do not ask any more when the step can not be bought", () => {
     renderTab(tree(3, 45), { balance: 1_399_999, phase: "asked" });
     expect(screen.queryByText(/^Grow it into/u)).toBeNull();
@@ -143,6 +166,72 @@ describe("the words and buttons of the tree", () => {
     render(<DailyWindow audio={{ play: vi.fn() }} labels={en} locale="en" tabs={[{ id: "tasks", waits: false, body: null }, { id: "tree", waits: true, body: <p>the tree</p>, foot }]} onClose={vi.fn()} />);
     expect(screen.getByRole("tabpanel", { name: "Tree" }).textContent).toBe("the tree");
     expect(screen.getByText("A new day in 02:00:00")).toBeTruthy();
+  });
+});
+
+describe("the tree at play", () => {
+  const settled = () => act(() => vi.advanceTimersByTimeAsync(0));
+  const words = () => screen.getByRole("status").textContent;
+  /** The tab with a server that does at once what is asked; `coins` and the tree are then known to the page. */
+  function play(first: TreeView) {
+    const audio = { play: vi.fn() };
+    function Page() {
+      const [view, setView] = useState(first);
+      const [coins, setCoins] = useState(700_000);
+      return (
+        <LiveTreeTab
+          audio={audio}
+          locale="en"
+          tree={view}
+          balance={coins}
+          collectFruit={async () => {
+            const after = { ...view, waiting: [], playedToday: true };
+            setView(after);
+            return { ok: true, data: { paid: view.waiting, balance: coins + 4_000, tree: after } };
+          }}
+          growTree={async (step) => {
+            const after = { ...view, step: step as TreeView["step"] };
+            setView(after);
+            return { ok: true, data: { balance: 0, tree: after } };
+          }}
+          onBalanceChange={setCoins}
+        />
+      );
+    }
+    return { audio, ...render(<Page />) };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  });
+
+  it("lets the fruit fall, each a little after the one before, and then says what it was worth", async () => {
+    const { container, audio } = play(tree(2, 20, [1_000, 3_000]));
+    const fruit = () => [...container.querySelectorAll<HTMLElement>(".treeFruit")];
+    fireEvent.click(fruit()[1]!);
+    await settled();
+    expect(audio.play.mock.calls).toEqual([["uiClick"]]);
+    expect(container.querySelector<HTMLElement>(".treeBox")!.dataset.motion).toBe("falls");
+    expect(fruit().map(({ style }) => style.animationDelay)).toEqual(["0ms", "110ms"]);
+    expect(words()).toBe("Sapling");
+    act(() => vi.advanceTimersByTime(510));
+    expect(fruit()).toEqual([]);
+    expect(words()).toBe("+4,000");
+    expect(screen.getByText("Collected today. The next fruit grows on your next played day.")).toBeTruthy();
+  });
+
+  it("grows when the question is answered, and the new tree rises", async () => {
+    const { container } = play(tree(2, 21));
+    press("Grow it for 700,000");
+    act(() => vi.advanceTimersByTime(400));
+    press("Grow");
+    expect([button("Grow"), button("Not now")].map(({ disabled }) => disabled)).toEqual([true, true]);
+    await settled();
+    expect(drawn(container)).toEqual(["/assets/daily/tree/step-3.webp"]);
+    expect(container.querySelector<HTMLElement>(".treeBox")!.dataset.motion).toBe("rises");
+    expect(words()).toBe("Coin Tree");
+    expect(screen.queryByText("Not now")).toBeNull();
   });
 });
 
