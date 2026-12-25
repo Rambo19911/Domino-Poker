@@ -111,7 +111,8 @@
   margin-top: 1.5rem;
 }
 
-.publicMain a {
+.publicMain a,
+.notFoundPage a {
   color: var(--text-primary);
 }
 
