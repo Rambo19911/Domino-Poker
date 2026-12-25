@@ -64,9 +64,9 @@ for (const plate of PLATES) {
   });
 }
 
-/** Where the plate's ground is, now and a while later. */
-async function ground(page: Page): Promise<[string, string]> {
-  const at = () => page.locator(".lobbyProfileName.plate").evaluate((name) => getComputedStyle(name).backgroundPositionX);
+/** Where the plate's ground is, now and a while later. The browser says "0%" or "0px" of the same place. */
+async function ground(page: Page): Promise<[number, number]> {
+  const at = () => page.locator(".lobbyProfileName.plate").evaluate((name) => Number.parseFloat(getComputedStyle(name).backgroundPositionX));
   const now = await at();
   await page.waitForTimeout(700);
   return [now, await at()];

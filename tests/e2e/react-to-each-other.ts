@@ -22,8 +22,12 @@ export async function reactToEachOther(hers: Page, his: Page, herName: string, s
   await Promise.all([expect(bubble(hers, "🥳")).toBeVisible({ timeout: 12_000 }), react(his, "🥳")]);
   if (sticker !== undefined) await Promise.all([expect(bubble(his, sticker)).toBeVisible({ timeout: 12_000 }), react(hers, sticker)]);
 
-  await his.getByRole("button", { name: `Profile of ${herName}` }).filter({ visible: true }).first().click();
-  await his.locator(".playerCardDialog").getByRole("button", { name: "Mute", exact: true }).click();
+  // His turn closes the card when it comes: then it is opened again.
+  const card = his.locator(".playerCardDialog");
+  await expect(async () => {
+    if (!(await card.isVisible())) await his.getByRole("button", { name: `Profile of ${herName}` }).filter({ visible: true }).first().click({ timeout: 1_000 });
+    await card.getByRole("button", { name: "Mute", exact: true }).click({ timeout: 2_000 });
+  }).toPass({ timeout: 45_000 });
   await his.keyboard.press("Escape");
   const seen = his.waitForFunction(() => document.querySelector(`.reactionBubble:not([data-at="0"])`) !== null, undefined, { timeout: 9_000 }).then(() => true, () => false);
   await Promise.all([expect(bubble(hers, "😎")).toBeVisible({ timeout: 12_000 }), react(hers, "😎")]);

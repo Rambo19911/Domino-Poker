@@ -94,7 +94,8 @@ test("a gift whose answers are lost is paid for once; a cup that has started tak
   await page.locator(".cupPatronsGive").click();
   await database.query("UPDATE cups SET starts_at = $2, rev = rev + 1 WHERE id = $1", [after.id, Date.now() - 1_000]);
   await give.click();
-  await expect(window.getByRole("status")).toHaveText(/This challenge has started\. Join the next one\.|cancelled/u);
+  // Nobody registered: the server may have called it off already, and gone on to the next one.
+  await expect(window.getByRole("status")).toHaveText(/This challenge has started\. Join the next one\.|cancelled|no longer the current one/u);
   expect(new Set(ids).size).toBe(2);
   expect(await paid("cup_donation")).toEqual([-50_000]);
 

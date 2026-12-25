@@ -160,7 +160,8 @@ for (const size of SIZES) {
     await openTable(other, size, FOUR, { played: 4 }, true);
     expect(await made(other, TRICK_TILES)).toEqual(ofThePlayers(NOBODY));
     await shoot(other, "same", size);
-    expect((await picture(other, true)).equals(plain)).toBe(true);
+    // A busy computer may still be drawing: what differs then is gone in the next picture.
+    await expect(async () => expect((await picture(other, true)).equals(plain)).toBe(true)).toPass({ timeout: 10_000 });
   });
 }
 

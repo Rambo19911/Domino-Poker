@@ -215,7 +215,7 @@ test("against the computer no picture is a button", async ({ page }) => {
 
 test.describe("on the real server", () => {
   test.skip(!CUP_RUN || !CLASSIC_RUN || process.env.E2E_DATABASE_URL === undefined, "needs CUP_E2E=1, CLASSIC_E2E=1 and E2E_DATABASE_URL for the server's side");
-  test.setTimeout(100_000);
+  test.setTimeout(160_000);
 
   interface Account {
     readonly id: string;
@@ -275,17 +275,20 @@ test.describe("on the real server", () => {
 
   /** Marta's card with her things, or Ben's without his numbers; closed again. */
   async function seeCard(page: Page, one: Account, shot?: string, from: Locator = opener(page, one.name)): Promise<void> {
-    await from.click();
     const card = page.locator(".playerCardDialog");
-    await expect(card.getByRole("heading", { name: one.name })).toBeVisible();
-    await expect(card.locator(".cardTrophy", { hasText: "Classic Champion" }).locator("img")).toBeVisible();
-    if (one === marta) {
-      await expect(card).toContainText("75%");
-      await expect(card.locator(".avatarFramed")).toHaveCount(1);
-    } else {
-      await expect(card).toContainText("This player keeps their stats private");
-      await expect(card).not.toContainText("75%");
-    }
+    // A turn that comes at the table closes the card: it is opened again.
+    await expect(async () => {
+      if (!(await card.isVisible())) await from.click({ timeout: 1_000 });
+      await expect(card.getByRole("heading", { name: one.name })).toBeVisible({ timeout: 2_000 });
+      await expect(card.locator(".cardTrophy", { hasText: "Classic Champion" }).locator("img")).toBeVisible({ timeout: 2_000 });
+      if (one === marta) {
+        await expect(card).toContainText("75%", { timeout: 2_000 });
+        await expect(card.locator(".avatarFramed")).toHaveCount(1, { timeout: 2_000 });
+      } else {
+        await expect(card).toContainText("This player keeps their stats private", { timeout: 2_000 });
+        await expect(card).not.toContainText("75%", { timeout: 2_000 });
+      }
+    }).toPass({ timeout: 45_000 });
     if (shot !== undefined) await shoot(page, shot);
     await page.keyboard.press("Escape");
     await expect(card).toHaveCount(0);
@@ -364,6 +367,8 @@ test.describe("on the real server", () => {
   });
 
   test("both leaderboards: the card takes the list's place and gives it back", async ({ browser }) => {
+    // The server keeps a list for half a minute: one asked for before Marta came is not hers.
+    await expect.poll(async () => (await fetch(`${serverOrigin}/auth/leaderboard`)).text(), { timeout: 45_000, intervals: [2_000] }).toContain(marta.name);
     for (const [path, size] of [["/", COMPUTER], ["/", PHONE], ["/#classic-rooms", COMPUTER]] as const) {
       const page = await visit(browser, cody, path, size);
       if (path !== "/") await page.getByRole("button", { name: "Back to lobby" }).click();

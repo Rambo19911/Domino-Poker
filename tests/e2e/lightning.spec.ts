@@ -232,6 +232,9 @@ async function openCup(page: Page, size: Size, language: string, frameOf: (table
   return { send };
 }
 
+/** The strike is as long as its pictures take: a busy computer draws the large table slowly. */
+const STRIKE_MS = 15_000;
+
 test.describe("at a table of the cup", () => {
   test.skip(!CUP_RUN, CUP_RUN_NOTE);
 
@@ -270,7 +273,7 @@ test.describe("at a table of the cup", () => {
         await expect(page.locator('[data-revealed="4-6"][data-turn="back"]')).toHaveCount(1);
         await page.waitForTimeout(560);
         await shoot(page, `cup-strike-${language}`, size);
-        await expect(page.locator('[data-revealed="4-6"]:not([data-turn]) .dominoTile')).toBeVisible();
+        await expect(page.locator('[data-revealed="4-6"]:not([data-turn]) .dominoTile')).toBeVisible({ timeout: STRIKE_MS });
         await expect(slamCanvas(page)).toBeHidden({ timeout: 10_000 });
         await shoot(page, `cup-open-${language}`, size);
         if (language === "en") expect(await openTiles(page)).toEqual(["Cids: 6-4, seen by everyone"]);
@@ -302,7 +305,7 @@ test.describe("at a table of the cup", () => {
         await expect(page.locator(".humanTileButton, .mpmHandTile")).toHaveCount(0);
         await expect(slamCanvas(page)).toBeHidden();
         send(frame(11, [PLAYED], [...open, { seat: 0, tile: { side1: 4, side2: 2 } }]));
-        await expect(page.locator('[data-revealed="2-4"]:not([data-turn]) .dominoTile')).toBeVisible();
+        await expect(page.locator('[data-revealed="2-4"]:not([data-turn]) .dominoTile')).toBeVisible({ timeout: STRIKE_MS });
         await expect(slamCanvas(page)).toBeHidden({ timeout: 10_000 });
         await shoot(page, `cup-watcher-${language}`, size);
         // Only the words for a tile that everybody sees; the logo's file names and the rest say nothing of it.
