@@ -78,20 +78,53 @@ interface SeasonTexts {
   readonly returns: string;
   /** Said of the collection while it is. */
   readonly every: string;
+  /** That the whole collection brings the season's look: over the collection, and beside one item of it. */
+  readonly whole: string;
+  readonly partOf: string;
+  /** Said to who owns a part of the collection. */
+  readonly toLook: (have: number, need: number) => string;
+  /** Said to who owns all of it. */
+  readonly yours: string;
+  /** What the look is: before it is earned, and after. */
+  readonly gives: string;
+  readonly allYear: string;
 }
 
-/** Whole sentences for each season: in many languages a month's name changes with the words round it. */
+/** Whole sentences for each season: in many languages the name of a month or a season changes with the words round it. */
 const SEASON_KEYS: Readonly<Record<SeasonId, Readonly<Record<keyof SeasonTexts, keyof ShopMessages>>>> = {
-  winter: { name: "seasonWinter", collection: "collectionWinter", returns: "returnsWinter", every: "everyWinter" },
-  spring: { name: "seasonSpring", collection: "collectionSpring", returns: "returnsSpring", every: "everySpring" },
-  summer: { name: "seasonSummer", collection: "collectionSummer", returns: "returnsSummer", every: "everySummer" },
-  autumn: { name: "seasonAutumn", collection: "collectionAutumn", returns: "returnsAutumn", every: "everyAutumn" }
+  winter: {
+    name: "seasonWinter", collection: "collectionWinter", returns: "returnsWinter", every: "everyWinter",
+    whole: "wholeWinter", partOf: "partOfWinter", toLook: "toLookWinter", yours: "yoursWinter", gives: "givesWinter", allYear: "allYearWinter"
+  },
+  spring: {
+    name: "seasonSpring", collection: "collectionSpring", returns: "returnsSpring", every: "everySpring",
+    whole: "wholeSpring", partOf: "partOfSpring", toLook: "toLookSpring", yours: "yoursSpring", gives: "givesSpring", allYear: "allYearSpring"
+  },
+  summer: {
+    name: "seasonSummer", collection: "collectionSummer", returns: "returnsSummer", every: "everySummer",
+    whole: "wholeSummer", partOf: "partOfSummer", toLook: "toLookSummer", yours: "yoursSummer", gives: "givesSummer", allYear: "allYearSummer"
+  },
+  autumn: {
+    name: "seasonAutumn", collection: "collectionAutumn", returns: "returnsAutumn", every: "everyAutumn",
+    whole: "wholeAutumn", partOf: "partOfAutumn", toLook: "toLookAutumn", yours: "yoursAutumn", gives: "givesAutumn", allYear: "allYearAutumn"
+  }
 };
 
 export function seasonTexts(locale: Locale, season: SeasonId): SeasonTexts {
   const text = shopTexts(locale);
-  const { name, collection, returns, every } = SEASON_KEYS[season];
-  return { name: text(name), collection: text(collection), returns: text(returns), every: text(every) };
+  const keys = SEASON_KEYS[season];
+  return {
+    name: text(keys.name),
+    collection: text(keys.collection),
+    returns: text(keys.returns),
+    every: text(keys.every),
+    whole: text(keys.whole),
+    partOf: text(keys.partOf),
+    toLook: (have, need) => text(keys.toLook, { have, need }),
+    yours: text(keys.yours),
+    gives: text(keys.gives),
+    allYear: text(keys.allYear)
+  };
 }
 
 export function endsInDays(locale: Locale, days: number): string {
