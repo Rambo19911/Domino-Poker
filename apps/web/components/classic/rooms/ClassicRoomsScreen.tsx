@@ -221,9 +221,9 @@ function useAskAfterRefusal(notice: Notice | null): void {
   }, [notice, refused, checkNow]);
 }
 
-/** A room closed may have given coins back: they are asked for again. */
+/** A room closed, or gone since the server started again, may have given coins back: they are asked for again. */
 function useRefreshOnClose(notice: Notice | null, refresh: () => void): void {
-  const closed = notice !== null && notice.kind === "closed";
+  const closed = notice !== null && (notice.kind === "closed" || notice.code === "room_not_found");
   useEffect(() => {
     if (closed) refresh();
   }, [notice, closed, refresh]);

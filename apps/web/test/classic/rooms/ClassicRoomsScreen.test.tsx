@@ -432,6 +432,18 @@ describe("a room before its match", () => {
     expect(screen.getByRole("button", { name: "Create room" })).toBeTruthy();
   });
 
+  it("asks for the coins again when the player's room did not live through a restart: its fee is back", () => {
+    const refresh = vi.fn();
+    const { emit } = mount({ ...anna, refresh });
+    emit(roomFrame({ entryFee: 100 }, 0));
+    refresh.mockClear();
+    emit(errorFrame("seat_taken", "room-1"));
+    expect(refresh).not.toHaveBeenCalled();
+    emit(errorFrame("room_not_found", "room-1"));
+    expect(screen.getByText("That room is gone.")).toBeTruthy();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
   it("says in plain words why the server said no", () => {
     const { emit } = mount();
     emit(errorFrame("seat_taken", "room-1"));
