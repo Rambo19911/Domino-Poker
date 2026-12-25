@@ -18,8 +18,14 @@ const appVersion = readFileSync(join(configDir, "../../VERSION"), "utf8").trim()
 // Repo-iekšēji un deterministiski — neatkarīgi no priekšā esošā Caddy.
 const noStoreHeaders = [{ key: "Cache-Control", value: "no-cache, max-age=0, must-revalidate" }];
 
+// Only for the browser tests (`playwright.config.ts` turns it on): the backgrounds stand still, and so
+// does what moves in front of them (`lib/still.ts`). A production build never does this, so there is
+// nothing to turn off before a deploy.
+const still = process.env.NODE_ENV !== "production" && process.env.STILL_BACKGROUNDS === "on";
+
 const nextConfig: NextConfig = {
-  env: { NEXT_PUBLIC_APP_VERSION: appVersion },
+  // "off" is said too: left out, Next would take the word from the environment of the build.
+  env: { NEXT_PUBLIC_APP_VERSION: appVersion, NEXT_PUBLIC_STILL: still ? "on" : "off" },
   poweredByHeader: false,
   transpilePackages: ["@domino-poker/core"],
   experimental: {
@@ -32,10 +38,7 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: join(configDir, "../..")
   },
-  // Only for the browser tests (`playwright.config.ts` turns it on): the backgrounds stand still.
-  // A production build never does this, so there is nothing to turn off before a deploy.
   async rewrites() {
-    const still = process.env.NODE_ENV !== "production" && process.env.STILL_BACKGROUNDS === "on";
     const source = "/assets/backgrounds/:screen(lobby|mp-lobby|sp-room|mp-room).svg";
     return { beforeFiles: still ? [{ source, destination: "/dev/still-background/:screen" }] : [], afterFiles: [], fallback: [] };
   },

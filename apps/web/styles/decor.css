@@ -1,0 +1,200 @@
+/* Decor: what stands behind a screen's content (components/decor/Decor.tsx). What stands where
+   is told by lib/decor/places.ts. A region that has it needs `position: relative; isolation: isolate`. */
+
+.decor {
+  /* The colours of two lights that are the same in every theme: the second boss's blue, and a warm white. */
+  --decor-guard: #2f8dff;
+  --decor-pale: #d9ffe9;
+  --decor-fade: 0s;
+  --decor-float: none;
+  --decor-breath: none;
+  --decor-wave: none;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* The one place that lets it move: not with less motion asked for, not on a spared computer, not in the browser tests. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-theme-motion="static"]) .decor:not([data-motion="off"]) {
+    --decor-fade: 0.5s;
+    --decor-float: decorFloat;
+    --decor-breath: decorBreath;
+    --decor-wave: decorWave;
+  }
+}
+
+.decorPiece,
+.decorTile {
+  position: absolute;
+}
+
+.decorPiece {
+  transition: opacity var(--decor-fade);
+}
+
+.decorPiece[data-flip] {
+  transform: scaleX(-1);
+}
+
+.decorPiece[data-colour="primary"] {
+  color: var(--primary);
+}
+
+.decorPiece[data-colour="deep"] {
+  color: color-mix(in srgb, var(--primary) 45%, black);
+}
+
+.decorPiece[data-colour="gold"] {
+  color: var(--coin);
+}
+
+.decorPiece[data-colour="danger"] {
+  color: var(--danger);
+}
+
+.decorPiece[data-colour="guard"] {
+  color: var(--decor-guard);
+}
+
+.decorPiece[data-colour="pale"] {
+  color: var(--decor-pale);
+}
+
+/* ── Light and lines ─────────────────────────────────────────────────────── */
+.decorPiece > i,
+.decorPiece > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* In a smaller region a line gets shorter, not thinner. */
+.decorPiece path,
+.decorPiece rect {
+  vector-effect: non-scaling-stroke;
+}
+
+.decorGlow {
+  background: radial-gradient(closest-side, currentcolor, transparent);
+}
+
+.decorBeam {
+  filter: blur(16px);
+}
+
+.decorBeam::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(43% 0, 57% 0, 94% 100%, 6% 100%);
+  background: linear-gradient(transparent, currentcolor 14%, transparent 88%);
+}
+
+.decorRays,
+.decorBeam {
+  animation: var(--decor-breath) 7s var(--decor-wait) ease-in-out infinite;
+}
+
+/* The keystone reaches the upper edge; the feet thin out towards the ground. */
+.decorArch {
+  overflow: visible;
+  mask-image: linear-gradient(black 72%, transparent);
+}
+
+.decorKeystone {
+  fill: color-mix(in srgb, var(--primary) 12%, black);
+}
+
+/* ── Pictures ────────────────────────────────────────────────────────────── */
+.decorPicture {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  opacity: 0;
+  transition: opacity var(--decor-fade);
+}
+
+.decorPicture[data-ready] {
+  opacity: 1;
+}
+
+.decorPicture img:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The lacquer and the felt take the colour of the screen; gold, ivory and wood stay as they are. */
+.decorLacquer {
+  position: absolute;
+  inset: 0;
+  background: var(--primary);
+  mask-size: 100% 100%;
+  mix-blend-mode: color;
+  opacity: 0.8;
+}
+
+.decorLacquer[data-tint="danger"] {
+  background: var(--danger);
+}
+
+/* They are painted in the turquoise of the standard look's lobby and single-player table: nothing to change there. */
+:root:not([data-theme]) :is(.lobbyShell, .spRoomBg) .decorLacquer:not([data-tint]) {
+  display: none;
+}
+
+/* A light that goes over an object, and only over what is seen of it. */
+.decorWave {
+  overflow: hidden;
+  mask-size: 100% 100%;
+}
+
+.decorWave::before {
+  --tail: color-mix(in srgb, var(--primary) 30%, transparent);
+  content: "";
+  position: absolute;
+  inset: -5% -80%;
+  background: linear-gradient(108deg, transparent 43%, var(--tail) 48%, color-mix(in srgb, var(--white) 69%, transparent) 50%, var(--tail) 52%, transparent 57%);
+  opacity: 0.6;
+  transform: translateX(-45%);
+}
+
+.decorPicture[data-ready] + .decorWave::before {
+  animation: var(--decor-wave) 9s var(--decor-wait) cubic-bezier(0.4, 0, 0.5, 1) infinite;
+}
+
+.decorTile {
+  animation: var(--decor-float) var(--decor-takes) var(--decor-wait) ease-in-out infinite;
+}
+
+/* A hidden page: everything waits where it is. */
+.decor[data-motion="paused"] :is(.decorTile, .decorRays, .decorBeam),
+.decor[data-motion="paused"] .decorWave::before {
+  animation-play-state: paused;
+}
+
+@keyframes decorFloat {
+  50% {
+    transform: translateY(-14px) rotate(var(--decor-turn));
+  }
+}
+
+@keyframes decorBreath {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes decorWave {
+  0% {
+    transform: translateX(-45%);
+  }
+  45%,
+  100% {
+    transform: translateX(45%);
+  }
+}

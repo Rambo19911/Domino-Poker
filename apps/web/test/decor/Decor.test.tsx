@@ -1,0 +1,295 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { Decor } from "../../components/decor/Decor";
+import { PLACES, type PlaceName, type Size } from "../../lib/decor/places";
+import { still } from "../../lib/still";
+
+/** The window: which media queries it answers, and who listens. */
+const page = { hasRoom: true, listeners: new Set<() => void>() };
+/** The region the decor lies in; happy-dom lays nothing out. */
+let resize: (width: number, height: number) => void = () => undefined;
+let watched = 0;
+
+beforeEach(() => {
+  page.hasRoom = true;
+  page.listeners.clear();
+  watched = 0;
+  vi.stubGlobal("matchMedia", () => ({
+    get matches() {
+      return page.hasRoom;
+    },
+    addEventListener: (_: string, listener: () => void) => page.listeners.add(listener),
+    removeEventListener: (_: string, listener: () => void) => page.listeners.delete(listener)
+  }));
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(told: (entries: readonly unknown[]) => void) {
+      resize = (width, height) => act(() => told([{ contentRect: { width, height } }]));
+    }
+    observe() {
+      watched += 1;
+    }
+    disconnect() {
+      watched -= 1;
+    }
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  delete window.__atmosphere;
+});
+
+/** The decor of a place in the region it was drawn for. */
+function decor(place: PlaceName, full = false) {
+  const view = render(<Decor place={place} full={full} />);
+  const [width, height]: Size = PLACES[place].region;
+  resize(width, height);
+  return view;
+}
+const root = () => document.querySelector<HTMLElement>(".decor");
+const pieces = (kind: string) => [...document.querySelectorAll<HTMLElement>(`.decorPiece[data-kind="${kind}"]`)];
+const box = ({ style }: HTMLElement) => [style.left, style.top, style.width, style.height].map(parseFloat).map(Math.round);
+/** What an element of a drawing says of itself. */
+const said = (element: Element, ...names: readonly string[]) => names.map((name) => element.getAttribute(name)).join(" ");
+const paths = (kind: string) => [...pieces(kind)[0]!.querySelectorAll("path")].map((path) => path.getAttribute("d")!);
+
+describe("how strong it is", () => {
+  it("is strong behind an empty list and steps back behind a full one", () => {
+    const { rerender } = decor("classicList");
+    expect(pieces("object")[0]!.style.opacity).toBe("1");
+    expect(pieces("tiles").map(({ style }) => style.opacity)).toEqual(["0.8", "0.8"]);
+    rerender(<Decor place="classicList" full />);
+    expect(pieces("object")[0]!.style.opacity).toBe("0.17");
+    expect(pieces("tiles").map(({ style }) => style.opacity)).toEqual(["0.18", "0.18"]);
+  });
+});
+
+describe("when it is there", () => {
+  it("is not there in a window without the room, and comes when the window gets it", () => {
+    page.hasRoom = false;
+    render(<Decor place="classicList" full={false} />);
+    expect(root()).toBeNull();
+    act(() => {
+      page.hasRoom = true;
+      page.listeners.forEach((listener) => listener());
+    });
+    expect(root()).not.toBeNull();
+  });
+
+  it("is not in the page that the server sends, which knows no window", () => {
+    expect(renderToString(<Decor place="classicList" full={false} />)).toBe("");
+  });
+
+  it("asks for no picture before it knows the size of its region", () => {
+    render(<Decor place="classicList" full={false} />);
+    expect(document.querySelectorAll("img")).toHaveLength(0);
+    resize(1505, 699);
+    expect(document.querySelector('img[src="/assets/decor/base/table.avif"]')).not.toBeNull();
+  });
+
+  it("leaves nothing behind", () => {
+    const { unmount } = decor("classicList");
+    expect([watched, page.listeners.size]).toEqual([1, 1]);
+    unmount();
+    expect([watched, page.listeners.size]).toEqual([0, 0]);
+  });
+
+  it("is nothing to a screen reader", () => {
+    decor("bossArena");
+    expect(root()!.getAttribute("aria-hidden")).toBe("true");
+    expect(screen.queryAllByRole("img")).toEqual([]);
+  });
+});
+
+describe("where its pieces are", () => {
+  it("lie in the region as drawn, and closer together in a smaller one", () => {
+    decor("classicList");
+    expect(box(pieces("object")[0]!)).toEqual([276, 4, 953, 536]);
+    resize(951, 557);
+    expect(box(pieces("object")[0]!)).toEqual([174, 60, 602, 339]);
+  });
+
+  it("may stand a little under the region where the screen leaves room for it", () => {
+    decor("treeScene");
+    expect([root()!.style.bottom, root()!.style.paddingBottom]).toEqual(["-14px", "14px"]);
+    cleanup();
+    decor("classicList");
+    expect([root()!.style.bottom, root()!.style.paddingBottom].map(parseFloat)).toEqual([0, 0]);
+  });
+
+  it.each(Object.keys(PLACES) as PlaceName[])("%s draws all of its pieces", (place) => {
+    decor(place);
+    const drawn = [...document.querySelectorAll<HTMLElement>(".decorPiece")];
+    expect(drawn.map(({ dataset }) => dataset.kind)).toEqual(PLACES[place].pieces.map(({ kind }) => kind));
+    expect(drawn.filter((piece) => piece.childElementCount === 0)).toEqual([]);
+  });
+
+  it("can not be asked for in a place that there is not", () => {
+    // @ts-expect-error the main lobby has no decor
+    const wrong = () => <Decor place="lobby" full={false} />;
+    // @ts-expect-error whether the list has something in it must be said
+    const silent = () => <Decor place="classicList" />;
+    expect([wrong, silent]).toHaveLength(2);
+  });
+});
+
+describe("its pictures", () => {
+  const picture = (name: string) => document.querySelector(`img[src="/assets/decor/base/${name}.avif"]`)!;
+  const isSeen = (name: string) => picture(name).closest(".decorPicture")!.hasAttribute("data-ready");
+
+  it("come in when they are there, never first without their lacquer", () => {
+    decor("classicList");
+    expect(isSeen("table")).toBe(false);
+    fireEvent.load(picture("table"));
+    expect(isSeen("table")).toBe(false);
+    fireEvent.load(picture("table-lacquer"));
+    expect(isSeen("table")).toBe(true);
+    expect(isSeen("drift-0")).toBe(false);
+  });
+
+  it("stay away when one of them does not come", () => {
+    decor("classicList");
+    fireEvent.load(picture("table"));
+    fireEvent.error(picture("table-lacquer"));
+    expect(isSeen("table")).toBe(false);
+  });
+
+  it("of another place come in anew", () => {
+    const { rerender } = decor("store.title");
+    for (const name of ["fan", "fan-lacquer"]) fireEvent.load(picture(name));
+    expect(isSeen("fan")).toBe(true);
+    rerender(<Decor place="store.nameplate" full={false} />);
+    resize(918, 645);
+    expect(isSeen("fan")).toBe(false);
+  });
+
+  it("take the danger's colour only where the place says so", () => {
+    decor("bossArena");
+    expect(pieces("object").map((piece) => piece.querySelector<HTMLElement>(".decorLacquer")!.dataset.tint)).toEqual([undefined, "danger"]);
+  });
+
+  it("are mirrored on the right side", () => {
+    decor("mpShell");
+    expect(pieces("tiles").map(({ dataset }) => dataset.flip)).toEqual([undefined, "true"]);
+  });
+
+  it("the loose tiles lie in their row, and none of them floats in step with another", () => {
+    decor("mpShell");
+    const tiles = [...pieces("tiles")[0]!.querySelectorAll<HTMLElement>(".decorTile")];
+    expect([tiles[0]!, tiles[4]!].map(box)).toEqual([[14, 87, 195, 195], [90, 518, 154, 154]]);
+    const floats = tiles.map(({ style }) => ["--decor-turn", "--decor-takes", "--decor-wait"].map((name) => parseFloat(style.getPropertyValue(name))));
+    expect(floats.map(([turn]) => turn)).toEqual([4, -5, 6, -7, 8]);
+    expect(floats.map(([, takes]) => takes)).toEqual([9, 10.7, 12.4, 14.1, 15.8]);
+    // Begun some time ago, each at another moment.
+    expect(floats.map(([, , wait]) => Math.round(wait! * 10) / 10 + 0)).toEqual([0, -2.9, -5.8, -8.7, -11.6]);
+    expect(pieces("glow").map(({ style }) => parseFloat(style.getPropertyValue("--decor-wait")).toFixed(1))).toEqual(["-4.6", "-6.9"]);
+  });
+});
+
+describe("what is drawn by hand", () => {
+  it("rays go from the sun's rim outwards, every other one shorter, with arcs round the sun", () => {
+    decor("classicSide");
+    // 19 rays from the left over the top to the right: 230 px long, the sun's rim at a fifth of it.
+    const [wedges, long, short, arcs] = paths("rays");
+    expect([wedges, long, short, arcs].map((path) => path!.split("M").length - 1)).toEqual([10, 10, 9, 3]);
+    expect(long!.startsWith("M184 230L0 230M")).toBe(true);
+    expect(long!.endsWith("M276 230L460 230")).toBe(true);
+    expect(short!.startsWith("M184.7 222L66.9 201.2M")).toBe(true);
+    expect(wedges!.startsWith("M184 230L0.2 238.8L0.2 221.2ZM")).toBe(true);
+    expect(arcs!.startsWith("M179.4 230A50.6 50.6 0 0 1 280.6 230M173.7 230A56.4 56.4 0 0 1 286.4 230M")).toBe(true);
+  });
+
+  it("rays without arcs are only rays", () => {
+    decor("dailyTree");
+    expect(paths("rays")[3]).toBe("");
+  });
+
+  it("the line has its sign in the middle, whatever its length", () => {
+    decor("storePanel");
+    const [upper, lower] = paths("line");
+    expect(upper).toBe("M0 12H116M184 12H300");
+    expect(lower).toBe("M60 16H110M190 16H240");
+    expect(said(pieces("line")[0]!.querySelector("rect")!, "x", "width")).toBe("124 52");
+    // One pip on the left half of the tile, three on the right one.
+    expect([...pieces("line")[0]!.querySelectorAll("circle")].map((pip) => said(pip, "cx", "cy"))).toEqual(["137 12", "158 9", "163 12", "168 15"]);
+  });
+
+  it("the arch stands on the foot of its piece, with a keystone on top", () => {
+    decor("dailyTree");
+    expect(paths("arch")[0]).toBe("M2 640V270A268 268 0 0 1 538 270V640");
+    expect(paths("arch")[3]).toBe("M254 2L270 0L286 2L280 30H260Z");
+  });
+
+  it("the tree that will grow is the one that was approved, each time", () => {
+    decor("dailyTree");
+    const [tree] = pieces("ghostTree");
+    const branches = [...tree!.querySelectorAll("path")];
+    // Three branches on the trunk, three on each of them, then two on each.
+    expect(branches.map((path) => path.getAttribute("d")!.split("M").length - 1)).toEqual([1, 3, 9, 18, 36, 72]);
+    expect(branches.every((path) => path.getAttribute("d")!.startsWith("M"))).toBe(true);
+    expect(branches[0]!.getAttribute("d")).toMatch(/^M300 520Q[\d.]+ 456 300 392$/u);
+    // Every branch is grown from the one before, so the last twig is in its place only if all of them are.
+    expect(branches[5]!.getAttribute("d")!.endsWith("M509.5 336.1Q518.4 345.6 531.1 355.1")).toBe(true);
+    expect(branches.map((path) => ["stroke-width", "stroke-opacity"].map((name) => Number(path.getAttribute(name)).toFixed(2)).join(" "))).toEqual(["3.05 0.40", "2.50 0.34", "1.95 0.29", "1.40 0.23", "0.85 0.17", "0.30 0.12"]);
+    const stars = [...tree!.querySelectorAll("circle")].map((star) => said(star, "cx", "cy", "r", "fill", "fill-opacity"));
+    expect(stars).toHaveLength(42);
+    expect([stars[0], stars[1], stars[4], stars[5]]).toEqual(["118.8 334.2 2.6 var(--coin) 0.95", "53.8 367.1 1.3 var(--primary) 0.55", "79 251.1 1.3 var(--coin) 0.55", "107.7 232.8 2.6 var(--primary) 0.95"]);
+    cleanup();
+    decor("dailyTree");
+    expect(paths("ghostTree")).toEqual(branches.map((path) => path.getAttribute("d")));
+  });
+});
+
+describe("whether it moves", () => {
+  const motion = () => root()!.dataset.motion;
+  const hide = (hidden: boolean) => {
+    vi.spyOn(document, "hidden", "get").mockReturnValue(hidden);
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  };
+
+  it("waits while the page is hidden", () => {
+    decor("mpShell");
+    expect(motion()).toBe("on");
+    hide(true);
+    expect(motion()).toBe("paused");
+    hide(false);
+    expect(motion()).toBe("on");
+  });
+
+  it("does not move at all in the browser tests, but for one that asks to see it", () => {
+    vi.stubEnv("NEXT_PUBLIC_STILL", "on");
+    decor("mpShell");
+    expect(motion()).toBe("off");
+    hide(true);
+    expect(motion()).toBe("off");
+    hide(false);
+    cleanup();
+    window.__atmosphere = "on";
+    decor("mpShell");
+    expect(motion()).toBe("on");
+  });
+
+  it("a player's page never hears of the tests' word", () => {
+    vi.stubEnv("NEXT_PUBLIC_STILL", "off");
+    expect(still()).toBe(false);
+    vi.stubEnv("NEXT_PUBLIC_STILL", "on");
+    expect(still()).toBe(true);
+    vi.stubGlobal("window", undefined);
+    expect(still()).toBe(true);
+  });
+
+  it("changes nothing but transform and opacity", () => {
+    const css = readFileSync(join(import.meta.dirname, "../../styles/decor.css"), "utf8");
+    const frames = [...css.matchAll(/@keyframes \w+ \{(.*?)\n\}/gsu)].map(([, body]) => body!);
+    expect(frames).toHaveLength(3);
+    const changed = frames.flatMap((body) => [...body.matchAll(/([\w-]+):/gu)].map(([, property]) => property));
+    expect(new Set(changed)).toEqual(new Set(["transform", "opacity"]));
+  });
+});

@@ -56,6 +56,8 @@
 @import "../styles/pyramid.css";
 /* Its branch in the lobby, and its layer, which is the cup's with the arena's head. */
 @import "../styles/pyramid-lobby.css";
+/* What stands behind the content of a screen. */
+@import "../styles/decor.css";
 /* The server's update: a bar over every screen. */
 @import "../styles/update-bar.css";
 /* What each update brought: the lobby's button with its dot, and the dialog. */

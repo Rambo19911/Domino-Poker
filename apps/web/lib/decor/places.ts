@@ -1,0 +1,384 @@
+/**
+ * Decor: what stands behind a screen's content, so that an empty list is not an empty screen. Here is
+ * what stands where, how large and how strong; how it is drawn is `components/decor/Decor.tsx`.
+ *
+ * A place is the part of a screen its decor lies in, and its numbers are pixels in a region of the size
+ * `region`. In a region of another size `boxIn` lays the pieces out.
+ */
+
+export type Size = readonly [width: number, height: number];
+
+export interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** What a piece is lit with. All of them follow the screen's theme but the last two: a boss's blue and a warm white. */
+export type Colour = "primary" | "deep" | "gold" | "danger" | "guard" | "pale";
+
+/** The start, the middle or the end of a side. */
+type Edge = 0 | 0.5 | 1;
+
+interface Standing extends Box {
+  /** The point of the region it keeps its distance from. */
+  readonly anchor: readonly [Edge, Edge];
+  /** How strong it is while the list in front of it is empty, and once there is something in it. */
+  readonly opacity: number;
+  readonly full: number;
+}
+
+/** Rays round the middle of their box, from one angle to another: 0 is right, -90 is up. */
+export interface Rays {
+  readonly kind: "rays";
+  readonly colour: Colour;
+  readonly from: number;
+  readonly to: number;
+  readonly count: number;
+  /** Where they begin, as a part of their length. */
+  readonly inner: number;
+  /** Thin arcs round the beginning; for rays that go half round. */
+  readonly arcs: 0 | 3;
+}
+
+export type Piece = Standing &
+  (
+    | { readonly kind: "object"; readonly name: ObjectName; readonly flip?: true; readonly tint?: "danger" }
+    /** A row of loose tiles, one over another. */
+    | { readonly kind: "tiles"; readonly flip?: true }
+    | Rays
+    | { readonly kind: "glow" | "beam"; readonly colour: Colour }
+    | { readonly kind: "line" | "arch" | "ghostTree" }
+  );
+
+export interface Place {
+  /** The region in a window of 1920 x 910. */
+  readonly region: Size;
+  /** The region in a window of 1366 x 768, if the decor is there. */
+  readonly small?: Size;
+  /** The windows with room for it, as a media query. */
+  readonly from: string;
+  /** The corners of the region that carry the lines of a frame. */
+  readonly corners?: string;
+  /** How far under the region the screen leaves room, for a foot that stands a little lower. */
+  readonly below?: number;
+  readonly pieces: readonly Piece[];
+}
+
+type Sides = readonly [left: number, top: number, right: number, bottom: number];
+
+/**
+ * The pictures, `<name>.avif`: height by width, and the part of each that is seen. The rest is a clear rim,
+ * so a box may reach out of its region while nothing that is seen does.
+ */
+export const OBJECTS = {
+  table: { ratio: 0.5625, seen: [0.07, 0.144, 0.93, 0.856] },
+  chain: { ratio: 0.5625, seen: [0.009, 0.373, 0.845, 0.612] },
+  cup: { ratio: 0.5625, seen: [0.048, 0.241, 0.952, 0.757] },
+  fan: { ratio: 0.5625, seen: [0.07, 0.121, 0.929, 0.88] },
+  coins: { ratio: 0.5625, seen: [0.066, 0.359, 0.964, 0.641] },
+  lock: { ratio: 0.5625, seen: [0.099, 0.071, 0.9, 0.926] },
+  monolith: { ratio: 1.3328, seen: [0.13, 0.069, 0.869, 0.918] },
+  plinth: { ratio: 0.5625, seen: [0.071, 0.084, 0.929, 0.914] }
+} as const satisfies Record<string, { readonly ratio: number; readonly seen: Sides }>;
+
+export type ObjectName = keyof typeof OBJECTS;
+
+/** The loose tiles of a row, `drift-<n>.avif`: left, top and size, in widths of the row. */
+export const TILES = [
+  [0.05, 0.3071, 0.6905],
+  [0.4363, 0.8779, 0.3418],
+  [0.1112, 1.1327, 0.618],
+  [0.4685, 1.547, 0.3107],
+  [0.3201, 1.8368, 0.5455]
+] as const;
+
+/** The row as a whole, like one of the objects. */
+export const ROW = { ratio: 1016 / 420, seen: [0.199, 0.131, 0.772, 0.981] } as const;
+
+const WIDE = "(min-width: 1101px) and (min-height: 601px)";
+const TALL = "(min-width: 1101px) and (min-height: 681px)";
+/** A table is drawn 16:9: only a window wider than that has something beside it. */
+const BESIDE_TABLE = "(min-aspect-ratio: 21/10) and (min-height: 601px)";
+
+export const PLACES = {
+  classicList: {
+    region: [1505, 699], small: [951, 557], from: WIDE, corners: "tl tr bl br",
+    pieces: [
+      { kind: "glow", colour: "deep", x: 112, y: -78, width: 1280, height: 660, opacity: 0.3, full: 0.3, anchor: [0.5, 0.5] },
+      { kind: "rays", colour: "primary", x: 132, y: -98, width: 1240, height: 1240, from: -180, to: 0, count: 37, inner: 0.3, arcs: 3, opacity: 0.28, full: 0.16, anchor: [0.5, 1] },
+      { kind: "beam", colour: "primary", x: 372, y: 0, width: 760, height: 520, opacity: 0.1, full: 0.1, anchor: [0.5, 0.5] },
+      { kind: "tiles", x: 32, y: -2, width: 268, height: 648, opacity: 0.8, full: 0.18, anchor: [0, 0.5] },
+      { kind: "tiles", x: 1208, y: -2, width: 268, height: 648, opacity: 0.8, full: 0.18, flip: true, anchor: [1, 0.5] },
+      { kind: "object", name: "table", x: 276, y: 4, width: 953, height: 536, opacity: 1, full: 0.17, anchor: [0.5, 0.5] }
+    ]
+  },
+  classicSide: {
+    region: [338, 765], small: [338, 623], from: WIDE,
+    pieces: [
+      { kind: "glow", colour: "deep", x: -31, y: 538, width: 400, height: 260, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
+      { kind: "rays", colour: "primary", x: -61, y: 528, width: 460, height: 460, from: -180, to: 0, count: 19, inner: 0.2, arcs: 3, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
+      { kind: "object", name: "fan", x: 61, y: 602, width: 220, height: 124, opacity: 1, full: 0.75, anchor: [0.5, 1] },
+      { kind: "line", x: 24, y: 532, width: 290, height: 24, opacity: 0.85, full: 0.85, anchor: [0.5, 1] }
+    ]
+  },
+  cupPath: {
+    region: [1205, 711], small: [651, 569], from: TALL, corners: "bl br",
+    pieces: [
+      { kind: "glow", colour: "deep", x: -17, y: 274, width: 1240, height: 600, opacity: 0.36, full: 0.36, anchor: [0.5, 1] },
+      { kind: "rays", colour: "gold", x: 123, y: 140, width: 960, height: 960, from: -180, to: 0, count: 33, inner: 0.3, arcs: 3, opacity: 0.36, full: 0.16, anchor: [0.5, 1] },
+      { kind: "beam", colour: "gold", x: 343, y: 264, width: 520, height: 430, opacity: 0.1, full: 0.1, anchor: [0.5, 1] },
+      { kind: "object", name: "cup", x: -5, y: 112, width: 1213, height: 682, opacity: 0.91, full: 0.2, anchor: [0.5, 0.5] }
+    ]
+  },
+  cupKnow: {
+    region: [338, 711], small: [338, 569], from: TALL, corners: "br",
+    pieces: [
+      { kind: "glow", colour: "deep", x: -12, y: 444, width: 360, height: 300, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
+      { kind: "rays", colour: "primary", x: -62, y: 452, width: 460, height: 460, from: -180, to: 0, count: 19, inner: 0.2, arcs: 3, opacity: 0.32, full: 0.32, anchor: [0.5, 1] },
+      { kind: "object", name: "fan", x: 63, y: 497, width: 214, height: 120, opacity: 1, full: 0.7, anchor: [0.5, 1] },
+      { kind: "line", x: 23, y: 362, width: 290, height: 24, opacity: 0.85, full: 0.85, anchor: [0.5, 0.5] }
+    ]
+  },
+  bossArena: {
+    region: [1896, 886], from: "(min-width: 1840px) and (min-height: 681px)",
+    pieces: [
+      { kind: "glow", colour: "deep", x: -82, y: 398, width: 520, height: 660, opacity: 0.6, full: 0.6, anchor: [0, 1] },
+      { kind: "glow", colour: "danger", x: 1456, y: 398, width: 520, height: 660, opacity: 0.55, full: 0.55, anchor: [1, 1] },
+      { kind: "beam", colour: "primary", x: 13, y: 78, width: 330, height: 760, opacity: 0.22, full: 0.22, anchor: [0, 1] },
+      { kind: "beam", colour: "danger", x: 1551, y: 78, width: 330, height: 760, opacity: 0.22, full: 0.22, anchor: [1, 1] },
+      { kind: "rays", colour: "primary", x: -382, y: 308, width: 1120, height: 1120, from: -128, to: -52, count: 17, inner: 0.3, arcs: 0, opacity: 0.42, full: 0.42, anchor: [0, 1] },
+      { kind: "rays", colour: "danger", x: 1156, y: 308, width: 1120, height: 1120, from: -128, to: -52, count: 17, inner: 0.3, arcs: 0, opacity: 0.42, full: 0.42, anchor: [1, 1] },
+      { kind: "object", name: "monolith", x: 30, y: 456, width: 296, height: 394, opacity: 1, full: 1, anchor: [0, 1] },
+      { kind: "object", name: "monolith", tint: "danger", x: 1568, y: 456, width: 296, height: 394, opacity: 1, full: 1, anchor: [1, 1] },
+      { kind: "glow", colour: "primary", x: 201, y: 31, width: 460, height: 340, opacity: 0.22, full: 0.22, anchor: [0, 0] },
+      { kind: "glow", colour: "guard", x: 601, y: 31, width: 460, height: 340, opacity: 0.24, full: 0.24, anchor: [0.5, 0] },
+      { kind: "glow", colour: "danger", x: 1001, y: 31, width: 460, height: 340, opacity: 0.26, full: 0.26, anchor: [0.5, 0] },
+      { kind: "line", x: 356, y: 302, width: 1180, height: 24, opacity: 0.8, full: 0.8, anchor: [0.5, 0.5] }
+    ]
+  },
+  mpPublic: {
+    region: [440, 640], small: [428, 578], from: WIDE, corners: "bl br",
+    pieces: [
+      { kind: "glow", colour: "deep", x: -80, y: 142, width: 600, height: 460, opacity: 0.32, full: 0.32, anchor: [0.5, 1] },
+      { kind: "rays", colour: "primary", x: -80, y: 192, width: 600, height: 600, from: -180, to: 0, count: 25, inner: 0.3, arcs: 3, opacity: 0.26, full: 0.14, anchor: [0.5, 1] },
+      { kind: "object", name: "table", x: 23, y: 249, width: 393, height: 221, opacity: 0.82, full: 0.18, anchor: [0.5, 0.5] },
+      { kind: "line", x: 55, y: 582, width: 330, height: 24, opacity: 0.6, full: 0.6, anchor: [0.5, 1] }
+    ]
+  },
+  mpPrivate: {
+    region: [440, 640], small: [428, 578], from: WIDE, corners: "bl br",
+    pieces: [
+      { kind: "glow", colour: "deep", x: -81, y: 142, width: 600, height: 460, opacity: 0.32, full: 0.32, anchor: [0.5, 1] },
+      { kind: "rays", colour: "primary", x: -81, y: 192, width: 600, height: 600, from: -180, to: 0, count: 25, inner: 0.3, arcs: 3, opacity: 0.26, full: 0.14, anchor: [0.5, 1] },
+      { kind: "object", name: "lock", x: 96, y: 294, width: 252, height: 142, opacity: 0.82, full: 0.18, anchor: [0.5, 0.5] },
+      { kind: "line", x: 54, y: 582, width: 330, height: 24, opacity: 0.6, full: 0.6, anchor: [0.5, 1] },
+      { kind: "rays", colour: "primary", x: -558, y: 52, width: 1520, height: 1520, from: -174, to: -6, count: 47, inner: 0.1, arcs: 0, opacity: 0.3, full: 0.3, anchor: [0.5, 1] }
+    ]
+  },
+  mpShell: {
+    region: [1919, 907], from: "(min-width: 1800px) and (min-height: 681px)",
+    pieces: [
+      { kind: "tiles", x: 14, y: 110, width: 282, height: 682, opacity: 0.96, full: 0.84, anchor: [0, 0.5] },
+      { kind: "tiles", x: 1626, y: 110, width: 282, height: 682, opacity: 0.96, full: 0.84, flip: true, anchor: [1, 0.5] },
+      { kind: "glow", colour: "deep", x: -60, y: 80, width: 420, height: 840, opacity: 0.3, full: 0.3, anchor: [0, 1] },
+      { kind: "glow", colour: "deep", x: 1560, y: 80, width: 420, height: 840, opacity: 0.3, full: 0.3, anchor: [1, 1] },
+      { kind: "line", x: 300, y: 824, width: 1320, height: 24, opacity: 0.7, full: 0.7, anchor: [0.5, 1] }
+    ]
+  },
+  pyramidLobby: {
+    region: [1896, 886], small: [1342, 744], from: TALL, corners: "bl br",
+    pieces: [
+      { kind: "glow", colour: "deep", x: 388, y: 58, width: 1120, height: 660, opacity: 0.42, full: 0.42, anchor: [0.5, 0.5] },
+      { kind: "rays", colour: "gold", x: 308, y: -130, width: 1280, height: 1280, from: -180, to: 0, count: 45, inner: 0.2, arcs: 0, opacity: 0.36, full: 0.36, anchor: [0.5, 0.5] },
+      { kind: "object", name: "chain", x: 28, y: 528, width: 690, height: 388, opacity: 0.69, full: 0.42, anchor: [0, 1] },
+      { kind: "object", name: "chain", x: 1178, y: 528, width: 690, height: 388, opacity: 0.69, full: 0.42, flip: true, anchor: [1, 1] },
+      { kind: "glow", colour: "deep", x: 1320, y: 198, width: 560, height: 340, opacity: 0.4, full: 0.4, anchor: [1, 0.5] },
+      { kind: "rays", colour: "gold", x: 1370, y: 178, width: 460, height: 460, from: -180, to: 0, count: 23, inner: 0.3, arcs: 3, opacity: 0.34, full: 0.14, anchor: [1, 0.5] },
+      { kind: "object", name: "cup", x: 1340, y: 250, width: 520, height: 293, opacity: 0.82, full: 0.17, anchor: [1, 0.5] },
+      { kind: "line", x: 88, y: 200, width: 412, height: 24, opacity: 0.7, full: 0.7, anchor: [0, 0] },
+      { kind: "line", x: 88, y: 294, width: 412, height: 24, opacity: 0.45, full: 0.45, anchor: [0, 0.5] },
+      { kind: "line", x: 88, y: 389, width: 412, height: 24, opacity: 0.45, full: 0.45, anchor: [0, 0.5] },
+      { kind: "line", x: 578, y: 516, width: 740, height: 24, opacity: 0.9, full: 0.9, anchor: [0.5, 0.5] }
+    ]
+  },
+  waitingRoom: {
+    region: [1918, 905], from: BESIDE_TABLE,
+    pieces: [
+      { kind: "glow", colour: "deep", x: 16, y: -25, width: 1400, height: 960, opacity: 0.3, full: 0.3, anchor: [0.5, 1] },
+      { kind: "tiles", x: -6, y: 200, width: 205, height: 496, opacity: 0.8, full: 0.7, anchor: [0, 0.5] },
+      { kind: "tiles", x: 1722, y: 120, width: 190, height: 460, opacity: 0.72, full: 0.63, flip: true, anchor: [1, 0.5] },
+      { kind: "glow", colour: "primary", x: 161, y: 38, width: 232, height: 232, opacity: 0.24, full: 0.24, anchor: [0, 0] },
+      { kind: "glow", colour: "primary", x: 907, y: 44, width: 232, height: 232, opacity: 0.24, full: 0.24, anchor: [0.5, 0] },
+      { kind: "glow", colour: "primary", x: 1039, y: 638, width: 232, height: 232, opacity: 0.24, full: 0.24, anchor: [0.5, 1] },
+      { kind: "rays", colour: "primary", x: 1177, y: 476, width: 660, height: 660, from: -180, to: 0, count: 23, inner: 0.3, arcs: 3, opacity: 0.22, full: 0.22, anchor: [1, 1] }
+    ]
+  },
+  table: {
+    region: [1918, 905], from: BESIDE_TABLE,
+    pieces: [
+      { kind: "glow", colour: "deep", x: 16, y: -25, width: 1400, height: 960, opacity: 0.22, full: 0.22, anchor: [0.5, 1] },
+      { kind: "tiles", x: -6, y: 200, width: 205, height: 496, opacity: 0.64, full: 0.56, anchor: [0, 0.5] },
+      { kind: "tiles", x: 1722, y: 300, width: 190, height: 460, opacity: 0.56, full: 0.49, flip: true, anchor: [1, 0.5] }
+    ]
+  },
+  dailyTree: {
+    region: [1057, 734], small: [1057, 630], from: WIDE,
+    pieces: [
+      { kind: "glow", colour: "deep", x: 14, y: -50, width: 640, height: 660, opacity: 0.55, full: 0.55, anchor: [0, 0.5] },
+      { kind: "rays", colour: "primary", x: -186, y: 20, width: 1040, height: 1040, from: -160, to: -20, count: 29, inner: 0.2, arcs: 0, opacity: 0.26, full: 0.26, anchor: [0, 1] },
+      { kind: "arch", x: 64, y: 14, width: 540, height: 640, opacity: 0.75, full: 0.75, anchor: [0, 0.5] },
+      { kind: "ghostTree", x: 34, y: -40, width: 600, height: 540, opacity: 0.85, full: 0.85, anchor: [0, 0] },
+      { kind: "beam", colour: "pale", x: 74, y: 20, width: 520, height: 560, opacity: 0.15, full: 0.15, anchor: [0, 0.5] }
+    ]
+  },
+  dailyTasks: {
+    region: [1057, 731], small: [1057, 630], from: WIDE,
+    pieces: [
+      { kind: "glow", colour: "gold", x: -32, y: 510, width: 1120, height: 340, opacity: 0.22, full: 0.22, anchor: [0.5, 1] },
+      { kind: "glow", colour: "deep", x: -92, y: 480, width: 1240, height: 440, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
+      { kind: "rays", colour: "gold", x: 108, y: 290, width: 840, height: 840, from: -180, to: 0, count: 33, inner: 0.24, arcs: 3, opacity: 0.28, full: 0.28, anchor: [0.5, 1] },
+      { kind: "object", name: "coins", x: 6, y: 278, width: 1046, height: 588, opacity: 0.99, full: 0.6, anchor: [0.5, 1] }
+    ]
+  },
+  "store.slam_fx": {
+    region: [918, 645], small: [918, 520], from: WIDE,
+    pieces: [
+      { kind: "glow", colour: "deep", x: -106, y: 442, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
+      { kind: "object", name: "chain", x: 20, y: 342, width: 872, height: 491, opacity: 0.66, full: 0.14, anchor: [0.5, 1] }
+    ]
+  },
+  "store.tile_material": {
+    region: [918, 645], small: [918, 520], from: WIDE,
+    pieces: [
+      { kind: "glow", colour: "deep", x: -106, y: 431, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
+      { kind: "object", name: "chain", x: 20, y: 334, width: 872, height: 491, opacity: 0.66, full: 0.14, anchor: [0.5, 1] },
+      { kind: "rays", colour: "gold", x: 834, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [1, 0.5] },
+      { kind: "glow", colour: "gold", x: 884, y: 491, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [1, 1] }
+    ]
+  },
+  "store.sound_pack": {
+    region: [918, 645], small: [918, 520], from: WIDE,
+    pieces: [
+      { kind: "glow", colour: "deep", x: -106, y: 432, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
+      { kind: "object", name: "chain", x: 20, y: 234, width: 872, height: 491, opacity: 0.66, full: 0.14, anchor: [0.5, 1] },
+      { kind: "rays", colour: "gold", x: 834, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [1, 0.5] },
+      { kind: "glow", colour: "gold", x: 884, y: 492, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [1, 1] }
+    ]
+  },
+  "store.theme": {
+    region: [918, 645], small: [918, 520], from: WIDE,
+    pieces: [
+      { kind: "glow", colour: "deep", x: -106, y: 432, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
+      { kind: "object", name: "chain", x: 20, y: 328, width: 872, height: 491, opacity: 0.66, full: 0.14, anchor: [0.5, 1] },
+      { kind: "rays", colour: "gold", x: 834, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [1, 0.5] },
+      { kind: "glow", colour: "gold", x: 884, y: 492, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [1, 1] }
+    ]
+  },
+  "store.title": {
+    region: [918, 645], small: [918, 520], from: WIDE,
+    pieces: [
+      { kind: "glow", colour: "deep", x: -106, y: 428, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
+      { kind: "rays", colour: "gold", x: 164, y: 193, width: 580, height: 580, from: -180, to: 0, count: 33, inner: 0.26, arcs: 0, opacity: 0.3, full: 0.13, anchor: [0.5, 1] },
+      { kind: "object", name: "fan", x: 275, y: 347, width: 365, height: 205, opacity: 0.66, full: 0.14, anchor: [0.5, 1] },
+      { kind: "rays", colour: "gold", x: 834, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [1, 0.5] },
+      { kind: "glow", colour: "gold", x: 884, y: 488, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [1, 1] }
+    ]
+  },
+  "store.nameplate": {
+    region: [918, 645], small: [918, 520], from: WIDE,
+    pieces: [
+      { kind: "glow", colour: "deep", x: -106, y: 435, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
+      { kind: "rays", colour: "gold", x: 154, y: 184, width: 600, height: 600, from: -180, to: 0, count: 33, inner: 0.26, arcs: 0, opacity: 0.3, full: 0.13, anchor: [0.5, 1] },
+      { kind: "object", name: "fan", x: 268, y: 343, width: 377, height: 212, opacity: 0.66, full: 0.14, anchor: [0.5, 1] },
+      { kind: "rays", colour: "gold", x: 834, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [1, 0.5] },
+      { kind: "glow", colour: "gold", x: 884, y: 495, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [1, 1] }
+    ]
+  },
+  "store.victory_fx": {
+    region: [918, 645], small: [918, 520], from: WIDE,
+    pieces: [
+      { kind: "glow", colour: "deep", x: -106, y: 434, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
+      { kind: "rays", colour: "gold", x: -16, y: 136, width: 940, height: 940, from: -180, to: 0, count: 33, inner: 0.26, arcs: 0, opacity: 0.3, full: 0.13, anchor: [0.5, 1] },
+      { kind: "object", name: "cup", x: -23, y: 175, width: 951, height: 535, opacity: 0.66, full: 0.14, anchor: [0.5, 1] },
+      { kind: "rays", colour: "gold", x: 834, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [1, 0.5] },
+      { kind: "glow", colour: "gold", x: 884, y: 494, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [1, 1] }
+    ]
+  },
+  "store.sticker_pack": {
+    region: [918, 645], small: [918, 520], from: WIDE,
+    pieces: [
+      { kind: "glow", colour: "deep", x: -106, y: 432, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
+      { kind: "rays", colour: "gold", x: 149, y: 173, width: 610, height: 610, from: -180, to: 0, count: 33, inner: 0.26, arcs: 0, opacity: 0.3, full: 0.13, anchor: [0.5, 1] },
+      { kind: "object", name: "fan", x: 265, y: 335, width: 384, height: 216, opacity: 0.66, full: 0.14, anchor: [0.5, 1] },
+      { kind: "rays", colour: "gold", x: 834, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [1, 0.5] },
+      { kind: "glow", colour: "gold", x: 884, y: 492, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [1, 1] }
+    ]
+  },
+  "store.banner": {
+    region: [918, 645], small: [918, 520], from: WIDE,
+    pieces: [
+      { kind: "glow", colour: "deep", x: -106, y: 437, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
+      { kind: "object", name: "coins", x: -31, y: 274, width: 969, height: 545, opacity: 0.66, full: 0.14, anchor: [0.5, 1] },
+      { kind: "rays", colour: "gold", x: 834, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [1, 0.5] },
+      { kind: "glow", colour: "gold", x: 884, y: 497, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [1, 1] }
+    ]
+  },
+  "store.bot_assistant": {
+    region: [918, 645], small: [918, 520], from: WIDE,
+    pieces: [
+      { kind: "glow", colour: "deep", x: -106, y: 437, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
+      { kind: "rays", colour: "primary", x: 54, y: 168, width: 800, height: 800, from: -180, to: 0, count: 33, inner: 0.4, arcs: 3, opacity: 0.28, full: 0.28, anchor: [0.5, 1] },
+      { kind: "object", name: "table", x: 111, y: 223, width: 686, height: 386, opacity: 0.69, full: 0.42, anchor: [0.5, 0.5] },
+      { kind: "rays", colour: "gold", x: 834, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [1, 0.5] },
+      { kind: "glow", colour: "gold", x: 884, y: 497, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [1, 1] }
+    ]
+  },
+  "store.vault_tier": {
+    region: [918, 645], small: [918, 520], from: WIDE,
+    pieces: [
+      { kind: "glow", colour: "deep", x: -106, y: 433, width: 1120, height: 380, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
+      { kind: "glow", colour: "deep", x: 74, y: 18, width: 760, height: 660, opacity: 0.45, full: 0.45, anchor: [0.5, 1] },
+      { kind: "rays", colour: "gold", x: -166, y: 8, width: 1240, height: 1240, from: -170, to: -10, count: 37, inner: 0.3, arcs: 0, opacity: 0.28, full: 0.28, anchor: [0.5, 1] },
+      { kind: "rays", colour: "gold", x: 834, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [1, 0.5] },
+      { kind: "glow", colour: "gold", x: 884, y: 493, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [1, 1] }
+    ]
+  },
+  storePanel: {
+    region: [360, 645], small: [360, 520], from: WIDE,
+    pieces: [
+      { kind: "rays", colour: "gold", x: -84, y: -132, width: 520, height: 520, from: 0, to: 360, count: 49, inner: 0.47, arcs: 0, opacity: 0.24, full: 0.24, anchor: [0.5, 0.5] },
+      { kind: "line", x: 26, y: 471, width: 300, height: 24, opacity: 0.85, full: 0.85, anchor: [0.5, 1] },
+      { kind: "glow", colour: "gold", x: -34, y: 502, width: 420, height: 180, opacity: 0.3, full: 0.3, anchor: [0.5, 1] }
+    ]
+  },
+  treeScene: {
+    region: [540, 540], from: WIDE, below: 14,
+    pieces: [
+      { kind: "object", name: "plinth", x: 122, y: 396, width: 296, height: 167, opacity: 1, full: 1, anchor: [0.5, 1] },
+      { kind: "glow", colour: "primary", x: 122, y: 402, width: 296, height: 87, opacity: 0.4, full: 0.4, anchor: [0.5, 1] }
+    ]
+  }
+} as const satisfies Record<string, Place>;
+
+export type PlaceName = keyof typeof PLACES;
+
+/** The acorn, the sprout and the sapling stand on the pedestal of `treeScene`, higher than the ground by `lift` pixels of the scene. The larger trees have a base of their own. */
+export const PEDESTAL = { steps: [0, 1, 2], lift: 78 } as const;
+
+/** Where a piece lies in a region of the size `size`. It is never larger than drawn, and its distance from its anchor shrinks with it. */
+export function boxIn(region: Size, size: Size, { x, y, width, height, anchor }: Box & Pick<Standing, "anchor">): Box {
+  const scale = Math.min(1, size[0] / region[0], size[1] / region[1]);
+  const along = (side: 0 | 1, at: number): number => anchor[side] * size[side] + (at - anchor[side] * region[side]) * scale;
+  return { x: along(0, x), y: along(1, y), width: width * scale, height: height * scale };
+}
+
+/** What the eye sees of a piece that lies in `box`. */
+export function seenOf(piece: Piece, box: Box): Box {
+  const picture = piece.kind === "object" ? OBJECTS[piece.name] : piece.kind === "tiles" ? ROW : undefined;
+  if (picture === undefined) return box;
+  const [left, top, right, bottom] = picture.seen;
+  const start = "flip" in piece ? 1 - right : left;
+  return { x: box.x + start * box.width, y: box.y + top * box.height, width: (right - left) * box.width, height: (bottom - top) * box.height };
+}

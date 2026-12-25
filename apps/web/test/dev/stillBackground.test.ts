@@ -1,12 +1,16 @@
+import type { NextConfig } from "next";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const SCREENS = ["lobby", "mp-lobby", "sp-room", "mp-room"];
 
+async function siteConfig(): Promise<NextConfig> {
+  vi.resetModules();
+  return (await import("../../next.config")).default;
+}
+
 /** Where the site sends a request for a picture, and what it answers there. */
 async function rewrites(): Promise<readonly unknown[]> {
-  vi.resetModules();
-  const { default: config } = await import("../../next.config");
-  const all = await config.rewrites!();
+  const all = await (await siteConfig()).rewrites!();
   return Array.isArray(all) ? all : (all.beforeFiles ?? []);
 }
 
@@ -42,5 +46,24 @@ describe("the still backgrounds of the browser tests", () => {
     vi.stubEnv("STILL_BACKGROUNDS", "on");
     expect(await rewrites()).toEqual([]);
     expect((await picture("lobby")).status).toBe(404);
+  });
+});
+
+describe("what the page is told, so that nothing in front of the backgrounds moves either", () => {
+  const told = async (): Promise<string | undefined> => (await siteConfig()).env?.NEXT_PUBLIC_STILL;
+
+  it("goes by the same switch", async () => {
+    vi.stubEnv("STILL_BACKGROUNDS", "");
+    expect(await told()).toBe("off");
+    vi.stubEnv("STILL_BACKGROUNDS", "on");
+    expect(await told()).toBe("on");
+  });
+
+  it("is never on in a production build, whatever the environment says", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("STILL_BACKGROUNDS", "on");
+    vi.stubEnv("NEXT_PUBLIC_STILL", "on");
+    // Said, not left out: Next takes a NEXT_PUBLIC_ word from the environment when the config is silent.
+    expect(await told()).toBe("off");
   });
 });
