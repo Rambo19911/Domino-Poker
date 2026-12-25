@@ -48,6 +48,8 @@ export type Piece = Standing &
     /** A row of loose tiles, one over another. */
     | { readonly kind: "tiles"; readonly flip?: true }
     | Rays
+    /** Each has four points and twinkles by itself: where its middle is in the piece, and how far its points reach. */
+    | { readonly kind: "sparks"; readonly at: readonly (readonly [x: number, y: number, reach: number])[] }
     | { readonly kind: "glow" | "beam"; readonly colour: Colour }
     | { readonly kind: "line" | "arch" | "ghostTree" }
   );
@@ -257,7 +259,7 @@ export const PLACES = {
     ]
   },
   // Round the scene, 620 px wide here, whose middle is at 520, 410: with it all of this gets smaller (daily-tree.css).
-  // `full`: the tree is fully grown, and there is none to come.
+  // `full`: the tree is fully grown, there is none to come, and it has stars of its own.
   dailyTree: {
     region: [1040, 704], small: [899, 609], from: WIDE,
     pieces: [
@@ -265,7 +267,8 @@ export const PLACES = {
       { kind: "rays", colour: "primary", x: 0, y: 70, width: 1040, height: 1040, from: -160, to: -20, count: 29, inner: 0.2, arcs: 0, opacity: 0.26, full: 0.26, anchor: [0.5, 0.5] },
       { kind: "arch", x: 250, y: 64, width: 540, height: 640, opacity: 0.75, full: 0.75, anchor: [0.5, 0.5] },
       { kind: "ghostTree", x: 220, y: 10, width: 600, height: 540, opacity: 0.85, full: 0, anchor: [0.5, 0.5] },
-      { kind: "beam", colour: "pale", x: 260, y: 70, width: 520, height: 560, opacity: 0.15, full: 0.15, anchor: [0.5, 0.5] }
+      { kind: "beam", colour: "pale", x: 260, y: 70, width: 520, height: 560, opacity: 0.15, full: 0.15, anchor: [0.5, 0.5] },
+      { kind: "sparks", x: 368, y: 161, width: 298, height: 275, at: [[8, 123, 8], [288, 73, 10], [248, 249, 6], [58, 269, 6], [152, 9, 9]], opacity: 1, full: 0, anchor: [0.5, 0.5] }
     ]
   },
   // Light at the foot of the window. It ends where the cards of the lists begin, for they let it through.

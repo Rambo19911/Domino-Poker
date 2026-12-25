@@ -2,13 +2,14 @@ import { TREE_STEPS, type DailyRewards, type TreeView } from "@domino-poker/shar
 import { expect, type Page } from "@playwright/test";
 
 import { PEDESTAL, type Box } from "../../apps/web/lib/decor/places";
-import { at, expectBehind, expectInside, isOver, LAPTOP, linesIn, objectOf, OWNERS, PHONE, playServer, readBadly, seenIn, SMALL, takeAway, type Visitor } from "./decor-parts";
+import { at, expectBehind, expectInside, isOver, LAPTOP, linesIn, objectOf, openFrom, OWNERS, PHONE, playServer, readBadly, seenIn, SMALL, takeAway, type Visitor } from "./decor-parts";
 import { test } from "./strong-computer";
 
 // The Domino Tree in the window of daily rewards: an arch and the tree that will grow behind it, and a pedestal under the
 // acorn, the seedling and the sapling. They stand higher by it; nothing else of the window moves.
 
 const WINDOW = ".dailyWindow";
+const TAB = "#daily-tab-tree";
 const TREE = ".treeBox > img";
 /** The scene is drawn so wide, and made to fit. */
 const SCENE = 540;
@@ -40,14 +41,8 @@ async function open(page: Page, visitor: Visitor, step: Step, fruit = 0): Promis
     "/daily/tree/collect": paid,
     "/daily/tree/grow": grown
   });
-  await page.goto("/");
-  // The page is seen before its buttons work: pressed until the window opens.
-  const tab = page.locator("#daily-tab-tree");
-  await expect(async () => {
-    if (!(await page.locator(WINDOW).isVisible())) await page.locator(".lobbyDailyButton").click({ timeout: 1_000 });
-    await expect(tab).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 25_000 });
-  await tab.click();
+  await openFrom(page, ".lobbyDailyButton", TAB);
+  await page.locator(TAB).click();
   await settled(page);
 }
 
@@ -101,6 +96,7 @@ for (const size of COMPUTERS)
       await open(page, { size }, step, 3);
       await expect(page.locator(at("treeScene"))).toHaveCount(0);
       await expect(page.locator(`${at("dailyTree")} > [data-kind="ghostTree"]`)).toHaveCSS("opacity", step === 5 ? "0" : "0.85");
+      await expect(page.locator(`${at("dailyTree")} > [data-kind="sparks"]`)).toHaveCSS("opacity", step === 5 ? "0" : "1");
       const before = await boxOf(page, TREE);
       expect(await heightOf(page)).toBeCloseTo(GROUND, 0);
       await expectAllInPlace(page);
@@ -182,4 +178,27 @@ test("on a phone there is no decor, and the tree stands on the ground", async ({
     expect(await heightOf(page)).toBeCloseTo(GROUND, 0);
     await page.goto("about:blank");
   }
+});
+
+test("the sparks in the arch twinkle, and stand still where motion is spared", async ({ page }) => {
+  const twinkling = (): Promise<number> => page.locator(".decorSpark").evaluateAll((all) => all.filter((spark) => spark.getAnimations().some(({ playState }) => playState === "running")).length);
+  await open(page, { size: OWNERS }, 1);
+  await expect(page.locator(".decorSpark")).toHaveCount(5);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  expect(await twinkling(), "in a browser test").toBe(0);
+
+  await page.goto("about:blank");
+  await page.addInitScript(() => void Object.assign(window, { __atmosphere: "on" }));
+  await open(page, { size: OWNERS }, 1);
+  await expect.poll(twinkling).toBe(5);
+  const say = (motion: string): Promise<void> => page.locator(at("dailyTree")).evaluate((decor, said) => decor.setAttribute("data-motion", said), motion);
+  await say("paused");
+  await expect.poll(twinkling, "on a hidden page").toBe(0);
+  await say("on");
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme-motion", "static"));
+  await expect.poll(twinkling, "on a spared computer").toBe(0);
+  await page.evaluate(() => document.documentElement.removeAttribute("data-theme-motion"));
+  await expect.poll(twinkling).toBe(5);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(twinkling, "with less motion").toBe(0);
 });

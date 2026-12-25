@@ -9,6 +9,7 @@
   --decor-float: none;
   --decor-breath: none;
   --decor-wave: none;
+  --decor-twinkle: none;
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -23,6 +24,7 @@
     --decor-float: decorFloat;
     --decor-breath: decorBreath;
     --decor-wave: decorWave;
+    --decor-twinkle: decorTwinkle;
   }
 }
 
@@ -97,6 +99,11 @@
 .decorRays,
 .decorBeam {
   animation: var(--decor-breath) 7s var(--decor-wait) ease-in-out infinite;
+}
+
+.decorSpark {
+  fill: color-mix(in srgb, var(--primary) 24%, var(--white));
+  animation: var(--decor-twinkle) 4.5s var(--decor-wait) ease-in-out infinite;
 }
 
 /* The keystone reaches the upper edge; the feet thin out towards the ground. */
@@ -176,7 +183,7 @@
 }
 
 /* A hidden page: everything waits where it is. */
-.decor[data-motion="paused"] :is(.decorTile, .decorRays, .decorBeam),
+.decor[data-motion="paused"] :is(.decorTile, .decorRays, .decorBeam, .decorSpark),
 .decor[data-motion="paused"] .decorWave::before {
   animation-play-state: paused;
 }
@@ -190,6 +197,18 @@
 @keyframes decorBreath {
   50% {
     opacity: 0.55;
+  }
+}
+
+@keyframes decorTwinkle {
+  from,
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.15;
+    transform: scale(0.6);
   }
 }
 

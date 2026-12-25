@@ -72,6 +72,8 @@ function drawingOf(piece: Piece, width: number): ReactNode {
           <Picture name={`drift-${index}`} />
         </div>
       ));
+    case "sparks":
+      return piece.at.map(([x, y, reach], index) => <Spark key={index} x={x} y={y} reach={reach} scale={width / piece.width} index={index} />);
     case "rays":
       return <SunRays {...piece} width={piece.width} />;
     case "line":
@@ -113,6 +115,24 @@ function Picture({ name, tint }: { readonly name: PictureName; readonly tint?: "
       <img {...file} src={fileOf(`${name}-lacquer`)} hidden />
       <i className="decorLacquer" data-tint={tint} style={{ maskImage: urlOf(`${name}-lacquer`) }} />
     </div>
+  );
+}
+
+interface SparkProps {
+  readonly x: number;
+  readonly y: number;
+  readonly reach: number;
+  readonly scale: number;
+  readonly index: number;
+}
+
+/** A drawing of its own: the graphics card can not move a part of a drawing. */
+function Spark({ x, y, reach, scale, index }: SparkProps) {
+  const size = 2 * reach * scale;
+  return (
+    <svg className="decorSpark" viewBox="-10 -10 20 20" style={{ left: (x - reach) * scale, top: (y - reach) * scale, width: size, height: size, ...startingAt(index * 0.9) }}>
+      <path d="M0-10Q.8-.8 10 0 .8.8 0 10-.8.8-10 0-.8-.8 0-10" />
+    </svg>
   );
 }
 

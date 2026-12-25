@@ -227,6 +227,17 @@ describe("what is drawn by hand", () => {
     expect(paths("arch")[3]).toBe("M254 2L270 0L286 2L280 30H260Z");
   });
 
+  it("each spark is round its own point, closer in a smaller region, and none twinkles in step with another", () => {
+    decor("dailyTree");
+    const [sky] = pieces("sparks");
+    const sparks = () => [...sky!.querySelectorAll<SVGElement>("svg")].map((spark) => box(spark as unknown as HTMLElement));
+    const inRegion = () => sparks().map(([x, y, width]) => [x! + box(sky!)[0]! + width! / 2, y! + box(sky!)[1]! + width! / 2, width]);
+    expect(inRegion()).toEqual([[376, 284, 16], [656, 234, 20], [616, 410, 12], [426, 430, 12], [520, 170, 18]]);
+    expect(new Set([...sky!.querySelectorAll<SVGElement>("svg")].map(({ style }) => style.getPropertyValue("--decor-wait")))).toHaveLength(5);
+    resize(520, 352);
+    expect(sparks()[1]).toEqual([139, 32, 10, 10]);
+  });
+
   it("the tree that will grow is the one that was approved, each time", () => {
     decor("dailyTree");
     const [tree] = pieces("ghostTree");
@@ -288,7 +299,7 @@ describe("whether it moves", () => {
   it("changes nothing but transform and opacity", () => {
     const css = readFileSync(join(import.meta.dirname, "../../styles/decor.css"), "utf8");
     const frames = [...css.matchAll(/@keyframes \w+ \{(.*?)\n\}/gsu)].map(([, body]) => body!);
-    expect(frames).toHaveLength(3);
+    expect(frames).toHaveLength(4);
     const changed = frames.flatMap((body) => [...body.matchAll(/([\w-]+):/gu)].map(([, property]) => property));
     expect(new Set(changed)).toEqual(new Set(["transform", "opacity"]));
   });
