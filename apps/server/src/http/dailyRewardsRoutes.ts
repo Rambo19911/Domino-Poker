@@ -16,7 +16,7 @@ import { readJsonBody } from "./readJsonBody.js";
 /**
  * `GET /daily/rewards`, `POST /daily/wheel/spin`, `POST /daily/tree/collect` and `POST /daily/tree/grow`,
  * with an account only. What the first two answer is in `dailyWheel.ts` of shared, what the tree's
- * answer in `TreeService.ts`. The daily tasks' handler answers 404 for every path under `/daily/`
+ * answer in its `dominoTree.ts`. The daily tasks' handler answers 404 for every path under `/daily/`
  * that it does not know: this one has to be asked before it.
  */
 const REWARDS = "/daily/rewards";
