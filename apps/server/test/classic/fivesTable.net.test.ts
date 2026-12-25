@@ -1,4 +1,4 @@
-import { CLASSIC_CONFIG } from "@domino-poker/core/classic";
+import { CLASSIC_CONFIG, FIVES_CONFIG } from "@domino-poker/core/classic";
 import { classic } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
@@ -16,7 +16,7 @@ const heard = (client: Client): string[] => client.frames.filter((frame) => fram
 const isOver = (client: Client) => (): boolean => client.room()!.room.state !== "PLAYING";
 
 describe("a match of All Fives at the table", () => {
-  it("a bot moves 0.8 s after its turn opens, a person has 20 s, a pass is shown for 1.5 s and a round's end for 8 s; after three clocks run out the server plays for them", async () => {
+  it("a bot moves 0.8 s after its turn opens and 1.4 s after a tile that scored, a person has 20 s, a pass is shown for 1.5 s and a round's end for 8 s; after three clocks run out the server plays for them", async () => {
     const world = new ClassicWorld({ fives: true, tables: "live", seeds: () => "fives-tempo-1" });
     const [ann, ben, eve] = (await world.connectAll(["ann", "ben", "eve"], { fives: true })) as [Client, Client, Client];
     const roomId = await world.fivesMatch([ann, ben], FEE, 300);
@@ -25,14 +25,23 @@ describe("a match of All Fives at the table", () => {
     await world.playOut(roomId, [], isOver(eve), () => undefined);
 
     const { turnMs, passPauseMs, roundPauseMs, idleMarkAfterTimeouts } = CLASSIC_CONFIG;
-    const waited: Record<number, number[]> = { 0: [], 1: [], 2: [], 3: [] };
+    const waited: Record<number, (number | string)[]> = { 0: [], 1: [], 2: [], 3: [] };
+    let pointsShown = 0;
     const frames = eve.fivesTables();
     let passes = 0;
     frames.slice(1).forEach((frame, at) => {
       const { table: before } = frames[at]!;
       if (frame.type !== "CLASSIC_EVENT") return;
       const [first] = frame.events;
-      if (first?.type === "PLAYED") waited[first.seat]!.push(frame.serverNow - before.turnClock!.opensAt);
+      if (first?.type === "PLAYED") {
+        const ms = frame.serverNow - before.turnClock!.opensAt;
+        const told = frames[at]!.type === "CLASSIC_EVENT" ? frames[at]!.events : [];
+        // A pass is shown for longer than the points.
+        const scored = told.some((event) => event.type === "PLAYED" && event.points > 0) && !told.some(({ type }) => type === "PASSED");
+        const pause = scored ? FIVES_CONFIG.pointsShownMs : 800;
+        pointsShown += Number(scored);
+        waited[first.seat]!.push(ms === turnMs ? "clock" : ms === pause ? "pause" : ms);
+      }
       else expect(frame).toMatchObject({ serverNow: before.nextRoundAt, events: [{ type: "ROUND_STARTED" }] });
       const shown = frame.serverNow + frame.events.filter(({ type }) => type === "PASSED").length * passPauseMs;
       passes += Number(shown > frame.serverNow);
@@ -42,10 +51,11 @@ describe("a match of All Fives at the table", () => {
       );
     });
     expect(passes).toBeGreaterThan(0);
+    expect(pointsShown).toBeGreaterThan(0);
     expect(frames.at(-1)!.table.round).toBeGreaterThan(1);
     // The two people first, then the two bots.
-    for (const seat of [0, 1]) expect(waited[seat]!.map((ms) => (ms === turnMs ? "clock" : ms)).slice(0, 5)).toEqual([...Array<string>(idleMarkAfterTimeouts).fill("clock"), 800, 800]);
-    for (const seat of [2, 3]) expect(new Set(waited[seat])).toEqual(new Set([800]));
+    for (const seat of [0, 1]) expect(waited[seat]!.slice(0, 5)).toEqual([...Array<string>(idleMarkAfterTimeouts).fill("clock"), "pause", "pause"]);
+    for (const seat of [2, 3]) expect(new Set(waited[seat])).toEqual(new Set(["pause"]));
     expect(frames.at(-1)!.table.autopilot).toEqual([true, true, false, false]);
     // Not to move is not to leave: both are paid.
     expect(world.memory.settled[0]!.payouts.map(({ amount }) => amount)).toEqual([140, 60]);

@@ -1,5 +1,5 @@
 import type { PublicKey, PublicLoadout } from "@domino-poker/shared";
-import { fives, handPips, type End, type Hand, type Hands, type Pip, type PlacedTile, type RoundGain, type RoundResult, type Seat, type Tile } from "@domino-poker/core/classic";
+import { FIVES_CONFIG, fives, handPips, type End, type Hand, type Hands, type Pip, type PlacedTile, type RoundGain, type RoundResult, type Seat, type Tile } from "@domino-poker/core/classic";
 
 import { isFives, type FivesScene } from "../fives/scene";
 import type { Landing, ShownLightning } from "../slam/useLanding";
@@ -45,7 +45,7 @@ export interface TableView extends SeatsView {
 }
 
 /** How long the points of a play in All Fives, and the light of what made them, are on the table; the next bot waits for them. */
-export const POINTS_SHOWN_MS = 1_400;
+export const POINTS_SHOWN_MS = FIVES_CONFIG.pointsShownMs;
 
 export type HandPips = Four<number>;
 

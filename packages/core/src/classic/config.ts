@@ -36,5 +36,7 @@ export const FIVES_CONFIG = Object.freeze({
   countdownMs: CLASSIC_CONFIG.countdownMs,
   rematchCountdownMs: CLASSIC_CONFIG.rematchCountdownMs,
   passPauseMs: CLASSIC_CONFIG.passPauseMs,
-  roundPauseMs: CLASSIC_CONFIG.roundPauseMs
+  roundPauseMs: CLASSIC_CONFIG.roundPauseMs,
+  /** Cik ilgi redz gājiena punktus un to, kas tos deva; nākamais bots tos sagaida. */
+  pointsShownMs: 1_400
 } as const);

@@ -1,6 +1,7 @@
 import {
   applyCommand,
   CLASSIC_CONFIG,
+  FIVES_CONFIG,
   startMatch,
   type ClassicErrorCode,
   type ClassicEvent,
@@ -261,12 +262,18 @@ function botMovesAt(from: number, struckAt: number | undefined, times: TableTime
   return from + pauseAfterStrike(times.botMs, struckAt === undefined ? undefined : from - struckAt);
 }
 
+/** When the points of a play of All Fives just made have been shown: the next bot waits for them, unless bots do not wait at all. */
+function pointsSeenAt(events: readonly MatchEvent[], now: number, times: TableTimes): number {
+  const scored = events.some((event) => event.type === "PLAYED" && "points" in event && event.points > 0);
+  return scored && times.botMs > 0 ? now + FIVES_CONFIG.pointsShownMs : now;
+}
+
 /** What the table waits for after `events`: each pass is shown for a pass pause before anything else happens. */
 function paceAfter(game: MatchState, events: readonly MatchEvent[], struckAt: number | undefined, now: number, times: TableTimes): TablePace {
   const shown = now + events.filter((event) => event.type === "PASSED").length * times.passPauseMs;
   switch (game.phase.kind) {
     case "playing":
-      return { kind: "turn", opensAt: shown, endsAt: shown + times.turnMs, botAt: botMovesAt(shown, struckAt, times) };
+      return { kind: "turn", opensAt: shown, endsAt: shown + times.turnMs, botAt: Math.max(botMovesAt(shown, struckAt, times), pointsSeenAt(events, now, times)) };
     case "roundOver":
       return { kind: "break", nextRoundAt: shown + times.roundPauseMs };
     case "matchOver":

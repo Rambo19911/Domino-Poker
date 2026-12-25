@@ -72,8 +72,9 @@ it("rounds the pips of the hands to the nearest five", () => {
   expect([10, 11, 12, 13, 14, 15].map(roundTo5)).toEqual([10, 10, 10, 15, 15, 15]);
 });
 
-it("plays to 150 where Classic plays to 100, with the same hand, range and times", () => {
-  const { target, ...rest } = FIVES_CONFIG;
+it("plays to 150 where Classic plays to 100, with the same hand, range and times, and shows the points of a play for 1.4 seconds", () => {
+  const { target, pointsShownMs, ...rest } = FIVES_CONFIG;
   expect(target).toEqual({ ...CLASSIC_CONFIG.target, default: 150 });
   expect(CLASSIC_CONFIG).toMatchObject(rest);
+  expect(pointsShownMs).toBe(1_400);
 });
