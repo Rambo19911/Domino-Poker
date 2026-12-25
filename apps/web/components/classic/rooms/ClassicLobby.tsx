@@ -327,9 +327,9 @@ function FreeCircle({
   );
 }
 
-/** How a room works: the same for both games but for how the match ends. The button opens Classic's rules, so All Fives has none. */
+/** How a room works: the same for both games but for how the match ends. The button opens the game's own rules. */
 function HowItWorks({ game, t, locale, onRules }: { readonly game: Rules; readonly t: ClassicTexts; readonly locale: Locale; readonly onRules: () => void }) {
-  const target = game === "fives" ? fivesTexts(locale)("guideMatchTarget", FIVES_CONFIG.target) : t("ruleTarget");
+  const [target, guide] = game === "fives" ? [fivesTexts(locale)("guideMatchTarget", FIVES_CONFIG.target), fivesTexts(locale)("guideTitle")] : [t("ruleTarget"), t("guideTitle")];
   return (
     <aside className="classicRoomsRules" aria-labelledby="classic-rules-title">
       <h2 id="classic-rules-title">{t("rulesTitle")}</h2>
@@ -338,11 +338,9 @@ function HowItWorks({ game, t, locale, onRules }: { readonly game: Rules; readon
           <li key={rule}>{rule}</li>
         ))}
       </ul>
-      {game === "classic" ? (
-        <Button className="classicRoomsGuide" variant="secondary" onClick={onRules}>
-          {t("guideTitle")}
-        </Button>
-      ) : null}
+      <Button className="classicRoomsGuide" variant="secondary" onClick={onRules}>
+        {guide}
+      </Button>
     </aside>
   );
 }

@@ -147,7 +147,7 @@ function RoomsScreen({
             />
           </Presence>
           <Presence open={dialog === "rules"}>
-            <ClassicRulesDialog audio={audio} labels={labels} locale={locale} onClose={() => setDialog(null)} />
+            <ClassicRulesDialog rules={game} audio={audio} labels={labels} locale={locale} onClose={() => setDialog(null)} />
           </Presence>
           {noticeOver}
         </ClassicLobby>

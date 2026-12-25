@@ -208,11 +208,13 @@ describe("the lobby of All Fives", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("tells how its own match ends, and does not offer Classic's rules", () => {
+  it("tells how its own match ends, and opens its own rules, not Classic's", () => {
     mount(anna, "fives");
     expect(screen.getByText(/It stops the moment someone reaches them/)).toBeTruthy();
     expect(screen.queryByText(/Going out scores the pips/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Classic Domino rules" })).toBeNull();
+    click("All Fives rules");
+    expect(screen.getByRole("dialog", { name: "All Fives rules" })).toBeTruthy();
   });
 
   it("names the game whose room was closed", () => {
