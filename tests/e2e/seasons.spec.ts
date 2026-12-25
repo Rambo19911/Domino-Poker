@@ -106,7 +106,14 @@ function misplaced(club: Locator): Promise<string[]> {
     const over = boxes.flatMap(({ name, box }, at) =>
       boxes.slice(at + 1).filter(({ box: other }) => Math.min(box.right, other.right) - Math.max(box.left, other.left) > 1 && Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top) > 1).map((other) => `${name} over ${other.name}`)
     );
-    return [...outside, ...cut, ...over];
+    // The line to the whole collection has no room of its own: it may stand on the empty edge of a card, and on nothing that is seen.
+    const line = element.querySelector(".clubWords .setLink")?.getBoundingClientRect();
+    const under = [...element.querySelectorAll<HTMLElement>("h3, .clubWords p > *, .shopCardArt img")].filter((part) => {
+      const box = part.getBoundingClientRect();
+      return line !== undefined && Math.min(box.right, line.right) - Math.max(box.left, line.left) > 1 && Math.min(box.bottom, line.bottom) - Math.max(box.top, line.top) > 1;
+    });
+    if (line !== undefined && (line.left < edge.left || line.right > edge.right)) outside.push("outside: the line");
+    return [...outside, ...cut, ...over, ...under.map((part) => `the line over ${part.className || part.tagName}`)];
   });
 }
 
@@ -188,7 +195,7 @@ for (const size of [SIZES[1]!, PHONE]) {
 function misplacedInPanel(panel: Locator): Promise<string[]> {
   return panel.evaluate((element) => {
     const edge = element.getBoundingClientRect();
-    const parts = [...element.querySelectorAll<HTMLElement>("h3, p:not(.srOnly), .setBeside, .setParts li, .shopPreviewScreen, .shopItemUnder, .uiButton")].filter((part) => part.getClientRects().length > 0);
+    const parts = [...element.querySelectorAll<HTMLElement>("h3, p:not(.srOnly), .setLink, .setBeside, .setParts li, .shopPreviewScreen, .shopItemUnder, .uiButton")].filter((part) => part.getClientRects().length > 0);
     const outside = parts.filter((part) => {
       const box = part.getBoundingClientRect();
       return box.left < edge.left || box.right > edge.right || box.top < edge.top || box.bottom > edge.bottom;
@@ -207,6 +214,56 @@ test.describe("a season's whole collection", () => {
   /** The collection among the themes: the one card there of a season. */
   const look = (store: Locator) => store.locator('.shopCard:has(:is([data-tag="season"], [data-tag="part"]))');
 
+  const line = (store: Locator) => store.locator(".clubWords .setLink");
+  /** The pictures of the look in the panel: how many, and how many times wider than high the lowest is. */
+  const screensIn = async (store: Locator) => {
+    const shapes = await panelOf(store).locator(".shopPreviewScreen:visible").evaluateAll((all) => all.map((screen) => screen.clientWidth / screen.clientHeight));
+    return { count: shapes.length, widest: Math.max(...shapes) };
+  };
+
+  // The longest line there is, and the owner's own.
+  for (const language of ["fr", "lv"])
+    for (const size of [{ width: 1920, height: 907 }, { width: 1366, height: 768 }, { width: 1280, height: 720 }, PHONE]) {
+      test(`the club has a line that leads to it, and its goods stand where they stood (${size.width}x${size.height}, ${language})`, async ({ context }) => {
+        const goods = async (seasons: readonly SeasonId[]) => {
+          const page = await context.newPage();
+          const store = await openStore(page, size, language, DAYS.winter, { ready: seasons });
+          await store.locator("#shop-tab-club").click();
+          await expect(line(store)).toHaveCount(seasons.length);
+          await expect(store.locator(".club .shopCard")).toHaveCount(4);
+          // Until its picture is there a card is narrower.
+          await store.locator(".club img").evaluateAll((images) => Promise.all(images.map((image) => (image as HTMLImageElement).decode())));
+          return { store, boxes: await store.locator(".club .shopCard, .clubArena, .clubScene").evaluateAll((all) => all.map((each) => JSON.stringify(each.getBoundingClientRect()))) };
+        };
+        const without = await goods([]);
+        const { store, boxes } = await goods(ready);
+        expect(boxes).toEqual(without.boxes);
+        // In a low club it stands beside the days left, in the place of the sentence on the season's return.
+        const [days, sentence] = [store.locator(".clubWords p > :first-child"), store.locator(".clubWords p > :last-child")];
+        const low = size.height < 800;
+        await expect(sentence).toBeVisible({ visible: !low });
+        const middleOf = async (part: Locator) => part.boundingBox().then((box) => box!.y + box!.height / 2);
+        expect(Math.abs((await middleOf(days)) - (await middleOf(line(store)))) < 3).toBe(low);
+        expect(await misplaced(store.locator(".club"))).toEqual([]);
+        await shoot(store.page(), `set-line-${language}`, size);
+        await card(store, "Winter Frost").click();
+        await line(store).click();
+        await expect(line(store)).toHaveAttribute("aria-pressed", "true");
+        await expect(panelOf(store).locator(".setBeside")).toBeVisible();
+      });
+    }
+
+  // Also where the line has a row of its own, and as the club is while no season's look is ready.
+  for (const seasons of [ready, []])
+    for (const size of [{ width: 1120, height: 700 }, { width: 1280, height: 607 }, { width: 1024, height: 640 }, { width: 900, height: 700 }])
+      test(`the club's goods lie on nothing in a low window (${size.width}x${size.height}, ${seasons.length === 0 ? "without" : "with"} the line)`, async ({ page }) => {
+        const store = await openStore(page, size, "lv", DAYS.winter, { ready: seasons });
+        await store.locator("#shop-tab-club").click();
+        await expect(line(store)).toHaveCount(seasons.length);
+        await store.locator(".club img").evaluateAll((images) => Promise.all(images.map((image) => (image as HTMLImageElement).decode())));
+        expect(await misplaced(store.locator(".club"))).toEqual([]);
+      });
+
   // The longest words there are.
   for (const language of ["lv", "de", "hu", "ro"])
     for (const size of [{ width: 1920, height: 910 }, { width: 1366, height: 768 }, { width: 1280, height: 720 }]) {
@@ -217,10 +274,13 @@ test.describe("a season's whole collection", () => {
         for (const go of [() => store.locator("#shop-tab-club").click(), async () => (await goToThemes(store), await look(store).click())]) {
           await go();
           await expect(panel.locator(".setParts img")).toHaveCount(4);
-          await expect(buttons).toHaveCount(1);
-          await expect(buttons).toBeInViewport({ ratio: 1 });
+          await expect(buttons).toHaveCount(2);
+          for (const button of await buttons.all()) await expect(button).toBeInViewport({ ratio: 1 });
           expect(await misplacedInPanel(panel)).toEqual([]);
-          await buttons.click();
+          // Never two strips: where there is no room for both screens there is one.
+          expect((await screensIn(store)).widest).toBeLessThan(3.2);
+          await panel.locator(".shopBuy").click();
+          await expect(panel.locator(".shopCancel")).toBeVisible();
           await expect(buttons).toHaveCount(2);
           for (const button of await buttons.all()) await expect(button).toBeInViewport({ ratio: 1 });
           expect(await misplacedInPanel(panel)).toEqual([]);
@@ -230,20 +290,129 @@ test.describe("a season's whole collection", () => {
       });
     }
 
-  for (const language of ["lv", "de", "hu", "ro"])
-    test(`fits into the strip of a phone (${language})`, async ({ page }) => {
-      const store = await openStore(page, PHONE, language, DAYS.winter, { owned: [FRAME], ready });
-      await goToThemes(store);
-      await expect(look(store).locator('[data-tag="part"]')).toBeInViewport({ ratio: 1 });
-      await look(store).click();
-      const buttons = panelOf(store).locator(".shopItemButtons .uiButton");
-      await expect(buttons).toBeInViewport({ ratio: 1 });
-      expect(await misplacedInPanel(panelOf(store))).toEqual([]);
-      await buttons.click();
-      await expect(buttons).toHaveCount(2);
-      expect(await misplacedInPanel(panelOf(store))).toEqual([]);
-      await shoot(page, `set-strip-${language}`, PHONE);
+  test("shows both screens where there is room, and one whole where there is not", async ({ page }) => {
+    const store = await openStore(page, { width: 1920, height: 907 }, "en", DAYS.winter, { ready });
+    await pickTab(store, "Club");
+    expect((await screensIn(store)).count).toBe(2);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect.poll(async () => (await screensIn(store)).count).toBe(1);
+    const [preview, screen] = [panelOf(store).locator(".shopPreview"), panelOf(store).locator(".shopPreviewScreen").first()];
+    expect(await screen.evaluate((element) => element.clientHeight)).toBe(await preview.evaluate((element) => element.clientHeight));
+  });
+
+  for (const size of [PHONE, { width: 320, height: 568 }])
+    for (const language of ["lv", "de", "it", "hu", "ro"])
+      test(`fits into the strip of a phone, which the line opens (${size.width}x${size.height}, ${language})`, async ({ page }) => {
+        const store = await openStore(page, size, language, DAYS.winter, { ready });
+        await store.locator("#shop-tab-club").click();
+        await expect(panelOf(store)).toHaveCount(0);
+        await line(store).click();
+        const strip = panelOf(store);
+        const [tryOn, buy] = [strip.locator(".setTry"), strip.locator(".shopBuy")];
+        for (const button of [tryOn, buy]) await expect(button).toBeInViewport({ ratio: 1 });
+        expect(await misplacedInPanel(strip)).toEqual([]);
+        expect(await misplaced(store.locator(".club"))).toEqual([]);
+        // In one row: trying on is as wide as its word, and what costs coins has the rest.
+        const [free, paid] = [(await tryOn.boundingBox())!, (await buy.boundingBox())!];
+        expect(free.y).toBe(paid.y);
+        const word = await tryOn.evaluate((button) => {
+          const range = document.createRange();
+          range.selectNodeContents(button);
+          return range.getBoundingClientRect().width;
+        });
+        expect(free.width - word).toBeLessThan(20);
+        expect(Math.round(free.width + paid.width)).toBe(size.width - 24 - 8);
+        await shoot(page, `set-strip-${language}`, size);
+        await buy.click();
+        await expect(strip.locator(".shopCancel")).toBeInViewport({ ratio: 1 });
+        await expect(tryOn).toHaveCount(0);
+        expect(await misplacedInPanel(strip)).toEqual([]);
+        await strip.locator(".shopPanelClose").click();
+        await expect(strip).toHaveCount(0);
+        await expect(line(store)).toBeFocused();
+        await expect(line(store)).toBeInViewport({ ratio: 1 });
+      });
+
+  test("is one of the cards among the themes of a phone, with how much of it the player has", async ({ page }) => {
+    const store = await openStore(page, PHONE, "lv", DAYS.winter, { owned: [FRAME], ready });
+    await goToThemes(store);
+    await expect(look(store).locator('[data-tag="part"]')).toBeInViewport({ ratio: 1 });
+  });
+
+  for (const size of [{ width: 1280, height: 720 }, PHONE, { width: 320, height: 568 }])
+    test(`each of its goods has a line that leads to it (${size.width}x${size.height})`, async ({ page }) => {
+      const store = await openStore(page, size, "fr", DAYS.winter, { ready });
+      await store.locator("#shop-tab-club").click();
+      for (const good of ["Winter Frost", "Crystal Palace"]) {
+        await card(store, good).click();
+        await expect(panelOf(store).locator(".setLink")).toBeInViewport({ ratio: 1 });
+        expect(await misplacedInPanel(panelOf(store))).toEqual([]);
+      }
+      await panelOf(store).locator(".setLink").click();
+      await expect(panelOf(store).locator(".setTry")).toBeVisible();
+      await expect(line(store)).toBeFocused();
     });
+
+  /** The four goods, each in its own section. */
+  const HOMES = [["tiles", "tile_back", "Sapphire Frost"], ["identity", "avatar_frame", "Sapphire Frost"], ["identity", "banner", "Crystal Palace"], ["table", "medallion", "Winter Frost"]] as const;
+
+  // With the line to the collection, and as the Store is while no season's look is ready.
+  for (const seasons of [ready, []])
+    test(`the picture of each of its goods gives way to the words and buttons under it, and only where it has to (${seasons.length === 0 ? "without" : "with"} the line)`, async ({ page }) => {
+      const store = await openStore(page, { width: 1920, height: 910 }, "fr", DAYS.winter, { ready: seasons });
+      const panel = panelOf(store);
+      const preview = () =>
+        panel.evaluate((element) => {
+          const box = element.querySelector<HTMLElement>(".shopPreview")!;
+          const feet = [...box.querySelectorAll("*")].map((part) => part.getBoundingClientRect().bottom);
+          return { height: box.offsetHeight, toName: Math.round(element.querySelector(".shopItemName")!.getBoundingClientRect().top - Math.max(...feet)) };
+        });
+      for (const [tab, kind, name] of HOMES) {
+        await page.setViewportSize({ width: 1920, height: 910 });
+        await store.locator(`#shop-tab-${tab}`).click();
+        await store.locator(`#shop-section-tab-${kind}`).click();
+        await card(store, name).first().click();
+        await expect(panel.locator(`.shopPreview[data-kind="${kind}"]`)).toBeVisible();
+        await expect(panel.locator(".setLink")).toHaveCount(seasons.length);
+        const { height } = await preview();
+        expect(height, kind).toBe({ tile_back: 250, avatar_frame: 250, banner: 160, medallion: 283 }[kind]);
+        await page.setViewportSize({ width: 1280, height: 720 });
+        for (const state of ["at rest", "asked"]) {
+          if (state === "asked") await panel.locator(".shopBuy").click();
+          expect(await misplacedInPanel(panel), `${kind} ${state}`).toEqual([]);
+          expect((await preview()).toName, `${kind} ${state}`).toBeGreaterThan(10);
+        }
+      }
+    });
+
+  test("the strip says what went wrong in the place of that line", async ({ page }) => {
+    // The test's server sells nothing alone.
+    const store = await openStore(page, { width: 320, height: 568 }, "de", DAYS.winter, { ready });
+    await store.locator("#shop-tab-club").click();
+    await card(store, "Winter Frost").click();
+    const strip = panelOf(store);
+    await expect(strip.locator(".setLink")).toBeVisible();
+    for (let press = 0; press < 2; press++) await strip.locator(".shopBuy").click();
+    await expect(strip.getByRole("alert")).toBeInViewport({ ratio: 1 });
+    await expect(strip.locator(".setLink")).toBeHidden();
+    expect(await misplacedInPanel(strip)).toEqual([]);
+  });
+
+  test("can be tried on: the Store and the lobby are drawn in it, and nothing is kept", async ({ page }) => {
+    const store = await openStore(page, SIZES[1]!, "en", DAYS.winter, { ready });
+    const drawn = page.locator("html");
+    await pickTab(store, "Club");
+    await panelOf(store).getByRole("button", { name: "Try on" }).click();
+    await expect(drawn).toHaveAttribute("data-theme", "winter");
+    await shoot(page, "set-tried-en", SIZES[1]!);
+    await panelOf(store).getByRole("button", { name: "Take off" }).click();
+    await expect(drawn).not.toHaveAttribute("data-theme");
+    await panelOf(store).getByRole("button", { name: "Try on" }).click();
+    await store.getByRole("button", { name: "Close" }).click();
+    await expect(store).toHaveCount(0);
+    await expect(drawn).not.toHaveAttribute("data-theme");
+    expect(await page.evaluate(() => localStorage.getItem("domino-poker-theme"))).toBeNull();
+  });
 
   test("is bought once for the price on the button, however often that is pressed, and can then be put on", async ({ page }) => {
     const orders: object[] = [];

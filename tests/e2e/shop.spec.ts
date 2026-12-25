@@ -283,6 +283,46 @@ test("a dear item is not bought by a double click", async ({ page }) => {
 });
 
 test.describe("a theme", () => {
+  const LOW = [{ width: 1120, height: 700 }, { width: 1536, height: 728 }, { width: 1280, height: 720 }, { width: 1366, height: 768 }];
+  for (const size of [...LOW, { width: 390, height: 844 }])
+    test(`is seen on two screens, one under the other and both over its name (${size.width}x${size.height})`, async ({ page }) => {
+      const dialog = await openStore(page, size, { language: "en" });
+      await pickTab(dialog, "Table");
+      await expect(dialog.locator('.shopGrid[data-kind="theme"]')).toBeVisible();
+      const cards = dialog.locator(".shopCard");
+      // The first is the standard look, whose two pictures stand in the same places.
+      for (let at = 0; at < (await cards.count()); at++) {
+        await cards.nth(at).click();
+        await expect(cards.nth(at)).toHaveAttribute("aria-pressed", "true");
+        await panel(dialog).locator(".shopPreviewScreen img").evaluateAll((images) => Promise.all(images.map((image) => (image as HTMLImageElement).decode())));
+        const [over, under, name] = await panel(dialog).locator(".shopPreviewScreen, .shopItemName").evaluateAll((all) => all.map((each) => each.getBoundingClientRect().toJSON() as DOMRect));
+        expect(over!.bottom, `card ${at}`).toBeLessThan(under!.top);
+        if (size.width > 480) expect(under!.bottom, `card ${at}`).toBeLessThan(name!.top);
+        expect(under!.height, `card ${at}`).toBeCloseTo(over!.height, 0);
+      }
+    });
+
+  for (const size of [...LOW, { width: 1280, height: 607 }])
+    test(`gives way to its name and to the buttons under it (${size.width}x${size.height})`, async ({ page }) => {
+      const dialog = await openStore(page, size, { language: "lv" });
+      await pickTab(dialog, "Galds");
+      await card(dialog, "Twilight").click();
+      const buttons = panel(dialog).locator(".shopItemButtons .uiButton");
+      for (const count of [1, 2]) {
+        await expect(buttons).toHaveCount(count);
+        for (const button of await buttons.all()) await expect(button).toBeInViewport({ ratio: 1 });
+        expect(await panel(dialog).evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
+        const name = (await panel(dialog).locator(".shopItemName").boundingBox())!;
+        for (const screen of await panel(dialog).locator(".shopPreviewScreen:visible").all()) {
+          const { y, width, height } = (await screen.boundingBox())!;
+          expect(y + height).toBeLessThan(name.y);
+          // Never two strips: where there is no room for both there is one.
+          expect(width / height).toBeLessThan(3.2);
+        }
+        if (count === 1) await buttons.click();
+      }
+    });
+
   const theme = (page: Page) => page.locator("html");
   const RAIN = "rain";
 

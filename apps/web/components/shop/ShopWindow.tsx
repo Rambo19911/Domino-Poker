@@ -79,6 +79,12 @@ export function ShopWindow({
     goTo({ tab: tabs.find(({ sections }) => sections.some((each) => each.kind === kind))?.id, kind, id });
   };
 
+  /** In the club all of its collection can be picked, whatever the kind. */
+  const goToClubItem = ({ id }: StoreItem): void => {
+    card.focusNext();
+    goTo({ id });
+  };
+
   /** Without a section: the club, whose items are of many kinds. */
   const drawSection = (shownSection: FilledSection | undefined): ReactNode => {
     if (rest.status === "failed") {
@@ -107,7 +113,7 @@ export function ShopWindow({
       onPutAway: putAway,
       onPickItem: goToItem
     };
-    if (shownSection === undefined) return <ClubSection {...shown} season={season} items={items} onOpenArena={onOpenArena} />;
+    if (shownSection === undefined) return <ClubSection {...shown} season={season} items={items} onPickItem={goToClubItem} onOpenArena={onOpenArena} />;
     const { kind, items: sold } = shownSection;
     // The vault begins anew once it is known what is in it: which tile to show first follows from that.
     return kind === "vault_tier" ? <VaultSection {...shown} key={`${kind} ${rest.status}`} /> : <ShopSection {...shown} key={kind} kind={kind} items={sold} />;
@@ -167,13 +173,13 @@ export function ShopWindow({
 }
 
 /**
- * The card or the vault's tile picked, kept in view as the strip on a phone takes room from the grid,
+ * The card, the vault's tile or the club's line picked, kept in view as the strip on a phone takes room from the grid,
  * and given the focus when what had it in the panel goes away.
  */
 function usePickedCard(pickedId: string | undefined) {
   const section = useRef<HTMLDivElement>(null);
   const toFocus = useRef<HTMLElement | "next" | null>(null);
-  const find = (): HTMLElement | null => section.current?.querySelector<HTMLElement>(':is(.shopCard, .vaultPick)[aria-pressed="true"]') ?? null;
+  const find = (): HTMLElement | null => section.current?.querySelector<HTMLElement>(':is(.shopCard, .vaultPick, .setLink)[aria-pressed="true"]') ?? null;
   useEffect(() => {
     if (pickedId !== undefined) find()?.scrollIntoView({ block: "nearest" });
   }, [pickedId]);

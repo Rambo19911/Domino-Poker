@@ -9,6 +9,7 @@ import { getAppStrings, locales, type Locale } from "../../lib/i18n";
 import { usePlayerStore, type UsePlayerStore } from "../../lib/store/usePlayerStore";
 import { endsInDays, seasonTexts } from "../../lib/store/texts";
 import { intlLocale } from "../../lib/text/translate";
+import { DEFAULT_THEME, showTheme, THEME_STORAGE_KEY } from "../../lib/theme";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { PUBLIC_KEY } from "../publicKey";
 
@@ -37,6 +38,9 @@ let ahead: number;
 let namesSeason: boolean;
 let owned: string[];
 let worn: LoadoutChoice;
+/** Every choice that was sent to be kept, and whether the server keeps it. */
+let saves: LoadoutChoice[];
+let keeps: boolean;
 let purchases: unknown[];
 /** What the player has by the server, which may be less than the page knows. */
 let coins: number;
@@ -98,6 +102,8 @@ beforeEach(() => {
   namesSeason = true;
   owned = [];
   worn = {};
+  saves = [];
+  keeps = true;
   purchases = [];
   coins = 1_000_000;
   ready = [];
@@ -138,7 +144,11 @@ beforeEach(() => {
         owned = [...owned, ...missing.map(({ item }) => item.id)];
         return Response.json({ owned: true, alreadyOwned: false, balance: coins });
       }
-      if (init.method === "PUT") worn = (JSON.parse(String(init.body)) as { loadout: LoadoutChoice }).loadout;
+      if (init.method === "PUT") {
+        saves.push((JSON.parse(String(init.body)) as { loadout: LoadoutChoice }).loadout);
+        if (!keeps) return Response.json({ error: "internal_error" }, { status: 500 });
+        worn = saves.at(-1)!;
+      }
       return Response.json({ loadout: worn, public: {}, saved: true });
     })
   );
@@ -290,7 +300,7 @@ describe("a season that ends while the store is open", () => {
 });
 
 describe("a season's whole collection", () => {
-  const [BACK, FRAME, EMBLEM] = SEASON_SETS.winter as [string, string, string, string]; // 250,000 + 300,000 + 250,000, and the banner: 150,000
+  const [BACK, FRAME, EMBLEM, BANNER] = SEASON_SETS.winter as [string, string, string, string]; // 250,000 + 300,000 + 250,000 + 150,000
   const ALL = SEASON_SETS.winter;
   const JULY = Date.UTC(2027, 6, 1);
   const GIVES = "Own the whole collection and Winter is yours: snow, colors and ice on every screen, window and table. All year.";
@@ -317,6 +327,9 @@ describe("a season's whole collection", () => {
     lines: [...panel().querySelectorAll(".shopItemLine, .shopItemUnder")].map(said).filter((line) => line !== ""),
     buttons: within(panel().querySelector<HTMLElement>(".shopItemButtons")!).getAllByRole<HTMLButtonElement>("button").map((each) => `${said(each)}${each.disabled ? " (off)" : ""}`)
   });
+  /** The line under the days left, and the one in the panel of a single one of the goods. */
+  const clubLine = () => club().querySelector<HTMLButtonElement>(".setLink");
+  const itemLine = () => panel().querySelector<HTMLButtonElement>(".setLink");
   const press = (name: string) => click(within(panel()).getByRole("button", { name }));
   const cardsNamed = (name: string) => names().filter((each) => each === name).length;
   /** What a card says under its picture and on it. */
@@ -340,11 +353,11 @@ describe("a season's whole collection", () => {
     owned = [...has];
     await openClub();
     expect(setPanel()).toEqual({ title: "Winter", beside, about: GIVES, goods });
-    expect(heard()).toEqual({ lines: ["Purchases can't be refunded."], buttons: [buy] });
+    expect(heard()).toEqual({ lines: ["Purchases can't be refunded."], buttons: ["Try on", buy] });
     // The old price is there to be seen for who has none of it, and for nobody else.
     expect([...panel().querySelectorAll("s")].map((old) => old.textContent)).toEqual(has.length === 0 ? ["950,000"] : []);
     expect([...panel().querySelectorAll<HTMLImageElement>(".shopPreview img")].map((picture) => picture.getAttribute("src"))).toEqual(["/assets/seasons/winter/lobby.avif?v=1", "/assets/seasons/winter/mp-room.avif?v=1"]);
-    expect(document.querySelectorAll('.club [aria-pressed="true"]')).toHaveLength(0);
+    expect([...document.querySelectorAll('.club [aria-pressed="true"]')]).toEqual([clubLine()]);
   });
 
   it("leaves the first place in the club to a single one of the goods once all are owned", async () => {
@@ -373,13 +386,13 @@ describe("a season's whole collection", () => {
   it("asks a guest for an account", async () => {
     await openClub({ guest: true });
     expect(setPanel()).toMatchObject({ title: "Winter", beside: "10% off for all at once" });
-    expect(heard()).toEqual({ lines: [], buttons: ["Create a free account to buy"] });
+    expect(heard()).toEqual({ lines: [], buttons: ["Try on", "Create a free account to buy"] });
   });
 
   it("says how many coins are missing", async () => {
     coins = 800_000;
     await openClub();
-    expect(heard()).toEqual({ lines: ["You need 55,000 more", "Earn coins: daily tasks"], buttons: ["Buy all · 855,000 (instead of 950,000) (off)"] });
+    expect(heard()).toEqual({ lines: ["You need 55,000 more", "Earn coins: daily tasks"], buttons: ["Try on", "Buy all · 855,000 (instead of 950,000) (off)"] });
   });
 
   it("speaks the player's language", async () => {
@@ -407,6 +420,225 @@ describe("a season's whole collection", () => {
     vi.mocked(fetch).mockImplementation(answer);
   });
 
+  describe("the way to it", () => {
+    it.each<[string, readonly string[], string]>([
+      ["none of it", [], "The whole collection = the Winter look −10%"],
+      ["one of it", [FRAME], "1 of 4 to the Winter look"],
+      ["a part of it", [FRAME, BACK], "2 of 4 to the Winter look"],
+      ["all of it", ALL, "Winter is yours"]
+    ])("is a line in the club, for who has %s", async (_who, has, words) => {
+      owned = [...has];
+      await openClub();
+      expect(clubLine()?.textContent).toBe(words);
+      await click(card("Winter Frost"));
+      expect(clubLine()?.getAttribute("aria-pressed")).toBe("false");
+      await click(clubLine()!);
+      expect(setPanel().title).toBe("Winter");
+      expect(clubLine()?.getAttribute("aria-pressed")).toBe("true");
+    });
+
+    it.each<[string, readonly string[], string]>([
+      ["none of it: the discount ends with the first of them", [], "The whole collection: the Winter look −10%"],
+      ["a part of it", [FRAME], "The whole collection: the Winter look"]
+    ])("is a line with each single one of the goods, for who has %s", async (_who, has, words) => {
+      owned = [...has];
+      await openClub();
+      for (const good of ["Winter Frost", "Crystal Palace"]) {
+        await click(card(good));
+        expect(itemLine()?.textContent).toBe(words);
+      }
+      itemLine()!.focus();
+      await click(itemLine()!);
+      expect(setPanel().title).toBe("Winter");
+      expect(tab("Club").getAttribute("aria-selected")).toBe("true");
+      expect(document.activeElement).toBe(clubLine());
+    });
+
+    it("leads from one of the goods among its kind to the card among the themes", async () => {
+      vi.setSystemTime(JULY);
+      owned = [FRAME];
+      await open();
+      await click(tab("Identity"));
+      await click(card("Sapphire Frost"));
+      await click(itemLine()!);
+      expect(tab("Themes").getAttribute("aria-selected")).toBe("true");
+      expect(setPanel()).toMatchObject({ title: "Winter", beside: "1 of 4" });
+      expect(document.activeElement).toBe(card("Winter"));
+    });
+
+    it("steps back while the player is asked about a single one", async () => {
+      await openClub();
+      await click(card("Winter Frost"));
+      await press("Buy · 250,000");
+      expect(itemLine()).toBeNull();
+      await press("Cancel");
+      expect(itemLine()).not.toBeNull();
+    });
+
+    it("is not there with what belongs to no collection, nor with one that is whole", async () => {
+      await open();
+      await click(tab("Backs"));
+      await click(card("Obsidian Hex"));
+      expect(itemLine()).toBeNull();
+      cleanup();
+      owned = [...ALL];
+      await openClub();
+      await click(card("Winter Frost"));
+      expect(itemLine()).toBeNull();
+    });
+
+    it("is not there while the look is not ready", async () => {
+      ready = [];
+      await openClub();
+      expect(clubLine()).toBeNull();
+      expect(itemLine()).toBeNull();
+    });
+
+    it("opens the strip on a phone, and has the focus again when that is put away", async () => {
+      phone = true;
+      await openClub();
+      clubLine()!.focus();
+      await click(clubLine()!);
+      expect(setPanel().title).toBe("Winter");
+      await press("Close: Winter");
+      expect(screen.queryByRole("complementary")).toBeNull();
+      expect(document.activeElement).toBe(clubLine());
+      await click(clubLine()!);
+      await click(clubLine()!);
+      expect(screen.queryByRole("complementary")).toBeNull();
+    });
+  });
+
+  describe("tried on", () => {
+    const drawn = () => document.documentElement.dataset.theme;
+    beforeEach(() => {
+      showTheme("bubbles");
+    });
+    afterEach(() => {
+      showTheme(DEFAULT_THEME);
+    });
+
+    /** Nothing is sold, sent or written down: what the page begins with the next time is what is worn. */
+    function expectNothingKept(): void {
+      expect([purchases, saves]).toEqual([[], []]);
+      expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("bubbles");
+    }
+
+    it("is what the page is drawn in, until the button is pressed again", async () => {
+      await openClub();
+      expect(drawn()).toBe("bubbles");
+      await press("Try on");
+      expect(drawn()).toBe("winter");
+      expect(heard().buttons[0]).toBe("Take off");
+      expectNothingKept();
+      await press("Take off");
+      expect(drawn()).toBe("bubbles");
+      expect(heard().buttons[0]).toBe("Try on");
+      expectNothingKept();
+    });
+
+    it("stays on after a double click", async () => {
+      await openClub();
+      fireEvent.click(within(panel()).getByRole("button", { name: "Try on" }), { detail: 1 });
+      fireEvent.click(within(panel()).getByRole("button", { name: "Take off" }), { detail: 2 });
+      expect(drawn()).toBe("winter");
+    });
+
+    it.each<[string, () => Promise<void> | void]>([
+      ["another thing is picked", () => click(card("Crystal Palace"))],
+      ["another tab is", () => click(tab("Table"))],
+      ["the Store is closed", () => cleanup()]
+    ])("ends when %s", async (_when, end) => {
+      await openClub();
+      await press("Try on");
+      await end();
+      expect(drawn()).toBe("bubbles");
+      expectNothingKept();
+    });
+
+    it("is not for the owner alone: a guest can, and who has too few coins, and off season", async () => {
+      vi.setSystemTime(JULY);
+      owned = [FRAME];
+      await openThemes();
+      await click(card("Winter"));
+      await press("Try on");
+      expect(drawn()).toBe("winter");
+      cleanup();
+      vi.setSystemTime(WINTER);
+      await openClub({ guest: true });
+      await press("Try on");
+      expect(drawn()).toBe("winter");
+    });
+
+    it("steps back while the player is asked, and stays on for a no", async () => {
+      await openClub();
+      await press("Try on");
+      await press("Buy all · 855,000 (instead of 950,000)");
+      expect(heard().buttons).toEqual(["Confirm · 855,000", "Cancel"]);
+      await press("Cancel");
+      expect(heard().buttons).toEqual(["Take off", "Buy all · 855,000 (instead of 950,000)"]);
+      expect(document.activeElement?.textContent).toContain("Buy all");
+      expect(drawn()).toBe("winter");
+    });
+
+    it("ends with the purchase: the look is the player's, and is put on by the player alone", async () => {
+      await openClub();
+      await press("Try on");
+      await press("Buy all · 855,000 (instead of 950,000)");
+      await press("Confirm · 855,000");
+      expect(heard().buttons).toEqual(["Bought"]);
+      expect(drawn()).toBe("bubbles");
+      expect([saves, localStorage.getItem(THEME_STORAGE_KEY)]).toEqual([[], "bubbles"]);
+    });
+  });
+
+  describe("put on as a whole", () => {
+    const WHOLE = { theme: "reward.theme.winter", back: BACK, frame: FRAME, medallion: EMBLEM, banner: BANNER };
+    async function openWhole(): Promise<void> {
+      owned = [...ALL];
+      await openThemes();
+      await click(card("Winter"));
+    }
+
+    it("stores all five at once, and leaves the rest as it was", async () => {
+      worn = { title: "title.night-owl", banner: "banner.aurora" };
+      await openWhole();
+      expect(heard().buttons).toEqual(["Equip", "Put on the whole collection"]);
+      await press("Put on the whole collection");
+      expect(saves).toEqual([{ ...WHOLE, title: "title.night-owl" }]);
+      expect(heard().buttons).toEqual(["Equipped (off)"]);
+      expect(cardSays("Winter")).toEqual(["Winter", "Equipped"]);
+    });
+
+    it("is offered to who wears the look and not all of the goods", async () => {
+      worn = { ...WHOLE, banner: "banner.aurora" };
+      await openWhole();
+      expect(heard().buttons).toEqual(["Equipped (off)", "Put on the whole collection"]);
+      await press("Put on the whole collection");
+      expect(saves).toEqual([WHOLE]);
+    });
+
+    it("is not what a second press of Equip would do", async () => {
+      await openWhole();
+      within(panel()).getByRole("button", { name: "Equip" }).focus();
+      await press("Equip");
+      expect(heard().buttons).toEqual(["Equipped (off)", "Put on the whole collection"]);
+      expect(document.activeElement?.className).toBe("shopItemButtons");
+    });
+
+    it("says so when it was not kept, until it is", async () => {
+      keeps = false;
+      await openWhole();
+      await press("Put on the whole collection");
+      expect(within(panel()).getByRole("alert").textContent).toBe("That didn't save. Try again.");
+      expect(heard().buttons).toEqual(["Equip", "Put on the whole collection"]);
+      keeps = true;
+      await press("Put on the whole collection");
+      expect(within(panel()).queryByRole("alert")).toBeNull();
+      expect(heard().buttons).toEqual(["Equipped (off)"]);
+    });
+  });
+
   describe("among the themes", () => {
     it("is one more card, with its price", async () => {
       await openThemes();
@@ -415,7 +647,7 @@ describe("a season's whole collection", () => {
       expect(within(panel()).getByRole("heading").textContent).toBe("Twilight");
       await click(card("Winter"));
       expect(setPanel()).toMatchObject({ title: "Winter", beside: "10% off for all at once" });
-      expect(heard().buttons).toEqual(["Buy all · 855,000 (instead of 950,000)"]);
+      expect(heard().buttons).toEqual(["Try on", "Buy all · 855,000 (instead of 950,000)"]);
     });
 
     it("says how much of it the player has, in place of the season", async () => {
@@ -438,7 +670,7 @@ describe("a season's whole collection", () => {
       expect(cardSays("Winter")[0]).toBe("1 of 4");
       await click(card("Winter"));
       expect(setPanel()).toMatchObject({ beside: "1 of 4", about: GIVES });
-      expect(heard()).toEqual({ lines: ["Returns in December"], buttons: ["Out of season (off)"] });
+      expect(heard()).toEqual({ lines: ["Returns in December"], buttons: ["Try on", "Out of season (off)"] });
       await click(tab("Identity"));
       await click(card("Sapphire Frost"));
       await press("Equip");
@@ -455,7 +687,7 @@ describe("a season's whole collection", () => {
       expect(setPanel()).toEqual({ title: "Winter", beside: "4 of 4", about: YOURS, goods: ["Sapphire Frost (Owned)", "Sapphire Frost (Owned)", "Winter Frost (Owned)", "Crystal Palace (Owned)"] });
       await press("Equip");
       expect(worn).toEqual({ theme: "reward.theme.winter" });
-      expect(heard().buttons).toEqual(["Equipped (off)"]);
+      expect(heard().buttons).toEqual(["Equipped (off)", "Put on the whole collection"]);
       expect(cardSays("Winter")).toEqual(["Winter", "Equipped"]);
     });
 
@@ -494,7 +726,7 @@ describe("a season's whole collection", () => {
       await openClub();
       await press("Buy all · 855,000 (instead of 950,000)");
       await press("Cancel");
-      expect(heard().buttons).toEqual(["Buy all · 855,000 (instead of 950,000)"]);
+      expect(heard().buttons).toEqual(["Try on", "Buy all · 855,000 (instead of 950,000)"]);
       expect(purchases).toEqual([]);
     });
 
@@ -509,7 +741,7 @@ describe("a season's whole collection", () => {
       expect(play).toHaveBeenCalledWith("coinClaim");
       expect(setPanel()).toMatchObject({ title: "Winter", beside: "4 of 4", about: YOURS });
       await pass(1_600);
-      expect(heard()).toEqual({ lines: [], buttons: ["Equip"] });
+      expect(heard()).toEqual({ lines: [], buttons: ["Equip", "Put on the whole collection"] });
       expect(document.activeElement?.textContent).toBe("Equip");
       await press("Equip");
       expect(worn).toEqual({ theme: "reward.theme.winter" });
@@ -525,10 +757,20 @@ describe("a season's whole collection", () => {
         fireEvent.click(confirm, { detail: 1 });
         fireEvent.click(confirm, { detail: 1 });
       });
-      expect(heard().buttons).toEqual(["Buying… (off)"]);
+      expect(heard().buttons).toEqual(["Try on (off)", "Buying… (off)"]);
       await pass(1);
       expect(purchases).toHaveLength(1);
       expect(coins).toBe(145_000);
+    });
+
+    it("waits while one of its goods is being paid for", async () => {
+      await openClub();
+      await click(card("Winter Frost"));
+      await press("Buy · 250,000");
+      act(() => void fireEvent.click(within(panel()).getByRole("button", { name: "Confirm · 250,000" }), { detail: 1 }));
+      act(() => void fireEvent.click(clubLine()!, { detail: 1 }));
+      act(() => void vi.advanceTimersByTime(700)); // longer than a button that has just come takes to answer
+      expect(heard().buttons).toEqual(["Try on", "Buy all · 855,000 (instead of 950,000) (off)"]);
     });
 
     it("says that the price has changed, takes nothing, and asks again for the new one", async () => {
@@ -538,7 +780,7 @@ describe("a season's whole collection", () => {
       await press("Confirm · 855,000");
       expect(within(panel()).getByRole("alert").textContent).toBe("The price has changed. No coins were taken.");
       expect(setPanel()).toMatchObject({ title: "Winter", beside: "1 of 4" });
-      expect(heard().buttons).toEqual(["Buy the other 3 · 650,000 (off)"]);
+      expect(heard().buttons).toEqual(["Try on", "Buy the other 3 · 650,000 (off)"]);
       expect([coins, balance()]).toEqual([1_000_000, "Gold balance: 1000000"]);
       expect(play).not.toHaveBeenCalledWith("coinClaim");
       await pass(600);
@@ -554,9 +796,9 @@ describe("a season's whole collection", () => {
       await press("Buy all · 855,000 (instead of 950,000)");
       owned = [FRAME];
       await act(() => shown.load());
-      expect(heard().buttons).toEqual(["Buy the other 3 · 650,000 (off)"]);
+      expect(heard().buttons).toEqual(["Try on", "Buy the other 3 · 650,000 (off)"]);
       await pass(600);
-      expect(heard().buttons).toEqual(["Buy the other 3 · 650,000"]);
+      expect(heard().buttons).toEqual(["Try on", "Buy the other 3 · 650,000"]);
       expect(purchases).toEqual([]);
     });
 
@@ -565,7 +807,7 @@ describe("a season's whole collection", () => {
       await press("Buy all · 855,000 (instead of 950,000)");
       coins = 5_000;
       await press("Confirm · 855,000");
-      expect(heard()).toEqual({ lines: ["You need 850,000 more", "Earn coins: daily tasks"], buttons: ["Buy all · 855,000 (instead of 950,000) (off)"] });
+      expect(heard()).toEqual({ lines: ["You need 850,000 more", "Earn coins: daily tasks"], buttons: ["Try on", "Buy all · 855,000 (instead of 950,000) (off)"] });
       expect(coins).toBe(5_000);
     });
 
@@ -577,7 +819,7 @@ describe("a season's whole collection", () => {
       await press("Confirm · 855,000");
       expect(club().dataset.season).toBe("spring");
       expect(setPanel()).toMatchObject({ title: "Winter" });
-      expect(heard()).toEqual({ lines: ["Returns in December"], buttons: ["Out of season (off)"] });
+      expect(heard()).toEqual({ lines: ["Returns in December"], buttons: ["Try on", "Out of season (off)"] });
       expect(within(panel()).queryByRole("alert")).toBeNull();
       expect(coins).toBe(1_000_000);
     });
@@ -588,7 +830,7 @@ describe("a season's whole collection", () => {
       refusal = { status: 500, body: { error: "internal_error" } };
       await press("Confirm · 855,000");
       expect(within(panel()).getByRole("alert").textContent).toBe(getAppStrings("en").authErrorGeneric);
-      expect(heard().buttons).toEqual(["Buy all · 855,000 (instead of 950,000)"]);
+      expect(heard().buttons).toEqual(["Try on", "Buy all · 855,000 (instead of 950,000)"]);
       refusal = undefined;
       await press("Buy all · 855,000 (instead of 950,000)");
       await press("Confirm · 855,000");
@@ -612,7 +854,7 @@ describe("a season's whole collection", () => {
     await openThemes();
     await click(card("Winter"));
     await pass(DAY / 24);
-    expect(heard()).toEqual({ lines: ["Returns in December"], buttons: ["Out of season (off)"] });
+    expect(heard()).toEqual({ lines: ["Returns in December"], buttons: ["Try on", "Out of season (off)"] });
     await click(card("Bubbles"));
     expect(cardsNamed("Winter")).toBe(0);
   });

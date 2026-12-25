@@ -7,13 +7,13 @@ import type { AppStrings, Locale } from "../../lib/i18n";
 import { itemState, standardState, type ItemState, type Shopper } from "../../lib/store/itemState";
 import type { PlayerStoreState } from "../../lib/store/playerStore";
 import { cardPicture } from "../../lib/store/shopArt";
-import type { SetOnShow } from "../../lib/store/shopTabs";
+import { toCompleteWith, type SetOnShow } from "../../lib/store/shopTabs";
 import { seasonTexts } from "../../lib/store/texts";
 import type { ItemActions } from "./ItemOffer";
 import { ItemPanel } from "./ItemPanel";
 import type { ShopPlayer } from "./ItemPreview";
 import type { SampleSound } from "./PackSample";
-import { SeasonSetPanel } from "./SeasonSetPanel";
+import { PartOfSet, SeasonSetPanel } from "./SeasonSetPanel";
 import { ShopBody } from "./ShopBody";
 import { ShopCard, standardName } from "./ShopCard";
 
@@ -57,7 +57,7 @@ export interface SectionPlace {
  * The items of one kind, and the one picked: beside them, where there is always
  * one, or on a phone in a strip under them, only while one is picked.
  */
-export function ShopSection({ ref, kind, items, phone, pickedId, sets, onPick, onPutAway, onPickItem, ...rest }: SectionProps & SectionPlace & {
+export function ShopSection({ ref, kind, items, phone, pickedId, onPick, onPutAway, sets, onPickItem, ...rest }: SectionProps & SectionPlace & {
   readonly kind: StoreItemKind;
   readonly items: readonly StoreItem[];
 }) {
@@ -70,7 +70,7 @@ export function ShopSection({ ref, kind, items, phone, pickedId, sets, onPick, o
       labels={t}
       phone={phone}
       shelf={status === "loading" ? undefined : `store.${kind}`}
-      panel={shown === undefined ? null : panelOf(kind, shown, rest, onPickItem)}
+      panel={shown === undefined ? null : panelOf(kind, shown, rest, { sets, onPickItem })}
       onPutAway={onPutAway}
     >
       <ul
@@ -128,13 +128,14 @@ export const shownSet = (set: SetOnShow, locale: Locale): ShownGood => ({
 const partOf = (whole: SetOnShow | undefined) => (whole === undefined || whole.set.have === 0 || whole.set.missing.length === 0 ? undefined : whole.set);
 
 /** The one picked, for the panel beside the cards. */
-export function panelOf(kind: StoreItemKind, { id, item, state, whole }: ShownItem, { labels, locale, player, sound, buying, bought, problem, actions }: SectionProps, onPickItem: (item: StoreItem) => void) {
+export function panelOf(kind: StoreItemKind, { id, item, state, whole }: ShownItem, { labels, locale, player, sound, buying, bought, problem, actions }: SectionProps, { sets, onPickItem }: Pick<SectionPlace, "sets" | "onPickItem">) {
+  const toComplete = toCompleteWith(item, sets);
   const offer = { labels, locale, player, buying, bought: item !== null && item.id === bought, problem, actions };
   return {
     name: item === null ? standardName(kind, locale) : item.name,
     content:
       whole === undefined ? (
-        <ItemPanel key={id} {...offer} kind={kind} item={item} state={state} sound={sound} first={firstOf(state, onPickItem)} />
+        <ItemPanel key={id} {...offer} kind={kind} item={item} state={state} sound={sound} first={firstOf(state, onPickItem)} more={toComplete && { line: <PartOfSet locale={locale} shown={toComplete} onPick={() => onPickItem(toComplete.item)} /> }} />
       ) : (
         <SeasonSetPanel key={id} {...offer} shown={whole} />
       )

@@ -1,6 +1,6 @@
 "use client";
 
-import type { StoreItem, StoreItemKind } from "@domino-poker/shared";
+import type { LoadoutChoice, StoreItem, StoreItemKind } from "@domino-poker/shared";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
@@ -14,6 +14,8 @@ export interface ItemActions {
   readonly onBuy: (item: StoreItem) => void;
   /** Without an item: the standard look. */
   readonly onWear: (kind: StoreItemKind, item: StoreItem | null) => void;
+  /** Several at once, each in its place. */
+  readonly onWearAll: (choice: LoadoutChoice) => void;
   readonly onRequireLogin: () => void;
   readonly onEarnCoins: () => void;
 }
@@ -35,104 +37,160 @@ export interface ItemOfferProps {
   readonly first: { readonly name: string; readonly onPick: () => void } | null;
   /** What the button that buys says, with the price, where it is not the price of a single item. */
   readonly buyLabel?: ReactNode;
+  readonly more?: MoreToDo | undefined;
   readonly actions: ItemActions;
+}
+
+/**
+ * What else can be done here: a line over all that is said, and a button over or under the one of the item.
+ * It steps back while the player is asked about the price. The buttons carry `data-beside`: when the item's
+ * own button goes, the focus never falls on them by itself.
+ */
+export interface MoreToDo {
+  readonly line?: ReactNode;
+  readonly before?: ReactNode;
+  readonly after?: ReactNode;
 }
 
 /** How long the button says that it has bought, before what follows the purchase takes its place. */
 export const BOUGHT_MS = 1_500;
 
+/** The line over the buttons, the buttons, and what is under them: null where two buttons need its room. */
+interface Foot {
+  readonly line?: ReactNode | undefined;
+  readonly buttons: ReactNode;
+  readonly under?: ReactNode;
+  /** Nothing else can be done meanwhile. */
+  readonly alone?: true;
+}
+
 /**
  * The foot of the panel: the one thing to do with the item now, what it costs, and what stands in the way.
  * What is said of a purchase is said here, in the button's own place, wherever in the store it was made.
  */
-export function ItemOffer({ labels: t, locale, kind, item, state, buying, bought, problem, first, buyLabel, actions }: ItemOfferProps) {
+export function ItemOffer(offer: ItemOfferProps) {
+  const { locale, bought, problem, more } = offer;
   const text = shopTexts(locale);
   /** The price the player was asked about. Of a whole collection it may change meanwhile, and a yes to one price is none to another. */
   const [askedFor, setAskedFor] = useState<number | null>(null);
-  const rested = useRested(bought ? "bought" : item === null ? undefined : `${item.id} ${item.price}`);
-  const shown = parts();
+  const rested = useRested(soldUnderButton(offer));
+  const { line, buttons, under, alone } = footOf(offer, { askedFor, rested, ask: setAskedFor });
+  const beside = alone ? undefined : more;
   return (
     <>
+      {beside?.line}
       {problem === null ? null : <p className="shopItemLine" role="alert">{problem}</p>}
-      {shown.line === undefined ? null : <p className="shopItemLine">{shown.line}</p>}
-      <ItemButtons>{shown.buttons}</ItemButtons>
+      {line === undefined ? null : <p className="shopItemLine">{line}</p>}
+      <ItemButtons>
+        {beside?.before}
+        {buttons}
+        {beside?.after}
+      </ItemButtons>
       {/* There also when it is empty: the button stands where it stood as this comes and goes. */}
-      {shown.under === null ? null : <div className="shopItemUnder">{shown.under}</div>}
+      {under === null ? null : <div className="shopItemUnder">{under}</div>}
       <p className="srOnly" role="status">{bought ? text("purchased") : ""}</p>
     </>
   );
+}
 
-  /** The line over the buttons, the buttons, and what is under them: null where two buttons need its room. */
-  function parts(): { readonly line?: ReactNode | undefined; readonly buttons: ReactNode; readonly under?: ReactNode } {
-    if (bought) return { buttons: <BoughtButton>{text("purchased")}</BoughtButton> };
-    switch (state.kind) {
-      case "worn":
-        return { buttons: <Button variant="secondary" disabled>{text("equipped")}</Button> };
-      case "ownedToWear":
-        return { buttons: <Button className="shopWear" onClick={firstClick(() => actions.onWear(kind, item))}>{text("equip")}</Button> };
-      case "owned":
-        return { buttons: <Button variant="secondary" disabled>{t.storeOwned}</Button> };
-      case "guest":
-        return { buttons: <Button onClick={firstClick(actions.onRequireLogin)}>{text("guestBuy")}</Button> };
-      case "offSeason":
-        return {
-          line: seasonTexts(locale, state.season).returns,
-          buttons: <Button variant="secondary" disabled>{text("outOfSeason")}</Button>
-        };
-      case "soon":
-        return { buttons: <Button variant="secondary" disabled>{text("comingSoon")}</Button> };
-      case "locked":
-        return { line: first === null ? undefined : buyFirst(first), buttons: <Button variant="secondary" disabled>{text("locked")}</Button> };
-      case "short":
-        return {
-          line: <>{text("needMore", { missing: state.missing })} <Coin /></>,
-          buttons: <Button variant="secondary" disabled>{priced("buy")}</Button>,
-          under: <button type="button" className="shopLink" onClick={actions.onEarnCoins}>{text("earnCoins")}</button>
-        };
-      case "loading":
-        return { buttons: <Button variant="secondary" disabled>{item === null ? text("equip") : priced("buy")}</Button> };
-      case "forSale":
-        return forSale(state.askFirst);
-    }
+/** The question before the coins go: the price it was asked for, if it was, and how to ask it or take it back. */
+interface Question {
+  readonly askedFor: number | null;
+  readonly rested: boolean;
+  readonly ask: (price: number | null) => void;
+}
+
+/** What can be done now with the item. */
+function footOf(offer: ItemOfferProps, question: Question): Foot {
+  const { labels: t, locale, kind, item, state, bought, actions } = offer;
+  const text = shopTexts(locale);
+  if (bought) return { buttons: <BoughtButton>{text("purchased")}</BoughtButton>, alone: true };
+  switch (state.kind) {
+    case "worn":
+      return nothingToDo(text("equipped"));
+    case "ownedToWear":
+      return { buttons: <Button className="shopWear" onClick={firstClick(() => actions.onWear(kind, item))}>{text("equip")}</Button> };
+    case "owned":
+      return nothingToDo(t.storeOwned);
+    case "forSale":
+      return item === null ? { buttons: null } : forSale({ ...offer, item }, question, state.askFirst);
+    default:
+      return inTheWay(offer, state);
   }
+}
 
-  function forSale(askFirst: boolean): ReturnType<typeof parts> {
-    if (item === null) return { buttons: null };
-    if (buying === item.id) return { buttons: <Button variant="secondary" disabled>{text("buying")}</Button> };
-    const buy = () => {
-      setAskedFor(null);
-      actions.onBuy(item);
-    };
-    if (askedFor === item.price) {
+/** What stands in the way of having the item, and what can be done about that. */
+function inTheWay({ locale, item, first, buyLabel, kind, actions }: ItemOfferProps, state: Exclude<ItemState, { readonly kind: "worn" | "ownedToWear" | "owned" | "forSale" }>): Foot {
+  const text = shopTexts(locale);
+  const buyWords = item === null ? text("equip") : buyWordsOf({ locale, kind, item, buyLabel });
+  switch (state.kind) {
+    case "guest":
+      return { buttons: <Button onClick={firstClick(actions.onRequireLogin)}>{text("guestBuy")}</Button> };
+    case "offSeason":
+      return { ...nothingToDo(text("outOfSeason")), line: seasonTexts(locale, state.season).returns };
+    case "soon":
+      return nothingToDo(text("comingSoon"));
+    case "locked":
+      return { ...nothingToDo(text("locked")), line: first === null ? undefined : <BuyFirst locale={locale} {...first} /> };
+    case "short":
       return {
-        line: text("confirmAsk", { price: item.price }),
-        buttons: (
-          <>
-            <Button className="shopBuy" disabled={buying !== null} onClick={firstClick(buy)}>{priced("confirm")}</Button>
-            {/* Takes the focus from the button before: a key held down there must not confirm. */}
-            <Button className="shopCancel" variant="secondary" autoFocus onClick={() => setAskedFor(null)}>{t.cancel}</Button>
-          </>
-        ),
-        under: null
+        ...nothingToDo(buyWords),
+        line: <>{text("needMore", { missing: state.missing })} <Coin /></>,
+        under: <button type="button" className="shopLink" onClick={actions.onEarnCoins}>{text("earnCoins")}</button>
       };
-    }
-    return {
-      buttons: <Button className="shopBuy" disabled={buying !== null || !rested} onClick={firstClick(askFirst ? () => setAskedFor(item.price) : buy)}>{priced("buy")}</Button>,
-      under: text("noRefund")
-    };
+    case "loading":
+      return nothingToDo(buyWords);
   }
+}
 
-  function priced(key: "buy" | "confirm"): ReactNode {
-    if (item === null) return null;
-    const word = key === "buy" && kind === "vault_tier" ? "forge" : key;
-    const label = key === "buy" ? buyLabel : undefined;
-    return <span>{label ?? text(word, { price: item.price })} <Coin /></span>;
-  }
+const nothingToDo = (words: ReactNode): Foot => ({ buttons: <Button variant="secondary" disabled>{words}</Button> });
 
-  function buyFirst({ name, onPick }: NonNullable<typeof first>): ReactNode {
-    const [before, after] = text("buyFirst").split("{item}");
-    return <>{before}<button type="button" className="shopLink" onClick={onPick}>{name}</button>{after}</>;
-  }
+/** An item, and not the standard look. */
+type Sold = ItemOfferProps & { readonly item: StoreItem };
+
+function forSale(offer: Sold, { askedFor, rested, ask }: Question, askFirst: boolean): Foot {
+  const { locale, item, buying, actions } = offer;
+  const text = shopTexts(locale);
+  if (buying === item.id) return nothingToDo(text("buying"));
+  const buy = () => {
+    ask(null);
+    actions.onBuy(item);
+  };
+  if (askedFor === item.price) return confirmation(offer, buy, () => ask(null));
+  return {
+    buttons: <Button className="shopBuy" disabled={buying !== null || !rested} onClick={firstClick(askFirst ? () => ask(item.price) : buy)}>{buyWordsOf(offer)}</Button>,
+    under: text("noRefund")
+  };
+}
+
+function confirmation({ labels: t, locale, item: { price }, buying }: Sold, buy: () => void, cancel: () => void): Foot {
+  const text = shopTexts(locale);
+  return {
+    line: text("confirmAsk", { price }),
+    buttons: (
+      <>
+        <Button className="shopBuy" disabled={buying !== null} onClick={firstClick(buy)}><Priced>{text("confirm", { price })}</Priced></Button>
+        {/* Takes the focus from the button before: a key held down there must not confirm. */}
+        <Button className="shopCancel" variant="secondary" autoFocus onClick={cancel}>{t.cancel}</Button>
+      </>
+    ),
+    under: null,
+    alone: true
+  };
+}
+
+/** What the button that buys says, with the price. */
+function buyWordsOf({ locale, kind, item: { price }, buyLabel }: Pick<Sold, "locale" | "kind" | "item" | "buyLabel">): ReactNode {
+  return <Priced>{buyLabel ?? shopTexts(locale)(kind === "vault_tier" ? "forge" : "buy", { price })}</Priced>;
+}
+
+function Priced({ children }: { readonly children: ReactNode }) {
+  return <span>{children} <Coin /></span>;
+}
+
+function BuyFirst({ locale, name, onPick }: NonNullable<ItemOfferProps["first"]> & { readonly locale: Locale }) {
+  const [before, after] = shopTexts(locale)("buyFirst").split("{item}");
+  return <>{before}<button type="button" className="shopLink" onClick={onPick}>{name}</button>{after}</>;
 }
 
 /** The button that bought, once it has: it keeps its place and the focus, does nothing, and fades. */
@@ -157,6 +215,9 @@ export function firstClick(action: () => void): (event: MouseEvent) => void {
 /** How long a button that has just come to stand for another item does not answer. */
 const REST_MS = 600;
 
+/** What a press of the button that buys would buy. */
+const soldUnderButton = ({ bought, item }: ItemOfferProps): string | undefined => (bought ? "bought" : item === null ? undefined : `${item.id} ${item.price}`);
+
 /**
  * False for a moment after one thing took the place of another under the same button, as the next level
  * of a tile does once this one is bought: a second click so soon was meant for what is gone.
@@ -180,14 +241,18 @@ function Coin() {
   return <img className="shopCoin" src={COIN_PICTURE} alt="" draggable={false} />;
 }
 
+/** The focus is nowhere, on a button that can not be pressed, or on the row for want of a better place. */
+function isLost(row: HTMLElement | null): boolean {
+  const now = document.activeElement;
+  return now === null || now === document.body || now === row || (now instanceof HTMLButtonElement && now.disabled);
+}
+
 /** The panel's buttons. When the one in use goes or can no longer be pressed, the focus stays here. */
 function ItemButtons({ children }: { readonly children: ReactNode }) {
   const row = useRef<HTMLDivElement>(null);
   const inUse = useRef(false);
   useLayoutEffect(() => {
-    const now = document.activeElement;
-    const lost = now === null || now === document.body || now === row.current || (now instanceof HTMLButtonElement && now.disabled);
-    if (inUse.current && lost) (row.current?.querySelector<HTMLElement>("button:not(:disabled)") ?? row.current)?.focus({ preventScroll: true });
+    if (inUse.current && isLost(row.current)) (row.current?.querySelector<HTMLElement>("button:not(:disabled, [data-beside])") ?? row.current)?.focus({ preventScroll: true });
   });
   return (
     <div

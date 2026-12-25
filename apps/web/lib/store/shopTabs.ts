@@ -1,4 +1,4 @@
-import { STORE_CATALOG, type SeasonId, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
+import { SEASON_SETS, STORE_CATALOG, type SeasonId, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
 
 import type { ShopMessages } from "../locales/shop/types";
 import { comingSoon, type Shopper } from "./itemState";
@@ -114,6 +114,11 @@ export function setsOnShow(shopper: Shopper, ready: readonly SeasonId[], pickedI
     const isShown = offer !== null && (season === shopper.season || offer.set.have > 0 || offer.item.id === pickedId);
     return isShown ? [{ ...offer, season }] : [];
   });
+}
+
+/** The collection that an item is one of the goods of, while something of it is missing. */
+export function toCompleteWith(item: StoreItem | null, sets: readonly SetOnShow[]): SetOnShow | undefined {
+  return item === null ? undefined : sets.find(({ season, set }) => set.missing.length > 0 && SEASON_SETS[season].includes(item.id));
 }
 
 /** The tabs and sections that have something to show. `club`: there is a season's collection. */

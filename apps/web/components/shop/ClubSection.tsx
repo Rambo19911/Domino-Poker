@@ -11,6 +11,7 @@ import { endsInDays, seasonTexts, shopTexts } from "../../lib/store/texts";
 import { countdownClock } from "../../lib/text/format";
 import { Countdown } from "../Countdown";
 import { SeasonDrift } from "../season/SeasonDrift";
+import { Arrow, WayToSet } from "./SeasonSetPanel";
 import { ShopBody } from "./ShopBody";
 import { ShopCard } from "./ShopCard";
 import { panelOf, shownItem, shownSet, waitingCards, type SectionPlace, type SectionProps } from "./ShopSection";
@@ -20,7 +21,7 @@ import { panelOf, shownItem, shownSet, waitingCards, type SectionPlace, type Sec
  * still sold, and the way to the Boss Arena. Its items are the same as among those of
  * their kinds, with the same panel; all of it at once is one more thing to buy.
  */
-export function ClubSection({ ref, season, items, phone, pickedId, sets, onPick, onPutAway, onPickItem, onOpenArena, ...rest }: SectionProps & SectionPlace & {
+export function ClubSection({ ref, season, items, phone, pickedId, onPick, onPutAway, sets, onPickItem, onOpenArena, ...rest }: SectionProps & SectionPlace & {
   readonly season: SeasonNow | undefined;
   /** All of the store: an item stays in the panel when its season has ended. */
   readonly items: readonly StoreItem[];
@@ -30,7 +31,7 @@ export function ClubSection({ ref, season, items, phone, pickedId, sets, onPick,
   const collection = collectionOf(items, season?.id);
   const shownId = pickedId ?? (phone ? undefined : shownFirst(collection, sets, season));
   const shown = thingOf(shownId, items, sets, rest);
-  const panel = shown === undefined ? null : panelOf(shown.item.kind, shown, rest, onPickItem);
+  const panel = shown === undefined ? null : panelOf(shown.item.kind, shown, rest, { sets, onPickItem });
   return (
     <ShopBody ref={ref} labels={t} phone={phone} panel={panel} onPutAway={onPutAway}>
       {status === "loading" || season === undefined ? (
@@ -39,15 +40,7 @@ export function ClubSection({ ref, season, items, phone, pickedId, sets, onPick,
         <section className="club" data-season={season.id} aria-labelledby="club-title">
           <img key={season.id} className="clubScene" src={clubScenePath(season.id)} alt="" draggable={false} />
           <SeasonDrift season={season.id} amount={22} />
-          <header className="clubWords">
-            <h3 id="club-title">{seasonTexts(locale, season.id).collection}</h3>
-            <p>
-              <Countdown until={season.endsAt} now={season.now}>
-                {(left) => (left.days > 0 ? <span>{endsInDays(locale, left.days)}</span> : shopTexts(locale)("endsInTime", { time: countdownClock(left) }))}
-              </Countdown>{" "}
-              <span>{seasonTexts(locale, season.id).every}</span>
-            </p>
-          </header>
+          <ClubWords locale={locale} season={season} whole={sets.find((each) => each.season === season.id)} shownId={shownId} onPick={onPick} />
           <ul className="clubGoods">
             {collection.map((item) => (
               <ShopCard key={item.id} labels={t} locale={locale} kind={item.kind} item={item} state={itemState(item, shopper)} player={player} picked={item.id === shownId} onPick={() => onPick(item.id)} />
@@ -59,13 +52,32 @@ export function ClubSection({ ref, season, items, phone, pickedId, sets, onPick,
               <strong>{ARENA_NAME}</strong>
               <span>{shopTexts(locale)("arenaBeat")}</span>
             </span>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m9 5 7 7-7 7" />
-            </svg>
+            <Arrow />
           </button>
         </section>
       )}
     </ShopBody>
+  );
+}
+
+/** What the collection is called, how long it is still sold, and the way to all of it at once. */
+function ClubWords({ locale, season, whole, shownId, onPick }: Pick<SectionProps, "locale"> & Pick<SectionPlace, "onPick"> & {
+  readonly season: SeasonNow;
+  readonly whole: SetOnShow | undefined;
+  readonly shownId: string | undefined;
+}) {
+  const words = seasonTexts(locale, season.id);
+  return (
+    <header className="clubWords">
+      <h3 id="club-title">{words.collection}</h3>
+      <p>
+        <Countdown until={season.endsAt} now={season.now}>
+          {(left) => (left.days > 0 ? <span>{endsInDays(locale, left.days)}</span> : shopTexts(locale)("endsInTime", { time: countdownClock(left) }))}
+        </Countdown>{" "}
+        <span>{words.every}</span>
+      </p>
+      {whole && <WayToSet locale={locale} shown={whole} picked={whole.item.id === shownId} onPick={() => onPick(whole.item.id)} />}
+    </header>
   );
 }
 

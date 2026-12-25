@@ -242,7 +242,7 @@
     container-type: size;
   }
 
-  .shopPanel > :is(.vaultNews, .shopItemLine, .shopItemButtons, .shopItemUnder) {
+  .shopPanel > :is(.vaultNews, .setLink, .shopItemLine, .shopItemButtons, .shopItemUnder) {
     order: 2;
   }
 }
@@ -602,13 +602,27 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   outline-offset: -1px;
 }
 
-/* Two screens, one over the other. In a low window they give way to the button under them. */
+/* Two screens, one over the other. In a low window they give way to what is under them. */
 .shopPreview[data-kind="theme"] {
   flex: 0 1 auto;
   grid-template: repeat(2, minmax(0, 1fr)) / 100%;
   gap: 8px;
   place-content: stretch;
+  place-items: stretch;
+  min-height: 72px;
   aspect-ratio: 20 / 21;
+  container: themeScreens / size;
+}
+
+/* So low that two screens would be two strips: one is seen whole. */
+@container themeScreens (min-aspect-ratio: 3 / 2) {
+  .shopPreviewScreen {
+    grid-row: 1 / -1;
+  }
+
+  .shopPreviewScreen + .shopPreviewScreen {
+    display: none;
+  }
 }
 
 .shopPreviewScreen,
@@ -723,6 +737,28 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 .shopPreview .tableLogo {
   max-width: none;
   height: 430px;
+}
+
+/* In a low window a tile's back, a frame and an emblem give way to the words and buttons under them, as a theme does:
+   what is drawn at a size of its own gets smaller with its box. `tan(atan2())` makes a number of two lengths. */
+@media (min-width: 481px) {
+  .shopPreview:is([data-kind="tile_back"], [data-kind="avatar_frame"], [data-kind="medallion"]) {
+    flex: 0 1 250px;
+    min-height: 140px;
+    container-type: size;
+  }
+
+  .shopPreview[data-kind="medallion"] {
+    flex-basis: 283px;
+  }
+
+  .shopPreview[data-kind="avatar_frame"] .playerProfileWrap {
+    zoom: calc(1.45 * min(1, tan(atan2(100cqh, 250px))));
+  }
+
+  .shopPreview[data-kind="medallion"] > .table {
+    zoom: min(0.5, tan(atan2(100cqh - 50px, 450px)));
+  }
 }
 
 .shopItemName {
@@ -864,7 +900,7 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   cursor: pointer;
 }
 
-.shopLink:focus-visible {
+:is(.shopLink, .setLink):focus-visible {
   border-radius: 2px;
   outline: 2px solid var(--primary);
   outline-offset: 3px;
@@ -1642,10 +1678,14 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 }
 
 /* --- The seasons: a colour of its own for each, on its goods, in the club and in what falls. --- */
-:is(.club, .shopCardTag, .seasonDrift, .setHead)[data-season="winter"] { --season: #b4dcff; --season-rgb: 122 186 255; }
-:is(.club, .shopCardTag, .seasonDrift, .setHead)[data-season="spring"] { --season: #ffc9d6; --season-rgb: 126 226 160; }
-:is(.club, .shopCardTag, .seasonDrift, .setHead)[data-season="summer"] { --season: #ffd977; --season-rgb: 255 196 84; }
-:is(.club, .shopCardTag, .seasonDrift, .setHead)[data-season="autumn"] { --season: #ffbd72; --season-rgb: 240 146 58; }
+:is(.club, .shopCardTag, .seasonDrift, .setHead, .setLink)[data-season="winter"],
+.setHead[data-season="winter"] ~ .shopItemButtons { --season: #b4dcff; --season-rgb: 122 186 255; }
+:is(.club, .shopCardTag, .seasonDrift, .setHead, .setLink)[data-season="spring"],
+.setHead[data-season="spring"] ~ .shopItemButtons { --season: #ffc9d6; --season-rgb: 126 226 160; }
+:is(.club, .shopCardTag, .seasonDrift, .setHead, .setLink)[data-season="summer"],
+.setHead[data-season="summer"] ~ .shopItemButtons { --season: #ffd977; --season-rgb: 255 196 84; }
+:is(.club, .shopCardTag, .seasonDrift, .setHead, .setLink)[data-season="autumn"],
+.setHead[data-season="autumn"] ~ .shopItemButtons { --season: #ffbd72; --season-rgb: 240 146 58; }
 
 .seasonGlyph {
   display: block;
@@ -1676,11 +1716,6 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 }
 
 /* --- A season's whole collection in the panel: the look it brings, the goods, and all of them at once. --- */
-.shopPreview[data-kind="theme"]:has(~ .setParts) {
-  place-items: stretch;
-  min-height: 0;
-}
-
 /* Words that are too long for one line stand in two. */
 .setHead {
   display: flex;
@@ -1744,12 +1779,62 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   stroke-width: 3.4;
 }
 
+/* The quiet one of two buttons: what costs nothing, or does less than the other. */
+.shopItemButtons :is(.setTry, .shopWear:has(+ .shopWear)):not(:disabled) {
+  border-color: color-mix(in srgb, var(--season) 45%, transparent);
+  background: color-mix(in srgb, var(--season) 8%, transparent);
+  color: color-mix(in srgb, var(--season) 50%, white);
+}
+
+.shopItemButtons :is(.setTry, .shopWear:has(+ .shopWear)):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--season) 16%, transparent);
+}
+
+/* The way to the whole collection: from the club, and from each of its goods. */
+.setLink {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: color-mix(in srgb, var(--season) 64%, white);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.setLink:hover {
+  color: var(--text-primary);
+}
+
+.setLink b {
+  color: color-mix(in srgb, var(--coin) 80%, white);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.setLink svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+.setArrow {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+}
+
 /* --- The club: the season's collection in a scene of its own, as high as the window has room for. --- */
 .shopScroll:has(> .club) {
   padding: 0;
 }
 
 .club {
+  /* In the arch's opening, under what hangs from its top: that ends at 17% of the scene. */
+  --words-top: max(14px, 17 * max(1cqw, 1cqh) - 0.4 * max(0px, 100cqw - 100cqh));
+
   position: relative;
   isolation: isolate;
   display: grid;
@@ -1782,9 +1867,8 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   content: "";
 }
 
-/* In the arch's opening, under what hangs from its top: that ends at 17% of the scene. */
 .clubWords {
-  padding: max(14px, 17 * max(1cqw, 1cqh) - 0.4 * max(0px, 100cqw - 100cqh)) 40px 0;
+  padding: var(--words-top) 40px 0;
   background: radial-gradient(closest-side at 50% calc(100% - 38px), rgb(var(--shadow-rgb) / 0.6), transparent) bottom / 100% 130px no-repeat;
   text-align: center;
   text-shadow: 0 1px 10px rgb(var(--shadow-rgb) / 0.9);
@@ -1808,9 +1892,46 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   display: inline-block;
 }
 
+/* It takes no room, for the goods stand where they stood without it. Over the edge of their cards, or those would take the click. */
+.clubWords .setLink {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  height: 21px;
+  margin: 3px auto -24px;
+  text-shadow: 0 1px 6px rgb(var(--shadow-rgb));
+}
+
+/* In a low club there is none to spare: it stands in the place of the sentence on the season's return, and in a row as high. */
+@container (max-height: 640px) {
+  .clubWords:has(> .setLink) p {
+    display: inline-block;
+    margin-inline: 4px;
+  }
+
+  .clubWords:has(> .setLink) p > :last-child {
+    display: none;
+  }
+
+  .clubWords .setLink {
+    display: inline-flex;
+    height: auto;
+    margin: 0 4px;
+    font-size: 15px;
+  }
+}
+
+/* The line may need a row of its own in a club that is narrow too. */
+@container (max-height: 640px) and (max-width: 560px) {
+  .clubWords:has(> .setLink) + .clubGoods {
+    --line-row: 20px;
+  }
+}
+
 .clubGoods {
-  /* As high as the window has room for, and no wider than three of them can stand. */
-  --art: min(clamp(128px, 29cqh, 236px), (100cqw - 120px) / 2.6);
+  /* As high as the window has room for, no wider than three of them can stand, and so that the two rows, 1.62 times as
+     high, with their words and all that is over and under them fit into the club. */
+  --art: min(clamp(128px, 29cqh, 236px), (100cqw - 120px) / 2.6, (100cqh - var(--words-top) - var(--line-row, 0px) - 262px) / 1.62);
 
   display: grid;
   grid-template-columns: repeat(3, minmax(0, auto));
@@ -1922,7 +2043,7 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     padding-inline: 12px;
   }
 
-  .clubWords p {
+  .clubWords :is(p, .setLink) {
     font-size: 14px;
   }
 
@@ -1998,5 +2119,41 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 
   .setBeside {
     font-size: 12px;
+  }
+
+  /* Trying on is as wide as its word, and what costs coins has the rest. Long words stand in two rows. */
+  .setHead ~ .shopItemButtons .uiButton:not(.setTry) {
+    min-width: 0;
+    line-height: 1.15;
+    text-wrap: balance;
+    white-space: normal;
+  }
+
+  .shopItemButtons .setTry {
+    flex: none;
+  }
+
+  .shopPanel > .setLink {
+    gap: 5px;
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .shopPanel > .setLink svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  /* What went wrong is said in its place. */
+  .shopPanel:has(> [role="alert"]) > .setLink {
+    display: none;
+  }
+}
+
+/* The club's line stays in one row in every language. */
+@media (max-width: 360px) {
+  .clubWords .setLink {
+    margin-inline: auto;
+    font-size: 13px;
   }
 }

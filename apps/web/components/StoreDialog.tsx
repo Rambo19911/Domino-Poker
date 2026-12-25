@@ -84,12 +84,15 @@ export function StoreDialog({
     if (outcome === "changed") setProblem(text("setChanged"));
   };
 
-  const wearItem = async (kind: StoreItemKind, item: StoreItem | null): Promise<void> => {
+  const wearItem = (kind: StoreItemKind, item: StoreItem | null): void => {
     const place = loadoutPlace(kind);
-    if (place === undefined) return;
+    if (place !== undefined) void keep(store.wear(place, item?.id));
+  };
+
+  const keep = async (saving: Promise<boolean>): Promise<void> => {
     audio.play("uiClick");
     setProblem(null);
-    if (!(await store.wear(place, item?.id))) setProblem(text("saveFailed"));
+    if (!(await saving)) setProblem(text("saveFailed"));
   };
 
   return (
@@ -108,7 +111,8 @@ export function StoreDialog({
       bought={bought}
       actions={{
         onBuy: (item) => void buyItem(item),
-        onWear: (kind, item) => void wearItem(kind, item),
+        onWear: wearItem,
+        onWearAll: (choice) => void keep(store.wearAll(choice)),
         onRequireLogin,
         onEarnCoins
       }}
