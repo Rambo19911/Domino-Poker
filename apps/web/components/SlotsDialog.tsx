@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { Dialog } from "./Dialog";
 import { PresenceContext } from "./usePresence";
@@ -9,6 +9,7 @@ import type { SoundSettings } from "./slots/audio/SoundPlayer";
 import { CloseIcon } from "./ui/CloseIcon";
 import { IconButton } from "./ui/IconButton";
 import type { AppStrings } from "../lib/i18n";
+import { still } from "../lib/still";
 import type { AudioSettings } from "../lib/useAudioSettings";
 
 /**
@@ -205,15 +206,19 @@ function LiveSlotsGame({
   );
 }
 
+/** Three reels and their three sevens, from the back to the front. */
+const ICON_PIECES = 6;
+
 /**
- * Lobija slotu ikona. `<img>`, NEVIS CSS maska: `lucky777.svg` ir daudzkrāsains
- * (3 gradienti + fiksētas krāsas), un maska + `currentColor` to saplacinātu vienā
- * tonī. Tas pats paraugs kā animētajai trofejai (`LeaderboardDialog.tsx:226`).
+ * The slots' icon in the lobby. Its pieces lie side by side in one still file, and `slots.css` lays them over
+ * one another and moves each: a picture that moves inside its own file has the page work in every frame.
  */
 export function SlotsIcon() {
   return (
-    <span className="slotsAssetIcon" aria-hidden="true">
-      <img className="slotsAssetImg" src="/assets/icons/lucky777.svg" alt="" />
+    <span className="slotsAssetIcon" data-motion={still() ? "off" : "on"} aria-hidden="true">
+      {Array.from({ length: ICON_PIECES }, (_, nth) => (
+        <i key={nth} className="slotsAssetPiece" style={{ "--nth": nth } as CSSProperties} />
+      ))}
     </span>
   );
 }

@@ -7,9 +7,8 @@
   pointer-events: auto;
 }
 
-/* Daudzkrāsaina SVG ikona — `<img>`, ne maska (maska + `currentColor` to saplacinātu
-   vienā tonī). `lucky777.svg` intrinsic izmērs ir 200×200, tāpēc skaidrs izmērs ir
-   OBLIGĀTS; 32px sakrīt ar trophy/help māsu ikonām. */
+/* The icon: six pieces over one another, each a square of its own in `lucky777.svg`. The graphics card
+   moves them. 32px, as the icons beside it. */
 .slotsAssetIcon {
   position: relative;
   display: block;
@@ -17,11 +16,38 @@
   height: 32px;
 }
 
-.slotsAssetImg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+/* `v`: until a release's service worker is there, the one before it gives the file it has kept. */
+.slotsAssetPiece {
+  position: absolute;
+  inset: 0;
+  background: url("/assets/icons/lucky777.svg?v=2") calc(var(--nth) * 20%) 0 / 600% 100%;
+}
+
+/* Not with less motion asked for, not on a spared computer, not in the browser tests. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-theme-motion="static"]) .slotsAssetIcon:not([data-motion="off"]) > .slotsAssetPiece {
+    animation: slotsPieceHop 9.09s calc(-5.3s - var(--nth) * 0.758s) linear infinite;
+  }
+}
+
+@keyframes slotsPieceHop {
+  from {
+    transform: translateY(0);
+  }
+
+  2% {
+    transform: translateY(-2.8%);
+    animation-timing-function: cubic-bezier(0.14, 0.46, 0.47, 0.98);
+  }
+
+  50% {
+    transform: translateY(-11.2%);
+    animation-timing-function: cubic-bezier(0.53, 0.02, 0.86, 0.54);
+  }
+
+  to {
+    transform: translateY(0);
+  }
 }
 
 /* Dialogs. Spēle ir fiksēta 1920×1080 (16:9) letterbox, tāpēc panelis nes to pašu

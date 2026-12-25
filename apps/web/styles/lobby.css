@@ -157,8 +157,15 @@
     transform 160ms ease;
 }
 
+/* Not only see-through: a picture that moves inside its own file has the page work in every frame as long
+   as it is drawn. The fade of `visibility` is the twin's alone, or both would outlast a bar that is hidden. */
 .helpAssetIconFrame.animated {
+  visibility: hidden;
   opacity: 0;
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease,
+    visibility 160ms;
 }
 
 .lobbyHelpButton:hover .helpAssetIconFrame.static,
@@ -178,6 +185,7 @@
 .gameHelpButton:focus-visible .helpAssetIconFrame.animated,
 .mpHelpButton:focus-visible .helpAssetIconFrame.animated,
 .rulesDialog h2 .helpAssetIconFrame.animated {
+  visibility: inherit;
   opacity: 1;
 }
 

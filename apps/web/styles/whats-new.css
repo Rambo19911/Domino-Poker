@@ -33,7 +33,17 @@
   opacity: 0;
 }
 
+/* Why it is hidden too, and fades alone: as the moving twin of the rules' icon (styles/lobby.css). */
+.whatsNewIconFrame.animated {
+  visibility: hidden;
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease,
+    visibility 160ms;
+}
+
 .lobbyNewsButton:is(:hover, :focus-visible) .whatsNewIconFrame.animated {
+  visibility: inherit;
   opacity: 1;
 }
 
