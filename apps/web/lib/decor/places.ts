@@ -174,10 +174,10 @@ export const PLACES = {
       { kind: "glow", colour: "deep", x: -81, y: 142, width: 600, height: 460, opacity: 0.32, full: 0.32, anchor: [0.5, 1] },
       { kind: "rays", colour: "primary", x: -81, y: 192, width: 600, height: 600, from: -180, to: 0, count: 25, inner: 0.3, arcs: 3, opacity: 0.26, full: 0.14, anchor: [0.5, 1] },
       { kind: "object", name: "lock", x: 96, y: 294, width: 252, height: 142, opacity: 0.82, full: 0.18, anchor: [0.5, 0.5] },
-      { kind: "line", x: 54, y: 582, width: 330, height: 24, opacity: 0.6, full: 0.6, anchor: [0.5, 1] },
-      { kind: "rays", colour: "primary", x: -558, y: 52, width: 1520, height: 1520, from: -174, to: -6, count: 47, inner: 0.1, arcs: 0, opacity: 0.3, full: 0.3, anchor: [0.5, 1] }
+      { kind: "line", x: 54, y: 582, width: 330, height: 24, opacity: 0.6, full: 0.6, anchor: [0.5, 1] }
     ]
   },
+  // Seen beside the columns and under them, not through them (mp-lobby.css): the rays only under them.
   mpShell: {
     region: [1919, 907], from: "(min-width: 1800px) and (min-height: 681px)",
     pieces: [
@@ -185,6 +185,7 @@ export const PLACES = {
       { kind: "tiles", x: 1626, y: 110, width: 282, height: 682, opacity: 0.96, full: 0.84, flip: true, anchor: [1, 0.5] },
       { kind: "glow", colour: "deep", x: -60, y: 80, width: 420, height: 840, opacity: 0.3, full: 0.3, anchor: [0, 1] },
       { kind: "glow", colour: "deep", x: 1560, y: 80, width: 420, height: 840, opacity: 0.3, full: 0.3, anchor: [1, 1] },
+      { kind: "rays", colour: "primary", x: 200, y: 200, width: 1520, height: 1520, from: -174, to: -6, count: 47, inner: 0.1, arcs: 0, opacity: 0.3, full: 0.3, anchor: [0.5, 1] },
       { kind: "line", x: 300, y: 824, width: 1320, height: 24, opacity: 0.7, full: 0.7, anchor: [0.5, 1] }
     ]
   },

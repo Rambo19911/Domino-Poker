@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type {
   ChatMessage,
@@ -14,6 +14,7 @@ import type { AppStrings } from "../../lib/i18n";
 import type { ConnectionStatus } from "../../lib/mp/clientView";
 import { seatLoadout } from "../../lib/mp/gameTableView";
 import { VolumeIcon, VolumeOffIcon } from "../AudioControls";
+import { Decor } from "../decor/Decor";
 import { RoomFeeChip } from "./RoomFeeChip";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
@@ -109,6 +110,8 @@ export function MpDesktopLobby({
   readonly onRequestDeleteRoom: () => void;
 }) {
   const chatInputRef = useRef<HTMLInputElement>(null);
+  /** What stands behind the rooms, once it is known whether there are any: the server says it with how many people are online, the player among them. */
+  const decorOf = (place: "mpShell" | "mpPublic" | "mpPrivate", rooms: number): ReactNode => onlineCount > 0 && <Decor place={place} full={rooms > 0} />;
 
   return (
     <>
@@ -216,6 +219,7 @@ export function MpDesktopLobby({
                 )}
                 <p className="mpHint">{t.mpPublicRoomsHint}</p>
               </div>
+              {decorOf("mpPublic", publicRooms.length)}
             </section>
 
             <section className="mpColumn" aria-labelledby="mp-private-heading">
@@ -245,6 +249,7 @@ export function MpDesktopLobby({
                 )}
                 <p className="mpHint">{t.mpPrivateRoomsHint}</p>
               </div>
+              {decorOf("mpPrivate", privateRooms.length)}
             </section>
 
             <section className="mpColumn" aria-labelledby="mp-chat-heading">
@@ -293,6 +298,7 @@ export function MpDesktopLobby({
               </div>
             </section>
           </div>
+          {decorOf("mpShell", publicRooms.length + privateRooms.length)}
         </>
       )}
     </>

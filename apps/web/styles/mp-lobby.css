@@ -1,6 +1,8 @@
 /* ---- Multiplayer lobby (Fāze 5 — izkārtojuma priekšskatījums) ---- */
 .mpLobby {
+  --mp-column: clamp(520px, 100vh - var(--app-top) - 190px, 640px);
   position: relative;
+  isolation: isolate;
   min-height: calc(100vh - var(--app-top));
   padding: var(--corner-inset) clamp(16px, 4vw, 40px) 48px;
   /* Swappable SVG fons (sk. --bg-mp-lobby tokenu); `--overlay` bāzes fallback. */
@@ -125,11 +127,44 @@
   margin: 0 auto;
 }
 
+:is(.mpLobby, .mpColumn) > .decor {
+  container-type: size;
+}
+
+/* The decor round the columns is seen beside them and under them, never through them. Over them stand
+   the header and the row of buttons, 48 and 44 px high with 18 px under each. */
+.mpLobby > .decor {
+  --left: calc(50% - 660px);
+  --right: calc(50% + 660px);
+  --end: calc(var(--corner-inset) + 128px + var(--mp-column));
+  clip-path: polygon(0 0, var(--left) 0, var(--left) var(--end), var(--right) var(--end), var(--right) 0, 100% 0, 100% 100%, 0 100%);
+}
+
+/* Less than 80 px under the columns: the line would run into them. */
+@container (max-height: 867px) {
+  .mpLobby > .decor > :is([data-kind="rays"], [data-kind="line"]) {
+    display: none;
+  }
+}
+
+/* The line at the foot of a column would go through the words of the rooms that reach it: none then.
+   A room is 102 px high, and higher where a narrow column breaks its words. */
+.mpColumn:has(.mpRoomRow:nth-child(5)) > .decor > [data-kind="line"] {
+  display: none;
+}
+
+@container (max-height: 599px) or (max-width: 420px) {
+  .mpColumn:has(.mpRoomRow:nth-child(3)) > .decor > [data-kind="line"] {
+    display: none;
+  }
+}
+
 .mpColumn {
+  position: relative;
   display: flex;
   flex-direction: column;
-  height: min(640px, calc(100vh - var(--app-top) - 190px));
-  min-height: 520px;
+  height: var(--mp-column);
+  isolation: isolate;
   border: 1.5px solid rgb(var(--primary-rgb) / 0.28);
   border-radius: var(--radius-lg);
   background: rgb(var(--surface-rgb) / 0.32);
@@ -194,6 +229,14 @@
   border-radius: var(--radius-md);
   padding: 11px 12px;
   background: rgb(var(--overlay-rgb) / 0.28);
+}
+
+/* The table and the lock step back behind the rooms, but their light rims still cross the words: a halo keeps those apart. */
+.mpColumn:has(> .decor) :is(.mpHint, .mpRoomRow span, .mpRoomButton:not(.mpRoomStart)) {
+  text-shadow:
+    0 1px 2px rgb(var(--shadow-rgb) / 0.9),
+    0 0 6px rgb(var(--shadow-rgb) / 0.9),
+    0 0 6px rgb(var(--shadow-rgb) / 0.9);
 }
 
 .mpRoomRow.isLocked {
