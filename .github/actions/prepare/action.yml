@@ -1,0 +1,21 @@
+name: Prepare
+description: Node, the dependencies and the packages that every job of ci.yml needs built
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: npm
+
+    # engine-strict + engines.node hard-fail uz vecāka Node; .nvmrc pin 24.
+    - run: npm ci
+      shell: bash
+
+    # Servera/shared vitest testi importē @domino-poker/shared (un core) no dist,
+    # tāpēc tos jābūvē pirms testiem (sk. ai_rules.md). Apmācītā bota engine+ai dist
+    # (no packages/ai_bot/src) ir vajadzīga web typecheck/build — būvē engine pirms ai.
+    # Playwright starts the game server from apps/server/dist.
+    - run: npm run build --workspace packages/ai_bot/packages/engine --workspace packages/ai_bot/packages/ai --workspace packages/core --workspace packages/shared --workspace apps/server
+      shell: bash

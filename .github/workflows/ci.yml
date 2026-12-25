@@ -34,18 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      # engine-strict + engines.node hard-fail uz vecāka Node; .nvmrc pin 24.
-      - run: npm ci
-
-      # Servera/shared vitest testi importē @domino-poker/shared (un core) no dist,
-      # tāpēc tos jābūvē pirms testiem (sk. ai_rules.md). Apmācītā bota engine+ai dist
-      # (no packages/ai_bot/src) ir vajadzīga web typecheck/build — būvē engine pirms ai.
-      - run: npm run build --workspace packages/ai_bot/packages/engine --workspace packages/ai_bot/packages/ai --workspace packages/core --workspace packages/shared --workspace apps/server
+      - uses: ./.github/actions/prepare
 
       - run: npm run typecheck
 
@@ -74,30 +63,44 @@ jobs:
       # kļūdas atsevišķajā admin lietotnē (port 3001), ko typecheck/vitest neaptver.
       - run: npm run build --workspace apps/admin
 
-      # Playwright e2e: single-player, layout, dialog-a11y, storage-resilience un
-      # multiplayer browser-to-server smoke (starta MP serveri + web caur webServer).
-      # BLOĶĒJOŠS: visi 18 testi stabili (verificēts lokāli); `retries: 1` sedz pārejošus
-      # tīkla/timing flakes. MP smoke prasa apps/server/dist (uzbūvēts augstāk).
+  # Playwright, each part on a machine of its own: one after another they take hours there.
+  # The backgrounds stand still in these runs (STILL_BACKGROUNDS in playwright.config.ts).
+  browser:
+    name: browser (${{ matrix.part }})
+    # Pinned for the same reason as above.
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - --shard=1/10
+          - --shard=2/10
+          - --shard=3/10
+          - --shard=4/10
+          - --shard=5/10
+          - --shard=6/10
+          - --shard=7/10
+          - --shard=8/10
+          - --shard=9/10
+          - --shard=10/10
+          # The client asks for the cup only when it is built with the cup on, and the e2e game
+          # server has none (the cup needs PostgreSQL). So the cup's specs are a run of their
+          # own, and play the server's `/cup/*` answers themselves. The shards skip them.
+          - weekly-cup
+          # Tēmu veiktspējas TRIPWIRE (themes-plan.md Fāze 6, solis 6), opt-in. NE FPS garantija
+          # (headless ≠ reāla ierīce) — regresijas slazds: animācija dzīva, nav garu Long Task,
+          # nav konsoles kļūdu tēmas ceļā. Reālo ierīču gate īpašnieks atcēla (sk. Fāze 6).
+          - theme-performance
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/prepare
+
       - run: npx playwright install --with-deps chromium
 
-      - run: npm run test:web
+      - run: npx playwright test ${{ matrix.part }}
         env:
           CI: "true"
-
-      # Tēmu veiktspējas TRIPWIRE (themes-plan.md Fāze 6, solis 6): opt-in `THEME_PERF=1`,
-      # tāpēc galvenā `test:web` to izlaiž; šis dedikētais solis to palaiž. NE FPS garantija
-      # (headless ≠ reāla ierīce) — regresijas slazds: animācija dzīva, nav garu Long Task,
-      # nav konsoles kļūdu tēmas ceļā. Reālo ierīču gate īpašnieks atcēla (sk. Fāze 6).
-      - run: npx playwright test theme-performance
-        env:
-          CI: "true"
-          THEME_PERF: "1"
-
-      # Weekly Cup: the client asks for the cup only when it is built with the cup on,
-      # and the e2e game server has none (the cup needs PostgreSQL). So the cup's specs
-      # are a run of their own: `CUP_E2E=1` starts the client with the cup on, and the
-      # specs play the server's `/cup/*` answers themselves. `test:web` above skips them.
-      - run: npx playwright test weekly-cup
-        env:
-          CI: "true"
-          CUP_E2E: "1"
+          CUP_E2E: ${{ matrix.part == 'weekly-cup' && '1' || '' }}
+          THEME_PERF: ${{ matrix.part == 'theme-performance' && '1' || '' }}

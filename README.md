@@ -534,9 +534,13 @@ npm run test:web
 
 `E2E_WEB_PORT` and `E2E_SERVER_PORT` move the two servers off ports 3000 and 4000.
 
+The browser tests run on still backgrounds: moving ones are too slow without a graphics card.
+`playwright.config.ts` turns that on by itself. `STILL_BACKGROUNDS=on npm run dev --workspace apps/web`
+shows the same by hand; a production build ignores it.
+
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs build, typecheck, lint, unit
 tests, the PostgreSQL tests, the web and admin builds, the SEO check and the Playwright suites
-on every push and pull request to `main`.
+on every push and pull request to `main`. The Playwright suites are split into parts that run side by side.
 
 A change that players would notice comes with a release note in `changes/unreleased/`; the format
 is in [`changes/README.md`](changes/README.md).
@@ -806,4 +810,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: 1bb7cd1 -->
+<!-- readme-sync: abb2e7d -->
