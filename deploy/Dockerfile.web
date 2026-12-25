@@ -54,11 +54,15 @@ ARG NEXT_PUBLIC_CUP_MODE=""
 # Web: `on` shows Classic Domino (single player against bots, no server). Empty (the
 # default) is a client without it.
 ARG NEXT_PUBLIC_CLASSIC_MODE=""
+# Web: `on` beside it shows All Fives too, a game of Classic Domino's. Empty (the
+# default) is a client without it.
+ARG NEXT_PUBLIC_CLASSIC_FIVES=""
 
 ENV NEXT_PUBLIC_MP_WS_URL=${NEXT_PUBLIC_MP_WS_URL} \
     NEXT_PUBLIC_ADMIN_API_BASE=${NEXT_PUBLIC_ADMIN_API_BASE} \
     NEXT_PUBLIC_CUP_MODE=${NEXT_PUBLIC_CUP_MODE} \
     NEXT_PUBLIC_CLASSIC_MODE=${NEXT_PUBLIC_CLASSIC_MODE} \
+    NEXT_PUBLIC_CLASSIC_FIVES=${NEXT_PUBLIC_CLASSIC_FIVES} \
     NEXT_TELEMETRY_DISABLED=1
 
 # The web `prebuild` script builds its own workspace dependencies (engine, ai, core, shared).

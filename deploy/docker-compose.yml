@@ -43,7 +43,9 @@ services:
       ADMIN_WEB_ORIGIN: https://localhost:8444
       # Classic Domino rooms: off unless `CLASSIC_MODE=on npm run cup:up`, the same
       # switch that builds the web client with Classic (NEXT_PUBLIC_CLASSIC_MODE below).
-      CLASSIC_MODE: ${CLASSIC_MODE:-off}
+      # All Fives is a game of its: `CLASSIC_FIVES=on npm run cup:up` turns both on.
+      CLASSIC_MODE: ${CLASSIC_MODE:-${CLASSIC_FIVES:-off}}
+      CLASSIC_FIVES: ${CLASSIC_FIVES:-off}
     volumes:
       # The seed is mounted, not baked into the image: the image stays the one that
       # deploy/Dockerfile builds. `npm run cup:up` runs /cup/seed.mjs after the start.
@@ -76,8 +78,10 @@ services:
         NEXT_PUBLIC_MP_WS_URL: ${CUP_WS_URL:-/ws}
         # The client's twin of CUP_MODE=on in docker.env.example: keep the two together.
         NEXT_PUBLIC_CUP_MODE: "on"
-        # Classic Domino stays off unless CLASSIC_MODE=on is set for the build.
-        NEXT_PUBLIC_CLASSIC_MODE: ${CLASSIC_MODE:-}
+        # Classic Domino and All Fives stay off unless CLASSIC_MODE=on or CLASSIC_FIVES=on
+        # is set for the build, as for the server above.
+        NEXT_PUBLIC_CLASSIC_MODE: ${CLASSIC_MODE:-${CLASSIC_FIVES:-}}
+        NEXT_PUBLIC_CLASSIC_FIVES: ${CLASSIC_FIVES:-}
     restart: on-failure
     healthcheck:
       <<: *health-timing

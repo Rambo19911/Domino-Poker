@@ -33,9 +33,14 @@ check_env() {
   env_has 'SERVER_HOST=127\.0\.0\.1' || wrong "SERVER_HOST is not the loopback address (the server would be open to the internet)"
   env_has 'TRUST_PROXY=true' || wrong "TRUST_PROXY is not 'true'"
   if env_has 'TOURNAMENT_MODE=on'; then wrong "TOURNAMENT_MODE is 'on': the tournament is not approved for the public"; fi
-  # The web client is built with these two on (see build below), so the server must have them too.
+  # The web client is built with these two on (see web_flags below), so the server must have them too.
   env_has 'CUP_MODE=on' || wrong "CUP_MODE is not 'on' (the web client is built with the cup)"
   env_has 'CLASSIC_MODE=on' || wrong "CLASSIC_MODE is not 'on' (the web client is built with Classic Domino)"
+  if env_has 'CLASSIC_FIVES=on' && ! env_has 'CLASSIC_MODE=on'; then wrong "CLASSIC_FIVES is 'on' without CLASSIC_MODE=on: All Fives is a game of Classic Domino's"; fi
+  # With another value the server does not start, or runs All Fives beside a web client without it.
+  if grep -E '^[[:space:]]*CLASSIC_FIVES[[:space:]]*=' "$root/.env" | grep -qvE '^CLASSIC_FIVES=(on|off)?[[:space:]]*$'; then
+    wrong "CLASSIC_FIVES is neither 'on' nor 'off', written exactly so: the server would not start, or the web client would lack the game"
+  fi
   env_has "UPDATE_DIR=$root/update" || wrong "UPDATE_DIR is not $root/update (run setup.sh)"
   [ "$failed" -eq 0 ] || exit 1
 }
@@ -102,6 +107,19 @@ install_packages() {
   done < <(cd "$root/current/" && find . -name .next -prune -o -name node_modules -type d -prune -print0)
 }
 
+# Flags of the web client, fixed when it is built. All are written out, so that the
+# build does not depend on what happens to lie around.
+web_flags() {
+  printf 'NEXT_PUBLIC_MP_WS_URL=%s\n' "$1"
+  printf 'NEXT_PUBLIC_TOURNAMENT_MODE=off\n'
+  printf 'NEXT_PUBLIC_TOURNAMENT_FIXTURES=off\n'
+  # The server's side of these two is CUP_MODE and CLASSIC_MODE in .env.
+  printf 'NEXT_PUBLIC_CUP_MODE=on\n'
+  printf 'NEXT_PUBLIC_CLASSIC_MODE=on\n'
+  # All Fives is seen when the server's .env has it on, and only then.
+  if env_has 'CLASSIC_FIVES=on'; then printf 'NEXT_PUBLIC_CLASSIC_FIVES=on\n'; fi
+}
+
 build() {
   local version="$1" ws_url="$2"
   alone
@@ -109,16 +127,7 @@ build() {
   [ "$(tr -d '[:space:]' <VERSION)" = "$version" ] || die "the upload is not $version"
   link_lasting
 
-  # Flags of the web client, fixed when it is built. All are written out, so that the
-  # build does not depend on what happens to lie around.
-  {
-    printf 'NEXT_PUBLIC_MP_WS_URL=%s\n' "$ws_url"
-    printf 'NEXT_PUBLIC_TOURNAMENT_MODE=off\n'
-    printf 'NEXT_PUBLIC_TOURNAMENT_FIXTURES=off\n'
-    # The server's side of these two is CUP_MODE and CLASSIC_MODE in .env.
-    printf 'NEXT_PUBLIC_CUP_MODE=on\n'
-    printf 'NEXT_PUBLIC_CLASSIC_MODE=on\n'
-  } >apps/web/.env.production
+  web_flags "$ws_url" >apps/web/.env.production
 
   install_packages
   npm run build --workspace packages/core

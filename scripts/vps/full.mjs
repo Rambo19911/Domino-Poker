@@ -44,6 +44,7 @@ export async function installFlat(vps, say) {
   vps.copyIn(`${vps.directory}/flat.tar`, "/srv/flat.tar");
   const { status, output } = await vpsShell(vps, `cd ${ROOT}; tar xf /srv/flat.tar; rm /srv/flat.tar
 printf 'NEXT_PUBLIC_MP_WS_URL=${vps.siteUrl.replace("https", "wss")}/ws\\nNEXT_PUBLIC_CUP_MODE=on\\nNEXT_PUBLIC_CLASSIC_MODE=on\\n' >apps/web/.env.production
+if grep -qE '^CLASSIC_FIVES=on[[:space:]]*$' .env; then echo NEXT_PUBLIC_CLASSIC_FIVES=on >>apps/web/.env.production; fi
 npm ci --no-audit --no-fund
 for name in packages/core packages/shared apps/server apps/web apps/admin; do npm run build --workspace $name; done
 mkdir -p logs data; chown -R domino:domino ${ROOT}`);
