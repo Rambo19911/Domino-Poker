@@ -1,4 +1,4 @@
-import type { StoreItem, StoreItemKind } from "@domino-poker/shared";
+import type { SeasonSet, StoreItem, StoreItemKind } from "@domino-poker/shared";
 import type { ReactNode } from "react";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
@@ -20,12 +20,14 @@ import { PackOfStickers } from "./StickersPreview";
  * Without an item it is the standard look of its kind. There is
  * no box round the picture. On a phone (`store.css`) small marks stand for the words of its state.
  */
-export function ShopCard({ labels: t, locale, kind, item, state, player, picked, onPick }: {
+export function ShopCard({ labels: t, locale, kind, item, state, part, player, picked, onPick }: {
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly kind: StoreItemKind;
   readonly item: StoreItem | null;
   readonly state: ItemState;
+  /** The item is a whole collection, and this much of it the player has. */
+  readonly part?: Pick<SeasonSet, "have" | "need"> | undefined;
   readonly player: ShopPlayer;
   readonly picked: boolean;
   readonly onPick: () => void;
@@ -43,11 +45,13 @@ export function ShopCard({ labels: t, locale, kind, item, state, player, picked,
           {state.kind === "locked" ? <Mark path={LOCK} /> : null}
         </span>
         <span className={kind === "title" ? "shopCardName srOnly" : "shopCardName"}>{name}</span>
-        {item?.season === undefined ? null : (
+        {item?.season === undefined ? null : part === undefined ? (
           <span className="shopCardTag" data-tag="season" data-season={item.season}>
             <SeasonGlyph season={item.season} />
             <span>{seasonTexts(locale, item.season).name}</span>
           </span>
+        ) : (
+          <span className="shopCardTag" data-tag="part" data-season={item.season}>{text("setHave", { have: part.have, need: part.need })}</span>
         )}
         {state.kind === "worn" ? <span className="shopCardTag" data-tag="worn">{text("equipped")}</span> : null}
         {owned && state.kind !== "worn" && item !== null ? <span className="shopCardTag">{t.storeOwned}</span> : null}

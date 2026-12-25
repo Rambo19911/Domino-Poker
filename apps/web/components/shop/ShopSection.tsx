@@ -7,10 +7,13 @@ import type { AppStrings, Locale } from "../../lib/i18n";
 import { itemState, standardState, type ItemState, type Shopper } from "../../lib/store/itemState";
 import type { PlayerStoreState } from "../../lib/store/playerStore";
 import { cardPicture } from "../../lib/store/shopArt";
+import type { SetOnShow } from "../../lib/store/shopTabs";
+import { seasonTexts } from "../../lib/store/texts";
 import type { ItemActions } from "./ItemOffer";
 import { ItemPanel } from "./ItemPanel";
 import type { ShopPlayer } from "./ItemPreview";
 import type { SampleSound } from "./PackSample";
+import { SeasonSetPanel } from "./SeasonSetPanel";
 import { ShopBody } from "./ShopBody";
 import { ShopCard, standardName } from "./ShopCard";
 
@@ -42,6 +45,8 @@ export interface SectionPlace {
   readonly ref: Ref<HTMLDivElement>;
   readonly phone: boolean;
   readonly pickedId: string | undefined;
+  /** The seasons' whole collections there are to see. */
+  readonly sets: readonly SetOnShow[];
   readonly onPick: (id: string) => void;
   readonly onPutAway: () => void;
   /** An item of any kind was asked for from this section. */
@@ -52,12 +57,12 @@ export interface SectionPlace {
  * The items of one kind, and the one picked: beside them, where there is always
  * one, or on a phone in a strip under them, only while one is picked.
  */
-export function ShopSection({ ref, kind, items, phone, pickedId, onPick, onPutAway, onPickItem, ...rest }: SectionProps & SectionPlace & {
+export function ShopSection({ ref, kind, items, phone, pickedId, sets, onPick, onPutAway, onPickItem, ...rest }: SectionProps & SectionPlace & {
   readonly kind: StoreItemKind;
   readonly items: readonly StoreItem[];
 }) {
-  const { labels: t, locale, shopper, player, status } = rest;
-  const cards = cardsOf(kind, items, shopper);
+  const { labels: t, locale, player, status } = rest;
+  const cards = cardsOf(kind, items, sets, rest);
   const shown = shownOf(cards, pickedId, phone);
   return (
     <ShopBody
@@ -77,8 +82,8 @@ export function ShopSection({ ref, kind, items, phone, pickedId, onPick, onPutAw
       >
         {status === "loading"
           ? waitingCards(kind === "bot_assistant" ? WAITING_LEVELS : WAITING_CARDS)
-          : cards.map(({ id, item, state }) => (
-              <ShopCard key={id} labels={t} locale={locale} kind={kind} item={item} state={state} player={player} picked={id === shown?.id} onPick={() => onPick(id)} />
+          : cards.map(({ id, item, state, whole }) => (
+              <ShopCard key={id} labels={t} locale={locale} kind={kind} item={item} state={state} part={partOf(whole)} player={player} picked={id === shown?.id} onPick={() => onPick(id)} />
             ))}
       </ul>
     </ShopBody>
@@ -102,40 +107,48 @@ interface ShownItem {
   /** Null: the standard look. */
   readonly item: StoreItem | null;
   readonly state: ItemState;
+  /** The collection that the item stands for. */
+  readonly whole?: SetOnShow;
 }
 
+/** One that is not the standard look. */
+type ShownGood = ShownItem & { readonly item: StoreItem };
+
+export const shownItem = (item: StoreItem, shopper: Shopper): ShownGood => ({ id: item.id, item, state: itemState(item, shopper) });
+
+/** A collection among the items: the look it brings, by its name in the player's language. */
+export const shownSet = (set: SetOnShow, locale: Locale): ShownGood => ({
+  id: set.item.id,
+  item: { ...set.item, name: seasonTexts(locale, set.season).name },
+  state: set.state,
+  whole: set
+});
+
+/** How much the player has of a collection that is begun and not whole. */
+const partOf = (whole: SetOnShow | undefined) => (whole === undefined || whole.set.have === 0 || whole.set.missing.length === 0 ? undefined : whole.set);
+
 /** The one picked, for the panel beside the cards. */
-export function panelOf(kind: StoreItemKind, { id, item, state }: ShownItem, { labels, locale, player, sound, buying, bought, problem, actions }: SectionProps, onPickItem: (item: StoreItem) => void) {
+export function panelOf(kind: StoreItemKind, { id, item, state, whole }: ShownItem, { labels, locale, player, sound, buying, bought, problem, actions }: SectionProps, onPickItem: (item: StoreItem) => void) {
+  const offer = { labels, locale, player, buying, bought: item !== null && item.id === bought, problem, actions };
   return {
     name: item === null ? standardName(kind, locale) : item.name,
-    content: (
-      <ItemPanel
-        key={id}
-        labels={labels}
-        locale={locale}
-        kind={kind}
-        item={item}
-        state={state}
-        player={player}
-        sound={sound}
-        buying={buying}
-        bought={item !== null && item.id === bought}
-        problem={problem}
-        first={firstOf(state, onPickItem)}
-        actions={actions}
-      />
-    )
+    content:
+      whole === undefined ? (
+        <ItemPanel key={id} {...offer} kind={kind} item={item} state={state} sound={sound} first={firstOf(state, onPickItem)} />
+      ) : (
+        <SeasonSetPanel key={id} {...offer} shown={whole} />
+      )
   };
 }
 
-/** The standard look first, where the kind has one, then the items, and last the rewards the player has. */
-function cardsOf(kind: StoreItemKind, items: readonly StoreItem[], shopper: Shopper): readonly ShownItem[] {
+/** The standard look first, where the kind has one, then the items, the seasons' collections as the looks they bring, and last the rewards the player has. */
+function cardsOf(kind: StoreItemKind, items: readonly StoreItem[], sets: readonly SetOnShow[], { shopper, locale }: SectionProps): readonly ShownItem[] {
   const standard = standardState(kind, shopper.loadout);
-  const rewards = REWARDS.filter((reward) => reward.kind === kind && shopper.owned?.includes(reward.id) === true);
-  return [
-    ...(standard === undefined ? [] : [{ id: STANDARD, item: null, state: standard }]),
-    ...[...items, ...rewards].map((item) => ({ id: item.id, item, state: itemState(item, shopper) }))
-  ];
+  const looks = sets.filter(({ item }) => item.kind === kind).map((set) => shownSet(set, locale));
+  // The look of a whole collection is a reward too: it has its card already.
+  const rewards = REWARDS.filter((reward) => reward.kind === kind && shopper.owned?.includes(reward.id) === true && !looks.some(({ id }) => id === reward.id));
+  const single = (item: StoreItem): ShownItem => shownItem(item, shopper);
+  return [...(standard === undefined ? [] : [{ id: STANDARD, item: null, state: standard }]), ...items.map(single), ...looks, ...rewards.map(single)];
 }
 
 /** The item a locked one waits for, and the way to it. */

@@ -33,6 +33,8 @@ export interface ItemOfferProps {
   readonly problem: string | null;
   /** The item to buy before this one. */
   readonly first: { readonly name: string; readonly onPick: () => void } | null;
+  /** What the button that buys says, with the price, where it is not the price of a single item. */
+  readonly buyLabel?: ReactNode;
   readonly actions: ItemActions;
 }
 
@@ -43,10 +45,11 @@ export const BOUGHT_MS = 1_500;
  * The foot of the panel: the one thing to do with the item now, what it costs, and what stands in the way.
  * What is said of a purchase is said here, in the button's own place, wherever in the store it was made.
  */
-export function ItemOffer({ labels: t, locale, kind, item, state, buying, bought, problem, first, actions }: ItemOfferProps) {
+export function ItemOffer({ labels: t, locale, kind, item, state, buying, bought, problem, first, buyLabel, actions }: ItemOfferProps) {
   const text = shopTexts(locale);
-  const [asking, setAsking] = useState(false);
-  const rested = useRested(bought ? "bought" : item?.id);
+  /** The price the player was asked about. Of a whole collection it may change meanwhile, and a yes to one price is none to another. */
+  const [askedFor, setAskedFor] = useState<number | null>(null);
+  const rested = useRested(bought ? "bought" : item === null ? undefined : `${item.id} ${item.price}`);
   const shown = parts();
   return (
     <>
@@ -97,31 +100,33 @@ export function ItemOffer({ labels: t, locale, kind, item, state, buying, bought
     if (item === null) return { buttons: null };
     if (buying === item.id) return { buttons: <Button variant="secondary" disabled>{text("buying")}</Button> };
     const buy = () => {
-      setAsking(false);
+      setAskedFor(null);
       actions.onBuy(item);
     };
-    if (asking) {
+    if (askedFor === item.price) {
       return {
         line: text("confirmAsk", { price: item.price }),
         buttons: (
           <>
             <Button className="shopBuy" disabled={buying !== null} onClick={firstClick(buy)}>{priced("confirm")}</Button>
             {/* Takes the focus from the button before: a key held down there must not confirm. */}
-            <Button className="shopCancel" variant="secondary" autoFocus onClick={() => setAsking(false)}>{t.cancel}</Button>
+            <Button className="shopCancel" variant="secondary" autoFocus onClick={() => setAskedFor(null)}>{t.cancel}</Button>
           </>
         ),
         under: null
       };
     }
     return {
-      buttons: <Button className="shopBuy" disabled={buying !== null || !rested} onClick={firstClick(askFirst ? () => setAsking(true) : buy)}>{priced("buy")}</Button>,
+      buttons: <Button className="shopBuy" disabled={buying !== null || !rested} onClick={firstClick(askFirst ? () => setAskedFor(item.price) : buy)}>{priced("buy")}</Button>,
       under: text("noRefund")
     };
   }
 
   function priced(key: "buy" | "confirm"): ReactNode {
+    if (item === null) return null;
     const word = key === "buy" && kind === "vault_tier" ? "forge" : key;
-    return item === null ? null : <span>{text(word, { price: item.price })} <Coin /></span>;
+    const label = key === "buy" ? buyLabel : undefined;
+    return <span>{label ?? text(word, { price: item.price })} <Coin /></span>;
   }
 
   function buyFirst({ name, onPick }: NonNullable<typeof first>): ReactNode {

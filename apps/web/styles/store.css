@@ -513,6 +513,11 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   background: #8ed2ff;
 }
 
+/* How much the player has of a whole collection: where the others say that they are owned. */
+.shopCardTag[data-tag="part"] {
+  background: var(--season);
+}
+
 .shopCoin {
   display: inline-block;
   flex: none;
@@ -767,8 +772,8 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   fill: currentColor;
 }
 
-.shopItemAbout + :not(.shopSample),
-.shopSample + * {
+.shopItemAbout + :not(.shopSample, .setParts),
+:is(.shopSample, .setParts) + * {
   margin-top: auto;
 }
 
@@ -804,6 +809,12 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 
 .shopItemButtons .shopWear:hover:not(:disabled) {
   background: rgb(var(--surface-rgb) / 0.8);
+}
+
+/* What the goods cost one by one. */
+.shopItemButtons s {
+  font-weight: 500;
+  opacity: 0.55;
 }
 
 /* The button that bought says so in its own place, then fades (ItemOffer.tsx has how long). */
@@ -1142,18 +1153,20 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   }
 
   /* What is still to come says so where the others have their price. */
-  .shopCard[data-state="soon"] .shopCardPrice {
+  .shopCard[data-state="soon"] .shopCardPrice,
+  .shopCardTag[data-tag="part"] ~ .shopCardPrice {
     display: none;
   }
 
-  .shopCard[data-state="soon"] .shopCardTag {
+  .shopCard[data-state="soon"] .shopCardTag,
+  .shopCardTag[data-tag="part"] {
     position: static;
     width: auto;
     max-width: 100%;
     height: 18px;
     clip-path: none;
     background: none;
-    color: #8ed2ff;
+    color: var(--season, #8ed2ff);
     font-size: 13px;
     font-weight: 400;
     line-height: 18px;
@@ -1629,10 +1642,10 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 }
 
 /* --- The seasons: a colour of its own for each, on its goods, in the club and in what falls. --- */
-:is(.club, .shopCardTag, .seasonDrift)[data-season="winter"] { --season: #b4dcff; --season-rgb: 122 186 255; }
-:is(.club, .shopCardTag, .seasonDrift)[data-season="spring"] { --season: #ffc9d6; --season-rgb: 126 226 160; }
-:is(.club, .shopCardTag, .seasonDrift)[data-season="summer"] { --season: #ffd977; --season-rgb: 255 196 84; }
-:is(.club, .shopCardTag, .seasonDrift)[data-season="autumn"] { --season: #ffbd72; --season-rgb: 240 146 58; }
+:is(.club, .shopCardTag, .seasonDrift, .setHead)[data-season="winter"] { --season: #b4dcff; --season-rgb: 122 186 255; }
+:is(.club, .shopCardTag, .seasonDrift, .setHead)[data-season="spring"] { --season: #ffc9d6; --season-rgb: 126 226 160; }
+:is(.club, .shopCardTag, .seasonDrift, .setHead)[data-season="summer"] { --season: #ffd977; --season-rgb: 255 196 84; }
+:is(.club, .shopCardTag, .seasonDrift, .setHead)[data-season="autumn"] { --season: #ffbd72; --season-rgb: 240 146 58; }
 
 .seasonGlyph {
   display: block;
@@ -1660,6 +1673,75 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   flex: none;
   width: 13px;
   height: 13px;
+}
+
+/* --- A season's whole collection in the panel: the look it brings, the goods, and all of them at once. --- */
+.shopPreview[data-kind="theme"]:has(~ .setParts) {
+  place-items: stretch;
+  min-height: 0;
+}
+
+/* Words that are too long for one line stand in two. */
+.setHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 10px;
+}
+
+.setBeside {
+  color: var(--season);
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+}
+
+.setBeside[data-saves] {
+  color: color-mix(in srgb, var(--coin) 80%, white);
+}
+
+.setParts {
+  display: grid;
+  flex: none;
+  grid-template-columns: 0.7fr 1fr 1fr 1.6fr;
+  gap: 12px;
+  align-items: center;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setParts li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+
+.setParts img {
+  max-width: 100%;
+  height: 52px;
+  border-radius: 5px;
+  object-fit: contain;
+}
+
+.setParts img[data-missing] {
+  filter: saturate(0.55);
+  opacity: 0.5;
+}
+
+.setTick {
+  position: absolute;
+  right: 0;
+  bottom: -3px;
+  width: 18px;
+  height: 18px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 2px var(--overlay);
+  fill: none;
+  stroke: var(--on-primary);
+  stroke-width: 3.4;
 }
 
 /* --- The club: the season's collection in a scene of its own, as high as the window has room for. --- */
@@ -1891,5 +1973,30 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+
+  /* In the strip the look is one picture, and the goods are left out. */
+  .shopPreview[data-kind="theme"]:has(~ .setParts) {
+    grid-template-rows: minmax(0, 1fr);
+    aspect-ratio: 1;
+  }
+
+  .shopPreview[data-kind="theme"]:has(~ .setParts) > :last-child,
+  .setParts {
+    display: none;
+  }
+
+  .setHead {
+    grid-column: 2;
+    justify-content: start;
+    margin-right: 30px;
+  }
+
+  .setHead .shopItemName {
+    margin: 0;
+  }
+
+  .setBeside {
+    font-size: 12px;
   }
 }

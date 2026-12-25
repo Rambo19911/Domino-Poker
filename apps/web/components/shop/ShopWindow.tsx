@@ -3,9 +3,10 @@
 import type { StoreItem, StoreItemKind } from "@domino-poker/shared";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
+import { readySeasons } from "../../lib/season/ready";
 import { tabArtPath } from "../../lib/store/shopArt";
 import type { SeasonNow } from "../../lib/store/season";
-import { collectionOf, filledTabs, onShow, type FilledSection, type ShopTabId } from "../../lib/store/shopTabs";
+import { collectionOf, filledTabs, onShow, setsOnShow, type FilledSection, type ShopTabId } from "../../lib/store/shopTabs";
 import { shopTexts } from "../../lib/store/texts";
 import { CoinBalance } from "../CoinBalance";
 import { Dialog } from "../Dialog";
@@ -101,6 +102,7 @@ export function ShopWindow({
       ref: card.section,
       phone,
       pickedId,
+      sets: setsOnShow(shopper, readySeasons(), pickedId),
       onPick: (id: string) => (phone && id === pickedId ? putAway() : goTo({ kind: shownSection?.kind, id })),
       onPutAway: putAway,
       onPickItem: goToItem

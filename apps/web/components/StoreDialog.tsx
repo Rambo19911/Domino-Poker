@@ -8,11 +8,13 @@ import { BOUGHT_MS } from "./shop/ItemOffer";
 import { ShopWindow } from "./shop/ShopWindow";
 import type { AuthUser } from "../lib/auth/authApi";
 import { avatarUrl } from "../lib/auth/avatarUrl";
+import type { BuyOutcome } from "../lib/store/playerStore";
 import { useSeason } from "../lib/store/season";
 import { SHOP_ITEMS, type ShopTabId } from "../lib/store/shopTabs";
 import { shopTexts } from "../lib/store/texts";
 import type { UsePlayerStore } from "../lib/store/usePlayerStore";
 import type { AppStrings, Locale } from "../lib/i18n";
+import { itemOfTheme } from "../lib/theme";
 import type { AudioSettings } from "../lib/useAudioSettings";
 
 /** The store: its window (`ShopWindow`), and what is bought and worn from it. */
@@ -70,7 +72,7 @@ export function StoreDialog({
   const buyItem = async (item: StoreItem): Promise<void> => {
     audio.play("uiClick");
     setProblem(null);
-    const outcome = await store.buy(item.id);
+    const outcome = await buy(store, item);
     // Only a real purchase is told of, not an item that was the player's already.
     if (outcome === "bought") {
       audio.play("coinClaim");
@@ -78,6 +80,8 @@ export function StoreDialog({
     }
     // Too few coins, or a season that has ended, needs no words of its own: what is known has come with the refusal, and the panel says it.
     if (outcome === "failed") setProblem(t.authErrorGeneric);
+    // The new price is on the button by now.
+    if (outcome === "changed") setProblem(text("setChanged"));
   };
 
   const wearItem = async (kind: StoreItemKind, item: StoreItem | null): Promise<void> => {
@@ -120,6 +124,12 @@ export function StoreDialog({
       onClose={handleClose}
     />
   );
+}
+
+/** The look of a season stands for its whole collection: nobody can buy the look, only all that is missing of what brings it. */
+function buy(store: UsePlayerStore, { id, season }: StoreItem): Promise<BuyOutcome> {
+  const isWhole = season !== undefined && itemOfTheme(season)?.id === id;
+  return isWhole ? store.buySet(season) : store.buy(id);
 }
 
 /** Veikala ikona (CSS maska + `currentColor` → token-krāsojas ar tēmu, kā settings/login ikonas). */

@@ -1,7 +1,8 @@
-import { STORE_CATALOG, type StoreItem } from "@domino-poker/shared";
+import { SEASON_SETS, STORE_CATALOG, type SeasonId, type StoreItem } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { filledTabs, onShow, SHOP_ITEMS, SHOP_TABS } from "../../lib/store/shopTabs";
+import type { Shopper } from "../../lib/store/itemState";
+import { filledTabs, onShow, setsOnShow, SHOP_ITEMS, SHOP_TABS } from "../../lib/store/shopTabs";
 
 /** A tab and its sections, as `tiles: tile_material, tile_back`. */
 const outline = (items: readonly StoreItem[]): string[] =>
@@ -71,5 +72,28 @@ describe("the goods of the seasons", () => {
   it("take nothing else away", () => {
     const shown = onShow(SHOP_ITEMS, { season: undefined, owned: [], pickedId: undefined });
     expect(shown).toEqual(SHOP_ITEMS.filter((item) => item.season === undefined));
+  });
+});
+
+describe("the seasons' whole collections", () => {
+  const LOOKS = ["winter", "spring"] as const;
+  const shown = (has: Partial<Shopper>, { ready = LOOKS, pickedId }: { readonly ready?: readonly SeasonId[]; readonly pickedId?: string } = {}) =>
+    setsOnShow({ signedIn: true, balance: 0, owned: [], loadout: {}, season: "winter", ...has }, ready, pickedId).map(({ season, item, set }) => `${season} ${item.id} ${set.have}`);
+
+  it("are on show in their season alone, or to who owns a part of them", () => {
+    expect(shown({})).toEqual(["winter reward.theme.winter 0"]);
+    expect(shown({ season: "summer" })).toEqual([]);
+    expect(shown({ season: undefined })).toEqual([]);
+    expect(shown({ season: "summer", owned: ["frame.botanical"] })).toEqual(["spring reward.theme.spring 1"]);
+    expect(shown({ owned: SEASON_SETS.spring })).toEqual(["winter reward.theme.winter 0", "spring reward.theme.spring 4"]);
+  });
+
+  it("stay while they are looked at, though the season ended meanwhile", () => {
+    expect(shown({ season: "summer" }, { pickedId: "reward.theme.spring" })).toEqual(["spring reward.theme.spring 0"]);
+  });
+
+  it("wait until the look of the season is ready, and until it is known what is owned", () => {
+    expect(shown({ owned: SEASON_SETS.winter }, { ready: [], pickedId: "reward.theme.winter" })).toEqual([]);
+    expect(shown({ owned: null }, { pickedId: "reward.theme.winter" })).toEqual([]);
   });
 });

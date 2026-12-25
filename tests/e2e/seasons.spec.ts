@@ -1,4 +1,4 @@
-import { seasonAt, type SeasonId } from "@domino-poker/shared";
+import { ownedWithRewards, SEASON_SETS, seasonAt, seasonSet, type SeasonId } from "@domino-poker/shared";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { newcomer } from "./newcomer";
 import { serverOrigin, serverPort } from "./ports";
@@ -31,11 +31,14 @@ const WORDS = {
   en: { winter: "Winter collection", spring: "Spring collection", summer: "Summer collection", autumn: "Autumn collection", club: "Club" },
   lv: { winter: "Ziemas kolekcija", spring: "Pavasara kolekcija", summer: "Vasaras kolekcija", autumn: "Rudens kolekcija", club: "Klubs" }
 } as const;
-type Language = keyof typeof WORDS;
 
 interface Player {
   readonly owned?: readonly string[];
   readonly loadout?: Readonly<Record<string, string>>;
+  /** The seasons whose look is ready, and with it the whole collection to be sold; none without it. */
+  readonly ready?: readonly SeasonId[];
+  /** What the server says to the purchase of a whole collection. */
+  readonly sell?: (order: { readonly season: SeasonId; readonly price: number }) => Promise<object>;
 }
 
 const CORS = {
@@ -45,9 +48,12 @@ const CORS = {
 };
 
 /** The Store of a signed-in player, as a server whose clock says `now` answers for it. */
-async function openStore(page: Page, size: Size, language: Language, now: number, { owned = [], loadout = {} }: Player = {}): Promise<Locator> {
+async function openStore(page: Page, size: Size, language: string, now: number, { owned = [], loadout = {}, ready = [], sell }: Player = {}): Promise<Locator> {
   await page.setViewportSize(size);
-  await page.addInitScript(() => localStorage.setItem("domino-poker-auth-token", "seasons-e2e-token"));
+  await page.addInitScript((seasons) => {
+    localStorage.setItem("domino-poker-auth-token", "seasons-e2e-token");
+    Object.assign(window, { __seasons: seasons });
+  }, ready);
   const { id: season, endsAt: seasonEndsAt } = seasonAt(now);
   const answers: Readonly<Record<string, unknown>> = {
     "/auth/me": { user: { id: "seasons-e2e", publicKey: "x", username: "shopper", avatar: "avatar-01" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 12_345_678, language },
@@ -56,9 +62,10 @@ async function openStore(page: Page, size: Size, language: Language, now: number
   };
   await page.route(
     (url) => Number(url.port) === serverPort,
-    (route) => {
+    async (route) => {
       if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
-      const answer = answers[new URL(route.request().url()).pathname];
+      const path = new URL(route.request().url()).pathname;
+      const answer = path === "/store/buy-set" ? await sell?.(route.request().postDataJSON() as { season: SeasonId; price: number }) : answers[path];
       return route.fulfill({ status: answer === undefined ? 404 : 200, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify(answer ?? { error: "not_found" }) });
     }
   );
@@ -176,6 +183,122 @@ for (const size of [SIZES[1]!, PHONE]) {
     await shoot(page, "club-guest-spring-en", size);
   });
 }
+
+/** What in the panel is outside it, cut off or squeezed, and how far it scrolls: there is no scrollbar to say that there is more. */
+function misplacedInPanel(panel: Locator): Promise<string[]> {
+  return panel.evaluate((element) => {
+    const edge = element.getBoundingClientRect();
+    const parts = [...element.querySelectorAll<HTMLElement>("h3, p:not(.srOnly), .setBeside, .setParts li, .shopPreviewScreen, .shopItemUnder, .uiButton")].filter((part) => part.getClientRects().length > 0);
+    const outside = parts.filter((part) => {
+      const box = part.getBoundingClientRect();
+      return box.left < edge.left || box.right > edge.right || box.top < edge.top || box.bottom > edge.bottom;
+    });
+    const cut = parts.filter((part) => part.scrollWidth > part.clientWidth + 1);
+    const hidden = element.scrollHeight - element.clientHeight;
+    return [...outside.map((part) => `outside: ${part.className}`), ...cut.map((part) => `cut: ${part.textContent}`), ...(hidden > 0 ? [`scrolls by ${hidden}`] : [])];
+  });
+}
+
+test.describe("a season's whole collection", () => {
+  const [, FRAME] = SEASON_SETS.winter as [string, string, string, string];
+  const ready = ["winter"] as const;
+  const panelOf = (store: Locator) => store.getByRole("complementary");
+  const goToThemes = (store: Locator) => store.locator("#shop-tab-table").click();
+  /** The collection among the themes: the one card there of a season. */
+  const look = (store: Locator) => store.locator('.shopCard:has(:is([data-tag="season"], [data-tag="part"]))');
+
+  // The longest words there are.
+  for (const language of ["lv", "de", "hu", "ro"])
+    for (const size of [{ width: 1920, height: 910 }, { width: 1366, height: 768 }, { width: 1280, height: 720 }]) {
+      test(`has all it says and both its buttons in view, in the club and among the themes (${size.width}x${size.height}, ${language})`, async ({ page }) => {
+        const store = await openStore(page, size, language, DAYS.winter, { ready });
+        const panel = panelOf(store);
+        const buttons = panel.locator(".shopItemButtons .uiButton");
+        for (const go of [() => store.locator("#shop-tab-club").click(), async () => (await goToThemes(store), await look(store).click())]) {
+          await go();
+          await expect(panel.locator(".setParts img")).toHaveCount(4);
+          await expect(buttons).toHaveCount(1);
+          await expect(buttons).toBeInViewport({ ratio: 1 });
+          expect(await misplacedInPanel(panel)).toEqual([]);
+          await buttons.click();
+          await expect(buttons).toHaveCount(2);
+          for (const button of await buttons.all()) await expect(button).toBeInViewport({ ratio: 1 });
+          expect(await misplacedInPanel(panel)).toEqual([]);
+          expect(await misplaced(store.locator(".shopScroll"))).toEqual([]);
+        }
+        await shoot(page, `set-ask-${language}`, size);
+      });
+    }
+
+  for (const language of ["lv", "de", "hu", "ro"])
+    test(`fits into the strip of a phone (${language})`, async ({ page }) => {
+      const store = await openStore(page, PHONE, language, DAYS.winter, { owned: [FRAME], ready });
+      await goToThemes(store);
+      await expect(look(store).locator('[data-tag="part"]')).toBeInViewport({ ratio: 1 });
+      await look(store).click();
+      const buttons = panelOf(store).locator(".shopItemButtons .uiButton");
+      await expect(buttons).toBeInViewport({ ratio: 1 });
+      expect(await misplacedInPanel(panelOf(store))).toEqual([]);
+      await buttons.click();
+      await expect(buttons).toHaveCount(2);
+      expect(await misplacedInPanel(panelOf(store))).toEqual([]);
+      await shoot(page, `set-strip-${language}`, PHONE);
+    });
+
+  test("is bought once for the price on the button, however often that is pressed, and can then be put on", async ({ page }) => {
+    const orders: object[] = [];
+    let answer = (): void => {};
+    const waits = new Promise<void>((resolve) => (answer = resolve));
+    const { price } = seasonSet("winter", []);
+    const store = await openStore(page, SIZES[1]!, "en", DAYS.winter, {
+      ready,
+      sell: async (order) => {
+        orders.push(order);
+        await waits;
+        return { owned: true, alreadyOwned: false, balance: 12_345_678 - price };
+      }
+    });
+    await pickTab(store, "Club");
+    const panel = panelOf(store);
+    await panel.getByRole("button", { name: "Buy all · 855,000 (instead of 950,000)" }).click();
+    await panel.getByRole("button", { name: "Confirm · 855,000" }).dblclick();
+    await expect(panel.getByRole("button", { name: "Buying…" })).toBeDisabled();
+    answer();
+    await expect(panel.getByRole("button", { name: "Bought" })).toBeVisible();
+    await expect(panel.locator(".setBeside")).toHaveText("4 of 4");
+    await expect(store.getByLabel(/^Gold balance/u)).toHaveAccessibleName("Gold balance: 11490678");
+    await expect(panel.getByRole("button", { name: "Equip" })).toBeEnabled();
+    expect(orders).toEqual([{ season: "winter", price: 855_000 }]);
+    await goToThemes(store);
+    await expect(look(store)).toHaveCount(1);
+  });
+
+  test("shows which of the goods the player has, and what is saved in the colour of coins", async ({ page }) => {
+    const store = await openStore(page, SIZES[1]!, "en", DAYS.winter, { owned: [FRAME], ready });
+    await pickTab(store, "Club");
+    const strengths = await panelOf(store).locator(".setParts img").evaluateAll((goods) => goods.map((good) => Number(getComputedStyle(good).opacity)));
+    expect(strengths).toEqual([0.5, 1, 0.5, 0.5]);
+    await expect(panelOf(store).locator(".setTick")).toHaveCount(1);
+    const colourOf = (part: Locator) => part.evaluate((element) => getComputedStyle(element).color);
+    const season = await store.locator(".clubArena svg").evaluate((arrow) => getComputedStyle(arrow).stroke);
+    expect(await colourOf(panelOf(store).locator(".setBeside"))).toBe(season);
+    const other = await page.context().newPage();
+    const nothingYet = await openStore(other, SIZES[1]!, "en", DAYS.winter, { ready });
+    await pickTab(nothingYet, "Club");
+    const saved = await colourOf(panelOf(nothingYet).locator(".setBeside"));
+    expect([season, await colourOf(panelOf(nothingYet).locator(".shopItemName"))]).not.toContain(saved);
+  });
+
+  test("is the theme of who has all of it, in July too", async ({ page }) => {
+    const store = await openStore(page, SIZES[1]!, "en", DAYS.summer, { owned: ownedWithRewards(SEASON_SETS.winter, undefined, ready), ready });
+    await goToThemes(store);
+    await expect(look(store)).toHaveCount(1);
+    await look(store).click();
+    await expect(panelOf(store).locator(".setTick")).toHaveCount(4);
+    await expect(panelOf(store).getByRole("button", { name: "Equip" })).toBeEnabled();
+    await shoot(page, "set-whole-en", SIZES[1]!);
+  });
+});
 
 test("the club leads to the Boss Arena", async ({ page }) => {
   const store = await openStore(page, PHONE, "en", DAYS.autumn);

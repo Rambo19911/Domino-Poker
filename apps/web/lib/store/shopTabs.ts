@@ -1,7 +1,8 @@
 import { STORE_CATALOG, type SeasonId, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
 
 import type { ShopMessages } from "../locales/shop/types";
-import { comingSoon } from "./itemState";
+import { comingSoon, type Shopper } from "./itemState";
+import { seasonOffer, type SeasonOffer } from "./seasonOffer";
 
 export type ShopTabId = "tiles" | "identity" | "table" | "advisor" | "club";
 
@@ -95,6 +96,24 @@ export function onShow(items: readonly StoreItem[], { season, owned, pickedId }:
   readonly pickedId: string | undefined;
 }): readonly StoreItem[] {
   return items.filter((item) => item.season === undefined || item.season === season || item.id === pickedId || owned?.includes(item.id) === true);
+}
+
+/** A season's whole collection where it is shown. */
+export interface SetOnShow extends SeasonOffer {
+  readonly season: SeasonId;
+}
+
+/**
+ * The seasons' whole collections that are shown, each as the look it brings: the one on sale, and all
+ * year those of which the player has a part. As with a single one of the goods, the one looked at stays.
+ * `ready`: the seasons whose look is ready.
+ */
+export function setsOnShow(shopper: Shopper, ready: readonly SeasonId[], pickedId: string | undefined): readonly SetOnShow[] {
+  return ready.flatMap((season) => {
+    const offer = seasonOffer(season, shopper, ready);
+    const isShown = offer !== null && (season === shopper.season || offer.set.have > 0 || offer.item.id === pickedId);
+    return isShown ? [{ ...offer, season }] : [];
+  });
 }
 
 /** The tabs and sections that have something to show. `club`: there is a season's collection. */
