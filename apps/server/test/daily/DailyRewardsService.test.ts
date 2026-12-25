@@ -2,11 +2,13 @@ import { spinCoins, type WheelSpin } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DailyRewardsService, type WheelSpinAnswer } from "../../src/daily/DailyRewardsService.js";
+import { TreeService } from "../../src/daily/TreeService.js";
 import { parseRef } from "../../src/daily/wheel.js";
 import type { GameResultRecord } from "../../src/storage/PlayerStatsStore.js";
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { utcDayKey } from "../../src/time/utcDay.js";
+import { WalletService } from "../../src/wallet/WalletService.js";
 import { createTestSchema, postgresUrl } from "../cup/pgSchema.js";
 
 const MINUTE = 60_000;
@@ -68,7 +70,7 @@ describe.each([
       const opened = await open();
       close = opened.close;
       storage = opened.storages[0];
-      servers = opened.storages.map((store) => new DailyRewardsService({ store, clock: () => now }));
+      servers = opened.storages.map(serverOn);
       for (const id of ["u1", "u2"]) await storage.createUser({ id, username: id, usernameNorm: id, passwordHash: "x", avatar: "avatar-01", createdAt: 1, updatedAt: 1 });
     });
 
@@ -77,6 +79,11 @@ describe.each([
       await close();
     });
 
+    /** The tree comes into the game at `MIDNIGHT`. */
+    const serverOn = (store: Storage) => {
+      const clock = () => now;
+      return new DailyRewardsService({ store, clock, tree: new TreeService({ games: store, wallet: new WalletService({ coins: store, clock }), clock, firstDay: MIDNIGHT }) });
+    };
     const finishGame = (over: Partial<GameResultRecord> = {}) =>
       storage.recordGameResult({ id: `g${(games += 1)}`, userId: "u1", mode: "mp", placement: 4, roundCount: 7, bidMet: 7, bidExceeded: 0, bidMissed: 0, completedAt: now, ...over });
     const finishGames = async (count: number) => {
@@ -113,6 +120,16 @@ describe.each([
       expect(await wheel()).toMatchObject({ earned: 1, next: "wheel:20261224:1" });
       await finishGames(4);
       expect(await wheel()).toMatchObject({ earned: 3, used: 0, next: "wheel:20261224:1" });
+    });
+
+    it("the tree is beside the wheel from its first day on, and not a word of it before", async () => {
+      now = MIDNIGHT - 1;
+      await finishGame();
+      expect(await servers[0]!.rewards("u1")).not.toHaveProperty("tree");
+      now = MIDNIGHT;
+      expect(await servers[0]!.rewards("u1")).toMatchObject({ serverDay: "20261225", tree: { step: 0, playedDays: 0, waiting: [], playedToday: false } });
+      await finishGame();
+      expect(await servers[0]!.rewards("u1")).toMatchObject({ tree: { step: 0, playedDays: 1, waiting: [], playedToday: true } });
     });
 
     it("a spin pays what its stops say, by the server's secure numbers, and the next answer has the spin after it", async () => {
@@ -185,7 +202,7 @@ describe.each([
         const ref = `wheel:${utcDayKey(now)}:1`;
         const first: WheelSpinAnswer[] = [];
         const store = interrupted(storage, before, async () => first.push(await paid(ref, 1)));
-        const second = await new DailyRewardsService({ store, clock: () => now }).spin("u1", parseRef(ref)!);
+        const second = await serverOn(store).spin("u1", parseRef(ref)!);
         expect(first, `before call ${before}`).toHaveLength(1);
         expect(second, `before call ${before}`).toEqual({ ok: true, answer: first[0] });
         expect(await storage.getBalance("u1")).toBe(first[0]!.balance);

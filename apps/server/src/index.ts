@@ -76,6 +76,7 @@ import { isPlayerStatsStore } from "./storage/PlayerStatsStore.js";
 import { MpStatsRecorder } from "./stats/MpStatsRecorder.js";
 import { DailyRewardsService } from "./daily/DailyRewardsService.js";
 import { DailyTaskService } from "./daily/DailyTaskService.js";
+import { TreeService } from "./daily/TreeService.js";
 import { WeeklyTaskService } from "./weekly/WeeklyTaskService.js";
 import { PlayerStatsService } from "./stats/PlayerStatsService.js";
 import { PostgresStorage } from "./storage/PostgresStorage.js";
@@ -296,6 +297,8 @@ const weeklyTasks =
   wallet && isPlayerStatsStore(storage)
     ? new WeeklyTaskService({ stats: storage, wallet, clock })
     : undefined;
+// One for all its callers: an account's requests wait for each other in it.
+const dominoTree = wallet && isFinishedGamesStore(storage) ? new TreeService({ games: storage, wallet, clock }) : undefined;
 // Fāze 3: MP poda izmaksas dzinējs (atsevišķs no OutcomeRecorder; tikai ar maku).
 const payouts = wallet ? new MatchPayoutService({ wallet }) : undefined;
 // Fāze 2: SP balvas vienreizējie spēles tokeni (glabāti DB, lai pārdzīvo restartu).
@@ -765,11 +768,12 @@ const server = createHealthHttpServer({
           })
         ]
       : []),
-    ...(authService && isWheelStore(storage) && isFinishedGamesStore(storage) && isCoinStore(storage)
+    ...(authService && dominoTree && isWheelStore(storage) && isFinishedGamesStore(storage) && isCoinStore(storage)
       ? [
           createDailyRewardsHandler({
             auth: authService,
-            rewards: new DailyRewardsService({ store: storage, clock }),
+            rewards: new DailyRewardsService({ store: storage, tree: dominoTree, clock }),
+            tree: dominoTree,
             webOrigins: config.webOrigins,
             clock,
             dev: config.nodeEnv !== "production"

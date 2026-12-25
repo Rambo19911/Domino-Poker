@@ -7,6 +7,7 @@ import {
   type WeeklyTaskKind
 } from "@domino-poker/shared";
 
+import { createUserLock } from "../daily/userLock.js";
 import type { PlayerStatsStore } from "../storage/PlayerStatsStore.js";
 import { DAY_MS, utcDayKey, utcDayStart } from "../time/utcDay.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
@@ -134,7 +135,7 @@ export class WeeklyTaskService {
   private readonly minMsPerRound: number;
   private readonly minGameMsFloor: number;
   /** Per-lietotāja ķēde (serializē check-then-act; pašattīrās). */
-  private readonly userChains = new Map<string, Promise<void>>();
+  private readonly withUserLock = createUserLock();
 
   constructor(options: WeeklyTaskServiceOptions) {
     this.stats = options.stats;
@@ -143,22 +144,6 @@ export class WeeklyTaskService {
     this.launchEpochMs = options.launchEpochMs ?? FEATURE_LAUNCH_EPOCH_MS;
     this.minMsPerRound = options.minMsPerRound ?? WEEKLY_TASK_MIN_MS_PER_ROUND;
     this.minGameMsFloor = options.minGameMsFloor ?? WEEKLY_TASK_MIN_GAME_MS_FLOOR;
-  }
-
-  private withUserLock<T>(userId: string, fn: () => Promise<T>): Promise<T> {
-    const prev = this.userChains.get(userId) ?? Promise.resolve();
-    const run = prev.then(fn, fn);
-    const tail = run.then(
-      () => undefined,
-      () => undefined
-    );
-    this.userChains.set(userId, tail);
-    void tail.then(() => {
-      if (this.userChains.get(userId) === tail) {
-        this.userChains.delete(userId);
-      }
-    });
-    return run;
   }
 
   /** SP min-ilguma vārti šim raundu skaitam (anti-abuse; skalēts + grīda). */

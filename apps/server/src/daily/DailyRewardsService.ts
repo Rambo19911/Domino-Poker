@@ -6,6 +6,7 @@ import type { CoinStore } from "../storage/CoinStore.js";
 import type { FinishedGamesStore } from "../storage/finishedGames.js";
 import type { SettledWheelSpin, WheelStore } from "../storage/WheelStore.js";
 import { DAY_MS, utcDayKey, utcDayStart } from "../time/utcDay.js";
+import type { TreeService } from "./TreeService.js";
 import { drawGoldenSpin, drawSpin, wheelView, type WheelRef } from "./wheel.js";
 
 export type { WheelSpinAnswer };
@@ -15,19 +16,22 @@ export type WheelSpinResult = { readonly ok: true; readonly answer: WheelSpinAns
 
 export interface DailyRewardsServiceOptions {
   readonly store: WheelStore & Pick<FinishedGamesStore, "countFinishedGames"> & Pick<CoinStore, "getBalance">;
+  readonly tree: Pick<TreeService, "view">;
   readonly clock: () => number;
 }
 
-/** The Daily Wheel: a free spin for a finished game, drawn here and paid once. */
+/** What waits for an account today, and the Daily Wheel: a free spin for a finished game, drawn here and paid once. */
 export class DailyRewardsService {
   constructor(private readonly options: DailyRewardsServiceOptions) {}
 
   async rewards(userId: string): Promise<DailyRewards> {
     const now = this.options.clock();
+    const [wheel, tree] = await Promise.all([this.wheel(userId, now), this.options.tree.view(userId, now)]);
     return {
       serverDay: utcDayKey(now),
       secondsUntilReset: Math.ceil((utcDayStart(now) + DAY_MS - now) / 1000),
-      wheel: await this.wheel(userId, now)
+      wheel,
+      ...(tree === undefined ? {} : { tree })
     };
   }
 

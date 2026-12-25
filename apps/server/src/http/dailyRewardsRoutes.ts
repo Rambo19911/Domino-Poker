@@ -1,10 +1,12 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+import { TREE_STEPS } from "@domino-poker/shared";
 import { z } from "zod";
 
 import type { AuthService } from "../auth/AuthService.js";
 import { failureKind } from "../cup/failureKind.js";
-import type { DailyRewardsService } from "../daily/DailyRewardsService.js";
+import type { DailyRewardsService, WheelSpinResult } from "../daily/DailyRewardsService.js";
+import type { TreeCollectResult, TreeGrowResult, TreeService } from "../daily/TreeService.js";
 import { parseRef } from "../daily/wheel.js";
 import type { ApiHandler } from "../httpServer.js";
 import { applyCors, bearerToken, writeJson } from "./httpUtils.js";
@@ -12,12 +14,15 @@ import { RateLimiter } from "./rateLimiter.js";
 import { readJsonBody } from "./readJsonBody.js";
 
 /**
- * `GET /daily/rewards` and `POST /daily/wheel/spin`, with an account only. What they answer is in
- * `DailyRewardsService.ts`. The daily tasks' handler answers 404 for every path under `/daily/`
+ * `GET /daily/rewards`, `POST /daily/wheel/spin`, `POST /daily/tree/collect` and `POST /daily/tree/grow`,
+ * with an account only. What the first two answer is in `dailyWheel.ts` of shared, what the tree's
+ * answer in `TreeService.ts`. The daily tasks' handler answers 404 for every path under `/daily/`
  * that it does not know: this one has to be asked before it.
  */
 const REWARDS = "/daily/rewards";
 const SPIN = "/daily/wheel/spin";
+const COLLECT = "/daily/tree/collect";
+const GROW = "/daily/tree/grow";
 const HOUR_MS = 60 * 60 * 1000;
 
 const spinSchema = z.object({
@@ -30,6 +35,8 @@ const spinSchema = z.object({
     return ref;
   })
 });
+
+const growSchema = z.object({ step: z.int().min(1).max(TREE_STEPS.length) });
 
 interface Answer {
   readonly status: number;
@@ -48,17 +55,15 @@ interface Route {
 export interface DailyRewardsRoutesOptions {
   readonly auth: Pick<AuthService, "resolveToken">;
   readonly rewards: DailyRewardsService;
+  readonly tree: TreeService;
   readonly webOrigins: readonly string[];
   readonly clock: () => number;
   readonly dev: boolean;
 }
 
 export function createDailyRewardsHandler(options: DailyRewardsRoutesOptions): ApiHandler {
-  const { rewards, clock, auth, webOrigins, dev } = options;
-  const routes = new Map<string, Route>([
-    [REWARDS, { method: "GET", limiter: new RateLimiter(120, HOUR_MS, clock), answer: async (userId) => ({ status: 200, body: await rewards.rewards(userId) }) }],
-    [SPIN, { method: "POST", limiter: new RateLimiter(30, HOUR_MS, clock), answer: (userId, request) => spin(rewards, userId, request) }]
-  ]);
+  const { auth, webOrigins, dev } = options;
+  const routes = routesOf(options);
 
   return async (request, response) => {
     const route = routes.get(new URL(request.url ?? "/", "http://localhost").pathname);
@@ -76,18 +81,33 @@ export function createDailyRewardsHandler(options: DailyRewardsRoutesOptions): A
   };
 }
 
-async function spin(rewards: DailyRewardsService, userId: string, request: IncomingMessage): Promise<Answer> {
-  const body = await readJsonBody(request);
-  if (!body.ok) {
-    return refusal(body.status, body.status === 413 ? "too_large" : "invalid_input");
-  }
-  const parsed = spinSchema.safeParse(body.value);
-  if (!parsed.success) {
-    return refusal(400, "invalid_input");
-  }
-  const result = await rewards.spin(userId, parsed.data.ref);
-  return result.ok ? { status: 200, body: result.answer } : { status: 409, body: { error: "no_spin", wheel: result.wheel } };
+function routesOf({ rewards, tree, clock }: DailyRewardsRoutesOptions): ReadonlyMap<string, Route> {
+  const post = (answer: Route["answer"]): Route => ({ method: "POST", limiter: new RateLimiter(30, HOUR_MS, clock), answer });
+  return new Map<string, Route>([
+    [REWARDS, { method: "GET", limiter: new RateLimiter(120, HOUR_MS, clock), answer: async (userId) => ({ status: 200, body: await rewards.rewards(userId) }) }],
+    [SPIN, post(withBody(spinSchema, async (userId, { ref }) => spun(await rewards.spin(userId, ref))))],
+    [COLLECT, post(async (userId) => treeAnswer(await tree.collect(userId)))],
+    [GROW, post(withBody(growSchema, async (userId, { step }) => treeAnswer(await tree.grow(userId, step))))]
+  ]);
 }
+
+/** Answers only a request whose body is what the schema says. */
+function withBody<Body>(schema: z.ZodType<Body>, answer: (userId: string, body: Body) => Promise<Answer>): Route["answer"] {
+  return async (userId, request) => {
+    const body = await readJsonBody(request);
+    if (!body.ok) {
+      return refusal(body.status, body.status === 413 ? "too_large" : "invalid_input");
+    }
+    const parsed = schema.safeParse(body.value);
+    return parsed.success ? answer(userId, parsed.data) : refusal(400, "invalid_input");
+  };
+}
+
+const spun = (result: WheelSpinResult): Answer =>
+  result.ok ? { status: 200, body: result.answer } : { status: 409, body: { error: "no_spin", wheel: result.wheel } };
+
+const treeAnswer = (result: TreeCollectResult | TreeGrowResult): Answer =>
+  result.ok ? { status: 200, body: result.answer } : refusal(409, result.refusal);
 
 async function answerOf(request: IncomingMessage, route: Route, auth: DailyRewardsRoutesOptions["auth"]): Promise<Answer> {
   if (request.method !== route.method) {
