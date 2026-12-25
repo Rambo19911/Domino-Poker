@@ -8,6 +8,7 @@ import { fullLine } from "../../apps/web/test/classic/lines";
 import { eventFrame, human, listFrame, playingTable, roomFrame, roundOverTable, stateFrame, summary } from "../../apps/web/test/classic/rooms/frames";
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { serverPort } from "./ports";
+import { samePicture } from "./same-picture";
 
 // What the players of a Classic Domino table chose their tiles to be made of: each tile of
 // the line is its player's, whoever looks and from whichever seat; a hand is its owner's, in
@@ -208,7 +209,7 @@ test("a table without materials, one whose server does not say who played what, 
       await open(page, size, nobody);
       const plain = await still(page, `${turn ?? "over"}`, size);
       // A busy computer may still be drawing: what differs then is gone in the next picture.
-      const looksPlain = (name: string) => expect(async () => expect((await still(page, `${turn ?? "over"}-${name}`, size)).equals(plain), name).toBe(true)).toPass({ timeout: 15_000 });
+      const looksPlain = (name: string) => expect(async () => expect(await samePicture(await still(page, `${turn ?? "over"}-${name}`, size), plain), name).toBe(true)).toPass({ timeout: 15_000 });
 
       await open(page, size, { ...nobody, says: false });
       await looksPlain("unsaid");

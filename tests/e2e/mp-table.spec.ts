@@ -1,6 +1,7 @@
 import type { PublicLoadout, RoomSeatView, RoomView, ServerEvent } from "@domino-poker/shared";
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import { serverPort } from "./ports";
+import { samePicture } from "./same-picture";
 
 // What each player's tiles are made of, at the tables of Domino Poker: a tile in the trick
 // is made of what its player chose, whoever watches, and the hand of what the viewer chose.
@@ -161,7 +162,7 @@ for (const size of SIZES) {
     expect(await made(other, TRICK_TILES)).toEqual(ofThePlayers(NOBODY));
     await shoot(other, "same", size);
     // A busy computer may still be drawing: what differs then is gone in the next picture.
-    await expect(async () => expect((await picture(other, true)).equals(plain)).toBe(true)).toPass({ timeout: 10_000 });
+    await expect(async () => expect(await samePicture(await picture(other, true), plain)).toBe(true)).toPass({ timeout: 10_000 });
   });
 }
 

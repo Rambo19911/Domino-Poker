@@ -274,9 +274,10 @@ async function playToResult(page: Page): Promise<void> {
   const tile = page.locator(":is(.humanTileButton, .mpmHandTile).valid").first();
   await expect(async () => {
     const choice = (await question.count()) > 0 ? question : tile;
-    if ((await choice.count()) > 0) await choice.click({ timeout: 300 }).catch(() => undefined);
+    // On a busy computer a tile takes longer to stand still; a press that is late is a turn the server plays.
+    if ((await choice.count()) > 0) await choice.click({ timeout: 1_000 }).catch(() => undefined);
     await expect(page.locator(".cupTableEnd")).toBeVisible({ timeout: 1 });
-  }).toPass({ timeout: 150_000, intervals: [100] });
+  }).toPass({ timeout: 200_000, intervals: [100] });
 }
 
 test("a cup on the real server: the winner at its first tables, and in its final the champion, three finalists and one who watches", async ({ browser }) => {

@@ -303,6 +303,8 @@ test.describe("publisko lapu metadati piegādātajā HTML", () => {
   });
 
   test("neviens HTTP pieprasījums neiet uz produkciju", async ({ page }) => {
+    // Every public page, one after another.
+    test.setTimeout(120_000);
     // Apgalvojumi satur absolūtas produkcijas adreses, tāpēc šī ir tieša pārbaude, ka
     // neviena no tām netiek arī IELĀDĒTA. Ne-lokālie pieprasījumi tiek APTURĒTI pirms
     // izsūtīšanas, ne tikai pierakstīti.

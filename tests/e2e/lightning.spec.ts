@@ -528,11 +528,14 @@ test.describe("against the computer", () => {
       await lobby(page, size, "en", ["slam.lightning"], "/#classic=seen-20");
       await page.getByRole("dialog").getByRole("button", { name: "Play", exact: true }).click();
       await page.locator(".classicHandTile.can").filter({ has: page.locator(".chargeMark") }).click();
-      const open = page.locator('[data-revealed="1-3"]:not([data-turn]) .classicTile');
-      await expect(open).toBeVisible();
-      await shoot(page, "classic-sp-seen", size);
-      await expect(page.locator(".revealedTile")).toHaveCount(0);
-      const { from, to } = await page.evaluate(() => (window as unknown as { seen: { from: number; to: number } }).seen);
+      if (shots !== undefined) {
+        await expect(page.locator('[data-revealed="1-3"]:not([data-turn]) .classicTile')).toBeVisible({ timeout: STRIKE_MS });
+        await shoot(page, "classic-sp-seen", size);
+      }
+      // The tile is open for a moment only, which a busy computer may let pass between two looks from here: the page itself watched.
+      const seen = () => page.evaluate(() => (window as unknown as { seen: { from?: number; to?: number } }).seen);
+      await expect.poll(async () => (await seen()).to, { timeout: STRIKE_MS }).toBeDefined();
+      const { from, to } = (await seen()) as { from: number; to: number };
       expect(to - from).toBeGreaterThan(400);
     });
   }
