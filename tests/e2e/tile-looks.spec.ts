@@ -59,8 +59,14 @@ const difference = (a: Lab, b: Lab): number => Math.hypot(a[0] - b[0], a[1] - b[
 
 /** Measures the tiles of the looks chosen, Domino Poker's or Classic's, in one screenshot of the page. */
 async function measure(page: Page, looks: string, kind: ".dominoTile" | ".classicTile" = ".dominoTile"): Promise<Measured[]> {
+  const tiles = page.locator(`${looks} [data-state] ${kind}`);
+  // A picture of the whole page takes a computer without a graphics card many seconds: what is not measured is put aside.
+  await tiles.evaluateAll((all) => {
+    for (const part of document.querySelectorAll<HTMLElement>("[data-look], [data-size], [data-state]")) part.hidden = !all.some((tile) => part.contains(tile));
+    document.head.insertAdjacentHTML("beforeend", "<style>[hidden] { display: none !important }</style>");
+  });
   const picture = (await page.screenshot({ animations: "disabled", fullPage: true })).toString("base64");
-  return page.locator(`${looks} [data-state] ${kind}`).evaluateAll(async (tiles, data) => {
+  return tiles.evaluateAll(async (tiles, data) => {
     const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
     const context = canvas.getContext("2d", { willReadFrequently: true })!;
@@ -170,11 +176,11 @@ for (const look of MATERIALS) {
 }
 
 test("a trump is seen to be one on every material, in every theme's room", async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(360_000);
   for (const theme of THEMES)
     for (const room of ROOMS) {
       await open(page, theme, room);
-      const trumps = (await measure(page, "[data-look]")).filter(({ name }) => name.endsWith("computer, trump") && !name.startsWith("Standard"));
+      const trumps = (await measure(page, '[data-look]:not([data-look="Standard"]) [data-size="computer"]')).filter(({ name }) => name.endsWith("computer, trump"));
       expect(trumps).toHaveLength(MATERIALS.length);
       if (shots !== undefined) console.log("line", theme, room, trumps.map(({ line }) => line.toFixed(1)).join(" "));
       for (const { name, line } of trumps) expect.soft(line, `${theme} ${room}: ${name}`).toBeGreaterThanOrEqual(3);
