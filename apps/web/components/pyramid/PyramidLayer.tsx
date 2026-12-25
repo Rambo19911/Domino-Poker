@@ -16,6 +16,7 @@ import { useLoadout } from "../../lib/store/LoadoutContext";
 import { layerOrigin, useLayerEscape, useTopBarReserve } from "../boss/arenaLayer";
 import { clockText, Countdown } from "../Countdown";
 import type { ArenaOrigin } from "../cup/CupArena";
+import { Decor } from "../decor/Decor";
 import { HiddenTile } from "../DominoTileView";
 import { Button } from "../ui/Button";
 import { PresenceContext } from "../usePresence";
@@ -40,6 +41,9 @@ interface LayerProps extends PyramidActions {
   readonly onClose: () => void;
 }
 
+/** So many of the best can be listed before the list, with a guest's line under it, comes near the row of tiles at the foot of the layer. */
+const CLEAR_OF_TILES = 6;
+
 /**
  * The Daily Pyramid's own layer over the lobby, as the cup's is (its look is the cup's `.cupArena`):
  * practice, the day's pyramid, and the best of the day. The lobby's wheel docks into its corner and leads back.
@@ -63,7 +67,7 @@ export function PyramidLayer({ locale, viewer, own, day: today, origin, onClose,
         <WheelDock label={layer("backToLobby")} caption={layer("lobby")} onClick={onClose} />
 
         <div className="cupStage">
-          <div className="cupPanel">
+          <div className="cupPanel" data-frame="corners">
             <header className="cupHead bossHead">
               <img src={PYRAMID_EMBLEM_SRC} alt="" width={881} height={881} draggable={false} />
               <h2 id="pyramid-layer-title">{PYRAMID_NAME}</h2>
@@ -79,6 +83,7 @@ export function PyramidLayer({ locale, viewer, own, day: today, origin, onClose,
                 <Best today={today} viewer={viewer} own={own} t={t} />
               </div>
             </div>
+            {today.data.status === "ready" ? <Decor place="pyramidLobby" full={bestRows(today.data.day).length > CLEAR_OF_TILES} /> : null}
           </div>
         </div>
       </section>
@@ -111,6 +116,7 @@ function Practice({ t, onPractice }: { readonly t: PyramidTexts; readonly onPrac
                 ))}
               </span>
             </button>
+            <Decor place="pyramidLevel" full={false} />
           </li>
         ))}
       </ul>
@@ -134,7 +140,10 @@ function Today(props: TodayProps) {
     <section className="pyrToday">
       <h3>{t(isCleared ? "cleared" : "today")}</h3>
       <p>{isCleared ? clearedLine(standing, t) : t("todayAbout", { tiles: COVERS.length })}</p>
-      <div className="pyrHero">{isCleared ? <img src={PYRAMID_EMBLEM_SRC} alt="" width={881} height={881} draggable={false} /> : <FaceDown />}</div>
+      <div className="pyrHero">
+        {isCleared ? <img src={PYRAMID_EMBLEM_SRC} alt="" width={881} height={881} draggable={false} /> : <FaceDown />}
+        <Decor place="pyramidToday" full={false} />
+      </div>
       {today.data.status === "failed" ? <NotLoaded onRetry={today.refresh} t={t} /> : <ToPlay {...props} day={today.data.status === "ready" ? today.data.day : null} standing={standing} />}
     </section>
   );
@@ -241,11 +250,13 @@ function NotLoaded({ onRetry, t }: { readonly onRetry: () => Promise<void>; read
 }
 
 function Best({ today: { data }, viewer, own, t }: { readonly today: PyramidToday; readonly viewer: ArenaViewer; readonly own: PublicKey | null; readonly t: PyramidTexts }) {
+  const rows = data.status === "ready" ? bestRows(data.day) : null;
   return (
     <section className="pyrBest">
-      {data.status === "ready" ? <BestOfDay rows={bestRows(data.day)} own={own} t={t} /> : <h3>{t("best")}</h3>}
+      {rows === null ? <h3>{t("best")}</h3> : <BestOfDay rows={rows} own={own} t={t} />}
       <p className="pyrBestAbout">{t("bestAbout")}</p>
       {viewer === "guest" ? <p className="pyrGuest">{t("guestLine")}</p> : null}
+      <div className="pyrRest">{rows === null ? null : <Decor place="pyramidBest" full={rows.length > 0} />}</div>
     </section>
   );
 }

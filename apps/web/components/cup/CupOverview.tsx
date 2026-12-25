@@ -9,6 +9,7 @@ import { stageName, stageRule } from "../../lib/cup/stageText";
 import type { CupTexts } from "../../lib/cup/texts";
 import { formatNumber } from "../../lib/text/format";
 import { CoinGif } from "../CoinGif";
+import { Decor } from "../decor/Decor";
 import { FlockText } from "../FlockText";
 import { CupPatrons } from "./CupPatrons";
 
@@ -34,6 +35,8 @@ export interface PatronWindows {
 /** The cup at a glance: when, the prize, the facts, the path to the final, and what is good to know. */
 export function CupOverview({ cup, t, f, now, patrons }: OverviewProps & { readonly patrons: PatronWindows }) {
   const cancelled = cup.phase === "cancelled";
+  /** So many stages that they reach down to where the cup stands: it steps back behind them. */
+  const isLong = cup.stages.length > 2;
   return (
     <div className="cupOverview" data-cancelled={cancelled || undefined}>
       <div className="cupCol">
@@ -49,27 +52,44 @@ export function CupOverview({ cup, t, f, now, patrons }: OverviewProps & { reado
       </div>
       {cancelled ? null : (
         <div className="cupCol">
-          <Path cup={cup} t={t} f={f} />
+          <div>
+            <Path cup={cup} t={t} f={f} />
+          </div>
+          <div className="cupRest">{isLong ? null : <Decor place="cupPodium" full={false} />}</div>
         </div>
       )}
       <div className="cupCol">
-        <CupLastOutcome last={cup.lastCup} t={t} f={f} />
-        <h3>{t("ovGoodToKnow")}</h3>
-        <div className="cupKnow">
-          <div>
-            <b>{t("knowCheckInTitle")}</b>
-            {t("knowCheckInText", { window: f.minutes(shared.CUP_CONFIG.checkInWindowMs) })}
-          </div>
-          <div>
-            <b>{t("knowSeatTitle")}</b>
-            {t("knowSeatText")}
-          </div>
-          <div>
-            <b>{t("knowPaidTitle")}</b>
-            {t("knowPaidText")}
+        <div>
+          <CupLastOutcome last={cup.lastCup} t={t} f={f} />
+          <h3>{t("ovGoodToKnow")}</h3>
+          <div className="cupKnow">
+            <div>
+              <b>{t("knowCheckInTitle")}</b>
+              {t("knowCheckInText", { window: f.minutes(shared.CUP_CONFIG.checkInWindowMs) })}
+            </div>
+            <div>
+              <b>{t("knowSeatTitle")}</b>
+              {t("knowSeatText")}
+            </div>
+            <div>
+              <b>{t("knowPaidTitle")}</b>
+              {t("knowPaidText")}
+            </div>
           </div>
         </div>
+        {cancelled ? null : (
+          <div className="cupRest">
+            <Decor place="cupKnow" full={isLong} />
+          </div>
+        )}
       </div>
+      {cancelled ? null : (
+        <>
+          <Decor place="cupPath" full={isLong} />
+          <i className="cupCorners" data-frame="corners" aria-hidden="true" />
+          <i className="cupCorners" data-frame="corners" aria-hidden="true" />
+        </>
+      )}
     </div>
   );
 }

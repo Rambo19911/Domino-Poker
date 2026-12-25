@@ -404,10 +404,88 @@
   margin-top: 14px;
 }
 
+/* ── What stands behind it, in the windows that have the decor ───────────── */
+.pyrRest {
+  display: none;
+}
+
+.pyramidLayer .cupPanel {
+  --frame-tl: none;
+  --frame-tr: none;
+  --frame-lines: none;
+}
+
+@media (min-width: 1101px) and (min-height: 681px) {
+  .pyramidLayer .cupPanel {
+    --frame-lines: "";
+    isolation: isolate;
+  }
+
+  :is(.pyrLevels li, .pyrHero, .pyrBest) {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .pyramidLayer .cupPanel > .decor {
+    container-type: size;
+  }
+
+  /* A line hangs in the gap over its level, and in the one under the tiles, 740 px long where they are 716. */
+  .pyrLevels li > .decor {
+    top: -10px;
+    height: 24px;
+  }
+
+  .pyrLevels li + li > .decor {
+    opacity: 0.64;
+  }
+
+  .pyrHero > .decor {
+    inset-inline: -12px;
+    top: calc(100% + 1px);
+    height: 24px;
+  }
+
+  /* What the words of the column leave empty, as wide as the page's padding allows. Behind the
+     words, for it begins 30 px over their end. */
+  .pyrRest {
+    --aside: -24px;
+    position: relative;
+    z-index: -1;
+    display: block;
+    flex: 1 0 0;
+    margin: -30px var(--aside) 0;
+  }
+
+  /* The list stands in the same place. */
+  .pyrBest:has(.pyrList) > .pyrRest {
+    position: absolute;
+    inset: 62px var(--aside) 0;
+    margin: 0;
+  }
+}
+
+/* The words under the button, widest in Belarusian, keep their air beside the rows of tiles; still narrower, there is no room for the rows. */
+@container (max-width: 1330px) {
+  .pyramidLayer .cupPanel > .decor > [data-kind="object"] {
+    scale: 0.9;
+  }
+}
+
+@container (max-width: 1250px) {
+  .pyramidLayer .cupPanel > .decor > [data-kind="object"] {
+    display: none;
+  }
+}
+
 /* A large window: the same three columns, larger. */
 @media (min-width: 1600px) and (min-height: 860px) {
   .pyrPage {
     padding: 34px 40px 24px;
+  }
+
+  .pyrRest {
+    --aside: -40px;
   }
 
   .pyrPage h3 {

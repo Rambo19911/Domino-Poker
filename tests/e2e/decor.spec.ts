@@ -1,8 +1,9 @@
-import type { RoomSummary } from "@domino-poker/shared";
+import type { PyramidDay, RoomSummary } from "@domino-poker/shared";
 import { expect, test, type Page } from "@playwright/test";
 
 import { PLACES, seenOf, type Box, type Piece, type PlaceName } from "../../apps/web/lib/decor/places";
 import { bot, free, human, listFrame, summary } from "../../apps/web/test/classic/rooms/frames";
+import { keyOf } from "../../apps/web/test/publicKey";
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { serverPort } from "./ports";
 import { readings } from "./readable";
@@ -65,8 +66,8 @@ interface Visitor {
   readonly guest?: boolean;
 }
 
-/** The server of a page, played by the test: it knows Marta, or a guest, welcomes them, and then sends what `answer` has for each kind of frame. */
-async function playServer(page: Page, { size, language = "en", guest = false }: Visitor, answer: (type: string, now: number) => readonly object[]): Promise<void> {
+/** The server of a page, played by the test: it knows Marta, or a guest, welcomes them, and then sends what `answer` has for each kind of frame. `told`: what it answers when it is asked over HTTP, by the path. */
+async function playServer(page: Page, { size, language = "en", guest = false }: Visitor, answer: (type: string, now: number) => readonly object[], told: Readonly<Record<string, object>> = {}): Promise<void> {
   await page.setViewportSize(size);
   await page.addInitScript(([locale, token]) => {
     localStorage.setItem("domino-poker-locale", locale!);
@@ -75,8 +76,8 @@ async function playServer(page: Page, { size, language = "en", guest = false }: 
   const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type" };
   const me = { user: { id: "u-marta", publicKey: "0123456789abcdef0123456789abcdef", username: "Marta", avatar: "avatar-02" }, stats: { wins: 1, losses: 1, gamesPlayed: 2 }, rankBadge: null, balance: 500, language };
   await page.route((url) => Number(url.port) === serverPort, (route) => {
-    const isMe = !guest && new URL(route.request().url()).pathname === "/auth/me";
-    return route.fulfill(isMe ? { status: 200, headers, json: me } : { status: 404, headers, json: {} });
+    const json = { ...told, ...(guest ? {} : { "/auth/me": me }) }[new URL(route.request().url()).pathname];
+    return route.fulfill(json === undefined ? { status: 404, headers, json: {} } : { status: 200, headers, json });
   });
   await page.routeWebSocket(
     (url) => Number(url.port) === serverPort && url.pathname === "/ws",
@@ -278,6 +279,124 @@ test.describe("the multiplayer lobby", () => {
     await expect(page.locator(".decor")).toHaveCount(0);
     await page.goto("about:blank");
     await open(page, { size: PHONE }, [0, 0]);
+    await expect(page.locator(".decor")).toHaveCount(0);
+  });
+});
+
+test.describe("the Daily Pyramid", () => {
+  const SCREEN = ".pyramidLayer";
+  const SMALL = { width: 1280, height: 720 };
+  const NARROW = { width: 1120, height: 700 };
+  const objectOf = (page: Page, place: PlaceName) => page.locator(`${at(place)} > [data-kind="object"]`);
+  const cup = (page: Page) => objectOf(page, "pyramidBest");
+  const CLEARED = { status: "cleared", parks: 5, undos: 3, timeMs: 154_000, place: 2 } as const;
+
+  const dayWith = (best: number, run: PyramidDay["run"]): PyramidDay => {
+    const now = Date.now();
+    const top = Array.from({ length: best }, (_, index) => ({ place: index + 1, publicKey: keyOf(`p${index}`), username: `Player ${index}`, avatar: "avatar-01", parks: 5 + index, timeMs: 134_000 + index * 11_000 }));
+    return { day: "20261224", par: 4, pockets: 2, serverNow: now, endsAt: now + 44_427_000, run, top, me: null };
+  };
+
+  /** The layer once the server has said who is the best of the day; `null`: it has not said yet. */
+  async function open(page: Page, visitor: Visitor, best: number | null, run: PyramidDay["run"] = null): Promise<void> {
+    await playServer(page, visitor, () => [], best === null ? {} : { "/daily/pyramid": dayWith(best, run) });
+    await page.goto("/");
+    await page.locator(visitor.size === PHONE ? ".lobbyPlate[data-pyramid-branch]" : ".pyrBranchWheel").click();
+    if (best !== null) await expect(page.locator(best === 0 ? ".pyrEmpty" : ".pyrList li")).toHaveCount(Math.max(1, best));
+  }
+
+  /** Each line of words in the layer, as wide as its words are. */
+  const linesIn = (page: Page, part: string): Promise<readonly (Box & { readonly words: string })[]> =>
+    page.locator(part).evaluateAll((all) =>
+      all.flatMap((root) => {
+        const lines: (Box & { readonly words: string })[] = [];
+        const words = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        while (words.nextNode()) {
+          const range = document.createRange();
+          range.selectNode(words.currentNode);
+          for (const { x, y, width, height } of range.getClientRects()) if (width > 0) lines.push({ words: words.currentNode.textContent!, x, y, width, height });
+        }
+        return lines;
+      })
+    );
+
+  const isOver = (a: Box, b: Box): boolean => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+  for (const size of [OWNERS, LAPTOP, SMALL])
+    for (const [best, guest] of [[0, false], [0, true], [10, false], [10, true]] as const)
+      test(`a cup stands behind ${best} of the best at ${size.width}x${size.height} for ${guest ? "a guest" : "a player"}, whole only while there are none`, async ({ page }) => {
+        await open(page, { size, guest }, best);
+        await expect(cup(page)).toHaveCSS("opacity", best === 0 ? "0.82" : "0.17");
+        // Tile rows on both sides: the right one steps back once the list reaches it.
+        expect(await objectOf(page, "pyramidLobby").evaluateAll((all) => all.map((row) => getComputedStyle(row).opacity))).toEqual(["0.69", best === 0 ? "0.69" : "0.17"]);
+        for (const place of ["pyramidLobby", "pyramidBest"] as const) expectInside(await seenIn(page, place));
+        await expectBehind(page, SCREEN);
+      });
+
+  // French and Ukrainian break most lines of the narrow columns, and Belarusian has the widest line under the button.
+  for (const size of [OWNERS, LAPTOP, SMALL, NARROW, { width: 2560, height: 1300 }])
+    for (const [language, guest] of [["fr", false], ["uk", true], ["be", false]] as const)
+      test(`nothing that is whole stands behind words at ${size.width}x${size.height} (${language})`, async ({ page }) => {
+        await open(page, { size, language, guest }, 0);
+        const words = await linesIn(page, SCREEN);
+        const seen = [...(await seenIn(page, "pyramidLobby")).seen, ...(await seenIn(page, "pyramidBest")).seen];
+        // A narrow window has no room for the rows of tiles beside the middle column.
+        expect(seen).toHaveLength(size === NARROW ? 1 : 3);
+        const withAir = ({ x, y, width, height }: Box): Box => ({ x: x - 8, y, width: width + 16, height });
+        for (const box of seen) expect(words.filter((line) => isOver(line, withAir(box)))).toEqual([]);
+      });
+
+  test("the right row of tiles is whole until the list comes near it", async ({ page }) => {
+    for (const [size, best, guest] of [[OWNERS, 6, true], [LAPTOP, 6, true], [SMALL, 6, true]] as const) {
+      await open(page, { size, guest, language: "uk" }, best);
+      await expect(objectOf(page, "pyramidLobby").last()).toHaveCSS("opacity", "0.69");
+      const [, right] = (await seenIn(page, "pyramidLobby")).seen;
+      expect((await linesIn(page, ".pyrBest")).filter((line) => isOver(line, right!))).toEqual([]);
+      await page.goto("about:blank");
+    }
+  });
+
+  for (const size of [OWNERS, LAPTOP, SMALL, NARROW])
+    for (const language of ["lv", "fr", "sv"])
+      test(`a line over each level and one under the tiles go through nothing at ${size.width}x${size.height} (${language})`, async ({ page }) => {
+        for (const run of [null, CLEARED]) {
+          await open(page, { size, language }, 0, run);
+          const level = page.locator(`${at("pyramidLevel")} > .decorPiece`);
+          await expect(level).toHaveCount(3);
+          const lines = await level.evaluateAll((all) => all.map((line) => line.getBoundingClientRect().toJSON() as Box));
+          const words = await linesIn(page, ".pyrPracticeColumn");
+          // Its small domino is 14 px high, in the middle of the 24 px of a line.
+          const inked = ({ x, y, width, height }: Box): Box => ({ x, y: y + (height * 5) / 24, width, height: (height * 14) / 24 });
+          for (const line of lines) expect(words.filter((word) => isOver(word, inked(line)))).toEqual([]);
+          const under = inked((await page.locator(`${at("pyramidToday")} > .decorPiece`).boundingBox())!);
+          const hero = (await page.locator(".pyrHero > :first-child").boundingBox())!;
+          expect(under.y).toBeGreaterThanOrEqual(hero.y + hero.height);
+          const numbers = (await page.locator(".pyrPar").boundingBox())!;
+          expect(under.y + under.height).toBeLessThanOrEqual(numbers.y + 0.5);
+          await page.goto("about:blank");
+        }
+      });
+
+  // Bubbles has the least contrast of all looks.
+  for (const [size, best] of [[OWNERS, 0], [OWNERS, 10], [LAPTOP, 10], [SMALL, 10]] as const)
+    test(`words are read well over the decor of ${best} of the best at ${size.width}x${size.height}`, async ({ page }) => {
+      await open(page, { size, language: "uk" }, best);
+      await page.evaluate(() => document.documentElement.setAttribute("data-theme", "bubbles"));
+      await expect(cup(page)).toBeVisible();
+      // The layer has come in: before that its words are not there to be read.
+      await expect(page.locator(".pyramidLayer .cupHead")).toHaveCSS("opacity", "1");
+      await expect(page.locator(".decorPicture:not([data-ready])")).toHaveCount(0);
+      const words = await readings(page, page.locator(`${SCREEN} :is(h2, h3, p, b, small, .pyrPar > span, .pyrNext > span, .pyrListHead span, .pyrList li > span, .lbName, .lbName *)`));
+      expect(words.length).toBeGreaterThan(15);
+      for (const { words: line, contrast } of words) expect.soft(contrast, line).toBeGreaterThanOrEqual(4.5);
+    });
+
+  test("there is no cup and no tiles before the day is known, and nothing at all on a phone", async ({ page }) => {
+    await open(page, { size: OWNERS }, null);
+    await expect(page.locator(`${at("pyramidLevel")} > .decorPiece`)).toHaveCount(3);
+    await expect(page.locator(":is(.decorPicture, .decorRays)")).toHaveCount(0);
+    await page.goto("about:blank");
+    await open(page, { size: PHONE }, 0);
     await expect(page.locator(".decor")).toHaveCount(0);
   });
 });

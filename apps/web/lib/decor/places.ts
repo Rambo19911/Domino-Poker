@@ -124,22 +124,29 @@ export const PLACES = {
       { kind: "line", x: 25, y: 18, width: 290, height: 24, opacity: 0.85, full: 0.85, anchor: [0.5, 1] }
     ]
   },
+  // Light under the path of the cup, and the cup itself only behind three stages and more: under two stands `cupPodium`.
   cupPath: {
-    region: [1205, 711], small: [651, 569], from: TALL, corners: "bl br",
+    region: [1204, 714], small: [650, 575], from: TALL, corners: "bl br",
     pieces: [
-      { kind: "glow", colour: "deep", x: -17, y: 274, width: 1240, height: 600, opacity: 0.36, full: 0.36, anchor: [0.5, 1] },
-      { kind: "rays", colour: "gold", x: 123, y: 140, width: 960, height: 960, from: -180, to: 0, count: 33, inner: 0.3, arcs: 3, opacity: 0.36, full: 0.16, anchor: [0.5, 1] },
-      { kind: "beam", colour: "gold", x: 343, y: 264, width: 520, height: 430, opacity: 0.1, full: 0.1, anchor: [0.5, 1] },
-      { kind: "object", name: "cup", x: -5, y: 112, width: 1213, height: 682, opacity: 0.91, full: 0.2, anchor: [0.5, 0.5] }
+      { kind: "glow", colour: "deep", x: -18, y: 277, width: 1240, height: 600, opacity: 0.36, full: 0.36, anchor: [0.5, 1] },
+      { kind: "rays", colour: "gold", x: 122, y: 143, width: 960, height: 960, from: -180, to: 0, count: 33, inner: 0.3, arcs: 3, opacity: 0.36, full: 0.16, anchor: [0.5, 1] },
+      { kind: "beam", colour: "gold", x: 342, y: 267, width: 520, height: 430, opacity: 0.1, full: 0.1, anchor: [0.5, 1] },
+      { kind: "object", name: "cup", x: -5, y: 115, width: 1213, height: 682, opacity: 0, full: 0.2, anchor: [0.5, 1] }
     ]
   },
+  // What two stages leave empty under the last line, down to the column's edge: 424 to 445 px by language.
+  cupPodium: {
+    region: [1204, 444], small: [650, 266], from: TALL,
+    pieces: [{ kind: "object", name: "cup", x: -5, y: -155, width: 1213, height: 682, opacity: 0.91, full: 0.91, anchor: [0.5, 1] }]
+  },
+  // What the words leave empty in their column: 385 px in Latvian, and 149 once there is a last cup to tell of.
   cupKnow: {
-    region: [338, 711], small: [338, 569], from: TALL, corners: "br",
+    region: [339, 270], small: [339, 130], from: TALL, corners: "br",
     pieces: [
-      { kind: "glow", colour: "deep", x: -12, y: 444, width: 360, height: 300, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
-      { kind: "rays", colour: "primary", x: -62, y: 452, width: 460, height: 460, from: -180, to: 0, count: 19, inner: 0.2, arcs: 3, opacity: 0.32, full: 0.32, anchor: [0.5, 1] },
-      { kind: "object", name: "fan", x: 63, y: 497, width: 214, height: 120, opacity: 1, full: 0.7, anchor: [0.5, 1] },
-      { kind: "line", x: 23, y: 362, width: 290, height: 24, opacity: 0.85, full: 0.85, anchor: [0.5, 0.5] }
+      { kind: "glow", colour: "deep", x: -11, y: 3, width: 360, height: 300, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
+      { kind: "rays", colour: "primary", x: -61, y: 11, width: 460, height: 460, from: -180, to: 0, count: 19, inner: 0.2, arcs: 3, opacity: 0.32, full: 0.32, anchor: [0.5, 1] },
+      { kind: "object", name: "fan", x: 63, y: 56, width: 214, height: 120, opacity: 1, full: 0.7, anchor: [0.5, 1] },
+      { kind: "line", x: 25, y: 33, width: 290, height: 24, opacity: 0.85, full: 0.85, anchor: [0.5, 0] }
     ]
   },
   bossArena: {
@@ -189,21 +196,35 @@ export const PLACES = {
       { kind: "line", x: 300, y: 824, width: 1320, height: 24, opacity: 0.7, full: 0.7, anchor: [0.5, 1] }
     ]
   },
+  // The whole layer. In front of it is the list of the best, once it is so long that it comes near the right row of tiles.
   pyramidLobby: {
-    region: [1896, 886], small: [1342, 744], from: TALL, corners: "bl br",
+    region: [1893, 883], small: [1339, 741], from: TALL, corners: "bl br",
     pieces: [
-      { kind: "glow", colour: "deep", x: 388, y: 58, width: 1120, height: 660, opacity: 0.42, full: 0.42, anchor: [0.5, 0.5] },
-      { kind: "rays", colour: "gold", x: 308, y: -130, width: 1280, height: 1280, from: -180, to: 0, count: 45, inner: 0.2, arcs: 0, opacity: 0.36, full: 0.36, anchor: [0.5, 0.5] },
-      { kind: "object", name: "chain", x: 28, y: 528, width: 690, height: 388, opacity: 0.69, full: 0.42, anchor: [0, 1] },
-      { kind: "object", name: "chain", x: 1178, y: 528, width: 690, height: 388, opacity: 0.69, full: 0.42, flip: true, anchor: [1, 1] },
-      { kind: "glow", colour: "deep", x: 1320, y: 198, width: 560, height: 340, opacity: 0.4, full: 0.4, anchor: [1, 0.5] },
-      { kind: "rays", colour: "gold", x: 1370, y: 178, width: 460, height: 460, from: -180, to: 0, count: 23, inner: 0.3, arcs: 3, opacity: 0.34, full: 0.14, anchor: [1, 0.5] },
-      { kind: "object", name: "cup", x: 1340, y: 250, width: 520, height: 293, opacity: 0.82, full: 0.17, anchor: [1, 0.5] },
-      { kind: "line", x: 88, y: 200, width: 412, height: 24, opacity: 0.7, full: 0.7, anchor: [0, 0] },
-      { kind: "line", x: 88, y: 294, width: 412, height: 24, opacity: 0.45, full: 0.45, anchor: [0, 0.5] },
-      { kind: "line", x: 88, y: 389, width: 412, height: 24, opacity: 0.45, full: 0.45, anchor: [0, 0.5] },
-      { kind: "line", x: 578, y: 516, width: 740, height: 24, opacity: 0.9, full: 0.9, anchor: [0.5, 0.5] }
+      { kind: "glow", colour: "deep", x: 387, y: 57, width: 1120, height: 660, opacity: 0.42, full: 0.42, anchor: [0.5, 0.5] },
+      { kind: "rays", colour: "gold", x: 307, y: -131, width: 1280, height: 1280, from: -180, to: 0, count: 45, inner: 0.2, arcs: 0, opacity: 0.36, full: 0.36, anchor: [0.5, 0.5] },
+      { kind: "object", name: "chain", x: 27, y: 527, width: 690, height: 388, opacity: 0.69, full: 0.69, anchor: [0, 1] },
+      { kind: "object", name: "chain", x: 1177, y: 527, width: 690, height: 388, opacity: 0.69, full: 0.17, flip: true, anchor: [1, 1] }
     ]
+  },
+  // The column of the best from 30 px over the end of the words above it, for the rays reach up there: what nobody on
+  // the list leaves empty, or what the list itself stands on.
+  pyramidBest: {
+    region: [492, 330], small: [346, 463], from: TALL,
+    pieces: [
+      { kind: "glow", colour: "deep", x: 0, y: 24, width: 492, height: 340, opacity: 0.4, full: 0.4, anchor: [0.5, 0] },
+      { kind: "rays", colour: "gold", x: 16, y: 4, width: 460, height: 460, from: -180, to: 0, count: 23, inner: 0.3, arcs: 3, opacity: 0.34, full: 0.14, anchor: [0.5, 0] },
+      { kind: "object", name: "cup", x: -14, y: 76, width: 520, height: 293, opacity: 0.82, full: 0.17, anchor: [0.5, 0] }
+    ]
+  },
+  // One line, over a level of practice. Each hangs on its level: where a level begins differs by 40 px between languages.
+  pyramidLevel: {
+    region: [412, 24], small: [298, 24], from: TALL,
+    pieces: [{ kind: "line", x: 0, y: 0, width: 412, height: 24, opacity: 0.7, full: 0.7, anchor: [0.5, 0.5] }]
+  },
+  // The line under the tiles of the day, or under the emblem that takes their place.
+  pyramidToday: {
+    region: [740, 24], small: [584, 24], from: TALL,
+    pieces: [{ kind: "line", x: 0, y: 0, width: 740, height: 24, opacity: 0.9, full: 0.9, anchor: [0.5, 0.5] }]
   },
   waitingRoom: {
     region: [1918, 905], from: BESIDE_TABLE,
