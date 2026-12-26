@@ -1,11 +1,14 @@
-import { DAILY_TASKS, ownedWithRewards, SEASON_SETS } from "@domino-poker/shared";
+import { dayDeal } from "@domino-poker/core/pyramid";
+import { DAILY_TASKS, ownedWithRewards, pyramidDealText, SEASON_SETS } from "@domino-poker/shared";
 import { expect, type Locator, type Page } from "@playwright/test";
+import sharp from "sharp";
 
 import { type Box } from "../../apps/web/lib/decor/places";
 import { weeklyTasks } from "../../apps/web/test/boss/weeklyTasks";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { LAPTOP, type Line, linesIn, OWNERS, openFrom, PHONE, playServer, SMALL, type Size } from "./decor-parts";
 import { serverPort } from "./ports";
+import { dealOn } from "./pyramid-run";
 import { readings } from "./readable";
 import { test } from "./strong-computer";
 import { mockUpdate, openAt } from "./update-mocks";
@@ -244,3 +247,19 @@ for (const size of [LAPTOP, SMALL])
     expect(words.length).toBeGreaterThan(8);
     expect(words.filter(({ contrast }) => contrast < 4.5)).toEqual([]);
   });
+
+// A phone has them in the corner where the table's frosted pine lies.
+test("the pockets of the Daily Pyramid are seen over winter's table on a phone", async ({ page }) => {
+  await visit(page, { size: PHONE, owned: SEASON_SETS.winter, worn: { theme: LOOK } });
+  const { deal, par } = dayDeal("season-look");
+  const day = { day: "20261225", par, pockets: 2, serverNow: CHRISTMAS, endsAt: CHRISTMAS + 43_200_000, deal: pyramidDealText(deal), run: { status: "open", startedAt: CHRISTMAS }, top: [], me: null };
+  await page.route((url) => Number(url.port) === serverPort && /^\/daily\/pyramid(?:\/open)?$/u.test(url.pathname), (route) => route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, json: day }));
+  await openFrom(page, ".lobbyPlate[data-pyramid-branch]", ".pyramidLayer");
+  await page.locator(".pyrPlay:enabled").click();
+  await dealOn(page);
+  const pocket = page.locator(".pyrPhone .pyrPocket").first();
+  const { x, y, width, height } = (await pocket.boundingBox())!;
+  // Inside its dashes nothing is as light as they are.
+  const inside = await sharp(await page.screenshot({ clip: { x: x + 5, y: y + 5, width: width - 10, height: height - 10 } })).greyscale().stats();
+  expect(inside.channels[0]!.max).toBeLessThan(90);
+});

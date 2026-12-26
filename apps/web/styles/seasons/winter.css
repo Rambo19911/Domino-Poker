@@ -123,3 +123,8 @@
 [data-theme="winter"] .classicRoomsBody:has(> .decor) .classicRoomsEmpty > :not(button) {
   text-shadow: 0 0 3px rgb(var(--cup-layer-rgb)), 0 0 5px rgb(var(--cup-layer-rgb)), 0 0 8px rgb(var(--cup-layer-rgb));
 }
+
+/* The pockets of the Daily Pyramid lie over the table's frosted pine on a phone. */
+[data-theme="winter"] .pyrPhone .pyrPocket:not([data-ready]) {
+  background: rgb(var(--overlay-rgb) / 0.8);
+}
