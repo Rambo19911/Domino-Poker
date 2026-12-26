@@ -7,6 +7,7 @@ import { AdminAuthService } from "./admin/AdminAuthService.js";
 import { AdminPlayerService } from "./admin/AdminPlayerService.js";
 import { AdminPlayerWriteService } from "./admin/AdminPlayerWriteService.js";
 import { AdminAnalyticsService } from "./admin/AdminAnalyticsService.js";
+import { UNKNOWN_COUNTRY, type CountryResolver } from "./admin/CountryResolver.js";
 import { GeoipCountryResolver } from "./admin/geoipCountryResolver.js";
 import { AdminPlayerGovernanceService } from "./admin/AdminPlayerGovernanceService.js";
 import { BanService } from "./admin/BanService.js";
@@ -26,6 +27,7 @@ import { mountClassic } from "./classic/mountClassic.js";
 import { mountCup } from "./cup/mountCup.js";
 import { createAuthHandler } from "./http/authRoutes.js";
 import { createClientErrorHandler, logClientError } from "./http/clientErrorRoutes.js";
+import { createVisitHandler } from "./http/visitRoutes.js";
 import { createContactHandler } from "./http/contactRoutes.js";
 import { createDailyRewardsHandler } from "./http/dailyRewardsRoutes.js";
 import { createDailyTaskHandler } from "./http/dailyTaskRoutes.js";
@@ -72,6 +74,7 @@ import { isProfileStore } from "./storage/ProfileStore.js";
 import { isFinishedGamesStore } from "./storage/finishedGames.js";
 import { isPyramidStore } from "./storage/PyramidStore.js";
 import { isReviewStore } from "./storage/ReviewStore.js";
+import { isVisitStore } from "./storage/VisitStore.js";
 import { isWheelStore } from "./storage/WheelStore.js";
 import { isPlayerStatsStore } from "./storage/PlayerStatsStore.js";
 import { MpStatsRecorder } from "./stats/MpStatsRecorder.js";
@@ -267,9 +270,10 @@ const adminPlayerWrites =
 // Admin analītika (Fāze 4A, read-only agregāti). `GeoipCountryResolver` (D4) konstruēts TIKAI ja
 // admin REĀLI iespējots (`adminAuth` truthy = parole + e-pasts + admin-store), NE tikai ja glabātuve
 // to atbalsta — citādi geoip-lite DB ielādētos boot-laikā arī ar atspējotu admin (Codex).
+const countries: CountryResolver = adminAuth ? new GeoipCountryResolver() : { resolve: () => UNKNOWN_COUNTRY };
 const adminAnalytics =
-  adminAuth && isAdminStore(storage)
-    ? new AdminAnalyticsService(storage, clock, new GeoipCountryResolver())
+  adminAuth && isAdminStore(storage) && isVisitStore(storage)
+    ? new AdminAnalyticsService(storage, clock, countries)
     : undefined;
 const adminGovernance =
   isAdminStore(storage) && isAuthStore(storage) && isPlayerStatsStore(storage) && wallet && adminAudit
@@ -745,6 +749,19 @@ const server = createHealthHttpServer({
       dev: config.nodeEnv !== "production",
       trustProxy: config.trustProxy
     }),
+    // How far each visit came (`POST /stats/visit`): numbers for the admin's analytics, guests included.
+    ...(isVisitStore(storage)
+      ? [
+          createVisitHandler({
+            store: storage,
+            countries,
+            webOrigins: config.webOrigins,
+            clock,
+            dev: config.nodeEnv !== "production",
+            trustProxy: config.trustProxy
+          })
+        ]
+      : []),
     ...(authService && playerStats && store
       ? [
           createStatsHandler({

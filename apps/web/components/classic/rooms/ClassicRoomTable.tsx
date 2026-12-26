@@ -34,6 +34,7 @@ import { tableEmblem, type TableEmblem } from "../../../lib/store/tableEmblem";
 import { useVictory, winnerFirst } from "../../../lib/victory/useVictory";
 import { classicWinner } from "../../../lib/victory/winner";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
+import { useCountedGame } from "../../../lib/visits/useCountedGame";
 import { CoinIcon } from "../../CoinIcon";
 import { Decor } from "../../decor/Decor";
 import { Dialog } from "../../Dialog";
@@ -108,6 +109,8 @@ export function ClassicRoomTable({
   /** The dialogs over it: inside the table's shell, whose colours they wear. */
   readonly children?: ReactNode;
 }) {
+  const { state } = room.view;
+  useCountedGame("online", room.you !== null && (state === "PLAYING" || state === "RESULT") ? room.view.id : null, state === "RESULT");
   const rules = rulesOf(room);
   const { viewport, at } = useTablePlaces(TABLES[rules].desktop);
   const [leaving, setLeaving] = useState(false);

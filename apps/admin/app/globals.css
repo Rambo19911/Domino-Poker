@@ -327,6 +327,16 @@ button.danger {
   gap: 8px;
 }
 
+/* A choice in a row of buttons is as wide as its words, not as the panel. */
+.toggle select {
+  width: auto;
+}
+
+.visitsBy {
+  flex-wrap: wrap;
+  margin: 12px 0 8px;
+}
+
 .toggle button[aria-pressed="true"] {
   border-color: var(--accent);
   color: var(--accent);

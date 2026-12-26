@@ -36,6 +36,7 @@ import { ReactionMenu } from "../../reactions/ReactionMenu";
 import { TableReactions } from "../../reactions/TableReactions";
 import { Atmosphere } from "../../season/Atmosphere";
 import { countdownClock } from "../../../lib/text/format";
+import { useCountedGame } from "../../../lib/visits/useCountedGame";
 import { Countdown } from "../../Countdown";
 
 import { CupTableChat } from "./CupTableChat";
@@ -115,6 +116,7 @@ function ShownTable({
   const phone = useIsPhonePortrait();
   const { held, role } = screen;
   const { view } = held.message;
+  useCountedGame("online", role === "watch" ? null : `${view.cupId}:${view.stage}:${view.tableNo}`, screen.ending?.kind === "result");
   const showChat = (open: boolean): void => {
     setChatOpen(open);
     setChatSeenAt(held.chat.at(-1)?.at ?? null);

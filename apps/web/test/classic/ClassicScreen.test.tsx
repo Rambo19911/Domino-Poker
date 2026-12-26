@@ -12,6 +12,7 @@ import { classicTexts } from "../../lib/classic/texts";
 import { BOT_PAUSE_MS } from "../../lib/classic/useClassicSp";
 import { getAppStrings } from "../../lib/i18n";
 import type { AudioSettings } from "../../lib/useAudioSettings";
+import { visits } from "../../lib/visits/countVisits";
 
 /**
  * Classic Domino's table against bots: the match the player set up over the lobby is
@@ -194,6 +195,7 @@ describe("ClassicScreen: the match in time", () => {
   });
 
   it("plays a whole match: the first round's result goes on by itself, the last waits for the player", async () => {
+    const count = vi.spyOn(visits, "game").mockImplementation(() => undefined);
     open("screen-1", { ownsLightning: true });
     // The first match in a browser may show the tutorial: it has no charged tile, and the next one has.
     expect(document.querySelectorAll(".chargeMark")).toHaveLength(0);
@@ -213,6 +215,8 @@ describe("ClassicScreen: the match in time", () => {
     expect(screen.getByText("first to 100")).toBeTruthy();
     expect(document.querySelectorAll(".classicLine .classicTile")).toHaveLength(1);
     expect(document.querySelectorAll(".chargeMark")).toHaveLength(1);
+    expect(count.mock.calls).toEqual([["start", "classic"], ["finish", "classic"], ["start", "classic"]]);
+    count.mockRestore();
   }, 30_000);
 
   it("leaves nothing running when the player leaves", async () => {

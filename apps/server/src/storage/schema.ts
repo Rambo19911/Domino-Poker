@@ -1303,6 +1303,30 @@ function avatarSizesSchema(t: DialectTypes, dialect: SchemaDialect): string {
 }
 
 /**
+ * 0037: visits as numbers (`VisitStore.ts`). A row is a day and what the visits have in common,
+ * and `total` how many reports there were: no address, no account, no row of one person.
+ * `game` is empty for a step that is no game; `first` is 1 for a step that counts the visit
+ * and 0 for its later games. Only adds.
+ */
+function visitCountsSchema(t: DialectTypes): string {
+  return `
+  CREATE TABLE IF NOT EXISTS visit_counts (
+    day      TEXT NOT NULL,
+    country  TEXT NOT NULL,
+    language TEXT NOT NULL,
+    platform TEXT NOT NULL,
+    source   TEXT NOT NULL,
+    landing  TEXT NOT NULL,
+    step     TEXT NOT NULL,
+    game     TEXT NOT NULL,
+    first    INTEGER NOT NULL CHECK (first IN (0, 1)),
+    total    ${t.bigint} NOT NULL CHECK (total > 0),
+    PRIMARY KEY (day, country, language, platform, source, landing, step, game, first)
+  );
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1363,6 +1387,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0033_daily_pyramid", up: dailyPyramidSchema(t) },
     { id: "0034_daily_wheel", up: dailyWheelSchema(t) },
     { id: "0035_all_fives", up: allFivesSchema(t, dialect) },
-    { id: "0036_avatar_sizes", up: avatarSizesSchema(t, dialect) }
+    { id: "0036_avatar_sizes", up: avatarSizesSchema(t, dialect) },
+    { id: "0037_visit_counts", up: visitCountsSchema(t) }
   ];
 }

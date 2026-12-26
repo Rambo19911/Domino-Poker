@@ -703,6 +703,24 @@ describe("admin HTTP routes (integration)", () => {
     }
   });
 
+  it("returns the visits of 7 or 30 days, without a country when asked; anything else is a 400", async () => {
+    expect((await fetch(`${base}/admin/analytics/visits?days=7`)).status).toBe(401);
+    const auth = await signIn();
+    const visits = (query: string) => fetch(`${base}/admin/analytics/visits${query}`, { headers: { cookie: auth.cookieHeader } });
+    const report = { step: "visit", source: "google", landing: "game" } as const;
+    const seen = { day: "19700101", language: "lv", platform: "mobile", report } as const;
+    await storage.countVisit({ ...seen, country: "LV" });
+    await storage.countVisit({ ...seen, country: "DE" });
+
+    const totals = async (query: string) => ((await (await visits(query)).json()) as { total: { visits: number } }).total.visits;
+    expect(await totals("?days=7")).toBe(2);
+    expect(await totals("?days=30&without=")).toBe(2);
+    expect(await totals("?days=7&without=LV")).toBe(1);
+    for (const query of ["", "?days=14", "?days=7&without=lv", "?days=7&without=LV'--"]) {
+      expect((await visits(query)).status, query).toBe(400);
+    }
+  });
+
   // --- Phase 4B: export + delete ---
 
   it("4B.2 exports full player data (no-store + audit) and 404s for an unknown id", async () => {

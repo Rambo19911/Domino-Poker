@@ -62,6 +62,7 @@ import { spWinner } from "../lib/victory/winner";
 import { HUMAN_SEAT, spLightning, startSpTable, stepSpTable } from "../lib/sp/spTable";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { LOGO_SRC } from "../lib/site";
+import { useCountedGame } from "../lib/visits/useCountedGame";
 
 const CANVAS_WIDTH = 1920;
 const CANVAS_HEIGHT = 1080;
@@ -144,6 +145,7 @@ export function DominoPokerGame({
   const humanPlayerName = humanProfile.displayName.trim() || labels.you;
   const [table, setTable] = useState(() => startSpTable({ numberOfRounds, playerName: humanPlayerName }, ownsLightning, botNames));
   const { game: gameState, hasJustStruck } = table;
+  useCountedGame("poker", "the only one", gameState.phase === "gameEnd");
   const endedReview = useSpReview(table, isAuthed, getToken);
   const setGameState = useCallback(
     (next: (latest: GameState) => GameState) => setTable((latest) => stepSpTable(latest, next(latest.game))),

@@ -20,6 +20,7 @@ import {
   type LeaderboardView
 } from "@/lib/api";
 import { CoinsPanel } from "./CoinsPanel";
+import { Visits } from "./Visits";
 
 /** Lejupielādē tekstu kā failu (klienta blob; nes credentials caur fetch). */
 function downloadText(filename: string, text: string, type: string): void {
@@ -32,7 +33,7 @@ function downloadText(filename: string, text: string, type: string): void {
 }
 
 /**
- * Analytics (Phase 4A, read-only). Session-guarded. Overview metrics, daily activity (with a CSV
+ * Analytics (Phase 4A, read-only). Session-guarded. Visits, overview metrics, daily activity (with a CSV
  * download), coins in and out per reason, player segments (new/inactive/suspicious), and a read-only leaderboard view + config.
  */
 export default function AnalyticsPage() {
@@ -101,6 +102,8 @@ export default function AnalyticsPage() {
           <Link href="/dashboard">Audit</Link>
         </nav>
       </div>
+
+      <Visits />
 
       <div className="panel">
         <h2>Overview</h2>

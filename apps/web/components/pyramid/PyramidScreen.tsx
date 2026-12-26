@@ -12,6 +12,7 @@ import { useDayGame, usePractice, type DayGame, type PlayedGame, type PyramidGam
 import type { PyramidResults } from "../../lib/pyramid/usePyramidDay";
 import { useGameBack } from "../../lib/shell/useLayerAddress";
 import { intlLocale } from "../../lib/text/translate";
+import { useCountedGame } from "../../lib/visits/useCountedGame";
 import { PyramidEnd, type PyramidEndProps } from "./PyramidEnd";
 import { usePyramidRules } from "./PyramidRulesDialog";
 import { PyramidTable, type PyramidTableProps } from "./PyramidTable";
@@ -40,9 +41,10 @@ export function PyramidScreen({ game, serverNow, results, onPractice, onLeave, l
 /** The emblem lights up first, and the window opens in its place. */
 const EMBLEM_MS = 700;
 
-/** The end of a game, once the emblem has been seen. */
-function useEndWindow({ end, par }: PlayedGame, given: Pick<PyramidEndProps, "locale" | "t" | "ways" | "onRetry" | "onLeave">): NonNullable<PyramidTableProps["end"]> | null {
+/** The end of a game, once the emblem has been seen. The game is counted here: the day's and practice alike. */
+function useEndWindow({ state, end, par }: PlayedGame, given: Pick<PyramidEndProps, "locale" | "t" | "ways" | "onRetry" | "onLeave">): NonNullable<PyramidTableProps["end"]> | null {
   const isCleared = end !== null;
+  useCountedGame("pyramid", state.deal, isCleared);
   const [isSeen, setSeen] = useState(false);
   useEffect(() => {
     setSeen(false);

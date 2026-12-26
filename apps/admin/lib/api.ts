@@ -435,6 +435,38 @@ export async function apiAnalyticsCoins(days: CoinFlowDays): Promise<readonly Co
   return res.ok ? ((await res.json()) as { rows: readonly CoinFlow[] }).rows : null;
 }
 
+/** What the visits can be told apart by. */
+export type VisitDimension = "day" | "source" | "landing" | "country" | "language" | "platform";
+
+/** How many visits came this far; a visit counts once in each. */
+export interface VisitSteps {
+  readonly visits: number;
+  readonly opened: number;
+  readonly started: number;
+  readonly finished: number;
+}
+
+export type VisitGroup = VisitSteps & { readonly key: string };
+
+/** All games of one kind, not only the first of each visit. */
+export interface GameCount {
+  readonly key: string;
+  readonly started: number;
+  readonly finished: number;
+}
+
+export interface VisitSummary {
+  readonly total: VisitSteps;
+  readonly by: Readonly<Record<VisitDimension, readonly VisitGroup[]>>;
+  readonly games: readonly GameCount[];
+}
+
+/** `without`: a country left out of every number; `""`: none. */
+export async function apiAnalyticsVisits(days: CoinFlowDays, without: string): Promise<VisitSummary | null> {
+  const res = await request(`/admin/analytics/visits?days=${days}&without=${encodeURIComponent(without)}`, "GET");
+  return res.ok ? ((await res.json()) as VisitSummary) : null;
+}
+
 export async function apiAnalyticsSegments(): Promise<AnalyticsSegments | null> {
   const res = await request("/admin/analytics/segments", "GET");
   return res.ok ? ((await res.json()) as AnalyticsSegments) : null;

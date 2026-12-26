@@ -111,6 +111,22 @@ import {
   type WheelSpinRow,
   type WheelStore
 } from "./WheelStore.js";
+import {
+  countVisitSql,
+  rowToGameCount,
+  rowToVisitGroup,
+  visitColumns,
+  visitGamesSql,
+  visitsBySql,
+  type GameCount,
+  type GameCountRow,
+  type VisitCount,
+  type VisitDimension,
+  type VisitGroup,
+  type VisitGroupRow,
+  type VisitStore,
+  type VisitWindow
+} from "./VisitStore.js";
 import { scrubSeats } from "./matchAnonymize.js";
 import { newPublicKey, storedPublicKey } from "./publicKey.js";
 import {
@@ -233,6 +249,7 @@ export class PostgresStorage
     SoloGameStore,
     PyramidStore,
     WheelStore,
+    VisitStore,
     AdminStore
 {
   private constructor(private readonly pool: PgPool) {}
@@ -2182,6 +2199,20 @@ export class PostgresStorage
          WHERE success = 1 AND created_at >= $1 GROUP BY day ORDER BY day ASC`,
       sinceMs
     );
+  }
+
+  // --- Visits ---
+
+  async countVisit(count: VisitCount): Promise<void> {
+    await this.pool.query(countVisitSql("$"), visitColumns(count));
+  }
+
+  async visitsBy(dimension: VisitDimension, { sinceDay, without }: VisitWindow): Promise<readonly VisitGroup[]> {
+    return (await this.pool.query<VisitGroupRow>(visitsBySql(dimension, "$"), [sinceDay, without])).rows.map(rowToVisitGroup);
+  }
+
+  async visitGames({ sinceDay, without }: VisitWindow): Promise<readonly GameCount[]> {
+    return (await this.pool.query<GameCountRow>(visitGamesSql("$"), [sinceDay, without])).rows.map(rowToGameCount);
   }
 
   async coinFlows(sinceMs: number): Promise<readonly CoinFlow[]> {

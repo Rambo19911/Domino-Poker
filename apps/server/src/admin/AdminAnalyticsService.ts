@@ -1,4 +1,6 @@
 import type { AdminStore, CoinFlow, SegmentPlayer, SuspiciousPlayer } from "./AdminStore.js";
+import { VISIT_DIMENSIONS, type GameCount, type VisitDimension, type VisitGroup, type VisitSteps, type VisitStore } from "../storage/VisitStore.js";
+import { utcDayKey } from "../time/utcDay.js";
 import type { CountryResolver } from "./CountryResolver.js";
 import { classifyPlatform } from "./platform.js";
 
@@ -57,8 +59,16 @@ export interface AnalyticsSegments {
   readonly geoTruncated: boolean;
 }
 
-/** The windows the coin table can be asked for. */
+/** The windows the coin table and the visits can be asked for. */
 export type CoinFlowDays = 7 | 30;
+
+/** The visits of a window: all of them, the same ones told apart in each way, and their games. */
+export interface VisitSummary {
+  readonly total: VisitSteps;
+  /** `day` has every day of the window as `yyyy-mm-dd`, the newest first; the others have the most visits first. */
+  readonly by: Readonly<Record<VisitDimension, readonly VisitGroup[]>>;
+  readonly games: readonly GameCount[];
+}
 
 export interface AnalyticsSegmentParams {
   /** Cik dienas atpakaļ skaitās "jauns" (noklusējums 7). */
@@ -97,9 +107,32 @@ function bucketize<T extends { readonly userId: string }>(
     .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
 }
 
+const NO_VISITS: VisitSteps = { visits: 0, opened: 0, started: 0, finished: 0 };
+
+function totalOf(groups: readonly VisitSteps[]): VisitSteps {
+  return groups.reduce<VisitSteps>(
+    (sum, group) => ({
+      visits: sum.visits + group.visits,
+      opened: sum.opened + group.opened,
+      started: sum.started + group.started,
+      finished: sum.finished + group.finished
+    }),
+    NO_VISITS
+  );
+}
+
+/** The last `days` days, the newest first: one without a visit has its zeros. */
+function everyDay(groups: readonly VisitGroup[], now: number, days: number): readonly VisitGroup[] {
+  const known = new Map(groups.map((group) => [group.key, group]));
+  return Array.from({ length: days }, (_, ago) => {
+    const at = now - ago * DAY_MS;
+    return { ...NO_VISITS, ...known.get(utcDayKey(at)), key: new Date(at).toISOString().slice(0, 10) };
+  });
+}
+
 export class AdminAnalyticsService {
   constructor(
-    private readonly store: AdminStore,
+    private readonly store: AdminStore & VisitStore,
     private readonly clock: () => number,
     private readonly countryResolver: CountryResolver
   ) {}
@@ -169,6 +202,18 @@ export class AdminAnalyticsService {
   /** Where coins came from and went to in the last `days` days, per ledger reason. */
   async coins(days: CoinFlowDays): Promise<readonly CoinFlow[]> {
     return this.store.coinFlows(this.clock() - days * DAY_MS);
+  }
+
+  /** The visits of the last `days` UTC days, today included; `without` leaves out one country. */
+  async visits(days: CoinFlowDays, without = ""): Promise<VisitSummary> {
+    const now = this.clock();
+    const window = { sinceDay: utcDayKey(now - (days - 1) * DAY_MS), without };
+    const [games, ...groups] = await Promise.all([
+      this.store.visitGames(window),
+      ...VISIT_DIMENSIONS.map(async (dimension) => [dimension, await this.store.visitsBy(dimension, window)] as const)
+    ]);
+    const by = Object.fromEntries(groups) as Record<VisitDimension, readonly VisitGroup[]>;
+    return { total: totalOf(by.day), by: { ...by, day: everyDay(by.day, now, days) }, games };
   }
 
   /**

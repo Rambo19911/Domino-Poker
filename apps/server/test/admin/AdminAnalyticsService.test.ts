@@ -3,16 +3,17 @@ import { describe, expect, it } from "vitest";
 import { AdminAnalyticsService } from "../../src/admin/AdminAnalyticsService.js";
 import type { AdminStore, LoginUserAgent, LoginUserIp } from "../../src/admin/AdminStore.js";
 import type { CountryResolver } from "../../src/admin/CountryResolver.js";
+import type { VisitStore } from "../../src/storage/VisitStore.js";
 
 /** Minimāls fake store — segments() izsauc tikai šīs 5 metodes; pārējās nav vajadzīgas. */
-function fakeStore(ipPairs: LoginUserIp[], uaPairs: LoginUserAgent[]): AdminStore {
+function fakeStore(ipPairs: LoginUserIp[], uaPairs: LoginUserAgent[]): AdminStore & VisitStore {
   return {
     listNewPlayers: async () => [],
     listInactivePlayers: async () => [],
     listSuspiciousPlayers: async () => [],
     successfulLoginUserIps: async () => ipPairs,
     successfulLoginUserAgents: async () => uaPairs
-  } as unknown as AdminStore;
+  } as unknown as AdminStore & VisitStore;
 }
 
 const PARAMS = {

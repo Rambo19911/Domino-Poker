@@ -12,6 +12,7 @@ import type { TutorialPlayer } from "../../lib/classic/tutorial/experience";
 import { tutorialUsed } from "../../lib/classic/tutorial/firstMatch";
 import { useClassicSp } from "../../lib/classic/useClassicSp";
 import type { AudioSettings } from "../../lib/useAudioSettings";
+import { useCountedGame } from "../../lib/visits/useCountedGame";
 import { ClassicTable } from "./ClassicTable";
 import type { Person } from "./ClassicSeats";
 
@@ -135,6 +136,7 @@ export function ClassicGame({
   readonly onExit: () => void;
 }) {
   const { match, act, onDown } = useClassicSp(settings, onOver);
+  useCountedGame(match.game.rules, settings.seed, match.game.phase.kind === "matchOver");
   return (
     <ClassicTable
       match={match}

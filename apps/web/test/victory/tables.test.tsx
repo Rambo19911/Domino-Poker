@@ -31,6 +31,7 @@ import { SlamShow } from "../../lib/slam/show";
 import { tableEffects } from "../../lib/tableEffects";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { SHOWN_MS } from "../../lib/victory/effects/victoryFx";
+import { visits } from "../../lib/visits/countVisits";
 import { goingOut, tile } from "../classic/fixtures";
 import { bot, closedFrame, eventFrame, human, listFrame, matchOverTable, playingTable, roomFrame, summary } from "../classic/rooms/frames";
 import { KEY, RESULT, seatFrame, seatsOf, type SeatFrameInput } from "../cup/table/messages";
@@ -47,10 +48,14 @@ vi.mock("../../lib/bot/botBridge", () => ({
 const t = getAppStrings("en");
 const noop = (): void => undefined;
 let heard: string[] = [];
+/** The games counted as begun and as finished (`useCountedGame`). */
+let counted: string[] = [];
 const audio = { play: (name: string) => void (name.endsWith("Click") || heard.push(name)) } as unknown as AudioSettings;
 
 beforeEach(() => {
   heard = [];
+  counted = [];
+  vi.spyOn(visits, "game").mockImplementation((step, game) => void counted.push(`${step} ${game}`));
   localStorage.clear();
   vi.useFakeTimers();
   wantMotion(true);
@@ -138,6 +143,7 @@ describe("a multiplayer room", () => {
     expect(result()).toBeNull();
     await wait(210);
     expect([shown(), result()?.querySelector(".winnerBanner")?.textContent]).toEqual([null, "Winner: Aleks77"]);
+    expect(counted).toEqual(["start online", "finish online"]);
     await wait(5_000);
     expect([document.querySelector(".victory"), heard.filter((sound) => sound === "matchWin")]).toEqual([null, ["matchWin"]]);
   });
@@ -207,7 +213,7 @@ describe("a multiplayer room", () => {
 
   it("shows only the result to who loads the page again, or was away as it ended", async () => {
     const view = render(room(frame(4, LOOKS, true)));
-    expect([shown(), result() !== null]).toEqual([null, true]);
+    expect([shown(), result() !== null, counted]).toEqual([null, true, []]);
     view.unmount();
     const other = render(room(frame(3, LOOKS)));
     other.rerender(room(frame(3, LOOKS), "reconnecting"));
@@ -359,6 +365,7 @@ it("a Weekly Cup's table opens its window behind the winner", async () => {
   view.rerender(cup(next(before, { ...frame(4, LOOKS, true), result: RESULT, moment: { kind: "over" } }, 11)));
   await pass(IN_TIME_MS);
   expect([document.querySelector(".victory"), document.querySelector("section[role='dialog']") !== null, heard]).toEqual([null, true, ["matchWin"]]);
+  expect(counted).toEqual(["start online", "finish online"]);
 });
 
 describe("Domino Poker against the computer", () => {
@@ -383,6 +390,7 @@ describe("Domino Poker against the computer", () => {
     expect(result()?.querySelector(".winnerBanner")?.textContent).toBe(`Winner: ${winner.name}`);
     expect(result()?.querySelector(".gameEndRewardValue")?.textContent).toBe("+150");
     expect(heard.filter((sound) => sound === "matchWin")).toHaveLength(1);
+    expect(counted).toEqual(["start poker", "finish poker"]);
   });
 });
 
@@ -442,11 +450,13 @@ describe("a Classic Domino room", () => {
     act(() => skip().click());
     const seconds = Number(/\d+/.exec(document.querySelector(".classicResultHint")!.textContent!)![0]);
     expect(Math.abs(seconds - (40_000 - from - 1_000) / 1_000)).toBeLessThanOrEqual(1);
+    expect(counted).toEqual(["start online", "finish online"]);
   });
 
   it("shows the same to who only watches", async () => {
     await end(null);
     expect(shown()).toMatchObject({ effect: "victory.coin-rain", name: "Ben" });
+    expect(counted).toEqual([]);
   });
 
   it("is gone with its winner when it closes before the winner is shown", async () => {

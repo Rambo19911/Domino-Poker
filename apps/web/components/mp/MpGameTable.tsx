@@ -8,6 +8,7 @@ import { hostLoadout, type MpGameTableView, type MpTableSeat } from "../../lib/m
 import type { MpHint } from "../../lib/mp/useMpHint";
 import type { MoveIntent } from "../../lib/mp/MultiplayerClient";
 import type { AudioSettings } from "../../lib/useAudioSettings";
+import { useCountedGame } from "../../lib/visits/useCountedGame";
 import { CoinGif } from "../CoinGif";
 import { Decor } from "../decor/Decor";
 import { ExitDialog } from "../GameDialogs";
@@ -67,6 +68,7 @@ export function MpGameTable({
   /** Spēles-beigu "OK" — lokāla atgriešanās lobby (istaba serverī jau iznīcināta). */
   readonly onLeaveFinishedGame: () => void;
 }) {
+  useCountedGame("online", room, table.phase === "gameEnd");
   const [showRulesDialog, setShowRulesDialog] = useState(false);
   const [showExitDialog, setShowExitDialog] = useState(false);
   // Servera noraidīts gājiens/solījums → īslaicīgs toasts (state nemainās lokāli).

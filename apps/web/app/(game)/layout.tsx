@@ -4,6 +4,7 @@ import { appStrings, defaultLocale } from "../../lib/i18n";
 import { BootstrapScripts, EarlyScript } from "../../components/BootstrapScripts";
 import { ClientErrorReporter } from "../../components/ClientErrorReporter";
 import { PwaRegister } from "../../components/PwaRegister";
+import { VisitCounter } from "../../components/VisitCounter";
 import { SITE_NAME, SITE_URL } from "../../lib/site";
 
 export const metadata: Metadata = {
@@ -69,6 +70,7 @@ export default function RootLayout({
         {children}
         <ClientErrorReporter />
         <PwaRegister />
+        <VisitCounter page="game" />
       </body>
     </html>
   );

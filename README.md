@@ -592,9 +592,10 @@ apps/web         Next.js web app: single-player game, multiplayer lobby/table UI
                  coins, store, Weekly Challenge, Classic Domino, All Fives, Daily Pyramid,
                  Daily Wheel, Domino Tree, 21-language UI, PWA
 apps/server      Authoritative server (gateway, rooms, timers, storage, chat, auth, wallet,
-                 stats, daily/weekly tasks, store, boss tickets, slots, Weekly Challenge,
+                 stats, visit counts, daily/weekly tasks, store, boss tickets, slots, Weekly Challenge,
                  Classic Domino, All Fives, Daily Pyramid, Daily Wheel, Domino Tree)
-apps/admin       Separate internal "Game Manager" portal (players, moderation, analytics, updates)
+apps/admin       Separate internal "Game Manager" portal (players, moderation, visits and other
+                 analytics, updates)
 packages/core    Pure TypeScript rules, scoring, state, AI — incl. the `multiplayer/` zone,
                  the `slots/` math, Classic Domino's and All Fives' rules and bots (`classic/`) and the
                  Daily Pyramid's deals and solver (`pyramid/`)
@@ -733,7 +734,8 @@ tile materials, engravings and backs, avatar frames, titles, nameplates, banners
 victory animations, sound packs, stickers, six animated themes and the advisor in five levels; daily and weekly tasks; in-game hints; Domino Slots; deep
 per-player statistics; the Boss Arena; player cards with trophies; reactions, stickers and gifts;
 seasonal collections, each with a look of its own; an analysis of every bid and tile of finished games; a 21-language UI; email-based password reset; an internal
-admin/moderation portal; an installable PWA with a responsive desktop/mobile UI.
+admin/moderation portal with visit statistics (numbers per day, guests included; no address and nothing about
+a person is kept); an installable PWA with a responsive desktop/mobile UI.
 
 **Weekly Challenge**: a weekly live knockout tournament with
 registration, check-in, patrons, an adaptive bracket, autopilot, spectators, table chat, a champions
@@ -815,4 +817,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: e67b7f7 -->
+<!-- readme-sync: 0acd47f -->

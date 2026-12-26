@@ -132,6 +132,22 @@ import {
   type WheelSpinRow,
   type WheelStore
 } from "./WheelStore.js";
+import {
+  countVisitSql,
+  rowToGameCount,
+  rowToVisitGroup,
+  visitColumns,
+  visitGamesSql,
+  visitsBySql,
+  type GameCount,
+  type GameCountRow,
+  type VisitCount,
+  type VisitDimension,
+  type VisitGroup,
+  type VisitGroupRow,
+  type VisitStore,
+  type VisitWindow
+} from "./VisitStore.js";
 import { scrubSeats } from "./matchAnonymize.js";
 import { newPublicKey, storedPublicKey } from "./publicKey.js";
 import {
@@ -186,6 +202,7 @@ export class SqliteStorage
     SoloGameStore,
     PyramidStore,
     WheelStore,
+    VisitStore,
     AdminStore
 {
   private readonly db: DatabaseSync;
@@ -2071,6 +2088,22 @@ export class SqliteStorage
          WHERE success = 1 AND created_at >= ? GROUP BY day ORDER BY day ASC`,
       sinceMs
     );
+  }
+
+  // --- Visits ---
+
+  async countVisit(count: VisitCount): Promise<void> {
+    this.db.prepare(countVisitSql("?")).run(...visitColumns(count));
+  }
+
+  async visitsBy(dimension: VisitDimension, { sinceDay, without }: VisitWindow): Promise<readonly VisitGroup[]> {
+    const rows = this.db.prepare(visitsBySql(dimension, "?")).all(sinceDay, without) as unknown as VisitGroupRow[];
+    return rows.map(rowToVisitGroup);
+  }
+
+  async visitGames({ sinceDay, without }: VisitWindow): Promise<readonly GameCount[]> {
+    const rows = this.db.prepare(visitGamesSql("?")).all(sinceDay, without) as unknown as GameCountRow[];
+    return rows.map(rowToGameCount);
   }
 
   async coinFlows(sinceMs: number): Promise<readonly CoinFlow[]> {

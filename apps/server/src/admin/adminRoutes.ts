@@ -14,7 +14,7 @@ import type { LeaderboardService } from "../leaderboard/LeaderboardService.js";
 import type { ReleaseHistoryEntry } from "../releaseNotes/ReleaseNotes.js";
 import { adminUpdateSchema, type UpdateAdminView } from "../update/updateAdminView.js";
 import type { UpdateService } from "../update/UpdateService.js";
-import type { AdminAnalyticsService } from "./AdminAnalyticsService.js";
+import type { AdminAnalyticsService, CoinFlowDays } from "./AdminAnalyticsService.js";
 import type { AdminAuthService } from "./AdminAuthService.js";
 import type { AdminAuditService } from "./AdminAuditService.js";
 import type { AdminPlayerGovernanceService } from "./AdminPlayerGovernanceService.js";
@@ -256,6 +256,10 @@ export function createAdminHandler(options: AdminRoutesOptions): AdminHandler {
       }
       if (path === "/admin/analytics/coins" && request.method === "GET") {
         await handleAnalyticsCoins(request, response, options);
+        return true;
+      }
+      if (path === "/admin/analytics/visits" && request.method === "GET") {
+        await handleAnalyticsVisits(request, response, options);
         return true;
       }
       if (path === "/admin/analytics/segments" && request.method === "GET") {
@@ -839,12 +843,40 @@ async function handleAnalyticsCoins(
   if (!session) {
     return;
   }
-  const days = new URL(request.url ?? "/", "http://localhost").searchParams.get("days");
-  if (days !== "7" && days !== "30") {
+  const days = weekOrMonth(new URL(request.url ?? "/", "http://localhost").searchParams.get("days"));
+  if (days === null) {
     writeJson(response, 400, { error: "invalid_input" });
     return;
   }
-  writeJson(response, 200, { rows: await options.analytics.coins(days === "7" ? 7 : 30) });
+  writeJson(response, 200, { rows: await options.analytics.coins(days) });
+}
+
+function weekOrMonth(days: string | null): CoinFlowDays | null {
+  if (days === "7") return 7;
+  return days === "30" ? 30 : null;
+}
+
+/** An ISO code, or `Unknown`, as `visit_counts` has them. */
+const COUNTRY = /^(?:[A-Z]{2}|Unknown)?$/u;
+
+/** GET /admin/analytics/visits?days=7|30&without=LV — visits and games, guests included, without one country if asked. */
+async function handleAnalyticsVisits(
+  request: IncomingMessage,
+  response: ServerResponse,
+  options: AdminRoutesOptions
+): Promise<void> {
+  const session = await requireAdmin(request, response, options, { requireCsrf: false });
+  if (!session) {
+    return;
+  }
+  const { searchParams } = new URL(request.url ?? "/", "http://localhost");
+  const days = weekOrMonth(searchParams.get("days"));
+  const without = searchParams.get("without") ?? "";
+  if (days === null || !COUNTRY.test(without)) {
+    writeJson(response, 400, { error: "invalid_input" });
+    return;
+  }
+  writeJson(response, 200, await options.analytics.visits(days, without));
 }
 
 /** GET /admin/analytics/segments — jaunie/neaktīvie/aizdomīgie (Fāze 4A.2). */

@@ -5,6 +5,7 @@ import type { PublicDocument } from "../../lib/publicDocuments";
 import { publicPageStructuredData } from "../../lib/publicPage";
 import { shellLanguages, shellLanguagesLabel, shellNav, type ShellLanguage } from "../../lib/publicShell";
 import { GAME_PATH, SITE_NAME } from "../../lib/site";
+import { VisitCounter } from "../VisitCounter";
 
 /**
  * Publisko lapu kopīgā čaula: `header` + navigācija, `main` ar vienīgo `h1`, `footer`.
@@ -36,6 +37,7 @@ export function PublicPageShell({
       {/* Lapas `WebPage` mezgls dzīvo ČAULĀ, nevis katrā lapā: tā katra publiskā lapa to
           saņem tieši vienu reizi, un jauna lapa to nevar aizmirst. */}
       <JsonLd data={publicPageStructuredData(doc)} />
+      <VisitCounter page={doc.page} />
       <header className="publicHeader">
         <a className="publicBrand" href={GAME_PATH}>
           {SITE_NAME}
