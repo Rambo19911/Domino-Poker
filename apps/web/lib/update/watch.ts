@@ -29,7 +29,7 @@ export interface Watch {
 }
 
 export type WatchEvent =
-  | { readonly type: "answer"; readonly status: update.UpdateStatus; readonly at: number }
+  | { readonly type: "answer"; readonly status: update.UpdateStatus; readonly askedAt: number; readonly at: number }
   /** The server is one that knows nothing of updates. */
   | { readonly type: "absent" }
   /** The socket was closed with "Service Restart". */
@@ -49,7 +49,7 @@ const NONE: Stage = { kind: "none" };
 export function reduceWatch(watch: Watch, event: WatchEvent): Watch {
   switch (event.type) {
     case "answer":
-      return onAnswer(watch, event.status, event.at);
+      return onAnswer(watch, event);
     case "absent":
       return IDLE_WATCH;
     case "restart":
@@ -59,13 +59,15 @@ export function reduceWatch(watch: Watch, event: WatchEvent): Watch {
   }
 }
 
-function onAnswer(watch: Watch, status: update.UpdateStatus, at: number): Watch {
+function onAnswer(watch: Watch, { status, askedAt, at }: Extract<WatchEvent, { type: "answer" }>): Watch {
   const { version, notice, serverNow } = status;
   const newer = watch.version !== null && update.compareVersions(version, watch.version) > 0;
+  // An answer still on its way as the socket closed is of the server before the restart: it does not end the update.
+  const restartedSince = watch.updatingSince !== null && askedAt < watch.updatingSince;
   return {
     version,
     countdown: notice?.phase === "countdown" ? { version: notice.version, deadline: notice.deadline - serverNow + at } : null,
-    updatingSince: notice?.phase === "ready" ? (watch.updatingSince ?? at) : null,
+    updatingSince: notice?.phase === "ready" || restartedSince ? (watch.updatingSince ?? at) : null,
     updated: newer ? { version, at } : watch.updated
   };
 }

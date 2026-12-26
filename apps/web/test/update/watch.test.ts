@@ -8,8 +8,9 @@ const AHEAD = 3_600_000;
 const T = 1_000_000;
 
 const run = (...events: WatchEvent[]): Watch => events.reduce(reduceWatch, IDLE_WATCH);
-const answer = (at: number, version = "8.4", notice: { phase: "countdown" | "ready"; left: number } | null = null): WatchEvent => ({
+const answer = (at: number, version = "8.4", notice: { phase: "countdown" | "ready"; left: number } | null = null, askedAt = at): WatchEvent => ({
   type: "answer",
+  askedAt,
   at,
   status: {
     version,
@@ -66,6 +67,12 @@ describe("stageAt", () => {
 
   it("stays updating when the old server still answers ready after it closed the socket", () => {
     expect(stageAt(run({ type: "restart", at: T }, ready), T).kind).toBe("updating");
+  });
+
+  it("stays updating when an answer asked for before the restart comes after it", () => {
+    const late = run({ type: "restart", at: T }, answer(T + 50, "8.4", null, T - 50));
+    expect(stageAt(late, T + 50).kind).toBe("updating");
+    expect(stageAt(reduceWatch(late, answer(T + 3_000, "8.5")), T + 3_000)).toEqual({ kind: "updated", version: "8.5" });
   });
 
   it("counts the updating from its first word, however often it is told of it", () => {

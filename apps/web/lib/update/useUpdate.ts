@@ -54,12 +54,13 @@ function useAsk(dispatch: (event: WatchEvent) => void): { readonly ask: () => vo
   const ask = useCallback(() => {
     if (under.current) return;
     under.current = true;
+    const askedAt = Date.now();
     void fetchUpdateStatus().then((answer) => {
       under.current = false;
       setAsked((count) => count + 1);
       if (answer.kind === "absent") dispatch({ type: "absent" });
       if (answer.kind !== "status") return;
-      dispatch({ type: "answer", status: answer.status, at: Date.now() });
+      dispatch({ type: "answer", status: answer.status, askedAt, at: Date.now() });
       versionReload.serverIs(answer.status.version);
     });
   }, [dispatch]);
