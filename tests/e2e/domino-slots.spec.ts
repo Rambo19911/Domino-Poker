@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { DESIGN_SIZE, getAssetDefinition, type AssetId } from "../../apps/web/components/slots/config/assetManifest";
 import { newcomer } from "./newcomer";
 import { serverOrigin } from "./ports";
 import { test } from "./strong-computer";
@@ -235,4 +236,49 @@ test("kompaktā izmērā ikona ir paslēpta un atvērts dialogs aizveras pats", 
   // Divi slāņi: JS aizver dialogu, CSS paslēpj ikonu.
   await expect(page.getByRole("dialog", { name: "Domino Slots" })).toBeHidden();
   await expect(page.locator(".lobbySlotsButton")).toBeHidden();
+});
+
+test("each drawn button does its work when the mouse presses its picture", async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  await page.goto("/");
+  await page.locator(".lobbySlotsButton").click();
+  await expect(page.getByRole("button", { name: "Spin", exact: true })).toBeEnabled({ timeout: 90_000 });
+
+  // The other tests press the hidden buttons with the keyboard: a picture that has moved away from its
+  // place would not trouble them. Here the mouse goes where the manifest draws the picture.
+  const canvas = page.locator(".slotsGameRoot canvas");
+  const press = async (id: AssetId) => {
+    const { placement } = getAssetDefinition(id);
+    if (placement.kind !== "static") throw new Error(`${id} has no place of its own`);
+    const { x, y, width, height } = placement.bounds;
+    const box = (await canvas.boundingBox())!;
+    const scale = Math.min(box.width / DESIGN_SIZE.width, box.height / DESIGN_SIZE.height);
+    const left = box.x + (box.width - DESIGN_SIZE.width * scale) / 2, top = box.y + (box.height - DESIGN_SIZE.height * scale) / 2;
+    await page.mouse.click(left + (x + width / 2) * scale, top + (y + height / 2) * scale);
+  };
+  const totalBet = page.getByText(/^Total bet:/u);
+
+  await press("A009");
+  await expect(totalBet).toHaveText("Total bet: 440 coins");
+  await press("A007");
+  await expect(totalBet).toHaveText("Total bet: 220 coins");
+  await press("A024");
+  await expect(totalBet).toHaveText("Total bet: 2,200 coins");
+
+  // The next button is pressed only when the window is gone and the game listens again.
+  const opens = async (id: AssetId, name: RegExp) => {
+    const opened = page.getByRole("dialog", { name });
+    await press(id);
+    await expect(opened).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(opened).toBeHidden();
+    await expect(page.getByRole("button", { name: "Spin", exact: true })).toBeEnabled();
+  };
+  await opens("A011", /^Game rules & paytable$/iu);
+  await opens("A002", /^Auto spins$/iu);
+
+  const asked = page.waitForRequest((request) => request.url().includes("/slots/spin") && request.method() === "POST", { timeout: 10_000 });
+  await press("A006");
+  expect((await asked).postDataJSON()).toMatchObject({ lineBet: 200 });
 });
