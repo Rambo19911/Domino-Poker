@@ -218,7 +218,6 @@
   border-width: 2px;
   border-color: var(--text-primary);
   background: var(--background);
-  color: var(--overlay);
 }
 
 .bidButton strong {
@@ -228,18 +227,14 @@
 .bidButton span {
   position: absolute;
   bottom: 14px;
-  color: var(--primary);
   font-size: 9px;
   font-weight: 700;
 }
 
 .bidSeven {
   border-color: rgb(var(--primary-rgb) / 0.75);
-}
-
-.bidSeven.selected,
-.bidSeven {
   background: var(--primary);
+  color: var(--on-primary);
 }
 
 .alertDialog {

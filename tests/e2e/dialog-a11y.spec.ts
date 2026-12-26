@@ -1,5 +1,8 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
+import { THEME_IDS } from "../../apps/web/lib/theme";
+import { readings } from "./readable";
+
 test.describe("dialog accessibility", () => {
   test("lobby closeable dialogs receive focus, expose modal semantics, and close with Escape", async ({ page }) => {
     await page.goto("/");
@@ -45,6 +48,17 @@ test.describe("dialog accessibility", () => {
     await page.keyboard.press("Escape");
     await expect(rulesDialog).toBeHidden();
     await expect(rulesButton).toBeFocused();
+  });
+
+  test("every bid is read in every theme, the chosen one and the bold seven with its bonus too", async ({ page }) => {
+    test.setTimeout(120_000);
+    const bidDialog = await openHumanLeadGameAtBidDialog(page);
+    for (const theme of THEME_IDS) {
+      await page.evaluate((id) => (id === "default" ? delete document.documentElement.dataset.theme : (document.documentElement.dataset.theme = id)), theme);
+      const bids = await readings(page, bidDialog.locator(".bidButton > *"));
+      expect(bids.map(({ words }) => words)).toEqual(["0", "1", "2", "3", "4", "5", "6", "7", "+50"]);
+      expect.soft(bids.filter(({ contrast }) => contrast < 4.5).map(({ words, contrast }) => `${words}: ${contrast.toFixed(2)}`), theme).toEqual([]);
+    }
   });
 
   test("mandatory bid dialog keeps focus and stays open on Escape", async ({ page }) => {
