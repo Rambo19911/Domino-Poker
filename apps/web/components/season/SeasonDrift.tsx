@@ -10,7 +10,9 @@ const MOST = 24;
 type Pictures = readonly [string, string];
 
 /** The pictures of what falls, a line for each season. A season without them has plain shapes. */
-const PICTURES: Readonly<Partial<Record<SeasonId, Pictures>>> = {};
+const PICTURES: Readonly<Partial<Record<SeasonId, Pictures>>> = {
+  winter: ["/assets/seasons/winter/drift-1.avif", "/assets/seasons/winter/drift-2.avif"]
+};
 
 /**
  * What falls in a season: snow, petals, seeds or leaves, over the whole of the place it is
@@ -28,7 +30,7 @@ export function SeasonDrift({ season, amount, pictures = PICTURES[season] }: {
     <div className="seasonDrift" data-season={season} data-plain={pictures === undefined ? "" : undefined} aria-hidden="true">
       {Array.from({ length: Math.min(amount, MOST) }, (_, at) => (
         <span key={at} className="driftPiece" style={{ ...motion(at), ...(pictures === undefined ? plain(season, at) : pictured(at)) } as CSSProperties}>
-          {pictures === undefined ? shape(season, at) : <i className="driftPicture" style={{ backgroundImage: `url("${pictures[at % 2]}")` }} />}
+          {pictures === undefined ? shape(season) : <i className="driftPicture" style={{ backgroundImage: `url("${pictures[at % 2]}")` }} />}
         </span>
       ))}
     </div>
@@ -79,8 +81,8 @@ function plain(season: SeasonId, at: number) {
   };
 }
 
-function shape(season: SeasonId, at: number): ReactNode {
-  if (season === "summer" || (season === "winter" && at % 3 !== 0)) return <i className="driftPoint" />;
+function shape(season: SeasonId): ReactNode {
+  if (season === "summer") return <i className="driftPoint" />;
   return <i>{season === "spring" ? <Petal /> : <SeasonGlyph season={season} />}</i>;
 }
 

@@ -106,6 +106,11 @@ describe("the look of a season", () => {
     expect(looksOf(all)).toEqual(SEASON_LOOKS.map((season) => `reward.theme.${season}`));
   });
 
+  it("of the winter is there for who has its four goods, however long ago they were bought", () => {
+    expect(ownedWithRewards([...SEASON_SETS.winter])).toContain("reward.theme.winter");
+    expect(ownedWithRewards(SEASON_SETS.winter.slice(1))).not.toContain("reward.theme.winter");
+  });
+
   it("is known by its id and its name before it is ready", () => {
     expect(SEASONS.map((season) => getWearable(`reward.theme.${season}`))).toMatchObject([
       { kind: "theme", name: "Winter" },

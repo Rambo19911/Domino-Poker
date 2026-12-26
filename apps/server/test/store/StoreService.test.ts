@@ -222,7 +222,8 @@ describe("StoreService", () => {
       expect(await buyAll()).toEqual({ ok: true, alreadyOwned: false, balance: RICH - 855_000 });
       expect(await paid()).toEqual({ [BACK]: 225_000, [FRAME]: 270_000, [EMBLEM]: 225_000, [BANNER]: 135_000 });
       expect(await balance()).toBe(RICH - 855_000);
-      expect([...(await store.listOwned("u1"))].sort()).toEqual([...SEASON_SETS.winter].sort());
+      // With the last of them comes the season's look.
+      expect([...(await store.listOwned("u1"))].sort()).toEqual([...SEASON_SETS.winter, "reward.theme.winter"].sort());
       expect(told).toEqual(["u1"]);
     });
 

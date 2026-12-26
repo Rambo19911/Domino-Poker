@@ -1,7 +1,10 @@
+import type { SeasonId } from "@domino-poker/shared";
 import { useCallback, useId, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 
-import { boxIn, PLACES, TILES, type Box, type ObjectName, type Piece, type Place, type PlaceName, type Rays, type Size } from "../../lib/decor/places";
+import { boxIn, CORNERS, PLACES, scaleIn, TILES, type Box, type Corner, type ObjectName, type Piece, type Place, type PlaceName, type Rays, type Size } from "../../lib/decor/places";
 import { still } from "../../lib/still";
+import { isSoldTheme, type ThemeId } from "../../lib/theme";
+import { useTheme } from "../../lib/useTheme";
 
 interface DecorProps {
   readonly place: PlaceName;
@@ -15,11 +18,18 @@ interface DecorProps {
  */
 export function Decor({ place, full }: DecorProps) {
   const hasRoom = useMedia(PLACES[place].from);
-  // The key: another place has other pictures, and they come in anew.
-  return hasRoom && <Scene key={place} place={place} full={full} />;
+  const look = lookOf(useTheme());
+  const isEmpty = PLACES[place].pieces.length === 0 && cornersOf(place, look).length === 0;
+  // The key: another place, or another look, has other pictures, and they come in anew.
+  return hasRoom && !isEmpty && <Scene key={`${place} ${look}`} place={place} look={look} full={full} />;
 }
 
-function Scene({ place, full }: DecorProps) {
+/** Whose pictures are drawn. A season has its own of everything; the other themes give their colour to those of the standard look. */
+type Look = "base" | SeasonId;
+const lookOf = (theme: ThemeId): Look => (theme === "default" || isSoldTheme(theme) ? "base" : theme);
+const cornersOf = (place: PlaceName, look: Look): readonly Corner[] => (look === "base" ? [] : (CORNERS[place] ?? []));
+
+function Scene({ place, look, full }: DecorProps & { readonly look: Look }) {
   const { region, pieces, below = 0 }: Place = PLACES[place];
   const [size, setSize] = useState<Size>();
   const isHidden = usePageHidden();
@@ -30,20 +40,34 @@ function Scene({ place, full }: DecorProps) {
     return () => observer.disconnect();
   }, []);
   return (
-    <div ref={measure} className="decor" data-place={place} data-motion={still() ? "off" : isHidden ? "paused" : "on"} style={{ bottom: -below, paddingBottom: below }} aria-hidden="true">
-      {size && pieces.map((piece, index) => <PieceInPlace key={index} piece={piece} box={boxIn(region, size, piece)} strength={full ? piece.full : piece.opacity} index={index} />)}
+    <div ref={measure} className="decor" data-place={place} data-look={look} data-motion={still() ? "off" : isHidden ? "paused" : "on"} style={{ bottom: -below, paddingBottom: below }} aria-hidden="true">
+      {size && pieces.map((piece, index) => <PieceInPlace key={index} look={look} piece={piece} box={boxIn(region, size, piece)} strength={full ? piece.full : piece.opacity} index={index} />)}
+      {size && cornersOf(place, look).filter(({ least = 0 }) => size[0] >= least).map((corner, index) => <CornerPicture key={index} look={look} corner={corner} scale={scaleIn(region, size)} gone={full && corner.yields === true} />)}
+    </div>
+  );
+}
+
+/** The side of it that is cut lies on the region's edge. `--picture`: its outline, for the light that the season's stylesheet puts on it. */
+function CornerPicture({ look, corner: { picture, side, width, under = 0 }, scale, gone }: { readonly look: Look; readonly corner: Corner; readonly scale: number; readonly gone: boolean }) {
+  const [isThere, setThere] = useState(false);
+  const isMirrored = (picture === "bottom") === (side === "right");
+  const place = { width: width * scale, [picture]: under * scale, [side]: 0, opacity: isThere && !gone ? 1 : 0, "--picture": urlOf(look, picture) } as CSSProperties;
+  return (
+    <div className="decorCorner" data-flip={isMirrored || undefined} style={place}>
+      <img {...FILE} src={fileOf(look, picture)} onLoad={() => setThere(true)} />
     </div>
   );
 }
 
 interface PieceProps {
+  readonly look: Look;
   readonly piece: Piece;
   readonly box: Box;
   readonly strength: number;
   readonly index: number;
 }
 
-function PieceInPlace({ piece, box: { x, y, width, height }, strength, index }: PieceProps) {
+function PieceInPlace({ look, piece, box: { x, y, width, height }, strength, index }: PieceProps) {
   return (
     <div
       className="decorPiece"
@@ -52,24 +76,24 @@ function PieceInPlace({ piece, box: { x, y, width, height }, strength, index }: 
       data-flip={"flip" in piece ? piece.flip : undefined}
       style={{ left: x, top: y, width, height, opacity: strength, ...startingAt(index * 2.3) }}
     >
-      {drawingOf(piece, width)}
+      {drawingOf(piece, width, look)}
     </div>
   );
 }
 
-function drawingOf(piece: Piece, width: number): ReactNode {
+function drawingOf(piece: Piece, width: number, look: Look): ReactNode {
   switch (piece.kind) {
     case "object":
       return (
         <>
-          <Picture name={piece.name} tint={piece.tint} />
-          <i className="decorWave" style={{ maskImage: urlOf(piece.name) }} />
+          <Picture look={look} name={piece.name} tint={piece.tint} />
+          <i className="decorWave" style={{ maskImage: urlOf(look, piece.name) }} />
         </>
       );
     case "tiles":
       return TILES.map(([left, top, size], index) => (
         <div key={index} className="decorTile" style={{ left: left * width, top: top * width, width: size * width, height: size * width, ...startingAt(index * 2.9), ...FLOATS[index] }}>
-          <Picture name={`drift-${index}`} />
+          <Picture look={look} name={`drift-${index}`} />
         </div>
       ));
     case "sparks":
@@ -96,24 +120,32 @@ const startingAt = (seconds: number): CSSProperties => ({ "--decor-wait": `${-se
 const FLOATS = TILES.map((_, index) => ({ "--decor-takes": `${9 + index * 1.7}s`, "--decor-turn": `${(index % 2 === 0 ? 1 : -1) * (4 + index)}deg` }) as CSSProperties);
 
 type PictureName = ObjectName | `drift-${number}`;
+type FileName = PictureName | `${PictureName}-lacquer` | Corner["picture"];
 
-const fileOf = (name: PictureName | `${PictureName}-lacquer`): string => `/assets/decor/base/${name}.avif`;
-const urlOf = (name: PictureName | `${PictureName}-lacquer`): string => `url("${fileOf(name)}")`;
+const fileOf = (look: Look, name: FileName): string => `/assets/decor/${look}/${name}.avif`;
+const urlOf = (look: Look, name: FileName): string => `url("${fileOf(look, name)}")`;
+
+/** `anonymous`, as a mask is asked for: so a file comes once for both. */
+const FILE = { alt: "", crossOrigin: "anonymous", decoding: "async", fetchPriority: "low" } as const;
 
 /**
- * A picture whose lacquer takes the colour of the screen. It comes in once both its files are there, or it
- * would be seen in the wrong colour first; without one of them its place stays empty.
+ * A picture whose lacquer takes the colour of the screen; a season's is drawn in its own colours. It comes in once
+ * all its files are there, or it would be seen in the wrong colour first; without one of them its place stays empty.
  */
-function Picture({ name, tint }: { readonly name: PictureName; readonly tint?: "danger" | undefined }) {
+function Picture({ look, name, tint }: { readonly look: Look; readonly name: PictureName; readonly tint?: "danger" | undefined }) {
   const [come, setCome] = useState(0);
+  const hasLacquer = look === "base";
   const comes = (): void => setCome((before) => before + 1);
-  // `anonymous`, as a mask is asked for: so the file comes once for both.
-  const file = { alt: "", crossOrigin: "anonymous", decoding: "async", fetchPriority: "low", onLoad: comes } as const;
+  const file = { ...FILE, onLoad: comes };
   return (
-    <div className="decorPicture" data-ready={come === 2 || undefined}>
-      <img {...file} src={fileOf(name)} />
-      <img {...file} src={fileOf(`${name}-lacquer`)} hidden />
-      <i className="decorLacquer" data-tint={tint} style={{ maskImage: urlOf(`${name}-lacquer`) }} />
+    <div className="decorPicture" data-ready={come === (hasLacquer ? 2 : 1) || undefined}>
+      <img {...file} src={fileOf(look, name)} />
+      {hasLacquer && (
+        <>
+          <img {...file} src={fileOf(look, `${name}-lacquer`)} hidden />
+          <i className="decorLacquer" data-tint={tint} style={{ maskImage: urlOf(look, `${name}-lacquer`) }} />
+        </>
+      )}
     </div>
   );
 }

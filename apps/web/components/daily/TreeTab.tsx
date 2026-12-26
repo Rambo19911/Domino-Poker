@@ -73,6 +73,7 @@ export function TreeTab({
         <Growing tree={tree} balance={balance} asked={phase === "asked"} asking={asking} collects={fruit?.collects === true} locale={locale} onPress={onPress} />
       </div>
       <Decor place="dailyTree" full={tree.step === 5} />
+      <Decor place="dailyTreeFoot" full={false} />
     </div>
   );
 }

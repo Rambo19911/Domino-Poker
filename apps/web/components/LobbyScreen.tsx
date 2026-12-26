@@ -37,6 +37,7 @@ import { useDailyTasks } from "../lib/daily/useDailyTasks";
 import { isLate } from "../lib/daily/wheelView";
 import { useWeeklyTasks } from "../lib/weekly/useWeeklyTasks";
 import { PlayerWindows } from "./profile/PlayerWindows";
+import { Decor } from "./decor/Decor";
 import { Atmosphere } from "./season/Atmosphere";
 import { Presence } from "./usePresence";
 import { CloseIcon } from "./ui/CloseIcon";
@@ -274,6 +275,7 @@ export function LobbyScreen({
     return (
       <main className="lobbyShell" data-cup-open={layerOpen ? "" : undefined}>
         <Atmosphere place="lobby" />
+        <Decor place="lobby" full={false} />
         <LobbyTopBar labels={t} locale={locale} isAuthed={isAuthed} rewardWaits={anyTaskClaimable || rewardTabs.some(({ waits }) => waits)} newsUnread={news.unread} storeDot={storeDot.shown} onOpen={openDialog} />
 
         <section className="lobbyContent" aria-labelledby="lobby-title" inert={layerOpen}>

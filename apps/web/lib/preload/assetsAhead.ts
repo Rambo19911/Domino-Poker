@@ -1,4 +1,4 @@
-import { AVATAR_IDS, avatarFilePath, RANKED_BADGE_LIMIT, rankToBadge, STICKER_PACKS, TROPHY_IDS, type PublicLoadout, type SeasonId } from "@domino-poker/shared";
+import { AVATAR_IDS, avatarFilePath, RANKED_BADGE_LIMIT, rankToBadge, SEASON_LOOKS, STICKER_PACKS, TROPHY_IDS, type PublicLoadout, type SeasonId } from "@domino-poker/shared";
 
 import { SPINNING_COIN } from "../../components/CoinGif";
 import { WINNER_GIFS } from "../../components/WinnerGif";
@@ -34,6 +34,10 @@ const BOSS_CLIPS: readonly string[] = [
   ...BOSSES.flatMap(({ id }) => (["idle", ...BOSS_MOODS] as const).map((mood) => bossFaceClip(id, mood)))
 ];
 
+/** What a season's look leaves on every window, for who has that look on: the scenes that are drawn are then the season's. */
+const capsOf = (drawn: readonly string[]): readonly string[] =>
+  SEASON_LOOKS.map((season) => `/assets/seasons/${season}`).flatMap((folder) => (drawn.some((path) => path.startsWith(`${folder}/`)) ? `${folder}/cap.avif?v=1` : []));
+
 /**
  * The pictures and sounds a player in the lobby is likely to meet next, the nearest first.
  * Every address comes from where the screens take it, so something new is in here by itself.
@@ -50,6 +54,7 @@ export function assetsAhead({ worn, sound, season, drawn, moves, isPhone }: View
   const paths = [
     // A table: its cloth, the player's own things, and what the others may wear.
     ...drawn,
+    ...capsOf(drawn),
     ...wornPictures,
     ...AVATAR_IDS.map(avatarFilePath),
     ...SMALL_FRAME_PATHS,

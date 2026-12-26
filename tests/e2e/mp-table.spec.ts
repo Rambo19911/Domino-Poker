@@ -205,10 +205,10 @@ for (const size of SIZES) {
       const dialog = page.locator(".settingsDialog");
       await expect(dialog.locator(".settingsSectionTitle").nth(2)).toHaveText(language === "lv" ? "Galds" : "Table");
       const rows = dialog.locator(".tableSettings label");
-      await expect(rows).toHaveCount(4);
+      await expect(rows).toHaveCount(5);
       const row = rows.first();
       await row.scrollIntoViewIfNeeded();
-      expect(await rows.locator("> span:first-child").evaluateAll((all) => all.map((words) => words.scrollWidth <= words.clientWidth && words.getClientRects().length === 1))).toEqual([true, true, true, true]);
+      expect(await rows.locator("> span:first-child").evaluateAll((all) => all.map((words) => words.scrollWidth <= words.clientWidth && words.getClientRects().length === 1))).toEqual([true, true, true, true, true]);
       await row.click();
       await expect(row.getByRole("checkbox")).toBeChecked();
       await row.evaluate((element) => element.scrollIntoView({ block: "center" }));

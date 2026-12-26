@@ -158,6 +158,19 @@
   left: calc(var(--right) * (100% - var(--side)) + (var(--x) * 2 - var(--right)) * (var(--side) - var(--edge)));
 }
 
+/* The small words at the foot of the lobby have no ground of their own: a halo keeps them apart from a flake that comes down behind them. */
+.lobbyShell:has(> .atmosphere) .lobbyAbout {
+  text-shadow:
+    0 0 3px rgb(var(--shadow-rgb) / 0.95),
+    0 0 8px rgb(var(--shadow-rgb) / 0.95),
+    0 0 8px rgb(var(--shadow-rgb) / 0.95);
+}
+
+/* In the Store's club it falls behind a season's goods, which are no larger than its largest pieces: at half the size. */
+.club .driftPicture {
+  scale: 0.5;
+}
+
 /* --- Plain shapes, for a season without pictures: as small on every screen. --- */
 .seasonDrift[data-plain] .driftPiece {
   --edge: var(--size);

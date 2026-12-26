@@ -24,10 +24,14 @@ const isOff = (tag: string): boolean => /\b(?:data-)?frame="off"/u.test(tag);
 const framed = new Set(windows.filter((tag) => !isOff(tag)).flatMap(classesOf));
 framed.delete("glass");
 
-const rules = readdirSync(join(web, "styles"))
-  .filter((file) => file.endsWith(".css") && file !== "window-frame.css")
-  .flatMap((file) =>
-    [...read("styles", file).replace(/\/\*[\s\S]*?\*\//gu, "").matchAll(/([^{};]+)\{([^{}]*)\}/gu)].flatMap(([, selectors, body]) =>
+/** Every stylesheet without its comments, those of the seasons among them. */
+const stylesheets = readdirSync(join(web, "styles"), { recursive: true, encoding: "utf8" })
+  .filter((file) => file.endsWith(".css"))
+  .map((file) => ({ file: file.replaceAll("\\", "/"), css: read("styles", file).replace(/\/\*[\s\S]*?\*\//gu, "") }));
+const rules = stylesheets
+  .filter(({ file }) => file !== "window-frame.css")
+  .flatMap(({ file, css }) =>
+    [...css.matchAll(/([^{};]+)\{([^{}]*)\}/gu)].flatMap(([, selectors, body]) =>
       selectors!.split(/,(?![^(]*\))/u).map((selector) => ({ file, selector: selector.trim(), body: body! }))
     )
   );
@@ -85,8 +89,10 @@ describe("the corners of the panels that stay on the screen", () => {
     expect(rules.filter(({ body }) => /--frame-size\s*:/u.test(body)).map(told)).toEqual([]);
   });
 
-  it("are of silver where the screen is violet, and of gold everywhere else and in every look that is bought", () => {
-    expect(rules.filter(({ body }) => /--frame-line\s*:/u.test(body)).map(told)).toEqual(["tokens.css: :root:not([data-theme]) .mpLobby"]);
+  it("are of silver where the screen is violet, of each season's own metal in its look, and of gold everywhere else and in every look that is bought", () => {
+    const lines = rules.filter(({ body }) => /--frame-line\s*:/u.test(body));
+    expect(lines.filter(({ file }) => !file.startsWith("seasons/")).map(told)).toEqual(["tokens.css: :root:not([data-theme]) .mpLobby"]);
+    expect(lines.map(told)).toContain('seasons/winter.css: [data-theme="winter"]');
   });
 });
 
@@ -105,8 +111,8 @@ describe("the frame of a window", () => {
   it("has what a season leaves on it from that season alone: without one, its ordinary edge", () => {
     expect(read("styles", "window-frame.css")).toMatch(/\n\.glass:where\([^{]*\{\s*border-image:\s*var\(--cap-image, none\)/u);
     // The build writes `border-image: none` as nothing at all, and the picture stays: `border-image-source: none` is kept.
-    const lost = readdirSync(join(web, "styles")).filter((file) => /border-image:\s*none/u.test(read("styles", file).replace(/\/\*[\s\S]*?\*\//gu, "")));
-    expect(lost).toEqual([]);
+    expect(stylesheets.map(({ file }) => file)).toContain("seasons/winter.css");
+    expect(stylesheets.filter(({ css }) => /border-image:\s*none/u.test(css)).map(({ file }) => file)).toEqual([]);
   });
 
   it("stays where it is: what is long scrolls inside a window, never the window", () => {

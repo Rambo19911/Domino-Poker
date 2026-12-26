@@ -27,6 +27,14 @@ describe("what is loaded ahead", () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
+  it("has, after the scenes of the season's look that is on, what lies on its windows: the first one opens with it", () => {
+    const scenes = ["/assets/seasons/winter/sp-room.avif?v=1", "/assets/seasons/winter/mp-room.avif?v=1"];
+    const cap = "/assets/seasons/winter/cap.avif?v=1";
+    expect(assetsAhead({ ...GUEST, drawn: scenes }).slice(0, 3)).toEqual([...scenes, cap]);
+    // Not for who only sees the season's snow, or its look in the Store.
+    expect(assetsAhead({ ...GUEST, season: "winter" })).not.toContain(cap);
+  });
+
   it("has the picture of everything the store shows now, and nothing of another season", () => {
     const paths = assetsAhead(GUEST);
     for (const item of SHOP_ITEMS) {

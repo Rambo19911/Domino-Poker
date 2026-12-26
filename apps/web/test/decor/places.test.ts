@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { boxIn, dropUnder, PLACES, seenOf, type Box, type Piece, type Place, type PlaceName, type Size } from "../../lib/decor/places";
+import { boxIn, CORNERS, dropUnder, PLACES, seenOf, type Box, type Piece, type Place, type PlaceName, type Size } from "../../lib/decor/places";
 
 const NAMES = Object.keys(PLACES) as PlaceName[];
 
@@ -29,9 +29,26 @@ describe("where the decor stands", () => {
     const without = NAMES.filter((name) => LAID.every((laid) => laid.name !== name || laid.pictures.length === 0));
     // They are a line, their shelves are full, or they are only light behind something.
     expect(without).toEqual([
-      "boss.architect", "boss.warden", "boss.raider", "bossLine", "pyramidLevel", "pyramidToday", "freeSeat", "dailyTree", "dailyTasks",
+      "lobby",
+      "boss.architect", "boss.warden", "boss.raider", "bossLine", "pyramidLevel", "pyramidToday", "freeSeat", "dailyTree", "dailyTreeFoot", "dailyTasks",
       "store.tile_back", "store.avatar_frame", "store.medallion", "store.vault_tier", "storePicked", "storePanel"
     ]);
+  });
+});
+
+describe("what a season puts into the corners of a place", () => {
+  it("is in each corner once, and its two sides never meet", () => {
+    for (const name of Object.keys(CORNERS) as PlaceName[]) {
+      const corners = CORNERS[name]!;
+      expect(new Set(corners.map(({ picture, side }) => `${picture} ${side}`)).size, name).toBe(corners.length);
+      const low = corners.filter(({ picture }) => picture === "bottom").reduce((sum, { width }) => sum + width, 0);
+      expect(low, name).toBeLessThan(PLACES[name].region[0]);
+    }
+  });
+
+  it("is on every whole screen, and in the Store under each shelf that has an object", () => {
+    const shelves = NAMES.filter((name) => name.startsWith("store.") && PLACES[name].pieces.some(({ kind }) => kind === "object"));
+    expect(Object.keys(CORNERS).sort()).toEqual(["lobby", "classicList", "cupPath", "bossArena", "pyramidLobby", "mpShell", "waitingRoom", "table", "dailyTreeFoot", ...shelves].sort());
   });
 });
 

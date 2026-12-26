@@ -213,6 +213,7 @@ describe("buying", () => {
   });
 
   it("has a season's look with the last of its goods, once that look is ready", async () => {
+    ready();
     owned = SEASON_SETS.winter.slice(1);
     const early = account();
     await early.load();

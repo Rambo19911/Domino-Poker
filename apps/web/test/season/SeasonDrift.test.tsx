@@ -32,7 +32,7 @@ describe("what falls in a season", () => {
     expect(layer.textContent).toBe("");
   });
 
-  it.each<[SeasonId, number, number]>([["winter", 8, 16], ["spring", 24, 0], ["summer", 0, 24], ["autumn", 24, 0]])("without pictures, %s has %i shapes and %i points of light", (season, shapes, points) => {
+  it.each<[SeasonId, number, number]>([["spring", 24, 0], ["summer", 0, 24], ["autumn", 24, 0]])("without pictures, %s has %i shapes and %i points of light", (season, shapes, points) => {
     const { layer } = drift(season, 24);
     expect(layer.dataset.season).toBe(season);
     expect(layer.hasAttribute("data-plain")).toBe(true);
@@ -42,16 +42,15 @@ describe("what falls in a season", () => {
     expect(layer.querySelectorAll(".seasonGlyph")).toHaveLength(season === "spring" ? 0 : shapes);
   });
 
-  it("a single piece of winter is a flake", () => {
-    expect(drift("winter", 1).layer.querySelectorAll("svg")).toHaveLength(1);
-  });
-
-  it("with pictures, every piece is one of the two, in turn, and nothing else", () => {
-    const { layer, pieces } = drift("winter", 24, PICTURES);
+  it.each([
+    ["the season's own", undefined, ["/assets/seasons/winter/drift-1.avif", "/assets/seasons/winter/drift-2.avif"]],
+    ["those it is given", PICTURES, PICTURES]
+  ] as const)("with pictures, %s, every piece is one of the two, in turn, and nothing else", (_, given, two) => {
+    const { layer, pieces } = drift("winter", 24, given);
     expect(layer.hasAttribute("data-plain")).toBe(false);
     expect(layer.querySelector("svg, .driftPoint")).toBeNull();
     const seen = pieces.map((piece) => piece.querySelector<HTMLElement>("i.driftPicture")!.style.backgroundImage.replace(/^url\("?|"?\)$/gu, ""));
-    expect(seen).toEqual(Array.from({ length: 12 }, () => PICTURES).flat());
+    expect(seen).toEqual(Array.from({ length: 12 }, () => two).flat());
   });
 
   it.each([12, 24])("%i pieces come down over the whole width, and none begins close to another", (amount) => {
@@ -85,7 +84,7 @@ describe("what falls in a season", () => {
 
   it("a plain shape is as small as it was, up to 19 px, a leaf up to 24; the larger, the stronger and faster", () => {
     const steps = (season: SeasonId, name: string) => [...new Set(allTold(drift(season, 24).pieces, name))].sort((a, b) => a - b);
-    expect(steps("winter", "size")).toEqual([8, 10.75, 13.5, 16.25, 19]);
+    expect(steps("summer", "size")).toEqual([8, 10.75, 13.5, 16.25, 19]);
     expect(steps("autumn", "size")).toEqual([12, 15, 18, 21, 24]);
     cleanup();
     const { pieces } = drift("spring", 24);
@@ -117,10 +116,10 @@ describe("its stylesheet", () => {
 
   it("is told by every piece all that it asks for: with one word missing a piece hangs still", () => {
     const own = new Set([...css.matchAll(/^\s+--([\w-]+):/gmu)].map(([, name]) => name));
-    const asked = [...new Set([...css.matchAll(/var\(--([\w-]+)\)/gu)].map(([, name]) => name!))].filter((name) => !own.has(name) && !name.startsWith("season"));
+    const asked = [...new Set([...css.matchAll(/var\(--([\w-]+)\)/gu)].map(([, name]) => name!))].filter((name) => !own.has(name) && !/^(season|shadow)/u.test(name));
     expect(asked).toContain("falls");
     for (const pictures of [undefined, PICTURES]) {
-      for (const piece of drift("winter", 24, pictures).pieces) expect(asked.filter((name) => piece.style.getPropertyValue(`--${name}`) === "")).toEqual([]);
+      for (const piece of drift("autumn", 24, pictures).pieces) expect(asked.filter((name) => piece.style.getPropertyValue(`--${name}`) === "")).toEqual([]);
     }
   });
 

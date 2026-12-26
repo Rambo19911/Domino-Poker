@@ -50,8 +50,8 @@ describe("the effects of the tables, in the settings", () => {
     expect([control("Screen shake").checked, control("Screen shake").disabled]).toEqual([true, false]);
   });
 
-  it("end with the stickers and gifts of the others: a switch of its own, and the one of the table's menu", () => {
-    expect(screen.getAllByRole("checkbox").map((each) => each.closest("label")?.textContent)).toEqual(["Show all tiles the same", "Table effects", "Screen shake", "Stickers and gifts"]);
+  it("end with the stickers and gifts of the others, a switch of its own and the one of the table's menu, and with the seasons", () => {
+    expect(screen.getAllByRole("checkbox").map((each) => each.closest("label")?.textContent)).toEqual(["Show all tiles the same", "Table effects", "Screen shake", "Stickers and gifts", "Seasons"]);
     expect(control("Stickers and gifts").checked).toBe(true);
     press("Table effects");
     expect(control("Stickers and gifts").disabled).toBe(false);

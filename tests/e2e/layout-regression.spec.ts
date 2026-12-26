@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { PUBLIC_PAGES } from "../../apps/web/lib/publicPages";
@@ -484,29 +486,39 @@ test("a dialog uses a phone's width: the new multiplayer room's, as the settings
 });
 
 // What a season leaves on a window (snow on its top, leaves at its foot) stands out over its edge, and the
-// window gives it that room. The seasons' own stylesheets say it; here they are put on by hand, at their full size.
-interface Cap {
-  /** Of the picture, and as it is drawn: from the top, the right, the bottom, the left. */
-  readonly slice: string;
-  readonly width: readonly [number, number, number, number];
+// window gives it that room. A season's own stylesheet says it; for one that has none yet it is put on by hand here.
+interface Room {
+  /** How far it stands out, at its full size. */
   readonly top: number;
   readonly bottom: number;
   readonly side: number;
+}
+interface Cap extends Room {
+  /** Of the picture, and as it is drawn: from the top, the right, the bottom, the left. */
+  readonly slice: string;
+  readonly width: readonly [number, number, number, number];
   readonly outset: string;
 }
+/** What the season's stylesheet says of it. */
+function roomOf(season: string): Room {
+  const css = readFileSync(new URL(`../../apps/web/styles/seasons/${season}.css`, import.meta.url), "utf8");
+  const px = (side: keyof Room): number => Number(new RegExp(`--cap-${side}:\\s*(?:calc\\()?(\\d+)px`, "u").exec(css)![1]);
+  return { top: px("top"), bottom: px("bottom"), side: px("side") };
+}
 const CAPS = {
-  winter: { slice: "209 353 0 600", width: [104, 176, 0, 300], top: 56, bottom: 0, side: 12, outset: "var(--cap-top) var(--cap-side) 0 var(--cap-side)" },
+  winter: roomOf("winter"),
   spring: { slice: "450 800 0 0", width: [180, 320, 0, 0], top: 58, bottom: 0, side: 66, outset: "var(--cap-top) var(--cap-side) 0 0" },
   summer: { slice: "450 0 0 800", width: [180, 0, 0, 320], top: 39, bottom: 0, side: 40, outset: "var(--cap-top) 0 0 var(--cap-side)" },
   autumn: { slice: "0 660 308 20", width: [0, 229, 107, 7], top: 0, bottom: 58, side: 45, outset: "0 var(--cap-side) var(--cap-bottom) 0" }
-} as const satisfies Record<string, Cap>;
+} as const satisfies Record<string, Room | Cap>;
 type Season = keyof typeof CAPS;
 const SEASONS = Object.keys(CAPS) as readonly Season[];
 
 /** Once a window is open: the page sets the theme of its own accord as it starts. */
 async function wear(page: Page, season: Season | null): Promise<void> {
-  if (season !== null) {
-    const { slice, width, top, bottom, side, outset } = CAPS[season];
+  const byHand: Room | Cap | null = season && CAPS[season];
+  if (byHand !== null && "slice" in byHand) {
+    const { slice, width, top, bottom, side, outset } = byHand;
     const sized = (px: number): string => `calc(${px}px * var(--cap-scale))`;
     await page.addStyleTag({
       content: `[data-theme="${season}"], [data-theme="${season}"] .glass { --cap-image: url("/assets/seasons/${season}/cap.avif"); --cap-slice: ${slice}; --cap-width: ${width.map(sized).join(" ")}; --cap-top: ${sized(top)}; --cap-bottom: ${sized(bottom)}; --cap-side: ${sized(side)}; --cap-outset: ${outset} }`

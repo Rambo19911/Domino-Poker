@@ -193,7 +193,8 @@ describe("Store HTTP routes (integration)", () => {
       expect(await buySet(SUMMER, token)).toEqual([200, { owned: true, alreadyOwned: true, balance: 145_000 }]);
       expect(await wallet.getBalance(id)).toBe(145_000);
       const { owned } = (await (await get("/store/owned", token)).json()) as { owned: string[] };
-      expect([...owned].sort()).toEqual([...SEASON_SETS.summer].sort());
+      // Once the season's look is ready it comes with them.
+      expect(owned.filter((id) => !id.startsWith("reward.theme.")).sort()).toEqual([...SEASON_SETS.summer].sort());
       // The good is known as owned at once, so it can be worn.
       expect((await put("/store/loadout", { loadout: { back: "back.golden-sunburst" } }, token)).status).toBe(200);
     });

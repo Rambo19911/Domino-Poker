@@ -1,0 +1,127 @@
+// @vitest-environment happy-dom
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+import { SEASON_LOOKS, type SeasonId } from "@domino-poker/shared";
+// The server's dependency (avatars), borrowed: it reads how large a picture is.
+import sharp from "sharp";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { themeArt } from "../../lib/store/shopArt";
+
+/**
+ * A season's look is a stylesheet and a folder of pictures. What the stylesheet leaves out is not seen as a fault:
+ * the screen is drawn in the standard green there. So it is asked here as the browser asks it.
+ */
+
+const web = join(import.meta.dirname, "../..");
+const read = (...path: string[]): string => readFileSync(join(web, ...path), "utf8");
+const tokens = read("styles", "tokens.css");
+
+/** Each screen by its shell, and the picture that is its background. */
+const SCREENS = { ".lobbyShell": "lobby", ".mpLobby": "mp-lobby", ".gameShell.spRoomBg": "sp-room", ".gameShell.mpRoomBg": "mp-room" } as const;
+type Shell = keyof typeof SCREENS;
+const SHELLS = Object.keys(SCREENS) as readonly Shell[];
+
+/** How large a picture is, and how many KB of 1024 bytes it may weigh. */
+const FILES: Readonly<Record<string, { readonly size: readonly [number, number] | undefined; readonly maxKB: number }>> = {
+  ...Object.fromEntries(Object.values(SCREENS).flatMap((name) => [[`${name}.avif`, { size: [1920, 1080], maxKB: 220 }], [`${name}-phone.avif`, { size: [1080, 1920], maxKB: 120 }]])),
+  "cap.avif": { size: undefined, maxKB: 65 },
+  "drift-1.avif": { size: [384, 192], maxKB: 40 },
+  "drift-2.avif": { size: [384, 192], maxKB: 40 }
+};
+
+/** What Twilight, a look that is sold, says of a screen: every colour the standard look would show through otherwise. */
+function toldByTwilight(shell: Shell): readonly string[] {
+  const blocks = [...tokens.matchAll(/\[data-theme="twilight"\] ([^{]+) \{([^}]+)\}/gu)].filter(([, selector]) => selector === shell);
+  return blocks.flatMap(([, , body]) => [...body!.matchAll(/(--[\w-]+):/gu)].map(([, name]) => name!));
+}
+
+/** The page in a season's look, with nothing but these stylesheets. */
+function wear(season: SeasonId, ...sheets: readonly string[]): (shell: Shell | "html" | ".glass", token: string) => string {
+  document.documentElement.dataset.theme = season;
+  document.head.innerHTML = `<style>${sheets.join("\n")}</style>`;
+  document.body.innerHTML = SHELLS.map((shell) => `<main class="${shell.replaceAll(".", " ").trim()}"></main>`).join("") + '<section class="glass"></section>';
+  return (place, token) => getComputedStyle(document.querySelector(place)!).getPropertyValue(token).trim();
+}
+
+afterEach(() => {
+  delete document.documentElement.dataset.theme;
+  document.head.innerHTML = document.body.innerHTML = "";
+});
+
+it("winter is ready", () => {
+  expect(SEASON_LOOKS).toContain("winter");
+});
+
+describe.each(SEASON_LOOKS)("the look of %s", (season) => {
+  const css = (): string => read("styles", "seasons", `${season}.css`);
+  const folder = join(web, "public", "assets", "seasons", season);
+
+  it("is in the game's styles, before what a window is made of", () => {
+    const sheets = [...read("app", "globals.css").matchAll(/@import "\.\.\/styles\/([\w/-]+)\.css"/gu)].map(([, name]) => name);
+    expect(sheets).toContain(`seasons/${season}`);
+    expect(sheets.indexOf(`seasons/${season}`)).toBeGreaterThan(sheets.indexOf("tokens"));
+  });
+
+  it.each(SHELLS)("says of %s itself all that a look has to say", (shell) => {
+    const own = wear(season, css());
+    const asked = toldByTwilight(shell);
+    expect(asked.length).toBeGreaterThan(11);
+    // The last two are asked of a season only: the light behind the objects, and the light on what lies in the corners.
+    expect([...asked, "--decor-deep", "--corner-light"].filter((token) => own(shell, token) === "")).toEqual([]);
+  });
+
+  it("says each colour twice alike: whole, and as the three numbers that are made see-through", () => {
+    const own = wear(season, css());
+    for (const shell of SHELLS)
+      for (const token of toldByTwilight(shell).filter((name) => name.endsWith("-rgb") && !name.startsWith("--wheel"))) {
+        const [whole, numbers] = [own(shell, token.replace("-rgb", "")), own(shell, token)];
+        expect(whole.match(/[\da-f]{2}/gu)?.map((part) => parseInt(part, 16)).join(" "), `${shell} ${token}`).toBe(numbers);
+      }
+  });
+
+  it("has a place of its own behind each screen, and another drawing of it for a window that is higher than wide", () => {
+    const drawn = [...css().matchAll(/--bg-([\w-]+): url\("([^"]+)"\)/gu)].map(([, screen, url]) => [screen!.replace("lobby-phone", "lobby"), url!] as const);
+    const upright = css().slice(css().indexOf("@media (orientation: portrait)"));
+    for (const name of Object.values(SCREENS)) {
+      expect(drawn.map(([, url]) => url)).toContain(`/assets/seasons/${season}/${name}.avif?v=1`);
+      expect(upright).toContain(`--bg-${name}: url("/assets/seasons/${season}/${name}-phone.avif?v=1")`);
+    }
+    expect(drawn).toHaveLength(8);
+  });
+
+  it("is shown in the Store as it is worn: the same two files, as dark", () => {
+    const own = wear(season, css());
+    const { lobby, table } = themeArt(`reward.theme.${season}`);
+    expect(`url("${lobby.src}")`).toBe(own(".lobbyShell", "--bg-lobby"));
+    expect(`url("${table.src}")`).toBe(own(".gameShell.mpRoomBg", "--bg-mp-room"));
+    expect([lobby.scrim, table.scrim]).toEqual([own(".lobbyShell", "--scrim"), own(".gameShell.mpRoomBg", "--scrim")].map(Number));
+  });
+
+  it("leaves something on a window, which a narrow window works out anew for itself", () => {
+    const own = wear(season, css());
+    for (const place of ["html", ".glass"] as const) {
+      expect(own(place, "--cap-image")).toBe(`url("/assets/seasons/${season}/cap.avif?v=1")`);
+      for (const token of ["--cap-slice", "--cap-width", "--cap-outset", "--cap-top", "--cap-bottom", "--cap-side", "--frame-line", "--window-line"]) expect(own(place, token), `${place} ${token}`).not.toBe("");
+    }
+    // Every length gets smaller with the screen.
+    const capped = css().match(/--cap-(?:width|top|bottom|side):[^;]+/gu)!.join(" ");
+    expect(capped.match(/\d+px(?! \* var\(--cap-scale\))/gu)?.filter((length) => length !== "0px") ?? []).toEqual([]);
+  });
+
+  it("has all its pictures, and no others, each of its size and none too heavy", async () => {
+    expect(readdirSync(folder).sort()).toEqual(Object.keys(FILES).sort());
+    for (const [name, { size, maxKB }] of Object.entries(FILES)) {
+      const { width, height } = await sharp(join(folder, name)).metadata();
+      if (size !== undefined) expect([width, height], name).toEqual(size);
+      expect(statSync(join(folder, name)).size, name).toBeLessThanOrEqual(maxKB * 1024);
+    }
+  });
+
+  it("asks for its pictures only while it is on", () => {
+    const rules = [...css().replace(/\/\*[\s\S]*?\*\//gu, "").matchAll(/([^{}]+)\{[^{}]*\}/gu)].flatMap(([, selectors]) => selectors!.split(/,(?![^(]*\))/u).map((selector) => selector.trim()));
+    expect(rules.length).toBeGreaterThan(5);
+    expect(rules.filter((selector) => !selector.startsWith(`[data-theme="${season}"]`))).toEqual([]);
+  });
+});

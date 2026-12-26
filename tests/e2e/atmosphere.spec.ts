@@ -119,16 +119,23 @@ const faultsOf = (page: Page, shell: string): Promise<string[]> =>
     faults.push(...now.filter((line, nth) => line !== before[nth]).map((line) => `changed: ${line}`));
 
     // When everything takes clicks, the browser tells what lies over what.
+    let cutOut = 0;
     const all = document.createElement("style");
     all.textContent = "* { pointer-events: auto !important }";
     document.head.append(all);
     for (let x = 5; x < innerWidth; x += innerWidth / 40)
       for (let y = 5; y < innerHeight; y += innerHeight / 40) {
         const stack = document.elementsFromPoint(x, y).filter((element) => element.closest("nextjs-portal") === null);
+        // Cut out there: it falls beside the columns of the multiplayer lobby and under them, never behind their words.
+        if (!stack.includes(layer)) {
+          cutOut += 1;
+          continue;
+        }
         const under = stack.slice(stack.indexOf(layer) + 1);
         if (under[0] !== main || under.some((element) => main.contains(element) && element !== main)) faults.push(`at ${Math.round(x)}, ${Math.round(y)} it lies over ${under[0]?.outerHTML.slice(0, 80)}`);
       }
     all.remove();
+    if (cutOut > 0 !== main.matches(".mpLobby")) faults.push(`it is cut out at ${cutOut} points`);
 
     if ((layer as HTMLElement).dataset.place === "table") {
       const side = innerWidth * 0.107 + 1;

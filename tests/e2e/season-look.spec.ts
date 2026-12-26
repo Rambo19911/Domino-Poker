@@ -1,0 +1,202 @@
+import { ownedWithRewards, SEASON_SETS } from "@domino-poker/shared";
+import { expect, type Page } from "@playwright/test";
+
+import { type Box } from "../../apps/web/lib/decor/places";
+import { keyOf } from "../../apps/web/test/publicKey";
+import { LAPTOP, type Line, linesIn, OWNERS, openFrom, PHONE, playServer, SMALL, type Size } from "./decor-parts";
+import { serverPort } from "./ports";
+import { test } from "./strong-computer";
+
+// Winter's look as its players see it: from the first picture on, in every corner, and only for who wears it or tries
+// it on. Everybody else sees a little of its snow in the lobby.
+
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
+const CHRISTMAS = Date.UTC(2026, 11, 25, 12);
+const LOOK = "reward.theme.winter";
+
+/** All that the page has asked for of what belongs to winter, without its snow, which falls for everybody. */
+function wintersOwn(page: Page): readonly string[] {
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (/^\/assets\/(?:seasons|decor)\/winter\//u.test(pathname) && !/\/seasons\/winter\/drift-/u.test(pathname)) asked.push(pathname.replace("/assets/", ""));
+  });
+  return asked;
+}
+
+/** The lobby of a player in the middle of winter. `keeps`: the server remembers what is put on, as the real one does. */
+async function visit(page: Page, { size = OWNERS, guest = false, language = "en", owned = [], worn = {} }: { readonly size?: Size; readonly guest?: boolean; readonly language?: string; readonly owned?: readonly string[]; readonly worn?: Readonly<Record<string, string>> } = {}): Promise<void> {
+  await page.clock.setSystemTime(CHRISTMAS);
+  await page.addInitScript(() => Object.assign(window, { __atmosphere: "on" }));
+  await playServer(page, { size, guest, language }, () => [], { "/store/owned": { owned: ownedWithRewards(owned), season: "winter", seasonEndsAt: Date.UTC(2027, 2, 1), serverNow: CHRISTMAS } });
+  let loadout = worn;
+  await page.route((url) => Number(url.port) === serverPort && url.pathname === "/store/loadout", async (route) => {
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "GET, PUT, OPTIONS" };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (route.request().method() === "PUT") ({ loadout } = route.request().postDataJSON() as { loadout: Record<string, string> });
+    return route.fulfill({ headers, json: { loadout, public: loadout, saved: true } });
+  });
+  await page.goto("/");
+  await expect(page.locator(".lobbyShell button").filter({ visible: true }).first()).toBeVisible();
+}
+
+const look = (page: Page) => page.locator("html").getAttribute("data-theme");
+/** What the lobby has behind it. */
+const scene = (page: Page) => page.locator(".lobbyShell").evaluate((shell) => getComputedStyle(shell).getPropertyValue("--bg-lobby"));
+/** On a slow computer what falls goes away after 3.5 s: then it is let fall again. */
+const falling = (page: Page, pieces: number) =>
+  expect(async () => {
+    await page.evaluate(() => delete document.documentElement.dataset.drift);
+    await expect(page.locator(".atmosphere .driftPiece")).toHaveCount(pieces, { timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
+const cornersIn = (page: Page, place: string): Promise<readonly Box[]> => page.locator(`.decor[data-place="${place}"] > .decorCorner`).evaluateAll((all) => all.map((corner) => corner.getBoundingClientRect().toJSON() as Box));
+
+/** A corner's picture that has come in and has not gone again. */
+const SEEN = '.decorCorner[style*="opacity: 1"]';
+/** The lines of words that have some of such a picture right behind them, not only the empty part of its box. */
+const linesOver = (page: Page, place: string, lines: readonly Line[]): Promise<readonly string[]> =>
+  page.locator(`.decor[data-place="${place}"] > ${SEEN}`).evaluateAll(async (corners, all) => {
+    const over = await Promise.all((corners as HTMLElement[]).map(async (corner) => {
+      const { x, y, width, height } = corner.getBoundingClientRect();
+      const pen = Object.assign(document.createElement("canvas"), { width: Math.ceil(width), height: Math.ceil(height) }).getContext("2d")!;
+      const picture = corner.querySelector("img")!;
+      await picture.decode();
+      if (corner.dataset.flip !== undefined) pen.setTransform(-1, 0, 0, 1, width, 0);
+      pen.drawImage(picture, 0, 0, width, height);
+      return all.filter((line) => pen.getImageData(line.x - x, line.y - y, Math.ceil(line.width), Math.ceil(line.height)).data.some((value, nth) => nth % 4 === 3 && value > 20));
+    }));
+    return over.flat().map(({ words }) => words);
+  }, lines);
+
+test("who has the four goods puts winter on, and after a reload the first picture is already winter", async ({ page }) => {
+  await visit(page, { owned: SEASON_SETS.winter });
+  expect(await scene(page)).not.toContain("winter");
+  await openFrom(page, ".lobbyStoreButton", ".storeDialog");
+  const store = page.locator(".storeDialog");
+  await store.locator("#shop-tab-table").click();
+  await store.locator('.shopCard:has([data-tag="season"])').click();
+  await store.getByRole("complementary").getByRole("button", { name: "Equip", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "winter");
+
+  const asked: string[] = [];
+  page.on("request", (request) => asked.push(new URL(request.url()).pathname));
+  await page.addInitScript(() => {
+    const looks = new Set<string | undefined>();
+    Object.assign(window, { __looks: looks });
+    // Asked in every frame from the first on that has the lobby in it.
+    const ask = (): void => {
+      if (document.querySelector(".lobbyShell") !== null) looks.add(document.documentElement.dataset.theme);
+      requestAnimationFrame(ask);
+    };
+    ask();
+  });
+  await page.reload();
+  await falling(page, 24);
+  // A still picture: one that moves inside its own file has the page work in every frame.
+  expect(await scene(page)).toContain("/assets/seasons/winter/lobby.avif");
+  expect(await page.evaluate(() => [...(window as unknown as { __looks: Set<string | undefined> }).__looks])).toEqual(["winter"]);
+  expect(asked.filter((path) => path.startsWith("/assets/backgrounds/lobby"))).toEqual([]);
+});
+
+for (const size of [OWNERS, PHONE]) {
+  test(`a guest sees a little snow in the standard look, and nothing else of winter (${size.width}px)`, async ({ page }) => {
+    const asked = wintersOwn(page);
+    await visit(page, { size, guest: true });
+    await falling(page, 12);
+    expect(await look(page)).toBeNull();
+    await expect(page.locator(".decor")).toHaveCount(0);
+    expect(await page.locator(".driftPicture").first().evaluate((piece) => getComputedStyle(piece).backgroundImage)).toContain("/assets/seasons/winter/drift-1.avif");
+    expect(asked).toEqual([]);
+  });
+}
+
+test("with less motion winter stands still: its scene is there, and nothing falls", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await visit(page, { owned: SEASON_SETS.winter, worn: { theme: LOOK } });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "winter");
+  await expect(page.locator('.decor[data-place="lobby"] > .decorCorner')).toHaveCount(2);
+  await expect(page.locator(".atmosphere, .driftPiece")).toHaveCount(0);
+});
+
+test("the switch in the settings wins over the look that is worn", async ({ page }) => {
+  await visit(page, { owned: SEASON_SETS.winter, worn: { theme: LOOK } });
+  await falling(page, 24);
+  await openFrom(page, ".lobbySettingsButton", ".settingsDialog");
+  await page.locator(".tableSettings label").filter({ hasText: "Seasons" }).click();
+  await expect(page.locator(".atmosphere")).toHaveCount(0);
+  expect(await look(page)).toBe("winter");
+});
+
+test("the pictures of winter come when it is tried on, not before, and it goes again with the panel", async ({ page }) => {
+  const asked = wintersOwn(page);
+  await visit(page);
+  await openFrom(page, ".lobbyStoreButton", ".storeDialog");
+  const store = page.locator(".storeDialog");
+  await store.locator("#shop-tab-table").click();
+  await expect(store.locator(".decorPicture:not([data-ready])")).toHaveCount(0);
+  await store.locator('.shopCard:has(:is([data-tag="season"], [data-tag="part"]))').click();
+  const panel = store.getByRole("complementary");
+  await expect(panel.locator(".setTry")).toBeVisible();
+  // What the Store shows of it: the lobby, on its card too, and a table.
+  expect([...new Set(asked)].filter((path) => !["seasons/winter/lobby.avif", "seasons/winter/mp-room.avif"].includes(path))).toEqual([]);
+
+  await panel.locator(".setTry").click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "winter");
+  await expect.poll(() => asked).toEqual(expect.arrayContaining(["seasons/winter/cap.avif", "decor/winter/bottom.avif"]));
+  await store.locator("#shop-tab-identity").click();
+  expect(await look(page)).toBeNull();
+  await expect(page.locator('.decor:not([data-look="base"])')).toHaveCount(0);
+});
+
+for (const size of [OWNERS, LAPTOP, SMALL]) {
+  test(`a drift lies in both lower corners of the lobby, and under no word and no button (${size.width}x${size.height})`, async ({ page }) => {
+    await visit(page, { size, owned: SEASON_SETS.winter, worn: { theme: LOOK } });
+    await expect(page.locator(`.decor[data-place="lobby"] > ${SEEN}`)).toHaveCount(2);
+    await expect(page.locator(".lobbySlotsButton")).toBeVisible();
+    const [left, right] = await cornersIn(page, "lobby") as [Box, Box];
+    // As the lobby itself, which is higher than the smallest of these screens.
+    const lobby = (await page.locator(".lobbyShell").boundingBox())!;
+    expect([left.x, left.y + left.height, right.x + right.width, right.y + right.height].map(Math.round)).toEqual([0, lobby.height, lobby.width, lobby.height]);
+    const lines = await linesIn(page, ".lobbyShell");
+    expect(lines.length).toBeGreaterThan(20);
+    expect(await linesOver(page, "lobby", lines)).toEqual([]);
+    for (const button of await page.locator(".lobbyShell button:enabled").filter({ visible: true }).all()) await button.click({ trial: true });
+  });
+
+  // Ukrainian breaks the lines over the list, so the list ends lower than in English.
+  for (const best of [6, 10])
+    test(`no word lies on a drift when ${best} have cleared the Daily Pyramid (${size.width}x${size.height})`, async ({ page }) => {
+      const top = Array.from({ length: best }, (_, index) => ({ place: index + 1, publicKey: keyOf(`p${index}`), username: `Player ${index}`, avatar: "avatar-01", parks: 5 + index, timeMs: 134_000 + index * 11_000 }));
+      const today = { day: "20261225", par: 4, pockets: 2, serverNow: CHRISTMAS, endsAt: CHRISTMAS + 43_200_000, run: null, me: null, top };
+      await visit(page, { size, language: "uk", owned: SEASON_SETS.winter, worn: { theme: LOOK } });
+      await page.route((url) => Number(url.port) === serverPort && url.pathname === "/daily/pyramid", (route) => route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, json: today }));
+      await openFrom(page, ".pyrBranchWheel", ".pyramidLayer");
+      await expect(page.locator(".pyrList li")).toHaveCount(best);
+      // The right one goes when the list comes near it, as the tiles beside it do.
+      await expect(page.locator(`.decor[data-place="pyramidLobby"] > ${SEEN}`)).toHaveCount(best === 6 ? 2 : 1);
+      expect(await linesOver(page, "pyramidLobby", await linesIn(page, ".pyramidLayer"))).toEqual([]);
+    });
+
+  test(`a drift lies in the corner of the Domino Tree's window, and the window scrolls no further for it (${size.width}x${size.height})`, async ({ page }) => {
+    const day = { serverDay: "20261225", secondsUntilReset: 30_000 };
+    await visit(page, { size, owned: SEASON_SETS.winter, worn: { theme: LOOK } });
+    const rewards = { ...day, wheel: { day: day.serverDay, earned: 0, used: 0, next: null, goldenDays: 2, goldenReady: 0 }, tree: { step: 1, playedDays: 90, waiting: [], playedToday: true } };
+    await page.route((url) => Number(url.port) === serverPort && url.pathname === "/daily/rewards", (route) => route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, json: rewards }));
+    await openFrom(page, ".lobbyDailyButton", "#daily-tab-tree");
+    await page.locator("#daily-tab-tree").click();
+    await expect(page.locator(`.decor[data-place="dailyTreeFoot"] > ${SEEN}`)).toHaveCount(1);
+    const scroll = page.locator(".dailyWindow > .dialogScroll");
+    // Not while the window still grows to its size.
+    await page.locator(".dailyWindow").evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
+    const heights = () => scroll.evaluate((element) => [element.scrollHeight, element.clientHeight] as const);
+    const withIt = await heights();
+    await scroll.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+    const [corner] = await cornersIn(page, "dailyTreeFoot") as [Box];
+    const window = (await scroll.boundingBox())!;
+    expect([corner.x - window.x, corner.y + corner.height - window.y - window.height].map(Math.round)).toEqual([0, 0]);
+    // Its place is there without a season too.
+    await page.evaluate(() => document.querySelector('.decor[data-place="dailyTreeFoot"]')!.remove());
+    expect(await heights()).toEqual(withIt);
+  });
+}

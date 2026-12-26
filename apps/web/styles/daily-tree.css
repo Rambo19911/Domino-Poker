@@ -22,6 +22,23 @@
   height: calc(704 * var(--px));
 }
 
+/* What lies in the window's corner is under the pane too: under its last line, 23 px high, and its padding (daily.css). */
+.treePane > .decor[data-place="dailyTreeFoot"] {
+  --to-side: -24px;
+  --to-foot: -37px;
+  inset: auto 0 0;
+  width: auto;
+  margin: 0 var(--to-side) var(--to-foot);
+  height: 170px;
+}
+
+@media (max-height: 740px) and (min-width: 901px) {
+  .treePane > .decor[data-place="dailyTreeFoot"] {
+    --to-side: -22px;
+    --to-foot: -31px;
+  }
+}
+
 /* The acorn and the small trees stand on the pedestal, where there is one, with all that hangs on them. */
 .sceneStage:has(> .decor) {
   --tree-lift: var(--pedestal);

@@ -108,6 +108,8 @@ const behindPortrait = (colour: Colour, strength: number) =>
   ({ region: [460, 270], from: TALL, pieces: [{ kind: "glow", colour, x: 0, y: 0, width: 460, height: 270, opacity: strength, full: strength, anchor: [0.5, 0.5] }] }) as const;
 
 export const PLACES = {
+  // The main lobby has no objects, with a season or without one: only its corners change (`CORNERS`).
+  lobby: { region: [1920, 910], small: [1366, 768], from: TALL, pieces: [] },
   classicList: {
     region: [1505, 699], small: [951, 557], from: WIDE, corners: "tl tr bl br",
     pieces: [
@@ -271,6 +273,8 @@ export const PLACES = {
       { kind: "sparks", x: 368, y: 161, width: 298, height: 275, at: [[8, 123, 8], [288, 73, 10], [248, 249, 6], [58, 269, 6], [152, 9, 9]], opacity: 1, full: 0, anchor: [0.5, 0.5] }
     ]
   },
+  // The foot of the tree's window, from edge to edge: the tree's own decor hangs on its scene. It too has only a corner.
+  dailyTreeFoot: { region: [1058, 170], small: [874, 170], from: WIDE, pieces: [] },
   // Light at the foot of the window. It ends where the cards of the lists begin, for they let it through.
   dailyTasks: {
     region: [1058, 731], small: [974, 647], from: WIDE,
@@ -414,12 +418,66 @@ export const PLACES = {
 
 export type PlaceName = keyof typeof PLACES;
 
+/** A picture that a season puts into a corner of a place. The side on which it is cut lies on the edge it grows from; it ends by itself everywhere else. */
+export interface Corner {
+  /** `bottom` lies in a lower corner, and is drawn for the left one; `top` hangs in an upper corner, and is drawn for the right one. In the other corner each is mirrored. */
+  readonly picture: "bottom" | "top";
+  readonly side: "left" | "right";
+  /** How wide it is in the region `region`. How high, each season's picture says itself. */
+  readonly width: number;
+  /** How far down it hangs, where the head of the screen is over it. */
+  readonly under?: number;
+  /** It goes once there is something in the list in front of it. */
+  readonly yields?: true;
+  /** The narrowest region in which the words in front leave it free. */
+  readonly least?: number;
+}
+
+const drifts = (left: number, right: number): readonly Corner[] => [
+  { picture: "bottom", side: "left", width: left },
+  { picture: "bottom", side: "right", width: right }
+];
+/** Under the goods of a shelf. A shelf that is full has none, as it has no object. */
+const SHELF: readonly Corner[] = [{ picture: "bottom", side: "left", width: 330, yields: true }];
+
+/** What every season puts into the corners of the places, each its own two pictures. Without a season's look there are none. */
+export const CORNERS: Readonly<Partial<Record<PlaceName, readonly Corner[]>>> = {
+  lobby: drifts(360, 230),
+  classicList: [
+    { picture: "bottom", side: "left", width: 470, yields: true },
+    { picture: "top", side: "right", width: 430, yields: true }
+  ],
+  cupPath: [{ picture: "top", side: "right", width: 400, least: 1190 }],
+  bossArena: [...drifts(400, 400), { picture: "top", side: "right", width: 330, under: 72 }],
+  pyramidLobby: [
+    { picture: "bottom", side: "left", width: 420 },
+    { picture: "bottom", side: "right", width: 420, yields: true }
+  ],
+  mpShell: [...drifts(470, 470), { picture: "top", side: "right", width: 296, under: 84 }],
+  waitingRoom: drifts(320, 196),
+  table: drifts(320, 420),
+  dailyTreeFoot: [{ picture: "bottom", side: "left", width: 330 }],
+  "store.slam_fx": SHELF,
+  "store.tile_material": SHELF,
+  "store.sound_pack": SHELF,
+  "store.theme": SHELF,
+  "store.title": SHELF,
+  "store.nameplate": SHELF,
+  "store.victory_fx": SHELF,
+  "store.sticker_pack": SHELF,
+  "store.banner": SHELF,
+  "store.bot_assistant": SHELF
+};
+
 /** The acorn, the sprout and the sapling stand on the pedestal of `treeScene`, higher than the ground by `lift` pixels of the scene. The larger trees have a base of their own. */
 export const PEDESTAL = { steps: [0, 1, 2], lift: 78 } as const;
 
-/** Where a piece lies in a region of the size `size`. It is never larger than drawn, and its distance from its anchor shrinks with it. */
+/** How much smaller all of a place is in a region of the size `size`. Nothing is ever larger than drawn. */
+export const scaleIn = (region: Size, size: Size): number => Math.min(1, size[0] / region[0], size[1] / region[1]);
+
+/** Where a piece lies in a region of the size `size`. Its distance from its anchor shrinks with it. */
 export function boxIn(region: Size, size: Size, { x, y, width, height, anchor }: Box & Pick<Standing, "anchor">): Box {
-  const scale = Math.min(1, size[0] / region[0], size[1] / region[1]);
+  const scale = scaleIn(region, size);
   const along = (side: 0 | 1, at: number): number => anchor[side] * size[side] + (at - anchor[side] * region[side]) * scale;
   return { x: along(0, x), y: along(1, y), width: width * scale, height: height * scale };
 }

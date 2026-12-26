@@ -1,0 +1,84 @@
+/* The look of winter: all that it changes on a screen, and the only place that says it. It is worn by who has the
+   whole winter collection, or tried on in the Store. Everything here begins with `[data-theme="winter"]`, so that
+   no picture of it is asked for before that.
+
+   What a season's stylesheet says (test/season/seasonLook.test.ts holds each to it):
+     the four screens    the picture behind each, wide and upright, and the colours that go with it
+     --frame-line        the metal of corners and dividing lines
+     --decor-deep        the darker light behind the objects
+     --corner-light      the light on what lies in a screen's corners: white is that of day
+     --cap-…             what is left on a window (window-frame.css); every length is times `--cap-scale`
+     --window-line       the thin edge of a window, whose border the cap takes */
+
+/* ---- The four screens: a lake in the mountains, a cabin, a window of ice, a cave of ice. ---- */
+[data-theme="winter"] .lobbyShell,
+[data-theme="winter"] .mpLobby,
+[data-theme="winter"] .gameShell.spRoomBg,
+[data-theme="winter"] .gameShell.mpRoomBg {
+  --scrim: 0;
+  --primary: #8fd0ff; --primary-rgb: 143 208 255;
+  --surface: #16344f; --surface-rgb: 22 52 79;
+  --surface-floating: #1b4265; --surface-floating-rgb: 27 66 101;
+  --felt: #122c45; --felt-rgb: 18 44 69;
+  --wheel-arc-top-rgb: 27 66 101; --wheel-arc-bottom-rgb: 18 44 69;
+  --tile-back: #1b4265; --tile-back-rgb: 27 66 101;
+  --coin: #d6ad47; --coin-rgb: 214 173 71;
+  --decor-deep: #1c5fa8;
+  /* By night: the drifts meet the snow of the four pictures. */
+  --corner-light: #768aa0;
+  /* The layers over the lobby, and the Weekly Cup's own words for its state. */
+  --cup-live: #ff5d73; --cup-live-rgb: 255 93 115;
+  --cup-gold: #d6ad47; --cup-gold-rgb: 214 173 71;
+  --cup-through: #8fd0ff; --cup-through-rgb: 143 208 255;
+  --cup-out: #98a4b0; --cup-out-rgb: 152 164 176;
+  --cup-line: #e6eef5; --cup-line-rgb: 230 238 245;
+  --cup-layer: #08111b; --cup-layer-rgb: 8 17 27;
+}
+
+[data-theme="winter"] .lobbyShell {
+  --bg-lobby: url("/assets/seasons/winter/lobby.avif?v=1");
+}
+
+[data-theme="winter"] .mpLobby {
+  --bg-mp-lobby: url("/assets/seasons/winter/mp-lobby.avif?v=1");
+}
+
+[data-theme="winter"] .gameShell.spRoomBg {
+  --bg-sp-room: url("/assets/seasons/winter/sp-room.avif?v=1");
+}
+
+[data-theme="winter"] .gameShell.mpRoomBg {
+  --bg-mp-room: url("/assets/seasons/winter/mp-room.avif?v=1");
+}
+
+@media (orientation: portrait) {
+  [data-theme="winter"] .lobbyShell {
+    --bg-lobby: url("/assets/seasons/winter/lobby-phone.avif?v=1");
+  }
+
+  [data-theme="winter"] .mpLobby {
+    --bg-mp-lobby: url("/assets/seasons/winter/mp-lobby-phone.avif?v=1");
+  }
+
+  [data-theme="winter"] .gameShell.spRoomBg {
+    --bg-sp-room: url("/assets/seasons/winter/sp-room-phone.avif?v=1");
+  }
+
+  [data-theme="winter"] .gameShell.mpRoomBg {
+    --bg-mp-room: url("/assets/seasons/winter/mp-room-phone.avif?v=1");
+  }
+}
+
+/* ---- On every window: a drift of snow with icicles. ---- */
+[data-theme="winter"],
+[data-theme="winter"] .glass {
+  --frame-line: #cfe3f5;
+  --window-line: rgb(255 255 255 / 0.15);
+  --cap-image: url("/assets/seasons/winter/cap.avif?v=1");
+  --cap-slice: 209 353 0 600;
+  --cap-width: calc(104px * var(--cap-scale)) calc(176px * var(--cap-scale)) 0 calc(300px * var(--cap-scale));
+  --cap-top: calc(56px * var(--cap-scale));
+  --cap-bottom: 0px;
+  --cap-side: calc(12px * var(--cap-scale));
+  --cap-outset: var(--cap-top) var(--cap-side) 0 var(--cap-side);
+}

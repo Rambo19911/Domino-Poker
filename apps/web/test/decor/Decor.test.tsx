@@ -6,8 +6,9 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Decor } from "../../components/decor/Decor";
-import { PLACES, type PlaceName, type Size } from "../../lib/decor/places";
+import { CORNERS, PLACES, type PlaceName, type Size } from "../../lib/decor/places";
 import { still } from "../../lib/still";
+import { applyTheme, THEME_IDS } from "../../lib/theme";
 
 /** The window: which media queries it answers, and who listens. */
 const page = { hasRoom: true, listeners: new Set<() => void>() };
@@ -44,6 +45,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
   delete window.__atmosphere;
+  applyTheme("default");
 });
 
 /** The decor of a place in the region it was drawn for. */
@@ -124,7 +126,7 @@ describe("where its pieces are", () => {
     expect([root()!.style.bottom, root()!.style.paddingBottom].map(parseFloat)).toEqual([0, 0]);
   });
 
-  it.each(Object.keys(PLACES) as PlaceName[])("%s draws all of its pieces", (place) => {
+  it.each((Object.keys(PLACES) as PlaceName[]).filter((place) => PLACES[place].pieces.length > 0))("%s draws all of its pieces", (place) => {
     decor(place);
     const drawn = [...document.querySelectorAll<HTMLElement>(".decorPiece")];
     expect(drawn.map(({ dataset }) => dataset.kind)).toEqual(PLACES[place].pieces.map(({ kind }) => kind));
@@ -132,8 +134,8 @@ describe("where its pieces are", () => {
   });
 
   it("can not be asked for in a place that there is not", () => {
-    // @ts-expect-error the main lobby has no decor
-    const wrong = () => <Decor place="lobby" full={false} />;
+    // @ts-expect-error the slots have no decor
+    const wrong = () => <Decor place="slots" full={false} />;
     // @ts-expect-error whether the list has something in it must be said
     const silent = () => <Decor place="classicList" />;
     expect([wrong, silent]).toHaveLength(2);
@@ -190,6 +192,105 @@ describe("its pictures", () => {
     // Begun some time ago, each at another moment.
     expect(floats.map(([, , wait]) => Math.round(wait! * 10) / 10 + 0)).toEqual([0, -2.9, -5.8, -8.7, -11.6]);
     expect(pieces("glow").map(({ style }) => parseFloat(style.getPropertyValue("--decor-wait")).toFixed(1))).toEqual(["-4.6", "-6.9"]);
+  });
+});
+
+/** Puts a theme on while the page is open, as the Store does when a look is tried on. */
+const putOn = (theme: (typeof THEME_IDS)[number]) => act(async () => applyTheme(theme));
+const sources = () => [...document.querySelectorAll<HTMLImageElement>(".decor img")].map((picture) => picture.getAttribute("src")!);
+const corners = () => [...document.querySelectorAll<HTMLElement>(".decorCorner")];
+const pictureIn = (corner: HTMLElement) => corner.querySelector("img")!;
+
+describe("in the look of a season", () => {
+  it("draws the season's own pictures as they are, without a lacquer over them", async () => {
+    applyTheme("winter");
+    decor("classicList");
+    expect(sources()).toContain("/assets/decor/winter/table.avif");
+    expect(sources().filter((src) => !src.startsWith("/assets/decor/winter/"))).toEqual([]);
+    expect(document.querySelector(".decorLacquer")).toBeNull();
+    expect(document.querySelector<HTMLElement>(".decorWave")!.style.maskImage).toContain("/assets/decor/winter/table.avif");
+    const table = document.querySelector('img[src="/assets/decor/winter/table.avif"]')!;
+    expect(table.closest("[data-ready]")).toBeNull();
+    fireEvent.load(table);
+    expect(table.closest("[data-ready]")).not.toBeNull();
+  });
+
+  it("changes with the look while the page is open, and asks for a season's pictures no sooner", async () => {
+    decor("classicList");
+    expect(sources().filter((src) => !src.startsWith("/assets/decor/base/"))).toEqual([]);
+    const allCome = () => {
+      document.querySelectorAll(".decorPicture img").forEach((picture) => fireEvent.load(picture));
+      return document.querySelector("[data-ready]") !== null;
+    };
+    expect(allCome()).toBe(true);
+    await putOn("winter");
+    resize(1505, 699);
+    // Its pictures come in as the first ones did: not before they are there, and then they do.
+    expect(document.querySelector("[data-ready]")).toBeNull();
+    expect(allCome()).toBe(true);
+    expect(sources().filter((src) => !src.startsWith("/assets/decor/winter/"))).toEqual([]);
+    await putOn("twilight");
+    resize(1505, 699);
+    expect(sources().filter((src) => !src.startsWith("/assets/decor/base/"))).toEqual([]);
+    expect(corners()).toEqual([]);
+  });
+
+  it("puts a drift into the lower corner and a branch into the upper one, and both go when the list fills", () => {
+    applyTheme("winter");
+    const { rerender } = decor("classicList");
+    expect(corners().map((corner) => [pictureIn(corner).getAttribute("src"), corner.style.width, corner.style.bottom, corner.style.left, corner.style.top, corner.style.right].join(" "))).toEqual([
+      "/assets/decor/winter/bottom.avif 470px 0px 0px  ",
+      "/assets/decor/winter/top.avif 430px   0px 0px"
+    ]);
+    // Its own outline, for the season's light on it: asked for in the same way, so the file comes once for both.
+    for (const corner of corners()) {
+      expect(corner.style.getPropertyValue("--picture")).toBe(`url("${pictureIn(corner).getAttribute("src")}")`);
+      expect(pictureIn(corner).crossOrigin).toBe("anonymous");
+    }
+    // Each comes in once it is there.
+    expect(corners().map(({ style }) => style.opacity)).toEqual(["0", "0"]);
+    corners().forEach((corner) => fireEvent.load(pictureIn(corner)));
+    expect(corners().map(({ style }) => style.opacity)).toEqual(["1", "1"]);
+    rerender(<Decor place="classicList" full />);
+    expect(corners().map(({ style }) => style.opacity)).toEqual(["0", "0"]);
+  });
+
+  it("the picture is mirrored in the corner it is not drawn for, hangs under a screen's head, and is smaller in a smaller region", () => {
+    applyTheme("winter");
+    decor("mpShell");
+    expect(corners().map(({ dataset, style }) => [dataset.flip, style.width, style.top])).toEqual([[undefined, "470px", ""], ["true", "470px", ""], [undefined, "296px", "84px"]]);
+    resize(1919, 453.5);
+    expect(corners().map(({ style }) => [style.width, style.top])).toEqual([["235px", ""], ["235px", ""], ["148px", "42px"]]);
+  });
+
+  it("a branch that the words in front leave free only in a wide region is not there in a narrower one", () => {
+    applyTheme("winter");
+    decor("cupPath");
+    expect(corners()).toHaveLength(1);
+    resize(650, 575);
+    expect(corners()).toEqual([]);
+  });
+
+  it("the main lobby has the season in its corners and nothing else, and without a season nothing at all", async () => {
+    for (const theme of THEME_IDS) {
+      applyTheme(theme);
+      render(<Decor place="lobby" full={false} />);
+      const isSeason = ["winter", "spring", "summer", "autumn"].includes(theme);
+      expect(root() !== null, theme).toBe(isSeason);
+      if (isSeason) {
+        resize(1920, 910);
+        expect(sources(), theme).toEqual([`/assets/decor/${theme}/bottom.avif`, `/assets/decor/${theme}/bottom.avif`]);
+        expect(root()!.childElementCount).toBe(2);
+      }
+      cleanup();
+    }
+  });
+
+  it.each(Object.keys(CORNERS) as PlaceName[])("%s has as many corners as it was given", (place) => {
+    applyTheme("winter");
+    decor(place);
+    expect(corners()).toHaveLength(CORNERS[place]!.length);
+    expect(document.querySelectorAll(".decorPiece")).toHaveLength(PLACES[place].pieces.length);
   });
 });
 

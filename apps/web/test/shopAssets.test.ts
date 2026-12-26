@@ -310,7 +310,7 @@ describe("shop art", () => {
     expect((["winter", "spring", "summer", "autumn"] as const).filter((season) => !isPublicFile(clubScenePath(season)))).toEqual([]);
   });
 
-  it.each(["winter", "spring", "summer", "autumn"])("shows the look of %s with its own still pictures, and no layer over them yet", (season) => {
+  it.each(["winter", "spring", "summer", "autumn"])("shows the look of %s with its own still pictures, and no layer over them", (season) => {
     expect(themeArt(`reward.theme.${season}`)).toEqual({
       lobby: { src: `/assets/seasons/${season}/lobby.avif?v=1`, scrim: 0 },
       table: { src: `/assets/seasons/${season}/mp-room.avif?v=1`, scrim: 0 }

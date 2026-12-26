@@ -131,9 +131,9 @@
   container-type: size;
 }
 
-/* The decor round the columns is seen beside them and under them, never through them. Over them stand
-   the header and the row of buttons, 48 and 44 px high with 18 px under each. */
-.mpLobby > .decor {
+/* The decor round the columns, and what falls in a season, is seen beside them and under them, never through
+   them. Over them stand the header and the row of buttons, 48 and 44 px high with 18 px under each. */
+.mpLobby > :is(.decor, .atmosphere) {
   --left: calc(50% - 660px);
   --right: calc(50% + 660px);
   --end: calc(var(--corner-inset) + 128px + var(--mp-column));

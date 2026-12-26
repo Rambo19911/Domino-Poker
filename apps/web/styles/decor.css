@@ -46,11 +46,16 @@
 }
 
 .decorPiece[data-colour="deep"] {
-  color: color-mix(in srgb, var(--primary) 45%, black);
+  color: var(--decor-deep, color-mix(in srgb, var(--primary) 45%, black));
 }
 
 .decorPiece[data-colour="gold"] {
   color: var(--coin);
+}
+
+/* Rays are drawn lines, of the metal of a screen's other lines. */
+.decorPiece[data-kind="rays"][data-colour="gold"] {
+  color: var(--frame-line, var(--coin));
 }
 
 .decorPiece[data-colour="danger"] {
@@ -63,6 +68,15 @@
 
 .decorPiece[data-colour="pale"] {
   color: var(--decor-pale);
+}
+
+/* With a season both sides of the arena stand in its light; the light behind a boss stays that boss's own. */
+.decor:not([data-look="base"])[data-place="bossArena"] > [data-colour="danger"] {
+  color: var(--primary);
+}
+
+.decor:not([data-look="base"])[data-place="bossArena"] > [data-colour="danger"][data-kind="glow"] {
+  color: var(--decor-deep);
 }
 
 /* ── Light and lines ─────────────────────────────────────────────────────── */
@@ -161,6 +175,36 @@
 /* They are painted in the turquoise of the standard look's lobby and single-player table: nothing to change there. */
 :root:not([data-theme]) :is(.lobbyShell, .spRoomBg) .decorLacquer:not([data-tint]) {
   display: none;
+}
+
+/* What a season puts into a corner. It never moves. */
+.decorCorner {
+  position: absolute;
+  transition: opacity var(--decor-fade);
+}
+
+.decorCorner > img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.decorCorner[data-flip] {
+  transform: scaleX(-1);
+}
+
+/* These four stand on a scene, not in a window. The picture is lit as by day and the scenes are not: over it lies the
+   light that the season's stylesheet gives. Multiplied, so that green stays green and only gets darker. */
+.decor:is([data-place="lobby"], [data-place="mpShell"], [data-place="waitingRoom"], [data-place="table"]) > .decorCorner {
+  mask: var(--picture) 0 0 / 100% 100%;
+}
+
+.decor:is([data-place="lobby"], [data-place="mpShell"], [data-place="waitingRoom"], [data-place="table"]) > .decorCorner::after {
+  position: absolute;
+  inset: 0;
+  background: var(--corner-light, white);
+  mix-blend-mode: multiply;
+  content: "";
 }
 
 /* A light that goes over an object, and only over what is seen of it. */
