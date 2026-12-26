@@ -19,8 +19,11 @@ import { withDatabases } from "./test-database.mjs";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const output = join(root, ".cache", "test-all");
 
-/** Tests that cannot run on this computer, and where they do run. */
-const NOT_HERE = process.platform === "win32" ? { "the current link is flipped, also over a leftover of a killed flip": "needs Linux: npm run update:vps -- full" } : {};
+/** Tests that no run here executes, by a part of their name, and where they do run. */
+const NOT_HERE = {
+  "reviewQuality.test.ts": "takes hours, after a change of the review's search: node scripts/review-quality.mjs",
+  ...(process.platform === "win32" ? { "the current link is flipped, also over a leftover of a killed flip": "needs Linux: npm run update:vps -- full" } : {})
+};
 
 /** name -> did any run execute it */
 const executed = new Map();
@@ -108,7 +111,7 @@ await step("build", `npm run build ${built.map((path) => `--workspace ${path}`).
 if (failed.length === 0) await withDatabases(["domino_test", "domino_e2e"], everything);
 
 const never = neverExecuted();
-const reasonFor = (test) => Object.entries(NOT_HERE).find(([title]) => test.endsWith(title))?.[1];
+const reasonFor = (test) => Object.entries(NOT_HERE).find(([part]) => test.includes(part))?.[1];
 for (const test of never) console.log(`never executed: ${test}${reasonFor(test) ? ` (${reasonFor(test)})` : ""}`);
 const unexplained = never.filter((test) => reasonFor(test) === undefined);
 console.log(`${executed.size - never.length} tests executed, ${never.length} not. Failed steps: ${failed.join(", ") || "none"}.`);

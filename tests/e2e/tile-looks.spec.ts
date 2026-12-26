@@ -17,9 +17,9 @@ import { serverPort } from "./ports";
 // engraved on a tile; and at the tables themselves, how an engraved tile is drawn at the size
 // it has on the screen, and that a relic lights up once, when it is played.
 //
-// TILE_SHOTS_DIR names a folder to also write the page's pictures to.
+// TILE_NUMBERS=1 also prints what was measured.
 
-const shots = process.env.TILE_SHOTS_DIR;
+const isTold = process.env.TILE_NUMBERS !== undefined;
 
 const MATERIALS = ["Walnut", "Obsidian", "Jade", "Marble", "Crystal", "Forged Gold"] as const;
 const THEMES = ["default", "twilight", "rain", "pop-out", "confetti", "bubbles", "luminous"] as const;
@@ -134,7 +134,7 @@ for (const look of MATERIALS) {
     await open(page);
     const measured = await measure(page, `[data-look="${look}"]`);
     expect(measured).toHaveLength(12);
-    if (shots !== undefined) for (const { name, contrast, pip, edge, face } of measured) console.log(name, contrast.toFixed(2), ...[pip, edge, face].map((lab) => lab.map(Math.round).join("/")));
+    if (isTold) for (const { name, contrast, pip, edge, face } of measured) console.log(name, contrast.toFixed(2), ...[pip, edge, face].map((lab) => lab.map(Math.round).join("/")));
     for (const { name, contrast } of measured) expect.soft(contrast, name).toBeGreaterThanOrEqual(leastContrast(name));
     // The same tile open and off, both without the theme's accent.
     for (const size of ["computer", "phone"]) {
@@ -148,7 +148,7 @@ for (const look of MATERIALS) {
     await open(page, "default", "sp", "classic");
     const measured = await measure(page, `[data-look="${look}"]`, ".classicTile");
     expect(measured).toHaveLength(2 * 4 + 4 * 3);
-    if (shots !== undefined) for (const { name, contrast } of measured) console.log(name, contrast.toFixed(2));
+    if (isTold) for (const { name, contrast } of measured) console.log(name, contrast.toFixed(2));
     for (const { name, contrast } of measured) expect.soft(contrast, name).toBeGreaterThanOrEqual(leastContrast(name));
   });
 
@@ -175,7 +175,7 @@ for (const look of MATERIALS) {
     expect(measured).toHaveLength(4 * 28);
     for (const state of ["plain", "ace", "off", "wait"]) {
       const worst = Math.min(...measured.filter(({ name }) => name.endsWith(state)).map(({ contrast }) => contrast));
-      if (shots !== undefined) console.log("every", look, state, worst.toFixed(2));
+      if (isTold) console.log("every", look, state, worst.toFixed(2));
       expect.soft(worst, state).toBeGreaterThanOrEqual(leastContrast(state));
     }
   });
@@ -188,7 +188,7 @@ test("a trump is seen to be one on every material, in every theme's room", async
       await open(page, theme, room);
       const trumps = (await measure(page, '[data-look]:not([data-look="Standard"]) [data-size="computer"]')).filter(({ name }) => name.endsWith("computer, trump"));
       expect(trumps).toHaveLength(MATERIALS.length);
-      if (shots !== undefined) console.log("line", theme, room, trumps.map(({ line }) => line.toFixed(1)).join(" "));
+      if (isTold) console.log("line", theme, room, trumps.map(({ line }) => line.toFixed(1)).join(" "));
       for (const { name, line } of trumps) expect.soft(line, `${theme} ${room}: ${name}`).toBeGreaterThanOrEqual(3);
     }
 });
@@ -476,106 +476,5 @@ test.describe("a relic that is played", () => {
       await expect.poll(lights).toEqual([`animationstart ${left}-${right}`, `animationend ${left}-${right}`]);
       expect(await lit(page)).toEqual([]);
     });
-  }
-});
-
-test.describe("pictures of the tables", () => {
-  test.use({ javaScriptEnabled: true, contextOptions: { reducedMotion: "reduce" } });
-
-  for (const [width, height, language] of [[1920, 1080, "lv"], [1366, 768, "en"], [390, 844, "lv"]] as const) {
-    const size = { width, height };
-    const shoot = async (page: Page, name: string) => {
-      for (const theme of ["default", "rain"]) {
-        await page.evaluate((id) => {
-          document.documentElement.dataset.theme = id;
-          document.querySelector("nextjs-portal")?.remove();
-          return Promise.all([...document.images].map((image) => image.decode().catch(() => undefined)));
-        }, theme);
-        await page.waitForTimeout(700);
-        await page.screenshot({ path: `${shots}/${name}-${width}-${language}-${theme}.png` });
-      }
-    };
-    const prepare = async (page: Page) => {
-      test.skip(shots === undefined, "TILE_SHOTS_DIR names no folder");
-      test.setTimeout(90_000);
-      await page.addInitScript((locale) => localStorage.setItem("domino-poker-locale", locale), language);
-    };
-
-    test(`Domino Poker with others (${width}px)`, async ({ page }) => {
-      await prepare(page);
-      for (const played of [3, 4]) {
-        await page.goto("about:blank");
-        await openPoker(page, size, played);
-        await shoot(page, played === 3 ? "poker-turn" : "poker-wait");
-      }
-    });
-
-    // Everyone has the whole vault in relic, and what it gives.
-    test(`Domino Poker with sparkling trumps (${width}px)`, async ({ page }) => {
-      await prepare(page);
-      const master = { vault: RELIC, back: "reward.back.master-vault", title: "reward.title.lord-of-doubles" };
-      const send = await openPoker(page, size, 3, [{ ...master, material: "mat.walnut" }, master, { ...master, material: "mat.marble" }, { ...master, material: "mat.gold" }]);
-      for (const [name, turn, seq] of [["turn", 0, 2], ["wait", 2, 3]] as const) {
-        const table = pokerAt(3, seq) as { readonly snapshot: object };
-        const played = ([[1, 2], [1, 1], [4, 1]] as const).slice(0, turn === 0 ? 3 : 1);
-        const currentTrick = played.map((tile, at) => ({ playerIndex: at + 1, tile: tileOf(tile), ...(at === 0 ? { declaredNumber: 1 } : {}) }));
-        const hand = ([[1, 6], [6, 5], [0, 0], [6, 6], [5, 1], [3, 1], [3, 0]] as const).map(tileOf);
-        send({ ...table, snapshot: { ...table.snapshot, requiredNumber: 1, isTrumpLead: true, leadTile: tileOf([1, 2]), currentPlayerIndex: turn, currentTrick, hand } });
-        await expect(page.locator(TRICK_TILES)).toHaveCount(played.length);
-        await shoot(page, `sparkle-${name}`);
-      }
-    });
-
-    test(`Classic Domino (${width}px)`, async ({ page }) => {
-      test.skip(!CLASSIC_RUN, CLASSIC_RUN_NOTE);
-      await prepare(page);
-      for (const count of [6, 28]) {
-        await page.goto("about:blank");
-        await openClassic(page, size, count);
-        await shoot(page, `classic-${count}`);
-      }
-    });
-
-    // The bots have no engravings: here only the player's own tiles do.
-    test(`Domino Poker against bots (${width}px)`, async ({ page }) => {
-      await prepare(page);
-      const answers: Readonly<Record<string, unknown>> = {
-        "/auth/me": { user: { id: "table-e2e", publicKey: "x", username: "Marta", avatar: "avatar-01" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 500, language },
-        "/store/owned": { owned: ["mat.walnut"] },
-        "/store/loadout": { loadout: { material: "mat.walnut" }, public: { vault: MIXED, material: "mat.walnut" }, saved: true }
-      };
-      await page.setViewportSize(size);
-      await page.addInitScript(() => localStorage.setItem("domino-poker-auth-token", "table-e2e-token"));
-      await page.route((url) => Number(url.port) === serverPort, (route) => {
-        const answer = answers[new URL(route.request().url()).pathname];
-        return route.fulfill({ status: answer === undefined ? 404 : 200, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify(answer ?? {}) });
-      });
-      await page.goto("/");
-      await expect(page.locator(".lobbyProfile")).toContainText("Marta");
-      await page.locator(".playButton:not(.multiplayerButton):visible, .compactPlayButton:visible").first().click();
-      const question = page.locator(".bidDialog .bidButton:enabled").first();
-      await expect(async () => {
-        if ((await question.count()) > 0) await question.click({ timeout: 300 }).catch(() => undefined);
-        await expect(page.locator(".humanTileButton.valid, .mpmHandTile.valid").first()).toBeVisible({ timeout: 200 });
-      }).toPass({ timeout: 60_000 });
-      await shoot(page, "bots");
-    });
-  }
-});
-
-test("pictures of the page", async ({ browser }) => {
-  test.skip(shots === undefined, "TILE_SHOTS_DIR names no folder");
-  test.setTimeout(240_000);
-  for (const [width, height] of [[1920, 1080], [1366, 768], [390, 844]] as const) {
-    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: width === 390 ? 3 : 1, reducedMotion: "reduce", javaScriptEnabled: false });
-    for (const theme of width === 1366 ? ["default"] : THEMES)
-      for (const room of ROOMS)
-        for (const game of ["poker", "classic"]) {
-          for (const show of ["looks", "engravings"]) {
-            await open(page, theme, room, game, show);
-            await page.screenshot({ path: `${shots}/${width}-${theme}-${room}-${game}-${show}.png`, fullPage: true });
-          }
-        }
-    await page.close();
   }
 });

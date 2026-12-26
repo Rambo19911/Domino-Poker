@@ -1,4 +1,4 @@
-import { GIFT_PRICES, type GiftId } from "@domino-poker/shared";
+import type { GiftId } from "@domino-poker/shared";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./strong-computer";
 
@@ -155,74 +155,5 @@ test("a gift flies from who gave it; who asked for less motion only finds it the
     expect(await flew).toBe(reducedMotion === "no-preference");
     await expect(page.locator(".giftFlight")).toHaveCount(0);
     await context.close();
-  }
-});
-
-test("pictures of the question, of the players' windows, of all the gifts at a table, and of one on its way", async ({ browser }) => {
-  test.skip(shots === undefined, "only for GIFT_SHOTS_DIR");
-  test.setTimeout(120_000);
-  const ids = Object.keys(GIFT_PRICES) as GiftId[];
-  const inBrowser = async (size: Size, language: string, reducedMotion: "reduce" | "no-preference", take: (page: Page) => Promise<void>): Promise<void> => {
-    const context = await browser.newContext({ viewport: size, reducedMotion });
-    const page = await context.newPage();
-    await speak(page, language);
-    await take(page);
-    await context.close();
-  };
-  for (const size of SIZES) {
-    for (const language of ["en", "lv"]) {
-      await inBrowser(size, language, "reduce", async (page) => {
-        await openDomino(page);
-        // Rich enough to be asked: the window reads the balance again as it opens.
-        const me = { user: { id: "e2e", publicKey: "x", username: "Marta", avatar: "avatar-01" }, stats: null, rankBadge: null, balance: 174_978 };
-        await page.route((url) => url.pathname === "/auth/me", (route) => route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, json: me }));
-        await openGifts(page);
-        await pick(page, "gift.champagne");
-        await shoot(page, `picked-${language}`, size);
-        await send(page).click();
-        await shoot(page, `confirm-${language}`, size);
-        await page.keyboard.press("Escape");
-        await page.locator('.openPlayer[aria-label*="Cids"]').filter({ visible: true }).first().click();
-        await shoot(page, `card-${language}`, size);
-      });
-      await inBrowser(size, language, "reduce", async (page) => {
-        // To the left a bot, and a guest across the table.
-        await page.addInitScript(() => localStorage.setItem("domino-poker-auth-token", "e2e"));
-        await openRoomTable(page, { done: 0, trick: [[6, 4]], first: 1, hand: [[6, 5]], turn: 2 }, [], {}, [{}, { isAI: true }, { avatar: undefined }, {}]);
-        for (const [nth, name] of ["bot", "guest"].entries()) {
-          await page.locator(".openPlayer").filter({ visible: true }).nth(nth).click();
-          await shoot(page, `${name}-${language}`, size);
-          await page.keyboard.press("Escape");
-          await expect(page.getByRole("dialog")).toHaveCount(0);
-        }
-      });
-    }
-  }
-  for (const size of [SIZES[0]!, SIZES[3]!]) {
-    await inBrowser(size, "en", "reduce", async (page) => {
-      for (let from = 0; from < 16; from += 4) {
-        await openDomino(page, Object.fromEntries(ids.slice(from, from + 4).map((giftId, seat) => [seat, { giftId, count: 1 }])));
-        await shoot(page, `sixteen-${from}`, size);
-      }
-    });
-    await inBrowser(size, "en", "no-preference", async (page) => {
-      const table = await openDomino(page);
-      // The gift stays on its way for as long as it takes to look at it.
-      await page.evaluate(() => {
-        const plain = window.setTimeout.bind(window);
-        window.setTimeout = ((run: () => void, ms?: number) => plain(run, ms === 1_000 ? 20_000 : ms)) as typeof window.setTimeout;
-      });
-      table.give(1, 3, "gift.champagne");
-      await page.locator(".giftFlight").waitFor();
-      for (const at of [80, 300, 450, 650, 820]) {
-        await page.evaluate((time) => {
-          for (const each of document.querySelector(".giftFlight")!.getAnimations({ subtree: true })) {
-            each.pause();
-            each.currentTime = time;
-          }
-        }, at);
-        await page.screenshot({ path: `${shots}/flight-${at}-${size.width}.png` });
-      }
-    });
   }
 });

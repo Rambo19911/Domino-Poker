@@ -183,18 +183,3 @@ test("each sticker moves in its own way, stands still for who asked for less mot
     await context.close();
   }
 });
-
-test("pictures of all the stickers at a table", async ({ page }) => {
-  test.skip(shots === undefined, "only for REACTION_SHOTS_DIR");
-  test.setTimeout(60_000);
-  for (const size of [SIZES[0]!, SIZES[3]!]) {
-    await page.setViewportSize(size);
-    if (size === SIZES[0]) await holdBubbles(page);
-    const table = await openDomino(page);
-    for (const [pack, stickers] of Object.entries(STICKER_PACKS)) {
-      for (const [seat, id] of stickers.entries()) table.react(seat, id);
-      await expect(bubbles(page)).toHaveCount(4);
-      await shoot(page, `sixteen-${pack}`, size);
-    }
-  }
-});
