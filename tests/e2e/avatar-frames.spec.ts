@@ -558,6 +558,8 @@ for (const size of SIZES) {
 
       test("with a frame: the lobby's avatar keeps its place, and the leaderboard has rings", async ({ page }) => {
         await openLobby(page, size, language, { frame: "frame.royal-velvet" }, { ...boards(RINGED), "/auth/me": accountOf(language, "rank_1") });
+        // What the player wears comes in an answer of its own, after the name.
+        await expect(page.locator(".lobbyProfileAvatarWrap .frameImg")).toBeAttached();
         const avatar = await page.locator(".lobbyProfileAvatarWrap").evaluate((wrap) => {
           const at = (selector: string) => wrap.querySelector(selector)!.getBoundingClientRect();
           const middle = (box: DOMRect) => box.left + box.width / 2;
