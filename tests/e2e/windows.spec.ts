@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { dayDeal } from "@domino-poker/core/pyramid";
-import { PYRAMID_CLEAR_COINS, pyramidDealText, type cup, type DailyRewards, type PyramidDay, type PyramidFinished, type TreeView, type update, type WheelView } from "@domino-poker/shared";
+import { PYRAMID_CLEAR_COINS, pyramidDealText, SEASON_LOOKS, type cup, type DailyRewards, type PyramidDay, type PyramidFinished, type TreeView, type update, type WheelView } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 
 import { DEFAULT_GLASS_SETTINGS, GLASS_CHANGE_EVENT, GLASS_PRESET_IDS, GLASS_SETTINGS_KEY, glassCss, withPreset, type GlassPresetId, type GlassSettings } from "../../apps/web/lib/glass/settings";
@@ -49,6 +49,8 @@ const TILES = `url("data:image/svg+xml,${encodeURIComponent(
 )}")`;
 
 const EVERY_THEME = ["", ...THEME_SLUGS];
+/** What a season leaves on a window hangs down behind its title, whatever its glass: each window is read once with it. */
+const IN_SEASON = SEASON_LOOKS.map((look) => [look, "off"] as const);
 
 type Glass = GlassPresetId | "off";
 
@@ -68,6 +70,17 @@ async function setGlass(page: Page, glass: Glass, own: Partial<GlassSettings> = 
   );
   // The lens is made a task later, and drawn in the frame after it.
   await page.waitForTimeout(80);
+}
+
+/** Draws the page in a theme, and gives the browser time to paint what a season leaves on a window: it does that a few frames after the window itself. */
+async function wearLook(page: Page, theme: string): Promise<void> {
+  const isCapped = await page.evaluate(async (id) => {
+    document.documentElement.dataset.theme = id;
+    const cap = /url\("(.+)"\)/u.exec(getComputedStyle(document.documentElement).getPropertyValue("--cap-image"))?.[1];
+    if (cap !== undefined) await Object.assign(new Image(), { src: cap }).decode();
+    return cap !== undefined;
+  }, theme);
+  if (isCapped) await page.waitForTimeout(300);
 }
 
 /** Lays the white tiles right behind the window, under the shade a dialog has over the page. */
@@ -188,8 +201,8 @@ function lookAt(page: Page, size: Size, language: string): Look {
     });
     expect((await window.boundingBox())!.y, `${name}: its top is on the screen`).toBeGreaterThanOrEqual(0);
     const inWindow = await window.evaluate((element) => element.parentElement!.closest(".glass") !== null && element.closest("dialog") === null);
-    for (const [theme, glass] of themes.flatMap((theme) => (["off", ...GLASS_PRESET_IDS] as const).map((glass) => [theme, glass] as const))) {
-      await page.evaluate((id) => (document.documentElement.dataset.theme = id), theme);
+    for (const [theme, glass] of [...themes.flatMap((theme) => (["off", ...GLASS_PRESET_IDS] as const).map((glass) => [theme, glass] as const)), ...IN_SEASON]) {
+      await wearLook(page, theme);
       await setGlass(page, glass);
       const surface = await window.evaluate((element) => {
         const { backdropFilter, backgroundColor } = getComputedStyle(element);

@@ -8,6 +8,7 @@ import { LAPTOP, type Line, linesIn, OWNERS, openFrom, PHONE, playServer, SMALL,
 import { serverPort } from "./ports";
 import { readings } from "./readable";
 import { test } from "./strong-computer";
+import { mockUpdate, openAt } from "./update-mocks";
 
 // Winter's look as its players see it: from the first picture on, in every corner, and only for who wears it or tries
 // it on. Everybody else sees a little of its snow in the lobby.
@@ -154,8 +155,8 @@ test("the pictures of winter come when it is tried on, not before, and it goes a
   await store.locator('.shopCard:has(:is([data-tag="season"], [data-tag="part"]))').click();
   const panel = store.getByRole("complementary");
   await expect(panel.locator(".setTry")).toBeVisible();
-  // What the Store shows of it: the lobby, on its card too, and a table.
-  expect([...new Set(asked)].filter((path) => !["seasons/winter/lobby.avif", "seasons/winter/mp-room.avif"].includes(path))).toEqual([]);
+  // What the Store shows of it: two views of the game, the first on its card too.
+  expect([...new Set(asked)].filter((path) => !["seasons/winter/look-cup.avif", "seasons/winter/look-table.avif"].includes(path))).toEqual([]);
 
   await panel.locator(".setTry").click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "winter");
@@ -228,4 +229,18 @@ for (const size of [OWNERS, LAPTOP, SMALL])
     const title = await readings(page, page.locator("#daily-title, #daily-title *"));
     expect(title).toHaveLength(2);
     for (const { words, contrast } of title) expect(contrast, words).toBeGreaterThanOrEqual(4.5);
+  });
+
+// Its words lie on the scene itself: on the cabin's roof, and the button that deletes it on the pine and its lantern.
+for (const size of [LAPTOP, SMALL])
+  test(`the words of a room that waits are read over winter's cabin and pine (${size.width}x${size.height})`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.addInitScript(() => localStorage.setItem("domino-poker-locale", "lv"));
+    await mockUpdate(page, { place: "mp-room", signedIn: true, language: "lv" });
+    await openAt(page, "mp-room");
+    await page.evaluate(() => (document.documentElement.dataset.theme = "winter"));
+    await page.waitForLoadState("networkidle");
+    const words = await readings(page, page.locator(".mpWaitingTop *, .mpWaitingActions .uiButton"));
+    expect(words.length).toBeGreaterThan(8);
+    expect(words.filter(({ contrast }) => contrast < 4.5)).toEqual([]);
   });

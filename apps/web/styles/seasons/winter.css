@@ -91,12 +91,26 @@
   --cap-outset: var(--cap-top) var(--cap-side) 0 var(--cap-side);
 }
 
-/* The icicles end behind the icon of the daily window's title: the window's own dark keeps them apart. */
-[data-theme="winter"] .dailyWindow h2 svg {
-  filter: drop-shadow(0 0 1px var(--window)) drop-shadow(0 0 3px var(--window)) drop-shadow(0 0 5px var(--window));
+/* The icicles end behind a window's title: the window's own dark keeps its words and its icon apart from them. */
+[data-theme="winter"] .glass h2 {
+  text-shadow: 0 0 2px var(--window), 0 0 4px var(--window), 0 0 7px var(--window), 0 0 7px var(--window);
+}
+
+[data-theme="winter"] .glass h2 svg {
+  filter: drop-shadow(0 0 1px var(--window)) drop-shadow(0 0 2px var(--window)) drop-shadow(0 0 4px var(--window)) drop-shadow(0 0 4px var(--window));
 }
 
 /* A room in play steps back, but the light of the cabin's windows is behind it: a little less far than without winter. */
 [data-theme="winter"] .mpRoomRow.isLocked {
   opacity: 0.72;
+}
+
+/* A room that waits has its words on the scene itself: on the edge of the roof, and on the pine with its lantern. */
+[data-theme="winter"] .mpWaitingMeta .mpChip {
+  background: rgb(var(--overlay-rgb) / 0.8);
+}
+
+[data-theme="winter"] .mpWaitingActions .uiButton[data-variant="danger"] {
+  background: color-mix(in srgb, var(--danger) 18%, var(--overlay));
+  color: var(--danger-text-coral);
 }
