@@ -12,7 +12,7 @@ import type { AudioSettings } from "../../lib/useAudioSettings";
  * likmi un kuras bilances publikācijas sasniedz lobiju.
  *
  * `SlotsGameLoader` ir aizstāts ar mock, kas tikai pieraksta saņemtos props; reālais
- * ielādētājs velk PixiJS un 4,5 MiB grafiku, kas jsdom/happy-dom vidē nav ne iespējams,
+ * ielādētājs velk PixiJS un visu spēles grafiku, kas jsdom/happy-dom vidē nav ne iespējams,
  * ne jēdzīgs.
  */
 

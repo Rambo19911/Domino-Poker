@@ -2,7 +2,6 @@ import {
   Assets,
   ColorMatrixFilter,
   Container,
-  Graphics,
   Rectangle,
   Sprite,
   Text,
@@ -11,7 +10,7 @@ import {
 } from 'pixi.js';
 import { totalBetOf, type GameState } from '../app/gameState';
 import { getAssetDefinition, type AssetId, type Rect } from '../config/assetManifest';
-import { COLORS, FONTS, HUD_HIT_AREAS, HUD_TEXTS, LINES_PANEL_BOUNDS } from '../config/layout';
+import { COLORS, HUD_HIT_AREAS, HUD_TEXTS } from '../config/layout';
 import { SLOT_MATH_CONFIG } from '@domino-poker/core/slots';
 import { BET_CHANGE_FADE_MS, BET_DEDUCTION_TRANSITION_MS, countUpDurationMs } from './winTimeline';
 import { createValueText, formatCoins, setValueText, startFadeIn } from './valueText';
@@ -150,17 +149,9 @@ export interface HudHandlers {
   readonly onAutoStop: () => void;
 }
 
-const AUTO_VISUAL: ButtonVisual = {
-  bounds: { x: 1014, y: 962, width: 188, height: 118 },
-  defaultTexture: 'A002',
-  hoverTexture: 'A001',
-};
+const AUTO_VISUAL = staticButtonVisual('A002', 'A001');
 /** Hold replaces the Auto asset while autoplay runs (UI/UX 8.5). */
-const HOLD_VISUAL: ButtonVisual = {
-  bounds: { x: 1045, y: 983, width: 126, height: 76 },
-  defaultTexture: 'A018',
-  hoverTexture: 'A017',
-};
+const HOLD_VISUAL = staticButtonVisual('A018', 'A017');
 
 /**
  * HUD per UI/UX section 7: panel frames, all five controls with the section
@@ -174,7 +165,6 @@ export class Hud {
   private readonly balanceText: Text;
   private readonly winText: Text;
   private readonly buttons: Record<'minus' | 'plus' | 'maxBet' | 'spin' | 'auto', HudButton>;
-  private readonly holdGlow: Graphics;
   private autoActive = false;
   private lastLineBet: number | null = null;
 
@@ -229,7 +219,6 @@ export class Hud {
   constructor(ticker: Ticker, handlers: HudHandlers) {
     this.ticker = ticker;
     this.container.label = 'hud';
-    this.container.addChild(this.createLinesPanel());
 
     for (const id of PANEL_SPRITES) {
       const definition = getAssetDefinition(id);
@@ -271,18 +260,6 @@ export class Hud {
         handlers.onSpin(),
       ),
     };
-    // Cyan glow marks the active autoplay control (UI/UX 8, state `active`).
-    this.holdGlow = new Graphics()
-      .roundRect(
-        HOLD_VISUAL.bounds.x - 4,
-        HOLD_VISUAL.bounds.y - 4,
-        HOLD_VISUAL.bounds.width + 8,
-        HOLD_VISUAL.bounds.height + 8,
-        12,
-      )
-      .stroke({ color: COLORS.cyan400, width: 3, alpha: 0.9 });
-    this.holdGlow.visible = false;
-    this.buttons.auto.control.addChildAt(this.holdGlow, 0);
     // Spin added last: its decorative edges overlap Max Bet and Auto Spin.
     this.container.addChild(
       this.buttons.minus.control,
@@ -300,34 +277,6 @@ export class Hud {
     this.container.addChild(linesText, this.totalBetText, this.balanceText, this.winText);
   }
 
-  /** The Lines panel has no PNG (UI/UX 7.1); drawn with the design tokens. */
-  private createLinesPanel(): Container {
-    const panel = new Container();
-    panel.label = 'lines-panel';
-    const { x, y, width, height } = LINES_PANEL_BOUNDS;
-    panel.addChild(
-      new Graphics()
-        .roundRect(x, y, width, height, 14)
-        .fill({ color: COLORS.brown900, alpha: 0.92 })
-        .stroke({ color: COLORS.gold700, width: 3 }),
-    );
-    const label = new Text({
-      text: 'LINES',
-      style: {
-        fontFamily: [...FONTS.numbers],
-        fontSize: 26,
-        fontWeight: '700',
-        fill: COLORS.gold400,
-        letterSpacing: 2,
-        dropShadow: { color: COLORS.brown900, alpha: 1, angle: Math.PI / 2, blur: 2, distance: 2 },
-      },
-    });
-    label.anchor.set(0.5);
-    label.position.set(x + width / 2, y + 28);
-    panel.addChild(label);
-    return panel;
-  }
-
   update(state: GameState): void {
     const idle = state.phase === 'IDLE';
     const noAuto = state.autoSpin === null;
@@ -342,7 +291,6 @@ export class Hud {
     if (autoActive !== this.autoActive) {
       this.autoActive = autoActive;
       this.buttons.auto.setVisual(autoActive ? HOLD_VISUAL : AUTO_VISUAL);
-      this.holdGlow.visible = autoActive;
     }
     // Active Hold stays clickable through the whole autoplay (stop request);
     // the inactive Auto button opens the Auto Spin dialog in IDLE (UI/UX 8.5).

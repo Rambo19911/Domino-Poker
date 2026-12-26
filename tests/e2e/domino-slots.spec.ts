@@ -70,7 +70,7 @@ test("autentificēts darbvirsmas lietotājs redz ikonu, un Pixi ielādējas TIKA
   page.on("request", (request) => {
     const url = request.url();
     if (/\/assets\/slots\//u.test(url)) slotAssets.push(url);
-    // T5.2 dinamiskā robeža attiecas gan uz 4,5 MiB grafiku, GAN uz pašu PixiJS (~376 KiB).
+    // T5.2 dinamiskā robeža attiecas gan uz visu spēles grafiku, GAN uz pašu PixiJS (~376 KiB).
     if (/pixi/iu.test(url) && /\.js(\?|$)/u.test(url)) pixiChunks.push(url);
   });
 

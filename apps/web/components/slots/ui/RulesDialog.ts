@@ -34,12 +34,13 @@ const TIER_ORDER: readonly DominoTier[] = [
   'low-regular',
 ];
 
+/** The ids are the server's and stay; the pictures and the names a player reads are these. */
 const MAJOR_ORDER = ['SCARAB', 'BOOK', 'SCROLL', 'VASE'] as const;
 const MAJOR_LABELS: Readonly<Record<(typeof MAJOR_ORDER)[number], string>> = {
-  SCARAB: 'Scarab',
-  BOOK: 'Book',
-  SCROLL: 'Scroll',
-  VASE: 'Vase',
+  SCARAB: 'Crown',
+  BOOK: 'Cup',
+  SCROLL: 'Clover',
+  VASE: 'Chips',
 };
 
 /** `190 -> 1.90x`, `1000 -> 10x` (multipliers are stored in hundredths). */
@@ -105,7 +106,7 @@ export function buildBoosterModel(): readonly BoosterRow[] {
   return MAJOR_ORDER.map((major) => ({
     label: MAJOR_LABELS[major],
     boost: `+${MAJOR_BOOST_HUNDREDTHS[major]}%`,
-  })).reverse(); // weakest (Vase) first
+  })).reverse(); // weakest (Chips) first
 }
 
 export interface ScatterRow {
@@ -351,14 +352,15 @@ function sectionTitle(text: string): HTMLHeadingElement {
   return h3;
 }
 
-/** Section header plate rendered at its native size (UI/UX 13.2). */
+/** Section header plate at its place in the design (UI/UX 13.2). */
 function plate(id: AssetId): HTMLImageElement {
   const definition = getAssetDefinition(id);
+  if (definition.placement.kind !== 'flow') throw new Error(`Asset ${id} is not a rules plate`);
   const img = document.createElement('img');
   img.className = 'section-plate';
   img.src = definition.url;
   img.alt = '';
-  img.style.width = `calc(${definition.sourceSize.width} * var(--px))`;
+  img.style.width = `calc(${definition.placement.renderSize.width} * var(--px))`;
   return img;
 }
 

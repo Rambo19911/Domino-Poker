@@ -71,14 +71,14 @@ export const PRESENTATION_TIMINGS = {
   zeroWinPauseMs: 250,
   /** Each winning line alone, top to bottom (UI/UX 12.2). */
   singleLineMs: 500,
-  /** All winning lines together (UI/UX 12.2). */
-  allLinesMs: 700,
+  /** All winning lines together (UI/UX 12.2): one whole second-long loop of the win animations. */
+  allLinesMs: 1000,
   /** HUGE WIN overlay at >= 10x total bet (UI/UX 9.4). */
   hugeWinPanelMs: 1200,
   /** MEGA WIN overlay at >= 100x total bet (UI/UX 9.4). */
   megaWinPanelMs: 1800,
-  /** JACKPOT scatter phase incl. its panel (UI/UX 12.3). */
-  scatterMs: 1800,
+  /** JACKPOT scatter phase incl. its panel (UI/UX 12.3): two whole loops. */
+  scatterMs: 2000,
 } as const;
 
 /**

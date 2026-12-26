@@ -1,9 +1,9 @@
-import type { Point, Rect } from './assetManifest';
+import type { DominoTier, Point, Rect } from './assetManifest';
 
 /**
  * Non-asset layout constants from the UI/UX spec (docs/03, sections 6-10, 19).
- * Asset bounds live in the asset manifest; this file only holds text anchors,
- * programmatic panels and design tokens that have no PNG of their own.
+ * Asset bounds live in the asset manifest; this file only holds text anchors
+ * and design tokens that have no picture of their own.
  */
 
 export interface TextSpec {
@@ -49,9 +49,6 @@ export const JACKPOT_VALUE_TEXT = {
   fontWeight: 700,
 } as const satisfies TextSpec;
 
-/** UI/UX section 7.1 — the Lines panel is programmatic (no PNG asset). */
-export const LINES_PANEL_BOUNDS: Rect = { x: 208, y: 948, width: 216, height: 124 };
-
 /**
  * UI/UX section 7.2 — non-overlapping pointer hit areas in design pixels.
  * The decorative button PNGs overlap; the hit rectangles never do.
@@ -82,30 +79,19 @@ export const PRELOADER_LAYOUT = {
 /** Minimum shrunk font size for HUD values (UI/UX section 7.3). */
 export const MIN_VALUE_FONT_SIZE = 30;
 
-/**
- * Uniform domino upscale (UI/UX section 6.4): fills the 215x215 cell more
- * densely while preserving the aspect ratio, so pips are never distorted.
- * Tallest tile stays inside the cell: 162 * 1.3 = 210.6 < 215.
- */
-export const DOMINO_RENDER_SCALE = 1.3;
-
-export interface TierStyle {
-  /** Subtle multiplicative sprite tint. */
-  readonly tint: number;
-  /** Perimeter glow colour. */
-  readonly outline: number;
-}
+/** The domino's own rectangle inside its 215x215 picture; the tier outline runs along it. */
+export const DOMINO_SIZE = { width: 106, height: 206 } as const;
 
 /**
- * Idle-state domino tier colouring (UI/UX section 6.4): trump tiles carry a
- * light gold cast, ace tiles a light green cast, each with a softly pulsing
- * outline along the tile perimeter.
+ * Idle-state domino tiers (UI/UX section 6.4): the material is in the picture
+ * (trumps black lacquer, aces emerald, the others ivory); trumps and aces also
+ * have a softly pulsing outline in this colour.
  */
-export const TIER_STYLES: Readonly<Partial<Record<string, TierStyle>>> = {
-  'royal-trump': { tint: 0xffd478, outline: 0xf2c14e },
-  'high-trump': { tint: 0xffd478, outline: 0xf2c14e },
-  'low-trump': { tint: 0xffd478, outline: 0xf2c14e },
-  ace: { tint: 0xa9e698, outline: 0x6fd06f },
+export const TIER_OUTLINES: Readonly<Partial<Record<DominoTier, number>>> = {
+  'royal-trump': 0xf2c14e,
+  'high-trump': 0xf2c14e,
+  'low-trump': 0xf2c14e,
+  ace: 0x5ff0be,
 };
 
 /** Perimeter pulse: alpha oscillates between the bounds over one period. */
@@ -144,17 +130,13 @@ export const SPIN_TIMINGS = {
 export const COLORS = {
   gold100: '#FFF0C9',
   gold400: '#F2C14E',
-  gold700: '#9A5A10',
-  cyan400: '#28C7F2',
-  jackpotCyan: '#17BCE8',
-  error600: '#B93A2D',
-  brown900: '#1A0904',
-  jackpotShadow: '#3A2107',
-  pageBackground: '#06030C',
+  mint400: '#5FF0BE',
+  jackpot: '#FFE6A0',
+  error600: '#FF6B5E',
+  lacquer900: '#06140F',
+  jackpotShadow: '#1C0736',
+  pageBackground: '#050E0B',
 } as const;
 
-/** UI/UX section 19.2 — font stacks (no font assets exist). */
-export const FONTS = {
-  numbers: ['Georgia', 'Times New Roman', 'serif'],
-  dialog: ['Arial', 'sans-serif'],
-} as const;
+/** The game's own font stack (`styles/base.css`); no font files exist. */
+export const FONT_FAMILY = ['Inter', 'Segoe UI', 'Roboto', 'Noto Sans', 'Helvetica Neue', 'Arial', 'sans-serif'] as const;

@@ -9,7 +9,7 @@ import type { SlotsGameProps } from "./SlotsGame";
  *
  * `ssr: false` ir OBLIGĀTS: `GameApp` aiztiek `window`, `document` un `ResizeObserver`
  * jau montāžas brīdī. Vienlīdz svarīgi — dinamiskais imports notur PixiJS (~376 KiB)
- * ārpus lobija sākotnējā bundle; kopā ar 4,5 MiB grafiku tas citādi apgrūtinātu ielādi
+ * ārpus lobija sākotnējā bundle; kopā ar visu spēles grafiku tas citādi apgrūtinātu ielādi
  * arī tiem, kas slotus nekad neatver.
  *
  * `next/dynamic` ar `ssr: false` drīkst dzīvot tikai Client Component iekšienē, tāpēc

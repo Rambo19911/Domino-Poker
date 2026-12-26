@@ -60,7 +60,7 @@
 }
 
 .slotsGameRoot .proxy:focus-visible {
-  outline: 3px solid var(--cyan-400);
+  outline: 3px solid var(--mint-400);
   outline-offset: 4px;
 }
 
@@ -120,7 +120,6 @@
   align-items: center;
   justify-content: center;
   border-radius: calc(12 * var(--px));
-  font-family: Arial, sans-serif;
   font-size: calc(22 * var(--px));
   font-weight: 700;
   letter-spacing: 1px;
@@ -141,12 +140,12 @@
 }
 
 .slotsGameRoot .toast-info {
-  background: var(--blue-800);
+  background: var(--emerald-800);
   color: #ffffff;
 }
 
 .slotsGameRoot .toast-warning {
-  background: #7a4b12;
+  background: #5c4310;
   color: var(--gold-100);
 }
 
@@ -174,7 +173,6 @@
     background: var(--page-bg);
     color: var(--gold-100);
     text-align: center;
-    font-family: Arial, sans-serif;
     pointer-events: auto;
   }
 }
@@ -186,7 +184,6 @@
 
 .slotsGameRoot .rotate-overlay h2 {
   margin: 0;
-  font-family: Georgia, 'Times New Roman', serif;
   font-size: 32px;
   letter-spacing: 2px;
 }
@@ -214,7 +211,6 @@
   background: transparent;
   overflow: hidden;
   color: var(--gold-100);
-  font-family: Arial, sans-serif;
 }
 
 .slotsGameRoot dialog.modal::backdrop {
@@ -222,17 +218,17 @@
 }
 
 .slotsGameRoot dialog.modal-auto::backdrop {
-  background: rgba(7, 3, 12, 0.62);
+  background: rgba(3, 10, 8, 0.62);
 }
 
 .slotsGameRoot dialog.modal-reset::backdrop {
-  background: rgba(7, 3, 12, 0.5);
+  background: rgba(3, 10, 8, 0.5);
 }
 
 .slotsGameRoot .modal-panel {
   position: absolute;
-  background: rgba(22, 12, 18, 0.96);
-  border: calc(4 * var(--px)) solid #d99b2b;
+  background: rgba(8, 24, 19, 0.97);
+  border: calc(4 * var(--px)) solid #d6ad47;
   border-radius: calc(18 * var(--px));
   box-shadow: inset 0 0 calc(24 * var(--px)) rgba(242, 193, 78, 0.45);
   pointer-events: auto;
@@ -258,7 +254,6 @@
 
 .slotsGameRoot .modal h2 {
   margin: 0;
-  font-family: Georgia, 'Times New Roman', serif;
   color: var(--gold-400);
   letter-spacing: 2px;
   text-align: center;
@@ -277,11 +272,11 @@
   padding: 0;
   min-width: 44px;
   min-height: 44px;
-  background: var(--brown-900);
+  background: var(--lacquer-900);
   border: 2px solid var(--gold-400);
   border-radius: calc(12 * var(--px));
   color: var(--gold-100);
-  font-family: Arial, sans-serif;
+  font-family: inherit;
   font-size: max(12px, calc(24 * var(--px)));
   font-weight: 700;
   letter-spacing: 1px;
@@ -289,11 +284,11 @@
 }
 
 .slotsGameRoot .modal-button:hover {
-  background: var(--gold-700);
+  background: var(--emerald-600);
 }
 
 .slotsGameRoot .modal-button:focus-visible {
-  outline: 3px solid var(--cyan-400);
+  outline: 3px solid var(--mint-400);
   outline-offset: 4px;
 }
 
@@ -318,7 +313,7 @@
   font-size: calc(48 * var(--px));
 }
 
-/* CloseButton.png background, white X drawn programmatically (UI/UX 13.1). */
+/* A015 background, white X drawn programmatically (UI/UX 13.1). */
 .slotsGameRoot .rules-close {
   position: absolute;
   left: calc(1256 * var(--px));
@@ -345,7 +340,7 @@
 }
 
 .slotsGameRoot .rules-close:focus-visible {
-  outline: 3px solid var(--cyan-400);
+  outline: 3px solid var(--mint-400);
   outline-offset: 4px;
 }
 
@@ -363,7 +358,7 @@
 }
 
 .slotsGameRoot .rules-body:focus-visible {
-  outline: 3px solid var(--cyan-400);
+  outline: 3px solid var(--mint-400);
   outline-offset: -3px;
 }
 
@@ -375,7 +370,6 @@
 
 .slotsGameRoot .rules-body h3.section-title {
   margin: calc(32 * var(--px)) 0 calc(12 * var(--px));
-  font-family: Georgia, 'Times New Roman', serif;
   font-size: calc(38 * var(--px));
   color: var(--gold-400);
   letter-spacing: 2px;
@@ -414,7 +408,9 @@
 
 .slotsGameRoot .tier-row img {
   height: calc(86 * var(--px));
-  width: auto;
+  /* A picture is as wide as its cell; here only the tile in its middle is shown. */
+  aspect-ratio: 112 / 215;
+  object-fit: cover;
 }
 
 .slotsGameRoot .symbol-row {
@@ -495,9 +491,9 @@
 
 .slotsGameRoot .auto-panel {
   left: calc(690 * var(--px));
-  top: calc(330 / 1080 * 100%);
+  top: calc(314 / 1080 * 100%);
   width: calc(540 * var(--px));
-  height: calc(420 / 1080 * 100%);
+  height: calc(452 / 1080 * 100%); /* room below Cancel, which never gets lower than 44 px */
 }
 
 .slotsGameRoot .auto-title {
@@ -523,7 +519,7 @@
 .slotsGameRoot .auto-cancel {
   position: absolute;
   left: calc(270 * var(--px));
-  top: calc(386 * var(--px));
+  top: calc(392 * var(--px));
   transform: translate(-50%, -50%);
   width: calc(180 * var(--px));
   height: max(44px, calc(52 * var(--px)));

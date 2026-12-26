@@ -14,8 +14,8 @@ import type { AudioSettings } from "../lib/useAudioSettings";
 
 /**
  * Domino Slots lobija dialogs — tikai apvalks. Pati spēle ir PixiJS un ienāk caur
- * `SlotsGameLoader` (`ssr: false` dinamiskais imports), tāpēc ne Pixi, ne 4,5 MiB
- * grafikas neietekmē lobija sākotnējo ielādi.
+ * `SlotsGameLoader` (`ssr: false` dinamiskais imports), tāpēc ne Pixi, ne spēles
+ * bildes neietekmē lobija sākotnējo ielādi.
  *
  * Spēles iekšējie teksti paliek angliski (plāna §0.5); vienīgais lokalizējamais ir
  * lobija pogas nosaukums.

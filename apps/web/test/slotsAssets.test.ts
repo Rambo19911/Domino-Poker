@@ -1,4 +1,4 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
@@ -22,9 +22,22 @@ import type { SlotSpinView } from "../lib/slots/slotsApi";
 
 const PUBLIC_DIR = fileURLToPath(new URL("../public", import.meta.url));
 
-/** `/assets/slots/dominoes%20tiles/0-0.png` -> absolūts ceļš uz diska. */
+/** `/assets/slots/A086-cup.webp` -> absolūts ceļš uz diska. */
 function toDiskPath(url: string): string {
-  return `${PUBLIC_DIR}${decodeURIComponent(url)}`;
+  return `${PUBLIC_DIR}${url}`;
+}
+
+/** Width and height as the WebP file itself states them (VP8, VP8L or VP8X header). */
+function webpSize(path: string): { width: number; height: number } {
+  const b = readFileSync(path);
+  expect(b.toString("latin1", 0, 4) + b.toString("latin1", 8, 12), path).toBe("RIFFWEBP");
+  const kind = b.toString("latin1", 12, 16);
+  if (kind === "VP8X") return { width: b.readUIntLE(24, 3) + 1, height: b.readUIntLE(27, 3) + 1 };
+  if (kind === "VP8L") {
+    const bits = b.readUInt32LE(21);
+    return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 };
+  }
+  return { width: b.readUInt16LE(26) & 0x3fff, height: b.readUInt16LE(28) & 0x3fff };
 }
 
 describe("slot asset manifest", () => {
@@ -32,28 +45,35 @@ describe("slot asset manifest", () => {
     expect(RUNTIME_ASSET_URLS).toHaveLength(112);
   });
 
-  it("every runtime asset exists on disk with the declared source size", () => {
-    const missing: string[] = [];
-    for (const url of RUNTIME_ASSET_URLS) {
-      if (!existsSync(toDiskPath(url))) missing.push(url);
+  // The game refuses to start when a picture's size is not the declared one (`assertTextureDimensions`).
+  it("every runtime asset is on disk in the declared size", () => {
+    const wrong: string[] = [];
+    for (const { id, url, sourceSize } of Object.values(ASSET_MANIFEST)) {
+      if (!RUNTIME_ASSET_URLS.includes(url)) continue;
+      if (!existsSync(toDiskPath(url))) wrong.push(`${id} missing`);
+      else {
+        const { width, height } = webpSize(toDiskPath(url));
+        if (width !== sourceSize.width || height !== sourceSize.height) wrong.push(`${id} is ${width}x${height}`);
+      }
     }
-    expect(missing).toEqual([]);
+    expect(wrong).toEqual([]);
   });
 
-  it("every runtime URL lives under /assets/slots/ and is encoded exactly once", () => {
-    for (const url of RUNTIME_ASSET_URLS) {
-      expect(url.startsWith("/assets/slots/"), url).toBe(true);
-      // Dubultkodēšana (`%2520`) vai nekodēta atstarpe abas dotu 404.
-      expect(url).not.toContain("%25");
-      expect(url).not.toContain(" ");
-    }
+  it("a file's name starts with its number, and no other picture lies in the folder", () => {
+    const declared = Object.values(ASSET_MANIFEST).filter(({ url }) => RUNTIME_ASSET_URLS.includes(url));
+    for (const { id, url } of declared) expect(url).toMatch(new RegExp(`^/assets/slots/${id}-[a-z0-9-]+\\.webp$`, "u"));
+    const files = readdirSync(`${PUBLIC_DIR}/assets/slots`).filter((name) => name !== "sounds");
+    expect(files.sort()).toEqual(declared.map(({ url }) => url.split("/").at(-1)).sort());
   });
 
-  it("encodes directory names that contain spaces", () => {
-    const spaced = RUNTIME_ASSET_URLS.filter((url) => url.includes("%20"));
-    // "dominoes tiles" (70 flīzes + specials), "Coin Spin", "Wild Full".
-    expect(spaced.length).toBeGreaterThan(70);
-    expect(spaced.every((url) => decodeURIComponent(url).includes(" "))).toBe(true);
+  it("a sheet holds all its frames", () => {
+    for (const { id, placement, sourceSize } of Object.values(ASSET_MANIFEST)) {
+      if (placement.kind !== "atlas") continue;
+      expect(sourceSize, id).toEqual({
+        width: placement.columns * placement.frameSize.width,
+        height: Math.ceil(placement.frameCount / placement.columns) * placement.frameSize.height
+      });
+    }
   });
 
   it("excludes the qa-only screenshot and the reserved assets", () => {
@@ -71,14 +91,6 @@ describe("slot asset manifest", () => {
     const bundled = bundles.flatMap((bundle) => bundle.assets.map((asset) => asset.src));
     expect(new Set(bundled).size).toBe(bundled.length);
     expect([...bundled].sort()).toEqual([...RUNTIME_ASSET_URLS].sort());
-  });
-
-  it("keeps the manifest and the shipped bytes in agreement", () => {
-    // Izlases pārbaude pret patiesajiem baitiem: nulles garuma fails nozīmētu
-    // pārtrauktu kopēšanu, ko `existsSync` nepamanītu.
-    for (const url of RUNTIME_ASSET_URLS.slice(0, 10)) {
-      expect(statSync(toDiskPath(url)).size).toBeGreaterThan(0);
-    }
   });
 
   it("registers all 116 definitions but ships only the runtime subset", () => {

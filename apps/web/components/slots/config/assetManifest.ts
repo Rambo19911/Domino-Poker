@@ -82,18 +82,16 @@ export type Placement =
   | {
       readonly kind: 'static';
       readonly bounds: Rect;
-      readonly scale: number;
     }
   | {
       readonly kind: 'multi-static';
       readonly bounds: readonly Rect[];
-      readonly scale: number;
     }
   | {
       readonly kind: 'cell';
       readonly positionSet: 'P_CELL';
       readonly anchor: Point;
-      readonly renderSize: 'native' | Size;
+      readonly renderSize: Size;
       readonly clipSize: Size;
     }
   | {
@@ -113,7 +111,7 @@ export type Placement =
   | {
       readonly kind: 'flow';
       readonly container: 'RULES-BODY';
-      readonly renderSize: 'native' | Size;
+      readonly renderSize: Size;
     }
   | {
       readonly kind: 'not-mounted';
@@ -173,8 +171,8 @@ export type AssetId = (typeof ASSET_ID_LIST)[number];
 
 export interface AssetDefinition {
   readonly id: AssetId;
-  readonly filePath: `assets/${string}.png`;
-  /** Publiskais URL zem `/assets/slots/`; segmenti ir procentkodēti (skat. `toPublicUrl`). */
+  readonly filePath: `assets/${string}`;
+  /** Publiskais URL zem `/assets/slots/` (skat. `toPublicUrl`). */
   readonly url: string;
   readonly sourceSize: Size;
   readonly placement: Placement;
@@ -194,22 +192,23 @@ const rect = (x: number, y: number, width: number, height: number): Rect => ({
 });
 const size = (width: number, height: number): Size => ({ width, height });
 
-const staticPlacement = (bounds: Rect, scale = 1): Placement => ({ kind: 'static', bounds, scale });
-const multiStaticPlacement = (bounds: readonly Rect[], scale = 1): Placement => ({
+const staticPlacement = (bounds: Rect): Placement => ({ kind: 'static', bounds });
+const multiStaticPlacement = (bounds: readonly Rect[]): Placement => ({
   kind: 'multi-static',
   bounds,
-  scale,
 });
 
-const NATIVE_CELL_PLACEMENT: Placement = {
+/** Every still symbol fills its cell: the picture has the cell's own proportions. */
+const SYMBOL_CELL_PLACEMENT: Placement = {
   kind: 'cell',
   positionSet: 'P_CELL',
   anchor: { x: 0.5, y: 0.5 },
-  renderSize: 'native',
+  renderSize: { width: 215, height: 215 },
   clipSize: { width: 215, height: 215 },
 };
 
-const BLUR_CELL_PLACEMENT: Placement = NATIVE_CELL_PLACEMENT;
+/** The spinning pictures are taller than the cell, so their motion never shows an end. */
+const BLUR_CELL_PLACEMENT: Placement = { ...SYMBOL_CELL_PLACEMENT, renderSize: { width: 215, height: 258 } };
 
 const fullWildPlacement = (renderSize: Size): Placement => ({
   kind: 'column',
@@ -219,30 +218,14 @@ const fullWildPlacement = (renderSize: Size): Placement => ({
   clipSize: { width: 215, height: 645 },
 });
 
-const cellPlacement = (renderSize: Size): Placement => ({
-  kind: 'cell',
-  positionSet: 'P_CELL',
-  anchor: { x: 0.5, y: 0.5 },
-  renderSize,
-  clipSize: { width: 215, height: 215 },
-});
-
 type AssetInput = Omit<AssetDefinition, 'url'>;
 
 /** Publiskā bāze DominoPoker `apps/web/public/` iekšienē (integrācijas plāns, Fāze 4). */
 const PUBLIC_BASE = '/assets/slots';
 
-/**
- * `assets/dominoes tiles/0-0.png` -> `/assets/slots/dominoes%20tiles/0-0.png`.
- *
- * Vairākās mapēs nosaukumos ir ATSTARPES (`dominoes tiles`, `Blurr-tiles` vecāks,
- * `Coin Spin`, `Wild Full`). Katrs segments tiek kodēts TIEŠI VIENREIZ, saglabājot `/`:
- * `encodeURIComponent` pār visu ceļu sakodētu arī slīpsvītras, bet jau kodēta virkne,
- * palaista otrreiz, dotu `%2520`. Abi varianti dotu 404.
- */
+/** `assets/A086-cup.webp` -> `/assets/slots/A086-cup.webp`. A file's name starts with its id. */
 function toPublicUrl(filePath: string): string {
-  const relative = filePath.startsWith('assets/') ? filePath.slice('assets/'.length) : filePath;
-  return `${PUBLIC_BASE}/${relative.split('/').map(encodeURIComponent).join('/')}`;
+  return `${PUBLIC_BASE}/${filePath.slice('assets/'.length)}`;
 }
 
 const defineAsset = (input: AssetInput): AssetDefinition => ({
@@ -252,16 +235,16 @@ const defineAsset = (input: AssetInput): AssetDefinition => ({
 
 // Rank, tier and pips are derived from the domain tables so the manifest can
 // never drift from the production math (single source of truth).
-const dominoAsset = (id: AssetId, symbolId: string, sourceSize: Size): AssetDefinition => {
+const dominoAsset = (id: AssetId, symbolId: string): AssetDefinition => {
   const [a, b] = symbolId.split('-').map(Number) as [number, number];
   const dominoId = createDominoId(a, b);
   const rank = getDominoRank(dominoId);
   const tier = getDominoTier(dominoId);
   return defineAsset({
     id,
-    filePath: `assets/dominoes tiles/${symbolId}.png`,
-    sourceSize,
-    placement: NATIVE_CELL_PLACEMENT,
+    filePath: `assets/${id}-${symbolId}.webp`,
+    sourceSize: size(320, 320),
+    placement: SYMBOL_CELL_PLACEMENT,
     layer: 'symbol',
     usage: 'conditional',
     state: 'default',
@@ -270,16 +253,11 @@ const dominoAsset = (id: AssetId, symbolId: string, sourceSize: Size): AssetDefi
   });
 };
 
-const blurDominoAsset = (
-  id: AssetId,
-  symbolId: string,
-  sourceSize: Size,
-  stateOf: AssetId,
-): AssetDefinition =>
+const blurDominoAsset = (id: AssetId, symbolId: string, stateOf: AssetId): AssetDefinition =>
   defineAsset({
     id,
-    filePath: `assets/dominoes tiles/Blurr-tiles/${symbolId}.png`,
-    sourceSize,
+    filePath: `assets/${id}-${symbolId}-blur.webp`,
+    sourceSize: size(215, 258),
     placement: BLUR_CELL_PLACEMENT,
     layer: 'symbol',
     usage: 'conditional',
@@ -291,9 +269,9 @@ const blurDominoAsset = (
 const definitions: readonly AssetDefinition[] = [
   defineAsset({
     id: 'A001',
-    filePath: 'assets/AutoSpin-hover.png',
-    sourceSize: size(94, 59),
-    placement: staticPlacement(rect(1014, 962, 188, 118), 2),
+    filePath: 'assets/A001-auto-hover.webp',
+    sourceSize: size(282, 177),
+    placement: staticPlacement(rect(1014, 962, 188, 118)),
     layer: 'hud',
     usage: 'conditional',
     state: 'hover',
@@ -302,9 +280,9 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A002',
-    filePath: 'assets/AutoSpin.png',
-    sourceSize: size(94, 59),
-    placement: staticPlacement(rect(1014, 962, 188, 118), 2),
+    filePath: 'assets/A002-auto.webp',
+    sourceSize: size(282, 177),
+    placement: staticPlacement(rect(1014, 962, 188, 118)),
     layer: 'hud',
     usage: 'runtime',
     state: 'default',
@@ -312,19 +290,19 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A003',
-    filePath: 'assets/Background.png',
-    sourceSize: size(960, 540),
-    placement: staticPlacement(rect(0, 0, 1920, 1080), 2),
+    filePath: 'assets/A003-background.webp',
+    sourceSize: size(1920, 1080),
+    placement: staticPlacement(rect(0, 0, 1920, 1080)),
     layer: 'background',
     usage: 'runtime',
     state: 'always',
-    role: 'Full-screen Egyptian landscape background',
+    role: 'Full-screen hall of the domino club, behind the machine',
   }),
   defineAsset({
     id: 'A004',
-    filePath: 'assets/Balance.png',
-    sourceSize: size(154, 62),
-    placement: staticPlacement(rect(1182, 948, 308, 124), 2),
+    filePath: 'assets/A004-balance.webp',
+    sourceSize: size(462, 186),
+    placement: staticPlacement(rect(1182, 948, 308, 124)),
     layer: 'hud',
     usage: 'runtime',
     state: 'always',
@@ -332,9 +310,9 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A005',
-    filePath: 'assets/Button Spin-hover.png',
-    sourceSize: size(152, 61),
-    placement: staticPlacement(rect(809, 951, 304, 122), 2),
+    filePath: 'assets/A005-spin-hover.webp',
+    sourceSize: size(456, 183),
+    placement: staticPlacement(rect(809, 951, 304, 122)),
     layer: 'hud',
     usage: 'conditional',
     state: 'hover',
@@ -343,9 +321,9 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A006',
-    filePath: 'assets/Button Spin.png',
-    sourceSize: size(152, 61),
-    placement: staticPlacement(rect(809, 951, 304, 122), 2),
+    filePath: 'assets/A006-spin.webp',
+    sourceSize: size(456, 183),
+    placement: staticPlacement(rect(809, 951, 304, 122)),
     layer: 'hud',
     usage: 'runtime',
     state: 'default',
@@ -353,8 +331,8 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A007',
-    filePath: 'assets/ButtonMinus.png',
-    sourceSize: size(48, 50),
+    filePath: 'assets/A007-minus.webp',
+    sourceSize: size(96, 100),
     placement: staticPlacement(rect(469, 987, 48, 50)),
     layer: 'hud',
     usage: 'runtime',
@@ -363,8 +341,8 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A008',
-    filePath: 'assets/ButtonMinusHover.png',
-    sourceSize: size(48, 50),
+    filePath: 'assets/A008-minus-hover.webp',
+    sourceSize: size(96, 100),
     placement: staticPlacement(rect(469, 987, 48, 50)),
     layer: 'hud',
     usage: 'conditional',
@@ -374,8 +352,8 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A009',
-    filePath: 'assets/ButtonPlus.png',
-    sourceSize: size(48, 50),
+    filePath: 'assets/A009-plus.webp',
+    sourceSize: size(96, 100),
     placement: staticPlacement(rect(654, 987, 48, 50)),
     layer: 'hud',
     usage: 'runtime',
@@ -384,8 +362,8 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A010',
-    filePath: 'assets/ButtonPlusHover.png',
-    sourceSize: size(48, 50),
+    filePath: 'assets/A010-plus-hover.webp',
+    sourceSize: size(96, 100),
     placement: staticPlacement(rect(654, 987, 48, 50)),
     layer: 'hud',
     usage: 'conditional',
@@ -395,8 +373,8 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A011',
-    filePath: 'assets/ButtonRules.png',
-    sourceSize: size(79, 80),
+    filePath: 'assets/A011-rules.webp',
+    sourceSize: size(158, 160),
     placement: staticPlacement(rect(1819, 8, 79, 80)),
     layer: 'header',
     usage: 'runtime',
@@ -405,8 +383,8 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A012',
-    filePath: 'assets/ButtonRulesHover.png',
-    sourceSize: size(79, 80),
+    filePath: 'assets/A012-rules-hover.webp',
+    sourceSize: size(158, 160),
     placement: staticPlacement(rect(1819, 8, 79, 80)),
     layer: 'header',
     usage: 'conditional',
@@ -445,9 +423,9 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A015',
-    filePath: 'assets/CloseButton.png',
-    sourceSize: size(41, 42),
-    placement: staticPlacement(rect(1535, 165, 82, 84), 2),
+    filePath: 'assets/A015-close.webp',
+    sourceSize: size(123, 126),
+    placement: staticPlacement(rect(1535, 165, 82, 84)),
     layer: 'modal',
     usage: 'conditional',
     state: 'modal-open',
@@ -465,9 +443,9 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A017',
-    filePath: 'assets/Hold-hover.png',
-    sourceSize: size(63, 38),
-    placement: staticPlacement(rect(1045, 983, 126, 76), 2),
+    filePath: 'assets/A017-hold-hover.webp',
+    sourceSize: size(282, 177),
+    placement: staticPlacement(rect(1014, 962, 188, 118)),
     layer: 'hud',
     usage: 'conditional',
     state: 'hover',
@@ -476,9 +454,9 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A018',
-    filePath: 'assets/Hold-normal.png',
-    sourceSize: size(63, 38),
-    placement: staticPlacement(rect(1045, 983, 126, 76), 2),
+    filePath: 'assets/A018-hold.webp',
+    sourceSize: size(282, 177),
+    placement: staticPlacement(rect(1014, 962, 188, 118)),
     layer: 'hud',
     usage: 'conditional',
     state: 'autoplay-active',
@@ -486,9 +464,9 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A019',
-    filePath: 'assets/Jackpot.png',
-    sourceSize: size(184, 45),
-    placement: staticPlacement(rect(781, 37, 368, 90), 2),
+    filePath: 'assets/A019-jackpot-label.webp',
+    sourceSize: size(552, 135),
+    placement: staticPlacement(rect(781, 37, 368, 90)),
     layer: 'header',
     usage: 'runtime',
     state: 'always',
@@ -496,9 +474,9 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A020',
-    filePath: 'assets/LoadBarEmpty.png',
-    sourceSize: size(148, 35),
-    placement: staticPlacement(rect(812, 520, 296, 70), 2),
+    filePath: 'assets/A020-loadbar-empty.webp',
+    sourceSize: size(444, 105),
+    placement: staticPlacement(rect(812, 520, 296, 70)),
     layer: 'loader',
     usage: 'runtime',
     state: 'loading',
@@ -506,9 +484,9 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A021',
-    filePath: 'assets/LoadBarFull.png',
-    sourceSize: size(148, 35),
-    placement: staticPlacement(rect(812, 520, 296, 70), 2),
+    filePath: 'assets/A021-loadbar-full.webp',
+    sourceSize: size(444, 105),
+    placement: staticPlacement(rect(812, 520, 296, 70)),
     layer: 'loader',
     usage: 'runtime',
     state: 'loading',
@@ -516,19 +494,19 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A022',
-    filePath: 'assets/LoadBarMask.png',
+    filePath: 'assets/A022-loadbar-mask.webp',
     sourceSize: size(297, 72),
     placement: staticPlacement(rect(811, 519, 297, 72)),
     layer: 'loader',
     usage: 'runtime',
     state: 'loading',
-    role: 'Native-size clipping mask for A021 loading progress',
+    role: 'Clipping mask for A021 loading progress',
   }),
   defineAsset({
     id: 'A023',
-    filePath: 'assets/Max Bet-hover.png',
-    sourceSize: size(94, 59),
-    placement: staticPlacement(rect(719, 962, 188, 118), 2),
+    filePath: 'assets/A023-max-bet-hover.webp',
+    sourceSize: size(282, 177),
+    placement: staticPlacement(rect(719, 962, 188, 118)),
     layer: 'hud',
     usage: 'conditional',
     state: 'hover',
@@ -537,9 +515,9 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A024',
-    filePath: 'assets/Max Bet.png',
-    sourceSize: size(94, 59),
-    placement: staticPlacement(rect(719, 962, 188, 118), 2),
+    filePath: 'assets/A024-max-bet.webp',
+    sourceSize: size(282, 177),
+    placement: staticPlacement(rect(719, 962, 188, 118)),
     layer: 'hud',
     usage: 'runtime',
     state: 'default',
@@ -547,9 +525,9 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A025',
-    filePath: 'assets/Ra.png',
-    sourceSize: size(209, 46),
-    placement: multiStaticPlacement([rect(750, 163, 418, 92), rect(751, 420, 418, 92)], 2),
+    filePath: 'assets/A025-ornament.webp',
+    sourceSize: size(627, 138),
+    placement: multiStaticPlacement([rect(750, 163, 418, 92), rect(751, 420, 418, 92)]),
     layer: 'header',
     usage: 'runtime',
     state: 'always',
@@ -557,29 +535,29 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A026',
-    filePath: 'assets/SlotMachine3x5.png',
-    sourceSize: size(1075, 645),
+    filePath: 'assets/A026-reels.webp',
+    sourceSize: size(1290, 774),
     placement: staticPlacement(rect(423, 255, 1075, 645)),
     layer: 'reel-background',
     usage: 'runtime',
     state: 'always',
-    role: 'Native-size dark 5x3 reel background and viewport',
+    role: 'Dark green 5x3 reel background and viewport',
   }),
   defineAsset({
     id: 'A027',
-    filePath: 'assets/Temple.png',
-    sourceSize: size(846, 540),
-    placement: staticPlacement(rect(114, 0, 1692, 1080), 2),
+    filePath: 'assets/A027-frame.webp',
+    sourceSize: size(2115, 1350),
+    placement: staticPlacement(rect(114, 0, 1692, 1080)),
     layer: 'frame',
     usage: 'runtime',
     state: 'always',
-    role: 'Temple frame and lower HUD foundation',
+    role: 'The machine: pillars, stepped top, the bar below and its Lines display',
   }),
   defineAsset({
     id: 'A028',
-    filePath: 'assets/Total Bet.png',
-    sourceSize: size(154, 66),
-    placement: staticPlacement(rect(431, 947, 308, 132), 2),
+    filePath: 'assets/A028-total-bet.webp',
+    sourceSize: size(462, 198),
+    placement: staticPlacement(rect(431, 947, 308, 132)),
     layer: 'hud',
     usage: 'runtime',
     state: 'always',
@@ -587,89 +565,89 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A029',
-    filePath: 'assets/win.png',
-    sourceSize: size(134, 62),
-    placement: staticPlacement(rect(1468, 948, 268, 124), 2),
+    filePath: 'assets/A029-win.webp',
+    sourceSize: size(402, 186),
+    placement: staticPlacement(rect(1468, 948, 268, 124)),
     layer: 'hud',
     usage: 'runtime',
     state: 'always',
     role: 'Last-spin win value panel frame',
   }),
 
-  dominoAsset('A030', '0-0', size(82, 157)),
-  dominoAsset('A031', '0-1', size(84, 160)),
-  dominoAsset('A032', '0-2', size(84, 161)),
-  dominoAsset('A033', '0-3', size(84, 159)),
-  dominoAsset('A034', '0-4', size(86, 161)),
-  dominoAsset('A035', '0-5', size(84, 161)),
-  dominoAsset('A036', '0-6', size(84, 159)),
-  dominoAsset('A037', '1-1', size(83, 162)),
-  dominoAsset('A038', '1-2', size(84, 160)),
-  dominoAsset('A039', '1-3', size(84, 159)),
-  dominoAsset('A040', '1-4', size(84, 161)),
-  dominoAsset('A041', '1-5', size(84, 162)),
-  dominoAsset('A042', '1-6', size(84, 161)),
-  dominoAsset('A043', '2-2', size(84, 161)),
-  dominoAsset('A044', '2-3', size(84, 160)),
-  dominoAsset('A045', '2-4', size(84, 160)),
-  dominoAsset('A046', '2-5', size(85, 161)),
-  dominoAsset('A047', '2-6', size(84, 160)),
-  dominoAsset('A048', '3-3', size(84, 161)),
-  dominoAsset('A049', '3-4', size(83, 160)),
-  dominoAsset('A050', '3-5', size(84, 160)),
-  dominoAsset('A051', '3-6', size(83, 160)),
-  dominoAsset('A052', '4-4', size(84, 160)),
-  dominoAsset('A053', '4-5', size(84, 159)),
-  dominoAsset('A054', '4-6', size(84, 160)),
-  dominoAsset('A055', '5-5', size(84, 160)),
-  dominoAsset('A056', '5-6', size(84, 159)),
-  dominoAsset('A057', '6-6', size(84, 160)),
+  dominoAsset('A030', '0-0'),
+  dominoAsset('A031', '0-1'),
+  dominoAsset('A032', '0-2'),
+  dominoAsset('A033', '0-3'),
+  dominoAsset('A034', '0-4'),
+  dominoAsset('A035', '0-5'),
+  dominoAsset('A036', '0-6'),
+  dominoAsset('A037', '1-1'),
+  dominoAsset('A038', '1-2'),
+  dominoAsset('A039', '1-3'),
+  dominoAsset('A040', '1-4'),
+  dominoAsset('A041', '1-5'),
+  dominoAsset('A042', '1-6'),
+  dominoAsset('A043', '2-2'),
+  dominoAsset('A044', '2-3'),
+  dominoAsset('A045', '2-4'),
+  dominoAsset('A046', '2-5'),
+  dominoAsset('A047', '2-6'),
+  dominoAsset('A048', '3-3'),
+  dominoAsset('A049', '3-4'),
+  dominoAsset('A050', '3-5'),
+  dominoAsset('A051', '3-6'),
+  dominoAsset('A052', '4-4'),
+  dominoAsset('A053', '4-5'),
+  dominoAsset('A054', '4-6'),
+  dominoAsset('A055', '5-5'),
+  dominoAsset('A056', '5-6'),
+  dominoAsset('A057', '6-6'),
 
-  blurDominoAsset('A058', '0-0', size(82, 157), 'A030'),
-  blurDominoAsset('A059', '0-1', size(84, 160), 'A031'),
-  blurDominoAsset('A060', '0-2', size(84, 161), 'A032'),
-  blurDominoAsset('A061', '0-3', size(84, 159), 'A033'),
-  blurDominoAsset('A062', '0-4', size(86, 161), 'A034'),
-  blurDominoAsset('A063', '0-5', size(84, 161), 'A035'),
-  blurDominoAsset('A064', '0-6', size(84, 159), 'A036'),
-  blurDominoAsset('A065', '1-1', size(83, 162), 'A037'),
-  blurDominoAsset('A066', '1-2', size(84, 160), 'A038'),
-  blurDominoAsset('A067', '1-3', size(84, 159), 'A039'),
-  blurDominoAsset('A068', '1-4', size(84, 161), 'A040'),
-  blurDominoAsset('A069', '1-5', size(84, 162), 'A041'),
-  blurDominoAsset('A070', '1-6', size(84, 161), 'A042'),
-  blurDominoAsset('A071', '2-2', size(84, 161), 'A043'),
-  blurDominoAsset('A072', '2-3', size(84, 160), 'A044'),
-  blurDominoAsset('A073', '2-4', size(84, 160), 'A045'),
-  blurDominoAsset('A074', '2-5', size(85, 161), 'A046'),
-  blurDominoAsset('A075', '2-6', size(84, 160), 'A047'),
-  blurDominoAsset('A076', '3-3', size(84, 161), 'A048'),
-  blurDominoAsset('A077', '3-4', size(83, 160), 'A049'),
-  blurDominoAsset('A078', '3-5', size(84, 160), 'A050'),
-  blurDominoAsset('A079', '3-6', size(83, 160), 'A051'),
-  blurDominoAsset('A080', '4-4', size(84, 160), 'A052'),
-  blurDominoAsset('A081', '4-5', size(84, 159), 'A053'),
-  blurDominoAsset('A082', '4-6', size(84, 160), 'A054'),
-  blurDominoAsset('A083', '5-5', size(84, 160), 'A055'),
-  blurDominoAsset('A084', '5-6', size(84, 159), 'A056'),
-  blurDominoAsset('A085', '6-6', size(84, 160), 'A057'),
+  blurDominoAsset('A058', '0-0', 'A030'),
+  blurDominoAsset('A059', '0-1', 'A031'),
+  blurDominoAsset('A060', '0-2', 'A032'),
+  blurDominoAsset('A061', '0-3', 'A033'),
+  blurDominoAsset('A062', '0-4', 'A034'),
+  blurDominoAsset('A063', '0-5', 'A035'),
+  blurDominoAsset('A064', '0-6', 'A036'),
+  blurDominoAsset('A065', '1-1', 'A037'),
+  blurDominoAsset('A066', '1-2', 'A038'),
+  blurDominoAsset('A067', '1-3', 'A039'),
+  blurDominoAsset('A068', '1-4', 'A040'),
+  blurDominoAsset('A069', '1-5', 'A041'),
+  blurDominoAsset('A070', '1-6', 'A042'),
+  blurDominoAsset('A071', '2-2', 'A043'),
+  blurDominoAsset('A072', '2-3', 'A044'),
+  blurDominoAsset('A073', '2-4', 'A045'),
+  blurDominoAsset('A074', '2-5', 'A046'),
+  blurDominoAsset('A075', '2-6', 'A047'),
+  blurDominoAsset('A076', '3-3', 'A048'),
+  blurDominoAsset('A077', '3-4', 'A049'),
+  blurDominoAsset('A078', '3-5', 'A050'),
+  blurDominoAsset('A079', '3-6', 'A051'),
+  blurDominoAsset('A080', '4-4', 'A052'),
+  blurDominoAsset('A081', '4-5', 'A053'),
+  blurDominoAsset('A082', '4-6', 'A054'),
+  blurDominoAsset('A083', '5-5', 'A055'),
+  blurDominoAsset('A084', '5-6', 'A056'),
+  blurDominoAsset('A085', '6-6', 'A057'),
 
   defineAsset({
     id: 'A086',
-    filePath: 'assets/dominoes tiles/Book-Major.png',
-    sourceSize: size(108, 107),
-    placement: cellPlacement(size(216, 214)),
+    filePath: 'assets/A086-cup.webp',
+    sourceSize: size(320, 320),
+    placement: SYMBOL_CELL_PLACEMENT,
     layer: 'symbol',
     usage: 'conditional',
     state: 'default',
-    role: 'Book major booster symbol (substitutes and boosts a domino run)',
+    role: 'Cup major booster symbol (substitutes and boosts a domino run)',
     math: { kind: 'major', symbolId: 'BOOK', cellWeight: 7 },
   }),
   defineAsset({
     id: 'A087',
-    filePath: 'assets/dominoes tiles/Jackpot-Special.png',
-    sourceSize: size(108, 108),
-    placement: cellPlacement(size(216, 216)),
+    filePath: 'assets/A087-jackpot.webp',
+    sourceSize: size(320, 320),
+    placement: SYMBOL_CELL_PLACEMENT,
     layer: 'symbol',
     usage: 'conditional',
     state: 'default',
@@ -678,42 +656,42 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A088',
-    filePath: 'assets/dominoes tiles/Scarab-Major.png',
-    sourceSize: size(108, 100),
-    placement: cellPlacement(size(216, 200)),
+    filePath: 'assets/A088-crown.webp',
+    sourceSize: size(320, 320),
+    placement: SYMBOL_CELL_PLACEMENT,
     layer: 'symbol',
     usage: 'conditional',
     state: 'default',
-    role: 'Scarab, the strongest major booster symbol',
+    role: 'Crown, the strongest major booster symbol',
     math: { kind: 'major', symbolId: 'SCARAB', cellWeight: 6 },
   }),
   defineAsset({
     id: 'A089',
-    filePath: 'assets/dominoes tiles/Scroll-Major.png',
-    sourceSize: size(107, 108),
-    placement: cellPlacement(size(214, 216)),
+    filePath: 'assets/A089-clover.webp',
+    sourceSize: size(320, 320),
+    placement: SYMBOL_CELL_PLACEMENT,
     layer: 'symbol',
     usage: 'conditional',
     state: 'default',
-    role: 'Scroll major booster symbol (substitutes and boosts a domino run)',
+    role: 'Clover major booster symbol (substitutes and boosts a domino run)',
     math: { kind: 'major', symbolId: 'SCROLL', cellWeight: 8 },
   }),
   defineAsset({
     id: 'A090',
-    filePath: 'assets/dominoes tiles/Vase-Major.png',
-    sourceSize: size(107, 108),
-    placement: cellPlacement(size(214, 216)),
+    filePath: 'assets/A090-chips.webp',
+    sourceSize: size(320, 320),
+    placement: SYMBOL_CELL_PLACEMENT,
     layer: 'symbol',
     usage: 'conditional',
     state: 'default',
-    role: 'Vase major booster symbol (substitutes and boosts a domino run)',
+    role: 'Chips major booster symbol (substitutes and boosts a domino run)',
     math: { kind: 'major', symbolId: 'VASE', cellWeight: 9 },
   }),
   defineAsset({
     id: 'A091',
-    filePath: 'assets/dominoes tiles/WildFull-Special.png',
-    sourceSize: size(108, 323),
-    placement: fullWildPlacement(size(216, 646)),
+    filePath: 'assets/A091-wild-reel.webp',
+    sourceSize: size(320, 960),
+    placement: fullWildPlacement(size(215, 645)),
     layer: 'symbol',
     usage: 'conditional',
     state: 'default',
@@ -722,9 +700,9 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A092',
-    filePath: 'assets/dominoes tiles/Wild-Special.png',
-    sourceSize: size(108, 108),
-    placement: cellPlacement(size(216, 216)),
+    filePath: 'assets/A092-wild.webp',
+    sourceSize: size(320, 320),
+    placement: SYMBOL_CELL_PLACEMENT,
     layer: 'symbol',
     usage: 'conditional',
     state: 'default',
@@ -734,18 +712,18 @@ const definitions: readonly AssetDefinition[] = [
 
   defineAsset({
     id: 'A093',
-    filePath: 'assets/dominoes tiles/Blurr-tiles/BookBlurred.png',
+    filePath: 'assets/A093-cup-blur.webp',
     sourceSize: size(215, 258),
     placement: BLUR_CELL_PLACEMENT,
     layer: 'symbol',
     usage: 'conditional',
     state: 'spinning',
-    role: 'Book vertical motion/blur state',
+    role: 'Cup vertical motion/blur state',
     stateOf: 'A086',
   }),
   defineAsset({
     id: 'A094',
-    filePath: 'assets/dominoes tiles/Blurr-tiles/JackpotBlurred.png',
+    filePath: 'assets/A094-jackpot-blur.webp',
     sourceSize: size(215, 258),
     placement: BLUR_CELL_PLACEMENT,
     layer: 'symbol',
@@ -756,40 +734,40 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A095',
-    filePath: 'assets/dominoes tiles/Blurr-tiles/ScarabBlurred.png',
+    filePath: 'assets/A095-crown-blur.webp',
     sourceSize: size(215, 258),
     placement: BLUR_CELL_PLACEMENT,
     layer: 'symbol',
     usage: 'conditional',
     state: 'spinning',
-    role: 'Scarab vertical motion/blur state',
+    role: 'Crown vertical motion/blur state',
     stateOf: 'A088',
   }),
   defineAsset({
     id: 'A096',
-    filePath: 'assets/dominoes tiles/Blurr-tiles/ScrollBlurred.png',
+    filePath: 'assets/A096-clover-blur.webp',
     sourceSize: size(215, 258),
     placement: BLUR_CELL_PLACEMENT,
     layer: 'symbol',
     usage: 'conditional',
     state: 'spinning',
-    role: 'Scroll vertical motion/blur state',
+    role: 'Clover vertical motion/blur state',
     stateOf: 'A089',
   }),
   defineAsset({
     id: 'A097',
-    filePath: 'assets/dominoes tiles/Blurr-tiles/VaseBlurred.png',
+    filePath: 'assets/A097-chips-blur.webp',
     sourceSize: size(215, 258),
     placement: BLUR_CELL_PLACEMENT,
     layer: 'symbol',
     usage: 'conditional',
     state: 'spinning',
-    role: 'Vase vertical motion/blur state',
+    role: 'Chips vertical motion/blur state',
     stateOf: 'A090',
   }),
   defineAsset({
     id: 'A098',
-    filePath: 'assets/dominoes tiles/Blurr-tiles/WildBlurred.png',
+    filePath: 'assets/A098-wild-blur.webp',
     sourceSize: size(215, 258),
     placement: BLUR_CELL_PLACEMENT,
     layer: 'symbol',
@@ -800,7 +778,7 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A099',
-    filePath: 'assets/dominoes tiles/Blurr-tiles/WildFullBlurred.png',
+    filePath: 'assets/A099-wild-reel-blur.webp',
     sourceSize: size(215, 774),
     placement: fullWildPlacement(size(215, 774)),
     layer: 'symbol',
@@ -826,39 +804,39 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A101',
-    filePath: 'assets/HugeWinPanel.png',
-    sourceSize: size(650, 320),
-    placement: staticPlacement(rect(635, 417, 650, 320)),
+    filePath: 'assets/A101-huge-win.webp',
+    sourceSize: size(1200, 645),
+    placement: staticPlacement(rect(560, 330, 800, 430)),
     layer: 'win-overlay',
     usage: 'conditional',
     state: 'win-presentation',
-    role: 'HUGE WIN overlay panel for wins >= 10x total bet; amount drawn on the empty papyrus area',
+    role: 'HUGE WIN overlay panel for wins >= 10x total bet; amount drawn on the empty plate',
   }),
   defineAsset({
     id: 'A102',
-    filePath: 'assets/JackpotWinPanel.png',
-    sourceSize: size(650, 320),
-    placement: staticPlacement(rect(635, 417, 650, 320)),
+    filePath: 'assets/A102-jackpot-win.webp',
+    sourceSize: size(1200, 645),
+    placement: staticPlacement(rect(560, 330, 800, 430)),
     layer: 'win-overlay',
     usage: 'conditional',
     state: 'win-presentation',
-    role: 'JACKPOT overlay panel for scatter wins; scatter amount drawn on the empty papyrus area',
+    role: 'JACKPOT overlay panel for scatter wins; scatter amount drawn on the empty plate',
   }),
   defineAsset({
     id: 'A103',
-    filePath: 'assets/MegaWinPanel.png',
-    sourceSize: size(650, 320),
-    placement: staticPlacement(rect(635, 417, 650, 320)),
+    filePath: 'assets/A103-mega-win.webp',
+    sourceSize: size(1200, 645),
+    placement: staticPlacement(rect(560, 330, 800, 430)),
     layer: 'win-overlay',
     usage: 'conditional',
     state: 'win-presentation',
-    role: 'MEGA WIN overlay panel for wins >= 100x total bet; amount drawn on the empty papyrus area',
+    role: 'MEGA WIN overlay panel for wins >= 100x total bet; amount drawn on the empty plate',
   }),
   defineAsset({
     id: 'A104',
-    filePath: 'assets/TitleMajorSymbols.png',
-    sourceSize: size(514, 75),
-    placement: { kind: 'flow', container: 'RULES-BODY', renderSize: 'native' },
+    filePath: 'assets/A104-title-major.webp',
+    sourceSize: size(840, 114),
+    placement: { kind: 'flow', container: 'RULES-BODY', renderSize: size(560, 76) },
     layer: 'modal',
     usage: 'conditional',
     state: 'modal-open',
@@ -866,9 +844,9 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A105',
-    filePath: 'assets/TitleMinorSymbols.png',
-    sourceSize: size(540, 76),
-    placement: { kind: 'flow', container: 'RULES-BODY', renderSize: 'native' },
+    filePath: 'assets/A105-title-minor.webp',
+    sourceSize: size(840, 114),
+    placement: { kind: 'flow', container: 'RULES-BODY', renderSize: size(560, 76) },
     layer: 'modal',
     usage: 'conditional',
     state: 'modal-open',
@@ -876,9 +854,9 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A106',
-    filePath: 'assets/TitlePayLines.png',
-    sourceSize: size(333, 76),
-    placement: { kind: 'flow', container: 'RULES-BODY', renderSize: 'native' },
+    filePath: 'assets/A106-title-paylines.webp',
+    sourceSize: size(600, 114),
+    placement: { kind: 'flow', container: 'RULES-BODY', renderSize: size(400, 76) },
     layer: 'modal',
     usage: 'conditional',
     state: 'modal-open',
@@ -886,9 +864,9 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A107',
-    filePath: 'assets/TitleRules.png',
-    sourceSize: size(218, 76),
-    placement: { kind: 'flow', container: 'RULES-BODY', renderSize: 'native' },
+    filePath: 'assets/A107-title-rules.webp',
+    sourceSize: size(435, 114),
+    placement: { kind: 'flow', container: 'RULES-BODY', renderSize: size(290, 76) },
     layer: 'modal',
     usage: 'conditional',
     state: 'modal-open',
@@ -896,9 +874,9 @@ const definitions: readonly AssetDefinition[] = [
   }),
   defineAsset({
     id: 'A108',
-    filePath: 'assets/TitleSpecialSymbols.png',
-    sourceSize: size(547, 75),
-    placement: { kind: 'flow', container: 'RULES-BODY', renderSize: 'native' },
+    filePath: 'assets/A108-title-special.webp',
+    sourceSize: size(930, 114),
+    placement: { kind: 'flow', container: 'RULES-BODY', renderSize: size(620, 76) },
     layer: 'modal',
     usage: 'conditional',
     state: 'modal-open',
@@ -907,137 +885,137 @@ const definitions: readonly AssetDefinition[] = [
 
   defineAsset({
     id: 'A109',
-    filePath: 'assets/Animations/Book/BookSheet.png',
-    sourceSize: size(2580, 430),
+    filePath: 'assets/A109-cup-sheet.webp',
+    sourceSize: size(2150, 645),
     placement: {
       kind: 'atlas',
       frameSize: { width: 215, height: 215 },
-      frameCount: 24,
-      columns: 12,
+      frameCount: 30,
+      columns: 10,
       positionSet: 'P_CELL',
     },
     layer: 'symbol',
     usage: 'conditional',
     state: 'win-presentation',
-    role: 'Book 24-frame win animation sheet played in the winning cell',
+    role: 'Cup 30-frame win animation sheet played in the winning cell',
     stateOf: 'A086',
   }),
   defineAsset({
     id: 'A110',
-    filePath: 'assets/Animations/Coin Spin/CoinSheet.png',
-    sourceSize: size(600, 100),
+    filePath: 'assets/A110-coin-sheet.webp',
+    sourceSize: size(1000, 300),
     placement: {
       kind: 'atlas',
       frameSize: { width: 100, height: 100 },
-      frameCount: 6,
-      columns: 6,
+      frameCount: 30,
+      columns: 10,
       positionSet: 'OVERLAY',
     },
     layer: 'win-overlay',
     usage: 'conditional',
     state: 'win-presentation',
-    role: 'Spinning coin 6-frame sheet used as celebration particles with the win overlay panels',
+    role: 'Spinning coin 30-frame sheet used as celebration particles with the win overlay panels',
   }),
   defineAsset({
     id: 'A111',
-    filePath: 'assets/Animations/Jackpot/JackpotSheet.png',
-    sourceSize: size(2580, 430),
+    filePath: 'assets/A111-jackpot-sheet.webp',
+    sourceSize: size(2150, 645),
     placement: {
       kind: 'atlas',
       frameSize: { width: 215, height: 215 },
-      frameCount: 24,
-      columns: 12,
+      frameCount: 30,
+      columns: 10,
       positionSet: 'P_CELL',
     },
     layer: 'symbol',
     usage: 'conditional',
     state: 'win-presentation',
-    role: 'Jackpot scatter 24-frame win animation sheet played in each scatter cell',
+    role: 'Jackpot scatter 30-frame win animation sheet played in each scatter cell',
     stateOf: 'A087',
   }),
   defineAsset({
     id: 'A112',
-    filePath: 'assets/Animations/Scarab/ScarabSheet.png',
-    sourceSize: size(2580, 430),
+    filePath: 'assets/A112-crown-sheet.webp',
+    sourceSize: size(2150, 645),
     placement: {
       kind: 'atlas',
       frameSize: { width: 215, height: 215 },
-      frameCount: 24,
-      columns: 12,
+      frameCount: 30,
+      columns: 10,
       positionSet: 'P_CELL',
     },
     layer: 'symbol',
     usage: 'conditional',
     state: 'win-presentation',
-    role: 'Scarab 24-frame win animation sheet played in the winning cell',
+    role: 'Crown 30-frame win animation sheet played in the winning cell',
     stateOf: 'A088',
   }),
   defineAsset({
     id: 'A113',
-    filePath: 'assets/Animations/Scroll/ScrollSheet.png',
-    sourceSize: size(2580, 430),
+    filePath: 'assets/A113-clover-sheet.webp',
+    sourceSize: size(2150, 645),
     placement: {
       kind: 'atlas',
       frameSize: { width: 215, height: 215 },
-      frameCount: 24,
-      columns: 12,
+      frameCount: 30,
+      columns: 10,
       positionSet: 'P_CELL',
     },
     layer: 'symbol',
     usage: 'conditional',
     state: 'win-presentation',
-    role: 'Scroll 24-frame win animation sheet played in the winning cell',
+    role: 'Clover 30-frame win animation sheet played in the winning cell',
     stateOf: 'A089',
   }),
   defineAsset({
     id: 'A114',
-    filePath: 'assets/Animations/Vase/VaseSheet.png',
-    sourceSize: size(2580, 430),
+    filePath: 'assets/A114-chips-sheet.webp',
+    sourceSize: size(2150, 645),
     placement: {
       kind: 'atlas',
       frameSize: { width: 215, height: 215 },
-      frameCount: 24,
-      columns: 12,
+      frameCount: 30,
+      columns: 10,
       positionSet: 'P_CELL',
     },
     layer: 'symbol',
     usage: 'conditional',
     state: 'win-presentation',
-    role: 'Vase 24-frame win animation sheet played in the winning cell',
+    role: 'Chips 30-frame win animation sheet played in the winning cell',
     stateOf: 'A090',
   }),
   defineAsset({
     id: 'A115',
-    filePath: 'assets/Animations/Wild/WildSheet.png',
-    sourceSize: size(2580, 430),
+    filePath: 'assets/A115-wild-sheet.webp',
+    sourceSize: size(2150, 645),
     placement: {
       kind: 'atlas',
       frameSize: { width: 215, height: 215 },
-      frameCount: 24,
-      columns: 12,
+      frameCount: 30,
+      columns: 10,
       positionSet: 'P_CELL',
     },
     layer: 'symbol',
     usage: 'conditional',
     state: 'win-presentation',
-    role: 'Wild 24-frame win animation sheet played in the winning cell',
+    role: 'Wild 30-frame win animation sheet played in the winning cell',
     stateOf: 'A092',
   }),
   defineAsset({
     id: 'A116',
-    filePath: 'assets/Animations/Wild Full/WildFullSheet.png',
-    sourceSize: size(2580, 1290),
+    filePath: 'assets/A116-wild-reel-sheet.webp',
+    sourceSize: size(2150, 1935),
     placement: {
       kind: 'atlas',
       frameSize: { width: 215, height: 645 },
-      frameCount: 24,
-      columns: 12,
+      frameCount: 30,
+      columns: 10,
       positionSet: 'P_COLUMN',
     },
     layer: 'symbol',
     usage: 'conditional',
     state: 'win-presentation',
-    role: 'Full-column Wild 24-frame win animation sheet played over the whole winning column',
+    role: 'Full-column Wild 30-frame win animation sheet played over the whole winning column',
     stateOf: 'A091',
   }),
 ];
@@ -1164,8 +1142,6 @@ export function validateAssetManifest(): true {
     }
     uniquePaths.add(asset.filePath);
 
-    // URL bāze ir `/assets/slots/` ar per-segmenta kodējumu (sk. `toPublicUrl`),
-    // nevis vairs `/${filePath}`; validators to pārbauda pret to pašu funkciju.
     if (asset.url !== toPublicUrl(asset.filePath)) {
       throw new Error(`Runtime URL mismatch for ${asset.id}: ${asset.url}`);
     }

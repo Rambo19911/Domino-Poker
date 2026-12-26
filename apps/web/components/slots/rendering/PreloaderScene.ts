@@ -1,6 +1,6 @@
 import { Assets, Container, Graphics, Sprite, Text, type Application, type Texture } from 'pixi.js';
 import { DESIGN_SIZE, getAssetDefinition, type AssetId, type Rect } from '../config/assetManifest';
-import { COLORS, FONTS, PRELOADER_LAYOUT } from '../config/layout';
+import { COLORS, FONT_FAMILY, PRELOADER_LAYOUT } from '../config/layout';
 
 const STILL_LOADING_AFTER_MS = 8000;
 const HOLD_AT_FULL_MS = 200;
@@ -15,7 +15,7 @@ function staticSprite(id: AssetId, bounds: Rect): Sprite {
 }
 
 /**
- * Loading screen per UI/UX section 10: dimmed background, Ra mark, load bar
+ * Loading screen per UI/UX section 10: dimmed background, winged stone, load bar
  * whose fill mask width follows real bundle progress, percent and status text.
  */
 export class PreloaderScene {
@@ -49,11 +49,11 @@ export class PreloaderScene {
     this.percentText = new Text({
       text: '0%',
       style: {
-        fontFamily: [...FONTS.numbers],
+        fontFamily: [...FONT_FAMILY],
         fontSize: 32,
         fontWeight: '700',
         fill: COLORS.gold100,
-        dropShadow: { color: COLORS.brown900, alpha: 1, angle: Math.PI / 2, blur: 2, distance: 2 },
+        dropShadow: { color: COLORS.lacquer900, alpha: 1, angle: Math.PI / 2, blur: 2, distance: 2 },
       },
     });
     this.percentText.anchor.set(0.5);
@@ -65,7 +65,7 @@ export class PreloaderScene {
     this.statusText = new Text({
       text: 'LOADING GAME ASSETS',
       style: {
-        fontFamily: [...FONTS.dialog],
+        fontFamily: [...FONT_FAMILY],
         fontSize: 22,
         fontWeight: '700',
         fill: COLORS.gold100,

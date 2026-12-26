@@ -18,7 +18,7 @@ import {
   type AssetId,
 } from '../config/assetManifest';
 import type { SoundPlayer } from '../audio/SoundPlayer';
-import { COLORS, FONTS } from '../config/layout';
+import { COLORS, FONT_FAMILY } from '../config/layout';
 import type { SpinResult } from '@domino-poker/core/slots';
 import type { ReelGrid } from './ReelGrid';
 import {
@@ -33,9 +33,9 @@ const LINE_DIM_ALPHA = 0.48; // UI/UX 12.1
 const SCATTER_DIM_ALPHA = 0.4; // UI/UX 12.3
 const PULSE_PERIOD_MS = 320; // UI/UX 12.1
 const PULSE_MAX_SCALE = 1.04;
-const SHEET_FPS = 24; // UI/UX 12.4
-const COIN_FPS = 12;
-const PANEL_TEXT_CENTER = { x: 960, y: 600 }; // UI/UX 9.4
+/** Half of a 60 Hz screen's rate: every frame of a sheet stays for exactly two pictures. */
+const SHEET_FPS = 30;
+const PANEL_TEXT_CENTER = { x: 960, y: 620 }; // UI/UX 9.4
 
 const PANEL_ASSET: Record<'huge' | 'mega' | 'jackpot', AssetId> = {
   huge: 'A101',
@@ -43,7 +43,7 @@ const PANEL_ASSET: Record<'huge' | 'mega' | 'jackpot', AssetId> = {
   jackpot: 'A102',
 };
 
-/** final asset id -> its 24-frame win sheet (from the manifest stateOf links). */
+/** final asset id -> its 30-frame win sheet (from the manifest stateOf links). */
 const WIN_SHEET_BY_FINAL: ReadonlyMap<AssetId, AssetId> = (() => {
   const map = new Map<AssetId, AssetId>();
   for (const definition of Object.values(ASSET_MANIFEST)) {
@@ -84,7 +84,7 @@ function getSheetTextures(id: AssetId): readonly Texture[] {
 
 /**
  * Plays the win presentation over a settled result (UI/UX sections 9.4, 12):
- * gold floating-run polylines behind the symbols, dimming, scale pulses, 24-frame sheet
+ * gold floating-run polylines behind the symbols, dimming, scale pulses, 30-frame sheet
  * animations for majors/specials, the scatter phase and the win panels with
  * coin particles. Purely visual — amounts come from the fixed SpinResult.
  */
@@ -208,7 +208,7 @@ export class WinPresenter {
       const center = CELL_POSITIONS[`P${cell.row}${cell.column}` as 'P00'].center;
       const glow = new Graphics()
         .roundRect(center.x - 107.5, center.y - 107.5, 215, 215, 16)
-        .stroke({ color: COLORS.cyan400, width: 5, alpha: 0.9 })
+        .stroke({ color: COLORS.mint400, width: 5, alpha: 0.9 })
         .roundRect(center.x - 101.5, center.y - 101.5, 203, 203, 14)
         .stroke({ color: COLORS.gold400, width: 3, alpha: 0.8 });
       this.effects.addChild(glow);
@@ -242,7 +242,7 @@ export class WinPresenter {
         [18, 0.18],
         [12, 0.28],
       ] as const) {
-        tracePath().stroke({ color: 0xff8a1d, width, alpha, cap: 'round', join: 'round' });
+        tracePath().stroke({ color: 0x5ff0be, width, alpha, cap: 'round', join: 'round' });
       }
     }
     tracePath().stroke({ color: 0xffd45a, width: 8, cap: 'round', join: 'round' });
@@ -271,11 +271,11 @@ export class WinPresenter {
     const amountText = new Text({
       text: amount.toLocaleString('en-US'),
       style: {
-        fontFamily: [...FONTS.numbers],
-        fontSize: 48,
+        fontFamily: [...FONT_FAMILY],
+        fontSize: 56,
         fontWeight: '700',
         fill: COLORS.gold100,
-        dropShadow: { color: COLORS.brown900, alpha: 1, angle: Math.PI / 2, blur: 3, distance: 3 },
+        dropShadow: { color: COLORS.lacquer900, alpha: 1, angle: Math.PI / 2, blur: 3, distance: 3 },
       },
     });
     amountText.anchor.set(0.5);
@@ -285,13 +285,13 @@ export class WinPresenter {
     if (!reducedMotion) this.startCoins(durationMs);
   }
 
-  /** 8..16 spinning coins over the panel, 12 fps, random paths (UI/UX 12.4). */
+  /** 8..16 spinning coins over the panel, random paths (UI/UX 12.4). */
   private startCoins(durationMs: number): void {
     const textures = getSheetTextures('A110');
     const coins: { sprite: AnimatedSprite; vx: number; vy: number }[] = [];
     const count = 8 + Math.floor(Math.random() * 9);
     for (let i = 0; i < count; i++) {
-      const coin = this.createAnimation([...textures], COIN_FPS);
+      const coin = this.createAnimation([...textures], SHEET_FPS);
       coin.gotoAndPlay(Math.floor(Math.random() * textures.length));
       coin.position.set(760 + Math.random() * 400, 430 + Math.random() * 60);
       coin.scale.set(0.7 + Math.random() * 0.5);
@@ -329,7 +329,7 @@ export class WinPresenter {
   }
 
   /**
-   * 24 fps looping sheet animation clipped to the symbol's own cell/column
+   * 30 fps looping sheet animation clipped to the symbol's own cell/column
    * bounds (12.4); frames advance from the owned ticker, not Ticker.shared.
    */
   private playSheet(

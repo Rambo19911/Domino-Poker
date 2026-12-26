@@ -1,14 +1,12 @@
 .slotsGameRoot {
   --gold-100: #fff0c9;
   --gold-400: #f2c14e;
-  --gold-700: #9a5a10;
-  --cyan-400: #28c7f2;
-  --blue-800: #063e5d;
-  --brown-900: #1a0904;
-  --modal-950: #160c12;
-  --error-600: #b93a2d;
-  --scrim: rgba(7, 3, 12, 0.78);
-  --page-bg: #06030c;
+  --emerald-600: #1d6b50;
+  --mint-400: #5ff0be;
+  --emerald-800: #0f4a38;
+  --lacquer-900: #0a1f18;
+  --scrim: rgba(3, 10, 8, 0.78);
+  --page-bg: #050e0b;
   --motion-fast: 120ms;
   --motion-control: 180ms;
   --motion-panel: 250ms;
@@ -49,12 +47,10 @@
   background: var(--page-bg);
   color: var(--gold-100);
   text-align: center;
-  font-family: Arial, sans-serif;
 }
 
 .slotsGameRoot .load-error h1 {
   margin: 0;
-  font-family: Georgia, 'Times New Roman', serif;
   font-size: 44px;
   letter-spacing: 2px;
 }
@@ -68,7 +64,7 @@
   padding: 14px 44px;
   border: 2px solid var(--gold-400);
   border-radius: 12px;
-  background: var(--brown-900);
+  background: var(--lacquer-900);
   color: var(--gold-100);
   font-size: 24px;
   font-weight: 700;
@@ -76,10 +72,10 @@
 }
 
 .slotsGameRoot .load-error button:hover {
-  background: var(--gold-700);
+  background: var(--emerald-600);
 }
 
 .slotsGameRoot .load-error button:focus-visible {
-  outline: 3px solid var(--cyan-400);
+  outline: 3px solid var(--mint-400);
   outline-offset: 4px;
 }

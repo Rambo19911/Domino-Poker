@@ -58,8 +58,8 @@ export class GameScene {
     this.hud = new Hud(ticker, handlers);
 
     this.addStatic('A003', 'background'); // Background
-    this.addStatic('A027', 'frame'); // Temple
-    this.addStatic('A026', 'reelBackground'); // SlotMachine3x5
+    this.addStatic('A027', 'frame'); // The machine
+    this.addStatic('A026', 'reelBackground'); // The five strips
 
     // The gold win-line core sits behind the symbols but above the reel
     // background (UI/UX 12.1), so its underlay precedes the reel grid.
@@ -77,7 +77,7 @@ export class GameScene {
     );
 
     this.addStatic('A019', 'header'); // Jackpot label
-    this.addStatic('A025', 'header'); // Ra ornament (header bounds)
+    this.addStatic('A025', 'header'); // Winged stone (header bounds)
     // Rules button (UI/UX 8.1): interactive, 96x96 hit area (UI/UX 20.1).
     this.rulesButton = new HudButton(
       'rules',
@@ -87,7 +87,7 @@ export class GameScene {
     );
     this.layers.get('header').addChild(this.rulesButton.control);
     this.jackpotText = createValueText(JACKPOT_VALUE_TEXT, {
-      fill: COLORS.jackpotCyan,
+      fill: COLORS.jackpot,
       shadowColor: COLORS.jackpotShadow,
     });
     this.layers.get('header').addChild(this.jackpotText);

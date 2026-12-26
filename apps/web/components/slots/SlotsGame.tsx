@@ -46,7 +46,7 @@ export default function SlotsGame({
 }: SlotsGameProps): React.JSX.Element {
   const hostRef = useRef<HTMLDivElement | null>(null);
   // Callback-i tiek lasīti caur ref, lai efekts nepārstartētu spēli, kad vecāks
-  // pārrenderējas — Pixi restarts nozīmētu 4,5 MiB assets ielādi no jauna.
+  // pārrenderējas — Pixi restarts nozīmētu visu bilžu ielādi no jauna.
   const latest = useRef({ getToken, onBalanceChange, getSoundSettings });
   latest.current = { getToken, onBalanceChange, getSoundSettings };
 
@@ -109,7 +109,7 @@ export default function SlotsGame({
       host.replaceChildren();
     };
     // `initialBalance` apzināti NAV atkarībās: tā ir tikai sēkla. Pārstartēšana
-    // nozīmētu 4,5 MiB assets ielādi no jauna. Dialogs ir modāls, tāpēc, kamēr spēle
+    // nozīmētu visu bilžu ielādi no jauna. Dialogs ir modāls, tāpēc, kamēr spēle
     // ir atvērta, konta bilanci maina TIKAI pati spēle — sinhronizācija nav vajadzīga.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

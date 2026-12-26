@@ -40,7 +40,8 @@ function startAssets(manifest: ReturnType<typeof createBundleManifest>): Promise
     manifest: {
       bundles: manifest.bundles.map((bundle) => ({
         name: bundle.name,
-        assets: bundle.assets.map((asset) => ({ alias: asset.alias, src: asset.src })),
+        // The pictures are drawn up to two times smaller than they are: without mipmaps thin gold lines flicker.
+        assets: bundle.assets.map((asset) => ({ ...asset, data: { autoGenerateMipmaps: true } })),
       })),
     },
   });
@@ -367,7 +368,7 @@ export class GameApp {
 /**
  * Plan section 13.6: after loading, every texture must match the manifest
  * source size; a mismatch means wrong or corrupted assets and blocks the game.
- * Raw PNG pixels are compared, so a texture resolution can never mask a
+ * Raw pixels are compared, so a texture resolution can never mask a
  * wrong-size file.
  */
 function assertTextureDimensions(assets: readonly { readonly alias: AssetId }[]): void {

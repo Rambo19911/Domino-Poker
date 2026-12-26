@@ -1,5 +1,5 @@
 import { Text, type Ticker } from 'pixi.js';
-import { COLORS, FONTS, MIN_VALUE_FONT_SIZE, type TextSpec } from '../config/layout';
+import { COLORS, FONT_FAMILY, MIN_VALUE_FONT_SIZE, type TextSpec } from '../config/layout';
 
 export interface ValueTextOptions {
   readonly fill?: string;
@@ -14,12 +14,12 @@ export function createValueText(spec: TextSpec, options: ValueTextOptions = {}):
   const text = new Text({
     text: '',
     style: {
-      fontFamily: [...FONTS.numbers],
+      fontFamily: [...FONT_FAMILY],
       fontSize: spec.fontSize,
       fontWeight: String(spec.fontWeight) as '600' | '700',
       fill: options.fill ?? COLORS.gold100,
       dropShadow: {
-        color: options.shadowColor ?? COLORS.brown900,
+        color: options.shadowColor ?? COLORS.lacquer900,
         alpha: 1,
         angle: Math.PI / 2,
         blur: 2,

@@ -219,13 +219,13 @@ export class AccessibilityBridge {
 function createRotateOverlay(): HTMLDivElement {
   const overlay = document.createElement('div');
   overlay.className = 'rotate-overlay';
-  const ra = document.createElement('img');
-  ra.src = getAssetDefinition('A025').url;
-  ra.alt = '';
+  const ornament = document.createElement('img');
+  ornament.src = getAssetDefinition('A025').url;
+  ornament.alt = '';
   const title = document.createElement('h2');
   title.textContent = 'ROTATE YOUR DEVICE';
   const body = document.createElement('p');
   body.textContent = 'This game is designed for landscape mode.';
-  overlay.append(ra, title, body);
+  overlay.append(ornament, title, body);
   return overlay;
 }

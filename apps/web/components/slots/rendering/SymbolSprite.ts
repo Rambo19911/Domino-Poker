@@ -1,14 +1,13 @@
 import { Assets, Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import { SYMBOL_ASSET_IDS, getAssetDefinition, type Point } from '../config/assetManifest';
-import { DOMINO_RENDER_SCALE, TIER_PULSE, TIER_STYLES } from '../config/layout';
+import { DOMINO_SIZE, TIER_OUTLINES, TIER_PULSE } from '../config/layout';
 import type { SymbolId } from '@domino-poker/core/slots';
 import type { TierPulse } from './TierPulse';
 
 /**
  * One reel cell symbol as a state component (UI/UX sections 6.4, 6.4.1, 22.4):
- * the final state renders dominoes at 1.3x with their tier tint and pulsing
- * perimeter outline; the blur state renders at the same scale without tint or
- * outline. Textures are swapped in place, so spins never allocate sprites.
+ * the final state carries the pulsing outline of a trump or an ace, the blur
+ * state has none. Textures are swapped in place, so spins never allocate sprites.
  */
 export class SymbolSprite {
   readonly container = new Container();
@@ -42,47 +41,33 @@ export class SymbolSprite {
       throw new Error(`Symbol ${symbolId} is not cell-placed`);
     }
 
-    this.finalSprite.scale.set(1);
-    this.finalSprite.texture = Assets.get<Texture>(ids.final);
-    this.blurSprite.scale.set(1);
+    // The blur pictures are authored at design size and stay native.
     this.blurSprite.texture = Assets.get<Texture>(ids.blur);
-
-    if (definition.placement.renderSize !== 'native') {
-      this.finalSprite.width = definition.placement.renderSize.width;
-      this.finalSprite.height = definition.placement.renderSize.height;
-      // Major/special blur assets are authored at cell size and stay native.
-    } else if (definition.math?.kind === 'domino') {
-      this.finalSprite.scale.set(DOMINO_RENDER_SCALE);
-      this.blurSprite.scale.set(DOMINO_RENDER_SCALE);
-    }
-
-    const tint =
-      definition.math?.kind === 'domino' ? TIER_STYLES[definition.math.tier]?.tint : undefined;
-    this.finalSprite.tint = tint ?? 0xffffff;
+    this.finalSprite.texture = Assets.get<Texture>(ids.final);
+    this.finalSprite.setSize(definition.placement.renderSize);
     this.rebuildOutline(
-      definition.math?.kind === 'domino' ? TIER_STYLES[definition.math.tier] : undefined,
+      definition.math?.kind === 'domino' ? TIER_OUTLINES[definition.math.tier] : undefined,
     );
     this.container.label = symbolId;
   }
 
-  private rebuildOutline(style: { readonly outline: number } | undefined): void {
+  private rebuildOutline(color: number | undefined): void {
     if (this.outline !== null) {
       this.pulse.unregister(this.outline);
       this.outline.destroy();
       this.outline = null;
     }
-    if (style === undefined) return;
-    const width = this.finalSprite.width;
-    const height = this.finalSprite.height;
+    if (color === undefined) return;
+    const { width, height } = DOMINO_SIZE;
     this.outline = new Graphics()
       .roundRect(-width / 2, -height / 2, width, height, TIER_PULSE.cornerRadius)
-      .stroke({ color: style.outline, width: TIER_PULSE.strokeWidth });
+      .stroke({ color, width: TIER_PULSE.strokeWidth });
     this.outline.visible = this.finalSprite.visible;
     this.container.addChild(this.outline);
     this.pulse.register(this.outline);
   }
 
-  /** Final state: sharp texture, tier tint and outline; blur hidden. */
+  /** Final state: sharp texture and tier outline; blur hidden. */
   showFinal(): void {
     this.finalSprite.visible = true;
     if (this.outline !== null) this.outline.visible = true;
@@ -91,7 +76,7 @@ export class SymbolSprite {
     this.blurSprite.y = 0;
   }
 
-  /** SPINNING state: blur texture only, no tint/outline (UI/UX 6.4.1). */
+  /** SPINNING state: blur texture only, no outline (UI/UX 6.4.1). */
   showBlur(): void {
     this.finalSprite.visible = false;
     if (this.outline !== null) this.outline.visible = false;
