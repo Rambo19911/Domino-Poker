@@ -1,4 +1,4 @@
-import { DAILY_TASKS, type BossTicketsAnswer, type PyramidDay, type RoomSummary } from "@domino-poker/shared";
+import { DAILY_TASKS, SEASON_LOOKS, type BossTicketsAnswer, type PyramidDay, type RoomSummary } from "@domino-poker/shared";
 import { expect, test, type Page } from "@playwright/test";
 
 import { BOSSES } from "../../apps/web/lib/boss/bosses";
@@ -45,10 +45,15 @@ test.describe("the open rooms of Classic Domino", () => {
   for (const size of [OWNERS, LAPTOP])
     test(`the words on the table are read well at ${size.width}x${size.height}`, async ({ page }) => {
       await open(page, size, 0, "it");
-      await expect(page.locator(`${at("classicList")} .decorPicture:not([data-ready])`)).toHaveCount(0);
-      const words = await readings(page, page.locator(".classicRoomsEmpty > :not(button)"));
-      expect(words).toHaveLength(2);
-      for (const { words: line, contrast } of words) expect.soft(contrast, line).toBeGreaterThanOrEqual(4.5);
+      // A season has a table of its own, and may have snow under the words.
+      for (const look of ["base", ...SEASON_LOOKS]) {
+        await page.evaluate((id) => (id === "base" ? delete document.documentElement.dataset.theme : (document.documentElement.dataset.theme = id)), look);
+        await expect(page.locator(`${at("classicList")}[data-look="${look}"] .decorPicture[data-ready]`)).not.toHaveCount(0);
+        await expect(page.locator(`${at("classicList")} .decorPicture:not([data-ready])`)).toHaveCount(0);
+        const words = await readings(page, page.locator(".classicRoomsEmpty > :not(button)"));
+        expect(words).toHaveLength(2);
+        for (const { words: line, contrast } of words) expect.soft(contrast, `${look}: ${line}`).toBeGreaterThanOrEqual(4.5);
+      }
     });
 
   test("a tab without rooms has the whole table, whatever the other tabs have", async ({ page }) => {

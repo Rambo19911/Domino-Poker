@@ -114,3 +114,12 @@
   background: color-mix(in srgb, var(--danger) 18%, var(--overlay));
   color: var(--danger-text-coral);
 }
+
+/* The table of an empty list of rooms has snow under the words, brightest under the ends of a long line. */
+[data-theme="winter"] .classicRoomsBody:has(> .decor) .classicRoomsEmpty {
+  background: radial-gradient(400px 90px, rgb(var(--cup-layer-rgb) / 0.9) 30%, transparent);
+}
+
+[data-theme="winter"] .classicRoomsBody:has(> .decor) .classicRoomsEmpty > :not(button) {
+  text-shadow: 0 0 3px rgb(var(--cup-layer-rgb)), 0 0 5px rgb(var(--cup-layer-rgb)), 0 0 8px rgb(var(--cup-layer-rgb));
+}
