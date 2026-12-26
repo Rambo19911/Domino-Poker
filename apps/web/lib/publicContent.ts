@@ -106,9 +106,9 @@ const SCREENSHOT_TEXT: Record<IndexedLocale, Readonly<Record<ScreenshotSlug, Scr
         "The Boss Arena: three bosses who each play in their own way, and two challenges that are new every week."
     },
     "domino-poker-store-season": {
-      alt: "The Store's Club tab with the winter collection: a tile back, an avatar frame, a table emblem and a banner in an ice palace, and the chosen item on the player's picture beside them.",
+      alt: "The Store's Club tab with the winter collection: a tile back, an avatar frame, a table emblem and a banner in an ice palace, and beside them the winter look with the price of the whole collection.",
       caption:
-        "The Store: every season has its own collection, and you see each item on yourself before you spend your coins."
+        "The Store: every season has its own collection, and whoever owns all of it can wear that season's look all year."
     },
     "domino-poker-table-gifts": {
       alt: "An online table of four players with gifts by their pictures, and the window open in which one of sixteen gifts is chosen for a player.",
@@ -138,9 +138,9 @@ const SCREENSHOT_TEXT: Record<IndexedLocale, Readonly<Record<ScreenshotSlug, Scr
         "Boss Arena: trīs bosi, katrs ar savu spēles stilu, un divi izaicinājumi, kas katru nedēļu sākas no jauna."
     },
     "domino-poker-store-season": {
-      alt: "Veikala cilne Club ar ziemas kolekciju: kauliņu muguriņa, avatāra rāmis, galda emblēma un baneris ledus pilī, bet blakus izvēlētā lieta pie paša spēlētāja attēla.",
+      alt: "Veikala cilne Club ar ziemas kolekciju: kauliņu muguriņa, avatāra rāmis, galda emblēma un baneris ledus pilī, bet tiem blakus — ziemas izskats ar visas kolekcijas cenu.",
       caption:
-        "Veikals: katram gadalaikam ir sava kolekcija, un katru lietu redzi uz sevis, pirms tērē monētas."
+        "Veikals: katram gadalaikam ir sava kolekcija, un ikviens, kam tā visa pieder, var izmantot šī gadalaika izskatu visu gadu."
     },
     "domino-poker-table-gifts": {
       alt: "Tiešsaistes galds ar četriem spēlētājiem un dāvanām pie viņu attēliem, atvērts logs, kurā spēlētājam izvēlas vienu no sešpadsmit dāvanām.",
@@ -529,7 +529,7 @@ const HOME: Record<IndexedLocale, HomeContent> = {
       {
         heading: "The Store and your look",
         paragraphs: [
-          "Gold coins are earned by playing and spent in the Store: on what your tiles are made of, their backs, avatar frames, titles, banners, emblems, themes and sounds. In the Vault you forge your own 28 tiles step by step, and every season has a collection of its own.",
+          "Gold coins are earned by playing and spent in the Store: on what your tiles are made of, their backs, avatar frames, titles, banners, emblems, themes and sounds. In the Vault you forge your own 28 tiles step by step, and every season has a collection of its own: own all of it, and the whole game can wear that season, with its scenery, its colours and what falls from the sky.",
           "The other players see what you wear, and the bots wear things from the Store too. Two things do more than change looks: The Sage suggests moves, and its fourth level, Match Analyst, judges every bid and every tile of your finished games; and the slam Lightning turns one random tile of an opponent face up, once per game."
         ]
       }
@@ -603,7 +603,7 @@ const HOME: Record<IndexedLocale, HomeContent> = {
       {
         heading: "Veikals un tavs izskats",
         paragraphs: [
-          "Zelta monētas nopelna spēlējot un tērē veikalā: kauliņu materiālam un muguriņām, avatāra rāmjiem, tituliem, baneriem, emblēmām, tēmām un skaņām. Seifā soli pa solim izkal savus 28 kauliņus, un katram gadalaikam ir sava kolekcija.",
+          "Zelta monētas nopelna spēlējot un tērē veikalā: kauliņu materiālam un muguriņām, avatāra rāmjiem, tituliem, baneriem, emblēmām, tēmām un skaņām. Seifā soli pa solim izkal savus 28 kauliņus, bet katram gadalaikam ir sava kolekcija: iegūsti to visu, un visa spēle varēs ietērpties šajā gadalaikā — ar tā ainavu, krāsām un to, kas krīt no debesīm.",
           "Pārējie spēlētāji redz, ko tu nēsā, un arī boti nēsā lietas no veikala. Divas lietas maina ne tikai izskatu: The Sage iesaka gājienus, bet tā ceturtais līmenis Match Analyst izvērtē katru solījumu un katru kauliņu tavās pabeigtajās spēlēs; savukārt sitiens Lightning reizi spēlē atver vienu nejaušu pretinieka kauliņu."
         ]
       }

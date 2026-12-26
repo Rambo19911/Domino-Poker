@@ -4,7 +4,7 @@
 //      (a production build: a development server draws its own badge into the page):
 //        NEXT_PUBLIC_CUP_MODE=on NEXT_PUBLIC_CLASSIC_MODE=on NEXT_PUBLIC_CLASSIC_FIVES=on npm run build -w apps/web
 //   2. Take the raw pictures:
-//        CUP_E2E=1 CLASSIC_E2E=1 FIVES_E2E=1 PUBLIC_SHOTS_DIR=<folder> npx playwright test public-shots
+//        CUP_E2E=1 CLASSIC_E2E=1 FIVES_E2E=1 E2E_DATABASE_URL=<a PostgreSQL> PUBLIC_SHOTS_DIR=<folder> npx playwright test public-shots
 //   3. Make the files:
 //        node scripts/public-images.mjs <folder>
 //
