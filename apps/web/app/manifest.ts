@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-import { appStrings, defaultLocale } from "../lib/i18n";
+import { GAME_DESCRIPTION } from "../lib/gameMetadata";
 
 /**
  * Web App Manifest (→ /manifest.webmanifest). Padara spēli instalējamu uz telefona
@@ -9,11 +9,10 @@ import { appStrings, defaultLocale } from "../lib/i18n";
  * izmanto ainavu, bet telefons portrētu.
  */
 export default function manifest(): MetadataRoute.Manifest {
-  const t = appStrings[defaultLocale];
   return {
     name: "Domino Poker",
     short_name: "Domino Poker",
-    description: t.metadataDescription,
+    description: GAME_DESCRIPTION,
     start_url: "/",
     scope: "/",
     display: "standalone",

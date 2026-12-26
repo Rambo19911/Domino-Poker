@@ -26,8 +26,6 @@ export const hu = {
   weeklyInfoConditions: "Fejezz be többjátékos játszmákat, vagy nyerj egyjátékos játszmákat a leírtak szerint.",
   weeklyInfoReset: "A haladás minden hétfőn 00:00 UTC-kor visszaáll. Minden jutalmat külön gyűjts be.",
   localeCode: "hu",
-  metadataTitle: "Domino Poker",
-  metadataDescription: "Egyszemélyes Domino Poker, újraépítve Next.js és TypeScript alapokon.",
   appTitle: "Domino Poker",
   lobbyTitle: "Domino Poker",
   lobbySubtitle: "Válassz játékmódot a kezdéshez.",

@@ -26,8 +26,6 @@ export const no = {
   weeklyInfoConditions: "Fullfør flerspillerpartier eller vinn enkeltspillerpartier som beskrevet.",
   weeklyInfoReset: "Fremgangen nullstilles hver mandag kl. 00:00 UTC. Hent hver belønning for seg.",
   localeCode: "no",
-  metadataTitle: "Domino Poker",
-  metadataDescription: "Enspiller Domino Poker gjenoppbygd med Next.js og TypeScript.",
   appTitle: "Domino Poker",
   lobbyTitle: "Domino Poker",
   lobbySubtitle: "Velg en spillmodus for å begynne.",

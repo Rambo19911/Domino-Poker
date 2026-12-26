@@ -26,8 +26,6 @@ export const da = {
   weeklyInfoConditions: "Gennemfør multiplayer-spil eller vind singleplayer-spil som beskrevet.",
   weeklyInfoReset: "Fremskridt nulstilles hver mandag kl. 00:00 UTC. Indløs hver belønning for sig.",
   localeCode: "da",
-  metadataTitle: "Domino Poker",
-  metadataDescription: "Single-player Domino Poker genopbygget med Next.js og TypeScript.",
   appTitle: "Domino Poker",
   lobbyTitle: "Domino Poker",
   lobbySubtitle: "Vælg en spiltilstand for at begynde.",

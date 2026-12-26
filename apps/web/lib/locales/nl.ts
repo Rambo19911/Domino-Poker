@@ -26,8 +26,6 @@ export const nl = {
   weeklyInfoConditions: "Voltooi multiplayer-potjes of win singleplayer-potjes zoals beschreven.",
   weeklyInfoReset: "De voortgang wordt elke maandag om 00:00 UTC gereset. Claim elke beloning afzonderlijk.",
   localeCode: "nl",
-  metadataTitle: "Domino Poker",
-  metadataDescription: "Singleplayer Domino Poker, opnieuw gebouwd met Next.js en TypeScript.",
   appTitle: "Domino Poker",
   lobbyTitle: "Domino Poker",
   lobbySubtitle: "Kies een spelmodus om te beginnen.",

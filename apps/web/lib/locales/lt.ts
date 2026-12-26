@@ -26,8 +26,6 @@ export const lt = {
   weeklyInfoConditions: "Užbaik kelių žaidėjų partijas arba laimėk vieno žaidėjo partijas kaip aprašyta.",
   weeklyInfoReset: "Pažanga atsinaujina kiekvieną pirmadienį 00:00 UTC. Kiekvieną apdovanojimą atsiimk atskirai.",
   localeCode: "lt",
-  metadataTitle: "Domino Poker",
-  metadataDescription: "Vieno žaidėjo Domino Poker, sukurtas iš naujo su Next.js ir TypeScript.",
   appTitle: "Domino Poker",
   lobbyTitle: "Domino Poker",
   lobbySubtitle: "Pasirinkite žaidimo režimą, kad pradėtumėte.",

@@ -26,8 +26,6 @@ export const cs = {
   weeklyInfoConditions: "Dokonči hry pro více hráčů nebo vyhraj hry pro jednoho hráče podle popisu.",
   weeklyInfoReset: "Postup se resetuje každé pondělí v 00:00 UTC. Každou odměnu vyzvedni samostatně.",
   localeCode: "cs",
-  metadataTitle: "Domino Poker",
-  metadataDescription: "Hra Domino Poker pro jednoho hráče, přestavěná s Next.js a TypeScriptem.",
   appTitle: "Domino Poker",
   lobbyTitle: "Domino Poker",
   lobbySubtitle: "Začněte výběrem herního režimu.",

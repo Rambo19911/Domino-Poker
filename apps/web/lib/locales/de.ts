@@ -26,8 +26,6 @@ export const de = {
   weeklyInfoConditions: "Beende Mehrspieler-Partien oder gewinne Einzelspieler-Partien wie beschrieben.",
   weeklyInfoReset: "Der Fortschritt wird jeden Montag um 00:00 UTC zurückgesetzt. Löse jede Belohnung einzeln ein.",
   localeCode: "de",
-  metadataTitle: "Domino Poker",
-  metadataDescription: "Einzelspieler-Domino-Poker, neu aufgebaut mit Next.js und TypeScript.",
   appTitle: "Domino Poker",
   lobbyTitle: "Domino Poker",
   lobbySubtitle: "Wähle einen Spielmodus, um zu beginnen.",

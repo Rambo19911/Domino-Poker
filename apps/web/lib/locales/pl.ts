@@ -26,8 +26,6 @@ export const pl = {
   weeklyInfoConditions: "Ukończ gry wieloosobowe lub wygraj gry jednoosobowe zgodnie z opisem.",
   weeklyInfoReset: "Postęp resetuje się w każdy poniedziałek o 00:00 UTC. Każdą nagrodę odbierasz osobno.",
   localeCode: "pl",
-  metadataTitle: "Domino Poker",
-  metadataDescription: "Domino Poker dla jednego gracza, zbudowany od nowa z Next.js i TypeScript.",
   appTitle: "Domino Poker",
   lobbyTitle: "Domino Poker",
   lobbySubtitle: "Wybierz tryb gry, aby zacząć.",

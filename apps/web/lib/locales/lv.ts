@@ -30,9 +30,6 @@ export const lv = {
   weeklyInfoConditions: "Pabeidz daudzspēlētāju spēles vai uzvari viena spēlētāja spēles, kā aprakstīts.",
   weeklyInfoReset: "Progress atiestatās katru pirmdienu plkst. 00:00 UTC. Katru balvu savāc atsevišķi.",
   localeCode: "lv",
-  metadataTitle: "Domino Poker",
-  metadataDescription:
-    "Spēlē Domino Poker pārlūkā — stiķu domino spēle ar viena spēlētāja režīmu pret botiem un reāllaika četru spēlētāju galdiem.",
   appTitle: "Domino Poker",
   lobbyTitle: "Domino Poker",
   lobbySubtitle: "Izvēlies spēles režīmu, lai sāktu.",

@@ -26,8 +26,6 @@ export const ro = {
   weeklyInfoConditions: "Termină partide multiplayer sau câștigă partide single-player conform descrierii.",
   weeklyInfoReset: "Progresul se resetează în fiecare luni la 00:00 UTC. Revendică fiecare recompensă separat.",
   localeCode: "ro",
-  metadataTitle: "Domino Poker",
-  metadataDescription: "Domino Poker pentru un singur jucător, reconstruit cu Next.js și TypeScript.",
   appTitle: "Domino Poker",
   lobbyTitle: "Domino Poker",
   lobbySubtitle: "Alege un mod de joc pentru a începe.",

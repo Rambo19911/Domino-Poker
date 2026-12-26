@@ -26,8 +26,6 @@ export const sk = {
   weeklyInfoConditions: "Dokonči hry pre viac hráčov alebo vyhraj hry pre jedného hráča podľa opisu.",
   weeklyInfoReset: "Postup sa resetuje každý pondelok o 00:00 UTC. Každú odmenu si vyzdvihni samostatne.",
   localeCode: "sk",
-  metadataTitle: "Domino Poker",
-  metadataDescription: "Domino Poker pre jedného hráča, prebudovaný s Next.js a TypeScriptom.",
   appTitle: "Domino Poker",
   lobbyTitle: "Domino Poker",
   lobbySubtitle: "Začnite výberom herného režimu.",

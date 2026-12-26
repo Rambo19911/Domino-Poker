@@ -26,8 +26,6 @@ export const uk = {
   weeklyInfoConditions: "Завершуй багатокористувацькі партії або вигравай одиночні партії, як описано.",
   weeklyInfoReset: "Прогрес скидається щопонеділка о 00:00 UTC. Кожну винагороду забирай окремо.",
   localeCode: "uk",
-  metadataTitle: "Domino Poker",
-  metadataDescription: "Однокористувацький Domino Poker, перебудований на Next.js і TypeScript.",
   appTitle: "Domino Poker",
   lobbyTitle: "Domino Poker",
   lobbySubtitle: "Виберіть режим гри, щоб почати.",

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 
 import { AppShell } from "../../components/AppShell";
 import { JsonLd } from "../../components/JsonLd";
-import { appStrings, defaultLocale } from "../../lib/i18n";
+import { GAME_DESCRIPTION, GAME_TITLE } from "../../lib/gameMetadata";
+import { defaultLocale } from "../../lib/i18n";
 import { GAME_PATH, OG_IMAGE, SITE_NAME, SITE_URL } from "../../lib/site";
 import { siteStructuredData } from "../../lib/siteStructuredData";
 
@@ -26,15 +27,15 @@ export const metadata: Metadata = {
     type: "website",
     url: GAME_PATH,
     siteName: SITE_NAME,
-    title: appStrings[defaultLocale].metadataTitle,
-    description: appStrings[defaultLocale].metadataDescription,
+    title: GAME_TITLE,
+    description: GAME_DESCRIPTION,
     images: [OG_IMAGE_DESCRIPTOR]
   },
   twitter: {
     // 1200×630 attēls tagad eksistē (10.3), tāpēc kartīte pāriet uz lielo formātu.
     card: "summary_large_image",
-    title: appStrings[defaultLocale].metadataTitle,
-    description: appStrings[defaultLocale].metadataDescription,
+    title: GAME_TITLE,
+    description: GAME_DESCRIPTION,
     images: [OG_IMAGE_DESCRIPTOR]
   },
   robots: {

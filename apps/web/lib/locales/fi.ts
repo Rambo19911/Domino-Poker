@@ -26,8 +26,6 @@ export const fi = {
   weeklyInfoConditions: "Pelaa moninpelit loppuun tai voita yksinpelipelejä kuvatulla tavalla.",
   weeklyInfoReset: "Edistyminen nollautuu joka maanantai klo 00:00 UTC. Lunasta jokainen palkinto erikseen.",
   localeCode: "fi",
-  metadataTitle: "Domino Poker",
-  metadataDescription: "Yksinpelattava Domino Poker rakennettu uudelleen Next.js:llä ja TypeScriptillä.",
   appTitle: "Domino Poker",
   lobbyTitle: "Domino Poker",
   lobbySubtitle: "Aloita valitsemalla pelitila.",

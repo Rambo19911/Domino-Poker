@@ -26,8 +26,6 @@ export const sv = {
   weeklyInfoConditions: "Slutför flerspelarpartier eller vinn enspelarpartier enligt beskrivningen.",
   weeklyInfoReset: "Framsteg återställs varje måndag kl. 00:00 UTC. Hämta varje belöning för sig.",
   localeCode: "sv",
-  metadataTitle: "Domino Poker",
-  metadataDescription: "Domino Poker för en spelare, ombyggt med Next.js och TypeScript.",
   appTitle: "Domino Poker",
   lobbyTitle: "Domino Poker",
   lobbySubtitle: "Välj ett spelläge för att börja.",

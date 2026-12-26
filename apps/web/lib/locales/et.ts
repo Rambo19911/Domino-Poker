@@ -26,8 +26,6 @@ export const et = {
   weeklyInfoConditions: "Lõpeta mitmikmängu partiid või võida üksikmängu partiisid nagu kirjeldatud.",
   weeklyInfoReset: "Edenemine lähtestub igal esmaspäeval kell 00:00 UTC. Nõua iga auhind eraldi.",
   localeCode: "et",
-  metadataTitle: "Domino Poker",
-  metadataDescription: "Üksikmängija Domino Poker, mis on uuesti ehitatud Next.js-i ja TypeScriptiga.",
   appTitle: "Domino Poker",
   lobbyTitle: "Domino Poker",
   lobbySubtitle: "Vali alustamiseks mängurežiim.",

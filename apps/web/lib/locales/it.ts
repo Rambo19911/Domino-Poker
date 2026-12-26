@@ -26,8 +26,6 @@ export const it = {
   weeklyInfoConditions: "Completa partite multigiocatore o vinci partite in singolo come descritto.",
   weeklyInfoReset: "I progressi si azzerano ogni lunedì alle 00:00 UTC. Riscuoti ogni ricompensa separatamente.",
   localeCode: "it",
-  metadataTitle: "Domino Poker",
-  metadataDescription: "Domino Poker per giocatore singolo, ricostruito con Next.js e TypeScript.",
   appTitle: "Domino Poker",
   lobbyTitle: "Domino Poker",
   lobbySubtitle: "Scegli una modalità di gioco per iniziare.",

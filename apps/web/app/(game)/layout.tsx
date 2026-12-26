@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import "../globals.css";
-import { appStrings, defaultLocale } from "../../lib/i18n";
 import { BootstrapScripts, EarlyScript } from "../../components/BootstrapScripts";
 import { ClientErrorReporter } from "../../components/ClientErrorReporter";
 import { PwaRegister } from "../../components/PwaRegister";
 import { VisitCounter } from "../../components/VisitCounter";
+import { GAME_DESCRIPTION, GAME_TITLE } from "../../lib/gameMetadata";
+import { defaultLocale } from "../../lib/i18n";
 import { SITE_NAME, SITE_URL } from "../../lib/site";
 
 export const metadata: Metadata = {
@@ -14,10 +15,10 @@ export const metadata: Metadata = {
   title: {
     // Spēles saknei — pilns, dabisks nosaukums; veidne attiecas uz iespējamām
     // nākamajām šīs saknes lapām.
-    default: appStrings[defaultLocale].metadataTitle,
+    default: GAME_TITLE,
     template: `%s | ${SITE_NAME}`
   },
-  description: appStrings[defaultLocale].metadataDescription,
+  description: GAME_DESCRIPTION,
   applicationName: "Domino Poker",
   appleWebApp: {
     capable: true,
@@ -61,7 +62,7 @@ export default function RootLayout({
     // suppressHydrationWarning: tēmas bootstrap (zemāk) drīkst mainīt `<html
     // data-theme>` PIRMS hidratācijas; tas ir gaidīts vienlīmeņa neatbilstības
     // izņēmums (escape hatch), neslēpj bērnu mezglu neatbilstības.
-    <html lang={appStrings[defaultLocale].localeCode} suppressHydrationWarning>
+    <html lang={defaultLocale} suppressHydrationWarning>
       <body>
         {/* Tēmas un stikla bootstrap PIRMS krāsošanas (FOUC). Kopīgs ar publisko
             sakni, tāpēc dzīvo atsevišķā komponentā, nevis kopēts divreiz. */}

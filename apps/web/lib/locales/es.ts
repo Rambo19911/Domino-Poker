@@ -26,8 +26,6 @@ export const es = {
   weeklyInfoConditions: "Termina partidas multijugador o gana partidas para un jugador como se describe.",
   weeklyInfoReset: "El progreso se reinicia cada lunes a las 00:00 UTC. Reclama cada recompensa por separado.",
   localeCode: "es",
-  metadataTitle: "Domino Poker",
-  metadataDescription: "Domino Poker para un jugador, reconstruido con Next.js y TypeScript.",
   appTitle: "Domino Poker",
   lobbyTitle: "Domino Poker",
   lobbySubtitle: "Elige un modo de juego para empezar.",
