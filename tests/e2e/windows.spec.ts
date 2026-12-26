@@ -821,8 +821,8 @@ test("no line of a window's corners is cut off by its round edge, at any size", 
       const whole = await draw(0);
       const size = await page.locator("div").evaluate((element) => getComputedStyle(element, "::before").getPropertyValue("--frame-size"));
       expect(await apart(whole, await draw(0, "off")), "something is drawn").toBeGreaterThan(100);
-      // One step of 255 is Chrome's own: the same picture drawn twice has it too.
-      for (const round of ROUND) expect(await apart(whole, await draw(round)), `whole at ${size}, ${round}px round, ${deviceScaleFactor} dots a px`).toBeLessThanOrEqual(1);
+      // One or two steps of 255 are Chrome's own, two where there is no graphics card: the same picture drawn twice has them too. A line cut off differs by a hundred.
+      for (const round of ROUND) expect(await apart(whole, await draw(round)), `whole at ${size}, ${round}px round, ${deviceScaleFactor} dots a px`).toBeLessThanOrEqual(3);
     }
     await page.close();
   }
