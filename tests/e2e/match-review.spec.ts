@@ -85,8 +85,9 @@ test("a finished multiplayer game can be read by its own player at once, and by 
   expect(body).not.toContain(player.id);
   expect(await ask(matchId, stranger.token)).toEqual(nothing);
   expect((await ask(matchId)).status).toBe(401);
-  const recent = JSON.parse((await ask("recent", player.token)).body) as { readonly games: readonly unknown[] };
-  expect(recent.games).toEqual([{ matchId, rounds: 1, finishedAt: expect.any(Number), placement: expect.any(Number) }]);
+  // The list is made of results, and a result is written a moment after the game itself.
+  const recent = async () => (JSON.parse((await ask("recent", player.token)).body) as { readonly games: readonly unknown[] }).games;
+  await expect.poll(recent, { timeout: 15_000 }).toEqual([{ matchId, rounds: 1, finishedAt: expect.any(Number), placement: expect.any(Number) }]);
 });
 
 test("a multiplayer game played at the table can be reviewed right after its end", async ({ page, request }) => {

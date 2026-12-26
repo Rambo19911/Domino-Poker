@@ -8,6 +8,7 @@ import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE } from "./cup-mocks";
 import { giveEachOther, lossyLine } from "./give-each-other";
 import { serverOrigin } from "./ports";
+import { pressUntil } from "./press-until";
 import { reactToEachOther } from "./react-to-each-other";
 import { takeTheCup } from "./the-cup";
 
@@ -114,13 +115,16 @@ test("a person's picture shows in every game by their public key, they find them
   };
 
   await inGame("/", async (hers, his) => {
-    await hers.getByRole("button", { name: "Multiplayer", exact: true }).first().click();
-    await hers.getByRole("button", { name: /Create room/ }).first().click();
+    const rooms = (page: Page) => page.getByRole("button", { name: "Multiplayer", exact: true }).first();
+    const create = hers.getByRole("button", { name: /Create room/ }).first();
+    await pressUntil(rooms(hers), create, 60_000);
+    await create.click();
     await hers.getByRole("dialog").getByRole("button", { name: "Create room", exact: true }).click();
     await pictureIn(hers, ".mpSeatGrid");
     const page = await his();
-    await page.getByRole("button", { name: "Multiplayer", exact: true }).first().click();
-    await page.getByRole("button", { name: "Join", exact: true }).first().click();
+    const join = page.getByRole("button", { name: "Join", exact: true }).first();
+    await pressUntil(rooms(page), join, 60_000);
+    await join.click();
     await pictureIn(page, ".mpSeatGrid");
   });
 

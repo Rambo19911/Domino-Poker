@@ -3,6 +3,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 import { PLACES, seenOf, type Box, type Piece, type PlaceName } from "../../apps/web/lib/decor/places";
 import { serverPort } from "./ports";
+import { pressUntil } from "./press-until";
 import { readings } from "./readable";
 
 // What the tests of every screen with decor need: a server played by the test, and the questions they all ask. What is
@@ -49,13 +50,10 @@ export async function playServer(page: Page, { size, language = "en", guest = fa
   );
 }
 
-/** Opens a layer or a window from the lobby. A busy server shows the page a while before its buttons work, and a click in that time is lost: it is pressed until it opens. */
+/** Opens a layer or a window from the lobby. */
 export async function openFrom(page: Page, button: string, opened: string): Promise<void> {
   await page.goto("/");
-  await expect(async () => {
-    if (!(await page.locator(opened).isVisible())) await page.locator(button).click({ timeout: 1_000 });
-    await expect(page.locator(opened)).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 25_000 });
+  await pressUntil(page.locator(button), page.locator(opened));
 }
 
 export const at = (place: PlaceName): string => `.decor[data-place="${place}"]`;
