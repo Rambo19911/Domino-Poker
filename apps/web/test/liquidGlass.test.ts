@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_GLASS_SETTINGS } from "../lib/glass/settings";
+import { DEFAULT_GLASS_SETTINGS, GLASS_PRESETS } from "../lib/glass/settings";
 import { filterMarkup, lensWanted, opticsFor } from "../lib/glass/liquidGlass";
 
 const ON = { ...DEFAULT_GLASS_SETTINGS, enabled: true };
@@ -50,6 +50,11 @@ describe("SVG filter", () => {
     expect(m).toContain('scale="77"');
     expect(m).toContain('scale="63"');
     expect(m.match(/mode="screen"/g)).toHaveLength(2);
+  });
+
+  // Three bends of a whole window took it from 60 pictures a second to 20 (1920x910, Intel Arc 140T, 2026-12-26).
+  it.each([["regular", 1], ["clear", 1], ["thick", 1], ["lens", 3]] as const)("the style %s bends what is behind a window %i time(s): only the lens is there for its colours", (style, bends) => {
+    expect(filterMarkup({ ...base, ...GLASS_PRESETS[style] }).match(/feDisplacementMap/g)).toHaveLength(bends);
   });
 
   it("escapes the map URL so it cannot break out of the attribute", () => {

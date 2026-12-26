@@ -74,10 +74,11 @@ export const GLASS_RANGES: Readonly<Record<GlassLookKey, { min: number; max: num
  */
 export const GLASS_DIM: { readonly gain: number; readonly light: number } = { gain: 3.2, light: 0.21 };
 
+/** Colours that part at the edge cost two more bends of the whole window, so only the lens has them. */
 export const GLASS_PRESETS: Readonly<Record<GlassPresetId, GlassLook>> = {
-  regular: { refraction: 17, depth: 13, dispersion: 0.1, blur: 4, saturation: 1.7, rim: 0.75, tint: 0.33, shadow: 0.16 },
+  regular: { refraction: 17, depth: 13, dispersion: 0, blur: 4, saturation: 1.7, rim: 0.75, tint: 0.33, shadow: 0.16 },
   clear: { refraction: 12, depth: 10, dispersion: 0, blur: 1, saturation: 1.5, rim: 0.5, tint: 0.3, shadow: 0.16 },
-  thick: { refraction: 34, depth: 26, dispersion: 0.1, blur: 11, saturation: 1.9, rim: 0.75, tint: 0.38, shadow: 0.26 },
+  thick: { refraction: 34, depth: 26, dispersion: 0, blur: 11, saturation: 1.9, rim: 0.75, tint: 0.38, shadow: 0.26 },
   lens: { refraction: 64, depth: 44, dispersion: 0.35, blur: 0, saturation: 1.4, rim: 1, tint: 0.3, shadow: 0.17 }
 };
 
