@@ -198,6 +198,22 @@ test.describe("the multiplayer lobby", () => {
     await open(page, { size: PHONE }, [0, 0]);
     await expect(page.locator(".decor")).toHaveCount(0);
   });
+
+  // It steps back behind the rooms that can be joined, and is read as well in winter as without it.
+  for (const size of [FULL_SCREEN, LAPTOP, SMALL])
+    test(`what a room in play costs is read no worse in winter (${size.width}x${size.height})`, async ({ page }) => {
+      await open(page, { size }, [4, 4]);
+      const fees = page.locator(".mpRoomRow.isLocked .mpRoomFee");
+      const worst = async (look: string): Promise<number> => {
+        await page.evaluate((id) => (document.documentElement.dataset.theme = id), look);
+        await page.waitForLoadState("networkidle");
+        const read = await readings(page, fees);
+        expect(read).toHaveLength(2);
+        return Math.min(...read.map(({ contrast }) => contrast));
+      };
+      const standard = await worst("");
+      expect(await worst("winter")).toBeGreaterThanOrEqual(standard);
+    });
 });
 
 test.describe("the Daily Pyramid", () => {

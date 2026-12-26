@@ -4,6 +4,7 @@
 
    What a season's stylesheet says (test/season/seasonLook.test.ts holds each to it):
      the four screens    the picture behind each, wide and upright, and the colours that go with it
+     --overlay, --dialog-surface   the boxes in windows and at the tables
      --frame-line        the metal of corners and dividing lines
      --decor-deep        the darker light behind the objects
      --corner-light      the light on what lies in a screen's corners: white is that of day
@@ -69,6 +70,13 @@
   }
 }
 
+/* ---- The boxes in windows and at the tables: the score, the chat, a group of settings. As dark as the olive of the
+   standard look, for the words on them. ---- */
+[data-theme="winter"] {
+  --overlay: #142538; --overlay-rgb: 20 37 56;
+  --dialog-surface: #1d3248;
+}
+
 /* ---- On every window: a drift of snow with icicles. ---- */
 [data-theme="winter"],
 [data-theme="winter"] .glass {
@@ -81,4 +89,14 @@
   --cap-bottom: 0px;
   --cap-side: calc(12px * var(--cap-scale));
   --cap-outset: var(--cap-top) var(--cap-side) 0 var(--cap-side);
+}
+
+/* The icicles end behind the icon of the daily window's title: the window's own dark keeps them apart. */
+[data-theme="winter"] .dailyWindow h2 svg {
+  filter: drop-shadow(0 0 1px var(--window)) drop-shadow(0 0 3px var(--window)) drop-shadow(0 0 5px var(--window));
+}
+
+/* A room in play steps back, but the light of the cabin's windows is behind it: a little less far than without winter. */
+[data-theme="winter"] .mpRoomRow.isLocked {
+  opacity: 0.72;
 }

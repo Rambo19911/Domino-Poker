@@ -32,10 +32,12 @@
   height: 170px;
 }
 
-@media (max-height: 740px) and (min-width: 901px) {
-  .treePane > .decor[data-place="dailyTreeFoot"] {
-    --to-side: -22px;
-    --to-foot: -31px;
+@media (min-width: 901px) {
+  @container daily (max-height: 700px) {
+    .treePane > .decor[data-place="dailyTreeFoot"] {
+      --to-side: -22px;
+      --to-foot: -31px;
+    }
   }
 }
 
@@ -282,22 +284,24 @@
 }
 
 /* A laptop's browser leaves about 650 px. */
-@media (max-height: 740px) and (min-width: 901px) {
-  .fruitLine {
-    min-height: 42px;
-  }
+@media (min-width: 901px) {
+  @container daily (max-height: 700px) {
+    .fruitLine {
+      min-height: 42px;
+    }
 
-  .treeWay {
-    gap: 9px;
-  }
+    .treeWay {
+      gap: 9px;
+    }
 
-  .treeSteps li {
-    min-height: 44px;
-    padding: 1px 0;
-  }
+    .treeSteps li {
+      min-height: 44px;
+      padding: 1px 0;
+    }
 
-  .treeSteps img {
-    max-height: 40px;
+    .treeSteps img {
+      max-height: 40px;
+    }
   }
 }
 

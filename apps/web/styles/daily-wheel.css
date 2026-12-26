@@ -350,37 +350,39 @@
 }
 
 /* A laptop's browser leaves about 650 px. */
-@media (max-height: 740px) and (min-width: 901px) {
-  .dailySide {
-    gap: 9px;
-  }
+@media (min-width: 901px) {
+  @container daily (max-height: 700px) {
+    .dailySide {
+      gap: 9px;
+    }
 
-  .dailySide p {
-    font-size: 13px;
-    line-height: 1.38;
-  }
+    .dailySide p {
+      font-size: 13px;
+      line-height: 1.38;
+    }
 
-  .dailyMainButton.uiButton {
-    min-height: 42px;
-    font-size: 16px;
-  }
+    .dailyMainButton.uiButton {
+      min-height: 42px;
+      font-size: 16px;
+    }
 
-  .sideResult {
-    min-height: 34px;
-    font-size: 21px;
-  }
+    .sideResult {
+      min-height: 34px;
+      font-size: 21px;
+    }
 
-  .sideResult[data-prize] {
-    font-size: 28px;
-  }
+    .sideResult[data-prize] {
+      font-size: 28px;
+    }
 
-  .prizeList {
-    gap: 1px 14px;
-  }
+    .prizeList {
+      gap: 1px 14px;
+    }
 
-  .prizePicture {
-    height: 28px;
-    font-size: 14px;
+    .prizePicture {
+      height: 28px;
+      font-size: 14px;
+    }
   }
 }
 

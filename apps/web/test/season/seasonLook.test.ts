@@ -81,6 +81,20 @@ describe.each(SEASON_LOOKS)("the look of %s", (season) => {
       }
   });
 
+  it("has boxes of its own colour in windows and at the tables, no lighter than the standard ones: words on them are read as well", () => {
+    const own = wear(season, css());
+    const shade = (hex: string): readonly number[] => hex.match(/[\da-f]{2}/gu)!.map((part) => parseInt(part, 16));
+    /** How much light a colour gives back, as the contrast of words is counted. */
+    const light = (hex: string): number => shade(hex).map((part) => part / 255).map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4)).reduce((sum, part, at) => sum + part * [0.2126, 0.7152, 0.0722][at]!, 0);
+    for (const token of ["--overlay", "--dialog-surface"]) {
+      const standard = new RegExp(`${token}: (#[\\da-f]{6});`, "u").exec(tokens)![1]!;
+      expect(own("html", token), token).toMatch(/^#[\da-f]{6}$/u);
+      expect(own("html", token), token).not.toBe(standard);
+      expect(light(own("html", token)), token).toBeLessThanOrEqual(light(standard));
+    }
+    expect(shade(own("html", "--overlay")).join(" ")).toBe(own("html", "--overlay-rgb"));
+  });
+
   it("has a place of its own behind each screen, and another drawing of it for a window that is higher than wide", () => {
     const drawn = [...css().matchAll(/--bg-([\w-]+): url\("([^"]+)"\)/gu)].map(([, screen, url]) => [screen!.replace("lobby-phone", "lobby"), url!] as const);
     const upright = css().slice(css().indexOf("@media (orientation: portrait)"));

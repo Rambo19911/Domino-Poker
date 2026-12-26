@@ -61,11 +61,18 @@
   animation: dailyPulse 1.6s ease-in-out infinite;
 }
 
+/* The room there is for the window is asked for below, and by the tree and the wheel. */
+.modalBackdrop:has(.dailyWindow) {
+  container: daily / size;
+}
+
 /* The window of daily rewards: as wide as a scene and one column of words, and the same size on every tab,
    so nothing jumps. While a season is worn it leaves more room on the screen (`--window-room`, dialogs.css).
    What is higher than the window scrolls: nothing is cut or printed over. */
 .dailyWindow {
-  --scene: min(620px, 100dvh - var(--app-top) - 192px - var(--window-room, 40px));
+  /* It has 20 px of the screen to spare. What stands on a window in a season takes those first. */
+  --kept: max(40px, var(--window-room, 40px) - 20px);
+  --scene: min(620px, 100dvh - var(--app-top) - 192px - var(--kept));
   width: min(var(--scene) + 440px, 100vw - 40px);
   max-width: 100%;
   height: calc(var(--scene) + 172px);
@@ -461,21 +468,31 @@
   color: var(--error);
 }
 
-/* A laptop's browser leaves about 650 px. */
-@media (max-height: 740px) and (min-width: 901px) {
-  .dailyWindow {
-    --scene: max(340px, 100dvh - var(--app-top) - 174px - var(--window-room, 40px));
-    width: min(var(--scene) + 470px, 100vw - 40px);
-    height: calc(var(--scene) + 154px);
-  }
+/* A laptop's browser leaves about 650 px. What counts is the room that is left for the window: in a season less than
+   the screen is high. */
+@media (min-width: 901px) {
+  @container daily (max-height: 700px) {
+    .dailyWindow {
+      --scene: max(340px, 100dvh - var(--app-top) - 174px - var(--kept));
+      width: min(var(--scene) + 470px, 100vw - 40px);
+      height: calc(var(--scene) + 154px);
+    }
 
-  .dailyWindow > .dialogScroll {
-    padding: 10px 22px 8px;
-  }
+    .dailyWindow > .dialogScroll {
+      padding: 10px 22px 8px;
+    }
 
-  .tasksPane {
-    --to-side: -22px;
-    --to-foot: -8px;
+    .tasksPane {
+      --to-side: -22px;
+      --to-foot: -8px;
+      /* What a season takes of the window's height comes out of the gaps: four tasks with names of two lines fill it. */
+      --taken: calc(var(--window-room, 40px) - 40px);
+      padding-top: max(8px, 18px - var(--taken));
+    }
+
+    .tasksPane .dailyList {
+      gap: max(7px, 0.75rem - var(--taken));
+    }
   }
 }
 

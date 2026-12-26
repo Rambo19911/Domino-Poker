@@ -1,10 +1,12 @@
-import { ownedWithRewards, SEASON_SETS } from "@domino-poker/shared";
-import { expect, type Page } from "@playwright/test";
+import { DAILY_TASKS, ownedWithRewards, SEASON_SETS } from "@domino-poker/shared";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import { type Box } from "../../apps/web/lib/decor/places";
+import { weeklyTasks } from "../../apps/web/test/boss/weeklyTasks";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { LAPTOP, type Line, linesIn, OWNERS, openFrom, PHONE, playServer, SMALL, type Size } from "./decor-parts";
 import { serverPort } from "./ports";
+import { readings } from "./readable";
 import { test } from "./strong-computer";
 
 // Winter's look as its players see it: from the first picture on, in every corner, and only for who wears it or tries
@@ -68,6 +70,20 @@ const linesOver = (page: Page, place: string, lines: readonly Line[]): Promise<r
     }));
     return over.flat().map(({ words }) => words);
   }, lines);
+
+/** The window of daily rewards in winter, on the tree, with nothing done yet today, and grown to its size: the part of it that scrolls. */
+async function openTree(page: Page, { size, language = "en" }: { readonly size: Size; readonly language?: string }): Promise<Locator> {
+  const day = { serverDay: "20261225", secondsUntilReset: 30_000 };
+  await visit(page, { size, language, owned: SEASON_SETS.winter, worn: { theme: LOOK } });
+  const rewards = { ...day, wheel: { day: day.serverDay, earned: 0, used: 0, next: null, goldenDays: 2, goldenReady: 0 }, tree: { step: 1, playedDays: 90, waiting: [], playedToday: true } };
+  const tasks = { ...day, anyClaimable: false, tasks: DAILY_TASKS.map((task, index) => ({ ...task, progress: 0, claimed: false, unlocked: index === 0, claimable: false })) };
+  const answers = new Map<string, object>([["/daily/rewards", rewards], ["/daily/tasks", tasks], ["/weekly/tasks", weeklyTasks({})]]);
+  await page.route((url) => Number(url.port) === serverPort && answers.has(url.pathname), (route) => route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, json: answers.get(new URL(route.request().url()).pathname) }));
+  await openFrom(page, ".lobbyDailyButton", "#daily-tab-tree");
+  await page.locator("#daily-tab-tree").click();
+  await page.locator(".dailyWindow").evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
+  return page.locator(".dailyWindow > .dialogScroll");
+}
 
 test("who has the four goods puts winter on, and after a reload the first picture is already winter", async ({ page }) => {
   await visit(page, { owned: SEASON_SETS.winter });
@@ -179,16 +195,8 @@ for (const size of [OWNERS, LAPTOP, SMALL]) {
     });
 
   test(`a drift lies in the corner of the Domino Tree's window, and the window scrolls no further for it (${size.width}x${size.height})`, async ({ page }) => {
-    const day = { serverDay: "20261225", secondsUntilReset: 30_000 };
-    await visit(page, { size, owned: SEASON_SETS.winter, worn: { theme: LOOK } });
-    const rewards = { ...day, wheel: { day: day.serverDay, earned: 0, used: 0, next: null, goldenDays: 2, goldenReady: 0 }, tree: { step: 1, playedDays: 90, waiting: [], playedToday: true } };
-    await page.route((url) => Number(url.port) === serverPort && url.pathname === "/daily/rewards", (route) => route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, json: rewards }));
-    await openFrom(page, ".lobbyDailyButton", "#daily-tab-tree");
-    await page.locator("#daily-tab-tree").click();
+    const scroll = await openTree(page, { size });
     await expect(page.locator(`.decor[data-place="dailyTreeFoot"] > ${SEEN}`)).toHaveCount(1);
-    const scroll = page.locator(".dailyWindow > .dialogScroll");
-    // Not while the window still grows to its size.
-    await page.locator(".dailyWindow").evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
     const heights = () => scroll.evaluate((element) => [element.scrollHeight, element.clientHeight] as const);
     const withIt = await heights();
     await scroll.evaluate((element) => element.scrollTo(0, element.scrollHeight));
@@ -200,3 +208,24 @@ for (const size of [OWNERS, LAPTOP, SMALL]) {
     expect(await heights()).toEqual(withIt);
   });
 }
+
+// The snow on the window takes 42 px of a laptop's height. Ukrainian has the longest words there.
+for (const size of [LAPTOP, SMALL, { width: 1440, height: 760 }])
+  test(`all of the daily window is seen in winter, down to its last line (${size.width}x${size.height})`, async ({ page }) => {
+    const scroll = await openTree(page, { size, language: "uk" });
+    for (const tab of ["#daily-tab-tree", "#daily-tab-wheel", "#daily-tab-tasks"]) {
+      await page.locator(tab).click();
+      await expect(page.locator(tab.endsWith("tasks") ? ".dailyCard" : ".dailyFoot").last()).toBeVisible();
+      expect(await scroll.evaluate((element) => element.scrollHeight - element.clientHeight), tab).toBe(0);
+    }
+  });
+
+// An icicle of the snow on a window ends behind its title.
+for (const size of [OWNERS, LAPTOP, SMALL])
+  test(`the title of the daily window is read over the tips of the icicles (${size.width}x${size.height})`, async ({ page }) => {
+    await openTree(page, { size });
+    await expect(page.locator(".modalBackdrop")).toHaveCSS("opacity", "1");
+    const title = await readings(page, page.locator("#daily-title, #daily-title *"));
+    expect(title).toHaveLength(2);
+    for (const { words, contrast } of title) expect(contrast, words).toBeGreaterThanOrEqual(4.5);
+  });
