@@ -78,6 +78,21 @@ for (const [size, withObject] of WITH_OBJECT)
       expect(found).toEqual(withObject);
     });
 
+for (const size of [{ width: 1120, height: 700 }, { width: 1280, height: 607 }])
+  test(`rays go with the object they stand behind at ${size.width}x${size.height}`, async ({ page }) => {
+    const store = await openStore(page, { size, language: "lv" });
+    const alone: Kind[] = [];
+    for (const [, kind] of SHELVES) {
+      await goTo(store, kind);
+      const { pieces } = PLACES[`store.${kind}` as PlaceName];
+      const place = page.locator(at(`store.${kind}` as PlaceName));
+      await expect(place.locator("> .decorPiece")).toHaveCount(pieces.length);
+      const [objects, rays] = await Promise.all(["object", "rays"].map((piece) => place.locator(`> [data-kind="${piece}"]`).filter({ visible: true }).count()));
+      if (pieces.some((piece) => piece.kind === "object") && objects === 0 && rays! > 0) alone.push(kind);
+    }
+    expect(alone).toEqual([]);
+  });
+
 /** What stands over the empty place of the panel and what stands under it. */
 const [WORDS, FOOT] = [".shopPanel > :is(.shopItemAbout, .shopSample)", ".shopPanel > :is(.shopItemLine, .shopItemButtons)"];
 

@@ -149,6 +149,11 @@
   mix-blend-mode: hue;
 }
 
+/* That lobby is grey, and a grey has next to no hue of its own: the little there is would come out as blue. */
+[data-theme="confetti"] .lobbyShell .decorLacquer:not([data-tint]) {
+  mix-blend-mode: color;
+}
+
 .decorLacquer[data-tint="danger"] {
   background: var(--danger);
 }

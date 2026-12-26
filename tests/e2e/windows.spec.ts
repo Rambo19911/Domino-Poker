@@ -783,10 +783,10 @@ test("no line of a window's corners is cut off by its round edge, at any size", 
   const styles = readFileSync(join(import.meta.dirname, "../../apps/web/styles/window-frame.css"), "utf8");
   for (const deviceScaleFactor of [1, 1.25, 1.5, 2, 3]) {
     const page = await browser.newPage({ deviceScaleFactor, reducedMotion: "reduce" });
-    for (const [frame, width] of [["", 1366], ["corners", 1366], ["", 390]] as const) {
+    for (const [frame, width, large] of [["", 1366, ""], ["corners", 1366, ""], ["", 390, ""], ["corners", 1366, "--frame-size: 78px"], ["corners", 1366, "--frame-size: 104px"]] as const) {
       await page.setViewportSize({ width, height: 768 });
       const draw = async (round: number, kind: string = frame): Promise<string> => {
-        await page.setContent(`<style>:root { --coin: #d6ad47; --primary: #b47cff } body { margin: 0; background: #000 } ${styles} div { width: 300px; height: 200px; border-radius: ${round}px }</style><div data-frame="${kind}"></div>`);
+        await page.setContent(`<style>:root { --coin: #d6ad47; --primary: #b47cff } body { margin: 0; background: #000 } ${styles} div { width: 300px; height: 200px; border-radius: ${round}px; ${large} }</style><div data-frame="${kind}"></div>`);
         return (await page.screenshot({ clip: { x: 0, y: 0, width: 300, height: 200 } })).toString("base64");
       };
       /** The most that any point of the two pictures differs, of 255. */

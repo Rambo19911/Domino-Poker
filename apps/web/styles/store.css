@@ -227,7 +227,7 @@
     translate: 0 var(--shelf-drop, 0);
   }
 
-  .shopBody:not([data-roomy]) > .decor > [data-kind="object"] {
+  .shopBody:not([data-roomy]) > .decor:has(> [data-kind="object"]) > :is([data-kind="object"], [data-kind="rays"]) {
     display: none;
   }
 
