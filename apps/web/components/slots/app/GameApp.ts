@@ -32,6 +32,21 @@ export interface GameAppOptions {
   readonly isCancelled?: () => boolean;
 }
 
+let assetsStarted: Promise<void> | undefined;
+
+/** PixiJS keeps one list of assets for the page: the first opening of the slots starts it, the next ones wait for that. */
+function startAssets(manifest: ReturnType<typeof createBundleManifest>): Promise<void> {
+  assetsStarted ??= Assets.init({
+    manifest: {
+      bundles: manifest.bundles.map((bundle) => ({
+        name: bundle.name,
+        assets: bundle.assets.map((asset) => ({ alias: asset.alias, src: asset.src })),
+      })),
+    },
+  });
+  return assetsStarted;
+}
+
 /**
  * Owns the PixiJS application and the BOOT/LOADING phases (plan step 4): asset
  * bundles load behind the preloader, texture dimensions are asserted against
@@ -125,14 +140,7 @@ export class GameApp {
     store.patch({ phase: 'LOADING' });
 
     const manifest = createBundleManifest();
-    await Assets.init({
-      manifest: {
-        bundles: manifest.bundles.map((bundle) => ({
-          name: bundle.name,
-          assets: bundle.assets.map((asset) => ({ alias: asset.alias, src: asset.src })),
-        })),
-      },
-    });
+    await startAssets(manifest);
 
     await Assets.load([...PRELOADER_ASSET_IDS]);
     if (cancelled()) return abort();

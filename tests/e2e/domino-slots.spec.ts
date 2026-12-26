@@ -193,6 +193,11 @@ test("atkārtota atvēršana IZEJAS LOGA laikā atjauno spēles darbību", async
   //     `evaluate` ar fiksētu aizturi, nevis caur Playwright actionability gaidīšanu.
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await signIn(page);
+  // PixiJS's list of pictures is one for the page: the second opening does not start it again.
+  const warnings: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "warning" && message.text().includes("PixiJS")) warnings.push(message.text());
+  });
   await page.goto("/");
 
   await page.locator(".lobbySlotsButton").click();
@@ -212,6 +217,7 @@ test("atkārtota atvēršana IZEJAS LOGA laikā atjauno spēles darbību", async
   );
   await spin.press("Enter");
   expect((await settled).status()).toBe(200);
+  expect(warnings).toEqual([]);
 });
 
 test("kompaktā izmērā ikona ir paslēpta un atvērts dialogs aizveras pats", async ({ page }) => {
