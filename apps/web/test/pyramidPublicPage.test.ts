@@ -46,7 +46,7 @@ describe("the Daily Pyramid's public page", () => {
     const markup = await page("en");
     expect(tags(markup, "h1")).toEqual(["Daily Pyramid"]);
     expect(tags(markup, "h2")).toEqual(["Contents", "The goal", "Taking tiles away", "The pockets", "The minimum", "The daily pyramid", "Practice"]);
-    expect(tags(mainOf(markup), "p")[0]).toBe("Daily Pyramid is a domino puzzle for one: 28 tiles face up in 7 rows, 2 pockets, and one question. How few parks do you need?");
+    expect(tags(mainOf(markup), "p")[1]).toBe("Daily Pyramid is a domino puzzle for one: 28 tiles face up in 7 rows, 2 pockets, and one question. How few parks do you need?");
   });
 
   it("says in every language the whole document, nothing left blank, and links each section from its contents", async () => {
@@ -77,11 +77,11 @@ describe("the Daily Pyramid's public page", () => {
     }
   });
 
-  it("leads into the game, to the day's pyramid, by a visible link in the page's language", async () => {
+  it("leads into the game, to the day's pyramid, by the first and the last link of the page, in its language", async () => {
     for (const locale of LANGUAGES) {
       const text = pyramidPageTexts(locale)("play", { game: PYRAMID_NAME });
       const links = linksIn(mainOf(await page(locale)));
-      expect(links.filter((link) => link.href === "/#daily-pyramid"), locale).toEqual([{ href: "/#daily-pyramid", hreflang: null, text }]);
+      expect(links.filter((link) => link.href === "/#daily-pyramid"), locale).toEqual([{ href: "/#daily-pyramid", hreflang: null, text }, { href: "/#daily-pyramid", hreflang: null, text }]);
     }
     expect(linksIn(mainOf(await page("en"))).at(-1)?.text).toBe("Play the Daily Pyramid");
   });

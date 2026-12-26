@@ -205,6 +205,26 @@
   overflow-wrap: anywhere;
 }
 
+/* The way into the game under the heading: the page's one button. */
+.publicPlayNow {
+  margin: 0 0 1.75rem;
+}
+
+.publicPlayNow a {
+  display: inline-block;
+  padding: 0.75rem 1.5rem;
+  border-radius: 0.5rem;
+  background: var(--primary);
+  color: var(--overlay);
+  font-weight: 700;
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+.publicPlayNow a:hover {
+  text-decoration: underline;
+}
+
 .publicPlayCta {
   margin-top: 2.5rem;
   font-size: 1.125rem;

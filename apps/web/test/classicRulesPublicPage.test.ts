@@ -114,7 +114,7 @@ describe("Classic Domino's public rules page, in a build with Classic on", () =>
     expect(main).toContain(`the player holding ${CLASSIC_CONFIG.openingTile.side1}-${CLASSIC_CONFIG.openingTile.side2} starts`);
     expect(main).toContain(`from ${CLASSIC_CONFIG.target.min} to ${CLASSIC_CONFIG.target.max}, in steps of ${CLASSIC_CONFIG.target.step}`);
     // The lead names the points one chooses from, as the rules below it do; not the one target the lobby starts at.
-    expect(tags(mainOf(markup), "p")[0]).toContain(`play to the points you choose, from ${CLASSIC_CONFIG.target.min} to ${CLASSIC_CONFIG.target.max},`);
+    expect(tags(mainOf(markup), "p")[1]).toContain(`play to the points you choose, from ${CLASSIC_CONFIG.target.min} to ${CLASSIC_CONFIG.target.max},`);
     expect(main).not.toMatch(/play to \d+ points/u);
     expect(main).toContain(`after a countdown: ${CLASSIC_CONFIG.countdownMs / 1000} seconds.`);
     expect(main).toContain(`Time for a turn: ${CLASSIC_CONFIG.turnMs / 1000} seconds.`);
@@ -175,13 +175,13 @@ describe("Classic Domino's public rules page, in a build with Classic on", () =>
     for (const id of ids) expect(markup.split(`id="${id}"`).length - 1, id).toBe(1);
   });
 
-  it("leads into the game by a visible link in the page's language", async () => {
+  it("leads into the game by the first and the last link of the page, in its language", async () => {
     const { route, pageTexts } = await site("on");
     for (const locale of LANGUAGES) {
       const main = mainOf(await html(route.default, locale));
       const label = pageTexts.classicPageTexts(locale)("play", { game: "Classic Domino" });
       expect(label, locale).toContain("Classic Domino");
-      expect(linksIn(main).filter((link) => link.href === "/#classic"), locale).toEqual([{ href: "/#classic", hreflang: null, text: label }]);
+      expect(linksIn(main).filter((link) => link.href === "/#classic"), locale).toEqual([{ href: "/#classic", hreflang: null, text: label }, { href: "/#classic", hreflang: null, text: label }]);
     }
   });
 

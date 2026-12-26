@@ -206,6 +206,18 @@ test.describe("publiskās lapas bez JavaScript", () => {
     expect(checked, "nevienā publiskajā lapā nav attēlu").toBeGreaterThan(0);
   });
 
+  test("on a phone the way into the game is seen without scrolling", async ({ page }) => {
+    test.slow();
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const doc of PUBLIC_DOCUMENTS) {
+      await page.goto(doc.path);
+      const play = page.locator(".publicPlayNow a");
+      await expect(play, doc.path).toHaveText(doc.play.label);
+      await expect(play, doc.path).toHaveAttribute("href", doc.play.href);
+      await expect(play, doc.path).toBeInViewport({ ratio: 1 });
+    }
+  });
+
   test("slīpsvītras variants novirza uz canonical ar VIENU pāradresāciju", async ({ request }) => {
     for (const doc of PUBLIC_DOCUMENTS) {
       const withSlash = `${doc.path}/`;

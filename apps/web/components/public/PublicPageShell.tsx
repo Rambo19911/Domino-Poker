@@ -75,6 +75,10 @@ export function PublicPageShell({
 
       <main className="publicMain">
         <h1>{doc.heading}</h1>
+        {/* A reader who came to play does not have to read to the end first. */}
+        <p className="publicPlayNow">
+          <a href={doc.play.href}>{doc.play.label}</a>
+        </p>
         {children}
         <p className="publicPlayCta">
           <a href={doc.play.href}>{doc.play.label}</a>

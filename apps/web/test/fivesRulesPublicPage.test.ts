@@ -81,7 +81,7 @@ describe("All Fives' public rules page, in a build with All Fives on", () => {
     ]);
     const { min, max } = FIVES_CONFIG.target;
     const main = mainOf(markup);
-    expect(tags(main, "p")[0]).toBe(
+    expect(tags(main, "p")[1]).toBe(
       `All Fives: match the open ends, score whenever they add up to a multiple of five, and play to the points you choose, from ${min} to ${max}, against bots or real players.`
     );
     expect(textsIn(main).join("\n")).toContain(`Rated games needed to appear here: ${classic.CLASSIC_LEADERBOARD_MIN_GAMES}.`);
@@ -120,12 +120,12 @@ describe("All Fives' public rules page, in a build with All Fives on", () => {
     }
   });
 
-  it("leads into the game, to a match of All Fives against bots, by a visible link in the page's language", async () => {
+  it("leads into the game, to a match of All Fives against bots, by the first and the last link of the page, in its language", async () => {
     const { route, pageTexts } = await site("on");
     for (const locale of LANGUAGES) {
       const text = pageTexts.fivesPageTexts(locale)("play", { game: "All Fives" });
       const links = linksIn(mainOf(await html(route.default, locale)));
-      expect(links.filter((link) => link.href === "/#fives"), locale).toEqual([{ href: "/#fives", hreflang: null, text }]);
+      expect(links.filter((link) => link.href === "/#fives"), locale).toEqual([{ href: "/#fives", hreflang: null, text }, { href: "/#fives", hreflang: null, text }]);
     }
   });
 

@@ -134,7 +134,7 @@ describe("the Weekly Cup's public page, in a build with the cup on", () => {
       "If something breaks on our side"
     ]);
     const main = mainOf(markup);
-    expect(tags(main, "p")[0]).toBe(
+    expect(tags(main, "p")[1]).toBe(
       "Weekly Challenge is the weekly Domino Poker tournament: a live knockout open to every player with an account. The entry fee and the prizes are gold coins, the game's virtual currency with no real-world value."
     );
     const fee = CONFIG.entryFee.toLocaleString("en-GB");
@@ -199,14 +199,14 @@ describe("the Weekly Cup's public page, in a build with the cup on", () => {
     for (const id of ids) expect(markup.split(`id="${id}"`).length - 1, id).toBe(1);
   });
 
-  it("leads into the game, at the tournament's own screen, by a visible link in the page's language", async () => {
+  it("leads into the game, at the tournament's own screen, by the first and the last link of the page, in its language", async () => {
     const { route, pageTexts } = await site("on");
     const labels: string[] = [];
     for (const locale of LANGUAGES) {
       const main = mainOf(await html(route.default, locale));
       const label = pageTexts.cupPageMessagesOf(locale).play;
       labels.push(label);
-      expect(linksIn(main).filter((link) => link.href === "/#cup"), locale).toEqual([{ href: "/#cup", hreflang: null, text: label }]);
+      expect(linksIn(main).filter((link) => link.href === "/#cup"), locale).toEqual([{ href: "/#cup", hreflang: null, text: label }, { href: "/#cup", hreflang: null, text: label }]);
     }
     expect(labels[0]).toBe("Open the tournament in the game");
     expect(new Set(labels).size).toBe(LANGUAGES.length);
