@@ -90,8 +90,3 @@
   --cap-side: calc(12px * var(--cap-scale));
   --cap-outset: var(--cap-top) var(--cap-side) 0 var(--cap-side);
 }
-
-/* The signs of a room that waits lie on the edge of the cabin's roof. */
-[data-theme="winter"] .mpWaitingMeta .mpChip {
-  background: rgb(var(--overlay-rgb) / 0.8);
-}

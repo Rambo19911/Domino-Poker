@@ -86,7 +86,7 @@
 
 /* At a table the numbers beside a face have a chestnut behind them. A long label cuts off a halo of its own letters. */
 [data-theme="autumn"] .playerStats {
-  filter: drop-shadow(0 0 2px rgb(var(--cup-layer-rgb))) drop-shadow(0 0 3px rgb(var(--cup-layer-rgb))) drop-shadow(0 0 5px rgb(var(--cup-layer-rgb)));
+  filter: drop-shadow(0 0 2px rgb(var(--cup-layer-rgb))) drop-shadow(0 0 3px rgb(var(--cup-layer-rgb))) drop-shadow(0 0 5px rgb(var(--cup-layer-rgb))) drop-shadow(0 0 5px rgb(var(--cup-layer-rgb)));
 }
 
 /* On a phone the head of the Daily Pyramid has leaves behind it. */

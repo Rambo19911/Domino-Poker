@@ -158,6 +158,8 @@
   padding-top: 6px;
   color: var(--text-secondary);
   font-size: 13px;
+  /* The same in every font: what a season leaves in the window's corner reckons with this line (daily-tree.css). */
+  line-height: 17px;
   font-variant-numeric: tabular-nums;
   text-align: center;
 }

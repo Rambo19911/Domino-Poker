@@ -21,7 +21,11 @@
     background: rgb(var(--overlay-rgb) / 0.85);
   }
 
-  /* The button that deletes a room that waits lies on the scene itself. */
+  /* The signs of a room that waits, and the button that deletes it, lie on the scene itself. */
+  .mpWaitingMeta .mpChip {
+    background: rgb(var(--overlay-rgb) / 0.8);
+  }
+
   .mpWaitingActions .uiButton[data-variant="danger"] {
     background: color-mix(in srgb, var(--danger) 18%, var(--overlay));
     color: var(--danger-text-coral);
