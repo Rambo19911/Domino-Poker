@@ -99,23 +99,3 @@
 [data-theme="spring"] .mplActions > button {
   background: color-mix(in srgb, var(--primary) 14%, var(--cup-layer));
 }
-
-/* A room in play steps back a little less far than without a season. */
-[data-theme="spring"] .mpRoomRow.isLocked {
-  opacity: 0.72;
-}
-
-[data-theme="spring"] .mpWaitingActions .uiButton[data-variant="danger"] {
-  background: color-mix(in srgb, var(--danger) 18%, var(--overlay));
-  color: var(--danger-text-coral);
-}
-
-/* The table of an empty list of rooms has blossom under the ends of a long line. */
-[data-theme="spring"] .classicRoomsBody:has(> .decor) .classicRoomsEmpty {
-  background: radial-gradient(400px 90px, rgb(var(--cup-layer-rgb) / 0.9) 30%, transparent);
-}
-
-/* The pockets of the Daily Pyramid lie over the table's blossom on a phone. */
-[data-theme="spring"] .pyrPhone .pyrPocket:not([data-ready]) {
-  background: rgb(var(--overlay-rgb) / 0.8);
-}

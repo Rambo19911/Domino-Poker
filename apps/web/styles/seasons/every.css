@@ -1,0 +1,38 @@
+/* What every season needs, whatever is in its pictures: words and signs that lie on the scene itself, on the decor or
+   on what is left on a window. A season's own stylesheet has only its colours, its pictures and what it alone needs. */
+:is([data-theme="winter"], [data-theme="spring"], [data-theme="summer"], [data-theme="autumn"]) {
+  /* What lies on a window ends behind its title, an icicle or a leaf: the window's own dark keeps the words and the
+     icon apart from it. */
+  .glass h2 {
+    text-shadow: 0 0 2px var(--window), 0 0 4px var(--window), 0 0 7px var(--window), 0 0 7px var(--window);
+  }
+
+  .glass h2 svg {
+    filter: drop-shadow(0 0 1px var(--window)) drop-shadow(0 0 2px var(--window)) drop-shadow(0 0 4px var(--window)) drop-shadow(0 0 4px var(--window));
+  }
+
+  /* A room in play steps back a little less far than without a season: the scene behind it is lighter. */
+  .mpRoomRow.isLocked {
+    opacity: 0.72;
+  }
+
+  /* The button that deletes a room that waits lies on the scene itself. */
+  .mpWaitingActions .uiButton[data-variant="danger"] {
+    background: color-mix(in srgb, var(--danger) 18%, var(--overlay));
+    color: var(--danger-text-coral);
+  }
+
+  /* The table of an empty list of rooms has snow, flowers or leaves under the words, most under the ends of a long line. */
+  .classicRoomsBody:has(> .decor) .classicRoomsEmpty {
+    background: radial-gradient(400px 90px, rgb(var(--cup-layer-rgb) / 0.9) 30%, transparent);
+  }
+
+  .classicRoomsBody:has(> .decor) .classicRoomsEmpty > :not(button) {
+    text-shadow: 0 0 3px rgb(var(--cup-layer-rgb)), 0 0 5px rgb(var(--cup-layer-rgb)), 0 0 8px rgb(var(--cup-layer-rgb));
+  }
+
+  /* The pockets of the Daily Pyramid lie over what is in the table's corner on a phone. */
+  .pyrPhone .pyrPocket:not([data-ready]) {
+    background: rgb(var(--overlay-rgb) / 0.85);
+  }
+}

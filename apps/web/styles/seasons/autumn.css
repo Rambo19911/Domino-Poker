@@ -84,17 +84,6 @@
 
 /* ---- Words and signs that lie on the scene itself. ---- */
 
-/* The button that deletes a room that waits lies on a barrel. */
-[data-theme="autumn"] .mpWaitingActions .uiButton[data-variant="danger"] {
-  background: color-mix(in srgb, var(--danger) 18%, var(--overlay));
-  color: var(--danger-text-coral);
-}
-
-/* A room in play steps back, but a column is lighter here than without a season: a little less far. */
-[data-theme="autumn"] .mpRoomRow.isLocked {
-  opacity: 0.72;
-}
-
 /* On a phone the first of the open rooms lies on the lit lantern. */
 [data-theme="autumn"] :is(.mplRow, .mplActions > button) {
   background: rgb(var(--overlay-rgb) / 0.85);
@@ -108,18 +97,4 @@
 /* On a phone the head of the Daily Pyramid has leaves behind it. */
 [data-theme="autumn"] .pyrPhone :is(.pyrTitle, .pyrFigures, .pyrSum) {
   text-shadow: 0 0 3px rgb(var(--cup-layer-rgb)), 0 0 5px rgb(var(--cup-layer-rgb)), 0 0 8px rgb(var(--cup-layer-rgb)), 0 0 8px rgb(var(--cup-layer-rgb));
-}
-
-/* Its pockets there lie on a maple leaf. */
-[data-theme="autumn"] .pyrPhone .pyrPocket:not([data-ready]) {
-  background: rgb(var(--overlay-rgb) / 0.85);
-}
-
-/* The table of an empty list of rooms has leaves under the ends of a long line. */
-[data-theme="autumn"] .classicRoomsBody:has(> .decor) .classicRoomsEmpty {
-  background: radial-gradient(400px 90px, rgb(var(--cup-layer-rgb) / 0.9) 30%, transparent);
-}
-
-[data-theme="autumn"] .classicRoomsBody:has(> .decor) .classicRoomsEmpty > :not(button) {
-  text-shadow: 0 0 3px rgb(var(--cup-layer-rgb)), 0 0 5px rgb(var(--cup-layer-rgb)), 0 0 8px rgb(var(--cup-layer-rgb));
 }

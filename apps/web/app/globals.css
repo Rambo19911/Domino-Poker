@@ -2,7 +2,8 @@
    noteikuma tiek ignorēts). Importu secība = kaskādes secība; nemainīt bez
    apzināta lēmuma. Jauni stili pieder atbilstošajā styles/ failā, nevis šeit. */
 @import "../styles/tokens.css";
-/* A season's look: a stylesheet for each, which says the same tokens again. */
+/* A season's look: what all of them need, and a stylesheet for each, which says the same tokens again. */
+@import "../styles/seasons/every.css";
 @import "../styles/seasons/winter.css";
 @import "../styles/seasons/spring.css";
 @import "../styles/seasons/summer.css";
