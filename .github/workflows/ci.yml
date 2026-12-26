@@ -120,3 +120,11 @@ jobs:
           CI: "true"
           CUP_E2E: ${{ matrix.part == 'weekly-cup' && '1' || '' }}
           THEME_PERF: ${{ matrix.part == 'theme-performance' && '1' || '' }}
+
+      # What the page looked like as a test failed, and the trace of its second try.
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failed-${{ strategy.job-index }}
+          path: test-results
+          retention-days: 7
