@@ -11,6 +11,7 @@ import { playedFrames } from "../../apps/web/test/cup/played";
 import { viewOf } from "../../apps/web/test/cup/views";
 import { CUP_RUN, CUP_RUN_NOTE, mockCup, PLAYER, STATES } from "./cup-mocks";
 import { serverOrigin, serverPort } from "./ports";
+import { takeTheCup } from "./the-cup";
 
 // The end of a match of the Weekly Cup: at any table the winner is shown before the result, and in the final,
 // and only there, in a golden laurel. First its picture, on the page that ends a match at a click
@@ -286,6 +287,7 @@ test("a cup on the real server: the winner at its first tables, and in its final
   test.setTimeout(420_000);
   const database = new Client({ connectionString: process.env.E2E_DATABASE_URL! });
   await database.connect();
+  const cupId = await takeTheCup(database);
   // A match of one round: the database is this run's own.
   await database.query("CREATE OR REPLACE FUNCTION one_round() RETURNS trigger AS $$ BEGIN NEW.rounds := 1; RETURN NEW; END $$ LANGUAGE plpgsql");
   await database.query("CREATE OR REPLACE TRIGGER one_round BEFORE INSERT ON cup_stages FOR EACH ROW EXECUTE FUNCTION one_round()");
@@ -301,7 +303,6 @@ test("a cup on the real server: the winner at its first tables, and in its final
     await database.query("INSERT INTO user_loadout (user_id, loadout, updated_at) VALUES ($1, $2, $3)", [id, JSON.stringify({ victory: "victory.coin-rain" }), now]);
     accounts.push({ token, username });
   }
-  const cupId = (await database.query<{ id: string }>("SELECT id FROM cups WHERE state = 'registration' ORDER BY starts_at LIMIT 1")).rows[0]!.id;
   /** "ok", or why not. */
   const command = async (name: string, token: string): Promise<string> => {
     const response = await fetch(`${serverOrigin}/cup/${name}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ cupId }) });

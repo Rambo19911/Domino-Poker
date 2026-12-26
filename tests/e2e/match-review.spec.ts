@@ -42,7 +42,8 @@ test("a finished game against the computer stays in the browser, and outlives a 
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   const fewer = page.getByRole("button", { name: "Decrease rounds" }).first();
-  for (let presses = 0; presses < 60 && (await fewer.isEnabled()); presses += 1) await fewer.click();
+  // Down to one round. On a busy computer the page is seen before its buttons work, and the presses are lost.
+  while (await fewer.isEnabled()) await fewer.click();
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.locator(".gameShell")).toBeVisible();
 

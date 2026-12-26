@@ -9,6 +9,7 @@ import { CUP_RUN, CUP_RUN_NOTE } from "./cup-mocks";
 import { giveEachOther, lossyLine } from "./give-each-other";
 import { serverOrigin } from "./ports";
 import { reactToEachOther } from "./react-to-each-other";
+import { takeTheCup } from "./the-cup";
 
 // What a person is known by to others, with real browsers on the real server: Marta, with an
 // uploaded picture, plays in each of the three games, and Ben looks at her there. He sees her
@@ -138,8 +139,7 @@ test("a person's picture shows in every game by their public key, they find them
   const asked = await request.get(`${serverOrigin}/classic/stats/${marta.publicKey}`, { headers: { authorization: `Bearer ${ben.token}` } });
   expect(asked.status(), "nobody else's statistics can be asked for").toBe(404);
 
-  const { cup } = (await (await request.get(`${serverOrigin}/cup/current`)).json()) as { cup: { id: string } };
-  await startCup(database, cup.id, [marta.id, ...others.slice(0, 2), ben.id, ...others.slice(2)]);
+  await startCup(database, await takeTheCup(database), [marta.id, ...others.slice(0, 2), ben.id, ...others.slice(2)]);
   await database.query("INSERT INTO coin_balances (user_id, balance, updated_at) VALUES ($1, 20000, 1) ON CONFLICT (user_id) DO UPDATE SET balance = 20000", [marta.id]);
   await inGame("/#cup", async (hers, his) => {
     const page = await his();

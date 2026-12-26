@@ -286,7 +286,8 @@ async function visit(browser: Browser, token: string): Promise<Page> {
 
 async function leaveGame(page: Page): Promise<void> {
   const bid = page.getByRole("dialog", { name: /How many tricks/iu });
-  await expect(bid).toBeVisible();
+  // The bosses before the player bid first, each in its own time.
+  await expect(bid).toBeVisible({ timeout: 20_000 });
   await bid.getByRole("button", { name: "0", exact: true }).click();
   await page.locator(".exitButton").click();
   await page.getByRole("dialog", { name: /^Exit/iu }).getByRole("button", { name: /^Exit/iu }).click();

@@ -6,6 +6,7 @@ import { Client } from "pg";
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE } from "./cup-mocks";
 import { serverOrigin } from "./ports";
+import { takeTheCup } from "./the-cup";
 
 // Coins given to the prizes of the real cup: paid once whatever is lost on the way, told the same
 // everywhere, returned by a cup that is not played, and what a patron of a played one keeps.
@@ -49,13 +50,17 @@ test("a gift whose answers are lost is paid for once; a cup that has started tak
   const paid = async (reason: string): Promise<number[]> => (await database.query("SELECT delta FROM coin_ledger WHERE user_id = $1 AND reason = $2", [marta.id, reason])).rows.map((row: { delta: number }) => Number(row.delta));
   /** With what the day gives an account that comes. */
   const coins = async (): Promise<number> => Number((await database.query("SELECT balance FROM coin_balances WHERE user_id = $1", [marta.id])).rows[0].balance);
+  await takeTheCup(database);
   const before = await theCup();
   const page = await visit(browser, marta.token, "/#cup");
   const ids: string[] = [];
   let lost = 2;
+  /** What a gift waits for on its way to the server. */
+  let onItsWay = Promise.resolve();
   await page.route("**/cup/donate", async (route) => {
     if (route.request().method() !== "POST") return route.continue();
     ids.push((route.request().postDataJSON() as { donationId: string }).donationId);
+    await onItsWay;
     // The server has it all, and the page hears nothing.
     const answer = await route.fetch();
     if (lost-- > 0) return route.abort("connectionreset");
@@ -90,10 +95,14 @@ test("a gift whose answers are lost is paid for once; a cup that has started tak
   await expect(guest.locator(".authDialog")).toBeVisible();
   await guest.context().close();
 
-  // The next press is another gift. The cup starts while its window is open.
+  // The next press is another gift. The cup starts while it is on its way.
   await page.locator(".cupPatronsGive").click();
-  await database.query("UPDATE cups SET starts_at = $2, rev = rev + 1 WHERE id = $1", [after.id, Date.now() - 1_000]);
+  let arrives = (): void => undefined;
+  onItsWay = new Promise((resolve) => (arrives = resolve));
   await give.click();
+  await expect.poll(() => ids.length).toBe(4);
+  await database.query("UPDATE cups SET starts_at = $2, rev = rev + 1 WHERE id = $1", [after.id, Date.now() - 1_000]);
+  arrives();
   // Nobody registered: the server may have called it off already, and gone on to the next one.
   await expect(window.getByRole("status")).toHaveText(/This challenge has started\. Join the next one\.|cancelled|no longer the current one/u);
   expect(new Set(ids).size).toBe(2);
