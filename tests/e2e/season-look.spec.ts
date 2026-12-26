@@ -6,7 +6,7 @@ import sharp from "sharp";
 import { type Box } from "../../apps/web/lib/decor/places";
 import { weeklyTasks } from "../../apps/web/test/boss/weeklyTasks";
 import { keyOf } from "../../apps/web/test/publicKey";
-import { LAPTOP, type Line, linesIn, OWNERS, openFrom, PHONE, playServer, SMALL, type Size } from "./decor-parts";
+import { LAPTOP, type Line, linesIn, OWNERS, openFrom, PHONE, playServer, SMALL, type Size, wear } from "./decor-parts";
 import { serverPort } from "./ports";
 import { dealOn } from "./pyramid-run";
 import { readings } from "./readable";
@@ -245,8 +245,7 @@ for (const season of SEASON_LOOKS) {
       await page.addInitScript(() => localStorage.setItem("domino-poker-locale", "lv"));
       await mockUpdate(page, { place: "mp-room", signedIn: true, language: "lv" });
       await openAt(page, "mp-room");
-      await page.evaluate((id) => (document.documentElement.dataset.theme = id), season);
-      await page.waitForLoadState("networkidle");
+      await wear(page, season);
       const words = await readings(page, page.locator(".mpWaitingTop *, .mpWaitingActions .uiButton"));
       expect(words.length).toBeGreaterThan(8);
       expect(words.filter(({ contrast }) => contrast < 4.5)).toEqual([]);

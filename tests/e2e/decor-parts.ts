@@ -1,3 +1,4 @@
+import { SEASON_LOOKS } from "@domino-poker/shared";
 import { expect, type Locator, type Page } from "@playwright/test";
 
 import { PLACES, seenOf, type Box, type Piece, type PlaceName } from "../../apps/web/lib/decor/places";
@@ -125,10 +126,24 @@ export async function expectBehind(page: Page, screen: string, ...helpers: reado
   expect(await contentOf(page, screen)).toEqual(withDecor);
 }
 
+/**
+ * Draws the page in another look, "" for the standard one, and waits until its scene and its decor are painted. Before
+ * that words are read over what was there, or not at all: a scene that comes between the two pictures changes everything.
+ */
+export async function wear(page: Page, look: string): Promise<void> {
+  await page.evaluate((id) => (document.documentElement.dataset.theme = id), look);
+  await page.evaluate(async () => {
+    const scenes = [...document.querySelectorAll(".lobbyShell, .mpLobby, .gameShell")].flatMap((screen) => [...getComputedStyle(screen).backgroundImage.matchAll(/url\("([^"]+)"\)/gu)].map(([, url]) => url!));
+    await Promise.all(scenes.map((url) => Object.assign(new Image(), { src: url }).decode()));
+  });
+  const decor = SEASON_LOOKS.some((season) => season === look) ? look : "base";
+  await expect(page.locator(`.decor:not([data-look="${decor}"]), .decorPicture:not([data-ready])`)).toHaveCount(0);
+  await page.waitForTimeout(300);
+}
+
 /** The words of a screen that are read worse than they should be, in Bubbles, the look that has the least contrast of all. `atLeast`: the screen has more words than that, or it is not there yet. */
 export async function readBadly(page: Page, parts: string, atLeast: number): Promise<readonly string[]> {
-  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "bubbles"));
-  await expect(page.locator(".decorPicture:not([data-ready])")).toHaveCount(0);
+  await wear(page, "bubbles");
   const words = await readings(page, page.locator(parts));
   expect(words.length).toBeGreaterThan(atLeast);
   return words.filter(({ contrast }) => contrast < 4.5).map(({ words: line, contrast }) => `${line}: ${contrast}`);

@@ -8,7 +8,7 @@ import { weeklyTasks } from "../../apps/web/test/boss/weeklyTasks";
 import { bot, free, human, listFrame, summary } from "../../apps/web/test/classic/rooms/frames";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
-import { at, expectBehind, expectInside, isOver, LAPTOP, linesIn, objectOf, openFrom, OWNERS, PHONE, playServer, readBadly, seenIn, SMALL, takeAway, type Size, type Visitor } from "./decor-parts";
+import { at, expectBehind, expectInside, isOver, LAPTOP, linesIn, objectOf, openFrom, OWNERS, PHONE, playServer, readBadly, seenIn, SMALL, takeAway, wear, type Size, type Visitor } from "./decor-parts";
 import { readings } from "./readable";
 import { samePicture } from "./same-picture";
 
@@ -210,8 +210,7 @@ test.describe("the multiplayer lobby", () => {
       await open(page, { size }, [4, 4]);
       const fees = page.locator(".mpRoomRow.isLocked .mpRoomFee");
       const worst = async (look: string): Promise<number> => {
-        await page.evaluate((id) => (document.documentElement.dataset.theme = id), look);
-        await page.waitForLoadState("networkidle");
+        await wear(page, look);
         const read = await readings(page, fees);
         expect(read).toHaveLength(2);
         return Math.min(...read.map(({ contrast }) => contrast));
@@ -229,14 +228,7 @@ test.describe("the multiplayer lobby", () => {
     for (const season of SEASON_LOOKS)
       test(`the words of the multiplayer lobby are read over the scene of ${season} (${size.width}x${size.height})`, async ({ page }) => {
         await open(page, { size, language: "lv" }, [2, 1]);
-        await page.evaluate((id) => (document.documentElement.dataset.theme = id), season);
-        // Without its scene everything is read.
-        await page.locator(".mpLobby").evaluate(async (screen) => {
-          const scene = new Image();
-          scene.src = /url\("([^"]+)"\)/u.exec(getComputedStyle(screen).backgroundImage)![1]!;
-          await scene.decode();
-        });
-        await page.waitForTimeout(300);
+        await wear(page, season);
         const words = await readings(page, page.locator(parts));
         expect(words.length).toBeGreaterThanOrEqual(count);
         expect(words.filter(({ contrast, easy }) => contrast < (easy ? 3 : 4.5))).toEqual([]);
