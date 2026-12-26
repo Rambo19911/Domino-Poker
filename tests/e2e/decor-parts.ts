@@ -104,12 +104,12 @@ export const linesIn = (page: Page, part: string): Promise<readonly Line[]> =>
 
 export const isOver = (a: Box, b: Box): boolean => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-/** Every button, tab and row of a screen, by what it says, with its box. */
+/** Every button, tab and row of a screen, by what it says, with its box. A clock goes on between two looks: what it shows is left out. */
 export const contentOf = (page: Page, screen: string): Promise<readonly string[]> =>
   page.locator(`${screen} :is(button, input, [role="tab"], li, h1, h2, p, b)`).evaluateAll((all) =>
     all.map((element) => {
       const { x, y, width, height } = element.getBoundingClientRect();
-      return `${element.tagName} ${element.textContent}: ${[x, y, width, height].join(" ")}`;
+      return `${element.tagName} ${element.textContent!.replace(/\d+(?::\d\d)+/gu, "0:00")}: ${[x, y, width, height].join(" ")}`;
     })
   );
 

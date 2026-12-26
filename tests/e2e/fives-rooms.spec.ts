@@ -239,7 +239,8 @@ test.describe("beside the release before", () => {
       await owner.getByRole("button", { name: "Add a bot at seat 4" }).click();
       await expect(table(second).locator(".classicLine .classicTile").first()).toBeVisible({ timeout: 60_000 });
       await open(waiting, FEE);
-      expect(await coins()).toEqual(paid);
+      // The room is there a moment before its fee is taken.
+      await expect.poll(coins).toEqual(paid);
 
       await server.kill();
       server = await startServer(before, database, port);
@@ -251,7 +252,7 @@ test.describe("beside the release before", () => {
       }
       await open(waiting, FEE);
       await expect(room(owner, carl)).toBeVisible();
-      expect(await coins()).toEqual([had[0], had[1], paid[2]]);
+      await expect.poll(coins).toEqual([had[0], had[1], paid[2]]);
 
       await server.kill();
       server = await startServer(THIS_RELEASE, database, port);

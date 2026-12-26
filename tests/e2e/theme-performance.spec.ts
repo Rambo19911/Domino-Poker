@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { THEME_STORAGE_KEY } from "../../apps/web/lib/theme";
+
 /**
  * Fāze 6, solis 6 — CI veiktspējas TRIPWIRE (regresijas slazds, NE garantija).
  *
@@ -92,8 +94,11 @@ test.describe("theme performance tripwire", () => {
       page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
       page.on("pageerror", (e) => consoleErrors.push(e.message));
 
+      // Once the page knows that a guest is there it puts the standard look on, over whatever it has, and forgets the one kept here.
+      await page.addInitScript((key) => localStorage.setItem(key, "of nobody"), THEME_STORAGE_KEY);
       await page.goto("/");
       await expect(page.locator(".lobbyShell")).toBeVisible();
+      await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), THEME_STORAGE_KEY)).toBeNull();
 
       // Uzliek animēto tēmu tieši + piespiež motion=animated (notīra app static-gate).
       await page.evaluate((theme) => {

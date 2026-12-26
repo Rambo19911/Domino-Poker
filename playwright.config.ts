@@ -76,7 +76,7 @@ export default defineConfig({
   // MP serveris prasa uzbūvētu `apps/server/dist` (CI to būvē pirms Playwright soļa).
   webServer: [
     {
-      command: "node dist/index.js",
+      command: "node --import ../../tests/e2e/many-addresses.mjs dist/index.js",
       cwd: "./apps/server",
       url: `${serverOrigin}/health`,
       reuseExistingServer: !process.env.CI,
