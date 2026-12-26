@@ -734,7 +734,7 @@ tile materials, engravings and backs, avatar frames, titles, nameplates, banners
 victory animations, sound packs, stickers, six animated themes and the advisor in five levels; daily and weekly tasks; in-game hints; Domino Slots; deep
 per-player statistics; the Boss Arena; player cards with trophies; reactions, stickers and gifts;
 seasonal collections, each with a look of its own; an analysis of every bid and tile of finished games; a 21-language UI; email-based password reset; an internal
-admin/moderation portal with visit statistics (numbers per day, guests included; no address and nothing about
+admin/moderation portal with an overview and visit statistics (numbers per day, guests included; no address and nothing about
 a person is kept); an installable PWA with a responsive desktop/mobile UI.
 
 **Weekly Challenge**: a weekly live knockout tournament with
@@ -817,4 +817,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: 0acd47f -->
+<!-- readme-sync: f312bf1 -->

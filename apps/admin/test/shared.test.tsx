@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import { AuditTable } from "../app/(panel)/audit/AuditTable";
 import { BansTable } from "../app/(panel)/bans/BansTable";
 import { DayBars } from "../app/(panel)/DayBars";
+import { Pager } from "../app/(panel)/Pager";
 import { StackTable } from "../app/(panel)/StackTable";
+import { Tabs } from "../app/(panel)/Tabs";
 
 /** The rows of the markup: each cell with the label it has on a phone. */
 const rows = (html: string) =>
@@ -50,6 +52,38 @@ describe("the audit log and the bans", () => {
     const html = renderToStaticMarkup(<BansTable bans={[{ ...ban, expiresAt: 100 }, { ...ban, id: "b2", expiresAt: 10 }, { ...ban, id: "b3", expiresAt: 100, revokedAt: 5 }]} now={50} onRevoke={() => undefined} />);
     expect(rows(html).map((cells) => cells.find(([label]) => label === "Status")![1])).toEqual(["active", "expired", "revoked"]);
     expect(html.match(/Revoke</gu)).toHaveLength(1);
+  });
+});
+
+describe("the pages of a list", () => {
+  /** The buttons that can be pressed; `null` when there is nothing to turn. */
+  const open = (page: number, hasNext: boolean, busy = false) => {
+    const html = renderToStaticMarkup(<Pager page={page} hasNext={hasNext} busy={busy} onPage={() => undefined} />);
+    return html === "" ? null : [...html.matchAll(/<button(?![^>]*disabled)[^>]*>(.*?)<\/button>/gu)].map(([, label]) => label);
+  };
+
+  it("turn only to a page that is there, and not while one is asked for", () => {
+    expect(open(0, false)).toBeNull();
+    expect(open(0, true)).toEqual(["Next"]);
+    expect(open(1, true)).toEqual(["Prev", "Next"]);
+    expect(open(1, false)).toEqual(["Prev"]);
+    expect(open(1, true, true)).toEqual([]);
+  });
+});
+
+describe("the tabs", () => {
+  it("show the first part, and keep the others in the page", () => {
+    const html = renderToStaticMarkup(
+      <Tabs
+        label="Parts"
+        tabs={[
+          { key: "a", label: "A", content: "first" },
+          { key: "b", label: "B", content: "second" }
+        ]}
+      />
+    );
+    expect([...html.matchAll(/aria-selected="(\w+)"[^>]*>(\w+)</gu)].map(([, isOpen, name]) => [name, isOpen])).toEqual([["A", "true"], ["B", "false"]]);
+    expect([...html.matchAll(/<div role="tabpanel"[^>]*?( hidden="")?>(\w+)</gu)].map(([, hidden, text]) => [text, hidden === undefined])).toEqual([["first", true], ["second", false]]);
   });
 });
 

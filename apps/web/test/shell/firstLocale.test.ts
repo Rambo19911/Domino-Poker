@@ -22,7 +22,7 @@ describe("the first language", () => {
     expect(met({ page: "https://www.pagat.com/lv/other", languages: ["de-DE"] })).toBe("de");
     expect(met({ page: "https://domino-poker.com/", languages: ["de-DE"] })).toBe("de");
     expect(met({ page: "https://domino-poker.com/404", languages: ["de-DE"] })).toBe("de");
-    expect(met({ page: "https://domino-poker.com.example/lv", languages: ["de-DE"] })).toBe("de");
+    expect(met({ page: "https://domino-poker.com.lv/", languages: ["de-DE"] })).toBe("de");
   });
 
   it("is the first of the browser's languages the game speaks", () => {
