@@ -39,7 +39,7 @@ const webEnv = {
 };
 
 // These take pictures and check nothing: they are there only for who names a directory.
-const pictures = { "weekly-cup-shots": "CUP_SHOTS_DIR", "update-shots": "UPDATE_SHOTS_DIR", "public-shots": "PUBLIC_SHOTS_DIR" };
+const pictures = { "weekly-cup-shots": "CUP_SHOTS_DIR", "update-shots": "UPDATE_SHOTS_DIR", "public-shots": "PUBLIC_SHOTS_DIR", "season-shots": "SEASON_SHOTS" };
 
 export default defineConfig({
   testDir: "tests/e2e",
