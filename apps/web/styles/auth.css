@@ -332,6 +332,7 @@
 .themeSwatch.theme-confetti { background: linear-gradient(135deg, #262626 55%, #c0c4cc 55%); }
 .themeSwatch.theme-luminous { background: linear-gradient(135deg, #1a1a1a 55%, #c0f6d2 55%); }
 .themeSwatch.theme-winter { background: linear-gradient(135deg, #16344f 55%, #8fd0ff 55%); }
+.themeSwatch.theme-spring { background: linear-gradient(135deg, #4a1c33 55%, #ff9ec4 55%); }
 
 .themesFailed {
   display: grid;

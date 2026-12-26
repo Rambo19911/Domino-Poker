@@ -219,6 +219,28 @@ test.describe("the multiplayer lobby", () => {
       const standard = await worst("");
       for (const season of SEASON_LOOKS) expect(await worst(season), season).toBeGreaterThanOrEqual(standard);
     });
+
+  // The scene of a season is behind them, such as the wisteria and the cherry of spring, as light as the words. A phone has the rooms alone, and two buttons.
+  for (const [size, parts, count] of [
+    [OWNERS, ":is(.mpLobbyTitle, .mpLobbyActionRow > *, .mpColumnHead *, .mpColumnBody *)", 25],
+    [LAPTOP, ":is(.mpLobbyTitle, .mpLobbyActionRow > *, .mpColumnHead *, .mpColumnBody *)", 25],
+    [PHONE, ".mplActions > button", 2]
+  ] as const)
+    for (const season of SEASON_LOOKS)
+      test(`the words of the multiplayer lobby are read over the scene of ${season} (${size.width}x${size.height})`, async ({ page }) => {
+        await open(page, { size, language: "lv" }, [2, 1]);
+        await page.evaluate((id) => (document.documentElement.dataset.theme = id), season);
+        // Without its scene everything is read.
+        await page.locator(".mpLobby").evaluate(async (screen) => {
+          const scene = new Image();
+          scene.src = /url\("([^"]+)"\)/u.exec(getComputedStyle(screen).backgroundImage)![1]!;
+          await scene.decode();
+        });
+        await page.waitForTimeout(300);
+        const words = await readings(page, page.locator(parts));
+        expect(words.length).toBeGreaterThanOrEqual(count);
+        expect(words.filter(({ contrast, easy }) => contrast < (easy ? 3 : 4.5))).toEqual([]);
+      });
 });
 
 test.describe("the Daily Pyramid", () => {

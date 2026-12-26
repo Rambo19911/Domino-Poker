@@ -87,6 +87,11 @@ describe("the pictures of the decor", () => {
   });
 });
 
+/** How much further than the standard one a season's picture may be seen, in parts of the picture: what hangs on it, an icicle or a leaf. */
+const FURTHER = 0.09;
+/** Twigs in blossom reach out of spring's falling row on three sides; its tiles stand where the standard ones do, and nothing of it is cut off. */
+const FURTHER_STILL: Readonly<Record<string, number>> = { "spring/chain": 0.11 };
+
 describe.each(SEASON_LOOKS)("the pictures of the decor in the look of %s", (season) => {
   const folder = `${ROOT}${season}/`;
   const weight = (name: string): number => statSync(`${folder}${name}.avif`).size / 1024;
@@ -100,8 +105,8 @@ describe.each(SEASON_LOOKS)("the pictures of the decor in the look of %s", (seas
     const [picture, base] = await Promise.all([read(name, folder), read(name)]);
     expect(picture).toMatchObject({ width, height });
     expect(picture.rim).toBeLessThan(FAINT);
-    // What a season hangs on it, an icicle or a leaf, may reach a little further, and an outline may be a little slimmer.
-    picture.seen.forEach((edge, side) => expect(Math.abs(edge - base.seen[side]!), `side ${side}`).toBeLessThan(0.09));
+    // An outline may be a little slimmer too.
+    picture.seen.forEach((edge, side) => expect(Math.abs(edge - base.seen[side]!), `side ${side}`).toBeLessThan(FURTHER_STILL[`${season}/${name}`] ?? FURTHER));
     expect(weight(name)).toBeLessThanOrEqual(maxKB(name));
   });
 

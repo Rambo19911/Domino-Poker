@@ -1,0 +1,121 @@
+/* The look of spring: all that it changes on a screen, and the only place that says it. What a season's stylesheet
+   has to say is told at the head of winter.css. */
+
+/* ---- The four screens, by night: a pond among cherry trees, a pergola with lanterns, dark wood under blossom, an arch of cherries. ---- */
+[data-theme="spring"] .lobbyShell,
+[data-theme="spring"] .mpLobby,
+[data-theme="spring"] .gameShell.spRoomBg,
+[data-theme="spring"] .gameShell.mpRoomBg {
+  --scrim: 0;
+  --primary: #ff9ec4; --primary-rgb: 255 158 196;
+  --surface: #4a1c33; --surface-rgb: 74 28 51;
+  --surface-floating: #5c2441; --surface-floating-rgb: 92 36 65;
+  --felt: #3c172a; --felt-rgb: 60 23 42;
+  --wheel-arc-top-rgb: 92 36 65; --wheel-arc-bottom-rgb: 60 23 42;
+  --tile-back: #5c2441; --tile-back-rgb: 92 36 65;
+  --coin: #d6ad47; --coin-rgb: 214 173 71;
+  --decor-deep: #8f3560;
+  /* The flowers and the branch meet the moss and the blossom of the four pictures. */
+  --corner-light: #7a7288;
+  /* The layers over the lobby, and the Weekly Cup's own words for its state. */
+  --cup-live: #ff5d73; --cup-live-rgb: 255 93 115;
+  --cup-gold: #d6ad47; --cup-gold-rgb: 214 173 71;
+  --cup-through: #ff9ec4; --cup-through-rgb: 255 158 196;
+  --cup-out: #b3a1aa; --cup-out-rgb: 179 161 170;
+  --cup-line: #f5e8ee; --cup-line-rgb: 245 232 238;
+  --cup-layer: #150a10; --cup-layer-rgb: 21 10 16;
+}
+
+[data-theme="spring"] .lobbyShell {
+  --bg-lobby: url("/assets/seasons/spring/lobby.avif?v=1");
+}
+
+[data-theme="spring"] .mpLobby {
+  --bg-mp-lobby: url("/assets/seasons/spring/mp-lobby.avif?v=1");
+}
+
+[data-theme="spring"] .gameShell.spRoomBg {
+  --bg-sp-room: url("/assets/seasons/spring/sp-room.avif?v=1");
+}
+
+[data-theme="spring"] .gameShell.mpRoomBg {
+  --bg-mp-room: url("/assets/seasons/spring/mp-room.avif?v=1");
+}
+
+@media (orientation: portrait) {
+  [data-theme="spring"] .lobbyShell {
+    --bg-lobby: url("/assets/seasons/spring/lobby-phone.avif?v=1");
+  }
+
+  [data-theme="spring"] .mpLobby {
+    --bg-mp-lobby: url("/assets/seasons/spring/mp-lobby-phone.avif?v=1");
+  }
+
+  [data-theme="spring"] .gameShell.spRoomBg {
+    --bg-sp-room: url("/assets/seasons/spring/sp-room-phone.avif?v=1");
+  }
+
+  [data-theme="spring"] .gameShell.mpRoomBg {
+    --bg-mp-room: url("/assets/seasons/spring/mp-room-phone.avif?v=1");
+  }
+}
+
+/* ---- The boxes in windows and at the tables: the score, the chat, a group of settings. As dark as the olive of the
+   standard look, for the words on them. ---- */
+[data-theme="spring"] {
+  --overlay: #361b28; --overlay-rgb: 54 27 40;
+  --dialog-surface: #482539;
+}
+
+/* ---- On every window: a branch of cherry over its upper right corner. ---- */
+[data-theme="spring"],
+[data-theme="spring"] .glass {
+  --frame-line: #f0c3a2;
+  --window-line: rgb(255 255 255 / 0.15);
+  --cap-image: url("/assets/seasons/spring/cap.avif?v=1");
+  --cap-slice: 450 800 0 0;
+  --cap-width: calc(180px * var(--cap-scale)) calc(320px * var(--cap-scale)) 0 0;
+  --cap-top: calc(58px * var(--cap-scale));
+  --cap-bottom: 0px;
+  --cap-side: calc(66px * var(--cap-scale));
+  --cap-outset: var(--cap-top) var(--cap-side) 0 0;
+}
+
+/* ---- The multiplayer lobby. Wisteria and cherry hang down behind its words, as light as they are: the columns, the
+   seats and the room's code keep them out, and the words on the scene itself have its dark round them. ---- */
+[data-theme="spring"] .mpColumn {
+  background: color-mix(in srgb, color-mix(in srgb, var(--surface) 32%, var(--cup-layer)) 88%, transparent);
+}
+
+[data-theme="spring"] :is(.mpSeatCard, .mpRoomCodePanel, .mpWaitingMeta .mpChip),
+[data-theme="spring"] .mpLobbyActionRow .uiButton[data-variant="secondary"]:not(:hover) {
+  background-color: rgb(var(--cup-layer-rgb) / 0.88);
+}
+
+[data-theme="spring"] :is(.mpLobbyTitle, .mpPreviewNote, .mpWaitingEyebrow, .mpWaitingTop h2) {
+  text-shadow: 0 0 2px rgb(var(--cup-layer-rgb)), 0 0 4px rgb(var(--cup-layer-rgb)), 0 0 7px rgb(var(--cup-layer-rgb)), 0 0 7px rgb(var(--cup-layer-rgb));
+}
+
+[data-theme="spring"] .mplActions > button {
+  background: color-mix(in srgb, var(--primary) 14%, var(--cup-layer));
+}
+
+/* A room in play steps back a little less far than without a season. */
+[data-theme="spring"] .mpRoomRow.isLocked {
+  opacity: 0.72;
+}
+
+[data-theme="spring"] .mpWaitingActions .uiButton[data-variant="danger"] {
+  background: color-mix(in srgb, var(--danger) 18%, var(--overlay));
+  color: var(--danger-text-coral);
+}
+
+/* The table of an empty list of rooms has blossom under the ends of a long line. */
+[data-theme="spring"] .classicRoomsBody:has(> .decor) .classicRoomsEmpty {
+  background: radial-gradient(400px 90px, rgb(var(--cup-layer-rgb) / 0.9) 30%, transparent);
+}
+
+/* The pockets of the Daily Pyramid lie over the table's blossom on a phone. */
+[data-theme="spring"] .pyrPhone .pyrPocket:not([data-ready]) {
+  background: rgb(var(--overlay-rgb) / 0.8);
+}

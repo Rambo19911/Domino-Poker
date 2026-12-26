@@ -507,7 +507,7 @@ function roomOf(season: string): Room {
 }
 const CAPS = {
   winter: roomOf("winter"),
-  spring: { slice: "450 800 0 0", width: [180, 320, 0, 0], top: 58, bottom: 0, side: 66, outset: "var(--cap-top) var(--cap-side) 0 0" },
+  spring: roomOf("spring"),
   summer: { slice: "450 0 0 800", width: [180, 0, 0, 320], top: 39, bottom: 0, side: 40, outset: "var(--cap-top) 0 0 var(--cap-side)" },
   autumn: { slice: "0 660 308 20", width: [0, 229, 107, 7], top: 0, bottom: 58, side: 45, outset: "0 var(--cap-side) var(--cap-bottom) 0" }
 } as const satisfies Record<string, Room | Cap>;

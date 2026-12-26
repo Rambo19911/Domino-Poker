@@ -11,7 +11,8 @@ type Pictures = readonly [string, string];
 
 /** The pictures of what falls, a line for each season. A season without them has plain shapes. */
 const PICTURES: Readonly<Partial<Record<SeasonId, Pictures>>> = {
-  winter: ["/assets/seasons/winter/drift-1.avif", "/assets/seasons/winter/drift-2.avif"]
+  winter: ["/assets/seasons/winter/drift-1.avif", "/assets/seasons/winter/drift-2.avif"],
+  spring: ["/assets/seasons/spring/drift-1.avif", "/assets/seasons/spring/drift-2.avif"]
 };
 
 /**

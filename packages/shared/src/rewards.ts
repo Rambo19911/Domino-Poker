@@ -23,7 +23,7 @@ interface Reward extends StoreItem {
 }
 
 /** The seasons whose look is ready: before that nobody earns it. */
-export const SEASON_LOOKS: readonly SeasonId[] = ["winter"];
+export const SEASON_LOOKS: readonly SeasonId[] = ["winter", "spring"];
 
 /** The look of a season, for its whole collection: worn as a theme, all year. */
 const seasonLook = (season: SeasonId, name: string): Reward => ({

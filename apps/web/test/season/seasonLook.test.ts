@@ -57,6 +57,10 @@ it("winter is ready", () => {
   expect(SEASON_LOOKS).toContain("winter");
 });
 
+it("spring is ready", () => {
+  expect(SEASON_LOOKS).toContain("spring");
+});
+
 describe.each(SEASON_LOOKS)("the look of %s", (season) => {
   const css = (): string => read("styles", "seasons", `${season}.css`);
   const folder = join(web, "public", "assets", "seasons", season);
