@@ -177,7 +177,6 @@ export const cs = {
   switchTo: "Přepnout na {game}",
   fewerPoints: "Méně bodů",
   morePoints: "Více bodů",
-  aboutClassic: "Classic Domino: přikládejte kameny k volným koncům řady, zbavte se jako první všech kamenů a hrajte do {target} bodů proti botům nebo skutečným hráčům.",
 
   guideTitle: "Pravidla Classic Domino",
   guideGameTitle: "Hra",

@@ -1,7 +1,6 @@
 import type { FivesMessages } from "./types";
 
 export const sv = {
-  about: "All Fives: matcha de öppna ändarna och få poäng varje gång summan blir delbar med fem. Först till {target} poäng, mot bottar eller riktiga spelare.",
   anyTileStarts: "Valfri bricka startar",
   openEnds: "Öppna ändar",
   sumSpoken: "De öppna ändarna ger {sum}",

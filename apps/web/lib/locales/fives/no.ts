@@ -1,7 +1,6 @@
 import type { FivesMessages } from "./types";
 
 export const no = {
-  about: "All Fives: legg brikker i de åpne endene og få poeng hver gang summen er delelig med fem. Først til {target} poeng, mot boter eller ekte spillere.",
   anyTileStarts: "Valgfri brikke starter",
   openEnds: "Åpne ender",
   sumSpoken: "De åpne endene gir {sum}",

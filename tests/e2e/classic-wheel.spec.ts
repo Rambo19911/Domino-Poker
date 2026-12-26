@@ -76,11 +76,12 @@ for (const size of SIZES) {
     await hub.getByRole("button", { name: "Switch game to Classic Domino" }).click();
     await expect(coin).toHaveAttribute("data-game", "classic");
     const points = hub.getByRole("slider", { name: "Points" });
+    const pointsShown = hub.locator(".roundArcValue, .compactRoundHeader output");
     await expect(points).toBeVisible();
     await expect(hub.getByRole("slider", { name: "Rounds" })).toHaveCount(0);
     await expect(hub.getByRole("button", { name: `Switch game to ${FIVES_RUN ? "All Fives" : "Domino Poker"}` })).toBeVisible();
     await hub.getByRole("button", { name: "Fewer points" }).click();
-    await expect(page.locator(".lobbyAbout")).toContainText("play to 50 points");
+    await expect(pointsShown).toHaveText("50");
     expect(await misplaced(page, drawn())).toEqual([]);
 
     // The single-player half: the setup of a match against bots, a dialog over the lobby, with the points the arc chose.
@@ -106,7 +107,7 @@ for (const size of SIZES) {
     await expect(page).not.toHaveURL(/#/u);
     await expect(page.locator(".classicScreen")).toHaveCount(0);
     await expect(coin).toHaveAttribute("data-game", "classic");
-    await expect(page.locator(".lobbyAbout")).toContainText("play to 50 points");
+    await expect(pointsShown).toHaveText("50");
     await expect(single).toBeFocused();
     // The system's Back closes it too.
     await single.click();
@@ -117,7 +118,7 @@ for (const size of SIZES) {
     // The points chosen in the setup are the wheel's own: the lobby behind it follows.
     await single.click();
     await setup.getByRole("button", { name: "150", exact: true }).click();
-    await expect(page.locator(".lobbyAbout")).toContainText("play to 150 points");
+    await expect(pointsShown).toHaveText("150");
     await setup.getByRole("button", { name: "Easy" }).click();
     // Only "Play" goes to the table, and the lobby stays until the table is there: never an empty page.
     await page.evaluate(() => {
@@ -150,7 +151,7 @@ for (const size of SIZES) {
     await expect(page).not.toHaveURL(/#/u);
     await expect(coin).toHaveAttribute("data-game", "classic");
     await expect(points).toBeVisible();
-    await expect(page.locator(".lobbyAbout")).toContainText("play to 150 points");
+    await expect(pointsShown).toHaveText("150");
 
     // The multiplayer half: the open rooms, with the game's rules one press away.
     await multi.click();

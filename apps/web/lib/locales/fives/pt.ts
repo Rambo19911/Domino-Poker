@@ -1,7 +1,6 @@
 import type { FivesMessages } from "./types";
 
 export const pt = {
-  about: "All Fives: liga peças às pontas livres e pontua sempre que somarem um múltiplo de cinco. Primeiro a chegar aos {target} pontos, contra bots ou jogadores reais.",
   anyTileStarts: "Qualquer peça começa",
   openEnds: "Pontas livres",
   sumSpoken: "As pontas livres somam {sum}",

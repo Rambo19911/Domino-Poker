@@ -210,7 +210,7 @@ afterEach(() => {
 });
 
 describe("the lobby without Classic Domino", () => {
-  it("chooses rounds, starts Domino Poker from both halves, and describes Domino Poker", () => {
+  it("chooses rounds and starts Domino Poker from both halves", () => {
     render(<Lobby classic={null} />);
     expect(arc()).toEqual({ label: t.roundCount, range: [1, 50, 7], shown: [t.roundCount, "7"] });
     click(one(".singleModeControls .playButton"));
@@ -218,7 +218,6 @@ describe("the lobby without Classic Domino", () => {
     click(one(".compactPlayButton"));
     click(one(".compactMultiplayerButton"));
     expect([calls.single.mock.calls.length, calls.multi.mock.calls.length]).toEqual([2, 2]);
-    expect(one(".lobbyAboutText").textContent).toBe(t.aboutDescription);
   });
 
   it("has no coin and no branch: its centre is the bare logo it always was", () => {
@@ -249,13 +248,12 @@ describe("the lobby with the coin on Domino Poker", () => {
     expect(calls.flip).toHaveBeenCalledTimes(2);
   });
 
-  it("is Domino Poker's lobby: rounds, its two halves, its words", () => {
+  it("is Domino Poker's lobby: rounds and its two halves", () => {
     render(<Lobby classic={classicOf("poker")} />);
     expect(arc()).toEqual({ label: t.roundCount, range: [1, 50, 7], shown: [t.roundCount, "7"] });
     click(one(".singleModeControls .playButton"));
     click(one(".multiModeControls .playButton"));
     expect([calls.single.mock.calls.length, calls.multi.mock.calls.length, calls.bots.mock.calls.length, calls.rooms.mock.calls.length]).toEqual([1, 1, 0, 0]);
-    expect(one(".lobbyAboutText").textContent).toBe(t.aboutDescription);
   });
 });
 
@@ -294,12 +292,6 @@ describe("the lobby with the coin on Classic Domino", () => {
     expect(calls.rooms).toHaveBeenLastCalledWith("classic");
     expect([calls.single.mock.calls.length, calls.multi.mock.calls.length]).toEqual([0, 0]);
   });
-
-  it("describes Classic Domino under the wheel, with the points chosen", () => {
-    render(<Lobby classic={classicOf("classic", 200)} />);
-    expect(one(".lobbyAboutText").textContent).toBe(ct("aboutClassic", { target: 200 }));
-    expect(one(".lobbyAboutText").textContent).toContain("200");
-  });
 });
 
 describe("the setup of a match against bots", () => {
@@ -316,7 +308,6 @@ describe("the setup of a match against bots", () => {
     render(<Lobby classic={settingUp()} />);
     expect(within(setup()).getByText(ct("subtitle"))).toBeTruthy();
     for (const place of PLACES) expect(coin(place).dataset.game).toBe("classic");
-    expect(one(".lobbyAboutText").textContent).toBe(ct("aboutClassic", { target: 100 }));
   });
 
   it("offers the three bot levels, Normal at first, and the points from 50 to 300, the wheel's chosen", () => {
@@ -452,7 +443,6 @@ describe("the coin's turn", () => {
     });
     expect(arc().label).toBe(ct("target"));
     expect(branch(".modeWheel").words[0]).toBe("Domino Poker");
-    expect(one(".lobbyAboutText").textContent).toBe(ct("aboutClassic", { target: 100 }));
   });
 
   it("ends on the game the coin shows when it is flipped twice in a hurry", () => {
@@ -680,13 +670,12 @@ describe("the lobby of a build with All Fives", () => {
     expect(calls.flip.mock.calls).toEqual([[], ["fives"]]);
   });
 
-  it("chooses All Fives' own points on the arc and describes All Fives with them, whatever was chosen for Classic Domino", async () => {
+  it("chooses All Fives' own points on the arc, whatever was chosen for Classic Domino", async () => {
     render(<Lobby Screen={await lobbyWithFives()} classic={classicOf("fives", 250)} />);
     const { min, max, step } = FIVES_CONFIG.target;
     expect(arc()).toEqual({ label: ct("target"), range: [min, max, 150], shown: [ct("target"), "150"] });
     click(labelled(".roundArcSelector button", ct("morePoints")));
     expect(calls.target.mock.calls).toEqual([["fives", 150 + step]]);
-    expect(one(".lobbyAboutText").textContent).toBe(ft("about", { target: 150 }));
   });
 
   it("starts a match of All Fives from the single-player half, and opens its rooms from the multiplayer half", async () => {

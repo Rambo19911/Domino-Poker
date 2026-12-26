@@ -1,7 +1,6 @@
 import type { FivesMessages } from "./types";
 
 export const hu = {
-  about: "All Fives: illeszd a köveket a nyitott végekhez, és szerezz pontot, amikor az összegük öt többszöröse. {target} pontig, gépek vagy valódi játékosok ellen.",
   anyTileStarts: "Bármelyik kővel kezdhető",
   openEnds: "Nyitott végek",
   sumSpoken: "A nyitott végek összege {sum}",

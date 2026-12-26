@@ -1,7 +1,6 @@
 import type { FivesMessages } from "./types";
 
 export const be = {
-  about: "All Fives: прыстаўляйце косткі да адкрытых канцоў і атрымлівайце ачкі, калі сума канцоў кратная пяці. Гульня да {target} ачкоў — супраць ботаў або жывых гульцоў.",
   anyTileStarts: "Пачынае любая костка",
   openEnds: "Адкрытыя канцы",
   sumSpoken: "Сума адкрытых канцоў: {sum}",

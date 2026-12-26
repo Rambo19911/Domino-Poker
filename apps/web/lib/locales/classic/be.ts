@@ -178,7 +178,6 @@ export const be = {
   switchTo: "Перайсці да {game}",
   fewerPoints: "Менш ачкоў",
   morePoints: "Больш ачкоў",
-  aboutClassic: "Classic Domino: прыстаўляйце косткі да вольных канцоў рада, першымі пазбаўцеся ўсіх касцей і гуляйце да {target} ачкоў супраць ботаў або сапраўдных гульцоў.",
 
   guideTitle: "Правілы Classic Domino",
   guideGameTitle: "Гульня",

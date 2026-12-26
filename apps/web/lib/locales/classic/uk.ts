@@ -178,7 +178,6 @@ export const uk = {
   switchTo: "Перейти до {game}",
   fewerPoints: "Менше очок",
   morePoints: "Більше очок",
-  aboutClassic: "Classic Domino: приставляйте кістки до вільних кінців ряду, першими позбудьтеся всіх кісток і грайте до {target} очок проти ботів або справжніх гравців.",
 
   guideTitle: "Правила Classic Domino",
   guideGameTitle: "Гра",

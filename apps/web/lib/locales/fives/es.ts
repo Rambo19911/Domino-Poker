@@ -1,7 +1,6 @@
 import type { FivesMessages } from "./types";
 
 export const es = {
-  about: "All Fives: encaja fichas en los extremos abiertos y puntúa siempre que estos sumen un múltiplo de cinco. Gana el primero en llegar a {target} puntos, contra bots o jugadores reales.",
   anyTileStarts: "Cualquier ficha abre",
   openEnds: "Extremos abiertos",
   sumSpoken: "Los extremos abiertos suman {sum}",

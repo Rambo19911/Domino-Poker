@@ -1,7 +1,6 @@
 import type { LobbyGame } from "../../../lib/classic/lobbyGame";
 import { TARGET_RANGES } from "../../../lib/classic/targets";
 import { classicTexts } from "../../../lib/classic/texts";
-import { fivesTexts } from "../../../lib/fives/texts";
 import type { Locale } from "../../../lib/i18n";
 import type { LobbyClassic } from "../../../lib/shell/useClassicStack";
 import type { LobbyFace } from "./lobbyParts";
@@ -34,7 +33,6 @@ export function lobbyFace(classic: LobbyClassic, shown: LobbyGame, locale: Local
       onChange: (next) => classic.onTargetChange(shown, next)
     },
     onStartSinglePlayer: afterClick(() => classic.onStartBots(shown)),
-    onStartMultiplayer: afterClick(() => classic.onOpenRooms(shown)),
-    about: shown === "fives" ? fivesTexts(locale)("about", { target }) : t("aboutClassic", { target })
+    onStartMultiplayer: afterClick(() => classic.onOpenRooms(shown))
   };
 }

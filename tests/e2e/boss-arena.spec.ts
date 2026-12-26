@@ -107,7 +107,7 @@ test.describe("the arena in the lobby", () => {
       test.skip(!CLASSIC_RUN, "the other side is Classic Domino's: a run with CLASSIC_E2E=1");
       await openLobby(page, size, WON);
       const drawn = () => page.evaluate(() => {
-        const places = [...document.querySelectorAll(".modeWheel, .compactLobbyCoin, .compactMultiplayerButton, .lobbyAboutLinks")];
+        const places = [...document.querySelectorAll(".modeWheel, .compactLobbyCoin, .compactMultiplayerButton")];
         return JSON.stringify([...places.filter((place) => place.getClientRects().length > 0).map((place) => Math.round(place.getBoundingClientRect().top)), document.documentElement.scrollHeight]);
       });
       const links = size === PHONE;
@@ -166,7 +166,7 @@ test.describe("the arena's layer", () => {
     // The lobby behind the layer is out of reach.
     for (let presses = 0; presses < 12; presses += 1) {
       await page.keyboard.press("Tab");
-      expect(await page.evaluate(() => document.activeElement?.closest(".lobbyContent, .lobbyAbout") === null)).toBe(true);
+      expect(await page.evaluate(() => document.activeElement?.closest(".lobbyContent") === null)).toBe(true);
     }
     await page.keyboard.press("Escape");
     await expect(arena(page)).toHaveCount(0);

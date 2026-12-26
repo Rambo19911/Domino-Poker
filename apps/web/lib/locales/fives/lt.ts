@@ -1,7 +1,6 @@
 import type { FivesMessages } from "./types";
 
 export const lt = {
-  about: "All Fives: dėkite prie atvirų galų ir gaukite taškų, kai jų suma dalijasi iš penkių. Iki {target} taškų — prieš botus arba tikrus žaidėjus.",
   anyTileStarts: "Pradeda bet kuris kauliukas",
   openEnds: "Atviri galai",
   sumSpoken: "Atvirų galų suma: {sum}",

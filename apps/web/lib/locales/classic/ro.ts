@@ -173,7 +173,6 @@ export const ro = {
   switchTo: "Treci la {game}",
   fewerPoints: "Mai puține puncte",
   morePoints: "Mai multe puncte",
-  aboutClassic: "Classic Domino: potrivește piesele la capetele deschise ale șirului, rămâi primul fără piese și joacă până la {target} de puncte împotriva boților sau a jucătorilor reali.",
 
   guideTitle: "Regulile Classic Domino",
   guideGameTitle: "Jocul",

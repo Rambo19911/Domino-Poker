@@ -1,7 +1,6 @@
 import type { FivesMessages } from "./types";
 
 export const it = {
-  about: "All Fives: collega le tessere alle estremità libere e fai punti ogni volta che la somma è un multiplo di cinque. Il primo a {target} punti vince, contro i bot o giocatori reali.",
   anyTileStarts: "Qualsiasi tessera può aprire",
   openEnds: "Estremità libere",
   sumSpoken: "Le estremità libere fanno {sum}",

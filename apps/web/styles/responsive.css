@@ -42,12 +42,11 @@
 
 @media (max-width: 820px), (max-height: 680px) {
   .lobbyShell {
-    /* The one column of the mobile version: its buttons, and the links under them
-       (`.lobbyAbout`, public-pages.css), are this wide. */
+    /* The one column of the mobile version. At the foot as much as lets it fit in a window 640 px high. */
     --lobby-column: min(430px, 100%);
     place-items: center;
     overflow: auto;
-    padding: 88px 20px 40px;
+    padding: 88px 20px 32px;
   }
 
   .lobbyContent {

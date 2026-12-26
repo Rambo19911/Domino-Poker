@@ -1,7 +1,6 @@
 import type { FivesMessages } from "./types";
 
 export const nl = {
-  about: "All Fives: leg aan op de open uiteinden en scoor telkens als ze samen een veelvoud van vijf zijn. Als eerste naar {target} punten, tegen bots of echte spelers.",
   anyTileStarts: "Elke steen mag eerst",
   openEnds: "Open uiteinden",
   sumSpoken: "De open uiteinden zijn samen {sum}",

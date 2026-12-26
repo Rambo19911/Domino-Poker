@@ -1,5 +1,5 @@
-import { cleanup, render } from "@testing-library/react";
-import { vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { expect, vi } from "vitest";
 
 import { LobbyScreen } from "../components/LobbyScreen";
 import type { UseAuthUser } from "../lib/auth/useAuthUser";
@@ -13,7 +13,8 @@ import { useAudioSettings } from "../lib/useAudioSettings";
 
 /**
  * The lobby's links to the site's public pages, as a player of the given language is
- * shown them: each link's address, words and language.
+ * shown them in Settings, under About: each link's address, words and language. The
+ * game's own screen shows none, and has the same ones in its HTML for a crawler.
  *
  * Not a `*.test.tsx` file: the tests that use it differ in the switches the lobby's
  * modules are loaded under (a build with Classic Domino, with the Weekly Cup, with
@@ -74,13 +75,22 @@ export function lobbyPublicLinks(locale: Locale): LobbyLink[] {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
   try {
     render(<Lobby locale={locale} />);
-    return [...document.querySelectorAll(".lobbyAbout .lobbyAboutLinks a")].map((link) => ({
-      href: link.getAttribute("href"),
-      text: link.textContent,
-      lang: link.getAttribute("lang")
-    }));
+    const inTheHtml = linksIn("main");
+    expect([...document.querySelectorAll("main a")].filter((link) => link.closest("[hidden]") === null), "links on the game's own screen").toEqual([]);
+    fireEvent.click(document.querySelector(".lobbySettingsButton")!);
+    fireEvent.click(screen.getByRole("button", { name: getAppStrings(locale).about }));
+    const shown = linksIn(".settingsDialog");
+    expect(inTheHtml).toEqual(shown);
+    return shown;
   } finally {
     cleanup();
     vi.unstubAllGlobals();
   }
 }
+
+const linksIn = (part: string): LobbyLink[] =>
+  [...document.querySelectorAll(`${part} nav a`)].map((link) => ({
+    href: link.getAttribute("href"),
+    text: link.textContent,
+    lang: link.closest("[lang]")?.getAttribute("lang") ?? null
+  }));

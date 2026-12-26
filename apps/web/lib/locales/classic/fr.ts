@@ -173,7 +173,6 @@ export const fr = {
   switchTo: "Passer à {game}",
   fewerPoints: "Moins de points",
   morePoints: "Plus de points",
-  aboutClassic: "Classic Domino\u00a0: posez vos tuiles aux bouts ouverts de la ligne, soyez le premier à vider votre main et jouez jusqu'à {target} points contre des bots ou de vrais joueurs.",
 
   guideTitle: "Règles de Classic Domino",
   guideGameTitle: "Le jeu",

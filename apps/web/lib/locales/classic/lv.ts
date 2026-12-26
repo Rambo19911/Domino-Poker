@@ -177,7 +177,6 @@ export const lv = {
   switchTo: "Mainīt spēli uz {game}",
   fewerPoints: "Mazāk punktu",
   morePoints: "Vairāk punktu",
-  aboutClassic: "Classic Domino: pieliec kauliņu pie virknes vaļējā gala, pirmais noliec visus savus kauliņus un spēlē līdz {target} punktiem pret botiem vai īstiem spēlētājiem.",
 
   guideTitle: "Classic Domino noteikumi",
   guideGameTitle: "Spēle",

@@ -62,11 +62,9 @@ describe("Classic Domino's public rules page", () => {
     expect(classicRulesPage("lv").lead).toBe(
       `Classic Domino: pieliec kauliņu pie virknes vaļējā gala, pirmais noliec visus savus kauliņus un spēlē līdz paša izvēlētam punktu skaitam, no ${min} līdz ${max}, pret botiem vai īstiem spēlētājiem.`
     );
-    // The lobby's sentence names the one target a game has before another is chosen: not the page's to say.
     for (const { code } of locales) {
       const { lead } = classicRulesPage(code);
       expect(numbersIn(lead), code).toEqual([min, max]);
-      expect(lead, code).not.toBe(classicTexts(code)("aboutClassic", { target: CLASSIC_CONFIG.target.default }));
       expect(lead.startsWith("Classic Domino"), code).toBe(true);
     }
   });

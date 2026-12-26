@@ -173,7 +173,6 @@ export const pt = {
   switchTo: "Mudar para {game}",
   fewerPoints: "Menos pontos",
   morePoints: "Mais pontos",
-  aboutClassic: "Classic Domino: encosta as peças às pontas abertas da linha, fica primeiro sem peças e joga até {target} pontos contra bots ou jogadores reais.",
 
   guideTitle: "Regras do Classic Domino",
   guideGameTitle: "O jogo",

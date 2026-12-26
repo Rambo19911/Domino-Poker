@@ -173,7 +173,6 @@ export const sv = {
   switchTo: "Byt spel till {game}",
   fewerPoints: "Färre poäng",
   morePoints: "Fler poäng",
-  aboutClassic: "Classic Domino: lägg brickor mot radens öppna ändar, bli först av med alla dina brickor och spela till {target} poäng mot bottar eller riktiga spelare.",
 
   guideTitle: "Regler för Classic Domino",
   guideGameTitle: "Spelet",

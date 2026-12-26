@@ -25,8 +25,8 @@ export interface PublicChrome {
   readonly contentsLabel: string;
   readonly rulesSinglePlayer: string;
   readonly rulesMultiplayer: string;
-  /** Lobija informācijas bloka virsraksts (saites uz publisko sadaļu). */
-  readonly lobbyLinksLabel: string;
+  /** Over the game's links to the public pages (`PublicPageLinks`). */
+  readonly learnMore: string;
 }
 
 const CHROME: Record<IndexedLocale, PublicChrome> = {
@@ -49,7 +49,7 @@ const CHROME: Record<IndexedLocale, PublicChrome> = {
     contentsLabel: "Contents",
     rulesSinglePlayer: "Single-player rules",
     rulesMultiplayer: "Multiplayer rules",
-    lobbyLinksLabel: "Learn more"
+    learnMore: "Learn more"
   },
   lv: {
     navLabel: "Domino Poker informācija",
@@ -70,7 +70,7 @@ const CHROME: Record<IndexedLocale, PublicChrome> = {
     contentsLabel: "Saturs",
     rulesSinglePlayer: "Viena spēlētāja noteikumi",
     rulesMultiplayer: "Daudzspēlētāju noteikumi",
-    lobbyLinksLabel: "Uzzināt vairāk"
+    learnMore: "Uzzināt vairāk"
   }
 };
 

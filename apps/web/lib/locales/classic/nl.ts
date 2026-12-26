@@ -173,7 +173,6 @@ export const nl = {
   switchTo: "Wissel naar {game}",
   fewerPoints: "Minder punten",
   morePoints: "Meer punten",
-  aboutClassic: "Classic Domino: leg stenen aan de open uiteinden van de rij, raak als eerste al je stenen kwijt en speel tot {target} punten tegen bots of echte spelers.",
 
   guideTitle: "Regels van Classic Domino",
   guideGameTitle: "Het spel",

@@ -1,7 +1,6 @@
 import type { FivesMessages } from "./types";
 
 export const fr = {
-  about: "All Fives : jouez sur les bouts libres et marquez dès que leur somme est un multiple de cinq. Premier à {target} points, contre des bots ou de vrais joueurs.",
   anyTileStarts: "N'importe quelle tuile ouvre le jeu",
   openEnds: "Bouts libres",
   sumSpoken: "Les bouts libres font {sum}",

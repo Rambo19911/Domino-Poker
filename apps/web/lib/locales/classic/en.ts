@@ -186,7 +186,6 @@ export const en = {
   switchTo: "Switch game to {game}",
   fewerPoints: "Fewer points",
   morePoints: "More points",
-  aboutClassic: "Classic Domino: match the open ends of the line, be the first to play your last tile, and play to {target} points against bots or real players.",
 
   guideTitle: "Classic Domino rules",
   guideGameTitle: "The game",

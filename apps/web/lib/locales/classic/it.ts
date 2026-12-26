@@ -173,7 +173,6 @@ export const it = {
   switchTo: "Passa a {game}",
   fewerPoints: "Meno punti",
   morePoints: "Più punti",
-  aboutClassic: "Classic Domino: accosta le tessere alle estremità aperte della fila, resta per primo senza tessere e gioca fino a {target} punti contro bot o giocatori reali.",
 
   guideTitle: "Regole di Classic Domino",
   guideGameTitle: "Il gioco",

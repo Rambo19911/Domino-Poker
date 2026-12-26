@@ -1,7 +1,6 @@
 import type { FivesMessages } from "./types";
 
 export const uk = {
-  about: "All Fives: приставляйте кістки до відкритих кінців і отримуйте очки щоразу, коли їхня сума кратна п'яти. До {target} очок — проти ботів або реальних гравців.",
   anyTileStarts: "Починає будь-яка кістка",
   openEnds: "Відкриті кінці",
   sumSpoken: "Сума відкритих кінців: {sum}",

@@ -1,7 +1,6 @@
 import type { FivesMessages } from "./types";
 
 export const lv = {
-  about: "All Fives: liec kauliņus pie atvērtajiem galiem un gūsti punktus ikreiz, kad to summa dalās ar pieciem. Spēle līdz {target} punktiem — pret botiem vai īstiem spēlētājiem.",
   anyTileStarts: "Sāk jebkurš kauliņš",
   openEnds: "Atvērtie gali",
   sumSpoken: "Atvērto galu summa ir {sum}",

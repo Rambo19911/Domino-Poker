@@ -9,9 +9,8 @@
  *
  * - `title` and `description` are the page's `<title>` and meta description:
  *   each language its own, the description 50–160 characters.
- * - `lead` is the page's first paragraph: the lobby's sentence about the game
- *   (`aboutClassic`), except that the lobby names the one target a game starts
- *   at and the page the points one chooses from, `{min}` to `{max}`.
+ * - `lead` is the page's first paragraph: what the game is, with the points one
+ *   chooses from, `{min}` to `{max}`.
  * - `{game}` is "Classic Domino" and `{site}` "Domino Poker": neither name is translated.
  * - No text has a number in it. The page's numbers come from the configuration.
  * - `shareImageAlt` says what the page's sharing image shows (`SHARING_IMAGES.classic`),

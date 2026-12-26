@@ -1,7 +1,6 @@
 import type { FivesMessages } from "./types";
 
 export const et = {
-  about: "All Fives: sobita kive vabadesse otstesse ja teeni punkte iga kord, kui otste summa jagub viiega. Esimesena {target} punktini, botide või päris mängijate vastu.",
   anyTileStarts: "Alustada võib iga kiviga",
   openEnds: "Vabad otsad",
   sumSpoken: "Vabade otste summa on {sum}",

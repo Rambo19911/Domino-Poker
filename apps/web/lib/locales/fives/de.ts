@@ -1,7 +1,6 @@
 import type { FivesMessages } from "./types";
 
 export const de = {
-  about: "All Fives: Lege passend an die offenen Enden an und punkte immer, wenn ihre Summe ein Vielfaches von fünf ergibt. Wer zuerst {target} Punkte erreicht, gewinnt – gegen Bots oder echte Spieler.",
   anyTileStarts: "Jeder Stein eröffnet",
   openEnds: "Offene Enden",
   sumSpoken: "Die offenen Enden ergeben {sum}",

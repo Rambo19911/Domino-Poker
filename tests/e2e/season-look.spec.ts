@@ -143,8 +143,6 @@ test("with less motion winter stands still: its scene is there, and nothing fall
   await expect(page.locator("html")).toHaveAttribute("data-theme", "winter");
   await expect(page.locator('.decor[data-place="lobby"] > .decorCorner')).toHaveCount(2);
   await expect(page.locator(".atmosphere, .driftPiece")).toHaveCount(0);
-  // The scene is behind the small words at its foot, whether something falls or not.
-  await expect(page.locator(".lobbyAbout")).not.toHaveCSS("text-shadow", "none");
 });
 
 test("the switch in the settings wins over the look that is worn", async ({ page }) => {

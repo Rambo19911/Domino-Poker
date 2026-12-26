@@ -9,14 +9,12 @@ import type { LobbyBranch, WheelDial } from "../../LobbyWheel";
  * loading anything of Classic.
  */
 
-/** What the wheel and the words under it are for the game shown. */
+/** What the wheel is for the game shown. */
 export interface LobbyFace {
   /** What the arc chooses: a game's rounds, or a match's points. */
   readonly dial: WheelDial;
   readonly onStartSinglePlayer: () => void;
   readonly onStartMultiplayer: () => void;
-  /** The paragraph under the wheel. */
-  readonly about: string;
 }
 
 export interface LobbyParts {

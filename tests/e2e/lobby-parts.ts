@@ -22,8 +22,7 @@ const LOBBY_PARTS: Readonly<Record<string, string>> = {
   profile: ".lobbyProfile",
   "rounds selector": ".compactRoundSelector",
   "play button": ".compactPlayButton, .compactMultiplayerButton, .playButton",
-  "round step": ".roundArcStep",
-  "public links": ".lobbyAbout"
+  "round step": ".roundArcStep"
 };
 /** On the wheel a plate's words are written on the plate itself: those two are one part. */
 const WRITTEN_ON: Readonly<Record<string, string>> = {

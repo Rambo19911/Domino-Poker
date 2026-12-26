@@ -173,7 +173,6 @@ export const no = {
   switchTo: "Bytt spill til {game}",
   fewerPoints: "Færre poeng",
   morePoints: "Flere poeng",
-  aboutClassic: "Classic Domino: legg brikker inntil radens åpne ender, bli først kvitt alle brikkene dine og spill til {target} poeng mot boter eller ekte spillere.",
 
   guideTitle: "Regler for Classic Domino",
   guideGameTitle: "Spillet",

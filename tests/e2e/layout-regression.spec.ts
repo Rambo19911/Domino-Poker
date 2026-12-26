@@ -222,100 +222,55 @@ function seatNumbersOver(page: Page): Promise<string[]> {
   });
 }
 
-// Publiskās navigācijas bloks lobijā (`.lobbyAbout`, plāna 8.3 / 12.2).
-//
-// Divi izmēri APZINĀTI: virs 820px tas ir `position: absolute` čaulas apakšā, zem tā
-// (`public-pages.css` media query) pāriet parastā plūsmā ritināmā čaulā. Tie ir divi
-// atšķirīgi izkārtojuma režīmi, tāpēc viens izmērs neko nepierādītu par otru.
-//
-// Mobilais portrets ir jauns arī pašam failam: līdz šim mazākais bija 900×650.
+// The game's own screen has no links and no words about the site (the owner, 2026-12-26): they
+// are in Settings, under About. Two sizes, for the lobby is laid out in two ways.
 const publicNavViewports: readonly ViewportCase[] = [
   { name: "hd", width: 1280, height: 720, lobbyMode: "desktop" },
   { name: "mobile-portrait", width: 390, height: 844, lobbyMode: "compact" }
 ];
 
-test.describe("public navigation in lobby", () => {
+test.describe("the public pages, from the lobby", () => {
   for (const viewport of publicNavViewports) {
-    test(`public links stay visible and clear of game controls in ${viewport.name}`, async ({
-      page
-    }) => {
+    test(`are not on the game's screen, and are one press away in Settings, in ${viewport.name}`, async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await prepareLayoutPage(page);
+      await visiblePlayButton(page);
+      await expect(page.locator("main a:visible")).toHaveCount(0);
 
-      const about = page.locator(".lobbyAbout");
-      // Bloks nekad netiek slēpts — `public-pages.css` to nosaka tieši. Nogriezts vai
-      // paslēpts teksts būtu slēpšana, ko plāna 8.3 aizliedz.
-      await expect(about, "public nav block should exist in every size").toHaveCount(1);
-
-      // Bloks nedrīkst būt NOGRIEZTS: `.lobbyShell` ir `overflow: hidden`, tāpēc viss, kas
-      // iziet ārpus čaulas, pazūd neatgriezeniski. Tas ir īstais slēpšanas risks.
-      //
-      // Prasība "pilnībā skatā" šeit APZINĀTI NETIEK izvirzīta: pie 1280×720 čaula ir 764px
-      // augsta (apakšējais padding tur vietu tieši šim blokam), tāpēc dokuments ritinās ~44px
-      // un bloks sākas tieši zem locījuma. Tas ir izkārtojuma fakts, ne defekts — mērīts, ne
-      // pieņemts. Nogriešana un pārklāšanās ir tas, kas jāsargā.
-      await expectInsideContainer(about, page.locator(".lobbyShell"), "public nav block");
-      await about.scrollIntoViewIfNeeded();
-      await expect(about).toBeVisible();
-
-      // Tieši šīs būves publisko lapu saites (piecas; sešas ar Classic Domino) — KOPU
-      // vienādība, nevis skaits un forma: dublētas derīgi izskatošās adreses citādi izietu cauri.
-      const hrefs = await about.locator("a[href]").evaluateAll((nodes) =>
-        nodes.map((node) => node.getAttribute("href") ?? "")
-      );
-      expect([...hrefs].sort(), "lobby public link set").toEqual(
-        [...PUBLIC_PAGES.map((item) => PUBLIC_ROUTES.en[item])].sort()
-      );
-
-      // KODOLS: jaunās saites nedrīkst pārklāt spēles vadīklas.
-      const play = await visiblePlayButton(page);
-      await expectNoOverlap(about, play, "public nav block", "play button");
-      await expectNoOverlap(about, page.locator(".lobbyTopBar"), "public nav block", "top bar");
+      const settings = await openFromLobby(page, ".lobbySettingsButton", ".settingsDialog");
+      await settings.getByRole("button", { name: "About", exact: true }).click();
+      const links = settings.getByRole("navigation", { name: "Learn more" }).getByRole("link");
+      expect(await links.evaluateAll((all) => all.map((link) => link.getAttribute("href")))).toEqual(PUBLIC_PAGES.map((item) => PUBLIC_ROUTES.en[item]));
+      for (const link of await links.all()) {
+        await link.scrollIntoViewIfNeeded();
+        await expect(link).toBeInViewport({ ratio: 0.99 });
+      }
+      await links.filter({ hasText: "Strategy" }).click();
+      await expect(page).toHaveURL(new RegExp(`${PUBLIC_ROUTES.en.strategy}$`, "u"));
     });
 
-    test(`single-player still launches with public links present in ${viewport.name}`, async ({
-      page
-    }) => {
+    test(`the multiplayer lobby opens in ${viewport.name}`, async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await prepareLayoutPage(page);
+      await page.getByRole("button", { name: "Multiplayer", exact: true }).filter({ visible: true }).first().click();
+      await expect(page.getByRole("button", { name: /Create room/ }).first()).toBeVisible();
+    });
 
-      // `main-flow.spec.ts` jau pierāda pilnu SP partiju un `multiplayer-smoke.spec.ts` — MP
-      // istabu; tie netiek dublēti. Šeit tiek pierādīts tikai tas, kas ir JAUNS: palaišana
-      // joprojām strādā ŠAJOS izmēros, kur publisko saišu bloks ir klāt.
-      const play = await visiblePlayButton(page);
-      await play.click();
+    test(`a game against bots opens in ${viewport.name}`, async ({ page }) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await prepareLayoutPage(page);
+      await (await visiblePlayButton(page)).click();
       await expect(page.getByRole("dialog", { name: /How many tricks/i })).toBeVisible();
     });
   }
 
-  // MP ieejas poga ir DIVAS atšķirīgas pogas (`.multiplayerButton` un
-  // `.compactMultiplayerButton`), un līdz šim neviens tests nepieskārās kompaktajai.
-  for (const viewport of publicNavViewports) {
-    test(`multiplayer entry point stays reachable next to the public links in ${viewport.name}`, async ({
-      page
-    }) => {
-      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+  for (const [width, height] of [[1280, 720], [1366, 768], [390, 844], [360, 640]] as const) {
+    test(`leave the lobby room to fit in its window at ${width}x${height}`, async ({ page }) => {
+      test.skip(CUP_RUN, "beside a plate of the cup a phone's lobby is taller");
+      await page.setViewportSize({ width, height });
       await prepareLayoutPage(page);
-
-      const multiplayer = page.getByRole("button", { name: "Multiplayer", exact: true });
-      const visible = multiplayer.filter({ visible: true }).first();
-      await expect(visible, "no visible multiplayer button").toBeVisible();
-      await expectNoOverlap(
-        page.locator(".lobbyAbout"),
-        visible,
-        "public nav block",
-        "multiplayer button"
-      );
-
-      // Redzamība un nepārklāšanās NAV darbība. `multiplayer-smoke.spec.ts` klikšķina tikai
-      // darbvirsmas pogu, tāpēc kompaktā `.compactMultiplayerButton` līdz šim nekad nav bijusi
-      // nospiesta nevienā testā. Šeit tā tiek nospiesta un tiek prasīta MP lobija virsma;
-      // pilnu istabas izveidi un partiju joprojām sedz `multiplayer-smoke.spec.ts`.
-      await visible.click();
-      await expect(
-        page.getByRole("button", { name: /Create room/ }).first(),
-        "multiplayer lobby did not open"
-      ).toBeVisible();
+      await visiblePlayButton(page);
+      expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBe(0);
     });
   }
 });
@@ -327,11 +282,10 @@ test.describe("public navigation in lobby", () => {
 // top bar that stays in the window while the page scrolls under it ends up over the coin
 // and the two plates beside it. The sizes are phones from the smallest up, one held
 // sideways, a tablet held upright (the mobile version in a window wider than its
-// column), the two commonest laptops' windows, and 1280x720, where the desktop lobby too
-// is 44 px taller than its window.
+// column), the two commonest laptops' windows, and 1280x720.
 //
-// The languages: the two the public section is written in (the block's links are in one
-// of them) and Belarusian, whose words under the plates and on the buttons are the longest.
+// The languages: English, Latvian and Belarusian, whose words under the plates and on the
+// buttons are the longest.
 const lobbySizes: readonly (readonly [number, number])[] = [
   [320, 568],
   [320, 640],
@@ -351,8 +305,6 @@ const lobbyLanguages = ["en", "lv", "be"] as const;
 test.describe("no part of the lobby lies over another", () => {
   for (const [width, height] of lobbySizes) {
     test(`at ${width}x${height}, first shown and scrolled to the end`, async ({ page }) => {
-      // The lobby of the mobile version: the wheel's panel, in a page that scrolls.
-      const compact = width <= 820 || height <= 680;
       await page.setViewportSize({ width, height });
       // In a run with the cup the lobby has its plate and a signed-in profile: the fullest lobby.
       if (CUP_RUN) await mockCup(page, STATES.registered);
@@ -360,7 +312,7 @@ test.describe("no part of the lobby lies over another", () => {
       for (const language of lobbyLanguages) {
         await page.addInitScript((code) => window.localStorage.setItem("domino-poker-locale", code), language);
         await page.goto("/");
-        await expect(page.locator(".lobbyAbout")).toBeVisible();
+        await visiblePlayButton(page);
         if (CUP_RUN) await expect(page.locator("[data-cup-branch]:visible")).toHaveCount(1);
         const where = `${language} ${width}x${height}`;
 
@@ -371,16 +323,6 @@ test.describe("no part of the lobby lies over another", () => {
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
         expect(await overlapsOf(page), `${where}, scrolled to the end`).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${where} scrolls sideways`).toBe(0);
-
-        // The mobile version has the links alone, in a column as wide as the buttons above
-        // it; the description is the desktop lobby's.
-        await expect(page.locator(".lobbyAboutLinks a"), where).toHaveCount(PUBLIC_PAGES.length);
-        await expect(page.locator(".lobbyAboutText"), where).toBeVisible({ visible: !compact });
-        if (compact) {
-          const play = await page.locator(".compactPlayButton").boundingBox();
-          const links = await page.locator(".lobbyAboutLinks").boundingBox();
-          expect({ x: links?.x, width: links?.width }, `${where}: the links' column`).toEqual({ x: play?.x, width: play?.width });
-        }
       }
     });
   }
@@ -388,9 +330,9 @@ test.describe("no part of the lobby lies over another", () => {
 
 test("the top bar is in the window above the cup's layer, wherever the page was scrolled to", async ({ page }) => {
   test.skip(!CUP_RUN, "the layer is the Weekly Cup's: a run with CUP_E2E=1");
-  // 1280x720: the desktop lobby, 44 px taller than its window. The bar scrolls away with
-  // the page; the layer holds to the window, and the bar above it must too.
-  await page.setViewportSize({ width: 1280, height: 720 });
+  // The lowest window with the wheel: the lobby is 23 px taller. The bar scrolls away with the
+  // page; the layer holds to the window, and the bar above it must too.
+  await page.setViewportSize({ width: 1280, height: 681 });
   await mockCup(page, STATES.registered);
   await page.goto("/");
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -400,7 +342,7 @@ test("the top bar is in the window above the cup's layer, wherever the page was 
 
   await page.locator("[data-cup-branch]:visible").click();
   await expect(page.locator(".cupArena")).toBeVisible();
-  await expectAllInsideViewport(page.locator(".lobbyTopBar > *"), { name: "hd", width: 1280, height: 720, lobbyMode: "desktop" }, "top bar button above the layer");
+  await expectAllInsideViewport(page.locator(".lobbyTopBar > *"), { name: "low", width: 1280, height: 681, lobbyMode: "desktop" }, "top bar button above the layer");
 });
 
 /** Lobijs pārslēdzas starp diviem izkārtojumiem; testam jāstrādā abos. */
@@ -410,51 +352,6 @@ async function visiblePlayButton(page: Page): Promise<Locator> {
   const desktop = page.locator(".playButton:not(.multiplayerButton)");
   await expect(desktop, "neither compact nor desktop play button is visible").toBeVisible();
   return desktop;
-}
-
-/**
- * Elements pilnībā ietilpst konteinerā. Vajadzīgs tur, kur konteineram ir `overflow: hidden`:
- * tad izeja ārpus tā nozīmē neatgriezenisku nogriešanu, ko `toBeVisible()` nepamana.
- */
-async function expectInsideContainer(inner: Locator, outer: Locator, label: string) {
-  await expect(inner, `${label} should be visible`).toBeVisible();
-  const box = await inner.boundingBox();
-  const container = await outer.boundingBox();
-  expect(box, `${label} should have a bounding box`).not.toBeNull();
-  expect(container, `${label} container should have a bounding box`).not.toBeNull();
-  if (!box || !container) return;
-
-  const tolerance = 1;
-  expect(box.x, `${label} left edge should be inside its container`).toBeGreaterThanOrEqual(
-    container.x - tolerance
-  );
-  expect(box.y, `${label} top edge should be inside its container`).toBeGreaterThanOrEqual(
-    container.y - tolerance
-  );
-  expect(box.x + box.width, `${label} right edge should be inside its container`).toBeLessThanOrEqual(
-    container.x + container.width + tolerance
-  );
-  expect(
-    box.y + box.height,
-    `${label} bottom edge should be inside its container (clipped by overflow: hidden)`
-  ).toBeLessThanOrEqual(container.y + container.height + tolerance);
-}
-
-/**
- * Divi elementi nedrīkst pārklāties. Salīdzina taisnstūru krustojumu, nevis tikai to, ka
- * abi ir redzami: `toBeVisible()` ir patiess arī tad, kad viens elements guļ virs otra.
- */
-async function expectNoOverlap(a: Locator, b: Locator, labelA: string, labelB: string) {
-  const boxA = await a.boundingBox();
-  const boxB = await b.boundingBox();
-  expect(boxA, `${labelA} should have a bounding box`).not.toBeNull();
-  expect(boxB, `${labelB} should have a bounding box`).not.toBeNull();
-  if (!boxA || !boxB) return;
-
-  const overlapX = Math.min(boxA.x + boxA.width, boxB.x + boxB.width) - Math.max(boxA.x, boxB.x);
-  const overlapY = Math.min(boxA.y + boxA.height, boxB.y + boxB.height) - Math.max(boxA.y, boxB.y);
-  const overlaps = overlapX > 1 && overlapY > 1;
-  expect(overlaps, `${labelA} must not overlap ${labelB}`).toBe(false);
 }
 
 async function prepareLayoutPage(page: Page) {

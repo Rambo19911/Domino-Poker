@@ -1,7 +1,6 @@
 import type { FivesMessages } from "./types";
 
 export const pl = {
-  about: "All Fives: dokładaj kostki do otwartych końców i zdobywaj punkty, gdy ich suma jest wielokrotnością piątki. Gra do {target} punktów, z botami lub prawdziwymi graczami.",
   anyTileStarts: "Dowolna kostka zaczyna",
   openEnds: "Otwarte końce",
   sumSpoken: "Suma otwartych końców to {sum}",

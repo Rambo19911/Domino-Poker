@@ -705,7 +705,6 @@ describe("the Boss Arena's branch and layer", () => {
     expect(window.location.hash).toBe("#boss-arena");
     expect(shell()?.hasAttribute("data-cup-open")).toBe(true);
     expect(document.querySelector(".lobbyContent")?.hasAttribute("inert")).toBe(true);
-    expect(document.querySelector(".lobbyAbout")?.hasAttribute("inert")).toBe(true);
     expect(screen.queryByRole("region", { name: t.installPromptTitle })).toBeNull();
     click(document.querySelector(".cupDock") as Element);
     expect(shownLayers()).toEqual([]);

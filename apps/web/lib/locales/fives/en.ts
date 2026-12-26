@@ -1,6 +1,5 @@
 /** English. This file defines the keys: every other language has the same ones, with the same placeholders. */
 export const en = {
-  about: "All Fives: match the open ends, and score whenever they add up to a multiple of five. First to {target} points, against bots or real players.",
   anyTileStarts: "Any tile starts",
   openEnds: "Open ends",
   sumSpoken: "The open ends make {sum}",

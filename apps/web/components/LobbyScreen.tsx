@@ -29,6 +29,7 @@ import { LiveTreeTab, TreeFoot } from "./daily/TreeTab";
 import { WheelFoot, WheelTab } from "./daily/WheelTab";
 import { StoreDialog, StoreIcon } from "./StoreDialog";
 import { SlotsDialog, SlotsIcon, useSlotsAvailable } from "./SlotsDialog";
+import { PublicPageLinks } from "./PublicPageLinks";
 import { HelpIcon, RulesDialog } from "./RulesDialog";
 import { WhatsNewDialog, WhatsNewIcon } from "./WhatsNewDialog";
 import { dailyTexts } from "../lib/daily/texts";
@@ -69,11 +70,8 @@ import {
   type AppStrings,
   type Locale
 } from "../lib/i18n";
-import { getPublicChrome } from "../lib/publicNav";
 import { GlassSettingsPanel } from "./GlassSettingsPanel";
 import { TableSettingsPanel } from "./TableSettingsPanel";
-import { PUBLIC_PAGES } from "../lib/publicPages";
-import { PUBLIC_ROUTES, publicLocaleFor } from "../lib/site";
 import type { AudioSettings } from "../lib/useAudioSettings";
 
 const minRoundCount = 1;
@@ -202,8 +200,6 @@ export function LobbyScreen({
 
   const isAuthed = auth.status === "authenticated";
   // Publiskā satura valoda: 21 UI valoda sašaurināta uz divām indeksējamām (sk. 8.3).
-  const publicLocale = publicLocaleFor(locale);
-  const publicChrome = getPublicChrome(publicLocale);
   useSlotsGate(dialog === "slots", isAuthed, setDialog);
   // Dienas uzdevumi tikai ielogotiem. Fetch pie mount (lobija atgriešanās pēc SP spēles
   // remontē šo ekrānu → progress atsvaidzinās); ikona pulsē, kad kāda balva savācama.
@@ -244,8 +240,7 @@ export function LobbyScreen({
     face: {
       dial: roundsDial(t, selectedRoundCount, onRoundCountChange),
       onStartSinglePlayer,
-      onStartMultiplayer,
-      about: t.aboutDescription
+      onStartMultiplayer
     },
     coin: undefined,
     branches: [
@@ -311,35 +306,7 @@ export function LobbyScreen({
 
         </section>
 
-        {/* Redzams apraksts + rāpojamas saites uz publisko sadaļu (plāna 8.3).
-            Renderēts VIENU reizi — gan `LobbyWheel` (desktop), gan `CompactLobbyPanel`
-            (mobilais) ir virs tā, un CSS izšķir, kurš no tiem ir redzams.
-
-            Novietots ĀRPUS `.lobbyContent` un piestiprināts čaulas apakšā: `.lobbyShell`
-            ir `overflow: hidden`, tāpēc bloks parastā plūsmā izstumtu centrēto saturu
-            ārpus skata un tiktu nogriezts. Nogriezts teksts būtu slēpšana, ko plāna 8.3
-            tieši aizliedz, un tas lauztu `layout-regression` testus.
-
-            Publiskās lapas ir tikai EN/LV, tāpēc UI valoda tiek sašaurināta ar
-            `publicLocaleFor`: `lv` → `/lv`, pārējās 19 → `/en`. Saišu etiķetes ir
-            galamērķa valodā, jo tur arī saturs būs tajā valodā. */}
-        <aside className="lobbyAbout" aria-labelledby="lobby-about-title" inert={layerOpen}>
-          {/* Virsraksts un saites ir galamērķa valodā, apraksts — lietotāja UI valodā,
-              tāpēc `lang` ir tikai uz tiem, kas patiešām maina valodu. */}
-          <h2 className="lobbyAboutTitle" id="lobby-about-title" lang={publicLocale}>
-            {publicChrome.lobbyLinksLabel}
-          </h2>
-          <p className="lobbyAboutText">{face.about}</p>
-          <ul className="lobbyAboutLinks">
-            {PUBLIC_PAGES.map((page) => (
-              <li key={page}>
-                <a href={PUBLIC_ROUTES[publicLocale][page]} lang={publicLocale}>
-                  {publicChrome.nav[page]}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </aside>
+        <PublicPageLinks locale={locale} hidden />
 
         <Presence open={dialog === "settings"}>
           <SettingsDialog
@@ -938,6 +905,7 @@ function AboutPanel({
   return (
     <div className="aboutPanel">
       <p className="settingsTabDescription">{t.aboutDescription}</p>
+      <PublicPageLinks locale={locale} />
 
       <dl className="aboutMeta">
         <div className="aboutMetaRow">

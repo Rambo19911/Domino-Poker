@@ -173,7 +173,6 @@ export const et = {
   switchTo: "Vaheta mäng: {game}",
   fewerPoints: "Vähem punkte",
   morePoints: "Rohkem punkte",
-  aboutClassic: "Classic Domino: sobita kivi rea avatud otsaga, saa esimesena kõigist kividest lahti ja mängi {target} punktini botide või päris mängijate vastu.",
 
   guideTitle: "Classic Domino reeglid",
   guideGameTitle: "Mäng",

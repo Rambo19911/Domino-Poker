@@ -173,7 +173,6 @@ export const de = {
   switchTo: "Spiel wechseln zu {game}",
   fewerPoints: "Weniger Punkte",
   morePoints: "Mehr Punkte",
-  aboutClassic: "Classic Domino: Lege passend an die offenen Enden der Reihe an, werde als Erster alle Steine los und spiele bis {target} Punkte gegen Bots oder echte Spieler.",
 
   guideTitle: "Regeln von Classic Domino",
   guideGameTitle: "Das Spiel",

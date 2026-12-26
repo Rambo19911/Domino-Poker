@@ -56,7 +56,7 @@ describe.each(CODES)("All Fives texts: %s", (code) => {
 
   it("never translates the game's name: where English names it, the text names it the same", () => {
     const naming = KEYS.filter((key) => formsOf(en[key]).some((text) => text.includes("All Fives")));
-    expect(naming).toEqual(expect.arrayContaining(["about", "lbTitle", "tableLabel", "guideTitle"]));
+    expect(naming).toEqual(expect.arrayContaining(["lbTitle", "tableLabel", "guideTitle"]));
     for (const key of naming) {
       // German joins it to its noun with hyphens: "All-Fives-Tisch".
       for (const text of formsOf(messages[key])) expect(text, key).toMatch(/All[ -]Fives/u);

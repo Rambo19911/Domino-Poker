@@ -33,10 +33,10 @@
   min-height: calc(100vh - var(--app-top));
   place-items: center;
   overflow: hidden;
-  /* Apakšējais padding tur vietu `.lobbyAbout` blokam (publiskās sadaļas apraksts +
-     saites), kas ir absolūti piestiprināts čaulas apakšā. Bez šīs vietas tas pārklātu
-     spēles vadīklas. */
-  padding: 96px 24px 108px;
+  /* How far under the window's middle the coin stands, for the top bar is over it. The player's
+     card (lobby-profile.css) is level with it. */
+  --coin-below-middle: 24px;
+  padding: calc(72px + var(--coin-below-middle)) 24px calc(72px - var(--coin-below-middle));
   /* Swappable SVG fons (sk. --bg-lobby tokenu). `cover` aizpilda ekrānu; `--overlay`
      ir bāzes krāsa zem SVG. Nākotnē SVG aizvieto ar domino tekstūru. */
   background:
@@ -45,8 +45,15 @@
     var(--overlay);
 }
 
+/* In a low window the card's last words would lie on what a season has in the corner. */
+@media (max-height: 767px) {
+  .lobbyShell {
+    --coin-below-middle: 0px;
+  }
+}
+
 /* The bar is a part of the page, at the top of the shell: where the lobby is taller than
-   the window (on every phone; by 44 px at 1280x720) it scrolls away with the page. Held
+   the window (on a small phone) it scrolls away with the page. Held
    to the window instead, it stood over the coin, the plates and the profile that
    scrolled under it. */
 .lobbyTopBar {

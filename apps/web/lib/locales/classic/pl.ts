@@ -178,7 +178,6 @@ export const pl = {
   switchTo: "Zmień grę na {game}",
   fewerPoints: "Mniej punktów",
   morePoints: "Więcej punktów",
-  aboutClassic: "Classic Domino: dokładaj kostki do wolnych końców rzędu, jako pierwszy pozbądź się wszystkich kostek i graj do {target} punktów przeciwko botom lub prawdziwym graczom.",
 
   guideTitle: "Zasady Classic Domino",
   guideGameTitle: "Gra",

@@ -173,7 +173,6 @@ export const lt = {
   switchTo: "Keisti žaidimą į {game}",
   fewerPoints: "Mažiau taškų",
   morePoints: "Daugiau taškų",
-  aboutClassic: "Classic Domino: dėkite kauliuką prie atviro eilės galo, pirmieji atsikratykite visų kauliukų ir žaiskite iki {target} taškų prieš botus arba tikrus žaidėjus.",
 
   guideTitle: "Classic Domino taisyklės",
   guideGameTitle: "Žaidimas",

@@ -173,7 +173,6 @@ export const hu = {
   switchTo: "Váltás erre: {game}",
   fewerPoints: "Kevesebb pont",
   morePoints: "Több pont",
-  aboutClassic: "Classic Domino: illeszd a köveket a sor nyitott végeihez, fogyjon el elsőként az összes köved, és játssz {target} pontig gépek vagy valódi játékosok ellen.",
 
   guideTitle: "A Classic Domino szabályai",
   guideGameTitle: "A játék",

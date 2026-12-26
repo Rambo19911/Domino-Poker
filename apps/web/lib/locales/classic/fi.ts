@@ -173,7 +173,6 @@ export const fi = {
   switchTo: "Vaihda peliin {game}",
   fewerPoints: "Vähemmän pisteitä",
   morePoints: "Enemmän pisteitä",
-  aboutClassic: "Classic Domino: sovita laatat rivin avoimiin päihin, pääse ensimmäisenä eroon kaikista laatoistasi ja pelaa {target} pisteeseen botteja tai oikeita pelaajia vastaan.",
 
   guideTitle: "Classic Domino -säännöt",
   guideGameTitle: "Peli",

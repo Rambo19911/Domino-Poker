@@ -1,7 +1,6 @@
 import type { FivesMessages } from "./types";
 
 export const ro = {
-  about: "All Fives: potrivește piesele la capetele deschise și punctează ori de câte ori suma lor e multiplu de cinci. Primul la {target} de puncte, împotriva boților sau a jucătorilor reali.",
   anyTileStarts: "Orice piesă începe",
   openEnds: "Capete deschise",
   sumSpoken: "Capetele deschise fac {sum}",

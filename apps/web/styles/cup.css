@@ -367,11 +367,11 @@ html:has(.lobbyShell[data-cup-open]) {
 
 /* The wheel has docked into the layer's corner: it is not also behind it. Nor
    is anything else of the lobby, which the layer's edge would cut in half. */
-.lobbyShell:has([data-cup-branch], [data-boss-branch]) :is(.lobbyContent, .lobbyAbout) {
+.lobbyShell:has([data-cup-branch], [data-boss-branch]) .lobbyContent {
   transition: opacity var(--motion-slow) var(--ease-standard);
 }
 
-.lobbyShell[data-cup-open] :is(.lobbyContent, .lobbyAbout) {
+.lobbyShell[data-cup-open] .lobbyContent {
   opacity: 0;
 }
 

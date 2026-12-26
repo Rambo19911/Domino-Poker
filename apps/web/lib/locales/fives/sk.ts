@@ -1,7 +1,6 @@
 import type { FivesMessages } from "./types";
 
 export const sk = {
-  about: "All Fives: prikladajte k otvoreným koncom a získavajte body vždy, keď je ich súčet násobkom piatich. Do {target} bodov, proti počítačom alebo skutočným hráčom.",
   anyTileStarts: "Začne ľubovoľný kameň",
   openEnds: "Otvorené konce",
   sumSpoken: "Súčet otvorených koncov je {sum}",

@@ -143,7 +143,6 @@ function expectApart(ours: readonly Box[], theirs: readonly Box[]): void {
 const LOBBY_FURNITURE = [
   ".lobbyTopBar > *",
   ".lobbyProfile",
-  ".lobbyAbout",
   ".installBanner",
   ".playButton",
   ".roundArcStep",
@@ -535,7 +534,6 @@ test.describe("opening and closing", () => {
     await openArena(page, STATES.registered);
     await expect(page.getByRole("tab", { name: "Overview" })).toBeFocused();
     await expect(page.locator(".lobbyContent")).toHaveAttribute("inert", "");
-    await expect(page.locator(".lobbyAbout")).toHaveAttribute("inert", "");
     await expect(page.locator(".installBanner")).toHaveCount(0);
     await expect(page).toHaveURL(/#cup$/u);
 
@@ -544,7 +542,7 @@ test.describe("opening and closing", () => {
       await page.keyboard.press("Tab");
       const where = await page.evaluate(() => {
         const active = document.activeElement;
-        return active === null || active === document.body ? "page" : active.closest(".lobbyContent, .lobbyAbout") ? "lobby" : "ok";
+        return active === null || active === document.body ? "page" : active.closest(".lobbyContent") ? "lobby" : "ok";
       });
       expect(where).not.toBe("lobby");
     }

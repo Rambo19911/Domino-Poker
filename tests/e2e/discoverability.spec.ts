@@ -24,10 +24,8 @@ import { expectLocalPath, getLocal } from "./local-http";
 // `page.evaluate()` darbojas arī ar izslēgtu JavaScript: Playwright to izpilda izolētā
 // utility world, ko lapas JS aizliegums neietekmē. Empīriski pārbaudīts pirms rakstīšanas.
 //
-// Spēles sakne `/` ir iekļauta TIKAI ar vienu šauru testu: tā serverī renderē `.lobbyAbout` —
-// apzināti rāpojamo tiltu uz publisko sadaļu (8.3), un `/` pati ir indeksējama. Spēles
-// DARBĪBA bez JavaScript šeit netiek apgalvota: tai JavaScript ir funkcionāla prasība, nevis
-// progresīvs uzlabojums, un pretēja prasība būtu nepatiesa.
+// The game's root `/` has one narrow test: its HTML leads to the public pages. The game itself
+// needs JavaScript.
 
 test.use({ javaScriptEnabled: false });
 
@@ -102,27 +100,15 @@ test.describe("publiskās lapas bez JavaScript", () => {
     });
   }
 
-  test("spēles sakne serverī renderē tiltu uz publisko sadaļu", async ({ page }) => {
-    // `/` ir indeksējama, un `.lobbyAbout` ir tās APZINĀTI rāpojamais tilts uz publisko
-    // sadaļu (8.3). Pati spēle bez JavaScript nedarbojas, un to šeit neviens neapgalvo —
-    // pārbaudīts tiek TIKAI tilts, kas nāk no servera. Bez šī testa klienta-tikai
-    // renderēšanas regresija to varētu noņemt, un visi pārējie testi paliktu zaļi.
+  test("the game's root has the links to the public pages in the HTML the server sends, and shows none", async ({ page }) => {
+    // The game's screen shows no links (the owner, 2026-12-26). They are in Settings, under
+    // About; the same ones stand hidden in the page, so that a crawler finds the pages from `/`.
+    // The game itself does not run without JavaScript, and nobody says so here.
     const response = await page.goto("/");
     expect(response?.status(), "/ statuss").toBe(200);
-
-    const about = page.locator(".lobbyAbout");
-    await expect(about).toHaveCount(1);
-    await about.scrollIntoViewIfNeeded();
-    await expect(about).toBeVisible();
-    expect((await about.innerText()).trim().length, "tilta bloks ir tukšs").toBeGreaterThan(20);
-
-    // Tieši šīs būves publisko lapu saites tajā pašā valodā — kopu
-    // vienādība, nevis skaits: dublētas derīgi izskatošās adreses citādi izietu cauri.
-    const hrefs = await about.locator("a[href]").evaluateAll((nodes) =>
-      nodes.map((node) => node.getAttribute("href") ?? "")
-    );
-    const expected = PUBLIC_PAGES.map((page) => PUBLIC_ROUTES.en[page]);
-    expect([...hrefs].sort(), "lobija publisko saišu kopa").toEqual([...expected].sort());
+    const links = page.locator("main nav[hidden] a[href]");
+    expect(await links.evaluateAll((all) => all.map((link) => link.getAttribute("href")))).toEqual(PUBLIC_PAGES.map((item) => PUBLIC_ROUTES.en[item]));
+    await expect(page.locator("main a:visible")).toHaveCount(0);
   });
 
   test("katrā lapā ir pilna, rāpojama navigācija uz visām publiskajām lapām", async ({ page }) => {

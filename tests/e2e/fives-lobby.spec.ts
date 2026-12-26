@@ -106,7 +106,6 @@ for (const size of [SIZES[1], SIZES[4]]) {
     await expect(pointsShown).toHaveText("100");
     await hub.getByRole("button", { name: "Switch game to All Fives" }).click();
     await expect(pointsShown).toHaveText("150");
-    await expect(page.locator(".lobbyAboutText")).toContainText("First to 150 points");
     await hub.getByRole("button", { name: "More points" }).click();
     await expect(pointsShown).toHaveText("200");
 
