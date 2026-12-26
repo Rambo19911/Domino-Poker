@@ -312,8 +312,8 @@ describe("shop art", () => {
 
   it.each(["winter", "spring", "summer", "autumn"])("shows the look of %s with its own still pictures, and no layer over them", (season) => {
     expect(themeArt(`reward.theme.${season}`)).toEqual({
-      lobby: { src: `/assets/seasons/${season}/lobby.avif?v=1`, scrim: 0 },
-      table: { src: `/assets/seasons/${season}/mp-room.avif?v=1`, scrim: 0 }
+      lobby: { src: `/assets/seasons/${season}/look-cup.avif?v=1`, scrim: 0 },
+      table: { src: `/assets/seasons/${season}/look-table.avif?v=1`, scrim: 0 }
     });
   });
 

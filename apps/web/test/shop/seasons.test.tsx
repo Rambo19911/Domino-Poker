@@ -356,7 +356,7 @@ describe("a season's whole collection", () => {
     expect(heard()).toEqual({ lines: ["Purchases can't be refunded."], buttons: ["Try on", buy] });
     // The old price is there to be seen for who has none of it, and for nobody else.
     expect([...panel().querySelectorAll("s")].map((old) => old.textContent)).toEqual(has.length === 0 ? ["950,000"] : []);
-    expect([...panel().querySelectorAll<HTMLImageElement>(".shopPreview img")].map((picture) => picture.getAttribute("src"))).toEqual(["/assets/seasons/winter/lobby.avif?v=1", "/assets/seasons/winter/mp-room.avif?v=1"]);
+    expect([...panel().querySelectorAll<HTMLImageElement>(".shopPreview img")].map((picture) => picture.getAttribute("src"))).toEqual(["/assets/seasons/winter/look-cup.avif?v=1", "/assets/seasons/winter/look-table.avif?v=1"]);
     expect([...document.querySelectorAll('.club [aria-pressed="true"]')]).toEqual([clubLine()]);
   });
 

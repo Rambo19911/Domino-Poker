@@ -27,6 +27,9 @@ const SHELLS = Object.keys(SCREENS) as readonly Shell[];
 const FILES: Readonly<Record<string, { readonly size: readonly [number, number] | undefined; readonly maxKB: number }>> = {
   ...Object.fromEntries(Object.values(SCREENS).flatMap((name) => [[`${name}.avif`, { size: [1920, 1080], maxKB: 220 }], [`${name}-phone.avif`, { size: [1080, 1920], maxKB: 120 }]])),
   "cap.avif": { size: undefined, maxKB: 65 },
+  // Taken from the game by tests/e2e/season-shots.spec.ts.
+  "look-cup.avif": { size: [960, 468], maxKB: 30 },
+  "look-table.avif": { size: [960, 468], maxKB: 30 },
   "drift-1.avif": { size: [384, 192], maxKB: 40 },
   "drift-2.avif": { size: [384, 192], maxKB: 40 }
 };
@@ -105,12 +108,11 @@ describe.each(SEASON_LOOKS)("the look of %s", (season) => {
     expect(drawn).toHaveLength(8);
   });
 
-  it("is shown in the Store as it is worn: the same two files, as dark", () => {
-    const own = wear(season, css());
+  it("is shown in the Store by two views of the game in it, not by its bare scenes", () => {
     const { lobby, table } = themeArt(`reward.theme.${season}`);
-    expect(`url("${lobby.src}")`).toBe(own(".lobbyShell", "--bg-lobby"));
-    expect(`url("${table.src}")`).toBe(own(".gameShell.mpRoomBg", "--bg-mp-room"));
-    expect([lobby.scrim, table.scrim]).toEqual([own(".lobbyShell", "--scrim"), own(".gameShell.mpRoomBg", "--scrim")].map(Number));
+    const shown = [lobby, table].map(({ src }) => src.replace(`/assets/seasons/${season}/`, "").replace(/\?v=\d+$/u, ""));
+    expect(shown).toEqual(["look-cup.avif", "look-table.avif"]);
+    expect([lobby.scrim, table.scrim]).toEqual([0, 0]);
   });
 
   it("leaves something on a window, which a narrow window works out anew for itself", () => {
