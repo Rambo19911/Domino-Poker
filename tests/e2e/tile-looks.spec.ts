@@ -34,6 +34,11 @@ test.use({ deviceScaleFactor: 3, javaScriptEnabled: false });
 
 async function open(page: Page, theme: string = "default", room: string = "sp", game: string = "poker", show: string = "looks"): Promise<void> {
   await page.goto(`/dev/tile-looks?theme=${theme}&room=${room}&game=${game}&show=${show}`);
+  await painted(page);
+}
+
+/** The tiles' pictures are there and drawn. A part that was put aside asks for its own again when it is shown. */
+async function painted(page: Page): Promise<void> {
   await page.evaluate(async () => {
     const layers = [...document.querySelectorAll("[data-mat], [data-vault]")].flatMap((tile) => [getComputedStyle(tile), getComputedStyle(tile, "::before")]);
     const pictures = layers.flatMap(({ backgroundImage }) => [...backgroundImage.matchAll(/url\("([^"]+)"\)/g)].map(([, src]) => src!));
@@ -65,6 +70,7 @@ async function measure(page: Page, looks: string, kind: ".dominoTile" | ".classi
     for (const part of document.querySelectorAll<HTMLElement>("[data-look], [data-size], [data-state]")) part.hidden = !all.some((tile) => part.contains(tile));
     document.head.insertAdjacentHTML("beforeend", "<style>[hidden] { display: none !important }</style>");
   });
+  await painted(page);
   const picture = (await page.screenshot({ animations: "disabled", fullPage: true })).toString("base64");
   return tiles.evaluateAll(async (tiles, data) => {
     const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
