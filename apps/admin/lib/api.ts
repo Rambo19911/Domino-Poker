@@ -105,10 +105,10 @@ export async function apiVerify(code: string): Promise<boolean> {
   return res.ok;
 }
 
-/** Pārbauda, vai pašreizējā sesija ir derīga. */
-export async function apiSession(): Promise<boolean> {
-  const res = await request("/admin/session", "GET");
-  return res.ok;
+/** Whether the admin is signed in. `away`: the server gave no answer to that. */
+export async function apiSession(): Promise<"signed_in" | "signed_out" | "away"> {
+  const kind = await request("/admin/session", "GET").then(({ status }) => answerKind(status), () => "away" as const);
+  return kind === "view" ? "signed_in" : kind === "away" ? "away" : "signed_out";
 }
 
 /** Atsauc sesiju (logout). */
@@ -121,6 +121,8 @@ export interface AuditEntry {
   readonly action: string;
   readonly targetType?: string;
   readonly targetId?: string;
+  /** The player's name, while the account exists. */
+  readonly targetName?: string;
   readonly summary: string;
   readonly diff?: unknown;
   readonly ip?: string;
@@ -279,6 +281,7 @@ export type BanKind = "permanent" | "temporary";
 export interface Ban {
   readonly id: string;
   readonly userId?: string;
+  readonly username?: string;
   readonly ip?: string;
   readonly reason: string;
   readonly kind: BanKind;

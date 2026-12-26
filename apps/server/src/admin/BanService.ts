@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { AuthStore } from "../auth/AuthStore.js";
 import type { EmailLocale, EmailSender } from "../auth/EmailSender.js";
 import type { AdminAuditService } from "./AdminAuditService.js";
-import type { AdminStore, BanKind, BanRecord } from "./AdminStore.js";
+import type { AdminStore, BanKind, BanListEntry, BanRecord } from "./AdminStore.js";
 
 /**
  * Banu serviss (Fāze 3.1, D1). Glabā banus, atbild uz "vai banots" jautājumiem (login + WS
@@ -102,7 +102,7 @@ export class BanService {
   }
 
   /** Banu saraksts (jaunākie pirmie; aktīvie + atsauktie/beigušies). */
-  async list(limit: number, offset: number): Promise<readonly BanRecord[]> {
+  async list(limit: number, offset: number): Promise<readonly BanListEntry[]> {
     return this.store.listBans(limit, offset);
   }
 

@@ -1,4 +1,7 @@
 import type { CoinFlowDays, GameCount, VisitDimension, VisitGroup, VisitSteps, VisitSummary } from "@/lib/api";
+import { amount } from "@/lib/format";
+
+import { DayBars } from "../DayBars";
 
 /** What the panel shows: the window, the way the visits are told apart, and a country left out (`""`: none). */
 export interface VisitsChoice {
@@ -59,8 +62,6 @@ const DIMENSION_KEYS = Object.keys(DIMENSIONS) as readonly VisitDimension[];
 
 const gameName = named({ poker: "Domino Poker", classic: "Classic Domino", fives: "All Fives", pyramid: "Daily Pyramid", online: "Online tables" });
 
-const amount = (value: number): string => value.toLocaleString("en-US");
-
 /** A number and what part of `all` it is; the number alone when there is nothing to compare it with. */
 const partOf = (value: number, all: number): string => (all === 0 ? amount(value) : `${amount(value)} (${Math.round((value / all) * 100)}%)`);
 
@@ -81,7 +82,7 @@ export function VisitsPanel({
   return (
     <div className="panel">
       <div className="row">
-        <h2>Visits</h2>
+        <h2>How far they came</h2>
         <div className="toggle">
           <CountryChoice known={summary?.by.country ?? []} without={choice.without} onWithout={(without) => onChoice({ ...choice, without })} />
           {DAY_CHOICES.map((days) => (
@@ -116,6 +117,9 @@ function CountryChoice({ known, without, onWithout }: { readonly known: readonly
   );
 }
 
+/** The oldest first, as bars are read. */
+export const daysOf = ({ by }: VisitSummary) => by.day.map(({ key, visits }) => ({ day: key, value: visits })).reverse();
+
 function VisitNumbers({ summary, by, onBy }: { readonly summary: VisitSummary | null | undefined; readonly by: VisitDimension; readonly onBy: (by: VisitDimension) => void }) {
   if (summary === undefined) return <p className="muted">Loading…</p>;
   if (summary === null) return <p className="muted">Unavailable.</p>;
@@ -131,6 +135,7 @@ function VisitNumbers({ summary, by, onBy }: { readonly summary: VisitSummary | 
           </div>
         ))}
       </div>
+      <DayBars label="Visits by day" days={daysOf(summary)} />
       <div className="toggle visitsBy">
         {DIMENSION_KEYS.map((key) => (
           <button key={key} type="button" className="secondary" aria-pressed={key === by} onClick={() => onBy(key)}>

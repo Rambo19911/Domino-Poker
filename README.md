@@ -594,8 +594,8 @@ apps/web         Next.js web app: single-player game, multiplayer lobby/table UI
 apps/server      Authoritative server (gateway, rooms, timers, storage, chat, auth, wallet,
                  stats, visit counts, daily/weekly tasks, store, boss tickets, slots, Weekly Challenge,
                  Classic Domino, All Fives, Daily Pyramid, Daily Wheel, Domino Tree)
-apps/admin       Separate internal "Game Manager" portal (players, moderation, visits and other
-                 analytics, updates)
+apps/admin       Separate internal "Game Manager" portal (overview, visits and other statistics,
+                 players, moderation, updates)
 packages/core    Pure TypeScript rules, scoring, state, AI — incl. the `multiplayer/` zone,
                  the `slots/` math, Classic Domino's and All Fives' rules and bots (`classic/`) and the
                  Daily Pyramid's deals and solver (`pyramid/`)

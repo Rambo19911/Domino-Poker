@@ -1,8 +1,7 @@
 import type { CoinFlow, CoinFlowDays } from "@/lib/api";
+import { amount } from "@/lib/format";
 
 const DAY_CHOICES: readonly CoinFlowDays[] = [7, 30];
-
-const amount = (value: number): string => value.toLocaleString("en-US");
 
 /**
  * Coins in and out per ledger reason, with a total. It holds no state and

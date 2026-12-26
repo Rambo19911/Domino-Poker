@@ -16,6 +16,13 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: join(configDir, "../..")
   },
+  /** The pages' addresses before the menu at the side, for whoever kept one. */
+  async redirects() {
+    return [
+      { source: "/dashboard", destination: "/audit", permanent: false },
+      { source: "/analytics", destination: "/visits", permanent: false }
+    ];
+  },
   async headers() {
     return [{ source: "/:path*", headers: [...securityHeaders] }];
   }

@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { VisitsPanel, type VisitsChoice } from "../app/analytics/VisitsPanel";
+import { VisitsPanel, type VisitsChoice } from "../app/(panel)/visits/VisitsPanel";
 import type { VisitSummary } from "../lib/api";
 
 const group = (key: string, visits: number, opened = 0, started = 0, finished = 0) => ({ key, visits, opened, started, finished });

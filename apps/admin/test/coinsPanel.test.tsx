@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { CoinsPanel } from "../app/analytics/CoinsPanel";
+import { CoinsPanel } from "../app/(panel)/coins/CoinsPanel";
 import type { CoinFlow } from "../lib/api";
 
 const ROWS: readonly CoinFlow[] = [

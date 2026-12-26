@@ -2338,6 +2338,8 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await storage.createBan(banRecord({ id: "b2", createdAt: 3000, userId: undefined, ip: "8.8.8.8" }));
         const bans = await storage.listBans(10, 0);
         expect(bans.map((b) => b.id)).toEqual(["b2", "b1"]);
+        const player = await storage.getUserById("user-1");
+        expect(bans.map((b) => b.username), "an address has no name").toEqual([undefined, player!.username]);
       });
 
       it("deletes all of a user's auth tokens (ban → forced HTTP logout)", async () => {
@@ -2664,6 +2666,16 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(entries[1]).toMatchObject({ action: "admin.login", diff: undefined });
         // Lapošana: offset izlaiž jaunāko.
         expect((await storage.listAdminAudit(10, 1)).map((e) => e.id)).toEqual(["ev-1"]);
+      });
+
+      it("names the player an audit entry is about, while the account exists", async () => {
+        expect(await storage.createUser(makeUser())).toBe("created");
+        const about = { action: "x", summary: "x", targetId: "user-1" } as const;
+        await storage.appendAdminAudit({ ...about, id: "ev-1", targetType: "player", createdAt: 100 });
+        await storage.appendAdminAudit({ ...about, id: "ev-2", targetType: "cup", createdAt: 200 });
+        await storage.appendAdminAudit({ ...about, id: "ev-3", targetType: "player", targetId: "gone", createdAt: 300 });
+        const player = await storage.getUserById("user-1");
+        expect((await storage.listAdminAudit(10, 0)).map((e) => [e.id, e.targetName])).toEqual([["ev-3", undefined], ["ev-2", undefined], ["ev-1", player!.username]]);
       });
 
       it("records player login attempts (success + failure, with and without a userId)", async () => {

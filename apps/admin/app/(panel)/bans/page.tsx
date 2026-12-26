@@ -1,106 +1,37 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
-import { apiBanIp, apiListBans, apiRevokeBan, apiSession, type Ban, type BanKind } from "@/lib/api";
+import { apiBanIp, apiListBans, apiRevokeBan, type Ban, type BanKind } from "@/lib/api";
+
+import { PageHead } from "../PageHead";
+import { BansTable } from "./BansTable";
 
 /**
- * Bans (Phase 3.1). Session-guarded. Lists active + historical bans (newest first) with a
- * revoke action, plus an IP-ban form. Account bans are created from a player's profile page.
+ * Bans (Phase 3.1): active + historical (newest first) with a revoke action, plus an IP-ban
+ * form. Account bans are created from a player's page.
  */
 export default function BansPage() {
-  const router = useRouter();
-  const [ready, setReady] = useState(false);
-  const [bans, setBans] = useState<readonly Ban[]>([]);
-
-  const reload = useCallback(async () => {
-    setBans(await apiListBans(100, 0));
-  }, []);
-
-  useEffect(() => {
-    void apiSession().then(async (ok) => {
-      if (!ok) {
-        router.replace("/");
-        return;
-      }
-      setReady(true);
-      await reload();
-    });
-  }, [router, reload]);
-
-  if (!ready) {
-    return (
-      <div className="shell">
-        <p className="muted">Loading…</p>
-      </div>
-    );
-  }
+  /** The list and the moment it was asked for, against which a ban has expired or not. */
+  const [listed, setListed] = useState<{ readonly bans: readonly Ban[]; readonly at: number } | null>(null);
+  const reload = useCallback(async () => setListed({ bans: await apiListBans(100, 0), at: Date.now() }), []);
+  useEffect(() => void reload(), [reload]);
 
   return (
-    <div className="shell">
-      <div className="row">
-        <h1>Bans</h1>
-        <nav className="navlinks">
-          <Link href="/players">Players</Link>
-          <Link href="/moderation">Moderation</Link>
-          <Link href="/analytics">Analytics</Link>
-          <Link href="/cup">Challenge</Link>
-          <Link href="/update">Updates</Link>
-          <Link href="/dashboard">Audit</Link>
-        </nav>
-      </div>
-
+    <>
+      <PageHead title="Bans" />
       <IpBanPanel onChanged={reload} />
-
       <div className="panel">
         <h2>All bans</h2>
-        {bans.length === 0 ? (
+        {listed === null ? (
+          <p className="muted">Loading…</p>
+        ) : listed.bans.length === 0 ? (
           <p className="muted">No bans recorded.</p>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Target</th>
-                <th>Reason</th>
-                <th>Duration</th>
-                <th>Status</th>
-                <th>Created (UTC)</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {bans.map((b) => {
-                const active = b.revokedAt === undefined && (b.expiresAt === undefined || b.expiresAt > Date.now());
-                return (
-                  <tr key={b.id} className={active ? undefined : "muted"}>
-                    <td>{b.userId ? `user ${b.userId}` : `ip ${b.ip}`}</td>
-                    <td>{b.reason}</td>
-                    <td>{b.durationLabel}</td>
-                    <td>{b.revokedAt !== undefined ? "revoked" : active ? "active" : "expired"}</td>
-                    <td>{formatTs(b.createdAt)}</td>
-                    <td>
-                      {active ? (
-                        <button
-                          type="button"
-                          className="secondary"
-                          onClick={() => {
-                            void apiRevokeBan(b.id).then(reload);
-                          }}
-                        >
-                          Revoke
-                        </button>
-                      ) : null}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <BansTable bans={listed.bans} now={listed.at} onRevoke={(id) => void apiRevokeBan(id).then(reload)} />
         )}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -181,8 +112,4 @@ function IpBanPanel({ onChanged }: { onChanged: () => Promise<void> }) {
       {status.kind === "err" ? <p className="error">{status.msg}</p> : null}
     </div>
   );
-}
-
-function formatTs(ms: number): string {
-  return new Date(ms).toISOString().replace("T", " ").slice(0, 19);
 }

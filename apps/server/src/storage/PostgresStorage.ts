@@ -8,6 +8,7 @@ import { publicAvatarKey, type BossTicketTier, type ChatMessage, type LoadoutCho
 import {
   ADMIN_LOGIN_CODE_ID,
   type AdminAuditEntry,
+  type AdminAuditListEntry,
   type AdminLoginCodeConsumeResult,
   type AdminLoginCodeRecord,
   type AdminPlayerRow,
@@ -15,6 +16,7 @@ import {
   type AdminStore,
   coinFlowLineSql,
   type CoinFlow,
+  type BanListEntry,
   type BanRecord,
   type DailyCount,
   type LedgerEntryView,
@@ -2037,11 +2039,11 @@ export class PostgresStorage
     );
   }
 
-  async listAdminAudit(limit: number, offset: number): Promise<readonly AdminAuditEntry[]> {
+  async listAdminAudit(limit: number, offset: number): Promise<readonly AdminAuditListEntry[]> {
     const result = await this.pool.query<AdminAuditRow>(
-      `SELECT id, action, target_type, target_id, summary, diff_json, ip, created_at
-         FROM admin_audit_log
-        ORDER BY created_at DESC, id DESC
+      `SELECT a.id, a.action, a.target_type, a.target_id, a.summary, a.diff_json, a.ip, a.created_at, u.username AS target_name
+         FROM admin_audit_log a LEFT JOIN users u ON a.target_type = 'player' AND u.id = a.target_id
+        ORDER BY a.created_at DESC, a.id DESC
         LIMIT $1 OFFSET $2`,
       [clampLimit(limit), Math.max(0, Math.trunc(offset))]
     );
@@ -2087,9 +2089,9 @@ export class PostgresStorage
     );
   }
 
-  async listBans(limit: number, offset: number): Promise<readonly BanRecord[]> {
+  async listBans(limit: number, offset: number): Promise<readonly BanListEntry[]> {
     const result = await this.pool.query<BanRow>(
-      `${BAN_SELECT} ORDER BY created_at DESC LIMIT $1 OFFSET $2`,
+      `SELECT b.*, u.username FROM (${BAN_SELECT}) b LEFT JOIN users u ON u.id = b.user_id ORDER BY b.created_at DESC LIMIT $1 OFFSET $2`,
       [limit, offset]
     );
     return result.rows.map(rowToBan);
@@ -2608,18 +2610,20 @@ interface AdminAuditRow {
   readonly action: string;
   readonly target_type: string | null;
   readonly target_id: string | null;
+  readonly target_name: string | null;
   readonly summary: string;
   readonly diff_json: unknown;
   readonly ip: string | null;
   readonly created_at: number | string;
 }
 
-function rowToAdminAudit(row: AdminAuditRow): AdminAuditEntry {
+function rowToAdminAudit(row: AdminAuditRow): AdminAuditListEntry {
   return {
     id: row.id,
     action: row.action,
     targetType: row.target_type ?? undefined,
     targetId: row.target_id ?? undefined,
+    targetName: row.target_name ?? undefined,
     summary: row.summary,
     diff: row.diff_json === null ? undefined : parseJsonValue<unknown>(row.diff_json),
     ip: row.ip ?? undefined,
@@ -2637,6 +2641,8 @@ function banActiveClause(nowParam: string): string {
 interface BanRow extends QueryResultRow {
   readonly id: string;
   readonly user_id: string | null;
+  /** Only in the list. */
+  readonly username?: string | null;
   readonly ip: string | null;
   readonly reason: string;
   readonly kind: string;
@@ -2647,10 +2653,11 @@ interface BanRow extends QueryResultRow {
   readonly created_by: string;
 }
 
-function rowToBan(row: BanRow): BanRecord {
+function rowToBan(row: BanRow): BanListEntry {
   return {
     id: row.id,
     userId: row.user_id ?? undefined,
+    username: row.username ?? undefined,
     ip: row.ip ?? undefined,
     reason: row.reason,
     kind: row.kind as BanRecord["kind"],

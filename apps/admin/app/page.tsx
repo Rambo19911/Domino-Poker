@@ -9,7 +9,7 @@ import { apiLogin, apiSession, apiVerify } from "@/lib/api";
  * Admin login (sk. docs/TODO/admin-panel-plan.md, Fāze 0). Divsoļu plūsma: parole →
  * e-pasta OTP 2FA. Serveris atbild konstantā formā uz paroli (200 gan pareizai, gan
  * nepareizai — neatklāj pareizību), tāpēc pie 200 ejam uz koda soli; tikai pie 429/400
- * (kods NETIKA sūtīts) rādām kļūdu. Veiksmīga verifikācija → dashboard.
+ * (kods NETIKA sūtīts) rādām kļūdu. Veiksmīga verifikācija → pārskats.
  */
 export default function LoginPage() {
   const router = useRouter();
@@ -19,11 +19,11 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
 
-  // Ja sesija jau derīga, uzreiz uz dashboard.
+  // Ja sesija jau derīga, uzreiz uz pārskatu.
   useEffect(() => {
-    void apiSession().then((ok) => {
-      if (ok) {
-        router.replace("/dashboard");
+    void apiSession().then((session) => {
+      if (session === "signed_in") {
+        router.replace("/overview");
       }
     });
   }, [router]);
@@ -56,7 +56,7 @@ export default function LoginPage() {
     try {
       const ok = await apiVerify(code);
       if (ok) {
-        router.replace("/dashboard");
+        router.replace("/overview");
       } else {
         setError("Invalid or expired code.");
       }

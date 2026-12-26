@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { UpdateView } from "../app/update/UpdatePanels";
+import { UpdateView } from "../app/(panel)/update/UpdatePanels";
 import { learn, NOTHING_KNOWN, type AdminUpdate, type Known } from "../lib/update";
 import type { SessionState } from "../lib/updateSession";
 import { BLOCKED, COUNTDOWN, FAILED, IDLE, OFF, QUIET, READY, result, ROLLING_BACK, updateOf, waiting, WITH_HISTORY } from "./updateFixtures";
@@ -93,7 +93,7 @@ describe("the update page", () => {
 
   it("a server that refuses is not shown with an old state beside it", () => {
     const { text } = show(learn(knownOf(QUIET), { kind: "refused", error: "not_found" }, AT));
-    expect(text).toContain("Audit The release that runs now does not have this page: it is older than the update page.");
+    expect(text).toContain("The release that runs now does not have this page: it is older than the update page.");
     expect(text).not.toContain("Running");
   });
 

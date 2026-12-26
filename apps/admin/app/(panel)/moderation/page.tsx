@@ -1,16 +1,15 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import {
   apiAddBlockedWord,
   apiAnnounce,
   apiListBlockedWords,
-  apiRemoveBlockedWord,
-  apiSession
+  apiRemoveBlockedWord
 } from "@/lib/api";
+
+import { PageHead } from "../PageHead";
 
 type Status =
   | { kind: "idle" | "busy" }
@@ -18,54 +17,20 @@ type Status =
   | { kind: "err"; msg: string };
 
 /**
- * Chat moderation (Phase 3.2). Session-guarded. Admin-editable blocked-word list (server
+ * Chat moderation (Phase 3.2). Admin-editable blocked-word list (server
  * replaces matches with **** in lobby chat) + an announcement form (posts as "Admin").
  */
 export default function ModerationPage() {
-  const router = useRouter();
-  const [ready, setReady] = useState(false);
   const [words, setWords] = useState<readonly string[]>([]);
-
-  const reload = useCallback(async () => {
-    setWords(await apiListBlockedWords());
-  }, []);
-
-  useEffect(() => {
-    void apiSession().then(async (ok) => {
-      if (!ok) {
-        router.replace("/");
-        return;
-      }
-      setReady(true);
-      await reload();
-    });
-  }, [router, reload]);
-
-  if (!ready) {
-    return (
-      <div className="shell">
-        <p className="muted">Loading…</p>
-      </div>
-    );
-  }
+  const reload = useCallback(async () => setWords(await apiListBlockedWords()), []);
+  useEffect(() => void reload(), [reload]);
 
   return (
-    <div className="shell">
-      <div className="row">
-        <h1>Chat moderation</h1>
-        <nav className="navlinks">
-          <Link href="/players">Players</Link>
-          <Link href="/bans">Bans</Link>
-          <Link href="/analytics">Analytics</Link>
-          <Link href="/cup">Challenge</Link>
-          <Link href="/update">Updates</Link>
-          <Link href="/dashboard">Audit</Link>
-        </nav>
-      </div>
-
+    <>
+      <PageHead title="Chat moderation" />
       <BlockedWordsPanel words={words} onChanged={reload} />
       <AnnouncePanel />
-    </div>
+    </>
   );
 }
 

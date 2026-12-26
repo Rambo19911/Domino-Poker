@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import {
   awayText,
   boldParts,
@@ -25,6 +23,7 @@ import {
 import type { SessionState } from "@/lib/updateSession";
 
 import { ConfirmDialog } from "../ConfirmDialog";
+import { PageHead } from "../PageHead";
 
 /**
  * The update page: what it knows, drawn. Nothing here holds state or fetches. `stopwatch` is the page's `performance.now()`; from it and the
@@ -50,24 +49,11 @@ interface UpdateViewProps {
 export function UpdateView(props: UpdateViewProps) {
   const { view } = props.state.known;
   return (
-    <div className="shell">
-      <div className="row">
-        <div>
-          <h1>Updates</h1>
-          <p className="muted">The release that waits, and what players see of it.{view === null ? "" : ` Times are ${view.timeZone}.`}</p>
-        </div>
-        <nav className="navlinks">
-          <Link href="/players">Players</Link>
-          <Link href="/bans">Bans</Link>
-          <Link href="/moderation">Moderation</Link>
-          <Link href="/analytics">Analytics</Link>
-          <Link href="/cup">Challenge</Link>
-          <Link href="/dashboard">Audit</Link>
-        </nav>
-      </div>
+    <>
+      <PageHead title="Updates">The release that waits, and what players see of it.{view === null ? "" : ` Times are ${view.timeZone}.`}</PageHead>
       <KnownPanels known={props.state.known} stopwatch={props.stopwatch} onAction={props.onOpen} />
       <ActionDialog {...props} />
-    </div>
+    </>
   );
 }
 

@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { ConfirmDialog } from "../app/ConfirmDialog";
-import { CupOverviewView } from "../app/cup/CupPanels";
+import { ConfirmDialog } from "../app/(panel)/ConfirmDialog";
+import { CupOverviewView } from "../app/(panel)/cup/CupPanels";
 import { actionPlan } from "../lib/cup";
 import { cupOf, DONATED, DONATION_BACK, HALTED, NOW, overviewOf, REFUNDED, RUNNING, WAITING, WAITING_DONATION } from "./cupFixtures";
 

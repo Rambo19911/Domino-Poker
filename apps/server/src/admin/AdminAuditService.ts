@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import type { AdminAuditEntry, AdminStore } from "./AdminStore.js";
+import type { AdminAuditListEntry, AdminStore } from "./AdminStore.js";
 
 /**
  * Admin audita žurnāls (sk. `docs/TODO/admin-panel-plan.md`, Fāze 0, sadaļa 22). KATRA
@@ -52,7 +52,7 @@ export class AdminAuditService {
   }
 
   /** Jaunākie audita ieraksti (jaunākie pirmie) UI Audit History skatam. */
-  async list(limit: number, offset: number): Promise<readonly AdminAuditEntry[]> {
+  async list(limit: number, offset: number): Promise<readonly AdminAuditListEntry[]> {
     return this.store.listAdminAudit(limit, offset);
   }
 }

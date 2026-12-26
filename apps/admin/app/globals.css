@@ -25,10 +25,121 @@ a {
   color: var(--accent);
 }
 
+/* The page before the sign-in, and while the session is asked for. */
 .shell {
   max-width: 960px;
   margin: 0 auto;
   padding: 32px 20px;
+}
+
+/* The menu and the page side by side (Frame.tsx). */
+.strip {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr);
+}
+
+.menu {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  overflow-y: auto;
+  padding: 24px 12px;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+}
+
+.menuTitle {
+  margin: 0 10px 14px;
+  font-weight: 700;
+}
+
+.menuGroup {
+  margin: 18px 10px 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.menu ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.menu a,
+.menuOut {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  text-decoration: none;
+}
+
+.menu a:hover,
+.menuOut:hover {
+  background: #0c1015;
+}
+
+.menu a[aria-current] {
+  background: rgba(79, 140, 255, 0.16);
+  color: #9dbfff;
+  font-weight: 600;
+}
+
+.menuOut {
+  margin-top: 18px;
+  color: var(--muted);
+}
+
+.page main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 28px 28px 48px;
+}
+
+.pageBar {
+  display: none;
+}
+
+.pageHead {
+  margin-bottom: 20px;
+}
+
+.pageHead p {
+  margin: 0;
+}
+
+/* Two parts beside each other where there is room for both. */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.player {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.player .kv {
+  grid-template-columns: 96px minmax(0, 1fr);
+}
+
+.player dd {
+  overflow-wrap: anywhere;
+}
+
+.columns > .panel + .panel,
+.player > .panel + .panel {
+  margin-top: 0;
 }
 
 .panel {
@@ -41,6 +152,10 @@ a {
 .card {
   max-width: 380px;
   margin: 64px auto;
+}
+
+.card button {
+  width: 100%;
 }
 
 h1 {
@@ -72,8 +187,7 @@ select {
 
 button {
   margin-top: 18px;
-  width: 100%;
-  padding: 11px 14px;
+  padding: 11px 18px;
   background: var(--accent);
   color: #fff;
   border: 0;
@@ -88,7 +202,6 @@ button:disabled {
 }
 
 button.secondary {
-  width: auto;
   background: transparent;
   border: 1px solid var(--border);
   color: var(--text);
@@ -142,16 +255,6 @@ h2 {
   margin: 0 0 12px;
 }
 
-.navlinks {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.navlinks a {
-  font-size: 14px;
-}
-
 .panel + .panel {
   margin-top: 18px;
 }
@@ -168,19 +271,18 @@ h2 {
 
 .searchbar button {
   margin-top: 0;
-  width: auto;
   white-space: nowrap;
 }
 
-/* Avatar grafika (player profils): mazs attēls blakus id. */
+/* Avatar grafika (player profils). */
 .avatarImg {
-  width: 40px;
-  height: 40px;
+  width: 64px;
+  height: 64px;
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--bg);
   vertical-align: middle;
-  margin-right: 10px;
+  margin-bottom: 14px;
   object-fit: cover;
 }
 
@@ -203,11 +305,20 @@ h2 {
   background: rgba(255, 93, 93, 0.08);
 }
 
-.ua {
-  max-width: 280px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.breaks {
+  overflow-wrap: anywhere;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.tabs button[aria-selected="true"] {
+  border-color: var(--accent);
+  color: #9dbfff;
 }
 
 .pager {
@@ -242,12 +353,10 @@ h2 {
 }
 
 .btnRow button {
-  width: auto;
   margin-top: 0;
 }
 
 button.danger {
-  width: auto;
   background: var(--danger);
   color: #fff;
 }
@@ -301,7 +410,7 @@ button.danger {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 12px;
-  margin-bottom: 8px;
+  margin-bottom: 18px;
 }
 
 .metric {
@@ -311,12 +420,23 @@ button.danger {
   padding: 14px;
 }
 
+a.metric {
+  color: inherit;
+  text-decoration: none;
+}
+
+a.metric:hover {
+  border-color: var(--accent);
+}
+
 .metricValue {
+  display: block;
   font-size: 22px;
   font-weight: 700;
 }
 
 .metricLabel {
+  display: block;
   font-size: 12px;
   color: var(--muted);
   margin-top: 4px;
@@ -345,6 +465,73 @@ button.danger {
 h3 {
   font-size: 14px;
   margin: 16px 0 6px;
+}
+
+/* One number a day (DayBars.tsx). */
+.dayBars {
+  margin: 0 0 18px;
+}
+
+.dayBars figcaption,
+.barsEnds {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.bars {
+  display: flex;
+  height: 120px;
+  margin: 8px 0 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* The whole column answers to the pointer, not only the bar in it. */
+.bar {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 1px;
+}
+
+.bar span {
+  width: 100%;
+  max-width: 24px;
+  border-radius: 4px 4px 0 0;
+  background: var(--accent);
+}
+
+.bar:hover span {
+  background: #9dbfff;
+}
+
+.barsEnds {
+  font-size: 12px;
+}
+
+.attention {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.attention li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.more {
+  margin-top: 12px;
+}
+
+details > summary {
+  cursor: pointer;
 }
 
 .segment + .segment {
@@ -621,6 +808,122 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+/* A phone: the strip scrolls sideways and stops at the menu or at the page (Frame.tsx has the same width). */
+@media (max-width: 860px) {
+  .strip {
+    grid-template-columns: min(260px, 78vw) 100vw;
+    height: 100dvh;
+    overflow: auto hidden;
+    overscroll-behavior: none;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .menu,
+  .page {
+    height: 100%;
+    overflow-y: auto;
+    scroll-snap-align: start;
+    scrollbar-width: none;
+  }
+
+  .menu {
+    position: static;
+  }
+
+  .menu a,
+  .menuOut {
+    padding: 12px 10px;
+    font-size: 16px;
+  }
+
+  .page[inert] {
+    opacity: 0.45;
+  }
+
+  .page main {
+    padding: 16px 12px 40px;
+  }
+
+  .pageBar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    font-weight: 600;
+  }
+
+  .pageBar button {
+    display: flex;
+    padding: 11px;
+  }
+
+  /* A finger on a dialog moves the dialog, not the strip behind it. */
+  .modalBack {
+    touch-action: pan-y;
+  }
+
+  .player {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Each row a block, each cell beside the name of its column (StackTable.tsx). */
+  .stack,
+  .stack tbody,
+  .stack tr {
+    display: block;
+  }
+
+  .stack thead {
+    display: none;
+  }
+
+  .stack tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .stack td {
+    display: grid;
+    grid-template-columns: 116px minmax(0, 1fr);
+    gap: 10px;
+    padding: 3px 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .stack td::before {
+    content: attr(data-label);
+    color: var(--muted);
+  }
+
+  .stack td:empty,
+  .stack .stackUnder td::before {
+    display: none;
+  }
+
+  .stack .stackUnder td,
+  .stack td button {
+    display: block;
+    justify-self: start;
+  }
+}
+
+@media (max-width: 860px) and (prefers-reduced-motion: no-preference) {
+  .strip {
+    scroll-behavior: smooth;
+  }
+
+  .page {
+    transition: opacity 0.2s;
+  }
+}
+
 @media (max-width: 600px) {
   .phaseBox {
     flex-direction: column;
@@ -643,10 +946,6 @@ textarea {
     flex-direction: column;
     align-items: flex-start;
     gap: 10px;
-  }
-
-  .navlinks {
-    flex-wrap: wrap;
   }
 
   .kv {

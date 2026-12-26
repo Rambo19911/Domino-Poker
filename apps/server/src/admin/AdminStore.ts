@@ -63,6 +63,11 @@ export interface AdminAuditEntry {
   readonly createdAt: number;
 }
 
+/** An entry as it is read: with the name of the player it is about, while the account exists. */
+export interface AdminAuditListEntry extends AdminAuditEntry {
+  readonly targetName?: string | undefined;
+}
+
 /** Spēlētāja login mēģinājums (veiksme + neveiksme). `userId` NULL nezināmam lietotājam. */
 export interface LoginAttemptRecord {
   readonly id: string;
@@ -184,6 +189,11 @@ export interface BanRecord {
   readonly createdBy: string;
 }
 
+/** A ban as it is listed: with the banned player's name; none for an address. */
+export interface BanListEntry extends BanRecord {
+  readonly username?: string | undefined;
+}
+
 export interface AdminStore {
   // --- Spēlētāju lasīšana (Fāze 1) ---
   /**
@@ -219,13 +229,13 @@ export interface AdminStore {
   // --- Admin audita žurnāls ---
   appendAdminAudit(entry: AdminAuditEntry): Promise<void>;
   /** Jaunākie audita ieraksti (jaunākie pirmie), ar lapošanu. */
-  listAdminAudit(limit: number, offset: number): Promise<readonly AdminAuditEntry[]>;
+  listAdminAudit(limit: number, offset: number): Promise<readonly AdminAuditListEntry[]>;
   // --- Spēlētāju login mēģinājumi ---
   appendLoginAttempt(record: LoginAttemptRecord): Promise<void>;
   // --- Bani (Fāze 3.1) ---
   createBan(record: BanRecord): Promise<void>;
   /** Visi bani (jaunākie pirmie), ar lapošanu — iekļauj aktīvos UN atsauktos/beigušos. */
-  listBans(limit: number, offset: number): Promise<readonly BanRecord[]>;
+  listBans(limit: number, offset: number): Promise<readonly BanListEntry[]>;
   getBanById(id: string): Promise<BanRecord | undefined>;
   /** Atsauc banu, ja tas šobrīd aktīvs; atgriež `true`, ja tika atsaukts. */
   revokeBan(id: string, now: number): Promise<boolean>;
