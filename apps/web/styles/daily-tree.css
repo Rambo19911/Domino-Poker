@@ -283,9 +283,10 @@
   font-size: 15px;
 }
 
-/* A laptop's browser leaves about 650 px. */
+/* A laptop's browser leaves about 650 px. A little earlier than the other low steps: a garland on the window leaves
+   703 px of a screen of 768, and the longest words do not fit there without this. */
 @media (min-width: 901px) {
-  @container daily (max-height: 700px) {
+  @container daily (max-height: 716px) {
     .fruitLine {
       min-height: 42px;
     }

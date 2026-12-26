@@ -1,0 +1,120 @@
+/* The look of summer: all that it changes on a screen, and the only place that says it. It is worn by who has the
+   whole summer collection, or tried on in the Store. What a season's stylesheet says is listed in winter.css. */
+
+/* ---- The four screens on the shortest night: a lake with flowers on its banks, a garden with lights in the oak, a
+   wooden table with ferns, a clearing in the forest. ---- */
+[data-theme="summer"] .lobbyShell,
+[data-theme="summer"] .mpLobby,
+[data-theme="summer"] .gameShell.spRoomBg,
+[data-theme="summer"] .gameShell.mpRoomBg {
+  --scrim: 0;
+  --primary: #cfe36a; --primary-rgb: 207 227 106;
+  --surface: #34420f; --surface-rgb: 52 66 15;
+  --surface-floating: #3f5113; --surface-floating-rgb: 63 81 19;
+  --felt: #2a360d; --felt-rgb: 42 54 13;
+  --wheel-arc-top-rgb: 63 81 19; --wheel-arc-bottom-rgb: 42 54 13;
+  --tile-back: #3f5113; --tile-back-rgb: 63 81 19;
+  --coin: #d6ad47; --coin-rgb: 214 173 71;
+  --decor-deep: #4e6b18;
+  /* By night: the grass of the corners meets that of the lake's banks and of the garden. */
+  --corner-light: #68797a;
+  /* The layers over the lobby, and the Weekly Cup's own words for its state. */
+  --cup-live: #ff5d73; --cup-live-rgb: 255 93 115;
+  --cup-gold: #d6ad47; --cup-gold-rgb: 214 173 71;
+  --cup-through: #cfe36a; --cup-through-rgb: 207 227 106;
+  --cup-out: #a0a494; --cup-out-rgb: 160 164 148;
+  --cup-line: #ecede2; --cup-line-rgb: 236 237 226;
+  --cup-layer: #0d1207; --cup-layer-rgb: 13 18 7;
+}
+
+[data-theme="summer"] .lobbyShell {
+  --bg-lobby: url("/assets/seasons/summer/lobby.avif?v=1");
+}
+
+[data-theme="summer"] .mpLobby {
+  --bg-mp-lobby: url("/assets/seasons/summer/mp-lobby.avif?v=1");
+}
+
+/* The felt of a table is a colder green than the screens: so are the boards and the clearing it lies on. */
+[data-theme="summer"] .gameShell.spRoomBg {
+  --bg-sp-room: url("/assets/seasons/summer/sp-room.avif?v=1");
+  --felt: #1e3527; --felt-rgb: 30 53 39;
+}
+
+[data-theme="summer"] .gameShell.mpRoomBg {
+  --bg-mp-room: url("/assets/seasons/summer/mp-room.avif?v=1");
+  --felt: #1e3527; --felt-rgb: 30 53 39;
+}
+
+@media (orientation: portrait) {
+  [data-theme="summer"] .lobbyShell {
+    --bg-lobby: url("/assets/seasons/summer/lobby-phone.avif?v=1");
+  }
+
+  [data-theme="summer"] .mpLobby {
+    --bg-mp-lobby: url("/assets/seasons/summer/mp-lobby-phone.avif?v=1");
+  }
+
+  [data-theme="summer"] .gameShell.spRoomBg {
+    --bg-sp-room: url("/assets/seasons/summer/sp-room-phone.avif?v=1");
+  }
+
+  [data-theme="summer"] .gameShell.mpRoomBg {
+    --bg-mp-room: url("/assets/seasons/summer/mp-room-phone.avif?v=1");
+  }
+}
+
+/* ---- The boxes in windows and at the tables: the score, the chat, a group of settings. As dark as those of the
+   standard look, for the words on them. ---- */
+[data-theme="summer"] {
+  --overlay: #202611; --overlay-rgb: 32 38 17;
+  --dialog-surface: #2d3318;
+}
+
+/* ---- On every window: a garland of field flowers, round its upper left corner. ---- */
+[data-theme="summer"],
+[data-theme="summer"] .glass {
+  --frame-line: #f0c552;
+  --window-line: rgb(255 255 255 / 0.15);
+  --cap-image: url("/assets/seasons/summer/cap.avif?v=1");
+  --cap-slice: 450 0 0 800;
+  --cap-width: calc(180px * var(--cap-scale)) 0 0 calc(320px * var(--cap-scale));
+  --cap-top: calc(39px * var(--cap-scale));
+  --cap-bottom: 0px;
+  --cap-side: calc(40px * var(--cap-scale));
+  --cap-outset: var(--cap-top) 0 0 var(--cap-side);
+}
+
+/* Its lowest leaves end behind a window's title and its icon: the window's own dark keeps them apart. */
+[data-theme="summer"] .glass h2 {
+  text-shadow: 0 0 2px var(--window), 0 0 4px var(--window), 0 0 7px var(--window), 0 0 7px var(--window);
+}
+
+[data-theme="summer"] .glass h2 svg {
+  filter: drop-shadow(0 0 1px var(--window)) drop-shadow(0 0 2px var(--window)) drop-shadow(0 0 4px var(--window)) drop-shadow(0 0 4px var(--window));
+}
+
+/* A room in play steps back, but the lamp of the shed is behind it: a little less far than without summer. */
+[data-theme="summer"] .mpRoomRow.isLocked {
+  opacity: 0.72;
+}
+
+/* The button that deletes a room that waits stands on the lights in the oak. */
+[data-theme="summer"] .mpWaitingActions .uiButton[data-variant="danger"] {
+  background: color-mix(in srgb, var(--danger) 18%, var(--overlay));
+  color: var(--danger-text-coral);
+}
+
+/* The table of an empty list of rooms has a wreath under the words: the ends of a long line lie on its flowers. */
+[data-theme="summer"] .classicRoomsBody:has(> .decor) .classicRoomsEmpty {
+  background: radial-gradient(400px 90px, rgb(var(--cup-layer-rgb) / 0.9) 30%, transparent);
+}
+
+[data-theme="summer"] .classicRoomsBody:has(> .decor) .classicRoomsEmpty > :not(button) {
+  text-shadow: 0 0 3px rgb(var(--cup-layer-rgb)), 0 0 5px rgb(var(--cup-layer-rgb)), 0 0 8px rgb(var(--cup-layer-rgb));
+}
+
+/* The pockets of the Daily Pyramid lie over the table's ferns on a phone. */
+[data-theme="summer"] .pyrPhone .pyrPocket:not([data-ready]) {
+  background: rgb(var(--overlay-rgb) / 0.8);
+}
