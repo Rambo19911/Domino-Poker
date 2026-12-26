@@ -16,6 +16,11 @@
     opacity: 0.72;
   }
 
+  /* On a phone the open rooms and the two buttons over them lie on the scene too: on a lit lantern, on the window of a shed. */
+  :is(.mplRow, .mplActions > button) {
+    background: rgb(var(--overlay-rgb) / 0.85);
+  }
+
   /* The button that deletes a room that waits lies on the scene itself. */
   .mpWaitingActions .uiButton[data-variant="danger"] {
     background: color-mix(in srgb, var(--danger) 18%, var(--overlay));

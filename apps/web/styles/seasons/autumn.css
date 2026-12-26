@@ -84,11 +84,6 @@
 
 /* ---- Words and signs that lie on the scene itself. ---- */
 
-/* On a phone the first of the open rooms lies on the lit lantern. */
-[data-theme="autumn"] :is(.mplRow, .mplActions > button) {
-  background: rgb(var(--overlay-rgb) / 0.85);
-}
-
 /* At a table the numbers beside a face have a chestnut behind them. A long label cuts off a halo of its own letters. */
 [data-theme="autumn"] .playerStats {
   filter: drop-shadow(0 0 2px rgb(var(--cup-layer-rgb))) drop-shadow(0 0 3px rgb(var(--cup-layer-rgb))) drop-shadow(0 0 5px rgb(var(--cup-layer-rgb)));
