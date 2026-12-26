@@ -317,8 +317,13 @@ test.describe("on the real server", () => {
     await hers.getByRole("dialog").getByRole("button", { name: "Create room", exact: true }).click();
     const his = await visit(browser, ben, "/");
     await his.getByRole("button", { name: "Multiplayer", exact: true }).first().click();
-    await his.getByRole("textbox", { name: "Online chat" }).fill("good luck");
-    await his.getByRole("button", { name: "Send", exact: true }).click();
+    const words = his.getByRole("textbox", { name: "Online chat" });
+    await words.fill("good luck");
+    // They stay in the field until the server is there.
+    await expect(async () => {
+      await his.getByRole("button", { name: "Send", exact: true }).click();
+      await expect(words).toHaveValue("", { timeout: 500 });
+    }).toPass({ timeout: 15_000 });
     await seeCard(his, ben, "real-lobby-chat", his.locator(".mpChatId").getByRole("button", { name: `Profile of ${ben.name}` }));
     // The list calls a host by the number of their visit; the card says who it is.
     // Rooms of other specs may still be there.

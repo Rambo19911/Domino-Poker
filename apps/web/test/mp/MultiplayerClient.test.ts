@@ -157,6 +157,18 @@ describe("MultiplayerClient handshake + sending (8.1)", () => {
     expect(sockets[0]!.sent).toContainEqual({ type: "JOIN_ROOM", code: "ABC123", seatIndex: 2 });
   });
 
+  it("says whether a chat message went: not before the server has welcomed the socket", () => {
+    const { client, sockets } = buildHarness();
+    expect(client.sendChat("good luck")).toBe(false);
+    client.connect();
+    sockets[0]!.open();
+    expect(client.sendChat("good luck")).toBe(false);
+    welcomeEmit(sockets[0]!);
+
+    expect(client.sendChat("good luck")).toBe(true);
+    expect(sockets[0]!.sent.filter(({ type }) => type === "SEND_CHAT")).toMatchObject([{ text: "good luck" }]);
+  });
+
   it("includes roomId and turnId when submitting a bid for the active turn", () => {
     const { client, sockets } = buildHarness();
     client.connect();

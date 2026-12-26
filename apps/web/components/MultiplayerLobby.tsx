@@ -88,8 +88,7 @@ export function MultiplayerLobby({
     const text = chatDraft.trim();
     if (text === "") return;
     audio.play("uiClick");
-    actions.sendChat(text);
-    setChatDraft("");
+    if (actions.sendChat(text)) setChatDraft("");
   };
 
   // 8.4 — Kad istaba ir IN_GAME un ir saņemts snapshot, rādām pilnekrāna MP galdu.
@@ -175,7 +174,7 @@ export function MultiplayerLobby({
             }}
             onSendChat={(text) => {
               audio.play("uiClick");
-              actions.sendChat(text);
+              return actions.sendChat(text);
             }}
             onOpenRules={() => {
               audio.play("uiClick");

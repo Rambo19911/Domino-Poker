@@ -345,8 +345,9 @@ export class MultiplayerClient {
     this.send({ type: "START_GAME" });
   }
 
-  sendChat(text: string): void {
-    this.send({ type: "SEND_CHAT", requestId: this.nextRequestId(), text });
+  /** False when it could not go, as `sendCup`: the words are still the player's to send. */
+  sendChat(text: string): boolean {
+    return this.sendWelcomed({ type: "SEND_CHAT", requestId: this.nextRequestId(), text });
   }
 
   /** Sūta solījumu pašreizējam aktīvajam turnam (no view). No-op, ja nav turna. */
@@ -401,7 +402,7 @@ export class MultiplayerClient {
     return gone;
   }
 
-  private sendWelcomed(frame: CupClientFrame | classic.ClassicClientMessage | Extract<ClientMessage, { type: "SEND_REACTION" | "SEND_GIFT" }>): boolean {
+  private sendWelcomed(frame: CupClientFrame | classic.ClassicClientMessage | Extract<ClientMessage, { type: "SEND_CHAT" | "SEND_REACTION" | "SEND_GIFT" }>): boolean {
     if (!this.socket || !this.socketOpen || !this.welcomed) return false;
     this.socket.send(JSON.stringify(frame));
     return true;

@@ -1,4 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { devices, expect, test } from "@playwright/test";
+
+import { serverPort } from "./ports";
 
 /**
  * Multiplayer browser-to-server smoke test (audita Fāze 2, 9. punkts).
@@ -47,3 +49,32 @@ test("multiplayer: create room, fill bots, start, and reach the game table", asy
 
   expect(runtimeErrors).toEqual([]);
 });
+
+for (const size of ["computer", "phone"] as const)
+  test(`words for the chat written before the server is there stay in their field until they can go, on a ${size}`, async ({ browser }) => {
+    const page = await (await browser.newContext(size === "phone" ? devices["Pixel 7"] : {})).newPage();
+    let letThrough = (): void => undefined;
+    const isThere = new Promise<void>((resolve) => (letThrough = resolve));
+    await page.routeWebSocket(
+      (url) => Number(url.port) === serverPort && url.pathname === "/ws",
+      (socket) => {
+        const server = isThere.then(() => socket.connectToServer());
+        socket.onMessage((message) => void server.then((there) => there.send(message)));
+      }
+    );
+    await page.goto("/");
+    await page.getByRole("button", { name: "Multiplayer", exact: true }).filter({ visible: true }).first().click();
+    if (size === "phone") await page.getByRole("button", { name: "Online chat" }).click();
+    const field = page.getByRole("textbox", { name: "Online chat" });
+    const said = `good luck ${Date.now()}`;
+    await field.fill(said);
+    await field.press("Enter");
+    await expect(field).toHaveValue(said);
+
+    letThrough();
+    await expect(async () => {
+      await field.press("Enter");
+      await expect(field).toHaveValue("", { timeout: 500 });
+    }).toPass({ timeout: 15_000 });
+    await expect(page.getByText(said)).toBeVisible();
+  });

@@ -80,7 +80,8 @@ export function MpMobileLobby({
   readonly onOpenHiddenRoom: () => void;
   readonly onViewRoom: (roomId: string) => void;
   readonly onStartGame: () => void;
-  readonly onSendChat: (text: string) => void;
+  /** Whether it went. */
+  readonly onSendChat: (text: string) => boolean;
   readonly onOpenRules: () => void;
   readonly onToggleMute: () => void;
   readonly onExit: () => void;
@@ -103,8 +104,7 @@ export function MpMobileLobby({
     event.preventDefault();
     const text = chatDraft.trim();
     if (text === "") return;
-    onSendChat(text);
-    setChatDraft("");
+    if (onSendChat(text)) setChatDraft("");
   };
 
   return (

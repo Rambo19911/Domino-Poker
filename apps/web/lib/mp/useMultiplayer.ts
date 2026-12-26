@@ -29,7 +29,8 @@ export interface MultiplayerActions {
   readonly deleteRoom: () => void;
   readonly fillSeatsWithBots: () => void;
   readonly startGame: () => void;
-  readonly sendChat: (text: string) => void;
+  /** False when it could not go: there is no connection yet. */
+  readonly sendChat: (text: string) => boolean;
   readonly submitBid: (bid: number) => void;
   readonly submitMove: (move: MoveIntent) => void;
   readonly listRooms: () => void;
@@ -138,7 +139,7 @@ export function useMultiplayer(options: UseMultiplayerOptions = {}): Multiplayer
       deleteRoom: () => clientRef.current?.game()?.deleteRoom(),
       fillSeatsWithBots: () => clientRef.current?.game()?.fillSeatsWithBots(),
       startGame: () => clientRef.current?.game()?.startGame(),
-      sendChat: (text) => clientRef.current?.game()?.sendChat(text),
+      sendChat: (text) => clientRef.current?.game()?.sendChat(text) ?? false,
       submitBid: (bid) => clientRef.current?.game()?.submitBid(bid),
       submitMove: (move) => clientRef.current?.game()?.submitMove(move),
       listRooms: () => clientRef.current?.game()?.listRooms(),
