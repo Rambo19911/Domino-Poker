@@ -1,5 +1,5 @@
 import { dayDeal } from "@domino-poker/core/pyramid";
-import { DAILY_TASKS, ownedWithRewards, pyramidDealText, SEASON_SETS } from "@domino-poker/shared";
+import { DAILY_TASKS, ownedWithRewards, pyramidDealText, SEASON_LOOKS, SEASON_SETS, type SeasonId } from "@domino-poker/shared";
 import { expect, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
 
@@ -13,13 +13,16 @@ import { readings } from "./readable";
 import { test } from "./strong-computer";
 import { mockUpdate, openAt } from "./update-mocks";
 
-// Winter's look as its players see it: from the first picture on, in every corner, and only for who wears it or tries
-// it on. Everybody else sees a little of its snow in the lobby.
+// A season's look as its players see it: from the first picture on, in every corner, and only for who wears it or tries
+// it on. Everybody else sees a little of what falls in the lobby. How a look comes and goes is asked of winter; what its
+// own pictures could cover is asked of each season.
 
 test.use({ contextOptions: { reducedMotion: "no-preference" } });
 
 const CHRISTMAS = Date.UTC(2026, 11, 25, 12);
 const LOOK = "reward.theme.winter";
+/** Who has a season's whole collection, and wears its look. */
+const wearing = (season: SeasonId) => ({ owned: SEASON_SETS[season], worn: { theme: `reward.theme.${season}` } });
 
 /** All that the page has asked for of what belongs to winter, without its snow, which falls for everybody. */
 function wintersOwn(page: Page): readonly string[] {
@@ -75,10 +78,10 @@ const linesOver = (page: Page, place: string, lines: readonly Line[]): Promise<r
     return over.flat().map(({ words }) => words);
   }, lines);
 
-/** The window of daily rewards in winter, on the tree, with nothing done yet today, and grown to its size: the part of it that scrolls. */
-async function openTree(page: Page, { size, language = "en" }: { readonly size: Size; readonly language?: string }): Promise<Locator> {
+/** The window of daily rewards in a season, on the tree, with nothing done yet today, and grown to its size: the part of it that scrolls. */
+async function openTree(page: Page, season: SeasonId, { size, language = "en" }: { readonly size: Size; readonly language?: string }): Promise<Locator> {
   const day = { serverDay: "20261225", secondsUntilReset: 30_000 };
-  await visit(page, { size, language, owned: SEASON_SETS.winter, worn: { theme: LOOK } });
+  await visit(page, { size, language, ...wearing(season) });
   const rewards = { ...day, wheel: { day: day.serverDay, earned: 0, used: 0, next: null, goldenDays: 2, goldenReady: 0 }, tree: { step: 1, playedDays: 90, waiting: [], playedToday: true } };
   const tasks = { ...day, anyClaimable: false, tasks: DAILY_TASKS.map((task, index) => ({ ...task, progress: 0, claimed: false, unlocked: index === 0, claimable: false })) };
   const answers = new Map<string, object>([["/daily/rewards", rewards], ["/daily/tasks", tasks], ["/weekly/tasks", weeklyTasks({})]]);
@@ -169,97 +172,99 @@ test("the pictures of winter come when it is tried on, not before, and it goes a
   await expect(page.locator('.decor:not([data-look="base"])')).toHaveCount(0);
 });
 
-for (const size of [OWNERS, LAPTOP, SMALL]) {
-  test(`a drift lies in both lower corners of the lobby, and under no word and no button (${size.width}x${size.height})`, async ({ page }) => {
-    await visit(page, { size, owned: SEASON_SETS.winter, worn: { theme: LOOK } });
-    await expect(page.locator(`.decor[data-place="lobby"] > ${SEEN}`)).toHaveCount(2);
-    await expect(page.locator(".lobbySlotsButton")).toBeVisible();
-    const [left, right] = await cornersIn(page, "lobby") as [Box, Box];
-    // As the lobby itself, which is higher than the smallest of these screens.
-    const lobby = (await page.locator(".lobbyShell").boundingBox())!;
-    expect([left.x, left.y + left.height, right.x + right.width, right.y + right.height].map(Math.round)).toEqual([0, lobby.height, lobby.width, lobby.height]);
-    const lines = await linesIn(page, ".lobbyShell");
-    expect(lines.length).toBeGreaterThan(20);
-    expect(await linesOver(page, "lobby", lines)).toEqual([]);
-    for (const button of await page.locator(".lobbyShell button:enabled").filter({ visible: true }).all()) await button.click({ trial: true });
-  });
-
-  // Ukrainian breaks the lines over the list, so the list ends lower than in English.
-  for (const best of [6, 10])
-    test(`no word lies on a drift when ${best} have cleared the Daily Pyramid (${size.width}x${size.height})`, async ({ page }) => {
-      const top = Array.from({ length: best }, (_, index) => ({ place: index + 1, publicKey: keyOf(`p${index}`), username: `Player ${index}`, avatar: "avatar-01", parks: 5 + index, timeMs: 134_000 + index * 11_000 }));
-      const today = { day: "20261225", par: 4, pockets: 2, serverNow: CHRISTMAS, endsAt: CHRISTMAS + 43_200_000, run: null, me: null, top };
-      await visit(page, { size, language: "uk", owned: SEASON_SETS.winter, worn: { theme: LOOK } });
-      await page.route((url) => Number(url.port) === serverPort && url.pathname === "/daily/pyramid", (route) => route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, json: today }));
-      await openFrom(page, ".pyrBranchWheel", ".pyramidLayer");
-      await expect(page.locator(".pyrList li")).toHaveCount(best);
-      // The right one goes when the list comes near it, as the tiles beside it do.
-      await expect(page.locator(`.decor[data-place="pyramidLobby"] > ${SEEN}`)).toHaveCount(best === 6 ? 2 : 1);
-      expect(await linesOver(page, "pyramidLobby", await linesIn(page, ".pyramidLayer"))).toEqual([]);
+for (const season of SEASON_LOOKS) {
+  for (const size of [OWNERS, LAPTOP, SMALL]) {
+    test(`${season} lies in both lower corners of the lobby, and under no word and no button (${size.width}x${size.height})`, async ({ page }) => {
+      await visit(page, { size, ...wearing(season) });
+      await expect(page.locator(`.decor[data-place="lobby"] > ${SEEN}`)).toHaveCount(2);
+      await expect(page.locator(".lobbySlotsButton")).toBeVisible();
+      const [left, right] = await cornersIn(page, "lobby") as [Box, Box];
+      // As the lobby itself, which is higher than the smallest of these screens.
+      const lobby = (await page.locator(".lobbyShell").boundingBox())!;
+      expect([left.x, left.y + left.height, right.x + right.width, right.y + right.height].map(Math.round)).toEqual([0, lobby.height, lobby.width, lobby.height]);
+      const lines = await linesIn(page, ".lobbyShell");
+      expect(lines.length).toBeGreaterThan(20);
+      expect(await linesOver(page, "lobby", lines)).toEqual([]);
+      for (const button of await page.locator(".lobbyShell button:enabled").filter({ visible: true }).all()) await button.click({ trial: true });
     });
 
-  test(`a drift lies in the corner of the Domino Tree's window, and the window scrolls no further for it (${size.width}x${size.height})`, async ({ page }) => {
-    const scroll = await openTree(page, { size });
-    await expect(page.locator(`.decor[data-place="dailyTreeFoot"] > ${SEEN}`)).toHaveCount(1);
-    const heights = () => scroll.evaluate((element) => [element.scrollHeight, element.clientHeight] as const);
-    const withIt = await heights();
-    await scroll.evaluate((element) => element.scrollTo(0, element.scrollHeight));
-    const [corner] = await cornersIn(page, "dailyTreeFoot") as [Box];
-    const window = (await scroll.boundingBox())!;
-    expect([corner.x - window.x, corner.y + corner.height - window.y - window.height].map(Math.round)).toEqual([0, 0]);
-    // Its place is there without a season too.
-    await page.evaluate(() => document.querySelector('.decor[data-place="dailyTreeFoot"]')!.remove());
-    expect(await heights()).toEqual(withIt);
+    // Ukrainian breaks the lines over the list, so the list ends lower than in English.
+    for (const best of [6, 10])
+      test(`no word lies on what ${season} has in the corners when ${best} have cleared the Daily Pyramid (${size.width}x${size.height})`, async ({ page }) => {
+        const top = Array.from({ length: best }, (_, index) => ({ place: index + 1, publicKey: keyOf(`p${index}`), username: `Player ${index}`, avatar: "avatar-01", parks: 5 + index, timeMs: 134_000 + index * 11_000 }));
+        const today = { day: "20261225", par: 4, pockets: 2, serverNow: CHRISTMAS, endsAt: CHRISTMAS + 43_200_000, run: null, me: null, top };
+        await visit(page, { size, language: "uk", ...wearing(season) });
+        await page.route((url) => Number(url.port) === serverPort && url.pathname === "/daily/pyramid", (route) => route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, json: today }));
+        await openFrom(page, ".pyrBranchWheel", ".pyramidLayer");
+        await expect(page.locator(".pyrList li")).toHaveCount(best);
+        // The right one goes when the list comes near it, as the tiles beside it do.
+        await expect(page.locator(`.decor[data-place="pyramidLobby"] > ${SEEN}`)).toHaveCount(best === 6 ? 2 : 1);
+        expect(await linesOver(page, "pyramidLobby", await linesIn(page, ".pyramidLayer"))).toEqual([]);
+      });
+
+    test(`${season} lies in the corner of the Domino Tree's window, and the window scrolls no further for it (${size.width}x${size.height})`, async ({ page }) => {
+      const scroll = await openTree(page, season, { size });
+      await expect(page.locator(`.decor[data-place="dailyTreeFoot"] > ${SEEN}`)).toHaveCount(1);
+      const heights = () => scroll.evaluate((element) => [element.scrollHeight, element.clientHeight] as const);
+      const withIt = await heights();
+      await scroll.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+      const [corner] = await cornersIn(page, "dailyTreeFoot") as [Box];
+      const window = (await scroll.boundingBox())!;
+      expect([corner.x - window.x, corner.y + corner.height - window.y - window.height].map(Math.round)).toEqual([0, 0]);
+      // Its place is there without a season too.
+      await page.evaluate(() => document.querySelector('.decor[data-place="dailyTreeFoot"]')!.remove());
+      expect(await heights()).toEqual(withIt);
+    });
+  }
+
+  // What a season leaves on the window takes some of a laptop's height, winter's snow 42 px. Ukrainian has the longest words there.
+  for (const size of [LAPTOP, SMALL, { width: 1440, height: 760 }])
+    test(`all of the daily window is seen in ${season}, down to its last line (${size.width}x${size.height})`, async ({ page }) => {
+      const scroll = await openTree(page, season, { size, language: "uk" });
+      for (const tab of ["#daily-tab-tree", "#daily-tab-wheel", "#daily-tab-tasks"]) {
+        await page.locator(tab).click();
+        await expect(page.locator(tab.endsWith("tasks") ? ".dailyCard" : ".dailyFoot").last()).toBeVisible();
+        expect(await scroll.evaluate((element) => element.scrollHeight - element.clientHeight), tab).toBe(0);
+      }
+    });
+
+  // What hangs from the top of a window ends behind its title: an icicle, a leaf.
+  for (const size of [OWNERS, LAPTOP, SMALL])
+    test(`the title of the daily window is read over what ${season} leaves on it (${size.width}x${size.height})`, async ({ page }) => {
+      await openTree(page, season, { size });
+      await expect(page.locator(".modalBackdrop")).toHaveCSS("opacity", "1");
+      const title = await readings(page, page.locator("#daily-title, #daily-title *"));
+      expect(title).toHaveLength(2);
+      for (const { words, contrast } of title) expect(contrast, words).toBeGreaterThanOrEqual(4.5);
+    });
+
+  // Its words lie on the scene itself: in winter on the cabin's roof, and the button that deletes it on the pine and its lantern.
+  for (const size of [LAPTOP, SMALL])
+    test(`the words of a room that waits are read over the scene of ${season} (${size.width}x${size.height})`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.addInitScript(() => localStorage.setItem("domino-poker-locale", "lv"));
+      await mockUpdate(page, { place: "mp-room", signedIn: true, language: "lv" });
+      await openAt(page, "mp-room");
+      await page.evaluate((id) => (document.documentElement.dataset.theme = id), season);
+      await page.waitForLoadState("networkidle");
+      const words = await readings(page, page.locator(".mpWaitingTop *, .mpWaitingActions .uiButton"));
+      expect(words.length).toBeGreaterThan(8);
+      expect(words.filter(({ contrast }) => contrast < 4.5)).toEqual([]);
+    });
+
+  // A phone has them in the corner where a season's table has most in it, such as winter's frosted pine.
+  test(`the pockets of the Daily Pyramid are seen over the table of ${season} on a phone`, async ({ page }) => {
+    await visit(page, { size: PHONE, ...wearing(season) });
+    const { deal, par } = dayDeal("season-look");
+    const day = { day: "20261225", par, pockets: 2, serverNow: CHRISTMAS, endsAt: CHRISTMAS + 43_200_000, deal: pyramidDealText(deal), run: { status: "open", startedAt: CHRISTMAS }, top: [], me: null };
+    await page.route((url) => Number(url.port) === serverPort && /^\/daily\/pyramid(?:\/open)?$/u.test(url.pathname), (route) => route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, json: day }));
+    await openFrom(page, ".lobbyPlate[data-pyramid-branch]", ".pyramidLayer");
+    await page.locator(".pyrPlay:enabled").click();
+    await dealOn(page);
+    const pocket = page.locator(".pyrPhone .pyrPocket").first();
+    const { x, y, width, height } = (await pocket.boundingBox())!;
+    // Inside its dashes nothing is as light as they are.
+    const inside = await sharp(await page.screenshot({ clip: { x: x + 5, y: y + 5, width: width - 10, height: height - 10 } })).greyscale().stats();
+    expect(inside.channels[0]!.max).toBeLessThan(90);
   });
 }
-
-// The snow on the window takes 42 px of a laptop's height. Ukrainian has the longest words there.
-for (const size of [LAPTOP, SMALL, { width: 1440, height: 760 }])
-  test(`all of the daily window is seen in winter, down to its last line (${size.width}x${size.height})`, async ({ page }) => {
-    const scroll = await openTree(page, { size, language: "uk" });
-    for (const tab of ["#daily-tab-tree", "#daily-tab-wheel", "#daily-tab-tasks"]) {
-      await page.locator(tab).click();
-      await expect(page.locator(tab.endsWith("tasks") ? ".dailyCard" : ".dailyFoot").last()).toBeVisible();
-      expect(await scroll.evaluate((element) => element.scrollHeight - element.clientHeight), tab).toBe(0);
-    }
-  });
-
-// An icicle of the snow on a window ends behind its title.
-for (const size of [OWNERS, LAPTOP, SMALL])
-  test(`the title of the daily window is read over the tips of the icicles (${size.width}x${size.height})`, async ({ page }) => {
-    await openTree(page, { size });
-    await expect(page.locator(".modalBackdrop")).toHaveCSS("opacity", "1");
-    const title = await readings(page, page.locator("#daily-title, #daily-title *"));
-    expect(title).toHaveLength(2);
-    for (const { words, contrast } of title) expect(contrast, words).toBeGreaterThanOrEqual(4.5);
-  });
-
-// Its words lie on the scene itself: on the cabin's roof, and the button that deletes it on the pine and its lantern.
-for (const size of [LAPTOP, SMALL])
-  test(`the words of a room that waits are read over winter's cabin and pine (${size.width}x${size.height})`, async ({ page }) => {
-    await page.setViewportSize(size);
-    await page.addInitScript(() => localStorage.setItem("domino-poker-locale", "lv"));
-    await mockUpdate(page, { place: "mp-room", signedIn: true, language: "lv" });
-    await openAt(page, "mp-room");
-    await page.evaluate(() => (document.documentElement.dataset.theme = "winter"));
-    await page.waitForLoadState("networkidle");
-    const words = await readings(page, page.locator(".mpWaitingTop *, .mpWaitingActions .uiButton"));
-    expect(words.length).toBeGreaterThan(8);
-    expect(words.filter(({ contrast }) => contrast < 4.5)).toEqual([]);
-  });
-
-// A phone has them in the corner where the table's frosted pine lies.
-test("the pockets of the Daily Pyramid are seen over winter's table on a phone", async ({ page }) => {
-  await visit(page, { size: PHONE, owned: SEASON_SETS.winter, worn: { theme: LOOK } });
-  const { deal, par } = dayDeal("season-look");
-  const day = { day: "20261225", par, pockets: 2, serverNow: CHRISTMAS, endsAt: CHRISTMAS + 43_200_000, deal: pyramidDealText(deal), run: { status: "open", startedAt: CHRISTMAS }, top: [], me: null };
-  await page.route((url) => Number(url.port) === serverPort && /^\/daily\/pyramid(?:\/open)?$/u.test(url.pathname), (route) => route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, json: day }));
-  await openFrom(page, ".lobbyPlate[data-pyramid-branch]", ".pyramidLayer");
-  await page.locator(".pyrPlay:enabled").click();
-  await dealOn(page);
-  const pocket = page.locator(".pyrPhone .pyrPocket").first();
-  const { x, y, width, height } = (await pocket.boundingBox())!;
-  // Inside its dashes nothing is as light as they are.
-  const inside = await sharp(await page.screenshot({ clip: { x: x + 5, y: y + 5, width: width - 10, height: height - 10 } })).greyscale().stats();
-  expect(inside.channels[0]!.max).toBeLessThan(90);
-});

@@ -204,9 +204,9 @@ test.describe("the multiplayer lobby", () => {
     await expect(page.locator(".decor")).toHaveCount(0);
   });
 
-  // It steps back behind the rooms that can be joined, and is read as well in winter as without it.
+  // It steps back behind the rooms that can be joined, and is read as well in a season as without it.
   for (const size of [FULL_SCREEN, LAPTOP, SMALL])
-    test(`what a room in play costs is read no worse in winter (${size.width}x${size.height})`, async ({ page }) => {
+    test(`what a room in play costs is read no worse in any season (${size.width}x${size.height})`, async ({ page }) => {
       await open(page, { size }, [4, 4]);
       const fees = page.locator(".mpRoomRow.isLocked .mpRoomFee");
       const worst = async (look: string): Promise<number> => {
@@ -217,7 +217,7 @@ test.describe("the multiplayer lobby", () => {
         return Math.min(...read.map(({ contrast }) => contrast));
       };
       const standard = await worst("");
-      expect(await worst("winter")).toBeGreaterThanOrEqual(standard);
+      for (const season of SEASON_LOOKS) expect(await worst(season), season).toBeGreaterThanOrEqual(standard);
     });
 });
 
