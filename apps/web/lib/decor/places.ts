@@ -251,7 +251,7 @@ export const PLACES = {
   table: {
     region: [1918, 905], from: BESIDE_TABLE,
     pieces: [
-      { kind: "glow", colour: "deep", x: 276, y: 155, width: 880, height: 600, opacity: 0.22, full: 0.22, anchor: [0.5, 0.5] },
+      { kind: "glow", colour: "deep", x: 296, y: 195, width: 840, height: 520, opacity: 0.22, full: 0.22, anchor: [0.5, 0.5] },
       { kind: "tiles", x: -6, y: 200, width: 205, height: 496, opacity: 0.4, full: 0.4, anchor: [0, 0.5] },
       { kind: "tiles", x: 1722, y: 300, width: 190, height: 460, opacity: 0.35, full: 0.35, flip: true, anchor: [1, 0.5] }
     ]
