@@ -1,5 +1,5 @@
 import { dayDeal } from "@domino-poker/core/pyramid";
-import { DAILY_TASKS, ownedWithRewards, pyramidDealText, SEASON_LOOKS, SEASON_SETS, type SeasonId } from "@domino-poker/shared";
+import { DAILY_TASKS, ownedWithRewards, pyramidDealText, type RoomSummary, SEASON_LOOKS, SEASON_SETS, type SeasonId } from "@domino-poker/shared";
 import { expect, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
 
@@ -9,7 +9,7 @@ import { keyOf } from "../../apps/web/test/publicKey";
 import { LAPTOP, type Line, linesIn, OWNERS, openFrom, PHONE, playServer, SMALL, type Size, wear } from "./decor-parts";
 import { serverPort } from "./ports";
 import { dealOn } from "./pyramid-run";
-import { readings } from "./readable";
+import { type Reading, readings } from "./readable";
 import { test } from "./strong-computer";
 import { mockUpdate, openAt } from "./update-mocks";
 
@@ -77,6 +77,9 @@ const linesOver = (page: Page, place: string, lines: readonly Line[]): Promise<r
     }));
     return over.flat().map(({ words }) => words);
   }, lines);
+
+/** What is not read well enough where it stands. */
+const isUnread = ({ contrast, easy }: Reading): boolean => contrast < (easy ? 3 : 4.5);
 
 /** The window of daily rewards in a season, on the tree, with nothing done yet today, and grown to its size: the part of it that scrolls. */
 async function openTree(page: Page, season: SeasonId, { size, language = "en" }: { readonly size: Size; readonly language?: string }): Promise<Locator> {
@@ -250,6 +253,31 @@ for (const season of SEASON_LOOKS) {
       expect(words.length).toBeGreaterThan(8);
       expect(words.filter(({ contrast }) => contrast < 4.5)).toEqual([]);
     });
+
+  // They have no ground of their own: autumn's table has chestnuts and leaves there.
+  for (const size of [OWNERS, LAPTOP])
+    test(`the numbers beside each face are read over the table of ${season} (${size.width}x${size.height})`, async ({ page }) => {
+      await visit(page, { size, language: "lv", ...wearing(season) });
+      await openFrom(page, ".lobbyShell button:text-is('Spēlēt')", ".bidDialog");
+      const words = await readings(page, page.locator(".playerStats .statsLine, .playerStats .statsLabel"));
+      expect(words.length).toBeGreaterThan(7);
+      expect(words.filter(isUnread)).toEqual([]);
+    });
+
+  // On a phone the scene is right behind them: autumn's lit lantern under the first room.
+  test(`the open rooms are read over the scene of ${season} on a phone`, async ({ page }) => {
+    const now = Date.now();
+    const rooms = Array.from({ length: 5 }, (_, nth): RoomSummary => ({ id: `r${nth}`, code: "ABC234", visibility: "public", isPrivate: false, status: "WAITING", seatsFilled: 1, seatsTotal: 4, hostDisplayId: `Player ${nth}`, createdAt: now, expiresAt: now + 3_000_000, numberOfRounds: 7, entryFee: 0 }));
+    await page.addInitScript(() => sessionStorage.setItem("domino-poker-screen", "mp-lobby"));
+    await playServer(page, { size: PHONE, language: "lv" }, (type) => (type === "HELLO" ? [{ type: "LOBBY_STATE", rooms, onlineCount: 3 }] : []));
+    await page.goto("/");
+    await expect(page.locator(".mplRow")).toHaveCount(5);
+    await page.evaluate((id) => (document.documentElement.dataset.theme = id), season);
+    await page.waitForLoadState("networkidle");
+    const words = await readings(page, page.locator(".mplActions button, .mplRow *"));
+    expect(words.length).toBeGreaterThan(20);
+    expect(words.filter(isUnread)).toEqual([]);
+  });
 
   // A phone has them in the corner where a season's table has most in it, such as winter's frosted pine.
   test(`the pockets of the Daily Pyramid are seen over the table of ${season} on a phone`, async ({ page }) => {

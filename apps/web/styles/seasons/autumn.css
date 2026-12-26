@@ -1,0 +1,125 @@
+/* The look of autumn: all that it changes on a screen, and the only place that says it. winter.css tells at its head what
+   a season's stylesheet has to say. */
+
+/* ---- The four screens: a lake at night, an alley with a lantern, a table of dark oak, an arch in an old wall. ---- */
+[data-theme="autumn"] .lobbyShell,
+[data-theme="autumn"] .mpLobby,
+[data-theme="autumn"] .gameShell.spRoomBg,
+[data-theme="autumn"] .gameShell.mpRoomBg {
+  --scrim: 0;
+  --primary: #ffb25c; --primary-rgb: 255 178 92;
+  --surface: #4a2a0f; --surface-rgb: 74 42 15;
+  --surface-floating: #5c3513; --surface-floating-rgb: 92 53 19;
+  --felt: #3a210c; --felt-rgb: 58 33 12;
+  --wheel-arc-top-rgb: 92 53 19; --wheel-arc-bottom-rgb: 58 33 12;
+  --tile-back: #5c3513; --tile-back-rgb: 92 53 19;
+  --coin: #d6ad47; --coin-rgb: 214 173 71;
+  --decor-deep: #8a4312;
+  /* By the light of a lantern: the heaps of leaves meet the ones on the ground of the four pictures. */
+  --corner-light: #a08a76;
+  /* The layers over the lobby, and the Weekly Cup's own words for its state. The accent is a warm orange, so prize gold
+     turns pale. */
+  --cup-live: #ff5d73; --cup-live-rgb: 255 93 115;
+  --cup-gold: #f3dc8f; --cup-gold-rgb: 243 220 143;
+  --cup-through: #ffb25c; --cup-through-rgb: 255 178 92;
+  --cup-out: #a8a096; --cup-out-rgb: 168 160 150;
+  --cup-line: #eeeae4; --cup-line-rgb: 238 234 228;
+  --cup-layer: #150d06; --cup-layer-rgb: 21 13 6;
+}
+
+[data-theme="autumn"] .lobbyShell {
+  --bg-lobby: url("/assets/seasons/autumn/lobby.avif?v=1");
+}
+
+[data-theme="autumn"] .mpLobby {
+  --bg-mp-lobby: url("/assets/seasons/autumn/mp-lobby.avif?v=1");
+}
+
+[data-theme="autumn"] .gameShell.spRoomBg {
+  --bg-sp-room: url("/assets/seasons/autumn/sp-room.avif?v=1");
+}
+
+[data-theme="autumn"] .gameShell.mpRoomBg {
+  --bg-mp-room: url("/assets/seasons/autumn/mp-room.avif?v=1");
+}
+
+@media (orientation: portrait) {
+  [data-theme="autumn"] .lobbyShell {
+    --bg-lobby: url("/assets/seasons/autumn/lobby-phone.avif?v=1");
+  }
+
+  [data-theme="autumn"] .mpLobby {
+    --bg-mp-lobby: url("/assets/seasons/autumn/mp-lobby-phone.avif?v=1");
+  }
+
+  [data-theme="autumn"] .gameShell.spRoomBg {
+    --bg-sp-room: url("/assets/seasons/autumn/sp-room-phone.avif?v=1");
+  }
+
+  [data-theme="autumn"] .gameShell.mpRoomBg {
+    --bg-mp-room: url("/assets/seasons/autumn/mp-room-phone.avif?v=1");
+  }
+}
+
+/* ---- The boxes in windows and at the tables: the score, the chat, a group of settings. As dark as the olive of the
+   standard look, for the words on them. ---- */
+[data-theme="autumn"] {
+  --overlay: #2b1e12; --overlay-rgb: 43 30 18;
+  --dialog-surface: #3d2b1b;
+}
+
+/* ---- On every window: leaves blown against its foot. ---- */
+[data-theme="autumn"],
+[data-theme="autumn"] .glass {
+  --frame-line: #d98b4a;
+  --window-line: rgb(255 255 255 / 0.15);
+  --cap-image: url("/assets/seasons/autumn/cap.avif?v=1");
+  --cap-slice: 0 660 308 20;
+  --cap-width: 0 calc(229px * var(--cap-scale)) calc(107px * var(--cap-scale)) calc(7px * var(--cap-scale));
+  --cap-top: 0px;
+  --cap-bottom: calc(58px * var(--cap-scale));
+  --cap-side: calc(45px * var(--cap-scale));
+  --cap-outset: 0 var(--cap-side) var(--cap-bottom) 0;
+}
+
+/* ---- Words and signs that lie on the scene itself. ---- */
+
+/* The button that deletes a room that waits lies on a barrel. */
+[data-theme="autumn"] .mpWaitingActions .uiButton[data-variant="danger"] {
+  background: color-mix(in srgb, var(--danger) 18%, var(--overlay));
+  color: var(--danger-text-coral);
+}
+
+/* A room in play steps back, but a column is lighter here than without a season: a little less far. */
+[data-theme="autumn"] .mpRoomRow.isLocked {
+  opacity: 0.72;
+}
+
+/* On a phone the first of the open rooms lies on the lit lantern. */
+[data-theme="autumn"] :is(.mplRow, .mplActions > button) {
+  background: rgb(var(--overlay-rgb) / 0.85);
+}
+
+/* At a table the numbers beside a face have a chestnut behind them. A long label cuts off a halo of its own letters. */
+[data-theme="autumn"] .playerStats {
+  filter: drop-shadow(0 0 2px rgb(var(--cup-layer-rgb))) drop-shadow(0 0 3px rgb(var(--cup-layer-rgb))) drop-shadow(0 0 5px rgb(var(--cup-layer-rgb)));
+}
+
+/* On a phone the head of the Daily Pyramid has leaves behind it. */
+[data-theme="autumn"] .pyrPhone :is(.pyrTitle, .pyrFigures, .pyrSum) {
+  text-shadow: 0 0 3px rgb(var(--cup-layer-rgb)), 0 0 5px rgb(var(--cup-layer-rgb)), 0 0 8px rgb(var(--cup-layer-rgb)), 0 0 8px rgb(var(--cup-layer-rgb));
+}
+
+/* Its pockets there lie on a maple leaf. */
+[data-theme="autumn"] .pyrPhone .pyrPocket:not([data-ready]) {
+  background: rgb(var(--overlay-rgb) / 0.85);
+}
+
+/* The table of an empty list of rooms has leaves under the ends of a long line. */
+[data-theme="autumn"] .classicRoomsBody:has(> .decor) .classicRoomsEmpty {
+  background: radial-gradient(400px 90px, rgb(var(--cup-layer-rgb) / 0.9) 30%, transparent);
+}
+
+[data-theme="autumn"] .classicRoomsBody:has(> .decor) .classicRoomsEmpty > :not(button) {
+  text-shadow: 0 0 3px rgb(var(--cup-layer-rgb)), 0 0 5px rgb(var(--cup-layer-rgb)), 0 0 8px rgb(var(--cup-layer-rgb));
+}

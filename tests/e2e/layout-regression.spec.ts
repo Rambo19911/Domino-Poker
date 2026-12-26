@@ -509,7 +509,7 @@ const CAPS = {
   winter: roomOf("winter"),
   spring: roomOf("spring"),
   summer: roomOf("summer"),
-  autumn: { slice: "0 660 308 20", width: [0, 229, 107, 7], top: 0, bottom: 58, side: 45, outset: "0 var(--cap-side) var(--cap-bottom) 0" }
+  autumn: roomOf("autumn")
 } as const satisfies Record<string, Room | Cap>;
 type Season = keyof typeof CAPS;
 const SEASONS = Object.keys(CAPS) as readonly Season[];
