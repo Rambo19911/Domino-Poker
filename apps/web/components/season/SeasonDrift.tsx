@@ -1,37 +1,27 @@
 import type { SeasonId } from "@domino-poker/shared";
-import type { CSSProperties, ReactNode } from "react";
-
-import { SeasonGlyph } from "../shop/SeasonGlyph";
+import type { CSSProperties } from "react";
 
 /** With more it is a storm, and hides what it falls behind. */
 const MOST = 24;
 
-/** Two pictures. Each holds one piece twice, side by side, in two lights. */
-type Pictures = readonly [string, string];
-
-/** The pictures of what falls, a line for each season. A season without them has plain shapes. */
-const PICTURES: Readonly<Partial<Record<SeasonId, Pictures>>> = {
-  winter: ["/assets/seasons/winter/drift-1.avif", "/assets/seasons/winter/drift-2.avif"],
-  spring: ["/assets/seasons/spring/drift-1.avif", "/assets/seasons/spring/drift-2.avif"]
-};
+/** What falls in each season is two pictures. Each holds one piece twice, side by side, in two lights. */
+const picture = (season: SeasonId, at: number): string => `url("/assets/seasons/${season}/drift-${(at % 2) + 1}.avif")`;
 
 /**
  * What falls in a season: snow, petals, seeds or leaves, over the whole of the place it is
  * put in and behind what stands there. The place needs `position: relative; isolation: isolate`.
  * Where nothing may move, the pieces hang where they are.
  */
-export function SeasonDrift({ season, amount, pictures = PICTURES[season] }: {
+export function SeasonDrift({ season, amount }: {
   readonly season: SeasonId;
   /** How many pieces; never more than 24. */
   readonly amount: number;
-  /** In place of the season's own. */
-  readonly pictures?: Pictures | undefined;
 }) {
   return (
-    <div className="seasonDrift" data-season={season} data-plain={pictures === undefined ? "" : undefined} aria-hidden="true">
+    <div className="seasonDrift" data-season={season} aria-hidden="true">
       {Array.from({ length: Math.min(amount, MOST) }, (_, at) => (
-        <span key={at} className="driftPiece" style={{ ...motion(at), ...(pictures === undefined ? plain(season, at) : pictured(at)) } as CSSProperties}>
-          {pictures === undefined ? shape(season) : <i className="driftPicture" style={{ backgroundImage: `url("${pictures[at % 2]}")` }} />}
+        <span key={at} className="driftPiece" style={{ ...motion(at), ...depth(at) } as CSSProperties}>
+          <i className="driftPicture" style={{ backgroundImage: picture(season, at) }} />
         </span>
       ))}
     </div>
@@ -61,7 +51,7 @@ const motion = (at: number) => ({
 });
 
 /** Every fourth piece falls near the eye. */
-function pictured(at: number) {
+function depth(at: number) {
   const near = at % 4 === 0;
   return {
     "--size": `${near ? between(at, 11, 40, 58) : between(at, 11, 15, 30)}px`,
@@ -69,28 +59,4 @@ function pictured(at: number) {
     "--falls": `${near ? between(at, 7, 13, 17) : between(at, 7, 19, 30)}s`,
     "--sway": `${near ? between(at, 37, 21, 69) : between(at, 37, 14, 46)}px`
   };
-}
-
-/** A plain shape is good only small. */
-function plain(season: SeasonId, at: number) {
-  const near = (at % 5) / 4;
-  return {
-    "--size": `${season === "autumn" ? 12 + near * 12 : 8 + near * 11}px`,
-    "--strength": 0.4 + near * 0.45,
-    "--falls": `${30 - near * 14}s`,
-    "--sway": `${between(at, 37, 14, 46)}px`
-  };
-}
-
-function shape(season: SeasonId): ReactNode {
-  if (season === "summer") return <i className="driftPoint" />;
-  return <i>{season === "spring" ? <Petal /> : <SeasonGlyph season={season} />}</i>;
-}
-
-function Petal() {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor">
-      <path d="M12 21C5 17 4 8 9 3l3 2.5L15 3c5 5 4 14-3 18Z" />
-    </svg>
-  );
 }

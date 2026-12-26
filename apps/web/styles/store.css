@@ -1678,13 +1678,13 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 }
 
 /* --- The seasons: a colour of its own for each, on its goods, in the club and in what falls. --- */
-:is(.club, .shopCardTag, .seasonDrift, .setHead, .setLink)[data-season="winter"],
+:is(.club, .shopCardTag, .setHead, .setLink)[data-season="winter"],
 .setHead[data-season="winter"] ~ .shopItemButtons { --season: #b4dcff; --season-rgb: 122 186 255; }
-:is(.club, .shopCardTag, .seasonDrift, .setHead, .setLink)[data-season="spring"],
+:is(.club, .shopCardTag, .setHead, .setLink)[data-season="spring"],
 .setHead[data-season="spring"] ~ .shopItemButtons { --season: #ffc9d6; --season-rgb: 126 226 160; }
-:is(.club, .shopCardTag, .seasonDrift, .setHead, .setLink)[data-season="summer"],
+:is(.club, .shopCardTag, .setHead, .setLink)[data-season="summer"],
 .setHead[data-season="summer"] ~ .shopItemButtons { --season: #ffd977; --season-rgb: 255 196 84; }
-:is(.club, .shopCardTag, .seasonDrift, .setHead, .setLink)[data-season="autumn"],
+:is(.club, .shopCardTag, .setHead, .setLink)[data-season="autumn"],
 .setHead[data-season="autumn"] ~ .shopItemButtons { --season: #ffbd72; --season-rgb: 240 146 58; }
 
 .seasonGlyph {
