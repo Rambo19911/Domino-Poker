@@ -6,6 +6,7 @@ import type { RegisterInput } from "../auth/authApi";
 import type { UseAuthUser } from "../auth/useAuthUser";
 import { defaultLocale, getAppStrings, isLocale, type AppStrings, type Locale } from "../i18n";
 import { readLocalStorage, writeLocalStorage } from "../safeStorage";
+import { firstLocale } from "./firstLocale";
 
 const localeStorageKey = "domino-poker-locale";
 
@@ -19,8 +20,8 @@ export interface ShellLocale {
 }
 
 /**
- * The app's language: English until the device's kept choice is read, then the
- * account's own when a session arrives. Sets `<html lang>`.
+ * The app's language: English as the server sends it, then the one the player is met in
+ * (`firstLocale`), then the account's own when a session arrives. Sets `<html lang>`.
  */
 export function useLocale(auth: Pick<UseAuthUser, "status" | "language" | "setLanguage" | "register">): ShellLocale {
   const [locale, setLocale] = useState<Locale>(defaultLocale);
@@ -38,10 +39,7 @@ export function useLocale(auth: Pick<UseAuthUser, "status" | "language" | "setLa
   }, [labels.localeCode]);
 
   useEffect(() => {
-    const storedLocale = readLocalStorage(localeStorageKey);
-    if (storedLocale && isLocale(storedLocale)) {
-      setLocale(storedLocale);
-    }
+    setLocale(firstLocale({ kept: readLocalStorage(localeStorageKey), page: document.referrer, origin: window.location.origin, languages: navigator.languages }));
   }, []);
 
   // Leaderboard fāze (F7): ielogota konta serverī saglabāto valodu pielieto UI

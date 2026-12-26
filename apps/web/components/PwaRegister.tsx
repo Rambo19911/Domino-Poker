@@ -26,14 +26,13 @@ const updateLabelFallback = "New version available — tap to update";
  * coverage visu valodu tabulu skaita par "izmantotu": tā ir viens augšlīmeņa objekta
  * piešķīrums, kas izpildās pilnībā.
  *
- * Valoda joprojām nāk no `localStorage`, nevis no servera prop: spēlē lietotājs valodu
- * maina izpildlaikā, tāpēc SSR laika vērtība būtu nepareiza.
+ * The language is found here, not given by the server: the player's choice, then the
+ * language of the public page the button is shown on.
  */
 async function loadUpdateLabel(): Promise<string> {
-  const { defaultLocale, getAppStrings, isLocale } = await import("../lib/i18n");
-  const stored = readLocalStorage(localeStorageKey);
-  const locale = stored && isLocale(stored) ? stored : defaultLocale;
-  return getAppStrings(locale).pwaUpdateReady;
+  const [{ getAppStrings }, { firstLocale }] = await Promise.all([import("../lib/i18n"), import("../lib/shell/firstLocale")]);
+  const { href, origin } = window.location;
+  return getAppStrings(firstLocale({ kept: readLocalStorage(localeStorageKey), page: href, origin, languages: navigator.languages })).pwaUpdateReady;
 }
 
 /**

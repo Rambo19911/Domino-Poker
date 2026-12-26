@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import type { PublicKey } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { PyramidResults } from "../lib/pyramid/usePyramidDay";
 
@@ -1252,6 +1252,17 @@ describe("the language", () => {
     expect(shown().dataset.locale).toBe("lv");
     expect(shown().dataset.langLabel).toBe("lv");
     expect(document.documentElement.lang).toBe("lv");
+  });
+
+  it("starts in the browser's language when none was picked, and keeps no choice for the player", async () => {
+    const languages = vi.spyOn(navigator, "languages", "get").mockReturnValue(["de-DE", "en"]);
+    onTestFinished(() => languages.mockRestore());
+    const view = await mount({ ...GUEST, status: "loading" });
+    expect(shown().dataset.locale).toBe("de");
+    expect(document.documentElement.lang).toBe("de");
+    expect(window.localStorage.getItem("domino-poker-locale")).toBeNull();
+    await view.become({ ...SIGNED_IN, language: "es" });
+    expect(shown().dataset.locale).toBe("es");
   });
 
   it("ignores a kept value that is no language", async () => {

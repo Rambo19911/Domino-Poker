@@ -100,7 +100,7 @@ but the bidding, scoring, and special-tile rules here are their own thing.
 - 🏆 **Profiles, leaderboard & stats.** Pick an avatar, earn a title, and track your lifetime
   record. A tap on any player's picture opens their card with up to seven trophies. A global leaderboard ranks the best players, and a personal statistics panel breaks
   down your bidding accuracy and finishing positions.
-- 🗣️ **Play in 21 languages.** The full UI is localized, and every chat, in the lobby and at
+- 🗣️ **Play in 21 languages.** A new player is met in the browser's language; the full UI is localized, and every chat, in the lobby and at
   the tables, can be **translated live** so players understand each other.
 - 📰 **What's new.** The scroll in the lobby's top bar lists the versions with their dates;
   open one to read what it brought, in your language. A dot on the scroll marks something unread, on every device of an account.
