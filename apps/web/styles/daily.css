@@ -446,7 +446,7 @@
 }
 
 .dailyBadgeClaimed {
-  color: var(--success);
+  color: color-mix(in srgb, var(--success) 55%, white);
   background: rgb(var(--success-rgb) / 0.16);
 }
 

@@ -331,9 +331,14 @@
     gap: 10px;
   }
 
+  /* A word longer than the row, as in Ukrainian, breaks before the buttons. */
   .mpLobbyTitle {
     flex: 1 1 auto;
     min-width: 0;
+    /* The three buttons, and the sign of the connection before them. */
+    max-width: calc(100% - 3 * (48px + var(--corner-gap)) - 24px);
+    overflow-wrap: anywhere;
+    hyphens: auto;
   }
 
   .mpWaitingActions {

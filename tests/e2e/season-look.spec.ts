@@ -143,6 +143,8 @@ test("with less motion winter stands still: its scene is there, and nothing fall
   await expect(page.locator("html")).toHaveAttribute("data-theme", "winter");
   await expect(page.locator('.decor[data-place="lobby"] > .decorCorner')).toHaveCount(2);
   await expect(page.locator(".atmosphere, .driftPiece")).toHaveCount(0);
+  // The scene is behind the small words at its foot, whether something falls or not.
+  await expect(page.locator(".lobbyAbout")).not.toHaveCSS("text-shadow", "none");
 });
 
 test("the switch in the settings wins over the look that is worn", async ({ page }) => {
@@ -272,8 +274,7 @@ for (const season of SEASON_LOOKS) {
     await playServer(page, { size: PHONE, language: "lv" }, (type) => (type === "HELLO" ? [{ type: "LOBBY_STATE", rooms, onlineCount: 3 }] : []));
     await page.goto("/");
     await expect(page.locator(".mplRow")).toHaveCount(5);
-    await page.evaluate((id) => (document.documentElement.dataset.theme = id), season);
-    await page.waitForLoadState("networkidle");
+    await wear(page, season);
     const words = await readings(page, page.locator(".mplActions button, .mplRow *"));
     expect(words.length).toBeGreaterThan(20);
     expect(words.filter(isUnread)).toEqual([]);

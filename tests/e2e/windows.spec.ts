@@ -256,7 +256,7 @@ const accountAnswers = (language: string): Record<string, unknown> => ({
   "/review/three": { ...exampleReview(), matchId: "three", names: [...people] },
   "/daily/tasks": {
     serverDay: "20261223", secondsUntilReset: 3_661, anyClaimable: true,
-    tasks: [["win10_medium", "medium", 10, 2_000], ["win20_hard", "hard", 20, 4_000], ["win30_epic", "epic", 30, 8_000], ["win50_epic", "epic", 50, 16_000]].map(([id, difficulty, requiredRounds, rewardCoins], nth) => ({ id, difficulty, requiredRounds, rewardCoins, order: nth + 1, progress: nth === 0 ? 1 : 0, claimed: false, unlocked: nth === 0, claimable: nth === 0 }))
+    tasks: [["win10_medium", "medium", 10, 2_000], ["win20_hard", "hard", 20, 4_000], ["win30_epic", "epic", 30, 8_000], ["win50_epic", "epic", 50, 16_000]].map(([id, difficulty, requiredRounds, rewardCoins], nth) => ({ id, difficulty, requiredRounds, rewardCoins, order: nth + 1, progress: nth < 2 ? 1 : 0, claimed: nth === 1, unlocked: nth < 2, claimable: nth === 0 }))
   },
   "/weekly/tasks": weeklyTasks({ boss30: { progress: 1, claimable: true } }),
   "/sp/boss-ticket": { open: null, points: 7 },
@@ -380,6 +380,7 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await tasks.locator(".treeWay > button").click();
     await look("tree-ask", tasks);
     await tasks.getByRole("tab").first().click();
+    await look("tasks", tasks);
     await look("tasks", tasks);
     await tasks.locator(".dailyInfoButton").first().click();
     await look("tasks-help", tasks.locator(".dailyTooltip").first());
@@ -869,7 +870,7 @@ test.describe("the daily rewards in a low window", () => {
       const answers = accountAnswers("en");
       const daily = answers["/daily/tasks"] as { tasks: { id: string }[] };
       // The reward waits on the last card, where the window has the least room under it.
-      daily.tasks = daily.tasks.map((task) => ({ ...task, unlocked: true, claimable: task.id === "win50_epic" }));
+      daily.tasks = daily.tasks.map((task) => ({ ...task, unlocked: true, claimed: false, claimable: task.id === "win50_epic" }));
       const paid = <T extends { id: string }>(tasks: readonly T[], id: string) => tasks.map((task) => (task.id === id ? { ...task, progress: 2, claimed: true, claimable: false } : task));
       const weekly = weeklyTasks({ sp_epic50_x2: { progress: 2, claimable: true } });
       await page.setViewportSize(size);

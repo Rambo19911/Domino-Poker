@@ -401,7 +401,6 @@
 .dailyBadge.bossAction {
   margin-block: 9px;
   padding-block: 4px;
-  color: color-mix(in srgb, var(--success) 55%, white);
   font-size: 14px;
   line-height: 18px;
 }

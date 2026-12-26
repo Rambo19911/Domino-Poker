@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 
+import { SEASON_LOOKS, type SeasonId } from "@domino-poker/shared";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { PUBLIC_PAGES } from "../../apps/web/lib/publicPages";
@@ -7,6 +8,7 @@ import { PUBLIC_ROUTES } from "../../apps/web/lib/site";
 import { CUP_RUN, mockCup, STATES } from "./cup-mocks";
 import { isOver, LAPTOP, linesIn, OWNERS, playServer, SMALL } from "./decor-parts";
 import { overlapsOf } from "./lobby-parts";
+import { mockUpdate, openAt } from "./update-mocks";
 
 type ViewportCase = {
   readonly name: string;
@@ -22,6 +24,20 @@ const layoutViewports: readonly ViewportCase[] = [
   { name: "tablet-landscape", width: 1024, height: 768, lobbyMode: "desktop" },
   { name: "compact-tablet", width: 900, height: 650, lobbyMode: "compact" }
 ];
+
+// "Multiplayer" is one word of 19 letters in Ukrainian.
+for (const language of ["uk", "it", "lt", "en"] as const)
+  test(`the title of a room that waits ends before the buttons beside it on a phone (${language})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript((locale) => localStorage.setItem("domino-poker-locale", locale), language);
+    await mockUpdate(page, { place: "mp-room", signedIn: true, language });
+    await openAt(page, "mp-room");
+    await expect(page.locator(".mpWaitingTop")).toBeVisible();
+    const buttons = (await page.locator(".mpLobbyHeaderActions").boundingBox())!;
+    const lines = await linesIn(page, ".mpLobbyTitle");
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.filter((line) => isOver(line, buttons)).map(({ words }) => words)).toEqual([]);
+  });
 
 test.describe("layout regression", () => {
   for (const viewport of layoutViewports) {
@@ -486,18 +502,12 @@ test("a dialog uses a phone's width: the new multiplayer room's, as the settings
 });
 
 // What a season leaves on a window (snow on its top, leaves at its foot) stands out over its edge, and the
-// window gives it that room. A season's own stylesheet says it; for one that has none yet it is put on by hand here.
+// window gives it that room. The season's own stylesheet says how much.
 interface Room {
   /** How far it stands out, at its full size. */
   readonly top: number;
   readonly bottom: number;
   readonly side: number;
-}
-interface Cap extends Room {
-  /** Of the picture, and as it is drawn: from the top, the right, the bottom, the left. */
-  readonly slice: string;
-  readonly width: readonly [number, number, number, number];
-  readonly outset: string;
 }
 /** What the season's stylesheet says of it. */
 function roomOf(season: string): Room {
@@ -505,27 +515,11 @@ function roomOf(season: string): Room {
   const px = (side: keyof Room): number => Number(new RegExp(`--cap-${side}:\\s*(?:calc\\()?(\\d+)px`, "u").exec(css)![1]);
   return { top: px("top"), bottom: px("bottom"), side: px("side") };
 }
-const CAPS = {
-  winter: roomOf("winter"),
-  spring: roomOf("spring"),
-  summer: roomOf("summer"),
-  autumn: roomOf("autumn")
-} as const satisfies Record<string, Room | Cap>;
-type Season = keyof typeof CAPS;
-const SEASONS = Object.keys(CAPS) as readonly Season[];
+const CAPS = Object.fromEntries(SEASON_LOOKS.map((season) => [season, roomOf(season)])) as Readonly<Record<SeasonId, Room>>;
 
 /** Once a window is open: the page sets the theme of its own accord as it starts. */
-async function wear(page: Page, season: Season | null): Promise<void> {
-  const byHand: Room | Cap | null = season && CAPS[season];
-  if (byHand !== null && "slice" in byHand) {
-    const { slice, width, top, bottom, side, outset } = byHand;
-    const sized = (px: number): string => `calc(${px}px * var(--cap-scale))`;
-    await page.addStyleTag({
-      content: `[data-theme="${season}"], [data-theme="${season}"] .glass { --cap-image: url("/assets/seasons/${season}/cap.avif"); --cap-slice: ${slice}; --cap-width: ${width.map(sized).join(" ")}; --cap-top: ${sized(top)}; --cap-bottom: ${sized(bottom)}; --cap-side: ${sized(side)}; --cap-outset: ${outset} }`
-    });
-  }
-  await page.evaluate((id) => (id === null ? delete document.documentElement.dataset.theme : (document.documentElement.dataset.theme = id)), season);
-}
+const wear = (page: Page, season: SeasonId | null): Promise<unknown> =>
+  page.evaluate((id) => (id === null ? delete document.documentElement.dataset.theme : (document.documentElement.dataset.theme = id)), season);
 
 /** A window of the lobby, open and at rest. */
 async function openFromLobby(page: Page, button: string, dialog: string): Promise<Locator> {
@@ -628,7 +622,7 @@ test("on a phone the Store fills the screen and the settings use its width, in a
 for (const [width, height] of [[1920, 910], [1366, 768], [1366, 600], [844, 390], [390, 844]] as const) {
   test(`what a season leaves on a window is whole on the screen, and behind no word, at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    for (const season of SEASONS) {
+    for (const season of SEASON_LOOKS) {
       await page.goto("/");
       await openFromLobby(page, ".lobbySettingsButton", ".settingsDialog");
       await wear(page, season);
@@ -655,7 +649,7 @@ test("a small question stays where it is in every season, and what that leaves o
     if (height === 768) await clickVisiblePlayButton(page, "desktop");
     const question = await openFromLobby(page, ".exitButton", ".exitDialog");
     const place = await question.boundingBox();
-    for (const season of SEASONS) {
+    for (const season of SEASON_LOOKS) {
       await wear(page, season);
       expect(await question.boundingBox(), `${season}, ${height}`).toEqual(place);
       const cap = await capOf(question);
@@ -671,7 +665,7 @@ test("a window that is too high for a season gives up room on the side of what t
   await page.setViewportSize({ width: 1366, height: 600 });
   await page.goto("/");
   const settings = await openFromLobby(page, ".lobbySettingsButton", ".settingsDialog");
-  for (const season of SEASONS) {
+  for (const season of SEASON_LOOKS) {
     await wear(page, season);
     const { y, height } = (await settings.boundingBox())!;
     const { top, bottom } = CAPS[season];

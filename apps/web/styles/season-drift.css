@@ -147,7 +147,9 @@
   left: calc(var(--right) * (100% - var(--side)) + (var(--x) * 2 - var(--right)) * (var(--side) - var(--edge)));
 }
 
-/* The small words at the foot of the lobby have no ground of their own: a halo keeps them apart from a flake that comes down behind them. */
+/* The small words at the foot of the lobby have no ground of their own: a halo keeps them apart from a flake that comes down behind
+   them, and from the scene of a season that is worn, also where nothing falls. */
+:is([data-theme="winter"], [data-theme="spring"], [data-theme="summer"], [data-theme="autumn"]) .lobbyAbout,
 .lobbyShell:has(> .atmosphere) .lobbyAbout {
   text-shadow:
     0 0 3px rgb(var(--shadow-rgb) / 0.95),
