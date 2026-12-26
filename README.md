@@ -85,7 +85,10 @@ but the bidding, scoring, and special-tile rules here are their own thing.
   settings shows them all the same.
 - 🍂 **Four seasons.** The store's Club tab sells the collection of the season, each with a back, a
   frame, an emblem and a banner. A collection is on sale for three months and returns every year;
-  what you bought is yours to wear all year.
+  what you bought is yours to wear all year. Own all four and you can wear the season itself: its
+  scenery behind every screen and table, its snow, petals, seeds or leaves in the air and on the
+  windows. Try it on before you buy. A little of it falls in the lobby for everybody while the
+  season lasts; a switch in the settings turns that off.
 - ⚡ **Slams and victories.** Big tiles can land with a slam of your choice, and the winner of a
   match gets a scene of their own before the results. One slam is more than looks: **Lightning**
   turns a random tile of an opponent face up, once per game. Table effects can be turned off.
@@ -296,6 +299,7 @@ economy** on top, kept fully **server-authoritative** so it can't be cheated:
   | | 4 sticker packs | 40,000 – 200,000 |
   | Advisor | the five levels of The Sage, bought in order | 400,000 – 3,500,000 |
   | Club | the 4 items of the season | 150,000 – 300,000 |
+  | | all 4 at once, a tenth off, for who has none of them | 855,000 |
 
 - **Gifts** for a player at an online table: 500 to 15,000 coins. The coins leave the game.
 
@@ -514,13 +518,13 @@ node scripts/release-notes.ts check # Every waiting release note is readable, an
 `npm run test` skips the tests that need PostgreSQL, and `npm run test:web` those of the Weekly
 Challenge, Classic Domino and All Fives. `npm run test:all` skips none: it starts a throwaway PostgreSQL,
 runs the browser tests on the site with all of them, and names every test that no run has executed.
-It takes about 20 minutes; the output of each step is in `.cache/test-all`.
+It takes about 50 minutes; the output of each step is in `.cache/test-all`.
 
 One of them alone, or all against a PostgreSQL of your own:
 
 ```bash
 CUP_E2E=1 npx playwright test tests/e2e/weekly-cup    # Weekly Challenge; the specs play the server's answers
-CLASSIC_E2E=1 npx playwright test tests/e2e/classic-   # Classic Domino; add E2E_DATABASE_URL for its rooms
+CLASSIC_E2E=1 npx playwright test tests/e2e/classic- decor.spec # Classic Domino; add E2E_DATABASE_URL for its rooms
 CLASSIC_E2E=1 FIVES_E2E=1 npx playwright test tests/e2e/fives- # All Fives; add E2E_DATABASE_URL for its rooms
 CUP_E2E=1 CLASSIC_E2E=1 FIVES_E2E=1 E2E_DATABASE_URL=postgres://user:password@localhost:5432/domino_e2e \
   npm run test:web                                    # the whole suite, with everything on
@@ -727,7 +731,7 @@ single-player rewards, paid multiplayer rooms with 70/30 pot split); an in-game 
 tile materials, engravings and backs, avatar frames, titles, nameplates, banners, emblems, slams,
 victory animations, sound packs, stickers, six animated themes and the advisor in five levels; daily and weekly tasks; in-game hints; Domino Slots; deep
 per-player statistics; the Boss Arena; player cards with trophies; reactions, stickers and gifts;
-seasonal collections; an analysis of every bid and tile of finished games; a 21-language UI; email-based password reset; an internal
+seasonal collections, each with a look of its own; an analysis of every bid and tile of finished games; a 21-language UI; email-based password reset; an internal
 admin/moderation portal; an installable PWA with a responsive desktop/mobile UI.
 
 **Weekly Challenge**: a weekly live knockout tournament with
@@ -810,4 +814,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: 5fb2353 -->
+<!-- readme-sync: bae6680 -->
