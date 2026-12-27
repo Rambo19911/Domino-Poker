@@ -513,6 +513,34 @@ describe("the match", () => {
   });
 });
 
+describe("the buttons in the corner of a room's table", () => {
+  const corner = () => within(document.querySelector<HTMLElement>(".safeControls")!).getAllByRole("button").map((one) => one.getAttribute("aria-label"));
+
+  it.each([
+    ["who sits at Classic Domino", "classic", 0, "Close room", "Classic Domino rules"],
+    ["who only watches it", "classic", null, "Back to rooms", "Classic Domino rules"],
+    ["who sits at All Fives", "fives", 0, "Close room", "All Fives rules"],
+    ["who only watches it", "fives", null, "Back to rooms", "All Fives rules"]
+  ] as const)("for one %s are the sound, the rules of the game and the way out, before the match and in it", (_, rules, you, exit, title) => {
+    const { emit } = mount(anna, rules);
+    // A watcher has asked for the room from its lobby.
+    if (you === null) {
+      emit(bothGamesListFrame([summary({ rules, seats: [human("Ben"), bot, free, free] })]));
+      click("Watch");
+    }
+    const room = { rules, target: 150, seats: [human("Ben"), bot, bot, bot] } as const;
+    emit(roomFrame(room, you));
+    expect(corner()).toEqual(["Sound settings", "Game rules", exit]);
+    emit(roomFrame({ ...room, state: "PLAYING" }, you));
+    emit(rules === "fives" ? fivesFrame(fivesTable(), you) : stateFrame(playingTable(), you));
+    expect(corner()).toEqual(["Sound settings", "Game rules", exit]);
+    click("Game rules");
+    const dialog = screen.getByRole("dialog", { name: title });
+    act(() => fireEvent.click(within(dialog).getByRole("button", { name: labels.close })));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
 describe("the players' windows", () => {
   const ben = { avatar: "avatar-02", publicKey: PUBLIC_KEY } as const;
   const profileButtons = () => screen.queryAllByRole("button", { name: /^Profile of / }).map((button) => button.getAttribute("aria-label"));

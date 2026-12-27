@@ -5,17 +5,22 @@
   pointer-events: auto;
 }
 
+/* A table's corner, counted from the edge: the way out, the rules, the sound (components/ui/TableControls.tsx). */
+.exitButton,
+.gameHelpButton,
 .soundMenu {
+  --before: 0;
   position: absolute;
   top: var(--corner-inset);
-  /* The second from the corner. */
-  right: calc(var(--corner-inset) + 48px + var(--corner-gap));
+  right: calc(var(--corner-inset) + var(--before) * (48px + var(--corner-gap)));
 }
 
-.exitButton {
-  position: absolute;
-  top: var(--corner-inset);
-  right: var(--corner-inset);
+.gameHelpButton {
+  --before: 1;
+}
+
+.soundMenu {
+  --before: 2;
 }
 
 .soundPanel {

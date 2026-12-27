@@ -154,6 +154,7 @@ export function ClassicRoomTable({
           label={tableLabel(rules, t, locale)}
           room="mp"
           decor={scene === null ? "waitingRoom" : "table"}
+          game={{ rules, audio, labels, locale }}
           exitLabel={exitWords(screen, room, t)}
           onExit={askToLeave}
           outside={
@@ -362,7 +363,7 @@ function ChatToggle({ at, open, t, onToggle }: { readonly at: TablePlaces; reado
       aria-expanded={open}
       onClick={onToggle}
     >
-      <ChatIcon dots />
+      <ChatIcon />
     </button>
   );
 }

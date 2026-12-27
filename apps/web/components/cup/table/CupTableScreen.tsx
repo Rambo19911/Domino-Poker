@@ -233,7 +233,7 @@ function ShownTable({
           data-unread={unread > 0 || undefined}
           onClick={() => showChat(!chatOpen)}
         >
-          <ChatIcon dots />
+          <ChatIcon />
           {/* Keyed by the count: each new line brings the badge in again. */}
           {unread > 0 ? (
             <i className="cupTableChatCount" key={unread} aria-hidden="true">

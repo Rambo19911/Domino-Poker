@@ -18,18 +18,41 @@
 }
 
 .reliefIcon::before,
-.reliefIcon::after {
+.reliefIcon::after,
+.chatIconDot {
   position: absolute;
   inset: 0;
   background: var(--sheet) var(--x) 0 / var(--cut) var(--body);
   background-blend-mode: hard-light;
   mask: var(--sheet) var(--x) 0 / var(--cut);
+}
+
+.reliefIcon::before,
+.reliefIcon::after {
   content: "";
 }
 
-.reliefIcon::after {
+.reliefIcon::after,
+.chatIconDot {
   background-color: var(--second);
   mask-position: var(--x) 100%;
+}
+
+/* The chat's three dots move one by one (components/ui/ChatIcon.tsx): each is all of the second colour, cut down to one of them. */
+.reliefIcon:has(> .chatIconDot)::after {
+  content: none;
+}
+
+.chatIconDot {
+  clip-path: inset(0 62% 0 0);
+}
+
+.chatIconDot:nth-child(2) {
+  clip-path: inset(0 44% 0 38%);
+}
+
+.chatIconDot:nth-child(3) {
+  clip-path: inset(0 0 0 56%);
 }
 
 .reliefIcon[data-icon="sound_off"] {
@@ -51,13 +74,12 @@
   }
 }
 
-/* Smaller beside a title, and at a table. */
+/* Smaller beside a title. */
 :is(.leaderboardDialog, .dailyWindow) h2 > .reliefIcon {
   --size: 28px;
 }
 
-:is(.exitDialog, .summaryDialog) h2 > .reliefIcon,
-.exitButton > .reliefIcon {
+:is(.exitDialog, .summaryDialog) h2 > .reliefIcon {
   --size: 24px;
 }
 
@@ -67,7 +89,11 @@
   margin: -1px;
 }
 
-/* A phone's table is drawn in a size of its own, and its buttons with it. */
-.mpmLeaveButton > .reliefIcon {
+/* A table is drawn in a size of its own, and the buttons on it with it: the small ones need more of their room. */
+:is(.mpmLeaveButton, .cupTableChatToggle) > .reliefIcon {
   --size: 56%;
+}
+
+:is(.reactionButton, .classicChatToggle) > .reliefIcon {
+  --size: 62%;
 }

@@ -115,7 +115,7 @@ describe("the cup table screen", () => {
     phone.portrait = true;
     draw(run(frame(seatFrame())));
     const button = screen.getByRole("button", { name: "Chat" });
-    expect(button.querySelector("svg")).not.toBeNull();
+    expect(button.querySelector('[data-icon="chat"]')).not.toBeNull();
     expect(button.textContent).toBe("");
     expect(button.hasAttribute("data-unread")).toBe(false);
   });

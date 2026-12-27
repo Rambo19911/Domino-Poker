@@ -35,13 +35,14 @@ import { ExitDialog, ExitIcon } from "../GameDialogs";
 import { EndWindow, VictoryFirst } from "../mp/EndWindow";
 import { LightningNews } from "../mp/LightningTiles";
 import { Atmosphere } from "../season/Atmosphere";
-import { IconButton } from "../ui/IconButton";
+import { ExitButton, TableControls } from "../ui/TableControls";
 import { Presence } from "../usePresence";
 import { WinnerGif } from "../WinnerGif";
 import { SlamEffect } from "../SlamEffect";
 import { ClassicHand, ClassicVerdict, HandBacks, TurnPill } from "./ClassicMySeat";
 import { ClassicLine } from "./ClassicLine";
 import { ClassicPanel } from "./ClassicPanel";
+import { ClassicRulesDialog } from "./ClassicRulesDialog";
 import { EndsSum } from "./EndsSum";
 import { FivesLine } from "./FivesLine";
 import { FivesPanel } from "./FivesPanel";
@@ -139,6 +140,7 @@ export function ClassicTable({
       label={rules === "fives" ? fivesTexts(locale)("tableLabel") : t("tableLabel")}
       room="sp"
       decor="table"
+      game={{ rules, audio, labels, locale }}
       exitLabel={labels.exit}
       onExit={askToLeave}
       outside={
@@ -181,12 +183,21 @@ export function ClassicTable({
   );
 }
 
+/** Whose rules the table's corner opens, and what they and the sound's button need. */
+interface CornerGame {
+  readonly rules: Rules;
+  readonly audio: AudioSettings;
+  readonly labels: AppStrings;
+  readonly locale: Locale;
+}
+
 /**
  * The page a Classic table stands on: the stage scaled to the window on a computer
- * with the exit in the corner, the phone table with its own leave button on a
+ * with the buttons in the corner, the phone table with its own leave button on a
  * phone. `room`: the single-player room's background, or the multiplayer one's.
- * `decor`: what lies beside the table, if anything does.
- * `outside`: what is drawn over the page, not scaled with the table (dialogs).
+ * `decor`: what lies beside the table, if anything does. `game`: without it the
+ * corner has the way out alone. `outside`: what is drawn over the page, not scaled
+ * with the table (dialogs).
  */
 export function TableShell({
   viewport,
@@ -194,6 +205,7 @@ export function TableShell({
   label,
   room,
   decor,
+  game,
   exitLabel,
   onExit,
   outside,
@@ -204,6 +216,7 @@ export function TableShell({
   readonly label: string;
   readonly room: "sp" | "mp";
   readonly decor?: "waitingRoom" | "table";
+  readonly game?: CornerGame;
   readonly exitLabel: string;
   readonly onExit: () => void;
   readonly outside?: ReactNode;
@@ -227,15 +240,39 @@ export function TableShell({
           <Stage width={viewport.width} height={viewport.height}>
             {children}
           </Stage>
-          <div className="safeControls">
-            <IconButton className="exitButton" label={exitLabel} onClick={onExit}>
-              <ExitIcon />
-            </IconButton>
-          </div>
+          {game === undefined ? (
+            <div className="safeControls">
+              <ExitButton label={exitLabel} onExit={onExit} />
+            </div>
+          ) : (
+            <Corner game={game} exitLabel={exitLabel} onExit={onExit} />
+          )}
         </>
       )}
       {outside}
     </main>
+  );
+}
+
+/** The corner of a game's table, and the rules it opens. They hold nothing up: the game goes on under them. */
+function Corner({ game: { rules, audio, labels, locale }, exitLabel, onExit }: { readonly game: CornerGame; readonly exitLabel: string; readonly onExit: () => void }) {
+  const [reading, setReading] = useState(false);
+  return (
+    <>
+      <TableControls
+        audio={audio}
+        labels={labels}
+        onRules={() => {
+          audio.play("uiClick");
+          setReading(true);
+        }}
+        exitLabel={exitLabel}
+        onExit={onExit}
+      />
+      <Presence open={reading}>
+        <ClassicRulesDialog rules={rules} audio={audio} labels={labels} locale={locale} onClose={() => setReading(false)} />
+      </Presence>
+    </>
   );
 }
 

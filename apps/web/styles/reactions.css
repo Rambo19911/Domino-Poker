@@ -217,13 +217,7 @@
   padding: 0;
   border: 0.025em solid rgb(var(--primary-rgb) / 0.55);
   border-radius: 50%;
-  color: var(--text-primary);
   cursor: pointer;
-}
-
-.reactionButton .iconSvg {
-  width: 56%;
-  height: 56%;
 }
 
 /* The finger's room is more than the circle. */

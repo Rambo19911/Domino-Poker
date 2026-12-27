@@ -745,6 +745,13 @@
   border-radius: calc(8px * var(--k));
 }
 
+/* A phone held sideways has the way out alone, as an upright one: more would lie over the score. */
+@media (max-height: 480px) {
+  .classicScreen :is(.soundMenu, .gameHelpButton) {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .classicLineTile,
   .classicHandTile,

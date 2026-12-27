@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
 import { tileKey } from "@domino-poker/core";
@@ -19,21 +18,18 @@ import { openTilesOf, type ShownLightning } from "../../lib/slam/useLanding";
 import { EmblemPicture } from "../../lib/store/EmblemPicture";
 import type { TableEmblem } from "../../lib/store/tableEmblem";
 import type { AudioSettings } from "../../lib/useAudioSettings";
-import { AudioControls, VolumeIcon, VolumeOffIcon } from "../AudioControls";
 import { CoinGif } from "../CoinGif";
 import { PatronBadge } from "../cup/PatronBadge";
 import { DominoTileView } from "../DominoTileView";
 import { FlockText } from "../FlockText";
-import { ExitIcon } from "../GameDialogs";
 import { BotMark } from "../cup/BotMark";
 import { PlayerAvatar, TABLE_AVATAR_SIZE } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
 import { GiftIcons } from "../reactions/GiftIcons";
 import { ReactionBubbles } from "../reactions/ReactionBubbles";
 import { ReactionButton } from "../reactions/ReactionButton";
-import { HelpIcon } from "../RulesDialog";
 import { SeatStats } from "../SeatStats";
-import { IconButton } from "../ui/IconButton";
+import { TableControls } from "../ui/TableControls";
 import { playerAt } from "../../lib/mp/tablePlayers";
 import { usePlayerOpener } from "../profile/PlayerWindows";
 import { formatTemplate, seatLabel } from "../../lib/mp/seatLabel";
@@ -204,20 +200,7 @@ export function MpDesktopTable({
         </div>
       </div>
 
-      <div className="safeControls">
-        <MpSoundMenu audio={audio} labels={t} />
-        <IconButton
-          className="gameHelpButton"
-          label={t.rules}
-          title={t.rules}
-          onClick={onShowRules}
-        >
-          <HelpIcon />
-        </IconButton>
-        <IconButton className="exitButton" label={t.exit} onClick={onShowExit}>
-          <ExitIcon />
-        </IconButton>
-      </div>
+      <TableControls audio={audio} labels={t} onRules={onShowRules} onExit={onShowExit} />
     </>
   );
 }
@@ -498,29 +481,6 @@ function MpInfoPanel({
         </>
       ) : null}
     </aside>
-  );
-}
-
-function MpSoundMenu({ audio, labels: t }: { readonly audio: AudioSettings; readonly labels: AppStrings }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="soundMenu">
-      <IconButton
-        className="soundButton"
-        label={audio.isMuted ? t.mutedSoundSettings : t.soundSettings}
-        onClick={() => {
-          audio.play("uiClick");
-          setOpen((value) => !value);
-        }}
-      >
-        {audio.isMuted ? <VolumeOffIcon /> : <VolumeIcon />}
-      </IconButton>
-      {open ? (
-        <div className="soundPanel glass">
-          <AudioControls audio={audio} labels={t} />
-        </div>
-      ) : null}
-    </div>
   );
 }
 

@@ -28,13 +28,11 @@ import { tableEmblem } from "../lib/store/tableEmblem";
 import { apiFetchOwned } from "../lib/store/storeApi";
 import { useSpReview } from "../lib/review/useSpReview";
 import type { SpGameResult } from "../lib/sp/spReward";
-import { AudioControls, VolumeIcon, VolumeOffIcon } from "./AudioControls";
 import { Decor } from "./decor/Decor";
 import { DominoTileView } from "./DominoTileView";
 import {
   BidDialog,
   ExitDialog,
-  ExitIcon,
   GameEndDialog,
   NumberDialog,
   RoundSummaryDialog
@@ -46,10 +44,10 @@ import { LightningNews } from "./mp/LightningTiles";
 import { PlayerSeat } from "./PlayerSeat";
 import { Atmosphere } from "./season/Atmosphere";
 import { Presence } from "./usePresence";
-import { HelpIcon, RulesDialog } from "./RulesDialog";
+import { RulesDialog } from "./RulesDialog";
 import { SlamEffect } from "./SlamEffect";
 import { SpMobileTable } from "./SpMobileTable";
-import { IconButton } from "./ui/IconButton";
+import { TableControls } from "./ui/TableControls";
 import type { AppStrings } from "../lib/i18n";
 import { frameTop } from "../lib/appFrame";
 import { useIsPhonePortrait } from "../lib/mobileStage";
@@ -666,30 +664,15 @@ export function DominoPokerGame({
       <SlamEffect moment={moment} play={play} live roundWindow onCue={onCue} />
 
       {!isPhonePortrait ? (
-      <div className="safeControls">
-        <SoundMenu audio={audio} labels={labels} />
-        <IconButton
-          className="gameHelpButton"
-          label={labels.rules}
-          title={labels.rules}
-          onClick={() => {
+        <TableControls
+          audio={audio}
+          labels={labels}
+          onRules={() => {
             audio.play("uiClick");
             setShowRulesDialog(true);
           }}
-        >
-          <HelpIcon />
-        </IconButton>
-        <IconButton
-          className="exitButton"
-          label={labels.exit}
-          onClick={() => {
-            audio.play("uiClick");
-            setShowExitDialog(true);
-          }}
-        >
-          <ExitIcon />
-        </IconButton>
-      </div>
+          onExit={openExitDialog}
+        />
       ) : null}
 
       <Presence open={gameState.phase === "bidding" && !!currentPlayer && !currentPlayer.isAI}>
@@ -871,35 +854,6 @@ function ParticleBurst() {
           } as React.CSSProperties}
         />
       ))}
-    </div>
-  );
-}
-
-function SoundMenu({
-  audio,
-  labels
-}: {
-  readonly audio: AudioSettings;
-  readonly labels: AppStrings;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="soundMenu">
-      <IconButton
-        className="soundButton"
-        label={audio.isMuted ? labels.mutedSoundSettings : labels.soundSettings}
-        onClick={() => {
-          audio.play("uiClick");
-          setOpen((value) => !value);
-        }}
-      >
-        {audio.isMuted ? <VolumeOffIcon /> : <VolumeIcon />}
-      </IconButton>
-      {open ? (
-        <div className="soundPanel glass">
-          <AudioControls audio={audio} labels={labels} />
-        </div>
-      ) : null}
     </div>
   );
 }

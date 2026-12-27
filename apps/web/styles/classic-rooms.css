@@ -752,12 +752,6 @@ button.classicLobbySeat:disabled {
   padding: 0;
   border: 1.5px solid rgb(var(--primary-rgb) / 0.55);
   border-radius: 12px;
-  color: var(--text-primary);
-}
-
-.classicChatToggle .iconSvg {
-  width: 62%;
-  height: 62%;
 }
 
 .tableChatReadOnly {

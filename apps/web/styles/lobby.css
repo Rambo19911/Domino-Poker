@@ -92,13 +92,6 @@
   pointer-events: auto;
 }
 
-.gameHelpButton {
-  position: absolute;
-  top: var(--corner-inset);
-  /* The third from the corner. */
-  right: calc(var(--corner-inset) + 2 * (48px + var(--corner-gap)));
-}
-
 .lobbyContent {
   position: relative;
   z-index: 1;

@@ -250,24 +250,12 @@
   height: 150px;
   padding: 0;
   border-radius: 50%;
-  color: var(--text-primary);
   transform: translate(-50%, -50%);
 }
 
 /* Keeps its accent edge over the glass, like the lobby's chat button. */
 .cupTableChatToggle.glass {
   border: 3px solid rgb(var(--primary-rgb) / 0.55);
-}
-
-.cupTableChatToggle .iconSvg {
-  width: 78px;
-  height: 78px;
-  stroke-width: 1.8;
-}
-
-.chatIconDot {
-  fill: currentColor;
-  stroke: none;
 }
 
 .cupTableChatToggle::after {
@@ -280,25 +268,19 @@
   pointer-events: none;
 }
 
-.cupTableChatToggle[data-unread] {
-  color: var(--primary);
-}
-
 .cupTableChatToggle[data-unread]::after {
   animation: chatCall 2400ms var(--ease-standard) infinite;
 }
 
 .cupTableChatToggle[data-unread] .chatIconDot {
   animation: chatDot 1400ms ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
 }
 
-.cupTableChatToggle[data-unread] .chatIconDot:nth-of-type(2) {
+.cupTableChatToggle[data-unread] .chatIconDot:nth-child(2) {
   animation-delay: 160ms;
 }
 
-.cupTableChatToggle[data-unread] .chatIconDot:nth-of-type(3) {
+.cupTableChatToggle[data-unread] .chatIconDot:nth-child(3) {
   animation-delay: 320ms;
 }
 
@@ -342,7 +324,7 @@
   }
 
   30% {
-    transform: translateY(-1.6px);
+    transform: translateY(-7%);
   }
 }
 

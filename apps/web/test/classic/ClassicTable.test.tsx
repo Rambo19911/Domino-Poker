@@ -12,7 +12,7 @@ import { markTutorialUsed } from "../../lib/classic/tutorial/firstMatch";
 import { getAppStrings } from "../../lib/i18n";
 import { setUniformTiles } from "../../lib/uniformTiles";
 import type { AudioSettings } from "../../lib/useAudioSettings";
-import { blocking, goingOut, humanToPlay, midRound, placed, tile } from "./fixtures";
+import { blocking, fivesToPlay, goingOut, humanToPlay, midRound, placed, tile } from "./fixtures";
 
 /**
  * The Classic table as the player uses it: tapping tiles, choosing an end, reading a
@@ -376,6 +376,26 @@ describe("ClassicTable: the match's end and leaving", () => {
   });
 });
 
+describe("ClassicTable: the buttons in the corner", () => {
+  /** A computer's three, as they stand. */
+  const corner = () => within(document.querySelector<HTMLElement>(".safeControls")!).getAllByRole("button").map((one) => one.getAttribute("aria-label"));
+
+  it.each([
+    ["Classic Domino", humanToPlay(), "Classic Domino rules", "All Fives rules"],
+    ["All Fives", fivesToPlay(), "All Fives rules", "Classic Domino rules"]
+  ] as const)("are sound, rules and exit at %s, whose own rules open over the table", (_, match, title, other) => {
+    // Less motion: a dialog goes at once.
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce"), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    render(<Table initial={match as SpMatch} />);
+    expect(corner()).toEqual(["Sound settings", "Game rules", "Exit"]);
+    click("Game rules");
+    const rules = screen.getByRole("dialog", { name: title });
+    expect(screen.queryByRole("dialog", { name: other })).toBeNull();
+    fireEvent.click(within(rules).getByRole("button", { name: labels.close }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
 describe("ClassicTable: an upright phone", () => {
   it("draws the phone table: the round's number, the leave button and the tiles counted", () => {
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -387,6 +407,8 @@ describe("ClassicTable: an upright phone", () => {
     expect(document.querySelector(".classicPhone")!.getAttribute("style")).toContain("--k: 1");
     expect(within(seat(2)).getByText("2", { selector: ".classicCount" })).toBeTruthy();
     expect(seat(2).querySelectorAll(".classicBack")).toHaveLength(2);
+    // Of a computer's three buttons it has the way out alone.
+    expect(["Sound settings", "Game rules", "Exit"].map((name) => screen.queryAllByRole("button", { name }).length)).toEqual([0, 0, 1]);
     act(() => {
       click("Exit");
     });

@@ -179,6 +179,14 @@ describe("ClassicScreen: the match in time", () => {
     expect(lineCount()).toBe(2);
   });
 
+  it("goes on while the rules are read: a bot plays under them", async () => {
+    open(botFirst, { target: 50 });
+    click("Game rules");
+    await wait(BOT_PAUSE_MS);
+    expect(screen.getByRole("dialog", { name: "Classic Domino rules" })).toBeTruthy();
+    expect(lineCount()).toBe(2);
+  });
+
   it("shows each seat's 'Pass' for its pause, one after another, then goes on", async () => {
     // Seed "pass-at-start-1": the seats after the 6-6's holder have no 6.
     const start = startSpMatch({ level: "normal", target: 100, seed: "pass-at-start-1" });

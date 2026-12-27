@@ -3,6 +3,7 @@
 import type { ButtonPlace } from "../../lib/reactions/buttonPlaces";
 import { Countdown } from "../Countdown";
 import { FlockText } from "../FlockText";
+import { ReliefIcon } from "../ui/ReliefIcon";
 import { useFeed, useReactions } from "./TableReactions";
 import { secondsOf } from "./waiting";
 
@@ -31,7 +32,7 @@ function Button({ reactions, place }: { readonly reactions: NonNullable<ReturnTy
       onClick={() => setOpen(!isOpen)}
     >
       {waitUntil === null ? (
-        <ReactionsIcon />
+        <ReliefIcon name="reactions" />
       ) : (
         <Countdown until={waitUntil} now={Date.now}>
           {(left) => (
@@ -43,19 +44,5 @@ function Button({ reactions, place }: { readonly reactions: NonNullable<ReturnTy
         </Countdown>
       )}
     </button>
-  );
-}
-
-/** A face that laughs, with a spark: the chat's emoji button is a plain one. */
-function ReactionsIcon() {
-  return (
-    <svg className="iconSvg" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M19.4 10.5a8.5 8.5 0 1 1-5.9-5.9" />
-      <path d="M8 10.2h.01" />
-      <path d="M14 10.2h.01" />
-      <path d="M7 14a4.4 4.4 0 0 0 8 0Z" />
-      <path d="M19 2.5v5" />
-      <path d="M16.5 5h5" />
-    </svg>
   );
 }
