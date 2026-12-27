@@ -1337,6 +1337,19 @@ function lastSeenSchema(t: DialectTypes, dialect: SchemaDialect): string {
 `;
 }
 
+/** 0039: the last change of each switch of a part of the game (`SwitchStore.ts`). No row: the part is on. Only adds. */
+function siteSwitchesSchema(t: DialectTypes): string {
+  return `
+  CREATE TABLE IF NOT EXISTS site_switches (
+    key        TEXT PRIMARY KEY,
+    is_on      INTEGER NOT NULL CHECK (is_on IN (0, 1)),
+    reason     TEXT NOT NULL,
+    changed_by TEXT NOT NULL,
+    changed_at ${t.bigint} NOT NULL
+  );
+`;
+}
+
 /**
  * 0040: friends and blocks (`FriendStore.ts`). A pair of accounts has one row, whoever asked, in the
  * order `pairOf` puts them: no CHECK of it, for each database compares text in its own way. A block is
@@ -1484,6 +1497,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0036_avatar_sizes", up: avatarSizesSchema(t, dialect) },
     { id: "0037_visit_counts", up: visitCountsSchema(t) },
     { id: "0038_last_seen", up: lastSeenSchema(t, dialect) },
+    { id: "0039_site_switches", up: siteSwitchesSchema(t) },
     { id: "0040_friends", up: friendsSchema(t) },
     { id: "0041_invites", up: invitesSchema(t) }
   ];

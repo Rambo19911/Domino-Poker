@@ -26,6 +26,7 @@ import type { SlotStore } from "../../src/storage/SlotStore.js";
 import { isSoloGameStore, type NewSoloGame, type SoloGameStore } from "../../src/storage/SoloGameStore.js";
 import type { SpTokenRecord, SpTokenStore } from "../../src/storage/SpTokenStore.js";
 import type { MatchStartedRecord, StoragePort } from "../../src/storage/StoragePort.js";
+import { SwitchStore, type SwitchChange } from "../../src/storage/SwitchStore.js";
 import { isWheelStore, type DrawnWheelSpin, type WheelStore } from "../../src/storage/WheelStore.js";
 
 /**
@@ -2671,6 +2672,57 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await storage.hardDeleteUser("user-1");
         await storage.seen("user-1", 5000);
         expect(await lastSeen()).toEqual([null]);
+      });
+    });
+
+    describe("switches of the parts of the game", () => {
+      const off: SwitchChange = { key: "social", on: false, reason: "Too many connections", changedBy: "admin", changedAt: 1_800_000_000_000 };
+      const on: SwitchChange = { ...off, on: true, reason: "All is well again", changedBy: "somebody else", changedAt: 1_800_000_060_000 };
+      let switches: SwitchStore;
+
+      beforeEach(() => {
+        switches = new SwitchStore(storage);
+      });
+
+      it("keeps the last change of each, and every change in the audit log", async () => {
+        expect(await switches.list()).toEqual([]);
+        await switches.set(off, "10.0.0.1");
+        expect(await switches.list()).toEqual([off]);
+        await switches.set({ ...off, key: "inviteBonus" }, undefined);
+        await switches.set(on, "10.0.0.1");
+
+        const byKey = Object.fromEntries((await switches.list()).map((change) => [change.key, change]));
+        expect(byKey).toEqual({ social: on, inviteBonus: { ...off, key: "inviteBonus" } });
+        const entries = await storage.listAdminAudit(10, 0);
+        expect(entries).toHaveLength(3);
+        expect(entries[0]).toMatchObject({
+          action: "switch.on",
+          targetType: "switch",
+          targetId: "social",
+          summary: "Switched social on: All is well again",
+          diff: { on: true, reason: "All is well again" },
+          ip: "10.0.0.1",
+          createdAt: 1_800_000_060_000
+        });
+        expect(entries.slice(1).map(({ action, targetId, ip }) => [action, targetId, ip]).sort()).toEqual([
+          ["switch.off", "inviteBonus", undefined],
+          ["switch.off", "social", "10.0.0.1"]
+        ]);
+      });
+
+      it.each(["admin_audit_log", "site_switches"])("writes the change and its entry together, or neither: without %s", async (table) => {
+        await query(`ALTER TABLE ${table} RENAME TO away`);
+        await expect(switches.set(off, "10.0.0.1")).rejects.toThrow();
+        await query(`ALTER TABLE away RENAME TO ${table}`);
+
+        expect([await switches.list(), await storage.listAdminAudit(10, 0)]).toEqual([[], []]);
+      });
+
+      it("leaves out what a later release has switched, and keeps it", async () => {
+        await query("INSERT INTO site_switches (key, is_on, reason, changed_by, changed_at) VALUES ('toString', 0, 'Of a later release', 'admin', 1)");
+        await switches.set(off, undefined);
+        expect(await switches.list()).toEqual([off]);
+        expect(await query("SELECT key FROM site_switches ORDER BY changed_at")).toEqual([{ key: "toString" }, { key: "social" }]);
       });
     });
 

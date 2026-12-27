@@ -41,6 +41,7 @@ const EXPECTED_IDS = [
   "0036_avatar_sizes",
   "0037_visit_counts",
   "0038_last_seen",
+  "0039_site_switches",
   "0040_friends",
   "0041_invites"
 ];
@@ -90,6 +91,7 @@ const SHARED_TABLES = [
   "wheel_spins",
   "fives_user_stats",
   "visit_counts",
+  "site_switches",
   "friendships",
   "user_blocks",
   "invite_codes",

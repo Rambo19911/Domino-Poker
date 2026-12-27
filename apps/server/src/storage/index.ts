@@ -1,6 +1,5 @@
 import { PostgresStorage, type PgPoolOptions } from "./PostgresStorage.js";
 import { SqliteStorage } from "./SqliteStorage.js";
-import type { StoragePort } from "./StoragePort.js";
 
 export type {
   MatchEventRecord,
@@ -20,6 +19,8 @@ export { FriendStore } from "./FriendStore.js";
 export type { AskAnswer, FriendDeed, FriendList, FriendNews, FriendPerson, ReplyAnswer } from "./FriendStore.js";
 export { ReferralStore } from "./ReferralStore.js";
 export type { AccountReferrals, Claim, InviteBonus, Referral } from "./ReferralStore.js";
+export { SwitchStore } from "./SwitchStore.js";
+export type { SwitchChange } from "./SwitchStore.js";
 export { isFinishedGamesStore } from "./finishedGames.js";
 export type { FinishedGamesStore } from "./finishedGames.js";
 export { isCoinStore } from "./CoinStore.js";
@@ -61,18 +62,18 @@ export type {
 } from "../sessions/DurableSessionStore.js";
 
 /**
- * Atver persistences slāni no atrisinātā `databaseUrl` (sk. `config.ts`).
- * Atgriež `StoragePort`, lai izsaukuma vietas nezinātu par konkrēto adapteri —
+ * Atver persistences slāni no atrisinātā `databaseUrl` (sk. `config.ts`):
  * SQLite ceļi paliek lokāli, bet PostgreSQL URL izmanto kopīgas DB adapteri.
+ * The caller names what it needs of the two (`StoragePort`, `ScriptRunner`), and need not know which one it got.
  */
-export function openSqliteStorage(databaseUrl: string): StoragePort {
+export function openSqliteStorage(databaseUrl: string): SqliteStorage {
   return new SqliteStorage({ filename: databaseUrl });
 }
 
 export async function openStorage(
   databaseUrl: string,
   pgPoolOptions: PgPoolOptions = {}
-): Promise<StoragePort> {
+): Promise<PostgresStorage | SqliteStorage> {
   if (isPostgresDatabaseUrl(databaseUrl)) {
     return PostgresStorage.open(databaseUrl, pgPoolOptions);
   }

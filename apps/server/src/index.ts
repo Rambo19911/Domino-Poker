@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { availableParallelism, loadavg } from "node:os";
 
 import { isSeasonOpen } from "@domino-poker/shared";
 
@@ -86,11 +87,14 @@ import { TreeService } from "./daily/TreeService.js";
 import { WeeklyTaskService } from "./weekly/WeeklyTaskService.js";
 import { PlayerStatsService } from "./stats/PlayerStatsService.js";
 import { PostgresStorage } from "./storage/PostgresStorage.js";
-import { openStorage } from "./storage/index.js";
+import { openStorage, SwitchStore, type StoragePort } from "./storage/index.js";
+import type { ScriptRunner } from "./storage/script.js";
 import { SystemTurnTimerScheduler } from "./timers/SystemTurnTimerScheduler.js";
 import { lightningOwners } from "./store/lightning.js";
 import { LoadoutService } from "./store/LoadoutService.js";
 import { StoreService } from "./store/StoreService.js";
+import { createSwitchesHandler } from "./switches/switchRoutes.js";
+import { SwitchService } from "./switches/SwitchService.js";
 import { runningVersion } from "./update/runningVersion.js";
 import { stopServer } from "./update/shutdown.js";
 import { UpdateFiles } from "./update/UpdateFiles.js";
@@ -105,8 +109,11 @@ const clock: () => number = () => Date.now();
 
 // Fāze 10/12.3: persistence aiz StoragePort (SQLite lokāli, PostgreSQL pēc URL).
 // Koordinators ir fire-and-forget — DB kļūda nedrīkst aizkavēt vai salauzt spēles plūsmu.
-const storage = await openStorage(config.databaseUrl, config.pg);
+const storage: StoragePort & ScriptRunner = await openStorage(config.databaseUrl, config.pg);
 const persistence = new MatchPersistence({ storage, clock });
+// Which parts of the game the admin has switched off. Known before anything is served.
+const switches = new SwitchService({ store: new SwitchStore(storage), clock, log: (line) => console.error(line) });
+await switches.start();
 // Globālā Leaderboard serviss (kešots rangu momentuzņēmums; lēmums B). Pieejams
 // tikai ar auth-spējīgu glabātuvi (abas to ir). Konstruēts PIRMS OutcomeRecorder,
 // lai game-over → `notifyStatsChanged` (F4) varētu uz to atsaukties. Kešu atsvaidzina
@@ -517,9 +524,13 @@ gatewayHolder.current = gateway;
 const social = new SocialGateway({
   clock,
   ...(authService ? { resolveAuth: (token: string) => authService.resolvePublic(token) } : {}),
-  ...(isUserBannedBool ? { isUserBanned: isUserBannedBool } : {})
+  ...(isUserBannedBool ? { isUserBanned: isUserBannedBool } : {}),
+  isSwitchedOn: () => switches.isOn("social")
 });
 gatewayHolder.social = social;
+switches.onChange((off) => {
+  if (off.includes("social")) social.switchOff();
+});
 await eventBus?.start((message) => {
   if (message.kind === "broadcast") {
     gateway.deliverRemoteBroadcast(message.event);
@@ -712,6 +723,11 @@ const server = createHealthHttpServer({
             leaderboardConfig: { minGames: config.leaderboardMinGames, size: config.leaderboardSize },
             ...(cupModule ? { cup: cupModule.admin } : {}),
             updates: { service: updates, history: async () => releaseNotes?.history() ?? [] },
+            switches: {
+              service: switches,
+              // No review is made on the server yet, so none waits.
+              busy: () => ({ connections: social.connections(), queue: 0, load: loadavg()[0]! / availableParallelism() })
+            },
             webOrigins: config.admin.webOrigins,
             clock,
             dev: config.nodeEnv !== "production",
@@ -886,6 +902,13 @@ const server = createHealthHttpServer({
       : []),
     createUpdateStatusHandler({
       status: () => updates.status(),
+      webOrigins: config.webOrigins,
+      clock,
+      dev: config.nodeEnv !== "production",
+      trustProxy: config.trustProxy
+    }),
+    createSwitchesHandler({
+      off: () => switches.off(),
       webOrigins: config.webOrigins,
       clock,
       dev: config.nodeEnv !== "production",
@@ -1087,6 +1110,7 @@ async function shutdown(signal: string): Promise<void> {
     closeHttp: () => httpClosed,
     closeStores: async () => {
       await eventBus?.close().catch((error: unknown) => console.error("[fanout] close failed:", error));
+      await switches.stop();
       await storage.close();
     },
     log: (line) => console.log(line)

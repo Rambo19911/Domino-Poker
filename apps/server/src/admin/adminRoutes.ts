@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { isIP } from "node:net";
 
+import { SWITCH_KEYS } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { emailField, usernameField } from "../auth/authFields.js";
@@ -12,6 +13,7 @@ import { readJsonBody } from "../http/readJsonBody.js";
 import { RateLimiter } from "../http/rateLimiter.js";
 import type { LeaderboardService } from "../leaderboard/LeaderboardService.js";
 import type { ReleaseHistoryEntry } from "../releaseNotes/ReleaseNotes.js";
+import type { SwitchService } from "../switches/SwitchService.js";
 import { adminUpdateSchema, type UpdateAdminView } from "../update/updateAdminView.js";
 import type { UpdateService } from "../update/UpdateService.js";
 import type { AdminAnalyticsService, CoinFlowDays } from "./AdminAnalyticsService.js";
@@ -143,6 +145,8 @@ export interface AdminRoutesOptions {
   /** The Weekly Cup's admin view and actions; `undefined` while the cup is off (`CUP_MODE=off`). */
   readonly cup?: Pick<CupAdmin, "overview" | "resume" | "cancel" | "donationsGoingBack" | "retrySettlement"> | undefined;
   readonly updates: AdminUpdates;
+  /** Without them the path is not there. */
+  readonly switches?: AdminSwitches | undefined;
   readonly webOrigins: readonly string[];
   readonly clock: () => number;
   readonly dev: boolean;
@@ -154,6 +158,19 @@ export interface AdminUpdates {
   readonly service: Pick<UpdateService, "view" | UpdateAction>;
   /** Every release with its internal notes. */
   readonly history: () => Promise<readonly ReleaseHistoryEntry[]>;
+}
+
+/** The switches of the parts of the game, and what may be a reason to use one. */
+export interface AdminSwitches {
+  readonly service: Pick<SwitchService, "view" | "set">;
+  readonly busy: () => {
+    /** Pages on the social line. */
+    readonly connections: number;
+    /** Reviews that wait for the server to make them. */
+    readonly queue: number;
+    /** Of the processor, over the last minute: 1 is as much as it can do. Always 0 on Windows, which does not count it. */
+    readonly load: number;
+  };
 }
 
 /** Spēlētāju saraksta/login lapas drošie izmēri. */
@@ -289,6 +306,16 @@ export function createAdminHandler(options: AdminRoutesOptions): AdminHandler {
       if (updateMatch && request.method === "POST") {
         await handleUpdateAction(request, response, options, updateMatch[1] as UpdateAction);
         return true;
+      }
+      if (path === "/admin/switches" && options.switches !== undefined) {
+        if (request.method === "GET") {
+          await handleSwitchesView(request, response, options, options.switches);
+          return true;
+        }
+        if (request.method === "POST") {
+          await handleSwitchChange(request, response, options, options.switches);
+          return true;
+        }
       }
       const playerMatch =
         /^\/admin\/players\/([^/]+)(?:\/(logins|stats|coins|reset-password|send-reset-email|ban|export))?$/u.exec(
@@ -1132,6 +1159,36 @@ async function handleUpdateAction(request: IncomingMessage, response: ServerResp
     ip: session.ip
   });
   await writeUpdate(response, options.updates);
+}
+
+const switchChangeSchema = z.strictObject({ key: z.enum(SWITCH_KEYS), on: z.boolean(), reason: z.string().trim().min(3).max(300) });
+
+/** GET /admin/switches: every switch, and how busy the server is. */
+async function handleSwitchesView(request: IncomingMessage, response: ServerResponse, options: AdminRoutesOptions, switches: AdminSwitches): Promise<void> {
+  if (await requireAdmin(request, response, options, { requireCsrf: false })) {
+    writeSwitches(response, switches);
+  }
+}
+
+function writeSwitches(response: ServerResponse, { service, busy }: AdminSwitches): void {
+  writeJson(response, 200, { switches: service.view(), ...busy() });
+}
+
+/** POST /admin/switches: turns one of them, on or off, and answers with the page's new state. */
+async function handleSwitchChange(request: IncomingMessage, response: ServerResponse, options: AdminRoutesOptions, switches: AdminSwitches): Promise<void> {
+  const session = await requireAdmin(request, response, options, { requireCsrf: true });
+  if (!session) {
+    return;
+  }
+  const body = await readJsonBody(request, MAX_ADMIN_BODY_BYTES);
+  const change = body.ok ? switchChangeSchema.safeParse(body.value).data : undefined;
+  if (change === undefined) {
+    writeJson(response, body.ok ? 400 : body.status, { error: "invalid_input" });
+    return;
+  }
+  // It writes the audit entry itself, in one step with the change.
+  await switches.service.set(change.key, change.on, change.reason, { ip: session.ip });
+  writeSwitches(response, switches);
 }
 
 type CupAction = "resume" | "cancel" | "retry-settlement";
