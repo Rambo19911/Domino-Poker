@@ -244,7 +244,8 @@ for (const [place, language] of [[3, "en"], [1, "en"], ...(shots === undefined ?
     for (const size of SIZES) {
       await page.setViewportSize(size);
       await arena(page).locator(".bossBody").evaluate((body) => body.scrollTo(0, 0));
-      expect(await outOfPlace(page), `${size.width}`).toEqual([]);
+      // The decor learns of the new size a moment after the window has it, and later on a busy computer.
+      await expect.poll(() => outOfPlace(page), `${size.width}`).toEqual([]);
       await arena(page).locator(".bossBody").evaluate((body) => body.scrollTo(0, body.scrollHeight));
       await shoot(page, `arena-after-${place}`, size, language);
     }

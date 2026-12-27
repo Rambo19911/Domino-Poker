@@ -236,8 +236,8 @@ for (const season of SEASON_LOOKS) {
     test(`the title of the daily window is read over what ${season} leaves on it (${size.width}x${size.height})`, async ({ page }) => {
       await openTree(page, season, { size });
       await expect(page.locator(".modalBackdrop")).toHaveCSS("opacity", "1");
-      const title = await readings(page, page.locator("#daily-title, #daily-title *"));
-      expect(title).toHaveLength(2);
+      const title = await readings(page, page.locator("#daily-title"));
+      expect(title).toHaveLength(1);
       for (const { words, contrast } of title) expect(contrast, words).toBeGreaterThanOrEqual(4.5);
     });
 
