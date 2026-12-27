@@ -6,7 +6,7 @@ import { cleanup, render } from "@testing-library/react";
 import sharp from "sharp";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { VolumeIcon, VolumeOffIcon } from "../components/AudioControls";
+import { VolumeIcon } from "../components/AudioControls";
 import { DailyTasksIcon } from "../components/daily/DailyWindow";
 import { ExitIcon } from "../components/GameDialogs";
 import { TrophyIcon } from "../components/LeaderboardDialog";
@@ -72,6 +72,6 @@ describe("the relief signs", () => {
   });
 
   it("the rows of the sound settings stay flat lines", () => {
-    for (const icon of [<VolumeIcon key="on" />, <VolumeOffIcon key="off" />]) expect(signOf(icon)).toBeNull();
+    expect(signOf(<VolumeIcon />)).toBeNull();
   });
 });

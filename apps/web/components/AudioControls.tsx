@@ -59,16 +59,6 @@ export function VolumeIcon() {
   );
 }
 
-export function VolumeOffIcon() {
-  return (
-    <svg className="iconSvg" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M4 9v6h4l5 4V5L8 9H4Z" />
-      <path d="m17 9 4 4" />
-      <path d="m21 9-4 4" />
-    </svg>
-  );
-}
-
 function MusicIcon() {
   return (
     <svg className="iconSvg" viewBox="0 0 24 24" aria-hidden="true">
