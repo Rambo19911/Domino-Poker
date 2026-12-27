@@ -8,6 +8,9 @@ const GAME = ["the game", "/"] as const;
 const PUBLIC_PAGE = ["a public page", "/en/rules"] as const;
 const NOT_FOUND = ["the 404 page", "/no-such-page"] as const;
 
+/** The browser itself says this of every page that is not there. */
+const SAID_OF_ANY_404 = "Failed to load resource: the server responded with a status of 404 (Not Found)";
+
 for (const [name, path] of [GAME, PUBLIC_PAGE, NOT_FOUND]) {
   test(`${name} is first drawn in the kept theme and glass`, async ({ page }) => {
     await keepLook(page);
@@ -20,8 +23,7 @@ for (const [name, path] of [GAME, PUBLIC_PAGE, NOT_FOUND]) {
   });
 }
 
-// Not the 404 page: Next's development server sometimes sends its script cut short, and React then stays away.
-for (const [name, path] of [GAME, PUBLIC_PAGE]) {
+for (const [name, path] of [GAME, PUBLIC_PAGE, NOT_FOUND]) {
   test(`React takes over ${name}, changed before it came, without a complaint`, async ({ page }) => {
     const said = collectComplaints(page);
     await keepLook(page);
@@ -32,7 +34,7 @@ for (const [name, path] of [GAME, PUBLIC_PAGE]) {
     letNextComeIn();
     await takenOver(page);
 
-    expect(said).toEqual([]);
+    expect(said).toEqual(path === NOT_FOUND[1] ? [SAID_OF_ANY_404] : []);
   });
 }
 

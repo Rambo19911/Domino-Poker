@@ -18,7 +18,7 @@
     "@domino-poker/core": "1.0.0",
     "@domino-poker/engine": "1.0.0",
     "@domino-poker/shared": "1.0.0",
-    "next": "16.2.6",
+    "next": "16.5.3",
     "pixi.js": "8.14.0",
     "react": "19.2.6",
     "react-dom": "19.2.6"
