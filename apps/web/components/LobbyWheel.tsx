@@ -125,8 +125,11 @@ export function LobbyWheel({ disabled, labels, dial, onStartSinglePlayer, onStar
   );
 }
 
-/** The compact lobby. Without a branch the panel is as it always was: the bare logo. */
-export function CompactLobbyPanel({ disabled, labels, dial, onStartSinglePlayer, onStartMultiplayer, branches, coin }: HubProps) {
+/**
+ * The compact lobby. Without a branch the panel is as it always was: the bare logo. `lastPlate`: what ends the row of
+ * plates and grows out of nothing, for on the wheel's side it stands elsewhere.
+ */
+export function CompactLobbyPanel({ disabled, labels, dial, onStartSinglePlayer, onStartMultiplayer, branches, coin, lastPlate }: HubProps & { readonly lastPlate?: ReactNode }) {
   const beside = branches.filter((branch) => branch.compact === "beside");
   const plates = branches.filter((branch) => branch.compact === "plate");
   const logo = coin ? <div className="compactLobbyLogo compactLobbyCoin">{coin}</div> : <img className="compactLobbyLogo" src={LOGO_SRC} alt="" />;
@@ -157,7 +160,12 @@ export function CompactLobbyPanel({ disabled, labels, dial, onStartSinglePlayer,
       >
         {labels.modeMultiplayer}
       </button>
-      {plates.length > 0 ? <div className="lobbyPlates">{drawBranches(plates, "compact")}</div> : null}
+      {plates.length > 0 || lastPlate ? (
+        <div className="lobbyPlates">
+          {drawBranches(plates, "compact")}
+          {lastPlate}
+        </div>
+      ) : null}
     </div>
   );
 }

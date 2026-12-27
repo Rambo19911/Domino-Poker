@@ -13,9 +13,9 @@ beforeEach(() => sessionStorage.clear());
 afterEach(cleanup);
 
 describe("where a guest was going", () => {
-  it("is told once", () => {
-    rememberAfterAuth({ to: "store" });
-    expect(takeAfterAuth()).toEqual({ to: "store" });
+  it.each(["store", "friends"] as const)("is told once (%s)", (to) => {
+    rememberAfterAuth({ to });
+    expect(takeAfterAuth()).toEqual({ to });
     expect(takeAfterAuth()).toBeNull();
   });
 
@@ -50,15 +50,16 @@ describe("where a guest was going", () => {
 describe("a door that needs an account", () => {
   const REASON = friendTexts("en")("reasonFriends");
   const goOn = vi.fn();
+  const elsewhere = vi.fn();
 
   /** A lobby with one such door, and its own button to sign in. */
   function Lobby() {
     const [isOpen, setOpen] = useState(false);
-    const signInFirst = useSignInFirst({ isAuthed: false, isOpen, open: () => setOpen(true), ways: { store: goOn } });
+    const signInFirst = useSignInFirst({ isAuthed: false, isOpen, open: () => setOpen(true), ways: { store: elsewhere, friends: goOn } });
     const accepted = () => Promise.resolve(ACCEPTED);
     return (
       <>
-        <button onClick={() => signInFirst.ask({ to: "store" }, REASON)}>the door</button>
+        <button onClick={() => signInFirst.ask({ to: "friends" }, REASON)}>the door</button>
         <button onClick={() => setOpen(true)}>sign in</button>
         {isOpen ? (
           <AuthDialog
@@ -88,7 +89,8 @@ describe("a door that needs an account", () => {
     expect(screen.getByText(REASON)).toBeTruthy();
     expect(goOn).not.toHaveBeenCalled();
     await send();
-    expect(goOn.mock.calls).toEqual([[{ to: "store" }]]);
+    expect(goOn.mock.calls).toEqual([[{ to: "friends" }]]);
+    expect(elsewhere).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 

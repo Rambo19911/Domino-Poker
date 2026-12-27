@@ -18,7 +18,7 @@ async function visit(page: Page, lobby: keyof typeof LOBBIES = "main", size: Siz
   if (lobby === "multiplayer") await page.addInitScript(() => sessionStorage.setItem("domino-poker-screen", "mp-lobby"));
   await playServer(page, { size }, () => []);
   await page.goto("/");
-  await expect(page.locator(`${LOBBIES[lobby]}:visible`)).toHaveCount(lobby === "multiplayer" ? 3 : size === PHONE ? 6 : 7);
+  await expect(page.locator(`${LOBBIES[lobby]}:visible`)).toHaveCount(lobby === "multiplayer" ? 3 : size === PHONE ? 6 : 8);
 }
 
 /** The addresses of all the files that are drawn in a part of the page now, seen or not. */
@@ -115,7 +115,7 @@ test("each sign shows its own place of the sheet, whole and alone", async ({ pag
       };
     });
   }, SHEET);
-  expect(shown).toHaveLength(7);
+  expect(shown).toHaveLength(8);
   for (const { drawn, meant } of shown) expect(drawn).toEqual(meant);
 });
 
@@ -150,18 +150,18 @@ test("a sign has the colours of the look and of the screen, and a sound that is 
 test("a sign rests until the pointer or the keyboard is on its button, and rests with less motion", async ({ page }) => {
   await visit(page);
   await page.mouse.move(5, 500);
-  const resting = Array.from({ length: 7 }, () => "none");
+  const resting = Array.from({ length: 8 }, () => "none");
   expect(await placesOf(page)).toEqual(resting);
   expect(await page.locator(".lobbyTopBar").evaluate((bar) => bar.getAnimations({ subtree: true }).length)).toBe(0);
 
   const moved = async () => (await placesOf(page)).flatMap((place, nth) => (place === "none" ? [] : [nth]));
   await page.locator(".lobbyLeaderboardButton").hover();
-  await expect.poll(moved).toEqual([1]);
+  await expect.poll(moved).toEqual([2]);
   await page.mouse.move(5, 500);
   await expect.poll(moved).toEqual([]);
   await page.keyboard.press("Tab");
   await page.locator(".lobbyStoreButton").focus();
-  await expect.poll(moved).toEqual([3]);
+  await expect.poll(moved).toEqual([4]);
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect.poll(moved).toEqual([]);

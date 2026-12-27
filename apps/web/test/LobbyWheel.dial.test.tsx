@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CompactLobbyPanel, LobbyWheel } from "../components/LobbyWheel";
+import { CompactLobbyPanel, LobbyWheel, type LobbyBranch } from "../components/LobbyWheel";
 import { getAppStrings } from "../lib/i18n";
 
 const t = getAppStrings("en");
@@ -15,7 +16,7 @@ interface Dial {
 }
 
 /** The wheel and the compact panel as the lobby draws them, around one dial. */
-function draw(dial: Dial) {
+function draw(dial: Dial, { branches = [], lastPlate }: { readonly branches?: readonly LobbyBranch[]; readonly lastPlate?: ReactNode } = {}) {
   const onChange = vi.fn();
   const shared = {
     disabled: false,
@@ -23,12 +24,12 @@ function draw(dial: Dial) {
     dial: { label: t.roundCount, decreaseLabel: t.decreaseRounds, increaseLabel: t.increaseRounds, step: 1, ...dial, onChange },
     onStartSinglePlayer: () => undefined,
     onStartMultiplayer: () => undefined,
-    branches: []
+    branches
   };
   render(
     <>
       <LobbyWheel {...shared} />
-      <CompactLobbyPanel {...shared} />
+      <CompactLobbyPanel {...shared} lastPlate={lastPlate} />
     </>
   );
   return onChange;
@@ -82,6 +83,16 @@ describe("the wheel's dial of rounds", () => {
     draw({ min: 1, max: 31, value: 7 });
     expect(document.querySelector(".compactMultiplayerButton")).not.toBeNull();
     expect(document.querySelector(".lobbyPlates")).toBeNull();
+  });
+
+  it("has what is no branch as the last plate of that row, and nowhere on the wheel", () => {
+    const plate = { id: "one", compact: "plate" as const, render: (place: string) => <i>{place}</i> };
+    draw({ min: 1, max: 31, value: 7 }, { branches: [plate], lastPlate: <b>last</b> });
+    expect(document.querySelector(".lobbyPlates")?.innerHTML).toBe("<i>compact</i><b>last</b>");
+    expect(document.querySelector(".modeWheel b")).toBeNull();
+    cleanup();
+    draw({ min: 1, max: 31, value: 7 }, { lastPlate: <b>last</b> });
+    expect(document.querySelector(".lobbyPlates")?.innerHTML).toBe("<b>last</b>");
   });
 
   it("steps by one from the arc's buttons, the compact buttons and the arrow keys", () => {

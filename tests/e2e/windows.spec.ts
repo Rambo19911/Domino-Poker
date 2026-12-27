@@ -4,6 +4,8 @@ import { dayDeal } from "@domino-poker/core/pyramid";
 import { PYRAMID_CLEAR_COINS, pyramidDealText, SEASON_LOOKS, type cup, type DailyRewards, type PyramidDay, type PyramidFinished, type TreeView, type update, type WheelView } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 
+import { friendTexts } from "../../apps/web/lib/friends/texts";
+import type { Locale } from "../../apps/web/lib/i18n";
 import { DEFAULT_GLASS_SETTINGS, GLASS_CHANGE_EVENT, GLASS_PRESET_IDS, GLASS_SETTINGS_KEY, glassCss, withPreset, type GlassPresetId, type GlassSettings } from "../../apps/web/lib/glass/settings";
 import { THEME_SLUGS } from "../../packages/shared/src/store-catalog";
 import { exampleReview } from "../../apps/web/lib/review/exampleReview";
@@ -16,6 +18,7 @@ import { keyOf } from "../../apps/web/test/publicKey";
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE, mockCup, mockLive, START, STATES } from "./cup-mocks";
 import { openDomino } from "./full-tables";
+import { friendsOf } from "./lobby-parts";
 import { serverPort } from "./ports";
 import { bestLine, dealOn, play } from "./pyramid-run";
 import { readings } from "./readable";
@@ -323,6 +326,10 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await login.getByRole("tab").nth(1).click();
     await look("sign-up", login);
     await escape(page, login);
+    const befriend = await open(friendsOf(page), page.locator(".authDialog"));
+    await expect(befriend).toContainText(friendTexts(look.language as Locale)("reasonFriends"));
+    await look("sign-up-for-friends", befriend);
+    await escape(page, befriend);
     await page.evaluate(() => window.dispatchEvent(Object.assign(new Event("beforeinstallprompt"), { prompt: () => Promise.resolve(), userChoice: Promise.resolve({ outcome: "dismissed" }) })));
     await look("install", page.locator(".installBanner"));
   },

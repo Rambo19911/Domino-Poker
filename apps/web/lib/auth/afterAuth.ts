@@ -15,6 +15,7 @@ import { readSessionStorage, writeSessionStorage } from "../safeStorage";
  */
 interface Places {
   readonly store: object;
+  readonly friends: object;
 }
 type Place = keyof Places;
 export type AfterAuth<P extends Place = Place> = { readonly [To in P]: { readonly to: To } & Places[To] }[P];
@@ -25,7 +26,8 @@ type Ways = { readonly [To in Place]: (place: AfterAuth<To>) => void };
 type Kept = Readonly<Record<string, unknown>>;
 /** Each place out of what was kept, with only what was checked. */
 const READ_BACK: { readonly [To in Place]: (kept: Kept) => AfterAuth<To> } = {
-  store: () => ({ to: "store" })
+  store: () => ({ to: "store" }),
+  friends: () => ({ to: "friends" })
 };
 
 export const AFTER_AUTH_KEY = "domino-poker-after-auth";

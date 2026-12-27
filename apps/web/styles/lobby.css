@@ -69,15 +69,24 @@
   pointer-events: none;
 }
 
-/* A narrow window with the wheel: an account's seven buttons take no more room than six did,
-   for the cup's header and its tabs lie beside them. */
-@media (min-width: 821px) and (max-width: 960px) {
+/* A narrow window with the wheel: an account's eight buttons stand closer, for a layer's
+   header and its tabs lie beside them. */
+@media (min-width: 821px) and (max-width: 1100px) {
   .lobbyTopBar {
     gap: 6px;
   }
   /* What has no box round it keeps its distance. */
   .lobbyTopBar > .lobbyParcels {
     margin-right: calc(var(--corner-gap) - 6px);
+  }
+}
+
+/* Narrower still, a layer's head has no room beside eight. Friends goes behind its neighbour while a layer is open:
+   the head ends where the bar's first button begins, so it may not simply leave the row. */
+@media (min-width: 821px) and (max-width: 960px) {
+  .lobbyShell[data-cup-open] .lobbyFriendsButton {
+    margin-right: calc(-48px - 6px);
+    visibility: hidden;
   }
 }
 
@@ -107,7 +116,62 @@
   top: calc(var(--app-top) + var(--corner-inset));
 }
 
+/* The way to one's friends, in the bar and among a phone's plates. Until it is there its place is kept. */
+.lobbyFriendsButton {
+  position: relative;
+}
+
+:is(.lobbyFriendsButton, .lobbyFriendsPlate):disabled {
+  visibility: hidden;
+}
+
+/* How many of them are online: across from the dot, and quiet beside it. */
+.friendsOnline {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  padding: 0.1em 0.5em;
+  border-radius: var(--radius-pill);
+  background: rgb(var(--overlay-rgb) / 0.88);
+  color: var(--text-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+/* Somebody asks to be a friend. The dot of a plate is every plate's. */
+.lobbyFriendsButton[data-dot]::after {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--overlay);
+  border-radius: 50%;
+  background: var(--error);
+  content: "";
+}
+
+/* It grows once as it comes, and rests. */
+:is(.lobbyFriendsButton, .lobbyFriendsPlate)[data-dot]::after {
+  animation: friendsDot 200ms var(--ease-standard);
+}
+
+/* A plate's dot is moved up to its middle: from there it grows, and not towards it. */
+.lobbyFriendsPlate[data-dot]::after {
+  transform-origin: 0 0;
+}
+
+@keyframes friendsDot {
+  from {
+    scale: 0.6;
+  }
+}
+
 .lobbyLoginButton,
+.lobbyFriendsButton,
 .lobbyHelpButton,
 .lobbyLeaderboardButton,
 .lobbySettingsButton {
@@ -188,6 +252,32 @@
   background: var(--coin);
   content: "";
   transform: translate(-50%, -50%);
+}
+
+/* Friends has the same circle, with the sign of its button as large in it as there: two thirds. */
+.lobbyFriendsPlate > span:first-child {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.lobbyFriendsPlate .reliefIcon {
+  --size: 42px;
+}
+
+/* A phone's bar is full without it. A low window of a computer has the plates too, and room in the bar. */
+.lobbyPlates > .lobbyFriendsPlate {
+  display: none;
+}
+
+@media (max-width: 820px) {
+  .lobbyTopBar > .lobbyFriendsButton {
+    display: none;
+  }
+
+  .lobbyPlates > .lobbyFriendsPlate {
+    display: grid;
+  }
 }
 
 .modeWheel::before {

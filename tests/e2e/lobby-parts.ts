@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 // What the lobby is made of, and which of its parts lie over one another: the owner's
 // rule is that none does, at any size.
@@ -14,6 +14,10 @@ const LOBBY_PARTS: Readonly<Record<string, string>> = {
   "Boss Arena name": ".bossBranchName",
   "Daily Pyramid plate": ".pyrBranchWheel, .lobbyPlate[data-pyramid-branch] > span:first-child",
   "Daily Pyramid words": ".pyrBranchState, .lobbyPlate[data-pyramid-branch] > span:last-child",
+  "Friends plate": ".lobbyFriendsPlate > span:first-child",
+  "Friends name": ".lobbyFriendsPlate > span:last-child",
+  "friends online on the plate": ".lobbyFriendsPlate .friendsOnline",
+  "friends online on the button": ".lobbyFriendsButton .friendsOnline",
   "game plate": ".gameBranch:not([data-second]) .gameBranchBg",
   "game plate words": ".gameBranch:not([data-second]) .gameBranchText",
   "second game plate": ".gameBranch[data-second] .gameBranchBg",
@@ -24,12 +28,17 @@ const LOBBY_PARTS: Readonly<Record<string, string>> = {
   "play button": ".compactPlayButton, .compactMultiplayerButton, .playButton",
   "round step": ".roundArcStep"
 };
-/** On the wheel a plate's words are written on the plate itself: those two are one part. */
+/** On the wheel a plate's words are written on the plate itself, and how many friends are online on their button: those two are one part. */
 const WRITTEN_ON: Readonly<Record<string, string>> = {
+  "friends online on the plate": "Friends plate",
+  "friends online on the button": "top bar button",
   "Weekly Cup timer": "Weekly Cup plate",
   "game plate words": "game plate",
   "second game plate words": "second game plate"
 };
+
+/** The way to one's friends, once it is there: a button of the top bar, or on a phone a plate. */
+export const friendsOf = (page: Page): Locator => page.locator(":is(.lobbyFriendsButton, .lobbyFriendsPlate):enabled:visible");
 
 /** The round plates about the wheel. */
 const WHEEL_PLATES: Readonly<Record<string, string>> = {

@@ -1,14 +1,17 @@
 import { readFileSync } from "node:fs";
 
-import { DAILY_TASKS, SEASON_LOOKS, type SeasonId } from "@domino-poker/shared";
+import { DAILY_TASKS, SEASON_LOOKS, type SeasonId, type social } from "@domino-poker/shared";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { PUBLIC_PAGES } from "../../apps/web/lib/publicPages";
 import { PUBLIC_ROUTES } from "../../apps/web/lib/site";
 import { weeklyTasks, type TaskChanges } from "../../apps/web/test/boss/weeklyTasks";
+import { keyOf } from "../../apps/web/test/publicKey";
 import { CUP_RUN, mockCup, STATES } from "./cup-mocks";
-import { isOver, LAPTOP, linesIn, OWNERS, playServer, SMALL } from "./decor-parts";
-import { overlapsOf } from "./lobby-parts";
+import { isOver, LAPTOP, linesIn, OWNERS, PHONE, playServer, SMALL } from "./decor-parts";
+import { friendsOf, overlapsOf } from "./lobby-parts";
+import { pressUntil } from "./press-until";
+import { mockSocial } from "./social-mocks";
 import { mockUpdate, openAt } from "./update-mocks";
 
 type ViewportCase = {
@@ -315,6 +318,7 @@ test.describe("no part of the lobby lies over another", () => {
         await page.goto("/");
         await visiblePlayButton(page);
         if (CUP_RUN) await expect(page.locator("[data-cup-branch]:visible")).toHaveCount(1);
+        await expect(friendsOf(page)).toHaveCount(1);
         const where = `${language} ${width}x${height}`;
 
         // Measured once the lobby has settled: beside a signed-in profile the other game's
@@ -327,6 +331,111 @@ test.describe("no part of the lobby lies over another", () => {
       }
     });
   }
+});
+
+// The way to one's friends stands first of the top row's buttons, and on a phone last of the small plates. What is said on
+// it comes from the server while the player looks: how many friends are online, and a dot when somebody asks.
+test.describe("Friends in the lobby", () => {
+  const people = (count: number, isOnline = true): social.PersonState[] =>
+    Array.from({ length: count }, (_, nth) => (isOnline ? { u: keyOf(`friend-${nth}`), friend: true, online: true, place: null } : { u: keyOf(`friend-${nth}`), friend: true, online: false, seenAt: null }));
+  const unread = { letters: 0, requests: 0, team: 0, teamRequests: 0, friends: 1 };
+  const ASKS = "Friends: somebody wants to be your friend";
+  /** Where everything in the lobby is, Friends and its sign too, but not the words on it; and how large the page is. */
+  const placesOf = (page: Page) =>
+    page.evaluate(() => {
+      const { scrollWidth, scrollHeight } = document.documentElement;
+      const parts = [...document.querySelectorAll("main.lobbyShell *")].filter((part) => part.getClientRects().length > 0 && !part.matches(".friendsOnline, .lobbyFriendsPlate > span:last-child"));
+      return [
+        `the page ${scrollWidth}x${scrollHeight}`,
+        ...parts.map((part) => {
+          const { x, y, width, height } = part.getBoundingClientRect();
+          return `${part.tagName} ${part.getAttribute("class")} ${[x, y, width, height].map((px) => px.toFixed(1)).join()}`;
+        })
+      ];
+    });
+
+  for (const [width, height] of lobbySizes)
+    test(`with a dot and a number of three digits it lies over nothing at ${width}x${height}, and the page is no higher for it`, async ({ page }) => {
+      await mockSocial(page, { online: people(128), unread });
+      for (const language of lobbyLanguages) {
+        await playServer(page, { size: { width, height }, language }, () => []);
+        await page.goto("/");
+        const where = `${language} ${width}x${height}`;
+        await expect(page.locator(".lobbyDailyButton"), where).toBeVisible();
+        await expect(friendsOf(page).locator(".friendsOnline"), where).toHaveText("128");
+        await expect(friendsOf(page), where).toHaveAttribute("data-dot", "true");
+        await expect.poll(() => overlapsOf(page), { message: where }).toEqual([]);
+        const high = () => page.evaluate(() => document.documentElement.scrollHeight);
+        const withIt = await high();
+        await page.addStyleTag({ content: ".lobbyFriendsPlate, .lobbyFriendsButton { display: none !important }" });
+        expect(await high(), where).toBe(withIt);
+      }
+    });
+
+  // Beside a layer's head the narrowest window with the wheel has no room for it: the pyramid's name went out of sight.
+  for (const width of [821, 1024])
+    test(`a layer has its name beside the bar at ${width}x768`, async ({ page }) => {
+      await playServer(page, { size: { width, height: 768 } }, () => []);
+      await page.goto("/");
+      await expect(friendsOf(page)).toHaveCount(1);
+      for (const plate of [".pyrBranchWheel", ".bossBranchWheel"]) {
+        await pressUntil(page.locator(plate), page.locator(".cupHead"));
+        const head = (await page.locator(".cupHead").boundingBox())!;
+        const name = (await page.locator(".cupHead h2").boundingBox())!;
+        const bar = await page.locator(".lobbyTopBar > button:visible").evaluateAll((buttons) => Math.min(...buttons.map((button) => button.getBoundingClientRect().left)));
+        expect(name.y + name.height, `${plate}: its name is in the head`).toBeLessThanOrEqual(head.y + head.height);
+        expect(name.x + name.width, `${plate}: its name ends before the bar`).toBeLessThanOrEqual(bar);
+        await page.keyboard.press("Escape");
+        await expect(page.locator(".cupHead")).toHaveCount(0);
+        await expect(friendsOf(page)).toHaveCount(1);
+      }
+    });
+
+  for (const size of [LAPTOP, PHONE])
+    test(`its place is there from the beginning at ${size.width}x${size.height}, and nothing moves with what comes later`, async ({ page }) => {
+      const social = await mockSocial(page);
+      await playServer(page, { size }, () => []);
+      // The words of friends come in a file of their own, behind the lobby's first load. Here it comes last of all.
+      let letIn = (): void => undefined;
+      const isLetIn = new Promise<void>((resolve) => (letIn = resolve));
+      await page.route(/\/_next\/static\/.+\.js/u, async (route) => {
+        const response = await route.fetch();
+        if ((await response.text()).includes(ASKS)) await isLetIn;
+        await route.fulfill({ response });
+      });
+      await page.goto("/");
+      await expect(page.locator(".lobbyDailyButton")).toBeVisible();
+      await page.locator(".lobbyProfileBalance").evaluate((purse) => Promise.all(purse.getAnimations().map(({ finished }) => finished)));
+      await expect(page.locator(":is(.lobbyFriendsButton, .lobbyFriendsPlate):visible")).toHaveCount(0);
+      const before = await placesOf(page);
+
+      letIn();
+      const friends = friendsOf(page);
+      await expect(friends).toHaveAccessibleName("Friends");
+      await expect(friends.locator(".friendsOnline")).toHaveCount(0);
+      expect(await placesOf(page), "once it is there").toEqual(before);
+      for (const count of [1, 12, 128]) {
+        social.tell({ type: "SOCIAL_PRESENCE", changes: people(count) });
+        await expect(friends).toHaveAccessibleName(`Friends, ${count} online`);
+        await expect(friends.locator(".friendsOnline")).toHaveText(String(count));
+        expect(await placesOf(page), `${count} online`).toEqual(before);
+      }
+
+      // The dot grows once, and rests.
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      const growing = () => friends.evaluate((button) => button.getAnimations({ subtree: true }).map(({ effect, playState }) => [(effect as KeyframeEffect).pseudoElement, effect!.getComputedTiming().endTime, playState]));
+      const asks = (waiting: number): void => social.tell({ type: "SOCIAL_FRIEND", kind: "asked", player: { u: keyOf("carl"), name: "Carl", avatar: "avatar-01" }, waiting });
+      asks(1);
+      await expect(friends).toHaveAccessibleName(`${ASKS}, 128 online`);
+      expect(await growing()).toEqual([["::after", 200, "running"]]);
+      await expect.poll(growing).toEqual([]);
+      asks(2);
+      social.tell({ type: "SOCIAL_PRESENCE", changes: people(128, false) });
+      await expect(friends).toHaveAccessibleName(ASKS);
+      expect(await growing(), "a second one asks").toEqual([]);
+      await expect(friends.locator(".friendsOnline")).toHaveCount(0);
+      expect(await placesOf(page), "with a dot, and nobody online").toEqual(before);
+    });
 });
 
 // The rewards that wait stand first in the top row, and on a phone beside the purse, each in a box of its own. They come
@@ -390,7 +499,7 @@ test.describe("the rewards that wait in the lobby", () => {
       };
     });
 
-  for (const [width, height, places] of [[1920, 1080, 8], [1366, 768, 8], [1100, 768, 8], [1024, 768, 8], [900, 768, 7], [390, 844, 2]] as const)
+  for (const [width, height, places] of [[1920, 1080, 8], [1366, 768, 8], [1100, 768, 8], [1024, 768, 8], [900, 768, 6], [390, 844, 2]] as const)
     for (const arena of [true, false])
       test(`move nothing and lie on nothing at ${width}x${height}, ${arena ? "with" : "without"} the Boss Arena`, async ({ page }) => {
         // Of the names under the numbers beside a phone's picture, these two are among the longest.
@@ -405,6 +514,7 @@ test.describe("the rewards that wait in the lobby", () => {
             await page.goto("/");
             // The account's lobby, once its purse has come in: that slides.
             await expect(page.locator(".lobbyDailyButton"), where).toBeVisible();
+            await expect(friendsOf(page), where).toHaveCount(1);
             await page.locator(".lobbyProfileBalance").evaluate((purse) => Promise.all(purse.getAnimations().map(({ finished }) => finished)));
             if (!arena) await page.addStyleTag({ content: "[data-boss-branch], .bossBranchArt { display: none !important }" });
             if (many > 0) await expect(page.locator('.parcel[data-state="waiting"]'), where).toHaveCount(shown);

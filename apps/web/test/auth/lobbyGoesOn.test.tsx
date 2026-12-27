@@ -3,13 +3,14 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppShell } from "../../components/AppShell";
+import { friendTexts } from "../../lib/friends/texts";
 import { shopTexts } from "../../lib/store/texts";
 import { en } from "../../lib/locales/en";
 import { PUBLIC_KEY } from "../publicKey";
 
 /**
- * A guest who has to sign in on the way to somewhere, in the whole game with only the server's answers made up. The
- * way that exists is the Store's: its "Create a free account to buy".
+ * A guest who has to sign in on the way to somewhere, in the whole game with only the server's answers made up. Most
+ * go the Store's way: its "Create a free account to buy".
  */
 
 const MINUTE = 60_000;
@@ -18,6 +19,8 @@ const NOON = Date.parse("2026-12-27T12:00:00Z");
 let answer: () => Response | Promise<Response>;
 /** Whether the server knows the account of the page's token. */
 let isKnown: boolean;
+/** The server has not said yet who the page's token belongs to. */
+let isSilent: boolean;
 const accepted = (): Response => Response.json({ token: "token-1", user: { id: "u1", publicKey: PUBLIC_KEY, username: "Marta", avatar: "avatar-01" } });
 
 const at = (selector: string): HTMLElement => document.querySelector<HTMLElement>(selector)!;
@@ -66,10 +69,12 @@ beforeEach(async () => {
   localStorage.setItem("domino-poker-locale", "en");
   answer = accepted;
   isKnown = true;
+  isSilent = false;
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduced-motion"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
   vi.stubGlobal("fetch", vi.fn((url: string) => {
     const path = new URL(url).pathname;
     if (path === "/auth/register" || path === "/auth/login") return Promise.resolve(answer());
+    if (path === "/auth/me" && isSilent) return new Promise(() => undefined);
     if (path === "/auth/me" && !isKnown) return Promise.resolve(Response.json({ error: "unauthorized" }, { status: 401 }));
     if (path === "/auth/me") return Promise.resolve(Response.json({ user: { id: "u1", publicKey: PUBLIC_KEY, username: "Marta", avatar: "avatar-01" }, stats: null, balance: 5_000 }));
     if (path === "/auth/logout") return Promise.resolve(Response.json({ ok: true }));
@@ -113,6 +118,35 @@ describe("who has to sign in on the way to somewhere", () => {
     await wantToBuy();
     expect(screen.getByRole("dialog", { name: en.account })).toBeTruthy();
     expect(screen.getByRole("tab", { name: en.logIn }).getAttribute("aria-selected")).toBe("true");
+  });
+});
+
+describe("Friends, for whoever has no account", () => {
+  const friends = (): HTMLButtonElement[] => [...document.querySelectorAll<HTMLButtonElement>(".lobbyFriendsButton, .lobbyFriendsPlate")];
+  const reason = (): HTMLElement | null => screen.queryByText(friendTexts("en")("reasonFriends"));
+
+  it.each([0, 1])("asks for one, says why, and goes on once there is one (button %i)", async (nth) => {
+    await press(friends()[nth]!);
+    expect(windows()).toEqual(["authDialog"]);
+    expect(screen.getByRole("tab", { name: en.register }).getAttribute("aria-selected")).toBe("true");
+    expect(reason()).toBeTruthy();
+    await signIn(en.register);
+    expect(windows()).toEqual([]);
+    expect(at(".lobbyProfile").textContent).toContain("Marta");
+    await press(friends()[nth]!);
+    expect(windows()).toEqual([]);
+  });
+
+  it("does not ask an account whose name has not come yet: until then there is only its place", async () => {
+    localStorage.setItem("domino-poker-auth-token", "token-1");
+    isSilent = true;
+    await load();
+    expect(friends().map(({ disabled }) => disabled)).toEqual([true, true]);
+    await press(friends()[0]!);
+    expect(windows()).toEqual([]);
+    isSilent = false;
+    await load();
+    expect(friends().map(({ disabled }) => disabled)).toEqual([false, false]);
   });
 });
 

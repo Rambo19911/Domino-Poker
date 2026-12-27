@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { DailyRewards, TreeView } from "@domino-poker/shared";
+import { social, type DailyRewards, type TreeView } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +10,7 @@ import { useCupArena } from "../lib/cup/useCupArena";
 import type { UseCup } from "../lib/cup/useCup";
 import { getAppStrings } from "../lib/i18n";
 import { dailyTexts } from "../lib/daily/texts";
+import { friendTexts } from "../lib/friends/texts";
 import { usePlayerStore } from "../lib/store/usePlayerStore";
 import { useAudioSettings } from "../lib/useAudioSettings";
 import type { UseAuthUser } from "../lib/auth/useAuthUser";
@@ -18,8 +19,11 @@ import { useBossArena } from "../lib/boss/useBossArena";
 import { PYRAMID_HASH, PYRAMID_MARKS } from "../lib/pyramid/brand";
 import type { PyramidToday } from "../lib/pyramid/usePyramidDay";
 import { useLayerAddress } from "../lib/shell/useLayerAddress";
+import { SocialLineProvider } from "../lib/social/SocialLineProvider";
 import { bossTickets } from "./boss/tickets";
 import { viewOf, type ViewInput } from "./cup/views";
+import { StubSocket, stubSockets } from "./live/stubSocket";
+import { keyOf } from "./publicKey";
 
 /**
  * Pins the lobby's layers as a player meets them: each top-bar button opens its
@@ -83,7 +87,7 @@ const refreshAccount = vi.fn();
 const accountToken = () => "token-1";
 const noToken = () => undefined;
 
-function authOf(status: "authenticated" | "anonymous", withUser = true): UseAuthUser {
+function authOf(status: UseAuthUser["status"], withUser = true): UseAuthUser {
   const user = status === "authenticated" && withUser ? { id: "u1", username: "Tester", avatar: "a1", avatarVersion: 0 } : null;
   return {
     status,
@@ -119,7 +123,7 @@ function cupOf(input: ViewInput | null): UseCup {
 }
 
 interface Setup {
-  readonly status?: "authenticated" | "anonymous";
+  readonly status?: UseAuthUser["status"];
   /** False: a session whose account has not arrived yet. */
   readonly withUser?: boolean;
   /** The cup the server has; none without. */
@@ -457,6 +461,87 @@ describe("what's new", () => {
   });
 });
 
+describe("the way to one's friends", () => {
+  const [ANNA, BEN, CARL] = [keyOf("anna"), keyOf("ben"), keyOf("carl")];
+  const online = (u: typeof ANNA, friend = true): social.PersonState => ({ u, friend, online: true, place: null });
+  const state = (people: readonly social.PersonState[], friends = 0) => ({ type: "SOCIAL_STATE", now: 1, online: people, unread: { letters: 0, requests: 0, team: 0, teamRequests: 0, friends } });
+  const tell = (frame: object): void => act(() => void StubSocket.last.emit(frame));
+
+  /** The first button of the bar, and a phone's last plate. */
+  const buttons = (): readonly HTMLButtonElement[] => [".lobbyTopBar > button:first-of-type", ".lobbyPlates > button:last-child"].map((selector) => document.querySelector<HTMLButtonElement>(selector)!);
+  /** What each of the two is called, the number on it, and whether it has a dot. */
+  const shown = () => buttons().map((button) => [button.getAttribute("aria-label"), button.querySelector(".friendsOnline")?.textContent ?? "no number", button.hasAttribute("data-dot") ? "a dot" : "no dot"]);
+  const both = (...said: readonly string[]) => [said, said];
+  const isThere = () => vi.waitFor(() => expect(buttons().map(({ disabled, className }) => [disabled, /lobbyFriends/u.test(className)])).toEqual([[false, true], [false, true]]));
+
+  async function open(setup: Setup = {}) {
+    stubSockets();
+    const page = render(
+      <SocialLineProvider token={setup.status === "anonymous" ? null : "token-1"}>
+        <Lobby {...setup} />
+      </SocialLineProvider>
+    );
+    await isThere();
+    return page;
+  }
+
+  it("is a place alone until it is known who looks", async () => {
+    render(<Lobby status="loading" />);
+    await settle();
+    expect(buttons().map(({ disabled }) => disabled)).toEqual([true, true]);
+    click(buttons()[0]!);
+    expect(shownLayers()).toEqual([]);
+  });
+
+  it("is there for a guest, who is asked to register and told why", async () => {
+    await open({ status: "anonymous" });
+    expect(shown()).toEqual(both("Friends", "no number", "no dot"));
+    for (const button of buttons()) {
+      click(button);
+      expect(shownLayers()).toEqual(["auth"]);
+      expect(screen.getByRole("tab", { name: t.register }).getAttribute("aria-selected")).toBe("true");
+      expect(screen.queryByText(friendTexts("en")("reasonFriends"))).not.toBeNull();
+      escape();
+    }
+  });
+
+  it("is not a way to sign in for who has an account", async () => {
+    await open();
+    for (const button of buttons()) click(button);
+    expect(shownLayers()).toEqual([]);
+  });
+
+  it("says how many friends are online, team mates left out, and nothing while that is nobody or not known", async () => {
+    await open();
+    expect(shown(), "before the server's first word").toEqual(both("Friends", "no number", "no dot"));
+    act(() => void StubSocket.last.up());
+    tell(state([online(CARL, false)]));
+    expect(shown()).toEqual(both("Friends", "no number", "no dot"));
+    tell({ type: "SOCIAL_PRESENCE", changes: [online(ANNA), online(BEN)] });
+    expect(shown()).toEqual(both("Friends, 2 online", "2", "no dot"));
+    tell({ type: "SOCIAL_PRESENCE", changes: [{ u: ANNA, friend: true, online: false, seenAt: null }] });
+    expect(shown()).toEqual(both("Friends, 1 online", "1", "no dot"));
+  });
+
+  it("has a dot while somebody asks, said in the same name as the number", async () => {
+    await open();
+    act(() => void StubSocket.last.up());
+    tell(state([online(ANNA)], 1));
+    expect(shown()).toEqual(both("Friends: somebody wants to be your friend, 1 online", "1", "a dot"));
+    tell({ type: "SOCIAL_FRIEND", kind: "gone", player: { u: CARL, name: "Carl", avatar: "avatar-01" }, waiting: 0 });
+    expect(shown()).toEqual(both("Friends, 1 online", "1", "no dot"));
+  });
+
+  it("stays without number and dot when the server ends the line, as it does when that part is switched off", async () => {
+    await open();
+    act(() => void StubSocket.last.up());
+    tell(state([online(ANNA)], 1));
+    act(() => StubSocket.last.end(social.FINAL_CLOSE_CODES.switchedOff));
+    expect(shown()).toEqual(both("Friends", "no number", "no dot"));
+    expect(buttons().map(({ disabled }) => disabled)).toEqual([false, false]);
+  });
+});
+
 describe("the wheel's branches", () => {
   it("draws no branch, and a bare compact logo, while there is no cup", () => {
     render(<Lobby />);
@@ -692,7 +777,7 @@ describe("the Boss Arena's branch and layer", () => {
     render(<Lobby cup={{}} />);
     expect(document.querySelector(".cupCompactHub [data-boss-branch]")).toBeNull();
     expect(document.querySelector(".compactMultiplayerButton")?.nextElementSibling?.className).toBe("lobbyPlates");
-    const plates = document.querySelectorAll<HTMLElement>(".compactLobbyPanel > .lobbyPlates > .lobbyPlate");
+    const plates = document.querySelectorAll<HTMLElement>(".compactLobbyPanel > .lobbyPlates > .lobbyPlate:not(.lobbyFriendsPlate)");
     expect([...plates]).toEqual([branch(".compactLobbyPanel")]);
     click(branch(".lobbyPlates"));
     expect(shownLayers()).toEqual(["boss"]);
@@ -802,7 +887,7 @@ describe("the Daily Pyramid's branch and layer", () => {
 
   it("is the first small plate of a phone's row, before the arena's", () => {
     render(<Lobby pyramid />);
-    const plates = document.querySelectorAll<HTMLElement>(".compactLobbyPanel > .lobbyPlates > .lobbyPlate");
+    const plates = document.querySelectorAll<HTMLElement>(".compactLobbyPanel > .lobbyPlates > .lobbyPlate:not(.lobbyFriendsPlate)");
     expect([...plates].map((plate) => plate.textContent)).toEqual(["Daily Pyramid", "Boss Arena"]);
   });
 

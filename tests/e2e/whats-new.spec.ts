@@ -205,7 +205,8 @@ test("the top bar keeps one row of buttons a thumb can hit, at every size", asyn
     await lobby(page);
     for (const width of [320, 360, 390, 768, 860, 1024, 1280, 1920]) {
       await page.setViewportSize({ width, height: 800 });
-      const count = account !== undefined && width >= 860 ? 7 : 6;
+      // A phone's row is full with six: Friends is a plate there, and there are no slots.
+      const count = width < 860 ? 6 : account === undefined ? 7 : 8;
       await expect.poll(() => wrongInTopBar(page, count), { message: `${account === undefined ? "guest" : "account"} at ${width}` }).toEqual([]);
     }
     await context.close();

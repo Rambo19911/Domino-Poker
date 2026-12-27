@@ -50,6 +50,8 @@ import { ReliefIcon } from "./ui/ReliefIcon";
 
 import { SP_REWARDS, type PublicKey } from "@domino-poker/shared";
 import type { BotDifficulty } from "../lib/bot/difficulty";
+import type { friendTexts, FriendTexts } from "../lib/friends/texts";
+import { useSocial } from "../lib/social/useSocial";
 import { avatarUrl } from "../lib/auth/avatarUrl";
 import { useSignInFirst } from "../lib/auth/afterAuth";
 import type { UseAuthUser } from "../lib/auth/useAuthUser";
@@ -234,7 +236,14 @@ export function LobbyScreen({
   ];
 
   const openAuth = () => openDialog("auth");
-  const signInFirst = useSignInFirst({ isAuthed, isOpen: dialog === "auth", open: openAuth, ways: { store: () => showDialog("store", storeTab) } });
+  // The window of friends opens here, and only here: from its button, and for who has signed in on the way to it.
+  const showFriends = (): void => undefined;
+  const signInFirst = useSignInFirst({ isAuthed, isOpen: dialog === "auth", open: openAuth, ways: { store: () => showDialog("store", storeTab), friends: showFriends } });
+  const openFriends = (reason: string): void => {
+    if (!isAuthed) return signInFirst.ask({ to: "friends" }, reason);
+    audio.play("uiClick");
+    showFriends();
+  };
   const openNews = () => openDialog("news");
 
   const cupLayer = useCupLayer(cup, cupArena, locale, audio);
@@ -282,12 +291,13 @@ export function LobbyScreen({
     // What grows out of the wheel, drawn alike by the desktop wheel and the compact panel.
     const branches: readonly LobbyBranch[] = [...pyramidBranches(pyramid, pyramidLayer, locale), ...cupBranches(cupLayer, cup.serverNow), ...gameBranches];
     const noDialog = dialog === null && setup === undefined;
+    const friends = { labels: t, locale, isKnown: auth.status !== "loading", onOpen: openFriends };
     const parcels = { rewards: waiting, locale, localeCode: t.localeCode, covered: !noDialog || layerOpen };
     return (
       <main className="lobbyShell" data-cup-open={layerOpen ? "" : undefined}>
         <Atmosphere place="lobby" />
         <Decor place="lobby" full={false} />
-        <LobbyTopBar labels={t} locale={locale} isAuthed={isAuthed} parcels={<LobbyParcels place="row" {...parcels} />} rewardWaits={rewardTabs.some(({ waits }) => waits)} newsUnread={news.unread} storeDot={storeDot.shown} onOpen={openDialog} />
+        <LobbyTopBar labels={t} locale={locale} isAuthed={isAuthed} parcels={<LobbyParcels place="row" {...parcels} />} friends={<FriendsButton place="bar" {...friends} />} rewardWaits={rewardTabs.some(({ waits }) => waits)} newsUnread={news.unread} storeDot={storeDot.shown} onOpen={openDialog} />
 
         <section className="lobbyContent" aria-labelledby="lobby-title" inert={layerOpen}>
           <h1 className="srOnly" id="lobby-title">{t.lobbyTitle}</h1>
@@ -319,6 +329,7 @@ export function LobbyScreen({
             onStartMultiplayer={face.onStartMultiplayer}
             branches={branches}
             coin={coin}
+            lastPlate={<FriendsButton place="plate" {...friends} />}
           />
 
         </section>
@@ -526,6 +537,7 @@ function LobbyTopBar({
   locale,
   isAuthed,
   parcels,
+  friends,
   rewardWaits,
   newsUnread,
   storeDot,
@@ -536,6 +548,8 @@ function LobbyTopBar({
   readonly isAuthed: boolean;
   /** The rewards that wait, at the row's beginning: they take the room the others leave. */
   readonly parcels: ReactNode;
+  /** The first of the buttons: the row is laid out from its other end, so it moves none of them. */
+  readonly friends: ReactNode;
   /** A spin or fruit waits: the button of the daily rewards pulses. */
   readonly rewardWaits: boolean;
   /** Some version brought something the player has not read of: the button has a dot. */
@@ -548,6 +562,7 @@ function LobbyTopBar({
   return (
     <header className="lobbyTopBar">
       {parcels}
+      {friends}
       {!isAuthed ? (
         <IconButton
           className="lobbyLoginButton"
@@ -623,6 +638,74 @@ function LobbyTopBar({
         <SettingsIcon />
       </IconButton>
     </header>
+  );
+}
+
+/** Once they have come they are kept for the next time the lobby opens. */
+let friendWords: typeof friendTexts | null = null;
+
+/** What is said of friends. All the languages of it come behind the lobby's first load, which would be 28 kB heavier with them. */
+function useFriendWords(locale: Locale): FriendTexts | null {
+  const [words, setWords] = useState(() => friendWords);
+  useEffect(() => {
+    import("../lib/friends/texts").then(
+      (texts) => {
+        friendWords = texts.friendTexts;
+        setWords(() => friendWords);
+      },
+      // Without a connection there are no friends to look at either; the next lobby asks again.
+      () => undefined
+    );
+  }, []);
+  return words === null ? null : words(locale);
+}
+
+/** What the server tells of friends while the player looks. Until it has spoken nobody asks and nobody is online. */
+function useFriendNews() {
+  const somebodyAsks = useSocial((now) => now !== null && now.unread.friends > 0);
+  // The line tells of team mates too.
+  const online = useSocial((now) => [...(now?.online.values() ?? [])].filter(({ friend }) => friend).length);
+  return { somebodyAsks, online };
+}
+
+/** What stands on the way to one's friends. `name` is read aloud, and has the number and the dot in it. */
+function friendsSaid(words: FriendTexts, labels: AppStrings, { somebodyAsks, online }: ReturnType<typeof useFriendNews>) {
+  const title = words("titleFirst");
+  const said = somebodyAsks ? words("somebodyAsks") : title;
+  return { title, name: online > 0 ? `${said}, ${online} ${labels.mpOnlineCount}` : said, reason: words("reasonFriends") };
+}
+const NOTHING_SAID = { title: undefined, name: "", reason: "" };
+
+/**
+ * The way to one's friends: a button of the top bar, and on a phone, whose bar is full, a small plate. Both are on the
+ * page, and the style sheet shows one. It is an empty place until its words have come and it is known who looks, for a
+ * guest is asked to register. After that only the number and the dot change, and they move nothing.
+ */
+function FriendsButton({ place, labels, locale, isKnown, onOpen }: {
+  readonly place: "bar" | "plate";
+  readonly labels: AppStrings;
+  readonly locale: Locale;
+  /** Whether the player is a guest or an account is known. */
+  readonly isKnown: boolean;
+  /** `reason`: why a guest needs an account for it. */
+  readonly onOpen: (reason: string) => void;
+}) {
+  const words = useFriendWords(locale);
+  const news = useFriendNews();
+  const { title, name, reason } = words !== null && isKnown ? friendsSaid(words, labels, news) : NOTHING_SAID;
+  const button = { disabled: name === "", "data-dot": news.somebodyAsks || undefined, onClick: () => onOpen(reason) };
+  const sign = (
+    <>
+      <ReliefIcon name="friends" />
+      {news.online > 0 ? <b className="friendsOnline">{news.online}</b> : null}
+    </>
+  );
+  if (place === "bar") return <IconButton {...button} className="lobbyFriendsButton" label={name} title={title}>{sign}</IconButton>;
+  return (
+    <button {...button} className="lobbyPlate lobbyFriendsPlate" type="button" aria-label={name}>
+      <span>{sign}</span>
+      <span>{title}</span>
+    </button>
   );
 }
 
