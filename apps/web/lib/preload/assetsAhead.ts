@@ -2,19 +2,22 @@ import { AVATAR_IDS, avatarFilePath, RANKED_BADGE_LIMIT, rankToBadge, SEASON_LOO
 
 import { SPINNING_COIN } from "../../components/CoinGif";
 import { WINNER_GIFS } from "../../components/WinnerGif";
-import { effectFiles, TABLE_SOUNDS } from "../audio/effectFiles";
+import { effectFiles, PLACE_SOUNDS, TABLE_SOUNDS, type EffectFiles } from "../audio/effectFiles";
 import { bossFaceClip, bossFigureClip } from "../boss/bossArt";
 import { BOSS_MOODS } from "../boss/bossMoods";
 import { BOSS_FACES, BOSSES } from "../boss/bosses";
 import { WHEEL_PICTURES } from "../daily/wheelArt";
 import { badgeAssetPath } from "../leaderboard/badgeAsset";
 import { POT_CHEST_TIERS } from "../mp/potChest";
+import { PARCEL_PICTURES } from "../parcels/parcelFiles";
 import { artPath, artPathsOf, cardPicture, clubScenePath, COIN_PICTURE, sageLoopPath, SMALL_FRAME_PATHS, stickerPath, tabArtPath, themeArt } from "../store/shopArt";
 import { onShow, SHOP_ITEMS, SHOP_TABS } from "../store/shopTabs";
 import { treePicture } from "../tree/treeArt";
 
 /** Whose browser it is, as far as it decides what they will see next. */
 export interface Viewer {
+  /** Only an account's rewards wait for it, wrapped. */
+  readonly hasAccount: boolean;
   /** What the player wears; a guest wears nothing. */
   readonly worn: PublicLoadout;
   /** The sound pack they wear. */
@@ -38,6 +41,9 @@ const BOSS_CLIPS: readonly string[] = [
 const capsOf = (drawn: readonly string[]): readonly string[] =>
   SEASON_LOOKS.map((season) => `/assets/seasons/${season}`).flatMap((folder) => (drawn.some((path) => path.startsWith(`${folder}/`)) ? `${folder}/cap.avif?v=1` : []));
 
+const parcelsOf = (hasAccount: boolean, files: EffectFiles): readonly string[] =>
+  hasAccount ? [...PARCEL_PICTURES, ...PLACE_SOUNDS.parcel.flatMap((name) => files[name])] : [];
+
 /**
  * The pictures and sounds a player in the lobby is likely to meet next, the nearest first.
  * Every address comes from where the screens take it, so something new is in here by itself.
@@ -46,7 +52,7 @@ const capsOf = (drawn: readonly string[]): readonly string[] =>
  * (2 MB, and it plays while it loads), the other themes' moving backgrounds (up to 0.3 MB
  * each, seen only by who puts one on) and what only a cup's final shows.
  */
-export function assetsAhead({ worn, sound, season, drawn, moves, isPhone }: Viewer): readonly string[] {
+export function assetsAhead({ hasAccount, worn, sound, season, drawn, moves, isPhone }: Viewer): readonly string[] {
   const wornPictures = Object.values(worn).flatMap((id) => (id === undefined ? [] : (artPath(id) ?? [])));
   const onSale = onShow(SHOP_ITEMS, { season, owned: null, pickedId: undefined });
   const badges = Array.from({ length: RANKED_BADGE_LIMIT }, (_, place) => rankToBadge(place + 1)).flatMap((badge) => (badge === null ? [] : badgeAssetPath(badge)));
@@ -65,6 +71,8 @@ export function assetsAhead({ worn, sound, season, drawn, moves, isPhone }: View
     ...WHEEL_PICTURES,
     // What a tree begins with; its later steps come with the window.
     ...(["acorn", "step-1", "fruit"] as const).map((name) => treePicture(name).src),
+    // A reward that waits in the lobby: any of the wrappings, and all of its sounds.
+    ...parcelsOf(hasAccount, files),
     // The player's card and the leaderboard.
     ...TROPHY_IDS.flatMap((id) => artPath(id) ?? []),
     ...badges,

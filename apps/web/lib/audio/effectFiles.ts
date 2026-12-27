@@ -11,7 +11,8 @@ export const COMMON_SOUNDS = ["bidClick", "uiClick", "coinClaim"] as const;
 export const PLACE_SOUNDS = {
   pyramid: ["pyramidPick", "pyramidAlone", "pyramidUndo", "pyramidStuck"],
   daily: ["wheelTick", "wheelPrize", "wheelRing", "fruitPick", "treeGrow"],
-  fives: ["fivesScore1", "fivesScore2", "fivesScore3"]
+  fives: ["fivesScore1", "fivesScore2", "fivesScore3"],
+  parcel: ["parcelCharge", "parcelSmall", "parcelClub", "parcelCasket", "parcelEgg"]
 } as const;
 export type SoundPlace = keyof typeof PLACE_SOUNDS;
 
@@ -40,7 +41,12 @@ const STANDARD: EffectFiles = {
   treeGrow: ["/assets/sounds/tree_grow.mp3"],
   fivesScore1: ["/assets/sounds/fives_score_1.mp3"],
   fivesScore2: ["/assets/sounds/fives_score_2.mp3"],
-  fivesScore3: ["/assets/sounds/fives_score_3.mp3"]
+  fivesScore3: ["/assets/sounds/fives_score_3.mp3"],
+  parcelCharge: ["/assets/sounds/parcel_charge.mp3"],
+  parcelSmall: ["/assets/sounds/parcel_small.mp3"],
+  parcelClub: ["/assets/sounds/parcel_club.mp3"],
+  parcelCasket: ["/assets/sounds/parcel_casket.mp3"],
+  parcelEgg: ["/assets/sounds/parcel_egg.mp3"]
 };
 
 /** The files of a sound pack, by its item in the store; the standard ones for none, or one this version does not know. */

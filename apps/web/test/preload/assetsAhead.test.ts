@@ -2,10 +2,11 @@ import { existsSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { assetsAhead, type Viewer } from "../../lib/preload/assetsAhead";
+import { PARCEL_PICTURES } from "../../lib/parcels/parcelFiles";
 import { cardPicture } from "../../lib/store/shopArt";
 import { SHOP_ITEMS } from "../../lib/store/shopTabs";
 
-const GUEST: Viewer = { moves: true, isPhone: false, worn: {}, sound: undefined, season: undefined, drawn: ["/assets/backgrounds/sp-room.svg?v=1"] };
+const GUEST: Viewer = { hasAccount: false, moves: true, isPhone: false, worn: {}, sound: undefined, season: undefined, drawn: ["/assets/backgrounds/sp-room.svg?v=1"] };
 const first = (paths: readonly string[], part: string): number => {
   const at = paths.findIndex((path) => path.includes(part));
   expect(at, part).toBeGreaterThanOrEqual(0);
@@ -67,6 +68,18 @@ describe("what is loaded ahead", () => {
     const tree = paths.filter((path) => path.startsWith("/assets/daily/tree/"));
     expect([...tree].sort()).toEqual(["acorn", "fruit", "step-1"].map((name) => `/assets/daily/tree/${name}.webp`));
     for (const picture of tree) expect(first(paths, picture), picture).toBeLessThan(first(paths, "/tab/"));
+  });
+
+  it("has every wrapping and its sounds for who has an account, after the daily rewards and before the store; a guest never gets one", () => {
+    const paths = assetsAhead({ ...GUEST, hasAccount: true });
+    const sounds = ["charge", "small", "club", "casket", "egg"].map((name) => `/assets/sounds/parcel_${name}.mp3`);
+    const files = readdirSync(new URL("../../public/assets/parcels", import.meta.url)).map((file) => `/assets/parcels/${file}`);
+    expect([...PARCEL_PICTURES].sort()).toEqual(files.sort());
+    for (const path of [...files, ...sounds]) {
+      expect(first(paths, path), path).toBeGreaterThan(first(paths, "/daily/tree/"));
+      expect(first(paths, path), path).toBeLessThan(first(paths, "/tab/"));
+    }
+    expect(assetsAhead(GUEST).filter((path) => path.includes("parcel"))).toEqual([]);
   });
 
   it("leaves out the slots and the music", () => {

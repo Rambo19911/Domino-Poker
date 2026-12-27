@@ -36,6 +36,8 @@
 @import "../styles/daily.css";
 @import "../styles/daily-wheel.css";
 @import "../styles/daily-tree.css";
+/* A reward that waits, wrapped: its button, and the words over the window as it opens. */
+@import "../styles/parcels.css";
 @import "../styles/store.css";
 @import "../styles/vault.css";
 @import "../styles/slots.css";

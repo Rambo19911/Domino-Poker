@@ -2,6 +2,7 @@
 import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AUTH_TOKEN_STORAGE_KEY } from "../../lib/auth/useAuthUser";
 import { useAssetsAhead } from "../../lib/preload/useAssetsAhead";
 import type { UsePlayerStore } from "../../lib/store/usePlayerStore";
 
@@ -25,6 +26,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -38,6 +40,22 @@ describe("loading ahead", () => {
     expect(asked().length).toBeGreaterThan(100);
     expect(vi.mocked(fetch).mock.calls[0]![1]).toEqual({ priority: "low", cache: "force-cache" });
     expect(loadCode).toHaveBeenCalledOnce();
+  });
+
+  it("brings the parcels only to who has an account", async () => {
+    const parcels = (): readonly string[] => asked().filter((path) => path.includes("parcel"));
+    // As the store has it for a guest, who wears nothing.
+    const store: typeof GUEST = { ...GUEST, worn: { loadout: {}, public: {}, saved: false } };
+    localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, "");
+    open(true, store);
+    await rest();
+    expect(parcels()).toEqual([]);
+    vi.mocked(fetch).mockClear();
+    localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, "a token");
+    open(true, store);
+    expect(asked()).toEqual([]);
+    await rest();
+    expect(parcels()).toHaveLength(30);
   });
 
   it("waits until the page has loaded", async () => {

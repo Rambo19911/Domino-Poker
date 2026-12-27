@@ -2,9 +2,11 @@
 
 import { useEffect, useRef } from "react";
 
+import { AUTH_TOKEN_STORAGE_KEY } from "../auth/useAuthUser";
 import { whenIdle } from "../idle";
 import { picturesMove } from "../live/clips";
 import { PHONE_PORTRAIT_QUERY } from "../mobileStage";
+import { readLocalStorage } from "../safeStorage";
 import { deviceSeason } from "../store/season";
 import { NOTHING_WORN } from "../store/LoadoutContext";
 import type { UsePlayerStore } from "../store/usePlayerStore";
@@ -22,6 +24,8 @@ const PHONE_BUDGET = 6.5 * MB;
 const SETTLE_MS = 2_000;
 
 const isPhone = (): boolean => window.matchMedia(PHONE_PORTRAIT_QUERY).matches;
+/** What the store knows of a guest looks like a new account. */
+const isSignedIn = (): boolean => Boolean(readLocalStorage(AUTH_TOKEN_STORAGE_KEY));
 const createAhead = () => createFetchAhead(fetchFromBrowser, isPhone() ? PHONE_BUDGET : COMPUTER_BUDGET);
 
 /**
@@ -41,7 +45,7 @@ export function useAssetsAhead({ worn, season, status }: Pick<UsePlayerStore, "w
       cancel = whenIdle(() => {
         if (networkIsScarce()) return;
         ahead.current ??= createAhead();
-        stop = ahead.current.start(assetsAhead({ worn: worn?.public ?? NOTHING_WORN, sound: worn?.loadout.sound, season: seasonId ?? deviceSeason().id, drawn: drawnPictures(), moves: picturesMove(), isPhone: isPhone() }));
+        stop = ahead.current.start(assetsAhead({ hasAccount: isSignedIn(), worn: worn?.public ?? NOTHING_WORN, sound: worn?.loadout.sound, season: seasonId ?? deviceSeason().id, drawn: drawnPictures(), moves: picturesMove(), isPhone: isPhone() }));
         void loadCode().catch(() => undefined);
       }, SETTLE_MS);
     };

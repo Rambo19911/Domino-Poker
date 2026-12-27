@@ -15,6 +15,7 @@ const OTHERS: readonly EffectName[] = ["bidClick", "uiClick", "coinClaim"];
 const PYRAMID: readonly EffectName[] = ["pyramidPick", "pyramidAlone", "pyramidUndo", "pyramidStuck"];
 const DAILY: readonly EffectName[] = ["wheelTick", "wheelPrize", "wheelRing", "fruitPick", "treeGrow"];
 const FIVES: readonly EffectName[] = ["fivesScore1", "fivesScore2", "fivesScore3"];
+const PARCEL: readonly EffectName[] = ["parcelCharge", "parcelSmall", "parcelClub", "parcelCasket", "parcelEgg"];
 const PYRAMID_FILES = ["pyramid_alone.mp3", "pyramid_pick.mp3", "pyramid_stuck.mp3", "pyramid_undo.mp3"];
 const wood = "sound.wood";
 const PACKS = STORE_CATALOG.filter((item) => item.kind === "sound_pack").map((item) => item.id);
@@ -117,6 +118,16 @@ describe("the page's sound effects", () => {
     await settled();
     expect(names(page.asked)).toEqual(files);
     for (const name of FIVES) page.effects.play(name);
+    await settled();
+    expect(names(page.started)).toEqual(files);
+  });
+
+  it("asks for the sounds of a wrapped reward where one waits, and plays each from its own file", async () => {
+    const files = ["parcel_charge.mp3", "parcel_small.mp3", "parcel_club.mp3", "parcel_casket.mp3", "parcel_egg.mp3"];
+    page.effects.loadPlace("parcel");
+    await settled();
+    expect(names(page.asked)).toEqual(files);
+    for (const name of PARCEL) page.effects.play(name);
     await settled();
     expect(names(page.started)).toEqual(files);
   });

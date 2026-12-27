@@ -1,0 +1,377 @@
+/* A reward that waits, wrapped (components/parcels/Parcel.tsx). In its place it is a button without a box round it; what
+   is seen there and what comes out of it is drawn on two canvases (lib/parcels/player.ts). */
+.parcel {
+  --parcel-tall: 52px;
+
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: calc(var(--parcel-tall) + 14px);
+  height: var(--parcel-tall);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (orientation: portrait) and (max-width: 768px) {
+  .parcel {
+    --parcel-tall: 46px;
+  }
+}
+
+/* What the pointer hits, and what the keyboard's focus goes round, is a little larger than the box. */
+.parcel::after {
+  position: absolute;
+  inset: -8px 0 -6px;
+  border-radius: 24%;
+  content: "";
+}
+
+.parcel:focus-visible {
+  outline: none;
+}
+
+.parcel:focus-visible::after {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Its place stays, so nothing moves up while it is open. */
+.parcel:is([data-state="coming"], [data-state="opening"], [data-state="open"], [data-state="leaving"], [data-state="gone"]) {
+  visibility: hidden;
+}
+
+.parcel > canvas {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* How many more wait behind it. */
+.parcel > b {
+  position: absolute;
+  top: calc(100% - 0.28 * var(--parcel-tall));
+  left: calc(50% + 0.3 * var(--parcel-tall));
+  z-index: 1;
+  padding: 0.1em 0.5em;
+  border-radius: var(--radius-pill);
+  background: rgb(var(--overlay-rgb) / 0.88);
+  color: var(--coin);
+  font-size: var(--font-size-xs);
+  font-weight: var(--weight-semibold);
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+/* Over the window while it opens. The player says where things are: `--parcel-u` is a hundredth of the width of the
+   stage it is drawn for, `--parcel-left` and `--parcel-top` its corner, `--parcel-x` and `--parcel-y` the lower middle
+   of its place, `--purse-…` where the purse is. The colours of the light are its own, the same in every look. */
+.parcelLayer {
+  --words-wide: 70;
+
+  position: fixed;
+  inset: var(--app-top) 0 0;
+  z-index: var(--z-raised);
+  display: none;
+  overflow: hidden;
+  cursor: default;
+  user-select: none;
+}
+
+.parcelLayer[data-on] {
+  display: block;
+}
+
+/* The small one opens beside its place, and the screen round it stays as it is. */
+.parcelLayer[data-kind="small"] {
+  pointer-events: none;
+}
+
+.parcelLayer > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* The screen gets dark round one that opens in the middle, all but the purse: a pill is left out, in three pieces. */
+.parcelDark {
+  --round: calc(var(--purse-high) / 2);
+
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 62%, rgb(2 8 7 / 0.55), rgb(1 4 4 / 0.88) 62%);
+  opacity: 0;
+  mask:
+    radial-gradient(farthest-side at 100% 50%, #000 97%, transparent) var(--purse-left) var(--purse-top) / var(--round) var(--purse-high) no-repeat,
+    linear-gradient(#000 0 0) calc(var(--purse-left) + var(--round)) var(--purse-top) / calc(var(--purse-wide) - 2 * var(--round)) var(--purse-high) no-repeat,
+    radial-gradient(farthest-side at 0 50%, #000 97%, transparent) calc(var(--purse-left) + var(--purse-wide) - var(--round)) var(--purse-top) / var(--round) var(--purse-high) no-repeat,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  transition: opacity 380ms ease;
+}
+
+/* No coins fly from a thing. */
+[data-kind="egg"] > .parcelDark {
+  mask: none;
+}
+
+.parcelLayer:not([data-kind="small"]):is([data-state="opening"], [data-state="open"]) > .parcelDark {
+  opacity: 1;
+  animation: parcelDarkens 380ms ease backwards;
+}
+
+.parcelWords {
+  position: absolute;
+  top: calc(var(--parcel-top) + 7.87 * var(--parcel-u));
+  left: calc(var(--parcel-left) + (100 - var(--words-wide)) / 2 * var(--parcel-u));
+  width: calc(var(--words-wide) * var(--parcel-u));
+  color: var(--text-primary);
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
+
+.parcelWords > p {
+  margin: 0;
+}
+
+.parcelWords p > span {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.parcelWords i {
+  display: inline-block;
+  font-style: normal;
+}
+
+.parcelWords > .parcelSum {
+  font-size: calc(6.6 * var(--parcel-u));
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.parcelSum > span {
+  background: linear-gradient(#fff6d8 18%, #f6cf74 52%, #d9962c 88%);
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 calc(0.25 * var(--parcel-u)) calc(0.5 * var(--parcel-u)) rgb(var(--shadow-rgb) / 0.75));
+}
+
+.parcelWords > .parcelName {
+  color: #eaf1ff;
+  font-size: calc(4.2 * var(--parcel-u));
+  font-weight: 900;
+  line-height: 1.1;
+  text-shadow:
+    0 0 calc(1.6 * var(--parcel-u)) rgb(110 160 255 / 0.8),
+    0 calc(0.2 * var(--parcel-u)) calc(0.5 * var(--parcel-u)) rgb(var(--shadow-rgb) / 0.8);
+}
+
+.parcelWords > .parcelWhy {
+  margin-top: calc(0.4 * var(--parcel-u));
+  font-size: calc(1.9 * var(--parcel-u));
+  font-weight: var(--weight-medium);
+  text-shadow: 0 calc(0.1 * var(--parcel-u)) calc(0.5 * var(--parcel-u)) rgb(var(--shadow-rgb));
+}
+
+.parcelWords > .parcelNote {
+  margin-top: calc(0.3 * var(--parcel-u));
+  color: var(--text-secondary);
+  font-size: calc(1.4 * var(--parcel-u));
+  text-shadow: 0 calc(0.1 * var(--parcel-u)) calc(0.4 * var(--parcel-u)) rgb(var(--shadow-rgb));
+}
+
+.parcelWords > img {
+  display: block;
+  width: calc(17 * var(--parcel-u));
+  height: calc(17 * var(--parcel-u));
+  margin: calc(-2 * var(--parcel-u)) auto calc(0.4 * var(--parcel-u));
+  object-fit: contain;
+  filter: drop-shadow(0 calc(0.5 * var(--parcel-u)) calc(1.4 * var(--parcel-u)) rgb(90 130 255 / 0.55));
+}
+
+[data-kind="casket"] .parcelSum {
+  font-size: calc(8.2 * var(--parcel-u));
+}
+
+[data-kind="egg"] > .parcelWords {
+  top: calc(var(--parcel-top) + 5.9 * var(--parcel-u));
+}
+
+/* To the left of it, on the line of the buttons. */
+[data-kind="small"] > .parcelWords {
+  top: calc(var(--parcel-y) - 9px);
+  right: calc(100% - var(--parcel-x) + 63px);
+  left: auto;
+  width: calc(24 * var(--parcel-u));
+  text-align: right;
+}
+
+[data-kind="small"] .parcelSum {
+  font-size: calc(2.9 * var(--parcel-u));
+}
+
+[data-kind="small"] > .parcelWords > .parcelWhy {
+  margin-top: 0;
+  font-size: calc(1.15 * var(--parcel-u));
+}
+
+.parcelChoices {
+  position: absolute;
+  top: calc(var(--parcel-top) + 50.9 * var(--parcel-u));
+  right: 0;
+  left: 0;
+  display: flex;
+  gap: calc(0.8 * var(--parcel-u));
+  justify-content: center;
+}
+
+.parcelChoices > .uiButton {
+  padding: 0 calc(2.2 * var(--parcel-u));
+  font-size: max(var(--font-size-md), calc(1.25 * var(--parcel-u)));
+}
+
+@media (orientation: portrait) and (max-width: 768px) {
+  .parcelLayer {
+    --words-wide: 100;
+  }
+
+  :is([data-kind="club"], [data-kind="casket"], [data-kind="egg"]) > .parcelWords {
+    top: calc(var(--parcel-top) + 28.1 * var(--parcel-u));
+  }
+
+  .parcelWords > .parcelSum,
+  [data-kind="casket"] .parcelSum {
+    font-size: calc(14 * var(--parcel-u));
+  }
+
+  .parcelWords > .parcelName {
+    font-size: calc(10 * var(--parcel-u));
+  }
+
+  .parcelWords > .parcelWhy {
+    font-size: calc(4.6 * var(--parcel-u));
+  }
+
+  .parcelWords > .parcelNote {
+    font-size: calc(3.7 * var(--parcel-u));
+  }
+
+  .parcelWords > img {
+    width: calc(44 * var(--parcel-u));
+    height: calc(44 * var(--parcel-u));
+  }
+
+  /* Under it there: beside it is no room. */
+  [data-kind="small"] > .parcelWords {
+    top: calc(var(--parcel-y) + 6px);
+    right: auto;
+    left: calc(var(--parcel-x) - 25 * var(--parcel-u));
+    width: calc(50 * var(--parcel-u));
+    text-align: center;
+  }
+
+  [data-kind="small"] .parcelSum {
+    font-size: calc(6.4 * var(--parcel-u));
+  }
+
+  [data-kind="small"] > .parcelWords > .parcelWhy {
+    font-size: calc(3.1 * var(--parcel-u));
+  }
+
+  .parcelChoices {
+    top: calc(var(--parcel-top) + 188.3 * var(--parcel-u));
+    gap: calc(3 * var(--parcel-u));
+  }
+
+  .parcelChoices > .uiButton {
+    padding: 0 calc(7 * var(--parcel-u));
+    font-size: calc(4.2 * var(--parcel-u));
+  }
+}
+
+/* The words come letter by letter out of the light, and go in the same way. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-theme-motion="static"]) [data-state="open"] > .parcelWords i {
+    animation: parcelLetterComes 460ms cubic-bezier(0.2, 0.9, 0.3, 1) calc(var(--at) + var(--nth) * 17ms) both;
+  }
+
+  :root:not([data-theme-motion="static"]) [data-state="open"] > .parcelWords > .parcelSum > span {
+    animation: parcelRises 620ms cubic-bezier(0.2, 0.8, 0.3, 1) 130ms both;
+  }
+
+  :root:not([data-theme-motion="static"]) [data-state="open"] > .parcelWords > img {
+    animation:
+      parcelRises 950ms cubic-bezier(0.2, 0.8, 0.3, 1) 200ms both,
+      parcelFloats 3400ms ease-in-out 1200ms infinite;
+  }
+
+  :root:not([data-theme-motion="static"]) [data-state="leaving"] > .parcelWords i {
+    animation: parcelLetterGoes 340ms ease-in calc(var(--nth) * 9ms) both;
+  }
+
+  :root:not([data-theme-motion="static"]) [data-state="leaving"] > .parcelWords > :is(img, .parcelSum) {
+    animation: parcelLetterGoes 360ms ease-in both;
+  }
+}
+
+@keyframes parcelDarkens {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes parcelLetterComes {
+  from {
+    opacity: 0;
+    filter: blur(8px) brightness(3);
+    transform: translateY(1.1em) scale(0.6);
+  }
+  60% {
+    filter: blur(0) brightness(1.7);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+
+@keyframes parcelLetterGoes {
+  to {
+    opacity: 0;
+    filter: blur(7px);
+    transform: translateY(-0.9em) scale(1.12);
+  }
+}
+
+@keyframes parcelRises {
+  from {
+    opacity: 0;
+    transform: translateY(calc(24 * var(--parcel-u))) scale(0.12);
+  }
+  45% {
+    opacity: 1;
+  }
+  72% {
+    transform: translateY(calc(-0.8 * var(--parcel-u))) scale(1.1);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes parcelFloats {
+  50% {
+    transform: translateY(calc(-0.7 * var(--parcel-u)));
+  }
+}
