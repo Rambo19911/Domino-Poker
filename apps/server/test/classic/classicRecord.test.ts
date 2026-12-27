@@ -22,8 +22,8 @@ const BOT: MatchPlayer = { kind: "bot" };
 /** A match played to its end; `controls` are the seats' hands at the end (a leaver's is a bot, the away are away). */
 function finished(controls: readonly [Control, Control, Control, Control]): Table {
   let { table } = openTable({ matchId: MATCH, setup: { seed: "record", target: 50 }, controls: ["bot", "bot", "bot", "bot"] }, 0, TIMES);
-  for (let now = 0; table.game.phase.kind !== "matchOver"; ) {
-    now = wakeAt(table)!;
+  while (table.game.phase.kind !== "matchOver") {
+    const now = wakeAt(table)!;
     table = tableStep(table, { type: "WAKE" }, now, TIMES).table;
   }
   return { ...table, seats: [0, 1, 2, 3].map((at) => ({ control: controls[at]!, timeouts: 0 })) as unknown as Table["seats"] };
