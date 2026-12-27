@@ -1,5 +1,5 @@
 import type { ActionResult, AdminCupOverview, CupAction } from "./cup";
-import { answerKind, type AdminUpdate, type UpdateAction, type UpdateAnswer } from "./update";
+import { answerKind, type AdminUpdate, type UpdateAction } from "./update";
 
 /**
  * Admin paneļa API klients (sk. docs/TODO/admin-panel-plan.md, Fāze 0). Runā ar serveri
@@ -19,13 +19,14 @@ function resolveApiBase(): string {
   if (fromEnv !== undefined) {
     return fromEnv;
   }
-  if (typeof window !== "undefined") {
-    const host = window.location.hostname;
-    if (host !== "localhost" && host !== "127.0.0.1") {
-      return ""; // prod same-origin: Caddy proxē /admin/* uz serveri
-    }
+  if (typeof window !== "undefined" && !isThisComputer(window.location.hostname)) {
+    return ""; // prod same-origin: Caddy proxē /admin/* uz serveri
   }
   return "http://localhost:4000";
+}
+
+function isThisComputer(host: string): boolean {
+  return host === "localhost" || host === "127.0.0.1";
 }
 
 const API_BASE = resolveApiBase();
@@ -517,24 +518,68 @@ export async function apiCupAction(
   return res.ok ? { ok: true, result: (await res.json()) as ActionResult } : { ok: false, error: await readError(res) };
 }
 
-// --- Update service (slice U6) ---
+// --- Pages that stay while the server is restarted ---
+
+export type Answer<View> =
+  | { readonly kind: "view"; readonly view: View }
+  /** Nobody there, or not able to answer. */
+  | { readonly kind: "away" }
+  | { readonly kind: "signed_out" }
+  | { readonly kind: "refused"; readonly error: string };
 
 /** A server that is being restarted may take a connection and never answer on it. */
-const UPDATE_ANSWER_MS = 10_000;
+const ANSWER_MS = 10_000;
 
-export const apiUpdate = (): Promise<UpdateAnswer> => askUpdate("/admin/update", "GET");
-export const apiUpdateAction = (action: UpdateAction): Promise<UpdateAnswer> => askUpdate(`/admin/update/${action}`, "POST");
-
-/** Never rejects: a server that cannot be reached is an answer this page expects. */
-async function askUpdate(path: string, method: "GET" | "POST"): Promise<UpdateAnswer> {
+/** Never rejects: a server that cannot be reached is an answer such a page expects. */
+async function ask<View>(path: string, method: "GET" | "POST", body?: unknown): Promise<Answer<View>> {
   try {
-    const res = await request(path, method, undefined, AbortSignal.timeout(UPDATE_ANSWER_MS));
+    const res = await request(path, method, body, AbortSignal.timeout(ANSWER_MS));
     const kind = answerKind(res.status);
     if (kind === "view") {
-      return { kind, view: (await res.json()) as AdminUpdate };
+      return { kind, view: (await res.json()) as View };
     }
     return kind === "refused" ? { kind, error: await readError(res) } : { kind };
   } catch {
     return { kind: "away" };
   }
+}
+
+// --- Update service (slice U6) ---
+
+export const apiUpdate = (): Promise<Answer<AdminUpdate>> => ask("/admin/update", "GET");
+export const apiUpdateAction = (action: UpdateAction): Promise<Answer<AdminUpdate>> => ask(`/admin/update/${action}`, "POST");
+
+// --- Switches ---
+
+/** A part of the game that can be switched off while it runs. */
+export interface GameSwitch {
+  readonly key: string;
+  readonly on: boolean;
+  /** What players see when it is off. */
+  readonly whenOff: string;
+  /** `null`: it was never switched. */
+  readonly lastChange: { readonly reason: string; readonly changedBy: string; readonly changedAt: number } | null;
+}
+
+export interface SwitchesView {
+  readonly switches: readonly GameSwitch[];
+  /** Pages of players that have the second connection open. */
+  readonly connections: number;
+  /** Reviews that wait to be made. */
+  readonly queue: number;
+  /** Of the processor, over the last minute: 1 is as much as it can do. `null`: not known. */
+  readonly load: number | null;
+}
+
+export const apiSwitches = (): Promise<Answer<SwitchesView>> => askSwitches("GET");
+export const apiSwitch = (change: { readonly key: string; readonly on: boolean; readonly reason: string }): Promise<Answer<SwitchesView>> => askSwitches("POST", change);
+
+async function askSwitches(method: "GET" | "POST", change?: unknown): Promise<Answer<SwitchesView>> {
+  const answer = await ask<SwitchesView & { readonly load: number }>("/admin/switches", method, change);
+  return answer.kind === "view" ? { kind: "view", view: { ...answer.view, load: loadOf(answer.view.load) } } : answer;
+}
+
+/** Windows does not count its load, and the server says 0 there. The live one says 0 when it has nothing to do, and there it is true. */
+function loadOf(load: number): number | null {
+  return load === 0 && isThisComputer(new URL(API_BASE, window.location.href).hostname) ? null : load;
 }

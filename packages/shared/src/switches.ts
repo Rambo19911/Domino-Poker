@@ -4,8 +4,8 @@
  * out it is never renamed.
  */
 export const SWITCHES = {
-  social: "No presence, no notices; friends are still listed",
-  inviteBonus: "Friends are made, their coins come later"
+  social: "Nobody sees who is online and no news of friends comes; the friends themselves stay in the list",
+  inviteBonus: "Whoever is invited becomes a friend at once; the coins for it come when this is on again"
 } as const;
 
 export type SwitchKey = keyof typeof SWITCHES;
