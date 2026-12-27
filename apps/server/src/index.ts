@@ -74,6 +74,7 @@ import { isSlotStore } from "./storage/SlotStore.js";
 import { LastSeen } from "./social/LastSeen.js";
 import { SocialGateway } from "./social/SocialGateway.js";
 import { SocialHub } from "./social/SocialHub.js";
+import { placesOf } from "./social/places.js";
 import { SoloGameService } from "./solo/SoloGameService.js";
 import { isSoloGameStore } from "./storage/SoloGameStore.js";
 import { isSpTokenStore } from "./storage/SpTokenStore.js";
@@ -529,13 +530,16 @@ const gateway = new WebSocketGateway({
 });
 // Vēlu-saistīts: bana izpilde (disconnectUser) tagad var atrast dzīvās sesijas.
 gatewayHolder.current = gateway;
-// Who is online, and who hears of it: friends.
+// Who is online and at which table, and who hears of it: friends.
 const friends = new FriendStore(storage);
 const hub = lastSeen
   ? new SocialHub({
       circleOf: async (userId) => new Map((await friends.friendsOf(userId)).map((friend) => [friend, { friend: true, mate: false }])),
       asksFor: async (userId) => (await friends.list(userId)).asking.length,
       onVisit: (userId) => inviteBonuses?.look(userId),
+      // Asked only while somebody is online: by then every game below is there.
+      placesOf: () =>
+        placesOf({ poker: rooms, sessions: gateway, classic: classicModule?.rooms, cup: cupModule?.tables, mayStartGame: () => updates.mayStartGame() }),
       lastSeen,
       clock,
       createScheduler: () => new SystemTurnTimerScheduler({ clock }),

@@ -6,6 +6,7 @@ import {
   type CupTableReplyCode,
   type CupTableWatchErrorCode,
   type GiftRequest,
+  type PublicKey,
   type PublicLoadout,
   type ReactionId
 } from "@domino-poker/shared";
@@ -279,6 +280,12 @@ export class CupTables implements GatewayExtension {
   /** Whether the account has a seat at a live table: it plays in the cup now (Classic's J19 asks this). */
   isSeated(userId: string): boolean {
     return this.tableOf.has(userId);
+  }
+
+  /** Who has a seat in a match that is not over, connected or not. A table stays live after its match, until the stage is over. */
+  playing(): readonly PublicKey[] {
+    const matches = [...this.tables.values()].filter(({ host }) => host.result() === undefined);
+    return matches.flatMap(({ seated }) => [...seated.values()].map(({ author }) => author.publicKey));
   }
 
   /** How many connections watch the table now. None watch a table that is not live. */

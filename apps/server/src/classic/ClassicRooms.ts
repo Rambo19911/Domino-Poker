@@ -17,7 +17,7 @@ import type { ClassicMatches, SeatMove, TableHost } from "./classicMatches.js";
 import type { ClassicMoney } from "./classicMoney.js";
 import { planEffects, type Action } from "./classicPlan.js";
 import { tableFrame } from "./classicTableView.js";
-import { listOrder, roomSummary, roomView, seatOfPlayer, type LiveRoom } from "./classicView.js";
+import { listOrder, roomSummary, roomView, seatOfPlayer, type LiveRoom, type Profiles } from "./classicView.js";
 import type { MatchCancel, MatchSettlement } from "./ClassicStore.js";
 import type { CloseReason, PlayerId, Room, Rules, Seat, Seats } from "./room.js";
 import { holders, RoomCell, RoomIndex, type Turn } from "./roomCell.js";
@@ -90,6 +90,13 @@ export interface ClassicRoomsDeps {
   readonly newRoomId: () => string;
   readonly newSeed: () => string;
   readonly log: (line: string) => void;
+}
+
+/** A room that is not closed, with the people it has had. */
+export interface OpenRoom {
+  readonly room: LiveRoom;
+  readonly createdAt: number;
+  readonly profiles: Profiles;
 }
 
 /** The room list as one kind of page is sent it. */
@@ -379,6 +386,11 @@ export class ClassicRooms {
   /** Whether the room is still in memory: open, or closed with a debit still to settle. The reconcile loop leaves its fees alone. */
   isLive(roomId: string): boolean {
     return this.cells.has(roomId);
+  }
+
+  /** Every room that is not closed, as it is now. */
+  open(): readonly OpenRoom[] {
+    return [...this.cells.values()].flatMap(({ room, createdAt, profiles }) => (room.state === "CLOSED" ? [] : [{ room, createdAt, profiles }]));
   }
 
   /** People at matches that are on, disconnected ones included. */
@@ -755,11 +767,8 @@ export class ClassicRooms {
 
   /** `fives`: with the rooms for All Fives, and with what a room may be opened for. */
   private listFrame(fives: boolean): string {
-    const live = [...this.cells.values()].flatMap((cell) => {
-      const room = cell.room;
-      return room.state === "CLOSED" || (room.rules === "fives" && !fives) ? [] : [{ room, createdAt: cell.createdAt, profiles: cell.profiles }];
-    });
-    const rooms = live.sort(listOrder).map((one) => roomSummary(one.room, one.profiles));
+    const listed = this.open().filter(({ room }) => fives || room.rules === "classic");
+    const rooms = [...listed].sort(listOrder).map((one) => roomSummary(one.room, one.profiles));
     const games = fives ? { games: ["classic", "fives"] as const } : {};
     return frame({ type: "CLASSIC_ROOMS", serverNow: this.deps.clock(), rooms, ...games });
   }

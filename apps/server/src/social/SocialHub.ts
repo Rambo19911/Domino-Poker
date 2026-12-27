@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 import type { PublicKey, social } from "@domino-poker/shared";
 
 import { failureKind } from "../cup/failureKind.js";
@@ -21,6 +23,8 @@ export interface SocialHubOptions {
   readonly circleOf: (userId: string) => Promise<Circle>;
   /** How many ask the account to be friends. Asked when it comes; every change after that has to come as `SOCIAL_FRIEND`. Without it nobody does. */
   readonly asksFor?: ((userId: string) => Promise<number>) | undefined;
+  /** Where everybody sits who sits at a table, by the public key. Asked now and then while anybody is online; without it nobody sits. */
+  readonly placesOf?: (() => ReadonlyMap<PublicKey, social.Place>) | undefined;
   /** An account has come, or has gone. Nobody waits for what is done then, and it may not throw. */
   readonly onVisit?: ((userId: string) => void) | undefined;
   readonly lastSeen: Pick<LastSeen, "now">;
@@ -35,6 +39,8 @@ const PATIENCE_MS = 30_000;
 const SEEN_EVERY_MS = 5 * 60_000;
 /** So soon a circle is asked for again that the database did not give. */
 const READ_AGAIN_MS = 15_000;
+/** So often it is looked who has sat down or stood up. */
+const PLACES_EVERY_MS = 2_000;
 
 /** An account that is online. */
 interface Present {
@@ -45,6 +51,12 @@ interface Present {
   readonly links: Set<SocialLink>;
   /** Those of its circle who are online. Each of them has this one in theirs: only `tie` and `leave` change it. */
   readonly circle: Map<Present, Ties>;
+  /** The circle has changed and is not read anew yet: see `isSure`. */
+  isCircleOld: boolean;
+  /** Where it sits, as it was looked last; `null`: at no table. */
+  place: social.Place | null;
+  /** Those of its circle whose place it has still to be told. */
+  readonly moved: Set<Present>;
   /** How many ask it to be friends, as its pages were told last: a page that comes later is told the same. */
   asks: number;
   /** News that wait until the circle is known, for the first message says who of it is online. `undefined`: it is known. */
@@ -58,9 +70,9 @@ interface Present {
  * Who is online, and the way to every page of an account.
  *
  * An account is online while it has a page on the social line, and for 30 s after. Its circle alone hears of it:
- * when the first page comes and when the last one is gone for good. The hub remembers only who of a circle is
- * online too, and how many ask it to be friends. The database is asked when an account comes and when its circle has
- * changed, never for a message.
+ * when the first page comes, when the last one is gone for good, and at which table it sits meanwhile. The hub
+ * remembers only who of a circle is online too, where they sit, and how many ask it to be friends. The database is
+ * asked when an account comes and when its circle has changed, never for a message.
  */
 export class SocialHub implements SocialListener {
   private readonly present = new Map<string, Present>();
@@ -70,10 +82,12 @@ export class SocialHub implements SocialListener {
   private changes = 0;
   private readonly reading: WakeLoop;
   private readonly visits: WakeLoop;
+  private readonly places: WakeLoop;
 
   constructor(private readonly options: SocialHubOptions) {
     this.reading = startWakeLoop(() => this.readCircles(), READ_AGAIN_MS);
     this.visits = startWakeLoop(() => this.writeEverybody(), SEEN_EVERY_MS);
+    this.places = startWakeLoop(async () => this.tellPlaces(), PLACES_EVERY_MS);
   }
 
   connected(link: SocialLink): void {
@@ -133,6 +147,7 @@ export class SocialHub implements SocialListener {
     this.changes += 1;
     const one = this.present.get(userId);
     if (one !== undefined) {
+      one.isCircleOld = true;
       this.read(one);
     }
   }
@@ -154,7 +169,7 @@ export class SocialHub implements SocialListener {
       patience.cancel();
     }
     this.present.clear();
-    await Promise.all([written, this.reading.stop(), this.visits.stop()]);
+    await Promise.all([written, this.reading.stop(), this.visits.stop(), this.places.stop()]);
   }
 
   private come({ userId, publicKey }: SocialLink): Present {
@@ -164,6 +179,9 @@ export class SocialHub implements SocialListener {
       since: this.options.clock(),
       links: new Set(),
       circle: new Map(),
+      isCircleOld: false,
+      place: null,
+      moved: new Set(),
       asks: 0,
       held: [],
       askAgainAt: 0,
@@ -236,6 +254,7 @@ export class SocialHub implements SocialListener {
 
   /** `circle` is what the database has now. Both sides hear of every difference, and nobody of anything else. */
   private meet(one: Present, circle: Circle): void {
+    one.isCircleOld = false;
     const changes: social.PersonState[] = [];
     for (const other of one.circle.keys()) {
       if (!circle.has(other.userId)) {
@@ -261,10 +280,26 @@ export class SocialHub implements SocialListener {
     return {
       type: "SOCIAL_STATE",
       now: this.options.clock(),
-      online: [...one.circle].map(([other, ties]) => personOf(other, ties)),
+      online: [...one.circle].map(([other, ties]) => (isSure(one, other) ? personOf(other, ties) : placeLater(one, other, ties))),
       // Nobody counts the others yet.
       unread: { letters: 0, requests: 0, team: 0, teamRequests: 0, friends: one.asks }
     };
+  }
+
+  /** Looks where everybody sits now. A page hears of all who have moved in one message, and nothing if nobody has. */
+  private tellPlaces(): void {
+    if (this.present.size === 0) {
+      return;
+    }
+    const places = this.options.placesOf?.();
+    for (const one of this.present.values()) {
+      const place = places?.get(one.publicKey) ?? null;
+      if (!isDeepStrictEqual(place, one.place)) {
+        one.place = place;
+        one.circle.forEach((_ties, reader) => reader.moved.add(one));
+      }
+    }
+    this.present.forEach((reader) => tell(reader, takeMoved(reader)));
   }
 
   /** Resolves when everybody is written down, and whoever went before. */
@@ -287,10 +322,31 @@ function tie(one: Present, other: Present, ties: Ties | undefined): social.Perso
 }
 
 /** Somebody online, as one who has these ties to them sees them. Who has none sees nobody there, and is not told why. */
-function personOf({ publicKey }: Present, ties: Ties | undefined): social.PersonState {
+function personOf({ publicKey, place }: Pick<Present, "publicKey" | "place">, ties: Ties | undefined): social.PersonState {
   return ties === undefined
     ? { u: publicKey, friend: false, online: false, seenAt: null }
-    : { u: publicKey, friend: ties.friend, online: true, place: null };
+    : { u: publicKey, friend: ties.friend, online: true, place };
+}
+
+/** Not while the circle of either is read anew: one of them may just have blocked the other, and where they sit is told neither way. */
+const isSure = (reader: Present, one: Present): boolean => !reader.isCircleOld && !one.isCircleOld;
+
+/** Online, as it was; the place, if there is one, follows once it is known that the two still know each other. */
+function placeLater(reader: Present, one: Present, ties: Ties): social.PersonState {
+  if (one.place !== null) {
+    reader.moved.add(one);
+  }
+  return personOf({ publicKey: one.publicKey, place: null }, ties);
+}
+
+/** Whose place the reader is to be told now, as they are; the rest wait. Who is not in the circle any more is not told of. */
+function takeMoved(reader: Present): social.PersonState[] {
+  const now = [...reader.moved].filter((one) => isSure(reader, one));
+  now.forEach((one) => reader.moved.delete(one));
+  return now.flatMap((one) => {
+    const ties = reader.circle.get(one);
+    return ties === undefined ? [] : [personOf(one, ties)];
+  });
 }
 
 const isSame = (one: Ties | undefined, other: Ties): boolean => one?.friend === other.friend && one.mate === other.mate;
