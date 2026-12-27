@@ -139,6 +139,10 @@ export const accountDonationsSql = (param: string): string =>
 /** The name on the donations of an account that is deleted: they stay, for the fund is made of them. */
 export const FORMER_PLAYER = "Former player";
 
+/** `AuthStore.seen`. Parameters: the time, the account. */
+export const seenSql = (parameter: "$" | "?"): string =>
+  `UPDATE users SET last_seen_at = ${parameter}1 WHERE id = ${parameter}2 AND (last_seen_at IS NULL OR last_seen_at < ${parameter}1)`;
+
 /** Login tokena ieraksts. Glabā tikai `sha256(token)`, NEKAD raw tokenu. */
 export interface AuthTokenRecord {
   readonly tokenHash: string;
@@ -181,6 +185,11 @@ export interface AuthStore {
   getUserByUsernameNorm(usernameNorm: string): Promise<StoredUser | undefined>;
   getUserByEmailNorm(emailNorm: string): Promise<StoredUser | undefined>;
   updateUserProfile(id: string, update: ProfileUpdate): Promise<UpdateProfileResult>;
+  /**
+   * The account was here at `at`. An earlier time than the one it has changes nothing, and
+   * `users.updated_at` stays: it is the version of the avatar's picture.
+   */
+  seen(userId: string, at: number): Promise<void>;
   /**
    * Admin konta rediģēšana (Fāze 2.1): atomiski iestata username/email/avatar VIENĀ
    * UPDATE. `"conflict"` pie UNIQUE pārkāpuma (username_norm/email_norm), `"not_found"`,

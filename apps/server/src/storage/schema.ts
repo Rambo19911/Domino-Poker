@@ -1327,6 +1327,17 @@ function visitCountsSchema(t: DialectTypes): string {
 }
 
 /**
+ * 0038: when an account was last here (`AuthStore.seen`). NULL: not since this column is there.
+ * Only adds.
+ */
+function lastSeenSchema(t: DialectTypes, dialect: SchemaDialect): string {
+  const addColumn = dialect === "pg" ? "ADD COLUMN IF NOT EXISTS" : "ADD COLUMN";
+  return `
+  ALTER TABLE users ${addColumn} last_seen_at ${t.bigint};
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1388,6 +1399,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0034_daily_wheel", up: dailyWheelSchema(t) },
     { id: "0035_all_fives", up: allFivesSchema(t, dialect) },
     { id: "0036_avatar_sizes", up: avatarSizesSchema(t, dialect) },
-    { id: "0037_visit_counts", up: visitCountsSchema(t) }
+    { id: "0037_visit_counts", up: visitCountsSchema(t) },
+    { id: "0038_last_seen", up: lastSeenSchema(t, dialect) }
   ];
 }

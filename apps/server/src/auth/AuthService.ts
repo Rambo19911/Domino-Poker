@@ -135,6 +135,8 @@ export interface AuthServiceOptions {
    * NETIEK izsniegts). `undefined` = banu nav (vai funkcija atspējota). Injicē `index.ts`.
    */
   readonly banChecker?: ((userId: string) => Promise<BanInfo | undefined>) | undefined;
+  /** Told of the account at every token that is good. Nothing waits for it. */
+  readonly onSeen?: ((userId: string) => void) | undefined;
 }
 
 /**
@@ -151,6 +153,7 @@ export class AuthService {
   private readonly appBaseUrl: string;
   private readonly resetTtlMs: number;
   private readonly banChecker: ((userId: string) => Promise<BanInfo | undefined>) | undefined;
+  private readonly onSeen: ((userId: string) => void) | undefined;
   /** Kešots dummy hašs login timing-uzbrukuma mazināšanai (lietotājs nav atrasts). */
   private dummyHash: Promise<string> | undefined;
 
@@ -162,6 +165,7 @@ export class AuthService {
     this.appBaseUrl = options.appBaseUrl ?? "";
     this.resetTtlMs = options.resetTtlMs ?? RESET_TTL_MS;
     this.banChecker = options.banChecker;
+    this.onSeen = options.onSeen;
   }
 
   async register(input: RegisterInput): Promise<RegisterResult> {
@@ -262,6 +266,7 @@ export class AuthService {
     if (record.expiresAt - now < this.tokenTtlMs / 2) {
       await this.store.touchAuthToken(tokenHash, now, now + this.tokenTtlMs);
     }
+    this.onSeen?.(user.id);
     return toSelfUser(user);
   }
 

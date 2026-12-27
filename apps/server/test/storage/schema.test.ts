@@ -39,7 +39,8 @@ const EXPECTED_IDS = [
   "0034_daily_wheel",
   "0035_all_fives",
   "0036_avatar_sizes",
-  "0037_visit_counts"
+  "0037_visit_counts",
+  "0038_last_seen"
 ];
 
 const SHARED_TABLES = [

@@ -65,6 +65,7 @@ import { isBossTicketStore } from "./storage/BossTicketStore.js";
 import { isCoinStore } from "./storage/CoinStore.js";
 import { SlotService } from "./slots/SlotService.js";
 import { isSlotStore } from "./storage/SlotStore.js";
+import { LastSeen } from "./social/LastSeen.js";
 import { SoloGameService } from "./solo/SoloGameService.js";
 import { isSoloGameStore } from "./storage/SoloGameStore.js";
 import { isSpTokenStore } from "./storage/SpTokenStore.js";
@@ -190,13 +191,16 @@ const isUserBannedBool = banService
 const isIpBannedBool = banService
   ? async (ip: string) => (await banService.isIpBanned(ip)) !== undefined
   : undefined;
+// When each account was last here.
+const lastSeen = isAuthStore(storage) ? new LastSeen({ store: storage, clock, log: (line) => console.error(line) }) : undefined;
 const authService = isAuthStore(storage)
   ? new AuthService({
       store: storage,
       clock,
       emailSender,
       appBaseUrl: config.email.appBaseUrl,
-      banChecker
+      banChecker,
+      onSeen: (userId) => lastSeen?.saw(userId)
     })
   : undefined;
 // Fāze 0: zelta monētu maks (virtuālā valūta). Gan SqliteStorage, gan PostgresStorage

@@ -126,4 +126,30 @@ describeIfPostgres("runMigrations on PostgreSQL", () => {
     await schema.sql.query(MIGRATIONS.find((migration) => migration.id === "0035_all_fives")!.up);
     expect(await rows("classic_matches")).toHaveLength(2);
   });
+
+  it("0038 changes nothing of the accounts there were and says of none when it was here; run again it keeps what was written since", async () => {
+    const before = MIGRATIONS.filter((migration) => migration.id < "0038_last_seen");
+    const migrations = MIGRATIONS.filter((migration) => migration.id <= "0038_last_seen");
+    // As the release before makes an account: it does not know the column.
+    const add = (id: string) =>
+      schema.sql.query(
+        `INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at) VALUES ($1, $1, $1, 'h', 'avatar-01', 1, 1)`,
+        [id]
+      );
+    const accounts = async (): Promise<unknown[]> => (await schema.sql.query("SELECT * FROM users ORDER BY id")).rows;
+    await runMigrations(pool(), { migrations: before });
+    await add("a");
+    const [a] = await accounts();
+
+    expect(await runMigrations(pool(), { migrations })).toEqual(["0038_last_seen"]);
+    await add("b");
+    expect(await accounts()).toEqual([
+      { ...(a as object), last_seen_at: null },
+      { ...(a as object), id: "b", username: "b", username_norm: "b", last_seen_at: null }
+    ]);
+
+    await schema.sql.query("UPDATE users SET last_seen_at = 1766300000000 WHERE id = 'a'");
+    await schema.sql.query(MIGRATIONS.find((migration) => migration.id === "0038_last_seen")!.up);
+    expect((await accounts())[0]).toMatchObject({ id: "a", last_seen_at: "1766300000000" });
+  });
 });

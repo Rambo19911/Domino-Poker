@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AuthService } from "../../src/auth/AuthService.js";
+import { LastSeen } from "../../src/social/LastSeen.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
+import { querySqlite } from "../storage/querySqlite.js";
 
 const TTL = 1000;
 
@@ -149,5 +151,38 @@ describe("AuthService (with SqliteStorage)", () => {
     if (!bob.ok) return;
     const clash = await auth.updateProfile(bob.user.id, { username: "Alicia", avatar: "avatar-02" });
     expect(clash).toEqual({ ok: false, error: "username_taken" });
+  });
+
+  describe("when an account was last here", () => {
+    const MINUTE = 60_000;
+    const lastSeen = () => querySqlite(storage, "SELECT last_seen_at AS at FROM users ORDER BY created_at");
+
+    beforeEach(() => {
+      const clock = () => now;
+      const seen = new LastSeen({ store: storage, clock, log: () => undefined });
+      auth = new AuthService({ store: storage, clock, onSeen: (userId) => seen.saw(userId) });
+    });
+
+    it("is written once by two requests in four minutes, and again after six; the avatar keeps its version", async () => {
+      const start = now;
+      const reg = await auth.register({ username: "Alice", password: "secret123", email: "alice@x.co" });
+      const phone = await auth.login({ username: "Alice", password: "secret123" });
+      if (!reg.ok || !phone.ok) throw new Error("no account");
+      expect(lastSeen()).toEqual([{ at: null }]);
+
+      for (const [minutes, token, written] of [[0, reg.token, 0], [4, reg.token, 0], [4, phone.token, 0], [6, phone.token, 6], [10, reg.token, 6]] as const) {
+        now = start + minutes * MINUTE;
+        expect((await auth.resolveToken(token))?.avatarVersion).toBe(start);
+        expect(lastSeen()).toEqual([{ at: start + written * MINUTE }]);
+      }
+    });
+
+    it("is not written by a token that is refused", async () => {
+      const reg = await auth.register({ username: "Alice", password: "secret123", email: "alice@x.co" });
+      if (!reg.ok) throw new Error("no account");
+      await auth.logout(reg.token);
+      expect(await auth.resolveToken(reg.token)).toBeUndefined();
+      expect(lastSeen()).toEqual([{ at: null }]);
+    });
   });
 });

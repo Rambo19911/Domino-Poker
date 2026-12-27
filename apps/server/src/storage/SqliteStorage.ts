@@ -38,7 +38,7 @@ import type {
   StoredUser,
   UserRecord
 } from "../auth/AuthStore.js";
-import { accountCupsSql, accountDonationsSql, FORMER_PLAYER, holdsAccount } from "../auth/AuthStore.js";
+import { accountCupsSql, accountDonationsSql, FORMER_PLAYER, holdsAccount, seenSql } from "../auth/AuthStore.js";
 import {
   ADMIN_LOGIN_CODE_ID,
   type AdminAuditEntry,
@@ -535,6 +535,10 @@ export class SqliteStorage
       .prepare(`UPDATE users SET public_key = COALESCE(public_key, ?) WHERE id = ? RETURNING public_key`)
       .get(newPublicKey(), userId) as { readonly public_key: string } | undefined;
     return given && storedPublicKey(given.public_key);
+  }
+
+  async seen(userId: string, at: number): Promise<void> {
+    this.db.prepare(seenSql("?")).run(at, userId);
   }
 
   async updateUserProfile(id: string, update: ProfileUpdate): Promise<UpdateProfileResult> {

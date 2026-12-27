@@ -2489,6 +2489,39 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
       });
     });
 
+    describe("when an account was last here", () => {
+      /** Each account's time; PostgreSQL gives a BIGINT as text, SQLite as a number. */
+      const lastSeen = async () => {
+        const rows = (await query("SELECT last_seen_at FROM users ORDER BY id")) as readonly { readonly last_seen_at: unknown }[];
+        return rows.map(({ last_seen_at: at }) => (at === null ? null : Number(at)));
+      };
+
+      beforeEach(async () => {
+        await storage.createUser(makeUser());
+        await storage.createUser(makeUser({ id: "user-2", username: "Two", usernameNorm: "two" }));
+      });
+
+      it("is unknown until it is seen, never goes back, and leaves the avatar's version as it was", async () => {
+        expect(await lastSeen()).toEqual([null, null]);
+        for (const [at, kept] of [[5000, 5000], [4999, 5000], [5000, 5000], [9000, 9000], [1, 9000]] as const) {
+          await storage.seen("user-1", at);
+          expect(await lastSeen()).toEqual([kept, null]);
+        }
+        expect((await storage.getUserById("user-1"))!.updatedAt).toBe(1000);
+      });
+
+      it("ends at the latest when several say it at once", async () => {
+        await Promise.all([3000, 9000, 7000, 1000].map((at) => storage.seen("user-1", at)));
+        expect(await lastSeen()).toEqual([9000, null]);
+      });
+
+      it("says nothing of an account that is gone", async () => {
+        await storage.hardDeleteUser("user-1");
+        await storage.seen("user-1", 5000);
+        expect(await lastSeen()).toEqual([null]);
+      });
+    });
+
     describe("the public key of an account", () => {
       const picture = { contentType: "image/webp", bytes: new Uint8Array([1, 2, 3]), updatedAt: 4242 };
       /** The account as the release before this one makes it: it does not know the column. */

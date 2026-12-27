@@ -173,7 +173,7 @@ import type {
   StoredUser,
   UserRecord
 } from "../auth/AuthStore.js";
-import { accountCupsSql, accountDonationsSql, FORMER_PLAYER, holdsAccount } from "../auth/AuthStore.js";
+import { accountCupsSql, accountDonationsSql, FORMER_PLAYER, holdsAccount, seenSql } from "../auth/AuthStore.js";
 
 /** Viena (rezervēta) pool klienta savienojuma apakškopa transakcijām (`pg` `PoolClient`). */
 interface PgPoolClient {
@@ -692,6 +692,10 @@ export class PostgresStorage
       [userId, newPublicKey()]
     );
     return given.rows[0] && storedPublicKey(given.rows[0].public_key);
+  }
+
+  async seen(userId: string, at: number): Promise<void> {
+    await this.pool.query(seenSql("$"), [at, userId]);
   }
 
   async updateUserProfile(id: string, update: ProfileUpdate): Promise<UpdateProfileResult> {
