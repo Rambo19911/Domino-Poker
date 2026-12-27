@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { AVATAR_SIZES, FULL_AVATAR_SIZE, GAME_LANGUAGES, type AvatarSize } from "@domino-poker/shared";
 import { z } from "zod";
 
+import type { LoginSource } from "../admin/AdminStore.js";
 import { emailField, passwordField, usernameField } from "../auth/authFields.js";
 import { normalizeAvatar } from "../auth/avatarImage.js";
 import type { AuthService, BanInfo } from "../auth/AuthService.js";
@@ -81,6 +82,7 @@ export interface AuthRoutesOptions {
    * Opcionāls login mēģinājuma reģistrētājs (admin-panel-plan.md, Fāze 0.4). Izsaukts
    * pēc katra `/auth/login` (veiksme + neveiksme) ar IP/lietotājvārdu/iznākumu. Fire-and-
    * forget (kļūda nedrīkst lauzt login). Injicē `index.ts`, ja glabātuve atbalsta admin.
+   * An account made by `/auth/register` is signed in at once, for weeks: its attempt is told too.
    */
   readonly onLoginAttempt?: ((attempt: LoginAttemptInfo) => void) | undefined;
   /**
@@ -113,6 +115,7 @@ export interface LoginAttemptInfo {
   /** User-agent (D4 platformas segmentācijai); `undefined`, ja nav. */
   readonly userAgent?: string | undefined;
   readonly success: boolean;
+  readonly source: LoginSource;
 }
 
 export type AuthHandler = (
@@ -164,7 +167,8 @@ export function createAuthHandler(options: AuthRoutesOptions): AuthHandler {
           options.auth,
           options.wallet,
           registerLimiter,
-          options.trustProxy
+          options.trustProxy,
+          options.onLoginAttempt
         );
       } else if (request.method === "POST" && path === "/auth/login") {
         await handleLogin(
@@ -242,9 +246,11 @@ async function handleRegister(
   auth: AuthService,
   wallet: WalletService | undefined,
   limiter: RateLimiter,
-  trustProxy: boolean
+  trustProxy: boolean,
+  onLoginAttempt: ((attempt: LoginAttemptInfo) => void) | undefined
 ): Promise<void> {
-  if (!limiter.check(clientIp(request, trustProxy))) {
+  const ip = clientIp(request, trustProxy);
+  if (!limiter.check(ip)) {
     writeJson(response, 429, { error: "rate_limited" });
     return;
   }
@@ -269,7 +275,11 @@ async function handleRegister(
     await wallet.grantSignupBonus(result.user.id);
   }
   writeJson(response, 200, { token: result.token, user: result.user });
+  // Answered by now: the account stands, whatever becomes of this.
+  onLoginAttempt?.({ usernameTried: result.user.username, userId: result.user.id, ip, userAgent: userAgentOf(request), success: true, source: "register" });
 }
+
+const userAgentOf = ({ headers }: IncomingMessage): string | undefined => headers["user-agent"]?.slice(0, 256);
 
 async function handleLogin(
   request: IncomingMessage,
@@ -317,10 +327,6 @@ async function handleLogin(
     userLimiter.reset(failureKey);
   }
   // Login mēģinājuma audits (veiksme + neveiksme); fire-and-forget (sk. LoginAttemptInfo).
-  const userAgent =
-    typeof request.headers["user-agent"] === "string"
-      ? request.headers["user-agent"].slice(0, 256)
-      : undefined;
   onLoginAttempt?.({
     usernameTried: parsed.data.username.trim(),
     // Veiksmē → pieslēgtā lietotāja id; neveiksmē → mēģinātā konta id, JA lietotājvārds
@@ -328,8 +334,9 @@ async function handleLogin(
     // parādās konkrētā spēlētāja login vēsturē (aizdomīguma signāls, Fāze 1.3).
     userId: result.ok ? result.user.id : result.userId,
     ip,
-    userAgent,
-    success: result.ok
+    userAgent: userAgentOf(request),
+    success: result.ok,
+    source: "password"
   });
   if (!result.ok) {
     if (result.error === "banned") {

@@ -40,7 +40,7 @@ export default function AccountsPage() {
 
   return (
     <>
-      <PageHead title="Accounts">“Active” = an account with a successful login in the window.</PageHead>
+      <PageHead title="Accounts">“Active” = an account that logged in or was made in the window.</PageHead>
       {seen === null ? <p className="muted">Loading…</p> : <Accounts {...seen} />}
     </>
   );

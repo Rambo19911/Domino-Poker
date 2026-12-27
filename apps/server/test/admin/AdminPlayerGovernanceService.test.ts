@@ -1,7 +1,9 @@
+import type { social } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AdminAuditService } from "../../src/admin/AdminAuditService.js";
 import { AdminPlayerGovernanceService } from "../../src/admin/AdminPlayerGovernanceService.js";
+import { FriendStore } from "../../src/storage/FriendStore.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
 
@@ -73,6 +75,61 @@ describe("AdminPlayerGovernanceService", () => {
     }
     // Atkārtots → not_found.
     expect(await svc.deletePlayer("u-1", {})).toBe("not_found");
+  });
+
+  describe("an ask to be friends goes with the account that asked", () => {
+    let friends: FriendStore;
+    let told: [string, social.ServerMessage][];
+    let online: Set<string>;
+    let svc: AdminPlayerGovernanceService;
+
+    beforeEach(async () => {
+      for (const id of ["bob", "cat", "dan", "eve"]) {
+        await storage.createUser({ id, username: id, usernameNorm: id, passwordHash: SECRET_HASH, avatar: "avatar-01", createdAt: 1, updatedAt: 1 });
+      }
+      friends = new FriendStore(storage);
+      told = [];
+      online = new Set(["bob", "cat", "dan", "eve"]);
+      const hub = { isOnline: (id: string) => online.has(id), toUser: (id: string, message: social.ServerMessage) => void told.push([id, message]) };
+      svc = new AdminPlayerGovernanceService(storage, wallet, audit, () => now, undefined, () => hub);
+    });
+    const alice = async () => {
+      const { publicKey } = (await storage.getUserById("u-1"))!;
+      return expect.objectContaining({ u: publicKey, name: "Alice" });
+    };
+
+    it("whoever has not answered hears how many still wait, so that no dot stays for nobody", async () => {
+      await friends.ask("cat", "bob", 1);
+      await friends.ask("u-1", "bob", 2);
+      await friends.ask("u-1", "cat", 3);
+      const player = await alice();
+      expect(await svc.deletePlayer("u-1", {})).toBe("deleted");
+      expect(told).toEqual([
+        ["bob", { type: "SOCIAL_FRIEND", kind: "gone", player, waiting: 1 }],
+        ["cat", { type: "SOCIAL_FRIEND", kind: "gone", player, waiting: 0 }]
+      ]);
+    });
+
+    it("nobody else does: not who is away, has blocked the account, asked it, or is its friend", async () => {
+      online.delete("bob");
+      await friends.ask("u-1", "bob", 1);
+      await friends.block("cat", "u-1", 2);
+      await friends.ask("u-1", "cat", 3);
+      await friends.ask("dan", "u-1", 4);
+      await friends.ask("u-1", "eve", 5);
+      await friends.ask("eve", "u-1", 6);
+      expect(await svc.deletePlayer("u-1", {})).toBe("deleted");
+      expect(told).toEqual([]);
+    });
+
+    it("the account is deleted also when the telling fails", async () => {
+      await friends.ask("u-1", "bob", 1);
+      const hub = { isOnline: () => true, toUser: () => { throw new Error("no line"); } };
+      const lines: unknown[] = [];
+      const failing = new AdminPlayerGovernanceService(storage, wallet, audit, () => now, undefined, () => hub, (line) => lines.push(line));
+      expect(await failing.deletePlayer("u-1", {})).toBe("deleted");
+      expect(lines).toHaveLength(1);
+    });
   });
 
   it("aborts the delete (user survives) if the audit snapshot write fails", async () => {

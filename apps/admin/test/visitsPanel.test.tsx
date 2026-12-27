@@ -10,7 +10,7 @@ const SUMMARY: VisitSummary = {
   total: { visits: 1_200, opened: 900, started: 300, finished: 150 },
   by: {
     day: [group("2026-12-26", 1_200, 900, 300, 150), group("2026-12-25", 0)],
-    source: [group("google", 800), group("pagat", 400, 0, 1)],
+    source: [group("google", 800), group("pagat", 400, 0, 1), group("friend", 2)],
     landing: [group("game", 1_000), group("classicRules", 200)],
     country: [group("DE", 700), group("LV", 400), group("Unknown", 100)],
     language: [group("de", 700), group("other", 500)],
@@ -60,7 +60,7 @@ describe("the visits on the analytics page", () => {
 
   it("names every other way to tell them apart in words", () => {
     const names = (by: VisitsChoice["by"]) => tables(htmlOf(SUMMARY, { by }))[0]!.map(([name]) => name);
-    expect(names("source")).toEqual(["Source", "Google", "Pagat"]);
+    expect(names("source")).toEqual(["Source", "Google", "Pagat", "A friend’s link"]);
     expect(names("landing")).toEqual(["First page", "The game", "Classic Domino rules"]);
     expect(names("language")).toEqual(["Browser language", "German", "Other"]);
     expect(names("platform")).toEqual(["Device", "Mobile"]);

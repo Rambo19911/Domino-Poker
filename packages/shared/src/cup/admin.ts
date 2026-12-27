@@ -8,6 +8,7 @@
  * that waits is finished, by the settlement that every cup goes through
  * (`decideSettlement`); these only let it go on.
  */
+import { sharedAddresses, type LoginAddress, type SharedAddress } from "../sharedAddress.js";
 import type { CupState } from "./lifecycle.js";
 import { outage } from "./recovery.js";
 import type { Settlement } from "./settle.js";
@@ -88,43 +89,30 @@ export function decideSettlementRetry(input: { readonly state: CupState; readonl
 }
 
 /** Accounts of a cup that logged in from an address another account of the cup did. */
-export interface SharedIpFlag {
-  /** The addresses it shares, in order. */
-  readonly ips: readonly string[];
-  /** The other accounts seen at any of them, in order. */
-  readonly with: readonly string[];
-  /** Those of them the draw put at one table with it, in any stage. */
+export interface SharedIpFlag extends SharedAddress {
+  /** Those of the others the draw put at one table with it, in any stage. */
   readonly sameTable: readonly string[];
 }
 
 /**
  * Flags the accounts of a cup that share an address with another account of
- * it (README decision 16). Only a flag for the admin: a shared address is no
- * proof (a family, a dormitory), so nothing is done with it, and the draw stays
+ * it (README decision 16). Nothing is done with the flag, and the draw stays
  * the one the seed made. `logins` are the cup's accounts' addresses; `tables`
  * are the tables of the cup with the accounts seated at each.
  */
 export function sharedIpFlags(input: {
-  readonly logins: readonly { readonly userId: string; readonly ip: string }[];
+  readonly logins: readonly LoginAddress[];
   readonly tables: readonly { readonly stage: number; readonly tableNo: number; readonly userIds: readonly string[] }[];
 }): Map<string, SharedIpFlag> {
-  const byIp = new Map<string, Set<string>>();
-  for (const { userId, ip } of input.logins) {
-    byIp.set(ip, (byIp.get(ip) ?? new Set()).add(userId));
-  }
+  const sharedBy = sharedAddresses(input.logins);
   const flags = new Map<string, SharedIpFlag>();
   for (const userId of new Set(input.logins.map((login) => login.userId))) {
-    const ips = [...byIp].filter(([, users]) => users.size > 1 && users.has(userId)).map(([ip]) => ip);
-    if (ips.length === 0) {
+    const shared = sharedBy(userId);
+    if (shared === undefined) {
       continue;
     }
-    const others = [...new Set(ips.flatMap((ip) => [...byIp.get(ip)!]))].filter((other) => other !== userId).sort();
     const tables = input.tables.filter((table) => table.userIds.includes(userId));
-    flags.set(userId, {
-      ips: ips.sort(),
-      with: others,
-      sameTable: others.filter((other) => tables.some((table) => table.userIds.includes(other)))
-    });
+    flags.set(userId, { ...shared, sameTable: shared.with.filter((other) => tables.some((table) => table.userIds.includes(other))) });
   }
   return flags;
 }

@@ -2567,6 +2567,30 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(uas.map((r) => `${r.userId}|${r.userAgent ?? "∅"}`).sort()).toEqual(["u-a|M-UA", "u-b|∅"]);
       });
 
+      it("who registers was there that day, and signed in nowhere", async () => {
+        await storage.createUser(makeUser({ createdAt: 50_000 }));
+        const came = { userId: "user-1", usernameTried: "Rihards", ip: "8.8.8.8", userAgent: "M-UA", success: true };
+        await storage.appendLoginAttempt({ ...came, id: "r1", source: "register", createdAt: 50_000 });
+        expect(await storage.countActiveUsers(50_000)).toBe(1);
+        expect(await storage.successfulLoginUserIps(50_000, 10)).toEqual([{ userId: "user-1", ip: "8.8.8.8" }]);
+        expect(await storage.successfulLoginUserAgents(50_000, 10)).toEqual([{ userId: "user-1", userAgent: "M-UA" }]);
+        expect(await storage.listInactivePlayers(50_000, 10)).toEqual([]);
+        expect((await storage.searchPlayers("user-1", 10, 0)).map(({ lastLoginAt }) => lastLoginAt)).toEqual([50_000]);
+        expect(await storage.dailyLogins(0), "the curve of the sign-ins").toEqual([]);
+        await storage.appendLoginAttempt({ ...came, id: "p1", source: "password", createdAt: 60_000 });
+        expect(await storage.dailyLogins(0)).toEqual([{ day: 0, count: 1 }]);
+        expect((await storage.getPlayerLoginHistory("user-1", 10, 0)).map(({ source }) => source)).toEqual(["password", "register"]);
+      });
+
+      it("deleting the account takes the name, the address and the browser from its registration too", async () => {
+        await storage.createUser(makeUser());
+        await storage.appendLoginAttempt({ id: "r1", userId: "user-1", usernameTried: "Rihards", ip: "8.8.8.8", userAgent: "M-UA", source: "register", success: true, createdAt: 5 });
+        expect(await storage.hardDeleteUser("user-1")).toBe("deleted");
+        expect(await query("SELECT user_id, username_tried, ip, user_agent, source FROM login_attempts")).toEqual([
+          { user_id: null, username_tried: "[deleted]", ip: null, user_agent: null, source: "register" }
+        ]);
+      });
+
       it("exports full per-user data (no limit) for ledger / logins / bans", async () => {
         await storage.createUser(makeUser());
         await storage.applyLedger({ id: "l1", userId: "user-1", delta: 5000, reason: "signup", ref: "user-1", now: 1 });

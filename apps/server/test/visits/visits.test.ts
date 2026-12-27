@@ -111,6 +111,13 @@ describe.each([
       ]);
     });
 
+    it("counts who came by a friend's link apart from the others, and takes no code", async () => {
+      expect(await tell({ step: "visit", source: "friend", landing: "game" })).toBe(204);
+      expect(await tell({ step: "visit", source: "friend", landing: "game", code: "QRSTUV" })).toBe(400);
+      await tell({ step: "visit", source: "direct", landing: "game" });
+      expect((await service.visits(7)).by.source.map(({ key, visits }) => [key, visits])).toEqual([["direct", 1], ["friend", 1]]);
+    });
+
     it("shows every day of the window, the newest first, and nothing from before it", async () => {
       now = NOW - 7 * DAY_MS;
       await tell({ step: "visit", ...from });

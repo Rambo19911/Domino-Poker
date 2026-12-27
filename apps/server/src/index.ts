@@ -5,6 +5,7 @@ import { isSeasonOpen } from "@domino-poker/shared";
 
 import { AdminAuditService } from "./admin/AdminAuditService.js";
 import { AdminAuthService } from "./admin/AdminAuthService.js";
+import { AdminInvitationsService } from "./admin/AdminInvitationsService.js";
 import { AdminPlayerService } from "./admin/AdminPlayerService.js";
 import { AdminPlayerWriteService } from "./admin/AdminPlayerWriteService.js";
 import { AdminAnalyticsService } from "./admin/AdminAnalyticsService.js";
@@ -306,7 +307,7 @@ const adminGovernance =
     ? new AdminPlayerGovernanceService(storage, wallet, adminAudit, clock, (userId) => {
         endSessions(userId, "Your account has been deleted.");
         gatewayHolder.hub?.circleChanged(userId);
-      })
+      }, () => gatewayHolder.hub)
     : undefined;
 // Fāze: padziļinātā spēlētāja statistika. Abas glabātuves implementē PlayerStatsStore.
 const playerStats = isPlayerStatsStore(storage)
@@ -765,6 +766,7 @@ const server = createHealthHttpServer({
             },
             analytics: adminAnalytics,
             governance: adminGovernance,
+            ...(isFinishedGamesStore(storage) ? { invitations: new AdminInvitationsService({ db: storage, games: storage, clock }) } : {}),
             ...(leaderboard ? { leaderboard } : {}),
             leaderboardConfig: { minGames: config.leaderboardMinGames, size: config.leaderboardSize },
             ...(cupModule ? { cup: cupModule.admin } : {}),
@@ -1045,7 +1047,7 @@ const server = createHealthHttpServer({
                         usernameTried: attempt.usernameTried,
                         ip: attempt.ip,
                         userAgent: attempt.userAgent,
-                        source: "password",
+                        source: attempt.source,
                         success: attempt.success,
                         createdAt: clock()
                       })

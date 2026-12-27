@@ -1,5 +1,6 @@
 import type { AuthStore } from "../auth/AuthStore.js";
 import type { GameStatsAggregateRow, PlayerStatsStore } from "../storage/PlayerStatsStore.js";
+import type { ScriptRunner } from "../storage/script.js";
 import type { StoragePort, UserStatsRecord } from "../storage/StoragePort.js";
 import type { WalletService } from "../wallet/WalletService.js";
 import type { AdminAuditService } from "./AdminAuditService.js";
@@ -9,6 +10,7 @@ import type {
   LedgerEntryView,
   LoginAttemptView
 } from "./AdminStore.js";
+import { AskedFriends, type AskedFriendsHub } from "./AskedFriends.js";
 
 /**
  * Admin spēlētāju PĀRVALDĪBAS serviss (Fāze 4B.2, D5): pilns datu eksports + hard-delete.
@@ -50,17 +52,24 @@ export type DeletePlayerOutcome = "deleted" | "not_found" | "in_cup";
 export type GovernanceStore = AuthStore &
   AdminStore &
   PlayerStatsStore &
+  ScriptRunner &
   Pick<StoragePort, "anonymizeUserInMatches">;
 
 export class AdminPlayerGovernanceService {
+  private readonly asked: AskedFriends;
+
   constructor(
     private readonly store: GovernanceStore,
     private readonly wallet: WalletService,
     private readonly audit: AdminAuditService,
     private readonly clock: () => number,
     /** Atvieno dzīvās WS sesijas pēc dzēšanas (push, kā ban); `undefined` = nav gateway. */
-    private readonly onUserDeleted?: ((userId: string) => void) | undefined
-  ) {}
+    private readonly onUserDeleted?: ((userId: string) => void) | undefined,
+    hub: AskedFriendsHub = () => undefined,
+    log: (line: string) => void = (line) => console.error(line)
+  ) {
+    this.asked = new AskedFriends(store, hub, log);
+  }
 
   /** Pilns spēlētāja eksports (allowlist) vai `undefined`, ja konts neeksistē. */
   async exportPlayer(userId: string): Promise<AdminPlayerExport | undefined> {
@@ -116,6 +125,7 @@ export class AdminPlayerGovernanceService {
     if (await this.store.accountInCup(userId)) {
       return "in_cup";
     }
+    const tellAsked = await this.asked.of(userId);
     // 2. Audit ar PILNU snapshot = backup. Tiek persistēts PIRMS destrukcijas; ja met → abort.
     await this.audit.record({
       action: "player.delete",
@@ -133,6 +143,7 @@ export class AdminPlayerGovernanceService {
     }
     // 5. Atvieno dzīvās WS sesijas (push, kā ban) — autentificēta WS nedrīkst pārdzīvot dzēšanu (Codex).
     this.onUserDeleted?.(userId);
+    await tellAsked();
     return "deleted";
   }
 }

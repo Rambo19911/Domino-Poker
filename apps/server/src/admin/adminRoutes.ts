@@ -19,6 +19,7 @@ import type { UpdateService } from "../update/UpdateService.js";
 import type { AdminAnalyticsService, CoinFlowDays } from "./AdminAnalyticsService.js";
 import type { AdminAuthService } from "./AdminAuthService.js";
 import type { AdminAuditService } from "./AdminAuditService.js";
+import type { AdminInvitationsService } from "./AdminInvitationsService.js";
 import type { AdminPlayerGovernanceService } from "./AdminPlayerGovernanceService.js";
 import type { AdminPlayerService } from "./AdminPlayerService.js";
 import type { AdminPlayerWriteService } from "./AdminPlayerWriteService.js";
@@ -147,6 +148,8 @@ export interface AdminRoutesOptions {
   readonly updates: AdminUpdates;
   /** Without them the path is not there. */
   readonly switches?: AdminSwitches | undefined;
+  /** Who invited a player and whom they invited. Without it the path is not there. */
+  readonly invitations?: Pick<AdminInvitationsService, "of"> | undefined;
   readonly webOrigins: readonly string[];
   readonly clock: () => number;
   readonly dev: boolean;
@@ -178,6 +181,9 @@ const PLAYERS_MAX_LIMIT = 100;
 const PLAYERS_DEFAULT_LIMIT = 25;
 const LOGINS_MAX_LIMIT = 100;
 const LOGINS_DEFAULT_LIMIT = 25;
+/** The games of everybody on a page are counted for it. */
+const INVITED_MAX_LIMIT = 50;
+const INVITED_DEFAULT_LIMIT = 25;
 
 export function createAdminHandler(options: AdminRoutesOptions): AdminHandler {
   const ipLimiter = new RateLimiter(LOGIN_RATE_LIMIT, RATE_WINDOW_MS, options.clock);
@@ -318,7 +324,7 @@ export function createAdminHandler(options: AdminRoutesOptions): AdminHandler {
         }
       }
       const playerMatch =
-        /^\/admin\/players\/([^/]+)(?:\/(logins|stats|coins|reset-password|send-reset-email|ban|export))?$/u.exec(
+        /^\/admin\/players\/([^/]+)(?:\/(logins|invitations|stats|coins|reset-password|send-reset-email|ban|export))?$/u.exec(
           path
         );
       if (playerMatch) {
@@ -332,6 +338,10 @@ export function createAdminHandler(options: AdminRoutesOptions): AdminHandler {
         }
         if (method === "GET" && sub === "logins") {
           await handlePlayerLogins(request, response, options, userId);
+          return true;
+        }
+        if (method === "GET" && sub === "invitations" && options.invitations !== undefined) {
+          await handlePlayerInvitations(request, response, options, options.invitations, userId);
           return true;
         }
         // Rakstīšana (Fāze 2): mutācijas → requireCsrf + audit servisā.
@@ -574,6 +584,23 @@ async function handlePlayerLogins(
   const offset = clampInt(url.searchParams.get("offset"), 0, 0, Number.MAX_SAFE_INTEGER);
   const page = await options.players.getLoginHistory(userId, limit, offset);
   writeJson(response, 200, page);
+}
+
+/** GET /admin/players/:id/invitations?limit=&offset= — a page of whom the player invited, with what is said of all of them. */
+async function handlePlayerInvitations(
+  request: IncomingMessage,
+  response: ServerResponse,
+  options: AdminRoutesOptions,
+  invitations: NonNullable<AdminRoutesOptions["invitations"]>,
+  userId: string
+): Promise<void> {
+  if (!(await requireAdmin(request, response, options, { requireCsrf: false }))) {
+    return;
+  }
+  const { searchParams } = new URL(request.url ?? "/", "http://localhost");
+  const limit = clampInt(searchParams.get("limit"), INVITED_DEFAULT_LIMIT, 1, INVITED_MAX_LIMIT);
+  const offset = clampInt(searchParams.get("offset"), 0, 0, Number.MAX_SAFE_INTEGER);
+  writeJson(response, 200, await invitations.of(userId, limit, offset));
 }
 
 /** PATCH /admin/players/:id — konta rediģēšana (Fāze 2.1). Mutācija → CSRF + audit. */

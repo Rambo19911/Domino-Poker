@@ -1,4 +1,5 @@
 import type { ActionResult, AdminCupOverview, CupAction } from "./cup";
+import type { PlayerInvitations } from "./invitations";
 import { answerKind, type AdminUpdate, type UpdateAction } from "./update";
 
 /**
@@ -211,6 +212,12 @@ export async function apiPlayerLogins(id: string, limit = 25, offset = 0): Promi
     return { total: 0, failed: 0, entries: [] };
   }
   return (await res.json()) as LoginHistoryPage;
+}
+
+/** `null`: the server gave no answer to that. */
+export async function apiPlayerInvitations(id: string, limit: number, offset: number): Promise<PlayerInvitations | null> {
+  const res = await request(`/admin/players/${encodeURIComponent(id)}/invitations?limit=${limit}&offset=${offset}`, "GET").catch(() => null);
+  return res?.ok === true ? ((await res.json()) as PlayerInvitations) : null;
 }
 
 // --- Phase 2: player write operations ---

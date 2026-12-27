@@ -133,6 +133,10 @@ a {
   grid-template-columns: 96px minmax(0, 1fr);
 }
 
+.player .invitedBy {
+  margin-bottom: 24px;
+}
+
 .player dd {
   overflow-wrap: anywhere;
 }

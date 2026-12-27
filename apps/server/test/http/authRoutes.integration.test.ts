@@ -5,7 +5,7 @@ import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AuthService } from "../../src/auth/AuthService.js";
-import { createAuthHandler } from "../../src/http/authRoutes.js";
+import { createAuthHandler, type LoginAttemptInfo } from "../../src/http/authRoutes.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
 import { LeaderboardService } from "../../src/leaderboard/LeaderboardService.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
@@ -21,6 +21,9 @@ describe("auth HTTP routes (integration)", () => {
   let usernameChanged: string[];
   /** Accounts whose name the cup holds frozen (decision 29). */
   let frozen: Set<string>;
+  /** Takes what is written down of each sign-in. */
+  let record: (attempt: LoginAttemptInfo) => void;
+  let attempts: LoginAttemptInfo[];
 
   beforeEach(async () => {
     storage = new SqliteStorage({ filename: ":memory:" });
@@ -35,6 +38,8 @@ describe("auth HTTP routes (integration)", () => {
     });
     usernameChanged = [];
     frozen = new Set();
+    attempts = [];
+    record = (attempt) => attempts.push(attempt);
     server = createHealthHttpServer({
       apiHandlers: [
         createAuthHandler({
@@ -45,6 +50,7 @@ describe("auth HTTP routes (integration)", () => {
           dev: true,
           trustProxy: false,
           onUsernameChanged: (userId) => usernameChanged.push(userId),
+          onLoginAttempt: (attempt) => record(attempt),
           nameFrozen: (userId) => Promise.resolve(frozen.has(userId))
         })
       ]
@@ -219,6 +225,32 @@ describe("auth HTTP routes (integration)", () => {
     expect(ok.status).toBe(200);
     const wrong = await post("/auth/login", { username: "Alice", password: "nope" });
     expect(wrong.status).toBe(401);
+  });
+
+  describe("what is written down of who comes in", () => {
+    const seen = { usernameTried: "Alice", ip: expect.stringContaining("127.0.0.1"), userAgent: "node", success: true };
+
+    it("a registration is, as a sign-in is, with a source of its own", async () => {
+      const { id } = await registerUser("Alice");
+      expect(attempts).toEqual([{ ...seen, userId: id, source: "register" }]);
+      await post("/auth/login", { username: "Alice", password: "secret123" });
+      expect(attempts.slice(1)).toEqual([{ ...seen, userId: id, source: "password" }]);
+    });
+
+    it("a registration that is refused leaves nothing", async () => {
+      await registerUser("Alice");
+      expect((await post("/auth/register", { username: "alice", password: "secret123", email: "alice2@x.co" })).status).toBe(409);
+      expect((await post("/auth/register", { username: "ab", password: "secret123", email: "ab@x.co" })).status).toBe(400);
+      expect(attempts).toHaveLength(1);
+    });
+
+    it("a registration stands also when it cannot be written down", async () => {
+      record = () => {
+        throw new Error("the database is away");
+      };
+      const { token } = await registerUser("Alice");
+      expect((await fetch(`${base}/auth/me`, { headers: { authorization: `Bearer ${token}` } })).status).toBe(200);
+    });
   });
 
   it("logout invalidates the token", async () => {

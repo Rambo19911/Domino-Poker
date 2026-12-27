@@ -15,6 +15,7 @@ import {
   type AdminSessionRecord,
   type AdminStore,
   coinFlowLineSql,
+  dailyLoginsSql,
   type CoinFlow,
   type BanListEntry,
   type BanRecord,
@@ -2216,11 +2217,7 @@ export class PostgresStorage
   }
 
   async dailyLogins(sinceMs: number): Promise<readonly DailyCount[]> {
-    return this.dailyCounts(
-      `SELECT created_at / 86400000 AS day, COUNT(*) AS c FROM login_attempts
-         WHERE success = 1 AND created_at >= $1 GROUP BY day ORDER BY day ASC`,
-      sinceMs
-    );
+    return this.dailyCounts(dailyLoginsSql("$1"), sinceMs);
   }
 
   // --- Visits ---

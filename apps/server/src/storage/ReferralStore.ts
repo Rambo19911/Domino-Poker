@@ -152,7 +152,7 @@ function* codeOf(userId: string, newCode: () => string, now: number): Script<str
 }
 
 /** Two bonuses of one account may never have the same `ref`: the second would be taken for a repeat of the first. */
-const refOf = (invitedId: string, what: "joined" | "played"): string => `${invitedId}:${what}`;
+export const refOf = (invitedId: string, what: "joined" | "played"): string => `${invitedId}:${what}`;
 
 /** The one place where a bonus is laid ready. Nothing is given back when it was before. */
 function* pay(userId: string, ref: string, coins: number, why: ParcelWhy, now: number): Script<readonly InviteBonus[]> {
@@ -177,7 +177,7 @@ function* holdAccounts(userIds: readonly string[]): Script<ReadonlyMap<string, s
 }
 
 /** True of an account that is not banned at `now`, a parameter. Nobody gets anything for one that is; when the ban has ended it counts again. */
-const notBanned = (account: string, now: string): string =>
+export const notBanned = (account: string, now: string): string =>
   `NOT EXISTS (SELECT 1 FROM bans b WHERE b.user_id = ${account} AND b.revoked_at IS NULL AND (b.kind = 'permanent' OR b.expires_at > ${now}))`;
 
 const linkRow = z.object({ owner_id: z.string(), owner: z.string(), made_at: integer, registered_at: integer });

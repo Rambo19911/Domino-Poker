@@ -73,20 +73,23 @@ function readVisit(text: string | null): Visit | null {
 const GOOGLE = /^(?:www\.)?google\.(?:com?\.)?[a-z]{2,3}$|^com\.google\.android\.googlequicksearchbox$/u;
 const SEARCH = /(?:^|\.)(?:bing|duckduckgo|yahoo|ecosia|yandex|brave|startpage|qwant|baidu|naver|seznam)\.[a-z.]+$/u;
 const PAGAT = /(?:^|\.)pagat\.com$/u;
+/** The pages of the links players send each other (`app/(link)/`): they count no visit, and are gone in a moment. */
+const FRIENDS_LINK = /^\/[ij](?:\/|$)/u;
 
 /** The address itself stays in the browser: only its kind is told. */
 export function sourceOf(referrer: string, ownHost: string): VisitSource {
-  const host = hostOf(referrer);
-  if (host === "" || host === ownHost) return "direct";
+  const { hostname: host, pathname } = addressOf(referrer);
+  if (host === "") return "direct";
+  if (host === ownHost) return FRIENDS_LINK.test(pathname) ? "friend" : "direct";
   if (GOOGLE.test(host)) return "google";
   if (PAGAT.test(host)) return "pagat";
   return SEARCH.test(host) ? "search" : "site";
 }
 
-function hostOf(address: string): string {
+function addressOf(text: string): Pick<URL, "hostname" | "pathname"> {
   try {
-    return new URL(address).hostname;
+    return new URL(text);
   } catch {
-    return "";
+    return { hostname: "", pathname: "" };
   }
 }

@@ -34,6 +34,21 @@ describe("where a visit comes from", () => {
     expect(from("https://domino-poker.com/en")).toBe("direct");
     expect(from("not an address")).toBe("direct");
   });
+
+  it("knows a friend's link by the page it leads over, and tells nothing of its codes", () => {
+    const { sent, page } = tab("https://domino-poker.com/j/ABC234/QRSTUV");
+    page().arrive("game");
+    expect(sent).toEqual([
+      { step: "visit", source: "friend", landing: "game" },
+      { step: "open", source: "friend", landing: "game" }
+    ]);
+    const from = (referrer: string) => sourceOf(referrer, "domino-poker.com");
+    expect(from("https://domino-poker.com/i/QRSTUV")).toBe("friend");
+    expect(from("https://domino-poker.com/j")).toBe("friend");
+    expect(from("https://domino-poker.com/it/rules")).toBe("direct");
+    expect(from("https://domino-poker.com/en/j/ABC234")).toBe("direct");
+    expect(from("https://example.org/j/ABC234")).toBe("site");
+  });
 });
 
 describe("a visit", () => {

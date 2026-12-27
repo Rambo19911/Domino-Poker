@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { apiAnalyticsOverview, apiAnalyticsSegments, apiAnalyticsVisits, apiCup, apiUpdate, type AnalyticsOverview, type VisitSummary } from "@/lib/api";
+import { apiAnalyticsOverview, apiAnalyticsSegments, apiAnalyticsVisits, apiCup, apiSwitches, apiUpdate, type AnalyticsOverview, type VisitSummary } from "@/lib/api";
 import { attentionOf, type Attention } from "@/lib/attention";
 import type { AdminUpdate } from "@/lib/update";
 import { pollWhileVisible } from "@/lib/poll";
@@ -24,9 +24,17 @@ interface Seen {
 }
 
 async function look(): Promise<Seen> {
-  const [visits, accounts, segments, cup, answer] = await Promise.all([apiAnalyticsVisits(7, ""), apiAnalyticsOverview(), apiAnalyticsSegments(), apiCup(), apiUpdate()]);
+  const [visits, accounts, segments, cup, answer, parts] = await Promise.all([
+    apiAnalyticsVisits(7, ""),
+    apiAnalyticsOverview(),
+    apiAnalyticsSegments(),
+    apiCup(),
+    apiUpdate(),
+    apiSwitches()
+  ]);
   const update = answer.kind === "view" ? answer.view : null;
-  return { visits, accounts, update, attention: attentionOf({ update, cup: cup.ok ? cup.overview : null, suspicious: segments?.suspiciousPlayers ?? [] }) };
+  const switches = parts.kind === "view" ? parts.view.switches : [];
+  return { visits, accounts, update, attention: attentionOf({ update, cup: cup.ok ? cup.overview : null, switches, suspicious: segments?.suspiciousPlayers ?? [] }) };
 }
 
 /** The first page after the sign-in: how it goes, and what to look at. */

@@ -1,6 +1,6 @@
-import type { SuspiciousPlayer } from "./api";
+import type { GameSwitch, SuspiciousPlayer } from "./api";
 import { OUTAGE_TEXT, type AdminCup, type AdminCupOverview } from "./cup";
-import { playerHref } from "./format";
+import { partName, playerHref } from "./format";
 import { phaseText, resultText, type AdminUpdate } from "./update";
 
 /** One thing the admin should look at, and where. */
@@ -15,14 +15,15 @@ export interface Attention {
 export interface AttentionSources {
   readonly update: AdminUpdate | null;
   readonly cup: AdminCupOverview | null;
+  readonly switches: readonly GameSwitch[];
   readonly suspicious: readonly SuspiciousPlayer[];
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The alarms first. */
-export function attentionOf({ update, cup, suspicious }: AttentionSources): readonly Attention[] {
-  const all = [...(update === null ? [] : ofUpdate(update)), ...(cup === null ? [] : ofChallenge(cup)), ...suspicious.map(ofPlayer)];
+export function attentionOf({ update, cup, switches, suspicious }: AttentionSources): readonly Attention[] {
+  const all = [...(update === null ? [] : ofUpdate(update)), ...(cup === null ? [] : ofChallenge(cup)), ...switches.filter(({ on }) => !on).map(ofSwitch), ...suspicious.map(ofPlayer)];
   return [...all.filter(({ alarm }) => alarm), ...all.filter(({ alarm }) => !alarm)];
 }
 
@@ -51,6 +52,8 @@ function ofCup({ id, state, halted, settlement, startsAt, localStart, entries }:
   const isAhead = state === "registration" || state === "check_in";
   return isAhead && startsAt > now && startsAt - now < DAY_MS ? { text: `Challenge starts at ${localStart.slice(11)} (${entries} registered)`, alarm: false } : null;
 }
+
+const ofSwitch = ({ key }: GameSwitch): Attention => ({ text: `Switched off: ${partName(key)}`, href: "/switches", alarm: false });
 
 const ofPlayer = ({ id, username, failedAttempts }: SuspiciousPlayer): Attention => ({
   text: `${username}: ${failedAttempts} failed logins in 7 days`,

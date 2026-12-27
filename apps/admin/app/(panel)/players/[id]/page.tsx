@@ -10,6 +10,7 @@ import { amount, utc } from "@/lib/format";
 import { PageHead } from "../../PageHead";
 import { Tabs } from "../../Tabs";
 import { AdjustCoinsForm, BanPlayerForm, CorrectStatsForm, DangerZoneForm, EditAccountForm, ResetPasswordForm } from "./forms";
+import { InvitationFacts, InvitationsTab, useInvitations, type InvitationsSeen } from "./Invitations";
 import { LoginHistory } from "./LoginHistory";
 
 /** One player: the account at the left, and what can be done with it at the right, one thing at a time. */
@@ -29,17 +30,18 @@ export default function PlayerPage() {
       </>
     );
   }
-  return <Player id={id} overview={overview} onChanged={reload} />;
+  return <Player key={id} id={id} overview={overview} onChanged={reload} />;
 }
 
 function Player({ id, overview, onChanged }: { readonly id: string; readonly overview: PlayerOverview; readonly onChanged: () => Promise<void> }) {
   const { account, balance, stats } = overview;
   const { username, email, avatar } = account;
+  const invitations = useInvitations(id);
   return (
     <>
       <PageHead title={username} />
       <div className="player">
-        <AccountCard overview={overview} />
+        <AccountCard overview={overview} invitations={invitations} />
         <div className="panel">
           <Tabs
             label="What to do with the account"
@@ -49,6 +51,7 @@ function Player({ id, overview, onChanged }: { readonly id: string; readonly ove
               { key: "stats", label: "Stats", content: <CorrectStatsForm id={id} wins={stats?.wins ?? 0} losses={stats?.losses ?? 0} onChanged={onChanged} /> },
               { key: "password", label: "Password", content: <ResetPasswordForm id={id} hasEmail={email !== undefined} /> },
               { key: "ban", label: "Ban", content: <BanPlayerForm id={id} /> },
+              { key: "invitations", label: "Invitations", content: <InvitationsTab {...invitations} /> },
               { key: "logins", label: "Logins", content: <LoginHistory id={id} /> },
               { key: "delete", label: "Export, delete", content: <DangerZoneForm id={id} username={username} /> }
             ]}
@@ -59,7 +62,7 @@ function Player({ id, overview, onChanged }: { readonly id: string; readonly ove
   );
 }
 
-function AccountCard({ overview: { account, balance, stats, logins } }: { readonly overview: PlayerOverview }) {
+function AccountCard({ overview: { account, balance, stats, logins }, invitations }: { readonly overview: PlayerOverview; readonly invitations: InvitationsSeen }) {
   const lastLogin = logins.recent.find(({ success }) => success);
   return (
     <section className="panel">
@@ -75,6 +78,7 @@ function AccountCard({ overview: { account, balance, stats, logins } }: { readon
         <dd>{lastLogin === undefined ? "—" : utc(lastLogin.createdAt)}</dd>
         <dt>Registered</dt>
         <dd>{utc(account.createdAt)}</dd>
+        <InvitationFacts seen={invitations.seen} />
         <dt>ID</dt>
         <dd>
           <code>{account.id}</code>

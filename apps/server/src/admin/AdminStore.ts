@@ -68,6 +68,14 @@ export interface AdminAuditListEntry extends AdminAuditEntry {
   readonly targetName?: string | undefined;
 }
 
+/** How somebody came into an account: with its password, or by making it. */
+export type LoginSource = "password" | "register";
+
+/** SQL of the sign-ins of each day, the same in both dialects. Who made the account on that day stands among the registrations. Parameter: since when. */
+export const dailyLoginsSql = (since: "$1" | "?"): string =>
+  `SELECT created_at / 86400000 AS day, COUNT(*) AS c FROM login_attempts
+    WHERE success = 1 AND source <> '${"register" satisfies LoginSource}' AND created_at >= ${since} GROUP BY day ORDER BY day ASC`;
+
 /** Spēlētāja login mēģinājums (veiksme + neveiksme). `userId` NULL nezināmam lietotājam. */
 export interface LoginAttemptRecord {
   readonly id: string;
@@ -253,7 +261,7 @@ export interface AdminStore {
   countUsers(): Promise<number>;
   /** Konti, kas izveidoti kopš `sinceMs`. */
   countNewUsers(sinceMs: number): Promise<number>;
-  /** Atšķirīgi konti ar VEIKSMĪGU login kopš `sinceMs` ("successful-login active users"). */
+  /** Atšķirīgi konti ar VEIKSMĪGU login kopš `sinceMs` ("successful-login active users"); who registered then counts. */
   countActiveUsers(sinceMs: number): Promise<number>;
   countMatches(): Promise<number>;
   /** Kopējās materializētās monētu bilances (rindas eksistē tikai pēc pirmā `getBalance`). */
@@ -261,7 +269,7 @@ export interface AdminStore {
   countActiveBans(now: number): Promise<number>;
   /** Konta reģistrācijas pa dienām kopš `sinceMs` (epohas-dienas indekss). */
   dailyRegistrations(sinceMs: number): Promise<readonly DailyCount[]>;
-  /** Veiksmīgi login pa dienām kopš `sinceMs`. */
+  /** Veiksmīgi login pa dienām kopš `sinceMs`, without registrations. */
   dailyLogins(sinceMs: number): Promise<readonly DailyCount[]>;
   /** Coins in and out per ledger reason since `sinceMs`, the largest movement (in + out) first. */
   coinFlows(sinceMs: number): Promise<readonly CoinFlow[]>;

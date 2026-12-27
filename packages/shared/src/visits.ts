@@ -21,8 +21,8 @@ export const VISIT_LANDINGS = [
 ] as const;
 export type VisitLanding = (typeof VISIT_LANDINGS)[number];
 
-/** Where a visit came from. `direct`: the browser names no page before it. `search`: a search other than Google's. */
-export const VISIT_SOURCES = ["direct", "google", "search", "pagat", "site"] as const;
+/** Where a visit came from. `direct`: the browser names no page before it. `search`: a search other than Google's. `friend`: a link of another player, wherever it was pressed. */
+export const VISIT_SOURCES = ["direct", "google", "search", "pagat", "site", "friend"] as const;
 export type VisitSource = (typeof VISIT_SOURCES)[number];
 
 /** `online`: a table with other people, whichever game is played at it. */

@@ -36,7 +36,7 @@ const DIMENSIONS: Readonly<Record<VisitDimension, { readonly button: string; rea
   source: {
     button: "Source",
     column: "Source",
-    nameOf: named({ direct: "Direct or unknown", google: "Google", search: "Other search engines", pagat: "Pagat", site: "Other sites" })
+    nameOf: named({ direct: "Direct or unknown", google: "Google", search: "Other search engines", pagat: "Pagat", site: "Other sites", friend: "A friend’s link" })
   },
   landing: {
     button: "First page",

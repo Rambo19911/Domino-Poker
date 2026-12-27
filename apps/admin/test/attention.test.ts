@@ -4,7 +4,7 @@ import { attentionOf, type AttentionSources } from "../lib/attention";
 import { cupOf, NOW as CUP_NOW, overviewOf, RUNNING } from "./cupFixtures";
 import { ARRIVED, FAILED, IDLE, NOW, STALLED } from "./updateFixtures";
 
-const NOTHING: AttentionSources = { update: null, cup: null, suspicious: [] };
+const NOTHING: AttentionSources = { update: null, cup: null, switches: [], suspicious: [] };
 const said = (sources: Partial<AttentionSources>) => attentionOf({ ...NOTHING, ...sources }).map(({ text, href, alarm }) => [text, href, alarm]);
 
 describe("what needs a look", () => {
@@ -34,13 +34,21 @@ describe("what needs a look", () => {
     expect(said({ cup: overviewOf([], { conductor: { ...conductor, outage: "paused" } }) })).toEqual([["Challenge: No heartbeat for over a minute: live tables are paused", "/cup", true]]);
   });
 
+  it("is each part of the game that is switched off, with the way to switch it on", () => {
+    const part = (key: string, on: boolean) => ({ key, on, whenOff: "x", lastChange: null });
+    expect(said({ switches: [part("social", true), part("inviteBonus", false), part("partAddedLater", false)] })).toEqual([
+      ["Switched off: Invite bonus", "/switches", false],
+      ["Switched off: Part added later", "/switches", false]
+    ]);
+  });
+
   it("is a player whose password somebody tries, with the way to the logins", () => {
     expect(said({ suspicious: [{ id: "u/1", username: "Ben", failedAttempts: 6 }] })).toEqual([["Ben: 6 failed logins in 7 days", "/players/u%2F1#logins", false]]);
   });
 
   it("has the alarms before the rest", () => {
     const { conductor } = overviewOf([]);
-    const all = attentionOf({ update: ARRIVED, suspicious: [], cup: overviewOf([], { conductor: { ...conductor, outage: "paused" } }) });
+    const all = attentionOf({ ...NOTHING, update: ARRIVED, cup: overviewOf([], { conductor: { ...conductor, outage: "paused" } }) });
     expect(all.map(({ alarm }) => alarm)).toEqual([true, false]);
   });
 });

@@ -3,4 +3,10 @@ export const utc = (ms: number): string => new Date(ms).toISOString().replace("T
 
 export const amount = (value: number): string => value.toLocaleString("en-US");
 
+/** `inviteBonus` → `Invite bonus`: a part of the game that is added later has its name by itself. */
+export function partName(key: string): string {
+  const words = key.replace(/[A-Z]/gu, (letter) => ` ${letter.toLowerCase()}`);
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export const playerHref = (id: string): string => `/players/${encodeURIComponent(id)}`;

@@ -6,6 +6,7 @@ import { STARTING_COINS } from "@domino-poker/shared";
 
 import { AdminAuditService } from "../../src/admin/AdminAuditService.js";
 import { AdminAuthService } from "../../src/admin/AdminAuthService.js";
+import { AdminInvitationsService, type PlayerInvitations } from "../../src/admin/AdminInvitationsService.js";
 import { AdminPlayerService } from "../../src/admin/AdminPlayerService.js";
 import { AdminPlayerWriteService } from "../../src/admin/AdminPlayerWriteService.js";
 import { AdminAnalyticsService } from "../../src/admin/AdminAnalyticsService.js";
@@ -17,6 +18,7 @@ import { AuthService } from "../../src/auth/AuthService.js";
 import type { EmailLocale, EmailSender } from "../../src/auth/EmailSender.js";
 import { hashPassword } from "../../src/auth/passwords.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
+import { ReferralStore } from "../../src/storage/ReferralStore.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
 import { sleepingUpdates } from "../update/sleepingUpdates.js";
@@ -105,6 +107,7 @@ describe("admin HTTP routes (integration)", () => {
             resolve: (ip) => (ip === undefined ? "Unknown" : "LV")
           }),
           governance: new AdminPlayerGovernanceService(storage, wallet, audit, () => nowMs),
+          invitations: new AdminInvitationsService({ db: storage, games: storage, clock: () => nowMs }),
           leaderboardConfig: { minGames: 5, size: 10 },
           updates: sleepingUpdates,
           webOrigins: [ORIGIN],
@@ -303,6 +306,22 @@ describe("admin HTTP routes (integration)", () => {
     const body = (await res.json()) as { total: number; failed: number; entries: Array<{ success: boolean }> };
     expect(body.total).toBeGreaterThanOrEqual(1);
     expect(body.entries.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("shows a player's invitations page by page, and to the admin only", async () => {
+    await seedPlayer(storage, { id: "p-1", username: "Alice" });
+    const referrals = new ReferralStore(storage);
+    const code = await referrals.codeOf("p-1", 0);
+    for (const id of ["f-1", "f-2", "f-3"]) {
+      await seedPlayer(storage, { id, username: id });
+      expect(await referrals.claim(id, code, nowMs)).toMatchObject({ answer: "claimed" });
+    }
+    const path = `${base}/admin/players/p-1/invitations`;
+    expect((await fetch(path)).status).toBe(401);
+    const { cookieHeader } = await signIn();
+    const ask = async (query: string) => (await fetch(`${path}${query}`, { headers: { cookie: cookieHeader } })).json() as Promise<PlayerInvitations>;
+    expect(await ask("")).toMatchObject({ inviter: null, friends: { total: 3 }, invited: [{ id: "f-1" }, { id: "f-2" }, { id: "f-3" }] });
+    expect((await ask("?limit=2&offset=2")).invited.map(({ id }) => id)).toEqual(["f-3"]);
   });
 
   it("records a security audit entry for a failed 2FA attempt", async () => {

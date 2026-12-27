@@ -27,6 +27,7 @@ export * from "./dominoTree.js";
 export * from "./bossTickets.js";
 export * from "./soloGames.js";
 export * from "./visits.js";
+export * from "./sharedAddress.js";
 export * from "./switches.js";
 export * from "./friends.js";
 export * from "./letters.js";

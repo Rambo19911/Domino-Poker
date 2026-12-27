@@ -1,15 +1,11 @@
 import type { GameSwitch, SwitchesView } from "@/lib/api";
-import { utc } from "@/lib/format";
+import { partName, utc } from "@/lib/format";
 
 import type { DialogPlan } from "../ConfirmDialog";
 
 /** The words of the switches page. */
 
-/** `inviteBonus` → `Invite bonus`: a part that is added later has its name by itself. */
-export function nameOf({ key }: GameSwitch): string {
-  const words = key.replace(/[A-Z]/gu, (letter) => ` ${letter.toLowerCase()}`);
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
+export const nameOf = ({ key }: GameSwitch): string => partName(key);
 
 /** `isNow`: the server answers. Otherwise it is only what was true when it did. */
 export function summaryOf(switches: readonly GameSwitch[], isNow: boolean): string {
