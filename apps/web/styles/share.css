@@ -1,0 +1,126 @@
+/* Giving something on to others: the button with its sign, and the link with the ways to send it, in a window of its own
+   or as a part of another one. */
+.shareButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.shareButton .iconSvg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  /* No higher than the word, so that the button is as high as one without a sign. */
+  margin-block: -2px;
+}
+
+.shareLink {
+  display: grid;
+  gap: 14px;
+}
+
+.shareAddress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 5px 5px 12px;
+  border-radius: var(--radius-lg);
+  background: rgb(var(--shadow-rgb) / 0.42);
+  box-shadow: inset 0 1px 3px rgb(var(--shadow-rgb) / 0.5);
+}
+
+.shareAddress input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text-primary);
+  /* The longest link beside the longest "Copy" is seen whole on a computer. */
+  font-size: 14px;
+  text-overflow: ellipsis;
+}
+
+.shareAddress:has(input:focus-visible) {
+  outline: 2px solid var(--primary);
+}
+
+.shareAddress .uiButton {
+  min-height: 40px;
+}
+
+.shareAddress .iconSvg {
+  width: 17px;
+  height: 17px;
+}
+
+.shareWays {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.shareWays a {
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+  padding: 6px 0;
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.shareWays a:hover {
+  color: var(--primary);
+}
+
+.shareWays a:focus-visible {
+  outline: 2px solid var(--primary);
+}
+
+.shareWays svg {
+  width: 34px;
+  height: 34px;
+  fill: currentColor;
+}
+
+.shareDialog {
+  width: min(500px, 100%);
+}
+
+/* The link as a messenger shows it, from one edge of the window to the other. */
+.sharePreview {
+  margin: 0 -20px 16px;
+}
+
+.sharePreview img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sharePreview figcaption {
+  display: grid;
+  gap: 3px;
+  padding: 12px 20px;
+  background: rgb(var(--shadow-rgb) / 0.45);
+}
+
+.sharePreview b {
+  font-size: 17px;
+}
+
+.sharePreview span {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+/* A phone on its side: the ways to send it matter more than the picture. */
+@media (max-height: 600px) {
+  .sharePreview img {
+    display: none;
+  }
+}

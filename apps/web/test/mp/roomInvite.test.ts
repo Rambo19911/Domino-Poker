@@ -1,7 +1,8 @@
 import type { RoomView } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { inviteStep, seatsOffered, type InviteSight, type InviteStep } from "../../lib/mp/roomInvite";
+import { readInvitation } from "../../app/(link)/invitation";
+import { inviteStep, seatsOffered, seatsToInvite, tableLink, type InviteSight, type InviteStep } from "../../lib/mp/roomInvite";
 
 /** What the page does for a player who comes by a table's code, for everything it may see of that table. */
 
@@ -86,5 +87,26 @@ describe("the seats a person may press", () => {
     expect(offered(["Host", "bot", "Ann", "bot"], true)).toEqual([1, 3]);
     expect(offered(["Host", "bot", "Ann", "bot"], false)).toEqual([]);
     expect(offered(["Host", "Ben", "Ann", "Eve"], true)).toEqual([]);
+  });
+});
+
+describe("the seats a friend can be invited to", () => {
+  const free = (seats: readonly string[], more: Partial<RoomView> = {}) => seatsToInvite(room(seats, more), ME);
+
+  it("are the empty ones and the bots', for whoever sits at a table that waits", () => {
+    expect(free([ME, "empty", "bot", "Ann"])).toEqual([1, 2]);
+    expect(free(["Host", ME, "bot", "bot"])).toEqual([2, 3]);
+    expect(free([ME, "Ben", "Ann", "Eve"])).toEqual([]);
+    expect(free(["Host", "empty", "bot", "Ann"])).toEqual([]);
+    expect(free([ME, "empty", "bot", "Ann"], { status: "IN_GAME" })).toEqual([]);
+  });
+});
+
+describe("the link to a table", () => {
+  it("leads to it, with who invites if that is known, and ends with the code", () => {
+    expect([tableLink(CODE, null), tableLink(CODE, "K7QM2X")]).toEqual([`https://domino-poker.com/j/${CODE}`, `https://domino-poker.com/j/${CODE}/K7QM2X`]);
+    const [, kind, ...codes] = new URL(tableLink(CODE, "K7QM2X")).pathname.split("/");
+    expect(kind).toBe("j");
+    expect(readInvitation("j", codes).goesTo).toBe(`/#join=${CODE}&friend=K7QM2X`);
   });
 });

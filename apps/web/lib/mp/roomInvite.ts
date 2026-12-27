@@ -4,6 +4,7 @@ import type { RoomSeatView, RoomView } from "@domino-poker/shared";
 import { useEffect, useState } from "react";
 
 import type { InviteLink } from "../shell/useInviteLink";
+import { SITE_URL } from "../site";
 import { isSeated, type ClientError, type ClientView } from "./clientView";
 
 /**
@@ -85,6 +86,20 @@ export function seatsOffered(seats: readonly RoomSeatView[], isInvited: boolean)
   const of = (wanted: RoomSeatView["kind"]): readonly number[] => seats.filter(({ kind }) => kind === wanted).map(({ index }) => index);
   const empty = of("empty");
   return empty.length === 0 && isInvited ? of("bot") : empty;
+}
+
+/**
+ * The seats a friend can be invited to by the player `me`: only who sits at a table invites to it, and only while it
+ * waits. A friend who comes by the link gets an empty seat, or a bot's when none is left.
+ */
+export function seatsToInvite({ status, seats }: Pick<RoomView, "status" | "seats">, me: string | undefined): readonly number[] {
+  const isMine = status === "WAITING" && seats.some(({ kind, displayId }) => kind === "human" && displayId === me);
+  return isMine ? seats.filter(({ kind }) => kind !== "human").map(({ index }) => index) : [];
+}
+
+/** The link that leads a friend to a seat at a table. `ownCode`: that of who invites, so that a friend who registers later counts as theirs. */
+export function tableLink(room: string, ownCode: string | null): string {
+  return new URL(["/j", room, ...(ownCode === null ? [] : [ownCode])].join("/"), SITE_URL).href;
 }
 
 /** The server lets one more code through in this time. */

@@ -26,6 +26,7 @@ import { MpGameTable } from "./mp/MpGameTable";
 import { MpLobbyDialogs } from "./mp/MpLobbyDialogs";
 import { MpMobileLobby } from "./mp/MpMobileLobby";
 import { PlayerWindows } from "./profile/PlayerWindows";
+import { useInviting } from "./share/TableInvite";
 import { Atmosphere } from "./season/Atmosphere";
 import { useIsPhonePortrait } from "../lib/mobileStage";
 import { Presence } from "./usePresence";
@@ -64,6 +65,7 @@ export function MultiplayerLobby({
   // B daļa: cik padomu raundā dod nopirktais līmenis (bez tā pogas nav; serveris tik un tā vārtē).
   const owned = useOwned(authToken, getAuthToken);
   const hints = hintsPerRound(owned ?? []);
+  const inviting = useInviting(audio, authToken ?? null);
   const [chatDraft, setChatDraft] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isJoinCodeOpen, setIsJoinCodeOpen] = useState(false);
@@ -236,6 +238,7 @@ export function MultiplayerLobby({
             activeRoomId={activeRoom?.id}
             currentRoom={currentRoom}
             isInvited={currentRoom?.code === invite.room}
+            inviting={inviting}
             hasHiddenRoom={hasHiddenRoom}
             isConnected={view.connection === "connected"}
             nowMs={nowMs}

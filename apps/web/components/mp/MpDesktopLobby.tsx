@@ -23,6 +23,7 @@ import { usePlayerOpener } from "../profile/PlayerWindows";
 import { accountOf } from "../../lib/profile/player";
 import { ExitIcon } from "../GameDialogs";
 import { HelpIcon } from "../RulesDialog";
+import { useTableInvite, type Inviting } from "../share/TableInvite";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { ReliefIcon } from "../ui/ReliefIcon";
@@ -49,6 +50,7 @@ export function MpDesktopLobby({
   activeRoomId,
   currentRoom,
   isInvited = false,
+  inviting,
   hasHiddenRoom,
   isConnected,
   nowMs,
@@ -86,6 +88,8 @@ export function MpDesktopLobby({
   readonly currentRoom: RoomView | undefined;
   /** The player came to `currentRoom` by its code, and did not find it in the list. */
   readonly isInvited?: boolean;
+  /** What it takes to invite a friend to `currentRoom`; without it nobody can. */
+  readonly inviting?: Inviting | undefined;
   readonly hasHiddenRoom: boolean;
   readonly isConnected: boolean;
   readonly nowMs: number;
@@ -160,6 +164,7 @@ export function MpDesktopLobby({
           labels={t}
           room={currentRoom}
           isInvited={isInvited}
+          inviting={inviting}
           selfDisplayId={selfDisplayId}
           onBackToLobby={onBackToLobby}
           onChooseSeat={onChooseSeat}
@@ -315,6 +320,7 @@ function WaitingRoom({
   labels: t,
   room,
   isInvited,
+  inviting,
   selfDisplayId,
   onBackToLobby,
   onChooseSeat,
@@ -328,6 +334,7 @@ function WaitingRoom({
   readonly labels: AppStrings;
   readonly room: RoomView;
   readonly isInvited: boolean;
+  readonly inviting: Inviting | undefined;
   readonly selfDisplayId: string | undefined;
   readonly onBackToLobby: () => void;
   readonly onChooseSeat: (seatIndex: number) => void;
@@ -343,6 +350,7 @@ function WaitingRoom({
   const isSeated = room.seats.some((seat) => seat.kind === "human" && seat.displayId === selfDisplayId);
   const emptySeats = room.seats.filter((seat) => seat.kind === "empty").length;
   const offered = seatsOffered(room.seats, isInvited);
+  const invite = useTableInvite(inviting, { room, me: selfDisplayId, labels: t });
   const canManageWaitingRoom = isConnected && isHost && room.status === "WAITING";
   // Hosts drīkst dzēst savu istabu, kamēr tā vēl gaida (arī ar pievienotiem cilvēkiem —
   // serveris tos atgriež lobby). Neatkarīgs no sēdvietu skaita (atšķiras no canStart).
@@ -393,9 +401,12 @@ function WaitingRoom({
           <strong aria-label={t.mpRoomCodeAria.replace("{code}", spellRoomCode(room.code))}>
             {room.code}
           </strong>
-          <button className="mpRoomButton" type="button" onClick={copyRoomCode}>
-            {copyStatus === "copied" ? t.mpCopiedCode : t.mpCopyCode}
-          </button>
+          <span className="mpRoomCodeButtons">
+            <button className="mpRoomButton" type="button" onClick={copyRoomCode}>
+              {copyStatus === "copied" ? t.mpCopiedCode : t.mpCopyCode}
+            </button>
+            {invite.button("code")}
+          </span>
         </div>
       </div>
 
@@ -406,6 +417,7 @@ function WaitingRoom({
             canChoose={isConnected && !isSeated && room.status === "WAITING" && offered.includes(seat.index)}
             labels={t}
             seat={seat}
+            invite={invite.button(seat.index)}
             onChoose={() => onChooseSeat(seat.index)}
           />
         ))}
@@ -437,6 +449,7 @@ function WaitingRoom({
           </p>
         )}
       </div>
+      {invite.window}
     </section>
   );
 }
@@ -445,11 +458,14 @@ function SeatCard({
   canChoose,
   labels: t,
   seat,
+  invite,
   onChoose
 }: {
   readonly canChoose: boolean;
   readonly labels: AppStrings;
   readonly seat: RoomSeatView;
+  /** The button that invites a friend to this seat; null: none. */
+  readonly invite: ReactNode;
   readonly onChoose: () => void;
 }) {
   const displayName = seat.kind === "empty"
@@ -482,6 +498,7 @@ function SeatCard({
           </button>
         ) : null}
       </div>
+      {invite}
     </article>
   );
 }

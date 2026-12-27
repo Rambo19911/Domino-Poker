@@ -502,6 +502,10 @@ const SCENES: Readonly<Record<string, Scene>> = {
       await look("delete-room", window);
       await escape(page, window);
     }
+    const share = page.locator(".shareDialog");
+    await open(page.locator(".mpRoomCodePanel .shareButton"), share);
+    await look("invite", share, EVERY_THEME);
+    await escape(page, share);
     const lost = page.locator(".modalBackdrop .glass");
     // Said again until the page has the room to lose.
     await expect(async () => {

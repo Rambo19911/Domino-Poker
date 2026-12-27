@@ -69,6 +69,8 @@
 @import "../styles/pyramid-lobby.css";
 /* What stands behind the content of a screen. */
 @import "../styles/decor.css";
+/* Giving a link on: its button, and the window with the ways to send it. */
+@import "../styles/share.css";
 /* The server's update: a bar over every screen. */
 @import "../styles/update-bar.css";
 /* What each update brought: the lobby's button with its dot, and the dialog. */

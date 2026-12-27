@@ -263,3 +263,68 @@
   85% { transform: translate(-50%, 0); opacity: 1; }
   100% { transform: translate(-50%, 0); opacity: 0; }
 }
+
+/* ── The room that waits ── */
+@media (max-width: 560px) {
+  /* The title flows round the three buttons and the sign of the connection before them. A word too long to stand beside
+     them, as "Multiplayer" is in Ukrainian, goes under them, whole. */
+  .mpLobbyHeader {
+    display: flow-root;
+  }
+
+  .mpLobbyHeader::before {
+    float: right;
+    width: calc(3 * (48px + var(--corner-gap)) + 24px);
+    height: 48px;
+    content: "";
+  }
+
+  .mpLobbyTitle {
+    max-width: none;
+    padding-top: 3px;
+    font-size: 16px;
+  }
+
+  /* No room for a picture beside a button with its word: the seat's name stands over the button, and the card is as high as
+     the others. Both stand at its foot, for a long name reaches as far as the seat's number in the corner above. */
+  .mpSeatCard:has(> .shareButton) {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: end;
+    gap: 7px;
+  }
+
+  .mpSeatCard:has(> .shareButton) > :not(.mpSeatIndex, .mpSeatInfo, .shareButton) {
+    display: none;
+  }
+
+  .mpSeatCard:has(> .shareButton) > .mpSeatInfo {
+    display: flex;
+    align-items: baseline;
+    /* The plate of a name reaches 9px over its end. */
+    gap: 16px;
+  }
+
+  /* Two words for an empty seat are longer than a name, and the line under them says the same. */
+  .mpSeatCard.isEmpty > .mpSeatInfo > strong {
+    font-size: 16px;
+  }
+
+  .mpSeatCard.isEmpty:has(> .shareButton) > .mpSeatInfo > span {
+    display: none;
+  }
+
+  .mpSeatCard > .shareButton {
+    margin-right: 0;
+  }
+
+  /* As large for a finger as the others, and drawn as large as Copy beside it. */
+  .mpRoomCodeButtons > button {
+    position: relative;
+  }
+
+  .mpRoomCodeButtons > button::after {
+    position: absolute;
+    inset: -7px -4px -12px;
+    content: "";
+  }
+}
