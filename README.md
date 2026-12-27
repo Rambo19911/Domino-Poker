@@ -42,7 +42,8 @@ but the bidding, scoring, and special-tile rules here are their own thing.
   single-player games, and ante up in paid multiplayer rooms where the prize pot goes to the
   top finishers. Anonymous play always stays free and unaffected.
 - ✅ **Daily & weekly tasks.** Four daily single-player goals and bigger weekly ones pay out
-  coins. What you have earned waits in the lobby as a wrapped gift: press it, and the coins fly into your purse.
+  coins. What you have earned waits in the lobby, each reward as a wrapped gift of its own: press one, and its
+  coins fly into your purse.
 - 🎡 **The Daily Wheel.** Every finished game, won or lost, gives your account a free spin, up to
   three a day. Every prize is gold coins, up to 50,000 on the inner ring, and the chances are shown
   beside the wheel. A spin can never be bought.
@@ -273,7 +274,7 @@ economy** on top, kept fully **server-authoritative** so it can't be cheated:
 - **The Domino Tree**: 1,000 to 15,000 coins for each day with a finished game, once it is planted.
   All five steps cost 5,000,000 coins.
 - **Daily and weekly tasks**: win single-player games at a set difficulty and length, or
-  finish multiplayer games, then open the gift in the lobby or claim the reward in **Daily Rewards**.
+  finish multiplayer games, then open its gift in the lobby or claim the reward in **Daily Rewards**.
   Daily tasks reset at 00:00 UTC, weekly ones, with the two boss challenges, every Monday; a reward
   that was not taken by then is gone.
 - **Boss tickets**: 25,000 or 100,000 coins for one game of 20 rounds against the three bosses.
@@ -816,4 +817,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: 746d8ed9 -->
+<!-- readme-sync: 8c3b6319 -->

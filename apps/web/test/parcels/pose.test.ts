@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { arrivalPose, lifted, openingPose, openPose, REST, settleLasts, settlingPose, STIRS, stirLasts, stirPose, wayBack, wayTo, type Pose } from "../../lib/parcels/pose";
+import { arrivalPose, calledPose, lifted, openingPose, openPose, REST, settleLasts, settlingPose, STIRS, stirLasts, stirPose, wayBack, wayTo, type Pose } from "../../lib/parcels/pose";
 import { PARCEL_KINDS } from "../../lib/parcels/parcelKind";
 import { WRAPPINGS } from "../../lib/parcels/wrappings";
 
@@ -113,6 +113,13 @@ describe.each(PARCEL_KINDS)("the opening of the %s", (kind) => {
 });
 
 describe("a knocking parcel", () => {
+  it("knocks in its place while another one is open, harder and harder, and never jumps", () => {
+    expect(between(calledPose(0), REST)).toBeLessThan(0.26);
+    const strongest = (from: number): number => Math.max(...Array.from({ length: 100 }, (_, nth) => Math.abs(calledPose(from + nth * 2).turn)));
+    expect(strongest(1_600)).toBeGreaterThan(2 * strongest(0));
+    for (let ms = 0; ms < 6_000; ms += 2) expect(between(calledPose(ms), calledPose(ms + 2))).toBeLessThan(0.06);
+  });
+
   it("knocks faster and faster", () => {
     const turns = (from: number, to: number): number => {
       let changes = 0;

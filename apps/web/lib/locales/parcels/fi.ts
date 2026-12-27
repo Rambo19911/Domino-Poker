@@ -3,10 +3,6 @@ import type { ParcelsMessages } from "./types";
 export const fi = {
   openReward: "Avaa palkintosi: {what}",
   dailyTask: "Päivätehtävä",
-  dailyTasks: {
-    one: "{count} päivätehtävä",
-    other: "{count} päivätehtävää"
-  },
   weeklyTask: "Viikkotehtävä",
   bossTask: "Voitettu Boss Arenalla",
   later: "Myöhemmin",

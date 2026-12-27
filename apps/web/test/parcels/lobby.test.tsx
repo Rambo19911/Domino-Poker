@@ -149,9 +149,13 @@ function Lobby({ guest = false, classic = null }: { readonly guest?: boolean; re
 }
 
 const pass = (ms: number): Promise<void> => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
-const boxes = (): readonly HTMLElement[] => screen.queryAllByRole("button", { name: /^Open your reward/u, hidden: true });
+/** The boxes that have a place, from the buttons on; one that is on its way has none any more. */
+const boxes = (): readonly HTMLElement[] => screen.queryAllByRole("button", { name: /^Open your reward/u, hidden: true }).filter((one) => one.parentElement!.dataset.place !== undefined).reverse();
 const box = (): HTMLElement => boxes()[0]!;
-const named = (): string | undefined => box()?.getAttribute("aria-label")?.replace("Open your reward: ", "");
+const nameOf = (one: HTMLElement | undefined): string | undefined => one?.getAttribute("aria-label")?.replace("Open your reward: ", "");
+const named = (): string | undefined => nameOf(box());
+const names = (): readonly (string | undefined)[] => boxes().map(nameOf);
+const states = (): readonly (string | undefined)[] => boxes().map((one) => one.dataset.state);
 const state = (): string | undefined => box()?.dataset.state;
 const words = (): string => document.querySelector(".parcelWords")?.textContent ?? "";
 /** What the purse shows, once it has counted up to it. */
@@ -173,11 +177,16 @@ async function stirs(): Promise<boolean> {
 
 async function visit(guest = false) {
   const view = render(<Lobby guest={guest} />);
-  await pass(800);
+  await pass(100);
+  // Eight have dropped into their places.
+  await pass(1_400);
   return view;
 }
 
 let isPhone = false;
+let isCalm = false;
+/** How wide the part of the row is that the buttons leave free. */
+let room = 1_000;
 const turns = new Set<() => void>();
 /** The phone is turned. */
 const turn = (toPortrait: boolean): Promise<void> =>
@@ -195,8 +204,13 @@ async function otherTab(key: string): Promise<number> {
 beforeEach(() => {
   vi.useFakeTimers({ now: EVENING, toFake: ["setTimeout", "clearTimeout", "performance", "requestAnimationFrame", "cancelAnimationFrame", "Date"] });
   stubPen();
-  isPhone = false;
-  vi.stubGlobal("matchMedia", (query: string) => ({ get matches() { return isPhone && query.includes("portrait"); }, media: query, addEventListener: (_: string, told: () => void) => turns.add(told), removeEventListener: (_: string, told: () => void) => turns.delete(told) }));
+  isPhone = isCalm = false;
+  room = 1_000;
+  // happy-dom lays nothing out.
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return this.className === "lobbyParcels" ? room : this.className === "parcelPlace" ? 66 : 0;
+  });
+  vi.stubGlobal("matchMedia", (query: string) => ({ get matches() { return (isPhone && query.includes("portrait")) || (isCalm && query.includes("reduced-motion: reduce")); }, media: query, addEventListener: (_: string, told: () => void) => turns.add(told), removeEventListener: (_: string, told: () => void) => turns.delete(told) }));
   server = new Server();
   vi.stubGlobal("fetch", vi.fn(server.fetch));
   window.history.replaceState(null, "", "/");
@@ -218,11 +232,11 @@ describe("what waits in the lobby", () => {
   it("is nothing for a guest and for who has done nothing, and then there is no place for it either", async () => {
     server.winToday(1);
     await visit(true);
-    expect([boxes().length, document.querySelectorAll(".lobbyParcel").length]).toEqual([0, 0]);
+    expect([boxes().length, document.querySelectorAll(".lobbyParcels").length]).toEqual([0, 0]);
     cleanup();
     server.won.clear();
     await visit();
-    expect([boxes().length, document.querySelectorAll(".lobbyParcel").length]).toEqual([0, 0]);
+    expect([boxes().length, document.querySelectorAll(".lobbyParcels").length]).toEqual([0, 0]);
   });
 
   it("stands first in the top row on a computer, and by the profile on a phone", async () => {
@@ -237,21 +251,99 @@ describe("what waits in the lobby", () => {
     expect(document.querySelector(".lobbyProfile")!.nextElementSibling!.contains(box())).toBe(true);
   });
 
-  it("is one box after another, the dearest last, and says how many come behind it", async () => {
+  it("is a box for each reward: the second of the day pressed first pays the first task and is gone itself, the other stays and pays the second", async () => {
+    server.winToday(1, 2);
+    server.won.add("mp_finish_20");
+    await visit();
+    expect(names()).toEqual(["Daily task", "Daily task", "Weekly task"]);
+    const [first, second, weekly] = boxes();
+    await press(second!);
+    await pass(5_000);
+    expect(server.claims).toEqual(["win10_medium"]);
+    expect([purse(), boxes()]).toEqual(["7000", [first, weekly]]);
+    await press(first!);
+    await pass(5_000);
+    expect(server.claims).toEqual(["win10_medium", "win20_hard"]);
+    expect([purse(), boxes()]).toEqual(["11000", [weekly]]);
+  });
+
+  it("is a row with the dearest at its end, and any of them can be opened, in any order", async () => {
     server.winToday(1, 2);
     ["boss50", "mp_finish_20", "sp_epic50_x2"].forEach((id) => server.won.add(id));
     await visit();
+    expect(names()).toEqual(["Daily task", "Daily task", "Weekly task", "Weekly task", "Won in the Boss Arena"]);
     const seen: unknown[] = [];
-    for (let nth = 0; nth < 4; nth++) {
-      expect(boxes()).toHaveLength(1);
-      seen.push([named(), box().textContent, document.querySelector<HTMLElement>(".parcelLayer")!.dataset.kind]);
-      await press(box());
-      await pass(8_000);
+    for (const nth of [3, 0, 2, 1, 0]) {
+      await press(boxes()[nth]!);
+      seen.push(document.querySelector<HTMLElement>(".parcelLayer")!.dataset.kind);
+      await pass(8_400);
+      seen.push(purse());
     }
-    expect(seen).toEqual([["2 daily tasks", "+3", "small"], ["Weekly task", "+2", "club"], ["Weekly task", "+1", "casket"], ["Won in the Boss Arena", "", "casket"]]);
-    expect(boxes()).toEqual([]);
-    expect(server.balance).toBe(5_000 + 6_000 + 40_000 + 100_000 + 400_000);
-    expect(purse()).toBe(String(server.balance));
+    expect(seen).toEqual(["casket", "105000", "small", "107000", "casket", "507000", "club", "547000", "small", "551000"]);
+    expect([boxes(), server.balance]).toEqual([[], 551_000]);
+  });
+
+  it("has as many boxes as there are places, says how many more wait, and the next one comes in at the end", async () => {
+    room = 3 * 66 + 20;
+    server.winToday(1, 2);
+    ["boss50", "mp_finish_20", "sp_epic50_x2"].forEach((id) => server.won.add(id));
+    await visit();
+    expect(boxes().map((one) => [nameOf(one), one.textContent])).toEqual([["Daily task", ""], ["Daily task", ""], ["Weekly task", "+2"]]);
+    const [first, , last] = boxes();
+    await press(first!);
+    await pass(2_000);
+    // It is on its way, and its place is free already.
+    expect(boxes().map((one) => [nameOf(one), one.textContent])).toEqual([["Daily task", ""], ["Weekly task", ""], ["Weekly task", "+1"]]);
+    expect(boxes()[1]).toBe(last);
+    await pass(2_000);
+    expect(boxes().map((one) => one.parentElement!.style.getPropertyValue("--place"))).toEqual(["0", "1", "2"]);
+    expect(states()).toEqual(["waiting", "waiting", "waiting"]);
+  });
+
+  it("has another number of places in a window of another size, and keeps them while a layer hides the lobby", async () => {
+    const resized: (() => void)[] = [];
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(told: () => void) {
+        resized.push(told);
+      }
+      observe(): void {}
+      disconnect(): void {}
+    });
+    const isNow = async (wide: number): Promise<number> => {
+      room = wide;
+      await act(async () => resized.forEach((told) => told()));
+      return boxes().length;
+    };
+    server.winToday(1, 2, 3, 4);
+    await visit();
+    // Hidden it has no size at all, and coming back it must not begin with a single box.
+    expect([boxes().length, await isNow(140), await isNow(0), await isNow(1_000)]).toEqual([4, 2, 2, 4]);
+  });
+
+  it("is two boxes on a phone, however wide it is", async () => {
+    isPhone = true;
+    server.winToday(1, 2, 3);
+    await visit();
+    expect(boxes().map(({ textContent }) => textContent)).toEqual(["", "+1"]);
+  });
+
+  it("stirs by turns, and eight together no more often than one", async () => {
+    server.winToday(1, 2, 3, 4);
+    WEEKLY_TASKS.forEach(({ id }) => server.won.add(id));
+    await visit();
+    expect(states()).toEqual(Array.from({ length: 8 }, () => "waiting"));
+    const stirred: number[] = [];
+    let before = -1;
+    for (let ms = 0; ms < 60_000; ms += 50) {
+      await pass(50);
+      const now = states().flatMap((is, nth) => (is === "stirring" ? [nth] : []));
+      expect(now.length).toBeLessThanOrEqual(1);
+      if (now.length === 1 && before === -1) stirred.push(now[0]!);
+      before = now[0] ?? -1;
+    }
+    // One alone: after 2.2, 3.4, 5, 8, 14 and 14 seconds.
+    expect(stirred).toHaveLength(6);
+    expect(new Set(stirred).size).toBe(6);
   });
 
   it("is what the calendar no longer calls for: that calls for the wheel and the tree", async () => {
@@ -277,20 +369,120 @@ describe("what waits in the lobby", () => {
 });
 
 describe("a press on it", () => {
-  it("claims both tasks that are done, one after the other, and shows one box with the sum of them", async () => {
-    server.winToday(1, 2);
+  it("claims one task, says what it was, and lets its coins into the purse when they come in", async () => {
+    server.winToday(1);
     await visit();
     await press(box());
-    await pass(350);
-    expect(server.claims).toEqual(["win10_medium", "win20_hard"]);
-    await pass(900);
-    expect(words()).toBe("+6,0002 daily tasks");
+    await pass(1_250);
+    expect(words()).toBe("+2,000Daily task");
     // They are paid, and still lie round the box.
-    expect([server.balance, purse()]).toEqual([11_000, "5000"]);
+    expect([server.balance, purse()]).toEqual([7_000, "5000"]);
     await pass(5_000);
-    expect([boxes().length, purse()]).toEqual([0, "11000"]);
-    expect(server.paid.size).toBe(2);
+    expect([boxes().length, purse()]).toEqual([0, "7000"]);
     expect(sounds).toEqual(["parcelSmall", "coinClaim"]);
+  });
+
+  it("while another one opens is not lost: two quick presses on two boxes of the day pay two tasks, and one opens after the other", async () => {
+    server.winToday(1, 2, 3);
+    await visit();
+    const [first, second, third] = boxes();
+    await press(third!);
+    await press(first!);
+    expect(states()).toEqual(["called", "waiting", "opening"]);
+    const seen: (readonly [string, string])[] = [];
+    for (let ms = 0; ms < 6_000; ms += 20) {
+      await pass(20);
+      expect(document.querySelectorAll(".parcelLayer").length).toBeLessThanOrEqual(1);
+      const now = [words().replace(/^\+[\d,]+/u, (sum) => (["+2,000", "+4,000"].includes(sum) ? sum : "")), purse()] as const;
+      if (seen.at(-1)?.join() !== now.join()) seen.push(now);
+    }
+    expect(server.claims).toEqual(["win10_medium", "win20_hard"]);
+    expect([boxes(), server.balance, purse()]).toEqual([[second], 11_000, "11000"]);
+    // Both are paid within the first moment, and the purse knows of neither before its own coins come in.
+    const purses = (why: string): readonly number[] => seen.filter(([what]) => what.startsWith(why)).map(([, coins]) => Number(coins));
+    expect([Math.min(...purses("+2,000")), Math.max(...purses("+2,000"))]).toEqual([5_000, 7_000]);
+    expect([Math.min(...purses("+4,000")), Math.max(...purses("+4,000"))]).toEqual([7_000, 11_000]);
+    const sums = seen.map(([, coins]) => Number(coins));
+    expect(sums).toEqual([...sums].sort((a, b) => a - b));
+  });
+
+  it("on all of them at once opens them all, one after another, and each pays its own", async () => {
+    server.winToday(1, 2, 3, 4);
+    server.won.add("mp_finish_20").add("boss30");
+    server.slow = 120;
+    await visit();
+    for (const one of [...boxes()].reverse()) await press(one);
+    await pass(25_000);
+    expect(server.claims).toEqual(["boss30", "mp_finish_20", "win10_medium", "win20_hard", "win30_epic", "win50_epic"]);
+    expect([boxes().length, server.balance, purse()]).toEqual([0, 225_000, "225000"]);
+  });
+
+  it("goes on when the one before it gets no answer: that one stands in its place again, and the first task is paid to the next", async () => {
+    server.winToday(1, 2);
+    server.fails = { win10_medium: "refused" };
+    await visit();
+    const [first, second] = boxes();
+    await press(first!);
+    await pass(100);
+    server.fails = {};
+    await press(second!);
+    await pass(6_000);
+    expect(server.claims).toEqual(["win10_medium", "win10_medium"]);
+    expect([boxes(), purse()]).toEqual([[first], "7000"]);
+    await press(first!);
+    await pass(6_000);
+    expect([boxes().length, server.balance, purse()]).toEqual([0, 11_000, "11000"]);
+  });
+
+  it("by the keyboard lets it go on at the next box once this one is on its way, and by the mouse does not", async () => {
+    server.winToday(1, 2, 3);
+    await visit();
+    const [first, second, third] = boxes();
+    // They are read from the left, and the first stands at the right end.
+    expect(third!.compareDocumentPosition(first!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    third!.focus();
+    await press(third!);
+    // As a browser does when what has the focus is hidden.
+    third!.blur();
+    await pass(1_000);
+    expect(document.activeElement).toBe(document.body);
+    await pass(900);
+    expect(document.activeElement).toBe(second);
+    await press(second!);
+    second!.blur();
+    await pass(3_000);
+    expect(document.activeElement).toBe(first);
+    first!.blur();
+    await act(async () => void fireEvent.click(first!, { detail: 1 }));
+    await pass(3_000);
+    expect([boxes().length, document.activeElement]).toEqual([0, document.body]);
+  });
+
+  it("by the keyboard on the one beside the buttons goes on at the one that takes its place, and leaves the focus where the player has put it", async () => {
+    server.winToday(1, 2, 3);
+    await visit();
+    const [first, second, third] = boxes();
+    await press(first!);
+    await pass(3_000);
+    expect(document.activeElement).toBe(second);
+    await press(second!);
+    calendar().focus();
+    await pass(3_000);
+    expect([boxes(), document.activeElement]).toEqual([[third], calendar()]);
+  });
+
+  it("with less motion opens it at once, and the next one the moment it goes", async () => {
+    isCalm = true;
+    server.winToday(1, 2);
+    await visit();
+    await press(boxes()[0]!);
+    await press(boxes()[1]!);
+    await pass(10);
+    expect([states(), words()]).toEqual([["open", "called"], "+2,000Daily task"]);
+    await pass(500);
+    expect([states(), words(), purse()]).toEqual([["open"], "+4,000Daily task", "7000"]);
+    await pass(1_600);
+    expect([boxes().length, purse()]).toEqual([0, "11000"]);
   });
 
   it("lets the purse grow with the coins that come in, never beyond what the server said", async () => {
@@ -343,23 +535,6 @@ describe("a press on it", () => {
     expect([boxes().length, server.balance, purse(), refreshed.mock.calls.length]).toEqual([0, 7_000, "7000", 1]);
   });
 
-  it("of which one task gets through shows what was paid, and the other waits on", async () => {
-    server.winToday(1, 2, 3);
-    server.fails = { win20_hard: "refused" };
-    await visit();
-    await press(box());
-    await pass(1_200);
-    expect(words()).toBe("+2,000Daily task");
-    // The third can not be had before the second.
-    expect(server.claims).toEqual(["win10_medium", "win20_hard"]);
-    await pass(5_000);
-    expect([named(), purse()]).toEqual(["2 daily tasks", "7000"]);
-    server.fails = {};
-    await press(box());
-    await pass(5_000);
-    expect([server.balance, purse(), boxes().length]).toEqual([19_000, "19000", 0]);
-  });
-
   it("on a connection that hangs is given up, and the box settles again", async () => {
     server.winToday(1);
     await visit();
@@ -386,34 +561,39 @@ describe("a press on it", () => {
     server.slow = 500;
     server.winToday(1, 2);
     const view = await visit();
-    await press(box());
+    await press(boxes()[0]!);
+    await press(boxes()[1]!);
     view.unmount();
     await pass(5_000);
+    // The second one had not been asked for yet, and was pressed all the same.
     expect(server.balance).toBe(11_000);
     await visit();
     expect([boxes().length, purse()]).toEqual([0, "11000"]);
   });
 
-  it("in a lobby that is built anew meanwhile keeps all the coins", async () => {
-    server.won.add("mp_finish_20");
+  it("in a lobby that is built anew meanwhile keeps all the coins, also of one that had not opened yet", async () => {
+    server.won.add("mp_finish_20").add("boss30");
     const view = await visit();
-    await press(box());
-    await pass(1_500);
+    await press(boxes()[0]!);
+    await press(boxes()[1]!);
+    await pass(1_200);
     expect(purse()).toBe("5000");
     view.rerender(<Lobby classic={{} as NonNullable<Classic>} />);
     await pass(3_000);
-    expect([boxes().length, purse()]).toEqual([0, "45000"]);
+    expect([boxes().length, purse()]).toEqual([0, "195000"]);
   });
 
-  it("goes on where it was when the phone is turned, and the next box stands at its new place", async () => {
-    server.won.add("mp_finish_20").add("boss30");
+  it("goes on where it was when the phone is turned, and the others move to their new place when it is over", async () => {
+    server.won.add("mp_finish_20").add("boss30").add("boss50");
     await visit();
-    await press(box());
+    const inBar = (): readonly boolean[] => boxes().map((one) => one.closest(".lobbyTopBar") !== null);
+    await press(boxes()[1]!);
     await pass(1_500);
+    room = 140;
     await turn(true);
-    expect([state(), box().closest(".lobbyTopBar")]).toEqual(["open", expect.anything()]);
+    expect([states()[1], inBar()]).toEqual(["open", [true, true, true]]);
     await pass(6_000);
-    expect([named(), box().closest(".lobbyTopBar"), purse()]).toEqual(["Won in the Boss Arena", null, "45000"]);
+    expect([names(), inBar(), purse()]).toEqual([["Weekly task", "Won in the Boss Arena"], [false, false], "155000"]);
   });
 
   it("shows no purse below nothing when all is spent elsewhere while the coins fly", async () => {
@@ -429,15 +609,37 @@ describe("a press on it", () => {
     expect(purse()).toBe("10000");
   });
 
-  it("shows a box to nobody who has logged out, not even one that is open", async () => {
-    server.won.add("mp_finish_20");
+  it("shows a box to nobody who has logged out, not even one that is open, and claims nothing for them any more", async () => {
+    server.won.add("mp_finish_20").add("boss30").add("boss50");
+    server.slow = 1_000;
     const view = await visit();
-    await press(box());
-    await pass(1_500);
-    expect(state()).toBe("open");
+    for (const nth of [0, 1]) await press(boxes()[nth]!);
+    await pass(500);
+    expect(states()).toEqual(["opening", "called", "waiting"]);
+    view.rerender(<Lobby guest />);
+    await pass(5_000);
+    expect([boxes().length, words(), document.querySelectorAll(".parcelLayer, .lobbyParcels").length]).toEqual([0, "", 0]);
+    expect(server.claims).toEqual(["mp_finish_20"]);
+    // Whoever comes next begins with a purse of their own.
+    view.rerender(<Lobby />);
+    await pass(1_000);
+    expect([names().length, purse()]).toEqual([2, String(server.balance)]);
+  });
+
+  it("a press of someone who has logged out opens no box of whoever comes next", async () => {
+    server.won.add("mp_finish_20").add("boss30").add("boss50");
+    const view = await visit();
+    server.slow = 3_000;
+    for (const nth of [0, 1]) await press(boxes()[nth]!);
+    await pass(100);
+    server.slow = 10;
     view.rerender(<Lobby guest />);
     await pass(100);
-    expect([boxes().length, words()]).toEqual([0, ""]);
+    view.rerender(<Lobby />);
+    for (let second = 0; second < 8; second++) await pass(1_000);
+    // The second one had not been asked for yet.
+    expect(server.claims).toEqual(["mp_finish_20"]);
+    expect([names().length, states()]).toEqual([2, ["waiting", "waiting"]]);
   });
 
   it("while the box is open in a window over it keeps all the coins", async () => {
@@ -454,23 +656,37 @@ describe("a press on it", () => {
 });
 
 describe("the end of the day and other places that pay", () => {
-  it("over midnight the day's box is gone without a word, and the week's stays", async () => {
+  it("over midnight the boxes of the day are gone without a word, and the week's close up", async () => {
     server.winToday(1, 2);
-    server.won.add("mp_finish_20");
+    server.won.add("mp_finish_20").add("boss30");
     await visit();
-    expect([named(), box().textContent]).toEqual(["2 daily tasks", "+1"]);
+    expect(names()).toEqual(["Daily task", "Daily task", "Weekly task", "Won in the Boss Arena"]);
+    const [, , ...ofWeek] = boxes();
     await pass(HOUR + 1_000);
-    expect([named(), box().textContent]).toEqual(["Weekly task", ""]);
+    expect(boxes()).toEqual(ofWeek);
+    expect(ofWeek.map((one) => one.parentElement!.style.getPropertyValue("--place"))).toEqual(["0", "1"]);
     expect([words(), server.balance, purse(), server.claims.length]).toEqual(["", 5_000, "5000", 0]);
     expect(sounds).toEqual([]);
   });
 
-  it("a press a moment before midnight pays what still belongs to the day, and never twice", async () => {
+  it("one that is open over midnight is paid and seen to its end, and the others of the day are gone", async () => {
+    server.winToday(1, 2, 3);
+    await visit();
+    await pass(MIDNIGHT - Date.now() - 1_000);
+    await press(boxes()[1]!);
+    await pass(1_200);
+    expect([states(), words()]).toEqual([["open"], "+2,000Daily task"]);
+    await pass(5_000);
+    expect([boxes().length, server.balance, purse()]).toEqual([0, 7_000, "7000"]);
+  });
+
+  it("presses a moment before midnight pay what still belongs to the day, and never twice", async () => {
     server.winToday(1, 2);
     await visit();
     await pass(MIDNIGHT - Date.now() - 100);
     server.slow = 150;
-    await press(box());
+    await press(boxes()[0]!);
+    await press(boxes()[1]!);
     await pass(10_000);
     // The first was heard before midnight, the second after it.
     expect(server.claims).toEqual(["win10_medium", "win20_hard"]);
@@ -513,6 +729,30 @@ describe("the end of the day and other places that pay", () => {
       expect(words()).toBe("");
     }
     expect([server.balance, purse(), boxes().length, words()]).toEqual([47_000, "47000", 0, ""]);
+  });
+
+  it("what another tab takes out of the middle of the row is gone from there, also while a box is open and another waits for its turn", async () => {
+    server.winToday(1);
+    server.won.add("mp_finish_20").add("sp_epic50_x2").add("boss30");
+    await visit();
+    const [daily, club, casket, boss] = boxes();
+    server.claim("mp_finish_20", false);
+    await otherTab("domino-poker-reward-taken");
+    await pass(500);
+    expect([boxes(), purse()]).toEqual([[daily, casket, boss], "45000"]);
+    expect(club!.isConnected).toBe(false);
+
+    await press(boss!);
+    await press(daily!);
+    await pass(600);
+    server.claim("sp_epic50_x2", false);
+    await otherTab("domino-poker-reward-taken");
+    await pass(100);
+    // The coins of the other tab are in the purse, and those of the two boxes are not.
+    expect([states(), purse()]).toEqual([["called", "opening"], "145000"]);
+    expect(boxes()).toEqual([daily, boss]);
+    await pass(8_000);
+    expect([boxes().length, server.balance, purse()]).toEqual([0, 297_000, "297000"]);
   });
 
   it("asks the server only when it was a reward that the other tab has taken, and not once the lobby is left", async () => {

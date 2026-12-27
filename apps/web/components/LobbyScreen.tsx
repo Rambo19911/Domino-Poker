@@ -39,7 +39,7 @@ import { useDailyTasks } from "../lib/daily/useDailyTasks";
 import { isLate } from "../lib/daily/wheelView";
 import { useWeeklyTasks } from "../lib/weekly/useWeeklyTasks";
 import { useWaitingRewards } from "../lib/parcels/useWaitingRewards";
-import { LobbyParcel } from "./parcels/LobbyParcel";
+import { LobbyParcels } from "./parcels/LobbyParcels";
 import { PlayerWindows } from "./profile/PlayerWindows";
 import { Decor } from "./decor/Decor";
 import { Atmosphere } from "./season/Atmosphere";
@@ -277,12 +277,12 @@ export function LobbyScreen({
     // What grows out of the wheel, drawn alike by the desktop wheel and the compact panel.
     const branches: readonly LobbyBranch[] = [...pyramidBranches(pyramid, pyramidLayer, locale), ...cupBranches(cupLayer, cup.serverNow), ...gameBranches];
     const noDialog = dialog === null && setup === undefined;
-    const parcel = { rewards: waiting, locale, localeCode: t.localeCode, covered: !noDialog || layerOpen };
+    const parcels = { rewards: waiting, locale, localeCode: t.localeCode, covered: !noDialog || layerOpen };
     return (
       <main className="lobbyShell" data-cup-open={layerOpen ? "" : undefined}>
         <Atmosphere place="lobby" />
         <Decor place="lobby" full={false} />
-        <LobbyTopBar labels={t} locale={locale} isAuthed={isAuthed} parcel={<LobbyParcel place="row" {...parcel} />} rewardWaits={rewardTabs.some(({ waits }) => waits)} newsUnread={news.unread} storeDot={storeDot.shown} onOpen={openDialog} />
+        <LobbyTopBar labels={t} locale={locale} isAuthed={isAuthed} parcels={<LobbyParcels place="row" {...parcels} />} rewardWaits={rewardTabs.some(({ waits }) => waits)} newsUnread={news.unread} storeDot={storeDot.shown} onOpen={openDialog} />
 
         <section className="lobbyContent" aria-labelledby="lobby-title" inert={layerOpen}>
           <h1 className="srOnly" id="lobby-title">{t.lobbyTitle}</h1>
@@ -295,7 +295,7 @@ export function LobbyScreen({
             balance={waiting.purse}
             onOpen={openAuth}
           />
-          <LobbyParcel place="purse" {...parcel} />
+          <LobbyParcels place="purse" {...parcels} />
           <LobbyWheel
             disabled={false}
             labels={t}
@@ -516,7 +516,7 @@ function LobbyTopBar({
   labels: t,
   locale,
   isAuthed,
-  parcel,
+  parcels,
   rewardWaits,
   newsUnread,
   storeDot,
@@ -525,8 +525,8 @@ function LobbyTopBar({
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly isAuthed: boolean;
-  /** The reward that waits, at the row's beginning. */
-  readonly parcel: ReactNode;
+  /** The rewards that wait, at the row's beginning: they take the room the others leave. */
+  readonly parcels: ReactNode;
   /** A spin or fruit waits: the button of the daily rewards pulses. */
   readonly rewardWaits: boolean;
   /** Some version brought something the player has not read of: the button has a dot. */
@@ -538,7 +538,7 @@ function LobbyTopBar({
   const updates = updateTexts(locale);
   return (
     <header className="lobbyTopBar">
-      {parcel}
+      {parcels}
       {!isAuthed ? (
         <IconButton
           className="lobbyLoginButton"

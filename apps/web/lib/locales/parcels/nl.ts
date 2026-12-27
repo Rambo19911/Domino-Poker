@@ -3,10 +3,6 @@ import type { ParcelsMessages } from "./types";
 export const nl = {
   openReward: "Open je beloning: {what}",
   dailyTask: "Dagelijkse taak",
-  dailyTasks: {
-    one: "{count} dagelijkse taak",
-    other: "{count} dagelijkse taken"
-  },
   weeklyTask: "Wekelijkse taak",
   bossTask: "Gewonnen in de Boss Arena",
   later: "Later",

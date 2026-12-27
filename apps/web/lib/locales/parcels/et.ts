@@ -3,10 +3,6 @@ import type { ParcelsMessages } from "./types";
 export const et = {
   openReward: "Ava oma auhind: {what}",
   dailyTask: "Päevaülesanne",
-  dailyTasks: {
-    one: "{count} päevaülesanne",
-    other: "{count} päevaülesannet"
-  },
   weeklyTask: "Nädalaülesanne",
   bossTask: "Võidetud Boss Arenas",
   later: "Hiljem",

@@ -5,7 +5,8 @@ import { PARCEL_KINDS } from "../../lib/parcels/parcelKind";
 import { mouthOf, stageOf, type Stage } from "../../lib/parcels/stage";
 import { WRAPPINGS } from "../../lib/parcels/wrappings";
 
-const stage = (kind: "small" | "club" | "casket" | "egg"): Stage => stageOf(kind, { width: 1366, height: 768, phone: false, home: { x: 675, y: 67 }, tall: 52, purse: { x: 1156, y: 603 } });
+const PLACE = { left: 642, right: 708 };
+const stage = (kind: "small" | "club" | "casket" | "egg"): Stage => stageOf(kind, { width: 1366, height: 768, phone: false, home: { x: 675, y: 67 }, tall: 52, place: PLACE, row: PLACE, purse: { x: 1156, y: 603 } });
 const MOMENTS = Array.from({ length: 400 }, (_, nth) => nth * 5);
 
 describe("the coins", () => {

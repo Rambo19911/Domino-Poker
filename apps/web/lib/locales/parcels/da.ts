@@ -3,10 +3,6 @@ import type { ParcelsMessages } from "./types";
 export const da = {
   openReward: "Åbn din belønning: {what}",
   dailyTask: "Daglig opgave",
-  dailyTasks: {
-    one: "{count} daglig opgave",
-    other: "{count} daglige opgaver"
-  },
   weeklyTask: "Ugentlig opgave",
   bossTask: "Vundet i Boss Arena",
   later: "Senere",

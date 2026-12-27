@@ -166,6 +166,11 @@ export function openingPose(kind: ParcelKind, ms: number, bursts: number | null 
 
 /** The small one knocks its hardest after this long. */
 const SMALL_KNOCKS_MS = 580;
+/** And one that is called, in its place. The longer this is, the faster it knocks in the end: more than this is a flicker. */
+const CALLED_KNOCKS_MS = 800;
+
+/** It was pressed while another one is open: it wants out, and knocks in its place until its turn comes. */
+export const calledPose = (ms: number): Pose => knockingPose(ms, CALLED_KNOCKS_MS, 0, 0);
 
 /**
  * It has landed, `lands` hard, and knocks from inside, faster and faster until `lasts` ms have gone by and then as fast

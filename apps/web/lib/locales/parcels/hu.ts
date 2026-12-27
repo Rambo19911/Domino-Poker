@@ -3,10 +3,6 @@ import type { ParcelsMessages } from "./types";
 export const hu = {
   openReward: "Nyisd ki a jutalmad: {what}",
   dailyTask: "Napi feladat",
-  dailyTasks: {
-    one: "{count} napi feladat",
-    other: "{count} napi feladat"
-  },
   weeklyTask: "Heti feladat",
   bossTask: "A Boss Arenában nyerted",
   later: "Később",

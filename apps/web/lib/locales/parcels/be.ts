@@ -3,12 +3,6 @@ import type { ParcelsMessages } from "./types";
 export const be = {
   openReward: "Адкрыйце сваю ўзнагароду: {what}",
   dailyTask: "Штодзённае заданне",
-  dailyTasks: {
-    one: "{count} штодзённае заданне",
-    few: "{count} штодзённыя заданні",
-    many: "{count} штодзённых заданняў",
-    other: "{count} штодзённых заданняў"
-  },
   weeklyTask: "Штотыднёвае заданне",
   bossTask: "Выйграна ў Boss Arena",
   later: "Пазней",

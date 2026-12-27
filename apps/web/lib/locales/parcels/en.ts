@@ -2,10 +2,6 @@
 export const en = {
   openReward: "Open your reward: {what}",
   dailyTask: "Daily task",
-  dailyTasks: {
-    one: "{count} daily task",
-    other: "{count} daily tasks"
-  },
   weeklyTask: "Weekly task",
   bossTask: "Won in the Boss Arena",
   later: "Later",
