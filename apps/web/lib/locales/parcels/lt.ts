@@ -3,11 +3,6 @@ import type { ParcelsMessages } from "./types";
 export const lt = {
   openReward: "Atidarykite apdovanojimą: {what}",
   dailyTask: "Dienos užduotis",
-  dailyTasks: {
-    one: "{count} dienos užduotis",
-    few: "{count} dienos užduotys",
-    other: "{count} dienos užduočių"
-  },
   weeklyTask: "Savaitės užduotis",
   bossTask: "Laimėta Boss Arena režime",
   later: "Vėliau",

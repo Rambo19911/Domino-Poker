@@ -5,8 +5,8 @@ import { startRelease, type ReleaseServer } from "./release-server";
 import { test } from "./strong-computer";
 import { PAGE_VERSION } from "./update-mocks";
 
-// The rewards that wait in the lobby, against a real game server with SQLite of its own: a press on the box is the
-// claim, and real coins are paid. What the purse shows is compared with what the server has in its books.
+// The rewards that wait in the lobby, each in a box of its own, against a real game server with SQLite of its own: a
+// press on a box is the claim, and real coins are paid. What the purse shows is compared with what the server has in its books.
 
 test.setTimeout(90_000);
 
@@ -15,8 +15,9 @@ const PLAYERS = {
   // Thirty rounds won against the bosses are the day's third task too.
   nora: { days: [1, 2], weeks: ["mp_finish_20", "boss30"] },
   ben: { days: [1, 2, 3, 4], weeks: [] },
-  ann: { days: [1], weeks: ["mp_finish_20"] },
-  tom: { days: [], weeks: ["sp_epic50_x2"] }
+  ann: { days: [1], weeks: ["mp_finish_20", "boss30"] },
+  tom: { days: [1, 2], weeks: ["mp_finish_20"] },
+  eva: { days: [1, 2, 3, 4], weeks: ["mp_finish_20", "sp_epic50_x2", "boss30", "boss50"] }
 } as const satisfies Record<string, { readonly days: readonly number[]; readonly weeks: readonly string[] }>;
 type Name = keyof typeof PLAYERS;
 
@@ -82,83 +83,161 @@ async function browserOf(context: BrowserContext, name: Name): Promise<() => Pro
   };
 }
 
-const box = (page: Page) => page.locator(".parcel");
-const boxNamed = (page: Page, why: string) => page.getByRole("button", { name: `Open your reward: ${why}`, exact: true });
+const boxes = (page: Page) => page.locator(".parcelPlace[data-place] > .parcel");
+/** The box at a place, from the buttons on. */
+const at = (page: Page, place: number) => page.locator(`.parcelPlace[data-place="${place}"] > .parcel`);
+/** What the boxes were earned with, from the buttons on. One whose pictures are not there yet cannot be seen or pressed, and does not count. */
+const names = (page: Page): Promise<readonly string[]> => boxes(page).evaluateAll((all) => all.filter((one) => !(one as HTMLButtonElement).disabled).map((one) => one.getAttribute("aria-label")!.replace("Open your reward: ", "")).reverse());
+const DAILY = "Daily task";
+const WEEKLY = "Weekly task";
+const BOSS = "Won in the Boss Arena";
 const purse = async (page: Page): Promise<number> => Number((await page.locator(".lobbyProfileBalance").getAttribute("aria-label"))!.replace(/\D/gu, ""));
-const told = (page: Page) => page.locator(".lobbyParcel [role=status]");
+const told = (page: Page) => page.locator(".lobbyParcels [role=status]").filter({ hasText: /./u });
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   test.describe(reducedMotion === "reduce" ? "with less motion" : "with motion", () => {
     test.use({ contextOptions: { reducedMotion } });
     const name: Name = reducedMotion === "reduce" ? "tom" : "nora";
 
-    test("one box after another is opened, and after each the purse has what the server has", async ({ context }) => {
+    test("the boxes are opened in any order, and after each the purse has what the server has", async ({ context }) => {
       const page = await (await browserOf(context, name))();
-      const steps = name === "nora" ? ([["3 daily tasks", 14_000], ["Weekly task", 40_000], ["Won in the Boss Arena", 150_000]] as const) : ([["Weekly task", 100_000]] as const);
       const start = await books(name);
+      const steps = name === "nora" ? ([[3, WEEKLY, 40_000], [1, DAILY, 2_000], [0, DAILY, 4_000], [1, BOSS, 150_000], [0, DAILY, 8_000]] as const) : ([[1, DAILY, 2_000], [1, WEEKLY, 40_000], [0, DAILY, 4_000]] as const);
+      await expect.poll(() => names(page), { timeout: 15_000 }).toEqual(name === "nora" ? [DAILY, DAILY, DAILY, WEEKLY, BOSS] : [DAILY, DAILY, WEEKLY]);
       expect(await purse(page)).toBe(start);
       let sum = start;
-      for (const [nth, [why, coins]] of steps.entries()) {
-        await expect(boxNamed(page, why)).toBeVisible({ timeout: 15_000 });
-        await expect(box(page)).toHaveText(nth === steps.length - 1 ? "" : `+${steps.length - 1 - nth}`);
+      for (const [nth, [place, why, coins]] of steps.entries()) {
         // Twice, as impatient people do.
-        await box(page).dblclick({ force: true });
+        await at(page, place).dblclick({ force: true });
         sum += coins;
         await expect(told(page)).toHaveText(`+${coins.toLocaleString("en-GB")}. ${why}`, { timeout: 15_000 });
         await expect.poll(() => books(name)).toBe(sum);
         await expect.poll(() => purse(page), { timeout: 15_000 }).toBe(sum);
+        await expect(boxes(page)).toHaveCount(steps.length - 1 - nth);
       }
-      await expect(box(page)).toHaveCount(0);
       await page.reload();
       await expect.poll(() => purse(page), { timeout: 40_000 }).toBe(sum);
-      await expect(box(page)).toHaveCount(0);
+      await expect(boxes(page)).toHaveCount(0);
     });
   });
 }
 
-test("two tabs: what is opened in one is gone in the other, and its coins are in both purses", async ({ context }) => {
-  const open = await browserOf(context, "ann");
-  const [one, other] = [await open(), await open()];
-  const start = await books("ann");
-  await expect(boxNamed(other, "Daily task")).toBeVisible({ timeout: 15_000 });
-  await expect(boxNamed(one, "Daily task")).toBeVisible({ timeout: 15_000 });
-  await one.bringToFront();
-  await box(one).click({ force: true });
-  await expect(boxNamed(other, "Weekly task")).toBeAttached({ timeout: 15_000 });
-  await expect.poll(() => purse(other)).toBe(start + 2_000);
-  await expect.poll(() => purse(one), { timeout: 15_000 }).toBe(start + 2_000);
+test.describe("as most people see them, with motion", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } });
 
-  // And both at the same moment.
-  await expect(boxNamed(one, "Weekly task")).toBeVisible({ timeout: 15_000 });
-  await Promise.all([one, other].map((page) => box(page).evaluate((button) => (button as HTMLButtonElement).click())));
-  for (const page of [one, other]) {
-    await page.bringToFront();
-    await expect(box(page)).toHaveCount(0, { timeout: 20_000 });
-    await expect.poll(() => purse(page)).toBe(start + 42_000);
-  }
-  expect(await books("ann")).toBe(start + 42_000);
+  test("eight boxes pressed as fast as one can open one after another, and each pays its own once", async ({ context }) => {
+    const page = await (await browserOf(context, "eva"))();
+    const start = await books("eva");
+    await expect.poll(() => names(page), { timeout: 15_000 }).toEqual([DAILY, DAILY, DAILY, DAILY, WEEKLY, WEEKLY, BOSS, BOSS]);
+    const placed = await boxes(page).evaluateAll((all) => all.map((one) => one.getBoundingClientRect()).map(({ x, width }) => [x + width / 2, 42] as const));
+    // From the left: the first one is a casket, and the others lie under what it draws over the window.
+    for (const [x, y] of placed) await page.mouse.click(x, y);
+    const stages: number[] = [];
+    await expect
+      .poll(
+        async () => {
+          stages.push(await page.locator(".parcelLayer").count());
+          return purse(page);
+        },
+        { timeout: 40_000, intervals: [50] }
+      )
+      .toBe(start + 720_000);
+    expect(Math.max(...stages)).toBe(1);
+    expect(await books("eva")).toBe(start + 720_000);
+    await expect(boxes(page)).toHaveCount(0);
+  });
+
+  test("two tabs: what is opened in one is gone from the middle of the row in the other, and its coins are in both purses", async ({ context }) => {
+    const open = await browserOf(context, "ann");
+    const [one, other] = [await open(), await open()];
+    const start = await books("ann");
+    for (const page of [one, other]) await expect.poll(() => names(page), { timeout: 15_000 }).toEqual([DAILY, WEEKLY, BOSS]);
+    await one.bringToFront();
+    await at(one, 1).click({ force: true });
+    await expect.poll(() => names(other), { timeout: 15_000 }).toEqual([DAILY, BOSS]);
+    await expect.poll(() => purse(other)).toBe(start + 40_000);
+    await expect.poll(() => purse(one), { timeout: 15_000 }).toBe(start + 40_000);
+    // The others have closed up.
+    await other.bringToFront();
+    await expect.poll(() => boxes(other).evaluateAll((all) => Math.round(all[1]!.getBoundingClientRect().x - all[0]!.getBoundingClientRect().x))).toBe(66);
+
+    // And both at the same moment.
+    await expect.poll(() => names(one)).toEqual([DAILY, BOSS]);
+    await Promise.all([one, other].map((page) => at(page, 1).evaluate((button) => (button as HTMLButtonElement).click())));
+    for (const page of [one, other]) {
+      await page.bringToFront();
+      await expect.poll(() => names(page), { timeout: 20_000 }).toEqual([DAILY]);
+      await expect.poll(() => purse(page)).toBe(start + 190_000);
+    }
+    expect(await books("ann")).toBe(start + 190_000);
+  });
 });
 
 test("a page that is closed in the middle has lost nothing, and nothing is paid twice", async ({ context }) => {
   const open = await browserOf(context, "ben");
   const start = await books("ben");
   const first = await open();
-  await expect(boxNamed(first, "4 daily tasks")).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => names(first), { timeout: 15_000 }).toHaveLength(4);
   const asked = first.waitForRequest((request) => request.url().endsWith("/daily/tasks/claim"));
-  await box(first).click({ force: true });
+  await at(first, 2).click({ force: true });
+  await at(first, 0).click({ force: true });
   await asked;
   await first.close();
 
+  // What was not claimed any more waits.
   const again = await open();
-  const waiting = box(again);
-  // What was not claimed any more waits, and is in the box.
-  if ((await books("ben")) < start + 30_000) {
-    await expect(waiting).toBeVisible({ timeout: 15_000 });
-    await waiting.click({ force: true });
+  const paid = (await books("ben")) - start;
+  const left = [0, 2_000, 6_000].indexOf(paid);
+  expect(left).toBeGreaterThanOrEqual(0);
+  await expect.poll(() => names(again), { timeout: 15_000 }).toHaveLength(4 - left);
+  for (let nth = 0; nth < 4 - left; nth++) {
+    await at(again, 0).click({ force: true });
+    await expect(boxes(again)).toHaveCount(3 - left - nth, { timeout: 15_000 });
   }
   await expect.poll(() => purse(again), { timeout: 20_000 }).toBe(start + 30_000);
   expect(await books("ben")).toBe(start + 30_000);
-  await expect(waiting).toHaveCount(0);
+});
+
+test("the keyboard goes from box to box, and on to the next one after each it opens", async ({ page }) => {
+  await server.serve(page.context());
+  await page.context().addInitScript((mine) => localStorage.setItem("domino-poker-auth-token", mine), tokens.nora);
+  // Nothing is claimed for good here: the other tests of this player count on it.
+  let claims = 0;
+  const done = 3;
+  const day = () => DAILY_TASKS.map((task, nth) => ({ ...task, progress: nth < done ? 1 : 0, claimed: nth < claims, unlocked: nth <= claims, claimable: nth === claims && nth < done }));
+  const board = () => ({ serverDay: "20261227", secondsUntilReset: 3_600, anyClaimable: claims < done, tasks: day() });
+  const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type" };
+  await page.route("**/daily/tasks", (route) => route.fulfill({ headers, json: board() }));
+  await page.route("**/weekly/tasks", (route) => route.fulfill({ status: 404, headers, json: {} }));
+  await page.route("**/daily/tasks/claim", (route) => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    const { rewardCoins } = DAILY_TASKS[claims]!;
+    claims += 1;
+    return route.fulfill({ headers, json: { awarded: rewardCoins, balance: 50_000 + claims, alreadyClaimed: false, state: board() } });
+  });
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/");
+  await expect.poll(() => names(page), { timeout: 40_000 }).toHaveLength(3);
+  // The first thing on the page is the box farthest from the buttons; then the next, and the last beside "?".
+  await page.keyboard.press("Tab");
+  for (const place of [2, 1, 0]) {
+    await expect(at(page, place)).toBeFocused();
+    await page.keyboard.press("Tab");
+  }
+  await expect(page.locator(".lobbyHelpButton")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(at(page, 1)).toBeFocused();
+  const [, middle] = await boxes(page).elementHandles();
+  await page.keyboard.press("Enter");
+  // Its button is gone; the one beside it is next, and is marked as the keyboard's.
+  await expect(at(page, 0)).toBeFocused({ timeout: 10_000 });
+  expect(await at(page, 0).evaluate((button) => button.matches(":focus-visible"))).toBe(true);
+  await expect.poll(() => middle!.evaluate((button) => button.isConnected), { timeout: 10_000 }).toBe(false);
+  await page.keyboard.press("Enter");
+  await expect(boxes(page)).toHaveCount(1, { timeout: 10_000 });
+  await expect(at(page, 0)).toBeFocused({ timeout: 10_000 });
+  expect(claims).toBe(2);
 });
 
 test("at a table there is none, and a box that is on its way does no harm to the game", async ({ page }) => {
@@ -175,9 +254,9 @@ test("at a table there is none, and a box that is on its way does no harm to the
   await page.route("**/daily/tasks/claim", (route) => (route.request().method() === "OPTIONS" ? route.fallback() : void (claims += 1)));
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto("/");
-  await expect(boxNamed(page, "Daily task")).toBeVisible({ timeout: 40_000 });
-  await box(page).click({ force: true });
-  await expect(box(page)).toHaveAttribute("data-state", "opening");
+  await expect(boxes(page).first()).toBeVisible({ timeout: 40_000 });
+  await at(page, 0).click({ force: true });
+  await expect(at(page, 0)).toHaveAttribute("data-state", "opening");
   await expect.poll(() => claims).toBe(1);
   await page.locator(".playButton:not(.multiplayerButton)").click();
   await expect(page.getByRole("dialog", { name: /How many tricks/i })).toBeVisible({ timeout: 15_000 });

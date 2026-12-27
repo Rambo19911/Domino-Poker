@@ -329,9 +329,9 @@ test.describe("no part of the lobby lies over another", () => {
   }
 });
 
-// A reward that waits stands first in the top row, and on a phone beside the purse. It comes and goes while the player
-// looks, so nothing may move with it, and it lies on nothing.
-test.describe("the reward that waits in the lobby", () => {
+// The rewards that wait stand first in the top row, and on a phone beside the purse, each in a box of its own. They come
+// and go while the player looks, so nothing may move with them, and they lie on nothing.
+test.describe("the rewards that wait in the lobby", () => {
   const won = { progress: 1, claimable: true };
   const day = (done: number) => ({
     serverDay: "20261227",
@@ -339,26 +339,35 @@ test.describe("the reward that waits in the lobby", () => {
     anyClaimable: done > 0,
     tasks: DAILY_TASKS.map((task, nth) => ({ ...task, progress: nth < done ? 1 : 0, claimed: false, unlocked: nth === 0, claimable: nth === 0 && done > 0 }))
   });
-  const waiting: Readonly<Record<string, readonly [number, TaskChanges]>> = {
-    none: [0, {}],
-    small: [4, { mp_finish_20: won, sp_epic50_x2: won, boss30: won, boss50: won }],
-    club: [0, { mp_finish_20: won, boss50: won }],
-    casket: [0, { boss50: won }]
+  /** How many wait, and which: the day's tasks, and those of the week. The last are more than there are today. */
+  const waiting: Readonly<Record<number, readonly [number, TaskChanges]>> = {
+    0: [0, {}],
+    1: [0, { boss50: won }],
+    2: [1, { mp_finish_20: won }],
+    3: [2, { boss50: won }],
+    8: [4, { mp_finish_20: won, sp_epic50_x2: won, boss30: won, boss50: won }],
+    11: [4, { mp_finish_20: won, sp_epic50_x2: won, boss30: won, boss50: won }]
   };
-  /** Where every part of the lobby is, but the parcel; how the page scrolls; and what the parcel lies on. */
+  const weekWith = (changes: TaskChanges, more: number) => {
+    const week = weeklyTasks(changes);
+    return { ...week, tasks: [...week.tasks, ...Array.from({ length: more }, (_, nth) => ({ ...week.tasks[0]!, ...won, id: `more${nth}` }))] };
+  };
+  /** Where every part of the lobby is, but the boxes; how the page scrolls; and what the boxes lie on. */
   const lobby = (page: Page) =>
     page.evaluate(() => {
-      const parcel = document.querySelector(".lobbyParcel");
-      const parts = [...document.querySelectorAll("main.lobbyShell *")].filter((part) => part.getClientRects().length > 0 && !parcel?.contains(part));
+      const row = document.querySelector(".lobbyParcels");
+      const parts = [...document.querySelectorAll("main.lobbyShell *")].filter((part) => part.getClientRects().length > 0 && !row?.contains(part));
       const places = parts.map((part) => {
         const { x, y, width, height } = part.getBoundingClientRect();
         return `${part.tagName} ${part.getAttribute("class")} ${[x, y, width, height].map((px) => px.toFixed(1)).join()}`;
       });
-      const mine = parcel === null ? [] : [...parcel.querySelectorAll(".parcel, .parcel > b")].map((part) => part.getBoundingClientRect());
+      const all = row === null ? [] : [...row.querySelectorAll(".parcel")];
+      const mine = row === null ? [] : [...row.querySelectorAll(".parcel, .parcel > b")].map((part) => part.getBoundingClientRect());
+      const placed = all.map((box) => box.getBoundingClientRect());
       const words = document.createTreeWalker(document.querySelector("main")!, NodeFilter.SHOW_TEXT);
       const others = parts.filter((part) => part.matches(".lobbyTopBar > button, .lobbyProfileAvatar, .lobbyProfileBalance, .lobbyPlate, .bossBranchWheel, .pyrBranchWheel, .playButton, .compactPlayButton")).map((part) => [part.className, part.getBoundingClientRect()] as const);
       for (let node = words.nextNode(); node !== null; node = words.nextNode()) {
-        if (parcel?.contains(node) || node.parentElement!.closest(".srOnly") !== null) continue;
+        if (row?.contains(node) || node.parentElement!.closest(".srOnly") !== null) continue;
         const range = document.createRange();
         range.selectNodeContents(node);
         for (const line of range.getClientRects()) others.push([node.textContent!, line]);
@@ -374,37 +383,44 @@ test.describe("the reward that waits in the lobby", () => {
         page: [scrollWidth, scrollHeight],
         lies: [...others.filter(([, other]) => mine.some((box) => shared(box, other))).map(([name]) => name), ...(onRound ? ["the wheel"] : [])],
         inside: mine.every(({ left, top, right, bottom }) => left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight),
-        tall: mine[0]?.height
+        tall: [...new Set(placed.map(({ height }) => height))],
+        // From the left: they stand side by side on one line, with nothing between them.
+        apart: placed.slice(1).map((box, nth) => [Math.round(box.x - placed[nth]!.right), Math.round(box.y - placed[nth]!.y)].join()),
+        more: all.map(({ textContent }) => textContent)
       };
     });
 
-  for (const [width, height] of [[1920, 1080], [1366, 768], [1100, 768], [1024, 768], [390, 844]] as const) {
-    test(`moves nothing and lies on nothing at ${width}x${height}, with the Boss Arena and without it`, async ({ page }) => {
-      // Of the names under the numbers beside a phone's picture, these two are among the longest.
-      for (const language of ["en", "lt"])
-        for (const arena of [true, false]) {
+  for (const [width, height, places] of [[1920, 1080, 8], [1366, 768, 8], [1100, 768, 8], [1024, 768, 8], [900, 768, 7], [390, 844, 2]] as const)
+    for (const arena of [true, false])
+      test(`move nothing and lie on nothing at ${width}x${height}, ${arena ? "with" : "without"} the Boss Arena`, async ({ page }) => {
+        // Of the names under the numbers beside a phone's picture, these two are among the longest.
+        for (const language of ["en", "lt"]) {
           let before: Awaited<ReturnType<typeof lobby>> | undefined;
-          for (const [kind, [done, tasks]] of Object.entries(waiting)) {
-            const where = `${kind}, ${language}, ${arena ? "with" : "without"} the arena`;
+          for (const [count, [done, tasks]] of Object.entries(waiting)) {
+            const many = Number(count);
+            const shown = Math.min(many, places);
+            const where = `${many}, ${language}`;
             await page.unrouteAll();
-            await playServer(page, { size: { width, height }, language }, () => [], { "/daily/tasks": day(done), "/weekly/tasks": weeklyTasks(tasks) });
+            await playServer(page, { size: { width, height }, language }, () => [], { "/daily/tasks": day(done), "/weekly/tasks": weekWith(tasks, Math.max(0, many - 8)) });
             await page.goto("/");
             // The account's lobby, once its purse has come in: that slides.
             await expect(page.locator(".lobbyDailyButton"), where).toBeVisible();
             await page.locator(".lobbyProfileBalance").evaluate((purse) => Promise.all(purse.getAnimations().map(({ finished }) => finished)));
             if (!arena) await page.addStyleTag({ content: "[data-boss-branch], .bossBranchArt { display: none !important }" });
-            if (kind !== "none") await expect(page.locator(".parcel"), where).toHaveAttribute("data-state", "waiting");
-            else await expect(page.locator(".lobbyParcel"), where).toHaveCount(0);
+            if (many > 0) await expect(page.locator('.parcel[data-state="waiting"]'), where).toHaveCount(shown);
+            else await expect(page.locator(".lobbyParcels"), where).toHaveCount(0);
             const now = await lobby(page);
             expect(now.lies, where).toEqual([]);
             before ??= now;
             expect(now.places, where).toEqual(before.places);
             expect(now.page, where).toEqual(before.page);
-            if (kind !== "none") expect([now.tall, now.inside], where).toEqual([width === 390 ? 46 : 52, true]);
+            if (many === 0) continue;
+            expect([now.tall, now.inside], where).toEqual([[width === 390 ? 46 : 52], true]);
+            expect(now.apart, where).toEqual(Array.from({ length: shown - 1 }, () => "0,0"));
+            expect(now.more, where).toEqual(Array.from({ length: shown }, (_, nth) => (nth === 0 && many > shown ? `+${many - shown}` : "")));
           }
         }
-    });
-  }
+      });
 });
 
 test("the top bar is in the window above the cup's layer, wherever the page was scrolled to", async ({ page }) => {

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Parcel, type ParcelProps } from "../../components/parcels/Parcel";
 import { soundEffects } from "../../lib/audio/soundEffects";
 import { loadParcelArt } from "../../lib/parcels/art";
+import { Turns } from "../../lib/parcels/turns";
 import { holdClock, stubPen, wantMotion } from "../slam/table";
 
 /** A parcel in the lobby, with a clock, a pen and pictures that are the test's. */
@@ -21,12 +22,13 @@ const CLUB = { burst: 1_040, hold: 2_700, leaves: 640 + 26 * 14 + 200 };
 
 let pen: ReturnType<typeof stubPen>;
 let play: ReturnType<typeof vi.spyOn>;
-const told = { onOpened: vi.fn(), onArrived: vi.fn(), onSettled: vi.fn(), onGone: vi.fn() };
+const told = { onOpened: vi.fn(), onLeaves: vi.fn(), onArrived: vi.fn(), onSettled: vi.fn(), onGone: vi.fn() };
 const purse = createRef<HTMLElement>();
 
 const button = (): HTMLElement => screen.getByRole("button", { name: "Open your reward: Weekly task", hidden: true });
 const state = (): string | undefined => button().dataset.state;
-const layer = (): HTMLElement => document.querySelector<HTMLElement>(".parcelLayer")!;
+/** What lies over the window: only while it opens. */
+const layer = (): HTMLElement | null => document.querySelector<HTMLElement>(".parcelLayer");
 const words = (): string => document.querySelector(".parcelWords")?.textContent ?? "";
 const pass = (ms: number): void => act(() => void vi.advanceTimersByTime(ms));
 /** How many pictures are drawn in this time. */
@@ -85,8 +87,17 @@ describe("a parcel that waits", () => {
     await stand();
     expect([state(), (button() as HTMLButtonElement).disabled]).toEqual(["arriving", false]);
     expect(soundEffects.loadPlace).toHaveBeenCalledWith("parcel");
-    // What it draws over the window lies in the screen, for the screen's colours.
-    expect(layer().parentElement!.tagName).toBe("MAIN");
+  });
+
+  it("has nothing over the window until it is pressed, and nothing when it is gone", async () => {
+    await stand();
+    pass(700);
+    expect(layer()).toBeNull();
+    fireEvent.click(button());
+    // It lies in the screen, for the screen's colours.
+    expect(layer()!.parentElement!.tagName).toBe("MAIN");
+    pass(CLUB.burst + CLUB.hold + CLUB.leaves + 50);
+    expect([state(), layer()]).toEqual(["gone", null]);
   });
 
   it("stirs after 2.2, 3.4, 5, 8 and then every 14 seconds, and between two stirs draws no picture at all", async () => {
@@ -182,8 +193,9 @@ describe("a parcel that is pressed", () => {
     pass(1_300);
     expect(words()).toBe("+40,000Weekly task20 online games finished");
     expect(told.onArrived).not.toHaveBeenCalled();
+    expect(told.onLeaves).not.toHaveBeenCalled();
     pass(CLUB.hold - 1_300 + 20);
-    expect(state()).toBe("leaving");
+    expect([state(), told.onLeaves.mock.calls.length]).toEqual(["leaving", 1]);
     pass(CLUB.leaves + 20);
     const arrived = told.onArrived.mock.calls.map(([coins]: readonly number[]) => coins!);
     expect(arrived.length).toBeGreaterThan(15);
@@ -197,10 +209,11 @@ describe("a parcel that is pressed", () => {
     await stand();
     pass(700);
     fireEvent.click(button());
+    const canvas = layer()!.querySelector("canvas")!;
     pass(CLUB.burst + CLUB.hold + 900);
-    expect([purse.current!.style.getPropertyValue("scale"), layer().querySelector("canvas")!.width]).toEqual([expect.stringMatching(/^1\.\d+$/), 1366]);
+    expect([purse.current!.style.getPropertyValue("scale"), canvas.width]).toEqual([expect.stringMatching(/^1\.\d+$/), 1366]);
     pass(2_000);
-    expect([vi.getTimerCount(), purse.current!.getAttribute("style"), layer().querySelector("canvas")!.width, words()]).toEqual([0, "color: gold;", 0, ""]);
+    expect([vi.getTimerCount(), purse.current!.getAttribute("style"), canvas.width, words()]).toEqual([0, "color: gold;", 0, ""]);
     expect(pictures(20_000)).toBe(0);
   });
 
@@ -428,11 +441,11 @@ describe("a parcel whose press is a question", () => {
     await pressed();
     button().blur();
     pass(3_000);
-    expect(layer().dataset.on).toBe("");
+    const canvas = layer()!.querySelector("canvas")!;
     await (what === "nothing" ? answer(null) : fails());
     expect(state()).toBe("settling");
     pass(480);
-    expect([state(), layer().dataset.on, layer().querySelector("canvas")!.width, words()]).toEqual(["waiting", undefined, 0, ""]);
+    expect([state(), layer(), canvas.width, words()]).toEqual(["waiting", null, 0, ""]);
     expect([told.onSettled.mock.calls.length, told.onOpened.mock.calls.length, told.onArrived.mock.calls.length, told.onGone.mock.calls.length]).toEqual([1, 0, 0, 0]);
     expect(purse.current!.getAttribute("style")).toBe("color: gold;");
     // The button was hidden meanwhile, and the keyboard goes on at it.
@@ -599,5 +612,191 @@ describe("with less motion", () => {
     await stand({ kind: "egg", reward: CREST, choices: [{ label: "Wear" }] });
     fireEvent.click(button());
     expect(screen.getByRole("button", { name: "Wear" })).toBeTruthy();
+  });
+});
+
+describe("parcels in a row", () => {
+  const element = createRef<HTMLDivElement>();
+  let turns: Turns;
+  const onPress = vi.fn();
+  /** The answers to the presses, in their order. */
+  let answers: ((what: ParcelProps["reward"] | null) => void)[];
+  const boxes = (): readonly HTMLElement[] => screen.getAllByRole("button", { name: /^Box/u, hidden: true });
+  const states = (): readonly (string | undefined)[] => boxes().map((one) => one.dataset.state);
+  const answer = (nth: number, what: ParcelProps["reward"] | null): Promise<void> => act(async () => answers[nth]!(what));
+
+  function Row({ kinds, last = {} }: { readonly kinds: readonly ParcelProps["kind"][]; readonly last?: Partial<ParcelProps> }) {
+    return (
+      <main ref={element as never}>
+        {kinds.map((kind, nth) => (
+          <Parcel key={nth} kind={kind} reward={TASK} label={`Box ${nth}`} localeCode="en" purse={purse} row={{ turns, element }} {...(nth === kinds.length - 1 ? last : {})} />
+        ))}
+      </main>
+    );
+  }
+
+  async function standing(kinds: readonly ParcelProps["kind"][], last: Partial<ParcelProps> = {}) {
+    turns = new Turns();
+    const view = render(<Row kinds={kinds} last={last} />);
+    await act(async () => undefined);
+    pass(700 + 90 * kinds.length);
+    return view;
+  }
+
+  beforeEach(() => {
+    answers = [];
+    onPress.mockReset().mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+  });
+
+  it("drop into their places one after another", async () => {
+    turns = new Turns();
+    render(<Row kinds={["small", "small", "small"]} />);
+    await act(async () => undefined);
+    pass(645);
+    expect(states()).toEqual(["waiting", "arriving", "arriving"]);
+    pass(90);
+    expect(states()).toEqual(["waiting", "waiting", "arriving"]);
+  });
+
+  it("stir by turns, never two together and none beside one that is open or pointed at", async () => {
+    await standing(["small", "club", "small"]);
+    const stirred: number[] = [];
+    for (let ms = 0; ms < 60_000; ms += 100) {
+      pass(100);
+      const now = states().flatMap((is, nth) => (is === "stirring" ? [nth] : []));
+      expect(now.length).toBeLessThanOrEqual(1);
+      if (now.length === 1 && stirred.at(-1) !== now[0]) stirred.push(now[0]!);
+    }
+    expect(stirred).toEqual([0, 1, 2, 0, 1, 2]);
+    fireEvent.pointerEnter(boxes()[1]!, { pointerType: "mouse" });
+    pass(1_500);
+    for (let ms = 0; ms < 20_000; ms += 100) {
+      pass(100);
+      expect(states()).toEqual(["waiting", "waiting", "waiting"]);
+    }
+    fireEvent.pointerLeave(boxes()[1]!, { pointerType: "mouse" });
+    fireEvent.click(boxes()[1]!);
+    for (let ms = 0; ms < 3_700; ms += 100) {
+      pass(100);
+      expect([states()[0], states()[2]]).toEqual(["waiting", "waiting"]);
+    }
+  });
+
+  it("open one at a time: a press on another sends the open one on its way after a glance, and that one opens when it is gone", async () => {
+    await standing(["small", "small"]);
+    fireEvent.click(boxes()[0]!);
+    pass(100);
+    fireEvent.click(boxes()[1]!);
+    expect(states()).toEqual(["opening", "called"]);
+    // It knocks in its place, and the press is seen to have been heard.
+    expect(pictures(100)).toBeGreaterThan(5);
+    pass(140);
+    expect(states()).toEqual(["open", "called"]);
+    pass(480);
+    expect([states(), words()]).toEqual([["open", "called"], expect.stringContaining("+")]);
+    pass(30);
+    expect([states(), words()]).toEqual([["leaving", "called"], expect.stringContaining("+40,000")]);
+    pass(990);
+    expect(states()).toEqual(["gone", "opening"]);
+    expect(document.querySelectorAll(".parcelLayer")).toHaveLength(1);
+    pass(340);
+    expect(states()).toEqual(["gone", "open"]);
+    // Nobody waits for the last one, and it stays as long as ever.
+    pass(1_400);
+    expect(states()).toEqual(["gone", "open"]);
+  });
+
+  it("a press that finds the open one read already sends it on at once", async () => {
+    await standing(["club", "small"]);
+    fireEvent.click(boxes()[0]!);
+    pass(CLUB.burst + 800);
+    fireEvent.click(boxes()[1]!);
+    expect(states()).toEqual(["leaving", "called"]);
+  });
+
+  it("the press goes through what lies over the window, for the other boxes lie under it", async () => {
+    await standing(["club", "small"]);
+    fireEvent.click(boxes()[0]!);
+    pass(300);
+    const under = vi.fn((x: number) => (x === 700 ? [layer()!, boxes()[1]!, document.body] : [layer()!, document.body]));
+    Object.assign(document, { elementsFromPoint: under });
+    fireEvent.click(layer()!, { clientX: 20, clientY: 40 });
+    expect(states()).toEqual(["opening", "waiting"]);
+    fireEvent.click(layer()!, { clientX: 700, clientY: 40 });
+    expect(states()).toEqual(["opening", "called"]);
+  });
+
+  it("one that is refused before its turn stays in its place, and is not opened for nothing", async () => {
+    const onSettled = vi.fn();
+    await standing(["club", "small"], { onPress, onSettled });
+    fireEvent.click(boxes()[0]!);
+    pass(100);
+    fireEvent.click(boxes()[1]!);
+    await answer(0, null);
+    pass(300);
+    expect([states(), onSettled.mock.calls.length]).toEqual([["opening", "waiting"], 1]);
+    pass(3_000);
+    // It can be pressed again.
+    fireEvent.click(boxes()[1]!);
+    await answer(1, TASK);
+    pass(2_000);
+    expect([states(), onPress.mock.calls.length]).toEqual([["gone", "open"], 2]);
+  });
+
+  it("the next one opens also when the one before it settles again", async () => {
+    await standing(["club", "small"], { onPress });
+    fireEvent.click(boxes()[1]!);
+    pass(100);
+    fireEvent.click(boxes()[0]!);
+    expect(states()).toEqual(["called", "opening"]);
+    await answer(0, null);
+    pass(500);
+    expect(states()).toEqual(["opening", "waiting"]);
+  });
+
+  it("with less motion the next one is open the moment the one before it goes", async () => {
+    wantMotion(false);
+    await standing(["club", "small"]);
+    fireEvent.click(boxes()[0]!);
+    fireEvent.click(boxes()[1]!);
+    expect([states(), pictures(480)]).toEqual([["open", "called"], 0]);
+    pass(30);
+    expect([states(), words()]).toEqual([["gone", "open"], "+40,000Weekly task20 online games finished"]);
+  });
+
+  it("in a hidden tab the open one is not sent away unseen, and the next one waits for it", async () => {
+    await standing(["club", "small"]);
+    fireEvent.click(boxes()[0]!);
+    fireEvent.click(boxes()[1]!);
+    hide(true);
+    expect([states(), pictures(60_000)]).toEqual([["open", "called"], 0]);
+    hide(false);
+    pass(400);
+    expect(states()).toEqual(["open", "called"]);
+    pass(150 + CLUB.leaves);
+    expect(states()).toEqual(["gone", "opening"]);
+  });
+
+  it("a thing with buttons is not sent away by a press on another one: that waits until one of them is chosen", async () => {
+    await standing(["small", "egg"], { reward: CREST, choices: [{ label: "Wear" }] });
+    fireEvent.click(boxes()[1]!);
+    pass(4_000);
+    fireEvent.click(boxes()[0]!);
+    pass(30_000);
+    expect(states()).toEqual(["called", "open"]);
+    fireEvent.click(screen.getByRole("button", { name: "Wear" }));
+    pass(900);
+    expect(states()).toEqual(["opening", "gone"]);
+  });
+
+  it("the next one opens also when the open one is taken off the page", async () => {
+    const view = await standing(["small", "club"]);
+    fireEvent.click(boxes()[1]!);
+    pass(200);
+    fireEvent.click(boxes()[0]!);
+    view.rerender(<Row kinds={["small"]} />);
+    expect(states()).toEqual(["opening"]);
+    pass(340);
+    expect(states()).toEqual(["open"]);
   });
 });

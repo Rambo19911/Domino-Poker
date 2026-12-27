@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
 import { effectsAllowed } from "../../lib/effects/motion";
+import { isInAir } from "../../lib/parcels/course";
 import type { ParcelKind } from "../../lib/parcels/parcelKind";
-import { useParcel } from "../../lib/parcels/useParcel";
+import { useParcel, type ParcelRow } from "../../lib/parcels/useParcel";
 import { numberFor } from "../../lib/text/numberFor";
 import { Button } from "../ui/Button";
 import { ParcelWords, type ParcelReward } from "./ParcelWords";
@@ -27,6 +28,8 @@ export interface ParcelProps {
   readonly localeCode: string;
   /** Where the coins fly to: the sum in the purse. It gives a little as they come in. */
   readonly purse: RefObject<HTMLElement | null>;
+  /** The row it stands in with others: one of them opens at a time, and they stir by turns. */
+  readonly row?: ParcelRow;
   /** How many more wait behind this one. */
   readonly more?: number;
   /** A window or a layer lies over it: nothing moves, and an opening ends at once. */
@@ -42,6 +45,8 @@ export interface ParcelProps {
   readonly onSettled?: () => void;
   /** Its lid has jumped. Once. */
   readonly onOpened?: () => void;
+  /** It has been seen and goes: its place is free. */
+  readonly onLeaves?: () => void;
   /** So many of its coins are in the purse by now; the last time it is all of them. */
   readonly onArrived?: (coins: number) => void;
   /** All is over, and its place is free. A next one has a `key` of its own. */
@@ -56,9 +61,10 @@ const writtenIn = (localeCode: string, coins: number): string => `+${numberFor({
 
 /**
  * A reward that waits: a wrapped box that stirs now and then and opens at a press. It takes the place
- * it is put in (`.parcel`, as tall as `--parcel-tall`); what comes out of it is drawn over the window.
+ * it is put in (`.parcel`, as tall as `--parcel-tall`); what comes out of it is drawn over the window,
+ * on a stage that is there only for the one that is open.
  */
-export function Parcel({ kind, reward, label, localeCode, purse, more = 0, covered = false, choices = NO_CHOICES, onPress, onSettled, onOpened, onArrived, onGone }: ParcelProps) {
+export function Parcel({ kind, reward, label, localeCode, purse, row, more = 0, covered = false, choices = NO_CHOICES, onPress, onSettled, onOpened, onLeaves, onArrived, onGone }: ParcelProps) {
   const place = useRef<HTMLButtonElement | null>(null);
   const small = useRef<HTMLCanvasElement | null>(null);
   const layer = useRef<HTMLDivElement | null>(null);
@@ -67,9 +73,10 @@ export function Parcel({ kind, reward, label, localeCode, purse, more = 0, cover
   const counted = useRef(0);
   const { inside, ask } = useInside(reward, onPress);
   const ground = useGround(place);
-  const { state, player } = useParcel(kind, { place, small, layer, air }, ground !== null, covered, {
+  const { state, player } = useParcel(kind, { place, small, layer, air }, row, ground !== null, covered, {
     purse: () => purse.current,
     coins: () => inside().coins ?? 0,
+    stays: () => choices.length > 0,
     onPress: ask,
     onSum: (coins) => {
       counted.current = coins;
@@ -77,10 +84,11 @@ export function Parcel({ kind, reward, label, localeCode, purse, more = 0, cover
     },
     onSettled,
     onOpened,
+    onLeaves,
     onArrived,
     onGone
   });
-  useGoingByPress(state === "open" && choices.length === 0, player);
+  useGoingByPress(state === "open", player);
   useFocusAsItSettles(state, place);
 
   return (
@@ -88,10 +96,10 @@ export function Parcel({ kind, reward, label, localeCode, purse, more = 0, cover
       <ParcelButton place={place} small={small} label={label} state={state} more={more} player={player} />
       {/* Read aloud once, and whole. */}
       <span className="srOnly" role="status">{speaks(state) ? spoken(inside(), localeCode) : ""}</span>
-      {ground === null
+      {ground === null || !isInAir({ is: state })
         ? null
         : createPortal(
-            <div ref={layer} className="parcelLayer" data-kind={kind} data-state={state}>
+            <div ref={layer} className="parcelLayer" data-kind={kind} data-state={state} onClick={pressUnder}>
               <div className="parcelDark" />
               <canvas ref={air} aria-hidden="true" />
               {speaks(state) ? <ParcelWords reward={inside()} shown={writtenIn(localeCode, counted.current)} sum={sum} /> : null}
@@ -114,6 +122,12 @@ function useGround(place: RefObject<HTMLElement | null>): Element | null {
   return ground;
 }
 
+/** What lies over the window lies over the other boxes too. One that is pressed there all the same is not to miss it. */
+function pressUnder({ clientX, clientY, detail }: MouseEvent): void {
+  const under = document.elementsFromPoint(clientX, clientY).find((element) => element.matches(".parcel"));
+  under?.dispatchEvent(new window.MouseEvent("click", { bubbles: true, detail }));
+}
+
 /** What is in it: `reward`, until the answer to a press says it. */
 function useInside(reward: ParcelReward, onPress: ParcelProps["onPress"]) {
   const given = useRef<ParcelReward | null>(null);
@@ -124,14 +138,14 @@ function useInside(reward: ParcelReward, onPress: ParcelProps["onPress"]) {
   return { inside: () => given.current ?? reward, ask: onPress && ask };
 }
 
-/** Without buttons to choose from, a press anywhere sends it on. */
-function useGoingByPress(goes: boolean, player: Player): void {
+/** A press anywhere sends it on. */
+function useGoingByPress(isOpen: boolean, player: Player): void {
   useEffect(() => {
-    if (!goes) return undefined;
+    if (!isOpen) return undefined;
     const hurry = (): void => player.current?.hurry();
     window.addEventListener("click", hurry);
     return () => window.removeEventListener("click", hurry);
-  }, [goes, player]);
+  }, [isOpen, player]);
 }
 
 /** The button is hidden while it is open. If it settles again, whoever pressed it goes on from there. */

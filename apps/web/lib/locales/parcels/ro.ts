@@ -3,11 +3,6 @@ import type { ParcelsMessages } from "./types";
 export const ro = {
   openReward: "Deschide-ți recompensa: {what}",
   dailyTask: "Sarcină zilnică",
-  dailyTasks: {
-    one: "{count} sarcină zilnică",
-    few: "{count} sarcini zilnice",
-    other: "{count} de sarcini zilnice"
-  },
   weeklyTask: "Sarcină săptămânală",
   bossTask: "Câștigat în Boss Arena",
   later: "Mai târziu",

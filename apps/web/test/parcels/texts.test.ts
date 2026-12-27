@@ -17,12 +17,10 @@ describe.each(CODES)("the words of the parcels: %s", (code) => {
     for (const key of KEYS) expect(holes(messages[key]), key).toBe(holes(en[key]));
   });
 
-  it("writes every number of a day's tasks whole", () => {
+  it("names each box by what it was earned with", () => {
     const t = parcelTexts(code);
-    for (const count of [2, 3, 4]) {
-      const why = t("dailyTasks", { count });
-      expect(why).toContain(String(count));
-      expect(t("openReward", { what: why })).toContain(why);
-    }
+    const names = (["dailyTask", "weeklyTask", "bossTask"] as const).map((why) => t("openReward", { what: t(why) }));
+    expect(new Set(names).size).toBe(3);
+    names.forEach((name, nth) => expect(name).toContain(t((["dailyTask", "weeklyTask", "bossTask"] as const)[nth]!)));
   });
 });

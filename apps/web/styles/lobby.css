@@ -75,22 +75,27 @@
   .lobbyTopBar {
     gap: 6px;
   }
-  /* How many come after it stands out to that side. */
-  .lobbyTopBar > .lobbyParcel {
+  /* What has no box round it keeps its distance. */
+  .lobbyTopBar > .lobbyParcels {
     margin-right: calc(var(--corner-gap) - 6px);
   }
 }
 
-/* The reward that waits (parcels.css), first in the row and on the buttons' lower line. It is a little
-   taller than they are, and must not move them. */
-.lobbyTopBar > .lobbyParcel {
+/* The rewards that wait (parcels.css), first in the row and on the buttons' lower line. They get the room that is left
+   beside the buttons, and there are as many as it has places for. They are a little taller than the buttons, and must
+   not move them. */
+.lobbyTopBar > .lobbyParcels {
+  display: flex;
+  flex: 1 1 0;
+  justify-content: flex-end;
   align-self: flex-end;
+  min-width: 0;
   margin-top: -8px;
 }
 
-/* The bar stays over a layer, and there the parcel would lie on the layer's head. What an open one shows
+/* The bar stays over a layer, and there the parcels would lie on the layer's head. What an open one shows
    is over the whole window, and waits as well. */
-.lobbyShell[data-cup-open] :is(.lobbyTopBar > .lobbyParcel, .parcelLayer) {
+.lobbyShell[data-cup-open] :is(.lobbyTopBar > .lobbyParcels, .parcelLayer) {
   display: none;
 }
 

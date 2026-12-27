@@ -3,11 +3,6 @@ import type { ParcelsMessages } from "./types";
 export const cs = {
   openReward: "Otevřete svou odměnu: {what}",
   dailyTask: "Denní úkol",
-  dailyTasks: {
-    one: "{count} denní úkol",
-    few: "{count} denní úkoly",
-    other: "{count} denních úkolů"
-  },
   weeklyTask: "Týdenní úkol",
   bossTask: "Výhra v Boss Areně",
   later: "Později",

@@ -3,11 +3,6 @@ import type { ParcelsMessages } from "./types";
 export const lv = {
   openReward: "Atver savu balvu: {what}",
   dailyTask: "Dienas uzdevums",
-  dailyTasks: {
-    zero: "{count} dienas uzdevumu",
-    one: "{count} dienas uzdevums",
-    other: "{count} dienas uzdevumi"
-  },
   weeklyTask: "Nedēļas uzdevums",
   bossTask: "Uzvara Boss Arena",
   later: "Vēlāk",

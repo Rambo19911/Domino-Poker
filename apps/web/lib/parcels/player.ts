@@ -4,12 +4,13 @@ import { effectsAllowed } from "../effects/motion";
 import { PHONE_PORTRAIT_QUERY } from "../mobileStage";
 import type { Pen } from "../slam/particles";
 import type { ParcelArt } from "./art";
-import { after, dueAt, isMoving, rested, seenAgain, SETTLED_MS, type Course } from "./course";
+import { after, dueAt, GLANCE_MS, isInAir, isMoving, rested, seenAgain, SETTLED_MS, type Course, type InAir } from "./course";
 import { ease, easeOut, part } from "./curves";
 import { drawCoins, drawLight, drawOpen, drawShut, type Thrown } from "./draw";
 import { coinsHome, throwCoins, throwSpecks } from "./flight";
-import { arrivalPose, lifted, openingPose, openPose, REST, settlingPose, stirPose, wayBack, wayTo, type Pose, type Way } from "./pose";
-import { ownSize, stageOf, standingAt, type Point, type Stage } from "./stage";
+import { arrivalPose, calledPose, lifted, openingPose, openPose, REST, settlingPose, stirPose, wayBack, wayTo, type Pose, type Way } from "./pose";
+import { ownSize, stageOf, standingAt, type Point, type Span, type Stage } from "./stage";
+import type { Turning, Turns } from "./turns";
 import { WRAPPINGS } from "./wrappings";
 import type { ParcelKind } from "./parcelKind";
 
@@ -18,12 +19,19 @@ export interface ParcelScreen {
   readonly place: HTMLElement;
   /** What it is drawn on there, a little larger than the place. */
   readonly small: HTMLCanvasElement;
-  /** What lies over the window while it opens, and the canvas in it. */
-  readonly layer: HTMLElement;
-  readonly air: HTMLCanvasElement;
+  /** What it stands in with others; alone, its place. */
+  readonly row: () => HTMLElement;
   readonly purse: () => HTMLElement | null;
   /** The coins in it, as they are when its lid jumps. */
   readonly coins: () => number;
+  /** Only one of its buttons sends it on. */
+  readonly stays: () => boolean;
+}
+
+/** What lies over the window, and the canvas in it. On the page only as long as one is open. */
+export interface ParcelAir {
+  readonly layer: HTMLElement;
+  readonly canvas: HTMLCanvasElement;
 }
 
 export interface ParcelTold {
@@ -35,6 +43,8 @@ export interface ParcelTold {
   /** The sum in its words, as it counts up. */
   readonly onSum: (coins: number) => void;
   readonly onOpened: () => void;
+  /** It goes on its way: its place is free. */
+  readonly onLeaves: () => void;
   /** How many of its coins are in the purse by now. */
   readonly onArrived: (coins: number) => void;
   readonly onGone: () => void;
@@ -42,14 +52,15 @@ export interface ParcelTold {
 
 /** A change that is noticed later than this happens now, so that a jammed page does not miss its beginning. */
 const LONGEST_FRAME_MS = 50;
-/** Who presses twice means the opening, and not already its end. */
-const DOUBLE_PRESS_MS = 500;
 /** The knocking sounds for this long, up to the moment the lid jumps. */
 const CHARGE_MS = 640;
 /** The first coin is about to fall into the purse. */
 const PURSE_SOUND_MS = 520;
 /** What is drawn round its place, in parts of its picture: it drops in from above, and its light reaches to the sides. */
 const ROOM = { up: 2.4, down: 0.35, side: 1 };
+
+/** After these all of them rest a while before the first one stirs again. */
+const SOMETHING_NEW: ReadonlySet<Course["is"]> = new Set(["arriving", "called", "opening"]);
 
 const SOUNDS: Readonly<Record<ParcelKind, EffectName>> = { small: "parcelSmall", club: "parcelClub", casket: "parcelCasket", egg: "parcelEgg" };
 
@@ -65,12 +76,13 @@ const nearAt = ({ since, from, to }: Nearness, now: number): number => {
 };
 
 /**
- * Plays one parcel, on two canvases: a small one in its place, and one over the window, which is
- * there only while it opens. What comes when is the course's to say; this gives it the time and
- * draws. A picture is asked for only while something moves.
+ * Plays one parcel, on two canvases: a small one in its place, and one over the window, which it
+ * is given only while it opens. What comes when is the course's to say, and `turns` when it is this
+ * one's turn; this gives it the time and draws. A picture is asked for only while something moves.
  */
-export class ParcelPlayer {
+export class ParcelPlayer implements Turning {
   private course: Course = { is: "coming" };
+  private air: (ParcelAir & { readonly pen: Pen | null }) | null = null;
   private art: ParcelArt | null = null;
   private near: Nearness = { since: 0, from: 0, to: 0 };
   private calm = false;
@@ -83,23 +95,23 @@ export class ParcelPlayer {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private sound: ReturnType<typeof setTimeout> | undefined;
   private readonly smallPen: Pen | null;
-  private readonly airPen: Pen | null;
 
   constructor(
     private readonly kind: ParcelKind,
     private readonly screen: ParcelScreen,
-    private readonly told: ParcelTold
+    private readonly told: ParcelTold,
+    private readonly turns: Turns
   ) {
     this.smallPen = screen.small.getContext("2d");
-    this.airPen = screen.air.getContext("2d");
+    turns.join(this);
   }
 
   /** Its pictures, or the same in the colours of another look. With the first ones it comes. */
   wear(art: ParcelArt): void {
     this.art = art;
     if (this.course.is === "coming") {
-      this.enter({ is: "arriving", since: performance.now() });
-      if (this.resting) this.enter(rested(this.course, performance.now()));
+      this.enter({ is: "arriving", since: this.turns.comes(performance.now()) });
+      this.endUnseen();
       this.measure();
     }
     this.goOn();
@@ -107,7 +119,9 @@ export class ParcelPlayer {
 
   press(): void {
     if (this.course.is !== "waiting" && this.course.is !== "stirring" && this.course.is !== "arriving") return;
-    this.enter({ is: "opening", since: performance.now(), answer: null });
+    const opens = this.turns.press(this);
+    this.enter({ is: opens ? "opening" : "called", since: performance.now(), answer: null });
+    if (!opens) this.turns.hurry();
     const asked = this.told.onPress();
     if (asked === undefined) this.answered(true);
     else void asked.then((comes) => this.answered(comes), () => this.answered(false));
@@ -116,15 +130,30 @@ export class ParcelPlayer {
 
   private answered(comes: boolean): void {
     // It may have been taken off the page meanwhile.
-    if (this.course.is !== "opening") return;
+    if (this.course.is !== "opening" && this.course.is !== "called") return;
     this.course = { ...this.course, answer: { comes, at: performance.now() } };
-    if (this.resting) this.enter(rested(this.course, performance.now()));
+    this.endUnseen();
     this.goOn();
+  }
+
+  open(): void {
+    if (this.course.is !== "called") return;
+    this.enter({ ...this.course, is: "opening", since: performance.now() });
+    this.endUnseen();
+    this.goOn();
+  }
+
+  /** What lies over the window is there, and from now on it is drawn on that. */
+  rise({ layer, canvas }: ParcelAir): void {
+    this.air = { layer, canvas, pen: canvas.getContext("2d") };
+    this.fitAir();
+    this.blankPlace();
+    this.draw(performance.now());
   }
 
   /** An open one goes: by a press anywhere, though not by the one that opened it, nor by one in a window over it. */
   hurry(): void {
-    if (this.course.is === "open" && !this.resting && performance.now() - this.course.seen > DOUBLE_PRESS_MS) this.leave();
+    if (this.course.is === "open" && !this.resting && !this.screen.stays() && performance.now() - this.course.seen > GLANCE_MS) this.leave();
   }
 
   leave(): void {
@@ -137,8 +166,17 @@ export class ParcelPlayer {
   come(isNear: boolean): void {
     const now = performance.now();
     this.near = { since: now, from: nearAt(this.near, now), to: isNear ? 1 : 0 };
-    if (this.course.is === "stirring") this.enter({ is: "waiting", since: now, stirs: this.course.stirs + 1 });
-    else if (this.course.is === "waiting") this.course = { ...this.course, since: now };
+    if (this.course.is === "stirring") this.enter({ is: "waiting" });
+    this.turns.look();
+    this.goOn();
+  }
+
+  get isStill(): boolean {
+    return this.course.is === "waiting" && !this.resting && !this.calm && this.near.to === 0;
+  }
+
+  stir(nth: number): void {
+    this.enter({ is: "stirring", since: performance.now(), nth });
     this.goOn();
   }
 
@@ -146,19 +184,25 @@ export class ParcelPlayer {
   rest(resting: boolean): void {
     if (resting === this.resting) return;
     this.resting = resting;
-    const now = performance.now();
-    const next = resting ? rested(this.course, now) : seenAgain(this.course, now);
     if (resting) clearTimeout(this.sound);
+    else this.course = seenAgain(this.course, performance.now());
+    this.endUnseen();
+    this.turns.look();
+    this.goOn();
+  }
+
+  private endUnseen(): void {
+    if (!this.resting) return;
+    const next = rested(this.course, performance.now());
     if (next.is === this.course.is) this.course = next;
     else this.enter(next);
-    this.goOn();
   }
 
   /** The window has another size, or its place moved. */
   measure(): void {
     if (this.course.is === "gone") return;
     this.fitPlace();
-    if (this.isInAir) this.fitAir();
+    this.fitAir();
     this.draw(performance.now());
   }
 
@@ -167,34 +211,36 @@ export class ParcelPlayer {
     this.course = { is: "gone" };
     this.halt();
     this.clear();
-  }
-
-  private get isInAir(): boolean {
-    return isInAir(this.course);
+    this.turns.leave(this);
   }
 
   private enter(next: Course): void {
-    const lands = this.isInAir && next.is === "waiting";
+    const lands = next.is === "waiting" && (this.course.is === "called" || isInAir(this.course));
     // It is only now that the lid lifts for a pointer that was there first.
     if (this.course.is === "arriving") this.near = { since: performance.now(), from: 0, to: this.near.to };
     this.course = next;
     this.calm = !effectsAllowed();
-    if (next.is === "opening") this.begin();
-    if (next.is === "open") this.burst();
-    if (next.is === "leaving") this.sendHome();
+    if (SOMETHING_NEW.has(next.is)) this.turns.begin();
+    this.turns.look();
+    this.start(next.is);
     this.told.onCourse(next.is);
     if (lands) this.land();
     if (next.is === "gone") this.end();
   }
 
+  private start(is: Course["is"]): void {
+    if (is === "opening") this.begin();
+    if (is === "open") this.burst();
+    if (is === "leaving") this.sendHome();
+  }
+
   private land(): void {
     this.clear();
+    this.turns.over(this);
     this.told.onSettled();
   }
 
   private begin(): void {
-    this.fitAir();
-    this.blankPlace();
     const { middle, burst } = WRAPPINGS[this.kind];
     if (middle !== undefined && !this.calm) this.soundIn("parcelCharge", burst - CHARGE_MS);
   }
@@ -205,6 +251,7 @@ export class ParcelPlayer {
   }
 
   private sendHome(): void {
+    this.told.onLeaves();
     this.count(SETTLED_MS);
     if (this.thrown.coins.length === 0) return;
     if (this.calm) soundEffects.play("coinClaim");
@@ -214,6 +261,7 @@ export class ParcelPlayer {
   private end(): void {
     if (this.thrown.coins.length > 0) this.arrive(1);
     this.clear();
+    this.turns.over(this);
     this.told.onGone();
   }
 
@@ -223,7 +271,7 @@ export class ParcelPlayer {
   }
 
   /** Whatever is due by now happens, it is drawn, and the next picture or the next change is waited for. */
-  private goOn(): void {
+  goOn(): void {
     const now = performance.now();
     for (let due = this.due(); due !== null && due <= now; due = this.due()) this.enter(after(this.course, Math.max(due, now - LONGEST_FRAME_MS), this.calm));
     this.halt();
@@ -234,7 +282,7 @@ export class ParcelPlayer {
   }
 
   private due(): number | null {
-    return dueAt(this.course, this.kind, { calm: this.calm, resting: this.resting, near: this.near.to === 1 });
+    return dueAt(this.course, this.kind, { calm: this.calm, resting: this.resting, awaited: this.turns.isAwaited(this) && !this.screen.stays() });
   }
 
   private moves(now: number): boolean {
@@ -261,7 +309,7 @@ export class ParcelPlayer {
     }
   }
 
-  private drawPlace(art: ParcelArt, course: Extract<Course, { is: "arriving" | "waiting" | "stirring" }>, now: number): void {
+  private drawPlace(art: ParcelArt, course: InPlace, now: number): void {
     const { smallPen: pen, kind } = this;
     if (pen === null) return;
     const own = ownSize(kind, this.screen.place.offsetHeight);
@@ -276,12 +324,12 @@ export class ParcelPlayer {
   }
 
   private drawAir(art: ParcelArt, course: InAir, now: number): void {
-    const { airPen: pen, stage } = this;
-    if (pen === null || stage === null) return;
-    const { air } = this.screen;
-    const density = air.width / Math.max(1, air.offsetWidth);
+    const { air, stage } = this;
+    if (air === null || air.pen === null || stage === null) return;
+    const { pen, canvas } = air;
+    const density = canvas.width / Math.max(1, canvas.offsetWidth);
     pen.setTransform(1, 0, 0, 1, 0, 0);
-    pen.clearRect(0, 0, air.width, air.height);
+    pen.clearRect(0, 0, canvas.width, canvas.height);
     pen.setTransform(density * stage.scale, 0, 0, density * stage.scale, density * stage.left, density * stage.top);
     pen.imageSmoothingQuality = "high";
     if (course.is === "opening") this.drawOpening(pen, art, stage, course, now - course.since);
@@ -354,44 +402,48 @@ export class ParcelPlayer {
 
   /** Looks where everything is, works out where the coins will fly, and tells the words. */
   private fitAir(): void {
-    const { place, layer, air, purse } = this.screen;
-    layer.dataset.on = "";
+    if (this.air === null) return;
+    const { layer, canvas } = this.air;
+    const { place, row, purse } = this.screen;
     const phone = window.matchMedia(PHONE_PORTRAIT_QUERY).matches;
-    const ground = air.getBoundingClientRect();
+    const ground = canvas.getBoundingClientRect();
     const at = place.getBoundingClientRect();
-    const [width, height] = [air.offsetWidth, air.offsetHeight];
+    const [width, height] = [canvas.offsetWidth, canvas.offsetHeight];
     // A phone's window is small.
-    fit(air, width, height, densityOf(phone ? 2 : 1.5));
+    fit(canvas, width, height, densityOf(phone ? 2 : 1.5));
     const home: Point = { x: at.left + at.width / 2 - ground.left, y: at.bottom - ground.top };
     // Without a purse on the screen they fly back to where the parcel stood.
     const into = purse()?.getBoundingClientRect() ?? new DOMRect(at.left, at.bottom, at.width, 0);
     // To its beginning, where the coin beside the sum is.
     const first: Point = { x: into.left + Math.min(into.width / 2, into.height * 0.75) - ground.left, y: into.top + into.height / 2 - ground.top };
-    this.stage = stageOf(this.kind, { width, height, phone, home, tall: place.offsetHeight, purse: first });
+    const span = ({ left, right }: DOMRect): Span => ({ left: left - ground.left, right: right - ground.left });
+    this.stage = stageOf(this.kind, { width, height, phone, home, tall: place.offsetHeight, place: span(at), row: span(row().getBoundingClientRect()), purse: first });
     this.thrown = { coins: throwCoins(this.kind, this.stage), specks: throwSpecks(this.kind, this.stage) };
-    const { left, top, hundredth } = this.stage;
-    const places = { "--parcel-u": hundredth, "--parcel-left": left, "--parcel-top": top, "--parcel-x": home.x, "--parcel-y": home.y, ...wholePixels(into, ground) };
+    const { left, top, hundredth, words } = this.stage;
+    const places = { "--parcel-u": hundredth, "--parcel-left": left, "--parcel-top": top, ...(words && { "--words-x": words.x, "--words-y": words.y }), ...wholePixels(into, ground) };
     for (const [name, px] of Object.entries(places)) layer.style.setProperty(name, `${px}px`);
+    if (words) layer.dataset.words = words.to;
   }
 
   /** Gives back the memory of the window's canvas, and what was written on the page. */
   private clear(): void {
-    const { layer, air, purse } = this.screen;
     clearTimeout(this.sound);
-    air.width = air.height = 0;
-    delete layer.dataset.on;
-    layer.removeAttribute("style");
-    purse()?.style.removeProperty("scale");
+    if (this.air === null) return;
+    const { canvas } = this.air;
+    canvas.width = canvas.height = 0;
+    this.air = null;
+    this.screen.purse()?.style.removeProperty("scale");
   }
 }
 
-/** It is drawn over the window, and not in its place. */
-type InAir = Extract<Course, { is: "opening" | "settling" | "open" | "leaving" }>;
-const isInAir = (course: Course): course is InAir => course.is === "opening" || course.is === "settling" || course.is === "open" || course.is === "leaving";
+/** It is drawn in its place. */
+type InPlace = Extract<Course, { is: "arriving" | "waiting" | "stirring" | "called" }>;
 
-function poseIn(course: Extract<Course, { is: "arriving" | "waiting" | "stirring" }>, now: number): Pose {
+function poseIn(course: InPlace, now: number): Pose {
   if (course.is === "waiting") return REST;
-  return course.is === "arriving" ? arrivalPose(now - course.since) : stirPose(course.stirs, now - course.since);
+  const ms = now - course.since;
+  if (course.is === "arriving") return arrivalPose(ms);
+  return course.is === "called" ? calledPose(ms) : stirPose(course.nth, ms);
 }
 
 /** The purse on what lies over the window. Its pieces are left out of the dark one beside another: between two halves of a pixel there would be a line. */
