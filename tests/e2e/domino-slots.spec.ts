@@ -1,7 +1,9 @@
 import { expect, type Page } from "@playwright/test";
-import { DESIGN_SIZE, getAssetDefinition, type AssetId } from "../../apps/web/components/slots/config/assetManifest";
+import { DESIGN_SIZE, getAssetDefinition, type AssetId, type Rect } from "../../apps/web/components/slots/config/assetManifest";
+import { HUD_TEXTS, JACKPOT_VALUE_TEXT } from "../../apps/web/components/slots/config/layout";
 import { newcomer } from "./newcomer";
 import { serverOrigin } from "./ports";
+import { samePicture } from "./same-picture";
 import { test } from "./strong-computer";
 
 /**
@@ -52,6 +54,14 @@ function collectFailures(page: Page): { errors: string[]; notFound: string[] } {
     if (response.status() === 404) notFound.push(response.url());
   });
   return { errors, notFound };
+}
+
+/** Where on the page a part of the game's drawing is. */
+async function onPage(page: Page, { x, y, width, height }: Rect): Promise<Rect> {
+  const box = (await page.locator(".slotsGameRoot canvas").boundingBox())!;
+  const scale = Math.min(box.width / DESIGN_SIZE.width, box.height / DESIGN_SIZE.height);
+  const left = box.x + (box.width - DESIGN_SIZE.width * scale) / 2, top = box.y + (box.height - DESIGN_SIZE.height * scale) / 2;
+  return { x: left + x * scale, y: top + y * scale, width: width * scale, height: height * scale };
 }
 
 test("anonīms lietotājs slotu ikonu neredz", async ({ page }) => {
@@ -247,15 +257,11 @@ test("each drawn button does its work when the mouse presses its picture", async
 
   // The other tests press the hidden buttons with the keyboard: a picture that has moved away from its
   // place would not trouble them. Here the mouse goes where the manifest draws the picture.
-  const canvas = page.locator(".slotsGameRoot canvas");
   const press = async (id: AssetId) => {
     const { placement } = getAssetDefinition(id);
     if (placement.kind !== "static") throw new Error(`${id} has no place of its own`);
-    const { x, y, width, height } = placement.bounds;
-    const box = (await canvas.boundingBox())!;
-    const scale = Math.min(box.width / DESIGN_SIZE.width, box.height / DESIGN_SIZE.height);
-    const left = box.x + (box.width - DESIGN_SIZE.width * scale) / 2, top = box.y + (box.height - DESIGN_SIZE.height * scale) / 2;
-    await page.mouse.click(left + (x + width / 2) * scale, top + (y + height / 2) * scale);
+    const { x, y, width, height } = await onPage(page, placement.bounds);
+    await page.mouse.click(x + width / 2, y + height / 2);
   };
   const totalBet = page.getByText(/^Total bet:/u);
 
@@ -281,4 +287,39 @@ test("each drawn button does its work when the mouse presses its picture", async
   const asked = page.waitForRequest((request) => request.url().includes("/slots/spin") && request.method() === "POST", { timeout: 10_000 });
   await press("A006");
   expect((await asked).postDataJSON()).toMatchObject({ lineBet: 200 });
+});
+
+test("the numbers are still there after the graphics card was gone for a moment", async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  await page.goto("/");
+  await page.locator(".lobbySlotsButton").click();
+  await expect(page.getByRole("button", { name: "Spin", exact: true })).toBeEnabled({ timeout: 90_000 });
+
+  // The bet lines and the win are too small for `samePicture` to miss.
+  const numbers = { balance: HUD_TEXTS.balance, totalBet: HUD_TEXTS.totalBet, jackpot: JACKPOT_VALUE_TEXT };
+  const look = async (): Promise<Record<string, Buffer>> => {
+    const seen: Record<string, Buffer> = {};
+    for (const [name, { bounds }] of Object.entries(numbers)) seen[name] = await page.screenshot({ clip: await onPage(page, bounds) });
+    return seen;
+  };
+  const before = await look();
+
+  // As after sleep, or when the driver starts anew.
+  await page.locator(".slotsGameRoot canvas").evaluate(async (canvas) => {
+    const lost = (canvas as HTMLCanvasElement).getContext("webgl2")!.getExtension("WEBGL_lose_context")!;
+    const back = new Promise((resolve) => canvas.addEventListener("webglcontextrestored", resolve, { once: true }));
+    lost.loseContext();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    lost.restoreContext();
+    await back;
+  });
+
+  await expect
+    .poll(async () => {
+      const after = await look();
+      const same = await Promise.all(Object.keys(numbers).map((name) => samePicture(before[name]!, after[name]!)));
+      return Object.keys(numbers).filter((_name, nth) => !same[nth]);
+    }, { message: "numbers that look different", timeout: 10_000 })
+    .toEqual([]);
 });
