@@ -37,6 +37,9 @@ import { SITE_URL } from "../lib/site";
  * autentifikāciju NEPRASA. Tieši tāpēc `/admin/*` šeit NAV: to publiski uzskaitīt
  * nozīmētu reklamēt administrācijas ceļu bez jebkāda rāpošanas budžeta ieguvuma, un
  * admin saskarne dzīvo uz atsevišķa origin.
+ *
+ * `/j/` and `/i/`, the links players send each other, are not here either, though their pages say `noindex`: a
+ * messenger that obeys this file would show such a link without its picture and its words.
  */
 const TECHNICAL_PATHS = [
   "/auth/",

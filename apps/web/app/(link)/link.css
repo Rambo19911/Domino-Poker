@@ -1,0 +1,71 @@
+/* The pages of the links players send each other (`/j/...`, `/i/...`): the picture of the preview once more, large,
+   then the game's name, one sentence and the button. Only four of the game's style files: the page is seen for a moment. */
+@import "../../styles/tokens.css";
+@import "../../styles/base.css";
+@import "../../styles/animations.css";
+@import "../../styles/ui-button.css";
+
+.linkPage {
+  /* What stands under the picture: the name, the sentence, the button and the room between them. */
+  --words: 230px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  min-height: calc(100dvh - var(--app-top));
+  padding-bottom: var(--space-8);
+  text-align: center;
+}
+
+/* With scripts the page goes on at once: on a quick line only the ground is seen until the lobby stands on the same one,
+   and whoever has to wait longer sees the page. Each part by itself: the picture has to lie on the ground, not on a layer. */
+@media (scripting: enabled) {
+  .linkPage > * {
+    animation: linkPageIn var(--motion-base) 500ms backwards;
+  }
+}
+
+@keyframes linkPageIn {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The picture stands on the page, not in a box: its edges fade, and what is black in it is the ground, which is the
+   lobby's too. */
+.linkPage img {
+  width: min(100vw, 1200px, (100dvh - var(--words)) * 1200 / 630);
+  height: auto;
+  mask-image: radial-gradient(farthest-side, #000 60%, transparent);
+  mix-blend-mode: screen;
+}
+
+/* On a phone the middle of it, higher: the free seat and the table, or the open door. */
+@media (max-width: 640px) {
+  .linkPage img {
+    width: min(100vw, 100dvh - var(--words));
+    aspect-ratio: 1;
+    object-fit: cover;
+    mask-image: linear-gradient(transparent, #000 15% 80%, transparent);
+  }
+}
+
+.linkPage p {
+  margin: 0;
+  color: var(--primary);
+  font-size: var(--font-size-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.linkPage h1 {
+  margin: var(--space-1) var(--space-4) var(--space-6);
+  font-size: clamp(24px, 3vw, 36px);
+  line-height: var(--line-tight);
+  text-wrap: balance;
+}
+
+.linkPage .uiButton {
+  min-height: 52px;
+  padding: 0 var(--space-8);
+  font-size: var(--font-size-lg);
+  text-decoration: none;
+}

@@ -142,6 +142,17 @@ describe("robots.txt", () => {
     expect(isAllowed("*", "/weekly/tasks")).toBe(false);
   });
 
+  it("the links players send each other may be fetched, though no search engine may keep them", () => {
+    // Their pages say `noindex`. A messenger that obeys robots.txt would show a closed one without picture and words.
+    for (const path of ["/j/ABCD2345", "/j/ABCD2345/K7Q2M9", "/i/K7Q2M9"]) {
+      expect(isAllowed("*", path), path).toBe(true);
+      expect(isAllowed("WhatsApp", path), path).toBe(true);
+      expect(PUBLIC_PATHS, path).not.toContain(path);
+    }
+    expect(RENDERING_PATHS).toContain("/images/links/S01-room.jpg");
+    expect(RENDERING_PATHS).toContain("/images/links/S02-personal.jpg");
+  });
+
   it("tehniskie servera maršruti ir liegti — arī to apakšceļi", () => {
     const disallowed = toList(groupFor("*").disallow);
     // Kopu vienādība, nevis apakškopa: iztrūkstošs UN lieks maršruts abi ir kļūda.

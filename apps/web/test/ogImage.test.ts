@@ -44,8 +44,8 @@ function jpegSize(bytes: Buffer): { width: number; height: number } {
 }
 
 describe("kopīgošanas attēli", () => {
-  it("the site declares the game's own image, and one for each game beside it", () => {
-    expect(Object.keys(SHARING_IMAGES)).toEqual(["poker", "classic", "cup", "pyramid", "fives"]);
+  it("the site declares the game's own image, one for each game beside it, and one for each kind of link between players", () => {
+    expect(Object.keys(SHARING_IMAGES)).toEqual(["poker", "classic", "cup", "pyramid", "fives", "table", "friend"]);
     expect(new Set(IMAGES.map(([, image]) => image.path)).size).toBe(IMAGES.length);
   });
 
@@ -69,7 +69,7 @@ describe("kopīgošanas attēli", () => {
   it.each(IMAGES)("%s: norāda uz atsevišķu failu, nevis atkārto ikonu", (_name, image) => {
     // Šis pārbauda TIKAI ceļu — pārsauktu ikonu tas nenoķertu. Ka attēls patiešām nav
     // ikona, pierāda 1200×630 izmērs (augstāk) un vizuāla apskate, nevis šis tests.
-    expect(image.path).toMatch(/^\/images\/[a-z-]+\.jpg$/u);
+    expect(image.path).toMatch(/^\/images\/(?:links\/S\d\d-)?[a-z-]+\.jpg$/u);
     expect(image.path).not.toContain("icon");
   });
 

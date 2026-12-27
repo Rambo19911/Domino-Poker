@@ -149,7 +149,10 @@ export const SHARING_IMAGES = {
   classic: { path: "/images/classic-domino-open-graph.jpg", width: 1200, height: 630 },
   cup: { path: "/images/weekly-cup-open-graph.jpg", width: 1200, height: 630 },
   pyramid: { path: "/images/daily-pyramid-open-graph.jpg", width: 1200, height: 630 },
-  fives: { path: "/images/all-fives-open-graph.jpg", width: 1200, height: 630 }
+  fives: { path: "/images/all-fives-open-graph.jpg", width: 1200, height: 630 },
+  // What a messenger shows of a link between players (`app/(link)/`): a free seat, and an open door.
+  table: { path: "/images/links/S01-room.jpg", width: 1200, height: 630 },
+  friend: { path: "/images/links/S02-personal.jpg", width: 1200, height: 630 }
 } as const satisfies Record<string, SharingImage>;
 
 /** One of the declared sharing images, as a page's language describes it to those who do not see it. */
