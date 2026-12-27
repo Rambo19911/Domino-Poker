@@ -48,7 +48,7 @@ import { CoreMessageRouter } from "./net/messageRouter.js";
 import { PostgresEventBus } from "./net/PostgresEventBus.js";
 import { WebSocketGateway } from "./net/WebSocketGateway.js";
 import { buildOriginAllowList } from "./net/wsOrigin.js";
-import { attachSockets, drainWebSockets, gameSockets } from "./net/wsTransport.js";
+import { attachSockets, drainWebSockets, gameSockets, MAX_CONNECTIONS_PER_IP } from "./net/wsTransport.js";
 import { ProfileService } from "./profile/ProfileService.js";
 import { PyramidService } from "./pyramid/PyramidService.js";
 import { createReviewHandler } from "./review/reviewRoutes.js";
@@ -66,6 +66,7 @@ import { isCoinStore } from "./storage/CoinStore.js";
 import { SlotService } from "./slots/SlotService.js";
 import { isSlotStore } from "./storage/SlotStore.js";
 import { LastSeen } from "./social/LastSeen.js";
+import { SocialGateway } from "./social/SocialGateway.js";
 import { SoloGameService } from "./solo/SoloGameService.js";
 import { isSoloGameStore } from "./storage/SoloGameStore.js";
 import { isSpTokenStore } from "./storage/SpTokenStore.js";
@@ -146,7 +147,12 @@ function toBanInfo(ban: BanRecord | undefined): BanInfo | undefined {
 
 // Vēlu-saistīts turētājs WS gateway (ban → dzīvo sesiju atvienošanai). `current` piešķirts
 // zemāk, pirms apkalpošanas; bana izpilde (runtime) to izsauc, kad gateway jau eksistē.
-const gatewayHolder: { current?: WebSocketGateway } = {};
+// `social` is the same for the second line: what ends the sessions of an account ends them on both.
+const gatewayHolder: { current?: WebSocketGateway; social?: SocialGateway } = {};
+const endSessions = (userId: string, reason: string): void => {
+  gatewayHolder.current?.disconnectUser(userId, reason);
+  gatewayHolder.social?.disconnectUser(userId);
+};
 // Pēc-pārsaukšanas efekti VIENĀ vietā (kopīgs spēlētāja PATCH /auth/me un admin konta
 // rediģēšanas ceļam; izsaukts TIKAI pie faktiskas username maiņas): (1) leaderboard kešs
 // citādi rādītu veco vārdu līdz TTL; (2) dzīvās WS sesijas kešo veco vārdu kā displayId/
@@ -156,6 +162,7 @@ const gatewayHolder: { current?: WebSocketGateway } = {};
 const onUsernameChanged = (userId: string): void => {
   leaderboard?.invalidate();
   gatewayHolder.current?.refreshUserSessions(userId);
+  gatewayHolder.social?.refreshUserSessions(userId);
 };
 // Admin audita serviss (pārcelts augšup — vajadzīgs banService konstruēšanai).
 const adminAudit = isAdminStore(storage) ? new AdminAuditService(storage, clock) : undefined;
@@ -168,8 +175,7 @@ const banService =
         audit: adminAudit,
         clock,
         emailSender,
-        onUserBanned: (userId) =>
-          gatewayHolder.current?.disconnectUser(userId, "Your account has been banned.")
+        onUserBanned: (userId) => endSessions(userId, "Your account has been banned.")
       })
     : undefined;
 // Čata moderācija (Fāze 3.2): bloķēto vārdu filtrs + admin paziņojumi. Pieejama admin-spējīgai
@@ -282,7 +288,7 @@ const adminAnalytics =
 const adminGovernance =
   isAdminStore(storage) && isAuthStore(storage) && isPlayerStatsStore(storage) && wallet && adminAudit
     ? new AdminPlayerGovernanceService(storage, wallet, adminAudit, clock, (userId) =>
-        gatewayHolder.current?.disconnectUser(userId, "Your account has been deleted.")
+        endSessions(userId, "Your account has been deleted.")
       )
     : undefined;
 // Fāze: padziļinātā spēlētāja statistika. Abas glabātuves implementē PlayerStatsStore.
@@ -507,6 +513,13 @@ const gateway = new WebSocketGateway({
 });
 // Vēlu-saistīts: bana izpilde (disconnectUser) tagad var atrast dzīvās sesijas.
 gatewayHolder.current = gateway;
+// The social line: a second, small connection of everybody signed in, for news. It never touches a game.
+const social = new SocialGateway({
+  clock,
+  ...(authService ? { resolveAuth: (token: string) => authService.resolvePublic(token) } : {}),
+  ...(isUserBannedBool ? { isUserBanned: isUserBannedBool } : {})
+});
+gatewayHolder.social = social;
 await eventBus?.start((message) => {
   if (message.kind === "broadcast") {
     gateway.deliverRemoteBroadcast(message.event);
@@ -948,7 +961,11 @@ const server = createHealthHttpServer({
     : {})
 });
 // Decision B: WebSocket uz tā paša HTTP servera/porta caur `upgrade`. Any path that is not named here is cut.
-const sockets = attachSockets(server, new Map([["/ws", gameSockets(gateway)]]), {
+const paths = new Map([
+  ["/ws", gameSockets(gateway)],
+  ["/ws/social", { endpoint: social, maxConnectionsPerIp: MAX_CONNECTIONS_PER_IP.social, sweeps: [{ everyMs: 15_000, run: () => social.sweep() }] }]
+]);
+const sockets = attachSockets(server, paths, {
   // Fāze 3.1, D1(c/d): banots IP → noraidīts pie WS upgrade pirms socket pieņemšanas.
   ...(isIpBannedBool ? { isIpBanned: isIpBannedBool } : {}),
   trustProxy: config.trustProxy,
@@ -1064,6 +1081,7 @@ async function shutdown(signal: string): Promise<void> {
     cup: cupModule,
     closeSockets: (limitMs) => {
       gateway.closeAll();
+      social.closeAll();
       return drainWebSockets(sockets, limitMs);
     },
     closeHttp: () => httpClosed,

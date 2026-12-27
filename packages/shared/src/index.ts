@@ -40,3 +40,5 @@ export * as classic from "./classic/index.js";
 export * as update from "./update/index.js";
 // The weekly league, under one name for the same reason as the cup's.
 export * as league from "./league/index.js";
+// The social line, under one name for the same reason as the cup's.
+export * as social from "./social/index.js";

@@ -10,10 +10,12 @@ export type ConnectionState = "connected" | "disconnected";
  *
  * Gateway nezina neko par `ws` — tas tikai sūta `ServerEvent` un var aizvērt
  * savienojumu. Tas tur visu protokola loģiku deterministiski testējamu.
+ *
+ * `Message`: the words of the path the connection is on; the games' if nothing is said.
  */
-export interface GatewayConnection {
+export interface GatewayConnection<Message = ServerEvent> {
   readonly id: string;
-  send(event: ServerEvent): void;
+  send(event: Message): void;
   /**
    * Sūta JAU serializētu kadru (broadcast optimizācija): gateway serializē
    * notikumu VIENREIZ un sūta to pašu virkni visiem savienojumiem, izvairoties no

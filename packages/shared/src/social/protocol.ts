@@ -1,0 +1,103 @@
+/**
+ * The social line, `/ws/social`: news for everybody who is signed in, on every page of the game. HELLO, WELCOME,
+ * PING and PONG are those of the games' line. After them only the server speaks; what a player does goes over HTTP.
+ *
+ * Pages and servers of different releases meet here, in both directions, and nobody is told to reload. So a page
+ * reads what it knows and leaves out the rest: a message of a type it does not know, a field, a person, a place, a
+ * kind of line. What an older server does not send yet reads as nothing: no number, no notice. For whoever adds to
+ * it: a field without which a message is not read has to be sent for ever, and a new one needs a value for a server
+ * that does not send it.
+ *
+ * People are named by their public key, never by the account's id. The words of the team's chat and of letters are
+ * for their readers alone: a message goes to nobody else and into no log.
+ */
+import { z } from "zod";
+
+import { letterSchema, threadRowSchema } from "./letters.js";
+import { personSchema, personStateSchema } from "./people.js";
+import { coins, moment, readable, readUpTo } from "./reading.js";
+import { teamLineSchema } from "./teamLine.js";
+
+/** Every message of the line but the handshake's starts with this; no message of the games does. */
+export const SOCIAL_MESSAGE_PREFIX = "SOCIAL_";
+
+/** After these the page does not try again until it is loaded anew or somebody signs in. */
+export const FINAL_CLOSE_CODES = {
+  /** No account, or one that is banned. */
+  refused: 4004,
+  /** The line is switched off in the admin panel. */
+  switchedOff: 4008
+} as const;
+
+const waiting = z.number().int().nonnegative().catch(0);
+/** The server decides who is shown a notice, and the page never guesses. */
+const notice = z.boolean().catch(false);
+
+const unreadSchema = z.object({
+  /** Letters, and first letters of strangers that wait for a yes. */
+  letters: waiting,
+  requests: waiting,
+  /** Lines of the team's chat, and what waits for the leader; 0 for a member. */
+  team: waiting,
+  teamRequests: waiting,
+  /** Who asks to be friends. */
+  friends: waiting
+});
+
+const aboutRequest = { type: z.literal("SOCIAL_TEAM_REQUEST"), requestId: z.string(), notice };
+
+export const serverMessageSchema = z.discriminatedUnion("type", [
+  /** The first message after WELCOME. `online`: those of the circle who are online now; whoever is not named is not. */
+  z.object({
+    type: z.literal("SOCIAL_STATE"),
+    now: moment,
+    online: readable(personStateSchema),
+    unread: unreadSchema.catch({ letters: 0, requests: 0, team: 0, teamRequests: 0, friends: 0 })
+  }),
+  /** Who came, went, sat down or stood up; each as they are now, whole. */
+  z.object({ type: z.literal("SOCIAL_PRESENCE"), changes: readable(personStateSchema) }),
+  /** `player` asks to be friends, has said yes, or is no friend and asks no more. */
+  z.object({ type: z.literal("SOCIAL_FRIEND"), kind: z.enum(["asked", "accepted", "gone"]), player: personSchema }),
+  /** A friend calls to the room they wait in. The code opens a private one too: this is the invitation. */
+  z.object({ type: z.literal("SOCIAL_CALL"), player: personSchema, code: z.string().min(1) }),
+  /** A parcel waits; which, the page asks. */
+  z.object({ type: z.literal("SOCIAL_PARCEL") }),
+
+  z.object({ type: z.literal("SOCIAL_TEAM_LINE"), line: teamLineSchema, notice }),
+  /** What became of a request for coins: its card changes on every page of the team. */
+  z.discriminatedUnion("state", [
+    /** `granted`: may be less than was asked for. */
+    z.object({ ...aboutRequest, state: z.literal("approved"), granted: coins }),
+    /** `answer`: the leader's reason, if one was given. */
+    z.object({ ...aboutRequest, state: z.literal("declined"), answer: z.string().nullable().catch(null) }),
+    z.object({ ...aboutRequest, state: z.literal("cancelled") }),
+    z.object({ ...aboutRequest, state: z.literal("expired") })
+  ]),
+  /**
+   * What the page shows of the team is old. `self`: the reader's own place in it, let in, removed or made leader.
+   * `applicant`: who has just asked to join; the leader alone is told, and shown a notice.
+   */
+  z.object({
+    type: z.literal("SOCIAL_TEAM_CHANGED"),
+    what: z.enum(["members", "bank", "crystal", "applications", "self", "unknown"]).catch("unknown"),
+    applicant: personSchema.nullable().catch(null)
+  }),
+  /** Read on another device of the same account. */
+  z.object({ type: z.literal("SOCIAL_TEAM_READ"), seq: readUpTo }),
+
+  /** Both hear of a letter, the one who wrote it on every device. */
+  z.object({ type: z.literal("SOCIAL_LETTER"), letter: letterSchema, thread: threadRowSchema, notice }),
+  /** A talk was accepted, declined, blocked or read. */
+  z.object({ type: z.literal("SOCIAL_THREAD"), thread: threadRowSchema }),
+
+  /** Every part that is off now. */
+  z.object({ type: z.literal("SOCIAL_SWITCHES"), off: readable(z.string()) })
+]);
+
+export type ServerMessage = z.infer<typeof serverMessageSchema>;
+
+/** A message of the line as this page understands it; `null`: nothing it could use, to be passed over without a word. */
+export function readServerMessage(json: unknown): ServerMessage | null {
+  const read = serverMessageSchema.safeParse(json);
+  return read.success ? read.data : null;
+}
