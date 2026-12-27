@@ -15,7 +15,9 @@ test("Classic Domino's address shows the lobby and loads nothing of it", async (
   });
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("request", (request) => {
-    if (/classic/iu.test(request.url())) loaded.push(request.url());
+    // The library zod has a folder of that name, which has nothing to do with the game.
+    const file = request.url().replace("zod_v4_classic", "");
+    if (/classic/iu.test(file)) loaded.push(request.url());
   });
 
   await page.goto("/#classic=e2e");
