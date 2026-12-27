@@ -196,8 +196,9 @@ interface CornerGame {
  * with the buttons in the corner, the phone table with its own leave button on a
  * phone. `room`: the single-player room's background, or the multiplayer one's.
  * `decor`: what lies beside the table, if anything does. `game`: without it the
- * corner has the way out alone. `outside`: what is drawn over the page, not scaled
- * with the table (dialogs).
+ * corner has the way out alone. `corner`: a computer's corner of the table's own, in
+ * place of both. `outside`: what is drawn over the page, not scaled with the table
+ * (dialogs).
  */
 export function TableShell({
   viewport,
@@ -206,6 +207,7 @@ export function TableShell({
   room,
   decor,
   game,
+  corner,
   exitLabel,
   onExit,
   outside,
@@ -217,6 +219,7 @@ export function TableShell({
   readonly room: "sp" | "mp";
   readonly decor?: "waitingRoom" | "table";
   readonly game?: CornerGame;
+  readonly corner?: ReactNode;
   readonly exitLabel: string;
   readonly onExit: () => void;
   readonly outside?: ReactNode;
@@ -240,13 +243,14 @@ export function TableShell({
           <Stage width={viewport.width} height={viewport.height}>
             {children}
           </Stage>
-          {game === undefined ? (
-            <div className="safeControls">
-              <ExitButton label={exitLabel} onExit={onExit} />
-            </div>
-          ) : (
-            <Corner game={game} exitLabel={exitLabel} onExit={onExit} />
-          )}
+          {corner ??
+            (game === undefined ? (
+              <div className="safeControls">
+                <ExitButton label={exitLabel} onExit={onExit} />
+              </div>
+            ) : (
+              <Corner game={game} exitLabel={exitLabel} onExit={onExit} />
+            ))}
         </>
       )}
       {outside}

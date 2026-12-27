@@ -16,6 +16,7 @@ import { saveGame, savedGames, type SavedGame } from "../../lib/pyramid/saved";
 import { dayGame, type PyramidGame } from "../../lib/pyramid/useDayGame";
 import { deliveryKey, usePyramidDay, type PyramidResults } from "../../lib/pyramid/usePyramidDay";
 import { keyOf } from "../publicKey";
+import { quietAudio } from "./audio";
 
 vi.mock("../../lib/pyramid/api", () => ({ apiPyramidDay: vi.fn(), apiOpenPyramid: vi.fn(), apiFinishPyramid: vi.fn() }));
 
@@ -43,7 +44,7 @@ const onLeave = vi.fn();
 /** Where nobody asks what the server says. */
 const results = { deliveries: {}, send: vi.fn(async () => undefined) };
 function show(game: PyramidGame, locale: "en" | "lv" | "be" = "en") {
-  return render(<PyramidScreen game={game} serverNow={serverNow} results={results} onPractice={() => undefined} me={null} labels={getAppStrings(locale)} locale={locale} onLeave={onLeave} />);
+  return render(<PyramidScreen game={game} serverNow={serverNow} results={results} onPractice={() => undefined} me={null} audio={quietAudio} labels={getAppStrings(locale)} locale={locale} onLeave={onLeave} />);
 }
 const play = (day: OpenedPyramid, account: PublicKey | null = MARTA) => show(dayGame(day, account));
 
@@ -330,7 +331,7 @@ describe("a cleared pyramid on its way to the server", () => {
   function Page({ day }: { readonly day: OpenedPyramid }) {
     const [game] = useState(() => dayGame(day, MARTA));
     const { results } = usePyramidDay(signedIn, false, false);
-    return <PyramidScreen game={game} serverNow={serverNow} results={results} onPractice={() => undefined} me={null} labels={getAppStrings("en")} locale="en" onLeave={onLeave} />;
+    return <PyramidScreen game={game} serverNow={serverNow} results={results} onPractice={() => undefined} me={null} audio={quietAudio} labels={getAppStrings("en")} locale="en" onLeave={onLeave} />;
   }
   const end = () => screen.queryByRole("dialog")?.textContent ?? null;
   const sent = () => vi.mocked(apiFinishPyramid).mock.calls;
@@ -475,7 +476,7 @@ describe("a cleared pyramid on its way to the server", () => {
     function LoggedOut() {
       const [game] = useState(() => dayGame(opened(), MARTA));
       const { results: now } = usePyramidDay({ ...signedIn, status: "anonymous", user: null }, false, false);
-      return <PyramidScreen game={game} serverNow={serverNow} results={now} onPractice={() => undefined} me={null} labels={getAppStrings("en")} locale="en" onLeave={onLeave} />;
+      return <PyramidScreen game={game} serverNow={serverNow} results={now} onPractice={() => undefined} me={null} audio={quietAudio} labels={getAppStrings("en")} locale="en" onLeave={onLeave} />;
     }
     saveGame(MARTA, almostCleared());
     render(<LoggedOut />);
@@ -524,7 +525,7 @@ describe("the end without a server", () => {
 
   it("does not take a game away that is still played, when an earlier one of the day is refused", () => {
     const game = dayGame(opened(), MARTA);
-    const table = (deliveries: PyramidResults["deliveries"]) => <PyramidScreen game={game} serverNow={serverNow} results={{ ...results, deliveries }} onPractice={() => undefined} me={null} labels={getAppStrings("en")} locale="en" onLeave={onLeave} />;
+    const table = (deliveries: PyramidResults["deliveries"]) => <PyramidScreen game={game} serverNow={serverNow} results={{ ...results, deliveries }} onPractice={() => undefined} me={null} audio={quietAudio} labels={getAppStrings("en")} locale="en" onLeave={onLeave} />;
     const { rerender } = render(table({}));
     press("0-0, 0 points");
     rerender(table({ [deliveryKey(MARTA, TODAY)]: { kind: "wrong" } }));

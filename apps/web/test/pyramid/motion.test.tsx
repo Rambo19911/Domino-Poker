@@ -9,6 +9,7 @@ import { getAppStrings } from "../../lib/i18n";
 import { newTable, step, type Action, type TableState } from "../../lib/pyramid/table";
 import { computerPlaces } from "../../lib/pyramid/tableLayout";
 import { pyramidTexts } from "../../lib/pyramid/texts";
+import { quietAudio } from "./audio";
 
 /* The bottom row of this day, positions 21 to 27: 0-0, 4-4, 2-5, 1-3, 0-2, 1-5, 0-5. */
 const { deal } = dayDeal("day-a");
@@ -58,6 +59,7 @@ function Table({ initial }: { readonly initial: TableState }) {
       clock={{ ms: 0 }}
       panel={{ kind: "day", about: "24 December", rows: [], own: null }}
       me={null}
+      audio={quietAudio}
       t={pyramidTexts("en")}
       labels={getAppStrings("en")}
       onHelp={() => undefined}

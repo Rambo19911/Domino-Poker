@@ -12,11 +12,12 @@ import { step, view, type Action, type TableState } from "../../lib/pyramid/tabl
 import { computerPlaces, phonePlaces, type PhonePlaces, type PyramidPlaces } from "../../lib/pyramid/tableLayout";
 import type { PyramidTexts } from "../../lib/pyramid/texts";
 import { useTableSounds } from "../../lib/pyramid/useTableSounds";
+import type { AudioSettings } from "../../lib/useAudioSettings";
 import { box, Profile, type Person } from "../classic/ClassicSeats";
 import { TableShell } from "../classic/ClassicTable";
 import { useTableViewport } from "../classic/useTableViewport";
 import { HelpIcon } from "../RulesDialog";
-import { IconButton } from "../ui/IconButton";
+import { TableControls } from "../ui/TableControls";
 import { Presence } from "../usePresence";
 import type { PyramidEndProps } from "./PyramidEnd";
 import { Figures, PYRAMID_NAME, PyramidPanel, titleOf, type GameClock, type PanelContent } from "./PyramidPanel";
@@ -33,7 +34,8 @@ export interface PyramidTableProps {
   readonly me: Person | null;
   readonly t: PyramidTexts;
   readonly labels: AppStrings;
-  /** The way to the rules. Without it the button can not be pressed. */
+  readonly audio: AudioSettings;
+  /** The way to the rules. Without it their button does nothing. */
   readonly onHelp?: (() => void) | undefined;
   /** A window over the table, drawn in the table's own colours. */
   readonly over?: ReactNode;
@@ -43,7 +45,7 @@ export interface PyramidTableProps {
 }
 
 /** The pyramid's table: it draws the game it is given and sends back what the player does. */
-export function PyramidTable({ state, act, par, clock, panel, me, t, labels, onHelp, over, onLeave, end = null }: PyramidTableProps) {
+export function PyramidTable({ state, act, par, clock, panel, me, t, labels, audio, onHelp, over, onLeave, end = null }: PyramidTableProps) {
   const viewport = useTableViewport();
   const isPractice = panel.kind === "practice";
   const places = useMemo(
@@ -96,16 +98,8 @@ export function PyramidTable({ state, act, par, clock, panel, me, t, labels, onH
       room="sp"
       exitLabel={labels.exit}
       onExit={onLeave}
-      outside={
-        <>
-          <div className="safeControls">
-            <IconButton className="gameHelpButton pyrHelp" label={t("howToPlay")} disabled={help === undefined} onClick={help}>
-              <HelpIcon />
-            </IconButton>
-          </div>
-          {windows}
-        </>
-      }
+      corner={<TableControls audio={audio} labels={labels} onRules={() => help?.()} onExit={onLeave} />}
+      outside={windows}
     >
       {middle}
       {me === null ? null : <Profile look={{ person: me, auto: false, isBot: false }} place={places.me} phone={false} active={false} chip={null} count={null} />}
@@ -117,12 +111,12 @@ export function PyramidTable({ state, act, par, clock, panel, me, t, labels, onH
 /** U, or the key in its place where the letters typed are not Latin ones. */
 const isUndoKey = ({ key, code }: KeyboardEvent): boolean => key.toLowerCase() === "u" || (code === "KeyU" && !/^\p{Script=Latin}/u.test(key));
 
-/** Escape lets go of the picked tile and U takes a move back, unless a window is open over the table. */
+/** Escape lets go of the picked tile and U takes a move back, unless a window or the sound's panel is open over the table. */
 function useTableKeys(state: TableState, act: (action: Action) => void): void {
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       // The browser's own keys, and one press that is held.
-      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || document.querySelector('[aria-modal="true"]') !== null) {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || document.querySelector('[aria-modal="true"], .soundPanel') !== null) {
         return;
       }
       if (event.key === "Escape" && state.picked !== null) {

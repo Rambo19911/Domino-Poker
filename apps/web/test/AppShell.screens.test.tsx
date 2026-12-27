@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { PyramidResults } from "../lib/pyramid/usePyramidDay";
+import type { AudioSettings } from "../lib/useAudioSettings";
 
 /**
  * Pins what the app shell does between its screens: which screen the same
@@ -157,8 +158,10 @@ vi.mock("../components/pyramid/PyramidScreen", () => {
   const PyramidScreen = (props: Props) => {
     const game = props.game as { kind: string; level?: string; player?: string | null };
     const me = props.me as { name: string } | null;
+    const audio = props.audio as AudioSettings;
     return (
-      <div data-testid="screen" data-screen="pyramid" data-game={game.kind} data-level={String(game.level)} data-whose={String(game.player)} data-player={String(me?.name)}>
+      <div data-testid="screen" data-screen="pyramid" data-game={game.kind} data-level={String(game.level)} data-whose={String(game.player)} data-player={String(me?.name)} data-muted={audio.isMuted}>
+        <button type="button" onClick={audio.toggleMute}>mute pyramid</button>
         <button type="button" onClick={() => call(props, "onLeave")}>leave pyramid</button>
         <button type="button" onClick={() => call(props, "onPractice")}>practice next</button>
         <button type="button" onClick={() => void (props.results as PyramidResults).send(game.player as PublicKey, { day: "20261224", moves: ["t0"], undos: 0 })}>clear pyramid</button>
@@ -656,6 +659,16 @@ describe("the Daily Pyramid", () => {
     expect(shown().dataset).toMatchObject({ screen: "lobby", pyramid: "open" });
     expect(back).toHaveBeenCalledTimes(1);
     back.mockRestore();
+  });
+
+  it("turns the game's sound off and on at its table", async () => {
+    await inLayer(GUEST);
+    await press("practice hard");
+    expect(shown().dataset.muted).toBe("false");
+    await press("mute pyramid");
+    expect(shown().dataset.muted).toBe("true");
+    await press("mute pyramid");
+    expect(shown().dataset.muted).toBe("false");
   });
 
   it("is played by a guest, whom nobody seats", async () => {

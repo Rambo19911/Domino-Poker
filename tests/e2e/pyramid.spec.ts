@@ -56,6 +56,8 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const end = (page: Page) => page.getByRole("dialog", { name: "Cleared!" });
 const sum = (page: Page) => page.locator(".pyrSum");
 const leave = (page: Page) => page.locator(".exitButton, .classicLeave[aria-label=Exit]");
+/** A computer's corner names them as every table does. */
+const rulesButton = (page: Page, size: Size) => button(page, isPhone(size) ? "How to play" : "Game rules");
 /** The best of the day as it is read: place, name, parks. */
 const list = (page: Page) => page.locator(".pyrList li").evaluateAll((rows) => rows.map((row) => [row.children[0]!, row.querySelector(".lbName")!, row.children[3]!].map((part) => part.textContent!.trim())));
 
@@ -106,7 +108,7 @@ for (const size of [COMPUTER, PHONE]) {
     expect(await dealOn(page), "the same pyramid, whole again").toEqual(deal);
 
     // The rules open and close over the game, and nothing of it is lost.
-    await press(button(page, "How to play"));
+    await press(rulesButton(page, size));
     const rules = page.getByRole("dialog", { name: "How to play the Daily Pyramid" });
     await expect(rules).toContainText("The 6-6 and the 0-0 go alone.");
     await press(rules.getByRole("button", { name: "Close" }));
@@ -116,7 +118,10 @@ for (const size of [COMPUTER, PHONE]) {
     await expect(end(page)).toContainText("The minimum: nobody can use fewer parks.");
     await expect(end(page)).toContainText("2 undos");
     await expect(end(page)).not.toContainText(/\+|number|Log in/);
-    await expect(button(page, "How to play")).toBeDisabled();
+    // Nor do the rules open under it.
+    if (isPhone(size)) await expect(rulesButton(page, size)).toBeDisabled();
+    else await rulesButton(page, size).dispatchEvent("click");
+    await expect(rules).toHaveCount(0);
     await press(end(page).getByRole("button", { name: "New pyramid" }));
     await expect(end(page)).toHaveCount(0);
     expect(await dealOn(page), "another pyramid").not.toEqual(deal);

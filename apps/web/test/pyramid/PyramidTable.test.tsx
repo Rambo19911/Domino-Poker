@@ -12,7 +12,9 @@ import { soundEffects } from "../../lib/audio/soundEffects";
 import { getAppStrings } from "../../lib/i18n";
 import { newTable, step, type TableState } from "../../lib/pyramid/table";
 import { pyramidTexts } from "../../lib/pyramid/texts";
+import { useAudioSettings } from "../../lib/useAudioSettings";
 import { keyOf } from "../publicKey";
+import { quietAudio } from "./audio";
 
 /*
  * The bottom row of this day, from the left (positions 21 to 27): 0-0, 4-4, 2-5, 1-3, 0-2, 1-5, 0-5.
@@ -28,7 +30,7 @@ const practice: PanelContent = { kind: "practice", level: "normal", onNew: () =>
 const MARTA = { name: "Marta", avatarUrl: "/avatars/marta.webp", title: "Mushroom", loadout: { material: "mat.walnut" } };
 
 const noop = () => undefined;
-const given: Omit<PyramidTableProps, "state"> = { act: noop, par, clock: { ms: 0 }, panel: practice, me: MARTA, t: pyramidTexts("en"), labels: getAppStrings("en"), onHelp: noop, onLeave: noop };
+const given: Omit<PyramidTableProps, "state"> = { act: noop, par, clock: { ms: 0 }, panel: practice, me: MARTA, t: pyramidTexts("en"), labels: getAppStrings("en"), audio: quietAudio, onHelp: noop, onLeave: noop };
 
 function Table({ initial = start, ...rest }: { readonly initial?: TableState } & Partial<PyramidTableProps>) {
   const [state, dispatch] = useReducer(step, initial);
@@ -157,8 +159,10 @@ describe("the end of the moves", () => {
   });
 
   it("does not open the rules any more when all is cleared, because the end's window comes on its own", () => {
-    render(<Table initial={{ ...start, moves: TO_THE_END }} />);
-    expect(button("How to play").disabled).toBe(true);
+    const onHelp = vi.fn();
+    render(<Table initial={{ ...start, moves: TO_THE_END }} onHelp={onHelp} />);
+    press("Game rules");
+    expect(onHelp).not.toHaveBeenCalled();
   });
 });
 
@@ -205,6 +209,16 @@ describe("the keyboard", () => {
     key("u");
     expect(marked("picked")).toEqual(["4-4"]);
     expect(tiles()).toHaveLength(27);
+  });
+
+  it("is the sound's panel's while that is open", () => {
+    render(<Table />);
+    press("4-4, 8 points", "Sound settings");
+    key("Escape");
+    expect(document.querySelector(".soundPanel")).toBeNull();
+    expect(marked("picked")).toEqual(["4-4"]);
+    key("Escape");
+    expect(marked("picked")).toEqual([]);
   });
 
   it("reaches free and parked tiles, no covered one, and an empty pocket only while a tile can go into it", () => {
@@ -321,12 +335,31 @@ describe("the side panel", () => {
   });
 });
 
-it("has the ways to the rules and out of the table in its corner", () => {
-  const onHelp = vi.fn();
-  const onLeave = vi.fn();
-  render(<Table onHelp={onHelp} onLeave={onLeave} />);
-  press("How to play", "Exit");
-  expect([onHelp.mock.calls.length, onLeave.mock.calls.length]).toEqual([1, 1]);
+describe("the corner on a computer", () => {
+  it("has the sound, the rules and the way out, as every table", () => {
+    const onHelp = vi.fn();
+    const onLeave = vi.fn();
+    render(<Table onHelp={onHelp} onLeave={onLeave} />);
+    expect([...document.querySelectorAll(".safeControls button")].map((one) => one.getAttribute("aria-label"))).toEqual(["Sound settings", "Game rules", "Exit"]);
+    press("Game rules");
+    expect([onHelp.mock.calls.length, onLeave.mock.calls.length]).toEqual([1, 0]);
+    press("Exit");
+    expect([onHelp.mock.calls.length, onLeave.mock.calls.length]).toEqual([1, 1]);
+  });
+
+  it("turns the table's sounds off, and on again", () => {
+    const configure = vi.spyOn(soundEffects, "configure");
+    const Sounding = () => <Table audio={useAudioSettings()} />;
+    render(<Sounding />);
+    press("Sound settings");
+    const all = screen.getByRole("checkbox", { name: "All Sounds" });
+    fireEvent.click(all);
+    expect(configure).toHaveBeenLastCalledWith(expect.objectContaining({ muted: true }));
+    expect(button("All sounds muted")).toBeTruthy();
+    fireEvent.click(all);
+    expect(configure).toHaveBeenLastCalledWith(expect.objectContaining({ muted: false }));
+    configure.mockRestore();
+  });
 });
 
 describe("on an upright phone", () => {

@@ -515,7 +515,7 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await page.locator(".pyrPlay:enabled").click();
     await dealOn(page);
     const rules = page.locator(".rulesDialog");
-    await open(page.locator(look.phone ? ".pyrTitle + .classicLeave" : ".pyrHelp"), rules);
+    await open(page.locator(look.phone ? ".pyrTitle + .classicLeave" : ".gameHelpButton"), rules);
     await look("pyramid-rules", rules);
     await escape(page, rules);
     await play(page, deal, bestLine(deal, 2));

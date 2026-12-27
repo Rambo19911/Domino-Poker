@@ -198,18 +198,6 @@ button.pyrTile {
   box-shadow: 0 0 22px rgb(var(--primary-rgb) / 0.5);
 }
 
-/* Beside the way out, where the other tables have it third from the corner. */
-.pyrHelp {
-  right: calc(var(--corner-inset) + 48px + var(--corner-gap));
-}
-
-/* A phone held sideways: the rules are read in the layer or upright. */
-@media (max-height: 480px) {
-  .pyrHelp {
-    display: none;
-  }
-}
-
 .pyrEmblem {
   position: absolute;
   opacity: 0.25;

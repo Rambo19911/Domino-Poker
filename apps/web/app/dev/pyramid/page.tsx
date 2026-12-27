@@ -12,6 +12,7 @@ import { tableFrom } from "../../../lib/pyramid/saved";
 import { step, view, type Action, type TableState } from "../../../lib/pyramid/table";
 import { pyramidTexts } from "../../../lib/pyramid/texts";
 import { isThemeId } from "../../../lib/theme";
+import { useAudioSettings } from "../../../lib/useAudioSettings";
 
 // Practice at the Daily Pyramid's table, and any moment of it: `?seed=day-a`, `?pockets=1` (to 3), `?moves=t21,m22+24,p23`.
 // `?list=1` has the best of a day in the panel in place of the levels, `?material=mat.walnut` tiles of a bought material,
@@ -61,6 +62,7 @@ function firstGame({ seed, pockets, moves = "" }: Asked): Game {
 
 function Practice({ asked }: { readonly asked: Asked }) {
   const [game, setGame] = useState<Game | null>(null);
+  const audio = useAudioSettings();
   // A deal without a seed is another one each time, and the table is laid out by the window: both wait for the browser.
   useEffect(() => setGame(firstGame(asked)), [asked]);
   if (game === null) return null;
@@ -77,6 +79,7 @@ function Practice({ asked }: { readonly asked: Asked }) {
         me={guest === undefined ? { name: "Marta", avatarUrl: avatarFilePath("avatar-01"), title: "Mushroom", loadout: { material } } : null}
         t={pyramidTexts(locale)}
         labels={getAppStrings(locale)}
+        audio={audio}
         onHelp={noop}
         onLeave={noop}
       />

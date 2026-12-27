@@ -12,6 +12,7 @@ import type { ClassicRuleBlock } from "../../lib/classic/rulesDoc";
 import { getAppStrings, locales, type Locale } from "../../lib/i18n";
 import { PYRAMID_NUMBERS, pyramidRules, type PyramidRuleNumbers } from "../../lib/pyramid/rulesDoc";
 import { pyramidMessagesOf, pyramidTexts } from "../../lib/pyramid/texts";
+import { quietAudio } from "./audio";
 
 /** The Daily Pyramid's rules as a player reads them, and the window they are read in. */
 
@@ -103,6 +104,7 @@ describe("the window with the rules", () => {
         results: { deliveries: {}, send: nothing },
         onPractice: onAway,
         me: null,
+        audio: quietAudio,
         labels: getAppStrings(locale),
         onLeave: onAway
       })
@@ -116,11 +118,12 @@ describe("the window with the rules", () => {
   it.each(["the layer", "the table"] as const)("opens from %s in the player's language, whole, and closes alone by its button and by Escape, each with a click", async (place) => {
     const play = vi.spyOn(soundEffects, "play");
     const t = pyramidTexts("lv");
+    const opener = place === "the table" ? getAppStrings("lv").rules : t("howToPlay");
     render(openers[place]("lv"));
     expect(screen.queryByRole("dialog")).toBeNull();
     const closings = [() => fireEvent.click(screen.getByRole("button", { name: getAppStrings("lv").close })), () => fireEvent.keyDown(document.body, { key: "Escape" })];
     for (const close of closings) {
-      fireEvent.click(screen.getByRole("button", { name: t("howToPlay") }));
+      fireEvent.click(screen.getByRole("button", { name: opener }));
       const dialog = screen.getByRole("dialog", { name: t("rulesTitle") });
       expect([...dialog.querySelectorAll("h3, p, li")].map((element) => element.textContent)).toEqual(linesOf("lv"));
       close();

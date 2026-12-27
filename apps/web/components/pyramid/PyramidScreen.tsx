@@ -17,7 +17,7 @@ import { PyramidEnd, type PyramidEndProps } from "./PyramidEnd";
 import { usePyramidRules } from "./PyramidRulesDialog";
 import { PyramidTable, type PyramidTableProps } from "./PyramidTable";
 
-type Given = Pick<PyramidTableProps, "me" | "t" | "labels" | "onHelp" | "over" | "onLeave"> & { readonly locale: Locale };
+type Given = Pick<PyramidTableProps, "me" | "t" | "labels" | "audio" | "onHelp" | "over" | "onLeave"> & { readonly locale: Locale };
 
 interface DayGiven {
   readonly serverNow: () => number;

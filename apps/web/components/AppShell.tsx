@@ -429,6 +429,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       results={app.pyramidDay.results}
       onPractice={app.onPracticeNext}
       me={app.auth.status === "authenticated" ? seatedAs(app) : null}
+      audio={app.audio}
       labels={app.shellLocale.labels}
       locale={app.shellLocale.locale}
       onLeave={app.onExitPyramid}

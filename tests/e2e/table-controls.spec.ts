@@ -113,7 +113,7 @@ const TABLES: Readonly<Record<string, Table>> = {
   "All Fives against bots": { ...FIVES, open: againstBots("/#fives") },
   "a room of All Fives": { ...FIVES, corner: ["Sound settings", "Game rules", "Close room"], signs: ["chat", "reactions"], open: fivesRoom(0) },
   "a room of All Fives for who watches": { ...FIVES, corner: ["Sound settings", "Game rules", "Back to rooms"], signs: ["chat"], open: fivesRoom(null) },
-  "the Daily Pyramid": { corner: ["How to play", "Exit"], rules: "How to play the Daily Pyramid", phone: ["How to play", "Exit"], sideways: 1, open: openPyramid }
+  "the Daily Pyramid": { corner: ["Sound settings", "Game rules", "Exit"], rules: "How to play the Daily Pyramid", phone: ["How to play", "Exit"], sideways: 1, open: openPyramid }
 };
 
 const buttons = (page: Page): Locator => page.locator(".safeControls .uiIconButton:visible");
@@ -165,27 +165,25 @@ for (const [name, { open, corner, rules, phone = corner.slice(-1), signs = [], s
 
     await page.setViewportSize(LAPTOP);
     const sound = page.getByRole("button", { name: "Sound settings" });
-    if (corner.includes("Sound settings")) {
-      await sound.click();
-      const { x, y, width, height } = (await panel(page).boundingBox())!;
-      expect([x >= 0, y >= 0, x + width <= LAPTOP.width, y + height <= LAPTOP.height]).toEqual([true, true, true, true]);
-      await picture(page, `${shot}-sound`);
-      // Used, it stays; Escape closes it, and only it.
-      await panel(page).getByText("Background music").click();
-      await expect(panel(page)).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(panel(page)).toHaveCount(0);
-      await expect(buttons(page)).toHaveCount(corner.length);
-      // A press beside it, where there is nothing.
-      await sound.click();
-      await expect(panel(page)).toBeVisible();
-      await page.mouse.click(6, LAPTOP.height - 6);
-      await expect(panel(page)).toHaveCount(0);
-      // A press on the next button closes it and does what that button does.
-      await sound.click();
-    }
+    await sound.click();
+    const { x, y, width, height } = (await panel(page).boundingBox())!;
+    expect([x >= 0, y >= 0, x + width <= LAPTOP.width, y + height <= LAPTOP.height]).toEqual([true, true, true, true]);
+    await picture(page, `${shot}-sound`);
+    // Used, it stays; Escape closes it, and only it.
+    await panel(page).getByText("Background music").click();
+    await expect(panel(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel(page)).toHaveCount(0);
+    await expect(buttons(page)).toHaveCount(corner.length);
+    // A press beside it, where there is nothing.
+    await sound.click();
+    await expect(panel(page)).toBeVisible();
+    await page.mouse.click(6, LAPTOP.height - 6);
+    await expect(panel(page)).toHaveCount(0);
+    // A press on the next button closes it and does what that button does.
+    await sound.click();
     const dialog = page.getByRole("dialog", { name: rules, exact: true });
-    await page.getByRole("button", { name: corner.at(-2)!, exact: true }).click();
+    await page.getByRole("button", { name: "Game rules", exact: true }).click();
     await expect(dialog).toBeVisible();
     await expect(panel(page)).toHaveCount(0);
     await picture(page, `${shot}-rules`);
