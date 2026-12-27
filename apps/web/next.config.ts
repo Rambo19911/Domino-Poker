@@ -33,10 +33,7 @@ const nextConfig: NextConfig = {
     // noklusējums `false`). Bez tā Turbopack komponentu gan paņem, bet Webpack ceļš to
     // ignorē — un mums tas ir obligāts: ar diviem root layout (`(game)` / `(public)`)
     // saknē nav `layout.tsx`, tāpēc 404 čaulai pašai jānes `<html>` un `<body>`.
-    globalNotFound: true,
-    // On GitHub every run begins with nothing, so nobody reads this store, and it grows by hundreds of megabytes.
-    // While it was written there, an address asked for the first time was not answered for minutes.
-    turbopackFileSystemCacheForDev: process.env.CI === undefined
+    globalNotFound: true
   },
   turbopack: {
     root: join(configDir, "../..")
