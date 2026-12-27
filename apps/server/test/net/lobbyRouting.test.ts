@@ -44,7 +44,7 @@ function buildHarness() {
     clock: () => 1000,
     displayIds,
     createRoomId: () => `room-${(roomSeq += 1)}`,
-    createRoomCode: () => `CODE${(codeSeq += 1)}`
+    createRoomCode: () => `TABLE22${(codeSeq += 1) + 1}`
   });
   const chat = new LobbyChat({ clock: () => 1000 });
   const gateway = new WebSocketGateway({
@@ -171,7 +171,7 @@ describe("Lobby message routing (6.5)", () => {
     send(gateway, host, { type: "CREATE_ROOM", visibility: "private" });
     const guest = connect(gateway, "c2", "guest");
 
-    send(gateway, guest, { type: "JOIN_ROOM", code: "CODE1", seatIndex: 1 });
+    send(gateway, guest, { type: "JOIN_ROOM", code: "TABLE222", seatIndex: 1 });
 
     expect(guest.lastTyped("ROOM_JOINED")?.room.seatsFilled).toBe(2);
     expect(host.lastTyped("ROOM_JOINED")?.room.seatsFilled).toBe(2);

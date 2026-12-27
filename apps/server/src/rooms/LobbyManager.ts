@@ -4,7 +4,10 @@ import {
   maxRoomNumberOfRounds,
   MAX_ENTRY_FEE,
   MIN_ENTRY_FEE,
-  minRoomNumberOfRounds
+  minRoomNumberOfRounds,
+  ROOM_CODE_ALPHABET,
+  ROOM_CODE_LENGTH,
+  roomCodeSchema
 } from "@domino-poker/shared";
 import type {
   RoomSeatView,
@@ -159,11 +162,11 @@ export class LobbyManager {
     return room;
   }
 
-  /** Atrod istabu pēc koda (reģistrnejutīgi); `undefined`, ja nav vai iznīcināta. */
-  findRoomByCode(code: string): Room | undefined {
-    const normalized = code.trim().toUpperCase();
+  /** The room of a code as a person typed it; `undefined` when there is none, or it is over, or this is no code. */
+  findRoomByCode(typed: string): Room | undefined {
+    const { data: code } = roomCodeSchema.safeParse(typed.trim().toUpperCase());
     for (const room of this.rooms.values()) {
-      if (room.code === normalized && isListable(room.status)) {
+      if (room.code === code && isListable(room.status)) {
         return room;
       }
     }
@@ -187,11 +190,11 @@ export class LobbyManager {
   }
 
   /**
-   * Pievieno cilvēku spēlētāju izvēlētā vai pirmajā brīvajā sēdeklī (tikai WAITING
-   * istabā). Maksas istabā (`room.entryFee > 0`) padod `entry` (ieņemšanas dati);
-   * sēdvieta to glabā un pods palielinās par vienu dalības maksu. Orķestrācijas
-   * slānis vispirms atomiski debitē, tad izsauc šo (debet-tad-commit-seat); ja šis
-   * met (piem. ROOM_FULL race uz pēdējo sēdvietu pēc debeta), orķestrācija refundē.
+   * Seats a person in a room that waits: in the seat they name, or in the one `seatFor` finds.
+   * If a bot sat there, it is gone with its name, and nobody is told but by the next picture of the room.
+   * In a room with an entry fee `entry` is what the person has paid already: the seat keeps it and the pot
+   * grows by one fee. If this throws (the seat went to somebody else meanwhile, or the game began), whoever
+   * took the fee gives it back.
    */
   assignSeat(roomId: string, playerId: string, requestedSeatIndex?: number, entry?: SeatEntry): Room {
     const room = this.getRoom(roomId);
@@ -201,21 +204,14 @@ export class LobbyManager {
     if (room.seats.some((seat) => seat.playerId === id)) {
       throw new LobbyError("ALREADY_IN_ROOM", `Player ${id} is already in room ${roomId}.`);
     }
-    const emptyIndex = requestedSeatIndex ?? room.seats.findIndex((seat) => seat.kind === "empty");
-    if (emptyIndex === -1) {
-      throw new LobbyError("ROOM_FULL", `Room ${roomId} has no empty seats.`);
-    }
-    if (!Number.isInteger(emptyIndex) || emptyIndex < 0 || emptyIndex >= SEAT_COUNT) {
-      throw new LobbyError("FORBIDDEN", `Seat index ${String(requestedSeatIndex)} is invalid.`);
-    }
-    if (room.seats[emptyIndex]?.kind !== "empty") {
-      throw new LobbyError("ROOM_FULL", `Seat ${emptyIndex} in room ${roomId} is not empty.`);
-    }
+    const { index, playerId: bot } = seatFor(room, requestedSeatIndex);
 
     const seatEntry = room.entryFee > 0 ? entry : undefined;
+    const person = this.makeSeat(index, id, "human", seatEntry);
+    if (bot !== undefined) this.displayIds.release(bot);
     return this.replaceRoom({
       ...room,
-      seats: this.withSeat(room.seats, emptyIndex, this.makeSeat(emptyIndex, id, "human", seatEntry)),
+      seats: this.withSeat(room.seats, index, person),
       // Maksas istabā katra cilvēka ieņemšana palielina podu par vienu dalības maksu.
       pot: seatEntry !== undefined ? room.pot + room.entryFee : room.pot
     });
@@ -483,6 +479,19 @@ function botId(room: Room, { index }: Seat): string {
   return `${BOT_ID_PREFIX}${room.id}:${index}`;
 }
 
+/** The seat a person gets: the one they name, or else the first empty one, or else the first bot's. Never a person's. */
+function seatFor(room: Room, named: number | undefined): Seat {
+  const first = (kind: SeatKind): Seat | undefined => room.seats.find((seat) => seat.kind === kind);
+  const seat = named === undefined ? (first("empty") ?? first("bot")) : room.seats[named];
+  if (named !== undefined && seat === undefined) {
+    throw new LobbyError("FORBIDDEN", `Seat index ${named} is invalid.`);
+  }
+  if (seat === undefined || seat.kind === "human") {
+    throw new LobbyError("ROOM_FULL", `The seat in room ${room.id} is taken.`);
+  }
+  return seat;
+}
+
 function isListable(status: RoomStatus): boolean {
   return status === "WAITING" || status === "IN_GAME";
 }
@@ -531,15 +540,9 @@ function defaultRoomId(): string {
 }
 
 /**
- * Istabas koda alfabēts: 32 simboli bez viegli sajaucamiem (I/1, O/0). 32 dala 256 bez
- * atlikuma, tāpēc `baits & 31` ir vienmērīgs.
- */
-const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const ROOM_CODE_LENGTH = 8;
-
-/**
  * Privātas istabas kods ir vienīgais, kas to sargā, tāpēc tam jābūt neuzminamam:
- * 8 simboli × 5 biti = 40 biti no CSPRNG (agrāk 6 hex zīmes = 24 biti).
+ * 8 simboli × 5 biti = 40 biti no CSPRNG (agrāk 6 hex zīmes = 24 biti). Alfabētā ir
+ * 32 simboli, un 32 dala 256 bez atlikuma, tāpēc `baits & 31` ir vienmērīgs.
  */
 function defaultRoomCode(): string {
   const bytes = globalThis.crypto.getRandomValues(new Uint8Array(ROOM_CODE_LENGTH));

@@ -1,6 +1,8 @@
+import { MIN_ENTRY_FEE } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { LobbyManager, SEAT_COUNT } from "../../src/rooms/LobbyManager.js";
+import { DisplayIdRegistry } from "../../src/identity/DisplayIdRegistry.js";
+import { LobbyManager, SEAT_COUNT, type Room } from "../../src/rooms/LobbyManager.js";
 import { LobbyError } from "../../src/rooms/lobbyErrors.js";
 import { ManualTimerController } from "../../src/timers/ManualTimerController.js";
 
@@ -134,6 +136,77 @@ describe("LobbyManager seating", () => {
   it("rejects joining an unknown room", () => {
     const { lobby } = createLobby();
     expectLobbyError(() => lobby.assignSeat("nope", "h1"), "ROOM_NOT_FOUND");
+  });
+});
+
+describe("LobbyManager a bot's seat", () => {
+  /** A room that waits: the host and three bots. */
+  function fullOfBots() {
+    const { lobby } = createLobby();
+    const room = lobby.createRoom({ hostPlayerId: "h1" });
+    lobby.fillSeatsWithBots(room.id, "h1");
+    return { lobby, roomId: room.id };
+  }
+  const kinds = (room: Room) => room.seats.map((seat) => seat.kind);
+
+  it("goes to the person who asks for it while the room waits, and the start is as before", () => {
+    const { lobby, roomId } = fullOfBots();
+
+    const joined = lobby.assignSeat(roomId, "friend", 2);
+
+    expect(kinds(joined)).toEqual(["human", "bot", "human", "bot"]);
+    expect(joined.seats[2]?.playerId).toBe("friend");
+    expect(lobby.startGame(roomId, "h1").status).toBe("STARTING");
+  });
+
+  it("is the bot's for good once the game has begun", () => {
+    const { lobby, roomId } = fullOfBots();
+    const before = lobby.startGame(roomId, "h1").seats;
+
+    expectLobbyError(() => lobby.assignSeat(roomId, "friend", 2), "GAME_ALREADY_STARTED");
+    lobby.markInGame(roomId);
+    expectLobbyError(() => lobby.assignSeat(roomId, "friend", 2), "GAME_ALREADY_STARTED");
+
+    expect(lobby.getRoom(roomId).seats).toEqual(before);
+  });
+
+  it("comes after every empty one for a person who names no seat", () => {
+    const { lobby, roomId } = fullOfBots();
+    lobby.assignSeat(roomId, "came-and-went", 3);
+    lobby.leaveRoom(roomId, "came-and-went");
+
+    expect(kinds(lobby.assignSeat(roomId, "second"))).toEqual(["human", "bot", "bot", "human"]);
+    expect(kinds(lobby.assignSeat(roomId, "third"))).toEqual(["human", "human", "bot", "human"]);
+    lobby.assignSeat(roomId, "fourth");
+    expectLobbyError(() => lobby.assignSeat(roomId, "fifth"), "ROOM_FULL");
+  });
+
+  it("is empty when that person leaves, until the host fills it again", () => {
+    const { lobby, roomId } = fullOfBots();
+    lobby.assignSeat(roomId, "friend", 2);
+
+    expect(kinds(lobby.leaveRoom(roomId, "friend"))).toEqual(["human", "bot", "empty", "bot"]);
+    expectLobbyError(() => lobby.startGame(roomId, "h1"), "NOT_ENOUGH_PLAYERS");
+    lobby.fillSeatsWithBots(roomId, "h1");
+    expect(lobby.startGame(roomId, "h1").status).toBe("STARTING");
+  });
+
+  it("gives the bot's name back, and the person keeps their own", () => {
+    const displayIds = new DisplayIdRegistry();
+    const lobby = new LobbyManager({ clock: () => 0, displayIds });
+    const own = displayIds.assign("friend");
+    const { id } = lobby.createRoom({ hostPlayerId: "h1" });
+    lobby.fillSeatsWithBots(id, "h1");
+
+    expect(lobby.assignSeat(id, "friend", 2).seats[2]?.displayId).toBe(own);
+    lobby.destroyRoom(id);
+
+    expect(displayIds.size()).toBe(0);
+  });
+
+  it.each([-1, SEAT_COUNT, 1.5])("is not found at number %s", (index) => {
+    const { lobby, roomId } = fullOfBots();
+    expectLobbyError(() => lobby.assignSeat(roomId, "friend", index), "FORBIDDEN");
   });
 });
 
@@ -310,6 +383,17 @@ describe("LobbyManager paid rooms (Phase 3: entryFee / pot / entry)", () => {
     expect(updated.seats[1]?.entry).toEqual({ entryId: "e2", payerUserId: "u2" });
   });
 
+  it("takes the smallest fee from who gets a bot's seat, and no entry at all in a free room", () => {
+    const { lobby } = createLobby();
+    const entry = { entryId: "e2", payerUserId: "u2" };
+    const paid = lobby.createRoom({ hostPlayerId: "h1", entryFee: MIN_ENTRY_FEE, hostEntry: { entryId: "e-host", payerUserId: "u-host" } });
+    const free = lobby.createRoom({ hostPlayerId: "h2" });
+    lobby.fillSeatsWithBots(paid.id, "h1");
+
+    expect(lobby.assignSeat(paid.id, "p2", 1, entry)).toMatchObject({ pot: 2 * MIN_ENTRY_FEE, seats: [{}, { kind: "human", entry }, {}, {}] });
+    expect(lobby.assignSeat(free.id, "p3", 1, entry).seats[1]?.entry).toBeUndefined();
+  });
+
   it("returns a leaver's fee to the pot (WAITING) and clears their seat entry", () => {
     const { lobby } = createLobby();
     const room = lobby.createRoom({
@@ -364,5 +448,23 @@ describe("LobbyManager default room codes (D9)", () => {
       codes.add(room.code);
     }
     expect(codes.size).toBe(200);
+  });
+
+  it("finds the room by its code as a person types it, until the room is over", () => {
+    const lobby = new LobbyManager({ clock: () => 0 });
+    lobby.createRoom({ hostPlayerId: "other" });
+    const { id, code } = lobby.createRoom({ hostPlayerId: "h1", visibility: "private" });
+
+    expect(lobby.findRoomByCode(` ${code.toLowerCase()} `)?.id).toBe(id);
+    expect(lobby.findRoomByCode(code.slice(1))).toBeUndefined();
+    lobby.destroyRoom(id);
+    expect(lobby.findRoomByCode(code)).toBeUndefined();
+  });
+
+  it("finds nothing by what has not the form of a code", () => {
+    const { lobby } = createLobby();
+    const { code } = lobby.createRoom({ hostPlayerId: "h1" });
+    expect(code).toBe("CODE1");
+    expect(lobby.findRoomByCode(code)).toBeUndefined();
   });
 });

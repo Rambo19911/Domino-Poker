@@ -18,7 +18,7 @@ function createManager(initialNow = 1_000): {
   const manager = new RoomManager({
     clock: timer.now,
     createRoomId: () => `room-${(roomSeq += 1)}`,
-    createRoomCode: () => `code${(codeSeq += 1)}`,
+    createRoomCode: () => `table22${(codeSeq += 1) + 1}`,
     createSeed: () => `seed-${(seedSeq += 1)}`
   });
   return { manager, timer };
@@ -87,6 +87,26 @@ describe("RoomManager join targets", () => {
     const { manager } = createManager();
     expectLobbyError(() => manager.joinRoom("c1", { roomId: "nope", seatIndex: 1 }), "ROOM_NOT_FOUND");
     expectLobbyError(() => manager.joinRoom("c1", { code: "ZZZZZZ", seatIndex: 1 }), "ROOM_NOT_FOUND");
+  });
+});
+
+describe("RoomManager a person in a bot's seat", () => {
+  it("is shown with nothing of the bot's, and plays the game from there", () => {
+    const { manager } = createManager();
+    const room = manager.createRoom("host");
+    manager.fillSeatsWithBots("host");
+    const bot = manager.getRoomView(room.id).seats[2];
+    expect(bot).toMatchObject({ isAI: true, loadout: botLoadout(room.id, 2, "middle") });
+
+    manager.joinRoom("friend", { code: room.code, seatIndex: 2 });
+
+    const { displayId, ...seat } = manager.getRoomView(room.id).seats[2]!;
+    expect(seat).toEqual({ index: 2, kind: "human", isHost: false, isAI: false });
+    expect(displayId).not.toBe(bot?.displayId);
+
+    manager.startGame("host");
+    expect(manager.getSeatedHumans(room.id).map((human) => human.clientId)).toEqual(["host", "friend"]);
+    expect(manager.getSnapshotForClient(room.id, "friend").players.map((player) => player.isAI)).toEqual([false, true, false, true]);
   });
 });
 

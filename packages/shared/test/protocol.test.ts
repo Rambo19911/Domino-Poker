@@ -10,7 +10,8 @@ import {
   maxChatTextLength,
   parseClientMessage,
   parseServerEvent,
-  parseServerEventFanout
+  parseServerEventFanout,
+  roomCodeSchema
 } from "../src/index.js";
 import type { RoomSummary, ServerEvent } from "../src/index.js";
 
@@ -44,6 +45,21 @@ describe("error payloads", () => {
     ]) {
       expect(protocolErrorCodes).toContain(code);
     }
+  });
+});
+
+describe("the code of a room", () => {
+  const isCode = (code: string) => roomCodeSchema.safeParse(code).success;
+
+  it("is eight capitals and digits, without those easily taken for another", () => {
+    for (const code of ["ABCDEFGH", "JKLMNPQR", "STUVWXYZ", "23456789"]) expect(isCode(code)).toBe(true);
+    for (const other of ["ABCD234", "ABCD23456", "abcd2345", " ABCD2345", "ABCD2345\n", ""]) expect(isCode(other)).toBe(false);
+    for (const sign of ["I", "O", "0", "1", "Ā", "-"]) expect(isCode(`ABCD234${sign}`)).toBe(false);
+  });
+
+  it("may be mistyped in a message: the server answers that there is no such room", () => {
+    expect(parseClientMessage({ type: "VIEW_ROOM", code: "no code" }).success).toBe(true);
+    expect(parseClientMessage({ type: "JOIN_ROOM", code: "no code", seatIndex: 1 }).success).toBe(true);
   });
 });
 

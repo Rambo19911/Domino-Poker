@@ -1,4 +1,4 @@
-import { inviteCodeSchema } from "@domino-poker/shared";
+import { inviteCodeSchema, roomCodeSchema } from "@domino-poker/shared";
 
 import { friendMessagesOf } from "../../lib/friends/texts";
 import { translator } from "../../lib/text/translate";
@@ -9,8 +9,7 @@ const t = translator("en", friendMessagesOf("en"));
 
 export const ABOUT = t("previewAbout", { game: SITE_NAME });
 
-/** The code of an online room (`apps/server/src/rooms/LobbyManager.ts` makes it), written as it is there. */
-const isRoomCode = (code: string): boolean => /^[A-HJ-NP-Z2-9]{8}$/u.test(code);
+const isRoomCode = (code: string): boolean => roomCodeSchema.safeParse(code).success;
 const isOwnCode = (code: string): boolean => inviteCodeSchema.safeParse(code).success;
 
 interface LinkKind {
