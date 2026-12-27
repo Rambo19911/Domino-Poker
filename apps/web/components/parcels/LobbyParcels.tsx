@@ -7,8 +7,9 @@ import { placesIn, seatsOf, type Seat } from "../../lib/parcels/row";
 import { parcelTexts } from "../../lib/parcels/texts";
 import { Turns } from "../../lib/parcels/turns";
 import type { WaitingRewards } from "../../lib/parcels/useWaitingRewards";
-import type { WaitingReward } from "../../lib/parcels/waiting";
-import { Parcel } from "./Parcel";
+import type { TaskReward, WaitingReward } from "../../lib/parcels/waiting";
+import { shopTexts } from "../../lib/store/texts";
+import { Parcel, type ParcelChoice, type ParcelReward } from "./Parcel";
 
 /** The profile draws the purse, and there is none while the coins are not known. */
 const PURSE: RefObject<HTMLElement | null> = {
@@ -17,7 +18,19 @@ const PURSE: RefObject<HTMLElement | null> = {
   }
 };
 
-const WHY = { daily: "dailyTask", weekly: "weeklyTask", boss: "bossTask" } as const satisfies Record<WaitingReward["of"], string>;
+const WHY = { daily: "dailyTask", weekly: "weeklyTask", boss: "bossTask" } as const satisfies Record<TaskReward["of"], string>;
+
+/** What lies in it, and what for. */
+function insideOf(reward: WaitingReward, locale: Locale): ParcelReward {
+  return reward.of === "parcel" ? reward.says(locale) : { coins: reward.coins, why: parcelTexts(locale)(WHY[reward.of]) };
+}
+
+/** A thing stays open until the player says what becomes of it; coins go to the purse by themselves. */
+function choicesFor(reward: WaitingReward, locale: Locale, wear: WaitingRewards["wear"]): readonly ParcelChoice[] | undefined {
+  const thing = reward.of === "parcel" ? reward.thing : null;
+  if (thing === null) return undefined;
+  return [{ label: shopTexts(locale)("equip"), onChoose: () => wear(thing) }, { label: parcelTexts(locale)("later") }];
+}
 
 /** One that is on its way has left its place to the next. */
 const hasPlace = ({ box }: Seat): boolean => box.is !== "leaving";
@@ -44,7 +57,7 @@ export function LobbyParcels(props: LobbyParcelsProps) {
 
 /** Side by side, the first at the right end. The keyboard goes through them as they are read, from the left. */
 function Boxes({ rewards, locale, localeCode, covered }: LobbyParcelsProps) {
-  const { row, onPhone, open, onArrived, onLeaves, onOver } = rewards;
+  const { row, onPhone, purseIsFull, open, wear, onArrived, onLeaves, onOver } = rewards;
   const room = useRef<HTMLDivElement | null>(null);
   const element = useRef<HTMLDivElement | null>(null);
   const [turns] = useState(() => new Turns());
@@ -55,21 +68,24 @@ function Boxes({ rewards, locale, localeCode, covered }: LobbyParcelsProps) {
     <div ref={room} className="lobbyParcels">
       <div ref={element} className="parcelRow" style={{ "--places": seats.filter(hasPlace).length } as CSSProperties}>
         {[...seats].reverse().map(({ box: { nth, reward, is }, place, more }) => {
-          const why = t(WHY[reward.of]);
+          const inside = insideOf(reward, locale);
+          const choices = choicesFor(reward, locale, wear);
           return (
             <div key={nth} className="parcelPlace" data-place={is === "leaving" ? undefined : place} style={{ "--place": place } as CSSProperties} onClickCapture={onClickCapture(place)}>
               <Parcel
                 kind={reward.kind}
-                reward={{ coins: reward.coins, why }}
-                label={t("openReward", { what: why })}
+                reward={inside}
+                label={t("openReward", { what: inside.why })}
                 localeCode={localeCode}
                 purse={PURSE}
                 row={{ turns, element }}
                 more={more}
                 covered={covered}
+                {...(choices === undefined ? {} : { choices })}
                 onPress={async () => {
                   const coins = await open(nth);
-                  return coins === null ? null : { coins, why };
+                  if (coins === null) return null;
+                  return inside.item === undefined ? { ...inside, coins } : inside;
                 }}
                 onArrived={(coins) => onArrived(nth, coins)}
                 onLeaves={() => onLeaves(nth)}
@@ -80,6 +96,11 @@ function Boxes({ rewards, locale, localeCode, covered }: LobbyParcelsProps) {
           );
         })}
       </div>
+      {purseIsFull ? (
+        <p className="parcelFull" role="alert">
+          {t("purseFull")}
+        </p>
+      ) : null}
     </div>
   );
 }

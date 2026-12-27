@@ -1,12 +1,13 @@
 import { randomBytes } from "node:crypto";
 
-import { FRIENDS_CONFIG, INVITE_COINS, WALLET_LIMIT } from "@domino-poker/shared";
+import { FRIENDS_CONFIG, INVITE_COINS, type ParcelWhy } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { avatarOf, integer, personColumns } from "../cup/cupRows.js";
 import { DAY_MS } from "../time/utcDay.js";
 import { askToBeFriends, type FriendPerson } from "./FriendStore.js";
-import { holdWallets, moveCoins, rowsOf, type Script, type ScriptRunner } from "./script.js";
+import { layCoins, whoIsThere } from "./ParcelStore.js";
+import { holdWallets, rowsOf, type Script, type ScriptRunner } from "./script.js";
 
 /** What became of a claim. Only the first of an account is ever "claimed"; after every other answer nothing has changed. */
 export type Claim =
@@ -15,7 +16,7 @@ export type Claim =
   /** "already": the account has an inviter. "too_late": it did not come by this link. "gone": the code is nobody's (any more). */
   | { readonly answer: "already" | "too_late" | "yourself" | "gone" };
 
-/** Coins that were paid to an account just now. */
+/** Coins that were laid ready for an account just now. */
 export interface InviteBonus {
   readonly userId: string;
   readonly coins: number;
@@ -28,16 +29,16 @@ export interface Referral {
   readonly createdAt: number;
   /** When the invited one had played enough. */
   readonly playedAt: number | null;
-  /** When the inviter was paid for it. Null beside a `playedAt`: they wait for a free place. */
+  /** When the coins for it were laid ready for the inviter. Null beside a `playedAt`: they wait for a free place. */
   readonly paidAt: number | null;
-  /** What the account itself was paid for this invitation. */
+  /** What the account itself was given for this invitation, opened or not. */
   readonly coins: number;
 }
 
 /** An invitation whose friend has not played enough yet, as far as anybody has looked. */
 export interface OpenInvitation {
   readonly invitedId: string;
-  /** Not even the coins for coming by the link were paid: the bonus was switched off then. */
+  /** Not even the coins for coming by the link were laid ready: the bonus was switched off then. */
   readonly owesJoined: boolean;
 }
 
@@ -48,8 +49,9 @@ export interface AccountReferrals {
 }
 
 /**
- * Who invited whom, and the coins for it (migration 0041). An account has one inviter, for good. The coins
- * are paid in the transaction that writes down what they are for, once for each account and invitation.
+ * Who invited whom, and the coins for it (migration 0041). An account has one inviter, for good. The coins are
+ * laid ready as parcels in the transaction that writes down what they are for, once for each account and invitation,
+ * and are in a purse when their owner has opened them. So no wallet is held here for somebody else's game.
  */
 export class ReferralStore {
   constructor(
@@ -68,27 +70,30 @@ export class ReferralStore {
     return owner;
   }
 
-  /** `me`, a new account, says by whose link it came: it is paid for that, and the two are friends at once. */
-  claim(me: string, code: string, now: number): Promise<Claim> {
-    return this.whoIsThere(() => claim(me, code, now));
+  /**
+   * `me`, a new account, says by whose link it came: a parcel is laid for that, and the two are friends at once.
+   * `isBonusOn`: false while the bonus is switched off. Then the parcel is missing, and `payJoined` finds the claim by that.
+   */
+  claim(me: string, code: string, now: number, isBonusOn = true): Promise<Claim> {
+    return whoIsThere(this.db, () => claim(me, code, now, isBonusOn));
   }
 
-  /** Pays an invited account for coming by the link, if nobody has yet. */
+  /** The parcel of an invited account for coming by the link, if it has none yet. */
   payJoined(invitedId: string, now: number): Promise<readonly InviteBonus[]> {
-    return this.whoIsThere(() => payJoined(invitedId, now));
+    return whoIsThere(this.db, () => payJoined(invitedId, now));
   }
 
   /**
-   * The invited account has played enough: it is paid, and its inviter for those who waited longest. Said again it
-   * pays nothing, and while the account is banned nothing either: the invitation stays open.
+   * The invited account has played enough: there are parcels for it, and for its inviter for those who waited longest.
+   * Said again it brings nothing, and while the account is banned nothing either: the invitation stays open.
    */
   played(invitedId: string, now: number): Promise<readonly InviteBonus[]> {
-    return this.whoIsThere(() => played(invitedId, now));
+    return whoIsThere(this.db, () => played(invitedId, now));
   }
 
-  /** Pays an inviter for the friends who wait, the first first, as far as there are free places. */
+  /** The parcels of an inviter for the friends who wait, the first first, as far as there are free places. */
   payInviter(inviterId: string, now: number): Promise<readonly InviteBonus[]> {
-    return this.whoIsThere(() => payInviter(inviterId, now));
+    return whoIsThere(this.db, () => payInviter(inviterId, now));
   }
 
   /** Those of the accounts that have an open invitation. Whether they may be paid is seen to by the payment. */
@@ -101,7 +106,7 @@ export class ReferralStore {
 
   /**
    * The accounts of the next open invitations after that of `invitedId`, in their order; "" is before the first.
-   * Their coins are asked for with `openOf`: in one question PostgreSQL would read the whole ledger first.
+   * Their coins are asked for with `openOf`: in one question PostgreSQL would read all parcels first.
    */
   async openAfter(invitedId: string, limit: number): Promise<readonly string[]> {
     const sql = `SELECT invited_id FROM referrals WHERE played_at IS NULL AND invited_id > @1 ORDER BY invited_id LIMIT @2`;
@@ -121,21 +126,10 @@ export class ReferralStore {
 
   /** How many of those the account invited have played enough, paid for or not, also those whose account is deleted by now. */
   friendsPlayed(userId: string): Promise<number> {
-    return this.db.runScript(count(`SELECT COUNT(*) AS found FROM referrals WHERE inviter_id = @1 AND played_at IS NOT NULL`, [userId]), () => true);
-  }
-
-  /** PostgreSQL refuses a wallet or a row for an account deleted since it was read. Looked at once more, it is not there. */
-  private async whoIsThere<T>(deed: () => Script<T>): Promise<T> {
-    try {
-      return await this.db.runScript(deed(), () => true);
-    } catch (error) {
-      if ((error as { readonly code?: unknown }).code !== FOREIGN_KEY_VIOLATION) throw error;
-      return this.db.runScript(deed(), () => true);
-    }
+    return this.db.runScript(friendsPlayed(userId), () => true);
   }
 }
 
-const FOREIGN_KEY_VIOLATION = "23503";
 const CLAIM_MS = FRIENDS_CONFIG.claimHours * 3_600_000;
 const PAID_MS = FRIENDS_CONFIG.paidDays * DAY_MS;
 
@@ -157,26 +151,41 @@ function* codeOf(userId: string, newCode: () => string, now: number): Script<str
   }
 }
 
-/** Two bonuses of one account may never have the same `ref`: the ledger would take the second for a repeat of the first. */
+/** Two bonuses of one account may never have the same `ref`: the second would be taken for a repeat of the first. */
 const refOf = (invitedId: string, what: "joined" | "played"): string => `${invitedId}:${what}`;
 
-/** The one place where a bonus is paid. Nothing is given back when it was paid before. */
-function* pay(userId: string, ref: string, coins: number, now: number): Script<readonly InviteBonus[]> {
-  const moved = yield* moveCoins({ userId, delta: coins, reason: "invite_bonus", ref, now });
-  return moved.ok && moved.applied ? [{ userId, coins }] : [];
+/** The one place where a bonus is laid ready. Nothing is given back when it was before. */
+function* pay(userId: string, ref: string, coins: number, why: ParcelWhy, now: number): Script<readonly InviteBonus[]> {
+  return (yield* layCoins({ userId, ref, coins, reason: "invite_bonus", why }, now)) ? [{ userId, coins }] : [];
 }
 
-const payForComing = (invitedId: string, now: number): Script<readonly InviteBonus[]> => pay(invitedId, refOf(invitedId, "joined"), INVITE_COINS.joined, now);
+/** `inviter`: their name, null when that account is gone. */
+const payForComing = (invitedId: string, inviter: string | null, now: number): Script<readonly InviteBonus[]> =>
+  pay(invitedId, refOf(invitedId, "joined"), INVITE_COINS.joined, inviter === null ? { of: "friendInvited" } : { of: "invitedBy", name: inviter }, now);
 
-/** True of an account that is not banned at `now`, a parameter. Nobody is paid for one that is; when the ban has ended it counts again. */
+/**
+ * Those of the accounts that are there, with their names. None of them is deleted before the end of the transaction.
+ * Before any other row of theirs is changed: their deletion takes the account first.
+ */
+function* holdAccounts(userIds: readonly string[]): Script<ReadonlyMap<string, string>> {
+  const rows = yield* rowsOf(z.object({ id: z.string(), username: z.string() }), {
+    sql: `SELECT id, username FROM users WHERE id IN (${userIds.map((_, n) => `@${n + 1}`).join(", ")}) ORDER BY id`,
+    values: userIds,
+    lock: "FOR KEY SHARE"
+  });
+  return new Map(rows.map(({ id, username }) => [id, username]));
+}
+
+/** True of an account that is not banned at `now`, a parameter. Nobody gets anything for one that is; when the ban has ended it counts again. */
 const notBanned = (account: string, now: string): string =>
   `NOT EXISTS (SELECT 1 FROM bans b WHERE b.user_id = ${account} AND b.revoked_at IS NULL AND (b.kind = 'permanent' OR b.expires_at > ${now}))`;
 
-const linkRow = z.object({ owner_id: z.string(), made_at: integer, registered_at: integer });
+const linkRow = z.object({ owner_id: z.string(), owner: z.string(), made_at: integer, registered_at: integer });
 
-function* claim(me: string, code: string, now: number): Script<Claim> {
+function* claim(me: string, code: string, now: number, isBonusOn: boolean): Script<Claim> {
   const [link] = yield* rowsOf(linkRow, {
-    sql: `SELECT c.user_id AS owner_id, c.created_at AS made_at, u.created_at AS registered_at FROM invite_codes c JOIN users u ON u.id = @2 WHERE c.code = @1`,
+    sql: `SELECT c.user_id AS owner_id, o.username AS owner, c.created_at AS made_at, u.created_at AS registered_at
+            FROM invite_codes c JOIN users o ON o.id = c.user_id JOIN users u ON u.id = @2 WHERE c.code = @1`,
     values: [code, me]
   });
   if (link === undefined) return { answer: "gone" };
@@ -188,7 +197,7 @@ function* claim(me: string, code: string, now: number): Script<Claim> {
     values: [me, link.owner_id, now]
   });
   if (claimed.length === 0) return { answer: "already" };
-  yield* payForComing(me, now);
+  if (isBonusOn) yield* payForComing(me, link.owner, now);
   return { answer: "claimed", inviterId: link.owner_id, friends: yield* makeFriends(me, link.owner_id, now) };
 }
 
@@ -210,11 +219,12 @@ function* makeFriends(me: string, inviter: string, now: number): Script<boolean>
 }
 
 function* payJoined(invitedId: string, now: number): Script<readonly InviteBonus[]> {
-  const invited = yield* rowsOf(z.object({ invited_id: z.string() }), {
-    sql: `SELECT r.invited_id FROM referrals r JOIN users u ON u.id = r.invited_id WHERE r.invited_id = @1 AND ${notBanned("r.invited_id", "@2")}`,
+  const [invitation] = yield* rowsOf(z.object({ inviter: z.string().nullable() }), {
+    sql: `SELECT i.username AS inviter FROM referrals r JOIN users u ON u.id = r.invited_id LEFT JOIN users i ON i.id = r.inviter_id
+           WHERE r.invited_id = @1 AND ${notBanned("r.invited_id", "@2")}`,
     values: [invitedId, now]
   });
-  return invited.length === 0 ? [] : yield* payForComing(invitedId, now);
+  return invitation === undefined ? [] : yield* payForComing(invitedId, invitation.inviter, now);
 }
 
 function* played(invitedId: string, now: number): Script<readonly InviteBonus[]> {
@@ -224,7 +234,7 @@ function* played(invitedId: string, now: number): Script<readonly InviteBonus[]>
     values: [invitedId, now]
   });
   if (open === undefined) return [];
-  yield* holdWallets(open.inviter_id === null ? [invitedId] : [invitedId, open.inviter_id], now);
+  const names = yield* holdAccounts(open.inviter_id === null ? [invitedId] : [invitedId, open.inviter_id]);
   // Read again: of two at once the second finds it done, and an inviter deleted meanwhile is not named any more.
   const [done] = yield* rowsOf(inviterRow, {
     sql: `UPDATE referrals SET played_at = @2 WHERE invited_id = @1 AND played_at IS NULL RETURNING inviter_id`,
@@ -232,37 +242,45 @@ function* played(invitedId: string, now: number): Script<readonly InviteBonus[]>
   });
   if (done === undefined) return [];
   // Nobody looks at the friend's part again, so all of it is paid here.
-  const own = [...(yield* payForComing(invitedId, now)), ...(yield* pay(invitedId, refOf(invitedId, "played"), INVITE_COINS.played, now))];
-  return done.inviter_id === null ? own : [...own, ...(yield* payInviter(done.inviter_id, now))];
+  const inviter = done.inviter_id;
+  const own = [
+    ...(yield* payForComing(invitedId, inviter === null ? null : names.get(inviter)!, now)),
+    ...(yield* pay(invitedId, refOf(invitedId, "played"), INVITE_COINS.played, { of: "fiveGames" }, now))
+  ];
+  return inviter === null ? own : [...own, ...(yield* payInviter(inviter, now))];
 }
 
 function* payInviter(inviterId: string, now: number): Script<readonly InviteBonus[]> {
   if ((yield* waitingFriends(inviterId, 1, now)).length === 0) return [];
-  // Held to the end: of two at once for the last free place the second counts the first.
-  const purse = (yield* holdWallets([inviterId], now)).get(inviterId)!;
+  yield* holdAccounts([inviterId]);
+  // The row of their link is held to the end: of two at once for the last free place the second counts the first.
+  yield { sql: `SELECT code FROM invite_codes WHERE user_id = @1`, values: [inviterId], lock: "FOR UPDATE" };
   const paid = yield* count(`SELECT COUNT(*) AS found FROM referrals WHERE inviter_id = @1 AND paid_at > @2`, [inviterId, now - PAID_MS]);
-  const places = Math.min(FRIENDS_CONFIG.paidFriends - paid, Math.floor((WALLET_LIMIT - purse) / INVITE_COINS.inviter));
   const bonuses: InviteBonus[] = [];
-  for (const friend of yield* waitingFriends(inviterId, Math.max(0, places), now)) {
-    yield { sql: `UPDATE referrals SET paid_at = @2 WHERE invited_id = @1`, values: [friend, now] };
-    bonuses.push(...(yield* pay(inviterId, refOf(friend, "played"), INVITE_COINS.inviter, now)));
+  for (const friend of yield* waitingFriends(inviterId, Math.max(0, FRIENDS_CONFIG.paidFriends - paid), now)) {
+    yield { sql: `UPDATE referrals SET paid_at = @2 WHERE invited_id = @1`, values: [friend.id, now] };
+    // A friend whose account is gone has no name any more: then the words say how many there are.
+    const why: ParcelWhy = friend.name === null ? { of: "friendsPlay", count: yield* friendsPlayed(inviterId) } : { of: "bonusCame", name: friend.name };
+    bonuses.push(...(yield* pay(inviterId, refOf(friend.id, "played"), INVITE_COINS.inviter, why, now)));
   }
   return bonuses;
 }
 
-/** At most `limit` friends who have played enough and for whom the inviter is not paid yet, the first first. */
-function* waitingFriends(inviterId: string, limit: number, now: number): Script<readonly string[]> {
-  const rows = yield* rowsOf(z.object({ invited_id: z.string() }), {
-    sql: `SELECT invited_id FROM referrals WHERE inviter_id = @1 AND played_at IS NOT NULL AND paid_at IS NULL AND ${notBanned("invited_id", "@3")} ORDER BY played_at LIMIT @2`,
+const friendsPlayed = (inviterId: string): Script<number> => count(`SELECT COUNT(*) AS found FROM referrals WHERE inviter_id = @1 AND played_at IS NOT NULL`, [inviterId]);
+
+/** At most `limit` friends who have played enough and for whom the inviter has nothing yet, the first first. No name: the account is gone. */
+function* waitingFriends(inviterId: string, limit: number, now: number): Script<readonly { readonly id: string; readonly name: string | null }[]> {
+  return yield* rowsOf(z.object({ id: z.string(), name: z.string().nullable() }), {
+    sql: `SELECT r.invited_id AS id, u.username AS name FROM referrals r LEFT JOIN users u ON u.id = r.invited_id
+           WHERE r.inviter_id = @1 AND r.played_at IS NOT NULL AND r.paid_at IS NULL AND ${notBanned("r.invited_id", "@3")} ORDER BY r.played_at LIMIT @2`,
     values: [inviterId, limit, now]
   });
-  return rows.map((row) => row.invited_id);
 }
 
 /** `accounts`: the parameters. */
 const openSql = (accounts: readonly string[]): string => `
   SELECT r.invited_id,
-         CASE WHEN EXISTS (SELECT 1 FROM coin_ledger l WHERE l.user_id = r.invited_id AND l.reason = 'invite_bonus' AND l.ref = r.invited_id || '${refOf("", "joined")}') THEN 0 ELSE 1 END AS owes_joined
+         CASE WHEN EXISTS (SELECT 1 FROM parcels p WHERE p.user_id = r.invited_id AND p.ref = r.invited_id || '${refOf("", "joined")}') THEN 0 ELSE 1 END AS owes_joined
     FROM referrals r
    WHERE r.invited_id IN (${accounts.join(", ")}) AND r.played_at IS NULL`;
 const openRow = z
@@ -304,11 +322,11 @@ const referralRow = z.union([
 ]);
 
 function* ofAccount(userId: string): Script<AccountReferrals> {
-  const bonuses = yield* rowsOf(z.object({ ref: z.string(), delta: integer }), {
-    sql: `SELECT ref, delta FROM coin_ledger WHERE user_id = @1 AND reason = 'invite_bonus'`,
+  const bonuses = yield* rowsOf(z.object({ ref: z.string(), coins: integer }), {
+    sql: `SELECT ref, coins FROM parcels WHERE user_id = @1 AND reason = 'invite_bonus'`,
     values: [userId]
   });
-  const coins = new Map(bonuses.map(({ ref, delta }) => [ref, delta]));
+  const coins = new Map(bonuses.map((bonus) => [bonus.ref, bonus.coins]));
   const paidFor = (invitedId: string): number => (coins.get(refOf(invitedId, "joined")) ?? 0) + (coins.get(refOf(invitedId, "played")) ?? 0);
   const rows = (yield* rowsOf(referralRow, { sql: REFERRALS_SQL, values: [userId] })).map((row) => ({
     own: row.invited_id === userId,

@@ -10,11 +10,10 @@ export interface InviteBonusesOptions {
   readonly games: FinishedGamesStore;
   /** The accounts that are online here. */
   readonly online: () => Iterable<string>;
-  /** Whether the coins are paid now. Off, everything waits. */
+  /** Whether the coins are laid ready now. Off, everything waits. */
   readonly isOn: () => boolean;
-  readonly balanceOf: (userId: string) => Promise<number>;
-  /** Tells every page of an account what is in its purse now. */
-  readonly tell: (userId: string, balance: number) => void;
+  /** Tells every page of an account that a parcel waits for it. */
+  readonly tell: (userId: string) => void;
   readonly clock: () => number;
   readonly log: (line: string) => void;
 }
@@ -24,12 +23,12 @@ const ROUND_MS = 60_000;
 const PAGE = 100;
 
 /**
- * Pays the coins for invited friends, in the background: no game and no page waits for it.
+ * Lays the coins for invited friends ready to be opened, in the background: no game and no page waits for it.
  *
  * What is owed stands in the database alone, so a server that stops anywhere on the way has forgotten nothing, and two
  * servers may look at the same. An invited friend is looked at right after a game online, as they come and as they go,
  * and in every round while they are online, for most kinds of game do not say that they are over. All other open
- * invitations take turns, a hundred in a round: the server may have stopped between the game and the payment, or a ban
+ * invitations take turns, a hundred in a round: the server may have stopped between the game and the parcel, or a ban
  * may have ended, and the friend may never come back.
  */
 export class InviteBonuses {
@@ -39,8 +38,6 @@ export class InviteBonuses {
   private readonly soon = new Set<string>();
   /** The last of those whose turn it was in the round before; "" when the next is the first. */
   private walkedTo = "";
-  /** Done when everybody has been told of all that was paid so far. */
-  private told: Promise<void> = Promise.resolve();
   private stopped = false;
   private rounds: WakeLoop | undefined;
   private visits: WakeLoop | undefined;
@@ -56,11 +53,10 @@ export class InviteBonuses {
     this.visits = startWakeLoop(() => this.carefully(() => this.lookAtVisitors()), ROUND_MS);
   }
 
-  /** Resolves when the payment under way is made and told, and nothing asks the database any more. */
+  /** Resolves when the parcel under way is laid and told of, and nothing asks the database any more. */
   async stop(): Promise<void> {
     this.stopped = true;
     await Promise.all([this.rounds?.stop(), this.visits?.stop()]);
-    await this.told;
   }
 
   /** The account may have played enough just now. Nobody waits for it, and one without an open invitation costs a reading of the index. */
@@ -81,18 +77,13 @@ export class InviteBonuses {
       this.walkedTo = page.length < PAGE ? "" : page.at(-1)!;
       await this.lookAt([...this.options.online(), ...page]);
       const { clock } = this.options;
-      await this.each(await this.store.waitingInviters(clock()), async (inviterId) => this.paid(await this.store.payInviter(inviterId, clock())));
+      await this.each(await this.store.waitingInviters(clock()), async (inviterId) => this.laid(await this.store.payInviter(inviterId, clock())));
     });
   }
 
-  /** Coins have come into purses: their owners hear of it on every page. */
-  paid(bonuses: readonly InviteBonus[]): void {
-    for (const userId of new Set(bonuses.map((bonus) => bonus.userId))) {
-      // One after another: what is told last is then the newest.
-      this.told = this.told
-        .then(async () => this.options.tell(userId, await this.options.balanceOf(userId)))
-        .catch((error: unknown) => this.options.log(`[friends] somebody was not told of their coins (${failureKind(error)})`));
-    }
+  /** Something waits: its owners hear of it on every page. */
+  laid(bonuses: readonly InviteBonus[]): void {
+    for (const userId of new Set(bonuses.map((bonus) => bonus.userId))) this.options.tell(userId);
   }
 
   private async lookAtVisitors(): Promise<void> {
@@ -109,8 +100,8 @@ export class InviteBonuses {
   }
 
   private async settle({ invitedId, owesJoined }: OpenInvitation): Promise<void> {
-    if (owesJoined) this.paid(await this.store.payJoined(invitedId, this.options.clock()));
-    this.paid(await this.referrals.played(invitedId));
+    if (owesJoined) this.laid(await this.store.payJoined(invitedId, this.options.clock()));
+    this.laid(await this.referrals.played(invitedId));
   }
 
   /** One after another, for the games need the database too. One that fails holds up no other. */

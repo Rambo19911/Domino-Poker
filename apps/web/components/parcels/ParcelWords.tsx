@@ -5,8 +5,8 @@ import { wordsOf } from "../../lib/parcels/words";
 /** A thing that stays with the player. */
 export interface ParcelItem {
   readonly name: string;
-  /** The address of its picture. */
-  readonly picture: string;
+  /** The address of its picture. A title can be its name alone. */
+  readonly picture?: string;
 }
 
 /** What lies in a parcel, with finished sentences: coins or a thing, why it came, and what else there is to say. */
@@ -31,7 +31,7 @@ export function ParcelWords({ reward: { coins, item, why, note }, shown, sum }: 
         </p>
       ) : (
         <>
-          <img src={item.picture} alt="" />
+          {item.picture === undefined ? null : <img src={item.picture} alt="" />}
           <Line className="parcelName" text={item.name} at={NAME_MS} />
         </>
       )}

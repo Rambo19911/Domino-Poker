@@ -1,4 +1,4 @@
-import { DAILY_TASKS, WEEKLY_TASKS, type WeeklyTask } from "@domino-poker/shared";
+import { DAILY_TASKS, INVITE_COINS, WEEKLY_TASKS, type Parcels, type WeeklyTask } from "@domino-poker/shared";
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 
 import { startRelease, type ReleaseServer } from "./release-server";
@@ -19,7 +19,8 @@ const PLAYERS = {
   tom: { days: [1, 2], weeks: ["mp_finish_20"] },
   eva: { days: [1, 2, 3, 4], weeks: ["mp_finish_20", "sp_epic50_x2", "boss30", "boss50"] }
 } as const satisfies Record<string, { readonly days: readonly number[]; readonly weeks: readonly string[] }>;
-type Name = keyof typeof PLAYERS;
+/** Leo came by Mia's link, and has won five games online on three days. */
+type Name = keyof typeof PLAYERS | "mia" | "leo";
 
 let server: ReleaseServer;
 const tokens = {} as Record<Name, string>;
@@ -27,13 +28,21 @@ const tokens = {} as Record<Name, string>;
 test.beforeAll(async () => {
   server = await startRelease();
   await server.become(PAGE_VERSION, {});
-  for (const name of Object.keys(PLAYERS) as Name[]) tokens[name] = await server.register(name);
+  for (const name of [...Object.keys(PLAYERS), "mia"] as Name[]) tokens[name] = await server.register(name);
+  const { code } = await ask<{ code: string }>("mia", "/friends");
+  tokens.leo = await server.register("leo");
+  await ask("leo", "/friends/claim", { code });
   await writeGames();
+  // The trophies so many wins bring besides are opened: these players are here for their tasks.
+  for (const name of Object.keys(PLAYERS) as Name[]) {
+    const { parcels } = await ask<Parcels>(name, "/parcels");
+    for (const { ref } of parcels) await ask(name, "/parcels/open", { ref });
+  }
 });
 test.afterAll(() => server.stop());
 
 /** One finished game for each time a task asks for one. */
-function gamesOf({ days, weeks }: (typeof PLAYERS)[Name]) {
+function gamesOf({ days, weeks }: (typeof PLAYERS)[keyof typeof PLAYERS]) {
   const epicEnough = 3_600_000;
   const ofDay = DAILY_TASKS.filter(({ order }) => (days as readonly number[]).includes(order)).map(({ difficulty, requiredRounds }) => ({ mode: "sp", difficulty, rounds: requiredRounds, variant: null, ms: epicEnough }));
   const ofWeek = (WEEKLY_TASKS as readonly WeeklyTask[])
@@ -46,12 +55,13 @@ function gamesOf({ days, weeks }: (typeof PLAYERS)[Name]) {
 
 /** Starts the server again, and before it opens its database the games are in it: nobody plays 34 games in a test. */
 async function writeGames(): Promise<void> {
-  const games = Object.entries(PLAYERS).flatMap(([name, won]) => gamesOf(won).map((game) => ({ name, ...game })));
+  const ofLeo = [0, 0, 1, 1, 2].map((daysAgo) => ({ name: "leo", mode: "mp", difficulty: null, rounds: 7, variant: null, ms: null, daysAgo }));
+  const games = [...Object.entries(PLAYERS).flatMap(([name, won]) => gamesOf(won).map((game) => ({ name, ...game, daysAgo: 0 }))), ...ofLeo];
   const code = `
     import { DatabaseSync } from "node:sqlite";
     const database = new DatabaseSync(process.env.DATABASE_URL);
     const write = database.prepare("INSERT INTO player_game_results (id, user_id, mode, difficulty, placement, round_count, bid_met, bid_exceeded, bid_missed, completed_at, duration_ms, variant) VALUES (?, (SELECT id FROM users WHERE username = ?), ?, ?, 1, ?, ?, 0, 0, ?, ?, ?)");
-    ${JSON.stringify(games)}.forEach(({ name, mode, difficulty, rounds, variant, ms }, nth) => write.run("won-" + nth, name, mode, difficulty, rounds, rounds, Date.now(), ms, variant));
+    ${JSON.stringify(games)}.forEach(({ name, mode, difficulty, rounds, variant, ms, daysAgo }, nth) => write.run("won-" + nth, name, mode, difficulty, rounds, rounds, Date.now() - daysAgo * 86_400_000, ms, variant));
     database.close();`;
   const before = process.env.NODE_OPTIONS;
   process.env.NODE_OPTIONS = `${before ?? ""} --import data:text/javascript,${encodeURIComponent(code)}`;
@@ -63,11 +73,15 @@ async function writeGames(): Promise<void> {
   }
 }
 
-/** The coins in the server's books. */
-async function books(name: Name): Promise<number> {
-  const response = await fetch(`${server.origin}/auth/me`, { headers: { authorization: `Bearer ${tokens[name]}` } });
-  return ((await response.json()) as { balance: number }).balance;
+/** With a body it is a POST. */
+async function ask<Answer>(name: Name, path: string, body?: unknown): Promise<Answer> {
+  const response = await fetch(`${server.origin}${path}`, { method: body === undefined ? "GET" : "POST", headers: { authorization: `Bearer ${tokens[name]}`, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  if (!response.ok) throw new Error(`${path}: ${response.status}`);
+  return (await response.json()) as Answer;
 }
+
+/** The coins in the server's books. */
+const books = async (name: Name): Promise<number> => (await ask<{ balance: number }>(name, "/auth/me")).balance;
 
 /** Somebody's own browser; every tab of it is at the lobby. */
 async function browserOf(context: BrowserContext, name: Name): Promise<() => Promise<Page>> {
@@ -91,6 +105,7 @@ const names = (page: Page): Promise<readonly string[]> => boxes(page).evaluateAl
 const DAILY = "Daily task";
 const WEEKLY = "Weekly task";
 const BOSS = "Won in the Boss Arena";
+const TROPHY = "New trophy";
 const purse = async (page: Page): Promise<number> => Number((await page.locator(".lobbyProfileBalance").getAttribute("aria-label"))!.replace(/\D/gu, ""));
 const told = (page: Page) => page.locator(".lobbyParcels [role=status]").filter({ hasText: /./u });
 
@@ -166,10 +181,61 @@ test.describe("as most people see them, with motion", () => {
     await Promise.all([one, other].map((page) => at(page, 1).evaluate((button) => (button as HTMLButtonElement).click())));
     for (const page of [one, other]) {
       await page.bringToFront();
-      await expect.poll(() => names(page), { timeout: 20_000 }).toEqual([DAILY]);
+      // The bosses' task brings a trophy besides, and one of the two pages has asked for it by now.
+      await expect.poll(async () => (await names(page)).filter((name) => name !== TROPHY), { timeout: 20_000 }).toEqual([DAILY]);
       await expect.poll(() => purse(page)).toBe(start + 190_000);
     }
     expect(await books("ann")).toBe(start + 190_000);
+  });
+});
+
+test.describe("what was earned while one was away", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
+  test("a friend's coins are in no purse before their boxes are opened, each says what for, and the trophy stays open until something is chosen", async ({ context }) => {
+    const page = await (await browserOf(context, "leo"))();
+    const start = await books("leo");
+    await expect.poll(() => names(page), { timeout: 15_000 }).toEqual(["mia invited you", "You have played your first five games", TROPHY]);
+    expect(await purse(page)).toBe(start);
+
+    await at(page, 2).click({ force: true });
+    await expect(told(page)).toHaveText("Win Streak. New trophy. Win 5 multiplayer games in a row", { timeout: 15_000 });
+    const later = page.getByRole("button", { name: "Later" });
+    await expect(later).toBeVisible();
+    expect(await page.locator(".parcelWords img").evaluate((picture) => (picture as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    // A press beside its buttons does not send it away.
+    await page.mouse.click(300, 500);
+    await page.waitForTimeout(1_000);
+    await later.click();
+    await expect(boxes(page)).toHaveCount(2, { timeout: 15_000 });
+
+    let sum = start;
+    for (const [coins, why] of [[INVITE_COINS.played, "You have played your first five games"], [INVITE_COINS.joined, "mia invited you"]] as const) {
+      await boxes(page).first().click({ force: true });
+      sum += coins;
+      await expect(told(page)).toHaveText(`+${coins.toLocaleString("en-GB")}. ${why}`, { timeout: 15_000 });
+      await expect.poll(() => purse(page), { timeout: 15_000 }).toBe(sum);
+      expect(await books("leo")).toBe(sum);
+    }
+    await page.reload();
+    await expect.poll(() => purse(page), { timeout: 40_000 }).toBe(sum);
+    await expect(boxes(page)).toHaveCount(0);
+  });
+
+  test("the coins for a friend are paid once, though two tabs press at the same moment and one is closed", async ({ context }) => {
+    const open = await browserOf(context, "mia");
+    const [one, other] = [await open(), await open()];
+    const start = await books("mia");
+    for (const page of [one, other]) await expect.poll(() => names(page), { timeout: 15_000 }).toEqual(["leo plays thanks to you"]);
+    await Promise.all([one, other].map((page) => at(page, 0).evaluate((button) => (button as HTMLButtonElement).click())));
+    await expect.poll(() => books("mia"), { timeout: 15_000 }).toBe(start + INVITE_COINS.inviter);
+    await one.close();
+    await other.bringToFront();
+    await expect(boxes(other)).toHaveCount(0, { timeout: 20_000 });
+    await expect.poll(() => purse(other), { timeout: 15_000 }).toBe(start + INVITE_COINS.inviter);
+    const again = await open();
+    await expect.poll(() => purse(again), { timeout: 15_000 }).toBe(start + INVITE_COINS.inviter);
+    await expect(boxes(again)).toHaveCount(0);
   });
 });
 
@@ -209,6 +275,8 @@ test("the keyboard goes from box to box, and on to the next one after each it op
   const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type" };
   await page.route("**/daily/tasks", (route) => route.fulfill({ headers, json: board() }));
   await page.route("**/weekly/tasks", (route) => route.fulfill({ status: 404, headers, json: {} }));
+  // The trophy the other tests have brought this player.
+  await page.route("**/parcels", (route) => route.fulfill({ headers, json: { parcels: [] } }));
   await page.route("**/daily/tasks/claim", (route) => {
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
     const { rewardCoins } = DAILY_TASKS[claims]!;
@@ -218,13 +286,13 @@ test("the keyboard goes from box to box, and on to the next one after each it op
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto("/");
   await expect.poll(() => names(page), { timeout: 40_000 }).toHaveLength(3);
-  // The first thing on the page is the box farthest from the buttons; then the next, and the last beside "?".
+  // The first thing on the page is the box farthest from the buttons; then the next, and the last beside the first button.
   await page.keyboard.press("Tab");
   for (const place of [2, 1, 0]) {
     await expect(at(page, place)).toBeFocused();
     await page.keyboard.press("Tab");
   }
-  await expect(page.locator(".lobbyHelpButton")).toBeFocused();
+  await expect(page.locator(".lobbyFriendsButton")).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Shift+Tab");
   await expect(at(page, 1)).toBeFocused();

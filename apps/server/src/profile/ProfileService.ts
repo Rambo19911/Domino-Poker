@@ -24,6 +24,11 @@ export interface ProfileServiceOptions extends DeedSources {
   readonly loadouts: Pick<LoadoutService, "view">;
 }
 
+export interface Belongings {
+  readonly owned: readonly string[];
+  readonly trophies: readonly TrophyId[];
+}
+
 /**
  * Another address for each version of a picture, and nothing more: the version itself is the
  * moment the account last changed. The account's id, which nobody else knows, keeps the
@@ -75,6 +80,12 @@ export class ProfileService {
     return { publicStats, showcase, earned: (await this.belongingsOf(profile)).trophies };
   }
 
+  /** Everything the player owns and every trophy they have; `undefined` when the account is gone. */
+  async belongings(userId: string): Promise<Belongings | undefined> {
+    const profile = await this.options.store.getProfileOf(userId);
+    return profile && this.belongingsOf(profile);
+  }
+
   /** Replaces the player's whole choice. `undefined`: one of the trophies is not theirs, and nothing was changed. */
   async save(userId: string, choice: ProfileChoice): Promise<OwnProfile | undefined> {
     const earned = (await this.ownProfile(userId))?.earned ?? [];
@@ -84,7 +95,7 @@ export class ProfileService {
   }
 
   /** What the player owns, and every trophy they have: told together, so that nothing is asked for twice. */
-  private async belongingsOf(profile: ProfileRecord): Promise<{ readonly owned: readonly string[]; readonly trophies: readonly TrophyId[] }> {
+  private async belongingsOf(profile: ProfileRecord): Promise<Belongings> {
     const { wallet } = this.options;
     const [bought, weeklyTaskClaims, deeds] = await Promise.all([
       wallet.listOwnedItems(profile.userId),

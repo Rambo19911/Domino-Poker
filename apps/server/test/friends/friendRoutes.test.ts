@@ -21,6 +21,7 @@ import { createHealthHttpServer } from "../../src/httpServer.js";
 import type { SocialLink } from "../../src/social/SocialGateway.js";
 import { SocialHub } from "../../src/social/SocialHub.js";
 import { FriendStore } from "../../src/storage/FriendStore.js";
+import { ParcelStore } from "../../src/storage/ParcelStore.js";
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
 import type { ScriptRunner } from "../../src/storage/script.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
@@ -69,8 +70,8 @@ describe.each([
     let hub: SocialHub;
     let server: ReturnType<typeof createHealthHttpServer>;
     let isBonusOn: boolean;
-    /** Who was said to have been paid, and how much. */
-    let paid: string[];
+    /** For whom something was said to wait, and how much. */
+    let laid: string[];
     /** What happens to the next reading of somebody's lists before its answer is given, once. */
     let beforeLists: (() => Promise<void>) | undefined;
     let logged: string[];
@@ -83,7 +84,7 @@ describe.each([
       clock = new FakeClock(NOW);
       isBonusOn = true;
       beforeLists = undefined;
-      [logged, sent, paid] = [[], [], []];
+      [logged, sent, laid] = [[], [], []];
       names.clear();
       const log = (line: string): void => void logged.push(line);
       const friends = new FriendStore(storage);
@@ -106,7 +107,7 @@ describe.each([
           return answer;
         }
       };
-      const service = new FriendService({ db, accounts: storage, games: storage, hub, isBonusOn: () => isBonusOn, onPaid: (bonuses) => bonuses.forEach(({ userId, coins }) => paid.push(`${userId.replace("account-", "")} ${coins}`)), clock: clock.now, log });
+      const service = new FriendService({ db, accounts: storage, games: storage, hub, isBonusOn: () => isBonusOn, onLaid: (bonuses) => bonuses.forEach(({ userId, coins }) => laid.push(`${userId.replace("account-", "")} ${coins}`)), clock: clock.now, log });
       const auth = {
         resolveToken: async (token: string) => {
           const user = await storage.getUserById(idOf(token));
@@ -562,7 +563,8 @@ describe.each([
         return status === 200 ? answer : `${status} ${(answer as { error: string }).error}`;
       };
       const purse = (who: Name): Promise<number> => new WalletService({ coins: storage, clock: clock.now }).getBalance(idOf(who));
-      const paidFor = async (who: Name): Promise<string[]> => (await storage.exportUserLedger(idOf(who))).filter(({ reason }) => reason === "invite_bonus").map(({ ref }) => ref.replace(idOf(who), who));
+      const waits = async (who: Name): Promise<unknown[]> => (await new ParcelStore(storage).waiting(idOf(who), [], clock.now())).map(({ coins, why }) => [coins, why]);
+      const forComing = [[INVITE_COINS.joined, { of: "invitedBy", name: "ann" }]];
       const newcomer = async (who: Name): Promise<void> => {
         clock.advance(1);
         await join(who);
@@ -582,7 +584,7 @@ describe.each([
         for (const link of [code, "ABC234", "abc234", "ABC2345", "%00", "a/b", ""]) expect(await request(null, "GET", `/friends/invite/${link}`)).toEqual([200, { player: null }]);
       });
 
-      it("whoever registers by it is a friend at once and is paid once, and both hear it", async () => {
+      it("whoever registers by it is a friend at once and has one gift to open, and both hear it", async () => {
         const code = await codeOf("ann");
         const ann = await come("ann");
         await newcomer("gil");
@@ -592,24 +594,24 @@ describe.each([
         expect(claimedFriendSchema.parse(answer)).toEqual(answer);
         expect(await newsOf(ann, gil)).toEqual([["gil accepted, 0 ask"], ["ann accepted, 0 ask"]]);
         expect(await claim("gil", code)).toBe("409 already");
-        expect([await purse("gil"), await paidFor("gil"), await lists("gil")]).toEqual([STARTING_COINS + INVITE_COINS.joined, ["gil:joined"], { friends: ["ann"] }]);
+        expect([await purse("gil"), await waits("gil"), await lists("gil")]).toEqual([STARTING_COINS, forComing, { friends: ["ann"] }]);
         expect(await newsOf(ann, gil)).toEqual([[], []]);
-        expect(paid).toEqual([`gil ${INVITE_COINS.joined}`]);
+        expect(laid).toEqual([`gil ${INVITE_COINS.joined}`]);
       });
 
-      it("while the bonus is switched off they are friends all the same, and nothing is paid or written as paid", async () => {
+      it("while the bonus is switched off they are friends all the same, and nothing waits or is written as given", async () => {
         const code = await codeOf("ann");
         const ann = await come("ann");
         await newcomer("gil");
         isBonusOn = false;
         expect(await claim("gil", code)).toEqual({ player: await personOf("ann"), friends: true });
-        expect([await purse("gil"), await paidFor("gil"), await lists("gil")]).toEqual([STARTING_COINS, [], { friends: ["ann"] }]);
+        expect([await purse("gil"), await waits("gil"), await lists("gil")]).toEqual([STARTING_COINS, [], { friends: ["ann"] }]);
         expect(await newsOf(ann)).toEqual([["gil accepted, 0 ask"]]);
         const [, invited] = await request("ann", "GET", "/friends/invited");
         expect(invited).toMatchObject({ invited: [{ player: { name: "gil" }, state: "plays" }] });
         isBonusOn = true;
         expect(await claim("gil", code)).toBe("409 already");
-        expect(paid).toEqual([]);
+        expect(laid).toEqual([]);
       });
 
       it("is not one's own, not an old account's, and not nobody's", async () => {
@@ -629,7 +631,7 @@ describe.each([
         const [ann, gil] = [await come("ann"), await come("gil")];
         expect(await claim("gil", code)).toEqual({ player: await personOf("ann"), friends: false });
         expect(await newsOf(ann, gil)).toEqual([[], []]);
-        expect(await purse("gil")).toBe(STARTING_COINS + INVITE_COINS.joined);
+        expect(await waits("gil")).toEqual(forComing);
       });
 
       it("tells the inviter how far each friend is, no further than the bonus asks, and nobody else", async () => {

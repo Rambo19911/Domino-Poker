@@ -27,9 +27,9 @@ export class ReferralService {
     return this.options.store.codeOf(userId, this.options.clock());
   }
 
-  /** A new account says by whose link it came. */
-  claim(userId: string, code: string): Promise<Claim> {
-    return this.options.store.claim(userId, code, this.options.clock());
+  /** A new account says by whose link it came. `isBonusOn`: whether the coins for that are laid ready now. */
+  claim(userId: string, code: string, isBonusOn: boolean): Promise<Claim> {
+    return this.options.store.claim(userId, code, this.options.clock(), isBonusOn);
   }
 
   async progress(userId: string): Promise<InviteProgress> {
@@ -42,7 +42,7 @@ export class ReferralService {
     return { games: finished, days: days.length, atServer: atServer > 0 };
   }
 
-  /** Pays what the account's playing has earned, itself and its inviter, if it has played enough. Asked again it pays nothing. */
+  /** Lays ready what the account's playing has earned, for itself and its inviter, if it has played enough. Asked again it brings nothing. */
   async played(userId: string): Promise<readonly InviteBonus[]> {
     return (await this.hasPlayedEnough(userId)) ? this.options.store.played(userId, this.options.clock()) : [];
   }

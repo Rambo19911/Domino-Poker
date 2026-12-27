@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { DAILY_TASKS, WEEKLY_TASKS, type WeeklyTask } from "@domino-poker/shared";
+import { DAILY_TASKS, parcelKind, WEEKLY_TASKS, type Parcel, type ParcelWhy, type social, type WeeklyTask } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useCallback, useState, type ComponentProps, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +12,8 @@ import type { UseCup } from "../../lib/cup/useCup";
 import { useCupArena } from "../../lib/cup/useCupArena";
 import { dailyTexts } from "../../lib/daily/texts";
 import { getAppStrings } from "../../lib/i18n";
+import type { SocialLine } from "../../lib/social/SocialLine";
+import { SocialLineContext } from "../../lib/social/useSocial";
 import { usePlayerStore } from "../../lib/store/usePlayerStore";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { bossTickets } from "../boss/tickets";
@@ -45,11 +47,24 @@ class Server {
   /** An answer takes this long. */
   slow = 0;
   readonly claims: string[] = [];
+  /** What is laid ready to be opened, and what of it was opened, with what it paid. */
+  laid: Parcel[] = [];
+  readonly opened = new Map<string, number>();
+  isPurseFull = false;
+  /** Everything else that was saved: the address and what was sent. */
+  readonly saved: unknown[] = [];
+  worn: Record<string, string> = {};
+  showcase: string[] | null = null;
 
   readonly fetch = async (url: string, init?: RequestInit): Promise<Response> => {
     const path = new URL(url).pathname;
     if (path === "/daily/tasks") return Response.json(this.day());
     if (path === "/weekly/tasks") return Response.json(this.week());
+    if (path === "/parcels") return Response.json({ parcels: this.laid });
+    if (path === "/parcels/open") return this.open((JSON.parse(String(init!.body)) as { ref: string }).ref);
+    if (path === "/profile/me") return this.profile(init!);
+    if (path === "/store/owned") return Response.json({ owned: ["frame.gold-casino", "reward.title.the-host"] });
+    if (path === "/store/loadout") return this.loadout(init!);
     if (!path.endsWith("/tasks/claim")) return new Promise<Response>(() => undefined);
     const { taskId } = JSON.parse(String(init!.body)) as { taskId: string };
     this.claims.push(taskId);
@@ -59,6 +74,45 @@ class Server {
     if (this.slow > 0) await new Promise((resolve) => setTimeout(resolve, this.slow));
     return answer === null ? Response.json({ error: "not_met" }, { status: 409 }) : Response.json(answer);
   };
+
+  /** Laid ready, and told of by nobody. */
+  readonly lay = (ref: string, what: number | string, why: ParcelWhy): void => {
+    const parcel = typeof what === "number" ? { coins: what, item: null } : { coins: 0, item: what };
+    this.laid = [...this.laid, { ref, ...parcel, kind: parcelKind(parcel), why }];
+  };
+
+  private async open(ref: string): Promise<Response> {
+    this.claims.push(ref);
+    if (this.fails[ref] === "refused") throw new TypeError("no network");
+    if (this.isPurseFull) return Response.json({ error: "purse_full" }, { status: 409 });
+    const parcel = this.laid.find((one) => one.ref === ref);
+    if (parcel === undefined && !this.opened.has(ref)) return Response.json({ error: "gone" }, { status: 409 });
+    this.laid = this.laid.filter((one) => one !== parcel);
+    this.opened.set(ref, parcel?.coins ?? this.opened.get(ref)!);
+    this.balance += parcel?.coins ?? 0;
+    // The news is quicker than the answer.
+    if (parcel !== undefined) news({ type: "SOCIAL_PARCEL" });
+    if (this.fails[ref] === "lost") throw new TypeError("cut off");
+    const answer = { awarded: parcel?.coins ?? 0, balance: this.balance };
+    if (this.slow > 0) await new Promise((resolve) => setTimeout(resolve, this.slow));
+    return Response.json(answer);
+  }
+
+  private profile({ method, body }: RequestInit): Response {
+    if (method === "PUT") {
+      this.saved.push(JSON.parse(String(body)));
+      this.showcase = (JSON.parse(String(body)) as { showcase: string[] | null }).showcase;
+    }
+    return Response.json({ publicStats: true, showcase: this.showcase, earned: ["trophy.win-streak", "trophy.club-host"] });
+  }
+
+  private loadout({ method, body }: RequestInit): Response {
+    if (method === "PUT") {
+      this.worn = (JSON.parse(String(body)) as { loadout: Record<string, string> }).loadout;
+      this.saved.push(this.worn);
+    }
+    return Response.json({ loadout: this.worn, public: this.worn, saved: true });
+  }
 
   private readonly paidToday = (id: string): boolean => this.paid.has(`${DAY_OF(Date.now())} ${id}`);
   private readonly paidThisWeek = (id: string): boolean => this.paid.has(`week ${id}`);
@@ -103,6 +157,18 @@ const token = () => "token-1";
 const noToken = () => undefined;
 const cup = { data: { status: "absent" }, pending: null, serverNow: () => Date.now(), refresh: vi.fn(), send: vi.fn(), live: null } as unknown as UseCup;
 
+/** The social line of the page. */
+const hearers = new Set<(message: social.ServerMessage) => void>();
+const news = (message: social.ServerMessage): void => hearers.forEach((hear) => hear(message));
+const line = {
+  get: () => null,
+  subscribe: () => () => undefined,
+  onNews: (hear: (message: social.ServerMessage) => void) => {
+    hearers.add(hear);
+    return () => hearers.delete(hear);
+  }
+} as unknown as SocialLine;
+
 type Classic = ComponentProps<typeof LobbyScreen>["classic"];
 
 function Lobby({ guest = false, classic = null }: { readonly guest?: boolean; readonly classic?: Classic }) {
@@ -122,6 +188,7 @@ function Lobby({ guest = false, classic = null }: { readonly guest?: boolean; re
     getToken: guest ? noToken : token
   } as unknown as UseAuthUser;
   return (
+    <SocialLineContext value={line}>
     <LobbyScreen
       audio={audio}
       labels={t}
@@ -145,10 +212,13 @@ function Lobby({ guest = false, classic = null }: { readonly guest?: boolean; re
       onPlayBossTicket={vi.fn()}
       onLocaleChange={vi.fn()}
     />
+    </SocialLineContext>
   );
 }
 
 const pass = (ms: number): Promise<void> => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+/** The words of what is laid ready are read when they are needed: that goes by no clock of the test. */
+const wordsAreRead = (): Promise<void> => act(async () => void (await vi.dynamicImportSettled()));
 /** The boxes that have a place, from the buttons on; one that is on its way has none any more. */
 const boxes = (): readonly HTMLElement[] => screen.queryAllByRole("button", { name: /^Open your reward/u, hidden: true }).filter((one) => one.parentElement!.dataset.place !== undefined).reverse();
 const box = (): HTMLElement => boxes()[0]!;
@@ -177,6 +247,7 @@ async function stirs(): Promise<boolean> {
 
 async function visit(guest = false) {
   const view = render(<Lobby guest={guest} />);
+  await wordsAreRead();
   await pass(100);
   // Eight have dropped into their places.
   await pass(1_400);
@@ -758,8 +829,8 @@ describe("the end of the day and other places that pay", () => {
   it("asks the server only when it was a reward that the other tab has taken, and not once the lobby is left", async () => {
     const view = await visit();
     expect([await otherTab("domino-poker-theme"), refreshed.mock.calls.length]).toEqual([0, 0]);
-    // The day's tasks and the week's; the purse is asked for by the account.
-    expect([await otherTab("domino-poker-reward-taken"), refreshed.mock.calls.length]).toEqual([2, 1]);
+    // The tasks of the day and of the week, and what is laid ready; the purse is asked for by the account.
+    expect([await otherTab("domino-poker-reward-taken"), refreshed.mock.calls.length]).toEqual([3, 1]);
     view.unmount();
     expect([await otherTab("domino-poker-reward-taken"), refreshed.mock.calls.length]).toEqual([0, 1]);
   });
@@ -776,5 +847,229 @@ describe("the end of the day and other places that pay", () => {
       said.push(heard());
     }
     expect([boxes().length, new Set(said).size]).toEqual([0, 3]);
+  });
+});
+
+describe("what the server has laid ready", () => {
+  const LONGEST = "Wwwwwwwwwwwwwwwwwwww";
+  const layThree = (): void => {
+    server.lay("came", 5_000, { of: "invitedBy", name: "Ann" });
+    server.lay("played", 10_000, { of: "fiveGames" });
+    server.lay("friend", 25_000, { of: "bonusCame", name: LONGEST });
+  };
+  const choice = (name: string): HTMLElement => screen.getByRole("button", { name, hidden: true });
+  const say = async (message: social.ServerMessage): Promise<void> => {
+    await act(async () => news(message));
+    await wordsAreRead();
+  };
+
+  it("is a box for each, and each pays its own as it opens and says what for; before that nothing of it is in the purse", async () => {
+    layThree();
+    await visit();
+    expect(names()).toEqual(["Ann invited you", "You have played your first five games", `${LONGEST} plays thanks to you`]);
+    expect([purse(), server.balance]).toEqual(["5000", 5_000]);
+    const seen: unknown[] = [];
+    for (let nth = 0; nth < 3; nth++) {
+      await press(box());
+      await pass(nth === 0 ? 1_250 : 3_000);
+      seen.push([document.querySelector<HTMLElement>(".parcelLayer")?.dataset.kind, words(), purse()]);
+      await pass(6_000);
+      seen.push(purse());
+    }
+    expect(seen).toEqual([
+      ["small", "+5,000Ann invited you", "5000"],
+      "10000",
+      ["club", "+10,000You have played your first five games", "10000"],
+      "20000",
+      ["club", `+25,000${LONGEST} plays thanks to you`, "20000"],
+      "45000"
+    ]);
+    expect([boxes().length, server.balance, server.claims]).toEqual([0, 45_000, ["came", "played", "friend"]]);
+  });
+
+  it("the purse never shows the coins before they fly in, though the news of the opening comes before its answer", async () => {
+    server.slow = 400;
+    layThree();
+    await visit();
+    await press(boxes()[2]!);
+    const sums: number[] = [];
+    for (let ms = 0; ms < 9_000; ms += 20) {
+      await pass(20);
+      if (sums.at(-1) !== Number(purse())) sums.push(Number(purse()));
+    }
+    expect([sums[0], sums.at(-1)]).toEqual([5_000, 30_000]);
+    expect(sums).toEqual([...sums].sort((a, b) => a - b));
+  });
+
+  it("stands beside the tasks, and all of them pressed at once open one after another, each once", async () => {
+    layThree();
+    server.winToday(1);
+    server.won.add("mp_finish_20");
+    await visit();
+    expect(names()).toEqual(["Daily task", "Ann invited you", "You have played your first five games", `${LONGEST} plays thanks to you`, "Weekly task"]);
+    for (const one of [...boxes()]) {
+      await press(one);
+      await press(one);
+    }
+    await pass(30_000);
+    expect([boxes().length, server.balance, purse()]).toEqual([0, 87_000, "87000"]);
+    expect(server.claims).toEqual(["win10_medium", "came", "played", "friend", "mp_finish_20"]);
+  });
+
+  it("comes into an open lobby as soon as it is told of, and what was missed comes with the next connection", async () => {
+    await visit();
+    server.lay("friend", 25_000, { of: "bonusCame", name: "Bob" });
+    await say({ type: "SOCIAL_PARCEL" });
+    await pass(1_000);
+    expect(names()).toEqual(["Bob plays thanks to you"]);
+    server.lay("played", 10_000, { of: "fiveGames" });
+    await say({ type: "SOCIAL_STATE" } as social.ServerMessage);
+    await pass(1_000);
+    expect(names()).toEqual(["You have played your first five games", "Bob plays thanks to you"]);
+    const asked = vi.mocked(fetch).mock.calls.length;
+    await say({ type: "SOCIAL_FRIEND" } as social.ServerMessage);
+    expect(vi.mocked(fetch).mock.calls.length).toBe(asked);
+  });
+
+  it("opened on another device it is gone here, and its coins are in the purse", async () => {
+    layThree();
+    await visit();
+    server.laid = server.laid.filter(({ ref }) => ref !== "friend");
+    server.opened.set("friend", 25_000);
+    server.balance += 25_000;
+    await say({ type: "SOCIAL_PARCEL" });
+    await pass(1_000);
+    expect([names().length, purse()]).toEqual([2, "30000"]);
+  });
+
+  it("opened on another device a moment before the press it pays nothing twice: the box goes without a word", async () => {
+    layThree();
+    await visit();
+    server.laid = server.laid.filter(({ ref }) => ref !== "friend");
+    server.opened.set("friend", 25_000);
+    server.balance += 25_000;
+    await press(boxes()[2]!);
+    await pass(5_000);
+    expect([names().length, purse(), words()]).toEqual([2, "30000", ""]);
+  });
+
+  it("whose answer is lost although it was paid: the box goes, and the purse has what the server says", async () => {
+    layThree();
+    server.fails = { friend: "lost" };
+    await visit();
+    await press(boxes()[2]!);
+    await pass(5_000);
+    expect([names().length, purse()]).toEqual([2, "30000"]);
+  });
+
+  it("beside a full purse it shuts again, says why and waits; the words go with the next press, and later it opens", async () => {
+    layThree();
+    await visit();
+    server.isPurseFull = true;
+    await press(box());
+    await pass(3_000);
+    expect(screen.getByRole("alert", { hidden: true }).textContent).toBe("Your purse is full. This waits for you.");
+    expect([names().length, words(), purse(), server.opened.size]).toEqual([3, "", "5000", 0]);
+    await press(document.body);
+    expect(screen.queryByRole("alert", { hidden: true })).toBeNull();
+    server.isPurseFull = false;
+    await press(box());
+    expect(screen.queryByRole("alert", { hidden: true })).toBeNull();
+    await pass(6_000);
+    expect([names().length, purse()]).toEqual([2, "10000"]);
+  });
+
+  describe("a thing that stays", () => {
+    /** It has opened, and its buttons have come a while after that. */
+    const itIsOpen = async (): Promise<void> => {
+      await pass(4_000);
+      await pass(2_000);
+    };
+
+    it("lies in an egg with its picture, stays open whatever is pressed beside it, and is put on by the way of the store", async () => {
+      server.lay("host", "reward.title.the-host", { of: "friendsPlay", count: 3 });
+      server.worn = { frame: "frame.gold-casino" };
+      await visit();
+      expect(nameOf(box())).toBe("3 friends play thanks to you");
+      await press(box());
+      await itIsOpen();
+      expect([document.querySelector<HTMLElement>(".parcelLayer")!.dataset.kind, words()]).toEqual(["egg", "The Host3 friends play thanks to youNew title"]);
+      expect(document.querySelector(".parcelWords img")!.getAttribute("src")).toBe("/assets/shop/title/the-host.webp");
+      await press(document.querySelector<HTMLElement>(".parcelLayer")!);
+      await pass(5_000);
+      expect(state()).toBe("open");
+      await press(choice("Equip"));
+      await pass(3_000);
+      expect(server.saved).toEqual([{ frame: "frame.gold-casino", title: "reward.title.the-host" }]);
+      expect([boxes().length, purse(), server.claims]).toEqual([0, "5000", ["host"]]);
+    });
+
+    it("left for later is gone as well, and nothing is put on", async () => {
+      server.lay("lord", "reward.title.lord-of-doubles", { of: "newThing" });
+      await visit();
+      await press(box());
+      await itIsOpen();
+      expect([words(), document.querySelector(".parcelWords img")]).toEqual(["Lord of DoublesNew titleDoubles in Gold", null]);
+      await press(choice("Later"));
+      await pass(3_000);
+      expect([boxes().length, server.saved, server.claims]).toEqual([0, [], ["lord"]]);
+    });
+
+    it("a trophy goes on the card, beside those the player has chosen; without a choice it is there by itself", async () => {
+      const equip = async (): Promise<void> => {
+        server.lay("streak", "trophy.win-streak", { of: "newThing" });
+        await visit();
+        await press(box());
+        await itIsOpen();
+        await press(choice("Equip"));
+        await pass(3_000);
+        cleanup();
+      };
+      await equip();
+      expect(server.saved).toEqual([]);
+      server.showcase = ["trophy.club-host"];
+      await equip();
+      expect(server.saved).toEqual([{ publicStats: true, showcase: ["trophy.club-host", "trophy.win-streak"] }]);
+      await equip();
+      expect(server.saved).toHaveLength(1);
+    });
+
+    it("waits its turn beside coins: pressed after them it opens when they are on their way", async () => {
+      server.lay("host", "reward.title.the-host", { of: "friendsPlay", count: 3 });
+      server.lay("friend", 25_000, { of: "bonusCame", name: "Bob" });
+      await visit();
+      const [coins, egg] = boxes();
+      await press(egg!);
+      await press(coins!);
+      await itIsOpen();
+      // It stays open until something is chosen, and nothing else opens meanwhile.
+      expect(states()).toEqual(["called", "open"]);
+      await press(choice("Later"));
+      await pass(8_000);
+      expect([boxes().length, purse()]).toEqual([0, "30000"]);
+    });
+  });
+
+  it("of a reason or a thing this page does not know is no box, and hides no other", async () => {
+    server.lay("next year", 7_000, { of: "crystal" } as unknown as ParcelWhy);
+    server.lay("unknown", "reward.title.of-next-year", { of: "newThing" });
+    server.lay("friend", 25_000, { of: "bonusCame", name: "Bob" });
+    await visit();
+    expect(names()).toEqual(["Bob plays thanks to you"]);
+  });
+
+  it("is not asked for by a guest, and goes with whoever logs out", async () => {
+    layThree();
+    const askedFor = (): number => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/parcels")).length;
+    const view = await visit(true);
+    await say({ type: "SOCIAL_PARCEL" });
+    expect([boxes().length, askedFor()]).toEqual([0, 0]);
+    view.rerender(<Lobby />);
+    await wordsAreRead();
+    await pass(2_000);
+    expect([boxes().length, askedFor()]).toEqual([3, 1]);
+    view.rerender(<Lobby guest />);
+    await pass(100);
+    expect(boxes().length).toBe(0);
   });
 });

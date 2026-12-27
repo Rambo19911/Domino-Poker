@@ -11,6 +11,17 @@
  */
 
 /**
+ * Coins that wait as a parcel, and are paid by its opening and by nothing else (`ParcelStore.open`). A new one is
+ * named here. The `ref` of its row is that of the parcel.
+ */
+export const PARCEL_REASONS = [
+  // For who came by another player's link, and for that player. `ref` = `<invited>:joined` or
+  // `<invited>:played`, the invited account's id: the friend and the inviter each have their own row of the second.
+  "invite_bonus"
+] as const;
+export type ParcelReason = (typeof PARCEL_REASONS)[number];
+
+/**
  * Naudas kustības iemesls. Pēc migrācijas `0010_coin_ledger_open_reason` (D6) DB vairs
  * NEpiespiež `reason` ar CHECK enum — ŠIS TS union ir VIENĪGAIS autoritatīvais iemeslu
  * avots, ko `WalletService` enforcē (domēna validācija). Jaunu iemeslu pievieno ŠEIT.
@@ -62,9 +73,7 @@ export type LedgerReason =
   // `ref` = `tree:step:<1-5>`; the fruit of a played day `tree:<yyyymmdd>`, the day of the game.
   | "tree_step"
   | "tree_fruit"
-  // For who came by another player's link, and for that player. `ref` = `<invited>:joined` or
-  // `<invited>:played`, the invited account's id: the friend and the inviter each have their own row of the second.
-  | "invite_bonus";
+  | ParcelReason;
 
 /**
  * Iemesli, ko drīkst rakstīt caur `applyLedger` (VIENA kustība). Slotu iemesli ir
@@ -78,9 +87,9 @@ export type LedgerReason =
  * paid for, so only `CoinStore.spend` and `BossTicketStore.buyBossTicket` write it, with its row of `store_spends`.
  * So is `pyramid_reward`: only `PyramidStore.settlePyramidRun` writes it, with the result it is paid for.
  * And `wheel_prize`: only `WheelStore.settleWheelSpin` writes it, with the spin.
- * And `invite_bonus`: only `ReferralStore` writes it, with the row that says who invited whom.
+ * And every `ParcelReason`: only `ParcelStore.open` writes them, with the opening.
  */
-export type LedgerWriteReason = Exclude<LedgerReason, "slot_bet" | "slot_payout" | "store_spend" | "pyramid_reward" | "wheel_prize" | "invite_bonus">;
+export type LedgerWriteReason = Exclude<LedgerReason, "slot_bet" | "slot_payout" | "store_spend" | "pyramid_reward" | "wheel_prize" | ParcelReason>;
 
 /** Viena (idempotenta) naudas kustība, ko piemēro `applyLedger`. */
 export interface LedgerEntryInput {

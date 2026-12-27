@@ -14,6 +14,7 @@ export * from "./vault.js";
 export * from "./rewards.js";
 export * from "./loadout.js";
 export * from "./publicProfile.js";
+export * from "./parcels.js";
 export * from "./matchReview.js";
 export * from "./advancedStats.js";
 export * from "./botLooks.js";

@@ -43,7 +43,8 @@ but the bidding, scoring, and special-tile rules here are their own thing.
   top finishers. Anonymous play always stays free and unaffected.
 - ✅ **Daily & weekly tasks.** Four daily single-player goals and bigger weekly ones pay out
   coins. What you have earned waits in the lobby, each reward as a wrapped gift of its own: press one, and its
-  coins fly into your purse.
+  coins fly into your purse. A title, frame, emblem or trophy that coins can't buy comes in an egg, and you can
+  put it on as soon as it opens.
 - 🎡 **The Daily Wheel.** Every finished game, won or lost, gives your account a free spin, up to
   three a day. Every prize is gold coins, up to 50,000 on the inner ring, and the chances are shown
   beside the wheel. A spin can never be bought.

@@ -53,6 +53,8 @@ import { PostgresEventBus } from "./net/PostgresEventBus.js";
 import { WebSocketGateway } from "./net/WebSocketGateway.js";
 import { buildOriginAllowList } from "./net/wsOrigin.js";
 import { attachSockets, drainWebSockets, gameSockets, MAX_CONNECTIONS_PER_IP } from "./net/wsTransport.js";
+import { createParcelHandler } from "./parcels/parcelRoutes.js";
+import { ParcelService } from "./parcels/ParcelService.js";
 import { ProfileService } from "./profile/ProfileService.js";
 import { PyramidService } from "./pyramid/PyramidService.js";
 import { createReviewHandler } from "./review/reviewRoutes.js";
@@ -550,7 +552,7 @@ const social = new SocialGateway({
   isSwitchedOn: () => switches.isOn("social")
 });
 gatewayHolder.social = social;
-// The coins for invited friends: paid in the background, once a friend has played enough.
+// The coins for invited friends: laid ready in the background, once a friend has played enough.
 const inviteBonuses =
   hub && wallet && isFinishedGamesStore(storage)
     ? new InviteBonuses({
@@ -558,15 +560,14 @@ const inviteBonuses =
         games: storage,
         online: () => hub.online(),
         isOn: () => switches.isOn("inviteBonus"),
-        balanceOf: (userId) => wallet.getBalance(userId),
-        tell: (userId, balance) => gateway.sendToAccount(userId, { type: "WALLET_UPDATED", balance }),
+        tell: (userId) => hub.toUser(userId, { type: "SOCIAL_PARCEL" }),
         clock,
         log: (line) => console.error(line)
       })
     : undefined;
 inviteBonuses?.start();
 switches.onChange((off) => {
-  // What was owed while the bonus was off is paid now; still off, it does nothing.
+  // What was owed while the bonus was off is laid ready now; still off, it does nothing.
   inviteBonuses?.roundNow();
   // Before the line itself is closed, or its pages would never hear why.
   hub?.switched(off);
@@ -928,7 +929,7 @@ const server = createHealthHttpServer({
               games: storage,
               hub,
               isBonusOn: () => switches.isOn("inviteBonus"),
-              onPaid: (bonuses) => inviteBonuses?.paid(bonuses),
+              onLaid: (bonuses) => inviteBonuses?.laid(bonuses),
               clock,
               log: (line) => console.error(line)
             }),
@@ -936,6 +937,25 @@ const server = createHealthHttpServer({
             clock,
             dev: config.nodeEnv !== "production",
             trustProxy: config.trustProxy
+          })
+        ]
+      : []),
+    ...(authService && profiles
+      ? [
+          createParcelHandler({
+            auth: authService,
+            service: new ParcelService({
+              db: storage,
+              profiles,
+              onOpened: (userId, { balance }) => {
+                hub?.toUser(userId, { type: "SOCIAL_PARCEL" });
+                gateway.sendToAccount(userId, { type: "WALLET_UPDATED", balance });
+              },
+              clock
+            }),
+            webOrigins: config.webOrigins,
+            clock,
+            dev: config.nodeEnv !== "production"
           })
         ]
       : []),

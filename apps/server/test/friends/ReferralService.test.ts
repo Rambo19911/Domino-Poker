@@ -1,7 +1,8 @@
-import { FRIENDS_CONFIG, INVITE_COINS, STARTING_COINS } from "@domino-poker/shared";
+import { FRIENDS_CONFIG, INVITE_COINS } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { ReferralService } from "../../src/friends/ReferralService.js";
+import { ParcelStore } from "../../src/storage/ParcelStore.js";
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
 import { ReferralStore } from "../../src/storage/ReferralStore.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
@@ -32,7 +33,7 @@ describe.each([
   { name: "SQLite", open: openSqlite, available: true },
   { name: "PostgreSQL", open: openPostgres, available: postgresUrl !== undefined && postgresUrl !== "" }
 ])("invitations on $name", ({ open, available }) => {
-  describe.runIf(available)("from the link to the coins", () => {
+  describe.runIf(available)("from the link to the gifts", () => {
     let now: number;
     let storage: SqliteStorage | PostgresStorage;
     let wallet: WalletService;
@@ -50,7 +51,7 @@ describe.each([
       const code = await referrals.codeOf("ann");
       now = REGISTERED;
       await register("bob");
-      expect(await referrals.claim("bob", code)).toEqual({ answer: "claimed", inviterId: "ann", friends: true });
+      expect(await referrals.claim("bob", code, true)).toEqual({ answer: "claimed", inviterId: "ann", friends: true });
     });
 
     afterEach(() => drop());
@@ -67,22 +68,23 @@ describe.each([
         await storage.recordGameResult({ id: `g${(games += 1)}`, userId: "bob", mode, placement: 4, roundCount: 7, bidMet: 7, bidExceeded: 0, bidMissed: 0, completedAt: now, ...how });
       }
     };
-    const purses = async () => [(await wallet.getBalance("bob")) - STARTING_COINS, (await wallet.getBalance("ann")) - STARTING_COINS];
+    /** The coins that wait for each. */
+    const waits = () => Promise.all(["bob", "ann"].map(async (id) => (await new ParcelStore(storage).waiting(id, [], now)).reduce((sum, { coins }) => sum + coins, 0)));
     const both = [{ userId: "bob", coins: INVITE_COINS.played }, { userId: "ann", coins: INVITE_COINS.inviter }];
 
-    it("the last of the three things that are asked for pays both, and no game after it pays again", async () => {
+    it("the last of the three things that are asked for brings gifts for both, and no game after it brings more", async () => {
       await play("sp", 0, 0, 1, 4);
       expect(await referrals.played("bob")).toEqual([]);
-      expect(await purses()).toEqual([5_000, 0]);
+      expect(await waits()).toEqual([5_000, 0]);
       await play("mp", 4);
       expect(await referrals.played("bob")).toEqual(both);
-      expect(await purses()).toEqual([15_000, 25_000]);
+      expect(await waits()).toEqual([15_000, 25_000]);
       await play("mp", 5, 6);
       expect(await Promise.all([referrals.played("bob"), referrals.played("bob")])).toEqual([[], []]);
-      expect(await purses()).toEqual([15_000, 25_000]);
+      expect(await waits()).toEqual([15_000, 25_000]);
     });
 
-    it("too few games, too few days or no game at the server's tables pay nothing", async () => {
+    it("too few games, too few days or no game at the server's tables bring nothing", async () => {
       const progress = () => referrals.progress("bob");
       expect(await progress()).toEqual({ games: 0, days: 0, atServer: false });
       // Five games in one evening, the last of them after midnight (UTC): two days.
@@ -101,11 +103,11 @@ describe.each([
       expect(await referrals.played("bob")).toEqual(both);
     });
 
-    it("games against bots alone, which a script can report, pay nothing, however many", async () => {
+    it("games against bots alone, which a script can report, bring nothing, however many", async () => {
       await play("sp", 0, 1, 2, 3, 4, 5, 6, 7);
       expect(await referrals.progress("bob")).toEqual({ games: 8, days: 8, atServer: false });
       expect(await referrals.played("bob")).toEqual([]);
-      expect(await purses()).toEqual([5_000, 0]);
+      expect(await waits()).toEqual([5_000, 0]);
     });
 
     it("who came by nobody's link plays without a bonus", async () => {

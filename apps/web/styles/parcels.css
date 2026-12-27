@@ -45,6 +45,28 @@
   transform: translateX(calc(var(--place) * -1 * var(--parcel-wide)));
 }
 
+/* Why the last one has shut again: under the row, until the next press. */
+.lobbyParcels {
+  position: relative;
+}
+
+.lobbyParcels > .parcelFull {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: max-content;
+  max-width: 300px;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-md);
+  font-weight: var(--weight-medium);
+  line-height: 1.35;
+  text-align: right;
+  text-shadow: 0 1px 6px rgb(var(--shadow-rgb));
+  text-wrap: balance;
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   /* One that opens starts from where it stands in the end. */
   :root:not([data-theme-motion="static"]) .parcelPlace:not(:has(> .parcel[data-state="opening"])) {
@@ -236,10 +258,17 @@
   top: calc(var(--parcel-top) + 5.9 * var(--parcel-u));
 }
 
+/* A title without a picture has its name where it is under one: just above the egg. */
+[data-kind="egg"] > .parcelWords:not(:has(> img)) {
+  margin-top: calc(15.4 * var(--parcel-u));
+}
+
 /* Beside those that wait, or under them (`wordsPlace`, lib/parcels/stage.ts). */
 [data-kind="small"] > .parcelWords {
-  top: var(--words-y);
+  /* A sum and one line are 4.77 hundredths high. A second line, for a long name, moves the sum up: what the lobby has lies below. */
+  top: auto;
   right: calc(100% - var(--words-x));
+  bottom: calc(100% - var(--words-y) - 4.77 * var(--parcel-u));
   left: auto;
   width: min(24 * var(--parcel-u), var(--words-x) - 12px);
   text-align: right;
@@ -277,6 +306,13 @@
 }
 
 @media (orientation: portrait) and (max-width: 768px) {
+  /* The row stands on the left there: from the edge of all that the lobby has. */
+  .lobbyParcels > .parcelFull {
+    right: auto;
+    left: 12px;
+    text-align: left;
+  }
+
   /* The window ends there. */
   .parcel > b {
     right: calc(50% + 0.12 * var(--parcel-tall));
@@ -312,11 +348,18 @@
     height: calc(44 * var(--parcel-u));
   }
 
-  /* Under them there: beside them is no room. */
+  [data-kind="egg"] > .parcelWords:not(:has(> img)) {
+    margin-top: calc(42.4 * var(--parcel-u));
+  }
+
+  /* Under them there: beside them is no room. As wide to both sides, and never out of the window. */
   [data-kind="small"] > .parcelWords {
+    --words-half: min(25 * var(--parcel-u), var(--words-x) - 12px);
+    top: var(--words-y);
     right: auto;
-    left: calc(var(--words-x) - 25 * var(--parcel-u));
-    width: calc(50 * var(--parcel-u));
+    bottom: auto;
+    left: calc(var(--words-x) - var(--words-half));
+    width: calc(2 * var(--words-half));
     text-align: center;
   }
 

@@ -1,6 +1,6 @@
 import { FRIENDS_CONFIG, INVITE_COINS, STARTING_COINS } from "@domino-poker/shared";
-import { Pool, type PoolClient } from "pg";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import type { BanRecord } from "../../src/admin/AdminStore.js";
 import { InviteBonuses, type InviteBonusesOptions } from "../../src/friends/InviteBonuses.js";
@@ -8,14 +8,15 @@ import { SocialHub } from "../../src/social/SocialHub.js";
 import type { FinishedGamesStore } from "../../src/storage/finishedGames.js";
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
 import { ReferralStore } from "../../src/storage/ReferralStore.js";
-import type { ScriptRunner } from "../../src/storage/script.js";
+import { rowsOf, type ScriptRunner } from "../../src/storage/script.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
 import { FakeClock } from "../cup/fakeClock.js";
 import { publicKeyOf } from "../cup/keys.js";
 import { createTestSchema, describeIfPostgres, postgresUrl, type TestSchema } from "../cup/pgSchema.js";
+import { DyingPool } from "../dyingPool.js";
 
-/** From the game that was the last one needed to the coins, whatever happens to the server in between. */
+/** From the game that was the last one needed to the gifts that wait, whatever happens to the server in between. What opening them pays: `test/parcels/`. */
 
 const MINUTE = 60_000;
 const DAY = 86_400_000;
@@ -41,29 +42,25 @@ const openPostgres = async () => {
   return { storage, second, drop };
 };
 
-/** People, their games and their purses, in whatever database. */
+/** People, their games and what waits for them, in whatever database. */
 class World {
   now = START;
   private count = 0;
 
-  constructor(
-    readonly storage: Storage,
-    private readonly wallet = new WalletService({ coins: storage, clock: () => this.now })
-  ) {}
+  constructor(readonly storage: Storage) {}
 
   async join(id: string): Promise<void> {
     await this.storage.createUser({ id, username: id, usernameNorm: id, passwordHash: "x", avatar: "avatar-01", createdAt: this.now, updatedAt: this.now });
-    await this.wallet.grantSignupBonus(id);
+    await new WalletService({ coins: this.storage, clock: () => this.now }).grantSignupBonus(id);
   }
 
-  /** `friends` come by the link of `host`, who is here longer. `coins` off: as a claim is written while the bonus is switched off. */
-  async invite(host: string, friends: readonly string[], coins = true): Promise<void> {
+  /** `friends` come by the link of `host`, who is here longer. `isBonusOn`: false while the bonus is switched off. */
+  async invite(host: string, friends: readonly string[], isBonusOn = true): Promise<void> {
     const store = new ReferralStore(this.storage);
     const code = await store.codeOf(host, this.now - DAY);
     for (const friend of friends) {
       await this.join(friend);
-      expect(await store.claim(friend, code, this.now)).toMatchObject({ answer: "claimed" });
-      if (!coins) await this.storage.runScript(withoutTheStart(friend), () => true);
+      expect(await store.claim(friend, code, this.now, isBonusOn)).toMatchObject({ answer: "claimed" });
     }
   }
 
@@ -77,21 +74,29 @@ class World {
     }
   }
 
-  /** What each of them has beside the start every account gets. */
-  async purses(...ids: readonly string[]): Promise<number[]> {
-    return Promise.all(ids.map(async (id) => (await this.wallet.getBalance(id)) - STARTING_COINS));
+  /** The coins that wait for each of them. */
+  async waiting(...ids: readonly string[]): Promise<number[]> {
+    return Promise.all(ids.map(async (id) => (await this.parcelsOf(id)).reduce((sum, { coins }) => sum + Number(coins), 0)));
   }
 
-  /** Every payment there is. */
-  async payments(...ids: readonly string[]): Promise<string[]> {
-    const rows = await Promise.all(ids.map(async (id) => (await this.storage.exportUserLedger(id)).filter(({ reason }) => reason === "invite_bonus").map(({ ref, delta }) => `${id}: ${ref} ${delta}`)));
+  /** Every gift there is. */
+  async gifts(...ids: readonly string[]): Promise<string[]> {
+    const rows = await Promise.all(ids.map(async (id) => (await this.parcelsOf(id)).map(({ ref, coins }) => `${id}: ${ref} ${coins}`)));
     return rows.flat().sort();
   }
 
-  balanceOf = (id: string): Promise<number> => this.wallet.getBalance(id);
+  /** Whoever has more or less in the purse than the start every account gets. */
+  async paid(): Promise<unknown> {
+    return this.storage.runScript(rowsOf(z.unknown(), { sql: `SELECT user_id FROM coin_balances WHERE balance <> ${STARTING_COINS}`, values: [] }), () => true);
+  }
+
+  private parcelsOf(id: string): Promise<readonly { readonly ref: string; readonly coins: number | string }[]> {
+    const row = z.object({ ref: z.string(), coins: z.union([z.number(), z.string()]) });
+    return this.storage.runScript(rowsOf(row, { sql: `SELECT ref, coins FROM parcels WHERE user_id = @1 AND reason = 'invite_bonus' AND opened_at IS NULL`, values: [id] }), () => true);
+  }
 }
 
-/** All that bob and ann are ever paid for bob. */
+/** All that bob and ann are ever given for bob. */
 const WHOLE = [`ann: bob:played ${inviter}`, `bob: bob:joined ${joined}`, `bob: bob:played ${played}`];
 const ENOUGH = [0, 0, 1, 1, 2] as const;
 
@@ -100,13 +105,13 @@ describe.each([
   { name: "SQLite", open: openSqlite, available: true },
   { name: "PostgreSQL", open: openPostgres, available: postgresUrl !== undefined && postgresUrl !== "" }
 ])("the coins for an invited friend on $name", ({ open, available }) => {
-  describe.runIf(available)("from the last game to the purse", () => {
+  describe.runIf(available)("from the last game to the gift", () => {
     let world: World;
     let second: Storage;
     let drop: () => Promise<void>;
     let isOn: boolean;
     let online: string[];
-    let told: [who: string, balance: number][];
+    let told: string[];
     let logged: string[];
     let started: InviteBonuses[];
 
@@ -117,8 +122,7 @@ describe.each([
         games: world.storage,
         online: () => online,
         isOn: () => isOn,
-        balanceOf: world.balanceOf,
-        tell: (userId, balance) => void told.push([userId, balance - STARTING_COINS]),
+        tell: (userId) => void told.push(userId),
         clock: () => world.now,
         log: (line) => void logged.push(line),
         ...options
@@ -137,8 +141,10 @@ describe.each([
 
     afterEach(async () => {
       await Promise.all(started.map((bonuses) => bonuses.stop()));
+      const paid = await world.paid();
       await drop();
       expect(logged).toEqual([]);
+      expect(paid).toEqual([]);
     });
 
     describe("when", () => {
@@ -148,12 +154,12 @@ describe.each([
         await world.play("cat", "mp", 0, 0, 0, 1, 1);
         await world.play("bob", "mp", 0, 0, 1, 1);
         await bonuses.round();
-        expect(await world.purses("ann", "bob", "cat")).toEqual([0, joined, joined]);
+        expect(await world.waiting("ann", "bob", "cat")).toEqual([0, joined, joined]);
         await world.play("bob", "sp", 2);
         await bonuses.round();
-        expect(await world.purses("ann", "bob", "cat")).toEqual([inviter, joined + played, joined]);
+        expect(await world.waiting("ann", "bob", "cat")).toEqual([inviter, joined + played, joined]);
         await bonuses.round();
-        expect(await world.payments("ann", "bob")).toEqual(WHOLE);
+        expect(await world.gifts("ann", "bob")).toEqual(WHOLE);
       });
 
       it("the eleventh friend is paid at once, and their inviter on the day the first of the ten is 30 days old, once", async () => {
@@ -167,19 +173,19 @@ describe.each([
           if (n === 0) world.now += DAY;
         }
         const last = friends.at(-1)!;
-        expect(await world.purses("ann", last)).toEqual([paidFriends * inviter, joined + played]);
+        expect(await world.waiting("ann", last)).toEqual([paidFriends * inviter, joined + played]);
         const firstPaid = world.now - DAY;
 
         world.now = firstPaid + paidDays * DAY - 1;
         await bonuses.round();
-        expect(await world.purses("ann")).toEqual([paidFriends * inviter]);
+        expect(await world.waiting("ann")).toEqual([paidFriends * inviter]);
         world.now += 1;
         await Promise.all([bonuses.round(), server({ db: second, games: second }).round()]);
-        expect(await world.purses("ann", last)).toEqual([(paidFriends + 1) * inviter, joined + played]);
-        await vi.waitFor(() => expect(told.at(-1)).toEqual(["ann", (paidFriends + 1) * inviter]));
+        expect(await world.waiting("ann", last)).toEqual([(paidFriends + 1) * inviter, joined + played]);
+        expect(told.at(-1)).toBe("ann");
         world.now += 90 * DAY;
         await bonuses.round();
-        expect(await world.payments("ann")).toHaveLength(paidFriends + 1);
+        expect(await world.gifts("ann")).toHaveLength(paidFriends + 1);
       });
 
       it("who has just finished a game online is paid without waiting for the round", async () => {
@@ -188,8 +194,8 @@ describe.each([
         await world.invite("ann", ["bob"]);
         await world.play("bob", "mp", ...ENOUGH);
         bonuses.look("bob");
-        await vi.waitFor(async () => expect(await world.payments("ann", "bob")).toEqual(WHOLE));
-        await vi.waitFor(() => expect(told).toEqual([["bob", joined + played], ["ann", inviter]]));
+        await vi.waitFor(async () => expect(await world.gifts("ann", "bob")).toEqual(WHOLE));
+        expect(told).toEqual(["bob", "ann"]);
       });
 
       it("somebody who opens a page, and somebody who has left, are looked at then", async () => {
@@ -208,7 +214,7 @@ describe.each([
         await world.invite("ann", ["bob", "cat"]);
         await world.play("bob", "mp", ...ENOUGH);
         hub.connected(page("bob"));
-        await vi.waitFor(async () => expect(await world.payments("ann", "bob")).toEqual(WHOLE));
+        await vi.waitFor(async () => expect(await world.gifts("ann", "bob")).toEqual(WHOLE));
 
         const cats = page("cat");
         hub.connected(cats);
@@ -217,7 +223,7 @@ describe.each([
         hub.disconnected(cats);
         clock.advance(MINUTE);
         expect(hub.online()).toEqual(["bob"]);
-        await vi.waitFor(async () => expect(await world.purses("cat")).toEqual([joined + played]));
+        await vi.waitFor(async () => expect(await world.waiting("cat")).toEqual([joined + played]));
         await hub.stop();
       });
 
@@ -230,12 +236,12 @@ describe.each([
           const round = vi.spyOn(bonuses, "round");
           bonuses.start();
           await round.mock.results[0]!.value;
-          expect(await world.purses("bob")).toEqual([joined]);
+          expect(await world.waiting("bob")).toEqual([joined]);
           await world.play("bob", "sp", 2);
           await vi.advanceTimersByTimeAsync(MINUTE);
           expect(round).toHaveBeenCalledTimes(2);
           await round.mock.results[1]!.value;
-          expect(await world.payments("ann", "bob")).toEqual(WHOLE);
+          expect(await world.gifts("ann", "bob")).toEqual(WHOLE);
         } finally {
           vi.useRealTimers();
         }
@@ -258,8 +264,8 @@ describe.each([
 
           await server().round();
           await server().round();
-          expect(await world.payments(host, friend), `died after ${calls}`).toEqual([`${host}: ${friend}:played ${inviter}`, `${friend}: ${friend}:joined ${joined}`, `${friend}: ${friend}:played ${played}`]);
-          expect(await world.purses(host, friend)).toEqual([inviter, joined + played]);
+          expect(await world.gifts(host, friend), `died after ${calls}`).toEqual([`${host}: ${friend}:played ${inviter}`, `${friend}: ${friend}:joined ${joined}`, `${friend}: ${friend}:played ${played}`]);
+          expect(await world.waiting(host, friend)).toEqual([inviter, joined + played]);
         }
       });
 
@@ -274,8 +280,8 @@ describe.each([
           online = [friend];
           for (const each of [one, other, one, other]) each.look(friend);
           await Promise.all([one.round(), other.round(), one.round(), other.round()]);
-          await vi.waitFor(async () => expect(await world.purses(host, friend)).toEqual([inviter, joined + played]));
-          expect(await world.payments(host, friend)).toHaveLength(3);
+          await vi.waitFor(async () => expect(await world.waiting(host, friend)).toEqual([inviter, joined + played]));
+          expect(await world.gifts(host, friend)).toHaveLength(3);
         }
       });
     });
@@ -293,15 +299,15 @@ describe.each([
         bonuses.start();
         bonuses.look("bob");
         await bonuses.round();
-        expect(await world.payments("ann", "bob", "cat")).toEqual([]);
+        expect(await world.gifts("ann", "bob", "cat")).toEqual([]);
         expect(asked).toBe(0);
 
         isOn = true;
         bonuses.roundNow();
-        await vi.waitFor(async () => expect(await world.payments("ann", "bob", "cat")).toEqual([WHOLE[0], WHOLE[1], WHOLE[2], `cat: cat:joined ${joined}`]));
+        await vi.waitFor(async () => expect(await world.gifts("ann", "bob", "cat")).toEqual([WHOLE[0], WHOLE[1], WHOLE[2], `cat: cat:joined ${joined}`]));
         await bonuses.round();
-        expect(await world.purses("ann", "bob", "cat")).toEqual([inviter, joined + played, joined]);
-        await vi.waitFor(() => expect(new Map(told)).toEqual(new Map([["ann", inviter], ["bob", joined + played], ["cat", joined]])));
+        expect(await world.waiting("ann", "bob", "cat")).toEqual([inviter, joined + played, joined]);
+        expect([...new Set(told)].sort()).toEqual(["ann", "bob", "cat"]);
       });
 
       it("it ends a round in the middle, and the rest is paid later", async () => {
@@ -311,15 +317,15 @@ describe.each([
         const db: ScriptRunner = {
           runScript: async (script, keep) => {
             const answer = await world.storage.runScript(script, keep);
-            isOn = (await world.payments("ann")).length === 0;
+            isOn = (await world.gifts("ann")).length === 0;
             return answer;
           }
         };
         await server({ db }).round();
-        expect(await world.payments("ann")).toHaveLength(1);
+        expect(await world.gifts("ann")).toHaveLength(1);
         isOn = true;
         await server().round();
-        expect(await world.purses("ann", ...friends)).toEqual([3 * inviter, ...friends.map(() => joined + played)]);
+        expect(await world.waiting("ann", ...friends)).toEqual([3 * inviter, ...friends.map(() => joined + played)]);
       });
 
       it("a friend whose bonus for playing is paid gets the one for coming with it", async () => {
@@ -327,7 +333,7 @@ describe.each([
         await world.play("bob", "mp", ...ENOUGH);
         expect(await new ReferralStore(world.storage).played("bob", world.now)).toEqual([{ userId: "bob", coins: joined }, { userId: "bob", coins: played }, { userId: "ann", coins: inviter }]);
         await server().round();
-        expect(await world.payments("ann", "bob")).toEqual(WHOLE);
+        expect(await world.gifts("ann", "bob")).toEqual(WHOLE);
       });
     });
 
@@ -342,13 +348,13 @@ describe.each([
         online = ["bob"];
         const bonuses = server();
         await bonuses.round();
-        expect(await world.payments("ann", "bob")).toEqual([]);
+        expect(await world.gifts("ann", "bob")).toEqual([]);
         const store = new ReferralStore(world.storage);
         expect([await store.payJoined("bob", world.now), await store.played("bob", world.now)]).toEqual([[], []]);
         await world.storage.revokeBan("ban of bob", world.now);
         online = [];
         await bonuses.round();
-        expect(await world.payments("ann", "bob")).toEqual(WHOLE);
+        expect(await world.gifts("ann", "bob")).toEqual(WHOLE);
       });
 
       it("does not bring its inviter coins either when it waits for a free place, and holds up nobody behind it", async () => {
@@ -363,7 +369,7 @@ describe.each([
         world.now += paidDays * DAY;
         await ban("cat", { kind: "temporary", expiresAt: world.now + DAY });
         await bonuses.round();
-        const paidFor = async (): Promise<string[]> => (await world.payments("ann")).filter((line) => /cat|dan/u.test(line));
+        const paidFor = async (): Promise<string[]> => (await world.gifts("ann")).filter((line) => /cat|dan/u.test(line));
         expect(await paidFor()).toEqual([`ann: dan:played ${inviter}`]);
         await bonuses.round();
         expect(await new ReferralStore(world.storage).waitingInviters(world.now)).toEqual([]);
@@ -389,7 +395,7 @@ describe.each([
 
         for (const id of everybody.filter((who) => who !== "eve")) expect(await store.payJoined(id, world.now)).toEqual([]);
         expect(await Promise.all([1, 2, 3].map(() => store.payJoined("eve", world.now)))).toContainEqual([{ userId: "eve", coins: joined }]);
-        expect(await world.purses("eve", "bob", "ann")).toEqual([joined, joined, inviter]);
+        expect(await world.waiting("eve", "bob", "ann")).toEqual([joined, joined, inviter]);
         expect(await store.openOf(["eve"])).toEqual([{ invitedId: "eve", owesJoined: false }]);
       });
     });
@@ -447,10 +453,10 @@ describe.each([
           }
         };
         await server({ games }).round();
-        expect(await world.purses("ann", "bob", "cat")).toEqual([inviter, joined, joined + played]);
+        expect(await world.waiting("ann", "bob", "cat")).toEqual([inviter, joined, joined + played]);
         expect(logged.splice(0)).toEqual(["[friends] 1 of 2 could not be looked at for the bonus of an invited friend, and will be again (Error 57014)"]);
         await server().round();
-        expect(await world.purses("ann", "bob")).toEqual([2 * inviter, joined + played]);
+        expect(await world.waiting("ann", "bob")).toEqual([2 * inviter, joined + played]);
       });
 
       it("a database that does not answer keeps nobody waiting, and is asked again", async () => {
@@ -477,51 +483,22 @@ describe.each([
         await vi.waitFor(() => expect(logged).toHaveLength(2));
         expect(new Set(logged.splice(0))).toEqual(new Set(["[friends] nobody was looked at for the bonus of an invited friend this time (Error 08006)"]));
         await bonuses.round();
-        expect(await world.payments("ann", "bob")).toEqual(WHOLE);
+        expect(await world.gifts("ann", "bob")).toEqual(WHOLE);
       });
     });
 
-    describe("both hear of their coins", () => {
-      it("each with what is in the purse then, and nobody else", async () => {
-        await world.invite("ann", ["bob", "cat"]);
+    describe("both hear that something waits", () => {
+      it("each once for all that is laid at a time, and nobody else", async () => {
+        await world.invite("ann", ["bob", "cat"], false);
         await world.play("bob", "mp", ...ENOUGH);
         const bonuses = server();
         await bonuses.round();
-        // Of two at once each account hears once.
-        bonuses.paid([{ userId: "cat", coins: 1 }, { userId: "cat", coins: 2 }]);
-        await bonuses.stop();
-        expect(told).toEqual([["bob", joined + played], ["ann", inviter], ["cat", joined]]);
-      });
-
-      it("of several payments at once the last that is told is the newest", async () => {
-        const friends = ["bob", "cat", "dan"];
-        await world.invite("ann", friends);
-        for (const friend of friends) await world.play(friend, "mp", ...ENOUGH);
-        let slow = 30;
-        const balanceOf = async (userId: string): Promise<number> => {
-          const balance = await world.balanceOf(userId);
-          await new Promise((resolve) => setTimeout(resolve, (slow = Math.max(0, slow - 10))));
-          return balance;
-        };
-        const bonuses = server({ balanceOf });
+        expect([...new Set(told)].sort()).toEqual(["ann", "bob", "cat"]);
+        told.length = 0;
         await bonuses.round();
-        await bonuses.stop();
-        expect(told.filter(([who]) => who === "ann").at(-1)).toEqual(["ann", 3 * inviter]);
-      });
-
-      it("a purse that can not be read is not told, its coins are there, and the next one is told", async () => {
-        await world.invite("ann", ["bob"]);
-        await world.play("bob", "mp", ...ENOUGH);
-        const balanceOf = async (userId: string): Promise<number> => {
-          if (userId === "bob") throw new Error("no purse of bob");
-          return world.balanceOf(userId);
-        };
-        const bonuses = server({ balanceOf });
-        await bonuses.round();
-        await bonuses.stop();
-        expect(told).toEqual([["ann", inviter]]);
-        expect(await world.payments("ann", "bob")).toEqual(WHOLE);
-        expect(logged.splice(0)).toEqual(["[friends] somebody was not told of their coins (Error)"]);
+        expect(told).toEqual([]);
+        bonuses.laid([{ userId: "cat", coins: 1 }, { userId: "cat", coins: 2 }]);
+        expect(told).toEqual(["cat"]);
       });
     });
 
@@ -553,15 +530,15 @@ describe.each([
         await vi.waitFor(() => expect(stopping).toBeDefined());
         await stopping;
         isClosed = true;
-        expect(await world.payments("ann")).toHaveLength(1);
-        expect(told.map(([who]) => who).sort()).toEqual(["ann", expect.stringMatching(/^bob-\d$/u)]);
+        expect(await world.gifts("ann")).toHaveLength(1);
+        expect([...told].sort()).toEqual(["ann", expect.stringMatching(/^bob-\d$/u)]);
         bonuses.look("bob-1");
         bonuses.roundNow();
         await bonuses.round();
-        expect(await world.payments("ann")).toHaveLength(1);
+        expect(await world.gifts("ann")).toHaveLength(1);
 
         await server().round();
-        expect(await world.payments("ann")).toHaveLength(3);
+        expect(await world.gifts("ann")).toHaveLength(3);
       });
     });
   });
@@ -591,7 +568,7 @@ describeIfPostgres("a server that dies inside a transaction, on PostgreSQL", () 
       await world.invite(host, [friend], false);
       await world.play(friend, "mp", ...ENOUGH);
       const serve = (database: PostgresStorage): InviteBonuses =>
-        new InviteBonuses({ db: database, games: database, online: () => [friend], isOn: () => true, balanceOf: world.balanceOf, tell: () => undefined, clock: () => world.now, log: () => undefined });
+        new InviteBonuses({ db: database, games: database, online: () => [friend], isOn: () => true, tell: () => undefined, clock: () => world.now, log: () => undefined });
 
       const pool = new DyingPool(schema.url);
       const doomed = await PostgresStorage.fromPool(pool as never);
@@ -599,55 +576,20 @@ describeIfPostgres("a server that dies inside a transaction, on PostgreSQL", () 
       await serve(doomed).round();
       survived = !pool.isDead;
       await pool.end();
-      const after = await world.payments(host, friend);
-      const purses = await world.purses(host, friend);
-      // Either only the start, or everything: a friend paid for playing has an inviter who is paid or who waits.
+      const after = await world.gifts(host, friend);
+      const purses = await world.waiting(host, friend);
+      // Either only the start, or everything: a friend given something for playing has an inviter who has, or who waits.
       expect([[0, 0], [0, joined], [inviter, joined + played]], `died after ${statements}`).toContainEqual(purses);
       expect(after).toHaveLength(purses[0] === 0 ? (purses[1] === 0 ? 0 : 1) : 3);
       if (after.length === 1) paidInPart += 1;
 
       await serve(storage).round();
-      expect(await world.payments(host, friend), `died after ${statements}`).toHaveLength(3);
-      expect(await world.purses(host, friend)).toEqual([inviter, joined + played]);
+      expect(await world.gifts(host, friend), `died after ${statements}`).toHaveLength(3);
+      expect(await world.waiting(host, friend)).toEqual([inviter, joined + played]);
     }
     expect(paidInPart).toBeGreaterThan(0);
   }, 120_000);
 });
-
-/** The database as a process has it that dies after `left` more statements: its connections are cut, and no transaction of it ends. */
-class DyingPool {
-  left = Infinity;
-  isDead = false;
-  private readonly pool: Pool;
-
-  constructor(connectionString: string) {
-    this.pool = new Pool({ connectionString, max: 4 });
-    this.pool.on("error", () => undefined);
-  }
-
-  private live(): void {
-    if (this.left <= 0) {
-      this.isDead = true;
-      throw new Error("the process is dead");
-    }
-    this.left -= 1;
-  }
-
-  async query(text: string, values?: unknown[]): Promise<never> {
-    this.live();
-    return (await this.pool.query(text, values)) as never;
-  }
-
-  async connect(): Promise<{ query: PoolClient["query"]; release: () => void }> {
-    const client = await this.pool.connect();
-    const query = async (text: string, values?: unknown[]): Promise<unknown> => (this.live(), client.query(text, values));
-    return { query: query as unknown as PoolClient["query"], release: () => client.release(this.isDead) };
-  }
-
-  end(): Promise<void> {
-    return this.pool.end();
-  }
-}
 
 /** What the server asks a database, as methods that can be taken along. */
 const gamesOf = (storage: Storage): FinishedGamesStore => ({
@@ -685,12 +627,6 @@ function mortal(storage: Storage, calls: number, moment: "before" | "after") {
     countServerGames: (userId) => live(() => games.countServerGames(userId))
   };
   return { storage: dying, isDead: () => isDead };
-}
-
-/** Takes back the coins for coming by the link, as if they had never been paid. */
-function* withoutTheStart(invitedId: string) {
-  yield { sql: `DELETE FROM coin_ledger WHERE user_id = @1 AND reason = 'invite_bonus'`, values: [invitedId] };
-  yield { sql: `UPDATE coin_balances SET balance = balance - ${joined} WHERE user_id = @1`, values: [invitedId] };
 }
 
 /** Invitations straight into the table. */

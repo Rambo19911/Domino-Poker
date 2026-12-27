@@ -3002,7 +3002,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
       });
     });
 
-    describe("who invited whom, and what is paid for it", () => {
+    describe("who invited whom, and what waits for them for it", () => {
       const DAY = 86_400_000;
       const NOW = 1_800_000_000_000;
       const { paidFriends, paidDays, maxFriends } = FRIENDS_CONFIG;
@@ -3029,31 +3029,43 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         }
       };
       const named = (name: string, count: number) => Array.from({ length: count }, (_, n) => `${name}-${n}`);
-      /** Every bonus in the ledger, as "whose: ref coins". */
-      const ledger = async () => {
-        const rows = (await query("SELECT user_id, ref, delta FROM coin_ledger WHERE reason = 'invite_bonus'")) as readonly { user_id: string; ref: string; delta: number }[];
-        return rows.map((row) => `${row.user_id}: ${row.ref} ${row.delta}`).sort();
+      /** Every bonus that was laid ready, as "whose: ref coins". */
+      const gifts = async () => {
+        const rows = (await query("SELECT user_id, ref, coins FROM parcels WHERE reason = 'invite_bonus'")) as readonly { user_id: string; ref: string; coins: number | string }[];
+        return rows.map((row) => `${row.user_id}: ${row.ref} ${row.coins}`).sort();
       };
+      /** The coins of all that was laid ready for an account. */
+      const waiting = async (id: string) => (await gifts()).filter((line) => line.startsWith(`${id}: `)).reduce((sum, line) => sum + Number(line.split(" ").at(-1)), 0);
+      /** What each gift says, as it was written down with the event. */
+      const words = async (id: string) =>
+        ((await query(`SELECT params FROM parcels WHERE user_id = '${id}' ORDER BY ref`)) as readonly { params: unknown }[]).map(({ params }): unknown => (typeof params === "string" ? JSON.parse(params) : params));
+      /** So many ask the database at once from now on: else those that come first are done before the others are connected. */
+      const openLines = () => Promise.all(Array.from({ length: 6 }, () => storage.getUserById("ann")));
+      // Whatever happens here, a bonus is in nobody's purse: it is paid when it is opened.
+      afterEach(async () => {
+        expect(await query("SELECT user_id FROM coin_ledger WHERE reason = 'invite_bonus'")).toEqual([]);
+      });
       const rows = () => query("SELECT invited_id, inviter_id FROM referrals ORDER BY created_at, invited_id");
       const ban = (userId: string) =>
         storage.createBan({ id: `ban-${userId}`, userId, ip: undefined, reason: "x", kind: "permanent", durationLabel: "Permanent", expiresAt: undefined, createdAt: 1, revokedAt: undefined, createdBy: "admin" });
 
-      it("pays the friend for coming and again for playing, the inviter once, and a repeat nothing", async () => {
+      it("lays a gift ready for the friend for coming and again for playing, for the inviter once, with what it is for, and for a repeat nothing", async () => {
         await join("bob");
         expect(await referrals.claim("bob", code, NOW)).toEqual({ answer: "claimed", inviterId: "ann", friends: true });
-        expect(await ledger()).toEqual([`bob: bob:joined ${joined}`]);
-        expect([await storage.getBalance("bob"), await storage.getBalance("ann")]).toEqual([5_000, 0]);
+        expect(await gifts()).toEqual([`bob: bob:joined ${joined}`]);
+        expect([await waiting("bob"), await waiting("ann")]).toEqual([5_000, 0]);
         expect([await friends.friendsOf("ann"), await friends.friendsOf("bob")]).toEqual([["bob"], ["ann"]]);
         expect(await referrals.waitingInviters(NOW)).toEqual([]);
 
         expect(await referrals.played("bob", NOW + DAY)).toEqual([{ userId: "bob", coins: 10_000 }, { userId: "ann", coins: 25_000 }]);
-        const paid = [`ann: bob:played ${inviter}`, `bob: bob:joined ${joined}`, `bob: bob:played ${played}`];
-        expect(await ledger()).toEqual(paid);
+        const laid = [`ann: bob:played ${inviter}`, `bob: bob:joined ${joined}`, `bob: bob:played ${played}`];
+        expect(await gifts()).toEqual(laid);
+        expect([await words("bob"), await words("ann")]).toEqual([[{ of: "invitedBy", name: "ann" }, { of: "fiveGames" }], [{ of: "bonusCame", name: "bob" }]]);
 
         expect(await referrals.played("bob", NOW + 2 * DAY)).toEqual([]);
         expect(await referrals.claim("bob", code, NOW + 1)).toEqual({ answer: "already" });
-        expect(await ledger()).toEqual(paid);
-        expect([await storage.getBalance("bob"), await storage.getBalance("ann")]).toEqual([15_000, 25_000]);
+        expect(await gifts()).toEqual(laid);
+        expect([await waiting("bob"), await waiting("ann")]).toEqual([15_000, 25_000]);
       });
 
       it("takes a claim only from an account younger than a day that was not there before the link", async () => {
@@ -3064,7 +3076,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         };
         expect(await claimAfter("old", NOW, DAY)).toBe("too_late");
         expect(await claimAfter("before", madeAt - 1, 2)).toBe("too_late");
-        expect([await rows(), await ledger(), await friends.friendsOf("ann")]).toEqual([[], [], []]);
+        expect([await rows(), await gifts(), await friends.friendsOf("ann")]).toEqual([[], [], []]);
         expect(await claimAfter("just", NOW, DAY - 1)).toBe("claimed");
         expect(await claimAfter("with", madeAt, 0)).toBe("claimed");
       });
@@ -3079,7 +3091,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await join("cat", NOW + 1);
         expect(await referrals.claim("cat", own, NOW + 2)).toMatchObject({ answer: "claimed" });
         expect(await referrals.claim("bob", await referrals.codeOf("cat", NOW + 2), NOW + 3)).toEqual({ answer: "too_late" });
-        expect(await ledger()).toEqual([`cat: cat:joined ${joined}`]);
+        expect(await gifts()).toEqual([`cat: cat:joined ${joined}`]);
       });
 
       it("one inviter for an account and one bonus, however many claims come at once", async () => {
@@ -3090,20 +3102,20 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           await join(id);
           const answers = (await Promise.all([code, other, code, other].map((link) => referrals.claim(id, link, NOW)))).map(({ answer }) => answer);
           expect(answers.sort()).toEqual(["already", "already", "already", "claimed"]);
-          expect(await storage.getBalance(id)).toBe(joined);
+          expect(await waiting(id)).toBe(joined);
           expect(await friends.friendsOf(id)).toHaveLength(1);
         }
         expect(await rows()).toHaveLength(5);
       });
 
-      it("played enough, said several times at once, is paid once", async () => {
+      it("played enough, said several times at once, brings one gift", async () => {
         for (let round = 0; round < 5; round += 1) {
           const id = `new-${round}`;
           await join(id);
           await referrals.claim(id, code, NOW);
           const paid = await Promise.all([1, 2, 3].map(() => referrals.played(id, NOW)));
           expect(paid.map((bonuses) => bonuses.length).sort()).toEqual([0, 0, 2]);
-          expect([await storage.getBalance(id), await storage.getBalance("ann")]).toEqual([joined + played, inviter * (round + 1)]);
+          expect([await waiting(id), await waiting("ann")]).toEqual([joined + played, inviter * (round + 1)]);
         }
       });
 
@@ -3145,10 +3157,10 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect((await friends.friendsOf("ann")).length).toBe(3);
       });
 
-      it("a ban changes nothing: the coins lie in a purse nobody can open meanwhile", async () => {
+      it("a ban of the inviter changes nothing: the gift waits, and nobody can open it meanwhile", async () => {
         await ban("ann");
         await invite(["bob"]);
-        expect(await ledger()).toEqual([`ann: bob:played ${inviter}`, `bob: bob:joined ${joined}`, `bob: bob:played ${played}`]);
+        expect(await gifts()).toEqual([`ann: bob:played ${inviter}`, `bob: bob:joined ${joined}`, `bob: bob:played ${played}`]);
       });
 
       it("a friend gets their own bonus also when the inviter's account is deleted meanwhile", async () => {
@@ -3175,7 +3187,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await join("bob-again");
         expect(await referrals.claim("bob-again", code, NOW)).toMatchObject({ answer: "claimed" });
         expect(await referrals.played("bob-again", NOW)).toEqual([{ userId: "bob-again", coins: played }]);
-        expect(await storage.getBalance("ann")).toBe(paidFriends * inviter);
+        expect(await waiting("ann")).toBe(paidFriends * inviter);
       });
 
       it(`pays an inviter for ${paidFriends} friends in ${paidDays} days: the next ones count, get their own, and wait for a free place in their order`, async () => {
@@ -3184,8 +3196,8 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await invite(["late", "later"], NOW + 2 * DAY);
         await invite(["latest"], NOW + 3 * DAY);
         const full = paidFriends * inviter;
-        expect(await storage.getBalance("ann")).toBe(full);
-        for (const id of ["late", "later", "latest"]) expect(await storage.getBalance(id)).toBe(joined + played);
+        expect(await waiting("ann")).toBe(full);
+        for (const id of ["late", "later", "latest"]) expect(await waiting(id)).toBe(joined + played);
         expect(await referrals.friendsPlayed("ann")).toBe(paidFriends + 3);
 
         const free = NOW + paidDays * DAY;
@@ -3193,14 +3205,14 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await referrals.waitingInviters(free)).toEqual(["ann"]);
         // Who has just played does not go before those who wait.
         await invite(["just-now"], free);
-        expect((await ledger()).filter((line) => /^ann: (late|later|latest|just-now):/u.test(line))).toEqual([`ann: late:played ${inviter}`]);
+        expect((await gifts()).filter((line) => /^ann: (late|later|latest|just-now):/u.test(line))).toEqual([`ann: late:played ${inviter}`]);
         expect(await referrals.waitingInviters(free)).toEqual([]);
 
         // The places of the second day are free: all who wait are paid, once.
         expect(await referrals.waitingInviters(free + DAY)).toEqual(["ann"]);
         const paid = await Promise.all([1, 2, 3].map(() => referrals.payInviter("ann", free + DAY)));
         expect(paid.map((bonuses) => bonuses.length).sort()).toEqual([0, 0, 3]);
-        expect(await storage.getBalance("ann")).toBe(full + 4 * inviter);
+        expect(await waiting("ann")).toBe(full + 4 * inviter);
         expect([await referrals.waitingInviters(free + 90 * DAY), await referrals.payInviter("ann", free + 90 * DAY)]).toEqual([[], []]);
       });
 
@@ -3211,10 +3223,11 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           await join(id);
           await referrals.claim(id, code, NOW);
         }
+        await openLines();
         const paid = (await Promise.all(last.map((id) => referrals.played(id, NOW)))).flat();
         expect(paid.filter(({ userId }) => userId === "ann")).toEqual([{ userId: "ann", coins: inviter }]);
         expect(paid).toHaveLength(last.length + 1);
-        expect(await storage.getBalance("ann")).toBe(paidFriends * inviter);
+        expect(await waiting("ann")).toBe(paidFriends * inviter);
       });
 
       it("who has waited longest is named first, and the places of one inviter are not those of another", async () => {
@@ -3231,18 +3244,39 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await referrals.waitingInviters(NOW + 9)).toEqual(["cat"]);
       });
 
-      it("a purse that is full waits for its coins and holds nobody else's up", async () => {
+      it("a purse that is full is no reason to wait: the gift is laid ready all the same", async () => {
         await join("bob");
         await referrals.claim("bob", code, NOW);
-        const move = (id: string, delta: number) => storage.applyLedger({ id, userId: "ann", delta, reason: "admin_adjust", ref: id, now: 1 });
-        // A prize can carry a purse past the limit.
-        await move("much", WALLET_LIMIT + 1);
-        expect(await referrals.played("bob", NOW)).toEqual([{ userId: "bob", coins: played }]);
-        await move("spent", -inviter);
-        expect(await referrals.payInviter("ann", NOW)).toEqual([]);
-        await move("a coin more", -1);
-        expect(await referrals.payInviter("ann", NOW)).toEqual([{ userId: "ann", coins: inviter }]);
-        expect(await storage.getBalance("ann")).toBe(WALLET_LIMIT);
+        await storage.applyLedger({ id: "much", userId: "ann", delta: WALLET_LIMIT + 1, reason: "admin_adjust", ref: "much", now: 1 });
+        expect(await referrals.played("bob", NOW)).toEqual([{ userId: "bob", coins: played }, { userId: "ann", coins: inviter }]);
+      });
+
+      it("a claim while the bonus is switched off is written whole but for its gift, and that comes later, once", async () => {
+        await join("bob");
+        expect(await referrals.claim("bob", code, NOW, false)).toEqual({ answer: "claimed", inviterId: "ann", friends: true });
+        expect([await gifts(), await referrals.openOf(["bob"])]).toEqual([[], [{ invitedId: "bob", owesJoined: true }]]);
+        expect(await Promise.all([1, 2, 3].map(() => referrals.payJoined("bob", NOW)))).toContainEqual([{ userId: "bob", coins: joined }]);
+        expect([await gifts(), await words("bob"), await referrals.openOf(["bob"])]).toEqual([[`bob: bob:joined ${joined}`], [{ of: "invitedBy", name: "ann" }], [{ invitedId: "bob", owesJoined: false }]]);
+      });
+
+      it("a name that is gone before the gift could be laid ready is not missed in its words", async () => {
+        await join("bob");
+        await referrals.claim("bob", code, NOW, false);
+        await storage.hardDeleteUser("ann");
+        await referrals.played("bob", NOW);
+        expect(await words("bob")).toEqual([{ of: "friendInvited" }, { of: "fiveGames" }]);
+
+        await join("cat", NOW - DAY);
+        const own = await referrals.codeOf("cat", NOW - DAY);
+        for (const id of named("new", paidFriends + 1)) {
+          await join(id);
+          await referrals.claim(id, own, NOW);
+          await referrals.played(id, id === "new-0" ? NOW : NOW + 1);
+        }
+        await storage.hardDeleteUser(`new-${paidFriends}`);
+        await referrals.payInviter("cat", NOW + paidDays * DAY);
+        expect(await words("cat")).toContainEqual({ of: "friendsPlay", count: paidFriends + 1 });
+        expect((await words("cat")).length).toBe(paidFriends + 1);
       });
 
       it("an account has one code, made when it is first asked for, and a taken one is not given twice", async () => {
@@ -3260,7 +3294,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await referrals.ownerOf("NOBODY")).toBeUndefined();
       });
 
-      it("tells of an account who invited it, whom it invited, and what it was paid for each", async () => {
+      it("tells of an account who invited it, whom it invited, and what it was given for each", async () => {
         await join("bob");
         await referrals.claim("bob", code, NOW);
         const own = await referrals.codeOf("bob", NOW);
@@ -3303,25 +3337,26 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await join("bob");
         await query("DROP TABLE friendships");
         await expect(referrals.claim("bob", code, NOW)).rejects.toThrow("friendships");
-        expect([await ledger(), await rows()]).toEqual([[], []]);
+        expect([await gifts(), await rows()]).toEqual([[], []]);
       });
 
-      it("everything at once with the deletion of either account is answered, and pays nobody who is not there", async () => {
-        for (let round = 0; round < 10; round += 1) {
+      it("everything at once with the deletion of either account is answered, and gives nothing to who is not there", async () => {
+        for (let round = 0; round < 30; round += 1) {
           const [host, guest, next] = [`host-${round}`, `guest-${round}`, `next-${round}`];
           await join(host, NOW - DAY);
           const own = await referrals.codeOf(host, NOW - DAY);
-          for (const id of [guest, next]) await join(id);
-          await referrals.claim(guest, own, NOW);
+          for (const id of [guest, next, `${guest}-waits`]) await join(id);
+          for (const id of [guest, `${guest}-waits`]) await referrals.claim(id, own, NOW);
+          await query(`UPDATE referrals SET played_at = ${NOW - 1} WHERE invited_id = '${guest}-waits'`);
           const deeds = [referrals.played(guest, NOW), referrals.claim(next, own, NOW), referrals.payInviter(host, NOW), referrals.played(guest, NOW)];
           const deleted = round % 2 === 0 ? host : guest;
           const [gone, ...ended] = await Promise.allSettled([storage.hardDeleteUser(deleted), ...deeds]);
 
           expect(gone).toEqual({ status: "fulfilled", value: "deleted" });
           expect(ended.filter(({ status }) => status === "rejected")).toEqual([]);
-          expect((await ledger()).filter((line) => line.startsWith(deleted))).toEqual([]);
+          expect((await gifts()).filter((line) => line.startsWith(`${deleted}: `))).toEqual([]);
           // The friend has the whole of their own, whatever became of the inviter.
-          if (deleted === host) expect(await storage.getBalance(guest)).toBe(joined + played);
+          if (deleted === host) expect(await waiting(guest)).toBe(joined + played);
         }
       });
     });

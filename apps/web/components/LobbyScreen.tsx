@@ -217,7 +217,7 @@ export function LobbyScreen({
   const daily = useDailyTasks(auth.getToken, isAuthed, tasksRefreshSignal);
   const weekly = useWeeklyTasks(auth.getToken, isAuthed, tasksRefreshSignal);
   const rewards = useDailyRewards(auth.getToken, isAuthed, tasksRefreshSignal);
-  const waiting = useWaitingRewards(daily, weekly, { isAuthed, balance: auth.balance, applyBalance: auth.applyBalance, refresh: auth.refresh });
+  const waiting = useWaitingRewards(daily, weekly, { isAuthed, balance: auth.balance, applyBalance: auth.applyBalance, refresh: auth.refresh, getToken: auth.getToken, store });
   useTakenElsewhere(() => {
     void daily.refresh();
     void weekly.refresh();

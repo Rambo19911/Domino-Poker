@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import type { BrowserContext } from "@playwright/test";
 import { update } from "@domino-poker/shared";
 
+import { newcomer } from "./newcomer";
 import { serverPort } from "./ports";
 
 // The real game server, run from a release directory of its own as on the VPS: the built
@@ -64,7 +65,7 @@ export async function startRelease(): Promise<ReleaseServer> {
       }
       running = spawn(process.execPath, ["dist/index.js"], {
         cwd: join(dir, "apps/server"),
-        env: { ...process.env, HTTP_PORT: String(port), DATABASE_URL: join(dir, "game.sqlite"), NODE_ENV: "development", TRANSLATE_ENABLED: "off" },
+        env: { ...process.env, HTTP_PORT: String(port), DATABASE_URL: join(dir, "game.sqlite"), NODE_ENV: "development", TRANSLATE_ENABLED: "off", TRUST_PROXY: "true" },
         stdio: ["ignore", "ignore", "inherit"]
       });
       await answering(origin);
@@ -82,7 +83,7 @@ export async function startRelease(): Promise<ReleaseServer> {
     async register(username) {
       const response = await fetch(`${origin}/auth/register`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...newcomer() },
         body: JSON.stringify({ username, password: "local-test-only-1", email: `${username}@example.test` })
       });
       if (!response.ok) throw new Error(`no account: ${response.status} ${await response.text()}`);

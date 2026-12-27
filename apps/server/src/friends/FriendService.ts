@@ -21,7 +21,7 @@ import type { FinishedGamesStore } from "../storage/finishedGames.js";
 import { FriendStore, type FriendDeed, type FriendPerson } from "../storage/FriendStore.js";
 import type { ProfileStore } from "../storage/ProfileStore.js";
 import { ReferralStore, type InviteBonus, type Referral } from "../storage/ReferralStore.js";
-import type { Script, ScriptRunner } from "../storage/script.js";
+import type { ScriptRunner } from "../storage/script.js";
 import { ReferralService } from "./ReferralService.js";
 
 /** What became of a deed, for the one who did it. */
@@ -32,10 +32,10 @@ export interface FriendServiceOptions {
   readonly accounts: Pick<AuthStore, "getUserByUsernameNorm"> & Pick<ProfileStore, "getProfileByKey">;
   readonly games: FinishedGamesStore;
   readonly hub: Pick<SocialHub, "isOnline" | "toUser" | "circleChanged">;
-  /** Whether the coins for coming by a link are paid now. */
+  /** Whether the coins for coming by a link are laid ready now. */
   readonly isBonusOn: () => boolean;
-  /** The coins for coming by a link were paid just now. */
-  readonly onPaid: (bonuses: readonly InviteBonus[]) => void;
+  /** The coins for coming by a link were laid ready just now. */
+  readonly onLaid: (bonuses: readonly InviteBonus[]) => void;
   readonly clock: () => number;
   readonly log: (line: string) => void;
 }
@@ -48,8 +48,6 @@ export class FriendService {
   private readonly friends: FriendStore;
   private readonly invites: ReferralStore;
   private readonly referrals: ReferralService;
-  /** Takes claims while the bonus is switched off. */
-  private readonly unpaid: ReferralService;
   /** Done when everybody has been told of all that was done so far. */
   private told: Promise<void> = Promise.resolve();
 
@@ -58,7 +56,6 @@ export class FriendService {
     this.friends = new FriendStore(db);
     this.invites = new ReferralStore(db);
     this.referrals = new ReferralService({ store: this.invites, games, clock });
-    this.unpaid = new ReferralService({ store: new ReferralStore(withoutCoins(db)), games, clock });
   }
 
   async lists(userId: string): Promise<FriendLists> {
@@ -113,10 +110,10 @@ export class FriendService {
   async claim(me: FriendPerson, code: string): Promise<ClaimedFriend | ClaimRefusal> {
     const inviter = await this.invites.ownerOf(code);
     if (inviter === undefined) return "gone";
-    const isPaid = this.options.isBonusOn();
-    const claim = await (isPaid ? this.referrals : this.unpaid).claim(me.userId, code);
+    const isBonusOn = this.options.isBonusOn();
+    const claim = await this.referrals.claim(me.userId, code, isBonusOn);
     if (claim.answer !== "claimed") return claim.answer;
-    if (isPaid) this.options.onPaid([{ userId: me.userId, coins: INVITE_COINS.joined }]);
+    if (isBonusOn) this.options.onLaid([{ userId: me.userId, coins: INVITE_COINS.joined }]);
     if (claim.friends) this.changed(me, inviter, true);
     return { player: publicly(inviter), friends: claim.friends };
   }
@@ -170,20 +167,3 @@ export const isDone = (outcome: Outcome): outcome is FriendDeedDone => DONE.has(
 const publicly = ({ publicKey, name, avatar }: FriendPerson): social.Person => ({ u: publicKey, name, avatar });
 
 const isThere = (invitation: Referral): invitation is Referral & { readonly person: FriendPerson } => invitation.person !== null;
-
-/**
- * `db` for a claim while the bonus is switched off: all of the claim is written but the row of the ledger that pays.
- * That row is missing then, and whoever pays later finds the claim by it. Not for the bonus of a friend who has played:
- * `referrals` would say that it is paid.
- */
-function withoutCoins(db: ScriptRunner): ScriptRunner {
-  return { runScript: (script, keep) => db.runScript(leavingOutCoins(script), keep) };
-}
-
-function* leavingOutCoins<T>(script: Script<T>): Script<T> {
-  let step = script.next();
-  while (!step.done) {
-    step = script.next("ledger" in step.value ? { ok: true, applied: false, balance: 0 } : yield step.value);
-  }
-  return step.value;
-}
