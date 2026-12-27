@@ -95,11 +95,15 @@ export const viewRoomSchema = z.object({
   message: "VIEW_ROOM requires roomId or code."
 });
 
+/**
+ * Without a seat the server finds one, the first empty one or else a bot's, and nothing is paid: a room with an entry
+ * fee is only shown (`ROOM_VIEW`). Its fee is paid by who names a seat.
+ */
 export const joinRoomSchema = z.object({
   type: z.literal("JOIN_ROOM"),
   roomId: nonEmpty.optional(),
   code: nonEmpty.optional(),
-  seatIndex: z.number().int().min(0).max(3)
+  seatIndex: z.number().int().min(0).max(3).optional()
 }).refine((message) => message.roomId !== undefined || message.code !== undefined, {
   message: "JOIN_ROOM requires roomId or code."
 });

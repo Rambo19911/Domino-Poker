@@ -304,7 +304,8 @@ export class MultiplayerClient {
     }
   }
 
-  joinRoom(roomId: string | undefined, code: string | undefined, seatIndex: number): void {
+  /** Without a `seatIndex` the server finds the seat, and only shows a room with an entry fee. */
+  joinRoom(roomId: string | undefined, code: string | undefined, seatIndex?: number): void {
     const normalizedCode = code?.trim().toUpperCase();
     if (normalizedCode) {
       this.send({ type: "JOIN_ROOM", code: normalizedCode, seatIndex });

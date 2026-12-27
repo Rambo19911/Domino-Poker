@@ -378,20 +378,20 @@ export class CoreMessageRouter implements MessageRouter {
     message: Extract<PostHandshakeMessage, { type: "JOIN_ROOM" }>
   ): MaybePromise<void> {
     return this.guard(ctx, () => {
+      // Who sits at a table hears that first: no code is looked up for them, and no fee taken and given back.
+      this.rooms.assertNotInRoom(ctx.identity.playerId);
       const code = message.code?.trim();
       if (code && !this.allowCodeLookup(ctx)) {
         return;
       }
-      const target = code
-        ? this.rooms.viewRoom({ code })
-        : message.roomId !== undefined
-          ? this.rooms.viewRoom({ roomId: message.roomId })
-          : undefined;
-      if (target === undefined) {
-        throw new LobbyError("ROOM_NOT_FOUND", "JOIN_ROOM requires roomId or code.");
-      }
-      // Fāze 3: maksas istaba — debet-tad-commit-seat ar rollback (skat. joinPaidRoom).
+      const target = this.rooms.viewRoom(roomNamed(code, message.roomId));
       if (target.entryFee > 0) {
+        // Only who names a seat pays: whoever comes by a link has not seen the fee yet.
+        if (message.seatIndex === undefined) {
+          ctx.conn.send({ type: "ROOM_VIEW", room: this.rooms.getRoomView(target.id) });
+          return;
+        }
+        // Fāze 3: maksas istaba — debet-tad-commit-seat ar rollback (skat. joinPaidRoom).
         return this.joinPaidRoom(ctx, target.id, target.entryFee, message);
       }
       return this.withOwnedRoom(ctx, target.id, () => {
@@ -478,14 +478,7 @@ export class CoreMessageRouter implements MessageRouter {
       if (code && !this.allowCodeLookup(ctx)) {
         return;
       }
-      const room = code
-        ? this.rooms.viewRoom({ code })
-        : message.roomId !== undefined
-          ? this.rooms.viewRoom({ roomId: message.roomId })
-          : undefined;
-      if (room === undefined) {
-        throw new LobbyError("ROOM_NOT_FOUND", "VIEW_ROOM requires roomId or code.");
-      }
+      const room = this.rooms.viewRoom(roomNamed(code, message.roomId));
       ctx.conn.send({ type: "ROOM_VIEW", room: this.rooms.getRoomView(room.id) });
     });
   }
@@ -1513,6 +1506,13 @@ export class CoreMessageRouter implements MessageRouter {
   private pushRoomView(hub: GatewayHub, roomId: string): void {
     publishRoomView(hub, this.rooms, roomId);
   }
+}
+
+/** The room a message names: by its code, or by the id a public room has in the list. */
+function roomNamed(code: string | undefined, roomId: string | undefined): { readonly code: string } | { readonly roomId: string } {
+  if (code) return { code };
+  if (roomId !== undefined) return { roomId };
+  throw new LobbyError("ROOM_NOT_FOUND", "A room is named by its id or its code.");
 }
 
 /**

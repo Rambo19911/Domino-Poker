@@ -13,6 +13,7 @@ import { avatarUrl } from "../../lib/auth/avatarUrl";
 import type { AppStrings } from "../../lib/i18n";
 import type { ConnectionStatus } from "../../lib/mp/clientView";
 import { seatLoadout } from "../../lib/mp/gameTableView";
+import { seatsOffered } from "../../lib/mp/roomInvite";
 import { Decor } from "../decor/Decor";
 import { RoomFeeChip } from "./RoomFeeChip";
 import { PlayerAvatar } from "../PlayerAvatar";
@@ -47,6 +48,7 @@ export function MpDesktopLobby({
   selfDisplayId,
   activeRoomId,
   currentRoom,
+  isInvited = false,
   hasHiddenRoom,
   isConnected,
   nowMs,
@@ -82,6 +84,8 @@ export function MpDesktopLobby({
   readonly selfDisplayId: string | undefined;
   readonly activeRoomId: string | undefined;
   readonly currentRoom: RoomView | undefined;
+  /** The player came to `currentRoom` by its code, and did not find it in the list. */
+  readonly isInvited?: boolean;
   readonly hasHiddenRoom: boolean;
   readonly isConnected: boolean;
   readonly nowMs: number;
@@ -155,6 +159,7 @@ export function MpDesktopLobby({
           isConnected={isConnected}
           labels={t}
           room={currentRoom}
+          isInvited={isInvited}
           selfDisplayId={selfDisplayId}
           onBackToLobby={onBackToLobby}
           onChooseSeat={onChooseSeat}
@@ -309,6 +314,7 @@ function WaitingRoom({
   isConnected,
   labels: t,
   room,
+  isInvited,
   selfDisplayId,
   onBackToLobby,
   onChooseSeat,
@@ -321,6 +327,7 @@ function WaitingRoom({
   readonly isConnected: boolean;
   readonly labels: AppStrings;
   readonly room: RoomView;
+  readonly isInvited: boolean;
   readonly selfDisplayId: string | undefined;
   readonly onBackToLobby: () => void;
   readonly onChooseSeat: (seatIndex: number) => void;
@@ -335,6 +342,7 @@ function WaitingRoom({
   const isHost = room.seats.some((seat) => seat.isHost && seat.displayId === selfDisplayId);
   const isSeated = room.seats.some((seat) => seat.kind === "human" && seat.displayId === selfDisplayId);
   const emptySeats = room.seats.filter((seat) => seat.kind === "empty").length;
+  const offered = seatsOffered(room.seats, isInvited);
   const canManageWaitingRoom = isConnected && isHost && room.status === "WAITING";
   // Hosts drīkst dzēst savu istabu, kamēr tā vēl gaida (arī ar pievienotiem cilvēkiem —
   // serveris tos atgriež lobby). Neatkarīgs no sēdvietu skaita (atšķiras no canStart).
@@ -377,6 +385,7 @@ function WaitingRoom({
             <span className="mpChip">{roomStatusLabel(room.status, t)}</span>
             <span className="mpChip">{t.roundCount}: {room.numberOfRounds}</span>
             <span className="mpChip">{t.mpSeats}: {room.seatsFilled}/{room.seatsTotal}</span>
+            {room.entryFee > 0 ? <span className="mpChip">{t.mpEntryFee}: {room.entryFee}</span> : null}
           </div>
         </div>
         <div className="mpRoomCodePanel">
@@ -394,7 +403,7 @@ function WaitingRoom({
         {room.seats.map((seat) => (
           <SeatCard
             key={seat.index}
-            canChoose={isConnected && !isSeated && room.status === "WAITING" && seat.kind === "empty"}
+            canChoose={isConnected && !isSeated && room.status === "WAITING" && offered.includes(seat.index)}
             labels={t}
             seat={seat}
             onChoose={() => onChooseSeat(seat.index)}

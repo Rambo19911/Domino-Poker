@@ -167,6 +167,9 @@ describe("client message schemas", () => {
     const ok = parseClientMessage({ type: "JOIN_ROOM", roomId: "room-1", seatIndex: 1 });
     expect(ok.success).toBe(true);
     expect(parseClientMessage({ type: "JOIN_ROOM", code: "ABC123", seatIndex: 2 }).success).toBe(true);
+    // Who comes by a link names the table alone, and the server finds the seat.
+    expect(parseClientMessage({ type: "JOIN_ROOM", code: "ABCD2345" }).success).toBe(true);
+    expect(parseClientMessage({ type: "JOIN_ROOM", code: "ABCD2345", seatIndex: 4 }).success).toBe(false);
     expect(parseClientMessage({ type: "VIEW_ROOM", roomId: "room-1" }).success).toBe(true);
   });
 

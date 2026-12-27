@@ -296,6 +296,11 @@
   gap: 10px;
 }
 
+/* Three buttons are wider than a phone in most languages. */
+.mpInviteDialog .dialogActions {
+  flex-wrap: wrap;
+}
+
 /* Why the room's Start waits: a line of its own under the buttons. */
 .mpStartHeld {
   flex: 1 0 100%;

@@ -19,7 +19,8 @@ const RECONNECT_TOKEN_KEY = "domino-poker-reconnect-token";
 export interface MultiplayerActions {
   readonly createRoom: (options?: CreateRoomOptions) => void;
   readonly viewRoom: (roomId: string, code?: string) => void;
-  readonly viewRoomByCode: (code: string) => void;
+  /** Comes to the table of a code, to the seat the server finds; one with an entry fee is only shown. */
+  readonly comeByCode: (code: string) => void;
   readonly joinRoomSeat: (roomId: string, seatIndex: number, code?: string) => void;
   readonly leaveRoom: () => void;
   /** Lokāla atgriešanās lobby pēc partijas beigām (serveris istabu jau iznīcinājis). */
@@ -131,7 +132,7 @@ export function useMultiplayer(options: UseMultiplayerOptions = {}): Multiplayer
     () => ({
       createRoom: (options) => clientRef.current?.game()?.createRoom(options),
       viewRoom: (roomId, code) => clientRef.current?.game()?.viewRoom(roomId, code),
-      viewRoomByCode: (code) => clientRef.current?.game()?.viewRoom(undefined, code),
+      comeByCode: (code) => clientRef.current?.game()?.joinRoom(undefined, code),
       joinRoomSeat: (roomId, seatIndex, code) => clientRef.current?.game()?.joinRoom(roomId, code, seatIndex),
       leaveRoom: () => clientRef.current?.game()?.leaveRoom(),
       returnToLobby: () => clientRef.current?.game()?.returnToLobby(),

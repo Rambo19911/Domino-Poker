@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from "react";
 import type { PublicKey } from "@domino-poker/shared";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { PyramidResults } from "../lib/pyramid/usePyramidDay";
@@ -24,7 +24,7 @@ import type { AudioSettings } from "../lib/useAudioSettings";
 interface FakeAuth {
   status: "loading" | "anonymous" | "authenticated";
   user: { id: string; publicKey?: string; username: string; avatar: string; avatarVersion: number } | null;
-  stats: { wins: number; losses: number } | null;
+  stats: { wins: number; losses: number; gamesPlayed?: number } | null;
   language: string | null;
   token: string | null;
 }
@@ -252,10 +252,12 @@ vi.mock("../components/LobbyScreen", () => ({
 }));
 vi.mock("../components/MultiplayerLobby", () => ({
   MultiplayerLobby: (props: Props) => (
-    <div data-testid="screen" data-screen="mp-lobby">
+    <div data-testid="screen" data-screen="mp-lobby" data-invite={String((props.invite as { room: string | null }).room)} data-has-played={String(props.hasPlayed)}>
       <button type="button" onClick={() => call(props, "onExit")}>leave multiplayer</button>
+      <button type="button" onClick={() => call(props, "onPlayBots")}>play bots instead</button>
     </div>
-  )
+  ),
+  OtherTableWindow: (props: Props) => (props.isOpen === true ? <button type="button" onClick={() => call(props, "onClose")}>another table</button> : null)
 }));
 vi.mock("../components/DominoPokerGame", () => ({
   DominoPokerGame: (props: Props) => {
@@ -1238,6 +1240,70 @@ describe("a seat at a Classic table", () => {
     expect(shown().dataset.screen).toBe("lobby");
     expect(read.mock.calls.map(([key]) => key)).not.toContain(SEAT_KEY);
     read.mockRestore();
+  });
+});
+
+describe("a friend's link to a table", () => {
+  const LINK = "/#join=ABCD2345";
+  const TOLD = "another table";
+
+  it("leads a guest to the multiplayer lobby with the table's code, and a reload there does too", async () => {
+    window.history.replaceState(null, "", LINK);
+    const view = await mount();
+    expect(shown().dataset).toMatchObject({ screen: "mp-lobby", invite: "ABCD2345", hasPlayed: "false" });
+    expect(window.location.hash).toBe("");
+    view.unmount();
+    await mount();
+    expect(shown().dataset).toMatchObject({ screen: "mp-lobby", invite: "ABCD2345" });
+  });
+
+  it("waits in the lobby until it is known who the player is, and lives through an update there", async () => {
+    window.history.replaceState(null, "", LINK);
+    const view = await mount({ ...GUEST, status: "loading" });
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(reloadGate.isOpen()).toBe(true);
+    view.unmount();
+    await mount({ ...SIGNED_IN, stats: { wins: 0, losses: 1, gamesPlayed: 1 } });
+    expect(shown().dataset).toMatchObject({ screen: "mp-lobby", invite: "ABCD2345", hasPlayed: "true" });
+  });
+
+  it("is over once the player leaves for the lobby, or for a game against bots", async () => {
+    for (const [name, there] of [["leave multiplayer", "lobby"], ["play bots instead", "game"]] as const) {
+      window.history.replaceState(null, "", LINK);
+      const view = await mount();
+      await press(name);
+      expect((await screen.findByTestId("screen")).dataset.screen).toBe(there);
+      view.unmount();
+      await mount();
+      expect(shown().dataset.screen).toBe("lobby");
+      cleanup();
+    }
+  });
+
+  it("leaves a player at their table of the cup, and says so", async () => {
+    window.history.replaceState(null, "", LINK);
+    fake.table = { kind: "table", shown: "seat" };
+    await mount(SIGNED_IN);
+    expect(shown().dataset.screen).toBe("cup-table");
+    fireEvent.click(await screen.findByRole("button", { name: TOLD }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: TOLD })).toBeNull());
+    expect(shown().dataset.screen).toBe("cup-table");
+  });
+
+  it("leaves a player at a table of Classic Domino, and goes on when the server knows of no seat there", async () => {
+    fake.classic = true;
+    for (const [answer, there] of [["sit down", "classic-rooms"], ["stand up", "mp-lobby"]] as const) {
+      window.localStorage.setItem("domino-poker-classic-seat", "1");
+      window.history.replaceState(null, "", LINK);
+      await mount();
+      expect(shown().dataset.screen).toBe("classic-rooms");
+      expect(screen.queryByRole("button", { name: TOLD })).toBeNull();
+      await press(answer);
+      expect(shown().dataset.screen).toBe(there);
+      expect((await screen.findAllByRole("button", { name: TOLD }).catch(() => [])).length).toBe(there === "classic-rooms" ? 1 : 0);
+      cleanup();
+      window.sessionStorage.clear();
+    }
   });
 });
 

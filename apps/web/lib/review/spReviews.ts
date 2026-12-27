@@ -5,7 +5,7 @@ import { readLocalStorage, writeLocalStorage } from "../safeStorage";
 import { packedReviewSchema, packReview, unpackReview } from "./packedReview";
 
 /** The last finished games against the computer: they never reach the server, so the browser keeps them. */
-const STORAGE_KEY = "domino-poker-sp-reviews";
+export const SP_REVIEWS_KEY = "domino-poker-sp-reviews";
 
 /** Goes up when what is written means something else: what another version wrote is not read. */
 const VERSION = 1;
@@ -39,13 +39,13 @@ export function readSpReview(matchId: string, account: string | null): MatchRevi
 export function keepSpReview({ review, ...result }: SpReview, account: string | null = null): void {
   // The earlier ones stay packed: a game has just ended, and there is no time to play them all again.
   const games = [{ ...result, account, packed: packReview(review) }, ...storedGames()].slice(0, RECENT_REVIEWS);
-  while (games.length > 0 && !writeLocalStorage(STORAGE_KEY, JSON.stringify({ version: VERSION, games }))) games.pop();
+  while (games.length > 0 && !writeLocalStorage(SP_REVIEWS_KEY, JSON.stringify({ version: VERSION, games }))) games.pop();
 }
 
 const gamesOf = (account: string | null): readonly StoredGame[] => storedGames().filter((game) => (game.account ?? null) === account);
 
 function storedGames(): readonly StoredGame[] {
-  const stored = storedSchema.safeParse(parseJson(readLocalStorage(STORAGE_KEY)));
+  const stored = storedSchema.safeParse(parseJson(readLocalStorage(SP_REVIEWS_KEY)));
   if (!stored.success) return [];
   return stored.data.games.flatMap((one) => {
     const game = storedGameSchema.safeParse(one);

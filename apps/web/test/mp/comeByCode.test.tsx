@@ -1,0 +1,373 @@
+// @vitest-environment happy-dom
+import type { RoomView } from "@domino-poker/shared";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { MultiplayerLobby } from "../../components/MultiplayerLobby";
+import { getAppStrings, type Locale } from "../../lib/i18n";
+import { LiveConnectionProvider } from "../../lib/live/LiveConnection";
+import { friendTexts } from "../../lib/friends/texts";
+import { UpdateContext } from "../../lib/update/UpdateContext";
+import type { AudioSettings } from "../../lib/useAudioSettings";
+import { fakeConnection } from "../live/fakeServer";
+import recorded from "./live/table.json";
+
+/** The multiplayer lobby for a player who has the code of a table: what goes to the server, and what they see. */
+
+type Frame = { readonly type: string; readonly [key: string]: unknown };
+const [, , table] = recorded as unknown as [Frame, Frame, Frame];
+const ME = "#83892";
+const CODE = "ABCD2345";
+const FEE = 200;
+const audio = { play: () => undefined, isMuted: true, toggleMute: () => undefined } as unknown as AudioSettings;
+
+/** Who sits in the room's four seats: a name, "bot", or "" for nobody. */
+const roomOf = (seats: readonly string[], more: Partial<RoomView> = {}): RoomView => ({
+  id: "room-1",
+  code: CODE,
+  visibility: "private",
+  isPrivate: true,
+  status: "WAITING",
+  seatsFilled: seats.filter((who) => who !== "").length,
+  seatsTotal: 4,
+  hostDisplayId: seats[0],
+  createdAt: 0,
+  expiresAt: Date.now() + 3_600_000,
+  numberOfRounds: 7,
+  entryFee: 0,
+  pot: 0,
+  seats: seats.map((who, index) => ({
+    index,
+    kind: who === "" ? "empty" : who === "bot" ? "bot" : "human",
+    displayId: who === "" ? undefined : who === "bot" ? `Bot ${index}` : who,
+    isHost: index === 0,
+    isAI: who === "bot"
+  })),
+  ...more
+});
+const joined = (room: RoomView) => ({ type: "ROOM_JOINED", room });
+const looked = (seats: readonly string[], more: Partial<RoomView> = {}) => ({ type: "ROOM_VIEW", room: roomOf(seats, { entryFee: FEE, pot: FEE, ...more }) });
+const error = (code: string) => ({ type: "ERROR", code, message: `The server's own words for ${code}` });
+const AT_TABLE = joined(roomOf(["Host", ME, "", ""]));
+
+function mount({ link = CODE as string | null, locale = "en" as Locale, hasPlayed = false } = {}) {
+  const world = fakeConnection();
+  const labels = getAppStrings(locale);
+  const onPlayBots = vi.fn();
+  const invited: { room: string | null } = { room: link };
+  function Shell() {
+    const [room, setRoom] = useState(link);
+    invited.room = room;
+    const [invite] = useState({ ask: setRoom as (next: string) => void, end: () => setRoom(null) });
+    return (
+      <UpdateContext.Provider value={{ stage: { kind: "none" }, startsHeld: false, checkNow: () => undefined, locale }}>
+        <LiveConnectionProvider connection={world.connection} token={null}>
+          <MultiplayerLobby
+            audio={audio}
+            labels={labels}
+            invite={{ room, ...invite }}
+            hasPlayed={hasPlayed}
+            signIn={(onClose) => <button type="button" onClick={onClose}>the window to sign in</button>}
+            onPlayBots={onPlayBots}
+            onExit={() => undefined}
+          />
+        </LiveConnectionProvider>
+      </UpdateContext.Provider>
+    );
+  }
+  render(<Shell />);
+  const welcome = (goldBalance?: number): void =>
+    act(() => {
+      world.last().open();
+      world.last().emit({ type: "WELCOME", sessionId: "s", playerId: "c", displayId: ME, reconnectToken: "t", serverNow: 1, goldBalance });
+    });
+  return {
+    onPlayBots,
+    invited,
+    welcome,
+    words: friendTexts(locale),
+    emit: (...frames: object[]) => act(() => frames.forEach((frame) => world.last().emit(frame))),
+    drop: () =>
+      act(() => {
+        world.last().handlers.onClose(1006);
+        world.runTimers();
+      }),
+    asked: () => world.last().sent.filter(({ type }) => type === "JOIN_ROOM" || type === "VIEW_ROOM")
+  };
+}
+
+const COME = { type: "JOIN_ROOM", code: CODE };
+const button = (name: string) => screen.getByRole("button", { name });
+const press = (name: string) => fireEvent.click(button(name));
+const windowText = async () => (await screen.findByRole("dialog")).textContent;
+/** The rules' window, by its title. */
+const rules = () => screen.queryByRole("dialog", { name: "Game rules" });
+
+beforeEach(() => {
+  window.localStorage.clear();
+  // A window goes at once, without its way out.
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("a free table", () => {
+  it("is asked for once the server has welcomed the player, without a press, and is all there is to do", () => {
+    const game = mount({ hasPlayed: true });
+    expect(game.asked()).toEqual([]);
+    game.welcome();
+    expect(game.asked()).toEqual([COME]);
+    game.emit(AT_TABLE);
+    expect(screen.getByText(CODE)).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(game.invited.room).toBeNull();
+    expect(game.asked()).toEqual([COME]);
+  });
+
+  it("is asked for again when the connection broke before the answer", () => {
+    const game = mount({ hasPlayed: true });
+    game.welcome();
+    game.drop();
+    expect(game.invited.room).toBe(CODE);
+    game.welcome();
+    expect(game.asked()).toEqual([COME]);
+    game.emit(error("ALREADY_IN_ROOM"), AT_TABLE);
+    expect(game.invited.room).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("is asked for once more after a while when too many codes were tried", () => {
+    vi.useFakeTimers();
+    const game = mount();
+    game.welcome();
+    game.emit(error("RATE_LIMITED"));
+    act(() => vi.advanceTimersByTime(5_900));
+    expect(game.asked()).toEqual([COME]);
+    act(() => vi.advanceTimersByTime(200));
+    expect(game.asked()).toEqual([COME, COME]);
+    // The chat has the same refusal, with words of its own: nobody has written anything here.
+    expect(document.body.textContent).not.toContain("Too fast");
+  });
+
+  it("is given up for the one whose code is typed meanwhile", () => {
+    const game = mount();
+    game.welcome();
+    game.emit(error("RATE_LIMITED"));
+    press("With code");
+    fireEvent.change(screen.getByRole("textbox", { name: "Room code" }), { target: { value: "WXYZ2345" } });
+    press("Join");
+    expect(game.asked()).toEqual([COME, { type: "JOIN_ROOM", code: "WXYZ2345" }]);
+  });
+
+  it("is come to by a typed code the same way", () => {
+    const game = mount({ link: null, hasPlayed: true });
+    game.welcome();
+    press("With code");
+    fireEvent.change(screen.getByRole("textbox", { name: "Room code" }), { target: { value: CODE.toLowerCase() } });
+    press("Join");
+    expect(game.asked()).toEqual([COME]);
+  });
+});
+
+describe("a table nobody can sit at", () => {
+  const why = { ROOM_FULL: "tableFull", GAME_ALREADY_STARTED: "tableBegun", ROOM_NOT_FOUND: "tableGone" } as const;
+  for (const [code, said] of Object.entries(why)) {
+    it(`is told of in the player's language, and leads on (${code})`, async () => {
+      const game = mount({ locale: "lv" });
+      game.welcome();
+      game.emit(error(code));
+      expect(await windowText()).toContain(game.words(said));
+      expect(document.body.textContent).not.toContain("server's own words");
+      press(game.words("openRooms"));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(game.invited.room).toBeNull();
+    });
+  }
+
+  it("leads to a table with bots in one press", async () => {
+    const game = mount();
+    game.welcome();
+    game.emit(error("ROOM_NOT_FOUND"));
+    await windowText();
+    press("Play against bots");
+    expect(game.onPlayBots).toHaveBeenCalledTimes(1);
+  });
+
+  it("can be asked for by the same code later", async () => {
+    const game = mount();
+    game.welcome();
+    game.emit(error("ROOM_FULL"));
+    await windowText();
+    press("Open rooms");
+    press("With code");
+    fireEvent.change(screen.getByRole("textbox", { name: "Room code" }), { target: { value: CODE } });
+    press("Join");
+    expect(game.asked()).toEqual([COME, COME]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("a table with an entry fee", () => {
+  it("tells a guest what it costs, and lets them sign in and come again", async () => {
+    const game = mount();
+    game.welcome();
+    game.emit(looked(["Host", "", "", ""]));
+    expect(await windowText()).toContain("This table costs 200 coins. Log in to play.");
+    press("Log in");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    press("the window to sign in");
+    expect(await windowText()).toContain("200 coins");
+    expect(game.asked()).toEqual([COME]);
+    // Signed in: the connection starts anew for the account.
+    game.drop();
+    game.welcome(5_000);
+    expect(game.asked()).toEqual([COME]);
+    game.emit(looked(["Host", "", "", ""]));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("Entry fee (gold): 200")).toBeTruthy();
+  });
+
+  it("is paid only by the press on a seat, a bot's too when no other is left", () => {
+    const game = mount({ hasPlayed: true });
+    game.welcome(FEE);
+    game.emit(looked(["Host", "bot", "bot", "bot"]));
+    expect(game.asked()).toEqual([COME]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Choose seat" })[1]!);
+    expect(game.asked()).toEqual([COME, { type: "JOIN_ROOM", code: CODE, seatIndex: 2 }]);
+    game.emit(joined(roomOf(["Host", "bot", ME, "bot"], { entryFee: FEE, pot: 2 * FEE })));
+    expect(game.invited.room).toBeNull();
+  });
+
+  it("is looked at again when somebody else was faster, and then may be full", async () => {
+    const game = mount();
+    game.welcome(FEE);
+    game.emit(looked(["Host", "", "", ""]));
+    game.emit(error("ROOM_FULL"));
+    expect(game.asked()).toEqual([COME, COME]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    game.emit(looked(["Host", "Ann", "Ben", "Eve"]));
+    expect(await windowText()).toContain("This table is full.");
+  });
+
+  it("is too dear for who has fewer coins", async () => {
+    const game = mount();
+    game.welcome(FEE - 1);
+    game.emit(looked(["Host", "", "", ""]));
+    expect(await windowText()).toContain("Entry fee exceeds your gold balance.");
+    press("Open rooms");
+    expect(screen.queryByText(CODE)).toBeNull();
+  });
+
+  it("is left for the open rooms, and another room of the list opens after it", () => {
+    const game = mount();
+    game.welcome(FEE);
+    const other = roomOf(["Zoe", "", "", ""], { id: "room-2", code: "WXYZ2345", visibility: "public", isPrivate: false });
+    game.emit({ type: "LOBBY_STATE", rooms: [other], onlineCount: 2 }, looked(["Host", "", "", ""]));
+    press("Back to lobby");
+    expect(game.invited.room).toBeNull();
+    press("Join");
+    game.emit({ type: "ROOM_VIEW", room: other });
+    expect(screen.getByText("WXYZ2345")).toBeTruthy();
+  });
+
+  it("offers a stranger from the list no bot's seat", () => {
+    const game = mount({ link: null });
+    game.welcome(FEE);
+    game.emit(looked(["Host", "bot", "bot", "bot"], { visibility: "public", isPrivate: false }));
+    expect(screen.queryByRole("button", { name: "Choose seat" })).toBeNull();
+  });
+});
+
+describe("a room looked at from the list", () => {
+  it("is left behind, and the next one opens", () => {
+    const game = mount({ link: null });
+    game.welcome();
+    const [first, second] = ["AAAA2345", "BBBB2345"].map((code, nth) => roomOf(["Zoe", "", "", ""], { id: code, code, visibility: "public", isPrivate: false, createdAt: nth }));
+    game.emit({ type: "LOBBY_STATE", rooms: [first, second], onlineCount: 3 });
+    for (const room of [first!, second!]) {
+      fireEvent.click(screen.getAllByRole("button", { name: "Join" })[0]!);
+      game.emit({ type: "ROOM_VIEW", room });
+      expect(screen.getByText(room.code)).toBeTruthy();
+      press("Back to lobby");
+      expect(screen.queryByText(room.code)).toBeNull();
+    }
+  });
+});
+
+describe("a player who sits at another table", () => {
+  it("is shown that one, and told so", async () => {
+    const game = mount();
+    game.welcome();
+    game.emit(error("ALREADY_IN_ROOM"), joined(roomOf([ME, "", "", ""], { code: "WXYZ2345" })));
+    expect(await windowText()).toContain("You are already at another table.");
+    press("OK");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("WXYZ2345")).toBeTruthy();
+    expect(game.invited.room).toBeNull();
+    expect(document.body.textContent).not.toContain("server's own words");
+  });
+
+  it("is told so over the game there as well", async () => {
+    const game = mount();
+    game.welcome();
+    game.emit(error("ALREADY_IN_ROOM"), joined(roomOf([ME, "bot", "bot", "bot"], { code: "WXYZ2345", status: "IN_GAME" })), table);
+    expect(await windowText()).toContain("You are already at another table.");
+    expect(screen.getByLabelText("Domino Poker game table")).toBeTruthy();
+  });
+});
+
+describe("the rules, for who has never seen the game", () => {
+  const begun = joined(roomOf(["Host", ME, "bot", "bot"], { status: "IN_GAME" }));
+
+  it("open once at the table, and give way to the match for good", () => {
+    const game = mount();
+    game.welcome();
+    game.emit(AT_TABLE);
+    expect(rules()).toBeTruthy();
+    game.emit(begun);
+    expect(rules()).toBeNull();
+    game.emit(table);
+    game.emit({ type: "ROOM_LEFT", roomId: "room-1" });
+    expect(rules()).toBeNull();
+  });
+
+  it("do not open a second time", async () => {
+    const first = mount();
+    first.welcome();
+    first.emit(AT_TABLE);
+    expect(rules()).toBeTruthy();
+    cleanup();
+    const second = mount();
+    second.welcome();
+    second.emit(AT_TABLE);
+    await waitFor(() => expect(second.invited.room).toBeNull());
+    expect(rules()).toBeNull();
+  });
+
+  it("do not open for who has finished a game here", () => {
+    const first = mount({ link: null });
+    first.welcome();
+    first.emit(begun, { ...table, snapshot: { ...(table.snapshot as object), phase: "gameEnd" } });
+    cleanup();
+    const second = mount();
+    second.welcome();
+    second.emit(AT_TABLE);
+    expect(rules()).toBeNull();
+  });
+
+  it("never open for an account that has played, nor in a game that is on", () => {
+    const played = mount({ hasPlayed: true });
+    played.welcome();
+    played.emit(AT_TABLE);
+    expect(rules()).toBeNull();
+    cleanup();
+    const back = mount();
+    back.welcome();
+    back.emit(begun, { type: "ROOM_LEFT", roomId: "room-1" });
+    expect(rules()).toBeNull();
+  });
+});

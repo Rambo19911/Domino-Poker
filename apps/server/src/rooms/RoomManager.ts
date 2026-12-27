@@ -262,15 +262,14 @@ export class RoomManager {
 
   /**
    * Pievienojas istabai pēc id (tikai publiska) vai pēc koda (publiska/privāta).
+   * Without a `seatIndex` the lobby finds the seat.
    * Maksas istabā (`room.entryFee > 0`) padod `entry` (orķestrācijas slānis to
    * ģenerē un atomiski debitē PIRMS šī izsaukuma — debet-tad-commit-seat). Ja
    * `assignSeat` met (piem. ROOM_FULL race uz pēdējo sēdvietu), orķestrācija refundē.
    */
   joinRoom(
     clientId: string,
-    target:
-      | { readonly roomId: string; readonly seatIndex: number }
-      | { readonly code: string; readonly seatIndex: number },
+    target: ({ readonly roomId: string } | { readonly code: string }) & { readonly seatIndex?: number | undefined },
     entry?: SeatEntry
   ): Room {
     this.assertOpen();
@@ -998,20 +997,20 @@ export class RoomManager {
     this.disposeRoom(roomId);
   }
 
-  // ---- iekšējie palīgi ----
-
-  private assertOpen(): void {
-    if (this.closed) {
-      throw new LobbyError("FORBIDDEN", "The server is restarting.");
-    }
-  }
-
-  private assertNotInRoom(clientId: string): void {
+  assertNotInRoom(clientId: string): void {
     if (this.clientRoom.has(clientId)) {
       throw new LobbyError(
         "ALREADY_IN_ROOM",
         `Player ${clientId} is already in room ${this.clientRoom.get(clientId)}.`
       );
+    }
+  }
+
+  // ---- iekšējie palīgi ----
+
+  private assertOpen(): void {
+    if (this.closed) {
+      throw new LobbyError("FORBIDDEN", "The server is restarting.");
     }
   }
 

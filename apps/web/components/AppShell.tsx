@@ -6,11 +6,12 @@ import type { Rules } from "@domino-poker/core/classic";
 import type { Level as PyramidLevel } from "@domino-poker/core/pyramid";
 import { BOSS_TICKET_ROUNDS, titleForWins } from "@domino-poker/shared";
 
+import { AuthDialog } from "./auth/AuthDialog";
 import { ResetPasswordScreen } from "./auth/ResetPasswordScreen";
 import { TicketOutcome } from "./boss/TicketOutcome";
 import type { Person } from "./classic/ClassicSeats";
 import { LobbyScreen } from "./LobbyScreen";
-import { MultiplayerLobby } from "./MultiplayerLobby";
+import { MultiplayerLobby, OtherTableWindow } from "./MultiplayerLobby";
 import type { BossMatch } from "../lib/boss/bosses";
 import type { StartedTicket } from "../lib/boss/ticketStore";
 import { useBossArena, type BossArenaState } from "../lib/boss/useBossArena";
@@ -35,6 +36,7 @@ import { PYRAMID_HASH, PYRAMID_MARKS } from "../lib/pyramid/brand";
 import { dayGame, type PyramidGame } from "../lib/pyramid/useDayGame";
 import { usePyramidDay, type PyramidDayState } from "../lib/pyramid/usePyramidDay";
 import { tutorialPlayerOf } from "../lib/classic/tutorial/experience";
+import { useInviteLink, useWayToTable, type InviteLink } from "../lib/shell/useInviteLink";
 import { useLocale, type ShellLocale } from "../lib/shell/useLocale";
 import { useResetLink } from "../lib/shell/useResetLink";
 import { useSpReward, type SpReward } from "../lib/shell/useSpReward";
@@ -119,6 +121,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   const [selectedRoundCount, setSelectedRoundCount] = useState(defaultRoundCount);
   const bots = useBotDifficulty();
   const reset = useResetLink();
+  const invite = useInviteLink();
   // Speciālā SP istaba (nedēļas boss uzdevumi): `null` = parasta spēle. Nosaka botu uzvedības +
   // raundus + epic budžetu, NEpārrakstot lietotāja pastāvīgo grūtību/raundu izvēli.
   const [spSpecial, setSpSpecial] = useState<SpSpecial | null>(null);
@@ -235,6 +238,28 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
     }
   };
 
+  const enterMultiplayer = useCallback((): void => {
+    writeSessionStorage(screenStorageKey, "mp-lobby");
+    setScreen("mp-lobby");
+  }, []);
+  const leaveMultiplayer = (): void => {
+    invite.end();
+    writeSessionStorage(screenStorageKey, "lobby");
+    setScreen("lobby");
+  };
+
+  // Who comes by a friend's link goes on to the table's lobby by themselves, unless they play somewhere already.
+  const { isAtOther, onRoomsSeat } = useWayToTable(invite.room, { screen: shown.kind, account: auth.status, cup: cupStack.cup.data }, enterMultiplayer);
+  const { onSeated: tellSeat } = classic;
+  const onClassicSeat = useCallback<typeof tellSeat>(
+    (seated, rules) => {
+      onRoomsSeat(seated);
+      tellSeat(seated, rules);
+    },
+    [onRoomsSeat, tellSeat]
+  );
+
+  const startPlain = (): void => startGame(null, (token) => apiSpStart(token, bots.difficulty, selectedRoundCount));
   const drawn = renderScreen(shown, {
     audio,
     auth,
@@ -250,10 +275,12 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
     pyramidLayer,
     pyramidDay,
     classic,
+    onClassicSeat,
+    invite,
     onResetDone: reset.done,
     onRoundCountChange: setSelectedRoundCount,
     // Parasta spēle → notīra jebkuru iepriekšēju boss konfigurāciju.
-    onStartSinglePlayer: () => startGame(null, (token) => apiSpStart(token, bots.difficulty, selectedRoundCount)),
+    onStartSinglePlayer: startPlain,
     /**
      * Palaiž nedēļas uzdevumu speciālo "weekly bosses" istabu (uzd. 3/4 `[Play]`): epic budžets,
      * `weekly_bosses` variants (→ servera skaits) + jauktie boti. Cilvēkam vienmēr epic; NEpārraksta
@@ -277,18 +304,22 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
     },
     onStartMultiplayer: () => {
       audio.play("uiClick");
-      writeSessionStorage(screenStorageKey, "mp-lobby");
-      setScreen("mp-lobby");
+      enterMultiplayer();
     },
-    onExitMultiplayer: () => {
-      writeSessionStorage(screenStorageKey, "lobby");
-      setScreen("lobby");
+    onExitMultiplayer: leaveMultiplayer,
+    onPlayBots: () => {
+      leaveMultiplayer();
+      startPlain();
     },
     onExitGame: () => {
       bossArena.leaveGame();
       setScreen("lobby");
     }
   });
+  const stayAtOther = (): void => {
+    audio.play("uiClick");
+    invite.end();
+  };
   return (
     <UpdateContext.Provider value={updateView}>
       <UpdateBar stage={update.stage} locale={shellLocale.locale} onWhatsNew={openWhatsNew} />
@@ -296,7 +327,10 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
         <LoadoutContext.Provider value={store.worn?.public ?? NOTHING_WORN}>
           <OwnedContext.Provider value={owned}>
             <CoinsContext.Provider value={coins}>
-              <EarnedTitleContext.Provider value={humanProfileOf(auth, shellLocale.labels).title}>{drawn}</EarnedTitleContext.Provider>
+              <EarnedTitleContext.Provider value={humanProfileOf(auth, shellLocale.labels).title}>
+                {drawn}
+                <OtherTableWindow isOpen={isAtOther} labels={shellLocale.labels} onClose={stayAtOther} />
+              </EarnedTitleContext.Provider>
             </CoinsContext.Provider>
           </OwnedContext.Provider>
         </LoadoutContext.Provider>
@@ -335,6 +369,9 @@ interface ScreenProps {
   readonly pyramidLayer: LayerAddress;
   readonly pyramidDay: PyramidDayState;
   readonly classic: ClassicStack<ClassicTable>;
+  readonly onClassicSeat: ClassicStack<ClassicTable>["onSeated"];
+  /** The table the player is on the way to. */
+  readonly invite: InviteLink;
   readonly onResetDone: () => void;
   readonly onRoundCountChange: (count: number) => void;
   readonly onStartSinglePlayer: () => void;
@@ -347,6 +384,8 @@ interface ScreenProps {
   readonly onExitPyramid: () => void;
   readonly onStartMultiplayer: () => void;
   readonly onExitMultiplayer: () => void;
+  /** From the multiplayer lobby to a game against bots. */
+  readonly onPlayBots: () => void;
   readonly onExitGame: () => void;
 }
 
@@ -394,6 +433,10 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       labels={app.shellLocale.labels}
       authToken={app.auth.token}
       getAuthToken={app.auth.getToken}
+      invite={app.invite}
+      hasPlayed={(app.auth.stats?.gamesPlayed ?? 0) > 0}
+      signIn={(onClose) => signInWindow(app, onClose)}
+      onPlayBots={app.onPlayBots}
       onExit={app.onExitMultiplayer}
     />
   ),
@@ -455,7 +498,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       locale={app.shellLocale.locale}
       audio={app.audio}
       onExit={app.classic.exit}
-      onSeated={app.classic.onSeated}
+      onSeated={app.onClassicSeat}
     />
   ),
   lobby: (_screen, app) => (
@@ -490,6 +533,22 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
 function renderScreen<K extends ScreenKind>(screen: Shown<K>, app: ScreenProps): ReactNode {
   const render: (screen: Shown<K>, app: ScreenProps) => ReactNode = SCREENS[screen.kind];
   return render(screen, app);
+}
+
+/** The window to sign in over a screen that is not the lobby. There is no store behind it: a guest has none to open. */
+function signInWindow({ audio, auth, store, shellLocale: { labels, locale, register } }: ScreenProps, onClose: () => void): ReactNode {
+  return (
+    <AuthDialog
+      {...auth}
+      register={register}
+      labels={labels}
+      locale={locale}
+      store={store}
+      onOpenStore={() => undefined}
+      playClick={() => audio.play("uiClick")}
+      onClose={onClose}
+    />
+  );
 }
 
 function singlePlayerGame(app: ScreenProps): ReactNode {
