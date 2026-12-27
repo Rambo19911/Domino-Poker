@@ -11,26 +11,53 @@ import { fileURLToPath } from "node:url";
 export const THIS_RELEASE = fileURLToPath(new URL("../../", import.meta.url));
 
 /**
- * The release before this one, the last that was committed as one: its directory, built as its
- * site is without All Fives. It has packages of its own: linked to this checkout's, it would be
- * half this release. Made once, in a few minutes, and kept with the system's temporary files.
+ * The commit of the release that is live: the last that was committed as one, or the one that
+ * LIVE_RELEASE names. After `deploy.sh --rollback` the last one is not the one that runs.
  */
-export function releaseBefore(): string {
+export function liveCommit(): string {
+  const named = process.env.LIVE_RELEASE;
+  if (named) return ran("git", ["rev-parse", "--verify", `${named}^{commit}`], THIS_RELEASE);
   const commit = ran("git", ["log", "-1", "--format=%H", "--grep=^chore: release "], THIS_RELEASE);
   if (commit === "") throw new Error("no release in this checkout's history: it has to be a whole one, not a shallow clone");
+  return commit;
+}
+
+/**
+ * The release before this one, the one that is live: its directory, built as its site is without
+ * All Fives. It has packages of its own: linked to this checkout's, it would be half this
+ * release. Made once, in a few minutes, and kept with the system's temporary files.
+ */
+export function releaseBefore(): string {
+  const commit = liveCommit();
   const directory = join(tmpdir(), `domino-release-before-${commit}`);
   const finished = join(directory, "built.txt");
   if (existsSync(finished)) return directory;
-  rmSync(directory, { recursive: true, force: true });
+  const remove = (): void => rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  remove();
   mkdirSync(directory);
+  console.error(`Building the live release (${commit.slice(0, 8)}) in ${directory}: once, a few minutes.`);
+  // Ctrl+C ends the command under way. With this the process outlives it and removes what is half built.
+  const outlive = (): void => undefined;
+  process.on("SIGINT", outlive);
+  try {
+    build(commit, directory);
+  } catch (error) {
+    remove();
+    throw error;
+  } finally {
+    process.off("SIGINT", outlive);
+  }
+  writeFileSync(finished, "");
+  return directory;
+}
+
+function build(commit: string, directory: string): void {
   ran("git", ["archive", `--output=${join(directory, "release.tar")}`, commit], THIS_RELEASE);
   // By its bare name: a tar of Git for Windows takes "C:" for another computer.
   ran("tar", ["-xf", "release.tar"], directory);
   ran("npm", ["ci", "--no-audit", "--no-fund"], directory);
   const parts = ["packages/core", "packages/shared", "apps/server", "apps/web"].map((part) => `--workspace=${part}`);
   ran("npm", ["run", "build", ...parts], directory, { NODE_ENV: "production", NEXT_PUBLIC_CLASSIC_MODE: "on" });
-  writeFileSync(finished, "");
-  return directory;
 }
 
 /** What a command said, once it has done its work. None of this run's switches for the client reach it. */
