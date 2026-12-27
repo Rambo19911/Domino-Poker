@@ -65,7 +65,7 @@ function parseBlocks(path: string, { raw }: Delivered): unknown[] {
     try {
       return JSON.parse(text);
     } catch (error) {
-      throw new Error(`${path} JSON-LD bloks #${index} nav derīgs JSON: ${String(error)}`);
+      throw new Error(`${path} JSON-LD bloks #${index} nav derīgs JSON: ${String(error)}`, { cause: error });
     }
   });
 }

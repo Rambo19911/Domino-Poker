@@ -13,7 +13,7 @@
     "@domino-poker/engine": "1.0.0"
   },
   "devDependencies": {
-    "@types/node": "24.13.1",
+    "@types/node": "24.19.5",
     "typescript": "6.0.3"
   }
 }

@@ -291,7 +291,7 @@ function runGame(index: number, stats: Stats): void {
     if (JSON.stringify(replayed.state) !== JSON.stringify(state)) fail("replayed state differs from live state");
     if (JSON.stringify(replayed.events) !== JSON.stringify(liveEvents)) fail("replayed events differ from live events");
   } catch (error) {
-    throw new Error(`Classic invariant broken: game ${index}, seed "${seed}", target ${target}, step ${step}: ${(error as Error).message}`);
+    throw new Error(`Classic invariant broken: game ${index}, seed "${seed}", target ${target}, step ${step}: ${(error as Error).message}`, { cause: error });
   }
 }
 

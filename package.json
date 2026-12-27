@@ -44,16 +44,16 @@
     "bench:bot": "npm run build -w @domino-poker/engine -w @domino-poker/ai -w @domino-poker/bot-benchmark && npm run bench -w @domino-poker/bot-benchmark --"
   },
   "devDependencies": {
-    "@eslint/js": "9.39.4",
+    "@eslint/js": "10.0.1",
     "@playwright/test": "1.60.0",
-    "@types/node": "24.13.1",
-    "@vitest/coverage-v8": "4.1.5",
-    "eslint": "9.39.4",
-    "eslint-plugin-react-hooks": "5.2.0",
-    "globals": "15.15.0",
+    "@types/node": "24.19.5",
+    "@vitest/coverage-v8": "4.1.12",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.60.1",
-    "vitest": "4.1.5"
+    "typescript-eslint": "8.76.0",
+    "vitest": "4.1.12"
   },
   "engines": {
     "node": ">=24.0.0"

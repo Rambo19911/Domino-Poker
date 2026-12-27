@@ -43,7 +43,7 @@ describe("AdminPlayerGovernanceService", () => {
     for (const secret of ["passwordHash", "password_hash", SECRET_HASH, "tokenHash", "token_hash"]) {
       expect(json).not.toContain(secret);
     }
-    expect(svc.exportPlayer("ghost")).resolves.toBeUndefined();
+    await expect(svc.exportPlayer("ghost")).resolves.toBeUndefined();
   });
 
   it("deletePlayer: snapshots to audit, scrubs matches, hard-deletes — in order", async () => {

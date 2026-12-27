@@ -1,4 +1,4 @@
-/* global localStorage, document -- inside page.evaluate */
+/* global document -- inside page.evaluate */
 // What players live through while a release is put on: real browsers on the fake VPS's real
 // site (https, Caddy, systemd, PostgreSQL). The releases are 8.3 (say) and 8.4; the switch
 // under the players is the updater's own, started as an emergency, so it counts down for
