@@ -51,6 +51,7 @@ import { ReliefIcon } from "./ui/ReliefIcon";
 import { SP_REWARDS, type PublicKey } from "@domino-poker/shared";
 import type { BotDifficulty } from "../lib/bot/difficulty";
 import { avatarUrl } from "../lib/auth/avatarUrl";
+import { useSignInFirst } from "../lib/auth/afterAuth";
 import type { UseAuthUser } from "../lib/auth/useAuthUser";
 import { branchView, type BranchView } from "../lib/cup/branchView";
 import { cupFormat } from "../lib/cup/format";
@@ -189,8 +190,7 @@ export function LobbyScreen({
   const news = useUnreadNews(auth);
   const storeDot = useStoreDot(store, auth.balance);
   /** `tab`: where in the store to open; without it, at its beginning. */
-  const openDialog = (next: LobbyDialog, tab?: ShopTabId): void => {
-    audio.play("uiClick");
+  const showDialog = (next: LobbyDialog, tab?: ShopTabId): void => {
     if (next === "news") news.open();
     if (next === "store") {
       storeDot.seen();
@@ -199,6 +199,10 @@ export function LobbyScreen({
     // The record of a match against bots may have come after the lobby asked, or the spin was made on another device.
     if (next === "tasks") void rewards.refresh();
     setDialog(next);
+  };
+  const openDialog = (next: LobbyDialog, tab?: ShopTabId): void => {
+    audio.play("uiClick");
+    showDialog(next, tab);
   };
   // A dialog closes only itself: one still leaving must not close the one that replaced it.
   const closeDialog = (which: LobbyDialog) => (): void => setDialog((shown) => (shown === which ? null : shown));
@@ -230,6 +234,7 @@ export function LobbyScreen({
   ];
 
   const openAuth = () => openDialog("auth");
+  const signInFirst = useSignInFirst({ isAuthed, isOpen: dialog === "auth", open: openAuth, ways: { store: () => showDialog("store", storeTab) } });
   const openNews = () => openDialog("news");
 
   const cupLayer = useCupLayer(cup, cupArena, locale, audio);
@@ -397,7 +402,7 @@ export function LobbyScreen({
             balance={auth.balance}
             isAuthed={isAuthed}
             onClose={closeDialog("store")}
-            onRequireLogin={openAuth}
+            onRequireLogin={() => signInFirst.ask({ to: "store" })}
             onEarnCoins={() => openDialog("tasks")}
             onOpenArena={() => {
               closeDialog("store")();
@@ -482,7 +487,11 @@ export function LobbyScreen({
             usernameLocked={frozenName(cup, locale)}
             moreStatistics={moreStatistics}
             playClick={() => audio.play("uiClick")}
-            onClose={closeDialog("auth")}
+            {...signInFirst.forWindow}
+            onClose={() => {
+              signInFirst.closed();
+              closeDialog("auth")();
+            }}
           />
         </Presence>
       </main>

@@ -48,6 +48,12 @@ export interface AuthDialogProps {
   readonly updateProfile: (input: ProfileInput) => Promise<AuthResult<{ user: AuthUser }>>;
   readonly uploadAvatar: (blob: Blob) => Promise<AuthResult<{ user: AuthUser; avatarVersion: number }>>;
   readonly onClose: () => void;
+  /** Where a guest begins: on Log in without it. */
+  readonly initialTab?: "login" | "register";
+  /** Why there has to be an account, one line over the fields to register. */
+  readonly reason?: string | undefined;
+  /** There is an account now, new or not: said once, before `onClose`. */
+  readonly onSignedIn?: () => void;
   readonly playClick?: () => void;
   /** Pašreizējā auth tokena lasītājs — "Statistika" tabs to lieto. */
   readonly getToken: () => string | undefined;
@@ -98,14 +104,21 @@ function errorMessage(t: AppStrings, code: string, locale: Locale): string {
 }
 
 export function AuthDialog(props: AuthDialogProps) {
-  const { labels: t, status, user, onClose, playClick } = props;
+  const { labels: t, status, user, initialTab = "login", onClose, onSignedIn, playClick } = props;
   const authenticated = status === "authenticated" && user !== null;
-  const [tab, setTab] = useState<Tab>(authenticated ? "profile" : "login");
+  const [tab, setTab] = useState<Tab>(authenticated ? "profile" : initialTab);
+  // Who logs in has an account: the line is for Register alone.
+  const reason = tab === "register" ? props.reason : undefined;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /** The player's own card stands in the place of this dialog; `closed`: it did, and the focus goes back to its button. */
   const [card, setCard] = useState<"never" | "open" | "closed">("never");
   const cardButton = useRef<HTMLDivElement>(null);
+  const registerTab = useRef<HTMLButtonElement>(null);
+  // The dialog has given the focus to its first button, Log in: Enter there would turn away from what is shown.
+  useEffect(() => {
+    if (initialTab === "register") registerTab.current?.focus({ preventScroll: true });
+  }, [initialTab]);
   useEffect(() => {
     if (card !== "closed") return undefined;
     // After this dialog, which is drawn anew, has given the focus to its first button.
@@ -118,6 +131,20 @@ export function AuthDialog(props: AuthDialogProps) {
     playClick?.();
     setError(null);
     setTab(next);
+  };
+  /** Logs in or registers, and closes the window once there is an account. */
+  const signIn = async (ask: () => Promise<AuthResult<TokenUser>>): Promise<void> => {
+    playClick?.();
+    setBusy(true);
+    setError(null);
+    const result = await ask();
+    setBusy(false);
+    if (result.ok) {
+      onSignedIn?.();
+      onClose();
+    } else {
+      setError(errorMessage(t, result.error, props.locale));
+    }
   };
 
   if (authenticated && card === "open") {
@@ -137,7 +164,7 @@ export function AuthDialog(props: AuthDialogProps) {
 
   return (
     <Dialog
-      ariaLabelledBy="auth-dialog-title"
+      ariaLabelledBy={reason === undefined ? "auth-dialog-title" : "auth-dialog-title auth-dialog-reason"}
       className={`alertDialog authDialog ${authenticated ? "authDialogAuthenticated" : ""} ${card === "closed" ? "dialogInPlace" : ""}`}
       onEscape={onClose}
       resetScrollOnMount
@@ -186,6 +213,7 @@ export function AuthDialog(props: AuthDialogProps) {
                 {t.logIn}
               </button>
               <button
+                ref={registerTab}
                 className="settingsTab"
                 type="button"
                 role="tab"
@@ -224,21 +252,7 @@ export function AuthDialog(props: AuthDialogProps) {
             submitLabel={t.logIn}
             busy={busy}
             withEmail={false}
-            onSubmit={async (values) => {
-              playClick?.();
-              setBusy(true);
-              setError(null);
-              const result = await props.login({
-                username: values.username,
-                password: values.password
-              });
-              setBusy(false);
-              if (result.ok) {
-                onClose();
-              } else {
-                setError(errorMessage(t, result.error, props.locale));
-              }
-            }}
+            onSubmit={({ username, password }) => void signIn(() => props.login({ username, password }))}
           />
           <button
             type="button"
@@ -265,23 +279,8 @@ export function AuthDialog(props: AuthDialogProps) {
           submitLabel={t.register}
           busy={busy}
           withEmail
-          onSubmit={async (values) => {
-            playClick?.();
-            setBusy(true);
-            setError(null);
-            const input: RegisterInput = {
-              username: values.username,
-              password: values.password,
-              email: (values.email ?? "").trim()
-            };
-            const result = await props.register(input);
-            setBusy(false);
-            if (result.ok) {
-              onClose();
-            } else {
-              setError(errorMessage(t, result.error, props.locale));
-            }
-          }}
+          reason={reason}
+          onSubmit={({ username, password, email = "" }) => void signIn(() => props.register({ username, password, email: email.trim() }))}
         />
       ) : null}
 
@@ -409,12 +408,14 @@ function CredentialsForm({
   submitLabel,
   withEmail,
   busy,
+  reason,
   onSubmit
 }: {
   readonly labels: AppStrings;
   readonly submitLabel: string;
   readonly withEmail: boolean;
   readonly busy: boolean;
+  readonly reason?: string | undefined;
   readonly onSubmit: (values: { username: string; password: string; email?: string }) => void;
 }) {
   const [username, setUsername] = useState("");
@@ -429,6 +430,11 @@ function CredentialsForm({
         onSubmit({ username, password, ...(withEmail ? { email } : {}) });
       }}
     >
+      {reason === undefined ? null : (
+        <p id="auth-dialog-reason" className="authNotice">
+          {reason}
+        </p>
+      )}
       <TextField
         label={t.username}
         type="text"

@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { THEME_IDS } from "../../apps/web/lib/theme";
+import { pressUntil } from "./press-until";
 import { readings } from "./readable";
 
 test.describe("dialog accessibility", () => {
@@ -48,6 +49,37 @@ test.describe("dialog accessibility", () => {
     await page.keyboard.press("Escape");
     await expect(rulesDialog).toBeHidden();
     await expect(rulesButton).toBeFocused();
+  });
+
+  test("a guest who registers on the way to buying is back in the Store, also when the page was loaded anew on the way", async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.goto("/");
+    const store = page.getByRole("dialog", { name: "Store" });
+    const signIn = page.getByRole("dialog", { name: "Account" });
+    await pressUntil(page.getByRole("button", { name: "Store", exact: true }), store);
+    // A phone shows what an item costs once it is picked.
+    await store.getByRole("button", { name: "6-6, Ace, Standard" }).click();
+    await store.getByRole("button", { name: "Create a free account to buy" }).click();
+    await expectModalDialog(signIn);
+    await page.reload();
+    await expect(signIn).toHaveCount(0);
+    await pressUntil(page.getByRole("button", { name: "Log in", exact: true }), signIn);
+    await signIn.getByRole("tab", { name: "Register" }).press("Enter");
+    // Nobody else in this run has the name: the server is a real one.
+    const name = `Way${Date.now().toString(36)}`;
+    await signIn.getByRole("textbox", { name: "Username" }).fill(name);
+    await signIn.locator("input[type=password]").fill("Correct-horse-7");
+    await signIn.getByRole("textbox", { name: "Email" }).fill(`${name}@example.com`);
+    await page.keyboard.press("Enter");
+    await expectModalDialog(store);
+    await expect(signIn).toHaveCount(0);
+    // The coins every new account gets.
+    await expect(store.locator(".shopBalance")).toContainText("5,000");
+
+    await page.keyboard.press("Escape");
+    await expect(store).toHaveCount(0);
+    await expect(page.locator(".lobbyProfile")).toContainText(name);
   });
 
   test("every bid is read in every theme, the chosen one and the bold seven with its bonus too", async ({ page }) => {
