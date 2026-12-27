@@ -4,7 +4,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { sizedAvatar } from "../lib/auth/avatarUrl";
 import { shownTitle } from "../lib/auth/titleLabel";
 import { MP_MOBILE_SIZE } from "../lib/mp/mobileLayout";
-import { frameArt, framePath, type FrameArt } from "../lib/store/shopArt";
+import { frameArt, framePath, titleLook, type FrameArt } from "../lib/store/shopArt";
 import { AvatarRankBadge } from "./AvatarRankBadge";
 import { FacePicture } from "./live/LiveFaces";
 import { plateOf } from "./PlayerName";
@@ -189,17 +189,23 @@ interface CaptionProps extends PlayerAvatarProps {
  * or a plain dark one. Who wears either has one line under the name at the most. Where only the title
  * is written, the nameplate is behind that.
  */
-function Caption({ words, name, title, status, chip, isTurn, worn, framed, plate }: CaptionProps) {
-  if (words === "title") return title ? <span className={classes("mpmProfileTitle", plate && "plate")} data-plate={plate} data-long={title.length > LONG_TITLE || undefined}>{title}</span> : null;
+function Caption({ words, name, title, loadout, status, chip, isTurn, worn, framed, plate }: CaptionProps) {
+  if (words === "title") return title ? <span className={classes("mpmProfileTitle", plate && "plate")} data-plate={plate} data-long={title.length > LONG_TITLE || undefined}><TitleWords loadout={loadout}>{title}</TitleWords></span> : null;
   const written = <div className={classes("profileName", isTurn && "activeName")}>{name}</div>;
   return (
     <div className="profileBottom">
       {framed || plate !== undefined ? <div className="plateBox plate" data-plate={plate}>{written}</div> : written}
-      {title && !(worn && (status || chip)) ? <div className="profileTitle">{title}</div> : null}
+      {title && !(worn && (status || chip)) ? <div className="profileTitle"><TitleWords loadout={loadout}>{title}</TitleWords></div> : null}
       {status ? <div className="mpSeatStatus">{status}</div> : null}
       {chip}
     </div>
   );
+}
+
+/** The title shown, in the look it has of its own: most are plain words, and then nothing is drawn around them. */
+export function TitleWords({ loadout, children }: { readonly loadout: PublicLoadout | undefined; readonly children: string }) {
+  const look = titleLook(loadout?.title);
+  return look === undefined ? children : <span className="titleLook" data-title={look}>{children}</span>;
 }
 
 interface WornFrame extends FrameArt {

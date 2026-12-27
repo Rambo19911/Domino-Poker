@@ -400,5 +400,8 @@ export const it = {
   giftShort: "Non hai abbastanza monete per questo regalo.",
   giftNotNow: "Puoi inviare regali solo mentre la partita è in corso.",
   giftNotSent: "Il regalo non è stato inviato e non ti sono state scalate monete. Riprova.",
-  giftNoAnswer: "Nessuna risposta dal server. Invialo di nuovo: non pagherai due volte."
+  giftNoAnswer: "Nessuna risposta dal server. Invialo di nuovo: non pagherai due volte.",
+
+  trophyClubHost: "Invita {friends} amici che giochino",
+  fromFriends: "Invita {friends} amici che giochino"
 } as const satisfies ShopMessages;

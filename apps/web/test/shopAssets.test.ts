@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { STORE_CATALOG, SUPPORT_HUMAN_ITEM_ID, type StoreItemKind } from "@domino-poker/shared";
+import { REWARDS, STORE_CATALOG, SUPPORT_HUMAN_ITEM_ID, type StoreItemKind } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { artPath, backColor, clubScenePath, frameArt, stickerPath, stickersOf, themeArt } from "../lib/store/shopArt";
@@ -81,6 +81,9 @@ const FILES: readonly ShopFile[] = [
   { file: "frame/solar-eclipse-192.webp", maxKB: 16, size: [192, 192], alpha: true },
   { file: "frame/amber-oak.webp", maxKB: 60, size: [512, 512], alpha: true },
   { file: "frame/amber-oak-192.webp", maxKB: 16, size: [192, 192], alpha: true },
+  { file: "frame/open-house.webp", maxKB: 60, size: [512, 512], alpha: true },
+  { file: "frame/open-house-192.webp", maxKB: 16, size: [192, 192], alpha: true },
+  { file: "title/the-host.webp", maxKB: 16, size: [256, 256], alpha: true },
   { file: "emblem/classic-master.webp", maxKB: 75, size: [512, 512], alpha: true },
   { file: "emblem/compass.webp", maxKB: 75, size: [512, 512], alpha: true },
   { file: "emblem/constellation.webp", maxKB: 75, size: [512, 512], alpha: true },
@@ -145,6 +148,7 @@ const FILES: readonly ShopFile[] = [
   { file: "trophy/win-streak.webp", maxKB: 40, size: [384, 384], alpha: true },
   { file: "trophy/high-roller.webp", maxKB: 40, size: [384, 384], alpha: true },
   { file: "trophy/winter-crown.webp", maxKB: 40, size: [384, 384], alpha: true },
+  { file: "trophy/club-host.webp", maxKB: 40, size: [384, 384], alpha: true },
   { file: "sage/apprentice.webp", maxKB: 90, size: [600, 800], alpha: false },
   { file: "sage/tactician.webp", maxKB: 90, size: [600, 800], alpha: false },
   { file: "sage/the-sage.webp", maxKB: 90, size: [600, 800], alpha: false },
@@ -317,6 +321,12 @@ describe("shop art", () => {
     });
   });
 
+  it("has a file for every reward that is shown as a picture", () => {
+    const shown = REWARDS.filter(({ kind }) => KINDS_WITH_PICTURE.includes(kind)).map(({ id }) => id);
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown.filter((id) => !isPublicFile(artPath(id)))).toEqual([]);
+  });
+
   it("has no path for an item without a picture or an unknown id", () => {
     const ids = STORE_CATALOG.filter((item) => !KINDS_WITH_PICTURE.includes(item.kind)).map((item) => item.id);
     for (const id of [...ids, "mat.gold", "frame.nope", "frame", "reward.title.boss-hunter", ""]) {
@@ -332,7 +342,9 @@ describe("shop art", () => {
     ["slam.gold-sparks", "/assets/shop/slam/gold-sparks.webp"],
     ["boss.warden", "/assets/shop/boss/warden.webp"],
     ["reward.back.master-vault", "/assets/shop/back/master-vault.svg"],
-    ["reward.emblem.club-patron", "/assets/shop/emblem/club-patron.webp"]
+    ["reward.emblem.club-patron", "/assets/shop/emblem/club-patron.webp"],
+    ["reward.frame.open-house", "/assets/shop/frame/open-house.webp"],
+    ["reward.title.the-host", "/assets/shop/title/the-host.webp"]
   ])("shows %s with %s", (id, path) => {
     expect(artPath(id)).toBe(path);
   });
@@ -360,7 +372,7 @@ describe("shop art", () => {
   });
 
   it("knows the opening and the ring colour of every frame", () => {
-    for (const id of catalogIds("avatar_frame")) {
+    for (const id of [...catalogIds("avatar_frame"), "reward.frame.open-house"]) {
       const art = frameArt(id);
       expect(art?.hole, id).toBeGreaterThan(0.5);
       expect(art?.hole, id).toBeLessThan(0.75);

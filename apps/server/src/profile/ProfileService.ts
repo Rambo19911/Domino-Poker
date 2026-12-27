@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import {
+  ownedWithRewards,
   publicAvatarKey,
   publicProfileSchema,
   SHOWCASE_SIZE,
@@ -11,18 +12,16 @@ import {
   type TrophyId
 } from "@domino-poker/shared";
 
-import type { PatronStore } from "../storage/PatronStore.js";
 import type { ProfileRecord, ProfileStore } from "../storage/ProfileStore.js";
 import type { LoadoutService } from "../store/LoadoutService.js";
+import { deedsOf, type DeedSources } from "../store/ownedBy.js";
 import type { WalletService } from "../wallet/WalletService.js";
 import { earnedTrophies } from "./trophies.js";
 
-export interface ProfileServiceOptions {
+export interface ProfileServiceOptions extends DeedSources {
   readonly store: ProfileStore;
   readonly wallet: Pick<WalletService, "listOwnedItems" | "listWeeklyTaskClaims" | "bossPoints" | "treeLedger">;
   readonly loadouts: Pick<LoadoutService, "view">;
-  /** Without it nobody gave to a cup. */
-  readonly patrons?: PatronStore | undefined;
 }
 
 /**
@@ -52,8 +51,8 @@ export class ProfileService {
     const { store, loadouts, wallet } = this.options;
     const profile = await store.getProfileByKey(key);
     if (profile === undefined) return undefined;
-    const earned = await this.earnedBy(profile);
-    const { public: loadout } = await loadouts.view(profile.userId);
+    const { owned, trophies } = await this.belongingsOf(profile);
+    const { public: loadout } = await loadouts.view(profile.userId, owned);
     const { steps } = await wallet.treeLedger(profile.userId);
     const { wins, games, classicWins } = profile;
     return publicProfileSchema.parse({
@@ -61,7 +60,7 @@ export class ProfileService {
       avatar: publicAvatarKey(key, profile.avatar, pictureVersion(profile)),
       loadout,
       // Hidden stats hide no trophy: it was earned, and its owner chooses which are shown.
-      trophies: shownTrophies(profile.showcase, earned),
+      trophies: shownTrophies(profile.showcase, trophies),
       ...(profile.patron ? { patron: true } : {}),
       ...(steps.length > 0 ? { tree: steps.length } : {}),
       ...(profile.publicStats ? { stats: { wins, winRate: games === 0 ? 0 : wins / games, games, classicWins } } : {})
@@ -73,7 +72,7 @@ export class ProfileService {
     const profile = await this.options.store.getProfileOf(userId);
     if (profile === undefined) return undefined;
     const { publicStats, showcase } = profile;
-    return { publicStats, showcase, earned: await this.earnedBy(profile) };
+    return { publicStats, showcase, earned: (await this.belongingsOf(profile)).trophies };
   }
 
   /** Replaces the player's whole choice. `undefined`: one of the trophies is not theirs, and nothing was changed. */
@@ -84,14 +83,14 @@ export class ProfileService {
     return { ...choice, earned };
   }
 
-  private async earnedBy(profile: ProfileRecord): Promise<readonly TrophyId[]> {
-    const { wallet, patrons } = this.options;
-    const [bought, weeklyTaskClaims, bossPoints, clubPatron] = await Promise.all([
+  /** What the player owns, and every trophy they have: told together, so that nothing is asked for twice. */
+  private async belongingsOf(profile: ProfileRecord): Promise<{ readonly owned: readonly string[]; readonly trophies: readonly TrophyId[] }> {
+    const { wallet } = this.options;
+    const [bought, weeklyTaskClaims, deeds] = await Promise.all([
       wallet.listOwnedItems(profile.userId),
       wallet.listWeeklyTaskClaims(profile.userId),
-      wallet.bossPoints(profile.userId),
-      patrons?.isClubPatron(profile.userId) ?? false
+      deedsOf(this.options, profile.userId)
     ]);
-    return earnedTrophies({ ...profile, bought, weeklyTaskClaims, bossPoints, clubPatron });
+    return { owned: ownedWithRewards(bought, deeds), trophies: earnedTrophies({ ...profile, ...deeds, bought, weeklyTaskClaims }) };
   }
 }

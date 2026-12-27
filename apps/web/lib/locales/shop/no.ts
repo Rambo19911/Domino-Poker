@@ -400,5 +400,8 @@ export const no = {
   giftShort: "Du har ikke nok mynter til denne gaven.",
   giftNotNow: "Du kan bare sende gaver mens spillet pågår.",
   giftNotSent: "Gaven ble ikke sendt, og ingen mynter ble trukket. Prøv igjen.",
-  giftNoAnswer: "Fikk ikke svar fra serveren. Send den på nytt – du betaler ikke to ganger."
+  giftNoAnswer: "Fikk ikke svar fra serveren. Send den på nytt – du betaler ikke to ganger.",
+
+  trophyClubHost: "Inviter {friends} venner som spiller",
+  fromFriends: "Inviter {friends} venner som spiller"
 } as const satisfies ShopMessages;

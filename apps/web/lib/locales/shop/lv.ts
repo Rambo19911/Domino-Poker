@@ -400,5 +400,8 @@ export const lv = {
   giftShort: "Tev nepietiek monētu šai dāvanai.",
   giftNotNow: "Dāvanas vari sūtīt tikai spēles laikā.",
   giftNotSent: "Dāvanu neizdevās nosūtīt, un monētas netika noņemtas. Mēģini vēlreiz.",
-  giftNoAnswer: "Serveris neatbild. Nosūti to vēlreiz — divreiz nemaksāsi."
+  giftNoAnswer: "Serveris neatbild. Nosūti to vēlreiz — divreiz nemaksāsi.",
+
+  trophyClubHost: "Uzaicini {friends} draugus, kuri spēlē",
+  fromFriends: "Uzaicini {friends} draugus, kuri spēlē"
 } as const satisfies ShopMessages;

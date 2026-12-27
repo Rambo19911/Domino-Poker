@@ -400,5 +400,8 @@ export const fr = {
   giftShort: "Vous n'avez pas assez de pièces pour ce cadeau.",
   giftNotNow: "Vous ne pouvez envoyer des cadeaux que pendant la partie.",
   giftNotSent: "Le cadeau n'a pas été envoyé et aucune pièce n'a été débitée. Réessayez.",
-  giftNoAnswer: "Aucune réponse du serveur. Renvoyez-le : vous ne paierez pas deux fois."
+  giftNoAnswer: "Aucune réponse du serveur. Renvoyez-le : vous ne paierez pas deux fois.",
+
+  trophyClubHost: "Invitez {friends} amis qui jouent",
+  fromFriends: "Invitez {friends} amis qui jouent"
 } as const satisfies ShopMessages;

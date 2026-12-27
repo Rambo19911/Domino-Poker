@@ -25,6 +25,7 @@ export const TROPHIES = [
   { id: "trophy.classic-champion", name: "Classic Champion", condition: "Win 25 rated Classic games" },
   { id: "trophy.win-streak", name: "Win Streak", condition: "Win 5 multiplayer games in a row" },
   { id: "trophy.high-roller", name: "High Roller", condition: "Own goods worth 10,000,000" },
+  { id: "trophy.club-host", name: "Club Host", condition: "Invite 25 friends who play" },
   { id: "trophy.winter-crown", name: "Winter Crown", condition: "Collect all four winter items", hidden: true }
 ] as const satisfies readonly Trophy[];
 
@@ -34,8 +35,8 @@ export type TrophyId = Exclude<(typeof TROPHIES)[number], { readonly hidden: tru
 /** The trophies that can be earned, in the order they are shown. */
 export const TROPHY_IDS: readonly TrophyId[] = TROPHIES.flatMap((trophy) => ("hidden" in trophy ? [] : [trophy.id]));
 
-/** How many trophies a card has room for. */
-export const SHOWCASE_SIZE = 7;
+/** How many trophies a card has room for: a place for each, for an empty one says that there is something to put there. */
+export const SHOWCASE_SIZE = TROPHY_IDS.length;
 
 /**
  * `GET /profile/<public key>`. Strict: the server sends its answer through this, so a field
@@ -85,10 +86,13 @@ export const profileAnswerSchema = z.object({
 /** The body of `PUT /profile/me`: it takes the place of the whole earlier choice. */
 export const profileChoiceSchema = z.strictObject({
   publicStats: z.boolean(),
-  /** The trophies to show, in this order; empty for none. `null`: not chosen, so the first ones earned are shown. */
+  /**
+   * The trophies to show, in this order; empty for none. `null`: not chosen, so the first ones earned are shown.
+   * No limit of its own: the server takes none twice and only earned ones, and a page that is older than the
+   * server reads here a choice of more trophies than it knows.
+   */
   showcase: z
     .array(z.string())
-    .max(SHOWCASE_SIZE)
     .refine((ids) => new Set(ids).size === ids.length)
     .nullable()
 });

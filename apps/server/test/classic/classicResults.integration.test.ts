@@ -1,3 +1,4 @@
+import { NO_FACTS } from "@domino-poker/shared";
 import { afterEach, expect, it, vi } from "vitest";
 
 import type { MatchBegin, MatchRecord } from "../../src/classic/ClassicStore.js";
@@ -38,7 +39,7 @@ const settlement = (matchId: string, rated: boolean) => ({ matchId, paid: [], fo
 /** All that Classic's results tell of an account: its row, what it is told itself, the leaderboard, and its profile with the trophies. */
 async function classicOf(book: Book, userId: string): Promise<unknown> {
   const profile = await book.storage.getProfileOf(userId);
-  return { row: await statsRow(book, userId), stats: await book.store.stats(userId, "classic"), board: await book.store.leaderboard(10, "classic"), profile, trophies: earnedTrophies({ ...profile!, bought: [], weeklyTaskClaims: [], bossPoints: 0, clubPatron: false }) };
+  return { row: await statsRow(book, userId), stats: await book.store.stats(userId, "classic"), board: await book.store.leaderboard(10, "classic"), profile, trophies: earnedTrophies({ ...profile!, bought: [], weeklyTaskClaims: [], ...NO_FACTS }) };
 }
 
 describeIfPostgres("Classic results and statistics (PostgreSQL)", () => {

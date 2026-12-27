@@ -400,5 +400,8 @@ export const sv = {
   giftShort: "Du har inte tillräckligt med mynt för den här gåvan.",
   giftNotNow: "Du kan bara skicka gåvor medan spelet pågår.",
   giftNotSent: "Gåvan skickades inte och inga mynt drogs. Försök igen.",
-  giftNoAnswer: "Inget svar från servern. Skicka den igen – du betalar inte två gånger."
+  giftNoAnswer: "Inget svar från servern. Skicka den igen – du betalar inte två gånger.",
+
+  trophyClubHost: "Bjud in {friends} vänner som spelar",
+  fromFriends: "Bjud in {friends} vänner som spelar"
 } as const satisfies ShopMessages;

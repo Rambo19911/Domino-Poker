@@ -400,5 +400,8 @@ export const nl = {
   giftShort: "Je hebt niet genoeg munten voor dit cadeau.",
   giftNotNow: "Je kunt alleen cadeaus sturen zolang het potje bezig is.",
   giftNotSent: "Het cadeau is niet verstuurd en er zijn geen munten afgeschreven. Probeer het opnieuw.",
-  giftNoAnswer: "Geen reactie van de server. Stuur het opnieuw: je betaalt niet dubbel."
+  giftNoAnswer: "Geen reactie van de server. Stuur het opnieuw: je betaalt niet dubbel.",
+
+  trophyClubHost: "Nodig {friends} vrienden uit die echt spelen",
+  fromFriends: "Nodig {friends} vrienden uit die echt spelen"
 } as const satisfies ShopMessages;

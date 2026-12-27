@@ -1,17 +1,13 @@
-import { getStoreItem, ownedWithGrants, TROPHY_IDS, vaultLevels, vaultSetDone, WEEKLY_TASKS, type TrophyId, type WeeklyTask } from "@domino-poker/shared";
+import { FRIENDS_CONFIG, getStoreItem, ownedWithGrants, TROPHY_IDS, vaultLevels, vaultSetDone, WEEKLY_TASKS, type RewardFacts, type TrophyId, type WeeklyTask } from "@domino-poker/shared";
 
 import type { ProfileRecord } from "../storage/ProfileStore.js";
 
 /** All that trophies are told from. */
-export interface TrophyFacts extends Pick<ProfileRecord, "cupsWon" | "ratedClassicWins" | "longestWinRun"> {
+export interface TrophyFacts extends RewardFacts, Pick<ProfileRecord, "cupsWon" | "ratedClassicWins" | "longestWinRun"> {
   /** Ids of the items bought. */
   readonly bought: readonly string[];
   /** `weekly:<week>:<task>` for each weekly task whose reward was taken. */
   readonly weeklyTaskClaims: readonly string[];
-  /** Of the boss tickets won. */
-  readonly bossPoints: number;
-  /** Gave to a cup that was then played to its end. */
-  readonly clubPatron: boolean;
 }
 
 const BOSS_TASKS = (WEEKLY_TASKS as readonly WeeklyTask[]).filter((task) => task.variant === "weekly_bosses");
@@ -31,7 +27,8 @@ const EARNED: Readonly<Record<TrophyId, (facts: TrophyFacts) => boolean>> = {
   "trophy.club-patron": ({ clubPatron }) => clubPatron,
   "trophy.classic-champion": ({ ratedClassicWins }) => ratedClassicWins >= 25,
   "trophy.win-streak": ({ longestWinRun }) => longestWinRun >= 5,
-  "trophy.high-roller": ({ bought }) => worth(bought) >= 10_000_000
+  "trophy.high-roller": ({ bought }) => worth(bought) >= 10_000_000,
+  "trophy.club-host": ({ friendsPlayed }) => friendsPlayed >= FRIENDS_CONFIG.hostSteps.trophy
 };
 
 /** The trophies these facts earn, in the order they are shown. */

@@ -144,7 +144,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* --- Trophies: the places of the card, four over three, and all there are to choose from. --- */
+/* --- Trophies: the places of the card, four in a row, and all there are to choose from. --- */
 .cardTrophies {
   --trophy-gap: 10px;
 

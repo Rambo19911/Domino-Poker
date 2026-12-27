@@ -400,5 +400,8 @@ export const lt = {
   giftShort: "Neturite pakankamai monetų šiai dovanai.",
   giftNotNow: "Dovanas galite siųsti tik vykstant partijai.",
   giftNotSent: "Dovana neišsiųsta, monetos nenuskaičiuotos. Bandykite dar kartą.",
-  giftNoAnswer: "Serveris neatsako. Siųskite ją dar kartą: du kartus nemokėsite."
+  giftNoAnswer: "Serveris neatsako. Siųskite ją dar kartą: du kartus nemokėsite.",
+
+  trophyClubHost: "Pakviesk {friends} žaidžiančius draugus",
+  fromFriends: "Pakviesk žaidžiančių draugų: {friends}"
 } as const satisfies ShopMessages;

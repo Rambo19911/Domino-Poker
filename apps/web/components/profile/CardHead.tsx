@@ -2,7 +2,7 @@ import type { PublicLoadout } from "@domino-poker/shared";
 import type { ReactNode } from "react";
 
 import { artPath } from "../../lib/store/shopArt";
-import { PlayerAvatar } from "../PlayerAvatar";
+import { PlayerAvatar, TitleWords } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
 
 /** The top of a player's card: the banner, and over its edge who it is. The store shows a banner on it. */
@@ -32,7 +32,7 @@ export function CardHead({ name, nameId, avatarSrc, loadout, title, badge = null
             </PlayerName>
             {badge}
           </div>
-          {title === null ? null : <span className="cardTitle">{title}</span>}
+          {title === null ? null : <span className="cardTitle"><TitleWords loadout={loadout}>{title}</TitleWords></span>}
         </div>
         {tree}
       </div>

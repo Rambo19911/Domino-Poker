@@ -400,5 +400,8 @@ export const et = {
   giftShort: "Sul pole selle kingituse jaoks piisavalt münte.",
   giftNotNow: "Kingitusi saab saata ainult mängu ajal.",
   giftNotSent: "Kingitus jäi saatmata ja münte maha ei võetud. Proovi uuesti.",
-  giftNoAnswer: "Server ei vastanud. Saada see uuesti: sa ei maksa topelt."
+  giftNoAnswer: "Server ei vastanud. Saada see uuesti: sa ei maksa topelt.",
+
+  trophyClubHost: "Kutsu {friends} sõpra, kes ka mängivad",
+  fromFriends: "Kutsu {friends} sõpra, kes ka mängivad"
 } as const satisfies ShopMessages;

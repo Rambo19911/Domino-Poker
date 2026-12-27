@@ -204,6 +204,40 @@ describe("the looks of a list", () => {
   });
 });
 
+describe("what a look costs the database", () => {
+  const HOST = "reward.title.the-host";
+  /** Who was asked about, by the question. */
+  let asked: { owned: string[]; bossPoints: string[]; friendsPlayed: string[] };
+  let worn: Record<string, string>;
+  let loadouts: LoadoutService;
+
+  beforeEach(() => {
+    asked = { owned: [], bossPoints: [], friendsPlayed: [] };
+    loadouts = new LoadoutService({
+      store: { getLoadout: async (userId) => worn[userId] && { frame: STEEL, title: worn[userId] }, putLoadout: async () => undefined },
+      wallet: {
+        listOwnedItems: async (userId) => (asked.owned.push(userId), [STEEL, "title.night-owl"]),
+        bossPoints: async (userId) => (asked.bossPoints.push(userId), 0)
+      },
+      referrals: { friendsPlayed: async (userId) => (asked.friendsPlayed.push(userId), userId === "ann" ? 3 : 2) },
+      clock: () => 1
+    });
+  });
+
+  it("in a list, asks what they have done only of those who wear what is earned by it, and shows it on none who has not", async () => {
+    worn = { ann: HOST, ben: "title.night-owl", cid: HOST };
+    expect(Object.fromEntries(await loadouts.listLooks(["ann", "ben", "cid", "dan"]))).toEqual({ ann: { frame: STEEL, title: HOST }, ben: { frame: STEEL, title: "title.night-owl" }, cid: { frame: STEEL }, dan: {} });
+    expect(asked).toEqual({ owned: ["ann", "ben", "cid", "dan"], bossPoints: ["ann", "cid"], friendsPlayed: ["ann", "cid"] });
+  });
+
+  it("asks nothing of what the one who asks for the look knows already", async () => {
+    worn = { ann: HOST };
+    expect((await loadouts.view("ann", [STEEL, HOST])).loadout).toEqual({ frame: STEEL, title: HOST });
+    expect((await loadouts.view("ann", [STEEL])).loadout).toEqual({ frame: STEEL });
+    expect(asked).toEqual({ owned: [], bossPoints: [], friendsPlayed: [] });
+  });
+});
+
 describe("a purchase and the remembered look", () => {
   it("shows a new engraving at once", async () => {
     const storage = new SqliteStorage({ filename: ":memory:" });

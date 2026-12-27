@@ -1,4 +1,4 @@
-import { TROPHIES, type TrophyId } from "@domino-poker/shared";
+import { FRIENDS_CONFIG, TROPHIES, type TrophyId } from "@domino-poker/shared";
 
 import type { Locale } from "../i18n";
 import type { ShopMessages } from "../locales/shop/types";
@@ -16,10 +16,11 @@ const CONDITIONS: Readonly<Record<TrophyId, keyof ShopMessages>> = {
   "trophy.club-patron": "trophyClubPatron",
   "trophy.classic-champion": "trophyClassicChampion",
   "trophy.win-streak": "trophyWinStreak",
-  "trophy.high-roller": "trophyHighRoller"
+  "trophy.high-roller": "trophyHighRoller",
+  "trophy.club-host": "trophyClubHost"
 };
 
 /** What it takes to earn it. */
 export function trophyCondition(locale: Locale, id: TrophyId): string {
-  return shopTexts(locale)(CONDITIONS[id], { worth: 10_000_000 });
+  return shopTexts(locale)(CONDITIONS[id], { worth: 10_000_000, friends: FRIENDS_CONFIG.hostSteps.trophy });
 }

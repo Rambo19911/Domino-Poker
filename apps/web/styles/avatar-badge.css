@@ -196,6 +196,61 @@
   }
 }
 
+/* The titles nobody can buy that have a look of their own (`TitleWords` of components/PlayerAvatar.tsx): a sign of
+   their own before the words, and letters of metal. The sign is taller than the line and gives none of that to it:
+   a line with one is as high as any other. */
+[data-title="the-host"] {
+  --title-sign: url("/assets/shop/title/the-host.webp");
+  --title-plain: #f8d57c;
+  --title-metal: linear-gradient(#fff1c0 14%, var(--title-plain) 46%, #ebb650 58%, #ffdf8e 88%);
+}
+
+.titleLook {
+  display: inline-block;
+  color: var(--title-plain);
+  font-weight: 700;
+  /* A shadow of letters is drawn over their metal, not under it: the dark halo that words have in a window of Glass
+     would cover it. */
+  text-shadow: none;
+}
+
+/* A nameplate has a colour for the words on it: gold would be lost on gold. */
+.plate > .titleLook {
+  color: inherit;
+}
+
+/* The metal is a picture behind letters that are clear, so it is there only where the picture is sure to be drawn:
+   elsewhere the letters keep their plain colour, or the one the player's system chose for all words. */
+@media (forced-colors: none) {
+  @supports (background-clip: text) {
+    .titleLook:not(.plate > .titleLook) {
+      background: var(--title-metal);
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+  }
+}
+
+.titleLook::before {
+  display: inline-block;
+  width: 1.7em;
+  height: 1.7em;
+  margin: -0.5em 0.15em -0.5em -0.25em;
+  background: var(--title-sign) 50% / contain no-repeat;
+  vertical-align: middle;
+  content: "";
+}
+
+/* It is short enough never to be cut off, and its sign stands out of the line. */
+:is(.cardTitle, .profileTitle, .shopCardWord):has(> .titleLook) {
+  overflow: visible;
+}
+
+/* On a phone's avatar there is room for the words alone. */
+:is(.mpmProfile, .classicPhone) .titleLook::before {
+  display: none;
+}
+
 /* In a list a nameplate is a stripe before the name, in the gap that is there already:
    --stripe-out is how far before. */
 .plateStripe {

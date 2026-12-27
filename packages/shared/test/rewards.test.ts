@@ -4,9 +4,11 @@ import { describe, expect, it } from "vitest";
 import {
   checkLoadout,
   cleanLoadout,
+  FRIENDS_CONFIG,
   getStoreItem,
   getWearable,
   loadoutPlace,
+  NO_FACTS,
   ownedWithRewards,
   publicLoadoutSchema,
   REWARDS,
@@ -73,8 +75,8 @@ describe("the emblem of a patron", () => {
   const EMBLEM = "reward.emblem.club-patron";
 
   it("is earned by who supported a cup that was played, and by nothing that is bought", () => {
-    expect(ownedWithRewards(["theme.rain"], { bossPoints: 0, clubPatron: true })).toEqual(["theme.rain", EMBLEM]);
-    expect(ownedWithRewards(STORE_CATALOG.map(({ id }) => id), { bossPoints: 1_000, clubPatron: false })).not.toContain(EMBLEM);
+    expect(ownedWithRewards(["theme.rain"], { ...NO_FACTS, clubPatron: true })).toEqual(["theme.rain", EMBLEM]);
+    expect(ownedWithRewards(STORE_CATALOG.map(({ id }) => id), { ...NO_FACTS, bossPoints: 1_000, friendsPlayed: 1_000 })).not.toContain(EMBLEM);
     expect(ownedWithRewards([])).toEqual([]);
   });
 
@@ -83,11 +85,28 @@ describe("the emblem of a patron", () => {
   });
 });
 
+describe("what invited friends bring who play", () => {
+  const TITLE = "reward.title.the-host";
+  const FRAME = "reward.frame.open-house";
+  const { title, frame } = FRIENDS_CONFIG.hostSteps;
+  const at = (friendsPlayed: number): readonly string[] => ownedWithRewards([], { ...NO_FACTS, friendsPlayed });
+
+  it("is a title with the third friend and a frame with the tenth, not one friend sooner, and both stay with more", () => {
+    expect([title, frame]).toEqual([3, 10]);
+    expect([0, 2, 3, 9, 10, 11, 1_000].map(at)).toEqual([[], [], [TITLE], [TITLE], [TITLE, FRAME], [TITLE, FRAME], [TITLE, FRAME]]);
+  });
+
+  it("is worn in the place of a title and of a frame, by its name", () => {
+    expect([TITLE, FRAME].map(getWearable)).toMatchObject([{ kind: "title", name: "The Host" }, { kind: "avatar_frame", name: "Open House" }]);
+    expect(checkLoadout({ title: TITLE, frame: FRAME }, at(10))).toEqual({ ok: true, loadout: { title: TITLE, frame: FRAME } });
+    expect(checkLoadout({ title: TITLE, frame: FRAME }, at(9))).toEqual({ ok: false, error: "not_owned" });
+  });
+});
+
 describe("the look of a season", () => {
-  const NOTHING_DONE = { bossPoints: 0, clubPatron: false };
   const SEASONS: readonly SeasonId[] = ["winter", "spring", "summer", "autumn"];
   const looksOf = (bought: readonly string[], ready?: readonly SeasonId[]): string[] =>
-    ownedWithRewards(bought, NOTHING_DONE, ready).filter((id) => id.startsWith("reward.theme."));
+    ownedWithRewards(bought, NO_FACTS, ready).filter((id) => id.startsWith("reward.theme."));
 
   it.each(SEASONS)("is earned with the last good of the %s, whichever it is, and not before", (season) => {
     const four = SEASON_SETS[season];
@@ -121,7 +140,7 @@ describe("the look of a season", () => {
   });
 
   it("takes nothing from the other rewards", () => {
-    expect(ownedWithRewards(SEASON_SETS.winter, { bossPoints: 0, clubPatron: true }, ["winter"])).toEqual([
+    expect(ownedWithRewards(SEASON_SETS.winter, { ...NO_FACTS, clubPatron: true }, ["winter"])).toEqual([
       ...SEASON_SETS.winter,
       "reward.emblem.club-patron",
       "reward.theme.winter"

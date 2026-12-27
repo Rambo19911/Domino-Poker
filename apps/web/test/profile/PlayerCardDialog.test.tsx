@@ -138,10 +138,10 @@ describe("the player's own card", () => {
   const EARNED: readonly TrophyId[] = ["trophy.cup-champion", "trophy.vault-master", "trophy.win-streak"];
   const pressed = () => screen.getAllByRole("button").filter((each) => each.getAttribute("aria-pressed") === "true").map((each) => each.textContent);
 
-  it("has seven places to press, each of which opens all the trophies there are to earn", async () => {
+  it("has a place to press for each trophy there is, which opens all the trophies there are to earn", async () => {
     profileServer(FULL, { earned: EARNED, showcase: ["trophy.win-streak"] });
     const card = await open({ own: true });
-    expect(within(card).getAllByRole("listitem").map((item) => within(item).getByRole("button").textContent)).toEqual(["Win Streak", "+Empty", "+Empty", "+Empty", "+Empty", "+Empty", "+Empty"]);
+    expect(within(card).getAllByRole("listitem").map((item) => within(item).getByRole("button").textContent)).toEqual(["Win Streak", ...Array.from({ length: 7 }, () => "+Empty")]);
     await press(within(card).getAllByRole("button", { name: "Empty" })[1]!);
     expect(fields()).toEqual([
       "Cup Champion",
@@ -150,7 +150,8 @@ describe("the player's own card", () => {
       "Club PatronSupport a Weekly Challenge as a patron",
       "Classic ChampionWin 25 rated Classic games",
       "Win Streak",
-      "High RollerOwn goods worth 10,000,000"
+      "High RollerOwn goods worth 10,000,000",
+      "Club HostInvite 25 friends who play"
     ]);
     expect(pressed()).toEqual(["Win Streak"]);
   });
@@ -189,7 +190,7 @@ describe("the player's own card", () => {
     const card = await open({ own: true });
     expect(card.textContent).toContain("No trophies yet");
     await press(within(card).getAllByRole("button", { name: "Empty" })[0]!);
-    expect(screen.getAllByRole("listitem").map((item) => within(item).getByRole<HTMLButtonElement>("button").disabled)).toEqual(Array.from({ length: 7 }, () => true));
+    expect(screen.getAllByRole("listitem").map((item) => within(item).getByRole<HTMLButtonElement>("button").disabled)).toEqual(Array.from({ length: 8 }, () => true));
     expect(document.activeElement).toBe(button("OK"));
   });
 

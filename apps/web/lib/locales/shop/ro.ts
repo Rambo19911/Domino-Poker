@@ -400,5 +400,8 @@ export const ro = {
   giftShort: "Nu ai destule monede pentru acest cadou.",
   giftNotNow: "Poți trimite cadouri doar în timpul partidei.",
   giftNotSent: "Cadoul nu a fost trimis și nu ți s-au luat monede. Încearcă din nou.",
-  giftNoAnswer: "Serverul nu a răspuns. Trimite-l din nou: nu vei plăti de două ori."
+  giftNoAnswer: "Serverul nu a răspuns. Trimite-l din nou: nu vei plăti de două ori.",
+
+  trophyClubHost: "Invită {friends} de prieteni care joacă",
+  fromFriends: "Invită {friends} prieteni care joacă"
 } as const satisfies ShopMessages;

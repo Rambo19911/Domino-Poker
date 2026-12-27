@@ -8,6 +8,7 @@ import { cardPicture, COIN_PICTURE, scrimStyle } from "../../lib/store/shopArt";
 import { seasonTexts, shopTexts } from "../../lib/store/texts";
 import { formatNumber } from "../../lib/text/format";
 import { DominoTileView, HiddenTile } from "../DominoTileView";
+import { TitleWords } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
 import { CardBanner } from "../profile/CardHead";
 import type { ShopPlayer } from "./ItemPreview";
@@ -33,7 +34,8 @@ export function ShopCard({ labels: t, locale, kind, item, state, part, player, p
   readonly onPick: () => void;
 }) {
   const text = shopTexts(locale);
-  const picture = cardPicture(kind, item);
+  // A title is its words, also one that has a sign of its own.
+  const picture = kind === "title" ? undefined : cardPicture(kind, item);
   const name = item === null ? standardName(kind, locale) : item.name;
   const owned = state.kind === "owned" || state.kind === "ownedToWear" || state.kind === "worn";
   return (
@@ -87,7 +89,8 @@ function CardWord({ kind, item, name, player }: { readonly kind: StoreItemKind; 
   if (kind === "nameplate") {
     return <PlayerName variant="full" loadout={{ plate: item?.id }} className="shopCardPlate" aria-hidden="true">{player.name}</PlayerName>;
   }
-  return <span className="shopCardWord" aria-hidden="true">{kind === "title" && item === null ? (earned ?? name) : name}</span>;
+  if (kind !== "title") return <span className="shopCardWord" aria-hidden="true">{name}</span>;
+  return <span className="shopCardWord" aria-hidden="true"><TitleWords loadout={{ title: item?.id }}>{item === null ? (earned ?? name) : name}</TitleWords></span>;
 }
 
 const CHECK = "m5 12.5 4.5 4.5L19 7.5";

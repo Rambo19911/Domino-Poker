@@ -399,5 +399,8 @@ export const en = {
   giftShort: "You don't have enough coins for this gift.",
   giftNotNow: "You can send gifts only while the game is on.",
   giftNotSent: "The gift wasn't sent, and no coins were taken. Try again.",
-  giftNoAnswer: "No answer from the server. Send it again: you won't pay twice."
+  giftNoAnswer: "No answer from the server. Send it again: you won't pay twice.",
+
+  trophyClubHost: "Invite {friends} friends who play",
+  fromFriends: "Invite {friends} friends who play"
 } as const;

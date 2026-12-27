@@ -1,9 +1,10 @@
 import { getFullSet, tileKey } from "@domino-poker/core";
+import { FRIENDS_CONFIG, NO_FACTS } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { earnedTrophies, type TrophyFacts } from "../../src/profile/trophies.js";
 
-const NOTHING: TrophyFacts = { cupsWon: 0, ratedClassicWins: 0, longestWinRun: 0, bought: [], weeklyTaskClaims: [], bossPoints: 0, clubPatron: false };
+const NOTHING: TrophyFacts = { cupsWon: 0, ratedClassicWins: 0, longestWinRun: 0, bought: [], weeklyTaskClaims: [], ...NO_FACTS };
 const earned = (facts: Partial<TrophyFacts>) => earnedTrophies({ ...NOTHING, ...facts });
 
 const RELIC_VAULT = getFullSet().flatMap((tile) => [1, 2, 3].map((level) => `vault.${tileKey(tile)}.${level}`));
@@ -34,6 +35,13 @@ describe("trophies", () => {
 
   it("a gift to a cup that was played earns the patron's, and nothing else does", () => {
     expect(earned({ clubPatron: true })).toEqual(["trophy.club-patron"]);
+  });
+
+  it("the club's host has invited 25 friends who play", () => {
+    const { trophy } = FRIENDS_CONFIG.hostSteps;
+    expect(earned({ friendsPlayed: trophy - 1 })).toEqual([]);
+    expect(earned({ friendsPlayed: trophy })).toEqual(["trophy.club-host"]);
+    expect(earned({ friendsPlayed: 1_000 })).toEqual(["trophy.club-host"]);
   });
 
   it("the vault counts when its last tile is a relic", () => {

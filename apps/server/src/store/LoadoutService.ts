@@ -2,7 +2,9 @@ import {
   checkLoadout,
   cleanLoadout,
   listLook,
+  ownedWithRewards,
   publicLoadoutSchema,
+  REWARDS,
   vaultString,
   type ListLook,
   type LoadoutChoice,
@@ -11,9 +13,8 @@ import {
 } from "@domino-poker/shared";
 
 import type { LoadoutStore } from "../storage/LoadoutStore.js";
-import type { PatronStore } from "../storage/PatronStore.js";
 import type { WalletService } from "../wallet/WalletService.js";
-import { ownedBy } from "./ownedBy.js";
+import { deedsOf, type DeedSources } from "./ownedBy.js";
 
 const REMEMBER_MS = 60_000;
 const REMEMBER_PLAYERS = 5_000;
@@ -36,11 +37,9 @@ export type SaveLoadoutResult =
 /** What the players of a list wear, by account. It always answers: a look that could not be read is missing. */
 export type ListLooks = (userIds: readonly string[]) => Promise<ReadonlyMap<string, ListLook>>;
 
-export interface LoadoutServiceOptions {
+export interface LoadoutServiceOptions extends DeedSources {
   readonly store: LoadoutStore;
   readonly wallet: Pick<WalletService, "listOwnedItems" | "bossPoints">;
-  /** Who gave to a cup; without it nobody did. */
-  readonly patrons?: PatronStore | undefined;
   readonly clock: () => number;
   /** Told whenever a player's look may have changed; `resolvePublicLoadout` then reads the new one. */
   readonly onChange?: (userId: string) => void;
@@ -55,6 +54,13 @@ function viewOf(stored: unknown, owned: readonly string[]): LoadoutView {
   };
 }
 
+const REWARD_IDS = REWARDS.map(({ id }) => id);
+
+/** Whether anything in a choice is earned, not bought. */
+function hasReward(choice: unknown): boolean {
+  return Object.keys(cleanLoadout(choice, REWARD_IDS)).length > 0;
+}
+
 /** What players wear: their stored choice, held against what they own. */
 export class LoadoutService {
   /**
@@ -65,20 +71,25 @@ export class LoadoutService {
 
   constructor(private readonly options: LoadoutServiceOptions) {}
 
-  /** What the player may wear. */
-  private async ownedBy(userId: string): Promise<readonly string[]> {
-    return ownedBy(this.options.wallet, this.options.patrons, userId);
+  /**
+   * What the player may wear of `choice`. What they have done is asked for only when something in it is earned:
+   * most looks have no such thing, and a list asks for a hundred of them.
+   */
+  private async ownedFor(choice: unknown, bought: readonly string[], userId: string): Promise<readonly string[]> {
+    return hasReward(choice) ? ownedWithRewards(bought, await deedsOf(this.options, userId)) : bought;
   }
 
-  async view(userId: string): Promise<LoadoutView> {
-    const [stored, owned] = await Promise.all([this.options.store.getLoadout(userId), this.ownedBy(userId)]);
-    return viewOf(stored, owned);
+  /** `owned`: all the player owns, from who knows it already. */
+  async view(userId: string, owned?: readonly string[]): Promise<LoadoutView> {
+    const { store, wallet } = this.options;
+    const [stored, bought] = await Promise.all([store.getLoadout(userId), owned ?? wallet.listOwnedItems(userId)]);
+    return viewOf(stored, owned ?? (await this.ownedFor(stored, bought, userId)));
   }
 
   /** Replaces the whole choice, or changes nothing. */
   async save(userId: string, raw: unknown): Promise<SaveLoadoutResult> {
-    const { store, clock } = this.options;
-    const owned = await this.ownedBy(userId);
+    const { store, wallet, clock } = this.options;
+    const owned = await this.ownedFor(raw, await wallet.listOwnedItems(userId), userId);
     const check = checkLoadout(raw, owned);
     if (!check.ok) return check;
     await store.putLoadout(userId, check.loadout, clock());

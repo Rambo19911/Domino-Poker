@@ -400,5 +400,8 @@ export const hu = {
   giftShort: "Nincs elég érméd ehhez az ajándékhoz.",
   giftNotNow: "Ajándékot csak játék közben küldhetsz.",
   giftNotSent: "Az ajándék nem ment el, és érmét sem vontunk le. Próbáld újra.",
-  giftNoAnswer: "A szerver nem válaszol. Küldd el újra: nem fizetsz kétszer."
+  giftNoAnswer: "A szerver nem válaszol. Küldd el újra: nem fizetsz kétszer.",
+
+  trophyClubHost: "Hívj meg {friends} barátot, akik játszanak is",
+  fromFriends: "Hívj meg {friends} barátot, akik játszanak is"
 } as const satisfies ShopMessages;

@@ -1,8 +1,7 @@
 import { getStoreItem, ownedWithGrants, seasonSet, STORE_CATALOG, type SeasonId, type SeasonSet, type StoreItem } from "@domino-poker/shared";
 
-import type { PatronStore } from "../storage/PatronStore.js";
 import { PURCHASE_REASON, type WalletService } from "../wallet/WalletService.js";
-import { ownedBy } from "./ownedBy.js";
+import { ownedBy, type DeedSources } from "./ownedBy.js";
 
 /**
  * Veikala aplikācijas slānis (Fāze 4) — validē preci pret katalogu un orķestrē pirkumu
@@ -25,12 +24,10 @@ export type SetPurchaseResult =
   /** The price sent is not what the missing goods cost now. */
   | { readonly ok: false; readonly reason: "changed" };
 
-export interface StoreServiceOptions {
+export interface StoreServiceOptions extends Omit<DeedSources, "wallet"> {
   readonly catalog?: readonly StoreItem[];
   /** Whether seasonal goods of `season` are on sale at `now` (ms). Every season is closed by default. */
   readonly isSeasonOpen?: (season: SeasonId, now: number) => boolean;
-  /** Who gave to a cup; without it nobody did. */
-  readonly patrons?: PatronStore | undefined;
   /** Told after every paid purchase, before the buyer gets the answer. */
   readonly onPurchase?: (userId: string) => void;
 }
@@ -39,14 +36,14 @@ export class StoreService {
   private readonly wallet: WalletService;
   private readonly catalog: readonly StoreItem[];
   private readonly isSeasonOpen: (season: SeasonId, now: number) => boolean;
-  private readonly patrons: PatronStore | undefined;
+  private readonly deeds: Omit<DeedSources, "wallet">;
   private readonly onPurchase: (userId: string) => void;
 
   constructor(wallet: WalletService, options: StoreServiceOptions = {}) {
     this.wallet = wallet;
     this.catalog = options.catalog ?? STORE_CATALOG;
     this.isSeasonOpen = options.isSeasonOpen ?? (() => false);
-    this.patrons = options.patrons;
+    this.deeds = { patrons: options.patrons, referrals: options.referrals };
     this.onPurchase = options.onPurchase ?? (() => undefined);
   }
 
@@ -124,6 +121,6 @@ export class StoreService {
 
   /** What the player bought (from the ledger) and the rewards they have earned; what else comes with an item, `ownedWithGrants` tells. */
   async listOwned(userId: string): Promise<readonly string[]> {
-    return ownedBy(this.wallet, this.patrons, userId);
+    return ownedBy({ ...this.deeds, wallet: this.wallet }, userId);
   }
 }

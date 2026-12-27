@@ -5,7 +5,7 @@ import { isLoser, titleForWins, type RankBadgeId } from "@domino-poker/shared";
 import { avatarUrl } from "../../lib/auth/avatarUrl";
 
 import { CoinBalance } from "../CoinBalance";
-import { PlayerAvatar } from "../PlayerAvatar";
+import { PlayerAvatar, TitleWords } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
 import type { AuthUser } from "../../lib/auth/authApi";
 import { shownTitle, titleLabel } from "../../lib/auth/titleLabel";
@@ -72,7 +72,7 @@ export function LobbyProfile({
       <span className="lobbyProfileAvatarBlock">
         <PlayerAvatar place="lobby" src={avatarUrl(user.avatar, user.publicKey, user.avatarVersion)} loadout={loadout} rankBadge={rankBadge} />
         <PlayerName variant="full" loadout={loadout} className="lobbyProfileName">{user.username}</PlayerName>
-        <span className="lobbyProfileTitle">{title}</span>
+        <span className="lobbyProfileTitle"><TitleWords loadout={loadout}>{title}</TitleWords></span>
         {typeof balance === "number" ? (
           <CoinBalance className="lobbyProfileBalance" value={balance} label={t.balanceLabel} localeCode={t.localeCode} />
         ) : null}

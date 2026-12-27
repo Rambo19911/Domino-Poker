@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { profileAnswerSchema, profileChoiceSchema, publicProfileSchema, SHOWCASE_SIZE, TROPHIES, type PublicProfile } from "../src/index.js";
+import { FRIENDS_CONFIG, profileAnswerSchema, profileChoiceSchema, publicProfileSchema, SHOWCASE_SIZE, TROPHIES, type PublicProfile } from "../src/index.js";
 
 const PROFILE: PublicProfile = {
   username: "Marta",
@@ -34,7 +34,7 @@ describe("a player's public profile", () => {
     expect(profileChoiceSchema.safeParse({ publicStats: true }).success).toBe(false);
   });
 
-  it("shows seven trophies at most, and none that nobody can earn yet", () => {
+  it("has a place for every trophy there is to earn, no more, and shows none that nobody can earn yet", () => {
     const earnable = TROPHIES.filter((trophy) => !("hidden" in trophy)).map(({ id }) => id);
     expect(earnable).toHaveLength(SHOWCASE_SIZE);
     expect(publicProfileSchema.safeParse({ ...PROFILE, trophies: earnable }).success).toBe(true);
@@ -42,6 +42,14 @@ describe("a player's public profile", () => {
     for (const id of ["trophy.winter-crown", "trophy.unheard-of"]) {
       expect(publicProfileSchema.safeParse({ ...PROFILE, trophies: [id] }).success, id).toBe(false);
     }
+  });
+});
+
+describe("the trophies", () => {
+  it("are eight with that of the 25th invited friend, and say how many friends that takes", () => {
+    expect(TROPHIES.filter((trophy) => !("hidden" in trophy))).toHaveLength(8);
+    expect(FRIENDS_CONFIG.hostSteps.trophy).toBe(25);
+    expect(TROPHIES.find(({ id }) => id === "trophy.club-host")).toEqual({ id: "trophy.club-host", name: "Club Host", condition: "Invite 25 friends who play" });
   });
 });
 
@@ -79,6 +87,13 @@ describe("a public profile as a client reads it", () => {
       stats: { ...PROFILE.stats, cupsWon: 2 }
     };
     expect(profileAnswerSchema.parse(newer)).toEqual(PROFILE);
+  });
+
+  it("shows a card of a later version with more trophies than there are here, and reads its owner's choice of all of them", () => {
+    const later = [...TROPHIES.flatMap((trophy) => ("hidden" in trophy ? [] : [trophy.id])), "trophy.of-tomorrow", "trophy.of-the-day-after"];
+    expect(profileAnswerSchema.parse({ ...PROFILE, trophies: later }).trophies).toEqual(later.slice(0, SHOWCASE_SIZE));
+    expect(profileChoiceSchema.parse({ publicStats: true, showcase: later }).showcase).toEqual(later);
+    expect(profileChoiceSchema.safeParse({ publicStats: true, showcase: [...later, later[0]] }).success, "none twice").toBe(false);
   });
 
   it("is still a card when a part of it cannot be read, but not without a name", () => {

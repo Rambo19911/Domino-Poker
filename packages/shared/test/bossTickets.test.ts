@@ -8,13 +8,14 @@ import {
   finishBossTicketSchema,
   getStoreItem,
   getWearable,
+  NO_FACTS,
   ownedWithRewards,
   startBossTicketSchema,
   titleName
 } from "../src/index.js";
 
 const UUID = "11111111-1111-4111-8111-11111111111A";
-const titlesAt = (points: number): readonly string[] => ownedWithRewards([], { bossPoints: points, clubPatron: false });
+const titlesAt = (points: number): readonly string[] => ownedWithRewards([], { ...NO_FACTS, bossPoints: points });
 
 describe("boss tickets", () => {
   it("cost and give what was decided, and none is an item of the store", () => {

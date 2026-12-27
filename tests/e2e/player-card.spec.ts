@@ -241,6 +241,79 @@ for (const size of [...SIZES, NARROW])
       expect(crown!.y).toBeGreaterThanOrEqual(way!.bottom);
     });
 
+for (const size of [...SIZES, NARROW])
+  test(`a title with a sign of its own moves nothing in the lobby or on the card, and is whole (${size.width}x${size.height})`, async ({ page }) => {
+    const account: Account = { ...FULL, tree: 5, loadout: { ...WORN, title: "title.house-master" } };
+    const lookedAt = async () => {
+      const card = await openCard(page, size, account);
+      return { title: card.locator(".cardTitle"), places: await page.locator(".lobbyProfile :is(.lobbyProfileName, .lobbyProfileTitle, .coinBalance), .cardNameLine, .cardTitle, .cardTrophies").evaluateAll((all) => all.map((part) => [part.className, part.getBoundingClientRect().y, part.getBoundingClientRect().height])) };
+    };
+    const { places } = await lookedAt();
+    account.loadout = { ...WORN, title: "reward.title.the-host" };
+    const host = await lookedAt();
+    expect(host.places).toEqual(places);
+    await expect(host.title).toHaveText("The Host");
+    const [words, tree] = [(await host.title.locator(".titleLook").boundingBox())!, (await page.locator(".cardTree").boundingBox())!];
+    expect(words.x + words.width).toBeLessThan(tree.x);
+    await shoot(page, "host", size);
+  });
+
+/**
+ * How well the letters of a title are read where they stand: the contrast of what is lightest there, or darkest, with
+ * what is behind them. `readings` cannot tell it: it asks for the colour of the letters, and these are drawn by a
+ * picture behind them.
+ */
+async function letters(page: Page, title: Locator): Promise<number> {
+  await expect(title).toBeInViewport({ ratio: 1 });
+  const clip = await title.evaluate((element) => {
+    const words = document.createRange();
+    words.selectNodeContents(element.firstChild!);
+    const { x, y, width, height } = words.getBoundingClientRect();
+    return { x, y, width, height };
+  });
+  const png = (await page.screenshot({ clip, animations: "disabled" })).toString("base64");
+  return page.evaluate(async (source) => {
+    const image = Object.assign(new Image(), { src: `data:image/png;base64,${source}` });
+    await image.decode();
+    const pen = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height }).getContext("2d")!;
+    pen.drawImage(image, 0, 0);
+    const { data } = pen.getImageData(0, 0, image.width, image.height);
+    const linear = (part: number): number => (part / 255 <= 0.04045 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4);
+    const light = Array.from({ length: data.length / 4 }, (_, nth) => 0.2126 * linear(data[nth * 4]!) + 0.7152 * linear(data[nth * 4 + 1]!) + 0.0722 * linear(data[nth * 4 + 2]!)).sort((a, b) => a - b);
+    const [darkest, behind, lightest] = [0.05, 0.5, 0.95].map((part) => light[Math.floor(light.length * part)]! + 0.05) as [number, number, number];
+    return Math.max(lightest / behind, behind / darkest);
+  }, png);
+}
+
+/** The light behind an item that is picked leaves every title there about 4; the halo of Glass over these letters left them less than 2. */
+const READ = 3;
+
+for (const size of [SIZES[1], SIZES[2]])
+  test(`a title of gold letters is read in every window with Glass on (${size.width}x${size.height})`, async ({ page }) => {
+    const read = async (where: string, title: Locator) => expect.soft(await letters(page, title), where).toBeGreaterThan(READ);
+    await page.addInitScript(() => localStorage.setItem("domino-poker-glass", "on"));
+    const card = await openCard(page, size, { ...FULL, loadout: { banner: WORN.banner, title: "reward.title.the-host" } });
+    await expect(page.locator("html")).toHaveAttribute("data-glass", "on");
+    await read("the card", card.locator(".titleLook"));
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await read("the lobby", page.locator(".lobbyProfile .titleLook"));
+
+    await page.locator(".lobbyStoreButton").click();
+    const store = page.locator(".storeDialog");
+    await store.getByRole("tab", { name: "Identity" }).click();
+    await store.getByRole("tab", { name: "Titles", exact: true }).click();
+    await store.locator(".shopCard").last().click();
+    await read("the store's item", store.locator(".shopCard .titleLook"));
+    await read("the store's stage", store.locator(".shopPreview .titleLook"));
+    // A phone shows a banner without the words on it.
+    if (size.width < 640) return;
+    await store.getByRole("tab", { name: "Banners", exact: true }).click();
+    await store.locator(".shopCard").first().click();
+    await read("the store's stage for a banner", store.locator(".shopPreview .titleLook"));
+  });
+
 // Common names, not the longest: these are whole beside any tree.
 const NEIGHBOURS = [
   { username: "Marta", patron: true },

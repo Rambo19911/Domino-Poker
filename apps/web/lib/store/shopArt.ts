@@ -42,7 +42,8 @@ const FRAMES: ReadonlyMap<string, FrameArt> = new Map([
   ["frame.sapphire-frost", { hole: 0.664, ring: "#60a5fa" }],
   ["frame.botanical", { hole: 0.691, ring: "#34d399" }],
   ["frame.solar-eclipse", { hole: 0.523, ring: "#fbbf24" }],
-  ["frame.amber-oak", { hole: 0.609, ring: "#d97706" }]
+  ["frame.amber-oak", { hole: 0.609, ring: "#d97706" }],
+  ["frame.open-house", { hole: 0.586, ring: "#e0a93f" }]
 ]);
 
 /** One flat colour for each tile back, for tiles too small to show the pattern. */
@@ -100,8 +101,9 @@ const PICTURES: readonly { idPrefix: string; folder: string; names: readonly str
   { idPrefix: "victory", folder: "victory", names: ["coin-rain", "fireworks"] },
   { idPrefix: "trophy", folder: "trophy", names: [
     "cup-champion", "vault-master", "boss-slayer", "club-patron", "classic-champion", "win-streak",
-    "high-roller", "winter-crown"
+    "high-roller", "winter-crown", "club-host"
   ] },
+  { idPrefix: "title", folder: "title", names: ["the-host"] },
   { idPrefix: "boss", folder: "boss", names: ["architect", "warden", "raider"] },
   { idPrefix: "ticket", folder: "ticket", names: ["silver", "obsidian"] },
   { idPrefix: "bot.sage", folder: "sage", names: ["apprentice", "tactician", "the-sage", "match-analyst", "grandmaster-lab"] }
@@ -123,6 +125,11 @@ function withoutReward(id: string): string {
 /** The picture of an item, or `undefined` for one that has none. Sticker packs: `stickersOf`. */
 export function artPath(id: string): string | undefined {
   return ART_PATHS.get(withoutReward(id));
+}
+
+/** A title with a sign of its own, as the stylesheet knows its look (`data-title`); `undefined` for one that is plain words. */
+export function titleLook(id: string | undefined): string | undefined {
+  return id === undefined || artPath(id) === undefined ? undefined : withoutReward(id).replace(/^title\./, "");
 }
 
 /** A level of The Sage, moving; its still picture is `artPath`. */

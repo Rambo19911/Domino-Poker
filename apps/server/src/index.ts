@@ -78,6 +78,7 @@ import { isSpTokenStore } from "./storage/SpTokenStore.js";
 import { isLoadoutStore } from "./storage/LoadoutStore.js";
 import { isPatronStore } from "./storage/PatronStore.js";
 import { isProfileStore } from "./storage/ProfileStore.js";
+import { ReferralStore } from "./storage/ReferralStore.js";
 import { isFinishedGamesStore } from "./storage/finishedGames.js";
 import { isPyramidStore } from "./storage/PyramidStore.js";
 import { isReviewStore } from "./storage/ReviewStore.js";
@@ -235,8 +236,9 @@ const wallet = isCoinStore(storage) && isBossTicketStore(storage)
   : undefined;
 // Where gifts are paid for. One for the whole server: an account gives once in ten seconds, whatever it plays.
 const gifts = wallet ? new GiftTill(wallet) : undefined;
-// Who gave to a cup that was played: the store and the looks ask for the emblem that earns, the card for its trophy.
-const patrons = isPatronStore(storage) ? storage : undefined;
+// Who gave to a cup that was played, and how many friends came by a player's link and play: the store and the looks ask
+// for what that earns, the card for its trophies.
+const deeds = { patrons: isPatronStore(storage) ? storage : undefined, referrals: new ReferralStore(storage) };
 // What players wear. One for the whole server: whoever shows a player asks this one, and a purchase clears what it remembers.
 // Every change of a look shows at the tables where the player sits, without a new connection.
 const loadouts =
@@ -244,19 +246,19 @@ const loadouts =
     ? new LoadoutService({
         store: storage,
         wallet,
-        patrons,
+        ...deeds,
         clock,
         onChange: (userId) => void gatewayHolder.current?.refreshLoadout(userId)
       })
     : undefined;
 // The card each player shows to others.
-const profiles = wallet && loadouts && isProfileStore(storage) ? new ProfileService({ store: storage, patrons, wallet, loadouts }) : undefined;
+const profiles = wallet && loadouts && isProfileStore(storage) ? new ProfileService({ store: storage, wallet, loadouts, ...deeds }) : undefined;
 // A player's own finished multiplayer games, to look back at.
 const reviews = isReviewStore(storage) ? new ReviewService({ store: storage }) : undefined;
 // Fāze 4: veikals (tēmu pirkšana par monētām) virs maka. Īpašumtiesības atvasinātas no ledger.
-const store = wallet ? new StoreService(wallet, { patrons, isSeasonOpen, onPurchase: (userId) => loadouts?.forget(userId) }) : undefined;
-// Who plays with Lightning: every kind of table asks this as its game starts.
-const whoOwnsLightning = store ? lightningOwners((userId) => store.listOwned(userId)) : undefined;
+const store = wallet ? new StoreService(wallet, { ...deeds, isSeasonOpen, onPurchase: (userId) => loadouts?.forget(userId) }) : undefined;
+// Who plays with Lightning: every kind of table asks this as its game starts. It is bought, so nobody is asked what the players have done.
+const whoOwnsLightning = wallet ? lightningOwners((userId) => wallet.listOwnedItems(userId)) : undefined;
 // Domino Slots: servera puses RNG + norēķins vienā transakcijā (sk. domino-slots-integration-plan.md).
 const slots = wallet && isSlotStore(storage) ? new SlotService({ wallet }) : undefined;
 // Admin panelis (sk. docs/TODO/admin-panel-plan.md, Fāze 0). Iespējots TIKAI ja ir admin

@@ -400,5 +400,8 @@ export const fi = {
   giftShort: "Sinulla ei ole tarpeeksi kolikoita tähän lahjaan.",
   giftNotNow: "Voit lähettää lahjoja vain pelin ollessa käynnissä.",
   giftNotSent: "Lahjaa ei lähetetty, eikä kolikoita vähennetty. Yritä uudelleen.",
-  giftNoAnswer: "Palvelin ei vastannut. Lähetä se uudelleen: et maksa kahdesti."
+  giftNoAnswer: "Palvelin ei vastannut. Lähetä se uudelleen: et maksa kahdesti.",
+
+  trophyClubHost: "Kutsu {friends} ystävää, jotka pelaavat",
+  fromFriends: "Kutsu {friends} ystävää, jotka pelaavat"
 } as const satisfies ShopMessages;

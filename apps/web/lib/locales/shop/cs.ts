@@ -400,5 +400,8 @@ export const cs = {
   giftShort: "Na tento dárek nemáte dost mincí.",
   giftNotNow: "Dárky můžete posílat jen během hry.",
   giftNotSent: "Dárek se nepodařilo poslat a žádné mince se neodečetly. Zkuste to znovu.",
-  giftNoAnswer: "Server neodpovídá. Pošlete ho znovu, nezaplatíte dvakrát."
+  giftNoAnswer: "Server neodpovídá. Pošlete ho znovu, nezaplatíte dvakrát.",
+
+  trophyClubHost: "Pozvi {friends} přátel, kteří hrají",
+  fromFriends: "Pozvi přátele, kteří hrají: {friends}"
 } as const satisfies ShopMessages;
