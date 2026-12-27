@@ -1,5 +1,5 @@
 import { FULL_AVATAR_SIZE } from "@domino-poker/shared";
-import sharp from "sharp";
+import sharp, { type Sharp } from "sharp";
 
 import type { SmallAvatars } from "./AuthStore.js";
 import { readImageInfo } from "./imageInfo.js";
@@ -14,7 +14,7 @@ export const MAX_AVATAR_DIMENSION = FULL_AVATAR_SIZE;
 /** WebP kvalitāte pārkodētajam avataram (klients pats sūta ~0.8). */
 const AVATAR_WEBP_QUALITY = 82;
 
-function decode(bytes: Uint8Array): sharp.Sharp {
+function decode(bytes: Uint8Array): Sharp {
   return sharp(bytes, {
     // Otra robeža pret dekompresijas bumbu, ja galvene melo par izmēriem.
     limitInputPixels: MAX_AVATAR_DIMENSION * MAX_AVATAR_DIMENSION,
