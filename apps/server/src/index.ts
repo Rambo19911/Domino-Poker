@@ -48,7 +48,7 @@ import { CoreMessageRouter } from "./net/messageRouter.js";
 import { PostgresEventBus } from "./net/PostgresEventBus.js";
 import { WebSocketGateway } from "./net/WebSocketGateway.js";
 import { buildOriginAllowList } from "./net/wsOrigin.js";
-import { attachWebSocketGateway, drainWebSockets } from "./net/wsTransport.js";
+import { attachSockets, drainWebSockets, gameSockets } from "./net/wsTransport.js";
 import { ProfileService } from "./profile/ProfileService.js";
 import { PyramidService } from "./pyramid/PyramidService.js";
 import { createReviewHandler } from "./review/reviewRoutes.js";
@@ -947,8 +947,8 @@ const server = createHealthHttpServer({
       }
     : {})
 });
-// Decision B: WebSocket uz tā paša HTTP servera/porta caur `upgrade`.
-const sockets = attachWebSocketGateway(server, gateway, {
+// Decision B: WebSocket uz tā paša HTTP servera/porta caur `upgrade`. Any path that is not named here is cut.
+const sockets = attachSockets(server, new Map([["/ws", gameSockets(gateway)]]), {
   // Fāze 3.1, D1(c/d): banots IP → noraidīts pie WS upgrade pirms socket pieņemšanas.
   ...(isIpBannedBool ? { isIpBanned: isIpBannedBool } : {}),
   trustProxy: config.trustProxy,

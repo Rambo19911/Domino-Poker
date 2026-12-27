@@ -1,4 +1,5 @@
 import type { IncomingMessage, Server } from "node:http";
+import type { Duplex } from "node:stream";
 
 import { WebSocketServer } from "ws";
 import type { RawData, WebSocket } from "ws";
@@ -9,9 +10,41 @@ import { errorEvent } from "./gatewayEvents.js";
 import type { WebSocketGateway } from "./WebSocketGateway.js";
 import { createRefusedOriginLog, isUpgradeOriginAllowed, type OriginAllowList } from "./wsOrigin.js";
 
-export interface AttachOptions {
-  /** WebSocket ceļš uz HTTP servera (noklusējums `/ws`). */
-  readonly path?: string;
+/** What the transport needs of whoever stands behind a path. */
+export interface SocketEndpoint {
+  open(conn: GatewayConnection): void;
+  message(conn: GatewayConnection, raw: string): void;
+  /** Can come twice for one connection: after an error, and as the socket closes. */
+  close(conn: GatewayConnection): void;
+}
+
+export interface SocketPath {
+  readonly endpoint: SocketEndpoint;
+  /**
+   * Vienlaicīgo savienojumu griesti no vienas adreses (viens skripts nevar atvērt
+   * tūkstošiem socketu). Loopback netiek ierobežots: tur īstā klienta adrese nav zināma
+   * (lokāla izstrāde vai proxy bez `trustProxy`), un limits citādi nogrieztu visus
+   * spēlētājus uzreiz.
+   */
+  readonly maxConnectionsPerIp: number;
+  readonly sweeps?: readonly Sweep[];
+}
+
+/** What an endpoint needs done again and again; it ends with the sockets. */
+export interface Sweep {
+  readonly everyMs: number;
+  run(): void;
+}
+
+/**
+ * A household or an office behind one address needs 20 at the tables. The social line is
+ * open on every page of everybody signed in, and is counted apart: a school full of open
+ * lobbies must not cost anybody a place at a table.
+ */
+export const MAX_CONNECTIONS_PER_IP = { games: 20, social: 60 } as const;
+
+/** What holds for every path. */
+export interface SocketOptions {
   /**
    * IP-bana pārbaude (Fāze 3.1, D1(c/d)): ja dots, banots IP tiek noraidīts pie `upgrade`
    * (`socket.destroy`) PIRMS socket pieņemšanas — bez gateway izmaksām. `trustProxy` nosaka,
@@ -21,13 +54,6 @@ export interface AttachOptions {
   readonly isIpBanned?: (ip: string) => Promise<boolean>;
   readonly trustProxy?: boolean;
   /**
-   * Vienlaicīgo savienojumu griesti no vienas adreses (noklusējums 20 — pietiek mājsaimniecībai
-   * vai birojam aiz viena NAT, bet viens skripts nevar atvērt tūkstošiem socketu). Loopback
-   * netiek ierobežots: tur īstā klienta adrese nav zināma (lokāla izstrāde vai proxy bez
-   * `trustProxy`), un limits citādi nogrieztu visus spēlētājus uzreiz.
-   */
-  readonly maxConnectionsPerIp?: number;
-  /**
    * Cross-site WebSocket hijacking guard: if given, an upgrade whose `Origin` header is
    * present but not on the list gets HTTP 403 before the gateway or any limit sees it.
    * No `Origin` header (non-browser client) is allowed. See `wsOrigin.ts`.
@@ -36,8 +62,6 @@ export interface AttachOptions {
   /** Where refusals are written (default: rate-limited `console.warn`). */
   readonly logRefusedOrigin?: (origin: string) => void;
 }
-
-const DEFAULT_MAX_CONNECTIONS_PER_IP = 20;
 
 function isLoopback(ip: string): boolean {
   return ip === "::1" || ip.startsWith("127.") || ip.startsWith("::ffff:127.");
@@ -52,39 +76,18 @@ function isLoopback(ip: string): boolean {
 const MAX_WS_PAYLOAD_BYTES = 16 * 1024;
 
 /**
- * Decision B: WebSocket dzīvo uz tā paša HTTP servera (un porta) caur `upgrade`
- * notikumu — palaidējam (`start-domino-poker.bat`) pietiek ar vienu portu 4000.
- *
- * Šis ir plāns I/O slānis: tas pārvērš `ws` socketu par `GatewayConnection` un
- * pārsūta atver/ziņojums/aizver notikumus uz transporta-agnostisko gateway.
- * Visa protokola loģika paliek `WebSocketGateway`.
+ * Rezervē vietu adresei sinhroni (pirms async bana pārbaudes, lai vienlaicīgi upgrade
+ * nevarētu visi paspēt garām limitam) un atbrīvo to, kad TCP socket aizveras —
+ * vienalga, vai pēc spēles, vai pēc neizdevušās upgrade.
  */
-export function attachWebSocketGateway(
-  httpServer: Server,
-  gateway: WebSocketGateway,
-  options: AttachOptions = {}
-): WebSocketServer {
-  const path = options.path ?? "/ws";
-  const isIpBanned = options.isIpBanned;
-  const trustProxy = options.trustProxy ?? false;
-  const maxConnectionsPerIp = options.maxConnectionsPerIp ?? DEFAULT_MAX_CONNECTIONS_PER_IP;
+function limitPerIp(maxConnections: number): (ip: string, socket: Duplex) => boolean {
   const connectionsByIp = new Map<string, number>();
-  const allowedOrigins = options.allowedOrigins;
-  const logRefusedOrigin =
-    options.logRefusedOrigin ?? createRefusedOriginLog((line) => console.warn(line), Date.now);
-  const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_WS_PAYLOAD_BYTES });
-
-  /**
-   * Rezervē vietu adresei sinhroni (pirms async bana pārbaudes, lai vienlaicīgi upgrade
-   * nevarētu visi paspēt garām limitam) un atbrīvo to, kad TCP socket aizveras —
-   * vienalga, vai pēc spēles, vai pēc neizdevušās upgrade.
-   */
-  const reserveSlot = (ip: string, socket: { once(event: "close", fn: () => void): unknown }): boolean => {
+  return (ip, socket) => {
     if (isLoopback(ip)) {
       return true;
     }
     const open = connectionsByIp.get(ip) ?? 0;
-    if (open >= maxConnectionsPerIp) {
+    if (open >= maxConnections) {
       return false;
     }
     connectionsByIp.set(ip, open + 1);
@@ -98,16 +101,58 @@ export function attachWebSocketGateway(
     });
     return true;
   };
+}
+
+/** The path a client asks for; empty, which is nobody's path, when the address cannot be read. */
+function pathnameOf(request: IncomingMessage): string {
+  return URL.parse(request.url ?? "/", "http://localhost")?.pathname ?? "";
+}
+
+/** IP-bans (D1(c/d)): noraida banotu IP pirms socket pieņemšanas. DB kļūme → fail-open. */
+function unlessBanned(ip: string, isIpBanned: (ip: string) => Promise<boolean>, socket: Duplex, accept: () => void): void {
+  void isIpBanned(ip)
+    .then((banned) => {
+      if (banned) {
+        socket.destroy();
+      } else {
+        accept();
+      }
+    })
+    .catch((error: unknown) => {
+      console.error("[gateway] IP ban check failed (allowing connection):", error);
+      accept();
+    });
+}
+
+/**
+ * Decision B: WebSocket dzīvo uz tā paša HTTP servera (un porta) caur `upgrade`
+ * notikumu — palaidējam (`start-domino-poker.bat`) pietiek ar vienu portu 4000.
+ *
+ * Šis ir plāns I/O slānis: tas pārvērš `ws` socketu par `GatewayConnection` un
+ * pārsūta atver/ziņojums/aizver notikumus uz transporta-agnostisko galapunktu.
+ * Visa protokola loģika paliek tur (`WebSocketGateway`).
+ *
+ * Called once for a server, with all its paths: a path that is not among them is cut, so a
+ * second call would cut the sockets of the first.
+ */
+export function attachSockets(
+  httpServer: Server,
+  paths: ReadonlyMap<string, SocketPath>,
+  options: SocketOptions = {}
+): WebSocketServer {
+  const isIpBanned = options.isIpBanned;
+  const trustProxy = options.trustProxy ?? false;
+  const allowedOrigins = options.allowedOrigins;
+  const logRefusedOrigin =
+    options.logRefusedOrigin ?? createRefusedOriginLog((line) => console.warn(line), Date.now);
+  const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_WS_PAYLOAD_BYTES });
+  const served = new Map(
+    [...paths].map(([path, { endpoint, maxConnectionsPerIp }]) => [path, { endpoint, reserveSlot: limitPerIp(maxConnectionsPerIp) }])
+  );
 
   httpServer.on("upgrade", (request, socket, head) => {
-    let pathname: string;
-    try {
-      pathname = new URL(request.url ?? "/", "http://localhost").pathname;
-    } catch {
-      socket.destroy();
-      return;
-    }
-    if (pathname !== path) {
+    const path = served.get(pathnameOf(request));
+    if (path === undefined) {
       socket.destroy();
       return;
     }
@@ -120,64 +165,77 @@ export function attachWebSocketGateway(
       return;
     }
     const ip = clientIp(request, trustProxy);
-    if (!reserveSlot(ip, socket)) {
+    if (!path.reserveSlot(ip, socket)) {
       socket.destroy();
       return;
     }
-    const accept = (): void => {
-      wss.handleUpgrade(request, socket, head, (ws) => {
-        wss.emit("connection", ws, request);
-      });
-    };
+    const accept = (): void => wss.handleUpgrade(request, socket, head, (ws) => connectTo(path.endpoint, ws));
     if (isIpBanned === undefined) {
       accept();
       return;
     }
-    // IP-bans (D1(c/d)): noraida banotu IP pirms socket pieņemšanas. DB kļūme → fail-open.
-    void isIpBanned(ip)
-      .then((banned) => {
-        if (banned) {
-          socket.destroy();
-        } else {
-          accept();
-        }
-      })
-      .catch((error: unknown) => {
-        console.error("[gateway] IP ban check failed (allowing connection):", error);
-        accept();
-      });
+    unlessBanned(ip, isIpBanned, socket, accept);
   });
 
-  wss.on("connection", (ws: WebSocket, _request: IncomingMessage) => {
-    const conn = createConnection(ws);
-    gateway.open(conn);
-    // Viena kadra apstrādes kļūda nedrīkst nogāzt procesu (un līdz ar to visas
-    // atmiņā dzīvojošās istabas): to noķer šeit, pie transporta robežas.
-    ws.on("message", (data: RawData) => {
-      try {
-        gateway.message(conn, decode(data));
-      } catch (error) {
-        console.error(`[gateway] message handler failed for ${conn.id}:`, error);
-        conn.send(errorEvent("INTERNAL_ERROR", "The server could not process this message."));
-      }
-    });
-    ws.on("close", () => gateway.close(conn));
-    ws.on("error", () => gateway.close(conn));
-  });
-
-  // Periodiska heartbeat izslaukšana (6.8). `unref` ļauj procesam beigties, ja
-  // tikai šis timeris paliek aktīvs; tīrām pie wss aizvēršanas.
-  const heartbeat = setInterval(() => gateway.sweepHeartbeats(), gateway.getPingIntervalMs());
-  heartbeat.unref?.();
-  wss.on("close", () => clearInterval(heartbeat));
-
-  // Periodiska istabu TTL izslaukšana: istabas, kurām beidzies laiks, tiek
-  // iznīcinātas un noņemtas no lobby (citādi tukša istaba paliek sarakstā mūžīgi).
-  const roomSweep = setInterval(() => gateway.sweepExpiredRooms(), gateway.getRoomSweepIntervalMs());
-  roomSweep.unref?.();
-  wss.on("close", () => clearInterval(roomSweep));
-
+  startSweeps([...paths.values()].flatMap(({ sweeps = [] }) => sweeps), wss);
   return wss;
+}
+
+function startSweeps(sweeps: readonly Sweep[], wss: WebSocketServer): void {
+  for (const { everyMs, run } of sweeps) {
+    // `unref` ļauj procesam beigties, ja tikai šis timeris paliek aktīvs.
+    const timer = setInterval(run, everyMs).unref();
+    wss.on("close", () => clearInterval(timer));
+  }
+}
+
+/** Tells the endpoint everything that happens on one socket. */
+function connectTo(endpoint: SocketEndpoint, ws: WebSocket): void {
+  const conn = createConnection(ws);
+  endpoint.open(conn);
+  // Viena kadra apstrādes kļūda nedrīkst nogāzt procesu (un līdz ar to visas
+  // atmiņā dzīvojošās istabas): to noķer šeit, pie transporta robežas.
+  ws.on("message", (data: RawData) => {
+    try {
+      endpoint.message(conn, decode(data));
+    } catch (error) {
+      console.error(`[gateway] message handler failed for ${conn.id}:`, error);
+      conn.send(errorEvent("INTERNAL_ERROR", "The server could not process this message."));
+    }
+  });
+  ws.on("close", () => endpoint.close(conn));
+  ws.on("error", () => endpoint.close(conn));
+}
+
+/** The games as they stand behind `/ws`. */
+export function gameSockets(
+  gateway: WebSocketGateway,
+  maxConnectionsPerIp: number = MAX_CONNECTIONS_PER_IP.games
+): SocketPath {
+  return {
+    endpoint: gateway,
+    maxConnectionsPerIp,
+    sweeps: [
+      // Periodiska heartbeat izslaukšana (6.8).
+      { everyMs: gateway.getPingIntervalMs(), run: () => gateway.sweepHeartbeats() },
+      // Periodiska istabu TTL izslaukšana: istabas, kurām beidzies laiks, tiek
+      // iznīcinātas un noņemtas no lobby (citādi tukša istaba paliek sarakstā mūžīgi).
+      { everyMs: gateway.getRoomSweepIntervalMs(), run: () => gateway.sweepExpiredRooms() }
+    ]
+  };
+}
+
+export interface AttachOptions extends SocketOptions {
+  readonly maxConnectionsPerIp?: number;
+}
+
+/** A server with the games' socket alone. */
+export function attachWebSocketGateway(
+  httpServer: Server,
+  gateway: WebSocketGateway,
+  { maxConnectionsPerIp, ...options }: AttachOptions = {}
+): WebSocketServer {
+  return attachSockets(httpServer, new Map([["/ws", gameSockets(gateway, maxConnectionsPerIp)]]), options);
 }
 
 /**
