@@ -73,6 +73,90 @@ export const TREE_STEPS: readonly TreeStep[] = [
 /** The fruit of so many last played days waits on the tree; an older one has fallen. */
 export const TREE_FRUITS_KEPT = 3;
 
+/**
+ * No wallet may be filled above this: the database keeps a balance in 32 bits, which end at
+ * 2,147,483,647. The bank of a team has no such limit.
+ */
+export const WALLET_LIMIT = 2_000_000_000;
+
+/** For founding a team, paid by one account. The coins are gone. */
+export const TEAM_PRICE = 10_000_000;
+
+/** One level of a team's crystal. */
+export interface CrystalLevel {
+  readonly price: number;
+  /** What the crystal pays the bank for a day on which all ten members were active; `crystalIncome` has the rest. */
+  readonly income: number;
+  /** Days with a finished game a team needs in total before it can have the level. */
+  readonly days: number;
+}
+
+/** From the first level to the last. A team gets them in this order. */
+export const CRYSTAL_LEVELS: readonly CrystalLevel[] = [
+  { price: 1_000_000, income: 10_000, days: 0 },
+  { price: 2_000_000, income: 25_000, days: 3 },
+  { price: 3_000_000, income: 45_000, days: 7 },
+  { price: 4_500_000, income: 70_000, days: 14 },
+  { price: 6_500_000, income: 100_000, days: 21 },
+  { price: 9_000_000, income: 135_000, days: 30 },
+  { price: 12_000_000, income: 175_000, days: 45 },
+  { price: 15_000_000, income: 220_000, days: 60 },
+  { price: 19_000_000, income: 270_000, days: 75 },
+  { price: 24_000_000, income: 325_000, days: 90 },
+  // From here on the days do not grow: who has the tenth level lacks only coins.
+  { price: 25_000_000, income: 390_000, days: 90 },
+  { price: 26_000_000, income: 460_000, days: 90 },
+  { price: 27_000_000, income: 530_000, days: 90 },
+  { price: 28_000_000, income: 600_000, days: 90 },
+  { price: 29_000_000, income: 670_000, days: 90 },
+  { price: 30_000_000, income: 740_000, days: 90 },
+  { price: 31_000_000, income: 805_000, days: 90 },
+  { price: 33_000_000, income: 870_000, days: 90 },
+  { price: 35_000_000, income: 935_000, days: 90 },
+  { price: 37_000_000, income: 1_000_000, days: 90 },
+  // From here on the income does not grow: each level opens a bonus.
+  { price: 40_000_000, income: 1_000_000, days: 90 },
+  { price: 44_000_000, income: 1_000_000, days: 90 },
+  { price: 48_000_000, income: 1_000_000, days: 90 },
+  { price: 52_000_000, income: 1_000_000, days: 90 },
+  { price: 56_000_000, income: 1_000_000, days: 90 },
+  { price: 60_000_000, income: 1_000_000, days: 90 },
+  { price: 66_000_000, income: 1_000_000, days: 90 },
+  { price: 72_000_000, income: 1_000_000, days: 90 },
+  { price: 79_000_000, income: 1_000_000, days: 90 },
+  { price: 86_000_000, income: 1_000_000, days: 90 }
+];
+
+/** How much of a level's income a day brings, in percent: `base` when anybody played, and `each` for every active member. */
+export const CRYSTAL_SHARE = { base: 40, each: 6 } as const;
+
+/**
+ * At these levels every member gets back so many percent of what they have invested since the
+ * last of them, and the setting of the team's crest grows.
+ */
+export const CRYSTAL_BACK = { levels: [5, 10, 15, 20], percent: 10 } as const;
+
+/** At these levels who has invested so many percent of all the crystal has cost by then gets a trophy, for good. */
+export const CRYSTAL_KEEPERS = { levels: [10, 20], percent: 1 } as const;
+
+/** For a friend who came by an invitation. */
+export const INVITE_COINS = {
+  /** To the friend, for the new account; beside `STARTING_COINS`. */
+  joined: 5_000,
+  /** To the friend, once they have played enough (`FRIENDS_CONFIG`). */
+  played: 10_000,
+  /** To who invited them, at the same time. */
+  inviter: 25_000
+} as const;
+
+/** The whole prize of a week on a level (1-10) of the league. A day's part of it is one `prizeDays`th. */
+export function leagueReward(level: number): number {
+  return 5_000 * level;
+}
+
+/** For answering all puzzles of a day, right or wrong. */
+export const PUZZLE_COINS = 1_000;
+
 /** The most hints the Sage gives in a round; how many a player gets is `hintsPerRound`. */
 export const MAX_HINTS_PER_ROUND = 3;
 

@@ -26,6 +26,11 @@ export * from "./dominoTree.js";
 export * from "./bossTickets.js";
 export * from "./soloGames.js";
 export * from "./visits.js";
+export * from "./friends.js";
+export * from "./letters.js";
+export * from "./teams/index.js";
+export * from "./analystWeek.js";
+export * from "./puzzles.js";
 // Weekly Cup rules. Kept under one name because its domain words (Stage, Seat,
 // Table, plan, draw) are too general for the package's flat namespace.
 export * as cup from "./cup/index.js";
@@ -33,3 +38,5 @@ export * as cup from "./cup/index.js";
 export * as classic from "./classic/index.js";
 // The central update service, under one name for the same reason as the cup's.
 export * as update from "./update/index.js";
+// The weekly league, under one name for the same reason as the cup's.
+export * as league from "./league/index.js";
