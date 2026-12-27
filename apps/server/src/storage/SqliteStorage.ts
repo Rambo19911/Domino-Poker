@@ -109,6 +109,7 @@ import {
   type SettledPyramidRun
 } from "./PyramidStore.js";
 import { addSoloGameSql, columnsOf, findSoloGameSql, finishSoloGameSql, removalOf, removeOpenSoloGamesSql, rowToSoloGame, type NewSoloGame, type SoloGame, type SoloGameRow, type SoloGameStore } from "./SoloGameStore.js";
+import { checked, statementSql, type Script, type ScriptRunner, type Step } from "./script.js";
 import type { SpTokenRecord, SpTokenStore } from "./SpTokenStore.js";
 import {
   slotSpinRowToRecord,
@@ -205,7 +206,8 @@ export class SqliteStorage
     PyramidStore,
     WheelStore,
     VisitStore,
-    AdminStore
+    AdminStore,
+    ScriptRunner
 {
   private readonly db: DatabaseSync;
 
@@ -1015,6 +1017,29 @@ export class SqliteStorage
       const refunded = this.applyLedgerRow(refund);
       return refunded.ok ? refunded.balance : undefined;
     });
+  }
+
+  async runScript<T>(script: Script<T>, keep: (answer: T) => boolean): Promise<T> {
+    return this.inTransaction(() => {
+      const steps = checked(script, keep);
+      let step = steps.next();
+      while (!step.done) step = steps.next(this.takeStep(step.value));
+      return step.value;
+    }, keep);
+  }
+
+  /** One step of a script in its transaction. */
+  private takeStep(step: Step): unknown {
+    if ("wallet" in step) return this.holdWallet(step.wallet, step.now);
+    if ("ledger" in step) return this.applyLedgerRow(step.ledger);
+    return this.db.prepare(statementSql(step, "?")).all(...step.values);
+  }
+
+  /** The balance, with a row made if there is none: as on PostgreSQL, so nobody's account is refused here too. */
+  private holdWallet(userId: string, now: number): number {
+    this.db.prepare(`INSERT INTO coin_balances (user_id, balance, updated_at) VALUES (?, 0, ?) ON CONFLICT (user_id) DO NOTHING`).run(userId, now);
+    const row = this.db.prepare(`SELECT balance FROM coin_balances WHERE user_id = ?`).get(userId) as { balance: number };
+    return row.balance;
   }
 
   /** `run` vienā transakcijā (node:sqlite ir sinhrons → bez interleaving); kļūda vai `keep` noraidīts rezultāts to atritina. */

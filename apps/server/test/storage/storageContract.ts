@@ -2,9 +2,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
 import { parsePublicKey, type ChatMessage } from "@domino-poker/shared";
+import { z } from "zod";
 
 import type { AdminStore } from "../../src/admin/AdminStore.js";
 import type { AuthStore, UserRecord } from "../../src/auth/AuthStore.js";
+import { integer } from "../../src/cup/cupRows.js";
 import { FASTEST_BOSS_GAME_MS, finishBossTicket, startBossTicket } from "../../src/sp/bossTicket.js";
 import { isCoinStore, type CoinStore, type LedgerPart, type SpendInput } from "../../src/storage/CoinStore.js";
 import type { BossTicketPurchase, BossTicketStore } from "../../src/storage/BossTicketStore.js";
@@ -17,6 +19,7 @@ import type { GameResultRecord, PlayerStatsStore } from "../../src/storage/Playe
 import { isPyramidStore, type PyramidDayRecord, type PyramidSettlement, type PyramidStore } from "../../src/storage/PyramidStore.js";
 import type { ReleaseNotesStore } from "../../src/storage/ReleaseNotesStore.js";
 import type { ReviewStore } from "../../src/storage/ReviewStore.js";
+import { holdWallets, moveCoins, rowsOf, type Script, type ScriptRunner } from "../../src/storage/script.js";
 import type { SlotStore } from "../../src/storage/SlotStore.js";
 import { isSoloGameStore, type NewSoloGame, type SoloGameStore } from "../../src/storage/SoloGameStore.js";
 import type { SpTokenRecord, SpTokenStore } from "../../src/storage/SpTokenStore.js";
@@ -51,7 +54,8 @@ export type ContractStorage = StoragePort &
   SoloGameStore &
   PyramidStore &
   WheelStore &
-  AdminStore;
+  AdminStore &
+  ScriptRunner;
 
 /** sha256-garuma (64 hex) palīgs admin OTP/sesijas hash testiem. */
 function hex(seed: string): string {
@@ -1169,6 +1173,142 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           // A spin that comes too late finds no account. None may be ended because the two waited for each other.
           for (const answer of spun) expect(answer.status === "rejected" ? String(answer.reason) : "").not.toContain("deadlock");
           expect(await query("SELECT user_id FROM wheel_spins UNION ALL SELECT user_id FROM coin_ledger")).toEqual([]);
+        }
+      });
+    });
+
+    describe("scripts: a transaction written once", () => {
+      const LATER = 1_800_000_000_000;
+      const START = [{ user_id: "user-1", delta: 100 }, { user_id: "user-2", delta: 100 }];
+
+      beforeEach(async () => {
+        for (const id of ["user-1", "user-2"]) {
+          expect(await storage.createUser(makeUser({ id, username: id, usernameNorm: id }))).toBe("created");
+          await start(id);
+        }
+      });
+
+      const start = (userId: string) => storage.applyLedger({ id: `start-${userId}`, userId, delta: 100, reason: "signup", ref: userId, now: 1 });
+      const ledger = () => query("SELECT user_id, delta FROM coin_ledger ORDER BY created_at, user_id, delta");
+      const sales = () => query("SELECT uuid, price FROM store_spends ORDER BY uuid");
+
+      interface Sale {
+        readonly uuid: string;
+        readonly price?: number;
+        /** Said after the coins and the row, or by a script that does not look whether it was paid. */
+        readonly says?: "sold" | "no";
+        readonly looks?: boolean;
+      }
+
+      /** user-1 buys: the coins, then a row of its own. */
+      function* sell({ uuid, price = 40, says = "sold", looks = true }: Sale): Script<"sold" | "again" | "poor" | "no"> {
+        const paid = yield* moveCoins({ userId: "user-1", delta: -price, reason: "store_purchase", ref: uuid, now: 2 });
+        if (looks && !paid.ok) return "poor";
+        if (paid.ok && !paid.applied) return "again";
+        yield {
+          sql: `INSERT INTO store_spends (user_id, uuid, kind, item, price, target, created_at) VALUES (@1, @2, 'gift', 'rose', @3, '', @4)`,
+          values: ["user-1", uuid, price, LATER]
+        };
+        return says;
+      }
+      const buy = (sale: Sale) => storage.runScript(sell(sale), (answer) => answer === "sold" || answer === "again");
+
+      /** Both accounts are paid, or neither. */
+      function* payBoth(ref: string, userIds: readonly string[]): Script<readonly number[]> {
+        const before = yield* holdWallets(userIds, 3);
+        for (const userId of userIds) yield* moveCoins({ userId, delta: 10, reason: "admin_adjust", ref, now: 3 });
+        return userIds.map((userId) => before.get(userId)!);
+      }
+      const pay = (ref: string, ...userIds: readonly string[]) => storage.runScript(payBoth(ref, userIds), () => true);
+
+      it("a script that takes coins, writes its row and then says no leaves neither", async () => {
+        expect(await buy({ uuid: "a", says: "no" })).toBe("no");
+        expect(await sales()).toEqual([]);
+        expect(await ledger()).toEqual(START);
+        expect(await storage.getBalance("user-1")).toBe(100);
+      });
+
+      it("what it says yes to stays, once for the same uuid, also at the same moment", async () => {
+        const answers = await Promise.all([1, 2, 3].map(() => buy({ uuid: "a" })));
+        expect(answers.sort()).toEqual(["again", "again", "sold"]);
+        expect(await buy({ uuid: "a" })).toBe("again");
+        expect(await sales()).toEqual([{ uuid: "a", price: 40 }]);
+        expect(await ledger()).toEqual([...START, { user_id: "user-1", delta: -40 }]);
+        expect(await storage.getBalance("user-1")).toBe(60);
+      });
+
+      it("a debit without cover leaves nothing behind, also when the script did not look and says yes", async () => {
+        expect(await buy({ uuid: "a", price: 101 })).toBe("poor");
+        await expect(buy({ uuid: "b", price: 101, looks: false })).rejects.toThrow("without cover");
+        expect(await sales()).toEqual([]);
+        expect(await ledger()).toEqual(START);
+        expect(await storage.getBalance("user-1")).toBe(100);
+      });
+
+      it("an error on the way takes back what was done before it", async () => {
+        await buy({ uuid: "a" });
+        function* sellTwice(): Script<string> {
+          yield* sell({ uuid: "b" });
+          yield { sql: `INSERT INTO store_spends SELECT * FROM store_spends WHERE uuid = @1`, values: ["a"] };
+          return "sold";
+        }
+        await expect(storage.runScript(sellTwice(), () => true)).rejects.toThrow();
+        expect(await sales()).toEqual([{ uuid: "a", price: 40 }]);
+        expect(await storage.getBalance("user-1")).toBe(60);
+        // The storage goes on as before: no transaction was left open.
+        expect(await buy({ uuid: "b" })).toBe("sold");
+      });
+
+      it("a time read back is a number, and a write tells whether it wrote", async () => {
+        const saleRow = z.object({ uuid: z.string(), created_at: integer });
+        function* sellOnce(uuid: string): Script<readonly number[]> {
+          const written = yield* rowsOf(saleRow, {
+            sql: `INSERT INTO store_spends (user_id, uuid, kind, item, price, target, created_at) VALUES (@1, @2, 'gift', 'rose', 1, '', @3)
+                  ON CONFLICT DO NOTHING RETURNING uuid, created_at`,
+            values: ["user-1", uuid, LATER]
+          });
+          return written.map((sale) => sale.created_at + 1);
+        }
+        const once = () => storage.runScript(sellOnce("a"), () => true);
+        expect([await once(), await once()]).toEqual([[LATER + 1], []]);
+      });
+
+      it("a row held for an update is changed by one script after the other", async () => {
+        await buy({ uuid: "a", price: 1 });
+        function* raise(): Script<number> {
+          const [sale] = yield* rowsOf(z.object({ price: integer }), { sql: `SELECT price FROM store_spends WHERE uuid = @1`, values: ["a"], lock: "FOR UPDATE" });
+          yield { sql: `UPDATE store_spends SET price = @2 WHERE uuid = @1`, values: ["a", sale!.price + 1] };
+          return sale!.price;
+        }
+        const prices = await Promise.all(Array.from({ length: 8 }, () => storage.runScript(raise(), () => true)));
+        expect(prices.sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+        expect(await sales()).toEqual([{ uuid: "a", price: 9 }]);
+      });
+
+      it("the wallet of nobody's account can not be held", async () => {
+        await expect(storage.runScript(holdWallets(["nobody"], 3), () => true)).rejects.toThrow(/foreign key/iu);
+      });
+
+      it("two that pay the same two accounts, named the other way round, do not wait for each other", async () => {
+        for (let round = 0; round < 10; round += 1) {
+          const paid = await Promise.all([pay(`a${round}`, "user-1", "user-2"), pay(`b${round}`, "user-2", "user-1")]);
+          const [first, second] = [100 + 20 * round, 110 + 20 * round];
+          expect(paid.sort()).toEqual([[first, first], [second, second]]);
+        }
+        expect([await storage.getBalance("user-1"), await storage.getBalance("user-2")]).toEqual([300, 300]);
+      });
+
+      it("scripts and the deletion of an account at once end with neither the account nor a trace of it", async () => {
+        for (let round = 0; round < 10; round += 1) {
+          await storage.createUser(makeUser({ id: "user-1", username: "user-1", usernameNorm: "user-1" }));
+          await start("user-1");
+          const scripts = [buy({ uuid: "a" }), pay(`a${round}`, "user-1", "user-2"), pay(`b${round}`, "user-2", "user-1"), buy({ uuid: "b" })];
+          const [deleted, ...ended] = await Promise.allSettled([storage.hardDeleteUser("user-1"), ...scripts]);
+
+          expect(deleted).toEqual({ status: "fulfilled", value: "deleted" });
+          // A script that comes too late finds no account. None may be ended because the two waited for each other.
+          for (const answer of ended) expect(answer.status === "rejected" ? String(answer.reason) : "").not.toContain("deadlock");
+          expect(await query("SELECT user_id FROM store_spends UNION ALL SELECT user_id FROM coin_ledger WHERE user_id = 'user-1'")).toEqual([]);
         }
       });
     });

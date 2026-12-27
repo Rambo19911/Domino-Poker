@@ -88,6 +88,7 @@ import {
   type SettledPyramidRun
 } from "./PyramidStore.js";
 import { addSoloGameSql, columnsOf, findSoloGameSql, finishSoloGameSql, removalOf, removeOpenSoloGamesSql, rowToSoloGame, type NewSoloGame, type SoloGame, type SoloGameRow, type SoloGameStore } from "./SoloGameStore.js";
+import { checked, statementSql, type Script, type ScriptRunner, type Step } from "./script.js";
 import type { SpTokenRecord, SpTokenStore } from "./SpTokenStore.js";
 import {
   slotSpinRowToRecord,
@@ -252,7 +253,8 @@ export class PostgresStorage
     PyramidStore,
     WheelStore,
     VisitStore,
-    AdminStore
+    AdminStore,
+    ScriptRunner
 {
   private constructor(private readonly pool: PgPool) {}
 
@@ -1135,6 +1137,15 @@ export class PostgresStorage
       const refunded = await applyLedgerIn(client, refund);
       return refunded.ok ? refunded.balance : undefined;
     });
+  }
+
+  async runScript<T>(script: Script<T>, keep: (answer: T) => boolean): Promise<T> {
+    return this.inTransaction(async (client) => {
+      const steps = checked(script, keep);
+      let step = steps.next();
+      while (!step.done) step = steps.next(await takeStep(client, step.value));
+      return step.value;
+    }, keep);
   }
 
   /** `run` vienā transakcijā; kļūda vai rezultāts, ko `keep` noraida, to atritina. */
@@ -2793,6 +2804,13 @@ async function holdWallet(client: PgPoolClient, userId: string, now: number): Pr
   );
   const held = await client.query<{ balance: number }>(`SELECT balance FROM coin_balances WHERE user_id = $1 FOR UPDATE`, [userId]);
   return held.rows[0] ? Number(held.rows[0].balance) : 0;
+}
+
+/** One step of a script in its transaction. */
+async function takeStep(client: PgPoolClient, step: Step): Promise<unknown> {
+  if ("wallet" in step) return holdWallet(client, step.wallet, step.now);
+  if ("ledger" in step) return applyLedgerIn(client, step.ledger);
+  return (await client.query(statementSql(step, "$"), step.values)).rows;
 }
 
 /** One spend in the caller's transaction. `insufficient_coins` must be rolled back. */
