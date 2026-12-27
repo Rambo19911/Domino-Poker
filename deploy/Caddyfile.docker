@@ -73,6 +73,12 @@
 	import to_server /profile/*
 	import to_server /review/*
 	import to_server /update/*
+	import to_server /friends*
+	import to_server /teams/*
+	import to_server /league/*
+	import to_server /letters*
+	import to_server /parcels*
+	import to_server /switches
 
 	reverse_proxy web:3000 {
 		import waits_for_restart

@@ -202,6 +202,43 @@ tavs-domens.lv {
         import waits_for_restart
     }
 
+    # Friends, blocked players and invitations (GET /friends, /friends/find, POST /friends/...) -> game server.
+    # `/friends*` and not `/friends/*`: that one does not match `/friends` itself, which is the main request.
+    reverse_proxy /friends* 127.0.0.1:4000 {
+        header_up X-Forwarded-For {http.request.remote.host}
+        import waits_for_restart
+    }
+
+    # Teams: the bank, the chat, the crests (/teams/...) -> game server.
+    reverse_proxy /teams/* 127.0.0.1:4000 {
+        header_up X-Forwarded-For {http.request.remote.host}
+        import waits_for_restart
+    }
+
+    # The league of teams (GET /league/week, ...) -> game server.
+    reverse_proxy /league/* 127.0.0.1:4000 {
+        header_up X-Forwarded-For {http.request.remote.host}
+        import waits_for_restart
+    }
+
+    # Private letters (GET|POST /letters) -> game server.
+    reverse_proxy /letters* 127.0.0.1:4000 {
+        header_up X-Forwarded-For {http.request.remote.host}
+        import waits_for_restart
+    }
+
+    # Rewards that wait to be opened (GET /parcels, POST /parcels/open) -> game server.
+    reverse_proxy /parcels* 127.0.0.1:4000 {
+        header_up X-Forwarded-For {http.request.remote.host}
+        import waits_for_restart
+    }
+
+    # Which parts of the game are switched off (GET /switches) -> game server.
+    reverse_proxy /switches 127.0.0.1:4000 {
+        header_up X-Forwarded-For {http.request.remote.host}
+        import waits_for_restart
+    }
+
     # Viss pārējais -> web klients (Next.js).
     # SEO: šis catch-all ir tas, kas /en/*, /lv/*, /robots.txt un /sitemap.xml aizved līdz
     # web servisam. NEDZĒST un NEPĀRVĒRST par eksplicītu prefiksu sarakstu — tad visas
