@@ -6,6 +6,8 @@ export interface FinishedGamesStore {
   countFinishedGames(userId: string, from: number, to: number): Promise<number>;
   /** The UTC days with at least one that ended at `from` (ms) or later, as `yyyymmdd`, the oldest first. */
   listPlayedDays(userId: string, from: number): Promise<readonly string[]>;
+  /** How many the server judged itself, ever: at its own tables, none that a browser reported. */
+  countServerGames(userId: string): Promise<number>;
 }
 
 export function isFinishedGamesStore(value: unknown): value is FinishedGamesStore {
@@ -15,6 +17,8 @@ export function isFinishedGamesStore(value: unknown): value is FinishedGamesStor
 /** One kind of game: `sql` gives a row for each game the account finished, `game` its name and `at` when it ended. */
 interface FinishedGamesPart {
   readonly name: string;
+  /** Played at a table of the server. The others are played in the browser, which reports them. */
+  readonly atServer: boolean;
   readonly sql: (user: string) => string;
 }
 
@@ -27,19 +31,29 @@ const FASTEST_ROUND_MS = 20_000;
 /** A new kind of game adds its part here. The same text runs on both databases. */
 export const FINISHED_GAMES: readonly FinishedGamesPart[] = [
   {
-    name: "poker",
+    name: "online",
+    atServer: true,
     sql: (user) => `
   SELECT id AS game, completed_at AS at FROM player_game_results
-   WHERE user_id = ${user} AND ((mode = 'mp' AND COALESCE(away, 0) = 0) OR (mode = 'sp' AND duration_ms >= round_count * ${FASTEST_ROUND_MS}))`
+   WHERE user_id = ${user} AND mode = 'mp' AND COALESCE(away, 0) = 0`
+  },
+  {
+    name: "bots",
+    atServer: false,
+    sql: (user) => `
+  SELECT id AS game, completed_at AS at FROM player_game_results
+   WHERE user_id = ${user} AND mode = 'sp' AND duration_ms >= round_count * ${FASTEST_ROUND_MS}`
   },
   {
     name: "classic",
+    atServer: true,
     sql: (user) => `
   SELECT 'classic:' || r.match_id AS game, m.ended_at AS at FROM classic_results r JOIN classic_matches m ON m.id = r.match_id
    WHERE r.user_id = ${user} AND r.outcome = 'finished' AND m.ended_normally = 1`
   },
   {
     name: "cup",
+    atServer: true,
     sql: (user) => `
   SELECT 'cup:' || s.cup_id || ':' || s.stage_idx || ':' || s.table_no AS game, t.completed_at AS at FROM cup_seats s
     JOIN cup_tables t ON t.cup_id = s.cup_id AND t.stage_idx = s.stage_idx AND t.table_no = s.table_no
@@ -47,29 +61,39 @@ export const FINISHED_GAMES: readonly FinishedGamesPart[] = [
   },
   {
     name: "boss",
+    atServer: false,
     sql: (user) => `
   SELECT 'boss:' || id AS game, finished_at AS at FROM boss_tickets WHERE user_id = ${user} AND finished_at IS NOT NULL`
   },
   {
     name: "solo",
+    atServer: false,
     sql: (user) => `
   SELECT 'solo:' || id AS game, finished_at AS at FROM solo_games WHERE user_id = ${user} AND finished_at IS NOT NULL`
   },
   {
     name: "pyramid",
+    atServer: false,
     sql: (user) => `
   SELECT 'pyramid:' || day AS game, finished_at AS at FROM pyramid_runs WHERE user_id = ${user} AND finished_at IS NOT NULL`
   }
 ];
 
-/** All of them as one table of `game` and `at`. `user`: the parameter that is the account. */
-export function finishedGamesSql(user: "$1" | "?1"): string {
-  return FINISHED_GAMES.map((part) => part.sql(user)).join("\n  UNION ALL");
+const SERVER_GAMES = FINISHED_GAMES.filter((part) => part.atServer);
+
+/** The parts as one table of `game` and `at`. `user`: the parameter that is the account. */
+export function finishedGamesSql(user: "$1" | "?1", parts = FINISHED_GAMES): string {
+  return parts.map((part) => part.sql(user)).join("\n  UNION ALL");
 }
 
 /** Parameters: the account, from, to. */
 export function countFinishedGamesSql(parameter: "$" | "?"): string {
   return `SELECT COUNT(*) AS games FROM (${finishedGamesSql(`${parameter}1`)}) AS g WHERE at >= ${parameter}2 AND at < ${parameter}3`;
+}
+
+/** Parameter: the account. */
+export function countServerGamesSql(parameter: "$" | "?"): string {
+  return `SELECT COUNT(*) AS games FROM (${finishedGamesSql(`${parameter}1`, SERVER_GAMES)}) AS g`;
 }
 
 /** Parameters: the account, from. */

@@ -777,6 +777,15 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await storage.listPlayedDays("user-1", 0)).toEqual(["20261224", "20261225"]);
         for (const at of [1, 5, 7, 9, 11, DAY - 1]) expect(await count(TODAY + at, TODAY + at + 1), `${at}`).toBe(1);
         expect(await count(TODAY, TODAY + DAY, "user-2")).toBe(0);
+        // At the server's tables: both of the poker room, and the Classic one that was played to its end.
+        expect(await storage.countServerGames("user-1")).toBe(3);
+      });
+
+      it("counts apart the games the server judged: none a browser reports, none that was left", async () => {
+        for (let game = 0; game < 19; game += 1) await poker(`mp:${game}:u`, TODAY + game, game === 7 ? { away: 1 } : {});
+        for (let game = 0; game < 30; game += 1) await alone(`sp:${game}`, TODAY + game, 300_000);
+        expect([await storage.countServerGames("user-1"), await storage.countServerGames("user-2")]).toEqual([18, 0]);
+        expect(await count()).toBe(48);
       });
 
       it("has a cup's table once it is complete, for the people who took a place there", async () => {
@@ -800,6 +809,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
            VALUES ('c', 0, 1, 0, 'user-1', 4), ('c', 0, 2, 0, 'user-2', NULL), ('c', 1, 1, 0, 'user-1', 1) RETURNING seat`
         );
         expect([await count(), await count(TODAY, TODAY + DAY, "user-2")]).toEqual([1, 0]);
+        expect([await storage.countServerGames("user-1"), await storage.countServerGames("user-2")]).toEqual([1, 0]);
       });
 
       it("believes a game against bots from 20 seconds a round", async () => {

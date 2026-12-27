@@ -66,7 +66,7 @@ import { rulePurchase, type BossTicket, type BossTicketChange, type OpenBossTick
 import { BOSS_TICKET_COLUMNS, changingColumns, countByTier, rowToBossTicket, type BossTicketPurchase, type BossTicketRow, type BossTicketStore, type BuyBossTicketResult } from "./BossTicketStore.js";
 import { allOrNone, assertDebited, listLedgerRowsSql, repeatedSpend, spendEntry, toLedgerRowView, type ApplyLedgerResult, type ApplyLedgersResult, type CoinStore, type LedgerEntryInput, type LedgerPart, type LedgerReason, type LedgerRow, type LedgerRowView, type SpendInput, type SpendRecord, type SpendResult, type SpendRow, type StoredLedgerRow } from "./CoinStore.js";
 import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
-import { countFinishedGamesSql, playedDaysSql, rowToPlayedDay, type FinishedGamesStore } from "./finishedGames.js";
+import { countFinishedGamesSql, countServerGamesSql, playedDaysSql, rowToPlayedDay, type FinishedGamesStore } from "./finishedGames.js";
 import type { LoadoutStore } from "./LoadoutStore.js";
 import { clubPatronSql, type ClubPatronRow, type PatronStore } from "./PatronStore.js";
 import { profileSql, rowToProfile, type ProfileRecord, type ProfileRow, type ProfileStore } from "./ProfileStore.js";
@@ -1587,6 +1587,11 @@ export class SqliteStorage
   async listPlayedDays(userId: string, from: number): Promise<readonly string[]> {
     const rows = this.db.prepare(playedDaysSql("?")).all(userId, from) as unknown as { day: number }[];
     return rows.map(rowToPlayedDay);
+  }
+
+  async countServerGames(userId: string): Promise<number> {
+    const row = this.db.prepare(countServerGamesSql("?")).get(userId) as { games: number };
+    return row.games;
   }
 
   async startSoloGame(game: NewSoloGame, now: number): Promise<void> {
