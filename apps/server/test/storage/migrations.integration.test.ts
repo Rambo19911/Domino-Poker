@@ -152,4 +152,16 @@ describeIfPostgres("runMigrations on PostgreSQL", () => {
     await schema.sql.query(MIGRATIONS.find((migration) => migration.id === "0038_last_seen")!.up);
     expect((await accounts())[0]).toMatchObject({ id: "a", last_seen_at: "1766300000000" });
   });
+
+  it("a step put in before ones a database already has is applied there, and those are not run again", async () => {
+    // Parts are written side by side, so a lower number can come later than a higher one.
+    const late = "0037_visit_counts";
+    await runMigrations(pool(), { migrations: MIGRATIONS.filter((migration) => migration.id !== late) });
+    expect(await recorded()).not.toContain(late);
+    expect(await tables()).toEqual(expect.arrayContaining(["friendships", "user_blocks"]));
+
+    expect(await runMigrations(pool())).toEqual([late]);
+    expect(await recorded()).toEqual(MIGRATIONS.map((migration) => migration.id).sort());
+    expect(await tables()).toContain("visit_counts");
+  });
 });

@@ -16,6 +16,8 @@ export type {
 export { PostgresStorage } from "./PostgresStorage.js";
 export type { DbHealthReport, PgPoolOptions } from "./PostgresStorage.js";
 export { isBossTicketStore } from "./BossTicketStore.js";
+export { FriendStore } from "./FriendStore.js";
+export type { AskAnswer, FriendDeed, FriendList, FriendNews, FriendPerson, ReplyAnswer } from "./FriendStore.js";
 export { isFinishedGamesStore } from "./finishedGames.js";
 export type { FinishedGamesStore } from "./finishedGames.js";
 export { isCoinStore } from "./CoinStore.js";

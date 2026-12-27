@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { parsePublicKey, type ChatMessage } from "@domino-poker/shared";
+import { FRIENDS_CONFIG, parsePublicKey, type ChatMessage } from "@domino-poker/shared";
 import { z } from "zod";
 
 import type { AdminStore } from "../../src/admin/AdminStore.js";
@@ -12,6 +12,7 @@ import { isCoinStore, type CoinStore, type LedgerPart, type SpendInput } from ".
 import type { BossTicketPurchase, BossTicketStore } from "../../src/storage/BossTicketStore.js";
 import type { EntryHoldStore } from "../../src/storage/EntryHoldStore.js";
 import { isFinishedGamesStore, type FinishedGamesStore } from "../../src/storage/finishedGames.js";
+import { askToBeFriends, FriendStore, type FriendPerson } from "../../src/storage/FriendStore.js";
 import type { LoadoutStore } from "../../src/storage/LoadoutStore.js";
 import type { PatronStore } from "../../src/storage/PatronStore.js";
 import type { ProfileStore } from "../../src/storage/ProfileStore.js";
@@ -2669,6 +2670,282 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await storage.hardDeleteUser("user-1");
         await storage.seen("user-1", 5000);
         expect(await lastSeen()).toEqual([null]);
+      });
+    });
+
+    describe("friends and blocks", () => {
+      const NOW = 1_800_000_000_000;
+      const MAX = FRIENDS_CONFIG.maxFriends;
+      let friends: FriendStore;
+
+      beforeEach(async () => {
+        friends = new FriendStore(storage);
+        for (const id of ["ann", "bob", "cat"]) await join(id);
+      });
+
+      const join = (id: string) => storage.createUser(makeUser({ id, username: id, usernameNorm: id }));
+      const befriend = async (one: string, ...others: readonly string[]) => {
+        for (const other of others) {
+          await friends.ask(one, other, NOW);
+          expect(await friends.ask(other, one, NOW)).toEqual({ answer: "friends", news: "accepted" });
+        }
+      };
+      /** `count` friends for `id`, written straight into the table: people nobody else in the test knows. */
+      const fill = async (id: string, count: number) => {
+        const people = Array.from({ length: count }, (_, n) => `${id}-friend-${n}`);
+        await Promise.all(people.map(join));
+        const rows = people.map((other) => `('${id}', '${other}', '${id}', 'friends', 1, 1)`);
+        await query(`INSERT INTO friendships (user_a, user_b, asked_by, state, created_at, accepted_at) VALUES ${rows.join(", ")}`);
+      };
+      const rows = () => query("SELECT asked_by, state FROM friendships");
+      /** The names on each list of an account that is not empty. */
+      const lists = async (id: string) =>
+        Object.fromEntries(Object.entries<readonly FriendPerson[]>({ ...(await friends.list(id)) }).flatMap(([kind, people]) => (people.length === 0 ? [] : [[kind, people.map(({ name }) => name)]])));
+
+      it("two who ask each other at the same moment are friends, with one row for both", async () => {
+        for (let round = 0; round < 10; round += 1) {
+          const deeds = await Promise.all([friends.ask("ann", "bob", NOW), friends.ask("bob", "ann", NOW)]);
+          expect(deeds.map(({ answer, news }) => `${answer}, ${news}`).sort()).toEqual(["asked, asked", "friends, accepted"]);
+          expect(await rows()).toMatchObject([{ state: "friends" }]);
+          expect([await lists("ann"), await lists("bob")]).toEqual([{ friends: ["bob"] }, { friends: ["ann"] }]);
+          expect([await friends.friendsOf("ann"), await friends.friendsOf("bob")]).toEqual([["bob"], ["ann"]]);
+          await friends.remove("ann", "bob", NOW);
+        }
+      });
+
+      it("two asks in one transaction, one from each side, make friends there, or leave nothing when it fails", async () => {
+        function* bothAsk(fails: boolean): Script<string> {
+          yield* askToBeFriends("ann", "bob", NOW);
+          const { answer } = yield* askToBeFriends("bob", "ann", NOW);
+          if (fails) throw new Error("something later in the transaction");
+          return answer;
+        }
+        await expect(storage.runScript(bothAsk(true), () => true)).rejects.toThrow("something later");
+        expect(await rows()).toEqual([]);
+        expect(await storage.runScript(bothAsk(false), () => true)).toBe("friends");
+        expect(await lists("ann")).toEqual({ friends: ["bob"] });
+      });
+
+      it("who is asked says yes or no: only then are they friends, and after a no one may ask again", async () => {
+        expect(await friends.ask("ann", "bob", NOW)).toEqual({ answer: "asked", news: "asked" });
+        expect([await lists("ann"), await lists("bob"), await lists("cat")]).toEqual([{ asked: ["bob"] }, { asking: ["ann"] }, {}]);
+        expect(await friends.friendsOf("ann")).toEqual([]);
+
+        expect(await friends.answer("bob", "ann", false, NOW)).toEqual({ answer: "declined", news: "gone" });
+        expect(await rows()).toEqual([]);
+        expect(await friends.ask("ann", "bob", NOW)).toEqual({ answer: "asked", news: "asked" });
+        expect(await friends.answer("bob", "ann", true, NOW)).toEqual({ answer: "friends", news: "accepted" });
+        expect([await lists("ann"), await lists("bob")]).toEqual([{ friends: ["bob"] }, { friends: ["ann"] }]);
+      });
+
+      it("a deed done again changes nothing and tells nobody", async () => {
+        await friends.ask("ann", "bob", NOW);
+        expect(await friends.ask("ann", "bob", NOW)).toEqual({ answer: "asked", news: null });
+        const accepted = await Promise.all([1, 2, 3].map(() => friends.answer("bob", "ann", true, NOW)));
+        expect(accepted.map(({ news }) => news).sort()).toEqual(["accepted", null, null]);
+        expect(new Set(accepted.map(({ answer }) => answer))).toEqual(new Set(["friends"]));
+        for (const [one, other] of [["ann", "bob"], ["bob", "ann"]] as const) {
+          expect(await friends.ask(one, other, NOW)).toEqual({ answer: "already_friends", news: null });
+        }
+
+        expect(await friends.remove("ann", "bob", NOW)).toEqual({ answer: "removed", news: "gone" });
+        expect(await friends.remove("bob", "ann", NOW)).toEqual({ answer: "gone", news: null });
+        expect(await friends.block("ann", "bob", NOW)).toEqual({ answer: "blocked", news: null });
+        await friends.ask("bob", "ann", NOW);
+        expect(await friends.block("ann", "bob", NOW)).toEqual({ answer: "blocked", news: null });
+        expect(await lists("bob")).toEqual({ asked: ["ann"] });
+        expect(await friends.unblock("ann", "bob", NOW)).toEqual({ answer: "unblocked", news: null });
+        expect(await friends.unblock("ann", "bob", NOW)).toEqual({ answer: "gone", news: null });
+      });
+
+      it("nobody answers for another, and nobody is a friend of oneself", async () => {
+        const gone = { answer: "gone", news: null };
+        await friends.ask("ann", "bob", NOW);
+        // Not one's own ask, not one that is not there, and an ask somebody made is declined, not removed.
+        expect([await friends.answer("ann", "bob", true, NOW), await friends.answer("ann", "bob", false, NOW)]).toEqual([gone, gone]);
+        expect([await friends.answer("cat", "ann", true, NOW), await friends.answer("cat", "ann", false, NOW)]).toEqual([gone, gone]);
+        expect(await friends.remove("bob", "ann", NOW)).toEqual(gone);
+        expect(await rows()).toEqual([{ asked_by: "ann", state: "asked" }]);
+        // The one who asked may take it back.
+        expect(await friends.remove("ann", "bob", NOW)).toEqual({ answer: "removed", news: "gone" });
+        expect(await rows()).toEqual([]);
+
+        // A no that comes after the yes does not end the friendship.
+        await befriend("ann", "bob");
+        expect([await friends.answer("bob", "ann", false, NOW), await friends.answer("ann", "bob", false, NOW)]).toEqual([gone, gone]);
+        expect(await lists("ann")).toEqual({ friends: ["bob"] });
+
+        const oneself = { answer: "yourself", news: null };
+        expect([await friends.ask("ann", "ann", NOW), await friends.block("ann", "ann", NOW)]).toEqual([oneself, oneself]);
+        expect(await lists("ann")).toEqual({ friends: ["bob"] });
+      });
+
+      it("a block ends the friendship; what was asked before it is gone too, whoever asked", async () => {
+        await befriend("ann", "bob");
+        expect(await friends.block("ann", "bob", NOW)).toEqual({ answer: "blocked", news: "gone" });
+        expect([await lists("ann"), await lists("bob")]).toEqual([{ blocked: ["bob"] }, {}]);
+        expect([await friends.friendsOf("ann"), await friends.friendsOf("bob")]).toEqual([[], []]);
+        expect(await friends.ask("ann", "bob", NOW)).toEqual({ answer: "you_blocked", news: null });
+
+        await friends.ask("ann", "cat", NOW);
+        expect(await friends.block("ann", "cat", NOW)).toEqual({ answer: "blocked", news: "gone" });
+        await friends.ask("cat", "bob", NOW);
+        expect(await friends.block("bob", "cat", NOW)).toEqual({ answer: "blocked", news: "gone" });
+        expect(await rows()).toEqual([]);
+      });
+
+      it("the blocked one gets the answers and sees the lists of somebody who only does not answer", async () => {
+        // To bob ann and cat do the same, but ann blocks him where cat removes him or declines.
+        const both = async <T>(deed: (other: string) => Promise<T>) => [await deed("ann"), await deed("cat")] as const;
+        const told: (string | null)[] = [];
+        const same = async (answer: string, deed: (other: string) => Promise<{ readonly answer: string; readonly news: string | null }>, shown: object) => {
+          const [ann, cat] = await both(deed);
+          expect([ann.answer, cat.answer]).toEqual([answer, answer]);
+          told.push(ann.news);
+          expect(await lists("bob")).toEqual(shown);
+        };
+        await befriend("bob", "ann", "cat");
+        expect(await friends.block("ann", "bob", NOW)).toMatchObject({ news: "gone" });
+        expect(await friends.remove("cat", "bob", NOW)).toMatchObject({ news: "gone" });
+
+        await same("gone", (other) => friends.remove("bob", other, NOW), {});
+        await same("asked", (other) => friends.ask("bob", other, NOW), { asked: ["ann", "cat"] });
+        await same("asked", (other) => friends.ask("bob", other, NOW), { asked: ["ann", "cat"] });
+        await same("gone", (other) => friends.answer("bob", other, true, NOW), { asked: ["ann", "cat"] });
+        await same("gone", (other) => friends.answer("bob", other, false, NOW), { asked: ["ann", "cat"] });
+        await same("removed", (other) => friends.remove("bob", other, NOW), {});
+        await same("asked", (other) => friends.ask("bob", other, NOW), { asked: ["ann", "cat"] });
+        expect(await lists("ann")).toEqual({ blocked: ["bob"] });
+        await same("blocked", (other) => friends.block("bob", other, NOW), { blocked: ["ann", "cat"] });
+        await same("you_blocked", (other) => friends.ask("bob", other, NOW), { blocked: ["ann", "cat"] });
+        await same("unblocked", (other) => friends.unblock("bob", other, NOW), {});
+        // Nothing of all this reached ann.
+        expect(new Set(told)).toEqual(new Set([null]));
+        expect(await lists("ann")).toEqual({ blocked: ["bob"] });
+
+        // An ask that waited is gone the same way, declined or blocked.
+        await friends.unblock("ann", "bob", NOW);
+        await both((other) => friends.ask("bob", other, NOW));
+        expect(await friends.block("ann", "bob", NOW)).toMatchObject({ news: "gone" });
+        expect(await friends.answer("cat", "bob", false, NOW)).toMatchObject({ news: "gone" });
+        expect(await lists("bob")).toEqual({});
+      });
+
+      it("an ask made during a block can not be accepted; it is there when the block is taken back", async () => {
+        await friends.block("ann", "bob", NOW);
+        await friends.ask("bob", "ann", NOW);
+        expect(await friends.answer("ann", "bob", true, NOW)).toEqual({ answer: "gone", news: null });
+        expect(await friends.friendsOf("ann")).toEqual([]);
+
+        await friends.block("cat", "bob", NOW);
+        await friends.unblock("ann", "bob", NOW);
+        expect([await lists("ann"), await lists("bob")]).toEqual([{ asking: ["bob"] }, { asked: ["ann"] }]);
+        expect(await lists("cat")).toEqual({ blocked: ["bob"] });
+        expect(await friends.ask("ann", "bob", NOW)).toEqual({ answer: "friends", news: "accepted" });
+      });
+
+      it(`a list holds ${MAX} friends: the next one is refused on either side, and an ask that waits goes on waiting`, async () => {
+        await friends.ask("bob", "ann", NOW);
+        await friends.ask("ann", "cat", NOW);
+        await fill("ann", MAX);
+        await join("dan");
+        const own = { answer: "own_full", news: null };
+        const their = { answer: "their_full", news: null };
+
+        expect(await friends.answer("ann", "bob", true, NOW)).toEqual(own);
+        expect(await friends.ask("ann", "bob", NOW)).toEqual(own);
+        expect(await friends.answer("cat", "ann", true, NOW)).toEqual(their);
+        expect(await friends.ask("cat", "ann", NOW)).toEqual(their);
+        expect([await friends.ask("ann", "dan", NOW), await friends.ask("dan", "ann", NOW)]).toEqual([own, their]);
+        await friends.block("ann", "dan", NOW);
+        expect(await friends.ask("dan", "ann", NOW)).toEqual(their);
+        expect(await friends.friendsOf("ann")).toHaveLength(MAX);
+        expect(await lists("ann")).toMatchObject({ asking: ["bob"], asked: ["cat"], blocked: ["dan"] });
+        expect(await lists("dan")).toEqual({});
+
+        await friends.remove("ann", "ann-friend-0", NOW);
+        expect(await friends.answer("ann", "bob", true, NOW)).toEqual({ answer: "friends", news: "accepted" });
+        expect(await friends.friendsOf("ann")).toHaveLength(MAX);
+      });
+
+      it("asks take no place: with one place left many may be asked, and they may ask", async () => {
+        await fill("ann", MAX - 1);
+        await join("dan");
+        const asked = { answer: "asked", news: "asked" };
+        expect([await friends.ask("ann", "bob", NOW), await friends.ask("ann", "cat", NOW), await friends.ask("dan", "ann", NOW)]).toEqual([asked, asked, asked]);
+        expect(await friends.answer("cat", "ann", true, NOW)).toEqual({ answer: "friends", news: "accepted" });
+      });
+
+      it("of two at once for the last place one gets it, whoever says yes", async () => {
+        await fill("ann", MAX - 1);
+        for (let round = 0; round < 5; round += 1) {
+          for (const [asks, full] of [[(other: string) => friends.ask("ann", other, NOW), "their_full"], [(other: string) => friends.ask(other, "ann", NOW), "own_full"]] as const) {
+            await Promise.all(["bob", "cat"].map(asks));
+            const say = (other: string) => (full === "own_full" ? friends.answer("ann", other, true, NOW) : friends.answer(other, "ann", true, NOW));
+            const answers = (await Promise.all(["bob", "cat"].map(say))).map(({ answer }) => answer);
+            expect(answers.sort()).toEqual(["friends", full]);
+            expect(await friends.friendsOf("ann")).toHaveLength(MAX);
+            await Promise.all(["bob", "cat"].flatMap((other) => [friends.remove("ann", other, NOW), friends.remove(other, "ann", NOW)]));
+          }
+        }
+      });
+
+      it("names people as others are told of them, on each list the first first", async () => {
+        await storage.setUserAvatar({ userId: "bob", contentType: "image/webp", bytes: new Uint8Array([1]), updatedAt: 7000 });
+        await friends.ask("cat", "ann", NOW);
+        await friends.ask("bob", "ann", NOW + 1);
+        const { publicKey } = (await storage.getUserById("bob"))!;
+        const { asking } = await friends.list("ann");
+        expect(asking.map(({ userId }) => userId)).toEqual(["cat", "bob"]);
+        expect(asking[1]).toEqual({ userId: "bob", publicKey, name: "bob", avatar: `custom:${publicKey}:7000` });
+      });
+
+      it("the tables themselves take no row that means nothing", async () => {
+        const friendship = (values: string) => query(`INSERT INTO friendships (user_a, user_b, asked_by, state, created_at, accepted_at) VALUES (${values})`);
+        await expect(friendship("'ann', 'ann', 'ann', 'asked', 1, NULL")).rejects.toThrow();
+        await expect(friendship("'ann', 'bob', 'cat', 'asked', 1, NULL")).rejects.toThrow();
+        await expect(friendship("'ann', 'bob', 'ann', 'declined', 1, NULL")).rejects.toThrow();
+        await expect(friendship("'ann', 'bob', 'ann', 'asked', 1, 1")).rejects.toThrow();
+        await expect(friendship("'ann', 'bob', 'ann', 'friends', 1, NULL")).rejects.toThrow();
+        await expect(query("INSERT INTO user_blocks (user_id, blocked_id, created_at) VALUES ('ann', 'ann', 1)")).rejects.toThrow();
+        expect([await rows(), await query("SELECT user_id FROM user_blocks")]).toEqual([[], []]);
+      });
+
+      it("with an account that is gone every deed is answered and nothing is written; another fault is not hidden", async () => {
+        const gone = { answer: "gone", news: null };
+        const deeds = (one: string, other: string) => [
+          friends.ask(one, other, NOW),
+          friends.answer(one, other, true, NOW),
+          friends.remove(one, other, NOW),
+          friends.block(one, other, NOW),
+          friends.unblock(one, other, NOW)
+        ];
+        expect(await Promise.all([...deeds("ann", "nobody"), ...deeds("nobody", "ann")])).toEqual(Array.from({ length: 10 }, () => gone));
+        expect(await lists("ann")).toEqual({});
+
+        await query("DROP TABLE user_blocks");
+        await expect(friends.ask("ann", "bob", NOW)).rejects.toThrow("user_blocks");
+      });
+
+      it("deeds and the deletion of an account at once end with neither the account nor a trace of it, and each is answered", async () => {
+        for (let round = 0; round < 10; round += 1) {
+          await join("bob");
+          await befriend("bob", "ann");
+          await friends.ask("cat", "bob", NOW);
+          const deeds = [
+            friends.answer("bob", "cat", true, NOW),
+            friends.ask("bob", "cat", NOW),
+            friends.remove("ann", "bob", NOW),
+            friends.block("bob", "ann", NOW),
+            friends.block("cat", "bob", NOW)
+          ];
+          const [deleted, ...ended] = await Promise.allSettled([storage.hardDeleteUser("bob"), ...deeds]);
+
+          expect(deleted).toEqual({ status: "fulfilled", value: "deleted" });
+          expect(ended.filter(({ status }) => status === "rejected")).toEqual([]);
+          expect([await rows(), await query("SELECT user_id FROM user_blocks")]).toEqual([[], []]);
+          expect([await lists("ann"), await lists("cat")]).toEqual([{}, {}]);
+        }
       });
     });
 

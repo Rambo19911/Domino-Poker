@@ -1338,6 +1338,41 @@ function lastSeenSchema(t: DialectTypes, dialect: SchemaDialect): string {
 }
 
 /**
+ * 0040: friends and blocks (`FriendStore.ts`). A pair of accounts has one row, whoever asked, in the
+ * order `pairOf` puts them: no CHECK of it, for each database compares text in its own way. A block is
+ * one account's own. The row of a pair may stand beside a block: then the blocked one asked, and only
+ * they see it. Both go with either account. Only adds.
+ */
+function friendsSchema(t: DialectTypes): string {
+  return `
+  CREATE TABLE IF NOT EXISTS friendships (
+    user_a      TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    user_b      TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    asked_by    TEXT NOT NULL,
+    state       TEXT NOT NULL CHECK (state IN ('asked', 'friends')),
+    created_at  ${t.bigint} NOT NULL,
+    accepted_at ${t.bigint},
+    PRIMARY KEY (user_a, user_b),
+    CHECK (user_a <> user_b),
+    CHECK (asked_by IN (user_a, user_b)),
+    CHECK ((state = 'friends') = (accepted_at IS NOT NULL))
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_friendships_b ON friendships (user_b);
+
+  CREATE TABLE IF NOT EXISTS user_blocks (
+    user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    blocked_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    created_at ${t.bigint} NOT NULL,
+    PRIMARY KEY (user_id, blocked_id),
+    CHECK (user_id <> blocked_id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_user_blocks_blocked ON user_blocks (blocked_id);
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1400,6 +1435,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0035_all_fives", up: allFivesSchema(t, dialect) },
     { id: "0036_avatar_sizes", up: avatarSizesSchema(t, dialect) },
     { id: "0037_visit_counts", up: visitCountsSchema(t) },
-    { id: "0038_last_seen", up: lastSeenSchema(t, dialect) }
+    { id: "0038_last_seen", up: lastSeenSchema(t, dialect) },
+    { id: "0040_friends", up: friendsSchema(t) }
   ];
 }
