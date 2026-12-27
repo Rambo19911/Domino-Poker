@@ -222,4 +222,52 @@ describe("MpStatsRecorder", () => {
     await Promise.resolve();
     expect(store.records).toHaveLength(0);
   });
+
+  describe("says whose game is recorded", () => {
+    const over = (rec: MpStatsRecorder): void => {
+      rec.matchStarted(match("g8"));
+      rec.recordEvents([roundResult("g8", 1, 10, ["1", "2", "3", "4"].map((playerId) => ({ playerId, bid: 1, tricksWon: 1 })))]);
+      rec.gameOver("g8", ["1", "2", "3", "4"], []);
+    };
+    const settled = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
+    it("for each account once it is in the database, and the table does not wait for it", async () => {
+      const told: string[] = [];
+      let written = (): void => undefined;
+      const store = { recordGameResult: () => new Promise<boolean>((resolve) => (written = () => resolve(true))) };
+      const rec = new MpStatsRecorder({ store, clock: () => 1, onRecorded: (userId) => told.push(userId) });
+      rec.matchStarted({ ...match("g8"), players: match("g8").players.filter(({ corePlayerId }) => corePlayerId !== "2") });
+      rec.recordEvents([roundResult("g8", 1, 10, [{ playerId: "1", bid: 1, tricksWon: 1 }])]);
+      rec.gameOver("g8", ["1", "3", "4"], []);
+      await settled();
+      expect(told).toEqual([]);
+      written();
+      await settled();
+      expect(told).toEqual(["uA"]);
+    });
+
+    it("not for one that could not be written, and whoever fails to hear of it breaks nothing", async () => {
+      const [told, errors]: string[][] = [[], []];
+      const store = {
+        recordGameResult: async ({ userId }: GameResultRecord): Promise<boolean> => {
+          if (userId === "uA") throw new Error("database down");
+          return true;
+        }
+      };
+      over(
+        new MpStatsRecorder({
+          store,
+          clock: () => 1,
+          onError: (context, error) => errors!.push(`${context}: ${(error as Error).message}`),
+          onRecorded: (userId) => {
+            told!.push(userId);
+            throw new Error("nobody listens");
+          }
+        })
+      );
+      await settled();
+      expect(told).toEqual(["uB"]);
+      expect(errors!.sort()).toEqual(["recordGameResult: database down", "recordGameResult: nobody listens"]);
+    });
+  });
 });

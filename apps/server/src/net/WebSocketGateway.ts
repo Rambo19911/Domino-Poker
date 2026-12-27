@@ -440,6 +440,14 @@ export class WebSocketGateway implements GatewayHub {
     this.publishFanout({ kind: "player", playerId, event });
   }
 
+  /**
+   * To every connection of an account, on whatever page or device. Only of this server: like the end of a ban's
+   * sessions, it is not told to others, which would write a row for each message.
+   */
+  sendToAccount(userId: string, event: ServerEvent): void {
+    this.sendWhere((identity) => identity.userId === userId, event);
+  }
+
   deliverRemoteToPlayer(playerId: string, event: ServerEvent): void {
     this.sendToLocalPlayer(playerId, event);
   }
@@ -465,8 +473,12 @@ export class WebSocketGateway implements GatewayHub {
   }
 
   private sendToLocalPlayer(playerId: string, event: ServerEvent): void {
+    this.sendWhere((identity) => identity.playerId === playerId, event);
+  }
+
+  private sendWhere(matches: (identity: SessionIdentity) => boolean, event: ServerEvent): void {
     for (const ctx of this.contexts.values()) {
-      if (ctx.identity?.playerId === playerId && ctx.state === "connected") {
+      if (ctx.identity !== undefined && matches(ctx.identity) && ctx.state === "connected") {
         this.deliver(ctx, event);
       }
     }

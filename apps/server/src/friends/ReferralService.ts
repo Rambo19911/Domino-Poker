@@ -44,10 +44,14 @@ export class ReferralService {
 
   /** Pays what the account's playing has earned, itself and its inviter, if it has played enough. Asked again it pays nothing. */
   async played(userId: string): Promise<readonly InviteBonus[]> {
-    return isEnough(await this.progress(userId)) ? this.options.store.played(userId, this.options.clock()) : [];
+    return (await this.hasPlayedEnough(userId)) ? this.options.store.played(userId, this.options.clock()) : [];
   }
-}
 
-function isEnough({ games, days, atServer }: InviteProgress): boolean {
-  return games >= FRIENDS_CONFIG.inviteGames && days >= FRIENDS_CONFIG.inviteDaysPlayed && atServer;
+  /** One question after another, that which most accounts fail first: this is asked in the background, again and again. */
+  private async hasPlayedEnough(userId: string): Promise<boolean> {
+    const { games, clock } = this.options;
+    if ((await games.countServerGames(userId)) === 0) return false;
+    if ((await games.listPlayedDays(userId, 0)).length < FRIENDS_CONFIG.inviteDaysPlayed) return false;
+    return (await games.countFinishedGames(userId, 0, clock() + 1)) >= FRIENDS_CONFIG.inviteGames;
+  }
 }

@@ -26,6 +26,7 @@ import { createChatTranslateHandler } from "./chat/chatTranslateRoutes.js";
 import { loadServerConfig } from "./config.js";
 import { FriendService } from "./friends/FriendService.js";
 import { createFriendHandler } from "./friends/friendRoutes.js";
+import { InviteBonuses } from "./friends/InviteBonuses.js";
 import { mountClassic } from "./classic/mountClassic.js";
 import { mountCup } from "./cup/mountCup.js";
 import { createAuthHandler } from "./http/authRoutes.js";
@@ -309,7 +310,7 @@ const playerStats = isPlayerStatsStore(storage)
 // MP servera-autoritatīvais bid-accuracy reģistrētājs (brālis OutcomeRecorder; istabas
 // īpašnieka dzīves cikla āķos). Uzkrāj no ROUND_RESULT.playerResults, persistē pie GAME_OVER.
 const mpStats = isPlayerStatsStore(storage)
-  ? new MpStatsRecorder({ store: storage, clock })
+  ? new MpStatsRecorder({ store: storage, clock, onRecorded: (userId) => inviteBonuses?.look(userId) })
   : undefined;
 // Dienas uzdevumi (atvasināts progress no player_game_results + ledger savākšana). Tikai
 // ar maku + stats-store (abi vajadzīgi); reģistrētiem lietotājiem, anonīmiem 401.
@@ -530,6 +531,7 @@ const hub = lastSeen
   ? new SocialHub({
       circleOf: async (userId) => new Map((await friends.friendsOf(userId)).map((friend) => [friend, { friend: true, mate: false }])),
       asksFor: async (userId) => (await friends.list(userId)).asking.length,
+      onVisit: (userId) => inviteBonuses?.look(userId),
       lastSeen,
       clock,
       createScheduler: () => new SystemTurnTimerScheduler({ clock }),
@@ -546,7 +548,24 @@ const social = new SocialGateway({
   isSwitchedOn: () => switches.isOn("social")
 });
 gatewayHolder.social = social;
+// The coins for invited friends: paid in the background, once a friend has played enough.
+const inviteBonuses =
+  hub && wallet && isFinishedGamesStore(storage)
+    ? new InviteBonuses({
+        db: storage,
+        games: storage,
+        online: () => hub.online(),
+        isOn: () => switches.isOn("inviteBonus"),
+        balanceOf: (userId) => wallet.getBalance(userId),
+        tell: (userId, balance) => gateway.sendToAccount(userId, { type: "WALLET_UPDATED", balance }),
+        clock,
+        log: (line) => console.error(line)
+      })
+    : undefined;
+inviteBonuses?.start();
 switches.onChange((off) => {
+  // What was owed while the bonus was off is paid now; still off, it does nothing.
+  inviteBonuses?.roundNow();
   // Before the line itself is closed, or its pages would never hear why.
   hub?.switched(off);
   if (off.includes("social")) social.switchOff();
@@ -907,6 +926,7 @@ const server = createHealthHttpServer({
               games: storage,
               hub,
               isBonusOn: () => switches.isOn("inviteBonus"),
+              onPaid: (bonuses) => inviteBonuses?.paid(bonuses),
               clock,
               log: (line) => console.error(line)
             }),
@@ -1142,7 +1162,8 @@ async function shutdown(signal: string): Promise<void> {
     tell: (clientId, event) => gateway.sendToPlayer(clientId, event),
     classic: classicModule,
     cup: cupModule,
-    social: hub,
+    // The payment under way is made and told while the sockets are still open.
+    social: { stop: async () => void (await Promise.all([hub?.stop(), inviteBonuses?.stop()])) },
     closeSockets: (limitMs) => {
       gateway.closeAll();
       social.closeAll();

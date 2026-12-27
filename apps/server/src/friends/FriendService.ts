@@ -1,6 +1,7 @@
 import {
   FRIEND_DEEDS,
   FRIENDS_CONFIG,
+  INVITE_COINS,
   publicAvatarKey,
   type ClaimedFriend,
   type ClaimRefusal,
@@ -19,7 +20,7 @@ import type { SocialHub } from "../social/SocialHub.js";
 import type { FinishedGamesStore } from "../storage/finishedGames.js";
 import { FriendStore, type FriendDeed, type FriendPerson } from "../storage/FriendStore.js";
 import type { ProfileStore } from "../storage/ProfileStore.js";
-import { ReferralStore, type Referral } from "../storage/ReferralStore.js";
+import { ReferralStore, type InviteBonus, type Referral } from "../storage/ReferralStore.js";
 import type { Script, ScriptRunner } from "../storage/script.js";
 import { ReferralService } from "./ReferralService.js";
 
@@ -33,6 +34,8 @@ export interface FriendServiceOptions {
   readonly hub: Pick<SocialHub, "isOnline" | "toUser" | "circleChanged">;
   /** Whether the coins for coming by a link are paid now. */
   readonly isBonusOn: () => boolean;
+  /** The coins for coming by a link were paid just now. */
+  readonly onPaid: (bonuses: readonly InviteBonus[]) => void;
   readonly clock: () => number;
   readonly log: (line: string) => void;
 }
@@ -110,8 +113,10 @@ export class FriendService {
   async claim(me: FriendPerson, code: string): Promise<ClaimedFriend | ClaimRefusal> {
     const inviter = await this.invites.ownerOf(code);
     if (inviter === undefined) return "gone";
-    const claim = await (this.options.isBonusOn() ? this.referrals : this.unpaid).claim(me.userId, code);
+    const isPaid = this.options.isBonusOn();
+    const claim = await (isPaid ? this.referrals : this.unpaid).claim(me.userId, code);
     if (claim.answer !== "claimed") return claim.answer;
+    if (isPaid) this.options.onPaid([{ userId: me.userId, coins: INVITE_COINS.joined }]);
     if (claim.friends) this.changed(me, inviter, true);
     return { player: publicly(inviter), friends: claim.friends };
   }

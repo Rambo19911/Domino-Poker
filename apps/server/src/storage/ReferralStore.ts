@@ -34,6 +34,13 @@ export interface Referral {
   readonly coins: number;
 }
 
+/** An invitation whose friend has not played enough yet, as far as anybody has looked. */
+export interface OpenInvitation {
+  readonly invitedId: string;
+  /** Not even the coins for coming by the link were paid: the bonus was switched off then. */
+  readonly owesJoined: boolean;
+}
+
 export interface AccountReferrals {
   readonly inviter: Referral | null;
   /** The first first. */
@@ -66,7 +73,15 @@ export class ReferralStore {
     return this.whoIsThere(() => claim(me, code, now));
   }
 
-  /** The invited account has played enough: it is paid, and its inviter for those who waited longest. Said again it pays nothing. */
+  /** Pays an invited account for coming by the link, if nobody has yet. */
+  payJoined(invitedId: string, now: number): Promise<readonly InviteBonus[]> {
+    return this.whoIsThere(() => payJoined(invitedId, now));
+  }
+
+  /**
+   * The invited account has played enough: it is paid, and its inviter for those who waited longest. Said again it
+   * pays nothing, and while the account is banned nothing either: the invitation stays open.
+   */
   played(invitedId: string, now: number): Promise<readonly InviteBonus[]> {
     return this.whoIsThere(() => played(invitedId, now));
   }
@@ -76,9 +91,27 @@ export class ReferralStore {
     return this.whoIsThere(() => payInviter(inviterId, now));
   }
 
+  /** Those of the accounts that have an open invitation. Whether they may be paid is seen to by the payment. */
+  openOf(userIds: readonly string[]): Promise<readonly OpenInvitation[]> {
+    // An empty list is no list for PostgreSQL.
+    if (userIds.length === 0) return Promise.resolve([]);
+    const sql = openSql(userIds.map((_, n) => `@${n + 1}`));
+    return this.db.runScript(rowsOf(openRow, { sql, values: userIds }), () => true);
+  }
+
+  /**
+   * The accounts of the next open invitations after that of `invitedId`, in their order; "" is before the first.
+   * Their coins are asked for with `openOf`: in one question PostgreSQL would read the whole ledger first.
+   */
+  async openAfter(invitedId: string, limit: number): Promise<readonly string[]> {
+    const sql = `SELECT invited_id FROM referrals WHERE played_at IS NULL AND invited_id > @1 ORDER BY invited_id LIMIT @2`;
+    const rows = await this.db.runScript(rowsOf(z.object({ invited_id: z.string() }), { sql, values: [invitedId, limit] }), () => true);
+    return rows.map((row) => row.invited_id);
+  }
+
   /** The inviters with a friend who waits and a free place, who has waited longest first. */
   async waitingInviters(now: number): Promise<readonly string[]> {
-    const rows = await this.db.runScript(rowsOf(z.object({ inviter_id: z.string() }), { sql: WAITING_SQL, values: [now - PAID_MS, FRIENDS_CONFIG.paidFriends] }), () => true);
+    const rows = await this.db.runScript(rowsOf(z.object({ inviter_id: z.string() }), { sql: WAITING_SQL, values: [now, now - PAID_MS, FRIENDS_CONFIG.paidFriends] }), () => true);
     return rows.map((row) => row.inviter_id);
   }
 
@@ -127,10 +160,17 @@ function* codeOf(userId: string, newCode: () => string, now: number): Script<str
 /** Two bonuses of one account may never have the same `ref`: the ledger would take the second for a repeat of the first. */
 const refOf = (invitedId: string, what: "joined" | "played"): string => `${invitedId}:${what}`;
 
-function* pay(userId: string, ref: string, coins: number, now: number): Script<InviteBonus> {
-  yield* moveCoins({ userId, delta: coins, reason: "invite_bonus", ref, now });
-  return { userId, coins };
+/** The one place where a bonus is paid. Nothing is given back when it was paid before. */
+function* pay(userId: string, ref: string, coins: number, now: number): Script<readonly InviteBonus[]> {
+  const moved = yield* moveCoins({ userId, delta: coins, reason: "invite_bonus", ref, now });
+  return moved.ok && moved.applied ? [{ userId, coins }] : [];
 }
+
+const payForComing = (invitedId: string, now: number): Script<readonly InviteBonus[]> => pay(invitedId, refOf(invitedId, "joined"), INVITE_COINS.joined, now);
+
+/** True of an account that is not banned at `now`, a parameter. Nobody is paid for one that is; when the ban has ended it counts again. */
+const notBanned = (account: string, now: string): string =>
+  `NOT EXISTS (SELECT 1 FROM bans b WHERE b.user_id = ${account} AND b.revoked_at IS NULL AND (b.kind = 'permanent' OR b.expires_at > ${now}))`;
 
 const linkRow = z.object({ owner_id: z.string(), made_at: integer, registered_at: integer });
 
@@ -148,7 +188,7 @@ function* claim(me: string, code: string, now: number): Script<Claim> {
     values: [me, link.owner_id, now]
   });
   if (claimed.length === 0) return { answer: "already" };
-  yield* pay(me, refOf(me, "joined"), INVITE_COINS.joined, now);
+  yield* payForComing(me, now);
   return { answer: "claimed", inviterId: link.owner_id, friends: yield* makeFriends(me, link.owner_id, now) };
 }
 
@@ -169,11 +209,19 @@ function* makeFriends(me: string, inviter: string, now: number): Script<boolean>
   return answer === "friends" || answer === "already_friends";
 }
 
+function* payJoined(invitedId: string, now: number): Script<readonly InviteBonus[]> {
+  const invited = yield* rowsOf(z.object({ invited_id: z.string() }), {
+    sql: `SELECT r.invited_id FROM referrals r JOIN users u ON u.id = r.invited_id WHERE r.invited_id = @1 AND ${notBanned("r.invited_id", "@2")}`,
+    values: [invitedId, now]
+  });
+  return invited.length === 0 ? [] : yield* payForComing(invitedId, now);
+}
+
 function* played(invitedId: string, now: number): Script<readonly InviteBonus[]> {
   const inviterRow = z.object({ inviter_id: z.string().nullable() });
   const [open] = yield* rowsOf(inviterRow, {
-    sql: `SELECT r.inviter_id FROM referrals r JOIN users u ON u.id = r.invited_id WHERE r.invited_id = @1 AND r.played_at IS NULL`,
-    values: [invitedId]
+    sql: `SELECT r.inviter_id FROM referrals r JOIN users u ON u.id = r.invited_id WHERE r.invited_id = @1 AND r.played_at IS NULL AND ${notBanned("r.invited_id", "@2")}`,
+    values: [invitedId, now]
   });
   if (open === undefined) return [];
   yield* holdWallets(open.inviter_id === null ? [invitedId] : [invitedId, open.inviter_id], now);
@@ -183,37 +231,49 @@ function* played(invitedId: string, now: number): Script<readonly InviteBonus[]>
     values: [invitedId, now]
   });
   if (done === undefined) return [];
-  const own = yield* pay(invitedId, refOf(invitedId, "played"), INVITE_COINS.played, now);
-  return done.inviter_id === null ? [own] : [own, ...(yield* payInviter(done.inviter_id, now))];
+  // Nobody looks at the friend's part again, so all of it is paid here.
+  const own = [...(yield* payForComing(invitedId, now)), ...(yield* pay(invitedId, refOf(invitedId, "played"), INVITE_COINS.played, now))];
+  return done.inviter_id === null ? own : [...own, ...(yield* payInviter(done.inviter_id, now))];
 }
 
 function* payInviter(inviterId: string, now: number): Script<readonly InviteBonus[]> {
-  if ((yield* waitingFriends(inviterId, 1)).length === 0) return [];
+  if ((yield* waitingFriends(inviterId, 1, now)).length === 0) return [];
   // Held to the end: of two at once for the last free place the second counts the first.
   const purse = (yield* holdWallets([inviterId], now)).get(inviterId)!;
   const paid = yield* count(`SELECT COUNT(*) AS found FROM referrals WHERE inviter_id = @1 AND paid_at > @2`, [inviterId, now - PAID_MS]);
   const places = Math.min(FRIENDS_CONFIG.paidFriends - paid, Math.floor((WALLET_LIMIT - purse) / INVITE_COINS.inviter));
   const bonuses: InviteBonus[] = [];
-  for (const friend of yield* waitingFriends(inviterId, Math.max(0, places))) {
+  for (const friend of yield* waitingFriends(inviterId, Math.max(0, places), now)) {
     yield { sql: `UPDATE referrals SET paid_at = @2 WHERE invited_id = @1`, values: [friend, now] };
-    bonuses.push(yield* pay(inviterId, refOf(friend, "played"), INVITE_COINS.inviter, now));
+    bonuses.push(...(yield* pay(inviterId, refOf(friend, "played"), INVITE_COINS.inviter, now)));
   }
   return bonuses;
 }
 
 /** At most `limit` friends who have played enough and for whom the inviter is not paid yet, the first first. */
-function* waitingFriends(inviterId: string, limit: number): Script<readonly string[]> {
+function* waitingFriends(inviterId: string, limit: number, now: number): Script<readonly string[]> {
   const rows = yield* rowsOf(z.object({ invited_id: z.string() }), {
-    sql: `SELECT invited_id FROM referrals WHERE inviter_id = @1 AND played_at IS NOT NULL AND paid_at IS NULL ORDER BY played_at LIMIT @2`,
-    values: [inviterId, limit]
+    sql: `SELECT invited_id FROM referrals WHERE inviter_id = @1 AND played_at IS NOT NULL AND paid_at IS NULL AND ${notBanned("invited_id", "@3")} ORDER BY played_at LIMIT @2`,
+    values: [inviterId, limit, now]
   });
   return rows.map((row) => row.invited_id);
 }
 
+/** `accounts`: the parameters. */
+const openSql = (accounts: readonly string[]): string => `
+  SELECT r.invited_id,
+         CASE WHEN EXISTS (SELECT 1 FROM coin_ledger l WHERE l.user_id = r.invited_id AND l.reason = 'invite_bonus' AND l.ref = r.invited_id || '${refOf("", "joined")}') THEN 0 ELSE 1 END AS owes_joined
+    FROM referrals r
+   WHERE r.invited_id IN (${accounts.join(", ")}) AND r.played_at IS NULL`;
+const openRow = z
+  .object({ invited_id: z.string(), owes_joined: integer })
+  .transform((row): OpenInvitation => ({ invitedId: row.invited_id, owesJoined: row.owes_joined === 1 }));
+
+/** Parameters: now, since when a place is taken, how many there are. */
 const WAITING_SQL = `
   SELECT r.inviter_id FROM referrals r
-   WHERE r.inviter_id IS NOT NULL AND r.played_at IS NOT NULL AND r.paid_at IS NULL
-     AND (SELECT COUNT(*) FROM referrals p WHERE p.inviter_id = r.inviter_id AND p.paid_at > @1) < @2
+   WHERE r.inviter_id IS NOT NULL AND r.played_at IS NOT NULL AND r.paid_at IS NULL AND ${notBanned("r.invited_id", "@1")}
+     AND (SELECT COUNT(*) FROM referrals p WHERE p.inviter_id = r.inviter_id AND p.paid_at > @2) < @3
    GROUP BY r.inviter_id ORDER BY MIN(r.played_at)`;
 
 /** `sql` gives one row with the number as `found`. */

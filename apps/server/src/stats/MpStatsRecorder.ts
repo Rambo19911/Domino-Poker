@@ -38,17 +38,21 @@ export interface MpStatsRecorderOptions {
   readonly store: Pick<PlayerStatsStore, "recordGameResult">;
   readonly clock: Clock;
   readonly onError?: (context: string, error: unknown) => void;
+  /** A game of this account is in the database now. */
+  readonly onRecorded?: ((userId: string) => void) | undefined;
 }
 
 export class MpStatsRecorder {
   private readonly store: Pick<PlayerStatsStore, "recordGameResult">;
   private readonly clock: Clock;
   private readonly onError: (context: string, error: unknown) => void;
+  private readonly onRecorded: ((userId: string) => void) | undefined;
   private readonly matches = new Map<string, MpMatchState>();
 
   constructor(options: MpStatsRecorderOptions) {
     this.store = options.store;
     this.clock = options.clock;
+    this.onRecorded = options.onRecorded;
     this.onError =
       options.onError ??
       ((context, error) => {
@@ -136,15 +140,20 @@ export class MpStatsRecorder {
         rounds: tally.rounds,
         ...(away.includes(corePlayerId) ? { away: 1 } : {})
       };
-      try {
-        this.store
-          .recordGameResult(record)
-          .catch((error: unknown) => this.onError("recordGameResult", error));
-      } catch (error) {
-        this.onError("recordGameResult", error);
-      }
+      this.persist(record);
     }
     this.matches.delete(matchId);
+  }
+
+  private persist(record: GameResultRecord): void {
+    try {
+      this.store
+        .recordGameResult(record)
+        .then(() => this.onRecorded?.(record.userId))
+        .catch((error: unknown) => this.onError("recordGameResult", error));
+    } catch (error) {
+      this.onError("recordGameResult", error);
+    }
   }
 
   /** Pamesta istaba / bez GAME_OVER: aizmirst (NEpersistē — nav autoritatīvas vietas). */

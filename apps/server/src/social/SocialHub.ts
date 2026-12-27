@@ -21,6 +21,8 @@ export interface SocialHubOptions {
   readonly circleOf: (userId: string) => Promise<Circle>;
   /** How many ask the account to be friends. Asked when it comes; every change after that has to come as `SOCIAL_FRIEND`. Without it nobody does. */
   readonly asksFor?: ((userId: string) => Promise<number>) | undefined;
+  /** An account has come, or has gone. Nobody waits for what is done then, and it may not throw. */
+  readonly onVisit?: ((userId: string) => void) | undefined;
   readonly lastSeen: Pick<LastSeen, "now">;
   readonly clock: Clock;
   readonly createScheduler: () => TurnTimerScheduler;
@@ -97,6 +99,11 @@ export class SocialHub implements SocialListener {
     return this.present.has(userId);
   }
 
+  /** Everybody who is. */
+  online(): readonly string[] {
+    return [...this.present.keys()];
+  }
+
   /** Since when the account has been online without a break; `undefined`: it is not. */
   onlineSince(userId: string): number | undefined {
     return this.present.get(userId)?.since;
@@ -164,6 +171,7 @@ export class SocialHub implements SocialListener {
     };
     this.present.set(userId, one);
     this.read(one);
+    this.options.onVisit?.(userId);
     return one;
   }
 
@@ -173,6 +181,7 @@ export class SocialHub implements SocialListener {
       other.circle.delete(one);
       tell(other, [{ u: one.publicKey, friend: ties.friend, online: false, seenAt: ties.mate ? goneAt : null }]);
     }
+    this.options.onVisit?.(one.userId);
   }
 
   private read(one: Present): void {

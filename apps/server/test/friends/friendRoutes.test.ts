@@ -69,6 +69,8 @@ describe.each([
     let hub: SocialHub;
     let server: ReturnType<typeof createHealthHttpServer>;
     let isBonusOn: boolean;
+    /** Who was said to have been paid, and how much. */
+    let paid: string[];
     /** What happens to the next reading of somebody's lists before its answer is given, once. */
     let beforeLists: (() => Promise<void>) | undefined;
     let logged: string[];
@@ -81,7 +83,7 @@ describe.each([
       clock = new FakeClock(NOW);
       isBonusOn = true;
       beforeLists = undefined;
-      [logged, sent] = [[], []];
+      [logged, sent, paid] = [[], [], []];
       names.clear();
       const log = (line: string): void => void logged.push(line);
       const friends = new FriendStore(storage);
@@ -104,7 +106,7 @@ describe.each([
           return answer;
         }
       };
-      const service = new FriendService({ db, accounts: storage, games: storage, hub, isBonusOn: () => isBonusOn, clock: clock.now, log });
+      const service = new FriendService({ db, accounts: storage, games: storage, hub, isBonusOn: () => isBonusOn, onPaid: (bonuses) => bonuses.forEach(({ userId, coins }) => paid.push(`${userId.replace("account-", "")} ${coins}`)), clock: clock.now, log });
       const auth = {
         resolveToken: async (token: string) => {
           const user = await storage.getUserById(idOf(token));
@@ -592,6 +594,7 @@ describe.each([
         expect(await claim("gil", code)).toBe("409 already");
         expect([await purse("gil"), await paidFor("gil"), await lists("gil")]).toEqual([STARTING_COINS + INVITE_COINS.joined, ["gil:joined"], { friends: ["ann"] }]);
         expect(await newsOf(ann, gil)).toEqual([[], []]);
+        expect(paid).toEqual([`gil ${INVITE_COINS.joined}`]);
       });
 
       it("while the bonus is switched off they are friends all the same, and nothing is paid or written as paid", async () => {
@@ -606,6 +609,7 @@ describe.each([
         expect(invited).toMatchObject({ invited: [{ player: { name: "gil" }, state: "plays" }] });
         isBonusOn = true;
         expect(await claim("gil", code)).toBe("409 already");
+        expect(paid).toEqual([]);
       });
 
       it("is not one's own, not an old account's, and not nobody's", async () => {
