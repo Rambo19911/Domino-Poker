@@ -42,7 +42,8 @@ export function useLayerEscape(onClose: () => void): void {
 /**
  * The room the lobby's top bar takes from the window's right edge: it stays
  * usable above the layer, so the layer's header keeps clear of it. Measured, for
- * the bar has more buttons for a signed-in account.
+ * the bar has more buttons for a signed-in account. From its first button: a
+ * reward that waits stands before that, and is not drawn over a layer.
  */
 export function useTopBarReserve(): number | null {
   const [reserve, setReserve] = useState<number | null>(null);
@@ -50,7 +51,7 @@ export function useTopBarReserve(): number | null {
     const bar = document.querySelector<HTMLElement>(".lobbyTopBar");
     if (bar === null) return;
     const measure = (): void => {
-      const first = bar.firstElementChild;
+      const first = bar.querySelector(":scope > button");
       setReserve(first === null ? 0 : Math.max(0, Math.round(window.innerWidth - first.getBoundingClientRect().left)));
     };
     measure();

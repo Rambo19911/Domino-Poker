@@ -16,6 +16,7 @@ import type { CupTab } from "../../lib/cup/useCupArena";
 import type { CupTableApi } from "../../lib/cup/table/useCupTable";
 import { noticeText } from "../../lib/cup/table/tableWords";
 import type { Locale } from "../../lib/i18n";
+import { useTopBarReserve } from "../boss/arenaLayer";
 import { Button } from "../ui/Button";
 import { panelId, tabId, Tabs } from "../ui/Tabs";
 import { Presence, PresenceContext } from "../usePresence";
@@ -402,29 +403,3 @@ function originStyle(origin: ArenaOrigin): Record<string, string> {
 }
 
 const px = (value: number): string => `${Math.max(0, Math.round(value))}px`;
-
-/**
- * The room the lobby's top bar takes from the window's right edge. The bar
- * stays usable above the layer, so the layer's header keeps clear of it; the
- * bar has a button more for a signed-in account, so it is measured.
- */
-function useTopBarReserve(): number | null {
-  const [reserve, setReserve] = useState<number | null>(null);
-  useEffect(() => {
-    const bar = document.querySelector<HTMLElement>(".lobbyTopBar");
-    if (bar === null) return;
-    const measure = (): void => {
-      const first = bar.firstElementChild;
-      setReserve(first === null ? 0 : Math.max(0, Math.round(window.innerWidth - first.getBoundingClientRect().left)));
-    };
-    measure();
-    const mutations = new MutationObserver(measure);
-    mutations.observe(bar, { childList: true });
-    window.addEventListener("resize", measure);
-    return () => {
-      mutations.disconnect();
-      window.removeEventListener("resize", measure);
-    };
-  }, []);
-  return reserve;
-}

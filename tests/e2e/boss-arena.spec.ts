@@ -56,6 +56,27 @@ async function openLobby(page: Page, size: Size, tasks: TaskChanges | null, lang
 
 const WON: TaskChanges = { boss30: { progress: 1, claimable: true } };
 
+// The box with the reward stands first in the lobby's top bar, and a layer hides it: the head once made room for the whole window.
+test("while a reward waits, a layer's head has its name and the coins beside the top bar", async ({ page }) => {
+  await openLobby(page, COMPUTER, WON);
+  await expect(page.locator(".parcel")).toBeVisible();
+  const layers = [["[data-boss-branch]", [".bossHead h2", ".bossBalance"]], ...(CUP_RUN ? [["[data-cup-branch]", [".cupHead h2"]] as const] : [])] as const;
+  for (const [plate, parts] of layers) {
+    await page.locator(`${plate}:visible`).click();
+    const head = page.locator(".cupHead");
+    await expect(head).toBeVisible();
+    const { y, height } = (await head.boundingBox())!;
+    const bar = (await page.locator(".lobbyTopBar > button").first().boundingBox())!;
+    for (const part of parts) {
+      const box = (await page.locator(part).boundingBox())!;
+      expect(box.y + box.height, `${part} is in the head`).toBeLessThanOrEqual(y + height);
+      expect(box.x + box.width, `${part} ends before the bar`).toBeLessThanOrEqual(bar.x);
+    }
+    await page.keyboard.press("Escape");
+    await expect(head).toHaveCount(0);
+  }
+});
+
 test.describe("the arena in the lobby", () => {
   for (const size of SIZES) {
     test(`lies over nothing and under nothing at ${size.width}x${size.height}`, async ({ page }) => {
