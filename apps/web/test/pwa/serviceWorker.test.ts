@@ -42,6 +42,12 @@ describe("the service worker", () => {
     expect(stored).toEqual([]);
   });
 
+  it("never answers what is switched off from what it kept: without a server every part is on", async () => {
+    const { get, stored } = worker(async () => new Response("live"), "kept");
+    expect(await get("/switches")).toBeNull();
+    expect(stored).toEqual([]);
+  });
+
   it("never answers for itself: a page asks for it to learn whether the web server is back", async () => {
     const { get, stored } = worker(async () => Promise.reject(new Error("down")));
     expect(await get("/sw.js")).toBeNull();

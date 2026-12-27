@@ -298,6 +298,7 @@ vi.mock("../components/DominoPokerGame", () => ({
 }));
 vi.mock("../lib/pwa/versionReload", () => ({ versionReload: { serverIs: () => undefined, want: fake.wantReload, cameFor: () => null } }));
 vi.mock("../lib/update/updateApi", () => ({ fetchUpdateStatus: async () => ({ kind: "absent" }) }));
+vi.mock("../lib/switches/switchesApi", () => ({ fetchSwitchedOff: async () => [] }));
 vi.mock("../components/cup/table/CupTableScreen", () => ({
   CupTableScreen: (props: Props) => <div data-testid="screen" data-screen="cup-table" data-viewer={String(props.viewerId)} />
 }));

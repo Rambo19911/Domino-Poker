@@ -56,6 +56,8 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   // The update service tells what the server runs now: an answer from a cache would be wrong.
   if (url.pathname.startsWith("/update/")) return;
+  // Nor may an old answer say which parts of the game are switched off.
+  if (url.pathname === "/switches") return;
   // A page asks for this very file to learn whether the web server is back with the new build.
   if (url.pathname === "/sw.js") return;
 

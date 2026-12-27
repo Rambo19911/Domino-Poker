@@ -1,6 +1,7 @@
 import { social } from "@domino-poker/shared";
 
 import type { SharedConnection } from "../live/sharedConnection";
+import { Kept } from "./Kept";
 import { afterMessage, type SocialState } from "./socialState";
 
 /** A page hidden for so long lets the line go: its player has left it open and gone. */
@@ -12,30 +13,28 @@ const HIDDEN_MS = 10 * 60_000;
  * What is known stays while a lost line is coming back, for the server then tells everything anew. Once the line
  * is let go, or the server has ended it for good, nothing is known: old news would look like today's.
  */
-export class SocialLine {
-  private state: SocialState | null = null;
-  private readonly readers = new Set<() => void>();
+export class SocialLine extends Kept<SocialState | null> {
   private readonly hearers = new Set<(message: social.ServerMessage) => void>();
 
   constructor(private readonly connection: SharedConnection) {
+    super(null);
     connection.onSocialFrame((frame) => this.receive(frame));
     connection.onLink((link) => {
       if (link === "idle" || link === "stopped") this.become(null);
     });
   }
 
-  readonly get = (): SocialState | null => this.state;
-
-  /** `reader` is told when `get` gives something else, until the returned function is called. */
-  readonly subscribe = (reader: () => void): (() => void) => {
-    this.readers.add(reader);
-    return () => void this.readers.delete(reader);
-  };
-
   /** `hear` gets every message this page understands, until the returned function is called. */
   onNews(hear: (message: social.ServerMessage) => void): () => void {
     this.hearers.add(hear);
     return () => void this.hearers.delete(hear);
+  }
+
+  /** `hear` is told when the server has ended the line for good, until the returned function is called. The line does not say why. */
+  onEnd(hear: () => void): () => void {
+    return this.connection.onLink((link) => {
+      if (link === "stopped") hear();
+    });
   }
 
   /** Keeps the line for the account of `token` until the returned function is called. */
@@ -71,12 +70,7 @@ export class SocialLine {
   private receive(frame: unknown): void {
     const message = social.readServerMessage(frame);
     if (message === null) return;
-    this.become(afterMessage(this.state, message));
+    this.become(afterMessage(this.get(), message));
     this.hearers.forEach((hear) => hear(message));
-  }
-
-  private become(state: SocialState | null): void {
-    this.state = state;
-    this.readers.forEach((reader) => reader());
   }
 }

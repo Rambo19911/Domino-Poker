@@ -39,6 +39,7 @@ import { useLocale, type ShellLocale } from "../lib/shell/useLocale";
 import { useResetLink } from "../lib/shell/useResetLink";
 import { useSpReward, type SpReward } from "../lib/shell/useSpReward";
 import { SocialLineProvider } from "../lib/social/SocialLineProvider";
+import { SwitchesProvider } from "../lib/switches/SwitchesProvider";
 import { EarnedTitleContext, LoadoutContext, NOTHING_WORN } from "../lib/store/LoadoutContext";
 import { CoinsContext } from "../lib/store/CoinsContext";
 import { OwnedContext } from "../lib/store/OwnedContext";
@@ -105,7 +106,9 @@ export function AppShell() {
   return (
     <LiveConnectionProvider connection={connection} token={auth.token}>
       <SocialLineProvider token={auth.token}>
-        <AppScreens auth={auth} />
+        <SwitchesProvider>
+          <AppScreens auth={auth} />
+        </SwitchesProvider>
       </SocialLineProvider>
     </LiveConnectionProvider>
   );
