@@ -17,6 +17,7 @@ import { PlayerName } from "./PlayerName";
 import { PlayerWindows, usePlayerOpener } from "./profile/PlayerWindows";
 import { CloseIcon } from "./ui/CloseIcon";
 import { IconButton } from "./ui/IconButton";
+import { ReliefIcon } from "./ui/ReliefIcon";
 
 type LoadState =
   | { readonly status: "loading" }
@@ -232,11 +233,6 @@ function LeaderboardRow({
   );
 }
 
-/** Animēta trofeja — main-lobby pogai un dialoga galvenei (saglabā krāsas, bez invert). */
 export function TrophyIcon() {
-  return (
-    <span className="trophyAssetIcon" aria-hidden="true">
-      <img className="trophyAssetImg" src="/assets/icons/animated_trophy.gif" alt="" />
-    </span>
-  );
+  return <ReliefIcon name="trophy" />;
 }

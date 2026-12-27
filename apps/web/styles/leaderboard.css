@@ -9,13 +9,6 @@
   max-width: 92vw;
 }
 
-.leaderboardDialog h2 .trophyAssetIcon {
-  display: inline-block;
-  width: 28px;
-  height: 28px;
-  vertical-align: -7px;
-}
-
 /* "?" info poga galvenē. */
 .leaderboardInfoButton {
   margin-left: 8px;

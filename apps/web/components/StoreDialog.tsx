@@ -6,6 +6,7 @@ import { DEFAULT_AVATAR_ID, loadoutPlace, type StoreItem, type StoreItemKind } f
 
 import { BOUGHT_MS } from "./shop/ItemOffer";
 import { ShopWindow } from "./shop/ShopWindow";
+import { ReliefIcon } from "./ui/ReliefIcon";
 import type { AuthUser } from "../lib/auth/authApi";
 import { avatarUrl } from "../lib/auth/avatarUrl";
 import type { BuyOutcome } from "../lib/store/playerStore";
@@ -136,7 +137,6 @@ function buy(store: UsePlayerStore, { id, season }: StoreItem): Promise<BuyOutco
   return isWhole ? store.buySet(season) : store.buy(id);
 }
 
-/** Veikala ikona (CSS maska + `currentColor` → token-krāsojas ar tēmu, kā settings/login ikonas). */
 export function StoreIcon() {
-  return <span className="storeAssetIcon" aria-hidden="true" />;
+  return <ReliefIcon name="store" />;
 }

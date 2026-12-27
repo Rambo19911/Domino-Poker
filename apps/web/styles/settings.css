@@ -16,7 +16,6 @@
   position: absolute;
   top: var(--corner-inset);
   right: var(--corner-inset);
-  color: var(--text-primary);
 }
 
 .soundPanel {
@@ -87,10 +86,6 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-}
-
-.rulesDialog h2 .helpAssetIcon {
-  flex: 0 0 auto;
 }
 
 .rulesContent {
@@ -244,11 +239,6 @@
 
 .settingsTab[aria-pressed="true"]:hover {
   color: var(--primary);
-}
-
-.settingsTab .settingsAssetIcon {
-  width: 22px;
-  height: 22px;
 }
 
 .settingsTabDescription {

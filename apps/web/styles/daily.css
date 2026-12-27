@@ -24,39 +24,7 @@
   pointer-events: auto;
 }
 
-/* Inline SVG bez intrinsic izmēra — skaidri izmēro, lai sakristu ar māsu ikonām
-   (trophy/help = 32px), citādi tas pilda visu pogu (~50px, lielāks par pārējām).
-   Maiga "bounce" animācija (kā oriģinālais fa-bounce SVG) ar pauzēm; globālais
-   `prefers-reduced-motion` reset (animations.css) to atspējo. */
-.lobbyDailyButton svg {
-  width: 32px;
-  height: 32px;
-  animation: dailyBounce 2s ease-in-out infinite;
-  transform-origin: center;
-}
-
-@keyframes dailyBounce {
-  0%,
-  15% {
-    transform: translateY(0);
-  }
-  30% {
-    transform: translateY(-5px);
-  }
-  45% {
-    transform: translateY(0);
-  }
-  60% {
-    transform: translateY(-2px);
-  }
-  75%,
-  100% {
-    transform: translateY(0);
-  }
-}
-
 .lobbyDailyButton.dailyPulse {
-  color: var(--coin);
   border-radius: var(--radius-pill);
   animation: dailyPulse 1.6s ease-in-out infinite;
 }
@@ -103,13 +71,6 @@
 
 .dailyWindow h2 {
   margin: 0;
-}
-
-/* The calendar has no size of its own. */
-.dailyWindow h2 svg {
-  flex: none;
-  width: 28px;
-  height: 28px;
 }
 
 /* At the end of the row, with the tabs before it or without them. */

@@ -11,7 +11,7 @@ import { useNewsList, useVersionNote } from "../lib/update/useNewsList";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { TitledDialog } from "./TitledDialog";
 import { Button } from "./ui/Button";
-import { MovingIcon } from "./ui/MovingIcon";
+import { ReliefIcon } from "./ui/ReliefIcon";
 
 /** What each version brought, newest first, in the player's language: a row for each, which opens to its notes. */
 export function WhatsNewDialog({
@@ -202,7 +202,6 @@ function NoteText({ text }: { readonly text: string }) {
   return boldParts(text).map((part, index) => (part.bold ? <strong key={index}>{part.text}</strong> : part.text));
 }
 
-/** Another icon is another pair of files. */
 export function WhatsNewIcon() {
-  return <MovingIcon name="whatsNewIcon" still="/assets/icons/whats-new.svg" moving="/assets/icons/whats-new_animated.svg" />;
+  return <ReliefIcon name="news" />;
 }

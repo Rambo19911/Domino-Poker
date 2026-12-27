@@ -13,6 +13,7 @@ import { ResultActions, type ResultReview } from "./review/ResultActions";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { PlayerName } from "./PlayerName";
 import { WinnerGif } from "./WinnerGif";
+import { ReliefIcon } from "./ui/ReliefIcon";
 import { numberFor } from "../lib/text/numberFor";
 
 export function BidDialog({
@@ -121,7 +122,7 @@ export function RoundSummaryDialog({
       ariaLabelledBy="round-summary-title"
       className="alertDialog summaryDialog"
     >
-      <h2 id="round-summary-title"><TrophyIcon /> {labels.roundSummary}</h2>
+      <h2 id="round-summary-title"><ReliefIcon name="trophy" /> {labels.roundSummary}</h2>
       <strong className="summaryRound">{labels.roundLabel} {gameState.currentRound}/{gameState.totalRounds}</strong>
       <table>
         <thead>
@@ -216,7 +217,7 @@ export function GameEndDialog({
       className="alertDialog summaryDialog"
       onEscape={handleClose}
     >
-      <h2 id="game-end-title"><TrophyIcon /> {labels.gameOver}</h2>
+      <h2 id="game-end-title"><ReliefIcon name="trophy" /> {labels.gameOver}</h2>
       <div className="winnerBanner">{labels.winner}: {winner?.name ?? ""}</div>
       {typeof spAward === "number" && spAward > 0 ? (
         <div className="gameEndReward" aria-label={`${labels.coinsEarned}: ${spAward}`}>
@@ -298,23 +299,5 @@ export function ExitDialog({
 }
 
 export function ExitIcon() {
-  return (
-    <svg className="iconSvg" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M10 4H5v16h5" />
-      <path d="M14 8l4 4-4 4" />
-      <path d="M8 12h10" />
-    </svg>
-  );
-}
-
-function TrophyIcon() {
-  return (
-    <svg className="iconSvg" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" />
-      <path d="M8 6H4v2a4 4 0 0 0 4 4" />
-      <path d="M16 6h4v2a4 4 0 0 1-4 4" />
-      <path d="M12 13v5" />
-      <path d="M8 20h8" />
-    </svg>
-  );
+  return <ReliefIcon name="exit" />;
 }

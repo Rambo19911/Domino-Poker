@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 
 import { TitledDialog } from "./TitledDialog";
-import { MovingIcon } from "./ui/MovingIcon";
+import { ReliefIcon } from "./ui/ReliefIcon";
 import type { AppStrings } from "../lib/i18n";
 import { getSpRulesSections } from "../lib/rulesContent";
 import { lightningTexts } from "../lib/store/texts";
@@ -80,5 +80,5 @@ export function LightningRule({ labels }: { readonly labels: AppStrings }) {
 }
 
 export function HelpIcon() {
-  return <MovingIcon name="helpAssetIcon" still="/assets/icons/circle-question_solid.svg" moving="/assets/icons/circle-question_solid_flip.svg" />;
+  return <ReliefIcon name="help" />;
 }

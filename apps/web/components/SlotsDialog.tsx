@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useContext, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { Dialog } from "./Dialog";
 import { PresenceContext } from "./usePresence";
@@ -8,8 +8,8 @@ import SlotsGameLoader from "./slots/SlotsGameLoader";
 import type { SoundSettings } from "./slots/audio/SoundPlayer";
 import { CloseIcon } from "./ui/CloseIcon";
 import { IconButton } from "./ui/IconButton";
+import { ReliefIcon } from "./ui/ReliefIcon";
 import type { AppStrings } from "../lib/i18n";
-import { still } from "../lib/still";
 import type { AudioSettings } from "../lib/useAudioSettings";
 
 /**
@@ -206,19 +206,6 @@ function LiveSlotsGame({
   );
 }
 
-/** Three reels and their three sevens, from the back to the front. */
-const ICON_PIECES = 6;
-
-/**
- * The slots' icon in the lobby. Its pieces lie side by side in one still file, and `slots.css` lays them over
- * one another and moves each: a picture that moves inside its own file has the page work in every frame.
- */
 export function SlotsIcon() {
-  return (
-    <span className="slotsAssetIcon" data-motion={still() ? "off" : "on"} aria-hidden="true">
-      {Array.from({ length: ICON_PIECES }, (_, nth) => (
-        <i key={nth} className="slotsAssetPiece" style={{ "--nth": nth } as CSSProperties} />
-      ))}
-    </span>
-  );
+  return <ReliefIcon name="slots" />;
 }

@@ -7,50 +7,6 @@
   pointer-events: auto;
 }
 
-/* The picture and its moving twin, as the rules' icon has them. The files carry their own
-   colours, so another icon is only another pair of files. */
-.whatsNewIcon {
-  position: relative;
-  display: block;
-  flex: 0 0 auto;
-  width: 32px;
-  height: 32px;
-}
-
-.whatsNewIconFrame {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  transition:
-    opacity 160ms ease,
-    transform 160ms ease;
-}
-
-.whatsNewIconFrame.animated,
-.lobbyNewsButton:is(:hover, :focus-visible) .whatsNewIconFrame.static {
-  opacity: 0;
-}
-
-/* Why it is hidden too, and fades alone: as the moving twin of the rules' icon (styles/lobby.css). */
-.whatsNewIconFrame.animated {
-  visibility: hidden;
-  transition:
-    opacity 160ms ease,
-    transform 160ms ease,
-    visibility 160ms;
-}
-
-.lobbyNewsButton:is(:hover, :focus-visible) .whatsNewIconFrame.animated {
-  visibility: inherit;
-  opacity: 1;
-}
-
-.lobbyNewsButton:is(:hover, :focus-visible) .whatsNewIconFrame {
-  transform: scale(1.08);
-}
-
 /* Something is unread. The button's name says it too. */
 .lobbyNewsButton[data-unread]::after {
   position: absolute;

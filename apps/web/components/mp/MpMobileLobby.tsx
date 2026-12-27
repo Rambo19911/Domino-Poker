@@ -7,13 +7,13 @@ import type { ChatMessage, RoomSummary } from "@domino-poker/shared";
 import { frameTop } from "../../lib/appFrame";
 import type { AppStrings } from "../../lib/i18n";
 import type { ConnectionStatus } from "../../lib/mp/clientView";
-import { VolumeIcon, VolumeOffIcon } from "../AudioControls";
 import { ExitIcon } from "../GameDialogs";
 import { HelpIcon } from "../RulesDialog";
 import { PersonName } from "../profile/PersonName";
 import { ChatIcon } from "../ui/ChatIcon";
 import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
+import { ReliefIcon } from "../ui/ReliefIcon";
 import {
   type ChatTranslationState,
   MpChatTranslationButton,
@@ -127,7 +127,7 @@ export function MpMobileLobby({
             title={isMuted ? t.mutedSoundSettings : t.soundSettings}
             onClick={onToggleMute}
           >
-            {isMuted ? <VolumeOffIcon /> : <VolumeIcon />}
+            <ReliefIcon name={isMuted ? "sound_off" : "sound"} />
           </IconButton>
           <IconButton
             className="mpHeaderIconButton mpExitButton"

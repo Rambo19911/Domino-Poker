@@ -58,23 +58,6 @@
   pointer-events: auto;
 }
 
-.mpHeaderIconButton .helpAssetIcon {
-  width: 32px;
-  height: 32px;
-}
-
-.mpHelpButton {
-  color: var(--primary);
-}
-
-.mpSoundButton {
-  color: var(--text-secondary);
-}
-
-.mpExitButton {
-  color: var(--text-primary);
-}
-
 .mpRulesDialog {
   min-height: 180px;
 }

@@ -13,7 +13,6 @@ import { avatarUrl } from "../../lib/auth/avatarUrl";
 import type { AppStrings } from "../../lib/i18n";
 import type { ConnectionStatus } from "../../lib/mp/clientView";
 import { seatLoadout } from "../../lib/mp/gameTableView";
-import { VolumeIcon, VolumeOffIcon } from "../AudioControls";
 import { Decor } from "../decor/Decor";
 import { RoomFeeChip } from "./RoomFeeChip";
 import { PlayerAvatar } from "../PlayerAvatar";
@@ -25,6 +24,7 @@ import { ExitIcon } from "../GameDialogs";
 import { HelpIcon } from "../RulesDialog";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
+import { ReliefIcon } from "../ui/ReliefIcon";
 import { MpChatFeed } from "./MpChatFeed";
 import { ConnectionBanner } from "./ConnectionBanner";
 import { MpEmojiPicker } from "./MpEmojiPicker";
@@ -137,7 +137,7 @@ export function MpDesktopLobby({
             title={isMuted ? t.mutedSoundSettings : t.soundSettings}
             onClick={onToggleMute}
           >
-            {isMuted ? <VolumeOffIcon /> : <VolumeIcon />}
+            <ReliefIcon name={isMuted ? "sound_off" : "sound"} />
           </IconButton>
           <IconButton
             className="mpHeaderIconButton mpExitButton"

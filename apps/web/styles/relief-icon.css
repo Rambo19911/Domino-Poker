@@ -1,0 +1,73 @@
+/* A sign on a button (components/ui/ReliefIcon.tsx): one colourless relief in two colours of the look. One sheet holds
+   all signs, each `--nth` in a row of `--signs`: the upper row is light and shadow, the lower one says where the second
+   colour goes. The light lies over the colour (`hard-light`: middle grey changes nothing), and the same sheet cuts the
+   shape out. */
+.reliefIcon {
+  --size: 32px;
+  --body: color-mix(in srgb, var(--text-primary) 84%, rgb(var(--shadow-rgb)));
+  --second: var(--primary);
+  --sheet: url("/assets/icons/icons.webp");
+  --x: calc(var(--nth) * 100% / (var(--signs) - 1));
+  --cut: calc(var(--signs) * 100%) 200%;
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  filter: drop-shadow(0 1.5px 1.5px rgb(var(--shadow-rgb) / 0.55));
+}
+
+.reliefIcon::before,
+.reliefIcon::after {
+  position: absolute;
+  inset: 0;
+  background: var(--sheet) var(--x) 0 / var(--cut) var(--body);
+  background-blend-mode: hard-light;
+  mask: var(--sheet) var(--x) 0 / var(--cut);
+  content: "";
+}
+
+.reliefIcon::after {
+  background-color: var(--second);
+  mask-position: var(--x) 100%;
+}
+
+.reliefIcon[data-icon="sound_off"] {
+  --second: var(--error);
+}
+
+/* It lifts itself under the pointer, the finger and the keyboard's focus, and never by itself. */
+@media (prefers-reduced-motion: no-preference) {
+  .reliefIcon {
+    transition: transform var(--motion-base) cubic-bezier(0.2, 1.6, 0.4, 1);
+  }
+
+  button:enabled:is(:hover, :focus-visible) > .reliefIcon {
+    transform: translateY(-2px) scale(1.12) rotate(-3deg);
+  }
+
+  button:enabled:active > .reliefIcon {
+    transform: scale(0.94);
+  }
+}
+
+/* Smaller beside a title, and at a table. */
+:is(.leaderboardDialog, .dailyWindow) h2 > .reliefIcon {
+  --size: 28px;
+}
+
+:is(.exitDialog, .summaryDialog) h2 > .reliefIcon,
+.exitButton > .reliefIcon {
+  --size: 24px;
+}
+
+/* No less than a relief needs, in the room of 22 px the tab has for it. */
+.settingsTab > .reliefIcon {
+  --size: 24px;
+  margin: -1px;
+}
+
+/* A phone's table is drawn in a size of its own, and its buttons with it. */
+.mpmLeaveButton > .reliefIcon {
+  --size: 56%;
+}

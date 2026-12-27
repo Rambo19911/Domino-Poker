@@ -43,6 +43,7 @@ import { Atmosphere } from "./season/Atmosphere";
 import { Presence } from "./usePresence";
 import { CloseIcon } from "./ui/CloseIcon";
 import { IconButton } from "./ui/IconButton";
+import { ReliefIcon } from "./ui/ReliefIcon";
 
 import { SP_REWARDS, type PublicKey } from "@domino-poker/shared";
 import type { BotDifficulty } from "../lib/bot/difficulty";
@@ -1050,11 +1051,11 @@ function DifficultySelector({
 }
 
 function SettingsIcon() {
-  return <span className="settingsAssetIcon" aria-hidden="true" />;
+  return <ReliefIcon name="settings" />;
 }
 
 function LoginIcon() {
-  return <span className="loginAssetIcon" aria-hidden="true" />;
+  return <ReliefIcon name="login" />;
 }
 
 function BotIcon() {

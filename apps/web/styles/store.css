@@ -1,10 +1,8 @@
-/* Veikals (Store). Ikona ir CSS maska (background: currentColor) → krāsojas ar pogas tokenu, tāpat kā
-   settings/login ikonas lobby.css. */
+/* Veikals (Store). */
 
 /* `.lobbyTopBar` ir `pointer-events: none`; katrai pogai tas jāatjauno atsevišķi. */
 .lobbyStoreButton {
   position: relative;
-  color: var(--primary);
   pointer-events: auto;
 }
 
@@ -19,16 +17,6 @@
   border-radius: 50%;
   background: var(--error);
   content: "";
-}
-
-/* Maskēta SVG ikona — tāds pats 24px izmērs kā settings/login māsu ikonām. */
-.storeAssetIcon {
-  display: block;
-  width: 24px;
-  height: 24px;
-  background: currentColor;
-  mask: url("/assets/icons/store.svg") center / contain no-repeat;
-  -webkit-mask: url("/assets/icons/store.svg") center / contain no-repeat;
 }
 
 /* --- The store's window. A shop window on a computer, the whole screen on a phone. The
