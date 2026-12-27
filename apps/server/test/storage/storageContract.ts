@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { FRIENDS_CONFIG, parsePublicKey, type ChatMessage } from "@domino-poker/shared";
+import { FRIENDS_CONFIG, INVITE_COINS, parsePublicKey, WALLET_LIMIT, type ChatMessage } from "@domino-poker/shared";
 import { z } from "zod";
 
 import type { AdminStore } from "../../src/admin/AdminStore.js";
@@ -18,6 +18,7 @@ import type { PatronStore } from "../../src/storage/PatronStore.js";
 import type { ProfileStore } from "../../src/storage/ProfileStore.js";
 import type { GameResultRecord, PlayerStatsStore } from "../../src/storage/PlayerStatsStore.js";
 import { isPyramidStore, type PyramidDayRecord, type PyramidSettlement, type PyramidStore } from "../../src/storage/PyramidStore.js";
+import { ReferralStore } from "../../src/storage/ReferralStore.js";
 import type { ReleaseNotesStore } from "../../src/storage/ReleaseNotesStore.js";
 import type { ReviewStore } from "../../src/storage/ReviewStore.js";
 import { holdWallets, moveCoins, rowsOf, type Script, type ScriptRunner } from "../../src/storage/script.js";
@@ -2945,6 +2946,330 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           expect(ended.filter(({ status }) => status === "rejected")).toEqual([]);
           expect([await rows(), await query("SELECT user_id FROM user_blocks")]).toEqual([[], []]);
           expect([await lists("ann"), await lists("cat")]).toEqual([{}, {}]);
+        }
+      });
+    });
+
+    describe("who invited whom, and what is paid for it", () => {
+      const DAY = 86_400_000;
+      const NOW = 1_800_000_000_000;
+      const { paidFriends, paidDays, maxFriends } = FRIENDS_CONFIG;
+      const { joined, played, inviter } = INVITE_COINS;
+      let referrals: ReferralStore;
+      let friends: FriendStore;
+      /** The code of ann, who has been here for long. */
+      let code: string;
+
+      beforeEach(async () => {
+        referrals = new ReferralStore(storage);
+        friends = new FriendStore(storage);
+        await join("ann", NOW - 90 * DAY);
+        code = await referrals.codeOf("ann", NOW - 80 * DAY);
+      });
+
+      const join = (id: string, createdAt = NOW) => storage.createUser(makeUser({ id, username: id, usernameNorm: id, createdAt }));
+      /** New accounts that came by ann's link and have played enough at `at`. */
+      const invite = async (ids: readonly string[], at = NOW) => {
+        for (const id of ids) {
+          await join(id, at);
+          expect(await referrals.claim(id, code, at)).toMatchObject({ answer: "claimed" });
+          await referrals.played(id, at);
+        }
+      };
+      const named = (name: string, count: number) => Array.from({ length: count }, (_, n) => `${name}-${n}`);
+      /** Every bonus in the ledger, as "whose: ref coins". */
+      const ledger = async () => {
+        const rows = (await query("SELECT user_id, ref, delta FROM coin_ledger WHERE reason = 'invite_bonus'")) as readonly { user_id: string; ref: string; delta: number }[];
+        return rows.map((row) => `${row.user_id}: ${row.ref} ${row.delta}`).sort();
+      };
+      const rows = () => query("SELECT invited_id, inviter_id FROM referrals ORDER BY created_at, invited_id");
+      const ban = (userId: string) =>
+        storage.createBan({ id: `ban-${userId}`, userId, ip: undefined, reason: "x", kind: "permanent", durationLabel: "Permanent", expiresAt: undefined, createdAt: 1, revokedAt: undefined, createdBy: "admin" });
+
+      it("pays the friend for coming and again for playing, the inviter once, and a repeat nothing", async () => {
+        await join("bob");
+        expect(await referrals.claim("bob", code, NOW)).toEqual({ answer: "claimed", inviterId: "ann", friends: true });
+        expect(await ledger()).toEqual([`bob: bob:joined ${joined}`]);
+        expect([await storage.getBalance("bob"), await storage.getBalance("ann")]).toEqual([5_000, 0]);
+        expect([await friends.friendsOf("ann"), await friends.friendsOf("bob")]).toEqual([["bob"], ["ann"]]);
+        expect(await referrals.waitingInviters(NOW)).toEqual([]);
+
+        expect(await referrals.played("bob", NOW + DAY)).toEqual([{ userId: "bob", coins: 10_000 }, { userId: "ann", coins: 25_000 }]);
+        const paid = [`ann: bob:played ${inviter}`, `bob: bob:joined ${joined}`, `bob: bob:played ${played}`];
+        expect(await ledger()).toEqual(paid);
+
+        expect(await referrals.played("bob", NOW + 2 * DAY)).toEqual([]);
+        expect(await referrals.claim("bob", code, NOW + 1)).toEqual({ answer: "already" });
+        expect(await ledger()).toEqual(paid);
+        expect([await storage.getBalance("bob"), await storage.getBalance("ann")]).toEqual([15_000, 25_000]);
+      });
+
+      it("takes a claim only from an account younger than a day that was not there before the link", async () => {
+        const madeAt = NOW - 80 * DAY;
+        const claimAfter = async (id: string, createdAt: number, age: number) => {
+          await join(id, createdAt);
+          return (await referrals.claim(id, code, createdAt + age)).answer;
+        };
+        expect(await claimAfter("old", NOW, DAY)).toBe("too_late");
+        expect(await claimAfter("before", madeAt - 1, 2)).toBe("too_late");
+        expect([await rows(), await ledger(), await friends.friendsOf("ann")]).toEqual([[], [], []]);
+        expect(await claimAfter("just", NOW, DAY - 1)).toBe("claimed");
+        expect(await claimAfter("with", madeAt, 0)).toBe("claimed");
+      });
+
+      it("nobody invites themself, two new accounts not each other, and a code of nobody nobody", async () => {
+        await join("bob");
+        const own = await referrals.codeOf("bob", NOW);
+        expect(await referrals.claim("bob", own, NOW)).toEqual({ answer: "yourself" });
+        expect(await referrals.claim("bob", "NOBODY", NOW)).toEqual({ answer: "gone" });
+        expect(await referrals.claim("nobody", code, NOW)).toEqual({ answer: "gone" });
+
+        await join("cat", NOW + 1);
+        expect(await referrals.claim("cat", own, NOW + 2)).toMatchObject({ answer: "claimed" });
+        expect(await referrals.claim("bob", await referrals.codeOf("cat", NOW + 2), NOW + 3)).toEqual({ answer: "too_late" });
+        expect(await ledger()).toEqual([`cat: cat:joined ${joined}`]);
+      });
+
+      it("one inviter for an account and one bonus, however many claims come at once", async () => {
+        await join("cat", NOW - DAY);
+        const other = await referrals.codeOf("cat", NOW - DAY);
+        for (let round = 0; round < 5; round += 1) {
+          const id = `new-${round}`;
+          await join(id);
+          const answers = (await Promise.all([code, other, code, other].map((link) => referrals.claim(id, link, NOW)))).map(({ answer }) => answer);
+          expect(answers.sort()).toEqual(["already", "already", "already", "claimed"]);
+          expect(await storage.getBalance(id)).toBe(joined);
+          expect(await friends.friendsOf(id)).toHaveLength(1);
+        }
+        expect(await rows()).toHaveLength(5);
+      });
+
+      it("played enough, said several times at once, is paid once", async () => {
+        for (let round = 0; round < 5; round += 1) {
+          const id = `new-${round}`;
+          await join(id);
+          await referrals.claim(id, code, NOW);
+          const paid = await Promise.all([1, 2, 3].map(() => referrals.played(id, NOW)));
+          expect(paid.map((bonuses) => bonuses.length).sort()).toEqual([0, 0, 2]);
+          expect([await storage.getBalance(id), await storage.getBalance("ann")]).toEqual([joined + played, inviter * (round + 1)]);
+        }
+      });
+
+      it("the coins do not hang on the friendship: with a full list or a block there is none, and neither is told why", async () => {
+        const people = named("known", maxFriends);
+        await Promise.all(people.map((id) => join(id)));
+        const fill = (id: string) =>
+          query(`INSERT INTO friendships (user_a, user_b, asked_by, state, created_at, accepted_at) VALUES ${people.map((other) => `('${id}', '${other}', '${id}', 'friends', 1, 1)`).join(", ")}`);
+        const lists = async (id: string) => {
+          const { friends: all, asked, asking } = await friends.list(id);
+          return [all.length, asked.length, asking.length];
+        };
+        const hindered: Readonly<Record<string, (id: string) => Promise<unknown>>> = {
+          "the inviter has blocked them": (id) => friends.block("ann", id, NOW),
+          "they have blocked the inviter": (id) => friends.block(id, "ann", NOW),
+          "their own list is full": fill,
+          "the inviter's list is full": () => fill("ann")
+        };
+        for (const [n, [why, hinder]] of Object.entries(hindered).entries()) {
+          const id = `new-${n}`;
+          await join(id);
+          await hinder(id);
+          const before = [await lists(id), await lists("ann")];
+          expect(await referrals.claim(id, code, NOW), why).toEqual({ answer: "claimed", inviterId: "ann", friends: false });
+          expect([await lists(id), await lists("ann")], why).toEqual(before);
+          expect(await referrals.played(id, NOW), why).toEqual([{ userId: id, coins: played }, { userId: "ann", coins: inviter }]);
+        }
+      });
+
+      it("an ask that waited between them is answered by the link, whoever asked", async () => {
+        for (const id of ["bob", "cat"]) await join(id);
+        await friends.ask("ann", "bob", NOW);
+        await friends.ask("cat", "ann", NOW);
+        for (const id of ["bob", "cat"]) expect(await referrals.claim(id, code, NOW)).toMatchObject({ friends: true });
+        await join("dan");
+        await friends.ask("dan", "ann", NOW);
+        await friends.ask("ann", "dan", NOW);
+        expect(await referrals.claim("dan", code, NOW)).toMatchObject({ friends: true });
+        expect((await friends.friendsOf("ann")).length).toBe(3);
+      });
+
+      it("a ban changes nothing: the coins lie in a purse nobody can open meanwhile", async () => {
+        await ban("ann");
+        await invite(["bob"]);
+        expect(await ledger()).toEqual([`ann: bob:played ${inviter}`, `bob: bob:joined ${joined}`, `bob: bob:played ${played}`]);
+      });
+
+      it("a friend gets their own bonus also when the inviter's account is deleted meanwhile", async () => {
+        await join("bob");
+        await referrals.claim("bob", code, NOW);
+        await storage.hardDeleteUser("ann");
+        expect(await referrals.played("bob", NOW)).toEqual([{ userId: "bob", coins: played }]);
+        expect([await referrals.waitingInviters(NOW), await referrals.payInviter("ann", NOW)]).toEqual([[], []]);
+        expect(await referrals.ofAccount("bob")).toMatchObject({ inviter: { person: null, coins: joined + played }, invited: [] });
+        // The link is gone with its owner.
+        await join("cat");
+        expect(await referrals.claim("cat", code, NOW)).toEqual({ answer: "gone" });
+      });
+
+      it("an account deleted before it has played brings nothing, one deleted later still counts and keeps its place", async () => {
+        await invite(named("new", paidFriends));
+        await join("bob");
+        await referrals.claim("bob", code, NOW);
+        for (const id of ["bob", "new-0", "new-1"]) expect(await storage.hardDeleteUser(id)).toBe("deleted");
+        expect(await referrals.played("bob", NOW)).toEqual([]);
+        expect(await referrals.friendsPlayed("ann")).toBe(paidFriends);
+
+        // The same person with a new account is a new friend: the start for it, and no place for the inviter.
+        await join("bob-again");
+        expect(await referrals.claim("bob-again", code, NOW)).toMatchObject({ answer: "claimed" });
+        expect(await referrals.played("bob-again", NOW)).toEqual([{ userId: "bob-again", coins: played }]);
+        expect(await storage.getBalance("ann")).toBe(paidFriends * inviter);
+      });
+
+      it(`pays an inviter for ${paidFriends} friends in ${paidDays} days: the next ones count, get their own, and wait for a free place in their order`, async () => {
+        await invite(["first"], NOW);
+        await invite(named("new", paidFriends - 1), NOW + DAY);
+        await invite(["late", "later"], NOW + 2 * DAY);
+        await invite(["latest"], NOW + 3 * DAY);
+        const full = paidFriends * inviter;
+        expect(await storage.getBalance("ann")).toBe(full);
+        for (const id of ["late", "later", "latest"]) expect(await storage.getBalance(id)).toBe(joined + played);
+        expect(await referrals.friendsPlayed("ann")).toBe(paidFriends + 3);
+
+        const free = NOW + paidDays * DAY;
+        expect([await referrals.waitingInviters(free - 1), await referrals.payInviter("ann", free - 1)]).toEqual([[], []]);
+        expect(await referrals.waitingInviters(free)).toEqual(["ann"]);
+        // Who has just played does not go before those who wait.
+        await invite(["just-now"], free);
+        expect((await ledger()).filter((line) => /^ann: (late|later|latest|just-now):/u.test(line))).toEqual([`ann: late:played ${inviter}`]);
+        expect(await referrals.waitingInviters(free)).toEqual([]);
+
+        // The places of the second day are free: all who wait are paid, once.
+        expect(await referrals.waitingInviters(free + DAY)).toEqual(["ann"]);
+        const paid = await Promise.all([1, 2, 3].map(() => referrals.payInviter("ann", free + DAY)));
+        expect(paid.map((bonuses) => bonuses.length).sort()).toEqual([0, 0, 3]);
+        expect(await storage.getBalance("ann")).toBe(full + 4 * inviter);
+        expect([await referrals.waitingInviters(free + 90 * DAY), await referrals.payInviter("ann", free + 90 * DAY)]).toEqual([[], []]);
+      });
+
+      it("of several at once for the last free place one is paid", async () => {
+        await invite(named("new", paidFriends - 1));
+        const last = named("last", 4);
+        for (const id of last) {
+          await join(id);
+          await referrals.claim(id, code, NOW);
+        }
+        const paid = (await Promise.all(last.map((id) => referrals.played(id, NOW)))).flat();
+        expect(paid.filter(({ userId }) => userId === "ann")).toEqual([{ userId: "ann", coins: inviter }]);
+        expect(paid).toHaveLength(last.length + 1);
+        expect(await storage.getBalance("ann")).toBe(paidFriends * inviter);
+      });
+
+      it("who has waited longest is named first, and the places of one inviter are not those of another", async () => {
+        await invite(named("new", paidFriends + 1));
+        for (const [n, id] of ["cat", "dan"].entries()) {
+          await join(id, NOW - DAY);
+          const own = await referrals.codeOf(id, NOW - DAY);
+          await join(`${id}-friend`);
+          await referrals.claim(`${id}-friend`, own, NOW);
+          await query(`UPDATE referrals SET played_at = ${NOW + 5 - n} WHERE inviter_id = '${id}'`);
+        }
+        expect(await referrals.waitingInviters(NOW + 9)).toEqual(["dan", "cat"]);
+        expect(await referrals.payInviter("dan", NOW + 9)).toEqual([{ userId: "dan", coins: inviter }]);
+        expect(await referrals.waitingInviters(NOW + 9)).toEqual(["cat"]);
+      });
+
+      it("a purse that is full waits for its coins and holds nobody else's up", async () => {
+        await join("bob");
+        await referrals.claim("bob", code, NOW);
+        const move = (id: string, delta: number) => storage.applyLedger({ id, userId: "ann", delta, reason: "admin_adjust", ref: id, now: 1 });
+        // A prize can carry a purse past the limit.
+        await move("much", WALLET_LIMIT + 1);
+        expect(await referrals.played("bob", NOW)).toEqual([{ userId: "bob", coins: played }]);
+        await move("spent", -inviter);
+        expect(await referrals.payInviter("ann", NOW)).toEqual([]);
+        await move("a coin more", -1);
+        expect(await referrals.payInviter("ann", NOW)).toEqual([{ userId: "ann", coins: inviter }]);
+        expect(await storage.getBalance("ann")).toBe(WALLET_LIMIT);
+      });
+
+      it("an account has one code, made when it is first asked for, and a taken one is not given twice", async () => {
+        expect(code).toMatch(/^[A-HJ-NP-Z2-9]{6}$/u);
+        expect(await referrals.codeOf("ann", NOW)).toBe(code);
+        await join("bob");
+        const codes = await Promise.all([1, 2, 3].map(() => referrals.codeOf("bob", NOW)));
+        expect(new Set(codes).size).toBe(1);
+
+        await join("cat");
+        const drawn = [code, codes[0]!, "FREE22"];
+        expect(await new ReferralStore(storage, () => drawn.shift()!).codeOf("cat", NOW)).toBe("FREE22");
+        const { publicKey } = (await storage.getUserById("cat"))!;
+        expect(await referrals.ownerOf("FREE22")).toEqual({ userId: "cat", publicKey, name: "cat", avatar: "default" });
+        expect(await referrals.ownerOf("NOBODY")).toBeUndefined();
+      });
+
+      it("tells of an account who invited it, whom it invited, and what it was paid for each", async () => {
+        await join("bob");
+        await referrals.claim("bob", code, NOW);
+        const own = await referrals.codeOf("bob", NOW);
+        for (const id of ["cat", "dan"]) {
+          await join(id, NOW + 1);
+          await referrals.claim(id, own, id === "cat" ? NOW + 2 : NOW + 1);
+        }
+        await referrals.played("dan", NOW + 7);
+        await referrals.played("bob", NOW + 8);
+        const { inviter: by, invited } = await referrals.ofAccount("bob");
+        expect(by).toMatchObject({ person: { userId: "ann", name: "ann" }, createdAt: NOW, playedAt: NOW + 8, paidAt: NOW + 8, coins: joined + played });
+        expect(invited.map(({ person }) => person?.name)).toEqual(["dan", "cat"]);
+        expect(invited).toMatchObject([
+          { createdAt: NOW + 1, playedAt: NOW + 7, paidAt: NOW + 7, coins: inviter },
+          { createdAt: NOW + 2, playedAt: null, paidAt: null, coins: 0 }
+        ]);
+        expect([await referrals.friendsPlayed("bob"), await referrals.friendsPlayed("cat")]).toEqual([1, 0]);
+        await storage.hardDeleteUser("dan");
+        expect((await referrals.ofAccount("bob")).invited).toMatchObject([{ person: null, coins: inviter }, { person: { name: "cat" } }]);
+        expect(await referrals.ofAccount("nobody")).toEqual({ inviter: null, invited: [] });
+      });
+
+      it("the tables themselves take no row that means nothing, and a parcel goes with its owner", async () => {
+        const referral = (values: string) => query(`INSERT INTO referrals (invited_id, inviter_id, created_at, played_at, paid_at) VALUES (${values})`);
+        await expect(referral("'ann', 'ann', 1, NULL, NULL")).rejects.toThrow();
+        await expect(referral("'bob', 'ann', 1, NULL, 1")).rejects.toThrow();
+        await expect(referral("'bob', 'nobody', 1, NULL, NULL")).rejects.toThrow();
+        const parcel = (userId: string, kind: string, coins: number) =>
+          query(`INSERT INTO parcels (user_id, ref, kind, coins, params, created_at) VALUES ('${userId}', 'r', '${kind}', ${coins}, '{}', 1)`);
+        await expect(parcel("ann", "box", 1)).rejects.toThrow();
+        await expect(parcel("ann", "small", -1)).rejects.toThrow();
+        await expect(parcel("nobody", "small", 1)).rejects.toThrow();
+        await parcel("ann", "small", 1);
+        await expect(parcel("ann", "club", 1)).rejects.toThrow();
+        await storage.hardDeleteUser("ann");
+        expect([await rows(), await query("SELECT ref FROM parcels"), await query("SELECT code FROM invite_codes")]).toEqual([[], [], []]);
+      });
+
+      it("a fault of the database is not taken for a deleted account", async () => {
+        await join("bob");
+        await query("DROP TABLE friendships");
+        await expect(referrals.claim("bob", code, NOW)).rejects.toThrow("friendships");
+        expect([await ledger(), await rows()]).toEqual([[], []]);
+      });
+
+      it("everything at once with the deletion of either account is answered, and pays nobody who is not there", async () => {
+        for (let round = 0; round < 10; round += 1) {
+          const [host, guest, next] = [`host-${round}`, `guest-${round}`, `next-${round}`];
+          await join(host, NOW - DAY);
+          const own = await referrals.codeOf(host, NOW - DAY);
+          for (const id of [guest, next]) await join(id);
+          await referrals.claim(guest, own, NOW);
+          const deeds = [referrals.played(guest, NOW), referrals.claim(next, own, NOW), referrals.payInviter(host, NOW), referrals.played(guest, NOW)];
+          const deleted = round % 2 === 0 ? host : guest;
+          const [gone, ...ended] = await Promise.allSettled([storage.hardDeleteUser(deleted), ...deeds]);
+
+          expect(gone).toEqual({ status: "fulfilled", value: "deleted" });
+          expect(ended.filter(({ status }) => status === "rejected")).toEqual([]);
+          expect((await ledger()).filter((line) => line.startsWith(deleted))).toEqual([]);
+          // The friend has the whole of their own, whatever became of the inviter.
+          if (deleted === host) expect(await storage.getBalance(guest)).toBe(joined + played);
         }
       });
     });

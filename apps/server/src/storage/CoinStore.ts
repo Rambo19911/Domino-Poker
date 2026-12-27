@@ -61,7 +61,10 @@ export type LedgerReason =
   // The Domino Tree has no table: these rows are all that is kept of it. A step's price has
   // `ref` = `tree:step:<1-5>`; the fruit of a played day `tree:<yyyymmdd>`, the day of the game.
   | "tree_step"
-  | "tree_fruit";
+  | "tree_fruit"
+  // For who came by another player's link, and for that player. `ref` = `<invited>:joined` or
+  // `<invited>:played`, the invited account's id: the friend and the inviter each have their own row of the second.
+  | "invite_bonus";
 
 /**
  * Iemesli, ko drīkst rakstīt caur `applyLedger` (VIENA kustība). Slotu iemesli ir
@@ -75,8 +78,9 @@ export type LedgerReason =
  * paid for, so only `CoinStore.spend` and `BossTicketStore.buyBossTicket` write it, with its row of `store_spends`.
  * So is `pyramid_reward`: only `PyramidStore.settlePyramidRun` writes it, with the result it is paid for.
  * And `wheel_prize`: only `WheelStore.settleWheelSpin` writes it, with the spin.
+ * And `invite_bonus`: only `ReferralStore` writes it, with the row that says who invited whom.
  */
-export type LedgerWriteReason = Exclude<LedgerReason, "slot_bet" | "slot_payout" | "store_spend" | "pyramid_reward" | "wheel_prize">;
+export type LedgerWriteReason = Exclude<LedgerReason, "slot_bet" | "slot_payout" | "store_spend" | "pyramid_reward" | "wheel_prize" | "invite_bonus">;
 
 /** Viena (idempotenta) naudas kustība, ko piemēro `applyLedger`. */
 export interface LedgerEntryInput {

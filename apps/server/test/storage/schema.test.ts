@@ -41,7 +41,8 @@ const EXPECTED_IDS = [
   "0036_avatar_sizes",
   "0037_visit_counts",
   "0038_last_seen",
-  "0040_friends"
+  "0040_friends",
+  "0041_invites"
 ];
 
 const SHARED_TABLES = [
@@ -90,7 +91,10 @@ const SHARED_TABLES = [
   "fives_user_stats",
   "visit_counts",
   "friendships",
-  "user_blocks"
+  "user_blocks",
+  "invite_codes",
+  "referrals",
+  "parcels"
 ];
 
 const PG_ONLY_TABLES = ["player_sessions", "room_leases", "server_event_fanout"];

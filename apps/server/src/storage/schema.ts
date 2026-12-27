@@ -1373,6 +1373,54 @@ function friendsSchema(t: DialectTypes): string {
 }
 
 /**
+ * 0041: who invited whom, and what waits to be opened.
+ *
+ * `invite_codes`: the code of an account's own link, one for each account. `referrals`: who invited an
+ * account, one row for each invited one and for good; `played_at` is when it had played enough,
+ * `paid_at` when the inviter was paid for it, NULL while they wait for a free place. The row outlives
+ * both accounts: what an inviter has earned by friends must not go with a friend's account, so
+ * `invited_id` has no reference, and a friend still gets their own coins when the inviter is gone, so
+ * `inviter_id` is emptied and the row stays. `parcels`: what an account has earned and not opened yet;
+ * its coins are paid when it is opened, under the same `ref`. Only adds.
+ */
+function invitesSchema(t: DialectTypes): string {
+  return `
+  CREATE TABLE IF NOT EXISTS invite_codes (
+    code       TEXT NOT NULL PRIMARY KEY,
+    user_id    TEXT NOT NULL UNIQUE REFERENCES users (id) ON DELETE CASCADE,
+    created_at ${t.bigint} NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS referrals (
+    invited_id TEXT NOT NULL PRIMARY KEY,
+    inviter_id TEXT REFERENCES users (id) ON DELETE SET NULL,
+    created_at ${t.bigint} NOT NULL,
+    played_at  ${t.bigint},
+    paid_at    ${t.bigint},
+    CHECK (invited_id <> inviter_id),
+    CHECK (paid_at IS NULL OR played_at IS NOT NULL)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_referrals_inviter ON referrals (inviter_id, paid_at);
+
+  CREATE TABLE IF NOT EXISTS parcels (
+    user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    ref        TEXT NOT NULL,
+    kind       TEXT NOT NULL CHECK (kind IN ('small', 'club', 'casket', 'egg')),
+    coins      ${t.bigint} NOT NULL DEFAULT 0 CHECK (coins >= 0),
+    reason     TEXT,
+    item       TEXT,
+    params     ${t.json} NOT NULL,
+    created_at ${t.bigint} NOT NULL,
+    opened_at  ${t.bigint},
+    PRIMARY KEY (user_id, ref)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_parcels_waiting ON parcels (user_id) WHERE opened_at IS NULL;
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1436,6 +1484,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0036_avatar_sizes", up: avatarSizesSchema(t, dialect) },
     { id: "0037_visit_counts", up: visitCountsSchema(t) },
     { id: "0038_last_seen", up: lastSeenSchema(t, dialect) },
-    { id: "0040_friends", up: friendsSchema(t) }
+    { id: "0040_friends", up: friendsSchema(t) },
+    { id: "0041_invites", up: invitesSchema(t) }
   ];
 }
