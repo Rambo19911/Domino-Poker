@@ -68,6 +68,7 @@ import { SlotService } from "./slots/SlotService.js";
 import { isSlotStore } from "./storage/SlotStore.js";
 import { LastSeen } from "./social/LastSeen.js";
 import { SocialGateway } from "./social/SocialGateway.js";
+import { SocialHub } from "./social/SocialHub.js";
 import { SoloGameService } from "./solo/SoloGameService.js";
 import { isSoloGameStore } from "./storage/SoloGameStore.js";
 import { isSpTokenStore } from "./storage/SpTokenStore.js";
@@ -87,7 +88,7 @@ import { TreeService } from "./daily/TreeService.js";
 import { WeeklyTaskService } from "./weekly/WeeklyTaskService.js";
 import { PlayerStatsService } from "./stats/PlayerStatsService.js";
 import { PostgresStorage } from "./storage/PostgresStorage.js";
-import { openStorage, SwitchStore, type StoragePort } from "./storage/index.js";
+import { FriendStore, openStorage, SwitchStore, type StoragePort } from "./storage/index.js";
 import type { ScriptRunner } from "./storage/script.js";
 import { SystemTurnTimerScheduler } from "./timers/SystemTurnTimerScheduler.js";
 import { lightningOwners } from "./store/lightning.js";
@@ -155,7 +156,7 @@ function toBanInfo(ban: BanRecord | undefined): BanInfo | undefined {
 // Vēlu-saistīts turētājs WS gateway (ban → dzīvo sesiju atvienošanai). `current` piešķirts
 // zemāk, pirms apkalpošanas; bana izpilde (runtime) to izsauc, kad gateway jau eksistē.
 // `social` is the same for the second line: what ends the sessions of an account ends them on both.
-const gatewayHolder: { current?: WebSocketGateway; social?: SocialGateway } = {};
+const gatewayHolder: { current?: WebSocketGateway; social?: SocialGateway; hub?: SocialHub | undefined } = {};
 const endSessions = (userId: string, reason: string): void => {
   gatewayHolder.current?.disconnectUser(userId, reason);
   gatewayHolder.social?.disconnectUser(userId);
@@ -294,9 +295,10 @@ const adminAnalytics =
     : undefined;
 const adminGovernance =
   isAdminStore(storage) && isAuthStore(storage) && isPlayerStatsStore(storage) && wallet && adminAudit
-    ? new AdminPlayerGovernanceService(storage, wallet, adminAudit, clock, (userId) =>
-        endSessions(userId, "Your account has been deleted.")
-      )
+    ? new AdminPlayerGovernanceService(storage, wallet, adminAudit, clock, (userId) => {
+        endSessions(userId, "Your account has been deleted.");
+        gatewayHolder.hub?.circleChanged(userId);
+      })
     : undefined;
 // Fāze: padziļinātā spēlētāja statistika. Abas glabātuves implementē PlayerStatsStore.
 const playerStats = isPlayerStatsStore(storage)
@@ -520,15 +522,30 @@ const gateway = new WebSocketGateway({
 });
 // Vēlu-saistīts: bana izpilde (disconnectUser) tagad var atrast dzīvās sesijas.
 gatewayHolder.current = gateway;
+// Who is online, and who hears of it: friends.
+const friends = new FriendStore(storage);
+const hub = lastSeen
+  ? new SocialHub({
+      circleOf: async (userId) => new Map((await friends.friendsOf(userId)).map((friend) => [friend, { friend: true, mate: false }])),
+      lastSeen,
+      clock,
+      createScheduler: () => new SystemTurnTimerScheduler({ clock }),
+      log: (line) => console.error(line)
+    })
+  : undefined;
+gatewayHolder.hub = hub;
 // The social line: a second, small connection of everybody signed in, for news. It never touches a game.
 const social = new SocialGateway({
   clock,
+  hub,
   ...(authService ? { resolveAuth: (token: string) => authService.resolvePublic(token) } : {}),
   ...(isUserBannedBool ? { isUserBanned: isUserBannedBool } : {}),
   isSwitchedOn: () => switches.isOn("social")
 });
 gatewayHolder.social = social;
 switches.onChange((off) => {
+  // Before the line itself is closed, or its pages would never hear why.
+  hub?.switched(off);
   if (off.includes("social")) social.switchOff();
 });
 await eventBus?.start((message) => {
@@ -1102,6 +1119,7 @@ async function shutdown(signal: string): Promise<void> {
     tell: (clientId, event) => gateway.sendToPlayer(clientId, event),
     classic: classicModule,
     cup: cupModule,
+    social: hub,
     closeSockets: (limitMs) => {
       gateway.closeAll();
       social.closeAll();

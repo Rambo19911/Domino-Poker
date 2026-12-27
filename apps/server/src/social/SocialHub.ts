@@ -1,0 +1,293 @@
+import type { PublicKey, social } from "@domino-poker/shared";
+
+import { failureKind } from "../cup/failureKind.js";
+import { startWakeLoop, type WakeLoop } from "../cup/wakeLoop.js";
+import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
+import type { LastSeen } from "./LastSeen.js";
+import type { SocialLink, SocialListener } from "./SocialGateway.js";
+
+/** What two accounts are to each other: the same from both sides, and at least one of the two. */
+export interface Ties {
+  readonly friend: boolean;
+  /** In the same team. */
+  readonly mate: boolean;
+}
+
+/** Everybody who may see an account, and whom it may see, by the account's id; without itself. */
+export type Circle = ReadonlyMap<string, Ties>;
+
+export interface SocialHubOptions {
+  /** Asked once when an account comes and once for each `circleChanged`, one account at a time. */
+  readonly circleOf: (userId: string) => Promise<Circle>;
+  readonly lastSeen: Pick<LastSeen, "now">;
+  readonly clock: Clock;
+  readonly createScheduler: () => TurnTimerScheduler;
+  readonly log: (line: string) => void;
+}
+
+/** An account is still online so long after its last page went: a page that is loaded anew, a phone that looks away. */
+const PATIENCE_MS = 30_000;
+/** So often everybody who is there is written down as seen. */
+const SEEN_EVERY_MS = 5 * 60_000;
+/** So soon a circle is asked for again that the database did not give. */
+const READ_AGAIN_MS = 15_000;
+
+/** An account that is online. */
+interface Present {
+  readonly userId: string;
+  readonly publicKey: PublicKey;
+  readonly since: number;
+  /** Its pages; none while its going is waited out. */
+  readonly links: Set<SocialLink>;
+  /** Those of its circle who are online. Each of them has this one in theirs: only `tie` and `leave` change it. */
+  readonly circle: Map<Present, Ties>;
+  /** News that wait until the circle is known, for the first message says who of it is online. `undefined`: it is known. */
+  held: social.ServerMessage[] | undefined;
+  /** The database failed to give its circle, and is left alone with it until then. */
+  askAgainAt: number;
+  readonly patience: TurnTimerScheduler;
+}
+
+/**
+ * Who is online, and the way to every page of an account.
+ *
+ * An account is online while it has a page on the social line, and for 30 s after. Its circle alone hears of it:
+ * when the first page comes and when the last one is gone for good. The hub remembers only who of a circle is
+ * online too. The database is asked when an account comes and when its circle has changed, never for a message.
+ */
+export class SocialHub implements SocialListener {
+  private readonly present = new Map<string, Present>();
+  /** Whose circle is to be read, for the first time or anew. */
+  private readonly toRead = new Set<Present>();
+  /** How many times a circle has changed. */
+  private changes = 0;
+  private readonly reading: WakeLoop;
+  private readonly visits: WakeLoop;
+
+  constructor(private readonly options: SocialHubOptions) {
+    this.reading = startWakeLoop(() => this.readCircles(), READ_AGAIN_MS);
+    this.visits = startWakeLoop(() => this.writeEverybody(), SEEN_EVERY_MS);
+  }
+
+  connected(link: SocialLink): void {
+    const one = this.present.get(link.userId) ?? this.come(link);
+    one.patience.cancel();
+    one.links.add(link);
+    if (one.held === undefined) {
+      link.send(this.stateOf(one));
+    }
+  }
+
+  disconnected(link: SocialLink): void {
+    const one = this.present.get(link.userId);
+    if (one === undefined || !one.links.delete(link) || one.links.size > 0) {
+      return;
+    }
+    const goneAt = this.options.clock();
+    void this.options.lastSeen.now([one.userId]);
+    one.patience.schedule(goneAt + PATIENCE_MS, () => this.leave(one, goneAt));
+  }
+
+  isOnline(userId: string): boolean {
+    return this.present.has(userId);
+  }
+
+  /** Since when the account has been online without a break; `undefined`: it is not. */
+  onlineSince(userId: string): number | undefined {
+    return this.present.get(userId)?.since;
+  }
+
+  /** To every page of the account; nobody is told later what they missed. */
+  toUser(userId: string, message: social.ServerMessage): void {
+    const one = this.present.get(userId);
+    if (one?.held !== undefined) {
+      one.held.push(message);
+    } else if (one !== undefined) {
+      send(one, message);
+    }
+  }
+
+  toUsers(userIds: Iterable<string>, message: social.ServerMessage): void {
+    for (const userId of userIds) {
+      this.toUser(userId, message);
+    }
+  }
+
+  /**
+   * To be called when the change is in the database: a friendship began or ended, somebody joined or left a team,
+   * an account was deleted. One of the two accounts is enough, and it does no harm when nothing has changed.
+   */
+  circleChanged(userId: string): void {
+    this.changes += 1;
+    const one = this.present.get(userId);
+    if (one !== undefined) {
+      this.read(one);
+    }
+  }
+
+  /** `off`: every part of the game that is off now. To everybody at once, for the line itself may be closed next. */
+  switched(off: readonly string[]): void {
+    for (const one of this.present.values()) {
+      send(one, { type: "SOCIAL_SWITCHES", off });
+    }
+  }
+
+  /**
+   * The server stops: writes down who is here, and forgets them all. Resolves when nothing asks the database any
+   * more. To be called before the lines are closed, for the gateway does not tell of their end then.
+   */
+  async stop(): Promise<void> {
+    const written = this.writeEverybody();
+    for (const { patience } of this.present.values()) {
+      patience.cancel();
+    }
+    this.present.clear();
+    await Promise.all([written, this.reading.stop(), this.visits.stop()]);
+  }
+
+  private come({ userId, publicKey }: SocialLink): Present {
+    const one: Present = {
+      userId,
+      publicKey,
+      since: this.options.clock(),
+      links: new Set(),
+      circle: new Map(),
+      held: [],
+      askAgainAt: 0,
+      patience: this.options.createScheduler()
+    };
+    this.present.set(userId, one);
+    this.read(one);
+    return one;
+  }
+
+  private leave(one: Present, goneAt: number): void {
+    this.present.delete(one.userId);
+    for (const [other, ties] of one.circle) {
+      other.circle.delete(one);
+      tell(other, [{ u: one.publicKey, friend: ties.friend, online: false, seenAt: ties.mate ? goneAt : null }]);
+    }
+  }
+
+  private read(one: Present): void {
+    this.toRead.add(one);
+    this.reading.kick();
+  }
+
+  /** One after another: after a restart everybody comes back at once, and the games need the database too. */
+  private async readCircles(): Promise<void> {
+    const failed: Present[] = [];
+    let why = "";
+    // Whoever is added meanwhile gets their turn in the same round.
+    for (const one of this.toRead) {
+      if (one.askAgainAt > this.options.clock()) {
+        continue;
+      }
+      this.toRead.delete(one);
+      try {
+        await this.readCircle(one);
+      } catch (error) {
+        one.askAgainAt = this.options.clock() + READ_AGAIN_MS;
+        failed.push(one);
+        why = failureKind(error);
+      }
+    }
+    failed.forEach((one) => this.toRead.add(one));
+    if (failed.length > 0) {
+      this.options.log(`[social] who knows whom could not be read for ${failed.length} of those online, and is asked for again (${why})`);
+    }
+  }
+
+  private async readCircle(one: Present): Promise<void> {
+    if (!this.isHere(one)) {
+      return;
+    }
+    const { changes } = this;
+    const circle = await this.options.circleOf(one.userId);
+    if (changes !== this.changes) {
+      // The answer may be older than the change, whomever that was about.
+      this.toRead.add(one);
+    } else if (this.isHere(one)) {
+      this.meet(one, circle);
+    }
+  }
+
+  /** Not only the same account: the same stay. */
+  private isHere(one: Present): boolean {
+    return this.present.get(one.userId) === one;
+  }
+
+  /** `circle` is what the database has now. Both sides hear of every difference, and nobody of anything else. */
+  private meet(one: Present, circle: Circle): void {
+    const changes: social.PersonState[] = [];
+    for (const other of one.circle.keys()) {
+      if (!circle.has(other.userId)) {
+        changes.push(tie(one, other, undefined));
+      }
+    }
+    for (const [userId, ties] of circle) {
+      const other = this.present.get(userId);
+      if (other !== undefined && !isSame(one.circle.get(other), ties)) {
+        changes.push(tie(one, other, ties));
+      }
+    }
+    if (one.held === undefined) {
+      tell(one, changes);
+      return;
+    }
+    const { held } = one;
+    one.held = undefined;
+    [this.stateOf(one), ...held].forEach((message) => send(one, message));
+  }
+
+  private stateOf(one: Present): social.ServerMessage {
+    return {
+      type: "SOCIAL_STATE",
+      now: this.options.clock(),
+      online: [...one.circle].map(([other, ties]) => personOf(other, ties)),
+      // Nobody counts yet what waits for an account.
+      unread: { letters: 0, requests: 0, team: 0, teamRequests: 0, friends: 0 }
+    };
+  }
+
+  /** Resolves when everybody is written down, and whoever went before. */
+  private writeEverybody(): Promise<void> {
+    return this.options.lastSeen.now([...this.present.values()].filter(({ links }) => links.size > 0).map(({ userId }) => userId));
+  }
+}
+
+/** What two who are online are to each other from now on, on both sides at once; `undefined`: nothing any more. Tells `other`, and gives what `one` is to hear. */
+function tie(one: Present, other: Present, ties: Ties | undefined): social.PersonState {
+  if (ties === undefined) {
+    one.circle.delete(other);
+    other.circle.delete(one);
+  } else {
+    one.circle.set(other, ties);
+    other.circle.set(one, ties);
+  }
+  tell(other, [personOf(one, ties)]);
+  return personOf(other, ties);
+}
+
+/** Somebody online, as one who has these ties to them sees them. Who has none sees nobody there, and is not told why. */
+function personOf({ publicKey }: Present, ties: Ties | undefined): social.PersonState {
+  return ties === undefined
+    ? { u: publicKey, friend: false, online: false, seenAt: null }
+    : { u: publicKey, friend: ties.friend, online: true, place: null };
+}
+
+const isSame = (one: Ties | undefined, other: Ties): boolean => one?.friend === other.friend && one.mate === other.mate;
+
+/** Who has not had the first message yet reads it all there. */
+function tell(one: Present, changes: readonly social.PersonState[]): void {
+  if (one.held === undefined && changes.length > 0) {
+    send(one, { type: "SOCIAL_PRESENCE", changes });
+  }
+}
+
+/** A page that has fallen too far behind leaves `links` before its `send` returns; a set can be gone over all the same. */
+function send(one: Present, message: social.ServerMessage): void {
+  for (const link of one.links) {
+    link.send(message);
+  }
+}

@@ -10,7 +10,8 @@ import type { WalletService } from "../wallet/WalletService.js";
  *
  *   1. every multiplayer room ends in memory, timers first, in one go: from
  *      there on no game writes anything;
- *   2. the fees go back, and Classic and the cup end their own way;
+ *   2. the fees go back, Classic and the cup end their own way, and it is
+ *      written down when everybody who is here was last here;
  *   3. players are told, then every socket is closed, then HTTP;
  *   4. the database is closed last.
  *
@@ -36,6 +37,8 @@ export interface ServerParts {
   readonly tell: (clientId: string, event: ServerEvent) => void;
   readonly classic: { stop(): Promise<void> } | undefined;
   readonly cup: { stop(): Promise<void> } | undefined;
+  /** Who is online: written down while the lines are still open, for nobody hears of their end. */
+  readonly social?: { stop(): Promise<void> } | undefined;
   /** Closes every socket, and resolves when they are closed or cut off after `limitMs`. */
   readonly closeSockets: (limitMs: number) => Promise<void>;
   readonly closeHttp: () => Promise<void>;
@@ -52,7 +55,8 @@ export async function stopServer(parts: ServerParts): Promise<void> {
     within("update service", games, () => parts.updates.stop()),
     within("refunds", games, () => returnFees(parts, cancelled)),
     within("classic", games, async () => parts.classic?.stop()),
-    within("cup", games, async () => parts.cup?.stop())
+    within("cup", games, async () => parts.cup?.stop()),
+    within("social", games, async () => parts.social?.stop())
   ]);
   for (const { roomId, clientIds } of cancelled) {
     for (const clientId of clientIds) {

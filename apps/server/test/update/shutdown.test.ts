@@ -6,8 +6,13 @@ import { WebSocket } from "ws";
 
 import { createHealthHttpServer } from "../../src/httpServer.js";
 import { attachWebSocketGateway, drainWebSockets } from "../../src/net/wsTransport.js";
+import { LastSeen } from "../../src/social/LastSeen.js";
+import { SocialGateway } from "../../src/social/SocialGateway.js";
+import { SocialHub } from "../../src/social/SocialHub.js";
 import type { MatchStartedRecord } from "../../src/storage/StoragePort.js";
 import { SHUTDOWN_LIMITS_MS, stopServer, type ServerParts } from "../../src/update/shutdown.js";
+import { FakeClock } from "../cup/fakeClock.js";
+import { publicKeyOf } from "../cup/keys.js";
 import { MpWorld } from "./mpWorld.js";
 
 const RESTART = update.SERVICE_RESTART_CLOSE_CODE;
@@ -30,6 +35,7 @@ function partsOf(more: Partial<ServerParts>): { readonly parts: ServerParts; rea
       tell: (clientId, event) => void did.push(`tell ${clientId} ${event.type}`),
       classic: { stop: doing("classic") },
       cup: { stop: doing("cup") },
+      social: { stop: doing("social") },
       closeSockets: doing("sockets"),
       closeHttp: doing("http"),
       closeStores: doing("stores"),
@@ -45,20 +51,20 @@ describe("the order the server stops in", () => {
     await stopServer(parts);
     const steps = did.filter((step) => !step.startsWith("[shutdown]"));
     expect(steps[0]).toBe("stop taking");
-    expect(steps.slice(1, 5).sort()).toEqual(["classic", "cup", "settled", "updates"]);
-    expect(steps.slice(5)).toEqual(["tell ann ROOM_LEFT", "sockets", "http", "stores"]);
+    expect(steps.slice(1, 6).sort()).toEqual(["classic", "cup", "settled", "social", "updates"]);
+    expect(steps.slice(6)).toEqual(["tell ann ROOM_LEFT", "sockets", "http", "stores"]);
   });
 
   it("what fails does not keep the rest from being done", async () => {
     const fail = async (): Promise<never> => Promise.reject(new Error("no database"));
-    const { parts, did } = partsOf({ settled: fail, updates: { stop: fail }, classic: { stop: fail }, cup: { stop: fail }, closeSockets: fail, closeHttp: fail });
+    const { parts, did } = partsOf({ settled: fail, updates: { stop: fail }, classic: { stop: fail }, cup: { stop: fail }, social: { stop: fail }, closeSockets: fail, closeHttp: fail });
     await stopServer(parts);
     expect(did.at(-1)).toBe("stores");
-    expect(did.filter((line) => line.endsWith("failed: no database"))).toHaveLength(6);
+    expect(did.filter((line) => line.endsWith("failed: no database"))).toHaveLength(7);
   });
 
-  it("a server without Classic, a cup, coins or leases stops without a complaint", async () => {
-    const { parts, did } = partsOf({ classic: undefined, cup: undefined, rooms: { cancelAllRooms: () => [{ roomId: "r", clientIds: [], refunds: [] }] } });
+  it("a server without Classic, a cup, a social line, coins or leases stops without a complaint", async () => {
+    const { parts, did } = partsOf({ classic: undefined, cup: undefined, social: undefined, rooms: { cancelAllRooms: () => [{ roomId: "r", clientIds: [], refunds: [] }] } });
     await stopServer(parts);
     expect(did.filter((line) => line.startsWith("[shutdown]"))).toEqual(["[shutdown] 1 rooms cancelled, 0 fees returned"]);
   });
@@ -75,16 +81,50 @@ describe("the order the server stops in", () => {
   it("is over well before systemd would kill the process, though nothing ever finishes", async () => {
     vi.useFakeTimers();
     const hang = (): Promise<void> => new Promise(() => undefined);
-    const { parts, did } = partsOf({ settled: hang, updates: { stop: hang }, classic: { stop: hang }, cup: { stop: hang }, closeSockets: hang, closeHttp: hang, closeStores: hang });
+    const { parts, did } = partsOf({ settled: hang, updates: { stop: hang }, classic: { stop: hang }, cup: { stop: hang }, social: { stop: hang }, closeSockets: hang, closeHttp: hang, closeStores: hang });
     let over = false;
     void stopServer(parts).then(() => (over = true));
 
     await vi.advanceTimersByTimeAsync(SHUTDOWN_LIMITS_MS.games);
-    expect(did.filter((line) => line.includes("not done in"))).toHaveLength(4);
+    expect(did.filter((line) => line.includes("not done in"))).toHaveLength(5);
     await vi.advanceTimersByTimeAsync(20_000 - SHUTDOWN_LIMITS_MS.games);
 
     expect(over).toBe(true);
   });
+});
+
+it("when each account was last here is written before its line is cut and before the database closes", async () => {
+  const timer = new FakeClock(1_000);
+  const { parts, did } = partsOf({});
+  // The database takes its time over each account.
+  const seen = async (userId: string, at: number): Promise<void> => {
+    await new Promise((resolve) => setImmediate(resolve));
+    did.push(`${userId} seen at ${at}`);
+  };
+  const hub = new SocialHub({
+    circleOf: async () => new Map(),
+    lastSeen: new LastSeen({ store: { seen }, clock: timer.now, log: parts.log }),
+    clock: timer.now,
+    createScheduler: timer.createScheduler,
+    log: parts.log
+  });
+  const social = new SocialGateway({
+    clock: timer.now,
+    hub,
+    resolveAuth: async (token) => ({ userId: token, publicKey: publicKeyOf(token), username: token, avatar: "avatar-01", title: "student" })
+  });
+  for (const name of ["ann", "ben"]) {
+    const conn = { id: name, send: () => undefined, close: (code?: number) => void did.push(`${name} closed with ${code}`) };
+    social.open(conn);
+    social.message(conn, JSON.stringify({ type: "HELLO", protocolVersion: "1", clientBuild: "t", clientId: name, authToken: name }));
+  }
+  await vi.waitFor(() => expect(social.connections()).toBe(2));
+  timer.advance(60_000);
+
+  await stopServer({ ...parts, social: hub, closeSockets: async () => social.closeAll() });
+
+  const last = ["ann seen at 61000", "ben seen at 61000", `ann closed with ${RESTART}`, `ben closed with ${RESTART}`, "http", "stores"];
+  expect(did.filter((step) => last.includes(step))).toEqual(last);
 });
 
 describe("multiplayer rooms as the server stops", () => {
