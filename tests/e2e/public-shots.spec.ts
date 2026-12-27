@@ -4,16 +4,20 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
 
 import { weeklyTasks } from "../../apps/web/test/boss/weeklyTasks";
+import { chatHistory, KEY, seatFrame, seatsOf, type SeatFrameInput } from "../../apps/web/test/cup/table/messages";
+import { playedFrames } from "../../apps/web/test/cup/played";
+import { viewOf } from "../../apps/web/test/cup/views";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { CLASSIC_RUN } from "./classic-run";
-import { CUP_RUN, mockCup, PLAYER, STATES, WEDNESDAY } from "./cup-mocks";
+import { CUP_RUN, mockCup, mockLive, PLAYER, START, STATES, WEDNESDAY } from "./cup-mocks";
+import { playServer } from "./decor-parts";
 import { FIVES_RUN, FIVES_RUN_NOTE } from "./fives-run";
 import { serverPort } from "./ports";
 import { openRoomTable } from "./room-table";
 
 // The raw pictures the site's public images are made from (`scripts/public-images.mjs`
-// turns them into the files under `apps/web/public/images`): the game as it looks today,
-// in the default theme and in English. Asserts nothing.
+// turns them into the files under `apps/web/public/images`), and README's (`Screenshots/`): the
+// game as it looks today, in the default theme and in English. Asserts nothing.
 //
 // Runs only when PUBLIC_SHOTS_DIR names the folder to write to, in a run with both the
 // Weekly Cup and Classic Domino on (CUP_E2E=1 CLASSIC_E2E=1): the production site has
@@ -323,4 +327,200 @@ test("an online table: gifts by the players, and the window one is chosen in", a
   await page.evaluate(() => Promise.all([...document.images].map((image) => image.decode().catch(() => undefined))));
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${dir}/table-gifts.png` });
+});
+
+// From here on README's own pictures, in the shapes it has had them in: each has the name of its file in `Screenshots/`.
+// Those that show a window without any of the game's signs are not here.
+
+/** The wheel with all the games round it, as large as a computer shows it. */
+const FULL = { width: 1920, height: 1080 } as const;
+
+/** Opens the lobby in the look of a season, which its owner wears; `earned`: what they have. */
+async function inSeason(page: Page, season: "winter" | "spring" | "summer" | "autumn", size: { readonly width: number; readonly height: number }): Promise<void> {
+  const theme = `reward.theme.${season}`;
+  await page.setViewportSize(size);
+  await page.addInitScript((id) => {
+    localStorage.setItem("domino-poker-theme", id);
+    localStorage.setItem("domino-poker-auth-token", "public-shots");
+  }, season);
+  await mockCup(page, STATES.notRegistered);
+  await serve(page, answers({ "/store/loadout": { loadout: { theme }, public: {}, saved: true }, "/profile/me": { publicStats: true, showcase: null, earned: [theme] } }));
+  await page.goto("/");
+  await page.locator("[data-cup-branch]:visible").waitFor();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", season);
+}
+
+test.describe("with motion", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
+  test("README: the lobby in winter, where snow falls", async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, "hardwareConcurrency", { get: () => 8 }));
+    await inSeason(page, "winter", WIDE);
+    await settle(page);
+    await page.waitForTimeout(12_000);
+    await page.screenshot({ path: `${dir}/season-winter-lobby.png` });
+  });
+});
+
+for (const season of ["spring", "summer", "autumn"] as const) {
+  test(`README: a table in ${season}`, async ({ page }) => {
+    await inSeason(page, season, WIDE);
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await page.getByRole("dialog", { name: /How many tricks/iu }).waitFor();
+    await settle(page);
+    await page.screenshot({ path: `${dir}/season-${season}-table.png` });
+  });
+}
+
+test("README: the wheel with the Weekly Challenge, and then with Classic Domino on it", async ({ page }) => {
+  await lobby(page, FULL);
+  await settle(page);
+  await page.screenshot({ path: `${dir}/weekly-challenge-lobby.png` });
+  await page.locator("[data-game-branch]:visible").filter({ hasText: "Classic Domino" }).click();
+  await settle(page);
+  await page.screenshot({ path: `${dir}/classic-lobby.png` });
+});
+
+test("README: the Weekly Challenge, registered", async ({ page }) => {
+  await page.setViewportSize(WIDE);
+  await mockCup(page, STATES.registered);
+  await page.goto("/");
+  await page.locator("[data-cup-branch]:visible").click();
+  await page.locator(".cupYou").waitFor();
+  await settle(page);
+  await page.screenshot({ path: `${dir}/weekly-challenge-arena.png` });
+});
+
+test("README: the tables of the Weekly Challenge, with the semifinals on", async ({ page }) => {
+  await page.setViewportSize(WIDE);
+  const view = { state: "running", now: START + 40 * 60_000, entries: 64, checkedIn: 64 } as const;
+  await mockLive(page, [playedFrames({ field: 64, drawn: 2, done: 1 }, viewOf(view).cup).map((frame) => ({ ...frame, now: view.now }))]);
+  await mockCup(page, { view, signedIn: true });
+  await page.goto("/");
+  await page.locator("[data-cup-branch]:visible").click();
+  await page.locator(".cupArena").getByRole("tab", { name: "Tables" }).click();
+  await page.locator(".cupGridCard").first().waitFor();
+  await settle(page);
+  await page.screenshot({ path: `${dir}/weekly-challenge-bracket.png` });
+});
+
+const FINAL = { ...KEY, stage: 2, tableNo: 1 };
+/** Four people at a table of the Challenge; the last of them is away, and the autopilot plays on. */
+const people = (points: readonly number[], bids: readonly number[], won: readonly number[], hands: readonly number[]) =>
+  seatsOf({
+    0: { publicKey: PLAYER.publicKey, avatar: PLAYER.avatar, points: points[0]!, bid: bids[0]!, tricksWon: won[0]!, handCount: hands[0]! },
+    1: { kind: "user", publicKey: keyOf("u-ilze"), displayName: "Ilze", avatar: "avatar-05", control: "player", presence: "online", patron: true, points: points[1]!, bid: bids[1]!, tricksWon: won[1]!, handCount: hands[1]! } as never,
+    2: { points: points[2]!, bid: bids[2]!, tricksWon: won[2]!, handCount: hands[2]! },
+    3: { control: "autopilot", points: points[3]!, bid: bids[3]!, tricksWon: won[3]!, handCount: hands[3]! }
+  });
+const tile = ([side1, side2]: readonly [number, number]) => ({ side1, side2 });
+const TRICK_BEFORE = ([[1, 1], [5, 1], [2, 1], [3, 1]] as const).map((sides, playerIndex) => ({ playerIndex, tile: tile(sides) }));
+
+for (const [name, key, frame] of [
+  [
+    "weekly-challenge-table",
+    KEY,
+    {
+      seats: people([45, 30, 25, 10], [2, 1, 3, 1], [1, 1, 0, 0], [5, 5, 4, 4]),
+      game: { phase: "playing", currentRound: 5, currentPlayerIndex: 0, turnId: "t1", deadlineAt: 1_022_000, trickLeaderIndex: 2, requiredNumber: 6, leadTile: tile([6, 4]), currentTrick: [{ playerIndex: 2, tile: tile([6, 4]), declaredNumber: 6 }, { playerIndex: 3, tile: tile([6, 3]) }], completedTricks: [TRICK_BEFORE, TRICK_BEFORE], trickWinners: [0, 1], eventSeq: 9 },
+      // Two tricks are over.
+      hand: ([[6, 2], [5, 4], [4, 1], [2, 0], [4, 3]] as const).map(tile)
+    }
+  ],
+  [
+    "weekly-challenge-final",
+    FINAL,
+    {
+      key: FINAL,
+      moment: { kind: "over" },
+      seats: people([745, 620, 485, 340], [2, 1, 3, 1], [3, 1, 2, 1], [0, 0, 0, 0]),
+      game: { phase: "gameEnd", currentRound: 40, totalRounds: 40, eventSeq: 9 },
+      hand: [],
+      result: {
+        ranking: ([[PLAYER.publicKey, 745], [keyOf("u-ilze"), 620], [keyOf("u-aleks"), 485], [keyOf("u-cids"), 340]] as const).map(([publicKey, points], seat) => ({ kind: "user", seat, points, exactBids: 20 - 3 * seat, lastRoundPoints: 15 - seat, publicKey, place: seat + 1 })) as never
+      }
+    }
+  ]
+] as const satisfies readonly (readonly [string, typeof KEY, SeatFrameInput])[]) {
+  test(`README: ${name}`, async ({ page }) => {
+    await page.setViewportSize(WIDE);
+    await mockCup(page, STATES.playing);
+    await serve(page, answers());
+    await page.routeWebSocket(
+      (url) => Number(url.port) === serverPort && url.pathname === "/ws",
+      (ws) =>
+        ws.onMessage((data) => {
+          const send = (message: object): void => ws.send(JSON.stringify(message));
+          const { type, clientTime, topics = [] } = JSON.parse(String(data)) as { type: string; clientTime?: number; topics?: string[] };
+          if (type === "PING") send({ type: "PONG", clientTime, serverNow: Date.now() });
+          for (const topic of topics) send({ type: "CUP_SNAPSHOT", v: 1, now: Date.now(), topic, data: null });
+          if (type !== "HELLO") return;
+          send({ type: "WELCOME", sessionId: "e2e", playerId: "e2e", displayId: "#1", reconnectToken: "e2e", serverNow: Date.now() });
+          // Nobody is brought to a table whose match is over: they were at it when it ended.
+          const { moment, result, ...onTheWay } = frame as SeatFrameInput;
+          send(seatFrame(onTheWay));
+          send(chatHistory([{ id: "c1", at: WEDNESDAY, text: "Good luck everyone!" }], key));
+          if (moment !== undefined && result !== undefined) setTimeout(() => send(seatFrame({ ...onTheWay, moment, result, v: 11 })), 1_500);
+        })
+    );
+    await page.goto("/");
+    await page.locator(name.endsWith("final") ? ".cupTableEnd" : ".humanTileButton").first().waitFor();
+    await settle(page);
+    await page.screenshot({ path: `${dir}/${name}.png` });
+  });
+}
+
+test("README: the multiplayer lobby, with rooms and a chat", async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("domino-poker-screen", "mp-lobby"));
+  const now = Date.now();
+  const room = (host: string, more: object) => ({ id: host, code: "ABC234", visibility: "public", isPrivate: false, status: "WAITING", seatsTotal: 4, seatsFilled: 2, hostDisplayId: host, createdAt: now, expiresAt: now + 540_000, numberOfRounds: 7, entryFee: 0, ...more });
+  const said = ([["Ilze", "Hello! One seat left in my room."], ["Aleks77", "Good luck everyone!"], ["Nora", "Who is in for 14 rounds?"], ["Marta", "Me, give me a minute."]] as const).map(([name, text], nth) => ({ id: `m${nth}`, authorDisplayId: name, text, serverNow: now - 60_000 * (4 - nth), publicKey: keyOf(name) }));
+  await playServer(page, { size: { width: 1860, height: 985 } }, (type) =>
+    type !== "HELLO"
+      ? []
+      : [
+          { type: "LOBBY_STATE", onlineCount: 9, rooms: [room("Ilze", { seatsFilled: 3 }), room("Aleks77", { numberOfRounds: 14, entryFee: 500 }), room("Cids", { visibility: "private", isPrivate: true })] },
+          { type: "CHAT_HISTORY", messages: said }
+        ]
+  );
+  await page.goto("/");
+  await page.locator(".mpColumn").first().waitFor();
+  await page.waitForTimeout(1_500);
+  await page.screenshot({ path: `${dir}/multiplayer-lobby.png` });
+});
+
+/** The best of the site, by invented names: what each has won and lost, and the badge that gives. */
+const RANKED = [["ShadowFox", 12, 2], ["LunaVega", 14, 3], ["MaxThunder", 16, 4], ["DariusElm", 12, 3], ["PixelMaya", 14, 4], ["NoraKvist", 9, 3], ["OttoBrandt", 7, 3], ["KiraNovak", 9, 4], ["LeoFalcone", 11, 5], ["ZaraHolt", 13, 6], ["RhysMorgan", 11, 6], ["EvaCastellano", 9, 5]] as const;
+
+test.describe("windows, twice as sharp", () => {
+  test.use({ deviceScaleFactor: 2 });
+
+  /** The window with a little of what is round it, once it has come to rest. */
+  async function windowOf(page: Page, part: string, name: string): Promise<void> {
+    await page.locator(part).waitFor();
+    await page.waitForTimeout(1_000);
+    const { x, y, width, height } = (await page.locator(part).boundingBox())!;
+    await page.screenshot({ path: `${dir}/${name}.png`, clip: { x: x - 6, y: y - 6, width: width + 12, height: height + 12 } });
+  }
+
+  test("README: the leaderboard, the settings and the rules", async ({ page }) => {
+    const entries = RANKED.map(([username, wins, losses], nth) => ({ rank: nth + 1, publicKey: keyOf(username), username, avatar: `avatar-${String(nth + 1).padStart(2, "0")}`, wins, losses, gamesPlayed: wins + losses, winRate: wins / (wins + losses), language: "en" }));
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockCup(page, STATES.guest);
+    await serve(page, { "/auth/leaderboard": { entries, me: { status: "anonymous" }, minGames: 10 } });
+    for (const [button, part, name] of [[".lobbyLeaderboardButton", ".leaderboardDialog", "leaderboard"], [".lobbySettingsButton", ".settingsDialog", "settings"], [".lobbyHelpButton", ".rulesDialog", "rules-singleplayer"]] as const) {
+      await page.goto("/");
+      await page.locator(button).click();
+      if (name === "leaderboard") await expect(page.locator(part)).toContainText("EvaCastellano");
+      await windowOf(page, part, name);
+    }
+  });
+
+  test("README: the rules of the game with people", async ({ page }) => {
+    await page.addInitScript(() => sessionStorage.setItem("domino-poker-screen", "mp-lobby"));
+    await playServer(page, { size: { width: 1280, height: 800 } }, (type) => (type === "HELLO" ? [{ type: "LOBBY_STATE", rooms: [], onlineCount: 9 }] : []));
+    await page.goto("/");
+    await page.locator(".mpHelpButton").click();
+    await windowOf(page, ".rulesDialog", "rules-multiplayer");
+  });
 });

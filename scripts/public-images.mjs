@@ -13,10 +13,12 @@
 // - a sharing image for each game, 1200×630 (JPEG): a real screenshot and the game's emblem,
 //   nothing drawn. The sizes are declared in `apps/web/lib/site.ts` (`SHARING_IMAGES`) and
 //   `apps/web/lib/publicContent.ts`, and tests hold the declarations against these files.
+// And README's pictures, under `Screenshots/`, as they were taken. A window none of whose signs
+// has changed (the Store's other tabs, the profile, the Match Analyst) has no raw picture and stays.
 //
 // `sharp` is the server's dependency (avatars); this script borrows it.
 
-import { mkdir, stat } from "node:fs/promises";
+import { access, mkdir, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,6 +33,7 @@ if (shots === undefined) {
 const publicDir = join(dirname(fileURLToPath(import.meta.url)), "../apps/web/public");
 const out = join(publicDir, "images");
 const emblems = join(publicDir, "assets/images");
+const readme = join(publicDir, "../../../Screenshots");
 
 /** The screenshots a public page shows: the raw picture and the name its two files have. */
 const SCREENSHOTS = [
@@ -47,6 +50,26 @@ const SCREENSHOTS = [
 const WIDTHS = [1440, 800];
 
 const SHARE = { width: 1200, height: 630 };
+/** README's pictures: the raw one and the file under `Screenshots/`, where the two are not called alike. */
+const README_NAMES = {
+  lobby: "main-menu",
+  bidding: "gameplay-bidding",
+  trick: "gameplay-trick",
+  "classic-table": "classic-table",
+  "fives-table": "all-fives-table",
+  "pyramid-table": "daily-pyramid",
+  "daily-wheel": "daily-wheel",
+  "domino-tree": "domino-tree",
+  "boss-arena": "boss-arena",
+  "store-season": "store-club",
+  "table-gifts": "table-gifts"
+};
+const README_OWN = [
+  ...["season-winter-lobby", "season-spring-table", "season-summer-table", "season-autumn-table"],
+  ...["weekly-challenge-lobby", "weekly-challenge-arena", "weekly-challenge-bracket", "weekly-challenge-table", "weekly-challenge-final"],
+  ...["classic-lobby", "multiplayer-lobby", "leaderboard", "settings", "rules-singleplayer", "rules-multiplayer"]
+];
+
 /** The emblem over a table: on the right, clear of the scoreboard above it. */
 const OVER_TABLE = { size: 320, left: 848, top: 294 };
 /** Clear of the pyramid's bottom row too, which is wider than any other table's middle. */
@@ -103,4 +126,13 @@ for (const { from, emblem: name, to, over = OVER_TABLE } of TABLES) {
     CUP_ARENA.to
   );
   await report(CUP_ARENA.to);
+}
+
+for (const [from, to] of [...Object.entries(README_NAMES), ...README_OWN.map((name) => [name, name])]) {
+  const file = join(readme, `${to}.png`);
+  // README names it: a name that is not there yet is a slip of the pen.
+  await access(file);
+  const picture = sharp(join(shots, `${from}.png`));
+  await (from === "boss-arena" ? picture.resize({ width: 1440 }) : picture).png({ compressionLevel: 9 }).toFile(file);
+  console.log(`Screenshots/${to}.png  ${(await stat(file)).size} bytes`);
 }
