@@ -158,6 +158,31 @@ describe("attachWebSocketGateway (decision B — WS on the HTTP port)", () => {
 
     expect(closeCode).toBe(1009);
   });
+
+  it("closes a connection that asks for answers and never reads them, instead of keeping them all", async () => {
+    const port = await startServer();
+    const socket = connect(port, "127.0.0.1");
+    cleanups.push(async () => void socket.destroy());
+    const closed = new Promise<"closed">((resolve) => socket.once("close", () => resolve("closed")));
+    socket.on("error", () => undefined);
+    socket.write(
+      "GET /ws HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n"
+    );
+    await new Promise((resolve) => socket.once("data", resolve));
+    socket.pause();
+
+    // The largest ping there is, masked with zeros; the server owes an answer of the same size to each.
+    const ping = Buffer.concat([Buffer.from("89fd00000000", "hex"), Buffer.alloc(125)]);
+    const pings = Buffer.concat(Array.from({ length: 500 }, () => ping));
+    const sent = (async (): Promise<"all sent"> => {
+      for (let megabytes = 0; megabytes < 48; megabytes += pings.length / 1_000_000) {
+        if (!socket.write(pings)) await new Promise((resolve) => socket.once("drain", resolve));
+      }
+      return "all sent";
+    })();
+
+    expect(await Promise.race([closed, sent])).toBe("closed");
+  }, 20_000);
 });
 
 describe("Origin check at upgrade (cross-site WebSocket hijacking)", () => {
