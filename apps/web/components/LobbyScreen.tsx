@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 
 import { AudioControls } from "./AudioControls";
 import { ContactForm } from "./ContactForm";
@@ -32,11 +32,14 @@ import { SlotsDialog, SlotsIcon, useSlotsAvailable } from "./SlotsDialog";
 import { PublicPageLinks } from "./PublicPageLinks";
 import { HelpIcon, RulesDialog } from "./RulesDialog";
 import { WhatsNewDialog, WhatsNewIcon } from "./WhatsNewDialog";
+import { useTakenElsewhere } from "../lib/daily/otherTabs";
 import { dailyTexts } from "../lib/daily/texts";
 import { useDailyRewards } from "../lib/daily/useDailyRewards";
 import { useDailyTasks } from "../lib/daily/useDailyTasks";
 import { isLate } from "../lib/daily/wheelView";
 import { useWeeklyTasks } from "../lib/weekly/useWeeklyTasks";
+import { useWaitingRewards } from "../lib/parcels/useWaitingRewards";
+import { LobbyParcel } from "./parcels/LobbyParcel";
 import { PlayerWindows } from "./profile/PlayerWindows";
 import { Decor } from "./decor/Decor";
 import { Atmosphere } from "./season/Atmosphere";
@@ -83,7 +86,8 @@ const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "dev";
 /**
  * Lobby ekrānam vajadzīgā auth daļa. `getToken` ir iekļauts (Leaderboard dialogam
  * vajag bearer "manai vietai"), bet `token` NETIEK padots — tas pieder `AppShell`
- * router/sesijas slānim. `refresh`: only to ask for the coins again after a refused purchase.
+ * router/sesijas slānim. `refresh`: only to ask for the coins again after a refused purchase
+ * or a claim whose answer was lost, or when another tab was paid.
  */
 type LobbyAuth = Pick<
   UseAuthUser,
@@ -203,11 +207,16 @@ export function LobbyScreen({
   // Publiskā satura valoda: 21 UI valoda sašaurināta uz divām indeksējamām (sk. 8.3).
   useSlotsGate(dialog === "slots", isAuthed, setDialog);
   // Dienas uzdevumi tikai ielogotiem. Fetch pie mount (lobija atgriešanās pēc SP spēles
-  // remontē šo ekrānu → progress atsvaidzinās); ikona pulsē, kad kāda balva savācama.
+  // remontē šo ekrānu → progress atsvaidzinās).
   const daily = useDailyTasks(auth.getToken, isAuthed, tasksRefreshSignal);
   const weekly = useWeeklyTasks(auth.getToken, isAuthed, tasksRefreshSignal);
   const rewards = useDailyRewards(auth.getToken, isAuthed, tasksRefreshSignal);
-  // Ikona pulsē, ja KĀDA no dienas/nedēļas balvām ir savācama.
+  const waiting = useWaitingRewards(daily, weekly, { isAuthed, balance: auth.balance, applyBalance: auth.applyBalance, refresh: auth.refresh });
+  useTakenElsewhere(() => {
+    void daily.refresh();
+    void weekly.refresh();
+    auth.refresh();
+  });
   const anyTaskClaimable = daily.anyClaimable || weekly.anyClaimable;
   const rewardTabs = [
     ...wheelTabsOf(rewards, {
@@ -268,11 +277,12 @@ export function LobbyScreen({
     // What grows out of the wheel, drawn alike by the desktop wheel and the compact panel.
     const branches: readonly LobbyBranch[] = [...pyramidBranches(pyramid, pyramidLayer, locale), ...cupBranches(cupLayer, cup.serverNow), ...gameBranches];
     const noDialog = dialog === null && setup === undefined;
+    const parcel = { rewards: waiting, locale, localeCode: t.localeCode, covered: !noDialog || layerOpen };
     return (
       <main className="lobbyShell" data-cup-open={layerOpen ? "" : undefined}>
         <Atmosphere place="lobby" />
         <Decor place="lobby" full={false} />
-        <LobbyTopBar labels={t} locale={locale} isAuthed={isAuthed} rewardWaits={anyTaskClaimable || rewardTabs.some(({ waits }) => waits)} newsUnread={news.unread} storeDot={storeDot.shown} onOpen={openDialog} />
+        <LobbyTopBar labels={t} locale={locale} isAuthed={isAuthed} parcel={<LobbyParcel place="row" {...parcel} />} rewardWaits={rewardTabs.some(({ waits }) => waits)} newsUnread={news.unread} storeDot={storeDot.shown} onOpen={openDialog} />
 
         <section className="lobbyContent" aria-labelledby="lobby-title" inert={layerOpen}>
           <h1 className="srOnly" id="lobby-title">{t.lobbyTitle}</h1>
@@ -282,9 +292,10 @@ export function LobbyScreen({
             user={auth.user}
             {...(auth.stats ? { stats: { wins: auth.stats.wins, losses: auth.stats.losses } } : {})}
             rankBadge={auth.rankBadge}
-            balance={auth.balance}
+            balance={waiting.purse}
             onOpen={openAuth}
           />
+          <LobbyParcel place="purse" {...parcel} />
           <LobbyWheel
             disabled={false}
             labels={t}
@@ -505,6 +516,7 @@ function LobbyTopBar({
   labels: t,
   locale,
   isAuthed,
+  parcel,
   rewardWaits,
   newsUnread,
   storeDot,
@@ -513,7 +525,9 @@ function LobbyTopBar({
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly isAuthed: boolean;
-  /** A reward of the daily or weekly tasks, a spin or fruit waits: the button of the daily rewards pulses. */
+  /** The reward that waits, at the row's beginning. */
+  readonly parcel: ReactNode;
+  /** A spin or fruit waits: the button of the daily rewards pulses. */
   readonly rewardWaits: boolean;
   /** Some version brought something the player has not read of: the button has a dot. */
   readonly newsUnread: boolean;
@@ -524,6 +538,7 @@ function LobbyTopBar({
   const updates = updateTexts(locale);
   return (
     <header className="lobbyTopBar">
+      {parcel}
       {!isAuthed ? (
         <IconButton
           className="lobbyLoginButton"

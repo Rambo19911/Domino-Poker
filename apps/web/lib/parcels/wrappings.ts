@@ -8,8 +8,10 @@ export type Spot = readonly [x: number, y: number];
 export interface Wrapping {
   /** It falls into the middle of the window, and its picture is this large there; without it, it opens beside its place. */
   readonly middle?: number;
-  /** From the press until the lid jumps, in milliseconds. */
+  /** From the press until the lid jumps, in milliseconds, when what is in it is known by then. */
   readonly burst: number;
+  /** For so long before that it draws itself together. */
+  readonly draws: number;
   /** How long it stays open, in milliseconds; null: until a button is pressed. */
   readonly hold: number | null;
   readonly coins: number;
@@ -34,6 +36,7 @@ const GOLD = ["#ffd27a", "#fff0c4", "#ffb84a"];
 export const WRAPPINGS: Readonly<Record<ParcelKind, Wrapping>> = {
   small: {
     burst: 330,
+    draws: 140,
     hold: 1_500,
     coins: 10,
     specks: 14,
@@ -50,6 +53,7 @@ export const WRAPPINGS: Readonly<Record<ParcelKind, Wrapping>> = {
   club: {
     middle: 440,
     burst: 1_040,
+    draws: 130,
     hold: 2_700,
     coins: 26,
     specks: 34,
@@ -66,6 +70,7 @@ export const WRAPPINGS: Readonly<Record<ParcelKind, Wrapping>> = {
   casket: {
     middle: 500,
     burst: 1_200,
+    draws: 130,
     hold: 3_600,
     coins: 54,
     specks: 60,
@@ -82,6 +87,7 @@ export const WRAPPINGS: Readonly<Record<ParcelKind, Wrapping>> = {
   egg: {
     middle: 540,
     burst: 1_330,
+    draws: 130,
     hold: null,
     coins: 0,
     specks: 110,

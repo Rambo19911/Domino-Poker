@@ -1,4 +1,4 @@
-import { stirLasts } from "./pose";
+import { settleLasts, stirLasts } from "./pose";
 import { WRAPPINGS } from "./wrappings";
 import type { ParcelKind } from "./parcelKind";
 
@@ -13,11 +13,21 @@ export type Course =
   /** `stirs`: how often it has stirred since it came. */
   | { readonly is: "waiting"; readonly since: number; readonly stirs: number }
   | { readonly is: "stirring"; readonly since: number; readonly stirs: number }
-  | { readonly is: "opening"; readonly since: number }
+  /** It has been pressed, and knocks until it is known what is in it. */
+  | { readonly is: "opening"; readonly since: number; readonly answer: Answer | null }
+  /** Nothing came: it goes back to its place. */
+  | { readonly is: "settling"; readonly since: number }
   /** `since`: when its lid jumped, as the picture has it. `seen`: since when it is looked at. */
   | { readonly is: "open"; readonly since: number; readonly seen: number }
   | { readonly is: "leaving"; readonly since: number; readonly opened: number }
   | { readonly is: "gone" };
+
+/** What became of the question a press is. */
+export interface Answer {
+  /** It has something in it; else it stays shut. */
+  readonly comes: boolean;
+  readonly at: number;
+}
 
 /** What the time alone does not say: `calm`, no motion is wanted; `resting`, nobody sees it; `near`, the pointer is on it. */
 export interface Circumstances {
@@ -41,7 +51,7 @@ type Timed = Exclude<Course, { readonly is: "coming" | "gone" }>;
 
 /** How long it stays in a state; null: until something from outside moves it. */
 function lasts(course: Timed, kind: ParcelKind, near: boolean): number | null {
-  const { burst, hold, coins } = WRAPPINGS[kind];
+  const { hold, coins } = WRAPPINGS[kind];
   switch (course.is) {
     case "arriving":
       return ARRIVES_MS;
@@ -50,7 +60,9 @@ function lasts(course: Timed, kind: ParcelKind, near: boolean): number | null {
     case "stirring":
       return stirLasts(course.stirs);
     case "opening":
-      return burst;
+      return knocksFor(course, kind);
+    case "settling":
+      return settleLasts(kind);
     case "open":
       return hold;
     case "leaving":
@@ -58,10 +70,25 @@ function lasts(course: Timed, kind: ParcelKind, near: boolean): number | null {
   }
 }
 
-/** Without motion only what is read takes its time. */
+/** Until the answer, and never less than the shortest opening: a press that is refused at once is seen to have been heard. */
+function knocksFor({ since, answer }: Extract<Course, { readonly is: "opening" }>, kind: ParcelKind): number | null {
+  if (answer === null) return null;
+  const { burst, draws } = WRAPPINGS[kind];
+  return Math.max(burst - draws, answer.at - since) + (answer.comes ? draws : 0);
+}
+
+/** Without motion only what is read and what is asked take their time. */
 function lastsStill(course: Timed, kind: ParcelKind): number | null {
-  if (course.is === "waiting") return null;
-  return course.is === "open" ? WRAPPINGS[kind].hold : 0;
+  switch (course.is) {
+    case "waiting":
+      return null;
+    case "opening":
+      return course.answer === null ? null : course.answer.at - course.since;
+    case "open":
+      return WRAPPINGS[kind].hold;
+    default:
+      return 0;
+  }
 }
 
 /** When it goes on by itself; null: only something from outside moves it. */
@@ -70,6 +97,12 @@ export function dueAt(course: Course, kind: ParcelKind, { calm, resting, near }:
   const ms = calm ? lastsStill(course, kind) : lasts(course, kind, near);
   if (ms === null) return null;
   return (course.is === "open" ? course.seen : course.since) + ms;
+}
+
+/** With nothing in it, it stays shut. Without motion it is open at once, as it stays. */
+function answered({ answer }: Extract<Course, { readonly is: "opening" }>, at: number, calm: boolean): Course {
+  if (answer?.comes !== true) return { is: "settling", since: at };
+  return { is: "open", since: calm ? at - SETTLED_MS : at, seen: at };
 }
 
 /** What comes after it, from `at` on. */
@@ -82,7 +115,9 @@ export function after(course: Course, at: number, calm: boolean): Course {
     case "stirring":
       return { is: "waiting", since: at, stirs: course.stirs + 1 };
     case "opening":
-      return { is: "open", since: calm ? at - SETTLED_MS : at, seen: at };
+      return answered(course, at, calm);
+    case "settling":
+      return { is: "waiting", since: at, stirs: 0 };
     case "open":
       return { is: "leaving", since: at, opened: course.since };
     case "leaving":
@@ -92,14 +127,16 @@ export function after(course: Course, at: number, calm: boolean): Course {
   }
 }
 
-/** Nobody sees it any more: whatever moves has ended, and an opening has opened. */
+/** Nobody sees it any more: whatever moves has ended, and an opening has opened, or waits for its answer. */
 export function rested(course: Course, now: number): Course {
   switch (course.is) {
     case "arriving":
     case "stirring":
+    case "settling":
     case "leaving":
       return after(course, now, true);
     case "opening":
+      return course.answer === null ? course : rested(after(course, now, true), now);
     case "open":
       return { is: "open", since: now - SETTLED_MS, seen: now };
     default:

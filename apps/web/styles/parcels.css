@@ -4,6 +4,7 @@
   --parcel-tall: 52px;
 
   position: relative;
+  display: block;
   flex: none;
   box-sizing: border-box;
   width: calc(var(--parcel-tall) + 14px);
@@ -40,8 +41,13 @@
 }
 
 /* Its place stays, so nothing moves up while it is open. */
-.parcel:is([data-state="coming"], [data-state="opening"], [data-state="open"], [data-state="leaving"], [data-state="gone"]) {
+.parcel:is([data-state="coming"], [data-state="opening"], [data-state="settling"], [data-state="open"], [data-state="leaving"], [data-state="gone"]) {
   visibility: hidden;
+}
+
+/* Empty as long as it is on its way back: it is drawn here the moment it lands, before the button is there again. */
+.parcel[data-state="settling"] > canvas {
+  visibility: visible;
 }
 
 .parcel > canvas {

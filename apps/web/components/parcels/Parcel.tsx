@@ -33,6 +33,13 @@ export interface ParcelProps {
   readonly covered?: boolean;
   /** The first is the one most players want. With them it stays open until one is pressed. */
   readonly choices?: readonly ParcelChoice[];
+  /**
+   * Asks for what is in it, once for each time it is opened. It knocks until the answer is there and opens with that
+   * instead of `reward`; with null it settles again and can be pressed anew. Without it, it holds what `reward` says.
+   */
+  readonly onPress?: () => Promise<ParcelReward | null>;
+  /** Nothing came, and it stands in its place again. */
+  readonly onSettled?: () => void;
   /** Its lid has jumped. Once. */
   readonly onOpened?: () => void;
   /** So many of its coins are in the purse by now; the last time it is all of them. */
@@ -51,39 +58,43 @@ const writtenIn = (localeCode: string, coins: number): string => `+${numberFor({
  * A reward that waits: a wrapped box that stirs now and then and opens at a press. It takes the place
  * it is put in (`.parcel`, as tall as `--parcel-tall`); what comes out of it is drawn over the window.
  */
-export function Parcel({ kind, reward, label, localeCode, purse, more = 0, covered = false, choices = NO_CHOICES, onOpened, onArrived, onGone }: ParcelProps) {
+export function Parcel({ kind, reward, label, localeCode, purse, more = 0, covered = false, choices = NO_CHOICES, onPress, onSettled, onOpened, onArrived, onGone }: ParcelProps) {
   const place = useRef<HTMLButtonElement | null>(null);
   const small = useRef<HTMLCanvasElement | null>(null);
   const layer = useRef<HTMLDivElement | null>(null);
   const air = useRef<HTMLCanvasElement | null>(null);
   const sum = useRef<HTMLSpanElement | null>(null);
   const counted = useRef(0);
+  const { inside, ask } = useInside(reward, onPress);
   const ground = useGround(place);
   const { state, player } = useParcel(kind, { place, small, layer, air }, ground !== null, covered, {
     purse: () => purse.current,
-    coins: () => reward.coins ?? 0,
+    coins: () => inside().coins ?? 0,
+    onPress: ask,
     onSum: (coins) => {
       counted.current = coins;
       if (sum.current !== null) sum.current.textContent = writtenIn(localeCode, coins);
     },
+    onSettled,
     onOpened,
     onArrived,
     onGone
   });
   useGoingByPress(state === "open" && choices.length === 0, player);
+  useFocusAsItSettles(state, place);
 
   return (
     <>
       <ParcelButton place={place} small={small} label={label} state={state} more={more} player={player} />
       {/* Read aloud once, and whole. */}
-      <span className="srOnly" role="status">{speaks(state) ? spoken(reward, localeCode) : ""}</span>
+      <span className="srOnly" role="status">{speaks(state) ? spoken(inside(), localeCode) : ""}</span>
       {ground === null
         ? null
         : createPortal(
             <div ref={layer} className="parcelLayer" data-kind={kind} data-state={state}>
               <div className="parcelDark" />
               <canvas ref={air} aria-hidden="true" />
-              {speaks(state) ? <ParcelWords reward={reward} shown={writtenIn(localeCode, counted.current)} sum={sum} /> : null}
+              {speaks(state) ? <ParcelWords reward={inside()} shown={writtenIn(localeCode, counted.current)} sum={sum} /> : null}
               {state === "open" ? <Choices choices={choices} onChosen={() => player.current?.leave()} /> : null}
             </div>,
             ground
@@ -103,6 +114,16 @@ function useGround(place: RefObject<HTMLElement | null>): Element | null {
   return ground;
 }
 
+/** What is in it: `reward`, until the answer to a press says it. */
+function useInside(reward: ParcelReward, onPress: ParcelProps["onPress"]) {
+  const given = useRef<ParcelReward | null>(null);
+  const ask = async (): Promise<boolean> => {
+    given.current = (await onPress?.()) ?? null;
+    return given.current !== null;
+  };
+  return { inside: () => given.current ?? reward, ask: onPress && ask };
+}
+
 /** Without buttons to choose from, a press anywhere sends it on. */
 function useGoingByPress(goes: boolean, player: Player): void {
   useEffect(() => {
@@ -111,6 +132,17 @@ function useGoingByPress(goes: boolean, player: Player): void {
     window.addEventListener("click", hurry);
     return () => window.removeEventListener("click", hurry);
   }, [goes, player]);
+}
+
+/** The button is hidden while it is open. If it settles again, whoever pressed it goes on from there. */
+function useFocusAsItSettles(state: State, place: RefObject<HTMLElement | null>): void {
+  const before = useRef(state);
+  useEffect(() => {
+    // Without motion it is back at once, and never seen on its way.
+    const settled = (before.current === "opening" || before.current === "settling") && state === "waiting";
+    before.current = state;
+    if (settled && document.activeElement === document.body) place.current?.focus({ preventScroll: true });
+  }, [state, place]);
 }
 
 interface ParcelButtonProps {

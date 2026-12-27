@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { AuthResult } from "../auth/authApi";
+import { tellOtherTabs } from "./otherTabs";
 
 /** How long to wait before the new day's or week's tasks are asked for again, when the server did not answer. */
 const RETRY_MS = 30_000;
@@ -84,8 +85,12 @@ export function useTaskBoard<Board extends TaskBoard, Claim extends { readonly s
       const id = ++reqRef.current;
       const answer = await api.claim(token, taskId);
       if (answer.ok) {
+        tellOtherTabs();
         if (id === reqRef.current) {
           show(answer.data.state);
+        } else {
+          // Something was asked meanwhile, and that answer may be from before this claim.
+          void refresh();
         }
         return answer.data;
       }

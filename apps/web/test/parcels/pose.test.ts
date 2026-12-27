@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { arrivalPose, lifted, openingPose, openPose, REST, STIRS, stirLasts, stirPose, wayTo, type Pose } from "../../lib/parcels/pose";
+import { arrivalPose, lifted, openingPose, openPose, REST, settleLasts, settlingPose, STIRS, stirLasts, stirPose, wayBack, wayTo, type Pose } from "../../lib/parcels/pose";
 import { PARCEL_KINDS } from "../../lib/parcels/parcelKind";
 import { WRAPPINGS } from "../../lib/parcels/wrappings";
 
@@ -76,6 +76,32 @@ describe.each(PARCEL_KINDS)("the opening of the %s", (kind) => {
     expect(last.leak).toBe(1);
     expect(last.tall).toBeLessThan(0.83);
     expect(last.tall + last.wide).toBe(2);
+  });
+
+  it("knocks on while the answer is not there, draws itself together once it is, and never jumps", () => {
+    const { draws } = WRAPPINGS[kind];
+    const cameAt = 4_000;
+    const at = (ms: number): Pose => openingPose(kind, ms, ms < cameAt ? null : cameAt + draws);
+    let furthest = 0;
+    // From where it stands before the last jump of its own, so that a knock is told from a break.
+    for (let ms = burst; ms < cameAt + draws; ms += 2) furthest = Math.max(furthest, between(at(ms), at(ms + 2)));
+    expect(furthest).toBeLessThan(0.06);
+    const turns = Array.from({ length: 200 }, (_, nth) => at(3_000 + nth * 5).turn);
+    expect(Math.max(...turns)).toBeGreaterThan(0.03);
+    expect(Math.min(...turns)).toBeLessThan(-0.03);
+    // As fast after three seconds as after one.
+    const swings = (from: number): number => Array.from({ length: 250 }, (_, nth) => Math.sign(at(from + nth * 2).turn)).filter((sign, nth, all) => nth > 0 && sign !== all[nth - 1]).length;
+    expect(Math.abs(swings(3_000) - swings(burst + 200))).toBeLessThanOrEqual(1);
+    const last = at(cameAt + draws);
+    expect([last.leak, last.tall < 0.84]).toEqual([1, true]);
+  });
+
+  it("goes back the way it came when nothing came, and stands there as it waits", () => {
+    const lasts = settleLasts(kind);
+    expect(wayBack(kind, 0)).toEqual({ along: 1, down: 1, grown: 1 });
+    expect(wayBack(kind, lasts / 2)).toEqual(wayTo(kind, lasts / 2));
+    expect(wayBack(kind, lasts)).toEqual({ along: 0, down: 0, grown: 0 });
+    expect(between(settlingPose(kind, lasts), REST)).toBeLessThan(0.001);
   });
 
   it("springs up as the lid jumps, and its light goes out with it", () => {

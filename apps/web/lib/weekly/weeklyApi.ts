@@ -1,4 +1,5 @@
 import { jsonInit, requestJson, type AuthResult } from "../auth/authApi";
+import { inTime } from "../daily/inTime";
 
 /**
  * Klienta puses nedēļas uzdevumu HTTP API (pret servera `/weekly/*`). Mirror `dailyApi.ts`.
@@ -41,7 +42,7 @@ export interface WeeklyClaimView {
 
 /** Ielasa nedēļas uzdevumu stāvokli (auth). */
 export function apiWeeklyTasks(token: string): Promise<AuthResult<WeeklyTasksView>> {
-  return requestJson<WeeklyTasksView>("/weekly/tasks", jsonInit("GET", undefined, token));
+  return requestJson<WeeklyTasksView>("/weekly/tasks", inTime(jsonInit("GET", undefined, token)));
 }
 
 /** Savāc uzdevuma balvu (auth). 409 → `not_met`; 400 → nederīgs id. */
@@ -49,5 +50,5 @@ export function apiClaimWeeklyTask(
   token: string,
   taskId: string
 ): Promise<AuthResult<WeeklyClaimView>> {
-  return requestJson<WeeklyClaimView>("/weekly/tasks/claim", jsonInit("POST", { taskId }, token));
+  return requestJson<WeeklyClaimView>("/weekly/tasks/claim", inTime(jsonInit("POST", { taskId }, token)));
 }

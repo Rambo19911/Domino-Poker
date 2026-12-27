@@ -75,6 +75,23 @@
   .lobbyTopBar {
     gap: 6px;
   }
+  /* How many come after it stands out to that side. */
+  .lobbyTopBar > .lobbyParcel {
+    margin-right: calc(var(--corner-gap) - 6px);
+  }
+}
+
+/* The reward that waits (parcels.css), first in the row and on the buttons' lower line. It is a little
+   taller than they are, and must not move them. */
+.lobbyTopBar > .lobbyParcel {
+  align-self: flex-end;
+  margin-top: -8px;
+}
+
+/* The bar stays over a layer, and there the parcel would lie on the layer's head. What an open one shows
+   is over the whole window, and waits as well. */
+.lobbyShell[data-cup-open] :is(.lobbyTopBar > .lobbyParcel, .parcelLayer) {
+  display: none;
 }
 
 /* A layer open over the lobby (the cup's arena) holds to the window, the page under it

@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import { after, dueAt, isMoving, rested, seenAgain, SETTLED_MS, type Course } from "../../lib/parcels/course";
+import { WRAPPINGS } from "../../lib/parcels/wrappings";
 
 const SEEN = { calm: false, resting: false, near: false };
 const CALM = { ...SEEN, calm: true };
 const waiting = (stirs: number): Course => ({ is: "waiting", since: 1_000, stirs });
-const opening: Course = { is: "opening", since: 1_000 };
+const asking: Course = { is: "opening", since: 1_000, answer: null };
+/** The answer came this much after the press. */
+const answered = (ms: number, comes = true): Course => ({ is: "opening", since: 1_000, answer: { comes, at: 1_000 + ms } });
+const opening = answered(0);
+const settling: Course = { is: "settling", since: 1_000 };
 const open: Course = { is: "open", since: 1_000, seen: 1_000 };
 const leaving: Course = { is: "leaving", since: 5_000, opened: 1_000 };
 
@@ -18,6 +23,26 @@ describe("when a parcel goes on by itself", () => {
   it("knocks longer the dearer it is, and with less motion not at all", () => {
     expect((["small", "club", "casket", "egg"] as const).map((kind) => dueAt(opening, kind, SEEN)! - 1_000)).toEqual([330, 1_040, 1_200, 1_330]);
     expect(dueAt(opening, "egg", CALM)).toBe(1_000);
+  });
+
+  it("knocks until the answer is there: no less than ever, and a moment more when that is late", () => {
+    for (const kind of ["small", "club", "casket", "egg"] as const) {
+      expect(dueAt(asking, kind, SEEN)).toBeNull();
+      expect(dueAt(asking, kind, CALM)).toBeNull();
+      // As long as it has not begun to draw itself together, the answer costs no time.
+      const { burst, draws } = WRAPPINGS[kind];
+      expect(dueAt(answered(burst - draws), kind, SEEN)).toBe(1_000 + burst);
+      expect(dueAt(answered(5_000), kind, SEEN)).toBe(6_000 + draws);
+    }
+    expect(dueAt(answered(700), "club", CALM)).toBe(1_700);
+  });
+
+  it("knocks as long when nothing comes, and then goes back the way it came", () => {
+    expect(dueAt(answered(3, false), "club", SEEN)).toBe(1_000 + 910);
+    expect(dueAt(answered(3, false), "small", SEEN)).toBe(1_000 + 190);
+    expect(dueAt(answered(5_000, false), "club", SEEN)).toBe(6_000);
+    expect((["small", "club", "casket", "egg"] as const).map((kind) => dueAt(settling, kind, SEEN)! - 1_000)).toEqual([190, 460, 460, 460]);
+    expect(dueAt(settling, "club", CALM)).toBe(1_000);
   });
 
   it("stays open longer the more there is to see, and a thing until a button is pressed", () => {
@@ -33,7 +58,7 @@ describe("when a parcel goes on by itself", () => {
   });
 
   it("nothing is due where nobody sees it, before its pictures are there, and once it is gone", () => {
-    for (const course of [waiting(0), opening, open, leaving]) expect(dueAt(course, "club", { ...SEEN, resting: true })).toBeNull();
+    for (const course of [waiting(0), asking, opening, settling, open, leaving]) expect(dueAt(course, "club", { ...SEEN, resting: true })).toBeNull();
     expect([dueAt({ is: "coming" }, "club", SEEN), dueAt({ is: "gone" }, "club", SEEN)]).toEqual([null, null]);
   });
 });
@@ -49,6 +74,11 @@ describe("the way of a parcel", () => {
     for (const course of [{ is: "gone" }, { is: "coming" }] as const) expect(after(course, 9_000, false)).toBe(course);
   });
 
+  it("goes back to its place when nothing came, and waits there from the beginning", () => {
+    expect(after(answered(5_000, false), 6_000, false)).toEqual({ is: "settling", since: 6_000 });
+    expect(after(settling, 1_460, false)).toEqual({ is: "waiting", since: 1_460, stirs: 0 });
+  });
+
   it("with less motion it opens as it then stays", () => {
     expect(after(opening, 20_000, true)).toEqual({ is: "open", since: 20_000 - SETTLED_MS, seen: 20_000 });
   });
@@ -59,6 +89,9 @@ describe("the way of a parcel", () => {
     expect(rested({ is: "stirring", since: 19_900, stirs: 1 }, now)).toEqual({ is: "waiting", since: now, stirs: 2 });
     for (const course of [opening, open]) expect(rested(course, now)).toEqual({ is: "open", since: now - SETTLED_MS, seen: now });
     expect(rested(leaving, now)).toEqual({ is: "gone" });
+    for (const course of [answered(0, false), settling]) expect(rested(course, now)).toEqual({ is: "waiting", since: now, stirs: 0 });
+    // What is in it nobody knows yet.
+    expect(rested(asking, now)).toBe(asking);
     for (const course of [waiting(3), { is: "coming" }, { is: "gone" }] as const) expect(rested(course, now)).toBe(course);
   });
 
@@ -69,7 +102,7 @@ describe("the way of a parcel", () => {
   });
 
   it("moves in all but three of its states", () => {
-    const moving = ([{ is: "coming" }, { is: "arriving", since: 0 }, waiting(0), { is: "stirring", since: 0, stirs: 0 }, opening, open, leaving, { is: "gone" }] as const).filter(isMoving);
-    expect(moving.map(({ is }) => is)).toEqual(["arriving", "stirring", "opening", "open", "leaving"]);
+    const moving = ([{ is: "coming" }, { is: "arriving", since: 0 }, waiting(0), { is: "stirring", since: 0, stirs: 0 }, asking, settling, open, leaving, { is: "gone" }] as const).filter(isMoving);
+    expect(moving.map(({ is }) => is)).toEqual(["arriving", "stirring", "opening", "settling", "open", "leaving"]);
   });
 });

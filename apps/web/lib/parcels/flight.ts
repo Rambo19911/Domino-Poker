@@ -58,11 +58,11 @@ export function throwCoins(kind: ParcelKind, stage: Stage): readonly Coin[] {
   });
 }
 
-/** Where a coin is `ms` after the lid jumped: up, down, one small bounce, and then it lies. Null while it is still inside. */
+/** Where a coin is `ms` after the lid jumped: up, down onto its place, one small bounce, and then it lies. Null while it is still inside. */
 export function coinAt({ nth, from, vx, vy, ground, late, spin, turn }: Coin, ms: number): CoinPlace | null {
   const t = (ms - late) / 1000;
   if (t <= 0) return null;
-  const falls = (-vy + Math.sqrt(vy ** 2 + 2 * GRAVITY * Math.max(0, ground - from.y))) / GRAVITY;
+  const falls = (-vy + Math.sqrt(vy ** 2 + 2 * GRAVITY * (ground - from.y))) / GRAVITY;
   const turned = (seconds: number): number => turn + seconds * spin * 3.4;
   if (t < falls) return { x: from.x + vx * t, y: from.y + vy * t + (GRAVITY * t * t) / 2, turn: turned(t) };
   const bounce = 0.24 + 0.08 * chance(nth);

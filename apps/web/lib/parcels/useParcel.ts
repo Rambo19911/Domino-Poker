@@ -18,7 +18,7 @@ export interface ParcelParts {
 }
 
 /** What it asks and tells; always the newest is used. */
-export type ParcelLink = Pick<ParcelScreen, "purse" | "coins"> & Pick<ParcelTold, "onSum"> & { readonly [K in "onOpened" | "onArrived" | "onGone"]: ParcelTold[K] | undefined };
+export type ParcelLink = Pick<ParcelScreen, "purse" | "coins"> & Pick<ParcelTold, "onSum"> & { readonly [K in "onPress" | "onSettled" | "onOpened" | "onArrived" | "onGone"]: ParcelTold[K] | undefined };
 type PlayerRef = RefObject<ParcelPlayer | null>;
 
 function screenOf({ place, small, layer, air }: ParcelParts, link: RefObject<ParcelLink>): ParcelScreen | null {
@@ -28,6 +28,8 @@ function screenOf({ place, small, layer, air }: ParcelParts, link: RefObject<Par
 
 const toldTo = (link: RefObject<ParcelLink>, onCourse: ParcelTold["onCourse"]): ParcelTold => ({
   onCourse,
+  onPress: () => link.current.onPress?.(),
+  onSettled: () => link.current.onSettled?.(),
   onSum: (coins) => link.current.onSum(coins),
   onOpened: () => link.current.onOpened?.(),
   onArrived: (coins) => link.current.onArrived?.(coins),
@@ -65,7 +67,11 @@ export function useParcel(kind: ParcelKind, parts: ParcelParts, ready: boolean, 
     };
   }, [kind, ready, held]);
 
-  useLayoutEffect(() => player.current?.rest(covered || document.hidden), [covered]);
+  useLayoutEffect(() => {
+    player.current?.rest(covered || document.hidden);
+    // Its place may have been off the page under what lay over it, or have moved.
+    if (!covered) player.current?.measure();
+  }, [covered]);
   useDress(kind, ready, held.place, player);
   return { state, player };
 }

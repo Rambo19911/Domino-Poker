@@ -38,7 +38,7 @@ export function LiveText({ text, className, fresh }: { readonly text: string; re
 }
 
 /** The signs of a text as they are read: an emoji made of several characters is one. */
-function signsOf(text: string): readonly string[] {
+export function signsOf(text: string): readonly string[] {
   return typeof Intl.Segmenter === "function" ? Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text), ({ segment }) => segment) : [...text];
 }
 

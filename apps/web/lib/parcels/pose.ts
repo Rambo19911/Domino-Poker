@@ -144,24 +144,40 @@ export function wayTo(kind: ParcelKind, ms: number): Way {
   return { along, down, grown: down };
 }
 
-/** From the press until its lid jumps. */
-export function openingPose(kind: ParcelKind, ms: number): Pose {
-  const { middle, burst } = WRAPPINGS[kind];
-  const { along, down } = wayTo(kind, ms);
-  if (along < 1) return stretched(1 + 0.1 * down, { turn: (middle === undefined ? 0.06 : 0.16) * sin(along * PI), bow: -0.22 * along });
-  if (middle !== undefined) return knockingPose(ms - FALL_MS, burst - FALL_MS);
-  const drawn = part(ms, STEP_MS, burst);
+/** The same way back into its place, which takes it as long. */
+export const settleLasts = (kind: ParcelKind): number => (WRAPPINGS[kind].middle === undefined ? STEP_MS : FALL_MS);
+export const wayBack = (kind: ParcelKind, ms: number): Way => wayTo(kind, settleLasts(kind) - ms);
+export const settlingPose = (kind: ParcelKind, ms: number): Pose => underWay(kind, wayBack(kind, ms));
+
+const underWay = (kind: ParcelKind, { along, down }: Way): Pose =>
+  stretched(1 + 0.1 * down, { turn: (WRAPPINGS[kind].middle === undefined ? 0.06 : 0.16) * sin(along * PI), bow: -0.22 * along });
+
+/** From the press until its lid jumps, which is `bursts` ms after it; null: nobody knows yet when. */
+export function openingPose(kind: ParcelKind, ms: number, bursts: number | null = WRAPPINGS[kind].burst): Pose {
+  const { middle, burst, draws } = WRAPPINGS[kind];
+  const way = wayTo(kind, ms);
+  if (way.along < 1) return underWay(kind, way);
+  const drawn = bursts === null ? 0 : part(ms, bursts - draws, bursts);
+  if (middle !== undefined) return knockingPose(ms - FALL_MS, burst - FALL_MS, drawn, 0.2);
+  // It opens at once, and knocks only when it has to wait.
+  if (bursts !== burst) return knockingPose(ms - STEP_MS, SMALL_KNOCKS_MS, drawn, 0);
   return stretched(1 - 0.19 * ease(drawn), { leak: drawn });
 }
 
-/** It has landed and knocks from inside, faster and faster, and at last draws itself together. */
-function knockingPose(ms: number, lasts: number): Pose {
+/** The small one knocks its hardest after this long. */
+const SMALL_KNOCKS_MS = 580;
+
+/**
+ * It has landed, `lands` hard, and knocks from inside, faster and faster until `lasts` ms have gone by and then as fast
+ * as it is. At last it draws itself together, `drawn` from 0 to 1.
+ */
+function knockingPose(ms: number, lasts: number, drawn: number, lands: number): Pose {
   const t = ms / 1000;
+  const fastest = lasts / 1000;
   const way = part(ms, 0, lasts);
   const strength = 0.25 + 0.95 * way;
-  const beat = (from: number, faster: number): number => 2 * PI * (from * t + faster * t * t);
-  const drawn = ease(part(ms, lasts - 130, lasts));
-  return stretched(1 - 0.05 * way - 0.13 * drawn - 0.2 * exp(-10 * t) * cos(24 * t), {
+  const beat = (from: number, faster: number): number => 2 * PI * (from * t + faster * (t < fastest ? t * t : fastest * (2 * t - fastest)));
+  return stretched(1 - 0.05 * way - 0.13 * ease(drawn) - lands * exp(-10 * t) * cos(24 * t), {
     turn: 0.038 * strength * sin(beat(6, 9)),
     lid: (0.012 + 0.05 * way) * abs(sin(beat(4, 7))),
     tilt: 0.04 * strength * sin(beat(5, 8)),

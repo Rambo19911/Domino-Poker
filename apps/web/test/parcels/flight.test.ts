@@ -28,9 +28,8 @@ describe("the coins", () => {
       expect(Math.max(...way.map(({ y }) => y))).toBeLessThanOrEqual(Math.max(coin.from.y, coin.ground) + 0.001);
       expect(way.at(-1)).toEqual(coinAt(coin, 60_000));
       expect(way.at(-1)!.y).toBe(coin.ground);
-      // But one that comes to lie higher than it came out is up there as it lands.
-      const upThere = Math.max(0, coin.from.y - coin.ground);
-      for (const [nth, at] of way.entries()) if (nth > 0) expect(Math.hypot(at.x - way[nth - 1]!.x, at.y - way[nth - 1]!.y)).toBeLessThan(7 + upThere);
+      // Also one that comes to lie higher than it came out.
+      for (const [nth, at] of way.entries()) if (nth > 0) expect(Math.hypot(at.x - way[nth - 1]!.x, at.y - way[nth - 1]!.y)).toBeLessThan(7);
     }
   });
 

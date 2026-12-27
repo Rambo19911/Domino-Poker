@@ -8,7 +8,7 @@ import { after, dueAt, isMoving, rested, seenAgain, SETTLED_MS, type Course } fr
 import { ease, easeOut, part } from "./curves";
 import { drawCoins, drawLight, drawOpen, drawShut, type Thrown } from "./draw";
 import { coinsHome, throwCoins, throwSpecks } from "./flight";
-import { arrivalPose, lifted, openingPose, openPose, REST, stirPose, wayTo, type Pose } from "./pose";
+import { arrivalPose, lifted, openingPose, openPose, REST, settlingPose, stirPose, wayBack, wayTo, type Pose, type Way } from "./pose";
 import { ownSize, stageOf, standingAt, type Point, type Stage } from "./stage";
 import { WRAPPINGS } from "./wrappings";
 import type { ParcelKind } from "./parcelKind";
@@ -28,6 +28,10 @@ export interface ParcelScreen {
 
 export interface ParcelTold {
   readonly onCourse: (is: Course["is"]) => void;
+  /** Whether something is in it: it knocks until that is known. Undefined: there is, and nobody has to be asked. */
+  readonly onPress: () => Promise<boolean> | undefined;
+  /** Nothing came, and it stands in its place again. */
+  readonly onSettled: () => void;
   /** The sum in its words, as it counts up. */
   readonly onSum: (coins: number) => void;
   readonly onOpened: () => void;
@@ -103,7 +107,18 @@ export class ParcelPlayer {
 
   press(): void {
     if (this.course.is !== "waiting" && this.course.is !== "stirring" && this.course.is !== "arriving") return;
-    this.enter({ is: "opening", since: performance.now() });
+    this.enter({ is: "opening", since: performance.now(), answer: null });
+    const asked = this.told.onPress();
+    if (asked === undefined) this.answered(true);
+    else void asked.then((comes) => this.answered(comes), () => this.answered(false));
+    this.goOn();
+  }
+
+  private answered(comes: boolean): void {
+    // It may have been taken off the page meanwhile.
+    if (this.course.is !== "opening") return;
+    this.course = { ...this.course, answer: { comes, at: performance.now() } };
+    if (this.resting) this.enter(rested(this.course, performance.now()));
     this.goOn();
   }
 
@@ -155,10 +170,11 @@ export class ParcelPlayer {
   }
 
   private get isInAir(): boolean {
-    return this.course.is === "opening" || this.course.is === "open" || this.course.is === "leaving";
+    return isInAir(this.course);
   }
 
   private enter(next: Course): void {
+    const lands = this.isInAir && next.is === "waiting";
     // It is only now that the lid lifts for a pointer that was there first.
     if (this.course.is === "arriving") this.near = { since: performance.now(), from: 0, to: this.near.to };
     this.course = next;
@@ -167,7 +183,13 @@ export class ParcelPlayer {
     if (next.is === "open") this.burst();
     if (next.is === "leaving") this.sendHome();
     this.told.onCourse(next.is);
+    if (lands) this.land();
     if (next.is === "gone") this.end();
+  }
+
+  private land(): void {
+    this.clear();
+    this.told.onSettled();
   }
 
   private begin(): void {
@@ -231,7 +253,7 @@ export class ParcelPlayer {
     const { art, course } = this;
     if (art === null) return;
     try {
-      if (course.is === "opening" || course.is === "open" || course.is === "leaving") this.drawAir(art, course, now);
+      if (isInAir(course)) this.drawAir(art, course, now);
       else if (course.is !== "coming" && course.is !== "gone") this.drawPlace(art, course, now);
     } catch (error) {
       console.error("A parcel could not be drawn", error);
@@ -253,7 +275,7 @@ export class ParcelPlayer {
     drawShut(pen, { kind, art, foot: standingAt(kind, { x: 0, y: 0 }, own), size: own, pose, seen });
   }
 
-  private drawAir(art: ParcelArt, course: Extract<Course, { is: "opening" | "open" | "leaving" }>, now: number): void {
+  private drawAir(art: ParcelArt, course: InAir, now: number): void {
     const { airPen: pen, stage } = this;
     if (pen === null || stage === null) return;
     const { air } = this.screen;
@@ -262,16 +284,21 @@ export class ParcelPlayer {
     pen.clearRect(0, 0, air.width, air.height);
     pen.setTransform(density * stage.scale, 0, 0, density * stage.scale, density * stage.left, density * stage.top);
     pen.imageSmoothingQuality = "high";
-    if (course.is === "opening") this.drawOpening(pen, art, stage, now - course.since);
+    if (course.is === "opening") this.drawOpening(pen, art, stage, course, now - course.since);
+    else if (course.is === "settling") this.drawUnderWay(pen, art, stage, wayBack(this.kind, now - course.since), settlingPose(this.kind, now - course.since));
     else if (course.is === "open") this.drawOpened(pen, art, stage, now - course.since, null, now);
     else this.drawOpened(pen, art, stage, now - course.opened, course.since - course.opened, now);
   }
 
-  private drawOpening(pen: Pen, art: ParcelArt, { home, own, open, size }: Stage, ms: number): void {
-    const { kind } = this;
-    const { along, down, grown } = wayTo(kind, ms);
+  private drawOpening(pen: Pen, art: ParcelArt, stage: Stage, { since, answer }: Extract<Course, { is: "opening" }>, ms: number): void {
+    const due = answer?.comes === true ? this.due() : null;
+    this.drawUnderWay(pen, art, stage, wayTo(this.kind, ms), openingPose(this.kind, ms, due === null ? null : due - since));
+  }
+
+  /** Between its place and where it opens. */
+  private drawUnderWay(pen: Pen, art: ParcelArt, { home, own, open, size }: Stage, { along, down, grown }: Way, pose: Pose): void {
     const foot: Point = { x: home.x + (open.x - home.x) * along, y: home.y + (open.y - home.y) * down };
-    drawShut(pen, { kind, art, foot, size: own + (size - own) * grown, pose: openingPose(kind, ms), seen: 1 });
+    drawShut(pen, { kind: this.kind, art, foot, size: own + (size - own) * grown, pose, seen: 1 });
   }
 
   /** `ms`: since its lid jumped; `leaves`: when after that it began to go, null while it stays. */
@@ -357,6 +384,10 @@ export class ParcelPlayer {
     purse()?.style.removeProperty("scale");
   }
 }
+
+/** It is drawn over the window, and not in its place. */
+type InAir = Extract<Course, { is: "opening" | "settling" | "open" | "leaving" }>;
+const isInAir = (course: Course): course is InAir => course.is === "opening" || course.is === "settling" || course.is === "open" || course.is === "leaving";
 
 function poseIn(course: Extract<Course, { is: "arriving" | "waiting" | "stirring" }>, now: number): Pose {
   if (course.is === "waiting") return REST;

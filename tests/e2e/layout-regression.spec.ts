@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
 
-import { SEASON_LOOKS, type SeasonId } from "@domino-poker/shared";
+import { DAILY_TASKS, SEASON_LOOKS, type SeasonId } from "@domino-poker/shared";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { PUBLIC_PAGES } from "../../apps/web/lib/publicPages";
 import { PUBLIC_ROUTES } from "../../apps/web/lib/site";
+import { weeklyTasks, type TaskChanges } from "../../apps/web/test/boss/weeklyTasks";
 import { CUP_RUN, mockCup, STATES } from "./cup-mocks";
 import { isOver, LAPTOP, linesIn, OWNERS, playServer, SMALL } from "./decor-parts";
 import { overlapsOf } from "./lobby-parts";
@@ -324,6 +325,84 @@ test.describe("no part of the lobby lies over another", () => {
         expect(await overlapsOf(page), `${where}, scrolled to the end`).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${where} scrolls sideways`).toBe(0);
       }
+    });
+  }
+});
+
+// A reward that waits stands first in the top row, and on a phone beside the purse. It comes and goes while the player
+// looks, so nothing may move with it, and it lies on nothing.
+test.describe("the reward that waits in the lobby", () => {
+  const won = { progress: 1, claimable: true };
+  const day = (done: number) => ({
+    serverDay: "20261227",
+    secondsUntilReset: 3_600,
+    anyClaimable: done > 0,
+    tasks: DAILY_TASKS.map((task, nth) => ({ ...task, progress: nth < done ? 1 : 0, claimed: false, unlocked: nth === 0, claimable: nth === 0 && done > 0 }))
+  });
+  const waiting: Readonly<Record<string, readonly [number, TaskChanges]>> = {
+    none: [0, {}],
+    small: [4, { mp_finish_20: won, sp_epic50_x2: won, boss30: won, boss50: won }],
+    club: [0, { mp_finish_20: won, boss50: won }],
+    casket: [0, { boss50: won }]
+  };
+  /** Where every part of the lobby is, but the parcel; how the page scrolls; and what the parcel lies on. */
+  const lobby = (page: Page) =>
+    page.evaluate(() => {
+      const parcel = document.querySelector(".lobbyParcel");
+      const parts = [...document.querySelectorAll("main.lobbyShell *")].filter((part) => part.getClientRects().length > 0 && !parcel?.contains(part));
+      const places = parts.map((part) => {
+        const { x, y, width, height } = part.getBoundingClientRect();
+        return `${part.tagName} ${part.getAttribute("class")} ${[x, y, width, height].map((px) => px.toFixed(1)).join()}`;
+      });
+      const mine = parcel === null ? [] : [...parcel.querySelectorAll(".parcel, .parcel > b")].map((part) => part.getBoundingClientRect());
+      const words = document.createTreeWalker(document.querySelector("main")!, NodeFilter.SHOW_TEXT);
+      const others = parts.filter((part) => part.matches(".lobbyTopBar > button, .lobbyProfileAvatar, .lobbyProfileBalance, .lobbyPlate, .bossBranchWheel, .pyrBranchWheel, .playButton, .compactPlayButton")).map((part) => [part.className, part.getBoundingClientRect()] as const);
+      for (let node = words.nextNode(); node !== null; node = words.nextNode()) {
+        if (parcel?.contains(node) || node.parentElement!.closest(".srOnly") !== null) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const line of range.getClientRects()) others.push([node.textContent!, line]);
+      }
+      const shared = (a: DOMRect, b: DOMRect): boolean => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+      // The wheel and a phone's coin are round.
+      const round = [...document.querySelectorAll(".modeWheel, .compactLobbyLogo")].map((part) => part.getBoundingClientRect()).filter(({ width }) => width > 0);
+      const nearest = (from: number, to: number, at: number): number => Math.max(from, Math.min(to, at)) - at;
+      const onRound = mine.some((box) => round.some(({ x, y, width }) => Math.hypot(nearest(box.left, box.right, x + width / 2), nearest(box.top, box.bottom, y + width / 2)) < width / 2));
+      const { scrollWidth, scrollHeight } = document.documentElement;
+      return {
+        places,
+        page: [scrollWidth, scrollHeight],
+        lies: [...others.filter(([, other]) => mine.some((box) => shared(box, other))).map(([name]) => name), ...(onRound ? ["the wheel"] : [])],
+        inside: mine.every(({ left, top, right, bottom }) => left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight),
+        tall: mine[0]?.height
+      };
+    });
+
+  for (const [width, height] of [[1920, 1080], [1366, 768], [1100, 768], [1024, 768], [390, 844]] as const) {
+    test(`moves nothing and lies on nothing at ${width}x${height}, with the Boss Arena and without it`, async ({ page }) => {
+      // Of the names under the numbers beside a phone's picture, these two are among the longest.
+      for (const language of ["en", "lt"])
+        for (const arena of [true, false]) {
+          let before: Awaited<ReturnType<typeof lobby>> | undefined;
+          for (const [kind, [done, tasks]] of Object.entries(waiting)) {
+            const where = `${kind}, ${language}, ${arena ? "with" : "without"} the arena`;
+            await page.unrouteAll();
+            await playServer(page, { size: { width, height }, language }, () => [], { "/daily/tasks": day(done), "/weekly/tasks": weeklyTasks(tasks) });
+            await page.goto("/");
+            // The account's lobby, once its purse has come in: that slides.
+            await expect(page.locator(".lobbyDailyButton"), where).toBeVisible();
+            await page.locator(".lobbyProfileBalance").evaluate((purse) => Promise.all(purse.getAnimations().map(({ finished }) => finished)));
+            if (!arena) await page.addStyleTag({ content: "[data-boss-branch], .bossBranchArt { display: none !important }" });
+            if (kind !== "none") await expect(page.locator(".parcel"), where).toHaveAttribute("data-state", "waiting");
+            else await expect(page.locator(".lobbyParcel"), where).toHaveCount(0);
+            const now = await lobby(page);
+            expect(now.lies, where).toEqual([]);
+            before ??= now;
+            expect(now.places, where).toEqual(before.places);
+            expect(now.page, where).toEqual(before.page);
+            if (kind !== "none") expect([now.tall, now.inside], where).toEqual([width === 390 ? 46 : 52, true]);
+          }
+        }
     });
   }
 });

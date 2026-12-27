@@ -511,7 +511,7 @@ describe("the lobby around its layers", () => {
     expect(modes.filter((button) => button.disabled)).toEqual([]);
   });
 
-  it("makes the tasks button pulse when a weekly reward waits, and only then", async () => {
+  it("does not let the tasks button pulse when a weekly reward waits: that has a parcel of its own", async () => {
     render(<Lobby />);
     await settle();
     expect(topBarButton(DAILY).className).not.toContain("dailyPulse");
@@ -520,8 +520,8 @@ describe("the lobby around its layers", () => {
     weeklyClaimable = true;
     render(<Lobby />);
     await settle();
-    expect(topBarButton(DAILY).className).toContain("dailyPulse");
-    expect(topBarButton(DAILY).getAttribute("data-claimable")).toBe("true");
+    expect(topBarButton(DAILY).className).not.toContain("dailyPulse");
+    expect(topBarButton(DAILY).hasAttribute("data-claimable")).toBe(false);
   });
 
   it("asks what waits again each time the daily rewards open: a spin may have been made on another device", async () => {
@@ -747,7 +747,7 @@ describe("the Boss Arena's branch and layer", () => {
       expect(branch(place).hasAttribute("data-dot")).toBe(true);
       expect(branch(place).getAttribute("aria-label")).toBe("Boss Arena: Claim");
     }
-    expect(topBarButton(DAILY).className).toContain("dailyPulse");
+    expect(topBarButton(DAILY).className).not.toContain("dailyPulse");
   });
 
   it("loads no boss's portrait before the arena is open", () => {

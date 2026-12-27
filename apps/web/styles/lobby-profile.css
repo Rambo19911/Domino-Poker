@@ -86,6 +86,25 @@
   border: 1px solid rgb(var(--coin-rgb) / 0.34);
   animation: balanceEnter var(--motion-slow) var(--ease-standard) both;
 }
+/* On a phone the reward that waits (parcels.css) stands to the left of the purse, however wide that is.
+   A browser that cannot place one thing by another shows none there: the tasks' window pays as well. */
+.lobbyContent > .lobbyParcel {
+  display: none;
+}
+@supports (anchor-name: --purse) {
+  .lobbyProfileBalance {
+    anchor-name: --purse;
+  }
+  .lobbyContent > .lobbyParcel {
+    position: absolute;
+    right: calc(anchor(--purse left) + 20px);
+    /* As high as the longest name of a number beside the picture leaves room for it: two lines of it. */
+    bottom: calc(anchor(--purse bottom) - 12px);
+    /* Over the profile, which is a button as wide as the page. */
+    z-index: 3;
+    display: block;
+  }
+}
 .lobbyProfileBalance .coinBalanceIcon {
   width: 15px;
   height: 15px;

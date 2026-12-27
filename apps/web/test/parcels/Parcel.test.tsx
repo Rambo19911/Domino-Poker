@@ -21,7 +21,7 @@ const CLUB = { burst: 1_040, hold: 2_700, leaves: 640 + 26 * 14 + 200 };
 
 let pen: ReturnType<typeof stubPen>;
 let play: ReturnType<typeof vi.spyOn>;
-const told = { onOpened: vi.fn(), onArrived: vi.fn(), onGone: vi.fn() };
+const told = { onOpened: vi.fn(), onArrived: vi.fn(), onSettled: vi.fn(), onGone: vi.fn() };
 const purse = createRef<HTMLElement>();
 
 const button = (): HTMLElement => screen.getByRole("button", { name: "Open your reward: Weekly task", hidden: true });
@@ -364,6 +364,184 @@ describe("a parcel that is pressed", () => {
     view.unmount();
     pass(20_000);
     expect([vi.getTimerCount(), told.onOpened.mock.calls.length, told.onGone.mock.calls.length, sounds()]).toEqual([0, 0, 0, []]);
+  });
+});
+
+describe("a parcel whose press is a question", () => {
+  type Answer = ParcelProps["reward"] | null;
+  let answer: (what: Answer) => Promise<void>;
+  let fails: () => Promise<void>;
+  const onPress = vi.fn();
+
+  beforeEach(() => {
+    onPress.mockReset().mockImplementation(
+      () =>
+        new Promise<Answer>((resolve, reject) => {
+          answer = (what) => act(async () => resolve(what));
+          fails = () => act(async () => reject(new Error("cut off")));
+        })
+    );
+  });
+
+  /** It has been pressed, and waits for the answer. */
+  async function pressed(props: Partial<ParcelProps> = {}) {
+    const view = await stand({ onPress, ...props });
+    pass(700);
+    fireEvent.click(button());
+    return view;
+  }
+
+  it("asks once however often it is pressed, and an answer in time costs no time", async () => {
+    await pressed();
+    fireEvent.click(button());
+    pass(300);
+    fireEvent.click(button());
+    await answer(TASK);
+    expect([onPress.mock.calls.length, state()]).toEqual([1, "opening"]);
+    pass(CLUB.burst - 300 - 20);
+    expect(state()).toBe("opening");
+    pass(40);
+    expect(state()).toBe("open");
+    pass(10_000);
+    expect([onPress.mock.calls.length, told.onOpened.mock.calls.length, told.onSettled.mock.calls.length, told.onGone.mock.calls.length]).toEqual([1, 1, 0, 1]);
+  });
+
+  it("knocks as long as the answer takes, and opens with what that says, not with what it was thought to hold", async () => {
+    await pressed();
+    pass(8_000);
+    expect([state(), words(), told.onOpened.mock.calls.length]).toEqual(["opening", "", 0]);
+    expect(pictures(500)).toBeGreaterThan(20);
+    await answer({ coins: 15_000, why: "2 daily tasks" });
+    // It draws itself together first.
+    pass(100);
+    expect(state()).toBe("opening");
+    pass(50);
+    expect(state()).toBe("open");
+    pass(1_500);
+    expect(words()).toBe("+15,0002 daily tasks");
+    expect(screen.getByRole("status").textContent).toBe("+15,000. 2 daily tasks");
+    pass(5_000);
+    expect(told.onArrived.mock.lastCall).toEqual([15_000]);
+  });
+
+  it.each(["nothing", "an error"] as const)("goes back to its place when %s comes, dark no more, and can be pressed again", async (what) => {
+    await pressed();
+    button().blur();
+    pass(3_000);
+    expect(layer().dataset.on).toBe("");
+    await (what === "nothing" ? answer(null) : fails());
+    expect(state()).toBe("settling");
+    pass(480);
+    expect([state(), layer().dataset.on, layer().querySelector("canvas")!.width, words()]).toEqual(["waiting", undefined, 0, ""]);
+    expect([told.onSettled.mock.calls.length, told.onOpened.mock.calls.length, told.onArrived.mock.calls.length, told.onGone.mock.calls.length]).toEqual([1, 0, 0, 0]);
+    expect(purse.current!.getAttribute("style")).toBe("color: gold;");
+    // The button was hidden meanwhile, and the keyboard goes on at it.
+    expect(document.activeElement).toBe(button());
+    // It does not stir under the keyboard's focus.
+    button().blur();
+    pass(2_300);
+    expect(state()).toBe("stirring");
+    fireEvent.click(button());
+    await answer(TASK);
+    pass(CLUB.burst + 20);
+    expect([onPress.mock.calls.length, state()]).toEqual([2, "open"]);
+  });
+
+  it.each([true, false])("gives the keyboard back to the button when nothing came (motion: %s)", async (moves) => {
+    wantMotion(moves);
+    await pressed();
+    // As a browser does when what has the focus is hidden.
+    button().blur();
+    await answer(null);
+    pass(2_000);
+    expect([state(), document.activeElement]).toEqual(["waiting", button()]);
+  });
+
+  it("draws itself together before it opens, when the answer has come", async () => {
+    // The large ones are measured by the window, which has no size here.
+    await pressed({ kind: "small" });
+    pass(5_000);
+    /** How low it is pressed in so many ms: the least share of its height. */
+    const lowest = (ms: number): number => {
+      const scale = vi.fn();
+      Object.assign(pen.pen, { scale });
+      pass(ms);
+      return Math.min(...scale.mock.calls.map(([across, tall]) => (tall as number) / (across as number)));
+    };
+    const knocking = lowest(1_000);
+    await answer(TASK);
+    expect(lowest(120)).toBeLessThan(knocking - 0.1);
+    expect(state()).toBe("opening");
+  });
+
+  it("takes the focus from nobody as it settles", async () => {
+    await pressed();
+    const other = document.body.appendChild(document.createElement("button"));
+    other.focus();
+    await answer(null);
+    pass(2_000);
+    expect([state(), document.activeElement]).toEqual(["waiting", other]);
+    other.remove();
+  });
+
+  it("knocks a while also when the refusal comes at once: the press was heard", async () => {
+    await pressed();
+    await answer(null);
+    pass(800);
+    expect(state()).toBe("opening");
+    pass(700);
+    expect(state()).toBe("waiting");
+  });
+
+  it("in a hidden tab it does not open before the answer, and draws nothing; with it, it is open at once and still", async () => {
+    await pressed();
+    hide(true);
+    expect(pictures(30_000)).toBe(0);
+    expect(state()).toBe("opening");
+    await answer(TASK);
+    expect([state(), words()]).toEqual(["open", "+40,000Weekly task20 online games finished"]);
+    expect(pictures(30_000)).toBe(0);
+    hide(false);
+    pass(CLUB.hold + CLUB.leaves + 100);
+    expect([state(), told.onArrived.mock.lastCall]).toEqual(["gone", [40_000]]);
+  });
+
+  it("refused in a hidden tab it stands in its place again", async () => {
+    await pressed();
+    hide(true);
+    await answer(null);
+    expect([state(), told.onSettled.mock.calls.length]).toEqual(["waiting", 1]);
+    expect(pictures(30_000)).toBe(0);
+  });
+
+  it("taken off the page before the answer it tells nothing more", async () => {
+    const view = await pressed();
+    view.unmount();
+    await answer(TASK);
+    pass(20_000);
+    expect([vi.getTimerCount(), told.onOpened.mock.calls.length, told.onSettled.mock.calls.length, told.onGone.mock.calls.length]).toEqual([0, 0, 0, 0]);
+  });
+
+  it("with less motion it stands open the moment the answer comes, and in its place when none does", async () => {
+    wantMotion(false);
+    await pressed();
+    expect(pictures(5_000)).toBe(0);
+    expect(state()).toBe("opening");
+    await answer(null);
+    expect(state()).toBe("waiting");
+    fireEvent.click(button());
+    await answer({ coins: 15_000, why: "2 daily tasks" });
+    expect([state(), words()]).toEqual(["open", "+15,0002 daily tasks"]);
+  });
+
+  it("is as large as its place once that is seen again: it may have changed under what lay over it", async () => {
+    const tall = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(0);
+    const view = await stand({ covered: true });
+    const small = button().querySelector("canvas")!;
+    expect(small.width).toBe(0);
+    tall.mockReturnValue(52);
+    view.rerender(page({ covered: false }));
+    expect(small.width).toBeGreaterThan(50);
   });
 });
 

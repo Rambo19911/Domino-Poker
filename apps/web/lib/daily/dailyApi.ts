@@ -1,4 +1,5 @@
 import { jsonInit, requestJson, type AuthResult } from "../auth/authApi";
+import { inTime } from "./inTime";
 
 /**
  * Klienta puses dienas uzdevumu HTTP API (pret servera `/daily/*`). Atkārtoti lieto auth
@@ -39,7 +40,7 @@ export interface DailyClaimView {
 
 /** Ielasa dienas uzdevumu stāvokli (auth). */
 export function apiDailyTasks(token: string): Promise<AuthResult<DailyTasksView>> {
-  return requestJson<DailyTasksView>("/daily/tasks", jsonInit("GET", undefined, token));
+  return requestJson<DailyTasksView>("/daily/tasks", inTime(jsonInit("GET", undefined, token)));
 }
 
 /** Savāc uzdevuma balvu (auth). 409 → `locked`/`not_met`; 400 → nederīgs id. */
@@ -47,5 +48,5 @@ export function apiClaimDailyTask(
   token: string,
   taskId: string
 ): Promise<AuthResult<DailyClaimView>> {
-  return requestJson<DailyClaimView>("/daily/tasks/claim", jsonInit("POST", { taskId }, token));
+  return requestJson<DailyClaimView>("/daily/tasks/claim", inTime(jsonInit("POST", { taskId }, token)));
 }
