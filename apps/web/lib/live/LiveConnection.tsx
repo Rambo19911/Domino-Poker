@@ -7,7 +7,7 @@ import type { SharedConnection } from "./sharedConnection";
 const LiveConnectionContext = createContext<SharedConnection | null>(null);
 
 /**
- * Gives the app its one connection to the game server and keeps it signed in
+ * Gives the app the one connection of its games and keeps it signed in
  * as the current account. Whatever is inside takes the socket from here; the
  * multiplayer lobby outside it (its tests, for one) opens a socket of its own.
  */

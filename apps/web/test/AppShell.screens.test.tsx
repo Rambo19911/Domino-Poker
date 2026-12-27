@@ -16,8 +16,9 @@ import type { AudioSettings } from "../lib/useAudioSettings";
  * The screens themselves are stand-ins that draw what the shell handed them
  * and offer the shell's callbacks as buttons: the shell is what is under test,
  * and the screens have tests of their own. Every outside call (auth, the SP
- * reward API, the store's owned items, the socket, the cup's tables) is faked
- * at its module.
+ * reward API, the store's owned items, the games' socket, the cup's tables) is
+ * faked at its module. The social line is the real one, on a stand-in for the
+ * browser's socket.
  */
 
 interface FakeAuth {
@@ -218,6 +219,7 @@ vi.mock("../components/LobbyScreen", () => ({
         data-flips={classic === null ? "none" : String(classic.flips)}
         data-setup={setupOf(classic)}
         data-earned={String(useEarnedTitle())}
+        data-asked={String(useSocial((now) => now?.unread.friends))}
       >
         {classic === null ? null : (
           <>
@@ -314,6 +316,8 @@ import { titleLabel } from "../lib/auth/titleLabel";
 import { getAppStrings } from "../lib/i18n";
 import { useEarnedTitle, useLoadout } from "../lib/store/LoadoutContext";
 import type { LobbyClassic } from "../lib/shell/useClassicStack";
+import { useSocial } from "../lib/social/useSocial";
+import { StubSocket, stubSockets } from "./live/stubSocket";
 import { PUBLIC_KEY } from "./publicKey";
 
 const en = getAppStrings("en");
@@ -369,6 +373,7 @@ async function mount(auth: FakeAuth = GUEST) {
 }
 
 beforeEach(() => {
+  stubSockets();
   fake.classic = false;
   fake.fives = false;
   fake.look = {};
@@ -390,6 +395,32 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe("the social line", () => {
+  it("is one and the same on every screen while somebody is signed in, and is read there without props", async () => {
+    const shell = await mount(SIGNED_IN);
+    act(() => StubSocket.last.up().emit({ type: "SOCIAL_STATE", now: 1, online: [], unread: { friends: 2 } }));
+    expect(shown().dataset.asked).toBe("2");
+
+    for (const [there, back] of [["multiplayer", "leave multiplayer"], ["play", "back to lobby"]] as const) {
+      await press(there);
+      expect(shown().dataset.screen).not.toBe("lobby");
+      expect(StubSocket.last.closed).toBe(false);
+      await press(back);
+    }
+    expect(StubSocket.all).toHaveLength(1);
+
+    await shell.become(GUEST);
+    expect(StubSocket.last.closed).toBe(true);
+    expect(shown().dataset.asked).toBe("undefined");
+  });
+
+  it("is not there for a guest", async () => {
+    await mount(GUEST);
+    expect(StubSocket.all).toHaveLength(0);
+  });
 });
 
 describe("which screen the shell shows", () => {

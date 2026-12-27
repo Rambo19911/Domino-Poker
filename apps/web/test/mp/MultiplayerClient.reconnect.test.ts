@@ -206,8 +206,8 @@ describe("MultiplayerClient reconnect jitter", () => {
 });
 
 /** Savienots un sveikts klients: viens atvērts socket, kas zina `tok-1`. */
-function connectedHarness() {
-  const harness = buildHarness(shortestDelays);
+function connectedHarness(overrides: Partial<MultiplayerClientOptions> = {}) {
+  const harness = buildHarness({ ...shortestDelays, ...overrides });
   harness.client.connect();
   harness.sockets[0]!.open();
   harness.sockets[0]!.welcome();
@@ -600,6 +600,29 @@ describe("MultiplayerClient stops listening to the browser when it stops for goo
     sockets[0]!.serverClose(4003);
 
     expect(browser.isWatched()).toBe(false);
+  });
+
+  it("comes back after a close whose code it was not told to stop on, as a refused session of the games always did", () => {
+    const { sockets, advance } = connectedHarness();
+
+    sockets[0]!.serverClose(4004);
+    advance(FIRST_RECONNECT_DELAY_MS);
+
+    expect(sockets).toHaveLength(2);
+  });
+
+  it("stays closed after a code it was told to stop on, also when the page is seen or online again", () => {
+    const { client, sockets, advance, browser, pendingDelays } = connectedHarness({ stopOn: [4004, 4008] });
+
+    sockets[0]!.serverClose(4008);
+    browser.visible();
+    browser.online();
+    advance(3_600_000);
+
+    expect(sockets).toHaveLength(1);
+    expect(client.getView().connection).toBe("error");
+    expect(browser.isWatched()).toBe(false);
+    expect(pendingDelays()).toEqual([]);
   });
 
   it("removes its listeners on a protocol version mismatch", () => {

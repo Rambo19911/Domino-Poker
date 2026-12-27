@@ -138,6 +138,23 @@ describe("one connection for the whole app", () => {
     expect(connection.gameView()).toBe(view);
   });
 
+  it("hands the social line its frames, and nobody else", () => {
+    const { connection, last } = harness();
+    const [social, others]: unknown[][] = [[], []];
+    connection.onSocialFrame((frame) => social!.push(frame));
+    connection.onCupFrame((frame) => others!.push(frame));
+    connection.onClassicFrame((frame) => others!.push(frame));
+    connection.hold("social");
+    last().up();
+    const before = connection.gameView();
+
+    last().emit({ type: "SOCIAL_PARCEL" });
+
+    expect(social).toEqual([{ type: "SOCIAL_PARCEL" }]);
+    expect(others).toEqual([]);
+    expect(connection.gameView()).toBe(before);
+  });
+
   it("keeps the socket when the game leaves while Classic holds it, as for the cup", () => {
     const { connection, sockets } = harness();
     connection.hold("classic");

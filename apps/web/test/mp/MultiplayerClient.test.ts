@@ -544,6 +544,21 @@ describe("MultiplayerClient carries Classic Domino's frames on the same socket",
     expect(client.getView()).toBe(viewBefore);
   });
 
+  it("passes over a frame nobody here reads, whosever it is, without a word", () => {
+    const warned = vi.spyOn(console, "warn");
+    const { client, sockets } = buildHarness();
+    client.connect();
+    sockets[0]!.open();
+    welcomeEmit(sockets[0]!);
+    const viewBefore = client.getView();
+
+    for (const type of ["CUP_SNAPSHOT", "CLASSIC_ROOMS", "SOCIAL_STATE"]) sockets[0]!.handlers.onMessage(JSON.stringify({ type }));
+
+    expect(client.getView()).toBe(viewBefore);
+    expect(warned).not.toHaveBeenCalled();
+    warned.mockRestore();
+  });
+
   it("sends a Classic frame only on a socket the server has welcomed", () => {
     const { client, sockets } = buildHarness({ capabilities: ["classic1"] });
     expect(client.sendClassic({ type: "CLASSIC_LIST_SUBSCRIBE" })).toBe(false);

@@ -3,6 +3,7 @@ import {
   cup,
   parseServerEvent,
   PROTOCOL_VERSION,
+  social,
   update,
   type ClientMessage,
   type GiftRequest,
@@ -100,6 +101,8 @@ export interface MultiplayerClientOptions {
   /** Pārlūka tīkla/redzamības notikumi; bez tā klients paļaujas tikai uz timeriem. */
   readonly watchConnectivity?: ConnectivityWatcher;
   readonly pingIntervalMs?: number;
+  /** Close codes after which the client does not come back by itself, as after a session another tab took over. */
+  readonly stopOn?: readonly number[];
   /** Named in HELLO: `cup1` asks the server for the Weekly Cup's frames on this socket. */
   readonly capabilities?: readonly string[];
   /**
@@ -109,17 +112,26 @@ export interface MultiplayerClientOptions {
   readonly onCupFrame?: (frame: unknown) => void;
   /** Every frame whose type starts with `CLASSIC_`, as JSON, the same way: Classic Domino's reader checks them. */
   readonly onClassicFrame?: (frame: unknown) => void;
+  /** Every frame whose type starts with `SOCIAL_`, as JSON, the same way: the social line's reader checks them. */
+  readonly onSocialFrame?: (frame: unknown) => void;
 }
 
 /** A frame for the Weekly Cup: its live topics and lists, or a table's command. */
 export type CupClientFrame = cup.LiveClientMessage | cup.TableClientMessage;
 
-/** The reader of a frame that is not the game's: the cup's or Classic Domino's, by the frame type's prefix. */
+/** Whose the frames are that are not the game's, by the prefix of their type, and who reads them. */
+const EXTENSIONS = [
+  [cup.CUP_MESSAGE_PREFIX, "onCupFrame"],
+  [classic.CLASSIC_MESSAGE_PREFIX, "onClassicFrame"],
+  [social.SOCIAL_MESSAGE_PREFIX, "onSocialFrame"]
+] as const;
+
+/** The reader of a frame that is not the game's; null: it is the game's. */
 function extensionOf(json: unknown, options: MultiplayerClientOptions): ((frame: unknown) => void) | null {
   const type = typeof json === "object" && json !== null ? (json as { readonly type?: unknown }).type : undefined;
   if (typeof type !== "string") return null;
-  if (type.startsWith(cup.CUP_MESSAGE_PREFIX)) return options.onCupFrame ?? ignore;
-  return type.startsWith(classic.CLASSIC_MESSAGE_PREFIX) ? (options.onClassicFrame ?? ignore) : null;
+  const extension = EXTENSIONS.find(([prefix]) => type.startsWith(prefix));
+  return extension === undefined ? null : (options[extension[1]] ?? ignore);
 }
 
 const ignore = (): void => undefined;
@@ -463,7 +475,7 @@ export class MultiplayerClient {
     } catch {
       return;
     }
-    // The cup's and Classic's frames share the socket but are not the game's events: they go to their own reader.
+    // The frames of the cup, of Classic and of the social line are not the game's events: they go to their own reader.
     const extension = extensionOf(json, this.options);
     if (extension !== null) {
       extension(json);
@@ -591,9 +603,7 @@ export class MultiplayerClient {
     this.stopPing();
     this.handshakeTimer = this.cancelTimer(this.handshakeTimer);
     if (this.closedByUser) return;
-    if (code === CLOSE_SUPERSEDED) {
-      // Cits savienojums (cits tabs) pārņēma šo clientId — NEatkārtojam savienojumu,
-      // lai nerastos bezgalīga ping-pong cīņa starp diviem tabiem.
+    if (this.isFinal(code)) {
       this.stop();
       this.view = { ...this.view, connection: "error" };
       this.options.onView(this.view);
@@ -608,6 +618,14 @@ export class MultiplayerClient {
     } else {
       this.scheduleReconnect();
     }
+  }
+
+  /**
+   * After a session taken over (another tab has this clientId now) coming back would take it over again,
+   * and the two tabs would do so to each other without end.
+   */
+  private isFinal(code: number | undefined): boolean {
+    return code !== undefined && [CLOSE_SUPERSEDED, ...(this.options.stopOn ?? [])].includes(code);
   }
 
   /** Galīga apstāšanās: bez reconnect, bez timeriem un bez pārlūka notikumu klausītājiem. */

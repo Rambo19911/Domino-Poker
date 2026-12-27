@@ -38,6 +38,7 @@ import { tutorialPlayerOf } from "../lib/classic/tutorial/experience";
 import { useLocale, type ShellLocale } from "../lib/shell/useLocale";
 import { useResetLink } from "../lib/shell/useResetLink";
 import { useSpReward, type SpReward } from "../lib/shell/useSpReward";
+import { SocialLineProvider } from "../lib/social/SocialLineProvider";
 import { EarnedTitleContext, LoadoutContext, NOTHING_WORN } from "../lib/store/LoadoutContext";
 import { CoinsContext } from "../lib/store/CoinsContext";
 import { OwnedContext } from "../lib/store/OwnedContext";
@@ -98,12 +99,14 @@ const screenStorageKey = "domino-poker-screen";
  */
 export function AppShell() {
   const auth = useAuthUser();
-  // The app's one connection to the game server lives above every screen, so the
-  // multiplayer lobby and the Weekly Cup share one socket.
+  // The one connection of the games lives above every screen, so the multiplayer
+  // lobby and the Weekly Cup share one socket. The social line beside it is another.
   const [connection] = useState(createBrowserConnection);
   return (
     <LiveConnectionProvider connection={connection} token={auth.token}>
-      <AppScreens auth={auth} />
+      <SocialLineProvider token={auth.token}>
+        <AppScreens auth={auth} />
+      </SocialLineProvider>
     </LiveConnectionProvider>
   );
 }

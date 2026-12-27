@@ -5,12 +5,15 @@ import type { CupClientFrame, MultiplayerClient } from "../mp/MultiplayerClient"
 import type { ReactionNews } from "../reactions/news";
 
 /**
- * The app's one connection to the game server: one socket per tab, shared by
- * whatever needs it at the moment.
+ * A connection to the game server: one socket, shared by whatever needs it at the
+ * moment. A tab has one for its games:
  *
  * - `game`: the multiplayer lobby and its tables, while that screen is shown.
  * - `cup`: the Weekly Cup, while its layer is open or its account is in play.
  * - `classic`: Classic Domino's rooms, while its lobby or a table of it is shown.
+ *
+ * and, while somebody is signed in, another one with `social` as its only holder
+ * (`lib/social/`). Nothing that happens to that one reaches a game.
  *
  * The socket opens when the first holder takes it and closes when the last one
  * lets go. The game keeps the life it always had: when the game lets go while
@@ -21,16 +24,17 @@ import type { ReactionNews } from "../reactions/news";
  * Every frame of the cup goes to the cup's listeners, and every frame of
  * Classic to Classic's; the game never sees one.
  */
-export type ConnectionHolder = "game" | "cup" | "classic";
+export type ConnectionHolder = "game" | "cup" | "classic" | "social";
 
 /**
- * What the cup needs to know of the socket.
+ * What a holder needs to know of the socket.
  * - `idle`: nobody holds it.
  * - `connecting`: a new socket, not yet welcomed.
  * - `open`: welcomed by the server: frames can go out.
  * - `lost`: it was dropped, and it is being tried again.
  * - `stopped`: it is not tried again until asked (`retry`): another tab or
- *   device took the session over, or the server speaks another protocol.
+ *   device took the session over, the server speaks another protocol, or it
+ *   closed the social line for good.
  */
 export type LinkState = "idle" | "connecting" | "open" | "lost" | "stopped";
 
@@ -38,6 +42,7 @@ export interface ConnectionHooks {
   readonly onView: (view: ClientView) => void;
   readonly onCupFrame: (frame: unknown) => void;
   readonly onClassicFrame: (frame: unknown) => void;
+  readonly onSocialFrame: (frame: unknown) => void;
   readonly onHintResponse: (event: HintGrantedEvent | HintDeniedEvent) => void;
   readonly onReaction: (news: ReactionNews) => void;
   readonly onServerRestart: () => void;
@@ -72,6 +77,7 @@ export class SharedConnection {
   private readonly linkListeners = new Set<Listener<LinkState>>();
   private readonly frameListeners = new Set<Listener<unknown>>();
   private readonly classicListeners = new Set<Listener<unknown>>();
+  private readonly socialListeners = new Set<Listener<unknown>>();
   private readonly hintListeners = new Set<Listener<HintGrantedEvent | HintDeniedEvent>>();
   private readonly reactionListeners = new Set<Listener<ReactionNews>>();
   private readonly restartListeners = new Set<Listener<void>>();
@@ -147,6 +153,10 @@ export class SharedConnection {
     return subscribe(this.classicListeners, listener);
   }
 
+  onSocialFrame(listener: Listener<unknown>): () => void {
+    return subscribe(this.socialListeners, listener);
+  }
+
   onHint(listener: Listener<HintGrantedEvent | HintDeniedEvent>): () => void {
     return subscribe(this.hintListeners, listener);
   }
@@ -188,6 +198,7 @@ export class SharedConnection {
         onView: own((view: ClientView) => this.setView(view)),
         onCupFrame: own((frame: unknown) => this.frameListeners.forEach((listener) => listener(frame))),
         onClassicFrame: own((frame: unknown) => this.classicListeners.forEach((listener) => listener(frame))),
+        onSocialFrame: own((frame: unknown) => this.socialListeners.forEach((listener) => listener(frame))),
         onHintResponse: own((event: HintGrantedEvent | HintDeniedEvent) => this.hintListeners.forEach((listener) => listener(event))),
         onReaction: own((news: ReactionNews) => this.reactionListeners.forEach((listener) => listener(news))),
         onServerRestart: own<void>(() => this.restartListeners.forEach((listener) => listener()))

@@ -63,6 +63,7 @@ export function fakeConnection() {
       onView: hooks.onView,
       onCupFrame: hooks.onCupFrame,
       onClassicFrame: hooks.onClassicFrame,
+      onSocialFrame: hooks.onSocialFrame,
       onHintResponse: hooks.onHintResponse,
       onReaction: hooks.onReaction,
       onServerRestart: hooks.onServerRestart,
