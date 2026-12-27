@@ -189,3 +189,19 @@ describe("Pre-game countdown (START_GAME grace)", () => {
     expect(host.lastTyped("STATE_SNAPSHOT")).toBeDefined();
   });
 });
+
+describe("a person who calls themselves by the name of a bot that is still to come", () => {
+  it.each(["bot:room-1:1", "  bot:room-1:1 "])("%j does not get that bot's tiles", (name) => {
+    const { gateway } = buildHarness();
+    const host = connect(gateway, "c1", "host");
+    send(gateway, host, { type: "CREATE_ROOM" });
+    const impostor = connect(gateway, "c2", name);
+    send(gateway, impostor, { type: "JOIN_ROOM", roomId: "room-1", seatIndex: 2 });
+    send(gateway, host, { type: "FILL_SEATS_WITH_BOTS" });
+    send(gateway, host, { type: "START_GAME" });
+
+    expect(host.lastTyped("STATE_SNAPSHOT")?.snapshot.hand).toHaveLength(7);
+    expect(impostor.typed("STATE_SNAPSHOT").map(({ snapshot }) => snapshot.viewerPlayerId)).toEqual([]);
+    expect(impostor.typed("ROOM_JOINED")).toEqual([]);
+  });
+});

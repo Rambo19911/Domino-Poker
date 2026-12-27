@@ -16,6 +16,8 @@ import { reactionIdSchema } from "./tableReactions.js";
  * virkni un pastiprināt atmiņas/žurnālu patēriņu. UUID (faktiskais formāts) ~36 rakstzīmes.
  */
 export const maxIdentifierLength = 128;
+/** How the id of a bot begins, which the server gives it. */
+export const BOT_ID_PREFIX = "bot:";
 /**
  * Čata teksta augšējā robeža shēmas līmenī (F4) — rupja DoS aizsardzība pirms
  * validācijas. Autoritatīvais redzamais limits (200 zīmes pēc `trim`) paliek
@@ -26,7 +28,8 @@ const nonEmpty = z.string().min(1).max(maxIdentifierLength);
 const pip = z.number().int().min(0).max(6);
 // `trim` PIRMS `min(1)`: tikai atstarpju id ir tukšs id un krīt jau pie robežas
 // (serveris id apgriež; neapgriezts " " agrāk izraisīja neķertu kļūdu sesiju slānī).
-const clientId = z.string().trim().min(1).max(maxIdentifierLength);
+// A page chooses its own id, and a room knows its seats by them: nobody may come as one of its bots.
+const clientId = z.string().trim().min(1).max(maxIdentifierLength).refine((id) => !id.startsWith(BOT_ID_PREFIX));
 const reconnectToken = z.string().max(maxIdentifierLength);
 
 export const tileSchema = z.object({

@@ -1,4 +1,5 @@
 import {
+  BOT_ID_PREFIX,
   defaultRoomNumberOfRounds,
   maxRoomNumberOfRounds,
   MAX_ENTRY_FEE,
@@ -228,7 +229,7 @@ export class LobbyManager {
 
     const seats = room.seats.map((seat) =>
       seat.kind === "empty"
-        ? this.makeSeat(seat.index, `bot:${room.id}:${seat.index}`, "bot")
+        ? this.makeSeat(seat.index, botId(room, seat), "bot")
         : seat
     );
     return this.replaceRoom({ ...room, seats });
@@ -296,7 +297,7 @@ export class LobbyManager {
     }
 
     this.displayIds.release(playerId);
-    const botSeat = this.makeSeat(seat.index, `bot:${room.id}:${seat.index}`, "bot");
+    const botSeat = this.makeSeat(seat.index, botId(room, seat), "bot");
     const seats = this.withSeat(room.seats, seat.index, botSeat);
     const nextHostPlayerId =
       room.hostPlayerId === playerId ? otherHumans[0]!.playerId : room.hostPlayerId;
@@ -475,6 +476,11 @@ export class LobbyManager {
 
 function emptySeat(index: number): Seat {
   return { index, kind: "empty" };
+}
+
+/** One bot for one seat, the same every time: no page can call itself so (`BOT_ID_PREFIX`). */
+function botId(room: Room, { index }: Seat): string {
+  return `${BOT_ID_PREFIX}${room.id}:${index}`;
 }
 
 function isListable(status: RoomStatus): boolean {
