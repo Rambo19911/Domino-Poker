@@ -62,13 +62,15 @@ class Page implements SocialConnection {
 function inWords(message: social.ServerMessage): string[] {
   switch (message.type) {
     case "SOCIAL_STATE":
-      return [`online: ${message.online.map(({ u }) => nameOf(u)).sort().join(", ") || "nobody"}`];
+      return [`online: ${message.online.map(({ u }) => nameOf(u)).sort().join(", ") || "nobody"}${message.unread.friends === 0 ? "" : `, ${message.unread.friends} ask`}`];
     case "SOCIAL_PRESENCE":
       if (message.changes.length === 0) return ["nothing at all"];
       return message.changes.map((one) => {
         const seenAt = one.online || one.seenAt === null ? "" : `, seen after ${(one.seenAt - NOW) / 1_000} s`;
         return `${nameOf(one.u)} ${one.online ? "came" : "went"}${one.friend ? "" : ", no friend"}${seenAt}`;
       });
+    case "SOCIAL_FRIEND":
+      return [`${nameOf(message.player.u)} ${message.kind}, ${message.waiting} ask`];
     case "SOCIAL_SWITCHES":
       return [`off: ${message.off.join(", ") || "nothing"}`];
     default:
@@ -119,12 +121,13 @@ const settled = (): Promise<void> => new Promise((resolve) => setImmediate(resol
 
 interface WorldOptions {
   readonly circleOf?: (userId: string) => Promise<Circle>;
+  readonly asksFor?: (userId: string) => Promise<number>;
   readonly seen?: (userId: string, at: number) => Promise<void>;
   readonly isSwitchedOn?: () => boolean;
 }
 
 /** The hub behind the real gateway, as `index.ts` puts them together. */
-function serve({ circleOf, seen, isSwitchedOn }: WorldOptions = {}) {
+function serve({ circleOf, asksFor, seen, isSwitchedOn }: WorldOptions = {}) {
   const clock = new FakeClock(NOW);
   const circles = new Circles();
   const logged: string[] = [];
@@ -134,6 +137,7 @@ function serve({ circleOf, seen, isSwitchedOn }: WorldOptions = {}) {
   const keep = async (userId: string, at: number): Promise<void> => void written.push(`${userId.replace("account-", "")} ${(at - NOW) / 1_000}`);
   const hub = new SocialHub({
     circleOf: circleOf ?? circles.of,
+    asksFor: asksFor ?? (async () => 0),
     lastSeen: new LastSeen({ store: { seen: seen ?? keep }, clock: clock.now, log }),
     clock: clock.now,
     createScheduler: clock.createScheduler,
@@ -311,6 +315,57 @@ describe("news for an account", () => {
     expect([ann.news(), annsPhone.news()]).toEqual([[], []]);
     await answer();
     expect([ann.news(), annsPhone.news()]).toEqual([["online: ben", "SOCIAL_PARCEL"], ["online: ben", "SOCIAL_PARCEL"]]);
+  });
+});
+
+describe("how many ask to be friends", () => {
+  const asks = (player: Name, waiting: number, kind: "asked" | "gone" = "asked"): social.ServerMessage => ({
+    type: "SOCIAL_FRIEND",
+    kind,
+    player: { u: publicKeyOf(idOf(player)), name: player, avatar: "avatar-03" },
+    waiting
+  });
+
+  it("is in the first message of every device, as it was told last, and the database is asked for it once", async () => {
+    const askedFor: string[] = [];
+    const { hub, come, go, pass } = serve({ asksFor: async (userId) => (askedFor.push(userId), 2) });
+    const ann = await come("ann");
+    expect([ann.news(), (await come("ann")).news()]).toEqual([["online: nobody, 2 ask"], ["online: nobody, 2 ask"]]);
+    hub.toUser(idOf("ann"), asks("ben", 3));
+    hub.circleChanged(idOf("ann"));
+    await settled();
+    expect([ann.news(), (await come("ann")).news()]).toEqual([["ben asked, 3 ask"], ["online: nobody, 3 ask"]]);
+    // Within the 30 s the account never went.
+    go(ann);
+    hub.toUser(idOf("ann"), asks("ben", 0, "gone"));
+    expect((await come("ann")).news()).toEqual(["online: nobody"]);
+    await pass(MINUTE);
+    expect(askedFor).toEqual([idOf("ann")]);
+  });
+
+  it("changes while the first message is being got ready: that one is old then, and what follows it is right", async () => {
+    let answer = (_asks: number): void => undefined;
+    const { hub, come } = serve({ asksFor: () => new Promise((resolve) => (answer = resolve)) });
+    const ann = await come("ann");
+    hub.toUser(idOf("ann"), asks("ben", 2));
+    answer(1);
+    await settled();
+    expect([ann.news(), (await come("ann")).news()]).toEqual([["online: nobody, 1 ask", "ben asked, 2 ask"], ["online: nobody, 2 ask"]]);
+  });
+
+  it("is asked for again when the database did not give it", async () => {
+    let isBroken = true;
+    const { logged, come, pass } = serve({
+      asksFor: async () => {
+        if (isBroken) throw new Error("no answer");
+        return 1;
+      }
+    });
+    const ann = await come("ann");
+    expect([ann.news(), logged.length]).toEqual([[], 1]);
+    isBroken = false;
+    await pass(15_000);
+    expect(ann.news()).toEqual(["online: nobody, 1 ask"]);
   });
 });
 

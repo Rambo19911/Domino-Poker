@@ -6,7 +6,7 @@ type FirstWord = Extract<social.ServerMessage, { readonly type: "SOCIAL_STATE" }
 export interface SocialState {
   /** Who of the account's circle, friends and team, is online. Whoever is not here is not. */
   readonly online: ReadonlyMap<PublicKey, Extract<social.PersonState, { readonly online: true }>>;
-  /** What waited when the line was opened; `friends` also counts who has asked since. */
+  /** What waited when the line was opened. The server says it anew with whatever changes it, as it does for `friends`; the page counts nothing. */
   readonly unread: FirstWord["unread"];
 }
 
@@ -15,7 +15,7 @@ export function afterMessage(state: SocialState | null, message: social.ServerMe
   if (message.type === "SOCIAL_STATE") return { online: withChanges(new Map(), message.online), unread: message.unread };
   if (state === null) return null;
   if (message.type === "SOCIAL_PRESENCE") return { ...state, online: withChanges(state.online, message.changes) };
-  if (message.type === "SOCIAL_FRIEND" && message.kind === "asked") return { ...state, unread: { ...state.unread, friends: state.unread.friends + 1 } };
+  if (message.type === "SOCIAL_FRIEND") return { ...state, unread: { ...state.unread, friends: message.waiting } };
   return state;
 }
 

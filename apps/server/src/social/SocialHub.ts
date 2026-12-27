@@ -19,6 +19,8 @@ export type Circle = ReadonlyMap<string, Ties>;
 export interface SocialHubOptions {
   /** Asked once when an account comes and once for each `circleChanged`, one account at a time. */
   readonly circleOf: (userId: string) => Promise<Circle>;
+  /** How many ask the account to be friends. Asked when it comes; every change after that has to come as `SOCIAL_FRIEND`. Without it nobody does. */
+  readonly asksFor?: ((userId: string) => Promise<number>) | undefined;
   readonly lastSeen: Pick<LastSeen, "now">;
   readonly clock: Clock;
   readonly createScheduler: () => TurnTimerScheduler;
@@ -41,6 +43,8 @@ interface Present {
   readonly links: Set<SocialLink>;
   /** Those of its circle who are online. Each of them has this one in theirs: only `tie` and `leave` change it. */
   readonly circle: Map<Present, Ties>;
+  /** How many ask it to be friends, as its pages were told last: a page that comes later is told the same. */
+  asks: number;
   /** News that wait until the circle is known, for the first message says who of it is online. `undefined`: it is known. */
   held: social.ServerMessage[] | undefined;
   /** The database failed to give its circle, and is left alone with it until then. */
@@ -53,7 +57,8 @@ interface Present {
  *
  * An account is online while it has a page on the social line, and for 30 s after. Its circle alone hears of it:
  * when the first page comes and when the last one is gone for good. The hub remembers only who of a circle is
- * online too. The database is asked when an account comes and when its circle has changed, never for a message.
+ * online too, and how many ask it to be friends. The database is asked when an account comes and when its circle has
+ * changed, never for a message.
  */
 export class SocialHub implements SocialListener {
   private readonly present = new Map<string, Present>();
@@ -152,6 +157,7 @@ export class SocialHub implements SocialListener {
       since: this.options.clock(),
       links: new Set(),
       circle: new Map(),
+      asks: 0,
       held: [],
       askAgainAt: 0,
       patience: this.options.createScheduler()
@@ -203,11 +209,13 @@ export class SocialHub implements SocialListener {
       return;
     }
     const { changes } = this;
-    const circle = await this.options.circleOf(one.userId);
+    const isNew = one.held !== undefined;
+    const [circle, asks] = await Promise.all([this.options.circleOf(one.userId), isNew ? this.options.asksFor?.(one.userId) : undefined]);
     if (changes !== this.changes) {
       // The answer may be older than the change, whomever that was about.
       this.toRead.add(one);
     } else if (this.isHere(one)) {
+      one.asks = asks ?? one.asks;
       this.meet(one, circle);
     }
   }
@@ -245,8 +253,8 @@ export class SocialHub implements SocialListener {
       type: "SOCIAL_STATE",
       now: this.options.clock(),
       online: [...one.circle].map(([other, ties]) => personOf(other, ties)),
-      // Nobody counts yet what waits for an account.
-      unread: { letters: 0, requests: 0, team: 0, teamRequests: 0, friends: 0 }
+      // Nobody counts the others yet.
+      unread: { letters: 0, requests: 0, team: 0, teamRequests: 0, friends: one.asks }
     };
   }
 
@@ -287,6 +295,9 @@ function tell(one: Present, changes: readonly social.PersonState[]): void {
 
 /** A page that has fallen too far behind leaves `links` before its `send` returns; a set can be gone over all the same. */
 function send(one: Present, message: social.ServerMessage): void {
+  if (message.type === "SOCIAL_FRIEND") {
+    one.asks = message.waiting;
+  }
   for (const link of one.links) {
     link.send(message);
   }

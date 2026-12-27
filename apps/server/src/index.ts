@@ -24,6 +24,8 @@ import { LobbyChat } from "./chat/LobbyChat.js";
 import { SaidTexts } from "./chat/SaidTexts.js";
 import { createChatTranslateHandler } from "./chat/chatTranslateRoutes.js";
 import { loadServerConfig } from "./config.js";
+import { FriendService } from "./friends/FriendService.js";
+import { createFriendHandler } from "./friends/friendRoutes.js";
 import { mountClassic } from "./classic/mountClassic.js";
 import { mountCup } from "./cup/mountCup.js";
 import { createAuthHandler } from "./http/authRoutes.js";
@@ -527,6 +529,7 @@ const friends = new FriendStore(storage);
 const hub = lastSeen
   ? new SocialHub({
       circleOf: async (userId) => new Map((await friends.friendsOf(userId)).map((friend) => [friend, { friend: true, mate: false }])),
+      asksFor: async (userId) => (await friends.list(userId)).asking.length,
       lastSeen,
       clock,
       createScheduler: () => new SystemTurnTimerScheduler({ clock }),
@@ -887,6 +890,26 @@ const server = createHealthHttpServer({
           createProfileHandler({
             auth: authService,
             profiles,
+            webOrigins: config.webOrigins,
+            clock,
+            dev: config.nodeEnv !== "production",
+            trustProxy: config.trustProxy
+          })
+        ]
+      : []),
+    ...(authService && hub && isAuthStore(storage) && isProfileStore(storage) && isFinishedGamesStore(storage)
+      ? [
+          createFriendHandler({
+            auth: authService,
+            service: new FriendService({
+              db: storage,
+              accounts: storage,
+              games: storage,
+              hub,
+              isBonusOn: () => switches.isOn("inviteBonus"),
+              clock,
+              log: (line) => console.error(line)
+            }),
             webOrigins: config.webOrigins,
             clock,
             dev: config.nodeEnv !== "production",

@@ -75,9 +75,7 @@ const MESSAGES: readonly social.ServerMessage[] = [
       { u: BOB, friend: false, online: false, seenAt: 7 }
     ]
   },
-  { type: "SOCIAL_FRIEND", kind: "asked", player: ann },
-  { type: "SOCIAL_FRIEND", kind: "accepted", player: ann },
-  { type: "SOCIAL_FRIEND", kind: "gone", player: ann },
+  ...(["asked", "waits", "accepted", "gone"] as const).map((kind) => ({ type: "SOCIAL_FRIEND" as const, kind, player: ann, waiting: 3 })),
   { type: "SOCIAL_CALL", player: ann, code: "ABCD2345" },
   { type: "SOCIAL_PARCEL" },
   ...LINES.map((line) => ({ type: "SOCIAL_TEAM_LINE" as const, line, notice: true })),
@@ -165,7 +163,7 @@ describe("a server that is newer than the page", () => {
   });
 
   it.each([
-    { type: "SOCIAL_FRIEND", kind: "married", player: ann },
+    { type: "SOCIAL_FRIEND", kind: "married", player: ann, waiting: 1 },
     { type: "SOCIAL_CALL", player: ann },
     { type: "SOCIAL_TEAM_REQUEST", requestId: "r1", state: "halved" },
     { type: "SOCIAL_THREAD", thread: { ...thread, state: "frozen" } }
@@ -188,6 +186,8 @@ describe("a server that is older than the page", () => {
     expect(read({ ...state, unread: { friends: 2 } })).toEqual({ ...state, unread: { ...nobodyNew, friends: 2 } });
     expect(read({ ...state, unread: { friends: -1, team: "many" } })).toEqual({ ...state, unread: nobodyNew });
     expect(read(state)).toEqual({ ...state, unread: nobodyNew });
+    const asked = { type: "SOCIAL_FRIEND", kind: "asked", player: ann };
+    expect(read(asked)).toEqual({ ...asked, waiting: 0 });
   });
 
   it("what does not say that it is a notice is none", () => {
@@ -204,7 +204,7 @@ describe("a server that is older than the page", () => {
 
 it("nobody is named by the id of an account", () => {
   const named = { ...ann, u: ACCOUNT_ID };
-  expect(read({ type: "SOCIAL_FRIEND", kind: "asked", player: named })).toBeNull();
+  expect(read({ type: "SOCIAL_FRIEND", kind: "asked", player: named, waiting: 1 })).toBeNull();
   expect(read({ type: "SOCIAL_CALL", player: named, code: "ABCD2345" })).toBeNull();
   expect(read({ type: "SOCIAL_THREAD", thread: { ...thread, with: named } })).toBeNull();
   expect(readLine({ ...LINES[2], author: named })).toMatchObject({ line: { kind: "unknown" } });

@@ -1,3 +1,8 @@
+import { z } from "zod";
+
+import { publicKeySchema } from "./avatarCatalog.js";
+import { personSchema } from "./social/people.js";
+
 /** The numbers of friends and invitations that are not coins; those are `INVITE_COINS`. */
 export const FRIENDS_CONFIG = {
   maxFriends: 100,
@@ -14,3 +19,81 @@ export const FRIENDS_CONFIG = {
   /** With so many invited friends who have played enough the inviter gets a title, a frame and a trophy. */
   hostSteps: { title: 3, frame: 10, trophy: 25 }
 } as const;
+
+/**
+ * `/friends`: what a player with an account asks and does about friends. All with a bearer token but for
+ * `/friends/invite`, which a guest may ask too. People are named by their public key, in every direction.
+ *
+ *   GET  /friends                 `friendListsSchema`
+ *   GET  /friends/invited         `invitedFriendsSchema`; costs the server more than the others
+ *   GET  /friends/find?name=      `foundPlayerSchema`: the whole name, in whatever case it is written
+ *   GET  /friends/invite/<code>   `foundPlayerSchema`: whose link this is
+ *   POST /friends/ask, /remove, /block, /unblock   `friendCommandSchema`   `friendDeedSchema`
+ *   POST /friends/answer                           `friendAnswerSchema`    `friendDeedSchema`
+ *   POST /friends/claim                            `friendClaimSchema`     `claimedFriendSchema`
+ *
+ * What is refused comes as `{ error }`: 409 with one of `FRIEND_REFUSALS` or `CLAIM_REFUSALS`, 429 `rate_limited`,
+ * 401 `unauthorized`, 400 `invalid_input`. Every page of both accounts hears of a deed by `SOCIAL_FRIEND`.
+ */
+
+/** The code of a player's own link: six signs, none of them easily taken for another. */
+export const inviteCodeSchema = z.string().regex(/^[A-HJ-NP-Z2-9]{6}$/);
+
+const people = z.array(personSchema);
+
+/** Everybody the player has to do with, each list in the order they came, and the code of the player's own link. */
+export const friendListsSchema = z.object({
+  friends: people,
+  /** Whom the player has asked and who has not answered. */
+  asked: people,
+  /** Who has asked the player and waits. */
+  asking: people,
+  blocked: people,
+  code: z.string()
+});
+export type FriendLists = z.infer<typeof friendListsSchema>;
+
+/** Who came by the player's link, the first first, and how far each is with what the bonus asks for. */
+export const invitedFriendsSchema = z.object({
+  invited: z.array(
+    z.object({
+      player: personSchema,
+      /** Finished games and the days with one, up to what is asked for: `inviteGames` and `inviteDaysPlayed`. */
+      games: z.int().nonnegative(),
+      days: z.int().nonnegative(),
+      /** Whether one of the games was at an online table. */
+      online: z.boolean(),
+      /** `plays`: not done yet. `waits`: done, and the player is paid when there is a free place. */
+      state: z.enum(["plays", "waits", "paid"])
+    })
+  )
+});
+export type InvitedFriends = z.infer<typeof invitedFriendsSchema>;
+
+/** `null`: nobody. A code that was never given out, one whose account is gone and one of a wrong form all get that. */
+export const foundPlayerSchema = z.object({ player: personSchema.nullable() });
+export type FoundPlayer = z.infer<typeof foundPlayerSchema>;
+
+export const friendCommandSchema = z.strictObject({ player: publicKeySchema });
+export const friendAnswerSchema = friendCommandSchema.extend({ accept: z.boolean() });
+export const friendClaimSchema = z.strictObject({ code: inviteCodeSchema });
+
+/** What a deed came to. `friends` is also the answer to an ask of somebody who had asked first. */
+export const FRIEND_DEEDS = ["asked", "friends", "declined", "removed", "blocked", "unblocked"] as const;
+export type FriendDeedDone = (typeof FRIEND_DEEDS)[number];
+export const friendDeedSchema = z.object({ answer: z.enum(FRIEND_DEEDS) });
+
+/**
+ * Why nothing was done. Whoever is blocked is never told: they are answered as by somebody who does not answer.
+ * `gone`: the account, or the ask, friendship or block this was about, is not there (any more).
+ */
+export const FRIEND_REFUSALS = ["already_friends", "you_blocked", "own_full", "their_full", "yourself", "gone"] as const;
+export type FriendRefusal = (typeof FRIEND_REFUSALS)[number];
+
+/** `friends`: whether the two are friends now. If not, a list is full or one has blocked the other; which, is not told. */
+export const claimedFriendSchema = z.object({ player: personSchema, friends: z.boolean() });
+export type ClaimedFriend = z.infer<typeof claimedFriendSchema>;
+
+/** `already`: the account has said by whose link it came. `too_late`: it is no new account, or it is older than the link. */
+export const CLAIM_REFUSALS = ["already", "too_late", "yourself", "gone"] as const;
+export type ClaimRefusal = (typeof CLAIM_REFUSALS)[number];

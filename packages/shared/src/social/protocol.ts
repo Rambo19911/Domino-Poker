@@ -56,8 +56,12 @@ export const serverMessageSchema = z.discriminatedUnion("type", [
   }),
   /** Who came, went, sat down or stood up; each as they are now, whole. */
   z.object({ type: z.literal("SOCIAL_PRESENCE"), changes: readable(personStateSchema) }),
-  /** `player` asks to be friends, has said yes, or is no friend and asks no more. */
-  z.object({ type: z.literal("SOCIAL_FRIEND"), kind: z.enum(["asked", "accepted", "gone"]), player: personSchema }),
+  /**
+   * What is between `player` and the reader now: `asked`, they ask to be friends; `waits`, the reader's own ask waits
+   * for them; `accepted`, the two are friends; `gone`, nothing (any more). It goes to every page of both, that of the
+   * one who did it too: their lists are old. `waiting`: how many ask the reader now.
+   */
+  z.object({ type: z.literal("SOCIAL_FRIEND"), kind: z.enum(["asked", "waits", "accepted", "gone"]), player: personSchema, waiting }),
   /** A friend calls to the room they wait in. The code opens a private one too: this is the invitation. */
   z.object({ type: z.literal("SOCIAL_CALL"), player: personSchema, code: z.string().min(1) }),
   /** A parcel waits; which, the page asks. */

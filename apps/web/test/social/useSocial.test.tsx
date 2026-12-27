@@ -15,7 +15,8 @@ const online = (u: typeof ANNA, place: social.Place | null = null): social.Perso
 const offline = (u: typeof ANNA): social.PersonState => ({ u, friend: true, online: false, seenAt: null });
 const state = (people: readonly social.PersonState[], unread: Partial<typeof NOTHING_WAITS> = {}) => ({ type: "SOCIAL_STATE", now: 1, online: people, unread: { ...NOTHING_WAITS, ...unread } });
 const presence = (...changes: social.PersonState[]) => ({ type: "SOCIAL_PRESENCE", changes });
-const friend = (kind: "asked" | "accepted" | "gone") => ({ type: "SOCIAL_FRIEND", kind, player: { u: CARL, name: "Carl", avatar: "avatar-01" } });
+/** `waiting`: how many ask to be friends now, as the server counts. */
+const friend = (kind: "asked" | "waits" | "accepted" | "gone", waiting: number) => ({ type: "SOCIAL_FRIEND", kind, player: { u: CARL, name: "Carl", avatar: "avatar-01" }, waiting });
 
 /** How often each of the two was drawn. */
 const drawn = { friends: 0, dot: 0 };
@@ -66,7 +67,7 @@ describe("what a component reads of the line", () => {
     expect(shows("friends")).toBe("not known");
   });
 
-  it("follows who comes, sits down and goes, and who asks to be friends", () => {
+  it("follows who comes, sits down and goes", () => {
     render(<App token="token-1" />);
     act(() => void StubSocket.last.up());
 
@@ -76,10 +77,15 @@ describe("what a component reads of the line", () => {
     expect(shows("friends")).toBe("Anna cup, Ben");
     tell(presence(offline(ANNA)));
     expect(shows("friends")).toBe("Ben");
-    tell(friend("asked"));
-    expect(shows("dot")).toBe("2");
-    tell(friend("accepted"));
-    expect(shows("dot"), "a yes to the reader's own ask waits for nobody").toBe("2");
+  });
+
+  it("has the server's number of those who ask to be friends, whatever it is told of, and counts nothing itself", () => {
+    render(<App token="token-1" />);
+    act(() => void StubSocket.last.up());
+    tell(state([], { friends: 1 }));
+    const told = (...news: Parameters<typeof friend>): string | null => (tell(friend(...news)), shows("dot"));
+    // Told twice of one ask; answered here or on another device; the one who asked has taken it back.
+    expect([told("asked", 2), told("asked", 2), told("accepted", 1), told("waits", 1), told("gone", 0)]).toEqual(["2", "2", "1", "1", "0"]);
   });
 
   it("passes over what this page does not know", () => {
@@ -185,7 +191,7 @@ describe("whoever wants to hear the news itself", () => {
     );
     const { rerender } = render(page("one"));
     act(() => void StubSocket.last.up());
-    tell(state([]), friend("asked"), { type: "SOCIAL_OF_A_LATER_RELEASE" });
+    tell(state([]), friend("asked", 1), { type: "SOCIAL_OF_A_LATER_RELEASE" });
     expect(heard.splice(0)).toEqual(["one SOCIAL_STATE", "one SOCIAL_FRIEND"]);
 
     rerender(page("two"));
