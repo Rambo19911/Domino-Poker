@@ -42,7 +42,7 @@ but the bidding, scoring, and special-tile rules here are their own thing.
   single-player games, and ante up in paid multiplayer rooms where the prize pot goes to the
   top finishers. Anonymous play always stays free and unaffected.
 - ✅ **Daily & weekly tasks.** Four daily single-player goals and bigger weekly ones pay out
-  coins when you claim them.
+  coins. What you have earned waits in the lobby as a wrapped gift: press it, and the coins fly into your purse.
 - 🎡 **The Daily Wheel.** Every finished game, won or lost, gives your account a free spin, up to
   three a day. Every prize is gold coins, up to 50,000 on the inner ring, and the chances are shown
   beside the wheel. A spin can never be bought.
@@ -273,8 +273,9 @@ economy** on top, kept fully **server-authoritative** so it can't be cheated:
 - **The Domino Tree**: 1,000 to 15,000 coins for each day with a finished game, once it is planted.
   All five steps cost 5,000,000 coins.
 - **Daily and weekly tasks**: win single-player games at a set difficulty and length, or
-  finish multiplayer games, then claim the reward. Daily tasks reset at 00:00 UTC, weekly
-  ones, with the two boss challenges, every Monday.
+  finish multiplayer games, then open the gift in the lobby or claim the reward in **Daily Rewards**.
+  Daily tasks reset at 00:00 UTC, weekly ones, with the two boss challenges, every Monday; a reward
+  that was not taken by then is gone.
 - **Boss tickets**: 25,000 or 100,000 coins for one game of 20 rounds against the three bosses.
   Only first place counts, and it pays in boss points, never in coins.
 - **Domino Slots**: bet coins per line on a 5×3 slot machine. Registered accounts only; the
@@ -485,8 +486,8 @@ The full Domino Poker rules are available in the [`docs`](docs) folder:
 - [`docs/PUNKTU_SISTEMA_PIEMERI.md`](docs/PUNKTU_SISTEMA_PIEMERI.md) — scoring examples.
 - [`docs/game_strategy.md`](docs/game_strategy.md) — a few notes on influencing the game (Latvian).
 
-The game shows Classic Domino's and All Fives' rules in their lobbies (**Game rules**), and the Daily Pyramid's in
-its window and at its table. Public pages in 21 languages: `/en/daily-pyramid` in every build,
+The game shows Classic Domino's and All Fives' rules in their lobbies (**Game rules**) and, on a computer, at their
+tables, and the Daily Pyramid's in its window and at its table. Public pages in 21 languages: `/en/daily-pyramid` in every build,
 `/en/classic-domino-rules`, `/en/all-fives-rules` and `/en/weekly-cup` in builds with that game's
 switches on.
 
@@ -545,7 +546,7 @@ shows the same by hand; a production build ignores it.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs build, typecheck, lint, unit
 tests, the PostgreSQL tests, the web and admin builds, the SEO check and the Playwright suites
-on every push and pull request to `main`. The Playwright suites are split into parts that run side by side.
+on every push to `main` and `Teams` and on every pull request to `main`. The Playwright suites are split into parts that run side by side.
 
 A change that players would notice comes with a release note in `changes/unreleased/`; the format
 is in [`changes/README.md`](changes/README.md).
@@ -815,4 +816,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: 2b3a51b -->
+<!-- readme-sync: 746d8ed9 -->
