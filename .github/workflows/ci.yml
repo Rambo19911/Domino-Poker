@@ -1,9 +1,9 @@
 name: CI
 
-# Palaiž katrā push uz main un katrā pull request uz main (t.i. pirms katra merge).
+# Palaiž katrā push uz main un uz Teams, un katrā pull request uz main (t.i. pirms katra merge).
 on:
   push:
-    branches: [main]
+    branches: [main, Teams]
   pull_request:
     branches: [main]
 
@@ -114,6 +114,13 @@ jobs:
           </fontconfig>
           XML
           fc-match system-ui | grep Roboto
+
+      # The development server writes what it builds here, and its cache of hundreds of megabytes beside it. While a slow
+      # disk is busy with that, an address asked for the first time is not answered for minutes, though built ones are.
+      - name: What the client builds stays in memory
+        run: |
+          mkdir -p apps/web/.next
+          sudo mount -t tmpfs -o "uid=$(id -u),gid=$(id -g)" tmpfs apps/web/.next
 
       - run: npx playwright test ${{ matrix.part }}
         env:

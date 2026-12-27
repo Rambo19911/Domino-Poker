@@ -55,7 +55,8 @@ test("a browser that a program steers tells nothing", async ({ page }) => {
   await page.goto("/");
   // The page has counted its visit: a person's browser would have told of it by now.
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("domino-poker-visit"))).toContain('"open"');
-  await page.evaluate(() => fetch("/robots.txt"));
+  // Asked is enough: the development server still has to build the answer, and that can outlast the test.
+  await page.evaluate(() => void fetch("/robots.txt"));
   await expect.poll(() => asked).toContain("/robots.txt");
   expect(asked).not.toContain("/stats/visit");
 });
