@@ -34,7 +34,7 @@ const wordsOf = (message: Message): string => formsOf(message).join(" ").replace
 const BUTTONS = [
   "create", "apply", "inviteToTeam", "back", "createThis", "tabChat", "tabCrystal", "bank", "members", "deposit", "take", "request", "history", "showMore",
   "all", "accept", "decline", "approve", "allRequests", "giveCoins", "makeLeader", "remove", "leaveTeam", "tryBonus", "stay", "keepTeam", "disband", "takeBack",
-  "invest", "saveTeam", "wear", "worn", "wearOff"
+  "invest", "saveTeam", "wear", "worn", "wearOff", "loadAgain"
 ] as const satisfies readonly TeamKey[];
 /** So many signs still stand beside a second button in a window 360 pixels wide. */
 const LONGEST_BUTTON = 20;
@@ -128,6 +128,8 @@ describe.each(CODES)("the words of teams: %s", (code) => {
 
   it("keeps short what stands in a narrow place", () => {
     for (const [key, longest] of Object.entries(NARROW) as [keyof typeof NARROW, number][]) expect([...messages[key]].length, `${key}: ${messages[key]}`).toBeLessThanOrEqual(longest);
+    // On the button at the end of a team's row, as long as one waits.
+    expect([...teamTexts(code)("applyIn", { count: TEAM_CONFIG.rejoinDays })].length).toBeLessThanOrEqual(18);
   });
 
   it("parts the large titles of the presentation in two", () => {

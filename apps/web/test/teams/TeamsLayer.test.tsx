@@ -1,60 +1,22 @@
 // @vitest-environment happy-dom
 import type { SwitchKey } from "@domino-poker/shared";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TeamsLayer } from "../../components/teams/TeamsLayer";
-import { getAppStrings, type Locale } from "../../lib/i18n";
+import { getAppStrings } from "../../lib/i18n";
 import { SwitchBoard } from "../../lib/switches/SwitchBoard";
-import { SwitchesContext } from "../../lib/switches/useSwitches";
 import { teamTexts } from "../../lib/teams/texts";
-import type { AudioSettings } from "../../lib/useAudioSettings";
-import { keyOf } from "../publicKey";
 import { asLeader, asMember } from "./answers";
+import { everyPartIsOn, onClose, openLayer as open, play, settle } from "./openLayer";
 import { server, startServer } from "./server";
 
 /** The layer of Teams by itself: what it shows to whom, on a computer and on a phone, and what it says when it can not. */
 
 const t = teamTexts("en");
 const labels = getAppStrings("en");
-const [play, onClose] = [vi.fn(), vi.fn()];
-let tests = 0;
 let isPhone = false;
 /** The page was asked to be loaded again. */
 const reload = vi.fn();
-
-const settle = (): Promise<void> => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
-
-interface Setup {
-  /** `null` is a guest; `undefined`: nobody knows yet. */
-  readonly who?: string | null | undefined;
-  readonly locale?: Locale;
-  readonly switches?: SwitchBoard;
-}
-
-const everyPartIsOn = (): SwitchBoard => new SwitchBoard(async () => []);
-
-function layerOf({ who, locale = "en", switches = everyPartIsOn() }: Setup, run: number) {
-  const getToken = () => (who ? `token of ${who} ${run}` : undefined);
-  const auth = {
-    status: who === undefined ? ("loading" as const) : who === null ? ("anonymous" as const) : ("authenticated" as const),
-    user: who ? { id: who, publicKey: keyOf(who), username: who, avatar: "avatar-01" } : null,
-    getToken,
-    applyBalance: vi.fn(),
-    refresh: vi.fn()
-  };
-  return (
-    <SwitchesContext.Provider value={switches}>
-      <TeamsLayer auth={auth} audio={{ play } as unknown as AudioSettings} labels={getAppStrings(locale)} locale={locale} origin={{ branch: null, wheel: null }} onClose={onClose} />
-    </SwitchesContext.Provider>
-  );
-}
-
-async function open(setup: Setup = { who: "Ben" }) {
-  const run = (tests += 1);
-  render(layerOf(setup, run));
-  await settle();
-}
 
 const layer = (): HTMLElement => document.querySelector<HTMLElement>(".teamsLayer")!;
 const title = (): string => screen.getByRole("heading", { level: 2 }).textContent!;
@@ -121,11 +83,11 @@ describe("the layer of Teams for who is in a team", () => {
 });
 
 describe("the layer of Teams for who has no team", () => {
-  it.each([["an account", "Ben"], ["a guest", null]])("shows %s how to come to one, and no team's parts", async (_who, who) => {
+  it.each([["an account", "Ben", [t("noTeamTitle"), t("join")]], ["a guest", null, [t("noTeamTitle")]]])("shows %s how to come to one, and no team's parts", async (_who, who, shown) => {
     await open({ who });
     expect(title()).toBe("Teams");
-    expect(parts()).toEqual([t("noTeamTitle"), t("join")]);
-    expect(crests()).toEqual([]);
+    expect(parts()).toEqual(shown);
+    expect(layer().querySelector('img[src*="/teams/crest/"]')).toBeNull();
   });
 });
 
@@ -152,7 +114,7 @@ describe("the layer of Teams that can not show a team", () => {
     await open();
     expect(screen.getByRole("alert").textContent).toBe(t("loadFailed"));
     expect(parts()).toEqual([]);
-    press(labels.leaderboardRetry);
+    press(t("loadAgain"));
     expect(reload).toHaveBeenCalledOnce();
   });
 

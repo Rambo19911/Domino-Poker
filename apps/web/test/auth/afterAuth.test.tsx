@@ -13,7 +13,7 @@ beforeEach(() => sessionStorage.clear());
 afterEach(cleanup);
 
 describe("where a guest was going", () => {
-  it.each(["store", "friends"] as const)("is told once (%s)", (to) => {
+  it.each(["store", "friends", "teams"] as const)("is told once (%s)", (to) => {
     rememberAfterAuth({ to });
     expect(takeAfterAuth()).toEqual({ to });
     expect(takeAfterAuth()).toBeNull();
@@ -55,7 +55,7 @@ describe("a door that needs an account", () => {
   /** A lobby with one such door, and its own button to sign in. */
   function Lobby() {
     const [isOpen, setOpen] = useState(false);
-    const signInFirst = useSignInFirst({ isAuthed: false, isOpen, open: () => setOpen(true), ways: { store: elsewhere, friends: goOn } });
+    const signInFirst = useSignInFirst({ isAuthed: false, isOpen, open: () => setOpen(true), ways: { store: elsewhere, friends: goOn, teams: elsewhere } });
     const accepted = () => Promise.resolve(ACCEPTED);
     return (
       <>

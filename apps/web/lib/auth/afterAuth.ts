@@ -18,6 +18,8 @@ interface Places {
   readonly store: object;
   /** `ask`: whom they wanted as a friend. */
   readonly friends: { readonly ask?: social.Person | undefined };
+  /** The code of a leader's link is in the page's address, and stays there meanwhile. */
+  readonly teams: object;
 }
 type Place = keyof Places;
 export type AfterAuth<P extends Place = Place> = { readonly [To in P]: { readonly to: To } & Places[To] }[P];
@@ -29,7 +31,8 @@ type Kept = Readonly<Record<string, unknown>>;
 /** Each place out of what was kept, with only what was checked. */
 const READ_BACK: { readonly [To in Place]: (kept: Kept) => AfterAuth<To> } = {
   store: () => ({ to: "store" }),
-  friends: ({ ask }) => ({ to: "friends", ask: social.personSchema.safeParse(ask).data })
+  friends: ({ ask }) => ({ to: "friends", ask: social.personSchema.safeParse(ask).data }),
+  teams: () => ({ to: "teams" })
 };
 
 export const AFTER_AUTH_KEY = "domino-poker-after-auth";

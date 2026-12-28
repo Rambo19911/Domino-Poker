@@ -18,14 +18,16 @@ import { WhatsNewContext } from "../lib/update/UpdateContext";
 import { useBossArena } from "../lib/boss/useBossArena";
 import { PYRAMID_HASH, PYRAMID_MARKS } from "../lib/pyramid/brand";
 import type { PyramidToday } from "../lib/pyramid/usePyramidDay";
+import { takeAfterAuth } from "../lib/auth/afterAuth";
 import { useLayerAddress } from "../lib/shell/useLayerAddress";
 import { SocialLineProvider } from "../lib/social/SocialLineProvider";
-import { TEAMS_HASH, TEAMS_MARKS } from "../lib/teams/brand";
+import { useTeamsAddress } from "../lib/teams/teamLink";
 import { bossTickets } from "./boss/tickets";
 import { viewOf, type ViewInput } from "./cup/views";
 import { StubSocket, stubSockets } from "./live/stubSocket";
 import { keyOf } from "./publicKey";
-import { asMember } from "./teams/answers";
+import { ACCEPTED } from "./auth/authDialogProps";
+import { asMember, toJoin } from "./teams/answers";
 
 /**
  * Pins the lobby's layers as a player meets them: each top-bar button opens its
@@ -90,6 +92,8 @@ const refreshAccount = vi.fn();
 const accountToken = () => "token-1";
 const noToken = () => undefined;
 
+const register = vi.fn();
+
 function authOf(status: UseAuthUser["status"], withUser = true): UseAuthUser {
   const user = status === "authenticated" && withUser ? { id: "u1", username: "Tester", avatar: "a1", avatarVersion: 0 } : null;
   return {
@@ -100,7 +104,7 @@ function authOf(status: UseAuthUser["status"], withUser = true): UseAuthUser {
     balance: status === "authenticated" ? coins : null,
     language: null,
     token: status === "authenticated" ? "token-1" : null,
-    register: vi.fn(),
+    register,
     login: vi.fn(),
     logout: vi.fn(),
     updateProfile: vi.fn(),
@@ -158,7 +162,7 @@ function Lobby({ status = "authenticated", withUser = true, cup = null, pyramid 
   const audio = useAudioSettings();
   const cupArena = useCupArena();
   const layer = useLayerAddress(PYRAMID_HASH, PYRAMID_MARKS);
-  const teams = useLayerAddress(TEAMS_HASH, TEAMS_MARKS);
+  const teams = useTeamsAddress();
   const auth = authOf(status, withUser);
   const enterCup = cupArena.enter;
   useEffect(() => {
@@ -177,7 +181,7 @@ function Lobby({ status = "authenticated", withUser = true, cup = null, pyramid 
       bossArena={useBossArena()}
       bossTickets={bossTickets()}
       {...(pyramid ? { pyramid: { open: layer.open, onOpen: layer.enter, onClose: layer.leave, day: TODAY } } : {})}
-      teams={{ open: teams.open, onOpen: teams.enter, onClose: teams.leave }}
+      teams={{ open: teams.open, invite: teams.invite, onOpen: teams.enter, onClose: teams.leave }}
       onPlayBossTicket={() => undefined}
       cupTable={null}
       classic={null}
@@ -255,6 +259,7 @@ beforeEach(() => {
       if (newestNotes !== null && url.includes("/update/seen")) return Promise.resolve(Response.json({ version: "8.4" }));
       if (rewards !== null && url.endsWith("/daily/rewards")) return Promise.resolve(Response.json(rewards));
       if (url.endsWith("/teams/mine")) return Promise.resolve(Response.json(asMember()));
+      if (url.endsWith("/teams/by-invite/K7QM2X")) return Promise.resolve(Response.json({ team: toJoin("Foxes") }));
       if (url.endsWith("/daily/tree/grow")) return Promise.resolve(Response.json({ error: "insufficient_coins" }, { status: 409 }));
       return String(url).endsWith("/weekly/tasks")
         ? Promise.resolve(new Response(JSON.stringify(weeklyAnswer()), { status: 200, headers: { "Content-Type": "application/json" } }))
@@ -988,5 +993,51 @@ describe("the crest of one's team and the layer of Teams", () => {
     await comes();
     expect(shownLayers()).toEqual(["teams"]);
     expect(isLobbyReached()).toBe(false);
+  });
+
+  /** The window to register, and why it is there. */
+  const asked = (): HTMLElement => {
+    expect(screen.getByRole("tab", { name: t.register }).getAttribute("aria-selected")).toBe("true");
+    return document.querySelector<HTMLElement>(LAYERS.auth)!;
+  };
+
+  it("asks a guest to register at the crest, says why, and knows the way after the page was loaded again", async () => {
+    render(<Lobby status="anonymous" />);
+    await vi.waitFor(() => expect(crest(PLACES[0]).disabled).toBe(false));
+    await settle();
+    click(crest(PLACES[0]));
+    expect(shownLayers()).toEqual(["auth"]);
+    expect(asked().textContent).toContain(friendTexts("en")("reasonTeam"));
+    expect(takeAfterAuth()).toEqual({ to: "teams" });
+    escape();
+    expect(shownLayers()).toEqual([]);
+  });
+
+  it("is open for who has registered on the way to it", async () => {
+    register.mockResolvedValue(ACCEPTED);
+    render(<Lobby status="anonymous" />);
+    await vi.waitFor(() => expect(crest(PLACES[0]).disabled).toBe(false));
+    click(crest(PLACES[0]));
+    fireEvent.submit(document.querySelector(`${LAYERS.auth} form`)!);
+    await comes();
+    expect(shownLayers()).toEqual(["teams"]);
+    expect(window.location.hash).toBe("#teams");
+  });
+
+  it("shows a guest the team of a leader's link, asks them to register for it over the layer, and opens Teams with it for the new account", async () => {
+    window.history.replaceState(null, "", "/#team=K7QM2X");
+    const view = render(<Lobby status="anonymous" />);
+    await comes();
+    await settle();
+    click(within(layer()!).getByRole("button", { name: t.register }));
+    expect(shownLayers()).toEqual(["auth", "teams"]);
+    expect(asked().textContent).toContain(friendTexts("en")("reasonTeamLink", { team: "Foxes" }));
+    escape();
+    expect(shownLayers(), "Escape closes the window alone").toEqual(["teams"]);
+    view.rerender(<Lobby />);
+    await settle();
+    expect(window.location.hash).toBe("#team=K7QM2X");
+    click(within(layer()!).getByRole("button", { name: t.close }));
+    expect(window.location.hash).toBe("");
   });
 });

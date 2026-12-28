@@ -8,7 +8,8 @@ import { getAppStrings, type Locale } from "../../apps/web/lib/i18n";
 import { DEFAULT_GLASS_SETTINGS, GLASS_CHANGE_EVENT, GLASS_SETTINGS_KEY, glassCss } from "../../apps/web/lib/glass/settings";
 import { teamTexts } from "../../apps/web/lib/teams/texts";
 import { THEME_IDS } from "../../apps/web/lib/theme";
-import { asLeader, asMember, outside } from "../../apps/web/test/teams/answers";
+import { friendTexts } from "../../apps/web/lib/friends/texts";
+import { asLeader, asMember, HOUR, outside, toJoin } from "../../apps/web/test/teams/answers";
 import { LAPTOP, PHONE, playServer, wear } from "./decor-parts";
 import { crestOf, overlapsOf } from "./lobby-parts";
 import { serverOrigin } from "./ports";
@@ -39,21 +40,67 @@ const PARTS = {
 
 const layer = (page: Page) => page.locator(".teamsLayer");
 
+interface Opened {
+  readonly language?: Locale;
+  /** What else the server says, by the address asked. */
+  readonly told?: Readonly<Record<string, object>>;
+  readonly guest?: boolean;
+  /** By this leader's link. */
+  readonly invite?: string;
+  /** What the account has; a few without it. */
+  readonly coins?: number;
+}
+
 /** The layer opened by its address, for an account to whom the server says this of its team. */
-async function openLayer(page: Page, size: { readonly width: number; readonly height: number }, mine: object, language: Locale = "en"): Promise<void> {
-  await playServer(page, { size, language }, () => [], { "/teams/mine": mine });
-  await page.goto("/#teams");
+async function openLayer(page: Page, size: { readonly width: number; readonly height: number }, mine: object, { language = "en", told = {}, guest = false, invite, coins }: Opened = {}): Promise<void> {
+  await playServer(page, { size, language, guest }, () => [], { "/teams/mine": mine, ...told });
+  if (coins !== undefined)
+    await page.route("**/auth/me", (route) => {
+      const user = { id: "u-marta", publicKey: "0123456789abcdef0123456789abcdef", username: "Marta", avatar: "avatar-02" };
+      return route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type" }, json: { user, stats: { wins: 1, losses: 1, gamesPlayed: 2 }, rankBadge: null, balance: coins, language } });
+    });
+  await page.goto(invite === undefined ? "/#teams" : `/#team=${invite}`);
   await expect(layer(page).locator("h2")).toHaveText("name" in mine ? (mine.name as string) : "Teams");
   // It grows out of the lobby, and is not where it will be before that. What goes by the scrolling of a column never ends by itself.
   await layer(page).evaluate((whole) => Promise.all(whole.getAnimations({ subtree: true }).filter(({ timeline }) => timeline === document.timeline).map(({ finished }) => finished)));
 }
+
+/** All that is ever said at once to who is in no team: how their last one ended, who did not let them in, whom they have asked, the days to wait, and coins too few. */
+const everythingOutside = () => {
+  const from = Date.now() + 5.5 * 24 * HOUR;
+  const ended = { how: "removed", team: LONGEST.name, at: Date.now(), share: 1_250_000, reason: "Two weeks away, and no answer to any of us" } as const;
+  return {
+    "/teams/mine": outside({ ended, refusedBy: [{ teamId: "team-Bears", name: "Bears" }], applied: [toJoin("Wolves", { leader: { name: "W".repeat(20), seenAt: null } })] }),
+    "/teams/list": { teams: [toJoin("Foxes", { ...LONGEST, applyFrom: from }), toJoin("Owls")], isAnyTeam: true, joinAnotherFrom: from }
+  };
+};
+const INVITE = "K7QM2X";
+const byInvite = (more = {}) => ({ [`/teams/by-invite/${INVITE}`]: { team: toJoin("Foxes", more) } });
+
+/** What stands in front of who is in no team, and beside it. */
+const OUTSIDE_PARTS = {
+  "the head": ".tmHead h2",
+  "the way out": ".tmCorner",
+  "the words on the curtain": ".tmArt > h3",
+  "the crest of the link": ".tmArt > :is(img, .reliefIcon)",
+  "whose link it is": ".tmInvited > h3",
+  "its leader": ".tmFacts",
+  "why not, or whom one waits for": ".tmInvited > p:not(.tmFacts)",
+  "its button": ".tmInvited .uiButton",
+  "what one has": ".tmSaved",
+  "Create": ".tmFounding > .uiButton",
+  "how it ended": ".tmEnded",
+  "the teams": ".tmTeams"
+};
+/** The parts of a row. */
+const ROW_PARTS = { "a crest": ".tmCrest", "a name": ".tmName > b", "a tag": ".tmName > small", "whom one waits for": ".tmWho > small", "how many are in it": ".tmTeams .tmPlaces", "a button": ".tmTeams li .uiButton" };
 
 const boxOf = async (page: Page, part: string) => (await page.locator(part).boundingBox())!;
 
 test.describe("the layer of Teams", () => {
   for (const size of [LAPTOP, FULL_HD, { width: 1280, height: 640 }, { width: 1100, height: 768 }, { width: 900, height: 650 }])
     test(`has everything side by side at ${size.width}x${size.height}, and nothing lies over anything`, async ({ page }) => {
-      await openLayer(page, size, asMember(LONGEST), "hu");
+      await openLayer(page, size, asMember(LONGEST), { language: "hu" });
       expect(await overlapsOf(page, PARTS)).toEqual([]);
       // The longest name is whole.
       expect(await page.locator(".tmHead h2").evaluate((name) => name.scrollWidth - name.clientWidth)).toBe(0);
@@ -90,7 +137,7 @@ test.describe("the layer of Teams", () => {
 
   for (const size of [PHONE, SMALL_PHONE])
     test(`has one part at a time on a phone of ${size.width}x${size.height}, over the whole screen`, async ({ page }) => {
-      await openLayer(page, size, asMember(LONGEST), "hu");
+      await openLayer(page, size, asMember(LONGEST), { language: "hu" });
       const t = teamTexts("hu");
       await expect(page.getByRole("tab")).toHaveText([t("tabChat"), t("bank"), t("members")]);
       for (const [nth, shown] of [".tmChat", ".tmPage", ".tmPage"].entries()) {
@@ -104,17 +151,52 @@ test.describe("the layer of Teams", () => {
       await expect(page.locator(".tmStage")).toHaveCount(0);
     });
 
-  for (const [who, mine, size, lines] of [["a member of a team with the longest name", asMember(LONGEST), LAPTOP, 7], ["a member on a phone", asMember(), PHONE, 7], ["who has no team", outside(), LAPTOP, 4]] as const)
+  for (const size of [LAPTOP, FULL_HD, { width: 1280, height: 640 }, { width: 1100, height: 768 }, { width: 900, height: 650 }, PHONE, SMALL_PHONE])
+    for (const [how, more] of [["", {}], [" by a leader's link", { invite: INVITE }]] as const)
+      test(`has a place for all that is said to who has no team${how} at ${size.width}x${size.height}`, async ({ page }) => {
+        const told = { ...everythingOutside(), ...byInvite(LONGEST) };
+        await openLayer(page, size, told["/teams/mine"], { language: "fi", told, ...more });
+        await expect(page.locator(".tmTeams li")).toHaveCount(how === "" ? 3 : 2);
+        for (const parts of [OUTSIDE_PARTS, ROW_PARTS]) expect(await overlapsOf(page, parts)).toEqual([]);
+        const outsideOf = await layer(page).evaluate((whole) => [...whole.querySelectorAll(":is(.tmFront, .tmEnded, .tmTeams) *:not(.tmHall)")].filter((part) => {
+          const [box, column] = [part.getBoundingClientRect(), part.closest(".tmFront, .tmEnded, .tmTeams")!.getBoundingClientRect()];
+          return box.width > 0 && (box.left < column.left - 0.5 || box.right > column.right + 0.5);
+        }).map(({ className }) => className));
+        expect(outsideOf, "nothing reaches out of its column").toEqual([]);
+        // Create is there without scrolling, on a computer.
+        if (size.width > 820) await expect(page.locator(".tmFounding > .uiButton")).toBeInViewport({ ratio: 1 });
+      });
+
+  test("keeps every row where it is, and as wide, when a team is asked", async ({ page }) => {
+    const list = { teams: [toJoin("Foxes"), toJoin("Wolves"), toJoin("Bears")], isAnyTeam: true, joinAnotherFrom: null };
+    await openLayer(page, LAPTOP, outside(), { language: "de", told: { "/teams/list": list, "/teams/apply": { ok: true } } });
+    const boxes = () => page.locator(".tmTeams li, .tmTeams li .uiButton").evaluateAll((all) => all.map((part) => part.getBoundingClientRect().toJSON()));
+    const before = await boxes();
+    await playServer(page, { size: LAPTOP, language: "de" }, () => [], { "/teams/mine": outside({ applied: [list.teams[1]!] }), "/teams/list": list, "/teams/apply": { ok: true } });
+    await page.locator(".tmTeams li").nth(1).getByRole("button").click();
+    await expect(page.locator(".tmTeams li").nth(1)).toContainText(teamTexts("de")("waitingFor", { name: "Luna" }));
+    expect(await boxes()).toEqual(before);
+  });
+
+  for (const [who, mine, size, lines, more] of [
+    ["a member of a team with the longest name", asMember(LONGEST), LAPTOP, 7, {}],
+    ["a member on a phone", asMember(), PHONE, 7, {}],
+    ["who has no team", null, LAPTOP, 28, {}],
+    ["who has no team, by a leader's link", null, LAPTOP, 29, { invite: INVITE }],
+    ["who can found one", outside(), LAPTOP, 8, { coins: 12_000_000, told: { "/teams/list": { teams: [], isAnyTeam: false, joinAnotherFrom: null } } }],
+    ["a guest on a phone, by a leader's link", outside(), PHONE, 8, { invite: INVITE, guest: true }]
+  ] as const)
     test(`is read in every look by ${who}, with Glass and without`, async ({ page }) => {
-      test.setTimeout(120_000);
-      await openLayer(page, size, mine);
+      test.setTimeout(150_000);
+      const told = { ...everythingOutside(), ...byInvite(LONGEST) };
+      await openLayer(page, size, mine ?? told["/teams/mine"], { told: mine === null ? told : byInvite(LONGEST), ...more });
       for (const isGlassOn of [false, true]) {
         await setGlass(page, isGlassOn);
         for (const look of THEME_IDS) {
           await putOn(page, look);
           // While a look is still being painted its words are not found: every line is read, or it is asked again.
           let words: Reading[] = [];
-          await expect.poll(async () => (words = await readings(page, page.locator(".teamsLayer, .teamsLayer *"))).length, look).toBe(lines);
+          await expect.poll(async () => (words = await readDisabledToo(page)).length, look).toBe(lines);
           expect.soft(words.filter(({ contrast }) => contrast < 4.5).map(({ words: line, contrast }) => `${line}: ${contrast.toFixed(2)}`), `${look}, Glass ${isGlassOn ? "on" : "off"}`).toEqual([]);
         }
       }
@@ -129,6 +211,26 @@ async function putOn(page: Page, look: string): Promise<void> {
     return Promise.all([...new Set(pictures)].map((url) => Object.assign(new Image(), { src: url }).decode())).then(() => undefined);
   });
   await page.waitForTimeout(100);
+}
+
+/** What can not be pressed yet says until when, or what is missing: that is read as well. */
+async function readDisabledToo(page: Page): Promise<Reading[]> {
+  await layer(page).locator("button:disabled").evaluateAll((all) =>
+    (all as HTMLButtonElement[]).forEach((button) => {
+      const { color, background, borderColor, opacity } = getComputedStyle(button);
+      Object.assign(button.style, { color, background, borderColor, opacity });
+      Object.assign(button, { disabled: false }).dataset.wasOff = "";
+    })
+  );
+  const words = await readings(page, page.locator(".teamsLayer, .teamsLayer *"));
+  await layer(page).locator("[data-was-off]").evaluateAll((all) =>
+    (all as HTMLButtonElement[]).forEach((button) => {
+      button.disabled = true;
+      delete button.dataset.wasOff;
+      button.removeAttribute("style");
+    })
+  );
+  return words;
 }
 
 async function setGlass(page: Page, isOn: boolean): Promise<void> {
@@ -199,17 +301,23 @@ test.describe("Teams on the real server", () => {
     return page;
   }
 
-  test("a guest who presses the button registers, and is in Teams then", async ({ browser }) => {
-    const page = await visit(browser, null);
+  /** Fills in the window to register, and is through. */
+  async function register(page: Page): Promise<string> {
     const window = page.getByRole("dialog");
-    await pressUntil(crestOf(page), window);
     const name = `teams${randomUUID().slice(0, 8)}`;
     await window.locator('input[autocomplete="username"]').fill(name);
     for (const field of await window.locator('input[type="password"]').all()) await field.fill("Teams-e2e-1234");
     if ((await window.locator('input[type="email"]').count()) > 0) await window.locator('input[type="email"]').fill(`${name}@example.test`);
     await window.locator('button[type="submit"]').click();
-    await expect(layer(page)).toBeVisible();
     await expect(window).toHaveCount(0);
+    return name;
+  }
+
+  test("a guest who presses the button registers, and is in Teams then", async ({ browser }) => {
+    const page = await visit(browser, null);
+    await pressUntil(crestOf(page), page.getByRole("dialog"));
+    await register(page);
+    await expect(layer(page)).toBeVisible();
     await expect(layer(page).getByRole("heading", { level: 3 })).toHaveText([teamTexts("en")("noTeamTitle"), teamTexts("en")("join")]);
     await expect(layer(page).getByRole("button", { name: labels.close })).toBeFocused();
   });
@@ -235,14 +343,51 @@ test.describe("Teams on the real server", () => {
       return (await response.json()) as Answer;
     }
 
+    /** A name, a tag and a crest nobody else has. */
+    const newTeam = () => ({
+      name: `Owls ${randomUUID().slice(0, 6).replaceAll(/\d/gu, "x")}`,
+      tag: Array.from(randomUUID().replaceAll("-", "").slice(0, 4), (sign) => "ABCDEFGHKLMNPRST"[Number.parseInt(sign, 16)]).join(""),
+      crest: "2-3-6-3-9-2-v1"
+    });
+
+    test("a guest with a leader's link registers and applies, and is in the team once the leader says yes", async ({ browser }) => {
+      const db = new Client({ connectionString: database! });
+      await db.connect();
+      const anna = await account(db, "anna", 20_000_000);
+      await db.end();
+      const team = newTeam();
+      const { teamId } = await ask<{ teamId: string }>(anna.token, "/teams/create", { pressId: randomUUID(), ...team });
+      const { inviteCode } = await ask<{ inviteCode: string }>(anna.token, "/teams/mine");
+
+      const page = await visit(browser, null, `/#team=${inviteCode}`);
+      await expect(layer(page).getByRole("heading", { level: 3 })).toHaveText(`${team.name} [${team.tag}]`);
+      await expect(layer(page).locator(".tmArt > img")).toHaveJSProperty("naturalWidth", CREST_SIZES[2]);
+      const [window, wayIn] = [page.getByRole("dialog"), layer(page).getByRole("button", { name: labels.register })];
+      await pressUntil(wayIn, window);
+      await expect(window).toContainText(friendTexts("en")("reasonTeamLink", { team: team.name }));
+      const name = await register(page);
+
+      const apply = layer(page).getByRole("button", { name: `${teamTexts("en")("apply")} ${team.name}` });
+      await expect(apply).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(layer(page).getByRole("button", { name: `${labels.cancel} ${team.name}` })).toBeFocused();
+      const { applicants } = await ask<{ applicants: readonly { u: PublicKey; name: string }[] }>(anna.token, "/teams/mine");
+      expect(applicants.map((one) => one.name)).toEqual([name]);
+      // Loaded again it is the same page, for the link is still in its address.
+      await page.reload();
+      await expect(layer(page).getByRole("button", { name: `${labels.cancel} ${team.name}` })).toBeVisible();
+
+      await ask(anna.token, "/teams/applications/answer", { teamId, player: applicants[0]!.u, accept: true });
+      // The page hears of it by itself.
+      await expect(layer(page).locator("h2")).toHaveText(team.name);
+    });
+
     test("the leader and a member see the same team with its own crest, and who was put out of it a dot on Teams", async ({ browser }) => {
       const db = new Client({ connectionString: database! });
       await db.connect();
       const [anna, ben] = [await account(db, "anna", 20_000_000), await account(db, "ben", 0)];
       await db.end();
-      const name = `Owls ${randomUUID().slice(0, 6).replaceAll(/\d/gu, "x")}`;
-      const tag = Array.from(randomUUID().replaceAll("-", "").slice(0, 4), (sign) => "ABCDEFGHKLMNPRST"[Number.parseInt(sign, 16)]).join("");
-      const crest = "2-3-6-3-9-2-v1";
+      const { name, tag, crest } = newTeam();
       const { teamId } = await ask<{ teamId: string }>(anna.token, "/teams/create", { pressId: randomUUID(), name, tag, crest });
       await ask(ben.token, "/teams/apply", { teamId });
       await ask(anna.token, "/teams/applications/answer", { teamId, player: ben.key, accept: true });
@@ -267,6 +412,14 @@ test.describe("Teams on the real server", () => {
       await expect(crestOf(page).locator("img")).toHaveCount(0);
       await pressUntil(crestOf(page), layer(page));
       await expect(layer(page).locator("h2")).toHaveText("Teams");
+      const ended = layer(page).getByText(teamTexts("en")("youWereRemoved", { team: name }));
+      await expect(ended).toBeVisible();
+      // It is told once: the dot is gone, and the next time there is nothing to tell.
+      await page.keyboard.press("Escape");
+      await expect(crestOf(page)).toHaveAccessibleName("Teams");
+      await crestOf(page).press("Enter");
+      await expect(layer(page).getByRole("heading", { level: 3 }).first()).toHaveText(teamTexts("en")("noTeamTitle"));
+      await expect(ended).toHaveCount(0);
     });
   });
 });

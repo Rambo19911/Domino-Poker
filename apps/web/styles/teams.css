@@ -5,7 +5,8 @@
    Windows it answers to:
      1600px wide and 860px high, and more   larger words, wider columns
      over 1000px wide                       three columns: the team, the hall, the chat
-     821px to 1000px                        no room for the hall: the two columns
+     up to 1200px                           in no team: half for the hall, half for the teams, how many are in one under its name
+     821px to 1000px                        no room for the hall between the two columns
      up to 820px                            a phone: one part at a time, behind tabs (TeamsLayer.tsx knows this width too) */
 .teamsLayer {
   --tm-text: 14px;
@@ -30,6 +31,11 @@
 
 .teamsLayer:has(.tmStage) {
   --tm-dim: 0.72;
+}
+
+/* Without a team there are words on the ground itself. */
+.teamsLayer:has(.tmFront) {
+  --tm-dim: 0.82;
 }
 
 [data-theme="winter"] .teamsLayer {
@@ -156,6 +162,15 @@
   content: "";
 }
 
+.teamsLayer:has(.tmFront) .tmHead::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 0;
+  width: 280px;
+  background: linear-gradient(90deg, rgb(var(--cup-layer-rgb) / 0.9) 40%, transparent);
+  content: "";
+}
+
 .tmHeadWords {
   display: grid;
   flex: none;
@@ -234,7 +249,8 @@
     initial-value: 0px;
   }
 
-  .tmLists {
+  .tmLists,
+  .tmTeams > ul {
     -webkit-mask-image: linear-gradient(#000 calc(100% - var(--tm-below)), transparent);
     mask-image: linear-gradient(#000 calc(100% - var(--tm-below)), transparent);
     animation: tmBelow linear both;
@@ -272,22 +288,328 @@
   background: linear-gradient(270deg, rgb(var(--cup-layer-rgb) / 0.9) 90%, transparent);
 }
 
+/* ── In no team ──────────────────────────────────────────────────────────── */
+/* What stands in front, and beside it how it ended with the last team and the teams one can join. */
 .tmNone {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1.5fr) minmax(0, 1fr);
   min-height: 0;
 }
 
-.tmNone > section {
+.tmNone > * {
   min-width: 0;
-  padding: 24px var(--tm-gap);
+  min-height: 0;
+}
+
+.tmNone > :not(.tmFront) {
+  z-index: 1;
+  grid-column: 2;
+  border-left: 1px solid var(--tm-line);
+  background: rgb(var(--cup-layer-rgb) / 0.9);
+}
+
+.tmFront {
+  position: relative;
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  padding: 20px var(--tm-gap) 24px;
+  text-align: center;
+}
+
+.tmFront:only-child {
+  grid-column: 1 / -1;
+}
+
+.tmFront > :not(.tmStage) {
+  z-index: 1;
+  grid-column: 1;
+}
+
+.tmFront > .tmStage {
+  --foot: 236px;
+  --fill: 0.52;
+  position: absolute;
+  inset: 0;
+}
+
+.tmFront[data-invited] > .tmStage {
+  --foot: 276px;
+}
+
+/* What became of the link, on a ground of its own across the hall. */
+.tmTold {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: center;
+  justify-content: center;
+  justify-self: stretch;
+  padding: 14px;
+  border-bottom: 1px solid var(--tm-line);
+  background: rgb(var(--cup-layer-rgb) / 0.9);
+  font-size: 16px;
+}
+
+.teamsLayer .tmFront > .tmTold {
+  margin: -20px calc(var(--tm-gap) * -1) 0;
+}
+
+.tmInvited,
+.tmFounding,
+.tmFront > .tmMain {
+  grid-row: 3;
+}
+
+/* The team of the link: its name lies on the marble under its crest, and what can be done below. */
+.tmInvited {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+}
+
+.tmInvited > [role="alert"] {
+  padding-top: 8px;
+}
+
+.tmNew {
+  display: grid;
+  flex: 1;
+  gap: 16px;
+  align-content: start;
+  justify-items: start;
+  padding: 20px var(--tm-gap);
+}
+
+.tmInvited + * {
+  grid-row: 4;
+  margin-top: 24px;
+}
+
+.teamsLayer .tmInvited h3 {
+  font-size: 26px;
+  overflow-wrap: anywhere;
+}
+
+.tmInvited h3 small,
+.tmName small {
+  color: var(--coin);
+  font-weight: 400;
+}
+
+.tmInvited h3 small {
+  font-size: 18px;
+}
+
+.tmFacts {
+  display: flex;
+  gap: 18px;
+  padding-bottom: 26px;
+  color: var(--text-secondary);
+}
+
+.tmFacts b {
+  color: var(--text-primary);
+}
+
+.tmCoins {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--coin);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tmCoins > :is(img, svg) {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.uiButton.tmMain {
+  gap: 14px;
+  min-width: 230px;
+}
+
+/* What can not be pressed yet says for how long, or what is missing: it is read as well as the rest. */
+.teamsLayer .uiButton.cupAction:disabled {
+  border-color: rgb(var(--text-primary-rgb) / 0.2);
+  background: rgb(var(--cup-layer-rgb) / 0.7);
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+/* The price is gold, which the button's own colour would leave hard to read. */
+.teamsLayer .tmFounding > .uiButton.cupAction:enabled {
+  background: rgb(var(--wheel-arc-top-rgb) / 0.68);
+}
+
+.teamsLayer .tmFounding > .uiButton.cupAction:enabled:hover {
+  background: rgb(var(--wheel-arc-top-rgb) / 0.76);
+}
+
+/* How far one is with the coins, beside what it costs. */
+.tmFounding {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  justify-content: center;
+}
+
+.tmSaved {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 8px 28px;
+  justify-content: space-between;
+  min-width: 300px;
+}
+
+.tmSaved > .tmCoins + .tmCoins {
+  justify-self: end;
+  color: var(--text-primary);
+  font-weight: 400;
+}
+
+.tmCoins > svg {
+  color: var(--coin);
+}
+
+.tmBar {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  height: 8px;
+  border-radius: 4px;
+  background: rgb(var(--text-primary-rgb) / 0.16);
+}
+
+.tmBar > i {
+  display: block;
+  height: 100%;
+  background: var(--coin);
+  transform-origin: 0 50%;
+}
+
+.tmEnded {
+  display: grid;
+  gap: 6px;
+  padding: 18px var(--tm-gap);
+  border-bottom: 1px solid var(--tm-line);
+}
+
+.tmEnded q {
+  color: var(--text-secondary);
+}
+
+.tmTeams {
+  display: flex;
+  grid-row: 2;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px var(--tm-gap) 0;
+}
+
+.tmTeams > ul {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) max-content max-content;
+  align-content: start;
+  min-height: 0;
+  padding-bottom: 16px;
+  column-gap: 14px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-.tmNone > section + section {
-  border-left: 1px solid var(--tm-line);
+.tmTeams li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 62px;
+}
+
+.tmCrest,
+.tmCrest > :is(img, .reliefIcon) {
+  --size: 52px;
+  display: block;
+  width: var(--size);
+  height: var(--size);
+}
+
+.tmWho {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  min-width: 0;
+}
+
+.tmTeams li[data-asked] > .tmWho {
+  grid-column: span 2;
+}
+
+/* A long name gives way; the tag and the button never do. */
+.tmName {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  font-size: 1.07em;
+}
+
+.tmName > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tmName > small {
+  flex: none;
+}
+
+.tmWho > small {
+  color: var(--text-secondary);
+  font-size: var(--tm-small);
+}
+
+.tmPlaces {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* As wide as the longer of its two words, so that nothing moves when they change. */
+.tmAsk {
+  display: grid;
+}
+
+.tmTeams .tmAsk::after {
+  height: 0;
+  padding: 0 22px;
+  overflow: hidden;
+  font-size: 14.5px;
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+  visibility: hidden;
+  content: attr(data-other);
+}
+
+.tmNobody {
+  display: grid;
+  flex: 1;
+  gap: 16px;
+  align-content: center;
+  justify-items: center;
+  padding-bottom: 60px;
+  font-size: 16px;
+  text-align: center;
+}
+
+/* Which team, and under it why. */
+.tmNotDone {
+  display: grid;
+  gap: 2px;
+  padding: 12px 0 16px;
+  border-top: 1px solid var(--tm-line);
 }
 
 /* ── The hall, and what stands on its marble ─────────────────────────────── */
@@ -361,6 +683,23 @@
   background: radial-gradient(closest-side, rgb(var(--shadow-rgb) / 0.75), transparent);
 }
 
+.tmArt:has(h3)::after {
+  content: none;
+}
+
+/* Words stand in the middle of the curtain, as large as it lets them. */
+.teamsLayer .tmArt > h3 {
+  position: absolute;
+  top: 46%;
+  left: 12%;
+  width: 76%;
+  font-size: max(20px, var(--cw) * 0.074);
+  font-weight: 300;
+  text-align: center;
+  text-wrap: balance;
+  transform: translateY(-50%);
+}
+
 /* Every shield ends .97 of its picture's height: there it stands on the middle of the marble. */
 .tmArt > :is(img, .reliefIcon) {
   --size: calc(var(--cw) * 0.84);
@@ -402,12 +741,125 @@
   .tmStage {
     --foot: 214px;
   }
+
+  .tmFront > .tmStage {
+    --foot: 262px;
+  }
+
+  .tmFront[data-invited] > .tmStage {
+    --foot: 312px;
+  }
+
+  .teamsLayer .tmInvited h3 {
+    font-size: 32px;
+  }
+
+  .tmInvited h3 small {
+    font-size: 22px;
+  }
+
+  .tmFacts {
+    padding-bottom: 40px;
+  }
+
+  .tmNone .uiButton.cupAction {
+    min-height: 48px;
+    font-size: 16.5px;
+  }
+
+  .tmTeams .tmAsk::after {
+    font-size: 16.5px;
+  }
+
+  .tmTeams li {
+    min-height: 78px;
+  }
+
+  .tmCrest,
+  .tmCrest > :is(img, .reliefIcon) {
+    --size: 64px;
+  }
+
+  .tmSaved {
+    min-width: 360px;
+  }
+}
+
+/* A guest has no row for Create: the name is lower, and so is the marble it lies on. */
+@media (min-width: 821px) {
+  .tmFront:has(.tmInvited:last-child) > .tmStage {
+    --foot: 208px;
+  }
+}
+
+@media (min-width: 1600px) and (min-height: 860px) {
+  .tmFront:has(.tmInvited:last-child) > .tmStage {
+    --foot: 300px;
+  }
 }
 
 /* The marble goes on behind the columns there. */
 @media (max-width: 1200px) {
   .tmStage {
     --fill: 1.1;
+  }
+
+  /* Half for the teams, and what one has over what it costs. */
+  .tmNone {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .tmFront > .tmStage {
+    --foot: 280px;
+    --fill: 0.7;
+  }
+
+  .tmFront[data-invited] > .tmStage {
+    --foot: 330px;
+  }
+
+  .tmFounding {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .tmTeams > ul {
+    grid-template-columns: auto minmax(0, 1fr) max-content;
+  }
+
+  /* How many are in it stands under the name: beside it there is no room for a long one. */
+  .tmTeams li {
+    grid-template-rows: auto auto;
+    align-content: center;
+    row-gap: 2px;
+  }
+
+  .tmCrest,
+  .tmTeams .tmAsk,
+  .tmTeams li > .uiButton,
+  .tmTeams li[data-asked] > .tmWho {
+    grid-row: 1 / span 2;
+  }
+
+  .tmTeams li > .tmWho,
+  .tmTeams li[data-asked] > .tmWho,
+  .tmTeams li > .tmPlaces {
+    grid-column: 2;
+  }
+
+  .tmTeams li:not([data-asked]) > .tmWho {
+    align-self: end;
+  }
+
+  .tmTeams li > .tmPlaces {
+    grid-row: 2;
+    align-self: start;
+    font-size: var(--tm-small);
+  }
+
+  .tmTeams .tmAsk,
+  .tmTeams li > .uiButton {
+    grid-column: 3;
   }
 }
 
@@ -416,7 +868,7 @@
     grid-template-columns: 372px minmax(0, 1fr);
   }
 
-  .tmStage {
+  .tmRoom > .tmStage {
     display: none;
   }
 }
@@ -498,18 +950,83 @@
     padding: 0 14px 12px;
   }
 
+  /* What is new, the team or the hall, Create, and the teams: one under the other, and all of it scrolls. */
   .tmNone {
     display: block;
     overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
-  .tmNone > section {
+  .tmNone > :not(.tmFront) {
+    border-left: 0;
+    background: none;
+  }
+
+  .tmFront {
+    grid-template-rows: auto 210px auto;
+    padding: 16px 16px 20px;
+    overflow: clip;
+    border-bottom: 1px solid var(--tm-line);
+  }
+
+  .tmFront > .tmStage,
+  .tmFront[data-invited] > .tmStage {
+    --foot: 56px;
+    --fill: 0.7;
+    position: relative;
+    grid-area: 2 / 1;
+    width: 100%;
+  }
+
+  /* A guest has nothing below: the hall fills the screen, and the button is where a thumb is. */
+  .tmFront:only-child {
+    grid-template-rows: auto minmax(210px, 1fr) auto;
+    min-height: 100%;
+    border-bottom: 0;
+  }
+
+  .tmFront:only-child > .tmStage {
+    --foot: 120px;
+    --fill: 1;
+  }
+
+  .teamsLayer .tmFront > .tmTold {
+    margin: -16px -16px 0;
+  }
+
+  .tmFacts {
+    padding-bottom: 14px;
+  }
+
+  .tmFounding {
+    width: 100%;
+  }
+
+  .tmSaved,
+  .tmFounding > .uiButton {
+    width: 100%;
+  }
+
+  .tmEnded,
+  .tmTeams {
     padding: 16px;
+  }
+
+  .tmTeams > ul {
+    row-gap: 6px;
     overflow: visible;
   }
 
-  .tmNone > section + section {
-    border-top: 1px solid var(--tm-line);
-    border-left: 0;
+  .tmNobody {
+    padding: 24px 0;
+  }
+
+  /* In sight wherever in the list the button was. */
+  .teamsLayer .tmNotDone {
+    position: sticky;
+    bottom: 0;
+    margin: 0 -16px -16px;
+    padding: 14px 16px;
+    background: rgb(var(--cup-layer-rgb));
   }
 }

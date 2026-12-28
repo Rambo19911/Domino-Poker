@@ -1,0 +1,68 @@
+import { act, render } from "@testing-library/react";
+import { vi } from "vitest";
+
+import { TeamsLayer } from "../../components/teams/TeamsLayer";
+import { getAppStrings, type Locale } from "../../lib/i18n";
+import { CoinsContext } from "../../lib/store/CoinsContext";
+import { SwitchBoard } from "../../lib/switches/SwitchBoard";
+import { SwitchesContext } from "../../lib/switches/useSwitches";
+import type { AudioSettings } from "../../lib/useAudioSettings";
+import { keyOf } from "../publicKey";
+
+/** The layer of Teams by itself, as the lobby opens it, with the server of `server.ts` behind it. */
+
+export const [play, onClose, onSignIn] = [vi.fn(), vi.fn(), vi.fn()];
+export const everyPartIsOn = (): SwitchBoard => new SwitchBoard(async () => []);
+export const settle = (ms = 0): Promise<void> => act(async () => void (await new Promise((resolve) => setTimeout(resolve, ms))));
+
+export interface Setup {
+  /** `null` is a guest; `undefined`: nobody knows yet. */
+  readonly who?: string | null | undefined;
+  readonly locale?: Locale;
+  readonly switches?: SwitchBoard;
+  /** The code of the leader's link they came by. */
+  readonly invite?: string | null;
+  /** What is in the purse; null: that is not known yet. */
+  readonly balance?: number | null;
+}
+
+let pages = 0;
+
+function layerOf({ who, locale = "en", switches = everyPartIsOn(), invite = null, balance = 1_000 }: Setup, page: number) {
+  const auth = {
+    status: who === undefined ? ("loading" as const) : who === null ? ("anonymous" as const) : ("authenticated" as const),
+    user: who ? { id: who, publicKey: keyOf(who), username: who, avatar: "avatar-01" } : null,
+    getToken: () => (who ? `token of ${who} ${page}` : undefined),
+    applyBalance: vi.fn(),
+    refresh: vi.fn()
+  };
+  return (
+    <SwitchesContext.Provider value={switches}>
+      <CoinsContext.Provider value={{ signedIn: Boolean(who), balance: who ? balance : null, refresh: () => undefined }}>
+        <TeamsLayer
+          auth={auth}
+          invite={invite}
+          audio={{ play } as unknown as AudioSettings}
+          labels={getAppStrings(locale)}
+          locale={locale}
+          origin={{ branch: null, wheel: null }}
+          onSignIn={onSignIn}
+          onClose={onClose}
+        />
+      </CoinsContext.Provider>
+    </SwitchesContext.Provider>
+  );
+}
+
+/** Opens it. `become`: the same page with somebody else at it, or with something else in the purse. */
+export async function openLayer(setup: Setup = { who: "Ben" }): Promise<{ readonly become: (next: Setup) => Promise<void> }> {
+  const page = (pages += 1);
+  const { rerender } = render(layerOf(setup, page));
+  await settle();
+  return {
+    become: async (next) => {
+      rerender(layerOf({ ...setup, ...next }, page));
+      await settle();
+    }
+  };
+}

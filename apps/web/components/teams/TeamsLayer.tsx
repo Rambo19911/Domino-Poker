@@ -21,7 +21,7 @@ import { Presence, PresenceContext } from "../usePresence";
 import { Bank } from "./Bank";
 import { Crest } from "./LobbyCrest";
 import { Members } from "./Members";
-import { NoTeam } from "./NoTeam";
+import { Hall, NoTeam, type NoTeamProps } from "./NoTeam";
 import { Requests } from "./Requests";
 import { TeamChat } from "./TeamChat";
 import { TeamRulesDialog } from "./TeamRulesDialog";
@@ -34,6 +34,9 @@ export interface TeamsLayerProps {
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly origin: ArenaOrigin;
+  /** The code of the leader's link the player came by. */
+  readonly invite: string | null;
+  readonly onSignIn: NoTeamProps["onSignIn"];
   readonly onClose: () => void;
 }
 
@@ -41,7 +44,7 @@ export interface TeamsLayerProps {
  * Teams over the lobby, as the cup's layer is (its look is the cup's `.cupArena`, and teams.css). The layer is one and
  * the same whatever it has to show: what the server says, or that Teams was switched off, also while somebody looks.
  */
-export function TeamsLayer({ auth, audio, labels, locale, origin, onClose }: TeamsLayerProps) {
+export function TeamsLayer({ auth, audio, labels, locale, origin, invite, onSignIn, onClose }: TeamsLayerProps) {
   const presence = useContext(PresenceContext);
   const t = useMemo(() => teamTexts(locale), [locale]);
   const isOn = useSwitches().isOn("teams");
@@ -73,7 +76,7 @@ export function TeamsLayer({ auth, audio, labels, locale, origin, onClose }: Tea
                 <CloseIcon />
               </IconButton>
             </div>
-            {isOn ? <Screen auth={auth} t={t} labels={labels} locale={locale} playClick={playClick} /> : (
+            {isOn ? <Screen auth={auth} invite={invite} onSignIn={onSignIn} t={t} labels={labels} locale={locale} playClick={playClick} /> : (
               <Said>
                 <p role="status">{t("teamsOff")}</p>
               </Said>
@@ -92,8 +95,8 @@ export function TeamsLayer({ auth, audio, labels, locale, origin, onClose }: Tea
 type Given = Pick<PartProps<unknown>, "t" | "labels" | "locale" | "playClick">;
 
 /** All the server has said is asked for here, once for the whole screen. */
-function Screen({ auth, ...given }: Given & { readonly auth: Account }) {
-  const { state, press, onWay } = useTeam(auth, null);
+function Screen({ auth, invite, onSignIn, ...given }: Given & Pick<TeamsLayerProps, "auth" | "invite" | "onSignIn">) {
+  const { state, press, onWay, refresh } = useTeam(auth, invite);
   const shared = { ...given, press, onWay };
   switch (state.role) {
     case "member":
@@ -105,7 +108,7 @@ function Screen({ auth, ...given }: Given & { readonly auth: Account }) {
         <>
           <Head />
           <div className="cupBody tmBody">
-            <NoTeam {...shared} state={state} />
+            <NoTeam {...shared} state={state} refresh={refresh} onSignIn={onSignIn} />
           </div>
         </>
       );
@@ -115,7 +118,7 @@ function Screen({ auth, ...given }: Given & { readonly auth: Account }) {
 }
 
 /** Nothing to show yet, or no answer. What came may also be more than this page knows of: a page loaded anew does. */
-function NotYet({ role, t, labels, playClick }: Given & { readonly role: Extract<TeamState, { readonly role: "asking" | "failed" }>["role"] }) {
+function NotYet({ role, t, playClick }: Given & { readonly role: Extract<TeamState, { readonly role: "asking" | "failed" }>["role"] }) {
   if (role === "asking") return <Said isBusy />;
   const loadAgain = (): void => {
     playClick();
@@ -125,7 +128,7 @@ function NotYet({ role, t, labels, playClick }: Given & { readonly role: Extract
     <Said>
       <p role="alert">{t("loadFailed")}</p>
       <Button className="cupAction" variant="secondary" onClick={loadAgain}>
-        {labels.leaderboardRetry}
+        {t("loadAgain")}
       </Button>
     </Said>
   );
@@ -238,20 +241,10 @@ function SideBySide(props: PartProps<InTeam>) {
           <Members {...props} />
         </div>
       </div>
-      <Hall crest={props.state.crest} />
+      <Hall>
+        <Crest code={props.state.crest} width={512} />
+      </Hall>
       <TeamChat {...props} />
-    </div>
-  );
-}
-
-/** The team's hall behind the columns, and its crest on the marble. */
-function Hall({ crest }: { readonly crest: string }) {
-  return (
-    <div className="tmStage">
-      <i className="tmHall" />
-      <div className="tmArt">
-        <Crest code={crest} width={512} />
-      </div>
     </div>
   );
 }

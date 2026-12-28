@@ -220,12 +220,13 @@ vi.mock("../components/LobbyScreen", () => ({
     const auth = props.auth as { register: (input: unknown) => Promise<unknown> };
     const classic = props.classic as LobbyClassic | null;
     const pyramid = props.pyramid as { open: boolean; onOpen: () => void; onClose: () => void; onPlay: () => Promise<void>; onPractice: (level: string) => void; day: { data: { status: string }; refresh: () => Promise<void> } };
-    const teams = props.teams as { open: boolean; onOpen: () => void; onClose: () => void };
+    const teams = props.teams as { open: boolean; invite: string | null; onOpen: () => void; onClose: () => void };
     return (
       <div
         data-testid="screen"
         data-screen="lobby"
         data-teams={teams.open ? "open" : "closed"}
+        data-team-link={String(teams.invite)}
         data-locale={String(props.locale)}
         data-lang-label={(props.labels as { localeCode: string }).localeCode}
         data-difficulty={String(props.difficulty)}
@@ -720,6 +721,18 @@ describe("Teams over the lobby", () => {
     await press("close teams");
     expect(shown().dataset.teams).toBe("closed");
     expect(window.location.hash).toBe("");
+  });
+
+  it("opens with the team of a leader's link, also when it is written into the open page, until it is closed", async () => {
+    window.history.replaceState(null, "", "/#team=K7QM2X");
+    await mount(SIGNED_IN);
+    expect(shown().dataset).toMatchObject({ screen: "lobby", teams: "open", teamLink: "K7QM2X" });
+    await address("#team=ABCD23");
+    expect(shown().dataset).toMatchObject({ teams: "open", teamLink: "ABCD23" });
+    await press("close teams");
+    expect(shown().dataset).toMatchObject({ teams: "closed", teamLink: "null" });
+    await press("teams");
+    expect(shown().dataset).toMatchObject({ teams: "open", teamLink: "null" });
   });
 });
 
