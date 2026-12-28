@@ -172,6 +172,73 @@ describe("who gets on the line", () => {
   });
 });
 
+describe("when everybody comes back at once", () => {
+  /** A database that answers only when it is told to. */
+  function slowDatabase() {
+    const asked: string[] = [];
+    const answers: (() => void)[] = [];
+    const resolveSlowly: SocialGatewayOptions["resolveAuth"] = async (token) => {
+      asked.push(token);
+      await new Promise<void>((resolve) => answers.push(resolve));
+      return resolveAuth?.(token);
+    };
+    const answerOne = async (): Promise<void> => {
+      answers.shift()?.();
+      await settled();
+    };
+    return { asked, resolveSlowly, answerOne };
+  }
+
+  it("four are asked about at a time, in the order they came, until all are in", async () => {
+    const { asked, resolveSlowly, answerOne } = slowDatabase();
+    const { gateway, signIn } = line({ resolveAuth: resolveSlowly });
+    const pages = Array.from({ length: 11 }, (_, n) => (n % 2 === 0 ? ANN : BOB));
+    const lines = [];
+    for (const userId of pages) lines.push(await signIn(userId));
+    expect(asked).toHaveLength(4);
+    await answerOne();
+    expect(gateway.connections()).toBe(1);
+    expect(asked).toHaveLength(5);
+    for (let n = 1; n < 11; n += 1) await answerOne();
+    expect(asked).toEqual(pages.map((userId) => `token of ${userId}`));
+    expect(lines.map((conn) => conn.types())).toEqual(pages.map(() => ["WELCOME", "SOCIAL_PARCEL"]));
+    void signIn(ANN);
+    expect(asked).toHaveLength(12);
+  });
+
+  it("nobody is asked about who has gone again before their turn", async () => {
+    const { asked, resolveSlowly, answerOne } = slowDatabase();
+    const { gateway, signIn } = line({ resolveAuth: resolveSlowly });
+    for (let n = 0; n < 4; n += 1) await signIn(ANN);
+    gateway.close(await signIn(BOB));
+    await signIn(ANN);
+    for (let n = 0; n < 5; n += 1) await answerOne();
+    expect(asked).toEqual(Array.from({ length: 5 }, () => `token of ${ANN}`));
+    expect(gateway.connections()).toBe(5);
+  });
+
+  it("nobody is asked about once the server stops", async () => {
+    const { asked, resolveSlowly, answerOne } = slowDatabase();
+    const { hub, gateway, signIn } = line({ resolveAuth: resolveSlowly });
+    const lines = [];
+    for (let n = 0; n < 6; n += 1) lines.push(await signIn(ANN));
+    gateway.closeAll();
+    for (let n = 0; n < 6; n += 1) await answerOne();
+    expect(asked).toHaveLength(4);
+    expect(lines.map(({ closedWith }) => closedWith)).toEqual(lines.map(() => 1012));
+    expect(hub.heard).toEqual([]);
+  });
+
+  it("one the database fails for keeps nobody else at the door", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { signIn } = line({ isUserBanned: async (userId) => (userId === BOB ? Promise.reject(new Error("no database")) : false) });
+    const lines = await Promise.all([BOB, BOB, BOB, BOB, BOB, ANN].map(signIn));
+    await settled();
+    expect(lines.map(({ closedWith }) => closedWith)).toEqual([4007, 4007, 4007, 4007, 4007, undefined]);
+    expect(lines.at(-1)!.types()).toEqual(["WELCOME", "SOCIAL_PARCEL"]);
+  });
+});
+
 describe("what a page may say", () => {
   it("PING, and it is answered", async () => {
     const { clock, gateway, signIn } = line();

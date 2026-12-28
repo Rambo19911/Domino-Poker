@@ -45,6 +45,11 @@ export interface SocialGatewayOptions {
 const SILENCE_MS = 100_000;
 const MESSAGES = { atOnce: 10, refillMs: 1_000 } as const;
 const MAX_BUFFERED_BYTES = 256 * 1024;
+/**
+ * After a break or a restart everybody is back within a second, and each page, once it is let in, asks for what it may
+ * have missed. So many are let in at a time, fewer than half the connections to the database: the tables need it too.
+ */
+const LET_IN_AT_ONCE = 4;
 
 /** A page on this line: beside its own words it hears WELCOME, PONG and ERROR as the games send them. */
 export type SocialConnection = GatewayConnection<ServerEvent | social.ServerMessage>;
@@ -73,6 +78,10 @@ interface Line {
  */
 export class SocialGateway implements SocketEndpoint {
   private readonly lines = new Map<string, Line>();
+  /** Pages that have said HELLO and wait for their turn, with their tokens; the first first. Some have gone again. */
+  private readonly atTheDoor = new Map<Line, string | undefined>();
+  /** How many are being let in. */
+  private comingIn = 0;
   /** The server stops: no line is opened any more. */
   private closing = false;
 
@@ -169,11 +178,26 @@ export class SocialGateway implements SocketEndpoint {
       this.end(line, GATEWAY_CLOSE.protocolMismatch, "protocol version mismatch");
       return;
     }
-    this.signIn(line, hello.authToken).catch((error: unknown) => {
-      console.error("[social] a page could not be let on the line:", error);
-      // Not the code for a refusal: the page has to come again.
-      this.end(line, GATEWAY_CLOSE.resync, "try again");
-    });
+    this.atTheDoor.set(line, hello.authToken);
+    if (this.comingIn < LET_IN_AT_ONCE) {
+      void this.letIn();
+    }
+  }
+
+  /** Never rejects. Whoever comes meanwhile gets their turn too. */
+  private async letIn(): Promise<void> {
+    this.comingIn += 1;
+    for (const [line, token] of this.atTheDoor) {
+      this.atTheDoor.delete(line);
+      if (this.isOpen(line)) {
+        await this.signIn(line, token).catch((error: unknown) => {
+          console.error("[social] a page could not be let on the line:", error);
+          // Not the code for a refusal: the page has to come again.
+          this.end(line, GATEWAY_CLOSE.resync, "try again");
+        });
+      }
+    }
+    this.comingIn -= 1;
   }
 
   private async signIn(line: Line, token: string | undefined): Promise<void> {

@@ -99,6 +99,7 @@ async function everything(address) {
   // One at a time: these measure how smoothly the themes move.
   if (leftOut.size > 0) await browser("browser-without-the-games", { args: [...leftOut].join(" "), env: { THEME_PERF: "1" } });
   await vitest("cup-load", "apps/server", { args: "test/load/cupLive.load.test.ts", env: { ...database, CUP_LIVE_LOAD_CLIENTS: "300" } });
+  await vitest("social-load", "apps/server", { args: "test/load/social.load.test.ts", env: { ...database, SOCIAL_LOAD_PEOPLE: "300" } });
 }
 
 if (!existsSync(process.env.PW_CHROMIUM_PATH ?? chromium.executablePath())) {
