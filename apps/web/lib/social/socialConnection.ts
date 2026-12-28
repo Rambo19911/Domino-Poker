@@ -10,7 +10,7 @@ import { newUuid } from "../newUuid";
 /** The server closes a line it has not heard for 100 s, and a browser lets a hidden tab ask only once a minute. */
 const PING_MS = 30_000;
 /** Nobody waits for this line. A server from before it has none, and is asked once in five minutes at last. */
-const RECONNECT_DELAYS_MS = [1_000, 3_000, 10_000, 60_000, 300_000];
+export const RECONNECT_DELAYS_MS = [1_000, 3_000, 10_000, 60_000, 300_000];
 
 /**
  * The client of the social line. The browser's own client id and its reconnect token belong to the

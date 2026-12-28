@@ -76,6 +76,22 @@ describe("coming to a table by its code alone", () => {
     expect((await late.ask({ type: "JOIN_ROOM", code: "ABCD2345" }, "ERROR")).code).toBe("ROOM_NOT_FOUND");
   });
 
+  it.each([["", undefined], [" with an entry fee", FEE]])("says of a table%s that is closed that it is gone, to whoever still sees it and presses a seat, and takes no coin", async (_what, entryFee) => {
+    await open({ visibility: "public", entryFee });
+    const [ann, roomId] = [await account("ann"), world.rooms.roomOf("host")!];
+    await host.ask({ type: "LEAVE_ROOM" }, "ROOM_LEFT");
+    // Pages of the release before show the server's words as they are.
+    expect(await ann.ask({ type: "JOIN_ROOM", roomId, seatIndex: 1 }, "ERROR")).toEqual({ type: "ERROR", code: "ROOM_NOT_FOUND", message: "This room no longer exists." });
+    await world.router.settled();
+    expect(await wallet.getBalance("ann")).toBe(START);
+    expect(await storage.listEntryHolds()).toEqual([]);
+
+    // Some minutes later the server has forgotten that there was one.
+    world.rooms.destroyExpiredRooms(world.timer.now());
+    expect(world.rooms.hasRoom(roomId)).toBe(false);
+    expect(await ann.ask({ type: "JOIN_ROOM", roomId, seatIndex: 1 }, "ERROR")).toEqual({ type: "ERROR", code: "ROOM_NOT_FOUND", message: "This room no longer exists." });
+  });
+
   it("shows a table with an entry fee, and takes neither a seat nor a coin", async () => {
     await open({ entryFee: FEE });
     const ann = await account("ann");

@@ -183,6 +183,24 @@ interface SnapshotRequest {
   readonly resync?: { readonly seated: boolean };
 }
 
+/** Whether the server has said with it what the request was for. After that a refusal is of something else the player asked. */
+function isAnswerTo({ roomId, lastSeq }: SnapshotRequest, event: ServerEvent): boolean {
+  switch (event.type) {
+    case "ERROR":
+      return true;
+    case "STATE_SNAPSHOT":
+    case "ROOM_LEFT":
+      return event.roomId === roomId;
+    case "GAME_EVENT":
+      return event.roomId === roomId && event.seq === lastSeq + 1;
+    case "ROOM_JOINED":
+      // A room that waits has no game to send a snapshot of: the room itself is the answer.
+      return event.room.id === roomId && event.room.status !== "IN_GAME";
+    default:
+      return false;
+  }
+}
+
 /**
  * Whose room the server says is not there (any more): its player's, or one that was
  * only looked at; `null` when it says no such thing. The one place that knows how the
@@ -202,7 +220,7 @@ function isInGoingRoom(view: ClientView): boolean {
   return isSeated(view) && view.game.snapshot?.phase !== "gameEnd";
 }
 
-function jitteredDelay(baseMs: number, random: number): number {
+export function jitteredDelay(baseMs: number, random: number): number {
   return baseMs * (RECONNECT_JITTER_FLOOR + (1 - RECONNECT_JITTER_FLOOR) * random);
 }
 
@@ -579,20 +597,9 @@ export class MultiplayerClient {
   }
 
   private trackSnapshotRecovery(event: ServerEvent): void {
-    const request = this.snapshotRequest;
-    if (request === undefined) return;
-
-    if (
-      (event.type === "STATE_SNAPSHOT" && event.roomId === request.roomId) ||
-      (event.type === "GAME_EVENT" &&
-        event.roomId === request.roomId &&
-        event.seq === request.lastSeq + 1) ||
-      (event.type === "ROOM_LEFT" && event.roomId === request.roomId) ||
-      event.type === "ERROR"
-    ) {
-      this.snapshotRequest = undefined;
-      this.restarted = false;
-    }
+    if (this.snapshotRequest === undefined || !isAnswerTo(this.snapshotRequest, event)) return;
+    this.snapshotRequest = undefined;
+    this.restarted = false;
   }
 
   private handleClose(code?: number): void {
@@ -604,9 +611,9 @@ export class MultiplayerClient {
     this.stopPing();
     this.handshakeTimer = this.cancelTimer(this.handshakeTimer);
     if (this.closedByUser) return;
-    if (this.isFinal(code)) {
+    if (code !== undefined && this.isFinal(code)) {
       this.stop();
-      this.view = { ...this.view, connection: "error" };
+      this.view = { ...this.view, connection: "error", endedWith: code };
       this.options.onView(this.view);
       return;
     }
@@ -625,8 +632,8 @@ export class MultiplayerClient {
    * After a session taken over (another tab has this clientId now) coming back would take it over again,
    * and the two tabs would do so to each other without end.
    */
-  private isFinal(code: number | undefined): boolean {
-    return code !== undefined && [CLOSE_SUPERSEDED, ...(this.options.stopOn ?? [])].includes(code);
+  private isFinal(code: number): boolean {
+    return [CLOSE_SUPERSEDED, ...(this.options.stopOn ?? [])].includes(code);
   }
 
   /** Galīga apstāšanās: bez reconnect, bez timeriem un bez pārlūka notikumu klausītājiem. */

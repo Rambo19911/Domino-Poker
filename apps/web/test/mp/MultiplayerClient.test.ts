@@ -304,6 +304,8 @@ describe("MultiplayerClient liveness + recovery (8.1)", () => {
     sockets[0]!.emit({ type: "ROOM_JOINED", room: roomView("room-1") });
     sockets[0]!.emit(turnStarted(5, "turn-1"));
     sockets[0]!.emit(turnStarted(9, "turn-2"));
+    // Of a game that is on the room alone is no answer.
+    sockets[0]!.emit({ type: "ROOM_JOINED", room: { ...roomView("room-1"), status: "IN_GAME" } });
     sockets[0]!.emit(turnStarted(12, "turn-3"));
 
     expect(snapshotRequests(sockets[0]!)).toEqual([

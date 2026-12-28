@@ -1,6 +1,7 @@
 import { FRIENDS_CONFIG, social } from "@domino-poker/shared";
 
 import type { SharedConnection } from "../live/sharedConnection";
+import { comeBackOnce } from "./comeBack";
 import { Kept } from "./Kept";
 import { afterMessage, type Call, type SocialState } from "./socialState";
 
@@ -36,6 +37,11 @@ export class SocialLine extends Kept<SocialState | null> {
     return this.connection.onLink((link) => {
       if (link === "stopped") hear();
     });
+  }
+
+  /** While the line's part is switched off, `isOnAgain` is asked now and then, and the line opened anew once it says yes; until the returned function is called. */
+  comeBackWhen(isOnAgain: () => Promise<boolean>): () => void {
+    return comeBackOnce(this.connection, isOnAgain);
   }
 
   /** Keeps the line for the account of `token` until the returned function is called. */

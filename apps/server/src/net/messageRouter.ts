@@ -16,7 +16,7 @@ import { noGiftTill, type GiftTill } from "../reactions/GiftTill.js";
 import { TableGifts, type GiftSender, type GiftVerdict } from "../reactions/TableGifts.js";
 import { TableReactions, type ReactionVerdict } from "../reactions/TableReactions.js";
 import type { RoomSummary, SeatEntry } from "../rooms/LobbyManager.js";
-import { LobbyError, type LobbyErrorCode } from "../rooms/lobbyErrors.js";
+import { LobbyError, roomGone, type LobbyErrorCode } from "../rooms/lobbyErrors.js";
 import {
   noopRoomOwnershipGuard,
   type MaybePromise,
@@ -1572,14 +1572,6 @@ function roomNamed(code: string | undefined, roomId: string | undefined): { read
 }
 
 /**
- * The answer to someone who still sees a room this server does not have: it is over,
- * or it went with the process before. Their client can go back to the lobby on it.
- */
-function roomGone(): LobbyError {
-  return new LobbyError("ROOM_NOT_FOUND", "This room no longer exists.");
-}
-
-/**
  * Kartē iekšējo `LobbyErrorCode` uz publisko `ProtocolErrorCode`. Iekšējie
  * precizējumi, kuriem nav publiska koda, tiek saplacināti uz `FORBIDDEN`.
  */
@@ -1592,7 +1584,6 @@ function toProtocolErrorCode(code: LobbyErrorCode): ProtocolErrorCode {
     case "ALREADY_IN_ROOM":
     case "FORBIDDEN":
       return code;
-    case "ROOM_NOT_JOINABLE":
     case "NOT_ENOUGH_PLAYERS":
     case "PLAYER_NOT_IN_ROOM":
       return "FORBIDDEN";

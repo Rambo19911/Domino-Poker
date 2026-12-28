@@ -21,11 +21,11 @@ import { teamLineSchema } from "./teamLine.js";
 /** Every message of the line but the handshake's starts with this; no message of the games does. */
 export const SOCIAL_MESSAGE_PREFIX = "SOCIAL_";
 
-/** After these the page does not try again until it is loaded anew or somebody signs in. */
+/** After these the page does not try again by itself, until it is loaded anew or somebody signs in. */
 export const FINAL_CLOSE_CODES = {
   /** No account, or one that is banned. */
   refused: 4004,
-  /** The line is switched off in the admin panel. */
+  /** The line is switched off in the admin panel. The page asks `GET /switches` now and then, and comes again once it is on. */
   switchedOff: 4008
 } as const;
 

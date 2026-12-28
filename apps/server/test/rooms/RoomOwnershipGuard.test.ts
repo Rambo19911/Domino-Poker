@@ -105,4 +105,30 @@ describe("LeaseBackedRoomOwnershipGuard", () => {
       ownerInstanceId: "instance-b"
     });
   });
+
+  it.each([["before the database has renewed it", "before"], ["after that, and before the answer is here", "after"]] as const)(
+    "has nothing to say of a room that closes while its lease is renewed, %s, and goes on with the next",
+    async (_when, closes) => {
+      const { logger, errors, warnings } = buildLogger();
+      const close = async (roomId: string): Promise<void> => (roomId === "room-1" ? guard.release(roomId) : undefined);
+      const store = new (class extends InMemoryRoomLeaseStore {
+        override async renewRoomLease(request: RoomLeaseRequest): Promise<RoomLeaseRecord | undefined> {
+          if (closes === "before") await close(request.roomId);
+          const lease = await super.renewRoomLease(request);
+          if (closes === "after") await close(request.roomId);
+          return lease;
+        }
+      })();
+      const guard = new LeaseBackedRoomOwnershipGuard({ store, ownerInstanceId: "instance-a", ttlMs: 300, logger });
+      await guard.ensureOwner("room-1", 1000);
+      await guard.ensureOwner("room-2", 1000);
+
+      await guard.renewOwnedLeases(1100);
+      expect(guard.getOwnedRoomCount()).toBe(1);
+      expect(await store.getRoomLease("room-2")).toMatchObject({ expiresAt: 1400 });
+      await guard.renewOwnedLeases(1200);
+
+      expect([warnings, errors]).toEqual([[], []]);
+    }
+  );
 });

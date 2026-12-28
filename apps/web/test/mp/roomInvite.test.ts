@@ -60,6 +60,7 @@ describe("who comes to a table by its code, or to a friend's by its id", () => {
     ["finds four people", { refusal: "ROOM_FULL" }, say("full")],
     ["finds the game begun", { refusal: "GAME_ALREADY_STARTED" }, say("begun")],
     ["finds no table", { refusal: "ROOM_NOT_FOUND" }, say("gone")],
+    ["finds a server that stops: the next connection asks anew", { refusal: "FORBIDDEN" }, { kind: "wait" }],
     ["has tried too many codes", { refusal: "RATE_LIMITED" }, { kind: "askLater" }],
     ["is a guest at a table with a fee", { room: paid() }, say("fee")],
     ["has the coins for the fee, to the last one", { room: paid(), wallet: purse(FEE) }, { kind: "choose" }],
@@ -80,12 +81,6 @@ describe("who comes to a table by its code, or to a friend's by its id", () => {
       expect(stepAt(seen, { game: "poker", roomId: "room-1" })).toEqual(step);
     });
   }
-
-  it("hears of a table that is over, or of a server that stops: by a code the next connection asks anew", () => {
-    const seen = { refusal: "FORBIDDEN" };
-    expect(stepAt(seen, { game: "poker", roomId: "room-1" })).toEqual(say("gone"));
-    expect(stepAt(seen, { game: "poker", code: CODE })).toEqual({ kind: "wait" });
-  });
 
   it("does nothing here for a table of another game", () => {
     expect(stepAt({ asked: false }, { game: "classic", roomId: "room-1" })).toEqual({ kind: "wait" });

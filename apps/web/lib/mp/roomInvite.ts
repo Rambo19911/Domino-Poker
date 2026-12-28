@@ -42,7 +42,7 @@ const say = (what: InviteWord): InviteStep => ({ kind: "say", what });
 const WAIT: InviteStep = { kind: "wait" };
 const ASK: InviteStep = { kind: "ask" };
 
-/** What a refusal means here; the server's own words, which are English, are not shown. Any other error is of something else. */
+/** What a refusal means here; the server's own words, which are English, are not shown. Any other error is no answer to the invitation. */
 const REFUSALS: ReadonlyMap<string, InviteStep> = new Map([
   ["ROOM_FULL", say("full")],
   ["GAME_ALREADY_STARTED", say("begun")],
@@ -52,23 +52,20 @@ const REFUSALS: ReadonlyMap<string, InviteStep> = new Map([
   ["ALREADY_IN_ROOM", WAIT]
 ]);
 
-/** Undefined: no answer to the invitation. A table that is over is still known by its id for a while, and the server only says "forbidden" of it. */
-const refusalOf = (table: Table, code: string): InviteStep | undefined => (code === "FORBIDDEN" && "roomId" in table ? say("gone") : REFUSALS.get(code));
-
 export function inviteStep({ table, view, asked, refusal = "" }: InviteSight): InviteStep {
   if (table?.game !== "poker" || view.connection !== "connected") return WAIT;
   const room = roomOnTheWay(table, view.room);
   if (isSeated(view)) return room === undefined ? say("other") : { kind: "seated" };
-  return asked ? afterAsking(table, room, refusal, view.wallet?.balance) : ASK;
+  return asked ? afterAsking(room, refusal, view.wallet?.balance) : ASK;
 }
 
 /** Undefined: what the page shows is another one, or none. */
 const roomOnTheWay = (table: Table, room: RoomView | undefined): RoomView | undefined => (room !== undefined && isTable(table, room) ? room : undefined);
 
-function afterAsking(table: Table, room: RoomView | undefined, refusal: string, balance: number | undefined): InviteStep {
+function afterAsking(room: RoomView | undefined, refusal: string, balance: number | undefined): InviteStep {
   // Only a table with a fee is seen before the player sits: it was one seat that somebody else took, not the last.
   if (room !== undefined && refusal === "ROOM_FULL") return ASK;
-  return refusalOf(table, refusal) ?? (room === undefined ? WAIT : beforePaying(room, balance));
+  return REFUSALS.get(refusal) ?? (room === undefined ? WAIT : beforePaying(room, balance));
 }
 
 /** At a table with an entry fee. `balance`: a guest has none. */
@@ -111,7 +108,7 @@ interface Question {
 }
 
 const answerTo = (question: Question | null, error: ClientError | undefined): ClientError | undefined =>
-  question !== null && error !== undefined && error !== question.before && refusalOf(question.table, error.code) !== undefined ? error : undefined;
+  question !== null && error !== undefined && error !== question.before && REFUSALS.has(error.code) ? error : undefined;
 
 /** The latest error, unless it is or was an answer to the invitation: that one is told by the invitation's own words. */
 function useOtherError(lastError: ClientError | undefined, answer: ClientError | undefined): ClientError | undefined {

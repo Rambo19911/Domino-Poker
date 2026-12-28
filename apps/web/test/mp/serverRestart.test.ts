@@ -186,7 +186,7 @@ describe("a room the server no longer has", () => {
     expect(player.view().room?.id).toBe(roomId);
     expect(player.view().lastError?.code).toBe("FORBIDDEN");
     player.restart(1012);
-    player.play({ type: "ERROR", code: "INVALID_MESSAGE", message: "x" });
+    player.play({ type: "ERROR", code: "INVALID_MESSAGE", message: "x" }, FORBIDDEN);
     expect(player.view().room?.id).toBe(roomId);
   });
 

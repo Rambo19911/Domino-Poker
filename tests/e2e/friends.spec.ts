@@ -407,6 +407,21 @@ test.describe("Domino Poker", () => {
     await expect(button(page, /Create room/)).toBeVisible();
   });
 
+  test("who comes when the game has begun reads so", async ({ browser }) => {
+    const [anna, ben] = await twoFriends();
+    const host = await openTable(browser, anna);
+    const page = await visit(browser, ben);
+    const hearNoMore = await deafTo(page);
+    await openFriends(page);
+    await expect(joinOf(page, anna)).toBeVisible();
+    hearNoMore();
+    await button(host, "Fill bots").click();
+    await button(host, "Start").click();
+    await expect(host.getByLabel("Domino Poker game table")).toBeVisible({ timeout: 30_000 });
+    await joinOf(page, anna).click();
+    await expect(told(page)).toHaveText("The game at this table has already begun.", { timeout: 30_000 });
+  });
+
   for (const fee of [0, FEE])
     test(`a table for ${fee} coins that is gone by the press leads on to a game with bots`, async ({ browser }) => {
       const [anna, ben] = await twoFriends();

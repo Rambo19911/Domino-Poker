@@ -152,7 +152,7 @@ export class SocialGateway implements SocketEndpoint {
     this.endAll(GATEWAY_CLOSE.profileRefresh, "profile updated", (line) => line.userId === userId);
   }
 
-  /** The line was switched off: the pages do not come back until they are loaded anew. */
+  /** The line was switched off: the pages stay away until they learn that it is on again. */
   switchOff(): void {
     this.endAll(social.FINAL_CLOSE_CODES.switchedOff, "switched off", () => true);
   }

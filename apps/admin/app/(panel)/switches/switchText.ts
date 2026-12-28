@@ -39,7 +39,7 @@ export function planOf(part: GameSwitch): DialogPlan {
       }
     : {
         title: `Switch on ${name} again?`,
-        body: [`It has been off${sinceText(part)}.`, "It is on at once. Players who have the game open may have to load the page again to see it."],
+        body: [`It has been off${sinceText(part)}.`, "It is on at once. Pages that are open follow by themselves, the last of them after some minutes."],
         confirm: "Switch on",
         danger: false
       };

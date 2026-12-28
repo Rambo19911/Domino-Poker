@@ -29,6 +29,14 @@ export function SwitchesProvider({ children }: { readonly children: ReactNode })
       }),
     [line, board]
   );
+  useEffect(
+    () =>
+      line?.comeBackWhen(async () => {
+        await board.ask();
+        return board.get().isOn("social");
+      }),
+    [line, board]
+  );
   useEffect(() => {
     board.askIfOld();
     return watchBrowserConnectivity({ onOnline: board.askIfOld, onVisible: board.askIfOld });

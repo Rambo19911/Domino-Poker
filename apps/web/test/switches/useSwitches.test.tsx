@@ -24,13 +24,15 @@ function Part({ of }: { readonly of: "social" | "inviteBonus" }) {
 }
 const shows = (of: "social" | "inviteBonus" = "social"): string => screen.queryByTestId(of)?.textContent ?? "nothing";
 
-function App({ token = null, only }: { readonly token?: string | null; readonly only?: "social" }) {
+function App({ token = null, only }: { readonly token?: string | null; readonly only?: "social" | "line" }) {
   return (
     <SocialLineProvider token={token}>
-      <SwitchesProvider>
-        <Part of="social" />
-        {only === undefined && <Part of="inviteBonus" />}
-      </SwitchesProvider>
+      {only !== "line" && (
+        <SwitchesProvider>
+          <Part of="social" />
+          {only === undefined && <Part of="inviteBonus" />}
+        </SwitchesProvider>
+      )}
     </SocialLineProvider>
   );
 }
@@ -228,16 +230,17 @@ describe("a switch turned while the page connects", () => {
   });
 });
 
-describe("a line that was gone", () => {
-  /** A page that knows everything, on an open line. */
-  async function known(...off: readonly string[]): Promise<void> {
-    open(<App token="token-1" />);
-    await happens(() => server.off(1, ...off));
-    await lineOpens(STATE);
-    await happens(() => server.off(2, ...off));
-    expect(server.asked).toBe(2);
-  }
+/** A page that knows everything, on an open line. */
+async function known(...off: readonly string[]) {
+  const page = open(<App token="token-1" />);
+  await happens(() => server.off(1, ...off));
+  await lineOpens(STATE);
+  await happens(() => server.off(2, ...off));
+  expect(server.asked).toBe(2);
+  return page;
+}
 
+describe("a line that was gone", () => {
   it("is asked after what was switched meanwhile, once it is back, and what is known stays until then", async () => {
     await known("social");
     await happens(() => StubSocket.last.end(1006));
@@ -277,6 +280,167 @@ describe("a line that was gone", () => {
     await lineSays(switched("social"));
     await happens(() => StubSocket.last.end(4008));
     expect([server.asked, shows()]).toEqual([2, "nothing"]);
+  });
+});
+
+describe("a line whose part is switched off", () => {
+  /** The shortest waits there are: chance cuts each to between a half and the whole. */
+  const [FIRST, LATER] = [30_000, 150_000];
+  let first: number;
+  /** How often the page has knocked since it was open and knew everything. */
+  const knocks = (): number => StubSocket.all.length - first;
+  async function start() {
+    const page = await known();
+    first = StubSocket.all.length;
+    return page;
+  }
+  /** Social goes off in the panel: the page is told, and its line closed. */
+  const goesOff = async (): Promise<void> => {
+    await lineSays(switched("social"));
+    await happens(() => StubSocket.last.end(4008));
+  };
+
+  beforeEach(() => void vi.spyOn(Math, "random").mockReturnValue(0));
+
+  it("comes back by itself once that is on again; until then the page asks now and then, and never at the door", async () => {
+    await start();
+    await goesOff();
+    await pass(FIRST - 1);
+    expect(server.asked).toBe(2);
+    await pass(1);
+    expect(server.asked).toBe(3);
+    await happens(() => server.off(3, "social"));
+    for (const nth of [4, 5]) {
+      await pass(LATER - 1);
+      expect(server.asked).toBe(nth - 1);
+      await pass(1);
+      expect(server.asked).toBe(nth);
+      if (nth === 4) await happens(() => server.off(4, "social"));
+    }
+    expect([knocks(), shows()]).toEqual([0, "nothing"]);
+
+    await happens(() => server.off(5));
+    expect([knocks(), shows()]).toEqual([1, "button"]);
+    await lineOpens(STATE);
+    await pass(MINUTE * 60);
+    expect([knocks(), server.asked], "asked once more as the line opened, as ever").toEqual([1, 6]);
+  });
+
+  it("asks also after an answer that did not come", async () => {
+    await start();
+    await goesOff();
+    await pass(FIRST);
+    await happens(() => server.fail(3));
+    expect([knocks(), shows()]).toEqual([0, "nothing"]);
+    await pass(LATER);
+    await happens(() => server.off(4));
+    expect(knocks()).toBe(1);
+  });
+
+  it("comes back also to a page that never heard why it went", async () => {
+    await start();
+    await happens(() => StubSocket.last.end(1006));
+    await pass(1_000);
+    await happens(() => StubSocket.last.end(4008));
+    await happens(() => server.fail(3));
+    expect(knocks(), "to come back after the break").toBe(1);
+    await pass(FIRST);
+    await happens(() => server.off(4));
+    expect(knocks()).toBe(2);
+  });
+
+  it("is not asked for behind another tab, and at once when somebody comes back to the page after its time", async () => {
+    await start();
+    await goesOff();
+    await look("hidden");
+    await pass(9 * MINUTE);
+    expect(server.asked).toBe(2);
+    await look("visible");
+    expect(server.asked).toBe(3);
+    await happens(() => server.off(3, "social"));
+    await look("hidden");
+    await look("visible");
+    expect(server.asked, "but not for each look").toBe(3);
+    await pass(LATER);
+    await happens(() => server.off(4));
+    expect(knocks()).toBe(1);
+  });
+
+  it("knocks once for each answer when it is off again at the door, and begins with the short wait once it was open", async () => {
+    await start();
+    await goesOff();
+    await pass(FIRST);
+    await happens(() => server.off(3));
+    await happens(() => StubSocket.last.end(4008));
+    expect([knocks(), server.asked]).toEqual([1, 4]);
+    await happens(() => server.off(4));
+    await pass(LATER - 1);
+    expect([knocks(), server.asked]).toEqual([1, 4]);
+    await pass(1);
+    await happens(() => server.off(5));
+    expect(knocks()).toBe(2);
+    await lineOpens(STATE);
+    await goesOff();
+    await pass(FIRST);
+    expect(server.asked).toBe(7);
+  });
+
+  it("stays closed to an account the server refuses, whatever is switched", async () => {
+    await start();
+    await happens(() => StubSocket.last.end(4004));
+    await happens(() => server.off(3));
+    await pass(60 * MINUTE);
+    expect([knocks(), server.asked]).toEqual([0, 3]);
+  });
+
+  it("is nobody's once the account has signed out or the game is gone, also when the answer is still on its way", async () => {
+    const page = await start();
+    await goesOff();
+    await pass(FIRST);
+    page.rerender(<App token={null} />);
+    await happens(() => server.off(3, "social"));
+    await pass(60 * MINUTE);
+    expect([knocks(), server.asked]).toEqual([0, 3]);
+
+    page.rerender(<App token="token-1" />);
+    await happens(() => StubSocket.last.end(4008));
+    page.rerender(<App token="token-1" only="line" />);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("is nobody's either when its time came behind another tab, and the account signed out there", async () => {
+    const page = await start();
+    await goesOff();
+    await look("hidden");
+    await pass(FIRST);
+    page.rerender(<App token={null} />);
+    await look("visible");
+    expect([knocks(), server.asked]).toEqual([0, 2]);
+  });
+
+  it("brings a crowd of pages back one by one", async () => {
+    const pages = 60;
+    let nth = 0;
+    vi.mocked(Math.random).mockImplementation(() => (nth++ % pages) / pages);
+    for (let page = 0; page < pages; page += 1) render(<App token="token-1" />);
+    const lines = [...StubSocket.all];
+    expect(lines).toHaveLength(pages);
+    await happens(() => lines.forEach((line) => line.up().emit(STATE)));
+    await happens(() => lines.forEach((line) => (line.emit(switched("social")), line.end(4008))));
+
+    let answered = server.asked;
+    const cameBack: number[] = [];
+    for (let second = 0; second <= 60; second += 1) {
+      const before = StubSocket.all.length;
+      await pass(1_000);
+      while (answered < server.asked) server.off(++answered);
+      await settle();
+      const back = StubSocket.all.slice(before);
+      await happens(() => back.forEach((line) => line.up()));
+      cameBack.push(back.length);
+    }
+    expect(cameBack.reduce((sum, count) => sum + count)).toBe(pages);
+    expect(Math.max(...cameBack)).toBeLessThanOrEqual(4);
   });
 });
 

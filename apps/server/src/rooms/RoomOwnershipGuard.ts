@@ -107,6 +107,8 @@ export class LeaseBackedRoomOwnershipGuard implements RoomOwnershipGuard {
             now,
             ttlMs: this.ttlMs
           });
+          // The room has closed meanwhile: it is nobody's now, and nothing was lost.
+          if (!this.ownedRoomLeases.has(roomId)) continue;
           if (lease === undefined) {
             this.ownedRoomLeases.delete(roomId);
             this.logger.warn(

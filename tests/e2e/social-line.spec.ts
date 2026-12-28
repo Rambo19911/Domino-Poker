@@ -1,5 +1,7 @@
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page, type WebSocket } from "@playwright/test";
 
+import { keyOf } from "../../apps/web/test/publicKey";
+import { friendsOf } from "./lobby-parts";
 import { newcomer } from "./newcomer";
 import { serverOrigin } from "./ports";
 import { pressUntil } from "./press-until";
@@ -10,6 +12,8 @@ import { mockSocial } from "./social-mocks";
 
 const TOKEN_KEY = "domino-poker-auth-token";
 const TEN_MINUTES = 10 * 60_000;
+/** The longest a page waits before it asks whether a part is on again. */
+const FIVE_MINUTES = 5 * 60_000;
 
 /** A new account's token. */
 async function register(request: APIRequestContext): Promise<string> {
@@ -137,16 +141,20 @@ test("a page hidden for ten minutes lets its line go, and has one again when it 
   await context.close();
 });
 
-test("a line the server switches off is not tried again, whatever the page does", async ({ browser, request }) => {
+test("a line the server switches off is not tried again, whatever the page does, until it is on: then it comes back by itself", async ({ browser, request }) => {
   test.setTimeout(90_000);
   const token = await register(request);
   const context = await browserOf(browser, token);
   const page = await context.newPage();
-  const line = await mockSocial(page);
+  const line = await mockSocial(page, { online: [{ u: keyOf("Anna"), friend: true, online: true, place: null }] });
+  const isAnnaSeen = friendsOf(page).locator(".friendsOnline");
+  let off: readonly string[] = [];
+  await page.route(`${serverOrigin}/switches`, (route) => route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: { off } }));
   await page.clock.install();
   await page.goto("/");
   await expect(signedIn(page)).toBeVisible();
   await expect.poll(() => line.sent.length).toBe(1);
+  await expect(isAnnaSeen).toBeVisible();
   expect(line.sent[0]).toMatchObject({ type: "HELLO", authToken: token });
   expect(line.sent[0]!.reconnectToken).toBeUndefined();
   expect(line.sent[0]!.clientId).not.toBe(await page.evaluate(() => localStorage.getItem("domino-poker-client-id")));
@@ -157,7 +165,10 @@ test("a line the server switches off is not tried again, whatever the page does"
     expect(line.sent.length, "come again").toBe(2);
   }).toPass();
 
+  off = ["social"];
+  line.tell({ type: "SOCIAL_SWITCHES", off: ["social"] });
   await line.close(4008);
+  await expect(isAnnaSeen).toHaveCount(0);
   await page.clock.runFor(60_000);
   await look(page, "hidden");
   await page.clock.fastForward(TEN_MINUTES + 60_000);
@@ -166,8 +177,12 @@ test("a line the server switches off is not tried again, whatever the page does"
   await page.clock.runFor(60_000);
   expect(line.sent).toHaveLength(2);
 
-  await page.reload();
-  await expect.poll(() => line.sent.length, "the next load asks again").toBe(3);
+  off = [];
+  await expect(async () => {
+    await page.clock.fastForward(FIVE_MINUTES);
+    expect(line.sent.length, "the page was not loaded again").toBe(3);
+  }).toPass();
+  await expect(isAnnaSeen).toBeVisible();
   await context.close();
 });
 

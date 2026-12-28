@@ -20,7 +20,7 @@ import type {
 
 import { DisplayIdRegistry } from "../identity/DisplayIdRegistry.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
-import { LobbyError } from "./lobbyErrors.js";
+import { LobbyError, roomGone } from "./lobbyErrors.js";
 
 // Publiskie istabu DTO tipi dzīvo @domino-poker/shared (transporta līgumi);
 // re-eksportējam tos, lai esošie LobbyManager patērētāji (RoomManager) tos
@@ -157,7 +157,7 @@ export class LobbyManager {
   getRoom(roomId: string): Room {
     const room = this.rooms.get(roomId);
     if (!room) {
-      throw new LobbyError("ROOM_NOT_FOUND", `Room ${roomId} does not exist.`);
+      throw roomGone();
     }
     return room;
   }
@@ -412,7 +412,7 @@ export class LobbyManager {
     if (room.status === "STARTING" || room.status === "IN_GAME") {
       throw new LobbyError("GAME_ALREADY_STARTED", `Room ${room.id} has already started.`);
     }
-    throw new LobbyError("ROOM_NOT_JOINABLE", `Room ${room.id} is ${room.status}.`);
+    throw roomGone();
   }
 
   private assertHost(room: Room, requestingPlayerId: string): void {

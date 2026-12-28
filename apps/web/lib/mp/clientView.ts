@@ -62,6 +62,8 @@ export interface RoomLost {
 
 export interface ClientView {
   readonly connection: ConnectionStatus;
+  /** With what code the server closed the connection for good, if it did. */
+  readonly endedWith?: number;
   readonly identity: ClientIdentity | undefined;
   readonly lobby: LobbyView;
   readonly room: RoomView | undefined;

@@ -17,7 +17,7 @@ export interface SocialMock {
   readonly sent: Frame[];
   /** Tells the page something, on the line it opened last. */
   tell(message: social.ServerMessage): void;
-  /** Ends the line with this code: 4004 and 4008 are for good. */
+  /** Ends the line with this code: 4004 is for good, and 4008 until `GET /switches` says that Social is on. */
   close(code: number): Promise<void>;
 }
 
