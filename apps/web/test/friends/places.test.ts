@@ -2,7 +2,7 @@ import type { social } from "@domino-poker/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { friendTexts } from "../../lib/friends/texts";
-import { onlineFirst, tableAt, whereWords } from "../../lib/friends/places";
+import { feeOf, nearestFirst, nearness, tableAt, whereWords } from "../../lib/friends/places";
 import type { Locale } from "../../lib/i18n";
 import { keyOf } from "../publicKey";
 
@@ -69,19 +69,40 @@ describe("the table Join leads to", () => {
   });
 });
 
+describe("the entry fee of a friend's table", () => {
+  it("is told while there is a seat for it, and only where there is one", () => {
+    expect(feeOf(at(waiting("poker", 1_000)))).toBe(1_000);
+    expect(feeOf(at(waiting("poker", 0)))).toBeNull();
+    expect(feeOf(at(waiting("poker", null)))).toBeNull();
+    expect(feeOf(at({ kind: "private" }))).toBeNull();
+    expect(feeOf(at(null))).toBeNull();
+    expect(feeOf(null)).toBeNull();
+  });
+});
+
 describe("the order of a list", () => {
   const people = ["Zoe", "ādams", "Adam", "ben", "Player 10", "Player 9"].map((name) => ({ u: keyOf(name.replace("ā", "aa")), name, avatar: "avatar-01" }));
-  const names = (online: readonly string[] | null, locale: Locale = "en") => {
-    const here = online && new Set(people.filter(({ name }) => online.includes(name)).map(({ u }) => u));
-    return onlineFirst(people, here, locale).map(({ name }) => name);
+  const names = (here: Readonly<Record<string, social.Place | null>> | null, { locale = "en" as Locale, canJoin = true } = {}) => {
+    const near = here && people.map(({ name }) => nearness(name in here ? at(here[name]!) : null, canJoin));
+    return nearestFirst(people, near, locale).map(({ name }) => name);
   };
 
   it("is by name, as the reader's language has it, and who is online comes first", () => {
-    expect(names([])).toEqual(["Adam", "ādams", "ben", "Player 9", "Player 10", "Zoe"]);
-    expect(names(["Zoe", "ben"])).toEqual(["ben", "Zoe", "Adam", "ādams", "Player 9", "Player 10"]);
+    expect(names({})).toEqual(["Adam", "ādams", "ben", "Player 9", "Player 10", "Zoe"]);
+    expect(names({ Zoe: null, ben: null })).toEqual(["ben", "Zoe", "Adam", "ādams", "Player 9", "Player 10"]);
+  });
+
+  it("begins with those one can join, before all others who are online", () => {
+    expect(names({ Adam: null, ben: { kind: "classic", state: "playing" }, Zoe: waiting("poker"), "Player 10": waiting("fives", 500) })).toEqual(["Player 10", "Zoe", "Adam", "ben", "ādams", "Player 9"]);
+    // A table that is full is only a place like any other.
+    expect(names({ Adam: null, Zoe: waiting("poker", null) })).toEqual(["Adam", "Zoe", "ādams", "ben", "Player 9", "Player 10"]);
+  });
+
+  it("does not put a table first for who has one of their own to be at", () => {
+    expect(names({ Adam: null, Zoe: waiting("poker") }, { canJoin: false })).toEqual(["Adam", "Zoe", "ādams", "ben", "Player 9", "Player 10"]);
   });
 
   it("is by name alone while it is not known who is online", () => {
-    expect(names(null)).toEqual(names([]));
+    expect(names(null)).toEqual(names({}));
   });
 });

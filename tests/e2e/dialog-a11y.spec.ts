@@ -110,6 +110,7 @@ test.describe("dialog accessibility", () => {
     await expectModalDialog(friends);
     await expect(signIn).toHaveCount(0);
     const [rules, close] = [friends.getByRole("button", { name: "How friends work" }), friends.getByRole("button", { name: "Close" })];
+    const [field, ask] = [friends.getByRole("textbox", { name: "Exact name of a player" }), friends.getByRole("button", { name: "Ask" })];
     const [row, join] = [friends.getByRole("listitem").getByRole("button").first(), friends.getByRole("button", { name: "Join LunaDeals" })];
     await expect(join).toBeVisible();
 
@@ -121,10 +122,10 @@ test.describe("dialog accessibility", () => {
     await expect(told).toHaveCount(0);
     await expect(rules).toBeFocused();
 
-    await page.keyboard.press("Tab");
-    await expect(close).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(row).toBeFocused();
+    for (const next of [close, field, ask, row]) {
+      await page.keyboard.press("Tab");
+      await expect(next).toBeFocused();
+    }
     await page.keyboard.press("Enter");
     const card = page.getByRole("dialog", { name: luna.name });
     await expectModalDialog(card);
@@ -139,7 +140,7 @@ test.describe("dialog accessibility", () => {
 
     await page.keyboard.press("Enter");
     await expectModalDialog(friends);
-    for (const next of [close, row, join]) {
+    for (const next of [close, field, ask, row, join]) {
       await page.keyboard.press("Tab");
       await expect(next).toBeFocused();
     }

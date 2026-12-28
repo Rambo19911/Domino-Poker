@@ -1,92 +1,13 @@
 // @vitest-environment happy-dom
-import type { FriendLists, social } from "@domino-poker/shared";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { readInvitation } from "../../app/(link)/invitation";
-import { FriendsWindow } from "../../components/friends/FriendsWindow";
 import { useOwnCode } from "../../components/share/useOwnCode";
 import { friendTexts } from "../../lib/friends/texts";
-import { getAppStrings, type Locale } from "../../lib/i18n";
-import type { Table } from "../../lib/shell/useInviteLink";
-import { SocialLineProvider } from "../../lib/social/SocialLineProvider";
-import type { AudioSettings } from "../../lib/useAudioSettings";
-import { StubSocket, stubSockets } from "../live/stubSocket";
-import { keyOf } from "../publicKey";
+import { card, here, join, line, list, listsOf, names, news, onPhone, open, OWN, pass, presence, row, server, settle, state, table, tell, token } from "./friendsWindow";
 
 /** The window Friends as a player uses it: who is in it, who is here, where Join leads, and what it does while it is looked at. */
-
-const OWN = "K7QM2X";
-const audio = { play: vi.fn() } as unknown as AudioSettings;
-const person = (name: string): social.Person => ({ u: keyOf(name), name, avatar: "avatar-01" });
-const listsOf = (names: readonly string[], more: Partial<FriendLists> = {}): FriendLists => ({ friends: names.map(person), asked: [], asking: [], blocked: [], code: OWN, ...more });
-
-const here = (name: string, place: social.Place | null = null): social.PersonState => ({ u: keyOf(name), friend: true, online: true, place });
-const table = (kind: "poker" | "classic" | "fives" = "poker", taken = 1) => ({ kind, state: "waiting", taken, seats: 4, join: { roomId: `room-of-${kind}`, fee: 0 } }) as const;
-const state = (...online: social.PersonState[]) => ({ type: "SOCIAL_STATE", now: 1, online, unread: { letters: 0, requests: 0, team: 0, teamRequests: 0, friends: 0 } });
-const presence = (...changes: social.PersonState[]) => ({ type: "SOCIAL_PRESENCE", changes });
-const news = (kind: "accepted" | "gone", name: string) => ({ type: "SOCIAL_FRIEND", kind, player: person(name), waiting: 0 });
-
-/** What the server says to `GET /friends` next; null: there is no connection. */
-let answer: FriendLists | null;
-/** For how long the server thinks about it. */
-let delay: number;
-let asked: number;
-/** Another account for each test: what is kept of the last answer is one account's. */
-let token: string;
-let tests = 0;
-
-const settle = (): Promise<void> => act(async () => void (await vi.advanceTimersByTimeAsync(20)));
-const pass = (ms: number): void => act(() => void vi.advanceTimersByTime(ms));
-const tell = (...frames: object[]): void => act(() => frames.forEach((frame) => StubSocket.last.emit(frame)));
-
-interface Opened {
-  readonly onJoin: (table: Table) => void;
-  readonly onClose: () => void;
-}
-async function open({ locale = "en" as Locale, atTable = false, tells = [state()] as readonly object[] } = {}): Promise<Opened> {
-  const ways = { onJoin: vi.fn(), onClose: vi.fn() };
-  render(
-    <SocialLineProvider token={token}>
-      <FriendsWindow audio={audio} labels={getAppStrings(locale)} locale={locale} token={token} onJoin={atTable ? undefined : ways.onJoin} onClose={ways.onClose} />
-    </SocialLineProvider>
-  );
-  act(() => void StubSocket.last.up());
-  tell(...tells);
-  await settle();
-  return ways;
-}
-
-const list = (): HTMLElement => screen.getByRole("list");
-const rows = (): HTMLElement[] => within(list()).getAllByRole("listitem");
-const names = (): string[] => rows().map((row) => row.querySelector("b")!.textContent!);
-const row = (name: string): HTMLElement => rows().find((each) => each.querySelector("b")!.textContent === name)!;
-const line = (name: string): string | undefined => row(name).querySelector("small")?.textContent ?? undefined;
-const join = (name: string): HTMLElement | null => within(row(name)).queryByRole("button", { name: `Join ${name}` });
-const card = (name: string): HTMLElement => within(row(name)).getByRole("button", { name: `Profile of ${name}` });
-
-beforeEach(() => {
-  vi.useFakeTimers();
-  stubSockets();
-  answer = listsOf(["Ben", "Anna", "Carl"]);
-  delay = 0;
-  asked = 0;
-  token = `token-${(tests += 1)}`;
-  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduced-motion"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
-  vi.stubGlobal("fetch", (address: string) => {
-    if (new URL(address).pathname !== "/friends") return new Promise(() => undefined);
-    asked += 1;
-    if (answer === null) return Promise.reject(new Error("offline"));
-    const said = Response.json(answer);
-    return delay === 0 ? Promise.resolve(said) : new Promise((arrive) => setTimeout(() => arrive(said), delay));
-  });
-});
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-});
 
 describe("who is in it", () => {
   it("are all friends, those online first and then by name, each with where they are", async () => {
@@ -97,18 +18,43 @@ describe("who is in it", () => {
     expect(["Carl", "Anna"].map(line)).toEqual(["Domino Poker, 2 of 4", "Offline"]);
   });
 
+  it("those one can join stand before the others who are online", async () => {
+    await open({ tells: [state(here("Anna"), here("Carl", table()))] });
+    expect(names()).toEqual(["Carl", "Anna", "Ben"]);
+    cleanup();
+    await open({ atTable: true, tells: [state(here("Anna"), here("Carl", table()))] });
+    expect(names()).toEqual(["Anna", "Carl", "Ben"]);
+  });
+
+  it("a table with an entry fee has the coins in the row, named with the game's own word", async () => {
+    await open({ tells: [state(here("Anna", table("poker", 2, 1_000)), here("Ben", table()))] });
+    const fee = within(row("Anna")).getByRole("img", { name: "Entry fee (gold): 1,000" });
+    expect(fee.textContent).toBe("1,000");
+    expect(line("Anna")).toBe("Domino Poker, 2 of 41,000");
+    expect(join("Anna")!.getAttribute("aria-describedby")).toBe(fee.id);
+    expect(within(row("Ben")).queryByRole("img")).toBeNull();
+    expect(join("Ben")!.getAttribute("aria-describedby")).toBeNull();
+  });
+
+  it("on a phone the coins have the room of the seats: neither is cut off", async () => {
+    onPhone();
+    await open({ tells: [state(here("Anna", table("fives", 2, 1_000)), here("Ben", table()))] });
+    expect(line("Anna")).toBe("All Fives1,000");
+    expect(line("Ben")).toBe("Domino Poker, 1 of 4");
+  });
+
   it("a friend in a private room has the words and no Join", async () => {
     await open({ tells: [state(here("Anna", { kind: "private" }), here("Ben", table()))] });
     expect(line("Anna")).toBe("In a private room");
-    expect(within(row("Anna")).getAllByRole("button")).toEqual([card("Anna")]);
+    expect(within(row("Anna")).queryByRole("button", { name: /^Join/u })).toBeNull();
     expect(join("Ben")).toBeTruthy();
   });
 
   it("is nobody yet, or it says that it could not be loaded, and asks again", async () => {
-    answer = null;
+    server.lists = null;
     await open();
     expect(screen.getByRole("alert").textContent).toBe("Your friends could not be loaded.");
-    answer = listsOf([]);
+    server.lists = listsOf([]);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await settle();
     expect(screen.queryByRole("alert")).toBeNull();
@@ -118,11 +64,11 @@ describe("who is in it", () => {
 
   it("changes with the news: who was added, who has gone, and what was missed while the line was lost", async () => {
     await open();
-    answer = listsOf(["Ben", "Anna", "Carl", "Dora"]);
+    server.lists = listsOf(["Ben", "Anna", "Carl", "Dora"]);
     tell(news("accepted", "Dora"));
     await settle();
     expect(names()).toEqual(["Anna", "Ben", "Carl", "Dora"]);
-    answer = listsOf(["Dora"]);
+    server.lists = listsOf(["Dora"]);
     tell(state());
     await settle();
     expect(names()).toEqual(["Dora"]);
@@ -130,17 +76,17 @@ describe("who is in it", () => {
 
   it("does not go back to an answer that was on its way for longer than the next one", async () => {
     await open();
-    delay = 200;
+    server.delay = 200;
     tell(news("accepted", "Dora"));
     await settle();
-    delay = 0;
-    answer = listsOf(["Eve"]);
+    server.delay = 0;
+    server.lists = listsOf(["Eve"]);
     tell(news("gone", "Dora"));
     await settle();
     expect(names()).toEqual(["Eve"]);
-    await act(async () => void (await vi.advanceTimersByTimeAsync(300)));
+    await settle(300);
     cleanup();
-    answer = null;
+    server.lists = null;
     await open();
     expect(names()).toEqual(["Eve"]);
   });
@@ -148,7 +94,7 @@ describe("who is in it", () => {
   it("is there at once the second time, and stays when the server does not answer", async () => {
     await open();
     cleanup();
-    answer = null;
+    server.lists = null;
     await open();
     expect(names()).toEqual(["Anna", "Ben", "Carl"]);
     expect(screen.queryByRole("alert")).toBeNull();
@@ -213,6 +159,16 @@ describe("a list that changes while it is looked at", () => {
     expect(names()).toEqual(["Carl", "Anna", "Ben"]);
   });
 
+  it("keeps a friend who sits down in their row until the hand is still", async () => {
+    await open({ tells: [state(here("Anna"), here("Carl"))] });
+    fireEvent.pointerMove(list());
+    tell(presence(here("Carl", table())));
+    expect(names()).toEqual(["Anna", "Carl", "Ben"]);
+    expect(join("Carl")).toBeTruthy();
+    pass(1_100);
+    expect(names()).toEqual(["Carl", "Anna", "Ben"]);
+  });
+
   it("does not wait for a hand that lies still", async () => {
     await open();
     fireEvent.pointerMove(list());
@@ -224,7 +180,7 @@ describe("a list that changes while it is looked at", () => {
   it("shows whoever comes and goes meanwhile, at the end and without a gap", async () => {
     await open();
     fireEvent.pointerDown(list());
-    answer = listsOf(["Anna", "Carl", "Aaron"]);
+    server.lists = listsOf(["Anna", "Carl", "Aaron"]);
     tell(news("accepted", "Aaron"));
     await settle();
     expect(names()).toEqual(["Anna", "Carl", "Aaron"]);
@@ -281,17 +237,17 @@ describe("the own link", () => {
   });
 
   it("cannot be sent before it is known", async () => {
-    answer = null;
+    server.lists = null;
     await open();
     expect(screen.queryByRole("button", { name: "Copy" })?.closest("[inert]")).toBeTruthy();
-    answer = listsOf([]);
+    server.lists = listsOf([]);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await settle();
     expect(screen.getByRole("button", { name: "Copy" }).closest("[inert]")).toBeNull();
   });
 
   it("has one button on a phone, which opens the ways to give it on", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({ matches: /portrait|reduced-motion/u.test(query), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    onPhone();
     await open();
     expect(screen.queryAllByRole("link")).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Share" }));
@@ -301,12 +257,12 @@ describe("the own link", () => {
   it("is known to a table afterwards without another question", async () => {
     await open();
     cleanup();
-    const before = asked;
+    const before = server.asked;
     const OwnCode = () => <p>{useOwnCode(token)}</p>;
     render(<OwnCode />);
     expect(screen.getByText(OWN)).toBeTruthy();
     await settle();
-    expect(asked).toBe(before);
+    expect(server.asked).toBe(before);
   });
 });
 

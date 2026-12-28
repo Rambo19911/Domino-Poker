@@ -16,8 +16,9 @@ import { pressUntil } from "./press-until";
 import { THIS_RELEASE } from "./release-before";
 import { mockSocial } from "./social-mocks";
 
-// Two people with accounts who are friends, each in a browser of their own on the real server: one waits at a table,
-// the other opens Friends, sees where they are and is at that table with one press, or reads why not.
+// Two people with accounts, each in a browser of their own on the real server. They find each other by name and become
+// friends; and one waits at a table, the other opens Friends, sees where they are and is at that table with one press,
+// or reads why not.
 
 test.setTimeout(150_000);
 
@@ -101,6 +102,75 @@ async function deafTo(page: Page): Promise<() => void> {
   await page.reload();
   return () => (isDeaf = true);
 }
+
+test.describe("by name", () => {
+  const field = (page: Page) => friendsWindow(page).getByRole("textbox", { name: "Exact name of a player" });
+  const sign = (page: Page, word: string, { name }: Account) => friendsWindow(page).getByRole("button", { name: `${word} ${name}`, exact: true });
+  async function ask(page: Page, { name }: Account): Promise<void> {
+    await field(page).fill(name);
+    await field(page).press("Enter");
+    await expect(friendsWindow(page).getByText(`${name} has been asked`)).toBeVisible();
+  }
+
+  /** Both read at the same time that they are friends now, and once that is said each has the other online on the list. */
+  async function expectFriends(...both: readonly (readonly [page: Page, friend: Account])[]): Promise<void> {
+    await Promise.all(both.map(([page, friend]) => expect(row(page, friend).filter({ hasText: `You and ${friend.name} are friends now` })).toBeVisible()));
+    for (const [page, friend] of both) {
+      await expect(row(page, friend)).toHaveCount(1, { timeout: 15_000 });
+      await expect(row(page, friend)).toContainText("Online");
+      await expect(friendsWindow(page)).toContainText("1 of 100 friends");
+    }
+  }
+
+  test("two people find each other, become friends with one press each, and see each other online", async ({ browser }) => {
+    const [anna, ben] = await Promise.all([account("anna"), account("ben")]);
+    const annas = await visit(browser, anna);
+    const bens = await visit(browser, ben, { size: PHONE });
+    await Promise.all([openFriends(annas), openFriends(bens)]);
+    await expect(friendsWindow(annas).getByText("No friends here yet")).toBeVisible();
+
+    await ask(bens, anna);
+    await expect(row(bens, anna)).toContainText("has not answered yet");
+    // A phone's own keyboard takes the lower half of the screen.
+    const [said, asked] = [await friendsWindow(bens).getByText(`${anna.name} has been asked`).boundingBox(), await row(bens, anna).boundingBox()];
+    expect(Math.max(said!.y + said!.height, asked!.y + asked!.height)).toBeLessThan(PHONE.height / 2);
+
+    await expect(row(annas, ben)).toContainText("wants to be your friend");
+    await sign(annas, "Accept", ben).click();
+    await expectFriends([annas, ben], [bens, anna]);
+  });
+
+  test("who is blocked goes from the list and is never told, and can be let back in", async ({ browser }) => {
+    const [anna, ben] = await twoFriends();
+    const annas = await visit(browser, anna);
+    const bens = await visit(browser, ben);
+    await Promise.all([openFriends(annas), openFriends(bens)]);
+    await friendsWindow(annas).getByRole("button", { name: `${ben.name}: more` }).click();
+    await annas.getByRole("menuitem", { name: "Block" }).click();
+    const question = annas.getByRole("dialog", { name: `Block ${ben.name}?` });
+    await expect(question).toContainText("neither of you can add the other");
+    await button(question, "Block").click();
+    await expect(row(annas, ben)).toHaveCount(0);
+    await expect(row(bens, anna)).toHaveCount(0);
+
+    // As it is with anybody who has not answered.
+    await ask(bens, anna);
+    await expect(row(bens, anna)).toContainText("has not answered yet");
+    await annas.reload();
+    await openFriends(annas);
+    await expect(friendsWindow(annas).getByText("0 of 100 friends")).toBeVisible();
+    await expect(row(annas, ben)).toHaveCount(0);
+
+    await friendsWindow(annas).getByRole("button", { name: "Friends: more" }).click();
+    await annas.getByRole("menuitem", { name: "Blocked players" }).click();
+    await annas.getByRole("button", { name: `Unblock ${ben.name}` }).click();
+    await expect(annas.getByRole("dialog", { name: "Blocked players" })).toHaveCount(0);
+    // What was asked meanwhile waits for an answer like any other.
+    await expect(row(annas, ben)).toContainText("wants to be your friend");
+    await sign(annas, "Accept", ben).click();
+    await expectFriends([annas, ben], [bens, anna]);
+  });
+});
 
 test.describe("Domino Poker", () => {
   const seats = (page: Page) => page.locator(".mpSeatGrid");
@@ -334,11 +404,23 @@ test.describe("a hundred friends", () => {
       await expect(page.getByRole("dialog", { name: shown.name })).toBeVisible();
     });
 
+  test("the menu of a row at the foot of the list is whole in the window", async ({ browser }) => {
+    const { page } = await listOf(browser, COMPUTER);
+    const foot = await friendsWindow(page).locator(".friendsRows").evaluate((rows) => rows.getBoundingClientRect().bottom);
+    const tops = await friendsWindow(page).getByRole("listitem").evaluateAll((all) => all.map((each) => each.getBoundingClientRect().bottom));
+    const lowest = tops.filter((bottom) => bottom < foot - 20).length - 1;
+    await friendsWindow(page).getByRole("listitem").nth(lowest).getByRole("button", { name: /: more$/u }).click();
+    const [menu, room, more] = [(await page.getByRole("menu").boundingBox())!, (await friendsWindow(page).boundingBox())!, (await page.locator('[aria-expanded="true"]').boundingBox())!];
+    expect(menu.y + menu.height).toBeLessThanOrEqual(more.y);
+    expect(menu.y).toBeGreaterThan(room.y);
+    await page.getByRole("menuitem", { name: "Remove" }).click({ trial: true });
+  });
+
   test("the keyboard stays on its friend, in sight, when the list has another order", async ({ browser }) => {
     const { page, line } = await listOf(browser, COMPUTER);
-    const opener = row(page, shown).getByRole("button");
+    const opener = row(page, shown).getByRole("button").first();
     await friendsWindow(page).getByRole("button", { name: "Close" }).focus();
-    for (let nth = 0; nth < 60 && !(await opener.evaluate((one) => one === document.activeElement)); nth += 1) await page.keyboard.press("Tab");
+    for (let nth = 0; nth < 120 && !(await opener.evaluate((one) => one === document.activeElement)); nth += 1) await page.keyboard.press("Tab");
     await expect(opener).toBeFocused();
     line.tell(comes(shown));
     await expect(friendsWindow(page).getByRole("listitem").first()).toContainText(shown.name);

@@ -46,28 +46,105 @@
   min-height: 0;
 }
 
-.friendsList h3 {
+/* The answer has a line kept for it: the list does not move when it comes. */
+.askField {
+  display: grid;
   flex: none;
-  margin: 2px var(--side) 6px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  padding: 8px 22px 8px var(--side);
+}
+
+.askField .uiFieldInput {
+  font-size: 16px;
+}
+
+.askField .uiButton {
+  min-height: 46px;
+}
+
+.askField > p {
+  grid-column: 1 / -1;
+  min-height: 20px;
+  margin: 0;
+  padding-left: 15px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* A press that is on its way: seen only when the line is slow. */
+:is(.friendsDialog, .blockedDialog, .askFirst) :is(.uiButton[aria-busy="true"], .yesNo[aria-disabled="true"]) {
+  opacity: 0.5;
+  transition: opacity 0.2s 0.3s;
+}
+
+/* What lies under the foot's fade is not in sight for the keyboard. It ends over the corner of the window's frame. */
+.friendsRows {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin-bottom: 17px;
+  padding: 0 10px 18px calc(var(--side) - 12px);
+  overflow: hidden auto;
+  mask: linear-gradient(#000 calc(100% - 32px), transparent);
+  overscroll-behavior: contain;
+  scroll-padding: 4px 0 32px;
+}
+
+.friendsRows > * {
+  flex: none;
+}
+
+.friendsRows ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.friendsAsks {
+  margin-bottom: 8px;
+}
+
+.friendsCount {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 12px;
+}
+
+.friendsCount h3 {
+  flex: 1;
+  margin: 0;
   color: var(--text-secondary);
   font-size: 13px;
   font-weight: 400;
 }
 
-/* What lies under the foot's fade is not in sight for the keyboard. */
-.friendsRows {
-  flex: 1;
-  min-height: 0;
-  margin: 0;
-  padding: 0 10px 34px calc(var(--side) - 12px);
-  overflow: hidden auto;
-  list-style: none;
-  mask: linear-gradient(#000 calc(100% - 44px), transparent);
-  overscroll-behavior: contain;
-  scroll-padding: 4px 0 44px;
+/* Nobody yet: a chair that waits, and the words under it. */
+.friendsNobody {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
 }
 
-/* In the place of a list with nobody in it. */
+.friendsNobody > div {
+  position: relative;
+  width: min(600px, 100%);
+  aspect-ratio: 600 / 330;
+  isolation: isolate;
+}
+
+.friendsNobody > p {
+  margin: 0;
+  font-size: 18px;
+  text-align: center;
+}
+
+/* Where the list would be, while there is none to show. */
 .friendsSaid {
   display: grid;
   gap: 14px;
@@ -93,6 +170,12 @@
   padding: 0 12px;
 }
 
+/* Somebody who waits for a yes or a no. */
+.personRow[data-asks] {
+  background: linear-gradient(90deg, rgb(var(--coin-rgb) / 0.13), transparent);
+  box-shadow: inset 3px 0 0 var(--coin);
+}
+
 .personRow > .openPlayer {
   --open-ring: 2px;
   --open-out: -2px;
@@ -107,10 +190,81 @@
 }
 
 /* Over the button that is the whole row. */
-.personRow > .uiButton {
+.personRow > :is(.uiButton, .uiIconButton, .moreMenu) {
   position: relative;
   flex: none;
+}
+
+.personRow > .uiButton {
   min-height: 38px;
+}
+
+/* Signs without a box. */
+.yesNo.uiIconButton,
+.moreMenu > .uiIconButton {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  background: none;
+}
+
+:is(.yesNo, .moreMenu) .iconSvg {
+  width: 24px;
+  height: 24px;
+}
+
+.yesNo[data-is="yes"] {
+  color: var(--online);
+}
+
+.yesNo[data-is="yes"] .iconSvg {
+  stroke-width: 3;
+}
+
+.moreMenu .iconSvg {
+  stroke-width: 3.4;
+}
+
+@media (hover: hover) {
+  .yesNo[data-is="no"]:hover,
+  .moreMenu > .uiIconButton:hover {
+    color: var(--text-primary);
+  }
+}
+
+/* What can be chosen under three dots. */
+.moreMenuItems {
+  position: absolute;
+  z-index: var(--z-raised);
+  display: grid;
+  min-width: 160px;
+  max-width: calc(100% - 24px);
+  padding: 6px;
+  border-radius: var(--radius-lg);
+}
+
+.moreMenuItems button {
+  min-height: 42px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-primary);
+  font-size: 15px;
+  text-align: left;
+}
+
+.moreMenuItems button[data-danger="true"] {
+  color: var(--danger-text-coral);
+}
+
+.moreMenuItems button:hover {
+  background: rgb(var(--text-primary-rgb) / 0.08);
+}
+
+.moreMenuItems button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 
 .personFace {
@@ -142,7 +296,8 @@
   font-size: 16px;
 }
 
-.personWords > * {
+.personWords > b,
+.personWords > small > span {
   display: block;
   overflow: hidden;
   font-weight: 400;
@@ -151,8 +306,164 @@
 }
 
 .personWords > small {
+  display: flex;
+  gap: 8px;
   color: var(--text-secondary);
   font-size: 13px;
+}
+
+/* Why something came to nothing is read whole. */
+.personWords > .personProblem {
+  display: block;
+  padding-block: 2px;
+  color: var(--text-primary);
+}
+
+.tableFee {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--coin);
+}
+
+.tableFee img {
+  width: 15px;
+  height: 15px;
+}
+
+/* Two have become friends: the player's own face comes to the other one's and touches it, and a light goes round both. All
+   of it takes 600 ms, once. Without motion the two stand together. */
+.metRow > .personWords > b {
+  text-wrap: balance;
+  white-space: normal;
+}
+
+.metFaces {
+  position: relative;
+  display: flex;
+  flex: none;
+  isolation: isolate;
+}
+
+/* No light may come through a face. */
+.metFaces > img {
+  background: color-mix(in srgb, var(--primary) 13%, var(--overlay));
+}
+
+.metFaces > img:last-child {
+  margin-left: -10px;
+}
+
+/* Under the faces, 4 px wider than they are: so only its edge is seen, and that is round both. */
+.metFaces > i {
+  position: absolute;
+  z-index: -1;
+  inset: -4px;
+  overflow: hidden;
+  mask:
+    radial-gradient(circle 26px at 26px 26px, #000 25px, transparent),
+    radial-gradient(circle 26px at calc(100% - 26px) 26px, #000 25px, transparent);
+  opacity: 0;
+}
+
+.metFaces > i::before {
+  position: absolute;
+  inset: -40px 0;
+  background: conic-gradient(from 270deg, transparent 0 45%, rgb(var(--coin-rgb) / 0.9) 80%, var(--white) 92%, transparent 95%);
+  content: "";
+}
+
+.metRow[data-moves] .metFaces {
+  > img {
+    animation: metTouched 600ms;
+  }
+
+  > img:last-child {
+    animation: metComes 600ms;
+  }
+
+  > i {
+    animation: metLight 600ms;
+  }
+
+  > i::before {
+    animation: metRound 600ms;
+  }
+}
+
+.metRow[data-moves] > .personWords {
+  animation: metSaid 600ms;
+}
+
+@keyframes metComes {
+  0% {
+    opacity: 0;
+    transform: translateX(90px);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.35, 1);
+  }
+  20% {
+    opacity: 1;
+  }
+  42%,
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes metTouched {
+  0%,
+  36% {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  50% {
+    transform: translateX(-3px);
+    animation-timing-function: ease-in-out;
+  }
+  80% {
+    transform: none;
+  }
+}
+
+@keyframes metLight {
+  0%,
+  36% {
+    opacity: 0;
+  }
+  46%,
+  84% {
+    opacity: 1;
+  }
+}
+
+@keyframes metRound {
+  0%,
+  36% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes metSaid {
+  0%,
+  30% {
+    opacity: 0;
+  }
+}
+
+/* Whom the player has blocked. */
+.blockedDialog {
+  --side: 22px;
+  display: flex;
+  flex-direction: column;
+  width: min(440px, 100vw - 40px);
+  max-height: min(560px, 100dvh - var(--app-top) - 40px);
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  color: var(--text-primary);
 }
 
 /* The own link: a picture of the table that waits, what to send, and what it brings. */
@@ -274,11 +585,30 @@
     flex: 1;
   }
 
-  .friendsList h3 {
-    margin-top: 12px;
+  .askField {
+    padding: 10px var(--side) 8px;
+  }
+
+  .askField .uiButton {
+    padding-inline: 12px;
+  }
+
+  .personRow {
+    gap: 8px;
+  }
+
+  .personFace {
+    margin-right: 4px;
+  }
+
+  .personRow > :is(.yesNo, .moreMenu),
+  .moreMenu > .uiIconButton {
+    width: 40px;
+    height: 40px;
   }
 
   .friendsRows {
+    margin-bottom: 0;
     padding-inline: 4px;
   }
 
@@ -290,5 +620,17 @@
 
   .ownLinkCoins {
     font-size: 14px;
+  }
+}
+
+/* The game shrinks its small windows on a phone. In these a finger has to hit the one button and not the other. */
+@media (max-width: 480px) {
+  .modalScale:has(> :is(.askFirst, .blockedDialog)) {
+    width: calc(100vw - 32px);
+    transform: translate(-50%, -50%);
+  }
+
+  .modalScale > :is(.askFirst, .blockedDialog) {
+    width: 100%;
   }
 }

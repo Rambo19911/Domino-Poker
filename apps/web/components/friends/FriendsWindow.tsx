@@ -1,5 +1,6 @@
 "use client";
 
+import type { social } from "@domino-poker/shared";
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import type { FriendTexts } from "../../lib/friends/texts";
@@ -16,6 +17,8 @@ import { Button } from "../ui/Button";
 import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
 import { Presence } from "../usePresence";
+import { AskFirst, type AskedDeed, type AskFirstProps } from "./AskFirst";
+import { BlockedWindow } from "./BlockedWindow";
 import { FriendList, type FriendRowWays } from "./FriendList";
 import { FriendsRules } from "./FriendsRules";
 import { useOwnLink } from "./OwnLink";
@@ -25,27 +28,34 @@ export interface FriendsWindowProps {
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly token: string | null;
+  /** The player's own picture. */
+  readonly ownAvatar: string | null;
   /** Goes to a friend's table; undefined: the reader has one of their own to be at. */
   readonly onJoin: ((table: Table) => void) | undefined;
   readonly onClose: () => void;
 }
 
-/** One's friends: who is here and where, a way to the table of who waits at one, and the own link for who is not here yet. */
+/** One's friends: who is here and where, a way to the table of who waits at one, who asks to be one, and the own link for who is not here yet. */
 export function FriendsWindow(props: FriendsWindowProps) {
   const words = useFriendWords(true, props.locale);
   return words === null ? null : <Friends {...props} words={words} />;
 }
 
-function Friends({ audio, labels, locale, token, words, onJoin, onClose }: FriendsWindowProps & { readonly words: FriendTexts }) {
+function Friends({ audio, labels, locale, token, ownAvatar, words, onJoin, onClose }: FriendsWindowProps & { readonly words: FriendTexts }) {
   const { lists, hasFailed, refresh } = useFriendLists(token);
   const [isRulesOpen, setIsRulesOpen] = useState(false);
+  const [asked, setAsked] = useState<Pick<AskFirstProps, "deed" | "person"> | null>(null);
+  const [isBlockedOpen, setIsBlockedOpen] = useState(false);
+  const askFirst = useCallback((deed: AskedDeed, person: social.Person) => setAsked({ deed, person }), []);
+  const showBlocked = useCallback(() => setIsBlockedOpen(true), []);
+  const hideBlocked = useCallback(() => setIsBlockedOpen(false), []);
   const isPhone = useIsPhonePortrait();
   const playClick = (): void => audio.play("uiClick");
   const press = (go: () => void) => (): void => {
     playClick();
     go();
   };
-  const ways = useRowWays({ labels, locale, words, onJoin, playClick });
+  const ways = useRowWays({ labels, locale, words, token, ownAvatar, isPhone, onJoin, playClick, askFirst, showBlocked });
   const link = useOwnLink({ code: ownCodeIn(lists), audio, labels, locale, words });
 
   return (
@@ -65,7 +75,7 @@ function Friends({ audio, labels, locale, token, words, onJoin, onClose }: Frien
             {isPhone ? link.part : null}
             <section className="friendsList" aria-busy={lists === null && !hasFailed}>
               {lists !== null ? (
-                <FriendList friends={lists.friends} ways={ways} />
+                <FriendList lists={lists} ways={ways} />
               ) : hasFailed ? (
                 <div className="friendsSaid">
                   <p role="alert">{words("loadFailed")}</p>
@@ -81,18 +91,28 @@ function Friends({ audio, labels, locale, token, words, onJoin, onClose }: Frien
       <Presence open={isRulesOpen}>
         <FriendsRules audio={audio} labels={labels} words={words} onClose={() => setIsRulesOpen(false)} />
       </Presence>
+      <Presence open={asked !== null}>
+        {asked && <AskFirst {...asked} token={token} labels={labels} words={words} playClick={playClick} onClose={() => setAsked(null)} />}
+      </Presence>
+      <Presence open={isBlockedOpen}>
+        <BlockedWindow blocked={lists?.blocked ?? []} token={token} labels={labels} words={words} playClick={playClick} onClose={hideBlocked} />
+      </Presence>
     </>
   );
 }
 
 /** The rows are drawn again only when one of these is another: what is pressed is asked for at the press. */
-function useRowWays({ labels, locale, words, onJoin, playClick }: FriendRowWays & { readonly playClick: () => void }): FriendRowWays {
+function useRowWays({ labels, locale, words, token, ownAvatar, isPhone, onJoin, playClick, askFirst, showBlocked }: FriendRowWays): FriendRowWays {
   const latest = useRef({ onJoin, playClick });
   latest.current = { onJoin, playClick };
+  const click = useCallback((): void => latest.current.playClick(), []);
   const join = useCallback((table: Table): void => {
     latest.current.playClick();
     latest.current.onJoin?.(table);
   }, []);
   const canJoin = onJoin !== undefined;
-  return useMemo(() => ({ labels, locale, words, onJoin: canJoin ? join : undefined }), [labels, locale, words, canJoin, join]);
+  return useMemo(
+    () => ({ labels, locale, words, token, ownAvatar, isPhone, onJoin: canJoin ? join : undefined, playClick: click, askFirst, showBlocked }),
+    [labels, locale, words, token, ownAvatar, isPhone, canJoin, join, click, askFirst, showBlocked]
+  );
 }

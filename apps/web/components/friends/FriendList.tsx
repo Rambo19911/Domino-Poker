@@ -1,32 +1,93 @@
 "use client";
 
-import { FRIENDS_CONFIG, type social } from "@domino-poker/shared";
+import { FRIENDS_CONFIG, type FriendLists, type social } from "@domino-poker/shared";
 import { memo, useId, useLayoutEffect, useMemo, useRef } from "react";
 
-import { onlineFirst, tableAt, whereWords } from "../../lib/friends/places";
+import { useLeavesFocus } from "../../lib/friends/focus";
+import { feeOf, nearestFirst, nearness, tableAt, whereWords } from "../../lib/friends/places";
 import type { FriendTexts } from "../../lib/friends/texts";
-import { useSteadyOrder } from "../../lib/friends/useSteadyOrder";
+import { useSteadyHand, useSteadyOrder } from "../../lib/friends/useSteadyOrder";
 import type { AppStrings, Locale } from "../../lib/i18n";
 import type { Table } from "../../lib/shell/useInviteLink";
 import { useSocial } from "../../lib/social/useSocial";
+import { formatNumber } from "../../lib/text/format";
+import { CoinGif } from "../CoinGif";
+import { Decor } from "../decor/Decor";
 import { Button } from "../ui/Button";
+import { AskField } from "./AskField";
+import type { AskedDeed } from "./AskFirst";
+import { AskRows } from "./AskRows";
+import { MoreMenu } from "./MoreMenu";
 import { PersonRow } from "./PersonRow";
 
-/** What a row needs beside its friend. The same object while nothing of it changes: a hundred rows are not drawn again for one. */
+/** What a row needs beside its person. The same object while nothing of it changes: a hundred rows are not drawn again for one. */
 export interface FriendRowWays {
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly words: FriendTexts;
+  readonly token: string | null;
+  /** The player's own picture. */
+  readonly ownAvatar: string | null;
+  readonly isPhone: boolean;
+  readonly playClick: () => void;
   /** Undefined: the reader has a table to be at. */
   readonly onJoin: ((table: Table) => void) | undefined;
+  /** Asks whether that is to be done. */
+  readonly askFirst: (deed: AskedDeed, person: social.Person) => void;
+  readonly showBlocked: () => void;
 }
 
-/** The friends themselves, under how many they are: who is online first. */
-export function FriendList({ friends, ways }: { readonly friends: readonly social.Person[]; readonly ways: FriendRowWays }) {
-  const { words, locale } = ways;
-  const here = useSocial((now) => now && friends.filter(({ u }) => now.online.has(u)).map(({ u }) => u).join());
-  const wanted = useMemo(() => onlineFirst(friends, here === null ? null : new Set(here.split(",")), locale), [friends, here, locale]);
-  const { shown, hand } = useSteadyOrder(wanted);
+export interface FriendListProps {
+  readonly lists: FriendLists;
+  readonly ways: FriendRowWays;
+}
+
+/** A field to ask somebody, those who ask and are asked, and the friends themselves: first those one can join. */
+export function FriendList({ lists, ways }: FriendListProps) {
+  const { words, token, playClick } = ways;
+  const { friends, blocked } = lists;
+  const { isBusy, hand } = useSteadyHand();
+  const rows = useRef<HTMLDivElement>(null);
+  // The window may be closed by the time of the answer.
+  const toTop = (): void => {
+    if (rows.current !== null) rows.current.scrollTop = 0;
+  };
+  const isEmpty = friends.length === 0;
+  return (
+    <>
+      <AskField token={token} words={words} playClick={playClick} onAsked={toTop} />
+      <div ref={rows} className="friendsRows" {...hand}>
+        <AskRows lists={lists} isBusy={isBusy} ways={ways} />
+        {isEmpty && blocked.length === 0 ? null : (
+          <div className="friendsCount">
+            <h3>{words("friendsOf", { have: friends.length, max: FRIENDS_CONFIG.maxFriends })}</h3>
+            {blocked.length === 0 ? null : <MoreMenu label={words("more", { name: words("titleFirst") })} items={[{ label: words("blocked"), onPress: ways.showBlocked }]} playClick={playClick} />}
+          </div>
+        )}
+        {isEmpty ? <NoFriends said={words("empty")} /> : <Friends friends={friends} isBusy={isBusy} ways={ways} />}
+      </div>
+    </>
+  );
+}
+
+/** A chair that waits for somebody. */
+function NoFriends({ said }: { readonly said: string }) {
+  return (
+    <div className="friendsNobody">
+      <div>
+        <Decor place="noFriends" full={false} />
+      </div>
+      <p>{said}</p>
+    </div>
+  );
+}
+
+function Friends({ friends, isBusy, ways }: { readonly friends: readonly social.Person[]; readonly isBusy: boolean; readonly ways: FriendRowWays }) {
+  const { locale } = ways;
+  const canJoin = ways.onJoin !== undefined;
+  const near = useSocial((now) => now && friends.map(({ u }) => nearness(now.online.get(u) ?? null, canJoin)).join(""));
+  const wanted = useMemo(() => nearestFirst(friends, near === null ? null : [...near].map(Number), locale), [friends, near, locale]);
+  const shown = useSteadyOrder(wanted, isBusy);
   const list = useRef<HTMLUListElement>(null);
   const order = shown.map(({ u }) => u).join();
   // The focus stays on its friend wherever the row goes; the keyboard has to see it too.
@@ -34,47 +95,65 @@ export function FriendList({ friends, ways }: { readonly friends: readonly socia
     const now = document.activeElement;
     if (now !== null && list.current?.contains(now) && now.matches(":focus-visible")) now.scrollIntoView({ block: "nearest" });
   }, [order]);
-
-  if (friends.length === 0) return <p className="friendsSaid">{words("empty")}</p>;
   return (
-    <>
-      <h3>{words("friendsOf", { have: friends.length, max: FRIENDS_CONFIG.maxFriends })}</h3>
-      <ul ref={list} className="friendsRows" {...hand}>
-        {shown.map((friend) => (
-          <FriendRow key={friend.u} friend={friend} ways={ways} />
-        ))}
-      </ul>
-    </>
+    <ul ref={list}>
+      {shown.map((friend) => (
+        <FriendRow key={friend.u} friend={friend} ways={ways} />
+      ))}
+    </ul>
   );
 }
 
-const FriendRow = memo(function FriendRow({ friend, ways: { labels, locale, words, onJoin } }: { readonly friend: social.Person; readonly ways: FriendRowWays }) {
+const FriendRow = memo(function FriendRow({ friend, ways }: { readonly friend: social.Person; readonly ways: FriendRowWays }) {
+  const { labels, locale, words, isPhone, onJoin } = ways;
+  const feeId = useId();
   // Undefined: nothing is known of anybody, which is not the same as "not online".
   const now = useSocial((line) => (line === null ? undefined : (line.online.get(friend.u) ?? null)));
-  if (now === undefined) return <PersonRow person={friend} />;
+  const more = <FriendMenu friend={friend} ways={ways} />;
+  if (now === undefined) return <PersonRow person={friend} actions={() => more} />;
   const table = onJoin === undefined ? null : tableAt(now);
+  const fee = feeOf(now);
   return (
     <PersonRow
       person={friend}
-      line={whereWords(now, words, locale)}
+      // A phone has no room for the seats beside the coins, and the coins matter more.
+      line={whereWords(now, words, locale, isPhone && fee !== null)}
+      after={fee === null ? null : <TableFee id={feeId} name={labels.mpEntryFee} coins={formatNumber(locale, fee)} />}
       isOnline={now !== null}
-      actions={(nameId) => (table === null ? null : <JoinButton label={labels.mpJoin} nameId={nameId} onPress={() => onJoin?.(table)} />)}
+      actions={(nameId) => (
+        <>
+          {table === null ? null : <JoinButton label={labels.mpJoin} nameId={nameId} feeId={fee === null ? undefined : feeId} onPress={() => onJoin?.(table)} />}
+          {more}
+        </>
+      )}
     />
   );
 });
 
-/** It goes when the seat does, and leaves the keyboard on its friend. */
-function JoinButton({ label, nameId, onPress }: { readonly label: string; readonly nameId: string; readonly onPress: () => void }) {
-  const id = useId();
-  useLayoutEffect(() => {
-    const button = document.getElementById(id);
-    return () => {
-      if (button !== null && button === document.activeElement) button.closest("li")?.querySelector<HTMLElement>(".openPlayer")?.focus({ preventScroll: true });
-    };
-  }, [id]);
+function FriendMenu({ friend, ways: { words, playClick, askFirst } }: { readonly friend: social.Person; readonly ways: FriendRowWays }) {
+  const item = (deed: AskedDeed) => ({ label: words(deed), isDanger: deed === "block", onPress: () => askFirst(deed, friend) });
+  return <MoreMenu label={words("more", { name: friend.name })} items={[item("remove"), item("block")]} playClick={playClick} />;
+}
+
+/** What a seat at the friend's table costs, before anybody has pressed. */
+function TableFee({ id, name, coins }: { readonly id: string; readonly name: string; readonly coins: string }) {
   return (
-    <Button id={id} aria-labelledby={`${id} ${nameId}`} onClick={onPress}>
+    <b id={id} className="tableFee" role="img" aria-label={`${name}: ${coins}`}>
+      <CoinGif />
+      {coins}
+    </b>
+  );
+}
+
+/** It goes when the seat does, and leaves the keyboard on its friend. */
+function JoinButton({ label, nameId, feeId, onPress }: { readonly label: string; readonly nameId: string; readonly feeId: string | undefined; readonly onPress: () => void }) {
+  const id = useId();
+  useLeavesFocus(id, toItsFriend);
+  return (
+    <Button id={id} aria-labelledby={`${id} ${nameId}`} aria-describedby={feeId} onClick={onPress}>
       {label}
     </Button>
   );
 }
+
+const toItsFriend = (button: HTMLElement): void => button.closest("li")?.querySelector<HTMLElement>(".openPlayer")?.focus({ preventScroll: true });

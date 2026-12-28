@@ -12,28 +12,50 @@ import type { FriendTexts } from "./texts";
 /** Somebody of the reader's circle as the social line knows them; null: they are not online. */
 export type OnlineNow = ReturnType<SocialState["online"]["get"]> | null;
 
-/** What stands under somebody's name: where they are. The names of the games are the same in every language. */
-export function whereWords(who: OnlineNow, words: FriendTexts, locale: Locale): string {
+/**
+ * What stands under somebody's name: where they are. The names of the games are the same in every language.
+ * `gameAlone`: of a table that waits, not how many are at it.
+ */
+export function whereWords(who: OnlineNow, words: FriendTexts, locale: Locale, gameAlone = false): string {
   const place = who?.place;
   if (place === undefined) return words("offline");
   if (place === null) return words("online");
   if (place.kind === "private") return words("inPrivateRoom");
   if (place.kind === "cup") return words("playing", { game: cupTexts(locale)("title") });
   const game = GAME_BRANDS[place.kind].name;
-  return place.state === "playing" ? words("playing", { game }) : words("waitingAt", { game, taken: place.taken, seats: place.seats });
+  if (place.state === "playing") return words("playing", { game });
+  return gameAlone ? game : words("waitingAt", { game, taken: place.taken, seats: place.seats });
 }
 
 /** The table Join leads to: only where the server says that there is a seat, and in a game this build has. */
 export function tableAt(who: OnlineNow): Table | null {
-  const place = who?.place;
-  if (!place || !("join" in place) || place.join === null) return null;
-  const isHere = { poker: true, classic: CLASSIC_ON, fives: FIVES_ON }[place.kind];
-  return isHere ? { game: place.kind, roomId: place.join.roomId } : null;
+  const join = joinOf(who);
+  if (join === null) return null;
+  const isHere = { poker: true, classic: CLASSIC_ON, fives: FIVES_ON }[join.kind];
+  return isHere ? { game: join.kind, roomId: join.roomId } : null;
 }
 
-/** By name as the language has it, and who is online before the rest. `online`: null while that is not known, and all are alike. */
-export function onlineFirst(people: readonly social.Person[], online: ReadonlySet<string> | null, locale: Locale): readonly social.Person[] {
+/** What a seat at that table costs; null: nothing, or there is no seat. */
+export function feeOf(who: OnlineNow): number | null {
+  const fee = joinOf(who)?.fee ?? 0;
+  return fee > 0 ? fee : null;
+}
+
+function joinOf(who: OnlineNow) {
+  const place = who?.place;
+  if (!place || !("join" in place) || place.join === null) return null;
+  return { kind: place.kind, ...place.join };
+}
+
+/** How near a friend is: 0, one can be at their table with a press; 1, they are online; 2, they are not. `canJoin`: the reader has no table of their own to be at. */
+export function nearness(who: OnlineNow, canJoin: boolean): number {
+  if (who === null) return 2;
+  return canJoin && tableAt(who) !== null ? 0 : 1;
+}
+
+/** The nearest first, and by name as the language has it. `near`: the nearness of each of the people; null while that is not known, and all are alike. */
+export function nearestFirst(people: readonly social.Person[], near: readonly number[] | null, locale: Locale): readonly social.Person[] {
   const { compare } = new Intl.Collator(locale, { sensitivity: "base", numeric: true });
-  const away = ({ u }: social.Person): number => Number(!online?.has(u));
-  return [...people].sort((a, b) => away(a) - away(b) || compare(a.name, b.name));
+  const rows = people.map((person, nth) => ({ person, near: near?.[nth] ?? 0 }));
+  return rows.sort((a, b) => a.near - b.near || compare(a.person.name, b.person.name)).map(({ person }) => person);
 }

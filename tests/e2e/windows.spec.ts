@@ -103,8 +103,8 @@ async function overTiles(window: Locator): Promise<void> {
 
 /** Small menus, a phone's sheets and the windows that are a phone's whole screen: no frame. */
 const isFrameless = (name: string, { width, height }: Size): boolean =>
-  /^(?:bid|reactions|lobby-chat|classic-chat|cup-chat|cup-grid-table)$/u.test(name) ||
-  (width <= 480 && /^(?:vault|store|friends$)/u.test(name)) ||
+  /^(?:bid|reactions|lobby-chat|classic-chat|cup-chat|cup-grid-table|friends-more)$/u.test(name) ||
+  (width <= 480 && /^(?:vault|store|friends(?:-nobody)?$)/u.test(name)) ||
   (Math.min(width, height) <= 480 && name === "review") ||
   (width <= 768 && width < height && name.startsWith("gifts"));
 
@@ -307,7 +307,9 @@ const FRIENDS_AT: Readonly<Record<string, social.Place | null | undefined>> = {
   Long_Name_Of_20_Char: null,
   Fricis: undefined
 };
-const FRIENDS: FriendLists = { friends: Object.keys(FRIENDS_AT).map((name, nth) => ({ u: keyOf(name), name, avatar: `avatar-0${nth + 1}` })), asked: [], asking: [], blocked: [], code: "K7QM2X" };
+const NO_FRIENDS: FriendLists = { friends: [], asked: [], asking: [], blocked: [], code: "K7QM2X" };
+const personsOf = (...names: readonly string[]): FriendLists["friends"] => names.map((name, nth) => ({ u: keyOf(name), name, avatar: `avatar-0${nth + 1}` }));
+const FRIENDS: FriendLists = { ...NO_FRIENDS, friends: personsOf(...Object.keys(FRIENDS_AT)), asked: personsOf("Gatis_G"), asking: personsOf("Another_Long_Name_20"), blocked: personsOf("Hugo", "Ilze_Is_Also_Blocked") };
 const FRIENDS_HERE = Object.entries(FRIENDS_AT).flatMap(([name, place]) => (place === undefined ? [] : [{ u: keyOf(name), friend: true, online: true, place } as const]));
 
 type Scene = (page: Page, look: Look) => Promise<void>;
@@ -424,20 +426,40 @@ const SCENES: Readonly<Record<string, Scene>> = {
   "the window Friends": async (page, look) => {
     await signIn(page);
     await mockSocial(page, { online: FRIENDS_HERE });
-    await serve(page, { ...accountAnswers(look.language), "/friends": FRIENDS });
+    const lists = { ...accountAnswers(look.language), "/friends": FRIENDS };
+    await serve(page, lists);
     await page.goto("/");
     const words = friendTexts(look.language as Locale);
     const friends = await open(friendsOf(page), page.locator(".friendsDialog"));
-    await expect(friends.locator(".personRow")).toHaveCount(FRIENDS.friends.length);
+    await expect(friends.locator(".personRow")).toHaveCount(FRIENDS.friends.length + 2);
     await expect(friends.locator(".personRow").last()).toContainText(words("offline"));
     await look("friends", friends, EVERY_THEME);
+    const more = (name: string) => friends.getByRole("button", { name: words("more", { name }), exact: true });
+    const menu = page.getByRole("menu");
+    await more("Benita").click();
+    await look("friends-more", menu);
+    await menu.getByRole("menuitem", { name: words("block") }).click();
+    const question = page.locator(".askFirst");
+    await look("friends-block", question);
+    await escape(page, question);
+    await more(words("titleFirst")).click();
+    await menu.getByRole("menuitem").click();
+    const blocked = page.locator(".blockedDialog");
+    await look("friends-blocked", blocked);
+    await escape(page, blocked);
     await friends.getByRole("button", { name: words("rulesFirst") }).click();
     const rules = page.locator(".rulesDialog");
     await look("friends-rules", rules);
     await escape(page, rules);
-    if (!look.phone) return;
-    await friends.getByRole("button", { name: words("share"), exact: true }).click();
-    await look("friends-share", page.locator(".shareDialog"));
+    if (look.phone) {
+      await friends.getByRole("button", { name: words("share"), exact: true }).click();
+      await look("friends-share", page.locator(".shareDialog"));
+    }
+    lists["/friends"] = NO_FRIENDS;
+    await page.reload();
+    await open(friendsOf(page), friends);
+    await expect(friends.locator('.decor[data-place="noFriends"] .decorPicture')).toHaveAttribute("data-ready", /.*/u);
+    await look("friends-nobody", friends);
   },
 
   "the multiplayer lobby": async (page, look) => {

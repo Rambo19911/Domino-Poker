@@ -82,7 +82,8 @@ export const OBJECTS = {
   coins: { ratio: 0.5625, seen: [0.066, 0.359, 0.964, 0.641] },
   lock: { ratio: 0.5625, seen: [0.099, 0.071, 0.9, 0.926] },
   monolith: { ratio: 1.3328, seen: [0.13, 0.069, 0.869, 0.918] },
-  plinth: { ratio: 0.5625, seen: [0.071, 0.084, 0.929, 0.914] }
+  plinth: { ratio: 0.5625, seen: [0.071, 0.084, 0.929, 0.914] },
+  chair: { ratio: 0.5625, seen: [0.244, 0.087, 0.755, 0.942] }
 } as const satisfies Record<string, { readonly ratio: number; readonly seen: Sides }>;
 
 export type ObjectName = keyof typeof OBJECTS;
@@ -405,6 +406,15 @@ export const PLACES = {
   storePanel: {
     region: [324, 24], from: WIDE,
     pieces: [{ kind: "line", x: 12, y: 0, width: 300, height: 24, opacity: 0.85, full: 0.85, anchor: [0.5, 0.5] }]
+  },
+  // In the place of the friends nobody has yet, over the words that say so. In every window, for there is nothing else there.
+  noFriends: {
+    region: [600, 330], small: [360, 198], from: "all", below: 14,
+    pieces: [
+      { kind: "glow", colour: "deep", x: 0, y: -10, width: 600, height: 340, opacity: 0.5, full: 0.5, anchor: [0.5, 1] },
+      { kind: "rays", colour: "primary", x: -20, y: -16, width: 640, height: 640, from: -174, to: -6, count: 25, inner: 0.3, arcs: 3, opacity: 0.32, full: 0.32, anchor: [0.5, 1] },
+      { kind: "object", name: "chair", x: -12, y: -8, width: 624, height: 351, opacity: 1, full: 1, anchor: [0.5, 1] }
+    ]
   },
   // `full`: the tree has grown off it.
   treeScene: {

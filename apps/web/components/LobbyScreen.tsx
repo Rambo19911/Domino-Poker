@@ -369,7 +369,7 @@ export function LobbyScreen({
         </Presence>
 
         <Presence open={dialog === "friends" && isAuthed}>
-          <FriendsWindow audio={audio} labels={t} locale={locale} token={auth.getToken() ?? null} onJoin={onJoin} onClose={closeDialog("friends")} />
+          <FriendsWindow audio={audio} labels={t} locale={locale} token={auth.getToken() ?? null} ownAvatar={cupViewer(auth)?.avatarSrc ?? null} onJoin={onJoin} onClose={closeDialog("friends")} />
         </Presence>
 
         <Presence open={setup !== undefined}>
@@ -842,7 +842,7 @@ function useSlotsGate(open: boolean, isAuthed: boolean, setDialog: (dialog: null
   }, [open, available, isAuthed, setDialog]);
 }
 
-/** Who looks at the cup's layer: the signed-in account by its public key, as the cup's lists have it, or nobody. */
+/** Who looks at the cup's layer, or at their friends: the signed-in account by its public key, as the cup's lists have it, or nobody. */
 function cupViewer(auth: LobbyAuth): { readonly id: PublicKey; readonly name: string; readonly avatarSrc: string } | null {
   return auth.status === "authenticated" && auth.user !== null
     ? { id: auth.user.publicKey, name: auth.user.username, avatarSrc: avatarUrl(auth.user.avatar, auth.user.publicKey, auth.user.avatarVersion) }

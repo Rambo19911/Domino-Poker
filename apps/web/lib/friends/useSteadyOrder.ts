@@ -6,19 +6,13 @@ import { useEffect, useRef, useState } from "react";
 const STILL_MS = 1_000;
 
 /**
- * The order in which a list is shown that changes while it is looked at. It is the one that is `wanted`, but not while
- * the hand is at work on the list: a row that jumps away between the look and the press is a press on somebody else.
- * Whoever comes meanwhile stands at the end. `hand`: for the element whose rows are to keep still.
+ * Whether the hand is at work on a list: a row that jumps away between the look and the press is a press on somebody
+ * else, so nothing in it moves meanwhile. `hand`: for the element whose rows are to keep still.
  */
-export function useSteadyOrder<T extends { readonly u: string }>(wanted: readonly T[]) {
+export function useSteadyHand() {
   const [isBusy, setIsBusy] = useState(false);
   const isDown = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const before = useRef<readonly T[]>([]);
-  const shown = isBusy ? inOrderOf(before.current, wanted) : wanted;
-  useEffect(() => {
-    before.current = shown;
-  }, [shown]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const moved = (): void => {
@@ -31,7 +25,17 @@ export function useSteadyOrder<T extends { readonly u: string }>(wanted: readonl
     moved();
   };
   const hand = { onPointerDown: press(true), onPointerUp: press(false), onPointerCancel: press(false), onPointerLeave: press(false), onPointerMove: moved, onScroll: moved };
-  return { shown, hand };
+  return { isBusy, hand };
+}
+
+/** The order in which a list is shown that changes while it is looked at: the one that is `wanted`, but not while the hand `isBusy` on it. Whoever comes meanwhile stands at the end. */
+export function useSteadyOrder<T extends { readonly u: string }>(wanted: readonly T[], isBusy: boolean): readonly T[] {
+  const before = useRef<readonly T[]>([]);
+  const shown = isBusy ? inOrderOf(before.current, wanted) : wanted;
+  useEffect(() => {
+    before.current = shown;
+  }, [shown]);
+  return shown;
 }
 
 function inOrderOf<T extends { readonly u: string }>(before: readonly T[], wanted: readonly T[]): readonly T[] {
