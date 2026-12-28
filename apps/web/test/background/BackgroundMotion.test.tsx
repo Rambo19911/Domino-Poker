@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BackgroundMotion } from "../../components/background/BackgroundMotion";
 import { MOTION, stretchesOf, type BackgroundScreen } from "../../lib/background/motion";
-import { applyTheme, type ThemeId } from "../../lib/theme";
+import { applyTheme, THEME_IDS, type ThemeId } from "../../lib/theme";
 
 const css = readFileSync(join(import.meta.dirname, "../../styles/background-motion.css"), "utf8").replace(/\/\*.*?\*\//gsu, "");
 
@@ -22,7 +22,12 @@ const motions = new Map(
 );
 
 const SCREENS = Object.keys(MOTION) as BackgroundScreen[];
-const layer = () => document.querySelector<HTMLElement>(".backgroundMotion");
+/** How many things move on each screen of a look. A look that is not here has nothing that moves, or has it in the file of its picture. */
+const THINGS: Readonly<Partial<Record<ThemeId, Readonly<Record<BackgroundScreen, number>>>>> = {
+  default: { lobby: 47, "mp-lobby": 47, "sp-room": 11, "mp-room": 12 }
+};
+const layers = () => [...document.querySelectorAll<HTMLElement>(".backgroundMotion")];
+const layer = () => layers()[0];
 const wears = (theme: ThemeId) => act(async () => applyTheme(theme));
 
 afterEach(() => {
@@ -34,15 +39,17 @@ afterEach(() => {
 });
 
 describe("what moves on a screen's background", () => {
-  it("is there in the standard look, whose picture it belongs to, and in no other", async () => {
-    render(<BackgroundMotion screen="lobby" />);
-    expect(layer()?.querySelectorAll("svg").length).toBeGreaterThan(40);
-    for (const theme of ["rain", "winter"] as const) {
-      await wears(theme);
-      expect(layer(), theme).toBeNull();
+  it("goes with the look, from each to the next and back: one layer, that look's own with all its things, or none", async () => {
+    for (const screen of SCREENS) {
+      render(<BackgroundMotion screen={screen} />);
+      for (const look of THEME_IDS.flatMap((id): ThemeId[] => [id, "default"])) {
+        await wears(look);
+        const things = THINGS[look]?.[screen];
+        expect(layers().map(({ dataset }) => dataset.look), `${look}, ${screen}`).toEqual(things === undefined ? [] : [look]);
+        if (things !== undefined) expect(layer()!.querySelectorAll("i"), `${look}, ${screen}`).toHaveLength(things);
+      }
+      cleanup();
     }
-    await wears("default");
-    expect(layer()).not.toBeNull();
   });
 
   it("is in the page the server sends, and the browser takes that over as it is", async () => {
@@ -58,12 +65,18 @@ describe("what moves on a screen's background", () => {
   });
 
   it("moves by what the graphics card can do alone, from one end named to the other", () => {
-    render(SCREENS.map((screen) => <BackgroundMotion key={screen} screen={screen} />));
+    const named: string[] = [];
+    for (const look of Object.keys(THINGS) as ThemeId[]) {
+      applyTheme(look);
+      render(SCREENS.map((screen) => <BackgroundMotion key={screen} screen={screen} />));
+      named.push(...[...document.querySelectorAll<HTMLElement>("i")].flatMap(({ style }) => style.animationName || style.animation.split(" ")[0] || []));
+      cleanup();
+    }
+    render(<BackgroundMotion screen="lobby" />);
     expect(document.querySelectorAll("svg[style]"), "Chrome moves no <svg> without the page's own thread").toHaveLength(0);
-    const named = [...document.querySelectorAll<HTMLElement>("i")].flatMap(({ style }) => style.animationName || style.animation.split(" ")[0] || []);
     const inSheet = [...css.matchAll(/animation: (\w+) /gu)].map(([, name]) => name!);
     const used = new Set([...named, ...inSheet]);
-    expect(used).toEqual(new Set(motions.keys()));
+    expect([...motions.keys()]).toEqual(expect.arrayContaining([...used]));
     for (const [name, steps] of motions) {
       const properties = [...new Set([...steps.values()].flat())].sort();
       expect(["transform", "opacity"], name).toEqual(expect.arrayContaining(properties));

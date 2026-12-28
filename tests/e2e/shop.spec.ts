@@ -1,6 +1,7 @@
 import { getFullSet, isTrump, tileKey } from "@domino-poker/core";
 import { ownedWithRewards, publicLoadoutSchema, STORE_CATALOG, vaultString } from "@domino-poker/shared";
 import { expect, type Locator, type Page, type Request, type Route } from "@playwright/test";
+import { mixedLooks, watchLooks } from "./looks";
 import { serverPort } from "./ports";
 import { test } from "./strong-computer";
 
@@ -340,6 +341,25 @@ test.describe("a theme", () => {
     await openLobby(phone, PHONE, { account });
     await expect(theme(phone)).toHaveAttribute("data-theme", RAIN);
     await other.close();
+  });
+
+  test("brings what moves on its pictures at once, and takes it along: with every theme, and back to the standard look", async ({ page }) => {
+    const themes = STORE_CATALOG.filter(({ kind }) => kind === "theme");
+    const account: Account = { ...newAccount(), owned: themes.map(({ id }) => id), saved: true };
+    await watchLooks(page);
+    const dialog = await openStore(page, SIZES[0], { account });
+    await pickTab(dialog, "Table");
+    const equip = panel(dialog).getByRole("button", { name: "Equip", exact: true });
+    for (const { id, name } of themes) {
+      await card(dialog, name).click();
+      await equip.click();
+      await expect(theme(page)).toHaveAttribute("data-theme", id.replace("theme.", ""));
+    }
+    await dialog.locator(".shopCard").first().click();
+    await equip.click();
+    await expect(theme(page)).not.toHaveAttribute("data-theme");
+    await expect(page.locator(".lobbyShell > .backgroundMotion")).toHaveAttribute("data-look", "default");
+    expect(await mixedLooks(page)).toEqual([]);
   });
 
   test("that the browser kept from before moves to the account", async ({ page }) => {

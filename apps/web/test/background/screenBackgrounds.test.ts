@@ -19,8 +19,13 @@ const moves = (path: string): boolean => path.endsWith(".svg") && /@keyframes|<a
 
 /** Not made anew yet. This list only gets shorter. */
 const STILL_TO_DO = [
-  ...["bubbles", "confetti", "luminous", "pop-out", "rain", "twilight"].flatMap((theme) => ["lobby", "mp-lobby", "sp-room", "mp-room"].map((screen) => `themes/${theme}/${screen}`))
-].map((name) => `/assets/backgrounds/${name}.svg`);
+  "bubbles",
+  "confetti",
+  "luminous",
+  "pop-out",
+  "rain",
+  "twilight"
+].flatMap((theme) => ["lobby", "mp-lobby", "sp-room", "mp-room"].map((screen) => `/assets/backgrounds/themes/${theme}/${screen}.svg`));
 
 describe("the background of a screen", () => {
   it("is read from the stylesheets", () => {
