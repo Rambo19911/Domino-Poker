@@ -107,14 +107,14 @@ describe("theme module", () => {
   });
 
   it("startMotionFpsProbe is a no-op when motion is already static", () => {
-    document.documentElement.dataset.theme = "twilight";
+    document.documentElement.dataset.theme = "rain";
     document.documentElement.dataset.themeMotion = "static";
     startMotionFpsProbe();
     expect(document.documentElement.dataset.themeMotion).toBe("static");
   });
 
   it("startMotionFpsProbe switches to static when the measured FPS is below threshold", () => {
-    document.documentElement.dataset.theme = "twilight";
+    document.documentElement.dataset.theme = "rain";
     delete document.documentElement.dataset.themeMotion;
     // Sinhrons rAF: 1. kadrs t=0, 2. kadrs t=2000 (elapsed ≥ 1500ms, 2 kadri → fps ≈ 1 < 40).
     const times = [0, 2000];
@@ -130,7 +130,7 @@ describe("theme module", () => {
   });
 
   it("startMotionFpsProbe keeps animation when the measured FPS is healthy", () => {
-    document.documentElement.dataset.theme = "twilight";
+    document.documentElement.dataset.theme = "rain";
     delete document.documentElement.dataset.themeMotion;
     // ~60 FPS: 91 kadri 1500ms laikā → fps ≥ 40 → paliek animēts (nav static).
     const total = 1500;
@@ -148,7 +148,7 @@ describe("theme module", () => {
 
   it("startMotionFpsProbe leaves every look alone whose pictures stand still: a season's, and those moved by the graphics card", () => {
     const counted = slowPictures();
-    for (const theme of [...SEASONS, "bubbles", "confetti", "luminous", "pop-out"] as const) {
+    for (const theme of [...SEASONS, "bubbles", "confetti", "luminous", "pop-out", "twilight"] as const) {
       applyTheme(theme);
       startMotionFpsProbe();
       expect(document.documentElement.dataset.themeMotion, theme).toBeUndefined();
@@ -228,10 +228,10 @@ describe("theme module", () => {
 
   it("showTheme measures the computer for a theme that is new on the page, not for the one that is there", () => {
     const counted = slowPictures();
-    applyTheme("rain");
-    showTheme("rain");
+    applyTheme("bubbles");
+    showTheme("bubbles");
     expect(counted()).toBe(0);
-    showTheme("twilight");
+    showTheme("rain");
     expect(counted()).toBeGreaterThan(0);
   });
 

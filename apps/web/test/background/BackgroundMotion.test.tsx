@@ -28,7 +28,8 @@ const THINGS: Readonly<Partial<Record<ThemeId, Readonly<Record<BackgroundScreen,
   bubbles: { lobby: 35, "mp-lobby": 35, "sp-room": 35, "mp-room": 35 },
   confetti: { lobby: 50, "mp-lobby": 50, "sp-room": 50, "mp-room": 50 },
   luminous: { lobby: 10, "mp-lobby": 10, "sp-room": 10, "mp-room": 10 },
-  "pop-out": { lobby: 120, "mp-lobby": 120, "sp-room": 120, "mp-room": 120 }
+  "pop-out": { lobby: 120, "mp-lobby": 120, "sp-room": 120, "mp-room": 120 },
+  twilight: { lobby: 3, "mp-lobby": 3, "sp-room": 3, "mp-room": 3 }
 };
 const layers = () => [...document.querySelectorAll<HTMLElement>(".backgroundMotion")];
 const layer = () => layers()[0];

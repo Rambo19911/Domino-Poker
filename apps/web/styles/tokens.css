@@ -382,7 +382,7 @@
 
 /* ---- twilight (gaiša animācija → augstāks scrim) ---------------------------- */
 [data-theme="twilight"] .lobbyShell {
-  --bg-lobby: url("/assets/backgrounds/themes/twilight/lobby.svg?v=1"); --scrim: 0.58;
+  --bg-lobby: url("/assets/backgrounds/themes/twilight/lobby.svg?v=2"); --scrim: 0.58;
   --primary: #ffcb58; --primary-rgb: 255 203 88;
   --surface: #241a12; --surface-rgb: 36 26 18;
   --surface-floating: #2e2117; --surface-floating-rgb: 46 33 23;
@@ -398,7 +398,7 @@
   --cup-layer: #0f0b07; --cup-layer-rgb: 15 11 7;
 }
 [data-theme="twilight"] .mpLobby {
-  --bg-mp-lobby: url("/assets/backgrounds/themes/twilight/mp-lobby.svg?v=1"); --scrim: 0.55;
+  --bg-mp-lobby: url("/assets/backgrounds/themes/twilight/mp-lobby.svg?v=2"); --scrim: 0.55;
   --primary: #2ea6ff; --primary-rgb: 46 166 255;
   --surface: #0c1f2c; --surface-rgb: 12 31 44;
   --surface-floating: #123040; --surface-floating-rgb: 18 48 64;
@@ -406,7 +406,7 @@
   --coin: #d6ad47; --coin-rgb: 214 173 71;
 }
 [data-theme="twilight"] .gameShell.spRoomBg {
-  --bg-sp-room: url("/assets/backgrounds/themes/twilight/sp-room.svg?v=1"); --scrim: 0.55;
+  --bg-sp-room: url("/assets/backgrounds/themes/twilight/sp-room.svg?v=2"); --scrim: 0.55;
   --primary: #4a90ff; --primary-rgb: 74 144 255;
   --surface: #0b1830; --surface-rgb: 11 24 48;
   --surface-floating: #11213f; --surface-floating-rgb: 17 33 63;
@@ -414,7 +414,7 @@
   --coin: #d6ad47; --coin-rgb: 214 173 71;
 }
 [data-theme="twilight"] .gameShell.mpRoomBg {
-  --bg-mp-room: url("/assets/backgrounds/themes/twilight/mp-room.svg?v=1"); --scrim: 0.55;
+  --bg-mp-room: url("/assets/backgrounds/themes/twilight/mp-room.svg?v=2"); --scrim: 0.55;
   --primary: #44c7f4; --primary-rgb: 68 199 244;
   --surface: #111a30; --surface-rgb: 17 26 48;
   --surface-floating: #18233f; --surface-floating-rgb: 24 35 63;
@@ -609,10 +609,6 @@
    uzliek bootstrap heiristika vai FPS zonde). Animētais SVG fons → statisks poster-kadrs (JPEG);
    palete + scrim paliek (šie bloki pārraksta TIKAI `--bg-*`). Specifiskums (0,3,0) > animētie
    `[data-theme] .ekrāns` (0,2,0) un novietoti PĒC tiem → uzvar. ──────────────────────────────── */
-[data-theme="twilight"][data-theme-motion="static"] .lobbyShell { --bg-lobby: url("/assets/backgrounds/themes/twilight/poster/lobby.jpg?v=1"); }
-[data-theme="twilight"][data-theme-motion="static"] .mpLobby { --bg-mp-lobby: url("/assets/backgrounds/themes/twilight/poster/mp-lobby.jpg?v=1"); }
-[data-theme="twilight"][data-theme-motion="static"] .gameShell.spRoomBg { --bg-sp-room: url("/assets/backgrounds/themes/twilight/poster/sp-room.jpg?v=1"); }
-[data-theme="twilight"][data-theme-motion="static"] .gameShell.mpRoomBg { --bg-mp-room: url("/assets/backgrounds/themes/twilight/poster/mp-room.jpg?v=1"); }
 [data-theme="rain"][data-theme-motion="static"] .lobbyShell { --bg-lobby: url("/assets/backgrounds/themes/rain/poster/lobby.jpg?v=1"); }
 [data-theme="rain"][data-theme-motion="static"] .mpLobby { --bg-mp-lobby: url("/assets/backgrounds/themes/rain/poster/mp-lobby.jpg?v=1"); }
 [data-theme="rain"][data-theme-motion="static"] .gameShell.spRoomBg { --bg-sp-room: url("/assets/backgrounds/themes/rain/poster/sp-room.jpg?v=1"); }

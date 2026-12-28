@@ -31,6 +31,16 @@ export function ThemePlane({ colours, children }: { readonly colours: Readonly<R
   );
 }
 
+/** The same as the last step of a filter, for what has not one plain colour: as much of the dark layer over `over`, there where it has something. */
+export function DarkOver({ over }: { readonly over: string }) {
+  return (
+    <>
+      <feFlood style={{ floodColor: "rgb(var(--overlay-rgb))", floodOpacity: "var(--scrim)" }} />
+      <feComposite in2={over} operator="atop" colorInterpolationFilters="sRGB" />
+    </>
+  );
+}
+
 export const THEME_HIGH = 791;
 
 /** Goes straight down by so much (up, if it is less than nought) and begins again. `begins` before nought: it is on its way already. */

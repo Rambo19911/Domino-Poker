@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-import { runs, THEME_HIGH, type OnScreen } from "./parts";
+import { DarkOver, runs, THEME_HIGH, type OnScreen } from "./parts";
 
 /** Streaks of light that run down the ten lines of the picture, each at a pace of its own. */
 export function Luminous({ screen }: OnScreen) {
@@ -46,8 +46,7 @@ function Glow() {
           <feMergeNode in="edge" />
           <feMergeNode in="SourceGraphic" />
         </feMerge>
-        <feFlood style={{ floodColor: "rgb(var(--overlay-rgb))", floodOpacity: "var(--scrim)" }} result="dark" />
-        <feComposite in="dark" in2="streak" operator="atop" colorInterpolationFilters="sRGB" />
+        <DarkOver over="streak" />
       </filter>
     </svg>
   );

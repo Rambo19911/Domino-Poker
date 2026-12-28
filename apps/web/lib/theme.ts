@@ -33,10 +33,10 @@ export function isSoldTheme(id: string | undefined): id is ThemeSlug {
 
 /**
  * The themes whose pictures have their motion inside their files, so the whole screen is drawn again in every frame. The
- * rings of the rain grow without their line growing thicker, and the stars of the twilight are eight hundred: neither can
- * be done by moving small pictures, as the other looks do it (`components/background/BackgroundMotion.tsx`).
+ * rings of the rain grow without their line growing thicker, which the small pictures of the other looks cannot do
+ * (`components/background/BackgroundMotion.tsx`).
  */
-export const MOVES_IN_ITS_FILE: readonly ThemeId[] = ["rain", "twilight"];
+export const MOVES_IN_ITS_FILE: readonly ThemeId[] = ["rain"];
 
 /** The theme an item is; the standard look without one, or for one this page does not know. */
 export function themeOfItem(itemId: string | undefined): ThemeId {

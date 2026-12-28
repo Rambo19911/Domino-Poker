@@ -275,3 +275,6 @@ export function stretchesOf({ corners }: Way): readonly Stretch[] {
 
 /** The same on the server and in the browser, whose sines may differ in the last digit. */
 const rounded = (value: number): number => Number(value.toFixed(3));
+
+/** The stars of the theme Twilight on a screen, in three pictures (`components/background/Twilight.tsx`). */
+export const starPictures = (screen: BackgroundScreen): readonly string[] => [1, 2, 3].map((nth) => `/assets/backgrounds/themes/twilight/${screen}-stars-${nth}.svg?v=1`);

@@ -28,10 +28,12 @@ describe("what is loaded ahead", () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
-  it("has, after a table's picture in the standard look, the pictures that lie on it: the table is seen whole at once", () => {
+  it("has, after a table's picture, the pictures that lie on it: the table is seen whole at once", () => {
     const pieces = (...drawn: string[]) => assetsAhead({ ...GUEST, drawn }).slice(drawn.length, drawn.length + 9).filter((path) => path.startsWith("/assets/backgrounds/"));
     expect(pieces("/assets/backgrounds/sp-room.svg?v=2")).toEqual(["glow", "front", "tile-1", "tile-2"].map((piece) => `/assets/backgrounds/sp-room-${piece}.svg?v=1`));
     expect(pieces("/assets/backgrounds/sp-room.svg?v=2", "/assets/backgrounds/mp-room.svg?v=2")).toHaveLength(9);
+    expect(pieces("/assets/backgrounds/themes/twilight/mp-room.svg?v=2")).toEqual([1, 2, 3].map((nth) => `/assets/backgrounds/themes/twilight/mp-room-stars-${nth}.svg?v=1`));
+    expect(pieces("/assets/backgrounds/themes/bubbles/mp-room.svg?v=2")).toEqual([]);
     expect(pieces("/assets/seasons/winter/sp-room.avif?v=1")).toEqual([]);
   });
 

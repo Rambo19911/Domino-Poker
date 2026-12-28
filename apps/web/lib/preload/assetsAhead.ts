@@ -3,7 +3,7 @@ import { AVATAR_IDS, avatarFilePath, RANKED_BADGE_LIMIT, rankToBadge, SEASON_LOO
 import { SPINNING_COIN } from "../../components/CoinGif";
 import { WINNER_GIFS } from "../../components/WinnerGif";
 import { effectFiles, PLACE_SOUNDS, TABLE_SOUNDS, type EffectFiles } from "../audio/effectFiles";
-import { MOTION } from "../background/motion";
+import { MOTION, starPictures } from "../background/motion";
 import { bossFaceClip, bossFigureClip } from "../boss/bossArt";
 import { BOSS_MOODS } from "../boss/bossMoods";
 import { BOSS_FACES, BOSSES } from "../boss/bosses";
@@ -38,9 +38,12 @@ const BOSS_CLIPS: readonly string[] = [
   ...BOSSES.flatMap(({ id }) => (["idle", ...BOSS_MOODS] as const).map((mood) => bossFaceClip(id, mood)))
 ];
 
-/** What lies on the still picture of a table in the standard look, for who has that look on. */
+/** The pictures that lie on the still picture of a table, for who has a look on that has some: the standard one, and Twilight. */
 const piecesOf = (drawn: readonly string[]): readonly string[] =>
-  (["sp-room", "mp-room"] as const).flatMap((screen) => (drawn.some((path) => path.startsWith(`/assets/backgrounds/${screen}.svg`)) ? MOTION[screen].pieces.map(({ picture }) => picture) : []));
+  (["sp-room", "mp-room"] as const).flatMap((screen) => {
+    const isDrawn = (folder: string): boolean => drawn.some((path) => path.startsWith(`/assets/backgrounds/${folder}${screen}.svg`));
+    return [...(isDrawn("") ? MOTION[screen].pieces.map(({ picture }) => picture) : []), ...(isDrawn("themes/twilight/") ? starPictures(screen) : [])];
+  });
 
 /** What a season's look leaves on every window, for who has that look on: the scenes that are drawn are then the season's. */
 const capsOf = (drawn: readonly string[]): readonly string[] =>
@@ -54,8 +57,8 @@ const parcelsOf = (hasAccount: boolean, files: EffectFiles): readonly string[] =
  * Every address comes from where the screens take it, so something new is in here by itself.
  *
  * Left out on purpose: the slots (5 MB for one game, which shows its own loading), the music
- * (2 MB, and it plays while it loads), the other themes' moving backgrounds (up to 0.3 MB
- * each, seen only by who puts one on) and what only a cup's final shows.
+ * (2 MB, and it plays while it loads), the other themes' backgrounds (seen only by who puts
+ * one on) and what only a cup's final shows.
  */
 export function assetsAhead({ hasAccount, worn, sound, season, drawn, moves, isPhone }: Viewer): readonly string[] {
   const wornPictures = Object.values(worn).flatMap((id) => (id === undefined ? [] : (artPath(id) ?? [])));
