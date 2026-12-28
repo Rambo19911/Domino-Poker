@@ -243,8 +243,8 @@ test.describe("the way there", () => {
       await expect(line(guest)).toBeVisible();
       expect(await coveredBy(line(guest)), "in the rooms").toEqual(NOTHING);
       await button(guest, /Create room/).click();
-      // Pressed sooner than the window is there, the key closes nothing.
-      await expect(guest.getByRole("dialog")).toBeVisible();
+      // The window hears the key from the moment it takes the focus.
+      await expect(guest.getByRole("dialog").locator(":focus")).toHaveCount(1);
       await guest.keyboard.press("Escape");
       await expect(guest.getByRole("dialog")).toHaveCount(0);
       await expect(line(guest)).toBeHidden();

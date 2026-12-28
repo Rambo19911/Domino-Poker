@@ -1086,16 +1086,21 @@
     top: calc(var(--app-top) + 428px);
   }
 
-  /* How low the coin hangs, a guest's without the profile over it, the coin itself says best. */
+  /* How low the coin hangs, a guest's without the profile over it, the coin itself says best. On a narrow phone the
+     words of the small coin beside it, which are pressed too, reach lower in some languages: then it stands under them. */
   @supports (anchor-name: --coin-foot) {
     .compactLobbyLogo {
       anchor-name: --coin-foot;
     }
 
+    .gameBranchCompact .gameBranchText {
+      anchor-name: --switch-foot;
+    }
+
     :is(.callNotice, .onTheWay)[data-place="lobby"],
     :root:has(.lobbyTopBar .lobbyParcels) :is(.callNotice, .onTheWay)[data-place="lobby"] {
       top: auto;
-      bottom: calc(anchor(--coin-foot bottom) - 22px);
+      bottom: min(anchor(--coin-foot bottom) - 22px, anchor(--switch-foot bottom, 100vh) - 54px);
     }
   }
 
