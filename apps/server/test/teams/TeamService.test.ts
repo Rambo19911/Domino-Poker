@@ -1,4 +1,4 @@
-import { TEAM_CONFIG, TEAM_PRICE, WALLET_LIMIT } from "@domino-poker/shared";
+import { TEAM_CONFIG, TEAM_PRICE, WALLET_LIMIT, type MyTeam } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
@@ -86,21 +86,23 @@ describe("TeamService", () => {
 
     now += 60_000;
     expect(await teams.apply("bob", teamId)).toEqual({ isNew: true });
-    const waits = async () => [(await teams.applicationsOf("bob")).waiting.length, (await teams.applicants(teamId)).length];
+    const mine = async <Role extends MyTeam["role"]>(who: string, _role: Role) => (await teams.mine(who)) as Extract<MyTeam, { role: Role }>;
+    const waits = async () => [(await mine("bob", "none")).applied.length, (await mine("ann", "leader")).applicants.length];
+    const listed = async () => (await teams.list("bob")).teams.length;
     now += TEAM_CONFIG.requestDays * DAY - 1;
-    expect([await waits(), (await teams.toJoin(5)).length]).toEqual([[1, 1], 1]);
+    expect([await waits(), await listed()]).toEqual([[1, 1], 1]);
     now += 1;
     expect([await waits(), await teams.letIn(answer), await teams.refuse(answer)]).toEqual([[0, 0], "gone", "gone"]);
     now = MIDNIGHT + TEAM_CONFIG.awayDays * DAY;
-    expect([await teams.toJoin(5), await teams.byInvite(code)]).toMatchObject([[], { teamId, isAwake: false }]);
+    expect([await listed(), await teams.behindLink(code, "bob")]).toMatchObject([0, { team: { teamId, isAwake: false } }]);
 
     await teams.apply("bob", teamId);
     expect(await teams.cancelApplication("bob", teamId)).toEqual({ isNew: true });
     await teams.apply("bob", teamId);
     expect(await teams.refuse(answer)).toEqual({ isNew: true });
-    expect((await teams.applicationsOf("bob")).refusedBy).toEqual([{ teamId, name: "Night Owls" }]);
+    expect((await mine("bob", "none")).refusedBy).toEqual([{ teamId, name: "Night Owls" }]);
     await teams.sawRefusal("bob", teamId);
-    expect((await teams.applicationsOf("bob")).refusedBy).toEqual([]);
+    expect((await mine("bob", "none")).refusedBy).toEqual([]);
 
     await teams.apply("bob", teamId);
     expect(await teams.letIn(answer)).toEqual({ isNew: true });
@@ -318,7 +320,7 @@ describe("TeamService", () => {
       await play("ann", trustGames + 5);
       now -= 1;
       expect(await deposit("ann", 5)).toEqual(notReady(trustDays - 1, trustGames));
-      expect([told, await storage.getBalance("bob"), rows("SELECT bank FROM teams"), await teams.history("bob", 9)]).toEqual([[], TEAM_PRICE + 5, [{ bank: 0 }], []]);
+      expect([told, await storage.getBalance("bob"), rows("SELECT bank FROM teams"), await teams.history("bob")]).toEqual([[], TEAM_PRICE + 5, [{ bank: 0 }], { rows: [], next: null }]);
 
       now += 9 * DAY;
       expect(await teams.trustOf("ann")).toEqual({ days: { done: trustDays, needed: trustDays }, games: { done: trustGames, needed: trustGames } });
@@ -336,9 +338,8 @@ describe("TeamService", () => {
       expect(told).toEqual([["bob", TEAM_PRICE - 4], ["bob", TEAM_PRICE - 4]]);
       now += 1;
       await deposit("ann", 1);
-      expect((await teams.history("ann", 9)).map(({ at, delta, balance }) => [at, delta, balance])).toEqual([[now, 1, 10], [now - 1, 9, 9]]);
-      expect((await teams.history("ann", 9, now)).map(({ delta }) => delta)).toEqual([9]);
-      expect(await teams.history("ann", 1)).toHaveLength(1);
+      expect(await teams.history("ann")).toMatchObject({ rows: [{ at: now, delta: 1, balance: 10 }, { at: now - 1, delta: 9, balance: 9 }] });
+      expect(await teams.history("ann", now)).toMatchObject({ rows: [{ delta: 9 }], next: null });
 
       told = [];
       // Half of ten. The leader is not told what Bob has.

@@ -1010,6 +1010,7 @@ const server = createHealthHttpServer({
             isOn: () => switches.isOn("teams"),
             webOrigins: config.webOrigins,
             clock,
+            trustProxy: config.trustProxy,
             dev: config.nodeEnv !== "production"
           })
         ]

@@ -11,17 +11,24 @@ import {
   grantRequestsSchema,
   removeMemberSchema,
   requestCoinsSchema,
+  sawEndingSchema,
   teamCommandSchema,
   teamMemberSchema,
+  type FreeName,
+  type MyTeam,
   type PublicKey,
+  type TeamBehindLink,
+  type TeamHistory,
+  type TeamList,
   type TeamRefusal,
-  type TeamRefused
+  type TeamRefused,
+  type TeamTable
 } from "@domino-poker/shared";
 import type { z } from "zod";
 
 import type { AuthService } from "../auth/AuthService.js";
 import { failureKind } from "../cup/failureKind.js";
-import { applyCors, bearerToken, writeJson } from "../http/httpUtils.js";
+import { applyCors, bearerToken, clientIp, writeJson } from "../http/httpUtils.js";
 import { RateLimiter } from "../http/rateLimiter.js";
 import { readJsonBody } from "../http/readJsonBody.js";
 import type { ApiHandler } from "../httpServer.js";
@@ -40,25 +47,35 @@ export interface TeamRoutesOptions {
   readonly webOrigins: readonly string[];
   readonly clock: Clock;
   readonly dev: boolean;
+  /** Whether a proxy says from which address a guest comes. Else all guests behind one are counted as one. */
+  readonly trustProxy?: boolean;
 }
 
-const HOUR_MS = 60 * 60_000;
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
 /** Of one account in an hour: teams asked to let it in. */
 const APPLICATIONS = 20;
 /** What the whole team reads in its chat and its books, all of it together. */
 const TOLD = 60;
 /** Answering those who ask, and taking back: the leader must be able to do that with them all. */
 const OFTEN = 1_200;
+/** Reading, counted apart: whoever has read too much can still answer those who ask. */
+const READS = 1_200;
+/** Of one address in a minute: guests who open a leader's link. */
+const LINKS = 10;
 
 interface Reply {
   readonly status: number;
   readonly body: unknown;
 }
+const ok = (body: Shown): Reply => ({ status: 200, body });
 const refused = (status: number, error: string): Reply => ({ status, body: { error } });
 
 /** What was done, in fields that others may read: nothing with an account's id fits in here. */
 type Deed = Done | Founded | Left | Pick<Removed, "share"> | Deposited | Requested | { readonly read: true };
 type Answer = Deed | TeamRefusal | NotReady | WalletFull;
+/** What is read. */
+type Shown = MyTeam | TeamHistory | TeamList | TeamBehindLink | TeamTable | FreeName;
 
 function replyTo(answer: Answer): Reply {
   if (answer === "switched_off") return refused(503, answer);
@@ -71,7 +88,7 @@ function replyTo(answer: Answer): Reply {
 interface Route {
   /** Counts by the account. */
   readonly limiter: RateLimiter;
-  readonly run: (me: string, request: IncomingMessage) => Promise<Reply>;
+  readonly run: (me: string, request: IncomingMessage, asked: URLSearchParams) => Promise<Reply>;
 }
 
 /** `deed` with a body that `schema` accepts. `me`: the account of the token. */
@@ -84,12 +101,42 @@ function route<Body>(limiter: RateLimiter, schema: z.ZodType<Body>, deed: (me: s
   return { limiter, run };
 }
 
-function routesOf({ service, accounts, clock }: TeamRoutesOptions): ReadonlyMap<string, Route> {
+/** The `at` of a row, in milliseconds. */
+const MOMENT = /^\d{1,15}$/u;
+
+async function booksOf(service: TeamService, me: string, before: string | null): Promise<Reply> {
+  if (before !== null && !MOMENT.test(before)) return refused(400, "invalid_input");
+  const page = await service.history(me, before === null ? undefined : Number(before));
+  return page === "not_member" ? replyTo(page) : ok(page);
+}
+
+const LINK = "/teams/by-invite/";
+
+interface Limits {
+  readonly reading: RateLimiter;
+  /** Counts by the address. */
+  readonly links: RateLimiter;
+}
+
+function routesOf({ service, accounts, clock }: TeamRoutesOptions, { reading }: Limits): ReadonlyMap<string, Route> {
   const [applying, told, often] = [new RateLimiter(APPLICATIONS, HOUR_MS, clock), new RateLimiter(TOLD, HOUR_MS, clock), new RateLimiter(OFTEN, HOUR_MS, clock)];
+  const toRead = (run: (me: string, asked: URLSearchParams) => Promise<Reply>): Route => ({ limiter: reading, run: (me, _request, asked) => run(me, asked) });
   /** For a key nobody has, an id nobody has: the answer is that about somebody who is gone, and comes after "not_leader". */
   const idOf = async (player: PublicKey): Promise<string> => (await accounts.getProfileByKey(player))?.userId ?? "";
 
   return new Map<string, Route>([
+    ["GET /teams/mine", toRead(async (me) => ok(await service.mine(me)))],
+    ["GET /teams/list", toRead(async (me) => ok(await service.list(me)))],
+    ["GET /teams/table", toRead(async () => ok(await service.table()))],
+    ["GET /teams/free", toRead(async (_me, asked) => ok(await service.free(asked.get("name"), asked.get("tag"))))],
+    ["GET /teams/history", toRead((me, asked) => booksOf(service, me, asked.get("before")))],
+    [
+      "POST /teams/seen",
+      route(often, sawEndingSchema, async (me, { ended }) => {
+        await service.sawEnding(me, ended);
+        return { read: true };
+      })
+    ],
     ["POST /teams/create", route(told, foundTeamSchema, (me, wish) => service.found(me, wish))],
     ["POST /teams/apply", route(applying, teamCommandSchema, (me, { teamId }) => service.apply(me, teamId))],
     ["POST /teams/apply/cancel", route(often, teamCommandSchema, (me, { teamId }) => service.cancelApplication(me, teamId))],
@@ -128,21 +175,36 @@ function routesOf({ service, accounts, clock }: TeamRoutesOptions): ReadonlyMap<
   ]);
 }
 
-async function reply(request: IncomingMessage, wanted: Route | undefined, { auth, isOn }: TeamRoutesOptions): Promise<Reply> {
-  if (wanted === undefined) return refused(404, "not_found");
-  if (!isOn()) return replyTo("switched_off");
+/** Who asks, by the token; `undefined` is a guest. */
+async function accountOf(request: IncomingMessage, { auth }: TeamRoutesOptions): Promise<string | undefined> {
   const token = bearerToken(request);
-  const user = token === undefined ? undefined : await auth.resolveToken(token);
-  if (user === undefined) return refused(401, "unauthorized");
-  return wanted.limiter.check(user.id) ? wanted.run(user.id, request) : refused(429, "rate_limited");
+  return token === undefined ? undefined : (await auth.resolveToken(token))?.id;
+}
+
+async function forAccount(request: IncomingMessage, { pathname, searchParams }: URL, options: TeamRoutesOptions, routes: ReadonlyMap<string, Route>): Promise<Reply> {
+  const wanted = routes.get(`${request.method} ${pathname}`);
+  if (wanted === undefined) return refused(404, "not_found");
+  if (!options.isOn()) return replyTo("switched_off");
+  const me = await accountOf(request, options);
+  if (me === undefined) return refused(401, "unauthorized");
+  return wanted.limiter.check(me) ? wanted.run(me, request, searchParams) : refused(429, "rate_limited");
+}
+
+/** Whose link it is, for guests too: they are asked to register with the name of the team. */
+async function behindLink(request: IncomingMessage, code: string, options: TeamRoutesOptions, { reading, links }: Limits): Promise<Reply> {
+  if (!options.isOn()) return replyTo("switched_off");
+  const me = await accountOf(request, options);
+  const isInTime = me === undefined ? links.check(clientIp(request, options.trustProxy ?? false)) : reading.check(me);
+  return isInTime ? ok(await options.service.behindLink(code, me)) : refused(429, "rate_limited");
 }
 
 export function createTeamHandler(options: TeamRoutesOptions): ApiHandler {
-  const routes = routesOf(options);
+  const limits: Limits = { reading: new RateLimiter(READS, HOUR_MS, options.clock), links: new RateLimiter(LINKS, MINUTE_MS, options.clock) };
+  const routes = routesOf(options, limits);
 
   return async (request, response) => {
-    const path = new URL(request.url ?? "/", "http://localhost").pathname;
-    if (!path.startsWith("/teams/")) return false;
+    const url = new URL(request.url ?? "/", "http://localhost");
+    if (!url.pathname.startsWith("/teams/")) return false;
     applyCors(request, response, options.webOrigins, options.dev);
     if (request.method === "OPTIONS") {
       response.writeHead(204);
@@ -150,7 +212,8 @@ export function createTeamHandler(options: TeamRoutesOptions): ApiHandler {
       return true;
     }
     try {
-      const { status, body } = await reply(request, routes.get(`${request.method} ${path}`), options);
+      const isLink = request.method === "GET" && url.pathname.startsWith(LINK);
+      const { status, body } = await (isLink ? behindLink(request, url.pathname.slice(LINK.length), options, limits) : forAccount(request, url, options, routes));
       writeJson(response, status, body);
     } catch (error) {
       // Never the error itself: a database error quotes the row, and the row has the accounts' ids.

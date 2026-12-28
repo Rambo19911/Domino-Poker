@@ -2,17 +2,27 @@ import { z } from "zod";
 
 import { publicKeySchema } from "../avatarCatalog.js";
 import { WALLET_LIMIT } from "../economy.js";
+import { personSchema } from "../social/people.js";
+import { moment } from "../social/reading.js";
 import { TEAM_CONFIG } from "./config.js";
 
 /**
- * `/teams`: what an account does in its team, and to be in one. All with a bearer token, which alone says who does it.
- * `teamId` is the team the page showed when the button was pressed: a press that comes late does nothing to another one.
- * Other people are named by their public key.
+ * `/teams`: what an account does in its team, and to be in one, and what it reads of teams. All with a bearer token, which
+ * alone says who asks; only a leader's link is open to a guest too. `teamId` is the team the page showed when the button was
+ * pressed: a press that comes late does nothing to another one. Other people are named by their public key.
+ *
+ *   GET  /teams/mine                                           `myTeamSchema`; all the page of Teams opens with
+ *   GET  /teams/history?before=<at>                            `teamHistorySchema`; without `before` the newest rows
+ *   GET  /teams/list                                           `teamListSchema`; the teams one can join
+ *   GET  /teams/by-invite/<code>                               `teamBehindLinkSchema`; whose link this is
+ *   GET  /teams/table                                          `teamTableSchema`
+ *   GET  /teams/free?name=&tag=                                `freeNameSchema`; one of them, or both
  *
  *   POST /teams/create                `foundTeamSchema`          `foundedTeamSchema`
  *   POST /teams/apply                 `teamCommandSchema`        `teamDeedSchema`
  *   POST /teams/apply/cancel          `teamCommandSchema`        `teamDeedSchema`
- *   POST /teams/apply/read            `teamCommandSchema`        `readRefusalSchema`; the player knows now that this team refused them
+ *   POST /teams/apply/read            `teamCommandSchema`        `readSchema`; the player knows now that this team refused them
+ *   POST /teams/seen                  `sawEndingSchema`          `readSchema`; the player knows now how it ended with their last team
  *   POST /teams/applications/answer   `answerApplicationSchema`  `teamDeedSchema`
  *   POST /teams/leave                 `teamCommandSchema`        `leftTeamSchema`
  *   POST /teams/keep                  `teamCommandSchema`        `teamDeedSchema`; saves a team that is disbanded
@@ -71,6 +81,9 @@ export const grantRequestsSchema = teamCommandSchema.extend({
 /** `player`: a member, the leader too; `null`: each of them gets `amount`. */
 export const giveCoinsSchema = depositCoinsSchema.extend({ player: publicKeySchema.nullable() });
 
+/** `ended`: the `at` of the ending the page showed. Another one that came since stays to be read. */
+export const sawEndingSchema = z.strictObject({ ended: z.int() });
+
 /** False: it was so already, or this press had done it before. */
 const isNew = z.boolean();
 /** What the player has now. */
@@ -81,11 +94,15 @@ export const foundedTeamSchema = z.object({ teamId: z.string(), balance, isNew }
 /** `closed`: nobody is in the team any more, and it is gone with what was in its bank. */
 export const leftTeamSchema = z.object({ closed: z.boolean() });
 /** Also where there was nothing to read. */
-export const readRefusalSchema = z.object({ read: z.literal(true) });
+export const readSchema = z.object({ read: z.literal(true) });
 /** `share`: what the member was paid from the bank. */
 export const removedMemberSchema = z.object({ share: z.int().nonnegative() });
 export const depositedCoinsSchema = z.object({ balance, isNew });
 export const requestedCoinsSchema = z.object({ requestId: z.string(), isNew });
+
+/** Why no team can be founded with a name or a tag: as it is, or because of another team. */
+const NAME_REFUSALS = ["name_too_short", "name_too_long", "name_sign", "name_two_alphabets", "name_not_allowed", "name_taken"] as const;
+const TAG_REFUSALS = ["tag_too_short", "tag_too_long", "tag_sign", "tag_two_alphabets", "tag_not_allowed", "tag_taken"] as const;
 
 /** Why nothing was done, where the word says it all. */
 export const TEAM_REFUSALS = [
@@ -93,19 +110,8 @@ export const TEAM_REFUSALS = [
   "gone",
   "not_member",
   "not_leader",
-  /** Founding: the name and the tag, as they are or because of another team. */
-  "name_too_short",
-  "name_too_long",
-  "name_sign",
-  "name_two_alphabets",
-  "name_not_allowed",
-  "name_taken",
-  "tag_too_short",
-  "tag_too_long",
-  "tag_sign",
-  "tag_two_alphabets",
-  "tag_not_allowed",
-  "tag_taken",
+  ...NAME_REFUSALS,
+  ...TAG_REFUSALS,
   /** In a team already. */
   "in_team",
   /** Left another team less than `rejoinDays` ago. */
@@ -136,12 +142,153 @@ export type TeamRefusal = (typeof TEAM_REFUSALS)[number];
 
 /** `done` is never more than `needed`. */
 const progress = z.object({ done: z.int().nonnegative(), needed: z.int().positive() });
+/** How far the account is with what it needs before it can put coins into a bank: days since it registered, and games. */
+const trust = z.object({ days: progress, games: progress });
 
 export const teamRefusedSchema = z.discriminatedUnion("error", [
-  /** How far the account is with what it needs before it can put coins into a bank: days since it registered, and games. */
-  z.object({ error: z.literal("not_ready"), notReady: z.object({ days: progress, games: progress }) }),
+  z.object({ error: z.literal("not_ready"), notReady: trust }),
   /** Nobody got anything: this member's purse has room for `room` coins at most. */
   z.object({ error: z.literal("wallet_full"), walletFull: z.object({ name: z.string(), room: z.int().nonnegative() }) }),
   z.object({ error: z.enum(TEAM_REFUSALS) })
 ]);
 export type TeamRefused = z.infer<typeof teamRefusedSchema>;
+
+/** What everybody may know of a team. `crest`: the code of its design. */
+const teamFaceSchema = z.object({ teamId: z.string(), name: z.string(), tag: z.string(), crest: z.string(), level: z.int().nonnegative() });
+/** So many are in it. */
+const memberCount = z.int().positive();
+
+/** A team as somebody sees it who is not in it. Nothing here tells of its bank or, but for its leader, of who is in it. */
+export const teamToJoinSchema = teamFaceSchema.extend({
+  members: memberCount,
+  /** False: nobody in it has been here for `awayDays`. No such team is in the list. */
+  isAwake: z.boolean(),
+  /** Who answers those who ask to be let in, and when they were last here, if that is known. `null`: the account is gone. */
+  leader: z.object({ name: z.string(), seenAt: moment.nullable() }).nullable(),
+  /** The player left another team, and can ask this one only from then on. `null`: that is no hindrance; a guest is told so too. */
+  applyFrom: moment.nullable()
+});
+export type TeamToJoin = z.infer<typeof teamToJoinSchema>;
+
+export const teamListSchema = z.object({
+  teams: z.array(teamToJoinSchema),
+  /** Whether there is a team at all: if not, nobody has founded one yet; else all of an empty list are full or asleep. */
+  isAnyTeam: z.boolean(),
+  /** When the days are over that the player waits before another team; to the one they left they can go back before. `null`: they do not wait. */
+  joinAnotherFrom: moment.nullable()
+});
+export type TeamList = z.infer<typeof teamListSchema>;
+
+/** `null`: no team. A code that was never given out, that of a closed team and one of a wrong form all get that. */
+export const teamBehindLinkSchema = z.object({ team: teamToJoinSchema.nullable() });
+export type TeamBehindLink = z.infer<typeof teamBehindLinkSchema>;
+
+/** The best teams, the first first: those with `rankedMembers` at least in which somebody was here lately. */
+export const teamTableSchema = z.object({ teams: z.array(teamFaceSchema.extend({ members: memberCount })) });
+export type TeamTable = z.infer<typeof teamTableSchema>;
+
+/** Whether a team could be founded with it now, or the word with which founding would refuse it. What was not asked is not answered. */
+export const freeNameSchema = z.object({ name: z.enum(["free", ...NAME_REFUSALS]).optional(), tag: z.enum(["free", ...TAG_REFUSALS]).optional() });
+export type FreeName = z.infer<typeof freeNameSchema>;
+
+const share = z.int().nonnegative();
+/** `team`: its name. */
+const ending = { team: z.string(), at: moment };
+
+/** How it ended with a team without the player doing it. */
+const endingSchema = z.discriminatedUnion("how", [
+  /** `share`: what they were paid from the bank. `reason`: what the leader wrote for them, if anything. */
+  z.object({ ...ending, how: z.literal("removed"), share, reason: z.string().nullable() }),
+  /** The team was disbanded, and its day came. */
+  z.object({ ...ending, how: z.literal("closed"), share }),
+  /** They had disbanded the team, and a member saved it: it goes on without them. */
+  z.object({ ...ending, how: z.literal("saved") })
+]);
+
+const withoutTeamSchema = z.object({
+  role: z.literal("none"),
+  /** On every device, until one of them says that it was read (`/teams/seen`). */
+  ended: endingSchema.nullable(),
+  /** The teams the player has asked, whose answer they wait for. Some may be full or asleep by now. */
+  applied: z.array(teamToJoinSchema),
+  /** Those that did not let them in, until that was read (`/teams/apply/read`). */
+  refusedBy: z.array(teamFaceSchema.pick({ teamId: true, name: true }))
+});
+
+const teamMateSchema = z.object({
+  player: personSchema,
+  isLeader: z.boolean(),
+  /** `seenAt`: when they were last here; `null`: that is not known. */
+  presence: z.discriminatedUnion("online", [z.object({ online: z.literal(true) }), z.object({ online: z.literal(false), seenAt: moment.nullable() })])
+});
+
+/** What all of a team see of it. */
+const ownTeamSchema = teamFaceSchema.extend({
+  bank: z.int().nonnegative(),
+  /** Who asks for coins of the bank, the first first. The player's own is the one with their key: they can take it back. */
+  requests: z.array(z.object({ requestId: z.string(), player: personSchema, amount: z.int().positive(), reason: z.string(), at: moment })),
+  /** The team is disbanded: when it closes, and who leaves alone if a member saves it. `by` is `null` if that would be nobody. */
+  closes: z.object({ at: moment, by: personSchema.nullable() }).nullable(),
+  /** A member has saved the team, and until then its bank gives nothing out. */
+  payoutsFrom: moment.nullable(),
+  /** What the player still needs before they can put coins into the bank. `null`: nothing. */
+  depositNeeds: trust.nullable()
+});
+
+/** What the player may do in the team now that not everybody may do always. A press can still be refused: others press too. */
+const mayAsMember = {
+  /** Keep a team that is disbanded. */
+  save: z.boolean()
+};
+
+export const myTeamSchema = z.discriminatedUnion("role", [
+  withoutTeamSchema,
+  ownTeamSchema.extend({
+    role: z.literal("member"),
+    /** In the order they joined, the player too. */
+    members: z.array(teamMateSchema),
+    /** `request`: ask for coins; they have no request that waits. */
+    may: z.object({ ...mayAsMember, request: z.boolean() })
+  }),
+  ownTeamSchema.extend({
+    role: z.literal("leader"),
+    members: z.array(
+      teamMateSchema.extend({
+        /** They can be made the leader. Who is away can not, nor who leads already. */
+        canLead: z.boolean(),
+        /** `share`: what they would be paid from the bank, if their purse has room for it. `null`: they can not be removed. */
+        removal: z.object({ share }).nullable()
+      })
+    ),
+    /** Who asks to be let in, the first first. */
+    applicants: z.array(personSchema),
+    /** Of the link that leads to this team. */
+    inviteCode: z.string(),
+    /** Who leads the team if the player leaves it now. `null`: nobody is left, and it closes. */
+    nextLeader: personSchema.nullable(),
+    /** `pay`: give coins, asked for or not. `takeBack`: call the disbanding off. */
+    may: z.object({ ...mayAsMember, pay: z.boolean(), disband: z.boolean(), takeBack: z.boolean() })
+  })
+]);
+export type MyTeam = z.infer<typeof myTeamSchema>;
+
+export const teamHistorySchema = z.object({
+  /** The books of the bank, the newest row first. */
+  rows: z.array(
+    z.object({
+      at: moment,
+      /** Into the bank, or less than 0: out of it. */
+      delta: z.int(),
+      /** What was in the bank after it. */
+      balance: z.int().nonnegative(),
+      /** `deposit`, `grant`, `share`, `burned` or `income`; a later release may write others. */
+      reason: z.string(),
+      /** Whose coins they were or are now, and who moved them. `null`: nobody, or the account is gone. */
+      member: personSchema.nullable(),
+      by: personSchema.nullable()
+    })
+  ),
+  /** For `before`, to read on. `null`: these were the oldest. */
+  next: moment.nullable()
+});
+export type TeamHistory = z.infer<typeof teamHistorySchema>;

@@ -4,7 +4,7 @@ import { TEAM_CONFIG, TEAM_PRICE, WALLET_LIMIT } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { integer } from "../cup/cupRows.js";
-import { AWAY_MS, nextLeader, type TeamMate } from "../teams/nextLeader.js";
+import { AWAY_MS, canLead, nextLeader, type TeamMate } from "../teams/nextLeader.js";
 import { bookRow, closeDays } from "../teams/teamBook.js";
 import type { CheckedName } from "../teams/teamName.js";
 import { DAY_MS, utcDayKey } from "../time/utcDay.js";
@@ -208,6 +208,55 @@ export interface ListedTeam {
   readonly leader: { readonly name: string; readonly lastSeenAt: number | null } | null;
 }
 
+/** Somebody in the team of who reads. */
+export type OwnMate = FriendPerson & TeamMate;
+
+/** A team as the server reads it for one of its members. What of it they are told is decided in `teams/teamView.ts`. */
+export interface OwnTeam {
+  readonly teamId: string;
+  readonly name: string;
+  readonly tag: string;
+  readonly crest: string;
+  readonly level: number;
+  readonly inviteCode: string;
+  readonly bank: number;
+  readonly leaderId: string;
+  /** When a disbanded team closes, and who has disbanded it. */
+  readonly disbandsAt: number | null;
+  readonly disbandsBy: string | null;
+  /** The bank of a saved team gives nothing out before. It may have been long ago. */
+  readonly payoutsFrom: number | null;
+  /** The first to join first. */
+  readonly members: readonly OwnMate[];
+  readonly requests: readonly { readonly requestId: string; readonly userId: string; readonly amount: number; readonly reason: string; readonly at: number }[];
+  /** Read only if it is the leader who reads; else null. */
+  readonly forLeader: {
+    /** Who has applied, the first first. */
+    readonly applicants: readonly FriendPerson[];
+    /** What each member has put in since they joined. */
+    readonly given: ReadonlyMap<string, number>;
+  } | null;
+}
+
+/** How it ended with the last team of an account that is in none. */
+export interface Departed {
+  readonly teamId: string;
+  readonly team: string;
+  readonly at: number;
+  readonly how: "left" | "removed" | "closed";
+  /** What they were given of the bank. */
+  readonly share: number;
+  readonly reason: string | null;
+  /** Whether the account knows it. */
+  readonly isSeen: boolean;
+}
+
+/** Until when an account that left a team waits for every other one. To `butFor`, the one it left, it can go back before. */
+export interface Wait {
+  readonly until: number;
+  readonly butFor: string;
+}
+
 /** What became of an account's applications. */
 export interface Applications {
   readonly waiting: readonly ListedTeam[];
@@ -394,6 +443,43 @@ export class TeamStore {
     await this.db.runScript(forgetApplication(teamId, userId, now));
   }
 
+  /** The team the account is in, if it is in one. Who leads it is looked at first: that is written only if somebody else does from now on. */
+  async ownTeam(userId: string, now: number): Promise<OwnTeam | undefined> {
+    const read = (): Promise<OwnTeam | undefined> => this.db.runScript(ownTeam(userId, this.presence, now));
+    const team = await read();
+    if (team === undefined || nextLeader(team.members, team.leaderId, this.presence.absentSince(now))?.userId === team.leaderId) return team;
+    await this.checkLeader(team.teamId, now);
+    return read();
+  }
+
+  async isMember(userId: string): Promise<boolean> {
+    return (await this.db.runScript(rowsOf(userRow, { sql: `SELECT user_id FROM team_members WHERE user_id = @1`, values: [userId] }))).length > 0;
+  }
+
+  async departureOf(userId: string): Promise<Departed | undefined> {
+    return (await this.db.runScript(rowsOf(departedRow, { sql: DEPARTED_SQL, values: [userId] })))[0];
+  }
+
+  /** The account has read how it ended at `at` (`Departed`). One that came since stays to be read. */
+  async sawEnding(userId: string, at: number): Promise<void> {
+    await this.db.runScript(sawEnding(userId, at));
+  }
+
+  /** Which of the keys of a name and a tag an open team has. */
+  async taken(nameKey: string | null, tagKey: string | null): Promise<{ readonly name: boolean; readonly tag: boolean }> {
+    const rows = await this.db.runScript(rowsOf(takenRow, { sql: TAKEN_SQL, values: [nameKey, tagKey] }));
+    return { name: rows.some(({ name }) => name), tag: rows.some(({ tag }) => tag) };
+  }
+
+  async isAnyTeam(): Promise<boolean> {
+    return (await this.teamsWhere({ sql: `SELECT id FROM teams WHERE closed_at IS NULL LIMIT 1`, values: [] })).length > 0;
+  }
+
+  /** The best teams: with `rankedMembers` at least, and somebody there. In the order of `toJoin`. */
+  ranked(limit: number, now: number): Promise<readonly ListedTeam[]> {
+    return this.db.runScript(ranked(limit, now));
+  }
+
   /** The teams one can join: with a free place, and somebody there. The highest level first, then the most members, then the oldest. */
   toJoin(limit: number, now: number): Promise<readonly ListedTeam[]> {
     return this.db.runScript(toJoin(limit, now));
@@ -437,7 +523,7 @@ interface Member {
 }
 
 /** A member as the database knows them: whether they are here now it does not. */
-type Mate = Member & Omit<TeamMate, "onlineSince">;
+type Mate = FriendPerson & Omit<TeamMate, "onlineSince">;
 
 /** A write that names an account, and says by its rows whether it wrote. */
 const userRow = z.object({ user_id: z.string() });
@@ -532,13 +618,16 @@ function* handOver({ leaderId, teamId, memberId }: HandOver, presence: Presence,
   // Their account is being deleted.
   if (leader === undefined) return "not_leader";
   if (member === undefined) return "not_member";
-  if (leaderAmong(members, memberId, presence, now)?.userId !== memberId) return "away";
+  if (!canLead(present(members, presence), memberId, presence.absentSince(now))) return "away";
   return { isNew: yield* makeLeader(teamId, leaderId, member, now, leader) };
 }
 
+/** The members, and since when each of them is here. */
+const present = (members: readonly Mate[], { onlineSince }: Presence): readonly OwnMate[] => members.map((mate) => ({ ...mate, onlineSince: onlineSince(mate.userId) }));
+
 /** Who of the members leads a team that `leaderId` has led until now. */
-const leaderAmong = (members: readonly Mate[], leaderId: string, { onlineSince, absentSince }: Presence, now: number): Member | undefined =>
-  nextLeader(members.map((mate) => ({ ...mate, onlineSince: onlineSince(mate.userId) })), leaderId, absentSince(now));
+const leaderAmong = (members: readonly Mate[], leaderId: string, presence: Presence, now: number): Member | undefined =>
+  nextLeader(present(members, presence), leaderId, presence.absentSince(now));
 
 /** Writes down who leads a team that is held, if it is not who led it before. `by`: who handed it over, if anybody did. */
 function* makeLeader(teamId: string, before: string, leader: Member | undefined, now: number, by?: Member): Script<boolean> {
@@ -554,10 +643,12 @@ interface Departure {
   readonly reason?: string | null;
   /** They leave a team in which nobody else is. */
   readonly isLast?: boolean;
+  /** They did not leave by a press of their own, and have to be told. */
+  readonly isNews?: boolean;
 }
 
 /** Takes a member who is held out of a team that is held, and writes down how that ended. */
-function* depart(teamId: string, { userId }: Member, { how, share, reason, isLast = false }: Departure, now: number): Script<void> {
+function* depart(teamId: string, { userId }: Member, { how, share, reason, isLast = false, isNews = how !== "left" }: Departure, now: number): Script<void> {
   yield { sql: `DELETE FROM team_members WHERE user_id = @1`, values: [userId] };
   yield { sql: `UPDATE team_requests SET state = 'cancelled', decided_at = @2 WHERE user_id = @1 AND state = 'open'`, values: [userId, now] };
   // There is a row already if they left a team and founded this one. Nobody can go back into a closed team, so the one they
@@ -566,8 +657,7 @@ function* depart(teamId: string, { userId }: Member, { how, share, reason, isLas
   yield {
     sql: `INSERT INTO team_departures (user_id, team_id, left_at, how, share, reason, seen) VALUES (@1, @2, @3, @4, @5, @6, @7)
           ON CONFLICT (user_id) DO UPDATE SET left_at = excluded.left_at`,
-    // Nobody has to be told of what they did themselves.
-    values: [userId, teamId, now, how, share ?? null, reason ?? null, how === "left" ? 1 : 0]
+    values: [userId, teamId, now, how, share ?? null, reason ?? null, isNews ? 0 : 1]
   };
 }
 
@@ -625,7 +715,7 @@ function* keep(userId: string, teamId: string, presence: Presence, now: number):
 
   const leaver = members.find((member) => member.userId === team.disbands_by);
   if (leaver !== undefined) {
-    yield* depart(teamId, leaver, { how: "left" }, now);
+    yield* depart(teamId, leaver, { how: "left", isNews: true }, now);
     yield* writeLine(teamId, "left", leaver, now);
   }
   const others = members.filter((member) => member !== leaver);
@@ -749,7 +839,7 @@ function* remove({ leaderId, teamId, memberId, reason }: Removal, now: number): 
   if (leader === undefined) return "not_leader";
   if (member === undefined) return "not_member";
   // What the wallet has no room for stays in the bank: the team goes on.
-  const share = Math.min(shareOf(team.bank, members.length, yield* givenBy(teamId, member)), roomIn(purse));
+  const share = Math.min(shareOf(team.bank, members.length, (yield* givenBy(teamId)).get(memberId)), roomIn(purse));
   if (share > 0) yield* payFromBank("share", { teamId, memberId, amount: share, ref: `${teamId}:removed:${randomUUID()}`, byId: leaderId }, now);
   yield* depart(teamId, member, { how: "removed", share, reason }, now);
   yield* writeLine(teamId, "removed", member, now);
@@ -757,19 +847,29 @@ function* remove({ leaderId, teamId, memberId, reason }: Removal, now: number): 
 }
 
 /** As much as each would get if the team were disbanded now, and never more than was `given`: nobody is let in for a share. */
-const shareOf = (bank: number, members: number, given: number): number => Math.min(Math.floor(bank / members), given);
+export const shareOf = (bank: number, members: number, given = 0): number => Math.min(Math.floor(bank / members), given);
 
 /** How many coins of a bank a purse can take. Prizes may have made it fuller than its limit. */
 const roomIn = (purse: number): number => Math.max(0, WALLET_LIMIT - purse);
 
-/** What a member has put into the bank and the crystal since they joined. What they gave before they once left is the team's. */
-function* givenBy(teamId: string, { userId, joinedAt }: Mate): Script<number> {
-  const [row] = yield* rowsOf(z.object({ coins: integer }), {
-    sql: `SELECT COALESCE((SELECT SUM(delta) FROM team_ledger WHERE team_id = @1 AND member_id = @2 AND created_at >= @3 AND reason = 'deposit'), 0)
-               + COALESCE((SELECT SUM(amount) FROM crystal_investments WHERE team_id = @1 AND user_id = @2 AND created_at >= @3), 0) AS coins`,
-    values: [teamId, userId, joinedAt]
+/**
+ * What each member has put into the bank and the crystal since they joined; who has given nothing is not among them. What
+ * they gave before they once left is the team's. The books are gone through once, however many members there are.
+ */
+function* givenBy(teamId: string): Script<ReadonlyMap<string, number>> {
+  const rows = yield* rowsOf(z.object({ user_id: z.string(), coins: integer }), {
+    sql: `SELECT user_id, SUM(coins) AS coins FROM (
+            SELECT m.user_id, l.delta AS coins FROM team_members m
+              JOIN team_ledger l ON l.team_id = m.team_id AND l.member_id = m.user_id AND l.created_at >= m.joined_at AND l.reason = 'deposit'
+             WHERE m.team_id = @1
+             UNION ALL
+            SELECT m.user_id, i.amount AS coins FROM team_members m
+              JOIN crystal_investments i ON i.team_id = m.team_id AND i.user_id = m.user_id AND i.created_at >= m.joined_at
+             WHERE m.team_id = @1) AS given
+           GROUP BY user_id`,
+    values: [teamId]
   });
-  return row!.coins;
+  return new Map(rows.map(({ user_id, coins }) => [user_id, coins]));
 }
 
 function* putIntoBank({ userId, teamId, pressId, amount }: Deposit, now: number): Script<Deposited | DepositRefusal> {
@@ -845,12 +945,14 @@ function* expireRequests(teamId: string, now: number): Script<void> {
   yield { sql: `UPDATE team_requests SET state = 'expired', decided_at = @3 WHERE ${overdue}`, values: [teamId, openSince(now), now] };
 }
 
-const requestRow = z.object({ id: z.string(), user_id: z.string(), amount: integer }).transform(({ id, user_id, amount }) => ({ requestId: id, userId: user_id, amount }));
+const requestRow = z
+  .object({ id: z.string(), user_id: z.string(), amount: integer, reason: z.string(), created_at: integer })
+  .transform(({ id, user_id, created_at, ...row }) => ({ requestId: id, userId: user_id, ...row, at: created_at }));
 
-/** The requests that wait for the leader of a team that is held, at most one of each member. */
+/** The requests that wait for the leader of a team, at most one of each member, the first first. */
 function openRequests(teamId: string, now: number): Script<readonly z.output<typeof requestRow>[]> {
   return rowsOf(requestRow, {
-    sql: `SELECT id, user_id, amount FROM team_requests WHERE team_id = @1 AND state = 'open' AND created_at > @2 ORDER BY created_at, id`,
+    sql: `SELECT id, user_id, amount, reason, created_at FROM team_requests WHERE team_id = @1 AND state = 'open' AND created_at > @2 ORDER BY created_at, id`,
     values: [teamId, openSince(now)]
   });
 }
@@ -1043,6 +1145,69 @@ function* applicationsOf(userId: string, now: number): Script<Applications> {
   return { waiting, refusedBy };
 }
 
+const ownRow = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    tag: z.string(),
+    crest: z.string(),
+    level: integer,
+    invite_code: z.string(),
+    bank: integer,
+    leader_id: z.string(),
+    disbands_at: integer.nullable(),
+    disbands_by: z.string().nullable(),
+    payouts_from: integer.nullable()
+  })
+  .transform(({ id, invite_code, leader_id, disbands_at, disbands_by, payouts_from, ...team }) => ({
+    teamId: id,
+    ...team,
+    inviteCode: invite_code,
+    leaderId: leader_id,
+    disbandsAt: disbands_at,
+    disbandsBy: disbands_by,
+    payoutsFrom: payouts_from
+  }));
+
+/** Nothing is held: others may change the team between two of the questions. Whoever is out of it by the second reads nothing of it. */
+function* ownTeam(userId: string, presence: Presence, now: number): Script<OwnTeam | undefined> {
+  const [team] = yield* rowsOf(ownRow, {
+    sql: `SELECT t.id, t.name, t.tag, t.crest, t.level, t.invite_code, t.bank, t.leader_id, t.disbands_at, t.disbands_by, t.payouts_from
+            FROM team_members m JOIN teams t ON t.id = m.team_id WHERE m.user_id = @1`,
+    values: [userId]
+  });
+  if (team === undefined) return undefined;
+  const { teamId, leaderId } = team;
+  const members = [...present(yield* rowsOf(mateRow, matesOf(teamId, now)), presence)].sort((one, other) => one.joinedAt - other.joinedAt || (one.userId < other.userId ? -1 : 1));
+  if (!members.some((mate) => mate.userId === userId)) return undefined;
+  const requests = yield* openRequests(teamId, now);
+  const forLeader = leaderId === userId ? { applicants: yield* applicants(teamId, now), given: yield* givenBy(teamId) } : null;
+  return { ...team, members, requests, forLeader };
+}
+
+/** A team that is closed keeps its row, and so its name. */
+const DEPARTED_SQL = `
+  SELECT d.team_id, t.name, d.left_at, d.how, COALESCE(d.share, 0) AS share, d.reason, d.seen FROM team_departures d JOIN teams t ON t.id = d.team_id WHERE d.user_id = @1`;
+const departedRow = z
+  .object({ team_id: z.string(), name: z.string(), left_at: integer, how: z.enum(["left", "removed", "closed"]), share: integer, reason: z.string().nullable(), seen: integer })
+  .transform(({ team_id, name, left_at, seen, ...row }): Departed => ({ teamId: team_id, team: name, at: left_at, ...row, isSeen: seen === 1 }));
+
+/** The same rule as in `standingTo`, for the page to say it before the press. */
+export const waitAfter = (departed: Departed | undefined, now: number): Wait | null =>
+  departed?.how === "left" && departed.at > now - REJOIN_MS ? { until: departed.at + REJOIN_MS, butFor: departed.teamId } : null;
+
+function* sawEnding(userId: string, at: number): Script<void> {
+  yield { sql: `UPDATE team_departures SET seen = 1 WHERE user_id = @1 AND left_at = @2`, values: [userId, at] };
+}
+
+const flag = integer.transform((value) => value === 1);
+const takenRow = z.object({ name: flag, tag: flag });
+/** The open teams with one of the two keys. Each of the keys has an index of its own; `null` is nobody's. */
+const TAKEN_SQL = `
+  SELECT 1 AS name, 0 AS tag FROM teams WHERE name_key = @1 AND closed_at IS NULL
+   UNION ALL
+  SELECT 0 AS name, 1 AS tag FROM teams WHERE tag_key = @2 AND closed_at IS NULL`;
+
 function* sawRefusal(userId: string, teamId: string): Script<void> {
   yield { sql: `DELETE FROM team_applications WHERE user_id = @1 AND team_id = @2 AND refused_at IS NOT NULL`, values: [userId, teamId] };
 }
@@ -1084,11 +1249,12 @@ const listedSql = (which: string, having = ""): string => `
    GROUP BY t.id ${having}
    ORDER BY t.level DESC, COUNT(*) DESC, t.created_at, t.id`;
 
-const toJoin = (limit: number, now: number): Script<readonly ListedTeam[]> =>
-  rowsOf(listedRow, {
-    sql: `${listedSql("", `HAVING COUNT(*) < @2 AND ${IS_AWAKE}`)} LIMIT @3`,
-    values: [awakeSince(now), TEAM_CONFIG.maxMembers, limit]
-  });
+/** The first of the teams that are awake and have so many members. */
+const awakeTeams = (members: `${"<" | ">="} @2`, count: number, limit: number, now: number): Script<readonly ListedTeam[]> =>
+  rowsOf(listedRow, { sql: `${listedSql("", `HAVING COUNT(*) ${members} AND ${IS_AWAKE}`)} LIMIT @3`, values: [awakeSince(now), count, limit] });
+
+const toJoin = (limit: number, now: number): Script<readonly ListedTeam[]> => awakeTeams("< @2", TEAM_CONFIG.maxMembers, limit, now);
+const ranked = (limit: number, now: number): Script<readonly ListedTeam[]> => awakeTeams(">= @2", TEAM_CONFIG.rankedMembers, limit, now);
 
 const heldRow = bookRow.extend({ leader_id: z.string(), bank: integer, disbands_at: integer.nullable(), disbands_by: z.string().nullable(), payouts_from: integer.nullable() });
 type HeldTeam = z.output<typeof heldRow>;
@@ -1115,23 +1281,27 @@ function* memberIds(teamId: string): Script<readonly string[]> {
   return (yield* rowsOf(userRow, { sql: `SELECT user_id FROM team_members WHERE team_id = @1`, values: [teamId] })).map(({ user_id }) => user_id);
 }
 
-const mateRow = z
-  .object({ id: z.string(), username: z.string(), joined_at: integer, last_seen_at: integer.nullable(), is_banned: integer })
-  .transform(({ id, username, joined_at, last_seen_at, is_banned }): Mate => ({ userId: id, name: username, joinedAt: joined_at, lastSeenAt: last_seen_at ?? 0, isBanned: is_banned === 1 }));
+const mateRow = person.and(
+  z
+    .object({ joined_at: integer, last_seen_at: integer.nullable(), is_banned: integer })
+    .transform(({ joined_at, last_seen_at, is_banned }) => ({ joinedAt: joined_at, lastSeenAt: last_seen_at ?? 0, isBanned: is_banned === 1 }))
+);
+
+/** The members of a team, in no particular order. Of `team_members` nothing is read but by a question within, so that no lock is taken there. */
+const matesOf = (teamId: string, now: number): Statement => ({
+  sql: `SELECT ${PERSON_COLUMNS}, u.last_seen_at, (SELECT joined_at FROM team_members m WHERE m.user_id = u.id) AS joined_at,
+               CASE WHEN EXISTS (SELECT 1 FROM bans WHERE user_id = u.id AND ${isActiveBan("@2")}) THEN 1 ELSE 0 END AS is_banned
+          FROM users u WHERE u.id IN (SELECT user_id FROM team_members WHERE team_id = @1)`,
+  values: [teamId, now]
+});
 
 /**
- * The members of a team that is held, in no particular order. None of their accounts is deleted before the end of the
- * transaction, and none that is being deleted is among them. Only the accounts are locked, not their rows in
- * `team_members`: a deletion that has the account would wait for those.
+ * The members of a team that is held. None of their accounts is deleted before the end of the transaction, and none that
+ * is being deleted is among them. Only the accounts are locked, not their rows in `team_members`: a deletion that has the
+ * account would wait for those.
  */
 function holdMembers(teamId: string, now: number): Script<readonly Mate[]> {
-  return rowsOf(mateRow, {
-    sql: `SELECT u.id, u.username, u.last_seen_at, (SELECT joined_at FROM team_members m WHERE m.user_id = u.id) AS joined_at,
-                 CASE WHEN EXISTS (SELECT 1 FROM bans WHERE user_id = u.id AND ${isActiveBan("@2")}) THEN 1 ELSE 0 END AS is_banned
-            FROM users u WHERE u.id IN (SELECT user_id FROM team_members WHERE team_id = @1)`,
-    values: [teamId, now],
-    lock: "FOR KEY SHARE"
-  });
+  return rowsOf(mateRow, { ...matesOf(teamId, now), lock: "FOR KEY SHARE" });
 }
 
 /** An account that is not deleted before the end of the transaction; none if it is by now. */

@@ -1,16 +1,15 @@
-import { TEAM_CONFIG } from "@domino-poker/shared";
+import { inviteCodeSchema, TEAM_CONFIG, type FreeName, type MyTeam, type TeamBehindLink, type TeamHistory, type TeamList, type TeamTable } from "@domino-poker/shared";
 
 import type { ChatModerationService } from "../admin/ChatModerationService.js";
 import type { AuthStore } from "../auth/AuthStore.js";
 import type { FinishedGamesStore } from "../storage/finishedGames.js";
-import type { FriendPerson } from "../storage/FriendStore.js";
 import type { ScriptRunner } from "../storage/script.js";
 import {
   isGranted,
   lastSight,
   TeamStore,
+  waitAfter,
   type Answer,
-  type Applications,
   type CallOffRefusal,
   type CoinRequest,
   type Decline,
@@ -31,8 +30,6 @@ import {
   type KeepRefusal,
   type Left,
   type LeaveRefusal,
-  type ListedTeam,
-  type Movement,
   type NewTeam,
   type Presence,
   type Removal,
@@ -43,7 +40,8 @@ import {
 } from "../storage/TeamStore.js";
 import { DAY_MS } from "../time/utcDay.js";
 import { absentSince, type ServerStart } from "./nextLeader.js";
-import { teamName, teamTag, type NameRefusal } from "./teamName.js";
+import { teamName, teamTag, type CheckedName, type NameRefusal } from "./teamName.js";
+import { toMember, toNobodysMember, toPage, toStranger, toTable } from "./teamView.js";
 
 /** What a player wishes for: the name and the tag as they typed them. */
 export interface TeamWish extends Pick<NewTeam, "pressId" | "crest"> {
@@ -86,7 +84,10 @@ export interface TeamServiceOptions {
   readonly clock: () => number;
 }
 
-/** What the players of teams do. Who may do it, and what becomes of the coins, is `TeamStore`'s. */
+/** Rows of the books on one page. */
+const HISTORY_PAGE = 30;
+
+/** What the players of teams do and read. Who may do it, and what becomes of the coins, is `TeamStore`'s. */
 export class TeamService {
   private readonly teams: TeamStore;
 
@@ -95,8 +96,61 @@ export class TeamService {
     return new TeamService(options, { at: options.clock(), lastSightBefore: await lastSight(options.db) });
   }
 
-  private constructor(private readonly options: TeamServiceOptions, start: ServerStart) {
-    this.teams = new TeamStore(options.db, { onlineSince: options.onlineSince, absentSince: (now) => absentSince(now, start) });
+  private constructor(private readonly options: TeamServiceOptions, private readonly startedAt: ServerStart) {
+    this.teams = new TeamStore(options.db, { onlineSince: options.onlineSince, absentSince: (now) => absentSince(now, startedAt) });
+  }
+
+  /** All the page of Teams opens with. Whoever opens it as a member has it looked at who leads, too. */
+  async mine(userId: string): Promise<MyTeam> {
+    const { clock, arePayoutsOn } = this.options;
+    const now = clock();
+    const team = await this.teams.ownTeam(userId, now);
+    if (team === undefined) return toNobodysMember(await this.teams.departureOf(userId), await this.teams.applicationsOf(userId, now));
+    const trust = await this.trustOf(userId);
+    const depositNeeds = trust === "gone" || isTrusted(trust) ? null : trust;
+    return toMember(team, userId, { now, absentSince: absentSince(now, this.startedAt), arePayoutsOn: arePayoutsOn(), depositNeeds });
+  }
+
+  /** The teams one can join. */
+  async list(userId: string): Promise<TeamList> {
+    const now = this.options.clock();
+    const teams = await this.teams.toJoin(TEAM_CONFIG.listedTeams, now);
+    const wait = waitAfter(await this.teams.departureOf(userId), now);
+    return { teams: teams.map((team) => toStranger(team, wait)), isAnyTeam: teams.length > 0 || (await this.teams.isAnyTeam()), joinAnotherFrom: wait?.until ?? null };
+  }
+
+  /** The team a leader's link leads to. `userId`: `undefined` is a guest. */
+  async behindLink(code: string, userId: string | undefined): Promise<TeamBehindLink> {
+    const now = this.options.clock();
+    const team = inviteCodeSchema.safeParse(code).success ? await this.teams.byInvite(code, now) : undefined;
+    if (team === undefined) return { team: null };
+    return { team: toStranger(team, userId === undefined ? null : waitAfter(await this.teams.departureOf(userId), now)) };
+  }
+
+  async table(): Promise<TeamTable> {
+    return toTable(await this.teams.ranked(TEAM_CONFIG.listedTeams, this.options.clock()));
+  }
+
+  /** The books of the bank of the team the account is in, the newest page first. `before`: the `next` of the page before. */
+  async history(userId: string, before?: number): Promise<TeamHistory | "not_member"> {
+    const rows = await this.teams.history(userId, HISTORY_PAGE + 1, before);
+    if (rows.length === 0 && !(await this.teams.isMember(userId))) return "not_member";
+    return toPage(rows, HISTORY_PAGE);
+  }
+
+  /** Whether a team could be founded with this name and this tag, as they are typed. What is `null` is not asked. */
+  async free(name: string | null, tag: string | null): Promise<FreeName> {
+    const blocked = this.options.words.list();
+    const [asName, asTag] = [name === null ? undefined : teamName(name, blocked), tag === null ? undefined : teamTag(tag, blocked)];
+    const taken = await this.teams.taken(keyOf(asName), keyOf(asTag));
+    return {
+      ...(asName && { name: asName.ok ? (taken.name ? "name_taken" : "free") : `name_${asName.error}` }),
+      ...(asTag && { tag: asTag.ok ? (taken.tag ? "tag_taken" : "free") : `tag_${asTag.error}` })
+    };
+  }
+
+  sawEnding(userId: string, at: number): Promise<void> {
+    return this.teams.sawEnding(userId, at);
   }
 
   async found(founderId: string, wish: TeamWish): Promise<Founded | FoundRefusal | `${"name" | "tag"}_${NameRefusal}`> {
@@ -174,7 +228,7 @@ export class TeamService {
     const { clock, onBalance } = this.options;
     const trust = await this.trustOf(deposit.userId);
     if (trust === "gone") return "gone";
-    if (!isDone(trust.days) || !isDone(trust.games)) return { notReady: trust };
+    if (!isTrusted(trust)) return { notReady: trust };
     const answer = await this.teams.deposit(deposit, clock());
     // Also after a repeated press, as with `found`.
     if (typeof answer !== "string") onBalance(deposit.userId, answer.balance);
@@ -222,31 +276,13 @@ export class TeamService {
     return this.options.words.filter(text?.trim() ?? "");
   }
 
-  /** The books of the bank of the team the account is in, the newest row first. `before`: the `at` of the last row seen. */
-  history(userId: string, limit: number, before?: number): Promise<readonly Movement[]> {
-    return this.teams.history(userId, limit, before);
-  }
-
-  toJoin(limit: number): Promise<readonly ListedTeam[]> {
-    return this.teams.toJoin(limit, this.options.clock());
-  }
-
-  byInvite(code: string): Promise<ListedTeam | undefined> {
-    return this.teams.byInvite(code, this.options.clock());
-  }
-
-  applicationsOf(userId: string): Promise<Applications> {
-    return this.teams.applicationsOf(userId, this.options.clock());
-  }
-
   sawRefusal(userId: string, teamId: string): Promise<void> {
     return this.teams.sawRefusal(userId, teamId);
-  }
-
-  applicants(teamId: string): Promise<readonly FriendPerson[]> {
-    return this.teams.applicants(teamId, this.options.clock());
   }
 }
 
 const progress = (done: number, needed: number): Progress => ({ done: Math.min(done, needed), needed });
 const isDone = ({ done, needed }: Progress): boolean => done >= needed;
+const isTrusted = ({ days, games }: Trust): boolean => isDone(days) && isDone(games);
+
+const keyOf = (checked: CheckedName | undefined): string | null => (checked?.ok === true ? checked.key : null);

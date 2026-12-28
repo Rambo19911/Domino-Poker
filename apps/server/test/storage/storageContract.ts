@@ -5482,8 +5482,8 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await lines(teamId)).toEqual(["1 created, ann, ANN", "2 disband, ann, ANN", `3 kept, ${saver}, ${saver.toUpperCase()}`, "4 left, ann, ANN", "5 leader, cat, CAT"]);
         expect((await endLines(teamId)).at(-1)).toEqual({ kind: "kept", author_id: saver, data: { name: saver.toUpperCase(), saved: true } });
         expect([await bankOf(teamId), await storage.getBalance("ann")]).toEqual([100, 0]);
-        // As whoever leaves: seven days before another team, and the way back to this one is open.
-        expect(await departureOf("ann")).toEqual({ team_id: teamId, left_at: NOW + 6, how: "left", share: null, reason: null, seen: 1 });
+        // As whoever leaves: seven days before another team, and the way back to this one is open. But she did not press Leave, so she is told.
+        expect(await departureOf("ann")).toEqual({ team_id: teamId, left_at: NOW + 6, how: "left", share: null, reason: null, seen: 0 });
         expect([await apply("ann", foxes, NOW + 7), await apply("ann", teamId, NOW + 7)]).toEqual(["waits", { isNew: true }]);
         expect([await teams.dueToClose(CLOSES + DAY), await teams.closeDisbanded(teamId, CLOSES + DAY)]).toEqual([[], []]);
       });

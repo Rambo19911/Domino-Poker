@@ -1,0 +1,192 @@
+import type { AddressInfo } from "node:net";
+
+import { foundedTeamSchema, requestedCoinsSchema, TEAM_CONFIG, TEAM_PRICE, teamRefusedSchema } from "@domino-poker/shared";
+import { afterEach, beforeEach, describe, expect } from "vitest";
+
+import { createHealthHttpServer } from "../../src/httpServer.js";
+import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
+import type { Script, ScriptRunner } from "../../src/storage/script.js";
+import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
+import { TeamStore } from "../../src/storage/TeamStore.js";
+import { createTeamHandler } from "../../src/teams/teamRoutes.js";
+import { TeamService } from "../../src/teams/TeamService.js";
+import { FakeClock } from "../cup/fakeClock.js";
+import { createTestSchema, postgresUrl } from "../cup/pgSchema.js";
+import { expectNoAccountIds, type SentText } from "../noAccountIds.js";
+
+export const ORIGIN = "http://localhost:3000";
+export const NOW = 1_800_000_000_000;
+export const DAY = 86_400_000;
+const { trustDays, trustGames } = TEAM_CONFIG;
+export const CREST = "3-7-12-4-11-2-v1";
+/** A team, a request and a player that never were. */
+export const NOWHERE = "nowhere_nowhere_nowher";
+export const NOBODY = "0123456789abcdef0123456789abcdef";
+
+export type Name = string;
+export const idOf = (name: Name): string => `account-${name}`;
+let presses = 0;
+/** What a page makes for each press. */
+export const newPress = (): string => `abcdef00-0000-4000-8000-${String((presses += 1)).padStart(12, "0")}`;
+
+const openSqlite = async () => {
+  const storage = new SqliteStorage({ filename: ":memory:" });
+  return { storage, drop: async () => storage.close() };
+};
+const openPostgres = async () => {
+  const schema = await createTestSchema("team_routes");
+  const storage = await PostgresStorage.open(schema.url);
+  const drop = async () => {
+    await storage.close();
+    await schema.drop();
+  };
+  return { storage, drop };
+};
+
+export type TeamWorld = ReturnType<typeof teamWorld>;
+
+/** Teams over HTTP with the accounts of a database, for the suites that press and read there. SQLite always runs; PostgreSQL runs when `TEST_POSTGRES_DATABASE_URL` is set. */
+export const describeTeamsOverHttp = (what: string, suite: (world: TeamWorld) => void): void =>
+  describe.each([
+    { name: "SQLite", open: openSqlite, available: true },
+    { name: "PostgreSQL", open: openPostgres, available: postgresUrl !== undefined && postgresUrl !== "" }
+  ])(`${what} on $name`, ({ open, available }) => {
+    describe.runIf(available)("with the accounts it keeps", () => suite(teamWorld(open)));
+  });
+
+function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | PostgresStorage; readonly drop: () => Promise<void> }>) {
+  let storage: SqliteStorage | PostgresStorage;
+  let drop: () => Promise<void>;
+  let clock: FakeClock;
+  let server: ReturnType<typeof createHealthHttpServer>;
+  /** Every answer of the test: none may name an account by its id. */
+  let sent: SentText[];
+  /** What the test turns by hand. */
+  const turned = {
+    /** The switches `teams` and `teamPayouts`. */
+    isOn: true,
+    arePayoutsOn: true,
+    /** Since when who is here now has been. */
+    here: new Map<string, number>(),
+    /** What the teams have asked the database since a test has emptied it, each with the lock it takes. */
+    asked: [] as string[]
+  };
+  const counted: ScriptRunner = {
+    runScript: (script, keep) => storage.runScript(countedScript(script, turned.asked), keep)
+  };
+
+  beforeEach(async () => {
+    ({ storage, drop } = await open());
+    clock = new FakeClock(NOW);
+    Object.assign(turned, { isOn: true, arePayoutsOn: true, here: new Map(), asked: [] });
+    sent = [];
+    // Somebody was here just before the server started: whoever is away then is known two minutes later.
+    await join("early");
+    await sql(`UPDATE users SET last_seen_at = ${NOW - 1}`);
+    const service = await TeamService.start({
+      db: counted, accounts: storage, words: { list: () => ["bad"], filter: (text) => text.replaceAll("bad", "****") }, onBalance: () => undefined,
+      onlineSince: (userId) => turned.here.get(userId), arePayoutsOn: () => turned.arePayoutsOn, clock: clock.now
+    });
+    const auth = {
+      resolveToken: async (token: string) => {
+        if (token === "broken") throw Object.assign(new Error(`no row for ${idOf("ann")}`), { code: "08006" });
+        const user = await storage.getUserById(idOf(token));
+        if (user !== undefined) return { id: user.id, publicKey: user.publicKey, username: user.username, avatar: user.avatar, avatarVersion: user.updatedAt };
+        // Deleted a moment after the token was read.
+        return token === "ghost" ? { id: idOf(token), publicKey: NOBODY as never, username: token, avatar: "avatar-01", avatarVersion: 1 } : undefined;
+      }
+    };
+    const handler = createTeamHandler({ auth, service, accounts: storage, isOn: () => turned.isOn, webOrigins: [ORIGIN], clock: clock.now, dev: false, trustProxy: true });
+    server = createHealthHttpServer({ apiHandlers: [handler] });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    for (const name of ["ann", "ben", "cid"]) await join(name);
+  });
+
+  afterEach(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    await drop();
+    expectNoAccountIds(sent, ["account-"]);
+  });
+
+  const sql = (text: string, ...values: readonly (string | number)[]): Promise<unknown> =>
+    storage.runScript(
+      (function* () {
+        return yield { sql: text, values };
+      })(),
+      () => true
+    );
+  const join = async (name: Name): Promise<void> => {
+    const at = clock.now();
+    await storage.createUser({ id: idOf(name), username: name, usernameNorm: name, passwordHash: "x", avatar: "avatar-01", createdAt: at, updatedAt: at });
+  };
+  const keyOf = async (name: Name): Promise<string> => (await storage.getUserById(idOf(name)))!.publicKey;
+  const pay = (name: Name, coins: number) => storage.applyLedger({ id: newPress(), userId: idOf(name), delta: coins, reason: "admin_adjust", ref: newPress(), now: NOW });
+  const purseOf = (name: Name): Promise<number> => storage.getBalance(idOf(name));
+  /** The account has its days and its games from now on. */
+  const trust = async (name: Name): Promise<void> => {
+    await sql(`UPDATE users SET created_at = ${NOW - trustDays * DAY} WHERE id = @1`, idOf(name));
+    for (let n = 0; n < trustGames; n += 1) {
+      await storage.recordGameResult({ id: `${name} ${n}`, userId: idOf(name), mode: "mp", placement: 4, roundCount: 7, bidMet: 7, bidExceeded: 0, bidMissed: 0, completedAt: NOW });
+    }
+  };
+
+  /** `who`: `null` is a guest. `from`: the address the proxy names. */
+  const send = async (who: Name | null, method: string, path: string, body?: unknown, from = "203.0.113.1"): Promise<Response> => {
+    const response = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, {
+      method,
+      headers: { origin: ORIGIN, "x-forwarded-for": from, ...(who === null ? {} : { authorization: `Bearer ${who}` }) },
+      ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) })
+    });
+    sent.push({ what: `${method} ${path} to ${who}`, text: await response.clone().text() });
+    return response;
+  };
+  /** What a press comes to: the answer, or the status with the whole refusal. */
+  const press = async (who: Name | null, path: string, body?: unknown): Promise<unknown> => {
+    const response = await send(who, "POST", `/teams/${path}`, body);
+    const answer: unknown = await response.json();
+    if (response.status === 200) return answer;
+    if (response.status === 409 || response.status === 503) expect(teamRefusedSchema.parse(answer)).toEqual(answer);
+    const { error, ...more } = answer as { error: string };
+    return Object.keys(more).length === 0 ? `${response.status} ${error}` : [`${response.status} ${error}`, more];
+  };
+
+  const wish = (name = "Night Owls", tag = "OWL") => ({ pressId: newPress(), name, tag, crest: CREST });
+  const found = async (leader: Name, name?: string, tag?: string): Promise<string> => {
+    await pay(leader, TEAM_PRICE);
+    return foundedTeamSchema.parse(await press(leader, "create", wish(name, tag))).teamId;
+  };
+  const letIn = async (leader: Name, teamId: string, player: Name): Promise<void> => {
+    expect(await press(player, "apply", { teamId })).toEqual({ isNew: true });
+    expect(await press(leader, "applications/answer", { teamId, player: await keyOf(player), accept: true })).toEqual({ isNew: true });
+  };
+  const bank = (teamId: string, coins: number) => sql(`UPDATE teams SET bank = @1 WHERE id = @2`, coins, teamId);
+  const ask = async (who: Name, teamId: string, amount: number, reason = "The cup"): Promise<string> =>
+    requestedCoinsSchema.parse(await press(who, "request", { teamId, pressId: newPress(), amount, reason })).requestId;
+
+  /** Ann leads a team with 1,000 coins in its bank, and Ben is in it. */
+  const annsTeam = async (): Promise<string> => {
+    const teamId = await found("ann");
+    await letIn("ann", teamId, "ben");
+    await bank(teamId, 1_000);
+    return teamId;
+  };
+
+  return {
+    turned, sql, join, keyOf, pay, purseOf, trust, send, press, wish, found, letIn, bank, ask, annsTeam,
+    now: (): number => clock.now(),
+    pass: (ms: number): void => clock.advance(ms),
+    deleteAccount: (name: Name) => storage.hardDeleteUser(idOf(name)),
+    /** As the loop does it on the day. */
+    closeDisbanded: (teamId: string) => new TeamStore(storage, { onlineSince: () => undefined, absentSince: () => -Infinity }).closeDisbanded(teamId, clock.now())
+  };
+}
+
+/** `script`, with the text of each question it asks written down. */
+function* countedScript<T>(script: Script<T>, asked: string[]): Script<T> {
+  let step = script.next();
+  while (!step.done) {
+    if ("sql" in step.value) asked.push(`${step.value.sql} ${step.value.lock ?? ""}`);
+    step = script.next(yield step.value);
+  }
+  return step.value;
+}

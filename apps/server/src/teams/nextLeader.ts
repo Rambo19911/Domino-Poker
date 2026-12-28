@@ -30,6 +30,9 @@ export function nextLeader<Mate extends TeamMate>(members: readonly Mate[], lead
   return allowed.find(isAwake) ?? leader ?? allowed[0] ?? ranked.find(isLeader) ?? ranked[0];
 }
 
+/** Whether a member would keep the team if it were given to them: else `nextLeader` would take it back at once. */
+export const canLead = (members: readonly TeamMate[], userId: string, absentSince: number): boolean => nextLeader(members, userId, absentSince)?.userId === userId;
+
 const isHere = ({ onlineSince }: TeamMate): boolean => onlineSince !== undefined;
 
 /** Who is here first, and of them who came last; the others by when they were seen; equal ones by who joined first. */
