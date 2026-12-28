@@ -20,6 +20,7 @@ import { useHeldStart } from "../lib/update/useHeldStart";
 import { useOwned } from "../lib/store/useOwned";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import type { AuthDialogProps } from "./auth/AuthDialog";
+import { BackgroundMotion } from "./background/BackgroundMotion";
 import { Dialog } from "./Dialog";
 import { LinkWindows } from "./friends/LinkWindows";
 import { MpDesktopLobby } from "./mp/MpDesktopLobby";
@@ -192,6 +193,7 @@ export function MultiplayerLobby({
 
   return (
     <main className="mpLobby">
+      <BackgroundMotion screen="mp-lobby" />
       <Atmosphere place="lobby" />
       <GuestAsksContext.Provider value={guest.asks}>
         <PlayerWindows labels={t} playClick={() => audio.play("uiClick")}>

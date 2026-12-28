@@ -168,7 +168,7 @@ const THEME_SCRIMS: Readonly<Record<ThemeId, { readonly lobby: number; readonly 
 
 /** The two pictures a theme is shown by. Of a season they are views of the game in its look, the cup's window and a table (tests/e2e/season-shots.spec.ts takes them): its bare scenes are dark and empty. */
 function stillPictures(theme: ThemeId): { readonly lobby: string; readonly table: string } {
-  if (theme === DEFAULT_THEME) return { lobby: "/assets/backgrounds/lobby.svg?v=2", table: "/assets/backgrounds/mp-room.svg?v=1" };
+  if (theme === DEFAULT_THEME) return { lobby: "/assets/backgrounds/lobby.svg?v=2", table: "/assets/backgrounds/mp-room.svg?v=2" };
   if (isSoldTheme(theme)) return { lobby: `/assets/backgrounds/themes/${theme}/poster/lobby.jpg?v=1`, table: `/assets/backgrounds/themes/${theme}/poster/mp-room.jpg?v=1` };
   return { lobby: `/assets/seasons/${theme}/look-cup.avif?v=1`, table: `/assets/seasons/${theme}/look-table.avif?v=1` };
 }

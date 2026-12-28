@@ -723,7 +723,7 @@ describe("a theme", () => {
     expect(card("Rain Drops").querySelector("img")?.getAttribute("src")).toBe(files("themes/rain/poster/")[0]);
     expect(shown.textContent).toContain("The background of the lobby and the table. Only you see it.");
     await click(card("Default"));
-    expect(pictures(panel())).toEqual(["/assets/backgrounds/lobby.svg?v=2", "/assets/backgrounds/mp-room.svg?v=1"]);
+    expect(pictures(panel())).toEqual(["/assets/backgrounds/lobby.svg?v=2", "/assets/backgrounds/mp-room.svg?v=2"]);
   });
 
   it("has the pictures the page itself is drawn with, and is as dark", () => {

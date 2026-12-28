@@ -12,6 +12,7 @@ import type { ClassicTexts } from "../../../lib/classic/texts";
 import { fivesTexts } from "../../../lib/fives/texts";
 import type { Locale } from "../../../lib/i18n";
 import type { LinkState } from "../../../lib/live/sharedConnection";
+import { BackgroundMotion } from "../../background/BackgroundMotion";
 import { BotMark } from "../../cup/BotMark";
 import { Decor } from "../../decor/Decor";
 import { PlayerAvatar } from "../../PlayerAvatar";
@@ -73,6 +74,7 @@ export function ClassicLobby({
 
   return (
     <main className="classicRooms mpLobby" aria-labelledby="classic-rooms-title">
+      <BackgroundMotion screen="mp-lobby" />
       <WheelDock label={t("backToLobby")} caption={t("lobby")} onClick={onBack} />
       <div className="classicRoomsPanel">
         <header className="classicRoomsHead">

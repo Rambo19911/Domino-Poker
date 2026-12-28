@@ -8,7 +8,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BackgroundMotion } from "../../components/background/BackgroundMotion";
-import { stretchesOf } from "../../lib/background/motion";
+import { MOTION, stretchesOf, type BackgroundScreen } from "../../lib/background/motion";
 import { applyTheme, type ThemeId } from "../../lib/theme";
 
 const css = readFileSync(join(import.meta.dirname, "../../styles/background-motion.css"), "utf8").replace(/\/\*.*?\*\//gsu, "");
@@ -21,6 +21,7 @@ const motions = new Map(
   ])
 );
 
+const SCREENS = Object.keys(MOTION) as BackgroundScreen[];
 const layer = () => document.querySelector<HTMLElement>(".backgroundMotion");
 const wears = (theme: ThemeId) => act(async () => applyTheme(theme));
 
@@ -32,9 +33,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("what moves on the lobby's background", () => {
+describe("what moves on a screen's background", () => {
   it("is there in the standard look, whose picture it belongs to, and in no other", async () => {
-    render(<BackgroundMotion />);
+    render(<BackgroundMotion screen="lobby" />);
     expect(layer()?.querySelectorAll("svg").length).toBeGreaterThan(40);
     for (const theme of ["rain", "winter"] as const) {
       await wears(theme);
@@ -47,19 +48,19 @@ describe("what moves on the lobby's background", () => {
   it("is in the page the server sends, and the browser takes that over as it is", async () => {
     const complaints = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const place = document.createElement("div");
-    place.innerHTML = renderToString(<BackgroundMotion />);
+    place.innerHTML = renderToString(<BackgroundMotion screen="lobby" />);
     const sent = place.innerHTML;
     expect(sent).toContain("backgroundMotion");
-    const root = await act(async () => hydrateRoot(place, <BackgroundMotion />));
+    const root = await act(async () => hydrateRoot(place, <BackgroundMotion screen="lobby" />));
     expect(place.innerHTML).toBe(sent);
     expect(complaints).not.toHaveBeenCalled();
     act(() => root.unmount());
   });
 
   it("moves by what the graphics card can do alone, from one end named to the other", () => {
-    render(<BackgroundMotion />);
+    render(SCREENS.map((screen) => <BackgroundMotion key={screen} screen={screen} />));
     expect(document.querySelectorAll("svg[style]"), "Chrome moves no <svg> without the page's own thread").toHaveLength(0);
-    const named = [...document.querySelectorAll<HTMLElement>("i")].flatMap(({ style }) => style.animationName || []);
+    const named = [...document.querySelectorAll<HTMLElement>("i")].flatMap(({ style }) => style.animationName || style.animation.split(" ")[0] || []);
     const inSheet = [...css.matchAll(/animation: (\w+) /gu)].map(([, name]) => name!);
     const used = new Set([...named, ...inSheet]);
     expect(used).toEqual(new Set(motions.keys()));
@@ -72,11 +73,11 @@ describe("what moves on the lobby's background", () => {
 
   it("stands still in the browser tests, unless one of them looks at what moves", () => {
     vi.stubEnv("NEXT_PUBLIC_STILL", "on");
-    render(<BackgroundMotion />);
+    render(<BackgroundMotion screen="sp-room" />);
     expect(layer()?.dataset.still).toBe("");
     cleanup();
     window.__atmosphere = "on";
-    render(<BackgroundMotion />);
+    render(<BackgroundMotion screen="sp-room" />);
     expect(layer()?.dataset.still).toBeUndefined();
   });
 });

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1023 635 127 133">
+  <defs>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff4ce"/><stop offset="52%" stop-color="#ffd27a"/><stop offset="100%" stop-color="#55ffd6"/></linearGradient>
+    <filter id="glow" x="-75%" y="-75%" width="250%" height="250%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="hot" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="10" result="b1"/><feGaussianBlur stdDeviation="3" result="b2"/><feMerge><feMergeNode in="b1"/><feMergeNode in="b2"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <g transform="translate(1040 690) rotate(-12) scale(.38)" opacity=".25">
+      <polygon points="0,0 130,-68 208,90 78,158" fill="#050403" fill-opacity=".88" stroke="url(#edge)" stroke-width="1.6" filter="url(#glow)"/>
+      <polygon points="78,158 208,90 228,112 98,180" fill="#1b1206" fill-opacity=".58" stroke="#ffd27a" stroke-opacity=".42"/>
+      <polygon points="0,0 78,158 98,180 20,24" fill="#0f0a04" fill-opacity=".62" stroke="#ffd27a" stroke-opacity=".35"/>
+      <line x1="62" y1="-32" x2="140" y2="124" stroke="#fff4ce" stroke-opacity=".58" stroke-width="1"/>
+      <g stroke="#ffd27a" stroke-opacity=".25" stroke-width=".7"><line x1="34" y1="38" x2="58" y2="88"/><line x1="128" y1="0" x2="170" y2="48"/></g>
+      <g filter="url(#hot)"><circle cx="34" cy="38" r="4.4" fill="#fff"/><circle cx="58" cy="88" r="4.4" fill="#fff"/><circle cx="148" cy="24" r="4.2" fill="#ffd27a"/></g>
+  </g>
+</svg>

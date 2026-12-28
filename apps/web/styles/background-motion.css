@@ -1,12 +1,12 @@
 /* What moves on the background of a screen (components/background/BackgroundMotion.tsx): over the still
-   picture (`--bg-*`) and behind all else there. The graphics card moves it, so nothing here may change
+   picture (`--bg-*`) and behind all else there, also what a player has put beside a table (-2). The graphics card moves it, so nothing here may change
    anything but `transform` and `opacity`, and each @keyframes names both its ends: with another property,
    or with an end left out, the page is painted again in every frame. And the element that moves is no <svg>
    itself but has it inside: of an <svg> Chrome works out the `transform` on the page's own thread. */
 .backgroundMotion {
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: -3;
   overflow: hidden;
   pointer-events: none;
   container-type: size;
@@ -40,6 +40,17 @@
   animation: starTwinkles 4s ease-in-out infinite;
 }
 
+/* A piece of the whole picture. */
+.backgroundPiece {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--wide) * var(--unit));
+  height: calc(var(--high) * var(--unit));
+  translate: calc(var(--x) * var(--unit)) calc(var(--y) * var(--unit));
+  transform-origin: calc(var(--around-x, 0) * var(--unit)) calc(var(--around-y, 0) * var(--unit));
+}
+
 /* A window as long as the straight piece it lies on; the dashes behind it run on. */
 .backgroundStretch {
   position: absolute;
@@ -61,10 +72,15 @@
   animation: pulseRuns 6s linear infinite;
 }
 
-.backgroundMotion svg {
+.backgroundMotion :is(img, i > svg) {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* As dark as the still picture is by the layer that lies over all of it. Each picture by itself, so it is worked out once. */
+.backgroundPlane[data-dimmed] :is(img, i > svg) {
+  filter: brightness(var(--bright));
 }
 
 .backgroundMotion[data-still] * {
@@ -75,6 +91,12 @@
   0% { opacity: 0.25; }
   50% { opacity: 1; }
   100% { opacity: 0.25; }
+}
+
+@keyframes drifts {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(calc(var(--across) * var(--unit)), calc(var(--down) * var(--unit))) rotate(var(--turns)); }
+  100% { transform: translate(0, 0) rotate(0deg); }
 }
 
 @keyframes pulseRuns {

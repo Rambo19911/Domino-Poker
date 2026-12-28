@@ -31,7 +31,7 @@ export function ResetPasswordScreen({
 
   return (
     <main className="lobbyShell">
-      <BackgroundMotion />
+      <BackgroundMotion screen="lobby" />
       <section className="authResetScreen glass" aria-labelledby="reset-title">
         <h1 id="reset-title" className="authResetTitle">{t.resetPasswordTitle}</h1>
 

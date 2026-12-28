@@ -24,6 +24,7 @@ import { tableEmblem } from "../../../lib/store/tableEmblem";
 import { tableEffects } from "../../../lib/tableEffects";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { loadLaurel } from "../../../lib/victory/effects/laurelArt";
+import { BackgroundMotion } from "../../background/BackgroundMotion";
 import { Decor } from "../../decor/Decor";
 import { Dialog } from "../../Dialog";
 import { ChatIcon } from "../../ui/ChatIcon";
@@ -74,6 +75,7 @@ export function CupTableScreen({
   if (screen.kind === "opening") {
     return (
       <main className="gameShell mpRoomBg cupTableShell">
+        <BackgroundMotion screen="mp-room" />
         <Atmosphere place="table" />
         <div className="cupTableOpening" role="status">
           <span>{t("ttOpening")}</span>
@@ -247,6 +249,7 @@ function ShownTable({
 
   return (
     <main className="gameShell mpRoomBg cupTableShell" data-role={role}>
+      <BackgroundMotion screen="mp-room" />
       <Atmosphere place="table" />
       <Decor place="table" full={false} />
       <TableReactions labels={labels} room={tableName(view)} on={played && screen.moment.kind !== "countdown"} seats={reactionSeats(table, labels)} line={api.reactions} clock={clock}>

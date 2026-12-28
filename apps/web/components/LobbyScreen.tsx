@@ -318,7 +318,7 @@ export function LobbyScreen({
     const parcels = { rewards: waiting, locale, localeCode: t.localeCode, covered: !noDialog || layerOpen };
     return (
       <main className="lobbyShell" data-cup-open={layerOpen ? "" : undefined}>
-        <BackgroundMotion />
+        <BackgroundMotion screen="lobby" />
         <Atmosphere place="lobby" />
         <Decor place="lobby" full={false} />
         <LobbyTopBar labels={t} locale={locale} isAuthed={isAuthed} parcels={<LobbyParcels place="row" {...parcels} />} friends={<FriendsButton place="bar" {...friends} />} rewardWaits={rewardTabs.some(({ waits }) => waits)} newsUnread={news.unread} storeDot={storeDot.shown} onOpen={openDialog} />

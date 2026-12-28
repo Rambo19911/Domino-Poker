@@ -29,6 +29,7 @@ import { tableEmblem, type TableEmblem } from "../../lib/store/tableEmblem";
 import { useVictory, winnerFirst } from "../../lib/victory/useVictory";
 import { classicWinner } from "../../lib/victory/winner";
 import type { AudioSettings } from "../../lib/useAudioSettings";
+import { BackgroundMotion } from "../background/BackgroundMotion";
 import { Decor } from "../decor/Decor";
 import { Dialog } from "../Dialog";
 import { ExitDialog, ExitIcon } from "../GameDialogs";
@@ -227,6 +228,7 @@ export function TableShell({
 }) {
   return (
     <main className={`gameShell ${room === "sp" ? "spRoomBg" : "mpRoomBg"} classicScreen`} data-phone={viewport.phone || undefined} aria-label={label}>
+      <BackgroundMotion screen={room === "sp" ? "sp-room" : "mp-room"} />
       <Atmosphere place="table" />
       {decor && <Decor place={decor} full={false} />}
       {viewport.phone ? (
