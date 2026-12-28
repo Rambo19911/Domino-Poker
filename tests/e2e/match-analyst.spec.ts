@@ -211,7 +211,7 @@ for (const size of SIZES) {
       await expect(review(page).locator(".reviewLost")).toContainText("93");
       await expect(rounds(page)).toHaveCount(7);
       await shoot(page, `example-${language}`, size);
-      expect(await cutOff(review(page))).toEqual([]);
+      await expect.poll(() => cutOff(review(page))).toEqual([]);
       await page.waitForTimeout(500);
       expect(workers).toEqual([]);
       await page.keyboard.press("Escape");

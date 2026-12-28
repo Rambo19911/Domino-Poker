@@ -59,6 +59,8 @@ export interface TableAnswers {
 const OPENS_EVERY_MS = 5_000;
 /** More than the tables can play while the test runs. */
 const ROUNDS = 50;
+/** From one play at a table to the next. */
+const BEAT_MS = 750;
 
 let accounts: readonly LoadAccount[] = [];
 let server = "";
@@ -150,7 +152,11 @@ answerQuestions({
     players.forEach((player) => player.pause());
     await sleep(ms);
   },
-  goOn: (): void => players.forEach((player) => player.goOn()),
+  /** Each table goes on in a moment of its own: all at once they would keep one beat from then on, and a look between two plays would meet none. */
+  goOn: async (): Promise<void> => {
+    const tables = fours(players);
+    await Promise.all(tables.map((four, n) => sleep((n * BEAT_MS) / tables.length).then(() => four.forEach((player) => player.goOn()))));
+  },
 
   answers: (): TableAnswers => {
     const waiting = players.flatMap(({ said }) => (said === undefined ? [] : performance.now() - said.at));

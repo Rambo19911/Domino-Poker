@@ -113,7 +113,8 @@ for (const size of [SIZES[1], SIZES[4]]) {
     await expect(page).toHaveURL(/#fives$/u);
     const setup = page.getByRole("dialog", { name: "All Fives" });
     await expect(setup.getByRole("button", { name: "200", exact: true })).toHaveAttribute("aria-pressed", "true");
-    // Closing it leaves the coin where it was.
+    // Closing it leaves the coin where it was. It hears the key from the moment it takes the focus.
+    await expect(setup.locator(":focus")).toHaveCount(1);
     await page.keyboard.press("Escape");
     await expect(setup).toHaveCount(0);
     await expect(page).not.toHaveURL(/#/u);
