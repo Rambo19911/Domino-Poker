@@ -14,8 +14,7 @@ export const fr = {
   previewTable: "Une place vous est réservée",
   previewFriend: "Un ami vous invite à jouer aux dominos",
   previewAbout: "{game} : gratuit, dans le navigateur, sans compte",
-  openTable: "Prendre place",
-  openGame: "Ouvrir le jeu",
+  onTheWay: "En route vers la table de votre ami",
   tableFee: {
     one: "Cette table coûte {count} pièce. Connectez-vous pour jouer.",
     other: "Cette table coûte {count} pièces. Connectez-vous pour jouer."
@@ -54,6 +53,7 @@ export const fr = {
   called: "Envoyé",
   callsYou: "{name} vous invite à une table",
   callGone: "Cette table n'est plus disponible",
+  leaveForTable: "Quitter cette partie et rejoindre la table de votre ami ?",
   more: "{name} : plus d'options",
   remove: "Retirer",
   removeAsk: "Retirer {name} de vos amis ?",
@@ -91,6 +91,7 @@ export const fr = {
   rulesFirst: "Les amis : comment ça marche",
   rulesInviteTitle: "Inviter des amis",
   rulesInvite: "Partagez votre lien ou celui de votre table avec un ami. S'il l'ouvre et crée un compte dans les {days} jours, vous êtes aussitôt amis et un cadeau de {welcome} pièces l'attend.",
+  rulesInvitePlain: "Envoyez votre lien ou celui de votre table à un ami. S'il l'ouvre et crée un compte dans les {days} jours, vous devenez aussitôt amis.",
   rulesInvitePlayed: "Quand votre ami a terminé {games} parties réparties sur {played} jours différents, dont au moins une partie en ligne ou en ligue, un cadeau de {friend} pièces l'attend et un autre de {you} pièces vous attend. Le bonus est accordé pour {paid} amis maximum en {days} jours ; au-delà, il attend son tour.",
   rulesInvitePlayedFirst: "Quand votre ami a terminé {games} parties réparties sur {played} jours différents, dont au moins une partie en ligne, un cadeau de {friend} pièces l'attend et un autre de {you} pièces vous attend. Le bonus est accordé pour {paid} amis maximum en {days} jours ; au-delà, il attend son tour.",
   rulesInviteEarned: "Les amis qui jouent vous rapportent aussi des récompenses qu'on ne peut pas acheter : un titre pour {title} amis, un cadre pour {frame} et un trophée pour {trophy}.",

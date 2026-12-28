@@ -14,8 +14,7 @@ export const pt = {
   previewTable: "Há um lugar guardado para ti",
   previewFriend: "Um amigo convida-te para jogar dominó",
   previewAbout: "{game}: grátis, no navegador, sem precisar de conta",
-  openTable: "Ocupar um lugar",
-  openGame: "Abrir o jogo",
+  onTheWay: "A caminho da mesa do teu amigo",
   tableFee: {
     one: "Esta mesa custa {count} moeda. Inicia sessão para jogar.",
     other: "Esta mesa custa {count} moedas. Inicia sessão para jogar."
@@ -54,6 +53,7 @@ export const pt = {
   called: "Convite enviado",
   callsYou: "{name} chama-te para uma mesa",
   callGone: "Esta mesa já não está disponível",
+  leaveForTable: "Sair desta partida e ir para a mesa do teu amigo?",
   more: "{name}: mais",
   remove: "Remover",
   removeAsk: "Remover {name} dos teus amigos?",
@@ -91,6 +91,7 @@ export const pt = {
   rulesFirst: "Como funcionam os amigos",
   rulesInviteTitle: "Convidar amigos",
   rulesInvite: "Envia a um amigo o teu link ou o link da tua mesa. Se o abrir e criar uma conta no prazo de {days} dias, ficam logo amigos e um presente de {welcome} moedas espera pelo teu amigo.",
+  rulesInvitePlain: "Envia a um amigo o teu link ou o link da tua mesa. Se o abrir e criar uma conta no prazo de {days} dias, ficam logo amigos.",
   rulesInvitePlayed: "Quando o teu amigo terminar {games} partidas em {played} dias diferentes, com pelo menos uma partida online ou na liga, um presente de {friend} moedas espera pelo teu amigo e outro de {you} moedas por ti. Recebes por até {paid} amigos em {days} dias; depois disso, o bónus aguarda a sua vez.",
   rulesInvitePlayedFirst: "Quando o teu amigo terminar {games} partidas em {played} dias diferentes, com pelo menos uma partida online, um presente de {friend} moedas espera pelo teu amigo e outro de {you} moedas por ti. Recebes por até {paid} amigos em {days} dias; depois disso, o bónus aguarda a sua vez.",
   rulesInviteEarned: "Os amigos que jogam também te trazem coisas que ninguém pode comprar: um título por {title} amigos, uma moldura por {frame} e um troféu por {trophy}.",

@@ -101,7 +101,7 @@ describe("the frame of a window", () => {
     const sheets = [...read("app", "globals.css").matchAll(/@import "\.\.\/styles\/([\w-]+)\.css"/gu)].map(([, name]) => name);
     expect(sheets.indexOf("window-frame")).toBeGreaterThan(sheets.indexOf("glass"));
     for (const name of ["alertDialog", "storeDialog", "playerCardDialog", "rulesDialog", "leaderboardDialog", "giftDialog"]) expect([...framed]).toContain(name);
-    expect(windows.filter(isOff).map((tag) => classesOf(tag).find((name) => name !== "glass")).sort()).toEqual(["bidDialog", "callNotice", "cupGridDetails", "cupTableChatSheet", "cupTableChatSheet", "moreMenuItems", "mplChatOverlay", "reactionMenu"]);
+    expect(windows.filter(isOff).map((tag) => classesOf(tag).find((name) => name !== "glass")).sort()).toEqual(["bidDialog", "callNotice", "cupGridDetails", "cupTableChatSheet", "cupTableChatSheet", "moreMenuItems", "mplChatOverlay", "onTheWay", "reactionMenu"]);
   });
 
   it("has both pseudo-elements to itself", () => {

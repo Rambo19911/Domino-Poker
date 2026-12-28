@@ -13,7 +13,7 @@ import {
 } from "@domino-poker/shared";
 
 import type { AppStrings } from "../../lib/i18n";
-import { getMpRulesDoc } from "../../lib/mpRulesContent";
+import { getMpRulesDoc, type MpRuleSection } from "../../lib/mpRulesContent";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { CoinGif } from "../CoinGif";
 import { Dialog } from "../Dialog";
@@ -350,6 +350,10 @@ function JoinCodeDialog({
   );
 }
 
+/** Where the rules of the match itself stand among the sections, the same ones in every language: bids, tiles, points. */
+const HOW_TO_PLAY = [8, 11] as const;
+
+/** They open by themselves for whoever comes to a friend's table and has never played: so how to play is first, and rooms, coins and clocks come after it. */
 function MultiplayerRulesDialog({
   audio,
   labels: t,
@@ -364,7 +368,7 @@ function MultiplayerRulesDialog({
     onClose();
   };
 
-  const doc = getMpRulesDoc(t.localeCode);
+  const { intro, sections } = getMpRulesDoc(t.localeCode);
 
   return (
     <Dialog
@@ -387,32 +391,37 @@ function MultiplayerRulesDialog({
       </div>
 
       <div className="rulesContent">
-        {doc.intro.length > 0 ? (
+        {sections.slice(...HOW_TO_PLAY).map(ruleSection)}
+        {intro.length > 0 ? (
           <section className="rulesSection">
-            {doc.intro.map((paragraph) => (
+            {intro.map((paragraph) => (
               <p key={paragraph}>{paragraph}</p>
             ))}
           </section>
         ) : null}
-        {doc.sections.map((section) => (
-          <section className="rulesSection" key={section.title}>
-            <h3>{section.title}</h3>
-            {section.blocks.map((block) =>
-              typeof block === "string" ? (
-                <p key={block}>{block}</p>
-              ) : (
-                <ul key={block.list.join("|")}>
-                  {block.list.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              )
-            )}
-          </section>
-        ))}
+        {sections.filter((_, at) => at < HOW_TO_PLAY[0] || at >= HOW_TO_PLAY[1]).map(ruleSection)}
         <LightningRule labels={t} />
       </div>
     </Dialog>
+  );
+}
+
+function ruleSection({ title, blocks }: MpRuleSection) {
+  return (
+    <section className="rulesSection" key={title}>
+      <h3>{title}</h3>
+      {blocks.map((block) =>
+        typeof block === "string" ? (
+          <p key={block}>{block}</p>
+        ) : (
+          <ul key={block.list.join("|")}>
+            {block.list.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        )
+      )}
+    </section>
   );
 }
 

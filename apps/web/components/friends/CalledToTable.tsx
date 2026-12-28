@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 
 import { callPlace, useIsInMatch, type WhereCalled } from "../../lib/friends/callPlace";
+import { useFriendWords } from "../../lib/friends/useFriendWords";
 import type { AppStrings, Locale } from "../../lib/i18n";
 import { useLiveConnection } from "../../lib/live/LiveConnection";
 import { useIsPhonePortrait } from "../../lib/mobileStage";
@@ -32,6 +33,7 @@ export function CalledToTable({ audio, labels, locale, screen, canAsk, isGameLos
   const [wanted, setWanted] = useState<Table | null>(null);
   const isInMatch = useIsInMatch(useLiveConnection());
   const isPhone = useIsPhonePortrait();
+  const question = useFriendWords(wanted !== null, locale)?.("leaveForTable");
   const go = (table: Table): void => {
     setWanted(null);
     onGo(table);
@@ -40,8 +42,8 @@ export function CalledToTable({ audio, labels, locale, screen, canAsk, isGameLos
     <>
       <CallNotice locale={locale} playClick={() => audio.play("uiClick")} place={callPlace({ screen, canAsk, isInMatch, isPhone })} onTake={isGameLost ? setWanted : go} />
       {children}
-      <Presence open={wanted !== null}>
-        {wanted && <ExitDialog audio={audio} labels={labels} warning={warning} onCancel={() => setWanted(null)} onExit={() => go(wanted)} />}
+      <Presence open={wanted !== null && question !== undefined}>
+        {wanted && question && <ExitDialog audio={audio} labels={labels} question={question} warning={warning} onCancel={() => setWanted(null)} onExit={() => go(wanted)} />}
       </Presence>
     </>
   );

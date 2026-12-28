@@ -287,13 +287,13 @@
 
   /* No room for a picture beside a button with its word: the seat's name stands over the button, and the card is as high as
      the others. Both stand at its foot, for a long name reaches as far as the seat's number in the corner above. */
-  .mpSeatCard:has(> .shareButton) {
+  .mpSeatCard:has(> .shareButton, .mpSeatChooseButton) {
     grid-template-columns: minmax(0, 1fr);
     align-content: end;
     gap: 7px;
   }
 
-  .mpSeatCard:has(> .shareButton) > :not(.mpSeatIndex, .mpSeatInfo, .shareButton) {
+  .mpSeatCard:has(> .shareButton, .mpSeatChooseButton) > :not(.mpSeatIndex, .mpSeatInfo, .shareButton) {
     display: none;
   }
 
@@ -309,12 +309,18 @@
     font-size: 16px;
   }
 
-  .mpSeatCard.isEmpty:has(> .shareButton) > .mpSeatInfo > span {
+  .mpSeatCard.isEmpty:has(> .shareButton, .mpSeatChooseButton) > .mpSeatInfo > span {
     display: none;
   }
 
   .mpSeatCard > .shareButton {
     margin-right: 0;
+  }
+
+  .mpSeatChooseButton {
+    justify-self: stretch;
+    min-height: 44px;
+    margin-top: 2px;
   }
 
   /* As large for a finger as the others, and drawn as large as Copy beside it. */

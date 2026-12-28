@@ -16,7 +16,7 @@ const wordsOf = (message: Message): string => formsOf(message).join(" ").replace
 
 /** What stands on a button, a tab or an item of a menu. */
 const BUTTONS = [
-  "invite", "share", "openTable", "openGame", "openRooms", "playBots", "titleFirst", "tabFriends", "ask", "accept", "decline",
+  "invite", "share", "openRooms", "playBots", "titleFirst", "tabFriends", "ask", "accept", "decline",
   "callFriend", "called", "remove", "block", "unblock", "add", "asked", "areFriends", "shareOwn"
 ] as const satisfies readonly Key[];
 /** So many signs still stand in one row of a window 360 pixels wide. */

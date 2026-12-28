@@ -5,14 +5,16 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { PUBLIC_PAGES } from "../../apps/web/lib/publicPages";
 import { PUBLIC_ROUTES } from "../../apps/web/lib/site";
+import { THEME_IDS } from "../../apps/web/lib/theme";
 import { weeklyTasks, type TaskChanges } from "../../apps/web/test/boss/weeklyTasks";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { CUP_RUN, mockCup, STATES } from "./cup-mocks";
-import { isOver, LAPTOP, linesIn, OWNERS, PHONE, playServer, SMALL } from "./decor-parts";
+import { isOver, LAPTOP, linesIn, OWNERS, PHONE, playServer, SMALL, wear as putOn } from "./decor-parts";
 import { friendsOf, overlapsOf } from "./lobby-parts";
 import { pressUntil } from "./press-until";
+import { readings } from "./readable";
 import { mockSocial } from "./social-mocks";
-import { mockUpdate, openAt } from "./update-mocks";
+import { MP_ROOM, mockUpdate, openAt } from "./update-mocks";
 
 type ViewportCase = {
   readonly name: string;
@@ -330,6 +332,40 @@ test.describe("no part of the lobby lies over another", () => {
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${where} scrolls sideways`).toBe(0);
       }
     });
+  }
+});
+
+// The longest words of all languages are the Belarusian ones.
+for (const language of ["be", "en"] as const)
+  test(`a seat to choose has its name whole and its button on one line on a phone (${language})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript((locale) => localStorage.setItem("domino-poker-locale", locale), language);
+    const world = await mockUpdate(page);
+    await openAt(page, "mp-room");
+    const seat = page.locator(".mpSeatCard.isEmpty");
+    const seats = ["human", "empty", "bot", "empty"].map((kind, index) => ({ index, kind, displayId: kind === "empty" ? undefined : `Player_${index}`, isHost: index === 0, isAI: kind === "bot" }));
+    await expect(async () => {
+      world.tell({ type: "ROOM_VIEW", room: { id: MP_ROOM, code: "K7QM2XWD", visibility: "public", isPrivate: false, status: "WAITING", seatsFilled: 2, seatsTotal: 4, hostDisplayId: "Player_0", createdAt: Date.now(), expiresAt: Date.now() + 3_600_000, numberOfRounds: 7, entryFee: 0, pot: 0, seats } });
+      await expect(seat).toHaveCount(2, { timeout: 1_000 });
+    }).toPass({ timeout: 30_000 });
+    const name = seat.first().locator("strong");
+    await expect(name).toBeVisible();
+    expect(await name.evaluate((words) => words.scrollWidth - words.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await linesIn(page, ".mpSeatCard.isEmpty button")).toHaveLength(2);
+    const button = (await seat.first().getByRole("button").boundingBox())!;
+    expect(button.height).toBeGreaterThanOrEqual(44);
+  });
+
+// The scene is right behind them, and is not dark in every look.
+test("the names under a phone's small plates are read in every look", async ({ page }) => {
+  await playServer(page, { size: PHONE, language: "en" }, () => []);
+  await page.goto("/");
+  await expect(page.locator(".lobbyPlate:enabled")).toHaveCount(3);
+  for (const look of THEME_IDS) {
+    await putOn(page, look);
+    const names = await readings(page, page.locator(".lobbyPlate > span:last-child"));
+    expect(names, look).toHaveLength(3);
+    expect.soft(names.filter(({ contrast }) => contrast < 3).map(({ words, contrast }) => `${words}: ${contrast.toFixed(2)}`), look).toEqual([]);
   }
 });
 

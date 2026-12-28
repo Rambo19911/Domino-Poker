@@ -6,6 +6,7 @@ import { memo, type CSSProperties } from "react";
 import { sizedAvatar } from "../../lib/auth/avatarUrl";
 import { hostThing, stillToCome, type HostThing } from "../../lib/friends/invited";
 import type { FriendTexts } from "../../lib/friends/texts";
+import { useAreCoinsPromised } from "../../lib/friends/useAreCoinsPromised";
 import type { Locale } from "../../lib/i18n";
 import { useIsPhonePortrait } from "../../lib/mobileStage";
 import { pyramidTexts } from "../../lib/pyramid/texts";
@@ -30,16 +31,17 @@ export interface InvitedProps {
 /** Under the own link: what the player has to do themselves if they came by one, how far each friend is who came by theirs, and what comes next. */
 export const Invited = memo(function Invited({ now, hasFailed, locale, words, ownAvatar }: InvitedProps) {
   const isPhone = useIsPhonePortrait();
+  const hasCoins = useAreCoinsPromised();
   if (now === null) return hasFailed ? null : <div className="hostNext" />;
   // A phone has room for those only from whom something is still to come.
   const rows = stillToCome(now.invited).filter(({ state }) => !isPhone || state !== "paid");
   return (
     <>
-      {now.own === null ? null : <OwnMarks marks={now.own} locale={locale} words={words} />}
+      {now.own === null || !hasCoins ? null : <OwnMarks marks={now.own} locale={locale} words={words} />}
       {rows.length === 0 ? null : (
         <ul className="invitedRows" aria-label={words("rulesInviteTitle")}>
           {rows.map((friend) => (
-            <PersonRow key={friend.player.u} person={friend.player} faceSize={32} under={<FriendMarks friend={friend} locale={locale} words={words} />} />
+            <PersonRow key={friend.player.u} person={friend.player} faceSize={32} under={<FriendMarks friend={friend} waits={hasCoins && friend.state === "waits"} locale={locale} words={words} />} />
           ))}
         </ul>
       )}
@@ -66,8 +68,8 @@ function OwnMarks({ marks, locale, words }: Said & { readonly marks: InviteMarks
   );
 }
 
-function FriendMarks({ friend, locale, words }: Said & { readonly friend: InvitedFriend }) {
-  const waits = friend.state === "waits";
+/** `waits`: for a free place among those the player is paid for. */
+function FriendMarks({ friend, waits, locale, words }: Said & { readonly friend: InvitedFriend; readonly waits: boolean }) {
   return (
     <small className="inviteMarks" data-waits={waits || undefined}>
       <Marks marks={friend} locale={locale} words={words} isShort={waits} />

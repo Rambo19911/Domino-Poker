@@ -14,8 +14,7 @@ export const no = {
   previewTable: "Det er holdt av en plass til deg",
   previewFriend: "En venn inviterer deg til å spille domino",
   previewAbout: "{game}: gratis, i nettleseren, uten konto",
-  openTable: "Ta plass",
-  openGame: "Åpne spillet",
+  onTheWay: "På vei til bordet til vennen din",
   tableFee: {
     one: "Dette bordet koster {count} mynt. Logg inn for å spille.",
     other: "Dette bordet koster {count} mynter. Logg inn for å spille."
@@ -54,6 +53,7 @@ export const no = {
   called: "Invitert",
   callsYou: "{name} inviterer deg til et bord",
   callGone: "Dette bordet er ikke åpent lenger",
+  leaveForTable: "Forlate dette spillet og gå til bordet til vennen din?",
   more: "{name}: mer",
   remove: "Fjern",
   removeAsk: "Fjerne {name} fra vennene dine?",
@@ -91,6 +91,7 @@ export const no = {
   rulesFirst: "Slik fungerer venner",
   rulesInviteTitle: "Å invitere venner",
   rulesInvite: "Gi en venn lenken din eller lenken til bordet ditt. Hvis vennen din åpner den og oppretter en konto innen {days} dager, blir dere venner med en gang, og en gave på {welcome} mynter venter på vennen din.",
+  rulesInvitePlain: "Gi en venn lenken din eller lenken til bordet ditt. Hvis vennen din åpner den og oppretter en konto innen {days} dager, blir dere venner med en gang.",
   rulesInvitePlayed: "Når vennen din har fullført {games} partier fordelt på {played} ulike dager, med minst ett parti på nett eller i ligaen, venter det en gave på {friend} mynter til vennen din og én på {you} mynter til deg. Du får bonus for opptil {paid} venner på {days} dager; etter det venter bonusen på tur.",
   rulesInvitePlayedFirst: "Når vennen din har fullført {games} partier fordelt på {played} ulike dager, med minst ett parti på nett, venter det en gave på {friend} mynter til vennen din og én på {you} mynter til deg. Du får bonus for opptil {paid} venner på {days} dager; etter det venter bonusen på tur.",
   rulesInviteEarned: "Venner som spiller, gir deg også ting ingen kan kjøpe: en tittel for {title} venner, en ramme for {frame} og et trofé for {trophy}.",

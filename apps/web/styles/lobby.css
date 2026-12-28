@@ -220,6 +220,15 @@
   cursor: pointer;
 }
 
+/* The name under it lies on the scene, which is light in the look Pop Out: its orange would be lost there. */
+[data-theme="pop-out"] .lobbyPlate > span:last-child {
+  color: var(--text-primary);
+  text-shadow:
+    0 0 2px rgb(var(--shadow-rgb) / 0.9),
+    0 0 3px rgb(var(--shadow-rgb) / 0.9),
+    0 0 6px rgb(var(--shadow-rgb) / 0.9);
+}
+
 .lobbyPlate > span:first-child {
   width: 64px;
   height: 64px;

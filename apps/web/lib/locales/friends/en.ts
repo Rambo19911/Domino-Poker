@@ -13,8 +13,7 @@ export const en = {
   previewTable: "A seat is kept for you",
   previewFriend: "A friend invites you to play dominoes",
   previewAbout: "{game}: free, in the browser, no account needed",
-  openTable: "Take a seat",
-  openGame: "Open the game",
+  onTheWay: "Going to your friend's table",
   tableFee: {
     one: "This table costs {count} coin. Log in to play.",
     other: "This table costs {count} coins. Log in to play."
@@ -53,6 +52,7 @@ export const en = {
   called: "Called",
   callsYou: "{name} calls you to a table",
   callGone: "This table is no longer waiting",
+  leaveForTable: "Leave this game and go to your friend's table?",
   more: "{name}: more",
   remove: "Remove",
   removeAsk: "Remove {name} from your friends?",
@@ -90,6 +90,7 @@ export const en = {
   rulesFirst: "How friends work",
   rulesInviteTitle: "Inviting friends",
   rulesInvite: "Give a friend your link or the link to your table. If your friend opens it and creates an account within {days} days, you are friends at once and a gift of {welcome} coins waits for your friend.",
+  rulesInvitePlain: "Give a friend your link or the link to your table. If your friend opens it and creates an account within {days} days, you are friends at once.",
   rulesInvitePlayed: "When your friend has finished {games} games on {played} different days, with at least one game online or in the league, a gift of {friend} coins waits for your friend and one of {you} coins for you. You are paid for up to {paid} friends in {days} days; after that the bonus waits its turn.",
   rulesInvitePlayedFirst: "When your friend has finished {games} games on {played} different days, with at least one game online, a gift of {friend} coins waits for your friend and one of {you} coins for you. You are paid for up to {paid} friends in {days} days; after that the bonus waits its turn.",
   rulesInviteEarned: "Friends who play also bring you things nobody can buy: a title for {title} friends, a frame for {frame} and a trophy for {trophy}.",

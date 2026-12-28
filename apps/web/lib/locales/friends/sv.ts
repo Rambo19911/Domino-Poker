@@ -14,8 +14,7 @@ export const sv = {
   previewTable: "En plats väntar på dig",
   previewFriend: "En vän bjuder in dig att spela domino",
   previewAbout: "{game}: gratis, i webbläsaren, inget konto krävs",
-  openTable: "Ta en plats",
-  openGame: "Öppna spelet",
+  onTheWay: "På väg till din väns bord",
   tableFee: {
     one: "Det här bordet kostar {count} mynt. Logga in för att spela.",
     other: "Det här bordet kostar {count} mynt. Logga in för att spela."
@@ -54,6 +53,7 @@ export const sv = {
   called: "Inbjuden",
   callsYou: "{name} bjuder in dig till ett bord",
   callGone: "Det här bordet är inte längre öppet",
+  leaveForTable: "Lämna det här partiet och gå till din väns bord?",
   more: "{name}: mer",
   remove: "Ta bort",
   removeAsk: "Ta bort {name} från dina vänner?",
@@ -91,6 +91,7 @@ export const sv = {
   rulesFirst: "Så fungerar vänner",
   rulesInviteTitle: "Bjuda in vänner",
   rulesInvite: "Ge en vän din länk eller länken till ditt bord. Om din vän öppnar den och skapar ett konto inom {days} dagar blir ni vänner direkt och en gåva med {welcome} mynt väntar på din vän.",
+  rulesInvitePlain: "Dela din länk eller länken till ditt bord med en vän. Om din vän öppnar den och skapar ett konto inom {days} dagar blir ni vänner direkt.",
   rulesInvitePlayed: "När din vän har slutfört {games} partier under {played} olika dagar, varav minst ett parti online eller i ligan, väntar en gåva med {friend} mynt på din vän och en med {you} mynt på dig. Du belönas för upp till {paid} vänner på {days} dagar; därefter väntar bonusen på sin tur.",
   rulesInvitePlayedFirst: "När din vän har slutfört {games} partier under {played} olika dagar, varav minst ett parti online, väntar en gåva med {friend} mynt på din vän och en med {you} mynt på dig. Du belönas för upp till {paid} vänner på {days} dagar; därefter väntar bonusen på sin tur.",
   rulesInviteEarned: "Vänner som spelar ger dig också saker som ingen kan köpa: en titel för {title} vänner, en ram för {frame} och en trofé för {trophy}.",

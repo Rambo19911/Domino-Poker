@@ -1,6 +1,7 @@
 import { TROPHY_IDS } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { serverPort } from "./ports";
+import { readings } from "./readable";
 
 // The player's own card, opened from the profile: its measures, that everything on it is
 // seen and nothing is cut off from a big screen to the narrowest phone, in two languages,
@@ -321,6 +322,30 @@ for (const size of [SIZES[1], SIZES[2]])
     await store.getByRole("tab", { name: "Banners", exact: true }).click();
     await store.locator(".shopCard").first().click();
     await read("the store's stage for a banner", store.locator(".shopPreview .titleLook"));
+  });
+
+for (const size of [SIZES[1], SIZES[2]])
+  test(`a dark name on a gold plate is read in every window, in winter and with Glass on (${size.width}x${size.height})`, async ({ page }) => {
+    const read = async (where: string, name: Locator) => {
+      const [words, ...more] = await readings(page, name);
+      expect(more).toEqual([]);
+      expect.soft(words?.contrast, where).toBeGreaterThan(4.5);
+    };
+    await page.addInitScript(() => localStorage.setItem("domino-poker-glass", "on"));
+    const card = await openCard(page, size, { ...FULL, loadout: { plate: WORN.plate } });
+    await expect(page.locator("html")).toHaveAttribute("data-glass", "on");
+    await page.evaluate(() => (document.documentElement.dataset.theme = "winter"));
+    await read("the card", card.locator(".cardName"));
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await page.locator(".lobbyStoreButton").click();
+    const store = page.locator(".storeDialog");
+    await store.getByRole("tab", { name: "Identity" }).click();
+    await store.getByRole("tab", { name: "Nameplates", exact: true }).click();
+    await store.locator('.shopCard:has([data-plate="gold"])').click();
+    await read("the store's stage", store.locator(".shopPreview .plate :text-is('Marta')"));
   });
 
 // Common names, not the longest: these are whole beside any tree.

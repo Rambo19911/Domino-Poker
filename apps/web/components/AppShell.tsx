@@ -40,6 +40,7 @@ import { dayGame, type PyramidGame } from "../lib/pyramid/useDayGame";
 import { usePyramidDay, type PyramidDayState } from "../lib/pyramid/usePyramidDay";
 import { tutorialPlayerOf } from "../lib/classic/tutorial/experience";
 import { useInviteLink, useWayToTable, type InviteLink, type Table } from "../lib/shell/useInviteLink";
+import type { WordsOnTheWay } from "../lib/shell/onTheWay";
 import { useLocale, type ShellLocale } from "../lib/shell/useLocale";
 import { useResetLink } from "../lib/shell/useResetLink";
 import { useSpReward, type SpReward } from "../lib/shell/useSpReward";
@@ -59,6 +60,7 @@ import { UpdateContext, WhatsNewContext, type OfferWhatsNew } from "../lib/updat
 import { useProtocolMismatch, useUpdate } from "../lib/update/useUpdate";
 import { useAudioSettings, type AudioSettings } from "../lib/useAudioSettings";
 import { OtherTableWindow } from "./share/InviteWindows";
+import { OnTheWay } from "./share/OnTheWay";
 import { UpdateBar } from "./UpdateBar";
 
 // SP spēles UI (DominoPokerGame + tā atkarības) code-split ar next/dynamic, lai tas nav
@@ -104,7 +106,7 @@ const screenStorageKey = "domino-poker-screen";
  * atjaunošana, `#reset` tokens). Lobby UI dzīvo `LobbyScreen`; šeit paliek tikai
  * čaulas līmeņa state un efekti.
  */
-export function AppShell() {
+export function AppShell({ onTheWay }: { readonly onTheWay?: WordsOnTheWay }) {
   const auth = useAuthUser();
   // The one connection of the games lives above every screen, so the multiplayer
   // lobby and the Weekly Cup share one socket. The social line beside it is another.
@@ -113,14 +115,14 @@ export function AppShell() {
     <LiveConnectionProvider connection={connection} token={auth.token}>
       <SocialLineProvider token={auth.token}>
         <SwitchesProvider>
-          <AppScreens auth={auth} />
+          <AppScreens auth={auth} onTheWay={onTheWay} />
         </SwitchesProvider>
       </SocialLineProvider>
     </LiveConnectionProvider>
   );
 }
 
-function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
+function AppScreens({ auth, onTheWay }: { readonly auth: UseAuthUser; readonly onTheWay: WordsOnTheWay | undefined }) {
   const [screen, setScreen] = useState<AppScreen>("lobby");
   const [selectedRoundCount, setSelectedRoundCount] = useState(defaultRoundCount);
   const bots = useBotDifficulty();
@@ -338,7 +340,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
       leaveMultiplayer();
       startPlain();
     },
-    onGameEnded: () => setHasGameEnded(true),
+    onResult: setHasGameEnded,
     onExitGame: exitGame
   });
   const stayAtOther = (): void => {
@@ -348,6 +350,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   return (
     <UpdateContext.Provider value={updateView}>
       <UpdateBar stage={update.stage} locale={shellLocale.locale} onWhatsNew={openWhatsNew} />
+      {onTheWay === undefined ? null : <OnTheWay words={onTheWay} locale={shellLocale.locale} place={atLobby ? "lobby" : "rooms"} />}
       <WhatsNewContext.Provider value={offerWhatsNew}>
         <LoadoutContext.Provider value={store.worn?.public ?? NOTHING_WORN}>
           <OwnedContext.Provider value={owned}>
@@ -427,8 +430,8 @@ interface ScreenProps {
   readonly onExitMultiplayer: () => void;
   /** From the multiplayer lobby to a game against bots. */
   readonly onPlayBots: () => void;
-  /** The game on the screen has its result. */
-  readonly onGameEnded: () => void;
+  /** The game on the screen has its result, or a new one has begun there. */
+  readonly onResult: (hasResult: boolean) => void;
   readonly onExitGame: () => void;
 }
 
@@ -511,6 +514,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
         dealt={screen.dealt}
         getToken={app.auth.getToken}
         ownsLightning={app.store.owned?.includes(LIGHTNING) ?? false}
+        onResult={app.onResult}
         onExit={app.classic.exit}
       />
     );
@@ -619,7 +623,7 @@ function singlePlayerGame(app: ScreenProps): ReactNode {
       ownsLightning={app.store.owned?.includes(LIGHTNING) ?? false}
       {...played}
       onGameEnd={(result) => {
-        app.onGameEnded();
+        app.onResult(true);
         onGameEnd(result);
       }}
       onExitToLobby={app.onExitGame}
@@ -640,7 +644,7 @@ function playedFor({ sp, bossTickets, shellLocale: { labels, locale } }: ScreenP
 }
 
 /** The pyramid keeps its game, and one with a result is played. */
-const isLostByLeaving = (screen: ScreenKind, hasEnded: boolean): boolean => (screen === "game" && !hasEnded) || screen === "classic";
+const isLostByLeaving = (screen: ScreenKind, hasEnded: boolean): boolean => !hasEnded && (screen === "game" || screen === "classic");
 
 /** What is lost beside the game by who leaves it, if it is played on a ticket. */
 const ticketWarning = (ticket: StartedTicket | undefined, locale: Locale): string | undefined => ticket && shopTexts(locale)(ticket.lastStart ? "ticketLeaveLast" : "ticketLeaveFirst");

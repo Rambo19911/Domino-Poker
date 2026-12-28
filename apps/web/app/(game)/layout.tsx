@@ -6,6 +6,7 @@ import { PwaRegister } from "../../components/PwaRegister";
 import { VisitCounter } from "../../components/VisitCounter";
 import { GAME_DESCRIPTION, GAME_TITLE } from "../../lib/gameMetadata";
 import { defaultLocale } from "../../lib/i18n";
+import { ON_THE_WAY_SCRIPT } from "../../lib/shell/onTheWay";
 import { SITE_NAME, SITE_URL } from "../../lib/site";
 
 export const metadata: Metadata = {
@@ -68,6 +69,7 @@ export default function RootLayout({
             sakni, tāpēc dzīvo atsevišķā komponentā, nevis kopēts divreiz. */}
         <BootstrapScripts />
         <EarlyScript id="pwa-install-capture" code={INSTALL_CAPTURE} />
+        <EarlyScript id="on-the-way" code={ON_THE_WAY_SCRIPT} />
         {children}
         <ClientErrorReporter />
         <PwaRegister />

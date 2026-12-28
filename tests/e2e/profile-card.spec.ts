@@ -155,15 +155,16 @@ test.describe("at a table", () => {
       // The background moves by itself, and shows through.
       await page.addStyleTag({ content: "body * { visibility: hidden !important } :is(.playerProfileWrap, .mpmProfileWrap), :is(.playerProfileWrap, .mpmProfileWrap) * { visibility: visible !important }" });
       const pictures = async () => Promise.all([0, 1, 2, 3].map(async (at) => ((await avatars.nth(at).locator(".active").count()) > 0 ? "" : (await avatars.nth(at).screenshot({ animations: "disabled" })).toString("base64"))));
-      let withButtons = await pictures();
-      // Until all of it is drawn; nothing in the pictures moves after that.
+      const withoutButtons = await page.addStyleTag({ content: ".openPlayer { display: none !important }" });
+      const hide = (isWithout: boolean) => withoutButtons.evaluate((style, on) => void ((style as HTMLStyleElement).disabled = !on), isWithout);
+      // Both are taken anew until they are the same, for a picture may still be on its way, and once in dozens of times the
+      // browser draws the same one lighter or darker by 2 of 255. What a button changes, it changes in each pair.
       await expect(async () => {
-        const before = withButtons;
-        withButtons = await pictures();
-        expect(withButtons.map((picture, at) => picture === before[at])).toEqual([true, true, true, true]);
+        await hide(false);
+        const withButtons = await pictures();
+        await hide(true);
+        expect((await pictures()).map((picture, at) => picture === withButtons[at])).toEqual([true, true, true, true]);
       }).toPass({ timeout: 10_000 });
-      await page.addStyleTag({ content: ".openPlayer { display: none !important }" });
-      expect(await pictures()).toEqual(withButtons);
       expect(table.moves).toEqual([]);
     });
 

@@ -71,19 +71,26 @@
   color: var(--text-secondary);
 }
 
-/* A ring that turns while the update runs, and is a tick once it is done. */
+/* A ring that turns while the update runs, and is a tick once it is done; and while the page is on its way to a friend's
+   table. */
 .updateBarMark {
   display: inline-block;
-  width: 13px;
-  height: 13px;
   margin-right: 9px;
   vertical-align: -2px;
+}
+
+.updateBarMark,
+.onTheWay > i {
+  flex: none;
+  width: 13px;
+  height: 13px;
   border: 2px solid rgb(var(--primary-rgb) / 0.35);
   border-top-color: var(--primary);
   border-radius: 50%;
 }
 
-.updateBar[data-stage="updating"] .updateBarMark {
+.updateBar[data-stage="updating"] .updateBarMark,
+.onTheWay > i {
   animation: updateBarTurn 900ms linear infinite;
 }
 
@@ -135,7 +142,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .updateBar,
-  .updateBar[data-stage="updating"] .updateBarMark {
+  .updateBar[data-stage="updating"] .updateBarMark,
+  .onTheWay > i {
     animation: none;
   }
 

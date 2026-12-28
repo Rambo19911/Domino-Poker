@@ -14,8 +14,7 @@ export const nl = {
   previewTable: "Er wordt een plaats voor je vrijgehouden",
   previewFriend: "Een vriend nodigt je uit om domino te spelen",
   previewAbout: "{game}: gratis, in de browser, geen account nodig",
-  openTable: "Neem plaats",
-  openGame: "Open het spel",
+  onTheWay: "Op weg naar de tafel van je vriend",
   tableFee: {
     one: "Deze tafel kost {count} munt. Log in om te spelen.",
     other: "Deze tafel kost {count} munten. Log in om te spelen."
@@ -54,6 +53,7 @@ export const nl = {
   called: "Uitgenodigd",
   callsYou: "{name} nodigt je uit aan een speeltafel",
   callGone: "Deze tafel is niet meer beschikbaar",
+  leaveForTable: "Dit potje verlaten en naar de tafel van je vriend gaan?",
   more: "{name}: meer",
   remove: "Verwijderen",
   removeAsk: "{name} uit je vriendenlijst verwijderen?",
@@ -91,6 +91,7 @@ export const nl = {
   rulesFirst: "Vrienden: zo werkt het",
   rulesInviteTitle: "Vrienden uitnodigen",
   rulesInvite: "Geef een vriend je link of de link naar je tafel. Als je vriend die opent en binnen {days} dagen een account aanmaakt, zijn jullie meteen vrienden en wacht er een cadeau van {welcome} munten op je vriend.",
+  rulesInvitePlain: "Geef een vriend je link of de link naar je tafel. Als je vriend die opent en binnen {days} dagen een account aanmaakt, zijn jullie meteen vrienden.",
   rulesInvitePlayed: "Zodra je vriend {games} potjes verspreid over {played} verschillende dagen heeft uitgespeeld, waarvan minstens één potje online of in de competitie, wacht er een cadeau van {friend} munten op je vriend en een cadeau van {you} munten op jou. Je krijgt een bonus voor maximaal {paid} vrienden in {days} dagen; daarna wacht de bonus op zijn beurt.",
   rulesInvitePlayedFirst: "Zodra je vriend {games} potjes verspreid over {played} verschillende dagen heeft uitgespeeld, waarvan minstens één potje online, wacht er een cadeau van {friend} munten op je vriend en een cadeau van {you} munten op jou. Je krijgt een bonus voor maximaal {paid} vrienden in {days} dagen; daarna wacht de bonus op zijn beurt.",
   rulesInviteEarned: "Vrienden die spelen leveren je ook dingen op die niemand kan kopen: een titel bij {title} vrienden, een kader bij {frame} en een trofee bij {trophy}.",

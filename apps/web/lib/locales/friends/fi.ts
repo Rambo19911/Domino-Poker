@@ -14,8 +14,7 @@ export const fi = {
   previewTable: "Sinulle on paikka varattuna",
   previewFriend: "Kaveri kutsuu sinut pelaamaan dominoa",
   previewAbout: "{game}: ilmainen, selaimessa, ei vaadi tiliä",
-  openTable: "Istu pöytään",
-  openGame: "Avaa peli",
+  onTheWay: "Siirrytään kaverisi pöytään",
   tableFee: {
     one: "Tämä pöytä maksaa {count} kolikon. Kirjaudu sisään pelataksesi.",
     other: "Tämä pöytä maksaa {count} kolikkoa. Kirjaudu sisään pelataksesi."
@@ -54,6 +53,7 @@ export const fi = {
   called: "Kutsuttu",
   callsYou: "{name} kutsuu sinut pöytään",
   callGone: "Tämä pöytä ei enää odota pelaajia",
+  leaveForTable: "Haluatko poistua tästä pelistä ja siirtyä kaverisi pöytään?",
   more: "{name}: lisää",
   remove: "Poista",
   removeAsk: "Poistetaanko {name} kavereistasi?",
@@ -91,6 +91,7 @@ export const fi = {
   rulesFirst: "Näin kaverit toimivat",
   rulesInviteTitle: "Kavereiden kutsuminen",
   rulesInvite: "Anna kaverille oma linkkisi tai pöytäsi linkki. Jos kaverisi avaa sen ja luo tilin {days} päivän kuluessa, olette heti kavereita ja kaveriasi odottaa {welcome} kolikon lahja.",
+  rulesInvitePlain: "Anna kaverille oma linkkisi tai pöytäsi linkki. Jos hän avaa sen ja luo tilin {days} päivän kuluessa, olette heti kavereita.",
   rulesInvitePlayed: "Kun kaverisi on pelannut loppuun yhteensä {games} peliä {played} eri päivänä ja vähintään yhden peleistä verkossa tai liigassa, kaveriasi odottaa {friend} kolikon lahja ja sinua {you} kolikon lahja. Saat bonuksen enintään {paid} kaverista {days} päivässä; sen jälkeen bonus odottaa vuoroaan.",
   rulesInvitePlayedFirst: "Kun kaverisi on pelannut loppuun yhteensä {games} peliä {played} eri päivänä ja vähintään yhden peleistä verkossa, kaveriasi odottaa {friend} kolikon lahja ja sinua {you} kolikon lahja. Saat bonuksen enintään {paid} kaverista {days} päivässä; sen jälkeen bonus odottaa vuoroaan.",
   rulesInviteEarned: "Pelaavat kaverit tuovat sinulle myös palkintoja, joita ei voi ostaa: arvonimen {title} kaverista, kehyksen {frame} kaverista ja pokaalin {trophy} kaverista.",

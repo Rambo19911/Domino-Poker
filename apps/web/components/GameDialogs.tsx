@@ -247,12 +247,15 @@ export function GameEndDialog({
 export function ExitDialog({
   audio,
   labels,
+  question = labels.exitGameConfirm,
   warning,
   onCancel,
   onExit
 }: {
   readonly audio: AudioSettings;
   readonly labels: AppStrings;
+  /** Where the player would go; without it, to the lobby. */
+  readonly question?: string;
   /** What else is lost with the game. */
   readonly warning?: ReactNode;
   readonly onCancel: () => void;
@@ -271,7 +274,7 @@ export function ExitDialog({
     >
       <h2 id="exit-dialog-title"><ExitIcon /> {labels.exit}</h2>
       <div className="exitContent">
-        <p>{labels.exitGameConfirm}</p>
+        <p>{question}</p>
         <p className="negative">{labels.exitGameLoseWarning}</p>
         {warning === undefined ? null : <p>{warning}</p>}
       </div>

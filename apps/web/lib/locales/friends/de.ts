@@ -14,8 +14,7 @@ export const de = {
   previewTable: "Ein Platz wird für dich freigehalten",
   previewFriend: "Ein Freund lädt dich zum Domino ein",
   previewAbout: "{game}: kostenlos, im Browser, ohne Konto",
-  openTable: "Platz nehmen",
-  openGame: "Spiel öffnen",
+  onTheWay: "Auf dem Weg zum Tisch deines Freundes",
   tableFee: {
     one: "Dieser Tisch kostet {count} Münze. Melde dich an, um zu spielen.",
     other: "Dieser Tisch kostet {count} Münzen. Melde dich an, um zu spielen."
@@ -54,6 +53,7 @@ export const de = {
   called: "Eingeladen",
   callsYou: "{name} lädt dich an einen Tisch ein",
   callGone: "Dieser Tisch ist nicht mehr offen",
+  leaveForTable: "Dieses Spiel verlassen und zum Tisch deines Freundes wechseln?",
   more: "{name}: mehr",
   remove: "Entfernen",
   removeAsk: "{name} aus deiner Freundesliste entfernen?",
@@ -91,6 +91,7 @@ export const de = {
   rulesFirst: "So funktionieren Freunde",
   rulesInviteTitle: "Freunde einladen",
   rulesInvite: "Gib einem Freund deinen Link oder den Link zu deinem Tisch. Wenn dein Freund ihn öffnet und innerhalb von {days} Tagen ein Konto erstellt, seid ihr sofort befreundet und ein Geschenk mit {welcome} Münzen wartet auf deinen Freund.",
+  rulesInvitePlain: "Schicke einem Freund deinen Link oder den Link zu deinem Tisch. Wenn dein Freund ihn öffnet und innerhalb von {days} Tagen ein Konto erstellt, seid ihr sofort befreundet.",
   rulesInvitePlayed: "Wenn dein Freund insgesamt {games} Spiele an {played} verschiedenen Tagen abgeschlossen hat, davon mindestens ein Spiel online oder in der Liga, wartet ein Geschenk mit {friend} Münzen auf deinen Freund und eines mit {you} Münzen auf dich. Du bekommst den Bonus für bis zu {paid} Freunde in {days} Tagen; danach wartet der Bonus, bis er an der Reihe ist.",
   rulesInvitePlayedFirst: "Wenn dein Freund insgesamt {games} Spiele an {played} verschiedenen Tagen abgeschlossen hat, davon mindestens ein Spiel online, wartet ein Geschenk mit {friend} Münzen auf deinen Freund und eines mit {you} Münzen auf dich. Du bekommst den Bonus für bis zu {paid} Freunde in {days} Tagen; danach wartet der Bonus, bis er an der Reihe ist.",
   rulesInviteEarned: "Freunde, die spielen, bringen dir außerdem Dinge, die niemand kaufen kann: einen Titel für {title} Freunde, einen Rahmen für {frame} und eine Trophäe für {trophy}.",

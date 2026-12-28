@@ -633,8 +633,8 @@
   grid-template-columns: 54px minmax(0, 1fr) auto;
 }
 
-/* An empty seat steps back, but not with Invite on it. */
-.mpSeatGrid > .mpSeatCard:has(> .shareButton) {
+/* An empty seat steps back, but not with a button on it. */
+.mpSeatGrid > .mpSeatCard:has(> .shareButton, .mpSeatChooseButton) {
   opacity: 1;
 }
 

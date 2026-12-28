@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { ownLink } from "../../lib/friends/ownLink";
 import type { FriendTexts } from "../../lib/friends/texts";
+import { useAreCoinsPromised } from "../../lib/friends/useAreCoinsPromised";
 import type { AppStrings, Locale } from "../../lib/i18n";
 import { useIsPhonePortrait } from "../../lib/mobileStage";
 import { SHARING_IMAGES, SITE_NAME } from "../../lib/site";
@@ -57,6 +58,7 @@ export function OwnLinkWindow({ isOpen, code, audio, labels, words, onClose }: O
  */
 export function useOwnLink({ code, audio, labels, locale, words, invited }: OwnLinkProps): { readonly part: ReactNode; readonly window: ReactNode } {
   const isPhone = useIsPhonePortrait();
+  const hasCoins = useAreCoinsPromised();
   const { share, isOpen, close } = useShare();
   const shared = ownShared(code, words);
   // Beside the longest "Copy" there is room for this much, and the code is at the end.
@@ -90,10 +92,12 @@ export function useOwnLink({ code, audio, labels, locale, words, invited }: OwnL
           <ShareLink {...shared} addressName={words("ownLink")} labels={labels} written={written} playClick={playClick} />
         )}
       </div>
-      <p className="ownLinkCoins">
-        <Coins said={(coins) => words("youGet", { coins })} count={INVITE_COINS.inviter} locale={locale} />
-        <Coins said={(coins) => words("friendGets", { coins })} count={INVITE_COINS.joined + INVITE_COINS.played} locale={locale} />
-      </p>
+      {hasCoins ? (
+        <p className="ownLinkCoins">
+          <Coins said={(coins) => words("youGet", { coins })} count={INVITE_COINS.inviter} locale={locale} />
+          <Coins said={(coins) => words("friendGets", { coins })} count={INVITE_COINS.joined + INVITE_COINS.played} locale={locale} />
+        </p>
+      ) : null}
       {invited}
     </section>
   );

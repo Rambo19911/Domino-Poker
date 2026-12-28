@@ -1,4 +1,4 @@
-import type { FriendDeedDone, FriendLists, FriendRefusal, InvitedFriend, InvitedFriends, InviteMarks, PublicKey, social } from "@domino-poker/shared";
+import type { FriendDeedDone, FriendLists, FriendRefusal, InvitedFriend, InvitedFriends, InviteMarks, PublicKey, social, SwitchKey } from "@domino-poker/shared";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, vi } from "vitest";
 
@@ -8,6 +8,7 @@ import "../../lib/friends/texts";
 import { getAppStrings, type Locale } from "../../lib/i18n";
 import type { Table } from "../../lib/shell/useInviteLink";
 import { SocialLineProvider } from "../../lib/social/SocialLineProvider";
+import { SwitchesProvider } from "../../lib/switches/SwitchesProvider";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { StubSocket, stubSockets } from "../live/stubSocket";
 import { keyOf } from "../publicKey";
@@ -56,7 +57,9 @@ export const server = {
   /** What the next search and deeds come to, by the last word of their path. */
   replies: {} as Readonly<Record<string, Reply>>,
   /** Every search and every deed, in order. */
-  sent: [] as Sent[]
+  sent: [] as Sent[],
+  /** The parts of the game that are off. */
+  off: [] as readonly SwitchKey[]
 };
 
 const DONE: readonly Reply[] = ["asked", "friends", "declined", "removed", "blocked", "unblocked"];
@@ -100,11 +103,12 @@ export const onPhone = (): void => stubMedia(/portrait|reduced-motion/u);
 beforeEach(() => {
   vi.useFakeTimers();
   stubSockets();
-  Object.assign(server, { lists: listsOf(["Ben", "Anna", "Carl"]), delay: 0, asked: 0, invited: invitedOf([]), askedInvited: 0, players: [], replies: {}, sent: [] });
+  Object.assign(server, { lists: listsOf(["Ben", "Anna", "Carl"]), delay: 0, asked: 0, invited: invitedOf([]), askedInvited: 0, players: [], replies: {}, sent: [], off: [] });
   token = `token-${(tests += 1)}`;
   stubMedia(/reduced-motion/u);
   vi.stubGlobal("fetch", (address: string, init: RequestInit = {}) => {
     const url = new URL(address);
+    if (url.pathname === "/switches") return Promise.resolve(Response.json({ off: server.off }));
     if (!url.pathname.startsWith("/friends")) return new Promise(() => undefined);
     const answer = answerTo(url, init);
     const say = (): Response => {
@@ -133,7 +137,9 @@ export async function open({ locale = "en" as Locale, atTable = false, tells = [
   const ways = { onJoin: vi.fn(), onClose: vi.fn() };
   render(
     <SocialLineProvider token={token}>
-      <FriendsWindow audio={audio} labels={getAppStrings(locale)} locale={locale} token={token} ownAvatar="/assets/avatars/avatar-07.png" onJoin={atTable ? undefined : ways.onJoin} onClose={ways.onClose} />
+      <SwitchesProvider>
+        <FriendsWindow audio={audio} labels={getAppStrings(locale)} locale={locale} token={token} ownAvatar="/assets/avatars/avatar-07.png" onJoin={atTable ? undefined : ways.onJoin} onClose={ways.onClose} />
+      </SwitchesProvider>
     </SocialLineProvider>
   );
   act(() => void StubSocket.last.up());

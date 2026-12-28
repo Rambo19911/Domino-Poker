@@ -102,6 +102,8 @@ vi.mock("../components/classic/ClassicScreen", () => ({
         data-lightning={String(props.ownsLightning)}
       >
         <button type="button" onClick={() => call(props, "onExit")}>leave classic</button>
+        <button type="button" onClick={() => call(props, "onResult", true)}>classic result</button>
+        <button type="button" onClick={() => call(props, "onResult", false)}>classic again</button>
       </div>
     );
   }
@@ -1378,7 +1380,7 @@ describe("a friend's table, from the lobby", () => {
 describe("a friend calls the player to their table", () => {
   const TO_TABLE = { screen: "mp-lobby", invite: JSON.stringify({ game: "poker", code: "ABCD2345" }) };
   const notice = () => document.querySelector(".callNotice[data-state='open']");
-  const LEAVE = "Return to the lobby and end the current game?";
+  const LEAVE = "Leave this game and go to your friend's table?";
   const seats = [{ kind: "human", displayId: "Marta" }];
 
   async function called(): Promise<void> {
@@ -1436,6 +1438,21 @@ describe("a friend calls the player to their table", () => {
     await called();
     await press("Accept Anna");
     expect(screen.queryByText(LEAVE)).not.toBeNull();
+  });
+
+  it("nor is a match of Classic Domino that has its result, until the next one is dealt", async () => {
+    fake.classic = true;
+    for (const [steps, isAsked] of [[["classic result"], false], [["classic result", "classic again"], true]] as const) {
+      await mount(SIGNED_IN);
+      for (const step of ["classic bots", "play hard", ...steps]) await press(step);
+      await called();
+      await press("Accept Anna");
+      expect(screen.queryByText(LEAVE) !== null, steps.join()).toBe(isAsked);
+      expect(shown().dataset.screen).toBe(isAsked ? "classic" : TO_TABLE.screen);
+      cleanup();
+      window.sessionStorage.clear();
+      window.history.replaceState(null, "", "/");
+    }
   });
 
   it("does not come over a game with others: a match, a room of Classic Domino, a table of the cup", async () => {

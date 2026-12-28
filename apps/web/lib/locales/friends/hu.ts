@@ -14,8 +14,7 @@ export const hu = {
   previewTable: "Fenntartottak neked egy helyet",
   previewFriend: "Egy barátod dominózni hív",
   previewAbout: "{game}: ingyenes, böngészőben, fiók nélkül",
-  openTable: "Foglalj helyet",
-  openGame: "Játék megnyitása",
+  onTheWay: "Úton a barátod asztalához",
   tableFee: {
     one: "Ez az asztal {count} érmébe kerül. Jelentkezz be a játékhoz.",
     other: "Ez az asztal {count} érmébe kerül. Jelentkezz be a játékhoz."
@@ -54,6 +53,7 @@ export const hu = {
   called: "Meghívva",
   callsYou: "{name} asztalhoz hív",
   callGone: "Ez az asztal már nem vár játékosokra",
+  leaveForTable: "Kilépsz ebből a játékból, és átmész a barátod asztalához?",
   more: "{name}: további lehetőségek",
   remove: "Eltávolítás",
   removeAsk: "{name} eltávolítása a barátaid közül?",
@@ -91,6 +91,7 @@ export const hu = {
   rulesFirst: "Hogyan működik a barátlista",
   rulesInviteTitle: "Barátok meghívása",
   rulesInvite: "Küldd el egy barátodnak a linkedet vagy az asztalod linkjét. Ha megnyitja, és {days} napon belül fiókot hoz létre, azonnal barátok lesztek, a barátodra pedig {welcome} érmés ajándék vár.",
+  rulesInvitePlain: "Küldd el egy barátodnak a linkedet vagy az asztalod linkjét. Ha megnyitja, és {days} napon belül fiókot hoz létre, azonnal barátok lesztek.",
   rulesInvitePlayed: "Amint a barátod {played} különböző napon összesen {games} játszmát befejezett, amelyekből legalább egyet online vagy a ligában játszott, a barátodra {friend} érmés, rád pedig {you} érmés ajándék vár. {days} nap alatt legfeljebb {paid} barát után kapsz bónuszt; utána a bónusz a sorára vár.",
   rulesInvitePlayedFirst: "Amint a barátod {played} különböző napon összesen {games} játszmát befejezett, amelyekből legalább egyet online játszott, a barátodra {friend} érmés, rád pedig {you} érmés ajándék vár. {days} nap alatt legfeljebb {paid} barát után kapsz bónuszt; utána a bónusz a sorára vár.",
   rulesInviteEarned: "Ha a meghívott barátaid játszanak, olyan jutalmakat is szerezhetsz, amelyeket nem lehet megvenni: {title} barát után egy titulust, {frame} után egy keretet, {trophy} után pedig egy trófeát.",

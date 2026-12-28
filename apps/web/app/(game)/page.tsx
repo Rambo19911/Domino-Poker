@@ -3,7 +3,9 @@ import type { Metadata } from "next";
 import { AppShell } from "../../components/AppShell";
 import { JsonLd } from "../../components/JsonLd";
 import { GAME_DESCRIPTION, GAME_TITLE } from "../../lib/gameMetadata";
-import { defaultLocale } from "../../lib/i18n";
+import { friendMessagesOf } from "../../lib/friends/texts";
+import { defaultLocale, locales } from "../../lib/i18n";
+import type { WordsOnTheWay } from "../../lib/shell/onTheWay";
 import { GAME_PATH, OG_IMAGE, SITE_NAME, SITE_URL } from "../../lib/site";
 import { siteStructuredData } from "../../lib/siteStructuredData";
 
@@ -52,11 +54,14 @@ export const metadata: Metadata = {
   }
 };
 
+/** Taken from the texts here, on the server: all of them together are too heavy for the page's first load. */
+const ON_THE_WAY = Object.fromEntries(locales.map(({ code }) => [code, friendMessagesOf(code).onTheWay])) as WordsOnTheWay;
+
 export default function Page() {
   return (
     <>
       <JsonLd data={siteStructuredData()} />
-      <AppShell />
+      <AppShell onTheWay={ON_THE_WAY} />
     </>
   );
 }

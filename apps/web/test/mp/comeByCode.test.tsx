@@ -276,6 +276,42 @@ describe("a table with an entry fee", () => {
     expect(screen.getByText("WXYZ2345")).toBeTruthy();
   });
 
+  describe("opened from the list", () => {
+    const TABLE = { type: "JOIN_ROOM", roomId: "room-1" };
+    const listed = { visibility: "public", isPrivate: false } as const;
+    const pressSeat = () => fireEvent.click(screen.getAllByRole("button", { name: "Choose seat" })[0]!);
+
+    it("tells a guest who presses a seat what it costs, and is there again once they have logged in", async () => {
+      const game = mount({ link: null });
+      game.welcome();
+      game.emit(looked(["Host", "", "", ""], listed));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      pressSeat();
+      expect(await windowText()).toContain("This table costs 200 coins. Log in to play.");
+      expect(game.asked()).toEqual([TABLE]);
+      press("Log in");
+      press("the window to sign in");
+      game.drop();
+      game.welcome(5_000);
+      expect(game.asked()).toEqual([TABLE]);
+      game.emit(looked(["Host", "", "", ""], listed));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      pressSeat();
+      expect(game.asked()).toEqual([TABLE, { ...TABLE, seatIndex: 1 }]);
+    });
+
+    it("says so to who has fewer coins, and leads back to the list", async () => {
+      const game = mount({ link: null });
+      game.welcome(FEE - 1);
+      game.emit(looked(["Host", "", "", ""], listed));
+      pressSeat();
+      expect(await windowText()).toContain("Entry fee exceeds your gold balance.");
+      press("Open rooms");
+      expect(screen.queryByText(CODE)).toBeNull();
+      expect(game.invited.table).toBeNull();
+    });
+  });
+
   it("offers a stranger from the list no bot's seat", () => {
     const game = mount({ link: null });
     game.welcome(FEE);

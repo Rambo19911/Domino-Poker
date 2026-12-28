@@ -14,8 +14,7 @@ export const it = {
   previewTable: "C'è un posto riservato per te",
   previewFriend: "Un amico ti invita a giocare a domino",
   previewAbout: "{game}: gratis, nel browser, senza account",
-  openTable: "Prendi posto",
-  openGame: "Apri il gioco",
+  onTheWay: "Accesso al tavolo del tuo amico",
   tableFee: {
     one: "Questo tavolo costa {count} moneta. Accedi per giocare.",
     other: "Questo tavolo costa {count} monete. Accedi per giocare."
@@ -54,6 +53,7 @@ export const it = {
   called: "Invito inviato",
   callsYou: "{name} ti invita a un tavolo",
   callGone: "Questo tavolo non è più disponibile",
+  leaveForTable: "Vuoi lasciare questa partita e andare al tavolo del tuo amico?",
   more: "{name}: altro",
   remove: "Rimuovi",
   removeAsk: "Rimuovere {name} dagli amici?",
@@ -91,6 +91,7 @@ export const it = {
   rulesFirst: "Amici: come funziona",
   rulesInviteTitle: "Invitare gli amici",
   rulesInvite: "Invia a un amico il tuo link o quello del tuo tavolo. Se lo apre e crea un account entro {days} giorni, diventate subito amici e un regalo di {welcome} monete aspetta il tuo amico.",
+  rulesInvitePlain: "Invia a un amico il tuo link o quello del tuo tavolo. Se lo apre e crea un account entro {days} giorni, diventate subito amici.",
   rulesInvitePlayed: "Quando il tuo amico ha completato {games} partite in {played} giorni diversi, di cui almeno una online o nella lega, un regalo di {friend} monete aspetta il tuo amico e uno di {you} monete aspetta te. Puoi ricevere il bonus per un massimo di {paid} amici in {days} giorni; oltre questo limite, il bonus aspetta il suo turno.",
   rulesInvitePlayedFirst: "Quando il tuo amico ha completato {games} partite in {played} giorni diversi, di cui almeno una online, un regalo di {friend} monete aspetta il tuo amico e uno di {you} monete aspetta te. Puoi ricevere il bonus per un massimo di {paid} amici in {days} giorni; oltre questo limite, il bonus aspetta il suo turno.",
   rulesInviteEarned: "Gli amici che giocano ti fanno guadagnare anche premi che non si possono comprare: un titolo per {title} amici, una cornice per {frame} e un trofeo per {trophy}.",

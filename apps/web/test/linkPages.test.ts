@@ -141,8 +141,8 @@ describe("where a link leads", () => {
 
 describe("the page a friend sees until the lobby is there", () => {
   it.each([
-    ["/j/ABCD2345", english.previewTable, english.openTable, SHARING_IMAGES.table.path],
-    ["/i/K7Q2M9", english.previewFriend, english.openGame, SHARING_IMAGES.friend.path]
+    ["/j/ABCD2345", english.previewTable, "Take a seat", SHARING_IMAGES.table.path],
+    ["/i/K7Q2M9", english.previewFriend, "Open the game", SHARING_IMAGES.friend.path]
   ])("%s says the game, one sentence and what the button does, beside the picture of the preview", async (address, sentence, button, picture) => {
     document.body.innerHTML = await open(address).html();
     expect(document.querySelector("h1")?.textContent).toBe(sentence);

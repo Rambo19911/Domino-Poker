@@ -14,8 +14,7 @@ export const es = {
   previewTable: "Tienes un asiento reservado",
   previewFriend: "Te invitan a jugar al dominó",
   previewAbout: "{game}: gratis, en el navegador, sin registro",
-  openTable: "Tomar asiento",
-  openGame: "Abrir el juego",
+  onTheWay: "Uniéndote a la mesa de tu amigo",
   tableFee: {
     one: "Esta mesa cuesta {count} moneda. Inicia sesión para jugar.",
     other: "Esta mesa cuesta {count} monedas. Inicia sesión para jugar."
@@ -54,6 +53,7 @@ export const es = {
   called: "Invitación enviada",
   callsYou: "{name} te invita a una mesa",
   callGone: "Esta mesa ya no está disponible",
+  leaveForTable: "¿Salir de esta partida e ir a la mesa de tu amigo?",
   more: "{name}: más",
   remove: "Eliminar",
   removeAsk: "¿Eliminar a {name} de tus amigos?",
@@ -91,6 +91,7 @@ export const es = {
   rulesFirst: "Cómo funciona la lista de amigos",
   rulesInviteTitle: "Invitar amigos",
   rulesInvite: "Comparte tu enlace o el enlace a tu mesa con un amigo. Si lo abre y crea una cuenta en un plazo de {days} días, aparecerá al instante en tu lista de amigos y le esperará un regalo de {welcome} monedas.",
+  rulesInvitePlain: "Comparte tu enlace o el de tu mesa con un amigo. Si lo abre y crea una cuenta en un plazo de {days} días, será tu amigo al instante.",
   rulesInvitePlayed: "Cuando tu amigo termine {games} partidas repartidas en {played} días distintos, con al menos una partida en línea o en la liga, a tu amigo le esperará un regalo de {friend} monedas y a ti otro de {you} monedas. Recibes la bonificación por un máximo de {paid} amigos en {days} días; después, espera su turno.",
   rulesInvitePlayedFirst: "Cuando tu amigo termine {games} partidas repartidas en {played} días distintos, con al menos una partida en línea, a tu amigo le esperará un regalo de {friend} monedas y a ti otro de {you} monedas. Recibes la bonificación por un máximo de {paid} amigos en {days} días; después, espera su turno.",
   rulesInviteEarned: "Los amigos que juegan también te dan cosas que nadie puede comprar: un título por {title} amigos, un marco por {frame} y un trofeo por {trophy}.",

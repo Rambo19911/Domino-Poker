@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { BotLevel, Rules } from "@domino-poker/core/classic";
 import type { SoloGameStarted } from "@domino-poker/shared";
 
@@ -51,6 +51,7 @@ export function ClassicScreen({
   dealt = null,
   getToken = asGuest,
   ownsLightning = false,
+  onResult,
   onExit
 }: {
   readonly me: Person;
@@ -71,6 +72,8 @@ export function ClassicScreen({
   readonly getToken?: () => string | undefined;
   /** The player owns Lightning, as far as it is known when a match begins: later changes nothing in that match. */
   readonly ownsLightning?: boolean;
+  /** Hears whether the match on the table has its result, so that nothing of it is lost any more: as each one begins, and as it ends. The same function at every render. */
+  readonly onResult?: ((hasResult: boolean) => void) | undefined;
   readonly onExit: () => void;
 }) {
   const t = classicTexts(locale);
@@ -102,6 +105,7 @@ export function ClassicScreen({
       locale={locale}
       audio={audio}
       onOver={sendPlays}
+      onResult={onResult}
       asking={asking}
       onPlayAgain={() => void playAgain()}
       onExit={onExit}
@@ -119,6 +123,7 @@ export function ClassicGame({
   locale,
   audio,
   onOver,
+  onResult,
   asking,
   onPlayAgain,
   onExit
@@ -131,12 +136,17 @@ export function ClassicGame({
   readonly locale: Locale;
   readonly audio: AudioSettings;
   readonly onOver: (plays: string) => void;
+  readonly onResult?: ((hasResult: boolean) => void) | undefined;
   readonly asking: boolean;
   readonly onPlayAgain: () => void;
   readonly onExit: () => void;
 }) {
   const { match, act, onDown } = useClassicSp(settings, onOver);
-  useCountedGame(match.game.rules, settings.seed, match.game.phase.kind === "matchOver");
+  const hasResult = match.game.phase.kind === "matchOver";
+  useCountedGame(match.game.rules, settings.seed, hasResult);
+  useEffect(() => {
+    onResult?.(hasResult);
+  }, [onResult, hasResult]);
   return (
     <ClassicTable
       match={match}

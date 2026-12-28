@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { holdBackNext } from "./slow-line";
+
 // The kept look is there before the first picture. On a slow line the page is drawn long
 // before Next's own files have come, so whatever waits for them comes too late: the player
 // sees the standard look first and then a jump. Here those files are held back altogether.
@@ -57,17 +59,6 @@ async function keepLook(page: Page): Promise<void> {
     localStorage.setItem("domino-poker-theme", "twilight");
     localStorage.setItem("domino-poker-glass", "on");
   });
-}
-
-/** Next's scripts wait until the returned function is called; the page's style sheets come at once. */
-async function holdBackNext(page: Page): Promise<() => void> {
-  let open = (): void => undefined;
-  const opened = new Promise<void>((resolve) => (open = resolve));
-  await page.route(/\/_next\/static\/.*\.js(?:\?|$)/u, async (route) => {
-    await opened;
-    await route.continue();
-  });
-  return open;
 }
 
 async function firstPicture(page: Page): Promise<void> {

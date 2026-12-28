@@ -14,8 +14,7 @@ export const da = {
   previewTable: "Der er holdt en plads til dig",
   previewFriend: "En ven inviterer dig til at spille domino",
   previewAbout: "{game}: gratis, i browseren, ingen konto nødvendig",
-  openTable: "Tag plads",
-  openGame: "Åbn spillet",
+  onTheWay: "På vej til din vens bord",
   tableFee: {
     one: "Dette bord koster {count} mønt. Log ind for at spille.",
     other: "Dette bord koster {count} mønter. Log ind for at spille."
@@ -54,6 +53,7 @@ export const da = {
   called: "Inviteret",
   callsYou: "{name} inviterer dig til et bord",
   callGone: "Dette bord er ikke længere åbent",
+  leaveForTable: "Vil du forlade dette spil og gå til din vens bord?",
   more: "{name}: mere",
   remove: "Fjern",
   removeAsk: "Fjern {name} fra dine venner?",
@@ -91,6 +91,7 @@ export const da = {
   rulesFirst: "Sådan fungerer venner",
   rulesInviteTitle: "At invitere venner",
   rulesInvite: "Del dit link eller linket til dit bord med en ven. Hvis din ven åbner det og opretter en konto inden for {days} dage, bliver I venner med det samme, og en gave på {welcome} mønter venter på din ven.",
+  rulesInvitePlain: "Del dit link eller linket til dit bord med en ven. Hvis din ven åbner det og opretter en konto inden for {days} dage, bliver I venner med det samme.",
   rulesInvitePlayed: "Når din ven har gennemført {games} spil fordelt på {played} forskellige dage, heraf mindst ét spil online eller i ligaen, venter der en gave på {friend} mønter til din ven og en på {you} mønter til dig. Du får bonus for op til {paid} venner på {days} dage; derefter venter bonussen på tur.",
   rulesInvitePlayedFirst: "Når din ven har gennemført {games} spil fordelt på {played} forskellige dage, heraf mindst ét spil online, venter der en gave på {friend} mønter til din ven og en på {you} mønter til dig. Du får bonus for op til {paid} venner på {days} dage; derefter venter bonussen på tur.",
   rulesInviteEarned: "Venner, der spiller, giver dig også ting, som ingen kan købe: en titel ved {title} venner, en ramme ved {frame} og et trofæ ved {trophy}.",

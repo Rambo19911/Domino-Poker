@@ -185,6 +185,12 @@
   color: var(--plate-words);
 }
 
+/* The halo that words have in a window, Glass's and a season's own on its titles, keeps them apart from what is behind the
+   window. Behind these is their plate, and round dark letters on gold it is only a smudge. */
+:root .plate[data-plate] {
+  text-shadow: none;
+}
+
 /* The one that moves, slowly; nothing but its small ground is drawn again. */
 .plate[data-plate="aurora"] {
   animation: plateAurora 9s ease-in-out infinite alternate;

@@ -5,9 +5,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ClassicRulesDialog } from "../components/classic/ClassicRulesDialog";
 import { RulesDialog } from "../components/RulesDialog";
 import { MpLobbyDialogs } from "../components/mp/MpLobbyDialogs";
-import type { AppStrings } from "../lib/i18n";
+import { getAppStrings, type AppStrings, type Locale } from "../lib/i18n";
 import { en } from "../lib/locales/en";
 import { lv } from "../lib/locales/lv";
+import { getMpRulesDoc, mpRulesContent } from "../lib/mpRulesContent";
 import type { AudioSettings } from "../lib/useAudioSettings";
 
 afterEach(cleanup);
@@ -68,6 +69,20 @@ describe("MP rules dialog gold-coin section (Phase 5)", () => {
       />
     );
   }
+
+  it.each(Object.keys(mpRulesContent))("begins with how to play, and only then tells of rooms, coins and clocks: %s", (code) => {
+    renderMpRules(getAppStrings(code as Locale));
+    const parts = [...document.querySelectorAll(".rulesSection")].map((part) => part.textContent!);
+    const [bids, tiles, points] = parts;
+    expect(bids).toMatch(/7/u);
+    expect(tiles).toContain("0-0, 1-1, 1-6");
+    expect(points).toContain("105");
+    const { intro, sections } = getMpRulesDoc(code);
+    expect(parts[3]).toBe(intro.join(""));
+    // Nothing is left out, and Lightning is the last.
+    expect(parts).toHaveLength(sections.length + 2);
+    expect(new Set(parts).size).toBe(parts.length);
+  });
 
   it("shows the paid-room rules heading in English", () => {
     renderMpRules(en);

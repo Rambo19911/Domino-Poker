@@ -4,7 +4,10 @@ import { friendMessagesOf } from "../../lib/friends/texts";
 import { translator } from "../../lib/text/translate";
 import { GAME_PATH, SHARING_IMAGES, SITE_NAME, type SharingImage } from "../../lib/site";
 
-/** English for everybody: a messenger does not say whose preview it draws, and the page is gone before it is read. */
+/**
+ * English for everybody: a messenger does not say whose preview it draws, and the page is gone before it is read. What is
+ * read on the page alone, the words of its button, is in no other language.
+ */
 const t = translator("en", friendMessagesOf("en"));
 
 export const ABOUT = t("previewAbout", { game: SITE_NAME });
@@ -27,7 +30,7 @@ const FRIEND = { name: "friend", isCode: isOwnCode };
 export const LINK_KINDS = {
   j: {
     sentence: t("previewTable"),
-    button: t("openTable"),
+    button: "Take a seat",
     image: {
       ...SHARING_IMAGES.table,
       alt: "A green armchair with a domino tile on its seat stands free at a round domino table in a club with marble columns."
@@ -36,7 +39,7 @@ export const LINK_KINDS = {
   },
   i: {
     sentence: t("previewFriend"),
-    button: t("openGame"),
+    button: "Open the game",
     image: {
       ...SHARING_IMAGES.friend,
       alt: "Two tall green doors stand open to a lit club room with a round domino table, and a green armchair waits in front of them."

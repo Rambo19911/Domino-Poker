@@ -26,7 +26,7 @@ const audio = { play: () => undefined } as unknown as AudioSettings;
 /** The table as the shell opens it once the setup is confirmed: the bots' level and the points are the setup's. */
 function open(
   seed: string | null = "screen-1",
-  { rules, level = "easy", target = CLASSIC_CONFIG.target.default, ownsLightning = false, dealt = null, token, onExit = () => undefined }: { rules?: Rules; level?: BotLevel; target?: number; ownsLightning?: boolean; dealt?: SoloGameStarted | null; token?: string; onExit?: () => void } = {}
+  { rules, level = "easy", target = CLASSIC_CONFIG.target.default, ownsLightning = false, dealt = null, token, onExit = () => undefined, onResult }: { rules?: Rules; level?: BotLevel; target?: number; ownsLightning?: boolean; dealt?: SoloGameStarted | null; token?: string; onExit?: () => void; onResult?: (hasResult: boolean) => void } = {}
 ) {
   const getToken = () => token;
   return render(
@@ -43,6 +43,7 @@ function open(
       dealt={dealt}
       getToken={getToken}
       ownsLightning={ownsLightning}
+      onResult={onResult}
       onExit={onExit}
     />
   );
@@ -204,10 +205,13 @@ describe("ClassicScreen: the match in time", () => {
 
   it("plays a whole match: the first round's result goes on by itself, the last waits for the player", async () => {
     const count = vi.spyOn(visits, "game").mockImplementation(() => undefined);
-    open("screen-1", { ownsLightning: true });
+    const results: boolean[] = [];
+    open("screen-1", { ownsLightning: true, onResult: (hasResult) => results.push(hasResult) });
     // The first match in a browser may show the tutorial: it has no charged tile, and the next one has.
     expect(document.querySelectorAll(".chargeMark")).toHaveLength(0);
+    expect(results).toEqual([false]);
     const rounds = await playToTheEnd();
+    expect(results).toEqual([false, true]);
     // The winner is shown before the result.
     click("Skip");
     const dialog = document.querySelector<HTMLElement>(".classicResult")!;
@@ -224,6 +228,7 @@ describe("ClassicScreen: the match in time", () => {
     expect(document.querySelectorAll(".classicLine .classicTile")).toHaveLength(1);
     expect(document.querySelectorAll(".chargeMark")).toHaveLength(1);
     expect(count.mock.calls).toEqual([["start", "classic"], ["finish", "classic"], ["start", "classic"]]);
+    expect(results).toEqual([false, true, false]);
     count.mockRestore();
   }, 30_000);
 

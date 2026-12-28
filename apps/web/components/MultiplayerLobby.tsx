@@ -1,6 +1,6 @@
 "use client";
 
-import { hintsPerRound, type social } from "@domino-poker/shared";
+import { hintsPerRound, type RoomView, type social } from "@domino-poker/shared";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import type { AppStrings } from "../lib/i18n";
@@ -13,7 +13,7 @@ import { useMpHint } from "../lib/mp/useMpHint";
 import { useMultiplayer } from "../lib/mp/useMultiplayer";
 import { GuestAsksContext, useFirstAsk, type GuestAsks } from "../lib/friends/guestAsks";
 import { NO_LINK, type FriendLink } from "../lib/friends/useFriendLink";
-import type { InviteLink } from "../lib/shell/useInviteLink";
+import type { InviteLink, Table } from "../lib/shell/useInviteLink";
 import { updateTexts } from "../lib/update/texts";
 import { useUpdateState } from "../lib/update/UpdateContext";
 import { useHeldStart } from "../lib/update/useHeldStart";
@@ -296,7 +296,8 @@ export function MultiplayerLobby({
               onChooseSeat={(seatIndex) => {
                 if (!currentRoom) return;
                 audio.play("uiClick");
-                actions.joinRoomSeat(currentRoom.id, seatIndex, currentRoom.isPrivate ? currentRoom.code : undefined);
+                if (currentRoom.entryFee > (view.wallet?.balance ?? 0)) invite.ask(tableOf(currentRoom));
+                else actions.joinRoomSeat(currentRoom.id, seatIndex, currentRoom.isPrivate ? currentRoom.code : undefined);
               }}
               onFillBots={() => {
                 audio.play("uiClick");
@@ -357,6 +358,9 @@ export function MultiplayerLobby({
     </main>
   );
 }
+
+/** For whoever cannot pay the fee of a table they look at: they go there as if they had come by its link, so they read why not, and are at it again once they have logged in. */
+const tableOf = ({ id, code, isPrivate }: Pick<RoomView, "id" | "code" | "isPrivate">): Table => ({ game: "poker", ...(isPrivate ? { code } : { roomId: id }) });
 
 /** A guest here can ask somebody to be friends from their card: over it they get an account, and the ask goes out with it. */
 function useGuestAsks(canAsk: boolean, getToken: (() => string | undefined) | undefined, signIn: SignIn) {

@@ -8,6 +8,7 @@ import type { LobbyGame } from "../classic/lobbyGame";
 import { inPlay, type CupData } from "../cup/useCup";
 import { keepLink } from "../friends/inviter";
 import { readSessionStorage, writeSessionStorage } from "../safeStorage";
+import { endOnTheWay } from "./onTheWay";
 
 /** A table to come to: one of Domino Poker by the code of a link or a typed one, one of any game by its id. */
 export type Table = CodeTable | { readonly game: LobbyGame; readonly roomId: string };
@@ -63,12 +64,15 @@ export function useInviteLink(): OpenedLink {
   const end = useCallback((): void => {
     setTable(null);
     writeSessionStorage(KEPT_KEY, "");
+    endOnTheWay();
   }, []);
   useEffect(() => {
     const { join, friend } = takeFromAddress();
     const named = join === null ? null : tableOfCode(join.toUpperCase());
-    if (named === null) setTable(readKept());
-    else ask(named);
+    const wanted = named ?? readKept();
+    if (named !== null) ask(named);
+    else if (wanted !== null) setTable(wanted);
+    else endOnTheWay();
     if (friend !== null) setIsPersonal(keepLink(friend) && join === null);
   }, [ask]);
   return { table, ask, end, isPersonal };

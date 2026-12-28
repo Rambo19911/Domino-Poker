@@ -7,9 +7,9 @@ import { avatarUrl } from "../auth/avatarUrl";
 import { ONCE_MORE_MS } from "../auth/retryUnanswered";
 import type { UseAuthUser } from "../auth/useAuthUser";
 import { watchBrowserConnectivity } from "../mp/browserConnectivity";
-import { useSwitches } from "../switches/useSwitches";
 import { claimLink, doDeed, ownerOf, type Outcome } from "./deeds";
 import { dueClaim, forgetClaim, forgetLink, giveLinkTo, hasFinishedAGame, keptLink, noteAsked, type KeptLink } from "./inviter";
+import { useAreCoinsPromised } from "./useAreCoinsPromised";
 import { fetchLists, noteDeed } from "./useFriendLists";
 
 /** The one whose link somebody came by, and the coins that wait for a new account as a gift; null: nothing may be promised. */
@@ -179,10 +179,7 @@ function useKeptLink() {
 }
 
 /** The coins a new account gets for coming by a link. Null while they are switched off, and until that is known. */
-function usePromisedCoins(): number | null {
-  const { isSettled, isOn } = useSwitches();
-  return isSettled && isOn("inviteBonus") ? INVITE_COINS.joined : null;
-}
+const usePromisedCoins = (): number | null => (useAreCoinsPromised() ? INVITE_COINS.joined : null);
 
 /** Somebody with an account who came by the link of a person they are not friends with. */
 interface Strangers {

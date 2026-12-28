@@ -14,8 +14,7 @@ export const et = {
   previewTable: "Sulle hoitakse kohta",
   previewFriend: "Sõber kutsub sind doominot mängima",
   previewAbout: "{game}: tasuta, brauseris, kontot pole vaja",
-  openTable: "Istu lauda",
-  openGame: "Ava mäng",
+  onTheWay: "Teel sõbra lauda",
   tableFee: {
     one: "Selle laua tasu on {count} münt. Mängimiseks logi sisse.",
     other: "Selle laua tasu on {count} münti. Mängimiseks logi sisse."
@@ -54,6 +53,7 @@ export const et = {
   called: "Kutsutud",
   callsYou: "{name} kutsub sind lauda",
   callGone: "Selle lauaga ei saa enam liituda",
+  leaveForTable: "Kas lahkuda sellest mängust ja minna sõbra lauda?",
   more: "{name}: rohkem",
   remove: "Eemalda",
   removeAsk: "Kas eemaldada mängija {name} sõprade seast?",
@@ -91,6 +91,7 @@ export const et = {
   rulesFirst: "Sõbrad: kuidas see toimib",
   rulesInviteTitle: "Sõprade kutsumine",
   rulesInvite: "Anna sõbrale oma link või oma laua link. Kui ta selle avab ja loob {days} päeva jooksul konto, olete kohe sõbrad ning teda ootab kingituseks {welcome} münti.",
+  rulesInvitePlain: "Anna sõbrale oma link või oma laua link. Kui ta selle avab ja {days} päeva jooksul konto loob, olete kohe sõbrad.",
   rulesInvitePlayed: "Kui su sõber on lõpetanud kokku {games} mängu {played} erineval päeval, sealhulgas vähemalt ühe mängu võrgus või liigas, ootab sõpra kingituseks {friend} münti ja sind {you} münti. Tasu saad kuni {paid} sõbra eest {days} päeva jooksul; pärast seda ootab boonus oma järge.",
   rulesInvitePlayedFirst: "Kui su sõber on lõpetanud kokku {games} mängu {played} erineval päeval, sealhulgas vähemalt ühe mängu võrgus, ootab sõpra kingituseks {friend} münti ja sind {you} münti. Tasu saad kuni {paid} sõbra eest {days} päeva jooksul; pärast seda ootab boonus oma järge.",
   rulesInviteEarned: "Mängivad sõbrad toovad sulle ka seda, mida keegi osta ei saa: {title} sõbra eest tiitli, {frame} eest raami ja {trophy} eest trofee.",

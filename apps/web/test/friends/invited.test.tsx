@@ -218,3 +218,33 @@ it("a phone leaves out who has done all", async () => {
   await open();
   expect(said().map(([name]) => name)).toEqual(["Joao"]);
 });
+
+describe("while no coins are given for it", () => {
+  const all = (): string => document.body.textContent!;
+
+  it("no line promises any, and all else is there", async () => {
+    server.off = ["inviteBonus"];
+    server.invited = invitedOf([came("Waits", inviteGames, inviteDaysPlayed, true, "waits"), came("Joao", 3, 1, false)], 1, { games: 2, days: 1, online: false });
+    await open();
+    expect([own(), document.querySelector(".ownLinkCoins")]).toEqual([null, null]);
+    expect(said()).toEqual([["Joao", "3 of 5 games", "1 of 3 days", "Online game"], ["Waits", "5 of 5 games Done", "3 of 3 days Done", "Online game Done"]]);
+    expect(next()).toBe("The Host1 of 3 friends who play");
+    fireEvent.click(screen.getByRole("button", { name: "How friends work" }));
+    await settle();
+    const rules = document.querySelector(".rulesDialog")!.textContent!;
+    expect(rules).toContain("within 30 days, you are friends at once.");
+    expect(rules).toContain("a title for 3 friends");
+    expect(all()).not.toMatch(/coins|bonus|[0-9],000/iu);
+  });
+
+  it("they are promised again as soon as they are given", async () => {
+    server.off = ["inviteBonus"];
+    server.invited = invitedOf([], 0, { games: 2, days: 1, online: false });
+    await open();
+    expect(all()).not.toContain("10,000");
+    tell({ type: "SOCIAL_SWITCHES", off: [] });
+    await settle();
+    expect(own()!.textContent).toContain("10,000");
+    expect(document.querySelector(".ownLinkCoins")!.textContent).toContain("25,000");
+  });
+});

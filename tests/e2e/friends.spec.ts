@@ -10,6 +10,7 @@ import { Client } from "pg";
 import { friendTexts } from "../../apps/web/lib/friends/texts";
 import { locales, type Locale } from "../../apps/web/lib/i18n";
 import { keyOf } from "../../apps/web/test/publicKey";
+import { coveredBy, NOTHING } from "./covered";
 import { FIVES_SERVER, FIVES_SERVER_NOTE, serveFrom, startServer, type Running } from "./fives-run";
 import { friendsOf } from "./lobby-parts";
 import { newcomer } from "./newcomer";
@@ -251,22 +252,6 @@ test.describe("a call to a table", () => {
     await expect(callOf(host, friend)).toHaveText("Called");
   }
 
-  /** What a press would reach under the notice, were it not there; and whether all of it is on the screen. */
-  const covered = (page: Page) =>
-    notice(page).evaluate((bar) => {
-      const { left, right, top, bottom } = bar.getBoundingClientRect();
-      const under = new Set<string>();
-      bar.style.visibility = "hidden";
-      for (let x = left + 1; x < right; x += 6)
-        for (let y = top + 1; y < bottom; y += 6) {
-          const what = document.elementFromPoint(x, y)?.closest("button, a, input");
-          if (what) under.add(what.getAttribute("aria-label") ?? what.textContent!);
-        }
-      bar.style.visibility = "";
-      return { under: [...under], isWhole: left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight };
-    });
-  const NOTHING = { under: [], isWhole: true };
-
   for (const [where, size] of [["computer", COMPUTER], ["phone", PHONE]] as const)
     test(`into a private room: one press there and one here, and both sit, on a ${where}`, async ({ browser }) => {
       const [anna, ben] = await twoFriends();
@@ -310,7 +295,7 @@ test.describe("a call to a table", () => {
     const host = await openTable(browser, anna);
     await call(host, ben);
     await expect(notice(page)).toBeVisible();
-    expect(await covered(page)).toEqual(NOTHING);
+    expect(await coveredBy(notice(page))).toEqual(NOTHING);
     await answer(page, "Accept", anna).click();
     const question = page.getByRole("dialog", { name: "Exit" });
     await expect(question).toBeVisible();
@@ -335,9 +320,9 @@ test.describe("a call to a table", () => {
         if (gifts > 0) await expect(page.locator('.parcel[data-state="waiting"]').first()).toBeVisible();
         await call(host, friend);
         await expect(notice(page)).toBeVisible();
-        await expect.poll(() => covered(page), `${gifts} gifts`).toEqual(NOTHING);
+        await expect.poll(() => coveredBy(notice(page)), `${gifts} gifts`).toEqual(NOTHING);
         await pressUntil(button(page, "Multiplayer"), button(page, /Create room/), 20_000);
-        expect(await covered(page), "in the rooms").toEqual(NOTHING);
+        expect(await coveredBy(notice(page)), "in the rooms").toEqual(NOTHING);
         await answer(page, "Decline", anna).click();
         await expect(notice(page)).toHaveCount(0);
         await page.context().close();
