@@ -8,6 +8,7 @@ import { PUBLIC_ROUTES } from "../../apps/web/lib/site";
 import { THEME_IDS } from "../../apps/web/lib/theme";
 import { weeklyTasks, type TaskChanges } from "../../apps/web/test/boss/weeklyTasks";
 import { keyOf } from "../../apps/web/test/publicKey";
+import { asLeader } from "../../apps/web/test/teams/answers";
 import { CUP_RUN, mockCup, STATES } from "./cup-mocks";
 import { isOver, LAPTOP, linesIn, OWNERS, PHONE, playServer, SMALL, wear as putOn } from "./decor-parts";
 import { crestOf, friendsOf, giveTeam, overlapsOf } from "./lobby-parts";
@@ -102,6 +103,13 @@ test.describe("the corners of a panel take no room, and lie on nothing that is i
       await clickVisiblePlayButton(page, "desktop");
       await expect(page.locator(".bidDialog")).toBeVisible();
       expect(await cornersOf(page, ".infoPanel")).toEqual({ drawn: 2, under: [], moved: [] });
+    });
+
+    test(`the layer of Teams at ${window}`, async ({ page }) => {
+      await playServer(page, { size, language: "hu" }, () => [], { "/teams/mine": asLeader() });
+      await page.goto("/#teams");
+      await expect(page.locator(".teamsLayer h2")).toHaveText("Owls");
+      expect(await cornersOf(page, ".teamsLayer .cupPanel")).toEqual({ drawn: 2, under: [], moved: [] });
     });
 
     // The last column is the chat's: it has one corner, and the longest words over it are French and Finnish. A list that
@@ -489,9 +497,9 @@ test.describe("the crest of one's team in the lobby", () => {
   for (const [width, height] of lobbySizes)
     test(`with the longest name and a number of three digits it lies over nothing at ${width}x${height}, and the page is no higher for it`, async ({ page }) => {
       await mockSocial(page, { unread: waits(200, 128) });
-      await giveTeam(page, LONGEST);
       for (const language of lobbyLanguages) {
         await playServer(page, { size: { width, height }, language }, () => []);
+        await giveTeam(page, LONGEST);
         await page.goto("/");
         const where = `${language} ${width}x${height}`;
         await expect(page.locator(".lobbyDailyButton"), where).toBeVisible();
@@ -522,8 +530,8 @@ test.describe("the crest of one's team in the lobby", () => {
 
   test("its place on a phone is there before it is known who looks, and nothing moves with what comes later", async ({ page }) => {
     const social = await mockSocial(page);
-    await giveTeam(page, "Night Owls");
     await playServer(page, { size: PHONE }, () => []);
+    await giveTeam(page, "Night Owls");
     let letIn = (): void => undefined;
     const isLetIn = new Promise<void>((resolve) => (letIn = resolve));
     await page.route("**/auth/me", async (route) => {

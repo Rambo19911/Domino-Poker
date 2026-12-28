@@ -50,7 +50,7 @@
 
 /* A head stands in the upper corners, or the first room of a list: the lower two alone. The last column of several, and a
    chat, have the one that is free. */
-:where(.infoPanel, .classicPanel, .mpColumn, .cupCorners, .pyramidLayer .cupPanel, .classicRoomsCorners) {
+:where(.infoPanel, .classicPanel, .mpColumn, .cupCorners, .pyramidLayer .cupPanel, .teamsLayer .cupPanel, .classicRoomsCorners) {
   --frame-tl: none;
   --frame-tr: none;
 }
@@ -73,6 +73,18 @@
 
 @media (max-width: 1100px), (max-height: 680px) {
   :where(.mpColumn, .classicRoomsCorners) {
+    --frame-lines: none;
+  }
+}
+
+/* The field of the chat stands near one of its corners, and the list of members comes down to the other. */
+:where(.teamsLayer .cupPanel) {
+  --frame-size: 44px;
+}
+
+/* On a phone it fills the screen, up to its edge. */
+@media (max-width: 820px) {
+  :where(.teamsLayer .cupPanel) {
     --frame-lines: none;
   }
 }

@@ -5,93 +5,96 @@ import { useEffect, useState } from "react";
 import { useFriendWords } from "../../lib/friends/useFriendWords";
 import type { Locale } from "../../lib/i18n";
 import { useSocial } from "../../lib/social/useSocial";
+import { useSwitches } from "../../lib/switches/useSwitches";
+import { TEAMS_NAME } from "../../lib/teams/brand";
+import { crestAddress } from "../../lib/teams/crest";
 import type { TeamNewsTexts } from "../../lib/teams/newsTexts";
+import type { OwnTeam, TeamOnCrest } from "../../lib/teams/ownTeam";
 import { ReliefIcon } from "../ui/ReliefIcon";
-
-/** The player's own team, as far as the lobby shows it. */
-export interface OwnTeam {
-  readonly name: string;
-  /** The letters that stand in brackets beside the name. */
-  readonly tag: string;
-  /** The address of its crest's picture, which is a square. */
-  readonly crest: string;
-}
-
-/** What is shown to who has no team: the sign of this part of the game, with its name, which is the same in every language. */
-const NO_TEAM = { name: "Teams", crest: undefined };
-
-/** The team of the player who looks, null without one. The server does not tell of teams yet. */
-function useOwnTeam(): OwnTeam | null {
-  return null;
-}
 
 /** Where a button stands: on the rim of the player's picture, or first among a phone's small plates. */
 type CrestPlace = "rim" | "plate";
+const LOOK: Readonly<Record<CrestPlace, string>> = { rim: "lobbyCrest lobbyCrestRim", plate: "lobbyCrest lobbyCrestPlate" };
 
 /**
  * The way to one's team, drawn alike for whoever has one, has none, or has no account. Both places are on the page, and
- * the style sheet shows one. `onOpen` is told why a guest needs an account for it, or null while those words are on their way.
+ * the style sheet shows one. With Teams switched off there is none, and no place is kept for it. `onOpen` is told why a
+ * guest needs an account for it, or null while those words are on their way.
  */
-export function LobbyCrest({ place, isKnown, locale, onOpen }: {
+export function LobbyCrest({ place, own, locale, onOpen }: {
   readonly place: CrestPlace;
-  /** Whether the player is a guest or an account is known. Until then the button is an empty place. */
-  readonly isKnown: boolean;
+  readonly own: TeamOnCrest;
   readonly locale: Locale;
   readonly onOpen: (reason: string | null) => void;
 }) {
-  const team = useOwnTeam();
+  const { isOn } = useSwitches();
   const unread = useSocial((now) => now?.unread.team ?? 0);
   const requests = useSocial((now) => now?.unread.teamRequests ?? 0);
   const words = useFriendWords(true, locale);
+  if (!isOn("teams")) return null;
   return (
-    <CrestButton place={place} team={team} unread={unread} requests={requests} isKnown={isKnown} locale={locale} onOpen={() => onOpen(words?.("reasonTeam") ?? null)} />
+    <CrestButton place={place} team={own.team} isNew={unread > 0 || own.hasEnded} requests={requests} isKnown={own.isKnown} locale={locale} onOpen={() => onOpen(words?.("reasonTeam") ?? null)} />
   );
 }
 
 /** The button itself. The number and the dot lie on the picture, so they move nothing. */
-export function CrestButton({ place, team, unread, requests, isKnown, locale, onOpen }: {
+export function CrestButton({ place, team, isNew, requests, isKnown, locale, onOpen }: {
   readonly place: CrestPlace;
   readonly team: OwnTeam | null;
-  /** How much is new in the team, and how much waits for its leader, as the server has counted. */
-  readonly unread: number;
+  /** There is something they have not read: in the team, or of how their last one ended. */
+  readonly isNew: boolean;
+  /** How much waits for the leader, as the server has counted. */
   readonly requests: number;
+  /** Until it is known who looks, and what team they have, the button is an empty place. */
   readonly isKnown: boolean;
   readonly locale: Locale;
   readonly onOpen: () => void;
 }) {
-  const { name, crest } = team ?? NO_TEAM;
-  const said = useSaid(name, unread, requests, locale);
+  const name = team?.name ?? TEAMS_NAME;
+  const said = useSaid(name, isNew, requests, locale);
   return (
     <button
-      className={place === "rim" ? "lobbyCrest lobbyCrestRim" : "lobbyCrest lobbyCrestPlate"}
+      className={LOOK[place]}
       type="button"
       disabled={!isKnown}
       aria-label={said}
       title={team === null ? undefined : `${team.name} [${team.tag}]`}
-      data-dot={(unread > 0 && requests === 0) || undefined}
+      data-dot={(isNew && requests === 0) || undefined}
       onClick={onOpen}
     >
-      <CrestPicture crest={crest} count={requests} />
+      <CrestPicture code={team?.crest} count={requests} />
       {/* On the rim the player's own name is right below: a team is known there by its crest alone. */}
       {team === null || place === "plate" ? <span className="crestName">{name}</span> : null}
     </button>
   );
 }
 
-/** The crest, or without one the sign of Teams; and on it how much waits, if anything does. */
-function CrestPicture({ crest, count }: { readonly crest: string | undefined; readonly count: number }) {
+/** As wide as the crest is on the rim, the larger of its two places (lobby-club.css): one picture for both. */
+const WIDTH = 96;
+
+/** The crest, or without a team the sign of Teams; and on it how much waits, if anything does. */
+function CrestPicture({ code, count }: { readonly code: string | undefined; readonly count: number }) {
   return (
     <span className="crestPicture">
-      {crest === undefined ? <ReliefIcon name="teams" /> : <img src={crest} alt="" draggable={false} />}
+      {code === undefined ? <TeamsSign /> : <Crest code={code} width={WIDTH} />}
       {count > 0 ? <b className="crestCount">{count}</b> : null}
     </span>
   );
 }
 
+const TeamsSign = () => <ReliefIcon name="teams" />;
+
+/** The picture of a crest that is shown `width` pixels of the page wide; where it does not come, the sign of Teams. */
+export function Crest({ code, width }: { readonly code: string; readonly width: number }) {
+  const address = crestAddress(code, width);
+  const [missing, setMissing] = useState<string | null>(null);
+  return missing === address ? <TeamsSign /> : <img key={address} src={address} alt="" draggable={false} onError={() => setMissing(address)} />;
+}
+
 /** What is read aloud: the name, and what waits. Those words come once something does: in all languages they would make the page's first load heavier. */
-function useSaid(name: string, unread: number, requests: number, locale: Locale): string {
+function useSaid(name: string, isNew: boolean, requests: number, locale: Locale): string {
   const [words, setWords] = useState<TeamNewsTexts | null>(null);
-  const isWanted = unread > 0 || requests > 0;
+  const isWanted = isNew || requests > 0;
   useEffect(() => {
     if (!isWanted) return;
     // Without a connection the name alone is said.

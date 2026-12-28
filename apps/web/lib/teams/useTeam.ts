@@ -1,6 +1,6 @@
 "use client";
 
-import { myTeamSchema, teamBehindLinkSchema, teamListSchema, type MyTeam, type TeamBehindLink, type TeamList } from "@domino-poker/shared";
+import { teamBehindLinkSchema, teamListSchema, type TeamBehindLink, type TeamList } from "@domino-poker/shared";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import type { UseAuthUser } from "../auth/useAuthUser";
@@ -8,10 +8,10 @@ import { LatestAnswer, useLatestAnswer } from "../friends/latestAnswer";
 import type { Viewer } from "../friends/viewer";
 import { Kept } from "../social/Kept";
 import { useSocialNews } from "../social/useSocial";
+import { mine } from "./mine";
 import { isTeamNews, teamState, type AllHeard, type TeamState } from "./model";
 import { doTeamDeed, type Body, type Deed, type Outcome } from "./teamsApi";
 
-const mine = new LatestAnswer<MyTeam>("/teams/mine", myTeamSchema);
 const list = new LatestAnswer<TeamList>("/teams/list", teamListSchema);
 
 /** One press of the player, with what it is about. */
@@ -46,7 +46,8 @@ export interface Team {
   readonly refresh: () => void;
 }
 
-type Account = Pick<UseAuthUser, "status" | "user" | "getToken" | "applyBalance" | "refresh">;
+/** Of the account, what Teams needs. */
+export type Account = Pick<UseAuthUser, "status" | "user" | "getToken" | "applyBalance" | "refresh">;
 /** Who plays here: `null` is a guest; `undefined`: it is not known yet. */
 type Who = Viewer | null | undefined;
 

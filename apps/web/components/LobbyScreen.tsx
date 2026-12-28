@@ -46,6 +46,7 @@ import { PlayerWindows } from "./profile/PlayerWindows";
 import { Decor } from "./decor/Decor";
 import { BackgroundMotion } from "./background/BackgroundMotion";
 import { Atmosphere } from "./season/Atmosphere";
+import { useLazyTeamsLayer } from "./teams/LazyTeamsLayer";
 import { LobbyCrest } from "./teams/LobbyCrest";
 import { Presence } from "./usePresence";
 import { CloseIcon } from "./ui/CloseIcon";
@@ -59,6 +60,7 @@ import type { FriendTexts } from "../lib/friends/texts";
 import { NO_LINK, type FriendLink } from "../lib/friends/useFriendLink";
 import { useFriendWords } from "../lib/friends/useFriendWords";
 import { useSocial } from "../lib/social/useSocial";
+import { useOwnTeam } from "../lib/teams/ownTeam";
 import { avatarUrl } from "../lib/auth/avatarUrl";
 import { useSignInFirst } from "../lib/auth/afterAuth";
 import type { UseAuthUser } from "../lib/auth/useAuthUser";
@@ -117,18 +119,23 @@ type LobbyAuth = Pick<
   | "refresh"
 >;
 
-/** The Daily Pyramid in the lobby. Without the two actions its buttons can not be pressed. */
-interface LobbyPyramid extends PyramidActions {
-  /** Whether its layer is open, and the two ways to change that. */
+/** Whether a layer is open, and the two ways to change that. */
+interface LayerWays {
   readonly open: boolean;
   readonly onOpen: () => void;
   readonly onClose: () => void;
+}
+
+const NO_WAYS: LayerWays = { open: false, onOpen: () => undefined, onClose: () => undefined };
+
+/** The Daily Pyramid in the lobby. Without the two actions its buttons can not be pressed. */
+interface LobbyPyramid extends PyramidActions, LayerWays {
   readonly day: PyramidToday;
 }
 
 /**
  * The dialogs the lobby opens over itself, one at a time. The layers of the cup, the
- * Boss Arena and the Daily Pyramid are not among them: they follow the address
+ * Boss Arena, the Daily Pyramid and Teams are not among them: they follow the address
  * (`useCupArena`, `useLayerAddress`), and a dialog can lie over them.
  */
 type LobbyDialog = "settings" | "rules" | "leaderboard" | "tasks" | "store" | "slots" | "auth" | "news" | "friends";
@@ -151,6 +158,7 @@ export function LobbyScreen({
   bossArena,
   bossTickets,
   pyramid,
+  teams = NO_WAYS,
   classic,
   tasksRefreshSignal,
   selectedRoundCount,
@@ -181,6 +189,7 @@ export function LobbyScreen({
   readonly bossTickets: BossTickets;
   /** Nothing of the Daily Pyramid is drawn without it. */
   readonly pyramid?: LobbyPyramid;
+  readonly teams?: LayerWays;
   /** Classic Domino in the lobby. `null` without its switch: nothing of it is drawn or asked for. */
   readonly classic: LobbyClassic | null;
   /** Palielinās pēc katras SP spēles pabeigšanas → dienas + nedēļas uzdevumu progress atsvaidzinās. */
@@ -266,10 +275,9 @@ export function LobbyScreen({
     audio.play("uiClick");
     showFriends();
   };
-  // The screen of Teams is still to come: an account goes nowhere yet, and a guest to no place after registering.
-  const openTeams = (reason: string | null): void => {
-    if (!isAuthed) signInFirst.ask(null, linkReason ?? reason);
-  };
+  const teamsLayer = useTeamsLayer(teams, audio);
+  const ownTeam = useOwnTeam(auth, teamsLayer.isOpen);
+  const wayToTeams = useWayToTeams({ isAuthed, signInFirst, linkReason, onEnter: teamsLayer.enter, onOpen: teams.onOpen });
   const guestAsks: GuestAsks | null = auth.status === "anonymous" ? { ask: (ask, reason) => signInFirst.ask({ to: "friends", ask }, linkReason ?? reason), isCardKept: false } : null;
   const openNews = () => openDialog("news");
 
@@ -284,7 +292,7 @@ export function LobbyScreen({
   const pyramidOpen = pyramid?.open ?? false;
   const pyramidLayer = useWheelLayer(pyramidOpen, () => pyramid?.onOpen(), PYRAMID_BRANCH, audio);
   // A layer lies over the lobby: nothing behind it can be reached.
-  const layerOpen = cupLayer.open || bossArena.open || pyramidOpen;
+  const layerOpen = cupLayer.open || bossArena.open || pyramidOpen || teamsLayer.isOpen;
   // Domino Poker's parts: the whole lobby without Classic's switch. With it, Classic's side
   // (a chunk of its own) makes the parts of the game the coin shows out of these.
   const poker: LobbyParts = {
@@ -320,7 +328,7 @@ export function LobbyScreen({
     const isCalm = dialog === null && setup === undefined;
     const noDialog = isCalm && friendLink.word === null;
     const friends = { labels: t, locale, isKnown: auth.status !== "loading", onOpen: openFriends };
-    const crest = { isKnown: auth.status !== "loading", locale, onOpen: openTeams };
+    const crest = { own: ownTeam, locale, onOpen: wayToTeams.go };
     const parcels = { rewards: waiting, locale, localeCode: t.localeCode, covered: !noDialog || layerOpen };
     return (
       <main className="lobbyShell" data-cup-open={layerOpen ? "" : undefined}>
@@ -517,6 +525,9 @@ export function LobbyScreen({
           <Presence open={pyramidOpen}>
             <PyramidOverLobby pyramid={pyramid} locale={locale} viewer={arenaViewer(auth.status)} own={auth.user?.publicKey ?? null} origin={pyramidLayer.origin} />
           </Presence>
+          <Presence open={teamsLayer.isOpen}>
+            {teamsLayer.Layer && <teamsLayer.Layer auth={auth} audio={audio} labels={t} locale={locale} origin={teamsLayer.origin} onClose={teams.onClose} />}
+          </Presence>
         </PlayerWindows>
 
         <Presence open={dialog === "auth"}>
@@ -538,8 +549,9 @@ export function LobbyScreen({
             playClick={() => audio.play("uiClick")}
             {...signInFirst.forWindow}
             reason={signInFirst.forWindow.reason ?? linkReason}
+            onSignedIn={wayToTeams.onSignedIn}
             onClose={() => {
-              signInFirst.closed();
+              wayToTeams.closed();
               closeDialog("auth")();
             }}
           />
@@ -803,6 +815,43 @@ function useWheelLayer(open: boolean, onEnter: () => void, branch: string, audio
 const CUP_BRANCH = "[data-cup-branch]";
 const BOSS_BRANCH = "[data-boss-branch]";
 const PYRAMID_BRANCH = "[data-pyramid-branch]";
+const TEAM_CREST = ".lobbyCrest";
+
+/** The layer of Teams, which grows from the team's crest. It is open as soon as its code has come: so long the lobby is there and can be used. */
+function useTeamsLayer({ open, onOpen, onClose }: LayerWays, audio: AudioSettings) {
+  const Layer = useLazyTeamsLayer(open, onClose);
+  const isOpen = Layer !== null;
+  return { ...useWheelLayer(isOpen, onOpen, TEAM_CREST, audio), Layer, isOpen };
+}
+
+/**
+ * The crest leads an account to its team. A guest signs in first and is there then, but not one who came by a friend's
+ * link: that has a way of its own. A window closed without an account is the end of the way.
+ */
+function useWayToTeams({ isAuthed, signInFirst, linkReason, onEnter, onOpen }: {
+  readonly isAuthed: boolean;
+  readonly signInFirst: ReturnType<typeof useSignInFirst>;
+  readonly linkReason: ReturnType<typeof useLinkReason>;
+  readonly onEnter: () => void;
+  readonly onOpen: () => void;
+}) {
+  const isNext = useRef(false);
+  return {
+    go: (reason: string | null): void => {
+      if (isAuthed) return onEnter();
+      isNext.current = linkReason === undefined;
+      signInFirst.ask(null, isNext.current ? reason : linkReason);
+    },
+    onSignedIn: (): void => {
+      signInFirst.forWindow.onSignedIn();
+      if (isNext.current) onOpen();
+    },
+    closed: (): void => {
+      isNext.current = false;
+      signInFirst.closed();
+    }
+  };
+}
 
 /** The Weekly Cup in the lobby: its branch on the wheel while there is a cup, and its layer over the lobby. */
 interface CupLayer extends WheelLayer {

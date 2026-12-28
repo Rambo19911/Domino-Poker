@@ -2,7 +2,7 @@
 import { social, type DailyRewards, type TreeView } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useEffect } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LobbyScreen } from "../components/LobbyScreen";
 import { cupModel } from "../lib/cup/model";
@@ -20,17 +20,19 @@ import { PYRAMID_HASH, PYRAMID_MARKS } from "../lib/pyramid/brand";
 import type { PyramidToday } from "../lib/pyramid/usePyramidDay";
 import { useLayerAddress } from "../lib/shell/useLayerAddress";
 import { SocialLineProvider } from "../lib/social/SocialLineProvider";
+import { TEAMS_HASH, TEAMS_MARKS } from "../lib/teams/brand";
 import { bossTickets } from "./boss/tickets";
 import { viewOf, type ViewInput } from "./cup/views";
 import { StubSocket, stubSockets } from "./live/stubSocket";
 import { keyOf } from "./publicKey";
+import { asMember } from "./teams/answers";
 
 /**
  * Pins the lobby's layers as a player meets them: each top-bar button opens its
  * dialog and the dialog closes again; the cup's branch on the wheel and on the
  * compact panel open the cup's layer; a dialog opened from the cup's layer lies
  * over it and closes first. The Boss Arena and the Daily Pyramid are branches
- * and layers of their own.
+ * and layers of their own; Teams has a layer that grows from the team's crest.
  */
 
 const t = getAppStrings("en");
@@ -46,9 +48,10 @@ const LAYERS = {
   slots: ".slotsDialog",
   auth: ".authDialog",
   news: ".whatsNewDialog",
-  cup: ".cupArena:not(.bossArena, .pyramidLayer)",
+  cup: ".cupArena:not(.bossArena, .pyramidLayer, .teamsLayer)",
   boss: ".bossArena",
-  pyramid: ".pyramidLayer"
+  pyramid: ".pyramidLayer",
+  teams: ".teamsLayer"
 } as const;
 type Layer = keyof typeof LAYERS;
 
@@ -155,6 +158,7 @@ function Lobby({ status = "authenticated", withUser = true, cup = null, pyramid 
   const audio = useAudioSettings();
   const cupArena = useCupArena();
   const layer = useLayerAddress(PYRAMID_HASH, PYRAMID_MARKS);
+  const teams = useLayerAddress(TEAMS_HASH, TEAMS_MARKS);
   const auth = authOf(status, withUser);
   const enterCup = cupArena.enter;
   useEffect(() => {
@@ -173,6 +177,7 @@ function Lobby({ status = "authenticated", withUser = true, cup = null, pyramid 
       bossArena={useBossArena()}
       bossTickets={bossTickets()}
       {...(pyramid ? { pyramid: { open: layer.open, onOpen: layer.enter, onClose: layer.leave, day: TODAY } } : {})}
+      teams={{ open: teams.open, onOpen: teams.enter, onClose: teams.leave }}
       onPlayBossTicket={() => undefined}
       cupTable={null}
       classic={null}
@@ -249,6 +254,7 @@ beforeEach(() => {
       }
       if (newestNotes !== null && url.includes("/update/seen")) return Promise.resolve(Response.json({ version: "8.4" }));
       if (rewards !== null && url.endsWith("/daily/rewards")) return Promise.resolve(Response.json(rewards));
+      if (url.endsWith("/teams/mine")) return Promise.resolve(Response.json(asMember()));
       if (url.endsWith("/daily/tree/grow")) return Promise.resolve(Response.json({ error: "insufficient_coins" }, { status: 409 }));
       return String(url).endsWith("/weekly/tasks")
         ? Promise.resolve(new Response(JSON.stringify(weeklyAnswer()), { status: 200, headers: { "Content-Type": "application/json" } }))
@@ -933,5 +939,54 @@ describe("the Daily Pyramid's branch and layer", () => {
     backTo("/#boss-arena");
     expect(shownLayers()).toEqual(arena);
     expect(document.activeElement).not.toBe(document.body);
+  });
+});
+
+describe("the crest of one's team and the layer of Teams", () => {
+  const PLACES = [".lobbyCrestRim", ".lobbyCrestPlate"] as const;
+  const crest = (place: string): HTMLButtonElement => document.querySelector<HTMLButtonElement>(place)!;
+  const layer = (): HTMLElement | null => document.querySelector<HTMLElement>(LAYERS.teams);
+  const isLobbyReached = (): boolean => !document.querySelector(".lobbyContent")!.hasAttribute("inert");
+  // How long its code takes to come the first time depends on how busy the computer is.
+  beforeAll(() => import("../components/teams/TeamsLayer"), 60_000);
+  /** The layer is code of its own, and comes a moment after it is asked for. */
+  const comes = (): Promise<void> =>
+    vi.waitFor(async () => {
+      await settle();
+      expect(layer()).not.toBeNull();
+    });
+  /** Only this one of the two crests is drawn, as in a browser. */
+  const drawOnly = (place: string): void =>
+    void vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
+      return (PLACES.some((other) => other !== place && this.matches(other)) ? [] : [{}]) as unknown as DOMRectList;
+    });
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each(PLACES)("opens from %s over a lobby that can not be reached; Escape closes it, and the focus is on the crest again", async (place) => {
+    drawOnly(place);
+    render(<Lobby />);
+    await vi.waitFor(() => expect(crest(place).disabled).toBe(false));
+    click(crest(place));
+    await comes();
+    expect(shownLayers()).toEqual(["teams"]);
+    expect(window.location.hash).toBe("#teams");
+    expect(isLobbyReached()).toBe(false);
+    // By this the style sheet hides the lobby's buttons: its own way out stands there.
+    expect(layer()!.dataset.state).toBe("open");
+    expect(layer()!.contains(document.activeElement)).toBe(true);
+    expect(screen.queryByRole("region", { name: t.installPromptTitle })).toBeNull();
+    escape();
+    expect(shownLayers()).toEqual([]);
+    expect(window.location.hash).toBe("");
+    expect(isLobbyReached()).toBe(true);
+    expect(document.activeElement).toBe(crest(place));
+  });
+
+  it("opens by its address", async () => {
+    window.history.replaceState(null, "", "/#teams");
+    render(<Lobby />);
+    await comes();
+    expect(shownLayers()).toEqual(["teams"]);
+    expect(isLobbyReached()).toBe(false);
   });
 });

@@ -1,5 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { asMember } from "../../apps/web/test/teams/answers";
+
 // What the lobby is made of, and which of its parts lie over one another: the owner's
 // rule is that none does, at any size.
 //
@@ -55,23 +57,16 @@ export const crestOf = (page: Page): Locator => page.locator(".lobbyCrest:enable
 const CREST = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M4 4H96V60Q96 84 50 97Q4 84 4 60Z" fill="#2459bd" stroke="#d9a840" stroke-width="4"/></svg>';
 
 /**
- * Called before the page is opened: its account is in this team. The server tells of no team yet, so the page's own
- * question for it is answered here; once the server does, its answer belongs in this place.
+ * Called before the page is opened: its account is in this team, by the server's answer. That is given in the page itself:
+ * a test that plays the server sets its own routes afterwards, and of two the last one answers. So the crest's picture
+ * comes only where this is called after them; else the sign of Teams stands in its place, as wide and as high.
  */
 export async function giveTeam(page: Page, name: string, tag = "OWL"): Promise<void> {
-  const crest = "/e2e-crest.svg";
-  await page.route(`**${crest}`, (route) => route.fulfill({ contentType: "image/svg+xml", body: CREST }));
-  await page.route(/\/_next\/static\/.+\.js/u, async (route) => {
-    // A script still on its way when the test has ended and closed the page is nobody's fault.
-    const response = await route.fetch({ maxRetries: 3 }).catch((error: unknown) => {
-      if (String(error).includes("has been closed")) return null;
-      throw error;
-    });
-    if (response === null) return;
-    const script = await response.text();
-    const answered = script.replace("const team = useOwnTeam();", () => `const team = isKnown ? ${JSON.stringify({ name, tag, crest })} : null;`);
-    await route.fulfill({ response, body: answered });
-  });
+  await page.route("**/teams/crest/**", (route) => route.fulfill({ contentType: "image/svg+xml", body: CREST }));
+  await page.addInitScript((team) => {
+    const ask = window.fetch.bind(window);
+    window.fetch = (address, init) => (String(address).endsWith("/teams/mine") ? Promise.resolve(Response.json(team)) : ask(address, init));
+  }, asMember({ name, tag }));
 }
 
 /** The round plates about the wheel. */

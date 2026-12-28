@@ -1,0 +1,272 @@
+import { createHash, randomUUID } from "node:crypto";
+
+import { CREST_SIZES, type PublicKey } from "@domino-poker/shared";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { Client } from "pg";
+
+import { getAppStrings, type Locale } from "../../apps/web/lib/i18n";
+import { DEFAULT_GLASS_SETTINGS, GLASS_CHANGE_EVENT, GLASS_SETTINGS_KEY, glassCss } from "../../apps/web/lib/glass/settings";
+import { teamTexts } from "../../apps/web/lib/teams/texts";
+import { THEME_IDS } from "../../apps/web/lib/theme";
+import { asLeader, asMember, outside } from "../../apps/web/test/teams/answers";
+import { LAPTOP, PHONE, playServer, wear } from "./decor-parts";
+import { crestOf, overlapsOf } from "./lobby-parts";
+import { serverOrigin } from "./ports";
+import { pressUntil } from "./press-until";
+import { readings, type Reading } from "./readable";
+
+// The layer of Teams over the lobby: how one comes to it and away again, what stands where in it on a computer and on a
+// phone, and that it is read in every look. First with a server played by the test, then with the real one.
+
+const FULL_HD = { width: 1920, height: 1080 };
+const SMALL_PHONE = { width: 360, height: 640 };
+const labels = getAppStrings("en");
+
+/** A team whose name is as long as one may be, in the widest letters. */
+const LONGEST = { name: "WWWWWWWWW WWWWWWWWWW", tag: "WWWW" };
+
+/** The parts of the layer, each by what a player would call it. */
+const PARTS = {
+  "the crest in the head": ".tmHeadCrest",
+  "the name": ".tmHead h2",
+  "the tag, and who is online": ".tmHeadWords",
+  "the way out": ".tmCorner",
+  "the tabs": ".tmTabs",
+  "the team": ".tmLists, .tmPage",
+  "the crest in the hall": ".tmArt > :is(img, .reliefIcon)",
+  "the chat": ".tmChat"
+};
+
+const layer = (page: Page) => page.locator(".teamsLayer");
+
+/** The layer opened by its address, for an account to whom the server says this of its team. */
+async function openLayer(page: Page, size: { readonly width: number; readonly height: number }, mine: object, language: Locale = "en"): Promise<void> {
+  await playServer(page, { size, language }, () => [], { "/teams/mine": mine });
+  await page.goto("/#teams");
+  await expect(layer(page).locator("h2")).toHaveText("name" in mine ? (mine.name as string) : "Teams");
+  // It grows out of the lobby, and is not where it will be before that. What goes by the scrolling of a column never ends by itself.
+  await layer(page).evaluate((whole) => Promise.all(whole.getAnimations({ subtree: true }).filter(({ timeline }) => timeline === document.timeline).map(({ finished }) => finished)));
+}
+
+const boxOf = async (page: Page, part: string) => (await page.locator(part).boundingBox())!;
+
+test.describe("the layer of Teams", () => {
+  for (const size of [LAPTOP, FULL_HD, { width: 1280, height: 640 }, { width: 1100, height: 768 }, { width: 900, height: 650 }])
+    test(`has everything side by side at ${size.width}x${size.height}, and nothing lies over anything`, async ({ page }) => {
+      await openLayer(page, size, asMember(LONGEST), "hu");
+      expect(await overlapsOf(page, PARTS)).toEqual([]);
+      // The longest name is whole.
+      expect(await page.locator(".tmHead h2").evaluate((name) => name.scrollWidth - name.clientWidth)).toBe(0);
+      const [team, chat, panel] = [await boxOf(page, ".tmTeam"), await boxOf(page, ".tmChat"), await boxOf(page, ".teamsLayer .cupPanel")];
+      for (const column of [team, chat]) expect(column.y + column.height, "down to the edge").toBeCloseTo(panel.y + panel.height, -1);
+      const isWide = size.width > 1000;
+      await expect(page.locator(".tmStage")).toBeVisible({ visible: isWide });
+      if (!isWide) return;
+      const hall = await boxOf(page, ".tmStage");
+      expect([team.x + team.width, hall.x + hall.width].map(Math.round), "one beside the other").toEqual([hall.x, chat.x].map(Math.round));
+    });
+
+  // A line of the chat with its name is 38 px high, or 57 with two rows of words, and the field to write in 73.
+  for (const [size, lines, high] of [[LAPTOP, 10, 59], [FULL_HD, 18, 50]] as const)
+    test(`has room for ${lines} lines of the chat at ${size.width}x${size.height}`, async ({ page }) => {
+      await openLayer(page, size, asLeader());
+      const chat = await boxOf(page, ".tmChat");
+      expect(chat.height - 73).toBeGreaterThanOrEqual(lines * high);
+      expect(chat.width).toBeGreaterThanOrEqual(400);
+    });
+
+  for (const look of ["default", "winter", "bubbles"])
+    test(`has the crest standing on the middle of the marble (${look})`, async ({ page }) => {
+      await openLayer(page, LAPTOP, asMember());
+      await putOn(page, look);
+      // The upper edge of the marble's side, from the stand's own picture: the first dark row under the light of its top.
+      const [hall, crest] = [await boxOf(page, ".tmHall"), await boxOf(page, ".tmArt > :is(img, .reliefIcon)")];
+      const marble = look === "bubbles" ? { top: hall.y + hall.height * 0.12, bottom: hall.y + hall.height * 0.38 } : { top: hall.y + hall.height * 0.71, bottom: hall.y + hall.height * 0.77 };
+      const foot = crest.y + crest.height * 0.97;
+      expect(foot).toBeGreaterThan(marble.top);
+      expect(foot).toBeLessThan(marble.bottom);
+      expect(crest.x + crest.width / 2).toBeCloseTo(hall.x + hall.width / 2, 0);
+    });
+
+  for (const size of [PHONE, SMALL_PHONE])
+    test(`has one part at a time on a phone of ${size.width}x${size.height}, over the whole screen`, async ({ page }) => {
+      await openLayer(page, size, asMember(LONGEST), "hu");
+      const t = teamTexts("hu");
+      await expect(page.getByRole("tab")).toHaveText([t("tabChat"), t("bank"), t("members")]);
+      for (const [nth, shown] of [".tmChat", ".tmPage", ".tmPage"].entries()) {
+        await page.getByRole("tab").nth(nth).click();
+        expect(await overlapsOf(page, PARTS)).toEqual([]);
+        const part = await boxOf(page, shown);
+        expect([part.x, part.width, part.y + part.height]).toEqual([0, size.width, size.height]);
+      }
+      expect(await layer(page).evaluate((whole) => [...whole.querySelectorAll("*")].filter((part) => part.getBoundingClientRect().right > innerWidth + 0.5).map(({ className }) => className))).toEqual([]);
+      expect(await page.locator(".teamsLayer .cupPanel").evaluate((panel) => getComputedStyle(panel, "::before").content), "no corners").toBe("none");
+      await expect(page.locator(".tmStage")).toHaveCount(0);
+    });
+
+  for (const [who, mine, size, lines] of [["a member of a team with the longest name", asMember(LONGEST), LAPTOP, 7], ["a member on a phone", asMember(), PHONE, 7], ["who has no team", outside(), LAPTOP, 4]] as const)
+    test(`is read in every look by ${who}, with Glass and without`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await openLayer(page, size, mine);
+      for (const isGlassOn of [false, true]) {
+        await setGlass(page, isGlassOn);
+        for (const look of THEME_IDS) {
+          await putOn(page, look);
+          // While a look is still being painted its words are not found: every line is read, or it is asked again.
+          let words: Reading[] = [];
+          await expect.poll(async () => (words = await readings(page, page.locator(".teamsLayer, .teamsLayer *"))).length, look).toBe(lines);
+          expect.soft(words.filter(({ contrast }) => contrast < 4.5).map(({ words: line, contrast }) => `${line}: ${contrast.toFixed(2)}`), `${look}, Glass ${isGlassOn ? "on" : "off"}`).toEqual([]);
+        }
+      }
+    });
+});
+
+/** In another look, with the layer's own pictures there too: `wear` waits for the lobby's. */
+async function putOn(page: Page, look: string): Promise<void> {
+  await wear(page, look);
+  await layer(page).evaluate((whole) => {
+    const pictures = [whole, ...whole.querySelectorAll("*")].flatMap((part) => [...getComputedStyle(part).backgroundImage.matchAll(/url\("([^"]+)"\)/gu)].map(([, url]) => url!));
+    return Promise.all([...new Set(pictures)].map((url) => Object.assign(new Image(), { src: url }).decode())).then(() => undefined);
+  });
+  await page.waitForTimeout(100);
+}
+
+async function setGlass(page: Page, isOn: boolean): Promise<void> {
+  const settings = { ...DEFAULT_GLASS_SETTINGS, enabled: isOn };
+  await page.evaluate(
+    ([css, key, saved, changed]) => {
+      delete document.documentElement.dataset.glass;
+      Object.assign(document.documentElement.dataset, css.attrs);
+      for (const [name, value] of Object.entries(css.vars)) document.documentElement.style.setProperty(name, value);
+      localStorage.setItem(key, saved);
+      window.dispatchEvent(new CustomEvent(changed));
+    },
+    [glassCss(settings), GLASS_SETTINGS_KEY, JSON.stringify(settings), GLASS_CHANGE_EVENT] as const
+  );
+}
+
+test.describe("the way to Teams and back", () => {
+  for (const size of [LAPTOP, PHONE])
+    test(`is the crest, and leaves nothing of the lobby within reach until it is closed again (${size.width}x${size.height})`, async ({ page }) => {
+      await playServer(page, { size }, () => [], { "/teams/mine": asMember() });
+      await page.goto("/");
+      await expect(crestOf(page)).toHaveAccessibleName("Owls");
+      const bar = page.locator(".lobbyTopBar");
+      await expect(bar).toBeVisible();
+      await pressUntil(crestOf(page), layer(page));
+      await expect(page).toHaveURL(/#teams$/u);
+      await expect(layer(page).getByRole("button", { name: labels.close })).toBeFocused();
+      await expect(bar).toBeHidden();
+      // Round once with the keyboard: only what is in the layer is reached, or the browser's own.
+      for (let step = 0; step < 6; step += 1) {
+        await page.keyboard.press("Tab");
+        expect(await page.evaluate(() => document.activeElement === document.body || document.activeElement!.closest(".teamsLayer") !== null || document.activeElement!.tagName === "NEXTJS-PORTAL")).toBe(true);
+      }
+      await page.keyboard.press("Escape");
+      await expect(layer(page)).toHaveCount(0);
+      await expect(page).not.toHaveURL(/#/u);
+      await expect(bar).toBeVisible();
+      await expect(crestOf(page)).toBeFocused();
+      await crestOf(page).press("Enter");
+      await expect(layer(page)).toBeVisible();
+      await page.goBack();
+      await expect(layer(page)).toHaveCount(0);
+      await expect(crestOf(page)).toBeFocused();
+    });
+
+  test("opens the rules over the layer, and gives the focus back to the button", async ({ page }) => {
+    await openLayer(page, LAPTOP, asMember());
+    const rules = layer(page).getByRole("button", { name: teamTexts("en")("rules") });
+    await rules.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText(teamTexts("en")("rules"));
+    const { x, y, width, height } = (await dialog.boundingBox())!;
+    expect(await page.evaluate(([left, top]) => document.elementFromPoint(left!, top!)!.closest('[role="dialog"]') !== null, [x + width / 2, y + height / 2])).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(rules).toBeFocused();
+  });
+});
+
+test.describe("Teams on the real server", () => {
+  test.afterEach(({ browser }) => Promise.all(browser.contexts().map((context) => context.close())));
+
+  async function visit(browser: Browser, token: string | null, path = "/"): Promise<Page> {
+    const context = await browser.newContext({ viewport: LAPTOP, reducedMotion: "reduce" });
+    if (token !== null) await context.addInitScript((mine) => localStorage.setItem("domino-poker-auth-token", mine), token);
+    const page = await context.newPage();
+    await page.goto(path);
+    return page;
+  }
+
+  test("a guest who presses the button registers, and is in Teams then", async ({ browser }) => {
+    const page = await visit(browser, null);
+    const window = page.getByRole("dialog");
+    await pressUntil(crestOf(page), window);
+    const name = `teams${randomUUID().slice(0, 8)}`;
+    await window.locator('input[autocomplete="username"]').fill(name);
+    for (const field of await window.locator('input[type="password"]').all()) await field.fill("Teams-e2e-1234");
+    if ((await window.locator('input[type="email"]').count()) > 0) await window.locator('input[type="email"]').fill(`${name}@example.test`);
+    await window.locator('button[type="submit"]').click();
+    await expect(layer(page)).toBeVisible();
+    await expect(window).toHaveCount(0);
+    await expect(layer(page).getByRole("heading", { level: 3 })).toHaveText([teamTexts("en")("noTeamTitle"), teamTexts("en")("join")]);
+    await expect(layer(page).getByRole("button", { name: labels.close })).toBeFocused();
+  });
+
+  test.describe("with coins", () => {
+    const database = process.env.E2E_DATABASE_URL;
+    test.skip(database === undefined, "a team costs more coins than an account has at first: E2E_DATABASE_URL is where they are given");
+
+    /** Written into the database, signed in. */
+    async function account(db: Client, name: string, coins: number): Promise<{ readonly token: string; readonly key: PublicKey }> {
+      const [id, token, now] = [randomUUID(), randomUUID(), Date.now()];
+      const username = `${name}${id.slice(0, 6)}`;
+      await db.query("INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at) VALUES ($1, $2, $2, 'x', 'avatar-04', $3, $3)", [id, username, now]);
+      await db.query("INSERT INTO auth_tokens (token_hash, user_id, created_at, last_used_at, expires_at) VALUES ($1, $2, $3, $3, $4)", [createHash("sha256").update(token).digest("hex"), id, now, now + 3_600_000]);
+      await db.query("INSERT INTO coin_balances (user_id, balance, updated_at) VALUES ($1, $2, $3)", [id, coins, now]);
+      const { user } = await ask<{ user: { publicKey: PublicKey } }>(token, "/auth/me");
+      return { token, key: user.publicKey };
+    }
+
+    async function ask<Answer>(token: string, path: string, body?: object): Promise<Answer> {
+      const response = await fetch(`${serverOrigin}${path}`, { method: body === undefined ? "GET" : "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      expect(response.ok, `${path}: ${response.status}`).toBe(true);
+      return (await response.json()) as Answer;
+    }
+
+    test("the leader and a member see the same team with its own crest, and who was put out of it a dot on Teams", async ({ browser }) => {
+      const db = new Client({ connectionString: database! });
+      await db.connect();
+      const [anna, ben] = [await account(db, "anna", 20_000_000), await account(db, "ben", 0)];
+      await db.end();
+      const name = `Owls ${randomUUID().slice(0, 6).replaceAll(/\d/gu, "x")}`;
+      const tag = Array.from(randomUUID().replaceAll("-", "").slice(0, 4), (sign) => "ABCDEFGHKLMNPRST"[Number.parseInt(sign, 16)]).join("");
+      const crest = "2-3-6-3-9-2-v1";
+      const { teamId } = await ask<{ teamId: string }>(anna.token, "/teams/create", { pressId: randomUUID(), name, tag, crest });
+      await ask(ben.token, "/teams/apply", { teamId });
+      await ask(anna.token, "/teams/applications/answer", { teamId, player: ben.key, accept: true });
+
+      for (const { token } of [anna, ben]) {
+        const page = await visit(browser, token);
+        await expect(crestOf(page)).toHaveAccessibleName(name);
+        // The picture the server has drawn, and not the sign in its place.
+        await expect(crestOf(page).locator("img")).toHaveJSProperty("naturalWidth", CREST_SIZES[1]);
+        await pressUntil(crestOf(page), layer(page));
+        await expect(layer(page).locator("h2")).toHaveText(name);
+        await expect(layer(page).locator(".tmHeadWords")).toContainText(`[${tag}]`);
+        await expect(layer(page).locator(".tmHeadWords")).toContainText(/[12] of 2 online/u);
+        await expect(layer(page).locator(".tmArt > img")).toHaveJSProperty("naturalWidth", CREST_SIZES[2]);
+        await page.context().close();
+      }
+
+      await ask(anna.token, "/teams/remove", { teamId, player: ben.key });
+      const page = await visit(browser, ben.token);
+      await expect(crestOf(page)).toHaveAccessibleName("Teams: something new");
+      await expect(crestOf(page)).toHaveAttribute("data-dot", /.*/u);
+      await expect(crestOf(page).locator("img")).toHaveCount(0);
+      await pressUntil(crestOf(page), layer(page));
+      await expect(layer(page).locator("h2")).toHaveText("Teams");
+    });
+  });
+});

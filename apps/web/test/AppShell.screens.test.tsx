@@ -220,10 +220,12 @@ vi.mock("../components/LobbyScreen", () => ({
     const auth = props.auth as { register: (input: unknown) => Promise<unknown> };
     const classic = props.classic as LobbyClassic | null;
     const pyramid = props.pyramid as { open: boolean; onOpen: () => void; onClose: () => void; onPlay: () => Promise<void>; onPractice: (level: string) => void; day: { data: { status: string }; refresh: () => Promise<void> } };
+    const teams = props.teams as { open: boolean; onOpen: () => void; onClose: () => void };
     return (
       <div
         data-testid="screen"
         data-screen="lobby"
+        data-teams={teams.open ? "open" : "closed"}
         data-locale={String(props.locale)}
         data-lang-label={(props.labels as { localeCode: string }).localeCode}
         data-difficulty={String(props.difficulty)}
@@ -260,6 +262,8 @@ vi.mock("../components/LobbyScreen", () => ({
         <button type="button" onClick={bossArena.enter}>boss arena</button>
         <button type="button" onClick={pyramid.onOpen}>pyramid</button>
         <button type="button" onClick={pyramid.onClose}>close pyramid</button>
+        <button type="button" onClick={teams.onOpen}>teams</button>
+        <button type="button" onClick={teams.onClose}>close teams</button>
         <button type="button" onClick={() => void pyramid.onPlay().catch(fake.playFailed)}>play pyramid</button>
         <button type="button" onClick={() => void pyramid.day.refresh()}>try pyramid again</button>
         <button type="button" onClick={() => pyramid.onPractice("hard")}>practice hard</button>
@@ -695,6 +699,27 @@ describe("a game on a boss ticket", () => {
     await settle();
     expect(shown().dataset).toMatchObject({ screen: "game", rounds: "7" });
     expect(shown().dataset.bossMatch).toBeUndefined();
+  });
+});
+
+describe("Teams over the lobby", () => {
+  it("follows the address, also after a game in between, and gives way to another layer", async () => {
+    await mount(SIGNED_IN);
+    expect(shown().dataset.teams).toBe("closed");
+    await press("teams");
+    expect(window.location.hash).toBe("#teams");
+    expect(shown().dataset).toMatchObject({ teams: "open", pyramid: "closed" });
+    await press("play");
+    expect(shown().dataset.screen).toBe("game");
+    await press("back to lobby");
+    expect(shown().dataset).toMatchObject({ screen: "lobby", teams: "open" });
+    await press("pyramid");
+    expect(shown().dataset).toMatchObject({ teams: "closed", pyramid: "open" });
+    await address("#teams");
+    expect(shown().dataset).toMatchObject({ teams: "open", pyramid: "closed" });
+    await press("close teams");
+    expect(shown().dataset.teams).toBe("closed");
+    expect(window.location.hash).toBe("");
   });
 });
 

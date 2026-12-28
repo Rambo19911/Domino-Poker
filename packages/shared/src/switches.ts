@@ -6,7 +6,7 @@
 export const SWITCHES = {
   social: "Nobody sees who is online and no news of friends comes; the friends themselves stay in the list",
   inviteBonus: "Whoever is invited becomes a friend at once; the coins for it come when this is on again",
-  teams: "Nobody can do anything in Teams; what the teams have stays, and one that is disbanded still closes on its day and shares its bank",
+  teams: "Nobody can do anything in Teams, and the way there is gone from the lobby; what the teams have stays, and one that is disbanded still closes on its day and shares its bank",
   teamPayouts: "No coins leave the bank of a team: its leader can neither give any nor remove a member, and a team that is disbanded waits; deposits and requests go on"
 } as const;
 

@@ -1,0 +1,515 @@
+/* Teams over the lobby (components/teams/TeamsLayer.tsx). The layer itself is the cup's (`.cupArena`, cup.css); here is
+   what is its own: the head, the hall with the team's crest on its marble, and the columns on both sides of it.
+   Colours come from tokens only.
+
+   Windows it answers to:
+     1600px wide and 860px high, and more   larger words, wider columns
+     over 1000px wide                       three columns: the team, the hall, the chat
+     821px to 1000px                        no room for the hall: the two columns
+     up to 820px                            a phone: one part at a time, behind tabs (TeamsLayer.tsx knows this width too) */
+.teamsLayer {
+  --tm-text: 14px;
+  --tm-small: 12.5px;
+  --tm-title: 18px;
+  --tm-gap: 24px;
+  --tm-line: rgb(var(--primary-rgb) / 0.16);
+  /* How much of a look's own colour the ground hides: words lie right on it, but beside the hall they have grounds of their own. */
+  --tm-dim: 0.9;
+  --tm-ground: rgb(var(--cup-layer-rgb));
+  /* The hall: its picture, how wide and high that is, and how high its marble lies in it, by the width of what stands there. */
+  --tm-hall: url("/assets/teams/hall/standard.avif");
+  --hall-width: 2.96;
+  --hall-height: 1.665;
+  --hall-marble: 1.225;
+  --hall-edge: linear-gradient(90deg, transparent, #000 12% 88%, transparent), linear-gradient(#000 88%, transparent);
+  --hall-fade: 120px;
+  --hall-lacquer: none;
+  font-size: var(--tm-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.teamsLayer:has(.tmStage) {
+  --tm-dim: 0.72;
+}
+
+[data-theme="winter"] .teamsLayer {
+  --tm-hall: url("/assets/teams/hall/winter.avif");
+}
+
+[data-theme="spring"] .teamsLayer {
+  --tm-hall: url("/assets/teams/hall/spring.avif");
+}
+
+[data-theme="summer"] .teamsLayer {
+  --tm-hall: url("/assets/teams/hall/summer.avif");
+}
+
+[data-theme="autumn"] .teamsLayer {
+  --tm-hall: url("/assets/teams/hall/autumn.avif");
+}
+
+/* A look that is all colour has no hall: its own lobby is the ground, darkened, and there is the stand alone, whose
+   marble takes the look's colour. */
+[data-theme]:not([data-theme="default"], [data-theme="winter"], [data-theme="spring"], [data-theme="summer"], [data-theme="autumn"]) .teamsLayer {
+  --tm-ground: linear-gradient(rgb(var(--cup-layer-rgb) / var(--tm-dim)) 0 0), var(--bg-lobby) center / cover;
+  --tm-hall: url("/assets/teams/hall/stand.avif");
+  --hall-width: 1.078;
+  --hall-height: 0.6064;
+  --hall-marble: 0.168;
+  --hall-edge: linear-gradient(#000 0 0);
+  --hall-fade: 0px;
+  --hall-lacquer: "";
+}
+
+/* The lobby's buttons are not reached from here: "?" and the cross stand in their corner. They go at once, for their own
+   transition would leave them over the head for a moment. */
+.lobbyShell:has(.teamsLayer[data-state="open"]) .lobbyTopBar {
+  visibility: hidden;
+  transition: none;
+}
+
+.teamsLayer .cupPanel {
+  background: var(--tm-ground);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.teamsLayer :is(h3, p, ul, ol) {
+  margin: 0;
+}
+
+.teamsLayer :is(ul, ol) {
+  padding: 0;
+  list-style: none;
+}
+
+.teamsLayer h3 {
+  font-size: var(--tm-title);
+  line-height: 1.2;
+}
+
+/* ── Head ────────────────────────────────────────────────────────────────── */
+.teamsLayer .tmHead {
+  position: relative;
+  z-index: 1;
+  flex-wrap: nowrap;
+  gap: 14px;
+  align-items: center;
+  height: 77px;
+  padding: 0 148px 0 20px;
+  border-bottom-color: var(--tm-line);
+  background: linear-gradient(270deg, rgb(var(--cup-layer-rgb) / 0.8) 10%, transparent 34%);
+}
+
+.teamsLayer .tmHead h2 {
+  overflow: hidden;
+  line-height: 58px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tmCorner {
+  position: absolute;
+  top: 13px;
+  right: 16px;
+  z-index: 2;
+  display: flex;
+  gap: 12px;
+}
+
+.tmCorner .uiIconButton {
+  color: var(--text-primary);
+}
+
+.tmHeadCrest {
+  --size: 58px;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+}
+
+.tmHeadCrest > :is(img, .reliefIcon) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 3px 8px rgb(var(--shadow-rgb) / 0.6));
+}
+
+.tmTitle {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  min-width: 0;
+}
+
+/* The hall is bright behind the head: the dark ground there ends a little after the last word, however long the name is. */
+.teamsLayer:has(.tmStage) .tmTitle {
+  position: relative;
+  align-self: stretch;
+}
+
+.teamsLayer:has(.tmStage) .tmTitle::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 -160px 0 -92px;
+  background: linear-gradient(90deg, rgb(var(--cup-layer-rgb) / 0.9) calc(100% - 140px), transparent);
+  content: "";
+}
+
+.tmHeadWords {
+  display: grid;
+  flex: none;
+  gap: 1px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.tmHeadWords > b {
+  color: var(--coin);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.tmHeadWords i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--online);
+}
+
+/* ── Under the head ──────────────────────────────────────────────────────── */
+/* Each part scrolls in itself, in every window. The hall reaches up behind the head, and all of it lies under the corners
+   of the frame. */
+.teamsLayer .tmBody {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  overflow: visible;
+}
+
+.tmSaid {
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  font-size: 16px;
+  text-align: center;
+}
+
+.tmRoom {
+  display: grid;
+  flex: 1;
+  grid-template: minmax(0, 1fr) / 372px minmax(0, 1fr) 400px;
+  min-height: 0;
+}
+
+/* The words of a column lie on its own ground, which lets the hall through towards the middle. */
+.tmTeam {
+  z-index: 1;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  background: linear-gradient(90deg, rgb(var(--cup-layer-rgb) / 0.9) 86%, transparent);
+}
+
+.tmLists {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 10px var(--tm-gap) 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* What goes on below fades at the edge, until the end is reached. */
+@supports (animation-timeline: scroll()) {
+  @property --tm-below {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+  }
+
+  .tmLists {
+    -webkit-mask-image: linear-gradient(#000 calc(100% - var(--tm-below)), transparent);
+    mask-image: linear-gradient(#000 calc(100% - var(--tm-below)), transparent);
+    animation: tmBelow linear both;
+    animation-timeline: scroll(self);
+    animation-range: calc(100% - 52px) 100%;
+  }
+
+  @keyframes tmBelow {
+    from {
+      --tm-below: 52px;
+    }
+  }
+}
+
+.tmLists > section {
+  flex: none;
+}
+
+.tmLists > section + section {
+  padding-top: 7px;
+  border-top: 1px solid var(--tm-line);
+}
+
+.tmChat {
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 var(--tm-gap) 16px;
+}
+
+.tmRoom > .tmChat {
+  background: linear-gradient(270deg, rgb(var(--cup-layer-rgb) / 0.9) 90%, transparent);
+}
+
+.tmNone {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.tmNone > section {
+  min-width: 0;
+  padding: 24px var(--tm-gap);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.tmNone > section + section {
+  border-left: 1px solid var(--tm-line);
+}
+
+/* ── The hall, and what stands on its marble ─────────────────────────────── */
+/* All is measured by the width of what stands there (--cw), so the marble is always right under it. */
+.tmStage {
+  /* The height kept for the front of the marble, and the part of the width that is used. */
+  --foot: 162px;
+  --fill: 0.9;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+}
+
+.tmHall,
+.tmArt {
+  --cw: min(100cqw * var(--fill), (100cqh - var(--foot)) / 0.965);
+  /* What is left of the height is shared above and below. */
+  --above: calc(max(0px, 100cqh - var(--foot) - var(--cw) * 0.965) / 2);
+  --base: calc(var(--cw) * 0.965 + var(--above));
+  position: absolute;
+}
+
+.tmHall {
+  --top: calc(var(--base) - var(--cw) * var(--hall-marble));
+  /* In a high and narrow window it ends under the head, and fades there. */
+  --upper-edge: linear-gradient(transparent, #000 clamp(0px, (var(--top) + 40px) * 3, var(--hall-fade)));
+  top: var(--top);
+  left: calc(50cqw - var(--cw) * var(--hall-width) / 2);
+  width: calc(var(--cw) * var(--hall-width));
+  height: calc(var(--cw) * var(--hall-height));
+  background: var(--tm-hall) center / 100% 100%;
+  isolation: isolate;
+  -webkit-mask: var(--upper-edge), var(--hall-edge);
+  mask: var(--upper-edge), var(--hall-edge);
+  mask-composite: intersect;
+}
+
+.tmHall::after {
+  position: absolute;
+  inset: 0;
+  background: var(--primary);
+  -webkit-mask: url("/assets/teams/hall/stand-lacquer.avif") center / 100% 100%;
+  mask: url("/assets/teams/hall/stand-lacquer.avif") center / 100% 100%;
+  mix-blend-mode: hue;
+  content: var(--hall-lacquer);
+}
+
+.tmArt {
+  top: var(--above);
+  left: calc(50cqw - var(--cw) / 2);
+  width: var(--cw);
+  height: calc(var(--cw) * 1.0565);
+}
+
+/* A quiet light behind the crest, for the curtain there is dark; and its shadow, where it touches the marble. */
+.tmArt::before,
+.tmArt::after {
+  position: absolute;
+  content: "";
+}
+
+.tmArt::before {
+  inset: 2% -8% 6%;
+  background: radial-gradient(closest-side, rgb(var(--primary-rgb) / 0.34), rgb(var(--primary-rgb) / 0.11) 55%, transparent);
+}
+
+.tmArt::after {
+  inset: calc(var(--cw) * 0.945) 26% auto;
+  height: calc(var(--cw) * 0.045);
+  background: radial-gradient(closest-side, rgb(var(--shadow-rgb) / 0.75), transparent);
+}
+
+/* Every shield ends .97 of its picture's height: there it stands on the middle of the marble. */
+.tmArt > :is(img, .reliefIcon) {
+  --size: calc(var(--cw) * 0.84);
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--cw) * 0.965 - var(--size) * 0.97);
+  left: calc(50% - var(--size) / 2);
+  width: var(--size);
+  height: var(--size);
+  filter: drop-shadow(0 16px 20px rgb(var(--shadow-rgb) / 0.65));
+}
+
+/* ── Other windows ───────────────────────────────────────────────────────── */
+@media (min-width: 1600px) and (min-height: 860px) {
+  .teamsLayer {
+    --tm-text: 16.5px;
+    --tm-small: 14.5px;
+    --tm-title: 22px;
+    --tm-gap: 32px;
+  }
+
+  .tmHeadWords {
+    font-size: 15px;
+  }
+
+  .tmRoom {
+    grid-template-columns: 480px minmax(0, 1fr) 560px;
+  }
+
+  .tmLists {
+    gap: 14px;
+    padding-top: 16px;
+  }
+
+  .tmLists > section + section {
+    padding-top: 13px;
+  }
+
+  .tmStage {
+    --foot: 214px;
+  }
+}
+
+/* The marble goes on behind the columns there. */
+@media (max-width: 1200px) {
+  .tmStage {
+    --fill: 1.1;
+  }
+}
+
+@media (max-width: 1000px) {
+  .tmRoom {
+    grid-template-columns: 372px minmax(0, 1fr);
+  }
+
+  .tmStage {
+    display: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .teamsLayer .tmHead {
+    gap: 10px;
+    height: 66px;
+    padding: 0 116px 0 14px;
+    background: none;
+  }
+
+  /* The row of tabs under it, from one side of the screen to the other. */
+  .teamsLayer .tmHead[data-tabs] {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    height: 112px;
+    padding-top: 10px;
+  }
+
+  .teamsLayer .tmHead h2 {
+    font-size: 23px;
+    line-height: 26px;
+  }
+
+  .tmCorner {
+    top: 10px;
+    right: 10px;
+    gap: 6px;
+  }
+
+  .tmCorner .uiIconButton {
+    width: 44px;
+    height: 44px;
+  }
+
+  .tmHeadCrest {
+    --size: 46px;
+  }
+
+  .tmTitle {
+    display: grid;
+    flex: 1;
+    gap: 1px;
+    align-content: center;
+    height: 46px;
+  }
+
+  .tmHeadWords {
+    display: flex;
+    gap: 8px;
+  }
+
+  .tmTabs {
+    flex: 0 0 calc(100% + 130px);
+    margin: 0 -116px 0 -14px;
+    padding: 0 6px;
+  }
+
+  .tmTabs .uiTab {
+    flex: 1;
+    min-height: 46px;
+    padding: 0 6px;
+    font-size: 15px;
+  }
+
+  .tmPage {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+    padding: 16px 16px 24px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .tmChat {
+    padding: 0 14px 12px;
+  }
+
+  .tmNone {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .tmNone > section {
+    padding: 16px;
+    overflow: visible;
+  }
+
+  .tmNone > section + section {
+    border-top: 1px solid var(--tm-line);
+    border-left: 0;
+  }
+}

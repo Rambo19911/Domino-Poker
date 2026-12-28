@@ -13,7 +13,7 @@ const componentsDir = join(web, "components");
 
 /** What has a ground or a blur of its own by intent, and why. */
 const EXCEPTIONS: Readonly<Record<string, string>> = {
-  cupPanel: "the cup's and the bosses' layer fills the screen: a place, not a window",
+  cupPanel: "the layer of the cup, the bosses and Teams fills the screen: a place, not a window",
   classicRoomsPanel: "the open rooms' layer fills the screen: a place, not a window",
   victory: "who has won is shown over the table itself, on no window"
 };

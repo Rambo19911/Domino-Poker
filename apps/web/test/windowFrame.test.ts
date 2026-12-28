@@ -67,7 +67,8 @@ const STAYING: Readonly<Record<string, readonly string[]>> = {
   "mp/MpDesktopLobby.tsx": ["mpColumn", "mpColumn", "mpColumn"],
   "mp/MpDesktopTable.tsx": ["infoPanel"],
   "pyramid/PyramidLayer.tsx": ["cupPanel"],
-  "pyramid/PyramidPanel.tsx": ["classicPanel"]
+  "pyramid/PyramidPanel.tsx": ["classicPanel"],
+  "teams/TeamsLayer.tsx": ["cupPanel"]
 };
 const cornered = files.flatMap(({ name, source }) =>
   [...source.matchAll(TAGS)].filter(([tag]) => tag.includes('data-frame="corners"')).map(({ 0: tag, index }) => ({ name, first: classesOf(tag)[0]!, inside: insideOf(source, tag, index + tag.length) }))
@@ -83,6 +84,15 @@ describe("the corners of the panels that stay on the screen", () => {
 
   it("have nothing framed inside them", () => {
     expect(cornered.filter(({ inside }) => [...inside.matchAll(TAGS)].some(([tag]) => isWindow(tag) && !isOff(tag))).map(({ name, first }) => `${name}: ${first}`)).toEqual([]);
+  });
+
+  it("leave the upper two free in Teams, where the crest and the cross stand, and have none there on a phone, whose screen it fills", () => {
+    const frame = read("styles", "window-frame.css");
+    const lists = [...frame.matchAll(/:where\(([^{}]*\.teamsLayer \.cupPanel[^{}]*)\)\s*\{([^}]*)\}/gu)];
+    expect(lists.map(([, , body]) => body!.replace(/\s+/gu, " ").trim())).toEqual(["--frame-tl: none; --frame-tr: none;", "--frame-size: 44px;", "--frame-lines: none;"]);
+    const phone = frame.indexOf("@media (max-width: 820px) {");
+    expect(phone).toBeGreaterThan(-1);
+    expect(lists[2]!.index).toBeGreaterThan(phone);
   });
 
   it("have their sizes from window-frame.css alone", () => {

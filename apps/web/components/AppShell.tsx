@@ -46,6 +46,7 @@ import { useResetLink } from "../lib/shell/useResetLink";
 import { useSpReward, type SpReward } from "../lib/shell/useSpReward";
 import { SocialLineProvider } from "../lib/social/SocialLineProvider";
 import { SwitchesProvider } from "../lib/switches/SwitchesProvider";
+import { TEAMS_HASH, TEAMS_MARKS } from "../lib/teams/brand";
 import { EarnedTitleContext, LoadoutContext, NOTHING_WORN } from "../lib/store/LoadoutContext";
 import { CoinsContext } from "../lib/store/CoinsContext";
 import { OwnedContext } from "../lib/store/OwnedContext";
@@ -138,6 +139,7 @@ function AppScreens({ auth, onTheWay }: { readonly auth: UseAuthUser; readonly o
   const bossArena = useBossArena();
   const bossTickets = useBossTickets(auth, bossArena.open && screen === "lobby");
   const pyramidLayer = useLayerAddress(PYRAMID_HASH, PYRAMID_MARKS);
+  const teamsLayer = useLayerAddress(TEAMS_HASH, TEAMS_MARKS);
   const shellLocale = useLocale(auth);
   const { register, ...friendLink } = useFriendLink({ auth, register: shellLocale.register, isPersonal: invite.isPersonal, isOnTheWay: invite.table !== null });
   const classic = useClassicStack(loadClassicScreen, auth.getToken);
@@ -303,6 +305,7 @@ function AppScreens({ auth, onTheWay }: { readonly auth: UseAuthUser; readonly o
     bossTickets,
     pyramidLayer,
     pyramidDay,
+    teamsLayer,
     classic,
     onClassicSeat,
     invite,
@@ -407,6 +410,8 @@ interface ScreenProps {
   /** Whether the Daily Pyramid's layer is open over the lobby. */
   readonly pyramidLayer: LayerAddress;
   readonly pyramidDay: PyramidDayState;
+  /** Whether Teams is open over the lobby. */
+  readonly teamsLayer: LayerAddress;
   readonly classic: ClassicStack<ClassicTable>;
   readonly onClassicSeat: ClassicStack<ClassicTable>["onSeated"];
   /** The table the player is on the way to. */
@@ -563,6 +568,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       bossArena={app.bossArena}
       bossTickets={app.bossTickets}
       pyramid={{ open: app.pyramidLayer.open, onOpen: app.pyramidLayer.enter, onClose: app.pyramidLayer.leave, day: app.pyramidDay, onPlay: app.onPlayPyramid, onPractice: app.onPracticePyramid }}
+      teams={{ open: app.teamsLayer.open, onOpen: app.teamsLayer.enter, onClose: app.teamsLayer.leave }}
       classic={app.classic.lobby}
       tasksRefreshSignal={app.sp.tasksRefreshSignal}
       selectedRoundCount={app.rounds}
