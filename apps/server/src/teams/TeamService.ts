@@ -28,6 +28,7 @@ import {
   type HandOverRefusal,
   type JoinRefusal,
   type KeepRefusal,
+  type Leadership,
   type Left,
   type LeaveRefusal,
   type NewTeam,
@@ -42,6 +43,7 @@ import { DAY_MS } from "../time/utcDay.js";
 import type { Crests } from "./crestImage.js";
 import { absentSince, type ServerStart } from "./nextLeader.js";
 import { teamName, teamTag, type CheckedName, type NameRefusal } from "./teamName.js";
+import type { Happened } from "./TeamNews.js";
 import { toMember, toNobodysMember, toPage, toStranger, toTable } from "./teamView.js";
 
 /** What a player wishes for: the name and the tag as they typed them. */
@@ -80,6 +82,8 @@ export interface TeamServiceOptions {
   readonly words: Pick<ChatModerationService, "list" | "filter">;
   /** An account has other coins than before: every page of it is told. */
   readonly onBalance: (userId: string, balance: number) => void;
+  /** Something in a team is not as it was: its members are told, and whoever else it concerns. */
+  readonly tell: (what: Happened) => void;
   /** The switch `teamPayouts`. */
   readonly arePayoutsOn: () => boolean;
   readonly onlineSince: Presence["onlineSince"];
@@ -106,7 +110,9 @@ export class TeamService {
   async mine(userId: string): Promise<MyTeam> {
     const { clock, arePayoutsOn } = this.options;
     const now = clock();
-    const team = await this.teams.ownTeam(userId, now);
+    const read = () => this.teams.ownTeam(userId, now);
+    const found = await read();
+    const team = found === undefined || (await this.isLedWell(found, now)) ? found : await read();
     if (team === undefined) return toNobodysMember(await this.teams.departureOf(userId), await this.teams.applicationsOf(userId, now));
     const trust = await this.trustOf(userId);
     const depositNeeds = trust === "gone" || isTrusted(trust) ? null : trust;
@@ -151,8 +157,29 @@ export class TeamService {
     };
   }
 
-  sawEnding(userId: string, at: number): Promise<void> {
-    return this.teams.sawEnding(userId, at);
+  /** A member has come. Just after a start nothing is looked at: it can not be told yet who is away, and once it can, all teams are looked at. */
+  async cameOnline(userId: string): Promise<void> {
+    const now = this.options.clock();
+    if (absentSince(now, this.startedAt) === -Infinity) return;
+    const team = await this.teams.leadership(userId, now);
+    if (team !== undefined) await this.isLedWell(team, now);
+  }
+
+  /** False: somebody else leads the team from now on, or it is gone. Nothing is written or locked where nothing changes. */
+  private async isLedWell(team: Leadership, now: number): Promise<boolean> {
+    if (this.teams.isLedWell(team, now)) return true;
+    await this.checkLeader(team.teamId);
+    return false;
+  }
+
+  /** The others in the account's team. */
+  matesOf(userId: string): Promise<readonly string[]> {
+    return this.teams.mates(userId);
+  }
+
+  async sawEnding(userId: string, at: number): Promise<void> {
+    await this.teams.sawEnding(userId, at);
+    this.options.tell({ outside: [userId] });
   }
 
   async found(founderId: string, wish: TeamWish): Promise<Founded | FoundRefusal | `${"name" | "tag"}_${NameRefusal}`> {
@@ -161,8 +188,10 @@ export class TeamService {
     if (!name.ok) return `name_${name.error}`;
     const tag = teamTag(wish.tag, words.list());
     if (!tag.ok) return `tag_${tag.error}`;
+    const asked = await this.teams.askedBy(founderId);
     const answer = await this.teams.found({ founderId, pressId: wish.pressId, name, tag, crest: wish.crest }, clock());
     if (typeof answer === "string") return answer;
+    if (answer.isNew) this.tellOfMember(answer.teamId, founderId, asked);
     // Also after a press that is only repeated: the answer to the first may have been lost before anybody was told.
     onBalance(founderId, answer.balance);
     // The team stands and is paid for, with or without a picture. Not after a repeated press: it could name any other crest.
@@ -170,44 +199,51 @@ export class TeamService {
     return answer;
   }
 
-  leave(userId: string, teamId: string): Promise<Left | LeaveRefusal> {
-    return this.teams.leave(userId, teamId, this.options.clock());
+  async leave(userId: string, teamId: string): Promise<Left | LeaveRefusal> {
+    const answer = await this.teams.leave(userId, teamId, this.options.clock());
+    if (answer !== "not_member") this.options.tell({ teamId, moved: [userId] });
+    return answer;
   }
 
   checkLeader(teamId: string): Promise<Done | "gone"> {
-    return this.teams.checkLeader(teamId, this.options.clock());
+    return this.telling({ teamId }, this.teams.checkLeader(teamId, this.options.clock()));
   }
 
   handOver(handOver: HandOver): Promise<Done | HandOverRefusal> {
-    return this.teams.handOver(handOver, this.options.clock());
+    return this.telling({ teamId: handOver.teamId }, this.teams.handOver(handOver, this.options.clock()));
   }
 
   disband(leaderId: string, teamId: string): Promise<Done | "not_leader"> {
-    return this.teams.disband(leaderId, teamId, this.options.clock());
+    return this.telling({ teamId }, this.teams.disband(leaderId, teamId, this.options.clock()));
   }
 
   callOff(leaderId: string, teamId: string): Promise<Done | CallOffRefusal> {
-    return this.teams.callOff(leaderId, teamId, this.options.clock());
+    return this.telling({ teamId }, this.teams.callOff(leaderId, teamId, this.options.clock()));
   }
 
+  /** Who had disbanded the team is out of it with that, and hears so. */
   keep(userId: string, teamId: string): Promise<Done | KeepRefusal> {
-    return this.teams.keep(userId, teamId, this.options.clock());
+    return this.telling({ teamId }, this.teams.keep(userId, teamId, this.options.clock()));
   }
 
   apply(userId: string, teamId: string): Promise<Done | JoinRefusal> {
-    return this.teams.apply(userId, teamId, this.options.clock());
+    return this.telling({ teamId, applicant: userId, outside: [userId] }, this.teams.apply(userId, teamId, this.options.clock()));
   }
 
   cancelApplication(userId: string, teamId: string): Promise<Done | "gone"> {
-    return this.teams.cancelApplication(userId, teamId);
+    return this.telling({ teamId, outside: [userId] }, this.teams.cancelApplication(userId, teamId));
   }
 
-  letIn(answer: Answer): Promise<Done | JoinRefusal | "not_leader"> {
-    return this.teams.letIn(answer, this.options.clock());
+  async letIn(answer: Answer): Promise<Done | JoinRefusal | "not_leader"> {
+    const { teamId, applicantId } = answer;
+    const asked = await this.teams.askedBy(applicantId);
+    const done = await this.teams.letIn(answer, this.options.clock());
+    if (typeof done === "object" && done.isNew) this.tellOfMember(teamId, applicantId, asked);
+    return done;
   }
 
   refuse(answer: Answer): Promise<Done | "gone" | "not_leader"> {
-    return this.teams.refuse(answer, this.options.clock());
+    return this.telling({ teamId: answer.teamId, outside: [answer.applicantId] }, this.teams.refuse(answer, this.options.clock()));
   }
 
   /** `reason`: as the leader typed it, at most `reasonLength`; nothing but spaces is none. Who is removed is paid a share, so the switch holds it too. */
@@ -216,6 +252,7 @@ export class TeamService {
     if (!arePayoutsOn()) return "switched_off";
     const answer = await this.teams.remove({ ...removal, reason: this.masked(reason) || null }, clock());
     if (typeof answer === "string") return answer;
+    this.options.tell({ teamId: removal.teamId, moved: [removal.memberId] });
     if (answer.share > 0) onBalance(removal.memberId, answer.balance);
     return { share: answer.share };
   }
@@ -235,8 +272,10 @@ export class TeamService {
     if (trust === "gone") return "gone";
     if (!isTrusted(trust)) return { notReady: trust };
     const answer = await this.teams.deposit(deposit, clock());
+    if (typeof answer === "string") return answer;
     // Also after a repeated press, as with `found`.
-    if (typeof answer !== "string") onBalance(deposit.userId, answer.balance);
+    onBalance(deposit.userId, answer.balance);
+    if (answer.isNew) this.options.tell({ teamId: deposit.teamId });
     return answer;
   }
 
@@ -244,36 +283,53 @@ export class TeamService {
   async request({ reason, ...wish }: CoinRequest): Promise<Requested | RequestRefusal | "invalid_reason"> {
     const characters = [...reason.trim()].length;
     if (characters === 0 || characters > TEAM_CONFIG.reasonLength) return "invalid_reason";
-    return this.teams.request({ ...wish, reason: this.masked(reason) }, this.options.clock());
+    return this.telling({ teamId: wish.teamId }, this.teams.request({ ...wish, reason: this.masked(reason) }, this.options.clock()));
   }
 
   cancelRequest(userId: string, teamId: string, requestId: string): Promise<Done | "gone"> {
-    return this.teams.cancelRequest(userId, teamId, requestId, this.options.clock());
+    return this.telling({ teamId, ended: [requestId] }, this.teams.cancelRequest(userId, teamId, requestId, this.options.clock()));
   }
 
   /** `answer`: as the reason of `remove`. */
   decline({ answer, ...refusal }: Decline): Promise<Done | "gone" | "not_leader"> {
-    return this.teams.decline({ ...refusal, answer: this.masked(answer) || null }, this.options.clock());
+    const ended = [refusal.requestId];
+    return this.telling({ teamId: refusal.teamId, ended }, this.teams.decline({ ...refusal, answer: this.masked(answer) || null }, this.options.clock()));
   }
 
   /** Pays requests, one or all that wait. */
   grant(approval: Grant): Promise<Done | GrantRefusal | SwitchedOff> {
-    return this.payOut(() => this.teams.grant(approval, this.options.clock()));
+    const ended = approval.items.map(({ requestId }) => requestId);
+    return this.payOut({ teamId: approval.teamId, ended }, () => this.teams.grant(approval, this.options.clock()));
   }
 
   /** Gives coins to a member who has not asked, or to each member the same. */
   give(gift: Gift): Promise<Done | GiftRefusal | SwitchedOff> {
-    return this.payOut(() => this.teams.give(gift, this.options.clock()));
+    return this.payOut({ teamId: gift.teamId }, () => this.teams.give(gift, this.options.clock()));
   }
 
   /** What the members have now is told to their own pages, and not to the leader. */
-  private async payOut<Refusal extends GrantRefusal | GiftRefusal>(deed: () => Promise<Granted | Refusal>): Promise<Done | Refusal | SwitchedOff> {
+  private async payOut<Refusal extends GrantRefusal | GiftRefusal>(what: Happened, deed: () => Promise<Granted | Refusal>): Promise<Done | Refusal | SwitchedOff> {
     const { arePayoutsOn, onBalance } = this.options;
     if (!arePayoutsOn()) return "switched_off";
     const answer = await deed();
     if (!isGranted(answer)) return answer;
+    const isNew = answer.paid.length > 0;
+    if (isNew) this.options.tell(what);
     answer.paid.forEach(({ userId, balance }) => onBalance(userId, balance));
-    return { isNew: answer.paid.length > 0 };
+    return { isNew };
+  }
+
+  /** The answer of a deed. If something was done now, `what` is told. */
+  private async telling<Answer extends Done | string>(what: Happened, deed: Promise<Answer>): Promise<Answer> {
+    const answer = await deed;
+    if (typeof answer !== "string" && answer.isNew) this.options.tell(what);
+    return answer;
+  }
+
+  /** Somebody is in a team now. `asked`: the teams they had asked before: none of them has them to answer any more. */
+  private tellOfMember(teamId: string, userId: string, asked: readonly string[]): void {
+    this.options.tell({ teamId, moved: [userId] });
+    asked.filter((other) => other !== teamId).forEach((other) => this.options.tell({ teamId: other }));
   }
 
   /** What a player typed, as others read it. */
@@ -281,8 +337,9 @@ export class TeamService {
     return this.options.words.filter(text?.trim() ?? "");
   }
 
-  sawRefusal(userId: string, teamId: string): Promise<void> {
-    return this.teams.sawRefusal(userId, teamId);
+  async sawRefusal(userId: string, teamId: string): Promise<void> {
+    await this.teams.sawRefusal(userId, teamId);
+    this.options.tell({ outside: [userId] });
   }
 }
 

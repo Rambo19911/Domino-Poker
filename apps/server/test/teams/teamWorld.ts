@@ -1,17 +1,19 @@
 import type { AddressInfo } from "node:net";
 
-import { crestCode, foundedTeamSchema, requestedCoinsSchema, TEAM_CONFIG, TEAM_PRICE, teamRefusedSchema } from "@domino-poker/shared";
+import { crestCode, foundedTeamSchema, requestedCoinsSchema, TEAM_CONFIG, TEAM_PRICE, teamRefusedSchema, type PublicKey, type social } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect } from "vitest";
 
 import { createHealthHttpServer } from "../../src/httpServer.js";
+import type { SocialLink } from "../../src/social/SocialGateway.js";
+import { circleOf, SocialHub } from "../../src/social/SocialHub.js";
+import type { StoredUser } from "../../src/auth/AuthStore.js";
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
 import type { Script, ScriptRunner } from "../../src/storage/script.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { TeamStore } from "../../src/storage/TeamStore.js";
-import { Crests } from "../../src/teams/crestImage.js";
 import { createCrestHandler } from "../../src/teams/crestRoutes.js";
+import { mountTeams, type TeamsModule } from "../../src/teams/mountTeams.js";
 import { createTeamHandler } from "../../src/teams/teamRoutes.js";
-import { TeamService } from "../../src/teams/TeamService.js";
 import { FakeClock } from "../cup/fakeClock.js";
 import { createTestSchema, postgresUrl } from "../cup/pgSchema.js";
 import { expectNoAccountIds, type SentText } from "../noAccountIds.js";
@@ -61,8 +63,13 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
   let drop: () => Promise<void>;
   let clock: FakeClock;
   let server: ReturnType<typeof createHealthHttpServer>;
-  /** Every answer of the test: none may name an account by its id. */
+  let hub: SocialHub;
+  let teams: TeamsModule;
+  /** What the loop of the teams does once a minute. */
+  let round: () => Promise<void>;
+  /** Every answer and every message of the test: none may name an account by its id. */
   let sent: SentText[];
+  let logged: string[];
   /** What the test turns by hand. */
   const turned = {
     /** The switches `teams` and `teamPayouts`. */
@@ -74,22 +81,34 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     drawn: [] as string[],
     canDraw: true,
     /** What the teams have asked the database since a test has emptied it, each with the lock it takes. */
-    asked: [] as string[]
+    asked: [] as string[],
+    /** The questions the database fails to answer. */
+    broken: undefined as RegExp | undefined
   };
   const counted: ScriptRunner = {
-    runScript: (script, keep) => storage.runScript(countedScript(script, turned.asked), keep)
+    runScript: (script, keep) => storage.runScript(countedScript(script, turned), keep)
   };
 
   beforeEach(async () => {
     ({ storage, drop } = await open());
     clock = new FakeClock(NOW);
-    Object.assign(turned, { isOn: true, arePayoutsOn: true, here: new Map(), drawn: [], canDraw: true, asked: [] });
-    sent = [];
+    Object.assign(turned, { isOn: true, arePayoutsOn: true, here: new Map(), drawn: [], canDraw: true, asked: [], broken: undefined });
+    [sent, logged] = [[], []];
     // Somebody was here just before the server started: whoever is away then is known two minutes later.
     await join("early");
     await sql(`UPDATE users SET last_seen_at = ${NOW - 1}`);
-    const crests = new Crests({
-      store: storage,
+    const log = (line: string): void => void logged.push(line);
+    hub = new SocialHub({
+      circleOf: async (userId) => circleOf([], await teams.service.matesOf(userId)),
+      teamWaits: (userId) => teams.waits(userId),
+      onVisit: (userId) => teams.visited(userId),
+      lastSeen: { now: async (userIds) => userIds.forEach((userId) => void sql(`UPDATE users SET last_seen_at = @1 WHERE id = @2`, clock.now(), userId)) },
+      clock: clock.now, createScheduler: clock.createScheduler, log
+    });
+    teams = await mountTeams({
+      db: counted, pictures: storage, accounts: storage, words: { list: () => ["bad"], filter: (text) => text.replaceAll("bad", "****") }, onBalance: () => undefined,
+      hub: { onlineSince: (userId) => turned.here.get(userId) ?? hub.onlineSince(userId), isOnline: (userId) => hub.isOnline(userId), circleChanged: (userId) => hub.circleChanged(userId), toUser: (...news) => hub.toUser(...news) },
+      arePayoutsOn: () => turned.arePayoutsOn, clock: clock.now, log,
       // The picture says which crest it is of, and in which width.
       draw: async (design) => {
         const code = crestCode(design);
@@ -98,13 +117,13 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
         const picture = (size: number) => new TextEncoder().encode(`${code} ${size}`);
         return { 96: picture(96), 256: picture(256), 1024: picture(1024) };
       },
-      clock: clock.now,
-      onFailure: () => undefined
+      startLoop: (wake) => {
+        round = wake;
+        return { kick: () => undefined, stop: async () => undefined };
+      }
     });
-    const service = await TeamService.start({
-      crests, db: counted, accounts: storage, words: { list: () => ["bad"], filter: (text) => text.replaceAll("bad", "****") }, onBalance: () => undefined,
-      onlineSince: (userId) => turned.here.get(userId), arePayoutsOn: () => turned.arePayoutsOn, clock: clock.now
-    });
+    await teams.crests.settled();
+    Object.assign(turned, { drawn: [], asked: [] });
     const auth = {
       resolveToken: async (token: string) => {
         if (token === "broken") throw Object.assign(new Error(`no row for ${idOf("ann")}`), { code: "08006" });
@@ -114,14 +133,16 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
         return token === "ghost" ? { id: idOf(token), publicKey: NOBODY as never, username: token, avatar: "avatar-01", avatarVersion: 1 } : undefined;
       }
     };
+    const { service, chat, crests } = teams;
     const common = { isOn: () => turned.isOn, webOrigins: [ORIGIN], clock: clock.now, dev: false, trustProxy: true };
-    server = createHealthHttpServer({ apiHandlers: [createCrestHandler({ crests, ...common }), createTeamHandler({ auth, service, accounts: storage, ...common })] });
+    server = createHealthHttpServer({ apiHandlers: [createCrestHandler({ crests, ...common }), createTeamHandler({ auth, service, chat, accounts: storage, ...common })] });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     for (const name of ["ann", "ben", "cid"]) await join(name);
   });
 
   afterEach(async () => {
     await new Promise((resolve) => server.close(resolve));
+    await Promise.all([hub.stop(), teams.stop()]);
     await drop();
     expectNoAccountIds(sent, ["account-"]);
   });
@@ -146,6 +167,15 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     for (let n = 0; n < trustGames; n += 1) {
       await storage.recordGameResult({ id: `${name} ${n}`, userId: idOf(name), mode: "mp", placement: 4, roundCount: 7, bidMet: 7, bidExceeded: 0, bidMissed: 0, completedAt: NOW });
     }
+  };
+
+  /** A page of the account comes on the social line. */
+  const come = async (name: Name): Promise<TeamPage> => {
+    const user = (await storage.getUserById(idOf(name)))!;
+    const page = new TeamPage(user, sent);
+    hub.connected(page);
+    await expect.poll(() => page.isThere).toBe(true);
+    return page;
   };
 
   /** `who`: `null` is a guest. `from`: the address the proxy names. */
@@ -191,6 +221,13 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
 
   return {
     turned, sql, join, keyOf, pay, purseOf, trust, send, press, wish, found, letIn, bank, ask, annsTeam,
+    come,
+    /** All that was done so far is told, to the last page. */
+    settled: (): Promise<void> => teams.settled(),
+    go: (page: TeamPage): void => hub.disconnected(page),
+    round: (): Promise<void> => round(),
+    /** What has been written into the log since it was last asked. */
+    log: (): readonly string[] => logged.splice(0),
     now: (): number => clock.now(),
     pass: (ms: number): void => clock.advance(ms),
     deleteAccount: (name: Name) => storage.hardDeleteUser(idOf(name)),
@@ -199,11 +236,51 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
   };
 }
 
-/** `script`, with the text of each question it asks written down. */
-function* countedScript<T>(script: Script<T>, asked: string[]): Script<T> {
+let pages = 0;
+
+/** A page of an account on the social line. */
+export class TeamPage implements SocialLink {
+  readonly id = `page-${(pages += 1)}`;
+  readonly userId: string;
+  readonly publicKey: PublicKey;
+  readonly name: string;
+  private messages: social.ServerMessage[] = [];
+  /** It has its first message. */
+  isThere = false;
+
+  constructor(account: Pick<StoredUser, "id" | "publicKey" | "username">, private readonly sent: SentText[]) {
+    [this.userId, this.publicKey, this.name] = [account.id, account.publicKey, account.username];
+  }
+
+  send(message: social.ServerMessage): void {
+    this.isThere = true;
+    this.messages.push(message);
+    this.sent.push({ what: `${message.type} to ${this.name}`, text: JSON.stringify(message) });
+  }
+
+  /** What it heard since it was last asked, but for who came and went. */
+  heard(): readonly social.ServerMessage[] {
+    const heard = this.messages.filter(({ type }) => type !== "SOCIAL_PRESENCE");
+    this.messages = this.messages.filter(({ type }) => type === "SOCIAL_PRESENCE");
+    return heard;
+  }
+
+  /** Who came and who went, since it was last asked. */
+  presence(): readonly social.PersonState[] {
+    const changes = this.messages.flatMap((message) => (message.type === "SOCIAL_PRESENCE" ? message.changes : []));
+    this.messages = this.messages.filter(({ type }) => type !== "SOCIAL_PRESENCE");
+    return changes;
+  }
+}
+
+/** `script`, with the text of each question it asks written down. A database that fails can quote what it was asked to write. */
+function* countedScript<T>(script: Script<T>, { asked, broken }: { readonly asked: string[]; readonly broken: RegExp | undefined }): Script<T> {
   let step = script.next();
   while (!step.done) {
-    if ("sql" in step.value) asked.push(`${step.value.sql} ${step.value.lock ?? ""}`);
+    if ("sql" in step.value) {
+      asked.push(`${step.value.sql} ${step.value.lock ?? ""}`);
+      if (broken?.test(step.value.sql)) throw Object.assign(new Error("Failing row contains (account-ben, Hello)."), { code: "08006" });
+    }
     step = script.next(yield step.value);
   }
   return step.value;

@@ -9,12 +9,15 @@ import {
   foundTeamSchema,
   giveCoinsSchema,
   grantRequestsSchema,
+  readTeamChatSchema,
   removeMemberSchema,
   requestCoinsSchema,
   sawEndingSchema,
+  sayInTeamSchema,
   teamCommandSchema,
   teamMemberSchema,
   type FreeName,
+  type KeptChat,
   type MyTeam,
   type PublicKey,
   type TeamBehindLink,
@@ -27,20 +30,24 @@ import {
 import type { z } from "zod";
 
 import type { AuthService } from "../auth/AuthService.js";
+import { WritingPace } from "../chat/WritingPace.js";
 import { failureKind } from "../cup/failureKind.js";
 import { applyCors, bearerToken, clientIp, writeJson } from "../http/httpUtils.js";
 import { RateLimiter } from "../http/rateLimiter.js";
 import { readJsonBody } from "../http/readJsonBody.js";
 import type { ApiHandler } from "../httpServer.js";
 import type { ProfileStore } from "../storage/ProfileStore.js";
+import type { ReadUpTo, Said } from "../storage/TeamChatStore.js";
 import type { Deposited, Done, Founded, Left, Removed, Requested, WalletFull } from "../storage/TeamStore.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
+import type { TeamChat } from "./TeamChat.js";
 import type { NotReady, TeamService } from "./TeamService.js";
 
 /** `/teams`, as `@domino-poker/shared` describes it (`teams/protocol.ts`): its bodies, its answers and its refusals. */
 export interface TeamRoutesOptions {
   readonly auth: Pick<AuthService, "resolveToken">;
   readonly service: TeamService;
+  readonly chat: TeamChat;
   readonly accounts: Pick<ProfileStore, "getProfileByKey">;
   /** The switch `teams`. */
   readonly isOn: () => boolean;
@@ -59,6 +66,8 @@ const APPLICATIONS = 20;
 const TOLD = 60;
 /** Answering those who ask, and taking back: the leader must be able to do that with them all. */
 const OFTEN = 1_200;
+/** Saying that lines were seen: once in two seconds, all the time. */
+const MARKS = 1_800;
 /** Reading, counted apart: whoever has read too much can still answer those who ask. */
 const READS = 1_200;
 /** Of one address in a minute: guests who open a leader's link. */
@@ -72,10 +81,10 @@ const ok = (body: Shown): Reply => ({ status: 200, body });
 const refused = (status: number, error: string): Reply => ({ status, body: { error } });
 
 /** What was done, in fields that others may read: nothing with an account's id fits in here. */
-type Deed = Done | Founded | Left | Pick<Removed, "share"> | Deposited | Requested | { readonly read: true };
+type Deed = Done | Founded | Left | Pick<Removed, "share"> | Deposited | Requested | Said | Pick<ReadUpTo, "readSeq"> | { readonly read: true };
 type Answer = Deed | TeamRefusal | NotReady | WalletFull;
 /** What is read. */
-type Shown = MyTeam | TeamHistory | TeamList | TeamBehindLink | TeamTable | FreeName;
+type Shown = MyTeam | TeamHistory | TeamList | TeamBehindLink | TeamTable | FreeName | KeptChat;
 
 function replyTo(answer: Answer): Reply {
   if (answer === "switched_off") return refused(503, answer);
@@ -85,14 +94,16 @@ function replyTo(answer: Answer): Reply {
   return { status: 200, body: answer };
 }
 
+/** Counts by the account. */
+type Limiter = Pick<RateLimiter, "check">;
+
 interface Route {
-  /** Counts by the account. */
-  readonly limiter: RateLimiter;
+  readonly limiter: Limiter;
   readonly run: (me: string, request: IncomingMessage, asked: URLSearchParams) => Promise<Reply>;
 }
 
 /** `deed` with a body that `schema` accepts. `me`: the account of the token. */
-function route<Body>(limiter: RateLimiter, schema: z.ZodType<Body>, deed: (me: string, body: Body) => Promise<Answer>): Route {
+function route<Body>(limiter: Limiter, schema: z.ZodType<Body>, deed: (me: string, body: Body) => Promise<Answer>): Route {
   const run: Route["run"] = async (me, request) => {
     const read = await readJsonBody(request);
     const body = schema.safeParse(read.ok ? read.value : undefined);
@@ -103,6 +114,11 @@ function route<Body>(limiter: RateLimiter, schema: z.ZodType<Body>, deed: (me: s
 
 /** The `at` of a row, in milliseconds. */
 const MOMENT = /^\d{1,15}$/u;
+
+async function chatOf(chat: TeamChat, me: string): Promise<Reply> {
+  const kept = await chat.read(me);
+  return kept === "not_member" ? replyTo(kept) : ok(kept);
+}
 
 async function booksOf(service: TeamService, me: string, before: string | null): Promise<Reply> {
   if (before !== null && !MOMENT.test(before)) return refused(400, "invalid_input");
@@ -118,7 +134,7 @@ interface Limits {
   readonly links: RateLimiter;
 }
 
-function routesOf({ service, accounts, clock }: TeamRoutesOptions, { reading }: Limits): ReadonlyMap<string, Route> {
+function routesOf({ service, chat, accounts, clock }: TeamRoutesOptions, { reading }: Limits): ReadonlyMap<string, Route> {
   const [applying, told, often] = [new RateLimiter(APPLICATIONS, HOUR_MS, clock), new RateLimiter(TOLD, HOUR_MS, clock), new RateLimiter(OFTEN, HOUR_MS, clock)];
   const toRead = (run: (me: string, asked: URLSearchParams) => Promise<Reply>): Route => ({ limiter: reading, run: (me, _request, asked) => run(me, asked) });
   /** For a key nobody has, an id nobody has: the answer is that about somebody who is gone, and comes after "not_leader". */
@@ -130,6 +146,9 @@ function routesOf({ service, accounts, clock }: TeamRoutesOptions, { reading }: 
     ["GET /teams/table", toRead(async () => ok(await service.table()))],
     ["GET /teams/free", toRead(async (_me, asked) => ok(await service.free(asked.get("name"), asked.get("tag"))))],
     ["GET /teams/history", toRead((me, asked) => booksOf(service, me, asked.get("before")))],
+    ["GET /teams/chat", toRead((me) => chatOf(chat, me))],
+    ["POST /teams/chat", route(new WritingPace(clock), sayInTeamSchema, (me, { teamId, pressId, text }) => chat.say({ userId: me, teamId, sentId: pressId, text }))],
+    ["POST /teams/chat/read", route(new RateLimiter(MARKS, HOUR_MS, clock), readTeamChatSchema, (me, { teamId, seq }) => chat.readUpTo({ userId: me, teamId }, seq))],
     [
       "POST /teams/seen",
       route(often, sawEndingSchema, async (me, { ended }) => {

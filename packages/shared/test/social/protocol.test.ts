@@ -19,6 +19,8 @@ const bob = { u: BOB, name: "Bob" };
 const former = { u: null, name: "Kim" };
 
 const joinable = { roomId: "room-1", fee: 500 };
+/** What waits in the reader's team, as a server says it that counts. */
+const unread: social.TeamUnread = { team: 3, teamRequests: 1 };
 const nobodyNew = { letters: 0, requests: 0, team: 0, teamRequests: 0, friends: 0 };
 
 const LINES: readonly social.TeamLine[] = [
@@ -81,15 +83,15 @@ const MESSAGES: readonly social.ServerMessage[] = [
   { type: "SOCIAL_CALL", player: ann, code: "ABCD2345", over: false },
   { type: "SOCIAL_CALL", player: ann, code: "ABCD2345", over: true },
   { type: "SOCIAL_PARCEL" },
-  ...LINES.map((line) => ({ type: "SOCIAL_TEAM_LINE" as const, line, notice: true })),
-  { type: "SOCIAL_TEAM_REQUEST", requestId: "r1", state: "approved", granted: 900_000, notice: false },
+  ...LINES.map((line) => ({ type: "SOCIAL_TEAM_LINE" as const, line, notice: true, unread })),
+  { type: "SOCIAL_TEAM_REQUEST", requestId: "r1", state: "approved", granted: 900_000, notice: false, unread },
   { type: "SOCIAL_TEAM_REQUEST", requestId: "r1", state: "declined", answer: "Next week", notice: false },
   { type: "SOCIAL_TEAM_REQUEST", requestId: "r1", state: "declined", answer: null, notice: false },
   { type: "SOCIAL_TEAM_REQUEST", requestId: "r1", state: "cancelled", notice: false },
   { type: "SOCIAL_TEAM_REQUEST", requestId: "r1", state: "expired", notice: true },
   ...(["members", "bank", "crystal", "self"] as const).map((what) => ({ type: "SOCIAL_TEAM_CHANGED" as const, what, applicant: null })),
-  { type: "SOCIAL_TEAM_CHANGED", what: "applications", applicant: ann },
-  { type: "SOCIAL_TEAM_READ", seq: 0 },
+  { type: "SOCIAL_TEAM_CHANGED", what: "applications", applicant: ann, unread },
+  { type: "SOCIAL_TEAM_READ", seq: 0, unread },
   { type: "SOCIAL_LETTER", letter, thread, notice: true },
   ...(["open", "asks", "waits", "gone"] as const).map((state) => ({ type: "SOCIAL_THREAD" as const, thread: { ...thread, state } })),
   { type: "SOCIAL_SWITCHES", off: ["social", "teams"] }
@@ -197,6 +199,13 @@ describe("a server that is older than the page", () => {
     expect(read(asked)).toEqual({ ...asked, waiting: 0 });
   });
 
+  it("a message of the team without the numbers, or with some it cannot read, tells the rest", () => {
+    const seen = { type: "SOCIAL_TEAM_READ", seq: 4 };
+    expect(read(seen)).toEqual(seen);
+    expect(read({ ...seen, unread: 3 })).toEqual(seen);
+    expect(read({ ...seen, unread: { team: 3, teamRequests: -1 } })).toEqual({ ...seen, unread: { team: 3, teamRequests: 0 } });
+  });
+
   it("what does not say that it is a notice is none", () => {
     expect(read({ type: "SOCIAL_TEAM_LINE", line: LINES[0] })).toMatchObject({ notice: false });
     expect(read({ type: "SOCIAL_LETTER", letter, thread })).toMatchObject({ notice: false });
@@ -206,6 +215,31 @@ describe("a server that is older than the page", () => {
   it("a mate whose last visit it does not tell is just away", () => {
     const away = { u: BOB, friend: false, online: false };
     expect(read({ type: "SOCIAL_PRESENCE", changes: [away] })).toEqual({ type: "SOCIAL_PRESENCE", changes: [{ ...away, seenAt: null }] });
+  });
+});
+
+describe("the numbers of what waits", () => {
+  const before: social.Unread = { letters: 1, requests: 2, team: 7, teamRequests: 7, friends: 7 };
+  const after = (message: social.ServerMessage): social.Unread => social.unreadAfter(before, message);
+  const about = (type: string): readonly social.ServerMessage[] => MESSAGES.filter((message) => message.type === type);
+
+  it("are all told with the first message, and those of friends with every news of a friend", () => {
+    expect(after(about("SOCIAL_STATE")[0]!)).toEqual({ letters: 1, requests: 2, team: 3, teamRequests: 4, friends: 5 });
+    for (const news of about("SOCIAL_FRIEND")) expect(after(news)).toEqual({ ...before, friends: 3 });
+  });
+
+  it("those of the team come with each of its messages, and stay where an older server does not say them", () => {
+    for (const type of ["SOCIAL_TEAM_LINE", "SOCIAL_TEAM_REQUEST", "SOCIAL_TEAM_CHANGED", "SOCIAL_TEAM_READ"]) {
+      expect(about(type).length).toBeGreaterThan(0);
+      for (const news of about(type)) {
+        expect(after({ ...news, unread } as social.ServerMessage), type).toEqual({ ...before, ...unread });
+        expect(after({ ...news, unread: undefined } as social.ServerMessage), type).toEqual(before);
+      }
+    }
+  });
+
+  it("nothing else changes them", () => {
+    for (const type of ["SOCIAL_PRESENCE", "SOCIAL_CALL", "SOCIAL_PARCEL", "SOCIAL_LETTER", "SOCIAL_THREAD", "SOCIAL_SWITCHES"]) expect(after(about(type)[0]!), type).toEqual(before);
   });
 });
 

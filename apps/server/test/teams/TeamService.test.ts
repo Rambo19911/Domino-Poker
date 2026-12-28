@@ -37,7 +37,7 @@ describe("TeamService", () => {
   const start = () =>
     TeamService.start({
       crests: { prepare: async (crest) => void prepared.push(crest) }, db: storage, accounts: storage, words: { list: () => ["bad"], filter: (text) => text.replaceAll("bad", "****") }, onBalance: (...news) => told.push(news),
-      onlineSince: (userId) => here.get(userId), arePayoutsOn: () => arePayoutsOn, clock: () => now
+      tell: () => undefined, onlineSince: (userId) => here.get(userId), arePayoutsOn: () => arePayoutsOn, clock: () => now
     });
 
   afterEach(() => storage.close());

@@ -44,7 +44,15 @@ const unreadSchema = z.object({
   friends: waiting
 });
 
-const aboutRequest = { type: z.literal("SOCIAL_TEAM_REQUEST"), requestId: z.string(), notice };
+/**
+ * What waits for the reader in their team from now on: lines of its chat they have not read, and who waits for the leader's
+ * answer. Every message that may change one of the two says both. Left out: an older server does not count, and what the
+ * page knows stays.
+ */
+const teamUnread = z.object({ team: waiting, teamRequests: waiting }).optional().catch(undefined);
+export type TeamUnread = NonNullable<z.infer<typeof teamUnread>>;
+
+const aboutRequest = { type: z.literal("SOCIAL_TEAM_REQUEST"), requestId: z.string(), notice, unread: teamUnread };
 
 export const serverMessageSchema = z.discriminatedUnion("type", [
   /** The first message after WELCOME. `online`: those of the circle who are online now; whoever is not named is not. */
@@ -70,27 +78,30 @@ export const serverMessageSchema = z.discriminatedUnion("type", [
   /** A parcel waits; which, the page asks. */
   z.object({ type: z.literal("SOCIAL_PARCEL") }),
 
-  z.object({ type: z.literal("SOCIAL_TEAM_LINE"), line: teamLineSchema, notice }),
+  /** What was said in the team or has happened in it, to all who are in it. Who was removed is told that as the last. */
+  z.object({ type: z.literal("SOCIAL_TEAM_LINE"), line: teamLineSchema, notice, unread: teamUnread }),
   /** What became of a request for coins: its card changes on every page of the team. */
   z.discriminatedUnion("state", [
     /** `granted`: may be less than was asked for. */
     z.object({ ...aboutRequest, state: z.literal("approved"), granted: coins }),
-    /** `answer`: the leader's reason, if one was given. */
+    /** `answer`: the leader's reason, if one was given. Only who had asked is told it. */
     z.object({ ...aboutRequest, state: z.literal("declined"), answer: z.string().nullable().catch(null) }),
     z.object({ ...aboutRequest, state: z.literal("cancelled") }),
     z.object({ ...aboutRequest, state: z.literal("expired") })
   ]),
   /**
-   * What the page shows of the team is old. `self`: the reader's own place in it, let in, removed or made leader.
-   * `applicant`: who has just asked to join; the leader alone is told, and shown a notice.
+   * What the page shows of the team is old. `self`: the reader's own place in it, or what a team has said to them: let in,
+   * refused, removed or made leader. `applications`: who asks to join; `applicant`: who has just asked. The leader alone is
+   * told of those, and shown a notice of an applicant.
    */
   z.object({
     type: z.literal("SOCIAL_TEAM_CHANGED"),
     what: z.enum(["members", "bank", "crystal", "applications", "self", "unknown"]).catch("unknown"),
-    applicant: personSchema.nullable().catch(null)
+    applicant: personSchema.nullable().catch(null),
+    unread: teamUnread
   }),
-  /** Read on another device of the same account. */
-  z.object({ type: z.literal("SOCIAL_TEAM_READ"), seq: readUpTo }),
+  /** The account has read so far, on this device or another. */
+  z.object({ type: z.literal("SOCIAL_TEAM_READ"), seq: readUpTo, unread: teamUnread }),
 
   /** Both hear of a letter, the one who wrote it on every device. */
   z.object({ type: z.literal("SOCIAL_LETTER"), letter: letterSchema, thread: threadRowSchema, notice }),
@@ -102,6 +113,25 @@ export const serverMessageSchema = z.discriminatedUnion("type", [
 ]);
 
 export type ServerMessage = z.infer<typeof serverMessageSchema>;
+/** Everything that waits for an account, each kind by its number. */
+export type Unread = z.infer<typeof unreadSchema>;
+
+/** What waits for an account once it has been told `message`. The server and the page both count by this and by nothing else. */
+export function unreadAfter(unread: Unread, message: ServerMessage): Unread {
+  switch (message.type) {
+    case "SOCIAL_STATE":
+      return message.unread;
+    case "SOCIAL_FRIEND":
+      return { ...unread, friends: message.waiting };
+    case "SOCIAL_TEAM_LINE":
+    case "SOCIAL_TEAM_REQUEST":
+    case "SOCIAL_TEAM_CHANGED":
+    case "SOCIAL_TEAM_READ":
+      return { ...unread, ...message.unread };
+    default:
+      return unread;
+  }
+}
 
 /** A message of the line as this page understands it; `null`: nothing it could use, to be passed over without a word. */
 export function readServerMessage(json: unknown): ServerMessage | null {

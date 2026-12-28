@@ -3,7 +3,8 @@ import { z } from "zod";
 import { publicKeySchema } from "../avatarCatalog.js";
 import { WALLET_LIMIT } from "../economy.js";
 import { personSchema } from "../social/people.js";
-import { moment } from "../social/reading.js";
+import { moment, readable, readUpTo } from "../social/reading.js";
+import { teamLineSchema } from "../social/teamLine.js";
 import { TEAM_CONFIG } from "./config.js";
 import { parseCrest } from "./crest.js";
 
@@ -17,6 +18,7 @@ import { parseCrest } from "./crest.js";
  *   GET  /teams/history?before=<at>                            `teamHistorySchema`; without `before` the newest rows
  *   GET  /teams/list                                           `teamListSchema`; the teams one can join
  *   GET  /teams/by-invite/<code>                               `teamBehindLinkSchema`; whose link this is
+ *   GET  /teams/chat                                           `teamChatSchema`; all of it that is kept
  *   GET  /teams/table                                          `teamTableSchema`
  *   GET  /teams/free?name=&tag=                                `freeNameSchema`; one of them, or both
  *   GET  /teams/crest/<code>?s=<width>                         the picture, WebP; `CREST_SIZES`. 404: no team has had it
@@ -38,6 +40,8 @@ import { parseCrest } from "./crest.js";
  *   POST /teams/decline               `declineRequestSchema`     `teamDeedSchema`
  *   POST /teams/grant                 `grantRequestsSchema`      `teamDeedSchema`
  *   POST /teams/give                  `giveCoinsSchema`          `teamDeedSchema`
+ *   POST /teams/chat                  `sayInTeamSchema`          `saidInTeamSchema`
+ *   POST /teams/chat/read             `readTeamChatSchema`       `teamChatReadSchema`
  *
  * What is refused comes as `teamRefusedSchema`, with 409; `switched_off` with 503. Besides `{ error }` can be 429
  * `rate_limited`, 401 `unauthorized`, 400 `invalid_input`.
@@ -51,11 +55,14 @@ const pressId = z.uuid().toLowerCase();
 
 const amount = z.int().min(1).max(WALLET_LIMIT);
 
-/** Why, for others to read. Counted as a player counts characters; the sign "\0" can not be stored. */
-const reason = z
-  .string()
-  .trim()
-  .refine((text) => [...text].length <= TEAM_CONFIG.reasonLength && !text.includes("\0"));
+/** What a player writes for others to read. Counted as a player counts characters; the sign "\0" can not be stored. */
+const words = (longest: number) =>
+  z
+    .string()
+    .trim()
+    .refine((text) => [...text].length <= longest && !text.includes("\0"));
+/** Why. */
+const reason = words(TEAM_CONFIG.reasonLength);
 
 export const teamCommandSchema = z.strictObject({ teamId: givenId });
 export const teamMemberSchema = teamCommandSchema.extend({ player: publicKeySchema });
@@ -84,6 +91,10 @@ export const grantRequestsSchema = teamCommandSchema.extend({
 /** `player`: a member, the leader too; `null`: each of them gets `amount`. */
 export const giveCoinsSchema = depositCoinsSchema.extend({ player: publicKeySchema.nullable() });
 
+export const sayInTeamSchema = teamCommandSchema.extend({ pressId, text: words(TEAM_CONFIG.messageLength).refine((text) => text !== "") });
+/** `seq`: the number of the last line the player has seen. No database keeps a larger one. */
+export const readTeamChatSchema = teamCommandSchema.extend({ seq: z.int().min(1).max(2_147_483_647) });
+
 /** `ended`: the `at` of the ending the page showed. Another one that came since stays to be read. */
 export const sawEndingSchema = z.strictObject({ ended: z.int() });
 
@@ -102,6 +113,11 @@ export const readSchema = z.object({ read: z.literal(true) });
 export const removedMemberSchema = z.object({ share: z.int().nonnegative() });
 export const depositedCoinsSchema = z.object({ balance, isNew });
 export const requestedCoinsSchema = z.object({ requestId: z.string(), isNew });
+
+/** The line as everybody reads it. It comes to the player's own pages too, like any other. */
+export const saidInTeamSchema = z.object({ line: teamLineSchema, isNew });
+/** Up to which line the player has read, on whatever device: it never goes back. */
+export const teamChatReadSchema = z.object({ readSeq: readUpTo });
 
 /** Why no team can be founded with a name or a tag: as it is, or because of another team. */
 const NAME_REFUSALS = ["name_too_short", "name_too_long", "name_sign", "name_two_alphabets", "name_not_allowed", "name_taken"] as const;
@@ -295,3 +311,23 @@ export const teamHistorySchema = z.object({
   next: moment.nullable()
 });
 export type TeamHistory = z.infer<typeof teamHistorySchema>;
+
+export const teamChatSchema = z.object({
+  teamId: z.string(),
+  /** In the order of their numbers, the oldest first. What comes later comes on the social line (`SOCIAL_TEAM_LINE`). */
+  lines: readable(teamLineSchema),
+  /** What has become of the requests these lines tell of. Whoever's account is gone asks for nothing any more, and theirs is not here. */
+  requests: readable(
+    z.object({
+      requestId: z.string(),
+      state: z.enum(["open", "approved", "declined", "cancelled", "expired"]),
+      /** Coins, if it was approved: maybe fewer than were asked for. */
+      granted: z.int().positive().nullable(),
+      /** Why it was declined, if the leader wrote that. Only who had asked is told. */
+      answer: z.string().nullable()
+    })
+  ),
+  /** Up to which line the player has read; 0: nothing yet. */
+  readSeq: readUpTo
+});
+export type KeptChat = z.infer<typeof teamChatSchema>;

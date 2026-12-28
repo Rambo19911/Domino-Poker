@@ -47,6 +47,21 @@ export interface OwnChat {
   readonly readSeq: number;
 }
 
+/** A line, and whose accounts are in it: for the server alone, to know who is told and how. */
+export interface ToldLine {
+  readonly line: social.TeamLine;
+  /** Who said it, or of whom it tells. */
+  readonly authorId: string | null;
+  /** Who did that to them. */
+  readonly byId: string | null;
+}
+/** What is new in a chat. */
+export interface ChatNews {
+  readonly lines: readonly ToldLine[];
+  /** Requests that wait no more, by whom they were. Their `answer` is for that account alone. */
+  readonly ended: readonly (RequestOutcome & { readonly askerId: string })[];
+}
+
 export interface ReadUpTo {
   readonly readSeq: number;
   /** False: the member had read so far before. */
@@ -87,9 +102,12 @@ export class TeamChatStore {
     return this.db.runScript(readUpTo(reader, seq));
   }
 
-  /** How many lines each member of a team has not read, by their accounts. What is about a member themself is not counted for them. */
-  unread(teamId: string, now: number): Promise<ReadonlyMap<string, number>> {
-    return this.db.runScript(unread(teamId, now));
+  /**
+   * The lines from after one number up to another, and what became of these requests; with them come those that ended because
+   * the lines tell that somebody is out of the team. Nobody is asked for here: who may be told is the caller's to know.
+   */
+  news(teamId: string, { after, upTo }: { readonly after: number; readonly upTo: number }, requestIds: readonly string[]): Promise<ChatNews> {
+    return this.db.runScript(news(teamId, after, upTo, requestIds));
   }
 
   /** The words somebody chose in a line: what they said, or what they asked for coins for. Nothing if it has none, or is not for this account to read. */
@@ -109,9 +127,13 @@ export class TeamChatStore {
 }
 
 /** A line that is not younger is too old. */
-const keptSince = (now: number): number => now - TEAM_CONFIG.chatDays * DAY_MS;
+export const keptSince = (now: number): number => now - TEAM_CONFIG.chatDays * DAY_MS;
 /** True of a line `l` that can still be read. `since`: a parameter, `keptSince`. */
 const isKept = (since: string): string => `(l.keep = 1 OR l.created_at > ${since})`;
+/** How many lines are new to a member `m`. What is about themself is not, and neither is what they did to another. Parameter: `keptSince`. */
+export const unreadBy = (since: string): string => `
+  (SELECT COUNT(*) FROM team_messages l WHERE l.team_id = m.team_id AND l.seq > m.read_seq AND ${isKept(since)}
+      AND COALESCE(l.author_id, '') <> m.user_id AND COALESCE(l.data -> 'by' ->> 'id', '') <> m.user_id)`;
 
 /** Nobody else writes into this chat before the end of the transaction, or changes who is in the team. */
 function* holdChat(teamId: string): Script<void> {
@@ -154,7 +176,7 @@ function* read(userId: string, now: number): Script<OwnChat | undefined> {
   return {
     teamId: first.team_id,
     lines: yield* toLines(lines, requests),
-    requests: requests.map(({ id, user_id, state, granted, answer }) => ({ requestId: id, state, granted, answer: user_id === userId ? answer : null })),
+    requests: requests.map((row) => ({ ...outcomeOf(row), answer: row.user_id === userId ? row.answer : null })),
     readSeq: first.read_seq
   };
 }
@@ -171,15 +193,24 @@ function* readUpTo(reader: Reader, seq: number): Script<ReadUpTo | "not_member">
   return readSeq === undefined ? "not_member" : { readSeq, isNew: false };
 }
 
-function* unread(teamId: string, now: number): Script<ReadonlyMap<string, number>> {
-  const rows = yield* rowsOf(z.object({ user_id: z.string(), unread: integer }), {
-    sql: `SELECT m.user_id, COUNT(l.seq) AS unread FROM team_members m
-            LEFT JOIN team_messages l ON l.team_id = m.team_id AND l.seq > m.read_seq AND ${isKept("@2")} AND (l.author_id IS NULL OR l.author_id <> m.user_id)
-           WHERE m.team_id = @1 GROUP BY m.user_id`,
-    values: [teamId, keptSince(now)]
-  });
-  return new Map(rows.map((row) => [row.user_id, row.unread]));
+function* news(teamId: string, after: number, upTo: number, requestIds: readonly string[]): Script<ChatNews> {
+  const rows = yield* rowsOf(lineRow, { sql: `SELECT ${LINE_COLUMNS} FROM team_messages l WHERE l.team_id = @1 AND l.seq > @2 AND l.seq <= @3 ORDER BY l.seq`, values: [teamId, after, upTo] });
+  const ended = new Set(requestIds);
+  for (const { kind, author_id } of rows) if (author_id !== null && (kind === "left" || kind === "removed")) (yield* lastCancelled(teamId, author_id)).forEach(({ id }) => ended.add(id));
+  const requests = yield* requestsOf([...ended, ...rows.map((row) => row.request_id)]);
+  const lines = yield* toLines(rows, requests);
+  return {
+    lines: lines.map((line, n) => ({ line, authorId: rows[n]!.author_id, byId: rows[n]!.data.by?.id ?? null })),
+    ended: requests.filter(({ id }) => ended.has(id)).map((row) => ({ ...outcomeOf(row), askerId: row.user_id }))
+  };
 }
+
+/** The request that waited when somebody left; if none did, an older one that they took back. */
+const lastCancelled = (teamId: string, userId: string): Script<readonly { readonly id: string }[]> =>
+  rowsOf(z.object({ id: z.string() }), {
+    sql: `SELECT id FROM team_requests WHERE team_id = @1 AND user_id = @2 AND state = 'cancelled' ORDER BY decided_at DESC, id LIMIT 1`,
+    values: [teamId, userId]
+  });
 
 function* wordsOf({ userId, teamId }: Reader, seq: number, now: number): Script<string | undefined> {
   const [row] = yield* rowsOf(z.object({ words: z.string().nullable() }), {
@@ -226,7 +257,10 @@ interface LineDetails {
 /** What happens to a member, or what they do. */
 type EventKind = Exclude<social.TeamLineKind, "text" | "level" | "renamed" | "unknown">;
 
-/** Says in the chat of a team that is held what has happened to a member or what they did, and `by` whom if that is told. The line keeps the names when the accounts are gone. */
+/**
+ * Says in the chat of a team that is held what has happened to a member or what they did, and `by` whom: to them the line is
+ * no news. Not every kind of line tells that (`teamLineSchema`). The line keeps the names when the accounts are gone.
+ */
 export function writeLine(teamId: string, kind: EventKind, { userId, name }: Named, now: number, { by, requestId, ...numbers }: LineDetails = {}): Script<void> {
   const data = JSON.stringify({ name, by: by && { id: by.userId, name: by.name }, ...numbers });
   return addLine(teamId, { kind, authorId: userId, data, requestId }, now);
@@ -280,6 +314,7 @@ const requestRow = z.object({
   answer: z.string().nullable()
 });
 type RequestRow = z.output<typeof requestRow>;
+const outcomeOf = ({ id, state, granted, answer }: RequestRow): RequestOutcome => ({ requestId: id, state, granted, answer });
 
 /** The first first. */
 function* requestsOf(requestIds: readonly (string | null)[]): Script<readonly RequestRow[]> {

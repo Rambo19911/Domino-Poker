@@ -75,7 +75,7 @@ import { isSlotStore } from "./storage/SlotStore.js";
 import { Calls } from "./social/Calls.js";
 import { LastSeen } from "./social/LastSeen.js";
 import { SocialGateway } from "./social/SocialGateway.js";
-import { SocialHub } from "./social/SocialHub.js";
+import { circleOf, SocialHub } from "./social/SocialHub.js";
 import { placesOf } from "./social/places.js";
 import { SoloGameService } from "./solo/SoloGameService.js";
 import { isSoloGameStore } from "./storage/SoloGameStore.js";
@@ -107,7 +107,8 @@ import { createSwitchesHandler } from "./switches/switchRoutes.js";
 import { SwitchService } from "./switches/SwitchService.js";
 import type { CrestStore } from "./teams/crestImage.js";
 import { createCrestHandler } from "./teams/crestRoutes.js";
-import { mountTeams } from "./teams/mountTeams.js";
+import { mountTeams, type TeamsModule } from "./teams/mountTeams.js";
+import { PostgresTeamWire } from "./teams/PostgresTeamWire.js";
 import { createTeamHandler } from "./teams/teamRoutes.js";
 import { runningVersion } from "./update/runningVersion.js";
 import { stopServer } from "./update/shutdown.js";
@@ -545,13 +546,18 @@ const gateway = new WebSocketGateway({
 });
 // Vēlu-saistīts: bana izpilde (disconnectUser) tagad var atrast dzīvās sesijas.
 gatewayHolder.current = gateway;
-// Who is online and at which table, and who hears of it: friends.
+// Who is online and at which table, and who hears of it: friends, and those in the same team.
 const friends = new FriendStore(storage);
-const hub = lastSeen
+const hub: SocialHub | undefined = lastSeen
   ? new SocialHub({
-      circleOf: async (userId) => new Map((await friends.friendsOf(userId)).map((friend) => [friend, { friend: true, mate: false }])),
+      // Asked only while somebody is online: the teams further down are there by then.
+      circleOf: async (userId) => circleOf(...(await Promise.all([friends.friendsOf(userId), teams?.service.matesOf(userId) ?? []]))),
       asksFor: async (userId) => (await friends.list(userId)).asking.length,
-      onVisit: (userId) => inviteBonuses?.look(userId),
+      teamWaits: async (userId) => teams?.waits(userId),
+      onVisit: (userId) => {
+        inviteBonuses?.look(userId);
+        teams?.visited(userId);
+      },
       // Asked only while somebody is online: by then every game below is there.
       placesOf: () =>
         placesOf({ poker: rooms, sessions: gateway, classic: classicModule?.rooms, cup: cupModule?.tables, mayStartGame: () => updates.mayStartGame() }),
@@ -603,7 +609,7 @@ const inviteBonuses =
     : undefined;
 inviteBonuses?.start();
 // Teams: the books of their days, who leads, and what players do. Made before anybody can come: after that it can not be told any more how long nobody was here.
-const teams =
+const teams: TeamsModule | undefined =
   hub && chatModeration && isAuthStore(storage) && isFinishedGamesStore(storage)
     ? await mountTeams({
         db: storage,
@@ -612,7 +618,8 @@ const teams =
         words: chatModeration,
         onBalance: (userId, balance) => gateway.sendToAccount(userId, { type: "WALLET_UPDATED", balance }),
         arePayoutsOn: () => switches.isOn("teamPayouts"),
-        onlineSince: (userId) => hub.onlineSince(userId),
+        hub,
+        wire: storage instanceof PostgresStorage ? new PostgresTeamWire({ connectionString: config.databaseUrl, db: storage, log: (line) => console.error(line) }) : undefined,
         clock,
         log: (line) => console.error(line)
       })
@@ -1022,6 +1029,7 @@ const server = createHealthHttpServer({
           createTeamHandler({
             auth: authService,
             service: teams.service,
+            chat: teams.chat,
             accounts: storage,
             isOn: () => switches.isOn("teams"),
             webOrigins: config.webOrigins,

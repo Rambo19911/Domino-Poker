@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LastSeen } from "../../src/social/LastSeen.js";
 import { SocialGateway, type SocialConnection } from "../../src/social/SocialGateway.js";
-import { SocialHub, type Circle, type Ties } from "../../src/social/SocialHub.js";
+import { circleOf, SocialHub, type Circle, type Ties } from "../../src/social/SocialHub.js";
 import { FriendStore } from "../../src/storage/FriendStore.js";
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
@@ -122,12 +122,13 @@ const settled = (): Promise<void> => new Promise((resolve) => setImmediate(resol
 interface WorldOptions {
   readonly circleOf?: (userId: string) => Promise<Circle>;
   readonly asksFor?: (userId: string) => Promise<number>;
+  readonly teamWaits?: (userId: string) => Promise<social.TeamUnread | undefined>;
   readonly seen?: (userId: string, at: number) => Promise<void>;
   readonly isSwitchedOn?: () => boolean;
 }
 
 /** The hub behind the real gateway, as `index.ts` puts them together. */
-function serve({ circleOf, asksFor, seen, isSwitchedOn }: WorldOptions = {}) {
+function serve({ circleOf, asksFor, teamWaits, seen, isSwitchedOn }: WorldOptions = {}) {
   const clock = new FakeClock(NOW);
   const circles = new Circles();
   const logged: string[] = [];
@@ -138,6 +139,7 @@ function serve({ circleOf, asksFor, seen, isSwitchedOn }: WorldOptions = {}) {
   const hub = new SocialHub({
     circleOf: circleOf ?? circles.of,
     asksFor: asksFor ?? (async () => 0),
+    teamWaits,
     lastSeen: new LastSeen({ store: { seen: seen ?? keep }, clock: clock.now, log }),
     clock: clock.now,
     createScheduler: clock.createScheduler,
@@ -367,6 +369,38 @@ describe("how many ask to be friends", () => {
     await pass(15_000);
     expect(ann.news()).toEqual(["online: nobody, 1 ask"]);
   });
+});
+
+describe("what waits in the team", () => {
+  const unreadOf = (page: Page): unknown => page.sent.flatMap((message) => ("unread" in message ? [message.unread] : [])).at(-1);
+  const others = { letters: 0, requests: 0, friends: 2 };
+  const [seen, waits] = [{ type: "SOCIAL_TEAM_READ", seq: 5 } as const, { team: 1, teamRequests: 4 }];
+
+  it("is in the first message beside who asks to be friends; every device that comes later is told what was told last", async () => {
+    const { hub, come } = serve({ asksFor: async () => 2, teamWaits: async (userId) => (userId === idOf("ann") ? { team: 3, teamRequests: 1 } : undefined) });
+    expect(unreadOf(await come("ann"))).toEqual({ ...others, team: 3, teamRequests: 1 });
+    expect(unreadOf(await come("ben"))).toEqual({ ...others, team: 0, teamRequests: 0 });
+    hub.toUser(idOf("ann"), { ...seen, unread: waits });
+    expect(unreadOf(await come("ann"))).toEqual({ ...others, ...waits });
+    hub.toUser(idOf("ann"), seen);
+    expect(unreadOf(await come("ann"))).toEqual({ ...others, ...waits });
+  });
+
+  it("changes while the first message is being got ready: what follows that one is right", async () => {
+    let answer = (_waits: social.TeamUnread): void => undefined;
+    const { hub, come } = serve({ asksFor: async () => 2, teamWaits: () => new Promise((resolve) => (answer = resolve)) });
+    const ann = await come("ann");
+    hub.toUser(idOf("ann"), { ...seen, unread: waits });
+    answer({ team: 9, teamRequests: 0 });
+    await settled();
+    expect(ann.sent.flatMap((message) => ("unread" in message ? [message.unread] : []))).toEqual([{ ...others, team: 9, teamRequests: 0 }, waits]);
+    expect(unreadOf(await come("ann"))).toEqual({ ...others, ...waits });
+  });
+});
+
+it("friends and those in the same team are one circle, and who is both is there once", () => {
+  expect(circleOf(["ann", "ben"], ["ben", "cid"])).toEqual(new Map([["ann", FRIEND], ["ben", BOTH], ["cid", MATE]]));
+  expect(circleOf([], [])).toEqual(new Map());
 });
 
 describe("a circle that changes while people are online", () => {

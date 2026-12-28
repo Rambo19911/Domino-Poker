@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 
-import type { PublicKey, social } from "@domino-poker/shared";
+import { social, type PublicKey } from "@domino-poker/shared";
 
 import { failureKind } from "../cup/failureKind.js";
 import { startWakeLoop, type WakeLoop } from "../cup/wakeLoop.js";
@@ -23,6 +23,8 @@ export interface SocialHubOptions {
   readonly circleOf: (userId: string) => Promise<Circle>;
   /** How many ask the account to be friends. Asked when it comes; every change after that has to come as `SOCIAL_FRIEND`. Without it nobody does. */
   readonly asksFor?: ((userId: string) => Promise<number>) | undefined;
+  /** What waits for the account in its team. As `asksFor`: every change after that has to come with a message of the team. */
+  readonly teamWaits?: ((userId: string) => Promise<social.TeamUnread | undefined>) | undefined;
   /** Where everybody sits who sits at a table, by the public key. Asked now and then while anybody is online; without it nobody sits. */
   readonly placesOf?: (() => ReadonlyMap<PublicKey, social.Place>) | undefined;
   /** An account has come, or has gone. Nobody waits for what is done then, and it may not throw. */
@@ -42,6 +44,9 @@ const READ_AGAIN_MS = 15_000;
 /** So often it is looked who has sat down or stood up. */
 const PLACES_EVERY_MS = 2_000;
 
+/** Letters are counted by nobody yet. */
+const NOTHING_WAITS: social.Unread = { letters: 0, requests: 0, team: 0, teamRequests: 0, friends: 0 };
+
 /** An account that is online. */
 interface Present {
   readonly userId: string;
@@ -57,8 +62,8 @@ interface Present {
   place: social.Place | null;
   /** Those of its circle whose place it has still to be told. */
   readonly moved: Set<Present>;
-  /** How many ask it to be friends, as its pages were told last: a page that comes later is told the same. */
-  asks: number;
+  /** What waits for it, as its pages were told last: a page that comes later is told the same. */
+  unread: social.Unread;
   /** News that wait until the circle is known, for the first message says who of it is online. `undefined`: it is known. */
   held: social.ServerMessage[] | undefined;
   /** The database failed to give its circle, and is left alone with it until then. */
@@ -71,8 +76,8 @@ interface Present {
  *
  * An account is online while it has a page on the social line, and for 30 s after. Its circle alone hears of it:
  * when the first page comes, when the last one is gone for good, and at which table it sits meanwhile. The hub
- * remembers only who of a circle is online too, where they sit, and how many ask it to be friends. The database is
- * asked when an account comes and when its circle has changed, never for a message.
+ * remembers only who of a circle is online too, where they sit, and the numbers of what waits for it. It asks the
+ * database when an account comes and when its circle has changed, never for a message.
  */
 export class SocialHub implements SocialListener {
   private readonly present = new Map<string, Present>();
@@ -187,7 +192,7 @@ export class SocialHub implements SocialListener {
       isCircleOld: false,
       place: null,
       moved: new Set(),
-      asks: 0,
+      unread: NOTHING_WAITS,
       held: [],
       askAgainAt: 0,
       patience: this.options.createScheduler()
@@ -242,14 +247,20 @@ export class SocialHub implements SocialListener {
     }
     const { changes } = this;
     const isNew = one.held !== undefined;
-    const [circle, asks] = await Promise.all([this.options.circleOf(one.userId), isNew ? this.options.asksFor?.(one.userId) : undefined]);
+    const [circle, unread] = await Promise.all([this.options.circleOf(one.userId), isNew ? this.unreadOf(one.userId) : undefined]);
     if (changes !== this.changes) {
       // The answer may be older than the change, whomever that was about.
       this.toRead.add(one);
     } else if (this.isHere(one)) {
-      one.asks = asks ?? one.asks;
+      one.unread = unread ?? one.unread;
       this.meet(one, circle);
     }
+  }
+
+  private async unreadOf(userId: string): Promise<social.Unread> {
+    const { asksFor, teamWaits } = this.options;
+    const [friends, team] = await Promise.all([asksFor?.(userId), teamWaits?.(userId)]);
+    return { ...NOTHING_WAITS, friends: friends ?? 0, ...team };
   }
 
   /** Not only the same account: the same stay. */
@@ -286,8 +297,7 @@ export class SocialHub implements SocialListener {
       type: "SOCIAL_STATE",
       now: this.options.clock(),
       online: [...one.circle].map(([other, ties]) => (isSure(one, other) ? personOf(other, ties) : placeLater(one, other, ties))),
-      // Nobody counts the others yet.
-      unread: { letters: 0, requests: 0, team: 0, teamRequests: 0, friends: one.asks }
+      unread: one.unread
     };
   }
 
@@ -333,6 +343,11 @@ function personOf({ publicKey, place }: Pick<Present, "publicKey" | "place">, ti
     : { u: publicKey, friend: ties.friend, online: true, place };
 }
 
+/** Friends and those in the same team, as one circle. Somebody blocked who is in the team stays in it: else their block would be seen. */
+export function circleOf(friends: readonly string[], mates: readonly string[]): Circle {
+  return new Map([...friends, ...mates].map((userId) => [userId, { friend: friends.includes(userId), mate: mates.includes(userId) }]));
+}
+
 /** Not while the circle of either is read anew: one of them may just have blocked the other, and where they sit is told neither way. */
 const isSure = (reader: Present, one: Present): boolean => !reader.isCircleOld && !one.isCircleOld;
 
@@ -365,9 +380,7 @@ function tell(one: Present, changes: readonly social.PersonState[]): void {
 
 /** A page that has fallen too far behind leaves `links` before its `send` returns; a set can be gone over all the same. */
 function send(one: Present, message: social.ServerMessage): void {
-  if (message.type === "SOCIAL_FRIEND") {
-    one.asks = message.waiting;
-  }
+  one.unread = social.unreadAfter(one.unread, message);
   for (const link of one.links) {
     link.send(message);
   }

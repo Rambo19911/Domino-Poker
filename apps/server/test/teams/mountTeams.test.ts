@@ -1,4 +1,4 @@
-import { crestCode, PLAIN_CREST, TEAM_CONFIG, TEAM_PRICE } from "@domino-poker/shared";
+import { crestCode, PLAIN_CREST, TEAM_CONFIG, TEAM_PRICE, type social } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { startWakeLoop } from "../../src/cup/wakeLoop.js";
@@ -23,6 +23,9 @@ describe("the loop of Teams", () => {
   let drawn: string[];
   let canDraw: boolean;
   let here: Map<string, number>;
+  /** What the pages of those who are here were told, and whose circles are not as they were. */
+  let heard: [string, social.ServerMessage][];
+  let circles: string[];
   /** What the loop does in a round, as the server runs it: at the start, and then once in `everyMs`. */
   let round: () => Promise<void>;
   let everyMs: number;
@@ -36,6 +39,8 @@ describe("the loop of Teams", () => {
     canDraw = true;
     arePayoutsOn = true;
     here = new Map();
+    heard = [];
+    circles = [];
     for (const id of ["ann", "bob", "cat"]) {
       await storage.createUser({ id, username: id, usernameNorm: id, passwordHash: "h", avatar: "avatar-01", createdAt: 1, updatedAt: 1 });
       await storage.applyLedger({ id, userId: id, delta: TEAM_PRICE + 5, reason: "admin_adjust", ref: id, now: 1 });
@@ -56,7 +61,7 @@ describe("the loop of Teams", () => {
     let first: Promise<void> | undefined;
     module = await mountTeams({
       db: storage, pictures: storage, accounts: storage, words: { list: () => [], filter: (text) => text }, onBalance: (...news) => told.push(news), arePayoutsOn: () => arePayoutsOn,
-      onlineSince: (userId) => here.get(userId), clock: () => now, log: (line) => log.push(line),
+      hub: { onlineSince: (userId) => here.get(userId), isOnline: (userId) => here.has(userId), toUser: (...news) => heard.push(news), circleChanged: (userId) => circles.push(userId) }, clock: () => now, log: (line) => log.push(line),
       draw: async (design) => {
         await new Promise((resolve) => setTimeout(resolve, 5));
         drawn.push(crestCode(design));

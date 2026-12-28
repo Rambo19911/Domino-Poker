@@ -2,6 +2,7 @@ import type { ChatMessage } from "@domino-poker/shared";
 
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 import type { SaidTexts } from "./SaidTexts.js";
+import { WritingPace } from "./WritingPace.js";
 
 export type ChatRejectCode = "INVALID_MESSAGE" | "RATE_LIMITED";
 
@@ -43,14 +44,6 @@ export interface LobbyChatOptions {
 
 const DEFAULT_HISTORY_LIMIT = 50;
 const DEFAULT_MAX_LENGTH = 200;
-const DEFAULT_BURST_CAPACITY = 5;
-const DEFAULT_REFILL_MS = 2000;
-
-/** Token-bucket stāvoklis vienam spēlētājam (atļauju skaits + pēdējais aprēķins). */
-interface TokenBucket {
-  tokens: number;
-  updatedAt: number;
-}
 
 /**
  * In-memory lobby čats (Fāze 6.6). Apzināti **nesatur** spēles state vai
@@ -73,20 +66,17 @@ export class LobbyChat {
   private readonly historyLimit: number;
   private readonly said: SaidTexts | undefined;
   private readonly maxLength: number;
-  private readonly burstCapacity: number;
-  private readonly refillMs: number;
+  private readonly pace: WritingPace;
   private readonly createMessageId: () => string;
   private readonly onMessage: ((message: ChatMessage) => void) | undefined;
   private readonly filterText: ((text: string) => string) | undefined;
   private readonly buffer: ChatMessage[] = [];
-  private readonly buckets = new Map<string, TokenBucket>();
 
   constructor(options: LobbyChatOptions) {
     this.clock = options.clock;
     this.historyLimit = options.historyLimit ?? DEFAULT_HISTORY_LIMIT;
     this.maxLength = options.maxLength ?? DEFAULT_MAX_LENGTH;
-    this.burstCapacity = Math.max(1, options.burstCapacity ?? DEFAULT_BURST_CAPACITY);
-    this.refillMs = Math.max(1, options.refillMs ?? DEFAULT_REFILL_MS);
+    this.pace = new WritingPace(options.clock, { burst: options.burstCapacity, refillMs: options.refillMs });
     this.createMessageId = options.createMessageId ?? defaultMessageId;
     this.onMessage = options.onMessage;
     this.filterText = options.filterText;
@@ -131,7 +121,7 @@ export class LobbyChat {
     }
 
     const now = this.clock();
-    if (!this.consumeToken(authorPlayerId, now)) {
+    if (!this.pace.check(authorPlayerId)) {
       return { ok: false, code: "RATE_LIMITED", reason: "You are sending messages too quickly." };
     }
 
@@ -202,31 +192,7 @@ export class LobbyChat {
    * skaita; atgriežoties spēlētājs sāk ar pilnu uzliesmojuma budžetu.
    */
   forget(authorPlayerId: string): void {
-    this.buckets.delete(authorPlayerId);
-  }
-
-  /**
-   * Token-bucket: atjauno spēlētāja atļaujas pēc pagājušā laika (līdz
-   * `burstCapacity`), tad mēģina patērēt vienu. Atgriež `true`, ja ziņa atļauta.
-   * Stāvoklis tiek atjaunināts arī pie noraidījuma (uzkrāšanās turpinās).
-   */
-  private consumeToken(authorPlayerId: string, now: number): boolean {
-    const bucket = this.buckets.get(authorPlayerId);
-    if (!bucket) {
-      // Pirmā ziņa: pilns spainis mīnus šī.
-      this.buckets.set(authorPlayerId, { tokens: this.burstCapacity - 1, updatedAt: now });
-      return true;
-    }
-
-    const elapsed = Math.max(0, now - bucket.updatedAt);
-    const replenished = Math.min(this.burstCapacity, bucket.tokens + elapsed / this.refillMs);
-    bucket.updatedAt = now;
-    if (replenished < 1) {
-      bucket.tokens = replenished; // saglabājam daļēju uzkrājumu
-      return false;
-    }
-    bucket.tokens = replenished - 1;
-    return true;
+    this.pace.forget(authorPlayerId);
   }
 }
 

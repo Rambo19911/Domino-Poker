@@ -1,25 +1,38 @@
-import { PLAIN_CREST } from "@domino-poker/shared";
+import { PLAIN_CREST, type social } from "@domino-poker/shared";
 
 import { failureKind } from "../cup/failureKind.js";
 import { startWakeLoop } from "../cup/wakeLoop.js";
+import type { SocialHub } from "../social/SocialHub.js";
 import { TeamChatStore } from "../storage/TeamChatStore.js";
 import { lastSight, TeamStore } from "../storage/TeamStore.js";
 import { utcDayKey } from "../time/utcDay.js";
 import { Crests, drawCrest, type CrestStore } from "./crestImage.js";
 import { absentSince, type ServerStart } from "./nextLeader.js";
+import { TeamChat } from "./TeamChat.js";
+import { TeamNews, type TeamNewsOptions } from "./TeamNews.js";
 import { TeamService, type TeamServiceOptions } from "./TeamService.js";
 
 export interface TeamsModule {
   /** What players do. */
   readonly service: TeamService;
+  /** What they say to each other. */
+  readonly chat: TeamChat;
   /** The pictures of their crests. */
   readonly crests: Crests;
-  /** Resolves when the team that is being looked at and the crests that are being drawn are done: nothing here asks the database after it. */
+  /** What waits for an account that has just come (`SocialHubOptions.teamWaits`). */
+  waits(userId: string): Promise<social.TeamUnread>;
+  /** An account has come, or has gone (`SocialHubOptions.onVisit`). */
+  visited(userId: string): void;
+  /** Resolves when all that has happened so far is told. */
+  settled(): Promise<void>;
+  /** Resolves when the team that is being looked at, the news that are being told and the crests that are being drawn are done: nothing here asks the database after it. */
   stop(): Promise<void>;
 }
 
-export interface MountTeamsOptions extends Omit<TeamServiceOptions, "crests"> {
+export interface MountTeamsOptions extends Omit<TeamServiceOptions, "crests" | "tell" | "onlineSince">, Pick<TeamNewsOptions, "wire"> {
   readonly pictures: CrestStore;
+  /** Who is here, and the way to their pages. */
+  readonly hub: Pick<SocialHub, "onlineSince"> & TeamNewsOptions["hub"];
   /** A test gives its own, to draw nothing. */
   readonly draw?: typeof drawCrest;
   /** The loop that runs the rounds; a test gives its own to run them by hand. */
@@ -33,14 +46,20 @@ const RESULTS_LATE_MS = 2 * 60_000;
 
 /** Teams, as the server runs them. To be called before anybody can come (`TeamService.start`). */
 export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModule> {
-  const { db, clock, onlineSince, arePayoutsOn, onBalance, log } = options;
+  const { db, clock, hub, words, wire, arePayoutsOn, onBalance, log } = options;
+  const onlineSince = (userId: string): number | undefined => hub.onlineSince(userId);
   const start: ServerStart = { at: clock(), lastSightBefore: await lastSight(db) };
   const crests = new Crests({ store: options.pictures, draw: options.draw ?? drawCrest, clock, onFailure: (error) => log(`[teams] a crest could not be drawn: ${failureKind(error)}`) });
-  const service = await TeamService.start({ ...options, crests });
   const awaySince = (now: number): number => absentSince(now, start);
+  const [store, lines] = [new TeamStore(db, { onlineSince, absentSince: awaySince }), new TeamChatStore(db)];
+  const news = new TeamNews({ teams: store, chat: lines, hub, wire, clock, log });
+  const tell = news.tell.bind(news);
+  const service = await TeamService.start({ ...options, crests, onlineSince, tell });
   const rounds = new Rounds({
-    store: new TeamStore(db, { onlineSince, absentSince: awaySince }),
-    chat: new TeamChatStore(db),
+    store,
+    chat: lines,
+    service,
+    tell,
     isAwayKnown: () => awaySince(clock()) !== -Infinity,
     arePayoutsOn,
     onBalance,
@@ -52,17 +71,25 @@ export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModul
   void crests.draw(PLAIN_CREST);
   return {
     service,
+    chat: new TeamChat({ store: lines, words, news, clock }),
     crests,
+    waits: (userId) => news.comes(userId),
+    visited: (userId) => {
+      if (hub.isOnline(userId)) news.later("looking who leads the team of somebody who came", () => service.cameOnline(userId));
+      else news.goes(userId);
+    },
+    settled: () => news.settled(),
     stop: async () => {
       rounds.stop();
-      await Promise.all([loop.stop(), crests.settled()]);
+      await Promise.all([loop.stop(), crests.settled(), news.stop()]);
     }
   };
 }
 
-interface RoundsOptions extends Pick<TeamServiceOptions, "arePayoutsOn" | "onBalance"> {
+interface RoundsOptions extends Pick<TeamServiceOptions, "arePayoutsOn" | "onBalance" | "tell"> {
   readonly store: TeamStore;
   readonly chat: TeamChatStore;
+  readonly service: Pick<TeamService, "checkLeader">;
   /** Not just after a start (`absentSince`): a look at the leaders would change nothing then, and the next is a day later. */
   readonly isAwayKnown: () => boolean;
   readonly clock: () => number;
@@ -80,8 +107,8 @@ class Rounds {
   private readonly oldLines: OnceADay;
 
   constructor(private readonly options: RoundsOptions) {
-    const { store, chat, clock } = options;
-    this.leaders = new OnceADay(() => store.openTeams(), (teamId) => store.checkLeader(teamId, clock()));
+    const { store, chat, service, clock } = options;
+    this.leaders = new OnceADay(() => store.openTeams(), (teamId) => service.checkLeader(teamId));
     this.oldLines = new OnceADay(() => chat.withOldLines(clock()), (teamId) => chat.forgetOldLines(teamId, clock()));
   }
 
@@ -90,12 +117,18 @@ class Rounds {
   }
 
   async round(): Promise<void> {
-    const { store, isAwayKnown, clock } = this.options;
+    const { store, isAwayKnown, clock, tell } = this.options;
     const settled = (): number => clock() - RESULTS_LATE_MS;
     await this.each("closing the books of a day", () => store.withOpenDays(settled()), (teamId) => store.closeDays(teamId, settled()));
     await this.each("closing disbanded teams", () => store.dueToClose(clock()), (teamId) => this.closeDisbanded(teamId));
-    await this.each("ending old requests", () => store.withOverdueRequests(clock()), (teamId) => store.expireRequests(teamId, clock()));
-    await this.each("forgetting old applications", () => store.overApplications(clock()), (one) => store.forgetApplication(one, clock()));
+    await this.each("ending old requests", () => store.withOverdueRequests(clock()), async (teamId) => {
+      const ended = await store.expireRequests(teamId, clock());
+      if (ended.length > 0) tell({ teamId, ended });
+    });
+    await this.each("forgetting old applications", () => store.overApplications(clock()), async (one) => {
+      await store.forgetApplication(one, clock());
+      tell({ teamId: one.teamId, outside: [one.userId] });
+    });
     const today = utcDayKey(clock());
     await this.each("looking who leads", async () => (isAwayKnown() ? this.leaders.due(today) : []), (teamId) => this.leaders.do(teamId));
     await this.each("forgetting old lines", () => this.oldLines.due(today), (teamId) => this.oldLines.do(teamId));
@@ -117,9 +150,12 @@ class Rounds {
 
   /** Its bank is paid out with it: while payouts are switched off it waits, and is due again in the next round. */
   private async closeDisbanded(teamId: string): Promise<void> {
-    const { store, arePayoutsOn, onBalance, clock } = this.options;
+    const { store, arePayoutsOn, onBalance, clock, tell } = this.options;
     if (!arePayoutsOn()) return;
-    (await store.closeDisbanded(teamId, clock())).forEach(({ userId, balance }) => onBalance(userId, balance));
+    const members = await store.hearers(teamId, clock());
+    const paid = await store.closeDisbanded(teamId, clock());
+    tell({ teamId, moved: members.map(({ userId }) => userId) });
+    paid.forEach(({ userId, balance }) => onBalance(userId, balance));
   }
 }
 
