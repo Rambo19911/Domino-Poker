@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { locales } from "../lib/i18n";
+import { friendMessagesOf } from "../lib/friends/texts";
 import { getMpRulesDoc, type MpRulesDoc } from "../lib/mpRulesContent";
 
 // Obligātās MP noteikumu sekcijas kā EN/LV pāri, dokumenta secībā.
@@ -85,6 +87,18 @@ describe("MP noteikumu dokuments", () => {
       });
     });
   }
+
+  it.each(locales.map(({ code }) => code))("has every paragraph of the English one, in its place: %s", (code) => {
+    const shape = ({ intro, sections }: MpRulesDoc) => [intro.length, ...sections.map(({ blocks }) => blocks.map((block) => (typeof block === "string" ? 0 : block.list.length)))];
+    expect(shape(getMpRulesDoc(code))).toEqual(shape(enDoc));
+  });
+
+  it.each(locales.map(({ code }) => code))("tells how a friend is invited to a room, and for how long a seat is kept: %s", (code) => {
+    const [rooms, seats] = getMpRulesDoc(code).sections.map(({ blocks }) => blocks.at(-1));
+    // By the name the button has at the table.
+    expect(rooms).toContain(friendMessagesOf(code).invite);
+    expect(seats).toMatch(/(?<!\d)10(?!\d)/u);
+  });
 
   it("nezināma valoda grimst uz EN", () => {
     // Publiskā lapa padod tikai `en`/`lv`, bet getter ir kopīgs ar 21 valodas UI.

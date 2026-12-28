@@ -12,7 +12,8 @@ export const mpRulesSk: MpRulesDoc = {
         "Hráči môžu vytvoriť buď verejnú, alebo súkromnú miestnosť.",
         "Verejné miestnosti sú určené na to, aby ich bolo možné nájsť z predsiene. Ostatní hráči ich môžu nájsť v zozname miestností, otvoriť zobrazenie miestnosti, vybrať si voľné miesto a pripojiť sa, kým miestnosť ešte čaká na začiatok.",
         "Súkromné miestnosti sú určené pre pozvaných hráčov. Majú stále bežný stav miestnosti a miesta, ale pripojenie do súkromnej miestnosti vyžaduje kód miestnosti. Do súkromnej miestnosti sa nedá pripojiť len pomocou jej ID miestnosti z postupu vo verejnej predsieni. Kód miestnosti sa zobrazuje v zobrazení miestnosti a mal by sa zdieľať len s hráčmi, ktorých chcete pozvať.",
-        "Verejné aj súkromné miestnosti podporujú rovnaké pravidlá hry, rovnaký systém miest, rovnakú možnosť doplnenia počítačmi a rovnaký priebeh zápasu. Rozdiel je v nájditeľnosti a prístupe pri pripájaní: do verejných miestností sa dá pripojiť z predsiene; súkromné vyžadujú kód."
+        "Verejné aj súkromné miestnosti podporujú rovnaké pravidlá hry, rovnaký systém miest, rovnakú možnosť doplnenia počítačmi a rovnaký priebeh zápasu. Rozdiel je v nájditeľnosti a prístupe pri pripájaní: do verejných miestností sa dá pripojiť z predsiene; súkromné vyžadujú kód.",
+        "Kým miestnosť čaká, každý, kto v nej sedí, môže stlačiť „Pozvať“ a poslať niekomu odkaz na ňu, aj keď je súkromná. Odkaz vedie priamo na voľné miesto alebo ak žiadne nie je, na miesto bota. Do miestnosti zadarmo nepotrebujete účet. V miestnosti so vstupným poplatkom najprv uvidíte jeho výšku, prihlásite sa a miesto si vyberiete sami. Priateľa zo svojho zoznamu môžete do miestnosti pozvať jedným stlačením, ak je online a nesedí pri žiadnom stole."
       ]
     },
     {
@@ -21,7 +22,8 @@ export const mpRulesSk: MpRulesDoc = {
         "Každá miestnosť má presne štyri miesta. Hráč, ktorý vytvorí miestnosť, sa stáva hostiteľom a je umiestnený na prvé miesto. Ostatní hráči sa môžu pripojiť na voľné miesta, kým miestnosť čaká.",
         "Hostiteľ môže doplniť voľné miesta počítačmi. To umožňuje začať hru aj vtedy, keď je k dispozícii menej ako štyria ľudskí hráči. Hostiteľ je zároveň jediný hráč, ktorý môže spustiť hru.",
         "Hru nemožno spustiť, ak je niektoré miesto stále voľné. Ak sa hostiteľ pokúsi spustiť hru priskoro, server spustenie odmietne. Praktické pravidlo je jednoduché: vyžadujú sa štyri obsadené miesta, či už ľuďmi alebo počítačmi.",
-        "Ak hostiteľ odíde, kým miestnosť ešte čaká, vlastníctvo hostiteľa prejde na iného zostávajúceho ľudského hráča. Ak v čakajúcej miestnosti nezostane žiadny ľudský hráč, miestnosť sa zruší."
+        "Ak hostiteľ odíde, kým miestnosť ešte čaká, vlastníctvo hostiteľa prejde na iného zostávajúceho ľudského hráča. Ak v čakajúcej miestnosti nezostane žiadny ľudský hráč, miestnosť sa zruší.",
+        "Ak hráčovi vypadne pripojenie, kým miestnosť čaká, miesto zostáva rezervované 10 minút v súkromnej miestnosti alebo keď v nej nikto iný nie je, a jednu minútu vo verejnej miestnosti, kde čakajú ostatní. Potom sa miesto uvoľní a vstupný poplatok sa vráti."
       ]
     },
     {

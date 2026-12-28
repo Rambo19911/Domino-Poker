@@ -163,6 +163,7 @@ export const fi = {
   rulesCoinsIntro: "Rekisteröityneillä pelaajilla on aulassa näkyvä kultakolikkosaldo. Jokainen uusi tili saa kertaluonteisen tervetulobonuksen, 5000 kolikkoa. Kulta on vain virtuaalinen pelinsisäinen valuutta — sillä ei ole todellista rahallista arvoa.",
   rulesCoinsSpBody: "Yksinpelissä botteja vastaan 1. tai 2. sijalle pääseminen palkitsee kolikoilla vaikeustason mukaan: Keskitaso 50, Vaikea 100, Eeppinen 300. Päivittäiset rajat ovat voimassa. Voit pelata ilman tiliä, mutta anonyymi pelaaminen ei tuota mitään.",
   rulesCoinsMpBody: "Moninpelissä huoneella voi olla kultaosallistumismaksu. Jokainen pelaaja maksaa sen ottaessaan paikan, ja palkintopotti jaetaan kahden parhaan rekisteröityneen ihmispelaajan kesken. Katso täydet tiedot moninpelin säännöistä.",
+  rulesCoinsInvite: "Anna kaverille oma linkkisi tai pöytäsi linkki. Kun kaverisi luo tilin sen kautta, häntä odottaa 5 000 kolikon lahja. Kun hän on pelannut loppuun 5 peliä 3 eri päivänä ja niistä vähintään yhden verkossa, häntä odottaa 10 000 kolikon lahja ja sinua 25 000 kolikon lahja. Lahjat odottavat aulassa, ja kolikot ovat sinun, heti kun avaat lahjan. Saat tämän lahjan enintään 10 kaverista 30 päivässä; seuraavan kaverin kohdalla se odottaa vuoroaan.",
   difficultySection: "Vaikeustaso",
   difficultyScopeNote: "Tämä vaikeustaso koskee vain yksinpelejä botteja vastaan. Sillä ei ole vaikutusta moninpeliin.",
   botRepoLinkText: "Linkki bottirepoon",

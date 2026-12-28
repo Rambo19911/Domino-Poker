@@ -67,7 +67,7 @@ const README_NAMES = {
 const README_OWN = [
   ...["season-winter-lobby", "season-spring-table", "season-summer-table", "season-autumn-table"],
   ...["weekly-challenge-lobby", "weekly-challenge-arena", "weekly-challenge-bracket", "weekly-challenge-table", "weekly-challenge-final"],
-  ...["classic-lobby", "multiplayer-lobby", "leaderboard", "settings", "rules-singleplayer", "rules-multiplayer"]
+  ...["classic-lobby", "multiplayer-lobby", "leaderboard", "settings", "rules-singleplayer", "rules-multiplayer", "friends", "player-card"]
 ];
 
 /** The emblem over a table: on the right, clear of the scoreboard above it. */

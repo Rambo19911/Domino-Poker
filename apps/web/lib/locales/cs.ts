@@ -163,6 +163,7 @@ export const cs = {
   rulesCoinsIntro: "Registrovaní hráči mají zůstatek zlatých mincí zobrazený v předsíni. Každý nový účet obdrží jednorázový uvítací bonus 5000 mincí. Zlato je pouze virtuální herní měna — nemá žádnou hodnotu v reálném světě.",
   rulesCoinsSpBody: "V režimu pro jednoho hráče přináší dokončení na 1. nebo 2. místě proti botům mince podle obtížnosti: Střední 50, Těžká 100, Epická 300. Platí denní limity. Hrát můžete i bez účtu, ale anonymní hra nevynáší nic.",
   rulesCoinsMpBody: "V režimu pro více hráčů může mít místnost vstupní poplatek ve zlatě. Každý hráč jej zaplatí při obsazení místa a výherní bank se rozdělí mezi dva nejlepší registrované lidské hráče. Úplné podrobnosti najdete v pravidlech pro více hráčů.",
+  rulesCoinsInvite: "Pošlete příteli vlastní odkaz nebo odkaz na svůj stůl. Když si přes tento odkaz vytvoří účet, čeká na něj dárek s 5 000 mincemi. Jakmile přítel dokončí 5 her ve 3 různých dnech, z toho alespoň jednu online, čeká na něj dárek s 10 000 mincemi a na vás dárek s 25 000 mincemi. Dárky čekají v předsíni a jakmile je otevřete, mince jsou vaše. Tento dárek získáte nejvýše za 10 přátel během 30 dní; za dalšího přítele čeká, až přijde na řadu.",
   difficultySection: "Obtížnost",
   difficultyScopeNote: "Tato obtížnost platí pouze pro hry pro jednoho hráče proti botům. Na hru pro více hráčů nemá vliv.",
   botRepoLinkText: "Odkaz na repozitář botů",

@@ -12,7 +12,8 @@ export const mpRulesDa: MpRulesDoc = {
         "Spillere kan oprette enten et offentligt eller et privat rum.",
         "Offentlige rum er beregnet til at kunne findes fra lobbyen. Andre spillere kan finde dem i rumlisten, åbne rumvisningen, vælge en tom plads og tilslutte sig, mens rummet stadig venter på at starte.",
         "Private rum er beregnet til inviterede spillere. De har stadig normal rumtilstand og pladser, men at tilslutte sig et privat rum kræver rumkoden. Et privat rum kan ikke tilsluttes blot ved at bruge dets rum-id fra det offentlige lobbyforløb. Rumkoden vises i rumvisningen og bør kun deles med de spillere, du vil invitere.",
-        "Både offentlige og private rum understøtter de samme spilleregler, det samme pladssystem, den samme bot-udfyldningsmulighed og det samme partiforløb. Forskellen er, hvor de kan findes, og hvordan man tilslutter sig: offentlige rum kan tilsluttes fra lobbyen; private rum kræver koden."
+        "Både offentlige og private rum understøtter de samme spilleregler, det samme pladssystem, den samme bot-udfyldningsmulighed og det samme partiforløb. Forskellen er, hvor de kan findes, og hvordan man tilslutter sig: offentlige rum kan tilsluttes fra lobbyen; private rum kræver koden.",
+        "Mens et rum venter, kan alle, der sidder i det, trykke på \"Inviter\" og sende linket til en anden, også hvis rummet er privat. Linket fører direkte til en ledig plads eller, hvis der ingen er, til en bots plads. Et gratis rum kræver ingen konto. I et rum med deltagergebyr ser du først gebyret, logger ind og vælger selv en plads. En ven på din liste, der er online og ikke sidder ved et bord, kan inviteres til rummet med ét tryk."
       ]
     },
     {
@@ -21,7 +22,8 @@ export const mpRulesDa: MpRulesDoc = {
         "Hvert rum har præcis fire pladser. Spilleren, der opretter rummet, bliver vært og placeres på den første plads. Andre spillere kan tilslutte sig ledige pladser, mens rummet venter.",
         "Værten kan fylde tomme pladser med bots. Dette gør det muligt at starte et spil, selv hvis der er færre end fire menneskelige spillere tilgængelige. Værten er også den eneste spiller, der kan starte spillet.",
         "Et spil kan ikke starte, hvis nogen plads stadig er tom. Hvis værten forsøger at starte for tidligt, afviser serveren starten. Den praktiske regel er enkel: der kræves fire besatte pladser, mennesker eller bots.",
-        "Hvis værten forlader rummet, mens det stadig venter, overgår værtskabet til en anden tilbageværende menneskelig spiller. Hvis ingen menneskelige spillere er tilbage i et ventende rum, ødelægges rummet."
+        "Hvis værten forlader rummet, mens det stadig venter, overgår værtskabet til en anden tilbageværende menneskelig spiller. Hvis ingen menneskelige spillere er tilbage i et ventende rum, ødelægges rummet.",
+        "Hvis en spiller mister forbindelsen, mens rummet venter, holdes pladsen i 10 minutter i et privat rum eller et rum uden andre og i ét minut i et offentligt rum, hvor andre venter. Derefter bliver pladsen ledig, og deltagergebyret returneres."
       ]
     },
     {

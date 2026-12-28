@@ -12,7 +12,8 @@ export const mpRulesRo: MpRulesDoc = {
         "Jucătorii pot crea fie o cameră publică, fie una privată.",
         "Camerele publice sunt menite să fie descoperite din lobby. Ceilalți jucători le pot găsi în lista de camere, pot deschide vederea camerei, pot alege un loc liber și se pot alătura cât timp camera încă așteaptă să înceapă.",
         "Camerele private sunt destinate jucătorilor invitați. Au tot starea normală a camerei și locuri, dar alăturarea la o cameră privată necesită codul camerei. O cameră privată nu poate fi accesată doar folosind id-ul camerei din fluxul lobby-ului public. Codul camerei este afișat în vederea camerei și ar trebui partajat doar cu jucătorii pe care vrei să-i inviți.",
-        "Atât camerele publice, cât și cele private suportă aceleași reguli de joc, același sistem de locuri, aceeași opțiune de completare cu boți și aceeași desfășurare a partidei. Diferența constă în descoperire și accesul de alăturare: camerele publice pot fi accesate din lobby; cele private necesită codul."
+        "Atât camerele publice, cât și cele private suportă aceleași reguli de joc, același sistem de locuri, aceeași opțiune de completare cu boți și aceeași desfășurare a partidei. Diferența constă în descoperire și accesul de alăturare: camerele publice pot fi accesate din lobby; cele private necesită codul.",
+        "Cât timp o cameră așteaptă jucători, oricine ocupă un loc în ea poate apăsa pe „Invită” și poate trimite cuiva linkul către cameră, chiar dacă este privată. Linkul duce direct la un loc liber sau, dacă nu există niciunul, la locul unui bot. O cameră gratuită nu necesită cont. Într-o cameră cu taxă de intrare, vezi mai întâi taxa, te autentifici și îți alegi tu un loc. Cu o singură apăsare, poți chema în cameră un prieten din lista ta care este online și nu se află la nicio masă."
       ]
     },
     {
@@ -21,7 +22,8 @@ export const mpRulesRo: MpRulesDoc = {
         "Fiecare cameră are exact patru locuri. Jucătorul care creează camera devine gazdă și este așezat pe primul loc. Ceilalți jucători se pot alătura locurilor disponibile cât timp camera așteaptă.",
         "Gazda poate completa locurile libere cu boți. Astfel un joc poate începe chiar dacă sunt disponibili mai puțin de patru jucători umani. Gazda este, de asemenea, singurul jucător care poate începe jocul.",
         "Un joc nu poate începe dacă vreun loc este încă liber. Dacă gazda încearcă să înceapă prea devreme, serverul respinge pornirea. Regula practică este simplă: sunt necesare patru locuri ocupate, oameni sau boți.",
-        "Dacă gazda părăsește camera cât timp aceasta încă așteaptă, calitatea de gazdă trece la un alt jucător uman rămas. Dacă nu mai rămâne niciun jucător uman într-o cameră în așteptare, camera este distrusă."
+        "Dacă gazda părăsește camera cât timp aceasta încă așteaptă, calitatea de gazdă trece la un alt jucător uman rămas. Dacă nu mai rămâne niciun jucător uman într-o cameră în așteptare, camera este distrusă.",
+        "Dacă conexiunea unui jucător se întrerupe cât timp camera așteaptă jucători, locul este păstrat 10 minute într-o cameră privată sau când nu mai este nimeni altcineva acolo, iar într-o cameră publică în care așteaptă și alții este păstrat un minut. După aceea, locul devine liber și taxa de intrare este returnată."
       ]
     },
     {

@@ -12,7 +12,8 @@ export const mpRulesLt: MpRulesDoc = {
         "Žaidėjai gali sukurti viešą arba privatų kambarį.",
         "Vieši kambariai skirti būti randami iš vestibiulio. Kiti žaidėjai gali juos rasti kambarių sąraše, atidaryti kambario rodinį, pasirinkti laisvą vietą ir prisijungti, kol kambarys dar laukia starto.",
         "Privatūs kambariai skirti pakviestiems žaidėjams. Jie vis tiek turi įprastą kambario būseną ir vietas, tačiau norint prisijungti prie privataus kambario reikia kambario kodo. Prie privataus kambario negalima prisijungti vien naudojant jo kambario ID iš viešo vestibiulio srauto. Kambario kodas rodomas kambario rodinyje ir turėtų būti dalijamasi tik su tais žaidėjais, kuriuos norite pakviesti.",
-        "Tiek vieši, tiek privatūs kambariai palaiko tas pačias žaidimo taisykles, tą pačią vietų sistemą, tą pačią užpildymo botais parinktį ir tą pačią mačo eigą. Skiriasi tik randamumas ir prisijungimo prieiga: prie viešų kambarių galima prisijungti iš vestibiulio; privatiems reikia kodo."
+        "Tiek vieši, tiek privatūs kambariai palaiko tas pačias žaidimo taisykles, tą pačią vietų sistemą, tą pačią užpildymo botais parinktį ir tą pačią mačo eigą. Skiriasi tik randamumas ir prisijungimo prieiga: prie viešų kambarių galima prisijungti iš vestibiulio; privatiems reikia kodo.",
+        "Kol kambarys laukia žaidėjų, kiekvienas jame sėdintis žaidėjas gali paspausti „Pakviesti“ ir nusiųsti kam nors nuorodą į kambarį, taip pat ir į privatų. Nuoroda veda tiesiai į laisvą vietą, o jei tokios nėra — į boto vietą. Nemokamam kambariui paskyros nereikia. Kambaryje su dalyvio mokesčiu pirmiausia matote jo dydį, prisijungiate prie paskyros ir patys pasirenkate vietą. Jei draugas iš jūsų sąrašo yra tinkle ir nesėdi prie jokio stalo, galite jį pakviesti į kambarį vienu paspaudimu."
       ]
     },
     {
@@ -21,7 +22,8 @@ export const mpRulesLt: MpRulesDoc = {
         "Kiekvienas kambarys turi lygiai keturias vietas. Žaidėjas, sukuriantis kambarį, tampa šeimininku ir sodinamas į pirmąją vietą. Kiti žaidėjai gali užimti laisvas vietas, kol kambarys laukia.",
         "Šeimininkas gali užpildyti laisvas vietas botais. Tai leidžia pradėti žaidimą net jei prieinama mažiau nei keturi žmonės. Šeimininkas taip pat yra vienintelis žaidėjas, galintis pradėti žaidimą.",
         "Žaidimas negali prasidėti, jei kuri nors vieta vis dar tuščia. Jei šeimininkas bando pradėti per anksti, serveris startą atmeta. Praktinė taisyklė paprasta: reikia keturių užimtų vietų — žmonių ar botų.",
-        "Jei šeimininkas išeina, kol kambarys dar laukia, šeimininko teisės pereina kitam likusiam žmogui. Jei laukiančiame kambaryje nelieka nė vieno žmogaus, kambarys sunaikinamas."
+        "Jei šeimininkas išeina, kol kambarys dar laukia, šeimininko teisės pereina kitam likusiam žmogui. Jei laukiančiame kambaryje nelieka nė vieno žmogaus, kambarys sunaikinamas.",
+        "Jei žaidėjui nutrūksta ryšys, kol kambarys laukia žaidėjų, vieta saugoma 10 minučių privačiame kambaryje arba kai jame daugiau nieko nėra, ir vieną minutę viešame kambaryje, kuriame laukia kiti. Po to vieta atsilaisvina, o dalyvio mokestis grąžinamas."
       ]
     },
     {

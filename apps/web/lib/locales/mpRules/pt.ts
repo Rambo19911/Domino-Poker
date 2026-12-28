@@ -12,7 +12,8 @@ export const mpRulesPt: MpRulesDoc = {
         "Os jogadores podem criar uma sala pública ou privada.",
         "As salas públicas destinam-se a ser descobertas a partir do saguão. Outros jogadores podem encontrá-las na lista de salas, abrir a vista da sala, escolher um lugar livre e entrar enquanto a sala ainda está à espera de começar.",
         "As salas privadas destinam-se a jogadores convidados. Continuam a ter o estado e os lugares normais de uma sala, mas entrar numa sala privada requer o código da sala. Não é possível entrar numa sala privada apenas usando o seu id de sala a partir do fluxo do saguão público. O código da sala é mostrado na vista da sala e só deve ser partilhado com os jogadores que queres convidar.",
-        "Tanto as salas públicas como as privadas suportam as mesmas regras de jogo, o mesmo sistema de lugares, a mesma opção de preenchimento com bots e o mesmo fluxo de partida. A diferença está na possibilidade de descoberta e no acesso de entrada: às salas públicas pode-se entrar a partir do saguão; as privadas requerem o código."
+        "Tanto as salas públicas como as privadas suportam as mesmas regras de jogo, o mesmo sistema de lugares, a mesma opção de preenchimento com bots e o mesmo fluxo de partida. A diferença está na possibilidade de descoberta e no acesso de entrada: às salas públicas pode-se entrar a partir do saguão; as privadas requerem o código.",
+        "Enquanto uma sala está à espera de começar, qualquer jogador que ocupe um lugar pode clicar em «Convidar» e enviar o link da sala a alguém, mesmo que seja privada. O link leva diretamente a um lugar vazio ou, se não houver nenhum, ao lugar de um bot. Uma sala gratuita não exige conta. Numa sala com taxa de entrada, vês primeiro a taxa, inicias sessão e escolhes tu um lugar. Um amigo da tua lista que esteja online e não se encontre em nenhuma mesa pode ser chamado para a sala com um só clique."
       ]
     },
     {
@@ -21,7 +22,8 @@ export const mpRulesPt: MpRulesDoc = {
         "Cada sala tem exatamente quatro lugares. O jogador que cria a sala torna-se o anfitrião e é colocado no primeiro lugar. Outros jogadores podem ocupar os lugares disponíveis enquanto a sala está à espera.",
         "O anfitrião pode preencher os lugares vazios com bots. Isto permite iniciar um jogo mesmo que estejam disponíveis menos de quatro jogadores humanos. O anfitrião é também o único jogador que pode iniciar o jogo.",
         "Um jogo não pode começar se algum lugar ainda estiver vazio. Se o anfitrião tentar iniciar demasiado cedo, o servidor rejeita o início. A regra prática é simples: são necessários quatro lugares ocupados, por humanos ou bots.",
-        "Se o anfitrião sair enquanto a sala ainda está à espera, o papel de anfitrião passa para outro jogador humano restante. Se não restar nenhum jogador humano numa sala em espera, a sala é destruída."
+        "Se o anfitrião sair enquanto a sala ainda está à espera, o papel de anfitrião passa para outro jogador humano restante. Se não restar nenhum jogador humano numa sala em espera, a sala é destruída.",
+        "Se um jogador perder a ligação enquanto a sala estiver à espera de começar, o lugar fica guardado durante 10 minutos numa sala privada ou quando não está lá mais ninguém, e durante um minuto numa sala pública onde aguardem outros jogadores. Depois disso, o lugar fica livre e a taxa de entrada é devolvida."
       ]
     },
     {

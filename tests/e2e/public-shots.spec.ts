@@ -1,5 +1,5 @@
 import { dayDeal } from "@domino-poker/core/pyramid";
-import { seasonAt, TREE_STEPS, type DailyRewards, type PyramidDay } from "@domino-poker/shared";
+import { seasonAt, TREE_STEPS, TROPHY_IDS, type DailyRewards, type FriendLists, type InvitedFriends, type PyramidDay, type social } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
 
@@ -12,8 +12,10 @@ import { CLASSIC_RUN } from "./classic-run";
 import { CUP_RUN, mockCup, mockLive, PLAYER, START, STATES, WEDNESDAY } from "./cup-mocks";
 import { playServer } from "./decor-parts";
 import { FIVES_RUN, FIVES_RUN_NOTE } from "./fives-run";
+import { friendsOf } from "./lobby-parts";
 import { serverPort } from "./ports";
 import { openRoomTable } from "./room-table";
+import { mockSocial } from "./social-mocks";
 
 // The raw pictures the site's public images are made from (`scripts/public-images.mjs`
 // turns them into the files under `apps/web/public/images`), and README's (`Screenshots/`): the
@@ -94,6 +96,7 @@ async function lobby(page: Page, size: { readonly width: number; readonly height
 }
 
 test("the lobby", async ({ page }) => {
+  await withFriends(page);
   await lobby(page, LOBBY);
   await settle(page);
   await page.screenshot({ path: `${dir}/lobby.png` });
@@ -192,6 +195,8 @@ test("All Fives: a table against bots, with tiles on all four arms", async ({ pa
   await page.screenshot({ path: `${dir}/fives-table-share.png` });
 });
 
+const avatarOf = (face: number): string => `avatar-${String(face).padStart(2, "0")}`;
+
 /** The best of the day, by invented names: how often each parked a tile, and the seconds it took. */
 const BEST = [
   ["Ozols", 4, 131],
@@ -217,7 +222,7 @@ function pyramidDay(best: typeof BEST | readonly []): PyramidDay {
     endsAt: new Date(WEDNESDAY).setUTCHours(24, 0, 0, 0),
     deal: deal.map(({ side1, side2 }) => `${side1}-${side2}`).join(" "),
     run: { status: "open", startedAt: WEDNESDAY },
-    top: best.map(([username, parks, seconds], nth) => ({ place: nth + 1, publicKey: keyOf(username), username, avatar: `avatar-${String(nth + 4).padStart(2, "0")}`, parks, timeMs: seconds * 1000 })),
+    top: best.map(([username, parks, seconds], nth) => ({ place: nth + 1, publicKey: keyOf(username), username, avatar: avatarOf(nth + 4), parks, timeMs: seconds * 1000 })),
     me: null
   };
 }
@@ -489,6 +494,40 @@ test("README: the multiplayer lobby, with rooms and a chat", async ({ page }) =>
   await page.screenshot({ path: `${dir}/multiplayer-lobby.png` });
 });
 
+/** Friends by invented names, each with a face of their own and where they are; `undefined`: not online. */
+const FRIENDS = ([
+  ["Aleks77", 7, { kind: "poker", state: "waiting", taken: 2, seats: 4, join: { roomId: "room-1", fee: 0 } }],
+  ["Ilze", 17, { kind: "fives", state: "waiting", taken: 3, seats: 4, join: { roomId: "room-2", fee: 500 } }],
+  ["Marcin", 12, { kind: "classic", state: "playing" }],
+  ["Nora", 32, { kind: "private" }],
+  ["Tuisku", 35, null],
+  ["Lina", 36, undefined],
+  ["Viktor", 14, undefined]
+] as const satisfies readonly (readonly [string, number, social.Place | null | undefined])[]).map(([name, face, place]) => ({ person: { u: keyOf(name), name, avatar: avatarOf(face) }, place }));
+const [ASKS, ...INVITED] = ([["Kestrel", 11], ["Bram", 34], ["Nadia", 15]] as const).map(([name, face]) => ({ u: keyOf(name), name, avatar: avatarOf(face) }));
+
+/** The social line of a player with these friends. */
+const withFriends = (page: Page) => mockSocial(page, { online: FRIENDS.flatMap(({ person: { u }, place }) => (place === undefined ? [] : [{ u, friend: true, online: true, place }])) });
+
+test("README: the window Friends of who came by a friend's link and invites friends in turn, with every amount", async ({ page }) => {
+  await page.setViewportSize(WIDE);
+  await mockCup(page, STATES.notRegistered);
+  await withFriends(page);
+  const lists: FriendLists = { friends: FRIENDS.map(({ person }) => person), asked: [], asking: [ASKS!], blocked: [], code: "K7QM2X" };
+  const [near, far] = INVITED;
+  const invited: InvitedFriends = { invited: [{ player: near!, games: 4, days: 2, online: true, state: "plays" }, { player: far!, games: 1, days: 1, online: false, state: "plays" }], played: 1, own: { games: 3, days: 2, online: true } };
+  // Who has still to play for the bonus has played no more than that.
+  const newcomer = { user: PLAYER, stats: { wins: 1, losses: 2, gamesPlayed: 3 }, rankBadge: null, balance: 12_400 };
+  await serve(page, answers({ "/auth/me": newcomer, "/friends": lists, "/friends/invited": invited }));
+  await page.goto("/");
+  await friendsOf(page).click();
+  const friends = page.locator(".friendsDialog");
+  // The friends, who asks, and the two who came by the link.
+  await expect(friends.locator(".personRow")).toHaveCount(FRIENDS.length + 3);
+  await settle(page);
+  await page.screenshot({ path: `${dir}/friends.png` });
+});
+
 /** The best of the site, by invented names: what each has won and lost, and the badge that gives. */
 const RANKED = [["ShadowFox", 12, 2], ["LunaVega", 14, 3], ["MaxThunder", 16, 4], ["DariusElm", 12, 3], ["PixelMaya", 14, 4], ["NoraKvist", 9, 3], ["OttoBrandt", 7, 3], ["KiraNovak", 9, 4], ["LeoFalcone", 11, 5], ["ZaraHolt", 13, 6], ["RhysMorgan", 11, 6], ["EvaCastellano", 9, 5]] as const;
 
@@ -504,7 +543,7 @@ test.describe("windows, twice as sharp", () => {
   }
 
   test("README: the leaderboard, the settings and the rules", async ({ page }) => {
-    const entries = RANKED.map(([username, wins, losses], nth) => ({ rank: nth + 1, publicKey: keyOf(username), username, avatar: `avatar-${String(nth + 1).padStart(2, "0")}`, wins, losses, gamesPlayed: wins + losses, winRate: wins / (wins + losses), language: "en" }));
+    const entries = RANKED.map(([username, wins, losses], nth) => ({ rank: nth + 1, publicKey: keyOf(username), username, avatar: avatarOf(nth + 1), wins, losses, gamesPlayed: wins + losses, winRate: wins / (wins + losses), language: "en" }));
     await page.setViewportSize({ width: 1280, height: 800 });
     await mockCup(page, STATES.guest);
     await serve(page, { "/auth/leaderboard": { entries, me: { status: "anonymous" }, minGames: 10 } });
@@ -514,6 +553,25 @@ test.describe("windows, twice as sharp", () => {
       if (name === "leaderboard") await expect(page.locator(part)).toContainText("EvaCastellano");
       await windowOf(page, part, name);
     }
+  });
+
+  test("README: the player's own card, with every trophy", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockCup(page, STATES.notRegistered);
+    const loadout = { frame: "frame.royal-velvet", title: "title.trump-hunter", plate: "plate.gold", banner: "banner.highroller" };
+    await serve(page, answers({
+      "/store/owned": { owned: Object.values(loadout) },
+      "/store/loadout": { loadout, public: loadout, saved: true },
+      "/friends": { friends: [], asked: [], asking: [], blocked: [], code: "K7QM2X" },
+      "/profile/me": { publicStats: true, showcase: null, earned: TROPHY_IDS },
+      [`/profile/${PLAYER.publicKey}`]: { username: PLAYER.username, avatar: PLAYER.avatar, loadout, trophies: TROPHY_IDS, patron: true, stats: { wins: 1128, winRate: 0.4136, games: 2727, classicWins: 27 } }
+    }));
+    await page.goto("/");
+    await page.locator(".lobbyProfile").click();
+    await page.getByRole("button", { name: "My player card" }).click();
+    await page.locator(".cardHead").waitFor();
+    await settle(page);
+    await windowOf(page, ".playerCardDialog", "player-card");
   });
 
   test("README: the rules of the game with people", async ({ page }) => {

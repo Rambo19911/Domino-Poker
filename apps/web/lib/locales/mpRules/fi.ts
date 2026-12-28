@@ -12,7 +12,8 @@ export const mpRulesFi: MpRulesDoc = {
         "Pelaajat voivat luoda joko julkisen tai yksityisen huoneen.",
         "Julkiset huoneet on tarkoitettu löydettäviksi aulasta. Muut pelaajat voivat löytää ne huoneluettelosta, avata huonenäkymän, valita tyhjän paikan ja liittyä, kun huone vielä odottaa aloitusta.",
         "Yksityiset huoneet on tarkoitettu kutsutuille pelaajille. Niillä on edelleen normaali huonetila ja paikat, mutta yksityiseen huoneeseen liittyminen vaatii huoneen koodin. Yksityiseen huoneeseen ei voi liittyä pelkästään käyttämällä sen huonetunnusta julkisen aulan kautta. Huoneen koodi näytetään huonenäkymässä, ja se tulisi jakaa vain niille pelaajille, jotka haluat kutsua.",
-        "Sekä julkiset että yksityiset huoneet tukevat samoja pelin sääntöjä, samaa paikkajärjestelmää, samaa bottien täyttövaihtoehtoa ja samaa ottelun kulkua. Ero on löydettävyydessä ja liittymispääsyssä: julkisiin huoneisiin voi liittyä aulasta; yksityiset vaativat koodin."
+        "Sekä julkiset että yksityiset huoneet tukevat samoja pelin sääntöjä, samaa paikkajärjestelmää, samaa bottien täyttövaihtoehtoa ja samaa ottelun kulkua. Ero on löydettävyydessä ja liittymispääsyssä: julkisiin huoneisiin voi liittyä aulasta; yksityiset vaativat koodin.",
+        "Kun huone odottaa pelaajia, jokainen huoneessa oleva voi painaa ”Kutsu”-painiketta ja lähettää jollekin linkin huoneeseen, myös yksityiseen. Linkki vie suoraan vapaalle paikalle tai, jos sellaista ei ole, botin paikalle. Ilmainen huone ei vaadi tiliä. Huoneessa, jossa on osallistumismaksu, näet ensin maksun, kirjaudut sisään ja valitset paikan itse. Voit kutsua huoneeseen yhdellä painalluksella listallasi olevan kaverin, joka on verkossa eikä ole missään pöydässä."
       ]
     },
     {
@@ -21,7 +22,8 @@ export const mpRulesFi: MpRulesDoc = {
         "Jokaisessa huoneessa on tasan neljä paikkaa. Pelaajasta, joka luo huoneen, tulee isäntä, ja hänet sijoitetaan ensimmäiselle paikalle. Muut pelaajat voivat liittyä vapaisiin paikkoihin, kun huone odottaa.",
         "Isäntä voi täyttää tyhjät paikat boteilla. Tämä mahdollistaa pelin aloittamisen, vaikka käytettävissä olisi vähemmän kuin neljä ihmispelaajaa. Isäntä on myös ainoa pelaaja, joka voi aloittaa pelin.",
         "Peliä ei voi aloittaa, jos jokin paikka on vielä tyhjä. Jos isäntä yrittää aloittaa liian aikaisin, palvelin hylkää aloituksen. Käytännön sääntö on yksinkertainen: vaaditaan neljä täytettyä paikkaa, ihmisiä tai botteja.",
-        "Jos isäntä poistuu huoneen vielä odottaessa, isännyys siirtyy toiselle jäljellä olevalle ihmispelaajalle. Jos odottavaan huoneeseen ei jää yhtään ihmispelaajaa, huone tuhotaan."
+        "Jos isäntä poistuu huoneen vielä odottaessa, isännyys siirtyy toiselle jäljellä olevalle ihmispelaajalle. Jos odottavaan huoneeseen ei jää yhtään ihmispelaajaa, huone tuhotaan.",
+        "Jos pelaajan yhteys katkeaa huoneen odottaessa pelaajia, paikka pidetään varattuna 10 minuuttia yksityisessä huoneessa tai kun huoneessa ei ole muita, ja yksi minuutti julkisessa huoneessa, jossa muut odottavat. Sen jälkeen paikka vapautuu ja osallistumismaksu palautetaan."
       ]
     },
     {

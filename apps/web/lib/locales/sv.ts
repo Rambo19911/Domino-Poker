@@ -163,6 +163,7 @@ export const sv = {
   rulesCoinsIntro: "Registrerade spelare har ett guldmyntssaldo som visas i lobbyn. Varje nytt konto får en engångsbonus på 5000 mynt som välkomstgåva. Guld är endast en virtuell valuta i spelet — den har inget verkligt värde.",
   rulesCoinsSpBody: "I läget för en spelare ger en placering som 1:a eller 2:a mot bottarna mynt beroende på svårighetsgrad: Medel 50, Svår 100, Episk 300. Dagliga gränser gäller. Du kan spela utan konto, men anonymt spel ger inget.",
   rulesCoinsMpBody: "I flerspelarläget kan ett rum ha en insats i guld. Varje spelare betalar den när de tar en plats, och vinstpotten delas mellan de två bästa registrerade mänskliga spelarna. Se flerspelarreglerna för alla detaljer.",
+  rulesCoinsInvite: "Ge en vän din egen länk eller länken till ditt bord. När din vän skapar ett konto via den väntar en gåva med 5 000 mynt på din vän. När din vän har slutfört 5 partier under 3 olika dagar, varav minst ett online, väntar en gåva med 10 000 mynt på din vän och en med 25 000 mynt på dig. Gåvorna väntar i lobbyn, och så snart du öppnar dem är mynten dina. Du får den här gåvan för upp till 10 vänner på 30 dagar; för nästa vän väntar den på sin tur.",
   difficultySection: "Svårighetsgrad",
   difficultyScopeNote: "Denna svårighetsgrad gäller endast spel för en spelare mot bottarna. Den påverkar inte flerspelarläget.",
   botRepoLinkText: "Länk till bot-repo",

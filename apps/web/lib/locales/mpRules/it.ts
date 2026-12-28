@@ -12,7 +12,8 @@ export const mpRulesIt: MpRulesDoc = {
         "I giocatori possono creare una stanza pubblica o privata.",
         "Le stanze pubbliche sono pensate per essere trovate dalla lobby. Gli altri giocatori possono trovarle nell'elenco delle stanze, aprire la vista della stanza, scegliere un posto libero ed entrare mentre la stanza è ancora in attesa di iniziare.",
         "Le stanze private sono destinate ai giocatori invitati. Hanno comunque il normale stato della stanza e i posti, ma per entrare in una stanza privata è necessario il codice della stanza. A una stanza privata non si può entrare semplicemente usando il suo id dal flusso della lobby pubblica. Il codice della stanza è mostrato nella vista della stanza e va condiviso solo con i giocatori che vuoi invitare.",
-        "Sia le stanze pubbliche sia quelle private supportano le stesse regole di gioco, lo stesso sistema di posti, la stessa opzione di riempimento con bot e lo stesso svolgimento della partita. La differenza è la reperibilità e l'accesso: alle stanze pubbliche si può entrare dalla lobby; le stanze private richiedono il codice."
+        "Sia le stanze pubbliche sia quelle private supportano le stesse regole di gioco, lo stesso sistema di posti, la stessa opzione di riempimento con bot e lo stesso svolgimento della partita. La differenza è la reperibilità e l'accesso: alle stanze pubbliche si può entrare dalla lobby; le stanze private richiedono il codice.",
+        "Mentre una stanza è in attesa, chiunque occupi un posto può premere «Invita» e inviare a qualcuno il link della stanza, anche se è privata. Il link porta direttamente a un posto libero o, se non ce ne sono, al posto di un bot. Per una stanza gratuita non serve un account. In una stanza con quota d'ingresso vedi prima la quota, accedi e scegli tu un posto. Con un solo clic puoi invitare nella stanza un amico della tua lista che è online e non si trova a nessun tavolo."
       ]
     },
     {
@@ -21,7 +22,8 @@ export const mpRulesIt: MpRulesDoc = {
         "Ogni stanza ha esattamente quattro posti. Il giocatore che crea la stanza diventa l'host e viene collocato nel primo posto. Gli altri giocatori possono occupare i posti disponibili mentre la stanza è in attesa.",
         "L'host può riempire i posti vuoti con i bot. Questo consente di avviare una partita anche se sono disponibili meno di quattro giocatori umani. L'host è anche l'unico giocatore che può avviare la partita.",
         "Una partita non può iniziare se un posto è ancora vuoto. Se l'host prova ad avviare troppo presto, il server rifiuta l'avvio. La regola pratica è semplice: servono quattro posti occupati, da umani o bot.",
-        "Se l'host esce mentre la stanza è ancora in attesa, il ruolo di host passa a un altro giocatore umano rimasto. Se non resta alcun giocatore umano in una stanza in attesa, la stanza viene eliminata."
+        "Se l'host esce mentre la stanza è ancora in attesa, il ruolo di host passa a un altro giocatore umano rimasto. Se non resta alcun giocatore umano in una stanza in attesa, la stanza viene eliminata.",
+        "Se un giocatore perde la connessione mentre la stanza è in attesa, il suo posto resta riservato per 10 minuti in una stanza privata o quando non c'è nessun altro, e per un minuto in una stanza pubblica dove aspettano altri giocatori. Trascorso questo tempo, il posto torna libero e la quota d'ingresso viene restituita."
       ]
     },
     {

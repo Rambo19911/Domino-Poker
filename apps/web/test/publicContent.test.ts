@@ -1,6 +1,6 @@
 import { TRUMPS } from "@domino-poker/core";
 import { FIVES_CONFIG } from "@domino-poker/core/classic";
-import { PYRAMID_CLEAR_COINS, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
+import { FRIENDS_CONFIG, INVITE_COINS, PYRAMID_CLEAR_COINS, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PUBLIC_DOCUMENTS } from "../lib/publicDocuments";
@@ -393,6 +393,32 @@ describe("About", () => {
         expect(text, locale).toContain(name);
         expect(text, locale).toContain(noLoss);
       }
+    }
+  });
+});
+
+describe("Friends on the public pages", () => {
+  const said = {
+    en: { name: "Friends", gifts: "gift", noAccount: "needs no account", soon: /team|league|puzzle|letter/iu },
+    lv: { name: "Draugi", gifts: "dāvan", noAccount: "konts nav vajadzīgs", soon: /komand|līg[aāu]|mīkl|vēstul/iu }
+  };
+
+  it("are told of in both languages: for how long a link is remembered, that a free room needs no account, and what coins cannot buy", () => {
+    for (const locale of INDEXED_LOCALES) {
+      const { name, gifts, noAccount, soon } = said[locale];
+      const home = getHome(locale).sections.find(({ heading }) => heading === name)?.paragraphs.join(" ");
+      const { inviteDays, hostSteps } = FRIENDS_CONFIG;
+      for (const words of [gifts, noAccount, `${inviteDays}`, `${hostSteps.title}, ${hostSteps.frame} `, `${hostSteps.trophy}`]) expect(home, locale).toContain(words);
+      expect(home, locale).not.toMatch(soon);
+      expect(getAbout(locale).facts.map(({ label }) => label), locale).toContain(name);
+    }
+  });
+
+  it("bring coins by the shared amounts, as gifts one opens", () => {
+    for (const locale of INDEXED_LOCALES) {
+      const { coinsNote } = getAbout(locale);
+      for (const amount of Object.values(INVITE_COINS)) expect(coinsNote, locale).toContain(formatNumber(locale, amount));
+      expect(coinsNote, locale).toContain(said[locale].gifts);
     }
   });
 });

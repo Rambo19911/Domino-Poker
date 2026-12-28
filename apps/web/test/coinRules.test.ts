@@ -1,8 +1,12 @@
+import { FRIENDS_CONFIG, INVITE_COINS } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
+import { getAppStrings, locales } from "../lib/i18n";
 import { en } from "../lib/locales/en";
 import { lv } from "../lib/locales/lv";
 import { getMpRulesDoc } from "../lib/mpRulesContent";
+import { getSpRulesSections } from "../lib/rulesContent";
+import { formatNumber } from "../lib/text/format";
 
 /** Saplacina MP noteikumu dokumentu vienā teksta virknē (sekciju + bloku meklēšanai). */
 function flattenMpRules(localeCode: string): string {
@@ -55,6 +59,21 @@ describe("Gold-coin rules content (Phase 5)", () => {
       expect(text).toContain("70%");
       expect(text).toContain("30%");
     }
+  });
+
+  it.each(locales.map(({ code }) => code))("the main rules say what a friend brings who comes by a link, and when: %s", (code) => {
+    const labels = getAppStrings(code);
+    const coins = getSpRulesSections(labels).find(({ title }) => title === labels.rulesCoinsTitle)?.body;
+    expect(coins).toContain(labels.rulesCoinsInvite);
+    const { inviteGames, inviteDaysPlayed, paidFriends, paidDays } = FRIENDS_CONFIG;
+    for (const number of [...Object.values(INVITE_COINS), inviteGames, inviteDaysPlayed, paidFriends, paidDays]) {
+      expect(labels.rulesCoinsInvite).toMatch(new RegExp(`(?<!\\d)${formatNumber(code, number).replace(".", "\\.")}(?!\\d)`, "u"));
+    }
+  });
+
+  it("the coins for a friend come as gifts, and are there once a gift is opened", () => {
+    expect(en.rulesCoinsInvite).toMatch(/gift.*open/iu);
+    expect(lv.rulesCoinsInvite).toMatch(/dāvan.*atver/iu);
   });
 
   it("falls back to en for an unknown locale", () => {

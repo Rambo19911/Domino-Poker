@@ -28,7 +28,8 @@ const en: MpRulesDoc = {
         "Players can create either a public or private room.",
         "Public rooms are meant to be discoverable from the lobby. Other players can find them in the room list, open the room view, choose an empty seat, and join while the room is still waiting to start.",
         "Private rooms are intended for invited players. They still have normal room state and seats, but joining a private room requires the room code. A private room cannot be joined just by using its room id from the public lobby flow. The room code is shown in the room view and should be shared only with the players you want to invite.",
-        "Both public and private rooms support the same game rules, same seat system, same bot-fill option, and same match flow. The difference is discoverability and join access: public rooms are lobby-joinable; private rooms require the code."
+        "Both public and private rooms support the same game rules, same seat system, same bot-fill option, and same match flow. The difference is discoverability and join access: public rooms are lobby-joinable; private rooms require the code.",
+        "While a room waits, everyone seated in it can press \"Invite\" and send somebody the link to it, for a private room too. The link leads straight to an empty seat or, if there is none, to a bot's seat. A free room needs no account. In a room with an entry fee you see the fee first, log in and choose a seat yourself. A friend from your list who is online and at no table can be called to the room with one press."
       ]
     },
     {
@@ -37,7 +38,8 @@ const en: MpRulesDoc = {
         "Each room has exactly four seats. The player who creates the room becomes the host and is placed in the first seat. Other players can join available seats while the room is waiting.",
         "The host can fill empty seats with bots. This allows a game to start even if fewer than four human players are available. The host is also the only player who can start the game.",
         "A game cannot start if any seat is still empty. If the host tries to start too early, the server rejects the start. The practical rule is simple: four occupied seats are required, humans or bots.",
-        "If the host leaves while the room is still waiting, host ownership moves to another remaining human player. If no human players remain in a waiting room, the room is destroyed."
+        "If the host leaves while the room is still waiting, host ownership moves to another remaining human player. If no human players remain in a waiting room, the room is destroyed.",
+        "If a player's connection breaks while the room waits, the seat is kept for 10 minutes in a private room or when nobody else is there, and for one minute in a public room where others wait. After that the seat is free and the entry fee is returned."
       ]
     },
     {
@@ -178,7 +180,8 @@ const lv: MpRulesDoc = {
         "Spēlētāji var izveidot vai nu publisku, vai privātu istabu.",
         "Publiskās istabas ir paredzētas atrašanai no lobija. Citi spēlētāji var tās atrast istabu sarakstā, atvērt istabas skatu, izvēlēties brīvu vietu un pievienoties, kamēr istaba vēl gaida sākšanu.",
         "Privātās istabas ir paredzētas uzaicinātiem spēlētājiem. Tām ir tāds pats istabas stāvoklis un vietas, taču, lai pievienotos privātai istabai, nepieciešams istabas kods. Privātai istabai nevar pievienoties, vienkārši izmantojot tās istabas ID no publiskā lobija. Istabas kods tiek rādīts istabas skatā, un to vajadzētu dot tikai tiem spēlētājiem, kurus vēlies uzaicināt.",
-        "Gan publiskās, gan privātās istabās ir vieni un tie paši spēles noteikumi, viena un tā pati vietu sistēma, viena un tā pati botu aizpildes iespēja un viena un tā pati spēles gaita. Atšķiras tikai atrodamība un pievienošanās: publiskām istabām var pievienoties no lobija; privātām nepieciešams kods."
+        "Gan publiskās, gan privātās istabās ir vieni un tie paši spēles noteikumi, viena un tā pati vietu sistēma, viena un tā pati botu aizpildes iespēja un viena un tā pati spēles gaita. Atšķiras tikai atrodamība un pievienošanās: publiskām istabām var pievienoties no lobija; privātām nepieciešams kods.",
+        "Kamēr istaba gaida spēles sākumu, katrs, kas tajā sēž, var nospiest „Uzaicināt” un nosūtīt kādam istabas saiti; tas der arī privātai istabai. Saite ved tieši uz brīvu vietu vai, ja tādas nav, uz bota vietu. Bezmaksas istabā konts nav vajadzīgs. Istabā ar dalības maksu vispirms redzi, cik tā ir, tad ielogojies un izvēlies vietu. Ja draugs no tava saraksta ir tiešsaistē un nesēž pie galda, vari viņu pasaukt uz istabu ar vienu pogas spiedienu."
       ]
     },
     {
@@ -187,7 +190,8 @@ const lv: MpRulesDoc = {
         "Katrā istabā ir tieši četras vietas. Spēlētājs, kurš izveido istabu, kļūst par saimnieku un tiek nosēdināts pirmajā vietā. Citi spēlētāji var ieņemt brīvās vietas, kamēr istaba gaida.",
         "Saimnieks var aizpildīt brīvās vietas ar botiem. Tas ļauj sākt spēli pat tad, ja pieejami mazāk par četriem cilvēkiem. Saimnieks ir arī vienīgais spēlētājs, kurš var sākt spēli.",
         "Spēli nevar sākt, ja kāda vieta vēl ir brīva. Ja saimnieks mēģina sākt par agru, serveris sākšanu noraida. Praktiskais noteikums ir vienkāršs: nepieciešamas četras aizņemtas vietas — cilvēki vai boti.",
-        "Ja saimnieks aiziet, kamēr istaba vēl gaida, saimnieka tiesības pāriet citam atlikušajam cilvēkam. Ja gaidošā istabā nepaliek neviena cilvēka, istaba tiek likvidēta."
+        "Ja saimnieks aiziet, kamēr istaba vēl gaida, saimnieka tiesības pāriet citam atlikušajam cilvēkam. Ja gaidošā istabā nepaliek neviena cilvēka, istaba tiek likvidēta.",
+        "Ja spēlētājam pārtrūkst savienojums, kamēr istaba gaida spēles sākumu, vieta tiek saglabāta 10 minūtes privātā istabā vai tad, ja tajā nav neviena cita, un vienu minūti publiskā istabā, kurā gaida citi. Pēc tam vieta kļūst brīva un dalības maksa tiek atmaksāta."
       ]
     },
     {

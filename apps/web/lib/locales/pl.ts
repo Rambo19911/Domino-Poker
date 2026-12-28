@@ -163,6 +163,7 @@ export const pl = {
   rulesCoinsIntro: "Zarejestrowani gracze mają stan złotych monet pokazywany w lobby. Każde nowe konto otrzymuje jednorazowy bonus powitalny w wysokości 5000 monet. Złoto to wyłącznie wirtualna waluta w grze — nie ma żadnej wartości w świecie rzeczywistym.",
   rulesCoinsSpBody: "W trybie jednego gracza zajęcie 1. lub 2. miejsca przeciwko botom daje monety zależnie od poziomu trudności: Średni 50, Trudny 100, Epicki 300. Obowiązują limity dzienne. Możesz grać bez konta, ale gra anonimowa nic nie przynosi.",
   rulesCoinsMpBody: "W trybie wieloosobowym pokój może mieć wpisowe w złocie. Każdy gracz płaci je, zajmując miejsce, a pula nagród jest dzielona między dwóch najlepszych zarejestrowanych graczy-ludzi. Pełne szczegóły znajdziesz w zasadach gry wieloosobowej.",
+  rulesCoinsInvite: "Wyślij znajomemu własny link lub link do swojego stołu. Gdy założy konto przez ten link, na znajomego czeka prezent w postaci 5000 monet. Kiedy ukończy 5 gier w 3 różne dni, w tym przynajmniej jedną online, na znajomego czeka prezent w postaci 10 000 monet, a na Ciebie — 25 000 monet. Prezenty czekają w lobby, a gdy tylko je otworzysz, monety są Twoje. Ten prezent otrzymujesz maksymalnie za 10 znajomych w ciągu 30 dni; prezent za następną osobę czeka na swoją kolej.",
   difficultySection: "Poziom trudności",
   difficultyScopeNote: "Ten poziom trudności dotyczy tylko gier dla jednego gracza przeciwko botom. Nie ma wpływu na grę wieloosobową.",
   botRepoLinkText: "Link do repozytorium botów",

@@ -12,7 +12,8 @@ export const mpRulesHu: MpRulesDoc = {
         "A játékosok létrehozhatnak nyilvános vagy privát szobát is.",
         "A nyilvános szobák arra szolgálnak, hogy az előcsarnokból megtalálhatók legyenek. Más játékosok megtalálhatják őket a szobalistában, megnyithatják a szoba nézetét, választhatnak egy üres helyet, és csatlakozhatnak, amíg a szoba még a kezdésre vár.",
         "A privát szobák meghívott játékosoknak szólnak. Ugyanúgy van normál szobaállapotuk és helyük, de egy privát szobához való csatlakozáshoz szükség van a szobakódra. Egy privát szobához nem lehet csatlakozni pusztán a szoba azonosítójának a nyilvános előcsarnok-folyamatból való használatával. A szobakód a szoba nézetében látható, és csak azokkal a játékosokkal szabad megosztani, akiket meg szeretnél hívni.",
-        "A nyilvános és a privát szobák egyaránt ugyanazokat a játékszabályokat, ugyanazt a helyrendszert, ugyanazt a gépekkel feltöltési lehetőséget és ugyanazt a játszmamenetet támogatják. A különbség a megtalálhatóságban és a csatlakozási hozzáférésben van: a nyilvános szobákhoz az előcsarnokból lehet csatlakozni; a privátakhoz kód kell."
+        "A nyilvános és a privát szobák egyaránt ugyanazokat a játékszabályokat, ugyanazt a helyrendszert, ugyanazt a gépekkel feltöltési lehetőséget és ugyanazt a játszmamenetet támogatják. A különbség a megtalálhatóságban és a csatlakozási hozzáférésben van: a nyilvános szobákhoz az előcsarnokból lehet csatlakozni; a privátakhoz kód kell.",
+        "Amíg egy szoba a kezdésre vár, minden bent ülő játékos megnyomhatja a „Meghívás” gombot, és elküldheti valakinek a szoba linkjét, privát szoba esetén is. A link közvetlenül egy szabad helyre visz, vagy ha nincs ilyen, egy gépi játékos helyére. Ingyenes szobához nem kell fiók. Nevezési díjas szoba esetén először látod a díjat, bejelentkezel, és magad választasz helyet. A listádról egy gombnyomással a szobába hívhatod bármelyik barátodat, aki online van, és nem ül asztalnál."
       ]
     },
     {
@@ -21,7 +22,8 @@ export const mpRulesHu: MpRulesDoc = {
         "Minden szobának pontosan négy helye van. Az a játékos, aki létrehozza a szobát, lesz a házigazda, és az első helyre kerül. Más játékosok elfoglalhatják a szabad helyeket, amíg a szoba várakozik.",
         "A házigazda feltöltheti az üres helyeket gépekkel. Ez lehetővé teszi a játszma indítását akkor is, ha négynél kevesebb emberi játékos érhető el. A házigazda egyúttal az egyetlen játékos, aki elindíthatja a játszmát.",
         "A játszma nem indulhat el, ha bármelyik hely még üres. Ha a házigazda túl korán próbál indítani, a szerver elutasítja az indítást. A gyakorlati szabály egyszerű: négy elfoglalt hely szükséges, emberek vagy gépek.",
-        "Ha a házigazda elhagyja a szobát, miközben az még várakozik, a házigazdai jogosultság átszáll egy másik megmaradt emberi játékosra. Ha egy várakozó szobában nem marad emberi játékos, a szoba megszűnik."
+        "Ha a házigazda elhagyja a szobát, miközben az még várakozik, a házigazdai jogosultság átszáll egy másik megmaradt emberi játékosra. Ha egy várakozó szobában nem marad emberi játékos, a szoba megszűnik.",
+        "Ha egy játékos kapcsolata megszakad, amíg a szoba a kezdésre vár, a helye 10 percig megmarad privát szobában vagy akkor, ha senki más nincs bent; olyan nyilvános szobában pedig, ahol mások is várakoznak, egy percig. Ezután a hely felszabadul, a nevezési díjat pedig visszakapja."
       ]
     },
     {

@@ -12,7 +12,8 @@ export const mpRulesNo: MpRulesDoc = {
         "Spillere kan opprette enten et offentlig eller et privat rom.",
         "Offentlige rom er ment å være synlige fra lobbyen. Andre spillere kan finne dem i romlisten, åpne romvisningen, velge en ledig plass og bli med mens rommet fortsatt venter på å starte.",
         "Private rom er ment for inviterte spillere. De har fortsatt vanlig romstatus og plasser, men å bli med i et privat rom krever romkoden. Et privat rom kan ikke bli med kun ved å bruke rom-ID-en fra den offentlige lobbyflyten. Romkoden vises i romvisningen og bør bare deles med spillerne du vil invitere.",
-        "Både offentlige og private rom støtter de samme spillereglene, det samme plassystemet, det samme botfyll-alternativet og den samme kampflyten. Forskjellen er synlighet og tilgang til å bli med: offentlige rom kan bli med fra lobbyen; private rom krever koden."
+        "Både offentlige og private rom støtter de samme spillereglene, det samme plassystemet, det samme botfyll-alternativet og den samme kampflyten. Forskjellen er synlighet og tilgang til å bli med: offentlige rom kan bli med fra lobbyen; private rom krever koden.",
+        "Mens et rom venter, kan alle som sitter der, trykke på «Inviter» og sende noen lenken til rommet, også om det er privat. Lenken fører rett til en ledig plass, eller til plassen til en bot hvis det ikke er noen ledige. Et gratis rom krever ingen konto. I et rom med inngangsavgift ser du avgiften først, logger inn og velger plass selv. En venn på listen din som er på nett og ikke sitter ved noe bord, kan inviteres til rommet med ett trykk."
       ]
     },
     {
@@ -21,7 +22,8 @@ export const mpRulesNo: MpRulesDoc = {
         "Hvert rom har nøyaktig fire plasser. Spilleren som oppretter rommet, blir vert og plasseres på den første plassen. Andre spillere kan ta ledige plasser mens rommet venter.",
         "Verten kan fylle tomme plasser med boter. Dette gjør at et spill kan starte selv om færre enn fire menneskelige spillere er tilgjengelige. Verten er også den eneste spilleren som kan starte spillet.",
         "Et spill kan ikke starte hvis en plass fortsatt er tom. Hvis verten prøver å starte for tidlig, avviser serveren starten. Den praktiske regelen er enkel: fire opptatte plasser kreves, mennesker eller boter.",
-        "Hvis verten forlater mens rommet fortsatt venter, går vertskapet over til en annen gjenværende menneskelig spiller. Hvis ingen menneskelige spillere blir igjen i et ventende rom, ødelegges rommet."
+        "Hvis verten forlater mens rommet fortsatt venter, går vertskapet over til en annen gjenværende menneskelig spiller. Hvis ingen menneskelige spillere blir igjen i et ventende rom, ødelegges rommet.",
+        "Hvis en spiller mister tilkoblingen mens rommet venter, holdes plassen av i 10 minutter i et privat rom eller når ingen andre er der, og i ett minutt i et offentlig rom der andre venter. Etter det blir plassen ledig, og inngangsavgiften betales tilbake."
       ]
     },
     {

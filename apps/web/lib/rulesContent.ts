@@ -58,7 +58,7 @@ export function getSpRulesSections(labels: AppStrings): readonly SpRuleSection[]
     },
     {
       title: labels.rulesCoinsTitle,
-      body: [labels.rulesCoinsIntro, labels.rulesCoinsSpBody, labels.rulesCoinsMpBody]
+      body: [labels.rulesCoinsIntro, labels.rulesCoinsSpBody, labels.rulesCoinsMpBody, labels.rulesCoinsInvite]
     },
     {
       title: labels.rulesStatsTitle,

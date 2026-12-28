@@ -163,6 +163,7 @@ export const en = {
   rulesCoinsIntro: "Registered players have a gold-coin balance shown in the lobby. Every new account receives a one-time welcome bonus of 5000 coins. Gold is a virtual in-game currency only — it has no real-world value.",
   rulesCoinsSpBody: "In single-player, finishing 1st or 2nd against the bots awards coins by difficulty: Medium 50, Hard 100, Epic 300. Daily limits apply. You can play without an account, but anonymous play earns nothing.",
   rulesCoinsMpBody: "In multiplayer, a room can have a gold entry fee. Each player pays it on taking a seat, and the prize pot is shared between the top two registered human players. See the multiplayer rules for the full details.",
+  rulesCoinsInvite: "Give a friend your own link or the link to your table. When your friend creates an account by it, a gift of 5,000 coins waits for your friend. Once your friend has finished 5 games on 3 different days, at least one of them online, a gift of 10,000 coins waits for your friend and one of 25,000 coins for you. The gifts wait in the lobby, and the coins are yours as soon as you open them. You get this gift for up to 10 friends in 30 days; for the next friend it waits its turn.",
   difficultySection: "Difficulty",
   difficultyScopeNote: "This difficulty applies only to single-player games against the bots. It has no effect on multiplayer.",
   botRepoLinkText: "Link to bot repo",

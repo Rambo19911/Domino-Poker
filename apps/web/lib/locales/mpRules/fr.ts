@@ -12,7 +12,8 @@ export const mpRulesFr: MpRulesDoc = {
         "Les joueurs peuvent créer une salle publique ou privée.",
         "Les salles publiques sont conçues pour être trouvées depuis le salon. Les autres joueurs peuvent les repérer dans la liste des salles, ouvrir la vue de la salle, choisir une place libre et rejoindre tant que la salle attend toujours de démarrer.",
         "Les salles privées sont destinées aux joueurs invités. Elles ont le même état et les mêmes places qu'une salle normale, mais rejoindre une salle privée nécessite le code de la salle. On ne peut pas rejoindre une salle privée simplement en utilisant son identifiant via le flux du salon public. Le code de la salle est affiché dans la vue de la salle et ne doit être partagé qu'avec les joueurs que vous souhaitez inviter.",
-        "Les salles publiques et privées prennent en charge les mêmes règles de jeu, le même système de places, la même option de remplissage par bots et le même déroulement de partie. La différence porte sur la découvrabilité et l'accès : les salles publiques se rejoignent depuis le salon ; les salles privées nécessitent le code."
+        "Les salles publiques et privées prennent en charge les mêmes règles de jeu, le même système de places, la même option de remplissage par bots et le même déroulement de partie. La différence porte sur la découvrabilité et l'accès : les salles publiques se rejoignent depuis le salon ; les salles privées nécessitent le code.",
+        "Tant qu'une salle est en attente, toute personne qui y a pris place peut appuyer sur « Inviter » et en envoyer le lien à quelqu'un, même pour une salle privée. Le lien mène directement à une place libre ou, s'il n'y en a pas, à celle d'un bot. Une salle gratuite ne nécessite pas de compte. Dans une salle avec frais d'entrée, vous voyez d'abord le montant, vous vous connectez et vous choisissez vous-même une place. Toute personne de votre liste d'amis qui est en ligne et n'est à aucune table peut être invitée dans la salle en un clic."
       ]
     },
     {
@@ -21,7 +22,8 @@ export const mpRulesFr: MpRulesDoc = {
         "Chaque salle compte exactement quatre places. Le joueur qui crée la salle devient l'hôte et est placé à la première place. Les autres joueurs peuvent occuper les places disponibles tant que la salle est en attente.",
         "L'hôte peut remplir les places vides avec des bots. Cela permet de démarrer une partie même si moins de quatre joueurs humains sont disponibles. L'hôte est aussi le seul joueur qui peut lancer la partie.",
         "Une partie ne peut pas démarrer si une place est encore vide. Si l'hôte tente de démarrer trop tôt, le serveur refuse le démarrage. La règle pratique est simple : quatre places occupées sont requises, par des humains ou des bots.",
-        "Si l'hôte quitte alors que la salle est encore en attente, le rôle d'hôte passe à un autre joueur humain restant. S'il ne reste aucun joueur humain dans une salle en attente, la salle est détruite."
+        "Si l'hôte quitte alors que la salle est encore en attente, le rôle d'hôte passe à un autre joueur humain restant. S'il ne reste aucun joueur humain dans une salle en attente, la salle est détruite.",
+        "Si la connexion d'un joueur est interrompue alors que la salle est en attente, sa place est conservée 10 minutes dans une salle privée ou lorsqu'il n'y a personne d'autre, et une minute dans une salle publique où d'autres joueurs attendent. Passé ce délai, la place redevient libre et les frais d'entrée sont remboursés."
       ]
     },
     {

@@ -12,7 +12,8 @@ export const mpRulesNl: MpRulesDoc = {
         "Spelers kunnen een openbare of een privékamer maken.",
         "Openbare kamers zijn bedoeld om vanuit de lobby gevonden te worden. Andere spelers kunnen ze terugvinden in de kamerlijst, het kameroverzicht openen, een vrije plaats kiezen en deelnemen zolang de kamer nog op het starten wacht.",
         "Privékamers zijn bedoeld voor uitgenodigde spelers. Ze hebben dezelfde normale kamerstatus en plaatsen, maar deelnemen aan een privékamer vereist de kamercode. Aan een privékamer kun je niet deelnemen door simpelweg het kamer-id uit de openbare lobbyflow te gebruiken. De kamercode wordt in het kameroverzicht getoond en mag alleen worden gedeeld met de spelers die je wilt uitnodigen.",
-        "Zowel openbare als privékamers ondersteunen dezelfde spelregels, hetzelfde plaatsensysteem, dezelfde optie om met bots aan te vullen en hetzelfde partijverloop. Het verschil zit in de vindbaarheid en de toegang om deel te nemen: aan openbare kamers kun je vanuit de lobby deelnemen; privékamers vereisen de code."
+        "Zowel openbare als privékamers ondersteunen dezelfde spelregels, hetzelfde plaatsensysteem, dezelfde optie om met bots aan te vullen en hetzelfde partijverloop. Het verschil zit in de vindbaarheid en de toegang om deel te nemen: aan openbare kamers kun je vanuit de lobby deelnemen; privékamers vereisen de code.",
+        "Zolang een kamer op spelers wacht, kan iedereen die erin zit op \"Uitnodigen\" drukken en iemand de link naar de kamer sturen, ook voor een privékamer. De link leidt rechtstreeks naar een lege plaats of, als die er niet is, naar de plaats van een bot. Voor een gratis kamer is geen account nodig. Bij een kamer met inleg zie je eerst de inleg, log je in en kies je zelf een plaats. Een vriend uit je lijst die online is en niet aan een tafel zit, kun je met één druk op de knop uitnodigen voor de kamer."
       ]
     },
     {
@@ -21,7 +22,8 @@ export const mpRulesNl: MpRulesDoc = {
         "Elke kamer heeft precies vier plaatsen. De speler die de kamer maakt, wordt de host en wordt op de eerste plaats gezet. Andere spelers kunnen vrije plaatsen innemen terwijl de kamer wacht.",
         "De host kan lege plaatsen met bots aanvullen. Hierdoor kan een spel beginnen, zelfs als er minder dan vier menselijke spelers beschikbaar zijn. De host is ook de enige speler die het spel kan starten.",
         "Een spel kan niet beginnen als er nog een plaats leeg is. Als de host te vroeg probeert te starten, wijst de server het starten af. De praktische regel is eenvoudig: er zijn vier bezette plaatsen nodig, mensen of bots.",
-        "Als de host vertrekt terwijl de kamer nog wacht, gaat het hostschap over naar een andere overgebleven menselijke speler. Als er geen menselijke spelers meer in een wachtende kamer zitten, wordt de kamer vernietigd."
+        "Als de host vertrekt terwijl de kamer nog wacht, gaat het hostschap over naar een andere overgebleven menselijke speler. Als er geen menselijke spelers meer in een wachtende kamer zitten, wordt de kamer vernietigd.",
+        "Als de verbinding van een speler wegvalt terwijl de kamer op spelers wacht, blijft de plaats 10 minuten gereserveerd in een privékamer of als er niemand anders is, en één minuut in een openbare kamer waar anderen wachten. Daarna is de plaats weer vrij en wordt de inleg teruggegeven."
       ]
     },
     {

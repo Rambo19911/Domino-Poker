@@ -163,6 +163,7 @@ export const no = {
   rulesCoinsIntro: "Registrerte spillere har en gullmyntbalanse som vises i lobbyen. Hver ny konto får en engangs velkomstbonus på 5000 mynter. Gull er kun en virtuell valuta i spillet — det har ingen verdi i den virkelige verden.",
   rulesCoinsSpBody: "I enspiller gir det å bli nr. 1 eller 2 mot botene mynter etter vanskelighetsgrad: Middels 50, Vanskelig 100, Episk 300. Daglige grenser gjelder. Du kan spille uten konto, men anonymt spill gir ingenting.",
   rulesCoinsMpBody: "I flerspiller kan et rom ha en inngangsavgift i gull. Hver spiller betaler den når de tar en plass, og premiepotten deles mellom de to øverste registrerte menneskelige spillerne. Se flerspillerreglene for alle detaljer.",
+  rulesCoinsInvite: "Gi en venn din egen lenke eller lenken til bordet ditt. Når vennen din oppretter en konto via den, venter det en gave på 5 000 mynter til vennen din. Når vennen din har fullført 5 partier fordelt på 3 ulike dager, med minst ett av dem på nett, venter det en gave på 10 000 mynter til vennen din og én på 25 000 mynter til deg. Gavene venter i lobbyen, og myntene er dine så snart du åpner dem. Du får denne gaven for opptil 10 venner på 30 dager; for den neste vennen venter den på tur.",
   difficultySection: "Vanskelighetsgrad",
   difficultyScopeNote: "Denne vanskelighetsgraden gjelder kun enspillerspill mot botene. Den har ingen effekt på flerspiller.",
   botRepoLinkText: "Lenke til bot-repo",

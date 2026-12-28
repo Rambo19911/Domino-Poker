@@ -163,6 +163,7 @@ export const lt = {
   rulesCoinsIntro: "Registruoti žaidėjai turi aukso monetų balansą, rodomą vestibiulyje. Kiekviena nauja paskyra gauna vienkartinę 5000 monetų pasveikinimo premiją. Auksas yra tik virtuali žaidimo valiuta — jis neturi realios vertės.",
   rulesCoinsSpBody: "Vieno žaidėjo režime, užėmus 1-ą ar 2-ą vietą prieš botus, monetos skiriamos pagal sudėtingumą: Vidutinis 50, Sunkus 100, Epinis 300. Taikomi dienos limitai. Galite žaisti be paskyros, bet anoniminis žaidimas nieko neuždirba.",
   rulesCoinsMpBody: "Daugelio žaidėjų režime kambarys gali turėti aukso dalyvio mokestį. Kiekvienas žaidėjas jį sumoka užimdamas vietą, o prizinis bankas dalijamas tarp dviejų geriausių registruotų žmonių. Visą informaciją rasite daugelio žaidėjų taisyklėse.",
+  rulesCoinsInvite: "Duokite draugui savo asmeninę nuorodą arba savo stalo nuorodą. Kai draugas per ją susikuria paskyrą, draugo laukia 5 000 monetų dovana. Kai tik draugas 3 skirtingomis dienomis užbaigia 5 partijas, iš kurių bent viena sužaista internetu, draugo laukia 10 000 monetų dovana, o jūsų — 25 000 monetų. Dovanos laukia vestibiulyje, o vos jas atidarote, monetos atitenka jums. Per 30 dienų šią dovaną gaunate daugiausia už 10 draugų; dovana už kitą draugą laukia savo eilės.",
   difficultySection: "Sudėtingumas",
   difficultyScopeNote: "Šis sudėtingumas taikomas tik vieno žaidėjo žaidimams prieš botus. Daugelio žaidėjų režimui jis neturi poveikio.",
   botRepoLinkText: "Nuoroda į botų repozitoriją",

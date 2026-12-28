@@ -12,7 +12,8 @@ export const mpRulesDe: MpRulesDoc = {
         "Spieler können entweder einen öffentlichen oder einen privaten Raum erstellen.",
         "Öffentliche Räume sind dafür gedacht, aus der Lobby auffindbar zu sein. Andere Spieler können sie in der Raumliste finden, die Raumansicht öffnen, einen freien Platz wählen und beitreten, solange der Raum noch auf den Start wartet.",
         "Private Räume sind für eingeladene Spieler gedacht. Sie haben den normalen Raumstatus und die normalen Plätze, aber der Beitritt zu einem privaten Raum erfordert den Raumcode. Einem privaten Raum kann man nicht einfach über seine Raum-ID aus dem öffentlichen Lobby-Ablauf beitreten. Der Raumcode wird in der Raumansicht angezeigt und sollte nur mit den Spielern geteilt werden, die du einladen möchtest.",
-        "Sowohl öffentliche als auch private Räume unterstützen dieselben Spielregeln, dasselbe Platzsystem, dieselbe Bot-Auffüll-Option und denselben Partieablauf. Der Unterschied liegt in der Auffindbarkeit und im Beitrittszugang: öffentliche Räume sind aus der Lobby beitretbar; private Räume erfordern den Code."
+        "Sowohl öffentliche als auch private Räume unterstützen dieselben Spielregeln, dasselbe Platzsystem, dieselbe Bot-Auffüll-Option und denselben Partieablauf. Der Unterschied liegt in der Auffindbarkeit und im Beitrittszugang: öffentliche Räume sind aus der Lobby beitretbar; private Räume erfordern den Code.",
+        "Solange ein Raum wartet, können alle, die darin sitzen, auf „Einladen“ klicken und jemandem den Link zum Raum schicken, auch für einen privaten Raum. Der Link führt direkt zu einem freien Platz oder, falls keiner frei ist, zum Platz eines Bots. Für einen kostenlosen Raum brauchst du kein Konto. In einem Raum mit Startgeld siehst du zuerst den Betrag, meldest dich an und wählst selbst einen Platz. Wer aus deiner Freundesliste online und an keinem Tisch ist, kann mit einem Klick in den Raum eingeladen werden."
       ]
     },
     {
@@ -21,7 +22,8 @@ export const mpRulesDe: MpRulesDoc = {
         "Jeder Raum hat genau vier Plätze. Der Spieler, der den Raum erstellt, wird zum Host und erhält den ersten Platz. Andere Spieler können freie Plätze einnehmen, während der Raum wartet.",
         "Der Host kann leere Plätze mit Bots auffüllen. Dadurch kann eine Partie auch dann starten, wenn weniger als vier menschliche Spieler verfügbar sind. Der Host ist außerdem der einzige Spieler, der das Spiel starten kann.",
         "Eine Partie kann nicht starten, wenn noch ein Platz leer ist. Versucht der Host, zu früh zu starten, lehnt der Server den Start ab. Die praktische Regel ist einfach: vier besetzte Plätze sind erforderlich, Menschen oder Bots.",
-        "Verlässt der Host den Raum, während dieser noch wartet, geht die Host-Rolle auf einen anderen verbleibenden menschlichen Spieler über. Bleibt in einem wartenden Raum kein menschlicher Spieler mehr, wird der Raum zerstört."
+        "Verlässt der Host den Raum, während dieser noch wartet, geht die Host-Rolle auf einen anderen verbleibenden menschlichen Spieler über. Bleibt in einem wartenden Raum kein menschlicher Spieler mehr, wird der Raum zerstört.",
+        "Bricht die Verbindung eines Spielers ab, während der Raum wartet, bleibt der Platz in einem privaten Raum – oder wenn niemand sonst da ist – 10 Minuten lang reserviert; in einem öffentlichen Raum, in dem andere warten, eine Minute lang. Danach ist der Platz frei und das Startgeld wird zurückerstattet."
       ]
     },
     {

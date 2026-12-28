@@ -12,7 +12,8 @@ export const mpRulesEs: MpRulesDoc = {
         "Los jugadores pueden crear una sala pública o privada.",
         "Las salas públicas están pensadas para ser visibles desde la sala de espera. Otros jugadores pueden encontrarlas en la lista de salas, abrir la vista de la sala, elegir un asiento libre y unirse mientras la sala sigue esperando para empezar.",
         "Las salas privadas están pensadas para jugadores invitados. Tienen el estado de sala y los asientos normales, pero unirse a una sala privada requiere el código de la sala. A una sala privada no se puede acceder simplemente usando su id de sala desde el flujo de la sala de espera pública. El código de la sala se muestra en la vista de la sala y solo debería compartirse con los jugadores que quieras invitar.",
-        "Tanto las salas públicas como las privadas admiten las mismas reglas de juego, el mismo sistema de asientos, la misma opción de rellenar con bots y el mismo desarrollo de la partida. La diferencia está en la visibilidad y el acceso: a las salas públicas se puede acceder desde la sala de espera; las privadas requieren el código."
+        "Tanto las salas públicas como las privadas admiten las mismas reglas de juego, el mismo sistema de asientos, la misma opción de rellenar con bots y el mismo desarrollo de la partida. La diferencia está en la visibilidad y el acceso: a las salas públicas se puede acceder desde la sala de espera; las privadas requieren el código.",
+        "Mientras una sala está en espera, cualquiera que ocupe un asiento puede pulsar «Invitar» y enviar el enlace a otra persona, también si es una sala privada. El enlace lleva directamente a un asiento libre o, si no hay ninguno, al de un bot. Una sala gratuita no requiere cuenta. En una sala con cuota de entrada, primero ves la cuota, inicias sesión y eliges tú el asiento. Con una sola pulsación puedes invitar a la sala a cualquiera de tu lista de amigos que esté en línea y no esté en ninguna mesa."
       ]
     },
     {
@@ -21,7 +22,8 @@ export const mpRulesEs: MpRulesDoc = {
         "Cada sala tiene exactamente cuatro asientos. El jugador que crea la sala se convierte en el anfitrión y se sienta en el primer asiento. Otros jugadores pueden ocupar los asientos disponibles mientras la sala está esperando.",
         "El anfitrión puede rellenar los asientos vacíos con bots. Esto permite empezar una partida aunque haya menos de cuatro jugadores humanos disponibles. El anfitrión es también el único jugador que puede empezar la partida.",
         "Una partida no puede empezar si algún asiento sigue vacío. Si el anfitrión intenta empezar demasiado pronto, el servidor rechaza el inicio. La regla práctica es sencilla: se requieren cuatro asientos ocupados, humanos o bots.",
-        "Si el anfitrión se va mientras la sala sigue esperando, la propiedad del anfitrión pasa a otro jugador humano restante. Si no queda ningún jugador humano en una sala en espera, la sala se destruye."
+        "Si el anfitrión se va mientras la sala sigue esperando, la propiedad del anfitrión pasa a otro jugador humano restante. Si no queda ningún jugador humano en una sala en espera, la sala se destruye.",
+        "Si un jugador pierde la conexión mientras la sala está en espera, su asiento se mantiene durante 10 minutos en una sala privada o cuando no hay nadie más, y durante un minuto en una sala pública donde esperan otros jugadores. Pasado ese tiempo, el asiento queda libre y se devuelve la cuota de entrada."
       ]
     },
     {

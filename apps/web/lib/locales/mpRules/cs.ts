@@ -12,7 +12,8 @@ export const mpRulesCs: MpRulesDoc = {
         "Hráči mohou vytvořit veřejnou nebo soukromou místnost.",
         "Veřejné místnosti jsou určené k tomu, aby byly objevitelné z předsíně. Ostatní hráči je mohou najít v seznamu místností, otevřít zobrazení místnosti, vybrat volné místo a připojit se, dokud místnost stále čeká na začátek.",
         "Soukromé místnosti jsou určené pro pozvané hráče. Mají normální stav místnosti a místa, ale připojení do soukromé místnosti vyžaduje kód místnosti. Do soukromé místnosti se nelze připojit pouze pomocí jejího ID z postupu veřejné předsíně. Kód místnosti se zobrazuje v zobrazení místnosti a měl by být sdílen jen s hráči, které chcete pozvat.",
-        "Veřejné i soukromé místnosti podporují stejná herní pravidla, stejný systém míst, stejnou možnost doplnění boty a stejný průběh zápasu. Rozdíl je v objevitelnosti a přístupu k připojení: do veřejných místností se lze připojit z předsíně; soukromé vyžadují kód."
+        "Veřejné i soukromé místnosti podporují stejná herní pravidla, stejný systém míst, stejnou možnost doplnění boty a stejný průběh zápasu. Rozdíl je v objevitelnosti a přístupu k připojení: do veřejných místností se lze připojit z předsíně; soukromé vyžadují kód.",
+        "Dokud místnost čeká, může každý, kdo v ní sedí, stisknout tlačítko „Pozvat“ a poslat někomu odkaz na ni, i když jde o soukromou místnost. Odkaz vede přímo na volné místo, a pokud žádné není, na místo bota. Do místnosti zdarma není potřeba účet. V místnosti se vstupním poplatkem nejprve uvidíte jeho výši, přihlásíte se a místo si vyberete sami. Přítele ze seznamu, který je online a není u žádného stolu, můžete do místnosti pozvat jedním stisknutím."
       ]
     },
     {
@@ -21,7 +22,8 @@ export const mpRulesCs: MpRulesDoc = {
         "Každá místnost má přesně čtyři místa. Hráč, který místnost vytvoří, se stane hostitelem a je umístěn na první místo. Ostatní hráči mohou obsazovat volná místa, dokud místnost čeká.",
         "Hostitel může doplnit volná místa boty. To umožňuje začít hru i tehdy, je-li k dispozici méně než čtyři lidští hráči. Hostitel je také jediný hráč, který může hru spustit.",
         "Hru nelze spustit, je-li některé místo stále volné. Pokud se hostitel pokusí spustit příliš brzy, server spuštění odmítne. Praktické pravidlo je jednoduché: vyžadují se čtyři obsazená místa, lidmi nebo boty.",
-        "Pokud hostitel odejde, zatímco místnost stále čeká, vlastnictví hostitele přejde na jiného zbývajícího lidského hráče. Pokud v čekající místnosti nezůstane žádný lidský hráč, místnost se zruší."
+        "Pokud hostitel odejde, zatímco místnost stále čeká, vlastnictví hostitele přejde na jiného zbývajícího lidského hráče. Pokud v čekající místnosti nezůstane žádný lidský hráč, místnost se zruší.",
+        "Pokud se hráči přeruší spojení, zatímco místnost čeká, místo zůstane rezervované 10 minut v soukromé místnosti nebo když tam nikdo jiný není, a jednu minutu ve veřejné místnosti, kde čekají ostatní. Poté se místo uvolní a vstupní poplatek se vrátí."
       ]
     },
     {

@@ -33,7 +33,7 @@
 // nozīmē, ka diviem pretiniekiem tā nav” — patiesībā garantē tikai vienu).
 
 import { FIVES_CONFIG } from "@domino-poker/core/classic";
-import { PYRAMID_CLEAR_COINS, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
+import { FRIENDS_CONFIG, INVITE_COINS, PYRAMID_CLEAR_COINS, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
 
 import { BUILD_PARTS } from "./publicPages";
 import { SCREENSHOT_FILES, type PublicImage } from "./publicScreenshots";
@@ -86,7 +86,7 @@ type ScreenshotText = { readonly alt: string; readonly caption: string };
 const SCREENSHOT_TEXT: Record<IndexedLocale, Readonly<Record<ScreenshotSlug, ScreenshotText>>> = {
   en: {
     "domino-poker-single-player-lobby": {
-      alt: "The Domino Poker lobby: the single-player and multiplayer wheel around the game's coin with the round counter at seven, the Daily Pyramid, the Weekly Cup with its countdown and the Boss Arena on the left, and on the right Classic Domino and a third game to switch to, beside the player's profile.",
+      alt: "The Domino Poker lobby: the single-player and multiplayer wheel around the game's coin with the round counter at seven, the Daily Pyramid, the Weekly Cup with its countdown and the Boss Arena on the left, and on the right Classic Domino and a third game to switch to, beside the player's profile. In the row of buttons at the top, Friends comes first and shows that five friends are online.",
       caption:
         "The lobby: pick single player or multiplayer, and choose how many rounds the match lasts."
     },
@@ -118,7 +118,7 @@ const SCREENSHOT_TEXT: Record<IndexedLocale, Readonly<Record<ScreenshotSlug, Scr
   },
   lv: {
     "domino-poker-single-player-lobby": {
-      alt: "Domino Poker lobijs: viena spēlētāja un daudzspēlētāju ripa ap spēles monētu ar raundu skaitītāju uz septiņiem, kreisajā pusē Daily Pyramid, Weekly Cup ar laika atskaiti un Boss Arena, labajā — Classic Domino un trešā spēle, uz kurām var pārslēgties, un spēlētāja profils.",
+      alt: "Domino Poker lobijs: viena spēlētāja un daudzspēlētāju ripa ap spēles monētu ar raundu skaitītāju uz septiņiem, kreisajā pusē Daily Pyramid, Weekly Cup ar laika atskaiti un Boss Arena, labajā — Classic Domino un trešā spēle, uz kurām var pārslēgties, un spēlētāja profils. Augšā pogu rindā pirmā ir Draugi, un tā rāda, ka pieci draugi ir tiešsaistē.",
       caption:
         "Lobijs: izvēlies viena spēlētāja vai daudzspēlētāju režīmu un to, cik raundu ilgs partija."
     },
@@ -174,7 +174,7 @@ const HOW_TO_PLAY: Record<IndexedLocale, HowToPlayContent> = {
     steps: [
       {
         title: "Open the game",
-        body: "Single-player and free multiplayer rooms work without an account. You need a free account to earn gold coins, keep statistics, use the Store, enter the Weekly Challenge or sit in rooms with a coin entry fee."
+        body: "Single-player and free multiplayer rooms work without an account. You need a free account to earn gold coins, keep statistics, add friends, use the Store, enter the Weekly Challenge or sit in rooms with a coin entry fee."
       },
       {
         title: "Pick a mode",
@@ -210,7 +210,7 @@ const HOW_TO_PLAY: Record<IndexedLocale, HowToPlayContent> = {
     steps: [
       {
         title: "Atver spēli",
-        body: "Viena spēlētāja režīms un bezmaksas daudzspēlētāju istabas darbojas bez konta. Bezmaksas konts vajadzīgs, lai krātu zelta monētas un statistiku, iepirktos veikalā, piedalītos Nedēļas izaicinājumā vai spēlētu istabās ar monētu dalības maksu."
+        body: "Viena spēlētāja režīms un bezmaksas daudzspēlētāju istabas darbojas bez konta. Bezmaksas konts vajadzīgs, lai krātu zelta monētas un statistiku, pievienotu draugus, iepirktos veikalā, piedalītos Nedēļas izaicinājumā vai spēlētu istabās ar monētu dalības maksu."
       },
       {
         title: "Izvēlies režīmu",
@@ -365,6 +365,9 @@ const coins = (locale: IndexedLocale): string => formatNumber(locale, PYRAMID_CL
 /** The Domino Tree as it is planted, and fully grown. */
 const [PLANTED, GROWN] = [TREE_STEPS[0]!, TREE_STEPS.at(-1)!];
 
+/** What has to be played before an invited friend brings more coins, for how long a link is remembered, and how many friends bring what coins cannot buy. */
+const { inviteGames, inviteDaysPlayed, inviteDays, hostSteps } = FRIENDS_CONFIG;
+
 /** The points a match of All Fives can be played to. */
 const { min: SHORTEST, max: LONGEST } = FIVES_CONFIG.target;
 
@@ -384,6 +387,10 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       {
         label: "Multiplayer",
         value: "Real-time four-seat tables; the host can fill empty seats with bots"
+      },
+      {
+        label: "Friends",
+        value: "A list that shows who is online and in which game, and links that lead others straight to a seat at your table"
       },
       {
         label: "Daily puzzle",
@@ -410,7 +417,7 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       }
     ],
     coinsNote:
-      `Gold coins are a virtual in-game currency. They are earned by playing, for example ${coins("en")} for clearing the day's Daily Pyramid, and by free spins of the Daily Wheel: a finished game, won or lost, gives an account one, up to ${WHEEL_SPINS_A_DAY} a day, and a spin can never be bought. They are spent inside the game: in the Store on the look of your tiles, avatar, profile card and table, on sounds, stickers and gifts for other players, on optional coin-entry rooms, on tickets for games against the bosses, and on the prizes of the Weekly Challenge. They also plant the Domino Tree: once, for ${formatNumber("en", PLANTED.price)} coins, and from then on it gives a fruit with ${formatNumber("en", PLANTED.fruit)} coins for each day with a finished game. More played days and more coins let it grow, up to ${formatNumber("en", GROWN.fruit)} coins a day on its last step, which needs ${formatNumber("en", GROWN.days)} played days. A day without a game takes nothing away, and a tree is never sold back. Two things in the Store do more than change looks. The Sage suggests a move a few times per round, also in multiplayer rooms, where the whole table sees how many hints a player has used; its higher levels explain your finished games. The slam Lightning turns one random tile of an opponent face up for the whole table, once per game. Coins cannot be bought, cannot be paid out, and have no real-world value.`
+      `Gold coins are a virtual in-game currency. They are earned by playing, for example ${coins("en")} for clearing the day's Daily Pyramid, and by free spins of the Daily Wheel: a finished game, won or lost, gives an account one, up to ${WHEEL_SPINS_A_DAY} a day, and a spin can never be bought. They also come for inviting a friend, as gifts to open in the lobby: ${formatNumber("en", INVITE_COINS.joined)} for a friend who creates an account by your link, and once that friend has finished ${inviteGames} games on ${inviteDaysPlayed} different days, at least one of them online, ${formatNumber("en", INVITE_COINS.played)} more for the friend and ${formatNumber("en", INVITE_COINS.inviter)} for you. They are spent inside the game: in the Store on the look of your tiles, avatar, profile card and table, on sounds, stickers and gifts for other players, on optional coin-entry rooms, on tickets for games against the bosses, and on the prizes of the Weekly Challenge. They also plant the Domino Tree: once, for ${formatNumber("en", PLANTED.price)} coins, and from then on it gives a fruit with ${formatNumber("en", PLANTED.fruit)} coins for each day with a finished game. More played days and more coins let it grow, up to ${formatNumber("en", GROWN.fruit)} coins a day on its last step, which needs ${formatNumber("en", GROWN.days)} played days. A day without a game takes nothing away, and a tree is never sold back. Two things in the Store do more than change looks. The Sage suggests a move a few times per round, also in multiplayer rooms, where the whole table sees how many hints a player has used; its higher levels explain your finished games. The slam Lightning turns one random tile of an opponent face up for the whole table, once per game. Coins cannot be bought, cannot be paid out, and have no real-world value.`
   },
   lv: {
     intro:
@@ -430,6 +437,10 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       {
         label: "Daudzspēlētāju režīms",
         value: "Reāllaika galdi ar četrām vietām; saimnieks tukšās vietas var aizpildīt ar botiem"
+      },
+      {
+        label: "Draugi",
+        value: "Saraksts, kurā redzams, kurš ir tiešsaistē un kurā spēlē, un saites, kas citus ved tieši uz vietu pie tava galda"
       },
       {
         label: "Dienas mīkla",
@@ -456,7 +467,7 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       }
     ],
     coinsNote:
-      `Zelta monētas ir virtuāla spēles valūta. Tās nopelna spēlējot, piemēram, ${coins("lv")} par dienas piramīdas atrisināšanu spēlē Daily Pyramid, un ar bezmaksas rata griezieniem: par pabeigtu spēli, uzvarētu vai zaudētu, konts saņem vienu griezienu, līdz ${WHEEL_SPINS_A_DAY} dienā, un griezienu nekad nevar nopirkt. Monētas tērē spēles iekšienē: veikalā kauliņu, avatāra, profila kartes un galda izskatam, skaņām, uzlīmēm un dāvanām citiem spēlētājiem, neobligātajām istabām ar monētu dalības maksu, biļetēm uz spēlēm pret bosiem un Nedēļas izaicinājuma balvām. Par monētām var arī iestādīt Domino koku: vienreiz, par ${formatNumber("lv", PLANTED.price)} monētām, un pēc tam tas par katru dienu ar pabeigtu spēli dod augli ar ${formatNumber("lv", PLANTED.fruit)} monētām. Vairāk spēles dienu un vairāk monētu ļauj tam augt, līdz pat ${formatNumber("lv", GROWN.fruit)} monētām dienā pēdējā posmā, kam vajag ${formatNumber("lv", GROWN.days)} spēles dienu. Diena bez spēles neko neatņem, un koku nekad nevar pārdot atpakaļ. Divas lietas veikalā maina ne tikai izskatu. The Sage dažas reizes raundā iesaka gājienu, arī istabās ar citiem spēlētājiem, un tur viss galds redz, cik padomu spēlētājs izmantojis; tā augstākie līmeņi izskaidro tavas pabeigtās spēles. Sitiens Lightning reizi spēlē atver visam galdam vienu nejaušu pretinieka kauliņu. Monētas nevar nopirkt, nevar izmaksāt, un tām nav reālas naudas vērtības.`
+      `Zelta monētas ir virtuāla spēles valūta. Tās nopelna spēlējot, piemēram, ${coins("lv")} par dienas piramīdas atrisināšanu spēlē Daily Pyramid, un ar bezmaksas rata griezieniem: par pabeigtu spēli, uzvarētu vai zaudētu, konts saņem vienu griezienu, līdz ${WHEEL_SPINS_A_DAY} dienā, un griezienu nekad nevar nopirkt. Tās var iegūt arī par drauga uzaicināšanu — kā dāvanas, kas jāatver lobijā: ${formatNumber("lv", INVITE_COINS.joined)} draugam, kas ar tavu saiti izveido kontu, un, kad draugs ${inviteDaysPlayed} dažādās dienās pabeidz ${inviteGames} spēles, no kurām vismaz viena ir tiešsaistē, vēl ${formatNumber("lv", INVITE_COINS.played)} draugam un ${formatNumber("lv", INVITE_COINS.inviter)} tev. Monētas tērē spēles iekšienē: veikalā kauliņu, avatāra, profila kartes un galda izskatam, skaņām, uzlīmēm un dāvanām citiem spēlētājiem, neobligātajām istabām ar monētu dalības maksu, biļetēm uz spēlēm pret bosiem un Nedēļas izaicinājuma balvām. Par monētām var arī iestādīt Domino koku: vienreiz, par ${formatNumber("lv", PLANTED.price)} monētām, un pēc tam tas par katru dienu ar pabeigtu spēli dod augli ar ${formatNumber("lv", PLANTED.fruit)} monētām. Vairāk spēles dienu un vairāk monētu ļauj tam augt, līdz pat ${formatNumber("lv", GROWN.fruit)} monētām dienā pēdējā posmā, kam vajag ${formatNumber("lv", GROWN.days)} spēles dienu. Diena bez spēles neko neatņem, un koku nekad nevar pārdot atpakaļ. Divas lietas veikalā maina ne tikai izskatu. The Sage dažas reizes raundā iesaka gājienu, arī istabās ar citiem spēlētājiem, un tur viss galds redz, cik padomu spēlētājs izmantojis; tā augstākie līmeņi izskaidro tavas pabeigtās spēles. Sitiens Lightning reizi spēlē atver visam galdam vienu nejaušu pretinieka kauliņu. Monētas nevar nopirkt, nevar izmaksāt, un tām nav reālas naudas vērtības.`
   }
 };
 
@@ -487,6 +498,14 @@ const HOME: Record<IndexedLocale, HomeContent> = {
           "Multiplayer seats four players at a real-time table. The host can fill empty seats with bots, and can start the match once all four seats are taken.",
           "Free rooms are open to everyone; rooms with a gold-coin entry fee require an account.",
           "At an online table you can react with an emoji or a sticker, give another player a gift, and press a player's picture to open their card with their trophies and wins."
+        ]
+      },
+      {
+        heading: "Friends",
+        paragraphs: [
+          "Ask a player to be your friend by their exact name, or on the card that opens when you press their picture. Your list shows who is online and in which game. When a friend waits at a table with a free seat, one press takes you there; if the table has an entry fee, you see it first.",
+          "While your own room waits, you can call a friend to it with one press or send anybody a link, for a private room too. The link leads straight to a seat, and a free room needs no account.",
+          `A friend's link is remembered for ${inviteDays} days, so whoever comes by it can play first and create an account later. With the account the two are friends, and a gift with gold coins waits for the new player; after enough games there is one more for each of the two. For ${hostSteps.title}, ${hostSteps.frame} and ${hostSteps.trophy} invited friends who play there is a title, a frame and a trophy that coins cannot buy.`
         ]
       },
       {
@@ -561,6 +580,14 @@ const HOME: Record<IndexedLocale, HomeContent> = {
           "Daudzspēlētāju režīmā pie reāllaika galda ir četras vietas. Saimnieks tukšās vietas var aizpildīt ar botiem un var sākt partiju, kad visas četras vietas ir aizņemtas.",
           "Bezmaksas istabas ir pieejamas visiem; istabām ar zelta monētu dalības maksu vajag kontu.",
           "Pie tiešsaistes galda vari reaģēt ar emocijzīmi vai uzlīmi, uzdāvināt citam spēlētājam dāvanu un, nospiežot uz spēlētāja attēla, atvērt kartīti ar trofejām un uzvarām."
+        ]
+      },
+      {
+        heading: "Draugi",
+        paragraphs: [
+          "Uzaicini spēlētāju draugos: ieraksti precīzu vārdu vai nospied uz spēlētāja attēla un atver kartīti. Tavā sarakstā redzams, kurš ir tiešsaistē un kurā spēlē. Ja draugs gaida pie galda ar brīvu vietu, tur nokļūsti ar vienu pogas spiedienu; ja ir dalības maksa, vispirms to redzi.",
+          "Kamēr tava istaba gaida spēlētājus, ar vienu pogas spiedienu vari pasaukt draugu vai jebkuram nosūtīt saiti; tas der arī privātai istabai. Saite ved tieši uz vietu pie galda, un bezmaksas istabā konts nav vajadzīgs.",
+          `Drauga saiti spēle atceras ${inviteDays} dienas, tāpēc vispirms var paspēlēt un kontu izveidot vēlāk. Līdz ar kontu abi kļūst par draugiem, un jauno spēlētāju gaida dāvana ar zelta monētām; kad nospēlēts pietiekami daudz spēļu, katru no abiem gaida vēl viena. Par ${hostSteps.title}, ${hostSteps.frame} un ${hostSteps.trophy} uzaicinātiem draugiem, kas spēlē, saņem titulu, rāmi un trofeju, ko par monētām nevar nopirkt.`
         ]
       },
       {

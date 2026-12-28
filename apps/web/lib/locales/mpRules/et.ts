@@ -12,7 +12,8 @@ export const mpRulesEt: MpRulesDoc = {
         "Mängijad saavad luua kas avaliku või privaattoa.",
         "Avalikud toad on mõeldud ooteruumist leitavateks. Teised mängijad saavad neid tubade loendist leida, avada toa vaate, valida tühja koha ja liituda, kuni tuba veel alustamist ootab.",
         "Privaattoad on mõeldud kutsutud mängijatele. Neil on tavaline toa olek ja kohad, kuid privaattoaga liitumiseks on vaja toa koodi. Privaattoaga ei saa liituda lihtsalt selle toa ID-d avaliku ooteruumi kaudu kasutades. Toa kood kuvatakse toa vaates ning seda tuleks jagada ainult nende mängijatega, keda soovid kutsuda.",
-        "Nii avalikud kui ka privaattoad toetavad samu mängureegleid, sama kohasüsteemi, sama botidega täitmise valikut ja sama partii kulgu. Erinevus on leitavuses ja liitumisõiguses: avalike tubadega saab liituda ooteruumist; privaattoad nõuavad koodi."
+        "Nii avalikud kui ka privaattoad toetavad samu mängureegleid, sama kohasüsteemi, sama botidega täitmise valikut ja sama partii kulgu. Erinevus on leitavuses ja liitumisõiguses: avalike tubadega saab liituda ooteruumist; privaattoad nõuavad koodi.",
+        "Kuni toas mängu algust oodatakse, saab iga seal istuv mängija vajutada nuppu „Kutsu“ ja saata kellelegi toa lingi, ka privaattoa puhul. Link viib otse vabale kohale; kui vaba kohta pole, siis boti kohale. Tasuta toas pole kontot vaja. Sisenemistasuga toas näed kõigepealt tasu, logid sisse ja valid ise koha. Oma nimekirjast saad ühe vajutusega tuppa kutsuda sõbra, kes on võrgus ega istu üheski lauas."
       ]
     },
     {
@@ -21,7 +22,8 @@ export const mpRulesEt: MpRulesDoc = {
         "Igas toas on täpselt neli kohta. Mängijast, kes toa loob, saab võõrustaja ja ta paigutatakse esimesele kohale. Teised mängijad saavad liituda vabade kohtadega, kuni tuba ootab.",
         "Võõrustaja saab tühjad kohad botidega täita. See võimaldab mängu alustada isegi siis, kui saadaval on vähem kui neli inimmängijat. Võõrustaja on ka ainus mängija, kes saab mängu alustada.",
         "Mängu ei saa alustada, kui mõni koht on veel tühi. Kui võõrustaja proovib liiga vara alustada, lükkab server alustamise tagasi. Praktiline reegel on lihtne: nõutav on neli hõivatud kohta, inimesed või botid.",
-        "Kui võõrustaja lahkub, kui tuba veel ootab, läheb võõrustaja roll üle teisele alles jäänud inimmängijale. Kui ootavasse tuppa ei jää ühtegi inimmängijat, tuba hävitatakse."
+        "Kui võõrustaja lahkub, kui tuba veel ootab, läheb võõrustaja roll üle teisele alles jäänud inimmängijale. Kui ootavasse tuppa ei jää ühtegi inimmängijat, tuba hävitatakse.",
+        "Kui mängija kaotab ühenduse toas mängu algust oodates, hoitakse tema kohta 10 minutit privaattoas või siis, kui seal kedagi teist pole, ning üks minut avalikus toas, kus teised ootavad. Pärast seda on koht vaba ja sisenemistasu tagastatakse."
       ]
     },
     {

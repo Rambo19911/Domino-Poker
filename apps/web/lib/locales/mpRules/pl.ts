@@ -12,7 +12,8 @@ export const mpRulesPl: MpRulesDoc = {
         "Gracze mogą utworzyć pokój publiczny lub prywatny.",
         "Pokoje publiczne są przeznaczone do odnajdywania z lobby. Inni gracze mogą je znaleźć na liście pokojów, otworzyć widok pokoju, wybrać wolne miejsce i dołączyć, dopóki pokój wciąż oczekuje na start.",
         "Pokoje prywatne są przeznaczone dla zaproszonych graczy. Mają normalny stan pokoju i miejsca, ale dołączenie do pokoju prywatnego wymaga kodu pokoju. Do pokoju prywatnego nie można dołączyć po prostu używając jego identyfikatora z procesu publicznego lobby. Kod pokoju jest pokazywany w widoku pokoju i należy go udostępniać tylko graczom, których chcesz zaprosić.",
-        "Zarówno pokoje publiczne, jak i prywatne obsługują te same zasady gry, ten sam system miejsc, tę samą opcję dopełniania botami i ten sam przebieg rozgrywki. Różnica polega na odnajdywalności i dostępie do dołączenia: do pokojów publicznych można dołączyć z lobby; pokoje prywatne wymagają kodu."
+        "Zarówno pokoje publiczne, jak i prywatne obsługują te same zasady gry, ten sam system miejsc, tę samą opcję dopełniania botami i ten sam przebieg rozgrywki. Różnica polega na odnajdywalności i dostępie do dołączenia: do pokojów publicznych można dołączyć z lobby; pokoje prywatne wymagają kodu.",
+        "Dopóki pokój czeka na rozpoczęcie gry, każdy gracz zajmujący w nim miejsce może kliknąć „Zaproś” i wysłać komuś link do pokoju, także prywatnego. Link prowadzi prosto na wolne miejsce, a jeśli takiego nie ma — na miejsce bota. Darmowy pokój nie wymaga konta. W pokoju z wpisowym najpierw widzisz jego wysokość, logujesz się i samodzielnie wybierasz miejsce. Osobę z Twojej listy znajomych, która jest online i nie siedzi przy żadnym stole, można zaprosić do pokoju jednym kliknięciem."
       ]
     },
     {
@@ -21,7 +22,8 @@ export const mpRulesPl: MpRulesDoc = {
         "Każdy pokój ma dokładnie cztery miejsca. Gracz, który tworzy pokój, zostaje gospodarzem i zajmuje pierwsze miejsce. Inni gracze mogą zajmować dostępne miejsca, dopóki pokój oczekuje.",
         "Gospodarz może dopełnić wolne miejsca botami. Pozwala to rozpocząć grę nawet wtedy, gdy dostępnych jest mniej niż czterech ludzi. Gospodarz jest też jedynym graczem, który może rozpocząć grę.",
         "Gra nie może się rozpocząć, jeśli któreś miejsce wciąż jest puste. Jeśli gospodarz spróbuje rozpocząć za wcześnie, serwer odrzuca start. Praktyczna zasada jest prosta: wymagane są cztery zajęte miejsca, ludźmi lub botami.",
-        "Jeśli gospodarz odejdzie, gdy pokój wciąż oczekuje, rola gospodarza przechodzi na innego pozostałego gracza-człowieka. Jeśli w oczekującym pokoju nie zostanie żaden człowiek, pokój zostaje zniszczony."
+        "Jeśli gospodarz odejdzie, gdy pokój wciąż oczekuje, rola gospodarza przechodzi na innego pozostałego gracza-człowieka. Jeśli w oczekującym pokoju nie zostanie żaden człowiek, pokój zostaje zniszczony.",
+        "Jeśli gracz straci połączenie, gdy pokój czeka na rozpoczęcie gry, miejsce pozostaje zarezerwowane przez 10 minut w pokoju prywatnym lub gdy nie ma w nim nikogo innego, a przez jedną minutę w pokoju publicznym, w którym czekają inni. Po tym czasie miejsce staje się wolne, a wpisowe jest zwracane."
       ]
     },
     {

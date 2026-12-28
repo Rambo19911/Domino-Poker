@@ -12,7 +12,8 @@ export const mpRulesSv: MpRulesDoc = {
         "Spelare kan skapa antingen ett offentligt eller ett privat rum.",
         "Offentliga rum är avsedda att kunna hittas från lobbyn. Andra spelare kan hitta dem i rumslistan, öppna rumsvyn, välja en ledig plats och gå med medan rummet fortfarande väntar på att starta.",
         "Privata rum är avsedda för inbjudna spelare. De har fortfarande normalt rumstillstånd och platser, men för att gå med i ett privat rum krävs rumskoden. Ett privat rum går inte att gå med i bara genom att använda dess rums-id från det offentliga lobbyflödet. Rumskoden visas i rumsvyn och bör endast delas med de spelare du vill bjuda in.",
-        "Både offentliga och privata rum stöder samma spelregler, samma platssystem, samma alternativ att fylla med bottar och samma matchförlopp. Skillnaden är upptäckbarhet och åtkomst för att gå med: offentliga rum går att gå med i från lobbyn; privata rum kräver koden."
+        "Både offentliga och privata rum stöder samma spelregler, samma platssystem, samma alternativ att fylla med bottar och samma matchförlopp. Skillnaden är upptäckbarhet och åtkomst för att gå med: offentliga rum går att gå med i från lobbyn; privata rum kräver koden.",
+        "Medan ett rum väntar kan alla som sitter i det trycka på \"Bjud in\" och skicka länken dit till någon, även för ett privat rum. Länken leder direkt till en ledig plats eller, om det inte finns någon, till en bots plats. Ett gratis rum kräver inget konto. I ett rum med insats ser du insatsen först, loggar in och väljer själv en plats. En vän på din lista som är online och inte sitter vid något bord kan bjudas in till rummet med ett tryck."
       ]
     },
     {
@@ -21,7 +22,8 @@ export const mpRulesSv: MpRulesDoc = {
         "Varje rum har exakt fyra platser. Spelaren som skapar rummet blir värd och placeras på den första platsen. Andra spelare kan gå med på lediga platser medan rummet väntar.",
         "Värden kan fylla lediga platser med bottar. Detta gör att ett spel kan starta även om färre än fyra mänskliga spelare är tillgängliga. Värden är också den enda spelaren som kan starta spelet.",
         "Ett spel kan inte starta om någon plats fortfarande är ledig. Om värden försöker starta för tidigt avvisar servern starten. Den praktiska regeln är enkel: fyra upptagna platser krävs, människor eller bottar.",
-        "Om värden lämnar medan rummet fortfarande väntar går värdskapet över till en annan kvarvarande mänsklig spelare. Om inga mänskliga spelare återstår i ett väntande rum förstörs rummet."
+        "Om värden lämnar medan rummet fortfarande väntar går värdskapet över till en annan kvarvarande mänsklig spelare. Om inga mänskliga spelare återstår i ett väntande rum förstörs rummet.",
+        "Om en spelares anslutning bryts medan rummet väntar hålls platsen kvar i 10 minuter i ett privat rum eller när ingen annan är där, och i en minut i ett offentligt rum där andra väntar. Därefter blir platsen ledig och insatsen betalas tillbaka."
       ]
     },
     {

@@ -163,6 +163,7 @@ export const es = {
   rulesCoinsIntro: "Los jugadores registrados tienen un saldo de monedas de oro que se muestra en la sala de espera. Cada cuenta nueva recibe una bonificación de bienvenida única de 5000 monedas. El oro es una moneda virtual del juego únicamente: no tiene valor en el mundo real.",
   rulesCoinsSpBody: "En un jugador, terminar 1.º o 2.º contra los bots otorga monedas según la dificultad: Media 50, Difícil 100, Épica 300. Se aplican límites diarios. Puedes jugar sin cuenta, pero el juego anónimo no gana nada.",
   rulesCoinsMpBody: "En multijugador, una sala puede tener una cuota de entrada en oro. Cada jugador la paga al ocupar un asiento, y el bote del premio se reparte entre los dos mejores jugadores humanos registrados. Consulta las reglas del multijugador para todos los detalles.",
+  rulesCoinsInvite: "Comparte tu enlace personal o el enlace a tu mesa con un amigo. Cuando cree una cuenta a través de ese enlace, le esperará un regalo de 5000 monedas. Una vez que termine 5 partidas en 3 días distintos, al menos una de ellas en línea, le esperará un regalo de 10.000 monedas y a ti otro de 25.000 monedas. Los regalos aguardan en la sala de espera y las monedas son tuyas en cuanto los abres. Recibes este regalo por un máximo de 10 amigos en 30 días; por el siguiente, el regalo espera su turno.",
   difficultySection: "Dificultad",
   difficultyScopeNote: "Esta dificultad se aplica solo a las partidas de un jugador contra los bots. No afecta al multijugador.",
   botRepoLinkText: "Enlace al repositorio del bot",
