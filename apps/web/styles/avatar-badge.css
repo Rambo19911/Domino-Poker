@@ -191,14 +191,52 @@
   text-shadow: none;
 }
 
-/* The one that moves, slowly; nothing but its small ground is drawn again. */
-.plate[data-plate="aurora"] {
-  animation: plateAurora 9s ease-in-out infinite alternate;
+/* The one that moves, slowly. Its lights seem to wander: over their one end comes their middle, and over that the other
+   end, and the graphics card alone does it. A ground that really wanders is drawn again in every frame, and a table with
+   such a plate then took all the time of a weak computer. */
+:where(.plate[data-plate="aurora"]) {
+  position: relative;
 }
 
-@keyframes plateAurora {
+.plate[data-plate="aurora"] {
+  isolation: isolate;
+}
+
+.plate[data-plate="aurora"]::before,
+.plate[data-plate="aurora"]::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--plate-ground);
+  background-position: 50% 0;
+  opacity: 0;
+  animation: plateAuroraMiddle 9s infinite alternate;
+}
+
+.plate[data-plate="aurora"]::after {
+  background-position: 100% 0;
+  animation-name: plateAuroraEnd;
+}
+
+@keyframes plateAuroraMiddle {
+  from {
+    animation-timing-function: ease-in;
+  }
+  50%,
   to {
-    background-position: 100% 0;
+    opacity: 1;
+  }
+}
+
+@keyframes plateAuroraEnd {
+  50% {
+    opacity: 0;
+    animation-timing-function: ease-out;
+  }
+  to {
+    opacity: 1;
   }
 }
 
