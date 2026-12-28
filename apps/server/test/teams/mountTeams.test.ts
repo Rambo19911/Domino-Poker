@@ -1,4 +1,4 @@
-import { TEAM_CONFIG, TEAM_PRICE } from "@domino-poker/shared";
+import { crestCode, PLAIN_CREST, TEAM_CONFIG, TEAM_PRICE } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { startWakeLoop } from "../../src/cup/wakeLoop.js";
@@ -19,6 +19,9 @@ describe("the loop of Teams", () => {
   let log: string[];
   let told: [string, number][];
   let arePayoutsOn: boolean;
+  /** What was drawn. */
+  let drawn: string[];
+  let canDraw: boolean;
   let here: Map<string, number>;
   /** What the loop does in a round, as the server runs it: at the start, and then once in `everyMs`. */
   let round: () => Promise<void>;
@@ -29,6 +32,8 @@ describe("the loop of Teams", () => {
     now = MIDNIGHT + 9 * HOUR;
     log = [];
     told = [];
+    drawn = [];
+    canDraw = true;
     arePayoutsOn = true;
     here = new Map();
     for (const id of ["ann", "bob", "cat"]) {
@@ -50,8 +55,14 @@ describe("the loop of Teams", () => {
     await module?.stop();
     let first: Promise<void> | undefined;
     module = await mountTeams({
-      db: storage, accounts: storage, words: { list: () => [], filter: (text) => text }, onBalance: (...news) => told.push(news), arePayoutsOn: () => arePayoutsOn,
+      db: storage, pictures: storage, accounts: storage, words: { list: () => [], filter: (text) => text }, onBalance: (...news) => told.push(news), arePayoutsOn: () => arePayoutsOn,
       onlineSince: (userId) => here.get(userId), clock: () => now, log: (line) => log.push(line),
+      draw: async (design) => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        drawn.push(crestCode(design));
+        if (!canDraw) throw new Error("secret words");
+        return { 96: Uint8Array.of(1), 256: Uint8Array.of(2), 1024: Uint8Array.of(3) };
+      },
       startLoop: (wake, intervalMs) => {
         [round, everyMs] = [wake, intervalMs];
         first = wake();
@@ -91,6 +102,23 @@ describe("the loop of Teams", () => {
     expect(days()).toEqual(["20270101: 1"]);
     await roundAt(MIDNIGHT + DAY + 3 * MINUTE);
     expect([days(), log]).toEqual([["20270101: 1"], []]);
+  });
+
+  it("has the plainest crest drawn from its first start on, and stops only when it is kept", async () => {
+    await start();
+    await module!.stop();
+    expect(rows("SELECT code, created_at FROM team_crests")).toEqual([{ code: PLAIN_CREST, created_at: now }]);
+    await start();
+    await module!.stop();
+    expect(drawn).toEqual([PLAIN_CREST]);
+  });
+
+  it("founds a team whose crest can not be drawn, and says in its log what kind of fault it was and no more", async () => {
+    canDraw = false;
+    await start();
+    expect(await module!.service.found("ann", { pressId: "press", name: "Night Owls", tag: "OWL", crest: "3-7-12-4-11-2-v1" })).toMatchObject({ isNew: true });
+    expect([drawn, log.length]).toEqual([[PLAIN_CREST, "3-7-12-4-11-2-v1"], 2]);
+    expect(log.join()).not.toContain("secret words");
   });
 
   it("closes the days it was not there for as soon as it starts", async () => {

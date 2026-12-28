@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { publicAvatarKey, update, type BossTicketTier, type ChatMessage, type LoadoutChoice, type ProfileChoice, type PublicKey, type ReviewSummary, type SmallAvatarSize, type SpVariant, type WheelSpin } from "@domino-poker/shared";
+import { publicAvatarKey, update, type BossTicketTier, type ChatMessage, type CrestSize, type LoadoutChoice, type ProfileChoice, type PublicKey, type ReviewSummary, type SmallAvatarSize, type SpVariant, type WheelSpin } from "@domino-poker/shared";
 
 import type {
   MatchEventRecord,
@@ -168,6 +168,7 @@ import {
   type WeekResultsRow
 } from "./PlayerStatsStore.js";
 import { buildMigrations, isActiveBan } from "./schema.js";
+import type { CrestPictures, CrestStore, FoundCrest } from "../teams/crestImage.js";
 
 export interface SqliteStorageOptions {
   /**
@@ -208,6 +209,7 @@ export class SqliteStorage
     WheelStore,
     VisitStore,
     AdminStore,
+    CrestStore,
     ScriptRunner
 {
   private readonly db: DatabaseSync;
@@ -837,6 +839,19 @@ export class SqliteStorage
     this.db
       .prepare(`UPDATE user_avatars SET bytes_48 = ?, bytes_96 = ?, small_of = updated_at WHERE user_id = ? AND updated_at = ?`)
       .run(copies[48], copies[96], userId, updatedAt);
+  }
+
+  async findTeamCrest(code: string, size: CrestSize, standsFor = code): Promise<FoundCrest> {
+    const row = this.db
+      .prepare(`SELECT (SELECT bytes_${size} FROM team_crests WHERE code = ?1) AS bytes, EXISTS (SELECT 1 FROM teams WHERE crest IN (?1, ?2)) AS is_worn`)
+      .get(code, standsFor) as { bytes: Uint8Array | null; is_worn: number };
+    return { bytes: row.bytes, isWorn: row.is_worn === 1 };
+  }
+
+  async keepTeamCrest(code: string, pictures: CrestPictures, now: number): Promise<void> {
+    this.db
+      .prepare(`INSERT INTO team_crests (code, bytes_96, bytes_256, bytes_1024, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (code) DO NOTHING`)
+      .run(code, pictures[96], pictures[256], pictures[1024], now);
   }
 
   async getUserAvatar(userId: string): Promise<CustomAvatarRecord | undefined> {

@@ -14,6 +14,8 @@ describe("TeamService", () => {
   let teams: TeamService;
   let now: number;
   let told: [string, number][];
+  /** The crests that were to be drawn. */
+  let prepared: string[];
   let arePayoutsOn: boolean;
   /** Since when who is here now has been. */
   let here: Map<string, number>;
@@ -22,6 +24,7 @@ describe("TeamService", () => {
     storage = new SqliteStorage({ filename: ":memory:" });
     now = MIDNIGHT;
     told = [];
+    prepared = [];
     arePayoutsOn = true;
     here = new Map();
     for (const id of ["ann", "bob"]) {
@@ -33,7 +36,7 @@ describe("TeamService", () => {
 
   const start = () =>
     TeamService.start({
-      db: storage, accounts: storage, words: { list: () => ["bad"], filter: (text) => text.replaceAll("bad", "****") }, onBalance: (...news) => told.push(news),
+      crests: { prepare: async (crest) => void prepared.push(crest) }, db: storage, accounts: storage, words: { list: () => ["bad"], filter: (text) => text.replaceAll("bad", "****") }, onBalance: (...news) => told.push(news),
       onlineSince: (userId) => here.get(userId), arePayoutsOn: () => arePayoutsOn, clock: () => now
     });
 
@@ -51,6 +54,13 @@ describe("TeamService", () => {
     // The answer was lost: the page sends the press again, and whoever was not told is told now.
     expect(await found("ann")).toEqual({ ...(answer as Founded), isNew: false });
     expect(told).toEqual([["ann", 5], ["ann", 5]]);
+  });
+
+  it("has the crest drawn once the team is there and its founder's pages were told, once for a team, and for no other", async () => {
+    await found("ann", { crest: "2-8-3-7-4-6-v1" });
+    await found("ann", { crest: "3-7-12-4-11-2-v1" });
+    expect(await found("bob")).toBe("name_taken");
+    expect(prepared).toEqual(["2-8-3-7-4-6-v1"]);
   });
 
   it("a name or a tag that may not be used is refused with its reason, and nothing is taken", async () => {

@@ -1601,6 +1601,25 @@ function cupSeatAwaySchema(dialect: SchemaDialect): string {
 }
 
 /**
+ * 0044: the pictures of crests (`CrestStore`, `teams/crestImage.ts`), WebP in three widths, one row for each crest however many
+ * teams have it. No reference to a team: a picture stays when the last team that had it is closed or has another. The index
+ * tells a crest no team has from one that is not drawn yet, without looking through the teams. Only adds.
+ */
+function teamCrestsSchema(t: DialectTypes): string {
+  return `
+  CREATE TABLE IF NOT EXISTS team_crests (
+    code       TEXT NOT NULL PRIMARY KEY,
+    bytes_96   ${t.bytes} NOT NULL,
+    bytes_256  ${t.bytes} NOT NULL,
+    bytes_1024 ${t.bytes} NOT NULL,
+    created_at ${t.bigint} NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_teams_crest ON teams (crest);
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1668,6 +1687,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0040_friends", up: friendsSchema(t) },
     { id: "0041_invites", up: invitesSchema(t) },
     { id: "0042_teams", up: teamsSchema(t) },
-    { id: "0043_cup_seat_away", up: cupSeatAwaySchema(dialect) }
+    { id: "0043_cup_seat_away", up: cupSeatAwaySchema(dialect) },
+    { id: "0044_team_crests", up: teamCrestsSchema(t) }
   ];
 }

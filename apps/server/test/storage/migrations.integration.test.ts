@@ -180,6 +180,23 @@ describeIfPostgres("runMigrations on PostgreSQL", () => {
     expect((await seats())[0]).toMatchObject({ user_id: "u0", away: 1 });
   });
 
+  it("0044 finds the teams there are by their crest, and keeps no half of a picture", async () => {
+    const team = `INSERT INTO teams (id, name, name_key, tag, tag_key, crest, leader_id, invite_code, closed_through, created_at) VALUES ('owls', 'n', 'n', 't', 't', '1-1-1-1-2-1-v1', 'ann', 'c', '20270114', 1)`;
+    await runMigrations(pool(), { migrations: MIGRATIONS.filter((migration) => migration.id < "0044_team_crests") });
+    await schema.sql.query(team);
+    expect(await runMigrations(pool(), { migrations: MIGRATIONS.filter((migration) => migration.id <= "0044_team_crests") })).toEqual(["0044_team_crests"]);
+
+    await schema.sql.query("SET enable_seqscan = off");
+    const plan = (await schema.sql.query<{ "QUERY PLAN": string }>("EXPLAIN SELECT 1 FROM teams WHERE crest IN ('1-1-1-1-2-1-v1', '1-1-1-1-2-6-v1')")).rows.map((row) => row["QUERY PLAN"]).join(" ");
+    expect(plan).toContain("idx_teams_crest");
+
+    const keep = (columns: string, values: string) => schema.sql.query(`INSERT INTO team_crests (code, created_at, ${columns}) VALUES ('a', 1, ${values})`);
+    await expect(keep("bytes_96, bytes_256", "'x', 'x'")).rejects.toThrow("not-null");
+    await keep("bytes_96, bytes_256, bytes_1024", "'x', 'x', 'x'");
+    await schema.sql.query(MIGRATIONS.find((migration) => migration.id === "0044_team_crests")!.up);
+    expect((await schema.sql.query("SELECT code FROM team_crests")).rows).toEqual([{ code: "a" }]);
+  });
+
   it("a step put in before ones a database already has is applied there, and those are not run again", async () => {
     // Parts are written side by side, so a lower number can come later than a higher one.
     const late = "0037_visit_counts";

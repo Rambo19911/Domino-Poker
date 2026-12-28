@@ -105,6 +105,8 @@ import { LoadoutService } from "./store/LoadoutService.js";
 import { StoreService } from "./store/StoreService.js";
 import { createSwitchesHandler } from "./switches/switchRoutes.js";
 import { SwitchService } from "./switches/SwitchService.js";
+import type { CrestStore } from "./teams/crestImage.js";
+import { createCrestHandler } from "./teams/crestRoutes.js";
 import { mountTeams } from "./teams/mountTeams.js";
 import { createTeamHandler } from "./teams/teamRoutes.js";
 import { runningVersion } from "./update/runningVersion.js";
@@ -121,7 +123,7 @@ const clock: () => number = () => Date.now();
 
 // Fāze 10/12.3: persistence aiz StoragePort (SQLite lokāli, PostgreSQL pēc URL).
 // Koordinators ir fire-and-forget — DB kļūda nedrīkst aizkavēt vai salauzt spēles plūsmu.
-const storage: StoragePort & ScriptRunner = await openStorage(config.databaseUrl, config.pg);
+const storage: StoragePort & ScriptRunner & CrestStore = await openStorage(config.databaseUrl, config.pg);
 const persistence = new MatchPersistence({ storage, clock });
 // Which parts of the game the admin has switched off. Known before anything is served.
 const switches = new SwitchService({ store: new SwitchStore(storage), clock, log: (line) => console.error(line) });
@@ -605,6 +607,7 @@ const teams =
   hub && chatModeration && isAuthStore(storage) && isFinishedGamesStore(storage)
     ? await mountTeams({
         db: storage,
+        pictures: storage,
         accounts: storage,
         words: chatModeration,
         onBalance: (userId, balance) => gateway.sendToAccount(userId, { type: "WALLET_UPDATED", balance }),
@@ -766,7 +769,8 @@ const server = createHealthHttpServer({
   // their paths alone, but Classic claims everything under /classic/, so matches against bots,
   // /classic/solo/, stand before it, and the daily tasks claim everything under /daily/, so the
   // pyramid, /daily/pyramid, and the wheel, /daily/rewards and
-  // /daily/wheel/spin, stand before them. A new module adds one entry here.
+  // /daily/wheel/spin, stand before them. So do the crests, /teams/crest/, before the teams. A new
+  // module adds one entry here.
   apiHandlers: [
     ...(chatTranslation
       ? [
@@ -997,6 +1001,18 @@ const server = createHealthHttpServer({
             service: parcels,
             webOrigins: config.webOrigins,
             clock,
+            dev: config.nodeEnv !== "production"
+          })
+        ]
+      : []),
+    ...(teams
+      ? [
+          createCrestHandler({
+            crests: teams.crests,
+            isOn: () => switches.isOn("teams"),
+            webOrigins: config.webOrigins,
+            clock,
+            trustProxy: config.trustProxy,
             dev: config.nodeEnv !== "production"
           })
         ]

@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 
-import { foundedTeamSchema, requestedCoinsSchema, TEAM_CONFIG, TEAM_PRICE, teamRefusedSchema } from "@domino-poker/shared";
+import { crestCode, foundedTeamSchema, requestedCoinsSchema, TEAM_CONFIG, TEAM_PRICE, teamRefusedSchema } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect } from "vitest";
 
 import { createHealthHttpServer } from "../../src/httpServer.js";
@@ -8,6 +8,8 @@ import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
 import type { Script, ScriptRunner } from "../../src/storage/script.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { TeamStore } from "../../src/storage/TeamStore.js";
+import { Crests } from "../../src/teams/crestImage.js";
+import { createCrestHandler } from "../../src/teams/crestRoutes.js";
 import { createTeamHandler } from "../../src/teams/teamRoutes.js";
 import { TeamService } from "../../src/teams/TeamService.js";
 import { FakeClock } from "../cup/fakeClock.js";
@@ -68,6 +70,9 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     arePayoutsOn: true,
     /** Since when who is here now has been. */
     here: new Map<string, number>(),
+    /** The crests that were drawn, or were to be. */
+    drawn: [] as string[],
+    canDraw: true,
     /** What the teams have asked the database since a test has emptied it, each with the lock it takes. */
     asked: [] as string[]
   };
@@ -78,13 +83,26 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
   beforeEach(async () => {
     ({ storage, drop } = await open());
     clock = new FakeClock(NOW);
-    Object.assign(turned, { isOn: true, arePayoutsOn: true, here: new Map(), asked: [] });
+    Object.assign(turned, { isOn: true, arePayoutsOn: true, here: new Map(), drawn: [], canDraw: true, asked: [] });
     sent = [];
     // Somebody was here just before the server started: whoever is away then is known two minutes later.
     await join("early");
     await sql(`UPDATE users SET last_seen_at = ${NOW - 1}`);
+    const crests = new Crests({
+      store: storage,
+      // The picture says which crest it is of, and in which width.
+      draw: async (design) => {
+        const code = crestCode(design);
+        turned.drawn.push(code);
+        if (!turned.canDraw) throw new Error("no such file");
+        const picture = (size: number) => new TextEncoder().encode(`${code} ${size}`);
+        return { 96: picture(96), 256: picture(256), 1024: picture(1024) };
+      },
+      clock: clock.now,
+      onFailure: () => undefined
+    });
     const service = await TeamService.start({
-      db: counted, accounts: storage, words: { list: () => ["bad"], filter: (text) => text.replaceAll("bad", "****") }, onBalance: () => undefined,
+      crests, db: counted, accounts: storage, words: { list: () => ["bad"], filter: (text) => text.replaceAll("bad", "****") }, onBalance: () => undefined,
       onlineSince: (userId) => turned.here.get(userId), arePayoutsOn: () => turned.arePayoutsOn, clock: clock.now
     });
     const auth = {
@@ -96,8 +114,8 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
         return token === "ghost" ? { id: idOf(token), publicKey: NOBODY as never, username: token, avatar: "avatar-01", avatarVersion: 1 } : undefined;
       }
     };
-    const handler = createTeamHandler({ auth, service, accounts: storage, isOn: () => turned.isOn, webOrigins: [ORIGIN], clock: clock.now, dev: false, trustProxy: true });
-    server = createHealthHttpServer({ apiHandlers: [handler] });
+    const common = { isOn: () => turned.isOn, webOrigins: [ORIGIN], clock: clock.now, dev: false, trustProxy: true };
+    server = createHealthHttpServer({ apiHandlers: [createCrestHandler({ crests, ...common }), createTeamHandler({ auth, service, accounts: storage, ...common })] });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     for (const name of ["ann", "ben", "cid"]) await join(name);
   });

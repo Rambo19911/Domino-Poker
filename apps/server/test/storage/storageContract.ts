@@ -29,6 +29,7 @@ import type { MatchStartedRecord, StoragePort } from "../../src/storage/StorageP
 import { SwitchStore, type SwitchChange } from "../../src/storage/SwitchStore.js";
 import { lastSight, TeamStore, type Founded, type Left, type NewTeam, type Presence } from "../../src/storage/TeamStore.js";
 import { isWheelStore, type DrawnWheelSpin, type WheelStore } from "../../src/storage/WheelStore.js";
+import type { CrestStore } from "../../src/teams/crestImage.js";
 import { AWAY_MS } from "../../src/teams/nextLeader.js";
 import { utcDayKey, utcDayStart } from "../../src/time/utcDay.js";
 
@@ -61,6 +62,7 @@ export type ContractStorage = StoragePort &
   PyramidStore &
   WheelStore &
   AdminStore &
+  CrestStore &
   ScriptRunner;
 
 /** sha256-garuma (64 hex) palīgs admin OTP/sesijas hash testiem. */
@@ -3607,6 +3609,50 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         // Who leads is only a name in the row: the team stays, and is given another leader by what reads it.
         expect(await query("SELECT id, leader_id FROM teams")).toEqual([{ id: "owls", leader_id: "ann" }]);
         expect(await query("SELECT day FROM team_days")).toEqual([{ day: "20270115" }]);
+      });
+    });
+
+    describe("the pictures of crests", () => {
+      const [OWLS, SMALL, NOBODYS] = ["2-8-3-7-4-6-v1", "2-8-3-7-4-1-v1", "3-7-12-4-11-2-v1"] as const;
+      const pictures = (first: number) => ({ 96: Uint8Array.of(first, 0, 255), 256: Uint8Array.of(first, 1), 1024: Uint8Array.of(first, 2) });
+      const wear = (id: string, crest: string, closedAt: number | null = null) =>
+        query(`INSERT INTO teams (id, name, name_key, tag, tag_key, crest, leader_id, invite_code, closed_through, created_at, closed_at)
+               VALUES ('${id}', '${id}', '${id}', '${id}', '${id}', '${crest}', 'ann', '${id}', '20270114', 1, ${closedAt})`);
+
+      it("come back as they were kept, each in its width", async () => {
+        await storage.keepTeamCrest(OWLS, pictures(7), 5);
+        await storage.keepTeamCrest(SMALL, pictures(8), 6);
+        for (const [code, first] of [[OWLS, 7], [SMALL, 8]] as const) {
+          const kept = await Promise.all(([96, 256, 1024] as const).map((size) => storage.findTeamCrest(code, size)));
+          expect(kept.map(({ bytes }) => [...bytes!])).toEqual([[first, 0, 255], [first, 1], [first, 2]]);
+        }
+        expect((await query("SELECT code, created_at FROM team_crests ORDER BY created_at")).map((row) => Object.values(row as object).map(String))).toEqual([[OWLS, "5"], [SMALL, "6"]]);
+      });
+
+      it("never change: two servers that draw one at once keep one, whole", async () => {
+        await Promise.all([1, 2, 3, 4].map((first) => storage.keepTeamCrest(OWLS, pictures(first), first)));
+        const [small, large] = await Promise.all([storage.findTeamCrest(OWLS, 96), storage.findTeamCrest(OWLS, 1024)]);
+        expect(small.bytes![0]).toBe(large.bytes![0]);
+        await storage.keepTeamCrest(OWLS, pictures(9), 9);
+        expect((await storage.findTeamCrest(OWLS, 96)).bytes).toEqual(small.bytes);
+      });
+
+      it("that are not drawn yet are told from those no team has: by the crest itself, or by the one it stands for", async () => {
+        const nothing = { bytes: null, isWorn: false };
+        expect(await storage.findTeamCrest(OWLS, 96)).toEqual(nothing);
+        await wear("owls", OWLS);
+        const missing = { bytes: null, isWorn: true };
+        expect(await storage.findTeamCrest(OWLS, 96)).toEqual(missing);
+        expect(await storage.findTeamCrest(SMALL, 256, OWLS)).toEqual(missing);
+        expect([await storage.findTeamCrest(SMALL, 256), await storage.findTeamCrest(NOBODYS, 1024)]).toEqual([nothing, nothing]);
+        // Kept under the crest that stands for it, it is still not drawn itself.
+        await storage.keepTeamCrest(OWLS, pictures(7), 5);
+        expect(await storage.findTeamCrest(SMALL, 96, OWLS)).toEqual(missing);
+      });
+
+      it("are drawn for a closed team too: a page may still show it", async () => {
+        await wear("owls", OWLS, 5);
+        expect(await storage.findTeamCrest(OWLS, 96)).toEqual({ bytes: null, isWorn: true });
       });
     });
 

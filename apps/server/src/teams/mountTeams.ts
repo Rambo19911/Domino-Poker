@@ -1,18 +1,26 @@
+import { PLAIN_CREST } from "@domino-poker/shared";
+
 import { failureKind } from "../cup/failureKind.js";
 import { startWakeLoop } from "../cup/wakeLoop.js";
 import { lastSight, TeamStore } from "../storage/TeamStore.js";
 import { utcDayKey } from "../time/utcDay.js";
+import { Crests, drawCrest, type CrestStore } from "./crestImage.js";
 import { absentSince, type ServerStart } from "./nextLeader.js";
 import { TeamService, type TeamServiceOptions } from "./TeamService.js";
 
 export interface TeamsModule {
   /** What players do. */
   readonly service: TeamService;
-  /** Resolves when the team that is being looked at is done: nothing here asks the database after it. */
+  /** The pictures of their crests. */
+  readonly crests: Crests;
+  /** Resolves when the team that is being looked at and the crests that are being drawn are done: nothing here asks the database after it. */
   stop(): Promise<void>;
 }
 
-export interface MountTeamsOptions extends TeamServiceOptions {
+export interface MountTeamsOptions extends Omit<TeamServiceOptions, "crests"> {
+  readonly pictures: CrestStore;
+  /** A test gives its own, to draw nothing. */
+  readonly draw?: typeof drawCrest;
   /** The loop that runs the rounds; a test gives its own to run them by hand. */
   readonly startLoop?: typeof startWakeLoop;
   readonly log: (line: string) => void;
@@ -26,7 +34,8 @@ const RESULTS_LATE_MS = 2 * 60_000;
 export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModule> {
   const { db, clock, onlineSince, arePayoutsOn, onBalance, log } = options;
   const start: ServerStart = { at: clock(), lastSightBefore: await lastSight(db) };
-  const service = await TeamService.start(options);
+  const crests = new Crests({ store: options.pictures, draw: options.draw ?? drawCrest, clock, onFailure: (error) => log(`[teams] a crest could not be drawn: ${failureKind(error)}`) });
+  const service = await TeamService.start({ ...options, crests });
   const awaySince = (now: number): number => absentSince(now, start);
   const rounds = new Rounds({
     store: new TeamStore(db, { onlineSince, absentSince: awaySince }),
@@ -37,11 +46,14 @@ export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModul
     log
   });
   const loop = (options.startLoop ?? startWakeLoop)(() => rounds.round(), ROUND_MS, "teams");
+  // It is there before the first team needs it. The server does not wait for it.
+  void crests.draw(PLAIN_CREST);
   return {
     service,
-    stop: () => {
+    crests,
+    stop: async () => {
       rounds.stop();
-      return loop.stop();
+      await Promise.all([loop.stop(), crests.settled()]);
     }
   };
 }

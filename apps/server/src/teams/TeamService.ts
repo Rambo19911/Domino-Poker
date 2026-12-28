@@ -39,6 +39,7 @@ import {
   type RequestRefusal
 } from "../storage/TeamStore.js";
 import { DAY_MS } from "../time/utcDay.js";
+import type { Crests } from "./crestImage.js";
 import { absentSince, type ServerStart } from "./nextLeader.js";
 import { teamName, teamTag, type CheckedName, type NameRefusal } from "./teamName.js";
 import { toMember, toNobodysMember, toPage, toStranger, toTable } from "./teamView.js";
@@ -73,6 +74,7 @@ export type SwitchedOff = "switched_off";
 
 export interface TeamServiceOptions {
   readonly db: ScriptRunner;
+  readonly crests: Pick<Crests, "prepare">;
   readonly accounts: Pick<AuthStore, "getUserById"> & Pick<FinishedGamesStore, "countServerGames">;
   /** The words the chat masks: no team is called by one, and nobody is told one as a reason. */
   readonly words: Pick<ChatModerationService, "list" | "filter">;
@@ -154,14 +156,17 @@ export class TeamService {
   }
 
   async found(founderId: string, wish: TeamWish): Promise<Founded | FoundRefusal | `${"name" | "tag"}_${NameRefusal}`> {
-    const { words, clock, onBalance } = this.options;
+    const { words, clock, onBalance, crests } = this.options;
     const name = teamName(wish.name, words.list());
     if (!name.ok) return `name_${name.error}`;
     const tag = teamTag(wish.tag, words.list());
     if (!tag.ok) return `tag_${tag.error}`;
     const answer = await this.teams.found({ founderId, pressId: wish.pressId, name, tag, crest: wish.crest }, clock());
+    if (typeof answer === "string") return answer;
     // Also after a press that is only repeated: the answer to the first may have been lost before anybody was told.
-    if (typeof answer !== "string") onBalance(founderId, answer.balance);
+    onBalance(founderId, answer.balance);
+    // The team stands and is paid for, with or without a picture. Not after a repeated press: it could name any other crest.
+    if (answer.isNew) await crests.prepare(wish.crest);
     return answer;
   }
 

@@ -5,11 +5,13 @@ import { WALLET_LIMIT } from "../economy.js";
 import { personSchema } from "../social/people.js";
 import { moment } from "../social/reading.js";
 import { TEAM_CONFIG } from "./config.js";
+import { parseCrest } from "./crest.js";
 
 /**
  * `/teams`: what an account does in its team, and to be in one, and what it reads of teams. All with a bearer token, which
- * alone says who asks; only a leader's link is open to a guest too. `teamId` is the team the page showed when the button was
- * pressed: a press that comes late does nothing to another one. Other people are named by their public key.
+ * alone says who asks; only a leader's link and the picture of a crest are open to a guest too. `teamId` is the team the page
+ * showed when the button was pressed: a press that comes late does nothing to another one. Other people are named by their
+ * public key.
  *
  *   GET  /teams/mine                                           `myTeamSchema`; all the page of Teams opens with
  *   GET  /teams/history?before=<at>                            `teamHistorySchema`; without `before` the newest rows
@@ -17,6 +19,7 @@ import { TEAM_CONFIG } from "./config.js";
  *   GET  /teams/by-invite/<code>                               `teamBehindLinkSchema`; whose link this is
  *   GET  /teams/table                                          `teamTableSchema`
  *   GET  /teams/free?name=&tag=                                `freeNameSchema`; one of them, or both
+ *   GET  /teams/crest/<code>?s=<width>                         the picture, WebP; `CREST_SIZES`. 404: no team has had it
  *
  *   POST /teams/create                `foundTeamSchema`          `foundedTeamSchema`
  *   POST /teams/apply                 `teamCommandSchema`        `teamDeedSchema`
@@ -62,8 +65,8 @@ export const foundTeamSchema = z.strictObject({
   /** Both as they were typed: why one can not be used is a refusal with a reason of its own. */
   name: z.string(),
   tag: z.string(),
-  /** The form of its code alone: shield, pattern, figure, two colours and frame. */
-  crest: z.string().regex(/^\d{1,2}(-\d{1,2}){5}-v1$/u)
+  /** The code of a crest that can be put together (`crestCode`). */
+  crest: z.string().refine((code) => parseCrest(code) !== undefined)
 });
 export const answerApplicationSchema = teamMemberSchema.extend({ accept: z.boolean() });
 export const removeMemberSchema = teamMemberSchema.extend({ reason: reason.optional() });

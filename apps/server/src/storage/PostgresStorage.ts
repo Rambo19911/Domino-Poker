@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { QueryResult, QueryResultRow } from "pg";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { publicAvatarKey, type BossTicketTier, type ChatMessage, type LoadoutChoice, type ProfileChoice, type PublicKey, type ReviewSummary, type SmallAvatarSize, type SpVariant, type WheelSpin } from "@domino-poker/shared";
+import { publicAvatarKey, type BossTicketTier, type ChatMessage, type CrestSize, type LoadoutChoice, type ProfileChoice, type PublicKey, type ReviewSummary, type SmallAvatarSize, type SpVariant, type WheelSpin } from "@domino-poker/shared";
 
 import {
   ADMIN_LOGIN_CODE_ID,
@@ -177,6 +177,7 @@ import type {
   UserRecord
 } from "../auth/AuthStore.js";
 import { accountCupsSql, accountDonationsSql, FORMER_PLAYER, holdsAccount, seenSql } from "../auth/AuthStore.js";
+import type { CrestPictures, CrestStore, FoundCrest } from "../teams/crestImage.js";
 
 /** Viena (rezervēta) pool klienta savienojuma apakškopa transakcijām (`pg` `PoolClient`). */
 interface PgPoolClient {
@@ -256,6 +257,7 @@ export class PostgresStorage
     WheelStore,
     VisitStore,
     AdminStore,
+    CrestStore,
     ScriptRunner
 {
   private constructor(private readonly pool: PgPool) {}
@@ -992,6 +994,22 @@ export class PostgresStorage
     await this.pool.query(
       `UPDATE user_avatars SET bytes_48 = $3, bytes_96 = $4, small_of = updated_at WHERE user_id = $1 AND updated_at = $2`,
       [userId, updatedAt, Buffer.from(copies[48]), Buffer.from(copies[96])]
+    );
+  }
+
+  async findTeamCrest(code: string, size: CrestSize, standsFor = code): Promise<FoundCrest> {
+    const { rows } = await this.pool.query<{ bytes: Buffer | null; is_worn: boolean }>(
+      `SELECT (SELECT bytes_${size} FROM team_crests WHERE code = $1) AS bytes, EXISTS (SELECT 1 FROM teams WHERE crest IN ($1, $2)) AS is_worn`,
+      [code, standsFor]
+    );
+    const { bytes, is_worn: isWorn } = rows[0]!;
+    return { bytes: bytes && new Uint8Array(bytes), isWorn };
+  }
+
+  async keepTeamCrest(code: string, pictures: CrestPictures, now: number): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO team_crests (code, bytes_96, bytes_256, bytes_1024, created_at) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (code) DO NOTHING`,
+      [code, Buffer.from(pictures[96]), Buffer.from(pictures[256]), Buffer.from(pictures[1024]), now]
     );
   }
 
