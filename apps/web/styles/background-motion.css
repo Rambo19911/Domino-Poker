@@ -117,6 +117,17 @@
   100% { transform: translate(0, calc(803 * var(--unit))) rotate3d(1, 1, 1, 1080deg); }
 }
 
+/* Its size and its strength run each by a clock of its own, in one and the same time. */
+@keyframes popsOut {
+  0% { transform: translate(0, 0) scale(0); opacity: 0; }
+  5% { transform: translate(calc(9.22 * var(--unit)), 0) scale(1); }
+  10% { opacity: 1; }
+  25% { transform: translate(calc(46.08 * var(--unit)), 0) scale(0.7143); }
+  50% { transform: translate(calc(89.02 * var(--unit)), calc(-23.85 * var(--unit))) scale(0.3571); }
+  75% { transform: translate(calc(119.72 * var(--unit)), calc(-69.12 * var(--unit))) scale(0); opacity: 0; }
+  100% { transform: translate(calc(178.04 * var(--unit)), calc(-47.71 * var(--unit))) scale(0); opacity: 0; }
+}
+
 @keyframes starTwinkles {
   0% { opacity: 0.25; }
   50% { opacity: 1; }

@@ -7,6 +7,7 @@ import { useTheme } from "../../lib/useTheme";
 import { Bubbles } from "./Bubbles";
 import { Confetti } from "./Confetti";
 import { Luminous } from "./Luminous";
+import { PopOut } from "./PopOut";
 import type { OnScreen } from "./parts";
 import { StandardMotion } from "./StandardMotion";
 
@@ -15,7 +16,8 @@ const LOOKS: Readonly<Partial<Record<ThemeId, ComponentType<OnScreen>>>> = {
   default: StandardMotion,
   bubbles: Bubbles,
   confetti: Confetti,
-  luminous: Luminous
+  luminous: Luminous,
+  "pop-out": PopOut
 };
 
 /**
