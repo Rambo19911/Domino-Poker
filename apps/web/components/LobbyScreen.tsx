@@ -44,6 +44,7 @@ import { LinkWindows, useLinkReason } from "./friends/LinkWindows";
 import { LobbyParcels } from "./parcels/LobbyParcels";
 import { PlayerWindows } from "./profile/PlayerWindows";
 import { Decor } from "./decor/Decor";
+import { BackgroundMotion } from "./background/BackgroundMotion";
 import { Atmosphere } from "./season/Atmosphere";
 import { Presence } from "./usePresence";
 import { CloseIcon } from "./ui/CloseIcon";
@@ -317,6 +318,7 @@ export function LobbyScreen({
     const parcels = { rewards: waiting, locale, localeCode: t.localeCode, covered: !noDialog || layerOpen };
     return (
       <main className="lobbyShell" data-cup-open={layerOpen ? "" : undefined}>
+        <BackgroundMotion />
         <Atmosphere place="lobby" />
         <Decor place="lobby" full={false} />
         <LobbyTopBar labels={t} locale={locale} isAuthed={isAuthed} parcels={<LobbyParcels place="row" {...parcels} />} friends={<FriendsButton place="bar" {...friends} />} rewardWaits={rewardTabs.some(({ waits }) => waits)} newsUnread={news.unread} storeDot={storeDot.shown} onOpen={openDialog} />

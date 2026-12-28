@@ -128,7 +128,7 @@
      Cache-busting (§5.2): visiem fona asset URL ir `?v=N`. Aizvietojot JEBKURU fona
      asset (default vai tēmas SVG/poster) tajā pašā ceļā, palielini N (find/replace
      `?v=1` → `?v=2`), citādi klienti tur veco failu no kešatmiņas pēc deploy. */
-  --bg-lobby: url("/assets/backgrounds/lobby.svg?v=1");
+  --bg-lobby: url("/assets/backgrounds/lobby.svg?v=2");
   --bg-mp-lobby: url("/assets/backgrounds/mp-lobby.svg?v=1");
   --bg-sp-room: url("/assets/backgrounds/sp-room.svg?v=1");
   --bg-mp-room: url("/assets/backgrounds/mp-room.svg?v=1");

@@ -715,15 +715,15 @@ describe("an item in the panel", () => {
 describe("a theme", () => {
   /** The pictures of its lobby and of its table. */
   const pictures = (shown: HTMLElement) => [...shown.querySelectorAll(".shopPreview img")].map((image) => image.getAttribute("src"));
-  const files = (folder: string, type: string): string[] => ["lobby", "mp-room"].map((name) => `/assets/backgrounds/${folder}${name}.${type}?v=1`);
+  const files = (folder: string): string[] => ["lobby", "mp-room"].map((name) => `/assets/backgrounds/${folder}${name}.jpg?v=1`);
 
   it("is shown as the lobby and the table it makes, without the player", async () => {
     const shown = await item("Table", "Themes", "Rain Drops");
-    expect(pictures(shown)).toEqual(files("themes/rain/poster/", "jpg"));
-    expect(card("Rain Drops").querySelector("img")?.getAttribute("src")).toBe(files("themes/rain/poster/", "jpg")[0]);
+    expect(pictures(shown)).toEqual(files("themes/rain/poster/"));
+    expect(card("Rain Drops").querySelector("img")?.getAttribute("src")).toBe(files("themes/rain/poster/")[0]);
     expect(shown.textContent).toContain("The background of the lobby and the table. Only you see it.");
     await click(card("Default"));
-    expect(pictures(panel())).toEqual(files("", "svg"));
+    expect(pictures(panel())).toEqual(["/assets/backgrounds/lobby.svg?v=2", "/assets/backgrounds/mp-room.svg?v=1"]);
   });
 
   it("has the pictures the page itself is drawn with, and is as dark", () => {

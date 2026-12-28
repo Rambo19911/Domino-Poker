@@ -1,0 +1,204 @@
+/* What moves on the background of a screen (components/background/BackgroundMotion.tsx): over the still
+   picture (`--bg-*`) and behind all else there. The graphics card moves it, so nothing here may change
+   anything but `transform` and `opacity`, and each @keyframes names both its ends: with another property,
+   or with an end left out, the page is painted again in every frame. And the element that moves is no <svg>
+   itself but has it inside: of an <svg> Chrome works out the `transform` on the page's own thread. */
+.backgroundMotion {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: size;
+}
+
+/* Of the standard look. The server does not know which one is worn: this keeps it from being seen before the page does. */
+:root[data-theme] .backgroundMotion {
+  display: none;
+}
+
+/* As the picture lies, `center / cover`: 1600 units wide and 900 high, over the whole screen, middle on middle.
+   Everything is put in its place with `translate`: `top` and `left` end on a whole pixel, and a star of three
+   pixels would be seen beside its place. */
+.backgroundPlane {
+  --unit: max(100cqw / 1600, 100cqh / 900);
+
+  position: absolute;
+  top: 0;
+  left: 0;
+  translate: calc(50cqw - 800 * var(--unit)) calc(50cqh - 450 * var(--unit));
+}
+
+/* A picture of its own, with its middle at --x --y. */
+.backgroundLight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--half) * 2 * var(--unit));
+  height: calc(var(--half) * 2 * var(--unit));
+  translate: calc((var(--x) - var(--half)) * var(--unit)) calc((var(--y) - var(--half)) * var(--unit));
+  animation: starTwinkles 4s ease-in-out infinite;
+}
+
+/* A window as long as the straight piece it lies on; the dashes behind it run on. */
+.backgroundStretch {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--long) * var(--unit));
+  height: calc(4 * var(--unit));
+  overflow: hidden;
+  transform-origin: 0 50%;
+  translate: calc(var(--x) * var(--unit)) calc((var(--y) - 2) * var(--unit));
+}
+
+.backgroundPulse {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: calc((var(--long) + 240) * var(--unit));
+  height: 100%;
+  animation: pulseRuns 6s linear infinite;
+}
+
+.backgroundMotion svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.backgroundMotion[data-still] * {
+  animation-play-state: paused;
+}
+
+@keyframes starTwinkles {
+  0% { opacity: 0.25; }
+  50% { opacity: 1; }
+  100% { opacity: 0.25; }
+}
+
+@keyframes pulseRuns {
+  0% { transform: translate(0, 0); }
+  100% { transform: translate(calc(240 * var(--unit)), 0); }
+}
+
+/* The ways of the floating lights. While one is not to be seen it goes to its next place. */
+@keyframes flowA {
+  0% { transform: translate(0, 0); opacity: 0; }
+  6% { opacity: 0.85; }
+  20% { transform: translate(calc(40 * var(--unit)), calc(-30 * var(--unit))); }
+  29% { transform: translate(calc(54 * var(--unit)), calc(-48 * var(--unit))); opacity: 0; }
+  30% { transform: translate(calc(420 * var(--unit)), calc(160 * var(--unit))); opacity: 0; }
+  38% { opacity: 0.8; }
+  54% { transform: translate(calc(452 * var(--unit)), calc(132 * var(--unit))); }
+  63% { opacity: 0; }
+  64% { transform: translate(calc(-280 * var(--unit)), calc(300 * var(--unit))); opacity: 0; }
+  72% { opacity: 0.9; }
+  92% { transform: translate(calc(-318 * var(--unit)), calc(332 * var(--unit))); }
+  100% { transform: translate(0, 0); opacity: 0; }
+}
+
+@keyframes flowB {
+  0% { transform: translate(0, 0); opacity: 0; }
+  7% { opacity: 0.8; }
+  22% { transform: translate(calc(-38 * var(--unit)), calc(24 * var(--unit))); }
+  31% { transform: translate(calc(-56 * var(--unit)), calc(40 * var(--unit))); opacity: 0; }
+  32% { transform: translate(calc(-360 * var(--unit)), calc(-200 * var(--unit))); opacity: 0; }
+  40% { opacity: 0.85; }
+  56% { transform: translate(calc(-392 * var(--unit)), calc(-228 * var(--unit))); }
+  65% { opacity: 0; }
+  66% { transform: translate(calc(260 * var(--unit)), calc(-300 * var(--unit))); opacity: 0; }
+  74% { opacity: 0.75; }
+  94% { transform: translate(calc(300 * var(--unit)), calc(-340 * var(--unit))); }
+  100% { transform: translate(0, 0); opacity: 0; }
+}
+
+@keyframes flowC {
+  0% { transform: translate(0, 0); opacity: 0; }
+  6% { opacity: 0.9; }
+  21% { transform: translate(calc(46 * var(--unit)), calc(32 * var(--unit))); }
+  30% { transform: translate(calc(64 * var(--unit)), calc(46 * var(--unit))); opacity: 0; }
+  31% { transform: translate(calc(-300 * var(--unit)), calc(240 * var(--unit))); opacity: 0; }
+  39% { opacity: 0.8; }
+  55% { transform: translate(calc(-336 * var(--unit)), calc(272 * var(--unit))); }
+  64% { opacity: 0; }
+  65% { transform: translate(calc(380 * var(--unit)), calc(-180 * var(--unit))); opacity: 0; }
+  73% { opacity: 0.9; }
+  93% { transform: translate(calc(418 * var(--unit)), calc(-216 * var(--unit))); }
+  100% { transform: translate(0, 0); opacity: 0; }
+}
+
+@keyframes flowD {
+  0% { transform: translate(0, 0); opacity: 0; }
+  8% { opacity: 0.75; }
+  23% { transform: translate(calc(-30 * var(--unit)), calc(-40 * var(--unit))); }
+  32% { transform: translate(calc(-44 * var(--unit)), calc(-58 * var(--unit))); opacity: 0; }
+  33% { transform: translate(calc(340 * var(--unit)), calc(-220 * var(--unit))); opacity: 0; }
+  41% { opacity: 0.85; }
+  57% { transform: translate(calc(372 * var(--unit)), calc(-250 * var(--unit))); }
+  66% { opacity: 0; }
+  67% { transform: translate(calc(-220 * var(--unit)), calc(320 * var(--unit))); opacity: 0; }
+  75% { opacity: 0.7; }
+  95% { transform: translate(calc(-256 * var(--unit)), calc(356 * var(--unit))); }
+  100% { transform: translate(0, 0); opacity: 0; }
+}
+
+@keyframes flowE {
+  0% { transform: translate(0, 0); opacity: 0; }
+  6% { opacity: 0.9; }
+  20% { transform: translate(calc(34 * var(--unit)), calc(40 * var(--unit))); }
+  29% { transform: translate(calc(48 * var(--unit)), calc(58 * var(--unit))); opacity: 0; }
+  30% { transform: translate(calc(-380 * var(--unit)), calc(-160 * var(--unit))); opacity: 0; }
+  38% { opacity: 0.8; }
+  54% { transform: translate(calc(-416 * var(--unit)), calc(-128 * var(--unit))); }
+  63% { opacity: 0; }
+  64% { transform: translate(calc(280 * var(--unit)), calc(260 * var(--unit))); opacity: 0; }
+  72% { opacity: 0.85; }
+  92% { transform: translate(calc(316 * var(--unit)), calc(296 * var(--unit))); }
+  100% { transform: translate(0, 0); opacity: 0; }
+}
+
+@keyframes flowF {
+  0% { transform: translate(0, 0); opacity: 0; }
+  7% { opacity: 0.7; }
+  22% { transform: translate(calc(-46 * var(--unit)), calc(-24 * var(--unit))); }
+  31% { transform: translate(calc(-64 * var(--unit)), calc(-40 * var(--unit))); opacity: 0; }
+  32% { transform: translate(calc(300 * var(--unit)), calc(200 * var(--unit))); opacity: 0; }
+  40% { opacity: 0.85; }
+  56% { transform: translate(calc(336 * var(--unit)), calc(228 * var(--unit))); }
+  65% { opacity: 0; }
+  66% { transform: translate(calc(-260 * var(--unit)), calc(-320 * var(--unit))); opacity: 0; }
+  74% { opacity: 0.75; }
+  94% { transform: translate(calc(-300 * var(--unit)), calc(-356 * var(--unit))); }
+  100% { transform: translate(0, 0); opacity: 0; }
+}
+
+@keyframes flowG {
+  0% { transform: translate(0, 0); opacity: 0; }
+  6% { opacity: 0.85; }
+  21% { transform: translate(calc(52 * var(--unit)), calc(-20 * var(--unit))); }
+  30% { transform: translate(calc(70 * var(--unit)), calc(-34 * var(--unit))); opacity: 0; }
+  31% { transform: translate(calc(-340 * var(--unit)), calc(260 * var(--unit))); opacity: 0; }
+  39% { opacity: 0.8; }
+  55% { transform: translate(calc(-376 * var(--unit)), calc(228 * var(--unit))); }
+  64% { opacity: 0; }
+  65% { transform: translate(calc(220 * var(--unit)), calc(-340 * var(--unit))); opacity: 0; }
+  73% { opacity: 0.9; }
+  93% { transform: translate(calc(256 * var(--unit)), calc(-376 * var(--unit))); }
+  100% { transform: translate(0, 0); opacity: 0; }
+}
+
+@keyframes flowH {
+  0% { transform: translate(0, 0); opacity: 0; }
+  8% { opacity: 0.8; }
+  23% { transform: translate(calc(-32 * var(--unit)), calc(30 * var(--unit))); }
+  32% { transform: translate(calc(-50 * var(--unit)), calc(44 * var(--unit))); opacity: 0; }
+  33% { transform: translate(calc(360 * var(--unit)), calc(-200 * var(--unit))); opacity: 0; }
+  41% { opacity: 0.85; }
+  57% { transform: translate(calc(396 * var(--unit)), calc(-232 * var(--unit))); }
+  66% { opacity: 0; }
+  67% { transform: translate(calc(-240 * var(--unit)), calc(300 * var(--unit))); opacity: 0; }
+  75% { opacity: 0.7; }
+  95% { transform: translate(calc(-276 * var(--unit)), calc(336 * var(--unit))); }
+  100% { transform: translate(0, 0); opacity: 0; }
+}

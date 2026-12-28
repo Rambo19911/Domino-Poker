@@ -58,11 +58,12 @@ test("the bar draws nothing but that picture", async ({ page }) => {
   expect((await drawnFiles(page, ".lobbyTopBar *")).map((url) => new URL(url).pathname)).toEqual([SHEET]);
 });
 
-test("no picture in the lobby but the background moves inside its own file", async ({ page }) => {
+test("no picture in the lobby, the background too, moves inside its own file", async ({ page }) => {
   await visit(page);
   const files = await drawnFiles(page, "body *");
   expect(files.length).toBeGreaterThan(1);
-  expect(await movingOf(page, files.filter((url) => !url.includes("/assets/backgrounds/")))).toEqual([]);
+  expect(files.filter((url) => url.includes("/assets/backgrounds/"))).toHaveLength(1);
+  expect(await movingOf(page, files)).toEqual([]);
 });
 
 for (const lobby of ["main", "multiplayer"] as const)

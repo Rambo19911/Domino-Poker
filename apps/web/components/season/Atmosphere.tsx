@@ -16,7 +16,7 @@ const PIECES: Readonly<Record<Falling, number>> = { light: 12, full: 24 };
 
 /**
  * What falls on a screen in its season, if anything does (`atmosphereOf`). The first child of the
- * screen's shell, which has the background and `position: relative; isolation: isolate`: so it lies
+ * screen's shell (after `BackgroundMotion`, where there is one), which has the background and `position: relative; isolation: isolate`: so it lies
  * over the background and behind all the rest, and takes no part in the layout.
  */
 export const Atmosphere = memo(function Atmosphere({ place }: Pick<AtmosphereFacts, "place">) {
