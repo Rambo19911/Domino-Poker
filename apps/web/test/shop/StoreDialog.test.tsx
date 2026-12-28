@@ -715,26 +715,37 @@ describe("an item in the panel", () => {
 describe("a theme", () => {
   /** The pictures of its lobby and of its table. */
   const pictures = (shown: HTMLElement) => [...shown.querySelectorAll(".shopPreview img")].map((image) => image.getAttribute("src"));
-  const files = (folder: string, type: string): string[] => ["lobby", "mp-room"].map((name) => `/assets/backgrounds/${folder}${name}.${type}?v=1`);
+  const files = (folder: string): string[] => ["lobby", "mp-room"].map((name) => `/assets/backgrounds/${folder}${name}.jpg?v=1`);
 
   it("is shown as the lobby and the table it makes, without the player", async () => {
     const shown = await item("Table", "Themes", "Rain Drops");
-    expect(pictures(shown)).toEqual(files("themes/rain/poster/", "jpg"));
-    expect(card("Rain Drops").querySelector("img")?.getAttribute("src")).toBe(files("themes/rain/poster/", "jpg")[0]);
+    expect(pictures(shown)).toEqual(files("themes/rain/poster/"));
+    expect(card("Rain Drops").querySelector("img")?.getAttribute("src")).toBe(files("themes/rain/poster/")[0]);
     expect(shown.textContent).toContain("The background of the lobby and the table. Only you see it.");
     await click(card("Default"));
-    expect(pictures(panel())).toEqual(files("", "svg"));
+    expect(pictures(panel()).filter((src) => /\/(?:lobby|mp-room)\.svg/u.test(src!))).toEqual(["/assets/backgrounds/lobby.svg?v=2", "/assets/backgrounds/mp-room.svg?v=2"]);
+  });
+
+  it("moves in the preview of the standard look, whose pictures stand still, and not over a theme's own picture, which has it all", async () => {
+    const shown = await item("Table", "Themes", "Rain Drops");
+    const moving = (): number[] => [...panel().querySelectorAll(".shopPreviewScreen")].map((screen) => screen.querySelectorAll(".backgroundMotion .backgroundLight").length);
+    expect(shown.querySelectorAll(".shopPreviewScreen")).toHaveLength(2);
+    expect(moving()).toEqual([0, 0]);
+    await click(card("Default"));
+    expect(Math.min(...moving())).toBeGreaterThan(5);
   });
 
   it("has the pictures the page itself is drawn with, and is as dark", () => {
+    /** The page's own picture. A theme's is shown in the Store as it is with all its things on it, at one moment. */
+    const onPage = (src: string): string => src.replace(/\/poster\/([\w-]+)\.jpg.*$/u, "/$1.svg");
     const tokens = readFileSync(join(process.cwd(), "styles/tokens.css"), "utf8");
     /** The dark layer over a screen, in the rule with this selector. */
     const scrim = (selector: string): number => Number(tokens.split(`\n${selector} {`)[1]?.split("}")[0]?.match(/--scrim: ([\d.]+);/u)?.[1]);
     for (const id of [undefined, ...STORE_CATALOG.filter(({ kind }) => kind === "theme").map((theme) => theme.id)]) {
       const { lobby, table } = themeArt(id);
       const theme = `[data-theme="${id?.replace("theme.", "")}"]`;
-      expect(tokens, id).toContain(`url("${lobby.src}")`);
-      expect(tokens, id).toContain(`url("${table.src}")`);
+      expect(tokens, id).toContain(`url("${onPage(lobby.src)}`);
+      expect(tokens, id).toContain(`url("${onPage(table.src)}`);
       expect(lobby.scrim, `${id}, lobby`).toBe(scrim(id === undefined ? ":root" : `${theme} .lobbyShell`));
       expect(table.scrim, `${id}, table`).toBe(scrim(id === undefined ? ":root" : `${theme} .gameShell.mpRoomBg`));
     }

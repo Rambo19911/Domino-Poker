@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="435 -40 1205 920">
+  <defs>
+    <filter id="blur95" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="95"/></filter>
+    <radialGradient id="ember" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#ffb65f" stop-opacity=".28"/><stop offset="42%" stop-color="#4a2107" stop-opacity=".16"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient>
+  </defs>
+  <g filter="url(#blur95)"><ellipse cx="1335" cy="230" rx="610" ry="360" fill="url(#ember)"/></g>
+</svg>

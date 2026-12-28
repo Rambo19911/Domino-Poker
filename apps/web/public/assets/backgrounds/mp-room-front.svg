@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
+  <defs>
+    <filter id="blur24" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="24"/></filter>
+    <filter id="glow" x="-75%" y="-75%" width="250%" height="250%"><feGaussianBlur stdDeviation="4.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <!-- arena rings + mesh: STATIC structure (its bright mesh nodes no longer drift back-and-forth) -->
+  <g opacity=".58">
+    <ellipse cx="800" cy="480" rx="565" ry="280" fill="none" stroke="#ff5fd6" stroke-opacity=".12" stroke-width="2"/>
+    <ellipse cx="800" cy="480" rx="430" ry="205" fill="none" stroke="#ffb65f" stroke-opacity=".09" stroke-width="2"/>
+    <path d="M245 492 C500 350 1100 350 1360 492" fill="none" stroke="#ffc7f2" stroke-opacity=".10"/>
+    <path d="M300 690 C540 585 1050 585 1300 690" fill="none" stroke="#ffb65f" stroke-opacity=".08"/>
+  </g>
+  <path d="M-140 590 C210 380 460 650 780 462 C1060 298 1300 470 1730 250" fill="none" stroke="#ff5fd6" stroke-width="84" stroke-opacity=".12" stroke-linecap="round" filter="url(#blur24)"/>
+  <path d="M-120 252 C230 365 470 120 790 275 C1080 415 1330 180 1720 330" fill="none" stroke="#ffb65f" stroke-width="70" stroke-opacity=".11" stroke-linecap="round" filter="url(#blur24)"/>
+  <g opacity=".5"><circle cx="120" cy="98" r=".8" fill="#fff"/><circle cx="300" cy="148" r=".9" fill="#ffc7f2"/><circle cx="500" cy="82" r="1" fill="#fff"/><circle cx="735" cy="132" r=".8" fill="#fff"/><circle cx="980" cy="76" r="1" fill="#ffc7f2"/><circle cx="1220" cy="118" r=".7" fill="#fff"/><circle cx="1490" cy="205" r=".9" fill="#fff"/><circle cx="178" cy="780" r=".8" fill="#fff"/><circle cx="640" cy="790" r="1" fill="#ffb65f"/><circle cx="1360" cy="750" r="1" fill="#fff"/></g>
+  <g opacity=".68">
+    <path d="M210 640 L420 510 L610 602 L820 410 L1015 500 L1228 275 L1435 352" fill="none" stroke="#ff5fd6" stroke-opacity=".16"/>
+    <path d="M342 238 L555 320 L795 195 L1030 305 L1268 165 L1480 262" fill="none" stroke="#ffb65f" stroke-opacity=".13"/>
+    <g filter="url(#glow)"><circle cx="420" cy="510" r="3.8" fill="#ff5fd6"/><circle cx="610" cy="602" r="3.2" fill="#fff"/><circle cx="820" cy="410" r="4.8" fill="#ffc7f2"/><circle cx="1015" cy="500" r="3.4" fill="#ffb65f"/><circle cx="1228" cy="275" r="4.2" fill="#fff"/><circle cx="555" cy="320" r="3.4" fill="#ff5fd6"/><circle cx="1030" cy="305" r="3.8" fill="#fff"/></g>
+  </g>
+</svg>

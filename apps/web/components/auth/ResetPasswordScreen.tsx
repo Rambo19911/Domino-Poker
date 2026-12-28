@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { apiResetPassword } from "../../lib/auth/authApi";
 import type { AppStrings } from "../../lib/i18n";
+import { BackgroundMotion } from "../background/BackgroundMotion";
 import { NewPasswordField } from "./NewPasswordField";
 
 /**
@@ -30,6 +31,7 @@ export function ResetPasswordScreen({
 
   return (
     <main className="lobbyShell">
+      <BackgroundMotion screen="lobby" />
       <section className="authResetScreen glass" aria-labelledby="reset-title">
         <h1 id="reset-title" className="authResetTitle">{t.resetPasswordTitle}</h1>
 

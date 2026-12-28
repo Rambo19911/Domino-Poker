@@ -168,9 +168,9 @@ const THEME_SCRIMS: Readonly<Record<ThemeId, { readonly lobby: number; readonly 
 
 /** The two pictures a theme is shown by. Of a season they are views of the game in its look, the cup's window and a table (tests/e2e/season-shots.spec.ts takes them): its bare scenes are dark and empty. */
 function stillPictures(theme: ThemeId): { readonly lobby: string; readonly table: string } {
-  if (theme === DEFAULT_THEME) return { lobby: "/assets/backgrounds/lobby.svg", table: "/assets/backgrounds/mp-room.svg" };
-  if (isSoldTheme(theme)) return { lobby: `/assets/backgrounds/themes/${theme}/poster/lobby.jpg`, table: `/assets/backgrounds/themes/${theme}/poster/mp-room.jpg` };
-  return { lobby: `/assets/seasons/${theme}/look-cup.avif`, table: `/assets/seasons/${theme}/look-table.avif` };
+  if (theme === DEFAULT_THEME) return { lobby: "/assets/backgrounds/lobby.svg?v=2", table: "/assets/backgrounds/mp-room.svg?v=2" };
+  if (isSoldTheme(theme)) return { lobby: `/assets/backgrounds/themes/${theme}/poster/lobby.jpg?v=1`, table: `/assets/backgrounds/themes/${theme}/poster/mp-room.jpg?v=1` };
+  return { lobby: `/assets/seasons/${theme}/look-cup.avif?v=1`, table: `/assets/seasons/${theme}/look-table.avif?v=1` };
 }
 
 /** How a theme is shown. Of one that is sold, and of the standard look (without an item), the lobby and the table with other players: the same files, and as dark, as in its stylesheet. */
@@ -178,7 +178,7 @@ export function themeArt(id: string | undefined): { readonly lobby: Picture; rea
   const theme = themeOfItem(id);
   const { lobby, table } = stillPictures(theme);
   const scrims = THEME_SCRIMS[theme];
-  return { lobby: { src: `${lobby}?v=1`, scrim: scrims.lobby }, table: { src: `${table}?v=1`, scrim: scrims.table } };
+  return { lobby: { src: lobby, scrim: scrims.lobby }, table: { src: table, scrim: scrims.table } };
 }
 
 /** The picture on an item's card, or on the card of the standard look; `undefined` where there is none. */

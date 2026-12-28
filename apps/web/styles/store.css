@@ -574,6 +574,14 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   grid-area: 1 / 1;
 }
 
+/* What moves on the picture, in the same cell and over it. What is in it asks this element for its place. */
+.shopPreviewScreen > .backgroundMotion {
+  position: relative;
+  z-index: auto;
+  grid-area: 1 / 1;
+  border-radius: inherit;
+}
+
 .shopCard[data-kind="theme"] .shopCardArt::after,
 .shopPreviewScreen::after {
   grid-area: 1 / 1;

@@ -9,6 +9,7 @@ import type { MpHint } from "../../lib/mp/useMpHint";
 import type { MoveIntent } from "../../lib/mp/MultiplayerClient";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { useCountedGame } from "../../lib/visits/useCountedGame";
+import { BackgroundMotion } from "../background/BackgroundMotion";
 import { CoinGif } from "../CoinGif";
 import { Decor } from "../decor/Decor";
 import { ExitDialog } from "../GameDialogs";
@@ -87,6 +88,7 @@ export function MpGameTable({
   const clock = clockOf(table, t);
   return (
     <main className="gameShell mpRoomBg">
+      <BackgroundMotion screen="mp-room" />
       <Atmosphere place="table" />
       <Decor place="table" full={false} />
       <TableReactions labels={t} room={room} on={table.phase !== "gameEnd"} seats={reactionSeats(table, t)} line={reactions} clock={clock}>

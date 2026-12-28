@@ -146,12 +146,12 @@ describe("theme module", () => {
     expect(document.documentElement.dataset.themeMotion).toBeUndefined();
   });
 
-  it("startMotionFpsProbe leaves a season alone, whose backgrounds do not move", () => {
+  it("startMotionFpsProbe leaves every look alone whose pictures stand still: a season's, and those moved by the graphics card", () => {
     const counted = slowPictures();
-    for (const season of SEASONS) {
-      applyTheme(season);
+    for (const theme of [...SEASONS, "bubbles", "confetti", "luminous", "pop-out"] as const) {
+      applyTheme(theme);
       startMotionFpsProbe();
-      expect(document.documentElement.dataset.themeMotion, season).toBeUndefined();
+      expect(document.documentElement.dataset.themeMotion, theme).toBeUndefined();
     }
     expect(counted()).toBe(0);
   });
@@ -191,7 +191,6 @@ describe("theme module", () => {
   });
 
   // §5.1 konsekvence: katram pērkamajam slug ↔ 4 SVG faili ↔ 4 [data-theme] CSS bloki.
-  // (Katalogs/posteri nāk vēlākās fāzēs; šī daļa jau noķer typo/izlaistu asset/CSS bloku.)
   it("each paid theme has 4 screen SVGs and 4 [data-theme] CSS blocks", () => {
     const screens = ["lobby", "mp-lobby", "sp-room", "mp-room"] as const;
     const selectors = [".lobbyShell", ".mpLobby", ".gameShell.spRoomBg", ".gameShell.mpRoomBg"];
@@ -202,7 +201,9 @@ describe("theme module", () => {
       for (const screen of screens) {
         const svg = join(process.cwd(), `public/assets/backgrounds/themes/${slug}/${screen}.svg`);
         expect(existsSync(svg), `${slug}/${screen}.svg trūkst`).toBe(true);
-        // Fāze 5.5 — statiskais poster-kadrs katram (tēma × ekrāns).
+        // A picture with motion inside its file has a still one for a weak computer; the others are still themselves.
+        if (!/<animate|@keyframes/u.test(readFileSync(svg, "utf8"))) continue;
+        expect(tokensCss).toContain(`/themes/${slug}/poster/${screen}.jpg`);
         const poster = join(process.cwd(), `public/assets/backgrounds/themes/${slug}/poster/${screen}.jpg`);
         expect(existsSync(poster), `${slug}/poster/${screen}.jpg trūkst`).toBe(true);
       }
@@ -212,11 +213,6 @@ describe("theme module", () => {
           `tokens.css trūkst bloks [data-theme="${slug}"] ${selector}`
         ).toBe(true);
       }
-      // Fāze 5.5 — poster-override CSS bloks ir.
-      expect(
-        tokensCss.includes(`[data-theme="${slug}"][data-theme-motion="static"]`),
-        `tokens.css trūkst poster-override [data-theme="${slug}"][data-theme-motion="static"]`
-      ).toBe(true);
     }
   });
 
@@ -235,7 +231,7 @@ describe("theme module", () => {
     applyTheme("rain");
     showTheme("rain");
     expect(counted()).toBe(0);
-    showTheme("bubbles");
+    showTheme("twilight");
     expect(counted()).toBeGreaterThan(0);
   });
 

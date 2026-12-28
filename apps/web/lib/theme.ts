@@ -26,10 +26,17 @@ export function isThemeId(value: string | null | undefined): value is ThemeId {
   return THEME_IDS.some((id) => id === value);
 }
 
-/** A theme of the store, whose backgrounds move; those of a season and of the standard look are not sold. */
+/** A theme of the store; those of a season and the standard look are not sold. */
 export function isSoldTheme(id: string | undefined): id is ThemeSlug {
   return THEME_SLUGS.some((slug) => slug === id);
 }
+
+/**
+ * The themes whose pictures have their motion inside their files, so the whole screen is drawn again in every frame. The
+ * rings of the rain grow without their line growing thicker, and the stars of the twilight are eight hundred: neither can
+ * be done by moving small pictures, as the other looks do it (`components/background/BackgroundMotion.tsx`).
+ */
+export const MOVES_IN_ITS_FILE: readonly ThemeId[] = ["rain", "twilight"];
 
 /** The theme an item is; the standard look without one, or for one this page does not know. */
 export function themeOfItem(itemId: string | undefined): ThemeId {
@@ -125,14 +132,14 @@ export function getThemeBootstrapScript(): string {
  * krīt zem sliekšņa, pārslēdz fonu uz statisku posteri (`data-theme-motion="static"`).
  * Papildina bootstrap pre-paint heiristikas (reduced-motion / deviceMemory / hardwareConcurrency).
  * No-op, ja statisks jau uzlikts vai animēta tēma nav aktīva. Drošs SSR (sargs pret nav-DOM).
- * Only a theme of the store moves. For a season it must say nothing: `static` would also stop
- * slams, victories and the lens of the glass.
+ * For every other look it must say nothing: there is no poster to change to, and `static` would
+ * also stop slams, victories and the lens of the glass.
  */
 export function startMotionFpsProbe(): void {
   if (typeof document === "undefined" || typeof requestAnimationFrame === "undefined") return;
   const root = document.documentElement;
   if (root.dataset.themeMotion === "static") return; // jau statisks (heiristika)
-  const moves = (): boolean => isSoldTheme(root.dataset.theme);
+  const moves = (): boolean => MOVES_IN_ITS_FILE.includes(drawnTheme());
   if (!moves()) return; // animēta tēma nav aktīva → nav ko sargāt
 
   const DURATION_MS = 1500;

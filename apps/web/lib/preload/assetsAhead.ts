@@ -3,6 +3,7 @@ import { AVATAR_IDS, avatarFilePath, RANKED_BADGE_LIMIT, rankToBadge, SEASON_LOO
 import { SPINNING_COIN } from "../../components/CoinGif";
 import { WINNER_GIFS } from "../../components/WinnerGif";
 import { effectFiles, PLACE_SOUNDS, TABLE_SOUNDS, type EffectFiles } from "../audio/effectFiles";
+import { MOTION } from "../background/motion";
 import { bossFaceClip, bossFigureClip } from "../boss/bossArt";
 import { BOSS_MOODS } from "../boss/bossMoods";
 import { BOSS_FACES, BOSSES } from "../boss/bosses";
@@ -37,6 +38,10 @@ const BOSS_CLIPS: readonly string[] = [
   ...BOSSES.flatMap(({ id }) => (["idle", ...BOSS_MOODS] as const).map((mood) => bossFaceClip(id, mood)))
 ];
 
+/** What lies on the still picture of a table in the standard look, for who has that look on. */
+const piecesOf = (drawn: readonly string[]): readonly string[] =>
+  (["sp-room", "mp-room"] as const).flatMap((screen) => (drawn.some((path) => path.startsWith(`/assets/backgrounds/${screen}.svg`)) ? MOTION[screen].pieces.map(({ picture }) => picture) : []));
+
 /** What a season's look leaves on every window, for who has that look on: the scenes that are drawn are then the season's. */
 const capsOf = (drawn: readonly string[]): readonly string[] =>
   SEASON_LOOKS.map((season) => `/assets/seasons/${season}`).flatMap((folder) => (drawn.some((path) => path.startsWith(`${folder}/`)) ? `${folder}/cap.avif?v=1` : []));
@@ -60,6 +65,7 @@ export function assetsAhead({ hasAccount, worn, sound, season, drawn, moves, isP
   const paths = [
     // A table: its cloth, the player's own things, and what the others may wear.
     ...drawn,
+    ...piecesOf(drawn),
     ...capsOf(drawn),
     ...wornPictures,
     ...AVATAR_IDS.map(avatarFilePath),

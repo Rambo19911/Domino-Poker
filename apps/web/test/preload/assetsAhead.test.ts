@@ -6,7 +6,7 @@ import { PARCEL_PICTURES } from "../../lib/parcels/parcelFiles";
 import { cardPicture } from "../../lib/store/shopArt";
 import { SHOP_ITEMS } from "../../lib/store/shopTabs";
 
-const GUEST: Viewer = { hasAccount: false, moves: true, isPhone: false, worn: {}, sound: undefined, season: undefined, drawn: ["/assets/backgrounds/sp-room.svg?v=1"] };
+const GUEST: Viewer = { hasAccount: false, moves: true, isPhone: false, worn: {}, sound: undefined, season: undefined, drawn: ["/assets/backgrounds/themes/rain/sp-room.svg?v=1"] };
 const first = (paths: readonly string[], part: string): number => {
   const at = paths.findIndex((path) => path.includes(part));
   expect(at, part).toBeGreaterThanOrEqual(0);
@@ -23,9 +23,16 @@ describe("what is loaded ahead", () => {
 
   it("goes from the table and what the player wears to the store, the bosses, what players send, and the sounds", () => {
     const paths = assetsAhead({ ...GUEST, worn: { back: "back.royal-velvet", banner: "banner.aurora" }, sound: "sound.wood" });
-    expect(paths.slice(0, 3)).toEqual(["/assets/backgrounds/sp-room.svg?v=1", "/assets/shop/back/royal-velvet.svg", "/assets/shop/banner/aurora.webp"]);
+    expect(paths.slice(0, 3)).toEqual(["/assets/backgrounds/themes/rain/sp-room.svg?v=1", "/assets/shop/back/royal-velvet.svg", "/assets/shop/banner/aurora.webp"]);
     const order = ["/avatars/", "/trophy/", "/tab/", "/boss/", "/sticker/", "/gift/", "/sound/wood/"].map((part) => first(paths, part));
     expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it("has, after a table's picture in the standard look, the pictures that lie on it: the table is seen whole at once", () => {
+    const pieces = (...drawn: string[]) => assetsAhead({ ...GUEST, drawn }).slice(drawn.length, drawn.length + 9).filter((path) => path.startsWith("/assets/backgrounds/"));
+    expect(pieces("/assets/backgrounds/sp-room.svg?v=2")).toEqual(["glow", "front", "tile-1", "tile-2"].map((piece) => `/assets/backgrounds/sp-room-${piece}.svg?v=1`));
+    expect(pieces("/assets/backgrounds/sp-room.svg?v=2", "/assets/backgrounds/mp-room.svg?v=2")).toHaveLength(9);
+    expect(pieces("/assets/seasons/winter/sp-room.avif?v=1")).toEqual([]);
   });
 
   it("has, after the scenes of the season's look that is on, what lies on its windows: the first one opens with it", () => {

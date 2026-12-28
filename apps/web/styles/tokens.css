@@ -128,10 +128,10 @@
      Cache-busting (§5.2): visiem fona asset URL ir `?v=N`. Aizvietojot JEBKURU fona
      asset (default vai tēmas SVG/poster) tajā pašā ceļā, palielini N (find/replace
      `?v=1` → `?v=2`), citādi klienti tur veco failu no kešatmiņas pēc deploy. */
-  --bg-lobby: url("/assets/backgrounds/lobby.svg?v=1");
-  --bg-mp-lobby: url("/assets/backgrounds/mp-lobby.svg?v=1");
-  --bg-sp-room: url("/assets/backgrounds/sp-room.svg?v=1");
-  --bg-mp-room: url("/assets/backgrounds/mp-room.svg?v=1");
+  --bg-lobby: url("/assets/backgrounds/lobby.svg?v=2");
+  --bg-mp-lobby: url("/assets/backgrounds/mp-lobby.svg?v=2");
+  --bg-sp-room: url("/assets/backgrounds/sp-room.svg?v=2");
+  --bg-mp-room: url("/assets/backgrounds/mp-room.svg?v=2");
 
   /* Lasāmības scrim virs ekrāna fona (sk. lobby.css/mp-lobby.css). Default = 0 (bez
      izmaiņām); animētās tēmas to pārraksta per-ekrāns, lai teksts/kauliņi paliek lasāmi
@@ -340,7 +340,7 @@
 
 /* ---- bubbles ---------------------------------------------------------------- */
 [data-theme="bubbles"] .lobbyShell {
-  --bg-lobby: url("/assets/backgrounds/themes/bubbles/lobby.svg?v=1"); --scrim: 0.42;
+  --bg-lobby: url("/assets/backgrounds/themes/bubbles/lobby.svg?v=2"); --scrim: 0.42;
   --primary: #c98bd4; --primary-rgb: 201 139 212;
   --surface: #241726; --surface-rgb: 36 23 38;
   --surface-floating: #2e1d31; --surface-floating-rgb: 46 29 49;
@@ -356,7 +356,7 @@
   --cup-layer: #0f0a10; --cup-layer-rgb: 15 10 16;
 }
 [data-theme="bubbles"] .mpLobby {
-  --bg-mp-lobby: url("/assets/backgrounds/themes/bubbles/mp-lobby.svg?v=1"); --scrim: 0.45;
+  --bg-mp-lobby: url("/assets/backgrounds/themes/bubbles/mp-lobby.svg?v=2"); --scrim: 0.45;
   --primary: #ff5fb0; --primary-rgb: 255 95 176;
   --surface: #2e0f22; --surface-rgb: 46 15 34;
   --surface-floating: #3a1330; --surface-floating-rgb: 58 19 48;
@@ -364,7 +364,7 @@
   --coin: #d6ad47; --coin-rgb: 214 173 71;
 }
 [data-theme="bubbles"] .gameShell.spRoomBg {
-  --bg-sp-room: url("/assets/backgrounds/themes/bubbles/sp-room.svg?v=1"); --scrim: 0.42;
+  --bg-sp-room: url("/assets/backgrounds/themes/bubbles/sp-room.svg?v=2"); --scrim: 0.42;
   --primary: #6f8cff; --primary-rgb: 111 140 255;
   --surface: #0e1340; --surface-rgb: 14 19 64;
   --surface-floating: #161d55; --surface-floating-rgb: 22 29 85;
@@ -372,7 +372,7 @@
   --coin: #d6ad47; --coin-rgb: 214 173 71;
 }
 [data-theme="bubbles"] .gameShell.mpRoomBg {
-  --bg-mp-room: url("/assets/backgrounds/themes/bubbles/mp-room.svg?v=1"); --scrim: 0.42;
+  --bg-mp-room: url("/assets/backgrounds/themes/bubbles/mp-room.svg?v=2"); --scrim: 0.42;
   --primary: #5cd96a; --primary-rgb: 92 217 106;
   --surface: #0c2a10; --surface-rgb: 12 42 16;
   --surface-floating: #143a18; --surface-floating-rgb: 20 58 24;
@@ -466,7 +466,7 @@
 
 /* ---- pop-out (gaiši ekrāni → augstāks scrim) -------------------------------- */
 [data-theme="pop-out"] .lobbyShell {
-  --bg-lobby: url("/assets/backgrounds/themes/pop-out/lobby.svg?v=1"); --scrim: 0.55;
+  --bg-lobby: url("/assets/backgrounds/themes/pop-out/lobby.svg?v=2"); --scrim: 0.55;
   --primary: #fe7a00; --primary-rgb: 254 122 0;
   --surface: #241c10; --surface-rgb: 36 28 16;
   --surface-floating: #2e2415; --surface-floating-rgb: 46 36 21;
@@ -482,7 +482,7 @@
   --cup-layer: #0f0b06; --cup-layer-rgb: 15 11 6;
 }
 [data-theme="pop-out"] .mpLobby {
-  --bg-mp-lobby: url("/assets/backgrounds/themes/pop-out/mp-lobby.svg?v=1"); --scrim: 0.50;
+  --bg-mp-lobby: url("/assets/backgrounds/themes/pop-out/mp-lobby.svg?v=2"); --scrim: 0.50;
   --primary: #2c9f45; --primary-rgb: 44 159 69;
   --surface: #2a1717; --surface-rgb: 42 23 23;
   --surface-floating: #341d1d; --surface-floating-rgb: 52 29 29;
@@ -490,7 +490,7 @@
   --coin: #d6ad47; --coin-rgb: 214 173 71;
 }
 [data-theme="pop-out"] .gameShell.spRoomBg {
-  --bg-sp-room: url("/assets/backgrounds/themes/pop-out/sp-room.svg?v=1"); --scrim: 0.45;
+  --bg-sp-room: url("/assets/backgrounds/themes/pop-out/sp-room.svg?v=2"); --scrim: 0.45;
   --primary: #ffc845; --primary-rgb: 255 200 69;
   --surface: #0f2030; --surface-rgb: 15 32 48;
   --surface-floating: #15293c; --surface-floating-rgb: 21 41 60;
@@ -498,7 +498,7 @@
   --coin: #d6ad47; --coin-rgb: 214 173 71;
 }
 [data-theme="pop-out"] .gameShell.mpRoomBg {
-  --bg-mp-room: url("/assets/backgrounds/themes/pop-out/mp-room.svg?v=1"); --scrim: 0.48;
+  --bg-mp-room: url("/assets/backgrounds/themes/pop-out/mp-room.svg?v=2"); --scrim: 0.48;
   --primary: #fdb813; --primary-rgb: 253 184 19;
   --surface: #1c1238; --surface-rgb: 28 18 56;
   --surface-floating: #241846; --surface-floating-rgb: 36 24 70;
@@ -508,7 +508,7 @@
 
 /* ---- confetti --------------------------------------------------------------- */
 [data-theme="confetti"] .lobbyShell {
-  --bg-lobby: url("/assets/backgrounds/themes/confetti/lobby.svg?v=1"); --scrim: 0.48;
+  --bg-lobby: url("/assets/backgrounds/themes/confetti/lobby.svg?v=2"); --scrim: 0.48;
   --primary: #c0c4cc; --primary-rgb: 192 196 204;
   --surface: #262626; --surface-rgb: 38 38 38;
   --surface-floating: #303030; --surface-floating-rgb: 48 48 48;
@@ -524,7 +524,7 @@
   --cup-layer: #0c0c0c; --cup-layer-rgb: 12 12 12;
 }
 [data-theme="confetti"] .mpLobby {
-  --bg-mp-lobby: url("/assets/backgrounds/themes/confetti/mp-lobby.svg?v=1"); --scrim: 0.48;
+  --bg-mp-lobby: url("/assets/backgrounds/themes/confetti/mp-lobby.svg?v=2"); --scrim: 0.48;
   --primary: #00bce4; --primary-rgb: 0 188 228;
   --surface: #281a1a; --surface-rgb: 40 26 26;
   --surface-floating: #322121; --surface-floating-rgb: 50 33 33;
@@ -532,7 +532,7 @@
   --coin: #d6ad47; --coin-rgb: 214 173 71;
 }
 [data-theme="confetti"] .gameShell.spRoomBg {
-  --bg-sp-room: url("/assets/backgrounds/themes/confetti/sp-room.svg?v=1"); --scrim: 0.45;
+  --bg-sp-room: url("/assets/backgrounds/themes/confetti/sp-room.svg?v=2"); --scrim: 0.45;
   --primary: #ffc845; --primary-rgb: 255 200 69;
   --surface: #16241a; --surface-rgb: 22 36 26;
   --surface-floating: #1d2e22; --surface-floating-rgb: 29 46 34;
@@ -540,7 +540,7 @@
   --coin: #d6ad47; --coin-rgb: 214 173 71;
 }
 [data-theme="confetti"] .gameShell.mpRoomBg {
-  --bg-mp-room: url("/assets/backgrounds/themes/confetti/mp-room.svg?v=1"); --scrim: 0.45;
+  --bg-mp-room: url("/assets/backgrounds/themes/confetti/mp-room.svg?v=2"); --scrim: 0.45;
   --primary: #3be8b0; --primary-rgb: 59 232 176;
   --surface: #191d33; --surface-rgb: 25 29 51;
   --surface-floating: #20253f; --surface-floating-rgb: 32 37 63;
@@ -550,7 +550,7 @@
 
 /* ---- luminous (tumši ekrāni → zems scrim) ----------------------------------- */
 [data-theme="luminous"] .lobbyShell {
-  --bg-lobby: url("/assets/backgrounds/themes/luminous/lobby.svg?v=1"); --scrim: 0.25;
+  --bg-lobby: url("/assets/backgrounds/themes/luminous/lobby.svg?v=2"); --scrim: 0.25;
   --primary: #c0f6d2; --primary-rgb: 192 246 210;
   --surface: #1a1a1a; --surface-rgb: 26 26 26;
   --surface-floating: #242424; --surface-floating-rgb: 36 36 36;
@@ -566,7 +566,7 @@
   --cup-layer: #090909; --cup-layer-rgb: 9 9 9;
 }
 [data-theme="luminous"] .mpLobby {
-  --bg-mp-lobby: url("/assets/backgrounds/themes/luminous/mp-lobby.svg?v=1"); --scrim: 0.22;
+  --bg-mp-lobby: url("/assets/backgrounds/themes/luminous/mp-lobby.svg?v=2"); --scrim: 0.22;
   --primary: #ffc20e; --primary-rgb: 255 194 14;
   --surface: #161616; --surface-rgb: 22 22 22;
   --surface-floating: #202020; --surface-floating-rgb: 32 32 32;
@@ -574,7 +574,7 @@
   --coin: #d6ad47; --coin-rgb: 214 173 71;
 }
 [data-theme="luminous"] .gameShell.spRoomBg {
-  --bg-sp-room: url("/assets/backgrounds/themes/luminous/sp-room.svg?v=1"); --scrim: 0.26;
+  --bg-sp-room: url("/assets/backgrounds/themes/luminous/sp-room.svg?v=2"); --scrim: 0.26;
   --primary: #ffcc2f; --primary-rgb: 255 204 47;
   --surface: #1c1a0c; --surface-rgb: 28 26 12;
   --surface-floating: #262312; --surface-floating-rgb: 38 35 18;
@@ -582,7 +582,7 @@
   --coin: #d6ad47; --coin-rgb: 214 173 71;
 }
 [data-theme="luminous"] .gameShell.mpRoomBg {
-  --bg-mp-room: url("/assets/backgrounds/themes/luminous/mp-room.svg?v=1"); --scrim: 0.30;
+  --bg-mp-room: url("/assets/backgrounds/themes/luminous/mp-room.svg?v=2"); --scrim: 0.30;
   --primary: #00aeff; --primary-rgb: 0 174 255;
   --surface: #2a0e0e; --surface-rgb: 42 14 14;
   --surface-floating: #361414; --surface-floating-rgb: 54 20 20;
@@ -617,22 +617,6 @@
 [data-theme="rain"][data-theme-motion="static"] .mpLobby { --bg-mp-lobby: url("/assets/backgrounds/themes/rain/poster/mp-lobby.jpg?v=1"); }
 [data-theme="rain"][data-theme-motion="static"] .gameShell.spRoomBg { --bg-sp-room: url("/assets/backgrounds/themes/rain/poster/sp-room.jpg?v=1"); }
 [data-theme="rain"][data-theme-motion="static"] .gameShell.mpRoomBg { --bg-mp-room: url("/assets/backgrounds/themes/rain/poster/mp-room.jpg?v=1"); }
-[data-theme="pop-out"][data-theme-motion="static"] .lobbyShell { --bg-lobby: url("/assets/backgrounds/themes/pop-out/poster/lobby.jpg?v=1"); }
-[data-theme="pop-out"][data-theme-motion="static"] .mpLobby { --bg-mp-lobby: url("/assets/backgrounds/themes/pop-out/poster/mp-lobby.jpg?v=1"); }
-[data-theme="pop-out"][data-theme-motion="static"] .gameShell.spRoomBg { --bg-sp-room: url("/assets/backgrounds/themes/pop-out/poster/sp-room.jpg?v=1"); }
-[data-theme="pop-out"][data-theme-motion="static"] .gameShell.mpRoomBg { --bg-mp-room: url("/assets/backgrounds/themes/pop-out/poster/mp-room.jpg?v=1"); }
-[data-theme="confetti"][data-theme-motion="static"] .lobbyShell { --bg-lobby: url("/assets/backgrounds/themes/confetti/poster/lobby.jpg?v=1"); }
-[data-theme="confetti"][data-theme-motion="static"] .mpLobby { --bg-mp-lobby: url("/assets/backgrounds/themes/confetti/poster/mp-lobby.jpg?v=1"); }
-[data-theme="confetti"][data-theme-motion="static"] .gameShell.spRoomBg { --bg-sp-room: url("/assets/backgrounds/themes/confetti/poster/sp-room.jpg?v=1"); }
-[data-theme="confetti"][data-theme-motion="static"] .gameShell.mpRoomBg { --bg-mp-room: url("/assets/backgrounds/themes/confetti/poster/mp-room.jpg?v=1"); }
-[data-theme="bubbles"][data-theme-motion="static"] .lobbyShell { --bg-lobby: url("/assets/backgrounds/themes/bubbles/poster/lobby.jpg?v=1"); }
-[data-theme="bubbles"][data-theme-motion="static"] .mpLobby { --bg-mp-lobby: url("/assets/backgrounds/themes/bubbles/poster/mp-lobby.jpg?v=1"); }
-[data-theme="bubbles"][data-theme-motion="static"] .gameShell.spRoomBg { --bg-sp-room: url("/assets/backgrounds/themes/bubbles/poster/sp-room.jpg?v=1"); }
-[data-theme="bubbles"][data-theme-motion="static"] .gameShell.mpRoomBg { --bg-mp-room: url("/assets/backgrounds/themes/bubbles/poster/mp-room.jpg?v=1"); }
-[data-theme="luminous"][data-theme-motion="static"] .lobbyShell { --bg-lobby: url("/assets/backgrounds/themes/luminous/poster/lobby.jpg?v=1"); }
-[data-theme="luminous"][data-theme-motion="static"] .mpLobby { --bg-mp-lobby: url("/assets/backgrounds/themes/luminous/poster/mp-lobby.jpg?v=1"); }
-[data-theme="luminous"][data-theme-motion="static"] .gameShell.spRoomBg { --bg-sp-room: url("/assets/backgrounds/themes/luminous/poster/sp-room.jpg?v=1"); }
-[data-theme="luminous"][data-theme-motion="static"] .gameShell.mpRoomBg { --bg-mp-room: url("/assets/backgrounds/themes/luminous/poster/mp-room.jpg?v=1"); }
 
 /* ── What tiles are made of ───────────────────────────────────────────────────
    The store's materials (`mat.*`), the same in every theme. The picture is 190 px wide and

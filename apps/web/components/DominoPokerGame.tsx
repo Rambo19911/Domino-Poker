@@ -28,6 +28,7 @@ import { tableEmblem } from "../lib/store/tableEmblem";
 import { apiFetchOwned } from "../lib/store/storeApi";
 import { useSpReview } from "../lib/review/useSpReview";
 import type { SpGameResult } from "../lib/sp/spReward";
+import { BackgroundMotion } from "./background/BackgroundMotion";
 import { Decor } from "./decor/Decor";
 import { DominoTileView } from "./DominoTileView";
 import {
@@ -564,6 +565,7 @@ export function DominoPokerGame({
 
   const screen = (
     <main className="gameShell spRoomBg">
+      <BackgroundMotion screen="sp-room" />
       <Atmosphere place="table" />
       <Decor place="table" full={false} />
       {isPhonePortrait ? (

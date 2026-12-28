@@ -1,6 +1,7 @@
 import { getFullSet, isTrump, tileKey } from "@domino-poker/core";
 import { ownedWithRewards, publicLoadoutSchema, STORE_CATALOG, vaultString } from "@domino-poker/shared";
 import { expect, type Locator, type Page, type Request, type Route } from "@playwright/test";
+import { awayFromPlace, mixedLooks, watchLooks } from "./looks";
 import { serverPort } from "./ports";
 import { test } from "./strong-computer";
 
@@ -340,6 +341,40 @@ test.describe("a theme", () => {
     await openLobby(phone, PHONE, { account });
     await expect(theme(phone)).toHaveAttribute("data-theme", RAIN);
     await other.close();
+  });
+
+  test("brings what moves on its pictures at once, and takes it along: with every theme, back to the standard look, and as the account comes in", async ({ page }) => {
+    const themes = STORE_CATALOG.filter(({ kind }) => kind === "theme");
+    const account: Account = { ...newAccount(), owned: themes.map(({ id }) => id), saved: true };
+    await watchLooks(page);
+    const dialog = await openStore(page, SIZES[0], { account });
+    await pickTab(dialog, "Table");
+    const equip = panel(dialog).getByRole("button", { name: "Equip", exact: true });
+    for (const { id, name } of themes) {
+      await card(dialog, name).click();
+      await equip.click();
+      await expect(theme(page)).toHaveAttribute("data-theme", id.replace("theme.", ""));
+    }
+    await dialog.locator(".shopCard").first().click();
+    await equip.click();
+    await expect(theme(page)).not.toHaveAttribute("data-theme");
+    await expect(page.locator(".lobbyShell > .backgroundMotion")).toHaveAttribute("data-look", "default");
+    expect(await mixedLooks(page)).toEqual([]);
+
+    // Now the look is on the account only: the page begins with the standard one.
+    account.loadout = { theme: "theme.bubbles" };
+    await page.reload();
+    await expect(page.locator(".lobbyShell > .backgroundMotion")).toHaveAttribute("data-look", "bubbles");
+    expect(await mixedLooks(page)).toEqual([]);
+  });
+
+  test("moves in the preview of the standard look too, each thing on its own small screen", async ({ page }) => {
+    const dialog = await openStore(page, SIZES[0]);
+    await pickTab(dialog, "Table");
+    await dialog.locator(".shopCard").first().click();
+    const layers = dialog.locator(".shopPreviewScreen > .backgroundMotion");
+    await expect(layers).toHaveCount(2);
+    for (const layer of await layers.all()) expect(Math.max(...(await awayFromPlace(layer)))).toBeLessThan(0.5);
   });
 
   test("that the browser kept from before moves to the account", async ({ page }) => {

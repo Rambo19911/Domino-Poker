@@ -1,10 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
-import { seatFrame } from "../../apps/web/test/cup/table/messages";
-import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
-import { CUP_RUN, CUP_RUN_NOTE, mockCup, STATES } from "./cup-mocks";
+import { SCREENS, type Screen } from "./screens";
 import { test } from "./strong-computer";
-import { mockUpdate, openAt } from "./update-mocks";
 
 // What falls on a screen in its season falls over the screen's background and behind everything else there:
 // no button is moved, covered or robbed of its click. What falls when is tested by its component.
@@ -14,76 +11,14 @@ test.use({ contextOptions: { reducedMotion: "no-preference" } });
 const LAPTOP = { width: 1366, height: 768 };
 const PHONE = { width: 390, height: 844 };
 
-interface Screen {
-  readonly shell: string;
-  /** How many pieces fall on it with a season's look worn. On a phone nothing falls at a table. */
-  readonly computer: number;
-  readonly phone?: number;
-  readonly open: (page: Page) => Promise<unknown>;
-  /** Why this run does not have the screen. */
-  readonly missing?: string | false;
-}
-
-const SCREENS: Readonly<Record<string, Screen>> = {
-  "the lobby": {
-    shell: ".lobbyShell",
-    computer: 24,
-    phone: 12,
-    open: async (page) => {
-      await mockUpdate(page, { signedIn: true });
-      await openAt(page, "lobby");
-    }
-  },
-  "the multiplayer lobby": {
-    shell: ".mpLobby",
-    computer: 24,
-    phone: 12,
-    open: async (page) => {
-      await mockUpdate(page, { place: "mp-room", signedIn: true });
-      await openAt(page, "mp-room");
-    }
-  },
-  "the table against bots": {
-    shell: ".spRoomBg",
-    computer: 12,
-    open: async (page) => {
-      await mockUpdate(page, { signedIn: true });
-      await openAt(page, "lobby");
-      // A busy development server shows the page a while before its buttons work.
-      await expect(async () => {
-        if (!(await page.locator(".spRoomBg").isVisible())) await page.locator(".playButton:not(.multiplayerButton)").click({ timeout: 1_000 });
-        await expect(page.locator(".spRoomBg")).toBeVisible({ timeout: 2_000 });
-      }).toPass({ timeout: 60_000 });
-    }
-  },
-  "a multiplayer room's table": {
-    shell: ".mpRoomBg",
-    computer: 12,
-    open: async (page) => {
-      await mockUpdate(page, { place: "mp-table", signedIn: true });
-      await openAt(page, "mp-table");
-    }
-  },
-  "a table of Classic Domino": {
-    shell: ".classicScreen",
-    computer: 12,
-    missing: !CLASSIC_RUN && CLASSIC_RUN_NOTE,
-    open: async (page) => {
-      await mockUpdate(page, { place: "classic-table", signedIn: true });
-      await openAt(page, "classic-table");
-    }
-  },
-  "a table of the Weekly Challenge": {
-    shell: ".cupTableShell",
-    computer: 12,
-    missing: !CUP_RUN && CUP_RUN_NOTE,
-    open: async (page) => {
-      await mockCup(page, STATES.playing);
-      const world = await mockUpdate(page, { over: "cup" });
-      world.answers.set("CUP_SUBSCRIBE", [seatFrame({ serverNow: Date.now() })]);
-      await openAt(page, "lobby");
-    }
-  }
+/** How many pieces fall on a screen with a season's look worn. On a phone nothing falls at a table. */
+const PIECES: Readonly<Record<keyof typeof SCREENS, { readonly computer: number; readonly phone?: number }>> = {
+  "the lobby": { computer: 24, phone: 12 },
+  "the multiplayer lobby": { computer: 24, phone: 12 },
+  "the table against bots": { computer: 12 },
+  "a multiplayer room's table": { computer: 12 },
+  "a table of Classic Domino": { computer: 12 },
+  "a table of the Weekly Challenge": { computer: 12 }
 };
 
 /** Opens a screen in winter's look. The server of these tests does not say what the account wears, so the page keeps the look it began with. */
@@ -145,8 +80,9 @@ const faultsOf = (page: Page, shell: string): Promise<string[]> =>
     return faults;
   });
 
-for (const [name, screen] of Object.entries(SCREENS)) {
-  for (const [size, pieces] of [[LAPTOP, screen.computer], [PHONE, screen.phone]] as const) {
+for (const [name, { computer, phone }] of Object.entries(PIECES)) {
+  const screen: Screen = SCREENS[name as keyof typeof SCREENS];
+  for (const [size, pieces] of [[LAPTOP, computer], [PHONE, phone]] as const) {
     if (pieces === undefined) continue;
     test(`what falls in ${name} falls behind everything (${size.width}px)`, async ({ page }) => {
       test.skip(Boolean(screen.missing), screen.missing || undefined);
@@ -163,7 +99,7 @@ for (const [name, screen] of Object.entries(SCREENS)) {
 }
 
 test("while no season is ready nothing falls", async ({ page }) => {
-  await openInWinter(page, SCREENS["the lobby"]!, []);
+  await openInWinter(page, SCREENS["the lobby"], []);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "winter");
   await expect(page.locator(".atmosphere")).toHaveCount(0);
 });

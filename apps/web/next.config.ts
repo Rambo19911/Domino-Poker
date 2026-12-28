@@ -18,8 +18,8 @@ const appVersion = readFileSync(join(configDir, "../../VERSION"), "utf8").trim()
 // Repo-iekšēji un deterministiski — neatkarīgi no priekšā esošā Caddy.
 const noStoreHeaders = [{ key: "Cache-Control", value: "no-cache, max-age=0, must-revalidate" }];
 
-// Only for the browser tests (`playwright.config.ts` turns it on): the backgrounds stand still, and so
-// does what moves in front of them (`lib/still.ts`). A production build never does this, so there is
+// Only for the browser tests (`playwright.config.ts` turns it on): what moves on the backgrounds and in
+// front of them stands still (`lib/still.ts`). A production build never does this, so there is
 // nothing to turn off before a deploy.
 const still = process.env.NODE_ENV !== "production" && process.env.STILL_BACKGROUNDS === "on";
 
@@ -37,10 +37,6 @@ const nextConfig: NextConfig = {
   },
   turbopack: {
     root: join(configDir, "../..")
-  },
-  async rewrites() {
-    const source = "/assets/backgrounds/:screen(lobby|mp-lobby|sp-room|mp-room).svg";
-    return { beforeFiles: still ? [{ source, destination: "/dev/still-background/:screen" }] : [], afterFiles: [], fallback: [] };
   },
   async headers() {
     return [

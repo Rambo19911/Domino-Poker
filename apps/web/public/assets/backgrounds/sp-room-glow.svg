@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -32 1680 972">
+  <defs>
+    <filter id="blur95" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="95"/></filter>
+    <radialGradient id="tableGlow" cx="50%" cy="55%" r="50%"><stop offset="0%" stop-color="#2b1a06" stop-opacity=".42"/><stop offset="42%" stop-color="#0a0703" stop-opacity=".28"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient>
+    <radialGradient id="greenGlow" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#55ffd6" stop-opacity=".26"/><stop offset="45%" stop-color="#08392e" stop-opacity=".14"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient>
+  </defs>
+  <g filter="url(#blur95)"><ellipse cx="800" cy="520" rx="630" ry="345" fill="url(#tableGlow)"/><ellipse cx="800" cy="500" rx="430" ry="230" fill="url(#greenGlow)"/></g>
+</svg>
