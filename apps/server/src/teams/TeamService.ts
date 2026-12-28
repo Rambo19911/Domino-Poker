@@ -1,4 +1,8 @@
+import { TEAM_CONFIG } from "@domino-poker/shared";
+
 import type { ChatModerationService } from "../admin/ChatModerationService.js";
+import type { AuthStore } from "../auth/AuthStore.js";
+import type { FinishedGamesStore } from "../storage/finishedGames.js";
 import type { FriendPerson } from "../storage/FriendStore.js";
 import type { ScriptRunner } from "../storage/script.js";
 import {
@@ -6,6 +10,9 @@ import {
   TeamStore,
   type Answer,
   type Applications,
+  type Deposit,
+  type Deposited,
+  type DepositRefusal,
   type Done,
   type Founded,
   type FoundRefusal,
@@ -15,12 +22,14 @@ import {
   type Left,
   type LeaveRefusal,
   type ListedTeam,
+  type Movement,
   type NewTeam,
   type Presence,
   type Removal,
   type Removed,
   type RemoveRefusal
 } from "../storage/TeamStore.js";
+import { DAY_MS } from "../time/utcDay.js";
 import { absentSince, type ServerStart } from "./nextLeader.js";
 import { teamName, teamTag, type NameRefusal } from "./teamName.js";
 
@@ -30,8 +39,28 @@ export interface TeamWish extends Pick<NewTeam, "pressId" | "crest"> {
   readonly tag: string;
 }
 
+interface Progress {
+  /** Never more than `needed`. */
+  readonly done: number;
+  readonly needed: number;
+}
+
+/** How far an account is with what it needs before it can put coins into a bank or a crystal. What is done stays done. */
+export interface Trust {
+  /** Since it registered. */
+  readonly days: Progress;
+  /** Played to the end at the server's own tables: a script can report games against bots, but not sit there. */
+  readonly games: Progress;
+}
+
+/** Nothing was moved: at least one of the two is not done yet. */
+export interface NotReady {
+  readonly notReady: Trust;
+}
+
 export interface TeamServiceOptions {
   readonly db: ScriptRunner;
+  readonly accounts: Pick<AuthStore, "getUserById"> & Pick<FinishedGamesStore, "countServerGames">;
   /** The words the chat masks: no team is called by one, and nobody is told one as a reason. */
   readonly words: Pick<ChatModerationService, "list" | "filter">;
   /** An account has other coins than before: every page of it is told. */
@@ -94,9 +123,37 @@ export class TeamService {
   }
 
   /** `reason`: as the leader typed it, at most `reasonLength`; nothing but spaces is none. */
-  remove({ reason, ...removal }: Removal): Promise<Removed | RemoveRefusal> {
-    const { words, clock } = this.options;
-    return this.teams.remove({ ...removal, reason: words.filter(reason?.trim() ?? "") || null }, clock());
+  async remove({ reason, ...removal }: Removal): Promise<Pick<Removed, "share"> | RemoveRefusal> {
+    const { words, clock, onBalance } = this.options;
+    const answer = await this.teams.remove({ ...removal, reason: words.filter(reason?.trim() ?? "") || null }, clock());
+    if (typeof answer === "string") return answer;
+    if (answer.share > 0) onBalance(removal.memberId, answer.balance);
+    return { share: answer.share };
+  }
+
+  async trustOf(userId: string): Promise<Trust | "gone"> {
+    const { accounts, clock } = this.options;
+    const account = await accounts.getUserById(userId);
+    if (account === undefined) return "gone";
+    const { trustDays, trustGames } = TEAM_CONFIG;
+    return { days: progress(Math.floor((clock() - account.createdAt) / DAY_MS), trustDays), games: progress(await accounts.countServerGames(userId), trustGames) };
+  }
+
+  /** Puts coins of a member into the bank of their team, as many as they like, once the account is trusted. */
+  async deposit(deposit: Deposit): Promise<Deposited | DepositRefusal | NotReady> {
+    const { clock, onBalance } = this.options;
+    const trust = await this.trustOf(deposit.userId);
+    if (trust === "gone") return "gone";
+    if (!isDone(trust.days) || !isDone(trust.games)) return { notReady: trust };
+    const answer = await this.teams.deposit(deposit, clock());
+    // Also after a repeated press, as with `found`.
+    if (typeof answer !== "string") onBalance(deposit.userId, answer.balance);
+    return answer;
+  }
+
+  /** The books of the bank of the team the account is in, the newest row first. `before`: the `at` of the last row seen. */
+  history(userId: string, limit: number, before?: number): Promise<readonly Movement[]> {
+    return this.teams.history(userId, limit, before);
   }
 
   toJoin(limit: number): Promise<readonly ListedTeam[]> {
@@ -119,3 +176,6 @@ export class TeamService {
     return this.teams.applicants(teamId, this.options.clock());
   }
 }
+
+const progress = (done: number, needed: number): Progress => ({ done: Math.min(done, needed), needed });
+const isDone = ({ done, needed }: Progress): boolean => done >= needed;

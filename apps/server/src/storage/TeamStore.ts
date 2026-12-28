@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import { TEAM_CONFIG, TEAM_PRICE } from "@domino-poker/shared";
+import { TEAM_CONFIG, TEAM_PRICE, WALLET_LIMIT } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { integer } from "../cup/cupRows.js";
@@ -58,6 +58,23 @@ export interface Answer {
   readonly applicantId: string;
 }
 
+/** Coins of a member for the bank of their team. */
+export interface Deposit {
+  readonly userId: string;
+  readonly teamId: string;
+  /** Made by the page for one press of the button, and sent again with it: one press moves the coins once. */
+  readonly pressId: string;
+  /** Whole coins, at least one. */
+  readonly amount: number;
+}
+export interface Deposited {
+  /** What the member has now. */
+  readonly balance: number;
+  /** False: this press had put the coins in before, and nothing was taken now. */
+  readonly isNew: boolean;
+}
+export type DepositRefusal = "gone" | "not_member" | "insufficient_coins";
+
 export interface Removal {
   readonly leaderId: string;
   readonly teamId: string;
@@ -68,9 +85,26 @@ export interface Removal {
 export interface Removed {
   /** What the member was paid from the bank. */
   readonly share: number;
+  /** What the member has now. For their own pages: to the leader it is not told. */
+  readonly balance: number;
 }
 /** "yourself": a leader leaves, and waits like everybody who does. */
 export type RemoveRefusal = "not_leader" | "yourself" | "not_member";
+
+/** A row in the books of a bank. */
+export interface Movement {
+  /** No two rows of a bank have the same: the next page is asked for with that of the last row. */
+  readonly at: number;
+  /** Into the bank, or less than 0: out of it. */
+  readonly delta: number;
+  /** What was in the bank after it. */
+  readonly balance: number;
+  /** One of `BankReason`, or what a newer release has written. */
+  readonly reason: string;
+  /** Whose coins they were or are now, and who moved them. Null: nobody, or the account is gone. */
+  readonly member: FriendPerson | null;
+  readonly by: FriendPerson | null;
+}
 
 /** The leader makes a member the leader. */
 export interface HandOver {
@@ -180,9 +214,19 @@ export class TeamStore {
     return whoIsThere(this.db, () => refuse(answer, now));
   }
 
-  /** Puts a member out of the team. They may join any other at once. */
+  /** Puts a member out of the team, with their share of the bank (`shareOf`). They may join any other at once. */
   remove(removal: Removal, now: number): Promise<Removed | RemoveRefusal> {
     return whoIsThere(this.db, () => remove(removal, now));
+  }
+
+  /** Moves coins of a member into the bank. Whether the account may do that yet is asked before (`TeamService.deposit`). */
+  deposit(deposit: Deposit, now: number): Promise<Deposited | DepositRefusal> {
+    return whoIsThere(this.db, () => putIntoBank(deposit, now));
+  }
+
+  /** The books of the bank of the team the account is in, the newest row first. `before`: the `at` of the last row seen. */
+  history(userId: string, limit: number, before = Number.MAX_SAFE_INTEGER): Promise<readonly Movement[]> {
+    return this.db.runScript(history(userId, limit, before));
   }
 
   /** The teams one can join: with a free place, and somebody there. The highest level first, then the most members, then the oldest. */
@@ -332,7 +376,7 @@ const leaderAmong = (members: readonly Mate[], leaderId: string, { onlineSince, 
 function* makeLeader(teamId: string, before: string, leader: Member | undefined, now: number, by?: Member): Script<boolean> {
   if (leader === undefined || leader.userId === before) return false;
   yield { sql: `UPDATE teams SET leader_id = @2 WHERE id = @1`, values: [teamId, leader.userId] };
-  yield* writeLine(teamId, "leader", leader, now, by);
+  yield* writeLine(teamId, "leader", leader, now, { by });
   return true;
 }
 
@@ -436,15 +480,84 @@ function* remove({ leaderId, teamId, memberId, reason }: Removal, now: number): 
   const team = yield* holdTeam(teamId);
   if (team?.leader_id !== leaderId) return "not_leader";
   if (memberId === leaderId) return "yourself";
-  const member = (yield* holdMembers(teamId, now)).find(({ userId }) => userId === memberId);
+  // Before the wallet is held: an account that is not there has none.
+  if ((yield* standingTo(teamId, memberId, now)) !== "member") return "not_member";
+  const purse = (yield* holdWallets([memberId], now)).get(memberId)!;
+  const members = yield* holdMembers(teamId, now);
+  const [leader, member] = [leaderId, memberId].map((id) => members.find(({ userId }) => userId === id));
+  // Their account is being deleted.
+  if (leader === undefined) return "not_leader";
   if (member === undefined) return "not_member";
-  // Nobody can put coins into a bank yet, so there are none to share.
-  const share = 0;
+  // What the wallet has no room for stays in the bank: the team goes on.
+  const share = Math.min(shareOf(team.bank, members.length, yield* givenBy(teamId, member)), Math.max(0, WALLET_LIMIT - purse));
+  if (share > 0) {
+    const ref = `${teamId}:removed:${randomUUID()}`;
+    yield* moveBank({ teamId, delta: -share, reason: "share", ref, memberId, byId: leaderId }, now);
+    yield* moveCoins({ userId: memberId, delta: share, reason: "team_share", ref, now });
+  }
   yield* depart(teamId, member, { how: "removed", share, reason, closes: false }, now);
-  return { share };
+  return { share, balance: purse + share };
 }
 
-/** How an account that is held stands to a team that is held. Only who is "free" can become a member now. */
+/** As much as each would get if the team were disbanded now, and never more than was `given`: nobody is let in for a share. */
+const shareOf = (bank: number, members: number, given: number): number => Math.min(Math.floor(bank / members), given);
+
+/** What a member has put into the bank and the crystal since they joined. What they gave before they once left is the team's. */
+function* givenBy(teamId: string, { userId, joinedAt }: Mate): Script<number> {
+  const [row] = yield* rowsOf(z.object({ coins: integer }), {
+    sql: `SELECT COALESCE((SELECT SUM(delta) FROM team_ledger WHERE team_id = @1 AND member_id = @2 AND created_at >= @3 AND reason = 'deposit'), 0)
+               + COALESCE((SELECT SUM(amount) FROM crystal_investments WHERE team_id = @1 AND user_id = @2 AND created_at >= @3), 0) AS coins`,
+    values: [teamId, userId, joinedAt]
+  });
+  return row!.coins;
+}
+
+function* putIntoBank({ userId, teamId, pressId, amount }: Deposit, now: number): Script<Deposited | DepositRefusal> {
+  // Less than nothing would be a way for anybody to take coins out.
+  if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error(`${amount} is not the amount of a deposit.`);
+  yield* holdTeam(teamId);
+  // Before the wallet is held: an account that is not there has none.
+  if (!(yield* isThere(userId))) return "gone";
+  yield* holdWallets([userId], now);
+  const giver = yield* holdAccount(userId);
+  if (giver === undefined) return "gone";
+  const ref = `${teamId}:${pressId}`;
+  const paid = yield* moveCoins({ userId, delta: -amount, reason: "team_deposit", ref, minBalance: 0, now });
+  // The ledger knows the press again. It is answered so also when they have left since, or the team has closed.
+  if (paid.ok && !paid.applied) return { balance: paid.balance, isNew: false };
+  // Of a closed team nobody is a member.
+  if ((yield* standingTo(teamId, userId, now)) !== "member") return "not_member";
+  if (!paid.ok) return "insufficient_coins";
+  yield* moveBank({ teamId, delta: amount, reason: "deposit", ref, memberId: userId, byId: userId }, now);
+  yield* writeLine(teamId, "deposit", giver, now, { amount });
+  return { balance: paid.balance, isNew: true };
+}
+
+function* isThere(userId: string): Script<boolean> {
+  return (yield* rowsOf(userRow, { sql: `SELECT id AS user_id FROM users WHERE id = @1`, values: [userId] })).length > 0;
+}
+
+const movementRow = z.object({ created_at: integer, delta: integer, balance: integer, reason: z.string(), member_id: z.string().nullable(), by_id: z.string().nullable() });
+
+function* history(userId: string, limit: number, before: number): Script<readonly Movement[]> {
+  const rows = yield* rowsOf(movementRow, {
+    sql: `SELECT created_at, delta, balance, reason, member_id, by_id FROM team_ledger
+           WHERE team_id = (SELECT team_id FROM team_members WHERE user_id = @1) AND created_at < @2
+           ORDER BY created_at DESC LIMIT @3`,
+    values: [userId, before, limit]
+  });
+  const people = yield* peopleOf(rows.flatMap(({ member_id, by_id }) => [member_id, by_id]).filter((id) => id !== null));
+  const personOf = (id: string | null): FriendPerson | null => people.find((one) => one.userId === id) ?? null;
+  return rows.map(({ created_at, member_id, by_id, ...row }) => ({ at: created_at, ...row, member: personOf(member_id), by: personOf(by_id) }));
+}
+
+function* peopleOf(userIds: readonly string[]): Script<readonly FriendPerson[]> {
+  const ids = [...new Set(userIds)];
+  if (ids.length === 0) return [];
+  return yield* rowsOf(person, { sql: `SELECT ${PERSON_COLUMNS} FROM users u WHERE u.id IN (${ids.map((_, n) => `@${n + 1}`).join(", ")})`, values: ids });
+}
+
+/** How an account stands to a team that is held. Only who is "free" can become a member now, if the account is held too. */
 function* standingTo(teamId: string, userId: string, now: number): Script<"member" | "in_team" | "waits" | "full" | "free"> {
   const [row] = yield* rowsOf(z.object({ standing: z.enum(["member", "in_team", "waits", "full", "free"]) }), {
     sql: `SELECT CASE WHEN EXISTS (SELECT 1 FROM team_members WHERE user_id = @1 AND team_id = @2) THEN 'member'
@@ -570,10 +683,13 @@ function* holdAccount(userId: string): Script<Member | undefined> {
   return name === undefined ? undefined : { userId, name };
 }
 
+/** Why coins came into a bank or left it. */
+type BankReason = "deposit" | "share" | "burned";
+
 interface BankMovement {
   readonly teamId: string;
   readonly delta: number;
-  readonly reason: "burned";
+  readonly reason: BankReason;
   readonly ref: string;
   /** Whose coins they were or are now; null: nobody's. */
   readonly memberId: string | null;
@@ -581,20 +697,31 @@ interface BankMovement {
   readonly byId: string;
 }
 
-/** The one way coins come into the bank of a team that is held, or leave it: with their row in its books. */
+/**
+ * The one way coins come into the bank of a team that is held, or leave it: with their row in its books. A row is at least
+ * a millisecond younger than the last one of that bank: by their time alone they stand in the order in which the balance
+ * went from one to the next, also those of one moment and of two servers whose clocks differ.
+ */
 function* moveBank({ teamId, delta, reason, ref, memberId, byId }: BankMovement, now: number): Script<void> {
   const [team] = yield* rowsOf(z.object({ bank: integer }), { sql: `UPDATE teams SET bank = bank + @2 WHERE id = @1 RETURNING bank`, values: [teamId, delta] });
   yield {
-    sql: `INSERT INTO team_ledger (id, team_id, delta, balance, reason, ref, member_id, by_id, created_at) VALUES (@1, @2, @3, @4, @5, @6, @7, @8, @9)`,
+    sql: `INSERT INTO team_ledger (id, team_id, delta, balance, reason, ref, member_id, by_id, created_at)
+          VALUES (@1, @2, @3, @4, @5, @6, @7, @8, COALESCE((SELECT MAX(created_at) + 1 FROM team_ledger WHERE team_id = @2 AND created_at >= @9), @9))`,
     values: [randomUUID(), teamId, delta, team!.bank, reason, ref, memberId, byId, now]
   };
 }
 
-/** Says in the chat of a team that is held what has happened to a member, and `by` whom if that is told. The line keeps the names when the accounts are gone. */
-function* writeLine(teamId: string, kind: "created" | "joined" | "left" | "removed" | "leader", { userId, name }: Member, now: number, by?: Member): Script<void> {
+interface LineDetails {
+  readonly by?: Member | undefined;
+  /** Coins. */
+  readonly amount?: number;
+}
+
+/** Says in the chat of a team that is held what has happened to a member or what they did, and `by` whom if that is told. The line keeps the names when the accounts are gone. */
+function* writeLine(teamId: string, kind: "created" | "joined" | "left" | "removed" | "leader" | "deposit", { userId, name }: Member, now: number, { by, amount }: LineDetails = {}): Script<void> {
   const [team] = yield* rowsOf(z.object({ last_seq: integer }), { sql: `UPDATE teams SET last_seq = last_seq + 1 WHERE id = @1 RETURNING last_seq`, values: [teamId] });
   yield {
     sql: `INSERT INTO team_messages (team_id, seq, kind, author_id, data, created_at) VALUES (@1, @2, @3, @4, @5, @6)`,
-    values: [teamId, team!.last_seq, kind, userId, JSON.stringify({ name, by: by && { id: by.userId, name: by.name } }), now]
+    values: [teamId, team!.last_seq, kind, userId, JSON.stringify({ name, by: by && { id: by.userId, name: by.name }, amount }), now]
   };
 }

@@ -20,7 +20,7 @@ export type { AskAnswer, FriendDeed, FriendList, FriendNews, FriendPerson, Reply
 export { ReferralStore } from "./ReferralStore.js";
 export type { AccountReferrals, Claim, InviteBonus, Referral } from "./ReferralStore.js";
 export { lastSight, TeamStore } from "./TeamStore.js";
-export type { Answer, Applications, Done, Founded, FoundRefusal, HandOver, HandOverRefusal, JoinRefusal, Left, LeaveRefusal, ListedTeam, NewTeam, Presence, Removal, Removed, RemoveRefusal } from "./TeamStore.js";
+export type { Answer, Applications, Deposit, Deposited, DepositRefusal, Done, Founded, FoundRefusal, HandOver, HandOverRefusal, JoinRefusal, Left, LeaveRefusal, ListedTeam, Movement, NewTeam, Presence, Removal, Removed, RemoveRefusal } from "./TeamStore.js";
 export { SwitchStore } from "./SwitchStore.js";
 export type { SwitchChange } from "./SwitchStore.js";
 export { isFinishedGamesStore } from "./finishedGames.js";

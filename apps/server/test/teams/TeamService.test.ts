@@ -31,7 +31,7 @@ describe("TeamService", () => {
 
   const start = () =>
     TeamService.start({
-      db: storage, words: { list: () => ["bad"], filter: (text) => text.replaceAll("bad", "****") }, onBalance: (...news) => told.push(news),
+      db: storage, accounts: storage, words: { list: () => ["bad"], filter: (text) => text.replaceAll("bad", "****") }, onBalance: (...news) => told.push(news),
       onlineSince: (userId) => here.get(userId), clock: () => now
     });
 
@@ -170,5 +170,73 @@ describe("TeamService", () => {
     };
     expect(await removed(" You were bad ")).toEqual({ reason: "You were ****", left_at: MIDNIGHT });
     for (const nothing of ["  ", null]) expect((await removed(nothing))!.reason).toBeNull();
+  });
+
+  describe("coins for the bank", () => {
+    const DAY = 86_400_000;
+    const { trustDays, trustGames } = TEAM_CONFIG;
+    let teamId: string;
+    const play = async (who: string, games: number, mode: "mp" | "sp" = "mp") => {
+      const against = mode === "sp" ? { difficulty: "hard" as const, durationMs: 600_000 } : {};
+      for (let n = 0; n < games; n += 1) {
+        await storage.recordGameResult({ id: `${who} ${mode} ${n}`, userId: who, mode, placement: 4, roundCount: 7, bidMet: 7, bidExceeded: 0, bidMissed: 0, completedAt: MIDNIGHT, ...against });
+      }
+    };
+    const deposit = (userId: string, amount: number, pressId = "press") => teams.deposit({ userId, teamId, pressId, amount });
+
+    /** Bob is in Ann's team, on the first day of his account. */
+    beforeEach(async () => {
+      ({ teamId } = (await found("ann")) as Founded);
+      await teams.apply("bob", teamId);
+      await teams.letIn({ leaderId: "ann", teamId, applicantId: "bob" });
+      rows(`UPDATE users SET created_at = ${MIDNIGHT}`);
+      told = [];
+    });
+
+    it("wait until the account has its days and its games, and until then the answer says how far it is", async () => {
+      const notReady = (days: number, games: number) => ({ notReady: { days: { done: days, needed: trustDays }, games: { done: games, needed: trustGames } } });
+      await play("bob", 50, "sp");
+      expect(await deposit("bob", 5)).toEqual(notReady(0, 0));
+      await play("bob", trustGames - 1);
+      now += trustDays * DAY - 1;
+      expect(await deposit("bob", 5)).toEqual(notReady(trustDays - 1, trustGames - 1));
+      now += 1;
+      expect(await deposit("bob", 5)).toEqual(notReady(trustDays, trustGames - 1));
+      // Days alone are not enough, nor are games alone.
+      await play("ann", trustGames + 5);
+      now -= 1;
+      expect(await deposit("ann", 5)).toEqual(notReady(trustDays - 1, trustGames));
+      expect([told, await storage.getBalance("bob"), rows("SELECT bank FROM teams"), await teams.history("bob", 9)]).toEqual([[], TEAM_PRICE + 5, [{ bank: 0 }], []]);
+
+      now += 9 * DAY;
+      expect(await teams.trustOf("ann")).toEqual({ days: { done: trustDays, needed: trustDays }, games: { done: trustGames, needed: trustGames } });
+      expect(await deposit("ann", 5)).toEqual({ balance: 0, isNew: true });
+      expect([await deposit("nobody", 5), await teams.trustOf("nobody")]).toEqual(["gone", "gone"]);
+    });
+
+    it("are in the books at the time of the clock, and the pages of whoever has other coins than before are told, nobody else's", async () => {
+      now += trustDays * DAY;
+      for (const who of ["ann", "bob"]) await play(who, trustGames);
+      expect(await deposit("bob", 9)).toEqual({ balance: TEAM_PRICE - 4, isNew: true });
+      expect(await deposit("bob", 9)).toEqual({ balance: TEAM_PRICE - 4, isNew: false });
+      expect(await deposit("bob", TEAM_PRICE, "too much")).toBe("insufficient_coins");
+      // The answer to the first press may have been lost.
+      expect(told).toEqual([["bob", TEAM_PRICE - 4], ["bob", TEAM_PRICE - 4]]);
+      now += 1;
+      await deposit("ann", 1);
+      expect((await teams.history("ann", 9)).map(({ at, delta, balance }) => [at, delta, balance])).toEqual([[now, 1, 10], [now - 1, 9, 9]]);
+      expect((await teams.history("ann", 9, now)).map(({ delta }) => delta)).toEqual([9]);
+      expect(await teams.history("ann", 1)).toHaveLength(1);
+
+      told = [];
+      // Half of ten. The leader is not told what Bob has.
+      expect(await teams.remove({ leaderId: "ann", teamId, memberId: "bob", reason: null })).toEqual({ share: 5 });
+      expect([told, await storage.getBalance("bob")]).toEqual([[["bob", TEAM_PRICE + 1]], TEAM_PRICE + 1]);
+
+      await teams.apply("bob", teamId);
+      await teams.letIn({ leaderId: "ann", teamId, applicantId: "bob" });
+      expect(await teams.remove({ leaderId: "ann", teamId, memberId: "bob", reason: null })).toEqual({ share: 0 });
+      expect(told).toHaveLength(1);
+    });
   });
 });

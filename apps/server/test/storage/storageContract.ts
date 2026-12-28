@@ -3651,7 +3651,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         );
       /** The books of the bank, with every number read as one. */
       const books = async () =>
-        ((await query("SELECT team_id, delta, balance, reason, ref, member_id, by_id, created_at FROM team_ledger")) as readonly Record<string, unknown>[]).map((row) => ({
+        ((await query("SELECT team_id, delta, balance, reason, ref, member_id, by_id, created_at FROM team_ledger")) as readonly { readonly team_id: string; readonly reason: string; readonly ref: string; readonly [column: string]: unknown }[]).map((row) => ({
           ...row,
           delta: integer.parse(row.delta),
           balance: integer.parse(row.balance),
@@ -4266,7 +4266,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await joinBy(owls, "cat");
         await query(`INSERT INTO team_requests (id, team_id, user_id, amount, reason, state, created_at) VALUES ('open', '${owls}', 'cat', 5, 'x', 'open', 1)`);
 
-        expect(await remove(owls, "cat")).toEqual({ share: 0 });
+        expect(await remove(owls, "cat")).toEqual({ share: 0, balance: TEAM_PRICE });
 
         expect(await departureOf("cat")).toEqual({ team_id: owls, left_at: NOW + 5, how: "removed", share: 0, reason: "We never saw you", seen: 0 });
         expect([await members(), await leaderOf(owls), (await lines(owls)).at(-1)]).toEqual([["ann", "bob"], "ann", "3 removed, cat, CAT"]);
@@ -4322,7 +4322,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect([await departureOf("bob"), await apply("bob", owls, NOW + 6), await apply("bob", bobs, NOW + 6)]).toMatchObject([{ team_id: bobs, how: "left" }, "waits", { isNew: true }]);
 
         await query(`UPDATE teams SET leader_id = 'eve' WHERE id = '${cats}'`);
-        expect(await remove(cats, "cat", NOW + 5, "eve")).toEqual({ share: 0 });
+        expect(await remove(cats, "cat", NOW + 5, "eve")).toMatchObject({ share: 0 });
         expect([await departureOf("cat"), await apply("cat", owls, NOW + 6)]).toMatchObject([{ team_id: cats, how: "removed" }, { isNew: true }]);
       });
 
@@ -4417,6 +4417,278 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           const isLetIn = (await members()).includes(waits);
           expect(await isClosed(teamId)).toBe(!isLetIn);
           if (!isLetIn) expect(await query(`SELECT user_id FROM team_applications WHERE team_id = '${teamId}'`)).toEqual([]);
+        }
+      });
+
+      const deposit = (userId: string, teamId: string, amount: number, pressId = `${userId}+${amount}`, at = NOW + 3) => teams.deposit({ userId, teamId, pressId, amount }, at);
+      /** What the crystal will pay one day: coins of nobody. */
+      const income = async (teamId: string, coins: number) => {
+        await query(`UPDATE teams SET bank = bank + ${coins} WHERE id = '${teamId}'`);
+        await query(`INSERT INTO team_ledger (id, team_id, delta, balance, reason, ref, created_at) SELECT 'of ${teamId}', id, ${coins}, bank, 'income', 'day', ${NOW + 4} FROM teams WHERE id = '${teamId}'`);
+      };
+      const bankOf = async (teamId: string) => integer.parse(((await query(`SELECT bank FROM teams WHERE id = '${teamId}'`)) as readonly { bank: unknown }[])[0]!.bank);
+      /** Every coin there is, in purses and in banks. The books of each bank, row by row, have to lead to what is in it. */
+      const allCoins = async () => {
+        const rows = await books();
+        let coins = await storage.sumCoinBalances();
+        for (const { id } of (await query("SELECT id FROM teams")) as readonly { id: string }[]) {
+          let bank = 0;
+          for (const { delta, balance } of rows.filter(({ team_id }) => team_id === id).sort((one, other) => one.created_at - other.created_at)) {
+            bank += delta;
+            expect(balance, `the books of ${id}`).toBe(bank);
+          }
+          expect(await bankOf(id), `the bank of ${id}`).toBe(bank);
+          coins += bank;
+        }
+        return coins;
+      };
+      /** An account's own rows about banks, as "reason delta ref". */
+      const purseRows = async (userId: string) => (await storage.exportUserLedger(userId)).filter(({ reason }) => reason === "team_deposit" || reason === "team_share");
+
+      it("the same press puts coins into the bank once, sent again and sent many times at once, and the books have one row", async () => {
+        const teamId = await teamOf("ann");
+        await put(teamId, "bob");
+        const all = await allCoins();
+        await openLines();
+        const answers = await Promise.all([1, 2, 3, 4].map(() => deposit("bob", teamId, 400, "press")));
+
+        expect(answers.map((answer) => typeof answer === "object" && answer.isNew).sort()).toEqual([false, false, false, true]);
+        for (const answer of answers) expect(answer).toMatchObject({ balance: TEAM_PRICE - 400 });
+        const ref = `${teamId}:press`;
+        expect(await books()).toEqual([{ team_id: teamId, delta: 400, balance: 400, reason: "deposit", ref, member_id: "bob", by_id: "bob", created_at: NOW + 3 }]);
+        expect(await purseRows("bob")).toMatchObject([{ reason: "team_deposit", delta: -400, ref, createdAt: NOW + 3 }]);
+        expect([await bankOf(teamId), await lines(teamId)]).toEqual([400, ["1 created, ann, ANN", "2 deposit, bob, BOB"]]);
+        const [line] = (await query("SELECT data FROM team_messages WHERE kind = 'deposit'")) as readonly { data: unknown }[];
+        expect(typeof line!.data === "string" ? JSON.parse(line!.data) : line!.data).toEqual({ name: "BOB", amount: 400 });
+
+        // Another press is another deposit, and so is the same one of another account.
+        expect(await deposit("bob", teamId, 400, "next")).toEqual({ balance: TEAM_PRICE - 800, isNew: true });
+        await earn("ann", 5);
+        expect(await deposit("ann", teamId, 5, "press")).toEqual({ balance: 0, isNew: true });
+        expect([await bankOf(teamId), await allCoins()]).toEqual([805, all + 5]);
+      });
+
+      it.each([
+        [5_000_000, 2_000_000],
+        [300_000, 300_000],
+        [0, 0]
+      ])("nine members and 18,000,000 in the bank: who has put in %i gets %i when they are removed", async (putIn, share) => {
+        const teamId = await teamOf("ann");
+        await put(teamId, "bob");
+        await fill(teamId, 7);
+        if (putIn > 0) await deposit("bob", teamId, putIn);
+        await income(teamId, 18_000_000 - putIn);
+        const all = await allCoins();
+
+        expect(await remove(teamId, "bob")).toEqual({ share, balance: TEAM_PRICE - putIn + share });
+
+        expect([await storage.getBalance("bob"), await bankOf(teamId), await allCoins()]).toEqual([TEAM_PRICE - putIn + share, 18_000_000 - share, all]);
+        expect(await departureOf("bob")).toMatchObject({ how: "removed", share });
+        const paid = (await purseRows("bob")).filter(({ reason }) => reason === "team_share");
+        if (share === 0) expect([paid, (await books()).filter(({ reason }) => reason === "share")]).toEqual([[], []]);
+        else {
+          expect(paid).toMatchObject([{ delta: share, ref: expect.stringMatching(new RegExp(`^${teamId}:removed:.{36}$`)), createdAt: NOW + 5 }]);
+          expect((await books()).filter(({ reason }) => reason === "share")).toEqual([
+            { team_id: teamId, delta: -share, balance: 18_000_000 - share, reason: "share", ref: paid[0]!.ref, member_id: "bob", by_id: "ann", created_at: NOW + 5 }
+          ]);
+        }
+      });
+
+      it("a share counts what the member has put into this bank and its crystal since they joined, and nobody gets a part of a coin", async () => {
+        const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+        await joinBy(owls, "cat");
+        await deposit("cat", owls, 1_000);
+        const invest = (teamId: string, userId: string, amount: number, at: number) =>
+          query(`INSERT INTO crystal_investments (id, team_id, user_id, amount, created_at) VALUES ('${teamId} ${userId} ${amount}', '${teamId}', '${userId}', ${amount}, ${at})`);
+        await invest(owls, "cat", 2_000, NOW + 3);
+        // Cat leaves, and comes back later: what they gave before is the team's.
+        await leave("cat", owls);
+        await joinBy(owls, "cat", NOW + 10);
+        await deposit("cat", owls, 30, "again", NOW + 10);
+        await invest(owls, "cat", 7, NOW + 10);
+        await earn("ann", 100_000);
+        await deposit("ann", owls, 100_000, "of another", NOW + 11);
+        await invest(owls, "ann", 100_000, NOW + 11);
+        await invest(foxes, "cat", 100_000, NOW + 11);
+        // What they were given out of the bank is no part of it either.
+        await query(`UPDATE teams SET bank = bank - 9 WHERE id = '${owls}'`);
+        await query(`INSERT INTO team_ledger (id, team_id, delta, balance, reason, ref, member_id, created_at) SELECT 'given', id, -9, bank, 'grant', 'x', 'cat', ${NOW + 12} FROM teams WHERE id = '${owls}'`);
+        expect(await remove(owls, "cat", NOW + 12)).toMatchObject({ share: 37 });
+
+        await joinBy(owls, "cat", NOW + 13);
+        await join("dan", 1);
+        await put(owls, "dan");
+        await deposit("cat", owls, 7, "once more", NOW + 14);
+        await deposit("cat", owls, 100_001, "much", NOW + 14);
+        const all = await allCoins();
+        // Three members and 200,992 coins.
+        expect(await remove(owls, "cat", NOW + 15)).toMatchObject({ share: 66_997 });
+        expect([await bankOf(owls), await allCoins()]).toEqual([133_995, all]);
+      });
+
+      it("a share fills a purse no further than it may be filled: what does not fit stays in the bank", async () => {
+        const teamId = await teamOf("ann");
+        await fill(teamId, 7);
+        for (const [id, room, paid] of [["bob", 100, 100], ["cat", -5, 0]] as const) {
+          await put(teamId, id);
+          await deposit(id, teamId, 5_000_000);
+          await income(teamId, 18_000_000 - (await bankOf(teamId)));
+          await earn(id, WALLET_LIMIT - room - (await storage.getBalance(id)));
+          const all = await allCoins();
+
+          expect(await remove(teamId, id)).toEqual({ share: paid, balance: WALLET_LIMIT - room + paid });
+
+          expect([await storage.getBalance(id), await bankOf(teamId), await allCoins()]).toEqual([WALLET_LIMIT - room + paid, 18_000_000 - paid, all]);
+          // What the person reads is what they were paid.
+          expect(await departureOf(id)).toMatchObject({ share: paid });
+          await query(`DELETE FROM team_ledger WHERE id = 'of ${teamId}'`);
+          await query(`UPDATE teams SET bank = 0`);
+          await query(`DELETE FROM team_ledger`);
+        }
+      });
+
+      it("a deposit that is refused moves nothing: too few coins, another's team, a closed one, nobody's account", async () => {
+        const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+        await put(owls, "cat");
+        await deposit("cat", owls, 10, "done");
+        const before = [await books(), await lines(owls), await lines(foxes), await allCoins()];
+
+        expect(await deposit("cat", owls, TEAM_PRICE - 9)).toBe("insufficient_coins");
+        for (const team of [foxes, "no team"]) expect(await deposit("cat", team, 1), team).toBe("not_member");
+        // First what the player can do nothing about.
+        expect(await deposit("cat", foxes, TEAM_PRICE + 1)).toBe("not_member");
+        expect(await deposit("nobody", owls, 1)).toBe("gone");
+        for (const amount of [0, -5, 1.5, Number.NaN]) await expect(deposit("cat", owls, amount), `${amount}`).rejects.toThrow("not the amount of a deposit");
+        expect([await books(), await lines(owls), await lines(foxes), await allCoins()]).toEqual(before);
+
+        // All coins can go in, and a press refused before may be sent again.
+        expect(await deposit("cat", owls, TEAM_PRICE - 10, "all")).toEqual({ balance: 0, isNew: true });
+        // A press that was done says so for ever: with an empty purse, after leaving, and when the team has closed.
+        const done = { balance: 0, isNew: false };
+        expect(await deposit("cat", owls, 10, "done")).toEqual(done);
+        await leave("cat", owls);
+        expect(await deposit("cat", owls, 10, "done")).toEqual(done);
+        await leave("ann", owls);
+        expect(await isClosed(owls)).toBe(true);
+        expect(await deposit("cat", owls, 10, "done")).toEqual(done);
+        expect(await deposit("ann", owls, 1)).toBe("not_member");
+        expect(await bankOf(owls)).toBe(0);
+      });
+
+      it("a bank has room for more coins than a purse, and its books say so to the coin", async () => {
+        const teamId = await teamOf("ann");
+        await put(teamId, "bob");
+        await income(teamId, 30_000_000_000);
+        await deposit("bob", teamId, 3, "small", NOW + 5);
+        expect(await bankOf(teamId)).toBe(30_000_000_003);
+        expect((await teams.history("bob", 9)).map(({ delta, balance }) => [delta, balance])).toEqual([[3, 30_000_000_003], [30_000_000_000, 30_000_000_000]]);
+        await allCoins();
+        expect(await remove(teamId, "bob", NOW + 6)).toMatchObject({ share: 3 });
+
+        // More deposits than one purse ever held.
+        await put(teamId, "cat", NOW + 7);
+        await earn("cat", WALLET_LIMIT - TEAM_PRICE);
+        await deposit("cat", teamId, WALLET_LIMIT, "one", NOW + 8);
+        await earn("cat", WALLET_LIMIT - 1);
+        await deposit("cat", teamId, WALLET_LIMIT - 1, "two", NOW + 9);
+        const all = await allCoins();
+        expect(await remove(teamId, "cat", NOW + 10)).toEqual({ share: WALLET_LIMIT, balance: WALLET_LIMIT });
+        expect(await allCoins()).toBe(all);
+      });
+
+      it("a member reads the books of their own bank by pages, the newest first, with who moved the coins and what was in the bank then", async () => {
+        const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+        await put(owls, "cat");
+        await deposit("cat", owls, 500, "cat's", NOW + 3);
+        await income(owls, 40);
+        await join("dan", 100);
+        await put(owls, "dan");
+        await deposit("dan", owls, 100, "dan's", NOW + 5);
+        await remove(owls, "cat", NOW + 6);
+
+        const face = (id: string) => ({ userId: id, name: id.toUpperCase(), publicKey: expect.any(String), avatar: expect.any(String) });
+        const [removed, dans, paid, cats] = [
+          { at: NOW + 6, delta: -213, balance: 427, reason: "share", member: face("cat"), by: face("ann") },
+          { at: NOW + 5, delta: 100, balance: 640, reason: "deposit", member: face("dan"), by: face("dan") },
+          { at: NOW + 4, delta: 40, balance: 540, reason: "income", member: null, by: null },
+          { at: NOW + 3, delta: 500, balance: 500, reason: "deposit", member: face("cat"), by: face("cat") }
+        ];
+        expect(await teams.history("ann", 9)).toEqual([removed, dans, paid, cats]);
+        expect(await teams.history("dan", 2)).toEqual([removed, dans]);
+        expect(await teams.history("dan", 2, NOW + 5)).toEqual([paid, cats]);
+        expect(await teams.history("dan", 2, NOW + 4)).toEqual([cats]);
+        expect(await teams.history("dan", 2, NOW + 3)).toEqual([]);
+
+        // Nobody outside reads them, not even who was a member a moment ago; another team has books of its own.
+        for (const who of ["cat", "bob", "nobody"]) expect(await teams.history(who, 9), who).toEqual([]);
+        await earn("bob", 1);
+        await deposit("bob", foxes, 1);
+        expect(await teams.history("bob", 9)).toMatchObject([{ delta: 1, balance: 1 }]);
+        expect(await teams.history("ann", 9)).toHaveLength(4);
+
+        // Who has deleted their account is not named any more; what they gave stays written down.
+        await storage.hardDeleteUser("dan");
+        expect(await teams.history("ann", 9)).toEqual([removed, { ...dans, member: null, by: null }, paid, cats]);
+      });
+
+      it("the books stand in the order in which the coins came, also in one moment and when a clock goes back", async () => {
+        const teamId = await teamOf("ann");
+        await put(teamId, "bob");
+        // Another team's books have times of their own.
+        await earn("cat", 1);
+        await deposit("cat", await teamOf("cat"), 1, "other", NOW + 50);
+        await openLines();
+        await Promise.all([1, 2, 3, 4, 5, 6].map((n) => deposit("bob", teamId, n, `${n}`, NOW + 3)));
+        await deposit("bob", teamId, 7, "late", NOW + 2);
+        await deposit("bob", teamId, 8, "later", NOW + 100);
+
+        const all = await teams.history("bob", 99);
+        expect(all.map(({ at }) => at - NOW)).toEqual([100, 9, 8, 7, 6, 5, 4, 3]);
+        for (const [n, { delta, balance }] of all.entries()) expect(balance - delta).toBe(all[n + 1]?.balance ?? 0);
+        // Page by page nothing is missing and nothing comes twice.
+        const read = [];
+        for (let page = await teams.history("bob", 3); page.length > 0 && read.length < 99; page = await teams.history("bob", 3, page.at(-1)!.at)) read.push(...page);
+        expect(read).toEqual(all);
+      });
+
+      it("put in and removed at once with the deletion of either account: neither waits for the other in a circle, and no coin is lost or made", async () => {
+        for (let round = 0; round < 10; round += 1) {
+          const [lead, goes, stays] = [`lead-${round}`, `goes-${round}`, `stays-${round}`];
+          for (const id of [lead, goes, stays]) await join(id);
+          const teamId = await teamOf(lead);
+          for (const id of [goes, stays]) await put(teamId, id);
+          await deposit(goes, teamId, 700, "before");
+          const gone = round % 2 === 0 ? goes : lead;
+          const all = await allCoins();
+          await openLines();
+          const answers = await Promise.allSettled([
+            storage.hardDeleteUser(gone), deposit(goes, teamId, 300, "at once"), remove(teamId, goes, NOW + 5, lead), deposit(stays, teamId, 50), deposit(goes, teamId, 300, "at once")
+          ]);
+          expect(rejected(answers)).toEqual([]);
+
+          expect(await storage.getUserById(gone)).toBeUndefined();
+          expect(await storage.getBalance(stays)).toBe(TEAM_PRICE - 50);
+          // What the one who goes has moved, as the books tell it: the purse of a deleted account is gone, and nothing else.
+          const moved = (await books()).filter(({ team_id, ref, reason }) => team_id === teamId && (reason === "share" || ref !== `${teamId}:${stays}+50`)).reduce((sum, { delta }) => sum + delta, 0);
+          expect(all - (await allCoins())).toBe(gone === goes ? TEAM_PRICE - moved : 0);
+          if (gone !== goes) expect(await storage.getBalance(goes)).toBe(TEAM_PRICE - moved);
+        }
+      });
+
+      it("put in as the others leave: the coins are in the bank, or burned with it in the books, or were never taken", async () => {
+        for (let round = 0; round < 10; round += 1) {
+          const ids = [1, 2, 3].map((n) => `${round}-${n}`);
+          for (const id of ids) await join(id);
+          const teamId = await teamOf(ids[0]!);
+          for (const id of ids.slice(1)) await put(teamId, id);
+          await openLines();
+          const answers = await Promise.allSettled([...ids.map((id) => leave(id, teamId)), ...ids.slice(1).map((id) => deposit(id, teamId, 1_000))]);
+          expect(rejected(answers)).toEqual([]);
+          expect([await isClosed(teamId), await bankOf(teamId)]).toEqual([true, 0]);
+          await allCoins();
+          const taken = (await books()).filter(({ team_id, reason }) => team_id === teamId && reason === "deposit").length;
+          const purses = await Promise.all(ids.map((id) => storage.getBalance(id)));
+          expect(purses.reduce((sum, coins) => sum + coins, 0)).toBe(2 * TEAM_PRICE - taken * 1_000);
         }
       });
     });
