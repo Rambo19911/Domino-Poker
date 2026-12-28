@@ -29,6 +29,8 @@
 @import "../styles/mp-mobile-table.css";
 @import "../styles/mp-mobile-lobby.css";
 @import "../styles/lobby-profile.css";
+/* The way to one's team, on the rim of the profile's picture. */
+@import "../styles/lobby-club.css";
 @import "../styles/coin.css";
 @import "../styles/auth.css";
 @import "../styles/install-prompt.css";

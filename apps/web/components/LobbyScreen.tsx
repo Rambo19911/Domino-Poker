@@ -45,6 +45,7 @@ import { LobbyParcels } from "./parcels/LobbyParcels";
 import { PlayerWindows } from "./profile/PlayerWindows";
 import { Decor } from "./decor/Decor";
 import { Atmosphere } from "./season/Atmosphere";
+import { LobbyCrest } from "./teams/LobbyCrest";
 import { Presence } from "./usePresence";
 import { CloseIcon } from "./ui/CloseIcon";
 import { IconButton } from "./ui/IconButton";
@@ -264,6 +265,10 @@ export function LobbyScreen({
     audio.play("uiClick");
     showFriends();
   };
+  // The screen of Teams is still to come: an account goes nowhere yet, and a guest to no place after registering.
+  const openTeams = (reason: string | null): void => {
+    if (!isAuthed) signInFirst.ask(null, linkReason ?? reason);
+  };
   const guestAsks: GuestAsks | null = auth.status === "anonymous" ? { ask: (ask, reason) => signInFirst.ask({ to: "friends", ask }, linkReason ?? reason), isCardKept: false } : null;
   const openNews = () => openDialog("news");
 
@@ -314,6 +319,7 @@ export function LobbyScreen({
     const isCalm = dialog === null && setup === undefined;
     const noDialog = isCalm && friendLink.word === null;
     const friends = { labels: t, locale, isKnown: auth.status !== "loading", onOpen: openFriends };
+    const crest = { isKnown: auth.status !== "loading", locale, onOpen: openTeams };
     const parcels = { rewards: waiting, locale, localeCode: t.localeCode, covered: !noDialog || layerOpen };
     return (
       <main className="lobbyShell" data-cup-open={layerOpen ? "" : undefined}>
@@ -332,6 +338,7 @@ export function LobbyScreen({
             balance={waiting.purse}
             onOpen={openAuth}
           />
+          <LobbyCrest place="rim" {...crest} />
           <LobbyParcels place="purse" {...parcels} />
           <LobbyWheel
             disabled={false}
@@ -351,6 +358,7 @@ export function LobbyScreen({
             onStartMultiplayer={face.onStartMultiplayer}
             branches={branches}
             coin={coin}
+            firstPlate={<LobbyCrest place="plate" {...crest} />}
             lastPlate={<FriendsButton place="plate" {...friends} />}
           />
 

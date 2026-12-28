@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { DAILY_TASKS, SEASON_LOOKS, type SeasonId, type social } from "@domino-poker/shared";
+import { DAILY_TASKS, SEASON_LOOKS, TEAM_CONFIG, type SeasonId, type social } from "@domino-poker/shared";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { PUBLIC_PAGES } from "../../apps/web/lib/publicPages";
@@ -10,7 +10,7 @@ import { weeklyTasks, type TaskChanges } from "../../apps/web/test/boss/weeklyTa
 import { keyOf } from "../../apps/web/test/publicKey";
 import { CUP_RUN, mockCup, STATES } from "./cup-mocks";
 import { isOver, LAPTOP, linesIn, OWNERS, PHONE, playServer, SMALL, wear as putOn } from "./decor-parts";
-import { friendsOf, overlapsOf } from "./lobby-parts";
+import { crestOf, friendsOf, giveTeam, overlapsOf } from "./lobby-parts";
 import { pressUntil } from "./press-until";
 import { readings } from "./readable";
 import { mockSocial } from "./social-mocks";
@@ -321,6 +321,7 @@ test.describe("no part of the lobby lies over another", () => {
         await visiblePlayButton(page);
         if (CUP_RUN) await expect(page.locator("[data-cup-branch]:visible")).toHaveCount(1);
         await expect(friendsOf(page)).toHaveCount(1);
+        await expect(crestOf(page)).toHaveCount(1);
         const where = `${language} ${width}x${height}`;
 
         // Measured once the lobby has settled: beside a signed-in profile the other game's
@@ -360,14 +361,29 @@ for (const language of ["be", "en"] as const)
 test("the names under a phone's small plates are read in every look", async ({ page }) => {
   await playServer(page, { size: PHONE, language: "en" }, () => []);
   await page.goto("/");
-  await expect(page.locator(".lobbyPlate:enabled")).toHaveCount(3);
+  const plates = page.locator(".lobbyPlates > button");
+  await expect(plates.and(page.locator(":enabled"))).toHaveCount(4);
   for (const look of THEME_IDS) {
     await putOn(page, look);
-    const names = await readings(page, page.locator(".lobbyPlate > span:last-child"));
-    expect(names, look).toHaveLength(3);
+    const names = await readings(page, plates.locator("> span:last-child"));
+    expect(names, look).toHaveLength(4);
     expect.soft(names.filter(({ contrast }) => contrast < 3).map(({ words, contrast }) => `${words}: ${contrast.toFixed(2)}`), look).toEqual([]);
   }
 });
+
+/** Where everything in the lobby is but for `except`, and how large the page is. */
+const placesOf = (page: Page, except: string) =>
+  page.evaluate((except) => {
+    const { scrollWidth, scrollHeight } = document.documentElement;
+    const parts = [...document.querySelectorAll("main.lobbyShell *")].filter((part) => part.getClientRects().length > 0 && !part.matches(except));
+    return [
+      `the page ${scrollWidth}x${scrollHeight}`,
+      ...parts.map((part) => {
+        const { x, y, width, height } = part.getBoundingClientRect();
+        return `${part.tagName} ${part.getAttribute("class")} ${[x, y, width, height].map((px) => px.toFixed(1)).join()}`;
+      })
+    ];
+  }, except);
 
 // The way to one's friends stands first of the top row's buttons, and on a phone last of the small plates. What is said on
 // it comes from the server while the player looks: how many friends are online, and a dot when somebody asks.
@@ -376,19 +392,8 @@ test.describe("Friends in the lobby", () => {
     Array.from({ length: count }, (_, nth) => (isOnline ? { u: keyOf(`friend-${nth}`), friend: true, online: true, place: null } : { u: keyOf(`friend-${nth}`), friend: true, online: false, seenAt: null }));
   const unread = { letters: 0, requests: 0, team: 0, teamRequests: 0, friends: 1 };
   const ASKS = "Friends: somebody wants to be your friend";
-  /** Where everything in the lobby is, Friends and its sign too, but not the words on it; and how large the page is. */
-  const placesOf = (page: Page) =>
-    page.evaluate(() => {
-      const { scrollWidth, scrollHeight } = document.documentElement;
-      const parts = [...document.querySelectorAll("main.lobbyShell *")].filter((part) => part.getClientRects().length > 0 && !part.matches(".friendsOnline, .lobbyFriendsPlate > span:last-child"));
-      return [
-        `the page ${scrollWidth}x${scrollHeight}`,
-        ...parts.map((part) => {
-          const { x, y, width, height } = part.getBoundingClientRect();
-          return `${part.tagName} ${part.getAttribute("class")} ${[x, y, width, height].map((px) => px.toFixed(1)).join()}`;
-        })
-      ];
-    });
+  /** Friends and its sign are among the places, but not the words on it. */
+  const WORDS = ".friendsOnline, .lobbyFriendsPlate > span:last-child";
 
   for (const [width, height] of lobbySizes)
     test(`with a dot and a number of three digits it lies over nothing at ${width}x${height}, and the page is no higher for it`, async ({ page }) => {
@@ -443,18 +448,18 @@ test.describe("Friends in the lobby", () => {
       await expect(page.locator(".lobbyDailyButton")).toBeVisible();
       await page.locator(".lobbyProfileBalance").evaluate((purse) => Promise.all(purse.getAnimations().map(({ finished }) => finished)));
       await expect(page.locator(":is(.lobbyFriendsButton, .lobbyFriendsPlate):visible")).toHaveCount(0);
-      const before = await placesOf(page);
+      const before = await placesOf(page, WORDS);
 
       letIn();
       const friends = friendsOf(page);
       await expect(friends).toHaveAccessibleName("Friends");
       await expect(friends.locator(".friendsOnline")).toHaveCount(0);
-      expect(await placesOf(page), "once it is there").toEqual(before);
+      expect(await placesOf(page, WORDS), "once it is there").toEqual(before);
       for (const count of [1, 12, 128]) {
         social.tell({ type: "SOCIAL_PRESENCE", changes: people(count) });
         await expect(friends).toHaveAccessibleName(`Friends, ${count} online`);
         await expect(friends.locator(".friendsOnline")).toHaveText(String(count));
-        expect(await placesOf(page), `${count} online`).toEqual(before);
+        expect(await placesOf(page, WORDS), `${count} online`).toEqual(before);
       }
 
       // The dot grows once, and rests.
@@ -470,8 +475,105 @@ test.describe("Friends in the lobby", () => {
       await expect(friends).toHaveAccessibleName(ASKS);
       expect(await growing(), "a second one asks").toEqual([]);
       await expect(friends.locator(".friendsOnline")).toHaveCount(0);
-      expect(await placesOf(page), "with a dot, and nobody online").toEqual(before);
+      expect(await placesOf(page, WORDS), "with a dot, and nobody online").toEqual(before);
     });
+});
+
+// The way to one's team sits on the rim of the player's picture, and on a phone first among the small plates. A number and
+// a dot come and go while the player looks, and there may be no room for them but on the crest.
+test.describe("the crest of one's team in the lobby", () => {
+  /** As long as a name may be, in the widest letters: two words, either of them wider than a plate. */
+  const LONGEST = `${"W".repeat(TEAM_CONFIG.nameLength.max - 11)} ${"W".repeat(10)}`;
+  const waits = (team: number, teamRequests: number) => ({ letters: 0, requests: 0, friends: 0, team, teamRequests });
+
+  for (const [width, height] of lobbySizes)
+    test(`with the longest name and a number of three digits it lies over nothing at ${width}x${height}, and the page is no higher for it`, async ({ page }) => {
+      await mockSocial(page, { unread: waits(200, 128) });
+      await giveTeam(page, LONGEST);
+      for (const language of lobbyLanguages) {
+        await playServer(page, { size: { width, height }, language }, () => []);
+        await page.goto("/");
+        const where = `${language} ${width}x${height}`;
+        await expect(page.locator(".lobbyDailyButton"), where).toBeVisible();
+        await expect(crestOf(page).locator("img"), where).toHaveJSProperty("naturalWidth", 150);
+        await expect(crestOf(page).locator(".crestCount"), where).toHaveText("128");
+        await expect.poll(() => overlapsOf(page), { message: where }).toEqual([]);
+        const high = () => page.evaluate(() => document.documentElement.scrollHeight);
+        const withIt = await high();
+        await page.addStyleTag({ content: ".lobbyCrest { display: none !important }" });
+        expect(await high(), where).toBe(withIt);
+      }
+    });
+
+  for (const [width, height] of [[1366, 768], [1920, 1080], [1100, 768], [1280, 640]] as const)
+    test(`it has moved nothing on a computer at ${width}x${height}`, async ({ page }) => {
+      await playServer(page, { size: { width, height } }, () => []);
+      await page.goto("/");
+      await expect(crestOf(page)).toHaveCount(1);
+      await page.locator(".lobbyProfileBalance").evaluate((purse) => Promise.all(purse.getAnimations().map(({ finished }) => finished)));
+      // Without the wheel it is in a row, and the other two still stand in its middle: Friends, whose button is in the bar there, has an empty place at the other end.
+      const ends = ":is(.lobbyCrest, .lobbyFriendsPlate)";
+      const now = await placesOf(page, `${ends}, ${ends} *`);
+      await page.addStyleTag({ content: `${ends} { display: none !important }` });
+      const before = await placesOf(page, `${ends}, ${ends} *`);
+      expect(before.length).toBeGreaterThan(50);
+      expect(now).toEqual(before);
+    });
+
+  test("its place on a phone is there before it is known who looks, and nothing moves with what comes later", async ({ page }) => {
+    const social = await mockSocial(page);
+    await giveTeam(page, "Night Owls");
+    await playServer(page, { size: PHONE }, () => []);
+    let letIn = (): void => undefined;
+    const isLetIn = new Promise<void>((resolve) => (letIn = resolve));
+    await page.route("**/auth/me", async (route) => {
+      await isLetIn;
+      await route.fallback();
+    });
+    await page.goto("/");
+    const row = () => page.locator(".lobbyPlates > button, .lobbyPlates > button > span:first-child").evaluateAll((all) => all.map((part) => part.getBoundingClientRect().toJSON() as DOMRect).map(({ x, width, height }) => [x, width, height].map(Math.round)));
+    await expect(page.locator(".lobbyPlate:visible")).toHaveCount(2);
+    await expect(crestOf(page)).toHaveCount(0);
+    const before = await row();
+    expect(before).toHaveLength(8);
+    letIn();
+    const crest = crestOf(page);
+    await expect(crest).toHaveAccessibleName("Night Owls");
+    expect(await row()).toEqual(before);
+
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const growing = () => crest.evaluate((button) => button.getAnimations({ subtree: true }).map(({ effect }) => [(effect as KeyframeEffect).pseudoElement, effect!.getComputedTiming().endTime]));
+    // It lasts 200 ms, and a look at the name may take longer: the page itself writes down what has begun.
+    const begun = await crest.evaluateHandle((button) => {
+      const all: unknown[] = [];
+      button.addEventListener("animationstart", () => all.push(...button.getAnimations({ subtree: true }).map(({ effect }) => [(effect as KeyframeEffect).pseudoElement, effect!.getComputedTiming().endTime])));
+      return all;
+    });
+    for (const [said, unread, growsIn] of [
+      ["Night Owls: something new", waits(2, 0), "::after"],
+      ["Night Owls: 128 requests", waits(2, 128), null],
+      ["Night Owls: 127 requests", waits(2, 127), undefined]
+    ] as const) {
+      social.tell({ type: "SOCIAL_STATE", now: Date.now(), online: [], unread });
+      await expect(crest).toHaveAccessibleName(said);
+      await expect.poll(growing).toEqual([]);
+      expect(await begun.evaluate((all) => all.splice(0)), said).toEqual(growsIn === undefined ? [] : [[growsIn, 200]]);
+      expect(await row(), said).toEqual(before);
+    }
+  });
+
+  test("its word and its number are read in every look beside the wheel", async ({ page }) => {
+    await mockSocial(page, { unread: waits(0, 128) });
+    await playServer(page, { size: LAPTOP }, () => []);
+    await page.goto("/");
+    await expect(crestOf(page).locator(".crestCount")).toHaveText("128");
+    for (const look of THEME_IDS) {
+      await putOn(page, look);
+      const read = await readings(page, crestOf(page).locator(".crestName, .crestCount"));
+      expect(read, look).toHaveLength(2);
+      expect.soft(read.filter(({ contrast }) => contrast < 3).map(({ words, contrast }) => `${words}: ${contrast.toFixed(2)}`), look).toEqual([]);
+    }
+  });
 });
 
 // The rewards that wait stand first in the top row, and on a phone beside the purse, each in a box of its own. They come

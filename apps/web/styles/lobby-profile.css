@@ -3,13 +3,17 @@
    atsevišķs stats taisnstūris zem. Mobilā (media query): centrēts virs Domino logo
    ar simetriskiem sānu paneļiem (caurspīdīgiem). Konteiners ir caurspīdīgs — redzami
    ir tikai aplis un taisnstūris. */
-.lobbyProfile {
+.lobbyContent {
   /* Avatars = centrālā logo izmērs (42% no wheel platuma), lai sakristu līmenī un izmērā. */
   --lobby-avatar: calc(min(560px, 100vw - 48px) * 0.42);
+  /* How far from the window's edge it stands. The crest on its rim (lobby-club.css) goes by both. */
+  --profile-edge: clamp(20px, 4vw, 64px);
+}
+.lobbyProfile {
   position: fixed;
   /* Level with the coin of the wheel (`--coin-below-middle`, lobby.css). */
   top: calc(50% + var(--app-top) / 2);
-  right: clamp(20px, 4vw, 64px);
+  right: var(--profile-edge);
   transform: translateY(calc(var(--lobby-avatar) / -2 + var(--coin-below-middle)));
   z-index: 2;
   display: grid;

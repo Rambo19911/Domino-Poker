@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { crestOf, giveTeam, overlapsOf } from "./lobby-parts";
 import { serverPort } from "./ports";
 
 // The lobby's profile on a phone: the account's numbers to the left and the right
@@ -17,12 +18,17 @@ const CORS = {
   "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS"
 };
 
+interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+
 interface Stats {
   readonly wins: number;
   readonly losses: number;
 }
 
-async function openLobby(page: Page, size: (typeof SIZES)[number], theme: string, stats: Stats, language = "en"): Promise<void> {
+async function openLobby(page: Page, size: Size, theme: string, stats: Stats, language = "en"): Promise<void> {
   await page.setViewportSize(size);
   await page.addInitScript(
     ([name]) => {
@@ -139,4 +145,39 @@ test.describe("the lobby profile's numbers on a phone", () => {
       await expectAligned(page, size.width);
     });
   }
+});
+
+// Beside the wheel the way to one's team sits on the rim of the picture: at its lower left, and where the wheel comes up
+// to the picture, at its lower right.
+test.describe("the crest on the rim of the picture", () => {
+  const middleOf = ({ x, y, width, height }: Size & { readonly x: number; readonly y: number }) => ({ x: x + width / 2, y: y + height / 2 });
+  /** What the crest lies on that it may not. */
+  const under = async (page: Page): Promise<readonly string[]> => (await overlapsOf(page)).filter((pair) => pair.includes("Teams"));
+
+  for (const width of [821, 900, 1100, 1180, 1181, 1280, 1366, 1920])
+    test(`stands on it at ${width}x768, clear of the wheel and of every word, and a guest's in the same place`, async ({ page }) => {
+      const size = { width, height: 768 };
+      const picture = page.locator(".lobbyCrestRim > .crestPicture");
+      await page.setViewportSize(size);
+      await page.goto("/");
+      await expect(crestOf(page)).toHaveAccessibleName("Teams");
+      const guests = (await picture.boundingBox())!;
+      expect(await under(page), "a guest's").toEqual([]);
+
+      for (const team of [null, "Night Owls"]) {
+        if (team !== null) await giveTeam(page, team);
+        await openLobby(page, size, "default", { wins: 12_345, losses: 4_321 });
+        await expect(crestOf(page)).toHaveAccessibleName(team ?? "Teams");
+        const box = (await picture.boundingBox())!;
+        const [crest, avatar] = [middleOf(box), (await page.locator(".lobbyProfileAvatar").boundingBox())!];
+        const centre = middleOf(avatar);
+        expect(Math.abs(Math.hypot(crest.x - centre.x, crest.y - centre.y) - avatar.width / 2), "its middle is on the rim").toBeLessThan(8);
+        expect(crest.y, "in the lower half").toBeGreaterThan(centre.y + 30);
+        expect(crest.x < centre.x ? "left" : "right").toBe(width > 1180 ? "left" : "right");
+        expect(box.x + box.width, "in the window").toBeLessThanOrEqual(width);
+        await expect.poll(() => under(page), { message: team ?? "no team" }).toEqual([]);
+        // Classic Domino alone has its plate where a guest's crest would be: only there it stands lower.
+        if ((await page.locator(".gameBranchWheel").count()) !== 1) expect(box).toEqual(guests);
+      }
+    });
 });

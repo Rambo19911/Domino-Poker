@@ -154,17 +154,18 @@
   content: "";
 }
 
-/* It grows once as it comes, and rests. */
-:is(.lobbyFriendsButton, .lobbyFriendsPlate)[data-dot]::after {
-  animation: friendsDot 200ms var(--ease-standard);
+/* It grows once as it comes, and rests; so do the crest's, and the number in its place. */
+:is(.lobbyFriendsButton, .lobbyFriendsPlate, .lobbyCrest)[data-dot]::after,
+.crestCount {
+  animation: lobbyDot 200ms var(--ease-standard);
 }
 
 /* A plate's dot is moved up to its middle: from there it grows, and not towards it. */
-.lobbyFriendsPlate[data-dot]::after {
+:is(.lobbyFriendsPlate, .lobbyCrest)[data-dot]::after {
   transform-origin: 0 0;
 }
 
-@keyframes friendsDot {
+@keyframes lobbyDot {
   from {
     scale: 0.6;
   }
@@ -198,14 +199,17 @@
   display: none;
 }
 
-/* The compact lobby's row of small round plates under its buttons: a picture in a circle, its name under it. */
+/* The compact lobby's row of small round plates under its buttons: a picture in a circle, its name under it. The first
+   is the way to one's team (lobby-club.css). Four fill a phone's column: they stand closer there, and their circles stay
+   as large. */
 .lobbyPlates {
   display: flex;
   justify-content: center;
-  gap: 20px;
+  gap: clamp(0px, calc((100% - 4 * 84px) / 3), 20px);
 }
 
-.lobbyPlate {
+.lobbyPlate,
+.lobbyCrestPlate {
   position: relative;
   display: grid;
   justify-items: center;
@@ -221,7 +225,7 @@
 }
 
 /* The name under it lies on the scene, which is light in the look Pop Out: its orange would be lost there. */
-[data-theme="pop-out"] .lobbyPlate > span:last-child {
+[data-theme="pop-out"] :is(.lobbyPlate > span:last-child, .crestName) {
   color: var(--text-primary);
   text-shadow:
     0 0 2px rgb(var(--shadow-rgb) / 0.9),
@@ -229,7 +233,8 @@
     0 0 6px rgb(var(--shadow-rgb) / 0.9);
 }
 
-.lobbyPlate > span:first-child {
+.lobbyPlate > span:first-child,
+.lobbyCrestPlate > .crestPicture:has(> .reliefIcon) {
   width: 64px;
   height: 64px;
   padding: 3px;
@@ -250,7 +255,7 @@
 }
 
 /* Something waits behind the plate: a gold dot on the circle's upper right edge. */
-.lobbyPlate[data-dot]::after {
+:is(.lobbyPlate, .lobbyCrest)[data-dot]::after {
   position: absolute;
   top: 9px;
   left: calc(50% + 23px);
@@ -270,22 +275,21 @@
   place-items: center;
 }
 
-.lobbyFriendsPlate .reliefIcon {
+:is(.lobbyFriendsPlate, .lobbyCrestPlate) .reliefIcon {
   --size: 42px;
 }
 
-/* A phone's bar is full without it. A low window of a computer has the plates too, and room in the bar. */
-.lobbyPlates > .lobbyFriendsPlate {
-  display: none;
-}
-
+/* A phone's bar is full without it. A low window of a computer has the plates too, and room in the bar: there its plate
+   is a place alone, which keeps the others in the middle. */
 @media (max-width: 820px) {
   .lobbyTopBar > .lobbyFriendsButton {
     display: none;
   }
+}
 
+@media (min-width: 821px) {
   .lobbyPlates > .lobbyFriendsPlate {
-    display: grid;
+    visibility: hidden;
   }
 }
 

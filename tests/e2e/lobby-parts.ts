@@ -18,18 +18,26 @@ const LOBBY_PARTS: Readonly<Record<string, string>> = {
   "Friends name": ".lobbyFriendsPlate > span:last-child",
   "friends online on the plate": ".lobbyFriendsPlate .friendsOnline",
   "friends online on the button": ".lobbyFriendsButton .friendsOnline",
+  "Teams crest": ".lobbyCrestRim > .crestPicture, .lobbyCrestRim .crestCount",
+  "Teams word": ".lobbyCrestRim > .crestName",
+  "Teams plate": ".lobbyCrestPlate > .crestPicture, .lobbyCrestPlate .crestCount",
+  "Teams name": ".lobbyCrestPlate > .crestName",
   "game plate": ".gameBranch:not([data-second]) .gameBranchBg",
   "game plate words": ".gameBranch:not([data-second]) .gameBranchText",
   "second game plate": ".gameBranch[data-second] .gameBranchBg",
   "second game plate words": ".gameBranch[data-second] .gameBranchText",
   coin: ".compactLobbyLogo, .modeWheelLogo",
   profile: ".lobbyProfile",
+  "words of the profile": ".lobbyProfileName, .lobbyProfileTitle, .lobbyProfileBalance, .lobbyProfileLoser, .lobbyProfileStats",
   "rounds selector": ".compactRoundSelector",
   "play button": ".compactPlayButton, .compactMultiplayerButton, .playButton",
   "round step": ".roundArcStep"
 };
-/** On the wheel a plate's words are written on the plate itself, and how many friends are online on their button: those two are one part. */
+/** On the wheel a plate's words are written on the plate itself, and how many friends are online on their button: those two are one part. The crest sits on the profile's picture, and may lie on no word of it. */
 const WRITTEN_ON: Readonly<Record<string, string>> = {
+  "Teams crest": "profile",
+  "Teams word": "profile",
+  "words of the profile": "profile",
   "friends online on the plate": "Friends plate",
   "friends online on the button": "top bar button",
   "Weekly Cup timer": "Weekly Cup plate",
@@ -40,8 +48,35 @@ const WRITTEN_ON: Readonly<Record<string, string>> = {
 /** The way to one's friends, once it is there: a button of the top bar, or on a phone a plate. */
 export const friendsOf = (page: Page): Locator => page.locator(":is(.lobbyFriendsButton, .lobbyFriendsPlate):enabled:visible");
 
+/** The way to one's team, once it is there: on the rim of the player's picture, or on a phone a plate. */
+export const crestOf = (page: Page): Locator => page.locator(".lobbyCrest:enabled:visible");
+
+/** A square with a shield as wide and as high in it as the widest crest is in its picture. */
+const CREST = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M4 4H96V60Q96 84 50 97Q4 84 4 60Z" fill="#2459bd" stroke="#d9a840" stroke-width="4"/></svg>';
+
+/**
+ * Called before the page is opened: its account is in this team. The server tells of no team yet, so the page's own
+ * question for it is answered here; once the server does, its answer belongs in this place.
+ */
+export async function giveTeam(page: Page, name: string, tag = "OWL"): Promise<void> {
+  const crest = "/e2e-crest.svg";
+  await page.route(`**${crest}`, (route) => route.fulfill({ contentType: "image/svg+xml", body: CREST }));
+  await page.route(/\/_next\/static\/.+\.js/u, async (route) => {
+    // A script still on its way when the test has ended and closed the page is nobody's fault.
+    const response = await route.fetch({ maxRetries: 3 }).catch((error: unknown) => {
+      if (String(error).includes("has been closed")) return null;
+      throw error;
+    });
+    if (response === null) return;
+    const script = await response.text();
+    const answered = script.replace("const team = useOwnTeam();", () => `const team = isKnown ? ${JSON.stringify({ name, tag, crest })} : null;`);
+    await route.fulfill({ response, body: answered });
+  });
+}
+
 /** The round plates about the wheel. */
 const WHEEL_PLATES: Readonly<Record<string, string>> = {
+  "Teams crest": ".lobbyCrestRim > .crestPicture",
   "Weekly Cup": ".cupBranchWheel .cupBranchBg",
   "Boss Arena": ".bossBranchWheel",
   "Daily Pyramid": ".pyrBranchWheel",
