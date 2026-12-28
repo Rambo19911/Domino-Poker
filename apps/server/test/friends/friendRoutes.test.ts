@@ -316,6 +316,8 @@ describe.each([
         expect([await deed("ann", "ask", "ben"), await deed("ann", "ask", "ben")]).toEqual(["asked", "asked"]);
         expect(await Promise.all([deed("ben", "accept", "ann"), deed("ben", "accept", "ann")])).toEqual(["friends", "friends"]);
         expect(await deed("ann", "ask", "ben")).toBe("409 already_friends");
+        // Else her page may hear of what was done before it came.
+        await everybodyTold();
         const ann = await come("ann");
         expect([await deed("ben", "remove", "ann"), await deed("ann", "remove", "ben"), await deed("ann", "accept", "ben")]).toEqual(["removed", "409 gone", "409 gone"]);
         const [bens, anns] = await newsOf(ben, ann);
