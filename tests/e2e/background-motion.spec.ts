@@ -33,7 +33,7 @@ for (const [name, screen] of Object.entries(SCREENS) as [string, Screen][])
     });
 
 /** The looks whose pictures stand still and have what moves on them in a layer. */
-const LAYERED = ["default", "bubbles", "confetti"];
+const LAYERED = ["default", "bubbles", "confetti", "luminous"];
 
 for (const [name, screen] of Object.entries(SCREENS) as [string, Screen][])
   test(`what moves on the background of ${name} goes with the look, from each to the next`, async ({ page }) => {

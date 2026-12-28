@@ -6,6 +6,7 @@ import type { ThemeId } from "../../lib/theme";
 import { useTheme } from "../../lib/useTheme";
 import { Bubbles } from "./Bubbles";
 import { Confetti } from "./Confetti";
+import { Luminous } from "./Luminous";
 import type { OnScreen } from "./parts";
 import { StandardMotion } from "./StandardMotion";
 
@@ -13,7 +14,8 @@ import { StandardMotion } from "./StandardMotion";
 const LOOKS: Readonly<Partial<Record<ThemeId, ComponentType<OnScreen>>>> = {
   default: StandardMotion,
   bubbles: Bubbles,
-  confetti: Confetti
+  confetti: Confetti,
+  luminous: Luminous
 };
 
 /**

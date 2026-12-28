@@ -26,7 +26,8 @@ const SCREENS = Object.keys(MOTION) as BackgroundScreen[];
 const THINGS: Readonly<Partial<Record<ThemeId, Readonly<Record<BackgroundScreen, number>>>>> = {
   default: { lobby: 47, "mp-lobby": 47, "sp-room": 11, "mp-room": 12 },
   bubbles: { lobby: 35, "mp-lobby": 35, "sp-room": 35, "mp-room": 35 },
-  confetti: { lobby: 50, "mp-lobby": 50, "sp-room": 50, "mp-room": 50 }
+  confetti: { lobby: 50, "mp-lobby": 50, "sp-room": 50, "mp-room": 50 },
+  luminous: { lobby: 10, "mp-lobby": 10, "sp-room": 10, "mp-room": 10 }
 };
 const layers = () => [...document.querySelectorAll<HTMLElement>(".backgroundMotion")];
 const layer = () => layers()[0];

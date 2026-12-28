@@ -550,7 +550,7 @@
 
 /* ---- luminous (tumši ekrāni → zems scrim) ----------------------------------- */
 [data-theme="luminous"] .lobbyShell {
-  --bg-lobby: url("/assets/backgrounds/themes/luminous/lobby.svg?v=1"); --scrim: 0.25;
+  --bg-lobby: url("/assets/backgrounds/themes/luminous/lobby.svg?v=2"); --scrim: 0.25;
   --primary: #c0f6d2; --primary-rgb: 192 246 210;
   --surface: #1a1a1a; --surface-rgb: 26 26 26;
   --surface-floating: #242424; --surface-floating-rgb: 36 36 36;
@@ -566,7 +566,7 @@
   --cup-layer: #090909; --cup-layer-rgb: 9 9 9;
 }
 [data-theme="luminous"] .mpLobby {
-  --bg-mp-lobby: url("/assets/backgrounds/themes/luminous/mp-lobby.svg?v=1"); --scrim: 0.22;
+  --bg-mp-lobby: url("/assets/backgrounds/themes/luminous/mp-lobby.svg?v=2"); --scrim: 0.22;
   --primary: #ffc20e; --primary-rgb: 255 194 14;
   --surface: #161616; --surface-rgb: 22 22 22;
   --surface-floating: #202020; --surface-floating-rgb: 32 32 32;
@@ -574,7 +574,7 @@
   --coin: #d6ad47; --coin-rgb: 214 173 71;
 }
 [data-theme="luminous"] .gameShell.spRoomBg {
-  --bg-sp-room: url("/assets/backgrounds/themes/luminous/sp-room.svg?v=1"); --scrim: 0.26;
+  --bg-sp-room: url("/assets/backgrounds/themes/luminous/sp-room.svg?v=2"); --scrim: 0.26;
   --primary: #ffcc2f; --primary-rgb: 255 204 47;
   --surface: #1c1a0c; --surface-rgb: 28 26 12;
   --surface-floating: #262312; --surface-floating-rgb: 38 35 18;
@@ -582,7 +582,7 @@
   --coin: #d6ad47; --coin-rgb: 214 173 71;
 }
 [data-theme="luminous"] .gameShell.mpRoomBg {
-  --bg-mp-room: url("/assets/backgrounds/themes/luminous/mp-room.svg?v=1"); --scrim: 0.30;
+  --bg-mp-room: url("/assets/backgrounds/themes/luminous/mp-room.svg?v=2"); --scrim: 0.30;
   --primary: #00aeff; --primary-rgb: 0 174 255;
   --surface: #2a0e0e; --surface-rgb: 42 14 14;
   --surface-floating: #361414; --surface-floating-rgb: 54 20 20;
@@ -621,10 +621,6 @@
 [data-theme="pop-out"][data-theme-motion="static"] .mpLobby { --bg-mp-lobby: url("/assets/backgrounds/themes/pop-out/poster/mp-lobby.jpg?v=1"); }
 [data-theme="pop-out"][data-theme-motion="static"] .gameShell.spRoomBg { --bg-sp-room: url("/assets/backgrounds/themes/pop-out/poster/sp-room.jpg?v=1"); }
 [data-theme="pop-out"][data-theme-motion="static"] .gameShell.mpRoomBg { --bg-mp-room: url("/assets/backgrounds/themes/pop-out/poster/mp-room.jpg?v=1"); }
-[data-theme="luminous"][data-theme-motion="static"] .lobbyShell { --bg-lobby: url("/assets/backgrounds/themes/luminous/poster/lobby.jpg?v=1"); }
-[data-theme="luminous"][data-theme-motion="static"] .mpLobby { --bg-mp-lobby: url("/assets/backgrounds/themes/luminous/poster/mp-lobby.jpg?v=1"); }
-[data-theme="luminous"][data-theme-motion="static"] .gameShell.spRoomBg { --bg-sp-room: url("/assets/backgrounds/themes/luminous/poster/sp-room.jpg?v=1"); }
-[data-theme="luminous"][data-theme-motion="static"] .gameShell.mpRoomBg { --bg-mp-room: url("/assets/backgrounds/themes/luminous/poster/mp-room.jpg?v=1"); }
 
 /* ── What tiles are made of ───────────────────────────────────────────────────
    The store's materials (`mat.*`), the same in every theme. The picture is 190 px wide and
