@@ -113,6 +113,11 @@ export class SocialHub implements SocialListener {
     return this.present.has(userId);
   }
 
+  /** Whether a page of the account is there to be told something now. One that is online may have none: it is loading the page anew. */
+  hears(userId: string): boolean {
+    return (this.present.get(userId)?.links.size ?? 0) > 0;
+  }
+
   /** Everybody who is. */
   online(): readonly string[] {
     return [...this.present.keys()];

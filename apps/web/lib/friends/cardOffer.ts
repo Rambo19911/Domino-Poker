@@ -18,6 +18,8 @@ interface Between {
 export type CardOffer =
   /** They are a guest, or nobody knows yet that they are not. */
   | { readonly is: "nothing" }
+  /** They are a guest, and a press leads to an account first. */
+  | { readonly is: "register" }
   /** It is their own. `code`: of the own link; null while it is not known. */
   | { readonly is: "ownLink"; readonly code: string | null }
   /** It is not known yet what is between the two. */
@@ -34,10 +36,11 @@ const ON_LIST = {
 
 /**
  * What the card of the account `who` offers the account `viewer`. Somebody the other one has blocked is on none of their own
- * lists for it, so to them it is a stranger's card, or that of somebody who does not answer.
+ * lists for it, so to them it is a stranger's card, or that of somebody who does not answer. `canRegister`: there is no
+ * account, and a way to one.
  */
-export function cardOffer(viewer: PublicKey | null, who: PublicKey, lists: FriendLists | null): CardOffer {
-  if (viewer === null) return { is: "nothing" };
+export function cardOffer(viewer: PublicKey | null, who: PublicKey, lists: FriendLists | null, canRegister = false): CardOffer {
+  if (viewer === null) return { is: canRegister ? "register" : "nothing" };
   if (viewer === who) return { is: "ownLink", code: ownCodeIn(lists) };
   if (lists === null) return { is: "unknown" };
   const list = (["blocked", "friends", "asking", "asked"] as const).find((each) => lists[each].some(({ u }) => u === who));

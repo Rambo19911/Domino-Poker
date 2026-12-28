@@ -6,10 +6,11 @@ import type { Rules } from "@domino-poker/core/classic";
 import type { Level as PyramidLevel } from "@domino-poker/core/pyramid";
 import { BOSS_TICKET_ROUNDS, titleForWins } from "@domino-poker/shared";
 
-import { AuthDialog } from "./auth/AuthDialog";
+import { AuthDialog, type AuthDialogProps } from "./auth/AuthDialog";
 import { ResetPasswordScreen } from "./auth/ResetPasswordScreen";
 import { TicketOutcome } from "./boss/TicketOutcome";
 import type { Person } from "./classic/ClassicSeats";
+import { CalledToTable } from "./friends/CalledToTable";
 import { useLinkReason } from "./friends/LinkWindows";
 import { LobbyScreen } from "./LobbyScreen";
 import { MultiplayerLobby } from "./MultiplayerLobby";
@@ -26,7 +27,7 @@ import { LiveConnectionProvider, useLiveConnection } from "../lib/live/LiveConne
 import { startGlassSettings } from "../lib/glass/settings";
 import { startLiquidGlass } from "../lib/glass/liquidGlass";
 import { apiSpStart } from "../lib/sp/spReward";
-import type { AppStrings } from "../lib/i18n";
+import type { AppStrings, Locale } from "../lib/i18n";
 import { useAccountTheme } from "../lib/shell/useAccountTheme";
 import { useBotDifficulty, type ShellDifficulty } from "../lib/shell/useBotDifficulty";
 import { useCupStack, type CupStack } from "../lib/shell/useCupStack";
@@ -38,7 +39,7 @@ import { PYRAMID_HASH, PYRAMID_MARKS } from "../lib/pyramid/brand";
 import { dayGame, type PyramidGame } from "../lib/pyramid/useDayGame";
 import { usePyramidDay, type PyramidDayState } from "../lib/pyramid/usePyramidDay";
 import { tutorialPlayerOf } from "../lib/classic/tutorial/experience";
-import { useInviteLink, useWayToTable, type InviteLink } from "../lib/shell/useInviteLink";
+import { useInviteLink, useWayToTable, type InviteLink, type Table } from "../lib/shell/useInviteLink";
 import { useLocale, type ShellLocale } from "../lib/shell/useLocale";
 import { useResetLink } from "../lib/shell/useResetLink";
 import { useSpReward, type SpReward } from "../lib/shell/useSpReward";
@@ -128,6 +129,8 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   // Speciālā SP istaba (nedēļas boss uzdevumi): `null` = parasta spēle. Nosaka botu uzvedības +
   // raundus + epic budžetu, NEpārrakstot lietotāja pastāvīgo grūtību/raundu izvēli.
   const [spSpecial, setSpSpecial] = useState<SpSpecial | null>(null);
+  /** The game on the screen has its result: to leave it loses nothing. */
+  const [hasGameEnded, setHasGameEnded] = useState(false);
   const sp = useSpReward(auth.getToken);
   const cupStack = useCupStack(auth, screen === "lobby");
   const bossArena = useBossArena();
@@ -203,8 +206,16 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
     // Fāze 2: ielogotam pieprasām vienreizēju balvas tokenu (grūtība momentuzņemta
     // serverī). Anonīmam izlaižam — spēlē, bet nesaņem neko.
     sp.begin(ask);
+    openGame(special);
+  };
+  const openGame = (special: SpSpecial | null): void => {
     setSpSpecial(special);
+    setHasGameEnded(false);
     setScreen("game");
+  };
+  const exitGame = (): void => {
+    bossArena.leaveGame();
+    setScreen("lobby");
   };
 
   // A ticket's game begins when the server has answered: only if the player is still where they asked for it.
@@ -213,8 +224,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   const beginTicketGame = (ticket: StartedTicket): boolean => {
     if (!isAtLobby.current) return false;
     bossArena.enterGame();
-    setSpSpecial({ rounds: BOSS_TICKET_ROUNDS, bossMatch: { kind: ticket.tier }, ticket });
-    setScreen("game");
+    openGame({ rounds: BOSS_TICKET_ROUNDS, bossMatch: { kind: ticket.tier }, ticket });
     return true;
   };
 
@@ -242,6 +252,11 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
     }
   };
 
+  const exitPyramid = (): void => {
+    pyramidLayer.leaveGame();
+    setScreen("lobby");
+  };
+
   const enterMultiplayer = useCallback((): void => {
     writeSessionStorage(screenStorageKey, "mp-lobby");
     setScreen("mp-lobby");
@@ -264,6 +279,12 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
     },
     [onRoomsSeat, tellSeat]
   );
+
+  const goToFriend = (table: Table): void => {
+    const exits: Partial<Record<ScreenKind, () => void>> = { game: exitGame, classic: classic.exit, pyramid: exitPyramid, "classic-rooms": classic.exit };
+    exits[shown.kind]?.();
+    invite.ask(table);
+  };
 
   const startPlain = (): void => startGame(null, (token) => apiSpStart(token, bots.difficulty, selectedRoundCount));
   const drawn = renderScreen(shown, {
@@ -307,10 +328,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
       }),
     onPracticePyramid: (level) => void beginPyramid(async () => ({ kind: "practice", level })),
     onPracticeNext: () => setScreen((now) => (typeof now === "string" ? now : { ...now, game: { kind: "practice", level: "normal" } })),
-    onExitPyramid: () => {
-      pyramidLayer.leaveGame();
-      setScreen("lobby");
-    },
+    onExitPyramid: exitPyramid,
     onStartMultiplayer: () => {
       audio.play("uiClick");
       enterMultiplayer();
@@ -320,10 +338,8 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
       leaveMultiplayer();
       startPlain();
     },
-    onExitGame: () => {
-      bossArena.leaveGame();
-      setScreen("lobby");
-    }
+    onGameEnded: () => setHasGameEnded(true),
+    onExitGame: exitGame
   });
   const stayAtOther = (): void => {
     audio.play("uiClick");
@@ -337,7 +353,18 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
           <OwnedContext.Provider value={owned}>
             <CoinsContext.Provider value={coins}>
               <EarnedTitleContext.Provider value={humanProfileOf(auth, shellLocale.labels).title}>
-                {drawn}
+                <CalledToTable
+                  audio={audio}
+                  labels={shellLocale.labels}
+                  locale={shellLocale.locale}
+                  screen={shown.kind}
+                  canAsk={canAsk}
+                  isGameLost={isLostByLeaving(shown.kind, hasGameEnded)}
+                  warning={ticketWarning(spSpecial?.ticket, shellLocale.locale)}
+                  onGo={goToFriend}
+                >
+                  {drawn}
+                </CalledToTable>
                 <OtherTableWindow isOpen={isAtOther} labels={shellLocale.labels} onClose={stayAtOther} />
               </EarnedTitleContext.Provider>
             </CoinsContext.Provider>
@@ -400,6 +427,8 @@ interface ScreenProps {
   readonly onExitMultiplayer: () => void;
   /** From the multiplayer lobby to a game against bots. */
   readonly onPlayBots: () => void;
+  /** The game on the screen has its result. */
+  readonly onGameEnded: () => void;
   readonly onExitGame: () => void;
 }
 
@@ -450,7 +479,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       invite={app.invite}
       hasPlayed={(app.auth.stats?.gamesPlayed ?? 0) > 0}
       friendLink={app.friendLink}
-      signIn={(onClose, initialTab) => <SignInWindow app={app} initialTab={initialTab} onClose={onClose} />}
+      signIn={(onClose, initialTab, more) => <SignInWindow app={app} initialTab={initialTab} onClose={onClose} {...more} />}
       onPlayBots={app.onPlayBots}
       onExit={app.onExitMultiplayer}
     />
@@ -553,21 +582,21 @@ function renderScreen<K extends ScreenKind>(screen: Shown<K>, app: ScreenProps):
 }
 
 /** The window to sign in over a screen that is not the lobby. There is no store behind it: a guest has none to open. */
-function SignInWindow({ app: { audio, auth, register, friendLink, store, shellLocale }, initialTab = "login", onClose }: { readonly app: ScreenProps; readonly initialTab?: "login" | "register" | undefined; readonly onClose: () => void }) {
+function SignInWindow({ app: { audio, auth, register, friendLink, store, shellLocale }, initialTab = "login", reason, ...ends }: { readonly app: ScreenProps; readonly initialTab?: "login" | "register" | undefined } & Pick<AuthDialogProps, "reason" | "onSignedIn" | "onClose">) {
   const { labels, locale } = shellLocale;
-  const reason = useLinkReason(friendLink.guestOf, locale);
+  const linkReason = useLinkReason(friendLink.guestOf, locale);
   return (
     <AuthDialog
       {...auth}
       initialTab={initialTab}
-      reason={reason}
+      reason={linkReason ?? reason}
       register={register}
       labels={labels}
       locale={locale}
       store={store}
       onOpenStore={() => undefined}
       playClick={() => audio.play("uiClick")}
-      onClose={onClose}
+      {...ends}
     />
   );
 }
@@ -575,6 +604,7 @@ function SignInWindow({ app: { audio, auth, register, friendLink, store, shellLo
 function singlePlayerGame(app: ScreenProps): ReactNode {
   const t = app.shellLocale.labels;
   const special = app.spSpecial;
+  const { onGameEnd, ...played } = playedFor(app, special?.ticket);
   // Speciālā istaba: epic budžets + jauktie boti + fiksēti raundi (NEpārraksta lietotāja izvēli).
   return (
     <DominoPokerGame
@@ -587,23 +617,33 @@ function singlePlayerGame(app: ScreenProps): ReactNode {
       isAuthed={app.auth.status === "authenticated"}
       getToken={app.auth.getToken}
       ownsLightning={app.store.owned?.includes(LIGHTNING) ?? false}
-      {...playedFor(app, special?.ticket)}
+      {...played}
+      onGameEnd={(result) => {
+        app.onGameEnded();
+        onGameEnd(result);
+      }}
       onExitToLobby={app.onExitGame}
     />
   );
 }
 
 /** Who hears how the game ended, and what its result shows: coins, or a ticket's points. */
-function playedFor({ sp, bossTickets, shellLocale: { labels, locale } }: ScreenProps, ticket: StartedTicket | undefined): Partial<ComponentProps<typeof DominoPokerGame>> {
+function playedFor({ sp, bossTickets, shellLocale: { labels, locale } }: ScreenProps, ticket: StartedTicket | undefined): Pick<ComponentProps<typeof DominoPokerGame>, "spAward" | "outcome" | "exitWarning"> & { readonly onGameEnd: SpReward["finish"] } {
   if (ticket === undefined) return { spAward: sp.award, onGameEnd: sp.finish };
   return {
     outcome: <TicketOutcome result={bossTickets.result} labels={labels} locale={locale} />,
-    exitWarning: shopTexts(locale)(ticket.lastStart ? "ticketLeaveLast" : "ticketLeaveFirst"),
+    exitWarning: ticketWarning(ticket, locale),
     onGameEnd: ({ placement }) => {
       if (placement === 1 || placement === 2 || placement === 3 || placement === 4) bossTickets.finish(ticket.id, placement);
     }
   };
 }
+
+/** The pyramid keeps its game, and one with a result is played. */
+const isLostByLeaving = (screen: ScreenKind, hasEnded: boolean): boolean => (screen === "game" && !hasEnded) || screen === "classic";
+
+/** What is lost beside the game by who leaves it, if it is played on a ticket. */
+const ticketWarning = (ticket: StartedTicket | undefined, locale: Locale): string | undefined => ticket && shopTexts(locale)(ticket.lastStart ? "ticketLeaveLast" : "ticketLeaveFirst");
 
 /** The player's seat at Classic Domino's table against bots, and at the pyramid's. */
 function seatedAs({ auth, shellLocale, store }: ScreenProps): Person {

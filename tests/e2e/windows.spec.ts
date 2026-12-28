@@ -104,7 +104,7 @@ async function overTiles(window: Locator): Promise<void> {
 /** Small menus, a phone's sheets and the windows that are a phone's whole screen: no frame. */
 const isFrameless = (name: string, { width, height }: Size): boolean =>
   /^(?:bid|reactions|lobby-chat|classic-chat|cup-chat|cup-grid-table|friends-more)$/u.test(name) ||
-  (width <= 480 && /^(?:vault|store|friends(?:-nobody|-invited.*)?$)/u.test(name)) ||
+  (width <= 480 && /^(?:vault|store|friends(?:-nobody|-called|-invited.*)?$)/u.test(name)) ||
   (Math.min(width, height) <= 480 && name === "review") ||
   (width <= 768 && width < height && name.startsWith("gifts"));
 
@@ -508,6 +508,22 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await look("friends-nobody", friends);
   },
 
+  "a friend who calls": async (page, look) => {
+    await signIn(page);
+    const social = await mockSocial(page, { online: FRIENDS_HERE });
+    const caller = personsOf("Long_Name_Of_20_Char");
+    // So few that none lies under the fade at the foot of the list.
+    await serve(page, { ...accountAnswers(look.language), "/friends": { ...NO_FRIENDS, friends: caller }, "/friends/invited": INVITED["own-and-twelve"] });
+    await page.goto("/");
+    await expect(friendsOf(page).locator(".friendsOnline")).toBeVisible({ timeout: 40_000 });
+    social.tell({ type: "SOCIAL_CALL", player: caller[0]!, code: "ABCD2345", over: false });
+    // Without the other themes: it is there for half a minute.
+    await look("call", page.locator('.callNotice[data-state="open"]'));
+    const friends = await open(friendsOf(page), page.locator(".friendsDialog"));
+    await expect(friends.locator(".callRow")).toBeInViewport({ ratio: 1 });
+    await look("friends-called", friends, EVERY_THEME);
+  },
+
   "whom the player has invited": async (page, look) => {
     await signIn(page);
     await mockSocial(page, { online: FRIENDS_HERE });
@@ -659,6 +675,22 @@ const SCENES: Readonly<Record<string, Scene>> = {
     world.status = "down";
     await world.close(1012);
     await look("connection", page.locator(".mpGameConnection .mpConnBanner"));
+  },
+
+  "friends to call to the player's own room": async (page, look) => {
+    await mockUpdate(page, { place: "mp-room", signedIn: true, language: look.language });
+    await mockSocial(page, { online: FRIENDS.friends.map(({ u }) => ({ u, friend: true, online: true, place: null })) });
+    // Over the server that knows nothing.
+    for (const [path, body] of Object.entries({ "/friends": { ...FRIENDS, friends: FRIENDS.friends.slice(3, 6) }, "/friends/call": { answer: "called" } }))
+      await page.route((url) => Number(url.port) === serverPort && url.pathname === path, (route) => (route.request().method() === "OPTIONS" ? route.fallback() : route.fulfill({ headers: CORS, json: body })));
+    await openAt(page, "mp-room");
+    const share = await open(page.locator(".mpRoomCodePanel .shareButton"), page.locator(".shareDialog"));
+    const buttons = share.locator(".callFriends").getByRole("button");
+    await expect(buttons).toHaveCount(3);
+    await look("invite-friends", share, EVERY_THEME);
+    await buttons.last().click();
+    await expect(buttons.last()).toHaveText(friendTexts(look.language as Locale)("called"));
+    await look("invite-called", share);
   },
 
   "the player's own room": async (page, look) => {

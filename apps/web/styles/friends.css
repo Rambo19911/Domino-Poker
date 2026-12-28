@@ -73,7 +73,7 @@
 }
 
 /* A press that is on its way: seen only when the line is slow. */
-:is(.friendsDialog, .blockedDialog, .askFirst, .cardActions, .linkDialog) :is(.uiButton[aria-busy="true"], .yesNo[aria-disabled="true"]) {
+:is(.friendsDialog, .blockedDialog, .askFirst, .cardActions, .linkDialog, .callFriends) :is(.uiButton[aria-busy="true"], .yesNo[aria-disabled="true"]) {
   opacity: 0.5;
   transition: opacity 0.2s 0.3s;
 }
@@ -102,6 +102,7 @@
   list-style: none;
 }
 
+.friendsCalls,
 .friendsAsks {
   margin-bottom: 8px;
 }
@@ -317,6 +318,12 @@
   display: block;
   padding-block: 2px;
   color: var(--text-primary);
+}
+
+/* A whole sentence, which is read to its end. */
+.callRow > .personWords > b {
+  overflow: visible;
+  white-space: normal;
 }
 
 .tableFee {
@@ -955,5 +962,104 @@
 
   .modalScale > :is(.askFirst, .blockedDialog, .linkDialog) {
     width: 100%;
+  }
+}
+
+/* A friend calls the player to a table (components/friends/CallNotice.tsx): where every notice stands, at the top in the
+   middle, but one that is pressed, so it covers nothing else that is. */
+.callNotice {
+  position: fixed;
+  top: calc(var(--app-top) + env(safe-area-inset-top, 0px) + 8px);
+  left: 50%;
+  z-index: var(--z-notice);
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 300px;
+  height: 52px;
+  margin-left: -150px;
+  padding: 0 2px 0 6px;
+  border-radius: 16px;
+  color: var(--text-primary);
+  animation: callComes 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.callNotice > img {
+  flex: none;
+}
+
+/* The name has a line of its own: a long one is cut, the words never. In a few languages they take two lines more. */
+.callNotice > p {
+  flex: 1;
+  min-width: 0;
+  margin: 0 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 15px;
+}
+
+.callNotice b {
+  display: block;
+  overflow: hidden;
+  color: var(--coin);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* As high as the notice, for a finger. */
+.callNotice > .yesNo {
+  flex: none;
+  width: 36px;
+  height: 100%;
+}
+
+.callNotice[data-state="closing"] {
+  opacity: 0;
+  transition: opacity 250ms;
+}
+
+/* The gifts that wait in the lobby's top row reach into its middle: the notice stands under them. */
+:root:has(.lobbyTopBar .lobbyParcels) .callNotice[data-place="lobby"] {
+  top: calc(var(--app-top) + env(safe-area-inset-top, 0px) + 76px);
+}
+
+/* There the call is the first row. */
+:root:has(.friendsDialog) .callNotice {
+  display: none;
+}
+
+/* On a phone the top of these screens is buttons from side to side, and so is most of what is under them. The notice
+   stands on the one strip that has none: in the lobby on the foot of the great coin, with which it scrolls, and in the
+   rooms at the lower edge. Under an open window it would be a riddle: there the call waits in the window Friends. */
+@media (orientation: portrait) and (max-width: 768px) {
+  .callNotice[data-place="lobby"],
+  :root:has(.lobbyTopBar .lobbyParcels) .callNotice[data-place="lobby"] {
+    position: absolute;
+    top: calc(var(--app-top) + 428px);
+  }
+
+  .callNotice[data-place="rooms"] {
+    top: auto;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 73px);
+  }
+
+  :root:has([role="dialog"]) .callNotice {
+    display: none;
+  }
+}
+
+@keyframes callComes {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .callNotice {
+    animation: none;
   }
 }

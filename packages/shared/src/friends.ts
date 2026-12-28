@@ -18,7 +18,9 @@ export const FRIENDS_CONFIG = {
   paidFriends: 10,
   paidDays: 30,
   /** With so many invited friends who have played enough the inviter gets a title, a frame and a trophy. */
-  hostSteps: { title: 3, frame: 10, trophy: 25 }
+  hostSteps: { title: 3, frame: 10, trophy: 25 },
+  /** Somebody can call the same friend to a table once in this time, and the call stands on the friend's screen for no longer. */
+  callSeconds: 30
 } as const;
 
 /**
@@ -32,9 +34,11 @@ export const FRIENDS_CONFIG = {
  *   POST /friends/ask, /remove, /block, /unblock   `friendCommandSchema`   `friendDeedSchema`
  *   POST /friends/answer                           `friendAnswerSchema`    `friendDeedSchema`
  *   POST /friends/claim                            `friendClaimSchema`     `claimedFriendSchema`
+ *   POST /friends/call                             `friendCallSchema`      `calledFriendSchema`
  *
- * What is refused comes as `{ error }`: 409 with one of `FRIEND_REFUSALS` or `CLAIM_REFUSALS`, 429 `rate_limited`,
- * 401 `unauthorized`, 400 `invalid_input`. Every page of both accounts hears of a deed by `SOCIAL_FRIEND`.
+ * What is refused comes as `{ error }`: 409 with one of `FRIEND_REFUSALS`, `CLAIM_REFUSALS` or `CALL_REFUSALS`, 429
+ * `rate_limited`, 401 `unauthorized`, 400 `invalid_input`. Every page of both accounts hears of a deed by `SOCIAL_FRIEND`,
+ * and every page of who is called hears that by `SOCIAL_CALL`.
  */
 
 export const INVITE_CODE_LENGTH = 6;
@@ -89,6 +93,8 @@ export type FoundPlayer = z.infer<typeof foundPlayerSchema>;
 export const friendCommandSchema = z.strictObject({ player: publicKeySchema });
 export const friendAnswerSchema = friendCommandSchema.extend({ accept: z.boolean() });
 export const friendClaimSchema = z.strictObject({ code: inviteCodeSchema });
+/** `room`: the id of the room of Domino Poker the caller sits in. */
+export const friendCallSchema = friendCommandSchema.extend({ room: z.string().min(1).max(64) });
 
 /** What a deed came to. `friends` is also the answer to an ask of somebody who had asked first. */
 export const FRIEND_DEEDS = ["asked", "friends", "declined", "removed", "blocked", "unblocked"] as const;
@@ -109,3 +115,13 @@ export type ClaimedFriend = z.infer<typeof claimedFriendSchema>;
 /** `already`: the account has said by whose link it came. `too_late`: it is no new account, or it is older than the link. */
 export const CLAIM_REFUSALS = ["already", "too_late", "yourself", "gone"] as const;
 export type ClaimRefusal = (typeof CLAIM_REFUSALS)[number];
+
+/** Called again to the same table within `callSeconds`, a friend is not disturbed again, and the answer is the same. */
+export const calledFriendSchema = z.object({ answer: z.literal("called") });
+
+/**
+ * `offline`: no page of theirs hears it. So is answered of who is no friend too, whatever the reason: a block is not told.
+ * `table_gone`: the caller does not sit in that room, or it waits for nobody (any more). `later`: an update comes.
+ */
+export const CALL_REFUSALS = ["offline", "table_gone", "later"] as const;
+export type CallRefusal = (typeof CALL_REFUSALS)[number];

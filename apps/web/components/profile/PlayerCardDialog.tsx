@@ -65,7 +65,7 @@ export function PlayerCardDialog({ labels: t, locale, playerKey, known, ownToken
   /** The place the trophies were opened from. */
   const [place, setPlace] = useState<number | null>(null);
   const box = useRef<HTMLDivElement>(null);
-  const between = useCardActions({ labels: t, locale, person: personOf(playerKey, known, card.state), nameId: NAME_ID, ownToken, isAtTable: actions !== undefined, playClick: () => playClick?.() });
+  const between = useCardActions({ labels: t, locale, person: personOf(playerKey, known, card.state), nameId: NAME_ID, ownToken, isAtTable: actions !== undefined, playClick: () => playClick?.(), onLeave: onClose });
   const goBack = (): void => {
     playClick?.();
     setPicking(false);

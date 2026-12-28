@@ -1,7 +1,7 @@
 "use client";
 
-import { hintsPerRound } from "@domino-poker/shared";
-import { useEffect, useState, type ReactNode } from "react";
+import { hintsPerRound, type social } from "@domino-poker/shared";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import type { AppStrings } from "../lib/i18n";
 import { isSeated, type RoomLost } from "../lib/mp/clientView";
@@ -11,6 +11,7 @@ import { isTable, useRoomInvite } from "../lib/mp/roomInvite";
 import { useLobbyTransientErrors } from "../lib/mp/useLobbyTransientErrors";
 import { useMpHint } from "../lib/mp/useMpHint";
 import { useMultiplayer } from "../lib/mp/useMultiplayer";
+import { GuestAsksContext, useFirstAsk, type GuestAsks } from "../lib/friends/guestAsks";
 import { NO_LINK, type FriendLink } from "../lib/friends/useFriendLink";
 import type { InviteLink } from "../lib/shell/useInviteLink";
 import { updateTexts } from "../lib/update/texts";
@@ -18,6 +19,7 @@ import { useUpdateState } from "../lib/update/UpdateContext";
 import { useHeldStart } from "../lib/update/useHeldStart";
 import { useOwned } from "../lib/store/useOwned";
 import type { AudioSettings } from "../lib/useAudioSettings";
+import type { AuthDialogProps } from "./auth/AuthDialog";
 import { Dialog } from "./Dialog";
 import { LinkWindows } from "./friends/LinkWindows";
 import { MpDesktopLobby } from "./mp/MpDesktopLobby";
@@ -32,7 +34,7 @@ import { useIsPhonePortrait } from "../lib/mobileStage";
 import { Presence } from "./usePresence";
 
 /** The window to sign in, for a guest: at a table that costs coins, or who came by a friend's link. Without a tab it is on Log in. */
-type SignIn = (onClose: () => void, initialTab?: "register") => ReactNode;
+type SignIn = (onClose: () => void, initialTab?: "register", more?: Pick<AuthDialogProps, "reason" | "onSignedIn">) => ReactNode;
 
 export function MultiplayerLobby({
   audio,
@@ -114,8 +116,9 @@ export function MultiplayerLobby({
     invite.end();
     actions.returnToLobby();
   };
+  const guest = useGuestAsks(authToken == null && !activeRoom, getAuthToken, signIn);
   // At a table, and while another window is open, nothing else is asked.
-  const isBusy = [activeRoom, what, view.roomLost, isCreateOpen, isJoinCodeOpen, rules.isOpen].some(Boolean);
+  const isBusy = [activeRoom, what, view.roomLost, isCreateOpen, isJoinCodeOpen, rules.isOpen, guest.window].some(Boolean);
   const inviteWindows = (
     <InviteWindows
       what={what}
@@ -186,133 +189,136 @@ export function MultiplayerLobby({
   return (
     <main className="mpLobby">
       <Atmosphere place="lobby" />
-      <PlayerWindows labels={t} playClick={() => audio.play("uiClick")}>
-        {isPhonePortrait && !currentRoom ? (
-          <MpMobileLobby
-            labels={t}
-            connection={view.connection}
-            onlineCount={view.lobby.onlineCount}
-            chatMessages={view.lobby.chat}
-            publicRooms={publicRooms}
-            privateRooms={privateRooms}
-            selfDisplayId={view.identity?.displayId}
-            activeRoomId={activeRoom?.id}
-            hasHiddenRoom={hasHiddenRoom}
-            isConnected={view.connection === "connected"}
-            nowMs={nowMs}
-            lobbyError={lobbyError}
-            chatError={chatError}
-            isMuted={audio.isMuted}
-            onCreateRoom={() => {
-              audio.play("uiClick");
-              setIsCreateOpen(true);
-            }}
-            onJoinWithCode={() => {
-              audio.play("uiClick");
-              setIsJoinCodeOpen(true);
-            }}
-            onOpenHiddenRoom={() => {
-              audio.play("uiClick");
-              setIsRoomScreenHidden(false);
-            }}
-            onViewRoom={(roomId) => {
-              audio.play("uiClick");
-              actions.viewRoom(roomId);
-            }}
-            onStartGame={() => {
-              audio.play("uiClick");
-              start(actions.startGame);
-            }}
-            onSendChat={(text) => {
-              audio.play("uiClick");
-              return actions.sendChat(text);
-            }}
-            onOpenRules={() => {
-              audio.play("uiClick");
-              rules.open();
-            }}
-            onToggleMute={() => audio.toggleMute()}
-            onExit={clickThenExit}
-          />
-        ) : (
-          <MpDesktopLobby
-            labels={t}
-            connection={view.connection}
-            onlineCount={view.lobby.onlineCount}
-            chatMessages={view.lobby.chat}
-            publicRooms={publicRooms}
-            privateRooms={privateRooms}
-            selfDisplayId={view.identity?.displayId}
-            activeRoomId={activeRoom?.id}
-            currentRoom={currentRoom}
-            isInvited={currentRoom !== undefined && isTable(invite.table, currentRoom)}
-            inviting={inviting}
-            hasHiddenRoom={hasHiddenRoom}
-            isConnected={view.connection === "connected"}
-            nowMs={nowMs}
-            lobbyError={lobbyError}
-            heldNote={heldNote}
-            chatError={chatError}
-            lastErrorRequestId={view.lastError?.requestId}
-            chatDraft={chatDraft}
-            isMuted={audio.isMuted}
-            onOpenRules={() => {
-              audio.play("uiClick");
-              rules.open();
-            }}
-            onToggleMute={() => audio.toggleMute()}
-            onExit={clickThenExit}
-            onCreateRoom={() => {
-              audio.play("uiClick");
-              setIsCreateOpen(true);
-            }}
-            onJoinWithCode={() => {
-              audio.play("uiClick");
-              setIsJoinCodeOpen(true);
-            }}
-            onOpenHiddenRoom={() => {
-              audio.play("uiClick");
-              setIsRoomScreenHidden(false);
-            }}
-            onViewRoom={(roomId) => {
-              audio.play("uiClick");
-              actions.viewRoom(roomId);
-            }}
-            onStartGame={() => {
-              audio.play("uiClick");
-              start(actions.startGame);
-            }}
-            onChatDraftChange={setChatDraft}
-            onSubmitChat={submitChat}
-            onBackToLobby={() => {
-              audio.play("uiClick");
-              if (isSeatedInActiveRoom) setIsRoomScreenHidden(true);
-              else leaveSight();
-            }}
-            onChooseSeat={(seatIndex) => {
-              if (!currentRoom) return;
-              audio.play("uiClick");
-              actions.joinRoomSeat(currentRoom.id, seatIndex, currentRoom.isPrivate ? currentRoom.code : undefined);
-            }}
-            onFillBots={() => {
-              audio.play("uiClick");
-              actions.fillSeatsWithBots();
-            }}
-            onLeave={() => {
-              audio.play("uiClick");
-              actions.leaveRoom();
-            }}
-            onStart={() => {
-              audio.play("uiClick");
-              start(actions.startGame);
-            }}
-            onRequestDeleteRoom={() => {
-              audio.play("uiClick");
-              setIsDeleteRoomOpen(true);
-            }}
-          />
-        )}
-      </PlayerWindows>
+      <GuestAsksContext.Provider value={guest.asks}>
+        <PlayerWindows labels={t} playClick={() => audio.play("uiClick")}>
+          {isPhonePortrait && !currentRoom ? (
+            <MpMobileLobby
+              labels={t}
+              connection={view.connection}
+              onlineCount={view.lobby.onlineCount}
+              chatMessages={view.lobby.chat}
+              publicRooms={publicRooms}
+              privateRooms={privateRooms}
+              selfDisplayId={view.identity?.displayId}
+              activeRoomId={activeRoom?.id}
+              hasHiddenRoom={hasHiddenRoom}
+              isConnected={view.connection === "connected"}
+              nowMs={nowMs}
+              lobbyError={lobbyError}
+              chatError={chatError}
+              isMuted={audio.isMuted}
+              onCreateRoom={() => {
+                audio.play("uiClick");
+                setIsCreateOpen(true);
+              }}
+              onJoinWithCode={() => {
+                audio.play("uiClick");
+                setIsJoinCodeOpen(true);
+              }}
+              onOpenHiddenRoom={() => {
+                audio.play("uiClick");
+                setIsRoomScreenHidden(false);
+              }}
+              onViewRoom={(roomId) => {
+                audio.play("uiClick");
+                actions.viewRoom(roomId);
+              }}
+              onStartGame={() => {
+                audio.play("uiClick");
+                start(actions.startGame);
+              }}
+              onSendChat={(text) => {
+                audio.play("uiClick");
+                return actions.sendChat(text);
+              }}
+              onOpenRules={() => {
+                audio.play("uiClick");
+                rules.open();
+              }}
+              onToggleMute={() => audio.toggleMute()}
+              onExit={clickThenExit}
+            />
+          ) : (
+            <MpDesktopLobby
+              labels={t}
+              connection={view.connection}
+              onlineCount={view.lobby.onlineCount}
+              chatMessages={view.lobby.chat}
+              publicRooms={publicRooms}
+              privateRooms={privateRooms}
+              selfDisplayId={view.identity?.displayId}
+              activeRoomId={activeRoom?.id}
+              currentRoom={currentRoom}
+              isInvited={currentRoom !== undefined && isTable(invite.table, currentRoom)}
+              inviting={inviting}
+              hasHiddenRoom={hasHiddenRoom}
+              isConnected={view.connection === "connected"}
+              nowMs={nowMs}
+              lobbyError={lobbyError}
+              heldNote={heldNote}
+              chatError={chatError}
+              lastErrorRequestId={view.lastError?.requestId}
+              chatDraft={chatDraft}
+              isMuted={audio.isMuted}
+              onOpenRules={() => {
+                audio.play("uiClick");
+                rules.open();
+              }}
+              onToggleMute={() => audio.toggleMute()}
+              onExit={clickThenExit}
+              onCreateRoom={() => {
+                audio.play("uiClick");
+                setIsCreateOpen(true);
+              }}
+              onJoinWithCode={() => {
+                audio.play("uiClick");
+                setIsJoinCodeOpen(true);
+              }}
+              onOpenHiddenRoom={() => {
+                audio.play("uiClick");
+                setIsRoomScreenHidden(false);
+              }}
+              onViewRoom={(roomId) => {
+                audio.play("uiClick");
+                actions.viewRoom(roomId);
+              }}
+              onStartGame={() => {
+                audio.play("uiClick");
+                start(actions.startGame);
+              }}
+              onChatDraftChange={setChatDraft}
+              onSubmitChat={submitChat}
+              onBackToLobby={() => {
+                audio.play("uiClick");
+                if (isSeatedInActiveRoom) setIsRoomScreenHidden(true);
+                else leaveSight();
+              }}
+              onChooseSeat={(seatIndex) => {
+                if (!currentRoom) return;
+                audio.play("uiClick");
+                actions.joinRoomSeat(currentRoom.id, seatIndex, currentRoom.isPrivate ? currentRoom.code : undefined);
+              }}
+              onFillBots={() => {
+                audio.play("uiClick");
+                actions.fillSeatsWithBots();
+              }}
+              onLeave={() => {
+                audio.play("uiClick");
+                actions.leaveRoom();
+              }}
+              onStart={() => {
+                audio.play("uiClick");
+                start(actions.startGame);
+              }}
+              onRequestDeleteRoom={() => {
+                audio.play("uiClick");
+                setIsDeleteRoomOpen(true);
+              }}
+            />
+          )}
+        </PlayerWindows>
+      </GuestAsksContext.Provider>
+      <Presence open={guest.window !== null}>{guest.window}</Presence>
 
       <MpLobbyDialogs
         isCreateOpen={isCreateOpen}
@@ -350,6 +356,15 @@ export function MultiplayerLobby({
       <LinkAtRest link={friendLink} isAtRest={!isBusy && view.connection === "connected"} labels={t} playClick={() => audio.play("uiClick")} signIn={signIn} />
     </main>
   );
+}
+
+/** A guest here can ask somebody to be friends from their card: over it they get an account, and the ask goes out with it. */
+function useGuestAsks(canAsk: boolean, getToken: (() => string | undefined) | undefined, signIn: SignIn) {
+  const [wanted, setWanted] = useState<{ readonly person: social.Person; readonly reason: string } | null>(null);
+  const { send } = useFirstAsk(() => getToken?.());
+  const asks = useMemo<GuestAsks | null>(() => (canAsk ? { ask: (person, reason) => setWanted({ person, reason }), isCardKept: true } : null), [canAsk]);
+  const window = wanted && signIn(() => setWanted(null), "register", { reason: wanted.reason, onSignedIn: () => void send(wanted.person) });
+  return { asks, window };
 }
 
 /** What a friend's link comes to in this lobby. */

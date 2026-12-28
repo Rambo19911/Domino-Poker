@@ -27,9 +27,11 @@ describe("the card of somebody else", () => {
     expect(cardOffer(ME, ANNA, null)).toEqual({ is: "unknown" });
   });
 
-  it("offers a guest nothing, whatever is known", () => {
+  it("offers a guest nothing, whatever is known, but for the way to an account where there is one", () => {
     expect(cardOffer(null, ANNA, null)).toEqual({ is: "nothing" });
     expect(cardOffer(null, ANNA, annaOn("friends"))).toEqual({ is: "nothing" });
+    expect(cardOffer(null, ANNA, null, true)).toEqual({ is: "register" });
+    expect(cardOffer(ME, ANNA, null, true)).toEqual({ is: "unknown" });
   });
 });
 

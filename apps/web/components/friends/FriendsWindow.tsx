@@ -3,6 +3,7 @@
 import type { social } from "@domino-poker/shared";
 import { useCallback, useMemo, useRef, useState } from "react";
 
+import type { Asked } from "../../lib/friends/guestAsks";
 import type { FriendTexts } from "../../lib/friends/texts";
 import { ownCodeIn, useFriendLists } from "../../lib/friends/useFriendLists";
 import { useFriendWords } from "../../lib/friends/useFriendWords";
@@ -32,6 +33,8 @@ export interface FriendsWindowProps {
   readonly token: string | null;
   /** The player's own picture. */
   readonly ownAvatar: string | null;
+  /** What came of an ask that was made on the way here. */
+  readonly askedBefore?: Asked | null;
   /** Goes to a friend's table; undefined: the reader has one of their own to be at. */
   readonly onJoin: ((table: Table) => void) | undefined;
   readonly onClose: () => void;
@@ -43,7 +46,7 @@ export function FriendsWindow(props: FriendsWindowProps) {
   return words === null ? null : <Friends {...props} words={words} />;
 }
 
-function Friends({ audio, labels, locale, token, ownAvatar, words, onJoin, onClose }: FriendsWindowProps & { readonly words: FriendTexts }) {
+function Friends({ audio, labels, locale, token, ownAvatar, askedBefore = null, words, onJoin, onClose }: FriendsWindowProps & { readonly words: FriendTexts }) {
   const { lists, hasFailed, refresh } = useFriendLists(token);
   const [isRulesOpen, setIsRulesOpen] = useState(false);
   const [asked, setAsked] = useState<Pick<AskFirstProps, "deed" | "person"> | null>(null);
@@ -78,7 +81,7 @@ function Friends({ audio, labels, locale, token, ownAvatar, words, onJoin, onClo
             {isPhone ? link.part : null}
             <section className="friendsList" aria-busy={lists === null && !hasFailed}>
               {lists !== null ? (
-                <FriendList lists={lists} ways={ways} />
+                <FriendList lists={lists} askedBefore={askedBefore} ways={ways} />
               ) : hasFailed ? (
                 <div className="friendsSaid">
                   <p role="alert">{words("loadFailed")}</p>

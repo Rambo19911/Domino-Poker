@@ -21,11 +21,12 @@ export interface AskFirstProps {
   readonly labels: AppStrings;
   readonly words: FriendTexts;
   readonly playClick: () => void;
+  readonly onDone?: (deed: AskedDeed) => void;
   readonly onClose: () => void;
 }
 
 /** Asks before a friend is removed or somebody is blocked, and says what a block does. */
-export function AskFirst({ deed, person, token, labels, words, playClick, onClose }: AskFirstProps) {
+export function AskFirst({ deed, person, token, labels, words, playClick, onDone, onClose }: AskFirstProps) {
   const { send, isBusy, problem } = useDeed(token, person);
   const { name } = person;
   const said = problem && saidOf(problem, name, words);
@@ -36,7 +37,8 @@ export function AskFirst({ deed, person, token, labels, words, playClick, onClos
   const go = async (): Promise<void> => {
     playClick();
     const outcome = await send(deed);
-    if (outcome !== DONE[deed] && outcome !== "gone") return;
+    if (outcome === DONE[deed]) onDone?.(deed);
+    else if (outcome !== "gone") return;
     keyboardStays();
     onClose();
   };

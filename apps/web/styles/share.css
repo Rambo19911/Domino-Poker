@@ -118,6 +118,27 @@
   font-size: 14px;
 }
 
+/* The friends who can come at once, in the place of that picture. The last one that has no room fades out: there are more. */
+.callFriends {
+  max-height: min(390px, 100dvh - var(--app-top) - 330px);
+  margin: 0 -12px;
+  padding: 0 0 16px;
+  overflow: hidden auto;
+  list-style: none;
+  mask: linear-gradient(#000 calc(100% - 28px), transparent);
+  overscroll-behavior: contain;
+}
+
+/* Who was called: a word now, and nothing to press. */
+.callFriends .uiButton[aria-disabled="true"] {
+  background: none;
+  cursor: default;
+}
+
+.shareOwnList {
+  width: 100%;
+}
+
 /* A phone on its side: the ways to send it matter more than the picture. */
 @media (max-height: 600px) {
   .sharePreview img {

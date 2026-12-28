@@ -3,13 +3,16 @@
 import { friendListsSchema, inviteCodeSchema, type FriendLists, type social } from "@domino-poker/shared";
 
 import type { Told } from "./deeds";
-import { LatestAnswer, useLatestAnswer, type AnswerNow } from "./latestAnswer";
+import { LatestAnswer, useKnown, useLatestAnswer, type AnswerNow } from "./latestAnswer";
 
 /** Whom an account has to do with. The window opens with what is known, and the link to a table needs no question of its own. */
 const latest = new LatestAnswer<FriendLists>("/friends", friendListsSchema);
 
 /** What is known of the account already; null: nothing. */
 export const knownLists = (token: string | null): FriendLists | null => latest.known(token);
+
+/** The same for a component, which is drawn again when it changes. */
+export const useKnownLists = (token: string | null): FriendLists | null => useKnown(latest, token);
 
 /** Null: the server did not answer, or not with lists. */
 export const fetchLists = (token: string): Promise<FriendLists | null> => latest.ask(token);

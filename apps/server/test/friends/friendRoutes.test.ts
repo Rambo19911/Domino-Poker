@@ -1,6 +1,7 @@
 import type { AddressInfo } from "node:net";
 
 import {
+  calledFriendSchema,
   claimedFriendSchema,
   foundPlayerSchema,
   friendDeedSchema,
@@ -11,6 +12,7 @@ import {
   invitedFriendsSchema,
   STARTING_COINS,
   type FriendLists,
+  type PublicKey,
   type social
 } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,6 +21,7 @@ import { FriendService } from "../../src/friends/FriendService.js";
 import { createFriendHandler } from "../../src/friends/friendRoutes.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
 import type { SocialLink } from "../../src/social/SocialGateway.js";
+import { Calls } from "../../src/social/Calls.js";
 import { SocialHub } from "../../src/social/SocialHub.js";
 import { FriendStore } from "../../src/storage/FriendStore.js";
 import { ParcelStore } from "../../src/storage/ParcelStore.js";
@@ -37,7 +40,8 @@ const NOW = 1_800_000_000_000;
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-const { maxFriends, inviteGames, inviteDaysPlayed, claimHours } = FRIENDS_CONFIG;
+const { maxFriends, inviteGames, inviteDaysPlayed, claimHours, callSeconds } = FRIENDS_CONFIG;
+const ROOM = { id: "room-1", code: "ABCD2345", visibility: "private", hostPlayerId: "ann", createdAt: NOW, expiresAt: NOW + HOUR, numberOfRounds: 7, entryFee: 0, pot: 0 } as const;
 
 /** eve and fay are there for `everybodyTold` alone. */
 const PEOPLE = ["ann", "ben", "cid", "dan", "eve", "fay"] as const;
@@ -68,6 +72,9 @@ describe.each([
     let drop: () => Promise<void>;
     let clock: FakeClock;
     let hub: SocialHub;
+    /** The one room of the test: who sits in it, and whether it waits. */
+    let room: { sits: readonly Name[]; status: "WAITING" | "IN_GAME" };
+    let calls: Calls;
     let server: ReturnType<typeof createHealthHttpServer>;
     let isBonusOn: boolean;
     /** For whom something was said to wait, and how much. */
@@ -107,7 +114,18 @@ describe.each([
           return answer;
         }
       };
-      const service = new FriendService({ db, accounts: storage, games: storage, hub, isBonusOn: () => isBonusOn, onLaid: (bonuses) => bonuses.forEach(({ userId, coins }) => laid.push(`${userId.replace("account-", "")} ${coins}`)), clock: clock.now, log });
+      room = { sits: ["ann"], status: "WAITING" };
+      calls = new Calls({
+        poker: {
+          hasRoom: (id) => id === ROOM.id,
+          findRoom: () => ({ ...ROOM, status: room.status, seats: [0, 1, 2, 3].map((index) => (room.sits[index] === undefined ? { index, kind: "empty" } : { index, kind: "human", playerId: room.sits[index] })) })
+        },
+        sessions: { getSeatProfile: (who) => ({ publicKey: [...names].find(([, name]) => name === who)![0] as PublicKey, username: who, avatar: "avatar-01", title: "student" }) },
+        hub,
+        mayStartGame: () => true,
+        clock: clock.now
+      });
+      const service = new FriendService({ db, accounts: storage, games: storage, hub, calls, isBonusOn: () => isBonusOn, onLaid: (bonuses) => bonuses.forEach(({ userId, coins }) => laid.push(`${userId.replace("account-", "")} ${coins}`)), clock: clock.now, log });
       const auth = {
         resolveToken: async (token: string) => {
           const user = await storage.getUserById(idOf(token));
@@ -121,7 +139,7 @@ describe.each([
 
     afterEach(async () => {
       await new Promise((resolve) => server.close(resolve));
-      await hub.stop();
+      await Promise.all([hub.stop(), calls.stop()]);
       await drop();
       expectNoAccountIds(sent, ["account-"]);
       expect(logged).toEqual([]);
@@ -441,6 +459,65 @@ describe.each([
         expect(await request("ann", "GET", "/friendship")).toEqual([404, { error: "Not found" }]);
         const preflight = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/friends/ask`, { method: "OPTIONS", headers: { origin: ORIGIN } });
         expect([preflight.status, preflight.headers.get("access-control-allow-origin")]).toEqual([204, ORIGIN]);
+      });
+    });
+
+    describe("a friend is called to one's table", () => {
+      const call = async (who: Name, to: string, body: object = { player: to, room: ROOM.id }): Promise<string> => {
+        const [status, answer] = (await request(who, "POST", "/friends/call", body)) as [number, { error?: string }];
+        return status === 200 ? calledFriendSchema.parse(answer).answer : `${status} ${answer.error}`;
+      };
+      const callsTo = ({ heard }: Page): string[] => heard.flatMap((message) => (message.type === "SOCIAL_CALL" ? [`${message.player.name} ${message.code}`] : []));
+
+      it("hears of it on every page they have open, and it is written nowhere", async () => {
+        await befriend("ann", "ben");
+        const [ann, ben, bensPhone, cid] = [await come("ann"), await come("ben"), await come("ben"), await come("cid")];
+        const written = vi.spyOn(storage, "runScript");
+        expect(await call("ann", await keyOf("ben"))).toBe("called");
+        for (const [script] of written.mock.calls) for (const { sql } of [...(script as Iterable<{ sql: string }>)]) expect(sql).not.toMatch(/INSERT|UPDATE|DELETE/u);
+        written.mockRestore();
+        expect([ann, ben, bensPhone, cid].map(callsTo)).toEqual([[], ["ann ABCD2345"], ["ann ABCD2345"], []]);
+      });
+
+      it("nobody else can be called: a stranger, who has blocked, who was asked and who is not here are answered alike and hear nothing", async () => {
+        await befriend("ann", "ben");
+        const [ben, cid, dan] = [await come("ben"), await come("cid"), await come("dan")];
+        await deed("ann", "ask", "dan");
+        expect(await deed("ben", "block", "ann")).toBe("blocked");
+        await befriend("ann", "fay");
+        const nobody = "0".repeat(32);
+        const answers = [];
+        for (const key of [await keyOf("ben"), await keyOf("cid"), await keyOf("dan"), await keyOf("fay"), await keyOf("ann"), nobody]) answers.push(await call("ann", key));
+        expect(new Set(answers)).toEqual(new Set(["409 offline"]));
+        expect([ben, cid, dan].map(callsTo)).toEqual([[], [], []]);
+      });
+
+      it("a table one does not sit at, or that waits no more, calls nobody", async () => {
+        await befriend("ann", "ben");
+        const ben = await come("ben");
+        room = { sits: ["cid"], status: "WAITING" };
+        expect(await call("ann", await keyOf("ben"))).toBe("409 table_gone");
+        room = { sits: ["ann"], status: "IN_GAME" };
+        expect(await call("ann", await keyOf("ben"))).toBe("409 table_gone");
+        expect(await call("ann", await keyOf("ben"), { player: await keyOf("ben"), room: "another" })).toBe("409 table_gone");
+        expect(callsTo(ben)).toEqual([]);
+      });
+
+      it(`disturbs a friend once in ${callSeconds} s, and an account asks no more than sixty times a minute`, async () => {
+        await befriend("ann", "ben");
+        const ben = await come("ben");
+        const key = await keyOf("ben");
+        for (let n = 0; n < 60; n += 1) expect(await call("ann", key)).toBe("called");
+        expect(await call("ann", key)).toBe("429 rate_limited");
+        expect(callsTo(ben)).toEqual(["ann ABCD2345"]);
+        clock.advance(MINUTE);
+        expect([await call("ann", key), callsTo(ben).length]).toEqual(["called", 2]);
+      });
+
+      it("takes a player and a room, and nothing else", async () => {
+        const player = await keyOf("ben");
+        for (const body of [{}, { player }, { room: ROOM.id }, { player, room: "" }, { player, room: "x".repeat(65) }, { player: "ben", room: ROOM.id }, { player, room: ROOM.id, more: 1 }]) expect(await call("ann", "", body)).toBe("400 invalid_input");
+        expect((await request(null, "POST", "/friends/call", { player, room: ROOM.id }))[0]).toBe(401);
       });
     });
 

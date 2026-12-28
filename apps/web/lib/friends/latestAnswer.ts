@@ -54,6 +54,9 @@ export class LatestAnswer<Said> extends Kept<{ readonly token: string; readonly 
   }
 }
 
+/** What is known of the account, and nothing is asked. */
+export const useKnown = <Said>(latest: LatestAnswer<Said>, token: string | null): Said | null => useSyncExternalStore(latest.subscribe, () => latest.known(token), () => null);
+
 export interface AnswerNow<Said> {
   /** Null: not known yet. */
   readonly said: Said | null;
@@ -83,6 +86,6 @@ export function useLatestAnswer<Said>(latest: LatestAnswer<Said>, token: string 
     };
   }, [latest, token, times]);
 
-  const said = useSyncExternalStore(latest.subscribe, () => latest.known(token), () => null);
+  const said = useKnown(latest, token);
   return { said, hasFailed: answer !== null && answer.token === token && answer.hasFailed, refresh };
 }

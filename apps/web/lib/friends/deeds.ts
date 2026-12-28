@@ -23,7 +23,9 @@ import { fetchLists, noteDeed } from "./useFriendLists";
 export type Deed = "ask" | "accept" | "decline" | "remove" | "block" | "unblock";
 
 /** What comes of a deed: what the server says of it, or why it could not be asked. */
-export type Outcome = FriendDeedDone | FriendRefusal | "tooFast" | "noConnection" | "failed";
+export type Outcome = FriendDeedDone | FriendRefusal | NoAnswer;
+/** What may stop any question. */
+export type NoAnswer = "tooFast" | "noConnection" | "failed";
 
 const bodyOf = (deed: Deed, { u }: social.Person) => (deed === "accept" || deed === "decline" ? { player: u, accept: deed === "accept" } : { player: u });
 
@@ -31,7 +33,7 @@ const bodyOf = (deed: Deed, { u }: social.Person) => (deed === "accept" || deed 
 export async function doDeed(token: string | null, deed: Deed, person: social.Person): Promise<Outcome> {
   const path = deed === "accept" || deed === "decline" ? "answer" : deed;
   const answer = await requestJson<unknown>(`/friends/${path}`, inTime(jsonInit("POST", bodyOf(deed, person), token ?? undefined)));
-  const outcome = answer.ok ? (friendDeedSchema.safeParse(answer.data).data?.answer ?? "failed") : refusalIn(answer);
+  const outcome = answer.ok ? (friendDeedSchema.safeParse(answer.data).data?.answer ?? "failed") : refusalIn(answer, FRIEND_REFUSALS);
   if (token !== null && isTold(outcome)) {
     noteDeed(token, person, outcome);
     // Without the social line nobody else would say what is so now.
@@ -43,7 +45,7 @@ export async function doDeed(token: string | null, deed: Deed, person: social.Pe
 /** Asks whoever has this name, in whatever case it is written, to be friends. `name`: as they write it themselves. */
 export async function askByName(token: string | null, name: string): Promise<{ readonly outcome: Outcome; readonly name: string }> {
   const answer = await requestJson<unknown>(`/friends/find?name=${encodeURIComponent(name)}`, inTime(jsonInit("GET", undefined, token ?? undefined)));
-  if (!answer.ok) return { outcome: refusalIn(answer), name };
+  if (!answer.ok) return { outcome: refusalIn(answer, FRIEND_REFUSALS), name };
   const found = foundPlayerSchema.safeParse(answer.data).data;
   if (found === undefined) return { outcome: "failed", name };
   return found.player === null ? { outcome: "gone", name } : { outcome: await doDeed(token, "ask", found.player), name: found.player.name };
@@ -65,13 +67,11 @@ export async function claimLink(token: string, code: string, waits?: readonly nu
   return claimedFriendSchema.safeParse(answer.data).data ?? null;
 }
 
-const REFUSALS: ReadonlySet<string> = new Set(FRIEND_REFUSALS);
-const isRefusal = (error: string): error is FriendRefusal => REFUSALS.has(error);
-
-function refusalIn({ status, error }: Extract<AuthResult<unknown>, { readonly ok: false }>): Outcome {
+/** Why nothing was done: one of the `refusals` the server has for that question, or what may stop any. */
+export function refusalIn<R extends string>({ status, error }: Extract<AuthResult<unknown>, { readonly ok: false }>, refusals: readonly R[]): R | NoAnswer {
   if (status === 0) return "noConnection";
   if (status === 429) return "tooFast";
-  return isRefusal(error) ? error : "failed";
+  return refusals.find((refusal) => refusal === error) ?? "failed";
 }
 
 const DONE: ReadonlySet<Outcome> = new Set<Outcome>(FRIEND_DEEDS);

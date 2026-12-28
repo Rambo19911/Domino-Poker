@@ -511,6 +511,17 @@ describe("the way to one's friends", () => {
     expect(shownLayers()).toEqual([]);
   });
 
+  it("has a dot while a friend calls to their table, and says who", async () => {
+    await open();
+    act(() => void StubSocket.last.up());
+    tell(state([online(ANNA)]));
+    const call = { type: "SOCIAL_CALL", player: { u: ANNA, name: "Anna", avatar: "avatar-01" }, code: "ABCD2345" };
+    tell(call);
+    expect(shown()).toEqual(both("Friends, Anna calls you to a table, 1 online", "1", "a dot"));
+    tell({ ...call, over: true });
+    expect(shown()).toEqual(both("Friends, 1 online", "1", "no dot"));
+  });
+
   it("says how many friends are online, team mates left out, and nothing while that is nobody or not known", async () => {
     await open();
     expect(shown(), "before the server's first word").toEqual(both("Friends", "no number", "no dot"));

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { RoomView } from "@domino-poker/shared";
+import type { FriendLists, RoomView, social } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,6 +13,7 @@ import type { AudioSettings } from "../../lib/useAudioSettings";
 import { SocialLineProvider } from "../../lib/social/SocialLineProvider";
 import { fakeConnection } from "../live/fakeServer";
 import { StubSocket, stubSockets } from "../live/stubSocket";
+import { keyOf } from "../publicKey";
 
 /** The room that waits, for who sits in it: where Invite stands, and what one press on it gives to a friend. */
 
@@ -50,10 +51,22 @@ const joined = (seats: readonly string[], more?: Partial<RoomView>) => ({ type: 
 
 /** What the server says to `GET /friends`: each answer waits until the test gives it. */
 const friends: { readonly token: string | null; readonly answer: (status: number, body: unknown) => Promise<void> }[] = [];
+/** Every call that was sent, and what the next comes to: a status and its word, nothing at all without a connection, or no answer yet. */
+const called: { readonly by: string | undefined; readonly player: string; readonly room: string }[] = [];
+let callEnds: readonly [status: number, word?: string] | "offline" | "waits";
 function stubFriends(): void {
   friends.length = 0;
-  vi.stubGlobal("fetch", (address: string, { headers }: { headers: Record<string, string> }) =>
-    new Promise<Response>((resolve) => {
+  called.length = 0;
+  callEnds = [200];
+  vi.stubGlobal("fetch", (address: string, { headers, body }: { headers: Record<string, string>; body?: string }) =>
+    new Promise<Response>((resolve, reject) => {
+      if (new URL(address).pathname === "/friends/call") {
+        called.push({ by: headers.authorization, ...(JSON.parse(body!) as { player: string; room: string }) });
+        if (callEnds === "offline") return reject(new Error("offline"));
+        if (callEnds === "waits") return undefined;
+        const [status, word] = callEnds;
+        return resolve(Response.json(status === 200 ? { answer: word ?? "called" } : { error: word }, { status }));
+      }
       if (new URL(address).pathname !== "/friends") return resolve(new Response("{}", { status: 404 }));
       friends.push({
         token: headers.authorization?.replace("Bearer ", "") ?? null,
@@ -311,5 +324,144 @@ describe("the player's own code in the link", () => {
     expect(link().value).toBe(`${TABLE}/${OWN}`);
     act(() => StubSocket.last.emit({ type: "SOCIAL_STATE", now: 2, online: [], unread: { letters: 0, requests: 0, team: 0, teamRequests: 0, friends: 0 } }));
     expect(friends).toHaveLength(2);
+  });
+});
+
+describe("the friends who are here", () => {
+  const person = (name: string): social.Person => ({ u: keyOf(name), name, avatar: "avatar-01" });
+  const listsWith = (...names: string[]): FriendLists => ({ ...lists(OWN), friends: names.map(person) });
+  const at = (name: string, place: social.Place | null = null, friend = true): social.PersonState => ({ u: keyOf(name), friend, online: true, place });
+  const gone = (name: string): social.PersonState => ({ u: keyOf(name), friend: true, online: false, seenAt: null });
+  const tell = (frame: object) => act(() => StubSocket.last.emit(frame));
+  const moves = (...changes: social.PersonState[]) => tell({ type: "SOCIAL_PRESENCE", changes });
+  const rows = () => within(dialog()!).queryAllByRole("listitem");
+  const names = () => rows().map((row) => row.querySelector("b")!.textContent);
+  const row = (name: string) => rows().find((each) => each.querySelector("b")!.textContent === name)!;
+  const button = (name: string) => within(row(name)).getByRole("button");
+  const word = (name: string) => button(name).textContent;
+  const problem = () => screen.queryByRole("alert")?.textContent;
+
+  /** The player waits at a table, and these are online. */
+  async function wait(online: readonly social.PersonState[], names = ["Zoe", "Ben", "Anna", "Carl"], room = joined([ME, "", "", ""])) {
+    const table = await mount(room, { token: tokens.first });
+    await friends[0]!.answer(200, listsWith(...names));
+    act(() => void StubSocket.last.up());
+    tell({ type: "SOCIAL_STATE", now: 1, online, unread: { letters: 0, requests: 0, team: 0, teamRequests: 0, friends: 0 } });
+    return table;
+  }
+
+  it("stand over the link, by name, each with a button: not who is away, at a table already, or only of the same team", async () => {
+    await wait([at("Zoe"), at("Anna"), at("Ben", { kind: "poker", state: "playing" }), at("Mate", null, false)]);
+    await press(invites()[0]!);
+    expect(names()).toEqual(["Anna", "Zoe"]);
+    expect(button("Anna")).toBe(within(dialog()!).getByRole("button", { name: "Call Anna" }));
+    expect(rows()[0]!.compareDocumentPosition(link()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    moves(at("Ben"), at("Zoe", { kind: "private" }));
+    expect(names()).toEqual(["Anna", "Ben"]);
+  });
+
+  it("without any the window is the link alone, and nobody is asked anything", async () => {
+    await wait([at("Mate", null, false), at("Ben", { kind: "cup" })]);
+    const asked = friends.length;
+    await press(invites()[0]!);
+    moves(at("Teammate", null, false));
+    expect([rows(), friends.length]).toEqual([[], asked]);
+    expect(link().value).toBe(`${TABLE}/${OWN}`);
+  });
+
+  it("one whose name is not known yet comes with newer lists, which are asked for once", async () => {
+    await wait([at("Anna")]);
+    await press(invites()[0]!);
+    const asked = friends.length;
+    moves(at("Dora"));
+    expect([names(), friends.length]).toEqual([["Anna"], asked + 1]);
+    await friends.at(-1)!.answer(200, listsWith("Anna", "Dora"));
+    expect([names(), friends.length]).toEqual([["Anna", "Dora"], asked + 1]);
+  });
+
+  it("are called no more once people have every seat, also in a window that is open", async () => {
+    const table = await wait([at("Anna")]);
+    await press(invites()[0]!);
+    expect(names()).toEqual(["Anna"]);
+    table.emit(joined([ME, "Ann", "Ben", "Cid"]));
+    expect(names()).toEqual([]);
+  });
+
+  it("while a call is on its way its button waits, and takes no other press", async () => {
+    await wait([at("Anna")]);
+    await press(invites()[0]!);
+    const waits = () => ["aria-disabled", "aria-busy"].map((name) => button("Anna").getAttribute(name));
+    expect(waits()).toEqual([null, null]);
+    callEnds = "waits";
+    await press(button("Anna"));
+    expect([word("Anna"), ...waits()]).toEqual(["Call", "true", "true"]);
+    await press(button("Anna"));
+    expect(called).toHaveLength(1);
+  });
+
+  it("one press calls the friend to this table, and for 30 s no other press does", async () => {
+    vi.useFakeTimers();
+    await wait([at("Anna"), at("Ben")]);
+    await press(invites()[0]!);
+    await press(button("Anna"));
+    expect(called).toEqual([{ by: `Bearer ${tokens.first}`, player: keyOf("Anna"), room: "room-1" }]);
+    expect([word("Anna"), word("Ben"), within(dialog()!).getByRole("status").textContent]).toEqual(["Called", "Call", "Called Anna"]);
+    await press(button("Anna"));
+    expect(called).toHaveLength(1);
+    // The window opened anew still knows it.
+    await press(within(dialog()!).getByRole("button", { name: "Close" }));
+    act(() => vi.advanceTimersByTime(20_000));
+    await press(invites()[0]!);
+    expect(word("Anna")).toBe("Called");
+    act(() => vi.advanceTimersByTime(10_100));
+    expect(word("Anna")).toBe("Call");
+    await press(button("Anna"));
+    expect(called).toHaveLength(2);
+  });
+
+  it.each([
+    [[409, "offline"], "Offline"],
+    [[409, "table_gone"], "This table is no longer waiting"],
+    [[409, "later"], "New games start after the update."],
+    [[429, "rate_limited"], "Too many tries. Wait a moment."],
+    [[500, "internal_error"], "That did not work. Try again."],
+    [[200, "a word of a newer server"], "That did not work. Try again."],
+    ["offline", "No connection. Try again in a moment."]
+  ] as const)("a call that comes to %j says why, and may be tried again", async (ends, said) => {
+    await wait([at("Anna")]);
+    await press(invites()[0]!);
+    callEnds = ends;
+    await press(button("Anna"));
+    expect([problem(), word("Anna")]).toEqual([said, "Call"]);
+    callEnds = [200];
+    await press(button("Anna"));
+    expect([problem(), word("Anna")]).toEqual([undefined, "Called"]);
+  });
+
+  it("keep their places while the hand is at work in the window: who comes or goes meanwhile moves nobody", async () => {
+    vi.useFakeTimers();
+    await wait([at("Ben"), at("Carl")]);
+    await press(invites()[0]!);
+    fireEvent.pointerMove(link());
+    moves(at("Anna"), gone("Ben"));
+    expect(names()).toEqual(["Ben", "Carl"]);
+    act(() => vi.advanceTimersByTime(1_100));
+    expect(names()).toEqual(["Anna", "Carl"]);
+  });
+
+  it("on a phone they come before its own list of apps, which one more press opens; with nobody here the list opens at once", async () => {
+    const { shared } = browser({ held: true, share: () => Promise.resolve() });
+    await wait([at("Anna")]);
+    await press(invites()[0]!);
+    expect([names(), shared!.mock.calls]).toEqual([["Anna"], []]);
+    expect(within(dialog()!).queryAllByRole("link")).toEqual([]);
+    const own = within(dialog()!).getByRole("button", { name: "Share" });
+    expect([own.dataset.variant, button("Anna").dataset.variant], "one kind of button is the first").toEqual(["secondary", "primary"]);
+    await press(own);
+    expect(shared).toHaveBeenCalledExactlyOnceWith({ text: words("previewTable"), url: `${TABLE}/${OWN}` });
+    await press(within(dialog()!).getByRole("button", { name: "Close" }));
+    moves(gone("Anna"));
+    await press(invites()[0]!);
+    expect([shared!.mock.calls.length, dialog()]).toEqual([2, null]);
   });
 });

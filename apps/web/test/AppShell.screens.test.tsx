@@ -66,6 +66,8 @@ const fake = vi.hoisted(() => ({
   fives: false,
   /** The connection's link changes. */
   link: (_link: string): void => undefined,
+  /** The multiplayer room the player is in, as the games' socket tells it. */
+  room: undefined as object | undefined,
   wantReload: vi.fn(),
   /** How many times the rooms' screen was put on the page: once while it is held. */
   roomsMounts: 0
@@ -147,7 +149,8 @@ vi.mock("../lib/live/browserConnection", () => ({
       fake.link = listener;
       return () => undefined;
     },
-    gameView: () => ({ lastError: { code: "PROTOCOL_VERSION_MISMATCH", message: "" } })
+    onGameView: () => () => undefined,
+    gameView: () => ({ lastError: { code: "PROTOCOL_VERSION_MISMATCH", message: "" }, room: fake.room, identity: { displayId: "Marta" } })
   })
 }));
 vi.mock("../lib/cup/useCup", async (original) => {
@@ -400,6 +403,7 @@ beforeEach(() => {
   fake.classic = false;
   fake.fives = false;
   fake.cup = undefined;
+  fake.room = undefined;
   fake.look = {};
   window.localStorage.clear();
   window.sessionStorage.clear();
@@ -1368,6 +1372,108 @@ describe("a friend's table, from the lobby", () => {
     await mount(SIGNED_IN);
     expect(shown().dataset.screen).toBe("lobby");
     expect(screen.queryByRole("button", { name: "join poker" })).toBeNull();
+  });
+});
+
+describe("a friend calls the player to their table", () => {
+  const TO_TABLE = { screen: "mp-lobby", invite: JSON.stringify({ game: "poker", code: "ABCD2345" }) };
+  const notice = () => document.querySelector(".callNotice[data-state='open']");
+  const LEAVE = "Return to the lobby and end the current game?";
+  const seats = [{ kind: "human", displayId: "Marta" }];
+
+  async function called(): Promise<void> {
+    act(() => {
+      StubSocket.last.up().emit({ type: "SOCIAL_STATE", now: 1, online: [], unread: {} });
+      StubSocket.last.emit({ type: "SOCIAL_CALL", player: { u: PUBLIC_KEY, name: "Anna", avatar: "avatar-01" }, code: "ABCD2345", over: false });
+    });
+    await act(async () => void (await import("../lib/friends/texts")));
+    await settle();
+  }
+
+  it("is a press away from the lobby, from the rooms of the other games and from a pyramid", async () => {
+    fake.classic = true;
+    fake.pyramidDay.mockResolvedValue({ ok: false, status: 404, error: "not_found" });
+    for (const way of [[], ["classic rooms"], ["pyramid", "practice hard"]]) {
+      await mount(SIGNED_IN);
+      for (const step of way) await press(step);
+      await called();
+      await press("Accept Anna");
+      expect(shown().dataset, way.join()).toMatchObject(TO_TABLE);
+      expect(notice()).toBeNull();
+      cleanup();
+      window.sessionStorage.clear();
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it.each([["Domino Poker", ["play"], "game"], ["Classic Domino", ["classic bots", "play hard"], "classic"]] as const)("over a game of %s against bots the player is asked first, for that game is lost", async (_game, way, there) => {
+    fake.classic = true;
+    await mount(SIGNED_IN);
+    for (const step of way) await press(step);
+    await screen.findByTestId("screen");
+    await called();
+    await press("Accept Anna");
+    expect([shown().dataset.screen, notice(), screen.queryByText(LEAVE) === null]).toEqual([there, null, false]);
+    await press("Cancel");
+    await waitFor(() => expect(screen.queryByText(LEAVE)).toBeNull());
+    expect(shown().dataset.screen).toBe(there);
+    await called();
+    await press("Accept Anna");
+    await press("Exit");
+    expect(shown().dataset).toMatchObject(TO_TABLE);
+    await waitFor(() => expect(screen.queryByText(LEAVE)).toBeNull());
+  });
+
+  it("a game that has its result is not lost: nobody is asked", async () => {
+    await mount(SIGNED_IN);
+    await press("play");
+    await press("finish first");
+    await called();
+    await press("Accept Anna");
+    expect(shown().dataset).toMatchObject(TO_TABLE);
+    // The next game is one to lose again.
+    await press("play bots instead");
+    await called();
+    await press("Accept Anna");
+    expect(screen.queryByText(LEAVE)).not.toBeNull();
+  });
+
+  it("does not come over a game with others: a match, a room of Classic Domino, a table of the cup", async () => {
+    fake.classic = true;
+    for (const [there, begin] of [
+      ["mp-lobby", () => ((fake.room = { status: "IN_GAME", seats }), press("multiplayer"))],
+      ["classic-rooms", async () => (await press("classic rooms"), press("sit down"))],
+      ["cup-table", async () => undefined]
+    ] as const) {
+      if (there === "cup-table") fake.table = { kind: "table", shown: "seat" };
+      await mount(SIGNED_IN);
+      await begin();
+      expect(shown().dataset.screen).toBe(there);
+      await called();
+      expect(notice(), there).toBeNull();
+      cleanup();
+      fake.room = undefined;
+      window.sessionStorage.clear();
+      window.localStorage.clear();
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it.each([["waits at another table", { status: "WAITING", seats }], ["looks on at a match of others", { status: "IN_GAME", seats: [{ kind: "human", displayId: "Ben" }] }]])("comes while the player %s", async (_where, room) => {
+    fake.room = room;
+    await mount(SIGNED_IN);
+    await press("multiplayer");
+    await called();
+    expect(notice()).not.toBeNull();
+  });
+
+  it("on a phone comes in the lobby, and not over a table, where there is no room for it", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("portrait"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    await mount(SIGNED_IN);
+    await called();
+    expect(notice()?.getAttribute("data-place")).toBe("lobby");
+    await press("play");
+    await waitFor(() => expect(notice()).toBeNull());
   });
 });
 

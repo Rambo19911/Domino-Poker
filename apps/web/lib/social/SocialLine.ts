@@ -1,11 +1,12 @@
-import { social } from "@domino-poker/shared";
+import { FRIENDS_CONFIG, social } from "@domino-poker/shared";
 
 import type { SharedConnection } from "../live/sharedConnection";
 import { Kept } from "./Kept";
-import { afterMessage, type SocialState } from "./socialState";
+import { afterMessage, type Call, type SocialState } from "./socialState";
 
 /** A page hidden for so long lets the line go: its player has left it open and gone. */
 const HIDDEN_MS = 10 * 60_000;
+const CALL_IS_NEW_MS = FRIENDS_CONFIG.callSeconds * 1_000;
 
 /**
  * The page's side of the social line: keeps it while an account is signed in, and holds what it tells.
@@ -67,10 +68,27 @@ export class SocialLine extends Kept<SocialState | null> {
     };
   }
 
+  /** The player has seen the call: it is no news any more, and stays for as long as it leads to a table. */
+  noteCall(call: Call): void {
+    this.changeCalls((calls) => calls.map((each) => (each === call ? { ...call, isNew: false } : each)));
+  }
+
+  /** The player does not come. Nobody is told. */
+  putCallAway({ player }: Call): void {
+    this.changeCalls((calls) => calls.filter((each) => each.player.u !== player.u));
+  }
+
+  private changeCalls(change: (calls: readonly Call[]) => readonly Call[]): void {
+    const state = this.get();
+    if (state !== null) this.become({ ...state, calls: change(state.calls) });
+  }
+
   private receive(frame: unknown): void {
     const message = social.readServerMessage(frame);
     if (message === null) return;
     this.become(afterMessage(this.get(), message));
+    const call = message.type === "SOCIAL_CALL" && !message.over ? this.get()?.calls.at(-1) : undefined;
+    if (call !== undefined) setTimeout(() => this.noteCall(call), CALL_IS_NEW_MS);
     this.hearers.forEach((hear) => hear(message));
   }
 }

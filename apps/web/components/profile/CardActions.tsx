@@ -1,19 +1,22 @@
 "use client";
 
 import type { PublicKey, social } from "@domino-poker/shared";
-import { useId, useState, type ReactNode } from "react";
+import { useContext, useId, useState, type ReactNode } from "react";
 
 import { cardOffer, type CardOffer } from "../../lib/friends/cardOffer";
 import { saidOf, type Deed } from "../../lib/friends/deeds";
 import { keyboardStays, useLeavesFocus } from "../../lib/friends/focus";
+import { GuestAsksContext } from "../../lib/friends/guestAsks";
 import type { FriendTexts } from "../../lib/friends/texts";
 import { useDeed } from "../../lib/friends/useDeed";
 import { useFriendLists } from "../../lib/friends/useFriendLists";
 import { useFriendWords } from "../../lib/friends/useFriendWords";
-import { useSteadyHand, useSteadyLists } from "../../lib/friends/useSteadyOrder";
+import { useSteadyHand, useSteady } from "../../lib/friends/useSteadyOrder";
 import { useViewer, type Viewer } from "../../lib/friends/viewer";
 import type { AppStrings, Locale } from "../../lib/i18n";
-import { AskFirst, type AskedDeed } from "../friends/AskFirst";
+import { accountOf } from "../../lib/profile/player";
+import { mutes } from "../../lib/reactions/mutes";
+import { AskFirst, type AskedDeed, type AskFirstProps } from "../friends/AskFirst";
 import { MoreMenu } from "../friends/MoreMenu";
 import { OwnLinkWindow, ownShared } from "../friends/OwnLink";
 import { Sign } from "../friends/YesNo";
@@ -35,6 +38,8 @@ export interface CardActionsProps {
   /** The table's own actions stand over these, and are the first. */
   readonly isAtTable: boolean;
   readonly playClick: () => void;
+  /** Closes the card. */
+  readonly onLeave: () => void;
 }
 
 /**
@@ -42,20 +47,22 @@ export interface CardActionsProps {
  * it is the own link. `part`: the foot of the card, one line that is kept from the first moment. `window`: what is asked or
  * opened over the card; it goes beside its dialog, not into it. Nothing is asked of the server before there is a card.
  */
-export function useCardActions({ labels, locale, person, nameId, ownToken, isAtTable, playClick }: CardActionsProps): { readonly part: ReactNode; readonly window: ReactNode } {
+export function useCardActions({ labels, locale, person, nameId, ownToken, isAtTable, playClick, onLeave }: CardActionsProps): { readonly part: ReactNode; readonly window: ReactNode } {
   const { token, key } = useWhoLooks(person.u, ownToken);
-  const words = useFriendWords(token !== null, locale);
+  const canRegister = useContext(GuestAsksContext) !== null;
+  const words = useFriendWords(token !== null || canRegister, locale);
   const deed = useDeed(token, person);
   const [asked, setAsked] = useState<AskedDeed | null>(null);
   const { lists, hasFailed } = useFriendLists(token);
   const { isBusy, hand } = useSteadyHand();
   // What the player does themselves is seen at once.
-  const offer = cardOffer(key, person.u, useSteadyLists(lists, isBusy && !deed.isBusy && asked === null));
+  const offer = cardOffer(key, person.u, useSteady(lists, isBusy && !deed.isBusy && asked === null), canRegister);
   const { share, isOpen, close } = useShare();
 
   if (offer.is === "nothing") return { part: null, window: null };
   if (words === null) return { part: <div className="cardActions" />, window: null };
   const variant = variantBeside(isAtTable);
+  if (offer.is === "register") return { part: <RegisterFirst person={person} variant={variant} words={words} playClick={playClick} onLeave={onLeave} />, window: null };
   if (offer.is === "ownLink")
     return {
       part: <GiveOwnLink code={offer.code} variant={variant} words={words} playClick={playClick} onShare={share} />,
@@ -65,21 +72,46 @@ export function useCardActions({ labels, locale, person, nameId, ownToken, isAtT
     part: (
       <>
         <div className="cardActions" {...hand}>
-          {offer.is === "between" ? (
-            <Between offer={offer} name={person.name} nameId={nameId} deed={deed} variant={variant} labels={labels} words={words} playClick={playClick} onAsk={setAsked} />
-          ) : (
-            <p>{hasFailed && words("loadFailed")}</p>
-          )}
+          {offer.is === "unknown" ? <NotKnown hasFailed={hasFailed} words={words} /> : <Between offer={offer} name={person.name} nameId={nameId} deed={deed} variant={variant} labels={labels} words={words} playClick={playClick} onAsk={setAsked} />}
         </div>
         <Problem offer={offer} deed={deed} name={person.name} words={words} />
       </>
     ),
-    window: (
-      <Presence open={asked !== null}>
-        {asked && <AskFirst deed={asked} person={person} token={token} labels={labels} words={words} playClick={playClick} onClose={() => setAsked(null)} />}
-      </Presence>
-    )
+    window: <AskedFirst deed={asked} isAtTable={isAtTable} person={person} token={token} labels={labels} words={words} playClick={playClick} onClose={() => setAsked(null)} />
   };
+}
+
+/** The place of what is between the two, until that is known. */
+const NotKnown = ({ hasFailed, words }: { readonly hasFailed: boolean; readonly words: FriendTexts }) => <p>{hasFailed && words("loadFailed")}</p>;
+
+/** Whether that is to be done. */
+function AskedFirst({ deed, isAtTable, ...rest }: Omit<AskFirstProps, "deed" | "onDone"> & Pick<CardActionsProps, "isAtTable"> & { readonly deed: AskedDeed | null }) {
+  const onDone = (done: AskedDeed): void => {
+    if (isAtTable && done === "block") mute(rest.person);
+  };
+  return <Presence open={deed !== null}>{deed && <AskFirst {...rest} deed={deed} onDone={onDone} />}</Presence>;
+}
+
+/** What a guest is offered: the press leads to an account, and the ask goes out with it. */
+function RegisterFirst({ person, variant, words, playClick, onLeave }: Pick<CardActionsProps, "person" | "playClick" | "onLeave"> & { readonly variant: ButtonVariant; readonly words: FriendTexts }) {
+  const guestAsks = useContext(GuestAsksContext);
+  const press = (): void => {
+    playClick();
+    if (guestAsks?.isCardKept !== true) onLeave();
+    guestAsks?.ask(person, words("reasonFriends"));
+  };
+  return (
+    <div className="cardActions">
+      <DeedButton variant={variant} label={words("add")} isBusy={false} onPress={press} />
+    </div>
+  );
+}
+
+/** Nobody blocks somebody at a table and wants to go on reading them there. */
+function mute({ u, name }: social.Person): void {
+  const player = accountOf(u, { name, avatarSrc: null, loadout: undefined });
+  // An account is muted by its key, in whatever room.
+  if (player !== null) mutes.set(player, "", true);
 }
 
 /** A window has one button that is the first. */

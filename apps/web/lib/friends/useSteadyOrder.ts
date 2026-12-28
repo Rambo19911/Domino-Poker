@@ -1,6 +1,5 @@
 "use client";
 
-import type { FriendLists } from "@domino-poker/shared";
 import { useEffect, useRef, useState } from "react";
 
 /** After the hand has been still for so long, the list may move. */
@@ -46,12 +45,13 @@ function inOrderOf<T extends { readonly u: string }>(before: readonly T[], wante
 }
 
 /**
- * The lists as buttons that follow from them show them: while the hand `isBusy` there they stay as they were, for one that
- * becomes another between the look and the press does what nobody wanted.
+ * What rows and buttons follow from, as they show it: while the hand `isBusy` there it stays as it was, for one that
+ * becomes another between the look and the press does what nobody wanted. `now` is the same object while nothing of it
+ * changes; null: not known yet.
  */
-export function useSteadyLists(lists: FriendLists | null, isBusy: boolean): FriendLists | null {
-  const [held, setHeld] = useState(lists);
-  const shown = isBusy && held !== null ? held : lists;
+export function useSteady<T extends object | null>(now: T, isBusy: boolean): T {
+  const [held, setHeld] = useState(now);
+  const shown = isBusy && held !== null ? held : now;
   if (shown !== held) setHeld(shown);
   return shown;
 }

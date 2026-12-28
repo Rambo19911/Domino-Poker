@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { askByName, saidOf } from "../../lib/friends/deeds";
+import type { Asked } from "../../lib/friends/guestAsks";
 import type { FriendTexts } from "../../lib/friends/texts";
 import { Button } from "../ui/Button";
 import { TextField } from "../ui/TextField";
@@ -11,16 +12,21 @@ export interface AskFieldProps {
   readonly token: string | null;
   readonly words: FriendTexts;
   readonly playClick: () => void;
+  /** What came of an ask that was made on the way here; null: there was none. */
+  readonly before: Asked | null;
   /** Somebody new stands over the friends. */
   readonly onAsked: () => void;
 }
 
 /** Asks a player to be friends by their exact name, and says under it what came of that. */
-export function AskField({ token, words, playClick, onAsked }: AskFieldProps) {
+export function AskField({ token, words, playClick, before, onAsked }: AskFieldProps) {
   const [name, setName] = useState("");
   const [said, setSaid] = useState<string | null>(null);
   const [isAsking, setIsAsking] = useState(false);
   const isOnWay = useRef(false);
+  useEffect(() => {
+    if (before !== null) setSaid(saidOf(before.outcome, before.name, words));
+  }, [before, words]);
 
   const ask = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();

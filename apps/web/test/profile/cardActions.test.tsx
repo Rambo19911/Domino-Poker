@@ -405,6 +405,38 @@ describe("at a table", () => {
     expect(button("Add friend").getAttribute("data-variant")).toBe("secondary");
   });
 
+  it("who is blocked there is muted there too, and stays so when the block is taken back", async () => {
+    friends.replies = { block: 429, unblock: "unblocked" };
+    await openAtTable();
+    choose("Block");
+    const block = within(question("Block Marta?")).getByRole("button", { name: "Block" });
+    fireEvent.click(block);
+    await settle();
+    expect(buttons(), "nothing was done").toContain("Mute");
+    friends.replies = { block: "blocked", unblock: "unblocked" };
+    friends.lists = martaOn("blocked");
+    fireEvent.click(block);
+    await settle();
+    expect(buttons()).toEqual(["Close", "Send a gift", "Unmute", "Unblock"]);
+    friends.lists = NOBODY;
+    fireEvent.click(button("Unblock"));
+    await settle();
+    expect(buttons()).toEqual(["Close", "Send a gift", "Unmute", "Add friend", "Marta: more"]);
+    fireEvent.click(button("Unmute"));
+    expect(buttons()).toContain("Mute");
+  });
+
+  it("who is removed there is not muted", async () => {
+    friends.replies = { remove: "removed" };
+    friends.lists = martaOn("friends");
+    await openAtTable();
+    choose("Remove");
+    friends.lists = NOBODY;
+    fireEvent.click(within(screen.getAllByRole("dialog").at(-1)!).getByRole("button", { name: "Remove" }));
+    await settle();
+    expect(buttons()).toEqual(["Close", "Send a gift", "Mute", "Add friend", "Marta: more"]);
+  });
+
   it("one's own card has the link there too", async () => {
     viewer.is({ token, key: PUBLIC_KEY });
     await openAtTable(marta, { hasReactions: false });

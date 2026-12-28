@@ -62,8 +62,11 @@ export const serverMessageSchema = z.discriminatedUnion("type", [
    * one who did it too: their lists are old. `waiting`: how many ask the reader now.
    */
   z.object({ type: z.literal("SOCIAL_FRIEND"), kind: z.enum(["asked", "waits", "accepted", "gone"]), player: personSchema, waiting }),
-  /** A friend calls to the room they wait in. The code opens a private one too: this is the invitation. */
-  z.object({ type: z.literal("SOCIAL_CALL"), player: personSchema, code: z.string().min(1) }),
+  /**
+   * A friend calls to the room they wait in. The code opens a private one too: this is the invitation. `over`: that call
+   * leads nowhere any more, for the match has begun, the seats are taken, the friend has left, or the reader sits there.
+   */
+  z.object({ type: z.literal("SOCIAL_CALL"), player: personSchema, code: z.string().min(1), over: z.boolean().catch(false) }),
   /** A parcel waits; which, the page asks. */
   z.object({ type: z.literal("SOCIAL_PARCEL") }),
 

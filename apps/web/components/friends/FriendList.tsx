@@ -3,8 +3,8 @@
 import { FRIENDS_CONFIG, type FriendLists, type social } from "@domino-poker/shared";
 import { memo, useId, useLayoutEffect, useMemo, useRef } from "react";
 
-import { useLeavesFocus } from "../../lib/friends/focus";
 import { feeOf, nearestFirst, nearness, tableAt, whereWords } from "../../lib/friends/places";
+import type { Asked } from "../../lib/friends/guestAsks";
 import type { FriendTexts } from "../../lib/friends/texts";
 import { useSteadyHand, useSteadyOrder } from "../../lib/friends/useSteadyOrder";
 import type { AppStrings, Locale } from "../../lib/i18n";
@@ -13,10 +13,11 @@ import { useSocial } from "../../lib/social/useSocial";
 import { formatNumber } from "../../lib/text/format";
 import { CoinGif } from "../CoinGif";
 import { Decor } from "../decor/Decor";
-import { Button } from "../ui/Button";
 import { AskField } from "./AskField";
 import type { AskedDeed } from "./AskFirst";
 import { AskRows } from "./AskRows";
+import { CallRows } from "./CallRows";
+import { JoinButton } from "./JoinButton";
 import { MoreMenu } from "./MoreMenu";
 import { PersonRow } from "./PersonRow";
 
@@ -39,11 +40,13 @@ export interface FriendRowWays {
 
 export interface FriendListProps {
   readonly lists: FriendLists;
+  /** What came of an ask that was made on the way here. */
+  readonly askedBefore: Asked | null;
   readonly ways: FriendRowWays;
 }
 
-/** A field to ask somebody, those who ask and are asked, and the friends themselves: first those one can join. */
-export function FriendList({ lists, ways }: FriendListProps) {
+/** A field to ask somebody, those who call, who ask and are asked, and the friends themselves: first those one can join. */
+export function FriendList({ lists, askedBefore, ways }: FriendListProps) {
   const { words, token, playClick } = ways;
   const { friends, blocked } = lists;
   const { isBusy, hand } = useSteadyHand();
@@ -55,8 +58,9 @@ export function FriendList({ lists, ways }: FriendListProps) {
   const isEmpty = friends.length === 0;
   return (
     <>
-      <AskField token={token} words={words} playClick={playClick} onAsked={toTop} />
+      <AskField token={token} words={words} playClick={playClick} before={askedBefore} onAsked={toTop} />
       <div ref={rows} className="friendsRows" {...hand}>
+        <CallRows isBusy={isBusy} ways={ways} />
         <AskRows lists={lists} isBusy={isBusy} ways={ways} />
         {isEmpty && blocked.length === 0 ? null : (
           <div className="friendsCount">
@@ -145,16 +149,3 @@ function TableFee({ id, name, coins }: { readonly id: string; readonly name: str
     </b>
   );
 }
-
-/** It goes when the seat does, and leaves the keyboard on its friend. */
-function JoinButton({ label, nameId, feeId, onPress }: { readonly label: string; readonly nameId: string; readonly feeId: string | undefined; readonly onPress: () => void }) {
-  const id = useId();
-  useLeavesFocus(id, toItsFriend);
-  return (
-    <Button id={id} aria-labelledby={`${id} ${nameId}`} aria-describedby={feeId} onClick={onPress}>
-      {label}
-    </Button>
-  );
-}
-
-const toItsFriend = (button: HTMLElement): void => button.closest("li")?.querySelector<HTMLElement>(".openPlayer")?.focus({ preventScroll: true });

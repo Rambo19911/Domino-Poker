@@ -1,3 +1,4 @@
+import { social } from "@domino-poker/shared";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { readSessionStorage, writeSessionStorage } from "../safeStorage";
@@ -15,7 +16,8 @@ import { readSessionStorage, writeSessionStorage } from "../safeStorage";
  */
 interface Places {
   readonly store: object;
-  readonly friends: object;
+  /** `ask`: whom they wanted as a friend. */
+  readonly friends: { readonly ask?: social.Person | undefined };
 }
 type Place = keyof Places;
 export type AfterAuth<P extends Place = Place> = { readonly [To in P]: { readonly to: To } & Places[To] }[P];
@@ -27,7 +29,7 @@ type Kept = Readonly<Record<string, unknown>>;
 /** Each place out of what was kept, with only what was checked. */
 const READ_BACK: { readonly [To in Place]: (kept: Kept) => AfterAuth<To> } = {
   store: () => ({ to: "store" }),
-  friends: () => ({ to: "friends" })
+  friends: ({ ask }) => ({ to: "friends", ask: social.personSchema.safeParse(ask).data })
 };
 
 export const AFTER_AUTH_KEY = "domino-poker-after-auth";

@@ -1,7 +1,7 @@
 "use client";
 
 import type { social } from "@domino-poker/shared";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { avatarUrl } from "../../lib/auth/avatarUrl";
 import { effectsAllowed } from "../../lib/effects/motion";
@@ -10,6 +10,7 @@ import type { FriendTexts } from "../../lib/friends/texts";
 import type { FriendLink, Inviter, LinkWord } from "../../lib/friends/useFriendLink";
 import { useFriendWords } from "../../lib/friends/useFriendWords";
 import type { AppStrings, Locale } from "../../lib/i18n";
+import { useSocial } from "../../lib/social/useSocial";
 import { formatNumber } from "../../lib/text/format";
 import { Dialog } from "../Dialog";
 import { PlayerAvatar } from "../PlayerAvatar";
@@ -61,8 +62,20 @@ export function LinkWindows({ link, isCalm, labels, locale, playClick, onAskGues
     playClick();
     link.done();
   };
-  const shown = canSpeak && word !== null ? { word, words } : null;
+  const isShown = useAfterCalls(canSpeak && word !== null);
+  const shown = isShown && words !== null && word !== null ? { word, words } : null;
   return <Presence open={shown !== null}>{shown === null ? null : <WordWindow key={shown.word.is} {...shown} {...{ link, labels, locale, playClick, close }} />}</Presence>;
+}
+
+/** Whether a window that `wants` to be there is: a friend's call has half a minute, and it waits. Once open it does not go from under a press. */
+function useAfterCalls(wants: boolean): boolean {
+  const isCalled = useSocial((now) => now?.calls.some(({ isNew }) => isNew) ?? false);
+  const wasShown = useRef(false);
+  const isShown = wants && (wasShown.current || !isCalled);
+  useEffect(() => {
+    wasShown.current = isShown;
+  });
+  return isShown;
 }
 
 interface WordWindowProps extends Pick<LinkWindowsProps, "link" | "labels" | "locale" | "playClick"> {

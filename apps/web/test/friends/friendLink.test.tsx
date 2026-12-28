@@ -162,6 +162,14 @@ async function logOut(): Promise<void> {
   await press(screen.getByRole("button", { name: en.logOut }));
 }
 
+/** A friend waits at a table and calls. */
+async function calls(name: string): Promise<void> {
+  const line = StubSocket.all.filter(({ url }) => url.endsWith("/ws/social")).at(-1)!;
+  act(() => line.up().emit({ type: "SOCIAL_STATE", now: 1, online: [], unread: {} }));
+  act(() => line.emit({ type: "SOCIAL_CALL", player: person(name), code: "ABCD2345", over: false }));
+  await settle();
+}
+
 const TO_BE_FRIENDS = "Create an account to be friends with JoaoR";
 const GIFT = "A gift of 5,000 coins waits for you";
 const NOW_FRIENDS = "You and JoaoR are friends now";
@@ -461,6 +469,32 @@ describe("somebody with an account who opens a friend's link", () => {
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     await settle(300);
     expect(said()).toContain(QUESTION);
+  });
+
+  it("is not asked while another friend calls them to a table, nor on the way there, but once the call is answered", async () => {
+    let tell = (): void => undefined;
+    server.listsAfter = new Promise((resolve) => (tell = resolve));
+    await open(`/#friend=${JOAO}`);
+    await calls("Maria");
+    tell();
+    await settle();
+    expect([dialog(), document.querySelector(".callNotice")?.textContent]).toEqual([null, "Maria calls you to a table"]);
+    await press(screen.getByRole("button", { name: "Decline Maria" }));
+    expect(said()).toContain(QUESTION);
+    await open();
+    await calls("Maria");
+    await settle();
+    await press(screen.getByRole("button", { name: "Accept Maria" }));
+    expect([dialog(), document.querySelector(".mpLobby") === null]).toEqual([null, false]);
+  });
+
+  it("goes on reading what is open when a call comes: it does not go from under a press", async () => {
+    await open(`/#friend=${JOAO}`);
+    await calls("Maria");
+    expect(said()).toContain(QUESTION);
+    expect(document.querySelector(".callNotice")).not.toBeNull();
+    await bySite("Add friend");
+    expect(server.heard).toEqual([`Rita claims ${JOAO}`]);
   });
 
   it("has nothing else offered beside the question, and no question once the account is signed out elsewhere", async () => {

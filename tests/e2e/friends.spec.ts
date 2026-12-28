@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
-import type { InvitedFriends, PublicKey, social } from "@domino-poker/shared";
+import type { InvitedFriends, Parcels, PublicKey, social } from "@domino-poker/shared";
 import { Client } from "pg";
 
 import { friendTexts } from "../../apps/web/lib/friends/texts";
@@ -19,8 +19,8 @@ import { THIS_RELEASE } from "./release-before";
 import { mockSocial } from "./social-mocks";
 
 // Two people with accounts, each in a browser of their own on the real server. They find each other by name and become
-// friends; and one waits at a table, the other opens Friends, sees where they are and is at that table with one press,
-// or reads why not.
+// friends; one waits at a table, the other opens Friends, sees where they are and is at that table with one press,
+// or reads why not; and who waits calls the other one, wherever they are.
 
 test.setTimeout(150_000);
 
@@ -53,11 +53,15 @@ async function account(name: string, port = serverPort): Promise<Account> {
   return { name: username, token, key: user.publicKey };
 }
 
+async function befriend(one: Account, other: Account, port = serverPort): Promise<void> {
+  await asked(one.token, "/friends/ask", { player: other.key }, port);
+  await asked(other.token, "/friends/answer", { player: one.key, accept: true }, port);
+}
+
 /** Anna, who waits somewhere, and Ben, who is her friend. */
 async function twoFriends(port = serverPort): Promise<readonly [Account, Account]> {
   const [anna, ben] = await Promise.all([account("anna", port), account("ben", port)]);
-  await asked(anna.token, "/friends/ask", { player: ben.key }, port);
-  await asked(ben.token, "/friends/answer", { player: anna.key, accept: true }, port);
+  await befriend(anna, ben, port);
   return [anna, ben];
 }
 
@@ -221,21 +225,127 @@ test.describe("by the own link", () => {
   });
 });
 
-test.describe("Domino Poker", () => {
-  const seats = (page: Page) => page.locator(".mpSeatGrid");
+const seats = (page: Page) => page.locator(".mpSeatGrid");
 
-  async function openTable(browser: Browser, owner: Account, { fee, isPrivate = false }: { readonly fee?: number; readonly isPrivate?: boolean } = {}): Promise<Page> {
-    const page = await visit(browser, owner);
-    await pressUntil(button(page, "Multiplayer"), button(page, /Create room/), 60_000);
-    await button(page, /Create room/).click();
-    const dialog = page.getByRole("dialog");
-    if (isPrivate) await dialog.getByRole("radio", { name: /Private/ }).check();
-    if (fee !== undefined) await dialog.getByLabel(/Entry fee/).fill(String(fee));
-    await dialog.getByRole("button", { name: "Create room", exact: true }).click();
-    await expect(page.getByText("Seats: 1/4")).toBeVisible();
-    return page;
+async function openTable(browser: Browser, owner: Account, { fee, isPrivate = false }: { readonly fee?: number; readonly isPrivate?: boolean } = {}): Promise<Page> {
+  const page = await visit(browser, owner);
+  await pressUntil(button(page, "Multiplayer"), button(page, /Create room/), 60_000);
+  await button(page, /Create room/).click();
+  const dialog = page.getByRole("dialog");
+  if (isPrivate) await dialog.getByRole("radio", { name: /Private/ }).check();
+  if (fee !== undefined) await dialog.getByLabel(/Entry fee/).fill(String(fee));
+  await dialog.getByRole("button", { name: "Create room", exact: true }).click();
+  await expect(page.getByText("Seats: 1/4")).toBeVisible();
+  return page;
+}
+
+test.describe("a call to a table", () => {
+  const notice = (page: Page) => page.locator('.callNotice[data-state="open"]');
+  const answer = (page: Page, word: "Accept" | "Decline", { name }: Account) => notice(page).getByRole("button", { name: `${word} ${name}`, exact: true });
+  const callOf = (host: Page, { name }: Account) => host.locator(".callFriends").getByRole("listitem").filter({ hasText: name }).getByRole("button");
+
+  /** Whoever waits at the table calls a friend whose page hears it. */
+  async function call(host: Page, friend: Account): Promise<void> {
+    if (!(await host.locator(".shareDialog").isVisible())) await button(host, "Invite").click();
+    await callOf(host, friend).click();
+    await expect(callOf(host, friend)).toHaveText("Called");
   }
 
+  /** What a press would reach under the notice, were it not there; and whether all of it is on the screen. */
+  const covered = (page: Page) =>
+    notice(page).evaluate((bar) => {
+      const { left, right, top, bottom } = bar.getBoundingClientRect();
+      const under = new Set<string>();
+      bar.style.visibility = "hidden";
+      for (let x = left + 1; x < right; x += 6)
+        for (let y = top + 1; y < bottom; y += 6) {
+          const what = document.elementFromPoint(x, y)?.closest("button, a, input");
+          if (what) under.add(what.getAttribute("aria-label") ?? what.textContent!);
+        }
+      bar.style.visibility = "";
+      return { under: [...under], isWhole: left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight };
+    });
+  const NOTHING = { under: [], isWhole: true };
+
+  for (const [where, size] of [["computer", COMPUTER], ["phone", PHONE]] as const)
+    test(`into a private room: one press there and one here, and both sit, on a ${where}`, async ({ browser }) => {
+      const [anna, ben] = await twoFriends();
+      const page = await visit(browser, ben, { size });
+      const host = await openTable(browser, anna, { isPrivate: true });
+      await call(host, ben);
+      await expect(notice(page)).toContainText(anna.name);
+      await answer(page, "Accept", anna).click();
+      await expect(seats(page).getByText(anna.name)).toBeVisible({ timeout: 30_000 });
+      await expect(host.getByText("Seats: 2/4")).toBeVisible();
+      await expect(notice(page)).toHaveCount(0);
+      // Who sits at a table is not called to it.
+      await expect(callOf(host, ben)).toHaveCount(0);
+    });
+
+  test("goes when the match begins, the notice and the row in Friends alike", async ({ browser }) => {
+    const [anna, ben] = await twoFriends();
+    const page = await visit(browser, ben);
+    const host = await openTable(browser, anna, { isPrivate: true });
+    await call(host, ben);
+    await expect(notice(page)).toBeVisible();
+    await openFriends(page);
+    const calling = friendsWindow(page).locator(".friendsCalls");
+    await expect(calling.getByRole("button", { name: `Join ${anna.name} calls you to a table`, exact: true })).toBeVisible();
+    await expect(friendsWindow(page).getByRole("listitem").first()).toContainText("calls you to a table");
+    await expect(notice(page), "the row says it").toBeHidden();
+    await host.locator(".shareDialog").getByRole("button", { name: "Close" }).click();
+    await button(host, "Fill bots").click();
+    await button(host, "Start").click();
+    await expect(calling).toHaveCount(0, { timeout: 30_000 });
+    await friendsWindow(page).getByRole("button", { name: "Close" }).click();
+    await expect(notice(page)).toHaveCount(0);
+  });
+
+  test("over a game against bots leaves that game alone until the player gives it up", async ({ browser }) => {
+    const [anna, ben] = await twoFriends();
+    const page = await visit(browser, ben);
+    const game = page.locator(".gameShell");
+    await pressUntil(button(page, "Play"), game, 60_000);
+    await expect(page.locator(".bidDialog")).toBeVisible({ timeout: 60_000 });
+    const host = await openTable(browser, anna);
+    await call(host, ben);
+    await expect(notice(page)).toBeVisible();
+    expect(await covered(page)).toEqual(NOTHING);
+    await answer(page, "Accept", anna).click();
+    const question = page.getByRole("dialog", { name: "Exit" });
+    await expect(question).toBeVisible();
+    await expect(game).toBeVisible();
+    await question.getByRole("button", { name: "Exit" }).click();
+    await expect(seats(page).getByText(anna.name)).toBeVisible({ timeout: 30_000 });
+  });
+
+  for (const [width, height] of [[1366, 768], [1920, 1080], [390, 844]] as const)
+    test(`covers nothing that is pressed at ${width}x${height}, with and without gifts that wait`, async ({ browser }) => {
+      const [anna, ben] = await twoFriends();
+      const carl = await account("carl");
+      await befriend(anna, carl);
+      const host = await openTable(browser, anna, { isPrivate: true });
+      for (const [gifts, friend] of [[0, ben], [8, carl]] as const) {
+        const page = await visit(browser, friend, { size: { width, height } });
+        const waiting: Parcels = { parcels: Array.from({ length: gifts }, (_, nth) => ({ ref: `gift-${nth}`, kind: "club", coins: 25_000, item: null, why: { of: "bonusCame", name: `Friend_${nth}` } })) };
+        await page.route((url) => Number(url.port) === serverPort && url.pathname === "/parcels", (route) => (route.request().method() === "GET" ? route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: waiting }) : route.fallback()));
+        await page.reload();
+        // Its line is open: it knows of Anna.
+        await expect(friendsOf(page).locator(".friendsOnline")).toBeVisible({ timeout: 60_000 });
+        if (gifts > 0) await expect(page.locator('.parcel[data-state="waiting"]').first()).toBeVisible();
+        await call(host, friend);
+        await expect(notice(page)).toBeVisible();
+        await expect.poll(() => covered(page), `${gifts} gifts`).toEqual(NOTHING);
+        await pressUntil(button(page, "Multiplayer"), button(page, /Create room/), 20_000);
+        expect(await covered(page), "in the rooms").toEqual(NOTHING);
+        await answer(page, "Decline", anna).click();
+        await expect(notice(page)).toHaveCount(0);
+        await page.context().close();
+      }
+    });
+});
+
+test.describe("Domino Poker", () => {
   for (const [where, size] of [["computer", COMPUTER], ["phone", PHONE]] as const)
     test(`one press leads to the friend's table, on a ${where}`, async ({ browser }) => {
       const [anna, ben] = await twoFriends();

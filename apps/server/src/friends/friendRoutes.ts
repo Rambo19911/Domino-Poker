@@ -2,6 +2,7 @@ import type { IncomingMessage } from "node:http";
 
 import {
   friendAnswerSchema,
+  friendCallSchema,
   friendClaimSchema,
   friendCommandSchema,
   publicAvatarKey,
@@ -35,6 +36,8 @@ const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 /** Trying out names, links and people, each by itself, in a minute. */
 const TRIES = 10;
+/** In a minute: a table of friends is called with a press for each. How often each of them is disturbed `Calls` sees to. */
+const CALLS = 60;
 /** In an hour: what reaches somebody who has not asked for it, and what is dear to answer. */
 const SELDOM = 60;
 /** In an hour: reading, and answering or blocking those who ask. Whoever is asked by many must be able to do that with them all. */
@@ -103,6 +106,12 @@ function routesOf(service: FriendService, clock: Clock): ReadonlyMap<string, Rou
   const [reaching, counting, often] = [new RateLimiter(SELDOM, HOUR_MS, clock), new RateLimiter(SELDOM, HOUR_MS, clock), new RateLimiter(OFTEN, HOUR_MS, clock)];
   const toPlayer = (deed: (me: FriendPerson, player: PublicKey) => Promise<FriendDeedDone | FriendRefusal>): Route["run"] =>
     withBody(friendCommandSchema, async (me, { player }) => replyTo(await deed(me, player)));
+  const calls = new RateLimiter(CALLS, MINUTE_MS, clock);
+  const call = withBody(friendCallSchema, async (me, { player, room }) => {
+    const answer = await service.call(me, player, room);
+    if (answer === "called") return ok({ answer });
+    return answer === "too_soon" ? refused(429, "rate_limited") : refused(409, answer);
+  });
   const answer = withBody(friendAnswerSchema, async (me, { player, accept }) => replyTo(await service.answer(me, player, accept)));
   const claim = withBody(friendClaimSchema, async (me, { code }) => {
     const claimed = await service.claim(me, code);
@@ -116,6 +125,7 @@ function routesOf(service: FriendService, clock: Clock): ReadonlyMap<string, Rou
     ["POST /friends/ask", { limits: [asks, reaching], run: toPlayer((me, player) => service.ask(me, player)) }],
     ["POST /friends/remove", { limits: [reaching], run: toPlayer((me, player) => service.remove(me, player)) }],
     ["POST /friends/claim", { limits: [reaching], run: claim }],
+    ["POST /friends/call", { limits: [calls], run: call }],
     ["POST /friends/answer", { limits: [often], run: answer }],
     ["POST /friends/block", { limits: [often], run: toPlayer((me, player) => service.block(me, player)) }],
     ["POST /friends/unblock", { limits: [often], run: toPlayer((me, player) => service.unblock(me, player)) }]

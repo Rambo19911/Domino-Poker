@@ -98,4 +98,19 @@ describe("what a friend's link comes to in the multiplayer lobby", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(done).toHaveBeenCalledTimes(1);
   });
+
+  it("asks nothing while a guest is already creating an account to ask somebody else", async () => {
+    vi.stubGlobal("fetch", () => new Promise(() => undefined));
+    let isTime = false;
+    const noteAsked = vi.fn();
+    const lobby = mount({ guestOf: { person: JOAO, coins: null }, shouldAsk: () => isTime, noteAsked });
+    await lobby.welcome({ type: "CHAT_HISTORY", messages: [{ id: "m1", scope: "lobby", authorDisplayId: "Marta", publicKey: keyOf("Marta"), text: "Hello", createdAt: Date.now() }] });
+    await act(async () => void fireEvent.click(document.querySelector(".openPlayer")!));
+    await act(async () => void fireEvent.click(await screen.findByRole("button", { name: "Add friend" })));
+    expect(screen.getAllByRole("button", { name: "sign in, register" })).toHaveLength(1);
+    isTime = true;
+    await lobby.emit({ type: "CHAT_HISTORY", messages: [] });
+    expect(screen.getAllByRole("button", { name: "sign in, register" })).toHaveLength(1);
+    expect(noteAsked).not.toHaveBeenCalled();
+  });
 });

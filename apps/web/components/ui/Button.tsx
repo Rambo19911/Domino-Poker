@@ -19,7 +19,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
  * globālajām `.mp*` pogu klasēm).
  *
  * `loading` padara pogu nedarbīgu tieši tāpat kā `disabled` (klikšķi bloķēti caur
- * native `disabled`) un paziņo `aria-busy`. Papildu izkārtojuma klases nodod caur
+ * native `disabled`) un paziņo `aria-busy`; dots pats `aria-busy` to tikai paziņo. Papildu izkārtojuma klases nodod caur
  * `className` — tās pievieno bāzes `uiButton` klasei, nevis to aizstāj.
  */
 export function Button({
@@ -42,7 +42,7 @@ export function Button({
       data-size={size}
       data-icon-only={iconOnly || undefined}
       disabled={disabled || loading}
-      aria-busy={loading || undefined}
+      aria-busy={loading || rest["aria-busy"]}
     >
       {loading ? <span className="uiButtonSpinner" aria-hidden="true" /> : null}
       {children}

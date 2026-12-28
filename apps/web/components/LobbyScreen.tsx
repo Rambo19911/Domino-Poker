@@ -50,8 +50,9 @@ import { CloseIcon } from "./ui/CloseIcon";
 import { IconButton } from "./ui/IconButton";
 import { ReliefIcon } from "./ui/ReliefIcon";
 
-import { SP_REWARDS, type PublicKey } from "@domino-poker/shared";
+import { SP_REWARDS, type PublicKey, type social } from "@domino-poker/shared";
 import type { BotDifficulty } from "../lib/bot/difficulty";
+import { GuestAsksContext, useFirstAsk, type GuestAsks } from "../lib/friends/guestAsks";
 import type { FriendTexts } from "../lib/friends/texts";
 import { NO_LINK, type FriendLink } from "../lib/friends/useFriendLink";
 import { useFriendWords } from "../lib/friends/useFriendWords";
@@ -248,7 +249,11 @@ export function LobbyScreen({
   ];
 
   const openAuth = () => openDialog("auth");
-  const showFriends = (): void => showDialog("friends");
+  const { answer: firstAnswer, send: sendFirstAsk } = useFirstAsk(auth.getToken);
+  const showFriends = ({ ask }: { readonly ask?: social.Person | undefined } = {}): void => {
+    void sendFirstAsk(ask);
+    showDialog("friends");
+  };
   const signInFirst = useSignInFirst({ isAuthed, isOpen: dialog === "auth", open: openAuth, ways: { store: () => showDialog("store", storeTab), friends: showFriends } });
   const linkReason = useLinkReason(friendLink.guestOf, locale);
   // Who creates the account reads whose friend they are now: there is nowhere to go on to.
@@ -259,6 +264,7 @@ export function LobbyScreen({
     audio.play("uiClick");
     showFriends();
   };
+  const guestAsks: GuestAsks | null = auth.status === "anonymous" ? { ask: (ask, reason) => signInFirst.ask({ to: "friends", ask }, linkReason ?? reason), isCardKept: false } : null;
   const openNews = () => openDialog("news");
 
   const cupLayer = useCupLayer(cup, cupArena, locale, audio);
@@ -380,7 +386,7 @@ export function LobbyScreen({
         </Presence>
 
         <Presence open={dialog === "friends" && isAuthed}>
-          <FriendsWindow audio={audio} labels={t} locale={locale} token={auth.getToken() ?? null} ownAvatar={cupViewer(auth)?.avatarSrc ?? null} onJoin={onJoin} onClose={closeDialog("friends")} />
+          <FriendsWindow audio={audio} labels={t} locale={locale} token={auth.getToken() ?? null} ownAvatar={cupViewer(auth)?.avatarSrc ?? null} askedBefore={firstAnswer} onJoin={onJoin} onClose={closeDialog("friends")} />
         </Presence>
 
         <Presence open={setup !== undefined}>
@@ -532,11 +538,16 @@ export function LobbyScreen({
     );
   };
 
-  if (classic === null) return draw(poker);
   return (
-    <LazyClassicLobbyFace classic={classic} audio={audio} labels={t} locale={locale} user={auth.user} getToken={auth.getToken} poker={poker}>
-      {draw}
-    </LazyClassicLobbyFace>
+    <GuestAsksContext.Provider value={guestAsks}>
+      {classic === null ? (
+        draw(poker)
+      ) : (
+        <LazyClassicLobbyFace classic={classic} audio={audio} labels={t} locale={locale} user={auth.user} getToken={auth.getToken} poker={poker}>
+          {draw}
+        </LazyClassicLobbyFace>
+      )}
+    </GuestAsksContext.Provider>
   );
 }
 
@@ -664,18 +675,20 @@ function LobbyTopBar({
   );
 }
 
-/** What the server tells of friends while the player looks. Until it has spoken nobody asks and nobody is online. */
+/** What the server tells of friends while the player looks. Until it has spoken nobody asks or calls and nobody is online. */
 function useFriendNews() {
   const somebodyAsks = useSocial((now) => now !== null && now.unread.friends > 0);
+  const caller = useSocial((now) => now?.calls.at(-1)?.player.name);
   // The line tells of team mates too.
   const online = useSocial((now) => [...(now?.online.values() ?? [])].filter(({ friend }) => friend).length);
-  return { somebodyAsks, online };
+  return { somebodyAsks, caller, online };
 }
 
 /** What stands on the way to one's friends. `name` is read aloud, and has the number and the dot in it. */
-function friendsSaid(words: FriendTexts, labels: AppStrings, { somebodyAsks, online }: ReturnType<typeof useFriendNews>) {
+function friendsSaid(words: FriendTexts, labels: AppStrings, { somebodyAsks, caller, online }: ReturnType<typeof useFriendNews>) {
   const title = words("titleFirst");
-  const said = somebodyAsks ? words("somebodyAsks") : title;
+  const news = somebodyAsks ? words("somebodyAsks") : title;
+  const said = caller === undefined ? news : `${news}, ${words("callsYou", { name: caller })}`;
   return { title, name: online > 0 ? `${said}, ${online} ${labels.mpOnlineCount}` : said, reason: words("reasonFriends") };
 }
 const NOTHING_SAID = { title: undefined, name: "", reason: "" };
@@ -697,7 +710,7 @@ function FriendsButton({ place, labels, locale, isKnown, onOpen }: {
   const words = useFriendWords(true, locale);
   const news = useFriendNews();
   const { title, name, reason } = words !== null && isKnown ? friendsSaid(words, labels, news) : NOTHING_SAID;
-  const button = { disabled: name === "", "data-dot": news.somebodyAsks || undefined, onClick: () => onOpen(reason) };
+  const button = { disabled: name === "", "data-dot": news.somebodyAsks || news.caller !== undefined || undefined, onClick: () => onOpen(reason) };
   const sign = (
     <>
       <ReliefIcon name="friends" />

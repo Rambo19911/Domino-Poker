@@ -24,12 +24,14 @@ export interface PersonRowProps {
   readonly asks?: boolean | undefined;
   /** Undefined: not known, and nothing is shown of it. */
   readonly isOnline?: boolean | undefined;
+  /** The row is there for its buttons alone: a press beside them does not open the card. */
+  readonly isPlain?: boolean;
   /** What can be done, at the end of the row. `nameId`: the element with the name, for a button that is of this person. */
   readonly actions?: (nameId: string) => ReactNode;
 }
 
 /** Somebody in a list. A press anywhere on the row but on its buttons opens their card (`PlayerWindows` around the list). */
-export function PersonRow({ person: { u, name, avatar }, line, after, under, faceSize = 44, problem, asks = false, isOnline, actions }: PersonRowProps) {
+export function PersonRow({ person: { u, name, avatar }, line, after, under, faceSize = 44, problem, asks = false, isOnline, isPlain = false, actions }: PersonRowProps) {
   const nameId = useId();
   const avatarSrc = avatarUrl(avatar);
   const opener = usePlayerOpener()(accountOf(u, { name, avatarSrc, loadout: undefined }));
@@ -51,7 +53,7 @@ export function PersonRow({ person: { u, name, avatar }, line, after, under, fac
           </small>
         )}
       </span>
-      {opener === undefined ? null : <OpenPlayer {...opener} />}
+      {isPlain || opener === undefined ? null : <OpenPlayer {...opener} />}
       {actions?.(nameId)}
     </li>
   );

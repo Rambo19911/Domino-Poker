@@ -53,6 +53,12 @@ describe("Button (ui primitive)", () => {
     expect(btn.querySelector(".uiButtonSpinner")).not.toBeNull();
   });
 
+  it("says by itself that it is busy when it is told to, and can still be pressed", () => {
+    render(<Button aria-busy>Ask</Button>);
+    const btn = screen.getByRole("button") as HTMLButtonElement;
+    expect([btn.getAttribute("aria-busy"), btn.disabled, btn.querySelector(".uiButtonSpinner")]).toEqual(["true", false, null]);
+  });
+
   it("fires onClick when enabled", () => {
     const onClick = vi.fn();
     render(<Button onClick={onClick}>Go</Button>);

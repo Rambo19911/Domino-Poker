@@ -4,7 +4,7 @@ import type { social } from "@domino-poker/shared";
 import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 
 import type { SocialLine } from "./SocialLine";
-import type { SocialState } from "./socialState";
+import type { Call, SocialState } from "./socialState";
 
 export const SocialLineContext = createContext<SocialLine | null>(null);
 
@@ -24,8 +24,25 @@ export function useSocial<T>(read: (state: SocialState | null) => T): T {
   return useSyncExternalStore(line?.subscribe ?? nobodyTells, get, get);
 }
 
+const NO_CALLS: readonly Call[] = [];
+
+export interface Calls {
+  /** Those that lead to a table now, the first first. */
+  readonly calls: readonly Call[];
+  /** It was seen: not news any more. */
+  readonly note: (call: Call) => void;
+  readonly putAway: (call: Call) => void;
+}
+
+/** The friends who call the player to their table. */
+export function useCalls(): Calls {
+  const line = useContext(SocialLineContext);
+  const calls = useSocial((now) => now?.calls ?? NO_CALLS);
+  return useMemo(() => ({ calls, note: (call) => line?.noteCall(call), putAway: (call) => line?.putCallAway(call) }), [line, calls]);
+}
+
 /**
- * Hears every message of the social line as it comes, for what is an event and not a state: a parcel, a call, a line
+ * Hears every message of the social line as it comes, for what is an event and not a state: a parcel, a line
  * of the chat. `SOCIAL_STATE` comes after each new connection: what was said meanwhile was missed, so whatever was
  * asked over HTTP is asked again.
  */

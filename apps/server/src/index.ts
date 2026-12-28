@@ -72,6 +72,7 @@ import { isBossTicketStore } from "./storage/BossTicketStore.js";
 import { isCoinStore } from "./storage/CoinStore.js";
 import { SlotService } from "./slots/SlotService.js";
 import { isSlotStore } from "./storage/SlotStore.js";
+import { Calls } from "./social/Calls.js";
 import { LastSeen } from "./social/LastSeen.js";
 import { SocialGateway } from "./social/SocialGateway.js";
 import { SocialHub } from "./social/SocialHub.js";
@@ -557,6 +558,8 @@ const hub = lastSeen
     })
   : undefined;
 gatewayHolder.hub = hub;
+// Friends called to a table: only while their pages can hear it.
+const calls = hub ? new Calls({ poker: rooms, sessions: gateway, hub, mayStartGame: () => updates.mayStartGame(), clock }) : undefined;
 // The social line: a second, small connection of everybody signed in, for news. It never touches a game.
 const social = new SocialGateway({
   clock,
@@ -948,7 +951,7 @@ const server = createHealthHttpServer({
           })
         ]
       : []),
-    ...(authService && hub && isAuthStore(storage) && isProfileStore(storage) && isFinishedGamesStore(storage)
+    ...(authService && hub && calls && isAuthStore(storage) && isProfileStore(storage) && isFinishedGamesStore(storage)
       ? [
           createFriendHandler({
             auth: authService,
@@ -957,6 +960,7 @@ const server = createHealthHttpServer({
               accounts: storage,
               games: storage,
               hub,
+              calls,
               isBonusOn: () => switches.isOn("inviteBonus"),
               onLaid: (bonuses) => inviteBonuses?.laid(bonuses),
               clock,
@@ -1206,7 +1210,7 @@ async function shutdown(signal: string): Promise<void> {
     classic: classicModule,
     cup: cupModule,
     // The payment under way is made and told while the sockets are still open.
-    social: { stop: async () => void (await Promise.all([hub?.stop(), inviteBonuses?.stop()])) },
+    social: { stop: async () => void (await Promise.all([hub?.stop(), calls?.stop(), inviteBonuses?.stop()])) },
     closeSockets: (limitMs) => {
       gateway.closeAll();
       social.closeAll();

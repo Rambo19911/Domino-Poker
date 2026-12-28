@@ -212,6 +212,33 @@ test.describe("dialog accessibility", () => {
     expect((await listsOf(marta.token)).friends.map(({ name }) => name)).toEqual([luna.name]);
   });
 
+  test("a friend's call leaves the focus where it is, is told once, and is taken with the keyboard", async ({ page, request }) => {
+    test.setTimeout(90_000);
+    const { token } = (await (await request.post(`${serverOrigin}/auth/register`, { headers: newcomer(), data: { username: `Called${Date.now().toString(36)}`, password: "Correct-horse-7", email: `called${Date.now()}@example.com` } })).json()) as { token: string };
+    await page.addInitScript((kept) => localStorage.setItem("domino-poker-auth-token", kept), token);
+    const social = await mockSocial(page);
+    await page.goto("/");
+    await expect.poll(() => social.sent.length, { timeout: 40_000 }).toBeGreaterThan(0);
+    await friendsOf(page).focus();
+    social.tell({ type: "SOCIAL_CALL", player: { u: keyOf("LunaDeals"), name: "LunaDeals", avatar: "avatar-03" }, code: "ABCD2345", over: false });
+    const [no, yes] = ["Decline", "Accept"].map((word) => page.getByRole("button", { name: `${word} LunaDeals`, exact: true })) as [Locator, Locator];
+    await expect(yes).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "LunaDeals calls you to a table" })).toHaveCount(1);
+    await expect(friendsOf(page)).toBeFocused();
+    await expect(async () => {
+      await page.keyboard.press("Shift+Tab");
+      await expect(yes).toBeFocused({ timeout: 100 });
+    }).toPass({ timeout: 15_000, intervals: [0] });
+    await page.keyboard.press("Shift+Tab");
+    await expect(no).toBeFocused();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    const gone = page.getByRole("dialog", { name: "Multiplayer" });
+    await expect(gone).toContainText("This table no longer exists.", { timeout: 30_000 });
+    await expect(gone.getByRole("button", { name: "Open rooms" })).toBeFocused();
+    await expect(yes).toHaveCount(0);
+  });
+
   test("every bid is read in every theme, the chosen one and the bold seven with its bonus too", async ({ page }) => {
     test.setTimeout(120_000);
     const bidDialog = await openHumanLeadGameAtBidDialog(page);

@@ -76,7 +76,8 @@ const MESSAGES: readonly social.ServerMessage[] = [
     ]
   },
   ...(["asked", "waits", "accepted", "gone"] as const).map((kind) => ({ type: "SOCIAL_FRIEND" as const, kind, player: ann, waiting: 3 })),
-  { type: "SOCIAL_CALL", player: ann, code: "ABCD2345" },
+  { type: "SOCIAL_CALL", player: ann, code: "ABCD2345", over: false },
+  { type: "SOCIAL_CALL", player: ann, code: "ABCD2345", over: true },
   { type: "SOCIAL_PARCEL" },
   ...LINES.map((line) => ({ type: "SOCIAL_TEAM_LINE" as const, line, notice: true })),
   { type: "SOCIAL_TEAM_REQUEST", requestId: "r1", state: "approved", granted: 900_000, notice: false },

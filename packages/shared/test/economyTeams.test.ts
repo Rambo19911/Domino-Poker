@@ -77,7 +77,8 @@ describe("the numbers that are not coins", () => {
       inviteDaysPlayed: 3,
       paidFriends: 10,
       paidDays: 30,
-      hostSteps: { title: 3, frame: 10, trophy: 25 }
+      hostSteps: { title: 3, frame: 10, trophy: 25 },
+      callSeconds: 30
     });
   });
 

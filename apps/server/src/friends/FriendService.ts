@@ -18,6 +18,7 @@ import {
 
 import type { AuthStore } from "../auth/AuthStore.js";
 import { failureKind } from "../cup/failureKind.js";
+import type { Calls } from "../social/Calls.js";
 import type { SocialHub } from "../social/SocialHub.js";
 import type { FinishedGamesStore } from "../storage/finishedGames.js";
 import { FriendStore, type FriendDeed, type FriendPerson } from "../storage/FriendStore.js";
@@ -34,6 +35,7 @@ export interface FriendServiceOptions {
   readonly accounts: Pick<AuthStore, "getUserByUsernameNorm"> & Pick<ProfileStore, "getProfileByKey">;
   readonly games: FinishedGamesStore;
   readonly hub: Pick<SocialHub, "isOnline" | "toUser" | "circleChanged">;
+  readonly calls: Pick<Calls, "call">;
   /** Whether the coins for coming by a link are laid ready now. */
   readonly isBonusOn: () => boolean;
   /** The coins for coming by a link were laid ready just now. */
@@ -109,6 +111,12 @@ export class FriendService {
     return this.between(me, player, (other, now) => this.friends.unblock(me.userId, other, now));
   }
 
+  /** `me` calls a friend to the room they sit in. Of nobody else it is told why they can not be called. */
+  async call(me: FriendPerson, player: PublicKey, room: string): Promise<ReturnType<Calls["call"]>> {
+    const [other, friends] = await Promise.all([this.personOf(player), this.friends.friendsOf(me.userId)]);
+    return other !== undefined && friends.includes(other.userId) ? this.options.calls.call(me, other, room) : "offline";
+  }
+
   /** `me`, a new account, says by whose link it came. */
   async claim(me: FriendPerson, code: string): Promise<ClaimedFriend | ClaimRefusal> {
     const inviter = await this.invites.ownerOf(code);
@@ -122,12 +130,16 @@ export class FriendService {
   }
 
   private async between(me: FriendPerson, player: PublicKey, deed: (other: string, now: number) => Promise<FriendDeed<Outcome>>): Promise<Outcome> {
-    const profile = await this.options.accounts.getProfileByKey(player);
-    if (profile === undefined) return "gone";
-    const { userId, username, avatar, avatarVersion } = profile;
-    const { answer, news } = await deed(userId, this.options.clock());
-    if (isDone(answer)) this.changed(me, { userId, publicKey: player, name: username, avatar: publicAvatarKey(player, avatar, avatarVersion) }, news !== null);
+    const other = await this.personOf(player);
+    if (other === undefined) return "gone";
+    const { answer, news } = await deed(other.userId, this.options.clock());
+    if (isDone(answer)) this.changed(me, other, news !== null);
     return answer;
+  }
+
+  private async personOf(publicKey: PublicKey): Promise<FriendPerson | undefined> {
+    const profile = await this.options.accounts.getProfileByKey(publicKey);
+    return profile && { userId: profile.userId, publicKey, name: profile.username, avatar: publicAvatarKey(publicKey, profile.avatar, profile.avatarVersion) };
   }
 
   /** Nobody waits for the telling: an answer that took longer for it would say that the other one is online, or has not blocked `me`. */
