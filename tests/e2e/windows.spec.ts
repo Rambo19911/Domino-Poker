@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { dayDeal } from "@domino-poker/core/pyramid";
-import { PYRAMID_CLEAR_COINS, pyramidDealText, SEASON_LOOKS, type cup, type DailyRewards, type FriendLists, type PyramidDay, type PyramidFinished, type social, type TreeView, type update, type WheelView } from "@domino-poker/shared";
+import { PYRAMID_CLEAR_COINS, pyramidDealText, SEASON_LOOKS, type cup, type DailyRewards, type FriendLists, type InvitedFriends, type PyramidDay, type PyramidFinished, type social, type TreeView, type update, type WheelView } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 
 import { friendTexts } from "../../apps/web/lib/friends/texts";
@@ -104,7 +104,7 @@ async function overTiles(window: Locator): Promise<void> {
 /** Small menus, a phone's sheets and the windows that are a phone's whole screen: no frame. */
 const isFrameless = (name: string, { width, height }: Size): boolean =>
   /^(?:bid|reactions|lobby-chat|classic-chat|cup-chat|cup-grid-table|friends-more)$/u.test(name) ||
-  (width <= 480 && /^(?:vault|store|friends(?:-nobody)?$)/u.test(name)) ||
+  (width <= 480 && /^(?:vault|store|friends(?:-nobody|-invited.*)?$)/u.test(name)) ||
   (Math.min(width, height) <= 480 && name === "review") ||
   (width <= 768 && width < height && name.startsWith("gifts"));
 
@@ -312,6 +312,36 @@ const personsOf = (...names: readonly string[]): FriendLists["friends"] => names
 const FRIENDS: FriendLists = { ...NO_FRIENDS, friends: personsOf(...Object.keys(FRIENDS_AT)), asked: personsOf("Gatis_G"), asking: personsOf("Another_Long_Name_20"), blocked: personsOf("Hugo", "Ilze_Is_Also_Blocked") };
 const FRIENDS_HERE = Object.entries(FRIENDS_AT).flatMap(([name, place]) => (place === undefined ? [] : [{ u: keyOf(name), friend: true, online: true, place } as const]));
 
+/** Who came by the player's link: nobody, somebody half-way, and twelve with somebody in every state there is. */
+const NOBODY_CAME: InvitedFriends = { invited: [], played: 0, own: null };
+const [HALF_WAY, ...OTHERS_CAME] = (
+  [
+    ["Janis", 3, 1, false, "plays"], ["One_Evening_Of_Five_", 5, 1, false, "plays"], ["Karlis", 0, 0, false, "plays"], ["Liga", 5, 3, true, "plays"], ["Maris", 4, 2, true, "plays"],
+    ["Another_Who_Waits_20", 5, 3, true, "waits"], ["Nora", 5, 3, true, "waits"],
+    ["Otto", 5, 3, true, "paid"], ["Paula", 5, 3, true, "paid"], ["Quentin", 5, 3, true, "paid"], ["Rita", 5, 3, true, "paid"], ["Sandis", 5, 3, true, "paid"]
+  ] as const
+).map(([name, games, days, online, state], nth): InvitedFriends["invited"][number] => ({ player: { u: keyOf(name), name, avatar: `avatar-0${(nth % 9) + 1}` }, games, days, online, state })) as [InvitedFriends["invited"][number], ...InvitedFriends["invited"]];
+const TWELVE_CAME: InvitedFriends = { invited: [HALF_WAY, ...OTHERS_CAME], played: 7, own: null };
+const OWN_MARKS: InvitedFriends["own"] = { games: 5, days: 1, online: false };
+const INVITED = {
+  one: { ...NOBODY_CAME, invited: [HALF_WAY] },
+  twelve: TWELVE_CAME,
+  own: { ...NOBODY_CAME, own: OWN_MARKS },
+  "own-and-twelve": { ...TWELVE_CAME, own: OWN_MARKS },
+  "after-the-last": { ...TWELVE_CAME, played: 27 }
+} as const satisfies Record<string, InvitedFriends>;
+
+/** What stands one under the other in the column of the own link, without what lies over its neighbour or out of its window. */
+const overlapsIn = (friends: Locator) =>
+  friends.locator(".ownLink").evaluate((column) => {
+    const room = column.closest(".friendsDialog")!.getBoundingClientRect();
+    const parts = [...column.children].map((part) => ({ what: part.className || part.tagName, box: part.getBoundingClientRect() }));
+    return parts.flatMap(({ what, box }, nth) => [
+      ...(nth > 0 && box.top < parts[nth - 1]!.box.bottom - 0.5 ? [`${what} over ${parts[nth - 1]!.what}`] : []),
+      ...(box.bottom > room.bottom || box.right > room.right + 0.5 ? [`${what} out of the window`] : [])
+    ]);
+  });
+
 type Scene = (page: Page, look: Look) => Promise<void>;
 
 const SCENES: Readonly<Record<string, Scene>> = {
@@ -427,7 +457,7 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await signIn(page);
     await mockSocial(page, { online: FRIENDS_HERE });
     const cardOf = (username: string) => ({ [`/profile/${keyOf(username)}`]: { username, avatar: "avatar-02", loadout: {}, trophies: [], stats: { wins: 17, winRate: 0.41, games: 41, classicWins: 3 } } });
-    const lists = { ...accountAnswers(look.language), ...cardOf("Benita"), ...cardOf("Another_Long_Name_20"), "/friends": FRIENDS };
+    const lists = { ...accountAnswers(look.language), ...cardOf("Benita"), ...cardOf("Another_Long_Name_20"), "/friends": FRIENDS, "/friends/invited": NOBODY_CAME };
     await serve(page, lists);
     await page.goto("/");
     const words = friendTexts(look.language as Locale);
@@ -476,6 +506,26 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await open(friendsOf(page), friends);
     await expect(friends.locator('.decor[data-place="noFriends"] .decorPicture')).toHaveAttribute("data-ready", /.*/u);
     await look("friends-nobody", friends);
+  },
+
+  "whom the player has invited": async (page, look) => {
+    await signIn(page);
+    await mockSocial(page, { online: FRIENDS_HERE });
+    // So few that none of them lies under the fade at the foot of the list, where nothing is to be read.
+    const answers: Record<string, unknown> = { ...accountAnswers(look.language), "/friends": { ...NO_FRIENDS, friends: personsOf("Aleks77", "Cids", "Fricis") } };
+    await serve(page, answers);
+    const words = friendTexts(look.language as Locale);
+    const friends = page.locator(".friendsDialog");
+    for (const [name, invited] of Object.entries(INVITED)) {
+      answers["/friends/invited"] = invited;
+      await page.goto("/");
+      await open(friendsOf(page), friends);
+      await expect(friends.locator(".hostNext")).toContainText(invited.played > 25 ? words("rewardCame", { count: invited.played }) : words("untilReward", { have: invited.played, need: invited.played === 0 ? 3 : 10 }));
+      await expect(friends.locator(".invitedRows > li")).toHaveCount(look.phone ? invited.invited.filter(({ state }) => state !== "paid").length : invited.invited.length);
+      await expect(friends.locator(".ownMarks")).toHaveCount(invited.own === null ? 0 : 1);
+      expect(await overlapsIn(friends), name).toEqual([]);
+      await look(`friends-invited-${name}`, friends, name === "own-and-twelve" ? EVERY_THEME : undefined);
+    }
   },
 
   "the multiplayer lobby": async (page, look) => {

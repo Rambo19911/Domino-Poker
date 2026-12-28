@@ -1,6 +1,7 @@
 /** What pressing somebody's avatar or name does, and what a screen reader calls it. */
 export interface PlayerOpener {
-  readonly onOpen: () => void;
+  /** `button`: the one that was pressed. */
+  readonly onOpen: (button: HTMLElement) => void;
   readonly openLabel: string;
 }
 
@@ -9,5 +10,5 @@ export interface PlayerOpener {
  * what is under it is drawn or placed another way. What it is in must be positioned.
  */
 export function OpenPlayer({ onOpen, openLabel }: PlayerOpener) {
-  return <button type="button" className="openPlayer" aria-label={openLabel} onClick={onOpen} />;
+  return <button type="button" className="openPlayer" aria-label={openLabel} onClick={(event) => onOpen(event.currentTarget)} />;
 }

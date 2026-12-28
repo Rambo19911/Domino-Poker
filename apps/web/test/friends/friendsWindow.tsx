@@ -1,4 +1,4 @@
-import type { FriendDeedDone, FriendLists, FriendRefusal, PublicKey, social } from "@domino-poker/shared";
+import type { FriendDeedDone, FriendLists, FriendRefusal, InvitedFriend, InvitedFriends, InviteMarks, PublicKey, social } from "@domino-poker/shared";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, vi } from "vitest";
 
@@ -22,6 +22,10 @@ export const listsOf = (names: readonly string[], more: Partial<Record<"asked" |
   return { friends: people(names), asked: people(more.asked), asking: people(more.asking), blocked: people(more.blocked), code: OWN };
 };
 
+/** Somebody who came by the player's link. */
+export const came = (name: string, games: number, days: number, online: boolean, state: InvitedFriend["state"] = "plays"): InvitedFriend => ({ player: person(name), games, days, online, state });
+export const invitedOf = (invited: readonly InvitedFriend[], played = 0, own: InviteMarks | null = null): InvitedFriends => ({ invited: [...invited], played, own });
+
 export const here = (name: string, place: social.Place | null = null): social.PersonState => ({ u: keyOf(name), friend: true, online: true, place });
 export const table = (kind: "poker" | "classic" | "fives" = "poker", taken = 1, fee = 0) => ({ kind, state: "waiting", taken, seats: 4, join: { roomId: `room-of-${kind}`, fee } }) as const;
 export const state = (...online: social.PersonState[]) => ({ type: "SOCIAL_STATE", now: 1, online, unread: { letters: 0, requests: 0, team: 0, teamRequests: 0, friends: 0 } });
@@ -44,6 +48,9 @@ export const server = {
   delay: 0,
   /** How often it was asked for the lists. */
   asked: 0,
+  /** What `GET /friends/invited` says next; null: there is no connection. */
+  invited: null as InvitedFriends | null,
+  askedInvited: 0,
   /** Who can be found by name. */
   players: [] as readonly string[],
   /** What the next search and deeds come to, by the last word of their path. */
@@ -65,6 +72,10 @@ function answerTo(address: URL, init: RequestInit): Response | null {
   if (path === "friends") {
     server.asked += 1;
     return server.lists === null ? null : Response.json(server.lists);
+  }
+  if (path === "invited") {
+    server.askedInvited += 1;
+    return server.invited === null ? null : Response.json(server.invited);
   }
   if (path === "find") {
     const name = address.searchParams.get("name")!;
@@ -89,7 +100,7 @@ export const onPhone = (): void => stubMedia(/portrait|reduced-motion/u);
 beforeEach(() => {
   vi.useFakeTimers();
   stubSockets();
-  Object.assign(server, { lists: listsOf(["Ben", "Anna", "Carl"]), delay: 0, asked: 0, players: [], replies: {}, sent: [] });
+  Object.assign(server, { lists: listsOf(["Ben", "Anna", "Carl"]), delay: 0, asked: 0, invited: invitedOf([]), askedInvited: 0, players: [], replies: {}, sent: [] });
   token = `token-${(tests += 1)}`;
   stubMedia(/reduced-motion/u);
   vi.stubGlobal("fetch", (address: string, init: RequestInit = {}) => {

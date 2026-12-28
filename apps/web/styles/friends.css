@@ -2,7 +2,7 @@
    the list alone scrolls. On a phone the window is the whole screen, with the link over the list. */
 .friendsDialog {
   --side: 26px;
-  --link-width: 380px;
+  --link-width: 392px;
   display: flex;
   flex-direction: column;
   width: min(1060px, 100vw - 40px);
@@ -475,16 +475,30 @@
   padding: 0 22px 24px 0;
 }
 
-.ownLink > img {
+.ownLinkPicture {
   flex: 1 1 0;
   width: calc(100% + 22px);
   min-height: 0;
+  container-type: size;
+}
+
+.ownLinkPicture > img {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   object-position: 42% 50%;
   mask:
     linear-gradient(90deg, transparent, #000 30%),
     linear-gradient(transparent, #000 14% 70%, transparent);
   mask-composite: intersect;
+}
+
+/* Who came by the link takes its room, and a strip of a table is no picture. */
+@container (max-height: 80px) {
+  .ownLinkPicture > img {
+    display: none;
+  }
 }
 
 .ownLink h3 {
@@ -522,6 +536,197 @@
   font-size: 16px;
 }
 
+/* Three marks in a line: what is done stands back behind its tick, what is still to do is read first. */
+.inviteMarks,
+.inviteMarks > span:not(.srOnly) {
+  display: flex;
+  align-items: center;
+  overflow: visible;
+}
+
+.inviteMarks {
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 17px;
+  white-space: nowrap;
+}
+
+.inviteMarks > span {
+  gap: 4px;
+  color: var(--text-primary);
+}
+
+.inviteMarks > [data-done] {
+  color: var(--text-secondary);
+}
+
+.inviteMarks svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  overflow: visible;
+  fill: none;
+  stroke: rgb(var(--text-primary-rgb) / 0.3);
+  stroke-width: 2.6;
+  transform: rotate(-90deg);
+}
+
+.inviteMarks [data-lit] {
+  stroke: var(--coin);
+}
+
+.inviteMarks > [data-done] > svg {
+  stroke: var(--online);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: none;
+}
+
+/* Of a friend who waits that is said, and the three ticks beside it stand close together. */
+.invitedRows .inviteMarks[data-waits] {
+  gap: 2px;
+}
+
+.inviteMarks[data-waits] > span:last-child {
+  margin-left: 6px;
+}
+
+/* What the player has to do themselves: it stands out as who waits for an answer does. */
+.ownMarks {
+  display: grid;
+  flex: none;
+  gap: 5px;
+  margin-inline: -12px 0;
+  padding: 9px 12px 10px;
+  background: linear-gradient(90deg, rgb(var(--coin-rgb) / 0.13), transparent);
+  box-shadow: inset 3px 0 0 var(--coin);
+}
+
+.ownMarks > p:first-child {
+  margin: 0;
+  font-size: 16px;
+}
+
+.ownMarks > p > span {
+  display: inline-flex;
+  align-items: center;
+}
+
+.ownMarks > p:first-child > span {
+  gap: 5px;
+}
+
+.ownMarks img {
+  width: 20px;
+  height: 20px;
+}
+
+.ownMarks b {
+  color: var(--coin);
+}
+
+.ownMarks .inviteMarks {
+  font-size: 14px;
+}
+
+/* Who came by the link. The picture of the table gives them its room, and then they scroll. */
+.invitedRows {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0 -8px -6px;
+  padding: 0 0 12px;
+  overflow: hidden auto;
+  list-style: none;
+  mask: linear-gradient(#000 calc(100% - 16px), transparent);
+  overscroll-behavior: contain;
+  scroll-padding: 4px 0 16px;
+}
+
+.invitedRows > .personRow {
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 8px;
+}
+
+.invitedRows .personWords {
+  font-size: 15px;
+  line-height: 19px;
+}
+
+/* The longest language has 8 px to spare beside it. */
+.invitedRows .inviteMarks {
+  gap: 2px 8px;
+}
+
+/* What so many friends bring. Its place is kept while it is not known how many there are. */
+.hostNext {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  min-height: 104px;
+}
+
+.hostPicture {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+}
+
+.hostPicture > img {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* The player's own face in the frame. */
+.hostPicture > img:first-child:not(:last-child) {
+  width: calc(var(--hole) * 100% + 2px);
+  height: calc(var(--hole) * 100% + 2px);
+  border-radius: 50%;
+}
+
+.hostNext > p {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+}
+
+.hostNext b {
+  font-size: 19px;
+}
+
+/* The door is beside it already, and large. */
+.hostNext .titleLook::before {
+  content: none;
+}
+
+.hostNext i {
+  display: block;
+  height: 7px;
+}
+
+/* As many pieces as friends are needed. */
+.hostNext p > i {
+  margin-top: 3px;
+  background: rgb(var(--text-primary-rgb) / 0.14);
+  mask: repeating-linear-gradient(90deg, #000 0 calc(100% / var(--need) - 2px), transparent 0 calc(100% / var(--need)));
+}
+
+.hostNext i > i {
+  background: var(--coin);
+}
+
 @media (min-width: 1600px) and (min-height: 900px) {
   .friendsDialog {
     --link-width: 440px;
@@ -532,7 +737,14 @@
 
 /* A low window: the link and the ways to send it matter more than the picture. */
 @media (max-height: 560px) {
-  .ownLink > img {
+  .ownLinkPicture {
+    display: none;
+  }
+}
+
+/* A phone held sideways has room for the link alone. */
+@media (max-height: 480px) {
+  .ownLink > :is(.ownMarks, .invitedRows, .hostNext) {
     display: none;
   }
 }
@@ -625,6 +837,46 @@
 
   .ownLinkCoins {
     font-size: 14px;
+  }
+
+  /* The friends under it are what the window is opened for: three of the invited are in sight, and the next thing is small. */
+  .invitedRows {
+    max-height: 144px;
+  }
+
+  .invitedRows > .personRow {
+    gap: 8px;
+  }
+
+  .invitedRows .personFace {
+    margin-right: 0;
+  }
+
+  .invitedRows .inviteMarks {
+    gap: 2px 6px;
+  }
+
+  .hostNext {
+    gap: 12px;
+    min-height: 60px;
+  }
+
+  .hostPicture {
+    width: 60px;
+    height: 60px;
+  }
+
+  .hostNext > p {
+    gap: 2px;
+    font-size: 14px;
+  }
+
+  .hostNext b {
+    font-size: 16px;
+  }
+
+  .hostNext i {
+    height: 5px;
   }
 }
 

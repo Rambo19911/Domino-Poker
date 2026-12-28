@@ -634,15 +634,54 @@ describe.each([
         expect(await waits("gil")).toEqual(forComing);
       });
 
+      let games = 0;
+      /** `who` finishes a game on each of the `days`, the first of them being 0. */
+      const play = async (who: Name, mode: "mp" | "sp", days: readonly number[]): Promise<void> => {
+        for (const day of days) {
+          const how = mode === "sp" ? { difficulty: "hard" as const, durationMs: 300_000 } : {};
+          await storage.recordGameResult({ id: `g${(games += 1)}`, userId: idOf(who), mode, placement: 4, roundCount: 7, bidMet: 7, bidExceeded: 0, bidMissed: 0, completedAt: NOW + 5 + day * DAY, ...how });
+        }
+      };
+      const invitedBy = async (who: Name) => invitedFriendsSchema.parse((await request(who, "GET", "/friends/invited"))[1]);
+
+      it("tells an invited friend their own marks until they have played enough: five games in one evening leave two of them open", async () => {
+        const code = await codeOf("ann");
+        await newcomer("gil");
+        expect((await invitedBy("gil")).own).toBeNull();
+        await claim("gil", code);
+        const own = async (): Promise<unknown> => (await invitedBy("gil")).own;
+        expect(await own()).toEqual({ games: 0, days: 0, online: false });
+        clock.advance(9 * DAY);
+        await play("gil", "sp", Array.from({ length: inviteGames }, () => 0));
+        expect(await own()).toEqual({ games: inviteGames, days: 1, online: false });
+        expect((await invitedBy("ann")).invited).toMatchObject([{ games: inviteGames, days: 1, online: false, state: "plays" }]);
+        await play("gil", "mp", [1, 2, 3, 4]);
+        expect(await own()).toEqual({ games: inviteGames, days: inviteDaysPlayed, online: true });
+        expect((await invitedBy("ann")).own).toBeNull();
+
+        // The promise is the friend's, whatever becomes of who invited them.
+        await storage.hardDeleteUser(idOf("ann"));
+        expect(await own()).not.toBeNull();
+        await storage.runScript(playedEnough(idOf("gil"), null), () => true);
+        expect(await own()).toBeNull();
+      });
+
+      it("tells how many friends play, also those who wait for a free place and those whose account is gone", async () => {
+        const code = await codeOf("ann");
+        for (const who of ["gil", "hal", "ian", "joy"]) {
+          await newcomer(who);
+          await claim(who, code);
+        }
+        expect((await invitedBy("ann")).played).toBe(0);
+        for (const [who, paidAt] of [["gil", NOW], ["hal", null], ["ian", NOW]] as const) await storage.runScript(playedEnough(idOf(who), paidAt), () => true);
+        await storage.hardDeleteUser(idOf("ian"));
+        const { invited, played } = await invitedBy("ann");
+        expect([played, invited.map(({ player }) => player.name)]).toEqual([3, ["gil", "hal", "joy"]]);
+        expect((await invitedBy("gil")).played).toBe(0);
+      });
+
       it("tells the inviter how far each friend is, no further than the bonus asks, and nobody else", async () => {
         const code = await codeOf("ann");
-        let games = 0;
-        const play = async (who: Name, mode: "mp" | "sp", days: readonly number[]): Promise<void> => {
-          for (const day of days) {
-            const how = mode === "sp" ? { difficulty: "hard" as const, durationMs: 300_000 } : {};
-            await storage.recordGameResult({ id: `g${(games += 1)}`, userId: idOf(who), mode, placement: 4, roundCount: 7, bidMet: 7, bidExceeded: 0, bidMissed: 0, completedAt: NOW + 5 + day * DAY, ...how });
-          }
-        };
         for (const who of ["gil", "hal", "ian", "joy"]) {
           await newcomer(who);
           await claim(who, code);
@@ -650,8 +689,7 @@ describe.each([
         clock.advance(9 * DAY);
         await play("hal", "sp", [0, 0, 0, 1, 2, 3, 4, 5]);
         await play("ian", "mp", [0, 0, 0, 0, 1]);
-        const invited = async (who: Name): Promise<unknown[]> =>
-          invitedFriendsSchema.parse((await request(who, "GET", "/friends/invited"))[1]).invited.map(({ player, games: finished, days, online, state }) => [player.name, finished, days, online, state]);
+        const invited = async (who: Name): Promise<unknown[]> => (await invitedBy(who)).invited.map(({ player, games: finished, days, online, state }) => [player.name, finished, days, online, state]);
         expect(await invited("ann")).toEqual([
           ["gil", 0, 0, false, "plays"],
           ["hal", inviteGames, inviteDaysPlayed, false, "plays"],
@@ -674,8 +712,7 @@ describe.each([
         const people = Array.from({ length: maxFriends + 1 }, (_, n) => `z${n}`);
         await Promise.all(people.map(join));
         await storage.runScript(cameBy(idOf("ann"), people.map(idOf)), () => true);
-        const [, answer] = await request("ann", "GET", "/friends/invited");
-        expect(invitedFriendsSchema.parse(answer).invited.map(({ player }) => player.name)).toEqual(people.slice(1));
+        expect((await invitedBy("ann")).invited.map(({ player }) => player.name)).toEqual(people.slice(1));
       });
     });
   });

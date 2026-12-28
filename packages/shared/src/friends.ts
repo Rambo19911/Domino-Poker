@@ -55,22 +55,32 @@ export const friendListsSchema = z.object({
 });
 export type FriendLists = z.infer<typeof friendListsSchema>;
 
-/** Who came by the player's link, the first first, and how far each is with what the bonus asks for. */
+/** How far somebody who came by a link is with what the bonus asks for. */
+export const inviteMarksSchema = z.object({
+  /** Finished games and the days with one, up to what is asked for: `inviteGames` and `inviteDaysPlayed`. */
+  games: z.int().nonnegative(),
+  days: z.int().nonnegative(),
+  /** Whether one of the games was at an online table. */
+  online: z.boolean()
+});
+export type InviteMarks = z.infer<typeof inviteMarksSchema>;
+
 export const invitedFriendsSchema = z.object({
+  /** Who came by the player's link, the first first. Whose account is gone is not among them. */
   invited: z.array(
-    z.object({
+    inviteMarksSchema.extend({
       player: personSchema,
-      /** Finished games and the days with one, up to what is asked for: `inviteGames` and `inviteDaysPlayed`. */
-      games: z.int().nonnegative(),
-      days: z.int().nonnegative(),
-      /** Whether one of the games was at an online table. */
-      online: z.boolean(),
       /** `plays`: not done yet. `waits`: done, and the player is paid when there is a free place. */
       state: z.enum(["plays", "waits", "paid"])
     })
-  )
+  ),
+  /** How many friends have played enough, whose account is gone too: `hostSteps` counts these. */
+  played: z.int().nonnegative(),
+  /** The player's own marks, if they came by a link themselves and have not played enough yet. */
+  own: inviteMarksSchema.nullable()
 });
 export type InvitedFriends = z.infer<typeof invitedFriendsSchema>;
+export type InvitedFriend = InvitedFriends["invited"][number];
 
 /** `null`: nobody. A code that was never given out, one whose account is gone and one of a wrong form all get that. */
 export const foundPlayerSchema = z.object({ player: personSchema.nullable() });

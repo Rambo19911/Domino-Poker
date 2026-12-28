@@ -27,12 +27,22 @@ const Openers = createContext<OpenerOf>(() => undefined);
  */
 export const usePlayerOpener = (): OpenerOf => useContext(Openers);
 
+/** A button that opens somebody's window: the same person may have more than one in a dialog, in two lists of it. */
+interface OpenedBy {
+  readonly label: string;
+  /** Which of those that are called so. */
+  readonly nth: number;
+}
+
+const buttonsCalled = (label: string, within: ParentNode | null): readonly HTMLElement[] =>
+  [...(within?.querySelectorAll<HTMLElement>(".openPlayer") ?? [])].filter((each) => each.getAttribute("aria-label") === label);
+
 interface Opened {
   readonly player: Player;
   readonly at: TableSide | undefined;
   /** What can be given to them is shown instead of who they are. */
   readonly gifts: boolean;
-  readonly label: string;
+  readonly by: OpenedBy;
   /** The table's moment it was opened in; null away from a table. */
   readonly from: TablePlay | null;
 }
@@ -52,7 +62,7 @@ export function PlayerWindows({ labels, playClick, table, inPlace = false, child
   const locale = isLocale(labels.localeCode) ? labels.localeCode : defaultLocale;
   const [opened, setOpened] = useState<Opened | null>(null);
   /** What the last card was opened by: the dialog is drawn anew, and the focus goes back there. */
-  const [cameBackTo, setCameBackTo] = useState<string | null>(null);
+  const [cameBackTo, setCameBackTo] = useState<OpenedBy | null>(null);
 
   const play = table?.play ?? null;
   const from = opened === null || opened.from === null || play === null ? null : stillOpen(opened.from, play);
@@ -72,9 +82,10 @@ export function PlayerWindows({ labels, playClick, table, inPlace = false, child
       const openLabel = shopTexts(locale)("cardProfileOf", { name: player.name });
       return {
         openLabel,
-        onOpen: () => {
+        onOpen: (button) => {
           latest.current.playClick();
-          setOpened({ player, at, gifts: false, label: openLabel, from: latest.current.play });
+          const by = { label: openLabel, nth: buttonsCalled(openLabel, button.closest('[role="dialog"]')).indexOf(button) };
+          setOpened({ player, at, gifts: false, by, from: latest.current.play });
         }
       };
     },
@@ -82,7 +93,7 @@ export function PlayerWindows({ labels, playClick, table, inPlace = false, child
   );
 
   const close = (): void => {
-    if (inPlace && opened !== null) setCameBackTo(opened.label);
+    if (inPlace && opened !== null) setCameBackTo(opened.by);
     setOpened(null);
   };
   const reactions = useReactions();
@@ -112,11 +123,13 @@ export function PlayerWindows({ labels, playClick, table, inPlace = false, child
 }
 
 /** A dialog that is drawn again where a card stood: the focus, and the list, are back at the button the card was opened by. */
-function CameBack({ to, children }: { readonly to: string; readonly children: ReactNode }) {
+function CameBack({ to, children }: { readonly to: OpenedBy; readonly children: ReactNode }) {
   const dialog = useRef<HTMLDivElement>(null);
   // On being drawn only, and after the dialog inside has taken the focus to its first button.
   useEffect(() => {
-    const button = [...(dialog.current?.querySelectorAll<HTMLElement>(".openPlayer") ?? [])].find((each) => each.getAttribute("aria-label") === to);
+    const buttons = buttonsCalled(to.label, dialog.current);
+    // One of two may be gone meanwhile.
+    const button = buttons[to.nth] ?? buttons[0];
     button?.focus({ preventScroll: true });
     button?.scrollIntoView({ block: "center" });
   }, [to]);

@@ -4,9 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
-import type { PublicKey, social } from "@domino-poker/shared";
+import type { InvitedFriends, PublicKey, social } from "@domino-poker/shared";
 import { Client } from "pg";
 
+import { friendTexts } from "../../apps/web/lib/friends/texts";
+import { locales, type Locale } from "../../apps/web/lib/i18n";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { FIVES_SERVER, FIVES_SERVER_NOTE, serveFrom, startServer, type Running } from "./fives-run";
 import { friendsOf } from "./lobby-parts";
@@ -169,6 +171,53 @@ test.describe("by name", () => {
     await expect(row(annas, ben)).toContainText("wants to be your friend");
     await sign(annas, "Accept", ben).click();
     await expectFriends([annas, ben], [bens, anna]);
+  });
+});
+
+test.describe("by the own link", () => {
+  const invited = (page: Page) => friendsWindow(page).getByRole("list", { name: "Inviting friends" }).getByRole("listitem");
+
+  test("who registers by it stands under it at once, and both see what is still to do", async ({ browser }) => {
+    const anna = await account("anna");
+    const annas = await visit(browser, anna);
+    await openFriends(annas);
+    await expect(friendsWindow(annas)).toContainText("0 of 3 friends who play");
+    await expect(invited(annas)).toHaveCount(0);
+
+    const { code } = await asked<{ code: string }>(anna.token, "/friends");
+    const ben = await account("ben");
+    await asked(ben.token, "/friends/claim", { code });
+    await expect(invited(annas)).toContainText([new RegExp(`${ben.name}.*0 of 5 games.*0 of 3 days.*Online game`, "su")]);
+
+    const bens = await visit(browser, ben, { size: PHONE });
+    await openFriends(bens);
+    await expect(friendsWindow(bens)).toContainText(/Play, and\s*10,000\s*coins are yours\s*0 of 5 games\s*0 of 3 days\s*Online game/u);
+    await expect(invited(bens)).toHaveCount(0);
+
+    await invited(annas).getByRole("button", { name: `Profile of ${ben.name}` }).press("Enter");
+    const card = annas.getByRole("dialog", { name: ben.name });
+    await expect(card).toBeVisible();
+    await annas.keyboard.press("Escape");
+    // Ben stands in the list of friends too: the keyboard is back at the row the card was opened from.
+    await expect(invited(annas).getByRole("button", { name: `Profile of ${ben.name}` })).toBeFocused();
+  });
+
+  test("the three marks of a friend stand in one line, in every language", async ({ browser }) => {
+    const [games, days] = [{ done: 5, games: 5 }, { done: 3, days: 3 }];
+    const answer: InvitedFriends = { invited: [{ player: { u: keyOf("Joao"), name: "Joao", avatar: "avatar-01" }, games: 5, days: 3, online: true, state: "plays" }], played: 0, own: { games: 5, days: 3, online: true } };
+    const page = await visit(browser, await account("anna"));
+    await page.route((url) => Number(url.port) === serverPort && url.pathname === "/friends/invited", async (route) => route.fulfill({ response: await route.fetch(), json: answer }));
+    await openFriends(page);
+    const marks = friendsWindow(page).locator(".inviteMarks");
+    await expect(marks).toHaveCount(2);
+    const lines = () => marks.evaluateAll((all) => all.map((each) => new Set([...each.children].map((mark) => mark.getBoundingClientRect().top)).size));
+    const broken: string[] = [];
+    for (const { code } of locales) {
+      const words = friendTexts(code as Locale);
+      await marks.evaluateAll((all, texts) => all.forEach((each) => [...each.children].forEach((mark, nth) => (mark.querySelector("svg + span")!.textContent = texts[nth]!))), [words("gamesDone", games), words("daysDone", days), words("onlineDone")]);
+      if ((await lines()).some((count) => count !== 1)) broken.push(code);
+    }
+    expect(broken).toEqual([]);
   });
 });
 

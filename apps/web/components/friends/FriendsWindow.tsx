@@ -6,6 +6,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import type { FriendTexts } from "../../lib/friends/texts";
 import { ownCodeIn, useFriendLists } from "../../lib/friends/useFriendLists";
 import { useFriendWords } from "../../lib/friends/useFriendWords";
+import { useInvited } from "../../lib/friends/useInvited";
 import type { AppStrings, Locale } from "../../lib/i18n";
 import { useIsPhonePortrait } from "../../lib/mobileStage";
 import type { Table } from "../../lib/shell/useInviteLink";
@@ -21,6 +22,7 @@ import { AskFirst, type AskedDeed, type AskFirstProps } from "./AskFirst";
 import { BlockedWindow } from "./BlockedWindow";
 import { FriendList, type FriendRowWays } from "./FriendList";
 import { FriendsRules } from "./FriendsRules";
+import { Invited } from "./Invited";
 import { useOwnLink } from "./OwnLink";
 
 export interface FriendsWindowProps {
@@ -56,7 +58,8 @@ function Friends({ audio, labels, locale, token, ownAvatar, words, onJoin, onClo
     go();
   };
   const ways = useRowWays({ labels, locale, words, token, ownAvatar, isPhone, onJoin, playClick, askFirst, showBlocked });
-  const link = useOwnLink({ code: ownCodeIn(lists), audio, labels, locale, words });
+  const { said: invited, hasFailed: isInvitedUnknown } = useInvited(token);
+  const link = useOwnLink({ code: ownCodeIn(lists), audio, labels, locale, words, invited: <Invited now={invited} hasFailed={isInvitedUnknown} locale={locale} words={words} ownAvatar={ownAvatar} /> });
 
   return (
     <>

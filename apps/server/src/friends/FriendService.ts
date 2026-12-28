@@ -9,7 +9,9 @@ import {
   type FriendDeedDone,
   type FriendLists,
   type FriendRefusal,
+  type InvitedFriend,
   type InvitedFriends,
+  type InviteMarks,
   type PublicKey,
   type social
 } from "@domino-poker/shared";
@@ -63,15 +65,16 @@ export class FriendService {
     return { friends: friends.map(publicly), asked: asked.map(publicly), asking: asking.map(publicly), blocked: blocked.map(publicly), code };
   }
 
-  /** The latest who came by the account's link, no more than a list of friends has room for. */
+  /** The latest who came by the account's link, no more than a list of friends has room for, and what the account has to do itself. */
   async invited(userId: string): Promise<InvitedFriends> {
-    const { invited } = await this.invites.ofAccount(userId);
-    const shown: InvitedFriends["invited"] = [];
+    const [{ inviter, invited }, played] = await Promise.all([this.invites.ofAccount(userId), this.invites.friendsPlayed(userId)]);
+    const own = inviter === null || inviter.playedAt !== null ? null : await this.marksOf(userId);
+    const shown: InvitedFriend[] = [];
     // One after another: the games of each are counted, and the tables need the database too.
     for (const { person, ...invitation } of invited.filter(isThere).slice(-FRIENDS_CONFIG.maxFriends)) {
       shown.push({ player: publicly(person), ...(await this.howFar(person.userId, invitation)) });
     }
-    return { invited: shown };
+    return { invited: shown, played, own };
   }
 
   /** The account with exactly this name. A block is no reason not to be found: it would tell of itself. */
@@ -151,12 +154,15 @@ export class FriendService {
     hub.toUser(reader, { type: "SOCIAL_FRIEND", kind, player: publicly(about), waiting: lists.asking.length });
   }
 
-  private async howFar(userId: string, { playedAt, paidAt }: Pick<Referral, "playedAt" | "paidAt">): Promise<Omit<InvitedFriends["invited"][number], "player">> {
-    const { inviteGames, inviteDaysPlayed } = FRIENDS_CONFIG;
-    if (playedAt !== null) return { games: inviteGames, days: inviteDaysPlayed, online: true, state: paidAt === null ? "waits" : "paid" };
+  private async howFar(userId: string, { playedAt, paidAt }: Pick<Referral, "playedAt" | "paidAt">): Promise<Omit<InvitedFriend, "player">> {
+    if (playedAt === null) return { ...(await this.marksOf(userId)), state: "plays" };
+    return { games: FRIENDS_CONFIG.inviteGames, days: FRIENDS_CONFIG.inviteDaysPlayed, online: true, state: paidAt === null ? "waits" : "paid" };
+  }
+
+  /** No further than the bonus asks: how much somebody plays is theirs to show or to hide. */
+  private async marksOf(userId: string): Promise<InviteMarks> {
     const { games, days, atServer } = await this.referrals.progress(userId);
-    // No further than the bonus asks: how much somebody plays is theirs to show or to hide.
-    return { games: Math.min(games, inviteGames), days: Math.min(days, inviteDaysPlayed), online: atServer, state: "plays" };
+    return { games: Math.min(games, FRIENDS_CONFIG.inviteGames), days: Math.min(days, FRIENDS_CONFIG.inviteDaysPlayed), online: atServer };
   }
 }
 
