@@ -106,6 +106,7 @@ import { StoreService } from "./store/StoreService.js";
 import { createSwitchesHandler } from "./switches/switchRoutes.js";
 import { SwitchService } from "./switches/SwitchService.js";
 import { mountTeams } from "./teams/mountTeams.js";
+import { createTeamHandler } from "./teams/teamRoutes.js";
 import { runningVersion } from "./update/runningVersion.js";
 import { stopServer } from "./update/shutdown.js";
 import { UpdateFiles } from "./update/UpdateFiles.js";
@@ -994,6 +995,19 @@ const server = createHealthHttpServer({
           createParcelHandler({
             auth: authService,
             service: parcels,
+            webOrigins: config.webOrigins,
+            clock,
+            dev: config.nodeEnv !== "production"
+          })
+        ]
+      : []),
+    ...(authService && teams && isProfileStore(storage)
+      ? [
+          createTeamHandler({
+            auth: authService,
+            service: teams.service,
+            accounts: storage,
+            isOn: () => switches.isOn("teams"),
             webOrigins: config.webOrigins,
             clock,
             dev: config.nodeEnv !== "production"

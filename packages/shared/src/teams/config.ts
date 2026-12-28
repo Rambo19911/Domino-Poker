@@ -28,5 +28,7 @@ export const TEAM_CONFIG = {
   chatKept: 200,
   chatDays: 90,
   /** The table of teams shows only those with so many members. */
-  rankedMembers: 3
+  rankedMembers: 3,
+  /** Whoever looks for a team to join sees so many at most. */
+  listedTeams: 50
 } as const;

@@ -19,7 +19,8 @@ describe("TEAM_CONFIG", () => {
       messageLength: 200,
       chatKept: 200,
       chatDays: 90,
-      rankedMembers: 3
+      rankedMembers: 3,
+      listedTeams: 50
     });
   });
 
