@@ -11,7 +11,7 @@ import { ResetPasswordScreen } from "./auth/ResetPasswordScreen";
 import { TicketOutcome } from "./boss/TicketOutcome";
 import type { Person } from "./classic/ClassicSeats";
 import { LobbyScreen } from "./LobbyScreen";
-import { MultiplayerLobby, OtherTableWindow } from "./MultiplayerLobby";
+import { MultiplayerLobby } from "./MultiplayerLobby";
 import type { BossMatch } from "../lib/boss/bosses";
 import type { StartedTicket } from "../lib/boss/ticketStore";
 import { useBossArena, type BossArenaState } from "../lib/boss/useBossArena";
@@ -55,6 +55,7 @@ import { readSessionStorage, writeSessionStorage } from "../lib/safeStorage";
 import { UpdateContext, WhatsNewContext, type OfferWhatsNew } from "../lib/update/UpdateContext";
 import { useProtocolMismatch, useUpdate } from "../lib/update/useUpdate";
 import { useAudioSettings, type AudioSettings } from "../lib/useAudioSettings";
+import { OtherTableWindow } from "./share/InviteWindows";
 import { UpdateBar } from "./UpdateBar";
 
 // SP spēles UI (DominoPokerGame + tā atkarības) code-split ar next/dynamic, lai tas nav
@@ -248,8 +249,10 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
     setScreen("lobby");
   };
 
-  // Who comes by a friend's link goes on to the table's lobby by themselves, unless they play somewhere already.
-  const { isAtOther, onRoomsSeat } = useWayToTable(invite.room, { screen: shown.kind, account: auth.status, cup: cupStack.cup.data }, enterMultiplayer);
+  // Who comes to a friend's table goes on to the screen of its game by themselves, unless they play somewhere already.
+  const { isAtOther, canAsk, onRoomsSeat } = useWayToTable(invite, { screen: shown.kind, account: auth.status, cup: cupStack.cup.data }, (game) =>
+    game === "poker" ? enterMultiplayer() : classic.lobby?.onOpenRooms(game)
+  );
   const { onSeated: tellSeat } = classic;
   const onClassicSeat = useCallback<typeof tellSeat>(
     (seated, rules) => {
@@ -277,6 +280,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
     classic,
     onClassicSeat,
     invite,
+    canAsk,
     onResetDone: reset.done,
     onRoundCountChange: setSelectedRoundCount,
     // Parasta spēle → notīra jebkuru iepriekšēju boss konfigurāciju.
@@ -372,6 +376,8 @@ interface ScreenProps {
   readonly onClassicSeat: ClassicStack<ClassicTable>["onSeated"];
   /** The table the player is on the way to. */
   readonly invite: InviteLink;
+  /** They sit at none, as far as the lobby knows. */
+  readonly canAsk: boolean;
   readonly onResetDone: () => void;
   readonly onRoundCountChange: (count: number) => void;
   readonly onStartSinglePlayer: () => void;
@@ -497,6 +503,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       labels={app.shellLocale.labels}
       locale={app.shellLocale.locale}
       audio={app.audio}
+      coming={{ invite: app.invite, onPlayBots: (rules) => app.classic.lobby?.onStartBots(rules) }}
       onExit={app.classic.exit}
       onSeated={app.onClassicSeat}
     />
@@ -525,6 +532,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       onStartMultiplayer={app.onStartMultiplayer}
       onPlayWeeklyBoss={app.onPlayWeeklyBoss}
       onPlayBossTicket={app.onPlayBossTicket}
+      onJoin={app.canAsk ? app.invite.ask : undefined}
       onLocaleChange={app.shellLocale.changeLocale}
     />
   )

@@ -71,6 +71,8 @@
 @import "../styles/decor.css";
 /* Giving a link on: its button, and the window with the ways to send it. */
 @import "../styles/share.css";
+/* The window Friends: a person's row, the list, and the own link beside it. */
+@import "../styles/friends.css";
 /* The server's update: a bar over every screen. */
 @import "../styles/update-bar.css";
 /* What each update brought: the lobby's button with its dot, and the dialog. */

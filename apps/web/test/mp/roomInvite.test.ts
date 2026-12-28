@@ -36,17 +36,18 @@ const room = (seats: readonly string[], more: Partial<RoomView> = {}): RoomView 
 });
 
 const identity = { sessionId: "s", playerId: "p", displayId: ME, reconnectToken: "t" };
-type Seen = Partial<Omit<InviteSight, "view" | "code">> & Partial<InviteSight["view"]>;
+type Seen = Partial<Omit<InviteSight, "view" | "table">> & Partial<InviteSight["view"]>;
 /** Asked over a good connection, and nothing answered yet, but for what a row says. */
-const stepAt = ({ asked = true, refusal, ...view }: Seen): InviteStep =>
-  inviteStep({ code: CODE, asked, refusal, view: { connection: "connected", identity, room: undefined, wallet: undefined, ...view } });
+const stepAt = ({ asked = true, refusal, ...view }: Seen, table: InviteSight["table"]): InviteStep =>
+  inviteStep({ table, asked, refusal, view: { connection: "connected", identity, room: undefined, wallet: undefined, ...view } });
 
 const say = (what: string) => ({ kind: "say", what });
+const OTHER = { id: "room-2", code: "WXYZ2345" };
 const HOST_ALONE = ["Host", "empty", "empty", "empty"];
 const paid = (more: Partial<RoomView> = {}, seats = HOST_ALONE) => room(seats, { entryFee: FEE, pot: FEE, ...more });
 const purse = (balance: number) => ({ balance });
 
-describe("who comes to a table by its code", () => {
+describe("who comes to a table by its code, or to a friend's by its id", () => {
   const rows: readonly (readonly [name: string, seen: Seen, step: object])[] = [
     ["waits for the connection", { connection: "connecting", identity: undefined, asked: false }, { kind: "wait" }],
     ["waits while it is lost, whatever was seen before", { connection: "reconnecting", room: paid(), wallet: purse(FEE) }, { kind: "wait" }],
@@ -54,13 +55,12 @@ describe("who comes to a table by its code", () => {
     ["asks but once", {}, { kind: "wait" }],
     ["sits, and that is all", { room: room(["Host", ME, "empty", "empty"]) }, { kind: "seated" }],
     ["sits already, in the game that is on: it is shown, and nothing asked", { asked: false, room: room([ME, "bot", "bot", "bot"], { status: "IN_GAME" }) }, { kind: "seated" }],
-    ["sits at another table: that one is shown, and nothing asked", { asked: false, room: room([ME, "empty", "empty", "empty"], { code: "WXYZ2345" }) }, say("other")],
+    ["sits at another table: that one is shown, and nothing asked", { asked: false, room: room([ME, "empty", "empty", "empty"], OTHER) }, say("other")],
     ["hears of a seat before the table itself comes", { refusal: "ALREADY_IN_ROOM" }, { kind: "wait" }],
     ["finds four people", { refusal: "ROOM_FULL" }, say("full")],
     ["finds the game begun", { refusal: "GAME_ALREADY_STARTED" }, say("begun")],
     ["finds no table", { refusal: "ROOM_NOT_FOUND" }, say("gone")],
     ["has tried too many codes", { refusal: "RATE_LIMITED" }, { kind: "askLater" }],
-    ["comes as the server stops: the next connection asks anew", { refusal: "FORBIDDEN" }, { kind: "wait" }],
     ["is a guest at a table with a fee", { room: paid() }, say("fee")],
     ["has the coins for the fee, to the last one", { room: paid(), wallet: purse(FEE) }, { kind: "choose" }],
     ["has a coin too few", { room: paid(), wallet: purse(FEE - 1) }, say("tooDear")],
@@ -68,11 +68,28 @@ describe("who comes to a table by its code", () => {
     ["can have a bot's seat for the fee", { room: paid({}, ["Host", "bot", "bot", "bot"]), wallet: purse(FEE) }, { kind: "choose" }],
     ["finds four people at a table with a fee", { room: paid({}, ["Host", "Ann", "Ben", "Eve"]), wallet: purse(FEE) }, say("full")],
     ["finds the game with a fee begun, a guest too", { room: paid({ status: "IN_GAME" }, ["Host", "bot", "bot", "bot"]) }, say("begun")],
+    ["is shown a table with a fee whose game is over", { room: paid({ status: "FINISHED" }), wallet: purse(FEE) }, say("gone")],
+    ["is shown a table with a fee that is closed, a guest too", { room: paid({ status: "DESTROYED" }) }, say("gone")],
     ["pressed a seat somebody else has just taken: looks at the table again", { room: paid(), wallet: purse(FEE), refusal: "ROOM_FULL" }, { kind: "ask" }],
     ["pressed a seat as the game began", { room: paid(), wallet: purse(FEE), refusal: "GAME_ALREADY_STARTED" }, say("begun")],
-    ["is shown a table that was looked at before", { room: room(HOST_ALONE, { code: "WXYZ2345" }) }, { kind: "wait" }]
+    ["is shown a table that was looked at before", { room: room(HOST_ALONE, OTHER) }, { kind: "wait" }]
   ];
-  for (const [name, seen, step] of rows) it(name, () => expect(stepAt(seen)).toEqual(step));
+  for (const [name, seen, step] of rows) {
+    it(name, () => {
+      expect(stepAt(seen, { game: "poker", code: CODE })).toEqual(step);
+      expect(stepAt(seen, { game: "poker", roomId: "room-1" })).toEqual(step);
+    });
+  }
+
+  it("hears of a table that is over, or of a server that stops: by a code the next connection asks anew", () => {
+    const seen = { refusal: "FORBIDDEN" };
+    expect(stepAt(seen, { game: "poker", roomId: "room-1" })).toEqual(say("gone"));
+    expect(stepAt(seen, { game: "poker", code: CODE })).toEqual({ kind: "wait" });
+  });
+
+  it("does nothing here for a table of another game", () => {
+    expect(stepAt({ asked: false }, { game: "classic", roomId: "room-1" })).toEqual({ kind: "wait" });
+  });
 });
 
 describe("the seats a person may press", () => {

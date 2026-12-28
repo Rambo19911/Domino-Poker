@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { dayDeal } from "@domino-poker/core/pyramid";
-import { PYRAMID_CLEAR_COINS, pyramidDealText, SEASON_LOOKS, type cup, type DailyRewards, type PyramidDay, type PyramidFinished, type TreeView, type update, type WheelView } from "@domino-poker/shared";
+import { PYRAMID_CLEAR_COINS, pyramidDealText, SEASON_LOOKS, type cup, type DailyRewards, type FriendLists, type PyramidDay, type PyramidFinished, type social, type TreeView, type update, type WheelView } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 
 import { friendTexts } from "../../apps/web/lib/friends/texts";
@@ -23,6 +23,7 @@ import { serverPort } from "./ports";
 import { bestLine, dealOn, play } from "./pyramid-run";
 import { readings } from "./readable";
 import { openRoomTable, type RoomMoment } from "./room-table";
+import { mockSocial } from "./social-mocks";
 import { test as strong } from "./strong-computer";
 import { MP_BEFORE_START, MP_ROOM, mockUpdate, openAt, PAGE_VERSION } from "./update-mocks";
 
@@ -103,7 +104,7 @@ async function overTiles(window: Locator): Promise<void> {
 /** Small menus, a phone's sheets and the windows that are a phone's whole screen: no frame. */
 const isFrameless = (name: string, { width, height }: Size): boolean =>
   /^(?:bid|reactions|lobby-chat|classic-chat|cup-chat|cup-grid-table)$/u.test(name) ||
-  (width <= 480 && /^(?:vault|store)/u.test(name)) ||
+  (width <= 480 && /^(?:vault|store|friends$)/u.test(name)) ||
   (Math.min(width, height) <= 480 && name === "review") ||
   (width <= 768 && width < height && name.startsWith("gifts"));
 
@@ -296,6 +297,19 @@ async function escape(page: Page, window: Locator): Promise<void> {
 /** A moment of a room with a tile each has put down, and the player's turn. */
 const TURN: RoomMoment = { done: 3, hand: [[6, 1], [3, 2], [5, 4], [0, 0]], trick: [[4, 3], [4, 1], [4, 0]], turn: 0 };
 
+/** A friend at each kind of place, and one who is not online. */
+const FRIENDS_AT: Readonly<Record<string, social.Place | null | undefined>> = {
+  Aleks77: { kind: "poker", state: "waiting", taken: 2, seats: 4, join: { roomId: "room-1", fee: 0 } },
+  Benita: { kind: "fives", state: "waiting", taken: 4, seats: 4, join: null },
+  Cids: { kind: "classic", state: "playing" },
+  Dace_Domino: { kind: "private" },
+  Edvards: { kind: "cup" },
+  Long_Name_Of_20_Char: null,
+  Fricis: undefined
+};
+const FRIENDS: FriendLists = { friends: Object.keys(FRIENDS_AT).map((name, nth) => ({ u: keyOf(name), name, avatar: `avatar-0${nth + 1}` })), asked: [], asking: [], blocked: [], code: "K7QM2X" };
+const FRIENDS_HERE = Object.entries(FRIENDS_AT).flatMap(([name, place]) => (place === undefined ? [] : [{ u: keyOf(name), friend: true, online: true, place } as const]));
+
 type Scene = (page: Page, look: Look) => Promise<void>;
 
 const SCENES: Readonly<Record<string, Scene>> = {
@@ -405,6 +419,25 @@ const SCENES: Readonly<Record<string, Scene>> = {
     const ticket = page.locator(".modalBackdrop .glass");
     await open(page.locator('[data-tier="silver"] button'), ticket);
     await look("boss-ticket", ticket);
+  },
+
+  "the window Friends": async (page, look) => {
+    await signIn(page);
+    await mockSocial(page, { online: FRIENDS_HERE });
+    await serve(page, { ...accountAnswers(look.language), "/friends": FRIENDS });
+    await page.goto("/");
+    const words = friendTexts(look.language as Locale);
+    const friends = await open(friendsOf(page), page.locator(".friendsDialog"));
+    await expect(friends.locator(".personRow")).toHaveCount(FRIENDS.friends.length);
+    await expect(friends.locator(".personRow").last()).toContainText(words("offline"));
+    await look("friends", friends, EVERY_THEME);
+    await friends.getByRole("button", { name: words("rulesFirst") }).click();
+    const rules = page.locator(".rulesDialog");
+    await look("friends-rules", rules);
+    await escape(page, rules);
+    if (!look.phone) return;
+    await friends.getByRole("button", { name: words("share"), exact: true }).click();
+    await look("friends-share", page.locator(".shareDialog"));
   },
 
   "the multiplayer lobby": async (page, look) => {

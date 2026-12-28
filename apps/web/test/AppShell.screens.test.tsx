@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { PyramidResults } from "../lib/pyramid/usePyramidDay";
+import type { InviteLink } from "../lib/shell/useInviteLink";
 import type { AudioSettings } from "../lib/useAudioSettings";
 
 /**
@@ -55,6 +56,8 @@ const fake = vi.hoisted(() => ({
   /** How the pyramid's table comes from the network: `null` is at once. */
   pyramidCode: null as Promise<never> | Promise<void> | null,
   fetchOwned: vi.fn(),
+  /** What is known of the cup; undefined: this build has none. */
+  cup: undefined as object | undefined,
   /** What the server says the others see on the account. */
   look: {} as { readonly frame?: string },
   /** The build's Classic Domino switch (NEXT_PUBLIC_CLASSIC_MODE). */
@@ -109,7 +112,7 @@ vi.mock("../components/classic/rooms/ClassicRoomsScreen", async () => {
         fake.roomsMounts += 1;
       }, []);
       return (
-        <div data-testid="screen" data-screen="classic-rooms" data-game={String(props.game)}>
+        <div data-testid="screen" data-screen="classic-rooms" data-game={String(props.game)} data-invite={JSON.stringify((props.coming as { invite: InviteLink }).invite.table)}>
           <button type="button" onClick={() => call(props, "onExit")}>leave rooms</button>
           <button type="button" onClick={() => call(props, "onSeated", true)}>sit down</button>
           <button type="button" onClick={() => call(props, "onSeated", false)}>stand up</button>
@@ -147,6 +150,16 @@ vi.mock("../lib/live/browserConnection", () => ({
     gameView: () => ({ lastError: { code: "PROTOCOL_VERSION_MISMATCH", message: "" } })
   })
 }));
+vi.mock("../lib/cup/useCup", async (original) => {
+  const real = await original<typeof import("../lib/cup/useCup")>();
+  return {
+    ...real,
+    useCup: (options: Parameters<typeof real.useCup>[0]) => {
+      const cup = real.useCup(options);
+      return fake.cup === undefined ? cup : { ...cup, data: fake.cup };
+    }
+  };
+});
 vi.mock("../lib/cup/table/useCupTable", () => ({
   useCupTable: (_cup: unknown, identity: string | null) => {
     fake.tableIdentity = identity;
@@ -234,6 +247,11 @@ vi.mock("../components/LobbyScreen", () => ({
         )}
         <button type="button" onClick={() => call(props, "onStartSinglePlayer")}>play</button>
         <button type="button" onClick={() => call(props, "onStartMultiplayer")}>multiplayer</button>
+        {props.onJoin === undefined
+          ? null
+          : (["poker", "classic", "fives"] as const).map((game) => (
+              <button key={game} type="button" onClick={() => call(props, "onJoin", { game, roomId: "room-1" })}>join {game}</button>
+            ))}
         <button type="button" onClick={bossArena.enter}>boss arena</button>
         <button type="button" onClick={pyramid.onOpen}>pyramid</button>
         <button type="button" onClick={pyramid.onClose}>close pyramid</button>
@@ -252,11 +270,13 @@ vi.mock("../components/LobbyScreen", () => ({
 }));
 vi.mock("../components/MultiplayerLobby", () => ({
   MultiplayerLobby: (props: Props) => (
-    <div data-testid="screen" data-screen="mp-lobby" data-invite={String((props.invite as { room: string | null }).room)} data-has-played={String(props.hasPlayed)}>
+    <div data-testid="screen" data-screen="mp-lobby" data-invite={JSON.stringify((props.invite as InviteLink).table)} data-has-played={String(props.hasPlayed)}>
       <button type="button" onClick={() => call(props, "onExit")}>leave multiplayer</button>
       <button type="button" onClick={() => call(props, "onPlayBots")}>play bots instead</button>
     </div>
-  ),
+  )
+}));
+vi.mock("../components/share/InviteWindows", () => ({
   OtherTableWindow: (props: Props) => (props.isOpen === true ? <button type="button" onClick={() => call(props, "onClose")}>another table</button> : null)
 }));
 vi.mock("../components/DominoPokerGame", () => ({
@@ -379,6 +399,7 @@ beforeEach(() => {
   stubSockets();
   fake.classic = false;
   fake.fives = false;
+  fake.cup = undefined;
   fake.look = {};
   window.localStorage.clear();
   window.sessionStorage.clear();
@@ -1245,16 +1266,17 @@ describe("a seat at a Classic table", () => {
 
 describe("a friend's link to a table", () => {
   const LINK = "/#join=ABCD2345";
+  const TABLE = JSON.stringify({ game: "poker", code: "ABCD2345" });
   const TOLD = "another table";
 
   it("leads a guest to the multiplayer lobby with the table's code, and a reload there does too", async () => {
     window.history.replaceState(null, "", LINK);
     const view = await mount();
-    expect(shown().dataset).toMatchObject({ screen: "mp-lobby", invite: "ABCD2345", hasPlayed: "false" });
+    expect(shown().dataset).toMatchObject({ screen: "mp-lobby", invite: TABLE, hasPlayed: "false" });
     expect(window.location.hash).toBe("");
     view.unmount();
     await mount();
-    expect(shown().dataset).toMatchObject({ screen: "mp-lobby", invite: "ABCD2345" });
+    expect(shown().dataset).toMatchObject({ screen: "mp-lobby", invite: TABLE });
   });
 
   it("waits in the lobby until it is known who the player is, and lives through an update there", async () => {
@@ -1264,7 +1286,7 @@ describe("a friend's link to a table", () => {
     expect(reloadGate.isOpen()).toBe(true);
     view.unmount();
     await mount({ ...SIGNED_IN, stats: { wins: 0, losses: 1, gamesPlayed: 1 } });
-    expect(shown().dataset).toMatchObject({ screen: "mp-lobby", invite: "ABCD2345", hasPlayed: "true" });
+    expect(shown().dataset).toMatchObject({ screen: "mp-lobby", invite: TABLE, hasPlayed: "true" });
   });
 
   it("is over once the player leaves for the lobby, or for a game against bots", async () => {
@@ -1304,6 +1326,48 @@ describe("a friend's link to a table", () => {
       cleanup();
       window.sessionStorage.clear();
     }
+  });
+});
+
+describe("a friend's table, from the lobby", () => {
+  const tableIn = (game: string) => JSON.stringify({ game, roomId: "room-1" });
+
+  beforeEach(() => {
+    fake.classic = true;
+    fake.fives = true;
+  });
+
+  it("is come to in its own game", async () => {
+    for (const [game, there] of [["poker", { screen: "mp-lobby" }], ["classic", { screen: "classic-rooms", game: "classic" }], ["fives", { screen: "classic-rooms", game: "fives" }]] as const) {
+      await mount(SIGNED_IN);
+      await press(`join ${game}`);
+      expect(shown().dataset).toMatchObject({ ...there, invite: tableIn(game) });
+      cleanup();
+      window.history.replaceState(null, "", "/");
+      window.sessionStorage.clear();
+    }
+  });
+
+  it("is given up by who leaves the rooms for the lobby, by their own way out or the system's Back", async () => {
+    await mount(SIGNED_IN);
+    for (const leave of [() => press("leave rooms"), () => address("")]) {
+      await press("join classic");
+      expect(shown().dataset.screen).toBe("classic-rooms");
+      await leave();
+      await settle();
+      expect(shown().dataset.screen).toBe("lobby");
+      expect(window.sessionStorage.getItem("domino-poker-invite")).toBe("");
+    }
+  });
+
+  it("is not offered to who has a table in the cup", async () => {
+    await mount(SIGNED_IN);
+    expect(screen.queryByRole("button", { name: "join poker" })).toBeTruthy();
+    cleanup();
+    fake.cup = { status: "ready", stale: null, cup: { player: { code: "awaiting_table" }, phase: "running" } };
+    await mount(SIGNED_IN);
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(screen.queryByRole("button", { name: "join poker" })).toBeNull();
   });
 });
 

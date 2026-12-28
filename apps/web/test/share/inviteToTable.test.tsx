@@ -7,6 +7,7 @@ import { MultiplayerLobby } from "../../components/MultiplayerLobby";
 import { friendTexts } from "../../lib/friends/texts";
 import { getAppStrings, type Locale } from "../../lib/i18n";
 import { LiveConnectionProvider } from "../../lib/live/LiveConnection";
+import { NOWHERE } from "../../lib/shell/useInviteLink";
 import { UpdateContext } from "../../lib/update/UpdateContext";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { SocialLineProvider } from "../../lib/social/SocialLineProvider";
@@ -73,7 +74,7 @@ async function mount(room: object, { locale = "en" as Locale, token = null as st
           <MultiplayerLobby
             audio={audio}
             labels={labels}
-            invite={{ room: null, ask: () => undefined, end: () => undefined }}
+            invite={NOWHERE}
             hasPlayed
             signIn={() => null}
             onPlayBots={() => undefined}
@@ -115,7 +116,13 @@ function browser({ held = false, share, writeText }: { held?: boolean; share?: (
 }
 const refused = (name: string) => () => Promise.reject(new DOMException("No", name));
 
+/** Two accounts of each test's own: what the server has said of one is kept for the page. */
+let tokens: { readonly first: string; readonly second: string };
+let tests = 0;
+
 beforeEach(() => {
+  tests += 1;
+  tokens = { first: `token-${tests}-1`, second: `token-${tests}-2` };
   window.localStorage.clear();
   vi.mocked(audio.play).mockClear();
   stubSockets();
@@ -260,19 +267,19 @@ describe("the player's own code in the link", () => {
   });
 
   it("is there for an account once the server has said it; until then the link is good without it", async () => {
-    await mount(joined([ME, "", "", ""]), { token: "token-1" });
+    await mount(joined([ME, "", "", ""]), { token: tokens.first });
     await open();
     expect(link().value).toBe(TABLE);
-    expect(friends.map(({ token }) => token)).toEqual(["token-1"]);
+    expect(friends.map(({ token }) => token)).toEqual([tokens.first]);
     await friends[0]!.answer(200, lists(OWN));
     expect(link().value).toBe(`${TABLE}/${OWN}`);
     expect(way("Facebook").searchParams.get("u")).toBe(`${TABLE}/${OWN}`);
   });
 
   it("is that of the account that is signed in now", async () => {
-    const table = await mount(joined([ME, "", "", ""]), { token: "token-1" });
+    const table = await mount(joined([ME, "", "", ""]), { token: tokens.first });
     await friends[0]!.answer(200, lists(OWN));
-    table.signIn("token-2");
+    table.signIn(tokens.second);
     await open();
     expect(link().value).toBe(TABLE);
     await friends.at(-1)!.answer(200, lists("WXYZ23"));
@@ -282,16 +289,16 @@ describe("the player's own code in the link", () => {
   });
 
   it("stays when the answer for the account before comes after its own", async () => {
-    const table = await mount(joined([ME, "", "", ""]), { token: "token-1" });
-    table.signIn("token-2");
+    const table = await mount(joined([ME, "", "", ""]), { token: tokens.first });
+    table.signIn(tokens.second);
     await open();
-    await friends.find(({ token }) => token === "token-2")!.answer(200, lists("WXYZ23"));
-    await friends.find(({ token }) => token === "token-1")!.answer(200, lists(OWN));
+    await friends.find(({ token }) => token === tokens.second)!.answer(200, lists("WXYZ23"));
+    await friends.find(({ token }) => token === tokens.first)!.answer(200, lists(OWN));
     expect(link().value).toBe(`${TABLE}/WXYZ23`);
   });
 
   it.each([["no answer", 500, {}], ["a code of another form", 200, lists("k7qm2x/../x")]])("is left out after %s, and asked for again when the server is back", async (_, status, body) => {
-    await mount(joined([ME, "", "", ""]), { token: "token-1" });
+    await mount(joined([ME, "", "", ""]), { token: tokens.first });
     await open();
     await friends[0]!.answer(status, body);
     expect(link().value).toBe(TABLE);

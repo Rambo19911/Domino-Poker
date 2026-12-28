@@ -3,27 +3,19 @@
 import type { RoomSeatView, RoomView } from "@domino-poker/shared";
 import { useEffect, useState } from "react";
 
-import type { InviteLink } from "../shell/useInviteLink";
+import type { InviteLink, InviteWord, Table } from "../shell/useInviteLink";
 import { SITE_URL } from "../site";
 import { isSeated, type ClientError, type ClientView } from "./clientView";
 
 /**
- * The way of a player who has the code of a table, from a friend's link or typed by hand, to a seat at it. The server
- * finds the seat (`JOIN_ROOM` without one) and never takes coins for it: a table with an entry fee is only shown, and
- * the player pays by pressing a seat. What is left for the page to decide is `inviteStep`.
+ * The way of a player to a seat at a table of Domino Poker: they have its code, from a friend's link or typed by hand, or
+ * a friend waits at it. The server finds the seat (`JOIN_ROOM` without one) and never takes coins for it: a table with
+ * an entry fee is only shown, and the player pays by pressing a seat. What is left for the page to decide is `inviteStep`.
  */
 
-/** Why the player does not simply sit at the table. */
-export type InviteWord =
-  /** It costs coins, and a guest has none. */
-  | "fee"
-  /** It costs more coins than the player has. */
-  | "tooDear"
-  | "full"
-  | "begun"
-  | "gone"
-  /** They sit at another one, which is shown. */
-  | "other";
+/** Whether the room is the table the player is on the way to. */
+export const isTable = (table: Table | null, room: Pick<RoomView, "id" | "code">): boolean =>
+  table !== null && ("code" in table ? table.code === room.code : table.roomId === room.id);
 
 export type InviteStep =
   /** For the connection, for an answer, or for the table the server says the player sits at. */
@@ -37,8 +29,8 @@ export type InviteStep =
   | { readonly kind: "say"; readonly what: InviteWord };
 
 export interface InviteSight {
-  /** The code of the table; null: the player is on the way to none. */
-  readonly code: string | null;
+  /** Null: the player is on the way to none. */
+  readonly table: Table | null;
   readonly view: Pick<ClientView, "connection" | "identity" | "room" | "wallet">;
   /** The server was asked over the connection that is open now. */
   readonly asked: boolean;
@@ -60,28 +52,35 @@ const REFUSALS: ReadonlyMap<string, InviteStep> = new Map([
   ["ALREADY_IN_ROOM", WAIT]
 ]);
 
-export function inviteStep({ code, view, asked, refusal = "" }: InviteSight): InviteStep {
-  if (code === null || view.connection !== "connected") return WAIT;
-  const room = view.room?.code === code ? view.room : undefined;
+/** Undefined: no answer to the invitation. A table that is over is still known by its id for a while, and the server only says "forbidden" of it. */
+const refusalOf = (table: Table, code: string): InviteStep | undefined => (code === "FORBIDDEN" && "roomId" in table ? say("gone") : REFUSALS.get(code));
+
+export function inviteStep({ table, view, asked, refusal = "" }: InviteSight): InviteStep {
+  if (table?.game !== "poker" || view.connection !== "connected") return WAIT;
+  const room = roomOnTheWay(table, view.room);
   if (isSeated(view)) return room === undefined ? say("other") : { kind: "seated" };
-  return asked ? afterAsking(room, refusal, view.wallet?.balance) : ASK;
+  return asked ? afterAsking(table, room, refusal, view.wallet?.balance) : ASK;
 }
 
-function afterAsking(room: RoomView | undefined, refusal: string, balance: number | undefined): InviteStep {
+/** Undefined: what the page shows is another one, or none. */
+const roomOnTheWay = (table: Table, room: RoomView | undefined): RoomView | undefined => (room !== undefined && isTable(table, room) ? room : undefined);
+
+function afterAsking(table: Table, room: RoomView | undefined, refusal: string, balance: number | undefined): InviteStep {
   // Only a table with a fee is seen before the player sits: it was one seat that somebody else took, not the last.
   if (room !== undefined && refusal === "ROOM_FULL") return ASK;
-  return REFUSALS.get(refusal) ?? (room === undefined ? WAIT : beforePaying(room, balance));
+  return refusalOf(table, refusal) ?? (room === undefined ? WAIT : beforePaying(room, balance));
 }
 
 /** At a table with an entry fee. `balance`: a guest has none. */
 function beforePaying(room: RoomView, balance: number | undefined): InviteStep {
+  if (room.status === "FINISHED" || room.status === "DESTROYED") return say("gone");
   if (room.status !== "WAITING") return say("begun");
   if (room.seats.every(({ kind }) => kind === "human")) return say("full");
   if (balance === undefined) return say("fee");
   return balance < room.entryFee ? say("tooDear") : { kind: "choose" };
 }
 
-/** The seats a person may press: the empty ones, or, for who has the table's code and finds none, the bots'. */
+/** The seats a person may press: the empty ones, or, for who came to this very table and finds none, the bots'. */
 export function seatsOffered(seats: readonly RoomSeatView[], isInvited: boolean): readonly number[] {
   const of = (wanted: RoomSeatView["kind"]): readonly number[] => seats.filter(({ kind }) => kind === wanted).map(({ index }) => index);
   const empty = of("empty");
@@ -107,12 +106,12 @@ const ASK_AGAIN_MS = 6_000;
 
 /** The server was asked for a table. `before`: the latest error at that moment; one after it is the answer. */
 interface Question {
-  readonly code: string;
+  readonly table: Table;
   readonly before: ClientError | undefined;
 }
 
 const answerTo = (question: Question | null, error: ClientError | undefined): ClientError | undefined =>
-  question !== null && error !== undefined && error !== question.before && REFUSALS.has(error.code) ? error : undefined;
+  question !== null && error !== undefined && error !== question.before && refusalOf(question.table, error.code) !== undefined ? error : undefined;
 
 /** The latest error, unless it is or was an answer to the invitation: that one is told by the invitation's own words. */
 function useOtherError(lastError: ClientError | undefined, answer: ClientError | undefined): ClientError | undefined {
@@ -132,8 +131,8 @@ export interface RoomInvite {
 }
 
 /** Takes the steps to the table of the invitation, and ends it there. */
-export function useRoomInvite({ room, end }: Pick<InviteLink, "room" | "end">, view: ClientView, ask: (code: string) => void): RoomInvite {
-  const { step, lastError } = useStep(room, view, ask);
+export function useRoomInvite({ table, end }: Pick<InviteLink, "table" | "end">, view: ClientView, ask: (table: Table) => void): RoomInvite {
+  const { step, lastError } = useStep(table, view, ask);
   const isAtTable = step.kind === "seated";
   useEffect(() => {
     if (isAtTable) end();
@@ -142,24 +141,24 @@ export function useRoomInvite({ room, end }: Pick<InviteLink, "room" | "end">, v
 }
 
 /** The step to take now. The server is asked here, once for each connection and again where the step is to ask again. */
-function useStep(code: string | null, view: ClientView, ask: (code: string) => void): Pick<RoomInvite, "lastError"> & { readonly step: InviteStep } {
+function useStep(table: Table | null, view: ClientView, ask: (table: Table) => void): Pick<RoomInvite, "lastError"> & { readonly step: InviteStep } {
   const [question, setQuestion] = useState<Question | null>(null);
   const { lastError } = view;
-  const asked = question?.code === code ? question : null;
+  const asked = question?.table === table ? question : null;
   const answer = answerTo(asked, lastError);
-  const step = inviteStep({ code, view, asked: asked !== null, refusal: answer?.code });
+  const step = inviteStep({ table, view, asked: asked !== null, refusal: answer?.code });
   const otherError = useOtherError(lastError, answer);
-  const isOver = code === null || view.connection !== "connected";
+  const isOver = table === null || view.connection !== "connected";
 
   // An answer is lost with its connection: over the next one the server is asked again.
   useEffect(() => {
     if (isOver) setQuestion(null);
   }, [isOver]);
   useEffect(() => {
-    if (step.kind !== "ask" || code === null) return;
-    ask(code);
-    setQuestion({ code, before: lastError });
-  }, [step.kind, code, ask, lastError]);
+    if (step.kind !== "ask" || table === null) return;
+    ask(table);
+    setQuestion({ table, before: lastError });
+  }, [step.kind, table, ask, lastError]);
   useEffect(() => {
     if (step.kind !== "askLater") return undefined;
     const timer = setTimeout(() => setQuestion(null), ASK_AGAIN_MS);

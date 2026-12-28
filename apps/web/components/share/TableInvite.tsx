@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import type { FriendTexts } from "../../lib/friends/texts";
 import type { AppStrings } from "../../lib/i18n";
 import { seatsToInvite, tableLink } from "../../lib/mp/roomInvite";
-import { useFriendWords } from "../../lib/mp/useFriendWords";
+import { useFriendWords } from "../../lib/friends/useFriendWords";
 import { SHARING_IMAGES, SITE_NAME } from "../../lib/site";
 import { useUpdateState } from "../../lib/update/UpdateContext";
 import type { AudioSettings } from "../../lib/useAudioSettings";

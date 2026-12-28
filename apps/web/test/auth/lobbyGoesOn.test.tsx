@@ -30,7 +30,7 @@ async function press(button: HTMLElement): Promise<void> {
   await settle();
 }
 /** The windows on the page. */
-const windows = (): string[] => screen.queryAllByRole("dialog").map((dialog) => ["authDialog", "storeDialog"].find((name) => dialog.classList.contains(name)) ?? dialog.className);
+const windows = (): string[] => screen.queryAllByRole("dialog").map((dialog) => ["authDialog", "storeDialog", "friendsDialog"].find((name) => dialog.classList.contains(name)) ?? dialog.className);
 
 /** The page comes, or comes anew: what it knew is gone but for what the browser keeps. */
 async function load(): Promise<void> {
@@ -126,14 +126,28 @@ describe("Friends, for whoever has no account", () => {
   const reason = (): HTMLElement | null => screen.queryByText(friendTexts("en")("reasonFriends"));
 
   it.each([0, 1])("asks for one, says why, and goes on once there is one (button %i)", async (nth) => {
+    friends()[nth]!.focus();
     await press(friends()[nth]!);
     expect(windows()).toEqual(["authDialog"]);
     expect(screen.getByRole("tab", { name: en.register }).getAttribute("aria-selected")).toBe("true");
     expect(reason()).toBeTruthy();
     await signIn(en.register);
-    expect(windows()).toEqual([]);
+    expect(windows()).toEqual(["friendsDialog"]);
     expect(at(".lobbyProfile").textContent).toContain("Marta");
+    await press(screen.getByRole("button", { name: en.close }));
+    expect(windows()).toEqual([]);
+    expect(document.activeElement).toBe(friends()[nth]);
     await press(friends()[nth]!);
+    expect(windows()).toEqual(["friendsDialog"]);
+  });
+
+  it("is a window of the account: it goes when the account is signed out elsewhere", async () => {
+    await press(friends()[0]!);
+    await signIn(en.register);
+    expect(windows()).toEqual(["friendsDialog"]);
+    isKnown = false;
+    tellOfAnotherTab();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(400)));
     expect(windows()).toEqual([]);
   });
 

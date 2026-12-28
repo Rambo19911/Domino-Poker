@@ -6,6 +6,7 @@ import { ClassicRoomsScreen } from "../../components/classic/rooms/ClassicRoomsS
 import { MultiplayerLobby } from "../../components/MultiplayerLobby";
 import { getAppStrings } from "../../lib/i18n";
 import { LiveConnectionProvider } from "../../lib/live/LiveConnection";
+import { NOWHERE } from "../../lib/shell/useInviteLink";
 import { UpdateContext } from "../../lib/update/UpdateContext";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { bot, errorFrame, human, matchOverTable, roomFrame, stateFrame } from "../classic/rooms/frames";
@@ -20,7 +21,6 @@ const HOST = "#83892";
 const LATER = "New games start after the update.";
 const audio = { play: () => undefined, isMuted: true, toggleMute: () => undefined } as unknown as AudioSettings;
 const labels = getAppStrings("en");
-const NO_INVITE = { room: null, ask: () => undefined, end: () => undefined };
 
 function mount(screenOf: "mp" | "classic", startsHeld: boolean) {
   const world = fakeConnection();
@@ -29,7 +29,7 @@ function mount(screenOf: "mp" | "classic", startsHeld: boolean) {
     <UpdateContext.Provider value={{ stage: { kind: "none" }, startsHeld: held, checkNow, locale: "en" }}>
       <LiveConnectionProvider connection={world.connection} token="token-1">
         {screenOf === "mp" ? (
-          <MultiplayerLobby audio={audio} labels={labels} invite={NO_INVITE} hasPlayed signIn={() => null} onPlayBots={() => undefined} onExit={() => undefined} />
+          <MultiplayerLobby audio={audio} labels={labels} invite={NOWHERE} hasPlayed signIn={() => null} onPlayBots={() => undefined} onExit={() => undefined} />
         ) : (
           <ClassicRoomsScreen
             account={{ identity: "u", guest: false, player: { kind: "guest" }, balance: 500, refresh: () => undefined }}

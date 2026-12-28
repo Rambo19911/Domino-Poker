@@ -1,0 +1,294 @@
+/* The window Friends (components/friends/). The head stands still, and under it the list and the own link share the room;
+   the list alone scrolls. On a phone the window is the whole screen, with the link over the list. */
+.friendsDialog {
+  --side: 26px;
+  --link-width: 380px;
+  display: flex;
+  flex-direction: column;
+  width: min(1060px, 100vw - 40px);
+  height: min(780px, 100dvh - var(--app-top) - 40px);
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  color: var(--text-primary);
+}
+
+.friendsHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 18px 10px var(--side);
+}
+
+.friendsHead h2 {
+  margin: 0 auto 0 0;
+  color: var(--primary);
+  font-size: 22px;
+}
+
+.friendsHead .uiIconButton {
+  width: 40px;
+  height: 40px;
+  color: var(--text-primary);
+}
+
+.friendsPane {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) var(--link-width);
+  min-height: 0;
+}
+
+.friendsList {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.friendsList h3 {
+  flex: none;
+  margin: 2px var(--side) 6px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* What lies under the foot's fade is not in sight for the keyboard. */
+.friendsRows {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 10px 34px calc(var(--side) - 12px);
+  overflow: hidden auto;
+  list-style: none;
+  mask: linear-gradient(#000 calc(100% - 44px), transparent);
+  overscroll-behavior: contain;
+  scroll-padding: 4px 0 44px;
+}
+
+/* In the place of a list with nobody in it. */
+.friendsSaid {
+  display: grid;
+  gap: 14px;
+  margin: auto;
+  padding: 24px;
+  color: var(--text-secondary);
+  font-size: 16px;
+  justify-items: center;
+  text-align: center;
+}
+
+.friendsSaid p {
+  margin: 0;
+}
+
+/* Somebody in a list, wherever it is. */
+.personRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 0 12px;
+}
+
+.personRow > .openPlayer {
+  --open-ring: 2px;
+  --open-out: -2px;
+
+  border-radius: var(--radius-md);
+}
+
+@media (hover: hover) {
+  .personRow > .openPlayer:hover {
+    background: rgb(var(--primary-rgb) / 0.07);
+  }
+}
+
+/* Over the button that is the whole row. */
+.personRow > .uiButton {
+  position: relative;
+  flex: none;
+  min-height: 38px;
+}
+
+.personFace {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+
+.personRow[data-online="true"] > .personFace::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--overlay);
+  border-radius: 50%;
+  background: var(--online);
+  content: "";
+}
+
+.personRow[data-online="false"] > :is(.personFace, .personWords) {
+  opacity: 0.58;
+}
+
+.personWords {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+}
+
+.personWords > * {
+  display: block;
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.personWords > small {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+/* The own link: a picture of the table that waits, what to send, and what it brings. */
+.ownLink {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 0 22px 24px 0;
+}
+
+.ownLink > img {
+  flex: 1 1 0;
+  width: calc(100% + 22px);
+  min-height: 0;
+  object-fit: cover;
+  object-position: 42% 50%;
+  mask:
+    linear-gradient(90deg, transparent, #000 30%),
+    linear-gradient(transparent, #000 14% 70%, transparent);
+  mask-composite: intersect;
+}
+
+.ownLink h3 {
+  margin: 0;
+  font-size: 21px;
+}
+
+.ownLinkWays[inert] {
+  visibility: hidden;
+}
+
+.ownLinkCoins {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 14px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 15px;
+}
+
+.ownLinkCoins > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ownLinkCoins img {
+  width: 20px;
+  height: 20px;
+}
+
+.ownLinkCoins b {
+  color: var(--coin);
+  font-size: 16px;
+}
+
+@media (min-width: 1600px) and (min-height: 900px) {
+  .friendsDialog {
+    --link-width: 440px;
+    width: 1220px;
+    height: min(860px, 100dvh - var(--app-top) - 40px);
+  }
+}
+
+/* A low window: the link and the ways to send it matter more than the picture. */
+@media (max-height: 560px) {
+  .ownLink > img {
+    display: none;
+  }
+}
+
+@media (orientation: portrait) and (max-width: 768px) {
+  .modalBackdrop:has(> .modalScale > .friendsDialog) {
+    padding: 0;
+  }
+
+  /* While a season is worn, a window leaves room for its cap (dialogs.css): what fills the screen has none. */
+  :root[data-theme] .modalBackdrop:has(> .modalScale > .friendsDialog) {
+    --room-above: 0px;
+    --room-below: 0px;
+    --window-side: 0px;
+  }
+
+  .modalScale:has(> .friendsDialog) {
+    display: contents;
+  }
+
+  .friendsDialog {
+    --side: 16px;
+    width: 100vw;
+    height: calc(100dvh - var(--app-top));
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+
+  /* The whole screen: no edge, and so no corners on it. */
+  .friendsDialog.glass {
+    --frame-lines: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .friendsHead {
+    padding: 10px 10px 8px var(--side);
+  }
+
+  .friendsHead h2 {
+    font-size: 19px;
+  }
+
+  .friendsPane {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .friendsList {
+    flex: 1;
+  }
+
+  .friendsList h3 {
+    margin-top: 12px;
+  }
+
+  .friendsRows {
+    padding-inline: 4px;
+  }
+
+  .ownLink {
+    gap: 8px;
+    padding: 0 var(--side) 14px;
+    border-bottom: 1px solid rgb(var(--text-primary-rgb) / 0.1);
+  }
+
+  .ownLinkCoins {
+    font-size: 14px;
+  }
+}

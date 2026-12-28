@@ -54,6 +54,66 @@ describe("a dialog that goes", () => {
   });
 });
 
+describe("a dialog that came in the place of another", () => {
+  const openSecond = (whileLeaving: () => void = () => undefined) => {
+    const view = render(<Page open={false} />);
+    button("way in").focus();
+    view.rerender(<Page open />);
+    whileLeaving();
+    view.rerender(<Page open next />);
+    view.rerender(<Page open={false} next />);
+    expect(document.activeElement).toBe(button("second"));
+    return view;
+  };
+
+  it("gives the focus back to the way into the first one", () => {
+    openSecond().rerender(<Page open={false} />);
+    expect(document.activeElement).toBe(button("way in"));
+  });
+
+  it("does so too when the first one, on its way out, had let go of the focus already", () => {
+    const view = openSecond(() => {
+      const leaving = screen.getByRole("dialog");
+      leaving.inert = true;
+      (document.activeElement as HTMLElement).blur();
+    });
+    view.rerender(<Page open={false} />);
+    expect(document.activeElement).toBe(button("way in"));
+  });
+
+  it("takes nobody away from what they have gone to meanwhile", () => {
+    const view = openSecond();
+    const elsewhere = document.body.appendChild(document.createElement("button"));
+    elsewhere.focus();
+    view.rerender(<Page open={false} />);
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
+  });
+});
+
+describe("a dialog that asks for the focus on one of its buttons", () => {
+  const Asked = ({ open, react = false }: { readonly open: boolean; readonly react?: boolean }) => (
+    <>
+      <button type="button">way in</button>
+      {open ? (
+        <Dialog ariaLabelledBy="asked" className="">
+          <button type="button">Cancel</button>
+          <button type="button" {...(react ? { autoFocus: true } : { "data-autofocus": "" })}>Register</button>
+        </Dialog>
+      ) : null}
+    </>
+  );
+
+  it.each([false, true])("has it there and not on the first, and gives it back to the way in (React's autoFocus: %s)", (react) => {
+    const view = render(<Asked open={false} react={react} />);
+    button("way in").focus();
+    view.rerender(<Asked open react={react} />);
+    expect(document.activeElement).toBe(button("Register"));
+    view.rerender(<Asked open={false} react={react} />);
+    expect(document.activeElement).toBe(button("way in"));
+  });
+});
+
 describe("a dialog over another", () => {
   const tab = () => fireEvent.keyDown(document.activeElement!, { key: "Tab" });
   const Card = ({ failed, onClose }: { readonly failed: boolean; readonly onClose?: () => void }) => (

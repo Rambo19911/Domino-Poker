@@ -1,8 +1,12 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { THEME_IDS } from "../../apps/web/lib/theme";
+import { keyOf } from "../../apps/web/test/publicKey";
+import { friendsOf } from "./lobby-parts";
+import { serverPort } from "./ports";
 import { pressUntil } from "./press-until";
 import { readings } from "./readable";
+import { mockSocial } from "./social-mocks";
 
 test.describe("dialog accessibility", () => {
   test("lobby closeable dialogs receive focus, expose modal semantics, and close with Escape", async ({ page }) => {
@@ -80,6 +84,69 @@ test.describe("dialog accessibility", () => {
     await page.keyboard.press("Escape");
     await expect(store).toHaveCount(0);
     await expect(page.locator(".lobbyProfile")).toContainText(name);
+  });
+
+  test("a guest registers on the way to Friends, and does all of it with the keyboard", async ({ page }) => {
+    test.setTimeout(90_000);
+    const name = `Keys${Date.now().toString(36)}`;
+    const luna = { u: keyOf("LunaDeals"), name: "LunaDeals", avatar: "avatar-03" };
+    await mockSocial(page, { online: [{ u: luna.u, friend: true, online: true, place: { kind: "poker", state: "waiting", taken: 1, seats: 4, join: { roomId: "not-there-any-more", fee: 0 } } }] });
+    await page.route((url) => Number(url.port) === serverPort && url.pathname === "/friends", async (route) => {
+      const answer = await route.fetch();
+      await route.fulfill({ response: answer, json: answer.ok() ? { ...((await answer.json()) as object), friends: [luna] } : await answer.json() });
+    });
+    await page.goto("/");
+
+    const friends = page.getByRole("dialog", { name: "Friends", exact: true });
+    const signIn = page.getByRole("dialog", { name: "Account" });
+    await expect(async () => {
+      await friendsOf(page).press("Enter");
+      await expect(signIn).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+    await signIn.getByRole("textbox", { name: "Username" }).fill(name);
+    await signIn.locator("input[type=password]").fill("Correct-horse-7");
+    await signIn.getByRole("textbox", { name: "Email" }).fill(`${name}@example.com`);
+    await page.keyboard.press("Enter");
+    await expectModalDialog(friends);
+    await expect(signIn).toHaveCount(0);
+    const [rules, close] = [friends.getByRole("button", { name: "How friends work" }), friends.getByRole("button", { name: "Close" })];
+    const [row, join] = [friends.getByRole("listitem").getByRole("button").first(), friends.getByRole("button", { name: "Join LunaDeals" })];
+    await expect(join).toBeVisible();
+
+    await expect(rules).toBeFocused();
+    await page.keyboard.press("Enter");
+    const told = page.locator(".rulesDialog");
+    await expectModalDialog(told);
+    await page.keyboard.press("Escape");
+    await expect(told).toHaveCount(0);
+    await expect(rules).toBeFocused();
+
+    await page.keyboard.press("Tab");
+    await expect(close).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(row).toBeFocused();
+    await page.keyboard.press("Enter");
+    const card = page.getByRole("dialog", { name: luna.name });
+    await expectModalDialog(card);
+    await expect(friends).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expectModalDialog(friends);
+    await expect(row).toBeFocused();
+
+    await page.keyboard.press("Escape");
+    await expect(friends).toHaveCount(0);
+    await expect(friendsOf(page)).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await expectModalDialog(friends);
+    for (const next of [close, row, join]) {
+      await page.keyboard.press("Tab");
+      await expect(next).toBeFocused();
+    }
+    await page.keyboard.press("Enter");
+    const gone = page.getByRole("dialog", { name: "Multiplayer" });
+    await expect(gone).toContainText("This table no longer exists.", { timeout: 30_000 });
+    await expect(gone.getByRole("button", { name: "Open rooms" })).toBeFocused();
   });
 
   test("every bid is read in every theme, the chosen one and the bold seven with its bonus too", async ({ page }) => {

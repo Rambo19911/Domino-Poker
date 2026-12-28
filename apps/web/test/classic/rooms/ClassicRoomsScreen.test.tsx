@@ -1,12 +1,15 @@
 // @vitest-environment happy-dom
 import type { Rules } from "@domino-poker/core/classic";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ClassicRoomsScreen, type ClassicAccount } from "../../../components/classic/rooms/ClassicRoomsScreen";
+import { ClassicRoomsScreen, type ClassicAccount, type ComingToRoom } from "../../../components/classic/rooms/ClassicRoomsScreen";
 import { soundEffects } from "../../../lib/audio/soundEffects";
 import { getAppStrings } from "../../../lib/i18n";
 import { LiveConnectionProvider } from "../../../lib/live/LiveConnection";
+import type { InviteLink, Table } from "../../../lib/shell/useInviteLink";
+import { UpdateContext } from "../../../lib/update/UpdateContext";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { profileServer } from "../../profile/profileServer";
 import { PUBLIC_KEY } from "../../publicKey";
@@ -43,6 +46,45 @@ function mount(account: ClassicAccount = anna, game: Rules = "classic") {
   const seated = (): unknown => onSeated.mock.calls.at(-1)?.[0];
   const told = (): unknown => onSeated.mock.calls.at(-1);
   return { socket, emit, onExit, seated, told, sent: () => classicSent(socket) };
+}
+
+/** The same for a player on the way to a friend's room. `update`: one comes, and holds every start. */
+function mountOnTheWay(account: ClassicAccount = anna, { update = false, game = "classic" as Rules } = {}) {
+  const world = fakeConnection();
+  const onPlayBots = vi.fn();
+  const seen: { invite?: InviteLink } = {};
+  function Shell() {
+    const [table, setTable] = useState<Table | null>({ game, roomId: "room-1" });
+    const [ways] = useState(() => ({ ask: (next: Table) => setTable(next), end: () => setTable(null) }));
+    seen.invite = { table, ...ways };
+    const coming: ComingToRoom = { invite: seen.invite, onPlayBots };
+    return <ClassicRoomsScreen game={game} account={account} labels={labels} locale="en" audio={audio} coming={coming} onExit={() => undefined} />;
+  }
+  render(
+    <UpdateContext.Provider value={{ stage: { kind: "none" }, startsHeld: update, checkNow: () => undefined, locale: "en" }}>
+      <LiveConnectionProvider connection={world.connection} token="token-1">
+        <Shell />
+      </LiveConnectionProvider>
+    </UpdateContext.Provider>
+  );
+  const socket = world.last();
+  act(() => socket.up());
+  return {
+    emit: (...frames: object[]) => frames.forEach((frame) => act(() => socket.emit(frame))),
+    drop: () => {
+      act(() => {
+        socket.handlers.onClose(1006);
+        world.runTimers();
+      });
+      act(() => world.last().up());
+      return world.last();
+    },
+    /** What was asked of the room itself. */
+    asked: () => socket.sent.filter(({ type }) => type === "CLASSIC_VIEW" || type === "CLASSIC_SIT"),
+    sent: () => classicSent(socket),
+    isOver: () => seen.invite?.table === null,
+    onPlayBots
+  };
 }
 
 function classicSent(socket: FakeSocket) {
@@ -856,5 +898,115 @@ describe("the table's chat", () => {
     expect(sent()).toContainEqual({ type: "CLASSIC_CHAT", roomId: "room-1", text: "hi all" });
     emit(errorFrame("chat_rate_limited", "room-1"));
     expect(screen.getByRole("alert").textContent).toBe("Too many messages. Wait a moment.");
+  });
+});
+
+describe("on the way to a friend's room", () => {
+  const LOOK = { type: "CLASSIC_VIEW", roomId: "room-1" };
+  const sitAt = (seat: number) => ({ type: "CLASSIC_SIT", roomId: "room-1", seat });
+  const windowText = async () => (await screen.findByRole("dialog")).textContent;
+  const noWindow = () => expect(screen.queryByRole("dialog")).toBeNull();
+
+  it("looks at it, sits at the first free seat, and that is all there is to do", () => {
+    const way = mountOnTheWay();
+    expect(way.asked()).toEqual([]);
+    way.emit(listFrame([]));
+    expect(way.asked()).toEqual([LOOK]);
+    way.emit(roomFrame({}, null));
+    expect(way.asked()).toEqual([LOOK, sitAt(1)]);
+    way.emit(roomFrame({ seats: [human("Anna"), human("Me"), free, free] }, 1));
+    expect(way.isOver()).toBe(true);
+    expect(way.asked()).toHaveLength(2);
+    noWindow();
+  });
+
+  it("sits in a room of All Fives the same way", () => {
+    const way = mountOnTheWay(anna, { game: "fives" });
+    way.emit(bothGamesListFrame([]), roomFrame({ rules: "fives", target: 150 }, null));
+    expect(way.asked()).toEqual([LOOK, sitAt(1)]);
+  });
+
+  it("is led from All Fives to a match of All Fives against bots", async () => {
+    const way = mountOnTheWay(anna, { game: "fives" });
+    way.emit(bothGamesListFrame([]), errorFrame("room_not_found", "room-1"));
+    expect(await windowText()).toMatch(/All Fives.*This table no longer exists/u);
+    click("Play against bots");
+    expect(way.onPlayBots).toHaveBeenCalledWith("fives");
+  });
+
+  it("takes the next seat when somebody was faster, without a word", () => {
+    const way = mountOnTheWay();
+    way.emit(listFrame([]), roomFrame({}, null), errorFrame("seat_taken", "room-1"));
+    noWindow();
+    expect(way.asked()).toHaveLength(2);
+    way.emit(roomFrame({ seats: [human("Anna"), human("Ben"), free, free] }, null));
+    expect(way.asked()).toEqual([LOOK, sitAt(1), sitAt(2)]);
+  });
+
+  it("says that the last seat is gone, and leads on", async () => {
+    const way = mountOnTheWay();
+    way.emit(listFrame([]), roomFrame({}, null), errorFrame("seat_taken", "room-1"), roomFrame({ state: "COUNTDOWN", startsAt: 15_000, seats: [human("Anna"), human("Ben"), human("Carl"), human("Dora")] }, null));
+    expect(await windowText()).toContain("This table is full.");
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    click("Open rooms");
+    noWindow();
+    expect(way.isOver()).toBe(true);
+    expect(way.sent()).toContainEqual({ type: "CLASSIC_UNVIEW" });
+    expect(screen.getByText("No rooms yet")).toBeTruthy();
+  });
+
+  it("says that the room is gone, in the invitation's words alone, and leads to a match against bots", async () => {
+    const way = mountOnTheWay();
+    way.emit(listFrame([]), errorFrame("room_not_found", "room-1"));
+    expect(await windowText()).toMatch(/Classic Domino.*This table no longer exists/u);
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    click("Play against bots");
+    expect(way.onPlayBots).toHaveBeenCalledWith("classic");
+    noWindow();
+  });
+
+  it("says that an update holds every seat", async () => {
+    const way = mountOnTheWay(anna, { update: true });
+    way.emit(listFrame([]), roomFrame({}, null), errorFrame("wrong_state", "room-1"));
+    expect(await windowText()).toContain("New games start after the update.");
+  });
+
+  it("only shows a room with a fee: the player pays by pressing a seat", () => {
+    const way = mountOnTheWay();
+    way.emit(listFrame([]), roomFrame({ entryFee: 200 }, null));
+    expect(way.asked()).toEqual([LOOK]);
+    expect(way.isOver()).toBe(true);
+    noWindow();
+    act(() => fireEvent.click(screen.getAllByRole("button", { name: "Sit at seat 2" })[0]!));
+    expect(way.asked()).toEqual([LOOK, sitAt(1)]);
+    // From here on the room speaks for itself.
+    way.emit(errorFrame("seat_taken", "room-1"));
+    expect(screen.getByRole("alert").textContent).toBe("Someone took that seat first.");
+  });
+
+  it("says that a room is too dear", async () => {
+    const way = mountOnTheWay({ ...anna, balance: 199 });
+    way.emit(listFrame([]), roomFrame({ entryFee: 200 }, null));
+    expect(await windowText()).toContain("Entry fee exceeds your gold balance.");
+  });
+
+  it("shows the room where the player sits already, and says so", async () => {
+    const way = mountOnTheWay();
+    way.emit(roomFrame({ id: "room-2" }, 0), listFrame([]));
+    expect(await windowText()).toContain("You are already at another table.");
+    expect(way.asked()).toEqual([]);
+    click("OK");
+    noWindow();
+    expect(way.isOver()).toBe(true);
+    expect(screen.getByRole("button", { name: "Close room" })).toBeTruthy();
+  });
+
+  it("goes on after the connection was lost", () => {
+    const way = mountOnTheWay();
+    way.emit(listFrame([]));
+    const next = way.drop();
+    expect(classicSent(next)).toContainEqual(LOOK);
+    act(() => next.emit(roomFrame({}, null)));
+    expect(classicSent(next)).toContainEqual(sitAt(1));
   });
 });

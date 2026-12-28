@@ -1,51 +1,86 @@
 "use client";
 
 import { roomCodeSchema } from "@domino-poker/shared";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { AuthStatus } from "../auth/useAuthUser";
+import type { LobbyGame } from "../classic/lobbyGame";
 import { inPlay, type CupData } from "../cup/useCup";
 import { readSessionStorage, writeSessionStorage } from "../safeStorage";
 
-/** The table a player is on the way to: a friend's link names it, or a code typed in the multiplayer lobby. */
+/** A table to come to: one of Domino Poker by the code of a link or a typed one, one of any game by its id. */
+export type Table = CodeTable | { readonly game: LobbyGame; readonly roomId: string };
+interface CodeTable {
+  readonly game: "poker";
+  readonly code: string;
+}
+
+/** Why the player does not simply sit at the table. */
+export type InviteWord =
+  /** It costs coins, and a guest has none. */
+  | "fee"
+  /** It costs more coins than the player has. */
+  | "tooDear"
+  | "full"
+  | "begun"
+  | "gone"
+  /** An update comes: no seat is given until it is over. */
+  | "later"
+  /** They sit at another one, which is shown. */
+  | "other";
+
+/** The one way to a table of any game: a friend's link names it, a code typed in the multiplayer lobby, or a place where a friend sits. */
 export interface InviteLink {
-  /** Its code; null: none. */
-  readonly room: string | null;
-  readonly ask: (room: string) => void;
+  /** Where the player is on the way to; null: nowhere. */
+  readonly table: Table | null;
+  readonly ask: (table: Table) => void;
   /** The player is there, or goes elsewhere. */
   readonly end: () => void;
 }
+export const NOWHERE: InviteLink = { table: null, ask: () => undefined, end: () => undefined };
 
 /**
- * The tab keeps the code until the player is at the table: an update, or a password manager on a phone, may load the
- * page again on the way. A room is closed an hour after it was made, so a code kept longer leads nowhere.
+ * The tab keeps the table until the player is there: an update, or a password manager on a phone, may load the
+ * page again on the way. A room is closed an hour after it was made, so one kept longer leads nowhere.
  */
 const KEPT_KEY = "domino-poker-invite";
 const KEPT_MS = 60 * 60_000;
 
 export function useInviteLink(): InviteLink {
-  const [room, setRoom] = useState<string | null>(null);
-  const ask = useCallback((next: string): void => {
-    setRoom(next);
-    writeSessionStorage(KEPT_KEY, `${next} ${Date.now()}`);
+  const [table, setTable] = useState<Table | null>(null);
+  const ask = useCallback((next: Table): void => {
+    setTable(next);
+    writeSessionStorage(KEPT_KEY, `${nameOf(next)} ${Date.now()}`);
   }, []);
   const end = useCallback((): void => {
-    setRoom(null);
+    setTable(null);
     writeSessionStorage(KEPT_KEY, "");
   }, []);
   useEffect(() => {
     const named = takeFromAddress();
-    if (named === null) setRoom(readKept());
+    if (named === null) setTable(readKept());
     else ask(named);
   }, [ask]);
-  return { room, ask, end };
+  return { table, ask, end };
+}
+
+const nameOf = (table: Table): string => ("code" in table ? table.code : `${table.game}:${table.roomId}`);
+
+function tableNamed(name = ""): Table | null {
+  const [, game, roomId] = /^(poker|classic|fives):(\S+)$/u.exec(name) ?? [];
+  return roomId === undefined ? tableOfCode(name) : { game: game as LobbyGame, roomId };
+}
+
+function tableOfCode(text: string): CodeTable | null {
+  const { data: code } = roomCodeSchema.safeParse(text);
+  return code === undefined ? null : { game: "poker", code };
 }
 
 /**
  * The room of `#join=<room>`, or of `#join=<room>&friend=<own code>`. It leaves the address at once, for whoever has it
  * can sit down; what else stands there is for its own reader. Anybody can write an address: only the form of a code goes on.
  */
-function takeFromAddress(): string | null {
+function takeFromAddress(): Table | null {
   const { hash, pathname, search } = window.location;
   const said = new URLSearchParams(hash.slice(1));
   const typed = said.get("join");
@@ -53,13 +88,13 @@ function takeFromAddress(): string | null {
   said.delete("join");
   const rest = said.toString();
   window.history.replaceState(window.history.state, "", pathname + search + (rest === "" ? "" : `#${rest}`));
-  return roomCodeSchema.safeParse(typed.toUpperCase()).data ?? null;
+  return tableOfCode(typed.toUpperCase());
 }
 
-function readKept(): string | null {
-  const [room, at] = (readSessionStorage(KEPT_KEY) ?? "").split(" ");
+function readKept(): Table | null {
+  const [name, at] = (readSessionStorage(KEPT_KEY) ?? "").split(" ");
   const age = Date.now() - Number(at);
-  return age >= 0 && age < KEPT_MS ? (roomCodeSchema.safeParse(room).data ?? null) : null;
+  return age >= 0 && age < KEPT_MS ? tableNamed(name) : null;
 }
 
 export interface WhereNow {
@@ -72,11 +107,13 @@ export interface WhereNow {
 }
 
 /**
- * How a player with an invitation gets to the multiplayer lobby, which does the rest. `other`: they play at another
- * table, which is shown and not left behind; a table of the multiplayer lobby's own is met there.
+ * How a player on the way to a table of the `game` gets to the screen of that game, which does the rest. `other`: they
+ * play at another table, which is shown and not left behind.
  */
-export function wayToTable({ screen, isSeatedInRooms, account, cup }: WhereNow): "wait" | "go" | "other" {
-  if (screen === "cup-table" || (screen === "classic-rooms" && isSeatedInRooms)) return "other";
+export function wayToTable({ game, account, cup, ...now }: WhereNow & { readonly game: LobbyGame }): "wait" | "go" | "other" {
+  const { screen } = now;
+  // On the way to a room of theirs the rooms tell of the other one by themselves.
+  if (screen === "cup-table" || (game === "poker" && isAtRoomsTable(now))) return "other";
   if (screen !== "lobby" || account === "loading") return "wait";
   // Only an account can have a seat in the cup.
   if (account === "anonymous") return "go";
@@ -84,14 +121,33 @@ export function wayToTable({ screen, isSeatedInRooms, account, cup }: WhereNow):
   return isAtCupTable(cup) ? "other" : "go";
 }
 
-/** Leads a player with an invitation on. */
-export function useWayToTable(room: string | null, { screen, account, cup }: Omit<WhereNow, "isSeatedInRooms">, go: () => void): { readonly isAtOther: boolean; readonly onRoomsSeat: (isSeated: boolean) => void } {
+const isAtRoomsTable = ({ screen, isSeatedInRooms }: Pick<WhereNow, "screen" | "isSeatedInRooms">): boolean => screen === "classic-rooms" && isSeatedInRooms;
+
+/** The screen where the tables of a game are. */
+const screenOf = (game: LobbyGame): string => (game === "poker" ? "mp-lobby" : "classic-rooms");
+
+export interface WayToTable {
+  readonly isAtOther: boolean;
+  /** Nothing the shell knows of stands between the lobby and a table. */
+  readonly canAsk: boolean;
+  readonly onRoomsSeat: (isSeated: boolean) => void;
+}
+
+/** Leads a player with an invitation on. `go` opens the screen of a game; who comes back from it to the lobby has given the table up. */
+export function useWayToTable({ table, end }: InviteLink, where: Omit<WhereNow, "isSeatedInRooms">, go: (game: LobbyGame) => void): WayToTable {
   const [isSeatedInRooms, onRoomsSeat] = useState(false);
-  const way = room === null ? "wait" : wayToTable({ screen, isSeatedInRooms, account, cup });
+  const way = table === null ? "wait" : wayToTable({ ...where, game: table.game, isSeatedInRooms });
+  const { screen } = where;
+  const wasThereFor = useRef<Table | null>(null);
+  const open = useRef(go);
+  open.current = go;
   useEffect(() => {
-    if (way === "go") go();
-  }, [way, go]);
-  return { isAtOther: way === "other", onRoomsSeat };
+    if (table === null) return;
+    if (screen === screenOf(table.game)) wasThereFor.current = table;
+    else if (way === "go" && wasThereFor.current === table) end();
+    else if (way === "go") open.current(table.game);
+  }, [table, screen, way, end]);
+  return { isAtOther: way === "other", canAsk: wayToTable({ ...where, game: "poker", isSeatedInRooms }) !== "other", onRoomsSeat };
 }
 
 /** Who has only checked in may still play elsewhere until the cup begins. */

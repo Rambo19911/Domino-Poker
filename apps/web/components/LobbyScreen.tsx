@@ -39,6 +39,7 @@ import { useDailyTasks } from "../lib/daily/useDailyTasks";
 import { isLate } from "../lib/daily/wheelView";
 import { useWeeklyTasks } from "../lib/weekly/useWeeklyTasks";
 import { useWaitingRewards } from "../lib/parcels/useWaitingRewards";
+import { FriendsWindow } from "./friends/FriendsWindow";
 import { LobbyParcels } from "./parcels/LobbyParcels";
 import { PlayerWindows } from "./profile/PlayerWindows";
 import { Decor } from "./decor/Decor";
@@ -50,7 +51,8 @@ import { ReliefIcon } from "./ui/ReliefIcon";
 
 import { SP_REWARDS, type PublicKey } from "@domino-poker/shared";
 import type { BotDifficulty } from "../lib/bot/difficulty";
-import type { friendTexts, FriendTexts } from "../lib/friends/texts";
+import type { FriendTexts } from "../lib/friends/texts";
+import { useFriendWords } from "../lib/friends/useFriendWords";
 import { useSocial } from "../lib/social/useSocial";
 import { avatarUrl } from "../lib/auth/avatarUrl";
 import { useSignInFirst } from "../lib/auth/afterAuth";
@@ -64,6 +66,7 @@ import type { ShopTabId } from "../lib/store/shopTabs";
 import { shopTexts } from "../lib/store/texts";
 import { useStoreDot, type UsePlayerStore } from "../lib/store/usePlayerStore";
 import type { LobbyClassic } from "../lib/shell/useClassicStack";
+import type { Table } from "../lib/shell/useInviteLink";
 import { LazyClassicLobbyFace } from "./classic/hub/LazyClassicLobbyFace";
 import type { LobbyParts } from "./classic/hub/lobbyParts";
 import type { UseCup } from "../lib/cup/useCup";
@@ -123,7 +126,7 @@ interface LobbyPyramid extends PyramidActions {
  * Boss Arena and the Daily Pyramid are not among them: they follow the address
  * (`useCupArena`, `useLayerAddress`), and a dialog can lie over them.
  */
-type LobbyDialog = "settings" | "rules" | "leaderboard" | "tasks" | "store" | "slots" | "auth" | "news";
+type LobbyDialog = "settings" | "rules" | "leaderboard" | "tasks" | "store" | "slots" | "auth" | "news" | "friends";
 
 /**
  * SP galvenais lobby ekrāns: virsraksts + profila/riteņa saturs + iestatījumu/
@@ -153,6 +156,7 @@ export function LobbyScreen({
   onStartMultiplayer,
   onPlayWeeklyBoss,
   onPlayBossTicket,
+  onJoin,
   onLocaleChange
 }: {
   readonly audio: AudioSettings;
@@ -185,6 +189,8 @@ export function LobbyScreen({
   readonly onPlayWeeklyBoss: (rounds: number) => void;
   /** Starts the game of the open boss ticket. */
   readonly onPlayBossTicket: () => void;
+  /** Goes to a friend's table; undefined: the player has one of their own to be at. */
+  readonly onJoin?: ((table: Table) => void) | undefined;
   readonly onLocaleChange: (locale: Locale) => void;
 }) {
   const [dialog, setDialog] = useState<LobbyDialog | null>(null);
@@ -236,8 +242,7 @@ export function LobbyScreen({
   ];
 
   const openAuth = () => openDialog("auth");
-  // The window of friends opens here, and only here: from its button, and for who has signed in on the way to it.
-  const showFriends = (): void => undefined;
+  const showFriends = (): void => showDialog("friends");
   const signInFirst = useSignInFirst({ isAuthed, isOpen: dialog === "auth", open: openAuth, ways: { store: () => showDialog("store", storeTab), friends: showFriends } });
   const openFriends = (reason: string): void => {
     if (!isAuthed) return signInFirst.ask({ to: "friends" }, reason);
@@ -361,6 +366,10 @@ export function LobbyScreen({
 
         <Presence open={dialog === "leaderboard"}>
           {leaderboard(closeDialog("leaderboard"))}
+        </Presence>
+
+        <Presence open={dialog === "friends" && isAuthed}>
+          <FriendsWindow audio={audio} labels={t} locale={locale} token={auth.getToken() ?? null} onJoin={onJoin} onClose={closeDialog("friends")} />
         </Presence>
 
         <Presence open={setup !== undefined}>
@@ -641,25 +650,6 @@ function LobbyTopBar({
   );
 }
 
-/** Once they have come they are kept for the next time the lobby opens. */
-let friendWords: typeof friendTexts | null = null;
-
-/** What is said of friends. All the languages of it come behind the lobby's first load, which would be 28 kB heavier with them. */
-function useFriendWords(locale: Locale): FriendTexts | null {
-  const [words, setWords] = useState(() => friendWords);
-  useEffect(() => {
-    import("../lib/friends/texts").then(
-      (texts) => {
-        friendWords = texts.friendTexts;
-        setWords(() => friendWords);
-      },
-      // Without a connection there are no friends to look at either; the next lobby asks again.
-      () => undefined
-    );
-  }, []);
-  return words === null ? null : words(locale);
-}
-
 /** What the server tells of friends while the player looks. Until it has spoken nobody asks and nobody is online. */
 function useFriendNews() {
   const somebodyAsks = useSocial((now) => now !== null && now.unread.friends > 0);
@@ -690,7 +680,7 @@ function FriendsButton({ place, labels, locale, isKnown, onOpen }: {
   /** `reason`: why a guest needs an account for it. */
   readonly onOpen: (reason: string) => void;
 }) {
-  const words = useFriendWords(locale);
+  const words = useFriendWords(true, locale);
   const news = useFriendNews();
   const { title, name, reason } = words !== null && isKnown ? friendsSaid(words, labels, news) : NOTHING_SAID;
   const button = { disabled: name === "", "data-dot": news.somebodyAsks || undefined, onClick: () => onOpen(reason) };

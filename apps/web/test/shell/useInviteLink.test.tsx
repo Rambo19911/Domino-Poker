@@ -7,6 +7,8 @@ import type { CupData } from "../../lib/cup/useCup";
 import { useInviteLink, wayToTable } from "../../lib/shell/useInviteLink";
 
 const CODE = "ABCD2345";
+/** The table a link names. */
+const TABLE = { game: "poker", code: CODE } as const;
 
 /** The page is loaded at this address; what the tab kept before stays. */
 const load = (address: string) => {
@@ -24,32 +26,32 @@ afterEach(() => {
 
 describe("a link to a table", () => {
   it("is read once, and leaves the address", () => {
-    expect(load(`/?lang=lv#join=${CODE}`).current.room).toBe(CODE);
+    expect(load(`/?lang=lv#join=${CODE}`).current.table).toEqual(TABLE);
     expect(address()).toBe("/?lang=lv");
     expect(window.history.state).toEqual({ of: "the page" });
   });
 
   it("leaves the inviter's own code where it is, on either side of it", () => {
-    expect(load(`/#join=${CODE}&friend=K7Q2M9`).current.room).toBe(CODE);
+    expect(load(`/#join=${CODE}&friend=K7Q2M9`).current.table).toEqual(TABLE);
     expect(address()).toBe("/#friend=K7Q2M9");
-    expect(load(`/#friend=K7Q2M9&join=${CODE}`).current.room).toBe(CODE);
+    expect(load(`/#friend=K7Q2M9&join=${CODE}`).current.table).toEqual(TABLE);
     expect(address()).toBe("/#friend=K7Q2M9");
   });
 
   it("may be written in small letters, as somebody types it", () => {
-    expect(load(`/#join=${CODE.toLowerCase()}`).current.room).toBe(CODE);
+    expect(load(`/#join=${CODE.toLowerCase()}`).current.table).toEqual(TABLE);
   });
 
   it("brings nobody anywhere with a code no table can have", () => {
     for (const wrong of ["", "ABCD234", "ABCD23456", "ABCD234O", "%E0%A4%A", "<script>", `${CODE}.`]) {
-      expect(load(`/#join=${wrong}`).current.room, wrong).toBeNull();
+      expect(load(`/#join=${wrong}`).current.table, wrong).toBeNull();
       expect(address(), wrong).toBe("/");
     }
   });
 
   it("touches no other address", () => {
     for (const other of ["/", "/#cup", "/#reset=a%2Bb", "/#friend=K7Q2M9", "/#classic=join"]) {
-      expect(load(other).current.room).toBeNull();
+      expect(load(other).current.table).toBeNull();
       expect(address()).toBe(other);
     }
   });
@@ -60,17 +62,17 @@ describe("the table a player is on the way to", () => {
     load(`/#join=${CODE}`);
     cleanup();
     const again = load("/");
-    expect(again.current.room).toBe(CODE);
+    expect(again.current.table).toEqual(TABLE);
     act(() => again.current.end());
-    expect(again.current.room).toBeNull();
+    expect(again.current.table).toBeNull();
     cleanup();
-    expect(load("/").current.room).toBeNull();
+    expect(load("/").current.table).toBeNull();
   });
 
   it("is the one of the latest link", () => {
     load(`/#join=${CODE}`);
     cleanup();
-    expect(load("/#join=WXYZ2345").current.room).toBe("WXYZ2345");
+    expect(load("/#join=WXYZ2345").current.table).toEqual({ game: "poker", code: "WXYZ2345" });
   });
 
   it("is forgotten after an hour, when its code is surely dead", () => {
@@ -78,31 +80,43 @@ describe("the table a player is on the way to", () => {
     load(`/#join=${CODE}`);
     cleanup();
     vi.setSystemTime(Date.now() + 59 * 60_000);
-    expect(load("/").current.room).toBe(CODE);
+    expect(load("/").current.table).toEqual(TABLE);
     cleanup();
     vi.setSystemTime(Date.now() + 2 * 60_000);
-    expect(load("/").current.room).toBeNull();
+    expect(load("/").current.table).toBeNull();
   });
 
   it("is not read out of anything else the tab may have kept", () => {
-    for (const kept of ["", " ", "{}", `nothing ${Date.now()}`, CODE, `${CODE} soon`, `${CODE} ${Date.now() + 60_000}`]) {
+    for (const kept of ["", " ", "{}", `chess:room-1 ${Date.now()}`, `classic: ${Date.now()}`, "fives:room-1", `nothing ${Date.now()}`, CODE, `${CODE} soon`, `${CODE} ${Date.now() + 60_000}`]) {
       window.sessionStorage.setItem("domino-poker-invite", kept);
-      expect(load("/").current.room, kept).toBeNull();
+      expect(load("/").current.table, kept).toBeNull();
       cleanup();
     }
   });
 
   it("can be named by a code the player types", () => {
     const link = load("/");
-    act(() => link.current.ask(CODE));
-    expect(link.current.room).toBe(CODE);
+    act(() => link.current.ask(TABLE));
+    expect(link.current.table).toEqual(TABLE);
+  });
+
+  it("can be a friend's, of any game, and is still known after the page was loaded again", () => {
+    for (const game of ["poker", "classic", "fives"] as const) {
+      const table = { game, roomId: "3f1c0b52-77aa-4c1e-9d0f-1b2c3d4e5f60" };
+      const link = load("/");
+      act(() => link.current.ask(table));
+      expect(link.current.table).toEqual(table);
+      cleanup();
+      expect(load("/").current.table).toEqual(table);
+      cleanup();
+    }
   });
 });
 
 describe("the way from the lobby to the table", () => {
   const cupOf = (code: string, phase = "running") => ({ status: "ready", stale: null, cup: { player: { code }, phase } }) as unknown as CupData;
   const NO_CUP: CupData = { status: "absent" };
-  const way = (more: Partial<Parameters<typeof wayToTable>[0]>) => wayToTable({ screen: "lobby", isSeatedInRooms: false, account: "authenticated", cup: NO_CUP, ...more });
+  const way = (more: Partial<Parameters<typeof wayToTable>[0]>) => wayToTable({ game: "poker", screen: "lobby", isSeatedInRooms: false, account: "authenticated", cup: NO_CUP, ...more });
 
   it("is open for a guest at once: a guest has no seat in the cup", () => {
     expect(way({ account: "anonymous", cup: { status: "loading" } })).toBe("go");
@@ -125,6 +139,14 @@ describe("the way from the lobby to the table", () => {
   it("waits for what the rooms of Classic Domino say of a seat the device remembers", () => {
     expect(way({ screen: "classic-rooms" })).toBe("wait");
     expect(way({ screen: "classic-rooms", isSeatedInRooms: true })).toBe("other");
+  });
+
+  it("is the same to a table of Classic Domino or All Fives, whose rooms know a seat there from another one", () => {
+    for (const game of ["classic", "fives"] as const) {
+      expect(way({ game }), game).toBe("go");
+      expect(way({ game, cup: cupOf("playing") }), game).toBe("other");
+      expect(way({ game, screen: "classic-rooms", isSeatedInRooms: true }), game).toBe("wait");
+    }
   });
 
   it("is left to the screen where the player is", () => {

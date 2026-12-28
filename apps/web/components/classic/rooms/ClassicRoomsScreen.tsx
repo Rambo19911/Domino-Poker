@@ -5,6 +5,7 @@ import type { Rules } from "@domino-poker/core/classic";
 import type { classic } from "@domino-poker/shared";
 
 import { GAME_BRANDS } from "../../../lib/classic/brand";
+import { roomOf, useRoomsInvite } from "../../../lib/classic/rooms/roomsInvite";
 import { noticeWords } from "../../../lib/classic/rooms/roomWords";
 import { opensRooms, type HeldRoom, type Notice } from "../../../lib/classic/rooms/roomsState";
 import { seatKnown } from "../../../lib/classic/rooms/seatHold";
@@ -12,11 +13,13 @@ import { useClassicRooms, type ClassicRooms } from "../../../lib/classic/rooms/u
 import { classicTexts, type ClassicTexts } from "../../../lib/classic/texts";
 import type { TutorialPlayer } from "../../../lib/classic/tutorial/experience";
 import type { AppStrings, Locale } from "../../../lib/i18n";
+import { NOWHERE, type InviteLink, type InviteWord } from "../../../lib/shell/useInviteLink";
 import { useUpdateState } from "../../../lib/update/UpdateContext";
 import { useHeldNote } from "../../../lib/update/useHeldStart";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { Dialog } from "../../Dialog";
 import { PlayerWindows } from "../../profile/PlayerWindows";
+import { InviteWindows } from "../../share/InviteWindows";
 import { Presence } from "../../usePresence";
 import { ClassicRulesDialog } from "../ClassicRulesDialog";
 import { ClassicLobby } from "./ClassicLobby";
@@ -37,6 +40,14 @@ export interface ClassicAccount {
   readonly refresh: () => void;
 }
 
+export interface ComingToRoom {
+  /** The table the player is on the way to; one of another game is not looked at here. */
+  readonly invite: InviteLink;
+  /** Leaves for a match against bots. */
+  readonly onPlayBots: (rules: Rules) => void;
+}
+const NOBODY_COMES: ComingToRoom = { invite: NOWHERE, onPlayBots: () => undefined };
+
 /**
  * The open rooms of Classic Domino or of All Fives: their lobby, and the table
  * of the room the player sits at or watches, on the app's one connection. Why
@@ -48,6 +59,7 @@ export function ClassicRoomsScreen({
   labels,
   locale,
   audio,
+  coming = NOBODY_COMES,
   onExit,
   onSeated
 }: {
@@ -57,6 +69,8 @@ export function ClassicRoomsScreen({
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly audio: AudioSettings;
+  /** The way to a friend's room, and where to play instead. */
+  readonly coming?: ComingToRoom;
   readonly onExit: () => void;
   /** Told whether the server seats the player, and in a room of which game, each time it says so (see `seatHold`). */
   readonly onSeated?: (seated: boolean, rules: Rules) => void;
@@ -68,7 +82,7 @@ export function ClassicRoomsScreen({
     if (seated !== null) onSeated?.(seated, seatRules);
   }, [seated, seatRules, onSeated]);
   if (rooms === null) return null;
-  return <RoomsScreen game={game} rooms={rooms} account={account} labels={labels} locale={locale} audio={audio} onExit={onExit} />;
+  return <RoomsScreen game={game} rooms={rooms} account={account} labels={labels} locale={locale} audio={audio} coming={coming} onExit={onExit} />;
 }
 
 function RoomsScreen({
@@ -78,6 +92,7 @@ function RoomsScreen({
   labels,
   locale,
   audio,
+  coming,
   onExit
 }: {
   readonly game: Rules;
@@ -86,6 +101,7 @@ function RoomsScreen({
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly audio: AudioSettings;
+  readonly coming: ComingToRoom;
   readonly onExit: () => void;
 }) {
   const t = classicTexts(locale);
@@ -101,15 +117,12 @@ function RoomsScreen({
   useEffect(() => {
     if (inRoom) setDialog(null);
   }, [inRoom]);
+  // Asked here and not in the windows: they come anew when the room does, and what was asked for has to outlive that.
+  const what = useRoomsInvite(coming.invite, rooms, account);
   const told = noticesOf(notice, inRoom);
   useAskAfterRefusal(notice);
-
-  // Drawn inside the screen it is over: the theme's colours are the screen's.
-  const noticeOver = (
-    <Presence open={told.shown !== null}>
-      {told.shown === null ? null : <NoticeDialog notice={told.shown} game={game} t={t} onClose={() => live.local({ type: "dismiss" })} />}
-    </Presence>
-  );
+  // Drawn inside the screen they are over: the theme's colours are the screen's.
+  const windowsOver = <WindowsOver notice={told.shown} what={what} coming={coming} game={game} rooms={rooms} labels={labels} t={t} audio={audio} />;
 
   if (room === null) {
     return (
@@ -149,7 +162,7 @@ function RoomsScreen({
           <Presence open={dialog === "rules"}>
             <ClassicRulesDialog rules={game} audio={audio} labels={labels} locale={locale} onClose={() => setDialog(null)} />
           </Presence>
-          {noticeOver}
+          {windowsOver}
         </ClassicLobby>
       </PlayerWindows>
     );
@@ -170,8 +183,56 @@ function RoomsScreen({
       audio={audio}
       chatProblem={told.chat === null ? null : noticeWords(told.chat, t)}
     >
-      {noticeOver}
+      {windowsOver}
     </ClassicRoomTable>
+  );
+}
+
+/** Why there is no seat in a friend's room, on the way there; else what the rooms themselves have to tell. */
+function WindowsOver({ notice, what, coming: { invite, onPlayBots }, game, rooms: { live, snapshot }, labels, t, audio }: {
+  readonly notice: Notice | null;
+  readonly what: InviteWord | null;
+  readonly coming: ComingToRoom;
+  readonly game: Rules;
+  readonly rooms: ClassicRooms;
+  readonly labels: AppStrings;
+  readonly t: ClassicTexts;
+  readonly audio: AudioSettings;
+}) {
+  const { room } = snapshot.state;
+  const isOnTheWay = roomOf(invite.table) !== null;
+  const shown = isOnTheWay ? null : notice;
+  const dismiss = () => live.local({ type: "dismiss" });
+  const playClick = () => audio.play("uiClick");
+  const stay = () => {
+    invite.end();
+    dismiss();
+  };
+  const leave = () => {
+    stay();
+    if (room !== null) live.unview();
+  };
+  return (
+    <>
+      <Presence open={shown !== null}>
+        {shown === null ? null : <NoticeDialog notice={shown} game={game} t={t} onClose={dismiss} />}
+      </Presence>
+      <InviteWindows
+        what={what}
+        title={GAME_BRANDS[game].name}
+        fee={room?.view.entryFee ?? 0}
+        isOnTheWay={isOnTheWay}
+        labels={labels}
+        playClick={playClick}
+        onStay={stay}
+        onRooms={leave}
+        onPlayBots={() => {
+          leave();
+          playClick();
+          onPlayBots(game);
+        }}
+      />
+    </>
   );
 }
 
