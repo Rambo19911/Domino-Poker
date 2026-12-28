@@ -319,7 +319,8 @@ describe("what waits in the lobby", () => {
     await visit();
     expect(boxes()).toHaveLength(1);
     expect(document.querySelector(".lobbyTopBar")!.contains(box())).toBe(false);
-    expect(document.querySelector(".lobbyProfile")!.nextElementSibling!.contains(box())).toBe(true);
+    // Between them only the crest on the picture's rim, which a phone does not show.
+    expect(document.querySelector(".lobbyProfile ~ :not(.lobbyCrestRim)")!.contains(box())).toBe(true);
   });
 
   it("is a box for each reward: the second of the day pressed first pays the first task and is gone itself, the other stays and pays the second", async () => {
