@@ -1,12 +1,13 @@
 import { randomBytes } from "node:crypto";
 
 import { INVITE_COINS, type FriendLists, type SwitchKey } from "@domino-poker/shared";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
 
 import { friendsOf } from "./lobby-parts";
 import { newcomer } from "./newcomer";
 import { serverOrigin, serverPort } from "./ports";
 import { pressUntil } from "./press-until";
+import { test } from "./strong-computer";
 
 // The one way new people come to the game by themselves: a stranger presses a friend's link, plays without an account,
 // creates one, and is that friend's friend with a gift to open. All of it on the real server, each in their own browser.
