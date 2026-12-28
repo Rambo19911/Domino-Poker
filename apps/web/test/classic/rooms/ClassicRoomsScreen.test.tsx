@@ -51,14 +51,14 @@ function mount(account: ClassicAccount = anna, game: Rules = "classic") {
 /** The same for a player on the way to a friend's room. `update`: one comes, and holds every start. */
 function mountOnTheWay(account: ClassicAccount = anna, { update = false, game = "classic" as Rules } = {}) {
   const world = fakeConnection();
-  const onPlayBots = vi.fn();
+  const [onPlayBots, onExit] = [vi.fn(), vi.fn()];
   const seen: { invite?: InviteLink } = {};
   function Shell() {
     const [table, setTable] = useState<Table | null>({ game, roomId: "room-1" });
     const [ways] = useState(() => ({ ask: (next: Table) => setTable(next), end: () => setTable(null) }));
     seen.invite = { table, ...ways };
     const coming: ComingToRoom = { invite: seen.invite, onPlayBots };
-    return <ClassicRoomsScreen game={game} account={account} labels={labels} locale="en" audio={audio} coming={coming} onExit={() => undefined} />;
+    return <ClassicRoomsScreen game={game} account={account} labels={labels} locale="en" audio={audio} coming={coming} onExit={onExit} />;
   }
   render(
     <UpdateContext.Provider value={{ stage: { kind: "none" }, startsHeld: update, checkNow: () => undefined, locale: "en" }}>
@@ -83,7 +83,8 @@ function mountOnTheWay(account: ClassicAccount = anna, { update = false, game = 
     asked: () => socket.sent.filter(({ type }) => type === "CLASSIC_VIEW" || type === "CLASSIC_SIT"),
     sent: () => classicSent(socket),
     isOver: () => seen.invite?.table === null,
-    onPlayBots
+    onPlayBots,
+    onExit
   };
 }
 
@@ -984,10 +985,19 @@ describe("on the way to a friend's room", () => {
     expect(screen.getByRole("alert").textContent).toBe("Someone took that seat first.");
   });
 
-  it("says that a room is too dear", async () => {
+  it("says that a room is too dear, and that a gift waits in the lobby", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (address: string, { headers }: RequestInit = {}) => {
+      asked.push(`${new URL(address).pathname} ${new Headers(headers).get("authorization")}`);
+      return Response.json({ parcels: [{ ref: "gift", kind: "small", coins: 5_000, item: null, why: { of: "fiveGames" } }] });
+    });
     const way = mountOnTheWay({ ...anna, balance: 199 });
     way.emit(listFrame([]), roomFrame({ entryFee: 200 }, null));
-    expect(await windowText()).toContain("Entry fee exceeds your gold balance.");
+    expect(await windowText()).toContain("This table costs 200 coins, and you have 199.");
+    expect(await windowText()).toContain("A gift of 5,000 coins waits for you in the lobby");
+    expect(asked).toEqual(["/parcels Bearer u-anna"]);
+    click("To the lobby");
+    expect(way.onExit).toHaveBeenCalledOnce();
   });
 
   it("shows the room where the player sits already, and says so", async () => {

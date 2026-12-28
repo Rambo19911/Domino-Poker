@@ -118,8 +118,10 @@ test("a table with an entry fee is paid by the press on a seat and by nothing be
   const friend = await person(browser, PHONE);
   await pressLink(friend, host.code);
   const told = friend.getByRole("dialog", { name: "Multiplayer" });
-  await expect(told).toContainText("This table costs 200 coins. Log in to play.", { timeout: 60_000 });
-  await told.getByRole("button", { name: "Log in" }).click();
+  await expect(told).toContainText("This table costs 200 coins. Create an account or log in to play.", { timeout: 60_000 });
+  // Nobody has had an account in this browser: the button and the window begin with one.
+  await told.getByRole("button", { name: "Register" }).click();
+  await friend.getByRole("tab", { name: "Log in" }).click();
   await friend.getByLabel("Username").fill(guest.username);
   await friend.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await friend.locator(".authSubmit").click();
@@ -241,6 +243,8 @@ test.describe("the way there", () => {
       await expect(line(guest)).toBeVisible();
       expect(await coveredBy(line(guest)), "in the rooms").toEqual(NOTHING);
       await button(guest, /Create room/).click();
+      // Pressed sooner than the window is there, the key closes nothing.
+      await expect(guest.getByRole("dialog")).toBeVisible();
       await guest.keyboard.press("Escape");
       await expect(guest.getByRole("dialog")).toHaveCount(0);
       await expect(line(guest)).toBeHidden();

@@ -441,7 +441,7 @@ export function LobbyScreen({
             balance={auth.balance}
             isAuthed={isAuthed}
             onClose={closeDialog("store")}
-            onRequireLogin={() => signInFirst.ask({ to: "store" })}
+            onRequireLogin={() => signInFirst.ask({ to: "store" }, null)}
             onEarnCoins={() => openDialog("tasks")}
             onOpenArena={() => {
               closeDialog("store")();

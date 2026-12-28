@@ -16,10 +16,16 @@ export const pl = {
   previewAbout: "{game}: za darmo, w przeglądarce, bez konta",
   onTheWay: "Przechodzenie do stołu znajomego",
   tableFee: {
-    one: "Gra przy tym stole kosztuje {count} monetę. Zaloguj się, aby zagrać.",
-    few: "Gra przy tym stole kosztuje {count} monety. Zaloguj się, aby zagrać.",
-    many: "Gra przy tym stole kosztuje {count} monet. Zaloguj się, aby zagrać.",
-    other: "Gra przy tym stole kosztuje {count} monet. Zaloguj się, aby zagrać."
+    one: "Gra przy tym stole kosztuje {count} monetę. Załóż konto lub zaloguj się, żeby zagrać.",
+    few: "Gra przy tym stole kosztuje {count} monety. Załóż konto lub zaloguj się, żeby zagrać.",
+    many: "Gra przy tym stole kosztuje {count} monet. Załóż konto lub zaloguj się, żeby zagrać.",
+    other: "Gra przy tym stole kosztuje {count} monety. Załóż konto lub zaloguj się, żeby zagrać."
+  },
+  tableTooDear: {
+    one: "Gra przy tym stole kosztuje {count} monetę, a Ty masz {purse}.",
+    few: "Gra przy tym stole kosztuje {count} monety, a Ty masz {purse}.",
+    many: "Gra przy tym stole kosztuje {count} monet, a Ty masz {purse}.",
+    other: "Gra przy tym stole kosztuje {count} monety, a Ty masz {purse}."
   },
   tableFull: "Ten stół jest pełny.",
   tableBegun: "Gra przy tym stole już się rozpoczęła.",
@@ -27,6 +33,7 @@ export const pl = {
   tableOther: "Siedzisz już przy innym stole.",
   openRooms: "Otwarte pokoje",
   playBots: "Graj z botami",
+  toLobby: "Do lobby",
   title: "Znajomi i wiadomości",
   titleFirst: "Znajomi",
   tabFriends: "Znajomi",
@@ -83,7 +90,7 @@ export const pl = {
   yourBonus: "Graj, a zdobędziesz {coins} monet",
   bonusCame: "{name} gra dzięki Tobie",
   nowFriends: "Ty i {name} jesteście teraz znajomymi",
-  welcomeCoins: "Czeka na Ciebie prezent: {coins} monet",
+  welcomeCoins: "W lobby czeka na Ciebie prezent: {coins} monet",
   addAsk: "Dodać gracza {name} do znajomych?",
   linkGone: "Ten link już nie działa.",
   linkOwn: "To Twój własny link",

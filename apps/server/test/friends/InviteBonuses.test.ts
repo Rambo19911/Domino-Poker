@@ -112,6 +112,8 @@ describe.each([
     let isOn: boolean;
     let online: string[];
     let told: string[];
+    /** Whose invited friend plays, one for each friend. */
+    let hosts: string[];
     let logged: string[];
     let started: InviteBonuses[];
 
@@ -123,6 +125,7 @@ describe.each([
         online: () => online,
         isOn: () => isOn,
         tell: (userId) => void told.push(userId),
+        friendPlays: (inviterId) => void hosts.push(inviterId),
         clock: () => world.now,
         log: (line) => void logged.push(line),
         ...options
@@ -135,7 +138,7 @@ describe.each([
       const opened = await open();
       ({ second, drop } = opened);
       world = new World(opened.storage);
-      [isOn, online, told, logged, started] = [true, [], [], [], []];
+      [isOn, online, told, hosts, logged, started] = [true, [], [], [], [], []];
       await world.join("ann");
     });
 
@@ -186,6 +189,23 @@ describe.each([
         world.now += 90 * DAY;
         await bonuses.round();
         expect(await world.gifts("ann")).toHaveLength(paidFriends + 1);
+      });
+
+      it("every friend who plays is one more for their inviter, once, whether coins come with them or not", async () => {
+        const friends = Array.from({ length: paidFriends + 1 }, (_, n) => `bob-${n}`);
+        await world.invite("ann", friends);
+        await world.join("eve");
+        await world.invite("eve", ["cat"]);
+        await world.storage.hardDeleteUser("eve");
+        const bonuses = server();
+        await world.play(friends[0]!, "mp", 0, 0, 1, 1);
+        await bonuses.round();
+        expect(hosts).toEqual([]);
+        for (const friend of [...friends, "cat"]) await world.play(friend, "mp", ...ENOUGH);
+        await bonuses.round();
+        await bonuses.round();
+        expect(await world.waiting("ann", "cat")).toEqual([paidFriends * inviter, joined + played]);
+        expect(hosts).toEqual(friends.map(() => "ann"));
       });
 
       it("who has just finished a game online is paid without waiting for the round", async () => {
@@ -389,14 +409,14 @@ describe.each([
         for (const gone of ["dan", "fay"]) await world.storage.hardDeleteUser(gone);
         const everybody = ["ann", "bob", "cat", "dan", "eve", "fay", "nobody"];
         const open = await store.openOf(["ann", "bob", "cat", "eve", "nobody"]);
-        expect([...open].sort((one, other) => one.invitedId.localeCompare(other.invitedId))).toEqual([{ invitedId: "bob", owesJoined: false }, { invitedId: "eve", owesJoined: true }]);
+        expect([...open].sort((one, other) => one.invitedId.localeCompare(other.invitedId))).toEqual([{ invitedId: "bob", inviterId: "ann", owesJoined: false }, { invitedId: "eve", inviterId: "ann", owesJoined: true }]);
         expect(await store.openOf([])).toEqual([]);
         expect([await store.openAfter("", 9), await store.openAfter("bob", 1), await store.openAfter("fay", 9)]).toEqual([["bob", "dan", "eve", "fay"], ["dan"], []]);
 
         for (const id of everybody.filter((who) => who !== "eve")) expect(await store.payJoined(id, world.now)).toEqual([]);
         expect(await Promise.all([1, 2, 3].map(() => store.payJoined("eve", world.now)))).toContainEqual([{ userId: "eve", coins: joined }]);
         expect(await world.waiting("eve", "bob", "ann")).toEqual([joined, joined, inviter]);
-        expect(await store.openOf(["eve"])).toEqual([{ invitedId: "eve", owesJoined: false }]);
+        expect(await store.openOf(["eve"])).toEqual([{ invitedId: "eve", inviterId: "ann", owesJoined: false }]);
       });
     });
 
@@ -568,7 +588,7 @@ describeIfPostgres("a server that dies inside a transaction, on PostgreSQL", () 
       await world.invite(host, [friend], false);
       await world.play(friend, "mp", ...ENOUGH);
       const serve = (database: PostgresStorage): InviteBonuses =>
-        new InviteBonuses({ db: database, games: database, online: () => [friend], isOn: () => true, tell: () => undefined, clock: () => world.now, log: () => undefined });
+        new InviteBonuses({ db: database, games: database, online: () => [friend], isOn: () => true, tell: () => undefined, friendPlays: () => undefined, clock: () => world.now, log: () => undefined });
 
       const pool = new DyingPool(schema.url);
       const doomed = await PostgresStorage.fromPool(pool as never);

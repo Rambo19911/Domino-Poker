@@ -87,7 +87,7 @@ async function playToEnd(page: Page): Promise<void> {
 /** The guest reads whom they came to and what waits, and creates the account there. */
 async function register(page: Page, friend: Account): Promise<{ readonly name: string; readonly token: string }> {
   await expect(signIn(page)).toContainText(`Create an account to be friends with ${friend.name}`);
-  await expect(signIn(page)).toContainText("A gift of 5,000 coins waits for you");
+  await expect(signIn(page)).toContainText("A gift of 5,000 coins waits for you in the lobby");
   const { username, password, email } = formOf(nameFor("rita"));
   await signIn(page).getByRole("textbox", { name: "Username" }).fill(username);
   await signIn(page).locator("input[type=password]").fill(password);
@@ -100,7 +100,7 @@ async function register(page: Page, friend: Account): Promise<{ readonly name: s
 /** One friend, the coins every new account has, and a gift that stirs: its coins are there once it has been opened. */
 async function expectFriendAndGift(page: Page, friend: Account, { token }: { readonly token: string }): Promise<void> {
   await expect(linkWindow(page)).toContainText(`You and ${friend.name} are friends now`);
-  await expect(linkWindow(page)).toContainText("A gift of 5,000 coins waits for you");
+  await expect(linkWindow(page)).toContainText("A gift of 5,000 coins waits for you in the lobby");
   await linkWindow(page).getByRole("button", { name: "OK" }).click();
   await expect(linkWindow(page)).toHaveCount(0);
   expect((await asked<FriendLists>("/friends", token)).friends.map(({ name }) => name)).toEqual([friend.name]);

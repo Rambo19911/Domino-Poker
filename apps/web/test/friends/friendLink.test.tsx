@@ -49,6 +49,8 @@ const server = {
   name: "Rita",
   /** "nobody": the account is signed out elsewhere. "silent": it is not known yet who plays. */
   account: "known" as "known" | "nobody" | "silent",
+  /** Who plays is known after this. */
+  accountAfter: Promise.resolve(),
   /** Null: the lists cannot be had now. */
   friends: [] as readonly social.Person[] | null,
   /** The lists come after this. */
@@ -94,6 +96,7 @@ async function answerTo({ pathname }: URL, init: RequestInit): Promise<Response>
     case "/auth/login":
       return Response.json({ token: `token of ${server.name}`, user: account() });
     case "/auth/me":
+      await server.accountAfter;
       if (server.account === "silent") return new Promise(() => undefined);
       if (server.account === "nobody") return refused("unauthorized", 401);
       return Response.json({ user: account(), stats: null, balance: 5_000 });
@@ -171,7 +174,7 @@ async function calls(name: string): Promise<void> {
 }
 
 const TO_BE_FRIENDS = "Create an account to be friends with JoaoR";
-const GIFT = "A gift of 5,000 coins waits for you";
+const GIFT = "A gift of 5,000 coins waits for you in the lobby";
 const NOW_FRIENDS = "You and JoaoR are friends now";
 const QUESTION = "Add JoaoR as a friend?";
 
@@ -181,7 +184,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   localStorage.setItem("domino-poker-locale", "en");
-  Object.assign(server, { name: "Rita", account: "known", friends: [], listsAfter: Promise.resolve(), gifts: [], gone: [], off: [], claims: ["friends"], ask: "asked", heard: [] });
+  Object.assign(server, { name: "Rita", account: "known", accountAfter: Promise.resolve(), friends: [], listsAfter: Promise.resolve(), gifts: [], gone: [], off: [], claims: ["friends"], ask: "asked", heard: [] });
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduced-motion"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
   vi.stubGlobal("fetch", async (address: string, init: RequestInit = {}) => answerTo(new URL(address), init));
 });
@@ -593,6 +596,18 @@ describe("somebody with an account who opens a friend's link", () => {
     await open();
     expect(dialog()).toBeNull();
     expect(server.heard).toEqual([]);
+  });
+
+  it("reads that a link is nobody's when that is known sooner than who plays", async () => {
+    server.gone = [MARIA!];
+    let tell = (): void => undefined;
+    server.accountAfter = new Promise((resolve) => (tell = resolve));
+    await open(`/#friend=${MARIA}`);
+    await settle(3_000);
+    expect(dialog()).toBeNull();
+    tell();
+    await settle();
+    expect(said()).toContain("This link no longer works.");
   });
 });
 

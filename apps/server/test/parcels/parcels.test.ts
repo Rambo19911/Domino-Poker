@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { AdminAnalyticsService } from "../../src/admin/AdminAnalyticsService.js";
+import { InviteBonuses } from "../../src/friends/InviteBonuses.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
 import { createParcelHandler } from "../../src/parcels/parcelRoutes.js";
 import { ParcelService } from "../../src/parcels/ParcelService.js";
@@ -27,7 +28,7 @@ import { expectNoAccountIds, type SentText } from "../noAccountIds.js";
 type Storage = SqliteStorage | PostgresStorage;
 const DAY = 86_400_000;
 const { joined, played, inviter } = INVITE_COINS;
-const { title: TITLE_AT, frame: FRAME_AT } = FRIENDS_CONFIG.hostSteps;
+const { title: TITLE_AT, frame: FRAME_AT, trophy: TROPHY_AT } = FRIENDS_CONFIG.hostSteps;
 const TITLE = "reward.title.the-host";
 const FRAME = "reward.frame.open-house";
 
@@ -159,6 +160,32 @@ describe.each([
       await referrals.played(idOf(name), now);
       return name;
     }
+
+    /** `name` comes by Ann's link, plays as long as it takes, and the server looks for whom that brings something. */
+    async function playsInvited(name: string): Promise<void> {
+      await join(name);
+      await referrals.claim(idOf(name), await referrals.codeOf(idOf("ann"), now), now);
+      for (const day of [0, 0, 1, 1, 2]) {
+        const completedAt = now + day * DAY;
+        await storage.recordGameResult({ id: `${name}-${(friends += 1)}`, userId: idOf(name), mode: "mp", placement: 4, roundCount: 7, bidMet: 7, bidExceeded: 0, bidMissed: 0, completedAt });
+      }
+      now += 2 * DAY + 1;
+      const looks: Promise<void>[] = [];
+      const bonuses = new InviteBonuses({ db: storage, games: storage, online: () => [idOf(name)], isOn: () => true, tell: () => undefined, friendPlays: (inviterId) => void looks.push(service.look(inviterId)), clock: () => now, log: (line) => void logged.push(line) });
+      await bonuses.round();
+      await Promise.all(looks);
+    }
+
+    it("the inviter hears of the thing for so many friends at once, also when the last of them brings no coins", async () => {
+      for (let n = 1; n < TROPHY_AT; n += 1) await bring();
+      for (const { ref } of await waiting("ann")) await press("ann", ref);
+      told.length = 0;
+      await playsInvited("bob");
+      expect(told).toEqual(["ann has a new box"]);
+      expect(await inBoxes("ann")).toEqual([{ kind: "egg", coins: 0, item: "trophy.club-host", why: { of: "friendsPlay", count: TROPHY_AT } }]);
+      await playsInvited("cat");
+      expect(told).toEqual(["ann has a new box"]);
+    });
 
     describe("the coins for an invited friend", () => {
       it("are in no purse until their box is opened, each box pays its own, and says what for", async () => {

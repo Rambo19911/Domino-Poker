@@ -16,8 +16,12 @@ export const hu = {
   previewAbout: "{game}: ingyenes, böngészőben, fiók nélkül",
   onTheWay: "Úton a barátod asztalához",
   tableFee: {
-    one: "Ez az asztal {count} érmébe kerül. Jelentkezz be a játékhoz.",
-    other: "Ez az asztal {count} érmébe kerül. Jelentkezz be a játékhoz."
+    one: "Ez az asztal {count} érmébe kerül. A játékhoz hozz létre fiókot, vagy jelentkezz be.",
+    other: "Ez az asztal {count} érmébe kerül. A játékhoz hozz létre fiókot, vagy jelentkezz be."
+  },
+  tableTooDear: {
+    one: "Ez az asztal {count} érmébe kerül, neked pedig {purse} van.",
+    other: "Ez az asztal {count} érmébe kerül, neked pedig {purse} van."
   },
   tableFull: "Ez az asztal megtelt.",
   tableBegun: "Ennél az asztalnál már elkezdődött a játék.",
@@ -25,6 +29,7 @@ export const hu = {
   tableOther: "Már egy másik asztalnál ülsz.",
   openRooms: "Nyitott szobák",
   playBots: "Játék gépek ellen",
+  toLobby: "Az előcsarnokba",
   title: "Barátok és üzenetek",
   titleFirst: "Barátok",
   tabFriends: "Barátok",
@@ -61,7 +66,7 @@ export const hu = {
   blockAsk: "{name} letiltása?",
   blockMeans: "Nem lesztek barátok, és egyikőtök sem írhat üzenetet a másiknak.",
   blockMeansFirst: "Nem lesztek barátok, és egyikőtök sem jelölheti be a másikat.",
-  unblock: "Tiltás feloldása",
+  unblock: "Feloldás",
   blocked: "Letiltott játékosok",
   inviteFriend: "Barát meghívása",
   ownLink: "A linked",
@@ -79,7 +84,7 @@ export const hu = {
   yourBonus: "Játssz, és {coins} érme a tiéd",
   bonusCame: "{name} neked köszönhetően játszik",
   nowFriends: "Te és {name} mostantól barátok vagytok",
-  welcomeCoins: "{coins} érmés ajándék vár rád",
+  welcomeCoins: "{coins} érmés ajándék vár rád az előcsarnokban",
   addAsk: "{name} hozzáadása a barátaidhoz?",
   linkGone: "Ez a link már nem működik.",
   linkOwn: "Ez a saját linked",

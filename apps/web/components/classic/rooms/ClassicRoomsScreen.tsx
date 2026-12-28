@@ -122,7 +122,7 @@ function RoomsScreen({
   const told = noticesOf(notice, inRoom);
   useAskAfterRefusal(notice);
   // Drawn inside the screen they are over: the theme's colours are the screen's.
-  const windowsOver = <WindowsOver notice={told.shown} what={what} coming={coming} game={game} rooms={rooms} labels={labels} t={t} audio={audio} />;
+  const windowsOver = <WindowsOver notice={told.shown} what={what} coming={coming} game={game} rooms={rooms} account={account} labels={labels} t={t} audio={audio} onExit={onExit} />;
 
   if (room === null) {
     return (
@@ -189,15 +189,17 @@ function RoomsScreen({
 }
 
 /** Why there is no seat in a friend's room, on the way there; else what the rooms themselves have to tell. */
-function WindowsOver({ notice, what, coming: { invite, onPlayBots }, game, rooms: { live, snapshot }, labels, t, audio }: {
+function WindowsOver({ notice, what, coming: { invite, onPlayBots }, game, rooms: { live, snapshot }, account, labels, t, audio, onExit }: {
   readonly notice: Notice | null;
   readonly what: InviteWord | null;
   readonly coming: ComingToRoom;
   readonly game: Rules;
   readonly rooms: ClassicRooms;
+  readonly account: ClassicAccount;
   readonly labels: AppStrings;
   readonly t: ClassicTexts;
   readonly audio: AudioSettings;
+  readonly onExit: () => void;
 }) {
   const { room } = snapshot.state;
   const isOnTheWay = roomOf(invite.table) !== null;
@@ -221,11 +223,14 @@ function WindowsOver({ notice, what, coming: { invite, onPlayBots }, game, rooms
         what={what}
         title={GAME_BRANDS[game].name}
         fee={room?.view.entryFee ?? 0}
+        purse={account.balance ?? 0}
+        token={account.guest ? null : account.identity}
         isOnTheWay={isOnTheWay}
         labels={labels}
         playClick={playClick}
         onStay={stay}
         onRooms={leave}
+        onLobby={onExit}
         onPlayBots={() => {
           leave();
           playClick();

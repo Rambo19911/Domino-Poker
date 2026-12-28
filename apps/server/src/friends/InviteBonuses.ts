@@ -14,6 +14,8 @@ export interface InviteBonusesOptions {
   readonly isOn: () => boolean;
   /** Tells every page of an account that a parcel waits for it. */
   readonly tell: (userId: string) => void;
+  /** A friend this account invited has just played enough: that may earn it a thing, also when no coins come with the friend. */
+  readonly friendPlays: (inviterId: string) => void;
   readonly clock: () => number;
   readonly log: (line: string) => void;
 }
@@ -99,9 +101,11 @@ export class InviteBonuses {
     }
   }
 
-  private async settle({ invitedId, owesJoined }: OpenInvitation): Promise<void> {
+  private async settle({ invitedId, inviterId, owesJoined }: OpenInvitation): Promise<void> {
     if (owesJoined) this.laid(await this.store.payJoined(invitedId, this.options.clock()));
-    this.laid(await this.referrals.played(invitedId));
+    const bonuses = await this.referrals.played(invitedId);
+    this.laid(bonuses);
+    if (bonuses.length > 0 && inviterId !== null) this.options.friendPlays(inviterId);
   }
 
   /** One after another, for the games need the database too. One that fails holds up no other. */

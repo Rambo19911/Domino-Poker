@@ -3278,9 +3278,9 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
       it("a claim while the bonus is switched off is written whole but for its gift, and that comes later, once", async () => {
         await join("bob");
         expect(await referrals.claim("bob", code, NOW, false)).toEqual({ answer: "claimed", inviterId: "ann", friends: true });
-        expect([await gifts(), await referrals.openOf(["bob"])]).toEqual([[], [{ invitedId: "bob", owesJoined: true }]]);
+        expect([await gifts(), await referrals.openOf(["bob"])]).toEqual([[], [{ invitedId: "bob", inviterId: "ann", owesJoined: true }]]);
         expect(await Promise.all([1, 2, 3].map(() => referrals.payJoined("bob", NOW)))).toContainEqual([{ userId: "bob", coins: joined }]);
-        expect([await gifts(), await words("bob"), await referrals.openOf(["bob"])]).toEqual([[`bob: bob:joined ${joined}`], [{ of: "invitedBy", name: "ann" }], [{ invitedId: "bob", owesJoined: false }]]);
+        expect([await gifts(), await words("bob"), await referrals.openOf(["bob"])]).toEqual([[`bob: bob:joined ${joined}`], [{ of: "invitedBy", name: "ann" }], [{ invitedId: "bob", inviterId: "ann", owesJoined: false }]]);
       });
 
       it("a name that is gone before the gift could be laid ready is not missed in its words", async () => {

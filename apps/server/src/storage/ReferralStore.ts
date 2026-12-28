@@ -38,6 +38,8 @@ export interface Referral {
 /** An invitation whose friend has not played enough yet, as far as anybody has looked. */
 export interface OpenInvitation {
   readonly invitedId: string;
+  /** Null once that account is deleted. */
+  readonly inviterId: string | null;
   /** Not even the coins for coming by the link were laid ready: the bonus was switched off then. */
   readonly owesJoined: boolean;
 }
@@ -277,13 +279,13 @@ function* waitingFriends(inviterId: string, limit: number, now: number): Script<
 
 /** `accounts`: the parameters. */
 const openSql = (accounts: readonly string[]): string => `
-  SELECT r.invited_id,
+  SELECT r.invited_id, r.inviter_id,
          CASE WHEN EXISTS (SELECT 1 FROM parcels p WHERE p.user_id = r.invited_id AND p.ref = r.invited_id || '${refOf("", "joined")}') THEN 0 ELSE 1 END AS owes_joined
     FROM referrals r
    WHERE r.invited_id IN (${accounts.join(", ")}) AND r.played_at IS NULL`;
 const openRow = z
-  .object({ invited_id: z.string(), owes_joined: integer })
-  .transform((row): OpenInvitation => ({ invitedId: row.invited_id, owesJoined: row.owes_joined === 1 }));
+  .object({ invited_id: z.string(), inviter_id: z.string().nullable(), owes_joined: integer })
+  .transform((row): OpenInvitation => ({ invitedId: row.invited_id, inviterId: row.inviter_id, owesJoined: row.owes_joined === 1 }));
 
 /** Parameters: now, since when a place is taken, how many there are. */
 const WAITING_SQL = `

@@ -6,7 +6,7 @@ import { memo, useId, useLayoutEffect, useMemo, useRef } from "react";
 import { feeOf, nearestFirst, nearness, tableAt, whereWords } from "../../lib/friends/places";
 import type { Asked } from "../../lib/friends/guestAsks";
 import type { FriendTexts } from "../../lib/friends/texts";
-import { useSteadyHand, useSteadyOrder } from "../../lib/friends/useSteadyOrder";
+import { MenuInListContext, useSteadyHand, useSteadyOrder } from "../../lib/friends/useSteadyOrder";
 import type { AppStrings, Locale } from "../../lib/i18n";
 import type { Table } from "../../lib/shell/useInviteLink";
 import { useSocial } from "../../lib/social/useSocial";
@@ -49,7 +49,7 @@ export interface FriendListProps {
 export function FriendList({ lists, askedBefore, ways }: FriendListProps) {
   const { words, token, playClick } = ways;
   const { friends, blocked } = lists;
-  const { isBusy, hand } = useSteadyHand();
+  const { isBusy, hand, onMenu } = useSteadyHand();
   const rows = useRef<HTMLDivElement>(null);
   // The window may be closed by the time of the answer.
   const toTop = (): void => {
@@ -57,8 +57,8 @@ export function FriendList({ lists, askedBefore, ways }: FriendListProps) {
   };
   const isEmpty = friends.length === 0;
   return (
-    <>
-      <AskField token={token} words={words} playClick={playClick} before={askedBefore} onAsked={toTop} />
+    <MenuInListContext.Provider value={onMenu}>
+      <AskField token={token} lists={lists} words={words} playClick={playClick} before={askedBefore} onAsked={toTop} />
       <div ref={rows} className="friendsRows" {...hand}>
         <CallRows isBusy={isBusy} ways={ways} />
         <AskRows lists={lists} isBusy={isBusy} ways={ways} />
@@ -70,7 +70,7 @@ export function FriendList({ lists, askedBefore, ways }: FriendListProps) {
         )}
         {isEmpty ? <NoFriends said={words("empty")} /> : <Friends friends={friends} isBusy={isBusy} ways={ways} />}
       </div>
-    </>
+    </MenuInListContext.Provider>
   );
 }
 

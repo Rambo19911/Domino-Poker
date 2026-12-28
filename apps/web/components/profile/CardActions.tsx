@@ -11,7 +11,7 @@ import type { FriendTexts } from "../../lib/friends/texts";
 import { useDeed } from "../../lib/friends/useDeed";
 import { useFriendLists } from "../../lib/friends/useFriendLists";
 import { useFriendWords } from "../../lib/friends/useFriendWords";
-import { useSteadyHand, useSteady } from "../../lib/friends/useSteadyOrder";
+import { MenuInListContext, useSteadyHand, useSteady } from "../../lib/friends/useSteadyOrder";
 import { useViewer, type Viewer } from "../../lib/friends/viewer";
 import type { AppStrings, Locale } from "../../lib/i18n";
 import { accountOf } from "../../lib/profile/player";
@@ -54,7 +54,7 @@ export function useCardActions({ labels, locale, person, nameId, ownToken, isAtT
   const deed = useDeed(token, person);
   const [asked, setAsked] = useState<AskedDeed | null>(null);
   const { lists, hasFailed } = useFriendLists(token);
-  const { isBusy, hand } = useSteadyHand();
+  const { isBusy, hand, onMenu } = useSteadyHand();
   // What the player does themselves is seen at once.
   const offer = cardOffer(key, person.u, useSteady(lists, isBusy && !deed.isBusy && asked === null), canRegister);
   const { share, isOpen, close } = useShare();
@@ -70,12 +70,12 @@ export function useCardActions({ labels, locale, person, nameId, ownToken, isAtT
     };
   return {
     part: (
-      <>
+      <MenuInListContext.Provider value={onMenu}>
         <div className="cardActions" {...hand}>
           {offer.is === "unknown" ? <NotKnown hasFailed={hasFailed} words={words} /> : <Between offer={offer} name={person.name} nameId={nameId} deed={deed} variant={variant} labels={labels} words={words} playClick={playClick} onAsk={setAsked} />}
         </div>
         <Problem offer={offer} deed={deed} name={person.name} words={words} />
-      </>
+      </MenuInListContext.Provider>
     ),
     window: <AskedFirst deed={asked} isAtTable={isAtTable} person={person} token={token} labels={labels} words={words} playClick={playClick} onClose={() => setAsked(null)} />
   };

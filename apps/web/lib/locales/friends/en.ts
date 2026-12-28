@@ -15,8 +15,12 @@ export const en = {
   previewAbout: "{game}: free, in the browser, no account needed",
   onTheWay: "Going to your friend's table",
   tableFee: {
-    one: "This table costs {count} coin. Log in to play.",
-    other: "This table costs {count} coins. Log in to play."
+    one: "This table costs {count} coin. Create an account or log in to play.",
+    other: "This table costs {count} coins. Create an account or log in to play."
+  },
+  tableTooDear: {
+    one: "This table costs {count} coin, and you have {purse}.",
+    other: "This table costs {count} coins, and you have {purse}."
   },
   tableFull: "This table is full.",
   tableBegun: "The game at this table has already begun.",
@@ -24,6 +28,7 @@ export const en = {
   tableOther: "You are already at another table.",
   openRooms: "Open rooms",
   playBots: "Play against bots",
+  toLobby: "To the lobby",
   title: "Friends and letters",
   titleFirst: "Friends",
   tabFriends: "Friends",
@@ -78,7 +83,7 @@ export const en = {
   yourBonus: "Play, and {coins} coins are yours",
   bonusCame: "{name} plays thanks to you",
   nowFriends: "You and {name} are friends now",
-  welcomeCoins: "A gift of {coins} coins waits for you",
+  welcomeCoins: "A gift of {coins} coins waits for you in the lobby",
   addAsk: "Add {name} as a friend?",
   linkGone: "This link no longer works.",
   linkOwn: "This is your own link",

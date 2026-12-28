@@ -569,20 +569,6 @@ const social = new SocialGateway({
   isSwitchedOn: () => switches.isOn("social")
 });
 gatewayHolder.social = social;
-// The coins for invited friends: laid ready in the background, once a friend has played enough.
-const inviteBonuses =
-  hub && wallet && isFinishedGamesStore(storage)
-    ? new InviteBonuses({
-        db: storage,
-        games: storage,
-        online: () => hub.online(),
-        isOn: () => switches.isOn("inviteBonus"),
-        tell: (userId) => hub.toUser(userId, { type: "SOCIAL_PARCEL" }),
-        clock,
-        log: (line) => console.error(line)
-      })
-    : undefined;
-inviteBonuses?.start();
 // What a player has earned and not opened yet.
 const parcels = profiles
   ? new ParcelService({
@@ -597,6 +583,21 @@ const parcels = profiles
       log: (line) => console.error(line)
     })
   : undefined;
+// The coins for invited friends: laid ready in the background, once a friend has played enough.
+const inviteBonuses =
+  hub && wallet && isFinishedGamesStore(storage)
+    ? new InviteBonuses({
+        db: storage,
+        games: storage,
+        online: () => hub.online(),
+        isOn: () => switches.isOn("inviteBonus"),
+        tell: (userId) => hub.toUser(userId, { type: "SOCIAL_PARCEL" }),
+        friendPlays: (inviterId) => void parcels?.look(inviterId),
+        clock,
+        log: (line) => console.error(line)
+      })
+    : undefined;
+inviteBonuses?.start();
 switches.onChange((off) => {
   // What was owed while the bonus was off is laid ready now; still off, it does nothing.
   inviteBonuses?.roundNow();

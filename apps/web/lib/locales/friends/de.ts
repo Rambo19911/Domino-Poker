@@ -16,8 +16,12 @@ export const de = {
   previewAbout: "{game}: kostenlos, im Browser, ohne Konto",
   onTheWay: "Auf dem Weg zum Tisch deines Freundes",
   tableFee: {
-    one: "Dieser Tisch kostet {count} Münze. Melde dich an, um zu spielen.",
-    other: "Dieser Tisch kostet {count} Münzen. Melde dich an, um zu spielen."
+    one: "Dieser Tisch kostet {count} Münze. Erstelle ein Konto oder melde dich an, um zu spielen.",
+    other: "Dieser Tisch kostet {count} Münzen. Erstelle ein Konto oder melde dich an, um zu spielen."
+  },
+  tableTooDear: {
+    one: "Dieser Tisch kostet {count} Münze, und du hast {purse}.",
+    other: "Dieser Tisch kostet {count} Münzen, und du hast {purse}."
   },
   tableFull: "Dieser Tisch ist voll.",
   tableBegun: "Das Spiel an diesem Tisch hat bereits begonnen.",
@@ -25,6 +29,7 @@ export const de = {
   tableOther: "Du sitzt bereits an einem anderen Tisch.",
   openRooms: "Offene Räume",
   playBots: "Gegen Bots spielen",
+  toLobby: "Zur Lobby",
   title: "Freunde und Nachrichten",
   titleFirst: "Freunde",
   tabFriends: "Freunde",
@@ -79,7 +84,7 @@ export const de = {
   yourBonus: "Spiele, und {coins} Münzen gehören dir",
   bonusCame: "{name} spielt dank dir",
   nowFriends: "Du und {name} seid jetzt befreundet",
-  welcomeCoins: "Ein Geschenk mit {coins} Münzen wartet auf dich",
+  welcomeCoins: "Ein Geschenk mit {coins} Münzen wartet in der Lobby auf dich",
   addAsk: "{name} als Freund hinzufügen?",
   linkGone: "Dieser Link funktioniert nicht mehr.",
   linkOwn: "Das ist dein eigener Link",

@@ -90,6 +90,7 @@ afterEach(() => {
 });
 
 describe("who has to sign in on the way to somewhere", () => {
+
   it.each([en.register, en.logIn])("gets there by itself after signing in under %s", async (way) => {
     await wantToBuy();
     await signIn(way);
@@ -114,9 +115,13 @@ describe("who has to sign in on the way to somewhere", () => {
     expect(windows()).toEqual(["storeDialog"]);
   });
 
-  it("meets the window as it always was: on Log in, without a line over the fields", async () => {
+  it("meets the window on Register, as the button said, without a line over the fields; the lobby's own button leads to Log in", async () => {
     await wantToBuy();
     expect(screen.getByRole("dialog", { name: en.account })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: en.register }).getAttribute("aria-selected")).toBe("true");
+    expect(document.querySelector("#auth-dialog-reason")).toBeNull();
+    await press(screen.getByRole("button", { name: en.close }));
+    await press(at(".lobbyLoginButton"));
     expect(screen.getByRole("tab", { name: en.logIn }).getAttribute("aria-selected")).toBe("true");
   });
 });

@@ -16,8 +16,12 @@ export const sv = {
   previewAbout: "{game}: gratis, i webbläsaren, inget konto krävs",
   onTheWay: "På väg till din väns bord",
   tableFee: {
-    one: "Det här bordet kostar {count} mynt. Logga in för att spela.",
-    other: "Det här bordet kostar {count} mynt. Logga in för att spela."
+    one: "Det här bordet kostar {count} mynt. Skapa ett konto eller logga in för att spela.",
+    other: "Det här bordet kostar {count} mynt. Skapa ett konto eller logga in för att spela."
+  },
+  tableTooDear: {
+    one: "Det här bordet kostar {count} mynt och du har {purse}.",
+    other: "Det här bordet kostar {count} mynt och du har {purse}."
   },
   tableFull: "Det här bordet är fullt.",
   tableBegun: "Spelet vid det här bordet har redan börjat.",
@@ -25,6 +29,7 @@ export const sv = {
   tableOther: "Du sitter redan vid ett annat bord.",
   openRooms: "Öppna rum",
   playBots: "Spela mot bottar",
+  toLobby: "Till lobbyn",
   title: "Vänner och meddelanden",
   titleFirst: "Vänner",
   tabFriends: "Vänner",
@@ -79,7 +84,7 @@ export const sv = {
   yourBonus: "Spela så blir {coins} mynt dina",
   bonusCame: "{name} spelar tack vare dig",
   nowFriends: "Nu är du och {name} vänner",
-  welcomeCoins: "En gåva med {coins} mynt väntar på dig",
+  welcomeCoins: "En gåva på {coins} mynt väntar på dig i lobbyn",
   addAsk: "Lägga till {name} som vän?",
   linkGone: "Den här länken fungerar inte längre.",
   linkOwn: "Det här är din egen länk",

@@ -327,6 +327,23 @@ describe("while the server answers", () => {
     expect(buttons()).toEqual(["Close", "Decline", "Accept", "Marta: more"]);
   });
 
+  it("nor does an open menu get other items, however long it is open", async () => {
+    friends.lists = martaOn("friends");
+    await openFrom();
+    cleanup();
+    friends.lists = martaOn("asking");
+    friends.held = [];
+    await openFrom();
+    vi.useFakeTimers();
+    fireEvent.click(button("Marta: more"));
+    letGo();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Remove", "Block"]);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1_100)));
+    expect(buttons()).toEqual(["Close", "Decline", "Accept", "Marta: more"]);
+  });
+
   it("but what the player does shows at once, with the hand still there", async () => {
     friends.replies = { ask: "asked" };
     await openFrom();

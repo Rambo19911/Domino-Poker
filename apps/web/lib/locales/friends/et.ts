@@ -16,8 +16,12 @@ export const et = {
   previewAbout: "{game}: tasuta, brauseris, kontot pole vaja",
   onTheWay: "Teel sõbra lauda",
   tableFee: {
-    one: "Selle laua tasu on {count} münt. Mängimiseks logi sisse.",
-    other: "Selle laua tasu on {count} münti. Mängimiseks logi sisse."
+    one: "Selle laua tasu on {count} münt. Mängimiseks loo konto või logi sisse.",
+    other: "Selle laua tasu on {count} münti. Mängimiseks loo konto või logi sisse."
+  },
+  tableTooDear: {
+    one: "Selle laua tasu on {count} münt, aga sul on {purse}.",
+    other: "Selle laua tasu on {count} münti, aga sul on {purse}."
   },
   tableFull: "See laud on täis.",
   tableBegun: "Mäng selles lauas on juba alanud.",
@@ -25,6 +29,7 @@ export const et = {
   tableOther: "Oled juba teises lauas.",
   openRooms: "Avatud toad",
   playBots: "Mängi botide vastu",
+  toLobby: "Ooteruumi",
   title: "Sõbrad ja sõnumid",
   titleFirst: "Sõbrad",
   tabFriends: "Sõbrad",
@@ -79,7 +84,7 @@ export const et = {
   yourBonus: "Mängi ja {coins} münti on sinu",
   bonusCame: "{name} mängib tänu sinule",
   nowFriends: "Sina ja {name} olete nüüd sõbrad",
-  welcomeCoins: "Sind ootab kingitus: {coins} münti",
+  welcomeCoins: "Ooteruumis ootab sind {coins} mündiga kingitus",
   addAsk: "Kas lisada mängija {name} sõbraks?",
   linkGone: "See link enam ei tööta.",
   linkOwn: "See on sinu enda link",

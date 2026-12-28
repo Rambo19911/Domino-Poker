@@ -23,7 +23,7 @@ export function noteDeed(token: string, person: social.Person, outcome: Told): v
   if (known !== null) latest.note(token, afterDeed(known, person, outcome));
 }
 
-const LANDS = { asked: "asked", friends: "friends", already_friends: "friends", blocked: "blocked" } as const satisfies Partial<Record<Told, keyof FriendLists>>;
+const LANDS = { asked: "asked", friends: "friends", already_friends: "friends", blocked: "blocked", you_blocked: "blocked" } as const satisfies Partial<Record<Told, keyof FriendLists>>;
 
 /** Somebody is on one list at the most: that of what is between them and the player now. */
 export function afterDeed(lists: FriendLists, person: social.Person, outcome: Told): FriendLists {

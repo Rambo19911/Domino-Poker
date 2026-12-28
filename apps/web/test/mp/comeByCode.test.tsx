@@ -8,10 +8,12 @@ import { MultiplayerLobby } from "../../components/MultiplayerLobby";
 import { getAppStrings, type Locale } from "../../lib/i18n";
 import { LiveConnectionProvider } from "../../lib/live/LiveConnection";
 import { friendTexts } from "../../lib/friends/texts";
+import { NO_LINK, type FriendLink } from "../../lib/friends/useFriendLink";
 import type { Table } from "../../lib/shell/useInviteLink";
 import { UpdateContext } from "../../lib/update/UpdateContext";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { fakeConnection } from "../live/fakeServer";
+import { keyOf } from "../publicKey";
 import recorded from "./live/table.json";
 
 /** The multiplayer lobby for a player who has the code of a table: what goes to the server, and what they see. */
@@ -52,15 +54,23 @@ const looked = (seats: readonly string[], more: Partial<RoomView> = {}) => ({ ty
 const error = (code: string) => ({ type: "ERROR", code, message: `The server's own words for ${code}` });
 const AT_TABLE = joined(roomOf(["Host", ME, "", ""]));
 
-function mount({ link = CODE as string | Table | null, locale = "en" as Locale, hasPlayed = false } = {}) {
+/** What waits for the account in the lobby: coins, each a gift of its own; null: the server does not say. */
+let gifts: readonly number[] | null;
+const parcel = (coins: number) => ({ ref: `gift-${coins}`, kind: "small", coins, item: null, why: { of: "fiveGames" } });
+const EGG = { ref: "egg", kind: "egg", coins: 0, item: "trophy.club-host", why: { of: "newThing" } };
+
+function mount({ link = CODE as string | Table | null, locale = "en" as Locale, hasPlayed = false, friendLink = NO_LINK, token = null as string | null } = {}) {
   const world = fakeConnection();
   const labels = getAppStrings(locale);
-  const onPlayBots = vi.fn();
+  const [onPlayBots, onExit] = [vi.fn(), vi.fn()];
+  const shell: { heard: () => void } = { heard: () => undefined };
   const first: Table | null = typeof link === "string" ? { game: "poker", code: link } : link;
   const invited: { table: Table | null } = { table: first };
   function Shell() {
     const [table, setTable] = useState(first);
     invited.table = table;
+    const [come, setCome] = useState(friendLink);
+    shell.heard = () => setCome({ ...friendLink, isClaiming: false });
     const [invite] = useState({ ask: setTable as (next: Table) => void, end: () => setTable(null) });
     return (
       <UpdateContext.Provider value={{ stage: { kind: "none" }, startsHeld: false, checkNow: () => undefined, locale }}>
@@ -70,9 +80,11 @@ function mount({ link = CODE as string | Table | null, locale = "en" as Locale, 
             labels={labels}
             invite={{ table, ...invite }}
             hasPlayed={hasPlayed}
-            signIn={(onClose) => <button type="button" onClick={onClose}>the window to sign in</button>}
+            friendLink={come}
+            signIn={(onClose, tab) => <button type="button" onClick={onClose}>{`the window to ${tab === "register" ? "register" : "log in"}`}</button>}
             onPlayBots={onPlayBots}
-            onExit={() => undefined}
+            onExit={onExit}
+            authToken={token}
           />
         </LiveConnectionProvider>
       </UpdateContext.Provider>
@@ -86,6 +98,9 @@ function mount({ link = CODE as string | Table | null, locale = "en" as Locale, 
     });
   return {
     onPlayBots,
+    onExit,
+    /** The server has heard by whose link the account came. */
+    claimIsHeard: () => act(() => shell.heard()),
     invited,
     welcome,
     words: friendTexts(locale),
@@ -103,11 +118,18 @@ const COME = { type: "JOIN_ROOM", code: CODE };
 const button = (name: string) => screen.getByRole("button", { name });
 const press = (name: string) => fireEvent.click(button(name));
 const windowText = async () => (await screen.findByRole("dialog")).textContent;
+/** The buttons of the window; "!" is the main one. */
+const ways = () => [...document.querySelectorAll('[role="dialog"] .dialogActions button')].map((way) => `${way.textContent}${way.getAttribute("data-variant") === "primary" ? "!" : ""}`);
 /** The rules' window, by its title. */
 const rules = () => screen.queryByRole("dialog", { name: "Game rules" });
 
 beforeEach(() => {
   window.localStorage.clear();
+  gifts = [];
+  vi.stubGlobal("fetch", async (address: string) => {
+    if (new URL(address).pathname !== "/parcels" || gifts === null) return Response.json({ error: "unavailable" }, { status: 503 });
+    return Response.json({ parcels: [EGG, ...gifts.map(parcel)] });
+  });
   // A window goes at once, without its way out.
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
 });
@@ -214,14 +236,19 @@ describe("a table nobody can sit at", () => {
 });
 
 describe("a table with an entry fee", () => {
-  it("tells a guest what it costs, and lets them sign in and come again", async () => {
+  const came: FriendLink = { ...NO_LINK, guestOf: { person: { u: keyOf("Hugo"), name: "Hugo", avatar: "avatar-03" }, coins: 5_000 } };
+  /** Somebody has had an account in this browser, and has logged out. */
+  const hadAccount = () => window.localStorage.setItem("domino-poker-auth-token", "");
+
+  it("tells a guest what it costs, and lets them create an account and come again", async () => {
     const game = mount();
     game.welcome();
     game.emit(looked(["Host", "", "", ""]));
-    expect(await windowText()).toContain("This table costs 200 coins. Log in to play.");
-    press("Log in");
+    expect(await windowText()).toContain("This table costs 200 coins. Create an account or log in to play.");
+    expect(ways()).toEqual(["Open rooms", "Play against bots", "Register!"]);
+    press("Register");
     expect(screen.queryByRole("dialog")).toBeNull();
-    press("the window to sign in");
+    press("the window to register");
     expect(await windowText()).toContain("200 coins");
     expect(game.asked()).toEqual([COME]);
     // Signed in: the connection starts anew for the account.
@@ -231,6 +258,23 @@ describe("a table with an entry fee", () => {
     game.emit(looked(["Host", "", "", ""]));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText("Entry fee (gold): 200")).toBeTruthy();
+  });
+
+  it("leads a guest who has had an account here to log in, but not one who came by a friend's link", async () => {
+    hadAccount();
+    const game = mount();
+    game.welcome();
+    game.emit(looked(["Host", "", "", ""]));
+    await windowText();
+    press("Log in");
+    expect(button("the window to log in")).toBeTruthy();
+    cleanup();
+    const invited = mount({ friendLink: came });
+    invited.welcome();
+    invited.emit(looked(["Host", "", "", ""]));
+    await windowText();
+    press("Register");
+    expect(button("the window to register")).toBeTruthy();
   });
 
   it("is paid only by the press on a seat, a bot's too when no other is left", () => {
@@ -255,13 +299,47 @@ describe("a table with an entry fee", () => {
     expect(await windowText()).toContain("This table is full.");
   });
 
-  it("is too dear for who has fewer coins", async () => {
-    const game = mount();
+  it("is too dear for who has fewer coins: they read both numbers, and there are free tables among the open rooms", async () => {
+    const game = mount({ token: "token of Rita" });
     game.welcome(FEE - 1);
     game.emit(looked(["Host", "", "", ""]));
-    expect(await windowText()).toContain("Entry fee exceeds your gold balance.");
+    expect(await windowText()).toContain("This table costs 200 coins, and you have 199.");
+    expect(await windowText()).not.toContain("gift");
+    expect(ways()).toEqual(["Play against bots", "Open rooms!"]);
     press("Open rooms");
     expect(screen.queryByText(CODE)).toBeNull();
+  });
+
+  it("says so as well when nobody knows whether a gift waits", async () => {
+    gifts = null;
+    const game = mount({ token: "token of Rita" });
+    game.welcome(FEE - 1);
+    game.emit(looked(["Host", "", "", ""]));
+    expect(await windowText()).toContain("This table costs 200 coins, and you have 199.");
+    expect(ways()).toEqual(["Play against bots", "Open rooms!"]);
+  });
+
+  it("tells who has too few coins of the largest gift that waits, and leads to it", async () => {
+    gifts = [5_000, 10_000];
+    const game = mount({ token: "token of Rita" });
+    game.welcome(FEE - 1);
+    game.emit(looked(["Host", "", "", ""]));
+    expect(await windowText()).toContain("This table costs 200 coins, and you have 199.");
+    expect(await windowText()).toContain("A gift of 10,000 coins waits for you in the lobby");
+    expect(ways()).toEqual(["Open rooms", "Play against bots", "To the lobby!"]);
+    press("To the lobby");
+    expect(game.onExit).toHaveBeenCalledOnce();
+  });
+
+  it("waits with the window until the server has laid the gift of a new account", async () => {
+    const game = mount({ token: "token of Rita", friendLink: { ...NO_LINK, isClaiming: true } });
+    game.welcome(FEE - 1);
+    game.emit(looked(["Host", "", "", ""]));
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    gifts = [5_000];
+    game.claimIsHeard();
+    expect(await windowText()).toContain("A gift of 5,000 coins waits for you in the lobby");
   });
 
   it("is left for the open rooms, and another room of the list opens after it", () => {
@@ -287,10 +365,10 @@ describe("a table with an entry fee", () => {
       game.emit(looked(["Host", "", "", ""], listed));
       expect(screen.queryByRole("dialog")).toBeNull();
       pressSeat();
-      expect(await windowText()).toContain("This table costs 200 coins. Log in to play.");
+      expect(await windowText()).toContain("This table costs 200 coins. Create an account or log in to play.");
       expect(game.asked()).toEqual([TABLE]);
-      press("Log in");
-      press("the window to sign in");
+      press("Register");
+      press("the window to register");
       game.drop();
       game.welcome(5_000);
       expect(game.asked()).toEqual([TABLE]);
@@ -301,11 +379,11 @@ describe("a table with an entry fee", () => {
     });
 
     it("says so to who has fewer coins, and leads back to the list", async () => {
-      const game = mount({ link: null });
+      const game = mount({ link: null, token: "token of Rita" });
       game.welcome(FEE - 1);
       game.emit(looked(["Host", "", "", ""], listed));
       pressSeat();
-      expect(await windowText()).toContain("Entry fee exceeds your gold balance.");
+      expect(await windowText()).toContain("This table costs 200 coins, and you have 199.");
       press("Open rooms");
       expect(screen.queryByText(CODE)).toBeNull();
       expect(game.invited.table).toBeNull();

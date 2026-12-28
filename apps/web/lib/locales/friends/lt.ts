@@ -16,9 +16,14 @@ export const lt = {
   previewAbout: "{game}: nemokamai, naršyklėje, be paskyros",
   onTheWay: "Pereinama prie draugo stalo",
   tableFee: {
-    one: "Žaidimas prie šio stalo kainuoja {count} monetą. Prisijunkite, kad galėtumėte žaisti.",
-    few: "Žaidimas prie šio stalo kainuoja {count} monetas. Prisijunkite, kad galėtumėte žaisti.",
-    other: "Žaidimas prie šio stalo kainuoja {count} monetų. Prisijunkite, kad galėtumėte žaisti."
+    one: "Žaidimas prie šio stalo kainuoja {count} monetą. Norėdami žaisti, susikurkite paskyrą arba prisijunkite.",
+    few: "Žaidimas prie šio stalo kainuoja {count} monetas. Norėdami žaisti, susikurkite paskyrą arba prisijunkite.",
+    other: "Žaidimas prie šio stalo kainuoja {count} monetų. Norėdami žaisti, susikurkite paskyrą arba prisijunkite."
+  },
+  tableTooDear: {
+    one: "Žaidimas prie šio stalo kainuoja {count} monetą, o jūs turite {purse}.",
+    few: "Žaidimas prie šio stalo kainuoja {count} monetas, o jūs turite {purse}.",
+    other: "Žaidimas prie šio stalo kainuoja {count} monetų, o jūs turite {purse}."
   },
   tableFull: "Prie šio stalo nebėra vietų.",
   tableBegun: "Žaidimas prie šio stalo jau prasidėjo.",
@@ -26,6 +31,7 @@ export const lt = {
   tableOther: "Jūs jau sėdite prie kito stalo.",
   openRooms: "Atviri kambariai",
   playBots: "Žaisti prieš botus",
+  toLobby: "Į vestibiulį",
   title: "Draugai ir žinutės",
   titleFirst: "Draugai",
   tabFriends: "Draugai",
@@ -81,7 +87,7 @@ export const lt = {
   yourBonus: "Žaiskite, ir {coins} monetų bus jūsų",
   bonusCame: "{name} žaidžia jūsų dėka",
   nowFriends: "Dabar jūs ir {name} esate draugai",
-  welcomeCoins: "Jūsų laukia {coins} monetų dovana",
+  welcomeCoins: "Vestibiulyje jūsų laukia {coins} monetų dovana",
   addAsk: "Pridėti žaidėją {name} prie draugų?",
   linkGone: "Ši nuoroda nebeveikia.",
   linkOwn: "Tai jūsų nuoroda",

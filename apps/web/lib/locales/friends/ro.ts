@@ -16,9 +16,14 @@ export const ro = {
   previewAbout: "{game}: gratis, în browser, fără cont",
   onTheWay: "În drum spre masa prietenului tău",
   tableFee: {
-    one: "Această masă costă {count} monedă. Autentifică-te pentru a juca.",
-    few: "Această masă costă {count} monede. Autentifică-te pentru a juca.",
-    other: "Această masă costă {count} de monede. Autentifică-te pentru a juca."
+    one: "Această masă costă {count} monedă. Creează un cont sau conectează-te pentru a juca.",
+    few: "Această masă costă {count} monede. Creează un cont sau conectează-te pentru a juca.",
+    other: "Această masă costă {count} de monede. Creează un cont sau conectează-te pentru a juca."
+  },
+  tableTooDear: {
+    one: "Această masă costă {count} monedă, iar tu ai {purse}.",
+    few: "Această masă costă {count} monede, iar tu ai {purse}.",
+    other: "Această masă costă {count} de monede, iar tu ai {purse}."
   },
   tableFull: "Această masă este plină.",
   tableBegun: "Jocul de la această masă a început deja.",
@@ -26,6 +31,7 @@ export const ro = {
   tableOther: "Ești deja la altă masă.",
   openRooms: "Camere deschise",
   playBots: "Joacă împotriva boților",
+  toLobby: "La lobby",
   title: "Prieteni și mesaje",
   titleFirst: "Prieteni",
   tabFriends: "Prieteni",
@@ -81,7 +87,7 @@ export const ro = {
   yourBonus: "Joacă și {coins} de monede sunt ale tale",
   bonusCame: "{name} joacă datorită ție",
   nowFriends: "Tu și {name} sunteți acum prieteni",
-  welcomeCoins: "Te așteaptă un cadou cu {coins} de monede",
+  welcomeCoins: "Un cadou cu {coins} de monede te așteaptă în lobby",
   addAsk: "Adaugi jucătorul {name} la prieteni?",
   linkGone: "Acest link nu mai funcționează.",
   linkOwn: "Acesta este propriul tău link",

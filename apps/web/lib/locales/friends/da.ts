@@ -16,8 +16,12 @@ export const da = {
   previewAbout: "{game}: gratis, i browseren, ingen konto nødvendig",
   onTheWay: "På vej til din vens bord",
   tableFee: {
-    one: "Dette bord koster {count} mønt. Log ind for at spille.",
-    other: "Dette bord koster {count} mønter. Log ind for at spille."
+    one: "Dette bord koster {count} mønt. Opret en konto eller log ind for at spille.",
+    other: "Dette bord koster {count} mønter. Opret en konto eller log ind for at spille."
+  },
+  tableTooDear: {
+    one: "Dette bord koster {count} mønt, og du har {purse}.",
+    other: "Dette bord koster {count} mønter, og du har {purse}."
   },
   tableFull: "Dette bord er fuldt.",
   tableBegun: "Spillet ved dette bord er allerede begyndt.",
@@ -25,6 +29,7 @@ export const da = {
   tableOther: "Du sidder allerede ved et andet bord.",
   openRooms: "Åbne rum",
   playBots: "Spil mod bots",
+  toLobby: "Til lobbyen",
   title: "Venner og beskeder",
   titleFirst: "Venner",
   tabFriends: "Venner",
@@ -79,7 +84,7 @@ export const da = {
   yourBonus: "Spil, og {coins} mønter er dine",
   bonusCame: "{name} spiller takket være dig",
   nowFriends: "Du og {name} er nu venner",
-  welcomeCoins: "En gave på {coins} mønter venter på dig",
+  welcomeCoins: "En gave på {coins} mønter venter på dig i lobbyen",
   addAsk: "Tilføj {name} som ven?",
   linkGone: "Dette link virker ikke længere.",
   linkOwn: "Det er dit eget link",

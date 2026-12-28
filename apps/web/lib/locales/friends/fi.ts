@@ -16,8 +16,12 @@ export const fi = {
   previewAbout: "{game}: ilmainen, selaimessa, ei vaadi tiliä",
   onTheWay: "Siirrytään kaverisi pöytään",
   tableFee: {
-    one: "Tämä pöytä maksaa {count} kolikon. Kirjaudu sisään pelataksesi.",
-    other: "Tämä pöytä maksaa {count} kolikkoa. Kirjaudu sisään pelataksesi."
+    one: "Tämä pöytä maksaa {count} kolikon. Luo tili tai kirjaudu sisään pelataksesi.",
+    other: "Tämä pöytä maksaa {count} kolikkoa. Luo tili tai kirjaudu sisään pelataksesi."
+  },
+  tableTooDear: {
+    one: "Tämä pöytä maksaa {count} kolikon, ja sinulla on {purse}.",
+    other: "Tämä pöytä maksaa {count} kolikkoa, ja sinulla on {purse}."
   },
   tableFull: "Tämä pöytä on täynnä.",
   tableBegun: "Tämän pöydän peli on jo alkanut.",
@@ -25,6 +29,7 @@ export const fi = {
   tableOther: "Olet jo toisessa pöydässä.",
   openRooms: "Avoimet huoneet",
   playBots: "Pelaa botteja vastaan",
+  toLobby: "Aulaan",
   title: "Kaverit ja viestit",
   titleFirst: "Kaverit",
   tabFriends: "Kaverit",
@@ -79,7 +84,7 @@ export const fi = {
   yourBonus: "Pelaa, niin {coins} kolikkoa on sinun",
   bonusCame: "{name} pelaa ansiostasi",
   nowFriends: "Sinä ja {name} olette nyt kavereita",
-  welcomeCoins: "Sinua odottaa {coins} kolikon lahja",
+  welcomeCoins: "Aulassa sinua odottaa {coins} kolikon lahja",
   addAsk: "Lisätäänkö {name} kaveriksi?",
   linkGone: "Tämä linkki ei enää toimi.",
   linkOwn: "Tämä on oma linkkisi",

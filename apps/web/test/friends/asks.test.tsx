@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { FRIENDS_CONFIG } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -262,7 +263,13 @@ describe("the rows over the friends while the hand is among them", () => {
 });
 
 describe("asking by name", () => {
-  const FULL = Array.from({ length: 3 }, (_, nth) => `Friend_${nth}`);
+  const FULL = Array.from({ length: FRIENDS_CONFIG.maxFriends }, (_, nth) => `Friend_${nth}`);
+  /** How the server has it after such an answer. */
+  const AFTER: Partial<Readonly<Record<string, ReturnType<typeof listsOf>>>> = {
+    asked: listsOf(FULL, { asked: ["Anna_K"] }),
+    already_friends: listsOf([...FULL.slice(1), "Anna_K"]),
+    you_blocked: listsOf(FULL, { blocked: ["Anna_K"] })
+  };
 
   it.each<readonly [string, Readonly<Record<string, Reply>>, string]>([
     ["is asked", { ask: "asked" }, "Anna_K has been asked"],
@@ -282,6 +289,7 @@ describe("asking by name", () => {
     server.players = ["Anna_K"];
     server.replies = replies;
     await open();
+    server.lists = AFTER[String(replies.ask)] ?? listsOf(FULL);
     await ask("  anna_k ");
     expect(said()).toBe(why);
     expect(server.sent[0]).toEqual({ path: "find", name: "anna_k" });
@@ -289,6 +297,27 @@ describe("asking by name", () => {
     // Only what was done leaves the field empty: a name that was not right can be mended.
     expect(field().value).toBe(replies.ask === "asked" ? "" : "  anna_k ");
     fireEvent.change(field(), { target: { value: "B" } });
+    expect(said()).toBe("");
+  });
+
+  const between = (list: "asked" | "asking" | "blocked"): ReturnType<typeof listsOf> => listsOf(["Ben"], { [list]: ["Anna_K"] });
+  it.each<readonly [string, Reply, string, ReturnType<typeof listsOf>, ReturnType<typeof listsOf>]>([
+    ["was asked and has refused, or was asked no longer", "asked", "Anna_K has been asked", between("asked"), listsOf(["Ben"])],
+    ["was asked and is a friend now", "asked", "Anna_K has been asked", between("asked"), listsOf(["Ben", "Anna_K"])],
+    ["was a friend and was removed", "already_friends", "You and Anna_K are already friends", listsOf(["Ben", "Anna_K"]), listsOf(["Ben"])],
+    ["was a friend and is blocked", "already_friends", "You and Anna_K are already friends", listsOf(["Ben", "Anna_K"]), between("blocked")],
+    ["was blocked and is not any more", "you_blocked", "You have blocked Anna_K", between("blocked"), listsOf(["Ben"])],
+    ["found the player's list full, which has room again", "own_full", "Your list of friends is full", listsOf(FULL), listsOf(FULL.slice(1))]
+  ])("who %s: what was read under the field goes as soon as it is not so", async (_who, reply, why, so, later) => {
+    server.lists = listsOf(["Ben"]);
+    server.players = ["Anna_K"];
+    server.replies = { ask: reply };
+    await open();
+    // The page has not heard of it from anywhere else: the answer alone has to do.
+    server.lists = so;
+    await ask("Anna_K");
+    expect(said()).toBe(why);
+    await hears("gone", "Anna_K", later);
     expect(said()).toBe("");
   });
 

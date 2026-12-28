@@ -34,12 +34,14 @@ export async function doDeed(token: string | null, deed: Deed, person: social.Pe
   const path = deed === "accept" || deed === "decline" ? "answer" : deed;
   const answer = await requestJson<unknown>(`/friends/${path}`, inTime(jsonInit("POST", bodyOf(deed, person), token ?? undefined)));
   const outcome = answer.ok ? (friendDeedSchema.safeParse(answer.data).data?.answer ?? "failed") : refusalIn(answer, FRIEND_REFUSALS);
-  if (token !== null && isTold(outcome)) {
-    noteDeed(token, person, outcome);
-    // Without the social line nobody else would say what is so now.
-    void fetchLists(token);
-  }
+  if (token !== null) noteOutcome(token, person, outcome);
   return outcome;
+}
+
+/** Without the social line nobody else would say what is so now. */
+function noteOutcome(token: string, person: social.Person, outcome: Outcome): void {
+  if (isTold(outcome)) noteDeed(token, person, outcome);
+  if (isTold(outcome) || outcome === "own_full") void fetchLists(token);
 }
 
 /** Asks whoever has this name, in whatever case it is written, to be friends. `name`: as they write it themselves. */
@@ -76,8 +78,8 @@ export function refusalIn<R extends string>({ status, error }: Extract<AuthResul
 
 const DONE: ReadonlySet<Outcome> = new Set<Outcome>(FRIEND_DEEDS);
 /** What the outcome tells of the two: what is between them now. */
-export type Told = FriendDeedDone | "already_friends" | "gone";
-const isTold = (outcome: Outcome): outcome is Told => DONE.has(outcome) || outcome === "already_friends" || outcome === "gone";
+export type Told = FriendDeedDone | "already_friends" | "you_blocked" | "gone";
+const isTold = (outcome: Outcome): outcome is Told => DONE.has(outcome) || outcome === "already_friends" || outcome === "you_blocked" || outcome === "gone";
 
 const WORDS = {
   asked: "wasAsked",

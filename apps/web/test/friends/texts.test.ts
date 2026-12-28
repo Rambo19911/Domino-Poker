@@ -16,7 +16,7 @@ const wordsOf = (message: Message): string => formsOf(message).join(" ").replace
 
 /** What stands on a button, a tab or an item of a menu. */
 const BUTTONS = [
-  "invite", "share", "openRooms", "playBots", "titleFirst", "tabFriends", "ask", "accept", "decline",
+  "invite", "share", "openRooms", "playBots", "toLobby", "titleFirst", "tabFriends", "ask", "accept", "decline",
   "callFriend", "called", "remove", "block", "unblock", "add", "asked", "areFriends", "shareOwn"
 ] as const satisfies readonly Key[];
 /** So many signs still stand in one row of a window 360 pixels wide. */
@@ -32,7 +32,7 @@ const NAME = "W".repeat(24);
 const LARGEST: TextParams = {
   name: NAME, team: NAME, game: "Domino Poker", have: FRIENDS_CONFIG.maxFriends, max: FRIENDS_CONFIG.maxFriends, need: FRIENDS_CONFIG.hostSteps.trophy,
   taken: 3, seats: 4, done: FRIENDS_CONFIG.inviteGames, games: FRIENDS_CONFIG.inviteGames, played: FRIENDS_CONFIG.inviteDaysPlayed, days: FRIENDS_CONFIG.inviteDays,
-  paid: FRIENDS_CONFIG.paidFriends, coins: INVITE_COINS.inviter, welcome: INVITE_COINS.joined, friend: INVITE_COINS.played, you: INVITE_COINS.inviter,
+  purse: MAX_ENTRY_FEE - 1, paid: FRIENDS_CONFIG.paidFriends, coins: INVITE_COINS.inviter, welcome: INVITE_COINS.joined, friend: INVITE_COINS.played, you: INVITE_COINS.inviter,
   ...FRIENDS_CONFIG.hostSteps
 };
 
@@ -59,7 +59,7 @@ describe.each(CODES)("the words of friends and links: %s", (code) => {
   it("has a form for every fee, and for every number of friends that brings a reward", () => {
     const rules = new Intl.PluralRules(intlTags(code));
     const fees = [...Array.from({ length: 200 }, (_, nth) => nth + 1), 5_000];
-    for (const [key, counts] of [["tableFee", fees], ["rewardCame", Object.values(FRIENDS_CONFIG.hostSteps)]] as const) {
+    for (const [key, counts] of [["tableFee", fees], ["tableTooDear", fees], ["rewardCame", Object.values(FRIENDS_CONFIG.hostSteps)]] as const) {
       for (const count of counts) expect(messages[key], `${key}, ${count}`).toHaveProperty(rules.select(count));
     }
   });

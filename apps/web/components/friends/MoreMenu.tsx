@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { useMenuInList } from "../../lib/friends/useSteadyOrder";
 import { IconButton } from "../ui/IconButton";
 
 export interface MenuItem {
@@ -60,6 +61,7 @@ function Menu({ label, items, dialog, place, playClick, onClose, onLeave }: Menu
     standBy(menu.current!, place.current!.getBoundingClientRect(), dialog.getBoundingClientRect());
     menu.current!.querySelector("button")?.focus({ preventScroll: true });
   }, [dialog, place]);
+  useMenuInList();
   useKeys(menu, onClose);
   useLeaving(menu, { dialog, place, onClose, onLeave });
 

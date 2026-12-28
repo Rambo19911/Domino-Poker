@@ -199,6 +199,8 @@ function useStanding(link: KeptLink | null, status: Auth["status"], account: Acc
 }
 
 function standingOf(link: KeptLink, owner: social.Person | null, status: Auth["status"], account: Account | null, areFriends: boolean | undefined): Standing | null {
+  // What is told before it is known who plays is told to nobody.
+  if (status === "loading") return null;
   if (owner === null) return { is: "gone" };
   if (account === null) return status === "anonymous" ? { is: "guest", person: owner, hasAsked: link.hasAsked } : null;
   if (owner.u === account.key) return { is: "own" };

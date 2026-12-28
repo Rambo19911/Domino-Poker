@@ -73,7 +73,7 @@ function goTo<P extends Place>(ways: Ways, place: AfterAuth<P>): void {
 
 /** Signing in on the way to somewhere, as the lobby needs it. */
 export interface SignInFirst {
-  /** Opens the window to sign in on the way to a place; null: to none. A `reason` says why there has to be an account: it opens on Register then. */
+  /** Opens the window to sign in on the way to a place; null: to none. A `reason` says why there has to be an account: it opens on Register then; null: the button has said it. */
   readonly ask: (place: AfterAuth | null, reason?: ReactNode) => void;
   /** What the window is given, on the way to somewhere or not. */
   readonly forWindow: { readonly initialTab: "login" | "register"; readonly reason: ReactNode; readonly onSignedIn: () => void };

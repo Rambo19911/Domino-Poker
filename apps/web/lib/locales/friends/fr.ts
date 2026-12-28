@@ -16,8 +16,12 @@ export const fr = {
   previewAbout: "{game} : gratuit, dans le navigateur, sans compte",
   onTheWay: "En route vers la table de votre ami",
   tableFee: {
-    one: "Cette table coûte {count} pièce. Connectez-vous pour jouer.",
-    other: "Cette table coûte {count} pièces. Connectez-vous pour jouer."
+    one: "Cette table coûte {count} pièce. Créez un compte ou connectez-vous pour jouer.",
+    other: "Cette table coûte {count} pièces. Créez un compte ou connectez-vous pour jouer."
+  },
+  tableTooDear: {
+    one: "Cette table coûte {count} pièce, et vous en avez {purse}.",
+    other: "Cette table coûte {count} pièces, et vous en avez {purse}."
   },
   tableFull: "Cette table est complète.",
   tableBegun: "La partie à cette table a déjà commencé.",
@@ -25,6 +29,7 @@ export const fr = {
   tableOther: "Vous êtes déjà à une autre table.",
   openRooms: "Salles ouvertes",
   playBots: "Jouer contre des bots",
+  toLobby: "Aller au salon",
   title: "Amis et messages",
   titleFirst: "Amis",
   tabFriends: "Amis",
@@ -79,7 +84,7 @@ export const fr = {
   yourBonus: "Jouez et recevez {coins} pièces",
   bonusCame: "{name} joue grâce à vous",
   nowFriends: "Vous et {name} êtes maintenant amis",
-  welcomeCoins: "Un cadeau de {coins} pièces vous attend",
+  welcomeCoins: "Un cadeau de {coins} pièces vous attend dans le salon",
   addAsk: "Ajouter {name} à vos amis ?",
   linkGone: "Ce lien ne fonctionne plus.",
   linkOwn: "C'est votre propre lien",

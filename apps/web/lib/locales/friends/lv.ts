@@ -16,9 +16,14 @@ export const lv = {
   previewAbout: "{game}: bez maksas, pārlūkā, bez reģistrācijas",
   onTheWay: "Dodamies pie drauga galda",
   tableFee: {
-    zero: "Dalības maksa pie šī galda ir {count} monētu. Ielogojies, lai spēlētu.",
-    one: "Dalības maksa pie šī galda ir {count} monēta. Ielogojies, lai spēlētu.",
-    other: "Dalības maksa pie šī galda ir {count} monētas. Ielogojies, lai spēlētu."
+    zero: "Dalības maksa pie šī galda ir {count} monētu. Izveido kontu vai ielogojies, lai spēlētu.",
+    one: "Dalības maksa pie šī galda ir {count} monēta. Izveido kontu vai ielogojies, lai spēlētu.",
+    other: "Dalības maksa pie šī galda ir {count} monētas. Izveido kontu vai ielogojies, lai spēlētu."
+  },
+  tableTooDear: {
+    zero: "Dalības maksa pie šī galda ir {count} monētu, bet tev ir {purse}.",
+    one: "Dalības maksa pie šī galda ir {count} monēta, bet tev ir {purse}.",
+    other: "Dalības maksa pie šī galda ir {count} monētas, bet tev ir {purse}."
   },
   tableFull: "Šis galds ir pilns.",
   tableBegun: "Spēle pie šī galda jau ir sākusies.",
@@ -26,6 +31,7 @@ export const lv = {
   tableOther: "Tu jau sēdi pie cita galda.",
   openRooms: "Atvērtās istabas",
   playBots: "Spēlēt pret botiem",
+  toLobby: "Uz lobiju",
   title: "Draugi un vēstules",
   titleFirst: "Draugi",
   tabFriends: "Draugi",
@@ -81,7 +87,7 @@ export const lv = {
   yourBonus: "Spēlē un tiec pie {coins} monētām",
   bonusCame: "{name} spēlē pateicoties tev",
   nowFriends: "Tu un {name} tagad esat draugi",
-  welcomeCoins: "Tevi gaida {coins} monētu dāvana",
+  welcomeCoins: "{coins} monētu dāvana tevi gaida lobijā",
   addAsk: "Pievienot spēlētāju {name} draugiem?",
   linkGone: "Šī saite vairs nedarbojas.",
   linkOwn: "Šī ir tava saite",

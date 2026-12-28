@@ -124,12 +124,16 @@ export function MultiplayerLobby({
       what={what}
       title={t.mpLobbyTitle}
       fee={activeRoom?.entryFee ?? 0}
+      purse={view.wallet?.balance ?? 0}
+      token={authToken ?? null}
+      friendLink={friendLink}
       isOnTheWay={invite.table !== null}
       labels={t}
       playClick={() => audio.play("uiClick")}
       signIn={signIn}
       onStay={invite.end}
       onRooms={leaveSight}
+      onLobby={onExit}
       onPlayBots={onPlayBots}
     />
   );

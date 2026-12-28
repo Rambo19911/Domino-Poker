@@ -177,6 +177,24 @@ describe("a list that changes while it is looked at", () => {
     expect(names()).toEqual(["Carl", "Anna", "Ben"]);
   });
 
+  it("does not move under an open menu, however long it is open", async () => {
+    server.lists = listsOf(["Ben", "Anna", "Carl"], { asked: ["Dora"] });
+    await open();
+    server.lists = listsOf(["Ben", "Anna", "Carl", "Dora"]);
+    tell(news("accepted", "Dora"));
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Anna: more" }));
+    pass(5_000);
+    tell(presence(here("Carl")));
+    expect(names()).toEqual(["Anna", "Ben", "Carl", "Dora"]);
+    // The rows over the friends would pull them all up.
+    expect(screen.queryAllByText("You and Dora are friends now", { selector: "b" })).toHaveLength(1);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    pass(1_100);
+    expect(names()).toEqual(["Carl", "Anna", "Ben", "Dora"]);
+    expect(screen.queryAllByText("You and Dora are friends now", { selector: "b" })).toHaveLength(0);
+  });
+
   it("shows whoever comes and goes meanwhile, at the end and without a gap", async () => {
     await open();
     fireEvent.pointerDown(list());

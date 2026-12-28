@@ -16,8 +16,12 @@ export const pt = {
   previewAbout: "{game}: grátis, no navegador, sem precisar de conta",
   onTheWay: "A caminho da mesa do teu amigo",
   tableFee: {
-    one: "Esta mesa custa {count} moeda. Inicia sessão para jogar.",
-    other: "Esta mesa custa {count} moedas. Inicia sessão para jogar."
+    one: "Esta mesa custa {count} moeda. Cria uma conta ou inicia sessão para jogar.",
+    other: "Esta mesa custa {count} moedas. Cria uma conta ou inicia sessão para jogar."
+  },
+  tableTooDear: {
+    one: "Esta mesa custa {count} moeda e tens {purse}.",
+    other: "Esta mesa custa {count} moedas e tens {purse}."
   },
   tableFull: "Esta mesa está cheia.",
   tableBegun: "A partida nesta mesa já começou.",
@@ -25,6 +29,7 @@ export const pt = {
   tableOther: "Já estás noutra mesa.",
   openRooms: "Salas abertas",
   playBots: "Jogar contra bots",
+  toLobby: "Ir ao saguão",
   title: "Amigos e mensagens",
   titleFirst: "Amigos",
   tabFriends: "Amigos",
@@ -79,7 +84,7 @@ export const pt = {
   yourBonus: "Joga e {coins} moedas são tuas",
   bonusCame: "{name} joga graças a ti",
   nowFriends: "Tu e {name} agora são amigos",
-  welcomeCoins: "Um presente de {coins} moedas espera por ti",
+  welcomeCoins: "Um presente de {coins} moedas espera por ti no saguão",
   addAsk: "Adicionar {name} aos teus amigos?",
   linkGone: "Este link já não funciona.",
   linkOwn: "Este é o teu próprio link",

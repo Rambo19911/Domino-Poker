@@ -16,9 +16,14 @@ export const cs = {
   previewAbout: "{game}: zdarma, v prohlížeči, bez účtu",
   onTheWay: "Přecházíte ke stolu přítele",
   tableFee: {
-    one: "Tento stůl stojí {count} minci. Pro hru se přihlaste.",
-    few: "Tento stůl stojí {count} mince. Pro hru se přihlaste.",
-    other: "Tento stůl stojí {count} mincí. Pro hru se přihlaste."
+    one: "Tento stůl stojí {count} minci. Chcete-li hrát, vytvořte si účet nebo se přihlaste.",
+    few: "Tento stůl stojí {count} mince. Chcete-li hrát, vytvořte si účet nebo se přihlaste.",
+    other: "Tento stůl stojí {count} mincí. Chcete-li hrát, vytvořte si účet nebo se přihlaste."
+  },
+  tableTooDear: {
+    one: "Tento stůl stojí {count} minci, ale vy máte {purse}.",
+    few: "Tento stůl stojí {count} mince, ale vy máte {purse}.",
+    other: "Tento stůl stojí {count} mincí, ale vy máte {purse}."
   },
   tableFull: "Tento stůl je plný.",
   tableBegun: "Hra u tohoto stolu už začala.",
@@ -26,6 +31,7 @@ export const cs = {
   tableOther: "Už sedíte u jiného stolu.",
   openRooms: "Otevřené místnosti",
   playBots: "Hrát proti botům",
+  toLobby: "Do předsíně",
   title: "Přátelé a zprávy",
   titleFirst: "Přátelé",
   tabFriends: "Přátelé",
@@ -81,7 +87,7 @@ export const cs = {
   yourBonus: "Hrajte a {coins} mincí je vašich",
   bonusCame: "{name} hraje díky vám",
   nowFriends: "S hráčem {name} jste teď přátelé",
-  welcomeCoins: "Čeká na vás dárek: {coins} mincí",
+  welcomeCoins: "V předsíni na vás čeká dárek: {coins} mincí",
   addAsk: "Přidat hráče {name} do přátel?",
   linkGone: "Tento odkaz už nefunguje.",
   linkOwn: "To je váš vlastní odkaz",

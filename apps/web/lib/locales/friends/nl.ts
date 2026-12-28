@@ -16,8 +16,12 @@ export const nl = {
   previewAbout: "{game}: gratis, in de browser, geen account nodig",
   onTheWay: "Op weg naar de tafel van je vriend",
   tableFee: {
-    one: "Deze tafel kost {count} munt. Log in om te spelen.",
-    other: "Deze tafel kost {count} munten. Log in om te spelen."
+    one: "Deze tafel kost {count} munt. Maak een account aan of log in om te spelen.",
+    other: "Deze tafel kost {count} munten. Maak een account aan of log in om te spelen."
+  },
+  tableTooDear: {
+    one: "Deze tafel kost {count} munt, en je hebt er {purse}.",
+    other: "Deze tafel kost {count} munten, en je hebt er {purse}."
   },
   tableFull: "Deze tafel is vol.",
   tableBegun: "Het spel aan deze tafel is al begonnen.",
@@ -25,6 +29,7 @@ export const nl = {
   tableOther: "Je zit al aan een andere tafel.",
   openRooms: "Open kamers",
   playBots: "Speel tegen bots",
+  toLobby: "Naar de lobby",
   title: "Vrienden en berichten",
   titleFirst: "Vrienden",
   tabFriends: "Vrienden",
@@ -79,7 +84,7 @@ export const nl = {
   yourBonus: "Speel, en {coins} munten zijn voor jou",
   bonusCame: "{name} speelt dankzij jou",
   nowFriends: "Jij en {name} zijn nu vrienden",
-  welcomeCoins: "Er wacht een cadeau van {coins} munten op je",
+  welcomeCoins: "Er wacht een cadeau van {coins} munten op je in de lobby",
   addAsk: "{name} als vriend toevoegen?",
   linkGone: "Deze link werkt niet meer.",
   linkOwn: "Dit is je eigen link",
