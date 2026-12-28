@@ -1,7 +1,6 @@
 import { THEME_SLUGS } from "@domino-poker/shared";
 import { expect, test } from "@playwright/test";
 
-import { MOVES_IN_ITS_FILE } from "../../apps/web/lib/theme";
 import { awayFromPlace, mixedLooks, watchLooks } from "./looks";
 import { SCREENS, type Screen } from "./screens";
 
@@ -23,7 +22,7 @@ for (const [name, screen] of Object.entries(SCREENS) as [string, Screen][])
     });
 
 /** The looks whose pictures stand still and have what moves on them in a layer. */
-const LAYERED: readonly string[] = ["default", ...THEME_SLUGS.filter((theme) => !MOVES_IN_ITS_FILE.includes(theme))];
+const LAYERED: readonly string[] = ["default", ...THEME_SLUGS];
 
 for (const [name, screen] of Object.entries(SCREENS) as [string, Screen][])
   test(`what moves on the background of ${name} goes with the look, from each to the next`, async ({ page }) => {

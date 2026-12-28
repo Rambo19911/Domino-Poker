@@ -16,8 +16,7 @@ import { THEME_STORAGE_KEY } from "../../apps/web/lib/theme";
  * Dizaina niansītes:
  *  - `playwright.config.ts` uzliek `reducedMotion: "reduce"` globāli → tas piespiestu
  *    motion uz `static`. Šeit pārrakstām uz `no-preference`, lai mērītu ANIMĒTO ceļu.
- *  - Tēmu uzliekam TIEŠI caur `data-theme` atribūtu (ne caur app `selectTheme`), tāpēc
- *    app `startMotionFpsProbe()` atkārtoti nepalaižas un nepārslēdz mūs uz `static`.
+ *  - Tēmu uzliekam TIEŠI caur `data-theme` atribūtu (ne caur app `selectTheme`).
  *
  * Palaišana (opt-in, dedikēts CI darbs — nepiesārņo galveno e2e komplektu):
  *   THEME_PERF=1 npx playwright test theme-performance

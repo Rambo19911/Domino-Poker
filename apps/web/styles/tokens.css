@@ -605,11 +605,6 @@
 [data-theme="luminous"] .gameShell.spRoomBg { --tile-back: #6b5a1e; --tile-back-rgb: 107 90 30; }
 [data-theme="luminous"] .gameShell.mpRoomBg { --tile-back: #1f4a8f; --tile-back-rgb: 31 74 143; }
 
-/* ── STATISKS FALLBACK (Fāze 5.5) — vājām/reduced-motion ierīcēm (`data-theme-motion="static"`,
-   uzliek bootstrap heiristika vai FPS zonde). Animētais SVG fons → statisks poster-kadrs (JPEG);
-   palete + scrim paliek (šie bloki pārraksta TIKAI `--bg-*`). Specifiskums (0,3,0) > animētie
-   `[data-theme] .ekrāns` (0,2,0) un novietoti PĒC tiem → uzvar. ──────────────────────────────── */
-
 /* ── What tiles are made of ───────────────────────────────────────────────────
    The store's materials (`mat.*`), the same in every theme. The picture is 190 px wide and
    high; `--m-x` and `--m-y` choose the part of it a tile shows (`lib/tileLook.ts`). Light

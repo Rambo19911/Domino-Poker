@@ -3,8 +3,6 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { MOVES_IN_ITS_FILE } from "../../lib/theme";
-
 // A background with motion inside its file is drawn again whole, filters and all, in every frame: at 3840x2160 the
 // lobby had 23 frames a second on a computer twice as strong as many players have. So the picture stands still, and
 // what moves on it is moved by the graphics card (components/background/BackgroundMotion.tsx).
@@ -19,14 +17,12 @@ const styles = (folder: string): string =>
 const pictures = [...new Set([...styles("styles").matchAll(/--bg-[\w-]+:\s*url\("([^"?]+)/gu)].map(([, path]) => path!))];
 const moves = (path: string): boolean => path.endsWith(".svg") && /@keyframes|<animate|<set[\s>]/u.test(readFileSync(join(web, "public", path), "utf8"));
 
-const leftAsTheyWere = MOVES_IN_ITS_FILE.flatMap((theme) => ["lobby", "mp-lobby", "sp-room", "mp-room"].map((screen) => `/assets/backgrounds/themes/${theme}/${screen}.svg`));
-
 describe("the background of a screen", () => {
   it("is read from the stylesheets", () => {
-    expect(pictures).toEqual(expect.arrayContaining(["/assets/backgrounds/lobby.svg", "/assets/seasons/winter/lobby.avif", ...leftAsTheyWere]));
+    expect(pictures).toEqual(expect.arrayContaining(["/assets/backgrounds/lobby.svg", "/assets/seasons/winter/lobby.avif", "/assets/backgrounds/themes/rain/lobby.svg"]));
   });
 
-  it("has no motion inside its file, but for the themes named for it", () => {
-    expect(pictures.filter(moves).sort()).toEqual(leftAsTheyWere.sort());
+  it("has no motion inside its file", () => {
+    expect(pictures.filter(moves)).toEqual([]);
   });
 });

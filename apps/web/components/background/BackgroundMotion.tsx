@@ -13,7 +13,7 @@ import { Rain } from "./Rain";
 import { StandardMotion } from "./StandardMotion";
 import { Twilight } from "./Twilight";
 
-/** What moves on the still pictures of each look. A look that is not here has nothing that moves, or has it in the file of its picture (`MOVES_IN_ITS_FILE`). */
+/** What moves on the still pictures of each look. A look that is not here has nothing that moves. */
 const LOOKS: Readonly<Partial<Record<ThemeId, ComponentType<OnScreen>>>> = {
   default: StandardMotion,
   bubbles: Bubbles,

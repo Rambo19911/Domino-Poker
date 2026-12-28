@@ -15,7 +15,6 @@ import {
   itemOfTheme,
   keptTheme,
   showTheme,
-  startMotionFpsProbe,
   THEME_IDS,
   THEME_STORAGE_KEY,
   themeOfItem,
@@ -26,17 +25,6 @@ import { useTheme } from "../lib/useTheme";
 const SEASONS: readonly SeasonId[] = ["winter", "spring", "summer", "autumn"];
 
 const drawn = (): string | undefined => document.documentElement.dataset.theme;
-
-/** Every picture comes two seconds after the one before: far too slow for a moving theme. Says how many were asked for. */
-function slowPictures(meanwhile = (): void => undefined): () => number {
-  let pictures = 0;
-  vi.stubGlobal("requestAnimationFrame", (draw: FrameRequestCallback): number => {
-    if (pictures === 1) meanwhile();
-    draw(2000 * pictures++);
-    return pictures;
-  });
-  return () => pictures;
-}
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -99,30 +87,6 @@ describe("theme module", () => {
     expect(script).toContain("themeMotion");
   });
 
-  it("startMotionFpsProbe is a no-op when no animated theme is active", () => {
-    delete document.documentElement.dataset.theme;
-    delete document.documentElement.dataset.themeMotion;
-    startMotionFpsProbe();
-    expect(document.documentElement.dataset.themeMotion).toBeUndefined();
-  });
-
-  it("startMotionFpsProbe is a no-op when motion is already static", () => {
-    document.documentElement.dataset.theme = "rain";
-    document.documentElement.dataset.themeMotion = "static";
-    startMotionFpsProbe();
-    expect(document.documentElement.dataset.themeMotion).toBe("static");
-  });
-
-  it("startMotionFpsProbe leaves every look alone whose pictures stand still: a season's, and those moved by the graphics card", () => {
-    const counted = slowPictures();
-    for (const theme of [...SEASONS, "bubbles", "confetti", "luminous", "pop-out", "rain", "twilight"] as const) {
-      applyTheme(theme);
-      startMotionFpsProbe();
-      expect(document.documentElement.dataset.themeMotion, theme).toBeUndefined();
-    }
-    expect(counted()).toBe(0);
-  });
-
   it("knows the standard look, what is sold and the four seasons", () => {
     expect(THEME_IDS).toEqual([DEFAULT_THEME, ...THEME_SLUGS, ...SEASONS]);
     expect(THEME_IDS.every(isThemeId)).toBe(true);
@@ -161,11 +125,6 @@ describe("theme module", () => {
       for (const screen of screens) {
         const svg = join(process.cwd(), `public/assets/backgrounds/themes/${slug}/${screen}.svg`);
         expect(existsSync(svg), `${slug}/${screen}.svg trūkst`).toBe(true);
-        // A picture with motion inside its file has a still one for a weak computer; the others are still themselves.
-        if (!/<animate|@keyframes/u.test(readFileSync(svg, "utf8"))) continue;
-        expect(tokensCss).toContain(`/themes/${slug}/poster/${screen}.jpg`);
-        const poster = join(process.cwd(), `public/assets/backgrounds/themes/${slug}/poster/${screen}.jpg`);
-        expect(existsSync(poster), `${slug}/poster/${screen}.jpg trūkst`).toBe(true);
       }
       for (const selector of selectors) {
         expect(
@@ -252,12 +211,6 @@ describe("trying a theme on", () => {
     page.tryTheme("winter");
     page.tryTheme(null);
     expect(drawn()).toBe("bubbles");
-  });
-
-  it("does not measure the computer", () => {
-    slowPictures();
-    tryTheme("rain");
-    expect(document.documentElement.dataset.themeMotion).toBeUndefined();
   });
 });
 

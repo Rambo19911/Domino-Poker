@@ -31,9 +31,6 @@ export function isSoldTheme(id: string | undefined): id is ThemeSlug {
   return THEME_SLUGS.some((slug) => slug === id);
 }
 
-/** The themes whose pictures have their motion inside their files, so the whole screen is drawn again in every frame: none any more. */
-export const MOVES_IN_ITS_FILE: readonly ThemeId[] = [];
-
 /** The theme an item is; the standard look without one, or for one this page does not know. */
 export function themeOfItem(itemId: string | undefined): ThemeId {
   return THEME_IDS.find((id) => itemOfTheme(id)?.id === itemId) ?? DEFAULT_THEME;
@@ -64,7 +61,6 @@ export function showTheme(id: ThemeId): void {
   else writeLocalStorage(THEME_STORAGE_KEY, id);
   if (tried !== null || drawnTheme() === id) return;
   applyTheme(id);
-  startMotionFpsProbe();
 }
 
 /**
@@ -111,8 +107,8 @@ export function getThemeBootstrapScript(): string {
   const validIds = JSON.stringify(THEME_IDS);
   const key = JSON.stringify(THEME_STORAGE_KEY);
   const fallback = JSON.stringify(DEFAULT_THEME);
-  // Otrā try: pre-paint veiktspējas heiristika (Fāze 5.5) — vājām/reduced-motion ierīcēm uzliek
-  // `data-theme-motion="static"`, lai animētais fons atkrīt uz statisku posteri (sk. tokens.css).
+  // The second try: a weak computer, and a system that asks for less motion, get `data-theme-motion="static"`.
+  // It stops slams, victories and the lens of the glass. The backgrounds need no such help and do not hear it.
   return (
     `(function(){var r=document.documentElement;` +
     `try{var t=localStorage.getItem(${key});if(t&&t!==${fallback}&&${validIds}.indexOf(t)!==-1){r.dataset.theme=t;}}catch(e){}` +
@@ -121,38 +117,4 @@ export function getThemeBootstrapScript(): string {
     `||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4);` +
     `if(w){r.dataset.themeMotion='static';}}catch(e){}})();`
   );
-}
-
-/**
- * Post-paint FPS zonde (Fāze 5.5): ja aktīva animēta tēma un kadru ātrums pirmajās ~1.5s
- * krīt zem sliekšņa, pārslēdz fonu uz statisku posteri (`data-theme-motion="static"`).
- * Papildina bootstrap pre-paint heiristikas (reduced-motion / deviceMemory / hardwareConcurrency).
- * No-op, ja statisks jau uzlikts vai animēta tēma nav aktīva. Drošs SSR (sargs pret nav-DOM).
- * For every other look it must say nothing: there is no poster to change to, and `static` would
- * also stop slams, victories and the lens of the glass.
- */
-export function startMotionFpsProbe(): void {
-  if (typeof document === "undefined" || typeof requestAnimationFrame === "undefined") return;
-  const root = document.documentElement;
-  if (root.dataset.themeMotion === "static") return; // jau statisks (heiristika)
-  const moves = (): boolean => MOVES_IN_ITS_FILE.includes(drawnTheme());
-  if (!moves()) return; // animēta tēma nav aktīva → nav ko sargāt
-
-  const DURATION_MS = 1500;
-  const MIN_FPS = 40;
-  let frames = 0;
-  let start = -1;
-  const tick = (now: number): void => {
-    if (!moves()) return; // another theme has come meanwhile
-    if (start < 0) start = now;
-    frames += 1;
-    const elapsed = now - start;
-    if (elapsed >= DURATION_MS) {
-      const fps = (frames / elapsed) * 1000;
-      if (fps < MIN_FPS) root.dataset.themeMotion = "static";
-      return;
-    }
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
 }
