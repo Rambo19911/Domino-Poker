@@ -4,9 +4,10 @@ import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { AuthUser } from "../../lib/auth/authApi";
+import { viewer } from "../../lib/friends/viewer";
 import { ownPlayerCard } from "../../lib/profile/playerCard";
 import { useOwnCardAhead } from "../../lib/profile/useOwnCardAhead";
-import { PUBLIC_KEY } from "../publicKey";
+import { keyOf, PUBLIC_KEY } from "../publicKey";
 import { FULL, profileServer } from "./profileServer";
 
 const MARTA: AuthUser = { id: "u1", publicKey: PUBLIC_KEY, username: "Marta", avatar: "avatar-02" };
@@ -56,4 +57,19 @@ it("asks nothing for a guest", async () => {
   open({ token: null, user: null, inLobby: true });
   await rest();
   expect(asked()).toBe(0);
+});
+
+it("lets every card know who looks at it, at a table too, and nobody once they have signed out", () => {
+  profileServer();
+  const page = open({ token: "token-1", user: null, inLobby: false });
+  expect(viewer.get()).toBeNull();
+  page.rerender({ token: "token-1", user: MARTA, inLobby: false });
+  expect(viewer.get()).toEqual({ token: "token-1", key: PUBLIC_KEY });
+  page.rerender({ token: "token-2", user: { ...MARTA, publicKey: keyOf("Ben") }, inLobby: true });
+  expect(viewer.get()).toEqual({ token: "token-2", key: keyOf("Ben") });
+  page.unmount();
+  expect(viewer.get()).toBeNull();
+  const next = open({ token: "token-2", user: MARTA, inLobby: true });
+  next.rerender({ token: null, user: null, inLobby: true });
+  expect(viewer.get()).toBeNull();
 });

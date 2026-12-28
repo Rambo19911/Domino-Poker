@@ -4,7 +4,7 @@ import type { social } from "@domino-poker/shared";
 import { useEffect, useId } from "react";
 
 import { saidOf } from "../../lib/friends/deeds";
-import { keyboardToField, useLeavesFocus } from "../../lib/friends/focus";
+import { keyboardStays, useLeavesFocus } from "../../lib/friends/focus";
 import type { FriendTexts } from "../../lib/friends/texts";
 import { useDeed } from "../../lib/friends/useDeed";
 import type { AppStrings } from "../../lib/i18n";
@@ -28,7 +28,7 @@ export function BlockedWindow({ blocked, token, labels, words, playClick, onClos
   const isEmpty = blocked.length === 0;
   useEffect(() => {
     if (!isEmpty) return;
-    keyboardToField();
+    keyboardStays();
     onClose();
   }, [isEmpty, onClose]);
   const close = (): void => {

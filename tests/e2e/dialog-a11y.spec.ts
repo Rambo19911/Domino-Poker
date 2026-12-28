@@ -95,6 +95,9 @@ test.describe("dialog accessibility", () => {
       const answer = await route.fetch();
       await route.fulfill({ response: answer, json: answer.ok() ? { ...((await answer.json()) as object), friends: [luna] } : await answer.json() });
     });
+    await page.route((url) => Number(url.port) === serverPort && url.pathname === `/profile/${luna.u}`, (route) =>
+      route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type" }, json: { username: luna.name, avatar: luna.avatar, loadout: {}, trophies: [] } })
+    );
     await page.goto("/");
 
     const friends = page.getByRole("dialog", { name: "Friends", exact: true });
@@ -118,6 +121,8 @@ test.describe("dialog accessibility", () => {
     await page.keyboard.press("Enter");
     const told = page.locator(".rulesDialog");
     await expectModalDialog(told);
+    // It listens to the keys from when it has the focus.
+    await expect.poll(() => told.evaluate((window) => window.contains(document.activeElement))).toBe(true);
     await page.keyboard.press("Escape");
     await expect(told).toHaveCount(0);
     await expect(rules).toBeFocused();
@@ -130,6 +135,20 @@ test.describe("dialog accessibility", () => {
     const card = page.getByRole("dialog", { name: luna.name });
     await expectModalDialog(card);
     await expect(friends).toHaveCount(0);
+    const more = card.getByRole("button", { name: "LunaDeals: more" });
+    await expect(more).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(more).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitem", { name: "Remove" })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("menuitem", { name: "Block" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    const question = page.getByRole("dialog", { name: "Block LunaDeals?" });
+    await expectModalDialog(question);
+    await page.keyboard.press("Escape");
+    await expect(question).toHaveCount(0);
+    await expect(more).toBeFocused();
     await page.keyboard.press("Escape");
     await expectModalDialog(friends);
     await expect(row).toBeFocused();

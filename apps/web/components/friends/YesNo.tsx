@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 
-import { keyboardToField, useLeavesFocus } from "../../lib/friends/focus";
+import { keyboardStays, useLeavesFocus } from "../../lib/friends/focus";
 import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
 
@@ -20,7 +20,7 @@ export interface SignProps {
 /** Yes and no in a row: a green tick and a grey cross, without words and without a box. */
 export function Sign({ is, label, nameId, isBusy, onPress }: SignProps) {
   const id = useId();
-  useLeavesFocus(id, keyboardToField);
+  useLeavesFocus(id, keyboardStays);
   return (
     <IconButton id={id} className="yesNo" data-is={is} label={label} title={label} aria-labelledby={`${id} ${nameId}`} aria-disabled={isBusy || undefined} onClick={onPress}>
       {is === "yes" ? <TickIcon /> : <CloseIcon />}

@@ -4,6 +4,7 @@ import type { PublicLoadout } from "@domino-poker/shared";
 import { useEffect } from "react";
 
 import type { UseAuthUser } from "../auth/useAuthUser";
+import { viewer } from "../friends/viewer";
 import { whenIdle } from "../idle";
 import { ownPlayerCard } from "./playerCard";
 
@@ -16,6 +17,11 @@ const SETTLE_MS = 1_000;
  * the account, which follows every game.
  */
 export function useOwnCardAhead({ token, user }: Pick<UseAuthUser, "token" | "user">, worn: PublicLoadout | undefined, inLobby: boolean): void {
+  const key = user?.publicKey;
+  useEffect(() => {
+    viewer.is(token === null || key === undefined ? null : { token, key });
+    return () => viewer.is(null);
+  }, [token, key]);
   useEffect(() => {
     if (!inLobby || token === null || user === null) return undefined;
     return whenIdle(() => void ownPlayerCard(user.publicKey, token).load(), SETTLE_MS);

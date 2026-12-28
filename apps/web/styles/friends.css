@@ -73,7 +73,7 @@
 }
 
 /* A press that is on its way: seen only when the line is slow. */
-:is(.friendsDialog, .blockedDialog, .askFirst) :is(.uiButton[aria-busy="true"], .yesNo[aria-disabled="true"]) {
+:is(.friendsDialog, .blockedDialog, .askFirst, .cardActions) :is(.uiButton[aria-busy="true"], .yesNo[aria-disabled="true"]) {
   opacity: 0.5;
   transition: opacity 0.2s 0.3s;
 }
@@ -599,6 +599,11 @@
 
   .personFace {
     margin-right: 4px;
+  }
+
+  /* So that a name of 20 letters is read whole beside the longest "Join". */
+  .personRow > .uiButton {
+    padding-inline: 10px;
   }
 
   .personRow > :is(.yesNo, .moreMenu),

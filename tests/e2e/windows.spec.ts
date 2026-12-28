@@ -426,7 +426,8 @@ const SCENES: Readonly<Record<string, Scene>> = {
   "the window Friends": async (page, look) => {
     await signIn(page);
     await mockSocial(page, { online: FRIENDS_HERE });
-    const lists = { ...accountAnswers(look.language), "/friends": FRIENDS };
+    const cardOf = (username: string) => ({ [`/profile/${keyOf(username)}`]: { username, avatar: "avatar-02", loadout: {}, trophies: [], stats: { wins: 17, winRate: 0.41, games: 41, classicWins: 3 } } });
+    const lists = { ...accountAnswers(look.language), ...cardOf("Benita"), ...cardOf("Another_Long_Name_20"), "/friends": FRIENDS };
     await serve(page, lists);
     await page.goto("/");
     const words = friendTexts(look.language as Locale);
@@ -434,14 +435,29 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await expect(friends.locator(".personRow")).toHaveCount(FRIENDS.friends.length + 2);
     await expect(friends.locator(".personRow").last()).toContainText(words("offline"));
     await look("friends", friends, EVERY_THEME);
-    const more = (name: string) => friends.getByRole("button", { name: words("more", { name }), exact: true });
+    const more = (name: string) => page.getByRole("button", { name: words("more", { name }), exact: true });
     const menu = page.getByRole("menu");
+    const card = page.locator(".playerCardDialog");
+    const cardFrom = async (name: string) => {
+      await friends.locator(".personRow", { hasText: name }).locator(".openPlayer").click();
+      await expect(card.locator(".cardActions button").first()).toBeVisible();
+    };
+    await cardFrom("Another_Long_Name_20");
+    await look("card-asks", card, EVERY_THEME);
+    await escape(page, card);
+    // On a phone what is asked about first is on the friend's card alone.
+    if (look.phone) {
+      await expect(more("Benita")).toHaveCount(0);
+      await cardFrom("Benita");
+      await look("card-friend", card);
+    }
     await more("Benita").click();
     await look("friends-more", menu);
     await menu.getByRole("menuitem", { name: words("block") }).click();
     const question = page.locator(".askFirst");
     await look("friends-block", question);
     await escape(page, question);
+    if (look.phone) await escape(page, card);
     await more(words("titleFirst")).click();
     await menu.getByRole("menuitem").click();
     const blocked = page.locator(".blockedDialog");

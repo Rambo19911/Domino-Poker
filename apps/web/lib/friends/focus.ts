@@ -13,9 +13,10 @@ export function useLeavesFocus(id: string, leave: (element: HTMLElement) => void
 }
 
 /**
- * Leaves the keyboard on the field for a name. Not on the next row, where a second press of Enter would answer somebody
- * else; and not after a finger, for a phone would open its own keyboard.
+ * Leaves the keyboard on the field for a name, or on the player's card it was pressed on. Not on what comes next, where a
+ * second press of Enter would answer somebody else, or do something else; and not after a finger, for a phone would open
+ * its own keyboard.
  */
-export function keyboardToField(): void {
-  if (document.activeElement?.matches(":focus-visible")) document.querySelector<HTMLElement>(".askField input")?.focus({ preventScroll: true });
+export function keyboardStays(): void {
+  if (document.activeElement?.matches(":focus-visible")) document.querySelector<HTMLElement>(".askField input, .playerCard")?.focus({ preventScroll: true });
 }

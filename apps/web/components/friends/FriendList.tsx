@@ -109,7 +109,8 @@ const FriendRow = memo(function FriendRow({ friend, ways }: { readonly friend: s
   const feeId = useId();
   // Undefined: nothing is known of anybody, which is not the same as "not online".
   const now = useSocial((line) => (line === null ? undefined : (line.online.get(friend.u) ?? null)));
-  const more = <FriendMenu friend={friend} ways={ways} />;
+  // On a phone the name needs the room, and the card the row opens has the same.
+  const more = isPhone ? null : <FriendMenu friend={friend} ways={ways} />;
   if (now === undefined) return <PersonRow person={friend} actions={() => more} />;
   const table = onJoin === undefined ? null : tableAt(now);
   const fee = feeOf(now);

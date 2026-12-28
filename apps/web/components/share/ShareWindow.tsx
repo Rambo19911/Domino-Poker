@@ -6,7 +6,7 @@ import { TitledDialog } from "../TitledDialog";
 import { ShareLink, type ShareLinkProps } from "./ShareLink";
 
 export interface ShareWindowProps extends Omit<ShareLinkProps, "playClick"> {
-  readonly audio: AudioSettings;
+  readonly audio: Pick<AudioSettings, "play">;
   readonly title: string;
   /** What a messenger shows of the link. */
   readonly image: SharingImage;

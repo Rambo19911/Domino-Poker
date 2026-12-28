@@ -23,7 +23,7 @@ export function TitledDialog({
   onClose,
   children
 }: {
-  readonly audio: AudioSettings;
+  readonly audio: Pick<AudioSettings, "play">;
   readonly labels: AppStrings;
   readonly titleId: string;
   readonly icon: ReactNode;

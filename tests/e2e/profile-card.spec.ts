@@ -1,11 +1,14 @@
 import { createHash, randomUUID } from "node:crypto";
 
+import { TROPHY_IDS, type FriendLists } from "@domino-poker/shared";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { Client } from "pg";
 
+import { friendTexts } from "../../apps/web/lib/friends/texts";
 import { CLASSIC_RUN } from "./classic-run";
 import { CUP_RUN } from "./cup-mocks";
 import { serverOrigin, serverPort } from "./ports";
+import { pressUntil } from "./press-until";
 import { openRoomTable, type RoomMoment } from "./room-table";
 
 // Another player's card, opened by their picture wherever it is. At a table that the test
@@ -105,7 +108,10 @@ test.describe("at a table", () => {
         await person("Janis").click();
         await expect(card).toContainText("41%");
         expect(server.asked).toBe(1);
+        // The window listens to the keys from when it has the focus.
+        await expect(card.locator(".playerCardClose")).toBeFocused();
         await page.keyboard.press("Escape");
+        await expect(card).toHaveCount(0);
 
         for (const [name, what] of [["Aleks77", words.guest], ["AI 4", words.bot]] as const) {
           await person(name).click();
@@ -204,6 +210,135 @@ test.describe("at a table", () => {
     await expect(windowOf(page)).toHaveCount(0);
     await expect(person("Janis")).toBeFocused();
   });
+});
+
+test.describe("what a player can do about another one", () => {
+  const [ME, LUNA] = ["f".repeat(32), "0123456789abcdef0123456789abcdef"];
+  /** As long as a name can be. */
+  const NAME = "Wolfgang_Mammutbaum1";
+  const CARD = { username: NAME, avatar: "avatar-03", loadout: { plate: "plate.gold" }, trophies: ["trophy.cup-champion", "trophy.win-streak"], stats: { wins: 341, winRate: 0.594, games: 574, classicWins: 41 } };
+  const NOBODY: FriendLists = { friends: [], asked: [], asking: [], blocked: [], code: "K7QM2X" };
+  const person = { u: LUNA as never, name: NAME, avatar: "avatar-03" };
+  const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "GET, POST, OPTIONS" };
+  const listed = (username: string, publicKey: string, rank: number) => ({ rank, publicKey, username, avatar: "avatar-03", wins: 40, losses: 10, gamesPlayed: 50, winRate: 0.8, language: "en" });
+  const answersIn = (language: string): Record<string, unknown> => ({
+    "/auth/me": { user: { id: "x", publicKey: ME, username: "Marta", avatar: "avatar-05" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 500, language },
+    "/profile/me": { publicStats: true, showcase: null, earned: [] },
+    [`/profile/${LUNA}`]: CARD,
+    "/auth/leaderboard": { entries: [listed(NAME, LUNA, 1), listed("Marta", ME, 2)], me: { status: "ranked", entry: listed("Marta", ME, 2) }, minGames: 10 }
+  });
+
+  /** The server's side of friends: the lists, held until let go, and what an ask does to them. */
+  async function friendsOnServer(page: Page, lists: FriendLists, isHeld = false) {
+    const server = { lists, asked: 0, letGo: () => undefined as void };
+    let held = isHeld ? new Promise<void>((resolve) => (server.letGo = resolve)) : undefined;
+    await page.route(
+      (url) => Number(url.port) === serverPort && url.pathname.startsWith("/friends"),
+      async (route) => {
+        const json = { headers: { ...CORS, "content-type": "application/json" } };
+        if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+        if (new URL(route.request().url()).pathname === "/friends/ask") {
+          server.asked += 1;
+          server.lists = { ...NOBODY, asked: [person] };
+          return route.fulfill({ ...json, body: JSON.stringify({ answer: "asked" }) });
+        }
+        await held;
+        held = undefined;
+        return route.fulfill({ ...json, body: JSON.stringify(server.lists) });
+      }
+    );
+    return server;
+  }
+  const signIn = (page: Page) => page.addInitScript(() => localStorage.setItem("domino-poker-auth-token", "card-e2e-token"));
+  const foot = (page: Page): Locator => windowOf(page).locator(".cardActions");
+  const placesOf = (page: Page) =>
+    windowOf(page).evaluate((card) => [card, ...card.querySelectorAll(".cardStats, .playerActions .uiButton, .cardActions")].map((part) => { const { y, height } = part.getBoundingClientRect(); return [Math.round(y), Math.round(height)]; }));
+
+  const AT_TABLE: RoomMoment = { done: 0, trick: [], first: 1, hand: [[6, 5], [5, 3], [4, 1], [2, 0], [3, 3], [6, 1], [0, 0]], turn: 1 };
+  const SEATED = [{ publicKey: ME as never }, { publicKey: LUNA as never }, { avatar: undefined, loadout: undefined }, { kind: "bot", isAI: true, avatar: undefined, loadout: undefined }] as const;
+
+  test("in the low window of a small computer all of it is still in sight, with every trophy there is", async ({ page }) => {
+    // What the browser's own bars leave of 1366x768.
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await signIn(page);
+    await openRoomTable(page, AT_TABLE, [], { ...answersIn("en"), [`/profile/${LUNA}`]: { ...CARD, trophies: TROPHY_IDS, tree: 5 } }, SEATED);
+    await friendsOnServer(page, NOBODY);
+    await page.getByRole("button", { name: "Profile of Janis", exact: true }).click();
+    await expect(windowOf(page).locator(".cardTrophy img")).toHaveCount(TROPHY_IDS.length);
+    for (const name of ["Send a gift", "Mute", "Add friend"]) await expect(windowOf(page).getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+    expect(await windowOf(page).locator(".playerCard").evaluate((card) => card.scrollHeight - card.clientHeight)).toBeLessThanOrEqual(0);
+    const [crown, close] = [(await windowOf(page).locator(".cardTree").boundingBox())!, (await windowOf(page).getByRole("button", { name: "Close" }).boundingBox())!];
+    expect(crown.y).toBeGreaterThanOrEqual(close.y + close.height);
+    await shoot(page, "table-low-en");
+  });
+
+  for (const size of SIZES)
+    test(`at a table: under the gift and the mute, and the lists that come late move nothing, ${size.width} px`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await signIn(page);
+      await openRoomTable(page, AT_TABLE, [], answersIn("en"), SEATED);
+      const server = await friendsOnServer(page, NOBODY, true);
+      await page.getByRole("button", { name: "Profile of Janis", exact: true }).click();
+      await expect(windowOf(page)).toContainText("59%");
+      const [gift, mute] = ["Send a gift", "Mute"].map((name) => windowOf(page).getByRole("button", { name, exact: true })) as [Locator, Locator];
+      await expect(gift).toBeVisible();
+      await windowOf(page).evaluate((card) => Promise.all(card.getAnimations().map(({ finished }) => finished)));
+      const before = await placesOf(page);
+      server.letGo();
+      const add = foot(page).getByRole("button", { name: "Add friend" });
+      await expect(add).toBeVisible();
+      expect(await placesOf(page)).toEqual(before);
+      for (const each of [gift, mute, add]) {
+        await expect(each).toBeInViewport({ ratio: 1 });
+        expect((await each.boundingBox())!.height).toBeGreaterThanOrEqual(43);
+      }
+      await shoot(page, "table-stranger-en");
+      await add.click();
+      await expect(foot(page)).toContainText("Asked");
+      expect(server.asked).toBe(1);
+      expect(await placesOf(page)).toEqual(before);
+    });
+
+  for (const size of [COMPUTER, PHONE])
+    for (const language of ["en", "lv", "de"] as const)
+      test(`from a list: what is between the two is read whole, ${size.width} px, ${language}`, async ({ page }) => {
+        const words = friendTexts(language);
+        await page.setViewportSize(size);
+        await signIn(page);
+        const answers = answersIn(language);
+        await page.route((url) => Number(url.port) === serverPort, (route) => {
+          if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+          const answer = answers[new URL(route.request().url()).pathname];
+          return route.fulfill({ status: answer === undefined ? 404 : 200, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify(answer ?? {}) });
+        });
+        const server = await friendsOnServer(page, NOBODY);
+        const more = words("more", { name: NAME });
+        const cases: readonly (readonly [string, FriendLists, string, readonly string[]])[] = [
+          ["stranger", NOBODY, "", [words("add"), more]],
+          ["asks", { ...NOBODY, asking: [person] }, words("wantsToBe"), [`${words("decline")} ${NAME}`, `${words("accept")} ${NAME}`, more]],
+          ["friend", { ...NOBODY, friends: [person] }, words("areFriends"), [more]],
+          ["blocked", { ...NOBODY, blocked: [person] }, words("youBlocked", { name: NAME }), [words("unblock")]]
+        ];
+        for (const [name, lists, says, buttons] of cases) {
+          server.lists = lists;
+          await page.goto("/");
+          const list = page.locator(".leaderboardDialog");
+          await pressUntil(page.locator(".lobbyLeaderboardButton"), list);
+          await list.locator(".openPlayer").first().click();
+          await expect(windowOf(page)).toContainText("341");
+          // Away from a table there is nobody to give to, and nobody to mute.
+          await expect(windowOf(page).locator(".playerActions")).toHaveCount(0);
+          await expect(foot(page).getByRole("button")).toHaveCount(buttons.length);
+          for (const button of buttons) {
+            const each = foot(page).getByRole("button", { name: button, exact: true });
+            await expect(each, `${name}: ${button}`).toBeInViewport({ ratio: 1 });
+            if (size === PHONE) expect(Math.round((await each.boundingBox())!.height), `${name}: ${button}`).toBeGreaterThanOrEqual(40);
+          }
+          await expect(foot(page).getByRole("status")).toHaveText(says);
+          expect(await foot(page).locator("p, button").evaluateAll((all) => all.filter((part) => part.scrollWidth > part.clientWidth + 1).map((part) => part.textContent)), name).toEqual([]);
+          await shoot(page, `${name}-${language}`);
+        }
+      });
 });
 
 test("against the computer no picture is a button", async ({ page }) => {

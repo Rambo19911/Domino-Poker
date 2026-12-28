@@ -3,7 +3,7 @@
 import type { social } from "@domino-poker/shared";
 
 import { saidOf, type Deed, type Outcome } from "../../lib/friends/deeds";
-import { keyboardToField } from "../../lib/friends/focus";
+import { keyboardStays } from "../../lib/friends/focus";
 import type { FriendTexts } from "../../lib/friends/texts";
 import { useDeed } from "../../lib/friends/useDeed";
 import type { AppStrings } from "../../lib/i18n";
@@ -37,7 +37,7 @@ export function AskFirst({ deed, person, token, labels, words, playClick, onClos
     playClick();
     const outcome = await send(deed);
     if (outcome !== DONE[deed] && outcome !== "gone") return;
-    keyboardToField();
+    keyboardStays();
     onClose();
   };
   return (

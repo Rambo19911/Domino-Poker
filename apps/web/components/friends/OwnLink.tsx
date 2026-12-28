@@ -15,29 +15,50 @@ import { ShareSign } from "../share/ShareButton";
 import { ShareLink } from "../share/ShareLink";
 import { ShareWindow } from "../share/ShareWindow";
 import { useShare } from "../share/useShare";
+import type { Shared } from "../share/ways";
 import { Button } from "../ui/Button";
 import { Presence } from "../usePresence";
 
 export interface OwnLinkProps {
   /** Null: not known yet. Its place is kept, so that nothing moves as it comes. */
   readonly code: string | null;
-  readonly audio: AudioSettings;
+  readonly audio: Pick<AudioSettings, "play">;
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly words: FriendTexts;
 }
 
+/** What is given on with the own link. */
+export const ownShared = (code: string | null, words: FriendTexts): Shared => ({ sentence: words("previewFriend"), address: ownLink(code ?? "") });
+
+/** What a press that gives the own link on opens where there is no list of apps. It goes beside the dialog of the button, not into it. */
+export function OwnLinkWindow({ isOpen, code, audio, labels, words, onClose }: Omit<OwnLinkProps, "locale"> & { readonly isOpen: boolean; readonly onClose: () => void }) {
+  return (
+    <Presence open={isOpen}>
+      <ShareWindow
+        {...ownShared(code, words)}
+        addressName={words("ownLink")}
+        labels={labels}
+        audio={audio}
+        title={words("shareOwn")}
+        image={SHARING_IMAGES.friend}
+        note={words("previewAbout", { game: SITE_NAME })}
+        onClose={onClose}
+      />
+    </Presence>
+  );
+}
+
 /**
  * The player's own link with the ways to give it on, and what it brings to both. A phone has one button, for its own
- * list of apps. `window`: what that opens without one; it goes beside the dialog the `part` is in, not into it.
+ * list of apps. `window`: what that opens without one.
  */
 export function useOwnLink({ code, audio, labels, locale, words }: OwnLinkProps): { readonly part: ReactNode; readonly window: ReactNode } {
   const isPhone = useIsPhonePortrait();
   const { share, isOpen, close } = useShare();
-  const address = ownLink(code ?? "");
-  const shared = { sentence: words("previewFriend"), address, addressName: words("ownLink"), labels };
+  const shared = ownShared(code, words);
   // Beside the longest "Copy" there is room for this much, and the code is at the end.
-  const written = address.replace("https://", "");
+  const written = shared.address.replace("https://", "");
   const playClick = (): void => audio.play("uiClick");
   const part = (
     <section className="ownLink">
@@ -50,7 +71,7 @@ export function useOwnLink({ code, audio, labels, locale, words }: OwnLinkProps)
       <div className="ownLinkWays" inert={code === null}>
         {isPhone ? (
           <div className="shareAddress">
-            <input readOnly value={written} aria-label={shared.addressName} onFocus={(event) => event.currentTarget.select()} />
+            <input readOnly value={written} aria-label={words("ownLink")} onFocus={(event) => event.currentTarget.select()} />
             <Button
               onClick={() => {
                 playClick();
@@ -62,7 +83,7 @@ export function useOwnLink({ code, audio, labels, locale, words }: OwnLinkProps)
             </Button>
           </div>
         ) : (
-          <ShareLink {...shared} written={written} playClick={playClick} />
+          <ShareLink {...shared} addressName={words("ownLink")} labels={labels} written={written} playClick={playClick} />
         )}
       </div>
       <p className="ownLinkCoins">
@@ -71,12 +92,7 @@ export function useOwnLink({ code, audio, labels, locale, words }: OwnLinkProps)
       </p>
     </section>
   );
-  const window = (
-    <Presence open={isOpen}>
-      <ShareWindow {...shared} audio={audio} title={words("shareOwn")} image={SHARING_IMAGES.friend} note={words("previewAbout", { game: SITE_NAME })} onClose={close} />
-    </Presence>
-  );
-  return { part, window };
+  return { part, window: <OwnLinkWindow isOpen={isOpen} code={code} audio={audio} labels={labels} words={words} onClose={close} /> };
 }
 
 const COINS = "\u0000";

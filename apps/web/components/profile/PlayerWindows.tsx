@@ -93,7 +93,7 @@ export function PlayerWindows({ labels, playClick, table, inPlace = false, child
       playClick();
       setOpened((now) => now && { ...now, gifts: true });
     };
-    const actions = <PlayerActions player={player} at={at} onGift={openGifts} />;
+    const actions = atTable ? <PlayerActions player={player} at={at} onGift={openGifts} /> : undefined;
     return player.kind === "account" ? (
       <PlayerCardDialog labels={labels} locale={locale} playerKey={player.key} known={player} ownToken={undefined} inPlace={inPlace} clock={table?.clock} playClick={playClick} actions={actions} onClose={close} />
     ) : (

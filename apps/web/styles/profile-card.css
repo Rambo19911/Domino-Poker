@@ -341,6 +341,57 @@ button.cardTrophy:focus-visible {
   font-size: 15px;
 }
 
+/* --- What the two are to each other and what can be done about it, at the foot of every card; on one's own the own link.
+   One line, as high as a button whatever stands in it, and there from the first moment: what comes late moves nothing. --- */
+.cardActions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  margin: 0 18px 18px;
+}
+
+.cardActions[inert] {
+  visibility: hidden;
+}
+
+/* Under what can be done at the table, as far from it as those are from each other. */
+.playerActions + .cardActions {
+  margin-top: -10px;
+}
+
+.cardActions > p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* In a list these words follow a name. */
+.cardActions > p::first-letter {
+  text-transform: uppercase;
+}
+
+/* It stays for a screen reader, which hears what is written into it later. */
+.cardActions > p:empty {
+  position: absolute;
+}
+
+.cardActions > .uiButton {
+  flex: 1;
+  font-size: 15px;
+}
+
+.cardActions > p:not(:empty) ~ .uiButton {
+  flex: none;
+}
+
+.cardActions + .cardProblem {
+  margin-top: -8px;
+}
+
 /* --- Not there. As high as a card without trophies, so that little moves when it comes. --- */
 .cardWaiting,
 .cardFailed {
@@ -357,9 +408,46 @@ button.cardTrophy:focus-visible {
   margin: 0;
 }
 
+/* A low window of a computer: the pictures give way, so that what can be done stays in sight. */
+@media (max-height: 719px) and (min-width: 481px) {
+  .cardHead {
+    --card-banner: 108px;
+  }
+
+  .playerCard > .cardBanner {
+    height: 108px;
+  }
+
+  .cardTrophies {
+    row-gap: 8px;
+    padding-block: 6px;
+  }
+
+  .cardTrophy img,
+  .cardTrophyEmpty {
+    width: 72px;
+    height: 72px;
+  }
+
+  button.cardTrophy[aria-pressed="true"]::before {
+    height: 84px;
+  }
+}
+
 @media (max-width: 480px) {
   .playerCardDialog {
     width: min(366px, 100vw - 24px);
+  }
+
+  /* For a finger. */
+  .cardActions {
+    gap: 8px;
+  }
+
+  .cardActions > .yesNo.uiIconButton,
+  .cardActions > .moreMenu > .uiIconButton {
+    width: 40px;
+    height: 40px;
   }
 
   .cardHead {
@@ -472,6 +560,10 @@ button.cardTrophy:focus-visible {
     --card-avatar: 88px;
   }
 
+  .cardActions {
+    margin-bottom: 12px;
+  }
+
   /* The whole list to choose from is seen at once. */
   .playerCard:has(.cardTrophyChoice) .cardHead {
     --card-banner: 60px;
@@ -519,7 +611,11 @@ button.cardTrophy:focus-visible {
 
   .cardStats {
     gap: 4px;
-    padding-inline: 10px;
+    padding: 0 10px 12px;
+  }
+
+  .cardSwitch {
+    padding-block: 6px 8px;
   }
 
   .cardStats dd {

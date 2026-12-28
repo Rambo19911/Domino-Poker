@@ -402,6 +402,8 @@ test.describe("a hundred friends", () => {
       expect((await row(page, shown).boundingBox())!.y).toBe(at.y);
       await page.mouse.up();
       await expect(page.getByRole("dialog", { name: shown.name })).toBeVisible();
+      // The card asks for the lists too, and the test is over before that is answered.
+      await page.unrouteAll({ behavior: "ignoreErrors" });
     });
 
   test("the menu of a row at the foot of the list is whole in the window", async ({ browser }) => {

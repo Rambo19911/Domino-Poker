@@ -17,6 +17,8 @@ const SIZES = [
   { width: 320, height: 568, card: 296 }
 ] as const;
 const KEY = "0123456789abcdef0123456789abcdef";
+/** Of the account's own link. */
+const CODE = "K7QM2X";
 const LONG = "Long_Name_Of_20_Char";
 const WORN = { banner: "banner.highroller", frame: "frame.royal-velvet", plate: "plate.gold", title: "title.trump-hunter" };
 const CORS = {
@@ -25,8 +27,8 @@ const CORS = {
   "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS"
 };
 const WORDS = {
-  en: { open: "My player card", empty: "Empty", none: "No trophies yet", hidden: "This player keeps their stats private", failed: "This profile didn't load.", patron: "Patron" },
-  lv: { open: "Mana spēlētāja kartīte", empty: "Tukša", none: "Vēl nav trofeju", hidden: "Šī spēlētāja statistika ir privāta", failed: "Šo profilu neizdevās ielādēt.", patron: "Mecenāts" }
+  en: { open: "My player card", share: "Share your link", empty: "Empty", none: "No trophies yet", hidden: "This player keeps their stats private", failed: "This profile didn't load.", patron: "Patron" },
+  lv: { open: "Mana spēlētāja kartīte", share: "Dalīties ar saiti", empty: "Tukša", none: "Vēl nav trofeju", hidden: "Šī spēlētāja statistika ir privāta", failed: "Šo profilu neizdevās ielādēt.", patron: "Mecenāts" }
 } as const;
 
 /** What the server keeps of the account. */
@@ -58,6 +60,8 @@ function answerOf(asked: string, account: Account, language: string): unknown {
       return { owned: Object.values(loadout) };
     case "/store/loadout":
       return { loadout, public: loadout, saved: true };
+    case "/friends":
+      return { friends: [], asked: [], asking: [], blocked: [], code: CODE };
     case "/profile/me":
       return account.broken ? undefined : { publicStats, showcase, earned };
     case `/profile/${KEY}`:
@@ -140,6 +144,11 @@ for (const size of SIZES) {
       const scroller = card.locator(".playerCard");
       expect(await scroller.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
       expect(await scroller.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0);
+      // With all of that the own link still has its place, large enough for a finger. There is nothing else to do with oneself.
+      const share = card.locator(".cardActions").getByRole("button");
+      await expect(share).toHaveText(words.share);
+      await expect(share).toBeInViewport({ ratio: 1 });
+      expect((await share.boundingBox())!.height).toBeGreaterThanOrEqual(40);
       await shoot(page, `full-${language}`, size);
       await card.getByRole("switch").scrollIntoViewIfNeeded();
       await expect(card.getByRole("switch")).toBeInViewport();
@@ -345,8 +354,18 @@ test("the keyboard opens the card, stays on it, and goes back the way it came", 
   await page.keyboard.press("Enter");
   await expect(card.getByRole("button", { name: "Close" })).toBeFocused();
   await expect(card.getByRole("switch")).toBeVisible();
+  const share = card.getByRole("button", { name: WORDS.en.share });
+  await expect(share).toBeVisible();
   await page.keyboard.press("Shift+Tab");
-  await expect(card.getByRole("switch")).toBeFocused();
+  await expect(share).toBeFocused();
+  await page.keyboard.press("Enter");
+  const link = page.getByRole("dialog", { name: WORDS.en.share });
+  await expect(link.getByRole("textbox")).toHaveValue(new RegExp(`/i/${CODE}$`, "u"));
+  // It listens to the keys from when it has the focus.
+  await expect.poll(() => link.evaluate((window) => window.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(link).toHaveCount(0);
+  await expect(share).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(card.getByRole("button", { name: "Close" })).toBeFocused();
   await page.keyboard.press("Tab");

@@ -1,13 +1,13 @@
 "use client";
 
-import { titleForWins, type PublicKey, type TrophyId } from "@domino-poker/shared";
+import { DEFAULT_AVATAR_ID, titleForWins, type PublicKey, type TrophyId } from "@domino-poker/shared";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { avatarUrl } from "../../lib/auth/avatarUrl";
 import { shownTitle, titleLabel } from "../../lib/auth/titleLabel";
 import type { AppStrings, Locale } from "../../lib/i18n";
 import type { KnownOf } from "../../lib/profile/player";
-import type { CardView } from "../../lib/profile/playerCard";
+import type { CardView, PlayerCardState } from "../../lib/profile/playerCard";
 import type { TurnClock } from "../../lib/profile/tablePlay";
 import { usePlayerCard } from "../../lib/profile/usePlayerCard";
 import { useEarnedTitle } from "../../lib/store/LoadoutContext";
@@ -23,6 +23,7 @@ import { GlassSwitch } from "../GlassControls";
 import { Button } from "../ui/Button";
 import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
+import { useCardActions } from "./CardActions";
 import { CardBanner, CardHead } from "./CardHead";
 import { TableClock } from "./TableClock";
 import { TrophyPicker, TrophyShowcase } from "./Trophies";
@@ -46,15 +47,15 @@ export interface PlayerCardDialogProps {
   /** Of the turn at the table it was opened over. */
   readonly clock?: TurnClock | null | undefined;
   readonly playClick?: (() => void) | undefined;
-  /** At its foot: what can be done about the player at the table it was opened over. */
+  /** What can be done about the player at the table it was opened over; undefined away from a table. Under it stands what can be done about them anywhere. */
   readonly actions?: ReactNode;
   readonly onClose: () => void;
 }
 
 /**
  * A player's card, as anyone sees it: the banner, the avatar and the name with all they
- * wear, seven trophies and four numbers. On their own the player also chooses the
- * trophies, and whether others see the numbers.
+ * wear, seven trophies and four numbers, and what the two can be to each other. On their
+ * own the player also chooses the trophies, and whether others see the numbers.
  */
 export function PlayerCardDialog({ labels: t, locale, playerKey, known, ownToken, inPlace = false, clock, playClick, actions, onClose }: PlayerCardDialogProps) {
   const card = usePlayerCard(playerKey, ownToken);
@@ -64,6 +65,7 @@ export function PlayerCardDialog({ labels: t, locale, playerKey, known, ownToken
   /** The place the trophies were opened from. */
   const [place, setPlace] = useState<number | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const between = useCardActions({ labels: t, locale, person: personOf(playerKey, known, card.state), nameId: NAME_ID, ownToken, isAtTable: actions !== undefined, playClick: () => playClick?.() });
   const goBack = (): void => {
     playClick?.();
     setPicking(false);
@@ -111,17 +113,28 @@ export function PlayerCardDialog({ labels: t, locale, playerKey, known, ownToken
   };
 
   return (
-    <Dialog ariaLabelledBy={NAME_ID} className={`playerCardDialog${inPlace ? " dialogInPlace" : ""}`} onEscape={picking ? goBack : close}>
-      <IconButton className="playerCardClose" size="sm" label={t.close} onClick={close}>
-        <CloseIcon />
-      </IconButton>
-      <TableClock labels={t} clock={clock} />
-      <div className="playerCard" ref={box} tabIndex={-1} aria-busy={card.state.status === "loading"}>
-        {content()}
-        {actions}
-      </div>
-    </Dialog>
+    <>
+      <Dialog ariaLabelledBy={NAME_ID} className={`playerCardDialog${inPlace ? " dialogInPlace" : ""}`} onEscape={picking ? goBack : close}>
+        <IconButton className="playerCardClose" size="sm" label={t.close} onClick={close}>
+          <CloseIcon />
+        </IconButton>
+        <TableClock labels={t} clock={clock} />
+        <div className="playerCard" ref={box} tabIndex={-1} aria-busy={card.state.status === "loading"}>
+          {content()}
+          {actions}
+          {/* There is nobody (any more), or the list to choose from has the room. */}
+          {card.state.status === "missing" || picking ? null : between.part}
+        </div>
+      </Dialog>
+      {between.window}
+    </>
   );
+}
+
+/** Whose card it is, by the name the server has: a list of rooms knows a host only as a number. */
+function personOf(u: PublicKey, known: KnownOf | undefined, state: PlayerCardState) {
+  const { username: name, avatar } = state.status === "ready" ? state.card : { username: known?.name ?? "", avatar: DEFAULT_AVATAR_ID };
+  return { u, name, avatar };
 }
 
 /** How high the tree of each step stands on a card, as a part of the full-grown one. */
