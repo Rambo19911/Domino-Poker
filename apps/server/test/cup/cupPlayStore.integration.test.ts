@@ -2,7 +2,7 @@ import { cup, publicAvatarKey } from "@domino-poker/shared";
 import { Client } from "pg";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CupInvariantError, type CupPlayStore, type StageEndFacts, type StartFacts } from "../../src/cup/CupPlayStore.js";
+import { CupInvariantError, type CupPlayStore, type PlayedSeat, type StageEndFacts, type StartFacts } from "../../src/cup/CupPlayStore.js";
 import { keyedPlayers, publicKeyOf, publicKeysOf } from "./keys.js";
 import { describeIfPostgres } from "./pgSchema.js";
 import { CUP_ID, GAP, OPENS, PlayWorld, START } from "./playWorld.js";
@@ -387,11 +387,11 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
     expect(await world.rows(`SELECT * FROM cup_checkpoints`)).toEqual([]);
   });
 
-  it("a table's result: points, exact bids, last-round points and places on its seats, and the table complete; a second result changes nothing", async () => {
+  it("a table's result: points, exact bids, last-round points, places and who was away on its seats, and the table complete; a second result changes nothing", async () => {
     await started(9);
-    const seats: cup.SeatScore[] = [
-      { seat: 0, points: 45, exactBids: 4, lastRoundPoints: 10, place: 2 },
-      { seat: 1, points: -15, exactBids: 0, lastRoundPoints: -5, place: 3 },
+    const seats: PlayedSeat[] = [
+      { seat: 0, points: 45, exactBids: 4, lastRoundPoints: 10, place: 2, away: false },
+      { seat: 1, points: -15, exactBids: 0, lastRoundPoints: -5, place: 3, away: true },
       { seat: 2, points: 60, exactBids: 5, lastRoundPoints: 15, place: 1 },
       { seat: 3, points: 90, exactBids: 6, lastRoundPoints: 20, place: null }
     ];
@@ -399,11 +399,11 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
     await play.saveResult(key(0, 3), 0, { rounds: 7, seats, at: NOW + 1_000 });
 
     const written = (await world.seats()).filter((row) => row.table_no === 3);
-    expect(written.map((row) => [row.seat, row.points, row.exact_bids, row.last_round_points, row.place, row.advanced])).toEqual([
-      [0, 45, 4, 10, 2, null],
-      [1, -15, 0, -5, 3, null],
-      [2, 60, 5, 15, 1, null],
-      [3, 90, 6, 20, null, null]
+    expect(written.map((row) => [row.seat, row.points, row.exact_bids, row.last_round_points, row.place, row.advanced, row.away])).toEqual([
+      [0, 45, 4, 10, 2, null, null],
+      [1, -15, 0, -5, 3, null, 1],
+      [2, 60, 5, 15, 1, null, null],
+      [3, 90, 6, 20, null, null, null]
     ]);
     expect((await world.tables()).map((row) => [row.table_no, row.state, row.round_no, row.completed_at])).toEqual([
       [1, "seated", 0, null],
@@ -412,7 +412,7 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
     ]);
     expect((await world.seats()).filter((row) => row.table_no !== 3).every((row) => row.points === 0 && row.place === null)).toBe(true);
 
-    await play.saveResult(key(0, 3), 0, { rounds: 9, seats: seats.map((seat) => ({ ...seat, points: 1, place: seat.place === null ? null : 1 })), at: NOW + 9_000 });
+    await play.saveResult(key(0, 3), 0, { rounds: 9, seats: seats.map((seat) => ({ ...seat, points: 1, place: seat.place === null ? null : 1, away: seat.away !== true })), at: NOW + 9_000 });
     expect((await world.seats()).filter((row) => row.table_no === 3)).toEqual(written);
     expect((await world.tables())[2]).toMatchObject({ round_no: 7, completed_at: NOW + 1_000 });
   });

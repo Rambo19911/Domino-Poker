@@ -1328,14 +1328,18 @@ function visitCountsSchema(t: DialectTypes): string {
 `;
 }
 
+/** A column for a table that is there already. SQLite cannot be told "if it is not there"; its runner takes a step once. */
+function addColumn(dialect: SchemaDialect, table: string, column: string): string {
+  return `ALTER TABLE ${table} ADD COLUMN ${dialect === "pg" ? "IF NOT EXISTS " : ""}${column};`;
+}
+
 /**
  * 0038: when an account was last here (`AuthStore.seen`). NULL: not since this column is there.
  * Only adds.
  */
 function lastSeenSchema(t: DialectTypes, dialect: SchemaDialect): string {
-  const addColumn = dialect === "pg" ? "ADD COLUMN IF NOT EXISTS" : "ADD COLUMN";
   return `
-  ALTER TABLE users ${addColumn} last_seen_at ${t.bigint};
+  ${addColumn(dialect, "users", `last_seen_at ${t.bigint}`)}
 `;
 }
 
@@ -1583,6 +1587,18 @@ function teamsSchema(t: DialectTypes): string {
 }
 
 /**
+ * 0043: `cup_seats.away` is 1 when the autopilot played the seat at the end of its match instead of its person, as
+ * `player_game_results.away` says it of a room's. Empty counts as played: so are the seats from before, those the
+ * release before writes after a rollback, and a bot's. The index is for the count of one account's games. Only adds.
+ */
+function cupSeatAwaySchema(dialect: SchemaDialect): string {
+  return `
+  ${addColumn(dialect, "cup_seats", "away INTEGER")}
+  CREATE INDEX IF NOT EXISTS idx_cup_seats_user ON cup_seats (user_id);
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1649,6 +1665,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0039_site_switches", up: siteSwitchesSchema(t) },
     { id: "0040_friends", up: friendsSchema(t) },
     { id: "0041_invites", up: invitesSchema(t) },
-    { id: "0042_teams", up: teamsSchema(t) }
+    { id: "0042_teams", up: teamsSchema(t) },
+    { id: "0043_cup_seat_away", up: cupSeatAwaySchema(dialect) }
   ];
 }

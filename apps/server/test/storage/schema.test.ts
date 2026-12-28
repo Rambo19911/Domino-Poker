@@ -44,7 +44,8 @@ const EXPECTED_IDS = [
   "0039_site_switches",
   "0040_friends",
   "0041_invites",
-  "0042_teams"
+  "0042_teams",
+  "0043_cup_seat_away"
 ];
 
 const SHARED_TABLES = [

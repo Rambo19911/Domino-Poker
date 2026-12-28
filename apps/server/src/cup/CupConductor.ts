@@ -69,7 +69,7 @@ export interface CupConductorDeps {
   readonly store: CupPlayStore;
   /** The wallet's two writes a settlement makes. */
   readonly money: SettlementDeps["money"];
-  readonly tables: Pick<CupTables, "open" | "restore" | "checkpointSaved" | "dispose" | "pause" | "waitingFor" | "nudge">;
+  readonly tables: Pick<CupTables, "open" | "restore" | "checkpointSaved" | "dispose" | "pause" | "waitingFor" | "nudge" | "publicViews">;
   readonly clock: Clock;
   /** Timers: the hint at the start instant, the heartbeat, and one for each open table's retries. */
   readonly createScheduler: () => TurnTimerScheduler;
@@ -579,7 +579,10 @@ export class CupConductor {
         });
       },
       onResult: (result) => {
-        const saved = { rounds: result.rounds.length, seats: cup.seatScores(result.ranking), at: this.clock() };
+        // Asked now, not when it is written: a seat can still be taken back while the write waits for its next try.
+        const away = this.onAutopilot(key);
+        const seats = cup.seatScores(result.ranking).map((seat) => ({ ...seat, away: away.includes(seat.seat) }));
+        const saved = { rounds: result.rounds.length, seats, at: this.clock() };
         this.write(opened, "result", () => this.store.saveResult(key, dealAttempt, saved), () => {
           opened.done = true;
           // The stage may be over now: the pass that follows finds out.
@@ -587,6 +590,12 @@ export class CupConductor {
         });
       }
     };
+  }
+
+  /** The people's seats the autopilot plays at a table hosted here, as everyone at the table is shown it. */
+  private onAutopilot(key: cup.TableKey): readonly cup.SeatNo[] {
+    const shown = this.tables.publicViews(key.cupId).find(({ view }) => nameOf(view) === nameOf(key));
+    return (shown?.view.seats ?? []).flatMap((seat) => (seat.kind === "user" && seat.control === "autopilot" ? [seat.seat] : []));
   }
 
   /**

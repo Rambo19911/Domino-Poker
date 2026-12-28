@@ -793,7 +793,8 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await count()).toBe(48);
       });
 
-      it("has a cup's table once it is complete, for the people who took a place there", async () => {
+      /** A cup with two heats that are over and a final that is not: "user-1" took a place in the first, "user-2" none in the second. */
+      const cup = async () => {
         await query(
           `INSERT INTO cups (id, game, local_start, tz, starts_at, state, entry_fee, guarantee, seed, seed_commit)
            VALUES ('c', 'domino_poker', 'x', 'UTC', 1, 'finished', 1, 0, 's', 'c') RETURNING id`
@@ -813,8 +814,24 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           `INSERT INTO cup_seats (cup_id, stage_idx, table_no, seat, user_id, place)
            VALUES ('c', 0, 1, 0, 'user-1', 4), ('c', 0, 2, 0, 'user-2', NULL), ('c', 1, 1, 0, 'user-1', 1) RETURNING seat`
         );
+      };
+
+      it("has a cup's table once it is complete, for the people who took a place there", async () => {
+        await cup();
         expect([await count(), await count(TODAY, TODAY + DAY, "user-2")]).toEqual([1, 0]);
         expect([await storage.countServerGames("user-1"), await storage.countServerGames("user-2")]).toEqual([1, 0]);
+      });
+
+      it("a cup's table whose end the autopilot played is none of the server's games, and a finished one like any other", async () => {
+        await cup();
+        await poker("mp:1:u", TODAY + 3);
+        const played = async () => [await storage.countServerGames("user-1"), await count(), await storage.listPlayedDays("user-1", TODAY)];
+        // As the release before writes a seat: it says nothing of who played it.
+        expect(await played()).toEqual([2, 2, ["20261224"]]);
+        for (const [away, serverGames] of [[1, 1], [0, 2]]) {
+          await query(`UPDATE cup_seats SET away = ${away} WHERE user_id = 'user-1' AND stage_idx = 0 RETURNING seat`);
+          expect(await played(), `${away}`).toEqual([serverGames, 2, ["20261224"]]);
+        }
       });
 
       it("believes a game against bots from 20 seconds a round", async () => {

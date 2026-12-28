@@ -555,6 +555,7 @@ export const wholeCups = (part: Part) => describeIfPostgres(`Weekly Cup: whole c
         if (view === undefined || view.moment.kind !== "over") continue;
         const written = allSeats.filter((row) => row.stage_idx === view.stage && row.table_no === view.tableNo);
         expect(view.seats.map((seat) => seat.points)).toEqual(written.map((row) => row.points));
+        expect(view.seats.map((seat) => (seat.kind === "user" && seat.control === "autopilot" ? 1 : null))).toEqual(written.map((row) => row.away));
         compared += 1;
       }
     }

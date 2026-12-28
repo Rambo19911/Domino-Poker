@@ -94,6 +94,7 @@ export interface SeatDbRow {
   readonly last_round_points: number;
   readonly place: number | null;
   readonly advanced: number | null;
+  readonly away: number | null;
 }
 
 export interface EntryDbRow {
@@ -457,7 +458,8 @@ export class PlayWorld {
         dispose: (key) => void closed.push(key),
         pause: () => undefined,
         waitingFor: () => undefined,
-        nudge: () => undefined
+        nudge: () => undefined,
+        publicViews: () => []
       },
       clock: this.clock.now,
       createScheduler: this.clock.createScheduler,
@@ -662,7 +664,7 @@ export class PlayWorld {
 
   seats(stage?: number): Promise<SeatDbRow[]> {
     return this.rows(
-      `SELECT stage_idx, table_no, seat, user_id, points, exact_bids, last_round_points, place, advanced FROM cup_seats
+      `SELECT stage_idx, table_no, seat, user_id, points, exact_bids, last_round_points, place, advanced, away FROM cup_seats
         WHERE cup_id = $1 AND ($2::int IS NULL OR stage_idx = $2) ORDER BY stage_idx, table_no, seat`,
       [CUP_ID, stage ?? null]
     );

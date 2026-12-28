@@ -72,6 +72,11 @@ export interface TableToOpen {
   readonly patrons?: readonly string[];
 }
 
+/** What a table's match gave one seat. `away`: the autopilot played it at the end instead of its person; left out, it did not. */
+export interface PlayedSeat extends cup.SeatScore {
+  readonly away?: boolean;
+}
+
 /** The stage a running cup is in: all its tables are opened with. */
 export interface StageToOpen {
   readonly cupId: string;
@@ -187,13 +192,14 @@ export interface CupPlayStore {
   saveCheckpoint(key: cup.TableKey, dealAttempt: number, rounds: number, stateJson: string): Promise<boolean>;
 
   /**
-   * T4. A table's match is over: its seats' scores and places, and the table
-   * complete. A second call changes nothing and is `true` again; `false`, and
-   * nothing written, if the table has been claimed again since `dealAttempt`.
+   * T4. A table's match is over: its seats' scores and places, who was away at
+   * the end, and the table complete. A second call changes nothing and is
+   * `true` again; `false`, and nothing written, if the table has been claimed
+   * again since `dealAttempt`.
    */
   saveResult(
     key: cup.TableKey,
     dealAttempt: number,
-    result: { readonly rounds: number; readonly seats: readonly cup.SeatScore[]; readonly at: number }
+    result: { readonly rounds: number; readonly seats: readonly PlayedSeat[]; readonly at: number }
   ): Promise<boolean>;
 }

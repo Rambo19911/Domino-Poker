@@ -153,6 +153,33 @@ describeIfPostgres("runMigrations on PostgreSQL", () => {
     expect((await accounts())[0]).toMatchObject({ id: "a", last_seen_at: "1766300000000" });
   });
 
+  it("0043 says of no seat there was that its person was away, nor of one the release before writes; run again it keeps what was written since", async () => {
+    const before = MIGRATIONS.filter((migration) => migration.id < "0043_cup_seat_away");
+    const migrations = MIGRATIONS.filter((migration) => migration.id <= "0043_cup_seat_away");
+    // As the release before seats somebody: it does not know the column.
+    const seat = (n: number) => schema.sql.query(`INSERT INTO cup_seats (cup_id, stage_idx, table_no, seat, user_id, place) VALUES ('c', 0, 1, ${n}, 'u${n}', ${n + 1})`);
+    const seats = async (): Promise<unknown[]> => (await schema.sql.query("SELECT * FROM cup_seats ORDER BY seat")).rows;
+    await runMigrations(pool(), { migrations: before });
+    await schema.sql.query(`INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at) SELECT u, u, u, 'h', 'avatar-01', 1, 1 FROM UNNEST(ARRAY['u0', 'u1']) AS u`);
+    await schema.sql.query(`INSERT INTO cups (id, game, local_start, tz, starts_at, state, entry_fee, guarantee) VALUES ('c', 'poker', 'x', 'UTC', 1, 'registration', 1, 0)`);
+    await schema.sql.query(`INSERT INTO cup_entries (cup_id, user_id, attempt, state) VALUES ('c', 'u0', 1, 'playing'), ('c', 'u1', 1, 'playing')`);
+    await schema.sql.query(`INSERT INTO cup_stages (cup_id, idx, rule, players, tables, rounds, state) VALUES ('c', 0, 'heats', 4, 1, 7, 'running')`);
+    await schema.sql.query(`INSERT INTO cup_tables (cup_id, stage_idx, table_no, state) VALUES ('c', 0, 1, 'running')`);
+    await seat(0);
+    const [old] = await seats();
+
+    expect(await runMigrations(pool(), { migrations })).toEqual(["0043_cup_seat_away"]);
+    await seat(1);
+    expect(await seats()).toEqual([
+      { ...(old as object), away: null },
+      { ...(old as object), seat: 1, user_id: "u1", place: 2, away: null }
+    ]);
+
+    await schema.sql.query("UPDATE cup_seats SET away = 1 WHERE seat = 0");
+    await schema.sql.query(MIGRATIONS.find((migration) => migration.id === "0043_cup_seat_away")!.up);
+    expect((await seats())[0]).toMatchObject({ user_id: "u0", away: 1 });
+  });
+
   it("a step put in before ones a database already has is applied there, and those are not run again", async () => {
     // Parts are written side by side, so a lower number can come later than a higher one.
     const late = "0037_visit_counts";

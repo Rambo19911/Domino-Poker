@@ -6,7 +6,7 @@ export interface FinishedGamesStore {
   countFinishedGames(userId: string, from: number, to: number): Promise<number>;
   /** The UTC days with at least one that ended at `from` (ms) or later, as `yyyymmdd`, the oldest first. */
   listPlayedDays(userId: string, from: number): Promise<readonly string[]>;
-  /** How many the server judged itself, ever: at its own tables, none that a browser reported. */
+  /** How many the server judged itself, ever: at its own tables, none that a browser reported, and none whose end the game played for the account. */
   countServerGames(userId: string): Promise<number>;
 }
 
@@ -19,7 +19,10 @@ interface FinishedGamesPart {
   readonly name: string;
   /** Played at a table of the server. The others are played in the browser, which reports them. */
   readonly atServer: boolean;
+  /** Ends inside its WHERE, so that a condition can follow. */
   readonly sql: (user: string) => string;
+  /** What must hold besides for a game the server judged to count as the account's. The other counts do not ask it. */
+  readonly andAtServer?: string;
 }
 
 /**
@@ -57,7 +60,8 @@ export const FINISHED_GAMES: readonly FinishedGamesPart[] = [
     sql: (user) => `
   SELECT 'cup:' || s.cup_id || ':' || s.stage_idx || ':' || s.table_no AS game, t.completed_at AS at FROM cup_seats s
     JOIN cup_tables t ON t.cup_id = s.cup_id AND t.stage_idx = s.stage_idx AND t.table_no = s.table_no
-   WHERE s.user_id = ${user} AND s.place IS NOT NULL AND t.state = 'complete'`
+   WHERE s.user_id = ${user} AND s.place IS NOT NULL AND t.state = 'complete'`,
+    andAtServer: " AND COALESCE(s.away, 0) = 0"
   },
   {
     name: "boss",
@@ -79,7 +83,9 @@ export const FINISHED_GAMES: readonly FinishedGamesPart[] = [
   }
 ];
 
-const SERVER_GAMES = FINISHED_GAMES.filter((part) => part.atServer);
+const SERVER_GAMES = FINISHED_GAMES.filter((part) => part.atServer).map(
+  (part): FinishedGamesPart => ({ ...part, sql: (user) => part.sql(user) + (part.andAtServer ?? "") })
+);
 
 /** The parts as one table of `game` and `at`. `user`: the parameter that is the account. */
 export function finishedGamesSql(user: "$1" | "?1", parts = FINISHED_GAMES): string {

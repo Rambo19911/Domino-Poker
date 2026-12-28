@@ -9,6 +9,7 @@ import {
   type CupInPlay,
   type CupPlayStore,
   type Lease,
+  type PlayedSeat,
   type StageEndFacts,
   type StageToOpen,
   type StartFacts,
@@ -442,7 +443,7 @@ export class PostgresCupPlayStore implements CupPlayStore {
   async saveResult(
     key: cup.TableKey,
     dealAttempt: number,
-    result: { readonly rounds: number; readonly seats: readonly cup.SeatScore[]; readonly at: number }
+    result: { readonly rounds: number; readonly seats: readonly PlayedSeat[]; readonly at: number }
   ): Promise<boolean> {
     const { seats } = result;
     // Written now, or written before by the same attempt: the attempt's result is in either way.
@@ -452,8 +453,8 @@ export class PostgresCupPlayStore implements CupPlayStore {
           WHERE cup_id = $1 AND stage_idx = $2 AND table_no = $3 AND state <> 'complete' AND deal_attempt = $11
          RETURNING 1),
        scored AS (
-         UPDATE cup_seats s SET points = r.points, exact_bids = r.exact_bids, last_round_points = r.last_round_points, place = r.place
-           FROM UNNEST($6::int[], $7::int[], $8::int[], $9::int[], $10::int[]) AS r(seat, points, exact_bids, last_round_points, place)
+         UPDATE cup_seats s SET points = r.points, exact_bids = r.exact_bids, last_round_points = r.last_round_points, place = r.place, away = r.away
+           FROM UNNEST($6::int[], $7::int[], $8::int[], $9::int[], $10::int[], $12::int[]) AS r(seat, points, exact_bids, last_round_points, place, away)
           WHERE s.cup_id = $1 AND s.stage_idx = $2 AND s.table_no = $3 AND s.seat = r.seat AND EXISTS (SELECT 1 FROM done))
        SELECT EXISTS (SELECT 1 FROM done)
            OR EXISTS (SELECT 1 FROM cup_tables WHERE cup_id = $1 AND stage_idx = $2 AND table_no = $3 AND state = 'complete' AND deal_attempt = $11) AS written`,
@@ -468,7 +469,8 @@ export class PostgresCupPlayStore implements CupPlayStore {
         seats.map((seat) => seat.exactBids),
         seats.map((seat) => seat.lastRoundPoints),
         seats.map((seat) => seat.place),
-        dealAttempt
+        dealAttempt,
+        seats.map((seat) => (seat.away === true ? 1 : null))
       ]
     );
     return writtenRow.parse(written.rows[0]).written;
