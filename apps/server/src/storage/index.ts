@@ -19,6 +19,8 @@ export { FriendStore } from "./FriendStore.js";
 export type { AskAnswer, FriendDeed, FriendList, FriendNews, FriendPerson, ReplyAnswer } from "./FriendStore.js";
 export { ReferralStore } from "./ReferralStore.js";
 export type { AccountReferrals, Claim, InviteBonus, Referral } from "./ReferralStore.js";
+export { TeamStore } from "./TeamStore.js";
+export type { Founded, FoundRefusal, Left, LeaveRefusal, NewTeam } from "./TeamStore.js";
 export { SwitchStore } from "./SwitchStore.js";
 export type { SwitchChange } from "./SwitchStore.js";
 export { isFinishedGamesStore } from "./finishedGames.js";

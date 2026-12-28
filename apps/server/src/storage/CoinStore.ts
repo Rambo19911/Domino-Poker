@@ -73,6 +73,8 @@ export type LedgerReason =
   // `ref` = `tree:step:<1-5>`; the fruit of a played day `tree:<yyyymmdd>`, the day of the game.
   | "tree_step"
   | "tree_fruit"
+  // Teams. The price of founding one, which is gone: `ref` = the team's id.
+  | "team_create"
   | ParcelReason;
 
 /**
@@ -87,9 +89,10 @@ export type LedgerReason =
  * paid for, so only `CoinStore.spend` and `BossTicketStore.buyBossTicket` write it, with its row of `store_spends`.
  * So is `pyramid_reward`: only `PyramidStore.settlePyramidRun` writes it, with the result it is paid for.
  * And `wheel_prize`: only `WheelStore.settleWheelSpin` writes it, with the spin.
+ * And `team_create`: only `TeamStore` writes it, with the team.
  * And every `ParcelReason`: only `ParcelStore.open` writes them, with the opening.
  */
-export type LedgerWriteReason = Exclude<LedgerReason, "slot_bet" | "slot_payout" | "store_spend" | "pyramid_reward" | "wheel_prize" | ParcelReason>;
+export type LedgerWriteReason = Exclude<LedgerReason, "slot_bet" | "slot_payout" | "store_spend" | "pyramid_reward" | "wheel_prize" | "team_create" | ParcelReason>;
 
 /** Viena (idempotenta) naudas kustība, ko piemēro `applyLedger`. */
 export interface LedgerEntryInput {

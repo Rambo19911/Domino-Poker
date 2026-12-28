@@ -1436,9 +1436,10 @@ function invitesSchema(t: DialectTypes): string {
 /**
  * 0042: teams, their bank, their crystal and their chat.
  *
- * `teams`: one row for each, also for a closed one, whose name and tag are free again. `leader_id` has no reference: an
- * account that is gone leaves the team in need of a leader, not without its row. `closed_through` is the last day whose
- * books are closed, `last_seq` the last line of the chat. `team_members`: one row for an account, so it is in one team.
+ * `teams`: one row for each, also for a closed one, whose name and tag are free again; by their keys two of them count as
+ * the same. `leader_id` has no reference: an account that is gone leaves the team in need of a leader, not without its row.
+ * `closed_through` is the last day whose books are closed, `last_seq` the last line of the chat. `team_members`: one row for
+ * an account, so it is in one team.
  * `team_departures`: how an account's last team ended, until it is in another. `team_applications` and `team_requests`:
  * who wants to come in, and who wants coins, one open request for each account. `team_ledger`: every movement of the bank,
  * with what was in it afterwards. `team_days`: the days on which somebody played, each paid once; NULL in `income` is not
@@ -1456,6 +1457,7 @@ function teamsSchema(t: DialectTypes): string {
     name            TEXT NOT NULL,
     name_key        TEXT NOT NULL,
     tag             TEXT NOT NULL,
+    tag_key         TEXT NOT NULL,
     crest           TEXT NOT NULL,
     leader_id       TEXT NOT NULL,
     invite_code     TEXT NOT NULL UNIQUE,
@@ -1474,7 +1476,7 @@ function teamsSchema(t: DialectTypes): string {
   );
 
   CREATE UNIQUE INDEX IF NOT EXISTS idx_teams_name ON teams (name_key) WHERE closed_at IS NULL;
-  CREATE UNIQUE INDEX IF NOT EXISTS idx_teams_tag ON teams (tag) WHERE closed_at IS NULL;
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_teams_tag ON teams (tag_key) WHERE closed_at IS NULL;
 
   CREATE TABLE IF NOT EXISTS team_members (
     user_id     TEXT NOT NULL PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
