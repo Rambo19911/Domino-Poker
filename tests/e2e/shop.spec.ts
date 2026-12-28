@@ -343,7 +343,7 @@ test.describe("a theme", () => {
     await other.close();
   });
 
-  test("brings what moves on its pictures at once, and takes it along: with every theme, and back to the standard look", async ({ page }) => {
+  test("brings what moves on its pictures at once, and takes it along: with every theme, back to the standard look, and as the account comes in", async ({ page }) => {
     const themes = STORE_CATALOG.filter(({ kind }) => kind === "theme");
     const account: Account = { ...newAccount(), owned: themes.map(({ id }) => id), saved: true };
     await watchLooks(page);
@@ -359,6 +359,12 @@ test.describe("a theme", () => {
     await equip.click();
     await expect(theme(page)).not.toHaveAttribute("data-theme");
     await expect(page.locator(".lobbyShell > .backgroundMotion")).toHaveAttribute("data-look", "default");
+    expect(await mixedLooks(page)).toEqual([]);
+
+    // Now the look is on the account only: the page begins with the standard one.
+    account.loadout = { theme: "theme.bubbles" };
+    await page.reload();
+    await expect(page.locator(".lobbyShell > .backgroundMotion")).toHaveAttribute("data-look", "bubbles");
     expect(await mixedLooks(page)).toEqual([]);
   });
 

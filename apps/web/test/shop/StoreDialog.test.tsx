@@ -727,14 +727,16 @@ describe("a theme", () => {
   });
 
   it("has the pictures the page itself is drawn with, and is as dark", () => {
+    /** The page's own picture. A theme's is shown in the Store as it is with all its things on it, at one moment. */
+    const onPage = (src: string): string => src.replace(/\/poster\/([\w-]+)\.jpg.*$/u, "/$1.svg");
     const tokens = readFileSync(join(process.cwd(), "styles/tokens.css"), "utf8");
     /** The dark layer over a screen, in the rule with this selector. */
     const scrim = (selector: string): number => Number(tokens.split(`\n${selector} {`)[1]?.split("}")[0]?.match(/--scrim: ([\d.]+);/u)?.[1]);
     for (const id of [undefined, ...STORE_CATALOG.filter(({ kind }) => kind === "theme").map((theme) => theme.id)]) {
       const { lobby, table } = themeArt(id);
       const theme = `[data-theme="${id?.replace("theme.", "")}"]`;
-      expect(tokens, id).toContain(`url("${lobby.src}")`);
-      expect(tokens, id).toContain(`url("${table.src}")`);
+      expect(tokens, id).toContain(`url("${onPage(lobby.src)}`);
+      expect(tokens, id).toContain(`url("${onPage(table.src)}`);
       expect(lobby.scrim, `${id}, lobby`).toBe(scrim(id === undefined ? ":root" : `${theme} .lobbyShell`));
       expect(table.scrim, `${id}, table`).toBe(scrim(id === undefined ? ":root" : `${theme} .gameShell.mpRoomBg`));
     }

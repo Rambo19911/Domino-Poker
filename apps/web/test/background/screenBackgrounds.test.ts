@@ -19,7 +19,6 @@ const moves = (path: string): boolean => path.endsWith(".svg") && /@keyframes|<a
 
 /** Not made anew yet. This list only gets shorter. */
 const STILL_TO_DO = [
-  "bubbles",
   "confetti",
   "luminous",
   "pop-out",
