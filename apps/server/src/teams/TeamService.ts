@@ -11,6 +11,7 @@ import {
   TeamStore,
   type Answer,
   type Applications,
+  type CallOffRefusal,
   type CoinRequest,
   type Decline,
   type Deposit,
@@ -27,6 +28,7 @@ import {
   type HandOver,
   type HandOverRefusal,
   type JoinRefusal,
+  type KeepRefusal,
   type Left,
   type LeaveRefusal,
   type ListedTeam,
@@ -119,6 +121,18 @@ export class TeamService {
 
   handOver(handOver: HandOver): Promise<Done | HandOverRefusal> {
     return this.teams.handOver(handOver, this.options.clock());
+  }
+
+  disband(leaderId: string, teamId: string): Promise<Done | "not_leader"> {
+    return this.teams.disband(leaderId, teamId, this.options.clock());
+  }
+
+  callOff(leaderId: string, teamId: string): Promise<Done | CallOffRefusal> {
+    return this.teams.callOff(leaderId, teamId, this.options.clock());
+  }
+
+  keep(userId: string, teamId: string): Promise<Done | KeepRefusal> {
+    return this.teams.keep(userId, teamId, this.options.clock());
   }
 
   apply(userId: string, teamId: string): Promise<Done | JoinRefusal> {

@@ -24,13 +24,15 @@ const RESULTS_LATE_MS = 2 * 60_000;
 
 /** Teams, as the server runs them. To be called before anybody can come (`TeamService.start`). */
 export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModule> {
-  const { db, clock, onlineSince, log } = options;
+  const { db, clock, onlineSince, arePayoutsOn, onBalance, log } = options;
   const start: ServerStart = { at: clock(), lastSightBefore: await lastSight(db) };
   const service = await TeamService.start(options);
   const awaySince = (now: number): number => absentSince(now, start);
   const rounds = new Rounds({
     store: new TeamStore(db, { onlineSince, absentSince: awaySince }),
     isAwayKnown: () => awaySince(clock()) !== -Infinity,
+    arePayoutsOn,
+    onBalance,
     clock,
     log
   });
@@ -44,7 +46,7 @@ export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModul
   };
 }
 
-interface RoundsOptions {
+interface RoundsOptions extends Pick<TeamServiceOptions, "arePayoutsOn" | "onBalance"> {
   readonly store: TeamStore;
   /** Not just after a start (`absentSince`): a look at the leaders would change nothing then, and the next is a day later. */
   readonly isAwayKnown: () => boolean;
@@ -73,6 +75,7 @@ class Rounds {
     const { store, clock } = this.options;
     const settled = (): number => clock() - RESULTS_LATE_MS;
     await this.each("closing the books of a day", () => store.withOpenDays(settled()), (teamId) => store.closeDays(teamId, settled()));
+    await this.each("closing disbanded teams", () => store.dueToClose(clock()), (teamId) => this.closeDisbanded(teamId));
     await this.each("ending old requests", () => store.withOverdueRequests(clock()), (teamId) => store.expireRequests(teamId, clock()));
     await this.each("forgetting old applications", () => store.overApplications(clock()), (one) => store.forgetApplication(one, clock()));
     await this.each("looking who leads", () => this.teamsToLookAt(), (teamId) => this.lookAt(teamId));
@@ -90,6 +93,13 @@ class Rounds {
     if (failed.length > 0) {
       this.options.log(`[teams] ${what} failed (${failed.length} x, ${failureKind(failed[0])}), and is tried again in the next round`);
     }
+  }
+
+  /** Its bank is paid out with it: while payouts are switched off it waits, and is due again in the next round. */
+  private async closeDisbanded(teamId: string): Promise<void> {
+    const { store, arePayoutsOn, onBalance, clock } = this.options;
+    if (!arePayoutsOn()) return;
+    (await store.closeDisbanded(teamId, clock())).forEach(({ userId, balance }) => onBalance(userId, balance));
   }
 
   private async teamsToLookAt(): Promise<readonly string[]> {

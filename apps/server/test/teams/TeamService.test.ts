@@ -258,6 +258,32 @@ describe("TeamService", () => {
     });
   });
 
+  it("is disbanded, saved and taken back by the clock, and a saved team's bank waits also while payouts are on", async () => {
+    const WEEK = TEAM_CONFIG.disbandDays * 86_400_000;
+    const { teamId } = (await found("ann")) as Founded;
+    await teams.apply("bob", teamId);
+    await teams.letIn({ leaderId: "ann", teamId, applicantId: "bob" });
+    rows("UPDATE teams SET bank = 100");
+    const give = () => teams.give({ leaderId: "bob", teamId, pressId: `${now}`, memberId: "bob", amount: 1 });
+
+    expect(await teams.disband("ann", teamId)).toEqual({ isNew: true });
+    now += WEEK;
+    expect([await teams.callOff("ann", teamId), await teams.keep("bob", teamId)]).toEqual(["too_late", "too_late"]);
+    now -= 1;
+    expect(await teams.callOff("ann", teamId)).toEqual({ isNew: true });
+
+    expect(await teams.disband("ann", teamId)).toEqual({ isNew: true });
+    // Neither of them moves a coin of the bank, so the switch does not hold them.
+    arePayoutsOn = false;
+    now += WEEK - 1;
+    expect([await teams.keep("ann", teamId), await teams.keep("bob", teamId)]).toEqual(["not_yours", { isNew: true }]);
+    expect(rows("SELECT leader_id, payouts_from FROM teams")).toEqual([{ leader_id: "bob", payouts_from: now + 1 }]);
+    arePayoutsOn = true;
+    expect(await give()).toBe("payouts_wait");
+    now += 1;
+    expect(await give()).toEqual({ isNew: true });
+  });
+
   describe("coins for the bank", () => {
     const DAY = 86_400_000;
     const { trustDays, trustGames } = TEAM_CONFIG;

@@ -5403,6 +5403,414 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           expect(left).toEqual([`${people[2]} ${teamIds[0]}`, `${people[2]} ${teamIds[1]}`].sort());
         }
       });
+
+      const disband = (teamId: string, leaderId = "ann", at = NOW + 5) => teams.disband(leaderId, teamId, at);
+      const callOff = (teamId: string, leaderId = "ann", at = NOW + 6) => teams.callOff(leaderId, teamId, at);
+      const keep = (userId: string, teamId: string, at = NOW + 6) => teams.keep(userId, teamId, at);
+      /** When a team closes that was disbanded at `NOW + 5`. */
+      const CLOSES = NOW + 5 + TEAM_CONFIG.disbandDays * DAY;
+      /** What the team itself says of its end. */
+      const endOf = async (teamId: string) => {
+        const [row] = (await query(`SELECT disbands_at, disbands_by, payouts_from, closed_at FROM teams WHERE id = '${teamId}'`)) as readonly Record<string, unknown>[];
+        const [closes, payouts, closed] = ["disbands_at", "payouts_from", "closed_at"].map((column) => integer.nullable().parse(row![column]));
+        return { closes, by: row!.disbands_by, payouts, closed };
+      };
+      /** The lines of the chat about the end of a team, with all they tell. */
+      const endLines = async (teamId: string) =>
+        ((await query(`SELECT kind, author_id, data FROM team_messages WHERE team_id = '${teamId}' AND kind IN ('disband', 'kept') ORDER BY seq`)) as readonly { readonly kind: string; readonly author_id: string; readonly data: unknown }[]).map(({ data, ...line }) => ({
+          ...line,
+          data: typeof data === "string" ? JSON.parse(data) : data
+        }));
+      const byName = <Row extends { readonly userId: string }>(rows: readonly Row[]) => [...rows].sort((one, other) => (one.userId < other.userId ? -1 : 1));
+
+      it("ten coins among three members: on the day each gets three, one is burned, and the team is closed, once", async () => {
+        const teamId = await teamOf("ann");
+        for (const id of ["bob", "cat"]) await put(teamId, id);
+        await join("dan");
+        await income(teamId, 10);
+        await asked("cat", teamId, 5);
+        await apply("dan", teamId, CLOSES - 1);
+        const all = await allCoins();
+        expect(await disband(teamId)).toEqual({ isNew: true });
+        const chat = await lines(teamId);
+
+        // A server whose clock says that it is not yet time does nothing.
+        expect([await teams.dueToClose(CLOSES - 1), await teams.closeDisbanded(teamId, CLOSES - 1)]).toEqual([[], []]);
+        expect([await members(), await bankOf(teamId), await teams.dueToClose(CLOSES)]).toEqual([["ann", "bob", "cat"], 10, [teamId]]);
+
+        const paid = await teams.closeDisbanded(teamId, CLOSES);
+
+        const balances = [["ann", 3], ["bob", TEAM_PRICE + 3], ["cat", TEAM_PRICE + 3]] as const;
+        expect(byName(paid)).toEqual(balances.map(([userId, balance]) => ({ userId, balance })));
+        const rows = (await books()).filter(({ reason }) => reason !== "income").sort((one, other) => one.created_at - other.created_at);
+        expect(rows.slice(0, 3).map(({ member_id }) => member_id).sort()).toEqual(["ann", "bob", "cat"]);
+        for (const row of rows.slice(0, 3)) expect(row).toMatchObject({ team_id: teamId, delta: -3, reason: "share", ref: teamId, by_id: null });
+        expect(rows.slice(3)).toEqual([{ team_id: teamId, delta: -1, balance: 0, reason: "burned", ref: teamId, member_id: null, by_id: null, created_at: CLOSES + 3 }]);
+        for (const [id, balance] of balances) {
+          expect(await storage.getBalance(id)).toBe(balance);
+          expect(await purseRows(id)).toMatchObject([{ reason: "team_share", delta: 3, ref: teamId, createdAt: CLOSES }]);
+          // Each is told so once, whoever disbanded it.
+          expect(await departureOf(id)).toEqual({ team_id: teamId, left_at: CLOSES, how: "closed", share: 3, reason: null, seen: 0 });
+        }
+        expect([await members(), (await endOf(teamId)).closed, await requests(teamId), await applications(), await allCoins()]).toEqual([[], CLOSES, ["cat 5 cancelled"], [], all - 1]);
+        // Nobody is there to read of it.
+        expect(await lines(teamId)).toEqual(chat);
+
+        expect([await teams.dueToClose(CLOSES + DAY), await teams.closeDisbanded(teamId, CLOSES + DAY), await teams.closeDisbanded("no team", CLOSES)]).toEqual([[], [], []]);
+        expect([await allCoins(), (await books()).length]).toEqual([all - 1, 5]);
+        // Its name is free, and nobody waits for another team.
+        const next = (await found("dan", { name: called("Of ann"), tag: called("ann") })) as Founded;
+        for (const id of ["ann", "bob", "cat"]) await joinBy(next.teamId, id, CLOSES, "dan");
+        expect(await departureOf("ann")).toBeUndefined();
+      });
+
+      it("two members save the team at once: who disbanded it leaves alone and takes nothing along, there is one new leader and one line", async () => {
+        const [teamId, foxes] = [await teamOf("ann"), await teamOf("bob")];
+        await join("dan");
+        for (const id of ["dan", "cat"]) await put(teamId, id);
+        here.set("cat", NOW);
+        await income(teamId, 100);
+        await disband(teamId);
+        await openLines();
+
+        const answers = await Promise.all(["dan", "cat", "dan", "cat"].map((id) => keep(id, teamId)));
+
+        expect(answers.filter((answer) => answer !== "not_disbanding")).toEqual([{ isNew: true }]);
+        const saver = answers.findIndex((answer) => answer !== "not_disbanding") % 2 === 0 ? "dan" : "cat";
+        // Who leads is not who was faster: it is the freshest, as after any leader who leaves.
+        expect([await members(), await leaderOf(teamId), await endOf(teamId)]).toEqual([["bob", "cat", "dan"], "cat", { closes: null, by: null, payouts: CLOSES, closed: null }]);
+        expect(await lines(teamId)).toEqual(["1 created, ann, ANN", "2 disband, ann, ANN", `3 kept, ${saver}, ${saver.toUpperCase()}`, "4 left, ann, ANN", "5 leader, cat, CAT"]);
+        expect((await endLines(teamId)).at(-1)).toEqual({ kind: "kept", author_id: saver, data: { name: saver.toUpperCase(), saved: true } });
+        expect([await bankOf(teamId), await storage.getBalance("ann")]).toEqual([100, 0]);
+        // As whoever leaves: seven days before another team, and the way back to this one is open.
+        expect(await departureOf("ann")).toEqual({ team_id: teamId, left_at: NOW + 6, how: "left", share: null, reason: null, seen: 1 });
+        expect([await apply("ann", foxes, NOW + 7), await apply("ann", teamId, NOW + 7)]).toEqual(["waits", { isNew: true }]);
+        expect([await teams.dueToClose(CLOSES + DAY), await teams.closeDisbanded(teamId, CLOSES + DAY)]).toEqual([[], []]);
+      });
+
+      it("after the seventh day it is too late: nobody saves the team or takes it back, also while it waits for its end", async () => {
+        const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+        await join("dan");
+        for (const [teamId, id] of [[owls, "cat"], [foxes, "dan"]] as const) await put(teamId, id);
+        for (const [teamId, leader] of [[owls, "ann"], [foxes, "bob"]] as const) await disband(teamId, leader);
+        const before = [await members(), await lines(owls)];
+        for (const at of [CLOSES, CLOSES + 3 * DAY]) expect([await keep("cat", owls, at), await callOff(owls, "ann", at), await disband(owls, "ann", at)], `${at}`).toEqual(["too_late", "too_late", { isNew: false }]);
+        expect([await members(), await lines(owls), await endOf(owls)]).toEqual([...before, { closes: CLOSES, by: "ann", payouts: null, closed: null }]);
+        // A moment before it is not.
+        expect([await keep("dan", foxes, CLOSES - 1), await callOff(owls, "ann", CLOSES - 1)]).toEqual([{ isNew: true }, { isNew: true }]);
+
+        await disband(owls);
+        await teams.closeDisbanded(owls, CLOSES);
+        expect([await keep("cat", owls, CLOSES), await callOff(owls, "ann", CLOSES), await disband(owls, "ann", CLOSES)]).toEqual(["not_member", "not_leader", "not_leader"]);
+      });
+
+      it("the bank of a saved team gives nothing out until the day on which it would have closed, whoever leads by then; it goes on taking", async () => {
+        const teamId = await teamOf("ann");
+        for (const id of ["bob", "cat"]) await put(teamId, id, NOW + 1);
+        await income(teamId, 1_000);
+        await disband(teamId);
+        // Until then the leader gives as always.
+        expect(await give(teamId, "cat", 1, { pressId: "before", at: NOW + 6 })).toEqual(paidTo("cat"));
+        expect(await keep("cat", teamId, NOW + 7)).toEqual({ isNew: true });
+        expect(await leaderOf(teamId)).toBe("bob");
+        const wish = await asked("cat", teamId, 10, { at: NOW + 8 });
+        const refused = async (leaderId: string, at: number) => [
+          await give(teamId, leaderId, 1, { leaderId, at }), await give(teamId, null, 1, { leaderId, at }), await give(teamId, leaderId, 5_000, { leaderId, at }), await grant(teamId, [[wish, 10]], leaderId, at)
+        ];
+        const WAITS = Array(4).fill("payouts_wait");
+        const before = await books();
+        expect([await refused("bob", NOW + 8), await refused("bob", CLOSES - 1)]).toEqual([WAITS, WAITS]);
+        // Neither another leader nor a new end that is called off brings the day nearer.
+        await handOver(teamId, "cat", "bob");
+        expect([await disband(teamId, "cat", NOW + 9), await refused("cat", NOW + 9), await callOff(teamId, "cat", NOW + 10), await refused("cat", CLOSES - 1)]).toEqual([{ isNew: true }, WAITS, { isNew: true }, WAITS]);
+        expect([await books(), await requests(teamId)]).toEqual([before, ["cat 10 open"]]);
+        expect(await give(teamId, "bob", 1, { leaderId: "ann", at: NOW + 9 })).toBe("not_leader");
+
+        // Coins come in, and who is removed still gets the share.
+        expect(await deposit("bob", teamId, 401)).toMatchObject({ isNew: true });
+        expect(await remove(teamId, "bob", NOW + 11, "cat")).toMatchObject({ share: 401 });
+        expect(await teams.decline({ leaderId: "cat", teamId, requestId: wish, answer: null }, NOW + 11)).toEqual({ isNew: true });
+
+        expect(await give(teamId, "cat", 999, { leaderId: "cat", at: CLOSES })).toEqual(paidTo("cat"));
+        expect(await bankOf(teamId)).toBe(0);
+      });
+
+      it("saved twice, the bank waits for the later of the two days", async () => {
+        const teamId = await teamOf("ann");
+        for (const id of ["bob", "cat"]) await put(teamId, id);
+        await income(teamId, 1_000);
+        await disband(teamId);
+        await keep("cat", teamId, NOW + 6);
+        await disband(teamId, "bob", NOW + 5 + DAY);
+        await keep("cat", teamId, NOW + 6 + DAY);
+        const toSelf = (at: number) => give(teamId, "cat", 1, { leaderId: "cat", at });
+        expect([await members(), await toSelf(CLOSES), await toSelf(CLOSES + DAY - 1), await toSelf(CLOSES + DAY)]).toEqual([["cat"], "payouts_wait", "payouts_wait", paidTo("cat")]);
+      });
+
+      it("until the day everything goes on, and whoever leads the team by then can take it back", async () => {
+        const [teamId, foxes] = [await teamOf("ann"), await teamOf("bob")];
+        await join("dan");
+        await put(teamId, "cat");
+        for (const who of ["cat", "bob", "nobody"]) expect([await disband(teamId, who), await callOff(teamId, who)], who).toEqual(["not_leader", "not_leader"]);
+        expect([await disband("no team"), await callOff(teamId)]).toEqual(["not_leader", { isNew: false }]);
+        expect(await endLines(teamId)).toEqual([]);
+
+        expect(await disband(teamId)).toEqual({ isNew: true });
+        // Sent again, or meant as a push: the day stays the same.
+        for (const at of [NOW + 9, NOW - DAY]) expect(await disband(teamId, "ann", at)).toEqual({ isNew: false });
+        expect(await endLines(teamId)).toEqual([{ kind: "disband", author_id: "ann", data: { name: "ANN", closesAt: CLOSES } }]);
+
+        await deposit("cat", teamId, 500);
+        await joinBy(teamId, "dan", NOW + 6);
+        expect(await grant(teamId, [[await asked("dan", teamId, 7, { at: NOW + 7 }), 7]], "ann", NOW + 8)).toEqual(paidTo("dan"));
+        await handOver(teamId, "cat");
+        expect([await disband(teamId, "cat", NOW + DAY), await callOff(teamId, "ann")]).toEqual([{ isNew: false }, "not_leader"]);
+        expect([await endOf(teamId), await endOf(foxes)]).toEqual([{ closes: CLOSES, by: "ann", payouts: null, closed: null }, { closes: null, by: null, payouts: null, closed: null }]);
+
+        expect(await callOff(teamId, "cat", CLOSES - 1)).toEqual({ isNew: true });
+        expect(await callOff(teamId, "cat", CLOSES - 1)).toEqual({ isNew: false });
+        expect((await endLines(teamId)).slice(1)).toEqual([{ kind: "kept", author_id: "cat", data: { name: "CAT", saved: false } }]);
+        expect([await members(), await leaderOf(teamId), await bankOf(teamId), await endOf(teamId)]).toEqual([["ann", "bob", "cat", "dan"], "cat", 493, { closes: null, by: null, payouts: null, closed: null }]);
+        // Nobody had to be saved from anything: the bank gives as before.
+        expect(await give(teamId, "ann", 1, { leaderId: "cat", at: CLOSES - 1 })).toEqual(paidTo("ann"));
+
+        // Disbanded anew it has seven days anew.
+        expect(await disband(teamId, "cat", CLOSES - 1)).toEqual({ isNew: true });
+        expect([await teams.dueToClose(CLOSES + 6 * DAY), await teams.dueToClose(CLOSES - 1 + 7 * DAY)]).toEqual([[], [teamId]]);
+      });
+
+      it("whoever disbanded the team does not save it, also when another leads by then; every other member can, and nobody from outside", async () => {
+        const [teamId, foxes] = [await teamOf("ann"), await teamOf("bob")];
+        await put(teamId, "cat");
+        await disband(foxes, "bob");
+        expect(await keep("cat", teamId)).toBe("not_disbanding");
+        await disband(teamId);
+        for (const [who, team] of [["bob", teamId], ["nobody", teamId], ["cat", foxes], ["cat", "no team"]] as const) expect(await keep(who, team), who).toBe("not_member");
+        expect(await keep("ann", teamId)).toBe("not_yours");
+        await handOver(teamId, "cat");
+        expect(await keep("ann", teamId)).toBe("not_yours");
+        expect(await endLines(teamId)).toHaveLength(1);
+
+        expect(await keep("cat", teamId)).toEqual({ isNew: true });
+        // Cat led already.
+        expect([await members(), await leaderOf(teamId), (await lines(teamId)).slice(2)]).toEqual([["bob", "cat"], "cat", ["3 leader, cat, CAT", "4 kept, cat, CAT", "5 left, ann, ANN"]]);
+        expect((await endOf(foxes)).closes).toBe(CLOSES);
+      });
+
+      it("a team is saved with nobody leaving when who disbanded it is no member any more; who came back meanwhile leaves", async () => {
+        for (const [n, goes] of [(id: string, teamId: string) => leave(id, teamId), async (id: string, teamId: string, next: string) => [await handOver(teamId, next, id), await remove(teamId, id, NOW + 5, next)], (id: string) => storage.hardDeleteUser(id)].entries()) {
+          const [lead, next, third] = [`lead-${n}`, `next-${n}`, `third-${n}`];
+          for (const id of [lead, next, third]) await join(id);
+          const teamId = await teamOf(lead);
+          for (const [at, id] of [next, third].entries()) await put(teamId, id, NOW + 1 + at);
+          await disband(teamId, lead);
+          await goes(lead, teamId, next);
+          expect((await endOf(teamId)).closes).toBe(CLOSES);
+          if (n === 0) await joinBy(teamId, lead, NOW + 6, next);
+
+          expect(await keep(third, teamId, NOW + 7), `${n}`).toEqual({ isNew: true });
+
+          expect(await query(`SELECT user_id FROM team_members WHERE team_id = '${teamId}' ORDER BY user_id`)).toEqual([{ user_id: next }, { user_id: third }]);
+          // The account that is gone led until somebody looked.
+          expect(await leaderOf(teamId)).toBe(next);
+          expect(await endOf(teamId)).toEqual({ closes: null, by: null, payouts: CLOSES, closed: null });
+        }
+      });
+
+      it.each([
+        [4_000_000_003, 1_000_000_000],
+        // More for each than PostgreSQL has room for in a purse.
+        [12_000_000_000, WALLET_LIMIT]
+      ])("%i coins among four: a full purse takes what fits and holds up nobody, and what does not fit is burned", async (bank, share) => {
+        const teamId = await teamOf("ann");
+        // Eve has never had a coin.
+        await storage.createUser(makeUser({ id: "eve", username: "EVE", usernameNorm: "eve" }));
+        for (const id of ["bob", "cat", "eve"]) await put(teamId, id);
+        await earn("bob", WALLET_LIMIT - 100 - TEAM_PRICE);
+        // Prizes have made it fuller than coins of a bank may.
+        await earn("cat", WALLET_LIMIT + 5 - TEAM_PRICE);
+        await income(teamId, bank);
+        const all = await allCoins();
+        await disband(teamId);
+
+        const paid = await teams.closeDisbanded(teamId, CLOSES);
+
+        expect(byName(paid)).toEqual([{ userId: "ann", balance: share }, { userId: "bob", balance: WALLET_LIMIT }, { userId: "eve", balance: share }]);
+        expect(await Promise.all(["ann", "bob", "cat", "eve"].map((id) => storage.getBalance(id)))).toEqual([share, WALLET_LIMIT, WALLET_LIMIT + 5, share]);
+        const burned = bank - 2 * share - 100;
+        expect((await books()).filter(({ reason }) => reason === "burned")).toMatchObject([{ delta: -burned, balance: 0 }]);
+        expect([await allCoins(), (await books()).filter(({ reason }) => reason === "share").length]).toEqual([all - burned, 3]);
+        // What each reads is what they were paid.
+        for (const [id, coins] of [["ann", share], ["bob", 100], ["cat", 0], ["eve", share]] as const) expect(await departureOf(id), id).toMatchObject({ how: "closed", share: coins });
+      });
+
+      it("fewer coins than members are burned, and of an empty bank nothing is written; the team closes all the same", async () => {
+        for (const [who, coins] of [["ann", 2], ["bob", 0]] as const) {
+          const teamId = await teamOf(who);
+          await fill(teamId, 2);
+          if (coins > 0) await income(teamId, coins);
+          await disband(teamId, who);
+          expect(await teams.closeDisbanded(teamId, CLOSES)).toEqual([]);
+          expect((await books()).filter(({ team_id, reason }) => team_id === teamId && reason !== "income").map(({ reason, delta }) => `${reason} ${delta}`)).toEqual(coins > 0 ? ["burned -2"] : []);
+          expect([(await endOf(teamId)).closed, await departureOf(who), await purseRows(who)]).toMatchObject([CLOSES, { how: "closed", share: 0 }, []]);
+          await allCoins();
+        }
+      });
+
+      it("a team that nobody is in any more ends on its day too; one that was left by all before is ended once", async () => {
+        const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+        await income(owls, 50);
+        await income(foxes, 7);
+        for (const [teamId, leader] of [[owls, "ann"], [foxes, "bob"]] as const) await disband(teamId, leader);
+        await storage.hardDeleteUser("ann");
+        await leave("bob", foxes);
+        expect(await teams.dueToClose(CLOSES)).toEqual([owls]);
+        for (const teamId of [owls, foxes]) expect(await teams.closeDisbanded(teamId, CLOSES)).toEqual([]);
+        expect([(await endOf(owls)).closed, (await endOf(foxes)).closed]).toEqual([CLOSES, NOW + 5]);
+        expect((await books()).filter(({ reason }) => reason === "burned").map(({ delta }) => delta).sort()).toEqual([-50, -7]);
+        await allCoins();
+      });
+
+      it("who left a team, founded one and disbanded it is free at once on the day, for any team", async () => {
+        const [owls, bears] = [await teamOf("ann"), await teamOf("bob")];
+        await joinBy(owls, "cat");
+        await leave("cat", owls);
+        const foxes = ((await found("cat", { name: called("Foxes"), tag: called("FOX") })) as Founded).teamId;
+        await disband(foxes, "cat");
+        await teams.closeDisbanded(foxes, CLOSES);
+        expect(await departureOf("cat")).toEqual({ team_id: foxes, left_at: CLOSES, how: "closed", share: 0, reason: null, seen: 0 });
+        await joinBy(bears, "cat", CLOSES, "bob");
+      });
+
+      it("the books of the days are closed before the team is, and before who disbanded it leaves: each day counts them", async () => {
+        const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+        await join("dan");
+        for (const [teamId, id] of [[owls, "cat"], [foxes, "dan"]] as const) await put(teamId, id);
+        for (const [teamId, leader] of [[owls, "ann"], [foxes, "bob"]] as const) await disband(teamId, leader);
+        await play(CLOSES - DAY, "ann", "bob", "cat", "dan");
+        await keep("dan", foxes, CLOSES - 1);
+        await teams.closeDisbanded(owls, CLOSES);
+        await teams.closeDays(owls, CLOSES + 9 * DAY);
+        for (const teamId of [owls, foxes]) expect(await days(teamId)).toEqual(["20270121: 2, 0, null"]);
+      });
+
+      it("random people who disband, save, call off, give, come and go for a year: no team closes or gives before its day, and every coin is somewhere", async () => {
+        let seed = 5;
+        const random = () => (seed = (seed * 1_103_515_245 + 12_345) & 0x7fffffff) / 0x7fffffff;
+        const oneOf = <T>(all: readonly T[]): T => all[Math.floor(random() * all.length)]!;
+        const people = Array.from({ length: 8 }, (_, n) => `p${n}`);
+        for (const id of people) await join(id, 40 * TEAM_PRICE);
+        /** Who is in the team, who disbanded it and when, and from when on a saved one gives coins, as a second count. */
+        interface Known { readonly members: Set<string>; disbanded: { readonly at: number; readonly by: string } | null; savedUntil: number }
+        const known = new Map<string, Known>();
+        const all = await allCoins();
+        let gone = 0;
+        const happened = new Map<string, number>();
+        for (let step = 0, at = NOW; step < 700; step += 1) {
+          at += Math.floor(random() * DAY);
+          const who = oneOf(people);
+          const [teamId, team] = [...known].find(([, { members: inside }]) => inside.has(who)) ?? [undefined, undefined];
+          if (teamId === undefined) {
+            await query("DELETE FROM team_departures");
+            const [other, into] = oneOf([...known, [undefined, undefined]]);
+            if (other === undefined) {
+              const answer = await teams.found({ founderId: who, pressId: `${step}`, name: called(`Team ${step}`), tag: called(`T${step}`), crest: "c" }, at);
+              known.set((answer as Founded).teamId, { members: new Set([who]), disbanded: null, savedUntil: 0 });
+              gone += TEAM_PRICE;
+            } else {
+              await joinBy(other, who, at, await leaderOf(other));
+              into!.members.add(who);
+            }
+          } else {
+            const leads = (await leaderOf(teamId)) === who;
+            const { disbanded } = team;
+            const isLate = disbanded !== null && at >= disbanded.at + 7 * DAY;
+            const what = oneOf(["disband", "disband", "keep", "call off", "give", "give", "deposit", "deposit", "leave", "hand over"]);
+            const answer = await {
+              disband: () => disband(teamId, who, at),
+              keep: () => keep(who, teamId, at),
+              "call off": () => callOff(teamId, who, at),
+              give: () => give(teamId, who, 1 + Math.floor(random() * 50), { leaderId: who, pressId: `${step}`, at }),
+              deposit: () => deposit(who, teamId, 1 + Math.floor(random() * 5_000), `${step}`, at),
+              leave: () => teams.leave(who, teamId, at),
+              "hand over": () => teams.handOver({ leaderId: who, teamId, memberId: oneOf([...team.members]) }, at)
+            }[what]!();
+            happened.set(`${what}: ${typeof answer === "object" ? "done" : answer}`, 1);
+            const may: { readonly [deed: string]: boolean } = {
+              disband: leads, keep: disbanded !== null && !isLate && disbanded.by !== who, "call off": leads && !isLate, deposit: true, leave: true
+            };
+            if (what in may) expect(typeof answer === "object", `${what} ${step}: ${JSON.stringify(answer)}`).toBe(may[what]);
+            if (what === "give" && answer !== "insufficient_bank") expect(answer).toEqual(!leads ? "not_leader" : at < team.savedUntil ? "payouts_wait" : paidTo(who));
+            if (typeof answer === "object") {
+              if (what === "disband") team.disbanded ??= { at, by: who };
+              if (what === "call off") team.disbanded = null;
+              if (what === "keep") {
+                team.members.delete(disbanded!.by);
+                [team.disbanded, team.savedUntil] = [null, disbanded!.at + 7 * DAY];
+              }
+              if (what === "leave") team.members.delete(who);
+              if (team.members.size === 0) known.delete(teamId);
+            }
+          }
+          const over = [...known].filter(([, { disbanded }]) => disbanded !== null && at >= disbanded.at + 7 * DAY);
+          expect([...(await teams.dueToClose(at))].sort()).toEqual(over.map(([id]) => id).sort());
+          // The loop comes, or it does not.
+          for (const [id, { members: inside }] of random() < 0.3 ? over : []) {
+            const share = Math.floor((await bankOf(id)) / inside.size);
+            expect((await teams.closeDisbanded(id, at)).map(({ userId }) => userId).sort()).toEqual(share > 0 ? [...inside].sort() : []);
+            for (const member of inside) expect(await departureOf(member)).toMatchObject({ how: "closed", team_id: id, share });
+            known.delete(id);
+            happened.set("closed", 1);
+          }
+          expect(await members()).toEqual([...known.values()].flatMap(({ members: inside }) => [...inside]).sort());
+        }
+        const burned = (await books()).filter(({ reason }) => reason === "burned").reduce((sum, { delta }) => sum - delta, 0);
+        expect(all - (await allCoins())).toBe(gone + burned);
+        for (const one of ["closed", "keep: done", "keep: too_late", "keep: not_yours", "call off: done", "call off: too_late", "give: done", "give: payouts_wait"]) expect([...happened.keys()]).toContain(one);
+      });
+
+      it("ended many times at once, as others leave, put coins in, save it by another clock or are deleted: it ends once or not at all, nobody waits in a circle, and no coin is lost or made", async () => {
+        const seen = new Set<string>();
+        for (let round = 0; round < 20; round += 1) {
+          const [lead, goes, stays, waits] = ["lead", "goes", "stays", "waits"].map((what) => `${what}-${round}`) as [string, string, string, string];
+          for (const id of [lead, goes, stays, waits]) await join(id);
+          const teamId = await teamOf(lead);
+          for (const id of [goes, stays]) await put(teamId, id);
+          await apply(waits, teamId, CLOSES - 1);
+          await query(`INSERT INTO team_ledger (id, team_id, delta, balance, reason, ref, created_at) VALUES ('of ${teamId}', '${teamId}', 1000, 1000, 'income', 'day', ${NOW + 2})`);
+          await query(`UPDATE teams SET bank = 1000 WHERE id = '${teamId}'`);
+          await asked(goes, teamId, 5, { at: CLOSES - 1 });
+          await disband(teamId, lead);
+          const all = await allCoins();
+          const gone = [goes, lead, waits][round % 3]!;
+          await openLines();
+          const end = () => teams.closeDisbanded(teamId, CLOSES);
+          const others = [
+            () => keep(stays, teamId, CLOSES - 1), () => callOff(teamId, lead, CLOSES - 1), () => teams.leave(goes, teamId, CLOSES), () => give(teamId, stays, 30, { leaderId: lead, at: CLOSES }), () => letIn(teamId, waits, CLOSES, lead)
+          ];
+          const other = others[round % others.length]!;
+          const [ends, rest] = await Promise.all([Promise.allSettled([end(), end(), end()]), Promise.allSettled([storage.hardDeleteUser(gone), deposit(stays, teamId, 100, "at once", CLOSES), other()])]);
+          expect(rejected([...ends, ...rest])).toEqual([]);
+
+          const { closes, closed } = await endOf(teamId);
+          const inside = (await query(`SELECT user_id FROM team_members WHERE team_id = '${teamId}'`)).length;
+          seen.add(closed === null ? "goes on" : "closed");
+          // Closed with everybody out and nothing in the bank, or as it was before with nobody paid.
+          if (closed === null) expect([closes, inside > 0]).toEqual([null, true]);
+          else expect([closes, closed, inside, await bankOf(teamId)]).toEqual([CLOSES, CLOSES, 0, 0]);
+          const rows = (await books()).filter(({ team_id }) => team_id === teamId);
+          const paid = ends.flatMap((answer) => (answer.status === "fulfilled" ? answer.value : []));
+          expect(rows.filter(({ reason }) => reason === "share")).toHaveLength(paid.length);
+          // Each purse has what the books say it was given and gave; that of the deleted account is gone with it.
+          const moved = (id: string | null) => rows.filter(({ member_id, reason }) => member_id === id && reason !== "burned" && reason !== "income").reduce((sum, { delta }) => sum - delta, 0);
+          const purse = (id: string) => (id === lead ? 0 : TEAM_PRICE);
+          for (const id of [lead, goes, stays, waits]) if (id !== gone) expect(await storage.getBalance(id), id).toBe(purse(id) + moved(id));
+          const burned = rows.filter(({ reason }) => reason === "burned").reduce((sum, { delta }) => sum - delta, 0);
+          expect(all - (await allCoins())).toBe(purse(gone) + moved(null) + burned);
+          expect(burned).toBeLessThan(4);
+        }
+        expect(seen).toContain("closed");
+      });
     });
 
     describe("the public key of an account", () => {

@@ -9,10 +9,12 @@ import { DAY_MS } from "../../src/time/utcDay.js";
 import { createTestSchema, describeIfPostgres, type TestSchema } from "../cup/pgSchema.js";
 import { DyingPool } from "../dyingPool.js";
 
-/** What only a real PostgreSQL can show. What a deposit, a share and a grant are is proved on both databases in `test/storage/storageContract.ts`. */
+/** What only a real PostgreSQL can show. What a deposit, a share, a grant and the end of a team are is proved on both databases in `test/storage/storageContract.ts`. */
 describeIfPostgres("the bank of a team, on PostgreSQL", () => {
   const NOW = 1_800_000_000_000;
   const PURSE = 1_000;
+  /** When a team closes that is disbanded at `NOW`. */
+  const CLOSES = NOW + TEAM_CONFIG.disbandDays * DAY_MS;
   const presence: Presence = { onlineSince: () => undefined, absentSince: () => -Infinity };
   let schema: TestSchema;
   let servers: PostgresStorage[];
@@ -101,11 +103,42 @@ describeIfPostgres("the bank of a team, on PostgreSQL", () => {
     expect(books.filter(({ reason, by }) => reason === "grant" && by?.userId === "m0")).toHaveLength(41);
   });
 
+  it("two servers that close the same teams at once, each going through all of them, share every bank once", async () => {
+    const teamIds = Array.from({ length: 8 }, (_, n) => `t${n}`);
+    const membersOf = (teamId: string) => Array.from({ length: 10 }, (_, n) => `${teamId}-${n}`);
+    const stores = servers.map((server) => new TeamStore(server, presence));
+    for (const teamId of teamIds) {
+      await team(teamId, membersOf(teamId));
+      // 137 for ten: 13 each, and 7 are left.
+      await stores[0]!.deposit({ userId: `${teamId}-3`, teamId, pressId: "press", amount: 137 }, NOW);
+      await stores[0]!.disband(`${teamId}-0`, teamId, NOW);
+    }
+    await Promise.all(servers.flatMap((server) => Array.from({ length: 6 }, () => server.getUserById("ann"))));
+
+    // The clocks of the two differ.
+    const closeAll = async (store: TeamStore, now: number) => {
+      const paid = [];
+      for (const teamId of await store.dueToClose(now)) paid.push(...(await store.closeDisbanded(teamId, now)));
+      return paid;
+    };
+    const paid = await Promise.all([...stores, ...stores].map((store, n) => closeAll(store, CLOSES + 40 * n)));
+
+    expect(paid.flat().map(({ userId }) => userId).sort()).toEqual(teamIds.flatMap(membersOf).sort());
+    for (const teamId of teamIds) {
+      expect(await Promise.all(membersOf(teamId).map((id) => servers[1]!.getBalance(id)))).toEqual(membersOf(teamId).map((_, n) => PURSE + 13 - (n === 3 ? 137 : 0)));
+      expect([await bankOf(teamId), await movements(teamId)]).toEqual([0, [137, ...Array(10).fill(-13), -7]]);
+    }
+    expect(await stores[0]!.dueToClose(CLOSES + DAY_MS)).toEqual([]);
+  });
+
   it("an account that is deleted while something it does, or that is done about it, waits for it: all are told that it is gone, and a gift to each goes to the others", async () => {
     const gone = {
       deposit: "gone", remove: "not_member", grant: "gone", give: "not_member", each: { paid: [{ userId: expect.any(String), balance: PURSE + 1 }] },
-      request: "not_member", cancel: "gone", decline: "gone"
+      request: "not_member", cancel: "gone", decline: "gone", keep: "not_member", saved: { isNew: true },
+      // The other has the whole bank.
+      close: [{ userId: expect.any(String), balance: PURSE + 300 }]
     } as const;
+    const banks: { readonly [deed: string]: readonly [number, readonly number[]] } = { each: [299, [300, -1]], close: [0, [300, -300]] };
     for (const [deed, isDeleted] of (Object.keys(gone) as (keyof typeof gone)[]).flatMap((one) => [[one, false], [one, true]] as const)) {
       const teamId = `${deed} ${isDeleted}`;
       const [lead, goes] = [`lead ${teamId}`, `goes ${teamId}`];
@@ -113,6 +146,10 @@ describeIfPostgres("the bank of a team, on PostgreSQL", () => {
       const store = new TeamStore(servers[0]!, presence);
       await store.deposit({ userId: goes, teamId, pressId: "before", amount: 300 }, NOW);
       const wish = (await store.request({ userId: goes, teamId, pressId: "wish", amount: 5, reason: "The cup" }, NOW)) as Requested;
+      // One disbands the team, and the other saves it.
+      const disbander = deed === "saved" ? goes : lead;
+      if (disbander === goes) await store.handOver({ leaderId: lead, teamId, memberId: goes }, NOW);
+      if (["keep", "saved", "close"].includes(deed)) await store.disband(disbander, teamId, NOW);
       // The leader's row is not the first that is found.
       await schema.sql.query(`UPDATE team_members SET read_seq = 1 WHERE user_id = $1`, [lead]);
       const act = {
@@ -124,7 +161,10 @@ describeIfPostgres("the bank of a team, on PostgreSQL", () => {
         // By then the wish is over, which is written down with the new one.
         request: () => store.request({ userId: goes, teamId, pressId: "next", amount: 5, reason: "The cup" }, NOW + TEAM_CONFIG.requestDays * DAY_MS),
         cancel: () => store.cancelRequest(goes, teamId, wish.requestId, NOW + 1),
-        decline: () => store.decline({ leaderId: lead, teamId, requestId: wish.requestId, answer: null }, NOW + 1)
+        decline: () => store.decline({ leaderId: lead, teamId, requestId: wish.requestId, answer: null }, NOW + 1),
+        keep: () => store.keep(goes, teamId, NOW + 1),
+        saved: () => store.keep(lead, teamId, NOW + 1),
+        close: () => store.closeDisbanded(teamId, CLOSES)
       }[deed];
 
       const deletion = await openDeletion(goes);
@@ -136,10 +176,25 @@ describeIfPostgres("the bank of a team, on PostgreSQL", () => {
       await deletion.end();
 
       expect(await answer, teamId).toEqual(gone[deed]);
-      expect([await bankOf(teamId), await movements(teamId)]).toEqual(deed === "each" ? [299, [300, -1]] : [300, [300]]);
+      expect([await bankOf(teamId), await movements(teamId)]).toEqual(banks[deed] ?? [300, [300]]);
+      expect((await schema.sql.query(`SELECT leader_id FROM teams WHERE id = $1`, [teamId])).rows).toEqual([{ leader_id: lead }]);
       // Sent again, the press for each still knows that it has paid.
       if (deed === "each") expect(await act()).toEqual({ paid: [] });
     }
+  });
+
+  it("a team that closes takes the purses before the accounts: a deletion that has only the purse yet goes on, and the coins are for who is left", async () => {
+    await team("owls", ["ann", "bob"]);
+    const store = new TeamStore(servers[0]!, presence);
+    await store.deposit({ userId: "ann", teamId: "owls", pressId: "press", amount: 300 }, NOW);
+    await store.disband("ann", "owls", NOW);
+    const deletion = await openTransaction();
+    await deletion.run(`SELECT 1 FROM coin_balances WHERE user_id = 'bob' FOR UPDATE`);
+    const closing = store.closeDisbanded("owls", CLOSES);
+    await expect.poll(deletion.waiting).toBe(1);
+    await deletion.run(`DELETE FROM users WHERE id = 'bob'`);
+    await deletion.end();
+    expect(await closing).toEqual([{ userId: "ann", balance: PURSE }]);
   });
 
   it("a request that is taken back or declined while another server pays it stays approved", async () => {
@@ -200,14 +255,17 @@ describeIfPostgres("the bank of a team, on PostgreSQL", () => {
     return { ...deletion, takeRows };
   };
 
-  it("a server that dies after any statement of a deposit, a removal or a grant leaves all of it or nothing, and the next one finishes it once", async () => {
+  it("a server that dies after any statement of a deposit, a removal, a grant or the end of a team leaves all of it or nothing, and the next one finishes it once", async () => {
     let deaths = 0;
     // What the leader and the member have, the bank, its rows, the lines of the chat and the requests.
     const done = {
       deposit: [PURSE, PURSE - 300, 300, [300], 1, []],
       remove: [PURSE, PURSE - 150, 150, [300, -150], 2, []],
       grant: [PURSE + 40, PURSE - 200, 160, [300, -100, -40], 5, ["approved 100", "approved 40"]],
-      each: [PURSE + 50, PURSE - 250, 200, [300, -50, -50], 3, []]
+      each: [PURSE + 50, PURSE - 250, 200, [300, -50, -50], 3, []],
+      // One coin more than two can share.
+      close: [PURSE + 150, PURSE - 301 + 150, 0, [300, 1, -150, -150, -1], 3, []],
+      keep: [PURSE, PURSE - 300, 300, [300], 5, []]
     };
     for (const deed of Object.keys(done) as (keyof typeof done)[]) {
       for (let statements = 0, survived = false; !survived; statements += 1) {
@@ -215,6 +273,8 @@ describeIfPostgres("the bank of a team, on PostgreSQL", () => {
         await team(teamId, [lead, goes]);
         const next = new TeamStore(servers[0]!, presence);
         if (deed !== "deposit") await next.deposit({ userId: goes, teamId, pressId: "before", amount: 300 }, NOW);
+        if (deed === "close") await next.deposit({ userId: goes, teamId, pressId: "odd", amount: 1 }, NOW);
+        if (deed === "close" || deed === "keep") await next.disband(lead, teamId, NOW);
         const items: { requestId: string; amount: number }[] = [];
         for (const [userId, amount] of deed === "grant" ? ([[goes, 100], [lead, 40]] as const) : []) {
           const answer = (await next.request({ userId, teamId, pressId: "wish", amount, reason: "The cup" }, NOW + items.length)) as Requested;
@@ -224,7 +284,9 @@ describeIfPostgres("the bank of a team, on PostgreSQL", () => {
           deposit: (store: TeamStore) => store.deposit({ userId: goes, teamId, pressId: "press", amount: 300 }, NOW + 9),
           remove: (store: TeamStore) => store.remove({ leaderId: lead, teamId, memberId: goes, reason: null }, NOW + 9),
           grant: (store: TeamStore) => store.grant({ leaderId: lead, teamId, items }, NOW + 9),
-          each: (store: TeamStore) => store.give({ leaderId: lead, teamId, pressId: "press", memberId: null, amount: 50 }, NOW + 9)
+          each: (store: TeamStore) => store.give({ leaderId: lead, teamId, pressId: "press", memberId: null, amount: 50 }, NOW + 9),
+          close: (store: TeamStore) => store.closeDisbanded(teamId, CLOSES),
+          keep: (store: TeamStore) => store.keep(goes, teamId, NOW + 9)
         }[deed] as (store: TeamStore) => Promise<unknown>;
         const wishes = async () => (await schema.sql.query<{ said: string }>(`SELECT state || COALESCE(' ' || granted, '') AS said FROM team_requests WHERE team_id = $1 ORDER BY created_at`, [teamId])).rows.map(({ said }) => said);
         const state = async () => [await servers[0]!.getBalance(lead), await servers[0]!.getBalance(goes), await bankOf(teamId), await movements(teamId), await linesOf(teamId), await wishes()];
@@ -244,7 +306,7 @@ describeIfPostgres("the bank of a team, on PostgreSQL", () => {
         expect(await state(), `${deed}, died after ${statements}, then done again`).toEqual(done[deed]);
       }
     }
-    // As many as the four have statements, or nothing was tried.
-    expect(deaths).toBeGreaterThan(80);
+    // As many as the six have statements, or nothing was tried.
+    expect(deaths).toBeGreaterThan(130);
   }, 120_000);
 });

@@ -151,7 +151,8 @@ export const isGranted = (answer: Granted | GrantRefusal | GiftRefusal): answer 
 export interface WalletFull {
   readonly walletFull: { readonly name: string; readonly room: number };
 }
-export type PayRefusal = "not_leader" | "insufficient_bank" | WalletFull;
+/** "payouts_wait": a member has saved the team, and the day on which it would have closed has not come. */
+export type PayRefusal = "not_leader" | "payouts_wait" | "insufficient_bank" | WalletFull;
 /** "gone": none of the requests waits any more. "more_than_asked": no page offers that. */
 export type GrantRefusal = PayRefusal | "gone" | "more_than_asked";
 export type GiftRefusal = PayRefusal | "not_member";
@@ -179,6 +180,11 @@ export interface HandOver {
 }
 /** "away": the game would take the team from that member at once, for they are away or banned while another is here. */
 export type HandOverRefusal = "not_leader" | "not_member" | "away";
+
+/** "too_late": the day has come. */
+export type CallOffRefusal = "not_leader" | "too_late";
+/** "not_yours": it was this account that disbanded the team. */
+export type KeepRefusal = "not_member" | "not_disbanding" | "not_yours" | "too_late";
 
 /** What only the running server knows: who is here. */
 export interface Presence {
@@ -314,6 +320,36 @@ export class TeamStore {
   /** Pays a member who has not asked, or each member: all of them, or none. */
   give(gift: Gift, now: number): Promise<Granted | GiftRefusal> {
     return whoIsThere(this.db, () => give(gift, now));
+  }
+
+  /**
+   * The team closes in `disbandDays`. Until then all goes on, and whoever leads it can call that off. `isNew` false: it was
+   * disbanded before, and the day stays the same.
+   */
+  disband(leaderId: string, teamId: string, now: number): Promise<Done | "not_leader"> {
+    return whoIsThere(this.db, () => disband(leaderId, teamId, now));
+  }
+
+  callOff(leaderId: string, teamId: string, now: number): Promise<Done | CallOffRefusal> {
+    return whoIsThere(this.db, () => callOff(leaderId, teamId, now));
+  }
+
+  /**
+   * Saves a team from its end. Who disbanded it leaves alone, if they are still in it, and the bank gives nothing out until
+   * the day on which the team would have closed: nobody saves it to empty its bank.
+   */
+  keep(userId: string, teamId: string, now: number): Promise<Done | KeepRefusal> {
+    return whoIsThere(this.db, () => keep(userId, teamId, this.presence, now));
+  }
+
+  /** The disbanded teams whose day has come. */
+  dueToClose(now: number): Promise<readonly string[]> {
+    return this.teamsWhere({ sql: `SELECT id FROM teams WHERE closed_at IS NULL AND disbands_at <= @1`, values: [now] });
+  }
+
+  /** Closes such a team, and shares its bank among the members. Answers who was paid, and what they have since. */
+  closeDisbanded(teamId: string, now: number): Promise<Granted["paid"]> {
+    return whoIsThere(this.db, () => closeDisbanded(teamId, now));
   }
 
   /** The books of the bank of the team the account is in, the newest row first. `before`: the `at` of the last row seen. */
@@ -470,7 +506,8 @@ function* leave(userId: string, teamId: string, presence: Presence, now: number)
   const leaver = members.find((member) => member.userId === userId);
   if (leaver === undefined) return "not_member";
   const others = members.filter((member) => member !== leaver);
-  yield* depart(teamId, leaver, { how: "left", share: null, reason: null, closes: others.length === 0 }, now);
+  yield* depart(teamId, leaver, { how: "left", isLast: others.length === 0 }, now);
+  yield* writeLine(teamId, "left", leaver, now);
 
   if (others.length === 0) {
     yield* close(teamId, team.bank, userId, now);
@@ -512,42 +549,118 @@ function* makeLeader(teamId: string, before: string, leader: Member | undefined,
 }
 
 interface Departure {
-  readonly how: "left" | "removed";
-  readonly share: number | null;
-  readonly reason: string | null;
-  /** Nobody is left in the team. */
-  readonly closes: boolean;
+  readonly how: "left" | "removed" | "closed";
+  readonly share?: number;
+  readonly reason?: string | null;
+  /** They leave a team in which nobody else is. */
+  readonly isLast?: boolean;
 }
 
 /** Takes a member who is held out of a team that is held, and writes down how that ended. */
-function* depart(teamId: string, member: Member, { how, share, reason, closes }: Departure, now: number): Script<void> {
-  const { userId } = member;
+function* depart(teamId: string, { userId }: Member, { how, share, reason, isLast = false }: Departure, now: number): Script<void> {
   yield { sql: `DELETE FROM team_members WHERE user_id = @1`, values: [userId] };
   yield { sql: `UPDATE team_requests SET state = 'cancelled', decided_at = @2 WHERE user_id = @1 AND state = 'open'`, values: [userId, now] };
   // There is a row already if they left a team and founded this one. Nobody can go back into a closed team, so the one they
   // left before stays the one that is theirs to go back to, and to any other they wait from now on.
-  if (!closes) yield* forgetDeparture(userId);
+  if (!isLast) yield* forgetDeparture(userId);
   yield {
     sql: `INSERT INTO team_departures (user_id, team_id, left_at, how, share, reason, seen) VALUES (@1, @2, @3, @4, @5, @6, @7)
           ON CONFLICT (user_id) DO UPDATE SET left_at = excluded.left_at`,
     // Nobody has to be told of what they did themselves.
-    values: [userId, teamId, now, how, share, reason, how === "left" ? 1 : 0]
+    values: [userId, teamId, now, how, share ?? null, reason ?? null, how === "left" ? 1 : 0]
   };
-  yield* writeLine(teamId, how, member, now);
 }
 
 function* forgetDeparture(userId: string): Script<void> {
   yield { sql: `DELETE FROM team_departures WHERE user_id = @1`, values: [userId] };
 }
 
-/** Ends a team in which nobody is any more. Nobody gets what is in its bank, and nobody waits for its answer. */
-function* close(teamId: string, bank: number, byId: string, now: number): Script<void> {
+/** Ends a team in which nobody is any more. Nobody gets what is in its bank, and nobody waits for its answer. `byId`: who left it last, if anybody did. */
+function* close(teamId: string, bank: number, byId: string | null, now: number): Script<void> {
   if (bank > 0) yield* moveBank({ teamId, delta: -bank, reason: "burned", ref: teamId, memberId: null, byId }, now);
   yield { sql: `SELECT id FROM users WHERE id IN (SELECT user_id FROM team_applications WHERE team_id = @1)`, values: [teamId], lock: "FOR KEY SHARE" };
   // A refusal that nobody has read yet stays to be read.
   yield { sql: `DELETE FROM team_applications WHERE team_id = @1 AND refused_at IS NULL`, values: [teamId] };
   yield { sql: `UPDATE teams SET closed_at = @2 WHERE id = @1`, values: [teamId, now] };
 }
+
+/** A team that this account leads, with both of them held. */
+function* holdLed(leaderId: string, teamId: string): Script<{ readonly team: HeldTeam; readonly leader: Member } | undefined> {
+  const team = yield* holdTeam(teamId);
+  const leader = yield* holdAccount(leaderId);
+  return team?.leader_id === leaderId && leader !== undefined ? { team, leader } : undefined;
+}
+
+function* disband(leaderId: string, teamId: string, now: number): Script<Done | "not_leader"> {
+  const led = yield* holdLed(leaderId, teamId);
+  if (led === undefined) return "not_leader";
+  if (led.team.disbands_at !== null) return { isNew: false };
+  const closesAt = now + DISBAND_MS;
+  yield { sql: `UPDATE teams SET disbands_at = @2, disbands_by = @3 WHERE id = @1`, values: [teamId, closesAt, leaderId] };
+  yield* writeLine(teamId, "disband", led.leader, now, { closesAt });
+  return { isNew: true };
+}
+
+function* callOff(leaderId: string, teamId: string, now: number): Script<Done | CallOffRefusal> {
+  const led = yield* holdLed(leaderId, teamId);
+  if (led === undefined) return "not_leader";
+  if (led.team.disbands_at === null) return { isNew: false };
+  if (isDue(led.team, now)) return "too_late";
+  yield { sql: `UPDATE teams SET disbands_at = NULL, disbands_by = NULL WHERE id = @1`, values: [teamId] };
+  yield* writeLine(teamId, "kept", led.leader, now, { saved: false });
+  return { isNew: true };
+}
+
+function* keep(userId: string, teamId: string, presence: Presence, now: number): Script<Done | KeepRefusal> {
+  const team = yield* holdTeamToday(teamId, now);
+  const members = yield* holdMembers(teamId, now);
+  const saver = members.find((member) => member.userId === userId);
+  // Of a closed team nobody is a member.
+  if (team === undefined || saver === undefined) return "not_member";
+  if (team.disbands_at === null) return "not_disbanding";
+  if (isDue(team, now)) return "too_late";
+  if (team.disbands_by === userId) return "not_yours";
+  yield { sql: `UPDATE teams SET payouts_from = disbands_at, disbands_at = NULL, disbands_by = NULL WHERE id = @1`, values: [teamId] };
+  yield* writeLine(teamId, "kept", saver, now, { saved: true });
+
+  const leaver = members.find((member) => member.userId === team.disbands_by);
+  if (leaver !== undefined) {
+    yield* depart(teamId, leaver, { how: "left" }, now);
+    yield* writeLine(teamId, "left", leaver, now);
+  }
+  const others = members.filter((member) => member !== leaver);
+  yield* makeLeader(teamId, team.leader_id, leaderAmong(others, team.leader_id, presence, now), now);
+  return { isNew: true };
+}
+
+/**
+ * Whether the day has come is asked again now that the team is held: another server may have closed it since it was found,
+ * or its leader called it off by a clock that is behind this one.
+ */
+function* closeDisbanded(teamId: string, now: number): Script<Granted["paid"]> {
+  const team = yield* holdTeamToday(teamId, now);
+  if (team === undefined || !isDue(team, now)) return [];
+  const purses = yield* holdWallets(yield* memberIds(teamId), now);
+  const members = yield* holdMembers(teamId, now);
+  const equal = Math.floor(team.bank / members.length);
+  const paid: { userId: string; balance: number }[] = [];
+  let rest = team.bank;
+  for (const member of members) {
+    const { userId } = member;
+    // What the purse has no room for is burned with the rest: nobody is left to own it.
+    const share = Math.min(equal, roomIn(purses.get(userId)!));
+    if (share > 0) paid.push({ userId, balance: yield* payFromBank("share", { teamId, memberId: userId, amount: share, ref: teamId, byId: null }, now) });
+    yield* depart(teamId, member, { how: "closed", share }, now);
+    rest -= share;
+  }
+  yield* close(teamId, rest, null, now);
+  return paid;
+}
+
+const DISBAND_MS = TEAM_CONFIG.disbandDays * DAY_MS;
+
+/** Whether a team that is held is disbanded and its day has come. From then on nothing can save it. */
+const isDue = ({ disbands_at: closesAt }: HeldTeam, now: number): boolean => closesAt !== null && closesAt <= now;
 
 const REJOIN_MS = TEAM_CONFIG.rejoinDays * DAY_MS;
 const APPLICATION_MS = TEAM_CONFIG.requestDays * DAY_MS;
@@ -637,12 +750,9 @@ function* remove({ leaderId, teamId, memberId, reason }: Removal, now: number): 
   if (member === undefined) return "not_member";
   // What the wallet has no room for stays in the bank: the team goes on.
   const share = Math.min(shareOf(team.bank, members.length, yield* givenBy(teamId, member)), roomIn(purse));
-  if (share > 0) {
-    const ref = `${teamId}:removed:${randomUUID()}`;
-    yield* moveBank({ teamId, delta: -share, reason: "share", ref, memberId, byId: leaderId }, now);
-    yield* moveCoins({ userId: memberId, delta: share, reason: "team_share", ref, now });
-  }
-  yield* depart(teamId, member, { how: "removed", share, reason, closes: false }, now);
+  if (share > 0) yield* payFromBank("share", { teamId, memberId, amount: share, ref: `${teamId}:removed:${randomUUID()}`, byId: leaderId }, now);
+  yield* depart(teamId, member, { how: "removed", share, reason }, now);
+  yield* writeLine(teamId, "removed", member, now);
   return { share, balance: purse + share };
 }
 
@@ -780,7 +890,7 @@ function* give({ leaderId, teamId, pressId, memberId, amount }: Gift, now: numbe
   const refOfNth = (nth: number): string => `${ref}:${nth + 1}`;
   if (yield* hasGiven(teamId, leaderId, [ref, refOfNth(0)])) return { paid: [] };
   if (team?.leader_id !== leaderId) return "not_leader";
-  const members = (yield* rowsOf(userRow, { sql: `SELECT user_id FROM team_members WHERE team_id = @1`, values: [teamId] })).map(({ user_id }) => user_id);
+  const members = yield* memberIds(teamId);
   if (!members.includes(leaderId)) return "not_leader";
   // The leader is the first: without them nobody is paid, so the press is known again by that row, whoever else is left out.
   const each = [leaderId, ...members.filter((id) => id !== leaderId)].map((id, nth) => ({ memberId: id, amount, ref: refOfNth(nth) }));
@@ -826,7 +936,8 @@ function refusalOf(due: readonly Due[], bank: number): "insufficient_bank" | Wal
  * are made, or none. Left out is only who is not there any more, for their account is being deleted at this moment;
  * `undefined`: that is everybody.
  */
-function* pay(teamId: string, { leader_id: leaderId, bank }: HeldTeam, payments: readonly Payment[], now: number): Script<Granted | PayRefusal | undefined> {
+function* pay(teamId: string, { leader_id: leaderId, bank, payouts_from }: HeldTeam, payments: readonly Payment[], now: number): Script<Granted | PayRefusal | undefined> {
+  if (payouts_from !== null && payouts_from > now) return "payouts_wait";
   const purses = yield* holdWallets(payments.map(({ memberId }) => memberId), now);
   const members = new Map((yield* holdMembers(teamId, now)).map((member) => [member.userId, member]));
   const leader = members.get(leaderId);
@@ -842,15 +953,26 @@ function* pay(teamId: string, { leader_id: leaderId, bank }: HeldTeam, payments:
   const paid: { userId: string; balance: number }[] = [];
   for (const { member, amount, ref, requestId } of due) {
     const { userId } = member;
-    const purse = yield* moveCoins({ userId, delta: amount, reason: "team_grant", ref, now });
-    // Else they would leave the bank and be nowhere.
-    if (!purse.ok || !purse.applied) throw new Error(`The purse did not take the coins of ${ref}.`);
-    yield* moveBank({ teamId, delta: -amount, reason: "grant", ref, memberId: userId, byId: leaderId }, now);
+    const balance = yield* payFromBank("grant", { teamId, memberId: userId, amount, ref, byId: leaderId }, now);
     if (requestId !== undefined) yield* endRequest(requestId, { state: "approved", granted: amount }, now);
     yield* writeLine(teamId, "granted", member, now, { by: leader, amount, requestId });
-    paid.push({ userId, balance: purse.balance });
+    paid.push({ userId, balance });
   }
   return { paid };
+}
+
+interface BankPayment extends Pick<Payment, "memberId" | "amount" | "ref"> {
+  readonly teamId: string;
+  readonly byId: string | null;
+}
+
+/** Moves coins out of the bank of a team that is held into a member's purse that is held. Answers what the member has then. */
+function* payFromBank(reason: "grant" | "share", { teamId, memberId, amount, ref, byId }: BankPayment, now: number): Script<number> {
+  const purse = yield* moveCoins({ userId: memberId, delta: amount, reason: `team_${reason}`, ref, now });
+  // Else they would leave the bank and be nowhere.
+  if (!purse.ok || !purse.applied) throw new Error(`The purse did not take the coins of ${ref}.`);
+  yield* moveBank({ teamId, delta: -amount, reason, ref, memberId, byId }, now);
+  return purse.balance;
 }
 
 function* isThere(userId: string): Script<boolean> {
@@ -968,13 +1090,13 @@ const toJoin = (limit: number, now: number): Script<readonly ListedTeam[]> =>
     values: [awakeSince(now), TEAM_CONFIG.maxMembers, limit]
   });
 
-const heldRow = bookRow.extend({ leader_id: z.string(), bank: integer });
+const heldRow = bookRow.extend({ leader_id: z.string(), bank: integer, disbands_at: integer.nullable(), disbands_by: z.string().nullable(), payouts_from: integer.nullable() });
 type HeldTeam = z.output<typeof heldRow>;
 
 /** An open team, held to the end of the transaction: until then nobody else changes it, its members, their requests or its bank. */
 function* holdTeam(teamId: string): Script<HeldTeam | undefined> {
   const [team] = yield* rowsOf(heldRow, {
-    sql: `SELECT leader_id, bank, closed_through, invested, played_days, level FROM teams WHERE id = @1 AND closed_at IS NULL`,
+    sql: `SELECT leader_id, bank, closed_through, invested, played_days, level, disbands_at, disbands_by, payouts_from FROM teams WHERE id = @1 AND closed_at IS NULL`,
     values: [teamId],
     lock: "FOR UPDATE"
   });
@@ -986,6 +1108,11 @@ function* holdTeamToday(teamId: string, now: number): Script<HeldTeam | undefine
   const team = yield* holdTeam(teamId);
   if (team !== undefined) yield* closeDays(teamId, team, now);
   return team;
+}
+
+/** The members of a team that is held, as long as nobody of them is deleted. For whoever has to hold their wallets before `holdMembers`. */
+function* memberIds(teamId: string): Script<readonly string[]> {
+  return (yield* rowsOf(userRow, { sql: `SELECT user_id FROM team_members WHERE team_id = @1`, values: [teamId] })).map(({ user_id }) => user_id);
 }
 
 const mateRow = z
@@ -1023,8 +1150,8 @@ interface BankMovement {
   readonly ref: string;
   /** Whose coins they were or are now; null: nobody's. */
   readonly memberId: string | null;
-  /** Who did it. */
-  readonly byId: string;
+  /** Who did it; null: nobody, its day had come. */
+  readonly byId: string | null;
 }
 
 /**
@@ -1047,15 +1174,19 @@ interface LineDetails {
   readonly amount?: number;
   /** The request it is about: what it was for, and what became of it, is read there. */
   readonly requestId?: string | undefined;
+  /** When a disbanded team closes. */
+  readonly closesAt?: number;
+  /** Whether a member has saved the team; else its leader called it off. */
+  readonly saved?: boolean;
 }
 
-type LineKind = "created" | "joined" | "left" | "removed" | "leader" | "deposit" | "request" | "granted" | "declined";
+type LineKind = "created" | "joined" | "left" | "removed" | "leader" | "deposit" | "request" | "granted" | "declined" | "disband" | "kept";
 
 /** Says in the chat of a team that is held what has happened to a member or what they did, and `by` whom if that is told. The line keeps the names when the accounts are gone. */
-function* writeLine(teamId: string, kind: LineKind, { userId, name }: Member, now: number, { by, amount, requestId }: LineDetails = {}): Script<void> {
+function* writeLine(teamId: string, kind: LineKind, { userId, name }: Member, now: number, { by, requestId, ...numbers }: LineDetails = {}): Script<void> {
   const [team] = yield* rowsOf(z.object({ last_seq: integer }), { sql: `UPDATE teams SET last_seq = last_seq + 1 WHERE id = @1 RETURNING last_seq`, values: [teamId] });
   yield {
     sql: `INSERT INTO team_messages (team_id, seq, kind, author_id, data, request_id, created_at) VALUES (@1, @2, @3, @4, @5, @6, @7)`,
-    values: [teamId, team!.last_seq, kind, userId, JSON.stringify({ name, by: by && { id: by.userId, name: by.name }, amount }), requestId ?? null, now]
+    values: [teamId, team!.last_seq, kind, userId, JSON.stringify({ name, by: by && { id: by.userId, name: by.name }, ...numbers }), requestId ?? null, now]
   };
 }

@@ -1444,8 +1444,10 @@ function invitesSchema(t: DialectTypes): string {
  *
  * `teams`: one row for each, also for a closed one, whose name and tag are free again; by their keys two of them count as
  * the same. `leader_id` has no reference: an account that is gone leaves the team in need of a leader, not without its row.
- * `closed_through` is the last day whose books are closed, `last_seq` the last line of the chat. `team_members`: one row for
- * an account, so it is in one team.
+ * `closed_through` is the last day whose books are closed, `last_seq` the last line of the chat. `disbands_at`: when the team
+ * closes, if `disbands_by` has disbanded it. A member who saves it puts that day into `payouts_from`: until then its bank
+ * gives nothing out.
+ * `team_members`: one row for an account, so it is in one team.
  * `team_departures`: how an account's last team ended, until it is in another. `team_applications` and `team_requests`:
  * who wants to come in, and who wants coins, one open request for each account. `team_ledger`: every movement of the bank,
  * with what was in it afterwards. `team_days`: the days on which somebody played, each paid once; NULL in `income` is not

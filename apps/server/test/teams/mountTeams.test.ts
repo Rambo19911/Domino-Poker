@@ -183,6 +183,82 @@ describe("the loop of Teams", () => {
     expect(waits()).toEqual([[{ state: "expired", decided_at: over }], []]);
   });
 
+  describe("a team that is disbanded", () => {
+    let teamId: string;
+    let day: number;
+    const ends = () => rows("SELECT closed_at FROM teams WHERE closed_at IS NOT NULL ORDER BY closed_at");
+    const disband = async (leaderId: string, id: string) => expect(await module!.service.disband(leaderId, id)).toEqual({ isNew: true });
+
+    /** Bob is in Ann's team, which has 1,001 coins; nothing else is due on the day it closes. */
+    beforeEach(async () => {
+      await start();
+      teamId = await found("ann");
+      put(teamId, "bob");
+      rows("UPDATE teams SET bank = 1001");
+      await disband("ann", teamId);
+      day = now + TEAM_CONFIG.disbandDays * DAY;
+      told = [];
+    });
+
+    it("is closed by the first round of its day, with the books of the days before, and the pages of its members are told what they have", async () => {
+      await play("bob", day - DAY);
+      await roundAt(day - 1);
+      expect([ends(), told]).toEqual([[], []]);
+      await roundAt(day);
+      expect([ends(), days()]).toEqual([[{ closed_at: day }], ["20270107: 1"]]);
+      expect([...told].sort()).toEqual([["ann", 505], ["bob", TEAM_PRICE + 505]]);
+      await roundAt(day + MINUTE);
+      expect([ends().length, told.length, log]).toEqual([1, 2, []]);
+    });
+
+    it("whose day went by without a server is closed as soon as one starts", async () => {
+      await module!.stop();
+      now = day + 5 * DAY;
+      await start();
+      expect([ends(), told.length]).toEqual([[{ closed_at: now }], 2]);
+    });
+
+    it("waits while payouts are switched off, whoever wants to save it, and is closed once they are on again", async () => {
+      arePayoutsOn = false;
+      await roundAt(day);
+      await roundAt(day + 3 * DAY);
+      expect([ends(), told, rows("SELECT bank FROM teams"), log]).toEqual([[], [], [{ bank: 1_001 }], []]);
+      expect([await module!.service.keep("bob", teamId), await module!.service.callOff("ann", teamId)]).toEqual(["too_late", "too_late"]);
+      arePayoutsOn = true;
+      await roundAt(now + MINUTE);
+      expect([ends(), told.length]).toEqual([[{ closed_at: now }], 2]);
+    });
+
+    it("payouts that are switched off between two teams hold the second", async () => {
+      await disband("cat", await found("cat"));
+      const db: ScriptRunner = {
+        runScript: async (script, keep) => {
+          const answer = await storage.runScript(script, keep);
+          if (ends().length > 0) arePayoutsOn = false;
+          return answer;
+        }
+      };
+      now = day;
+      await start({ db });
+      expect(ends()).toHaveLength(1);
+      arePayoutsOn = true;
+      await start();
+      expect(ends()).toHaveLength(2);
+    });
+
+    it("that can not be closed holds up no other, and is tried again", async () => {
+      await disband("cat", await found("cat"));
+      told = [];
+      rows(`CREATE TRIGGER broken BEFORE UPDATE OF closed_at ON teams WHEN OLD.id = '${teamId}' BEGIN SELECT RAISE(ABORT, 'secret words'); END`);
+      await roundAt(day);
+      expect([ends().length, told, await storage.getBalance("ann")]).toEqual([1, [], 5]);
+      expect(log).toEqual(["[teams] closing disbanded teams failed (1 x, Error ERR_SQLITE_ERROR), and is tried again in the next round"]);
+      rows("DROP TRIGGER broken");
+      await roundAt(day + MINUTE);
+      expect([ends().length, told.length, log.length]).toEqual([2, 2, 1]);
+    });
+  });
+
   it("a team whose books can not be closed holds up no other, and nothing else; it is tried again, and the log names nobody", async () => {
     const { service } = await start();
     const [owls] = [await found("ann"), await found("bob")];
