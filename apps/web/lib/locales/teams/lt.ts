@@ -251,6 +251,7 @@ export const lt = {
   eventMadeLeader: "{by} paskyrė narį {name} kapitonu",
   eventNewLeader: "{name} dabar yra kapitonas",
   eventGave: "{by} skyrė {coins} nariui {name}",
+  eventGaveEach: "{by} skyrė po {coins} kiekvienam nariui",
   eventTook: "{name} paėmė {coins} iš iždo",
   eventDeclined: "Nario {name} prašymas ({coins}) atmestas",
   eventDeposit: "{name} įnešė {coins} į iždą",

@@ -257,6 +257,7 @@ export const pl = {
   eventMadeLeader: "{by} mianuje gracza {name} kapitanem",
   eventNewLeader: "{name} jest teraz kapitanem",
   eventGave: "{by} przekazuje {coins} graczowi {name}",
+  eventGaveEach: "{by} przekazuje {coins} każdemu członkowi",
   eventTook: "{name} bierze {coins} ze skarbca",
   eventDeclined: "Odrzucono prośbę gracza {name} o {coins}",
   eventDeposit: "{name} wpłaca {coins} do skarbca",

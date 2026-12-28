@@ -40,7 +40,9 @@ const LINES: readonly social.TeamLine[] = [
   { seq: 16, at: 25, kind: "disband", player: bob, closesAt: 99 },
   { seq: 17, at: 26, kind: "kept", player: bob, saved: true },
   { seq: 18, at: 27, kind: "kept", player: bob, saved: false },
-  { seq: 19, at: 28, kind: "renamed" }
+  { seq: 19, at: 28, kind: "renamed" },
+  { seq: 20, at: 29, kind: "gaveEach", by: bob, amount: 1_000_000 },
+  { seq: 21, at: 30, kind: "gaveEach", by: former, amount: 1 }
 ];
 
 const thread: social.ThreadRow = {
@@ -107,9 +109,9 @@ describe("what the page knows", () => {
     expect(message.type.startsWith(social.SOCIAL_MESSAGE_PREFIX)).toBe(true);
   });
 
-  it("all twelve messages and all fifteen kinds of line stand above", () => {
+  it("all twelve messages and all sixteen kinds of line stand above", () => {
     expect(new Set(MESSAGES.map(({ type }) => type)).size).toBe(12);
-    expect(new Set(LINES.map(({ kind }) => kind)).size).toBe(15);
+    expect(new Set(LINES.map(({ kind }) => kind)).size).toBe(16);
   });
 });
 
@@ -136,6 +138,10 @@ describe("a server that is newer than the page", () => {
 
   it("so does a line of a known kind that no longer says what it said", () => {
     expect(readLine({ seq: 20, at: 30, kind: "deposit", sum: 5 })).toMatchObject({ line: { seq: 20, kind: "unknown" } });
+  });
+
+  it("so does a gift to each member that does not say who gave it: only the leader gives", () => {
+    expect(readLine({ seq: 20, at: 29, kind: "gaveEach", by: null, amount: 5 })).toMatchObject({ line: { seq: 20, kind: "unknown" } });
   });
 
   it.each([0, -1, 1.5, "3", null, undefined])("a line with the number %s is not read, whatever its kind", (seq) => {

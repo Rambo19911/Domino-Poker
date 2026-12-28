@@ -245,6 +245,7 @@ export const hu = {
   eventMadeLeader: "{by} kinevezte kapitánynak: {name}",
   eventNewLeader: "Mostantól {name} a kapitány",
   eventGave: "{by} ennyit adott {name} részére: {coins}",
+  eventGaveEach: "{by} ennyit adott minden tagnak: {coins}",
   eventTook: "{name} ennyit vett ki a kasszából: {coins}",
   eventDeclined: "{name} kérelmét ({coins}) elutasították",
   eventDeposit: "{name} ennyit tett a kasszába: {coins}",

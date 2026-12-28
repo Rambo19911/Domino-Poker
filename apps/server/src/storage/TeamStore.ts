@@ -12,6 +12,7 @@ import type { FriendPerson } from "./FriendStore.js";
 import { newInviteCode, person, PERSON_COLUMNS } from "./ReferralStore.js";
 import { isActiveBan } from "./schema.js";
 import { holdAccounts, holdWallets, moveCoins, rowsOf, whoIsThere, type Script, type ScriptRunner, type Statement } from "./script.js";
+import { peopleOf, writeLine } from "./TeamChatStore.js";
 
 /** A name or a tag as `teamName` and `teamTag` let it pass. It is not looked at again here. */
 type Usable = Extract<CheckedName, { readonly ok: true }>;
@@ -997,7 +998,7 @@ function* give({ leaderId, teamId, pressId, memberId, amount }: Gift, now: numbe
   // The leader is the first: without them nobody is paid, so the press is known again by that row, whoever else is left out.
   const each = [leaderId, ...members.filter((id) => id !== leaderId)].map((id, nth) => ({ memberId: id, amount, ref: refOfNth(nth) }));
   const payments = memberId === null ? each : members.filter((id) => id === memberId).map((id) => ({ memberId: id, amount, ref }));
-  return (yield* pay(teamId, team, payments, now)) ?? "not_member";
+  return (yield* pay(teamId, team, payments, now, memberId === null ? amount : undefined)) ?? "not_member";
 }
 
 /** Whether this leader has given for one of the refs. Such a press is told so also when they lead the team no more, or it is closed. */
@@ -1036,9 +1037,9 @@ function refusalOf(due: readonly Due[], bank: number): "insufficient_bank" | Wal
 /**
  * The one way coins go from the bank of a team that is held to its members by the hand of its leader: all of the payments
  * are made, or none. Left out is only who is not there any more, for their account is being deleted at this moment;
- * `undefined`: that is everybody.
+ * `undefined`: that is everybody. `toEach`: what each member gets, if it is one gift to all of them; the chat tells that in one line.
  */
-function* pay(teamId: string, { leader_id: leaderId, bank, payouts_from }: HeldTeam, payments: readonly Payment[], now: number): Script<Granted | PayRefusal | undefined> {
+function* pay(teamId: string, { leader_id: leaderId, bank, payouts_from }: HeldTeam, payments: readonly Payment[], now: number, toEach?: number): Script<Granted | PayRefusal | undefined> {
   if (payouts_from !== null && payouts_from > now) return "payouts_wait";
   const purses = yield* holdWallets(payments.map(({ memberId }) => memberId), now);
   const members = new Map((yield* holdMembers(teamId, now)).map((member) => [member.userId, member]));
@@ -1057,10 +1058,16 @@ function* pay(teamId: string, { leader_id: leaderId, bank, payouts_from }: HeldT
     const { userId } = member;
     const balance = yield* payFromBank("grant", { teamId, memberId: userId, amount, ref, byId: leaderId }, now);
     if (requestId !== undefined) yield* endRequest(requestId, { state: "approved", granted: amount }, now);
-    yield* writeLine(teamId, "granted", member, now, { by: leader, amount, requestId });
     paid.push({ userId, balance });
   }
+  yield* tellGiven(teamId, leader, due, toEach, now);
   return { paid };
+}
+
+/** Says in the chat what the leader has given: each payment, or one gift `toEach` in one line. Who takes coins for themself was given them by nobody. */
+function* tellGiven(teamId: string, leader: Member, due: readonly Due[], toEach: number | undefined, now: number): Script<void> {
+  if (toEach !== undefined) return yield* writeLine(teamId, "gaveEach", leader, now, { by: leader, amount: toEach });
+  for (const { member, amount, requestId } of due) yield* writeLine(teamId, "granted", member, now, { by: member === leader ? undefined : leader, amount, requestId });
 }
 
 interface BankPayment extends Pick<Payment, "memberId" | "amount" | "ref"> {
@@ -1090,15 +1097,9 @@ function* history(userId: string, limit: number, before: number): Script<readonl
            ORDER BY created_at DESC LIMIT @3`,
     values: [userId, before, limit]
   });
-  const people = yield* peopleOf(rows.flatMap(({ member_id, by_id }) => [member_id, by_id]).filter((id) => id !== null));
+  const people = yield* peopleOf(rows.flatMap(({ member_id, by_id }) => [member_id, by_id]));
   const personOf = (id: string | null): FriendPerson | null => people.find((one) => one.userId === id) ?? null;
   return rows.map(({ created_at, member_id, by_id, ...row }) => ({ at: created_at, ...row, member: personOf(member_id), by: personOf(by_id) }));
-}
-
-function* peopleOf(userIds: readonly string[]): Script<readonly FriendPerson[]> {
-  const ids = [...new Set(userIds)];
-  if (ids.length === 0) return [];
-  return yield* rowsOf(person, { sql: `SELECT ${PERSON_COLUMNS} FROM users u WHERE u.id IN (${ids.map((_, n) => `@${n + 1}`).join(", ")})`, values: ids });
 }
 
 /** How an account stands to a team that is held. Only who is "free" can become a member now, if the account is held too. */
@@ -1335,28 +1336,5 @@ function* moveBank({ teamId, delta, reason, ref, memberId, byId }: BankMovement,
     sql: `INSERT INTO team_ledger (id, team_id, delta, balance, reason, ref, member_id, by_id, created_at)
           VALUES (@1, @2, @3, @4, @5, @6, @7, @8, COALESCE((SELECT MAX(created_at) + 1 FROM team_ledger WHERE team_id = @2 AND created_at >= @9), @9))`,
     values: [randomUUID(), teamId, delta, team!.bank, reason, ref, memberId, byId, now]
-  };
-}
-
-interface LineDetails {
-  readonly by?: Member | undefined;
-  /** Coins. */
-  readonly amount?: number;
-  /** The request it is about: what it was for, and what became of it, is read there. */
-  readonly requestId?: string | undefined;
-  /** When a disbanded team closes. */
-  readonly closesAt?: number;
-  /** Whether a member has saved the team; else its leader called it off. */
-  readonly saved?: boolean;
-}
-
-type LineKind = "created" | "joined" | "left" | "removed" | "leader" | "deposit" | "request" | "granted" | "declined" | "disband" | "kept";
-
-/** Says in the chat of a team that is held what has happened to a member or what they did, and `by` whom if that is told. The line keeps the names when the accounts are gone. */
-function* writeLine(teamId: string, kind: LineKind, { userId, name }: Member, now: number, { by, requestId, ...numbers }: LineDetails = {}): Script<void> {
-  const [team] = yield* rowsOf(z.object({ last_seq: integer }), { sql: `UPDATE teams SET last_seq = last_seq + 1 WHERE id = @1 RETURNING last_seq`, values: [teamId] });
-  yield {
-    sql: `INSERT INTO team_messages (team_id, seq, kind, author_id, data, request_id, created_at) VALUES (@1, @2, @3, @4, @5, @6, @7)`,
-    values: [teamId, team!.last_seq, kind, userId, JSON.stringify({ name, by: by && { id: by.userId, name: by.name }, ...numbers }), requestId ?? null, now]
   };
 }

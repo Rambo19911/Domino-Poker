@@ -257,6 +257,7 @@ export const uk = {
   eventMadeLeader: "{by} призначає гравця {name} капітаном",
   eventNewLeader: "{name} тепер капітан",
   eventGave: "{by} видає {coins} гравцю {name}",
+  eventGaveEach: "{by} видає по {coins} кожному учаснику",
   eventTook: "{name} бере {coins} зі скарбниці",
   eventDeclined: "Запит гравця {name} на {coins} відхилено",
   eventDeposit: "{name} вносить {coins} до скарбниці",

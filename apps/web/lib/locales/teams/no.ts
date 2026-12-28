@@ -245,6 +245,7 @@ export const no = {
   eventMadeLeader: "{by} gjorde {name} til kaptein",
   eventNewLeader: "{name} er kaptein nå",
   eventGave: "{by} ga {coins} til {name}",
+  eventGaveEach: "{by} ga {coins} til hvert medlem",
   eventTook: "{name} tok ut {coins} fra kassen",
   eventDeclined: "Forespørselen fra {name} om {coins} ble avslått",
   eventDeposit: "{name} satte inn {coins} i kassen",

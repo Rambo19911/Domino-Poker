@@ -251,6 +251,7 @@ export const sk = {
   eventMadeLeader: "{by} určuje za kapitána hráča {name}",
   eventNewLeader: "{name} je teraz kapitánom",
   eventGave: "{by} vypláca {coins} hráčovi {name}",
+  eventGaveEach: "{by} vypláca {coins} každému členovi",
   eventTook: "{name} vyberá {coins} z pokladnice",
   eventDeclined: "Žiadosť hráča {name} o {coins} bola odmietnutá",
   eventDeposit: "{name} vkladá {coins} do pokladnice",

@@ -244,6 +244,7 @@ export const en = {
   eventMadeLeader: "{by} made {name} the leader",
   eventNewLeader: "{name} is the leader now",
   eventGave: "{by} gave {coins} to {name}",
+  eventGaveEach: "{by} gave {coins} to each member",
   eventTook: "{name} took {coins} from the bank",
   eventDeclined: "The request of {name} for {coins} was declined",
   eventDeposit: "{name} put {coins} into the bank",

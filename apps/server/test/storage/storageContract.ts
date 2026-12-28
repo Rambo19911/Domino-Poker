@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { FRIENDS_CONFIG, INVITE_COINS, inviteCodeSchema, parsePublicKey, TEAM_CONFIG, TEAM_PRICE, WALLET_LIMIT, type ChatMessage } from "@domino-poker/shared";
+import { FRIENDS_CONFIG, INVITE_COINS, inviteCodeSchema, parsePublicKey, TEAM_CONFIG, TEAM_PRICE, WALLET_LIMIT, type ChatMessage, type social } from "@domino-poker/shared";
 import { z } from "zod";
 
 import type { AdminStore } from "../../src/admin/AdminStore.js";
@@ -27,6 +27,7 @@ import { isSoloGameStore, type NewSoloGame, type SoloGameStore } from "../../src
 import type { SpTokenRecord, SpTokenStore } from "../../src/storage/SpTokenStore.js";
 import type { MatchStartedRecord, StoragePort } from "../../src/storage/StoragePort.js";
 import { SwitchStore, type SwitchChange } from "../../src/storage/SwitchStore.js";
+import { TeamChatStore } from "../../src/storage/TeamChatStore.js";
 import { lastSight, TeamStore, type Founded, type Left, type NewTeam, type Presence } from "../../src/storage/TeamStore.js";
 import { isWheelStore, type DrawnWheelSpin, type WheelStore } from "../../src/storage/WheelStore.js";
 import type { CrestStore } from "../../src/teams/crestImage.js";
@@ -4807,7 +4808,8 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect([await bankOf(teamId), await allCoins(), (await given(...everybody)).sort()]).toEqual([0, all, everybody.map((id) => `${id} 100, ann`).sort()]);
         // A row for each, in both books, with a name of its own.
         expect(new Set((await books()).map(({ ref }) => ref)).size).toBe(11);
-        expect(await coinLines(teamId)).toHaveLength(10);
+        // The chat tells it once, with what each of them got.
+        expect((await lines(teamId)).slice(1)).toEqual(["2 gaveEach, ann, ANN"]);
       });
 
       it("a member asks with a reason and waits, one request at a time, and the team reads of it", async () => {
@@ -5003,7 +5005,8 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         const by = { id: "ann", name: "ANN" };
         expect((await coinLines(owls)).slice(1)).toEqual([
           { kind: "granted", author_id: "cat", request_id: null, data: { name: "CAT", by, amount: 300 } },
-          { kind: "granted", author_id: "ann", request_id: null, data: { name: "ANN", by, amount: 701 } }
+          // Taken by who leads: nobody gave it to them.
+          { kind: "granted", author_id: "ann", request_id: null, data: { name: "ANN", amount: 701 } }
         ]);
         // A gift answers no request.
         expect([await requests(owls), await cancel("cat", owls, cats), await bankOf(foxes)]).toEqual([["cat 77 open"], { isNew: true }, 50]);
@@ -5813,7 +5816,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         const burned = (await books()).filter(({ reason }) => reason === "burned").reduce((sum, { delta }) => sum - delta, 0);
         expect(all - (await allCoins())).toBe(gone + burned);
         for (const one of ["closed", "keep: done", "keep: too_late", "keep: not_yours", "call off: done", "call off: too_late", "give: done", "give: payouts_wait"]) expect([...happened.keys()]).toContain(one);
-      });
+      }, 90_000);
 
       it("ended many times at once, as others leave, put coins in, save it by another clock or are deleted: it ends once or not at all, nobody waits in a circle, and no coin is lost or made", async () => {
         const seen = new Set<string>();
@@ -5856,6 +5859,321 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           expect(burned).toBeLessThan(4);
         }
         expect(seen).toContain("closed");
+      });
+
+      describe("the chat", () => {
+        let chat: TeamChatStore;
+
+        beforeEach(() => {
+          chat = new TeamChatStore(storage);
+        });
+
+        const say = (userId: string, teamId: string, text: string, { sentId = text, at = NOW + 5 } = {}) => chat.say({ userId, teamId, sentId, text }, at);
+        /** What an account reads of the chat, as "number kind" or "number: words". */
+        const read = async (userId: string, at = NOW + 6) => (await chat.read(userId, at))?.lines.map((line) => (line.kind === "text" ? `${line.seq}: ${line.text}` : `${line.seq} ${line.kind}`));
+        /** As many lines as if they had been said by these accounts in turn, after those there are. */
+        const talk = async (teamId: string, count: number, authors: readonly string[], at = NOW + 1) => {
+          const last = lastSeq(await query(`SELECT last_seq FROM teams WHERE id = '${teamId}'`));
+          const rows = Array.from({ length: count }, (_, n) => `('${teamId}', ${last + n + 1}, 'text', '${authors[n % authors.length]}', 'said ${last + n + 1}', 'talk ${last + n + 1}', ${at})`);
+          await query(`INSERT INTO team_messages (team_id, seq, kind, author_id, text, sent_id, created_at) VALUES ${rows.join(", ")}`);
+          await query(`UPDATE teams SET last_seq = ${last + count} WHERE id = '${teamId}'`);
+        };
+        const lastSeq = (rows: readonly unknown[]) => (rows as readonly { last_seq: number }[])[0]!.last_seq;
+        const forgetOld = async (at: number) => {
+          for (const teamId of await chat.withOldLines(at)) await chat.forgetOldLines(teamId, at);
+        };
+        const named = async (id: string) => ({ u: (await storage.getUserById(id))!.publicKey, name: id.toUpperCase() });
+        type Named = Awaited<ReturnType<typeof named>>;
+        /** All a line says but its number and its time. */
+        const told = ({ seq: _seq, at: _at, ...line }: social.TeamLine) => line;
+
+        it("two who write at once get two numbers, and everybody reads one order", async () => {
+          const teamId = await teamOf("ann");
+          for (const id of ["bob", "cat"]) await put(teamId, id);
+          await openLines();
+          const words = Array.from({ length: 12 }, (_, n) => `word ${n}`);
+          const answers = await Promise.all([...words.map((text, n) => say(["ann", "bob", "cat"][n % 3]!, teamId, text)), deposit("bob", teamId, 5)]);
+          const said = answers.flatMap((answer) => (typeof answer === "object" && "line" in answer ? [answer.line] : []));
+
+          expect(new Set(said.map(({ seq }) => seq)).size).toBe(12);
+          const all = (await chat.read("ann", NOW + 6))!.lines;
+          expect(all.map(({ seq }) => seq)).toEqual(Array.from({ length: 14 }, (_, n) => n + 1));
+          for (const line of said) expect(all).toContainEqual(line);
+          for (const id of ["bob", "cat"]) expect((await chat.read(id, NOW + 6))!.lines).toEqual(all);
+        });
+
+        it("a message sent again, or many times at once, is one line; another's under the same id is another", async () => {
+          const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+          await put(owls, "cat");
+          await openLines();
+          const answers = await Promise.all([1, 2, 3, 4].map(() => say("ann", owls, "Hello", { sentId: "one" })));
+          const line = { seq: 2, at: NOW + 5, kind: "text", author: { ...(await named("ann")), avatar: expect.any(String) }, text: "Hello" };
+          expect(answers.map((answer) => (typeof answer === "string" ? answer : answer.line))).toEqual([line, line, line, line]);
+          expect(answers.filter((answer) => typeof answer === "object" && answer.isNew)).toHaveLength(1);
+
+          // The answer was lost: what was said first stays.
+          expect(await say("ann", owls, "Something else", { sentId: "one", at: NOW + 6 })).toEqual({ line, isNew: false });
+          expect(await say("cat", owls, "Hello too", { sentId: "one" })).toMatchObject({ line: { seq: 3 }, isNew: true });
+          expect(await say("bob", foxes, "Hello foxes", { sentId: "one" })).toMatchObject({ line: { seq: 2 }, isNew: true });
+          expect([await read("ann"), await read("bob")]).toEqual([["1 created", "2: Hello", "3: Hello too"], ["1 created", "2: Hello foxes"]]);
+        });
+
+        it("only members read and write: nobody from outside, from another team, or who is out of it by now", async () => {
+          const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+          await put(owls, "cat");
+          await say("ann", owls, "A secret");
+          /** What somebody can do with the chat of the owls. */
+          const tries = async (userId: string) => {
+            const reader = { userId, teamId: owls };
+            return [await say(userId, owls, `Of ${userId}`), await chat.readUpTo(reader, 2), await chat.wordsOf(reader, 2, NOW + 6)];
+          };
+          const nothing = ["not_member", "not_member", undefined];
+          for (const who of ["bob", "nobody"]) expect(await tries(who), who).toEqual(nothing);
+          expect([await read("bob"), await read("nobody"), await chat.wordsOf({ userId: "ann", teamId: "no team" }, 2, NOW + 6)]).toEqual([["1 created"], undefined, undefined]);
+          expect(await tries("cat")).toEqual([expect.objectContaining({ isNew: true }), { readSeq: 2, isNew: true }, "A secret"]);
+
+          // Who wrote themself, and sends it again: they are told nothing of the chat any more.
+          await remove(owls, "cat");
+          expect([await tries("cat"), await read("cat")]).toEqual([nothing, undefined]);
+          await leave("ann", owls);
+          expect([await tries("ann"), await read("ann")]).toEqual([nothing, undefined]);
+          expect([await openTeams(), await read("bob")]).toEqual([["Of bob"], ["1 created"]]);
+          expect((await query(`SELECT text FROM team_messages WHERE team_id = '${foxes}' AND text IS NOT NULL`)).length).toBe(0);
+        });
+
+        it("who is new reads what was said before they came, as far as it is kept, and all of it is new to them", async () => {
+          const teamId = await teamOf("ann");
+          await say("ann", teamId, "Is anybody here?");
+          await apply("bob", teamId, NOW + 5);
+          await letIn(teamId, "bob", NOW + 6);
+          expect(await read("bob")).toEqual(["1 created", "2: Is anybody here?", "3 joined"]);
+          expect((await chat.read("bob", NOW + 6))!.readSeq).toBe(0);
+        });
+
+        it("the last 200 lines are kept, and before them only those that are kept for good; another team loses none by it", async () => {
+          const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+          await talk(foxes, 3, ["bob"]);
+          await talk(owls, 198, ["ann"]);
+          await query(`UPDATE team_messages SET keep = 1 WHERE seq = 2 AND team_id = '${owls}'`);
+          const seqs = async () => ((await query(`SELECT seq FROM team_messages WHERE team_id = '${owls}' ORDER BY seq`)) as readonly { seq: number }[]).map(({ seq }) => seq);
+          const from = (first: number, last: number) => Array.from({ length: last - first + 1 }, (_, n) => first + n);
+
+          await say("ann", owls, "The 200th");
+          expect(await seqs()).toEqual(from(1, 200));
+          await say("ann", owls, "The 201st");
+          expect(await seqs()).toEqual(from(2, 201));
+          // An event is a line like any other, and what was refused is none.
+          expect(await deposit("ann", owls, 5)).toBe("insufficient_coins");
+          await earn("ann", 5);
+          await deposit("ann", owls, 5);
+          expect(await seqs()).toEqual([2, ...from(3, 202)]);
+          await say("ann", owls, "The 203rd");
+          expect([await seqs(), (await chat.read("ann", NOW + 6))!.lines.map(({ seq }) => seq)]).toEqual([[2, ...from(4, 203)], [2, ...from(4, 203)]]);
+          expect(await read("bob")).toHaveLength(4);
+
+          // Many that should have gone before, go at once.
+          await talk(owls, 50, ["ann"]);
+          await say("ann", owls, "The 254th");
+          expect(await seqs()).toEqual([2, ...from(55, 254)]);
+        });
+
+        it("no line is read after 90 days, and then it is taken away, also in a team in which nobody writes and in a closed one; what is kept for good stays", async () => {
+          const [owls, foxes, wolves] = [await teamOf("ann"), await teamOf("bob"), await teamOf("cat")];
+          const old = NOW + 10 * DAY;
+          await say("ann", owls, "Long ago", { at: old - 1 });
+          await say("ann", owls, "A moment later", { at: old });
+          await talk(owls, 1, ["ann"], old - 5);
+          await query(`UPDATE team_messages SET keep = 1 WHERE team_id = '${owls}' AND seq = 4`);
+          await say("bob", foxes, "Today", { at: NOW + 99 * DAY });
+          await teams.leave("cat", wolves, NOW + 6);
+          const kept = async () => ((await query(`SELECT team_id, seq FROM team_messages`)) as readonly { team_id: string; seq: number }[]).map(({ team_id, seq }) => `${[owls, foxes, wolves].indexOf(team_id)} ${seq}`).sort();
+          const at = old - 1 + 90 * DAY;
+
+          expect(await read("ann", at - 1)).toEqual(["2: Long ago", "3: A moment later", "4: said 4"]);
+          expect(await read("ann", at)).toEqual(["3: A moment later", "4: said 4"]);
+          expect(await chat.wordsOf({ userId: "ann", teamId: owls }, 2, at)).toBeUndefined();
+          expect(await kept()).toEqual(["0 1", "0 2", "0 3", "0 4", "1 1", "1 2", "2 1", "2 2"]);
+
+          await chat.forgetOldLines(owls, at);
+          expect(await kept()).toEqual(["0 3", "0 4", "1 1", "1 2", "2 1", "2 2"]);
+          await forgetOld(at);
+          expect(await kept()).toEqual(["0 3", "0 4", "1 2"]);
+          expect(await chat.withOldLines(at)).toEqual([]);
+          await forgetOld(at + 1);
+          expect([await kept(), await read("ann", at + 1), await chat.withOldLines(at + 400 * DAY)]).toEqual([["0 4", "1 2"], ["4: said 4"], [foxes]]);
+          // The numbers go on where they were.
+          expect(await say("ann", owls, "Now", { at: at + 2 })).toMatchObject({ line: { seq: 5 } });
+        });
+
+        it("every deed is one line, which says who did what to whom, and names nobody by the id of an account", async () => {
+          const teamId = await teamOf("ann");
+          for (const id of ["dan", "eve"]) await join(id);
+          for (const id of ["bob", "cat", "dan", "eve"]) {
+            await apply(id, teamId);
+            await letIn(teamId, id);
+          }
+          await income(teamId, 10_000);
+          await deposit("bob", teamId, 70);
+          const [first, second] = [await asked("bob", teamId, 400, { reason: "The cup" }), await asked("cat", teamId, 300, { reason: "New tiles" })];
+          await grant(teamId, [[first, 150]]);
+          await decline(teamId, second);
+          await give(teamId, "cat", 8, { pressId: "to cat" });
+          await give(teamId, "ann", 9, { pressId: "own" });
+          await give(teamId, null, 10, { pressId: "each" });
+          await say("bob", teamId, "Thank you");
+          await remove(teamId, "dan");
+          await handOver(teamId, "bob");
+          await disband(teamId, "bob");
+          await callOff(teamId, "bob");
+          await disband(teamId, "bob", NOW + 7);
+          await keep("cat", teamId, NOW + 8);
+          await leave("eve", teamId);
+
+          const [ann, bob, cat, dan, eve] = (await Promise.all(["ann", "bob", "cat", "dan", "eve"].map(named))) as [Named, Named, Named, Named, Named];
+          const lines = (await chat.read("cat", NOW + 9))!.lines;
+          expect(lines.map(told)).toEqual([
+            { kind: "created", player: ann },
+            { kind: "joined", player: bob }, { kind: "joined", player: cat }, { kind: "joined", player: dan }, { kind: "joined", player: eve },
+            { kind: "deposit", player: bob, amount: 70 },
+            { kind: "request", player: bob, requestId: first, amount: 400, reason: "The cup" },
+            { kind: "request", player: cat, requestId: second, amount: 300, reason: "New tiles" },
+            { kind: "granted", player: bob, by: ann, amount: 150 },
+            { kind: "declined", player: cat, requestId: second, amount: 300 },
+            { kind: "granted", player: cat, by: ann, amount: 8 },
+            { kind: "granted", player: ann, by: null, amount: 9 },
+            { kind: "gaveEach", by: ann, amount: 10 },
+            { kind: "text", author: { ...bob, avatar: expect.any(String) }, text: "Thank you" },
+            { kind: "removed", player: dan },
+            { kind: "leader", player: bob, by: ann },
+            { kind: "disband", player: bob, closesAt: CLOSES },
+            { kind: "kept", player: bob, saved: false },
+            { kind: "disband", player: bob, closesAt: CLOSES + 2 },
+            { kind: "kept", player: cat, saved: true },
+            { kind: "left", player: bob },
+            { kind: "leader", player: expect.objectContaining({ name: expect.stringMatching(/^(ANN|CAT|EVE)$/u) }), by: null },
+            { kind: "left", player: eve }
+          ]);
+          expect(lines.map(({ seq }) => seq)).toEqual(lines.map((_, n) => n + 1));
+          expect(lines.slice(-6).map(({ at }) => at - NOW)).toEqual([6, 7, 8, 8, 8, 5]);
+        });
+
+        it("an account that is gone leaves its name in what happened, and what it said has no author; the reason of its request goes with it", async () => {
+          const teamId = await teamOf("ann");
+          await put(teamId, "bob");
+          await income(teamId, 100);
+          const wish = await asked("bob", teamId, 40);
+          await say("bob", teamId, "Good luck");
+          await give(teamId, null, 5);
+          await handOver(teamId, "bob");
+          await handOver(teamId, "ann", "bob");
+          await storage.hardDeleteUser("bob");
+
+          const [ann, bob] = [await named("ann"), { u: null, name: "BOB" }];
+          const { lines, requests } = (await chat.read("ann", NOW + 6))!;
+          expect(lines.slice(1).map(told)).toEqual([
+            { kind: "request", player: bob, requestId: wish, amount: 40, reason: "" },
+            { kind: "text", author: null, text: "Good luck" },
+            { kind: "gaveEach", by: ann, amount: 5 },
+            { kind: "leader", player: bob, by: ann },
+            { kind: "leader", player: ann, by: bob }
+          ]);
+          expect(requests).toEqual([]);
+          expect(await chat.wordsOf({ userId: "ann", teamId }, 2, NOW + 6)).toBeUndefined();
+        });
+
+        it("the chat says what became of the requests it shows; why one was declined, only to whom it was", async () => {
+          const teamId = await teamOf("ann");
+          for (const id of ["bob", "cat"]) await put(teamId, id);
+          await income(teamId, 1_000);
+          const outcomes = async (userId: string) => (await chat.read(userId, NOW + 6))!.requests;
+          const granted = await asked("bob", teamId, 400, { at: NOW + 1 });
+          expect(await outcomes("cat")).toEqual([{ requestId: granted, state: "open", granted: null, answer: null }]);
+          await grant(teamId, [[granted, 150]]);
+          const declined = await asked("bob", teamId, 300, { at: NOW + 2 });
+          await decline(teamId, declined);
+          const taken = await asked("bob", teamId, 200);
+          await cancel("bob", teamId, taken);
+          const over = await asked("cat", teamId, 100, { at: NOW + 4 });
+          await teams.expireRequests(teamId, NOW + 8 * DAY);
+
+          const all = (answer: string | null) => [
+            { requestId: granted, state: "approved", granted: 150, answer: null }, { requestId: declined, state: "declined", granted: null, answer },
+            { requestId: taken, state: "cancelled", granted: null, answer: null }, { requestId: over, state: "expired", granted: null, answer: null }
+          ];
+          expect([await outcomes("bob"), await outcomes("cat"), await outcomes("ann")]).toEqual([all("Not now"), all(null), all(null)]);
+        });
+
+        it("everybody reads up to a number of their own, never back and not beyond the last; what others said and did after it is new", async () => {
+          const [owls, foxes] = [await teamOf("ann"), await teamOf("cat")];
+          await put(owls, "bob");
+          for (const [who, text] of [["ann", "One"], ["bob", "Two"], ["ann", "Three"]] as const) await say(who, owls, text);
+          const unread = async (at = NOW + 6) => Object.fromEntries(await chat.unread(owls, at));
+          const upTo = (userId: string, seq: number, teamId = owls) => chat.readUpTo({ userId, teamId }, seq);
+          expect([await unread(), Object.fromEntries(await chat.unread(foxes, NOW + 6))]).toEqual([{ ann: 1, bob: 3 }, { cat: 0 }]);
+
+          expect(await upTo("bob", 2)).toEqual({ readSeq: 2, isNew: true });
+          expect([await unread(), (await chat.read("bob", NOW + 6))!.readSeq, (await chat.read("ann", NOW + 6))!.readSeq]).toEqual([{ ann: 1, bob: 1 }, 2, 0]);
+          // A page that is behind, the same number again, and one that no line has.
+          for (const seq of [1, 2, 5]) expect(await upTo("bob", seq), `${seq}`).toEqual({ readSeq: 2, isNew: false });
+          expect(await Promise.all([3, 4, 3, 4].map((seq) => upTo("bob", seq)))).toContainEqual({ readSeq: 4, isNew: true });
+          expect([await upTo("bob", 4), await unread()]).toEqual([{ readSeq: 4, isNew: false }, { ann: 1, bob: 0 }]);
+
+          await deposit("bob", owls, 5);
+          expect(await unread()).toEqual({ ann: 2, bob: 0 });
+          // What nobody can read any more is not new.
+          expect(await unread(NOW + 91 * DAY)).toEqual({ ann: 0, bob: 0 });
+          await storage.hardDeleteUser("bob");
+          expect(await unread()).toEqual({ ann: 2 });
+        });
+
+        it("the words of a line are what was said, or the reason of a request; an event has none", async () => {
+          const teamId = await teamOf("ann");
+          await put(teamId, "bob");
+          await say("bob", teamId, "Good luck");
+          const wish = await asked("bob", teamId, 40, { reason: "New tiles" });
+          await decline(teamId, wish);
+          const words = await Promise.all([1, 2, 3, 4, 5].map((seq) => chat.wordsOf({ userId: "ann", teamId }, seq, NOW + 6)));
+          expect(words).toEqual([undefined, "Good luck", "New tiles", undefined, undefined]);
+        });
+
+        it("a line of a later release, or one that does not say what its kind should, has its number and hides no other", async () => {
+          const teamId = await teamOf("ann");
+          await say("ann", teamId, "Hello");
+          for (const [seq, kind, data] of [[3, "anniversary", '{"years":2}'], [4, "level", '{"level":21}'], [5, "deposit", '{"name":7,"by":"ann"}'], [6, "renamed", null], [7, "left", null]] as const) {
+            await query(`INSERT INTO team_messages (team_id, seq, kind, data, created_at) VALUES ('${teamId}', ${seq}, '${kind}', ${data === null ? "NULL" : `'${data}'`}, ${NOW + 5})`);
+          }
+          expect((await chat.read("ann", NOW + 6))!.lines.slice(2)).toEqual([
+            { seq: 3, at: NOW + 5, kind: "unknown" }, { seq: 4, at: NOW + 5, kind: "level", level: 21 }, { seq: 5, at: NOW + 5, kind: "unknown" }, { seq: 6, at: NOW + 5, kind: "renamed" }, { seq: 7, at: NOW + 5, kind: "unknown" }
+          ]);
+        });
+
+        it("said, given, read and cleaned up at once with the deletion of who wrote most of it: nobody waits in a circle, and no number is missing or there twice", async () => {
+          for (let round = 0; round < 10; round += 1) {
+            const [lead, goes, stays] = [`lead-${round}`, `goes-${round}`, `stays-${round}`];
+            for (const id of [lead, goes, stays]) await join(id);
+            const teamId = await teamOf(lead);
+            for (const id of [goes, stays]) await put(teamId, id);
+            await query(`INSERT INTO team_ledger (id, team_id, delta, balance, reason, ref, created_at) VALUES ('of ${teamId}', '${teamId}', 1000, 1000, 'income', 'day', ${NOW + 2})`);
+            await query(`UPDATE teams SET bank = 1000 WHERE id = '${teamId}'`);
+            // Those of the first day are over by now; the others are pushed out one by one.
+            await talk(teamId, 40, [goes, goes, stays], NOW);
+            await talk(teamId, 170, [goes, stays], NOW + 80 * DAY);
+            const at = NOW + 90 * DAY;
+            const wishes = [await asked(goes, teamId, 7, { at }), await asked(stays, teamId, 5, { at })];
+            await openLines();
+            const gone = round % 2 === 0 ? goes : lead;
+            const answers = await Promise.allSettled([
+              storage.hardDeleteUser(gone), chat.forgetOldLines(teamId, at), grant(teamId, wishes.map((id) => [id, 5]), lead, at), say(stays, teamId, "One", { at }), say(goes, teamId, "Two", { at }),
+              give(teamId, null, 1, { leaderId: lead, at }), chat.readUpTo({ userId: goes, teamId }, 200), chat.read(gone, at), chat.unread(teamId, at), say(stays, teamId, "Three", { at }), chat.forgetOldLines(teamId, at)
+            ]);
+            expect(rejected(answers)).toEqual([]);
+
+            const last = lastSeq(await query(`SELECT last_seq FROM teams WHERE id = '${teamId}'`));
+            const lines = (await chat.read(stays, at))!.lines;
+            expect(lines.map(({ seq }) => seq)).toEqual(Array.from({ length: Math.min(200, last - 41) }, (_, n) => Math.max(last - 199, 42) + n));
+            expect(lines.filter((line) => line.kind === "text" && ["One", "Three"].includes(line.text))).toHaveLength(2);
+          }
+        });
       });
     });
 

@@ -245,6 +245,7 @@ export const nl = {
   eventMadeLeader: "{by} heeft {name} aanvoerder gemaakt",
   eventNewLeader: "{name} is nu de aanvoerder",
   eventGave: "{by} heeft {coins} aan {name} gegeven",
+  eventGaveEach: "{by} heeft {coins} aan elk lid gegeven",
   eventTook: "{name} heeft {coins} uit de kas opgenomen",
   eventDeclined: "Het verzoek van {name} om {coins} is afgewezen",
   eventDeposit: "{name} heeft {coins} in de kas gestort",

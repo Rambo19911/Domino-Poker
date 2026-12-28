@@ -257,6 +257,7 @@ export const be = {
   eventMadeLeader: "{by} прызначае гульца {name} капітанам",
   eventNewLeader: "{name} цяпер капітан",
   eventGave: "{by} выдае {coins} гульцу {name}",
+  eventGaveEach: "{by} выдае па {coins} кожнаму ўдзельніку",
   eventTook: "{name} бярэ {coins} з касы",
   eventDeclined: "Запыт гульца {name} на {coins} адхілены",
   eventDeposit: "{name} уносіць {coins} у касу",

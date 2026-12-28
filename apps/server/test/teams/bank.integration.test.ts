@@ -262,7 +262,7 @@ describeIfPostgres("the bank of a team, on PostgreSQL", () => {
       deposit: [PURSE, PURSE - 300, 300, [300], 1, []],
       remove: [PURSE, PURSE - 150, 150, [300, -150], 2, []],
       grant: [PURSE + 40, PURSE - 200, 160, [300, -100, -40], 5, ["approved 100", "approved 40"]],
-      each: [PURSE + 50, PURSE - 250, 200, [300, -50, -50], 3, []],
+      each: [PURSE + 50, PURSE - 250, 200, [300, -50, -50], 2, []],
       // One coin more than two can share.
       close: [PURSE + 150, PURSE - 301 + 150, 0, [300, 1, -150, -150, -1], 3, []],
       keep: [PURSE, PURSE - 300, 300, [300], 5, []]

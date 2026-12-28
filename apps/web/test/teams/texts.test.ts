@@ -54,7 +54,7 @@ const LINE_WORDS = {
   created: ["eventCreated"], joined: ["eventJoined"], left: ["eventLeft"], removed: ["eventRemoved"],
   leader: ["eventMadeLeader", "eventNewLeader"],
   request: ["asksFor", "requestApproved", "requestLess", "requestDeclined", "requestCancelled", "requestExpired"],
-  granted: ["eventGave", "eventTook"], declined: ["eventDeclined"], deposit: ["eventDeposit"], invested: ["eventInvested"],
+  granted: ["eventGave", "eventTook"], gaveEach: ["eventGaveEach"], declined: ["eventDeclined"], deposit: ["eventDeposit"], invested: ["eventInvested"],
   level: ["eventLevel", "eventLevelBonus", "eventBonus", "congratulations"],
   disband: ["eventDisband"], kept: ["eventKept", "eventDisbandOff"], renamed: ["eventChanged"]
 } as const satisfies Record<social.TeamLineKind, readonly string[]>;

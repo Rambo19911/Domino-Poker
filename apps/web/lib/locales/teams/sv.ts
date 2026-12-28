@@ -245,6 +245,7 @@ export const sv = {
   eventMadeLeader: "{by} gjorde {name} till lagledare",
   eventNewLeader: "{name} är lagledare nu",
   eventGave: "{by} gav {coins} till {name}",
+  eventGaveEach: "{by} gav {coins} till varje medlem",
   eventTook: "{name} tog ut {coins} från kassan",
   eventDeclined: "Förfrågan från {name} om {coins} avböjdes",
   eventDeposit: "{name} satte in {coins} i kassan",

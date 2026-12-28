@@ -211,6 +211,58 @@ describe("the loop of Teams", () => {
     expect(waits()).toEqual([[{ state: "expired", decided_at: over }], []]);
   });
 
+  describe("what was said long ago", () => {
+    let teamId: string;
+    const say = (id: string, at: number, keep = 0) => {
+      rows(`UPDATE teams SET last_seq = last_seq + 1 WHERE id = '${id}'`);
+      rows(`INSERT INTO team_messages (team_id, seq, kind, author_id, text, keep, created_at) SELECT id, last_seq, 'text', leader_id, 'secret words', ${keep}, ${at} FROM teams WHERE id = '${id}'`);
+    };
+    const texts = () => (rows("SELECT team_id, created_at FROM team_messages WHERE kind = 'text' ORDER BY created_at") as readonly { team_id: string; created_at: number }[]).map((line) => [line.team_id === teamId ? "ann" : "cat", line.created_at]);
+
+    beforeEach(async () => {
+      await start();
+      teamId = await found("ann");
+    });
+
+    it("is gone after 90 days, also where nobody writes and in a closed team; what is kept for good stays", async () => {
+      const others = await found("cat");
+      const said = now;
+      say(teamId, said);
+      say(teamId, said + 1, 1);
+      say(others, said);
+      say(others, said + 40 * DAY);
+      await module!.service.leave("cat", others);
+      now = said + 91 * DAY;
+      await start();
+      expect(texts()).toEqual([["ann", said + 1], ["cat", said + 40 * DAY]]);
+      expect(log).toEqual([]);
+    });
+
+    it("is looked for once a day, whatever is switched off", async () => {
+      arePayoutsOn = false;
+      say(teamId, now - 90 * DAY);
+      await roundAt(now + MINUTE);
+      expect(texts()).toHaveLength(1);
+      await roundAt(MIDNIGHT + DAY);
+      expect(texts()).toEqual([]);
+      say(teamId, now - 90 * DAY);
+      await roundAt(now + 23 * HOUR);
+      expect(texts()).toHaveLength(1);
+    });
+
+    it("that could not be taken away holds up no other team, is tried again in the next round, and is in no log", async () => {
+      const others = await found("cat");
+      for (const id of [teamId, others]) say(id, now - 90 * DAY);
+      rows(`CREATE TRIGGER broken BEFORE DELETE ON team_messages WHEN OLD.team_id = '${teamId}' BEGIN SELECT RAISE(ABORT, 'secret words'); END`);
+      await roundAt(MIDNIGHT + DAY);
+      expect(texts()).toEqual([["ann", expect.any(Number)]]);
+      expect(log).toEqual(["[teams] forgetting old lines failed (1 x, Error ERR_SQLITE_ERROR), and is tried again in the next round"]);
+      rows("DROP TRIGGER broken");
+      await roundAt(now + MINUTE);
+      expect([texts(), log.length]).toEqual([[], 1]);
+    });
+  });
+
   describe("a team that is disbanded", () => {
     let teamId: string;
     let day: number;

@@ -251,6 +251,7 @@ export const lv = {
   eventMadeLeader: "{by} iecēla spēlētāju {name} par līderi",
   eventNewLeader: "Tagad komandu vada {name}",
   eventGave: "{by} iedeva {coins} spēlētājam {name}",
+  eventGaveEach: "{by} iedeva {coins} katram dalībniekam",
   eventTook: "{name} paņēma {coins} no bankas",
   eventDeclined: "Spēlētāja {name} lūgums ({coins}) tika noraidīts",
   eventDeposit: "{name} iemaksāja bankā {coins}",

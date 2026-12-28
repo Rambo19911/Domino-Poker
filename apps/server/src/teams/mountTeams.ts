@@ -2,6 +2,7 @@ import { PLAIN_CREST } from "@domino-poker/shared";
 
 import { failureKind } from "../cup/failureKind.js";
 import { startWakeLoop } from "../cup/wakeLoop.js";
+import { TeamChatStore } from "../storage/TeamChatStore.js";
 import { lastSight, TeamStore } from "../storage/TeamStore.js";
 import { utcDayKey } from "../time/utcDay.js";
 import { Crests, drawCrest, type CrestStore } from "./crestImage.js";
@@ -39,6 +40,7 @@ export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModul
   const awaySince = (now: number): number => absentSince(now, start);
   const rounds = new Rounds({
     store: new TeamStore(db, { onlineSince, absentSince: awaySince }),
+    chat: new TeamChatStore(db),
     isAwayKnown: () => awaySince(clock()) !== -Infinity,
     arePayoutsOn,
     onBalance,
@@ -60,6 +62,7 @@ export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModul
 
 interface RoundsOptions extends Pick<TeamServiceOptions, "arePayoutsOn" | "onBalance"> {
   readonly store: TeamStore;
+  readonly chat: TeamChatStore;
   /** Not just after a start (`absentSince`): a look at the leaders would change nothing then, and the next is a day later. */
   readonly isAwayKnown: () => boolean;
   readonly clock: () => number;
@@ -68,29 +71,34 @@ interface RoundsOptions extends Pick<TeamServiceOptions, "arePayoutsOn" | "onBal
 
 /**
  * What is due in the teams without anybody pressing anything. The database alone says what that is, so whatever a server
- * leaves undone is done by the next one, and two may do it at once. Only which leaders were looked at today is remembered
- * here: after a start all of them are looked at again.
+ * leaves undone is done by the next one, and two may do it at once. Only what was done today of the things that are done
+ * once a day is remembered here: after a start they are done again.
  */
 class Rounds {
   private isStopped = false;
-  /** The last day on which the leaders were looked at, and the teams whose turn is still to come on it. */
-  private lookedOn = "";
-  private readonly notLookedAt = new Set<string>();
+  private readonly leaders: OnceADay;
+  private readonly oldLines: OnceADay;
 
-  constructor(private readonly options: RoundsOptions) {}
+  constructor(private readonly options: RoundsOptions) {
+    const { store, chat, clock } = options;
+    this.leaders = new OnceADay(() => store.openTeams(), (teamId) => store.checkLeader(teamId, clock()));
+    this.oldLines = new OnceADay(() => chat.withOldLines(clock()), (teamId) => chat.forgetOldLines(teamId, clock()));
+  }
 
   stop(): void {
     this.isStopped = true;
   }
 
   async round(): Promise<void> {
-    const { store, clock } = this.options;
+    const { store, isAwayKnown, clock } = this.options;
     const settled = (): number => clock() - RESULTS_LATE_MS;
     await this.each("closing the books of a day", () => store.withOpenDays(settled()), (teamId) => store.closeDays(teamId, settled()));
     await this.each("closing disbanded teams", () => store.dueToClose(clock()), (teamId) => this.closeDisbanded(teamId));
     await this.each("ending old requests", () => store.withOverdueRequests(clock()), (teamId) => store.expireRequests(teamId, clock()));
     await this.each("forgetting old applications", () => store.overApplications(clock()), (one) => store.forgetApplication(one, clock()));
-    await this.each("looking who leads", () => this.teamsToLookAt(), (teamId) => this.lookAt(teamId));
+    const today = utcDayKey(clock());
+    await this.each("looking who leads", async () => (isAwayKnown() ? this.leaders.due(today) : []), (teamId) => this.leaders.do(teamId));
+    await this.each("forgetting old lines", () => this.oldLines.due(today), (teamId) => this.oldLines.do(teamId));
   }
 
   /** One after another, for the games need the database too. One that fails holds up nothing else, and is due again in the next round. */
@@ -113,19 +121,25 @@ class Rounds {
     if (!arePayoutsOn()) return;
     (await store.closeDisbanded(teamId, clock())).forEach(({ userId, balance }) => onBalance(userId, balance));
   }
+}
 
-  private async teamsToLookAt(): Promise<readonly string[]> {
-    const { store, isAwayKnown, clock } = this.options;
-    const today = utcDayKey(clock());
-    if (this.lookedOn !== today && isAwayKnown()) {
-      (await store.openTeams()).forEach((teamId) => this.notLookedAt.add(teamId));
-      this.lookedOn = today;
+/** What is done once a day for each of the teams `findAll` finds then. Those whose turn has not come yet, or for which it failed, stay due. */
+class OnceADay {
+  private foundOn = "";
+  private readonly left = new Set<string>();
+
+  constructor(private readonly findAll: () => Promise<readonly string[]>, private readonly deed: (teamId: string) => Promise<unknown>) {}
+
+  async due(today: string): Promise<readonly string[]> {
+    if (this.foundOn !== today) {
+      (await this.findAll()).forEach((teamId) => this.left.add(teamId));
+      this.foundOn = today;
     }
-    return [...this.notLookedAt];
+    return [...this.left];
   }
 
-  private async lookAt(teamId: string): Promise<void> {
-    await this.options.store.checkLeader(teamId, this.options.clock());
-    this.notLookedAt.delete(teamId);
+  async do(teamId: string): Promise<void> {
+    await this.deed(teamId);
+    this.left.delete(teamId);
   }
 }

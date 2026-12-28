@@ -245,6 +245,7 @@ export const et = {
   eventMadeLeader: "{by} määras mängija {name} kapteniks",
   eventNewLeader: "{name} on nüüd kapten",
   eventGave: "{by} andis mängijale {name} {coins}",
+  eventGaveEach: "{by} andis igale liikmele {coins}",
   eventTook: "{name} võttis kassast {coins}",
   eventDeclined: "Mängija {name} taotlus ({coins}) lükati tagasi",
   eventDeposit: "{name} pani kassasse {coins}",

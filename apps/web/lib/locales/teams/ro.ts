@@ -251,6 +251,7 @@ export const ro = {
   eventMadeLeader: "{by} a numit jucătorul {name} căpitan",
   eventNewLeader: "{name} este acum căpitan",
   eventGave: "{by} i-a oferit {coins} jucătorului {name}",
+  eventGaveEach: "{by} a oferit câte {coins} fiecărui membru",
   eventTook: "{name} a luat {coins} din vistierie",
   eventDeclined: "Cererea de la {name} pentru {coins} a fost refuzată",
   eventDeposit: "{name} a depus {coins} în vistierie",

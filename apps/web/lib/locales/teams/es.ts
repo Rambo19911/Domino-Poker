@@ -245,6 +245,7 @@ export const es = {
   eventMadeLeader: "{by} nombró líder a {name}",
   eventNewLeader: "Ahora {name} es líder",
   eventGave: "{by} dio {coins} a {name}",
+  eventGaveEach: "{by} dio {coins} a cada miembro",
   eventTook: "{name} sacó {coins} del banco",
   eventDeclined: "Se rechazó la solicitud de {name} por {coins}",
   eventDeposit: "{name} depositó {coins} en el banco",

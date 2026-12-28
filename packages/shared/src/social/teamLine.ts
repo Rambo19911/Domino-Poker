@@ -23,6 +23,8 @@ const knownLine = z.discriminatedUnion("kind", [
   z.object({ ...event, kind: z.literal("request"), requestId: z.string(), amount: coins, reason: z.string() }),
   /** From the bank to `player`. `by`: who gave; `null`: the leader took it. */
   z.object({ ...event, kind: z.literal("granted"), by: named.nullable(), amount: coins }),
+  /** The leader gave everybody in the team the same. `amount`: what each of them got. */
+  z.object({ ...inChat, kind: z.literal("gaveEach"), by: named, amount: coins }),
   /** `player`: who had asked. */
   z.object({ ...event, kind: z.literal("declined"), requestId: z.string(), amount: coins }),
   z.object({ ...event, kind: z.literal("deposit"), amount: coins }),

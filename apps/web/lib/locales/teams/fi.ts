@@ -245,6 +245,7 @@ export const fi = {
   eventMadeLeader: "{by} teki pelaajasta {name} kapteenin",
   eventNewLeader: "{name} on nyt kapteeni",
   eventGave: "{by} antoi {coins} pelaajalle {name}",
+  eventGaveEach: "{by} antoi {coins} jokaiselle jäsenelle",
   eventTook: "{name} otti kassasta {coins}",
   eventDeclined: "Pelaajan {name} pyyntö ({coins}) hylättiin",
   eventDeposit: "{name} talletti kassaan {coins}",
