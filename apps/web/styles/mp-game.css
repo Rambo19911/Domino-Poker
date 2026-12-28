@@ -296,6 +296,12 @@
   gap: 10px;
 }
 
+/* In every look but the standard one it lies on a scene of any colour, where red on a breath of red is lost. */
+:where([data-theme]) .mpWaitingActions .uiButton[data-variant="danger"] {
+  background: color-mix(in srgb, var(--danger) 18%, var(--overlay));
+  color: var(--danger-text-coral);
+}
+
 /* Three buttons are wider than a phone in most languages. */
 .mpInviteDialog .dialogActions {
   flex-wrap: wrap;

@@ -320,9 +320,12 @@
   color: var(--text-primary);
 }
 
-/* A whole sentence, which is read to its end. */
-.callRow > .personWords > b {
+/* What somebody wants of the player is read to its end. */
+.callRow > .personWords > b,
+.personRow[data-asks] > .personWords > small > span {
   overflow: visible;
+  overflow-wrap: break-word;
+  text-wrap: balance;
   white-space: normal;
 }
 
@@ -599,8 +602,8 @@
   gap: 2px;
 }
 
-.inviteMarks[data-waits] > span:last-child {
-  margin-left: 6px;
+.inviteMarks[data-waits] > span:nth-last-child(2) {
+  margin-right: 6px;
 }
 
 /* What the player has to do themselves: it stands out as who waits for an answer does. */
@@ -833,6 +836,25 @@
     height: 40px;
   }
 
+  .personRow[data-asks] {
+    padding-block: 4px;
+  }
+
+  /* With a sign more there is not always room for such a name: then "Join" stands under them, and the name never under the sign. */
+  .callRow {
+    flex-wrap: wrap;
+  }
+
+  .callRow > .personWords {
+    flex-basis: auto;
+    width: min-content;
+    max-width: calc(100% - 104px);
+  }
+
+  .callRow > .uiButton {
+    margin-left: auto;
+  }
+
   .friendsRows {
     margin-bottom: 0;
     padding-inline: 4px;
@@ -914,6 +936,7 @@
 .linkDialog p {
   margin: -10px 0 20px;
   font-size: 16px;
+  text-wrap: balance;
 }
 
 .linkDialog > .dialogActions {
@@ -945,12 +968,12 @@
   gap: 2px;
   min-width: 0;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .linkReason b {
   color: var(--text-primary);
   font-size: 17px;
-  text-wrap: balance;
 }
 
 /* The game shrinks its small windows on a phone. In these a finger has to hit the one button and not the other. */

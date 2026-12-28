@@ -294,3 +294,14 @@ for (const season of SEASON_LOOKS) {
     expect(inside.channels[0]!.max).toBeLessThan(90);
   });
 }
+
+// The themes of the Store have a scene behind the room too: red on red in Pop Out, on olive in Rain.
+for (const theme of ["pop-out", "rain", "bubbles"])
+  test(`the button that deletes a room that waits is read over the scene of ${theme}`, async ({ page }) => {
+    await page.setViewportSize(LAPTOP);
+    await mockUpdate(page, { place: "mp-room", signedIn: true });
+    await openAt(page, "mp-room");
+    await wear(page, theme);
+    const [button] = await readings(page, page.locator('.mpWaitingActions .uiButton[data-variant="danger"]'));
+    expect(button!.contrast).toBeGreaterThanOrEqual(4.5);
+  });

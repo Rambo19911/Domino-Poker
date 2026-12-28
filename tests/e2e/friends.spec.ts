@@ -8,7 +8,7 @@ import type { InvitedFriends, Parcels, PublicKey, social } from "@domino-poker/s
 import { Client } from "pg";
 
 import { friendTexts } from "../../apps/web/lib/friends/texts";
-import { locales, type Locale } from "../../apps/web/lib/i18n";
+import { getAppStrings, locales, type Locale } from "../../apps/web/lib/i18n";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { coveredBy, NOTHING } from "./covered";
 import { FIVES_SERVER, FIVES_SERVER_NOTE, serveFrom, startServer, type Running } from "./fives-run";
@@ -267,6 +267,32 @@ test.describe("a call to a table", () => {
       await expect(callOf(host, ben)).toHaveCount(0);
     });
 
+  test("is read while it is on its way, and is a plain word under the hand that has pressed it", async ({ browser }) => {
+    const [anna, ben] = await twoFriends();
+    await visit(browser, ben);
+    const host = await openTable(browser, anna);
+    let goOn = (): void => undefined;
+    const held = new Promise<void>((resolve) => (goOn = resolve));
+    await host.route((url) => Number(url.port) === serverPort && url.pathname === "/friends/call", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await button(host, "Invite").click();
+    const press = callOf(host, ben);
+    const ground = () => press.evaluate((element) => getComputedStyle(element).backgroundColor);
+    await expect(press).toBeVisible();
+    const before = await ground();
+    await press.click();
+    await host.mouse.move(0, 0);
+    // As long as this the line has to be slow before it is seen that the press is on its way.
+    await expect(press).toHaveCSS("opacity", "0.5");
+    expect(await ground()).toBe(before);
+    await press.hover();
+    goOn();
+    await expect(press).toHaveText("Called");
+    await expect.poll(ground).toBe("rgba(0, 0, 0, 0)");
+  });
+
   test("goes when the match begins, the notice and the row in Friends alike", async ({ browser }) => {
     const [anna, ben] = await twoFriends();
     const page = await visit(browser, ben);
@@ -284,6 +310,46 @@ test.describe("a call to a table", () => {
     await expect(calling).toHaveCount(0, { timeout: 30_000 });
     await friendsWindow(page).getByRole("button", { name: "Close" }).click();
     await expect(notice(page)).toHaveCount(0);
+  });
+
+  test("what a friend wants is read to its end on the narrowest phone, and no name lies under a sign, in every language", async ({ browser }) => {
+    const [calls, asks] = [{ u: keyOf("Calls"), name: "Maximilian_Grosswald", avatar: "avatar-01" }, { u: keyOf("Asks"), name: "Another_Long_Name_20", avatar: "avatar-02" }];
+    const page = await visit(browser, await account("anna"), { size: { width: 360, height: 740 } });
+    const social = await mockSocial(page);
+    await page.route((url) => Number(url.port) === serverPort && url.pathname === "/friends", async (route) => route.fulfill({ response: await route.fetch(), json: { friends: [calls], asked: [], asking: [asks], blocked: [], code: "K7QM2X" } }));
+    await page.reload();
+    await openFriends(page);
+    await expect.poll(() => social.sent.length).toBeGreaterThan(0);
+    social.tell({ type: "SOCIAL_CALL", player: calls, code: "ABCD2345", over: false });
+    const [callRow, askRow] = [friendsWindow(page).locator(".callRow"), friendsWindow(page).locator(".friendsAsks .personRow")];
+    await expect(callRow).toBeVisible();
+    await expect(askRow).toBeVisible();
+    const broken: string[] = [];
+    for (const { code } of locales) {
+      const words = friendTexts(code as Locale);
+      await callRow.evaluate((row, [said, join]) => {
+        row.querySelector("b")!.textContent = said!;
+        row.querySelector(".uiButton")!.textContent = join!;
+      }, [words("callsYou", { name: calls.name }), getAppStrings(code as Locale).mpJoin]);
+      const { between, lines } = await callRow.evaluate((row, name) => {
+        const said = row.querySelector("b")!.firstChild as Text;
+        const range = document.createRange();
+        range.selectNodeContents(said);
+        const right = Math.max(...[...range.getClientRects()].map((line) => line.right));
+        const start = said.data.indexOf(name);
+        range.setStart(said, start);
+        range.setEnd(said, start + name.length);
+        return { between: row.querySelector(".yesNo svg")!.getBoundingClientRect().left - right, lines: range.getClientRects().length };
+      }, calls.name);
+      if (between < 2) broken.push(`${code}: the name is ${Math.round(-between)} px under the sign`);
+      if (lines > 1) broken.push(`${code}: the name is broken`);
+      const isCut = await askRow.locator("small > span").evaluate((line, said) => {
+        line.textContent = said;
+        return line.scrollWidth > line.clientWidth && getComputedStyle(line).overflowX !== "visible";
+      }, words("wantsToBe"));
+      if (isCut) broken.push(`${code}: ${words("wantsToBe")}`);
+    }
+    expect(broken).toEqual([]);
   });
 
   test("over a game against bots leaves that game alone until the player gives it up", async ({ browser }) => {

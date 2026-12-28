@@ -129,8 +129,8 @@
   overscroll-behavior: contain;
 }
 
-/* Who was called: a word now, and nothing to press. */
-.callFriends .uiButton[aria-disabled="true"] {
+/* Who was called: a word now, and nothing to press, under the hand that has just pressed it too. */
+.callFriends .personRow > .uiButton[data-variant="text"] {
   background: none;
   cursor: default;
 }
