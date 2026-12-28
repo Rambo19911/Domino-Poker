@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { integer } from "../cup/cupRows.js";
 import { PARCEL_REASONS, type ParcelReason } from "./CoinStore.js";
-import { holdWallets, moveCoins, rowsOf, type Script, type ScriptRunner } from "./script.js";
+import { holdWallets, moveCoins, rowsOf, whoIsThere, type Script, type ScriptRunner } from "./script.js";
 
 interface NewParcel {
   readonly userId: string;
@@ -55,18 +55,6 @@ export class ParcelStore {
 export function layCoins({ coins, reason, ...parcel }: CoinParcel, now: number): Script<boolean> {
   return lay({ ...parcel, coins, reason, item: null, openedAt: null }, now);
 }
-
-/** Runs what writes for an account. PostgreSQL refuses a row for one that was deleted since it was read; looked at once more, it is not there. */
-export async function whoIsThere<T>(db: ScriptRunner, deed: () => Script<T>): Promise<T> {
-  try {
-    return await db.runScript(deed(), () => true);
-  } catch (error) {
-    if ((error as { readonly code?: unknown }).code !== FOREIGN_KEY_VIOLATION) throw error;
-    return db.runScript(deed(), () => true);
-  }
-}
-
-const FOREIGN_KEY_VIOLATION = "23503";
 
 /** Written, as opened, when an account is looked at for the first time. */
 const FIRST_LOOK = "first-look";

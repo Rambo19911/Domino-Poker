@@ -1,13 +1,14 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
-import { CODE_ALPHABET, INVITE_CODE_LENGTH, TEAM_PRICE } from "@domino-poker/shared";
+import { TEAM_CONFIG, TEAM_PRICE } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { integer } from "../cup/cupRows.js";
 import type { CheckedName } from "../teams/teamName.js";
 import { DAY_MS, utcDayKey } from "../time/utcDay.js";
-import { whoIsThere } from "./ParcelStore.js";
-import { holdWallets, moveCoins, rowsOf, type Script, type ScriptRunner } from "./script.js";
+import type { FriendPerson } from "./FriendStore.js";
+import { newInviteCode, person, PERSON_COLUMNS } from "./ReferralStore.js";
+import { holdAccounts, holdWallets, moveCoins, rowsOf, whoIsThere, type Script, type ScriptRunner } from "./script.js";
 
 /** A name or a tag as `teamName` and `teamTag` let it pass. It is not looked at again here. */
 type Usable = Extract<CheckedName, { readonly ok: true }>;
@@ -38,6 +39,58 @@ export interface Left {
 }
 export type LeaveRefusal = "not_member";
 
+export interface Done {
+  /** False: it was so already, and nothing was done now. */
+  readonly isNew: boolean;
+}
+/**
+ * Why an account can not become a member now. "waits": it left another team by itself less than `rejoinDays` ago.
+ * "gone": the team, the account or the application is not there (any more).
+ */
+export type JoinRefusal = "gone" | "in_team" | "waits" | "full";
+
+/** What a leader does about somebody who has applied. */
+export interface Answer {
+  readonly leaderId: string;
+  readonly teamId: string;
+  readonly applicantId: string;
+}
+
+export interface Removal {
+  readonly leaderId: string;
+  readonly teamId: string;
+  readonly memberId: string;
+  /** For the one who is removed, as they will read it. */
+  readonly reason: string | null;
+}
+export interface Removed {
+  /** What the member was paid from the bank. */
+  readonly share: number;
+}
+/** "yourself": a leader leaves, and waits like everybody who does. */
+export type RemoveRefusal = "not_leader" | "yourself" | "not_member";
+
+/** A team as those outside it see it. */
+export interface ListedTeam {
+  readonly teamId: string;
+  readonly name: string;
+  readonly tag: string;
+  readonly crest: string;
+  readonly level: number;
+  readonly members: number;
+  /** False: nobody in it has been here for `awayDays`. */
+  readonly isAwake: boolean;
+  /** Who answers an application, and when they were last here, if that is known. Null: the account is gone. */
+  readonly leader: { readonly name: string; readonly lastSeenAt: number | null } | null;
+}
+
+/** What became of an account's applications. */
+export interface Applications {
+  readonly waiting: readonly ListedTeam[];
+  /** Whose refusal the account has not read yet (`sawRefusal`), the first first. */
+  readonly refusedBy: readonly { readonly teamId: string; readonly name: string }[];
+}
+
 /**
  * Teams, who is in them, and their bank (migration 0042).
  *
@@ -55,7 +108,7 @@ export type LeaveRefusal = "not_member";
  * before the locks may be old: it is read again, or the write itself decides.
  */
 export class TeamStore {
-  private readonly db: ScriptRunner;
+  private readonly db: { runScript<T>(script: Script<T>): Promise<T> };
 
   constructor(
     db: ScriptRunner,
@@ -73,12 +126,59 @@ export class TeamStore {
   leave(userId: string, teamId: string, now: number): Promise<Left | LeaveRefusal> {
     return whoIsThere(this.db, () => leave(userId, teamId, now));
   }
+
+  /** Asks the leader to be let in. It waits for `requestDays`; asked again meanwhile it changes nothing. Any number of teams can be asked. */
+  apply(userId: string, teamId: string, now: number): Promise<Done | JoinRefusal> {
+    return whoIsThere(this.db, () => apply(userId, teamId, now));
+  }
+
+  /** Takes an application back. "gone": it was answered before. */
+  cancelApplication(userId: string, teamId: string): Promise<Done | "gone"> {
+    return whoIsThere(this.db, () => cancelApplication(userId, teamId));
+  }
+
+  /** Makes an applicant a member. Whom else they have asked is over with it. */
+  letIn(answer: Answer, now: number): Promise<Done | JoinRefusal | "not_leader"> {
+    return whoIsThere(this.db, () => letIn(answer, now));
+  }
+
+  /** The applicant is told of it once (`Applications.refusedBy`), and may ask again. */
+  refuse(answer: Answer, now: number): Promise<Done | "gone" | "not_leader"> {
+    return whoIsThere(this.db, () => refuse(answer, now));
+  }
+
+  /** Puts a member out of the team. They may join any other at once. */
+  remove(removal: Removal, now: number): Promise<Removed | RemoveRefusal> {
+    return whoIsThere(this.db, () => remove(removal, now));
+  }
+
+  /** The teams one can join: with a free place, and somebody there. The highest level first, then the most members, then the oldest. */
+  toJoin(limit: number, now: number): Promise<readonly ListedTeam[]> {
+    return this.db.runScript(toJoin(limit, now));
+  }
+
+  /** The team a leader's link leads to, also a full one or one that sleeps. Who comes by it applies like everybody. */
+  async byInvite(code: string, now: number): Promise<ListedTeam | undefined> {
+    return (await this.db.runScript(rowsOf(listedRow, { sql: listedSql("WHERE t.invite_code = @2"), values: [awakeSince(now), code] })))[0];
+  }
+
+  applicationsOf(userId: string, now: number): Promise<Applications> {
+    return this.db.runScript(applicationsOf(userId, now));
+  }
+
+  /** The account has read that this team did not let it in. */
+  async sawRefusal(userId: string, teamId: string): Promise<void> {
+    await this.db.runScript(sawRefusal(userId, teamId));
+  }
+
+  /** Who waits for the leader's answer, the first first. */
+  applicants(teamId: string, now: number): Promise<readonly FriendPerson[]> {
+    return this.db.runScript(applicants(teamId, now));
+  }
 }
 
 /** A deed is answered with what was done, or with one word that says why it was not: then nothing of it stays. */
 const isDone = (answer: unknown): boolean => typeof answer !== "string";
-
-const newInviteCode = (): string => Array.from(randomBytes(INVITE_CODE_LENGTH), (byte) => CODE_ALPHABET[byte % CODE_ALPHABET.length]).join("");
 
 /** So a press sent again finds the team it has founded, and no other account's press can ever be taken for it. */
 const teamIdOf = ({ founderId, pressId }: NewTeam): string => createHash("sha256").update(`${founderId}:${pressId}`).digest("base64url").slice(0, 22);
@@ -87,6 +187,9 @@ interface Member {
   readonly userId: string;
   readonly name: string;
 }
+
+/** A write that names an account, and says by its rows whether it wrote. */
+const userRow = z.object({ user_id: z.string() });
 
 function* found(team: NewTeam, newCode: () => string, now: number): Script<Founded | FoundRefusal> {
   const { founderId } = team;
@@ -102,6 +205,8 @@ function* found(team: NewTeam, newCode: () => string, now: number): Script<Found
   const paid = yield* moveCoins({ userId: founderId, delta: -TEAM_PRICE, reason: "team_create", ref: teamId, minBalance: 0, now });
   if (!paid.ok) return "insufficient_coins";
   if (!(yield* addMember(teamId, founderId, now))) return "in_team";
+  // The team they left is not forgotten: when the new one closes they may go back to it at once (`depart`).
+  yield { sql: `DELETE FROM team_departures WHERE user_id = @1 AND how <> 'left'`, values: [founderId] };
   yield* writeLine(teamId, "created", founder, now);
   return { teamId, balance: paid.balance, isNew: true };
 }
@@ -130,15 +235,14 @@ function* writeTeam({ founderId, name, tag, crest }: NewTeam, teamId: string, in
   return written.length > 0;
 }
 
-/** Makes an account that is held a member. False: it is in a team by now. Whom else it has asked, and how its last team ended, is over. */
+/** Makes an account that is held a member. False: it is in a team by now. Whom else it has asked is over. */
 function* addMember(teamId: string, userId: string, now: number): Script<boolean> {
-  const added = yield* rowsOf(z.object({ user_id: z.string() }), {
+  const added = yield* rowsOf(userRow, {
     sql: `INSERT INTO team_members (user_id, team_id, joined_at) VALUES (@1, @2, @3) ON CONFLICT DO NOTHING RETURNING user_id`,
     values: [userId, teamId, now]
   });
   if (added.length === 0) return false;
   yield { sql: `DELETE FROM team_applications WHERE user_id = @1`, values: [userId] };
-  yield { sql: `DELETE FROM team_departures WHERE user_id = @1`, values: [userId] };
   return true;
 }
 
@@ -148,13 +252,9 @@ function* leave(userId: string, teamId: string, now: number): Script<Left | Leav
   const members = yield* holdMembers(teamId);
   const leaver = members.find((member) => member.userId === userId);
   if (leaver === undefined) return "not_member";
-  yield { sql: `DELETE FROM team_members WHERE user_id = @1`, values: [userId] };
-  yield { sql: `UPDATE team_requests SET state = 'cancelled', decided_at = @2 WHERE user_id = @1 AND state = 'open'`, values: [userId, now] };
-  // Seen already: nobody has to be told of what they did themselves.
-  yield { sql: `INSERT INTO team_departures (user_id, team_id, left_at, how, seen) VALUES (@1, @2, @3, 'left', 1)`, values: [userId, teamId, now] };
-  yield* writeLine(teamId, "left", leaver, now);
-
   const others = members.filter((member) => member !== leaver);
+  yield* depart(teamId, leaver, { how: "left", share: null, reason: null, closes: others.length === 0 }, now);
+
   const leader = leaderAmong(others, team.leader_id);
   if (leader === undefined) {
     yield* close(teamId, team.bank, userId, now);
@@ -167,14 +267,208 @@ function* leave(userId: string, teamId: string, now: number): Script<Left | Leav
   return { closed: false };
 }
 
+interface Departure {
+  readonly how: "left" | "removed";
+  readonly share: number | null;
+  readonly reason: string | null;
+  /** Nobody is left in the team. */
+  readonly closes: boolean;
+}
+
+/** Takes a member who is held out of a team that is held, and writes down how that ended. */
+function* depart(teamId: string, member: Member, { how, share, reason, closes }: Departure, now: number): Script<void> {
+  const { userId } = member;
+  yield { sql: `DELETE FROM team_members WHERE user_id = @1`, values: [userId] };
+  yield { sql: `UPDATE team_requests SET state = 'cancelled', decided_at = @2 WHERE user_id = @1 AND state = 'open'`, values: [userId, now] };
+  // There is a row already if they left a team and founded this one. Nobody can go back into a closed team, so the one they
+  // left before stays the one that is theirs to go back to, and to any other they wait from now on.
+  if (!closes) yield* forgetDeparture(userId);
+  yield {
+    sql: `INSERT INTO team_departures (user_id, team_id, left_at, how, share, reason, seen) VALUES (@1, @2, @3, @4, @5, @6, @7)
+          ON CONFLICT (user_id) DO UPDATE SET left_at = excluded.left_at`,
+    // Nobody has to be told of what they did themselves.
+    values: [userId, teamId, now, how, share, reason, how === "left" ? 1 : 0]
+  };
+  yield* writeLine(teamId, how, member, now);
+}
+
+function* forgetDeparture(userId: string): Script<void> {
+  yield { sql: `DELETE FROM team_departures WHERE user_id = @1`, values: [userId] };
+}
+
 /** Who leads now: the leader there is, or who joined first. Nobody only if nobody is left. */
 const leaderAmong = (members: readonly Member[], leaderId: string): Member | undefined => members.find(({ userId }) => userId === leaderId) ?? members[0];
 
-/** Ends a team in which nobody is any more. Nobody gets what is in its bank. */
+/** Ends a team in which nobody is any more. Nobody gets what is in its bank, and nobody waits for its answer. */
 function* close(teamId: string, bank: number, byId: string, now: number): Script<void> {
   if (bank > 0) yield* moveBank({ teamId, delta: -bank, reason: "burned", ref: teamId, memberId: null, byId }, now);
+  yield { sql: `SELECT id FROM users WHERE id IN (SELECT user_id FROM team_applications WHERE team_id = @1)`, values: [teamId], lock: "FOR KEY SHARE" };
+  // A refusal that nobody has read yet stays to be read.
+  yield { sql: `DELETE FROM team_applications WHERE team_id = @1 AND refused_at IS NULL`, values: [teamId] };
   yield { sql: `UPDATE teams SET closed_at = @2 WHERE id = @1`, values: [teamId, now] };
 }
+
+const REJOIN_MS = TEAM_CONFIG.rejoinDays * DAY_MS;
+const APPLICATION_MS = TEAM_CONFIG.requestDays * DAY_MS;
+const AWAY_MS = TEAM_CONFIG.awayDays * DAY_MS;
+
+/** True of an application that waits for its answer. `since`: a parameter, `openSince`. */
+const isOpen = (application: string, since: string): string => `${application}.refused_at IS NULL AND ${application}.created_at > ${since}`;
+const openSince = (now: number): number => now - APPLICATION_MS;
+
+function* apply(userId: string, teamId: string, now: number): Script<Done | JoinRefusal> {
+  const team = yield* holdTeam(teamId);
+  const applicant = yield* holdAccount(userId);
+  if (team === undefined || applicant === undefined) return "gone";
+  const standing = yield* standingTo(teamId, userId, now);
+  if (standing !== "free") return standing === "member" ? "in_team" : standing;
+  const asked = yield* rowsOf(userRow, {
+    sql: `INSERT INTO team_applications (team_id, user_id, created_at) VALUES (@1, @2, @3)
+          ON CONFLICT (team_id, user_id) DO UPDATE SET created_at = excluded.created_at, refused_at = NULL
+             WHERE NOT (${isOpen("team_applications", "@4")}) RETURNING user_id`,
+    values: [teamId, userId, now, openSince(now)]
+  });
+  return { isNew: asked.length > 0 };
+}
+
+/** The team is held here too: a leader who lets the applicant in at the same moment is either before this or finds nothing. */
+function* cancelApplication(userId: string, teamId: string): Script<Done | "gone"> {
+  const team = yield* holdTeam(teamId);
+  const applicant = yield* holdAccount(userId);
+  if (team === undefined || applicant === undefined) return "gone";
+  const taken = yield* rowsOf(userRow, {
+    sql: `DELETE FROM team_applications WHERE team_id = @1 AND user_id = @2 AND refused_at IS NULL RETURNING user_id`,
+    values: [teamId, userId]
+  });
+  return taken.length > 0 ? { isNew: true } : "gone";
+}
+
+function* letIn({ leaderId, teamId, applicantId }: Answer, now: number): Script<Done | JoinRefusal | "not_leader"> {
+  const team = yield* holdTeam(teamId);
+  if (team?.leader_id !== leaderId) return "not_leader";
+  const applicant = yield* holdAccount(applicantId);
+  if (applicant === undefined) return "gone";
+  const standing = yield* standingTo(teamId, applicantId, now);
+  if (standing === "member") return { isNew: false };
+  if (standing === "in_team") return "in_team";
+  if (!(yield* hasApplied(teamId, applicantId, now))) return "gone";
+  if (standing !== "free") return standing;
+  if (!(yield* addMember(teamId, applicantId, now))) return "in_team";
+  yield* forgetDeparture(applicantId);
+  yield* writeLine(teamId, "joined", applicant, now);
+  return { isNew: true };
+}
+
+function* refuse({ leaderId, teamId, applicantId }: Answer, now: number): Script<Done | "gone" | "not_leader"> {
+  const team = yield* holdTeam(teamId);
+  if (team?.leader_id !== leaderId) return "not_leader";
+  if ((yield* holdAccount(applicantId)) === undefined || !(yield* hasApplied(teamId, applicantId, now))) return "gone";
+  yield { sql: `UPDATE team_applications SET refused_at = @3 WHERE team_id = @1 AND user_id = @2`, values: [teamId, applicantId, now] };
+  return { isNew: true };
+}
+
+function* remove({ leaderId, teamId, memberId, reason }: Removal, now: number): Script<Removed | RemoveRefusal> {
+  const team = yield* holdTeam(teamId);
+  if (team?.leader_id !== leaderId) return "not_leader";
+  if (memberId === leaderId) return "yourself";
+  const member = (yield* holdMembers(teamId)).find(({ userId }) => userId === memberId);
+  if (member === undefined) return "not_member";
+  // Nobody can put coins into a bank yet, so there are none to share.
+  const share = 0;
+  yield* depart(teamId, member, { how: "removed", share, reason, closes: false }, now);
+  return { share };
+}
+
+/** How an account that is held stands to a team that is held. Only who is "free" can become a member now. */
+function* standingTo(teamId: string, userId: string, now: number): Script<"member" | "in_team" | "waits" | "full" | "free"> {
+  const [row] = yield* rowsOf(z.object({ standing: z.enum(["member", "in_team", "waits", "full", "free"]) }), {
+    sql: `SELECT CASE WHEN EXISTS (SELECT 1 FROM team_members WHERE user_id = @1 AND team_id = @2) THEN 'member'
+                      WHEN EXISTS (SELECT 1 FROM team_members WHERE user_id = @1) THEN 'in_team'
+                      WHEN EXISTS (SELECT 1 FROM team_departures WHERE user_id = @1 AND team_id <> @2 AND how = 'left' AND left_at > @3) THEN 'waits'
+                      WHEN (SELECT COUNT(*) FROM team_members WHERE team_id = @2) >= @4 THEN 'full'
+                      ELSE 'free' END AS standing`,
+    values: [userId, teamId, now - REJOIN_MS, TEAM_CONFIG.maxMembers]
+  });
+  return row!.standing;
+}
+
+function* hasApplied(teamId: string, userId: string, now: number): Script<boolean> {
+  const open = yield* rowsOf(userRow, {
+    sql: `SELECT a.user_id FROM team_applications a WHERE a.team_id = @1 AND a.user_id = @2 AND ${isOpen("a", "@3")}`,
+    values: [teamId, userId, openSince(now)]
+  });
+  return open.length > 0;
+}
+
+/** Whoever is in another team by now waits for nothing, also where the two crossed. */
+function applicants(teamId: string, now: number): Script<readonly FriendPerson[]> {
+  return rowsOf(person, {
+    sql: `SELECT ${PERSON_COLUMNS} FROM team_applications a JOIN users u ON u.id = a.user_id
+           WHERE a.team_id = @1 AND ${isOpen("a", "@2")} AND NOT EXISTS (SELECT 1 FROM team_members m WHERE m.user_id = a.user_id)
+           ORDER BY a.created_at, a.user_id`,
+    values: [teamId, openSince(now)]
+  });
+}
+
+function* applicationsOf(userId: string, now: number): Script<Applications> {
+  const waiting = yield* rowsOf(listedRow, {
+    sql: listedSql(`WHERE t.id IN (SELECT a.team_id FROM team_applications a WHERE a.user_id = @2 AND ${isOpen("a", "@3")})`),
+    values: [awakeSince(now), userId, openSince(now)]
+  });
+  const refusedBy = yield* rowsOf(z.object({ id: z.string(), name: z.string() }).transform(({ id, name }) => ({ teamId: id, name })), {
+    sql: `SELECT t.id, t.name FROM team_applications a JOIN teams t ON t.id = a.team_id
+           WHERE a.user_id = @1 AND a.refused_at IS NOT NULL ORDER BY a.refused_at, t.id`,
+    values: [userId]
+  });
+  return { waiting, refusedBy };
+}
+
+function* sawRefusal(userId: string, teamId: string): Script<void> {
+  yield { sql: `DELETE FROM team_applications WHERE user_id = @1 AND team_id = @2 AND refused_at IS NOT NULL`, values: [userId, teamId] };
+}
+
+/** True of a team in which somebody was here lately. Parameter 1: `awakeSince`. */
+const IS_AWAKE = "MAX(u.last_seen_at) > @1";
+const awakeSince = (now: number): number => now - AWAY_MS;
+
+const listedRow = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    tag: z.string(),
+    crest: z.string(),
+    level: integer,
+    members: integer,
+    is_awake: integer,
+    leader: z.string().nullable(),
+    leader_seen_at: integer.nullable()
+  })
+  .transform(
+    ({ id, leader, leader_seen_at, is_awake, ...team }): ListedTeam => ({
+      teamId: id,
+      ...team,
+      isAwake: is_awake === 1,
+      leader: leader === null ? null : { name: leader, lastSeenAt: leader_seen_at }
+    })
+  );
+
+/**
+ * Teams as those outside see them, in the order of the list. One question for all of them, however many there are. A closed
+ * team is never among them: nobody is in it.
+ */
+const listedSql = (which: string, having = ""): string => `
+  SELECT t.id, t.name, t.tag, t.crest, t.level, COUNT(*) AS members, CASE WHEN ${IS_AWAKE} THEN 1 ELSE 0 END AS is_awake,
+         MAX(CASE WHEN u.id = t.leader_id THEN u.username END) AS leader, MAX(CASE WHEN u.id = t.leader_id THEN u.last_seen_at END) AS leader_seen_at
+    FROM teams t JOIN team_members m ON m.team_id = t.id JOIN users u ON u.id = m.user_id
+   ${which}
+   GROUP BY t.id ${having}
+   ORDER BY t.level DESC, COUNT(*) DESC, t.created_at, t.id`;
+
+const toJoin = (limit: number, now: number): Script<readonly ListedTeam[]> =>
+  rowsOf(listedRow, {
+    sql: `${listedSql("", `HAVING COUNT(*) < @2 AND ${IS_AWAKE}`)} LIMIT @3`,
+    values: [awakeSince(now), TEAM_CONFIG.maxMembers, limit]
+  });
 
 /** An open team, held to the end of the transaction: until then nobody else changes it, its members or its bank. */
 function* holdTeam(teamId: string): Script<{ readonly leader_id: string; readonly bank: number } | undefined> {
@@ -204,8 +498,8 @@ function holdMembers(teamId: string): Script<readonly Member[]> {
 
 /** An account that is not deleted before the end of the transaction; none if it is by now. */
 function* holdAccount(userId: string): Script<Member | undefined> {
-  const [account] = yield* rowsOf(memberRow, { sql: `SELECT id, username FROM users WHERE id = @1`, values: [userId], lock: "FOR KEY SHARE" });
-  return account;
+  const name = (yield* holdAccounts([userId])).get(userId);
+  return name === undefined ? undefined : { userId, name };
 }
 
 interface BankMovement {
@@ -229,7 +523,7 @@ function* moveBank({ teamId, delta, reason, ref, memberId, byId }: BankMovement,
 }
 
 /** Says in the chat of a team that is held what has happened to a member. The line keeps the name when the account is gone. */
-function* writeLine(teamId: string, kind: "created" | "left" | "leader", { userId, name }: Member, now: number): Script<void> {
+function* writeLine(teamId: string, kind: "created" | "joined" | "left" | "removed" | "leader", { userId, name }: Member, now: number): Script<void> {
   const [team] = yield* rowsOf(z.object({ last_seq: integer }), { sql: `UPDATE teams SET last_seq = last_seq + 1 WHERE id = @1 RETURNING last_seq`, values: [teamId] });
   yield {
     sql: `INSERT INTO team_messages (team_id, seq, kind, author_id, data, created_at) VALUES (@1, @2, @3, @4, @5, @6)`,

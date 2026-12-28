@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import type { z } from "zod";
+import { z } from "zod";
 
 import type { ApplyLedgerResult, LedgerRow } from "./CoinStore.js";
 
@@ -50,10 +50,35 @@ export function* holdWallets(userIds: readonly string[], now: number): Script<Re
   return balances;
 }
 
+/**
+ * Those of the accounts that are there, with their names. None of them is deleted before the end of the transaction.
+ * Before any other row of theirs is changed: their deletion takes the account first.
+ */
+export function* holdAccounts(userIds: readonly string[]): Script<ReadonlyMap<string, string>> {
+  const rows = yield* rowsOf(z.object({ id: z.string(), username: z.string() }), {
+    sql: `SELECT id, username FROM users WHERE id IN (${userIds.map((_, n) => `@${n + 1}`).join(", ")}) ORDER BY id`,
+    values: userIds,
+    lock: "FOR KEY SHARE"
+  });
+  return new Map(rows.map(({ id, username }) => [id, username]));
+}
+
 /** One movement of coins, once for its account, reason and ref: `applied` is false for a repeat. A debit without cover is not `ok`. */
 export function* moveCoins(entry: Omit<LedgerRow, "id">): Script<ApplyLedgerResult> {
   return (yield { ledger: { ...entry, id: randomUUID() } }) as ApplyLedgerResult;
 }
+
+/** Runs what writes for an account. PostgreSQL refuses a row for one that was deleted since it was read; looked at once more, it is not there. */
+export async function whoIsThere<T>(db: ScriptRunner, deed: () => Script<T>): Promise<T> {
+  try {
+    return await db.runScript(deed(), () => true);
+  } catch (error) {
+    if ((error as { readonly code?: unknown }).code !== FOREIGN_KEY_VIOLATION) throw error;
+    return db.runScript(deed(), () => true);
+  }
+}
+
+const FOREIGN_KEY_VIOLATION = "23503";
 
 /**
  * `script` as the storages run it. Two mistakes that only one of the databases would show are errors on

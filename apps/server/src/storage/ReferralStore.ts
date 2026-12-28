@@ -6,8 +6,8 @@ import { z } from "zod";
 import { avatarOf, integer, personColumns } from "../cup/cupRows.js";
 import { DAY_MS } from "../time/utcDay.js";
 import { askToBeFriends, type FriendPerson } from "./FriendStore.js";
-import { layCoins, whoIsThere } from "./ParcelStore.js";
-import { holdWallets, rowsOf, type Script, type ScriptRunner } from "./script.js";
+import { layCoins } from "./ParcelStore.js";
+import { holdAccounts, holdWallets, rowsOf, whoIsThere, type Script, type ScriptRunner } from "./script.js";
 
 /** What became of a claim. Only the first of an account is ever "claimed"; after every other answer nothing has changed. */
 export type Claim =
@@ -135,7 +135,8 @@ export class ReferralStore {
 const CLAIM_MS = FRIENDS_CONFIG.claimHours * 3_600_000;
 const PAID_MS = FRIENDS_CONFIG.paidDays * DAY_MS;
 
-const newInviteCode = (): string => Array.from(randomBytes(INVITE_CODE_LENGTH), (byte) => CODE_ALPHABET[byte % CODE_ALPHABET.length]).join("");
+/** For the link of a player, and for a team's. Whether another one has it already only their table knows. */
+export const newInviteCode = (): string => Array.from(randomBytes(INVITE_CODE_LENGTH), (byte) => CODE_ALPHABET[byte % CODE_ALPHABET.length]).join("");
 
 function* codeOf(userId: string, newCode: () => string, now: number): Script<string> {
   const codes = z.object({ code: z.string() });
@@ -162,19 +163,6 @@ function* pay(userId: string, ref: string, coins: number, why: ParcelWhy, now: n
 /** `inviter`: their name, null when that account is gone. */
 const payForComing = (invitedId: string, inviter: string | null, now: number): Script<readonly InviteBonus[]> =>
   pay(invitedId, refOf(invitedId, "joined"), INVITE_COINS.joined, inviter === null ? { of: "friendInvited" } : { of: "invitedBy", name: inviter }, now);
-
-/**
- * Those of the accounts that are there, with their names. None of them is deleted before the end of the transaction.
- * Before any other row of theirs is changed: their deletion takes the account first.
- */
-function* holdAccounts(userIds: readonly string[]): Script<ReadonlyMap<string, string>> {
-  const rows = yield* rowsOf(z.object({ id: z.string(), username: z.string() }), {
-    sql: `SELECT id, username FROM users WHERE id IN (${userIds.map((_, n) => `@${n + 1}`).join(", ")}) ORDER BY id`,
-    values: userIds,
-    lock: "FOR KEY SHARE"
-  });
-  return new Map(rows.map(({ id, username }) => [id, username]));
-}
 
 /** True of an account that is not banned at `now`, a parameter. Nobody gets anything for one that is; when the ban has ended it counts again. */
 export const notBanned = (account: string, now: string): string =>
@@ -300,10 +288,11 @@ function* count(sql: string, values: readonly (string | number)[]): Script<numbe
   return row!.found;
 }
 
-const PERSON_COLUMNS = "u.id AS user_id, u.public_key, u.username, u.avatar, u.updated_at AS avatar_version";
+/** An account `u` as others see it; read by `person`. */
+export const PERSON_COLUMNS = "u.id AS user_id, u.public_key, u.username, u.avatar, u.updated_at AS avatar_version";
 const personRow = z.object({ ...personColumns, username: z.string() });
 const toPerson = (row: z.infer<typeof personRow>): FriendPerson => ({ userId: row.user_id, publicKey: row.public_key, name: row.username, avatar: avatarOf(row) });
-const person = personRow.transform(toPerson);
+export const person = personRow.transform(toPerson);
 
 const OWNER_SQL = `SELECT ${PERSON_COLUMNS} FROM invite_codes c JOIN users u ON u.id = c.user_id WHERE c.code = @1`;
 

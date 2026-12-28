@@ -1,4 +1,4 @@
-import { TEAM_PRICE } from "@domino-poker/shared";
+import { TEAM_CONFIG, TEAM_PRICE } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
@@ -19,7 +19,7 @@ describe("TeamService", () => {
     storage = new SqliteStorage({ filename: ":memory:" });
     now = MIDNIGHT;
     told = [];
-    teams = new TeamService({ db: storage, words: { list: () => ["bad"] }, onBalance: (...news) => told.push(news), clock: () => now });
+    teams = new TeamService({ db: storage, words: { list: () => ["bad"], filter: (text) => text.replaceAll("bad", "****") }, onBalance: (...news) => told.push(news), clock: () => now });
     for (const id of ["ann", "bob"]) {
       await storage.createUser({ id, username: id, usernameNorm: id, passwordHash: "h", avatar: "avatar-01", createdAt: 1, updatedAt: 1 });
       await storage.applyLedger({ id, userId: id, delta: TEAM_PRICE + 5, reason: "admin_adjust", ref: id, now: 1 });
@@ -64,5 +64,47 @@ describe("TeamService", () => {
     expect(await teams.leave("ann", teamId)).toEqual({ closed: true });
     expect(await teams.leave("ann", teamId)).toBe("not_member");
     expect(rows("SELECT left_at FROM team_departures")).toEqual([{ left_at: MIDNIGHT + 60_000 }]);
+  });
+
+  it("asks, answers and lists by the clock", async () => {
+    const DAY = 86_400_000;
+    const { teamId } = (await found("ann")) as Founded;
+    const answer = { leaderId: "ann", teamId, applicantId: "bob" };
+    rows(`UPDATE users SET last_seen_at = ${MIDNIGHT} WHERE id = 'ann'`);
+    const [{ invite_code: code }] = rows("SELECT invite_code FROM teams") as [{ invite_code: string }];
+
+    now += 60_000;
+    expect(await teams.apply("bob", teamId)).toEqual({ isNew: true });
+    const waits = async () => [(await teams.applicationsOf("bob")).waiting.length, (await teams.applicants(teamId)).length];
+    now += TEAM_CONFIG.requestDays * DAY - 1;
+    expect([await waits(), (await teams.toJoin(5)).length]).toEqual([[1, 1], 1]);
+    now += 1;
+    expect([await waits(), await teams.letIn(answer), await teams.refuse(answer)]).toEqual([[0, 0], "gone", "gone"]);
+    now = MIDNIGHT + TEAM_CONFIG.awayDays * DAY;
+    expect([await teams.toJoin(5), await teams.byInvite(code)]).toMatchObject([[], { teamId, isAwake: false }]);
+
+    await teams.apply("bob", teamId);
+    expect(await teams.cancelApplication("bob", teamId)).toEqual({ isNew: true });
+    await teams.apply("bob", teamId);
+    expect(await teams.refuse(answer)).toEqual({ isNew: true });
+    expect((await teams.applicationsOf("bob")).refusedBy).toEqual([{ teamId, name: "Night Owls" }]);
+    await teams.sawRefusal("bob", teamId);
+    expect((await teams.applicationsOf("bob")).refusedBy).toEqual([]);
+
+    await teams.apply("bob", teamId);
+    expect(await teams.letIn(answer)).toEqual({ isNew: true });
+    expect(rows("SELECT joined_at FROM team_members WHERE user_id = 'bob'")).toEqual([{ joined_at: now }]);
+  });
+
+  it("a removed member reads the reason without the words the chat masks, and no empty one", async () => {
+    const { teamId } = (await found("ann")) as Founded;
+    const removed = async (reason: string | null) => {
+      await teams.apply("bob", teamId);
+      await teams.letIn({ leaderId: "ann", teamId, applicantId: "bob" });
+      expect(await teams.remove({ leaderId: "ann", teamId, memberId: "bob", reason })).toEqual({ share: 0 });
+      return (rows("SELECT reason, left_at FROM team_departures") as readonly { reason: string | null; left_at: number }[])[0];
+    };
+    expect(await removed(" You were bad ")).toEqual({ reason: "You were ****", left_at: MIDNIGHT });
+    for (const nothing of ["  ", null]) expect((await removed(nothing))!.reason).toBeNull();
   });
 });

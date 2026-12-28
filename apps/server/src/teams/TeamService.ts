@@ -1,6 +1,22 @@
 import type { ChatModerationService } from "../admin/ChatModerationService.js";
+import type { FriendPerson } from "../storage/FriendStore.js";
 import type { ScriptRunner } from "../storage/script.js";
-import { TeamStore, type Founded, type FoundRefusal, type Left, type LeaveRefusal, type NewTeam } from "../storage/TeamStore.js";
+import {
+  TeamStore,
+  type Answer,
+  type Applications,
+  type Done,
+  type Founded,
+  type FoundRefusal,
+  type JoinRefusal,
+  type Left,
+  type LeaveRefusal,
+  type ListedTeam,
+  type NewTeam,
+  type Removal,
+  type Removed,
+  type RemoveRefusal
+} from "../storage/TeamStore.js";
 import { teamName, teamTag, type NameRefusal } from "./teamName.js";
 
 /** What a player wishes for: the name and the tag as they typed them. */
@@ -11,8 +27,8 @@ export interface TeamWish extends Pick<NewTeam, "pressId" | "crest"> {
 
 export interface TeamServiceOptions {
   readonly db: ScriptRunner;
-  /** The words the chat masks: no team is called by one. */
-  readonly words: Pick<ChatModerationService, "list">;
+  /** The words the chat masks: no team is called by one, and nobody is told one as a reason. */
+  readonly words: Pick<ChatModerationService, "list" | "filter">;
   /** An account has other coins than before: every page of it is told. */
   readonly onBalance: (userId: string, balance: number) => void;
   readonly clock: () => number;
@@ -40,5 +56,47 @@ export class TeamService {
 
   leave(userId: string, teamId: string): Promise<Left | LeaveRefusal> {
     return this.teams.leave(userId, teamId, this.options.clock());
+  }
+
+  apply(userId: string, teamId: string): Promise<Done | JoinRefusal> {
+    return this.teams.apply(userId, teamId, this.options.clock());
+  }
+
+  cancelApplication(userId: string, teamId: string): Promise<Done | "gone"> {
+    return this.teams.cancelApplication(userId, teamId);
+  }
+
+  letIn(answer: Answer): Promise<Done | JoinRefusal | "not_leader"> {
+    return this.teams.letIn(answer, this.options.clock());
+  }
+
+  refuse(answer: Answer): Promise<Done | "gone" | "not_leader"> {
+    return this.teams.refuse(answer, this.options.clock());
+  }
+
+  /** `reason`: as the leader typed it, at most `reasonLength`; nothing but spaces is none. */
+  remove({ reason, ...removal }: Removal): Promise<Removed | RemoveRefusal> {
+    const { words, clock } = this.options;
+    return this.teams.remove({ ...removal, reason: words.filter(reason?.trim() ?? "") || null }, clock());
+  }
+
+  toJoin(limit: number): Promise<readonly ListedTeam[]> {
+    return this.teams.toJoin(limit, this.options.clock());
+  }
+
+  byInvite(code: string): Promise<ListedTeam | undefined> {
+    return this.teams.byInvite(code, this.options.clock());
+  }
+
+  applicationsOf(userId: string): Promise<Applications> {
+    return this.teams.applicationsOf(userId, this.options.clock());
+  }
+
+  sawRefusal(userId: string, teamId: string): Promise<void> {
+    return this.teams.sawRefusal(userId, teamId);
+  }
+
+  applicants(teamId: string): Promise<readonly FriendPerson[]> {
+    return this.teams.applicants(teamId, this.options.clock());
   }
 }
