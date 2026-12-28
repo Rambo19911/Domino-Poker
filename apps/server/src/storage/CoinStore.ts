@@ -79,6 +79,9 @@ export type LedgerReason =
   // a member who is removed: `<teamId>:removed:<uuid>`.
   | "team_deposit"
   | "team_share"
+  // What a leader gives out of the bank: `<teamId>:<requestId>` for a request, `<teamId>:<uuid of the press>` for a gift to
+  // one member, and `<teamId>:<uuid of the press>:<1-10>` for a gift to each.
+  | "team_grant"
   | ParcelReason;
 
 /**
@@ -93,10 +96,11 @@ export type LedgerReason =
  * paid for, so only `CoinStore.spend` and `BossTicketStore.buyBossTicket` write it, with its row of `store_spends`.
  * So is `pyramid_reward`: only `PyramidStore.settlePyramidRun` writes it, with the result it is paid for.
  * And `wheel_prize`: only `WheelStore.settleWheelSpin` writes it, with the spin.
- * And `team_create`, `team_deposit` and `team_share`: only `TeamStore` writes them, with the team and the books of its bank.
+ * And `team_create`, `team_deposit`, `team_share` and `team_grant`: only `TeamStore` writes them, with the team and the books
+ * of its bank.
  * And every `ParcelReason`: only `ParcelStore.open` writes them, with the opening.
  */
-export type LedgerWriteReason = Exclude<LedgerReason, "slot_bet" | "slot_payout" | "store_spend" | "pyramid_reward" | "wheel_prize" | "team_create" | "team_deposit" | "team_share" | ParcelReason>;
+export type LedgerWriteReason = Exclude<LedgerReason, "slot_bet" | "slot_payout" | "store_spend" | "pyramid_reward" | "wheel_prize" | "team_create" | "team_deposit" | "team_share" | "team_grant" | ParcelReason>;
 
 /** Viena (idempotenta) naudas kustība, ko piemēro `applyLedger`. */
 export interface LedgerEntryInput {

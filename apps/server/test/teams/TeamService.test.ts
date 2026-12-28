@@ -1,8 +1,8 @@
-import { TEAM_CONFIG, TEAM_PRICE } from "@domino-poker/shared";
+import { TEAM_CONFIG, TEAM_PRICE, WALLET_LIMIT } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
-import type { Founded } from "../../src/storage/TeamStore.js";
+import type { Founded, Requested } from "../../src/storage/TeamStore.js";
 import { TeamService, type TeamWish } from "../../src/teams/TeamService.js";
 import { querySqlite } from "../storage/querySqlite.js";
 
@@ -14,6 +14,7 @@ describe("TeamService", () => {
   let teams: TeamService;
   let now: number;
   let told: [string, number][];
+  let arePayoutsOn: boolean;
   /** Since when who is here now has been. */
   let here: Map<string, number>;
 
@@ -21,6 +22,7 @@ describe("TeamService", () => {
     storage = new SqliteStorage({ filename: ":memory:" });
     now = MIDNIGHT;
     told = [];
+    arePayoutsOn = true;
     here = new Map();
     for (const id of ["ann", "bob"]) {
       await storage.createUser({ id, username: id, usernameNorm: id, passwordHash: "h", avatar: "avatar-01", createdAt: 1, updatedAt: 1 });
@@ -32,7 +34,7 @@ describe("TeamService", () => {
   const start = () =>
     TeamService.start({
       db: storage, accounts: storage, words: { list: () => ["bad"], filter: (text) => text.replaceAll("bad", "****") }, onBalance: (...news) => told.push(news),
-      onlineSince: (userId) => here.get(userId), clock: () => now
+      onlineSince: (userId) => here.get(userId), arePayoutsOn: () => arePayoutsOn, clock: () => now
     });
 
   afterEach(() => storage.close());
@@ -170,6 +172,90 @@ describe("TeamService", () => {
     };
     expect(await removed(" You were bad ")).toEqual({ reason: "You were ****", left_at: MIDNIGHT });
     for (const nothing of ["  ", null]) expect((await removed(nothing))!.reason).toBeNull();
+  });
+
+  describe("coins out of the bank", () => {
+    let teamId: string;
+    const requests = () => rows("SELECT amount, reason, state, granted, answer, created_at, decided_at FROM team_requests ORDER BY created_at");
+    const ask = (reason: string, amount = 100) => teams.request({ userId: "bob", teamId, pressId: `${reason} ${amount} ${now}`, amount, reason });
+    const asked = async (amount = 100): Promise<string> => ((await ask("The cup", amount)) as Requested).requestId;
+    const books = () => [rows("SELECT bank FROM teams"), rows("SELECT COUNT(*) AS movements FROM team_ledger"), rows("SELECT balance FROM coin_balances ORDER BY user_id"), rows("SELECT user_id FROM team_members ORDER BY user_id")];
+
+    /** Bob is in Ann's team, which has 1,000 coins. */
+    beforeEach(async () => {
+      ({ teamId } = (await found("ann")) as Founded);
+      await teams.apply("bob", teamId);
+      await teams.letIn({ leaderId: "ann", teamId, applicantId: "bob" });
+      rows("UPDATE teams SET bank = 1000");
+      told = [];
+    });
+
+    it("are asked for with a reason of 1 to 120 characters, without the words the chat masks", async () => {
+      const { reasonLength } = TEAM_CONFIG;
+      for (const reason of ["", "   ", "x".repeat(reasonLength + 1)]) expect(await ask(reason), `${reason.length}`).toBe("invalid_reason");
+      expect(requests()).toEqual([]);
+      expect(await ask(" A bad day ")).toEqual({ requestId: expect.any(String), isNew: true });
+      expect(requests()).toEqual([{ amount: 100, reason: "A **** day", state: "open", granted: null, answer: null, created_at: MIDNIGHT, decided_at: null }]);
+      expect(await ask("The cup")).toBe("one_request");
+
+      // As a player counts them, and without the spaces round them.
+      now += TEAM_CONFIG.requestDays * 86_400_000;
+      expect(await ask(` ${"\u{1F3C6}".repeat(reasonLength)} `)).toMatchObject({ isNew: true });
+    });
+
+    it("the answer has no word the chat masks either, and is none if nothing was written; what is taken back has none", async () => {
+      const declined = async (answer: string | null) => {
+        now += 1;
+        expect(await teams.decline({ leaderId: "ann", teamId, requestId: await asked(), answer })).toEqual({ isNew: true });
+        return (requests().at(-1) as { answer: string | null }).answer;
+      };
+      expect([await declined(" Not for bad games "), await declined("   "), await declined(null)]).toEqual(["Not for **** games", null, null]);
+      now += 1;
+      const requestId = await asked();
+      now += 1;
+      expect(await teams.cancelRequest("bob", teamId, requestId)).toEqual({ isNew: true });
+      expect(requests().at(-1)).toMatchObject({ state: "cancelled", decided_at: now });
+      expect(told).toEqual([]);
+    });
+
+    it("the pages of everybody who was paid are told what they have now, and nobody else is", async () => {
+      const requestId = await asked();
+      const { grant, give } = { grant: { leaderId: "ann", teamId, items: [{ requestId, amount: 60 }] }, give: { leaderId: "ann", teamId, pressId: "each", memberId: null, amount: 5 } };
+      const [anns, bobs] = [5, TEAM_PRICE + 5];
+      expect(await teams.grant(grant)).toEqual({ isNew: true });
+      expect(told).toEqual([["bob", bobs + 60]]);
+      expect(await teams.give(give)).toEqual({ isNew: true });
+      expect(told.slice(1).sort()).toEqual([["ann", anns + 5], ["bob", bobs + 65]]);
+      expect([await teams.grant(grant), await teams.give(give)]).toEqual([{ isNew: false }, { isNew: false }]);
+
+      expect(await teams.give({ ...give, pressId: "much", amount: 500 })).toBe("insufficient_bank");
+      expect(await teams.give({ ...give, leaderId: "bob", pressId: "his" })).toBe("not_leader");
+      rows("UPDATE teams SET bank = 3000000000");
+      expect(await teams.give({ ...give, pressId: "full", memberId: "bob", amount: WALLET_LIMIT })).toEqual({ walletFull: { name: "bob", room: WALLET_LIMIT - bobs - 65 } });
+      expect(told).toHaveLength(3);
+      expect(rows("SELECT DISTINCT created_at FROM coin_ledger WHERE reason = 'team_grant'")).toEqual([{ created_at: MIDNIGHT }]);
+    });
+
+    it("while payouts are switched off nobody gets any, and nobody is removed; everything else goes on", async () => {
+      const requestId = await asked();
+      const before = books();
+      arePayoutsOn = false;
+      const grant = () => teams.grant({ leaderId: "ann", teamId, items: [{ requestId, amount: 100 }] });
+      const gifts = () => [null, "bob", "ann"].map((memberId) => teams.give({ leaderId: "ann", teamId, pressId: "press", memberId, amount: 1 }));
+      const remove = () => teams.remove({ leaderId: "ann", teamId, memberId: "bob", reason: null });
+      expect([await grant(), ...(await Promise.all(gifts())), await remove()]).toEqual(Array(5).fill("switched_off"));
+      expect([books(), told, requests()]).toEqual([before, [], [expect.objectContaining({ state: "open" })]]);
+
+      expect(await teams.cancelRequest("bob", teamId, requestId)).toEqual({ isNew: true });
+      now += 1;
+      expect(await teams.decline({ leaderId: "ann", teamId, requestId: await asked(7), answer: null })).toEqual({ isNew: true });
+      expect(await teams.handOver({ leaderId: "ann", teamId, memberId: "bob" })).toEqual({ isNew: true });
+      expect(await teams.handOver({ leaderId: "bob", teamId, memberId: "ann" })).toEqual({ isNew: true });
+
+      arePayoutsOn = true;
+      expect(await gifts()[0]).toEqual({ isNew: true });
+      expect(await remove()).toEqual({ share: 0 });
+    });
   });
 
   describe("coins for the bank", () => {

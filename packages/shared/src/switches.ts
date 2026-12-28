@@ -5,7 +5,8 @@
  */
 export const SWITCHES = {
   social: "Nobody sees who is online and no news of friends comes; the friends themselves stay in the list",
-  inviteBonus: "Whoever is invited becomes a friend at once; the coins for it come when this is on again"
+  inviteBonus: "Whoever is invited becomes a friend at once; the coins for it come when this is on again",
+  teamPayouts: "No coins leave the bank of a team: its leader can neither give any nor remove a member, and a team that is disbanded waits; deposits and requests go on"
 } as const;
 
 export type SwitchKey = keyof typeof SWITCHES;

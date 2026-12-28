@@ -91,6 +91,70 @@ export interface Removed {
 /** "yourself": a leader leaves, and waits like everybody who does. */
 export type RemoveRefusal = "not_leader" | "yourself" | "not_member";
 
+/** A member asks the leader for coins of the bank. */
+export interface CoinRequest {
+  readonly userId: string;
+  readonly teamId: string;
+  /** Made by the page for one press of the button, and sent again with it: one press is one request. */
+  readonly pressId: string;
+  /** Whole coins, at least one. */
+  readonly amount: number;
+  /** What for, as the team will read it. */
+  readonly reason: string;
+}
+export interface Requested {
+  readonly requestId: string;
+  /** False: this press had asked before, and nothing was done now. */
+  readonly isNew: boolean;
+}
+/** "one_request": the member has one already that waits. */
+export type RequestRefusal = "not_member" | "one_request";
+
+export interface Decline {
+  readonly leaderId: string;
+  readonly teamId: string;
+  readonly requestId: string;
+  /** Why, for the one who asked, as they will read it. */
+  readonly answer: string | null;
+}
+
+/** The leader says yes to requests: to one of them, or to all. */
+export interface Grant {
+  readonly leaderId: string;
+  readonly teamId: string;
+  /** What the leader gives for each: as many coins as were asked for, or fewer. */
+  readonly items: readonly { readonly requestId: string; readonly amount: number }[];
+}
+/** The leader gives coins nobody has asked for. */
+export interface Gift {
+  readonly leaderId: string;
+  readonly teamId: string;
+  /** As that of a deposit: one press gives once, to however many. */
+  readonly pressId: string;
+  /** Anybody in the team, the leader too. Null: each of them gets `amount`. */
+  readonly memberId: string | null;
+  /** Whole coins, at least one. */
+  readonly amount: number;
+}
+export interface Granted {
+  /**
+   * Who was paid now, and what they have since. For their own pages: to the leader it is not told. Nobody: this leader had
+   * given it before, and nothing was moved now.
+   */
+  readonly paid: readonly { readonly userId: string; readonly balance: number }[];
+}
+/** Whether anybody was paid, now or before. */
+export const isGranted = (answer: Granted | GrantRefusal | GiftRefusal): answer is Granted => typeof answer === "object" && "paid" in answer;
+
+/** Nobody got anything, for a purse has no room for so much. Of several the one with the least `room`. */
+export interface WalletFull {
+  readonly walletFull: { readonly name: string; readonly room: number };
+}
+export type PayRefusal = "not_leader" | "insufficient_bank" | WalletFull;
+/** "gone": none of the requests waits any more. "more_than_asked": no page offers that. */
+export type GrantRefusal = PayRefusal | "gone" | "more_than_asked";
+export type GiftRefusal = PayRefusal | "not_member";
+
 /** A row in the books of a bank. */
 export interface Movement {
   /** No two rows of a bank have the same: the next page is asked for with that of the last row. */
@@ -224,6 +288,31 @@ export class TeamStore {
     return whoIsThere(this.db, () => putIntoBank(deposit, now));
   }
 
+  /** Asks for coins of the bank. It waits for `requestDays`, and goes on waiting when somebody else leads the team by then. */
+  request(wish: CoinRequest, now: number): Promise<Requested | RequestRefusal> {
+    return whoIsThere(this.db, () => request(wish, now));
+  }
+
+  /** Takes a request back. "gone": it waits no more. */
+  cancelRequest(userId: string, teamId: string, requestId: string, now: number): Promise<Done | "gone"> {
+    return whoIsThere(this.db, () => cancelRequest(userId, teamId, requestId, now));
+  }
+
+  /** Whoever asked may ask again. "gone": the request waits no more. */
+  decline(refusal: Decline, now: number): Promise<Done | "gone" | "not_leader"> {
+    return whoIsThere(this.db, () => decline(refusal, now));
+  }
+
+  /** Pays what was asked for, or less: all of the requests, or none. One that waits no more is left out. */
+  grant(approval: Grant, now: number): Promise<Granted | GrantRefusal> {
+    return whoIsThere(this.db, () => grant(approval, now));
+  }
+
+  /** Pays a member who has not asked, or each member: all of them, or none. */
+  give(gift: Gift, now: number): Promise<Granted | GiftRefusal> {
+    return whoIsThere(this.db, () => give(gift, now));
+  }
+
   /** The books of the bank of the team the account is in, the newest row first. `before`: the `at` of the last row seen. */
   history(userId: string, limit: number, before = Number.MAX_SAFE_INTEGER): Promise<readonly Movement[]> {
     return this.db.runScript(history(userId, limit, before));
@@ -260,11 +349,11 @@ export async function lastSight(db: ScriptRunner): Promise<number | null> {
   return row!.seen_at;
 }
 
-/** A deed is answered with what was done, or with one word that says why it was not: then nothing of it stays. */
-const isDone = (answer: unknown): boolean => typeof answer !== "string";
+/** A deed is answered with what was done, or with why it was not, mostly in one word: then nothing of it stays. */
+const isDone = (answer: unknown): boolean => typeof answer !== "string" && !(typeof answer === "object" && answer !== null && "walletFull" in answer);
 
-/** So a press sent again finds the team it has founded, and no other account's press can ever be taken for it. */
-const teamIdOf = ({ founderId, pressId }: NewTeam): string => createHash("sha256").update(`${founderId}:${pressId}`).digest("base64url").slice(0, 22);
+/** So a press sent again finds the team it has founded or the request it has made, and no other account's press can ever be taken for it. */
+const idOfPress = (userId: string, pressId: string): string => createHash("sha256").update(`${userId}:${pressId}`).digest("base64url").slice(0, 22);
 
 interface Member {
   readonly userId: string;
@@ -276,10 +365,12 @@ type Mate = Member & Omit<TeamMate, "onlineSince">;
 
 /** A write that names an account, and says by its rows whether it wrote. */
 const userRow = z.object({ user_id: z.string() });
+/** The same of a row with an id. */
+const writtenRow = z.object({ id: z.string() });
 
 function* found(team: NewTeam, newCode: () => string, now: number): Script<Founded | FoundRefusal> {
   const { founderId } = team;
-  const teamId = teamIdOf(team);
+  const teamId = idOfPress(founderId, team.pressId);
   const standing = yield* standingOf(team, teamId);
   if (standing === "founded") return { teamId, balance: (yield* holdWallets([founderId], now)).get(founderId)!, isNew: false };
   if (standing !== "free") return standing;
@@ -313,7 +404,7 @@ function* standingOf({ founderId, name, tag }: NewTeam, teamId: string): Script<
 
 /** The books of the day before are closed: the team was not there on it. */
 function* writeTeam({ founderId, name, tag, crest }: NewTeam, teamId: string, inviteCode: string, now: number): Script<boolean> {
-  const written = yield* rowsOf(z.object({ id: z.string() }), {
+  const written = yield* rowsOf(writtenRow, {
     sql: `INSERT INTO teams (id, name, name_key, tag, tag_key, crest, leader_id, invite_code, closed_through, created_at)
           VALUES (@1, @2, @3, @4, @5, @6, @7, @8, @9, @10) ON CONFLICT DO NOTHING RETURNING id`,
     values: [teamId, name.text, name.key, tag.text, tag.key, crest, founderId, inviteCode, utcDayKey(now - DAY_MS), now]
@@ -423,6 +514,7 @@ const APPLICATION_MS = TEAM_CONFIG.requestDays * DAY_MS;
 
 /** True of an application that waits for its answer. `since`: a parameter, `openSince`. */
 const isOpen = (application: string, since: string): string => `${application}.refused_at IS NULL AND ${application}.created_at > ${since}`;
+/** An application or a request that is not younger is over. */
 const openSince = (now: number): number => now - APPLICATION_MS;
 
 function* apply(userId: string, teamId: string, now: number): Script<Done | JoinRefusal> {
@@ -489,7 +581,7 @@ function* remove({ leaderId, teamId, memberId, reason }: Removal, now: number): 
   if (leader === undefined) return "not_leader";
   if (member === undefined) return "not_member";
   // What the wallet has no room for stays in the bank: the team goes on.
-  const share = Math.min(shareOf(team.bank, members.length, yield* givenBy(teamId, member)), Math.max(0, WALLET_LIMIT - purse));
+  const share = Math.min(shareOf(team.bank, members.length, yield* givenBy(teamId, member)), roomIn(purse));
   if (share > 0) {
     const ref = `${teamId}:removed:${randomUUID()}`;
     yield* moveBank({ teamId, delta: -share, reason: "share", ref, memberId, byId: leaderId }, now);
@@ -502,6 +594,9 @@ function* remove({ leaderId, teamId, memberId, reason }: Removal, now: number): 
 /** As much as each would get if the team were disbanded now, and never more than was `given`: nobody is let in for a share. */
 const shareOf = (bank: number, members: number, given: number): number => Math.min(Math.floor(bank / members), given);
 
+/** How many coins of a bank a purse can take. Prizes may have made it fuller than its limit. */
+const roomIn = (purse: number): number => Math.max(0, WALLET_LIMIT - purse);
+
 /** What a member has put into the bank and the crystal since they joined. What they gave before they once left is the team's. */
 function* givenBy(teamId: string, { userId, joinedAt }: Mate): Script<number> {
   const [row] = yield* rowsOf(z.object({ coins: integer }), {
@@ -513,8 +608,7 @@ function* givenBy(teamId: string, { userId, joinedAt }: Mate): Script<number> {
 }
 
 function* putIntoBank({ userId, teamId, pressId, amount }: Deposit, now: number): Script<Deposited | DepositRefusal> {
-  // Less than nothing would be a way for anybody to take coins out.
-  if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error(`${amount} is not the amount of a deposit.`);
+  assertCoins(amount);
   yield* holdTeam(teamId);
   // Before the wallet is held: an account that is not there has none.
   if (!(yield* isThere(userId))) return "gone";
@@ -531,6 +625,169 @@ function* putIntoBank({ userId, teamId, pressId, amount }: Deposit, now: number)
   yield* moveBank({ teamId, delta: amount, reason: "deposit", ref, memberId: userId, byId: userId }, now);
   yield* writeLine(teamId, "deposit", giver, now, { amount });
   return { balance: paid.balance, isNew: true };
+}
+
+/** Less than nothing would be a way for anybody to take coins out of a bank, and for a leader to take them from a member. */
+function assertCoins(amount: number): void {
+  if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error(`${amount} is not an amount of coins.`);
+}
+
+function* request({ userId, teamId, pressId, amount, reason }: CoinRequest, now: number): Script<Requested | RequestRefusal> {
+  assertCoins(amount);
+  yield* holdTeam(teamId);
+  const asker = yield* holdAccount(userId);
+  // Of a closed team nobody is a member.
+  if (asker === undefined || (yield* standingTo(teamId, userId, now)) !== "member") return "not_member";
+  yield { sql: `UPDATE team_requests SET state = 'expired', decided_at = @2 WHERE user_id = @1 AND state = 'open' AND created_at <= @3`, values: [userId, now, openSince(now)] };
+  const requestId = idOfPress(userId, pressId);
+  const written = yield* rowsOf(writtenRow, {
+    sql: `INSERT INTO team_requests (id, team_id, user_id, amount, reason, state, created_at) VALUES (@1, @2, @3, @4, @5, 'open', @6) ON CONFLICT DO NOTHING RETURNING id`,
+    values: [requestId, teamId, userId, amount, reason, now]
+  });
+  if (written.length === 0) {
+    const before = yield* rowsOf(writtenRow, { sql: `SELECT id FROM team_requests WHERE id = @1`, values: [requestId] });
+    return before.length > 0 ? { requestId, isNew: false } : "one_request";
+  }
+  yield* writeLine(teamId, "request", asker, now, { amount, requestId });
+  return { requestId, isNew: true };
+}
+
+function* cancelRequest(userId: string, teamId: string, requestId: string, now: number): Script<Done | "gone"> {
+  yield* holdTeam(teamId);
+  const asker = yield* holdAccount(userId);
+  const waiting = yield* openRequests(teamId, now);
+  if (asker === undefined || !waiting.some((one) => one.requestId === requestId && one.userId === userId)) return "gone";
+  yield* endRequest(requestId, { state: "cancelled" }, now);
+  return { isNew: true };
+}
+
+function* decline({ leaderId, teamId, requestId, answer }: Decline, now: number): Script<Done | "gone" | "not_leader"> {
+  const team = yield* holdTeam(teamId);
+  if (team?.leader_id !== leaderId) return "not_leader";
+  const wish = (yield* openRequests(teamId, now)).find((one) => one.requestId === requestId);
+  const asker = wish && (yield* holdAccount(wish.userId));
+  if (wish === undefined || asker === undefined) return "gone";
+  yield* endRequest(requestId, { state: "declined", answer }, now);
+  yield* writeLine(teamId, "declined", asker, now, { amount: wish.amount, requestId });
+  return { isNew: true };
+}
+
+const requestRow = z.object({ id: z.string(), user_id: z.string(), amount: integer }).transform(({ id, user_id, amount }) => ({ requestId: id, userId: user_id, amount }));
+
+/** The requests that wait for the leader of a team that is held, at most one of each member. */
+function openRequests(teamId: string, now: number): Script<readonly z.output<typeof requestRow>[]> {
+  return rowsOf(requestRow, {
+    sql: `SELECT id, user_id, amount FROM team_requests WHERE team_id = @1 AND state = 'open' AND created_at > @2 ORDER BY created_at, id`,
+    values: [teamId, openSince(now)]
+  });
+}
+
+interface RequestEnd {
+  readonly state: "approved" | "declined" | "cancelled";
+  /** Coins; there are some if it is approved, and only then. */
+  readonly granted?: number | null;
+  readonly answer?: string | null;
+}
+
+/** Ends a request that waits. The team is held, so nobody else does, and so is the account: its deletion takes the row along. */
+function* endRequest(requestId: string, { state, granted = null, answer = null }: RequestEnd, now: number): Script<void> {
+  yield { sql: `UPDATE team_requests SET state = @2, granted = @3, answer = @4, decided_at = @5 WHERE id = @1`, values: [requestId, state, granted, answer, now] };
+}
+
+function* grant({ leaderId, teamId, items }: Grant, now: number): Script<Granted | GrantRefusal> {
+  items.forEach(({ amount }) => assertCoins(amount));
+  const team = yield* holdTeam(teamId);
+  const amounts = new Map(items.map(({ requestId, amount }) => [requestId, amount]));
+  const waiting = (yield* openRequests(teamId, now)).flatMap((wish) => {
+    const amount = amounts.get(wish.requestId);
+    return amount === undefined ? [] : [{ ...wish, asked: wish.amount, amount }];
+  });
+  const refOf = (requestId: string): string => `${teamId}:${requestId}`;
+  if (waiting.length === 0 && (yield* hasGiven(teamId, leaderId, [...amounts.keys()].map(refOf)))) return { paid: [] };
+  if (team?.leader_id !== leaderId) return "not_leader";
+  if (waiting.some(({ amount, asked }) => amount > asked)) return "more_than_asked";
+  const payments = waiting.map(({ requestId, userId, amount }) => ({ memberId: userId, amount, ref: refOf(requestId), requestId }));
+  return (yield* pay(teamId, team, payments, now)) ?? "gone";
+}
+
+function* give({ leaderId, teamId, pressId, memberId, amount }: Gift, now: number): Script<Granted | GiftRefusal> {
+  assertCoins(amount);
+  const team = yield* holdTeam(teamId);
+  const ref = `${teamId}:${pressId}`;
+  const refOfNth = (nth: number): string => `${ref}:${nth + 1}`;
+  if (yield* hasGiven(teamId, leaderId, [ref, refOfNth(0)])) return { paid: [] };
+  if (team?.leader_id !== leaderId) return "not_leader";
+  const members = (yield* rowsOf(userRow, { sql: `SELECT user_id FROM team_members WHERE team_id = @1`, values: [teamId] })).map(({ user_id }) => user_id);
+  if (!members.includes(leaderId)) return "not_leader";
+  // The leader is the first: without them nobody is paid, so the press is known again by that row, whoever else is left out.
+  const each = [leaderId, ...members.filter((id) => id !== leaderId)].map((id, nth) => ({ memberId: id, amount, ref: refOfNth(nth) }));
+  const payments = memberId === null ? each : members.filter((id) => id === memberId).map((id) => ({ memberId: id, amount, ref }));
+  return (yield* pay(teamId, team, payments, now)) ?? "not_member";
+}
+
+/** Whether this leader has given for one of the refs. Such a press is told so also when they lead the team no more, or it is closed. */
+function* hasGiven(teamId: string, leaderId: string, refs: readonly string[]): Script<boolean> {
+  if (refs.length === 0) return false;
+  const rows = yield* rowsOf(z.object({ ref: z.string() }), {
+    sql: `SELECT ref FROM team_ledger WHERE team_id = @1 AND by_id = @2 AND reason = 'grant' AND ref IN (${refs.map((_, n) => `@${n + 3}`).join(", ")})`,
+    values: [teamId, leaderId, ...refs]
+  });
+  return rows.length > 0;
+}
+
+/** Coins for a member. No two payments of one deed are for the same. */
+interface Payment {
+  readonly memberId: string;
+  readonly amount: number;
+  /** Of its row in both books. */
+  readonly ref: string;
+  /** What it answers, if it was asked for. */
+  readonly requestId?: string;
+}
+
+interface Due extends Payment {
+  readonly member: Member;
+  /** How many coins their purse can take. */
+  readonly room: number;
+}
+
+/** Why a bank can not make all of these payments. */
+function refusalOf(due: readonly Due[], bank: number): "insufficient_bank" | WalletFull | undefined {
+  if (due.reduce((sum, { amount }) => sum + amount, 0) > bank) return "insufficient_bank";
+  const [full] = due.filter(({ amount, room }) => amount > room).sort((one, other) => one.room - other.room);
+  return full && { walletFull: { name: full.member.name, room: full.room } };
+}
+
+/**
+ * The one way coins go from the bank of a team that is held to its members by the hand of its leader: all of the payments
+ * are made, or none. Left out is only who is not there any more, for their account is being deleted at this moment;
+ * `undefined`: that is everybody.
+ */
+function* pay(teamId: string, { leader_id: leaderId, bank }: HeldTeam, payments: readonly Payment[], now: number): Script<Granted | PayRefusal | undefined> {
+  const purses = yield* holdWallets(payments.map(({ memberId }) => memberId), now);
+  const members = new Map((yield* holdMembers(teamId, now)).map((member) => [member.userId, member]));
+  const leader = members.get(leaderId);
+  if (leader === undefined) return "not_leader";
+  const due = payments.flatMap((payment): Due[] => {
+    const member = members.get(payment.memberId);
+    return member === undefined ? [] : [{ ...payment, member, room: roomIn(purses.get(payment.memberId)!) }];
+  });
+  if (due.length === 0) return undefined;
+  const refusal = refusalOf(due, bank);
+  if (refusal !== undefined) return refusal;
+
+  const paid: { userId: string; balance: number }[] = [];
+  for (const { member, amount, ref, requestId } of due) {
+    const { userId } = member;
+    const purse = yield* moveCoins({ userId, delta: amount, reason: "team_grant", ref, now });
+    // Else they would leave the bank and be nowhere.
+    if (!purse.ok || !purse.applied) throw new Error(`The purse did not take the coins of ${ref}.`);
+    yield* moveBank({ teamId, delta: -amount, reason: "grant", ref, memberId: userId, byId: leaderId }, now);
+    if (requestId !== undefined) yield* endRequest(requestId, { state: "approved", granted: amount }, now);
+    yield* writeLine(teamId, "granted", member, now, { by: leader, amount, requestId });
+    paid.push({ userId, balance: purse.balance });
+  }
+  return { paid };
 }
 
 function* isThere(userId: string): Script<boolean> {
@@ -648,9 +905,12 @@ const toJoin = (limit: number, now: number): Script<readonly ListedTeam[]> =>
     values: [awakeSince(now), TEAM_CONFIG.maxMembers, limit]
   });
 
-/** An open team, held to the end of the transaction: until then nobody else changes it, its members or its bank. */
-function* holdTeam(teamId: string): Script<{ readonly leader_id: string; readonly bank: number } | undefined> {
-  const [team] = yield* rowsOf(z.object({ leader_id: z.string(), bank: integer }), {
+const heldRow = z.object({ leader_id: z.string(), bank: integer });
+type HeldTeam = z.output<typeof heldRow>;
+
+/** An open team, held to the end of the transaction: until then nobody else changes it, its members, their requests or its bank. */
+function* holdTeam(teamId: string): Script<HeldTeam | undefined> {
+  const [team] = yield* rowsOf(heldRow, {
     sql: `SELECT leader_id, bank FROM teams WHERE id = @1 AND closed_at IS NULL`,
     values: [teamId],
     lock: "FOR UPDATE"
@@ -684,7 +944,7 @@ function* holdAccount(userId: string): Script<Member | undefined> {
 }
 
 /** Why coins came into a bank or left it. */
-type BankReason = "deposit" | "share" | "burned";
+type BankReason = "deposit" | "grant" | "share" | "burned";
 
 interface BankMovement {
   readonly teamId: string;
@@ -715,13 +975,17 @@ interface LineDetails {
   readonly by?: Member | undefined;
   /** Coins. */
   readonly amount?: number;
+  /** The request it is about: what it was for, and what became of it, is read there. */
+  readonly requestId?: string | undefined;
 }
 
+type LineKind = "created" | "joined" | "left" | "removed" | "leader" | "deposit" | "request" | "granted" | "declined";
+
 /** Says in the chat of a team that is held what has happened to a member or what they did, and `by` whom if that is told. The line keeps the names when the accounts are gone. */
-function* writeLine(teamId: string, kind: "created" | "joined" | "left" | "removed" | "leader" | "deposit", { userId, name }: Member, now: number, { by, amount }: LineDetails = {}): Script<void> {
+function* writeLine(teamId: string, kind: LineKind, { userId, name }: Member, now: number, { by, amount, requestId }: LineDetails = {}): Script<void> {
   const [team] = yield* rowsOf(z.object({ last_seq: integer }), { sql: `UPDATE teams SET last_seq = last_seq + 1 WHERE id = @1 RETURNING last_seq`, values: [teamId] });
   yield {
-    sql: `INSERT INTO team_messages (team_id, seq, kind, author_id, data, created_at) VALUES (@1, @2, @3, @4, @5, @6)`,
-    values: [teamId, team!.last_seq, kind, userId, JSON.stringify({ name, by: by && { id: by.userId, name: by.name }, amount }), now]
+    sql: `INSERT INTO team_messages (team_id, seq, kind, author_id, data, request_id, created_at) VALUES (@1, @2, @3, @4, @5, @6, @7)`,
+    values: [teamId, team!.last_seq, kind, userId, JSON.stringify({ name, by: by && { id: by.userId, name: by.name }, amount }), requestId ?? null, now]
   };
 }

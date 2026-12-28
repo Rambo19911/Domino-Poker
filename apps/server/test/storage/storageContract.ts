@@ -3651,7 +3651,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         );
       /** The books of the bank, with every number read as one. */
       const books = async () =>
-        ((await query("SELECT team_id, delta, balance, reason, ref, member_id, by_id, created_at FROM team_ledger")) as readonly { readonly team_id: string; readonly reason: string; readonly ref: string; readonly [column: string]: unknown }[]).map((row) => ({
+        ((await query("SELECT team_id, delta, balance, reason, ref, member_id, by_id, created_at FROM team_ledger")) as readonly { readonly team_id: string; readonly reason: string; readonly ref: string; readonly member_id: string | null; readonly by_id: string | null; readonly [column: string]: unknown }[]).map((row) => ({
           ...row,
           delta: integer.parse(row.delta),
           balance: integer.parse(row.balance),
@@ -4558,7 +4558,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         // First what the player can do nothing about.
         expect(await deposit("cat", foxes, TEAM_PRICE + 1)).toBe("not_member");
         expect(await deposit("nobody", owls, 1)).toBe("gone");
-        for (const amount of [0, -5, 1.5, Number.NaN]) await expect(deposit("cat", owls, amount), `${amount}`).rejects.toThrow("not the amount of a deposit");
+        for (const amount of [0, -5, 1.5, Number.NaN]) await expect(deposit("cat", owls, amount), `${amount}`).rejects.toThrow("not an amount of coins");
         expect([await books(), await lines(owls), await lines(foxes), await allCoins()]).toEqual(before);
 
         // All coins can go in, and a press refused before may be sent again.
@@ -4689,6 +4689,430 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           const taken = (await books()).filter(({ team_id, reason }) => team_id === teamId && reason === "deposit").length;
           const purses = await Promise.all(ids.map((id) => storage.getBalance(id)));
           expect(purses.reduce((sum, coins) => sum + coins, 0)).toBe(2 * TEAM_PRICE - taken * 1_000);
+        }
+      });
+
+      const ask = (userId: string, teamId: string, amount: number, { pressId = `${userId}+${amount}`, reason = "The cup", at = NOW + 3 } = {}) => teams.request({ userId, teamId, pressId, amount, reason }, at);
+      /** The id of a new request. */
+      const asked = async (...wish: Parameters<typeof ask>): Promise<string> => {
+        const answer = await ask(...wish);
+        if (typeof answer === "string" || !answer.isNew) throw new Error(`Not a new request: ${JSON.stringify(answer)}`);
+        return answer.requestId;
+      };
+      const grant = (teamId: string, items: readonly (readonly [requestId: string, amount: number])[], leaderId = "ann", at = NOW + 5) =>
+        teams.grant({ leaderId, teamId, items: items.map(([requestId, amount]) => ({ requestId, amount })) }, at);
+      /** To nobody by name: to each member. */
+      const give = (teamId: string, memberId: string | null, amount: number, { pressId = "gift", leaderId = "ann", at = NOW + 5 } = {}) => teams.give({ leaderId, teamId, pressId, memberId, amount }, at);
+      const decline = (teamId: string, requestId: string, leaderId = "ann", at = NOW + 5, answer: string | null = "Not now") => teams.decline({ leaderId, teamId, requestId, answer }, at);
+      const cancel = (userId: string, teamId: string, requestId: string, at = NOW + 5) => teams.cancelRequest(userId, teamId, requestId, at);
+      /** What became of the requests of a team, the first first, as "who amount state granted answer". */
+      const requests = async (teamId: string) =>
+        ((await query(`SELECT user_id, amount, state, granted, answer FROM team_requests WHERE team_id = '${teamId}' ORDER BY created_at, user_id`)) as readonly Record<string, unknown>[]).map((row) => Object.values(row).join(" ").trim());
+      /** What was given out of banks, as "team who amount, by whom", the same in the books of the banks and of the purses. */
+      const given = async (...userIds: readonly string[]) => {
+        const rows = (await books()).filter(({ reason, member_id }) => reason === "grant" && userIds.includes(`${member_id}`));
+        const purses = (await Promise.all(userIds.map((id) => storage.exportUserLedger(id)))).flat().filter(({ reason }) => reason === "team_grant");
+        expect(purses.map(({ ref, delta }) => `${ref} ${delta}`).sort()).toEqual(rows.map(({ ref, delta }) => `${ref} ${-delta}`).sort());
+        return rows.sort((one, other) => one.created_at - other.created_at).map(({ member_id, delta, by_id }) => `${member_id} ${-delta}, ${by_id}`);
+      };
+      /** The lines of the chat about coins, with all they tell. */
+      const coinLines = async (teamId: string) =>
+        ((await query(`SELECT kind, author_id, data, request_id FROM team_messages WHERE team_id = '${teamId}' AND kind IN ('request', 'granted', 'declined') ORDER BY seq`)) as readonly { readonly kind: string; readonly author_id: string; readonly request_id: string | null; readonly data: unknown }[]).map(({ data, ...line }) => ({
+          ...line,
+          data: typeof data === "string" ? JSON.parse(data) : data
+        }));
+      const paidTo = (...userIds: readonly string[]) => ({ paid: expect.toSatisfy((paid: readonly { userId: string }[]) => paid.map(({ userId }) => userId).sort().join() === [...userIds].sort().join()) });
+
+      it("a request approved from two devices at once is paid once", async () => {
+        const teamId = await teamOf("ann");
+        await put(teamId, "bob");
+        await income(teamId, 10_000);
+        const all = await allCoins();
+        const requestId = await asked("bob", teamId, 400);
+        await openLines();
+
+        const answers = await Promise.all([1, 2, 3, 4].map(() => grant(teamId, [[requestId, 400]])));
+
+        expect(await storage.getBalance("bob")).toBe(TEAM_PRICE + 400);
+        expect(answers.filter((answer) => typeof answer === "object" && "paid" in answer && answer.paid.length > 0)).toEqual([{ paid: [{ userId: "bob", balance: TEAM_PRICE + 400 }] }]);
+        // The other devices are told that it is done, and so is a press that is sent again later.
+        expect(answers.filter((answer) => typeof answer === "object" && "paid" in answer && answer.paid.length === 0)).toHaveLength(3);
+        expect(await grant(teamId, [[requestId, 400]])).toEqual({ paid: [] });
+        expect([await given("bob"), await bankOf(teamId), await allCoins(), await requests(teamId)]).toEqual([["bob 400, ann"], 9_600, all, ["bob 400 approved 400"]]);
+      });
+
+      it("ten members and coins for nine: nobody gets anything; one coin more for each, and all have theirs", async () => {
+        const teamId = await teamOf("ann");
+        await fill(teamId, 9);
+        const everybody = await members();
+        await income(teamId, 999);
+        const purses = () => Promise.all(everybody.map((id) => storage.getBalance(id)));
+        const before = [await purses(), await books(), await lines(teamId)];
+
+        expect(await give(teamId, null, 100)).toBe("insufficient_bank");
+        expect([await purses(), await books(), await lines(teamId), await bankOf(teamId)]).toEqual([...before, 999]);
+
+        await query(`UPDATE teams SET bank = 1000 WHERE id = '${teamId}'`);
+        await query(`UPDATE team_ledger SET delta = 1000, balance = 1000`);
+        const all = await allCoins();
+        expect(await give(teamId, null, 100)).toEqual(paidTo(...everybody));
+        expect(await purses()).toEqual((before[0] as number[]).map((coins) => coins + 100));
+        expect([await bankOf(teamId), await allCoins(), (await given(...everybody)).sort()]).toEqual([0, all, everybody.map((id) => `${id} 100, ann`).sort()]);
+        // A row for each, in both books, with a name of its own.
+        expect(new Set((await books()).map(({ ref }) => ref)).size).toBe(11);
+        expect(await coinLines(teamId)).toHaveLength(10);
+      });
+
+      it("a member asks with a reason and waits, one request at a time, and the team reads of it", async () => {
+        const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+        await put(owls, "cat");
+        const requestId = await asked("cat", owls, 400, { pressId: "press", reason: "For the cup" });
+        expect(await query(`SELECT id, team_id, user_id, reason, state FROM team_requests WHERE amount = 400 AND created_at = ${NOW + 3} AND decided_at IS NULL`)).toEqual([
+          { id: requestId, team_id: owls, user_id: "cat", reason: "For the cup", state: "open" }
+        ]);
+        expect(await coinLines(owls)).toEqual([{ kind: "request", author_id: "cat", request_id: requestId, data: { name: "CAT", amount: 400 } }]);
+
+        // The answer was lost: the same press is the same request.
+        expect(await ask("cat", owls, 400, { pressId: "press" })).toEqual({ requestId, isNew: false });
+        expect(await ask("cat", owls, 5)).toBe("one_request");
+        // Only in one's own team; the same press of another account is another request.
+        for (const [who, teamId] of [["cat", foxes], ["bob", owls], ["nobody", owls], ["ann", "no team"]] as const) expect(await ask(who, teamId, 5), who).toBe("not_member");
+        expect(await asked("ann", owls, 5, { pressId: "press" })).not.toBe(requestId);
+        for (const amount of [0, -5, 1.5, Number.NaN]) await expect(ask("bob", foxes, amount), `${amount}`).rejects.toThrow("not an amount of coins");
+        expect([await requests(owls), await requests(foxes), (await coinLines(owls)).length, (await coinLines(foxes)).length]).toEqual([["ann 5 open", "cat 400 open"], [], 2, 0]);
+      });
+
+      it("a member asks many times at once: one request waits", async () => {
+        const teamId = await teamOf("ann");
+        await put(teamId, "bob");
+        await openLines();
+        const answers = await Promise.all([1, 2, 3, 3].map((n) => ask("bob", teamId, n)));
+        expect(answers.filter((answer) => typeof answer === "object" && answer.isNew)).toHaveLength(1);
+        expect([(await requests(teamId)).length, (await coinLines(teamId)).length]).toEqual([1, 1]);
+      });
+
+      it("a request ends after seven days without an answer: nobody can pay, decline or take it back, and one may ask anew", async () => {
+        const teamId = await teamOf("ann");
+        for (const id of ["bob", "cat"]) await put(teamId, id);
+        await income(teamId, 1_000);
+        const over = NOW + 3 + 7 * DAY;
+        const [bobs, cats] = [await asked("bob", teamId, 400), await asked("cat", teamId, 300)];
+        expect(await ask("bob", teamId, 5, { at: over - 1 })).toBe("one_request");
+        expect(await grant(teamId, [[cats, 300]], "ann", over - 1)).toEqual(paidTo("cat"));
+
+        expect([await grant(teamId, [[bobs, 400]], "ann", over), await decline(teamId, bobs, "ann", over), await cancel("bob", teamId, bobs, over)]).toEqual(["gone", "gone", "gone"]);
+        expect(await asked("bob", teamId, 5, { at: over })).not.toBe(bobs);
+        // What was answered long ago stays as it is.
+        await asked("cat", teamId, 6, { at: over + 1 });
+        expect(await requests(teamId)).toEqual(["bob 400 expired", "cat 300 approved 300", "bob 5 open", "cat 6 open"]);
+        expect(await query(`SELECT id FROM team_requests WHERE decided_at = ${over}`)).toEqual([{ id: bobs }]);
+        expect(await bankOf(teamId)).toBe(700);
+      });
+
+      it("the leader declines with a reason or without one, the member takes back, and then the member can ask again", async () => {
+        const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+        for (const id of ["cat", "dan"]) {
+          if (id === "dan") await join("dan");
+          await put(owls, id);
+        }
+        await income(owls, 1_000);
+        const first = await asked("cat", owls, 1);
+        const dans = await asked("dan", owls, 9);
+        for (const who of ["cat", "bob", "nobody"]) expect(await decline(owls, first, who), who).toBe("not_leader");
+        // The leader of another team, about a request that is not of theirs.
+        expect([await decline(foxes, first, "bob"), await decline(owls, "no request")]).toEqual(["gone", "gone"]);
+        for (const [who, teamId] of [["dan", owls], ["ann", owls], ["cat", foxes], ["nobody", owls], ["cat", "no team"]] as const) expect(await cancel(who, teamId, first), who).toBe("gone");
+        expect(await requests(owls)).toEqual(["cat 1 open", "dan 9 open"]);
+
+        expect(await decline(owls, first)).toEqual({ isNew: true });
+        expect((await coinLines(owls)).at(-1)).toEqual({ kind: "declined", author_id: "cat", request_id: first, data: { name: "CAT", amount: 1 } });
+        const second = await asked("cat", owls, 2, { at: NOW + 6 });
+        expect(await decline(owls, second, "ann", NOW + 7, null)).toEqual({ isNew: true });
+        const third = await asked("cat", owls, 3, { at: NOW + 8 });
+        expect(await cancel("cat", owls, third, NOW + 9)).toEqual({ isNew: true });
+
+        // What has been answered is answered: nobody is paid for it, and it is not answered anew.
+        for (const id of [first, second, third]) expect([await decline(owls, id), await cancel("cat", owls, id), await grant(owls, [[id, 1]])]).toEqual(["gone", "gone", "gone"]);
+        expect(await requests(owls)).toEqual(["cat 1 declined  Not now", "dan 9 open", "cat 2 declined", "cat 3 cancelled"]);
+        expect(await query(`SELECT id FROM team_requests WHERE decided_at = ${NOW + 9}`)).toEqual([{ id: third }]);
+        // A request taken back is seen as such where it stands in the chat: it needs no line of its own.
+        expect((await coinLines(owls)).map(({ request_id: id }) => id)).toEqual([first, dans, first, second, second, third]);
+        expect([await bankOf(owls), await given("cat", "dan")]).toEqual([1_000, []]);
+      });
+
+      it("the leader gives as much as was asked or less, never more, and the team reads who gave how much to whom", async () => {
+        const teamId = await teamOf("ann");
+        await put(teamId, "bob");
+        await income(teamId, 1_000);
+        const requestId = await asked("bob", teamId, 400);
+        const before = [await books(), await lines(teamId), await requests(teamId)];
+        expect(await grant(teamId, [[requestId, 401]])).toBe("more_than_asked");
+        for (const amount of [0, -5, 1.5, Number.NaN]) await expect(grant(teamId, [[requestId, amount]]), `${amount}`).rejects.toThrow("not an amount of coins");
+        expect([await books(), await lines(teamId), await requests(teamId)]).toEqual(before);
+
+        expect(await grant(teamId, [[requestId, 150]])).toEqual({ paid: [{ userId: "bob", balance: TEAM_PRICE + 150 }] });
+
+        expect(await requests(teamId)).toEqual(["bob 400 approved 150"]);
+        expect((await books()).at(-1)).toEqual({ team_id: teamId, delta: -150, balance: 850, reason: "grant", ref: `${teamId}:${requestId}`, member_id: "bob", by_id: "ann", created_at: NOW + 5 });
+        expect((await coinLines(teamId)).at(-1)).toEqual({ kind: "granted", author_id: "bob", request_id: requestId, data: { name: "BOB", by: { id: "ann", name: "ANN" }, amount: 150 } });
+        const face = (id: string) => ({ userId: id, name: id.toUpperCase(), publicKey: expect.any(String), avatar: expect.any(String) });
+        expect((await teams.history("bob", 1))[0]).toEqual({ at: NOW + 5, delta: -150, balance: 850, reason: "grant", member: face("bob"), by: face("ann") });
+        // What was left out is not owed: Bob asks anew.
+        expect(await ask("bob", teamId, 250)).toMatchObject({ isNew: true });
+      });
+
+      it("all requests are approved with one press: what nobody waits for any more is left out, and coins for all but one are for none", async () => {
+        const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+        await fill(owls, 5);
+        const ids = [0, 1, 2, 3, 4].map((n) => `${owls}-${n}`);
+        await put(foxes, "cat");
+        await income(owls, 599);
+        await income(foxes, 5_000);
+        const foxs = await asked("cat", foxes, 7);
+        const own = await Promise.all(ids.map((id, n) => asked(id, owls, 100 * (n + 1))));
+        // The page of the leader still shows all five.
+        await cancel(ids[3]!, owls, own[3]!);
+        await decline(owls, own[4]!);
+        const items = own.map((id, n) => [id, 100 * (n + 1)] as const);
+        const before = [await books(), await lines(owls), await requests(owls), await allCoins()];
+
+        expect(await grant(owls, items)).toBe("insufficient_bank");
+        expect([await books(), await lines(owls), await requests(owls), await allCoins()]).toEqual(before);
+        for (const by of [ids[0]!, "bob", "nobody"]) expect(await grant(owls, items, by), by).toBe("not_leader");
+        for (const nothing of [[], [["no request", 5]], [[foxs, 7]]] as const) expect(await grant(owls, nothing)).toBe("gone");
+
+        await query(`UPDATE teams SET bank = 600 WHERE id = '${owls}'`);
+        await query(`UPDATE team_ledger SET delta = 600, balance = 600 WHERE team_id = '${owls}'`);
+        // The same request twice in one press is one request.
+        expect(await grant(owls, [...items, items[0]!])).toEqual(paidTo(...ids.slice(0, 3)));
+
+        expect((await given(...ids, "cat")).sort()).toEqual([`${ids[0]} 100, ann`, `${ids[1]} 200, ann`, `${ids[2]} 300, ann`]);
+        expect([await bankOf(owls), await bankOf(foxes), await requests(foxes)]).toEqual([0, 5_000, ["cat 7 open"]]);
+        expect((await requests(owls)).map((row) => row.split(" ")[2])).toEqual(["approved", "approved", "approved", "cancelled", "declined"]);
+        expect(await grant(owls, items)).toEqual({ paid: [] });
+        // One that has been paid among others that wait: only these are paid now.
+        await query(`UPDATE teams SET bank = 99 WHERE id = '${owls}'`);
+        await query(`INSERT INTO team_ledger (id, team_id, delta, balance, reason, ref, created_at) VALUES ('later', '${owls}', 99, 99, 'income', 'day', ${NOW + 50})`);
+        const again = await asked(ids[3]!, owls, 99, { at: NOW + 51 });
+        expect(await grant(owls, [items[0]!, [again, 99], items[1]!], "ann", NOW + 52)).toEqual(paidTo(ids[3]!));
+        await allCoins();
+      });
+
+      it("requests wait for whoever leads: the next leader approves them, and the one before can not any more", async () => {
+        const teamId = await teamOf("ann");
+        for (const id of ["bob", "cat"]) await put(teamId, id);
+        await income(teamId, 1_000);
+        const [bobs, cats] = [await asked("bob", teamId, 10), await asked("cat", teamId, 20)];
+        expect(await grant(teamId, [[bobs, 10]])).toEqual(paidTo("bob"));
+        await give(teamId, "cat", 5, { pressId: "before" });
+        expect(await handOver(teamId, "bob")).toEqual({ isNew: true });
+
+        for (const answer of [await grant(teamId, [[cats, 20]]), await decline(teamId, cats), await give(teamId, "ann", 1)]) expect(answer).toBe("not_leader");
+        // The press of the old leader that had been done is told so, and so is nobody else's.
+        expect([await grant(teamId, [[bobs, 10]]), await give(teamId, "cat", 5, { pressId: "before" })]).toEqual([{ paid: [] }, { paid: [] }]);
+        expect([await grant(teamId, [[bobs, 10]], "cat"), await grant(teamId, [[bobs, 10]], "bob")]).toEqual(["not_leader", "gone"]);
+        expect(await grant(teamId, [[cats, 20]], "bob")).toEqual(paidTo("cat"));
+        expect(await given("ann", "bob", "cat")).toEqual(["bob 10, ann", "cat 5, ann", "cat 20, bob"]);
+      });
+
+      it("who leaves or is removed takes the request back with it: nobody can pay it, also when they are in the team again", async () => {
+        const teamId = await teamOf("ann");
+        await income(teamId, 1_000);
+        for (const goes of [() => leave("bob", teamId), () => remove(teamId, "bob")]) {
+          await put(teamId, "bob");
+          const requestId = await asked("bob", teamId, 400, { pressId: `${goes}` });
+          await goes();
+          expect(await grant(teamId, [[requestId, 400]])).toBe("gone");
+          await put(teamId, "bob");
+          expect(await grant(teamId, [[requestId, 400]])).toBe("gone");
+          await query(`DELETE FROM team_members WHERE user_id = 'bob'`);
+        }
+        expect([await requests(teamId), await bankOf(teamId)]).toEqual([["bob 400 cancelled", "bob 400 cancelled"], 1_000]);
+      });
+
+      it("the leader gives any sum to a member who has not asked, or to themself, the whole bank too", async () => {
+        const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+        await put(owls, "cat");
+        // A press of their own that put coins in is no press that gave some.
+        await earn("ann", 1);
+        await deposit("ann", owls, 1, "own");
+        await income(owls, 1_000);
+        await income(foxes, 50);
+        const cats = await asked("cat", owls, 77);
+        const before = [await books(), await lines(owls)];
+        for (const by of ["cat", "bob", "nobody"]) for (const to of ["cat", by, null]) expect(await give(owls, to, 1, { leaderId: by }), by).toBe("not_leader");
+        for (const to of ["bob", "nobody"]) expect(await give(owls, to, 1), to).toBe("not_member");
+        expect([await give("no team", "ann", 1), await give(owls, "cat", 1_002)]).toEqual(["not_leader", "insufficient_bank"]);
+        for (const amount of [0, -5, 1.5, Number.NaN]) await expect(give(owls, "cat", amount), `${amount}`).rejects.toThrow("not an amount of coins");
+        expect([await books(), await lines(owls)]).toEqual(before);
+
+        expect(await give(owls, "cat", 300)).toEqual({ paid: [{ userId: "cat", balance: TEAM_PRICE + 300 }] });
+        expect(await give(owls, "ann", 701, { pressId: "own" })).toEqual({ paid: [{ userId: "ann", balance: 701 }] });
+
+        expect((await books()).filter(({ reason }) => reason === "grant")).toEqual([
+          { team_id: owls, delta: -300, balance: 701, reason: "grant", ref: `${owls}:gift`, member_id: "cat", by_id: "ann", created_at: NOW + 5 },
+          { team_id: owls, delta: -701, balance: 0, reason: "grant", ref: `${owls}:own`, member_id: "ann", by_id: "ann", created_at: NOW + 6 }
+        ]);
+        const by = { id: "ann", name: "ANN" };
+        expect((await coinLines(owls)).slice(1)).toEqual([
+          { kind: "granted", author_id: "cat", request_id: null, data: { name: "CAT", by, amount: 300 } },
+          { kind: "granted", author_id: "ann", request_id: null, data: { name: "ANN", by, amount: 701 } }
+        ]);
+        // A gift answers no request.
+        expect([await requests(owls), await cancel("cat", owls, cats), await bankOf(foxes)]).toEqual([["cat 77 open"], { isNew: true }, 50]);
+        await allCoins();
+      });
+
+      it("one press gives once: sent many times at once, and again when somebody has joined, left, or another leads", async () => {
+        const teamId = await teamOf("ann");
+        for (const id of ["bob", "cat"]) await put(teamId, id);
+        await income(teamId, 10_000);
+        const all = await allCoins();
+        await openLines();
+        const toEach = () => give(teamId, null, 100, { pressId: "each" });
+        const one = () => give(teamId, "bob", 10, { pressId: "one" });
+        const answers = await Promise.all([toEach(), one(), toEach(), one(), toEach(), one()]);
+        expect(answers.filter((answer) => typeof answer === "object" && "paid" in answer && answer.paid.length > 0)).toHaveLength(2);
+        expect(answers.filter((answer) => typeof answer === "string")).toEqual([]);
+        const done = ["ann 100, ann", "bob 10, ann", "bob 100, ann", "cat 100, ann"];
+        expect([(await given("ann", "bob", "cat")).sort(), await bankOf(teamId), await allCoins()]).toEqual([done, 9_690, all]);
+
+        // The answer was lost, and now others are in the team than those who were paid.
+        await join("dan", 1);
+        await put(teamId, "dan");
+        await leave("cat", teamId);
+        expect([await toEach(), await one()]).toEqual([{ paid: [] }, { paid: [] }]);
+        await handOver(teamId, "bob");
+        expect([await toEach(), await one()]).toEqual([{ paid: [] }, { paid: [] }]);
+        // Another press gives again, and that of another leader is another one.
+        expect(await give(teamId, null, 100, { pressId: "each", leaderId: "bob" })).toEqual(paidTo("ann", "bob", "dan"));
+        expect((await given("ann", "bob", "cat", "dan")).filter((row) => row.endsWith(", ann")).sort()).toEqual(done);
+      });
+
+      it("a purse that has no room for so much: nobody gets anything, and the leader reads whose it is and how much it can take", async () => {
+        const teamId = await teamOf("ann");
+        // Eve has never had a coin.
+        await storage.createUser(makeUser({ id: "eve", username: "EVE", usernameNorm: "eve" }));
+        for (const id of ["bob", "cat", "eve"]) await put(teamId, id);
+        const purses = () => query("SELECT user_id FROM coin_balances ORDER BY user_id");
+        expect(await purses()).toHaveLength(3);
+        await income(teamId, 5_000_000_000);
+        await earn("bob", WALLET_LIMIT - 1_000 - TEAM_PRICE);
+        await earn("cat", WALLET_LIMIT - 500 - TEAM_PRICE);
+        const [bobs, cats, anns] = [await asked("bob", teamId, 1_001), await asked("cat", teamId, 400), await asked("ann", teamId, 5)];
+        const all = await allCoins();
+        const before = [await books(), await lines(teamId), await requests(teamId)];
+
+        expect(await give(teamId, "bob", 1_001)).toEqual({ walletFull: { name: "BOB", room: 1_000 } });
+        // More than PostgreSQL has room for in a purse.
+        expect(await give(teamId, "bob", 2_500_000_000)).toEqual({ walletFull: { name: "BOB", room: 1_000 } });
+        expect(await grant(teamId, [[anns, 5], [bobs, 1_001], [cats, 400]])).toEqual({ walletFull: { name: "BOB", room: 1_000 } });
+        // So much each of them can take.
+        expect(await give(teamId, null, 1_001)).toEqual({ walletFull: { name: "CAT", room: 500 } });
+        expect([await books(), await lines(teamId), await requests(teamId), await allCoins(), (await purses()).length]).toEqual([...before, all, 3]);
+
+        expect(await give(teamId, null, 500)).toEqual(paidTo("ann", "bob", "cat", "eve"));
+        expect(await grant(teamId, [[bobs, 500]])).toEqual({ paid: [{ userId: "bob", balance: WALLET_LIMIT }] });
+        // Prizes have made it fuller than coins of a bank may.
+        await earn("bob", 7);
+        expect(await give(teamId, "bob", 1, { pressId: "one more" })).toEqual({ walletFull: { name: "BOB", room: 0 } });
+        expect([await storage.getBalance("cat"), await bankOf(teamId), await allCoins()]).toEqual([WALLET_LIMIT, 5_000_000_000 - 2_500, all + 7]);
+      });
+
+      it("coins that a purse does not take stay in the bank: a gift under the number of a request takes that request's place", async () => {
+        const teamId = await teamOf("ann");
+        await put(teamId, "bob");
+        await income(teamId, 1_000);
+        const requestId = await asked("bob", teamId, 400);
+        expect(await give(teamId, "bob", 1, { pressId: requestId })).toEqual(paidTo("bob"));
+        await expect(grant(teamId, [[requestId, 400]])).rejects.toThrow("did not take");
+        expect([await bankOf(teamId), await requests(teamId)]).toEqual([999, ["bob 400 open"]]);
+        await allCoins();
+      });
+
+      it("grants that cross, named in either order, and others who pay the same purses: nobody waits in a circle, and each is paid once", async () => {
+        const teamId = await teamOf("ann");
+        await fill(teamId, 6);
+        const ids = Array.from({ length: 6 }, (_, n) => `${teamId}-${n}`);
+        await income(teamId, 1_000_000);
+        for (let round = 0; round < 10; round += 1) {
+          const all = await allCoins();
+          const at = NOW + 10 + 10 * round;
+          const items = await Promise.all(ids.map(async (id) => [await asked(id, teamId, 100 + round, { at }), 100 + round] as const));
+          const before = await Promise.all(ids.map((id) => storage.getBalance(id)));
+          /** Like the prizes of a cup: many purses, and no team. */
+          function* prizes(): Script<boolean> {
+            yield* holdWallets([...ids].reverse(), at);
+            for (const userId of ids) yield* moveCoins({ userId, delta: 1, reason: "cup_prize", ref: `${round}`, now: at });
+            return true;
+          }
+          await openLines();
+          const answers = await Promise.allSettled([
+            grant(teamId, items, "ann", at), storage.runScript(prizes(), Boolean), grant(teamId, [...items].reverse(), "ann", at), give(teamId, null, 10, { pressId: `each ${round}`, at }), grant(teamId, items.slice(2, 4), "ann", at)
+          ]);
+          expect(rejected(answers)).toEqual([]);
+          expect(await Promise.all(ids.map((id) => storage.getBalance(id)))).toEqual(before.map((coins) => coins + 111 + round));
+          expect(await allCoins()).toBe(all + 6);
+        }
+      });
+
+      it("given, approved, declined and taken back at once with the deletion of an account: neither waits for the other in a circle, and no coin is lost or made", async () => {
+        for (let round = 0; round < 10; round += 1) {
+          const [lead, goes, stays] = [`lead-${round}`, `goes-${round}`, `stays-${round}`];
+          for (const id of [lead, goes, stays]) await join(id);
+          const teamId = await teamOf(lead);
+          for (const id of [goes, stays]) await put(teamId, id);
+          await query(`INSERT INTO team_ledger (id, team_id, delta, balance, reason, ref, created_at) VALUES ('of ${teamId}', '${teamId}', 10000, 10000, 'income', 'day', ${NOW + 2})`);
+          await query(`UPDATE teams SET bank = 10000 WHERE id = '${teamId}'`);
+          const [wish, other] = [await asked(goes, teamId, 700), await asked(stays, teamId, 50)];
+          const gone = round % 2 === 0 ? goes : lead;
+          const all = await allCoins();
+          await openLines();
+          const both = () => grant(teamId, [[wish, 700], [other, 50]], lead);
+          const answers = await Promise.allSettled([
+            storage.hardDeleteUser(gone), both(), give(teamId, null, 10, { leaderId: lead }), give(teamId, goes, 1, { pressId: "one", leaderId: lead }),
+            round % 4 < 2 ? decline(teamId, wish, lead) : cancel(goes, teamId, wish), both(), ask(goes, teamId, 3)
+          ]);
+          expect(rejected(answers)).toEqual([]);
+
+          expect(await storage.getUserById(gone)).toBeUndefined();
+          // The purse of the deleted account is gone with what it had been given, and nothing else.
+          const moved = (await books()).filter(({ team_id, reason }) => team_id === teamId && reason === "grant");
+          const [ofStays, ofOther] = [moved.filter(({ member_id }) => member_id === stays), moved.filter(({ member_id }) => member_id !== stays)].map((rows) => rows.reduce((sum, { delta }) => sum - delta, 0));
+          expect(await storage.getBalance(stays)).toBe(TEAM_PRICE + ofStays!);
+          expect(await bankOf(teamId)).toBe(10_000 - ofStays! - ofOther!);
+          if (gone === goes) {
+            expect(await storage.getBalance(lead)).toBe(moved.some(({ delta }) => delta === -10) ? 10 : 0);
+            expect(all - (await allCoins())).toBe(TEAM_PRICE + ofOther! - (await storage.getBalance(lead)));
+            // A press that is sent again finds what it has given, whoever was left out of it.
+            if (moved.some(({ delta }) => delta === -10)) expect(await give(teamId, null, 10, { leaderId: lead })).toEqual({ paid: [] });
+          } else {
+            const ofLead = ofOther! - ((await storage.getBalance(goes)) - TEAM_PRICE);
+            expect(ofLead === 0 || ofLead === 10).toBe(true);
+            expect(all - (await allCoins())).toBe(ofLead);
+            // A last press of a leader whose account is gone.
+            for (const answer of [await both(), await give(teamId, null, 10, { pressId: "late", leaderId: lead }), await give(teamId, stays, 1, { pressId: "late", leaderId: lead })]) expect(answer).toBe("not_leader");
+          }
+        }
+      });
+
+      it("approved at once with the member leaving, being removed or taking it back: they are paid and it is approved, or neither", async () => {
+        for (let round = 0; round < 12; round += 1) {
+          const [lead, goes] = [`lead-${round}`, `goes-${round}`];
+          for (const id of [lead, goes]) await join(id);
+          const teamId = await teamOf(lead);
+          await put(teamId, goes);
+          await earn(lead, 1_000);
+          await deposit(lead, teamId, 1_000);
+          const wish = await asked(goes, teamId, 300);
+          const all = await allCoins();
+          await openLines();
+          const end = [() => leave(goes, teamId), () => remove(teamId, goes, NOW + 5, lead), () => cancel(goes, teamId, wish)][round % 3]!;
+          const answers = await Promise.allSettled([end(), grant(teamId, [[wish, 300]], lead), end()]);
+          expect(rejected(answers)).toEqual([]);
+          const isPaid = (await storage.getBalance(goes)) === TEAM_PRICE + 300;
+          expect(await requests(teamId)).toEqual([isPaid ? `${goes} 300 approved 300` : `${goes} 300 cancelled`]);
+          expect([await bankOf(teamId), await allCoins()]).toEqual([isPaid ? 700 : 1_000, all]);
         }
       });
     });

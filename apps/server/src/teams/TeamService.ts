@@ -6,16 +6,24 @@ import type { FinishedGamesStore } from "../storage/finishedGames.js";
 import type { FriendPerson } from "../storage/FriendStore.js";
 import type { ScriptRunner } from "../storage/script.js";
 import {
+  isGranted,
   lastSight,
   TeamStore,
   type Answer,
   type Applications,
+  type CoinRequest,
+  type Decline,
   type Deposit,
   type Deposited,
   type DepositRefusal,
   type Done,
   type Founded,
   type FoundRefusal,
+  type Gift,
+  type GiftRefusal,
+  type Grant,
+  type Granted,
+  type GrantRefusal,
   type HandOver,
   type HandOverRefusal,
   type JoinRefusal,
@@ -27,7 +35,9 @@ import {
   type Presence,
   type Removal,
   type Removed,
-  type RemoveRefusal
+  type RemoveRefusal,
+  type Requested,
+  type RequestRefusal
 } from "../storage/TeamStore.js";
 import { DAY_MS } from "../time/utcDay.js";
 import { absentSince, type ServerStart } from "./nextLeader.js";
@@ -58,6 +68,9 @@ export interface NotReady {
   readonly notReady: Trust;
 }
 
+/** Payouts are switched off (`teamPayouts`): no coins leave a bank for a purse. */
+export type SwitchedOff = "switched_off";
+
 export interface TeamServiceOptions {
   readonly db: ScriptRunner;
   readonly accounts: Pick<AuthStore, "getUserById"> & Pick<FinishedGamesStore, "countServerGames">;
@@ -65,6 +78,8 @@ export interface TeamServiceOptions {
   readonly words: Pick<ChatModerationService, "list" | "filter">;
   /** An account has other coins than before: every page of it is told. */
   readonly onBalance: (userId: string, balance: number) => void;
+  /** The switch `teamPayouts`. */
+  readonly arePayoutsOn: () => boolean;
   readonly onlineSince: Presence["onlineSince"];
   readonly clock: () => number;
 }
@@ -122,10 +137,11 @@ export class TeamService {
     return this.teams.refuse(answer, this.options.clock());
   }
 
-  /** `reason`: as the leader typed it, at most `reasonLength`; nothing but spaces is none. */
-  async remove({ reason, ...removal }: Removal): Promise<Pick<Removed, "share"> | RemoveRefusal> {
-    const { words, clock, onBalance } = this.options;
-    const answer = await this.teams.remove({ ...removal, reason: words.filter(reason?.trim() ?? "") || null }, clock());
+  /** `reason`: as the leader typed it, at most `reasonLength`; nothing but spaces is none. Who is removed is paid a share, so the switch holds it too. */
+  async remove({ reason, ...removal }: Removal): Promise<Pick<Removed, "share"> | RemoveRefusal | SwitchedOff> {
+    const { arePayoutsOn, clock, onBalance } = this.options;
+    if (!arePayoutsOn()) return "switched_off";
+    const answer = await this.teams.remove({ ...removal, reason: this.masked(reason) || null }, clock());
     if (typeof answer === "string") return answer;
     if (answer.share > 0) onBalance(removal.memberId, answer.balance);
     return { share: answer.share };
@@ -149,6 +165,47 @@ export class TeamService {
     // Also after a repeated press, as with `found`.
     if (typeof answer !== "string") onBalance(deposit.userId, answer.balance);
     return answer;
+  }
+
+  /** Asks the leader for coins. `reason`: as the member typed it, at least one character and at most `reasonLength`. */
+  async request({ reason, ...wish }: CoinRequest): Promise<Requested | RequestRefusal | "invalid_reason"> {
+    const characters = [...reason.trim()].length;
+    if (characters === 0 || characters > TEAM_CONFIG.reasonLength) return "invalid_reason";
+    return this.teams.request({ ...wish, reason: this.masked(reason) }, this.options.clock());
+  }
+
+  cancelRequest(userId: string, teamId: string, requestId: string): Promise<Done | "gone"> {
+    return this.teams.cancelRequest(userId, teamId, requestId, this.options.clock());
+  }
+
+  /** `answer`: as the reason of `remove`. */
+  decline({ answer, ...refusal }: Decline): Promise<Done | "gone" | "not_leader"> {
+    return this.teams.decline({ ...refusal, answer: this.masked(answer) || null }, this.options.clock());
+  }
+
+  /** Pays requests, one or all that wait. */
+  grant(approval: Grant): Promise<Done | GrantRefusal | SwitchedOff> {
+    return this.payOut(() => this.teams.grant(approval, this.options.clock()));
+  }
+
+  /** Gives coins to a member who has not asked, or to each member the same. */
+  give(gift: Gift): Promise<Done | GiftRefusal | SwitchedOff> {
+    return this.payOut(() => this.teams.give(gift, this.options.clock()));
+  }
+
+  /** What the members have now is told to their own pages, and not to the leader. */
+  private async payOut<Refusal extends GrantRefusal | GiftRefusal>(deed: () => Promise<Granted | Refusal>): Promise<Done | Refusal | SwitchedOff> {
+    const { arePayoutsOn, onBalance } = this.options;
+    if (!arePayoutsOn()) return "switched_off";
+    const answer = await deed();
+    if (!isGranted(answer)) return answer;
+    answer.paid.forEach(({ userId, balance }) => onBalance(userId, balance));
+    return { isNew: answer.paid.length > 0 };
+  }
+
+  /** What a player typed, as others read it. */
+  private masked(text: string | null): string {
+    return this.options.words.filter(text?.trim() ?? "");
   }
 
   /** The books of the bank of the team the account is in, the newest row first. `before`: the `at` of the last row seen. */

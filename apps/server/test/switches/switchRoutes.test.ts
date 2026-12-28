@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 
-import { SWITCHES } from "@domino-poker/shared";
+import { SWITCH_KEYS, SWITCHES } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createAdminHandler, type AdminRoutesOptions } from "../../src/admin/adminRoutes.js";
@@ -82,10 +82,7 @@ describe("GET /switches", () => {
 
 describe("/admin/switches", () => {
   const state = (social: object) => ({
-    switches: [
-      { key: "social", whenOff: SWITCHES.social, ...social },
-      { key: "inviteBonus", whenOff: SWITCHES.inviteBonus, on: true, lastChange: null }
-    ],
+    switches: SWITCH_KEYS.map((key) => ({ key, whenOff: SWITCHES[key], on: true, lastChange: null, ...(key === "social" && social) })),
     connections: 7,
     queue: 0,
     load: 0.25
@@ -124,7 +121,7 @@ describe("/admin/switches", () => {
     ["that is not JSON", "off"]
   ])("a change %s is refused, and nothing changes", async (_what, body) => {
     expect(await answerOf(await turn(body))).toEqual([400, { error: "invalid_input" }]);
-    expect(service.view().map(({ lastChange }) => lastChange)).toEqual([null, null]);
+    expect(service.view().map(({ lastChange }) => lastChange)).toEqual(SWITCH_KEYS.map(() => null));
     expect(await audited()).toEqual([]);
   });
 

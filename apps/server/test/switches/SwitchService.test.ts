@@ -182,7 +182,7 @@ describe.each([
       await service.set("inviteBonus", true, "It has stopped", ADMIN);
 
       expect(service.view().map(({ key }) => key)).toEqual(SWITCH_KEYS);
-      expect(service.view()).toMatchObject([
+      expect(service.view().slice(0, 2)).toMatchObject([
         { key: "social", whenOff: SWITCHES.social, on: true, lastChange: null },
         { key: "inviteBonus", whenOff: SWITCHES.inviteBonus, on: true, lastChange: { reason: "It has stopped", changedBy: "admin", changedAt: NOW } }
       ]);
