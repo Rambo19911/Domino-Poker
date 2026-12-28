@@ -5,12 +5,13 @@ import { z } from "zod";
 
 import { integer } from "../cup/cupRows.js";
 import { AWAY_MS, nextLeader, type TeamMate } from "../teams/nextLeader.js";
+import { bookRow, closeDays } from "../teams/teamBook.js";
 import type { CheckedName } from "../teams/teamName.js";
 import { DAY_MS, utcDayKey } from "../time/utcDay.js";
 import type { FriendPerson } from "./FriendStore.js";
 import { newInviteCode, person, PERSON_COLUMNS } from "./ReferralStore.js";
 import { isActiveBan } from "./schema.js";
-import { holdAccounts, holdWallets, moveCoins, rowsOf, whoIsThere, type Script, type ScriptRunner } from "./script.js";
+import { holdAccounts, holdWallets, moveCoins, rowsOf, whoIsThere, type Script, type ScriptRunner, type Statement } from "./script.js";
 
 /** A name or a tag as `teamName` and `teamTag` let it pass. It is not looked at again here. */
 type Usable = Extract<CheckedName, { readonly ok: true }>;
@@ -217,6 +218,8 @@ export interface Applications {
  *
  * - The team's row (`holdTeam`): whatever is read of a team after it stays true to the end. Founding has none to hold yet
  *   and writes its own there; so it waits for whoever founds a team of the same name, while it holds nothing they need.
+ *   Whoever changes the members holds it with `holdTeamToday`: the days before are closed first, with the members of then.
+ *   They name no account, and nobody else writes them, so they need no lock of their own.
  * - Wallets, all of them at once (`holdWallets`), if coins of an account move.
  * - Accounts (`holdAccount`, `holdMembers`), before a row of theirs is changed and before one is written that names them.
  *
@@ -316,6 +319,43 @@ export class TeamStore {
   /** The books of the bank of the team the account is in, the newest row first. `before`: the `at` of the last row seen. */
   history(userId: string, limit: number, before = Number.MAX_SAFE_INTEGER): Promise<readonly Movement[]> {
     return this.db.runScript(history(userId, limit, before));
+  }
+
+  /** Closes the books of every day that is over by `now` (`teams/teamBook.ts`). Whoever joins, leaves or removes does it first by themselves. */
+  async closeDays(teamId: string, now: number): Promise<void> {
+    await this.db.runScript(holdTeamToday(teamId, now));
+  }
+
+  /** The open teams with a day that is over by `now` and not closed in their books. */
+  withOpenDays(now: number): Promise<readonly string[]> {
+    return this.teamsWhere({ sql: `SELECT id FROM teams WHERE closed_at IS NULL AND closed_through < @1`, values: [utcDayKey(now - DAY_MS)] });
+  }
+
+  /** Writes down that the requests of a team that have waited too long are over. Nobody can pay, decline or take them back since then in any case. */
+  async expireRequests(teamId: string, now: number): Promise<void> {
+    await this.db.runScript(expireRequests(teamId, now));
+  }
+
+  withOverdueRequests(now: number): Promise<readonly string[]> {
+    return this.teamsWhere({ sql: `SELECT DISTINCT team_id AS id FROM team_requests WHERE ${isOverdue("@1")}`, values: [openSince(now)] });
+  }
+
+  openTeams(): Promise<readonly string[]> {
+    return this.teamsWhere({ sql: `SELECT id FROM teams WHERE closed_at IS NULL`, values: [] });
+  }
+
+  private async teamsWhere(statement: Statement): Promise<readonly string[]> {
+    return (await this.db.runScript(rowsOf(writtenRow, statement))).map(({ id }) => id);
+  }
+
+  /** The applications nobody answered in time, and the refusals nobody has come to read for long. No list shows the first. */
+  overApplications(now: number): Promise<readonly OverApplication[]> {
+    return this.db.runScript(rowsOf(overApplicationRow, { sql: `SELECT team_id, user_id FROM team_applications WHERE ${isOver("@1", "@2")}`, values: [openSince(now), now - REFUSAL_MS] }));
+  }
+
+  /** Takes one of them away, unless it was made anew meanwhile. */
+  async forgetApplication({ teamId, userId }: OverApplication, now: number): Promise<void> {
+    await this.db.runScript(forgetApplication(teamId, userId, now));
   }
 
   /** The teams one can join: with a free place, and somebody there. The highest level first, then the most members, then the oldest. */
@@ -424,7 +464,7 @@ function* addMember(teamId: string, userId: string, now: number): Script<boolean
 }
 
 function* leave(userId: string, teamId: string, presence: Presence, now: number): Script<Left | LeaveRefusal> {
-  const team = yield* holdTeam(teamId);
+  const team = yield* holdTeamToday(teamId, now);
   if (team === undefined) return "not_member";
   const members = yield* holdMembers(teamId, now);
   const leaver = members.find((member) => member.userId === userId);
@@ -511,11 +551,21 @@ function* close(teamId: string, bank: number, byId: string, now: number): Script
 
 const REJOIN_MS = TEAM_CONFIG.rejoinDays * DAY_MS;
 const APPLICATION_MS = TEAM_CONFIG.requestDays * DAY_MS;
+/** A refusal waits so long to be read. */
+const REFUSAL_MS = 90 * DAY_MS;
 
 /** True of an application that waits for its answer. `since`: a parameter, `openSince`. */
 const isOpen = (application: string, since: string): string => `${application}.refused_at IS NULL AND ${application}.created_at > ${since}`;
 /** An application or a request that is not younger is over. */
 const openSince = (now: number): number => now - APPLICATION_MS;
+
+/** True of a request that has waited too long and is not written down as over. `since`: as for `isOpen`. */
+const isOverdue = (since: string): string => `state = 'open' AND created_at <= ${since}`;
+/** True of an application that has waited too long, and of a refusal from `unread` or before. */
+const isOver = (since: string, unread: string): string => `((refused_at IS NULL AND created_at <= ${since}) OR refused_at <= ${unread})`;
+
+const overApplicationRow = z.object({ team_id: z.string(), user_id: z.string() }).transform(({ team_id, user_id }) => ({ teamId: team_id, userId: user_id }));
+type OverApplication = z.output<typeof overApplicationRow>;
 
 function* apply(userId: string, teamId: string, now: number): Script<Done | JoinRefusal> {
   const team = yield* holdTeam(teamId);
@@ -544,8 +594,13 @@ function* cancelApplication(userId: string, teamId: string): Script<Done | "gone
   return taken.length > 0 ? { isNew: true } : "gone";
 }
 
+/** One row and no other lock: whoever holds it waits for nothing, so nobody can wait for this in a circle. */
+function* forgetApplication(teamId: string, userId: string, now: number): Script<void> {
+  yield { sql: `DELETE FROM team_applications WHERE team_id = @1 AND user_id = @2 AND ${isOver("@3", "@4")}`, values: [teamId, userId, openSince(now), now - REFUSAL_MS] };
+}
+
 function* letIn({ leaderId, teamId, applicantId }: Answer, now: number): Script<Done | JoinRefusal | "not_leader"> {
-  const team = yield* holdTeam(teamId);
+  const team = yield* holdTeamToday(teamId, now);
   if (team?.leader_id !== leaderId) return "not_leader";
   const applicant = yield* holdAccount(applicantId);
   if (applicant === undefined) return "gone";
@@ -569,7 +624,7 @@ function* refuse({ leaderId, teamId, applicantId }: Answer, now: number): Script
 }
 
 function* remove({ leaderId, teamId, memberId, reason }: Removal, now: number): Script<Removed | RemoveRefusal> {
-  const team = yield* holdTeam(teamId);
+  const team = yield* holdTeamToday(teamId, now);
   if (team?.leader_id !== leaderId) return "not_leader";
   if (memberId === leaderId) return "yourself";
   // Before the wallet is held: an account that is not there has none.
@@ -638,7 +693,7 @@ function* request({ userId, teamId, pressId, amount, reason }: CoinRequest, now:
   const asker = yield* holdAccount(userId);
   // Of a closed team nobody is a member.
   if (asker === undefined || (yield* standingTo(teamId, userId, now)) !== "member") return "not_member";
-  yield { sql: `UPDATE team_requests SET state = 'expired', decided_at = @2 WHERE user_id = @1 AND state = 'open' AND created_at <= @3`, values: [userId, now, openSince(now)] };
+  yield { sql: `UPDATE team_requests SET state = 'expired', decided_at = @2 WHERE user_id = @1 AND ${isOverdue("@3")}`, values: [userId, now, openSince(now)] };
   const requestId = idOfPress(userId, pressId);
   const written = yield* rowsOf(writtenRow, {
     sql: `INSERT INTO team_requests (id, team_id, user_id, amount, reason, state, created_at) VALUES (@1, @2, @3, @4, @5, 'open', @6) ON CONFLICT DO NOTHING RETURNING id`,
@@ -670,6 +725,14 @@ function* decline({ leaderId, teamId, requestId, answer }: Decline, now: number)
   yield* endRequest(requestId, { state: "declined", answer }, now);
   yield* writeLine(teamId, "declined", asker, now, { amount: wish.amount, requestId });
   return { isNew: true };
+}
+
+/** An approval holds the team too: it has either paid a request before this looks, or finds it over. */
+function* expireRequests(teamId: string, now: number): Script<void> {
+  yield* holdTeam(teamId);
+  const overdue = `team_id = @1 AND ${isOverdue("@2")}`;
+  yield { sql: `SELECT id FROM users WHERE id IN (SELECT user_id FROM team_requests WHERE ${overdue})`, values: [teamId, openSince(now)], lock: "FOR KEY SHARE" };
+  yield { sql: `UPDATE team_requests SET state = 'expired', decided_at = @3 WHERE ${overdue}`, values: [teamId, openSince(now), now] };
 }
 
 const requestRow = z.object({ id: z.string(), user_id: z.string(), amount: integer }).transform(({ id, user_id, amount }) => ({ requestId: id, userId: user_id, amount }));
@@ -905,16 +968,23 @@ const toJoin = (limit: number, now: number): Script<readonly ListedTeam[]> =>
     values: [awakeSince(now), TEAM_CONFIG.maxMembers, limit]
   });
 
-const heldRow = z.object({ leader_id: z.string(), bank: integer });
+const heldRow = bookRow.extend({ leader_id: z.string(), bank: integer });
 type HeldTeam = z.output<typeof heldRow>;
 
 /** An open team, held to the end of the transaction: until then nobody else changes it, its members, their requests or its bank. */
 function* holdTeam(teamId: string): Script<HeldTeam | undefined> {
   const [team] = yield* rowsOf(heldRow, {
-    sql: `SELECT leader_id, bank FROM teams WHERE id = @1 AND closed_at IS NULL`,
+    sql: `SELECT leader_id, bank, closed_through, invested, played_days, level FROM teams WHERE id = @1 AND closed_at IS NULL`,
     values: [teamId],
     lock: "FOR UPDATE"
   });
+  return team;
+}
+
+/** The same with the books of every day that is over closed: for whoever changes the members, so that each day counts those of then. */
+function* holdTeamToday(teamId: string, now: number): Script<HeldTeam | undefined> {
+  const team = yield* holdTeam(teamId);
+  if (team !== undefined) yield* closeDays(teamId, team, now);
   return team;
 }
 

@@ -30,6 +30,7 @@ import { SwitchStore, type SwitchChange } from "../../src/storage/SwitchStore.js
 import { lastSight, TeamStore, type Founded, type Left, type NewTeam, type Presence } from "../../src/storage/TeamStore.js";
 import { isWheelStore, type DrawnWheelSpin, type WheelStore } from "../../src/storage/WheelStore.js";
 import { AWAY_MS } from "../../src/teams/nextLeader.js";
+import { utcDayKey, utcDayStart } from "../../src/time/utcDay.js";
 
 /**
  * Parametrizēta `StoragePort` kontrakt-svīta (Fāze 3, 13. punkts). Vienas un tās
@@ -5113,6 +5114,293 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           const isPaid = (await storage.getBalance(goes)) === TEAM_PRICE + 300;
           expect(await requests(teamId)).toEqual([isPaid ? `${goes} 300 approved 300` : `${goes} 300 cancelled`]);
           expect([await bankOf(teamId), await allCoins()]).toEqual([isPaid ? 700 : 1_000, all]);
+        }
+      });
+
+      /** The day of `NOW`, and the ones after it. */
+      const [FRIDAY, SATURDAY, SUNDAY, MONDAY] = [0, 1, 2, 3].map((n) => utcDayStart(NOW) + n * DAY) as [number, number, number, number];
+      let games = 0;
+      /** They finish a game at that moment. */
+      const play = async (at: number, ...userIds: readonly string[]) => {
+        for (const userId of userIds) {
+          games += 1;
+          await storage.recordGameResult({ id: `game ${games}`, userId, mode: "mp", placement: 4, roundCount: 1, bidMet: 1, bidExceeded: 0, bidMissed: 0, completedAt: at });
+        }
+      };
+      /** The closed days of a team, as "day: active, level, income". */
+      const days = async (teamId: string) =>
+        ((await query(`SELECT day, active, level, income FROM team_days WHERE team_id = '${teamId}' ORDER BY day`)) as readonly Record<string, unknown>[]).map(({ day, active, level, income }) => `${day}: ${active}, ${level}, ${income}`);
+      /** What the team itself says of them. */
+      const counted = async (teamId: string) => (await query(`SELECT closed_through, played_days, level FROM teams WHERE id = '${teamId}'`))[0];
+
+      it("after three days without a server the days are closed once each, with the members of then", async () => {
+        const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+        for (const id of ["dan", "eve"]) await join(id);
+        await put(owls, "cat");
+        await put(owls, "dan", SUNDAY + 5);
+        await play(FRIDAY + 9 * HOUR, "ann", "cat", "dan", "eve");
+        await play(SATURDAY + HOUR, "cat", "cat", "bob");
+        await play(SUNDAY + HOUR, "ann", "cat", "dan");
+        await play(MONDAY + HOUR, "ann");
+
+        for (let again = 0; again < 3; again += 1) {
+          for (const teamId of [owls, foxes]) await teams.closeDays(teamId, MONDAY + 2 * HOUR);
+          expect(await days(owls)).toEqual(["20270115: 2, 0, null", "20270116: 1, 0, null", "20270117: 3, 0, null"]);
+          expect(await counted(owls)).toEqual({ closed_through: "20270117", played_days: 3, level: 0 });
+          expect([await days(foxes), await counted(foxes)]).toEqual([["20270116: 1, 0, null"], { closed_through: "20270117", played_days: 1, level: 0 }]);
+        }
+      });
+
+      it("a day counts who finished a game between its first moment and its last, against bots too, and also before they joined on that day", async () => {
+        const teamId = await teamOf("ann");
+        await join("dan");
+        await put(teamId, "bob");
+        await put(teamId, "cat", SATURDAY + 9 * HOUR);
+        await put(teamId, "dan", SUNDAY);
+        const against = { mode: "sp" as const, difficulty: "hard" as const, placement: 4, roundCount: 1, bidMet: 1, bidExceeded: 0, bidMissed: 0 };
+        await storage.recordGameResult({ ...against, id: "bots", userId: "ann", durationMs: 60_000, completedAt: SATURDAY - 1 });
+        await play(SATURDAY, "bob");
+        await play(SATURDAY + HOUR, "cat", "dan");
+        // The game played on without them.
+        await storage.recordGameResult({ ...against, mode: "mp", difficulty: undefined, id: "away", userId: "ann", away: 1, completedAt: SATURDAY + HOUR });
+
+        await teams.closeDays(teamId, SATURDAY - 1);
+        expect([await days(teamId), await counted(teamId)]).toEqual([[], { closed_through: "20270114", played_days: 0, level: 0 }]);
+        await teams.closeDays(teamId, SATURDAY);
+        expect(await days(teamId)).toEqual(["20270115: 1, 0, null"]);
+        await teams.closeDays(teamId, SUNDAY);
+        expect([await days(teamId), await counted(teamId)]).toEqual([["20270115: 1, 0, null", "20270116: 2, 0, null"], { closed_through: "20270116", played_days: 2, level: 0 }]);
+        // A clock that goes back opens nothing.
+        await teams.closeDays(teamId, SATURDAY);
+        expect(await counted(teamId)).toEqual({ closed_through: "20270116", played_days: 2, level: 0 });
+      });
+
+      it("whoever comes, goes or is removed after midnight closes the day before first: it counts the members it had", async () => {
+        const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+        for (const id of ["dan", "eve"]) await join(id);
+        for (const id of ["cat", "dan"]) await put(owls, id);
+        for (const day of [FRIDAY, SATURDAY, SUNDAY]) await play(day + 9 * HOUR, "ann", "bob", "cat", "dan", "eve");
+        const books = async () => [await days(owls), await days(foxes)];
+
+        // What is refused leaves the books as they were.
+        expect(await leave("cat", foxes)).toBe("not_member");
+        expect([await teams.leave("nobody", owls, SATURDAY), await letIn(owls, "eve", SATURDAY), await remove(owls, "bob", SATURDAY)]).toEqual(["not_member", "gone", "not_member"]);
+        expect(await books()).toEqual([[], []]);
+
+        expect(await teams.leave("cat", owls, SATURDAY)).toEqual({ closed: false });
+        expect(await books()).toEqual([["20270115: 3, 0, null"], []]);
+        // One who changes teams within a day counts in the one they are in at its end.
+        await query("DELETE FROM team_departures");
+        await joinBy(foxes, "cat", SATURDAY + 1, "bob");
+        expect(await books()).toEqual([["20270115: 3, 0, null"], ["20270115: 1, 0, null"]]);
+        expect(await remove(owls, "dan", SUNDAY)).toMatchObject({ share: 0 });
+        await joinBy(owls, "eve", MONDAY);
+        await teams.closeDays(foxes, MONDAY);
+        expect(await books()).toEqual([["20270115: 3, 0, null", "20270116: 2, 0, null", "20270117: 1, 0, null"], ["20270115: 1, 0, null", "20270116: 2, 0, null", "20270117: 2, 0, null"]]);
+
+        // The last one leaves: their last day is written down, and nothing after it.
+        await play(MONDAY, "bob", "cat");
+        await teams.leave("cat", foxes, MONDAY + 1);
+        expect(await teams.leave("bob", foxes, MONDAY + DAY)).toEqual({ closed: true });
+        await teams.closeDays(foxes, MONDAY + 9 * DAY);
+        expect([(await days(foxes)).slice(3), await counted(foxes)]).toEqual([["20270118: 1, 0, null"], { closed_through: "20270118", played_days: 4, level: 0 }]);
+      });
+
+      it("a level that waits for days comes with the last of them, and that day itself is still written with the one before", async () => {
+        const teamId = await teamOf("ann");
+        // As a later release leaves it, before the way back to this one: coins for the third level, one played day short of the second.
+        await query(`UPDATE teams SET invested = 6000000, played_days = 2, level = 1 WHERE id = '${teamId}'`);
+        for (const day of [FRIDAY, SUNDAY]) await play(day + 9 * HOUR, "ann");
+        await teams.closeDays(teamId, SATURDAY);
+        expect([await days(teamId), await counted(teamId)]).toEqual([["20270115: 1, 1, null"], { closed_through: "20270115", played_days: 3, level: 2 }]);
+        await teams.closeDays(teamId, MONDAY);
+        expect([await days(teamId), await counted(teamId)]).toEqual([["20270115: 1, 1, null", "20270117: 1, 2, null"], { closed_through: "20270117", played_days: 4, level: 2 }]);
+
+        // Several levels within one long absence: each day has the one it had then.
+        for (let n = 3; n < 8; n += 1) await play(FRIDAY + n * DAY, "ann");
+        await teams.closeDays(teamId, FRIDAY + 9 * DAY);
+        expect((await days(teamId)).slice(2)).toEqual(["20270118: 1, 2, null", "20270119: 1, 2, null", "20270120: 1, 2, null", "20270121: 1, 3, null", "20270122: 1, 3, null"]);
+        expect(await counted(teamId)).toEqual({ closed_through: "20270123", played_days: 9, level: 3 });
+      });
+
+      it("random people in random teams for 60 days, with silences and with the loop or without: every day counts whoever was there at its end", async () => {
+        let seed = 7;
+        const random = () => (seed = (seed * 1_103_515_245 + 12_345) & 0x7fffffff) / 0x7fffffff;
+        const oneOf = <T>(all: readonly T[]): T => all[Math.floor(random() * all.length)]!;
+        const people = Array.from({ length: 9 }, (_, n) => `p${n}`);
+        for (const id of people) await join(id);
+        const leaders = people.slice(0, 3);
+        const teamIds: string[] = [];
+        for (const id of leaders) teamIds.push(await teamOf(id));
+        const teamOfPerson = new Map(leaders.map((id, n) => [id, teamIds[n]!]));
+        const expected = new Map<string, string[]>(teamIds.map((id) => [id, []]));
+        let moves = 0;
+        for (let day = 0; day < 60; day += 1) {
+          const start = FRIDAY + day * DAY;
+          const isSilent = day > 20 && day < 30;
+          const played = new Set<string>();
+          for (let hour = day === 0 ? 9 : 0; hour < 24; hour += 3) {
+            const at = start + hour * HOUR;
+            const who = oneOf(people);
+            if (!isSilent && random() < 0.6) {
+              await play(at + Math.floor(random() * 3 * HOUR), who);
+              played.add(who);
+            }
+            if (isSilent || leaders.includes(who) || random() < 0.7) continue;
+            const from = teamOfPerson.get(who);
+            const [team, leader] = from === undefined ? [oneOf(teamIds), ""] : [from, leaders[teamIds.indexOf(from)]!];
+            await query("DELETE FROM team_departures");
+            if (from === undefined) {
+              await joinBy(team, who, at, leaders[teamIds.indexOf(team)]!);
+              teamOfPerson.set(who, team);
+            } else {
+              const answer = random() < 0.5 ? await teams.leave(who, from, at) : await remove(from, who, at, leader);
+              expect(typeof answer).toBe("object");
+              teamOfPerson.delete(who);
+            }
+            moves += 1;
+          }
+          for (const teamId of teamIds) {
+            const active = [...teamOfPerson].filter(([id, team]) => team === teamId && played.has(id)).length;
+            if (active > 0) expected.get(teamId)!.push(`${utcDayKey(start)}: ${active}, 0, null`);
+          }
+          // The server was away, or it was not.
+          if (random() < 0.5) await Promise.all([...teamIds, ...teamIds].map((teamId) => teams.closeDays(teamId, start + DAY + 2 * 60_000)));
+        }
+        for (const teamId of teamIds) {
+          await teams.closeDays(teamId, FRIDAY + 60 * DAY);
+          expect(await days(teamId)).toEqual(expected.get(teamId));
+          expect(await counted(teamId)).toEqual({ closed_through: "20270315", played_days: expected.get(teamId)!.length, level: 0 });
+        }
+        expect(moves).toBeGreaterThan(50);
+      });
+
+      it("closed many times at once, with members who come and go and one whose account is deleted: each day once, and nobody waits in a circle", async () => {
+        for (let round = 0; round < 10; round += 1) {
+          const [lead, goes, comes, stays] = ["lead", "goes", "comes", "stays"].map((what) => `${what}-${round}`) as [string, string, string, string];
+          for (const id of [lead, goes, comes, stays]) await join(id);
+          const teamId = await teamOf(lead);
+          for (const id of [goes, stays]) await put(teamId, id);
+          expect(await apply(comes, teamId, FRIDAY + 9 * HOUR)).toEqual({ isNew: true });
+          for (const day of [FRIDAY, SATURDAY]) await play(day + 9 * HOUR, lead, goes, comes, stays);
+          await openLines();
+          const close = () => teams.closeDays(teamId, SUNDAY + 1);
+          const gone = round % 2 === 0 ? goes : stays;
+          const answers = await Promise.allSettled([close(), storage.hardDeleteUser(gone), close(), teams.leave(goes, teamId, SUNDAY + 1), letIn(teamId, comes, SUNDAY + 1, lead), close()]);
+          expect(rejected(answers)).toEqual([]);
+          await close();
+          // Whoever is deleted before the books are closed is not found any more; whoever comes on Sunday is not counted.
+          const rows = await days(teamId);
+          expect(["20270115: 3, 0, null,20270116: 3, 0, null", "20270115: 2, 0, null,20270116: 2, 0, null", "20270115: 3, 0, null,20270116: 2, 0, null"]).toContain(rows.join());
+          expect(await counted(teamId)).toEqual({ closed_through: "20270116", played_days: 2, level: 0 });
+        }
+      });
+
+      it("the books of a team are asked for while a day that is over is open, and of a closed team never again", async () => {
+        const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+        const open = async (at: number) => [...(await teams.withOpenDays(at))].sort();
+        expect([await open(NOW), await open(SATURDAY - 1), await open(SATURDAY)]).toEqual([[], [], [owls, foxes].sort()]);
+        await teams.closeDays(owls, SATURDAY);
+        expect([await open(SATURDAY), await open(SUNDAY - 1), await open(SUNDAY)]).toEqual([[foxes], [foxes], [owls, foxes].sort()]);
+        expect([...(await teams.openTeams())].sort()).toEqual([owls, foxes].sort());
+        await teams.leave("bob", foxes, SATURDAY);
+        expect([await open(MONDAY), await teams.openTeams()]).toEqual([[owls], [owls]]);
+      });
+
+      it("a request that has waited seven days is over, and nothing else is: not a younger one, an answered one or another team's", async () => {
+        const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+        for (const id of ["dan", "eve"]) await join(id);
+        for (const id of ["cat", "dan", "eve"]) await put(owls, id);
+        const over = NOW + 3 + 7 * DAY;
+        const cats = await asked("cat", owls, 1);
+        await asked("dan", owls, 2, { at: NOW + 9 });
+        await decline(owls, await asked("eve", owls, 3));
+        await asked("bob", foxes, 4);
+        const waiting = async (at: number) => [...(await teams.withOverdueRequests(at))].sort();
+        expect([await waiting(over - 1), await waiting(over), await waiting(over + 6)]).toEqual([[], [owls, foxes].sort(), [owls, foxes].sort()]);
+
+        await teams.expireRequests(owls, over - 1);
+        expect(await requests(owls)).toEqual(["cat 1 open", "eve 3 declined  Not now", "dan 2 open"]);
+        for (const at of [over, over + 1]) await teams.expireRequests(owls, at);
+        expect([await requests(owls), await requests(foxes), await waiting(over)]).toEqual([["cat 1 expired", "eve 3 declined  Not now", "dan 2 open"], ["bob 4 open"], [foxes]]);
+        expect(await query(`SELECT id FROM team_requests WHERE decided_at = ${over}`)).toEqual([{ id: cats }]);
+        expect(await ask("cat", owls, 5, { at: over })).toMatchObject({ isNew: true });
+        // The team reads of it where the request stands: it needs no line of its own.
+        expect((await coinLines(owls)).map(({ kind }) => kind)).toEqual(["request", "request", "request", "declined", "request"]);
+      });
+
+      it("a request that ends at the moment its leader approves it, by another clock, is paid and approved, or over; also as the member is deleted", async () => {
+        for (let round = 0; round < 10; round += 1) {
+          const [lead, asks, other] = [`lead-${round}`, `asks-${round}`, `other-${round}`];
+          for (const id of [lead, asks, other]) await join(id);
+          const teamId = await teamOf(lead);
+          for (const id of [asks, other]) await put(teamId, id);
+          await income(teamId, 1_000);
+          const over = NOW + 3 + 7 * DAY;
+          const [wish] = [await asked(asks, teamId, 400), await asked(other, teamId, 5)];
+          await openLines();
+          const answers = await Promise.allSettled([
+            grant(teamId, [[wish, 400]], lead, over - 1), teams.expireRequests(teamId, over), round % 2 === 0 ? ask(asks, teamId, 7, { at: over }) : storage.hardDeleteUser(other), teams.expireRequests(teamId, over)
+          ]);
+          expect(rejected(answers)).toEqual([]);
+          const isPaid = (await storage.getBalance(asks)) === TEAM_PRICE + 400;
+          expect([(await requests(teamId))[0], await bankOf(teamId)]).toEqual(isPaid ? [`${asks} 400 approved 400`, 600] : [`${asks} 400 expired`, 1_000]);
+          expect((await requests(teamId)).filter((one) => one.startsWith(other))).toEqual(round % 2 === 0 ? [`${other} 5 expired`] : []);
+        }
+      });
+
+      it("an application goes after seven days without an answer, and a refusal nobody has read after ninety, also that of a closed team", async () => {
+        const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+        for (const id of ["dan", "eve"]) await join(id);
+        await apply("cat", owls, NOW + 1);
+        await apply("dan", owls, NOW + 2);
+        for (const id of ["cat", "eve"]) await apply(id, foxes, NOW + 1);
+        await refuse(foxes, "cat", NOW + 5, "bob");
+        await refuse(foxes, "eve", NOW + 6, "bob");
+        await leave("bob", foxes);
+        const forget = async (at: number) => {
+          for (const one of await teams.overApplications(at)) await teams.forgetApplication(one, at);
+          return applications();
+        };
+        const all = [`cat ${foxes}`, `cat ${owls}`, `dan ${owls}`, `eve ${foxes}`].sort();
+        expect(await forget(NOW + 7 * DAY)).toEqual(all);
+        expect(await forget(NOW + 1 + 7 * DAY)).toEqual(all.filter((one) => one !== `cat ${owls}`));
+        expect(await forget(NOW + 4 + 90 * DAY)).toEqual([`cat ${foxes}`, `eve ${foxes}`]);
+        expect(await refusals("cat")).toEqual(["Of bob"]);
+        expect([await forget(NOW + 5 + 90 * DAY), await forget(NOW + 6 + 90 * DAY)]).toEqual([[`eve ${foxes}`], []]);
+      });
+
+      it("an application is forgotten alone, and not if it was made anew since it was found to be over", async () => {
+        const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+        await join("dan");
+        for (const [userId, teamId] of [["cat", owls], ["cat", foxes], ["dan", owls]] as const) await apply(userId, teamId, NOW);
+        const at = NOW + 7 * DAY;
+        expect(await teams.overApplications(at)).toHaveLength(3);
+        await teams.forgetApplication({ teamId: owls, userId: "cat" }, at);
+        expect(await applications()).toEqual([`cat ${foxes}`, `dan ${owls}`].sort());
+        await apply("dan", owls, at);
+        await teams.forgetApplication({ teamId: owls, userId: "dan" }, at);
+        expect(await applications()).toEqual([`cat ${foxes}`, `dan ${owls}`].sort());
+      });
+
+      it("applications are forgotten as their people join, are answered or are deleted: nobody waits in a circle, and nobody waits for a team after", async () => {
+        for (let round = 0; round < 10; round += 1) {
+          const leaders = [1, 2, 3].map((n) => `lead-${round}-${n}`);
+          const people = [1, 2, 3].map((n) => `asks-${round}-${n}`);
+          for (const id of [...leaders, ...people]) await join(id);
+          const teamIds: string[] = [];
+          for (const id of leaders) teamIds.push(await teamOf(id));
+          const at = NOW + 1 + 7 * DAY;
+          for (const [n, teamId] of teamIds.entries()) for (const id of people) await apply(id, teamId, n === 0 ? at - 1 : NOW + 1);
+          await openLines();
+          const forget = async () => {
+            for (const one of await teams.overApplications(at)) await teams.forgetApplication(one, at);
+          };
+          const answers = await Promise.allSettled([forget(), letIn(teamIds[0]!, people[0]!, at, leaders[0]), storage.hardDeleteUser(people[1]!), forget(), apply(people[2]!, teamIds[1]!, at), teams.leave(leaders[2]!, teamIds[2]!, at)]);
+          expect(rejected(answers)).toEqual([]);
+          await forget();
+          const left = (await applications()).filter((one) => teamIds.some((id) => one.endsWith(id)));
+          expect(left).toEqual([`${people[2]} ${teamIds[0]}`, `${people[2]} ${teamIds[1]}`].sort());
         }
       });
     });

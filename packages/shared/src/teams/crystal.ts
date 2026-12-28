@@ -16,3 +16,21 @@ export function crystalIncome(level: number, active: number): number {
   // Percent are multiplied first and every income is a multiple of 100, so nothing is rounded.
   return (reached.income * (CRYSTAL_SHARE.base + CRYSTAL_SHARE.each * active)) / 100;
 }
+
+/**
+ * How far a team's crystal has grown. Coins alone do not bring a level for which the team has not played long enough:
+ * they stay invested, and it comes by itself with the days.
+ *
+ * @param invested all coins the crystal has taken so far
+ * @param playedDays days on which anybody of the team finished a game, ever
+ */
+export function crystalLevel(invested: number, playedDays: number): number {
+  let level = 0;
+  let coins = invested;
+  for (const { price, days } of CRYSTAL_LEVELS) {
+    coins -= price;
+    if (coins < 0 || playedDays < days) break;
+    level += 1;
+  }
+  return level;
+}

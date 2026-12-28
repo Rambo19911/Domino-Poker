@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CRYSTAL_LEVELS, crystalIncome, FIRST_BONUS_LEVEL, TEAM_CONFIG } from "../../src/index.js";
+import { CRYSTAL_LEVELS, crystalIncome, crystalLevel, FIRST_BONUS_LEVEL, TEAM_CONFIG } from "../../src/index.js";
 
 /** What the crystal pays a day with 1, 5 and 10 active members. */
 const incomes = (level: number): readonly number[] => [1, 5, 10].map((active) => crystalIncome(level, active));
@@ -72,5 +72,33 @@ describe("the crystal's income of a day", () => {
 
   it("has no level above the last", () => {
     expect(() => crystalIncome(31, 1)).toThrow(RangeError);
+  });
+});
+
+describe("the level of a crystal", () => {
+  // Level, coins it takes in all, days on which the team has to have played.
+  it.each([
+    [1, 1_000_000, 0],
+    [2, 3_000_000, 3],
+    [3, 6_000_000, 7],
+    [9, 72_000_000, 75],
+    [10, 96_000_000, 90],
+    [20, 397_000_000, 90],
+    [21, 437_000_000, 90],
+    [30, 1_000_000_000, 90]
+  ])("%i is there with %i coins and %i days, and not with a coin or a day less", (level, coins, days) => {
+    expect(crystalLevel(coins, days)).toBe(level);
+    expect(crystalLevel(coins - 1, days)).toBe(level - 1);
+    expect(crystalLevel(coins, days - 1)).toBeLessThan(level);
+  });
+
+  it("waits for the days when the coins are there, and comes by itself with them", () => {
+    const all = 1_000_000_000;
+    expect([0, 2, 3, 6, 7, 89, 90, 400].map((days) => crystalLevel(all, days))).toEqual([1, 1, 2, 2, 3, 9, 30, 30]);
+  });
+
+  it("is none without coins, however long the team has played", () => {
+    expect(crystalLevel(0, 1_000)).toBe(0);
+    expect(crystalLevel(999_999, 1_000)).toBe(0);
   });
 });

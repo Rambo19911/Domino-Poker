@@ -105,6 +105,7 @@ import { LoadoutService } from "./store/LoadoutService.js";
 import { StoreService } from "./store/StoreService.js";
 import { createSwitchesHandler } from "./switches/switchRoutes.js";
 import { SwitchService } from "./switches/SwitchService.js";
+import { mountTeams } from "./teams/mountTeams.js";
 import { runningVersion } from "./update/runningVersion.js";
 import { stopServer } from "./update/shutdown.js";
 import { UpdateFiles } from "./update/UpdateFiles.js";
@@ -598,6 +599,20 @@ const inviteBonuses =
       })
     : undefined;
 inviteBonuses?.start();
+// Teams: the books of their days, who leads, and what players do. Made before anybody can come: after that it can not be told any more how long nobody was here.
+const teams =
+  hub && chatModeration && isAuthStore(storage) && isFinishedGamesStore(storage)
+    ? await mountTeams({
+        db: storage,
+        accounts: storage,
+        words: chatModeration,
+        onBalance: (userId, balance) => gateway.sendToAccount(userId, { type: "WALLET_UPDATED", balance }),
+        arePayoutsOn: () => switches.isOn("teamPayouts"),
+        onlineSince: (userId) => hub.onlineSince(userId),
+        clock,
+        log: (line) => console.error(line)
+      })
+    : undefined;
 switches.onChange((off) => {
   // What was owed while the bonus was off is laid ready now; still off, it does nothing.
   inviteBonuses?.roundNow();
@@ -1210,6 +1225,7 @@ async function shutdown(signal: string): Promise<void> {
     tell: (clientId, event) => gateway.sendToPlayer(clientId, event),
     classic: classicModule,
     cup: cupModule,
+    teams,
     // The payment under way is made and told while the sockets are still open.
     social: { stop: async () => void (await Promise.all([hub?.stop(), calls?.stop(), inviteBonuses?.stop()])) },
     closeSockets: (limitMs) => {

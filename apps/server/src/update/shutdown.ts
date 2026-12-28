@@ -39,6 +39,8 @@ export interface ServerParts {
   readonly cup: { stop(): Promise<void> } | undefined;
   /** Who is online: written down while the lines are still open, for nobody hears of their end. */
   readonly social?: { stop(): Promise<void> } | undefined;
+  /** The books of the teams: what is left of them waits for the next start. */
+  readonly teams?: { stop(): Promise<void> } | undefined;
   /** Closes every socket, and resolves when they are closed or cut off after `limitMs`. */
   readonly closeSockets: (limitMs: number) => Promise<void>;
   readonly closeHttp: () => Promise<void>;
@@ -56,7 +58,8 @@ export async function stopServer(parts: ServerParts): Promise<void> {
     within("refunds", games, () => returnFees(parts, cancelled)),
     within("classic", games, async () => parts.classic?.stop()),
     within("cup", games, async () => parts.cup?.stop()),
-    within("social", games, async () => parts.social?.stop())
+    within("social", games, async () => parts.social?.stop()),
+    within("teams", games, async () => parts.teams?.stop())
   ]);
   for (const { roomId, clientIds } of cancelled) {
     for (const clientId of clientIds) {

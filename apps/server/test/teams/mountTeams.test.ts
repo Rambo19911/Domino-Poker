@@ -1,0 +1,259 @@
+import { TEAM_CONFIG, TEAM_PRICE } from "@domino-poker/shared";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { startWakeLoop } from "../../src/cup/wakeLoop.js";
+import type { ScriptRunner } from "../../src/storage/script.js";
+import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
+import type { Founded } from "../../src/storage/TeamStore.js";
+import { mountTeams, type MountTeamsOptions, type TeamsModule } from "../../src/teams/mountTeams.js";
+import { querySqlite } from "../storage/querySqlite.js";
+
+/** What each deed of the loop does, and what two servers do to each other, is proved on both databases in `storageContract.ts`. */
+describe("the loop of Teams", () => {
+  const [MINUTE, HOUR, DAY] = [60_000, 3_600_000, 86_400_000];
+  /** The first moment of a day by UTC. */
+  const MIDNIGHT = Date.UTC(2027, 0, 1);
+  let storage: SqliteStorage;
+  let module: TeamsModule | undefined;
+  let now: number;
+  let log: string[];
+  let told: [string, number][];
+  let arePayoutsOn: boolean;
+  let here: Map<string, number>;
+  /** What the loop does in a round, as the server runs it: at the start, and then once in `everyMs`. */
+  let round: () => Promise<void>;
+  let everyMs: number;
+
+  beforeEach(async () => {
+    storage = new SqliteStorage({ filename: ":memory:" });
+    now = MIDNIGHT + 9 * HOUR;
+    log = [];
+    told = [];
+    arePayoutsOn = true;
+    here = new Map();
+    for (const id of ["ann", "bob", "cat"]) {
+      await storage.createUser({ id, username: id, usernameNorm: id, passwordHash: "h", avatar: "avatar-01", createdAt: 1, updatedAt: 1 });
+      await storage.applyLedger({ id, userId: id, delta: TEAM_PRICE + 5, reason: "admin_adjust", ref: id, now: 1 });
+      seen(id, now);
+    }
+  });
+  afterEach(async () => {
+    await module?.stop();
+    module = undefined;
+    storage.close();
+  });
+
+  const rows = (sql: string) => querySqlite(storage, sql);
+  const seen = (id: string, at: number) => rows(`UPDATE users SET last_seen_at = ${at} WHERE id = '${id}'`);
+  /** A server starts and does its first round. */
+  const start = async (change: Partial<MountTeamsOptions> = {}): Promise<TeamsModule> => {
+    await module?.stop();
+    let first: Promise<void> | undefined;
+    module = await mountTeams({
+      db: storage, accounts: storage, words: { list: () => [], filter: (text) => text }, onBalance: (...news) => told.push(news), arePayoutsOn: () => arePayoutsOn,
+      onlineSince: (userId) => here.get(userId), clock: () => now, log: (line) => log.push(line),
+      startLoop: (wake, intervalMs) => {
+        [round, everyMs] = [wake, intervalMs];
+        first = wake();
+        return { kick: () => undefined, stop: async () => first };
+      },
+      ...change
+    });
+    await first;
+    return module;
+  };
+  const roundAt = async (at: number): Promise<void> => {
+    now = at;
+    await round();
+  };
+  const found = async (founderId: string): Promise<string> => {
+    const answer = await module!.service.found(founderId, { pressId: "press", name: `Of ${founderId}`, tag: founderId, crest: "1-1-1-1-2-1-v1" });
+    return (answer as Founded).teamId;
+  };
+  let games = 0;
+  const play = async (userId: string, at: number): Promise<void> => {
+    games += 1;
+    await storage.recordGameResult({ id: `${games}`, userId, mode: "mp", placement: 4, roundCount: 1, bidMet: 1, bidExceeded: 0, bidMissed: 0, completedAt: at });
+  };
+  const days = () => (rows("SELECT day, active FROM team_days ORDER BY day, team_id") as readonly { day: string; active: number }[]).map(({ day, active }) => `${day}: ${active}`);
+  const leaderOf = (teamId: string) => (rows(`SELECT leader_id FROM teams WHERE id = '${teamId}'`) as readonly { leader_id: string }[])[0]!.leader_id;
+  /** Without asking anybody. */
+  const put = (teamId: string, userId: string) => rows(`INSERT INTO team_members (user_id, team_id, joined_at) VALUES ('${userId}', '${teamId}', ${now})`);
+
+  it("runs once a minute, and closes a day two minutes after its end: the last results are written a moment late", async () => {
+    await start();
+    expect(everyMs).toBe(MINUTE);
+    await found("ann");
+    await roundAt(MIDNIGHT + DAY + 2 * MINUTE - 1);
+    expect(days()).toEqual([]);
+    await play("ann", MIDNIGHT + DAY - 1);
+    await roundAt(MIDNIGHT + DAY + 2 * MINUTE);
+    expect(days()).toEqual(["20270101: 1"]);
+    await roundAt(MIDNIGHT + DAY + 3 * MINUTE);
+    expect([days(), log]).toEqual([["20270101: 1"], []]);
+  });
+
+  it("closes the days it was not there for as soon as it starts", async () => {
+    await start();
+    await found("ann");
+    for (const day of [0, 1, 3]) await play("ann", MIDNIGHT + day * DAY + 10 * HOUR);
+    now = MIDNIGHT + 4 * DAY;
+    await start();
+    expect(days()).toEqual(["20270101: 1", "20270102: 1"]);
+    await roundAt(now + 2 * MINUTE);
+    expect(days()).toEqual(["20270101: 1", "20270102: 1", "20270104: 1"]);
+  });
+
+  describe("who leads", () => {
+    let teamId: string;
+
+    /** Ann leads and was seen eleven days ago; Bob was seen now. */
+    beforeEach(async () => {
+      await start();
+      teamId = await found("ann");
+      put(teamId, "bob");
+      now += 11 * DAY;
+      seen("bob", now);
+    });
+
+    it("is looked at once when the pause after the start ends, and not before", async () => {
+      await start();
+      await roundAt(now + 2 * MINUTE - 1);
+      expect(leaderOf(teamId)).toBe("ann");
+      await roundAt(now + 1);
+      expect(leaderOf(teamId)).toBe("bob");
+    });
+
+    it("after a day in which nobody was seen it is looked at a day later: an older release may have run", async () => {
+      now += DAY;
+      await start();
+      seen("bob", now);
+      await roundAt(now + DAY - 1);
+      expect(leaderOf(teamId)).toBe("ann");
+      await roundAt(now + 1);
+      expect(leaderOf(teamId)).toBe("bob");
+    });
+
+    it("is looked at once a day from then on, and knows who is here", async () => {
+      await start();
+      await roundAt(now + 2 * MINUTE);
+      expect(leaderOf(teamId)).toBe("bob");
+      // Bob was here all the time, and is away for ten days from this moment on. Nobody looks before the next day.
+      now = MIDNIGHT + 25 * DAY;
+      here.set("bob", now);
+      seen("ann", now);
+      await roundAt(now);
+      expect(leaderOf(teamId)).toBe("bob");
+      here.clear();
+      await roundAt(now + DAY - 1);
+      expect(leaderOf(teamId)).toBe("bob");
+      await roundAt(now + 1);
+      expect(leaderOf(teamId)).toBe("ann");
+    });
+
+    it("a team that could not be looked at is looked at again in the next round, and only that one", async () => {
+      const other = await found("cat");
+      rows(`INSERT INTO bans (id, user_id, reason, kind, duration_label, created_at, created_by) VALUES ('ban', 'cat', 'x', 'permanent', 'x', 1, 'admin')`);
+      await storage.createUser({ id: "dan", username: "dan", usernameNorm: "dan", passwordHash: "h", avatar: "avatar-01", createdAt: 1, updatedAt: 1 });
+      put(other, "dan");
+      seen("dan", now);
+      rows(`CREATE TRIGGER broken BEFORE UPDATE OF leader_id ON teams WHEN OLD.id = '${teamId}' BEGIN SELECT RAISE(ABORT, 'secret words'); END`);
+      await start();
+      await roundAt(now + 2 * MINUTE);
+      expect([leaderOf(teamId), leaderOf(other), log.length]).toEqual(["ann", "dan", 1]);
+
+      rows("DROP TRIGGER broken");
+      rows(`UPDATE teams SET leader_id = 'cat' WHERE id = '${other}'`);
+      await roundAt(now + MINUTE);
+      expect([leaderOf(teamId), leaderOf(other)]).toEqual(["bob", "cat"]);
+    });
+  });
+
+  it("writes down that a request is over, and forgets an application nobody answered", async () => {
+    const { service } = await start();
+    const teamId = await found("ann");
+    put(teamId, "bob");
+    await service.request({ userId: "bob", teamId, pressId: "press", amount: 5, reason: "The cup" });
+    await service.apply("cat", teamId);
+    const waits = () => [rows("SELECT state, decided_at FROM team_requests"), rows("SELECT user_id FROM team_applications")];
+    const over = now + TEAM_CONFIG.requestDays * DAY;
+    await roundAt(over - 1);
+    expect(waits()).toEqual([[{ state: "open", decided_at: null }], [{ user_id: "cat" }]]);
+    await roundAt(over);
+    expect(waits()).toEqual([[{ state: "expired", decided_at: over }], []]);
+  });
+
+  it("a team whose books can not be closed holds up no other, and nothing else; it is tried again, and the log names nobody", async () => {
+    const { service } = await start();
+    const [owls] = [await found("ann"), await found("bob")];
+    await service.apply("cat", owls);
+    for (const id of ["ann", "bob"]) await play(id, now);
+    rows(`CREATE TRIGGER broken BEFORE UPDATE OF closed_through ON teams WHEN OLD.id = '${owls}' BEGIN SELECT RAISE(ABORT, 'secret words'); END`);
+    await roundAt(now + 7 * DAY);
+    expect([days(), rows("SELECT user_id FROM team_applications")]).toEqual([["20270101: 1"], []]);
+    expect(log).toEqual(["[teams] closing the books of a day failed (1 x, Error ERR_SQLITE_ERROR), and is tried again in the next round"]);
+
+    rows("DROP TRIGGER broken");
+    await roundAt(now + MINUTE);
+    expect([days(), log.length]).toEqual([["20270101: 1", "20270101: 1"], 1]);
+  });
+
+  it("a database that does not answer ends no round with an error, and the next one does all of it", async () => {
+    let isDown = false;
+    const db: ScriptRunner = { runScript: (script, keep) => (isDown ? Promise.reject(new Error("secret words")) : storage.runScript(script, keep)) };
+    await start({ db });
+    await found("ann");
+    await play("ann", now);
+    isDown = true;
+    await roundAt(now + DAY);
+    expect(days()).toEqual([]);
+    expect(log.length).toBeGreaterThan(0);
+    expect(log.filter((line) => !line.startsWith("[teams] ") || line.includes("secret"))).toEqual([]);
+    isDown = false;
+    await roundAt(now + MINUTE);
+    expect(days()).toEqual(["20270101: 1"]);
+  });
+
+  it("stops after the team it is at: then nothing asks the database any more, and what is left is done after the next start", async () => {
+    await start();
+    for (const id of ["ann", "bob", "cat"]) {
+      await found(id);
+      await play(id, now);
+    }
+    now += DAY;
+    const order: string[] = [];
+    let asked = 0;
+    const db: ScriptRunner = {
+      runScript: async (script, keep) => {
+        asked += 1;
+        // The last sight before the start (twice), whose books are open, and the first team.
+        const nth = asked;
+        if (nth === 4) void module!.stop().then(() => order.push("stopped"));
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        order.push(`${nth} answered`);
+        return storage.runScript(script, keep);
+      }
+    };
+    await start({ db, startLoop: startWakeLoop });
+    await expect.poll(() => order).toContain("stopped");
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(order).toEqual(["1 answered", "2 answered", "3 answered", "4 answered", "stopped"]);
+    expect([days(), log]).toEqual([["20270101: 1"], []]);
+
+    await start();
+    expect(days()).toEqual(Array(3).fill("20270101: 1"));
+  });
+
+  it("the service it gives obeys the switch of payouts, and tells the pages of whoever has other coins", async () => {
+    const { service } = await start();
+    const teamId = await found("ann");
+    expect(told).toEqual([["ann", 5]]);
+    rows("UPDATE teams SET bank = 100");
+    const give = () => service.give({ leaderId: "ann", teamId, pressId: "press", memberId: "ann", amount: 7 });
+    arePayoutsOn = false;
+    expect(await give()).toBe("switched_off");
+    arePayoutsOn = true;
+    expect(await give()).toEqual({ isNew: true });
+    expect(told).toEqual([["ann", 5], ["ann", 12]]);
+  });
+});

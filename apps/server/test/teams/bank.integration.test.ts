@@ -159,6 +159,20 @@ describeIfPostgres("the bank of a team, on PostgreSQL", () => {
     }
   });
 
+  it("a request whose days are over at the moment another server pays it waits for that server, and stays approved", async () => {
+    await team("owls", ["ann", "bob"]);
+    const store = new TeamStore(servers[0]!, presence);
+    const { requestId } = (await store.request({ userId: "bob", teamId: "owls", pressId: "press", amount: 5, reason: "The cup" }, NOW)) as Requested;
+    const payment = await openTransaction();
+    await payment.run(`SELECT 1 FROM teams WHERE id = 'owls' FOR UPDATE`);
+    const ending = store.expireRequests("owls", NOW + TEAM_CONFIG.requestDays * DAY_MS);
+    await expect.poll(payment.waiting).toBe(1);
+    await payment.run(`UPDATE team_requests SET state = 'approved', granted = 5, decided_at = 1 WHERE id = $1`, requestId);
+    await payment.end();
+    await ending;
+    expect(await numbers(`SELECT decided_at AS n FROM team_requests WHERE state = 'approved'`)).toEqual([1]);
+  });
+
   /** What another server does, statement by statement. */
   const openTransaction = async () => {
     const client = new Client({ connectionString: schema.url });
