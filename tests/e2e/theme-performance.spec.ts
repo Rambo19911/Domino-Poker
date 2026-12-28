@@ -96,6 +96,8 @@ test.describe("theme performance tripwire", () => {
 
       // Once the page knows that a guest is there it puts the standard look on, over whatever it has, and forgets the one kept here.
       await page.addInitScript((key) => localStorage.setItem(key, "of nobody"), THEME_STORAGE_KEY);
+      // What moves in a layer over the picture stands still in the browser tests, but not in this one.
+      await page.addInitScript(() => void Object.assign(window, { __atmosphere: "on" }));
       await page.goto("/");
       await expect(page.locator(".lobbyShell")).toBeVisible();
       await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), THEME_STORAGE_KEY)).toBeNull();
@@ -106,11 +108,11 @@ test.describe("theme performance tripwire", () => {
         delete document.documentElement.dataset.themeMotion;
       }, slug);
 
-      // Fons tiešām pārslēdzas uz šīs tēmas animēto SVG (ne posteri, ne default).
+      // Fons tiešām pārslēdzas uz šīs tēmas attēlu (ne posteri, ne default).
       const bgImage = await page.evaluate(() =>
         getComputedStyle(document.querySelector(".lobbyShell") as Element).backgroundImage
       );
-      expect(bgImage, `${slug} lobby fonam jārāda tēmas animētais SVG`).toContain(`/themes/${slug}/lobby.svg`);
+      expect(bgImage, `${slug} lobby fonam jārāda tēmas SVG`).toContain(`/themes/${slug}/lobby.svg`);
 
       const result = await probeMainThread(page, PROBE_MS);
 

@@ -11,7 +11,7 @@ import { PopOut } from "./PopOut";
 import type { OnScreen } from "./parts";
 import { StandardMotion } from "./StandardMotion";
 
-/** What moves on the still pictures of each look. A look that is not here has nothing that moves, or has it in the file of its picture. */
+/** What moves on the still pictures of each look. A look that is not here has nothing that moves, or has it in the file of its picture (`MOVES_IN_ITS_FILE`). */
 const LOOKS: Readonly<Partial<Record<ThemeId, ComponentType<OnScreen>>>> = {
   default: StandardMotion,
   bubbles: Bubbles,

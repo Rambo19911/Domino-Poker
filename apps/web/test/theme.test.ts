@@ -146,12 +146,12 @@ describe("theme module", () => {
     expect(document.documentElement.dataset.themeMotion).toBeUndefined();
   });
 
-  it("startMotionFpsProbe leaves a season alone, whose backgrounds do not move", () => {
+  it("startMotionFpsProbe leaves every look alone whose pictures stand still: a season's, and those moved by the graphics card", () => {
     const counted = slowPictures();
-    for (const season of SEASONS) {
-      applyTheme(season);
+    for (const theme of [...SEASONS, "bubbles", "confetti", "luminous", "pop-out"] as const) {
+      applyTheme(theme);
       startMotionFpsProbe();
-      expect(document.documentElement.dataset.themeMotion, season).toBeUndefined();
+      expect(document.documentElement.dataset.themeMotion, theme).toBeUndefined();
     }
     expect(counted()).toBe(0);
   });
@@ -231,7 +231,7 @@ describe("theme module", () => {
     applyTheme("rain");
     showTheme("rain");
     expect(counted()).toBe(0);
-    showTheme("bubbles");
+    showTheme("twilight");
     expect(counted()).toBeGreaterThan(0);
   });
 
