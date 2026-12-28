@@ -1434,6 +1434,151 @@ function invitesSchema(t: DialectTypes): string {
 }
 
 /**
+ * 0042: teams, their bank, their crystal and their chat.
+ *
+ * `teams`: one row for each, also for a closed one, whose name and tag are free again. `leader_id` has no reference: an
+ * account that is gone leaves the team in need of a leader, not without its row. `closed_through` is the last day whose
+ * books are closed, `last_seq` the last line of the chat. `team_members`: one row for an account, so it is in one team.
+ * `team_departures`: how an account's last team ended, until it is in another. `team_applications` and `team_requests`:
+ * who wants to come in, and who wants coins, one open request for each account. `team_ledger`: every movement of the bank,
+ * with what was in it afterwards. `team_days`: the days on which somebody played, each paid once; NULL in `income` is not
+ * paid yet, 0 is paid with nothing. `team_messages`: what is said, and what happened; `keep` holds a line when old ones go.
+ * `crystal_investments`: who put how much into the crystal; what it holds in all is `teams.invested`.
+ *
+ * An account takes along what is its own. The books, the chat and the crystal belong to the team: there only the name goes.
+ * `team_messages.kind` and `team_ledger.reason` have no CHECK: the release before must be able to stand on what a later one
+ * has written. Only adds.
+ */
+function teamsSchema(t: DialectTypes): string {
+  return `
+  CREATE TABLE IF NOT EXISTS teams (
+    id              TEXT NOT NULL PRIMARY KEY,
+    name            TEXT NOT NULL,
+    name_key        TEXT NOT NULL,
+    tag             TEXT NOT NULL,
+    crest           TEXT NOT NULL,
+    leader_id       TEXT NOT NULL,
+    invite_code     TEXT NOT NULL UNIQUE,
+    bank            ${t.bigint} NOT NULL DEFAULT 0 CHECK (bank >= 0),
+    invested        ${t.bigint} NOT NULL DEFAULT 0 CHECK (invested >= 0),
+    level           INTEGER NOT NULL DEFAULT 0 CHECK (level BETWEEN 0 AND 30),
+    played_days     INTEGER NOT NULL DEFAULT 0,
+    closed_through  TEXT NOT NULL,
+    last_seq        INTEGER NOT NULL DEFAULT 0,
+    leader_mail_for ${t.bigint},
+    disbands_at     ${t.bigint},
+    disbands_by     TEXT,
+    payouts_from    ${t.bigint},
+    created_at      ${t.bigint} NOT NULL,
+    closed_at       ${t.bigint}
+  );
+
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_teams_name ON teams (name_key) WHERE closed_at IS NULL;
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_teams_tag ON teams (tag) WHERE closed_at IS NULL;
+
+  CREATE TABLE IF NOT EXISTS team_members (
+    user_id     TEXT NOT NULL PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    team_id     TEXT NOT NULL REFERENCES teams (id),
+    joined_at   ${t.bigint} NOT NULL,
+    read_seq    INTEGER NOT NULL DEFAULT 0,
+    shown_day   TEXT,
+    shown_level INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_team_members_team ON team_members (team_id);
+
+  CREATE TABLE IF NOT EXISTS team_departures (
+    user_id TEXT NOT NULL PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    team_id TEXT NOT NULL,
+    left_at ${t.bigint} NOT NULL,
+    how     TEXT NOT NULL CHECK (how IN ('left', 'removed', 'closed')),
+    share   ${t.bigint},
+    reason  TEXT,
+    seen    INTEGER NOT NULL DEFAULT 0 CHECK (seen IN (0, 1))
+  );
+
+  CREATE TABLE IF NOT EXISTS team_applications (
+    team_id    TEXT NOT NULL REFERENCES teams (id),
+    user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    created_at ${t.bigint} NOT NULL,
+    refused_at ${t.bigint},
+    PRIMARY KEY (team_id, user_id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_team_applications_user ON team_applications (user_id);
+
+  CREATE TABLE IF NOT EXISTS team_requests (
+    id         TEXT NOT NULL PRIMARY KEY,
+    team_id    TEXT NOT NULL REFERENCES teams (id),
+    user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    amount     ${t.bigint} NOT NULL CHECK (amount > 0),
+    reason     TEXT NOT NULL,
+    state      TEXT NOT NULL CHECK (state IN ('open', 'approved', 'declined', 'cancelled', 'expired')),
+    granted    ${t.bigint},
+    answer     TEXT,
+    created_at ${t.bigint} NOT NULL,
+    decided_at ${t.bigint},
+    CHECK ((state = 'approved') = (granted IS NOT NULL)),
+    CHECK ((state = 'open') = (decided_at IS NULL))
+  );
+
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_team_requests_open ON team_requests (user_id) WHERE state = 'open';
+  CREATE INDEX IF NOT EXISTS idx_team_requests_team ON team_requests (team_id, state);
+
+  CREATE TABLE IF NOT EXISTS team_ledger (
+    id         TEXT NOT NULL PRIMARY KEY,
+    team_id    TEXT NOT NULL REFERENCES teams (id),
+    delta      ${t.bigint} NOT NULL CHECK (delta <> 0),
+    balance    ${t.bigint} NOT NULL CHECK (balance >= 0),
+    reason     TEXT NOT NULL,
+    ref        TEXT NOT NULL,
+    member_id  TEXT REFERENCES users (id) ON DELETE SET NULL,
+    by_id      TEXT REFERENCES users (id) ON DELETE SET NULL,
+    created_at ${t.bigint} NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_team_ledger_team ON team_ledger (team_id, created_at);
+
+  CREATE TABLE IF NOT EXISTS team_days (
+    team_id TEXT NOT NULL REFERENCES teams (id),
+    day     TEXT NOT NULL,
+    active  INTEGER NOT NULL CHECK (active BETWEEN 1 AND 10),
+    level   INTEGER NOT NULL,
+    income  ${t.bigint} CHECK (income >= 0),
+    PRIMARY KEY (team_id, day)
+  );
+
+  CREATE TABLE IF NOT EXISTS team_messages (
+    team_id    TEXT NOT NULL REFERENCES teams (id),
+    seq        INTEGER NOT NULL CHECK (seq > 0),
+    kind       TEXT NOT NULL,
+    author_id  TEXT REFERENCES users (id) ON DELETE SET NULL,
+    text       TEXT,
+    data       ${t.json},
+    request_id TEXT,
+    sent_id    TEXT,
+    keep       INTEGER NOT NULL DEFAULT 0 CHECK (keep IN (0, 1)),
+    created_at ${t.bigint} NOT NULL,
+    PRIMARY KEY (team_id, seq),
+    CHECK ((kind = 'text') = (text IS NOT NULL))
+  );
+
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_team_messages_sent ON team_messages (team_id, author_id, sent_id) WHERE sent_id IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS idx_team_messages_created ON team_messages (created_at);
+
+  CREATE TABLE IF NOT EXISTS crystal_investments (
+    id         TEXT NOT NULL PRIMARY KEY,
+    team_id    TEXT NOT NULL REFERENCES teams (id),
+    user_id    TEXT REFERENCES users (id) ON DELETE SET NULL,
+    amount     INTEGER NOT NULL CHECK (amount > 0),
+    created_at ${t.bigint} NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_crystal_investments_member ON crystal_investments (team_id, user_id, created_at);
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1499,6 +1644,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0038_last_seen", up: lastSeenSchema(t, dialect) },
     { id: "0039_site_switches", up: siteSwitchesSchema(t) },
     { id: "0040_friends", up: friendsSchema(t) },
-    { id: "0041_invites", up: invitesSchema(t) }
+    { id: "0041_invites", up: invitesSchema(t) },
+    { id: "0042_teams", up: teamsSchema(t) }
   ];
 }

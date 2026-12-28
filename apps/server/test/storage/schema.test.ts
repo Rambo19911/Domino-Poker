@@ -43,7 +43,8 @@ const EXPECTED_IDS = [
   "0038_last_seen",
   "0039_site_switches",
   "0040_friends",
-  "0041_invites"
+  "0041_invites",
+  "0042_teams"
 ];
 
 const SHARED_TABLES = [
@@ -96,7 +97,16 @@ const SHARED_TABLES = [
   "user_blocks",
   "invite_codes",
   "referrals",
-  "parcels"
+  "parcels",
+  "teams",
+  "team_members",
+  "team_departures",
+  "team_applications",
+  "team_requests",
+  "team_ledger",
+  "team_days",
+  "team_messages",
+  "crystal_investments"
 ];
 
 const PG_ONLY_TABLES = ["player_sessions", "room_leases", "server_event_fanout"];

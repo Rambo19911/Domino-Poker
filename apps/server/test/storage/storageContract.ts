@@ -3397,6 +3397,199 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
       expect(await query("SELECT user_id FROM user_blocks")).toEqual([]);
     });
 
+    describe("the tables of Teams", () => {
+      const NOW = 1_800_000_000_000;
+      type Row = Readonly<Record<string, string | number | null>>;
+
+      beforeEach(async () => {
+        for (const id of ["ann", "bob"]) await storage.createUser(makeUser({ id, username: id, usernameNorm: id }));
+      });
+
+      const literal = (value: string | number | null) => (typeof value === "string" ? `'${value}'` : String(value));
+      const add = (table: string, row: Row) => query(`INSERT INTO ${table} (${Object.keys(row).join(", ")}) VALUES (${Object.values(row).map(literal).join(", ")})`);
+      /** One row that is right for each table. Each test changes in it only what it is about. */
+      const RIGHT = {
+        teams: { id: "owls", name: "Night Owls", name_key: "nightowls", tag: "OWL", crest: "crest", leader_id: "ann", invite_code: "code", closed_through: "20270114", created_at: NOW },
+        team_members: { user_id: "ann", team_id: "owls", joined_at: NOW },
+        team_departures: { user_id: "ann", team_id: "owls", left_at: NOW, how: "left" },
+        team_applications: { team_id: "owls", user_id: "ann", created_at: NOW },
+        team_requests: { id: "request", team_id: "owls", user_id: "ann", amount: 5, reason: "The cup", state: "open", created_at: NOW },
+        team_ledger: { id: "line", team_id: "owls", delta: 5, balance: 5, reason: "deposit", ref: "ref", member_id: "ann", by_id: "ann", created_at: NOW },
+        team_days: { team_id: "owls", day: "20270115", active: 1, level: 0 },
+        team_messages: { team_id: "owls", seq: 1, kind: "text", author_id: "ann", text: "Hello", sent_id: "sent", created_at: NOW },
+        crystal_investments: { id: "invested", team_id: "owls", user_id: "ann", amount: 5, created_at: NOW }
+      } as const satisfies Readonly<Record<string, Row>>;
+      type Table = keyof typeof RIGHT;
+      const write = (table: Table, change: Row = {}) => add(table, { ...RIGHT[table], ...change });
+      const TABLES = Object.keys(RIGHT) as readonly Table[];
+      /** How both databases say which rule a row broke. */
+      const TAKEN = /unique constraint/iu;
+      const WRONG = /check constraint/iu;
+      const MISSING = /not.null constraint/iu;
+      const NOBODY = /foreign key constraint/iu;
+
+      it("an account is in one team", async () => {
+        await write("teams");
+        await write("teams", { id: "foxes", name_key: "foxes", tag: "FOX", invite_code: "other" });
+        await write("team_members");
+
+        await expect(write("team_members", { team_id: "foxes" })).rejects.toThrow(TAKEN);
+        await write("team_members", { user_id: "bob" });
+        expect(await query("SELECT user_id, team_id FROM team_members ORDER BY user_id")).toEqual([
+          { user_id: "ann", team_id: "owls" },
+          { user_id: "bob", team_id: "owls" }
+        ]);
+      });
+
+      it("two open teams have neither one name nor one tag; a closed one frees both, and any number of closed ones may have had them", async () => {
+        const again = (id: string, change: Row = {}) => write("teams", { id, invite_code: id, ...change });
+        await write("teams");
+        await expect(again("second", { tag: "TWO" })).rejects.toThrow(TAKEN);
+        await expect(again("second", { name_key: "two" })).rejects.toThrow(TAKEN);
+
+        for (const [open, next] of [["owls", "second"], ["second", "third"]] as const) {
+          await query(`UPDATE teams SET closed_at = ${NOW} WHERE id = '${open}'`);
+          await again(next);
+          await expect(again("too many")).rejects.toThrow(TAKEN);
+        }
+        expect(await query("SELECT id FROM teams WHERE closed_at IS NULL")).toEqual([{ id: "third" }]);
+      });
+
+      it("a bank holds more than a purse can, and never less than nothing; every time has room", async () => {
+        const rich = 30_000_000_000;
+        await write("teams", { bank: rich, invested: rich, leader_mail_for: NOW, disbands_at: NOW, payouts_from: NOW });
+        await write("team_applications", { refused_at: NOW });
+        await write("team_ledger", { delta: -rich, balance: rich });
+        await write("team_days", { income: rich });
+        await write("team_requests", { amount: rich, granted: rich, state: "approved", decided_at: NOW });
+        await write("team_departures", { share: rich });
+        for (const [table, columns] of [["teams", ["bank", "invested"]], ["team_ledger", ["balance"]], ["team_days", ["income"]], ["team_requests", ["amount", "granted"]], ["team_departures", ["share"]]] as const) {
+          const [row] = (await query(`SELECT ${columns.join(", ")} FROM ${table}`)) as readonly Record<string, unknown>[];
+          expect(Object.values(row!).map((value) => integer.parse(value))).toEqual(columns.map(() => rich));
+        }
+        await expect(query(`UPDATE teams SET bank = bank - ${rich + 1}`)).rejects.toThrow(WRONG);
+        await expect(query(`UPDATE teams SET invested = -1`)).rejects.toThrow(WRONG);
+      });
+
+      it("a new team has nothing yet, and a day whose books are closed is not paid until it says so", async () => {
+        await write("teams");
+        await write("team_members");
+        await write("team_days");
+        await write("team_departures");
+        expect(await query("SELECT bank, invested, level, played_days, last_seq, disbands_at, disbands_by, payouts_from, leader_mail_for, closed_at FROM teams")).toMatchObject([
+          { level: 0, played_days: 0, last_seq: 0, disbands_at: null, disbands_by: null, payouts_from: null, leader_mail_for: null, closed_at: null }
+        ]);
+        expect(await query("SELECT id FROM teams WHERE bank = 0 AND invested = 0")).toHaveLength(1);
+        expect(await query("SELECT read_seq, shown_day, shown_level FROM team_members")).toEqual([{ read_seq: 0, shown_day: null, shown_level: 0 }]);
+        expect(await query("SELECT income FROM team_days")).toEqual([{ income: null }]);
+        expect(await query("SELECT seen, share FROM team_departures")).toEqual([{ seen: 0, share: null }]);
+      });
+
+      it("nothing is written twice: not a day, a movement of the bank, an investment or how the last team ended", async () => {
+        // Decided, or the rule of the one open request would answer for the key.
+        const change = (table: Table): Row => (table === "team_requests" ? { state: "declined", decided_at: NOW } : {});
+        for (const table of TABLES) {
+          await write(table, change(table));
+          await expect(write(table, change(table)), table).rejects.toThrow(TAKEN);
+        }
+      });
+
+      it("an account has one open request, and as many decided ones as it likes", async () => {
+        await write("teams");
+        await write("team_requests", { id: "first", state: "declined", decided_at: NOW });
+        await write("team_requests", { id: "second", state: "approved", granted: 3, decided_at: NOW });
+        await write("team_requests");
+        await expect(write("team_requests", { id: "third" })).rejects.toThrow(TAKEN);
+        await write("team_requests", { id: "third", user_id: "bob" });
+      });
+
+      it("a message sent again is not there twice; another's may have the same mark, and what the house says has none", async () => {
+        await write("teams");
+        await write("team_messages");
+        await expect(write("team_messages", { seq: 2 })).rejects.toThrow(TAKEN);
+        await write("team_messages", { seq: 2, author_id: "bob" });
+        for (const seq of [3, 4]) await write("team_messages", { seq, kind: "a kind of a later release", text: null, data: '{"coins":5}', sent_id: null });
+        await expect(write("team_messages", { sent_id: "another" })).rejects.toThrow(TAKEN);
+        expect(await query("SELECT seq, keep FROM team_messages ORDER BY seq")).toEqual([1, 2, 3, 4].map((seq) => ({ seq, keep: 0 })));
+      });
+
+      it("the tables themselves take no row that means nothing", async () => {
+        await write("teams");
+        const wrong: readonly (readonly [Table, Row])[] = [
+          ["teams", { id: "b", name_key: "b", tag: "B", invite_code: "b", level: 31 }],
+          ["teams", { id: "b", name_key: "b", tag: "B", invite_code: "b", level: -1 }],
+          ["team_departures", { how: "bored" }],
+          ["team_departures", { seen: 2 }],
+          ["team_requests", { amount: 0 }],
+          ["team_requests", { state: "lost", decided_at: NOW }],
+          ["team_requests", { granted: 5 }],
+          ["team_requests", { decided_at: NOW }],
+          ["team_requests", { state: "approved", decided_at: NOW }],
+          ["team_requests", { state: "declined" }],
+          ["team_ledger", { delta: 0 }],
+          ["team_ledger", { balance: -1 }],
+          ["team_days", { active: 0 }],
+          ["team_days", { active: 11 }],
+          ["team_days", { income: -1 }],
+          ["team_messages", { seq: 0 }],
+          ["team_messages", { text: null }],
+          ["team_messages", { kind: "joined" }],
+          ["team_messages", { keep: 2 }],
+          ["crystal_investments", { amount: 0 }]
+        ];
+        for (const [table, change] of wrong) await expect(write(table, change), `${table} ${JSON.stringify(change)}`).rejects.toThrow(WRONG);
+        await expect(write("teams", { id: "b", name_key: "b", tag: "B" })).rejects.toThrow(TAKEN);
+        for (const table of TABLES) {
+          // A departure outlives what is known of its team, so it only names it.
+          if (table !== "teams" && table !== "team_departures") await expect(write(table, { team_id: "nobody" }), table).rejects.toThrow(NOBODY);
+        }
+      });
+
+      it("only what may be unknown can be left empty", async () => {
+        await write("teams");
+        const counted: Partial<Record<Table, readonly string[]>> = {
+          teams: ["bank", "invested", "level", "played_days", "last_seq"],
+          team_members: ["read_seq", "shown_level"],
+          team_departures: ["seen"],
+          team_messages: ["keep"]
+        };
+        const mayBeEmpty = ["team_ledger.member_id", "team_ledger.by_id", "team_messages.author_id", "team_messages.text", "team_messages.sent_id", "crystal_investments.user_id"];
+        for (const table of TABLES) {
+          for (const column of [...Object.keys(RIGHT[table]), ...(counted[table] ?? [])]) {
+            const name = `${table}.${column}`;
+            if (!mayBeEmpty.includes(name)) await expect(write(table, { [column]: null }), name).rejects.toThrow(MISSING);
+          }
+        }
+      });
+
+      it("a deleted account takes its own rows along, and the books, the chat and the crystal stay whole without its name", async () => {
+        for (const table of TABLES) await write(table);
+        await write("team_ledger", { id: "by bob", delta: -2, balance: 3, reason: "grant", by_id: "bob" });
+        await write("team_ledger", { id: "of bob", delta: 4, balance: 7, member_id: "bob", by_id: "bob" });
+        await write("team_messages", { seq: 2, author_id: "bob" });
+        await write("team_members", { user_id: "bob" });
+
+        expect(await storage.hardDeleteUser("ann")).toBe("deleted");
+
+        expect(await query("SELECT user_id FROM team_members")).toEqual([{ user_id: "bob" }]);
+        for (const table of ["team_departures", "team_applications", "team_requests"]) expect(await query(`SELECT user_id FROM ${table}`), table).toEqual([]);
+        const lines = (await query("SELECT id, delta, balance, member_id, by_id FROM team_ledger ORDER BY id")) as readonly Record<string, unknown>[];
+        expect(lines.map((line) => ({ ...line, delta: integer.parse(line.delta), balance: integer.parse(line.balance) }))).toEqual([
+          { id: "by bob", delta: -2, balance: 3, member_id: null, by_id: "bob" },
+          { id: "line", delta: 5, balance: 5, member_id: null, by_id: null },
+          { id: "of bob", delta: 4, balance: 7, member_id: "bob", by_id: "bob" }
+        ]);
+        expect(await query("SELECT seq, author_id, text FROM team_messages ORDER BY seq")).toEqual([
+          { seq: 1, author_id: null, text: "Hello" },
+          { seq: 2, author_id: "bob", text: "Hello" }
+        ]);
+        expect(await query("SELECT user_id, amount FROM crystal_investments")).toEqual([{ user_id: null, amount: 5 }]);
+        // Who leads is only a name in the row: the team stays, and is given another leader by what reads it.
+        expect(await query("SELECT id, leader_id FROM teams")).toEqual([{ id: "owls", leader_id: "ann" }]);
+        expect(await query("SELECT day FROM team_days")).toEqual([{ day: "20270115" }]);
+      });
+    });
+
     describe("the public key of an account", () => {
       const picture = { contentType: "image/webp", bytes: new Uint8Array([1, 2, 3]), updatedAt: 4242 };
       /** The account as the release before this one makes it: it does not know the column. */
