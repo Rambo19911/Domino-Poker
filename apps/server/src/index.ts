@@ -165,8 +165,8 @@ function toBanInfo(ban: BanRecord | undefined): BanInfo | undefined {
 // zemāk, pirms apkalpošanas; bana izpilde (runtime) to izsauc, kad gateway jau eksistē.
 // `social` is the same for the second line: what ends the sessions of an account ends them on both.
 const gatewayHolder: { current?: WebSocketGateway; social?: SocialGateway; hub?: SocialHub | undefined } = {};
-const endSessions = (userId: string, reason: string): void => {
-  gatewayHolder.current?.disconnectUser(userId, reason);
+const endSessions = (userId: string, reason: string, isDeleted: boolean): void => {
+  gatewayHolder.current?.disconnectUser(userId, reason, isDeleted);
   gatewayHolder.social?.disconnectUser(userId);
 };
 // Pēc-pārsaukšanas efekti VIENĀ vietā (kopīgs spēlētāja PATCH /auth/me un admin konta
@@ -191,7 +191,7 @@ const banService =
         audit: adminAudit,
         clock,
         emailSender,
-        onUserBanned: (userId) => endSessions(userId, "Your account has been banned.")
+        onUserBanned: (userId) => endSessions(userId, "Your account has been banned.", false)
       })
     : undefined;
 // Čata moderācija (Fāze 3.2): bloķēto vārdu filtrs + admin paziņojumi. Pieejama admin-spējīgai
@@ -260,7 +260,16 @@ const profiles = wallet && loadouts && isProfileStore(storage) ? new ProfileServ
 // A player's own finished multiplayer games, to look back at.
 const reviews = isReviewStore(storage) ? new ReviewService({ store: storage }) : undefined;
 // Fāze 4: veikals (tēmu pirkšana par monētām) virs maka. Īpašumtiesības atvasinātas no ledger.
-const store = wallet ? new StoreService(wallet, { ...deeds, isSeasonOpen, onPurchase: (userId) => loadouts?.forget(userId) }) : undefined;
+const store = wallet
+  ? new StoreService(wallet, {
+      ...deeds,
+      isSeasonOpen,
+      onPurchase: (userId) => {
+        loadouts?.forget(userId);
+        void parcels?.look(userId);
+      }
+    })
+  : undefined;
 // Who plays with Lightning: every kind of table asks this as its game starts. It is bought, so nobody is asked what the players have done.
 const whoOwnsLightning = wallet ? lightningOwners((userId) => wallet.listOwnedItems(userId)) : undefined;
 // Domino Slots: servera puses RNG + norēķins vienā transakcijā (sk. domino-slots-integration-plan.md).
@@ -305,7 +314,7 @@ const adminAnalytics =
 const adminGovernance =
   isAdminStore(storage) && isAuthStore(storage) && isPlayerStatsStore(storage) && wallet && adminAudit
     ? new AdminPlayerGovernanceService(storage, wallet, adminAudit, clock, (userId) => {
-        endSessions(userId, "Your account has been deleted.");
+        endSessions(userId, "Your account has been deleted.", true);
         gatewayHolder.hub?.circleChanged(userId);
       }, () => gatewayHolder.hub)
     : undefined;
@@ -328,7 +337,7 @@ const dailyTasks =
 // dienas — tikai ar maku + stats-store; reģistrētiem lietotājiem, anonīmiem 401.
 const weeklyTasks =
   wallet && isPlayerStatsStore(storage)
-    ? new WeeklyTaskService({ stats: storage, wallet, clock })
+    ? new WeeklyTaskService({ stats: storage, wallet, clock, onClaimed: (userId) => void parcels?.look(userId) })
     : undefined;
 // One for all its callers: an account's requests wait for each other in it.
 const dominoTree = wallet && isFinishedGamesStore(storage) ? new TreeService({ games: storage, wallet, clock }) : undefined;
@@ -571,6 +580,20 @@ const inviteBonuses =
       })
     : undefined;
 inviteBonuses?.start();
+// What a player has earned and not opened yet.
+const parcels = profiles
+  ? new ParcelService({
+      db: storage,
+      profiles,
+      onOpened: (userId, { balance }) => {
+        hub?.toUser(userId, { type: "SOCIAL_PARCEL" });
+        gateway.sendToAccount(userId, { type: "WALLET_UPDATED", balance });
+      },
+      onLaid: (userId) => hub?.toUser(userId, { type: "SOCIAL_PARCEL" }),
+      clock,
+      log: (line) => console.error(line)
+    })
+  : undefined;
 switches.onChange((off) => {
   // What was owed while the bonus was off is laid ready now; still off, it does nothing.
   inviteBonuses?.roundNow();
@@ -946,19 +969,11 @@ const server = createHealthHttpServer({
           })
         ]
       : []),
-    ...(authService && profiles
+    ...(authService && parcels
       ? [
           createParcelHandler({
             auth: authService,
-            service: new ParcelService({
-              db: storage,
-              profiles,
-              onOpened: (userId, { balance }) => {
-                hub?.toUser(userId, { type: "SOCIAL_PARCEL" });
-                gateway.sendToAccount(userId, { type: "WALLET_UPDATED", balance });
-              },
-              clock
-            }),
+            service: parcels,
             webOrigins: config.webOrigins,
             clock,
             dev: config.nodeEnv !== "production"

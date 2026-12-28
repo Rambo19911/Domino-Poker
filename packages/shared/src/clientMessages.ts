@@ -44,15 +44,20 @@ export const moveSchema = z.object({
 
 export const visibilitySchema = z.enum(["public", "private"]);
 
-/** The signs of a room's code: 32, none of them easily taken for another (no I, O, 0 and 1). */
-export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+/**
+ * The signs of every code that players read, type and send each other, a room's and a personal link's: 32, none of
+ * them easily taken for another (no I, O, 0 and 1). A random byte gives each of them equally often.
+ */
+export const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+/** A code of so many of these signs. */
+export const codeSchema = (length: number) => z.string().regex(new RegExp(`^[${CODE_ALPHABET}]{${length}}$`, "u"));
 export const ROOM_CODE_LENGTH = 8;
 
 /**
  * The code of a room as the server writes it, in capitals: whoever reads one from a person makes them capitals first.
  * The messages below take any text as a code, for a mistyped one is no broken message: its answer is `ROOM_NOT_FOUND`.
  */
-export const roomCodeSchema = z.string().regex(new RegExp(`^[${ROOM_CODE_ALPHABET}]{${ROOM_CODE_LENGTH}}$`, "u"));
+export const roomCodeSchema = codeSchema(ROOM_CODE_LENGTH);
 
 // ---- Klienta → serveris ziņojumi ----
 export const helloSchema = z.object({

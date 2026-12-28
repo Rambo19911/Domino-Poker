@@ -66,7 +66,7 @@ export class UpdateService {
     this.decision = files.decision();
     this.saved = JSON.stringify(this.decision);
     await this.round(files);
-    this.loop = (this.deps.startLoop ?? startWakeLoop)(() => this.round(files), UPDATE_TICK_MS);
+    this.loop = (this.deps.startLoop ?? startWakeLoop)(() => this.round(files), UPDATE_TICK_MS, "update");
   }
 
   /** From here on no game starts. Resolves when the round under way is done. */

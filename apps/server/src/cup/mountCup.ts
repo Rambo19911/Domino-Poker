@@ -224,7 +224,7 @@ export function assembleCup(parts: CupParts): {
       throw error;
     }
   };
-  const loop = parts.startLoop(wake, WAKE_INTERVAL_MS);
+  const loop = parts.startLoop(wake, WAKE_INTERVAL_MS, "cup");
   held.loop = loop;
   const admin = new CupAdmin({
     store: parts.store,

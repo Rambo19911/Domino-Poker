@@ -310,6 +310,11 @@ export class SessionManager {
     return changed;
   }
 
+  /** The `playerId` of every session of the account, disconnected ones too. */
+  playersOf(userId: string): readonly string[] {
+    return [...this.publicProfiles].filter(([, owned]) => owned.userId === userId).map(([playerId]) => playerId);
+  }
+
   /** The player is a guest now: nothing of an account is shown for them. */
   clearPublicProfile(playerId: string): void {
     this.publicProfiles.delete(playerId.trim());

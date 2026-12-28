@@ -85,9 +85,9 @@ export class SocialHub implements SocialListener {
   private readonly places: WakeLoop;
 
   constructor(private readonly options: SocialHubOptions) {
-    this.reading = startWakeLoop(() => this.readCircles(), READ_AGAIN_MS);
-    this.visits = startWakeLoop(() => this.writeEverybody(), SEEN_EVERY_MS);
-    this.places = startWakeLoop(async () => this.tellPlaces(), PLACES_EVERY_MS);
+    this.reading = startWakeLoop(() => this.readCircles(), READ_AGAIN_MS, "social");
+    this.visits = startWakeLoop(() => this.writeEverybody(), SEEN_EVERY_MS, "social");
+    this.places = startWakeLoop(async () => this.tellPlaces(), PLACES_EVERY_MS, "social");
   }
 
   connected(link: SocialLink): void {

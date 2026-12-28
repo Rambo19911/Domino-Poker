@@ -86,11 +86,11 @@ export interface AuthRoutesOptions {
    */
   readonly onLoginAttempt?: ((attempt: LoginAttemptInfo) => void) | undefined;
   /**
-   * Opcionāla IP-bana pārbaude (Fāze 3.1, D1). Izsaukta login SĀKUMĀ (ir IP) → banots IP
+   * Opcionāla IP-bana pārbaude (Fāze 3.1, D1). Izsaukta login un register SĀKUMĀ (ir IP) → banots IP
    * saņem 403 pirms paroles apstrādes. Konta (user) banu pārbauda `AuthService.login`
    * (pirms token izdošanas). Injicē `index.ts`, ja bani konfigurēti.
    */
-  readonly isIpBanned?: ((ip: string) => Promise<BanInfo | undefined>) | undefined;
+  readonly isIpBanned?: IpBanCheck | undefined;
   /**
    * Opcionāls signāls pēc FAKTISKAS username maiņas (PATCH /auth/me). Injicē `index.ts`
    * (kompozīcijas sakne, kopīgs ar admin rename ceļu): invalidē leaderboard kešu un
@@ -106,6 +106,9 @@ export interface AuthRoutesOptions {
    */
   readonly nameFrozen?: ((userId: string) => Promise<boolean>) | undefined;
 }
+
+/** The ban of an address, if it has one. */
+type IpBanCheck = (ip: string) => Promise<BanInfo | undefined>;
 
 /** Viena login mēģinājuma fakts audita reģistrēšanai (`login_attempts`). */
 export interface LoginAttemptInfo {
@@ -168,7 +171,8 @@ export function createAuthHandler(options: AuthRoutesOptions): AuthHandler {
           options.wallet,
           registerLimiter,
           options.trustProxy,
-          options.onLoginAttempt
+          options.onLoginAttempt,
+          options.isIpBanned
         );
       } else if (request.method === "POST" && path === "/auth/login") {
         await handleLogin(
@@ -247,26 +251,25 @@ async function handleRegister(
   wallet: WalletService | undefined,
   limiter: RateLimiter,
   trustProxy: boolean,
-  onLoginAttempt: ((attempt: LoginAttemptInfo) => void) | undefined
+  onLoginAttempt: ((attempt: LoginAttemptInfo) => void) | undefined,
+  isIpBanned: IpBanCheck | undefined
 ): Promise<void> {
   const ip = clientIp(request, trustProxy);
   if (!limiter.check(ip)) {
     writeJson(response, 429, { error: "rate_limited" });
     return;
   }
-  const body = await readJsonBody(request);
-  if (!body.ok) {
-    writeJson(response, body.status, { error: body.status === 413 ? "too_large" : "invalid_input" });
-    return;
-  }
-  const parsed = registerSchema.safeParse(body.value);
-  if (!parsed.success) {
-    writeJson(response, 400, { error: "invalid_input" });
-    return;
-  }
-  const result = await auth.register(parsed.data);
+  if (await refusedAsBanned(response, ip, isIpBanned)) return;
+  const wanted = await bodyOf(request, response, registerSchema);
+  if (wanted === undefined) return;
+  const result = await auth.register(wanted);
   if (!result.ok) {
     writeJson(response, 409, { error: result.error });
+    return;
+  }
+  // Asked again, as the sign-in does: the ban may have come meanwhile.
+  if (await refusedAsBanned(response, ip, isIpBanned)) {
+    await auth.logout(result.token);
     return;
   }
   // Starta bonuss (Fāze 0): idempotenti piešķir 5000 monētas pēc reģistrācijas.
@@ -289,37 +292,22 @@ async function handleLogin(
   userLimiter: RateLimiter,
   trustProxy: boolean,
   onLoginAttempt: ((attempt: LoginAttemptInfo) => void) | undefined,
-  isIpBanned: ((ip: string) => Promise<BanInfo | undefined>) | undefined
+  isIpBanned: IpBanCheck | undefined
 ): Promise<void> {
   const ip = clientIp(request, trustProxy);
   if (!ipLimiter.check(ip)) {
     writeJson(response, 429, { error: "rate_limited" });
     return;
   }
-  // IP-bans (Fāze 3.1, D1): banots IP → 403 pirms paroles apstrādes.
-  if (isIpBanned) {
-    const ipBan = await isIpBanned(ip);
-    if (ipBan) {
-      writeJson(response, 403, banPayload(ipBan));
-      return;
-    }
-  }
-  const body = await readJsonBody(request);
-  if (!body.ok) {
-    writeJson(response, body.status, { error: body.status === 413 ? "too_large" : "invalid_input" });
-    return;
-  }
-  const parsed = loginSchema.safeParse(body.value);
-  if (!parsed.success) {
-    writeJson(response, 400, { error: "invalid_input" });
-    return;
-  }
-  const failureKey = `${parsed.data.username.trim().toLowerCase()}|${ip}`;
+  if (await refusedAsBanned(response, ip, isIpBanned)) return;
+  const credentials = await bodyOf(request, response, loginSchema);
+  if (credentials === undefined) return;
+  const failureKey = `${credentials.username.trim().toLowerCase()}|${ip}`;
   if (userLimiter.isLimited(failureKey)) {
     writeJson(response, 429, { error: "rate_limited" });
     return;
   }
-  const result = await auth.login(parsed.data);
+  const result = await auth.login(credentials);
   // Skaita tikai nepareizas paroles; veiksme (arī banota konta pareiza parole) dzēš skaitītāju.
   if (!result.ok && result.error !== "banned") {
     userLimiter.check(failureKey);
@@ -328,7 +316,7 @@ async function handleLogin(
   }
   // Login mēģinājuma audits (veiksme + neveiksme); fire-and-forget (sk. LoginAttemptInfo).
   onLoginAttempt?.({
-    usernameTried: parsed.data.username.trim(),
+    usernameTried: credentials.username.trim(),
     // Veiksmē → pieslēgtā lietotāja id; neveiksmē → mēģinātā konta id, JA lietotājvārds
     // eksistēja (citādi undefined). Tā "pareizs username, nepareiza parole" mēģinājumi
     // parādās konkrētā spēlētāja login vēsturē (aizdomīguma signāls, Fāze 1.3).
@@ -349,15 +337,31 @@ async function handleLogin(
   }
   // ATKĀRTOTA IP-bana pārbaude pēc veiksmes (Codex): ja IP tika banots STARP sākotnējo pārbaudi
   // un token izdošanu, atsaucam tikko izdoto tokenu un atbildam 403 (aizver IP-ban↔login sacensību).
-  if (isIpBanned) {
-    const ipBan = await isIpBanned(ip);
-    if (ipBan) {
-      await auth.logout(result.token);
-      writeJson(response, 403, banPayload(ipBan));
-      return;
-    }
+  if (await refusedAsBanned(response, ip, isIpBanned)) {
+    await auth.logout(result.token);
+    return;
   }
   writeJson(response, 200, { token: result.token, user: result.user });
+}
+
+/** What was sent, or `undefined` once it has been refused. */
+async function bodyOf<Body>(request: IncomingMessage, response: ServerResponse, schema: z.ZodType<Body>): Promise<Body | undefined> {
+  const body = await readJsonBody(request);
+  if (!body.ok) {
+    writeJson(response, body.status, { error: body.status === 413 ? "too_large" : "invalid_input" });
+    return undefined;
+  }
+  const parsed = schema.safeParse(body.value);
+  if (!parsed.success) writeJson(response, 400, { error: "invalid_input" });
+  return parsed.data;
+}
+
+/** IP-bans (Fāze 3.1, D1): a banned address is answered with 403, and `true`: nothing more is done for it. */
+async function refusedAsBanned(response: ServerResponse, ip: string, isIpBanned: IpBanCheck | undefined): Promise<boolean> {
+  const ban = await isIpBanned?.(ip);
+  if (ban === undefined) return false;
+  writeJson(response, 403, banPayload(ban));
+  return true;
 }
 
 /** Bana 403 atbildes ķermenis (iemesls + ilgums + beigu laiks; nav noslēpumu). */

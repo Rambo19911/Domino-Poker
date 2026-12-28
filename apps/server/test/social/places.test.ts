@@ -462,7 +462,7 @@ describe("what goes over the line", () => {
       throw new Error(`Room ${room.id} (${room.code}) is broken`);
     });
     expect(await line.after(ann, () => undefined)).toEqual([]);
-    expect(complained).toHaveBeenCalledOnce();
+    expect(complained.mock.calls).toEqual([["[social] wake failed: Error"]]);
     const said = JSON.stringify([complained.mock.calls, line.logged]);
     complained.mockRestore();
     expect([said.includes(room.id), said.includes(room.code)]).toEqual([false, false]);

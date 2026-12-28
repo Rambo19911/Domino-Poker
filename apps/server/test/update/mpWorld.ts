@@ -72,15 +72,22 @@ export class MpWorld {
       resolveAuth: async (token) => ({ userId: token, publicKey: publicKeyOf(token), username: token, avatar: "avatar-01", title: "student" })
     });
     this.rooms.setUserIdResolver((clientId) => this.gateway.getUserId(clientId));
+    this.rooms.setSeatProfileResolver((clientId) => this.gateway.getSeatProfile(clientId));
+    this.rooms.setMemberDepartedHandler((clientId) => void this.gateway.releaseSession(clientId));
     this.rooms.setGameUpdateSink((roomId, events) => this.router.deliverServerGameUpdate(this.gateway, roomId, events, clock()));
   }
 
-  /** `name` is the client and, unless it is a guest, the account. */
-  async connect(name: string, guest = false): Promise<MpClient> {
-    const client = new MpClient(`conn-${name}`, this.gateway);
+  /** `name` is the client and, unless it is a guest, the account. `reconnectToken`: that of the page's last WELCOME, when it comes again. */
+  async connect(name: string, guest = false, reconnectToken?: string): Promise<MpClient> {
+    const client = new MpClient(`conn-${name}${reconnectToken ?? ""}`, this.gateway);
     this.gateway.open(client);
-    await client.ask({ type: "HELLO", protocolVersion: "1", clientBuild: "t", clientId: name, ...(guest ? {} : { authToken: name }) }, "WELCOME");
+    await client.ask({ type: "HELLO", protocolVersion: "1", clientBuild: "t", clientId: name, reconnectToken, ...(guest ? {} : { authToken: name }) }, "WELCOME");
     return client;
+  }
+
+  /** The page of `name` over a new connection, after `before` was lost. */
+  comesBack(name: string, before: MpClient): Promise<MpClient> {
+    return this.connect(name, false, before.last("WELCOME")!.reconnectToken);
   }
 
   /** `people` in one room, the first its host, every other seat a bot's. */

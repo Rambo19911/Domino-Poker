@@ -49,8 +49,8 @@ export class InviteBonuses {
   }
 
   start(): void {
-    this.rounds = startWakeLoop(() => this.round(), ROUND_MS);
-    this.visits = startWakeLoop(() => this.carefully(() => this.lookAtVisitors()), ROUND_MS);
+    this.rounds = startWakeLoop(() => this.round(), ROUND_MS, "friends");
+    this.visits = startWakeLoop(() => this.carefully(() => this.lookAtVisitors()), ROUND_MS, "friends");
   }
 
   /** Resolves when the parcel under way is laid and told of, and nothing asks the database any more. */

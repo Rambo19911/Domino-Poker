@@ -228,4 +228,56 @@ describeIfPostgres("the fees as the server stops, on PostgreSQL", () => {
     }
     expect(deaths).toBeGreaterThan(30);
   });
+
+  /** ann waits in a paid room of hers; ben sat down in it too, and his connection has been gone for as long as a seat is kept. */
+  async function benGone() {
+    const server = await boot();
+    const { world } = server;
+    const [ann, ben] = [await world.connect("ann"), await world.connect("ben")];
+    const { room } = await ann.ask({ type: "CREATE_ROOM", entryFee: 100 }, "ROOM_CREATED");
+    await ben.ask({ type: "JOIN_ROOM", roomId: room.id, seatIndex: 1 }, "WALLET_UPDATED");
+    world.gateway.close(ben);
+    server.pool.statements = 0;
+    return { ...server, ann, goes: () => world.timer.advance(60_000) };
+  }
+
+  it("the seat of somebody gone is given up with its fee, once; the room waits on with the fees of who is there", async () => {
+    const { ann, goes, world, storage, stop } = await benGone();
+    expect(await balances()).toMatchObject({ ann: 4_900, ben: 4_900 });
+
+    goes();
+    await world.router.settled();
+    expect(await balances()).toMatchObject({ ann: 4_900, ben: START });
+    expect(await holds()).toEqual(["ann"]);
+    expect(ann.last("ROOM_JOINED")!.room).toMatchObject({ pot: 100, seatsFilled: 1 });
+
+    await stop();
+    expect(await balances()).toMatchObject({ ann: START, ben: START });
+    await storage.close();
+  });
+
+  it("wherever the process dies as a seat is given up, stopping or not, everybody has their fee back, once", async () => {
+    for (const stopping of [false, true]) {
+      let finished = false;
+      let deaths = 0;
+      for (let statements = 0; !finished; statements += 1) {
+        await schema.sql.query("TRUNCATE coin_ledger, mp_entry_holds, room_leases");
+        await schema.sql.query("UPDATE coin_balances SET balance = $1", [START]);
+        const server = await benGone();
+        server.pool.mortality = statements;
+
+        server.goes();
+        await (stopping ? server.stop() : server.world.router.settled());
+        finished = server.pool.statements < statements;
+        deaths += finished ? 0 : 1;
+        await server.storage.close();
+        await nextProcess(server.world.timer.now());
+        await nextProcess(server.world.timer.now() + LEASE_MS);
+
+        expect(await balances(), `dead after ${statements} statements`).toMatchObject({ ann: START, ben: START });
+        expect(await holds()).toEqual([]);
+      }
+      expect(deaths).toBeGreaterThan(4);
+    }
+  });
 });

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { publicKeySchema } from "./avatarCatalog.js";
+import { codeSchema } from "./clientMessages.js";
 import { personSchema } from "./social/people.js";
 
 /** The numbers of friends and invitations that are not coins; those are `INVITE_COINS`. */
@@ -36,8 +37,9 @@ export const FRIENDS_CONFIG = {
  * 401 `unauthorized`, 400 `invalid_input`. Every page of both accounts hears of a deed by `SOCIAL_FRIEND`.
  */
 
-/** The code of a player's own link: six signs, none of them easily taken for another. */
-export const inviteCodeSchema = z.string().regex(/^[A-HJ-NP-Z2-9]{6}$/);
+export const INVITE_CODE_LENGTH = 6;
+/** The code of a player's own link. */
+export const inviteCodeSchema = codeSchema(INVITE_CODE_LENGTH);
 
 const people = z.array(personSchema);
 

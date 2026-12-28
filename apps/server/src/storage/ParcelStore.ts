@@ -40,6 +40,11 @@ export class ParcelStore {
     return this.db.runScript(waiting(userId, owned, now), () => true);
   }
 
+  /** Lays ready what of `owned` nobody has laid yet, as `waiting` does. True: something waits now that did not. */
+  lay(userId: string, owned: readonly OwnedThing[], now: number): Promise<boolean> {
+    return this.db.runScript(layNew(userId, owned, now), () => true);
+  }
+
   /** Opens a parcel, by the name `waiting` gave it, and pays its coins. Opened again it pays nothing. */
   open(userId: string, name: string, now: number): Promise<OpenedParcel | ParcelRefusal> {
     return whoIsThere(this.db, () => open(userId, name, now));
@@ -106,25 +111,28 @@ function* waiting(userId: string, owned: readonly OwnedThing[], now: number): Sc
   });
 }
 
-/** Lays the things ready that are new. Almost always there is none, and one question is all it costs. */
-function* layNew(userId: string, owned: readonly OwnedThing[], now: number): Script<void> {
+/** Lays the things ready that are new, and says whether one waits now. Almost always there is none, and one question is all it costs. */
+function* layNew(userId: string, owned: readonly OwnedThing[], now: number): Script<boolean> {
   const refs = [FIRST_LOOK, ...owned.map(refOf)];
   const there = yield* laidOf(userId, refs);
-  if (there.size === refs.length) return;
+  if (there.size === refs.length) return false;
   // Held, so that the account is not deleted before the end.
   const [account] = yield* rowsOf(z.object({ from_before: integer }), {
     sql: `SELECT CASE WHEN u.created_at < (SELECT applied_at FROM schema_migrations WHERE id = '0041_invites') THEN 1 ELSE 0 END AS from_before FROM users u WHERE u.id = @1`,
     values: [userId],
     lock: "FOR KEY SHARE"
   });
-  if (account === undefined) return;
+  if (account === undefined) return false;
   const isFirst = !there.has(FIRST_LOOK);
   // Of two first looks at once the second waits here for the first, and then finds everything laid.
   if (isFirst) yield* lay({ userId, ref: FIRST_LOOK, coins: 0, reason: null, item: null, why: { of: "newThing" }, openedAt: now }, now);
   const openedAt = isFirst && account.from_before === 1 ? now : null;
+  let waits = false;
   for (const thing of owned.filter((one) => !there.has(refOf(one)))) {
-    yield* lay({ userId, ref: refOf(thing), coins: 0, reason: null, openedAt, ...thing }, now);
+    const isLaid = yield* lay({ userId, ref: refOf(thing), coins: 0, reason: null, openedAt, ...thing }, now);
+    waits ||= isLaid && openedAt === null;
   }
+  return waits;
 }
 
 /** Those of `refs` that were laid for the account, opened or not. */

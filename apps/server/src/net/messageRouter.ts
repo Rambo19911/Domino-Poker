@@ -15,7 +15,7 @@ import type { LobbyChat } from "../chat/LobbyChat.js";
 import { noGiftTill, type GiftTill } from "../reactions/GiftTill.js";
 import { TableGifts, type GiftSender, type GiftVerdict } from "../reactions/TableGifts.js";
 import { TableReactions, type ReactionVerdict } from "../reactions/TableReactions.js";
-import type { SeatEntry } from "../rooms/LobbyManager.js";
+import type { RoomSummary, SeatEntry } from "../rooms/LobbyManager.js";
 import { LobbyError, type LobbyErrorCode } from "../rooms/lobbyErrors.js";
 import {
   noopRoomOwnershipGuard,
@@ -118,6 +118,11 @@ export interface MessageRouter {
   sweepExpiredRooms(hub: GatewayHub, now: number): MaybePromise<void>;
   /** The public profiles of these players changed: whoever sits with them gets the room again. */
   onProfilesChanged(hub: GatewayHub, playerIds: readonly string[]): void;
+  /**
+   * The account of these players is banned or deleted. In a room that waits their seat is free at once; the fee goes
+   * back as for who leaves, but with a deleted account its coins are gone. A match knows nothing of it.
+   */
+  onAccountEnded(hub: GatewayHub, playerIds: readonly string[], isDeleted: boolean): void;
 }
 
 /**
@@ -240,7 +245,7 @@ export class CoreMessageRouter implements MessageRouter {
         ctx.conn.send({ type: "PONG", clientTime: message.clientTime, serverNow: ctx.serverNow });
         return;
       case "LIST_ROOMS":
-        ctx.conn.send({ type: "ROOM_LIST", rooms: this.rooms.listRooms() });
+        ctx.conn.send({ type: "ROOM_LIST", rooms: this.listRooms(ctx.hub) });
         return;
       case "CREATE_ROOM":
         return this.handleCreateRoom(ctx, message);
@@ -350,6 +355,7 @@ export class CoreMessageRouter implements MessageRouter {
         entryFee: fee,
         hostEntry
       });
+      this.limitSeatsOfTheGone(ctx.hub, room.id);
     } catch (error) {
       // Istaba netika izveidota → tikai refunds (nav ko iznīcināt).
       await this.refundDebit(ctx.hub, hostEntry, fee, ctx.identity.playerId);
@@ -401,6 +407,7 @@ export class CoreMessageRouter implements MessageRouter {
               roomId: target.id,
               seatIndex: message.seatIndex
             });
+        this.limitSeatsOfTheGone(ctx.hub, room.id);
         this.pushRoomView(ctx.hub, room.id);
         this.pushLobbyState(ctx.hub);
       });
@@ -458,6 +465,7 @@ export class CoreMessageRouter implements MessageRouter {
       const room = code
         ? this.rooms.joinRoom(ctx.identity.playerId, { code, seatIndex: message.seatIndex }, entry)
         : this.rooms.joinRoom(ctx.identity.playerId, { roomId, seatIndex: message.seatIndex }, entry);
+      this.limitSeatsOfTheGone(ctx.hub, room.id);
       await this.holdEntry(entry, fee, room.id);
       this.pushRoomView(ctx.hub, room.id);
       ctx.conn.send({ type: "WALLET_UPDATED", balance: debit.balance });
@@ -492,27 +500,32 @@ export class CoreMessageRouter implements MessageRouter {
       // Spēles laikā "Exit" = forfeit (sēdvieta → bots / istabu iznīcina); citādi
       // parastā WAITING pamešana. Maksas WAITING sēdvietai → refunds (Fāze 3).
       // Validācija/mutācija notiek sinhroni (kļūdas piegādā sinhroni); refunds seko.
-      let refund: SeatRefund | undefined;
-      const owned = this.withOwnedRoom(ctx, roomId, () => {
+      return this.withOwnedRoom(ctx, roomId, () => {
         if (this.rooms.findRoom(roomId).status === "IN_GAME") {
           this.handleForfeit(ctx);
           return;
         }
-        // Refundu nolasa PIRMS leaveRoom (kas notīra sēdvietas `entry`).
-        refund = this.rooms.peekSeatRefund(ctx.identity.playerId);
-        const room = this.rooms.leaveRoom(ctx.identity.playerId);
-        ctx.conn.send({ type: "ROOM_LEFT", roomId: room.id });
-        if (room.status !== "DESTROYED") {
-          this.pushRoomView(ctx.hub, room.id);
-        } else {
-          this.releaseRoomLease(room.id);
-        }
-        this.pushLobbyState(ctx.hub);
+        const refunded = this.leaveWaitingRoom(ctx.hub, ctx.identity.playerId);
+        ctx.conn.send({ type: "ROOM_LEFT", roomId });
+        return refunded;
       });
-      const refundAfter = (): MaybePromise<void> =>
-        refund !== undefined ? this.refundSeats(ctx.hub, [refund]) : undefined;
-      return isPromiseLike(owned) ? owned.then(refundAfter) : refundAfter();
     });
+  }
+
+  /** Takes a person out of a room that waits, tells who stays, and gives their entry fee back if the account is there to get it. */
+  private leaveWaitingRoom(hub: GatewayHub, playerId: string, hasPurse = true): MaybePromise<void> {
+    // Read first: the seat forgets what was paid for it as it is left.
+    const refund = hasPurse ? this.rooms.peekSeatRefund(playerId) : undefined;
+    const room = this.rooms.leaveRoom(playerId);
+    const refunded = refund === undefined ? undefined : this.refundSeats(hub, [refund]);
+    if (room.status === "DESTROYED") {
+      this.releaseRoomLease(room.id);
+    } else {
+      this.limitSeatsOfTheGone(hub, room.id);
+      this.pushRoomView(hub, room.id);
+    }
+    this.pushLobbyState(hub);
+    return refunded;
   }
 
   /**
@@ -609,6 +622,7 @@ export class CoreMessageRouter implements MessageRouter {
 
   private startGame(ctx: RouteContext, lightningOwners: ReadonlySet<string>): void {
     const { room, startsAt, startsNow } = this.rooms.startGame(ctx.identity.playerId, lightningOwners);
+    this.limitSeatsOfTheGone(ctx.hub, room.id);
     this.reactions.set(room.id, new TableReactions(async (userId) => this.wallet?.listOwnedItems(userId) ?? []));
     this.gifts.set(room.id, new TableGifts(this.giftTill, room.id, ctx.serverNow));
     this.pushRoomView(ctx.hub, room.id);
@@ -854,6 +868,11 @@ export class CoreMessageRouter implements MessageRouter {
     return this.guard(ctx, () => {
       this.requireMembership(ctx, message.roomId);
       return this.withOwnedRoom(ctx, message.roomId, () => {
+        if (this.rooms.findRoom(message.roomId).status !== "IN_GAME") {
+          // No game yet. An error here would tell a page that came back that its room is gone.
+          ctx.conn.send({ type: "ROOM_JOINED", room: this.rooms.getRoomView(message.roomId) });
+          return;
+        }
         const recovery = this.rooms.getEventsSince(message.roomId, message.lastSeq);
         if (recovery.mode === "incremental") {
           for (const entry of recovery.events) {
@@ -1058,7 +1077,7 @@ export class CoreMessageRouter implements MessageRouter {
     // Cilvēks atgriezās → atceļam pamešanas grace (istaba netiek iznīcināta) un
     // viņa sēdvietas auto-forfeit timeri (5.6).
     this.rooms.cancelAbandonGrace(roomId);
-    this.rooms.cancelDisconnectForfeit(roomId, ctx.identity.playerId);
+    this.limitSeatsOfTheGone(ctx.hub, roomId);
     return this.guard(ctx, () => this.withOwnedRoom(ctx, roomId, () => {
       ctx.conn.send({ type: "ROOM_JOINED", room: this.rooms.getRoomView(roomId) });
       if (this.rooms.findRoom(roomId).status !== "IN_GAME") return; // gaidītava — pietiek ar skatu
@@ -1155,43 +1174,80 @@ export class CoreMessageRouter implements MessageRouter {
   }
 
   /**
-   * Atvienota spēlētāja sēdvietas auto-forfeit pēc grace (5.6). Re-pārbauda pie
-   * nostrādes: istaba IN_GAME, spēlētājs joprojām offline + sēž, UN ir vismaz viens
-   * CITS tiešsaistes cilvēks (citādi pilnas istabas abandon ceļš apstrādā visus).
-   * Tad forfeitē sēdvietu (→ bots, `lose` caur RoomManager hook) un piegādā
-   * atjauninājumu pārējiem (ctx-brīvi, kā turn-timeout). Best-effort.
+   * Whoever is not here keeps their seat for a while only (`seatKeptUntil`). Asked whenever who sits in the room or who
+   * is here has changed, also as a seat is taken: what it waited for, its payment or the room's lease, may have taken
+   * longer than the connection lived.
    */
-  private autoForfeitDisconnected(
+  private limitSeatsOfTheGone(hub: GatewayHub, roomId: string): void {
+    this.rooms.limitSeatsOfTheGone(
+      roomId,
+      (playerId) => hub.isOnline(playerId),
+      (playerId, now) => this.giveUpSeatOfTheGone(hub, roomId, playerId, now)
+    );
+  }
+
+  /**
+   * Atvienota spēlētāja sēdvieta pēc grace (5.6). Re-pārbauda pie nostrādes: spēlētājs
+   * joprojām offline + sēž. A room that waits is left as by the button; a match goes on without them. Best-effort.
+   */
+  private giveUpSeatOfTheGone(
     hub: GatewayHub,
     roomId: string,
     clientId: string,
     serverNow: number
   ): void {
     try {
-      if (this.rooms.findRoom(roomId).status !== "IN_GAME") return;
       if (hub.isOnline(clientId)) return; // atgriezies
-      const humans = this.rooms.getSeatedHumans(roomId);
-      if (!humans.some((human) => human.clientId === clientId)) return; // jau aizgājis
-      const otherOnline = humans.some(
-        (human) => human.clientId !== clientId && hub.isOnline(human.clientId)
-      );
-      if (!otherOnline) return; // neviens cits online → abandon ceļš apstrādā visus
-      const { room, events, destroyed } = this.rooms.forfeitInGame(clientId);
-      if (destroyed) {
-        this.releaseRoomLease(room.id);
-      } else {
-        const advanceEvents = this.rooms.advanceGame(room.id);
-        this.publishUpdate(hub, room.id, [...events, ...advanceEvents], serverNow);
-        this.pushRoomView(hub, room.id);
+      if (!this.rooms.getSeatedHumans(roomId).some((human) => human.clientId === clientId)) return; // jau aizgājis
+      const { status } = this.rooms.findRoom(roomId);
+      if (status === "WAITING") {
+        this.vacateSeat(hub, clientId, true);
+      } else if (status === "IN_GAME") {
+        this.forfeitSeatOfTheGone(hub, roomId, clientId, serverNow);
       }
-      this.pushLobbyState(hub);
-    } catch {
-      // Istaba jau iznīcināta / spēle beigusies — nekas nav jādara.
+    } catch (error) {
+      // ROOM_NOT_FOUND: istaba jau iznīcināta / spēle beigusies — nekas nav jādara.
+      logUnexpectedBestEffort(error, "giveUpSeatOfTheGone", clientId);
+    }
+  }
+
+  /** Out of a room that waits, without anybody having asked for it. Nobody waits for the refund but the server as it stops. */
+  private vacateSeat(hub: GatewayHub, playerId: string, hasPurse: boolean): void {
+    const refunded = this.leaveWaitingRoom(hub, playerId, hasPurse);
+    if (isPromiseLike(refunded)) void this.work.track(refunded);
+  }
+
+  onAccountEnded(hub: GatewayHub, playerIds: readonly string[], isDeleted: boolean): void {
+    for (const playerId of playerIds) {
+      const roomId = this.rooms.roomOf(playerId);
+      if (roomId !== undefined && this.rooms.findRoom(roomId).status === "WAITING") this.vacateSeat(hub, playerId, !isDeleted);
     }
   }
 
   /**
-   * Atzīmē spēlētāju kā atvienotu spēlē (ja viņš sēž IN_GAME istabā). Spēle NETIEK
+   * Ja ir vismaz viens CITS tiešsaistes cilvēks (citādi pilnas istabas abandon ceļš apstrādā visus),
+   * forfeitē sēdvietu (→ bots, `lose` caur RoomManager hook) un piegādā atjauninājumu pārējiem
+   * (ctx-brīvi, kā turn-timeout).
+   */
+  private forfeitSeatOfTheGone(hub: GatewayHub, roomId: string, clientId: string, serverNow: number): void {
+    const otherOnline = this.rooms.getSeatedHumans(roomId).some(
+      (human) => human.clientId !== clientId && hub.isOnline(human.clientId)
+    );
+    if (!otherOnline) return; // neviens cits online → abandon ceļš apstrādā visus
+    const { room, events, destroyed } = this.rooms.forfeitInGame(clientId);
+    if (destroyed) {
+      this.releaseRoomLease(room.id);
+    } else {
+      const advanceEvents = this.rooms.advanceGame(room.id);
+      this.publishUpdate(hub, room.id, [...events, ...advanceEvents], serverNow);
+      this.pushRoomView(hub, room.id);
+    }
+    this.pushLobbyState(hub);
+  }
+
+  /**
+   * Limits how long the seat is kept, and
+   * atzīmē spēlētāju kā atvienotu spēlē (ja viņš sēž IN_GAME istabā). Spēle NETIEK
    * apturēta — sēdvieta paliek rezervēta, turn timeris turpinās (timeout politika
    * auto-izspēlē). Best-effort: kļūdas tiek apslāpētas (savienojuma vairs nav).
    */
@@ -1203,12 +1259,8 @@ export class CoreMessageRouter implements MessageRouter {
     try {
       const roomId = this.rooms.roomOf(identity.playerId);
       if (roomId === undefined) return;
+      this.limitSeatsOfTheGone(hub, roomId);
       if (this.rooms.findRoom(roomId).status !== "IN_GAME") return;
-      // Fāze 3 (5.6): ieplāno šī spēlētāja sēdvietas auto-forfeit, ja paliek offline
-      // ≥ grace, kamēr citi turpina spēli. Atceļ pie reconnect (restoreRoomOnReconnect).
-      this.rooms.scheduleDisconnectForfeit(roomId, identity.playerId, (now) =>
-        this.autoForfeitDisconnected(hub, roomId, identity.playerId, now)
-      );
       return this.runOwnedRoomBestEffort(roomId, serverNow, () => {
         const corePlayerId = this.rooms.corePlayerIdForClient(roomId, identity.playerId);
         const result = this.rooms.routeMessageToRoomEngine(roomId, {
@@ -1488,10 +1540,14 @@ export class CoreMessageRouter implements MessageRouter {
     this.lobbyFlushTimer.unref?.();
   }
 
+  private listRooms(hub: GatewayHub): readonly RoomSummary[] {
+    return this.rooms.listRooms((playerId) => hub.isOnline(playerId));
+  }
+
   private broadcastLobbyState(hub: GatewayHub): void {
     hub.broadcast({
       type: "LOBBY_STATE",
-      rooms: this.rooms.listRooms(),
+      rooms: this.listRooms(hub),
       onlineCount: hub.onlineCount()
     });
   }

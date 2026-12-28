@@ -11,7 +11,8 @@ import {
   parseClientMessage,
   parseServerEvent,
   parseServerEventFanout,
-  roomCodeSchema
+  roomCodeSchema,
+  inviteCodeSchema
 } from "../src/index.js";
 import type { RoomSummary, ServerEvent } from "../src/index.js";
 
@@ -55,6 +56,13 @@ describe("the code of a room", () => {
     for (const code of ["ABCDEFGH", "JKLMNPQR", "STUVWXYZ", "23456789"]) expect(isCode(code)).toBe(true);
     for (const other of ["ABCD234", "ABCD23456", "abcd2345", " ABCD2345", "ABCD2345\n", ""]) expect(isCode(other)).toBe(false);
     for (const sign of ["I", "O", "0", "1", "Ā", "-"]) expect(isCode(`ABCD234${sign}`)).toBe(false);
+  });
+
+  it("has the signs of a personal link's code, which is six of them", () => {
+    const isInviteCode = (code: string) => inviteCodeSchema.safeParse(code).success;
+    for (const code of ["ABCDEF", "GHJKLM", "NPQRST", "UVWXYZ", "234567", "89ABCD"]) expect(isInviteCode(code)).toBe(true);
+    for (const other of ["ABC23", "ABC2345", "abc234", " ABC234", "ABC234\n", ""]) expect(isInviteCode(other)).toBe(false);
+    for (const sign of ["I", "O", "0", "1", "Ā", "-"]) expect(isInviteCode(`ABC23${sign}`)).toBe(false);
   });
 
   it("may be mistyped in a message: the server answers that there is no such room", () => {

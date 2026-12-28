@@ -27,6 +27,7 @@ import {
 import { GameDirector, type StepResult } from "./GameDirector.js";
 import { LobbyError } from "./lobbyErrors.js";
 import { nextStepDelay, pacingDelayAfter } from "./pacing.js";
+import { seatKeptUntil, type Presence } from "./seatKeptUntil.js";
 import {
   RoomEngine,
   type HintOutcome,
@@ -202,10 +203,12 @@ export class RoomManager {
   private readonly abandonTimers = new Map<string, TurnTimerScheduler>();
   /**
    * Per-sēdvietas atvienojuma grace timeri (roomId → clientId → timeris). Ja
-   * spēlētājs paliek offline ≥ grace, viņa sēdvietu auto-forfeitē (5.6). Atceļ pie
-   * reconnect. Atsevišķi no `abandonTimers` (kas apstrādā PILNAS istabas pamešanu).
+   * spēlētājs paliek offline līdz `seatKeptUntil`, viņa sēdvietu auto-forfeitē (5.6), or frees it while the
+   * room waits. Atceļ pie reconnect. Atsevišķi no `abandonTimers` (kas apstrādā PILNAS istabas pamešanu).
    */
   private readonly seatForfeitTimers = new Map<string, Map<string, TurnTimerScheduler>>();
+  /** Of each person with a seat, as last looked (`limitSeatsOfTheGone`). */
+  private readonly presence = new Map<string, Presence>();
 
   constructor(options: RoomManagerOptions) {
     this.clock = options.clock;
@@ -468,25 +471,44 @@ export class RoomManager {
   }
 
   /**
-   * Ieplāno atvienota spēlētāja sēdvietas auto-forfeit pēc grace (5.6). `run` (net
-   * slāņa puses) izpilda re-pārbaudes + forfeit + piegādi. Atkārtots izsaukums tam
-   * pašam (roomId, clientId) atjauno timeri. Grace ≤ 0 → atspējots (testi).
+   * Somebody sat down, went, came back or left, or the match began: looks who is here now (`isOnline`), and asks anew
+   * until when the seat of everybody who is not is kept; then `giveUp` (net slāņa puses) izpilda re-pārbaudes +
+   * forfeit vai pamešanu + piegādi. A match asks only as somebody goes. Grace ≤ 0 → atspējots (testi).
    */
-  scheduleDisconnectForfeit(roomId: string, clientId: string, run: (now: number) => void): void {
+  limitSeatsOfTheGone(roomId: string, isOnline: (clientId: string) => boolean, giveUp: (clientId: string, now: number) => void): void {
     if (this.abandonGraceMs <= 0) return;
+    const room = this.lobby.getRoom(roomId);
+    const people = this.getSeatedHumans(roomId).map(({ clientId }) => {
+      const before = this.presence.get(clientId);
+      const isHere = isOnline(clientId);
+      const now = before?.isHere === isHere ? before : { isHere, since: this.clock() };
+      this.presence.set(clientId, now);
+      return { clientId, now, isNew: now !== before };
+    });
+    for (const { clientId, now, isNew } of people) {
+      if (now.isHere) {
+        this.cancelDisconnectForfeit(roomId, clientId);
+      } else if (isNew || room.status !== "IN_GAME") {
+        const until = seatKeptUntil(room, now.since, people.map((one) => one.now), this.abandonGraceMs);
+        this.scheduleDisconnectForfeit(roomId, clientId, until, giveUp);
+      }
+    }
+  }
+
+  private scheduleDisconnectForfeit(roomId: string, clientId: string, at: number, giveUp: (clientId: string, now: number) => void): void {
     const perRoom = this.seatForfeitTimers.get(roomId) ?? new Map<string, TurnTimerScheduler>();
     perRoom.get(clientId)?.cancel();
     const timer = this.createTurnScheduler();
     perRoom.set(clientId, timer);
     this.seatForfeitTimers.set(roomId, perRoom);
-    timer.schedule(this.clock() + this.abandonGraceMs, () => {
+    timer.schedule(at, () => {
       perRoom.delete(clientId);
-      run(this.clock());
+      giveUp(clientId, this.clock());
     });
   }
 
   /** Atceļ atvienojuma auto-forfeit timeri (piem. spēlētājs atgriezās). */
-  cancelDisconnectForfeit(roomId: string, clientId: string): void {
+  private cancelDisconnectForfeit(roomId: string, clientId: string): void {
     const perRoom = this.seatForfeitTimers.get(roomId);
     perRoom?.get(clientId)?.cancel();
     perRoom?.delete(clientId);
@@ -555,8 +577,14 @@ export class RoomManager {
     return this.lobby.getRoom(roomId);
   }
 
-  listRooms(): readonly RoomSummary[] {
-    return this.lobby.listRooms().map((room) => {
+  /**
+   * What the lobby lists. A public room that waits is not in it while nobody with a seat there `isHere`: a stranger
+   * would sit down at a table without people. Its link and its code lead to it all the same.
+   */
+  listRooms(isHere: (clientId: string) => boolean = () => true): readonly RoomSummary[] {
+    const isDeserted = ({ id, status, isPrivate }: RoomSummary): boolean =>
+      status === "WAITING" && !isPrivate && !this.getSeatedHumans(id).some(({ clientId }) => isHere(clientId));
+    return this.lobby.listRooms().filter((room) => !isDeserted(room)).map((room) => {
       const host = this.lobby.getRoom(room.id).hostPlayerId;
       const profile = host === undefined ? undefined : this.resolveSeatProfile?.(host);
       return profile === undefined ? room : { ...room, hostPublicKey: profile.publicKey };
@@ -623,6 +651,8 @@ export class RoomManager {
   ): { readonly room: Room; readonly startsAt: number; readonly startsNow: boolean } {
     const roomId = this.requireRoomOf(clientId);
     const startingRoom = this.lobby.startGame(roomId, clientId); // host + min-to-start → STARTING
+    // Who is away has gone from this match only now: it gives them its whole time to come back.
+    for (const human of this.getSeatedHumans(roomId)) this.presence.delete(human.clientId);
 
     // Lobby cilvēku/botu sastāvs → dzinēja spēlētāji. Sēdvietas indekss i atbilst
     // core spēlētājam String(i+1) (sk. corePlayerIdForSeat / createNewGame).
@@ -750,6 +780,7 @@ export class RoomManager {
 
   /** Izņem dalību un (ja tā tiešām pastāvēja) paziņo dalības-zaudēšanas novērotājam. */
   private departMember(clientId: string): void {
+    this.presence.delete(clientId);
     if (this.clientRoom.delete(clientId)) {
       this.memberDepartedHandler?.(clientId);
     }

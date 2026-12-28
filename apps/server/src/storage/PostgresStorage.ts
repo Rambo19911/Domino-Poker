@@ -863,6 +863,9 @@ export class PostgresStorage
         await client.query("ROLLBACK");
         return "in_cup";
       }
+      // Two who blocked each other share these rows, and the deletion of an account takes its own ones first: two deleted
+      // at once would each hold what the other needs. In one order the later one waits. Friends share one row, so they do anyway.
+      await client.query(`SELECT 1 FROM user_blocks WHERE user_id = $1 OR blocked_id = $1 ORDER BY user_id, blocked_id FOR UPDATE`, [userId]);
       await client.query(`UPDATE cup_donations SET display_name = $2 WHERE user_id = $1`, [userId, FORMER_PLAYER]);
       // PIRMS dzēšanas anonimizē piesaistītās login_attempts rindas (FK SET NULL anulē tikai
       // user_id, bet username_tried/ip/user_agent saglabātu PII — Codex/D5). Tad DELETE users.

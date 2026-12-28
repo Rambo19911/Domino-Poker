@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 
-import { FRIENDS_CONFIG, INVITE_COINS, openedParcelSchema, parcelsSchema, REWARDS, STARTING_COINS, TROPHY_IDS, WALLET_LIMIT, type Parcel } from "@domino-poker/shared";
+import { FRIENDS_CONFIG, INVITE_COINS, openedParcelSchema, parcelsSchema, REWARDS, STARTING_COINS, STORE_CATALOG, TROPHY_IDS, WALLET_LIMIT, WEEKLY_TASKS, type Parcel } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -15,7 +15,9 @@ import { ReferralStore } from "../../src/storage/ReferralStore.js";
 import { rowsOf } from "../../src/storage/script.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { LoadoutService } from "../../src/store/LoadoutService.js";
+import { StoreService } from "../../src/store/StoreService.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
+import { WeeklyTaskService } from "../../src/weekly/WeeklyTaskService.js";
 import { createTestSchema, describeIfPostgres, postgresUrl, type TestSchema } from "../cup/pgSchema.js";
 import { DyingPool } from "../dyingPool.js";
 import { expectNoAccountIds, type SentText } from "../noAccountIds.js";
@@ -62,11 +64,13 @@ describe.each([
     let wallet: WalletService;
     let referrals: ReferralStore;
     let ask: Ask;
+    let service: ParcelService;
     let closers: (() => Promise<unknown>)[];
     /** Whose pages were told of something, and what they were told is in the purse. */
     let told: string[];
     let sent: SentText[];
     let friends: number;
+    let logged: string[];
 
     type Ask = (who: string | null, method: string, path: string, body?: unknown) => Promise<[status: number, answer: unknown]>;
 
@@ -74,7 +78,7 @@ describe.each([
       ({ storage, again, drop } = await open());
       // Later than the step of the database: these are accounts of this release.
       now = Date.now() + DAY;
-      [closers, told, sent, friends] = [[], [], [], 0];
+      [closers, told, sent, friends, logged] = [[], [], [], 0, []];
       wallet = new WalletService({ coins: storage, clock: () => now });
       referrals = new ReferralStore(storage);
       ask = await serve(storage);
@@ -99,11 +103,13 @@ describe.each([
       const deeds = { patrons: db, referrals: new ReferralStore(db) };
       const profiles = new ProfileService({ store: db, wallet: purses, loadouts: new LoadoutService({ store: db, wallet: purses, clock, ...deeds }), ...deeds });
       const nameOf = (userId: string): string => userId.replace("account-", "");
-      const service = new ParcelService({
+      service = new ParcelService({
         db,
         profiles,
         onOpened: (userId, { awarded, balance }) => void told.push(`${nameOf(userId)} ${awarded} ${balance}`),
-        clock
+        onLaid: (userId) => void told.push(`${nameOf(userId)} has a new box`),
+        clock,
+        log: (line) => void logged.push(line)
       });
       const auth = {
         resolveToken: async (token: string) => {
@@ -280,8 +286,8 @@ describe.each([
 
       it("of everything there is to earn: each once, but for what comes with a purchase", async () => {
         const all = { owned: ["frame.gold-casino", ...REWARDS.map(({ id }) => id)], trophies: TROPHY_IDS };
-        const service = new ParcelService({ db: storage, profiles: { belongings: async () => all }, onOpened: () => undefined, clock: () => now });
-        const { parcels } = await service.waiting(idOf("ann"));
+        const everything = new ParcelService({ db: storage, profiles: { belongings: async () => all }, onOpened: () => undefined, onLaid: () => undefined, clock: () => now, log: () => undefined });
+        const { parcels } = await everything.waiting(idOf("ann"));
         const bought = REWARDS.filter(({ kind }) => kind === "tile_back" || kind === "theme");
         expect(parcels.map(({ item }) => item).sort()).toEqual([...REWARDS.filter((one) => !bought.includes(one)).map(({ id }) => id), ...TROPHY_IDS].sort());
         expect(parcels.filter(({ why }) => why.of !== "newThing").map(({ item, why }) => [item, why])).toEqual([
@@ -296,6 +302,80 @@ describe.each([
         await buy("title.night-owl");
         await buy("frame.gold-casino");
         expect(await waiting("ann")).toEqual([]);
+      });
+
+      describe("in the lobby itself, where no page asks again: its pages are told once, when there is a box", () => {
+        const [doubles, slayer, roller] = ["reward.title.lord-of-doubles", "trophy.boss-slayer", "trophy.high-roller"];
+        let looks: Promise<void>[];
+        let store: StoreService;
+        const look = (userId: string): void => void looks.push(service.look(userId));
+
+        beforeEach(async () => {
+          looks = [];
+          store = new StoreService(wallet, { onPurchase: look });
+          await storage.applyLedger({ id: "rich", userId: idOf("ann"), delta: 50_000_000, reason: "admin_adjust", ref: "rich", now });
+          // As the lobby opened.
+          expect(await waiting("ann")).toEqual([]);
+        });
+        const buy = async (item: string): Promise<void> => {
+          expect(await store.purchase(idOf("ann"), item, now)).toMatchObject({ ok: true });
+          await Promise.all(looks);
+        };
+
+        it("the last engraving of a set in the vault", async () => {
+          for (const level of [1, 2]) {
+            for (let pip = 0; pip <= 6; pip += 1) {
+              expect(told).toEqual([]);
+              await buy(`vault.${pip}-${pip}.${level}`);
+            }
+          }
+          expect(told).toEqual(["ann has a new box"]);
+          expect(await things("ann")).toEqual([doubles]);
+          await buy("vault.0-1.1");
+          await buy("vault.0-1.1");
+          expect(told).toHaveLength(1);
+        });
+
+        it("the purchase that makes a High Roller", async () => {
+          let worth = 0;
+          for (const { id, price } of STORE_CATALOG.filter(({ requires, retired, hidden, season }) => !requires && !retired && !hidden && !season).sort((a, b) => b.price - a.price)) {
+            if (worth >= 10_000_000) break;
+            expect(told, id).toEqual([]);
+            await buy(id);
+            worth += price;
+          }
+          expect(told).toEqual(["ann has a new box"]);
+          expect(await things("ann")).toEqual([roller]);
+        });
+
+        it("the week's reward for the bosses, and no other of the week", async () => {
+          const weekly = new WeeklyTaskService({ stats: { countMpFinishedSince: async () => 99, countSpTaskWins: async () => 99 }, wallet, clock: () => now, onClaimed: look });
+          const [bosses, others] = [WEEKLY_TASKS.filter((task) => "variant" in task), WEEKLY_TASKS.filter((task) => !("variant" in task))];
+          for (const { id } of [...others, ...bosses, ...bosses]) {
+            expect(await weekly.claim(idOf("ann"), id, now)).toMatchObject({ ok: true });
+            await Promise.all(looks);
+            expect(told, id).toHaveLength(bosses.some((task) => task.id === id) ? 1 : 0);
+          }
+          expect(await things("ann")).toEqual([slayer]);
+          expect(looks).toHaveLength(others.length + bosses.length);
+        });
+
+        it("however many look at once, and never for what an account from before the parcels has long had", async () => {
+          await giveToACup("ann");
+          await join("cat", Date.now() - DAY);
+          await giveToACup("cat");
+          await Promise.all(["ann", "cat", "ann", "cat", "ann", "ann", "ann", "ann"].map((who) => service.look(idOf(who))));
+          expect(told).toEqual(["ann has a new box"]);
+          expect([await things("ann"), await things("cat")]).toEqual([["reward.emblem.club-patron", "trophy.club-patron"], []]);
+        });
+
+        it("a database that fails costs nobody the purchase, and the log does not say whose it was", async () => {
+          vi.spyOn(ParcelStore.prototype, "lay").mockRejectedValueOnce(new Error("account-ann"));
+          await buy("vault.0-0.1");
+          expect(logged).toEqual(["[parcels] nobody was told whether a new thing waits (Error)"]);
+          expect(told).toEqual([]);
+          vi.restoreAllMocks();
+        });
       });
 
       describe("before there were parcels", () => {

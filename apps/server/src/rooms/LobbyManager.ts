@@ -1,11 +1,11 @@
 import {
   BOT_ID_PREFIX,
+  CODE_ALPHABET,
   defaultRoomNumberOfRounds,
   maxRoomNumberOfRounds,
   MAX_ENTRY_FEE,
   MIN_ENTRY_FEE,
   minRoomNumberOfRounds,
-  ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   roomCodeSchema
 } from "@domino-poker/shared";
@@ -548,7 +548,7 @@ function defaultRoomCode(): string {
   const bytes = globalThis.crypto.getRandomValues(new Uint8Array(ROOM_CODE_LENGTH));
   let code = "";
   for (const byte of bytes) {
-    code += ROOM_CODE_ALPHABET[byte & 31];
+    code += CODE_ALPHABET[byte & 31];
   }
   return code;
 }

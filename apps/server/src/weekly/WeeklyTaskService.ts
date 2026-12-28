@@ -108,6 +108,8 @@ export interface WeeklyTaskServiceOptions {
   readonly minMsPerRound?: number;
   /** Testiem injicējams; noklusējums `WEEKLY_TASK_MIN_GAME_MS_FLOOR`. */
   readonly minGameMsFloor?: number;
+  /** Told when a reward is in the ledger, before the player gets the answer. */
+  readonly onClaimed?: (userId: string) => void;
 }
 
 /** UTC nedēļas sākums (pirmdiena 00:00, ms). `getUTCDay()`: 0=svētdiena → pārkārto uz 0=pirmdiena. */
@@ -134,6 +136,7 @@ export class WeeklyTaskService {
   private readonly launchEpochMs: number;
   private readonly minMsPerRound: number;
   private readonly minGameMsFloor: number;
+  private readonly onClaimed: (userId: string) => void;
   /** Per-lietotāja ķēde (serializē check-then-act; pašattīrās). */
   private readonly withUserLock = createUserLock();
 
@@ -144,6 +147,7 @@ export class WeeklyTaskService {
     this.launchEpochMs = options.launchEpochMs ?? FEATURE_LAUNCH_EPOCH_MS;
     this.minMsPerRound = options.minMsPerRound ?? WEEKLY_TASK_MIN_MS_PER_ROUND;
     this.minGameMsFloor = options.minGameMsFloor ?? WEEKLY_TASK_MIN_GAME_MS_FLOOR;
+    this.onClaimed = options.onClaimed ?? (() => undefined);
   }
 
   /** SP min-ilguma vārti šim raundu skaitam (anti-abuse; skalēts + grīda). */
@@ -254,6 +258,7 @@ export class WeeklyTaskService {
         claimRef(week, task.id),
         task.rewardCoins
       );
+      this.onClaimed(userId);
       return {
         ok: true,
         awarded: applied ? task.rewardCoins : 0,

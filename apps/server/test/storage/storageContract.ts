@@ -3385,6 +3385,18 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
       });
     });
 
+    it("accounts that blocked each other are deleted at once, and none is refused because they waited for each other", async () => {
+      for (let round = 0; round < 40; round += 1) {
+        const ids = ["ann", "bob", "cat"].map((name) => `${name}-${round}`);
+        for (const id of ids) await storage.createUser(makeUser({ id, username: id, usernameNorm: id }));
+        for (const id of ids) {
+          for (const other of ids.filter((one) => one !== id)) await query(`INSERT INTO user_blocks (user_id, blocked_id, created_at) VALUES ('${id}', '${other}', 1)`);
+        }
+        expect(await Promise.allSettled(ids.map((id) => storage.hardDeleteUser(id)))).toEqual(ids.map(() => ({ status: "fulfilled", value: "deleted" })));
+      }
+      expect(await query("SELECT user_id FROM user_blocks")).toEqual([]);
+    });
+
     describe("the public key of an account", () => {
       const picture = { contentType: "image/webp", bytes: new Uint8Array([1, 2, 3]), updatedAt: 4242 };
       /** The account as the release before this one makes it: it does not know the column. */

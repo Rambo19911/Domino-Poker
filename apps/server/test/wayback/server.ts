@@ -5,6 +5,9 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
+import { PROTOCOL_VERSION } from "@domino-poker/shared";
+import { WebSocket } from "ws";
+
 import { newcomer } from "../../../../tests/e2e/newcomer.js";
 
 export interface Release {
@@ -27,6 +30,8 @@ export interface Server {
   signIn(account: Account): Promise<Account>;
   /** What the server answers the account: to a GET, or with a `body` to a POST. A refusal is an error. */
   ask<Answer>(account: Account, path: string, body?: unknown): Promise<Answer>;
+  /** The account opens the game: from now on it is online, for half a minute if nobody opens it again. */
+  visit(account: Account): Promise<void>;
   /** Everything it has said so far. */
   log(): string;
   /** What of it were errors. */
@@ -127,7 +132,7 @@ export const lastLines = (log: string): string => `The last lines of its server:
 /** All accounts of a run are in one database. */
 let accounts = 0;
 
-function player(origin: string): Pick<Server, "register" | "signIn" | "ask"> {
+function player(origin: string): Pick<Server, "register" | "signIn" | "ask" | "visit"> {
   const request = async <Answer>(path: string, token: string | undefined, body: unknown): Promise<Answer> => {
     const method = body === undefined ? "GET" : "POST";
     const response = await fetch(origin + path, {
@@ -150,7 +155,16 @@ function player(origin: string): Pick<Server, "register" | "signIn" | "ask"> {
       return enter("/auth/register", username, { email: `${username}@example.test` });
     },
     signIn: ({ name }) => enter("/auth/login", name),
-    ask: (account, path, body) => request(path, account.token, body)
+    ask: (account, path, body) => request(path, account.token, body),
+    visit: async ({ name, token }) => {
+      const line = new WebSocket(`${origin.replace("http", "ws")}/ws/social`, { headers: newcomer(), handshakeTimeout: HANGS_MS });
+      await once(line, "open");
+      line.send(JSON.stringify({ type: "HELLO", protocolVersion: PROTOCOL_VERSION, clientBuild: "way-back", clientId: name, authToken: token }));
+      const [answer] = (await once(line, "message")) as [Buffer];
+      line.close();
+      const { type } = JSON.parse(answer.toString()) as { type: string };
+      if (type !== "WELCOME") throw new Error(`${name} came and was told ${type}`);
+    }
   };
 }
 

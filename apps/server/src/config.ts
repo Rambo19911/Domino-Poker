@@ -25,6 +25,11 @@ const DEFAULT_PRE_GAME_DELAY_MS = 10_000;
 const DEFAULT_BOT_PACE_MS = 800;
 const DEFAULT_TRICK_PAUSE_MS = 1700;
 const DEFAULT_ABANDON_GRACE_MS = 60_000;
+/**
+ * For so long a room that waits is kept for whoever has gone to call their friends to it: on a phone the link is sent
+ * from another app, and the connection of a page that is not seen is cut.
+ */
+export const INVITE_GRACE_MS = 10 * 60_000;
 const DEFAULT_LOBBY_STATE_DEBOUNCE_MS = 200;
 const DEFAULT_CHAT_HISTORY_LIMIT = 50;
 const FREE_TRANSLATE_MONTHLY_CHARS = 500_000;
@@ -91,7 +96,7 @@ export interface ServerConfig {
   botPaceMs: number;
   /** Pauze pēc pabeigta trika ms (`TRICK_PAUSE_MS`; noklusējums 1700; ≥1500 — web klienta triku-aizture). */
   trickPauseMs: number;
-  /** Grace ms pirms auto-forfeit/istabas iznīcināšanas pēc atvienošanās (`ABANDON_GRACE_MS`; noklusējums 60000). */
+  /** Grace ms pirms auto-forfeit/istabas iznīcināšanas pēc atvienošanās, and before a seat in a room that waits is free if somebody else is there (`ABANDON_GRACE_MS`; noklusējums 60000). */
   abandonGraceMs: number;
   /** LOBBY_STATE broadcastu koalescēšanas logs ms (`LOBBY_STATE_DEBOUNCE_MS`; noklusējums 200; 0 = tūlītējs). */
   lobbyStateDebounceMs: number;

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-import { FRIENDS_CONFIG, INVITE_COINS, type ParcelWhy } from "@domino-poker/shared";
+import { CODE_ALPHABET, FRIENDS_CONFIG, INVITE_CODE_LENGTH, INVITE_COINS, type ParcelWhy } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { avatarOf, integer, personColumns } from "../cup/cupRows.js";
@@ -133,9 +133,7 @@ export class ReferralStore {
 const CLAIM_MS = FRIENDS_CONFIG.claimHours * 3_600_000;
 const PAID_MS = FRIENDS_CONFIG.paidDays * DAY_MS;
 
-/** The signs of a room's code: 32, none of them easily taken for another. A byte gives each of them equally often. */
-const SIGNS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const newInviteCode = (): string => Array.from(randomBytes(6), (byte) => SIGNS[byte % SIGNS.length]).join("");
+const newInviteCode = (): string => Array.from(randomBytes(INVITE_CODE_LENGTH), (byte) => CODE_ALPHABET[byte % CODE_ALPHABET.length]).join("");
 
 function* codeOf(userId: string, newCode: () => string, now: number): Script<string> {
   const codes = z.object({ code: z.string() });

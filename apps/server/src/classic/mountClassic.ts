@@ -131,7 +131,7 @@ export function mountClassic(options: MountClassicOptions): ClassicModule | unde
       log(`[classic] reconcile failed (${failureKind(error)})`);
     }
   };
-  const loop = (options.startLoop ?? startWakeLoop)(reconcile, RECONCILE_INTERVAL_MS);
+  const loop = (options.startLoop ?? startWakeLoop)(reconcile, RECONCILE_INTERVAL_MS, "classic");
   return {
     rooms,
     extension: classicGateway(rooms, { clock, profileOf: options.profileOf }),

@@ -38,7 +38,7 @@ export class SwitchService {
 
   async start(): Promise<void> {
     await this.read();
-    this.loop = startWakeLoop(() => this.readAgain(), READ_EVERY_MS);
+    this.loop = startWakeLoop(() => this.readAgain(), READ_EVERY_MS, "switches");
   }
 
   /** Resolves when the reading under way is done: the database may be closed then. */

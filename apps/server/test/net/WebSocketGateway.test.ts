@@ -564,10 +564,10 @@ describe("WebSocketGateway ban enforcement (Phase 3.1, D1)", () => {
     await flush();
     expect(conn.isClosed).toBe(false);
     // Cits userId → neaiztiek šo savienojumu.
-    gateway.disconnectUser("someone-else", "banned");
+    gateway.disconnectUser("someone-else", "banned", false);
     expect(conn.isClosed).toBe(false);
     // Banotā userId → atvieno + FORBIDDEN.
-    gateway.disconnectUser("u3", "You have been banned.");
+    gateway.disconnectUser("u3", "You have been banned.", false);
     expect(conn.isClosed).toBe(true);
     expect(conn.sent.some((e) => e.type === "ERROR" && e.code === "FORBIDDEN")).toBe(true);
     expect(gateway.onlineCount()).toBe(0);

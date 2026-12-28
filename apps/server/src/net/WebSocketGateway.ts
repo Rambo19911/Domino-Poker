@@ -604,9 +604,11 @@ export class WebSocketGateway implements GatewayHub {
   /**
    * Atvieno visas dotā banotā lietotāja aktīvās WS sesijas (Fāze 3.1, D1(b) izpilde). Izsauc
    * `BanService` pēc bana saglabāšanas (push, NE poll). Kombinēts ar handshake pārbaudi un
-   * auth tokenu atsaukšanu, banots konts nevar palikt autentificēts.
+   * auth tokenu atsaukšanu, banots konts nevar palikt autentificēts. The same for one that is deleted. Its players
+   * leave a room that waits, also those whose page is away just now.
    */
-  disconnectUser(userId: string, reason: string): void {
+  disconnectUser(userId: string, reason: string, isDeleted: boolean): void {
+    const players = this.sessions.playersOf(userId);
     for (const ctx of [...this.contexts.values()]) {
       if (ctx.state === "connected" && ctx.identity?.userId === userId) {
         ctx.conn.send(errorEvent("FORBIDDEN", reason));
@@ -618,6 +620,7 @@ export class WebSocketGateway implements GatewayHub {
         });
       }
     }
+    this.router.onAccountEnded(this, players, isDeleted);
   }
 
   /**

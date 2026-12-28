@@ -2,9 +2,9 @@ import type { AddressInfo } from "node:net";
 
 import { parsePublicKey } from "@domino-poker/shared";
 import sharp from "sharp";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AuthService } from "../../src/auth/AuthService.js";
+import { AuthService, type BanInfo } from "../../src/auth/AuthService.js";
 import { createAuthHandler, type LoginAttemptInfo } from "../../src/http/authRoutes.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
 import { LeaderboardService } from "../../src/leaderboard/LeaderboardService.js";
@@ -24,6 +24,8 @@ describe("auth HTTP routes (integration)", () => {
   /** Takes what is written down of each sign-in. */
   let record: (attempt: LoginAttemptInfo) => void;
   let attempts: LoginAttemptInfo[];
+  /** The ban of the address every request here comes from, asked for each time. */
+  let banOfAddress: () => BanInfo | undefined;
 
   beforeEach(async () => {
     storage = new SqliteStorage({ filename: ":memory:" });
@@ -40,6 +42,7 @@ describe("auth HTTP routes (integration)", () => {
     frozen = new Set();
     attempts = [];
     record = (attempt) => attempts.push(attempt);
+    banOfAddress = () => undefined;
     server = createHealthHttpServer({
       apiHandlers: [
         createAuthHandler({
@@ -51,6 +54,7 @@ describe("auth HTTP routes (integration)", () => {
           trustProxy: false,
           onUsernameChanged: (userId) => usernameChanged.push(userId),
           onLoginAttempt: (attempt) => record(attempt),
+          isIpBanned: async () => banOfAddress(),
           nameFrozen: (userId) => Promise.resolve(frozen.has(userId))
         })
       ]
@@ -217,6 +221,40 @@ describe("auth HTTP routes (integration)", () => {
     }
     // 6. pieprasījums ar vēl citu spoofotu IP — joprojām bloķēts, jo XFF tiek ignorēts.
     expect((await register(6)).status).toBe(429);
+  });
+
+  describe("from a banned address", () => {
+    const BAN: BanInfo = { reason: "spam", durationLabel: "7 days", expiresAt: 1_900_000_000_000 };
+    const REFUSED = [403, { error: "banned", reason: "spam", durationLabel: "7 days", until: 1_900_000_000_000 }];
+    const bob = { username: "Bob", password: "secret123", email: "bob@x.co" };
+    const answerOf = async (response: Response): Promise<unknown> => [response.status, await response.json()];
+
+    it("no account can be made, and the answer is that of the sign-in", async () => {
+      await registerUser("Alice");
+      attempts.length = 0;
+      banOfAddress = () => BAN;
+
+      expect(await answerOf(await post("/auth/register", bob))).toEqual(REFUSED);
+      expect(await answerOf(await post("/auth/login", { username: "Alice", password: "secret123" }))).toEqual(REFUSED);
+      expect(attempts).toEqual([]);
+      banOfAddress = () => undefined;
+      expect((await post("/auth/register", bob)).status).toBe(200);
+    });
+
+    it.each([
+      ["register", bob],
+      ["login", { username: "Alice", password: "secret123" }]
+    ] as const)("whoever is banned in the middle of a %s does not get in", async (way, body) => {
+      await registerUser("Alice");
+      const made = vi.spyOn(AuthService.prototype, way);
+      const answers = [undefined, BAN];
+      banOfAddress = () => answers.shift();
+
+      expect(await answerOf(await post(`/auth/${way}`, body))).toEqual(REFUSED);
+      const { token } = (await made.mock.results[0]!.value) as { token: string };
+      expect((await fetch(`${base}/auth/me`, { headers: { authorization: `Bearer ${token}` } })).status).toBe(401);
+      made.mockRestore();
+    });
   });
 
   it("logs in and rejects wrong credentials", async () => {

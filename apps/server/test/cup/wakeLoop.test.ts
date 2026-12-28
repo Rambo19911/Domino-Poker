@@ -22,7 +22,7 @@ describe("the cup's wake loop", () => {
     let wakes = 0;
     const loop = startWakeLoop(async () => {
       wakes += 1;
-    }, 1_000);
+    }, 1_000, "cup");
     expect(wakes).toBe(1);
 
     await vi.advanceTimersByTimeAsync(999);
@@ -45,7 +45,7 @@ describe("the cup's wake loop", () => {
       return new Promise<void>((resolve) => {
         finish = resolve;
       });
-    }, 1_000);
+    }, 1_000, "cup");
 
     await vi.advanceTimersByTimeAsync(5_000);
     expect(started).toBe(1);
@@ -68,7 +68,8 @@ describe("the cup's wake loop", () => {
             resolve();
           };
         }),
-      1_000
+      1_000,
+      "cup"
     );
     let stopped = false;
     const stopping = loop.stop().then(() => {
@@ -88,7 +89,7 @@ describe("the cup's wake loop", () => {
     let wakes = 0;
     const loop = startWakeLoop(async () => {
       wakes += 1;
-    }, 1_000);
+    }, 1_000, "cup");
     await vi.advanceTimersByTimeAsync(300);
     expect(wakes).toBe(1);
 
@@ -111,7 +112,7 @@ describe("the cup's wake loop", () => {
       return new Promise<void>((resolve) => {
         finish = resolve;
       });
-    }, 1_000);
+    }, 1_000, "cup");
 
     loop.kick();
     loop.kick();
@@ -138,7 +139,7 @@ describe("the cup's wake loop", () => {
             fail = reject;
           })
         : Promise.resolve();
-    }, 1_000);
+    }, 1_000, "cup");
 
     loop.kick();
     fail(new RangeError("SECRET"));
@@ -157,7 +158,7 @@ describe("the cup's wake loop", () => {
       return new Promise<void>((resolve) => {
         finish = resolve;
       });
-    }, 1_000);
+    }, 1_000, "cup");
 
     loop.kick();
     const stopping = loop.stop();
@@ -180,7 +181,7 @@ describe("the cup's wake loop", () => {
           detail: "Failing row contains (cup-2026-W51, SECRET-IN-DETAIL)."
         });
       }
-    }, 1_000);
+    }, 1_000, "cup");
 
     await vi.advanceTimersByTimeAsync(1_000);
 
@@ -192,16 +193,16 @@ describe("the cup's wake loop", () => {
   it("names a failure that has no code by its kind alone", async () => {
     const loop = startWakeLoop(async () => {
       throw new TypeError("SECRET");
-    }, 1_000);
+    }, 1_000, "cup");
     await loop.stop();
 
     expect(errors).toEqual(["[cup] wake failed: TypeError"]);
   });
 
-  it("names a thrown value that is not an error without printing it", async () => {
-    const loop = startWakeLoop(() => Promise.reject("SECRET"), 1_000);
+  it("says whose loop it is, and names a thrown value that is not an error without printing it", async () => {
+    const loop = startWakeLoop(() => Promise.reject("SECRET"), 1_000, "social");
     await loop.stop();
 
-    expect(errors).toEqual(["[cup] wake failed: unknown"]);
+    expect(errors).toEqual(["[social] wake failed: unknown"]);
   });
 });

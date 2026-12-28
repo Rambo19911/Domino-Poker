@@ -381,7 +381,7 @@ export class PlayWorld {
             .finally(() => this.wakes.delete(running));
           this.wakes.add(running);
           return running;
-        }, 24 * 60 * 60 * 1000)
+        }, 24 * 60 * 60 * 1000, "cup")
     });
     this.service = parts.service;
     this.conductor = parts.conductor;
