@@ -27,8 +27,9 @@ import { isSoloGameStore, type NewSoloGame, type SoloGameStore } from "../../src
 import type { SpTokenRecord, SpTokenStore } from "../../src/storage/SpTokenStore.js";
 import type { MatchStartedRecord, StoragePort } from "../../src/storage/StoragePort.js";
 import { SwitchStore, type SwitchChange } from "../../src/storage/SwitchStore.js";
-import { TeamStore, type Founded, type Left, type NewTeam } from "../../src/storage/TeamStore.js";
+import { lastSight, TeamStore, type Founded, type Left, type NewTeam, type Presence } from "../../src/storage/TeamStore.js";
 import { isWheelStore, type DrawnWheelSpin, type WheelStore } from "../../src/storage/WheelStore.js";
+import { AWAY_MS } from "../../src/teams/nextLeader.js";
 
 /**
  * Parametrizēta `StoragePort` kontrakt-svīta (Fāze 3, 13. punkts). Vienas un tās
@@ -3593,10 +3594,14 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
 
     describe("teams: founded, asked, let in, left and closed", () => {
       const NOW = 1_800_000_000_000;
+      /** Since when who is here now has been. */
+      const here = new Map<string, number>();
+      const presence: Presence = { onlineSince: (userId) => here.get(userId), absentSince: (now) => now - AWAY_MS };
       let teams: TeamStore;
 
       beforeEach(async () => {
-        teams = new TeamStore(storage);
+        here.clear();
+        teams = new TeamStore(storage, presence);
         for (const id of ["ann", "bob", "cat"]) await join(id);
       });
 
@@ -3724,7 +3729,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
 
       it("an invite code that another team has is drawn again, also when that team is closed", async () => {
         const codes = ["AAAAAA", "AAAAAA", "AAAAAA", "BBBBBB"];
-        teams = new TeamStore(storage, () => codes.shift()!);
+        teams = new TeamStore(storage, presence, () => codes.shift()!);
         await leave("ann", await teamOf("ann"));
         await teamOf("bob");
         expect(await query("SELECT invite_code FROM teams ORDER BY invite_code")).toEqual([{ invite_code: "AAAAAA" }, { invite_code: "BBBBBB" }]);
@@ -3765,7 +3770,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await query(`SELECT user_id, team_id, how, share, reason, seen FROM team_departures WHERE left_at = ${NOW + 5}`)).toEqual([{ user_id: "bob", team_id: teamId, how: "left", share: null, reason: null, seen: 1 }]);
       });
 
-      it("a leader who leaves, or whose account is gone, is followed by who joined first", async () => {
+      it("a leader who leaves, or whose account is gone, is followed by who joined first of those who are equally fresh", async () => {
         const teamId = await teamOf("ann");
         for (const id of ["dan", "eve"]) await join(id);
         await put(teamId, "bob", NOW + 3);
@@ -3779,6 +3784,190 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await storage.hardDeleteUser("dan");
         await leave("cat", teamId);
         expect([await leaderOf(teamId), (await lines(teamId)).slice(3)]).toEqual(["eve", ["4 left, cat, CAT", "5 leader, eve, EVE"]]);
+      });
+
+      const DAY = 86_400_000;
+      const HOUR = DAY / 24;
+      const seen = (id: string, at: number | null) => query(`UPDATE users SET last_seen_at = ${at} WHERE id = '${id}'`);
+      const ban = (id: string, change: { readonly kind?: "temporary"; readonly expiresAt?: number; readonly revokedAt?: number } = {}) =>
+        storage.createBan({ id: `ban of ${id}`, userId: id, ip: undefined, reason: "x", kind: "permanent", durationLabel: "x", expiresAt: undefined, createdAt: NOW, revokedAt: undefined, createdBy: "admin", ...change });
+
+      it("a leader who was banned a second ago is followed by the freshest", async () => {
+        const teamId = await teamOf("ann");
+        for (const id of ["dan", "eve"]) await join(id);
+        for (const [n, id] of ["bob", "cat", "dan", "eve"].entries()) await put(teamId, id, NOW + 1 + n);
+        for (const [id, at] of [["ann", NOW + 4], ["bob", NOW + 1], ["cat", NOW + 3], ["dan", NOW + 2]] as const) await seen(id, at);
+        await ban("ann");
+
+        await leave("eve", teamId);
+
+        expect([await leaderOf(teamId), await members(), (await lines(teamId)).at(-1)]).toEqual(["cat", ["ann", "bob", "cat", "dan"], "3 leader, cat, CAT"]);
+      });
+
+      const check = (teamId: string, at = NOW + 5) => teams.checkLeader(teamId, at);
+      const handOver = (teamId: string, memberId: string, leaderId = "ann", at = NOW + 5) => teams.handOver({ leaderId, teamId, memberId }, at);
+
+      it("a leader who is away for ten days is followed by the freshest, once; where all are away it is whoever comes first", async () => {
+        const teamId = await teamOf("ann");
+        for (const id of ["bob", "cat"]) await put(teamId, id);
+        const at = NOW + 20 * DAY;
+        await seen("ann", at - 10 * DAY + 1);
+        await seen("bob", at - 2 * DAY);
+        await seen("cat", at - DAY);
+        expect([await check(teamId, at), await leaderOf(teamId)]).toEqual([{ isNew: false }, "ann"]);
+
+        // Who is here now comes before who was seen last, and of two who are here the one who came last.
+        here.set("bob", at - HOUR);
+        expect([await check(teamId, at + 1), await leaderOf(teamId), await check(teamId, at + 1)]).toEqual([{ isNew: true }, "bob", { isNew: false }]);
+        expect(await lines(teamId)).toEqual(["1 created, ann, ANN", "2 leader, bob, BOB"]);
+        here.clear();
+        expect([await check(teamId, at + 8 * DAY), await leaderOf(teamId)]).toEqual([{ isNew: true }, "cat"]);
+
+        // The team sleeps. The one who comes first may be the leader, or not.
+        const later = at + 60 * DAY;
+        expect([await check(teamId, later), await leaderOf(teamId)]).toEqual([{ isNew: false }, "cat"]);
+        await seen("cat", later);
+        expect(await check(teamId, later)).toEqual({ isNew: false });
+        await seen("ann", later + 30 * DAY);
+        expect([await check(teamId, later + 30 * DAY), await leaderOf(teamId), await members()]).toEqual([{ isNew: true }, "ann", ["ann", "bob", "cat"]]);
+      });
+
+      it("a ban that is over, or was taken back, takes the team from nobody", async () => {
+        const teamId = await teamOf("ann");
+        await put(teamId, "bob");
+        for (const id of ["ann", "bob"]) await seen(id, NOW);
+        await ban("ann", { kind: "temporary", expiresAt: NOW + 5 });
+        expect([await check(teamId), await leaderOf(teamId)]).toEqual([{ isNew: false }, "ann"]);
+        expect([await check(teamId, NOW + 4), await leaderOf(teamId)]).toEqual([{ isNew: true }, "bob"]);
+        await ban("bob", { revokedAt: NOW + 1 });
+        expect([await check(teamId), await leaderOf(teamId)]).toEqual([{ isNew: false }, "bob"]);
+      });
+
+      it("a team whose leader's account is gone gets another; one in which nobody is, or that is closed, gets none", async () => {
+        const teamId = await teamOf("ann");
+        for (const id of ["bob", "cat"]) await put(teamId, id);
+        await seen("cat", NOW);
+        await storage.hardDeleteUser("ann");
+        // A last press of theirs, that was on its way.
+        expect(await handOver(teamId, "bob")).toBe("not_leader");
+        expect([await check(teamId), await leaderOf(teamId), (await lines(teamId)).at(-1)]).toEqual([{ isNew: true }, "cat", "2 leader, cat, CAT"]);
+
+        for (const id of ["bob", "cat"]) await storage.hardDeleteUser(id);
+        expect([await check(teamId), await leaderOf(teamId), await check("no team")]).toEqual([{ isNew: false }, "cat", "gone"]);
+        await query(`UPDATE teams SET closed_at = ${NOW} WHERE id = '${teamId}'`);
+        expect(await check(teamId)).toBe("gone");
+      });
+
+      it("the leader hands the team over, stays a member, and can get it back", async () => {
+        const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+        await put(owls, "cat");
+        await join("dan");
+        for (const [who, by] of [["bob", "ann"], ["dan", "ann"], ["nobody", "ann"]] as const) expect(await handOver(owls, who, by), who).toBe("not_member");
+        for (const by of ["cat", "bob", "dan"]) expect(await handOver(owls, "cat", by), by).toBe("not_leader");
+        expect([await handOver("no team", "cat"), await handOver(foxes, "bob")]).toEqual(["not_leader", "not_leader"]);
+        expect(await handOver(owls, "ann")).toEqual({ isNew: false });
+        expect([await leaderOf(owls), (await lines(owls)).length]).toEqual(["ann", 1]);
+
+        expect(await handOver(owls, "cat")).toEqual({ isNew: true });
+
+        expect([await leaderOf(owls), await leaderOf(foxes), await members()]).toEqual(["cat", "bob", ["ann", "bob", "cat"]]);
+        expect(await handOver(owls, "cat")).toBe("not_leader");
+        expect(await handOver(owls, "ann", "cat")).toEqual({ isNew: true });
+        // Whom it is about, and who did it: the page says both.
+        const told = (await query(`SELECT seq, kind, author_id, data FROM team_messages WHERE team_id = '${owls}' AND seq > 1 AND created_at = ${NOW + 5} ORDER BY seq`)) as readonly { data: unknown }[];
+        expect(told.map(({ data, ...line }) => ({ ...line, data: typeof data === "string" ? JSON.parse(data) : data }))).toEqual([
+          { seq: 2, kind: "leader", author_id: "cat", data: { name: "CAT", by: { id: "ann", name: "ANN" } } },
+          { seq: 3, kind: "leader", author_id: "ann", data: { name: "ANN", by: { id: "cat", name: "CAT" } } }
+        ]);
+      });
+
+      it("nobody gets the team by hand from whom the game would take it at once: who is away, or banned", async () => {
+        const teamId = await teamOf("ann");
+        for (const id of ["bob", "cat"]) await put(teamId, id);
+        const at = NOW + 20 * DAY;
+        for (const [id, when] of [["ann", at], ["bob", at - 10 * DAY], ["cat", at]] as const) await seen(id, when);
+        await ban("cat");
+        for (const id of ["bob", "cat"]) expect(await handOver(teamId, id, "ann", at), id).toBe("away");
+        expect([await leaderOf(teamId), (await lines(teamId)).length]).toEqual(["ann", 1]);
+        await seen("bob", at - 10 * DAY + 1);
+        expect(await handOver(teamId, "bob", "ann", at)).toEqual({ isNew: true });
+      });
+
+      it("handed to two at once, one has it; handed over as the leader or the next one is deleted, nobody waits in a circle, and somebody leads", async () => {
+        for (let round = 0; round < 10; round += 1) {
+          const [lead, next, other] = ["lead", "next", "other"].map((what) => `${what}-${round}`) as [string, string, string];
+          for (const id of [lead, next, other]) await join(id);
+          const teamId = await teamOf(lead);
+          for (const id of [next, other]) await put(teamId, id);
+          await openLines();
+          const both = await Promise.all([handOver(teamId, next, lead), handOver(teamId, other, lead)]);
+          expect(both).toEqual(expect.arrayContaining([{ isNew: true }, "not_leader"]));
+
+          const leads = await leaderOf(teamId);
+          const follows = leads === next ? other : next;
+          const gone = round % 2 === 0 ? leads : follows;
+          const answers = await Promise.allSettled([storage.hardDeleteUser(gone), handOver(teamId, follows, leads), check(teamId), leave(lead, teamId)]);
+          expect(rejected(answers)).toEqual([]);
+          await check(teamId);
+          expect(await leaderOf(teamId)).toBe(gone === next ? other : next);
+        }
+      });
+
+      it("random teams for 400 days, with two silences: none is without a leader, nor led by somebody absent while another is fresh", async () => {
+        let seed = 11;
+        const random = () => (seed = (seed * 1_103_515_245 + 12_345) & 0x7fffffff) / 0x7fffffff;
+        const wrong: string[] = [];
+        let [changes, asleep] = [0, 0];
+        for (let team = 0; team < 2; team += 1) {
+          let ids = Array.from({ length: 5 + team * 5 }, (_, n) => `${team}-${n}`);
+          for (const id of ids) await join(id);
+          const teamId = await teamOf(ids[0]!);
+          for (const id of ids.slice(1)) await put(teamId, id);
+          const lastSeen = new Map(ids.map((id) => [id, NOW]));
+          const banned = new Set<string>();
+          for (let day = 4; day <= 400; day += 4) {
+            const at = NOW + day * DAY;
+            here.clear();
+            const isSilent = (day > 60 && day < 120) || (day > 230 && day < 290);
+            for (const [n, id] of ids.entries()) {
+              // The first of them come seldom, and hardly anybody every time.
+              if (isSilent || random() > (n + 1) / (ids.length + 4)) continue;
+              lastSeen.set(id, at - Math.floor(random() * DAY));
+              if (random() < 0.3) here.set(id, lastSeen.get(id)!);
+            }
+            await query(`UPDATE users SET last_seen_at = CASE id ${[...lastSeen].map(([id, seenAt]) => `WHEN '${id}' THEN ${seenAt}`).join(" ")} END WHERE id LIKE '${team}-%'`);
+            if (random() < 0.05 && ids.length - banned.size > 2) {
+              const id = await leaderOf(teamId);
+              if (!banned.has(id)) await ban(id);
+              banned.add(id);
+            }
+            const before = await leaderOf(teamId);
+            if (random() < 0.03 && ids.length > 2) {
+              await teams.leave(before, teamId, at);
+              ids = ids.filter((id) => id !== before);
+              banned.delete(before);
+            } else await check(teamId, at);
+
+            const leader = await leaderOf(teamId);
+            const isFresh = (id: string) => !banned.has(id) && (here.has(id) || at - lastSeen.get(id)! < 10 * DAY);
+            const isAsleep = !ids.some(isFresh);
+            if (!ids.includes(leader)) wrong.push(`${team}, day ${day}: nobody leads`);
+            if (!isAsleep && !isFresh(leader)) wrong.push(`${team}, day ${day}: led by somebody absent`);
+            if (leader !== before && ids.includes(before) && (isFresh(before) || (isAsleep && !banned.has(before)))) wrong.push(`${team}, day ${day}: changed for nothing`);
+            changes += Number(leader !== before);
+            asleep += Number(isAsleep);
+          }
+        }
+        expect(wrong).toEqual([]);
+        expect(changes).toBeGreaterThan(15);
+        expect(asleep).toBeGreaterThan(30);
+      });
+
+      it("knows when anybody was last seen, or that nobody ever was", async () => {
+        expect(await lastSight(storage)).toBeNull();
+        await seen("ann", NOW + 1);
+        await seen("bob", NOW);
+        expect(await lastSight(storage)).toBe(NOW + 1);
       });
 
       it("with the last one the team closes: its bank is burned and written down, and its name is free", async () => {
@@ -3864,8 +4053,6 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         }
       });
 
-      const DAY = 86_400_000;
-      const HOUR = DAY / 24;
       const apply = (userId: string, teamId: string, at = NOW + 1) => teams.apply(userId, teamId, at);
       const letIn = (teamId: string, applicantId: string, at = NOW + 2, leaderId = "ann") => teams.letIn({ leaderId, teamId, applicantId }, at);
       const refuse = (teamId: string, applicantId: string, at = NOW + 2, leaderId = "ann") => teams.refuse({ leaderId, teamId, applicantId }, at);
@@ -3920,7 +4107,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect([await wait("bob"), await askers(teamId)]).toEqual([[], []]);
 
         // Somewhere else, a month later: nobody has read it yet.
-        teams = new TeamStore(storage);
+        teams = new TeamStore(storage, presence);
         const later = NOW + 30 * DAY;
         for (const _look of [1, 2]) expect(await teams.applicationsOf("bob", later)).toEqual({ waiting: [], refusedBy: [{ teamId, name: "Of ann" }] });
         await teams.sawRefusal("bob", teamId);
@@ -4123,7 +4310,6 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
       });
 
       it("one joins from a list: teams with a free place and somebody there, the highest level first, then the most members, then the oldest", async () => {
-        const seen = (id: string, at: number | null) => query(`UPDATE users SET last_seen_at = ${at} WHERE id = '${id}'`);
         const names = ["low", "young", "old", "large", "full", "asleep", "nearly", "unknown", "closed"];
         const ids = new Map<string, string>();
         for (const [n, id] of names.entries()) {

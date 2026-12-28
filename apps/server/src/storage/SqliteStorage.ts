@@ -167,7 +167,7 @@ import {
   type WeekResultsDbRow,
   type WeekResultsRow
 } from "./PlayerStatsStore.js";
-import { buildMigrations } from "./schema.js";
+import { buildMigrations, isActiveBan } from "./schema.js";
 
 export interface SqliteStorageOptions {
   /**
@@ -2512,10 +2512,10 @@ function rowToAdminAudit(row: AdminAuditRow): AdminAuditListEntry {
   };
 }
 
-/** Bana kolonnu saraksts + aktīvuma klauzula (koplietots; `?` = `now`). */
+/** Bana kolonnu saraksts + aktīvuma klauzula (`?` = `now`). */
 const BAN_SELECT = `SELECT id, user_id, ip, reason, kind, duration_label, expires_at,
   created_at, revoked_at, created_by FROM bans`;
-const BAN_ACTIVE_CLAUSE = `revoked_at IS NULL AND (kind = 'permanent' OR expires_at > ?)`;
+const BAN_ACTIVE_CLAUSE = isActiveBan("?");
 
 interface BanRow {
   readonly id: string;

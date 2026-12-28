@@ -459,8 +459,7 @@ function coinLedgerOpenReasonSchema(t: DialectTypes, dialect: SchemaDialect): st
  * `(user_id IS NOT NULL OR ip IS NOT NULL)` ir enforcement robežas invariants (Codex) — bans
  * VIENMĒR mērķē vismaz vienu. `kind` permanent/temporary; `expires_at` NULL = permanent (D1 +
  * īpašnieks: temporary auto-beidzas). `duration_label` = cilvēklasāms ilgums (UI + e-pasts).
- * `revoked_at` NULL = aktīvs. AKTĪVS bans = `revoked_at IS NULL AND (kind='permanent' OR
- * expires_at > now)`. `user_id` FK CASCADE (dzēsta konta bans līdz ar to nav vajadzīgs).
+ * `revoked_at` NULL = aktīvs. AKTĪVS bans = `isActiveBan`. `user_id` FK CASCADE (dzēsta konta bans līdz ar to nav vajadzīgs).
  * Visas formas (CHECK IN, tabulas-līmeņa CHECK, FK CASCADE, t.bigint) jau lietotas 0001..0010 →
  * identiskas abiem dialektiem.
  */
@@ -484,6 +483,9 @@ function bansSchema(t: DialectTypes): string {
   CREATE INDEX IF NOT EXISTS idx_bans_ip ON bans (ip);
 `;
 }
+
+/** True of a row of `bans` that is in force. `now`: the parameter with the time, as the dialect writes it. */
+export const isActiveBan = (now: string): string => `revoked_at IS NULL AND (kind = 'permanent' OR expires_at > ${now})`;
 
 /**
  * 0012: čata moderācija (sk. `docs/TODO/admin-panel-plan.md`, Fāze 3.2). Admin-rediģējams

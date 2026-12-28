@@ -148,6 +148,7 @@ import {
 } from "./PlayerStatsStore.js";
 import { runMigrations } from "./migrations.js";
 import { openPool } from "./pgPool.js";
+import { isActiveBan } from "./schema.js";
 import type { RoomLeaseRecord, RoomLeaseRequest, RoomLeaseStore } from "./RoomLeaseStore.js";
 import type {
   CreateDurableSessionResult,
@@ -2138,7 +2139,7 @@ export class PostgresStorage
 
   async findActiveUserBan(userId: string, now: number): Promise<BanRecord | undefined> {
     const result = await this.pool.query<BanRow>(
-      `${BAN_SELECT} WHERE user_id = $1 AND ${banActiveClause("$2")} ORDER BY created_at DESC LIMIT 1`,
+      `${BAN_SELECT} WHERE user_id = $1 AND ${isActiveBan("$2")} ORDER BY created_at DESC LIMIT 1`,
       [userId, now]
     );
     return result.rows[0] ? rowToBan(result.rows[0]) : undefined;
@@ -2146,7 +2147,7 @@ export class PostgresStorage
 
   async findActiveIpBan(ip: string, now: number): Promise<BanRecord | undefined> {
     const result = await this.pool.query<BanRow>(
-      `${BAN_SELECT} WHERE ip = $1 AND ${banActiveClause("$2")} ORDER BY created_at DESC LIMIT 1`,
+      `${BAN_SELECT} WHERE ip = $1 AND ${isActiveBan("$2")} ORDER BY created_at DESC LIMIT 1`,
       [ip, now]
     );
     return result.rows[0] ? rowToBan(result.rows[0]) : undefined;
@@ -2203,7 +2204,7 @@ export class PostgresStorage
   }
 
   async countActiveBans(now: number): Promise<number> {
-    return this.scalar(`SELECT COUNT(*) AS v FROM bans WHERE ${banActiveClause("$1")}`, [now]);
+    return this.scalar(`SELECT COUNT(*) AS v FROM bans WHERE ${isActiveBan("$1")}`, [now]);
   }
 
   private async dailyCounts(sql: string, sinceMs: number): Promise<readonly DailyCount[]> {
@@ -2651,12 +2652,9 @@ function rowToAdminAudit(row: AdminAuditRow): AdminAuditListEntry {
   };
 }
 
-/** Bana kolonnu saraksts + aktīvuma klauzula (`nowParam` = `now` placeholder, piem. `$2`). */
+/** Bana kolonnu saraksts. */
 const BAN_SELECT = `SELECT id, user_id, ip, reason, kind, duration_label, expires_at,
   created_at, revoked_at, created_by FROM bans`;
-function banActiveClause(nowParam: string): string {
-  return `revoked_at IS NULL AND (kind = 'permanent' OR expires_at > ${nowParam})`;
-}
 
 interface BanRow extends QueryResultRow {
   readonly id: string;

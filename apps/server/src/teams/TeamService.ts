@@ -2,21 +2,26 @@ import type { ChatModerationService } from "../admin/ChatModerationService.js";
 import type { FriendPerson } from "../storage/FriendStore.js";
 import type { ScriptRunner } from "../storage/script.js";
 import {
+  lastSight,
   TeamStore,
   type Answer,
   type Applications,
   type Done,
   type Founded,
   type FoundRefusal,
+  type HandOver,
+  type HandOverRefusal,
   type JoinRefusal,
   type Left,
   type LeaveRefusal,
   type ListedTeam,
   type NewTeam,
+  type Presence,
   type Removal,
   type Removed,
   type RemoveRefusal
 } from "../storage/TeamStore.js";
+import { absentSince, type ServerStart } from "./nextLeader.js";
 import { teamName, teamTag, type NameRefusal } from "./teamName.js";
 
 /** What a player wishes for: the name and the tag as they typed them. */
@@ -31,6 +36,7 @@ export interface TeamServiceOptions {
   readonly words: Pick<ChatModerationService, "list" | "filter">;
   /** An account has other coins than before: every page of it is told. */
   readonly onBalance: (userId: string, balance: number) => void;
+  readonly onlineSince: Presence["onlineSince"];
   readonly clock: () => number;
 }
 
@@ -38,8 +44,13 @@ export interface TeamServiceOptions {
 export class TeamService {
   private readonly teams: TeamStore;
 
-  constructor(private readonly options: TeamServiceOptions) {
-    this.teams = new TeamStore(options.db);
+  /** To be called before anybody can come: whoever comes is written down as seen, and hides when anybody was seen before the server started. */
+  static async start(options: TeamServiceOptions): Promise<TeamService> {
+    return new TeamService(options, { at: options.clock(), lastSightBefore: await lastSight(options.db) });
+  }
+
+  private constructor(private readonly options: TeamServiceOptions, start: ServerStart) {
+    this.teams = new TeamStore(options.db, { onlineSince: options.onlineSince, absentSince: (now) => absentSince(now, start) });
   }
 
   async found(founderId: string, wish: TeamWish): Promise<Founded | FoundRefusal | `${"name" | "tag"}_${NameRefusal}`> {
@@ -56,6 +67,14 @@ export class TeamService {
 
   leave(userId: string, teamId: string): Promise<Left | LeaveRefusal> {
     return this.teams.leave(userId, teamId, this.options.clock());
+  }
+
+  checkLeader(teamId: string): Promise<Done | "gone"> {
+    return this.teams.checkLeader(teamId, this.options.clock());
+  }
+
+  handOver(handOver: HandOver): Promise<Done | HandOverRefusal> {
+    return this.teams.handOver(handOver, this.options.clock());
   }
 
   apply(userId: string, teamId: string): Promise<Done | JoinRefusal> {

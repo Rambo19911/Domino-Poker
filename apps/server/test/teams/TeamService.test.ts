@@ -14,17 +14,26 @@ describe("TeamService", () => {
   let teams: TeamService;
   let now: number;
   let told: [string, number][];
+  /** Since when who is here now has been. */
+  let here: Map<string, number>;
 
   beforeEach(async () => {
     storage = new SqliteStorage({ filename: ":memory:" });
     now = MIDNIGHT;
     told = [];
-    teams = new TeamService({ db: storage, words: { list: () => ["bad"], filter: (text) => text.replaceAll("bad", "****") }, onBalance: (...news) => told.push(news), clock: () => now });
+    here = new Map();
     for (const id of ["ann", "bob"]) {
       await storage.createUser({ id, username: id, usernameNorm: id, passwordHash: "h", avatar: "avatar-01", createdAt: 1, updatedAt: 1 });
       await storage.applyLedger({ id, userId: id, delta: TEAM_PRICE + 5, reason: "admin_adjust", ref: id, now: 1 });
     }
+    teams = await start();
   });
+
+  const start = () =>
+    TeamService.start({
+      db: storage, words: { list: () => ["bad"], filter: (text) => text.replaceAll("bad", "****") }, onBalance: (...news) => told.push(news),
+      onlineSince: (userId) => here.get(userId), clock: () => now
+    });
 
   afterEach(() => storage.close());
 
@@ -94,6 +103,61 @@ describe("TeamService", () => {
     await teams.apply("bob", teamId);
     expect(await teams.letIn(answer)).toEqual({ isNew: true });
     expect(rows("SELECT joined_at FROM team_members WHERE user_id = 'bob'")).toEqual([{ joined_at: now }]);
+  });
+
+  describe("who leads", () => {
+    const DAY = 86_400_000;
+    let teamId: string;
+    const leader = () => (rows("SELECT leader_id FROM teams") as readonly { leader_id: string }[])[0]!.leader_id;
+    const seen = (id: string, at: number) => rows(`UPDATE users SET last_seen_at = ${at} WHERE id = '${id}'`);
+
+    /** Ann founds a team, lets Bob in, and is seen a last time; eleven days later Bob is here. */
+    beforeEach(async () => {
+      ({ teamId } = (await found("ann")) as Founded);
+      await teams.apply("bob", teamId);
+      await teams.letIn({ leaderId: "ann", teamId, applicantId: "bob" });
+      seen("ann", MIDNIGHT);
+      now = MIDNIGHT + 11 * DAY;
+      seen("bob", now);
+      here.set("bob", now);
+    });
+
+    it("a server that has just started takes a team from nobody for two minutes: its leader may be coming back", async () => {
+      teams = await start();
+      now += 2 * 60_000 - 1;
+      expect([await teams.checkLeader(teamId), leader()]).toEqual([{ isNew: false }, "ann"]);
+      now += 1;
+      expect([await teams.checkLeader(teamId), leader()]).toEqual([{ isNew: true }, "bob"]);
+    });
+
+    it("nor for a day, where nobody was seen for one or more before the start: an older release may have run", async () => {
+      now += DAY;
+      teams = await start();
+      seen("bob", now);
+      now += DAY - 1;
+      expect([await teams.checkLeader(teamId), leader()]).toEqual([{ isNew: false }, "ann"]);
+      now += 1;
+      expect([await teams.checkLeader(teamId), leader()]).toEqual([{ isNew: true }, "bob"]);
+    });
+
+    it("a leader who is here is not away, however long ago that was written down", async () => {
+      teams = await start();
+      now += 2 * 60_000;
+      here.set("ann", MIDNIGHT);
+      expect([await teams.checkLeader(teamId), leader()]).toEqual([{ isNew: false }, "ann"]);
+    });
+
+    it("a leader who leaves meanwhile is followed at once", async () => {
+      teams = await start();
+      expect(await teams.leave("ann", teamId)).toEqual({ closed: false });
+      expect(leader()).toBe("bob");
+    });
+
+    it("is handed over by the leader", async () => {
+      expect(await teams.handOver({ leaderId: "bob", teamId, memberId: "bob" })).toBe("not_leader");
+      expect(await teams.handOver({ leaderId: "ann", teamId, memberId: "bob" })).toEqual({ isNew: true });
+      expect([leader(), rows("SELECT created_at FROM team_messages WHERE kind = 'leader'")]).toEqual(["bob", [{ created_at: now }]]);
+    });
   });
 
   it("a removed member reads the reason without the words the chat masks, and no empty one", async () => {
