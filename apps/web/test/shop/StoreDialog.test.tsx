@@ -723,7 +723,16 @@ describe("a theme", () => {
     expect(card("Rain Drops").querySelector("img")?.getAttribute("src")).toBe(files("themes/rain/poster/")[0]);
     expect(shown.textContent).toContain("The background of the lobby and the table. Only you see it.");
     await click(card("Default"));
-    expect(pictures(panel())).toEqual(["/assets/backgrounds/lobby.svg?v=2", "/assets/backgrounds/mp-room.svg?v=2"]);
+    expect(pictures(panel()).filter((src) => /\/(?:lobby|mp-room)\.svg/u.test(src!))).toEqual(["/assets/backgrounds/lobby.svg?v=2", "/assets/backgrounds/mp-room.svg?v=2"]);
+  });
+
+  it("moves in the preview of the standard look, whose pictures stand still, and not over a theme's own picture, which has it all", async () => {
+    const shown = await item("Table", "Themes", "Rain Drops");
+    const moving = (): number[] => [...panel().querySelectorAll(".shopPreviewScreen")].map((screen) => screen.querySelectorAll(".backgroundMotion .backgroundLight").length);
+    expect(shown.querySelectorAll(".shopPreviewScreen")).toHaveLength(2);
+    expect(moving()).toEqual([0, 0]);
+    await click(card("Default"));
+    expect(Math.min(...moving())).toBeGreaterThan(5);
   });
 
   it("has the pictures the page itself is drawn with, and is as dark", () => {

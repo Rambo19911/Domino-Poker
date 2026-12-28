@@ -2,7 +2,7 @@ import { THEME_SLUGS } from "@domino-poker/shared";
 import { expect, test } from "@playwright/test";
 
 import { MOVES_IN_ITS_FILE } from "../../apps/web/lib/theme";
-import { mixedLooks, watchLooks } from "./looks";
+import { awayFromPlace, mixedLooks, watchLooks } from "./looks";
 import { SCREENS, type Screen } from "./screens";
 
 // A screen's background is a still picture, and what moves on it lies over it in elements of its own: each star
@@ -16,19 +16,7 @@ for (const [name, screen] of Object.entries(SCREENS) as [string, Screen][])
       await screen.open(page);
       const layer = page.locator(`${screen.shell} > .backgroundMotion`);
       await expect(layer).toBeAttached({ timeout: 60_000 });
-      const away = await layer.evaluate((motion) => {
-        const place = motion.parentElement!.getBoundingClientRect();
-        // The picture is 1600 x 900 and lies `center / cover`.
-        const unit = Math.max(place.width / 1600, place.height / 900);
-        return [...motion.querySelectorAll(".backgroundLight, .backgroundPiece")].map((thing) => {
-          const box = thing.getBoundingClientRect();
-          const told = (property: string): number => Number(getComputedStyle(thing).getPropertyValue(property));
-          // A light is told by its middle, a piece of the picture by its corner.
-          const middle = [told("--x") + told("--wide") / 2, told("--y") + told("--high") / 2];
-          const [x, y] = [place.x + place.width / 2 + (middle[0]! - 800) * unit, place.y + place.height / 2 + (middle[1]! - 450) * unit];
-          return Math.hypot(box.x + box.width / 2 - x, box.y + box.height / 2 - y);
-        });
-      });
+      const away = await awayFromPlace(layer);
       expect(away.length).toBeGreaterThan(10);
       expect(Math.max(...away)).toBeLessThan(0.5);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);

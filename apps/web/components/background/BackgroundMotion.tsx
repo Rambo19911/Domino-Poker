@@ -26,7 +26,11 @@ const LOOKS: Readonly<Partial<Record<ThemeId, ComponentType<OnScreen>>>> = {
  * `position: relative; isolation: isolate`: so it lies over the background and behind all the rest.
  */
 export const BackgroundMotion = memo(function BackgroundMotion({ screen }: OnScreen) {
-  const look = useTheme();
+  return <MotionOfLook look={useTheme()} screen={screen} />;
+});
+
+/** The same of a look that is named, for a picture of the screen. */
+export function MotionOfLook({ look, screen }: OnScreen & { readonly look: ThemeId }) {
   const rests = useSyncExternalStore(neverChanges, still, stillOnServer);
   const Things = LOOKS[look];
   if (Things === undefined) return null;
@@ -35,7 +39,7 @@ export const BackgroundMotion = memo(function BackgroundMotion({ screen }: OnScr
       <Things screen={screen} />
     </div>
   );
-});
+}
 
 const neverChanges = (): (() => void) => () => undefined;
 const stillOnServer = (): boolean => buildSwitch(process.env.NEXT_PUBLIC_STILL);

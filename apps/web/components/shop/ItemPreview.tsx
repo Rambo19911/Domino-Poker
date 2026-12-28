@@ -8,6 +8,7 @@ import { EmblemPicture } from "../../lib/store/EmblemPicture";
 import { useEarnedTitle, useLoadout } from "../../lib/store/LoadoutContext";
 import { artPath, sageLoopPath, scrimStyle, themeArt } from "../../lib/store/shopArt";
 import { tableEmblem } from "../../lib/store/tableEmblem";
+import { MotionOfLook } from "../background/BackgroundMotion";
 import { DominoTileView, HiddenTile } from "../DominoTileView";
 import { LivePicture } from "../live/LivePicture";
 import { PlayerAvatar } from "../PlayerAvatar";
@@ -97,14 +98,15 @@ function MaterialPreview({ item }: PreviewProps) {
   );
 }
 
-/** The two screens a theme changes most: the lobby, and the table with other players. */
+/** The two screens a theme changes most: the lobby, and the table with other players. The standard look moves; the picture of a theme is taken with all its things on it. */
 function ThemePreview({ item }: PreviewProps) {
   const { lobby, table } = themeArt(item?.id);
   return (
     <>
-      {[lobby, table].map((screen) => (
-        <span key={screen.src} className="shopPreviewScreen" style={scrimStyle(screen)}>
-          <img className="shopPreviewArt" src={screen.src} alt="" draggable={false} />
+      {([["lobby", lobby], ["mp-room", table]] as const).map(([screen, picture]) => (
+        <span key={picture.src} className="shopPreviewScreen" style={scrimStyle(picture)}>
+          <img className="shopPreviewArt" src={picture.src} alt="" draggable={false} />
+          {item === null && <MotionOfLook look="default" screen={screen} />}
         </span>
       ))}
     </>

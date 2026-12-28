@@ -1,7 +1,7 @@
 import { getFullSet, isTrump, tileKey } from "@domino-poker/core";
 import { ownedWithRewards, publicLoadoutSchema, STORE_CATALOG, vaultString } from "@domino-poker/shared";
 import { expect, type Locator, type Page, type Request, type Route } from "@playwright/test";
-import { mixedLooks, watchLooks } from "./looks";
+import { awayFromPlace, mixedLooks, watchLooks } from "./looks";
 import { serverPort } from "./ports";
 import { test } from "./strong-computer";
 
@@ -366,6 +366,15 @@ test.describe("a theme", () => {
     await page.reload();
     await expect(page.locator(".lobbyShell > .backgroundMotion")).toHaveAttribute("data-look", "bubbles");
     expect(await mixedLooks(page)).toEqual([]);
+  });
+
+  test("moves in the preview of the standard look too, each thing on its own small screen", async ({ page }) => {
+    const dialog = await openStore(page, SIZES[0]);
+    await pickTab(dialog, "Table");
+    await dialog.locator(".shopCard").first().click();
+    const layers = dialog.locator(".shopPreviewScreen > .backgroundMotion");
+    await expect(layers).toHaveCount(2);
+    for (const layer of await layers.all()) expect(Math.max(...(await awayFromPlace(layer)))).toBeLessThan(0.5);
   });
 
   test("that the browser kept from before moves to the account", async ({ page }) => {
