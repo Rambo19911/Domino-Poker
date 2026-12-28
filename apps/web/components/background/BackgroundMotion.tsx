@@ -9,6 +9,7 @@ import { Confetti } from "./Confetti";
 import { Luminous } from "./Luminous";
 import { PopOut } from "./PopOut";
 import type { OnScreen } from "./parts";
+import { Rain } from "./Rain";
 import { StandardMotion } from "./StandardMotion";
 import { Twilight } from "./Twilight";
 
@@ -19,6 +20,7 @@ const LOOKS: Readonly<Partial<Record<ThemeId, ComponentType<OnScreen>>>> = {
   confetti: Confetti,
   luminous: Luminous,
   "pop-out": PopOut,
+  rain: Rain,
   twilight: Twilight
 };
 

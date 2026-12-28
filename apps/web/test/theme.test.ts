@@ -113,54 +113,14 @@ describe("theme module", () => {
     expect(document.documentElement.dataset.themeMotion).toBe("static");
   });
 
-  it("startMotionFpsProbe switches to static when the measured FPS is below threshold", () => {
-    document.documentElement.dataset.theme = "rain";
-    delete document.documentElement.dataset.themeMotion;
-    // Sinhrons rAF: 1. kadrs t=0, 2. kadrs t=2000 (elapsed ≥ 1500ms, 2 kadri → fps ≈ 1 < 40).
-    const times = [0, 2000];
-    let i = 0;
-    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback): number => {
-      const t = times[Math.min(i, times.length - 1)] ?? 0;
-      i += 1; // avansē PIRMS cb (citādi tick→rAF→cb ar to pašu t = bezgalīga rekursija)
-      cb(t);
-      return i;
-    });
-    startMotionFpsProbe();
-    expect(document.documentElement.dataset.themeMotion).toBe("static");
-  });
-
-  it("startMotionFpsProbe keeps animation when the measured FPS is healthy", () => {
-    document.documentElement.dataset.theme = "rain";
-    delete document.documentElement.dataset.themeMotion;
-    // ~60 FPS: 91 kadri 1500ms laikā → fps ≥ 40 → paliek animēts (nav static).
-    const total = 1500;
-    const frames = 90;
-    let i = 0;
-    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback): number => {
-      const t = Math.min((i / frames) * total, total);
-      i += 1;
-      cb(t);
-      return i;
-    });
-    startMotionFpsProbe();
-    expect(document.documentElement.dataset.themeMotion).toBeUndefined();
-  });
-
   it("startMotionFpsProbe leaves every look alone whose pictures stand still: a season's, and those moved by the graphics card", () => {
     const counted = slowPictures();
-    for (const theme of [...SEASONS, "bubbles", "confetti", "luminous", "pop-out", "twilight"] as const) {
+    for (const theme of [...SEASONS, "bubbles", "confetti", "luminous", "pop-out", "rain", "twilight"] as const) {
       applyTheme(theme);
       startMotionFpsProbe();
       expect(document.documentElement.dataset.themeMotion, theme).toBeUndefined();
     }
     expect(counted()).toBe(0);
-  });
-
-  it("startMotionFpsProbe says nothing of a season that came while it was counting", () => {
-    applyTheme("rain");
-    slowPictures(() => applyTheme("winter"));
-    startMotionFpsProbe();
-    expect(document.documentElement.dataset.themeMotion).toBeUndefined();
   });
 
   it("knows the standard look, what is sold and the four seasons", () => {
@@ -224,15 +184,6 @@ describe("theme module", () => {
     showTheme(DEFAULT_THEME);
     expect(document.documentElement.dataset.theme).toBeUndefined();
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
-  });
-
-  it("showTheme measures the computer for a theme that is new on the page, not for the one that is there", () => {
-    const counted = slowPictures();
-    applyTheme("bubbles");
-    showTheme("bubbles");
-    expect(counted()).toBe(0);
-    showTheme("rain");
-    expect(counted()).toBeGreaterThan(0);
   });
 
   it("keptTheme reads junk and nothing as the default", () => {

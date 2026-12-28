@@ -424,7 +424,7 @@
 
 /* ---- rain ------------------------------------------------------------------- */
 [data-theme="rain"] .lobbyShell {
-  --bg-lobby: url("/assets/backgrounds/themes/rain/lobby.svg?v=1"); --scrim: 0.40;
+  --bg-lobby: url("/assets/backgrounds/themes/rain/lobby.svg?v=2"); --scrim: 0.40;
   --primary: #ffe34d; --primary-rgb: 255 227 77;
   --surface: #222222; --surface-rgb: 34 34 34;
   --surface-floating: #2c2c2c; --surface-floating-rgb: 44 44 44;
@@ -440,7 +440,7 @@
   --cup-layer: #0b0b0b; --cup-layer-rgb: 11 11 11;
 }
 [data-theme="rain"] .mpLobby {
-  --bg-mp-lobby: url("/assets/backgrounds/themes/rain/mp-lobby.svg?v=1"); --scrim: 0.52;
+  --bg-mp-lobby: url("/assets/backgrounds/themes/rain/mp-lobby.svg?v=2"); --scrim: 0.52;
   --primary: #b06bff; --primary-rgb: 176 107 255;
   --surface: #241f2e; --surface-rgb: 36 31 46;
   --surface-floating: #2e2738; --surface-floating-rgb: 46 39 56;
@@ -448,7 +448,7 @@
   --coin: #d6ad47; --coin-rgb: 214 173 71;
 }
 [data-theme="rain"] .gameShell.spRoomBg {
-  --bg-sp-room: url("/assets/backgrounds/themes/rain/sp-room.svg?v=1"); --scrim: 0.48;
+  --bg-sp-room: url("/assets/backgrounds/themes/rain/sp-room.svg?v=2"); --scrim: 0.48;
   --primary: #f48924; --primary-rgb: 244 137 36;
   --surface: #271d12; --surface-rgb: 39 29 18;
   --surface-floating: #322517; --surface-floating-rgb: 50 37 23;
@@ -456,7 +456,7 @@
   --coin: #d6ad47; --coin-rgb: 214 173 71;
 }
 [data-theme="rain"] .gameShell.mpRoomBg {
-  --bg-mp-room: url("/assets/backgrounds/themes/rain/mp-room.svg?v=1"); --scrim: 0.48;
+  --bg-mp-room: url("/assets/backgrounds/themes/rain/mp-room.svg?v=2"); --scrim: 0.48;
   --primary: #3aa0ff; --primary-rgb: 58 160 255;
   --surface: #2a1814; --surface-rgb: 42 24 20;
   --surface-floating: #36201b; --surface-floating-rgb: 54 32 27;
@@ -609,10 +609,6 @@
    uzliek bootstrap heiristika vai FPS zonde). Animētais SVG fons → statisks poster-kadrs (JPEG);
    palete + scrim paliek (šie bloki pārraksta TIKAI `--bg-*`). Specifiskums (0,3,0) > animētie
    `[data-theme] .ekrāns` (0,2,0) un novietoti PĒC tiem → uzvar. ──────────────────────────────── */
-[data-theme="rain"][data-theme-motion="static"] .lobbyShell { --bg-lobby: url("/assets/backgrounds/themes/rain/poster/lobby.jpg?v=1"); }
-[data-theme="rain"][data-theme-motion="static"] .mpLobby { --bg-mp-lobby: url("/assets/backgrounds/themes/rain/poster/mp-lobby.jpg?v=1"); }
-[data-theme="rain"][data-theme-motion="static"] .gameShell.spRoomBg { --bg-sp-room: url("/assets/backgrounds/themes/rain/poster/sp-room.jpg?v=1"); }
-[data-theme="rain"][data-theme-motion="static"] .gameShell.mpRoomBg { --bg-mp-room: url("/assets/backgrounds/themes/rain/poster/mp-room.jpg?v=1"); }
 
 /* ── What tiles are made of ───────────────────────────────────────────────────
    The store's materials (`mat.*`), the same in every theme. The picture is 190 px wide and

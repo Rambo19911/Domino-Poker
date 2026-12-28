@@ -31,12 +31,8 @@ export function isSoldTheme(id: string | undefined): id is ThemeSlug {
   return THEME_SLUGS.some((slug) => slug === id);
 }
 
-/**
- * The themes whose pictures have their motion inside their files, so the whole screen is drawn again in every frame. The
- * rings of the rain grow without their line growing thicker, which the small pictures of the other looks cannot do
- * (`components/background/BackgroundMotion.tsx`).
- */
-export const MOVES_IN_ITS_FILE: readonly ThemeId[] = ["rain"];
+/** The themes whose pictures have their motion inside their files, so the whole screen is drawn again in every frame: none any more. */
+export const MOVES_IN_ITS_FILE: readonly ThemeId[] = [];
 
 /** The theme an item is; the standard look without one, or for one this page does not know. */
 export function themeOfItem(itemId: string | undefined): ThemeId {

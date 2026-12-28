@@ -14,12 +14,10 @@ import { applyTheme, THEME_IDS, type ThemeId } from "../../lib/theme";
 const css = readFileSync(join(import.meta.dirname, "../../styles/background-motion.css"), "utf8").replace(/\/\*.*?\*\//gsu, "");
 
 /** Which properties each step of a motion names, by the name of its @keyframes. */
-const motions = new Map(
-  [...css.matchAll(/@keyframes (\w+) \{((?:[^{}]*\{[^{}]*\})*)/gu)].map(([, name, steps]) => [
-    name!,
-    new Map([...steps!.matchAll(/([\d.]+%) \{([^}]*)\}/gu)].map(([, at, body]) => [at!, [...body!.matchAll(/([\w-]+):/gu)].map(([, property]) => property!)]))
-  ])
-);
+const motionsIn = (sheet: string) =>
+  [...sheet.matchAll(/@keyframes (\w+) ?\{((?:[^{}]*\{[^{}]*\})*)/gu)].map(
+    ([, name, steps]) => [name!, new Map([...steps!.matchAll(/([\d.]+%) ?\{([^}]*)\}/gu)].map(([, at, body]) => [at!, [...body!.matchAll(/([\w-]+):/gu)].map(([, property]) => property!)]))] as const
+  );
 
 const SCREENS = Object.keys(MOTION) as BackgroundScreen[];
 /** How many things move on each screen of a look. A look that is not here has nothing that moves, or has it in the file of its picture. */
@@ -29,6 +27,7 @@ const THINGS: Readonly<Partial<Record<ThemeId, Readonly<Record<BackgroundScreen,
   confetti: { lobby: 50, "mp-lobby": 50, "sp-room": 50, "mp-room": 50 },
   luminous: { lobby: 10, "mp-lobby": 10, "sp-room": 10, "mp-room": 10 },
   "pop-out": { lobby: 120, "mp-lobby": 120, "sp-room": 120, "mp-room": 120 },
+  rain: { lobby: 240, "mp-lobby": 240, "sp-room": 240, "mp-room": 240 },
   twilight: { lobby: 3, "mp-lobby": 3, "sp-room": 3, "mp-room": 3 }
 };
 const layers = () => [...document.querySelectorAll<HTMLElement>(".backgroundMotion")];
@@ -71,10 +70,12 @@ describe("what moves on a screen's background", () => {
 
   it("moves by what the graphics card can do alone, from one end named to the other", () => {
     const named: string[] = [];
+    const motions = new Map(motionsIn(css));
     for (const look of Object.keys(THINGS) as ThemeId[]) {
       applyTheme(look);
       render(SCREENS.map((screen) => <BackgroundMotion key={screen} screen={screen} />));
       named.push(...[...document.querySelectorAll<HTMLElement>("i")].flatMap(({ style }) => style.animationName || style.animation.split(" ")[0] || []));
+      for (const sheet of document.querySelectorAll("style")) for (const [name, steps] of motionsIn(sheet.textContent)) motions.set(name, steps);
       cleanup();
     }
     render(<BackgroundMotion screen="lobby" />);
