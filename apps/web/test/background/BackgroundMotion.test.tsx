@@ -25,7 +25,8 @@ const SCREENS = Object.keys(MOTION) as BackgroundScreen[];
 /** How many things move on each screen of a look. A look that is not here has nothing that moves, or has it in the file of its picture. */
 const THINGS: Readonly<Partial<Record<ThemeId, Readonly<Record<BackgroundScreen, number>>>>> = {
   default: { lobby: 47, "mp-lobby": 47, "sp-room": 11, "mp-room": 12 },
-  bubbles: { lobby: 35, "mp-lobby": 35, "sp-room": 35, "mp-room": 35 }
+  bubbles: { lobby: 35, "mp-lobby": 35, "sp-room": 35, "mp-room": 35 },
+  confetti: { lobby: 50, "mp-lobby": 50, "sp-room": 50, "mp-room": 50 }
 };
 const layers = () => [...document.querySelectorAll<HTMLElement>(".backgroundMotion")];
 const layer = () => layers()[0];

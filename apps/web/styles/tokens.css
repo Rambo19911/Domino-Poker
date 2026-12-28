@@ -508,7 +508,7 @@
 
 /* ---- confetti --------------------------------------------------------------- */
 [data-theme="confetti"] .lobbyShell {
-  --bg-lobby: url("/assets/backgrounds/themes/confetti/lobby.svg?v=1"); --scrim: 0.48;
+  --bg-lobby: url("/assets/backgrounds/themes/confetti/lobby.svg?v=2"); --scrim: 0.48;
   --primary: #c0c4cc; --primary-rgb: 192 196 204;
   --surface: #262626; --surface-rgb: 38 38 38;
   --surface-floating: #303030; --surface-floating-rgb: 48 48 48;
@@ -524,7 +524,7 @@
   --cup-layer: #0c0c0c; --cup-layer-rgb: 12 12 12;
 }
 [data-theme="confetti"] .mpLobby {
-  --bg-mp-lobby: url("/assets/backgrounds/themes/confetti/mp-lobby.svg?v=1"); --scrim: 0.48;
+  --bg-mp-lobby: url("/assets/backgrounds/themes/confetti/mp-lobby.svg?v=2"); --scrim: 0.48;
   --primary: #00bce4; --primary-rgb: 0 188 228;
   --surface: #281a1a; --surface-rgb: 40 26 26;
   --surface-floating: #322121; --surface-floating-rgb: 50 33 33;
@@ -532,7 +532,7 @@
   --coin: #d6ad47; --coin-rgb: 214 173 71;
 }
 [data-theme="confetti"] .gameShell.spRoomBg {
-  --bg-sp-room: url("/assets/backgrounds/themes/confetti/sp-room.svg?v=1"); --scrim: 0.45;
+  --bg-sp-room: url("/assets/backgrounds/themes/confetti/sp-room.svg?v=2"); --scrim: 0.45;
   --primary: #ffc845; --primary-rgb: 255 200 69;
   --surface: #16241a; --surface-rgb: 22 36 26;
   --surface-floating: #1d2e22; --surface-floating-rgb: 29 46 34;
@@ -540,7 +540,7 @@
   --coin: #d6ad47; --coin-rgb: 214 173 71;
 }
 [data-theme="confetti"] .gameShell.mpRoomBg {
-  --bg-mp-room: url("/assets/backgrounds/themes/confetti/mp-room.svg?v=1"); --scrim: 0.45;
+  --bg-mp-room: url("/assets/backgrounds/themes/confetti/mp-room.svg?v=2"); --scrim: 0.45;
   --primary: #3be8b0; --primary-rgb: 59 232 176;
   --surface: #191d33; --surface-rgb: 25 29 51;
   --surface-floating: #20253f; --surface-floating-rgb: 32 37 63;
@@ -621,10 +621,6 @@
 [data-theme="pop-out"][data-theme-motion="static"] .mpLobby { --bg-mp-lobby: url("/assets/backgrounds/themes/pop-out/poster/mp-lobby.jpg?v=1"); }
 [data-theme="pop-out"][data-theme-motion="static"] .gameShell.spRoomBg { --bg-sp-room: url("/assets/backgrounds/themes/pop-out/poster/sp-room.jpg?v=1"); }
 [data-theme="pop-out"][data-theme-motion="static"] .gameShell.mpRoomBg { --bg-mp-room: url("/assets/backgrounds/themes/pop-out/poster/mp-room.jpg?v=1"); }
-[data-theme="confetti"][data-theme-motion="static"] .lobbyShell { --bg-lobby: url("/assets/backgrounds/themes/confetti/poster/lobby.jpg?v=1"); }
-[data-theme="confetti"][data-theme-motion="static"] .mpLobby { --bg-mp-lobby: url("/assets/backgrounds/themes/confetti/poster/mp-lobby.jpg?v=1"); }
-[data-theme="confetti"][data-theme-motion="static"] .gameShell.spRoomBg { --bg-sp-room: url("/assets/backgrounds/themes/confetti/poster/sp-room.jpg?v=1"); }
-[data-theme="confetti"][data-theme-motion="static"] .gameShell.mpRoomBg { --bg-mp-room: url("/assets/backgrounds/themes/confetti/poster/mp-room.jpg?v=1"); }
 [data-theme="luminous"][data-theme-motion="static"] .lobbyShell { --bg-lobby: url("/assets/backgrounds/themes/luminous/poster/lobby.jpg?v=1"); }
 [data-theme="luminous"][data-theme-motion="static"] .mpLobby { --bg-mp-lobby: url("/assets/backgrounds/themes/luminous/poster/mp-lobby.jpg?v=1"); }
 [data-theme="luminous"][data-theme-motion="static"] .gameShell.spRoomBg { --bg-sp-room: url("/assets/backgrounds/themes/luminous/poster/sp-room.jpg?v=1"); }

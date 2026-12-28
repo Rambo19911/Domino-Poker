@@ -106,6 +106,17 @@
   100% { transform: translate(0, calc(var(--down) * var(--unit))); }
 }
 
+/* 803 units down, and three times round. */
+@keyframes tumbles {
+  0% { transform: translate(0, 0) rotate3d(1, 1, 1, 0deg); }
+  16.6% { transform: translate(0, calc(133.833 * var(--unit))) rotate3d(1, 1, 1, 180deg); }
+  33.3% { transform: translate(0, calc(267.667 * var(--unit))) rotate3d(1, 1, 1, 360deg); }
+  50% { transform: translate(0, calc(401.5 * var(--unit))) rotate3d(1, 1, 1, 540deg); }
+  66.6% { transform: translate(0, calc(535.333 * var(--unit))) rotate3d(1, 1, 1, 720deg); }
+  83.3% { transform: translate(0, calc(669.167 * var(--unit))) rotate3d(1, 1, 1, 900deg); }
+  100% { transform: translate(0, calc(803 * var(--unit))) rotate3d(1, 1, 1, 1080deg); }
+}
+
 @keyframes starTwinkles {
   0% { opacity: 0.25; }
   50% { opacity: 1; }

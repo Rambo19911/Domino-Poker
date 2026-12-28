@@ -5,13 +5,15 @@ import { still } from "../../lib/still";
 import type { ThemeId } from "../../lib/theme";
 import { useTheme } from "../../lib/useTheme";
 import { Bubbles } from "./Bubbles";
+import { Confetti } from "./Confetti";
 import type { OnScreen } from "./parts";
 import { StandardMotion } from "./StandardMotion";
 
 /** What moves on the still pictures of each look. A look that is not here has nothing that moves, or has it in the file of its picture. */
 const LOOKS: Readonly<Partial<Record<ThemeId, ComponentType<OnScreen>>>> = {
   default: StandardMotion,
-  bubbles: Bubbles
+  bubbles: Bubbles,
+  confetti: Confetti
 };
 
 /**
