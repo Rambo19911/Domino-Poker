@@ -93,6 +93,26 @@ describe("the window to sign in", () => {
     expect(register.mock.calls).toEqual([[{ username: "Anna", password: "Battery-staple-8", email: "anna@example.com" }]]);
   });
 
+  it.each([
+    ["banned", en.authErrorBanned],
+    ["username_taken", en.authErrorUsernameTaken],
+    ["email_taken", en.authErrorEmailTaken],
+    ["invalid_credentials", en.authErrorInvalidCredentials],
+    ["invalid_input", en.authErrorInvalidInput],
+    ["rate_limited", en.authErrorRateLimited],
+    ["network_error", en.authErrorNetwork],
+    ["unavailable", en.authResetUnavailable],
+    ["constructor", en.authErrorGeneric]
+  ])("says in plain words why it was refused (%s), whether somebody registers or logs in", async (error, words) => {
+    const refused = vi.fn(() => Promise.resolve({ ok: false as const, status: 403, error }));
+    open({ login: refused, register: refused });
+    for (const way of [en.logIn, en.register]) {
+      fireEvent.click(tab(way));
+      await send();
+      expect(screen.getByRole("alert").textContent, way).toBe(words);
+    }
+  });
+
   it("only closes when nobody signed in", () => {
     const { heard } = open();
     fireEvent.click(screen.getByRole("button", { name: en.close }));

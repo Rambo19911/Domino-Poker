@@ -373,5 +373,7 @@ export const ro = {
   installPromptDismiss: "Nu acum",
   installPromptIosHint: "Instalare pe iPhone: apasă Partajează și alege „Adaugă pe ecranul principal”.",
   usernameChangeWarning:
-    "Notă: numele tău de utilizator este și numele tău de conectare. După salvare, autentifică-te cu NOUL nume de utilizator (parola rămâne aceeași)."
+    "Notă: numele tău de utilizator este și numele tău de conectare. După salvare, autentifică-te cu NOUL nume de utilizator (parola rămâne aceeași).",
+
+  authErrorBanned: "Ai primit ban și nu poți să te autentifici sau să creezi un cont."
 } as const;

@@ -373,5 +373,7 @@ export const es = {
   installPromptDismiss: "Ahora no",
   installPromptIosHint: "Instalar en iPhone: toca Compartir y elige «Añadir a pantalla de inicio».",
   usernameChangeWarning:
-    "Nota: tu nombre de usuario es también tu nombre de inicio de sesión. Después de guardar, inicia sesión con el NUEVO nombre de usuario (tu contraseña no cambia)."
+    "Nota: tu nombre de usuario es también tu nombre de inicio de sesión. Después de guardar, inicia sesión con el NUEVO nombre de usuario (tu contraseña no cambia).",
+
+  authErrorBanned: "Se te ha baneado y no puedes iniciar sesión ni crear una cuenta."
 } as const;

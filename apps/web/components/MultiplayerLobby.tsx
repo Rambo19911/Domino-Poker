@@ -11,6 +11,7 @@ import { isTable, useRoomInvite } from "../lib/mp/roomInvite";
 import { useLobbyTransientErrors } from "../lib/mp/useLobbyTransientErrors";
 import { useMpHint } from "../lib/mp/useMpHint";
 import { useMultiplayer } from "../lib/mp/useMultiplayer";
+import { NO_LINK, type FriendLink } from "../lib/friends/useFriendLink";
 import type { InviteLink } from "../lib/shell/useInviteLink";
 import { updateTexts } from "../lib/update/texts";
 import { useUpdateState } from "../lib/update/UpdateContext";
@@ -18,6 +19,7 @@ import { useHeldStart } from "../lib/update/useHeldStart";
 import { useOwned } from "../lib/store/useOwned";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { Dialog } from "./Dialog";
+import { LinkWindows } from "./friends/LinkWindows";
 import { MpDesktopLobby } from "./mp/MpDesktopLobby";
 import { MpGameTable } from "./mp/MpGameTable";
 import { MpLobbyDialogs } from "./mp/MpLobbyDialogs";
@@ -29,11 +31,15 @@ import { Atmosphere } from "./season/Atmosphere";
 import { useIsPhonePortrait } from "../lib/mobileStage";
 import { Presence } from "./usePresence";
 
+/** The window to sign in, for a guest: at a table that costs coins, or who came by a friend's link. Without a tab it is on Log in. */
+type SignIn = (onClose: () => void, initialTab?: "register") => ReactNode;
+
 export function MultiplayerLobby({
   audio,
   labels: t,
   invite,
   hasPlayed,
+  friendLink = NO_LINK,
   signIn,
   onPlayBots,
   onExit,
@@ -46,8 +52,9 @@ export function MultiplayerLobby({
   readonly invite: InviteLink;
   /** The account has finished games, wherever that was. */
   readonly hasPlayed: boolean;
-  /** The window to sign in, for a guest at a table that costs coins. */
-  readonly signIn: (onClose: () => void) => ReactNode;
+  /** The friend's link the player came by. */
+  readonly friendLink?: FriendLink;
+  readonly signIn: SignIn;
   /** Leaves for a game against bots. */
   readonly onPlayBots: () => void;
   readonly onExit: () => void;
@@ -107,6 +114,8 @@ export function MultiplayerLobby({
     invite.end();
     actions.returnToLobby();
   };
+  // At a table, and while another window is open, nothing else is asked.
+  const isBusy = [activeRoom, what, view.roomLost, isCreateOpen, isJoinCodeOpen, rules.isOpen].some(Boolean);
   const inviteWindows = (
     <InviteWindows
       what={what}
@@ -338,7 +347,20 @@ export function MultiplayerLobby({
         {view.roomLost === undefined ? null : <RoomLostDialog lost={view.roomLost} labels={t} onClose={actions.dismissRoomLost} />}
       </Presence>
       {inviteWindows}
+      <LinkAtRest link={friendLink} isAtRest={!isBusy && view.connection === "connected"} labels={t} playClick={() => audio.play("uiClick")} signIn={signIn} />
     </main>
+  );
+}
+
+/** What a friend's link comes to in this lobby. */
+function LinkAtRest({ link, isAtRest, labels, playClick, signIn }: { readonly link: FriendLink; readonly isAtRest: boolean; readonly labels: AppStrings; readonly playClick: () => void; readonly signIn: SignIn }) {
+  const { locale } = useUpdateState();
+  const [isAsking, setIsAsking] = useState(false);
+  return (
+    <>
+      <LinkWindows link={link} isCalm={isAtRest} labels={labels} locale={locale} playClick={playClick} onAskGuest={() => setIsAsking(true)} />
+      <Presence open={isAsking}>{signIn(() => setIsAsking(false), "register")}</Presence>
+    </>
   );
 }
 

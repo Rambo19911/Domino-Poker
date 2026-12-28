@@ -1,6 +1,19 @@
-import { FRIEND_DEEDS, FRIEND_REFUSALS, foundPlayerSchema, friendDeedSchema, type FriendDeedDone, type FriendRefusal, type social } from "@domino-poker/shared";
+import {
+  CLAIM_REFUSALS,
+  claimedFriendSchema,
+  FRIEND_DEEDS,
+  FRIEND_REFUSALS,
+  foundPlayerSchema,
+  friendDeedSchema,
+  type ClaimedFriend,
+  type ClaimRefusal,
+  type FriendDeedDone,
+  type FriendRefusal,
+  type social
+} from "@domino-poker/shared";
 
 import { jsonInit, requestJson, type AuthResult } from "../auth/authApi";
+import { retryUnanswered } from "../auth/retryUnanswered";
 import { inTime } from "../daily/inTime";
 import type { FriendsMessages } from "../locales/friends/types";
 import type { FriendTexts } from "./texts";
@@ -34,6 +47,22 @@ export async function askByName(token: string | null, name: string): Promise<{ r
   const found = foundPlayerSchema.safeParse(answer.data).data;
   if (found === undefined) return { outcome: "failed", name };
   return found.player === null ? { outcome: "gone", name } : { outcome: await doDeed(token, "ask", found.player), name: found.player.name };
+}
+
+/** Whose link this is, for a guest too. Null: nobody's. Undefined: no answer. */
+export async function ownerOf(code: string): Promise<social.Person | null | undefined> {
+  const answer = await retryUnanswered(() => requestJson<unknown>(`/friends/invite/${code}`, inTime({})));
+  return answer.ok ? foundPlayerSchema.safeParse(answer.data).data?.player : undefined;
+}
+
+const CLAIMS_REFUSED: ReadonlySet<string> = new Set(CLAIM_REFUSALS);
+const isClaimRefusal = (error: string): error is ClaimRefusal => CLAIMS_REFUSED.has(error);
+
+/** An account says by whose link it came. Null: no answer; to say it again does no harm. `waits`: before each new try. */
+export async function claimLink(token: string, code: string, waits?: readonly number[]): Promise<ClaimedFriend | ClaimRefusal | null> {
+  const answer = await retryUnanswered(() => requestJson<unknown>("/friends/claim", inTime(jsonInit("POST", { code }, token))), waits);
+  if (!answer.ok) return isClaimRefusal(answer.error) ? answer.error : null;
+  return claimedFriendSchema.safeParse(answer.data).data ?? null;
 }
 
 const REFUSALS: ReadonlySet<string> = new Set(FRIEND_REFUSALS);

@@ -528,6 +528,54 @@ const SCENES: Readonly<Record<string, Scene>> = {
     }
   },
 
+  "a guest who comes by a friend's link": async (page, look) => {
+    await page.addInitScript((code) => localStorage.setItem("domino-poker-locale", code), look.language);
+    const words = friendTexts(look.language as Locale);
+    const [joao] = personsOf("Long_Name_Of_20_Char");
+    await serve(page, { "/switches": { off: [] }, "/friends/invite/K7QM2X": { player: joao }, "/friends/invite/ABCDEF": { player: null } });
+    await page.goto("/#friend=K7QM2X");
+    const register = await open(friendsOf(page), page.locator(".authDialog"));
+    await expect(register).toContainText(words("reasonFriendLink", { name: joao!.name }));
+    await expect(register.locator(".linkReason")).toContainText(words("welcomeCoins", { coins: "" }).trim().split(" ")[0]!);
+    await look("sign-up-by-link", register, EVERY_THEME);
+    await page.goto("/robots.txt");
+    await page.goto("/#friend=ABCDEF");
+    const gone = page.locator(".linkDialog");
+    await expect(gone).toContainText(words("linkGone"), { timeout: 40_000 });
+    await look("link-gone", gone);
+  },
+
+  "a friend's link, with an account": async (page, look) => {
+    await signIn(page);
+    const words = friendTexts(look.language as Locale);
+    const [joao] = personsOf("Long_Name_Of_20_Char");
+    const server: Record<string, unknown> = { ...accountAnswers(look.language), "/switches": { off: [] }, "/friends": NO_FRIENDS, "/friends/invite/K7QM2X": { player: joao }, "/friends/invite/ABCDEF": { player: { u: MARTA, name: "Marta", avatar: "avatar-02" } } };
+    await serve(page, server);
+    const window = page.locator(".linkDialog");
+    const press = async (code: string, said: string): Promise<void> => {
+      await page.goto("/robots.txt");
+      await page.goto(`/#friend=${code}`);
+      await expect(window).toContainText(said, { timeout: 40_000 });
+    };
+    const yes = window.getByRole("button", { name: words("add"), exact: true });
+    await press("K7QM2X", words("addAsk", { name: joao!.name }));
+    await look("link-question", window, EVERY_THEME);
+    await yes.click();
+    await expect(window).toContainText(words("failed"));
+    await look("link-question-failed", window);
+    server["/friends/ask"] = { answer: "asked" };
+    await yes.click();
+    await expect(window).toContainText(words("wasAsked", { name: joao!.name }));
+    await look("link-asked", window);
+    server["/friends/claim"] = { player: joao, friends: true };
+    await press("K7QM2X", words("addAsk", { name: joao!.name }));
+    await yes.click();
+    await expect(window).toContainText(words("nowFriends", { name: joao!.name }));
+    await look("link-friends-now", window, EVERY_THEME);
+    await press("ABCDEF", words("linkOwn"));
+    await look("link-own", window);
+  },
+
   "the multiplayer lobby": async (page, look) => {
     const world = await mockUpdate(page, { place: "lobby", signedIn: true, language: look.language });
     await page.addInitScript(() => sessionStorage.setItem("domino-poker-screen", "mp-lobby"));

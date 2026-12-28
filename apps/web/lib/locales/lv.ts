@@ -377,5 +377,7 @@ export const lv = {
   installPromptDismiss: "Ne tagad",
   installPromptIosHint: "Uzstādīšana iPhone: nospied Kopīgot un izvēlies “Pievienot sākuma ekrānam”.",
   usernameChangeWarning:
-    "Uzmanību: lietotājvārds ir arī tavs ielogošanās vārds. Pēc saglabāšanas ielogojies ar JAUNO lietotājvārdu (parole nemainās)."
+    "Uzmanību: lietotājvārds ir arī tavs ielogošanās vārds. Pēc saglabāšanas ielogojies ar JAUNO lietotājvārdu (parole nemainās).",
+
+  authErrorBanned: "Tev ir piešķirts bans, tāpēc nevari pieslēgties vai izveidot kontu."
 } as const satisfies LocaleMessages;

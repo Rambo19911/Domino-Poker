@@ -373,5 +373,7 @@ export const hu = {
   installPromptDismiss: "Most nem",
   installPromptIosHint: "Telepítés iPhone-on: koppints a Megosztás ikonra, és válaszd a „Hozzáadás a kezdőképernyőhöz” lehetőséget.",
   usernameChangeWarning:
-    "Megjegyzés: a felhasználóneved egyben a bejelentkezési neved is. Mentés után az ÚJ felhasználónévvel jelentkezz be (a jelszavad változatlan marad)."
+    "Megjegyzés: a felhasználóneved egyben a bejelentkezési neved is. Mentés után az ÚJ felhasználónévvel jelentkezz be (a jelszavad változatlan marad).",
+
+  authErrorBanned: "Ki vagy tiltva, ezért nem tudsz bejelentkezni vagy fiókot létrehozni."
 } as const;

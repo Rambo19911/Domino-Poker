@@ -373,5 +373,7 @@ export const nl = {
   installPromptDismiss: "Niet nu",
   installPromptIosHint: "Installeren op iPhone: tik op Delen en kies “Zet op beginscherm”.",
   usernameChangeWarning:
-    "Let op: je gebruikersnaam is ook je inlognaam. Log na het opslaan in met de NIEUWE gebruikersnaam (je wachtwoord blijft hetzelfde)."
+    "Let op: je gebruikersnaam is ook je inlognaam. Log na het opslaan in met de NIEUWE gebruikersnaam (je wachtwoord blijft hetzelfde).",
+
+  authErrorBanned: "Je bent verbannen en kunt niet inloggen of een account aanmaken."
 } as const;

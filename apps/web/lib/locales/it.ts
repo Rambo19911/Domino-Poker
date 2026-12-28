@@ -373,5 +373,7 @@ export const it = {
   installPromptDismiss: "Non ora",
   installPromptIosHint: "Installa su iPhone: tocca Condividi e scegli “Aggiungi a Home”.",
   usernameChangeWarning:
-    "Nota: il tuo nome utente è anche il tuo nome di accesso. Dopo il salvataggio, accedi con il NUOVO nome utente (la password resta la stessa)."
+    "Nota: il tuo nome utente è anche il tuo nome di accesso. Dopo il salvataggio, accedi con il NUOVO nome utente (la password resta la stessa).",
+
+  authErrorBanned: "Hai ricevuto un ban e non puoi accedere né creare un account."
 } as const;

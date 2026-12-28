@@ -373,5 +373,7 @@ export const fr = {
   installPromptDismiss: "Plus tard",
   installPromptIosHint: "Installer sur iPhone : appuyez sur Partager et choisissez « Sur l'écran d'accueil ».",
   usernameChangeWarning:
-    "Remarque : votre nom d'utilisateur est aussi votre identifiant de connexion. Après l'enregistrement, connectez-vous avec le NOUVEAU nom d'utilisateur (votre mot de passe reste le même)."
+    "Remarque : votre nom d'utilisateur est aussi votre identifiant de connexion. Après l'enregistrement, connectez-vous avec le NOUVEAU nom d'utilisateur (votre mot de passe reste le même).",
+
+  authErrorBanned: "Un bannissement vous empêche de vous connecter ou de créer un compte."
 } as const;

@@ -51,7 +51,7 @@ export interface AuthDialogProps {
   /** Where a guest begins: on Log in without it. */
   readonly initialTab?: "login" | "register";
   /** Why there has to be an account, one line over the fields to register. */
-  readonly reason?: string | undefined;
+  readonly reason?: ReactNode;
   /** There is an account now, new or not: said once, before `onClose`. */
   readonly onSignedIn?: () => void;
   readonly playClick?: () => void;
@@ -78,29 +78,22 @@ function StatisticsTab({ labels, locale, getToken, store, user, onOpenStore, mor
   );
 }
 
+const ERROR_WORDS: ReadonlyMap<string, keyof AppStrings> = new Map([
+  ["username_taken", "authErrorUsernameTaken"],
+  ["email_taken", "authErrorEmailTaken"],
+  ["invalid_credentials", "authErrorInvalidCredentials"],
+  ["invalid_input", "authErrorInvalidInput"],
+  ["rate_limited", "authErrorRateLimited"],
+  ["banned", "authErrorBanned"],
+  ["network_error", "authErrorNetwork"],
+  ["unavailable", "authResetUnavailable"]
+]);
+
 /** Maršrutē servera kļūdas kodu uz lokalizētu ziņu (nekādu hardcoded tekstu). */
 function errorMessage(t: AppStrings, code: string, locale: Locale): string {
-  switch (code) {
-    case "username_frozen":
-      // The words the field shows while the cup holds the name frozen: one sentence in every language.
-      return cupTexts(locale)("ttNameFrozen");
-    case "username_taken":
-      return t.authErrorUsernameTaken;
-    case "email_taken":
-      return t.authErrorEmailTaken;
-    case "invalid_credentials":
-      return t.authErrorInvalidCredentials;
-    case "invalid_input":
-      return t.authErrorInvalidInput;
-    case "rate_limited":
-      return t.authErrorRateLimited;
-    case "network_error":
-      return t.authErrorNetwork;
-    case "unavailable":
-      return t.authResetUnavailable;
-    default:
-      return t.authErrorGeneric;
-  }
+  // The words the field shows while the cup holds the name frozen: one sentence in every language.
+  if (code === "username_frozen") return cupTexts(locale)("ttNameFrozen");
+  return t[ERROR_WORDS.get(code) ?? "authErrorGeneric"];
 }
 
 export function AuthDialog(props: AuthDialogProps) {
@@ -415,7 +408,7 @@ function CredentialsForm({
   readonly submitLabel: string;
   readonly withEmail: boolean;
   readonly busy: boolean;
-  readonly reason?: string | undefined;
+  readonly reason?: ReactNode;
   readonly onSubmit: (values: { username: string; password: string; email?: string }) => void;
 }) {
   const [username, setUsername] = useState("");

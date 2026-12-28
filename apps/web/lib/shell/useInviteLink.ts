@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuthStatus } from "../auth/useAuthUser";
 import type { LobbyGame } from "../classic/lobbyGame";
 import { inPlay, type CupData } from "../cup/useCup";
+import { keepLink } from "../friends/inviter";
 import { readSessionStorage, writeSessionStorage } from "../safeStorage";
 
 /** A table to come to: one of Domino Poker by the code of a link or a typed one, one of any game by its id. */
@@ -39,6 +40,12 @@ export interface InviteLink {
 }
 export const NOWHERE: InviteLink = { table: null, ask: () => undefined, end: () => undefined };
 
+/** What the link of a friend that opened the page has brought. */
+export interface OpenedLink extends InviteLink {
+  /** It was the friend's own link, and not that to a table of theirs. */
+  readonly isPersonal: boolean;
+}
+
 /**
  * The tab keeps the table until the player is there: an update, or a password manager on a phone, may load the
  * page again on the way. A room is closed an hour after it was made, so one kept longer leads nowhere.
@@ -46,8 +53,9 @@ export const NOWHERE: InviteLink = { table: null, ask: () => undefined, end: () 
 const KEPT_KEY = "domino-poker-invite";
 const KEPT_MS = 60 * 60_000;
 
-export function useInviteLink(): InviteLink {
+export function useInviteLink(): OpenedLink {
   const [table, setTable] = useState<Table | null>(null);
+  const [isPersonal, setIsPersonal] = useState(false);
   const ask = useCallback((next: Table): void => {
     setTable(next);
     writeSessionStorage(KEPT_KEY, `${nameOf(next)} ${Date.now()}`);
@@ -57,11 +65,13 @@ export function useInviteLink(): InviteLink {
     writeSessionStorage(KEPT_KEY, "");
   }, []);
   useEffect(() => {
-    const named = takeFromAddress();
+    const { join, friend } = takeFromAddress();
+    const named = join === null ? null : tableOfCode(join.toUpperCase());
     if (named === null) setTable(readKept());
     else ask(named);
+    if (friend !== null) setIsPersonal(keepLink(friend) && join === null);
   }, [ask]);
-  return { table, ask, end };
+  return { table, ask, end, isPersonal };
 }
 
 const nameOf = (table: Table): string => ("code" in table ? table.code : `${table.game}:${table.roomId}`);
@@ -76,19 +86,22 @@ function tableOfCode(text: string): CodeTable | null {
   return code === undefined ? null : { game: "poker", code };
 }
 
+const FROM_LINKS = ["join", "friend"] as const;
+
 /**
- * The room of `#join=<room>`, or of `#join=<room>&friend=<own code>`. It leaves the address at once, for whoever has it
- * can sit down; what else stands there is for its own reader. Anybody can write an address: only the form of a code goes on.
+ * What a friend's link has written into the address: `#join=<room>`, `#friend=<own code>` or both. It leaves the address at
+ * once: whoever has the room's code can sit down, and a page that is loaded again would ask anew. Anybody can write an
+ * address, so what is read here is still to be checked.
  */
-function takeFromAddress(): Table | null {
+function takeFromAddress(): Readonly<Record<(typeof FROM_LINKS)[number], string | null>> {
   const { hash, pathname, search } = window.location;
   const said = new URLSearchParams(hash.slice(1));
-  const typed = said.get("join");
-  if (typed === null) return null;
-  said.delete("join");
+  const taken = { join: said.get("join"), friend: said.get("friend") };
+  if (taken.join === null && taken.friend === null) return taken;
+  FROM_LINKS.forEach((name) => said.delete(name));
   const rest = said.toString();
   window.history.replaceState(window.history.state, "", pathname + search + (rest === "" ? "" : `#${rest}`));
-  return tableOfCode(typed.toUpperCase());
+  return taken;
 }
 
 function readKept(): Table | null {

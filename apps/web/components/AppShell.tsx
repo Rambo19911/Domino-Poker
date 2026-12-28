@@ -10,6 +10,7 @@ import { AuthDialog } from "./auth/AuthDialog";
 import { ResetPasswordScreen } from "./auth/ResetPasswordScreen";
 import { TicketOutcome } from "./boss/TicketOutcome";
 import type { Person } from "./classic/ClassicSeats";
+import { useLinkReason } from "./friends/LinkWindows";
 import { LobbyScreen } from "./LobbyScreen";
 import { MultiplayerLobby } from "./MultiplayerLobby";
 import type { BossMatch } from "../lib/boss/bosses";
@@ -32,6 +33,7 @@ import { useCupStack, type CupStack } from "../lib/shell/useCupStack";
 import { useLayerAddress, type LayerAddress } from "../lib/shell/useLayerAddress";
 import { useClassicStack, type ClassicShown, type ClassicStack } from "../lib/shell/useClassicStack";
 import { sendWaitingRecords } from "../lib/classic/soloRecord";
+import { useFriendLink, type FriendLink } from "../lib/friends/useFriendLink";
 import { PYRAMID_HASH, PYRAMID_MARKS } from "../lib/pyramid/brand";
 import { dayGame, type PyramidGame } from "../lib/pyramid/useDayGame";
 import { usePyramidDay, type PyramidDayState } from "../lib/pyramid/usePyramidDay";
@@ -132,6 +134,7 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
   const bossTickets = useBossTickets(auth, bossArena.open && screen === "lobby");
   const pyramidLayer = useLayerAddress(PYRAMID_HASH, PYRAMID_MARKS);
   const shellLocale = useLocale(auth);
+  const { register, ...friendLink } = useFriendLink({ auth, register: shellLocale.register, isPersonal: invite.isPersonal, isOnTheWay: invite.table !== null });
   const classic = useClassicStack(loadClassicScreen, auth.getToken);
   const store = usePlayerStore(auth);
   useAccountTheme(auth.status, store);
@@ -281,6 +284,8 @@ function AppScreens({ auth }: { readonly auth: UseAuthUser }) {
     onClassicSeat,
     invite,
     canAsk,
+    register,
+    friendLink,
     onResetDone: reset.done,
     onRoundCountChange: setSelectedRoundCount,
     // Parasta spēle → notīra jebkuru iepriekšēju boss konfigurāciju.
@@ -378,6 +383,9 @@ interface ScreenProps {
   readonly invite: InviteLink;
   /** They sit at none, as far as the lobby knows. */
   readonly canAsk: boolean;
+  /** The new account keeps the language, and is a friend of whoever's link brought it. */
+  readonly register: UseAuthUser["register"];
+  readonly friendLink: FriendLink;
   readonly onResetDone: () => void;
   readonly onRoundCountChange: (count: number) => void;
   readonly onStartSinglePlayer: () => void;
@@ -441,7 +449,8 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       getAuthToken={app.auth.getToken}
       invite={app.invite}
       hasPlayed={(app.auth.stats?.gamesPlayed ?? 0) > 0}
-      signIn={(onClose) => signInWindow(app, onClose)}
+      friendLink={app.friendLink}
+      signIn={(onClose, initialTab) => <SignInWindow app={app} initialTab={initialTab} onClose={onClose} />}
       onPlayBots={app.onPlayBots}
       onExit={app.onExitMultiplayer}
     />
@@ -513,8 +522,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       audio={app.audio}
       labels={app.shellLocale.labels}
       locale={app.shellLocale.locale}
-      // Dekorē `register`, lai jauns konts saglabā pašreizējo valodu (sk. `useLocale`).
-      auth={{ ...app.auth, register: app.shellLocale.register }}
+      auth={{ ...app.auth, register: app.register }}
       store={app.store}
       cup={app.cupStack.cup}
       cupArena={app.cupStack.cupArena}
@@ -533,6 +541,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       onPlayWeeklyBoss={app.onPlayWeeklyBoss}
       onPlayBossTicket={app.onPlayBossTicket}
       onJoin={app.canAsk ? app.invite.ask : undefined}
+      friendLink={app.friendLink}
       onLocaleChange={app.shellLocale.changeLocale}
     />
   )
@@ -544,10 +553,14 @@ function renderScreen<K extends ScreenKind>(screen: Shown<K>, app: ScreenProps):
 }
 
 /** The window to sign in over a screen that is not the lobby. There is no store behind it: a guest has none to open. */
-function signInWindow({ audio, auth, store, shellLocale: { labels, locale, register } }: ScreenProps, onClose: () => void): ReactNode {
+function SignInWindow({ app: { audio, auth, register, friendLink, store, shellLocale }, initialTab = "login", onClose }: { readonly app: ScreenProps; readonly initialTab?: "login" | "register" | undefined; readonly onClose: () => void }) {
+  const { labels, locale } = shellLocale;
+  const reason = useLinkReason(friendLink.guestOf, locale);
   return (
     <AuthDialog
       {...auth}
+      initialTab={initialTab}
+      reason={reason}
       register={register}
       labels={labels}
       locale={locale}

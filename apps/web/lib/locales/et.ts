@@ -373,5 +373,7 @@ export const et = {
   installPromptDismiss: "Mitte praegu",
   installPromptIosHint: "Paigaldamine iPhone'is: puuduta Jaga ja vali „Lisa avakuvale“.",
   usernameChangeWarning:
-    "Märkus: sinu kasutajanimi on ühtlasi su sisselogimisnimi. Pärast salvestamist logi sisse UUE kasutajanimega (parool jääb samaks)."
+    "Märkus: sinu kasutajanimi on ühtlasi su sisselogimisnimi. Pärast salvestamist logi sisse UUE kasutajanimega (parool jääb samaks).",
+
+  authErrorBanned: "Sind on mängust bännitud ja sa ei saa sisse logida ega kontot luua."
 } as const;

@@ -373,5 +373,7 @@ export const da = {
   installPromptDismiss: "Ikke nu",
   installPromptIosHint: "Installer på iPhone: tryk på Del og vælg “Føj til hjemmeskærm”.",
   usernameChangeWarning:
-    "Bemærk: dit brugernavn er også dit login-navn. Efter du har gemt, skal du logge ind med det NYE brugernavn (din adgangskode forbliver den samme)."
+    "Bemærk: dit brugernavn er også dit login-navn. Efter du har gemt, skal du logge ind med det NYE brugernavn (din adgangskode forbliver den samme).",
+
+  authErrorBanned: "Du er blevet udelukket og kan ikke logge ind eller oprette en konto."
 } as const;

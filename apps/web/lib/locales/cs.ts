@@ -373,5 +373,7 @@ export const cs = {
   installPromptDismiss: "Teď ne",
   installPromptIosHint: "Instalace na iPhone: klepněte na Sdílet a vyberte „Přidat na plochu“.",
   usernameChangeWarning:
-    "Poznámka: vaše uživatelské jméno je zároveň přihlašovacím jménem. Po uložení se přihlašujte NOVÝM uživatelským jménem (heslo zůstává stejné)."
+    "Poznámka: vaše uživatelské jméno je zároveň přihlašovacím jménem. Po uložení se přihlašujte NOVÝM uživatelským jménem (heslo zůstává stejné).",
+
+  authErrorBanned: "Byl vám udělen ban a nemůžete se přihlásit ani si vytvořit účet."
 } as const;

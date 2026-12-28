@@ -60,6 +60,7 @@ describe("a door that needs an account", () => {
     return (
       <>
         <button onClick={() => signInFirst.ask({ to: "friends" }, REASON)}>the door</button>
+        <button onClick={() => signInFirst.ask(null, REASON)}>a reason alone</button>
         <button onClick={() => setOpen(true)}>sign in</button>
         {isOpen ? (
           <AuthDialog
@@ -81,6 +82,15 @@ describe("a door that needs an account", () => {
   beforeEach(() => {
     goOn.mockReset();
     render(<Lobby />);
+  });
+
+  it("can ask for an account that leads nowhere, whatever was asked for before", async () => {
+    rememberAfterAuth({ to: "store" });
+    press("a reason alone");
+    expect(picked()).toBe(en.register);
+    expect(screen.getByText(REASON)).toBeTruthy();
+    await send();
+    expect([goOn, elsewhere].map((way) => way.mock.calls)).toEqual([[], []]);
   });
 
   it("asks a guest to register, says why, and opens once there is an account", async () => {

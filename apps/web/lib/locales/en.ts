@@ -373,5 +373,7 @@ export const en = {
   installPromptDismiss: "Not now",
   installPromptIosHint: "Install on iPhone: tap Share and choose “Add to Home Screen”.",
   usernameChangeWarning:
-    "Note: your username is also your sign-in name. After saving, sign in with the NEW username (your password stays the same)."
+    "Note: your username is also your sign-in name. After saving, sign in with the NEW username (your password stays the same).",
+
+  authErrorBanned: "You have been banned and cannot log in or create an account."
 } as const;

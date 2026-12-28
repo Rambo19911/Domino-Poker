@@ -373,5 +373,7 @@ export const sv = {
   installPromptDismiss: "Inte nu",
   installPromptIosHint: "Installera på iPhone: tryck på Dela och välj ”Lägg till på hemskärmen”.",
   usernameChangeWarning:
-    "Obs: ditt användarnamn är även ditt inloggningsnamn. Efter att du sparat loggar du in med det NYA användarnamnet (ditt lösenord förblir detsamma)."
+    "Obs: ditt användarnamn är även ditt inloggningsnamn. Efter att du sparat loggar du in med det NYA användarnamnet (ditt lösenord förblir detsamma).",
+
+  authErrorBanned: "Du har blivit avstängd och kan inte logga in eller skapa ett konto."
 } as const;

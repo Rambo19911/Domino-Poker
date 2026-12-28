@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { readSessionStorage, writeSessionStorage } from "../safeStorage";
 
@@ -71,10 +71,10 @@ function goTo<P extends Place>(ways: Ways, place: AfterAuth<P>): void {
 
 /** Signing in on the way to somewhere, as the lobby needs it. */
 export interface SignInFirst {
-  /** Opens the window to sign in on the way to a place. A `reason` says why there has to be an account: it opens on Register then. */
-  readonly ask: (place: AfterAuth, reason?: string) => void;
+  /** Opens the window to sign in on the way to a place; null: to none. A `reason` says why there has to be an account: it opens on Register then. */
+  readonly ask: (place: AfterAuth | null, reason?: ReactNode) => void;
   /** What the window is given, on the way to somewhere or not. */
-  readonly forWindow: { readonly initialTab: "login" | "register"; readonly reason: string | undefined; readonly onSignedIn: () => void };
+  readonly forWindow: { readonly initialTab: "login" | "register"; readonly reason: ReactNode; readonly onSignedIn: () => void };
   /** The window was closed, signed in or not. */
   readonly closed: () => void;
 }
@@ -86,14 +86,15 @@ export function useSignInFirst({ isAuthed, isOpen, open, ways }: {
   readonly open: () => void;
   readonly ways: Ways;
 }): SignInFirst {
-  const [reason, setReason] = useState<string>();
+  const [reason, setReason] = useState<ReactNode>();
   // The page came with an account: whoever was on the way before it was loaded is not signing in any more.
   useEffect(() => {
     if (isAuthed && !isOpen) forgetAfterAuth();
   }, [isAuthed, isOpen]);
   return {
     ask: (place, why) => {
-      rememberAfterAuth(place);
+      if (place === null) forgetAfterAuth();
+      else rememberAfterAuth(place);
       setReason(why);
       open();
     },

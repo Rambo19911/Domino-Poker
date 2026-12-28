@@ -373,5 +373,7 @@ export const lt = {
   installPromptDismiss: "Ne dabar",
   installPromptIosHint: "Įdiegimas iPhone: bakstelėkite Bendrinti ir pasirinkite „Pridėti į pradžios ekraną“.",
   usernameChangeWarning:
-    "Pastaba: jūsų naudotojo vardas taip pat yra jūsų prisijungimo vardas. Išsaugoję prisijunkite su NAUJUOJU naudotojo vardu (slaptažodis lieka tas pats)."
+    "Pastaba: jūsų naudotojo vardas taip pat yra jūsų prisijungimo vardas. Išsaugoję prisijunkite su NAUJUOJU naudotojo vardu (slaptažodis lieka tas pats).",
+
+  authErrorBanned: "Jūsų prieiga užblokuota, todėl negalite prisijungti ar susikurti paskyros."
 } as const;

@@ -413,7 +413,7 @@ beforeEach(() => {
   fake.pyramidDay.mockResolvedValue({ ok: false, status: 0, error: "network_error" });
   fake.pyramidCode = null;
   fake.fetchOwned.mockResolvedValue({ ok: true, data: { owned: [] } });
-  fake.register.mockResolvedValue({ ok: true, data: {} });
+  fake.register.mockResolvedValue({ ok: true, data: { token: "new", user: { publicKey: PUBLIC_KEY } } });
 });
 
 afterEach(() => {

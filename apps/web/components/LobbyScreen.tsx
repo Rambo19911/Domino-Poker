@@ -40,6 +40,7 @@ import { isLate } from "../lib/daily/wheelView";
 import { useWeeklyTasks } from "../lib/weekly/useWeeklyTasks";
 import { useWaitingRewards } from "../lib/parcels/useWaitingRewards";
 import { FriendsWindow } from "./friends/FriendsWindow";
+import { LinkWindows, useLinkReason } from "./friends/LinkWindows";
 import { LobbyParcels } from "./parcels/LobbyParcels";
 import { PlayerWindows } from "./profile/PlayerWindows";
 import { Decor } from "./decor/Decor";
@@ -52,6 +53,7 @@ import { ReliefIcon } from "./ui/ReliefIcon";
 import { SP_REWARDS, type PublicKey } from "@domino-poker/shared";
 import type { BotDifficulty } from "../lib/bot/difficulty";
 import type { FriendTexts } from "../lib/friends/texts";
+import { NO_LINK, type FriendLink } from "../lib/friends/useFriendLink";
 import { useFriendWords } from "../lib/friends/useFriendWords";
 import { useSocial } from "../lib/social/useSocial";
 import { avatarUrl } from "../lib/auth/avatarUrl";
@@ -157,6 +159,7 @@ export function LobbyScreen({
   onPlayWeeklyBoss,
   onPlayBossTicket,
   onJoin,
+  friendLink = NO_LINK,
   onLocaleChange
 }: {
   readonly audio: AudioSettings;
@@ -191,6 +194,8 @@ export function LobbyScreen({
   readonly onPlayBossTicket: () => void;
   /** Goes to a friend's table; undefined: the player has one of their own to be at. */
   readonly onJoin?: ((table: Table) => void) | undefined;
+  /** The friend's link the player came by. */
+  readonly friendLink?: FriendLink;
   readonly onLocaleChange: (locale: Locale) => void;
 }) {
   const [dialog, setDialog] = useState<LobbyDialog | null>(null);
@@ -223,7 +228,8 @@ export function LobbyScreen({
   const daily = useDailyTasks(auth.getToken, isAuthed, tasksRefreshSignal);
   const weekly = useWeeklyTasks(auth.getToken, isAuthed, tasksRefreshSignal);
   const rewards = useDailyRewards(auth.getToken, isAuthed, tasksRefreshSignal);
-  const waiting = useWaitingRewards(daily, weekly, { isAuthed, balance: auth.balance, applyBalance: auth.applyBalance, refresh: auth.refresh, getToken: auth.getToken, store });
+  // The gift for coming by a link is laid ready with the claim: what waits is asked for after it.
+  const waiting = useWaitingRewards(daily, weekly, { isAuthed: isAuthed && !friendLink.isClaiming, balance: auth.balance, applyBalance: auth.applyBalance, refresh: auth.refresh, getToken: auth.getToken, store });
   useTakenElsewhere(() => {
     void daily.refresh();
     void weekly.refresh();
@@ -244,7 +250,11 @@ export function LobbyScreen({
   const openAuth = () => openDialog("auth");
   const showFriends = (): void => showDialog("friends");
   const signInFirst = useSignInFirst({ isAuthed, isOpen: dialog === "auth", open: openAuth, ways: { store: () => showDialog("store", storeTab), friends: showFriends } });
+  const linkReason = useLinkReason(friendLink.guestOf, locale);
+  // Who creates the account reads whose friend they are now: there is nowhere to go on to.
+  const askGuest = (): void => signInFirst.ask(null, linkReason);
   const openFriends = (reason: string): void => {
+    if (linkReason !== undefined) return askGuest();
     if (!isAuthed) return signInFirst.ask({ to: "friends" }, reason);
     audio.play("uiClick");
     showFriends();
@@ -295,7 +305,8 @@ export function LobbyScreen({
   const draw = ({ face, coin, branches: gameBranches, rules, leaderboard, setup, moreStatistics }: LobbyParts) => {
     // What grows out of the wheel, drawn alike by the desktop wheel and the compact panel.
     const branches: readonly LobbyBranch[] = [...pyramidBranches(pyramid, pyramidLayer, locale), ...cupBranches(cupLayer, cup.serverNow), ...gameBranches];
-    const noDialog = dialog === null && setup === undefined;
+    const isCalm = dialog === null && setup === undefined;
+    const noDialog = isCalm && friendLink.word === null;
     const friends = { labels: t, locale, isKnown: auth.status !== "loading", onOpen: openFriends };
     const parcels = { rewards: waiting, locale, localeCode: t.localeCode, covered: !noDialog || layerOpen };
     return (
@@ -375,6 +386,8 @@ export function LobbyScreen({
         <Presence open={setup !== undefined}>
           {setup}
         </Presence>
+
+        <LinkWindows link={friendLink} isCalm={isCalm && !layerOpen} labels={t} locale={locale} playClick={() => audio.play("uiClick")} onAskGuest={askGuest} />
 
         <Presence open={dialog === "tasks"}>
           <DailyWindow
@@ -508,6 +521,7 @@ export function LobbyScreen({
             moreStatistics={moreStatistics}
             playClick={() => audio.play("uiClick")}
             {...signInFirst.forWindow}
+            reason={signInFirst.forWindow.reason ?? linkReason}
             onClose={() => {
               signInFirst.closed();
               closeDialog("auth")();

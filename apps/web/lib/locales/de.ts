@@ -373,5 +373,7 @@ export const de = {
   installPromptDismiss: "Nicht jetzt",
   installPromptIosHint: "Auf dem iPhone installieren: tippe auf Teilen und wähle „Zum Home-Bildschirm“.",
   usernameChangeWarning:
-    "Hinweis: Dein Benutzername ist auch dein Anmeldename. Melde dich nach dem Speichern mit dem NEUEN Benutzernamen an (dein Passwort bleibt gleich)."
+    "Hinweis: Dein Benutzername ist auch dein Anmeldename. Melde dich nach dem Speichern mit dem NEUEN Benutzernamen an (dein Passwort bleibt gleich).",
+
+  authErrorBanned: "Du wurdest gesperrt; du kannst dich nicht anmelden und kein Konto erstellen."
 } as const;

@@ -4,6 +4,7 @@ import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CupData } from "../../lib/cup/useCup";
+import { keptLink } from "../../lib/friends/inviter";
 import { useInviteLink, wayToTable } from "../../lib/shell/useInviteLink";
 
 const CODE = "ABCD2345";
@@ -17,7 +18,10 @@ const load = (address: string) => {
 };
 const address = () => window.location.pathname + window.location.search + window.location.hash;
 
-beforeEach(() => window.sessionStorage.clear());
+beforeEach(() => {
+  window.sessionStorage.clear();
+  window.localStorage.clear();
+});
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -31,11 +35,15 @@ describe("a link to a table", () => {
     expect(window.history.state).toEqual({ of: "the page" });
   });
 
-  it("leaves the inviter's own code where it is, on either side of it", () => {
-    expect(load(`/#join=${CODE}&friend=K7Q2M9`).current.table).toEqual(TABLE);
-    expect(address()).toBe("/#friend=K7Q2M9");
-    expect(load(`/#friend=K7Q2M9&join=${CODE}`).current.table).toEqual(TABLE);
-    expect(address()).toBe("/#friend=K7Q2M9");
+  it("brings the inviter's own code too, on either side of it", () => {
+    for (const both of [`/?lang=lv#join=${CODE}&friend=K7Q2M9`, `/?lang=lv#friend=k7q2m9&join=${CODE}`]) {
+      window.localStorage.clear();
+      const link = load(both).current;
+      expect(link.table).toEqual(TABLE);
+      expect(link.isPersonal).toBe(false);
+      expect(address()).toBe("/?lang=lv");
+      expect(keptLink()?.code).toBe("K7Q2M9");
+    }
   });
 
   it("may be written in small letters, as somebody types it", () => {
@@ -50,9 +58,32 @@ describe("a link to a table", () => {
   });
 
   it("touches no other address", () => {
-    for (const other of ["/", "/#cup", "/#reset=a%2Bb", "/#friend=K7Q2M9", "/#classic=join"]) {
+    for (const other of ["/", "/#cup", "/#reset=a%2Bb", "/#classic=join"]) {
       expect(load(other).current.table).toBeNull();
       expect(address()).toBe(other);
+      expect(keptLink()).toBeNull();
+    }
+  });
+});
+
+describe("a friend's own link", () => {
+  it("is read once and kept, and brings to no table", () => {
+    const link = load("/?lang=lv#friend=K7Q2M9");
+    expect(link.current).toMatchObject({ table: null, isPersonal: true });
+    expect(address()).toBe("/?lang=lv");
+    expect(keptLink()?.code).toBe("K7Q2M9");
+    cleanup();
+    expect(load("/").current.isPersonal).toBe(false);
+    expect(keptLink()?.code).toBe("K7Q2M9");
+  });
+
+  it("with a code nobody can have changes nothing of what was kept", () => {
+    load("/#friend=K7Q2M9");
+    for (const wrong of ["", "K7Q2M", "K7Q2M99", "K7Q2MO", "%E0%A4%A", "<script>"]) {
+      cleanup();
+      expect(load(`/#friend=${wrong}`).current.isPersonal, wrong).toBe(false);
+      expect(address(), wrong).toBe("/");
+      expect(keptLink()?.code, wrong).toBe("K7Q2M9");
     }
   });
 });

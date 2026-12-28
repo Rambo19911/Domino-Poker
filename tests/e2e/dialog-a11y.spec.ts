@@ -1,9 +1,11 @@
+import type { FriendLists } from "@domino-poker/shared";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { THEME_IDS } from "../../apps/web/lib/theme";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { friendsOf } from "./lobby-parts";
-import { serverPort } from "./ports";
+import { newcomer } from "./newcomer";
+import { serverOrigin, serverPort } from "./ports";
 import { pressUntil } from "./press-until";
 import { readings } from "./readable";
 import { mockSocial } from "./social-mocks";
@@ -167,6 +169,47 @@ test.describe("dialog accessibility", () => {
     const gone = page.getByRole("dialog", { name: "Multiplayer" });
     await expect(gone).toContainText("This table no longer exists.", { timeout: 30_000 });
     await expect(gone.getByRole("button", { name: "Open rooms" })).toBeFocused();
+  });
+
+  test("a friend's link is answered with the keyboard, and Escape says no", async ({ page, request }) => {
+    test.setTimeout(90_000);
+    const made = async (who: string): Promise<{ readonly name: string; readonly token: string }> => {
+      const name = `${who}${Date.now().toString(36)}`;
+      const answer = await request.post(`${serverOrigin}/auth/register`, { headers: newcomer(), data: { username: name, password: "Correct-horse-7", email: `${name}@example.com` } });
+      return { name, token: ((await answer.json()) as { token: string }).token };
+    };
+    const listsOf = async (token: string) => (await (await request.get(`${serverOrigin}/friends`, { headers: { authorization: `Bearer ${token}` } })).json()) as FriendLists;
+    const luna = await made("Luna");
+    // The link is there before the account that says it came by it.
+    const { code } = await listsOf(luna.token);
+    const marta = await made("Marta");
+    await page.addInitScript((token) => localStorage.setItem("domino-poker-auth-token", token), marta.token);
+
+    const question = page.getByRole("dialog", { name: `Add ${luna.name} as a friend?` });
+    const [no, yes] = [question.getByRole("button", { name: "Cancel" }), question.getByRole("button", { name: "Add friend" })];
+    await page.goto(`/#friend=${code}`);
+    await expectModalDialog(question);
+    // It comes by itself: a press of Enter that was meant for something else makes nobody a friend.
+    await expect(no).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(question).toHaveCount(0);
+    expect((await listsOf(marta.token)).friends).toEqual([]);
+
+    await page.goto("/robots.txt");
+    await page.goto(`/#friend=${code}`);
+    await expect(no).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(yes).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(no).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Enter");
+    const met = page.getByRole("dialog", { name: `You and ${luna.name} are friends now` });
+    await expectModalDialog(met);
+    await expect(met.getByRole("button", { name: "OK" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(met).toHaveCount(0);
+    expect((await listsOf(marta.token)).friends.map(({ name }) => name)).toEqual([luna.name]);
   });
 
   test("every bid is read in every theme, the chosen one and the bold seven with its bonus too", async ({ page }) => {

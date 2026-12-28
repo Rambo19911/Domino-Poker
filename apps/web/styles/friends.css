@@ -73,7 +73,7 @@
 }
 
 /* A press that is on its way: seen only when the line is slow. */
-:is(.friendsDialog, .blockedDialog, .askFirst, .cardActions) :is(.uiButton[aria-busy="true"], .yesNo[aria-disabled="true"]) {
+:is(.friendsDialog, .blockedDialog, .askFirst, .cardActions, .linkDialog) :is(.uiButton[aria-busy="true"], .yesNo[aria-disabled="true"]) {
   opacity: 0.5;
   transition: opacity 0.2s 0.3s;
 }
@@ -340,6 +340,8 @@
 }
 
 .metFaces {
+  --face: 44px;
+  --light: calc(var(--face) / 2 + 4px);
   position: relative;
   display: flex;
   flex: none;
@@ -352,7 +354,7 @@
 }
 
 .metFaces > img:last-child {
-  margin-left: -10px;
+  margin-left: calc(var(--face) / -4.4);
 }
 
 /* Under the faces, 4 px wider than they are: so only its edge is seen, and that is round both. */
@@ -362,8 +364,8 @@
   inset: -4px;
   overflow: hidden;
   mask:
-    radial-gradient(circle 26px at 26px 26px, #000 25px, transparent),
-    radial-gradient(circle 26px at calc(100% - 26px) 26px, #000 25px, transparent);
+    radial-gradient(circle var(--light) at var(--light) var(--light), #000 calc(var(--light) - 1px), transparent),
+    radial-gradient(circle var(--light) at calc(100% - var(--light)) var(--light), #000 calc(var(--light) - 1px), transparent);
   opacity: 0;
 }
 
@@ -374,7 +376,7 @@
   content: "";
 }
 
-.metRow[data-moves] .metFaces {
+[data-moves] > .metFaces {
   > img {
     animation: metTouched 600ms;
   }
@@ -880,14 +882,78 @@
   }
 }
 
+/* What a friend's link comes to: whose it is, large, over one sentence. */
+.linkDialog {
+  width: min(420px, 100%);
+  padding: 26px 24px 20px;
+  text-align: center;
+}
+
+.linkDialog > .cupAvatar {
+  background: color-mix(in srgb, var(--primary) 13%, var(--overlay));
+}
+
+.linkDialog h2 {
+  justify-content: center;
+  margin: 16px 0 20px;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.linkDialog > h2:first-child {
+  margin-top: 0;
+}
+
+.linkDialog p {
+  margin: -10px 0 20px;
+  font-size: 16px;
+}
+
+.linkDialog > .dialogActions {
+  justify-content: center;
+}
+
+.linkDialog > .dialogActions > .uiButton {
+  min-width: 120px;
+}
+
+.metMoment {
+  display: flex;
+  justify-content: center;
+}
+
+.metMoment > .metFaces {
+  --face: 84px;
+}
+
+/* Over the fields to register: the friend whose link it was. */
+.linkReason {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.linkReason > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.linkReason b {
+  color: var(--text-primary);
+  font-size: 17px;
+  text-wrap: balance;
+}
+
 /* The game shrinks its small windows on a phone. In these a finger has to hit the one button and not the other. */
 @media (max-width: 480px) {
-  .modalScale:has(> :is(.askFirst, .blockedDialog)) {
+  .modalScale:has(> :is(.askFirst, .blockedDialog, .linkDialog)) {
     width: calc(100vw - 32px);
     transform: translate(-50%, -50%);
   }
 
-  .modalScale > :is(.askFirst, .blockedDialog) {
+  .modalScale > :is(.askFirst, .blockedDialog, .linkDialog) {
     width: 100%;
   }
 }

@@ -3,14 +3,13 @@
 import type { FriendLists, PublicKey, social } from "@domino-poker/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { avatarUrl } from "../../lib/auth/avatarUrl";
 import { effectsAllowed } from "../../lib/effects/motion";
 import type { Between } from "../../lib/friends/askRows";
 import { saidOf, type Deed } from "../../lib/friends/deeds";
 import { useAskRows } from "../../lib/friends/useAskRows";
 import { useDeed } from "../../lib/friends/useDeed";
-import { PlayerAvatar } from "../PlayerAvatar";
 import type { FriendRowWays } from "./FriendList";
+import { MetFaces } from "./MetFaces";
 import { PersonRow } from "./PersonRow";
 import { Sign } from "./YesNo";
 
@@ -80,16 +79,13 @@ function AskRow({ person, asks, ways: { labels, words, token, playClick } }: { r
 const SAID_MS = 4_000;
 
 /** The moment two become friends: the player's own face comes to the other one's, and a light goes round both, once. */
-function MetRow({ person: { u, name, avatar }, ways: { words, ownAvatar }, markSeen }: Omit<RowProps, "between">) {
+function MetRow({ person, ways: { words, ownAvatar }, markSeen }: Omit<RowProps, "between">) {
+  const { u, name } = person;
   const isWatched = useWatched(SAID_MS, useCallback(() => markSeen(u), [markSeen, u]));
   const [moves] = useState(effectsAllowed);
   return (
     <li className="personRow metRow" data-asks="" data-moves={(moves && isWatched) || undefined}>
-      <span className="metFaces">
-        <i />
-        <PlayerAvatar place="cup" src={avatarUrl(avatar)} loadout={undefined} listSize={44} />
-        <PlayerAvatar place="cup" src={ownAvatar} loadout={undefined} listSize={44} />
-      </span>
+      <MetFaces person={person} ownAvatar={ownAvatar} size={44} />
       <span className="personWords">
         <b>{words("nowFriends", { name })}</b>
       </span>

@@ -373,5 +373,7 @@ export const fi = {
   installPromptDismiss: "Ei nyt",
   installPromptIosHint: "Asenna iPhonelle: napauta Jaa ja valitse ”Lisää aloitusnäyttöön”.",
   usernameChangeWarning:
-    "Huomaa: käyttäjänimesi on myös kirjautumisnimesi. Tallennuksen jälkeen kirjaudu sisään UUDELLA käyttäjänimellä (salasanasi pysyy samana)."
+    "Huomaa: käyttäjänimesi on myös kirjautumisnimesi. Tallennuksen jälkeen kirjaudu sisään UUDELLA käyttäjänimellä (salasanasi pysyy samana).",
+
+  authErrorBanned: "Olet saanut porttikiellon etkä voi kirjautua sisään tai luoda tiliä."
 } as const;

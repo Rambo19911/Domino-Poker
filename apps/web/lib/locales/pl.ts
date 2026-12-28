@@ -373,5 +373,7 @@ export const pl = {
   installPromptDismiss: "Nie teraz",
   installPromptIosHint: "Instalacja na iPhonie: dotknij Udostępnij i wybierz „Do ekranu początkowego”.",
   usernameChangeWarning:
-    "Uwaga: Twoja nazwa użytkownika jest jednocześnie nazwą logowania. Po zapisaniu loguj się NOWĄ nazwą użytkownika (hasło pozostaje bez zmian)."
+    "Uwaga: Twoja nazwa użytkownika jest jednocześnie nazwą logowania. Po zapisaniu loguj się NOWĄ nazwą użytkownika (hasło pozostaje bez zmian).",
+
+  authErrorBanned: "Nałożono na Ciebie bana i nie możesz się zalogować ani utworzyć konta."
 } as const;
