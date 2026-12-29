@@ -2505,6 +2505,52 @@
   visibility: hidden;
 }
 
+/* ── What each level costs and pays, in the rules ────────────────────────── */
+.tmLevels {
+  width: min(100%, 580px);
+  border-collapse: collapse;
+  color: rgb(var(--text-primary-rgb) / 0.86);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tmLevels :is(th, td) {
+  height: 25px;
+  padding: 0 0 0 12px;
+  font-weight: var(--weight-regular);
+  text-align: right;
+}
+
+.tmLevels tr > :first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.tmLevels thead th {
+  padding-bottom: 6px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.25;
+  vertical-align: bottom;
+}
+
+.tmLevels thead svg {
+  width: 13px;
+  height: 13px;
+  margin-right: 4px;
+  color: var(--coin);
+  vertical-align: -2px;
+}
+
+.tmLevels tbody tr {
+  border-top: 1px solid rgb(var(--text-primary-rgb) / 0.1);
+}
+
+.tmLevels tbody th {
+  color: var(--primary);
+  font-weight: var(--weight-bold);
+}
+
 /* ── Other windows ───────────────────────────────────────────────────────── */
 @media (min-width: 1600px) and (min-height: 860px) {
   .teamsLayer {
@@ -2691,7 +2737,7 @@
     grid-template-columns: auto minmax(0, 1fr) max-content;
   }
 
-  /* How many are in it stands under the name: beside it there is no room for a long one. */
+  /* How many are in it stands under the name, at the end of the line with the level: beside the name there is no room for a long one. */
   .tmTeams li {
     grid-template-rows: auto auto;
     align-content: center;
@@ -2700,25 +2746,31 @@
 
   .tmCrest,
   .tmTeams .tmAsk,
-  .tmTeams li > .uiButton,
-  .tmTeams li[data-asked] > .tmWho {
+  .tmTeams li > .uiButton {
     grid-row: 1 / span 2;
   }
 
-  .tmTeams li > .tmWho,
-  .tmTeams li[data-asked] > .tmWho,
-  .tmTeams li > .tmPlaces {
-    grid-column: 2;
+  .tmTeams li > .tmWho {
+    display: contents;
   }
 
-  .tmTeams li:not([data-asked]) > .tmWho {
+  .tmTeams .tmName {
+    grid-area: 1 / 2;
     align-self: end;
+    min-width: 0;
+  }
+
+  .tmTeams .tmWho > small,
+  .tmTeams li > .tmPlaces {
+    grid-area: 2 / 2;
+    place-self: start;
+    min-width: 0;
+    max-width: 100%;
+    font-size: var(--tm-small);
   }
 
   .tmTeams li > .tmPlaces {
-    grid-row: 2;
-    align-self: start;
-    font-size: var(--tm-small);
+    justify-self: end;
   }
 
   .tmTeams .tmAsk,

@@ -42,11 +42,11 @@ afterEach(() => {
 });
 
 describe("the presentation", () => {
-  const bars = () => screen.queryAllByRole("button", { name: /^(?:Ten players, one crest|One bank for all)$/u });
+  const bars = () => screen.queryAllByRole("button", { name: /^(?:Ten players, one crest|One bank for all|A crystal that pays every day)$/u });
 
   it.each([["an account", "Ben"], ["a guest", null]])("stands in front of %s who is in no team", async (_who, who) => {
     await openLayer({ who });
-    expect(bars()).toHaveLength(2);
+    expect(bars()).toHaveLength(3);
     expect(section(t("noTeamTitle")).textContent).toContain(t("showCrestMore"));
     fireEvent.click(bars()[1]!);
     expect(play).toHaveBeenCalledExactlyOnceWith("uiClick");
@@ -59,7 +59,7 @@ describe("the presentation", () => {
     cleanup();
     server.links = {};
     await openLayer({ who: null, invite: CODE });
-    expect(bars()).toHaveLength(2);
+    expect(bars()).toHaveLength(3);
   });
 
   it("is not begun while nobody knows yet where a leader's link leads", async () => {
@@ -67,7 +67,7 @@ describe("the presentation", () => {
     await openLayer({ who: null, invite: CODE });
     expect(bars()).toEqual([]);
     await settle(900);
-    expect(bars()).toHaveLength(2);
+    expect(bars()).toHaveLength(3);
   });
 });
 
@@ -122,10 +122,10 @@ describe("the teams one can join", () => {
     expect(said()).toBeUndefined();
   });
 
-  it("shows each with its crest, name, tag and members, in the server's order", async () => {
-    listOf(toJoin("Foxes", { members: 9 }), toJoin("Wolves"));
+  it("shows each with its crest, name, tag, level and members, in the server's order", async () => {
+    listOf(toJoin("Foxes", { members: 9, level: 12 }), toJoin("Wolves"));
     await openLayer();
-    expect(rows()).toEqual(["Foxes [FOX]9 / 10Apply", "Wolves [WOL]4 / 10Apply"]);
+    expect(rows()).toEqual(["Foxes [FOX]Level 129 / 10Apply", "Wolves [WOL]Level 04 / 10Apply"]);
     expect(rowOf("Foxes").querySelector("img")!.getAttribute("src")).toMatch(/\/teams\/crest\/3-7-12-4-11-2-v1\?s=96$/u);
     expect(within(rowOf("Foxes")).getByLabelText(t("membersOf", { members: 9, max: FULL }))).not.toBeNull();
     // Whose button it is, is read aloud with it.
@@ -140,11 +140,11 @@ describe("the teams one can join", () => {
     server.mine = outside({ applied: [wolves] });
     await press("Apply Wolves");
     expect(pressed()).toEqual([["apply", { teamId: wolves.teamId }]]);
-    expect(rows()).toEqual(["Foxes [FOX]4 / 10Apply", `Wolves [WOL]${t("waitingFor", { name: "Tuisku" })}${labels.cancel}`]);
+    expect(rows()).toEqual(["Foxes [FOX]Level 04 / 10Apply", `Wolves [WOL]${t("waitingFor", { name: "Tuisku" })}${labels.cancel}`]);
     server.mine = outside();
     await press("Cancel Wolves");
     expect(pressed()[1]).toEqual(["apply/cancel", { teamId: wolves.teamId }]);
-    expect(rows()).toEqual(["Foxes [FOX]4 / 10Apply", "Wolves [WOL]4 / 10Apply"]);
+    expect(rows()).toEqual(["Foxes [FOX]Level 04 / 10Apply", "Wolves [WOL]Level 04 / 10Apply"]);
     expect(play.mock.calls).toEqual([["uiClick"], ["uiClick"]]);
   });
 
@@ -153,7 +153,7 @@ describe("the teams one can join", () => {
     listOf(toJoin("Foxes"));
     server.mine = outside({ applied: [bears] });
     await openLayer();
-    expect(rows()).toEqual([`Bears [BEA]${t("waitingForLeader")}${labels.cancel}`, "Foxes [FOX]4 / 10Apply"]);
+    expect(rows()).toEqual([`Bears [BEA]${t("waitingForLeader")}${labels.cancel}`, "Foxes [FOX]Level 04 / 10Apply"]);
   });
 
   it("takes the keyboard to no team by itself", async () => {
@@ -296,7 +296,7 @@ describe("a leader's link", () => {
     expect(invited().querySelector(".tmArt img")!.getAttribute("src")).toMatch(/\?s=1024$/u);
     expect(invited().textContent).toContain(`${t("leader")} Luna`);
     expect(invited().textContent).toContain("7 / 10");
-    expect(rows(), "it stands there once").toEqual(["Wolves [WOL]4 / 10Apply"]);
+    expect(rows(), "it stands there once").toEqual(["Wolves [WOL]Level 04 / 10Apply"]);
     server.mine = outside({ applied: [foxes] });
     await press("Apply Foxes");
     expect(pressed()).toEqual([["apply", { teamId: foxes.teamId }]]);

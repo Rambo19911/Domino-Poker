@@ -2,4 +2,4 @@
 const filmOf = (name: string) => ({ film: `/assets/teams/film/${name}.avif`, poster: `/assets/teams/film/${name}-poster.webp` }) as const;
 
 /** By what each tells of. */
-export const FILMS = { crest: filmOf("V01-crest"), bank: filmOf("V02-safe") } as const;
+export const FILMS = { crest: filmOf("V01-crest"), bank: filmOf("V02-safe"), crystal: filmOf("V03-crystal") } as const;

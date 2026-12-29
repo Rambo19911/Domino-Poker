@@ -123,7 +123,7 @@
   font-size: 7cqw;
 }
 
-/* The longest line of all scenes fits in one row, unless it would be too small then. */
+/* The longest line of all scenes fits in one row, unless it would be too small then: such a line takes two (TeamShow.tsx). */
 .tmSceneLines > span {
   display: block;
   font-size: clamp(3.7cqw, 68cqw / var(--longest), 5cqw);

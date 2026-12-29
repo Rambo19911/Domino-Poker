@@ -79,7 +79,7 @@ function TeamRow({ team, deeds, t, labels }: Pick<TeamListProps, "t" | "labels">
         <span className="tmName">
           <b id={nameId}>{team.name}</b> <small>[{team.tag}]</small>
         </span>
-        {isAsked ? <small>{waitsFor(team, t)}</small> : null}
+        <small>{isAsked ? waitsFor(team, t) : t("level", { level: team.level })}</small>
       </span>
       {isAsked ? null : <Places team={team} t={t} />}
       <AskButton team={team} nameId={nameId} deeds={deeds} t={t} labels={labels} />

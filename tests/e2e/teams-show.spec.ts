@@ -15,9 +15,12 @@ const FULL_HD = { width: 1920, height: 1080 };
 const SMALL_PHONE = { width: 360, height: 640 };
 const t = teamTexts("en");
 const CODES = locales.map(({ code }) => code as Locale);
-const linesOf = (code: Locale): readonly string[] => (["showCrest", "showBank"] as const).flatMap((key) => teamMessagesOf(code)[key].split("|"));
+const linesOf = (code: Locale): readonly string[] => (["showCrest", "showBank", "showCrystal"] as const).flatMap((key) => teamMessagesOf(code)[key].split("|"));
 /** The three languages with the longest lines. */
 const LONGEST = [...CODES].sort((a, b) => Math.max(...linesOf(b).map((line) => line.length)) - Math.max(...linesOf(a).map((line) => line.length))).slice(0, 3);
+
+/** How each scene comes, by which it is told from the others. */
+const WAYS = ["fall", "depth", "whip"] as const;
 
 /** The films the page has asked for. */
 async function open(page: Page, { moves = false, ...visitor }: Visitor & { readonly moves?: boolean }): Promise<{ readonly films: readonly string[] }> {
@@ -83,7 +86,7 @@ for (const [size, codes] of [[LAPTOP, CODES], [FULL_HD, LONGEST], [{ width: 3840
     for (const language of codes) {
       await page.unrouteAll({ behavior: "ignoreErrors" });
       await open(page, { size, language });
-      for (const nth of [0, 1]) {
+      for (const nth of WAYS.keys()) {
         await pressBar(page, nth);
         expect.soft(await badly(page), `${language}, scene ${nth}`).toEqual([]);
         expect.soft(await overlapsOf(page, PARTS), `${language}, scene ${nth}`).toEqual([]);
@@ -94,7 +97,7 @@ for (const [size, codes] of [[LAPTOP, CODES], [FULL_HD, LONGEST], [{ width: 3840
 
 /** Its scene is there afterwards, and no other. */
 async function pressBar(page: Page, nth: number): Promise<void> {
-  const way = ["fall", "depth"][nth]!;
+  const way = WAYS[nth]!;
   await expect(async () => {
     await barsOf(page).nth(nth).click({ timeout: 1_000 });
     await expect(on(page)).toHaveAttribute("data-way", way, { timeout: 2_000 });
@@ -106,7 +109,7 @@ test.describe("with less motion", () => {
   for (const size of [LAPTOP, PHONE])
     test(`the last pictures stand there with their words, one after another, and no film is asked for (${size.width}x${size.height})`, async ({ page }) => {
       const { films } = await open(page, { size, moves: true });
-      for (const lines of [t("showCrest"), t("showBank"), t("showCrest")]) {
+      for (const lines of [t("showCrest"), t("showBank"), t("showCrystal"), t("showCrest")]) {
         await expect(on(page).locator(".tmSceneLines")).toHaveText(lines.replace("|", " "), { timeout: 10_000 });
         await expect(picture(page)).toHaveAttribute("src", /-poster\.webp$/u);
       }
@@ -128,7 +131,7 @@ test.describe("with motion", () => {
     await open(page, { size: LAPTOP, moves: true });
     const moved = page.evaluate(async () => {
       const found = new Set<string>();
-      const until = performance.now() + 9_000;
+      const until = performance.now() + 13_000;
       while (performance.now() < until) {
         for (const animation of document.querySelector(".tmPresents")!.getAnimations({ subtree: true })) {
           const frames = (animation.effect as KeyframeEffect).getKeyframes();
@@ -138,7 +141,7 @@ test.describe("with motion", () => {
       }
       return [...found].sort();
     });
-    for (const [way, sum] of [["fall", "10 / 10"], ["depth", "25,000,000"], ["fall", "10 / 10"]] as const) {
+    for (const [way, sum] of [["fall", "10 / 10"], ["depth", "25,000,000"], ["whip", "Level 30"], ["fall", "10 / 10"]] as const) {
       await expect(on(page)).toHaveAttribute("data-way", way, { timeout: 10_000 });
       await expect(picture(page)).toHaveAttribute("src", /^blob:/u);
       await expect(on(page).locator(".tmTally")).toHaveText(sum, { timeout: 3_800 });
@@ -168,7 +171,7 @@ test.describe("with motion", () => {
     test(`the last pictures and the words are there when the films ${how}`, async ({ page }) => {
       await page.route("**/teams/film/*.avif", (route) => (answer === null ? undefined : route.fulfill(answer)));
       await open(page, { size: LAPTOP, moves: true });
-      for (const [way, lines] of [["fall", t("showCrest")], ["depth", t("showBank")], ["fall", t("showCrest")]] as const) {
+      for (const [way, lines] of [["fall", t("showCrest")], ["depth", t("showBank")], ["whip", t("showCrystal")], ["fall", t("showCrest")]] as const) {
         await expect(on(page)).toHaveAttribute("data-way", way, { timeout: 10_000 });
         await expect(on(page).locator(".tmSceneLines")).toBeVisible();
         await expect(on(page).locator(".tmSceneLines")).toHaveText(lines.replace("|", " "));

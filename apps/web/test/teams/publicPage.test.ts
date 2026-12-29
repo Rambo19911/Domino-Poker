@@ -11,7 +11,7 @@ import { getAppStrings, locales } from "../../lib/i18n";
 import { getPublicChrome } from "../../lib/publicNav";
 import { TEAMS_HASH, TEAMS_NAME } from "../../lib/teams/brand";
 import { teamsPageMessagesOf } from "../../lib/teams/pageTexts";
-import { teamRules } from "../../lib/teams/rulesDoc";
+import { isLevelTable, teamRules, type TeamRuleSection } from "../../lib/teams/rulesDoc";
 import { teamsPage } from "../../lib/teams/rulesPage";
 import { teamMessagesOf, teamTexts } from "../../lib/teams/texts";
 import { LANGUAGES, NOT_FOUND, html, linksIn, mainOf, params, tags, textsIn, unescape } from "../publicPageKit";
@@ -27,6 +27,11 @@ const navOf = (markup: string) => linksIn(/<nav class="publicNav"[^>]*>([\s\S]*?
 /** The words of a heading or a paragraph, whatever is marked in it. */
 const plain = (markup: string): string => markup.replace(/<[^>]+>/gu, "").trim();
 const headings = (markup: string): string[] => tags(markup, "h2").map(plain);
+/** What a section of the game's rules says; of a table each row as the page has it: the level, and after it what it costs, asks and pays. */
+const saidBy = (section: TeamRuleSection): readonly string[] =>
+  isLevelTable(section)
+    ? [section.heads, ...section.rows].flatMap(({ level, costs, days, pays }) => [level, `${costs} · ${days} · ${pays}`])
+    : section.blocks.flatMap((block) => (block.kind === "text" ? [block.text] : block.items));
 
 describe("the public page about Teams", () => {
   it("is in the sitemap in each of the game's 21 languages", () => {
@@ -51,7 +56,7 @@ describe("the public page about Teams", () => {
   it("says in English, under one h1, what a team is, what it gives, that its coins are play money, and the rules", async () => {
     const markup = await page("en");
     expect(tags(markup, "h1")).toEqual(["Teams"]);
-    expect(headings(markup)).toEqual(["Ten players, one crest", "One bank for all", "Contents", "The team", "Joining", "Bank", "Requests", "Who can deposit", "Leader", "Leaving", "Disbanding"]);
+    expect(headings(markup)).toEqual(["Ten players, one crest", "One bank for all", "Contents", "The team", "Joining", "Bank", "Requests", "Crystal", "What each level costs and pays", "Who can deposit and invest", "Leader", "Leaving", "Disbanding"]);
     const [, lead, crest, bank, coins] = tags(mainOf(markup), "p");
     expect([lead, crest, bank, coins]).toEqual([
       "In Domino Poker up to 10 players can form a team with a crest, a shared bank of coins and a chat of their own.",
@@ -66,13 +71,12 @@ describe("the public page about Teams", () => {
   it("says in every language the whole document, nothing left blank, and links each section of the rules from its contents", async () => {
     for (const locale of LANGUAGES) {
       const markup = await page(locale);
-      const { lead, coins, scenes, sections } = teamsPage(locale);
-      expect(sections, locale).toEqual(teamRules(teamTexts(locale)));
+      const { lead, coins, scenes } = teamsPage(locale);
+      const sections = teamRules(teamTexts(locale), locale);
       expect(tags(markup, "h1"), locale).toEqual([TEAMS_NAME]);
       expect(headings(markup), locale).toEqual([...scenes.map(({ title }) => title.join(" ")), teamsPageMessagesOf(locale).contents, ...sections.map(({ title }) => title)]);
-      const said = sections.flatMap(({ blocks }) => blocks.flatMap((block) => (block.kind === "text" ? [block.text] : block.kind === "list" ? block.items : [])));
       const main = textsIn(mainOf(markup));
-      expect(main, locale).toEqual(expect.arrayContaining([lead, coins, ...scenes.map(({ more }) => more), ...said]));
+      expect(main, locale).toEqual(expect.arrayContaining([lead, coins, ...scenes.map(({ more }) => more), ...sections.flatMap(saidBy)]));
       expect(main.join("\n"), locale).not.toMatch(/[{}|]/u);
       const toc = /<nav class="publicToc"[^>]*>([\s\S]*?)<\/nav>/u.exec(markup)?.[1] ?? "";
       expect(linksIn(toc).map((link) => link.href), locale).toEqual(sections.map(({ id }) => `#${id}`));
@@ -80,11 +84,11 @@ describe("the public page about Teams", () => {
     }
   });
 
-  it("tells the scenes of the game's own presentation, each with its words and a still picture as large as the page says", async () => {
+  it("tells the first two scenes of the game's own presentation, each with its words and a still picture as large as the page says", async () => {
     for (const locale of LANGUAGES) {
       const t = teamTexts(locale);
       const { scenes } = teamsPage(locale);
-      expect(scenes.map(({ title, more }) => [title.join("|"), more]), locale).toEqual(SCENES.map(({ words }) => words(t)));
+      expect(scenes.map(({ title, more }) => [title.join("|"), more]), locale).toEqual(SCENES.slice(0, 2).map(({ words }) => words(t)));
       const { crestImageAlt, bankImageAlt } = teamsPageMessagesOf(locale);
       const shown = [...mainOf(await page(locale)).matchAll(/<img\s[^>]*src="\/assets[^>]*>/gu)].map(([tag]) => unescape(/ alt="([^"]*)"/u.exec(tag)?.[1] ?? ""));
       expect(shown, locale).toEqual([crestImageAlt, bankImageAlt]);
@@ -144,9 +148,9 @@ describe("the public page about Teams", () => {
       const { title, description } = await route.generateMetadata(params(locale));
       return [JSON.stringify(title), description, await page(locale)].join("\n").toLowerCase();
     };
-    expect(await all("en")).not.toMatch(/crystal|level|bonus|league|rating|soon/u);
+    expect(await all("en")).not.toMatch(/bonus|league|rating|soon/u);
     // The word by its first letters: a language can bend its end.
-    for (const locale of LANGUAGES) expect(await all(locale), locale).not.toContain(teamMessagesOf(locale).tabCrystal.slice(0, 5).toLowerCase());
+    for (const locale of LANGUAGES) expect(await all(locale), locale).not.toContain(teamMessagesOf(locale).rulesBonusesTitle.slice(0, 5).toLowerCase());
   });
 
   it("leaves no English in another language's page", async () => {
@@ -154,9 +158,9 @@ describe("the public page about Teams", () => {
     const names = getAppStrings("en");
     const shared = new Set<string>(["Domino Poker", TEAMS_NAME, "Daily Pyramid", ...locales.map((entry) => names[entry.labelKey])]);
     for (const locale of LANGUAGES.filter((code) => code !== "en")) {
-      const same = textsIn(await page(locale)).filter((text) => english.has(text) && !shared.has(text));
-      // A bank is a bank in more languages than one.
-      expect(same.filter((text) => text !== "Bank"), locale).toEqual([]);
+      const same = textsIn(await page(locale)).filter((text) => english.has(text) && !shared.has(text) && /\p{L}/u.test(text));
+      // A bank is a bank in more languages than one, and a level is one in Dutch.
+      expect(same.filter((text) => !["Bank", "Level"].includes(text)), locale).toEqual([]);
     }
   });
 

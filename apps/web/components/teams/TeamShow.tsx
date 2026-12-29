@@ -1,4 +1,4 @@
-import { TEAM_CONFIG } from "@domino-poker/shared";
+import { CRYSTAL_LEVELS, TEAM_CONFIG } from "@domino-poker/shared";
 import { Fragment, useEffect, useEffectEvent, useRef, useState, type CSSProperties, type RefObject } from "react";
 
 import { forgetClips, loadClip } from "../../lib/live/clips";
@@ -55,8 +55,26 @@ export const SCENES: readonly Scene[] = [
     words: (t) => [t("showBank"), t("showBankMore")],
     // Coins fall from the first of these moments to the second.
     tally: { at: (ms) => Math.round((25e6 * passed(ms, 700, 3_300) ** 1.25) / 1e5) * 1e5 }
+  },
+  {
+    ...FILMS.crystal,
+    place: { left: 23.5, wide: 96, middle: 50 },
+    way: "whip",
+    words: (t) => [t("showCrystal"), t("showCrystalMore")],
+    // It grows from the first of these moments to the second.
+    tally: { at: (ms) => Math.round(1 + (CRYSTAL_LEVELS.length - 1) * passed(ms, 125, 3_330)), before: (t) => `${t("showCrystalLevel")} ` }
   }
 ];
+
+/** So many signs of a title have room in one row at the smallest size it may have (team-show.css). A longer line takes two. */
+const ROW = 18;
+
+/** The signs in the longer row of a line. */
+function signsInRow(line: string): number {
+  if (line.length <= ROW) return line.length;
+  const ways = [...line.matchAll(/ /gu)].map(({ index }) => Math.max(index, line.length - index - 1));
+  return Math.min(line.length, ...ways);
+}
 
 /** How long a scene is, and how long it takes to leave. */
 const SCENE_MS = 3_900;
@@ -75,7 +93,7 @@ export function TeamShow({ titleId, scenes = SCENES, t, locale, playClick }: Tea
   const isSeen = useFilmsSeen();
   const { round, turnTo, begin, end, leave } = useRound(scenes, !isSeen || still());
   const newest = round.at(-1)!;
-  const longest = Math.max(...scenes.flatMap(({ words }) => words(t)[0].split("|").map((line) => line.length)));
+  const longest = Math.max(...scenes.flatMap(({ words }) => words(t)[0].split("|").map(signsInRow)));
   return (
     <div ref={place} className="tmPresents">
       <h3 id={titleId}>{t("noTeamTitle")}</h3>

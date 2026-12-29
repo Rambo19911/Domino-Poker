@@ -32,6 +32,9 @@ test.describe("the public page about Teams", () => {
     const main = page.locator("main.publicMain");
     await expect(main).toContainText(`up to ${TEAM_NUMBERS.maxMembers} players can form a team`);
     await expect(main).toContainText(`Creating one costs ${TEAM_NUMBERS.price.toLocaleString("en-GB")}`);
+    // The heads of its columns, and a pair for each level of the crystal.
+    await expect(main.locator("#levels dt")).toHaveCount(TEAM_NUMBERS.crystal.levels.length + 1);
+    await expect(main.locator("#levels dd").nth(1)).toHaveText("1,000,000 · 0 · 10,000");
     await expect(main.locator(".publicScene h2")).toHaveText(["Ten players, one crest", "One bank for all"]);
     await expect(main.locator(".publicPlayCta a")).toHaveText("Open Teams");
     await expect(main.locator(".publicPlayCta a")).toHaveAttribute("href", "/#teams");
@@ -66,7 +69,7 @@ test.describe("the public page about Teams", () => {
       for (const { path } of PUBLIC_DOCUMENTS.filter((doc) => doc.page === "teams")) {
         await page.goto(path);
         const seen = await page.evaluate(() => {
-          const boxes = [...document.querySelectorAll("main :is(h1, h2, p, li, img, figcaption, .publicPlayCta)")]
+          const boxes = [...document.querySelectorAll("main :is(h1, h2, p, li, dt, dd, img, figcaption, .publicPlayCta)")]
             .filter((element) => element.closest("li, .publicPlayCta") === null || element.matches("li, .publicPlayCta"))
             .map((element) => ({ name: (element.textContent || element.getAttribute("src"))!, box: element.getBoundingClientRect(), wide: element.scrollWidth - element.clientWidth }));
           const apart = (a: DOMRect, b: DOMRect): boolean => a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;

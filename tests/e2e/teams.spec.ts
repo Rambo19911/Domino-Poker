@@ -206,7 +206,7 @@ const OUTSIDE_PARTS = {
   "the teams": ".tmTeams"
 };
 /** The parts of a row. */
-const ROW_PARTS = { "a crest": ".tmCrest", "a name": ".tmName > b", "a tag": ".tmName > small", "whom one waits for": ".tmWho > small", "how many are in it": ".tmTeams .tmPlaces", "a button": ".tmTeams li .uiButton" };
+const ROW_PARTS = { "a crest": ".tmCrest", "a name": ".tmName > b", "a tag": ".tmName > small", "its level, or whom one waits for": ".tmWho > small", "how many are in it": ".tmTeams .tmPlaces", "a button": ".tmTeams li .uiButton" };
 
 const boxOf = async (page: Page, part: string) => (await page.locator(part).boundingBox())!;
 
@@ -518,8 +518,8 @@ test.describe("the layer of Teams", () => {
     // Under it on a phone, by their title: each with their coins.
     ["a member at the crystal on a phone", grown(9, 6_200_000, { playedDays: 46, members: matesOf(3, 2).map((mate, nth) => ({ ...mate, invested: 5_200_000 * nth })) }), PHONE, 22, { tab: "tabCrystal" }],
     ["a member at the crystal while nothing is taken, on a phone", grown(29, 0, { isOpen: false, members: matesOf(3, 2) }), PHONE, 14, { tab: "tabCrystal" }],
-    ["who has no team", null, LAPTOP, 35, {}],
-    ["who has no team, by a leader's link", null, LAPTOP, 29, { invite: INVITE }],
+    ["who has no team", null, LAPTOP, 37, {}],
+    ["who has no team, by a leader's link", null, LAPTOP, 30, { invite: INVITE }],
     ["who can found one, while the bank is shown", outside(), LAPTOP, 14, { scene: "bank", coins: 12_000_000, told: { "/teams/list": { teams: [], isAnyTeam: false, joinAnotherFrom: null } } }],
     ["a guest on a phone", outside(), PHONE, 9, { guest: true }],
     ["a guest on a phone, by a leader's link", outside(), PHONE, 8, { invite: INVITE, guest: true }],

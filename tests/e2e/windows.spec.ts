@@ -750,6 +750,8 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await page.goto("/#teams");
     const rules = await open(page.getByRole("button", { name: teamTexts(look.language as Locale)("rules"), exact: true }), page.locator(".rulesDialog"));
     await look("team-rules", rules, EVERY_THEME);
+    await rules.getByRole("table").evaluate((table) => table.scrollIntoView({ block: "center" }));
+    await look("team-rules-levels", rules, EVERY_THEME);
     await rules.locator(".rulesContent").evaluate((all) => all.scrollTo(0, all.scrollHeight));
     await expect(rules.getByRole("listitem").last()).toBeInViewport({ ratio: 0.99 });
     await look("team-rules-end", rules, EVERY_THEME);

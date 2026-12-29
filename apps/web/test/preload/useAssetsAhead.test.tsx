@@ -137,8 +137,8 @@ describe("Teams ahead", () => {
     await rest();
     document.head.innerHTML = "";
     expect(asked()).toContain("/assets/teams/hall/spring.avif");
-    expect(films()).toHaveLength(2);
-    expect(asked().slice(-2)).toEqual(films());
+    expect(films()).toHaveLength(3);
+    expect(asked().slice(-3)).toEqual(films());
     expect([posters(), crests()]).toEqual([[], []]);
     expect(code.teams).toHaveBeenCalledOnce();
   });
@@ -178,14 +178,14 @@ describe("Teams ahead", () => {
     expect(asked()).toEqual([]);
     page.rerender({ inLobby: true, store: GUEST, crest: null });
     await rest();
-    expect(films()).toHaveLength(2);
+    expect(films()).toHaveLength(3);
   });
 
   it("with less motion brings the last pictures of the films and no film", async () => {
     media(isAboutMotion);
     open(true, GUEST, null);
     await rest();
-    expect([films().length, posters().length]).toEqual([0, 2]);
+    expect([films().length, posters().length]).toEqual([0, 3]);
   });
 
   it("brings a phone nothing of it, not the code either", async () => {

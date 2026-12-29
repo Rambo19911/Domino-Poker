@@ -45,8 +45,7 @@ const NARROW = {
 
 /** A text for now, and the one that also speaks of what is still to come. */
 const PAIRS = [
-  ["rulesWhoTitleFirst", "rulesWhoTitle"], ["rulesWhoFirst", "rulesWho"], ["rulesLeaveFirst", "rulesLeaveCrystal"], ["rulesLeaveCrystal", "rulesLeave"],
-  ["rulesDisbandFirst", "rulesDisband"]
+  ["rulesWhoFirst", "rulesWho"], ["rulesLeaveCrystal", "rulesLeave"]
 ] as const satisfies readonly (readonly [TeamKey, TeamKey])[];
 const NEWS_PAIR = ["noticesSwitchFirst", "noticesSwitch"] as const satisfies readonly [NewsKey, NewsKey];
 
@@ -68,8 +67,8 @@ const CRYSTAL = [
   "crystalPaid", "yourGameAdded", "moveCrystal", "eventInvested", "eventLevel", "levelPays", "crystalBack",
   "inTheCrystal", "leaveInvested", "leaveAgain", "removeInvested", "disbandCrystal",
   "showCrystal", "showCrystalMore", "showCrystalLevel",
-  "rulesCrystal", "rulesCrystalDays", "rulesBack", "rulesCrest", "rulesLevelTable", "rulesTableCosts", "rulesTableDays", "rulesTablePays",
-  "rulesWhoTitle", "rulesLeaveCrystal", "rulesDisband"
+  "rulesCrystal", "rulesCrystalPays", "rulesCrystalCounts", "rulesCrystalDays", "rulesBack", "rulesTrophies", "rulesCrest", "rulesLevelTable", "rulesTableCosts", "rulesTableDays", "rulesTablePays",
+  "rulesWhoTitle", "rulesLeaveCrystal", "rulesLeaveRemoved", "rulesLeaveLast", "rulesDisband"
 ] as const satisfies readonly TeamKey[];
 const CRYSTAL_NEWS = ["invested", "levelReached", "levelPays"] as const satisfies readonly NewsKey[];
 /** The word for a bonus in all languages, and the hole for the name of one; no Latvian crest (ģerbonis). */
@@ -86,7 +85,7 @@ const LARGEST: TextParams = {
   max: TEAM_CONFIG.reasonLength, min: TEAM_CONFIG.nameLength.min, used: TEAM_CONFIG.reasonLength, members: TEAM_CONFIG.maxMembers, online: TEAM_CONFIG.maxMembers,
   played: TEAM_CONFIG.maxMembers, done: TEAM_CONFIG.trustGames, days: TEAM_CONFIG.requestDays, games: TEAM_CONFIG.trustGames,
   level: CRYSTAL_LEVELS.length, levels: CRYSTAL_LEVELS.length, next: CRYSTAL_LEVELS.length, first: 21, second: 20, last: CRYSTAL_LEVELS.length,
-  least: 960_000, more: 3_970_000,
+  least: 960_000, more: 3_970_000, one: "46%", each: "6%", emerald: "Emerald Keeper", sapphire: "Sapphire Keeper",
   clock: "00:00", when: "31.12.2026, 23:59", tile: "5-3", nth: 7
 };
 
