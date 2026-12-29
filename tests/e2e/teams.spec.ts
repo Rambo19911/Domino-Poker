@@ -170,7 +170,9 @@ const byInvite = (more = {}) => ({ [`/teams/by-invite/${INVITE}`]: { team: toJoi
 const OUTSIDE_PARTS = {
   "the head": ".tmHead h2",
   "the way out": ".tmCorner",
-  "the words on the curtain": ".tmArt > h3",
+  "the title of the presentation": ".tmPresents > h3",
+  "the presentation": ".tmShow",
+  "its bars": ".tmShowBars",
   "the crest of the link": ".tmArt > :is(img, .reliefIcon)",
   "whose link it is": ".tmInvited > h3",
   "its leader": ".tmFacts",
@@ -376,7 +378,7 @@ test.describe("the layer of Teams", () => {
         await openLayer(page, size, told["/teams/mine"], { language: "fi", told, ...more });
         await expect(page.locator(".tmTeams li")).toHaveCount(how === "" ? 3 : 2);
         for (const parts of [OUTSIDE_PARTS, ROW_PARTS]) expect(await overlapsOf(page, parts)).toEqual([]);
-        const outsideOf = await layer(page).evaluate((whole) => [...whole.querySelectorAll(":is(.tmFront, .tmEnded, .tmTeams) *:not(.tmHall)")].filter((part) => {
+        const outsideOf = await layer(page).evaluate((whole) => [...whole.querySelectorAll(":is(.tmFront, .tmEnded, .tmTeams) *:not(.tmHall, .tmScenePicture, .tmScenePicture *)")].filter((part) => {
           const [box, column] = [part.getBoundingClientRect(), part.closest(".tmFront, .tmEnded, .tmTeams")!.getBoundingClientRect()];
           return box.width > 0 && (box.left < column.left - 0.5 || box.right > column.right + 0.5);
         }).map(({ className }) => className));
@@ -407,9 +409,10 @@ test.describe("the layer of Teams", () => {
     ["the leader for whom much waits", muchWaits(), LAPTOP, 73, {}],
     ["the leader for whom much waits, on a phone", muchWaits(), PHONE, 63, { tab: "bank" }],
     ["who waits for the leader, while the bank gives nothing out", whoWaits(), LAPTOP, 34, {}],
-    ["who has no team", null, LAPTOP, 28, {}],
+    ["who has no team", null, LAPTOP, 35, {}],
     ["who has no team, by a leader's link", null, LAPTOP, 29, { invite: INVITE }],
-    ["who can found one", outside(), LAPTOP, 8, { coins: 12_000_000, told: { "/teams/list": { teams: [], isAnyTeam: false, joinAnotherFrom: null } } }],
+    ["who can found one, while the bank is shown", outside(), LAPTOP, 14, { scene: "bank", coins: 12_000_000, told: { "/teams/list": { teams: [], isAnyTeam: false, joinAnotherFrom: null } } }],
+    ["a guest on a phone", outside(), PHONE, 9, { guest: true }],
     ["a guest on a phone, by a leader's link", outside(), PHONE, 8, { invite: INVITE, guest: true }]
   ] as const)
     test(`is read in every look by ${who}, with Glass and without`, async ({ page }) => {
@@ -419,6 +422,7 @@ test.describe("the layer of Teams", () => {
       // The sign of the development server lies over the emoji on a phone.
       await page.addStyleTag({ content: "nextjs-portal { display: none }" });
       if ("tab" in more) await page.getByRole("tab", { name: teamTexts("en")(more.tab) }).click();
+      if ("scene" in more) await page.getByRole("button", { name: teamTexts("en")("showBank").replace("|", " ") }).click();
       for (const isGlassOn of [false, true]) {
         await setGlass(page, isGlassOn);
         for (const look of THEME_IDS) {
@@ -580,10 +584,11 @@ test.describe("Teams on the real server", () => {
       for (let nth = 0; nth < 20; nth += 1) await db.query("INSERT INTO player_game_results (id, user_id, mode, placement, round_count, bid_met, bid_exceeded, bid_missed, completed_at, away) VALUES ($1, $2, 'mp', 1, 7, 7, 0, 0, $3, 0)", [randomUUID(), id, since + (nth + 1) * HOUR]);
     }
 
+    const letters = (count: number): string => Array.from(randomUUID().slice(0, count), (sign) => "ABCDEFGHKLMNPRST"[Number.parseInt(sign, 16)]).join("");
     /** A name, a tag and a crest nobody else has. */
     const newTeam = () => ({
-      name: `Owls ${randomUUID().slice(0, 6).replaceAll(/\d/gu, "x")}`,
-      tag: Array.from(randomUUID().replaceAll("-", "").slice(0, 4), (sign) => "ABCDEFGHKLMNPRST"[Number.parseInt(sign, 16)]).join(""),
+      name: `Owls ${letters(8)}`,
+      tag: letters(4),
       crest: "2-3-6-3-9-2-v1"
     });
 

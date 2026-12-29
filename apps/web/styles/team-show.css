@@ -1,0 +1,521 @@
+/* The presentation for who is in no team (components/teams/TeamShow.tsx): scenes on clear ground that come and go, words
+   that come down one by one, and a bar for each scene. It lies in the front part of the layer of Teams (teams.css).
+   All in it is measured by its width (cqw). Only transform and opacity move. */
+
+/* ── Its place ───────────────────────────────────────────────────────────── */
+/* The title, the show and its bars stand together in the middle of it. What flies in and out does so within the column. */
+.tmPresents {
+  --title: 26px;
+  --bars: 28px;
+  display: grid;
+  grid-row: 2;
+  gap: 8px;
+  justify-items: center;
+  align-content: center;
+  align-self: stretch;
+  justify-self: stretch;
+  overflow: clip;
+  overflow-clip-margin: var(--tm-gap);
+  container-type: size;
+}
+
+.teamsLayer .tmPresents > h3 {
+  z-index: 1;
+  font-size: var(--title);
+  font-weight: 300;
+  text-wrap: balance;
+}
+
+/* What is shown brings its own stands: the hall is dark behind it, and ends above its marble. */
+.tmFront:has(.tmShow) > .tmStage > .tmHall {
+  --hall-edge: linear-gradient(90deg, transparent, #000 12% 88%, transparent), linear-gradient(#000 45%, transparent 68%);
+  opacity: 0.45;
+}
+
+/* In a look that is all colour the hall is nothing but its marble. */
+.tmFront:has(.tmShow) > .tmStage > .tmArt,
+[data-theme]:not([data-theme="default"], [data-theme="winter"], [data-theme="spring"], [data-theme="summer"], [data-theme="autumn"]) .tmFront:has(.tmShow) > .tmStage > .tmHall {
+  display: none;
+}
+
+.tmShow {
+  position: relative;
+  width: min(100cqw, (100cqh - var(--title) * 1.2 - var(--bars) - 16px) * 16 / 9);
+  aspect-ratio: 16 / 9;
+  container-type: inline-size;
+  isolation: isolate;
+  pointer-events: none;
+}
+
+/* ── A scene ─────────────────────────────────────────────────────────────── */
+.tmScene {
+  --side: 1;
+  position: absolute;
+  inset: 0;
+}
+
+.tmScene[data-side="left"] {
+  --side: -1;
+}
+
+.tmScene[data-stage="coming"] {
+  visibility: hidden;
+}
+
+/* A picture that stands still comes by itself; one that takes the place of its own film is simply there. */
+.tmScene[data-stage="on"]:not([data-moves], [data-stands]) {
+  animation: tmAppears 260ms linear;
+}
+
+@keyframes tmAppears {
+  from {
+    opacity: 0;
+  }
+}
+
+.tmScenePicture {
+  position: absolute;
+  top: 50%;
+  left: var(--left);
+  width: var(--wide);
+  aspect-ratio: 16 / 9;
+  translate: 0 -50%;
+}
+
+.tmScenePicture img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.tmSceneWords {
+  position: absolute;
+  top: 50%;
+  left: 1cqw;
+  width: 40.5cqw;
+  color: var(--text-primary);
+  text-align: left;
+  translate: 0 -50%;
+}
+
+.tmScene[data-side="left"] > .tmSceneWords {
+  right: 1cqw;
+  left: auto;
+  text-align: right;
+}
+
+.tmTally {
+  color: var(--coin);
+  font-size: 4cqw;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.tmTally > b {
+  font-size: 10cqw;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+/* Millions. */
+.tmScene[data-way="depth"] .tmTally > b {
+  font-size: 7cqw;
+}
+
+/* The longest line of all scenes fits in one row, unless it would be too small then. */
+.tmSceneLines > span {
+  display: block;
+  font-size: clamp(3.7cqw, 68cqw / var(--longest), 5cqw);
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1.04;
+  letter-spacing: -0.012em;
+  text-shadow: 0 0.3cqw 1.6cqw rgb(var(--shadow-rgb) / 0.75), 0 0 0.5cqw rgb(var(--shadow-rgb) / 0.6);
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.tmSceneLines > [data-gold] {
+  color: var(--coin);
+}
+
+.tmSceneLines i {
+  display: inline-block;
+}
+
+.teamsLayer .tmTally {
+  margin-bottom: 1.2cqw;
+}
+
+.teamsLayer .tmSceneMore {
+  max-width: 38cqw;
+  margin-top: 1.7cqw;
+  font-size: max(14px, 2.15cqw);
+  font-weight: 500;
+  line-height: 1.35;
+  text-shadow: 0 1px 8px rgb(var(--shadow-rgb) / 0.85), 0 0 2px rgb(var(--shadow-rgb) / 0.7);
+  text-wrap: balance;
+}
+
+.teamsLayer .tmScene[data-side="left"] .tmSceneMore {
+  margin-left: auto;
+}
+
+/* ── Words: each comes down on its place like a tile on the table ────────── */
+.tmScene[data-stage="on"][data-moves] .tmSceneLines i {
+  animation: tmWordFalls 340ms cubic-bezier(0.3, 0, 0.3, 1) var(--at) both;
+}
+
+.tmScene[data-stage="on"][data-moves] :is(.tmTally, .tmSceneMore) {
+  animation: tmGlides 420ms cubic-bezier(0.16, 1, 0.3, 1) var(--at) both;
+}
+
+.tmScene[data-stage="leaving"] :is(.tmTally, .tmSceneLines > span, .tmSceneMore) {
+  animation: tmWordsLeave 260ms cubic-bezier(0.6, 0, 0.9, 0.4) both;
+}
+
+.tmScene[data-stage="leaving"] .tmSceneLines > span {
+  animation-delay: 28ms;
+}
+
+.tmScene[data-stage="leaving"] .tmSceneLines > [data-gold] {
+  animation-delay: 56ms;
+}
+
+.tmScene[data-stage="leaving"] .tmSceneMore {
+  animation-delay: 84ms;
+}
+
+@keyframes tmWordFalls {
+  0% {
+    opacity: 0;
+    transform: scale(2.7) rotate(-5deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.94) rotate(0.6deg);
+  }
+  75% {
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes tmGlides {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--side) * -7cqw));
+  }
+}
+
+@keyframes tmWordsLeave {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--side) * -26cqw)) skewX(calc(var(--side) * 16deg));
+  }
+}
+
+/* The picture feels each word that comes down (the times are in TeamShow.tsx). */
+@keyframes tmKnock {
+  20% {
+    transform: translate(-0.5cqw, 0.6cqw);
+  }
+  45% {
+    transform: translate(0.4cqw, -0.35cqw);
+  }
+  70% {
+    transform: translate(-0.2cqw, 0.15cqw);
+  }
+}
+
+/* ── Pictures: no two cuts alike ─────────────────────────────────────────── */
+.tmScene[data-stage="on"][data-moves] > .tmScenePicture {
+  animation: var(--comes) both;
+}
+
+.tmScene[data-stage="leaving"] > .tmScenePicture {
+  animation: var(--goes) both;
+}
+
+/* Down from above, and through who looks at it. */
+.tmScene[data-way="fall"] {
+  --comes: tmFalls 620ms cubic-bezier(0.35, 0, 0.3, 1);
+  --goes: tmThrough 380ms cubic-bezier(0.6, 0, 0.9, 0.5);
+}
+
+/* Out of the depth, and whipped away. */
+.tmScene[data-way="depth"] {
+  --comes: tmOutOfDepth 600ms cubic-bezier(0.2, 0.7, 0.3, 1);
+  --goes: tmWhippedAway 340ms cubic-bezier(0.6, 0, 0.9, 0.5);
+}
+
+/* Whipped in, and burst. */
+.tmScene[data-way="whip"] {
+  --comes: tmWhippedIn 560ms cubic-bezier(0.15, 0.8, 0.3, 1);
+  --goes: tmBursts 420ms cubic-bezier(0.5, 0, 0.8, 0.5);
+}
+
+/* Up from below, and back into the depth. */
+.tmScene[data-way="rise"] {
+  --comes: tmRises 620ms cubic-bezier(0.2, 0.7, 0.3, 1);
+  --goes: tmIntoDepth 400ms cubic-bezier(0.5, 0, 0.9, 0.6);
+}
+
+@keyframes tmFalls {
+  0% {
+    opacity: 0;
+    transform: translateY(-46%) scale(1.25);
+  }
+  45% {
+    opacity: 1;
+  }
+  60% {
+    transform: translateY(2.2%) scale(1, 0.965);
+  }
+  80% {
+    transform: translateY(-1%);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes tmThrough {
+  to {
+    opacity: 0;
+    transform: scale(2.9);
+  }
+}
+
+@keyframes tmOutOfDepth {
+  0% {
+    opacity: 0;
+    transform: scale(0.16) rotate(-7deg);
+  }
+  35% {
+    opacity: 1;
+  }
+  68% {
+    transform: scale(1.07) rotate(0.8deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes tmWhippedAway {
+  to {
+    opacity: 0;
+    transform: translateX(-125%) skewX(18deg) scaleX(1.25);
+  }
+}
+
+@keyframes tmWhippedIn {
+  0% {
+    opacity: 0;
+    transform: translateX(120%) skewX(18deg) scaleX(1.25);
+  }
+  30% {
+    opacity: 1;
+  }
+  70% {
+    transform: translateX(-3%) skewX(-4deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes tmBursts {
+  25% {
+    opacity: 1;
+    transform: scale(0.93);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.85) rotate(4deg);
+  }
+}
+
+@keyframes tmRises {
+  0% {
+    opacity: 0;
+    transform: translateY(70%) scale(0.86);
+  }
+  30% {
+    opacity: 1;
+  }
+  65% {
+    transform: translateY(-3.4%);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes tmIntoDepth {
+  to {
+    opacity: 0;
+    transform: scale(0.22) rotate(6deg);
+  }
+}
+
+/* ── Streaks of gold that pass with every cut ────────────────────────────── */
+.tmStreaks {
+  position: absolute;
+  inset: -6% -4%;
+  overflow: hidden;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 14% 86%, transparent);
+  mask: linear-gradient(90deg, transparent, #000 14% 86%, transparent);
+}
+
+.tmStreaks[data-back] {
+  transform: scaleX(-1);
+}
+
+.tmStreaks > i {
+  position: absolute;
+  left: 0;
+  width: 62%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, transparent, var(--coin) 70%, color-mix(in srgb, var(--coin) 15%, var(--white)));
+  opacity: 0;
+  animation: tmStreakPasses 360ms cubic-bezier(0.4, 0, 0.5, 1) both;
+}
+
+@keyframes tmStreakPasses {
+  0% {
+    opacity: 0;
+    transform: translateX(-110%) skewX(-30deg);
+  }
+  25% {
+    opacity: var(--bright);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(200%) skewX(-30deg);
+  }
+}
+
+/* ── A bar for each scene ────────────────────────────────────────────────── */
+.tmShowBars {
+  z-index: 1;
+  display: grid;
+  grid-auto-columns: minmax(0, 114px);
+  grid-auto-flow: column;
+  gap: 10px;
+  justify-content: center;
+  width: 100%;
+}
+
+.tmShowBars > button {
+  height: var(--bars);
+  padding: 0;
+  border: 0;
+  background: linear-gradient(rgb(var(--text-primary-rgb) / 0.24) 0 0) center / 100% 3px no-repeat;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .tmShowBars > button:hover {
+    background-image: linear-gradient(rgb(var(--text-primary-rgb) / 0.5) 0 0);
+  }
+}
+
+.tmShowBars i {
+  display: block;
+  height: 3px;
+  background: var(--coin);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+.tmShowBars > [data-bar="passed"] > i {
+  transform: none;
+}
+
+.tmShowBars > [data-bar="runs"] > i {
+  animation: tmBarFills linear both;
+}
+
+@keyframes tmBarFills {
+  to {
+    transform: none;
+  }
+}
+
+/* ── Other windows ───────────────────────────────────────────────────────── */
+@media (min-width: 1600px) and (min-height: 860px) {
+  .tmPresents {
+    --title: 34px;
+  }
+}
+
+/* A phone held sideways has no room for it. */
+@media (max-height: 500px) and (min-width: 821px) {
+  .tmShow,
+  .tmShowBars {
+    display: none;
+  }
+}
+
+/* On a phone the words stand under the picture, and the number is left out. */
+@media (max-width: 820px) {
+  .tmFront:has(.tmShow):not(:only-child) {
+    grid-template-rows: auto auto auto;
+  }
+
+  .tmPresents {
+    --title: 22px;
+    --picture: min(100cqw, 400px);
+    align-self: center;
+    container-type: inline-size;
+  }
+
+  .tmFront:has(.tmShow) > .tmStage {
+    position: absolute;
+    inset: 0;
+    width: auto;
+  }
+
+  .tmShow {
+    width: 100cqw;
+    height: calc(var(--picture) * 0.5 + 106px);
+    aspect-ratio: auto;
+  }
+
+  .tmScenePicture {
+    top: calc(var(--picture) * -0.05);
+    left: 50%;
+    width: var(--picture);
+    translate: calc(var(--middle) * -1);
+  }
+
+  .tmSceneWords,
+  .tmScene[data-side="left"] > .tmSceneWords {
+    top: calc(var(--picture) * 0.5 + 6px);
+    right: 0;
+    left: 0;
+    width: auto;
+    text-align: center;
+    translate: none;
+  }
+
+  .tmTally {
+    display: none;
+  }
+
+  .tmSceneLines > span {
+    font-size: 21px;
+  }
+
+  .teamsLayer .tmScene .tmSceneMore {
+    max-width: none;
+    margin: 6px 0 0;
+    font-size: 15px;
+  }
+}

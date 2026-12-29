@@ -1919,23 +1919,6 @@
   background: radial-gradient(closest-side, rgb(var(--shadow-rgb) / 0.75), transparent);
 }
 
-.tmArt:has(h3)::after {
-  content: none;
-}
-
-/* Words stand in the middle of the curtain, as large as it lets them. */
-.teamsLayer .tmArt > h3 {
-  position: absolute;
-  top: 46%;
-  left: 12%;
-  width: 76%;
-  font-size: max(20px, var(--cw) * 0.074);
-  font-weight: 300;
-  text-align: center;
-  text-wrap: balance;
-  transform: translateY(-50%);
-}
-
 /* Every shield ends .97 of its picture's height: there it stands on the middle of the marble. */
 .tmArt > :is(img, .reliefIcon) {
   --size: calc(var(--cw) * 0.84);

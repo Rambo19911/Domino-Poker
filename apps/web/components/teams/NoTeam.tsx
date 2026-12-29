@@ -14,6 +14,7 @@ import { CoinIcon } from "../CoinIcon";
 import { Button } from "../ui/Button";
 import { Crest } from "./LobbyCrest";
 import { AskButton, Places, TeamList, waitsFor } from "./TeamList";
+import { TeamShow } from "./TeamShow";
 
 export interface NoTeamProps extends PartProps<Guest | Outside>, Pick<Team, "refresh"> {
   /** Opens the window to register. `reason`: why there has to be an account; null: the words for it have not come. */
@@ -68,7 +69,8 @@ function Front({ foot, ...props }: NoTeamProps & { readonly foot: ReactNode }) {
   return (
     <section className="tmFront" aria-labelledby={FRONT_ID} aria-busy={link === "asking" || undefined}>
       {link === "asking" ? null : <NoSuchTeam {...props} link={link} />}
-      <Hall>{link === "asking" ? null : <h3 id={FRONT_ID}>{t("noTeamTitle")}</h3>}</Hall>
+      <Hall>{null}</Hall>
+      {link === "asking" ? null : <TeamShow titleId={FRONT_ID} t={t} locale={props.locale} playClick={props.playClick} />}
       {link === "asking" ? null : (foot ?? <Register {...props} team={null} />)}
     </section>
   );
@@ -152,7 +154,7 @@ function Register({ team, labels, locale, playClick, onSignIn }: NoTeamProps & {
   );
 }
 
-/** The hall, and what stands on its marble: a crest, or words on the curtain while there is none. */
+/** The hall, and what stands on its marble. */
 export function Hall({ children }: { readonly children: ReactNode }) {
   return (
     <div className="tmStage">

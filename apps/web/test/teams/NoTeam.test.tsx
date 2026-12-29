@@ -41,6 +41,36 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("the presentation", () => {
+  const bars = () => screen.queryAllByRole("button", { name: /^(?:Ten players, one crest|One bank for all)$/u });
+
+  it.each([["an account", "Ben"], ["a guest", null]])("stands in front of %s who is in no team", async (_who, who) => {
+    await openLayer({ who });
+    expect(bars()).toHaveLength(2);
+    expect(section(t("noTeamTitle")).textContent).toContain(t("showCrestMore"));
+    fireEvent.click(bars()[1]!);
+    expect(play).toHaveBeenCalledExactlyOnceWith("uiClick");
+  });
+
+  it("makes room for the team of a leader's link, and stands there again when that is no more", async () => {
+    server.links = { [CODE]: toJoin("Foxes") };
+    await openLayer({ who: null, invite: CODE });
+    expect(bars()).toEqual([]);
+    cleanup();
+    server.links = {};
+    await openLayer({ who: null, invite: CODE });
+    expect(bars()).toHaveLength(2);
+  });
+
+  it("is not begun while nobody knows yet where a leader's link leads", async () => {
+    server.waits = [60, 60, 60];
+    await openLayer({ who: null, invite: CODE });
+    expect(bars()).toEqual([]);
+    await settle(120);
+    expect(bars()).toHaveLength(2);
+  });
+});
+
 describe("founding a team", () => {
   it("can not be begun with too few coins, and says what one has and how many are missing", async () => {
     await openLayer({ who: "Ben", balance: 3_640_000 });
