@@ -83,6 +83,8 @@
 @import "../styles/friends.css";
 /* The server's update: a bar over every screen. */
 @import "../styles/update-bar.css";
+/* What has just happened, said in a moment over any screen. */
+@import "../styles/notices.css";
 /* What each update brought: the lobby's button with its dot, and the dialog. */
 @import "../styles/whats-new.css";
 /* Publiskās satura lapas — atsevišķs, no spēles UI neatkarīgs slānis. */

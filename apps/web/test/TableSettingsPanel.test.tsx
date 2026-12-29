@@ -4,8 +4,11 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TableSettingsPanel } from "../components/TableSettingsPanel";
+import { noticesShown } from "../lib/notices/shown";
 import { reactionsShown } from "../lib/reactions/shown";
 import { seasonsShown } from "../lib/season/shown";
+import { SwitchBoard } from "../lib/switches/SwitchBoard";
+import { SwitchesContext } from "../lib/switches/useSwitches";
 import { screenShake, tableEffects } from "../lib/tableEffects";
 
 const EFFECTS = "domino-poker-table-effects";
@@ -13,6 +16,7 @@ const SHAKE = "domino-poker-screen-shake";
 const click = vi.fn();
 const control = (name: string) => screen.getByRole<HTMLInputElement>("checkbox", { name });
 const press = (name: string) => act(() => control(name).click());
+const names = () => screen.getAllByRole("checkbox").map((each) => each.closest("label")?.textContent);
 /** Another tab of the browser changed what is kept. */
 const elsewhere = (key: string, value: string) =>
   act(() => {
@@ -20,11 +24,21 @@ const elsewhere = (key: string, value: string) =>
     window.dispatchEvent(new StorageEvent("storage", { key }));
   });
 
-beforeEach(() => {
+/** With the words that come a moment after the window. */
+async function open(switches = new SwitchBoard(async () => [])): Promise<void> {
+  render(
+    <SwitchesContext.Provider value={switches}>
+      <TableSettingsPanel locale="en" onClick={click} />
+    </SwitchesContext.Provider>
+  );
+  await act(async () => void (await import("../lib/teams/newsTexts")));
+}
+
+beforeEach(async () => {
   localStorage.clear();
   act(() => void window.dispatchEvent(new StorageEvent("storage", { key: null })));
   click.mockClear();
-  render(<TableSettingsPanel locale="en" onClick={click} />);
+  await open();
 });
 afterEach(cleanup);
 
@@ -50,8 +64,8 @@ describe("the effects of the tables, in the settings", () => {
     expect([control("Screen shake").checked, control("Screen shake").disabled]).toEqual([true, false]);
   });
 
-  it("end with the stickers and gifts of the others, a switch of its own and the one of the table's menu, and with the seasons", () => {
-    expect(screen.getAllByRole("checkbox").map((each) => each.closest("label")?.textContent)).toEqual(["Show all tiles the same", "Table effects", "Screen shake", "Stickers and gifts", "Seasons"]);
+  it("end with the stickers and gifts of the others, a switch of its own and the one of the table's menu, with the notices and with the seasons", () => {
+    expect(names()).toEqual(["Show all tiles the same", "Table effects", "Screen shake", "Stickers and gifts", "Notices about teams", "Seasons"]);
     expect(control("Stickers and gifts").checked).toBe(true);
     press("Table effects");
     expect(control("Stickers and gifts").disabled).toBe(false);
@@ -69,28 +83,47 @@ describe("the effects of the tables, in the settings", () => {
   });
 });
 
+describe("the switch of the notices, in the settings", () => {
+  it("is on, is a choice of this device, and hangs on no other", () => {
+    expect(control("Notices about teams").checked).toBe(true);
+    press("Notices about teams");
+    expect([control("Notices about teams").checked, noticesShown.on(), localStorage.getItem("domino-poker-notices")]).toEqual([false, false, "off"]);
+    expect(click).toHaveBeenCalledTimes(1);
+    press("Table effects");
+    press("Notices about teams");
+    expect([noticesShown.on(), control("Notices about teams").disabled]).toEqual([true, false]);
+  });
+
+  it("is not there while Teams is switched off for everybody: there is nothing to turn off", async () => {
+    cleanup();
+    const board = new SwitchBoard(async () => ["teams"]);
+    await board.ask();
+    await open(board);
+    expect(names()).toEqual(["Show all tiles the same", "Table effects", "Screen shake", "Stickers and gifts", "Seasons"]);
+  });
+});
+
 describe("the switch of the seasons, in the settings", () => {
-  const names = () => screen.getAllByRole("checkbox").map((each) => each.closest("label")?.textContent);
   /** Opens the settings anew with these seasons ready. */
-  const openWith = (...seasons: SeasonId[]) => {
+  const openWith = (...seasons: SeasonId[]): Promise<void> => {
     cleanup();
     vi.stubEnv("NEXT_PUBLIC_STILL", "on");
     window.__seasons = seasons;
-    render(<TableSettingsPanel locale="en" onClick={click} />);
+    return open();
   };
   afterEach(() => {
     delete window.__seasons;
     vi.unstubAllEnvs();
   });
 
-  it("is not there while no season is ready", () => {
-    openWith();
-    expect(names()).toEqual(["Show all tiles the same", "Table effects", "Screen shake", "Stickers and gifts"]);
+  it("is not there while no season is ready", async () => {
+    await openWith();
+    expect(names()).toEqual(["Show all tiles the same", "Table effects", "Screen shake", "Stickers and gifts", "Notices about teams"]);
   });
 
-  it("comes last once one is, is on, and is a choice of this device", () => {
-    openWith("winter");
-    expect(names()).toEqual(["Show all tiles the same", "Table effects", "Screen shake", "Stickers and gifts", "Seasons"]);
+  it("comes last once one is, is on, and is a choice of this device", async () => {
+    await openWith("winter");
+    expect(names()).toEqual(["Show all tiles the same", "Table effects", "Screen shake", "Stickers and gifts", "Notices about teams", "Seasons"]);
     expect(control("Seasons").checked).toBe(true);
     press("Seasons");
     expect([control("Seasons").checked, seasonsShown.on(), localStorage.getItem("domino-poker-seasons")]).toEqual([false, false, "off"]);
@@ -99,8 +132,8 @@ describe("the switch of the seasons, in the settings", () => {
     expect(seasonsShown.on()).toBe(true);
   });
 
-  it("does not hang on the effects of the tables", () => {
-    openWith("winter");
+  it("does not hang on the effects of the tables", async () => {
+    await openWith("winter");
     press("Table effects");
     expect([control("Seasons").checked, control("Seasons").disabled]).toEqual([true, false]);
   });

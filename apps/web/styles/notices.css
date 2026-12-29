@@ -1,0 +1,124 @@
+/* What has just happened, said in a moment over any screen (components/notices/Notices.tsx): one place, one size, and no
+   press ever meets it, so it may lie over anything. 1.5 s in all: 150 ms in, 1.1 s there, 250 ms out. */
+.notice {
+  position: fixed;
+  inset: calc(var(--app-top) + env(safe-area-inset-top, 0px) + 8px) auto auto 50%;
+  z-index: var(--z-notice);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 300px;
+  height: 52px;
+  margin: 0 0 0 -150px;
+  padding: 0 10px 0 8px;
+  overflow: visible;
+  border-radius: 16px;
+  color: var(--text-primary);
+  pointer-events: none;
+  animation: noticeStays 1500ms linear both;
+}
+
+/* What is to be pressed goes first: a friend's call stands here, and the line that the page is on its way to a table
+   (friends.css). The notice begins once they have gone. */
+:root:has(.callNotice) .notice,
+:root[data-on-the-way]:not(:has([role="dialog"], .mpSeatGrid)) .notice {
+  display: none;
+}
+
+.notice > :is(img, .reliefIcon) {
+  --size: 40px;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+}
+
+.notice > p {
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+/* A sentence without a name has nothing larger over it. */
+.notice > p:not(:has(b)) {
+  font-size: 16px;
+  line-height: 20px;
+}
+
+/* The name has a line of its own: a long one is cut, the words never. It is drawn higher than its line, for the feet of
+   its letters. */
+.notice b {
+  display: block;
+  overflow: hidden;
+  margin-block: -2px;
+  color: var(--coin);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* With words before it and after it, it stands among them: three lines would have no air. */
+.notice > [data-inside] > b {
+  display: inline-block;
+  max-width: 100%;
+  margin-block: -3px;
+  font-size: 15px;
+  vertical-align: bottom;
+}
+
+.notice strong {
+  color: var(--coin);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.notice strong > svg {
+  width: 0.95em;
+  height: 0.95em;
+  margin-right: 0.25em;
+  vertical-align: -0.12em;
+}
+
+@keyframes noticeStays {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  10%,
+  83.333% {
+    opacity: 1;
+    transform: none;
+  }
+
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+@keyframes noticeStaysStill {
+  0%,
+  100% {
+    opacity: 0;
+  }
+
+  10%,
+  83.333% {
+    opacity: 1;
+  }
+}
+
+/* It is there as long, and does not move: animations.css would else end it at once. */
+@media (prefers-reduced-motion: reduce) {
+  .notice {
+    animation-name: noticeStaysStill;
+    animation-duration: 1500ms !important;
+  }
+}

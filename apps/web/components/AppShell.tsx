@@ -14,6 +14,7 @@ import { CalledToTable } from "./friends/CalledToTable";
 import { useLinkReason } from "./friends/LinkWindows";
 import { LobbyScreen } from "./LobbyScreen";
 import { MultiplayerLobby } from "./MultiplayerLobby";
+import { Notices } from "./notices/Notices";
 import type { BossMatch } from "../lib/boss/bosses";
 import type { StartedTicket } from "../lib/boss/ticketStore";
 import { useBossArena, type BossArenaState } from "../lib/boss/useBossArena";
@@ -39,6 +40,7 @@ import { PYRAMID_HASH, PYRAMID_MARKS } from "../lib/pyramid/brand";
 import { dayGame, type PyramidGame } from "../lib/pyramid/useDayGame";
 import { usePyramidDay, type PyramidDayState } from "../lib/pyramid/usePyramidDay";
 import { tutorialPlayerOf } from "../lib/classic/tutorial/experience";
+import { useScreenColours } from "../lib/notices/useScreenColours";
 import { useInviteLink, useWayToTable, type InviteLink, type Table } from "../lib/shell/useInviteLink";
 import type { WordsOnTheWay } from "../lib/shell/onTheWay";
 import { useLocale, type ShellLocale } from "../lib/shell/useLocale";
@@ -183,6 +185,7 @@ function AppScreens({ auth, onTheWay }: { readonly auth: UseAuthUser; readonly o
 
   const shown = shownScreen(reset.token, screen, cupStack.atCupTable, classic.shown);
 
+  useScreenColours();
   useAssetsAhead(store, shown.kind === "lobby", loadGame);
   useOwnCardAhead(auth, store.worn?.public, shown.kind === "lobby");
 
@@ -353,6 +356,7 @@ function AppScreens({ auth, onTheWay }: { readonly auth: UseAuthUser; readonly o
   return (
     <UpdateContext.Provider value={updateView}>
       <UpdateBar stage={update.stage} locale={shellLocale.locale} onWhatsNew={openWhatsNew} />
+      <Notices auth={auth} locale={shellLocale.locale} isAtTeams={atLobby && teamsLayer.open} />
       {onTheWay === undefined ? null : <OnTheWay words={onTheWay} locale={shellLocale.locale} place={atLobby ? "lobby" : "rooms"} />}
       <WhatsNewContext.Provider value={offerWhatsNew}>
         <LoadoutContext.Provider value={store.worn?.public ?? NOTHING_WORN}>
