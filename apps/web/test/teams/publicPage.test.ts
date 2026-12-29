@@ -56,7 +56,7 @@ describe("the public page about Teams", () => {
     expect([lead, crest, bank, coins]).toEqual([
       "In Domino Poker up to 10 players can form a team with a crest, a shared bank of coins and a chat of their own.",
       "Found your own team or join one.",
-      "Anyone can pay in. Need coins? Just ask.",
+      "Anyone can put coins in.",
       "The coins are play money. They cannot be bought or sold and have no value outside the game."
     ]);
     // The lead says it by the configuration, the titles in words.
