@@ -69,7 +69,8 @@ describe("the history of the bank", () => {
         move(NOW - HOUR, -200, { member: ANN }),
         move(NOW - 2 * HOUR, 1_400_000),
         move(NOW - 3 * HOUR, -70, { member: CID, reason: "share" }),
-        move(NOW - 4 * HOUR, -3, { member: null, by: null, reason: "burned", balance: 0 })
+        move(NOW - 4 * HOUR, -3, { member: null, by: null, reason: "burned", balance: 0 }),
+        move(NOW - 5 * HOUR, 227_500, { member: null, by: null, reason: "income" })
       ])
     );
     expect(rows().map(read)).toEqual([
@@ -77,13 +78,14 @@ describe("the history of the bank", () => {
       ["14:00", "Ann, own payment", "\u2212200", "5,000 in the bank"],
       ["13:00", "Ben", "+1,400,000", "5,000 in the bank"],
       ["12:00", "Share for Cid", "\u221270", "5,000 in the bank"],
-      ["11:00", "Burned", "\u22123", "0 in the bank"]
+      ["11:00", "Burned", "\u22123", "0 in the bank"],
+      ["10:00", "The crystal", "+227,500", "5,000 in the bank"]
     ]);
     // Out of the bank and into it are told apart by more than the sign.
-    expect(rows().map((row) => row.querySelector(":scope > b")!.hasAttribute("data-in"))).toEqual([false, false, true, false, false]);
+    expect(rows().map((row) => row.querySelector(":scope > b")!.hasAttribute("data-in"))).toEqual([false, false, true, false, false, true]);
     expect(showMore()).toBeNull();
     // Who gave has the face, and what is nobody's has that of the bank.
-    expect(rows().map((row) => /avatar-0\d|T54/u.exec(row.querySelector("img")!.src)?.[0])).toEqual(["avatar-05", "avatar-05", "avatar-01", "avatar-01", "T54"]);
+    expect(rows().map((row) => /avatar-0\d|T54/u.exec(row.querySelector("img")!.src)?.[0])).toEqual(["avatar-05", "avatar-05", "avatar-01", "avatar-01", "T54", "T54"]);
     // The names alone stand out.
     expect([...rows()[0]!.querySelectorAll(".tmMove > b")].map(({ textContent }) => textContent)).toEqual(["Ann", "Cid"]);
     expect(rows()[0]!.querySelector(".tmMove")!.getAttribute("title")).toBe("Ann to Cid");

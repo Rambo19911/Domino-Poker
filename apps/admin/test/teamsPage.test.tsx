@@ -162,6 +162,7 @@ describe("a team", () => {
               row({ member: ann! }),
               row({ member: null, by: null }),
               row({ delta: 500, reason: "deposit", by: ben! }),
+              row({ delta: 227_500, reason: "income", member: null, by: null }),
               row({ delta: 7, reason: "of_later", member: null, by: null })
             ],
             hasMore: true
@@ -179,6 +180,7 @@ describe("a team", () => {
       [before, "Taken by the leader", "Ann", "—", "-300", "1,000"],
       [before, "Given by the leader", "a deleted account", "a deleted account", "-300", "1,000"],
       [before, "Put in", "Ben", "—", "+500", "1,000"],
+      [before, "Paid by the crystal", "—", "—", "+227,500", "1,000"],
       [before, "of_later", "—", "—", "+7", "1,000"]
     ]);
     await press("Next", bank);

@@ -114,8 +114,9 @@ describe("TeamNews", () => {
     news.tell({ teamId: "owls", ended: ["r1"] });
     news.tell({ teamId: "owls", applicant: "cid" });
     news.tell({ teamId: "owls", outside: ["dan"] });
+    news.tell({ teamId: "owls", isPaid: true });
     await news.settled();
-    expect(heard).toEqual(["ann: 6", "ben: 6", "ann: r1 cancelled", "ben: r1 cancelled", "ann: applications Cid", "dan: self"]);
+    expect(heard).toEqual(["ann: 6", "ben: 6", "ann: r1 cancelled", "ben: r1 cancelled", "ann: applications Cid", "dan: self", "ann: bank", "ben: bank"]);
   });
 
   it("each is told what is new to them, and nothing twice: two who came at different times", async () => {

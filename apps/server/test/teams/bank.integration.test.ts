@@ -15,7 +15,7 @@ describeIfPostgres("the bank of a team, on PostgreSQL", () => {
   const PURSE = 1_000;
   /** When a team closes that is disbanded at `NOW`. */
   const CLOSES = NOW + TEAM_CONFIG.disbandDays * DAY_MS;
-  const presence: Presence = { onlineSince: () => undefined, absentSince: () => -Infinity };
+  const presence: Presence = { onlineSince: () => undefined, absentSince: () => -Infinity, isCrystalOn: () => true };
   let schema: TestSchema;
   let servers: PostgresStorage[];
 
@@ -49,7 +49,7 @@ describeIfPostgres("the bank of a team, on PostgreSQL", () => {
     ...(await numbers(`SELECT n FROM teams, unnest(ARRAY[invested, level, played_days]) AS n WHERE id = $1`, teamId)),
     ...(await numbers(`SELECT amount AS n FROM crystal_investments WHERE team_id = $1 ORDER BY created_at`, teamId))
   ];
-  /** Its crystal has coins for the second level, and one played day short of it; `userId` plays on that day, so the level comes when the day is closed. */
+  /** Its crystal has coins for the second level, and one played day short of it; `userId` plays on that day, so the level comes when the day is closed, and the first pays 4,600 for it. */
   const almostGrown = async (teamId: string, userId: string, invested: number) => {
     await schema.sql.query(`UPDATE teams SET invested = $2, played_days = 2, level = 1 WHERE id = $1`, [teamId, invested]);
     await servers[0]!.recordGameResult({ id: teamId, userId, mode: "mp", placement: 4, roundCount: 1, bidMet: 1, bidExceeded: 0, bidMissed: 0, completedAt: NOW });
@@ -213,7 +213,7 @@ describeIfPostgres("the bank of a team, on PostgreSQL", () => {
   });
 
   it("whoever moves coins takes the purses before any account, also when a level comes with the day and its line pushes out an old one of who is deleted: a deletion that has only the purse yet goes on", async () => {
-    const answers = { close: [{ userId: "ann-close", balance: PURSE }], remove: "not_member", invest: "gone" };
+    const answers = { close: [{ userId: "ann-close", balance: PURSE + 4_600 }], remove: "not_member", invest: "gone" };
     for (const deed of Object.keys(answers) as (keyof typeof answers)[]) {
       const [ann, bob] = [`ann-${deed}`, `bob-${deed}`];
       await team(deed, [ann, bob]);
@@ -381,7 +381,7 @@ describeIfPostgres("the bank of a team, on PostgreSQL", () => {
     const done = {
       deposit: [PURSE, PURSE - 300, 300, [300], 1, [], untouched],
       // The books of the day before are closed with it, and its level needs both the day and the coins.
-      invest: [PURSE, PURSE - 300, 0, [], 2, [], [3_000_200, 2, 3, 300]],
+      invest: [PURSE, PURSE - 300, 4_600, [4_600], 2, [], [3_000_200, 2, 3, 300]],
       remove: [PURSE, PURSE - 150, 150, [300, -150], 2, [], untouched],
       grant: [PURSE + 40, PURSE - 200, 160, [300, -100, -40], 5, ["approved 100", "approved 40"], untouched],
       each: [PURSE + 50, PURSE - 250, 200, [300, -50, -50], 2, [], untouched],

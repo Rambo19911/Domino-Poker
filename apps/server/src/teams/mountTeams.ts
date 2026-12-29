@@ -56,7 +56,7 @@ const RESULTS_LATE_MS = 2 * 60_000;
 
 /** Teams, as the server runs them. To be called before anybody can come (`TeamService.start`). */
 export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModule> {
-  const { db, clock, hub, words, wire, arePayoutsOn, log } = options;
+  const { db, clock, hub, words, wire, arePayoutsOn, isCrystalOn, log } = options;
   // A page at a table hears it on the line of the games; one in the lobby has the social line alone.
   const onBalance = (userId: string, balance: number): void => {
     options.onBalance(userId, balance);
@@ -66,7 +66,7 @@ export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModul
   const start: ServerStart = { at: clock(), lastSightBefore: await lastSight(db) };
   const crests = new Crests({ store: options.pictures, draw: options.draw ?? drawCrest, clock, onFailure: (error) => log(`[teams] a crest could not be drawn: ${failureKind(error)}`) });
   const awaySince = (now: number): number => absentSince(now, start);
-  const presence: Presence = { onlineSince, absentSince: awaySince };
+  const presence: Presence = { onlineSince, absentSince: awaySince, isCrystalOn };
   const [store, lines] = [new TeamStore(db, presence), new TeamChatStore(db)];
   const news = new TeamNews({ teams: store, chat: lines, hub, wire, clock, log });
   const tell = news.tell.bind(news);
@@ -79,6 +79,7 @@ export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModul
     tell,
     isAwayKnown: () => awaySince(clock()) !== -Infinity,
     arePayoutsOn,
+    isCrystalOn,
     onBalance,
     clock,
     log
@@ -106,7 +107,7 @@ export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModul
   };
 }
 
-interface RoundsOptions extends Pick<TeamServiceOptions, "arePayoutsOn" | "onBalance" | "tell"> {
+interface RoundsOptions extends Pick<TeamServiceOptions, "arePayoutsOn" | "isCrystalOn" | "onBalance" | "tell"> {
   readonly store: TeamStore;
   readonly chat: TeamChatStore;
   readonly service: Pick<TeamService, "checkLeader">;
@@ -141,7 +142,8 @@ class Rounds {
     const { store, service, mails, isAwayKnown, clock, tell } = this.options;
     const settled = (): number => clock() - RESULTS_LATE_MS;
     await this.each("closing the books of a day", () => store.withOpenDays(settled()), async (teamId) => {
-      if ((await store.closeDays(teamId, settled())).isNew) tell({ teamId });
+      const { isNew, income } = await store.closeDays(teamId, settled());
+      if (isNew || income > 0) tell({ teamId, isPaid: income > 0 });
     });
     await this.each("closing disbanded teams", () => store.dueToClose(clock()), (teamId) => this.closeDisbanded(teamId));
     await this.each("ending old requests", () => store.withOverdueRequests(clock()), async (teamId) => {
@@ -174,10 +176,13 @@ class Rounds {
     }
   }
 
-  /** Its bank is paid out with it: while payouts are switched off it waits, and is due again in the next round. */
+  /**
+   * Its bank is paid out with it: while payouts are switched off it waits, and is due again in the next round. So it does while
+   * the crystal is: what that owes for the last days has to be in the bank before it is shared.
+   */
   private async closeDisbanded(teamId: string): Promise<void> {
-    const { store, arePayoutsOn, onBalance, clock, tell } = this.options;
-    if (!arePayoutsOn()) return;
+    const { store, arePayoutsOn, isCrystalOn, onBalance, clock, tell } = this.options;
+    if (!arePayoutsOn() || !isCrystalOn()) return;
     const members = await store.hearers(teamId, clock());
     const paid = await store.closeDisbanded(teamId, clock());
     tell({ teamId, moved: members.map(({ userId }) => userId) });

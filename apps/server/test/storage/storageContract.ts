@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { CRYSTAL_PRICE, crystalLevel, FRIENDS_CONFIG, INVITE_COINS, inviteCodeSchema, parsePublicKey, TEAM_CONFIG, TEAM_PRICE, WALLET_LIMIT, type ChatMessage, type social } from "@domino-poker/shared";
+import { CRYSTAL_LEVELS, CRYSTAL_PRICE, crystalIncome, crystalLevel, FRIENDS_CONFIG, INVITE_COINS, inviteCodeSchema, parsePublicKey, TEAM_CONFIG, TEAM_PRICE, WALLET_LIMIT, type ChatMessage, type social } from "@domino-poker/shared";
 import { z } from "zod";
 
 import type { AdminStore } from "../../src/admin/AdminStore.js";
@@ -3665,11 +3665,14 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
       const NOW = 1_800_000_000_000;
       /** Since when who is here now has been. */
       const here = new Map<string, number>();
-      const presence: Presence = { onlineSince: (userId) => here.get(userId), absentSince: (now) => now - AWAY_MS };
+      /** The switch `crystal`. */
+      let isCrystalOn: boolean;
+      const presence: Presence = { onlineSince: (userId) => here.get(userId), absentSince: (now) => now - AWAY_MS, isCrystalOn: () => isCrystalOn };
       let teams: TeamStore;
 
       beforeEach(async () => {
         here.clear();
+        isCrystalOn = true;
         teams = new TeamStore(storage, presence);
         for (const id of ["ann", "bob", "cat"]) await join(id);
       });
@@ -5416,9 +5419,9 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
 
         for (let again = 0; again < 3; again += 1) {
           for (const teamId of [owls, foxes]) await teams.closeDays(teamId, MONDAY + 2 * HOUR);
-          expect(await days(owls)).toEqual(["20270115: 2, 0, null", "20270116: 1, 0, null", "20270117: 3, 0, null"]);
+          expect(await days(owls)).toEqual(["20270115: 2, 0, 0", "20270116: 1, 0, 0", "20270117: 3, 0, 0"]);
           expect(await counted(owls)).toEqual({ closed_through: "20270117", played_days: 3, level: 0 });
-          expect([await days(foxes), await counted(foxes)]).toEqual([["20270116: 1, 0, null"], { closed_through: "20270117", played_days: 1, level: 0 }]);
+          expect([await days(foxes), await counted(foxes)]).toEqual([["20270116: 1, 0, 0"], { closed_through: "20270117", played_days: 1, level: 0 }]);
         }
       });
 
@@ -5438,9 +5441,9 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await teams.closeDays(teamId, SATURDAY - 1);
         expect([await days(teamId), await counted(teamId)]).toEqual([[], { closed_through: "20270114", played_days: 0, level: 0 }]);
         await teams.closeDays(teamId, SATURDAY);
-        expect(await days(teamId)).toEqual(["20270115: 1, 0, null"]);
+        expect(await days(teamId)).toEqual(["20270115: 1, 0, 0"]);
         await teams.closeDays(teamId, SUNDAY);
-        expect([await days(teamId), await counted(teamId)]).toEqual([["20270115: 1, 0, null", "20270116: 2, 0, null"], { closed_through: "20270116", played_days: 2, level: 0 }]);
+        expect([await days(teamId), await counted(teamId)]).toEqual([["20270115: 1, 0, 0", "20270116: 2, 0, 0"], { closed_through: "20270116", played_days: 2, level: 0 }]);
         // A clock that goes back opens nothing.
         await teams.closeDays(teamId, SATURDAY);
         expect(await counted(teamId)).toEqual({ closed_through: "20270116", played_days: 2, level: 0 });
@@ -5459,22 +5462,22 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await books()).toEqual([[], []]);
 
         expect(await teams.leave("cat", owls, SATURDAY)).toEqual({ closed: false });
-        expect(await books()).toEqual([["20270115: 3, 0, null"], []]);
+        expect(await books()).toEqual([["20270115: 3, 0, 0"], []]);
         // One who changes teams within a day counts in the one they are in at its end.
         await query("DELETE FROM team_departures");
         await joinBy(foxes, "cat", SATURDAY + 1, "bob");
-        expect(await books()).toEqual([["20270115: 3, 0, null"], ["20270115: 1, 0, null"]]);
+        expect(await books()).toEqual([["20270115: 3, 0, 0"], ["20270115: 1, 0, 0"]]);
         expect(await remove(owls, "dan", SUNDAY)).toMatchObject({ share: 0 });
         await joinBy(owls, "eve", MONDAY);
         await teams.closeDays(foxes, MONDAY);
-        expect(await books()).toEqual([["20270115: 3, 0, null", "20270116: 2, 0, null", "20270117: 1, 0, null"], ["20270115: 1, 0, null", "20270116: 2, 0, null", "20270117: 2, 0, null"]]);
+        expect(await books()).toEqual([["20270115: 3, 0, 0", "20270116: 2, 0, 0", "20270117: 1, 0, 0"], ["20270115: 1, 0, 0", "20270116: 2, 0, 0", "20270117: 2, 0, 0"]]);
 
         // The last one leaves: their last day is written down, and nothing after it.
         await play(MONDAY, "bob", "cat");
         await teams.leave("cat", foxes, MONDAY + 1);
         expect(await teams.leave("bob", foxes, MONDAY + DAY)).toEqual({ closed: true });
         await teams.closeDays(foxes, MONDAY + 9 * DAY);
-        expect([(await days(foxes)).slice(3), await counted(foxes)]).toEqual([["20270118: 1, 0, null"], { closed_through: "20270118", played_days: 4, level: 0 }]);
+        expect([(await days(foxes)).slice(3), await counted(foxes)]).toEqual([["20270118: 1, 0, 0"], { closed_through: "20270118", played_days: 4, level: 0 }]);
       });
 
       it("a level that waits for days comes with the last of them, and that day itself is still written with the one before", async () => {
@@ -5483,14 +5486,14 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await query(`UPDATE teams SET invested = 6000000, played_days = 2, level = 1 WHERE id = '${teamId}'`);
         for (const day of [FRIDAY, SUNDAY]) await play(day + 9 * HOUR, "ann");
         await teams.closeDays(teamId, SATURDAY);
-        expect([await days(teamId), await counted(teamId)]).toEqual([["20270115: 1, 1, null"], { closed_through: "20270115", played_days: 3, level: 2 }]);
+        expect([await days(teamId), await counted(teamId)]).toEqual([["20270115: 1, 1, 4600"], { closed_through: "20270115", played_days: 3, level: 2 }]);
         await teams.closeDays(teamId, MONDAY);
-        expect([await days(teamId), await counted(teamId)]).toEqual([["20270115: 1, 1, null", "20270117: 1, 2, null"], { closed_through: "20270117", played_days: 4, level: 2 }]);
+        expect([await days(teamId), await counted(teamId)]).toEqual([["20270115: 1, 1, 4600", "20270117: 1, 2, 11500"], { closed_through: "20270117", played_days: 4, level: 2 }]);
 
         // Several levels within one long absence: each day has the one it had then.
         for (let n = 3; n < 8; n += 1) await play(FRIDAY + n * DAY, "ann");
         await teams.closeDays(teamId, FRIDAY + 9 * DAY);
-        expect((await days(teamId)).slice(2)).toEqual(["20270118: 1, 2, null", "20270119: 1, 2, null", "20270120: 1, 2, null", "20270121: 1, 3, null", "20270122: 1, 3, null"]);
+        expect((await days(teamId)).slice(2)).toEqual(["20270118: 1, 2, 11500", "20270119: 1, 2, 11500", "20270120: 1, 2, 11500", "20270121: 1, 3, 20700", "20270122: 1, 3, 20700"]);
         expect(await counted(teamId)).toEqual({ closed_through: "20270123", played_days: 9, level: 3 });
       });
 
@@ -5533,7 +5536,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           }
           for (const teamId of teamIds) {
             const active = [...teamOfPerson].filter(([id, team]) => team === teamId && played.has(id)).length;
-            if (active > 0) expected.get(teamId)!.push(`${utcDayKey(start)}: ${active}, 0, null`);
+            if (active > 0) expected.get(teamId)!.push(`${utcDayKey(start)}: ${active}, 0, 0`);
           }
           // The server was away, or it was not.
           if (random() < 0.5) await Promise.all([...teamIds, ...teamIds].map((teamId) => teams.closeDays(teamId, start + DAY + 2 * 60_000)));
@@ -5561,7 +5564,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           expect(rejected(answers)).toEqual([]);
           await close();
           // Whoever is deleted on Sunday is counted, and whoever comes then is not.
-          expect(await days(teamId)).toEqual(["20270115: 3, 0, null", "20270116: 3, 0, null"]);
+          expect(await days(teamId)).toEqual(["20270115: 3, 0, 0", "20270116: 3, 0, 0"]);
           expect(await counted(teamId)).toEqual({ closed_through: "20270116", played_days: 2, level: 0 });
         }
       });
@@ -5598,9 +5601,17 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           });
         const upTo = (last: number, first = 1) => Array.from({ length: last - first + 1 }, (_, n) => `${first + n}${first + n > 20 ? "!" : ""}`);
         const kinds = async (teamId: string) => ((await query(`SELECT kind FROM team_messages WHERE team_id = '${teamId}' ORDER BY seq`)) as readonly { kind: string }[]).map(({ kind }) => kind);
-        /** Every coin there is, those in the crystals too. */
+        /** What the crystals have paid: coins that were nowhere before. Each day that brought some has its row in the books of the bank, and each such row its day. */
+        const paidByCrystals = async () => {
+          const paid = ((await query("SELECT team_id, day, active, level, income FROM team_days WHERE income IS NOT NULL")) as readonly { team_id: string; day: string; active: number; level: number; income: unknown }[]).map((row) => ({ ...row, income: integer.parse(row.income) }));
+          for (const { day, active, level, income: coins } of paid) expect(coins, `for ${day}`).toBe(crystalIncome(level, active));
+          const rows = (await books()).filter(({ reason }) => reason === "income").map(({ team_id, ref, delta }) => `${team_id} ${ref} ${delta}`);
+          expect(rows.sort()).toEqual(paid.filter((row) => row.income > 0).map((row) => `${row.team_id} ${row.day} ${row.income}`).sort());
+          return paid.reduce((sum, row) => sum + row.income, 0);
+        };
+        /** Every coin somebody had once and that is there: those in the crystals too, and those they have paid not. */
         const allWithCrystals = async () => {
-          let coins = await allCoins();
+          let coins = (await allCoins()) - (await paidByCrystals());
           for (const { id } of (await query("SELECT id FROM teams")) as readonly { id: string }[]) coins += (await crystalOf(id)).invested;
           return coins;
         };
@@ -5630,7 +5641,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           // Their share counts it with what they gave the bank, also when it was as much.
           await deposit("bob", teamId, 7, "bank", NOW + 7);
           const { crystal: read, forLeader } = (await teams.ownTeam("ann", NOW + 9))!;
-          expect([read, forLeader!.given]).toEqual([{ invested: 1_000_044, playedDays: 0 }, new Map([["bob", 21]])]);
+          expect([read, forLeader!.given]).toEqual([{ invested: 1_000_044, playedDays: 0, paid: null }, new Map([["bob", 21]])]);
         });
 
         it("the same press puts coins into it once, sent again and sent many times at once, also when its player has left and the team is closed", async () => {
@@ -5766,8 +5777,8 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
             const level = n + 1 < 3 ? 1 : n + 1 < 7 ? 2 : 3;
             expect([await crystalOf(teamId), await levels(teamId)], `after ${n + 1} days`).toEqual([{ invested: 6_000_001 + n, level }, upTo(level)]);
           }
-          // Each day stands with the level it had, and nothing is paid for it yet.
-          expect((await days(teamId)).map((row) => row.split(": ")[1])).toEqual([1, 1, 1, 2, 2, 2, 2].map((level) => `1, ${level}, null`));
+          // Each day stands with the level it had, and is paid by it.
+          expect((await days(teamId)).map((row) => row.split(": ")[1])).toEqual([1, 1, 1, 2, 2, 2, 2].map((level) => `1, ${level}, ${level === 1 ? 4_600 : 11_500}`));
           expect(await storage.getBalance("bob")).toBe(TEAM_PRICE - 6_000_007);
         });
 
@@ -5776,7 +5787,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           await put(teamId, "bob");
           await play(FRIDAY + 9 * HOUR, "ann");
           await invest("bob", teamId, 6_000_000, "saturday", SATURDAY + 1);
-          expect([await days(teamId), await levels(teamId)]).toEqual([["20270115: 1, 0, null"], upTo(1)]);
+          expect([await days(teamId), await levels(teamId)]).toEqual([["20270115: 1, 0, 0"], upTo(1)]);
           for (let n = 1; n < 9; n += 1) await play(FRIDAY + n * DAY, "ann");
           // The first who comes after it says so: who leaves, in the same moment.
           await teams.leave("bob", teamId, FRIDAY + 9 * DAY);
@@ -5807,11 +5818,11 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           expect(await invest("bob", teamId, 5, "late", end - 1)).toMatchObject({ isNew: true });
           expect([await kinds(teamId), await levels(teamId)]).toEqual([["created", "invested", "level", "disband", "level", "invested"], upTo(2)]);
           const all = await allWithCrystals();
-          expect(await teams.closeDisbanded(teamId, end)).toEqual([]);
+          expect((await teams.closeDisbanded(teamId, end)).map(({ userId, balance }) => `${userId} ${balance}`).sort()).toEqual(["ann 2300", `bob ${TEAM_PRICE - 3_000_005 + 2_300}`]);
           expect([await invest("bob", teamId, 5, "too late", end), await crystalOf(teamId), await allWithCrystals()]).toEqual(["not_member", { invested: 3_000_005, level: 2 }, all]);
         });
 
-        it("says whether a day has brought a level, so that it can be told", async () => {
+        it("says whether a day has brought a level, and how many coins, so that it can be told", async () => {
           const teamId = await teamOf("ann");
           await earn("ann", 3_000_000);
           await played(teamId, 1);
@@ -5819,8 +5830,8 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           for (const day of [FRIDAY, SATURDAY]) await play(day + 9 * HOUR, "ann");
           const said = [];
           for (const at of [SATURDAY, SUNDAY, SUNDAY, MONDAY]) said.push(await teams.closeDays(teamId, at));
-          expect(said).toEqual([{ isNew: false }, { isNew: true }, { isNew: false }, { isNew: false }]);
-          expect(await teams.closeDays("no team", MONDAY)).toEqual({ isNew: false });
+          expect(said).toEqual([{ isNew: false, income: 4_600 }, { isNew: true, income: 4_600 }, { isNew: false, income: 0 }, { isNew: false, income: 0 }]);
+          expect(await teams.closeDays("no team", MONDAY)).toEqual({ isNew: false, income: 0 });
         });
 
         it("put in at once with the member leaving, being removed or deleted, and with the end of the team: no coin is lost or made, and nobody waits in a circle", async () => {
@@ -5849,10 +5860,12 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
 
             expect((await crystalOf(teamId)).invested).toBe(3_000_000 + taken[0]! + taken[1]!);
             expect([await levels(teamId), (await lines(teamId)).filter((line) => line.includes(" invested, ")).length]).toEqual([upTo(2), 1 + taken.filter((coins) => coins > 0).length]);
-            // The purse of a deleted account is gone, and nothing else.
-            const purse = { 2: TEAM_PRICE - 3_000_000 - taken[0]!, 3: 0 }[round % 5] ?? 0;
-            expect(all - (await allWithCrystals())).toBe(purse);
-            if (round % 5 !== 2) expect(await storage.getBalance(goes)).toBe(TEAM_PRICE - 3_000_000 - taken[0]!);
+            // Gone is the purse of a deleted account, or the coin three could not share, and nothing else.
+            const gone = { 2: TEAM_PRICE - 3_000_000 - taken[0]!, 4: 1 }[round % 5] ?? 0;
+            expect(all - (await allWithCrystals())).toBe(gone);
+            // Of the 4,600 of the day.
+            const share = [1, 4].includes(round % 5) ? 1_533 : 0;
+            if (round % 5 !== 2) expect(await storage.getBalance(goes)).toBe(TEAM_PRICE - 3_000_000 - taken[0]! + share);
           }
           expect(seen.size).toBeGreaterThanOrEqual(5);
         });
@@ -5921,6 +5934,220 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
             expect(await givenIn(leaders[n]!)).toEqual(members);
           }
           expect([await allWithCrystals(), comings > 20]).toEqual([all + earned, true]);
+        });
+
+        describe("pays the bank for each day", () => {
+          /** The team has this level, and the coins and the days for it: from whom is not known any more. */
+          const grownTo = async (teamId: string, level: number) => {
+            const coins = CRYSTAL_LEVELS.slice(0, level).reduce((sum, { price }) => sum + price, 0);
+            await query(`UPDATE teams SET level = ${level}, played_days = 90, invested = ${coins} WHERE id = '${teamId}'`);
+            await query(`DELETE FROM crystal_investments WHERE id = 'of ${teamId}'`);
+            if (coins > 0) await query(`INSERT INTO crystal_investments (id, team_id, user_id, amount, created_at) VALUES ('of ${teamId}', '${teamId}', NULL, ${coins}, 1)`);
+            return coins;
+          };
+          /** The team of Ann with so many members, her too, at that level. */
+          const teamAt = async (level: number, count: number) => {
+            const teamId = await teamOf("ann");
+            await fill(teamId, count - 1);
+            await grownTo(teamId, level);
+            return { teamId, all: ["ann", ...Array.from({ length: count - 1 }, (_, n) => `${teamId}-${n}`)] };
+          };
+          /** What the crystal of a team has paid, the first first, as "day coins". */
+          const paidTo = async (teamId: string) =>
+            (await books()).filter(({ team_id, reason }) => team_id === teamId && reason === "income").sort((one, other) => one.created_at - other.created_at).map(({ ref, delta }) => `${ref} ${delta}`);
+
+          it.each([
+            [10, 5, 227_500],
+            [20, 10, 1_000_000],
+            [11, 1, 179_400],
+            [30, 10, 1_000_000]
+          ])("at level %i with %i who played it is %i, once, however often the day is closed", async (level, active, coins) => {
+            const { teamId, all } = await teamAt(level, 10);
+            await play(FRIDAY + 9 * HOUR, ...all.slice(0, active));
+            await openLines();
+            await Promise.all([teams, new TeamStore(storage, presence), teams].map((store) => store.closeDays(teamId, SATURDAY + HOUR)));
+            await teams.closeDays(teamId, SATURDAY + 2 * HOUR);
+            expect([await bankOf(teamId), await days(teamId)]).toEqual([coins, [`20270115: ${active}, ${level}, ${coins}`]]);
+            expect(await books()).toEqual([{ team_id: teamId, delta: coins, balance: coins, reason: "income", ref: "20270115", member_id: null, by_id: null, created_at: SATURDAY + HOUR }]);
+          });
+
+          it("who is removed or shares in a team that closes is paid out of the bank as it is with the coins of the last days", async () => {
+            const { teamId, all } = await teamAt(10, 5);
+            await put(teamId, "bob");
+            await deposit("bob", teamId, 1_000_000);
+            await play(FRIDAY + 9 * HOUR, ...all);
+            // Six of them, and 1,227,500 in the bank.
+            expect(await remove(teamId, "bob", SATURDAY)).toMatchObject({ share: 204_583 });
+            expect(await bankOf(teamId)).toBe(1_022_917);
+
+            await teams.disband("ann", teamId, SATURDAY);
+            await play(SATURDAY + 9 * HOUR, ...all);
+            const paid = await teams.closeDisbanded(teamId, SATURDAY + TEAM_CONFIG.disbandDays * DAY);
+            // Five of them, and 1,250,417: two coins are left over.
+            expect([paid.length, await storage.getBalance("ann"), await bankOf(teamId)]).toEqual([5, 250_083, 0]);
+            expect((await books()).filter(({ reason }) => reason === "burned").map(({ delta }) => delta)).toEqual([-2]);
+          });
+
+          it("after three days without a server each day is paid once, the oldest first, by who was in the team at its end", async () => {
+            const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+            for (const id of ["dan", "eve"]) await join(id);
+            for (const id of ["cat", "eve"]) await put(owls, id);
+            for (const id of [owls, foxes]) await grownTo(id, 10);
+            await play(FRIDAY + 9 * HOUR, "ann", "cat", "eve");
+            // Eve changes teams on a day on which she has played, and Dan comes at its end, long after his game.
+            await play(SATURDAY + HOUR, "cat", "dan", "eve");
+            await teams.leave("eve", owls, SATURDAY + 2 * HOUR);
+            await query("DELETE FROM team_departures");
+            await joinBy(foxes, "eve", SATURDAY + 3 * HOUR, "bob");
+            await joinBy(owls, "dan", MONDAY - 25 * HOUR);
+            await play(MONDAY + HOUR, "dan");
+
+            for (let again = 0; again < 2; again += 1) {
+              for (const teamId of [owls, foxes]) await teams.closeDays(teamId, MONDAY + 3 * DAY);
+              expect(await days(owls)).toEqual(["20270115: 3, 10, 188500", "20270116: 2, 10, 169000", "20270118: 1, 10, 149500"]);
+              expect([await paidTo(owls), await bankOf(owls)]).toEqual([["20270115 188500", "20270116 169000", "20270118 149500"], 507_000]);
+              expect([await days(foxes), await bankOf(foxes)]).toEqual([["20270116: 1, 10, 149500"], 149_500]);
+            }
+            await allWithCrystals();
+          });
+
+          it("coins that go into the crystal today change nothing of yesterday", async () => {
+            const teamId = await teamOf("ann");
+            await put(teamId, "bob");
+            await grownTo(teamId, 9);
+            await earn("bob", 24_000_000);
+            for (const day of [FRIDAY, SATURDAY]) await play(day + 9 * HOUR, "ann");
+            expect(await invest("bob", teamId, 24_000_000, "press", SATURDAY)).toMatchObject({ isNew: true });
+            await teams.closeDays(teamId, SUNDAY);
+            expect(await days(teamId)).toEqual(["20270115: 1, 9, 124200", "20270116: 1, 10, 149500"]);
+            expect([await bankOf(teamId), (await crystalOf(teamId)).level]).toEqual([273_700, 10]);
+          });
+
+          it("days that were closed while the crystal was switched off, or by a release that did not pay, are paid later by what stands in their rows, the oldest first", async () => {
+            const [teamId, gone] = [await teamOf("ann"), await teamOf("bob")];
+            await put(teamId, "cat");
+            // Nothing of it is paid with coins: the team had no crystal then.
+            for (const id of [teamId, gone]) await query(`INSERT INTO team_days (team_id, day, active, level) VALUES ('${id}', '20270114', 2, 0)`);
+            await leave("bob", gone);
+            isCrystalOn = false;
+            await grownTo(teamId, 3);
+            await play(FRIDAY + 9 * HOUR, "ann");
+            expect(await teams.closeDays(teamId, SATURDAY)).toEqual({ isNew: false, income: 0 });
+            await grownTo(teamId, 10);
+            await play(SATURDAY + 9 * HOUR, "ann", "cat");
+            await teams.closeDays(teamId, SUNDAY);
+            expect([await days(teamId), await books(), await teams.withOpenDays(SUNDAY)]).toEqual([["20270114: 2, 0, null", "20270115: 1, 3, null", "20270116: 2, 10, null"], [], []]);
+
+            isCrystalOn = true;
+            expect(await teams.withOpenDays(SUNDAY)).toEqual([teamId]);
+            // Also by who can not tell whether it is on.
+            await new TeamStore(storage, { onlineSince: presence.onlineSince, absentSince: presence.absentSince }).closeDays(teamId, SUNDAY);
+            expect(await books()).toEqual([]);
+            await play(SUNDAY + 9 * HOUR, "cat");
+            await openLines();
+            const answers = await Promise.all([1, 2, 3].map(() => teams.closeDays(teamId, MONDAY)));
+            expect(answers.map(({ income: coins }) => coins).sort()).toEqual([0, 0, 339_200]);
+            expect(await days(teamId)).toEqual(["20270114: 2, 0, 0", "20270115: 1, 3, 20700", "20270116: 2, 10, 169000", "20270117: 1, 10, 149500"]);
+            expect([await paidTo(teamId), await bankOf(teamId), await teams.withOpenDays(MONDAY)]).toEqual([["20270115 20700", "20270116 169000", "20270117 149500"], 339_200, []]);
+            await allWithCrystals();
+          });
+
+          it("whoever closes the day first has it paid, and what is refused does not", async () => {
+            for (const id of ["dan", "eve"]) await join(id);
+            const deeds: Readonly<Record<string, (teamId: string, lead: string, mate: string) => Promise<unknown>>> = {
+              leave: (teamId, _, mate) => teams.leave(mate, teamId, SATURDAY),
+              letIn: (teamId, lead) => joinBy(teamId, "dan", SATURDAY, lead),
+              invest: (teamId, _, mate) => invest(mate, teamId, 5, "press", SATURDAY),
+              remove: (teamId, lead, mate) => remove(teamId, mate, SATURDAY, lead),
+              keep: (teamId, _, mate) => teams.keep(mate, teamId, SATURDAY),
+              deletion: async (_teamId, lead) => [await deleteAccount(lead, SATURDAY)]
+            };
+            for (const [deed, act] of Object.entries(deeds)) {
+              const [lead, mate] = [`lead ${deed}`, `mate ${deed}`];
+              for (const id of [lead, mate]) await join(id);
+              const teamId = await teamOf(lead);
+              await put(teamId, mate);
+              await grownTo(teamId, 10);
+              if (deed === "keep") await teams.disband(lead, teamId, NOW + 4);
+              await play(FRIDAY + 9 * HOUR, lead, mate);
+              const refused = [await teams.leave("eve", teamId, SATURDAY), await letIn(teamId, "eve", SATURDAY, lead), await invest(mate, teamId, TEAM_PRICE + 1, "much", SATURDAY), await remove(teamId, "eve", SATURDAY, lead), await teams.keep(lead, teamId, SATURDAY)];
+              expect([refused.map((answer) => typeof answer), await paidTo(teamId)], deed).toEqual([Array(5).fill("string"), []]);
+              expect(await act(teamId, lead, mate), deed).not.toBeTypeOf("string");
+              await teams.closeDays(teamId, SATURDAY);
+              expect([await paidTo(teamId), await bankOf(teamId)], deed).toEqual([["20270115 169000"], 169_000]);
+            }
+            // With the last one it goes as all of the bank does.
+            const teamId = await teamOf("eve");
+            await grownTo(teamId, 10);
+            await play(FRIDAY + 9 * HOUR, "eve");
+            expect(await teams.leave("eve", teamId, SATURDAY)).toEqual({ closed: true });
+            expect((await books()).filter(({ team_id }) => team_id === teamId).map(({ reason, delta }) => `${reason} ${delta}`).sort()).toEqual(["burned -149500", "income 149500"]);
+            await allWithCrystals();
+          });
+
+          it("random people who play, invest, come, go and are removed for 60 days, while the crystal is switched off and on: each day is paid by who was there at its end and by the level the team had until then", async () => {
+            let seed = 23;
+            const random = () => (seed = (seed * 1_103_515_245 + 12_345) & 0x7fffffff) / 0x7fffffff;
+            const oneOf = <T>(all: readonly T[]): T => all[Math.floor(random() * all.length)]!;
+            const people = Array.from({ length: 9 }, (_, n) => `p${n}`);
+            for (const id of people) await join(id);
+            const groups = [];
+            for (const [n, lead] of people.slice(0, 3).entries()) {
+              const teamId = await teamOf(lead);
+              groups.push({ teamId, lead, members: new Set([lead]), playedDays: 90, invested: await grownTo(teamId, [10, 0, 4][n]!), expected: [] as string[] });
+            }
+            const all = await allWithCrystals();
+            let [earned, removals] = [0, 0];
+            for (let day = 1; day <= 60; day += 1) {
+              const start = FRIDAY + day * DAY;
+              const played = new Set<string>();
+              isCrystalOn = random() < 0.7;
+              for (let hour = 0; hour < 24; hour += 4) {
+                const [at, who, store] = [start + hour * HOUR, oneOf(people), new TeamStore(storage, presence)];
+                if (random() < 0.7) {
+                  await play(at + Math.floor(random() * 4 * HOUR), who);
+                  played.add(who);
+                }
+                const group = groups.find(({ members: inIt }) => inIt.has(who));
+                if (group === undefined) {
+                  const next = oneOf(groups);
+                  await query("DELETE FROM team_departures");
+                  await joinBy(next.teamId, who, at, next.lead);
+                  next.members.add(who);
+                } else if (random() < 0.4) {
+                  const amount = Math.floor(random() ** 2 * 6_000_000) + 1;
+                  await earn(who, amount + day * 100 + hour);
+                  earned += amount + day * 100 + hour;
+                  expect(await store.invest({ userId: who, teamId: group.teamId, pressId: `${at}`, amount }, at)).toMatchObject({ amount });
+                  group.invested += amount;
+                } else if (who !== group.lead && random() < 0.5) {
+                  if (random() < 0.5) await store.leave(who, group.teamId, at);
+                  else {
+                    const given = (await teams.ownTeam(group.lead, at))!.forLeader!.given.get(who) ?? 0;
+                    const { share } = (await store.remove({ leaderId: group.lead, teamId: group.teamId, memberId: who, reason: null }, at)) as { share: number };
+                    expect(share).toBe(Math.min(given, Math.floor(((await bankOf(group.teamId)) + share) / group.members.size)));
+                    if (share > 0) removals += 1;
+                  }
+                  group.members.delete(who);
+                }
+              }
+              for (const group of groups) {
+                const active = [...group.members].filter((id) => played.has(id)).length;
+                if (active === 0) continue;
+                const level = crystalLevel(group.invested, group.playedDays);
+                group.expected.push(`${utcDayKey(start)}: ${active}, ${level}, ${crystalIncome(level, active)}`);
+                group.playedDays += 1;
+              }
+              if (random() < 0.4) await Promise.all([...groups, ...groups].map(({ teamId }) => teams.closeDays(teamId, start + DAY + 2 * 60_000)));
+            }
+            isCrystalOn = true;
+            for (const { teamId, expected } of groups) {
+              await teams.closeDays(teamId, FRIDAY + 61 * DAY);
+              expect(await days(teamId)).toEqual(expected);
+            }
+            expect([await allWithCrystals(), await teams.withOpenDays(FRIDAY + 61 * DAY)]).toEqual([all + earned, []]);
+            expect([removals > 5, new Set(groups.flatMap(({ expected }) => expected.map((row) => row.split(", ")[1]))).size > 5]).toEqual([true, true]);
+          });
         });
       });
 
@@ -6319,7 +6546,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await keep("dan", foxes, CLOSES - 1);
         await teams.closeDisbanded(owls, CLOSES);
         await teams.closeDays(owls, CLOSES + 9 * DAY);
-        for (const teamId of [owls, foxes]) expect(await days(teamId)).toEqual(["20270121: 2, 0, null"]);
+        for (const teamId of [owls, foxes]) expect(await days(teamId)).toEqual(["20270121: 2, 0, 0"]);
       });
 
       it("random people who disband, save, call off, give, come and go for a year: no team closes or gives before its day, and every coin is somewhere", async () => {
@@ -6907,9 +7134,9 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           await put(owls, "bob");
           for (const day of [FRIDAY, SATURDAY]) await play(day + 9 * HOUR, "ann", "bob");
           await deleteAccount("bob", SATURDAY + 10 * HOUR);
-          expect(await days(owls)).toEqual(["20270115: 2, 0, null"]);
+          expect(await days(owls)).toEqual(["20270115: 2, 0, 0"]);
           await teams.closeDays(owls, SUNDAY);
-          expect(await days(owls)).toEqual(["20270115: 2, 0, null", "20270116: 1, 0, null"]);
+          expect(await days(owls)).toEqual(["20270115: 2, 0, 0", "20270116: 1, 0, 0"]);
         });
 
         it("but is held by a cup stays in its team as it was, and nobody is told", async () => {

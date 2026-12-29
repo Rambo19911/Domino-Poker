@@ -12,7 +12,7 @@ import {
   readTeamChatSchema,
   removeMemberSchema,
   requestCoinsSchema,
-  sawEndingSchema,
+  sawSchema,
   sayInTeamSchema,
   teamCommandSchema,
   teamMemberSchema,
@@ -170,8 +170,8 @@ function routesOf(options: TeamRoutesOptions, { reading }: Limits): ReadonlyMap<
     ["POST /teams/chat/translate", posted(NO_LIMIT, translateTeamLineSchema, (me, line) => translated(options, me, line))],
     [
       "POST /teams/seen",
-      route(often, sawEndingSchema, async (me, { ended }) => {
-        await service.sawEnding(me, ended);
+      route(often, sawSchema, async (me, saw) => {
+        await ("ended" in saw ? service.sawEnding(me, saw.ended) : service.sawIncome(me, saw.teamId, saw.day));
         return { read: true };
       })
     ],

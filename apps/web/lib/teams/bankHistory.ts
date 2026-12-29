@@ -25,7 +25,7 @@ export const withOlder = (known: TeamHistory | null, before: number, page: TeamH
   known?.next === before ? { rows: [...known.rows, ...page.rows], next: page.next } : known;
 
 /** What is written about a movement, by the key of its words. `null`: the name of whose coins they were says it all. */
-export function moveWords({ reason, member, by }: Pick<Movement, "reason" | "member" | "by">): "moveTook" | "moveGave" | "moveShare" | "moveBurned" | null {
+export function moveWords({ reason, member, by }: Pick<Movement, "reason" | "member" | "by">): "moveTook" | "moveGave" | "moveShare" | "moveBurned" | "moveCrystal" | null {
   switch (reason) {
     case "grant":
       return member !== null && member.u === by?.u ? "moveTook" : "moveGave";
@@ -33,6 +33,8 @@ export function moveWords({ reason, member, by }: Pick<Movement, "reason" | "mem
       return "moveShare";
     case "burned":
       return "moveBurned";
+    case "income":
+      return "moveCrystal";
     default:
       return null;
   }

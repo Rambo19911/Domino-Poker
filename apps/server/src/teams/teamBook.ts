@@ -24,7 +24,7 @@ export function* closeDays(teamId: string, { closed_through, invested, played_da
   if (firstOpen >= today) return { played_days, level };
   let [playedDays, reached] = [played_days, level];
   for (let day = firstOpen; day < today; day += DAY_MS) {
-    const active = yield* activeOn(teamId, day);
+    const { size: active } = yield* playersOn(teamId, day);
     if (active === 0) continue;
     yield { sql: `INSERT INTO team_days (team_id, day, active, level) VALUES (@1, @2, @3, @4)`, values: [teamId, utcDayKey(day), active, reached] };
     playedDays += 1;
@@ -41,13 +41,13 @@ export function* closeDays(teamId: string, { closed_through, invested, played_da
 /** Everything a member of the row `mate` has finished, whatever kind of game it was. */
 const GAMES_OF_MATE = FINISHED_GAMES.map(({ sql }) => sql("mate.user_id")).join("\n  UNION ALL");
 
-/** How many who were members by the end of the day finished a game on it. Also one before they joined: nobody is counted in two teams. */
-function* activeOn(teamId: string, day: number): Script<number> {
-  const [row] = yield* rowsOf(z.object({ active: integer }), {
-    sql: `SELECT COUNT(*) AS active FROM team_members mate
+/** Who of the members that were in the team by the end of the day finished a game on it. Also one before they joined: nobody is counted in two teams. */
+export function* playersOn(teamId: string, day: number): Script<ReadonlySet<string>> {
+  const rows = yield* rowsOf(z.object({ user_id: z.string() }), {
+    sql: `SELECT mate.user_id FROM team_members mate
            WHERE mate.team_id = @1 AND mate.joined_at < @3
              AND EXISTS (SELECT 1 FROM (${GAMES_OF_MATE}) AS game WHERE game.at >= @2 AND game.at < @3)`,
     values: [teamId, day, day + DAY_MS]
   });
-  return row!.active;
+  return new Set(rows.map(({ user_id }) => user_id));
 }

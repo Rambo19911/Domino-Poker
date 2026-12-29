@@ -368,6 +368,18 @@ describe("TeamService", () => {
       expect(await invest("bob", 1, "off")).toMatchObject({ isNew: true });
     });
 
+    it("and those the crystal pays are there before a member's deed is done, unless it is switched off", async () => {
+      rows("UPDATE teams SET invested = 96000000, played_days = 90, level = 10");
+      for (const isOn of [false, true]) {
+        await play("bob", 1);
+        now += DAY;
+        isCrystalOn = isOn;
+        await teams.leave("bob", teamId);
+        expect(rows("SELECT bank FROM teams")).toEqual([{ bank: isOn ? 149_500 : 0 }]);
+        rows(`INSERT INTO team_members (user_id, team_id, joined_at) VALUES ('bob', '${teamId}', 1)`);
+      }
+    });
+
     it("are in the books at the time of the clock, and the pages of whoever has other coins than before are told, nobody else's", async () => {
       now += trustDays * DAY;
       for (const who of ["ann", "bob"]) await play(who, trustGames);

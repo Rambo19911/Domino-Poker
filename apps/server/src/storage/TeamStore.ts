@@ -1,14 +1,14 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import { CRYSTAL_PRICE, crystalLevel, GAME_LANGUAGES, TEAM_CONFIG, TEAM_PRICE, WALLET_LIMIT, type GameLanguage, type social } from "@domino-poker/shared";
+import { CRYSTAL_PRICE, crystalIncome, crystalLevel, crystalPart, GAME_LANGUAGES, TEAM_CONFIG, TEAM_PRICE, WALLET_LIMIT, type GameLanguage, type social } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { DEFAULT_ACCOUNT_LANGUAGE, type HardDeleteOutcome } from "../auth/AuthStore.js";
 import { integer } from "../cup/cupRows.js";
 import { AWAY_MS, canLead, nextLeader, type TeamMate } from "../teams/nextLeader.js";
-import { bookRow, closeDays } from "../teams/teamBook.js";
+import { bookRow, closeDays, playersOn } from "../teams/teamBook.js";
 import type { CheckedName } from "../teams/teamName.js";
-import { DAY_MS, utcDayKey } from "../time/utcDay.js";
+import { DAY_MS, utcDayKey, utcDayStart } from "../time/utcDay.js";
 import type { FriendPerson } from "./FriendStore.js";
 import { newInviteCode, person, PERSON_COLUMNS } from "./ReferralStore.js";
 import { isActiveBan } from "./schema.js";
@@ -84,6 +84,11 @@ export interface Invested extends Deposited {
 }
 /** "finished": the crystal has the coins for all its levels, and takes no more. */
 export type InvestRefusal = DepositRefusal | "finished";
+
+export interface ClosedDays extends Done {
+  /** Coins the crystal has paid into the bank with it. */
+  readonly income: number;
+}
 
 export interface Removal {
   readonly leaderId: string;
@@ -228,12 +233,14 @@ export interface Mended extends Done {
 /** "gone": no open team has this id. */
 export type MendRefusal = "gone" | "name_taken" | "tag_taken";
 
-/** What only the running server knows: who is here. */
+/** What only the running server knows: who is here, and whether the crystals pay. */
 export interface Presence {
   /** Since when the account has been here without a break; `undefined`: it is not here. */
   readonly onlineSince: (userId: string) => number | undefined;
   /** Who is not here and was last seen then or before is away (`nextLeader`). */
   readonly absentSince: (now: number) => number;
+  /** The switch `crystal`. Without it nobody here can tell: the days are closed, and wait to be paid by who can. */
+  readonly isCrystalOn?: () => boolean;
 }
 
 /** What only the running server knows and does when an account is deleted. */
@@ -320,7 +327,17 @@ export interface OwnTeam {
     readonly invested: number;
     /** Days that are over on which the team played. */
     readonly playedDays: number;
+    /** What it has paid for yesterday; null: nothing, or not yet. */
+    readonly paid: {
+      readonly day: string;
+      readonly income: number;
+      /** What the game of who reads has added to it. */
+      readonly own: number;
+      readonly isSeen: boolean;
+    } | null;
   };
+  /** Who has finished a game today. */
+  readonly playedToday: ReadonlySet<string>;
   /** What each member has put into it since they joined; who has put in nothing is not among them. */
   readonly investedBy: ReadonlyMap<string, number>;
   readonly requests: readonly { readonly requestId: string; readonly userId: string; readonly amount: number; readonly reason: string; readonly at: number }[];
@@ -454,7 +471,7 @@ export class TeamStore {
 
   /** Makes an applicant a member. Whom else they have asked is over with it. */
   letIn(answer: Answer, now: number): Promise<Done | JoinRefusal | "not_leader"> {
-    return whoIsThere(this.db, () => letIn(answer, now));
+    return whoIsThere(this.db, () => letIn(answer, this.presence, now));
   }
 
   /** The applicant is told of it once (`Applications.refusedBy`), and may ask again. */
@@ -464,7 +481,7 @@ export class TeamStore {
 
   /** Puts a member out of the team, with their share of the bank (`shareOf`). They may join any other at once. */
   remove(removal: Removal, now: number): Promise<Removed | RemoveRefusal> {
-    return whoIsThere(this.db, () => remove(removal, now));
+    return whoIsThere(this.db, () => remove(removal, this.presence, now));
   }
 
   /** Moves coins of a member into the bank. Whether the account may do that yet is asked before (`TeamService.deposit`). */
@@ -477,7 +494,7 @@ export class TeamStore {
    * whether the crystal is switched on, is asked before (`TeamService.invest`).
    */
   invest(coins: Deposit, now: number): Promise<Invested | InvestRefusal> {
-    return whoIsThere(this.db, () => invest(coins, now));
+    return whoIsThere(this.db, () => invest(coins, this.presence, now));
   }
 
   /** Asks for coins of the bank. It waits for `requestDays`, and goes on waiting when somebody else leads the team by then. */
@@ -543,7 +560,7 @@ export class TeamStore {
 
   /** Closes such a team, and shares its bank among the members. Answers who was paid, and what they have since. */
   closeDisbanded(teamId: string, now: number): Promise<Granted["paid"]> {
-    return whoIsThere(this.db, () => closeDisbanded(teamId, now));
+    return whoIsThere(this.db, () => closeDisbanded(teamId, this.presence, now));
   }
 
   /** The books of the bank of the team the account is in, the newest row first. `before`: the `at` of the last row seen. */
@@ -552,16 +569,17 @@ export class TeamStore {
   }
 
   /**
-   * Closes the books of every day that is over by `now` (`teams/teamBook.ts`). Whoever joins, leaves, removes or invests does it
-   * first by themselves. `isNew`: a level that had waited for the days is there.
+   * Closes the books of every day that is over by `now` (`teams/teamBook.ts`), and has the crystal pay for them. Whoever joins,
+   * leaves, removes or invests does it first by themselves. `isNew`: a level that had waited for the days is there.
    */
-  closeDays(teamId: string, now: number): Promise<Done> {
-    return this.db.runScript(closeBooks(teamId, now));
+  closeDays(teamId: string, now: number): Promise<ClosedDays> {
+    return this.db.runScript(closeBooks(teamId, this.presence, now));
   }
 
-  /** The open teams with a day that is over by `now` and not closed in their books. */
+  /** The open teams with a day that is over by `now` and not closed in their books, or not paid for if it can be paid now. */
   withOpenDays(now: number): Promise<readonly string[]> {
-    return this.teamsWhere({ sql: `SELECT id FROM teams WHERE closed_at IS NULL AND closed_through < @1`, values: [utcDayKey(now - DAY_MS)] });
+    const isOwed = this.presence.isCrystalOn?.() ? `OR id IN (SELECT team_id FROM team_days WHERE income IS NULL)` : "";
+    return this.teamsWhere({ sql: `SELECT id FROM teams WHERE closed_at IS NULL AND (closed_through < @1 ${isOwed})`, values: [utcDayKey(now - DAY_MS)] });
   }
 
   /** Writes down that the requests of a team that have waited too long are over, and answers which. Nobody can pay, decline or take them back since then in any case. */
@@ -652,6 +670,11 @@ export class TeamStore {
   /** The account has read how it ended at `at` (`Departed`). One that came since stays to be read. */
   async sawEnding(userId: string, at: number): Promise<void> {
     await this.db.runScript(sawEnding(userId, at));
+  }
+
+  /** The member has seen what the crystal of their team has paid for this day. It never goes back to an earlier one. */
+  async sawIncome(userId: string, teamId: string, day: string): Promise<void> {
+    await this.db.runScript(sawIncome(userId, teamId, day));
   }
 
   /** Which of the keys of a name and a tag an open team has. */
@@ -785,7 +808,7 @@ function* startReading(teamId: string, userId: string): Script<void> {
 }
 
 function* leave(userId: string, teamId: string, presence: Presence, now: number): Script<Left | LeaveRefusal> {
-  const team = yield* holdTeamToday(teamId, now);
+  const team = yield* holdTeamToday(teamId, presence, now);
   if (team === undefined) return "not_member";
   const members = yield* holdMembers(teamId, now);
   const leaver = members.find((member) => member.userId === userId);
@@ -980,7 +1003,7 @@ function* callOff(leaderId: string, teamId: string, now: number): Script<Done | 
 }
 
 function* keep(userId: string, teamId: string, presence: Presence, now: number): Script<Done | KeepRefusal> {
-  const team = yield* holdTeamToday(teamId, now);
+  const team = yield* holdTeamToday(teamId, presence, now);
   const members = yield* holdMembers(teamId, now);
   const saver = members.find((member) => member.userId === userId);
   // Of a closed team nobody is a member.
@@ -1005,15 +1028,15 @@ function* keep(userId: string, teamId: string, presence: Presence, now: number):
  * Whether the day has come is asked again now that the team is held: another server may have closed it since it was found,
  * or its leader called it off by a clock that is behind this one.
  */
-function* closeDisbanded(teamId: string, now: number): Script<Granted["paid"]> {
+function* closeDisbanded(teamId: string, presence: Presence, now: number): Script<Granted["paid"]> {
   const team = yield* holdTeam(teamId);
   if (team === undefined || !isDue(team, now)) return [];
   const purses = yield* holdWallets(yield* memberIds(teamId), now);
   const members = yield* holdMembers(teamId, now);
-  yield* toToday(teamId, team, now);
-  const equal = Math.floor(team.bank / members.length);
+  const { bank } = yield* toToday(teamId, team, presence, now);
+  const equal = Math.floor(bank / members.length);
   const paid: { userId: string; balance: number }[] = [];
-  let rest = team.bank;
+  let rest = bank;
   for (const member of members) {
     const { userId } = member;
     // What the purse has no room for is burned with the rest: nobody is left to own it.
@@ -1129,8 +1152,8 @@ function* endApplication(teamId: string, userId: string, now: number): Script<vo
   yield { sql: `UPDATE team_applications SET refused_at = @3 WHERE team_id = @1 AND user_id = @2 AND ${isUnanswered("@4")}`, values: [teamId, userId, now, openSince(now)] };
 }
 
-function* letIn({ leaderId, teamId, applicantId }: Answer, now: number): Script<Done | JoinRefusal | "not_leader"> {
-  const team = yield* holdTeamToday(teamId, now);
+function* letIn({ leaderId, teamId, applicantId }: Answer, presence: Presence, now: number): Script<Done | JoinRefusal | "not_leader"> {
+  const team = yield* holdTeamToday(teamId, presence, now);
   if (team?.leader_id !== leaderId) return "not_leader";
   const [leader, applicant] = yield* holdEach([leaderId, applicantId]);
   // Their account is being deleted.
@@ -1156,7 +1179,7 @@ function* refuse({ leaderId, teamId, applicantId }: Answer, now: number): Script
   return { isNew: true };
 }
 
-function* remove({ leaderId, teamId, memberId, reason }: Removal, now: number): Script<Removed | RemoveRefusal> {
+function* remove({ leaderId, teamId, memberId, reason }: Removal, presence: Presence, now: number): Script<Removed | RemoveRefusal> {
   const team = yield* holdTeam(teamId);
   if (team?.leader_id !== leaderId) return "not_leader";
   if (memberId === leaderId) return "yourself";
@@ -1168,9 +1191,9 @@ function* remove({ leaderId, teamId, memberId, reason }: Removal, now: number): 
   // Their account is being deleted.
   if (leader === undefined) return "not_leader";
   if (member === undefined) return "not_member";
-  yield* toToday(teamId, team, now);
+  const { bank } = yield* toToday(teamId, team, presence, now);
   // What the wallet has no room for stays in the bank: the team goes on.
-  const share = Math.min(shareOf(team.bank, members.length, (yield* givenBy(teamId)).get(memberId)), roomIn(purse));
+  const share = Math.min(shareOf(bank, members.length, (yield* givenBy(teamId)).get(memberId)), roomIn(purse));
   if (share > 0) yield* payFromBank("share", { teamId, memberId, amount: share, ref: `${teamId}:removed:${randomUUID()}`, byId: leaderId }, now);
   yield* depart(teamId, member, { how: "removed", share, reason }, now);
   yield* writeLine(teamId, "removed", member, now, { by: leader });
@@ -1223,7 +1246,7 @@ function* putIntoBank({ userId, teamId, pressId, amount }: Deposit, now: number)
   return { balance: paid.balance, isNew: true };
 }
 
-function* invest({ userId, teamId, pressId, amount }: Deposit, now: number): Script<Invested | InvestRefusal> {
+function* invest({ userId, teamId, pressId, amount }: Deposit, presence: Presence, now: number): Script<Invested | InvestRefusal> {
   assertCoins(amount);
   const team = yield* holdTeam(teamId);
   const giver = yield* holdGiver(userId, now);
@@ -1239,7 +1262,7 @@ function* invest({ userId, teamId, pressId, amount }: Deposit, now: number): Scr
   if (taken <= 0) return "finished";
   const paid = yield* moveCoins({ userId, delta: -taken, reason: "crystal_invest", ref, minBalance: 0, now });
   if (!paid.ok) return "insufficient_coins";
-  const { played_days, level } = yield* toToday(teamId, team, now);
+  const { played_days, level } = yield* toToday(teamId, team, presence, now);
   const grown = crystalLevel(team.invested + taken, played_days);
   yield { sql: `INSERT INTO crystal_investments (id, team_id, user_id, amount, created_at) VALUES (@1, @2, @3, @4, @5)`, values: [id, teamId, userId, taken, now] };
   yield { sql: `UPDATE teams SET invested = invested + @2, level = @3 WHERE id = @1`, values: [teamId, taken, grown] };
@@ -1587,12 +1610,16 @@ const ownRow = z
     leader_id: z.string(),
     disbands_at: integer.nullable(),
     disbands_by: z.string().nullable(),
-    payouts_from: integer.nullable()
+    payouts_from: integer.nullable(),
+    income: integer.nullable(),
+    paid_level: integer.nullable(),
+    shown_day: z.string().nullable()
   })
-  .transform(({ id, invite_code, invested, played_days, leader_id, disbands_at, disbands_by, payouts_from, ...team }) => ({
+  .transform(({ id, invite_code, invested, played_days, leader_id, disbands_at, disbands_by, payouts_from, income, paid_level, shown_day, ...team }) => ({
     teamId: id,
     ...team,
     crystal: { invested, playedDays: played_days },
+    yesterday: income === null || paid_level === null ? null : { income, level: paid_level, shownDay: shown_day },
     inviteCode: invite_code,
     leaderId: leader_id,
     disbandsAt: disbands_at,
@@ -1602,18 +1629,30 @@ const ownRow = z
 
 /** Nothing is held: others may change the team between two of the questions. Whoever is out of it by the second reads nothing of it. */
 function* ownTeam(userId: string, presence: Presence, now: number): Script<OwnTeam | undefined> {
-  const [team] = yield* rowsOf(ownRow, {
-    sql: `SELECT t.id, t.name, t.tag, t.crest, t.level, t.invite_code, t.bank, t.invested, t.played_days, t.leader_id, t.disbands_at, t.disbands_by, t.payouts_from
-            FROM team_members m JOIN teams t ON t.id = m.team_id WHERE m.user_id = @1`,
-    values: [userId]
+  const today = utcDayStart(now);
+  const day = utcDayKey(today - DAY_MS);
+  // What is in the bank and what has come into it are read at one moment.
+  const [row] = yield* rowsOf(ownRow, {
+    sql: `SELECT t.id, t.name, t.tag, t.crest, t.level, t.invite_code, t.bank, t.invested, t.played_days, t.leader_id, t.disbands_at, t.disbands_by, t.payouts_from,
+                 d.income, d.level AS paid_level, m.shown_day
+            FROM team_members m JOIN teams t ON t.id = m.team_id LEFT JOIN team_days d ON d.team_id = t.id AND d.day = @2 AND d.income > 0
+           WHERE m.user_id = @1`,
+    values: [userId, day]
   });
-  if (team === undefined) return undefined;
+  if (row === undefined) return undefined;
+  const { yesterday, ...team } = row;
   const { teamId, leaderId } = team;
   const members = [...present(yield* rowsOf(mateRow, matesOf(teamId, now)), presence)].sort((one, other) => one.joinedAt - other.joinedAt || (one.userId < other.userId ? -1 : 1));
   if (!members.some((mate) => mate.userId === userId)) return undefined;
   const requests = yield* openRequests(teamId, now);
   const forLeader = leaderId === userId ? { applicants: yield* applicants(teamId, now), given: yield* givenBy(teamId) } : null;
-  return { ...team, members, investedBy: yield* investedBy(teamId), requests, forLeader };
+  const paid = yesterday && {
+    day,
+    income: yesterday.income,
+    own: (yield* playersOn(teamId, today - DAY_MS)).has(userId) ? crystalPart(yesterday.level) : 0,
+    isSeen: yesterday.shownDay === day
+  };
+  return { ...team, crystal: { ...team.crystal, paid }, playedToday: yield* playersOn(teamId, today), members, investedBy: yield* investedBy(teamId), requests, forLeader };
 }
 
 function* leadership(userId: string, presence: Presence, now: number): Script<Leadership | undefined> {
@@ -1638,6 +1677,10 @@ export const waitAfter = (departed: Departed | undefined, now: number): Wait | n
 
 function* sawEnding(userId: string, at: number): Script<void> {
   yield { sql: `UPDATE team_departures SET seen = 1 WHERE user_id = @1 AND left_at = @2`, values: [userId, at] };
+}
+
+function* sawIncome(userId: string, teamId: string, day: string): Script<void> {
+  yield { sql: `UPDATE team_members SET shown_day = @3 WHERE user_id = @1 AND team_id = @2 AND COALESCE(shown_day, '') < @3`, values: [userId, teamId, day] };
 }
 
 const flag = integer.transform((value) => value === 1);
@@ -1716,25 +1759,46 @@ function* holdTeam(teamId: string): Script<HeldTeam | undefined> {
 }
 
 /** The same with the books of every day that is over closed: for whoever changes the members, so that each day counts those of then. */
-function* holdTeamToday(teamId: string, now: number): Script<HeldTeam | undefined> {
+function* holdTeamToday(teamId: string, presence: Presence, now: number): Script<HeldTeam | undefined> {
   const team = yield* holdTeam(teamId);
-  return team && (yield* toToday(teamId, team, now));
+  return team && (yield* toToday(teamId, team, presence, now));
 }
 
 /**
- * Closes the books of every day that is over for a team that is held, and says in its chat which levels have come with them.
+ * Closes the books of every day that is over for a team that is held, pays into its bank what they bring, and says in its chat
+ * which levels have come with them. Answers the team as it is then: what was in the bank before is not to be shared any more.
  * A new line pushes old ones out, and whose they are is held for that: so whoever needs purses holds them before.
  */
-function* toToday(teamId: string, team: HeldTeam, now: number): Script<HeldTeam> {
+function* toToday(teamId: string, team: HeldTeam, { isCrystalOn }: Presence, now: number): Script<HeldTeam> {
   const crystal = yield* closeDays(teamId, team, now);
+  const income = isCrystalOn?.() ? yield* payDays(teamId, now) : 0;
   yield* writeLevels(teamId, team.level, crystal.level, now);
-  return { ...team, ...crystal };
+  return { ...team, ...crystal, bank: team.bank + income };
 }
 
-function* closeBooks(teamId: string, now: number): Script<Done> {
+const owedRow = z.object({ day: z.string(), active: integer, level: integer });
+
+/**
+ * Pays into the bank of a team that is held what its crystal owes for days that are closed, the oldest first, and answers how
+ * many coins that is. Each day by what stands in its row, whatever the team is now: also those that were closed while the
+ * crystal was switched off, or by a release that did not pay. A day that brings nothing is paid too, with 0.
+ */
+function* payDays(teamId: string, now: number): Script<number> {
+  let sum = 0;
+  for (const { day, active, level } of yield* rowsOf(owedRow, { sql: `SELECT day, active, level FROM team_days WHERE team_id = @1 AND income IS NULL ORDER BY day`, values: [teamId] })) {
+    const income = crystalIncome(level, active);
+    yield { sql: `UPDATE team_days SET income = @3 WHERE team_id = @1 AND day = @2`, values: [teamId, day, income] };
+    if (income > 0) yield* moveBank({ teamId, delta: income, reason: "income", ref: day, memberId: null, byId: null }, now);
+    sum += income;
+  }
+  return sum;
+}
+
+function* closeBooks(teamId: string, presence: Presence, now: number): Script<ClosedDays> {
   const team = yield* holdTeam(teamId);
-  const today = team && (yield* toToday(teamId, team, now));
-  return { isNew: today?.level !== team?.level };
+  if (team === undefined) return { isNew: false, income: 0 };
+  const { level, bank } = yield* toToday(teamId, team, presence, now);
+  return { isNew: level !== team.level, income: bank - team.bank };
 }
 
 /** The members of a team that is held, as long as nobody of them is deleted. For whoever has to hold their wallets before `holdMembers`. */
@@ -1782,7 +1846,7 @@ function* holdAccount(userId: string): Script<Member | undefined> {
 }
 
 /** Why coins came into a bank or left it. */
-type BankReason = "deposit" | "grant" | "share" | "burned";
+type BankReason = "deposit" | "grant" | "share" | "burned" | "income";
 
 interface BankMovement {
   readonly teamId: string;

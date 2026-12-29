@@ -11,7 +11,7 @@ describeIfPostgres("the books of the days of a team, on PostgreSQL", () => {
   /** The first moment of 15 January 2027 by UTC. */
   const FRIDAY = utcDayStart(1_800_000_000_000);
   const MONDAY = FRIDAY + 3 * DAY_MS;
-  const presence: Presence = { onlineSince: () => undefined, absentSince: () => -Infinity };
+  const presence: Presence = { onlineSince: () => undefined, absentSince: () => -Infinity, isCrystalOn: () => true };
   let schema: TestSchema;
   let servers: PostgresStorage[];
 
@@ -24,11 +24,12 @@ describeIfPostgres("the books of the days of a team, on PostgreSQL", () => {
     await schema.drop();
   });
 
-  /** Ann and Bob of the team played on Friday and Ann on Sunday; its books are closed up to Thursday. */
+  /** Ann and Bob of the team played on Friday and Ann on Sunday; its crystal has the tenth level, and its books are closed up to Thursday. */
   const team = async (teamId: string): Promise<{ ann: string; bob: string }> => {
     const [ann, bob] = [`ann ${teamId}`, `bob ${teamId}`];
     await schema.sql.query(
-      `INSERT INTO teams (id, name, name_key, tag, tag_key, crest, leader_id, invite_code, closed_through, created_at) VALUES ($1, $1, $1, $1, $1, 'c', $2, $1, '20270114', 1)`,
+      `INSERT INTO teams (id, name, name_key, tag, tag_key, crest, leader_id, invite_code, closed_through, created_at, invested, played_days, level)
+       VALUES ($1, $1, $1, $1, $1, 'c', $2, $1, '20270114', 1, 96000000, 90, 10)`,
       [teamId, ann]
     );
     for (const id of [ann, bob]) {
@@ -40,16 +41,18 @@ describeIfPostgres("the books of the days of a team, on PostgreSQL", () => {
     }
     return { ann, bob };
   };
-  /** The closed days, what the team says of them, and who is in it. */
+  /** The closed days with what they brought, the books of the bank, what the team says of them, and who is in it. */
   const books = async (teamId: string) => {
     const days = await schema.sql.query<{ day: string; active: number; income: unknown }>(`SELECT day, active, income FROM team_days WHERE team_id = $1 ORDER BY day`, [teamId]);
-    const [row] = (await schema.sql.query<{ closed_through: string; played_days: number }>(`SELECT closed_through, played_days FROM teams WHERE id = $1`, [teamId])).rows;
+    const bank = await schema.sql.query<{ said: string }>(`SELECT ref || ' ' || reason || ' ' || delta || ' ' || balance AS said FROM team_ledger WHERE team_id = $1 ORDER BY balance`, [teamId]);
+    const [row] = (await schema.sql.query<{ closed_through: string; played_days: number; bank: unknown }>(`SELECT closed_through, played_days, bank FROM teams WHERE id = $1`, [teamId])).rows;
     const members = await schema.sql.query(`SELECT user_id FROM team_members WHERE team_id = $1`, [teamId]);
-    return [...days.rows.map(({ day, active, income }) => `${day}: ${active}, ${income}`), `${row!.closed_through}, ${row!.played_days} played, ${members.rowCount} members`];
+    return [...days.rows.map(({ day, active, income }) => `${day}: ${active}, ${income}`), ...bank.rows.map(({ said }) => said), `${row!.closed_through}, ${row!.played_days} played, ${row!.bank} in the bank, ${members.rowCount} members`];
   };
-  const CLOSED = ["20270115: 2, null", "20270117: 1, null", "20270117, 2 played, 2 members"];
+  const PAID = ["20270115: 2, 169000", "20270117: 1, 149500", "20270115 income 169000 169000", "20270117 income 149500 318500"];
+  const CLOSED = [...PAID, "20270117, 92 played, 318500 in the bank, 2 members"];
 
-  it("two servers that go through all teams at once, both from the start, write each day once", async () => {
+  it("two servers that go through all teams at once, both from the start, write each day once and pay it once", async () => {
     const teamIds = Array.from({ length: 12 }, (_, n) => `t${n}`);
     for (const teamId of teamIds) await team(teamId);
     // Connected before they all ask, or the first are done before the others have begun.
@@ -63,15 +66,18 @@ describeIfPostgres("the books of the days of a team, on PostgreSQL", () => {
     for (const teamId of teamIds) expect(await books(teamId), teamId).toEqual(CLOSED);
   });
 
-  it("a server that dies after any statement leaves the books as they were or closed, never half, and the next one closes them once", async () => {
+  it("a server that dies after any statement leaves the books as they were or closed and paid, never half, and the next one closes and pays them once", async () => {
     let deaths = 0;
-    // Bob leaves in the first minutes of Monday: his days are in the books, or he is still there.
-    const done = { close: CLOSED, leave: [...CLOSED.slice(0, 2), "20270117, 2 played, 1 members"] };
-    for (const deed of ["close", "leave"] as const) {
+    // Bob leaves in the first minutes of Monday: his days are in the books, or he is still there. The third has its days closed already, by a server that did not pay.
+    const done = { close: CLOSED, leave: [...PAID, "20270117, 92 played, 318500 in the bank, 1 members"], pay: CLOSED };
+    const untouched = ["20270114, 90 played, 0 in the bank, 2 members"];
+    const before = { close: untouched, leave: untouched, pay: ["20270115: 2, null", "20270117: 1, null", "20270117, 92 played, 0 in the bank, 2 members"] };
+    for (const deed of ["close", "leave", "pay"] as const) {
       for (let statements = 0, survived = false; !survived; statements += 1) {
         const teamId = `${deed}-${statements}`;
         const { bob } = await team(teamId);
-        const act = async (store: TeamStore): Promise<unknown> => (deed === "close" ? store.closeDays(teamId, MONDAY) : store.leave(bob, teamId, MONDAY + 1));
+        if (deed === "pay") await new TeamStore(servers[0]!, { ...presence, isCrystalOn: () => false }).closeDays(teamId, MONDAY);
+        const act = async (store: TeamStore): Promise<unknown> => (deed === "leave" ? store.leave(bob, teamId, MONDAY + 1) : store.closeDays(teamId, MONDAY));
         const pool = new DyingPool(schema.url);
         const doomed = new TeamStore(await PostgresStorage.fromPool(pool as never), presence);
         pool.left = statements;
@@ -81,13 +87,13 @@ describeIfPostgres("the books of the days of a team, on PostgreSQL", () => {
         if (!survived) deaths += 1;
 
         const what = `${deed}, died after ${statements}`;
-        expect(await books(teamId), what).toEqual(survived ? done[deed] : ["20270114, 0 played, 2 members"]);
+        expect(await books(teamId), what).toEqual(survived ? done[deed] : before[deed]);
         const next = new TeamStore(servers[0]!, presence);
         for (let again = 0; again < 2; again += 1) await act(next);
         expect(await books(teamId), `${what}, then done again`).toEqual(done[deed]);
       }
     }
-    // As many as the two have statements, or nothing was tried.
-    expect(deaths).toBeGreaterThan(15);
+    // As many as the three have statements, or nothing was tried.
+    expect(deaths).toBeGreaterThan(40);
   });
 });

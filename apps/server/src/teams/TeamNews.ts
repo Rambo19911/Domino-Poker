@@ -23,7 +23,9 @@ export const happenedSchema = z.object({
   /** Who has just asked to be let in. */
   applicant: z.string().optional(),
   /** Whom a team has answered, or who has read that on one of their devices. They are in no team, or need not be. */
-  outside: ids
+  outside: ids,
+  /** The crystal has paid into the bank. No line of the chat tells that. */
+  isPaid: z.boolean().optional()
 });
 export type Happened = z.output<typeof happenedSchema>;
 
@@ -121,10 +123,10 @@ export class TeamNews {
   }
 
   private hear(what: Happened): void {
-    const { teamId, moved = [], ended, applicant, outside = [] } = what;
+    const { teamId, moved = [], outside = [] } = what;
     const { hub } = this.options;
     moved.forEach((userId) => hub.circleChanged(userId));
-    if (teamId !== undefined && ended === undefined && applicant === undefined && outside.length === 0) {
+    if (teamId !== undefined && isTeamAlone(what)) {
       if (this.due.has(teamId)) return;
       this.due.add(teamId);
     }
@@ -134,7 +136,7 @@ export class TeamNews {
     });
   }
 
-  private async tellTeam(teamId: string, { moved = [], ended = [], applicant }: Happened): Promise<void> {
+  private async tellTeam(teamId: string, { moved = [], ended = [], applicant, isPaid = false }: Happened): Promise<void> {
     this.due.delete(teamId);
     if (this.told.size === 0) return;
     const { teams, hub, clock } = this.options;
@@ -145,7 +147,7 @@ export class TeamNews {
 
     const news = await this.newsOf(teamId, Math.min(...[...here.map(({ before }) => before), ...out].map(({ lastSeq }) => lastSeq)), members[0]?.lastSeq, ended);
     const person = applicant === undefined ? undefined : await this.whoAsks(teamId, applicant);
-    here.forEach(({ member, before }) => this.send(member.userId, member, toMember(member, before, news, person)));
+    here.forEach(({ member, before }) => this.send(member.userId, member, toMember(member, before, news, person, isPaid)));
     out.forEach((one) => this.send(one.userId, null, toWhoIsOut(one, news)));
     const movedHere = [...here.filter(({ before }) => before.isNew).map(({ member }) => member), ...out];
     movedHere.filter(({ userId }) => !moved.includes(userId)).forEach(({ userId }) => hub.circleChanged(userId));
@@ -183,24 +185,30 @@ export class TeamNews {
   }
 }
 
+/** Nothing is told but which team it is. So it is enough to look there once, however many say it before that. */
+const isTeamAlone = ({ ended, applicant, outside = [], isPaid = false }: Happened): boolean => ended === undefined && applicant === undefined && outside.length === 0 && !isPaid;
+
 type Before = Hearer & { readonly isNew: boolean };
 type Person = { readonly u: PublicKey; readonly name: string; readonly avatar: string };
 
-const changed = (what: "self" | "applications", unread: social.TeamUnread, applicant: Person | null = null): Message => ({ type: "SOCIAL_TEAM_CHANGED", what, applicant, unread });
+const changed = (what: "self" | "applications" | "bank", unread: social.TeamUnread, applicant: Person | null = null): Message => ({ type: "SOCIAL_TEAM_CHANGED", what, applicant, unread });
 
 const lineTo = (reader: Hearer, told: ToldLine, unread: social.TeamUnread): Message => ({ type: "SOCIAL_TEAM_LINE", line: told.line, notice: noticeFor(told, reader), unread });
 
-function toMember(member: Hearer, before: Before, { lines, ended }: ChatNews, applicant: Person | undefined): readonly Message[] {
+/** A line alone does not make the lobby ask for the crest again; what is told for this does. */
+const isPlaceNew = (member: Hearer, before: Before, fresh: readonly ToldLine[]): boolean =>
+  before.isNew || before.isLeader !== member.isLeader || fresh.some(({ line }) => line.kind === "renamed");
+
+function toMember(member: Hearer, before: Before, { lines, ended }: ChatNews, applicant: Person | undefined, isPaid: boolean): readonly Message[] {
   const { userId, isLeader, readSeq, unread } = member;
   const fresh = lines.filter(({ line }) => line.seq > before.lastSeq);
   const messages: Message[] = [
     ...fresh.map((told) => lineTo(member, told, unread)),
     ...ended.flatMap((request) => endOf(request, userId, unread))
   ];
-  // A line alone does not make the lobby ask for the crest again; this does.
-  const isRenamed = fresh.some(({ line }) => line.kind === "renamed");
-  if (before.isNew || before.isLeader !== isLeader || isRenamed) messages.push(changed("self", unread));
+  if (isPlaceNew(member, before, fresh)) messages.push(changed("self", unread));
   if (isLeader && applicant !== undefined) messages.push(changed("applications", unread, applicant));
+  if (isPaid) messages.push(changed("bank", unread));
   if (before.readSeq !== readSeq) messages.push({ type: "SOCIAL_TEAM_READ", seq: readSeq, unread });
   // Somebody asks no more to be let in: no line tells that.
   if (messages.length === 0 && before.unread.teamRequests !== unread.teamRequests) messages.push(changed("applications", unread));

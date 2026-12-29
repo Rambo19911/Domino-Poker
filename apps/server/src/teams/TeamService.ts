@@ -110,7 +110,7 @@ export class TeamService {
   }
 
   private constructor(private readonly options: TeamServiceOptions, private readonly startedAt: ServerStart) {
-    this.teams = new TeamStore(options.db, { onlineSince: options.onlineSince, absentSince: (now) => absentSince(now, startedAt) });
+    this.teams = new TeamStore(options.db, { onlineSince: options.onlineSince, absentSince: (now) => absentSince(now, startedAt), isCrystalOn: options.isCrystalOn });
   }
 
   /** All the page of Teams opens with. Whoever opens it as a member has it looked at who leads, too. */
@@ -193,6 +193,11 @@ export class TeamService {
 
   async sawEnding(userId: string, at: number): Promise<void> {
     await this.teams.sawEnding(userId, at);
+    this.options.tell({ outside: [userId] });
+  }
+
+  async sawIncome(userId: string, teamId: string, day: string): Promise<void> {
+    await this.teams.sawIncome(userId, teamId, day);
     this.options.tell({ outside: [userId] });
   }
 

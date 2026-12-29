@@ -78,11 +78,12 @@ function toLeader(team: OwnTeam, { applicants, given }: NonNullable<OwnTeam["for
   };
 }
 
-const mateOf = ({ leaderId, investedBy }: OwnTeam, mate: OwnMate, looks: MatesLooks): InTeam["members"][number] => ({
+const mateOf = ({ leaderId, investedBy, playedToday }: OwnTeam, mate: OwnMate, looks: MatesLooks): InTeam["members"][number] => ({
   player: publicly(mate),
   loadout: looks.get(mate.userId),
   isLeader: mate.userId === leaderId,
   invested: investedBy.get(mate.userId) ?? 0,
+  playedToday: playedToday.has(mate.userId),
   presence: mate.onlineSince !== undefined ? { online: true } : { online: false, seenAt: mate.lastSeenAt === 0 ? null : mate.lastSeenAt }
 });
 

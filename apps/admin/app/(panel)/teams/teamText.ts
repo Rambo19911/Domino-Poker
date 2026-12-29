@@ -17,7 +17,8 @@ const LINES: Readonly<Record<string, (row: TeamMovement, isAtTheEnd: boolean) =>
   grant: ({ member, by }) => (member !== null && member.id === by?.id ? { what: "Taken by the leader", who: member, by: NOBODY } : { what: "Given by the leader", who: member ?? DELETED, by: by ?? DELETED }),
   share: ({ member, by }, isAtTheEnd) =>
     isAtTheEnd ? { what: "Share as the team closed", who: member ?? DELETED, by: NOBODY } : { what: "Share on being removed", who: member ?? DELETED, by: by ?? DELETED },
-  burned: ({ by }) => ({ what: "Burned as the team closed: it could go to nobody", who: NOBODY, by: by ?? NOBODY })
+  burned: ({ by }) => ({ what: "Burned as the team closed: it could go to nobody", who: NOBODY, by: by ?? NOBODY }),
+  income: () => ({ what: "Paid by the crystal", who: NOBODY, by: NOBODY })
 };
 
 /** A reason that is added later is shown as it is written in the books. */

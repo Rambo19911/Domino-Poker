@@ -13,11 +13,20 @@ export const CRYSTAL_PRICE = CRYSTAL_LEVELS.reduce((sum, { price }) => sum + pri
  * @param active how many of its members finished a game on that day
  */
 export function crystalIncome(level: number, active: number): number {
-  if (level === 0 || active === 0) return 0;
+  return active === 0 ? 0 : percentOfIncome(level, CRYSTAL_SHARE.base + CRYSTAL_SHARE.each * active);
+}
+
+/** What of a day's income the game of one member has added. `level`: as for `crystalIncome`. */
+export function crystalPart(level: number): number {
+  return percentOfIncome(level, CRYSTAL_SHARE.each);
+}
+
+function percentOfIncome(level: number, percent: number): number {
+  if (level === 0) return 0;
   const reached = CRYSTAL_LEVELS[level - 1];
   if (reached === undefined) throw new RangeError("The crystal has no such level.");
   // Percent are multiplied first and every income is a multiple of 100, so nothing is rounded.
-  return (reached.income * (CRYSTAL_SHARE.base + CRYSTAL_SHARE.each * active)) / 100;
+  return (reached.income * percent) / 100;
 }
 
 /**

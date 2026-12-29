@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CRYSTAL_LEVELS, CRYSTAL_PRICE, crystalIncome, crystalLevel, FIRST_BONUS_LEVEL, TEAM_CONFIG } from "../../src/index.js";
+import { CRYSTAL_LEVELS, CRYSTAL_PRICE, crystalIncome, crystalLevel, crystalPart, FIRST_BONUS_LEVEL, TEAM_CONFIG } from "../../src/index.js";
 
 /** What the crystal pays a day with 1, 5 and 10 active members. */
 const incomes = (level: number): readonly number[] => [1, 5, 10].map((active) => crystalIncome(level, active));
@@ -69,6 +69,13 @@ describe("the crystal's income of a day", () => {
     expect(crystalIncome(0, TEAM_CONFIG.maxMembers)).toBe(0);
   });
 
+  it("grows with each member who played by the same part, which is what their game has added", () => {
+    expect([crystalPart(10), crystalPart(0)]).toEqual([19_500, 0]);
+    for (let level = 1; level <= CRYSTAL_LEVELS.length; level += 1) {
+      for (let active = 2; active <= TEAM_CONFIG.maxMembers; active += 1) expect(crystalIncome(level, active) - crystalIncome(level, active - 1), `${level}, ${active}`).toBe(crystalPart(level));
+    }
+  });
+
   it("is whole coins at every level, and the whole income only with a full team", () => {
     for (const [index, { income }] of CRYSTAL_LEVELS.entries()) {
       const byActive = Array.from({ length: TEAM_CONFIG.maxMembers }, (_, others) => crystalIncome(index + 1, others + 1));
@@ -79,6 +86,7 @@ describe("the crystal's income of a day", () => {
 
   it("has no level above the last", () => {
     expect(() => crystalIncome(31, 1)).toThrow(RangeError);
+    expect(() => crystalPart(31)).toThrow(RangeError);
   });
 });
 

@@ -28,7 +28,7 @@ import { parseCrest } from "./crest.js";
  *   POST /teams/apply                 `teamCommandSchema`        `teamDeedSchema`
  *   POST /teams/apply/cancel          `teamCommandSchema`        `teamDeedSchema`
  *   POST /teams/apply/read            `teamCommandSchema`        `readSchema`; the player knows now that this team refused them
- *   POST /teams/seen                  `sawEndingSchema`          `readSchema`; the player knows now how it ended with their last team
+ *   POST /teams/seen                  `sawSchema`                `readSchema`; the player knows now how it ended with their last team, or what the crystal paid
  *   POST /teams/applications/answer   `answerApplicationSchema`  `teamDeedSchema`
  *   POST /teams/leave                 `teamCommandSchema`        `leftTeamSchema`
  *   POST /teams/keep                  `teamCommandSchema`        `teamDeedSchema`; saves a team that is disbanded
@@ -103,6 +103,10 @@ export const translateTeamLineSchema = readTeamChatSchema.extend({ targetLanguag
 
 /** `ended`: the `at` of the ending the page showed. Another one that came since stays to be read. */
 export const sawEndingSchema = z.strictObject({ ended: z.int() });
+/** `day`: that of the income the page showed (`crystal.paid`). What was paid for a later one stays to be seen. */
+export const sawIncomeSchema = teamCommandSchema.extend({ day: z.string().regex(/^\d{8}$/u) });
+/** One of the two. */
+export const sawSchema = z.union([sawEndingSchema, sawIncomeSchema]);
 
 /** False: it was so already, or this press had done it before. */
 const isNew = z.boolean();
@@ -252,6 +256,8 @@ const teamMateSchema = z.object({
   isLeader: z.boolean(),
   /** Coins they have put into the crystal since they last joined. Missing: the server is older than this. */
   invested: z.int().nonnegative().optional(),
+  /** They have finished a game today, by the server's day (UTC), whatever kind of game it was. Missing: the server is older than this. */
+  playedToday: z.boolean().optional(),
   /** `seenAt`: when they were last here; `null`: that is not known. */
   presence: z.discriminatedUnion("online", [z.object({ online: z.literal(true) }), z.object({ online: z.literal(false), seenAt: moment.nullable() })])
 });
@@ -267,7 +273,20 @@ const ownTeamSchema = teamFaceSchema.extend({
       /** Days that are over on which anybody of the team finished a game, since it was founded. */
       playedDays: z.int().nonnegative(),
       /** It takes coins now: not while the crystal is switched off, nor once it has the coins for all its levels. What the player lacks for it is `depositNeeds`. */
-      isOpen: z.boolean()
+      isOpen: z.boolean(),
+      /** What it has paid into the bank for yesterday, by the server's day (UTC). `null`: nothing, or not yet. Missing: the server is older than this. */
+      paid: z
+        .object({
+          /** Which day that was, for `/teams/seen`. */
+          day: z.string(),
+          income: z.int().positive(),
+          /** What of it the player's own game has added. 0: they finished none on that day, or were not in the team by its end. */
+          own: z.int().nonnegative(),
+          /** The player has seen it, on whatever device. */
+          isSeen: z.boolean()
+        })
+        .nullable()
+        .optional()
     })
     .optional(),
   /** Who asks for coins of the bank, the first first. The player's own is the one with their key: they can take it back. */

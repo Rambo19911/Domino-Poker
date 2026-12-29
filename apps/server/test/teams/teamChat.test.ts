@@ -29,7 +29,7 @@ function inShort(message: social.ServerMessage): string {
 }
 
 describeTeamsOverHttp("the chat of a team", (world) => {
-  const { turned, keyOf, press, send, ask, letIn, annsTeam, found, trust, pay, sql, come, go, settled, round, log, pass, join } = world;
+  const { turned, keyOf, press, send, ask, letIn, annsTeam, found, trust, play, pay, sql, come, go, settled, round, log, pass, join } = world;
   const say = (who: Name, teamId: string, text: string, pressId = newPress()) => press(who, "chat", { teamId, pressId, text });
   const answerTo = async (player: Name, teamId: string, accept: boolean) => press("ann", "applications/answer", { teamId, player: await keyOf(player), accept });
   const remove = async (teamId: string, player: Name) => press("ann", "remove", { teamId, player: await keyOf(player) });
@@ -363,6 +363,20 @@ describeTeamsOverHttp("the chat of a team", (world) => {
       expect(await put("deposit", 10)).toEqual([["4 deposit 1/0"], ["4 deposit 0/0"], ["4 deposit 1/0"], new Set(["coins 1000000"])]);
       const all = ["5 invested! 3/0", "6 level! 3/0"];
       expect(await put("invest", 1_000_000)).toEqual([all, ["5 invested! 1/0", "6 level! 1/0"], all, new Set(["coins 0"])]);
+    });
+
+    it("what the crystal pays for a day is in no line: the pages of all are told that the bank has changed, and who has seen it hears so on every page", async () => {
+      await sql(`UPDATE teams SET level = 10, invested = 96000000, played_days = 90`);
+      await play("ben");
+      pass(DAY);
+      for (let again = 0; again < 2; again += 1) {
+        await round();
+        expect(await told(ann!, ben!, cid!)).toEqual(again === 0 ? Array(3).fill(["bank 0/0"]) : [[], [], []]);
+      }
+      const bensPhone = await come("ben");
+      await told(ann!, ben!, cid!, bensPhone);
+      expect(await press("ben", "seen", { teamId, day: "20270115" })).toEqual({ read: true });
+      expect(await told(ann!, ben!, cid!, bensPhone)).toEqual([[], ["self 0/0"], [], ["self 0/0"]]);
     });
 
     it("what the leader gives to each is a notice for all others, and new to all but the leader", async () => {

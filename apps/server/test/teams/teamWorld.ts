@@ -220,6 +220,10 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     }
   };
 
+  /** They finish a game now. */
+  const play = (name: Name) =>
+    storage.recordGameResult({ id: newPress(), userId: idOf(name), mode: "mp", placement: 4, roundCount: 7, bidMet: 7, bidExceeded: 0, bidMissed: 0, completedAt: clock.now() });
+
   /** A page of the account comes on the social line. */
   const come = async (name: Name): Promise<TeamPage> => {
     const user = (await storage.getUserById(idOf(name)))!;
@@ -281,7 +285,7 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
   };
 
   return {
-    turned, sql, join, keyOf, pay, purseOf, trust, send, admin, press, wish, found, letIn, bank, ask, annsTeam,
+    turned, sql, join, keyOf, pay, purseOf, trust, play, send, admin, press, wish, found, letIn, bank, ask, annsTeam,
     come,
     /** All that was done so far is told, to the last page. */
     settled: (): Promise<void> => teams.settled(),

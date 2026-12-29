@@ -322,6 +322,9 @@ describeTeamsOverHttp("what one can do in Teams", (world) => {
         ...["", "owl", "1-1-1-1-2", "1-1-1-1-2-1-v2", "1-1-1-1-2-1-v1 ", "<b>"].map((crest) => ["create", { crest }] as const)
       ];
       for (const [path, wrong] of wrongs) await refusedBody(path, { ...right[path], ...wrong });
+      // What the crystal paid is seen by the same path, and never together with an ending.
+      const saw = { teamId, day: "20270115" };
+      for (const wrong of [{ day: undefined }, { teamId: undefined }, { day: 20_270_115 }, { day: "2027011" }, { day: "202701155" }, { day: "today" }, { ended: 1 }, { userId: idOf("ben") }]) await refusedBody("seen", { ...saw, ...wrong });
       // Too long to be read to its end: whoever sends it hears nothing.
       await expect(press("ann", "deposit", JSON.stringify({ ...right.deposit, more: "x".repeat(5_000) }))).rejects.toThrow("fetch failed");
       expect(await standing()).toEqual(before);

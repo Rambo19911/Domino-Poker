@@ -38,7 +38,7 @@ describe("the loop of Teams", () => {
     told = [];
     drawn = [];
     canDraw = true;
-    arePayoutsOn = true;
+    [arePayoutsOn, isCrystalOn] = [true, true];
     here = new Map();
     heard = [];
     circles = [];
@@ -153,6 +153,33 @@ describe("the loop of Teams", () => {
     const line = { seq: 2, at: MIDNIGHT + DAY, kind: "level", level: 2 };
     expect(heard).toEqual([["ann", { type: "SOCIAL_TEAM_LINE", line, notice: true, unread: { team: 1, teamRequests: 0 } }]]);
     expect([rows("SELECT level, played_days, invested FROM teams"), rows("SELECT day, active, level, income FROM team_days")]).toEqual([[{ level: 2, played_days: 3, invested: 3_000_000 }], [{ day: "20270101", active: 1, level: 1, income: null }]]);
+  });
+
+  it("has the crystal pay for a day as it closes it, and for the days on which it was switched off in the first round after it is on again, also of another server", async () => {
+    const { waits } = await start();
+    const teamId = await found("ann");
+    rows(`UPDATE teams SET invested = 96000000, played_days = 90, level = 10 WHERE id = '${teamId}'`);
+    here.set("ann", now);
+    await waits("ann");
+    heard.length = 0;
+    const paid = () => (rows("SELECT delta FROM team_ledger ORDER BY created_at") as readonly { delta: number }[]).map(({ delta }) => delta);
+    const news = async () => {
+      await module!.settled();
+      return heard.splice(0);
+    };
+    const bank = ["ann", { type: "SOCIAL_TEAM_CHANGED", what: "bank", applicant: null, unread: { team: 0, teamRequests: 0 } }];
+    for (const day of [0, 1, 2]) await play("ann", MIDNIGHT + day * DAY + 10 * HOUR);
+    await roundAt(MIDNIGHT + DAY + 2 * MINUTE);
+    expect([paid(), await news()]).toEqual([[149_500], [bank]]);
+    isCrystalOn = false;
+    for (const day of [2, 3]) await roundAt(MIDNIGHT + day * DAY + 2 * MINUTE);
+    expect([days(), paid(), await news()]).toEqual([["20270101: 1", "20270102: 1", "20270103: 1"], [149_500], []]);
+    isCrystalOn = true;
+    await roundAt(now + MINUTE);
+    expect([paid(), await news()]).toEqual([[149_500, 149_500, 149_500], [bank]]);
+    await start();
+    await roundAt(now + MINUTE);
+    expect([paid(), log]).toEqual([[149_500, 149_500, 149_500], []]);
   });
 
   describe("who leads", () => {
@@ -400,6 +427,18 @@ describe("the loop of Teams", () => {
       arePayoutsOn = true;
       await roundAt(now + MINUTE);
       expect([ends(), told.length]).toEqual([[{ closed_at: now }], 2]);
+    });
+
+    it("waits while the crystal is switched off: what that owes for the last days is shared with the bank", async () => {
+      rows("UPDATE teams SET invested = 96000000, played_days = 90, level = 10");
+      isCrystalOn = false;
+      for (const id of ["ann", "bob"]) await play(id, day - DAY);
+      await roundAt(day);
+      await roundAt(day + MINUTE);
+      expect([ends(), told, days()]).toEqual([[], [], ["20270107: 2"]]);
+      isCrystalOn = true;
+      await roundAt(day + 2 * MINUTE);
+      expect([ends().length, [...told].sort(), log]).toEqual([1, [["ann", 5 + 85_000], ["bob", TEAM_PRICE + 5 + 85_000]], []]);
     });
 
     it("payouts that are switched off between two teams hold the second", async () => {
