@@ -403,5 +403,7 @@ export const nl = {
   giftNoAnswer: "Geen reactie van de server. Stuur het opnieuw: je betaalt niet dubbel.",
 
   trophyClubHost: "Nodig {friends} vrienden uit die echt spelen",
-  fromFriends: "Nodig {friends} vrienden uit die echt spelen"
+  fromFriends: "Nodig {friends} vrienden uit die echt spelen",
+
+  trophyTeamFounder: "Maak een team"
 } as const satisfies ShopMessages;

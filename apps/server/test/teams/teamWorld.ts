@@ -8,7 +8,9 @@ import { ChatTranslationService } from "../../src/chat/ChatTranslationService.js
 import { createChatTranslateHandler } from "../../src/chat/chatTranslateRoutes.js";
 import { PrivateTranslation } from "../../src/chat/privateTranslate.js";
 import { SaidTexts } from "../../src/chat/SaidTexts.js";
+import { createProfileHandler } from "../../src/http/profileRoutes.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
+import { ProfileService } from "../../src/profile/ProfileService.js";
 import type { SocialLink } from "../../src/social/SocialGateway.js";
 import { circleOf, SocialHub } from "../../src/social/SocialHub.js";
 import type { StoredUser } from "../../src/auth/AuthStore.js";
@@ -17,9 +19,11 @@ import type { Script, ScriptRunner } from "../../src/storage/script.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { TeamChatStore } from "../../src/storage/TeamChatStore.js";
 import { TeamStore } from "../../src/storage/TeamStore.js";
+import { LoadoutService } from "../../src/store/LoadoutService.js";
 import { createCrestHandler } from "../../src/teams/crestRoutes.js";
 import { mountTeams, type TeamsModule } from "../../src/teams/mountTeams.js";
 import { createTeamHandler } from "../../src/teams/teamRoutes.js";
+import { WalletService } from "../../src/wallet/WalletService.js";
 import { FakeClock } from "../cup/fakeClock.js";
 import { createTestSchema, postgresUrl } from "../cup/pgSchema.js";
 import { expectNoAccountIds, type SentText } from "../noAccountIds.js";
@@ -129,7 +133,7 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
       clock: clock.now, createScheduler: clock.createScheduler, log
     });
     teams = await mountTeams({
-      db: counted, pictures: storage, accounts: storage, words: { list: () => ["bad"], filter: (text) => text.replaceAll("bad", "****") }, onBalance: () => undefined,
+      db: counted, pictures: storage, accounts: storage, words: { list: () => ["bad"], filter: (text) => text.replaceAll("bad", "****") }, onBalance: () => undefined, onFounded: () => undefined,
       hub: { onlineSince: (userId) => turned.here.get(userId) ?? hub.onlineSince(userId), isOnline: (userId) => hub.isOnline(userId), circleChanged: (userId) => hub.circleChanged(userId), toUser: (...news) => hub.toUser(...news) },
       arePayoutsOn: () => turned.arePayoutsOn, clock: clock.now, log,
       // The picture says which crest it is of, and in which width.
@@ -169,12 +173,15 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     });
     const privately = new PrivateTranslation({ service: translation, isOn: () => turned.isTranslating, maxKept: 100, log });
     const common = { isOn: () => turned.isOn, webOrigins: [ORIGIN], clock: clock.now, dev: false, trustProxy: true };
+    const wallet = new WalletService({ coins: storage, clock: clock.now });
+    const profiles = new ProfileService({ store: storage, wallet, loadouts: new LoadoutService({ store: storage, wallet, clock: clock.now }), areTeamsOn: () => turned.isOn });
     const adminAuth = { resolveSession: async (token: string) => (token === "signed-in" ? { tokenHash: "", createdAt: 1, lastUsedAt: 1, expiresAt: 1, ip: ADMIN_IP } : undefined) };
     server = createHealthHttpServer({
       apiHandlers: [
         createAdminTeamHandler({ adminAuth, house, webOrigins: [ADMIN_ORIGIN], dev: false }),
         createChatTranslateHandler({ translation, rateLimitPerMinute: 100, isChatText: (text) => said.has(text), ...common }),
         createCrestHandler({ crests, ...common }),
+        createProfileHandler({ auth, profiles, ...common }),
         createTeamHandler({ auth, service, chat, lines: new TeamChatStore(counted), translation: privately, accounts: storage, ...common })
       ]
     });

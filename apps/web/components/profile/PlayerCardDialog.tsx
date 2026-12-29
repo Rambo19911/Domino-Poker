@@ -25,6 +25,7 @@ import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
 import { useCardActions } from "./CardActions";
 import { CardBanner, CardHead } from "./CardHead";
+import { CardTeam } from "./CardTeam";
 import { TableClock } from "./TableClock";
 import { TrophyPicker, TrophyShowcase } from "./Trophies";
 
@@ -54,8 +55,8 @@ export interface PlayerCardDialogProps {
 
 /**
  * A player's card, as anyone sees it: the banner, the avatar and the name with all they
- * wear, seven trophies and four numbers, and what the two can be to each other. On their
- * own the player also chooses the trophies, and whether others see the numbers.
+ * wear, their team, the trophies and four numbers, and what the two can be to each other. On
+ * their own the player also chooses the trophies, and whether others see the numbers.
  */
 export function PlayerCardDialog({ labels: t, locale, playerKey, known, ownToken, inPlace = false, clock, playClick, actions, onClose }: PlayerCardDialogProps) {
   const card = usePlayerCard(playerKey, ownToken);
@@ -102,7 +103,7 @@ export function PlayerCardDialog({ labels: t, locale, playerKey, known, ownToken
     const problem = unsaved ? <p className="cardProblem" role="alert">{shopTexts(locale)("saveFailed")}</p> : null;
     return (
       <>
-        <CardHead name={now?.name ?? view.username} nameId={NAME_ID} avatarSrc={now?.avatarSrc ?? avatarUrl(view.avatar)} loadout={loadout} title={titleOf(t, { ...view, loadout })} badge={view.patron ? <PatronBadge localeCode={locale} /> : null} tree={<CardTree step={view.tree} locale={locale} />} />
+        <CardHead name={now?.name ?? view.username} nameId={NAME_ID} avatarSrc={now?.avatarSrc ?? avatarUrl(view.avatar)} loadout={loadout} title={titleOf(t, { ...view, loadout })} badge={view.patron ? <PatronBadge localeCode={locale} /> : null} tree={<CardTree step={view.tree} locale={locale} />} team={<CardTeam team={view.team} />} />
         {picking && view.own !== null ? (
           <Picker labels={t} locale={locale} shown={view.trophies} earned={view.own.earned} problem={problem} onToggle={toggleTrophy} onBack={goBack} />
         ) : (

@@ -1,5 +1,7 @@
-import { TROPHY_IDS } from "@domino-poker/shared";
+import { SEASON_LOOKS, TROPHY_IDS, type TeamOnCard } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { DEFAULT_GLASS_SETTINGS, glassCss, withPreset } from "../../apps/web/lib/glass/settings";
+import { THEME_SLUGS } from "../../packages/shared/src/store-catalog";
 import { serverPort } from "./ports";
 import { readings } from "./readable";
 
@@ -21,6 +23,11 @@ const KEY = "0123456789abcdef0123456789abcdef";
 /** Of the account's own link. */
 const CODE = "K7QM2X";
 const LONG = "Long_Name_Of_20_Char";
+const TEAM: TeamOnCard = { name: "Night Owls", tag: "OWL", crest: "1-11-1-1-2-1-v1" };
+/** As wide as the name of a team and its tag can be. */
+const WIDE_TEAM: TeamOnCard = { ...TEAM, name: "WWWWWWWWW WWWWWWWWWW", tag: "WWWW" };
+/** A shield as wide and as high as the widest crest is in its picture. */
+const CREST = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M4 4H96V60Q96 84 50 97Q4 84 4 60Z" fill="#2459bd"/></svg>';
 const WORN = { banner: "banner.highroller", frame: "frame.royal-velvet", plate: "plate.gold", title: "title.trump-hunter" };
 const CORS = {
   "access-control-allow-origin": "*",
@@ -43,17 +50,18 @@ interface Account {
   readonly patron?: true | undefined;
   /** The step of the Domino Tree. */
   readonly tree?: number;
+  readonly team?: TeamOnCard | undefined;
   readonly stats: { readonly wins: number; readonly winRate: number; readonly games: number; readonly classicWins: number };
   /** The card's answer is an error. */
   broken: boolean;
 }
 
 const EMPTY: Account = { username: "Jana", loadout: {}, publicStats: true, showcase: null, earned: [], stats: { wins: 0, winRate: 0, games: 0, classicWins: 0 }, broken: false };
-const FULL: Account = { ...EMPTY, username: "Marta", loadout: WORN, earned: TROPHY_IDS, patron: true, stats: { wins: 1128, winRate: 0.4136, games: 2727, classicWins: 27 } };
+const FULL: Account = { ...EMPTY, username: "Marta", loadout: WORN, earned: TROPHY_IDS, patron: true, team: TEAM, stats: { wins: 1128, winRate: 0.4136, games: 2727, classicWins: 27 } };
 const SOME = TROPHY_IDS.filter((_, at) => at < 2);
 
 function answerOf(asked: string, account: Account, language: string): unknown {
-  const { username, loadout, publicStats, showcase, earned, stats, patron, tree } = account;
+  const { username, loadout, publicStats, showcase, earned, stats, patron, tree, team } = account;
   switch (asked) {
     case "/auth/me":
       return { user: { id: "card-e2e", publicKey: KEY, username, avatar: "avatar-02" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 500, language };
@@ -66,7 +74,7 @@ function answerOf(asked: string, account: Account, language: string): unknown {
     case "/profile/me":
       return account.broken ? undefined : { publicStats, showcase, earned };
     case `/profile/${KEY}`:
-      return account.broken ? undefined : { username, avatar: "avatar-02", loadout, trophies: showcase ?? earned, ...(patron ? { patron } : {}), ...(tree ? { tree } : {}), ...(publicStats ? { stats } : {}) };
+      return account.broken ? undefined : { username, avatar: "avatar-02", loadout, trophies: showcase ?? earned, ...(patron ? { patron } : {}), ...(tree ? { tree } : {}), ...(team ? { team } : {}), ...(publicStats ? { stats } : {}) };
     default:
       return undefined;
   }
@@ -81,6 +89,7 @@ async function openProfile(page: Page, size: { readonly width: number; readonly 
       const request = route.request();
       if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
       const path = new URL(request.url()).pathname;
+      if (path.startsWith("/teams/crest/")) return route.fulfill({ headers: CORS, contentType: "image/svg+xml", body: CREST });
       if (path === "/profile/me" && request.method() === "PUT") Object.assign(account, request.postDataJSON());
       const answer = answerOf(path, account, language);
       return route.fulfill({ status: answer === undefined ? 500 : 200, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify(answer ?? { error: "x" }) });
@@ -164,9 +173,10 @@ for (const size of SIZES) {
     });
 
     test(`the card of a new player, and of one with a long name (${size.width}x${size.height}, ${language})`, async ({ page }) => {
-      const account = { ...EMPTY };
+      const account: Account = { ...EMPTY, team: TEAM };
       const card = await openCard(page, size, account, language);
       await expect(card.getByText(words.none)).toBeVisible();
+      expect(await card.locator(".playerCard").evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0);
       await expect(card.getByRole("button", { name: words.empty })).toHaveCount(TROPHY_IDS.length);
       expect(await cutOff(card)).toEqual([]);
       await shoot(page, `empty-${language}`, size);
@@ -346,6 +356,62 @@ for (const size of [SIZES[1], SIZES[2]])
     await store.getByRole("tab", { name: "Nameplates", exact: true }).click();
     await store.locator('.shopCard:has([data-plate="gold"])').click();
     await read("the store's stage", store.locator(".shopPreview .plate :text-is('Marta')"));
+  });
+
+type Box = { readonly x: number; readonly y: number; readonly right: number; readonly bottom: number };
+const boxOf = async (part: Locator): Promise<Box> => {
+  const { x, y, width, height } = (await part.boundingBox())!;
+  return { x, y, right: x + width, bottom: y + height };
+};
+
+for (const size of [...SIZES, { width: 1366, height: 650 }, { width: 360, height: 640 }])
+  for (const tree of [undefined, 5])
+    test(`the team stands between the name and the trophies, whole and over nothing, ${tree ? "with" : "without"} a tree (${size.width}x${size.height})`, async ({ page }) => {
+      const account: Account = { ...FULL, username: LONG, ...(tree ? { tree } : {}) };
+      for (const team of [TEAM, WIDE_TEAM]) {
+        const card = await openCard(page, size, { ...account, team });
+        const place = card.getByRole("group", { name: "Teams" });
+        await expect(place).toHaveText(`${team.name} [${team.tag}]`);
+        await expect(place.locator("img")).toHaveJSProperty("complete", true);
+        await shoot(page, `team-${team.tag}-${tree ?? 0}`, size);
+        const [crest, words, title, trophies, whole, avatar] = await Promise.all([place.locator("img"), place.locator("p"), card.locator(".cardTitle"), card.locator(".cardTrophies"), card, card.locator(".cardPerson .lobbyProfileAvatarWrap")].map(boxOf));
+        // Under the name and its title, over the trophies: where the eye falls, and before any number.
+        expect(Math.min(crest!.y, words!.y), team.tag).toBeGreaterThanOrEqual(title!.bottom - 0.5);
+        expect(Math.max(crest!.bottom, words!.bottom), team.tag).toBeLessThanOrEqual(trophies!.y + 0.5);
+        expect(words!.x, team.tag).toBeGreaterThanOrEqual(crest!.right);
+        expect(words!.right, team.tag).toBeLessThanOrEqual(whole!.right);
+        // The crest is beside the player's picture, or under it.
+        expect(crest!.x >= avatar!.right - 7 || crest!.y >= avatar!.bottom, team.tag).toBe(true);
+        if (tree) {
+          const stands = await boxOf(card.locator(".cardTree"));
+          expect(words!.right <= stands.x || words!.y >= stands.bottom, `${team.tag} lies on the tree`).toBe(true);
+        }
+        expect(await place.locator("p").evaluate((part) => part.scrollWidth - part.clientWidth), team.tag).toBeLessThanOrEqual(0);
+        await page.unrouteAll();
+      }
+    });
+
+const LOOKS = ["", ...THEME_SLUGS, ...SEASON_LOOKS];
+
+for (const size of [SIZES[1], SIZES[2]])
+  test(`the team is read in every look, with Glass off and on (${size.width}x${size.height})`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const card = await openCard(page, size, { ...FULL, tree: 5 });
+    const [off, on] = [DEFAULT_GLASS_SETTINGS, { ...withPreset(DEFAULT_GLASS_SETTINGS, "clear"), enabled: true, quality: "full" as const }].map(glassCss) as [ReturnType<typeof glassCss>, ReturnType<typeof glassCss>];
+    for (const [glass, css] of [["off", off], ["on", on]] as const)
+      for (const look of LOOKS) {
+        await page.evaluate(([theme, { attrs, vars }]) => {
+          const root = document.documentElement;
+          delete root.dataset.glass;
+          Object.assign(root.dataset, attrs);
+          for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
+          if (theme === "") delete root.dataset.theme;
+          else root.dataset.theme = theme;
+        }, [look, css] as const);
+        const read = await readings(page, card.locator(".cardTeam :is(b, small)"));
+        expect(read.map(({ words }) => words)).toEqual(["Night Owls", expect.stringContaining("OWL")]);
+        for (const { words, contrast } of read) expect.soft(contrast, `${look || "standard"}, glass ${glass}: ${words}`).toBeGreaterThan(4.5);
+      }
   });
 
 // Common names, not the longest: these are whole beside any tree.

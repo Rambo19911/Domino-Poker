@@ -403,5 +403,7 @@ export const sk = {
   giftNoAnswer: "Server neodpovedá. Pošlite ho znova: dvakrát nezaplatíte.",
 
   trophyClubHost: "Pozvi {friends} priateľov, ktorí hrajú",
-  fromFriends: "Pozvi {friends} priateľov, ktorí hrajú"
+  fromFriends: "Pozvi {friends} priateľov, ktorí hrajú",
+
+  trophyTeamFounder: "Vytvor tím"
 } as const satisfies ShopMessages;

@@ -17,7 +17,8 @@ const CONDITIONS: Readonly<Record<TrophyId, keyof ShopMessages>> = {
   "trophy.classic-champion": "trophyClassicChampion",
   "trophy.win-streak": "trophyWinStreak",
   "trophy.high-roller": "trophyHighRoller",
-  "trophy.club-host": "trophyClubHost"
+  "trophy.club-host": "trophyClubHost",
+  "trophy.team-founder": "trophyTeamFounder"
 };
 
 /** What it takes to earn it. */

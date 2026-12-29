@@ -403,5 +403,7 @@ export const lv = {
   giftNoAnswer: "Serveris neatbild. Nosūti to vēlreiz — divreiz nemaksāsi.",
 
   trophyClubHost: "Uzaicini {friends} draugus, kuri spēlē",
-  fromFriends: "Uzaicini {friends} draugus, kuri spēlē"
+  fromFriends: "Uzaicini {friends} draugus, kuri spēlē",
+
+  trophyTeamFounder: "Izveido komandu"
 } as const satisfies ShopMessages;

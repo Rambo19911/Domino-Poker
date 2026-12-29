@@ -1,4 +1,4 @@
-import type { ProfileChoice, PublicKey } from "@domino-poker/shared";
+import type { ProfileChoice, PublicKey, TeamOnCard } from "@domino-poker/shared";
 
 import { patronBadgeSql } from "./PatronStore.js";
 
@@ -21,6 +21,10 @@ export interface ProfileRecord extends ProfileChoice {
   readonly longestWinRun: number;
   /** Gave to a cup that is not paid yet: wears the badge. */
   readonly patron: boolean;
+  /** The one they are in. */
+  readonly team: TeamOnCard | null;
+  /** Ever, whatever has become of the team since. */
+  readonly hasFoundedTeam: boolean;
 }
 
 /** What each account chose to show (migration 0027), read together with what there is to show. */
@@ -36,6 +40,9 @@ export function isProfileStore(value: unknown): value is ProfileStore {
   return typeof value === "object" && value !== null && typeof (value as ProfileStore).getProfileByKey === "function";
 }
 
+/** Whether the account ever paid for a team. Its own books say so for as long as it is there: the team may go to others, be closed or forget. */
+const foundedTeamSql = (user: string): string => `EXISTS (SELECT 1 FROM coin_ledger l WHERE l.user_id = ${user} AND l.reason = 'team_create')`;
+
 /** One statement for all of it, the same in both dialects. `column`: what the account is found by. */
 export function profileSql(column: "id" | "public_key", parameter: "$1" | "?"): string {
   // Each win has as many lost games before it as the other wins of its run, and as no win outside it.
@@ -49,11 +56,15 @@ export function profileSql(column: "id" | "public_key", parameter: "$1" | "?"): 
                 SELECT placement, SUM(CASE WHEN placement = 1 THEN 0 ELSE 1 END) OVER (ORDER BY completed_at, id) AS lost_before
                   FROM player_game_results WHERE user_id = u.id AND mode = 'mp') games
                WHERE placement = 1 GROUP BY lost_before) runs) AS longest_win_run,
-           ${patronBadgeSql("u.id")} AS patron
+           ${patronBadgeSql("u.id")} AS patron,
+           t.name AS team_name, t.tag AS team_tag, t.crest AS team_crest,
+           ${foundedTeamSql("u.id")} AS founded_team
       FROM users u
       LEFT JOIN user_profile p ON p.user_id = u.id
       LEFT JOIN user_stats s ON s.user_id = u.id
       LEFT JOIN classic_user_stats c ON c.user_id = u.id
+      LEFT JOIN team_members m ON m.user_id = u.id
+      LEFT JOIN teams t ON t.id = m.team_id
      WHERE u.${column} = ${parameter}`;
 }
 
@@ -72,6 +83,14 @@ export interface ProfileRow {
   readonly cups_won: number | string;
   readonly longest_win_run: number | string | null;
   readonly patron: boolean | number;
+  readonly team_name: string | null;
+  readonly team_tag: string | null;
+  readonly team_crest: string | null;
+  readonly founded_team: boolean | number;
+}
+
+function teamOf({ team_name: name, team_tag: tag, team_crest: crest }: ProfileRow): TeamOnCard | null {
+  return name === null || tag === null || crest === null ? null : { name, tag, crest };
 }
 
 export function rowToProfile(row: ProfileRow): ProfileRecord {
@@ -88,6 +107,8 @@ export function rowToProfile(row: ProfileRow): ProfileRecord {
     ratedClassicWins: row.rated_wins ?? 0,
     cupsWon: Number(row.cups_won),
     longestWinRun: Number(row.longest_win_run ?? 0),
-    patron: Boolean(row.patron)
+    patron: Boolean(row.patron),
+    team: teamOf(row),
+    hasFoundedTeam: Boolean(row.founded_team)
   };
 }

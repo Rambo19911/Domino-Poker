@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { earnedTrophies, type TrophyFacts } from "../../src/profile/trophies.js";
 
-const NOTHING: TrophyFacts = { cupsWon: 0, ratedClassicWins: 0, longestWinRun: 0, bought: [], weeklyTaskClaims: [], ...NO_FACTS };
+const NOTHING: TrophyFacts = { cupsWon: 0, ratedClassicWins: 0, longestWinRun: 0, hasFoundedTeam: false, bought: [], weeklyTaskClaims: [], ...NO_FACTS };
 const earned = (facts: Partial<TrophyFacts>) => earnedTrophies({ ...NOTHING, ...facts });
 
 const RELIC_VAULT = getFullSet().flatMap((tile) => [1, 2, 3].map((level) => `vault.${tileKey(tile)}.${level}`));
@@ -42,6 +42,10 @@ describe("trophies", () => {
     expect(earned({ friendsPlayed: trophy - 1 })).toEqual([]);
     expect(earned({ friendsPlayed: trophy })).toEqual(["trophy.club-host"]);
     expect(earned({ friendsPlayed: 1_000 })).toEqual(["trophy.club-host"]);
+  });
+
+  it("who has founded a team has the founder's", () => {
+    expect(earned({ hasFoundedTeam: true })).toEqual(["trophy.team-founder"]);
   });
 
   it("the vault counts when its last tile is a relic", () => {

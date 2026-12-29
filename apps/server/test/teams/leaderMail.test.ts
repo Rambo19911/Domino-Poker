@@ -64,7 +64,7 @@ describe("the mail to a leader who is away", () => {
     await module?.stop();
     seen("eve", now);
     module = await mountTeams({
-      db: storage, pictures: storage, accounts: storage, words: { list: () => [], filter: (text) => text }, onBalance: () => undefined, arePayoutsOn: () => true,
+      db: storage, pictures: storage, accounts: storage, words: { list: () => [], filter: (text) => text }, onBalance: () => undefined, onFounded: () => undefined, arePayoutsOn: () => true,
       hub: { onlineSince: () => undefined, isOnline: () => false, toUser: () => undefined, circleChanged: () => undefined }, clock: () => now, log: (line) => log.push(line),
       draw: async () => ({ 96: Uint8Array.of(1), 256: Uint8Array.of(2), 1024: Uint8Array.of(3) }),
       startLoop: (wake) => {

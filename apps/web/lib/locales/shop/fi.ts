@@ -403,5 +403,7 @@ export const fi = {
   giftNoAnswer: "Palvelin ei vastannut. Lähetä se uudelleen: et maksa kahdesti.",
 
   trophyClubHost: "Kutsu {friends} ystävää, jotka pelaavat",
-  fromFriends: "Kutsu {friends} ystävää, jotka pelaavat"
+  fromFriends: "Kutsu {friends} ystävää, jotka pelaavat",
+
+  trophyTeamFounder: "Luo joukkue"
 } as const satisfies ShopMessages;

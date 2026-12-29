@@ -22,6 +22,8 @@ export interface ProfileServiceOptions extends DeedSources {
   readonly store: ProfileStore;
   readonly wallet: Pick<WalletService, "listOwnedItems" | "listWeeklyTaskClaims" | "bossPoints" | "treeLedger">;
   readonly loadouts: Pick<LoadoutService, "view">;
+  /** The switch `teams`: while it is off no card names a team. */
+  readonly areTeamsOn?: () => boolean;
 }
 
 export interface Belongings {
@@ -53,13 +55,13 @@ export class ProfileService {
 
   /** What anyone may read of the account with this key; `undefined` when there is none. */
   async publicProfile(key: PublicKey): Promise<PublicProfile | undefined> {
-    const { store, loadouts, wallet } = this.options;
+    const { store, loadouts, wallet, areTeamsOn = () => true } = this.options;
     const profile = await store.getProfileByKey(key);
     if (profile === undefined) return undefined;
     const { owned, trophies } = await this.belongingsOf(profile);
     const { public: loadout } = await loadouts.view(profile.userId, owned);
     const { steps } = await wallet.treeLedger(profile.userId);
-    const { wins, games, classicWins } = profile;
+    const { wins, games, classicWins, team } = profile;
     return publicProfileSchema.parse({
       username: profile.username,
       avatar: publicAvatarKey(key, profile.avatar, pictureVersion(profile)),
@@ -68,6 +70,7 @@ export class ProfileService {
       trophies: shownTrophies(profile.showcase, trophies),
       ...(profile.patron ? { patron: true } : {}),
       ...(steps.length > 0 ? { tree: steps.length } : {}),
+      ...(team !== null && areTeamsOn() ? { team } : {}),
       ...(profile.publicStats ? { stats: { wins, winRate: games === 0 ? 0 : wins / games, games, classicWins } } : {})
     });
   }

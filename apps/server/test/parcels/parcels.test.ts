@@ -17,6 +17,7 @@ import { rowsOf } from "../../src/storage/script.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { LoadoutService } from "../../src/store/LoadoutService.js";
 import { StoreService } from "../../src/store/StoreService.js";
+import { TeamService } from "../../src/teams/TeamService.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
 import { WeeklyTaskService } from "../../src/weekly/WeeklyTaskService.js";
 import { createTestSchema, describeIfPostgres, postgresUrl, type TestSchema } from "../cup/pgSchema.js";
@@ -385,6 +386,24 @@ describe.each([
           }
           expect(await things("ann")).toEqual([slayer]);
           expect(looks).toHaveLength(others.length + bosses.length);
+        });
+
+        it("a team that was founded, and nothing for who joins one", async () => {
+          const teams = await TeamService.start({
+            db: storage, accounts: storage, crests: { prepare: async () => undefined }, words: { list: () => [], filter: (text) => text }, onBalance: () => undefined, onFounded: look,
+            tell: () => undefined, onlineSince: () => undefined, arePayoutsOn: () => true, clock: () => now
+          });
+          const wish = { pressId: "press", name: "Night Owls", tag: "OWL", crest: "1-1-1-1-2-1-v1" };
+          expect(await teams.found(idOf("bob"), wish)).toBe("gone");
+          const { teamId } = (await teams.found(idOf("ann"), wish)) as { readonly teamId: string };
+          await teams.found(idOf("ann"), wish);
+          await join("cat");
+          await teams.apply(idOf("cat"), teamId);
+          await teams.letIn({ leaderId: idOf("ann"), teamId, applicantId: idOf("cat") });
+          await Promise.all(looks);
+          expect(told).toEqual(["ann has a new box"]);
+          expect(await inBoxes("ann")).toEqual([{ kind: "egg", coins: 0, item: "trophy.team-founder", why: { of: "newThing" } }]);
+          expect(await waiting("cat")).toEqual([]);
         });
 
         it("however many look at once, and never for what an account from before the parcels has long had", async () => {

@@ -16,6 +16,8 @@ describe("TeamService", () => {
   let told: [string, number][];
   /** The crests that were to be drawn. */
   let prepared: string[];
+  /** Who was named as the founder of a team. */
+  let founders: string[];
   let arePayoutsOn: boolean;
   /** Since when who is here now has been. */
   let here: Map<string, number>;
@@ -25,6 +27,7 @@ describe("TeamService", () => {
     now = MIDNIGHT;
     told = [];
     prepared = [];
+    founders = [];
     arePayoutsOn = true;
     here = new Map();
     for (const id of ["ann", "bob"]) {
@@ -36,7 +39,7 @@ describe("TeamService", () => {
 
   const start = () =>
     TeamService.start({
-      crests: { prepare: async (crest) => void prepared.push(crest) }, db: storage, accounts: storage, words: { list: () => ["bad"], filter: (text) => text.replaceAll("bad", "****") }, onBalance: (...news) => told.push(news),
+      crests: { prepare: async (crest) => void prepared.push(crest) }, db: storage, accounts: storage, words: { list: () => ["bad"], filter: (text) => text.replaceAll("bad", "****") }, onBalance: (...news) => told.push(news), onFounded: (founderId) => founders.push(founderId),
       tell: () => undefined, onlineSince: (userId) => here.get(userId), arePayoutsOn: () => arePayoutsOn, clock: () => now
     });
 
@@ -54,6 +57,7 @@ describe("TeamService", () => {
     // The answer was lost: the page sends the press again, and whoever was not told is told now.
     expect(await found("ann")).toEqual({ ...(answer as Founded), isNew: false });
     expect(told).toEqual([["ann", 5], ["ann", 5]]);
+    expect(founders).toEqual(["ann", "ann"]);
   });
 
   it("has the crest drawn once the team is there and its founder's pages were told, once for a team, and for no other", async () => {
@@ -68,7 +72,7 @@ describe("TeamService", () => {
     expect(await found("ann", { name: "The Bad Ones" })).toBe("name_not_allowed");
     expect(await found("ann", { tag: "OWLET" })).toBe("tag_too_long");
     expect(await found("ann", { tag: "bad" })).toBe("tag_not_allowed");
-    expect([rows("SELECT id FROM teams"), told, await storage.getBalance("ann")]).toEqual([[], [], TEAM_PRICE + 5]);
+    expect([rows("SELECT id FROM teams"), told, founders, await storage.getBalance("ann")]).toEqual([[], [], [], TEAM_PRICE + 5]);
   });
 
   it("nobody passes for a team that is there: what looks the same is taken", async () => {

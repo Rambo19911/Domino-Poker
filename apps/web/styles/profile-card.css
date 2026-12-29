@@ -44,6 +44,9 @@
   --card-banner: 120px;
   --card-avatar: 112px;
   --card-tree: 126px;
+  /* How far the avatar stands over the banner's edge. */
+  --card-over: 46px;
+  --card-crest: 58px;
 }
 
 .cardBanner {
@@ -72,7 +75,7 @@
   display: flex;
   align-items: flex-end;
   gap: 14px;
-  margin-top: -46px;
+  margin-top: calc(-1 * var(--card-over));
   padding: 0 18px;
 }
 
@@ -144,8 +147,67 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* The team is a third line beside the avatar: with it the words begin right under the banner. */
+.cardPerson:has(.cardTeam) {
+  display: grid;
+  grid-template: auto 1fr / auto minmax(0, 1fr) auto;
+  align-items: start;
+  row-gap: 0;
+}
+
+.cardPerson:has(.cardTeam) > :is(.lobbyProfileAvatarWrap, .cardTree) {
+  grid-row: 1 / -1;
+}
+
+.cardPerson:has(.cardTeam) > .cardWords {
+  padding: calc(var(--card-over) + 5px) 0 0;
+}
+
+/* It stands on the avatar's ground here too. */
+.cardPerson:has(.cardTeam) > .cardTree {
+  grid-column: 3;
+  margin-top: calc(var(--card-avatar) - var(--card-tree) * var(--grown));
+}
+
+.cardTeam {
+  display: flex;
+  grid-area: 2 / 2;
+  gap: 4px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+/* The picture has clear ground on both sides: the shield itself begins where the name over it does. */
+.cardTeam > :is(img, .reliefIcon) {
+  flex: none;
+  width: var(--card-crest);
+  height: var(--card-crest);
+  margin-left: calc(-0.11 * var(--card-crest));
+  filter: drop-shadow(0 3px 6px rgb(var(--shadow-rgb) / 0.55));
+}
+
+.cardTeam > p {
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.cardTeam b {
+  font-weight: 600;
+}
+
+.cardTeam small {
+  color: var(--coin); /* As in the windows of Teams. */
+  font-size: 13px;
+  white-space: nowrap;
+}
+
 /* --- Trophies: the places of the card, four in a row, and all there are to choose from. --- */
 .cardTrophies {
+  --trophy: 96px;
+  --trophy-row: 4;
   --trophy-gap: 10px;
 
   display: flex;
@@ -158,8 +220,20 @@
 }
 
 .cardTrophies li {
-  flex: 0 0 calc((100% - 3 * var(--trophy-gap)) / 4);
+  flex: 0 0 calc((100% - (var(--trophy-row) - 1) * var(--trophy-gap)) / var(--trophy-row));
   min-width: 0;
+}
+
+/* More than two rows of four would push what can be done with the player out of sight: five in a row, and smaller. */
+.cardTrophies:not(.cardTrophyChoice):has(> :nth-child(9)) {
+  --trophy: 82px;
+  --trophy-row: 5;
+  --trophy-gap: 8px;
+}
+
+/* To choose from there are three rows, for what each takes needs the width: smaller, the way back stays under them. */
+.cardTrophyChoice:has(> :nth-child(9)) {
+  --trophy: 72px;
 }
 
 /* A trophy stands on the card itself, with nothing drawn round it. */
@@ -184,8 +258,8 @@
 
 .cardTrophy img,
 .cardTrophyEmpty {
-  width: 96px;
-  height: 96px;
+  width: var(--trophy);
+  height: var(--trophy);
 }
 
 .cardTrophy img {
@@ -198,7 +272,7 @@
   border: 1.5px dashed rgb(var(--text-primary-rgb) / 0.3);
   border-radius: 50%;
   zoom: 0.55;
-  margin-block: 36px;
+  margin-block: calc(0.41 * var(--trophy) + 4.5px); /* As high as a trophy: the words under both are on one line. */
   color: var(--text-secondary);
   font-size: 36px;
 }
@@ -226,7 +300,7 @@ button.cardTrophy[aria-pressed="true"]::before {
   position: absolute;
   inset: -6px 0 auto;
   z-index: -1;
-  height: 108px;
+  height: calc(var(--trophy) + 12px);
   background: radial-gradient(closest-side, rgb(var(--primary-rgb) / 0.45), transparent);
   content: "";
 }
@@ -412,25 +486,44 @@ button.cardTrophy:focus-visible {
 @media (max-height: 719px) and (min-width: 481px) {
   .cardHead {
     --card-banner: 108px;
+    --card-crest: 52px;
   }
 
   .playerCard > .cardBanner {
     height: 108px;
   }
 
+  /* Its crown stays under the way out. */
+  .cardPerson:has(.cardTeam) {
+    --card-tree: 114px;
+  }
+
   .cardTrophies {
+    --trophy: 72px;
+
     row-gap: 8px;
     padding-block: 6px;
   }
 
-  .cardTrophy img,
-  .cardTrophyEmpty {
-    width: 72px;
-    height: 72px;
+  .cardTrophies:not(.cardTrophyChoice):has(> :nth-child(9)) {
+    --trophy: 68px;
   }
 
-  button.cardTrophy[aria-pressed="true"]::before {
-    height: 84px;
+  .cardTrophyChoice:has(> :nth-child(9)) {
+    --trophy: 60px;
+  }
+
+  .cardNote:has(+ .cardTrophies) {
+    padding-block: 10px 4px;
+  }
+
+  /* At a table: the gift and the mute beside each other. */
+  .playerCardDialog .playerActions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .playerCardDialog .playerActions > :is(p, .uiButton:only-of-type) {
+    grid-column: 1 / -1;
   }
 }
 
@@ -453,6 +546,7 @@ button.cardTrophy:focus-visible {
   .cardHead {
     --card-banner: 100px;
     --card-tree: 104px;
+    --card-crest: 48px;
   }
 
   .playerCard > .cardBanner {
@@ -468,23 +562,53 @@ button.cardTrophy:focus-visible {
   /* A tree needs the room: any phone then takes the measures of the narrowest. */
   .cardPerson:has(.cardTree) {
     --card-avatar: 88px;
+    --card-over: 36px;
 
-    gap: 10px;
-    margin-top: -36px;
+    column-gap: 10px;
     padding: 0 12px;
   }
 
+  /* Nor is there room for a team beside it: the crest stands under the avatar, its name under the player's. */
+  .cardPerson:has(.cardTree):has(.cardTeam) {
+    grid-template-rows: auto auto;
+    align-items: end;
+  }
+
+  .cardPerson:has(.cardTree):has(.cardTeam) > :is(.lobbyProfileAvatarWrap, .cardTree) {
+    grid-row: 1;
+    margin-top: 0;
+  }
+
+  .cardPerson:has(.cardTree):has(.cardTeam) > .cardWords {
+    padding: 0 0 4px;
+  }
+
+  .cardTree ~ .cardTeam {
+    display: grid;
+    grid-area: 2 / 1 / 3 / 4;
+    grid-template-columns: var(--card-avatar) minmax(0, 1fr);
+    gap: 10px;
+    margin-top: 6px;
+  }
+
+  .cardTree ~ .cardTeam > :is(img, .reliefIcon) {
+    margin: auto;
+  }
+
   .cardTrophies {
+    --trophy: 64px;
     --trophy-gap: 6px;
 
     row-gap: 10px;
     padding: 14px 14px 12px;
   }
 
-  .cardTrophy img,
-  .cardTrophyEmpty {
-    width: 64px;
-    height: 64px;
+  .cardTrophies:not(.cardTrophyChoice):has(> :nth-child(9)) {
+    --trophy: 56px;
+    --trophy-gap: 4px;
+
+    row-gap: 6px;
+    padding-block: 10px 6px;
   }
 
   /* What each takes needs a line's length: a list. */
@@ -569,6 +693,15 @@ button.cardTrophy:focus-visible {
     --card-banner: 60px;
   }
 
+  /* The team takes a line of its own, and the banner gives it. A tree needs all of the banner's height. */
+  .playerCard:not(:has(.cardTree)):has(.cardTeam) .cardHead {
+    --card-banner: 66px;
+  }
+
+  .cardNote:has(+ .cardTrophies) {
+    padding-block: 10px 4px;
+  }
+
   /* On so low a banner its crown would lie under the way out. */
   .playerCard:has(.cardTrophyChoice) .cardTree {
     display: none;
@@ -581,21 +714,22 @@ button.cardTrophy:focus-visible {
   }
 
   .cardPerson {
-    gap: 10px;
-    margin-top: -36px;
+    --card-over: 36px;
+
+    column-gap: 10px;
     padding: 0 12px;
   }
 
   .cardTrophies {
+    --trophy: 52px;
     --trophy-gap: 5px;
 
     padding: 10px 10px 8px;
   }
 
-  .cardTrophy img,
-  .cardTrophyEmpty {
-    width: 52px;
-    height: 52px;
+  .cardTrophies:not(.cardTrophyChoice):has(> :nth-child(9)) {
+    --trophy: 48px;
+    --trophy-gap: 2px;
   }
 
   .cardTrophyChoice .cardTrophy {

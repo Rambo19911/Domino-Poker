@@ -403,5 +403,7 @@ export const lt = {
   giftNoAnswer: "Serveris neatsako. Siųskite ją dar kartą: du kartus nemokėsite.",
 
   trophyClubHost: "Pakviesk {friends} žaidžiančius draugus",
-  fromFriends: "Pakviesk žaidžiančių draugų: {friends}"
+  fromFriends: "Pakviesk žaidžiančių draugų: {friends}",
+
+  trophyTeamFounder: "Sukurk komandą"
 } as const satisfies ShopMessages;

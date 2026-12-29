@@ -83,6 +83,8 @@ export interface TeamServiceOptions {
   readonly words: Pick<ChatModerationService, "list" | "filter">;
   /** An account has other coins than before: every page of it is told. */
   readonly onBalance: (userId: string, balance: number) => void;
+  /** The account has founded a team, which may have earned it something. A press sent again tells it again. */
+  readonly onFounded: (userId: string) => void;
   /** Something in a team is not as it was: its members are told, and whoever else it concerns. */
   readonly tell: (what: Happened) => void;
   /** The switch `teamPayouts`. */
@@ -191,7 +193,7 @@ export class TeamService {
   }
 
   async found(founderId: string, wish: TeamWish): Promise<Founded | FoundRefusal | `${"name" | "tag"}_${NameRefusal}`> {
-    const { words, clock, onBalance, crests } = this.options;
+    const { words, clock, onBalance, onFounded, crests } = this.options;
     const name = teamName(wish.name, words.list());
     if (!name.ok) return `name_${name.error}`;
     const tag = teamTag(wish.tag, words.list());
@@ -202,6 +204,7 @@ export class TeamService {
     if (answer.isNew) this.tellOfMember(answer.teamId, founderId, asked);
     // Also after a press that is only repeated: the answer to the first may have been lost before anybody was told.
     onBalance(founderId, answer.balance);
+    onFounded(founderId);
     // The team stands and is paid for, with or without a picture. Not after a repeated press: it could name any other crest.
     if (answer.isNew) await crests.prepare(wish.crest);
     return answer;

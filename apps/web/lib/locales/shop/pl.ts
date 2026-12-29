@@ -403,5 +403,7 @@ export const pl = {
   giftNoAnswer: "Brak odpowiedzi z serwera. Wyślij go ponownie — nie zapłacisz dwa razy.",
 
   trophyClubHost: "Zaproś {friends} znajomych, którzy grają",
-  fromFriends: "Zaproś {friends} znajomych, którzy grają"
+  fromFriends: "Zaproś {friends} znajomych, którzy grają",
+
+  trophyTeamFounder: "Utwórz drużynę"
 } as const satisfies ShopMessages;

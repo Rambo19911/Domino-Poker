@@ -44,6 +44,18 @@ describe("another player's card", () => {
     expect(await steps()).toEqual([undefined, undefined]);
   });
 
+  it("has the player's team, also on the player's own card, and none when the server tells none, as one from before Teams does", async () => {
+    const teams = async () => (await Promise.all([theirs(), mine()].map(opened))).map((card) => {
+      const state = card.get();
+      return state.status === "ready" ? state.card.team : state.status;
+    });
+    const team = { name: "Night Owls", tag: "OWL", crest: "1-11-1-1-2-1-v1" };
+    profileServer({ ...FULL, team });
+    expect(await teams()).toEqual([team, team]);
+    profileServer(FULL);
+    expect(await teams()).toEqual([undefined, undefined]);
+  });
+
   it("says that its stats are private when the server does not send them", async () => {
     profileServer(FULL, { publicStats: false });
     expect(shown(await opened(theirs())).stats).toBe("private");

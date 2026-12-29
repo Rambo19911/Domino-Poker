@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import { TROPHY_IDS, type FriendLists } from "@domino-poker/shared";
+import { TEAM_PRICE, TROPHY_IDS, type FriendLists } from "@domino-poker/shared";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { Client } from "pg";
 
@@ -218,6 +218,8 @@ test.describe("what a player can do about another one", () => {
   /** As long as a name can be. */
   const NAME = "Wolfgang_Mammutbaum1";
   const CARD = { username: NAME, avatar: "avatar-03", loadout: { plate: "plate.gold" }, trophies: ["trophy.cup-champion", "trophy.win-streak"], stats: { wins: 341, winRate: 0.594, games: 574, classicWins: 41 } };
+  /** As wide as the name of a team and its tag can be. */
+  const TEAM = { name: "WWWWWWWWW WWWWWWWWWW", tag: "WWWW", crest: "1-11-1-1-2-1-v1" };
   const NOBODY: FriendLists = { friends: [], asked: [], asking: [], blocked: [], code: "K7QM2X" };
   const person = { u: LUNA as never, name: NAME, avatar: "avatar-03" };
   const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "GET, POST, OPTIONS" };
@@ -262,10 +264,11 @@ test.describe("what a player can do about another one", () => {
     // What the browser's own bars leave of 1366x768.
     await page.setViewportSize({ width: 1366, height: 650 });
     await signIn(page);
-    await openRoomTable(page, AT_TABLE, [], { ...answersIn("en"), [`/profile/${LUNA}`]: { ...CARD, trophies: TROPHY_IDS, tree: 5 } }, SEATED);
+    await openRoomTable(page, AT_TABLE, [], { ...answersIn("en"), [`/profile/${LUNA}`]: { ...CARD, trophies: TROPHY_IDS, tree: 5, team: TEAM } }, SEATED);
     await friendsOnServer(page, NOBODY);
     await page.getByRole("button", { name: "Profile of Janis", exact: true }).click();
     await expect(windowOf(page).locator(".cardTrophy img")).toHaveCount(TROPHY_IDS.length);
+    await expect(windowOf(page).getByRole("group", { name: "Teams" })).toContainText(TEAM.name);
     for (const name of ["Send a gift", "Mute", "Add friend"]) await expect(windowOf(page).getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
     expect(await windowOf(page).locator(".playerCard").evaluate((card) => card.scrollHeight - card.clientHeight)).toBeLessThanOrEqual(0);
     const [crown, close] = [(await windowOf(page).locator(".cardTree").boundingBox())!, (await windowOf(page).getByRole("button", { name: "Close" }).boundingBox())!];
@@ -298,6 +301,56 @@ test.describe("what a player can do about another one", () => {
       await expect(foot(page)).toContainText("Asked");
       expect(server.asked).toBe(1);
       expect(await placesOf(page)).toEqual(before);
+    });
+
+  for (const size of [COMPUTER, PHONE, { width: 360, height: 640 }])
+    test(`the team of a player from a list is read whole beside the longest name, and leads nowhere, ${size.width} px`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await signIn(page);
+      const answers = answersIn("en");
+      await page.route((url) => Number(url.port) === serverPort, (route) => {
+        if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+        const answer = answers[new URL(route.request().url()).pathname];
+        return route.fulfill({ status: answer === undefined ? 404 : 200, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify(answer ?? {}) });
+      });
+      await friendsOnServer(page, NOBODY);
+      const team = windowOf(page).getByRole("group", { name: "Teams" });
+      const open = async () => {
+        await page.goto("/");
+        const list = page.locator(".leaderboardDialog");
+        await pressUntil(page.locator(".lobbyLeaderboardButton"), list);
+        await list.locator(".openPlayer").first().click();
+        await expect(windowOf(page)).toContainText("341");
+      };
+
+      // No team, and no place kept for one: the trophies come right under the name.
+      await open();
+      await expect(team).toHaveCount(0);
+
+      for (const tree of [undefined, 5]) {
+        answers[`/profile/${LUNA}`] = { ...CARD, tree, team: TEAM };
+        await open();
+        await expect(team).toHaveText(`${TEAM.name} [${TEAM.tag}]`);
+        // Here the picture of the crest does not come: the sign of Teams stands in its place.
+        await expect(team.locator(".reliefIcon")).toBeVisible();
+        await windowOf(page).evaluate((card) => Promise.all(card.getAnimations().map(({ finished }) => finished)));
+        await shoot(page, `team-${tree ?? 0}`);
+        const box = (await windowOf(page).boundingBox())!;
+        for (const part of [team.locator(".reliefIcon"), team.locator("p")]) {
+          await expect(part).toBeInViewport({ ratio: 1 });
+          const { x, width } = (await part.boundingBox())!;
+          expect(x).toBeGreaterThanOrEqual(box.x);
+          expect(x + width).toBeLessThanOrEqual(box.x + box.width);
+        }
+        expect(await team.locator("p").evaluate((words) => words.scrollWidth - words.clientWidth)).toBeLessThanOrEqual(0);
+        expect(await team.evaluate((part) => part.closest("a, button, [tabindex='0']"))).toBeNull();
+        await expect(team.locator("a, button, [tabindex]")).toHaveCount(0);
+        const windows = await page.getByRole("dialog").count();
+        await team.locator("p").click();
+        await team.locator(".reliefIcon").click();
+        await expect(page.getByRole("dialog")).toHaveCount(windows);
+        await expect(team).toBeVisible();
+      }
     });
 
   for (const size of [COMPUTER, PHONE])
@@ -359,6 +412,9 @@ test.describe("on the real server", () => {
     readonly token: string;
   }
   const suffix = `${Date.now()}`.slice(-6);
+  /** Letters alone may be in a tag, and no two teams have the same. */
+  const letters = suffix.slice(-4).replace(/\d/gu, (digit) => "KLMNPRSTVZ"[Number(digit)]!);
+  const team = { name: `Owls ${letters}`, tag: letters, crest: "1-11-1-1-2-1-v1" };
   let database: Client;
   let marta: Account;
   let ben: Account;
@@ -373,7 +429,7 @@ test.describe("on the real server", () => {
     return { id, name: username, token };
   }
 
-  /** Marta wears a frame and has a trophy and numbers to show; Ben keeps his numbers to himself. */
+  /** Marta wears a frame, has a trophy and numbers to show, and has founded a team; Ben is in none and keeps his numbers to himself. */
   test.beforeAll(async () => {
     database = new Client({ connectionString: process.env.E2E_DATABASE_URL! });
     await database.connect();
@@ -387,6 +443,13 @@ test.describe("on the real server", () => {
     await database.query("INSERT INTO coin_ledger (id, user_id, delta, reason, ref, created_at) VALUES ($1, $2, -1, 'store_purchase', 'frame.gold-casino', 1)", [randomUUID(), marta.id]);
     await database.query("INSERT INTO user_loadout (user_id, loadout, updated_at) VALUES ($1, $2, 1)", [marta.id, JSON.stringify({ frame: "frame.gold-casino" })]);
     await database.query("INSERT INTO user_profile (user_id, public_stats) VALUES ($1, false)", [ben.id]);
+    await database.query("INSERT INTO coin_balances (user_id, balance, updated_at) VALUES ($1, $2, 1)", [marta.id, TEAM_PRICE]);
+    const founded = await fetch(`${serverOrigin}/teams/create`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${marta.token}` },
+      body: JSON.stringify({ pressId: randomUUID(), ...team })
+    });
+    expect(founded.status, await founded.text()).toBe(200);
   });
   test.afterAll(() => database.end());
 
@@ -420,7 +483,14 @@ test.describe("on the real server", () => {
       if (one === marta) {
         await expect(card).toContainText("75%", { timeout: 2_000 });
         await expect(card.locator(".avatarFramed")).toHaveCount(1, { timeout: 2_000 });
+        await expect(card.getByRole("group", { name: "Teams" })).toHaveText(`${team.name} [${team.tag}]`, { timeout: 2_000 });
+        // The server's own picture of the crest, not the sign that stands in for one.
+        await expect(card.locator(".cardTeam img")).toHaveJSProperty("complete", true, { timeout: 2_000 });
+        expect(await card.locator(".cardTeam img").evaluate((crest: HTMLImageElement) => crest.naturalWidth)).toBeGreaterThan(100);
+        await expect(card.locator(".cardTrophy", { hasText: "Team Founder" }).locator("img")).toBeVisible({ timeout: 2_000 });
       } else {
+        await expect(card.locator(".cardTeam")).toHaveCount(0);
+        await expect(card).not.toContainText("Team Founder", { timeout: 2_000 });
         await expect(card).toContainText("This player keeps their stats private", { timeout: 2_000 });
         await expect(card).not.toContainText("75%", { timeout: 2_000 });
       }

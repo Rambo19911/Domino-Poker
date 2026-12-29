@@ -403,5 +403,7 @@ export const da = {
   giftNoAnswer: "Intet svar fra serveren. Send den igen: du betaler ikke to gange.",
 
   trophyClubHost: "Inviter {friends} venner, der spiller",
-  fromFriends: "Inviter {friends} venner, der spiller"
+  fromFriends: "Inviter {friends} venner, der spiller",
+
+  trophyTeamFounder: "Opret et hold"
 } as const satisfies ShopMessages;

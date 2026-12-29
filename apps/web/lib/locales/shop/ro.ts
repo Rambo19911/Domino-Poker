@@ -403,5 +403,7 @@ export const ro = {
   giftNoAnswer: "Serverul nu a răspuns. Trimite-l din nou: nu vei plăti de două ori.",
 
   trophyClubHost: "Invită {friends} de prieteni care joacă",
-  fromFriends: "Invită {friends} prieteni care joacă"
+  fromFriends: "Invită {friends} prieteni care joacă",
+
+  trophyTeamFounder: "Creează o echipă"
 } as const satisfies ShopMessages;

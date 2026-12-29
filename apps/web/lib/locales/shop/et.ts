@@ -403,5 +403,7 @@ export const et = {
   giftNoAnswer: "Server ei vastanud. Saada see uuesti: sa ei maksa topelt.",
 
   trophyClubHost: "Kutsu {friends} sõpra, kes ka mängivad",
-  fromFriends: "Kutsu {friends} sõpra, kes ka mängivad"
+  fromFriends: "Kutsu {friends} sõpra, kes ka mängivad",
+
+  trophyTeamFounder: "Loo tiim"
 } as const satisfies ShopMessages;

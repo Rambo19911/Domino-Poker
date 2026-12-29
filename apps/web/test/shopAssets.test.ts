@@ -149,6 +149,7 @@ const FILES: readonly ShopFile[] = [
   { file: "trophy/high-roller.webp", maxKB: 40, size: [384, 384], alpha: true },
   { file: "trophy/winter-crown.webp", maxKB: 40, size: [384, 384], alpha: true },
   { file: "trophy/club-host.webp", maxKB: 40, size: [384, 384], alpha: true },
+  { file: "trophy/team-founder.webp", maxKB: 40, size: [384, 384], alpha: true },
   { file: "sage/apprentice.webp", maxKB: 90, size: [600, 800], alpha: false },
   { file: "sage/tactician.webp", maxKB: 90, size: [600, 800], alpha: false },
   { file: "sage/the-sage.webp", maxKB: 90, size: [600, 800], alpha: false },

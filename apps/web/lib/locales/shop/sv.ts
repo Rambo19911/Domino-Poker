@@ -403,5 +403,7 @@ export const sv = {
   giftNoAnswer: "Inget svar från servern. Skicka den igen – du betalar inte två gånger.",
 
   trophyClubHost: "Bjud in {friends} vänner som spelar",
-  fromFriends: "Bjud in {friends} vänner som spelar"
+  fromFriends: "Bjud in {friends} vänner som spelar",
+
+  trophyTeamFounder: "Skapa ett lag"
 } as const satisfies ShopMessages;

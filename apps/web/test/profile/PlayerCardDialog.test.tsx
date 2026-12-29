@@ -93,6 +93,38 @@ describe("another player's card", () => {
     expect(screen.queryByRole("img", { name: /Tree/u })).toBeNull();
   });
 
+  it.each([
+    ["another player's", false],
+    ["the player's own", true]
+  ] as const)("names the team on %s card by its crest, its name and its tag, and there is nothing to press on it", async (_whose, own) => {
+    profileServer({ ...FULL, tree: 5, team: { name: "Night Owls", tag: "OWL", crest: "1-11-1-1-2-1-v1" } });
+    await open({ own });
+    const team = screen.getByRole("group", { name: "Teams" });
+    expect(team.textContent).toBe("Night Owls [OWL]");
+    expect(team.querySelector("img")?.getAttribute("src")).toMatch(/\/teams\/crest\/1-11-1-1-2-1-v1\?s=\d+$/u);
+    expect(within(team).queryAllByRole("button")).toEqual([]);
+    expect(team.closest("button, a, [tabindex='0']")).toBeNull();
+    // With who it is, before all that they have won.
+    expect(team.closest(".cardHead")).not.toBeNull();
+  });
+
+  it("has the sign of Teams where the crest does not come", async () => {
+    profileServer({ ...FULL, team: { name: "Night Owls", tag: "OWL", crest: "1-11-1-1-2-1-v1" } });
+    await open();
+    const team = screen.getByRole("group", { name: "Teams" });
+    act(() => void fireEvent.error(team.querySelector("img")!));
+    expect(team.querySelector("img")).toBeNull();
+    expect(team.querySelector(".reliefIcon")).not.toBeNull();
+    expect(team.textContent).toBe("Night Owls [OWL]");
+  });
+
+  it("of a player without a team says nothing of teams and keeps no place for one", async () => {
+    profileServer(FULL);
+    const card = await open();
+    expect(screen.queryByRole("group", { name: "Teams" })).toBeNull();
+    expect([...card.querySelector(".cardPerson")!.children].map((part) => part.className)).toEqual([expect.stringContaining("lobbyProfileAvatarWrap"), "cardWords"]);
+  });
+
   it("without a trophy and a game says so, with a win rate of 0%", async () => {
     profileServer(EMPTY);
     const card = await open();
@@ -141,7 +173,7 @@ describe("the player's own card", () => {
   it("has a place to press for each trophy there is, which opens all the trophies there are to earn", async () => {
     profileServer(FULL, { earned: EARNED, showcase: ["trophy.win-streak"] });
     const card = await open({ own: true });
-    expect(within(card).getAllByRole("listitem").map((item) => within(item).getByRole("button").textContent)).toEqual(["Win Streak", ...Array.from({ length: 7 }, () => "+Empty")]);
+    expect(within(card).getAllByRole("listitem").map((item) => within(item).getByRole("button").textContent)).toEqual(["Win Streak", ...Array.from({ length: 8 }, () => "+Empty")]);
     await press(within(card).getAllByRole("button", { name: "Empty" })[1]!);
     expect(fields()).toEqual([
       "Cup Champion",
@@ -151,7 +183,8 @@ describe("the player's own card", () => {
       "Classic ChampionWin 25 rated Classic games",
       "Win Streak",
       "High RollerOwn goods worth 10,000,000",
-      "Club HostInvite 25 friends who play"
+      "Club HostInvite 25 friends who play",
+      "Team FounderCreate a team"
     ]);
     expect(pressed()).toEqual(["Win Streak"]);
   });
@@ -190,7 +223,7 @@ describe("the player's own card", () => {
     const card = await open({ own: true });
     expect(card.textContent).toContain("No trophies yet");
     await press(within(card).getAllByRole("button", { name: "Empty" })[0]!);
-    expect(screen.getAllByRole("listitem").map((item) => within(item).getByRole<HTMLButtonElement>("button").disabled)).toEqual(Array.from({ length: 8 }, () => true));
+    expect(screen.getAllByRole("listitem").map((item) => within(item).getByRole<HTMLButtonElement>("button").disabled)).toEqual(Array.from({ length: 9 }, () => true));
     expect(document.activeElement).toBe(button("OK"));
   });
 

@@ -272,7 +272,7 @@ const loadouts =
       })
     : undefined;
 // The card each player shows to others.
-const profiles = wallet && loadouts && isProfileStore(storage) ? new ProfileService({ store: storage, wallet, loadouts, ...deeds }) : undefined;
+const profiles = wallet && loadouts && isProfileStore(storage) ? new ProfileService({ store: storage, wallet, loadouts, ...deeds, areTeamsOn: () => switches.isOn("teams") }) : undefined;
 // A player's own finished multiplayer games, to look back at.
 const reviews = isReviewStore(storage) ? new ReviewService({ store: storage }) : undefined;
 // Fāze 4: veikals (tēmu pirkšana par monētām) virs maka. Īpašumtiesības atvasinātas no ledger.
@@ -634,6 +634,7 @@ const teams: TeamsModule | undefined =
         accounts: storage,
         words: chatModeration,
         onBalance: (userId, balance) => gateway.sendToAccount(userId, { type: "WALLET_UPDATED", balance }),
+        onFounded: (userId) => void parcels?.look(userId),
         arePayoutsOn: () => switches.isOn("teamPayouts"),
         leaderMail: emailSender && { sender: emailSender, isOn: () => switches.isOn("teams"), gameUrl: config.email.appBaseUrl },
         hub,

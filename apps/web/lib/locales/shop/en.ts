@@ -402,5 +402,7 @@ export const en = {
   giftNoAnswer: "No answer from the server. Send it again: you won't pay twice.",
 
   trophyClubHost: "Invite {friends} friends who play",
-  fromFriends: "Invite {friends} friends who play"
+  fromFriends: "Invite {friends} friends who play",
+
+  trophyTeamFounder: "Create a team"
 } as const;

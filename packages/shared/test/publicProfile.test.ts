@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { FRIENDS_CONFIG, profileAnswerSchema, profileChoiceSchema, publicProfileSchema, SHOWCASE_SIZE, TROPHIES, type PublicProfile } from "../src/index.js";
+import { FRIENDS_CONFIG, profileAnswerSchema, profileChoiceSchema, publicProfileSchema, SHOWCASE_SIZE, TROPHIES, TROPHY_IDS, type PublicProfile } from "../src/index.js";
 
 const PROFILE: PublicProfile = {
   username: "Marta",
@@ -46,10 +46,15 @@ describe("a player's public profile", () => {
 });
 
 describe("the trophies", () => {
-  it("are eight with that of the 25th invited friend, and say how many friends that takes", () => {
-    expect(TROPHIES.filter((trophy) => !("hidden" in trophy))).toHaveLength(8);
+  it("are nine with that of the 25th invited friend, and say how many friends that takes", () => {
+    expect(TROPHIES.filter((trophy) => !("hidden" in trophy))).toHaveLength(9);
     expect(FRIENDS_CONFIG.hostSteps.trophy).toBe(25);
     expect(TROPHIES.find(({ id }) => id === "trophy.club-host")).toEqual({ id: "trophy.club-host", name: "Club Host", condition: "Invite 25 friends who play" });
+  });
+
+  it("have the one for founding a team after all the others that can be earned", () => {
+    expect(TROPHY_IDS.at(-1)).toBe("trophy.team-founder");
+    expect(TROPHIES.find(({ id }) => id === "trophy.team-founder")).toEqual({ id: "trophy.team-founder", name: "Team Founder", condition: "Create a team" });
   });
 });
 
@@ -74,6 +79,21 @@ describe("the step of the Domino Tree", () => {
   it("is read by a client, and one it does not know costs nobody the card", () => {
     expect(profileAnswerSchema.parse({ ...PROFILE, tree: 3 })).toEqual({ ...PROFILE, tree: 3 });
     expect(profileAnswerSchema.parse({ ...PROFILE, tree: 9 })).toEqual(PROFILE);
+  });
+});
+
+describe("the team of a player", () => {
+  const team = { name: "Night Owls", tag: "OWL", crest: "1-11-1-1-2-1-v1" };
+
+  it("is told by its name, its tag and its crest, and by nothing that leads to it", () => {
+    expect(publicProfileSchema.parse({ ...PROFILE, team })).toEqual({ ...PROFILE, team });
+    for (const more of [{ teamId: "t1" }, { level: 3 }, { leaderId: "u1" }]) expect(publicProfileSchema.safeParse({ ...PROFILE, team: { ...team, ...more } }).success, JSON.stringify(more)).toBe(false);
+    expect(publicProfileSchema.safeParse({ ...PROFILE, team: null }).success, "who has none has no such field").toBe(false);
+  });
+
+  it("is read by a client, with what a newer server tells of it left out, and one it cannot read costs nobody the card", () => {
+    expect(profileAnswerSchema.parse({ ...PROFILE, team: { ...team, level: 12 } })).toEqual({ ...PROFILE, team });
+    for (const unread of [null, "Night Owls", { name: "Night Owls" }, { ...team, crest: 7 }]) expect(profileAnswerSchema.parse({ ...PROFILE, team: unread }), JSON.stringify(unread)).toEqual(PROFILE);
   });
 });
 

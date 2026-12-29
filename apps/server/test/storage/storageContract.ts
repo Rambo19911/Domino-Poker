@@ -1847,7 +1847,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
     });
 
     describe("a player's profile", () => {
-      const NEW = { publicStats: true, showcase: null, games: 0, wins: 0, classicWins: 0, ratedClassicWins: 0, cupsWon: 0, longestWinRun: 0, patron: false };
+      const NEW = { publicStats: true, showcase: null, games: 0, wins: 0, classicWins: 0, ratedClassicWins: 0, cupsWon: 0, longestWinRun: 0, patron: false, team: null, hasFoundedTeam: false };
       const facts = async (userId = "user-1") => (await storage.getProfileOf(userId))!;
       /** Multiplayer games one after the other, by the place taken in each. */
       const play = async (places: readonly number[], more: { readonly userId?: string; readonly mode?: "sp" | "mp"; readonly from?: number } = {}) => {

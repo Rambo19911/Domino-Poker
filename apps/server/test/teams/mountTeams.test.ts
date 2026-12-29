@@ -60,7 +60,7 @@ describe("the loop of Teams", () => {
     await module?.stop();
     let first: Promise<void> | undefined;
     module = await mountTeams({
-      db: storage, pictures: storage, accounts: storage, words: { list: () => [], filter: (text) => text }, onBalance: (...news) => told.push(news), arePayoutsOn: () => arePayoutsOn,
+      db: storage, pictures: storage, accounts: storage, words: { list: () => [], filter: (text) => text }, onBalance: (...news) => told.push(news), onFounded: () => undefined, arePayoutsOn: () => arePayoutsOn,
       hub: { onlineSince: (userId) => here.get(userId), isOnline: (userId) => here.has(userId), toUser: (...news) => heard.push(news), circleChanged: (userId) => circles.push(userId) }, clock: () => now, log: (line) => log.push(line),
       draw: async (design) => {
         await new Promise((resolve) => setTimeout(resolve, 5));

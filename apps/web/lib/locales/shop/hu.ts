@@ -403,5 +403,7 @@ export const hu = {
   giftNoAnswer: "A szerver nem válaszol. Küldd el újra: nem fizetsz kétszer.",
 
   trophyClubHost: "Hívj meg {friends} barátot, akik játszanak is",
-  fromFriends: "Hívj meg {friends} barátot, akik játszanak is"
+  fromFriends: "Hívj meg {friends} barátot, akik játszanak is",
+
+  trophyTeamFounder: "Hozz létre egy csapatot"
 } as const satisfies ShopMessages;

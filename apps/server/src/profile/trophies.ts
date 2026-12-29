@@ -3,7 +3,7 @@ import { FRIENDS_CONFIG, getStoreItem, ownedWithGrants, TROPHY_IDS, vaultLevels,
 import type { ProfileRecord } from "../storage/ProfileStore.js";
 
 /** All that trophies are told from. */
-export interface TrophyFacts extends RewardFacts, Pick<ProfileRecord, "cupsWon" | "ratedClassicWins" | "longestWinRun"> {
+export interface TrophyFacts extends RewardFacts, Pick<ProfileRecord, "cupsWon" | "ratedClassicWins" | "longestWinRun" | "hasFoundedTeam"> {
   /** Ids of the items bought. */
   readonly bought: readonly string[];
   /** `weekly:<week>:<task>` for each weekly task whose reward was taken. */
@@ -28,7 +28,8 @@ const EARNED: Readonly<Record<TrophyId, (facts: TrophyFacts) => boolean>> = {
   "trophy.classic-champion": ({ ratedClassicWins }) => ratedClassicWins >= 25,
   "trophy.win-streak": ({ longestWinRun }) => longestWinRun >= 5,
   "trophy.high-roller": ({ bought }) => worth(bought) >= 10_000_000,
-  "trophy.club-host": ({ friendsPlayed }) => friendsPlayed >= FRIENDS_CONFIG.hostSteps.trophy
+  "trophy.club-host": ({ friendsPlayed }) => friendsPlayed >= FRIENDS_CONFIG.hostSteps.trophy,
+  "trophy.team-founder": ({ hasFoundedTeam }) => hasFoundedTeam
 };
 
 /** The trophies these facts earn, in the order they are shown. */
