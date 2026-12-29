@@ -167,6 +167,12 @@ export class TeamService {
     if (team !== undefined) await this.isLedWell(team, now);
   }
 
+  /** An account was banned. Also a team it does not lead is looked at once it is held: at this moment it may be handed to it. */
+  async wasBanned(userId: string): Promise<void> {
+    const team = await this.teams.leadership(userId, this.options.clock());
+    if (team !== undefined) await this.checkLeader(team.teamId);
+  }
+
   /** False: somebody else leads the team from now on, or it is gone. Nothing is written or locked where nothing changes. */
   private async isLedWell(team: Leadership, now: number): Promise<boolean> {
     if (this.teams.isLedWell(team, now)) return true;

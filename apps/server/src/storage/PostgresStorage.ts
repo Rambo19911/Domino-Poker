@@ -14,7 +14,8 @@ import {
   type AdminPlayerRow,
   type AdminSessionRecord,
   type AdminStore,
-  coinFlowLineSql,
+  allCoinsSql,
+  coinFlowsSql,
   dailyLoginsSql,
   type CoinFlow,
   type BanListEntry,
@@ -91,6 +92,7 @@ import {
 import { addSoloGameSql, columnsOf, findSoloGameSql, finishSoloGameSql, removalOf, removeOpenSoloGamesSql, rowToSoloGame, type NewSoloGame, type SoloGame, type SoloGameRow, type SoloGameStore } from "./SoloGameStore.js";
 import { checked, statementSql, type Script, type ScriptRunner, type Step } from "./script.js";
 import type { SpTokenRecord, SpTokenStore } from "./SpTokenStore.js";
+import { deleteBy, deletion, isDeletion, leaveForGood, silentFarewell, type Deletion, type Farewell } from "./TeamStore.js";
 import {
   slotSpinRowToRecord,
   type SlotSpinRecord,
@@ -848,51 +850,8 @@ export class PostgresStorage
     await this.pool.query(`DELETE FROM auth_tokens WHERE user_id = $1`, [userId]);
   }
 
-  async hardDeleteUser(userId: string): Promise<HardDeleteOutcome> {
-    const client = await this.pool.connect();
-    try {
-      await client.query("BEGIN");
-      // The account's cups are held to the end: a cup that starts now waits for this, or this for it, and then sees it running.
-      const cups = await client.query<{ state: string }>(`${accountCupsSql("$1")} FOR SHARE OF c`, [userId]);
-      if (holdsAccount(cups.rows.map((row) => row.state))) {
-        await client.query("ROLLBACK");
-        return "in_cup";
-      }
-      // Then the wallet and the account, in the order the ledger takes them: a donation's coins under way are taken before
-      // this looks, and none are taken after it. A donation being opened waits for the account too (`openDonation`).
-      await client.query(`SELECT 1 FROM coin_balances WHERE user_id = $1 FOR UPDATE`, [userId]);
-      await client.query(`SELECT 1 FROM users WHERE id = $1 FOR UPDATE`, [userId]);
-      if (((await client.query(accountDonationsSql("$1"), [userId])).rowCount ?? 0) > 0) {
-        await client.query("ROLLBACK");
-        return "in_cup";
-      }
-      // Two who blocked each other share these rows, and the deletion of an account takes its own ones first: two deleted
-      // at once would each hold what the other needs. In one order the later one waits. Friends share one row, so they do anyway.
-      await client.query(`SELECT 1 FROM user_blocks WHERE user_id = $1 OR blocked_id = $1 ORDER BY user_id, blocked_id FOR UPDATE`, [userId]);
-      // The books of a team name the account twice in a row. Left to `ON DELETE SET NULL` the row is changed once for each name,
-      // and for a row it has changed before PostgreSQL looks up the team too: it would wait for whoever holds the team, who
-      // may wait for the wallet or the account held here. Changed once, the row asks for no team.
-      await client.query(
-        `UPDATE team_ledger SET member_id = NULLIF(member_id, $1), by_id = NULLIF(by_id, $1) WHERE member_id = $1 OR by_id = $1`,
-        [userId]
-      );
-      await client.query(`UPDATE cup_donations SET display_name = $2 WHERE user_id = $1`, [userId, FORMER_PLAYER]);
-      // PIRMS dzēšanas anonimizē piesaistītās login_attempts rindas (FK SET NULL anulē tikai
-      // user_id, bet username_tried/ip/user_agent saglabātu PII — Codex/D5). Tad DELETE users.
-      await client.query(
-        `UPDATE login_attempts SET username_tried = '[deleted]', ip = NULL, user_agent = NULL
-           WHERE user_id = $1`,
-        [userId]
-      );
-      const result = await client.query(`DELETE FROM users WHERE id = $1`, [userId]);
-      await client.query("COMMIT");
-      return (result.rowCount ?? 0) > 0 ? "deleted" : "not_found";
-    } catch (error) {
-      await client.query("ROLLBACK").catch(() => undefined);
-      throw error;
-    } finally {
-      client.release();
-    }
+  async hardDeleteUser(userId: string, farewell: Farewell = silentFarewell()): Promise<HardDeleteOutcome> {
+    return deleteBy(() => this.inTransaction((client) => deleteIn(client, userId, farewell), isDeletion), farewell);
   }
 
   async accountInCup(userId: string): Promise<boolean> {
@@ -1170,12 +1129,7 @@ export class PostgresStorage
   }
 
   async runScript<T>(script: Script<T>, keep: (answer: T) => boolean): Promise<T> {
-    return this.inTransaction(async (client) => {
-      const steps = checked(script, keep);
-      let step = steps.next();
-      while (!step.done) step = steps.next(await takeStep(client, step.value));
-      return step.value;
-    }, keep);
+    return this.inTransaction((client) => runSteps(client, checked(script, keep)), keep);
   }
 
   /** `run` vienā transakcijā; kļūda vai rezultāts, ko `keep` noraida, to atritina. */
@@ -2224,8 +2178,8 @@ export class PostgresStorage
     return this.scalar(`SELECT COUNT(*) AS v FROM matches`);
   }
 
-  async sumCoinBalances(): Promise<number> {
-    return this.scalar(`SELECT COALESCE(SUM(balance), 0) AS v FROM coin_balances`);
+  async sumAllCoins(): Promise<number> {
+    return this.scalar(allCoinsSql);
   }
 
   async countActiveBans(now: number): Promise<number> {
@@ -2264,16 +2218,7 @@ export class PostgresStorage
   }
 
   async coinFlows(sinceMs: number): Promise<readonly CoinFlow[]> {
-    const result = await this.pool.query<CoinFlowRow>(
-      `SELECT ${coinFlowLineSql} AS reason,
-              SUM(CASE WHEN delta > 0 THEN delta ELSE 0 END) AS inflow,
-              SUM(CASE WHEN delta < 0 THEN -delta ELSE 0 END) AS outflow,
-              COUNT(DISTINCT user_id) AS players
-         FROM coin_ledger WHERE created_at >= $1
-        GROUP BY 1 ORDER BY SUM(ABS(delta)) DESC, 1 ASC`,
-      [sinceMs]
-    );
-    return result.rows.map(rowToCoinFlow);
+    return (await this.pool.query<CoinFlowRow>(coinFlowsSql("$1"), [sinceMs])).rows.map(rowToCoinFlow);
   }
 
   // --- Segmenti (Fāze 4A.2) ---
@@ -2835,6 +2780,37 @@ async function holdWallet(client: PgPoolClient, userId: string, now: number): Pr
 }
 
 /** One step of a script in its transaction. */
+async function runSteps<T>(client: PgPoolClient, steps: Script<T>): Promise<T> {
+  let step = steps.next();
+  while (!step.done) step = steps.next(await takeStep(client, step.value));
+  return step.value;
+}
+
+/** The deletion of an account (`hardDeleteUser`). Whatever `isDeletion` says no to must be rolled back. */
+async function deleteIn(client: PgPoolClient, userId: string, farewell: Farewell): Promise<Deletion> {
+  // The account's cups are held to the end: a cup that starts now waits for this, or this for it, and then sees it running.
+  const cups = await client.query<{ state: string }>(`${accountCupsSql("$1")} FOR SHARE OF c`, [userId]);
+  if (holdsAccount(cups.rows.map((row) => row.state))) return deletion("in_cup");
+  // Then its team, the wallet and the account, in the order the ledger takes the last two: a donation's coins under way are taken
+  // before this looks, and none are taken after it. A donation being opened waits for the account too (`openDonation`).
+  const changed = await runSteps(client, leaveForGood(userId, farewell));
+  if (changed === "moved") return deletion("moved");
+  if (((await client.query(accountDonationsSql("$1"), [userId])).rowCount ?? 0) > 0) return deletion("in_cup");
+  // Two who blocked each other share these rows, and the deletion of an account takes its own ones first: two deleted
+  // at once would each hold what the other needs. In one order the later one waits. Friends share one row, so they do anyway.
+  await client.query(`SELECT 1 FROM user_blocks WHERE user_id = $1 OR blocked_id = $1 ORDER BY user_id, blocked_id FOR UPDATE`, [userId]);
+  await client.query(`UPDATE cup_donations SET display_name = $2 WHERE user_id = $1`, [userId, FORMER_PLAYER]);
+  // PIRMS dzēšanas anonimizē piesaistītās login_attempts rindas (FK SET NULL anulē tikai
+  // user_id, bet username_tried/ip/user_agent saglabātu PII — Codex/D5). Tad DELETE users.
+  await client.query(
+    `UPDATE login_attempts SET username_tried = '[deleted]', ip = NULL, user_agent = NULL
+       WHERE user_id = $1`,
+    [userId]
+  );
+  const result = await client.query(`DELETE FROM users WHERE id = $1`, [userId]);
+  return deletion((result.rowCount ?? 0) > 0 ? "deleted" : "not_found", changed);
+}
+
 async function takeStep(client: PgPoolClient, step: Step): Promise<unknown> {
   if ("wallet" in step) return holdWallet(client, step.wallet, step.now);
   if ("ledger" in step) return applyLedgerIn(client, step.ledger);

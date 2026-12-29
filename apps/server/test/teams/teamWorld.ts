@@ -266,7 +266,8 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     sayToAll: (text: string): void => said.add(text),
     now: (): number => clock.now(),
     pass: (ms: number): void => clock.advance(ms),
-    deleteAccount: (name: Name) => storage.hardDeleteUser(idOf(name)),
+    /** As the admin's panel does it. */
+    deleteAccount: (name: Name) => storage.hardDeleteUser(idOf(name), teams.farewellTo(idOf(name))),
     /** As the loop does it on the day. */
     closeDisbanded: (teamId: string) => new TeamStore(storage, { onlineSince: () => undefined, absentSince: () => -Infinity }).closeDisbanded(teamId, clock.now())
   };

@@ -1,9 +1,11 @@
+import { TEAM_PRICE } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AdminAnalyticsService } from "../../src/admin/AdminAnalyticsService.js";
 import type { LedgerWriteReason } from "../../src/storage/CoinStore.js";
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
+import { TeamStore } from "../../src/storage/TeamStore.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
 import { createTestSchema, postgresUrl } from "../cup/pgSchema.js";
 
@@ -55,6 +57,9 @@ describe.each([
     });
 
     afterEach(() => teardown());
+
+    /** As the first page of the panel says it. */
+    const allCoins = async () => (await service.overview()).totalCoins;
 
     async function move(userId: string, reason: LedgerWriteReason, delta: number, daysAgo: number): Promise<void> {
       nextId += 1;
@@ -125,7 +130,7 @@ describe.each([
         { reason: "signup", inflow: 10_000, outflow: 0, players: 2 },
         { reason: "store_spend", inflow: 0, outflow: 2_000, players: 2 }
       ]);
-      expect(await storage.sumCoinBalances()).toBe(8_000);
+      expect(await allCoins()).toBe(8_000);
     });
 
     it("shows boss tickets on a line of their own, beside the gifts", async () => {
@@ -152,7 +157,7 @@ describe.each([
 
     it("in minus out is exactly how much the balances changed", async () => {
       await move("ann", "signup", 5000, 40);
-      const before = await storage.sumCoinBalances();
+      const before = await allCoins();
       await move("ben", "signup", 5000, 3);
       await move("ann", "store_purchase", -1500, 2);
       await move("ben", "admin_adjust", -250, 1);
@@ -160,8 +165,58 @@ describe.each([
 
       const rows = await service.coins(7);
       const net = rows.reduce((sum, row) => sum + row.inflow - row.outflow, 0);
-      expect(net).toBe((await storage.sumCoinBalances()) - before);
+      expect(net).toBe((await allCoins()) - before);
       expect(net).toBe(3470);
+    });
+
+    describe("what the bank of a team holds", () => {
+      let teams: TeamStore;
+      let teamId: string;
+
+      /** Ann leads a team and Ben is in it; all of that was longer ago than any day that is asked for. */
+      beforeEach(async () => {
+        teams = new TeamStore(storage, { onlineSince: () => undefined, absentSince: () => -Infinity });
+        const then = NOW - 40 * DAY_MS;
+        await move("ann", "admin_adjust", TEAM_PRICE + 2_000, 40);
+        await move("ben", "admin_adjust", 500, 40);
+        const [name, tag] = ["Owls", "OWL"].map((text) => ({ ok: true, text, key: text }) as const);
+        const answer = await teams.found({ founderId: "ann", pressId: "press", name: name!, tag: tag!, crest: "1-1-1-1-2-1-v1" }, then);
+        if (typeof answer === "string") throw new Error(answer);
+        teamId = answer.teamId;
+        await teams.apply("ben", teamId, then);
+        await teams.letIn({ leaderId: "ann", teamId, applicantId: "ben" }, then);
+      });
+
+      const deposit = (userId: string, amount: number, daysAgo = 0) => teams.deposit({ userId, teamId, pressId: `${userId}+${amount}`, amount }, NOW - daysAgo * DAY_MS);
+      const give = (memberId: string, amount: number) => teams.give({ leaderId: "ann", teamId, pressId: `to ${memberId}`, memberId, amount }, NOW);
+
+      it("is counted with all coins: a deposit leaves them as many as they were, and so do a gift and a share", async () => {
+        expect(await allCoins()).toBe(2_500);
+        await deposit("ann", 700);
+        expect(await allCoins()).toBe(2_500);
+        await deposit("ben", 300);
+        await give("ben", 200);
+        expect(await teams.remove({ leaderId: "ann", teamId, memberId: "ben", reason: "x" }, NOW)).toMatchObject({ share: expect.any(Number) });
+        expect(await allCoins()).toBe(2_500);
+      });
+
+      it("comes and goes on the lines of its members; what is burned with the team is gone, and in minus out still says it", async () => {
+        const before = await allCoins();
+        await deposit("ann", 5, 8);
+        await deposit("ann", 700);
+        await deposit("ben", 300);
+        await give("ben", 200);
+        expect(await service.coins(7)).toEqual([
+          { reason: "team_deposit", inflow: 1_000, outflow: 1_000, players: 2 },
+          { reason: "team_grant", inflow: 200, outflow: 200, players: 1 }
+        ]);
+
+        await teams.leave("ben", teamId, NOW);
+        await teams.leave("ann", teamId, NOW);
+        expect(await service.coins(7)).toContainEqual({ reason: "team_burned", inflow: 0, outflow: 805, players: 0 });
+        const net = (await service.coins(30)).reduce((sum, row) => sum + row.inflow - row.outflow, 0);
+        expect([net, (await allCoins()) - before]).toEqual([-805, -805]);
+      });
     });
   });
 });

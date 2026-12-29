@@ -203,7 +203,10 @@ const banService =
         audit: adminAudit,
         clock,
         emailSender,
-        onUserBanned: (userId) => endSessions(userId, "Your account has been banned.", false)
+        onUserBanned: (userId) => {
+          endSessions(userId, "Your account has been banned.", false);
+          teams?.banned(userId);
+        }
       })
     : undefined;
 // Čata moderācija (Fāze 3.2): bloķēto vārdu filtrs + admin paziņojumi. Pieejama admin-spējīgai
@@ -328,7 +331,7 @@ const adminGovernance =
     ? new AdminPlayerGovernanceService(storage, wallet, adminAudit, clock, (userId) => {
         endSessions(userId, "Your account has been deleted.", true);
         gatewayHolder.hub?.circleChanged(userId);
-      }, () => gatewayHolder.hub)
+      }, () => gatewayHolder.hub, () => teams)
     : undefined;
 // Fāze: padziļinātā spēlētāja statistika. Abas glabātuves implementē PlayerStatsStore.
 const playerStats = isPlayerStatsStore(storage)

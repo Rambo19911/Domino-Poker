@@ -153,13 +153,31 @@ export interface LoginUserAgent {
 const SPEND_LINE: Readonly<Record<SpendKind, string>> = { gift: "store_spend", boss_ticket: "boss_ticket" };
 
 /** SQL of the report's line a ledger row belongs to, the same in both dialects: its reason, and for a spend, whose `ref` is `<kind>:<uuid>`, its kind's own. */
-export const coinFlowLineSql = `CASE ${Object.entries(SPEND_LINE)
+const coinFlowLineSql = `CASE ${Object.entries(SPEND_LINE)
   .map(([kind, line]) => `WHEN reason = 'store_spend' AND ref LIKE '${kind}:%' THEN '${line}'`)
   .join(" ")} ELSE reason END`;
 
+/**
+ * SQL of the report, the same in both dialects: what every purse and every bank of a team gained and lost, by line. What goes from
+ * a purse into a bank or back stands in both, and is on one line twice: in and out. So in minus out is what all coins changed by.
+ * Parameter: since when.
+ */
+export const coinFlowsSql = (since: "$1" | "?1"): string =>
+  `SELECT line AS reason,
+          SUM(CASE WHEN delta > 0 THEN delta ELSE 0 END) AS inflow,
+          SUM(CASE WHEN delta < 0 THEN -delta ELSE 0 END) AS outflow,
+          COUNT(DISTINCT account) AS players
+     FROM (SELECT ${coinFlowLineSql} AS line, delta, user_id AS account FROM coin_ledger WHERE created_at >= ${since}
+            UNION ALL
+           SELECT 'team_' || reason, delta, member_id FROM team_ledger WHERE created_at >= ${since}) moved
+    GROUP BY line ORDER BY SUM(ABS(delta)) DESC, line ASC`;
+
+/** SQL of all coins there are, the same in both dialects. In one question: what goes from a purse into a bank meanwhile is counted once. */
+export const allCoinsSql = `SELECT (SELECT COALESCE(SUM(balance), 0) FROM coin_balances) + (SELECT COALESCE(SUM(bank), 0) FROM teams) AS v`;
+
 /** The coins one line of the report brought in and took out. Both sums are zero or more. */
 export interface CoinFlow {
-  /** The ledger's reason, or the line of a kind of spend. */
+  /** The ledger's reason, or the line of a kind of spend. Of a team's bank it is `team_` and the reason in its own books. */
   readonly reason: string;
   readonly inflow: number;
   readonly outflow: number;
@@ -264,8 +282,8 @@ export interface AdminStore {
   /** Atšķirīgi konti ar VEIKSMĪGU login kopš `sinceMs` ("successful-login active users"); who registered then counts. */
   countActiveUsers(sinceMs: number): Promise<number>;
   countMatches(): Promise<number>;
-  /** Kopējās materializētās monētu bilances (rindas eksistē tikai pēc pirmā `getBalance`). */
-  sumCoinBalances(): Promise<number>;
+  /** Kopējās materializētās monētu bilances (rindas eksistē tikai pēc pirmā `getBalance`), and what the banks of the teams hold. */
+  sumAllCoins(): Promise<number>;
   countActiveBans(now: number): Promise<number>;
   /** Konta reģistrācijas pa dienām kopš `sinceMs` (epohas-dienas indekss). */
   dailyRegistrations(sinceMs: number): Promise<readonly DailyCount[]>;

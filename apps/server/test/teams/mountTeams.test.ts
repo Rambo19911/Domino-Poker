@@ -186,7 +186,6 @@ describe("the loop of Teams", () => {
 
     it("a team that could not be looked at is looked at again in the next round, and only that one", async () => {
       const other = await found("cat");
-      rows(`INSERT INTO bans (id, user_id, reason, kind, duration_label, created_at, created_by) VALUES ('ban', 'cat', 'x', 'permanent', 'x', 1, 'admin')`);
       await storage.createUser({ id: "dan", username: "dan", usernameNorm: "dan", passwordHash: "h", avatar: "avatar-01", createdAt: 1, updatedAt: 1 });
       put(other, "dan");
       seen("dan", now);
@@ -199,6 +198,69 @@ describe("the loop of Teams", () => {
       rows(`UPDATE teams SET leader_id = 'cat' WHERE id = '${other}'`);
       await roundAt(now + MINUTE);
       expect([leaderOf(teamId), leaderOf(other)]).toEqual(["bob", "cat"]);
+    });
+
+    const ban = (userId: string) => rows(`INSERT INTO bans (id, user_id, reason, kind, duration_label, created_at, created_by) VALUES ('of ${userId}', '${userId}', 'x', 'permanent', 'x', 1, 'admin')`);
+    /** What the chat has told since the team was founded. */
+    const told = (id = teamId) => (rows(`SELECT kind FROM team_messages WHERE team_id = '${id}' AND seq > 1 ORDER BY seq`) as readonly { kind: string }[]).map(({ kind }) => kind);
+
+    it("whoever is banned leads no longer from that moment on, also just after a start; the ban of anybody else changes no team", async () => {
+      const { banned, settled } = await start();
+      for (const id of ["cat", "bob"]) {
+        ban(id);
+        banned(id);
+      }
+      await settled();
+      expect([leaderOf(teamId), told()]).toEqual(["ann", []]);
+
+      rows("DELETE FROM bans");
+      ban("ann");
+      banned("ann");
+      await settled();
+      expect([leaderOf(teamId), told(), log]).toEqual(["bob", ["leader"], []]);
+    });
+
+    it("a ban nobody told the teams of, a leader who is gone and a team nobody is in are made good in the first round after a start, and once", async () => {
+      const empty = await found("cat");
+      rows("DELETE FROM users WHERE id = 'cat'");
+      ban("ann");
+      await start();
+      expect([leaderOf(teamId), told()]).toEqual(["bob", ["leader"]]);
+      expect([rows("SELECT id FROM teams WHERE closed_at IS NOT NULL"), told(empty)]).toEqual([[{ id: empty }], []]);
+
+      rows("DELETE FROM users WHERE id = 'bob'");
+      await roundAt(now + MINUTE);
+      await roundAt(now + MINUTE);
+      expect([leaderOf(teamId), told(), log]).toEqual(["ann", ["leader", "leader"], []]);
+    });
+
+    it("a ban the database could not look at is made good in the next round, and the log names nobody", async () => {
+      let isDown = false;
+      const db: ScriptRunner = { runScript: (script, keep) => (isDown ? Promise.reject(new Error("secret words")) : storage.runScript(script, keep)) };
+      const { banned, settled } = await start({ db });
+      ban("ann");
+      isDown = true;
+      banned("ann");
+      await settled();
+      isDown = false;
+      expect([leaderOf(teamId), log]).toEqual(["ann", ["[teams] looking who leads the team of somebody who was banned failed (Error)"]]);
+      await roundAt(now + 1);
+      expect(leaderOf(teamId)).toBe("bob");
+    });
+
+    it("a leader who is deleted is followed by whoever is here, by the clock of the server; their circle is looked at anew", async () => {
+      const { farewellTo, settled } = await start();
+      put(teamId, "cat");
+      // Nothing has closed the books of the day in which she played last.
+      await play("ann", now);
+      now += DAY;
+      here.set("cat", now);
+      circles.length = 0;
+      expect(await storage.hardDeleteUser("ann", farewellTo("ann"))).toBe("deleted");
+      await settled();
+      expect([leaderOf(teamId), told(), circles]).toEqual(["cat", ["left", "leader"], ["ann"]]);
+      expect(rows(`SELECT DISTINCT created_at FROM team_messages WHERE team_id = '${teamId}' AND kind = 'left'`)).toEqual([{ created_at: now }]);
+      expect(rows(`SELECT closed_through, played_days FROM teams WHERE id = '${teamId}'`)).toEqual([{ closed_through: "20270112", played_days: 1 }]);
     });
   });
 

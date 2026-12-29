@@ -1,10 +1,12 @@
-import type { social } from "@domino-poker/shared";
+import { TEAM_PRICE, type social } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AdminAuditService } from "../../src/admin/AdminAuditService.js";
 import { AdminPlayerGovernanceService } from "../../src/admin/AdminPlayerGovernanceService.js";
 import { FriendStore } from "../../src/storage/FriendStore.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
+import { TeamChatStore } from "../../src/storage/TeamChatStore.js";
+import { TeamStore, type Farewell } from "../../src/storage/TeamStore.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
 
 const SECRET_HASH = "scrypt$TOP-SECRET-HASH";
@@ -126,9 +128,84 @@ describe("AdminPlayerGovernanceService", () => {
       await friends.ask("u-1", "bob", 1);
       const hub = { isOnline: () => true, toUser: () => { throw new Error("no line"); } };
       const lines: unknown[] = [];
-      const failing = new AdminPlayerGovernanceService(storage, wallet, audit, () => now, undefined, () => hub, (line) => lines.push(line));
+      const failing = new AdminPlayerGovernanceService(storage, wallet, audit, () => now, undefined, () => hub, () => undefined, (line) => lines.push(line));
       expect(await failing.deletePlayer("u-1", {})).toBe("deleted");
       expect(lines).toHaveLength(1);
+    });
+  });
+
+  describe("of a member of a team", () => {
+    let teams: TeamStore;
+    let teamId: string;
+    const presence = { onlineSince: () => undefined, absentSince: () => -Infinity };
+
+    /** Bob leads the team, and Alice has come into it. */
+    beforeEach(async () => {
+      teams = new TeamStore(storage, presence);
+      await storage.createUser({ id: "bob", username: "Bob", usernameNorm: "bob", passwordHash: SECRET_HASH, avatar: "avatar-01", createdAt: 1, updatedAt: 1 });
+      await storage.applyLedger({ id: "b", userId: "bob", delta: TEAM_PRICE + 900, reason: "admin_adjust", ref: "b", now: 1 });
+      await storage.applyLedger({ id: "a", userId: "u-1", delta: 1_000, reason: "admin_adjust", ref: "a", now: 1 });
+      teamId = await teamOf("bob", "Night Owls", "OWL", 2);
+      await joinIt(3);
+    });
+    const teamOf = async (founderId: string, name: string, tag: string, at: number): Promise<string> => {
+      const wish = { founderId, pressId: `press ${name}`, crest: "1-1-1-1-2-1-v1", name: { ok: true, text: name, key: name }, tag: { ok: true, text: tag, key: tag } } as const;
+      const answer = await teams.found(wish, at);
+      if (typeof answer === "string") throw new Error(answer);
+      return answer.teamId;
+    };
+    const joinIt = async (at: number) => {
+      expect(await teams.apply("u-1", teamId, at)).toEqual({ isNew: true });
+      expect(await teams.letIn({ leaderId: "bob", teamId, applicantId: "u-1" }, at)).toEqual({ isNew: true });
+    };
+    const deposit = (userId: string, amount: number) => teams.deposit({ userId, teamId, pressId: `${userId} ${amount}`, amount }, 4);
+    const give = (memberId: string, amount: number, pressId = "gift") => teams.give({ leaderId: "bob", teamId, pressId, memberId, amount }, 5);
+
+    it("the export names each team with what was moved in it, and not a word anybody wrote; the backup of a deletion holds the same", async () => {
+      await deposit("u-1", 300);
+      await deposit("u-1", 100);
+      await deposit("bob", 700);
+      await give("u-1", 60);
+      await give("bob", 5, "his own");
+      const chat = new TeamChatStore(storage);
+      await chat.say({ userId: "u-1", teamId, sentId: "1", text: "secret words" }, 5);
+      const asked = await teams.request({ userId: "u-1", teamId, pressId: "ask", amount: 7, reason: "secret reason" }, 5);
+      if (typeof asked === "string") throw new Error(asked);
+      await teams.decline({ leaderId: "bob", teamId, requestId: asked.requestId, answer: "secret answer" }, 5);
+      await storage.runScript((function* () { yield { sql: `INSERT INTO crystal_investments (id, team_id, user_id, amount, created_at) VALUES ('i', @1, 'u-1', 40, 5), ('j', @1, 'bob', 9, 5)`, values: [teamId] }; })(), () => true);
+      const svc = new AdminPlayerGovernanceService(storage, wallet, audit, () => now);
+      const owls = { name: "Night Owls", tag: "OWL", joinedAt: 3, isLeader: false, deposited: 400, invested: 40, granted: 60, shares: 0 };
+      expect((await svc.exportPlayer("u-1"))!.teams).toEqual([owls]);
+      expect((await svc.exportPlayer("bob"))!.teams).toEqual([{ ...owls, joinedAt: 2, isLeader: true, deposited: 700, invested: 9, granted: 5 }]);
+
+      // Removed with a share, and now the leader of another team.
+      const { share } = (await teams.remove({ leaderId: "bob", teamId, memberId: "u-1", reason: "secret removal" }, 6)) as { share: number };
+      expect(share).toBeGreaterThan(0);
+      await storage.applyLedger({ id: "more", userId: "u-1", delta: TEAM_PRICE, reason: "admin_adjust", ref: "more", now: 6 });
+      await teamOf("u-1", "Foxes", "FOX", 7);
+      const both = [{ ...owls, joinedAt: null, shares: share }, { ...owls, name: "Foxes", tag: "FOX", joinedAt: 7, isLeader: true, deposited: 0, invested: 0, granted: 0 }];
+      const data = await svc.exportPlayer("u-1");
+      expect(data!.teams).toEqual(both);
+      expect(await svc.deletePlayer("u-1", {})).toBe("deleted");
+      const [backup] = (await storage.listAdminAudit(1, 0)).map(({ diff }) => diff as { snapshot: { teams: unknown } });
+      expect(backup!.snapshot.teams).toEqual(both);
+      expect(JSON.stringify([data, backup])).not.toContain("secret");
+    });
+
+    it("the deletion takes leave of its team as the server does, once and only when the account is gone; without teams it is deleted all the same", async () => {
+      const taken: string[] = [];
+      const farewellTo = (userId: string): Farewell => {
+        taken.push(`of ${userId}`);
+        return { ...presence, now: 77, changed: (id) => void taken.push(id === teamId ? "team" : id) };
+      };
+      const svc = new AdminPlayerGovernanceService(storage, wallet, audit, () => now, undefined, undefined, () => ({ farewellTo }));
+      expect(await svc.deletePlayer("u-1", {})).toBe("deleted");
+      expect(taken).toEqual(["of u-1", "team"]);
+      const lines = (await storage.runScript((function* () { return yield { sql: `SELECT kind, author_id, created_at FROM team_messages ORDER BY seq DESC LIMIT 1`, values: [] }; })(), () => true)) as readonly unknown[];
+      expect(lines).toEqual([{ kind: "left", author_id: null, created_at: 77 }]);
+
+      expect(await new AdminPlayerGovernanceService(storage, wallet, audit, () => now).deletePlayer("bob", {})).toBe("deleted");
+      expect(await storage.getUserById("bob")).toBeUndefined();
     });
   });
 

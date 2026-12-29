@@ -4,7 +4,7 @@ import { failureKind } from "../cup/failureKind.js";
 import { startWakeLoop } from "../cup/wakeLoop.js";
 import type { SocialHub } from "../social/SocialHub.js";
 import { TeamChatStore } from "../storage/TeamChatStore.js";
-import { lastSight, TeamStore } from "../storage/TeamStore.js";
+import { lastSight, TeamStore, type Farewell, type Presence } from "../storage/TeamStore.js";
 import { utcDayKey } from "../time/utcDay.js";
 import { Crests, drawCrest, type CrestStore } from "./crestImage.js";
 import { absentSince, type ServerStart } from "./nextLeader.js";
@@ -23,6 +23,10 @@ export interface TeamsModule {
   waits(userId: string): Promise<social.TeamUnread>;
   /** An account has come, or has gone (`SocialHubOptions.onVisit`). */
   visited(userId: string): void;
+  /** An account has just been banned: if it leads a team, another does from now on. Nobody waits for it, and what fails is made good in the next round. */
+  banned(userId: string): void;
+  /** With this an account leaves its team as it is deleted (`AccountDeletion`), and the teams hear of it. */
+  farewellTo(userId: string): Farewell;
   /** Resolves when all that has happened so far is told. */
   settled(): Promise<void>;
   /** Resolves when the team that is being looked at, the news that are being told and the crests that are being drawn are done: nothing here asks the database after it. */
@@ -51,7 +55,8 @@ export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModul
   const start: ServerStart = { at: clock(), lastSightBefore: await lastSight(db) };
   const crests = new Crests({ store: options.pictures, draw: options.draw ?? drawCrest, clock, onFailure: (error) => log(`[teams] a crest could not be drawn: ${failureKind(error)}`) });
   const awaySince = (now: number): number => absentSince(now, start);
-  const [store, lines] = [new TeamStore(db, { onlineSince, absentSince: awaySince }), new TeamChatStore(db)];
+  const presence: Presence = { onlineSince, absentSince: awaySince };
+  const [store, lines] = [new TeamStore(db, presence), new TeamChatStore(db)];
   const news = new TeamNews({ teams: store, chat: lines, hub, wire, clock, log });
   const tell = news.tell.bind(news);
   const service = await TeamService.start({ ...options, crests, onlineSince, tell });
@@ -78,6 +83,8 @@ export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModul
       if (hub.isOnline(userId)) news.later("looking who leads the team of somebody who came", () => service.cameOnline(userId));
       else news.goes(userId);
     },
+    banned: (userId) => news.later("looking who leads the team of somebody who was banned", () => service.wasBanned(userId)),
+    farewellTo: (userId) => ({ ...presence, now: clock(), changed: (teamId) => tell({ teamId, moved: [userId] }) }),
     settled: () => news.settled(),
     stop: async () => {
       rounds.stop();
@@ -117,7 +124,7 @@ class Rounds {
   }
 
   async round(): Promise<void> {
-    const { store, isAwayKnown, clock, tell } = this.options;
+    const { store, service, isAwayKnown, clock, tell } = this.options;
     const settled = (): number => clock() - RESULTS_LATE_MS;
     await this.each("closing the books of a day", () => store.withOpenDays(settled()), (teamId) => store.closeDays(teamId, settled()));
     await this.each("closing disbanded teams", () => store.dueToClose(clock()), (teamId) => this.closeDisbanded(teamId));
@@ -129,6 +136,7 @@ class Rounds {
       await store.forgetApplication(one, clock());
       tell({ teamId: one.teamId, outside: [one.userId] });
     });
+    await this.each("replacing leaders who are banned or gone", () => store.withoutLeader(clock()), (teamId) => service.checkLeader(teamId));
     const today = utcDayKey(clock());
     await this.each("looking who leads", async () => (isAwayKnown() ? this.leaders.due(today) : []), (teamId) => this.leaders.do(teamId));
     await this.each("forgetting old lines", () => this.oldLines.due(today), (teamId) => this.oldLines.do(teamId));

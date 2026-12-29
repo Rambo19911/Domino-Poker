@@ -28,7 +28,7 @@ import type { SpTokenRecord, SpTokenStore } from "../../src/storage/SpTokenStore
 import type { MatchStartedRecord, StoragePort } from "../../src/storage/StoragePort.js";
 import { SwitchStore, type SwitchChange } from "../../src/storage/SwitchStore.js";
 import { TeamChatStore } from "../../src/storage/TeamChatStore.js";
-import { lastSight, TeamStore, type Founded, type Left, type NewTeam, type Presence } from "../../src/storage/TeamStore.js";
+import { lastSight, TeamStore, type AccountDeletion, type Founded, type Left, type NewTeam, type Presence } from "../../src/storage/TeamStore.js";
 import { isWheelStore, type DrawnWheelSpin, type WheelStore } from "../../src/storage/WheelStore.js";
 import type { CrestStore } from "../../src/teams/crestImage.js";
 import { AWAY_MS } from "../../src/teams/nextLeader.js";
@@ -64,6 +64,7 @@ export type ContractStorage = StoragePort &
   WheelStore &
   AdminStore &
   CrestStore &
+  AccountDeletion &
   ScriptRunner;
 
 /** sha256-garuma (64 hex) palīgs admin OTP/sesijas hash testiem. */
@@ -2546,7 +2547,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await storage.countNewUsers(40_000)).toBe(1); // tikai u-new
         // Atšķirīgi aktīvie konti (2 login no u-new → 1 atšķirīgs lietotājs).
         expect(await storage.countActiveUsers(40_000)).toBe(1);
-        expect(await storage.sumCoinBalances()).toBe(5000);
+        expect(await storage.sumAllCoins()).toBe(5000);
         expect(await storage.countActiveBans(99_999)).toBe(0);
         const regs = await storage.dailyRegistrations(0);
         expect(regs.reduce((a, b) => a + b.count, 0)).toBe(2);
@@ -3587,6 +3588,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
 
       it("a deleted account takes its own rows along, and the books, the chat and the crystal stay whole without its name", async () => {
         for (const table of TABLES) await write(table);
+        await query("UPDATE teams SET last_seq = 2");
         await write("team_ledger", { id: "by bob", delta: -2, balance: 3, reason: "grant", by_id: "bob" });
         await write("team_ledger", { id: "of bob", delta: 4, balance: 7, member_id: "bob", by_id: "bob" });
         await write("team_messages", { seq: 2, author_id: "bob" });
@@ -3602,13 +3604,15 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           { id: "line", delta: 5, balance: 5, member_id: null, by_id: null },
           { id: "of bob", delta: 4, balance: 7, member_id: "bob", by_id: "bob" }
         ]);
+        // The last two say that Ann has left, and who leads now.
         expect(await query("SELECT seq, author_id, text FROM team_messages ORDER BY seq")).toEqual([
           { seq: 1, author_id: null, text: "Hello" },
-          { seq: 2, author_id: "bob", text: "Hello" }
+          { seq: 2, author_id: "bob", text: "Hello" },
+          { seq: 3, author_id: null, text: null },
+          { seq: 4, author_id: "bob", text: null }
         ]);
         expect(await query("SELECT user_id, amount FROM crystal_investments")).toEqual([{ user_id: null, amount: 5 }]);
-        // Who leads is only a name in the row: the team stays, and is given another leader by what reads it.
-        expect(await query("SELECT id, leader_id FROM teams")).toEqual([{ id: "owls", leader_id: "ann" }]);
+        expect(await query("SELECT id, leader_id FROM teams")).toEqual([{ id: "owls", leader_id: "bob" }]);
         expect(await query("SELECT day FROM team_days")).toEqual([{ day: "20270115" }]);
       });
     });
@@ -3687,6 +3691,10 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
       /** Makes somebody a member without asking anybody. */
       const put = (teamId: string, userId: string, joinedAt = NOW + 1) => query(`INSERT INTO team_members (user_id, team_id, joined_at) VALUES ('${userId}', '${teamId}', ${joinedAt})`);
       const leave = (userId: string, teamId: string) => teams.leave(userId, teamId, NOW + 5);
+      /** As the server does it. `changed`: every team it was told of. */
+      const deleteAccount = (userId: string, at = NOW + 5, changed: string[] = []) => storage.hardDeleteUser(userId, { ...presence, now: at, changed: (teamId) => void changed.push(teamId) });
+      /** As a release does it that knows no teams. */
+      const deleteWithoutTeam = (userId: string) => query(`DELETE FROM users WHERE id = '${userId}'`);
       const members = async () => ((await query("SELECT user_id FROM team_members ORDER BY user_id")) as readonly { user_id: string }[]).map((row) => row.user_id);
       const openTeams = async () => ((await query("SELECT name FROM teams WHERE closed_at IS NULL ORDER BY name")) as readonly { name: string }[]).map((row) => row.name);
       const leaderOf = async (teamId: string) => ((await query(`SELECT leader_id FROM teams WHERE id = '${teamId}'`)) as readonly { leader_id: string }[])[0]!.leader_id;
@@ -3736,7 +3744,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await lines(teamId)).toEqual(["1 created, ann, ANN"]);
 
         expect(await storage.getBalance("ann")).toBe(7);
-        expect(await storage.sumCoinBalances()).toBe(2 * TEAM_PRICE + 7);
+        expect(await storage.sumAllCoins()).toBe(2 * TEAM_PRICE + 7);
         expect((await storage.coinFlows(NOW)).filter(({ reason }) => reason === "team_create")).toEqual([{ reason: "team_create", inflow: 0, outflow: 10_000_000, players: 1 }]);
         expect((await storage.exportUserLedger("ann")).filter(({ reason }) => reason === "team_create")).toMatchObject([{ delta: -10_000_000, ref: teamId, createdAt: NOW }]);
       });
@@ -3846,9 +3854,8 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await leave("ann", teamId)).toEqual({ closed: false });
         expect([await leaderOf(teamId), await lines(teamId)]).toEqual(["dan", ["1 created, ann, ANN", "2 left, ann, ANN", "3 leader, dan, DAN"]]);
 
-        await storage.hardDeleteUser("dan");
-        await leave("cat", teamId);
-        expect([await leaderOf(teamId), (await lines(teamId)).slice(3)]).toEqual(["eve", ["4 left, cat, CAT", "5 leader, eve, EVE"]]);
+        await deleteAccount("dan");
+        expect([await leaderOf(teamId), (await lines(teamId)).slice(3)]).toEqual(["eve", ["4 left, null, DAN", "5 leader, eve, EVE"]]);
       });
 
       const DAY = 86_400_000;
@@ -3912,15 +3919,14 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         const teamId = await teamOf("ann");
         for (const id of ["bob", "cat"]) await put(teamId, id);
         await seen("cat", NOW);
-        await storage.hardDeleteUser("ann");
+        await deleteWithoutTeam("ann");
         // A last press of theirs, that was on its way.
         expect(await handOver(teamId, "bob")).toBe("not_leader");
         expect([await check(teamId), await leaderOf(teamId), (await lines(teamId)).at(-1)]).toEqual([{ isNew: true }, "cat", "2 leader, cat, CAT"]);
 
-        for (const id of ["bob", "cat"]) await storage.hardDeleteUser(id);
+        for (const id of ["bob", "cat"]) await deleteWithoutTeam(id);
         expect([await check(teamId), await leaderOf(teamId), await check("no team")]).toEqual([{ isNew: false }, "cat", "gone"]);
-        await query(`UPDATE teams SET closed_at = ${NOW} WHERE id = '${teamId}'`);
-        expect(await check(teamId)).toBe("gone");
+        expect([await isClosed(teamId), await check(teamId)]).toEqual([true, "gone"]);
       });
 
       it("the leader hands the team over, stays a member, and can get it back", async () => {
@@ -3971,9 +3977,8 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           const leads = await leaderOf(teamId);
           const follows = leads === next ? other : next;
           const gone = round % 2 === 0 ? leads : follows;
-          const answers = await Promise.allSettled([storage.hardDeleteUser(gone), handOver(teamId, follows, leads), check(teamId), leave(lead, teamId)]);
+          const answers = await Promise.allSettled([deleteAccount(gone), handOver(teamId, follows, leads), check(teamId), leave(lead, teamId)]);
           expect(rejected(answers)).toEqual([]);
-          await check(teamId);
           expect(await leaderOf(teamId)).toBe(gone === next ? other : next);
         }
       });
@@ -4089,7 +4094,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           await join(id, 3 * TEAM_PRICE);
           await openLines();
           const press = (n: number) => found(id, { pressId: `${n}`, name: called(`${round} ${n}`), tag: called(`${round} ${n}`) });
-          const [deleted, ...presses] = await Promise.allSettled([storage.hardDeleteUser(id), press(1), press(1), press(2)]);
+          const [deleted, ...presses] = await Promise.allSettled([deleteAccount(id), press(1), press(1), press(2)]);
 
           expect(rejected([deleted, ...presses])).toEqual([]);
           const answers = presses.map((answer) => (answer.status === "fulfilled" && typeof answer.value === "string" ? answer.value : "founded"));
@@ -4107,14 +4112,14 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           await put(teamId, next);
           await openLines();
           const gone = round % 2 === 0 ? leader : next;
-          const answers = await Promise.allSettled([storage.hardDeleteUser(gone), leave(leader, teamId), leave(leader, teamId)]);
+          const answers = await Promise.allSettled([deleteAccount(gone), leave(leader, teamId), leave(leader, teamId)]);
 
           expect(rejected(answers)).toEqual([]);
           const left = answers.slice(1).flatMap((answer) => (answer.status === "fulfilled" && typeof answer.value === "object" ? [answer.value as Left] : []));
-          expect(await isClosed(teamId)).toBe(left.some(({ closed }) => closed));
-          // Whoever was deleted before the other left is not made the leader.
-          if (gone === leader) expect(await leaderOf(teamId)).toBe(left.length > 0 ? next : leader);
-          else expect([left.length, await leaderOf(teamId)]).toEqual([1, left[0]!.closed ? leader : next]);
+          // Whoever goes last closes the team, by a press or with their account.
+          expect(await isClosed(teamId)).toBe(gone === next);
+          if (gone === leader) expect(await leaderOf(teamId)).toBe(next);
+          else expect(left).toHaveLength(1);
         }
       });
 
@@ -4421,7 +4426,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await apply("bob", (await teams.byInvite(code, NOW))!.teamId);
         expect([await members(), await askers(teamId)]).toMatchObject([expect.not.arrayContaining(["bob"]), ["BOB"]]);
         // A leader whose account is gone answers nobody.
-        await storage.hardDeleteUser("ann");
+        await deleteWithoutTeam("ann");
         expect(await teams.applicationsOf("bob", NOW + 3)).toMatchObject({ waiting: [{ teamId, members: 8, leader: null }] });
       });
 
@@ -4444,7 +4449,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           if (round % 2 === 1) await put(foxes, id);
           await openLines();
           const answers = await Promise.allSettled([
-            storage.hardDeleteUser(id), letIn(owls, id), apply(id, foxes), refuse(owls, id), teams.cancelApplication(id, owls), remove(foxes, id, NOW + 5, "bob")
+            deleteAccount(id), letIn(owls, id), apply(id, foxes), refuse(owls, id), teams.cancelApplication(id, owls), remove(foxes, id, NOW + 5, "bob")
           ]);
           expect(rejected(answers)).toEqual([]);
           for (const table of ["team_members", "team_applications", "team_departures"]) expect(await query(`SELECT user_id FROM ${table} WHERE user_id = '${id}'`), table).toEqual([]);
@@ -4460,7 +4465,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           const teamId = await teamOf(lead);
           for (const id of [goes, waits]) await apply(id, teamId);
           await openLines();
-          const answers = await Promise.allSettled([leave(lead, teamId), storage.hardDeleteUser(goes), apply(asks, teamId), letIn(teamId, waits, NOW + 2, lead)]);
+          const answers = await Promise.allSettled([leave(lead, teamId), deleteAccount(goes), apply(asks, teamId), letIn(teamId, waits, NOW + 2, lead)]);
           expect(rejected(answers)).toEqual([]);
           const isLetIn = (await members()).includes(waits);
           expect(await isClosed(teamId)).toBe(!isLetIn);
@@ -4478,7 +4483,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
       /** Every coin there is, in purses and in banks. The books of each bank, row by row, have to lead to what is in it. */
       const allCoins = async () => {
         const rows = await books();
-        let coins = await storage.sumCoinBalances();
+        let coins = integer.parse(((await query("SELECT COALESCE(SUM(balance), 0) AS coins FROM coin_balances")) as readonly { coins: unknown }[])[0]!.coins);
         for (const { id } of (await query("SELECT id FROM teams")) as readonly { id: string }[]) {
           let bank = 0;
           for (const { delta, balance } of rows.filter(({ team_id }) => team_id === id).sort((one, other) => one.created_at - other.created_at)) {
@@ -4488,6 +4493,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           expect(await bankOf(id), `the bank of ${id}`).toBe(bank);
           coins += bank;
         }
+        expect(await storage.sumAllCoins(), "what the panel says").toBe(coins);
         return coins;
       };
       /** An account's own rows about banks, as "reason delta ref". */
@@ -4675,7 +4681,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await teams.history("ann", 9)).toHaveLength(4);
 
         // Who has deleted their account is not named any more; what they gave stays written down.
-        await storage.hardDeleteUser("dan");
+        await deleteAccount("dan");
         expect(await teams.history("ann", 9)).toEqual([removed, { ...dans, member: null, by: null }, paid, cats]);
       });
 
@@ -4710,7 +4716,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           const all = await allCoins();
           await openLines();
           const answers = await Promise.allSettled([
-            storage.hardDeleteUser(gone), deposit(goes, teamId, 300, "at once"), remove(teamId, goes, NOW + 5, lead), deposit(stays, teamId, 50), deposit(goes, teamId, 300, "at once")
+            deleteAccount(gone), deposit(goes, teamId, 300, "at once"), remove(teamId, goes, NOW + 5, lead), deposit(stays, teamId, 50), deposit(goes, teamId, 300, "at once")
           ]);
           expect(rejected(answers)).toEqual([]);
 
@@ -5120,7 +5126,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           await openLines();
           const both = () => grant(teamId, [[wish, 700], [other, 50]], lead);
           const answers = await Promise.allSettled([
-            storage.hardDeleteUser(gone), both(), give(teamId, null, 10, { leaderId: lead }), give(teamId, goes, 1, { pressId: "one", leaderId: lead }),
+            deleteAccount(gone), both(), give(teamId, null, 10, { leaderId: lead }), give(teamId, goes, 1, { pressId: "one", leaderId: lead }),
             round % 4 < 2 ? decline(teamId, wish, lead) : cancel(goes, teamId, wish), both(), ask(goes, teamId, 3)
           ]);
           expect(rejected(answers)).toEqual([]);
@@ -5335,12 +5341,11 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           await openLines();
           const close = () => teams.closeDays(teamId, SUNDAY + 1);
           const gone = round % 2 === 0 ? goes : stays;
-          const answers = await Promise.allSettled([close(), storage.hardDeleteUser(gone), close(), teams.leave(goes, teamId, SUNDAY + 1), letIn(teamId, comes, SUNDAY + 1, lead), close()]);
+          const answers = await Promise.allSettled([close(), deleteAccount(gone, SUNDAY + 1), close(), teams.leave(goes, teamId, SUNDAY + 1), letIn(teamId, comes, SUNDAY + 1, lead), close()]);
           expect(rejected(answers)).toEqual([]);
           await close();
-          // Whoever is deleted before the books are closed is not found any more; whoever comes on Sunday is not counted.
-          const rows = await days(teamId);
-          expect(["20270115: 3, 0, null,20270116: 3, 0, null", "20270115: 2, 0, null,20270116: 2, 0, null", "20270115: 3, 0, null,20270116: 2, 0, null"]).toContain(rows.join());
+          // Whoever is deleted on Sunday is counted, and whoever comes then is not.
+          expect(await days(teamId)).toEqual(["20270115: 3, 0, null", "20270116: 3, 0, null"]);
           expect(await counted(teamId)).toEqual({ closed_through: "20270116", played_days: 2, level: 0 });
         }
       });
@@ -5389,7 +5394,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           const [wish] = [await asked(asks, teamId, 400), await asked(other, teamId, 5)];
           await openLines();
           const answers = await Promise.allSettled([
-            grant(teamId, [[wish, 400]], lead, over - 1), teams.expireRequests(teamId, over), round % 2 === 0 ? ask(asks, teamId, 7, { at: over }) : storage.hardDeleteUser(other), teams.expireRequests(teamId, over)
+            grant(teamId, [[wish, 400]], lead, over - 1), teams.expireRequests(teamId, over), round % 2 === 0 ? ask(asks, teamId, 7, { at: over }) : deleteAccount(other), teams.expireRequests(teamId, over)
           ]);
           expect(rejected(answers)).toEqual([]);
           const isPaid = (await storage.getBalance(asks)) === TEAM_PRICE + 400;
@@ -5445,7 +5450,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           const forget = async () => {
             for (const one of await teams.overApplications(at)) await teams.forgetApplication(one, at);
           };
-          const answers = await Promise.allSettled([forget(), letIn(teamIds[0]!, people[0]!, at, leaders[0]), storage.hardDeleteUser(people[1]!), forget(), apply(people[2]!, teamIds[1]!, at), teams.leave(leaders[2]!, teamIds[2]!, at)]);
+          const answers = await Promise.allSettled([forget(), letIn(teamIds[0]!, people[0]!, at, leaders[0]), deleteAccount(people[1]!), forget(), apply(people[2]!, teamIds[1]!, at), teams.leave(leaders[2]!, teamIds[2]!, at)]);
           expect(rejected(answers)).toEqual([]);
           await forget();
           const left = (await applications()).filter((one) => teamIds.some((id) => one.endsWith(id)));
@@ -5647,7 +5652,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
       });
 
       it("a team is saved with nobody leaving when who disbanded it is no member any more; who came back meanwhile leaves", async () => {
-        for (const [n, goes] of [(id: string, teamId: string) => leave(id, teamId), async (id: string, teamId: string, next: string) => [await handOver(teamId, next, id), await remove(teamId, id, NOW + 5, next)], (id: string) => storage.hardDeleteUser(id)].entries()) {
+        for (const [n, goes] of [(id: string, teamId: string) => leave(id, teamId), async (id: string, teamId: string, next: string) => [await handOver(teamId, next, id), await remove(teamId, id, NOW + 5, next)], (id: string) => deleteAccount(id)].entries()) {
           const [lead, next, third] = [`lead-${n}`, `next-${n}`, `third-${n}`];
           for (const id of [lead, next, third]) await join(id);
           const teamId = await teamOf(lead);
@@ -5660,7 +5665,6 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           expect(await keep(third, teamId, NOW + 7), `${n}`).toEqual({ isNew: true });
 
           expect(await query(`SELECT user_id FROM team_members WHERE team_id = '${teamId}' ORDER BY user_id`)).toEqual([{ user_id: next }, { user_id: third }]);
-          // The account that is gone led until somebody looked.
           expect(await leaderOf(teamId)).toBe(next);
           expect(await endOf(teamId)).toEqual({ closes: null, by: null, payouts: CLOSES, closed: null });
         }
@@ -5711,7 +5715,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await income(owls, 50);
         await income(foxes, 7);
         for (const [teamId, leader] of [[owls, "ann"], [foxes, "bob"]] as const) await disband(teamId, leader);
-        await storage.hardDeleteUser("ann");
+        await deleteWithoutTeam("ann");
         await leave("bob", foxes);
         expect(await teams.dueToClose(CLOSES)).toEqual([owls]);
         for (const teamId of [owls, foxes]) expect(await teams.closeDisbanded(teamId, CLOSES)).toEqual([]);
@@ -5838,7 +5842,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
             () => keep(stays, teamId, CLOSES - 1), () => callOff(teamId, lead, CLOSES - 1), () => teams.leave(goes, teamId, CLOSES), () => give(teamId, stays, 30, { leaderId: lead, at: CLOSES }), () => letIn(teamId, waits, CLOSES, lead)
           ];
           const other = others[round % others.length]!;
-          const [ends, rest] = await Promise.all([Promise.allSettled([end(), end(), end()]), Promise.allSettled([storage.hardDeleteUser(gone), deposit(stays, teamId, 100, "at once", CLOSES), other()])]);
+          const [ends, rest] = await Promise.all([Promise.allSettled([end(), end(), end()]), Promise.allSettled([deleteAccount(gone), deposit(stays, teamId, 100, "at once", CLOSES), other()])]);
           expect(rejected([...ends, ...rest])).toEqual([]);
 
           const { closes, closed } = await endOf(teamId);
@@ -6073,7 +6077,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           await give(teamId, null, 5);
           await handOver(teamId, "bob");
           await handOver(teamId, "ann", "bob");
-          await storage.hardDeleteUser("bob");
+          await deleteAccount("bob");
 
           const [ann, bob] = [await named("ann"), { u: null, name: "BOB" }];
           const { lines, requests } = (await chat.read("ann", NOW + 6))!;
@@ -6082,7 +6086,8 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
             { kind: "text", author: null, text: "Good luck" },
             { kind: "gaveEach", by: ann, amount: 5 },
             { kind: "leader", player: bob, by: ann },
-            { kind: "leader", player: ann, by: bob }
+            { kind: "leader", player: ann, by: bob },
+            { kind: "left", player: bob }
           ]);
           expect(requests).toEqual([]);
           expect(await chat.wordsOf({ userId: "ann", teamId }, 2, NOW + 6)).toBeUndefined();
@@ -6128,8 +6133,9 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           expect(await unread(owls)).toEqual({ ann: 2, bob: 0 });
           // What nobody can read any more is not new.
           expect(await unread(owls, NOW + 91 * DAY)).toEqual({ ann: 0, bob: 0 });
-          await storage.hardDeleteUser("bob");
-          expect(await unread(owls)).toEqual({ ann: 2 });
+          // That he has left is news too.
+          await deleteAccount("bob");
+          expect(await unread(owls)).toEqual({ ann: 3 });
         });
 
         it("what somebody did to others is no news to them, and neither is what was done to themself", async () => {
@@ -6234,7 +6240,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
             await openLines();
             const gone = round % 2 === 0 ? goes : lead;
             const answers = await Promise.allSettled([
-              storage.hardDeleteUser(gone), chat.forgetOldLines(teamId, at), grant(teamId, wishes.map((id) => [id, 5]), lead, at), say(stays, teamId, "One", { at }), say(goes, teamId, "Two", { at }),
+              deleteAccount(gone), chat.forgetOldLines(teamId, at), grant(teamId, wishes.map((id) => [id, 5]), lead, at), say(stays, teamId, "One", { at }), say(goes, teamId, "Two", { at }),
               give(teamId, null, 1, { leaderId: lead, at }), chat.readUpTo({ userId: goes, teamId }, 200), chat.read(gone, at), teams.hearers(teamId, at), chat.news(teamId, { after: 0, upTo: 300 }, wishes), say(stays, teamId, "Three", { at }), chat.forgetOldLines(teamId, at)
             ]);
             expect(rejected(answers)).toEqual([]);
@@ -6245,6 +6251,292 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
             expect(lines.filter((line) => line.kind === "text" && ["One", "Three"].includes(line.text))).toHaveLength(2);
           }
         });
+      });
+      describe("an account that is deleted", () => {
+        /** How often somebody has come into a team, as its chat tells it, less how often they have gone. Whom `put` has put there came without a word. */
+        const stillIn = async (teamId: string, id: string) =>
+          (await lines(teamId)).map((line) => line.split(", ")).filter(([, , name]) => name === id.toUpperCase()).reduce((sum, [what]) => sum + (/ (created|joined)$/u.test(what!) ? 1 : / (left|removed)$/u.test(what!) ? -1 : 0), 0);
+        /** Nothing in the tables of Teams is of the account any more. */
+        const expectNothingOf = async (id: string) => {
+          for (const table of ["team_members", "team_applications", "team_requests", "team_departures", "crystal_investments"]) expect(await query(`SELECT user_id FROM ${table} WHERE user_id = '${id}'`), table).toEqual([]);
+          expect(await query(`SELECT id FROM team_ledger WHERE member_id = '${id}' OR by_id = '${id}'`)).toEqual([]);
+          expect(await query(`SELECT seq FROM team_messages WHERE author_id = '${id}'`)).toEqual([]);
+          expect(await query(`SELECT id FROM teams WHERE leader_id = '${id}' AND closed_at IS NULL`)).toEqual([]);
+        };
+        /** Every open team is led by one of its members, and nobody is in a closed one. */
+        const expectLed = async () =>
+          expect(await query(`SELECT t.id FROM teams t LEFT JOIN team_members m ON m.user_id = t.leader_id AND m.team_id = t.id WHERE (t.closed_at IS NULL) = (m.user_id IS NULL)`)).toEqual([]);
+        const burnedOf = async (teamId: string) => (await books()).filter(({ team_id, reason }) => team_id === teamId && reason === "burned").map(({ delta, by_id }) => [delta, by_id]);
+        const purseOf = async (id: string) => ((await storage.getUserById(id)) === undefined ? 0 : storage.getBalance(id));
+        /** Coins the books give to accounts that are gone, less what those have given. */
+        const ofTheGone = async () => (await books()).filter(({ member_id, reason }) => member_id === null && reason !== "burned" && reason !== "income").reduce((sum, { delta }) => sum - delta, 0);
+
+        it("has left its team in the same moment: the others read it, who is here leads, and what it had asked anybody for is gone", async () => {
+          const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+          for (const id of ["dan", "eve", "fay"]) await join(id);
+          for (const id of ["cat", "dan", "eve"]) await put(owls, id);
+          await seen("dan", NOW + 4);
+          here.set("eve", NOW);
+          await earn("ann", 100);
+          await deposit("ann", owls, 60);
+          await give(owls, "cat", 10, { at: NOW + 4 });
+          await asked("ann", owls, 40);
+          await asked("cat", owls, 7);
+          // The two had crossed: Ann founded her team as she asked Bob's.
+          await query(`INSERT INTO team_applications (team_id, user_id, created_at) VALUES ('${foxes}', 'ann', ${NOW})`);
+          // This one has answered already, and waits for nothing.
+          const bears = await teamOf("fay");
+          await query(`INSERT INTO team_applications (team_id, user_id, created_at, refused_at) VALUES ('${bears}', 'ann', ${NOW}, ${NOW})`);
+          const before = await lines(owls);
+          const changed: string[] = [];
+
+          expect(await deleteAccount("ann", NOW + 9, changed)).toBe("deleted");
+
+          expect([await leaderOf(owls), await members()]).toEqual(["eve", ["bob", "cat", "dan", "eve", "fay"]]);
+          expect((await lines(owls)).slice(before.length)).toEqual([`${before.length + 1} left, null, ANN`, `${before.length + 2} leader, eve, EVE`]);
+          expect([await requests(owls), await applications()]).toEqual([["cat 7 open"], []]);
+          expect([...changed].sort()).toEqual([owls, foxes].sort());
+          // What she put in is the team's, and the books know no name for it.
+          expect([await bankOf(owls), (await books()).map(({ delta, member_id, by_id }) => [delta, member_id, by_id]).sort()]).toEqual([50, [[-10, "cat", null], [60, null, null]]]);
+          await expectNothingOf("ann");
+          expect(await deleteAccount("ann", NOW + 9, changed)).toBe("not_found");
+          expect([changed.length, (await lines(owls)).length]).toEqual([2, before.length + 2]);
+        });
+
+        it("and did not lead leaves the leader the team has; one that is in no team changes none", async () => {
+          const owls = await teamOf("ann");
+          await put(owls, "bob");
+          here.set("bob", NOW);
+          const changed: string[] = [];
+          expect([await deleteAccount("cat", NOW + 9, changed), changed, (await lines(owls)).length]).toEqual(["deleted", [], 1]);
+          expect(await deleteAccount("bob", NOW + 9, changed)).toBe("deleted");
+          expect([changed, await leaderOf(owls), await lines(owls)]).toEqual([[owls], "ann", ["1 created, ann, ANN", "2 left, null, BOB"]]);
+        });
+
+        it("and was the last one closes the team: its bank is burned and written down, nobody waits for it, and its name is free", async () => {
+          const owls = ((await found("ann")) as Founded).teamId;
+          await income(owls, 5_000);
+          await apply("cat", owls);
+          const all = await allCoins();
+
+          expect(await deleteAccount("ann")).toBe("deleted");
+
+          expect([await isClosed(owls), await bankOf(owls), await burnedOf(owls), await applications()]).toEqual([true, 0, [[-5_000, null]], []]);
+          expect(await allCoins()).toBe(all - 5_000);
+          expect(await lines(owls)).toEqual(["1 created, null, ANN", "2 left, null, ANN"]);
+          expect(await found("bob")).toMatchObject({ isNew: true });
+        });
+
+        it("closes the days that are over first: they count it, and the day it goes does not", async () => {
+          const owls = await teamOf("ann");
+          await put(owls, "bob");
+          for (const day of [FRIDAY, SATURDAY]) await play(day + 9 * HOUR, "ann", "bob");
+          await deleteAccount("bob", SATURDAY + 10 * HOUR);
+          expect(await days(owls)).toEqual(["20270115: 2, 0, null"]);
+          await teams.closeDays(owls, SUNDAY);
+          expect(await days(owls)).toEqual(["20270115: 2, 0, null", "20270116: 1, 0, null"]);
+        });
+
+        it("but is held by a cup stays in its team as it was, and nobody is told", async () => {
+          const owls = await teamOf("ann");
+          await put(owls, "bob");
+          await asked("ann", owls, 40);
+          await play(FRIDAY + 9 * HOUR, "ann");
+          await query(`INSERT INTO cups (id, game, local_start, tz, starts_at, state, stage_idx, entry_fee, guarantee, seed, seed_commit) VALUES ('cup', 'poker', '2026-12-19T10:00', 'Europe/Riga', 1, 'running', 0, 20000, 0, 'aa', 'bb')`);
+          await query(`INSERT INTO cup_entries (cup_id, user_id, attempt, state) VALUES ('cup', 'ann', 1, 'checked_in')`);
+          const state = async () => [await members(), await leaderOf(owls), await lines(owls), await requests(owls), await days(owls), await counted(owls)];
+          const [before, changed] = [await state(), [] as string[]];
+          expect(await deleteAccount("ann", SUNDAY, changed)).toBe("in_cup");
+          expect([await state(), changed]).toEqual([before, []]);
+          // Coins it has given to a cup hold it too. That is seen only when its team is held already.
+          await query(`UPDATE cups SET state = 'finished', stage_idx = NULL`);
+          await query(`UPDATE cup_entries SET user_id = 'cat'`);
+          await query(`INSERT INTO cup_donations (user_id, id, cup_id, display_name, amount, state, created_at) VALUES ('ann', 'd', 'cup', 'ANN', 50000, 'confirmed', 1)`);
+          expect(await deleteAccount("ann", SUNDAY, changed)).toBe("in_cup");
+          expect([await state(), changed]).toEqual([before, []]);
+        });
+
+        it("at once with grants, a removal, the leader's last presses and a second deletion of the same or another: each is gone once, somebody who is there leads, and no coin is lost or made", async () => {
+          for (let round = 0; round < 10; round += 1) {
+            const [lead, goes, stays, other] = ["lead", "goes", "stays", "other"].map((what) => `${what}-${round}`) as [string, string, string, string];
+            for (const id of [lead, goes, stays, other]) await join(id);
+            const teamId = await teamOf(lead);
+            for (const id of [goes, stays, other]) await put(teamId, id);
+            await deposit(goes, teamId, 700);
+            await deposit(stays, teamId, 300);
+            const [wish, second] = [await asked(goes, teamId, 200), await asked(stays, teamId, 50)];
+            const gone = [[lead], [goes], [lead, goes], [lead, other]][round % 4]!;
+            const [all, forgotten] = [await allCoins(), await ofTheGone()];
+            const purses = (await Promise.all(gone.map((id) => storage.getBalance(id)))).reduce((sum, coins) => sum + coins, 0);
+            await openLines();
+            const both = () => grant(teamId, [[wish, 200], [second, 50]], lead);
+            const answers = await Promise.allSettled([
+              ...gone.map((id) => deleteAccount(id)), both(), deleteAccount(gone[0]!), remove(teamId, goes, NOW + 5, lead), give(teamId, null, 10, { leaderId: lead }), handOver(teamId, stays, lead),
+              deposit(other, teamId, 30, "at once"), disband(teamId, lead), leave(goes, teamId), both()
+            ]);
+            expect(rejected(answers)).toEqual([]);
+
+            const deletions = answers.filter((answer) => answer.status === "fulfilled" && typeof answer.value === "string" && ["deleted", "not_found"].includes(answer.value));
+            expect(deletions.filter((answer) => answer.status === "fulfilled" && answer.value === "deleted")).toHaveLength(gone.length);
+            for (const id of gone) await expectNothingOf(id);
+            for (const id of [lead, goes, stays, other]) expect(await stillIn(teamId, id), `${round} ${id}`).toBe(((await members()).includes(id) ? 1 : 0) - (id === lead ? 0 : 1));
+            await expectLed();
+            // The purses of the deleted are gone, with all the books have given them since.
+            expect(all - (await allCoins())).toBe(purses + (await ofTheGone()) - forgotten + (gone.includes(goes) ? 700 : 0));
+          }
+        });
+
+        it("as its disbanded team ends: whoever is left has the whole bank, and nobody is paid who is gone", async () => {
+          const CLOSES = NOW + 5 + TEAM_CONFIG.disbandDays * DAY;
+          for (let round = 0; round < 10; round += 1) {
+            const [lead, goes, stays] = ["lead", "goes", "stays"].map((what) => `${what}-${round}`) as [string, string, string];
+            for (const id of [lead, goes, stays]) await join(id);
+            const teamId = await teamOf(lead);
+            for (const id of [goes, stays]) await put(teamId, id);
+            await deposit(goes, teamId, 900);
+            await disband(teamId, lead);
+            const gone = round % 2 === 0 ? goes : lead;
+            const all = await allCoins();
+            await openLines();
+            const end = () => teams.closeDisbanded(teamId, CLOSES);
+            const answers = await Promise.allSettled([end(), deleteAccount(gone, CLOSES), end(), deleteAccount(gone, CLOSES)]);
+            expect(rejected(answers)).toEqual([]);
+            await end();
+            expect([await isClosed(teamId), (await query(`SELECT id FROM teams WHERE id = '${teamId}' AND closed_at IS NULL`)).length, await bankOf(teamId)]).toEqual([false, 0, 0]);
+            const share = (await storage.getBalance(stays)) - TEAM_PRICE;
+            expect([300, 450]).toContain(share);
+            // What the one who is gone was paid first went with their purse.
+            expect(all - (await allCoins())).toBe((gone === goes ? TEAM_PRICE - 900 : 0) + (share === 300 ? 300 : 0));
+            await expectNothingOf(gone);
+          }
+        });
+
+        it("with everybody else of its team at once: the last one closes it, and its bank is burned once", async () => {
+          for (let round = 0; round < 10; round += 1) {
+            const ids = [1, 2, 3, 4].map((n) => `${round}-${n}`);
+            for (const id of ids) await join(id);
+            const teamId = await teamOf(ids[0]!);
+            for (const id of ids.slice(1)) await put(teamId, id);
+            await deposit(ids[1]!, teamId, 900);
+            const all = await allCoins();
+            await openLines();
+            // One of them leaves by a press, or is deleted like the others.
+            const ends = round % 2 === 0 ? () => deleteAccount(ids[2]!) : () => leave(ids[2]!, teamId);
+            const answers = await Promise.allSettled([...[0, 1, 3].map((n) => deleteAccount(ids[n]!)), ends(), deposit(ids[3]!, teamId, 100, "at once")]);
+            expect(rejected(answers)).toEqual([]);
+            expect([await isClosed(teamId), await bankOf(teamId)]).toEqual([true, 0]);
+            const burned = (await burnedOf(teamId)).map(([delta]) => delta);
+            expect([[-900], [-1_000]]).toContainEqual(burned);
+            expect(await Promise.all(ids.map((id) => stillIn(teamId, id)))).toEqual([0, -1, -1, -1]);
+            // Of the founder nothing was left, one had put 900 in, and one may still be there.
+            const left = round % 2 === 0 ? 0 : TEAM_PRICE;
+            expect([await purseOf(ids[2]!), all - (await allCoins())]).toEqual([left, 3 * TEAM_PRICE - left]);
+          }
+          await expectLed();
+        });
+
+        it("as it goes from team to team: it is in none after, and every team it was in reads that it has gone", async () => {
+          const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
+          for (let round = 0; round < 12; round += 1) {
+            const id = `moves-${round}`;
+            await join(id, 2 * TEAM_PRICE);
+            if (round % 3 > 0) await put(owls, id);
+            if (round % 3 < 2) await apply(id, foxes);
+            // Asked before it was let in by the other: the two had crossed.
+            if (round % 3 === 1) await query(`INSERT INTO team_applications (team_id, user_id, created_at) VALUES ('${foxes}', '${id}', ${NOW}) ON CONFLICT DO NOTHING`);
+            await openLines();
+            const move = round % 3 === 2 ? () => found(id, { name: called(id), tag: called(`T${round}`) }) : () => letIn(foxes, id, NOW + 2, "bob");
+            const answers = await Promise.allSettled([teams.leave(id, owls, NOW - 8 * DAY), move(), deleteAccount(id), move(), deleteAccount(id)]);
+            expect(rejected(answers)).toEqual([]);
+            expect(answers.filter((answer) => answer.status === "fulfilled" && answer.value === "deleted")).toHaveLength(1);
+            await expectNothingOf(id);
+            for (const { id: teamId } of (await query("SELECT id FROM teams")) as readonly { id: string }[]) {
+              // Into the owls it was put without a word.
+              expect(await stillIn(teamId, id), `${round} ${teamId}`).toBe(teamId === owls && round % 3 > 0 ? -1 : 0);
+            }
+          }
+          await expectLed();
+          await allCoins();
+          expect([await members(), await leaderOf(owls), await leaderOf(foxes)]).toEqual([["ann", "bob"], "ann", "bob"]);
+        });
+
+        it("at once with another whose team it had asked, as each closes a team of their own: neither waits for the other in a circle", async () => {
+          for (let round = 0; round < 10; round += 1) {
+            const [one, other] = [`one-${round}`, `other-${round}`];
+            for (const id of [one, other]) await join(id);
+            const [owls, foxes] = [await teamOf(one), await teamOf(other)];
+            await query(`INSERT INTO team_applications (team_id, user_id, created_at) VALUES ('${owls}', '${other}', ${NOW}), ('${foxes}', '${one}', ${NOW})`);
+            await openLines();
+            expect(await Promise.all([deleteAccount(one), deleteAccount(other)])).toEqual(["deleted", "deleted"]);
+            expect([await isClosed(owls), await isClosed(foxes)]).toEqual([true, true]);
+          }
+          expect(await applications()).toEqual([]);
+        });
+
+        it("at once with everybody it gave coins to and got them from, also when all have left the team: nobody waits in a circle, and the books stay whole", async () => {
+          for (let round = 0; round < 10; round += 1) {
+            const [ids, lead] = [[1, 2, 3].map((n) => `${round}-${n}`), `lead-${round}`];
+            for (const id of [...ids, lead]) await join(id);
+            const teamId = await teamOf(lead);
+            // In no order at all, and each row names two of them.
+            const rows = Array.from({ length: 90 }, (_, n) => `('${(n * 37) % 90}-${round}', '${teamId}', 1, ${n + 1}, 'grant', 'x', '${ids[n % 3]}', '${ids[(n + 1 + (n % 2)) % 3]}', ${NOW - 90 + n})`);
+            await query(`INSERT INTO team_ledger (id, team_id, delta, balance, reason, ref, member_id, by_id, created_at) VALUES ${rows.join(", ")}`);
+            await query(`UPDATE teams SET bank = 90 WHERE id = '${teamId}'`);
+            await openLines();
+            expect(await Promise.all(ids.map((id) => deleteAccount(id)))).toEqual(["deleted", "deleted", "deleted"]);
+            for (const id of ids) await expectNothingOf(id);
+          }
+          await allCoins();
+        });
+
+        it("by a release that knows no teams leaves its team for the next look: a leader is found, and a team nobody is in closes, once", async () => {
+          const [owls, foxes, bears] = [await teamOf("ann"), await teamOf("bob"), await teamOf("cat")];
+          for (const id of ["dan", "eve"]) await join(id);
+          for (const id of ["dan", "eve"]) await put(owls, id);
+          await seen("eve", NOW);
+          for (const teamId of [foxes, bears]) await income(teamId, 70);
+          expect(await teams.withoutLeader(NOW + 5)).toEqual([]);
+          for (const id of ["ann", "bob"]) await deleteWithoutTeam(id);
+          const all = await allCoins();
+
+          expect([...(await teams.withoutLeader(NOW + 5))].sort()).toEqual([owls, foxes].sort());
+          expect([await check(owls), await check(foxes), await check(bears)]).toEqual([{ isNew: true }, { isNew: false }, { isNew: false }]);
+
+          expect([await leaderOf(owls), (await lines(owls)).slice(1)]).toEqual(["eve", ["2 leader, eve, EVE"]]);
+          expect([await isClosed(foxes), await burnedOf(foxes), await isClosed(bears), await bankOf(bears)]).toEqual([true, [[-70, null]], false, 70]);
+          expect(await allCoins()).toBe(all - 70);
+          expect([await teams.withoutLeader(NOW + 6), await check(foxes), await burnedOf(foxes)]).toEqual([[], "gone", [[-70, null]]]);
+        });
+      });
+
+      it("a team whose leader can not act is found: banned, or gone; not one in which nobody else could either, nor when the ban is over", async () => {
+        const [owls, foxes, bears] = [await teamOf("ann"), await teamOf("bob"), await teamOf("cat")];
+        for (const id of ["dan", "eve"]) await join(id);
+        await put(owls, "dan");
+        await put(foxes, "eve");
+        await ban("ann", { kind: "temporary", expiresAt: NOW + 50 });
+        for (const id of ["bob", "eve", "cat"]) await ban(id);
+        expect([await teams.withoutLeader(NOW + 49), await teams.withoutLeader(NOW + 50)]).toEqual([[owls], []]);
+        // A closed one has nobody, and needs nobody.
+        await leave("cat", bears);
+        // All of the foxes are banned. Who leads them is gone: then one of them has to all the same.
+        await deleteWithoutTeam("bob");
+        expect(await teams.withoutLeader(NOW + 50)).toEqual([foxes]);
+        expect([await check(foxes), await leaderOf(foxes), await teams.withoutLeader(NOW + 50), await isClosed(bears)]).toEqual([{ isNew: true }, "eve", [], true]);
+      });
+
+      it("whoever is banned as the team is handed to them, or as its leader leaves, does not lead it: whichever is first", async () => {
+        for (let round = 0; round < 10; round += 1) {
+          const [lead, next, other] = ["lead", "next", "other"].map((what) => `${what}-${round}`) as [string, string, string];
+          for (const id of [lead, next, other]) await join(id);
+          const teamId = await teamOf(lead);
+          await put(teamId, next, NOW + 1);
+          await put(teamId, other, NOW + 2);
+          await openLines();
+          const answers = await Promise.allSettled([round % 2 === 0 ? handOver(teamId, next, lead) : leave(lead, teamId), ban(next).then(() => check(teamId))]);
+          expect(rejected(answers)).toEqual([]);
+          expect(round % 2 === 0 ? [lead, other] : [other], `${round}`).toContain(await leaderOf(teamId));
+        }
       });
     });
 

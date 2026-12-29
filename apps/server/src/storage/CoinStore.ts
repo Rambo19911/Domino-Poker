@@ -75,8 +75,8 @@ export type LedgerReason =
   | "tree_fruit"
   // Teams. The price of founding one, which is gone: `ref` = the team's id.
   | "team_create"
-  // From a member's purse into the bank of their team: `ref` = `<teamId>:<uuid of the press>`. And out of it, the share of
-  // a member who is removed: `<teamId>:removed:<uuid>`.
+  // From a member's purse into the bank of their team: `ref` = `<teamId>:<uuid of the press>`. And out of it, a member's share:
+  // of one who is removed `<teamId>:removed:<uuid>`, and of each when a disbanded team closes `<teamId>`.
   | "team_deposit"
   | "team_share"
   // What a leader gives out of the bank: `<teamId>:<requestId>` for a request, `<teamId>:<uuid of the press>` for a gift to

@@ -243,7 +243,7 @@ describeIfPostgres("the bank of a team, on PostgreSQL", () => {
     };
     return { run, waiting, end };
   };
-  /** The deletion of an account: it holds the purse and the account from the start. */
+  /** The deletion of an account as a release makes it that knows no teams: it holds the purse and the account from the start, and never the team. */
   const openDeletion = async (userId: string) => {
     const { run, ...deletion } = await openTransaction();
     await run(`SELECT 1 FROM coin_balances WHERE user_id = $1 FOR UPDATE`, userId);
@@ -254,6 +254,78 @@ describeIfPostgres("the bank of a team, on PostgreSQL", () => {
     };
     return { ...deletion, takeRows };
   };
+
+  /** The deletion as it is made now. `changed`: every team it was told of. */
+  const deleteBy = (server: PostgresStorage, userId: string, changed: string[] = []) => server.hardDeleteUser(userId, { ...presence, now: NOW, changed: (teamId) => void changed.push(teamId) });
+  const kindsOf = async (teamId: string) => (await schema.sql.query<{ kind: string }>(`SELECT kind FROM team_messages WHERE team_id = $1 ORDER BY seq`, [teamId])).rows.map(({ kind }) => kind);
+  const leaderOf = async (teamId: string) => (await schema.sql.query<{ leader_id: string }>(`SELECT leader_id FROM teams WHERE id = $1 AND closed_at IS NULL`, [teamId])).rows[0]?.leader_id;
+
+  it("a deletion waits for the team before it holds the purse: whoever holds the team can still pay the account", async () => {
+    await team("owls", ["ann", "bob"]);
+    const payment = await openTransaction();
+    await payment.run(`SELECT 1 FROM teams WHERE id = 'owls' FOR UPDATE`);
+    const deletion = deleteBy(servers[0]!, "ann");
+    await expect.poll(payment.waiting).toBe(1);
+    await payment.run(`UPDATE coin_balances SET balance = balance + 1 WHERE user_id = 'ann'`);
+    await payment.end();
+    expect([await deletion, await leaderOf("owls"), await kindsOf("owls")]).toEqual(["deleted", "bob", ["left", "leader"]]);
+  });
+
+  it("an account that comes into another team, or into one or out of one, while its deletion waits is taken out of the one it is in then", async () => {
+    for (const [n, [before, after]] of ([["owls", "foxes"], [undefined, "foxes"], ["owls", undefined]] as const).entries()) {
+      const [goes, changed] = [`goes ${n}`, [] as string[]];
+      const nameOf = (teamId: string | undefined) => (teamId === undefined ? undefined : `${teamId} ${n}`);
+      for (const teamId of ["owls", "foxes"]) await team(`${teamId} ${n}`, [`lead ${teamId} ${n}`]);
+      await team(`home of ${n}`, [goes]);
+      await schema.sql.query(`DELETE FROM team_members WHERE user_id = $1`, [goes]);
+      const enter = `INSERT INTO team_members (user_id, team_id, joined_at) SELECT $1, id, 1 FROM teams WHERE id = $2`;
+      await schema.sql.query(enter, [goes, nameOf(before) ?? "none"]);
+
+      const move = await openTransaction();
+      // Whoever moves holds a team, and then the purse.
+      await move.run(`SELECT 1 FROM teams WHERE id = $1 FOR UPDATE`, nameOf(before) ?? "none");
+      await move.run(`SELECT 1 FROM coin_balances WHERE user_id = $1 FOR UPDATE`, goes);
+      const deletion = deleteBy(servers[1]!, goes, changed);
+      await expect.poll(move.waiting).toBe(1);
+      await move.run(`DELETE FROM team_members WHERE user_id = $1`, goes);
+      await move.run(enter, goes, nameOf(after) ?? "none");
+      await move.end();
+
+      expect(await deletion).toBe("deleted");
+      expect(changed).toEqual(after === undefined ? [] : [nameOf(after)]);
+      expect([await kindsOf(`owls ${n}`), await kindsOf(`foxes ${n}`)]).toEqual([[], after === undefined ? [] : ["left"]]);
+      expect(await numbers(`SELECT COUNT(*) AS n FROM team_members WHERE user_id = $1`, goes)).toEqual([0]);
+    }
+  });
+
+  it("a server that dies after any statement of a deletion leaves the account and its team as they were, and the next one deletes it once", async () => {
+    let deaths = 0;
+    // Who leads, the lines of the chat, the bank and its rows. The last one closes the team.
+    const done = { leader: ["stays", ["deposit", "left", "leader"], 300, [300]], last: [undefined, ["deposit", "left"], 0, [300, -300]] };
+    for (const whose of Object.keys(done) as (keyof typeof done)[]) {
+      for (let statements = 0, survived = false; !survived; statements += 1) {
+        const [teamId, goes, stays] = [`${whose}-${statements}`, `goes-${whose}-${statements}`, `stays-${whose}-${statements}`];
+        await team(teamId, whose === "leader" ? [goes, stays] : [goes]);
+        await new TeamStore(servers[0]!, presence).deposit({ userId: goes, teamId, pressId: "before", amount: 300 }, NOW);
+        const state = async () => [(await leaderOf(teamId))?.split("-")[0], await kindsOf(teamId), await bankOf(teamId), await movements(teamId)];
+
+        const pool = new DyingPool(schema.url);
+        const doomed = await PostgresStorage.fromPool(pool as never);
+        pool.left = statements;
+        const changed: string[] = [];
+        await deleteBy(doomed, goes, changed).catch(() => undefined);
+        survived = !pool.isDead;
+        await pool.end();
+        if (!survived) deaths += 1;
+
+        expect(await state(), `${whose}, died after ${statements}`).toEqual(survived ? done[whose] : ["goes", ["deposit"], 300, [300]]);
+        expect([changed, (await servers[1]!.getUserById(goes)) === undefined]).toEqual(survived ? [[teamId], true] : [[], false]);
+        expect([await deleteBy(servers[1]!, goes), await deleteBy(servers[1]!, goes)]).toEqual([survived ? "not_found" : "deleted", "not_found"]);
+        expect(await state(), `${whose}, died after ${statements}, then done again`).toEqual(done[whose]);
+      }
+    }
+    expect(deaths).toBeGreaterThan(50);
+  }, 120_000);
 
   it("a server that dies after any statement of a deposit, a removal, a grant or the end of a team leaves all of it or nothing, and the next one finishes it once", async () => {
     let deaths = 0;

@@ -48,7 +48,8 @@ import {
   type AdminPlayerRow,
   type AdminSessionRecord,
   type AdminStore,
-  coinFlowLineSql,
+  allCoinsSql,
+  coinFlowsSql,
   dailyLoginsSql,
   type CoinFlow,
   type BanListEntry,
@@ -112,6 +113,7 @@ import {
 import { addSoloGameSql, columnsOf, findSoloGameSql, finishSoloGameSql, removalOf, removeOpenSoloGamesSql, rowToSoloGame, type NewSoloGame, type SoloGame, type SoloGameRow, type SoloGameStore } from "./SoloGameStore.js";
 import { checked, statementSql, type Script, type ScriptRunner, type Step } from "./script.js";
 import type { SpTokenRecord, SpTokenStore } from "./SpTokenStore.js";
+import { deleteBy, deletion, isDeletion, leaveForGood, silentFarewell, type Deletion, type Farewell } from "./TeamStore.js";
 import {
   slotSpinRowToRecord,
   type SlotSpinRecord,
@@ -704,30 +706,27 @@ export class SqliteStorage
     this.db.prepare(`DELETE FROM auth_tokens WHERE user_id = ?`).run(userId);
   }
 
-  async hardDeleteUser(userId: string): Promise<HardDeleteOutcome> {
+  async hardDeleteUser(userId: string, farewell: Farewell = silentFarewell()): Promise<HardDeleteOutcome> {
+    return deleteBy(() => this.inTransaction(() => this.deleteIn(userId, farewell), isDeletion), farewell);
+  }
+
+  /** The deletion of an account. Whatever `isDeletion` says no to must be rolled back. */
+  private deleteIn(userId: string, farewell: Farewell): Deletion {
+    if (this.holdsAccountInCup(userId)) return deletion("in_cup");
+    const changed = this.runSteps(leaveForGood(userId, farewell));
+    if (changed === "moved") return deletion("moved");
+    this.db.prepare(`UPDATE cup_donations SET display_name = ? WHERE user_id = ?`).run(FORMER_PLAYER, userId);
     // Atomiski (D5): PIRMS dzēšanas anonimizē piesaistītās login_attempts rindas (FK SET NULL
     // anulē tikai user_id, bet `username_tried`/`ip`/`user_agent` saglabātu PII — Codex). Tad
     // DELETE users; FK CASCADE noņem pārējās rindas, login_attempts.user_id → NULL (rindas paliek).
-    this.db.exec("BEGIN");
-    try {
-      if (this.holdsAccountInCup(userId)) {
-        this.db.exec("ROLLBACK");
-        return "in_cup";
-      }
-      this.db.prepare(`UPDATE cup_donations SET display_name = ? WHERE user_id = ?`).run(FORMER_PLAYER, userId);
-      this.db
-        .prepare(
-          `UPDATE login_attempts SET username_tried = '[deleted]', ip = NULL, user_agent = NULL
-             WHERE user_id = ?`
-        )
-        .run(userId);
-      const result = this.db.prepare(`DELETE FROM users WHERE id = ?`).run(userId);
-      this.db.exec("COMMIT");
-      return Number(result.changes) > 0 ? "deleted" : "not_found";
-    } catch (error) {
-      this.db.exec("ROLLBACK");
-      throw error;
-    }
+    this.db
+      .prepare(
+        `UPDATE login_attempts SET username_tried = '[deleted]', ip = NULL, user_agent = NULL
+           WHERE user_id = ?`
+      )
+      .run(userId);
+    const result = this.db.prepare(`DELETE FROM users WHERE id = ?`).run(userId);
+    return deletion(Number(result.changes) > 0 ? "deleted" : "not_found", changed);
   }
 
   async accountInCup(userId: string): Promise<boolean> {
@@ -1036,12 +1035,13 @@ export class SqliteStorage
   }
 
   async runScript<T>(script: Script<T>, keep: (answer: T) => boolean): Promise<T> {
-    return this.inTransaction(() => {
-      const steps = checked(script, keep);
-      let step = steps.next();
-      while (!step.done) step = steps.next(this.takeStep(step.value));
-      return step.value;
-    }, keep);
+    return this.inTransaction(() => this.runSteps(checked(script, keep)), keep);
+  }
+
+  private runSteps<T>(steps: Script<T>): T {
+    let step = steps.next();
+    while (!step.done) step = steps.next(this.takeStep(step.value));
+    return step.value;
   }
 
   /** One step of a script in its transaction. */
@@ -2110,8 +2110,8 @@ export class SqliteStorage
     return this.scalar(`SELECT COUNT(*) AS v FROM matches`);
   }
 
-  async sumCoinBalances(): Promise<number> {
-    return this.scalar(`SELECT COALESCE(SUM(balance), 0) AS v FROM coin_balances`);
+  async sumAllCoins(): Promise<number> {
+    return this.scalar(allCoinsSql);
   }
 
   async countActiveBans(now: number): Promise<number> {
@@ -2155,16 +2155,7 @@ export class SqliteStorage
   }
 
   async coinFlows(sinceMs: number): Promise<readonly CoinFlow[]> {
-    const rows = this.db
-      .prepare(
-        `SELECT ${coinFlowLineSql} AS reason,
-                SUM(CASE WHEN delta > 0 THEN delta ELSE 0 END) AS inflow,
-                SUM(CASE WHEN delta < 0 THEN -delta ELSE 0 END) AS outflow,
-                COUNT(DISTINCT user_id) AS players
-           FROM coin_ledger WHERE created_at >= ?
-          GROUP BY 1 ORDER BY SUM(ABS(delta)) DESC, 1 ASC`
-      )
-      .all(sinceMs) as unknown as CoinFlowRow[];
+    const rows = this.db.prepare(coinFlowsSql("?1")).all(sinceMs) as unknown as CoinFlowRow[];
     return rows.map(rowToCoinFlow);
   }
 

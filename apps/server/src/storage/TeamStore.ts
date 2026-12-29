@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { TEAM_CONFIG, TEAM_PRICE, WALLET_LIMIT, type social } from "@domino-poker/shared";
 import { z } from "zod";
 
+import type { HardDeleteOutcome } from "../auth/AuthStore.js";
 import { integer } from "../cup/cupRows.js";
 import { AWAY_MS, canLead, nextLeader, type TeamMate } from "../teams/nextLeader.js";
 import { bookRow, closeDays } from "../teams/teamBook.js";
@@ -195,6 +196,51 @@ export interface Presence {
   readonly absentSince: (now: number) => number;
 }
 
+/** What only the running server knows and does when an account is deleted. */
+export interface Farewell extends Presence {
+  readonly now: number;
+  /** Called once the account is gone, with each team that is not as it was: the one it was in, and those it had asked to let it in. */
+  readonly changed: (teamId: string) => void;
+}
+/** For a deletion that no running server asks for: nobody is here, and nobody is told. */
+export const silentFarewell = (): Farewell => ({ now: Date.now(), onlineSince: () => undefined, absentSince: () => -Infinity, changed: () => undefined });
+
+/** What a storage does that can delete an account that is in a team (`AuthStore.hardDeleteUser`). */
+export interface AccountDeletion {
+  hardDeleteUser(userId: string, farewell?: Farewell): Promise<HardDeleteOutcome>;
+}
+/** What came of one try of it. "moved": as `leaveForGood` says it. */
+export interface Deletion {
+  readonly outcome: HardDeleteOutcome | "moved";
+  /** The teams that are not as they were. */
+  readonly changed: readonly string[];
+}
+export const deletion = (outcome: Deletion["outcome"], changed: readonly string[] = []): Deletion => ({ outcome, changed });
+/** Whether what was done stays. */
+export const isDeletion = ({ outcome }: Deletion): boolean => outcome === "deleted" || outcome === "not_found";
+/** `attempt`: one transaction. It is made anew as long as the account moves meanwhile; the teams hear of it once it is over. */
+export async function deleteBy(attempt: () => Deletion | Promise<Deletion>, farewell: Farewell): Promise<HardDeleteOutcome> {
+  const { outcome, changed } = await attempt();
+  if (outcome === "moved") return deleteBy(attempt, farewell);
+  changed.forEach(farewell.changed);
+  return outcome;
+}
+
+/** What an account has moved in one team, in coins. Nothing in it is anybody's words. */
+export interface TeamSums {
+  readonly name: string;
+  readonly tag: string;
+  /** When the account became a member; null: it is none (any more). */
+  readonly joinedAt: number | null;
+  readonly isLeader: boolean;
+  /** From its purse into the bank, and into the crystal. */
+  readonly deposited: number;
+  readonly invested: number;
+  /** Out of the bank into its purse: what a leader gave, and its shares when it was removed or the team closed. */
+  readonly granted: number;
+  readonly shares: number;
+}
+
 /** A team as those outside it see it. */
 export interface ListedTeam {
   readonly teamId: string;
@@ -294,9 +340,10 @@ export interface Applications {
  * - Wallets, all of them at once (`holdWallets`), if coins of an account move.
  * - Accounts (`holdAccount`, `holdMembers`), before a row of theirs is changed and before one is written that names them.
  *
- * The deletion of an account takes its cups, its wallet and the account, and then every row that names it. Who holds such a
- * row already and asks for the wallet or the account only now waits for the deletion, which waits for them. What is read
- * before the locks may be old: it is read again, or the write itself decides.
+ * The deletion of an account (`leaveForGood`) keeps to the same order, and then takes every row that names it. Who holds such
+ * a row already and asks for the wallet or the account only now waits for the deletion, which waits for them. The deletion of
+ * a release that knows no teams holds no team, so one that is held can still lose a member until its accounts are held too.
+ * What is read before the locks may be old: it is read again, or the write itself decides.
  */
 export class TeamStore {
   private readonly db: { runScript<T>(script: Script<T>): Promise<T> };
@@ -321,7 +368,8 @@ export class TeamStore {
 
   /**
    * Looks anew who leads the team, and gives it another leader if the one it has is away, banned or gone. To be asked when
-   * any of that may have changed; a member who leaves needs no call of it. `isNew`: there is another leader.
+   * any of that may have changed; a member who leaves needs no call of it. `isNew`: there is another leader. A team in which
+   * nobody is any more is closed by it.
    */
   checkLeader(teamId: string, now: number): Promise<Done | "gone"> {
     return whoIsThere(this.db, () => checkLeader(teamId, this.presence, now));
@@ -441,6 +489,20 @@ export class TeamStore {
     return this.teamsWhere({ sql: `SELECT DISTINCT team_id AS id FROM team_requests WHERE ${isOverdue("@1")}`, values: [openSince(now)] });
   }
 
+  /**
+   * The open teams that `checkLeader` helps whoever is away: nobody is in them, or their leader is no member or is banned while
+   * another is not. A release that knows no teams leaves the first two behind when it deletes an account.
+   */
+  withoutLeader(now: number): Promise<readonly string[]> {
+    return this.teamsWhere({
+      sql: `SELECT t.id FROM teams t
+             WHERE t.closed_at IS NULL
+               AND (NOT EXISTS (SELECT 1 FROM team_members m WHERE m.team_id = t.id AND m.user_id = t.leader_id)
+                    OR (${isBanned("t.leader_id", "@1")} AND EXISTS (SELECT 1 FROM team_members m WHERE m.team_id = t.id AND NOT ${isBanned("m.user_id", "@1")})))`,
+      values: [now]
+    });
+  }
+
   openTeams(): Promise<readonly string[]> {
     return this.teamsWhere({ sql: `SELECT id FROM teams WHERE closed_at IS NULL`, values: [] });
   }
@@ -554,6 +616,11 @@ export async function lastSight(db: ScriptRunner): Promise<number | null> {
   return row!.seen_at;
 }
 
+/** What an account has moved in each team it is or was in, the first first. For the admin panel: no list of a player's shows it. */
+export function teamSums(db: ScriptRunner, userId: string): Promise<readonly TeamSums[]> {
+  return db.runScript(rowsOf(sumsRow, { sql: SUMS_SQL, values: [userId] }), () => true);
+}
+
 /** A deed is answered with what was done, or with why it was not, mostly in one word: then nothing of it stays. */
 const isDone = (answer: unknown): boolean => typeof answer !== "string" && !(typeof answer === "object" && answer !== null && "walletFull" in answer);
 
@@ -652,11 +719,62 @@ function* leave(userId: string, teamId: string, presence: Presence, now: number)
   return { closed: false };
 }
 
+/**
+ * What the deletion of an account does first, in its own transaction (`hardDeleteUser` of both storages): the account leaves its
+ * team as by a press, and goes out of the books of all banks. In the chats its name stays, and the account goes out of them as it
+ * is deleted. The team, the purse and the account are held from then on. Answers the teams that are not as they were.
+ * "moved": it came into another team at this moment. Then the transaction has to be taken back and begun anew: the team is held
+ * before the account, and which one it is can only be told after.
+ */
+export function* leaveForGood(userId: string, { now, ...presence }: Farewell): Script<readonly string[] | "moved"> {
+  const teamId = yield* teamIdOf(userId);
+  if (teamId !== undefined) yield* holdTeam(teamId);
+  yield { sql: `SELECT user_id FROM coin_balances WHERE user_id = @1`, values: [userId], lock: "FOR UPDATE" };
+  yield* holdToDelete(userId, teamId);
+  if ((yield* teamIdOf(userId)) !== teamId) return "moved";
+
+  const asked = yield* rowsOf(writtenRow, { sql: `SELECT team_id AS id FROM team_applications WHERE user_id = @1 AND refused_at IS NULL`, values: [userId] });
+  if (teamId !== undefined) yield* leave(userId, teamId, presence, now);
+  yield* takeOutOfBooks(userId);
+  return [...(teamId === undefined ? [] : [teamId]), ...asked.map(({ id }) => id)];
+}
+
+/**
+ * Holds an account that is deleted, and with it whoever has asked its team to let them in: `close` needs them. Two who are
+ * deleted at once may each have asked the other's team, so all of them are taken in one order, and the later one waits.
+ */
+function* holdToDelete(userId: string, teamId: string | undefined): Script<void> {
+  const applicants = `SELECT user_id FROM team_applications WHERE team_id = @2`;
+  for (const [side, lock] of [["<", "FOR KEY SHARE"], ["=", "FOR UPDATE"], [">", "FOR KEY SHARE"]] as const) {
+    yield { sql: `SELECT id FROM users WHERE id ${side} @1 AND (id = @1 OR id IN (${applicants})) ORDER BY id`, values: [userId, teamId ?? null], lock };
+  }
+}
+
+/**
+ * Takes the name of an account that is held out of the books of all banks. A row can name two accounts: if both are deleted at
+ * once, each takes its rows in the order of their ids, and the later one waits. As the table is read is no such order: of a
+ * large one PostgreSQL begins to read in the middle if another is reading it already. And a row can name one account twice. Left to
+ * `ON DELETE SET NULL` it is changed once for each name, and for a row it has changed before PostgreSQL looks up the team too:
+ * it would wait for whoever holds that team, who may wait for the purse or the account held here. Changed once, it asks for none.
+ */
+function* takeOutOfBooks(userId: string): Script<void> {
+  yield { sql: `SELECT id FROM team_ledger WHERE member_id = @1 OR by_id = @1 ORDER BY id`, values: [userId], lock: "FOR UPDATE" };
+  yield { sql: `UPDATE team_ledger SET member_id = NULLIF(member_id, @1), by_id = NULLIF(by_id, @1) WHERE member_id = @1 OR by_id = @1`, values: [userId] };
+}
+
+function* teamIdOf(userId: string): Script<string | undefined> {
+  return (yield* rowsOf(writtenRow, { sql: `SELECT team_id AS id FROM team_members WHERE user_id = @1`, values: [userId] }))[0]?.id;
+}
+
 function* checkLeader(teamId: string, presence: Presence, now: number): Script<Done | "gone"> {
   const team = yield* holdTeam(teamId);
   if (team === undefined) return "gone";
-  const leader = leaderAmong(yield* holdMembers(teamId, now), team.leader_id, presence, now);
-  return { isNew: yield* makeLeader(teamId, team.leader_id, leader, now) };
+  const members = yield* holdMembers(teamId, now);
+  if (members.length === 0) {
+    yield* close(teamId, team.bank, null, now);
+    return { isNew: false };
+  }
+  return { isNew: yield* makeLeader(teamId, team.leader_id, leaderAmong(members, team.leader_id, presence, now), now) };
 }
 
 function* handOver({ leaderId, teamId, memberId }: HandOver, presence: Presence, now: number): Script<Done | HandOverRefusal> {
@@ -1143,6 +1261,34 @@ function* isThere(userId: string): Script<boolean> {
   return (yield* rowsOf(userRow, { sql: `SELECT id AS user_id FROM users WHERE id = @1`, values: [userId] })).length > 0;
 }
 
+const sumsRow = z
+  .object({
+    name: z.string(),
+    tag: z.string(),
+    joined_at: integer.nullable(),
+    leads: integer,
+    deposited: integer,
+    invested: integer,
+    granted: integer,
+    shares: integer
+  })
+  .transform(({ joined_at, leads, ...row }): TeamSums => ({ ...row, joinedAt: joined_at, isLeader: leads === 1 }));
+
+const movedFor = (reason: BankReason, sign: "" | "-"): string => `COALESCE(SUM(CASE WHEN c.reason = '${reason}' THEN ${sign}c.delta END), 0)`;
+/** Parameter: the account. Every row of `c` is coins it has moved, or that it is a member. */
+const SUMS_SQL = `
+  SELECT t.name, t.tag, m.joined_at, CASE WHEN m.user_id = t.leader_id THEN 1 ELSE 0 END AS leads,
+         ${movedFor("deposit", "")} AS deposited, COALESCE(SUM(c.invested), 0) AS invested, ${movedFor("grant", "-")} AS granted, ${movedFor("share", "-")} AS shares
+    FROM (SELECT team_id, reason, delta, 0 AS invested FROM team_ledger WHERE member_id = @1
+           UNION ALL
+          SELECT team_id, '', 0, amount FROM crystal_investments WHERE user_id = @1
+           UNION ALL
+          SELECT team_id, '', 0, 0 FROM team_members WHERE user_id = @1) c
+    JOIN teams t ON t.id = c.team_id
+    LEFT JOIN team_members m ON m.team_id = t.id AND m.user_id = @1
+   GROUP BY t.id, t.name, t.tag, t.leader_id, t.created_at, m.joined_at, m.user_id
+   ORDER BY t.created_at, t.id`;
+
 const movementRow = z.object({ created_at: integer, delta: integer, balance: integer, reason: z.string(), member_id: z.string().nullable(), by_id: z.string().nullable() });
 
 function* history(userId: string, limit: number, before: number): Script<readonly Movement[]> {
@@ -1379,10 +1525,13 @@ const mateRow = person.and(
     .transform(({ joined_at, last_seen_at, is_banned }) => ({ joinedAt: joined_at, lastSeenAt: last_seen_at ?? 0, isBanned: is_banned === 1 }))
 );
 
+/** True of an account that is banned. Both are written as the question names them. */
+const isBanned = (userId: string, now: string): string => `EXISTS (SELECT 1 FROM bans WHERE user_id = ${userId} AND ${isActiveBan(now)})`;
+
 /** The members of a team, in no particular order. Of `team_members` nothing is read but by a question within, so that no lock is taken there. */
 const matesOf = (teamId: string, now: number): Statement => ({
   sql: `SELECT ${PERSON_COLUMNS}, u.last_seen_at, (SELECT joined_at FROM team_members m WHERE m.user_id = u.id) AS joined_at,
-               CASE WHEN EXISTS (SELECT 1 FROM bans WHERE user_id = u.id AND ${isActiveBan("@2")}) THEN 1 ELSE 0 END AS is_banned
+               CASE WHEN ${isBanned("u.id", "@2")} THEN 1 ELSE 0 END AS is_banned
           FROM users u WHERE u.id IN (SELECT user_id FROM team_members WHERE team_id = @1)`,
   values: [teamId, now]
 });

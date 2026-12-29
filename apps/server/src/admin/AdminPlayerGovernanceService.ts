@@ -2,6 +2,8 @@ import type { AuthStore } from "../auth/AuthStore.js";
 import type { GameStatsAggregateRow, PlayerStatsStore } from "../storage/PlayerStatsStore.js";
 import type { ScriptRunner } from "../storage/script.js";
 import type { StoragePort, UserStatsRecord } from "../storage/StoragePort.js";
+import { teamSums, type AccountDeletion, type TeamSums } from "../storage/TeamStore.js";
+import type { TeamsModule } from "../teams/mountTeams.js";
 import type { WalletService } from "../wallet/WalletService.js";
 import type { AdminAuditService } from "./AdminAuditService.js";
 import type {
@@ -43,6 +45,8 @@ export interface AdminPlayerExport {
   readonly ledger: readonly LedgerEntryView[];
   readonly gameResults: readonly GameStatsAggregateRow[];
   readonly bans: readonly BanRecord[];
+  /** Its teams, and what it moved in each: never anything somebody wrote there. */
+  readonly teams: readonly TeamSums[];
 }
 
 /** `in_cup`: the account plays in a Weekly Cup that is not settled yet, or a cup holds its donation (`AuthStore.hardDeleteUser`); nothing was changed. */
@@ -53,6 +57,7 @@ export type GovernanceStore = AuthStore &
   AdminStore &
   PlayerStatsStore &
   ScriptRunner &
+  AccountDeletion &
   Pick<StoragePort, "anonymizeUserInMatches">;
 
 export class AdminPlayerGovernanceService {
@@ -66,6 +71,8 @@ export class AdminPlayerGovernanceService {
     /** Atvieno dzīvās WS sesijas pēc dzēšanas (push, kā ban); `undefined` = nav gateway. */
     private readonly onUserDeleted?: ((userId: string) => void) | undefined,
     hub: AskedFriendsHub = () => undefined,
+    /** Without teams an account leaves its own unheard. */
+    private readonly teams: () => Pick<TeamsModule, "farewellTo"> | undefined = () => undefined,
     log: (line: string) => void = (line) => console.error(line)
   ) {
     this.asked = new AskedFriends(store, hub, log);
@@ -77,7 +84,7 @@ export class AdminPlayerGovernanceService {
     if (!user) {
       return undefined;
     }
-    const [balance, stats, language, avatar, logins, ledger, gameResults, bans] = await Promise.all([
+    const [balance, stats, language, avatar, logins, ledger, gameResults, bans, teams] = await Promise.all([
       this.wallet.getBalance(userId),
       this.store.getUserStats(userId),
       this.store.getUserLanguage(userId),
@@ -85,7 +92,8 @@ export class AdminPlayerGovernanceService {
       this.store.exportUserLoginHistory(userId),
       this.store.exportUserLedger(userId),
       this.store.getPlayerGameStats(userId),
-      this.store.exportUserBans(userId)
+      this.store.exportUserBans(userId),
+      teamSums(this.store, userId)
     ]);
     return {
       // Allowlist: NEKAD passwordHash / passwordReset / tokenu hash.
@@ -104,7 +112,8 @@ export class AdminPlayerGovernanceService {
       logins,
       ledger,
       gameResults,
-      bans
+      bans,
+      teams
     };
   }
 
@@ -137,8 +146,8 @@ export class AdminPlayerGovernanceService {
     });
     // 3. Anonimizē partiju datus (noņem userId/clientId no players_json; idempotents).
     await this.store.anonymizeUserInMatches(userId);
-    // 4. Hard-delete kontu (FK CASCADE). A cup that started, or a donation made, in the instant since the check above keeps the account.
-    if ((await this.store.hardDeleteUser(userId)) === "in_cup") {
+    // 4. Hard-delete kontu (FK CASCADE); with it the account leaves its team. A cup that started, or a donation made, in the instant since the check above keeps the account.
+    if ((await this.store.hardDeleteUser(userId, this.teams()?.farewellTo(userId))) === "in_cup") {
       return "in_cup";
     }
     // 5. Atvieno dzīvās WS sesijas (push, kā ban) — autentificēta WS nedrīkst pārdzīvot dzēšanu (Codex).

@@ -158,7 +158,7 @@ export class AdminAnalyticsService {
       this.store.countActiveUsers(since7d),
       this.store.countActiveUsers(since30d),
       this.store.countMatches(),
-      this.store.sumCoinBalances(),
+      this.store.sumAllCoins(),
       this.store.countActiveBans(now)
     ]);
     return {

@@ -193,6 +193,44 @@ describeTeamsOverHttp("the chat of a team", (world) => {
       expect(bens).toEqual(["self 0/0"]);
       expect(anns).toEqual(["4 left! 2/0", "request cancelled 2/0"]);
     });
+
+    it("whose account is deleted is out for all others too: they read the name that has left, who leads now, and that nobody waits for the coins", async () => {
+      const teamId = await annsTeam();
+      await letIn("ann", teamId, "cid");
+      const [ann, ben, cid] = [await come("ann"), await come("ben"), await come("cid")];
+      await ask("ann", teamId, 40);
+      await told(ann, ben, cid);
+      expect(await world.deleteAccount("ann")).toBe("deleted");
+      await settled();
+
+      const [bens, cids] = [ben.heard(), cid.heard()];
+      expect([ann.heard().map(inShort), bens.map(inShort), cids.map(inShort)]).toEqual([["self 0/0"], ["5 left! 3/0", "6 leader! 3/0", "self 3/0"], ["5 left! 3/0", "6 leader! 3/0"]]);
+      expect(bens[0]).toMatchObject({ line: { kind: "left", player: { u: null, name: "ann" } } });
+      // Whoever reads it later reads the same.
+      const chat = (await chatOf("cid")) as KeptChat;
+      expect(chat.lines).toContainEqual((bens[0] as { line: unknown }).line);
+      const page = await (await send("ben", "GET", "/teams/mine")).json();
+      expect(page).toMatchObject({ members: [{ player: { name: "ben" }, isLeader: true }, { player: { name: "cid" }, isLeader: false }] });
+    });
+
+    it("who waited to be let in and is deleted waits for the leader no longer", async () => {
+      const teamId = await annsTeam();
+      const ann = await come("ann");
+      await press("cid", "apply", { teamId });
+      expect(await told(ann)).toEqual([["state 0/0", "applications cid 0/1"]]);
+      expect(await world.deleteAccount("cid")).toBe("deleted");
+      expect(await told(ann)).toEqual([["applications 0/0"]]);
+    });
+
+    it("whose account a running cup holds is told to nobody", async () => {
+      const teamId = await annsTeam();
+      const [ann, ben] = [await come("ann"), await come("ben")];
+      await told(ann, ben);
+      await sql(`INSERT INTO cups (id, game, local_start, tz, starts_at, state, stage_idx, entry_fee, guarantee, seed, seed_commit) VALUES ('cup', 'poker', '2026-12-19T10:00', 'Europe/Riga', 1, 'running', 0, 20000, 0, 'aa', 'bb')`);
+      await sql(`INSERT INTO cup_entries (cup_id, user_id, attempt, state) VALUES ('cup', 'account-ann', 1, 'checked_in')`);
+      expect(await world.deleteAccount("ann")).toBe("in_cup");
+      expect([await told(ann, ben), await sql(`SELECT leader_id FROM teams WHERE id = @1`, teamId)]).toEqual([[[], []], [{ leader_id: "account-ann" }]]);
+    });
   });
 
   describe("who joins", () => {
