@@ -279,6 +279,22 @@ describe("the empty places", () => {
     expect([places().filter(({ tabIndex }) => tabIndex === 0), within(part()).queryAllByRole("button", { name: t("inviteToTeam") })].map(({ length }) => length)).toEqual([once, once]);
   });
 
+  const asPhone = () => vi.stubGlobal("matchMedia", (query: string) => ({ matches: /reduced-motion|max-width: 820px/u.test(query), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+  const room = (): string | null => part().querySelector('.emptyPlace[data-place="freePlaces"]')?.textContent ?? null;
+
+  it.each([
+    ["a member reads how many more there is room for", false, forMember(AWAY), "Room for 4 more players"],
+    ["a member of nine reads of one", false, forMember([ANN, ...Array.from({ length: 8 }, (_, n) => mate(`M${n}`, 0))]), "Room for 1 more player"],
+    ["a member of ten reads nothing", false, forMember([ANN, ...Array.from({ length: 9 }, (_, n) => mate(`M${n}`, 0))]), null],
+    ["the leader sees them one by one", false, forLeader(AWAY), null],
+    ["but not on a phone, where one row stands for all", true, forLeader(AWAY), "Room for 4 more players"]
+  ])("%s", async (_what, isPhone, mine, said) => {
+    if (isPhone) asPhone();
+    await openAs(mine);
+    if (isPhone) press(screen.getByRole("tab", { name: t("members") }));
+    expect(room()).toBe(said);
+  });
+
   it("open the window with the team and its link", async () => {
     await openAs(forLeader(AWAY));
     press(places().at(-1)!);

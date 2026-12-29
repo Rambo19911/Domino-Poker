@@ -33,6 +33,10 @@ export const no = {
   linkTeamAsleep: "Ingen i dette laget har vært her på {days} dager.",
   notLetIn: "{team} tok deg ikke inn.",
   inviteToTeam: "Inviter spillere",
+  roomFor: {
+    one: "Plass til {count} spiller til",
+    other: "Plass til {count} spillere til"
+  },
   teamLink: "Lenke til laget ditt",
   teamLinkSentence: "Bli med på laget mitt «{team}» i Domino Poker!",
   newTeam: "Nytt lag",

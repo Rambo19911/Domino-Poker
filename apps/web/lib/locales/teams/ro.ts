@@ -35,6 +35,11 @@ export const ro = {
   linkTeamAsleep: "Nimeni din această echipă nu a mai intrat de {days} zile.",
   notLetIn: "Echipa {team} nu te-a acceptat.",
   inviteToTeam: "Invită jucători",
+  roomFor: {
+    one: "Loc pentru încă {count} jucător",
+    few: "Loc pentru încă {count} jucători",
+    other: "Loc pentru încă {count} de jucători"
+  },
   teamLink: "Link către echipa ta",
   teamLinkSentence: "Hai în echipa mea „{team}” din Domino Poker!",
   newTeam: "Echipă nouă",

@@ -35,6 +35,11 @@ export const cs = {
   linkTeamAsleep: "V tomto týmu už {days} dní nikdo nebyl.",
   notLetIn: "Tým {team} vás nepřijal.",
   inviteToTeam: "Pozvat hráče",
+  roomFor: {
+    one: "Místo pro {count} dalšího hráče",
+    few: "Místo pro {count} další hráče",
+    other: "Místo pro {count} dalších hráčů"
+  },
   teamLink: "Odkaz na váš tým",
   teamLinkSentence: "Přidejte se k mému týmu „{team}“ ve hře Domino Poker!",
   newTeam: "Nový tým",

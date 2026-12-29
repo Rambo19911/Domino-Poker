@@ -33,6 +33,10 @@ export const hu = {
   linkTeamAsleep: "Ebből a csapatból {days} napja senki nem járt itt.",
   notLetIn: "A(z) {team} nem fogadta el a jelentkezésedet.",
   inviteToTeam: "Játékosok meghívása",
+  roomFor: {
+    one: "Még {count} játékosnak van hely",
+    other: "Még {count} játékosnak van hely"
+  },
   teamLink: "A csapatod linkje",
   teamLinkSentence: "Csatlakozz a csapatomhoz ({team}) a Domino Pokerben!",
   newTeam: "Új csapat",

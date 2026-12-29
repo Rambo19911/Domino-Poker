@@ -34,7 +34,7 @@
 
 /* In a look that is all colour the hall is nothing but its marble. */
 .tmFront:has(.tmShow) > .tmStage > .tmArt,
-[data-theme]:not([data-theme="default"], [data-theme="winter"], [data-theme="spring"], [data-theme="summer"], [data-theme="autumn"]) .tmFront:has(.tmShow) > .tmStage > .tmHall {
+.teamsLayer[data-ground="lobby"] .tmFront:has(.tmShow) > .tmStage > .tmHall {
   display: none;
 }
 

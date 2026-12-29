@@ -1,0 +1,217 @@
+/* The room Teams stands in: the light on the crest, the shade towards the columns, what moves behind it in a look that is all
+   colour, and what waits in a place that is still empty (components/decor/EmptyPlace.tsx). Where the hall and its marble
+   stand is told by teams.css. */
+
+/* ── Its light ───────────────────────────────────────────────────────────── */
+/* It falls on the curtain, which is dark there, and makes each fold as many times brighter as the grey says: so the velvet
+   keeps the colour its season gave it. The grey hides nothing and ends in black, which changes nothing: half a white would
+   lie on the folds as fog. */
+.teamsLayer {
+  --light-in: 0 -20% 2%;
+  --light: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--text-primary) 72%, #000),
+    color-mix(in srgb, var(--text-primary) 60%, #000) 45%,
+    color-mix(in srgb, var(--text-primary) 28%, #000) 75%,
+    #000
+  );
+  --light-falls: color-dodge;
+}
+
+.tmStage {
+  isolation: isolate;
+}
+
+/* No curtain: the light is of the look's own colour, and is seen by itself. No floor: the stand has a shadow of its own, or
+   it would hang in the air. */
+.teamsLayer[data-ground="lobby"] {
+  --light-in: -6% -14% 0;
+  --light: radial-gradient(closest-side, rgb(var(--primary-rgb) / 0.4), rgb(var(--primary-rgb) / 0.16) 55%, transparent);
+  --light-falls: normal;
+  --hall-floor: radial-gradient(50% 15% at 50% 84%, rgb(var(--shadow-rgb) / 0.85), rgb(var(--shadow-rgb) / 0.5) 60%, transparent);
+}
+
+/* And no arch to be seen between the two ends of the head: it is one even strip. */
+.teamsLayer[data-ground="lobby"]:not(:has(.tmRoom)) .tmHead {
+  background: rgb(var(--cup-layer-rgb) / 0.8);
+}
+
+.teamsLayer[data-ground="lobby"] .tmHead::before {
+  content: none;
+}
+
+/* The words of the columns lie in the shade, which begins on their side of the hall and goes up behind the head as well: it is
+   one room, and no strip between two. The panel cuts it off at its edge. */
+.tmRoom {
+  position: relative;
+}
+
+.tmRoom::after {
+  --hall: calc(100% - var(--tm-team) - var(--tm-chat));
+  --chat: calc(100% - var(--tm-chat));
+  --most: rgb(var(--cup-layer-rgb) / 0.9);
+  --much: rgb(var(--cup-layer-rgb) / 0.66);
+  --some: rgb(var(--cup-layer-rgb) / 0.34);
+  --less: rgb(var(--cup-layer-rgb) / 0.1);
+  position: absolute;
+  inset: -200px 0 0;
+  background: linear-gradient(
+    90deg,
+    var(--most) var(--tm-team),
+    var(--much) calc(var(--tm-team) + var(--hall) * 0.05),
+    var(--some) calc(var(--tm-team) + var(--hall) * 0.11),
+    var(--less) calc(var(--tm-team) + var(--hall) * 0.17),
+    transparent calc(var(--tm-team) + var(--hall) * 0.23) calc(var(--chat) - var(--hall) * 0.23),
+    var(--less) calc(var(--chat) - var(--hall) * 0.17),
+    var(--some) calc(var(--chat) - var(--hall) * 0.11),
+    var(--much) calc(var(--chat) - var(--hall) * 0.05),
+    var(--most) var(--chat)
+  );
+  pointer-events: none;
+  content: "";
+}
+
+/* No room for the hall between them. */
+@media (max-width: 1000px) {
+  .tmRoom::after {
+    background: var(--most);
+  }
+}
+
+/* ── What moves behind it ────────────────────────────────────────────────── */
+.teamsLayer .cupPanel {
+  isolation: isolate;
+}
+
+/* As much of it is seen as of the picture it moves on. */
+.teamsLayer .cupPanel > .backgroundMotion {
+  opacity: calc(1 - var(--tm-dim));
+}
+
+/* ── A guest on a phone ──────────────────────────────────────────────────── */
+/* They have nothing to scroll to, and the hall is all of the screen: the tall one, from its ceiling to its floor. */
+@media (max-width: 820px) {
+  .teamsLayer[data-ground="hall"] .tmFront:only-child > .tmStage {
+    /* The crest leaves the pillars their place, and the picture is as wide and as high as the screen. */
+    --fill: 0.8;
+    --tm-hall: var(--tm-hall-tall);
+    --hall-width: 1.435;
+    --hall-height: 2.5511;
+    --hall-marble: 1.2756;
+    --hall-edge: linear-gradient(#000 82%, transparent);
+    --hall-fade: 36px;
+  }
+
+  /* What is shown stands in the middle and brings a stand of its own: the hall's is not seen, and its floor is. */
+  .teamsLayer[data-ground="hall"] .tmFront:only-child:has(.tmShow) > .tmStage {
+    --fill: 1;
+  }
+
+  .teamsLayer[data-ground="hall"] .tmFront:only-child:has(.tmShow) > .tmStage > .tmHall {
+    --top: calc(50cqh - var(--cw) * var(--hall-height) * 0.42);
+    --hall-edge: linear-gradient(#000 42%, transparent 51% 66%, #000 76% 82%, transparent);
+  }
+}
+
+/* ── The bank on a phone ─────────────────────────────────────────────────── */
+/* It has a tab of its own there. As long as nobody asks for coins nothing else is on it, and the safe stands large, in the
+   light of the hall. */
+@media (max-width: 820px) {
+  .tmPage > .tmBank:only-child {
+    --safe: min(270px, 40dvh);
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+    align-content: center;
+    padding-bottom: 6vh;
+    isolation: isolate;
+  }
+
+  .tmPage > .tmBank:only-child > .tmSafe,
+  .tmPage > .tmBank:only-child::before {
+    grid-area: 1 / 1;
+    place-self: center;
+  }
+
+  .tmPage > .tmBank:only-child::before {
+    z-index: -1;
+    width: calc(var(--safe) * 1.7);
+    height: calc(var(--safe) * 1.35);
+    margin: calc(var(--safe) * -0.2) -100px;
+    background: radial-gradient(closest-side, rgb(var(--primary-rgb) / 0.24), rgb(var(--primary-rgb) / 0.09) 55%, transparent);
+    content: "";
+  }
+
+  .tmPage > .tmBank:only-child > div {
+    --largest: 34px;
+  }
+
+  .tmPage > .tmBank:only-child .tmPair > .uiButton.cupAction {
+    min-height: 50px;
+    font-size: 16px;
+  }
+}
+
+/* ── What waits in an empty place ────────────────────────────────────────── */
+/* It has what its neighbours leave of the height, and adds nothing to it. */
+.emptyPlace {
+  /* The words under the picture, and the air between them. */
+  --said: 46px;
+  flex: 1 1 0;
+  min-height: 0;
+  container-type: size;
+}
+
+.emptyPlace > div {
+  display: grid;
+  gap: 12px;
+  align-content: center;
+  justify-items: center;
+  height: 100%;
+}
+
+.emptyPlace > div > div {
+  position: relative;
+  width: min(var(--wide) * 1px, 100cqw, (100cqh - var(--said)) * var(--wide) / var(--high));
+  aspect-ratio: var(--wide) / var(--high);
+  isolation: isolate;
+}
+
+.emptyPlace p {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* With so little room it would be a small sign that nobody understands. */
+@container (max-height: 159px) {
+  .emptyPlace > div {
+    display: none;
+  }
+}
+
+.tmMembers:has(> .emptyPlace) {
+  display: flex;
+  flex-direction: column;
+}
+
+.tmLists > .tmMembers:has(> .emptyPlace),
+.tmPage > .tmMembers:has(> .emptyPlace) {
+  flex: 1 0 auto;
+}
+
+@media (min-width: 1600px) and (min-height: 860px) {
+  .emptyPlace p {
+    font-size: 18px;
+  }
+}
+
+/* The list of teams scrolls with the rest of the page there, and no room is left over in it. */
+@media (max-width: 820px) {
+  .tmTeams > .emptyPlace {
+    flex-basis: 260px;
+  }
+}

@@ -441,7 +441,7 @@
 /* ── The team that was founded ───────────────────────────────────────────── */
 /* In the middle, where its page has it a moment later. */
 .tmNew[data-founded] {
-  grid-template-columns: 372px minmax(0, 1fr) 400px;
+  grid-template-columns: var(--tm-team) minmax(0, 1fr) var(--tm-chat);
   cursor: pointer;
 }
 
@@ -459,10 +459,6 @@
 
   .tmNew > .tmStage {
     --foot: 176px;
-  }
-
-  .tmNew[data-founded] {
-    grid-template-columns: 480px minmax(0, 1fr) 560px;
   }
 
   .tmNew[data-founded] > .tmStage {

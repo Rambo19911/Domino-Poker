@@ -63,10 +63,10 @@ describe("the presentation", () => {
   });
 
   it("is not begun while nobody knows yet where a leader's link leads", async () => {
-    server.waits = [60, 60, 60];
+    server.waits = [600, 600, 600];
     await openLayer({ who: null, invite: CODE });
     expect(bars()).toEqual([]);
-    await settle(120);
+    await settle(900);
     expect(bars()).toHaveLength(2);
   });
 });
@@ -107,14 +107,19 @@ describe("founding a team", () => {
 
 describe("the teams one can join", () => {
   it("says that there is none yet, or that none has a place", async () => {
+    const said = () => section(t("join")).querySelector('.emptyPlace[data-place="noTeams"]')?.textContent;
     server.list = { teams: [], isAnyTeam: false, joinAnotherFrom: null };
     await openLayer();
-    expect(section(t("join")).textContent).toContain(t("noTeamsYet"));
+    expect(said()).toBe(t("noTeamsYet"));
     expect(rows()).toEqual([]);
     cleanup();
     listOf();
     await openLayer();
-    expect(section(t("join")).textContent).toContain(t("noTeams"));
+    expect(said()).toBe(t("noTeams"));
+    cleanup();
+    listOf(toJoin("Foxes"));
+    await openLayer();
+    expect(said()).toBeUndefined();
   });
 
   it("shows each with its crest, name, tag and members, in the server's order", async () => {

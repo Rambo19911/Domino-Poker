@@ -13,18 +13,23 @@
   --tm-small: 12.5px;
   --tm-title: 18px;
   --tm-gap: 24px;
+  /* The columns on both sides of the hall. */
+  --tm-team: 372px;
+  --tm-chat: 400px;
   --tm-line: rgb(var(--primary-rgb) / 0.16);
   /* How much of a look's own colour the ground hides: words lie right on it, but beside the hall they have grounds of their own. */
   --tm-dim: 0.9;
   --tm-ground: rgb(var(--cup-layer-rgb));
   /* The hall: its picture, how wide and high that is, and how high its marble lies in it, by the width of what stands there. */
   --tm-hall: url("/assets/teams/hall/standard.avif");
+  --tm-hall-tall: url("/assets/teams/hall/standard-phone.avif");
   --hall-width: 2.96;
   --hall-height: 1.665;
   --hall-marble: 1.225;
   --hall-edge: linear-gradient(90deg, transparent, #000 12% 88%, transparent), linear-gradient(#000 88%, transparent);
   --hall-fade: 120px;
   --hall-lacquer: none;
+  --hall-floor: none;
   font-size: var(--tm-text);
   font-variant-numeric: tabular-nums;
 }
@@ -40,25 +45,29 @@
 
 [data-theme="winter"] .teamsLayer {
   --tm-hall: url("/assets/teams/hall/winter.avif");
+  --tm-hall-tall: url("/assets/teams/hall/winter-phone.avif");
 }
 
 [data-theme="spring"] .teamsLayer {
   --tm-hall: url("/assets/teams/hall/spring.avif");
+  --tm-hall-tall: url("/assets/teams/hall/spring-phone.avif");
 }
 
 [data-theme="summer"] .teamsLayer {
   --tm-hall: url("/assets/teams/hall/summer.avif");
+  --tm-hall-tall: url("/assets/teams/hall/summer-phone.avif");
 }
 
 [data-theme="autumn"] .teamsLayer {
   --tm-hall: url("/assets/teams/hall/autumn.avif");
+  --tm-hall-tall: url("/assets/teams/hall/autumn-phone.avif");
 }
 
 /* A look that is all colour has no hall: its own lobby is the ground, darkened, and there is the stand alone, whose
    marble takes the look's colour. */
-[data-theme]:not([data-theme="default"], [data-theme="winter"], [data-theme="spring"], [data-theme="summer"], [data-theme="autumn"]) .teamsLayer {
+.teamsLayer[data-ground="lobby"] {
   --tm-ground: linear-gradient(rgb(var(--cup-layer-rgb) / var(--tm-dim)) 0 0), var(--bg-lobby) center / cover;
-  --tm-hall: url("/assets/teams/hall/stand.avif");
+  --tm-hall: url("/assets/decor/base/stand.avif");
   --hall-width: 1.078;
   --hall-height: 0.6064;
   --hall-marble: 0.168;
@@ -218,18 +227,16 @@
 .tmRoom {
   display: grid;
   flex: 1;
-  grid-template: minmax(0, 1fr) / 372px minmax(0, 1fr) 400px;
+  grid-template: minmax(0, 1fr) / var(--tm-team) minmax(0, 1fr) var(--tm-chat);
   min-height: 0;
 }
 
-/* The words of a column lie on its own ground, which lets the hall through towards the middle, after the last of what can be pressed. */
 .tmTeam {
   z-index: 1;
   display: grid;
   grid-template-rows: minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
-  background: linear-gradient(90deg, rgb(var(--cup-layer-rgb) / 0.9) 94%, transparent);
 }
 
 .tmLists {
@@ -342,7 +349,7 @@
 }
 
 .tmRoom > .tmChat {
-  background: linear-gradient(270deg, rgb(var(--cup-layer-rgb) / 0.9) 90%, transparent);
+  z-index: 1;
 }
 
 /* The windows of the parts lie over the layer, and this place of theirs is nothing by itself. */
@@ -1863,8 +1870,7 @@
 .tmNone > :not(.tmFront) {
   z-index: 1;
   grid-column: 2;
-  border-left: 1px solid var(--tm-line);
-  background: rgb(var(--cup-layer-rgb) / 0.9);
+  background: linear-gradient(90deg, transparent, rgb(var(--cup-layer-rgb) / 0.4) 28px, rgb(var(--cup-layer-rgb) / 0.9) 100px);
 }
 
 .tmFront {
@@ -2190,7 +2196,7 @@
   left: calc(50cqw - var(--cw) * var(--hall-width) / 2);
   width: calc(var(--cw) * var(--hall-width));
   height: calc(var(--cw) * var(--hall-height));
-  background: var(--tm-hall) center / 100% 100%;
+  background: var(--tm-hall) center / 100% 100%, var(--hall-floor);
   isolation: isolate;
   -webkit-mask: var(--upper-edge), var(--hall-edge);
   mask: var(--upper-edge), var(--hall-edge);
@@ -2201,8 +2207,10 @@
   position: absolute;
   inset: 0;
   background: var(--primary);
-  -webkit-mask: url("/assets/teams/hall/stand-lacquer.avif") center / 100% 100%;
-  mask: url("/assets/teams/hall/stand-lacquer.avif") center / 100% 100%;
+  /* Only where the stand is there already: over nothing the colour itself would be seen, a bright block under the words. */
+  -webkit-mask: url("/assets/decor/base/stand-lacquer.avif") center / 100% 100%, var(--tm-hall) center / 100% 100%;
+  mask: url("/assets/decor/base/stand-lacquer.avif") center / 100% 100%, var(--tm-hall) center / 100% 100%;
+  mask-composite: intersect;
   mix-blend-mode: hue;
   content: var(--hall-lacquer);
 }
@@ -2214,7 +2222,7 @@
   height: calc(var(--cw) * 1.0565);
 }
 
-/* A quiet light behind the crest, for the curtain there is dark; and its shadow, where it touches the marble. */
+/* A quiet light behind the crest; and its shadow, where it touches the marble. */
 .tmArt::before,
 .tmArt::after {
   position: absolute;
@@ -2222,8 +2230,9 @@
 }
 
 .tmArt::before {
-  inset: 2% -8% 6%;
-  background: radial-gradient(closest-side, rgb(var(--primary-rgb) / 0.34), rgb(var(--primary-rgb) / 0.11) 55%, transparent);
+  inset: var(--light-in);
+  background: var(--light);
+  mix-blend-mode: var(--light-falls);
 }
 
 .tmArt::after {
@@ -2251,6 +2260,8 @@
     --tm-small: 14.5px;
     --tm-title: 22px;
     --tm-gap: 32px;
+    --tm-team: 480px;
+    --tm-chat: 560px;
   }
 
   .tmHeadWords {
@@ -2258,7 +2269,7 @@
   }
 
   .tmRoom {
-    grid-template-columns: 480px minmax(0, 1fr) 560px;
+    grid-template-columns: var(--tm-team) minmax(0, 1fr) var(--tm-chat);
   }
 
   .tmLists {
@@ -2449,7 +2460,7 @@
 
 @media (max-width: 1000px) {
   .tmRoom {
-    grid-template-columns: 372px minmax(0, 1fr);
+    grid-template-columns: var(--tm-team) minmax(0, 1fr);
   }
 
   .tmRoom > .tmStage {
@@ -2628,7 +2639,6 @@
   }
 
   .tmNone > :not(.tmFront) {
-    border-left: 0;
     background: none;
   }
 

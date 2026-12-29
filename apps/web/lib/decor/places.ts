@@ -83,7 +83,9 @@ export const OBJECTS = {
   lock: { ratio: 0.5625, seen: [0.099, 0.071, 0.9, 0.926] },
   monolith: { ratio: 1.3328, seen: [0.13, 0.069, 0.869, 0.918] },
   plinth: { ratio: 0.5625, seen: [0.071, 0.084, 0.929, 0.914] },
-  chair: { ratio: 0.5625, seen: [0.244, 0.087, 0.755, 0.942] }
+  chair: { ratio: 0.5625, seen: [0.244, 0.087, 0.755, 0.942] },
+  envelope: { ratio: 0.5625, seen: [0.295, 0.058, 0.705, 0.954] },
+  stand: { ratio: 0.5625, seen: [0.056, 0.197, 0.944, 0.837] }
 } as const satisfies Record<string, { readonly ratio: number; readonly seen: Sides }>;
 
 export type ObjectName = keyof typeof OBJECTS;
@@ -414,6 +416,34 @@ export const PLACES = {
       { kind: "glow", colour: "deep", x: 0, y: -10, width: 600, height: 340, opacity: 0.5, full: 0.5, anchor: [0.5, 1] },
       { kind: "rays", colour: "primary", x: -20, y: -16, width: 640, height: 640, from: -174, to: -6, count: 25, inner: 0.3, arcs: 3, opacity: 0.32, full: 0.32, anchor: [0.5, 1] },
       { kind: "object", name: "chair", x: -12, y: -8, width: 624, height: 351, opacity: 1, full: 1, anchor: [0.5, 1] }
+    ]
+  },
+  // The three empty places of Teams, each over the words that say what it waits for (components/decor/EmptyPlace.tsx).
+  // In every window: they are measured by the room that is left.
+  freePlaces: {
+    region: [480, 270], small: [324, 182], from: "all", below: 12,
+    pieces: [
+      { kind: "glow", colour: "deep", x: 0, y: -12, width: 480, height: 290, opacity: 0.5, full: 0.5, anchor: [0.5, 1] },
+      { kind: "rays", colour: "primary", x: 22, y: 0, width: 436, height: 436, from: -176, to: -4, count: 25, inner: 0.3, arcs: 3, opacity: 0.32, full: 0.32, anchor: [0.5, 1] },
+      { kind: "object", name: "chair", x: -12, y: -9, width: 504, height: 283.5, opacity: 1, full: 1, anchor: [0.5, 1] }
+    ]
+  },
+  noWords: {
+    region: [480, 270], small: [352, 198], from: "all", below: 12,
+    pieces: [
+      { kind: "glow", colour: "deep", x: 0, y: -12, width: 480, height: 290, opacity: 0.5, full: 0.5, anchor: [0.5, 1] },
+      { kind: "rays", colour: "primary", x: 30, y: 0, width: 420, height: 420, from: -176, to: -4, count: 25, inner: 0.3, arcs: 3, opacity: 0.32, full: 0.32, anchor: [0.5, 1] },
+      { kind: "object", name: "envelope", x: 10, y: 8, width: 460, height: 258.75, opacity: 1, full: 1, anchor: [0.5, 1] }
+    ]
+  },
+  noTeams: {
+    region: [600, 340], small: [358, 203], from: "all", below: 12,
+    pieces: [
+      { kind: "glow", colour: "deep", x: 0, y: 0, width: 600, height: 350, opacity: 0.5, full: 0.5, anchor: [0.5, 1] },
+      { kind: "rays", colour: "primary", x: -20, y: -6, width: 640, height: 640, from: -174, to: -6, count: 25, inner: 0.3, arcs: 3, opacity: 0.32, full: 0.32, anchor: [0.5, 1] },
+      { kind: "beam", colour: "primary", x: 110, y: 36, width: 380, height: 190, opacity: 0.4, full: 0.4, anchor: [0.5, 1] },
+      { kind: "object", name: "stand", x: 40, y: 88, width: 520, height: 292.5, opacity: 1, full: 1, anchor: [0.5, 1] },
+      { kind: "sparks", x: 220, y: 40, width: 160, height: 110, at: [[20, 70, 6], [80, 20, 9], [136, 84, 7], [104, 58, 4]], opacity: 1, full: 1, anchor: [0.5, 1] }
     ]
   },
   // `full`: the tree has grown off it.

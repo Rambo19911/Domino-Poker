@@ -7,6 +7,7 @@ import type { PartProps } from "../../lib/teams/parts";
 import { refusalText } from "../../lib/teams/refusals";
 import { useDeeds, type Deeds } from "../../lib/teams/useDeeds";
 import type { Press, Team } from "../../lib/teams/useTeam";
+import { EmptyPlace } from "../decor/EmptyPlace";
 import { Button } from "../ui/Button";
 import { Crest } from "./LobbyCrest";
 
@@ -63,11 +64,7 @@ function NoRows({ state: { list }, t, labels, playClick, refresh, hasRows }: Tea
       </div>
     );
   if (list === "asking" || list.empty === null || hasRows) return null;
-  return (
-    <div className="tmNobody">
-      <p>{t(list.empty === "noneYet" ? "noTeamsYet" : "noTeams")}</p>
-    </div>
-  );
+  return <EmptyPlace place="noTeams">{t(list.empty === "noneYet" ? "noTeamsYet" : "noTeams")}</EmptyPlace>;
 }
 
 function TeamRow({ team, deeds, t, labels }: Pick<TeamListProps, "t" | "labels"> & { readonly team: Offer; readonly deeds: Deeds }) {

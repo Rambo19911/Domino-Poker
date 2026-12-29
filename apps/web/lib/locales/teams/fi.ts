@@ -33,6 +33,10 @@ export const fi = {
   linkTeamAsleep: "Kukaan tästä joukkueesta ei ole käynyt täällä {days} päivään.",
   notLetIn: "{team} ei hyväksynyt sinua mukaan.",
   inviteToTeam: "Kutsu pelaajia",
+  roomFor: {
+    one: "Mukaan mahtuu vielä {count} pelaaja",
+    other: "Mukaan mahtuu vielä {count} pelaajaa"
+  },
   teamLink: "Linkki joukkueeseesi",
   teamLinkSentence: "Liity joukkueeseeni \"{team}\" Domino Pokerissa!",
   newTeam: "Uusi joukkue",

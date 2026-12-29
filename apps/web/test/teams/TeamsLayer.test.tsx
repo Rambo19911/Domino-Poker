@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getAppStrings } from "../../lib/i18n";
 import { SwitchBoard } from "../../lib/switches/SwitchBoard";
 import { teamTexts } from "../../lib/teams/texts";
+import { isSoldTheme, THEME_IDS } from "../../lib/theme";
 import { asLeader, asMember, wants } from "./answers";
 import { everyPartIsOn, onClose, openLayer as open, play, settle } from "./openLayer";
 import { server, startServer } from "./server";
@@ -84,6 +85,18 @@ describe("the layer of Teams for who is in a team", () => {
   });
 });
 
+describe("what lies behind the layer of Teams", () => {
+  const moving = (): string | null => layer().querySelector(".cupPanel > .backgroundMotion")?.getAttribute("data-look") ?? null;
+
+  it.each(THEME_IDS.map((look) => [look, ...(isSoldTheme(look) ? (["lobby", look] as const) : (["hall", null] as const))] as const))("in the look %s is a %s, and there moves: %s", async (look, ground, moves) => {
+    document.documentElement.dataset.theme = look;
+    server.mine = asMember();
+    await open();
+    expect([layer().dataset.ground, moving()]).toEqual([ground, moves]);
+    delete document.documentElement.dataset.theme;
+  });
+});
+
 describe("the layer of Teams for who has no team", () => {
   it.each([["an account", "Ben", [t("noTeamTitle"), t("join")]], ["a guest", null, [t("noTeamTitle")]]])("shows %s how to come to one, and no team's parts", async (_who, who, shown) => {
     await open({ who });
@@ -95,7 +108,7 @@ describe("the layer of Teams for who has no team", () => {
 
 describe("the layer of Teams that can not show a team", () => {
   it("is busy, and says nothing, until the server has answered", async () => {
-    server.waits = [30];
+    server.waits = [300];
     server.mine = asMember();
     await open();
     expect(title()).toBe("Teams");

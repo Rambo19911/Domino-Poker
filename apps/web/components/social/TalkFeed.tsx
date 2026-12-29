@@ -7,6 +7,7 @@ import type { Sent } from "../../lib/social/drafts";
 import { dayStart, talkTime, useToday } from "../../lib/social/talkTime";
 import { useAboveKeyboard } from "../../lib/social/useAboveKeyboard";
 import { useTalkPlace, type Numbers } from "../../lib/social/useTalkPlace";
+import { EmptyPlace } from "../decor/EmptyPlace";
 import { useFreshLines } from "../LiveText";
 import { keepFocus, TalkField, type TalkFieldProps } from "./TalkField";
 import { TalkRow, type TalkLine, type TalkView } from "./TalkLine";
@@ -14,7 +15,7 @@ import { TalkRow, type TalkLine, type TalkView } from "./TalkLine";
 export type { Said, Speaker, TalkLine, TalkView } from "./TalkLine";
 
 export interface TalkWords extends Pick<TalkFieldProps, "label" | "placeholder"> {
-  /** While nobody has written. */
+  /** While nobody has written, also when something has happened. */
   readonly empty: string;
   /** Over the first line that has not been read. */
   readonly isNew: string;
@@ -104,8 +105,8 @@ function OpenTalk<Line extends TalkLine>({ ways, lines, readSeq, onRead, view, s
   };
   return (
     <div className="talkView">
-      {drawn.length === 0 ? <p className="talkEmpty">{words.empty}</p> : null}
       <div ref={feed} className="talkFeed" role="log" aria-label={words.label} tabIndex={0} onScroll={onScroll} {...keeps}>
+        {lines.some((line) => view.said(line) !== null) ? null : <EmptyPlace place="noWords">{words.empty}</EmptyPlace>}
         <Lines lines={drawn} firstNew={firstNew} view={view} isNew={words.isNew} gone={words.gone} labels={labels} locale={locale} onGrown={onGrown} />
       </div>
       {below === 0 ? null : (

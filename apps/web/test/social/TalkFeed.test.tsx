@@ -71,7 +71,7 @@ const look = (state: "visible" | "hidden"): void => {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOON + 60_000 });
-  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }));
   for (const spy of [drawn, translate, send, onRead]) spy.mockReset();
   send.mockResolvedValue(null);
   sessionStorage.clear();
@@ -121,6 +121,16 @@ describe("where a talk opens", () => {
     rerender(feed({ lines: [line(1)], readSeq: 0 }));
     expect(screen.queryByText(words.empty)).toBeNull();
     expect(field().value).toBe("first");
+  });
+
+  it("says that nobody has written over what has happened, until somebody has", () => {
+    const happened = linesTo(3, { text: null });
+    const { rerender } = render(feed({ lines: happened, readSeq: 3 }));
+    const place = document.querySelector('.emptyPlace[data-place="noWords"]')!;
+    expect(place.textContent).toBe(words.empty);
+    expect(place.compareDocumentPosition(row(1))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    rerender(feed({ lines: [...happened, line(4)], readSeq: 3 }));
+    expect(document.querySelector(".emptyPlace")).toBeNull();
   });
 
   it("keeps its place until it is on the screen", () => {

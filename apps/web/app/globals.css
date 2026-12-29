@@ -81,6 +81,8 @@
 @import "../styles/talk.css";
 /* What stands behind the content of a screen. */
 @import "../styles/decor.css";
+/* The room Teams stands in: its light and its shade, what moves behind it, and what waits in its empty places. */
+@import "../styles/team-hall.css";
 /* Giving a link on: its button, and the window with the ways to send it. */
 @import "../styles/share.css";
 /* The window Friends: a person's row, the list, and the own link beside it. */

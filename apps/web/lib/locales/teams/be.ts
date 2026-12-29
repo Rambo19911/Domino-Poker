@@ -37,6 +37,12 @@ export const be = {
   linkTeamAsleep: "У гэтай камандзе нікога не было ўжо {days} дзён.",
   notLetIn: "Каманда {team} не прыняла вас.",
   inviteToTeam: "Запрасіць гульцоў",
+  roomFor: {
+    one: "Ёсць месца яшчэ для {count} гульца",
+    few: "Ёсць месца яшчэ для {count} гульцоў",
+    many: "Ёсць месца яшчэ для {count} гульцоў",
+    other: "Ёсць месца яшчэ для {count} гульцоў"
+  },
   teamLink: "Спасылка на вашу каманду",
   teamLinkSentence: "Далучайцеся да маёй каманды «{team}» у Domino Poker!",
   newTeam: "Новая каманда",

@@ -14,7 +14,10 @@ import { useFlights, type Flights } from "../../lib/teams/useFlights";
 import { useFounding } from "../../lib/teams/useFounding";
 import { useIsPhone } from "../../lib/teams/useIsPhone";
 import { useTeam, type Account } from "../../lib/teams/useTeam";
+import { isSoldTheme } from "../../lib/theme";
 import type { AudioSettings } from "../../lib/useAudioSettings";
+import { useTheme } from "../../lib/useTheme";
+import { MotionOfLook } from "../background/BackgroundMotion";
 import { layerOrigin, useLayerEscape } from "../boss/arenaLayer";
 import type { ArenaOrigin } from "../cup/CupArena";
 import { Dialog } from "../Dialog";
@@ -55,6 +58,9 @@ export function TeamsLayer({ auth, audio, labels, locale, origin, invite, onSign
   const t = useMemo(() => teamTexts(locale), [locale]);
   const isOn = useSwitches().isOn("teams");
   const corner = useRef<HTMLDivElement>(null);
+  const look = useTheme();
+  // The lobby of a look of the store goes on behind the layer, with all that moves on it. The others have a hall there, which stands still.
+  const isLobbyBehind = isSoldTheme(look);
   const [isRulesOpen, setIsRulesOpen] = useState(false);
   const [beside, setBeside] = useState<Element | null>(null);
 
@@ -70,9 +76,10 @@ export function TeamsLayer({ auth, audio, labels, locale, origin, invite, onSign
 
   return (
     <PlayerWindows labels={labels} playClick={playClick}>
-      <section className="cupArena teamsLayer" data-state={presence} style={layerOrigin(origin)} aria-labelledby={TITLE_ID} inert={presence === "closing"}>
+      <section className="cupArena teamsLayer" data-state={presence} data-ground={isLobbyBehind ? "lobby" : "hall"} style={layerOrigin(origin)} aria-labelledby={TITLE_ID} inert={presence === "closing"}>
         <div className="cupStage">
           <div className="cupPanel" data-frame="corners">
+            {isLobbyBehind ? <MotionOfLook look={look} screen="lobby" /> : null}
             <div ref={corner} className="tmCorner">
               {isOn ? (
                 <IconButton label={t("rules")} title={t("rules")} onClick={press(() => setIsRulesOpen(true))}>

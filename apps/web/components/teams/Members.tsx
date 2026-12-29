@@ -16,7 +16,9 @@ import { useSocial } from "../../lib/social/useSocial";
 import type { Leader } from "../../lib/teams/model";
 import type { InTeam, PartProps } from "../../lib/teams/parts";
 import type { TeamTexts } from "../../lib/teams/texts";
+import { useIsPhone } from "../../lib/teams/useIsPhone";
 import { useOneWindow } from "../../lib/teams/useOneWindow";
+import { EmptyPlace } from "../decor/EmptyPlace";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
 import { OpenPlayer } from "../profile/OpenPlayer";
@@ -49,6 +51,7 @@ export function Members(props: PartProps<InTeam>) {
           {state.role === "leader" ? <FreePlaces {...props} state={state} /> : null}
         </ul>
       </MenuInListContext.Provider>
+      <RoomForMore state={state} t={t} />
       <MemberWindow {...props} window={window} />
     </section>
   );
@@ -127,6 +130,15 @@ function gameOf(now: OnlineNow, locale: Locale): string | null {
   return place.kind === "cup" ? cupTexts(locale)("title") : GAME_BRANDS[place.kind].name;
 }
 
+const freeIn = ({ members }: InTeam): number => Math.max(0, TEAM_CONFIG.maxMembers - members.length);
+
+/** The free places for who does not see each of them in the list: for a member, who has nobody to invite, and on a phone, where one row stands for all. */
+function RoomForMore({ state, t }: Pick<PartProps<InTeam>, "state" | "t">) {
+  const isPhone = useIsPhone();
+  const free = freeIn(state);
+  return free === 0 || (state.role === "leader" && !isPhone) ? null : <EmptyPlace place="freePlaces">{t("roomFor", { count: free })}</EmptyPlace>;
+}
+
 /** All of them lead to the one window: the keyboard and the voice meet the first alone. */
 function FreePlaces({ state, ...part }: PartProps<Leader>) {
   const { t, playClick } = part;
@@ -137,7 +149,7 @@ function FreePlaces({ state, ...part }: PartProps<Leader>) {
   };
   return (
     <>
-      {Array.from({ length: Math.max(0, TEAM_CONFIG.maxMembers - state.members.length) }, (_, nth) => (
+      {Array.from({ length: freeIn(state) }, (_, nth) => (
         <li key={nth} className="tmFree" aria-hidden={nth > 0 || undefined}>
           <button type="button" tabIndex={nth > 0 ? -1 : 0} onClick={press}>
             <i aria-hidden="true" />

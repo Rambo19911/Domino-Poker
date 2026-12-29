@@ -35,6 +35,11 @@ export const lt = {
   linkTeamAsleep: "Šioje komandoje niekas nesilankė jau {days} dienų.",
   notLetIn: "Komanda „{team}“ jūsų nepriėmė.",
   inviteToTeam: "Pakviesti žaidėjus",
+  roomFor: {
+    one: "Yra vietos dar {count} žaidėjui",
+    few: "Yra vietos dar {count} žaidėjams",
+    other: "Yra vietos dar {count} žaidėjų"
+  },
   teamLink: "Jūsų komandos nuoroda",
   teamLinkSentence: "Prisijunkite prie mano komandos „{team}“ žaidime „Domino Poker“!",
   newTeam: "Nauja komanda",

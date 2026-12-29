@@ -33,6 +33,10 @@ export const fr = {
   linkTeamAsleep: "Personne dans cette équipe ne s'est connecté depuis {days} jours.",
   notLetIn: "{team} n'a pas accepté votre demande.",
   inviteToTeam: "Inviter des joueurs",
+  roomFor: {
+    one: "Encore de la place pour {count} joueur",
+    other: "Encore de la place pour {count} joueurs"
+  },
   teamLink: "Lien vers votre équipe",
   teamLinkSentence: "Rejoignez mon équipe « {team} » sur Domino Poker !",
   newTeam: "Nouvelle équipe",

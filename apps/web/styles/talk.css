@@ -74,20 +74,27 @@
   list-style: none;
 }
 
+/* Until somebody has written, what waits for the first words has the room the lines leave. */
+.talkFeed:has(> .emptyPlace) {
+  display: flex;
+  flex-direction: column;
+}
+
+.talkFeed > .emptyPlace + .talkLines {
+  flex: none;
+  min-height: 0;
+}
+
+/* Why there are no lines, and the way to ask again. */
 .talkEmpty {
   position: absolute;
   inset: 0;
   display: grid;
+  gap: 14px;
   place-items: center;
-  margin: 0;
+  align-content: center;
   color: var(--text-secondary);
   text-align: center;
-}
-
-/* Why there are no lines, and the way to ask again. */
-div.talkEmpty {
-  gap: 14px;
-  align-content: center;
 }
 
 .talkEmpty > p {
