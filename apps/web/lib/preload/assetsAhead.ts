@@ -14,7 +14,8 @@ import { PARCEL_PICTURES } from "../parcels/parcelFiles";
 import { artPath, artPathsOf, cardPicture, clubScenePath, COIN_PICTURE, sageLoopPath, SMALL_FRAME_PATHS, stickerPath, tabArtPath, themeArt } from "../store/shopArt";
 import { onShow, SHOP_ITEMS, SHOP_TABS } from "../store/shopTabs";
 import { SAFE } from "../teams/brand";
-import { crestAddress, HALL_CREST_WIDTH } from "../teams/crest";
+import type { TeamAhead } from "../teams/crystal";
+import { crystalGrowth, crystalPictures, LAMP_LIGHT } from "../teams/crystalPictures";
 import { FILMS } from "../teams/films";
 import { treePicture } from "../tree/treeArt";
 
@@ -25,7 +26,7 @@ export interface Viewer {
   /** Teams comes ahead: it is switched on, it is known what team they have, and it is no phone. */
   readonly hasTeams: boolean;
   /** Their team; undefined: they are in none. */
-  readonly team: { readonly crest: string } | undefined;
+  readonly team: TeamAhead | undefined;
   /** What the stylesheet draws the hall of Teams with (`hallPictures`). */
   readonly hall: readonly string[];
   /** What the player wears; a guest wears nothing. */
@@ -63,18 +64,25 @@ const capsOf = (drawn: readonly string[]): readonly string[] =>
 const parcelsOf = (hasAccount: boolean, files: EffectFiles): readonly string[] =>
   hasAccount ? [...PARCEL_PICTURES, ...PLACE_SOUNDS.parcel.flatMap((name) => files[name])] : [];
 
-type OfTeams = Pick<Viewer, "hasTeams" | "team" | "hall" | "films">;
+type OfTeams = Pick<Viewer, "hasTeams" | "team" | "hall" | "moves" | "films">;
 const FILMS_OF_TEAMS = Object.values(FILMS);
 
-/** The hall, and what stands in it: the team's crest and its safe, or without a team the presentation, which is a film or its last picture. */
-function teamsOf({ hasTeams, team, hall, films }: OfTeams): readonly string[] {
+/** The hall, and what stands in it: the team's crystal and its safe, or without a team the presentation, which is a film or its last picture. */
+function teamsOf({ hasTeams, team, hall, films }: Omit<OfTeams, "moves">): readonly string[] {
   if (!hasTeams) return [];
-  if (team !== undefined) return [...hall, crestAddress(team.crest, HALL_CREST_WIDTH), SAFE];
+  if (team !== undefined) return [...hall, crystalPictures(team.level).still, LAMP_LIGHT, SAFE];
   return [...hall, ...(films ? [] : FILMS_OF_TEAMS.map(({ poster }) => poster))];
 }
 
-/** What is large: it comes after all the rest, the lightest first. */
-export const filmsAhead = ({ hasTeams, team, films }: OfTeams): readonly string[] => (hasTeams && films && team === undefined ? FILMS_OF_TEAMS.map(({ film }) => film) : []);
+/** What is large: it comes after all the rest. The films of the presentation, the lightest first; or the crystal as it moves, and then as it grows to its next level. */
+export function filmsAhead({ hasTeams, team, moves, films }: OfTeams): readonly string[] {
+  if (!hasTeams) return [];
+  if (team === undefined) return films ? FILMS_OF_TEAMS.map(({ film }) => film) : [];
+  return moves ? [crystalPictures(team.level).loop, ...(team.isNextNear ? nextOf(team.level) : [])] : [];
+}
+
+/** It is shown to grow only if the picture this ends in is here as well. */
+const nextOf = (level: number): readonly string[] => [crystalPictures(level + 1).still, crystalGrowth(level + 1)];
 
 /**
  * The pictures and sounds a player in the lobby is likely to meet next, the nearest first.

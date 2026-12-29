@@ -11,6 +11,7 @@ import {
   removeMemberSchema,
   requestCoinsSchema,
   sawEndingSchema,
+  sawIncomeSchema,
   teamCommandSchema,
   teamMemberSchema
 } from "@domino-poker/shared";
@@ -179,7 +180,7 @@ describe("why nothing was done", () => {
 describe("every deed", () => {
   const player = person("Ben").u;
   const isNew = { isNew: true };
-  const deed = <D extends Deed>(name: D, body: Body<D>, form: z.ZodType, says: object, hasId = false) => ({ name, body, form, says, hasId });
+  const deed = <D extends Deed>(name: D, body: Body<D>, form: z.ZodType, says: object, hasId = false) => ({ name, path: name as string, body, form, says, hasId });
 
   it.each([
     deed("create", { name: "Owls", tag: "OWL", crest: "3-7-12-4-11-2-v1" }, foundTeamSchema, { teamId, balance: 1, isNew: true }, true),
@@ -187,6 +188,7 @@ describe("every deed", () => {
     deed("apply/cancel", { teamId }, teamCommandSchema, isNew),
     deed("apply/read", { teamId }, teamCommandSchema, { read: true }),
     deed("seen", { ended: NOW }, sawEndingSchema, { read: true }),
+    { ...deed("seen/income", { teamId, day: "20261227" }, sawIncomeSchema, { read: true }), path: "seen" },
     deed("applications/answer", { teamId, player, accept: true }, answerApplicationSchema, isNew),
     deed("leave", { teamId }, teamCommandSchema, { closed: true }),
     deed("keep", { teamId }, teamCommandSchema, isNew),
@@ -199,11 +201,11 @@ describe("every deed", () => {
     deed("decline", { teamId, requestId: "r" }, declineRequestSchema, isNew),
     deed("grant", { teamId, items: [{ requestId: "r", amount: 1 }] }, grantRequestsSchema, isNew),
     deed("give", { teamId, player: null, amount: 1 }, giveCoinsSchema, isNew, true)
-  ])("$name goes to its own route in the form the server takes, and its answer is read", async ({ name, body, form, says, hasId }) => {
+  ])("$name goes to its own route in the form the server takes, and its answer is read", async ({ name, path, body, form, says, hasId }) => {
     server.fates = [{ says: { ...says, ofLater: 1 } }];
     expect(await done(doTeamDeed(ANN, name, body as never))).toEqual({ ok: true, said: says });
     const [came] = server.came;
-    expect(came).toMatchObject({ path: name, token: ANN.token, body });
+    expect(came).toMatchObject({ path, token: ANN.token, body });
     expect(form.safeParse(came!.body).success).toBe(true);
     expect("pressId" in came!.body).toBe(hasId);
   });

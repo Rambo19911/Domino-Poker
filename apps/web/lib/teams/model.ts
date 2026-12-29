@@ -233,7 +233,12 @@ export function isTeamNews(message: social.ServerMessage, mine: MyTeam | null): 
   }
 }
 
-/** A member is not where the answer has them. Where they sit is not in it. */
-function hasComeOrGone({ u, online }: social.PersonState, mine: MyTeam | null): boolean {
-  return mine !== null && mine.role !== "none" && mine.members.some(({ player, presence }) => player.u === u && presence.online !== online);
+/**
+ * A member is not where the answer has them. Where they sit is not in it; but whoever has not played today and is at no table
+ * now may have just finished a game at one.
+ */
+function hasComeOrGone(person: social.PersonState, mine: MyTeam | null): boolean {
+  if (mine === null || mine.role === "none") return false;
+  const isAtNoTable = person.online && person.place === null;
+  return mine.members.some(({ player, presence, playedToday }) => player.u === person.u && (presence.online !== person.online || (isAtNoTable && playedToday === false)));
 }

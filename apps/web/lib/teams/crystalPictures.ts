@@ -8,6 +8,9 @@ export const CRYSTAL_SIZE = { width: 1008, height: 1065 } as const;
 /** The crystal of a level, 0 to 30: as it stands, and as it moves. */
 export const crystalPictures = (level: number) => ({ still: `${numbered(0, level)}.avif`, loop: `${numbered(1, level)}.avif` }) as const;
 
+/** Where the heart of such a crystal is, as a part of the picture's height: a small one is all just over the pedestal. */
+export const heartOf = (level: number): number => Math.max(0.52, 0.735 - 0.024 * level);
+
 /** The film in which the crystal of the level before grows to this one, 1 to 30. */
 export const crystalGrowth = (level: number): string => `${numbered(2, level - 1)}-to-${level}.avif`;
 

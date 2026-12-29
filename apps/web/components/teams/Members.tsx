@@ -18,6 +18,7 @@ import { byContribution, byLastSeen, type Given, type InList } from "../../lib/t
 import type { Leader } from "../../lib/teams/model";
 import type { InTeam, Mate, PartProps } from "../../lib/teams/parts";
 import type { TeamTexts } from "../../lib/teams/texts";
+import { useGlidingRows } from "../../lib/teams/useGlidingRows";
 import { useIsPhone } from "../../lib/teams/useIsPhone";
 import { useOneWindow } from "../../lib/teams/useOneWindow";
 import { EmptyPlace } from "../decor/EmptyPlace";
@@ -26,6 +27,7 @@ import { PlayerName } from "../PlayerName";
 import { OpenPlayer } from "../profile/OpenPlayer";
 import { usePlayerOpener } from "../profile/PlayerWindows";
 import { useTeamInvite } from "../share/TeamInvite";
+import { Fill } from "./Fill";
 import { deedsFor, MemberMenu, MemberWindow, type MemberMenuProps, type Picked } from "./MemberMenu";
 import { Places } from "./TeamList";
 
@@ -43,6 +45,7 @@ export function Members(props: PartProps<InTeam>) {
   const { isBusy, hand, onMenu } = useSteadyHand();
   const isPhone = useIsPhone();
   const shown = useSteadyOrder((isPhone ? null : byContribution(state.members)) ?? byLastSeen(state.members), isBusy);
+  const list = useGlidingRows<HTMLUListElement>(shown);
   return (
     <section className="tmMembers" aria-labelledby={TITLE_ID}>
       <header>
@@ -50,7 +53,7 @@ export function Members(props: PartProps<InTeam>) {
         <Places team={{ members: state.members.length }} t={t} />
       </header>
       <MenuInListContext.Provider value={onMenu}>
-        <ul {...hand}>
+        <ul ref={list} {...hand}>
           {shown.map((listed) => (
             <MemberRow key={listed.u} {...listed} t={t} locale={locale} playClick={playClick} onPick={(deed) => window.openWith({ deed, u: listed.u })} />
           ))}
@@ -107,7 +110,7 @@ function Sum({ coins, part, said, locale }: Given & { readonly said: string; rea
         {shortAmount(locale, coins)}
       </b>
       <span className="tmBar" aria-hidden="true">
-        <i style={{ transform: `scaleX(${part})` }} />
+        <Fill part={part} />
       </span>
     </>
   );

@@ -9,8 +9,8 @@ import type { UsePlayerStore } from "../../lib/store/usePlayerStore";
 const MB = 1024 * 1024;
 const GUEST: Pick<UsePlayerStore, "worn" | "season" | "status"> = { status: "ready", worn: null, season: undefined };
 const code = { game: vi.fn(async () => undefined), teams: vi.fn(async () => undefined) };
-/** Of their team; `null`: they are in none; `undefined`: Teams is switched off, or nobody knows yet. */
-type Crest = string | null | undefined;
+/** Their team; `null`: they are in none; `undefined`: Teams is switched off, or nobody knows yet. */
+type Team = Parameters<typeof useAssetsAhead>[1];
 /** Every file is this large. */
 let size = 1;
 const asked = (): string[] => vi.mocked(fetch).mock.calls.map(([path]) => String(path));
@@ -18,9 +18,9 @@ const rest = () => vi.advanceTimersByTimeAsync(10_000);
 interface Page {
   readonly inLobby: boolean;
   readonly store: typeof GUEST;
-  readonly crest?: Crest;
+  readonly team?: Team;
 }
-const open = (inLobby = true, store = GUEST, crest?: Crest) => renderHook((props: Page) => useAssetsAhead(props.store, props.crest, props.inLobby, code), { initialProps: { inLobby, store, crest } as Page });
+const open = (inLobby = true, store = GUEST, team?: Team) => renderHook((props: Page) => useAssetsAhead(props.store, props.team, props.inLobby, code), { initialProps: { inLobby, store, team } as Page });
 const network = (connection: object | undefined) => vi.stubGlobal("navigator", { connection });
 const media = (matches: (query: string) => boolean) => vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: matches(query) }) as MediaQueryList);
 const isAboutMotion = (query: string): boolean => query.includes("reduced-motion");
@@ -125,11 +125,11 @@ describe("loading ahead", () => {
 });
 
 describe("Teams ahead", () => {
-  const OWL = "1-11-1-1-2-1-v1";
-  const WOLF = "3-7-12-4-11-2-v1";
+  const SEVEN = { level: 7, isNextNear: false };
   const films = (): readonly string[] => asked().filter((path) => path.includes("/film/") && path.endsWith(".avif"));
   const posters = (): readonly string[] => asked().filter((path) => path.includes("/film/") && !path.endsWith(".avif"));
-  const crests = (): readonly string[] => asked().flatMap((path) => /\/teams\/crest\/([^?]+)/u.exec(path)?.[1] ?? []);
+  /** The pictures of crystals, by their names. */
+  const crystals = (paths: readonly string[] = asked()): readonly string[] => paths.flatMap((path) => /\/teams\/crystal\/(K\d+)/u.exec(path)?.[1] ?? []);
 
   it("brings who is in no team the hall the stylesheet draws, the films, last of all, and the code of the screen", async () => {
     document.head.innerHTML = '<style>.teamsLayer { --tm-hall: url("/assets/teams/hall/spring.avif") }</style>';
@@ -139,7 +139,7 @@ describe("Teams ahead", () => {
     expect(asked()).toContain("/assets/teams/hall/spring.avif");
     expect(films()).toHaveLength(3);
     expect(asked().slice(-3)).toEqual(films());
-    expect([posters(), crests()]).toEqual([[], []]);
+    expect([posters(), crystals()]).toEqual([[], []]);
     expect(code.teams).toHaveBeenCalledOnce();
   });
 
@@ -147,36 +147,37 @@ describe("Teams ahead", () => {
     const page = open();
     await rest();
     const before = asked().length;
-    expect([films(), posters(), crests()]).toEqual([[], [], []]);
+    expect([films(), posters(), crystals()]).toEqual([[], [], []]);
     expect(code.teams).not.toHaveBeenCalled();
-    page.rerender({ inLobby: true, store: GUEST, crest: OWL });
+    page.rerender({ inLobby: true, store: GUEST, team: SEVEN });
     await rest();
-    expect(crests()).toEqual([OWL]);
-    expect(asked().length - before, "the crest and the safe").toBe(2);
+    expect(crystals()).toEqual(["K007", "K300", "K107"]);
+    expect(asked().length - before, "the crystal and the safe").toBe(4);
     expect(films()).toEqual([]);
   });
 
-  it("begins anew when the team changes, and asks only for what is new", async () => {
-    const page = open(true, GUEST, OWL);
+  it("begins anew when the crystal has grown, or the team is another, and asks only for what is new", async () => {
+    const page = open(true, GUEST, SEVEN);
     await rest();
-    const turn = async (crest: Crest): Promise<readonly string[]> => {
+    const turn = async (team: Team): Promise<readonly string[]> => {
       const before = asked().length;
-      page.rerender({ inLobby: true, store: GUEST, crest });
+      page.rerender({ inLobby: true, store: GUEST, team });
       await rest();
       return asked().slice(before);
     };
-    expect(await turn(WOLF)).toEqual([expect.stringContaining(WOLF)]);
+    expect(crystals(await turn({ level: 7, isNextNear: true })), "the next level is near").toEqual(["K008", "K207"]);
+    expect(crystals(await turn({ level: 8, isNextNear: false }))).toEqual(["K108"]);
     expect(await turn(null), "they have left").toEqual(films());
-    expect(await turn(OWL)).toEqual([]);
+    expect(await turn(SEVEN)).toEqual([]);
   });
 
   it("goes on with the films after a game that began before they came", async () => {
     const page = open(true, GUEST, null);
     await vi.advanceTimersByTimeAsync(0);
-    page.rerender({ inLobby: false, store: GUEST, crest: null });
+    page.rerender({ inLobby: false, store: GUEST, team: null });
     await rest();
     expect(asked()).toEqual([]);
-    page.rerender({ inLobby: true, store: GUEST, crest: null });
+    page.rerender({ inLobby: true, store: GUEST, team: null });
     await rest();
     expect(films()).toHaveLength(3);
   });
@@ -190,10 +191,10 @@ describe("Teams ahead", () => {
 
   it("brings a phone nothing of it, not the code either", async () => {
     phone(true);
-    open(true, GUEST, OWL);
+    open(true, GUEST, SEVEN);
     open(true, GUEST, null);
     await rest();
-    expect([films(), posters(), crests()]).toEqual([[], [], []]);
+    expect([films(), posters(), crystals()]).toEqual([[], [], []]);
     expect(asked().filter((path) => path.includes("/teams/"))).toEqual([]);
     expect(code.teams).not.toHaveBeenCalled();
   });

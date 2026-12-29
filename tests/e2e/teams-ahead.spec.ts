@@ -9,6 +9,7 @@ import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
 
 import { SAFE } from "../../apps/web/lib/teams/brand";
+import { crystalGrowth, crystalPictures } from "../../apps/web/lib/teams/crystalPictures";
 import { FILMS } from "../../apps/web/lib/teams/films";
 import { asMember, outside } from "../../apps/web/test/teams/answers";
 import { LAPTOP, playServer } from "./decor-parts";
@@ -24,7 +25,7 @@ const HEAVY = "domino-poker-heavy";
 
 const FILM = FILMS.crest.film;
 /** What comes ahead and is large. Which of it for whom: apps/web/test/preload/teamsAhead.test.tsx. */
-const LARGE = ["/assets/teams/hall/standard.avif", SAFE, ...Object.values(FILMS).flatMap(({ film, poster }) => [poster, film])];
+const LARGE = ["/assets/teams/hall/standard.avif", SAFE, ...Object.values(FILMS).flatMap(({ film, poster }) => [poster, film]), ...Object.values(crystalPictures(9)), crystalGrowth(10)];
 const bytesOf = async (path: string): Promise<number> => (await stat(join(PUBLIC, path))).size;
 
 /** The web server of the game, for its files and its worker. */

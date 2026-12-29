@@ -19,6 +19,7 @@ import {
   requestedCoinsSchema,
   saidInTeamSchema,
   sawEndingSchema,
+  sawIncomeSchema,
   teamChatReadSchema,
   teamChatSchema,
   teamCommandSchema,
@@ -45,13 +46,14 @@ import type { Viewer } from "../friends/viewer";
 import { newUuid } from "../newUuid";
 import { readSessionStorage, writeSessionStorage } from "../safeStorage";
 
-/** What a player does in Teams, by its route under `/teams`: what goes there, and what comes back. */
+/** What a player does in Teams, by its route under `/teams`: what goes there, and what comes back. `path`: the route, where one takes several shapes. */
 const DEEDS = {
   create: { body: foundTeamSchema, said: foundedTeamSchema },
   apply: { body: teamCommandSchema, said: teamDeedSchema },
   "apply/cancel": { body: teamCommandSchema, said: teamDeedSchema },
   "apply/read": { body: teamCommandSchema, said: readSchema },
   seen: { body: sawEndingSchema, said: readSchema },
+  "seen/income": { path: "seen", body: sawIncomeSchema, said: readSchema },
   "applications/answer": { body: answerApplicationSchema, said: teamDeedSchema },
   leave: { body: teamCommandSchema, said: leftTeamSchema },
   keep: { body: teamCommandSchema, said: teamDeedSchema },
@@ -65,7 +67,7 @@ const DEEDS = {
   decline: { body: declineRequestSchema, said: teamDeedSchema },
   grant: { body: grantRequestsSchema, said: teamDeedSchema },
   give: { body: giveCoinsSchema, said: teamDeedSchema }
-} as const satisfies Readonly<Record<string, { readonly body: z.ZodObject; readonly said: z.ZodType }>>;
+} as const satisfies Readonly<Record<string, { readonly path?: string; readonly body: z.ZodObject; readonly said: z.ZodType }>>;
 
 export type Deed = keyof typeof DEEDS;
 /** What the page has to say with a deed. The id of a press it need not know of: that is made here. */
@@ -95,9 +97,9 @@ export function doTeamDeed<D extends Deed>(who: Viewer, deed: D, body: Body<D>):
 }
 
 async function send<D extends Deed>(token: string, deed: D, body: Body<D>, name: string): Promise<Outcome<D>> {
-  const { body: form, said: answers } = DEEDS[deed];
+  const { path = deed, body: form, said: answers }: { readonly path?: string; readonly body: z.ZodObject; readonly said: z.ZodType } = DEEDS[deed];
   const whole = "pressId" in form.shape ? { ...body, pressId: idOfPress(name) } : body;
-  const outcome = await post<Said<Deed>>(token, deed, whole, answers);
+  const outcome = await post(token, path, whole, answers);
   if (saysWhatBecameOfIt(outcome)) forgetPress(name);
   return outcome as Outcome<D>;
 }

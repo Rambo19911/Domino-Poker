@@ -12,6 +12,7 @@ import { readLocalStorage } from "../safeStorage";
 import { deviceSeason } from "../store/season";
 import { NOTHING_WORN } from "../store/LoadoutContext";
 import type { UsePlayerStore } from "../store/usePlayerStore";
+import type { TeamAhead } from "../teams/crystal";
 import { assetsAhead, filmsAhead, type Viewer } from "./assetsAhead";
 import { drawnPictures, hallPictures } from "./drawnPictures";
 import { createFetchAhead, fetchFromBrowser } from "./fetchAhead";
@@ -30,13 +31,13 @@ const isPhone = (): boolean => window.matchMedia(PHONE_PORTRAIT_QUERY).matches;
 const isSignedIn = (): boolean => Boolean(readLocalStorage(AUTH_TOKEN_STORAGE_KEY));
 const createAhead = () => createFetchAhead(fetchFromBrowser, isPhone() ? PHONE_BUDGET : COMPUTER_BUDGET);
 
-/** The crest of the player's team; `null`: they are in none; `undefined`: nobody knows yet, or Teams is switched off (`useCrestAhead`). */
-type OwnCrest = string | null | undefined;
+/** The player's team; `null`: they are in none; `undefined`: nobody knows yet, or Teams is switched off (`useCrestAhead`). */
+type OwnTeam = TeamAhead | null | undefined;
 
-const viewerOf = (worn: UsePlayerStore["worn"], season: SeasonId | undefined, crest: OwnCrest): Viewer => ({
+const viewerOf = (worn: UsePlayerStore["worn"], season: SeasonId | undefined, team: OwnTeam): Viewer => ({
   hasAccount: isSignedIn(),
-  hasTeams: crest !== undefined && !isPhoneEitherWay(),
-  team: crest ? { crest } : undefined,
+  hasTeams: team !== undefined && !isPhoneEitherWay(),
+  team: team ?? undefined,
   hall: hallPictures(),
   worn: worn?.public ?? NOTHING_WORN,
   sound: worn?.loadout.sound,
@@ -57,9 +58,9 @@ export interface CodeAhead {
 
 /**
  * Loads what the player will see and hear next while the lobby is at rest; stops when a game
- * begins, and goes on after it. With another team it begins anew, and asks for what is new.
+ * begins, and goes on after it. With another team, or another level of its crystal, it begins anew, and asks for what is new.
  */
-export function useAssetsAhead({ worn, season, status }: Pick<UsePlayerStore, "worn" | "season" | "status">, crest: OwnCrest, inLobby: boolean, code: CodeAhead): void {
+export function useAssetsAhead({ worn, season, status }: Pick<UsePlayerStore, "worn" | "season" | "status">, team: OwnTeam, inLobby: boolean, code: CodeAhead): void {
   const ahead = useRef<ReturnType<typeof createAhead> | null>(null);
   const known = status !== "loading";
   const seasonId = season?.id;
@@ -72,7 +73,7 @@ export function useAssetsAhead({ worn, season, status }: Pick<UsePlayerStore, "w
       cancel = whenIdle(() => {
         if (networkIsScarce()) return;
         ahead.current ??= createAhead();
-        const viewer = viewerOf(worn, seasonId, crest);
+        const viewer = viewerOf(worn, seasonId, team);
         stop = ahead.current.start(assetsAhead(viewer), filmsAhead(viewer));
         for (const load of viewer.hasTeams ? [code.game, code.teams] : [code.game]) void load().catch(() => undefined);
       }, SETTLE_MS);
@@ -85,5 +86,5 @@ export function useAssetsAhead({ worn, season, status }: Pick<UsePlayerStore, "w
       cancel?.();
       stop?.();
     };
-  }, [inLobby, known, worn, seasonId, crest, code]);
+  }, [inLobby, known, worn, seasonId, team, code]);
 }

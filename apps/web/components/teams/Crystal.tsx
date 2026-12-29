@@ -5,7 +5,7 @@ import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "
 import { forgetClips } from "../../lib/live/clips";
 import { loadPicture } from "../../lib/slam/picture";
 import { crystalNow, type CrystalNow } from "../../lib/teams/crystal";
-import { CRYSTAL_SIZE, crystalPictures, LAMPS } from "../../lib/teams/crystalPictures";
+import { CRYSTAL_SIZE, crystalPictures, heartOf, LAMPS } from "../../lib/teams/crystalPictures";
 import { OverLayer } from "../../lib/teams/overLayer";
 import type { InTeam, PartProps } from "../../lib/teams/parts";
 import { useOneWindow } from "../../lib/teams/useOneWindow";
@@ -46,7 +46,9 @@ function OnMarble({ now, founded, ...props }: PartProps<InTeam> & { readonly now
     >
       {founded}
       <div className="tmCrystal" data-come={hasCome || undefined}>
+        {/* Another level is simply there. A film of how the crystal grows to it is a `cue`, when the coins on their way have landed (`landsIn`). */}
         <LivePicture clear {...pictures} {...CRYSTAL_SIZE} />
+        <span className="tmHeart" style={{ "--y": heartOf(now.level) } as CSSProperties} />
         <Lamps now={now} t={t} />
       </div>
     </Hall>

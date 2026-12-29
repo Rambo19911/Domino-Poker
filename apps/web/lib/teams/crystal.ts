@@ -31,6 +31,26 @@ export interface NextLevel {
   readonly pays: number | null;
 }
 
+/** What of a team decides which pictures of its crystal are loaded ahead (`lib/preload/`). */
+export interface TeamAhead {
+  readonly level: number;
+  /** The next level can come at any moment. */
+  readonly isNextNear: boolean;
+}
+
+/** So many coins one member may put in at once. */
+const AT_ONCE = 10_000_000;
+
+/** No more is missing for the next level than one investment brings, and no more days than this night does. */
+export function isNextNear({ crystal, level }: Pick<InTeam, "crystal" | "level">): boolean {
+  const next = CRYSTAL_LEVELS[level];
+  if (crystal === undefined || next === undefined) return false;
+  return next.price - aheadOf(crystal.invested, level) <= AT_ONCE && next.days - crystal.playedDays <= 1;
+}
+
+/** Of all coins that were ever put in, those that this level did not take. */
+const aheadOf = (invested: number, level: number): number => invested - CRYSTAL_LEVELS.slice(0, level).reduce((sum, { price }) => sum + price, 0);
+
 /** So many days no level goes beyond. */
 const MOST_DAYS = Math.max(...CRYSTAL_LEVELS.map(({ days }) => days));
 
@@ -38,7 +58,7 @@ const MOST_DAYS = Math.max(...CRYSTAL_LEVELS.map(({ days }) => days));
 export function crystalNow({ crystal, level, members }: Pick<InTeam, "crystal" | "level" | "members">): CrystalNow | null {
   if (crystal === undefined) return null;
   const { invested, playedDays, isOpen } = crystal;
-  const ahead = invested - CRYSTAL_LEVELS.slice(0, level).reduce((sum, { price }) => sum + price, 0);
+  const ahead = aheadOf(invested, level);
   const takes = CRYSTAL_PRICE - invested;
   const lamps = lampsOf(members);
   const played = lamps.filter(({ isLit }) => isLit).length;

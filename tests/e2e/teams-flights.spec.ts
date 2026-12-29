@@ -11,7 +11,7 @@ import { pressUntil } from "./press-until";
 import { test } from "./strong-computer";
 
 // What flies in the screen of a team, as two of its players see it, with the real server: coins into the safe and out of it,
-// and the crown to a new leader. That it is over everything, in nobody's way and gone by itself, whatever happens meanwhile.
+// into the crystal and out of it, and the crown to a new leader. That it is over everything, in nobody's way and gone by itself, whatever happens meanwhile.
 
 const database = process.env.E2E_DATABASE_URL;
 const t = teamTexts("en");
@@ -52,6 +52,19 @@ async function found(coins: number): Promise<{ readonly teamId: string; readonly
   await ask(ben.token, "/teams/apply", { teamId });
   await ask(anna.token, "/teams/applications/answer", { teamId, player: ben.key, accept: true });
   return { teamId, anna, ben };
+}
+
+/** The books of the team's crystal, of the first level, as they are when only `player` has finished a game yesterday and somebody who has left since. */
+async function paidYesterday(teamId: string, player: Player): Promise<void> {
+  const db = new Client({ connectionString: database! });
+  await db.connect();
+  const noon = new Date(Date.now() - DAY).setUTCHours(12, 0, 0, 0);
+  const day = new Date(noon).toISOString().slice(0, 10).replaceAll("-", "");
+  await db.query("UPDATE team_members SET joined_at = $2 WHERE team_id = $1", [teamId, noon - 5 * DAY]);
+  await db.query("INSERT INTO player_game_results (id, user_id, mode, placement, round_count, bid_met, bid_exceeded, bid_missed, completed_at, away) SELECT gen_random_uuid()::text, id, 'mp', 1, 7, 7, 0, 0, $2::bigint, 0 FROM users WHERE id = (SELECT user_id FROM auth_tokens WHERE token_hash = $1)", [createHash("sha256").update(player.token).digest("hex"), noon]);
+  await db.query("INSERT INTO team_days (team_id, day, active, level, income) VALUES ($1, $2, 2, 1, 5200)", [teamId, day]);
+  await db.query("UPDATE teams SET bank = bank + 5200 WHERE id = $1", [teamId]);
+  await db.end();
 }
 
 /** One flight, as it was seen: of each thing in it where it was at every picture the screen has shown. */
@@ -97,6 +110,7 @@ const watch = (): void => {
 
 const layer = (page: Page): Locator => page.locator(".teamsLayer");
 const safe = (page: Page): Locator => layer(page).locator(".tmBank > .tmSafe");
+const heart = (page: Page): Locator => layer(page).locator(".tmCrystal > .tmHeart");
 const mate = (page: Page, name: RegExp): Locator => layer(page).locator(".tmMembers li", { hasText: name });
 const sum = (page: Page): Locator => layer(page).locator(".tmBankSum");
 const dialog = (page: Page): Locator => page.getByRole("dialog");
@@ -118,8 +132,11 @@ async function visit(browser: Browser, player: Player, reducedMotion?: "reduce")
   return page;
 }
 
-async function deposit(page: Page, amount: string): Promise<void> {
-  await pressUntil(layer(page).getByRole("button", { name: t("deposit"), exact: true }), dialog(page));
+const deposit = (page: Page, amount: string): Promise<void> => putIn(page, "deposit", amount);
+
+/** Own coins, into the bank or the crystal. */
+async function putIn(page: Page, where: "deposit" | "invest", amount: string): Promise<void> {
+  await pressUntil(layer(page).getByRole("button", { name: t(where), exact: true }), dialog(page));
   await dialog(page).getByRole("textbox").fill(amount);
   // A press can be lost on a busy computer; one that is on its way is not taken twice.
   await expect(async () => {
@@ -194,6 +211,67 @@ test.describe("what flies in the screen of a team", () => {
       await page.waitForTimeout(2_500);
       expect(await page.evaluate(() => window.__flights)).toEqual([]);
     }
+  });
+
+  test("is own coins into the crystal: both bars grow and the own row goes up; who only looks sees the bars and the row, and no coin", async ({ browser }) => {
+    test.setTimeout(60_000);
+    const { teamId, anna, ben } = await found(20_000_000);
+    await ask(ben.token, "/teams/invest", { teamId, pressId: randomUUID(), amount: 100_000 });
+    const [annas, bens] = [await visit(browser, anna), await visit(browser, ben)];
+    const names = (page: Page): Locator => layer(page).locator(".tmMembers .tmMate");
+    const bars = (page: Page): Promise<readonly number[]> => layer(page).locator(".tmBar > i").evaluateAll((all) => all.map((bar) => bar.getBoundingClientRect().width / bar.parentElement!.getBoundingClientRect().width));
+    for (const page of [annas, bens]) await expect(names(page)).toHaveText([/^ben/u, /^anna/u]);
+
+    await putIn(annas, "invest", "400000");
+    const seen = await flown(annas);
+    expect(seen).toHaveLength(1);
+    await expectAt(seen[0]!, heart(annas));
+    for (const page of [annas, bens]) {
+      await expect(names(page)).toHaveText([/^anna/u, /^ben/u]);
+      // Of the two rows, and that on the marble: half a million of the first level's one.
+      await expect.poll(async () => (await bars(page)).map((part) => part.toFixed(2)).sort()).toEqual(["0.25", "0.50", "1.00"]);
+    }
+    expect(await bens.evaluate(() => window.__flights)).toEqual([]);
+
+    // It takes the first level over the edge: its picture and its number are there, and the coins have flown as well.
+    await putIn(annas, "invest", "600000");
+    await expectAt((await flown(annas))[0]!, heart(annas));
+    for (const page of [annas, bens]) await expect(page.getByRole("heading", { name: t("level", { level: 1 }), exact: true })).toBeVisible();
+  });
+
+  test("is what the crystal has paid for yesterday, once for each who opens Teams on that day, on whatever device", async ({ browser }) => {
+    test.setTimeout(60_000);
+    const { teamId, anna, ben } = await found(20_000_000);
+    await ask(anna.token, "/teams/invest", { teamId, pressId: randomUUID(), amount: 1_000_000 });
+    await paidYesterday(teamId, anna);
+    const page = await visit(browser, anna);
+    const paid = [t("crystalPaid", { coins: 5_200 }), t("yourGameAdded", { coins: 600 })];
+    const seen = await flown(page);
+    expect(seen).toHaveLength(1);
+    await expectAt(seen[0]!, safe(page));
+    const from = (await heart(page).boundingBox())!;
+    const { x, y } = seen[0]!.ways[0]![0]!;
+    expect(Math.hypot(x - from.x - from.width / 2, y - from.y - from.height / 2)).toBeLessThan(from.width);
+    await expect(sum(page)).toHaveText("5,200");
+    await expect(layer(page).locator(".tmPaid[data-told] > span")).toHaveText(paid);
+
+    const secondDevice = await visit(browser, anna);
+    await page.reload();
+    for (const again of [secondDevice, page]) {
+      await expect(sum(again)).toHaveText("5,200");
+      await again.waitForTimeout(2_000);
+      expect(await again.evaluate(() => window.__flights)).toEqual([]);
+      await expect(layer(again).locator(".tmPaid")).toHaveCount(0);
+    }
+
+    // Ben has not played, and loads the page anew while the coins are in the air.
+    const bens = await visit(browser, ben);
+    await expect(layer(bens).locator(".tmPaid[data-told] > span")).toHaveText([paid[0]!]);
+    await bens.reload();
+    await expect(sum(bens)).toHaveText("5,200");
+    await bens.waitForTimeout(2_000);
+    expect(await bens.evaluate(() => window.__flights)).toEqual([]);
+    expect(await ask(ben.token, "/teams/mine")).toMatchObject({ crystal: { paid: { income: 5_200, own: 0, isSeen: true } } });
   });
 
   test("is what the leader gives, too, for a player in the lobby: out of the crest of the team into the purse", async ({ browser }) => {

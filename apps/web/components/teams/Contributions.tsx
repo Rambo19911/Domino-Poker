@@ -5,6 +5,7 @@ import { useId } from "react";
 import { useSteadyHand, useSteadyOrder } from "../../lib/friends/useSteadyOrder";
 import { byContribution, type InList } from "../../lib/teams/contributions";
 import type { InTeam, PartProps } from "../../lib/teams/parts";
+import { useGlidingRows } from "../../lib/teams/useGlidingRows";
 import { MateRow } from "./Members";
 
 type Words = Pick<PartProps<InTeam>, "t" | "locale">;
@@ -19,10 +20,11 @@ function Givers({ rows, t, locale }: Words & { readonly rows: readonly InList[] 
   const titleId = useId();
   const { isBusy, hand } = useSteadyHand();
   const shown = useSteadyOrder(rows, isBusy);
+  const list = useGlidingRows<HTMLOListElement>(shown);
   return (
     <section className="tmMembers tmGiven" aria-labelledby={titleId}>
       <h3 id={titleId}>{t("contributions")}</h3>
-      <ol {...hand}>
+      <ol ref={list} {...hand}>
         {shown.map((listed) => (
           <MateRow key={listed.u} {...listed} t={t} locale={locale} />
         ))}

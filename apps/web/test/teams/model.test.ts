@@ -259,6 +259,14 @@ describe("what makes the last answer old", () => {
     expect(isTeamNews(message, asMember())).toBe(false);
   });
 
+  it("a member who has not played today and is at no table any more: they may have finished a game there", () => {
+    const mine = asMember();
+    const played = (playedToday: boolean) => ({ ...mine, members: mine.members.map((mate) => ({ ...mate, playedToday })) });
+    const sits = (place: social.Place | null): social.ServerMessage => ({ type: "SOCIAL_PRESENCE", changes: [{ u: keyOf("Ben"), friend: false, online: true, place }] });
+    expect([isTeamNews(sits(null), played(false)), isTeamNews(sits(null), played(true))]).toEqual([true, false]);
+    for (const place of [{ kind: "poker", state: "playing" }, { kind: "cup" }, { kind: "private" }] as const) expect(isTeamNews(sits(place), played(false)), place.kind).toBe(false);
+  });
+
   it("who comes and goes is no news without a team", () => {
     expect([isTeamNews(seen("Cid", true), outside()), isTeamNews(seen("Cid", true), null)]).toEqual([false, false]);
   });

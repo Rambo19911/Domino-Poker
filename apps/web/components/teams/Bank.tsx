@@ -4,7 +4,10 @@ import { useSwitches } from "../../lib/switches/useSwitches";
 import { OverLayer } from "../../lib/teams/overLayer";
 import type { InTeam, PartProps } from "../../lib/teams/parts";
 import { nothingOutText } from "../../lib/teams/refusals";
+import { useIncome, type Income } from "../../lib/teams/useIncome";
 import { useOneWindow } from "../../lib/teams/useOneWindow";
+import { withNodes } from "../../lib/teams/withNodes";
+import { formatNumber } from "../../lib/text/format";
 import { Button } from "../ui/Button";
 import { Presence } from "../usePresence";
 import { BankSum, Safe, SafeWithSum } from "./AmountDialog";
@@ -20,6 +23,7 @@ export function Bank(props: PartProps<InTeam>) {
   const { state, t, locale, playClick } = props;
   const { open, nth, openWith, close } = useOneWindow<"deposit" | "request" | "take" | "history">();
   const me = state.members.find(({ isMe }) => isMe);
+  const income = useIncome(props);
   const pressed = (go: () => void) => (): void => {
     playClick();
     go();
@@ -28,7 +32,7 @@ export function Bank(props: PartProps<InTeam>) {
   const window = { ...props, onDone: close, onClose: pressed(close) };
   return (
     <section className="tmBank" aria-labelledby={TITLE_ID}>
-      <Safe coins={state.bank} />
+      <Safe coins={income.bank} />
       <div>
         <header>
           <h3 id={TITLE_ID}>{t("bank")}</h3>
@@ -36,7 +40,7 @@ export function Bank(props: PartProps<InTeam>) {
             {t("history")}
           </Button>
         </header>
-        <BankSum coins={state.bank} t={t} locale={locale} />
+        <BankSum coins={income.bank} t={t} locale={locale} />
         <div className="tmPair">
           <Button className="cupAction" variant="secondary" onClick={turnTo("deposit")}>
             {t("deposit")}
@@ -52,6 +56,7 @@ export function Bank(props: PartProps<InTeam>) {
           )}
         </div>
       </div>
+      <FromCrystal {...income} t={t} locale={locale} />
       <NothingOut {...props} />
       <OverLayer>
         <Presence open={open === "deposit"}>
@@ -66,6 +71,18 @@ export function Bank(props: PartProps<InTeam>) {
         </Presence>
       </OverLayer>
     </section>
+  );
+}
+
+/** What the crystal has paid for yesterday, and what of it is owed to the player's own game. Until it is told the words only keep their place, so that nothing moves away under a hand. */
+function FromCrystal({ paid, isTold, t, locale }: Pick<Income, "paid" | "isTold"> & Pick<PartProps<InTeam>, "t" | "locale">) {
+  if (paid === null) return null;
+  const line = (words: string, coins: number) => <span>{withNodes(words, { coins: <b>{formatNumber(locale, coins)}</b> })}</span>;
+  return (
+    <p className="tmPaid" role="status" data-told={isTold || undefined}>
+      {line(t("crystalPaid"), paid.income)}
+      {paid.own > 0 ? line(t("yourGameAdded"), paid.own) : null}
+    </p>
   );
 }
 

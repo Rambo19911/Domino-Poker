@@ -2,12 +2,13 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { CRYSTAL_LEVELS, CRYSTAL_PRICE, TEAM_CONFIG, type MyTeam } from "@domino-poker/shared";
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
 import { locales } from "../../lib/i18n";
 import { shortAmount } from "../../lib/teams/amount";
 import { crystalNow, type CrystalNow } from "../../lib/teams/crystal";
-import { crystalGrowth, crystalPictures, LAMPS, LAMP_LIGHT } from "../../lib/teams/crystalPictures";
+import { crystalGrowth, crystalPictures, heartOf, LAMPS, LAMP_LIGHT } from "../../lib/teams/crystalPictures";
 import { teamState, type Leader, type Member } from "../../lib/teams/model";
 import { keyOf } from "../publicKey";
 import { asMember, NOW, person } from "./answers";
@@ -133,6 +134,16 @@ describe("the pictures of the crystal", () => {
     const kind = (address: string): string => (existsSync(`${PUBLIC}${address}`) ? readFileSync(`${PUBLIC}${address}`).toString("latin1", 8, 12) : "missing");
     for (const level of LEVELS) expect([kind(crystalPictures(level).still), kind(crystalPictures(level).loop)], `level ${level}`).toEqual(["avif", "avis"]);
     for (const level of LEVELS.slice(1)) expect(kind(crystalGrowth(level)), `growth to ${level}`).toBe("avis");
+  });
+
+  it("have a heart into which coins go, and it is on the crystal at every level, not over the tip of a small one nor in its pedestal", async () => {
+    for (const level of LEVELS) {
+      const { data, info } = await sharp(`${PUBLIC}${crystalPictures(level).still}`).extractChannel("alpha").raw().toBuffer({ resolveWithObject: true });
+      const isSolid = (y: number): boolean => data[Math.round(y * info.height) * info.width + Math.round(info.width / 2)]! > 200;
+      const heart = heartOf(level);
+      expect([-0.03, 0, 0.03].map((away) => isSolid(heart + away)), `level ${level}`).toEqual([true, true, true]);
+      expect(heart + 0.03, `level ${level}`).toBeLessThan(0.78);
+    }
   });
 
   it("have a lamp for every member a team can have", () => {

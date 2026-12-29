@@ -30,7 +30,8 @@ const LONGEST_MS = 900;
 
 interface Flight {
   readonly to: readonly Element[];
-  readonly landsAt: number;
+  /** When the first of them is there, and when the last. */
+  readonly lands: readonly [first: number, last: number];
   readonly end: () => void;
 }
 const flights = new Set<Flight>();
@@ -52,7 +53,8 @@ export function fly(things: readonly Flying[], to: readonly Element[], { waits =
     flights.delete(flight);
   };
   const timer = setTimeout(end, waits + LONGEST_MS);
-  const flight: Flight = { to, end, landsAt: performance.now() + waits + Math.max(...things.map(({ starts, lasts }) => starts + lasts)) };
+  const lands = things.map(({ starts, lasts }) => performance.now() + waits + starts + lasts);
+  const flight: Flight = { to, end, lands: [Math.min(...lands), Math.max(...lands)] };
   flights.add(flight);
   // Whoever comes back sees how it is, and not how it came to be; and in a window of another size the places are elsewhere.
   document.addEventListener("visibilitychange", end, { signal: isOver.signal });
@@ -62,10 +64,15 @@ export function fly(things: readonly Flying[], to: readonly Element[], { waits =
 /** What they fly over is closed. */
 export const endFlights = (): void => flights.forEach(({ end }) => end());
 
-/** In so many milliseconds the last one on its way to this place is there; 0: none is. */
-export function landsIn(place: Element | null): number {
-  const theirs = [...flights].filter(({ to }) => place !== null && to.includes(place));
-  return Math.max(0, ...theirs.map(({ landsAt }) => landsAt - performance.now()));
+const onWayTo = (place: Element | null): readonly Flight[] => [...flights].filter(({ to }) => place !== null && to.includes(place));
+
+/** In so many milliseconds the last one on its way to this place is there; 0: none is on its way. */
+export const landsIn = (place: Element | null): number => Math.max(0, ...onWayTo(place).map(({ lands }) => lands[1] - performance.now()));
+
+/** In so many the first one is; 0: it is there already, or none comes. */
+export function firstLandsIn(place: Element | null): number {
+  const theirs = onWayTo(place);
+  return theirs.length === 0 ? 0 : Math.max(0, Math.min(...theirs.map(({ lands }) => lands[0])) - performance.now());
 }
 
 /** Something can be seen to fly now. */
@@ -105,6 +112,13 @@ export function drawStill(picture: HTMLImageElement, size: number, left = 0): HT
 export function beat(sum: Element | null, after: number): void {
   if (effectsAllowed()) sum?.animate?.([{ transform: "none" }, { transform: "scale(1.07)", offset: 0.35 }, { transform: "none" }], { delay: after, duration: 520, easing: "ease-out" });
 }
+
+/** With the flight before it, it is over within a second. */
+const GLIDE_MS = 400;
+
+/** What is drawn in another way than before, a bar or a row, goes over from the first of `frames`, how it was, to the last, how it is, `after` so many milliseconds; until then it is seen as it was. */
+export const glide = (part: Element | null, frames: Keyframe[], after: number): Animation | undefined =>
+  canFly() ? part?.animate?.(frames, { delay: after, duration: GLIDE_MS, easing: "ease-in-out", fill: "backwards" }) : undefined;
 
 // ---- coins ----
 

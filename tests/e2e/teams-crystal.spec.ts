@@ -41,6 +41,14 @@ const GIVERS_PARTS = {
   "how much": ".tmSum",
   "the dots": ".tmMembers .moreMenu"
 };
+/** Those round what the crystal has paid for yesterday. */
+const PAID_PARTS = {
+  "the bank": ".tmBank h3",
+  "its sum": ".tmBankSum",
+  "its buttons": ".tmPair > button",
+  "what the crystal has paid, and what the own game has added": ".tmPaid > span",
+  "what comes under the bank": ".tmBank ~ section h3"
+};
 /** Those of the window to invest. */
 const WINDOW_PARTS = {
   "the title": ".tmAmount h2",
@@ -125,6 +133,34 @@ for (const [size, languages] of [[LAPTOP, ["de", "fi", "hu", "lv"]], [PHONE, ["d
       expect(await outOf(page, ".tmAmount .dialogScroll")).toEqual([]);
       await expect(window).toBeInViewport({ ratio: 1 });
     });
+
+for (const [size, languages] of [[LAPTOP, ["hu", "it", "lt", "nl"]], [FULL_HD, ["hu"]], [{ width: 900, height: 650 }, ["it"]], [PHONE, ["hu"]], [{ width: 360, height: 640 }, ["it"]]] as const)
+  for (const language of languages)
+    test(`tells under the bank what the crystal has paid at ${size.width}x${size.height} (${language})`, async ({ page }) => {
+      const mine = theirs();
+      const t = teamTexts(language);
+      await openCrystal(page, size, { ...mine, bank: 888_888_888, crystal: { ...mine.crystal!, paid: { day: "20261228", income: 888_000, own: 58_200, isSeen: false } } }, language);
+      const isPhone = size.width <= 820;
+      if (isPhone) await page.getByRole("tab", { name: t("bank") }).click();
+      const words = page.locator(".tmPaid[data-told] > span");
+      await expect(words).toHaveText([t("crystalPaid", { coins: 888_000 }), t("yourGameAdded", { coins: 58_200 })]);
+      for (const line of await words.all()) await expect(line).toBeInViewport({ ratio: 1 });
+      expect(await overlapsOf(page, PAID_PARTS)).toEqual([]);
+      expect(await outOfColumn(page.locator(".tmBank"))).toEqual([]);
+    });
+
+test("a lamp lights when a member comes from a table where they have finished a game", async ({ page }) => {
+  const line = await mockSocial(page);
+  const team = (played: number) => grown(7, 6_200_000, { members: matesOf(10, played) });
+  const told = await openCrystal(page, LAPTOP, team(7));
+  const lit = page.locator(".tmLamps i[data-lit]");
+  await expect(lit).toHaveCount(7);
+  told["/teams/mine"] = team(8);
+  await expect(async () => {
+    line.tell({ type: "SOCIAL_PRESENCE", changes: [{ u: matesOf(10, 7)[8]!.player.u, friend: false, online: true, place: null }] });
+    await expect(lit).toHaveCount(8, { timeout: 1_500 });
+  }).toPass();
+});
 
 for (const size of [LAPTOP, PHONE])
   test(`stands on the middle of the marble, and its lamps are lit where the pedestal has them, at ${size.width}x${size.height}`, async ({ page }) => {

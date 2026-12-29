@@ -12,7 +12,7 @@ import { NOW } from "./answers";
 
 const t = teamTexts("en");
 const said = (deed: Deed, error: Exclude<Refused["error"], "not_ready" | "wallet_full">, about = {}) => refusalText("en", deed, { error } as Refused, about);
-const DEEDS: readonly Deed[] = ["create", "apply", "apply/cancel", "apply/read", "seen", "applications/answer", "leave", "keep", "disband", "leader", "remove", "deposit", "invest", "request", "request/cancel", "decline", "grant", "give"];
+const DEEDS: readonly Deed[] = ["create", "apply", "apply/cancel", "apply/read", "seen", "seen/income", "applications/answer", "leave", "keep", "disband", "leader", "remove", "deposit", "invest", "request", "request/cancel", "decline", "grant", "give"];
 
 describe("why nothing was done", () => {
   it("is said of the player themself, or of the one the press was about", () => {

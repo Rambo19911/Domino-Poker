@@ -1,7 +1,7 @@
 "use client";
 
 import type { MyTeam, social } from "@domino-poker/shared";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useMemo } from "react";
 
 import type { UseAuthUser } from "../auth/useAuthUser";
 import { beat, bringCoin, coinFlight, landsIn, seenAt } from "../effects/coinFlight";
@@ -9,6 +9,7 @@ import { useKnown, useLatestAnswer } from "../friends/latestAnswer";
 import { useSocial, useSocialNews } from "../social/useSocial";
 import { useSwitches } from "../switches/useSwitches";
 import { RIM_CREST_WIDTH } from "./crest";
+import { isNextNear, type TeamAhead } from "./crystal";
 import { mine } from "./mine";
 import { useSteadyCrest } from "./useSteadyCrest";
 
@@ -54,15 +55,22 @@ export function useOwnTeam(auth: Pick<UseAuthUser, "status" | "getToken"> & Purs
 
 const WIDTHS = [RIM_CREST_WIDTH];
 
-/** The crest of the player's team, for what is loaded ahead; `null`: they are in none; `undefined`: nobody knows yet, or Teams is switched off. The lobby asks for it (`useOwnTeam`). */
-export function useCrestAhead({ status, token }: Pick<UseAuthUser, "status" | "token">): string | null | undefined {
+/** The player's team, for what is loaded ahead; `null`: they are in none; `undefined`: nobody knows yet, or Teams is switched off. The lobby asks for it (`useOwnTeam`). */
+export function useCrestAhead({ status, token }: Pick<UseAuthUser, "status" | "token">): TeamAhead | null | undefined {
   const { isSettled, isOn } = useSwitches();
-  const said = useSyncExternalStore(mine.subscribe, () => crestIn(mine.known(token)), unknown);
+  const said = useKnown(mine, token);
+  const ahead = useAheadOf(said === null || said.role === "none" ? null : said);
   if (status === "loading" || !isSettled || !isOn("teams")) return undefined;
-  return token === null ? null : said;
+  return token !== null && said === null ? undefined : ahead;
 }
 
-const unknown = (): undefined => undefined;
+/** The same object for as long as the same pictures are to come. */
+function useAheadOf(team: Parameters<typeof isNextNear>[0] | null): TeamAhead | null {
+  const level = team?.level;
+  const isNear = team !== null && isNextNear(team);
+  return useMemo(() => (level === undefined ? null : { level, isNextNear: isNear }), [level, isNear]);
+}
+
 function crestIn(said: MyTeam | null): string | null | undefined {
   if (said === null) return undefined;
   return said.role === "none" ? null : said.crest;

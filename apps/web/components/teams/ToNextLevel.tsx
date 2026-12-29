@@ -2,6 +2,7 @@ import { shortAmount } from "../../lib/teams/amount";
 import type { CrystalNow } from "../../lib/teams/crystal";
 import type { PartProps } from "../../lib/teams/parts";
 import { withNodes } from "../../lib/teams/withNodes";
+import { Fill } from "./Fill";
 
 export type CrystalWords = Pick<PartProps<unknown>, "t" | "locale"> & { readonly now: CrystalNow };
 
@@ -23,7 +24,8 @@ export function ToNextLevel({ now, t, locale, isWhole = false }: CrystalWords & 
   return (
     <>
       <div className="tmBar" role="progressbar" aria-label={says(ahead, price)} aria-valuemin={0} aria-valuenow={Math.min(ahead, price)} aria-valuemax={price}>
-        <i style={{ transform: `scaleX(${Math.min(ahead / price, 1)})` }} />
+        {/* Of another level it is another bar. */}
+        <Fill key={level} part={Math.min(ahead / price, 1)} />
       </div>
       <p aria-hidden="true">{withNodes(says("{sum}", shortAmount(locale, price)), { sum: <b>{shortAmount(locale, ahead)}</b> })}</p>
       {(isWhole ? hints : hints.slice(0, 1)).map((hint) => (

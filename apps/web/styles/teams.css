@@ -2371,6 +2371,37 @@
   height: 100%;
 }
 
+/* Where coins go into it and come out of it: the middle of a crystal of this level. */
+.tmHeart {
+  position: absolute;
+  top: calc((var(--y) - 0.12) * 100%);
+  left: 36%;
+  width: 28%;
+  height: 24%;
+}
+
+/* What it has paid for yesterday, under the bank. The words have their place from the first moment on, and come with the coins. */
+.tmPaid {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 1px;
+  margin: -4px 0 0;
+  font-size: var(--tm-small);
+  line-height: 1.4;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.3s var(--ease-standard);
+}
+
+.tmPaid[data-told] {
+  visibility: visible;
+  opacity: 1;
+}
+
+.tmPaid b {
+  color: var(--coin);
+}
+
 /* All ten are lit in one picture, as large as that of the crystal: through its oval each shows its own piece of it. */
 .tmLamps > li {
   --ry: 0.068;

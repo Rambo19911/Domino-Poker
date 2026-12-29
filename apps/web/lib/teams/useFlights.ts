@@ -9,7 +9,8 @@ import { crownFlight, type CrownPlaces } from "../effects/crownFlight";
 import { useSocialNews } from "../social/useSocial";
 import type { NewLeader } from "./crown";
 import type { InTeam, PartProps } from "./parts";
-import type { Press, Team } from "./useTeam";
+import type { Body, Deed, Said } from "./teamsApi";
+import type { Team } from "./useTeam";
 
 export interface Flights {
   /** The presses, after which the coins they have moved fly. */
@@ -19,8 +20,9 @@ export interface Flights {
 }
 
 /**
- * What flies in the screen of a team: own coins into the safe, those of the bank to whoever gets them, and the crown to a
- * new leader. All of it has happened already, and nothing waits for it. What was done with the keyboard moves nothing.
+ * What flies in the screen of a team: own coins into the safe or the crystal, those of the bank to whoever gets them, and the
+ * crown to a new leader. All of it has happened already, and nothing waits for it. What was done with the keyboard sends nothing
+ * off. The coins of the crystal fly when `useIncome` says so (`crystalPays`).
  */
 export function useFlights({ state, press }: Pick<PartProps<InTeam>, "state" | "press">): Flights {
   const last = useLastPress();
@@ -41,7 +43,7 @@ export function useFlights({ state, press }: Pick<PartProps<InTeam>, "state" | "
       // As they were when it was pressed: a request that was answered is not in the team any more.
       const [{ isByHand, isInChat }, now] = [last.current, team.current];
       const outcome = await press(deed, body);
-      if (outcome.ok && isByHand) moveCoins({ deed, body } as Press, now, isInChat);
+      if (outcome.ok && isByHand) moveCoins({ deed, body, said: outcome.said } as Done, now, isInChat);
       return outcome;
     },
     onNewLeader: (leader) => {
@@ -50,7 +52,7 @@ export function useFlights({ state, press }: Pick<PartProps<InTeam>, "state" | "
   };
 }
 
-const meIn = ({ members }: InTeam): PublicKey | undefined => members.find(({ isMe }) => isMe)?.player.u;
+export const meIn = ({ members }: InTeam): PublicKey | undefined => members.find(({ isMe }) => isMe)?.player.u;
 
 interface LastPress {
   readonly isByHand: boolean;
@@ -72,16 +74,26 @@ function useLastPress(): RefObject<LastPress> {
 // ---- coins ----
 
 const find = <Part extends Element = Element>(selector: string): Part | null => document.querySelector<Part>(selector);
-const safe = (): Element | null => find(".tmBank > .tmSafe");
-/** The first line of the window for a deposit: what one has. */
+export const safe = (): Element | null => find(".tmBank > .tmSafe");
+/** The first line of the window for own coins: what one has. */
 const ownPurse = (): Element | null => find(".tmAmount .tmSums dd");
+/** Where the coins of the crystal go in and come out. */
+export const heart = (): Element | null => find(".tmCrystal > .tmHeart");
 const rowOf = (u: PublicKey | null): string => `.tmMembers [data-u="${u}"]`;
 const faceOf = (u: PublicKey): Element | null => find(`${rowOf(u)} .cupAvatar`);
 
-function moveCoins({ deed, body }: Press, { members, requests }: InTeam, isInChat: boolean): void {
+/** The crystal pays the bank. */
+export const crystalPays = (coins: number): void => coinFlight(heart(), [safe()], coins);
+
+/** A press the server has done. */
+type Done = { readonly [D in Deed]: { readonly deed: D; readonly body: Body<D>; readonly said: Said<D> } }[Deed];
+
+function moveCoins({ deed, body, said }: Done, { members, requests }: InTeam, isInChat: boolean): void {
   switch (deed) {
     case "deposit":
       return coinFlight(ownPurse(), [safe()], body.amount);
+    case "invest":
+      return coinFlight(ownPurse(), [heart()], said.amount);
     case "give":
       return coinFlight(safe(), body.player === null ? members.map(({ player }) => faceOf(player.u)) : [faceOf(body.player as PublicKey)], body.amount);
     case "grant": {
@@ -113,7 +125,7 @@ function useGiftsToMe(state: InTeam): void {
 // ---- the crown ----
 
 /** So long after it has come the screen has opened, and has been looked at for a moment. */
-const OPENS_MS = 1_000;
+export const OPENS_MS = 1_000;
 
 /** From nobody it does not fly: that is so when it is not known who led, or when they lead again. */
 const placesOf = ({ from, to }: NewLeader): CrownPlaces => ({
