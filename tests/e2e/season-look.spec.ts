@@ -302,6 +302,8 @@ for (const theme of ["pop-out", "rain", "bubbles"])
     await mockUpdate(page, { place: "mp-room", signedIn: true });
     await openAt(page, "mp-room");
     await wear(page, theme);
-    const [button] = await readings(page, page.locator('.mpWaitingActions .uiButton[data-variant="danger"]'));
+    const closes = page.locator('.mpWaitingActions .uiButton[data-variant="danger"]');
+    await expect(closes).toBeEnabled();
+    const [button] = await readings(page, closes);
     expect(button!.contrast).toBeGreaterThanOrEqual(4.5);
   });

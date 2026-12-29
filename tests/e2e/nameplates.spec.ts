@@ -65,9 +65,9 @@ for (const plate of PLATES) {
   });
 }
 
-/** Where the plate's ground is, now and a while later. The browser says "0%" or "0px" of the same place. */
-async function ground(page: Page): Promise<[number, number]> {
-  const at = () => page.locator(".lobbyProfileName.plate").evaluate((name) => Number.parseFloat(getComputedStyle(name).backgroundPositionX));
+/** How much of the two lights that come over the plate's own is seen, now and a while later. */
+async function lights(page: Page): Promise<[string[], string[]]> {
+  const at = () => page.locator(".lobbyProfileName.plate").evaluate((name) => ["::before", "::after"].map((light) => getComputedStyle(name, light).opacity));
   const now = await at();
   await page.waitForTimeout(700);
   return [now, await at()];
@@ -76,8 +76,8 @@ async function ground(page: Page): Promise<[number, number]> {
 test.describe("Aurora", () => {
   test("stands still for who asked for less motion", async ({ page }) => {
     await openLobby(page, "plate.aurora");
-    const [now, later] = await ground(page);
-    expect(later).toBe(now);
+    const [now, later] = await lights(page);
+    expect(later).toEqual(now);
   });
 
   test.describe("for everyone else", () => {
@@ -85,8 +85,8 @@ test.describe("Aurora", () => {
 
     test("moves", async ({ page }) => {
       await openLobby(page, "plate.aurora");
-      const [now, later] = await ground(page);
-      expect(later).not.toBe(now);
+      const [now, later] = await lights(page);
+      expect(later).not.toEqual(now);
     });
   });
 });
