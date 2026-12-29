@@ -1,9 +1,9 @@
-/* A clip played once over the same picture at rest (LivePicture). It is four seconds long, begins
-   and ends in the pose at rest, and is gone just before it would begin again. */
+/* A clip played once over the same picture at rest (LivePicture). It begins and ends in the
+   pose at rest, and is gone just before it would begin again. Its length, `--cue-ms`, comes with it. */
 .liveCue {
   animation:
     liveCueIn 160ms linear backwards,
-    liveCueOut 220ms linear 3720ms forwards;
+    liveCueOut 220ms linear calc(var(--cue-ms) - 280ms) forwards;
   pointer-events: none;
 }
 
@@ -14,6 +14,60 @@
 }
 
 @keyframes liveCueOut {
+  to {
+    opacity: 0;
+  }
+}
+
+/* A clip on clear ground that changes one picture into another (LivePicture, `clear`): the new picture lies under the film, and what stood
+   there before goes over the first pictures of the film. The own style of each is how it is at the end. One animation holds each back until
+   then, for the graphics card runs only one on the same element by itself: so a busy page does not hold the end up, and without motion it is
+   there at once. The new picture takes the place of the film's last one: a clip that would begin again never does. */
+.liveUnder {
+  animation: liveComes calc(var(--cue-ms) - 40ms) step-end;
+}
+
+.liveFilm,
+.liveBefore {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.liveFilm {
+  animation: liveGoes calc(var(--cue-ms) - 40ms) step-end;
+}
+
+/* A film is the picture before when the next one comes: its animation needs another name, or it would not begin anew. */
+.liveBefore {
+  animation: liveFades 160ms linear;
+}
+
+@keyframes liveComes {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes liveGoes {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes liveFades {
+  from {
+    opacity: 1;
+  }
   to {
     opacity: 0;
   }
