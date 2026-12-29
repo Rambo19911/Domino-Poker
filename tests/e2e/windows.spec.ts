@@ -48,6 +48,8 @@ const LEAST = { normal: 4.5, easyOnGlass: 3 } as const;
 
 test.use({ locale: "en-GB", contextOptions: { reducedMotion: "reduce" } });
 test.setTimeout(240_000);
+// Half an hour on GitHub, so it is shared out there: no test here needs another.
+test.describe.configure({ mode: "parallel" });
 
 /** White tiles side by side, as close as they never lie on a table. */
 const TILES = `url("data:image/svg+xml,${encodeURIComponent(

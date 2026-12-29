@@ -73,16 +73,22 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - --shard=1/10
-          - --shard=2/10
-          - --shard=3/10
-          - --shard=4/10
-          - --shard=5/10
-          - --shard=6/10
-          - --shard=7/10
-          - --shard=8/10
-          - --shard=9/10
-          - --shard=10/10
+          - --shard=1/12
+          - --shard=2/12
+          - --shard=3/12
+          - --shard=4/12
+          - --shard=5/12
+          - --shard=6/12
+          - --shard=7/12
+          - --shard=8/12
+          - --shard=9/12
+          - --shard=10/12
+          - --shard=11/12
+          - --shard=12/12
+          # The windows in every look and language take half an hour one after another.
+          - e2e/windows --shard=1/3
+          - e2e/windows --shard=2/3
+          - e2e/windows --shard=3/3
           # The client asks for the cup only when it is built with the cup on, and the e2e game
           # server has none (the cup needs PostgreSQL). So the cup's specs are a run of their
           # own, and play the server's `/cup/*` answers themselves. The shards skip them.
@@ -121,6 +127,7 @@ jobs:
           CI: "true"
           CUP_E2E: ${{ matrix.part == 'weekly-cup' && '1' || '' }}
           THEME_PERF: ${{ matrix.part == 'theme-performance' && '1' || '' }}
+          WINDOWS_APART: ${{ startsWith(matrix.part, '--shard') && '1' || '' }}
 
       # And over those of Classic Domino and All Fives: with them and the cup in one client the server needs a PostgreSQL.
       - if: matrix.part == 'weekly-cup'

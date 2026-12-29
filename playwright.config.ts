@@ -43,7 +43,11 @@ const pictures = { "weekly-cup-shots": "CUP_SHOTS_DIR", "update-shots": "UPDATE_
 
 export default defineConfig({
   testDir: "tests/e2e",
-  testIgnore: Object.entries(pictures).flatMap(([spec, directory]) => (process.env[directory] === undefined ? [`**/${spec}.spec.ts`] : [])),
+  testIgnore: [
+    ...Object.entries(pictures).flatMap(([spec, directory]) => (process.env[directory] === undefined ? [`**/${spec}.spec.ts`] : [])),
+    // The longest of all: on GitHub it has machines of its own (ci.yml).
+    ...(process.env.WINDOWS_APART === "1" ? ["**/windows.spec.ts"] : [])
+  ],
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
@@ -53,6 +57,8 @@ export default defineConfig({
   expect: { timeout: process.env.CI ? 15_000 : 5_000 },
   workers: 1,
   reporter: process.env.CI ? "github" : "list",
+  // Of a file, not of one test: some hold nearly two hundred, and are named only when they take longer than those do.
+  reportSlowTests: { max: 5, threshold: 20 * 60_000 },
   use: {
     baseURL: `http://127.0.0.1:${webPort}`,
     // A browser-context option, so it goes under `contextOptions`: a bare `use.reducedMotion`
