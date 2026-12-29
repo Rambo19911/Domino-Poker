@@ -50,6 +50,7 @@ function movedBy(path: string, body: Came["body"]): { readonly bank: number; rea
   const { amount = 0, player, items = [] } = body as { readonly amount?: number; readonly player?: string | null; readonly items?: readonly { readonly amount: number }[] };
   if (path === "create") return { bank: 0, purse: -TEAM_PRICE };
   if (path === "deposit") return { bank: amount, purse: -amount };
+  if (path === "invest") return { bank: 0, purse: -amount };
   if (path === "grant") return { bank: -sumOf(items), purse: 0 };
   if (path !== "give") return { bank: 0, purse: 0 };
   const members = server.mine === null || server.mine.role === "none" ? 0 : server.mine.members.length;
@@ -91,7 +92,7 @@ function press(came: Came): object {
     server.bank += bank;
   }
   server.presses.add(name);
-  return { isNew, balance: server.purse, requestId: "request-new", teamId: "team-new", share: 0, closed: false };
+  return { isNew, balance: server.purse, amount: body.amount, requestId: "request-new", teamId: "team-new", share: 0, closed: false };
 }
 
 const offline = (): never => {

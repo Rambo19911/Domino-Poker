@@ -260,6 +260,10 @@ describe("a press", () => {
     page.press("give", { ...HUNDRED, player: keyOf("Ann") });
     await settle();
     expect(page.refresh).toHaveBeenCalledTimes(1);
+    server.fates = [500];
+    page.press("invest", HUNDRED);
+    await settle(2_000);
+    expect(page.refresh, "nobody knows whether they went into the crystal").toHaveBeenCalledTimes(2);
   });
 
   it("about one thing does not hold up another", async () => {

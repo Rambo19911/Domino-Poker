@@ -155,12 +155,13 @@ function Register({ team, labels, locale, playClick, onSignIn }: NoTeamProps & {
   );
 }
 
-/** The hall, and what stands on its marble. */
-export function Hall({ children }: { readonly children: ReactNode }) {
+/** The hall, and what stands on its marble. `foot`: what is written on the front of that. */
+export function Hall({ children, foot = null }: { readonly children: ReactNode; readonly foot?: ReactNode }) {
   return (
     <div className="tmStage">
       <i className="tmHall" />
       <div className="tmArt">{children}</div>
+      {foot}
     </div>
   );
 }

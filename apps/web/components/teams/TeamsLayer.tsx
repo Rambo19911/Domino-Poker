@@ -31,6 +31,7 @@ import { IconButton } from "../ui/IconButton";
 import { panelId, tabId, Tabs } from "../ui/Tabs";
 import { Presence, PresenceContext } from "../usePresence";
 import { Bank } from "./Bank";
+import { Crystal } from "./Crystal";
 import { Ends } from "./DisbandDialog";
 import { NameOnMarble, StandingCrest } from "./Founding";
 import { Crest } from "./LobbyCrest";
@@ -259,7 +260,7 @@ function Said({ isBusy = false, children }: { readonly isBusy?: boolean; readonl
   );
 }
 
-const TABS = ["chat", "bank", "members"] as const;
+const TABS = ["chat", "bank", "crystal", "members"] as const;
 type Tab = (typeof TABS)[number];
 const TABS_BASE = "teams";
 
@@ -315,11 +316,11 @@ function Room({ isFounded, ...room }: RoomProps) {
 
 /** They tell of what is new in the chat while another part is seen. */
 function PhoneTabs({ state, t, tab, onPick }: Pick<PartProps<InTeam>, "state" | "t"> & { readonly tab: Tab; readonly onPick: (tab: Tab) => void }) {
-  const names: Readonly<Record<Tab, string>> = { chat: t("tabChat"), bank: t("bank"), members: t("members") };
+  const names: Readonly<Record<Tab, string>> = { chat: t("tabChat"), bank: t("bank"), crystal: t("tabCrystal"), members: t("members") };
   const unread = useSocial((now) => now?.unread.team ?? 0);
   const waits = tab !== "chat" && unread > 0;
   const label = waits ? `${state.name}. ${names.chat}: ${t("newBelow", { count: unread })}` : state.name;
-  return <Tabs base={TABS_BASE} label={label} className={waits ? "tmTabs tmChatWaits" : "tmTabs"} tabs={TABS.map((id) => ({ id, label: names[id] }))} selected={tab} onSelect={onPick} />;
+  return <Tabs base={TABS_BASE} label={label} className={waits ? "tmTabs tmChatWaits" : "tmTabs"} tabs={TABS.filter((id) => id !== "crystal" || state.crystal !== undefined).map((id) => ({ id, label: names[id] }))} selected={tab} onSelect={onPick} />;
 }
 
 function TagAndOnline({ state, t }: { readonly state: InTeam; readonly t: TeamTexts }) {
@@ -346,9 +347,9 @@ function OneTab({ tab, ...props }: PartProps<InTeam> & { readonly tab: Tab }) {
               <Bank {...props} />
               <Requests {...props} />
             </>
-          ) : (
-            <Members {...props} />
-          )}
+          ) : null}
+          {tab === "crystal" ? <Crystal {...props} /> : null}
+          {tab === "members" ? <Members {...props} /> : null}
         </div>
       )}
     </>
@@ -358,6 +359,12 @@ function OneTab({ tab, ...props }: PartProps<InTeam> & { readonly tab: Tab }) {
 /** Only here the crown flies to a new leader: on a phone the chat that tells of one and the members are never seen together. */
 function SideBySide({ onNewLeader, isFounded, ...props }: RoomProps & Pick<Flights, "onNewLeader">) {
   const { state } = props;
+  const crestAndName = (
+    <>
+      {isFounded ? <StandingCrest design={parseCrest(state.crest)!} founded={state.crest} /> : <Crest code={state.crest} width={HALL_CREST_WIDTH} />}
+      <NameOnMarble team={state} />
+    </>
+  );
   return (
     <div className="tmRoom">
       <div className="tmTeam">
@@ -367,10 +374,7 @@ function SideBySide({ onNewLeader, isFounded, ...props }: RoomProps & Pick<Fligh
           <Members {...props} />
         </div>
       </div>
-      <Hall>
-        {isFounded ? <StandingCrest design={parseCrest(state.crest)!} founded={state.crest} /> : <Crest code={state.crest} width={HALL_CREST_WIDTH} />}
-        <NameOnMarble team={state} />
-      </Hall>
+      {state.crystal === undefined ? <Hall>{crestAndName}</Hall> : <Crystal {...props} founded={isFounded ? crestAndName : null} />}
       <TeamChat {...props} onNewLeader={onNewLeader} />
     </div>
   );
