@@ -632,6 +632,17 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await look("friends-called", friends, EVERY_THEME);
   },
 
+  "the rules of Teams": async (page, look) => {
+    await signIn(page);
+    await serve(page, { ...accountAnswers(look.language), "/teams/mine": asMember() });
+    await page.goto("/#teams");
+    const rules = await open(page.getByRole("button", { name: teamTexts(look.language as Locale)("rules"), exact: true }), page.locator(".rulesDialog"));
+    await look("team-rules", rules, EVERY_THEME);
+    await rules.locator(".rulesContent").evaluate((all) => all.scrollTo(0, all.scrollHeight));
+    await expect(rules.getByRole("listitem").last()).toBeInViewport({ ratio: 0.99 });
+    await look("team-rules-end", rules, EVERY_THEME);
+  },
+
   "whom the player has invited": async (page, look) => {
     await signIn(page);
     await mockSocial(page, { online: FRIENDS_HERE });

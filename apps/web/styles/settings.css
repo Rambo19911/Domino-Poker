@@ -101,6 +101,12 @@
   overflow-y: auto;
 }
 
+.rulesContent:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 5px;
+  border-radius: var(--radius-sm);
+}
+
 .rulesSection {
   display: grid;
   gap: 8px;

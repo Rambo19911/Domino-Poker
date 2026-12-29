@@ -568,7 +568,7 @@ test.describe("Teams on the real server", () => {
       return (await response.json()) as Answer;
     }
 
-    /** An account as old, and with as many games without bots, as it takes to put coins into a bank. */
+    /** An account as old, and with as many online games, as it takes to put coins into a bank. */
     async function cameToStay(db: Client, token: string): Promise<void> {
       const { rows } = await db.query<{ user_id: string }>("SELECT user_id FROM auth_tokens WHERE token_hash = $1", [createHash("sha256").update(token).digest("hex")]);
       const [id, since] = [rows[0]!.user_id, Date.now() - 30 * 24 * HOUR];

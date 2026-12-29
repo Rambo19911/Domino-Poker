@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { TitledDialog } from "./TitledDialog";
 import { ReliefIcon } from "./ui/ReliefIcon";
+import type { ClassicRuleSection } from "../lib/classic/rulesDoc";
 import type { AppStrings } from "../lib/i18n";
 import { getSpRulesSections } from "../lib/rulesContent";
 import { lightningTexts } from "../lib/store/texts";
@@ -39,9 +40,32 @@ export function RulesFrame({
       className={className === undefined ? "rulesDialog" : `rulesDialog ${className}`}
       onClose={onClose}
     >
-      <div className="rulesContent">{children}</div>
+      {/* A stop for the keyboard: its arrows move the text then. */}
+      <div className="rulesContent" role="group" aria-labelledby="rules-title" tabIndex={0}>
+        {children}
+      </div>
     </TitledDialog>
   );
+}
+
+/** The rules of a game that has them as a document. */
+export function RuleSections({ sections }: { readonly sections: readonly ClassicRuleSection[] }) {
+  return sections.map(({ id, title, blocks }) => (
+    <section className="rulesSection" key={id}>
+      <h3>{title}</h3>
+      {blocks.map((block, nth) =>
+        block.kind === "text" ? (
+          <p key={nth}>{block.text}</p>
+        ) : (
+          <ul key={nth}>
+            {block.items.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        )
+      )}
+    </section>
+  ));
 }
 
 export function RulesDialog({

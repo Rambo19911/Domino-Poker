@@ -411,6 +411,32 @@ test.describe("dialog accessibility", () => {
     await expect(page.locator(".teamsLayer h2")).toHaveText("Owls");
   });
 
+  test("the rules of Teams are read to their end with the keyboard alone, and Escape leads back to the question mark", async ({ page }) => {
+    await playServer(page, { size: LAPTOP }, () => [], { "/teams/mine": asMember() });
+    await page.goto("/#teams");
+    const way = page.getByRole("button", { name: "How Teams works" });
+    await way.focus();
+    const rules = page.getByRole("dialog", { name: "How Teams works" });
+    await expect(async () => {
+      if (!(await rules.isVisible())) await page.keyboard.press("Enter");
+      await expect(rules).toBeVisible({ timeout: 1_500 });
+    }).toPass();
+    await expectModalDialog(rules);
+    await expect(rules.getByRole("button", { name: "Close" })).toBeFocused();
+    const last = rules.getByRole("listitem").last();
+    await expect(last).not.toBeInViewport();
+    // The text itself is a stop, so that the keys move it.
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("End");
+    await expect(last).toBeInViewport({ ratio: 0.99 });
+    await page.keyboard.press("Tab");
+    await expect(rules.getByRole("button", { name: "Close" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(rules).toHaveCount(0);
+    await expect(way).toBeFocused();
+    await expect(page.locator(".teamsLayer")).toBeVisible();
+  });
+
   test("every bid is read in every theme, the chosen one and the bold seven with its bonus too", async ({ page }) => {
     test.setTimeout(120_000);
     const bidDialog = await openHumanLeadGameAtBidDialog(page);

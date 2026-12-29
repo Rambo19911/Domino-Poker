@@ -57,7 +57,7 @@ describe("an account that may not deposit yet", () => {
     const bars = within(window()).getAllByRole("progressbar");
     expect(bars.map((bar) => [bar.getAttribute("aria-label"), bar.getAttribute("aria-valuenow"), bar.getAttribute("aria-valuemax")])).toEqual([
       ["3 of 5 days", "3", "5"],
-      ["12 of 20 games without bots", "12", "20"]
+      ["12 of 20 online games", "12", "20"]
     ]);
     expect(said()).toBeNull();
     // There is nothing to press but the way out.
@@ -72,7 +72,7 @@ describe("an account that may not deposit yet", () => {
     server.fates = [{ refused: { error: "not_ready", notReady: TOO_NEW } }];
     press(button("Deposit 1,000"));
     await settle();
-    expect(within(window()).getAllByRole("progressbar").map((bar) => bar.getAttribute("aria-label"))).toEqual(["3 of 5 days", "12 of 20 games without bots"]);
+    expect(within(window()).getAllByRole("progressbar").map((bar) => bar.getAttribute("aria-label"))).toEqual(["3 of 5 days", "12 of 20 online games"]);
     expect(said()).toBeNull();
   });
 
