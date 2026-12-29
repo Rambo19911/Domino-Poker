@@ -5,3 +5,6 @@ import process from "node:process";
 // is left who could stop it.
 process.on("message", () => process.emit("SIGTERM", "SIGTERM"));
 process.on("disconnect", () => process.exit(1));
+
+// All a server asks outside of this computer is a mail to be sent. None goes out: the mail service is not asked, and has taken it.
+globalThis.fetch = async () => globalThis.Response.json({});

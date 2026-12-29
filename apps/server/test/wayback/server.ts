@@ -29,7 +29,9 @@ export interface Server {
   /** The account signs in with its password. */
   signIn(account: Account): Promise<Account>;
   /** What the server answers the account: to a GET, or with a `body` to a POST. A refusal is an error. */
-  ask<Answer>(account: Account, path: string, body?: unknown): Promise<Answer>;
+  ask<Answer>(account: Account, path: string, body?: unknown, method?: string): Promise<Answer>;
+  /** The same for whoever these headers say. */
+  send<Answer>(headers: Readonly<Record<string, string>>, path: string, body?: unknown, method?: string): Promise<Answer>;
   /** The account opens the game: from now on it is online, for half a minute if nobody opens it again. */
   visit(account: Account): Promise<void>;
   /** Everything it has said so far. */
@@ -38,6 +40,8 @@ export interface Server {
   errors(): string;
   /** As an update stops it: it returns what it holds and writes down what it knows. */
   stop(): Promise<void>;
+  /** Stops it and starts the same release once more. What it has said before is kept. */
+  restart(): Promise<void>;
 }
 
 /** Twice as long as the updater waits for a release to be up. A busy computer makes a server slow, not this slow. */
@@ -51,6 +55,8 @@ const HERE = fileURLToPath(new URL(".", import.meta.url));
 const OF_THIS_COMPUTER = ["PATH", "SYSTEMROOT", "TEMP", "TMP", "TMPDIR", "HOME"];
 /** As on the live site. The warnings are Node's own, not the server's. */
 const LIVE_SITE = { NODE_ENV: "production", NODE_NO_WARNINGS: "1", SERVER_HOST: "127.0.0.1", TRUST_PROXY: "true", CUP_MODE: "on", CLASSIC_MODE: "on", CLASSIC_FIVES: "on" };
+/** Without these there is no admin's panel. Nobody signs in with the password (`admin.ts`), and no mail goes out (`leash.mjs`). */
+const PANEL = { ADMIN_PASSWORD_HASH: "of no password", ADMIN_EMAIL: "admin@example.test", RESEND_API_KEY: "of no account", EMAIL_FROM: "game@example.test" };
 
 /** Resolves when it answers. An error names the release and ends with what its server said last. */
 export async function startServer(release: Release, databaseUrl: string, hangsMs = HANGS_MS): Promise<Server> {
@@ -68,7 +74,7 @@ export async function startServer(release: Release, databaseUrl: string, hangsMs
   if (problem !== undefined && run.log.includes("EADDRINUSE")) return startServer(release, databaseUrl, hangsMs);
   if (problem !== undefined) throw await failed(`did not start: ${problem}`);
 
-  return {
+  const server: Server = {
     ...player(origin),
     log: () => run.log,
     errors: () => run.errors,
@@ -78,8 +84,15 @@ export async function startServer(release: Release, databaseUrl: string, hangsMs
       run.child.send("stop", () => undefined);
       await Promise.race([run.end, sleep(hangsMs, undefined, { ref: false })]);
       if (run.ended === undefined) throw await failed(`did not stop in ${hangsMs / 1_000} s`);
+    },
+    restart: async () => {
+      const { stop, log, errors, restart } = server;
+      await stop();
+      const again = await startServer(release, databaseUrl, hangsMs);
+      Object.assign(server, again, { restart, log: () => log() + again.log(), errors: () => errors() + again.errors() });
     }
   };
+  return server;
 }
 
 interface Run {
@@ -95,7 +108,7 @@ function launch(release: Release, settings: Readonly<Record<string, string>>): R
   const own = Object.fromEntries(Object.entries(process.env).filter(([name]) => OF_THIS_COMPUTER.includes(name.toUpperCase())));
   const child = spawn(process.execPath, ["--import", LEASH, join(release.directory, "apps/server/dist/index.js")], {
     cwd: HERE,
-    env: { ...own, ...LIVE_SITE, ...settings },
+    env: { ...own, ...LIVE_SITE, ...PANEL, ...settings },
     stdio: ["ignore", "pipe", "pipe", "ipc"]
   });
   // Not "exit": what it said last is read by then.
@@ -132,13 +145,12 @@ export const lastLines = (log: string): string => `The last lines of its server:
 /** All accounts of a run are in one database. */
 let accounts = 0;
 
-function player(origin: string): Pick<Server, "register" | "signIn" | "ask" | "visit"> {
-  const request = async <Answer>(path: string, token: string | undefined, body: unknown): Promise<Answer> => {
-    const method = body === undefined ? "GET" : "POST";
+function player(origin: string): Pick<Server, "register" | "signIn" | "ask" | "send" | "visit"> {
+  const send: Server["send"] = async <Answer>(headers: Readonly<Record<string, string>>, path: string, body?: unknown, method = body === undefined ? "GET" : "POST") => {
     const response = await fetch(origin + path, {
       method,
       signal: AbortSignal.timeout(HANGS_MS),
-      headers: { ...newcomer(), ...(token === undefined ? {} : { authorization: `Bearer ${token}` }) },
+      headers: { ...newcomer(), ...headers },
       ...(body === undefined ? {} : { body: JSON.stringify(body) })
     });
     const text = await response.text();
@@ -146,7 +158,7 @@ function player(origin: string): Pick<Server, "register" | "signIn" | "ask" | "v
     return JSON.parse(text) as Answer;
   };
   const enter = async (path: string, name: string, more = {}): Promise<Account> => {
-    const { token } = await request<{ token: string }>(path, undefined, { username: name, password: PASSWORD, ...more });
+    const { token } = await send<{ token: string }>({}, path, { username: name, password: PASSWORD, ...more });
     return { name, token };
   };
   return {
@@ -155,7 +167,8 @@ function player(origin: string): Pick<Server, "register" | "signIn" | "ask" | "v
       return enter("/auth/register", username, { email: `${username}@example.test` });
     },
     signIn: ({ name }) => enter("/auth/login", name),
-    ask: (account, path, body) => request(path, account.token, body),
+    ask: ({ token }, path, body, method) => send({ authorization: `Bearer ${token}` }, path, body, method),
+    send,
     visit: async ({ name, token }) => {
       const line = new WebSocket(`${origin.replace("http", "ws")}/ws/social`, { headers: newcomer(), handshakeTimeout: HANGS_MS });
       await once(line, "open");

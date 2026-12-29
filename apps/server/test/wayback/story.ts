@@ -18,6 +18,12 @@ import type { Server } from "./server.js";
 export interface Story {
   readonly name: string;
   readonly tell: (live: Server, rows: Rows) => AsyncGenerator<void, void, Server>;
+  /**
+   * The new release ends its first turn with a part of the game switched off, and this story switches it on again in the
+   * second. The switch is one for all: so it is told last in the first of them and first in the second, and no other story
+   * meets it. Under the live release between the two none may need that part.
+   */
+  readonly leavesOff?: boolean;
 }
 
-export const story = (name: string, tell: Story["tell"]): Story => ({ name, tell });
+export const story = (name: string, tell: Story["tell"], { leavesOff = false }: Pick<Story, "leavesOff"> = {}): Story => ({ name, tell, leavesOff });

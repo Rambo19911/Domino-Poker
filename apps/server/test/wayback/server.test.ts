@@ -90,13 +90,32 @@ describe.concurrent("a server of a release", () => {
     expect(server.errors()).toBe("it failed\n");
   });
 
+  it("is started again as the same release, and what it said and did wrong before is not forgotten", async () => {
+    const server = await start(`console.error("it failed"); ${ANSWERS} ${STOPS}`);
+    for (const starts of [2, 3]) {
+      await server.restart();
+      await server.send({}, "/health");
+      expect(server.errors()).toBe("it failed\n".repeat(starts));
+    }
+    await server.stop();
+    const pids = [...server.log().matchAll(/pid (\d+)/gu)].map(([said]) => said);
+    expect(new Set(pids).size).toBe(3);
+    expect(pids.filter(isRunning)).toEqual([]);
+  });
+
+  it("writes no mail to anybody", async () => {
+    const server = await start(`${ANSWERS} ${STOPS} fetch("https://nowhere.invalid/emails", { method: "POST" }).then(({ ok }) => console.log("taken: " + ok));`);
+    await server.stop();
+    expect(server.log()).toContain("taken: true");
+  });
+
   it("sees nothing of this computer's own settings", async () => {
     process.env.RESEND_API_KEY = "a real one";
     const server = await start(`${ANSWERS} console.log(JSON.stringify(process.env)); ${STOPS}`);
     delete process.env.RESEND_API_KEY;
     await server.stop();
     expect(server.log()).toContain("postgres://nowhere");
-    expect(server.log()).not.toContain("RESEND_API_KEY");
+    expect(server.log()).not.toContain("a real one");
   });
 
   it("ends with whoever started it, however that ended", async () => {

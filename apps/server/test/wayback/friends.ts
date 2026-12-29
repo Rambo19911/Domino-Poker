@@ -6,7 +6,7 @@ import type { Account, Server } from "./server.js";
 
 /** What the stories about friends, invitations and the boxes with their coins have in common. */
 
-const DAY_MS = 86_400_000;
+export const DAY_MS = 86_400_000;
 
 /** Who stands on each list of the account, by name. */
 export async function listsOf(server: Server, who: Account): Promise<Record<"friends" | "asked" | "asking" | "blocked", readonly string[]>> {
@@ -27,15 +27,25 @@ export async function makeFriends(server: Server, one: Account, other: Account):
   expect(await deed(server, other, "answer", one)).toBe("friends");
 }
 
-/** Five finished games on three days, one of them at a table of the server, as the live release writes them down. */
-export async function playEnough(rows: Rows, who: Account): Promise<void> {
-  const games = [
+/** Five finished games on three days, one of them at a table of the server. */
+export const playEnough = (rows: Rows, who: Account): Promise<void> =>
+  haveFinished(rows, who, [
     { mode: "mp", difficulty: null, daysAgo: 0 },
     { mode: "sp", difficulty: "medium", daysAgo: 0 },
     { mode: "sp", difficulty: "medium", daysAgo: 1 },
     { mode: "sp", difficulty: "medium", daysAgo: 1 },
     { mode: "sp", difficulty: "medium", daysAgo: 2 }
-  ];
+  ]);
+
+interface FinishedGame {
+  /** `mp`: at a table of the server. */
+  readonly mode: "mp" | "sp";
+  readonly difficulty: "medium" | null;
+  readonly daysAgo: number;
+}
+
+/** All the games an account has finished, as the live release writes them down. Once for each account. */
+export async function haveFinished(rows: Rows, who: Account, games: readonly FinishedGame[]): Promise<void> {
   for (const [n, { mode, difficulty, daysAgo }] of games.entries()) {
     await rows(
       `INSERT INTO player_game_results (id, user_id, mode, difficulty, placement, round_count, bid_met, bid_exceeded, bid_missed, completed_at, duration_ms)

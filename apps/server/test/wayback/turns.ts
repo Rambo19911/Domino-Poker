@@ -18,7 +18,9 @@ const TURNS: readonly { readonly title: string; readonly release: Release }[] = 
 
 const names = readdirSync(new URL("./stories/", import.meta.url)).map((file) => file.replace(/\.ts$/u, ""));
 const stories = await Promise.all(names.map(async (name) => ((await import(`./stories/${name}.ts`)) as { default: Story }).default));
-const told = stories.map((story) => ({ ...story, turns: undefined as ReturnType<Story["tell"]> | undefined, failed: false }));
+const told = [...stories]
+  .sort((one, other) => Number(one.leavesOff) - Number(other.leavesOff))
+  .map((story) => ({ ...story, turns: undefined as ReturnType<Story["tell"]> | undefined, failed: false }));
 
 let database: Database | undefined;
 beforeAll(async () => {
@@ -40,7 +42,8 @@ for (const [n, { title, release }] of TURNS.entries()) {
       missing = undefined;
     });
 
-    for (const story of told) {
+    // On the way back in the other order: see `leavesOff`.
+    for (const story of n < 2 ? told : [...told].reverse()) {
       it(story.name, async ({ skip }) => {
         if (server === undefined) return skip(missing);
         skip(story.failed, "it failed in an earlier turn");
