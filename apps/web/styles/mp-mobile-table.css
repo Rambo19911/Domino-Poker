@@ -88,8 +88,12 @@
 
 /* Kauliņa kaste = spec šūna 130×234 (DominoTileView 80×144 × 1.625). */
 .mpmHandTile {
+  /* The tile is made larger from its own corner, and that is the button's: pressed where it is seen. */
+  display: grid;
+  place-items: start;
   width: 130px;
   height: 234px;
+  margin-top: 45px;
 }
 
 .mpmHandTile .dominoTile {
@@ -125,7 +129,7 @@
 /* A4: ieteiktais pieteiktais pips vedumam (mobilais) — nozīmīte kauliņa augšējā-labajā stūrī. */
 .mpmHintDeclare {
   position: absolute;
-  top: -2px;
+  top: -47px;
   right: -2px;
   z-index: 2;
   display: flex;

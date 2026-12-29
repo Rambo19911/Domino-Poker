@@ -152,13 +152,8 @@
   transition: opacity 250ms ease-out;
 }
 
-/* A phone's tile is made larger from its own corner, and that lies in the middle of its button: it is seen this much lower than the button. */
-.mpmHandTile {
-  --tile-down: 45px;
-}
-
 .mpmHandTile[data-revealed]::before {
-  inset: calc(var(--tile-down) - 7px) -7px calc(-1 * var(--tile-down) - 7px);
+  inset: -7px;
   border-width: 6px;
   border-radius: calc(1.625 * var(--radius-sm) + 7px);
   box-shadow: 0 0 36px #59c8ff;
@@ -222,7 +217,7 @@
 }
 
 .mpmHandTile .chargeMark {
-  top: calc(var(--tile-down) - 56px);
+  top: -56px;
   right: -18px;
   width: 80px;
   height: 80px;

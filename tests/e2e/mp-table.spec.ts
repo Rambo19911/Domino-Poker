@@ -166,6 +166,20 @@ for (const size of SIZES) {
   });
 }
 
+for (const size of PHONES) {
+  test(`a tile of the hand is pressed where it is seen, to its very edges (${size.width}px)`, async ({ page }) => {
+    await openTable(page, size, NOBODY, { played: 3 });
+    const reached = await page.locator(HAND_TILES).evaluateAll((tiles) =>
+      tiles.map((tile) => {
+        const { left, right, top, bottom } = tile.getBoundingClientRect();
+        const corners = [left + 4, right - 4].flatMap((x) => [top + 4, bottom - 4].map((y) => [x, y] as const));
+        return corners.filter(([x, y]) => document.elementFromPoint(x, y)?.closest("button") === tile.closest("button")).length;
+      })
+    );
+    expect(reached).toEqual(HAND.map(() => 4));
+  });
+}
+
 test("who sees the trick from another seat sees the same tiles, and their own hand", async ({ page }) => {
   await openTable(page, COMPUTERS[0], FOUR, { played: 4, viewer: 2 });
   expect(await made(page, TRICK_TILES)).toEqual(ofThePlayers(FOUR));
