@@ -490,18 +490,18 @@ test.describe("the layer of Teams", () => {
   });
 
   for (const [who, mine, size, lines, more] of [
-    // The head has 4 lines, or 7 with its tabs; each list its name; the bank its sum and two ways on; and the members how many they are, two for each of them, and the way to remove who was away too long.
+    // The head has 4 lines, or 7 with its tabs; the marble the name and the tag; each list its name; the bank its sum and two ways on; and the members how many they are, two for each of them, and the way to remove who was away too long.
     // The chat, where nobody has written, says so, and has its emoji and its button. A member reads for how many there is room.
-    ["a member of a team with the longest name", asMember(LONGEST), LAPTOP, 21, {}],
+    ["a member of a team with the longest name", asMember(LONGEST), LAPTOP, 23, {}],
     ["a member on a phone", asMember(), PHONE, 10, {}],
     ["a member at the bank on a phone", asMember({ bank: TWELVE_DIGITS }), PHONE, 12, { tab: "bank" }],
-    ["the leader of one with empty places", martasTeam(), LAPTOP, 41, {}],
+    ["the leader of one with empty places", martasTeam(), LAPTOP, 43, {}],
     ["the leader of a full one on a phone", martasTeam(5), PHONE, 40, { tab: "members" }],
-    ["the leader for whom much waits", muchWaits(), LAPTOP, 73, {}],
+    ["the leader for whom much waits", muchWaits(), LAPTOP, 75, {}],
     ["the leader for whom much waits, on a phone", muchWaits(), PHONE, 63, { tab: "bank" }],
-    ["who waits for the leader, while the bank gives nothing out", whoWaits(), LAPTOP, 35, {}],
+    ["who waits for the leader, while the bank gives nothing out", whoWaits(), LAPTOP, 37, {}],
     // The day it closes on, and the way to stop that.
-    ["a member whose team is being closed", asMember({ closes: inThreeDays(person("Ann")), may: { save: true, request: true } }), LAPTOP, 24, {}],
+    ["a member whose team is being closed", asMember({ closes: inThreeDays(person("Ann")), may: { save: true, request: true } }), LAPTOP, 26, {}],
     ["the leader who closes it, on a phone", asLeader({ closes: inThreeDays(person("Ann")), may: { save: false, pay: true, disband: false, takeBack: true } }), PHONE, 13, {}],
     ["who has no team", null, LAPTOP, 35, {}],
     ["who has no team, by a leader's link", null, LAPTOP, 29, { invite: INVITE }],
