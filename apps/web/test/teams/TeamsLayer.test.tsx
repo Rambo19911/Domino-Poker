@@ -46,7 +46,7 @@ describe("the layer of Teams for who is in a team", () => {
     server.mine = mine;
     await open();
     expect(title()).toBe("Owls");
-    expect(screen.getByText("[OWL]")).not.toBeNull();
+    expect(screen.getAllByText("[OWL]"), "in the head and on the marble").toHaveLength(2);
     expect(layer().textContent).toContain("2 of 3 online");
     // Small in the head, and large in the hall.
     expect(crests()).toEqual([expect.stringMatching(/\/teams\/crest\/3-7-12-4-11-2-v1\?s=256$/u), expect.stringMatching(/\/teams\/crest\/3-7-12-4-11-2-v1\?s=1024$/u)]);

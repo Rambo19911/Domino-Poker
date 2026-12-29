@@ -66,6 +66,7 @@ export function TeamsLayer({ auth, audio, labels, locale, origin, invite, onSign
   const isLobbyBehind = isSoldTheme(look);
   const [isRulesOpen, setIsRulesOpen] = useState(false);
   const [beside, setBeside] = useState<Element | null>(null);
+  const [isGrown, setIsGrown] = useState(false);
 
   const playClick = (): void => audio.play("uiClick");
   const press = (go: () => void) => (): void => {
@@ -80,7 +81,7 @@ export function TeamsLayer({ auth, audio, labels, locale, origin, invite, onSign
   return (
     <PlayerWindows labels={labels} playClick={playClick}>
       <section className="cupArena teamsLayer" data-state={presence} data-ground={isLobbyBehind ? "lobby" : "hall"} style={layerOrigin(origin)} aria-labelledby={TITLE_ID} inert={presence === "closing"}>
-        <div className="cupStage">
+        <div className="cupStage" data-grown={isGrown || undefined} onAnimationEnd={({ target, currentTarget }) => (target === currentTarget ? setIsGrown(true) : undefined)}>
           <div className="cupPanel" data-frame="corners">
             {isLobbyBehind ? <MotionOfLook look={look} screen="lobby" /> : null}
             <div ref={corner} className="tmCorner">
@@ -368,7 +369,7 @@ function SideBySide({ onNewLeader, isFounded, ...props }: RoomProps & Pick<Fligh
       </div>
       <Hall>
         {isFounded ? <StandingCrest design={parseCrest(state.crest)!} founded={state.crest} /> : <Crest code={state.crest} width={HALL_CREST_WIDTH} />}
-        {isFounded ? <NameOnMarble team={state} /> : null}
+        <NameOnMarble team={state} />
       </Hall>
       <TeamChat {...props} onNewLeader={onNewLeader} />
     </div>

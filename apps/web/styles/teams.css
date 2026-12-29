@@ -103,6 +103,11 @@
   line-height: 1.2;
 }
 
+/* While the layer opens, what is in it waits for that. What comes later, as when one is let into a team, comes at once. */
+.teamsLayer .cupStage[data-grown] > .cupPanel > * {
+  animation-delay: 0s;
+}
+
 /* ── Head ────────────────────────────────────────────────────────────────── */
 .teamsLayer .tmHead {
   position: relative;

@@ -613,6 +613,26 @@ test.describe("the way to Teams and back", () => {
       await expect(crestOf(page)).toBeFocused();
     });
 
+  test("shows what comes later at once: only while the layer opens does it wait for that", async ({ page }) => {
+    await playServer(page, { size: LAPTOP }, () => [], { "/teams/mine": asMember() });
+    let answer = (): void => undefined;
+    const isAsked = new Promise<void>((resolve) => {
+      void page.route("**/teams/mine", async (route) => {
+        resolve();
+        await new Promise<void>((go) => (answer = go));
+        return route.fallback();
+      });
+    });
+    await page.goto("/#teams");
+    await isAsked;
+    await expect(layer(page).locator("h2")).toHaveText("Teams");
+    await layer(page).locator(".cupStage").evaluate((stage) => Promise.all(stage.getAnimations().map(({ finished }) => finished)));
+    answer();
+    const body = layer(page).locator(".tmBody:has(.tmRoom)");
+    await expect(body).toBeAttached();
+    expect(await body.evaluate((part) => getComputedStyle(part).animationDelay)).toBe("0s");
+  });
+
   test("opens the rules over the layer, and gives the focus back to the button", async ({ page }) => {
     await openLayer(page, LAPTOP, asMember());
     const rules = layer(page).getByRole("button", { name: teamTexts("en")("rules") });

@@ -175,7 +175,7 @@ it("never comes to who opens the page of their team, nor to who was let into one
   server.mine = theirs();
   await openLayer({ who: "Ben", balance: RICH });
   expect([isRoom(), strike.made, strike.plays]).toEqual([true, [], 0]);
-  expect(document.querySelector(".tmNewName"), "their name is in the head").toBeNull();
+  expect(document.querySelector(".tmRoom .tmNewName")?.textContent, "their name is on the marble as well").toBe("Owls [OWL]");
   cleanup();
   startServer();
   const layer = await openNew();
