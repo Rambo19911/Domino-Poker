@@ -9,6 +9,7 @@ import { utcDayKey } from "../time/utcDay.js";
 import { Crests, drawCrest, type CrestStore } from "./crestImage.js";
 import { absentSince, type ServerStart } from "./nextLeader.js";
 import { TeamChat } from "./TeamChat.js";
+import { TeamHouse } from "./TeamHouse.js";
 import { TeamNews, type TeamNewsOptions } from "./TeamNews.js";
 import { TeamService, type TeamServiceOptions } from "./TeamService.js";
 
@@ -19,6 +20,8 @@ export interface TeamsModule {
   readonly chat: TeamChat;
   /** The pictures of their crests. */
   readonly crests: Crests;
+  /** What the admin sees of them, and can mend. */
+  readonly house: TeamHouse;
   /** What waits for an account that has just come (`SocialHubOptions.teamWaits`). */
   waits(userId: string): Promise<social.TeamUnread>;
   /** An account has come, or has gone (`SocialHubOptions.onVisit`). */
@@ -83,6 +86,7 @@ export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModul
     service,
     chat: new TeamChat({ store: lines, words, news, clock }),
     crests,
+    house: new TeamHouse({ db, store, crests, words, tell, clock }),
     waits: (userId) => news.comes(userId),
     visited: (userId) => {
       if (hub.isOnline(userId)) news.later("looking who leads the team of somebody who came", () => service.cameOnline(userId));

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { apiAnalyticsOverview, apiAnalyticsSegments, apiAnalyticsVisits, apiCup, apiSwitches, apiUpdate, type AnalyticsOverview, type VisitSummary } from "@/lib/api";
+import { apiAnalyticsOverview, apiAnalyticsSegments, apiAnalyticsVisits, apiCup, apiSwitches, apiTeamsToMend, apiUpdate, type AnalyticsOverview, type VisitSummary } from "@/lib/api";
 import { attentionOf, type Attention } from "@/lib/attention";
 import type { AdminUpdate } from "@/lib/update";
 import { pollWhileVisible } from "@/lib/poll";
@@ -24,17 +24,19 @@ interface Seen {
 }
 
 async function look(): Promise<Seen> {
-  const [visits, accounts, segments, cup, answer, parts] = await Promise.all([
+  const [visits, accounts, segments, cup, answer, parts, toMend] = await Promise.all([
     apiAnalyticsVisits(7, ""),
     apiAnalyticsOverview(),
     apiAnalyticsSegments(),
     apiCup(),
     apiUpdate(),
-    apiSwitches()
+    apiSwitches(),
+    apiTeamsToMend()
   ]);
   const update = answer.kind === "view" ? answer.view : null;
   const switches = parts.kind === "view" ? parts.view.switches : [];
-  return { visits, accounts, update, attention: attentionOf({ update, cup: cup.ok ? cup.overview : null, switches, suspicious: segments?.suspiciousPlayers ?? [] }) };
+  const teams = toMend.kind === "view" ? toMend.view.teams : [];
+  return { visits, accounts, update, attention: attentionOf({ update, cup: cup.ok ? cup.overview : null, switches, suspicious: segments?.suspiciousPlayers ?? [], teams }) };
 }
 
 /** The first page after the sign-in: how it goes, and what to look at. */
@@ -58,6 +60,7 @@ function Overview({ visits, accounts, update, attention }: Seen) {
         <VisitMetrics visits={visits} />
         <Metric label="New accounts, 7 days" value={accounts?.newUsers7d ?? null} href="/accounts" />
         <Metric label="Playing now" value={update?.activeHumans ?? null} />
+        <Metric label="Coins in team banks" value={accounts?.bankCoins ?? null} href="/teams" />
       </div>
       <div className="columns">
         <section className="panel">{visits === null ? <p className="muted">Visits are unavailable.</p> : <DayBars label="Visits by day" days={daysOf(visits)} />}</section>

@@ -60,6 +60,7 @@ describe.each([
 
     /** As the first page of the panel says it. */
     const allCoins = async () => (await service.overview()).totalCoins;
+    const inBanks = async () => (await service.overview()).bankCoins;
 
     async function move(userId: string, reason: LedgerWriteReason, delta: number, daysAgo: number): Promise<void> {
       nextId += 1;
@@ -192,10 +193,12 @@ describe.each([
 
       it("is counted with all coins: a deposit leaves them as many as they were, and so do a gift and a share", async () => {
         expect(await allCoins()).toBe(2_500);
+        expect(await inBanks()).toBe(0);
         await deposit("ann", 700);
-        expect(await allCoins()).toBe(2_500);
+        expect([await allCoins(), await inBanks()]).toEqual([2_500, 700]);
         await deposit("ben", 300);
         await give("ben", 200);
+        expect(await inBanks()).toBe(800);
         expect(await teams.remove({ leaderId: "ann", teamId, memberId: "ben", reason: "x" }, NOW)).toMatchObject({ share: expect.any(Number) });
         expect(await allCoins()).toBe(2_500);
       });

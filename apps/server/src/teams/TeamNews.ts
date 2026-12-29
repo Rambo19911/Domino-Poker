@@ -192,11 +192,14 @@ const lineTo = (reader: Hearer, told: ToldLine, unread: social.TeamUnread): Mess
 
 function toMember(member: Hearer, before: Before, { lines, ended }: ChatNews, applicant: Person | undefined): readonly Message[] {
   const { userId, isLeader, readSeq, unread } = member;
+  const fresh = lines.filter(({ line }) => line.seq > before.lastSeq);
   const messages: Message[] = [
-    ...lines.filter(({ line }) => line.seq > before.lastSeq).map((told) => lineTo(member, told, unread)),
+    ...fresh.map((told) => lineTo(member, told, unread)),
     ...ended.flatMap((request) => endOf(request, userId, unread))
   ];
-  if (before.isNew || before.isLeader !== isLeader) messages.push(changed("self", unread));
+  // A line alone does not make the lobby ask for the crest again; this does.
+  const isRenamed = fresh.some(({ line }) => line.kind === "renamed");
+  if (before.isNew || before.isLeader !== isLeader || isRenamed) messages.push(changed("self", unread));
   if (isLeader && applicant !== undefined) messages.push(changed("applications", unread, applicant));
   if (before.readSeq !== readSeq) messages.push({ type: "SOCIAL_TEAM_READ", seq: readSeq, unread });
   // Somebody asks no more to be let in: no line tells that.

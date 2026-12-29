@@ -1,6 +1,6 @@
-import type { GameSwitch, SuspiciousPlayer } from "./api";
+import type { GameSwitch, SuspiciousPlayer, TeamSign } from "./api";
 import { OUTAGE_TEXT, type AdminCup, type AdminCupOverview } from "./cup";
-import { partName, playerHref } from "./format";
+import { partName, playerHref, teamHref, teamTitle } from "./format";
 import { phaseText, resultText, type AdminUpdate } from "./update";
 
 /** One thing the admin should look at, and where. */
@@ -17,13 +17,15 @@ export interface AttentionSources {
   readonly cup: AdminCupOverview | null;
   readonly switches: readonly GameSwitch[];
   readonly suspicious: readonly SuspiciousPlayer[];
+  /** Whose name or tag no team is given today. */
+  readonly teams: readonly TeamSign[];
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The alarms first. */
-export function attentionOf({ update, cup, switches, suspicious }: AttentionSources): readonly Attention[] {
-  const all = [...(update === null ? [] : ofUpdate(update)), ...(cup === null ? [] : ofChallenge(cup)), ...switches.filter(({ on }) => !on).map(ofSwitch), ...suspicious.map(ofPlayer)];
+export function attentionOf({ update, cup, switches, suspicious, teams }: AttentionSources): readonly Attention[] {
+  const all = [...(update === null ? [] : ofUpdate(update)), ...(cup === null ? [] : ofChallenge(cup)), ...switches.filter(({ on }) => !on).map(ofSwitch), ...suspicious.map(ofPlayer), ...teams.map(ofTeam)];
   return [...all.filter(({ alarm }) => alarm), ...all.filter(({ alarm }) => !alarm)];
 }
 
@@ -58,5 +60,11 @@ const ofSwitch = ({ key }: GameSwitch): Attention => ({ text: `Switched off: ${p
 const ofPlayer = ({ id, username, failedAttempts }: SuspiciousPlayer): Attention => ({
   text: `${username}: ${failedAttempts} failed logins in 7 days`,
   href: `${playerHref(id)}#logins`,
+  alarm: false
+});
+
+const ofTeam = (team: TeamSign): Attention => ({
+  text: `Team ${teamTitle(team)}: its name or tag may not be used any more`,
+  href: `${teamHref(team.id)}#name`,
   alarm: false
 });

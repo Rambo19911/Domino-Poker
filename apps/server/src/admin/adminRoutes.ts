@@ -46,7 +46,7 @@ import {
  *   5) audit ieraksts katrai mutācijai.
  */
 
-const MAX_ADMIN_BODY_BYTES = 2048;
+export const MAX_ADMIN_BODY_BYTES = 2048;
 /** Login: 5 mēģinājumi uz IP / 15 min. */
 const LOGIN_RATE_LIMIT = 5;
 /** Verify: 10 mēģinājumi uz IP / 15 min (OTP attempts cap ir papildu glabātavā). */
@@ -1320,6 +1320,11 @@ function writeCupRefusal(response: ServerResponse, error: string): void {
   writeJson(response, error === "cup_not_found" ? 404 : 409, { error });
 }
 
+/** What tells who is the admin. */
+export interface AdminGuard {
+  readonly adminAuth: Pick<AdminAuthService, "resolveSession">;
+}
+
 /** Resolved admin sesija guard izsaukumam (raw tokens + konteksts audit ierakstiem). */
 interface ResolvedAdmin {
   readonly token: string;
@@ -1331,10 +1336,10 @@ interface ResolvedAdmin {
  * pārbauda CSRF (double-submit: `X-CSRF-Token` header == CSRF sīkdatne). Pie neveiksmes
  * raksta 401/403 un atgriež `undefined`.
  */
-async function requireAdmin(
+export async function requireAdmin(
   request: IncomingMessage,
   response: ServerResponse,
-  options: AdminRoutesOptions,
+  options: AdminGuard,
   opts: { readonly requireCsrf: boolean }
 ): Promise<ResolvedAdmin | undefined> {
   const cookies = parseCookies(request);
@@ -1366,7 +1371,7 @@ async function requireAdmin(
 }
 
 /** CORS ar credentials admin web izcelsmei (cookies prasa konkrētu Origin, NE `*`). */
-function applyAdminCors(
+export function applyAdminCors(
   request: IncomingMessage,
   response: ServerResponse,
   origins: readonly string[],
@@ -1384,7 +1389,7 @@ function applyAdminCors(
 }
 
 /** Parsē veselu skaitli no query ar noklusējumu + robežām. */
-function clampInt(raw: string | null, fallback: number, min: number, max: number): number {
+export function clampInt(raw: string | null, fallback: number, min: number, max: number): number {
   if (raw === null || raw.trim() === "") {
     return fallback;
   }

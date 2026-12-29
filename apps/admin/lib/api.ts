@@ -375,7 +375,10 @@ export interface AnalyticsOverview {
   readonly activeUsers7d: number;
   readonly activeUsers30d: number;
   readonly totalMatches: number;
+  /** All there are, in purses and in banks. */
   readonly totalCoins: number;
+  /** Of them, what is in the banks of the teams. */
+  readonly bankCoins: number;
   readonly activeBans: number;
 }
 
@@ -538,7 +541,7 @@ export type Answer<View> =
 const ANSWER_MS = 10_000;
 
 /** Never rejects: a server that cannot be reached is an answer such a page expects. */
-async function ask<View>(path: string, method: "GET" | "POST", body?: unknown): Promise<Answer<View>> {
+async function ask<View>(path: string, method: "GET" | "POST" | "PATCH", body?: unknown): Promise<Answer<View>> {
   try {
     const res = await request(path, method, body, AbortSignal.timeout(ANSWER_MS));
     const kind = answerKind(res.status);
@@ -590,3 +593,94 @@ async function askSwitches(method: "GET" | "POST", change?: unknown): Promise<An
 function loadOf(load: number): number | null {
   return load === 0 && isThisComputer(new URL(API_BASE, window.location.href).hostname) ? null : load;
 }
+
+// --- Teams ---
+
+export interface Person {
+  readonly id: string;
+  readonly name: string;
+}
+
+export interface TeamSign {
+  readonly id: string;
+  readonly name: string;
+  readonly tag: string;
+}
+
+export interface TeamRow extends TeamSign {
+  readonly members: number;
+  /** `null`: nobody is in it any more. */
+  readonly leader: Person | null;
+  readonly bank: number;
+  /** Of its crystal. */
+  readonly level: number;
+  readonly createdAt: number;
+  /** When a disbanded team closes. */
+  readonly closesAt: number | null;
+  readonly closedAt: number | null;
+}
+
+/** What somebody has put into a bank, and what they were given from it. */
+export interface TeamCoins {
+  readonly putIn: number;
+  readonly got: number;
+}
+
+export interface TeamMember extends Person, TeamCoins {
+  readonly joinedAt: number;
+  readonly lastSeenAt: number | null;
+  readonly isBanned: boolean;
+}
+
+export interface AdminTeam extends Omit<TeamRow, "members" | "leader"> {
+  /** The code of its design. */
+  readonly crest: string;
+  readonly leaderId: string | null;
+  /** The bank of a saved team gives nothing out before; `null`: it does. */
+  readonly payoutsFrom: number | null;
+  readonly members: readonly TeamMember[];
+  /** Of all who are in it no more. */
+  readonly others: TeamCoins;
+  /** What could go to nobody as the team closed. */
+  readonly burned: number;
+  /** Who asks the leader for coins. */
+  readonly requests: readonly (Person & { readonly amount: number; readonly at: number })[];
+  /** Who asks to join. */
+  readonly applicants: readonly Person[];
+}
+
+/** One row of the books of a bank. */
+export interface TeamMovement {
+  readonly at: number;
+  readonly delta: number;
+  /** What was in the bank then. */
+  readonly balance: number;
+  readonly reason: string;
+  /** Whose purse the coins came from or went to. `null`: nobody's, or a deleted account's. */
+  readonly member: Person | null;
+  /** Who did it. `null`: nobody, or a deleted account. */
+  readonly by: Person | null;
+}
+
+/** What is not named stays as it is. */
+export interface TeamChange {
+  readonly name?: string;
+  readonly tag?: string;
+  /** The plain crest in the place of the one it has. */
+  readonly resetCrest?: true;
+  readonly reason: string;
+}
+
+const pageOf = (limit: number, offset: number): string => new URLSearchParams({ limit: String(limit), offset: String(offset) }).toString();
+const teamPath = (id: string): string => `/admin/teams/${encodeURIComponent(id)}`;
+
+export const apiTeams = (typed: string, limit: number, offset: number): Promise<Answer<{ readonly teams: readonly TeamRow[]; readonly hasMore: boolean }>> =>
+  ask(`/admin/teams?${pageOf(limit, offset)}${typed === "" ? "" : `&${new URLSearchParams({ q: typed })}`}`, "GET");
+export const apiTeam = (id: string): Promise<Answer<AdminTeam>> => ask(teamPath(id), "GET");
+export const apiTeamHistory = (id: string, limit: number, offset: number): Promise<Answer<{ readonly rows: readonly TeamMovement[]; readonly hasMore: boolean }>> =>
+  ask(`${teamPath(id)}/history?${pageOf(limit, offset)}`, "GET");
+export const apiTeamsToMend = (): Promise<Answer<{ readonly teams: readonly TeamSign[] }>> => ask("/admin/teams/to-mend", "GET");
+export const apiPlayerTeam = (playerId: string): Promise<Answer<{ readonly team: TeamSign | null }>> => ask(`/admin/players/${encodeURIComponent(playerId)}/team`, "GET");
+/** `isNew` false: the team was so already. */
+export const apiChangeTeam = (id: string, change: TeamChange): Promise<Answer<{ readonly isNew: boolean }>> => ask(teamPath(id), "PATCH", change);
+export const adminCrestUrl = (code: string): string => `${API_BASE}/admin/teams/crest/${encodeURIComponent(code)}`;

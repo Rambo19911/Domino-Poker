@@ -2547,7 +2547,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await storage.countNewUsers(40_000)).toBe(1); // tikai u-new
         // Atšķirīgi aktīvie konti (2 login no u-new → 1 atšķirīgs lietotājs).
         expect(await storage.countActiveUsers(40_000)).toBe(1);
-        expect(await storage.sumAllCoins()).toBe(5000);
+        expect(await storage.sumCoins()).toEqual({ purses: 5000, banks: 0 });
         expect(await storage.countActiveBans(99_999)).toBe(0);
         const regs = await storage.dailyRegistrations(0);
         expect(regs.reduce((a, b) => a + b.count, 0)).toBe(2);
@@ -3744,7 +3744,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await lines(teamId)).toEqual(["1 created, ann, ANN"]);
 
         expect(await storage.getBalance("ann")).toBe(7);
-        expect(await storage.sumAllCoins()).toBe(2 * TEAM_PRICE + 7);
+        expect(await storage.sumCoins()).toEqual({ purses: 2 * TEAM_PRICE + 7, banks: 0 });
         expect((await storage.coinFlows(NOW)).filter(({ reason }) => reason === "team_create")).toEqual([{ reason: "team_create", inflow: 0, outflow: 10_000_000, players: 1 }]);
         expect((await storage.exportUserLedger("ann")).filter(({ reason }) => reason === "team_create")).toMatchObject([{ delta: -10_000_000, ref: teamId, createdAt: NOW }]);
       });
@@ -3798,6 +3798,60 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await found("dan", { name: called("Foxes") })).toBe("tag_taken");
         expect(await found("dan", { name: called("Foxes"), tag: called("FOX") })).toBe("insufficient_coins");
         expect(await found("nobody", { name: called("Foxes"), tag: called("FOX") })).toBe("gone");
+      });
+
+      describe("another name, tag or crest by the house", () => {
+        const mend = (teamId: string, name: string, tag?: string) => teams.mend({ teamId, name: called(name), tag: tag === undefined ? undefined : called(tag), reason: "A rude name", ip: "10.0.0.1" }, NOW + 5);
+        const signs = async (teamId: string) => (await query(`SELECT name, name_key, tag, tag_key, crest FROM teams WHERE id = '${teamId}'`))[0];
+
+        it("is written with one entry of the old and the new, and one line of the chat; who has asked to join is named to be told", async () => {
+          const teamId = await teamOf("ann");
+          await teams.apply("cat", teamId, NOW);
+          await teams.apply("bob", teamId, NOW);
+          await teams.refuse({ leaderId: "ann", teamId, applicantId: "bob" }, NOW);
+          expect(await mend(teamId, "Foxes")).toEqual({ isNew: true, applicants: ["bob", "cat"] });
+          expect(await signs(teamId)).toEqual({ name: "Foxes", name_key: "foxes", tag: "ann", tag_key: "ann", crest: "3-7-12-4-11-2-v1" });
+          expect(await mend(teamId, "Foxes")).toEqual({ isNew: false, applicants: [] });
+          expect(await storage.listAdminAudit(10, 0)).toMatchObject([
+            { action: "team.mend", targetType: "team", targetId: teamId, ip: "10.0.0.1", createdAt: NOW + 5, summary: "Team “Of ann”: the name is “Foxes” now: A rude name", diff: { before: { name: "Of ann" }, after: { name: "Foxes" }, reason: "A rude name" } }
+          ]);
+          expect(await query(`SELECT seq, kind, author_id, text FROM team_messages WHERE seq > 1`)).toEqual([{ seq: 2, kind: "renamed", author_id: null, text: null }]);
+        });
+
+        it.each(["admin_audit_log", "team_messages"])("is written whole, or nothing of it: without %s", async (table) => {
+          const teamId = await teamOf("ann");
+          const before = await signs(teamId);
+          await query(`ALTER TABLE ${table} RENAME TO away`);
+          await expect(mend(teamId, "Foxes")).rejects.toThrow();
+          await query(`ALTER TABLE away RENAME TO ${table}`);
+          expect([await signs(teamId), await storage.listAdminAudit(10, 0), await query("SELECT seq FROM team_messages")]).toEqual([before, [], [{ seq: 1 }]]);
+        });
+
+        it("two teams never get the same name or tag, however close they come", async () => {
+          const [ofAnn, ofBob] = [await teamOf("ann"), await teamOf("bob")];
+          await openLines();
+          for (let round = 0; round < 10; round += 1) {
+            const answers = await Promise.allSettled([mend(ofAnn, `Foxes ${round}`, `F${round}`), mend(ofBob, `Foxes ${round}`, `F${round}`)]);
+            expect(rejected(answers)).toEqual([]);
+            expect(answers.map((answer) => (answer.status === "fulfilled" && typeof answer.value === "string" ? answer.value : "done")).sort(), `round ${round}`).toEqual(["done", "name_taken"]);
+          }
+          const answers = await Promise.allSettled([mend(ofAnn, "Night Owls"), found("cat")]);
+          expect(rejected(answers)).toEqual([]);
+          expect((await openTeams()).filter((name) => name === "Night Owls")).toHaveLength(1);
+        });
+
+        it("goes at once with whatever happens in the team, and with the deletion of whoever asks to join", async () => {
+          const teamId = await teamOf("ann");
+          await openLines();
+          for (let round = 0; round < 10; round += 1) {
+            const id = `new ${round}`;
+            await join(id, 1);
+            await teams.apply(id, teamId, NOW);
+            const answers = await Promise.allSettled([mend(teamId, `Foxes ${round}`), teams.letIn({ leaderId: "ann", teamId, applicantId: id }, NOW), deleteAccount(id)]);
+            expect(rejected(answers), `round ${round}`).toEqual([]);
+          }
+          expect((await signs(teamId) as { name: string }).name).toBe("Foxes 9");
+        });
       });
 
       it("an invite code that another team has is drawn again, also when that team is closed", async () => {
@@ -4493,7 +4547,8 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           expect(await bankOf(id), `the bank of ${id}`).toBe(bank);
           coins += bank;
         }
-        expect(await storage.sumAllCoins(), "what the panel says").toBe(coins);
+        const said = await storage.sumCoins();
+        expect(said.purses + said.banks, "what the panel says").toBe(coins);
         return coins;
       };
       /** An account's own rows about banks, as "reason delta ref". */

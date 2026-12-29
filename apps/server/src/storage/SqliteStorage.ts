@@ -48,8 +48,10 @@ import {
   type AdminPlayerRow,
   type AdminSessionRecord,
   type AdminStore,
+  type AllCoins,
   allCoinsSql,
   coinFlowsSql,
+  rowToAllCoins,
   dailyLoginsSql,
   type CoinFlow,
   type BanListEntry,
@@ -2110,8 +2112,8 @@ export class SqliteStorage
     return this.scalar(`SELECT COUNT(*) AS v FROM matches`);
   }
 
-  async sumAllCoins(): Promise<number> {
-    return this.scalar(allCoinsSql);
+  async sumCoins(): Promise<AllCoins> {
+    return rowToAllCoins(this.db.prepare(allCoinsSql).get() as unknown as AllCoins);
   }
 
   async countActiveBans(now: number): Promise<number> {

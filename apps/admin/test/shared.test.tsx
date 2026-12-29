@@ -47,6 +47,11 @@ describe("the audit log and the bans", () => {
     expect(html).not.toContain("<a ");
   });
 
+  it("lead to a team that was changed", () => {
+    const html = renderToStaticMarkup(<AuditTable entries={[{ ...entry, action: "team.mend", targetType: "team", targetId: "owls" }]} />);
+    expect(html).toMatch(/<a href="\/teams\/owls">team owls<\/a>/u);
+  });
+
   it("offer to end only a ban that holds", () => {
     const ban = { id: "b1", ip: "203.0.113.7", reason: "x", kind: "temporary" as const, durationLabel: "7 days", createdAt: 0, createdBy: "admin" };
     const html = renderToStaticMarkup(<BansTable bans={[{ ...ban, expiresAt: 100 }, { ...ban, id: "b2", expiresAt: 10 }, { ...ban, id: "b3", expiresAt: 100, revokedAt: 5 }]} now={50} onRevoke={() => undefined} />);

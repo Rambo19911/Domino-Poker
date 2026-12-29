@@ -3,6 +3,15 @@ import { amount } from "@/lib/format";
 
 const DAY_CHOICES: readonly CoinFlowDays[] = [7, 30];
 
+/** The lines of the teams. Any other reason is shown as it is written in the ledger. */
+const REASON_TEXT: Readonly<Record<string, string>> = {
+  team_create: "Teams: price of founding",
+  team_deposit: "Teams: put into a bank",
+  team_grant: "Teams: given from a bank",
+  team_share: "Teams: share of a bank",
+  team_burned: "Teams: burned with a bank"
+};
+
 /**
  * Coins in and out per ledger reason, with a total. It holds no state and
  * fetches nothing. `rows` is `undefined` while the answer is on its way and
@@ -66,7 +75,7 @@ function CoinsTable({ rows }: { readonly rows: readonly CoinFlow[] | null | unde
         <tbody>
           {rows.map((row) => (
             <tr key={row.reason}>
-              <td>{row.reason}</td>
+              <td>{REASON_TEXT[row.reason] ?? row.reason}</td>
               <td>{amount(row.inflow)}</td>
               <td>{amount(row.outflow)}</td>
               <td>{amount(row.players)}</td>

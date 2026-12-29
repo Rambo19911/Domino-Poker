@@ -14,8 +14,10 @@ import {
   type AdminPlayerRow,
   type AdminSessionRecord,
   type AdminStore,
+  type AllCoins,
   allCoinsSql,
   coinFlowsSql,
+  rowToAllCoins,
   dailyLoginsSql,
   type CoinFlow,
   type BanListEntry,
@@ -2178,8 +2180,8 @@ export class PostgresStorage
     return this.scalar(`SELECT COUNT(*) AS v FROM matches`);
   }
 
-  async sumAllCoins(): Promise<number> {
-    return this.scalar(allCoinsSql);
+  async sumCoins(): Promise<AllCoins> {
+    return rowToAllCoins((await this.pool.query<Record<keyof AllCoins, string>>(allCoinsSql)).rows[0]!);
   }
 
   async countActiveBans(now: number): Promise<number> {

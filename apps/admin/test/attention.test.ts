@@ -4,7 +4,7 @@ import { attentionOf, type AttentionSources } from "../lib/attention";
 import { cupOf, NOW as CUP_NOW, overviewOf, RUNNING } from "./cupFixtures";
 import { ARRIVED, FAILED, IDLE, NOW, STALLED } from "./updateFixtures";
 
-const NOTHING: AttentionSources = { update: null, cup: null, switches: [], suspicious: [] };
+const NOTHING: AttentionSources = { update: null, cup: null, switches: [], suspicious: [], teams: [] };
 const said = (sources: Partial<AttentionSources>) => attentionOf({ ...NOTHING, ...sources }).map(({ text, href, alarm }) => [text, href, alarm]);
 
 describe("what needs a look", () => {
@@ -44,6 +44,10 @@ describe("what needs a look", () => {
 
   it("is a player whose password somebody tries, with the way to the logins", () => {
     expect(said({ suspicious: [{ id: "u/1", username: "Ben", failedAttempts: 6 }] })).toEqual([["Ben: 6 failed logins in 7 days", "/players/u%2F1#logins", false]]);
+  });
+
+  it("is a team with a word in its name that is blocked by now, with the way to give it another", () => {
+    expect(said({ teams: [{ id: "owls", name: "Bad Owls", tag: "OWL" }] })).toEqual([["Team Bad Owls [OWL]: its name or tag may not be used any more", "/teams/owls#name", false]]);
   });
 
   it("has the alarms before the rest", () => {

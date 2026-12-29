@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import type { AuditEntry } from "@/lib/api";
-import { utc } from "@/lib/format";
+import { teamHref, utc } from "@/lib/format";
 
 import { PlayerName } from "../PlayerName";
 import { StackTable } from "../StackTable";
@@ -38,5 +39,7 @@ export function AuditTable({ entries }: { readonly entries: readonly AuditEntry[
 
 function Target({ entry: { targetType, targetId = "", targetName } }: { readonly entry: AuditEntry }) {
   if (targetType === undefined) return "—";
-  return targetType === "player" ? <PlayerName id={targetId} name={targetName} /> : `${targetType} ${targetId}`;
+  if (targetType === "player") return <PlayerName id={targetId} name={targetName} />;
+  const text = `${targetType} ${targetId}`;
+  return targetType === "team" ? <Link href={teamHref(targetId)}>{text}</Link> : text;
 }

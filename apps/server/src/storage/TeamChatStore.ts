@@ -266,16 +266,20 @@ export function writeLine(teamId: string, kind: EventKind, { userId, name }: Nam
   return addLine(teamId, { kind, authorId: userId, data, requestId }, now);
 }
 
+/** Says in the chat of a team that is held that the house changed its name, tag or crest. It is news to every member. */
+export const writeRenamed = (teamId: string, now: number): Script<void> => addLine(teamId, { kind: "renamed", authorId: null }, now);
+
 interface NewLine {
   readonly kind: string;
-  readonly authorId: string;
+  /** Null: it tells of nobody. */
+  readonly authorId: string | null;
   readonly text?: string;
   readonly data?: string;
   readonly requestId?: string | undefined;
   readonly sentId?: string;
 }
 
-/** The one way a line comes into a chat. The team is held, and so is the account. */
+/** The one way a line comes into a chat. The team is held, and so is the account, if there is one. */
 function* addLine(teamId: string, { kind, authorId, text, data, requestId, sentId }: NewLine, now: number): Script<void> {
   const [team] = yield* rowsOf(z.object({ last_seq: integer }), { sql: `UPDATE teams SET last_seq = last_seq + 1 WHERE id = @1 RETURNING last_seq`, values: [teamId] });
   const seq = team!.last_seq;

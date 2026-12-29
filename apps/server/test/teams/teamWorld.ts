@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { crestCode, foundedTeamSchema, requestedCoinsSchema, TEAM_CONFIG, TEAM_PRICE, teamRefusedSchema, type PublicKey, type social } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect } from "vitest";
 
+import { createAdminTeamHandler } from "../../src/admin/adminTeamRoutes.js";
 import { ChatTranslationService } from "../../src/chat/ChatTranslationService.js";
 import { createChatTranslateHandler } from "../../src/chat/chatTranslateRoutes.js";
 import { PrivateTranslation } from "../../src/chat/privateTranslate.js";
@@ -24,6 +25,8 @@ import { createTestSchema, postgresUrl } from "../cup/pgSchema.js";
 import { expectNoAccountIds, type SentText } from "../noAccountIds.js";
 
 export const ORIGIN = "http://localhost:3000";
+const ADMIN_ORIGIN = "http://localhost:3001";
+export const ADMIN_IP = "203.0.113.9";
 export const NOW = 1_800_000_000_000;
 export const DAY = 86_400_000;
 const { trustDays, trustGames } = TEAM_CONFIG;
@@ -51,6 +54,9 @@ const openPostgres = async () => {
   };
   return { storage, drop };
 };
+
+/** The cookies of a signed-in admin, and the header that shows that the panel itself asks. */
+export const SIGNED_IN = { cookie: "admin_session=signed-in; admin_csrf=token", "x-csrf-token": "token" };
 
 /** Characters, for all chats together. */
 export const TRANSLATED_A_DAY = 2_000;
@@ -150,7 +156,7 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
         return token === "ghost" ? { id: idOf(token), publicKey: NOBODY as never, username: token, avatar: "avatar-01", avatarVersion: 1 } : undefined;
       }
     };
-    const { service, chat, crests } = teams;
+    const { service, chat, crests, house } = teams;
     // One service for all chats, as in the game.
     const translation = new ChatTranslationService({
       translator: {
@@ -163,8 +169,10 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     });
     const privately = new PrivateTranslation({ service: translation, isOn: () => turned.isTranslating, maxKept: 100, log });
     const common = { isOn: () => turned.isOn, webOrigins: [ORIGIN], clock: clock.now, dev: false, trustProxy: true };
+    const adminAuth = { resolveSession: async (token: string) => (token === "signed-in" ? { tokenHash: "", createdAt: 1, lastUsedAt: 1, expiresAt: 1, ip: ADMIN_IP } : undefined) };
     server = createHealthHttpServer({
       apiHandlers: [
+        createAdminTeamHandler({ adminAuth, house, webOrigins: [ADMIN_ORIGIN], dev: false }),
         createChatTranslateHandler({ translation, rateLimitPerMinute: 100, isChatText: (text) => said.has(text), ...common }),
         createCrestHandler({ crests, ...common }),
         createTeamHandler({ auth, service, chat, lines: new TeamChatStore(counted), translation: privately, accounts: storage, ...common })
@@ -222,6 +230,16 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     sent.push({ what: `${method} ${path} to ${who}`, text: await response.clone().text() });
     return response;
   };
+  /**
+   * The admin's panel asks: the answer, or the status with the refusal. It alone names accounts by their id, so what it hears is not among `sent`.
+   * `headers`: what its browser sends along; without them it is signed in.
+   */
+  const admin = async (method: "GET" | "PATCH", path: string, body?: unknown, headers: Readonly<Record<string, string>> = SIGNED_IN): Promise<unknown> => {
+    const response = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/admin/${path}`, { method, headers: { origin: ADMIN_ORIGIN, ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    if (response.headers.get("content-type") === "image/webp") return response.text();
+    const answer = (await response.json()) as { readonly error?: string };
+    return response.status === 200 ? answer : `${response.status} ${answer.error}`;
+  };
   /** What a press comes to: the answer, or the status with the whole refusal. */
   const press = async (who: Name | null, path: string, body?: unknown): Promise<unknown> => {
     const response = await send(who, "POST", `/teams/${path}`, body);
@@ -254,7 +272,7 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
   };
 
   return {
-    turned, sql, join, keyOf, pay, purseOf, trust, send, press, wish, found, letIn, bank, ask, annsTeam,
+    turned, sql, join, keyOf, pay, purseOf, trust, send, admin, press, wish, found, letIn, bank, ask, annsTeam,
     come,
     /** All that was done so far is told, to the last page. */
     settled: (): Promise<void> => teams.settled(),
@@ -268,6 +286,8 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     pass: (ms: number): void => clock.advance(ms),
     /** As the admin's panel does it. */
     deleteAccount: (name: Name) => storage.hardDeleteUser(idOf(name), teams.farewellTo(idOf(name))),
+    /** The admin's audit log, the newest entry first. */
+    audit: () => storage.listAdminAudit(100, 0),
     /** As the loop does it on the day. */
     closeDisbanded: (teamId: string) => new TeamStore(storage, { onlineSince: () => undefined, absentSince: () => -Infinity }).closeDisbanded(teamId, clock.now())
   };

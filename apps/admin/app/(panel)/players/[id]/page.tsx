@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
-import { adminAvatarUrl, apiPlayerOverview, type PlayerOverview } from "@/lib/api";
-import { amount, utc } from "@/lib/format";
+import { adminAvatarUrl, apiPlayerOverview, apiPlayerTeam, type PlayerOverview, type TeamSign } from "@/lib/api";
+import { amount, teamHref, teamTitle, utc } from "@/lib/format";
 
 import { PageHead } from "../../PageHead";
 import { Tabs } from "../../Tabs";
@@ -78,6 +78,7 @@ function AccountCard({ overview: { account, balance, stats, logins }, invitation
         <dd>{lastLogin === undefined ? "—" : utc(lastLogin.createdAt)}</dd>
         <dt>Registered</dt>
         <dd>{utc(account.createdAt)}</dd>
+        <TeamFact playerId={account.id} />
         <InvitationFacts seen={invitations.seen} />
         <dt>ID</dt>
         <dd>
@@ -85,5 +86,20 @@ function AccountCard({ overview: { account, balance, stats, logins }, invitation
         </dd>
       </dl>
     </section>
+  );
+}
+
+/** Nothing for a player who is in no team. */
+function TeamFact({ playerId }: { readonly playerId: string }) {
+  const [team, setTeam] = useState<TeamSign | null>(null);
+  useEffect(() => void apiPlayerTeam(playerId).then((answer) => setTeam(answer.kind === "view" ? answer.view.team : null)), [playerId]);
+  if (team === null) return null;
+  return (
+    <>
+      <dt>Team</dt>
+      <dd>
+        <Link href={teamHref(team.id)}>{teamTitle(team)}</Link>
+      </dd>
+    </>
   );
 }

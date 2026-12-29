@@ -59,6 +59,12 @@ function check(text: string, length: { readonly min: number; readonly max: numbe
   return isAllowed(small, key, blocked) ? { ok: true, text, key } : refused("not_allowed");
 }
 
+/** What the keys of names and of tags with `typed` somewhere in them have there. Empty: there is no letter or digit in it, and no name is found by it. */
+export function keysToFind(typed: string): { readonly name: string; readonly tag: string } {
+  const small = typed.normalize("NFC").toLowerCase().replace(/[^\p{L}\d]/gu, "");
+  return { name: keyOf(small), tag: asSeen(small) };
+}
+
 const refused = (error: NameRefusal): CheckedName => ({ ok: false, error });
 
 const isAllowed = (small: string, key: string, blocked: readonly string[]): boolean =>

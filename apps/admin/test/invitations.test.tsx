@@ -24,14 +24,17 @@ const withFriends = (friends: Partial<PlayerInvitations["friends"]>, ...invited:
 
 let answer: (offset: number) => PlayerInvitations | null;
 let asked: string[];
+let team: object | null;
 beforeEach(() => {
   answer = () => NOBODY;
+  team = null;
   asked = [];
   const overview = { account: { id: "u/ann", username: "Ann", avatar: "avatar-01", createdAt: CAME, updatedAt: CAME }, balance: 5_000, stats: null, logins: { total: 0, failed: 0, recent: [] } };
   vi.stubGlobal("fetch", async (address: string) => {
     const url = new URL(address, "http://localhost");
     if (url.pathname === "/admin/players/u%2Fann") return Response.json(overview);
     if (url.pathname === "/admin/players/u%2Fann/logins") return Response.json({ total: 0, failed: 0, entries: [] });
+    if (url.pathname === "/admin/players/u%2Fann/team") return Response.json({ team });
     if (url.pathname !== "/admin/players/u%2Fann/invitations") throw new Error(`not asked for by this page: ${address}`);
     asked.push(url.search);
     const said = answer(Number(url.searchParams.get("offset")));
@@ -57,6 +60,20 @@ const card = (label: string): string => {
 const openTab = (): boolean => fireEvent.click(screen.getByRole("tab", { name: "Invitations" }));
 const tab = (): HTMLElement => document.getElementById("part-invitations")!;
 const rows = (): string[][] => [...tab().querySelectorAll("tbody tr")].map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent!));
+
+describe("a player's team", () => {
+  it("stands on the card with the way to it", async () => {
+    team = { id: "owls", name: "Night Owls", tag: "OWL" };
+    await open();
+    expect(card("Team")).toBe("Night Owls [OWL]");
+    expect(screen.getByRole("link", { name: "Night Owls [OWL]" }).getAttribute("href")).toBe("/teams/owls");
+  });
+
+  it("is not spoken of when there is none", async () => {
+    await open();
+    expect([...document.querySelectorAll("dt")].map(({ textContent }) => textContent)).not.toContain("Team");
+  });
+});
 
 describe("a player's invitations", () => {
   it("friends of one address are seen on the card, before anything is opened", async () => {

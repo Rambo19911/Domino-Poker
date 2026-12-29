@@ -10,3 +10,7 @@ export function partName(key: string): string {
 }
 
 export const playerHref = (id: string): string => `/players/${encodeURIComponent(id)}`;
+export const teamHref = (id: string): string => `/teams/${encodeURIComponent(id)}`;
+
+/** As the game writes it too. */
+export const teamTitle = ({ name, tag }: { readonly name: string; readonly tag: string }): string => `${name} [${tag}]`;

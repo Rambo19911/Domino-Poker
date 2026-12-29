@@ -172,8 +172,17 @@ export const coinFlowsSql = (since: "$1" | "?1"): string =>
            SELECT 'team_' || reason, delta, member_id FROM team_ledger WHERE created_at >= ${since}) moved
     GROUP BY line ORDER BY SUM(ABS(delta)) DESC, line ASC`;
 
-/** SQL of all coins there are, the same in both dialects. In one question: what goes from a purse into a bank meanwhile is counted once. */
-export const allCoinsSql = `SELECT (SELECT COALESCE(SUM(balance), 0) FROM coin_balances) + (SELECT COALESCE(SUM(bank), 0) FROM teams) AS v`;
+/** All coins there are: those in the purses of the players, and those in the banks of the teams. */
+export interface AllCoins {
+  readonly purses: number;
+  readonly banks: number;
+}
+
+/** SQL of them, the same in both dialects. In one question: what goes from a purse into a bank meanwhile is counted once. */
+export const allCoinsSql = `SELECT (SELECT COALESCE(SUM(balance), 0) FROM coin_balances) AS purses, (SELECT COALESCE(SUM(bank), 0) FROM teams) AS banks`;
+
+/** PostgreSQL gives a sum as text. */
+export const rowToAllCoins = ({ purses, banks }: Readonly<Record<keyof AllCoins, string | number>>): AllCoins => ({ purses: Number(purses), banks: Number(banks) });
 
 /** The coins one line of the report brought in and took out. Both sums are zero or more. */
 export interface CoinFlow {
@@ -283,7 +292,7 @@ export interface AdminStore {
   countActiveUsers(sinceMs: number): Promise<number>;
   countMatches(): Promise<number>;
   /** Kopējās materializētās monētu bilances (rindas eksistē tikai pēc pirmā `getBalance`), and what the banks of the teams hold. */
-  sumAllCoins(): Promise<number>;
+  sumCoins(): Promise<AllCoins>;
   countActiveBans(now: number): Promise<number>;
   /** Konta reģistrācijas pa dienām kopš `sinceMs` (epohas-dienas indekss). */
   dailyRegistrations(sinceMs: number): Promise<readonly DailyCount[]>;

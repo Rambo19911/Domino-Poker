@@ -16,6 +16,7 @@ import { BanService } from "./admin/BanService.js";
 import { ChatModerationService } from "./admin/ChatModerationService.js";
 import { isAdminStore, type BanRecord } from "./admin/AdminStore.js";
 import { createAdminHandler } from "./admin/adminRoutes.js";
+import { createAdminTeamHandler } from "./admin/adminTeamRoutes.js";
 import { AuthService, type BanInfo } from "./auth/AuthService.js";
 import { isAuthStore } from "./auth/AuthStore.js";
 import { createEmailSender } from "./auth/EmailSender.js";
@@ -808,6 +809,8 @@ const server = createHealthHttpServer({
           })
         ]
       : []),
+    // Teams in the admin's panel: before the rest of it, which claims everything under /admin/.
+    ...(adminAuth && teams ? [createAdminTeamHandler({ adminAuth, house: teams.house, webOrigins: config.admin.webOrigins, dev: config.nodeEnv !== "production" })] : []),
     // Admin panelis (`/admin/*`) — tikai ja admin iespējots (parole + e-pasts + admin-store).
     ...(adminAuth &&
     adminAudit &&

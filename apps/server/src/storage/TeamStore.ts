@@ -13,7 +13,7 @@ import type { FriendPerson } from "./FriendStore.js";
 import { newInviteCode, person, PERSON_COLUMNS } from "./ReferralStore.js";
 import { isActiveBan } from "./schema.js";
 import { holdAccounts, holdWallets, moveCoins, rowsOf, whoIsThere, type Script, type ScriptRunner, type Statement } from "./script.js";
-import { keptSince, peopleOf, unreadBy, writeLine } from "./TeamChatStore.js";
+import { keptSince, peopleOf, unreadBy, writeLine, writeRenamed } from "./TeamChatStore.js";
 
 /** A name or a tag as `teamName` and `teamTag` let it pass. It is not looked at again here. */
 type Usable = Extract<CheckedName, { readonly ok: true }>;
@@ -187,6 +187,25 @@ export type HandOverRefusal = "not_leader" | "not_member" | "away";
 export type CallOffRefusal = "not_leader" | "too_late";
 /** "not_yours": it was this account that disbanded the team. */
 export type KeepRefusal = "not_member" | "not_disbanding" | "not_yours" | "too_late";
+
+/** What the house changes of a team; what is not named stays. */
+export interface Mending {
+  readonly teamId: string;
+  readonly name?: Usable | undefined;
+  readonly tag?: Usable | undefined;
+  /** The code of a design whose picture is there. */
+  readonly crest?: string | undefined;
+  /** For the audit log. */
+  readonly reason: string;
+  /** Where the admin sits. */
+  readonly ip?: string | undefined;
+}
+export interface Mended extends Done {
+  /** Who has asked to join, or has not read yet that they may not: they see the team by its name too. */
+  readonly applicants: readonly string[];
+}
+/** "gone": no open team has this id. */
+export type MendRefusal = "gone" | "name_taken" | "tag_taken";
 
 /** What only the running server knows: who is here. */
 export interface Presence {
@@ -455,6 +474,17 @@ export class TeamStore {
     return whoIsThere(this.db, () => keep(userId, teamId, this.presence, now));
   }
 
+  /** Gives a team another name, tag or crest, with an entry in the admin's audit log of what was and what is. */
+  async mend(mending: Mending, now: number): Promise<Mended | MendRefusal> {
+    try {
+      return await this.db.runScript(mend(mending, now));
+    } catch (error) {
+      if ((error as { readonly code?: unknown }).code !== UNIQUE_VIOLATION) throw error;
+      // Another team has taken the name at this moment: now it can be seen.
+      return this.db.runScript(mend(mending, now));
+    }
+  }
+
   /** The disbanded teams whose day has come. */
   dueToClose(now: number): Promise<readonly string[]> {
     return this.teamsWhere({ sql: `SELECT id FROM teams WHERE closed_at IS NULL AND disbands_at <= @1`, values: [now] });
@@ -572,8 +602,7 @@ export class TeamStore {
 
   /** Which of the keys of a name and a tag an open team has. */
   async taken(nameKey: string | null, tagKey: string | null): Promise<{ readonly name: boolean; readonly tag: boolean }> {
-    const rows = await this.db.runScript(rowsOf(takenRow, { sql: TAKEN_SQL, values: [nameKey, tagKey] }));
-    return { name: rows.some(({ name }) => name), tag: rows.some(({ tag }) => tag) };
+    return this.db.runScript(taken(nameKey, tagKey));
   }
 
   async isAnyTeam(): Promise<boolean> {
@@ -914,6 +943,51 @@ function* closeDisbanded(teamId: string, now: number): Script<Granted["paid"]> {
   return paid;
 }
 
+const signsRow = z.object({ name: z.string(), tag: z.string(), crest: z.string() });
+type Signs = z.output<typeof signsRow>;
+
+function* mend(mending: Mending, now: number): Script<Mended | MendRefusal> {
+  const { teamId, name, tag } = mending;
+  if ((yield* holdTeam(teamId)) === undefined) return "gone";
+  const before = (yield* rowsOf(signsRow, { sql: `SELECT name, tag, crest FROM teams WHERE id = @1`, values: [teamId] }))[0]!;
+  const after = signsAfter(before, mending);
+  const changed = (["name", "tag", "crest"] as const).filter((sign) => after[sign] !== before[sign]);
+  if (changed.length === 0) return { isNew: false, applicants: [] };
+  const [nameKey, tagKey] = [name?.key ?? null, tag?.key ?? null];
+  const isTaken = yield* taken(nameKey, tagKey, teamId);
+  if (isTaken.name) return "name_taken";
+  if (isTaken.tag) return "tag_taken";
+
+  yield {
+    sql: `UPDATE teams SET name = @2, name_key = COALESCE(@3, name_key), tag = @4, tag_key = COALESCE(@5, tag_key), crest = @6 WHERE id = @1`,
+    values: [teamId, after.name, nameKey, after.tag, tagKey, after.crest]
+  };
+  const only = (signs: Signs): Partial<Signs> => Object.fromEntries(changed.map((sign) => [sign, signs[sign]]));
+  yield auditOfMending(mending, mendedText(before, after, mending.reason), { before: only(before), after: only(after), reason: mending.reason }, now);
+  yield* writeRenamed(teamId, now);
+  const applicants = yield* rowsOf(userRow, { sql: `SELECT user_id FROM team_applications WHERE team_id = @1 ORDER BY user_id`, values: [teamId] });
+  return { isNew: true, applicants: applicants.map(({ user_id }) => user_id) };
+}
+
+const signsAfter = (before: Signs, { name, tag, crest }: Mending): Signs => ({ name: name?.text ?? before.name, tag: tag?.text ?? before.tag, crest: crest ?? before.crest });
+
+const auditOfMending = ({ teamId, ip }: Mending, summary: string, diff: object, now: number): Statement => ({
+  sql: `INSERT INTO admin_audit_log (id, action, target_type, target_id, summary, diff_json, ip, created_at) VALUES (@1, 'team.mend', 'team', @2, @3, @4, @5, @6)`,
+  values: [randomUUID(), teamId, summary, JSON.stringify(diff), ip ?? null, now]
+});
+
+/** For the list of the audit log. */
+function mendedText(before: Signs, after: Signs, reason: string): string {
+  const news = [
+    ...(after.name === before.name ? [] : [`the name is “${after.name}” now`]),
+    ...(after.tag === before.tag ? [] : [`the tag ${after.tag} (was ${before.tag})`]),
+    ...(after.crest === before.crest ? [] : ["the crest the plain one"])
+  ];
+  return `Team “${before.name}”: ${news.join(", ")}: ${reason}`;
+}
+
+const UNIQUE_VIOLATION = "23505";
+
 const DISBAND_MS = TEAM_CONFIG.disbandDays * DAY_MS;
 
 /** Whether a team that is held is disbanded and its day has come. From then on nothing can save it. */
@@ -1124,7 +1198,7 @@ const requestRow = z
   .transform(({ id, user_id, created_at, ...row }) => ({ requestId: id, userId: user_id, ...row, at: created_at }));
 
 /** The requests that wait for the leader of a team, at most one of each member, the first first. */
-function openRequests(teamId: string, now: number): Script<readonly z.output<typeof requestRow>[]> {
+export function openRequests(teamId: string, now: number): Script<readonly z.output<typeof requestRow>[]> {
   return rowsOf(requestRow, {
     sql: `SELECT id, user_id, amount, reason, created_at FROM team_requests WHERE team_id = @1 AND state = 'open' AND created_at > @2 ORDER BY created_at, id`,
     values: [teamId, openSince(now)]
@@ -1291,12 +1365,16 @@ const SUMS_SQL = `
 
 const movementRow = z.object({ created_at: integer, delta: integer, balance: integer, reason: z.string(), member_id: z.string().nullable(), by_id: z.string().nullable() });
 
-function* history(userId: string, limit: number, before: number): Script<readonly Movement[]> {
+const history = (userId: string, limit: number, before: number): Script<readonly Movement[]> =>
+  movements(`team_id = (SELECT team_id FROM team_members WHERE user_id = @1) AND created_at < @2`, [userId, before], limit);
+
+/** Rows of the books of one bank, the newest first. `which` names it, with `values` as its parameters. */
+export function* movements(which: string, values: readonly (string | number)[], limit: number, offset = 0): Script<readonly Movement[]> {
   const rows = yield* rowsOf(movementRow, {
     sql: `SELECT created_at, delta, balance, reason, member_id, by_id FROM team_ledger
-           WHERE team_id = (SELECT team_id FROM team_members WHERE user_id = @1) AND created_at < @2
-           ORDER BY created_at DESC LIMIT @3`,
-    values: [userId, before, limit]
+           WHERE ${which}
+           ORDER BY created_at DESC LIMIT @${values.length + 1} OFFSET @${values.length + 2}`,
+    values: [...values, limit, offset]
   });
   const people = yield* peopleOf(rows.flatMap(({ member_id, by_id }) => [member_id, by_id]));
   const personOf = (id: string | null): FriendPerson | null => people.find((one) => one.userId === id) ?? null;
@@ -1327,7 +1405,7 @@ function* hasApplied(teamId: string, userId: string, now: number): Script<boolea
 /** True of an application `a` the leader has to answer. Whoever is in another team by now waits for nothing, also where the two crossed. */
 const isWaiting = (since: string): string => `${isOpen("a", since)} AND NOT EXISTS (SELECT 1 FROM team_members other WHERE other.user_id = a.user_id)`;
 
-function applicants(teamId: string, now: number): Script<readonly FriendPerson[]> {
+export function applicants(teamId: string, now: number): Script<readonly FriendPerson[]> {
   return rowsOf(person, {
     sql: `SELECT ${PERSON_COLUMNS} FROM team_applications a JOIN users u ON u.id = a.user_id
            WHERE a.team_id = @1 AND ${isWaiting("@2")}
@@ -1442,9 +1520,15 @@ const flag = integer.transform((value) => value === 1);
 const takenRow = z.object({ name: flag, tag: flag });
 /** The open teams with one of the two keys. Each of the keys has an index of its own; `null` is nobody's. */
 const TAKEN_SQL = `
-  SELECT 1 AS name, 0 AS tag FROM teams WHERE name_key = @1 AND closed_at IS NULL
+  SELECT 1 AS name, 0 AS tag FROM teams WHERE name_key = @1 AND closed_at IS NULL AND id <> @3
    UNION ALL
-  SELECT 0 AS name, 1 AS tag FROM teams WHERE tag_key = @2 AND closed_at IS NULL`;
+  SELECT 0 AS name, 1 AS tag FROM teams WHERE tag_key = @2 AND closed_at IS NULL AND id <> @3`;
+
+/** `butBy`: a team that is not in its own way. */
+function* taken(nameKey: string | null, tagKey: string | null, butBy = ""): Script<{ readonly name: boolean; readonly tag: boolean }> {
+  const rows = yield* rowsOf(takenRow, { sql: TAKEN_SQL, values: [nameKey, tagKey, butBy] });
+  return { name: rows.some(({ name }) => name), tag: rows.some(({ tag }) => tag) };
+}
 
 function* sawRefusal(userId: string, teamId: string): Script<void> {
   yield { sql: `DELETE FROM team_applications WHERE user_id = @1 AND team_id = @2 AND refused_at IS NOT NULL`, values: [userId, teamId] };
@@ -1519,7 +1603,7 @@ function* memberIds(teamId: string): Script<readonly string[]> {
   return (yield* rowsOf(userRow, { sql: `SELECT user_id FROM team_members WHERE team_id = @1`, values: [teamId] })).map(({ user_id }) => user_id);
 }
 
-const mateRow = person.and(
+export const mateRow = person.and(
   z
     .object({ joined_at: integer, last_seen_at: integer.nullable(), is_banned: integer })
     .transform(({ joined_at, last_seen_at, is_banned }) => ({ joinedAt: joined_at, lastSeenAt: last_seen_at ?? 0, isBanned: is_banned === 1 }))
@@ -1529,7 +1613,7 @@ const mateRow = person.and(
 const isBanned = (userId: string, now: string): string => `EXISTS (SELECT 1 FROM bans WHERE user_id = ${userId} AND ${isActiveBan(now)})`;
 
 /** The members of a team, in no particular order. Of `team_members` nothing is read but by a question within, so that no lock is taken there. */
-const matesOf = (teamId: string, now: number): Statement => ({
+export const matesOf = (teamId: string, now: number): Statement => ({
   sql: `SELECT ${PERSON_COLUMNS}, u.last_seen_at, (SELECT joined_at FROM team_members m WHERE m.user_id = u.id) AS joined_at,
                CASE WHEN ${isBanned("u.id", "@2")} THEN 1 ELSE 0 END AS is_banned
           FROM users u WHERE u.id IN (SELECT user_id FROM team_members WHERE team_id = @1)`,

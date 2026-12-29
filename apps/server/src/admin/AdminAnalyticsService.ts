@@ -28,8 +28,10 @@ export interface AnalyticsOverview {
   readonly activeUsers7d: number;
   readonly activeUsers30d: number;
   readonly totalMatches: number;
-  /** Materializētās monētu bilances (rindas eksistē tikai pēc pirmā getBalance). */
+  /** Materializētās monētu bilances (rindas eksistē tikai pēc pirmā getBalance), and what the banks of the teams hold. */
   readonly totalCoins: number;
+  /** Of them, what is in the banks. */
+  readonly bankCoins: number;
   readonly activeBans: number;
 }
 
@@ -149,7 +151,7 @@ export class AdminAnalyticsService {
       activeUsers7d,
       activeUsers30d,
       totalMatches,
-      totalCoins,
+      { purses, banks },
       activeBans
     ] = await Promise.all([
       this.store.countUsers(),
@@ -158,7 +160,7 @@ export class AdminAnalyticsService {
       this.store.countActiveUsers(since7d),
       this.store.countActiveUsers(since30d),
       this.store.countMatches(),
-      this.store.sumAllCoins(),
+      this.store.sumCoins(),
       this.store.countActiveBans(now)
     ]);
     return {
@@ -168,7 +170,8 @@ export class AdminAnalyticsService {
       activeUsers7d,
       activeUsers30d,
       totalMatches,
-      totalCoins,
+      totalCoins: purses + banks,
+      bankCoins: banks,
       activeBans
     };
   }

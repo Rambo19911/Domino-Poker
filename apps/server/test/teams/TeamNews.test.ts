@@ -30,7 +30,7 @@ describe("TeamNews", () => {
 
   const hearer = (userId: string): Hearer => ({ userId, teamId: "owls", isLeader: userId === "ann", lastSeq, readSeq: 5, unread: { team: lastSeq - 5, teamRequests: 0 } });
   const lines = (after: number, upTo: number): ChatNews["lines"] =>
-    Array.from({ length: upTo - after }, (_, n) => ({ line: { seq: after + 1 + n, at: 1, kind: "renamed" }, authorId: null, byId: null }));
+    Array.from({ length: upTo - after }, (_, n) => ({ line: { seq: after + 1 + n, at: 1, kind: "level", level: 1 }, authorId: null, byId: null }));
   const answer = async <T>(what: string, value: () => T): Promise<T> => {
     asked.push(what);
     const answered = value();
