@@ -1,20 +1,16 @@
 "use client";
 
-import { useContext, useEffect } from "react";
-
-import { CoinsContext } from "../../lib/store/CoinsContext";
 import { useSwitches } from "../../lib/switches/useSwitches";
 import { OverLayer } from "../../lib/teams/overLayer";
 import type { InTeam, PartProps } from "../../lib/teams/parts";
-import { nothingOutText, refusalText } from "../../lib/teams/refusals";
-import type { Refused } from "../../lib/teams/teamsApi";
-import { useDeeds } from "../../lib/teams/useDeeds";
+import { nothingOutText } from "../../lib/teams/refusals";
 import { useOneWindow } from "../../lib/teams/useOneWindow";
 import { Button } from "../ui/Button";
 import { Presence } from "../usePresence";
-import { AmountDialog, AmountForm, BankSum, Gate, Safe, SafeWithSum } from "./AmountDialog";
+import { BankSum, Safe, SafeWithSum } from "./AmountDialog";
 import { BankHistoryDialog } from "./BankHistory";
 import { GiveDialog } from "./GiveDialog";
+import { OwnCoinsDialog, type OwnCoinsProps } from "./OwnCoinsDialog";
 import { RequestDialog } from "./RequestDialog";
 
 const TITLE_ID = "teams-bank";
@@ -80,41 +76,17 @@ function NothingOut({ state, locale }: PartProps<InTeam>) {
   return isPaused || state.payoutsFrom !== null ? <p className="tmNothingOut">{nothingOutText(locale, state.payoutsFrom)}</p> : null;
 }
 
-/** Own coins for the team: how many, what stays, and that they are the team's then; or what the account still needs before it can. */
-function DepositDialog({ onDone, onClose, ...props }: PartProps<InTeam> & { readonly onDone: () => void; readonly onClose: () => void }) {
-  const { state, t, labels, locale, playClick } = props;
-  const { balance, refresh } = useContext(CoinsContext);
-  useEffect(refresh, [refresh]);
-  const { notDone, isOnWay, act } = useDeeds(props);
-  const refused = notDone?.refused ?? null;
-  const needs = state.depositNeeds ?? neededBy(refused);
-  const deposit = async (amount: number): Promise<boolean> => {
-    const isDone = await act("deposit", { teamId: state.teamId, amount }, state.name);
-    if (isDone) onDone();
-    return isDone;
-  };
+/** Own coins for the bank: they are the team's then. */
+function DepositDialog(props: OwnCoinsProps) {
+  const { state, t, locale } = props;
   return (
-    <AmountDialog title={t("depositTitle")} labels={labels} onClose={onClose} picture={<SafeWithSum state={state} t={t} locale={locale} />}>
-      {needs === null ? (
-        <AmountForm
-          t={t}
-          locale={locale}
-          playClick={playClick}
-          from={t("youHave")}
-          coins={balance}
-          tooFew={(missing) => t("tooMuch", { missing })}
-          note={t("depositStays")}
-          words={(amount) => (amount === null ? t("deposit") : t("doDeposit", { coins: amount }))}
-          isBusy={isOnWay(({ deed }) => deed === "deposit")}
-          problem={refused === null ? null : refusalText(locale, "deposit", refused)}
-          onGo={deposit}
-        />
-      ) : (
-        <Gate needs={needs} t={t} />
-      )}
-    </AmountDialog>
+    <OwnCoinsDialog
+      {...props}
+      deed="deposit"
+      title={t("depositTitle")}
+      picture={<SafeWithSum state={state} t={t} locale={locale} />}
+      note={t("depositStays")}
+      words={(amount) => (amount === null ? t("deposit") : t("doDeposit", { coins: amount }))}
+    />
   );
 }
-
-/** The page may not know yet what the server says to the press. */
-const neededBy = (refused: Refused | null) => (refused?.error === "not_ready" ? refused.notReady : null);

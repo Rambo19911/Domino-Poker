@@ -437,6 +437,33 @@ describe("the team that was founded", () => {
     expect((document.activeElement as HTMLElement).textContent).toBe(t("inviteToTeam"));
   });
 
+  it.each([["has come", true], ["does not come", false]])("gives its place on the marble to the first shard of the crystal once the picture of that %s", async (_how, comes) => {
+    let settled = (): void => undefined;
+    vi.stubGlobal(
+      "Image",
+      class {
+        src = "";
+        decode = (): Promise<void> =>
+          new Promise((done, failed) => {
+            if (this.src.includes("/crystal/")) settled = comes ? done : () => failed(new Error("No picture."));
+            else done();
+          });
+      }
+    );
+    await openNew();
+    await openWindow();
+    server.mine = asLeader({ level: 0, crystal: { invested: 0, playedDays: 0, isOpen: true } });
+    await press(confirm());
+    fireEvent.click(screen.getByRole("status"));
+    await settle();
+    const crystal = (): HTMLElement => document.querySelector<HTMLElement>(".tmCrystal")!;
+    expect(document.querySelector(".tmArt > .tmNewName")?.textContent, "until then its name is where the scene has left it").toContain("Owls");
+    expect(crystal().dataset.come).toBeUndefined();
+    settled();
+    await settle();
+    expect(crystal().dataset.come).toBe("true");
+  });
+
   it("is shown by what was chosen until the server has told of it, however long that takes", async () => {
     await openNew();
     await openWindow();

@@ -1,12 +1,12 @@
 /* Teams over the lobby (components/teams/TeamsLayer.tsx). The layer itself is the cup's (`.cupArena`, cup.css); here is
-   what is its own: the head, the hall with the team's crest on its marble, and the columns on both sides of it.
+   what is its own: the head, the hall with the team's crystal or its crest on the marble, and the columns on both sides of it.
    Colours come from tokens only.
 
    Windows it answers to:
      1600px wide and 860px high, and more   larger words, wider columns
      over 1000px wide                       three columns: the team, the hall, the chat
      up to 1200px                           in no team: half for the hall, half for the teams, how many are in one under its name
-     821px to 1000px                        no room for the hall between the two columns
+     821px to 1000px                        no room for the hall between the two columns: the crystal stands small over the left one
      up to 820px                            a phone: one part at a time, behind tabs (TeamsLayer.tsx knows this width too) */
 .teamsLayer {
   --tm-text: 14px;
@@ -487,6 +487,23 @@
   margin: -26px 0 -18px;
 }
 
+.tmCrystalStill {
+  width: 270px;
+  height: auto;
+  margin: -16px 0 -14px;
+}
+
+.tmAmountPicture > .tmToNext {
+  gap: 8px;
+  width: 100%;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.tmToNext strong {
+  font-size: 20px;
+}
+
 .tmAmountPicture .tmBankSum {
   margin: 0 auto;
   transform-origin: 50%;
@@ -947,6 +964,10 @@
     --safe: 220px;
   }
 
+  .tmCrystalStill {
+    width: 150px;
+  }
+
   .tmAmount .cupDonateAmounts button {
     min-height: 44px;
   }
@@ -992,6 +1013,17 @@
     --safe: 120px;
     --under: 0 6px 10px;
     margin: -10px 0 -8px;
+  }
+
+  .tmCrystalStill {
+    width: 120px;
+    margin: -12px 0 -6px;
+  }
+
+  .tmAmountPicture > .tmToNext {
+    gap: 5px;
+    justify-items: start;
+    text-align: left;
   }
 
   .tmAmountPicture .tmBankSum {
@@ -2176,8 +2208,9 @@
 /* ── The hall, and what stands on its marble ─────────────────────────────── */
 /* All is measured by the width of what stands there (--cw), so the marble is always right under it. */
 .tmStage {
-  /* The height kept for the front of the marble, and the part of the width that is used. */
+  /* The height kept for the front of the marble, what is said there besides, and the part of the width that is used. */
   --foot: 162px;
+  --more: 0px;
   --fill: 0.9;
   position: relative;
   min-width: 0;
@@ -2186,10 +2219,12 @@
 }
 
 .tmHall,
-.tmArt {
-  --cw: min(100cqw * var(--fill), (100cqh - var(--foot)) / 0.965);
+.tmArt,
+.tmFoot {
+  --high: calc(100cqh - var(--foot) - var(--more));
+  --cw: min(100cqw * var(--fill), var(--high) / 0.965);
   /* What is left of the height is shared above and below. */
-  --above: calc(max(0px, 100cqh - var(--foot) - var(--cw) * 0.965) / 2);
+  --above: calc(max(0px, var(--high) - var(--cw) * 0.965) / 2);
   --base: calc(var(--cw) * 0.965 + var(--above));
   position: absolute;
 }
@@ -2257,6 +2292,159 @@
   width: var(--size);
   height: var(--size);
   filter: drop-shadow(0 16px 20px rgb(var(--shadow-rgb) / 0.65));
+}
+
+/* ── The crystal ─────────────────────────────────────────────────────────── */
+/* Its picture is as large as the place itself, and has the pedestal and the shadow in it. */
+.tmArt:has(> .tmCrystal)::after {
+  content: none;
+}
+
+.tmCrystal {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+}
+
+.tmCrystal > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* All ten are lit in one picture, as large as that of the crystal: through its oval each shows its own piece of it. */
+.tmLamps > li {
+  --ry: 0.068;
+  position: absolute;
+  top: calc((var(--y) - var(--ry)) * 100%);
+  left: calc((var(--x) - var(--rx)) * 100%);
+  width: calc(var(--rx) * 200%);
+  height: calc(var(--ry) * 200%);
+}
+
+.tmLamps i {
+  position: absolute;
+  inset: 0;
+  background: url("/assets/teams/crystal/K300-lamps.avif") calc((var(--x) - var(--rx)) / (1 - 2 * var(--rx)) * 100%) calc((var(--y) - var(--ry)) / (1 - 2 * var(--ry)) * 100%) / calc(50% / var(--rx)) calc(50% / var(--ry));
+  -webkit-mask-image: radial-gradient(closest-side, #000 70%, transparent);
+  mask-image: radial-gradient(closest-side, #000 70%, transparent);
+  opacity: 0;
+  transition: opacity 0.2s linear;
+}
+
+.tmLamps i[data-lit] {
+  opacity: 1;
+}
+
+.tmStage:has(> .tmFoot) {
+  --more: 22px;
+}
+
+/* The page of a founding goes over into that of the team, and nothing is to jump then. */
+@media (min-width: 821px) {
+  .tmNew[data-founded] > .tmStage {
+    --more: 22px;
+  }
+}
+
+/* On the front of the marble. */
+.tmFoot {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--base) + var(--cw) * 0.015 + 8px);
+  left: 50cqw;
+  grid-template-columns: 100%;
+  gap: 5px;
+  width: max(270px, var(--cw) * 0.78);
+  line-height: 1.3;
+  text-shadow:
+    0 1px 3px rgb(var(--shadow-rgb) / 0.95),
+    0 0 10px rgb(var(--shadow-rgb) / 0.8);
+  transform: translateX(-50%);
+}
+
+.teamsLayer .tmFoot > h3 {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+/* A line may be longer than the bar: in two, the last would not fit in a low window. */
+.tmFoot > p {
+  width: max-content;
+  max-width: calc(100cqw - 28px);
+}
+
+.tmFoot > .uiButton.cupAction {
+  min-width: 150px;
+  text-shadow: none;
+}
+
+.tmFoot > .tmPlayed {
+  font-size: var(--tm-small);
+}
+
+.tmShut {
+  color: var(--warning);
+}
+
+/* How far the crystal is: on the marble, and in the window to invest. */
+.tmToNext {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.tmToNext > p {
+  margin: 0;
+}
+
+.tmToNext b {
+  color: var(--coin);
+}
+
+.tmToNext > .tmBar {
+  justify-self: stretch;
+  height: 10px;
+  border-radius: 5px;
+  background: rgb(var(--shadow-rgb) / 0.62);
+  box-shadow: 0 0 0 1px rgb(var(--coin-rgb) / 0.55);
+}
+
+.tmToNext > .tmBar > i {
+  background: linear-gradient(rgb(var(--glass-highlight-rgb) / 0.5), transparent 55%), var(--primary);
+}
+
+/* A team that was founded a moment ago: its crest and its name stand there until the crystal has come, and go as it comes. The words on
+   the marble wait for the name to go: they would lie on it. */
+.tmNewName ~ .tmCrystal {
+  transition: opacity 0.5s var(--ease-standard);
+}
+
+.tmStage:has(.tmNewName) > .tmFoot {
+  transition: opacity 0.4s var(--ease-standard) 0.15s;
+}
+
+.tmNewName ~ .tmCrystal:not([data-come]),
+.tmStage:has(.tmNewName ~ .tmCrystal:not([data-come])) > .tmFoot {
+  opacity: 0;
+}
+
+.tmArt:has(> .tmCrystal) > :is(img, .reliefIcon, .tmCrestArt, .tmNewName) {
+  transition:
+    opacity 0.35s var(--ease-standard),
+    visibility 0s 0.35s;
+}
+
+.tmArt:has(> .tmCrystal) > .tmNewName {
+  transition-duration: 0.15s, 0s;
+}
+
+.tmArt:has(> .tmCrystal[data-come]) > :is(img, .reliefIcon, .tmCrestArt, .tmNewName) {
+  opacity: 0;
+  visibility: hidden;
 }
 
 /* ── Other windows ───────────────────────────────────────────────────────── */
@@ -2384,6 +2572,24 @@
   .tmSaved {
     min-width: 360px;
   }
+
+  .tmFoot {
+    gap: 8px;
+  }
+
+  .teamsLayer .tmFoot > h3 {
+    font-size: 36px;
+  }
+
+  .tmFoot > .uiButton.cupAction {
+    min-height: 46px;
+    font-size: 16.5px;
+  }
+
+  .tmToNext > .tmBar {
+    height: 13px;
+    border-radius: 7px;
+  }
 }
 
 /* A guest has no row for Create: the name is lower, and so is the marble it lies on. */
@@ -2471,6 +2677,28 @@
 
   .tmRoom > .tmStage {
     display: none;
+  }
+}
+
+/* There the crystal takes its place over the bank: nowhere else could one invest. A low window has no room for both, and the bank stays. */
+@media (max-width: 1000px) and (min-height: 600px) {
+  .tmRoom:has(> .tmStage > .tmFoot) {
+    grid-template-rows: 340px minmax(0, 1fr);
+  }
+
+  .tmRoom > .tmStage:has(> .tmFoot) {
+    --fill: 0.6;
+    z-index: 1;
+    display: block;
+    overflow: clip;
+  }
+
+  .tmRoom > .tmStage:has(> .tmFoot) ~ .tmChat {
+    grid-area: 1 / 2 / span 2;
+  }
+
+  .tmTeam:has(~ .tmStage > .tmFoot) {
+    grid-area: 2 / 1;
   }
 }
 
@@ -2570,6 +2798,23 @@
 
   .tmPair > .uiButton.cupAction {
     min-height: 44px;
+  }
+
+  .tmPage > .tmStage {
+    --foot: 164px;
+    --fill: 0.8;
+    flex: none;
+    height: 494px;
+    margin: -16px -16px 0;
+  }
+
+  /* The lower edge of the marble goes behind the button: it would strike through a line of words. */
+  .tmPage .tmFoot > p + p {
+    order: 1;
+  }
+
+  .tmPage .tmFoot > .tmPlayed {
+    order: 2;
   }
 
   .tmPage > section + section {

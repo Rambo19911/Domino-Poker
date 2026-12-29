@@ -183,7 +183,7 @@ test.describe("the scene of a founding", () => {
       await page.context().close();
     });
 
-  test("ends as the page is that takes its place: nothing jumps", async ({ browser }) => {
+  test("ends as the page is that takes its place: nothing jumps, and the crest gives way to the first shard of the crystal", async ({ browser }) => {
     const opened = await visit(browser, LAPTOP);
     const { page } = opened;
     const button = await asksFor(opened);
@@ -198,15 +198,27 @@ test.describe("the scene of a founding", () => {
     // The middle of the hall, from its ceiling to the floor. On both sides the lists of the team come, and with them the shade they are read on.
     const hall = (await page.locator(".tmStage").first().boundingBox())!;
     const clip = { x: hall.x + 0.24 * hall.width, y: hall.y + 10, width: 0.52 * hall.width, height: hall.height - 10 };
-    const before = await page.screenshot({ clip });
+    /** The hall alone, and where the crest and the name stand in it. */
+    const look = async () => {
+      const bare = await page.addStyleTag({ content: ".tmArt, .tmFoot { visibility: hidden !important }" });
+      const picture = await page.screenshot({ clip });
+      await bare.evaluate((style) => (style as HTMLElement).remove());
+      const [crest, name] = [page.locator(".tmArt > :is(img, .tmCrestArt)"), page.locator(".tmArt > .tmNewName:not(.tmLetters)")];
+      return { picture, stand: [await crest.boundingBox(), await name.boundingBox()] };
+    };
+    const seen = (part: string): Promise<string> => page.locator(part).evaluate((element) => getComputedStyle(element).opacity);
+    const before = await look();
     await page.clock.runFor(200);
     await expect(bank(page)).toBeVisible();
     await page.clock.runFor(1_000);
+    await expect.poll(() => Promise.all([".tmCrystal", ".tmFoot", ".tmArt > :is(img, .tmCrestArt)", ".tmArt > .tmNewName"].map(seen))).toEqual(["1", "1", "0", "0"]);
+    await expect(page.locator('.tmCrystal > img[src*="level-0."]')).toBeVisible();
     await page.waitForTimeout(800);
-    expect(await samePicture(before, await page.screenshot({ clip }))).toBe(true);
-    // And it was looked at: without the crest it is another picture.
-    await page.addStyleTag({ content: ".tmArt > :is(img, .tmCrestArt) { visibility: hidden !important }" });
-    expect(await samePicture(before, await page.screenshot({ clip }))).toBe(false);
+    const after = await look();
+    expect(await samePicture(before.picture, after.picture)).toBe(true);
+    expect(after.stand).toEqual(before.stand);
+    // And it was looked at: with the crystal it is another picture.
+    expect(await samePicture(before.picture, await page.screenshot({ clip }))).toBe(false);
     await page.context().close();
   });
 

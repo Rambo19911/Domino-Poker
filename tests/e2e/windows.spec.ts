@@ -17,6 +17,7 @@ import { playedFrames } from "../../apps/web/test/cup/played";
 import { patronsOf, viewOf } from "../../apps/web/test/cup/views";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { asLeader, asMember, outside, person, toJoin, wants } from "../../apps/web/test/teams/answers";
+import { grown } from "../../apps/web/test/teams/crystals";
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE, mockCup, mockLive, START, STATES } from "./cup-mocks";
 import { openDomino } from "./full-tables";
@@ -618,6 +619,30 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await expect(history).toContainText(words("historyEmpty"));
     await look("team-history-empty", history);
     await escape(page, history);
+  },
+
+  "the window to invest in a team's crystal": async (page, look) => {
+    // Days are missing, and the next level pays more: all that is ever said of it at once.
+    const { answers, words } = await openTeam(page, look, grown(9, 23_900_000, { ...WIDEST, playedDays: 88 }));
+    const invest = page.locator(".tmAmount");
+    const openInvest = async (): Promise<Locator> => {
+      if (look.phone) await page.getByRole("tab", { name: words("tabCrystal") }).click();
+      return open(page.getByRole("button", { name: words("invest"), exact: true }), invest);
+    };
+    await openInvest();
+    await expect(invest.locator("img")).toHaveJSProperty("complete", true);
+    await invest.getByRole("button", { name: words("all"), exact: true }).click();
+    await look("team-invest", invest, EVERY_THEME);
+    // It lacks less than the player has.
+    answers["/teams/mine"] = grown(29, 80_000_000, { closes: { at: Date.now() + 5.5 * 24 * 3_600_000, by: person("Ann") } });
+    await page.reload();
+    await openInvest();
+    await invest.getByRole("textbox").fill("9000000");
+    await expect(invest.locator(".uiFieldError")).toBeVisible();
+    await look("team-invest-too-much", invest);
+    answers["/teams/mine"] = grown(20, 0, { depositNeeds: { days: { done: 5, needed: 5 }, games: { done: 12, needed: 20 } } });
+    await page.reload();
+    await look("team-invest-not-yet", await openInvest());
   },
 
   "the windows for coins out of a team's bank": async (page, look) => {

@@ -4,6 +4,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { THEME_IDS } from "../../apps/web/lib/theme";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { asLeader, asMember, outside, person, toJoin, wants } from "../../apps/web/test/teams/answers";
+import { grown, matesOf } from "../../apps/web/test/teams/crystals";
 import { LAPTOP, playServer } from "./decor-parts";
 import { friendsOf } from "./lobby-parts";
 import { newcomer } from "./newcomer";
@@ -502,6 +503,36 @@ test.describe("dialog accessibility", () => {
     await page.keyboard.press("Escape");
     await expect(history).toHaveCount(0);
     await expect(toHistory).toBeFocused();
+  });
+
+  test("coins are put into the crystal with the keyboard alone, and all that is seen on its pedestal is told", async ({ page }) => {
+    const mine = grown(7, 6_200_000, { playedDays: 46, members: matesOf(3, 1) });
+    const told: Record<string, object> = { "/teams/mine": mine, "/teams/invest": { amount: 100, balance: 400, isNew: true } };
+    await playServer(page, { size: LAPTOP }, () => [], told);
+    await page.goto("/#teams");
+    const crystal = page.getByRole("region", { name: "Level 7" });
+    await expect(crystal.getByRole("progressbar", { name: "6,200,000 of 15,000,000 to level 8" })).toHaveAttribute("aria-valuenow", "6200000");
+    await expect(page.locator(".tmLamps").getByRole("listitem")).toHaveText(["Mate 0 played today", /has not played today$/u, /has not played today$/u]);
+    const [way, window] = [crystal.getByRole("button", { name: "Invest" }), page.getByRole("dialog", { name: "Invest in the crystal" })];
+    await way.focus();
+    await expect(async () => {
+      if (!(await window.isVisible())) await page.keyboard.press("Enter");
+      await expect(window).toBeVisible({ timeout: 1_500 });
+    }).toPass();
+    await expectModalDialog(window);
+    await expect(window.getByRole("button", { name: "Close" })).toBeFocused();
+    await window.getByRole("textbox", { name: "Amount" }).focus();
+    await page.keyboard.type("100");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    const go = window.getByRole("button", { name: "Invest 100" });
+    await expect(go).toBeFocused();
+    await expect(go).toHaveAccessibleDescription("You have 500 Left after 400 What you invest stays in the crystal.");
+    told["/teams/mine"] = grown(7, 6_300_000, { playedDays: 46, members: matesOf(3, 1) });
+    await page.keyboard.press("Enter");
+    await expect(window).toHaveCount(0);
+    await expect(way).toBeFocused();
+    await expect(crystal).toContainText("6.3M of 15M to level 8");
   });
 
   test("the link of another team is told to a member once, and Enter closes it", async ({ page }) => {

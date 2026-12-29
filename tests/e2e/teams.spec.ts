@@ -6,10 +6,12 @@ import { Client } from "pg";
 
 import { getAppStrings, type Locale } from "../../apps/web/lib/i18n";
 import { DEFAULT_GLASS_SETTINGS, GLASS_CHANGE_EVENT, GLASS_SETTINGS_KEY, glassCss } from "../../apps/web/lib/glass/settings";
+import { crystalPictures } from "../../apps/web/lib/teams/crystalPictures";
 import { teamTexts } from "../../apps/web/lib/teams/texts";
 import { THEME_IDS } from "../../apps/web/lib/theme";
 import { friendTexts } from "../../apps/web/lib/friends/texts";
 import { asLeader, asMember, HOUR, outside, person, toJoin, wants } from "../../apps/web/test/teams/answers";
+import { grown, matesOf } from "../../apps/web/test/teams/crystals";
 import { LAPTOP, PHONE, playServer, wear } from "./decor-parts";
 import { crestOf, overlapsOf } from "./lobby-parts";
 import { serverOrigin } from "./ports";
@@ -503,6 +505,10 @@ test.describe("the layer of Teams", () => {
     // The day it closes on, and the way to stop that.
     ["a member whose team is being closed", asMember({ closes: inThreeDays(person("Ann")), may: { save: true, request: true } }), LAPTOP, 26, {}],
     ["the leader who closes it, on a phone", asLeader({ closes: inThreeDays(person("Ann")), may: { save: false, pay: true, disband: false, takeBack: true } }), PHONE, 13, {}],
+    // On the marble its level, what is missing in coins and in days or what comes next, the button, and who has played.
+    ["a member at the crystal", grown(9, 6_200_000, { playedDays: 46, members: matesOf(3, 2) }), LAPTOP, 28, {}],
+    ["a member at the crystal on a phone", grown(9, 6_200_000, { playedDays: 46, members: matesOf(3, 2) }), PHONE, 15, { tab: "tabCrystal" }],
+    ["a member at the crystal while nothing is taken, on a phone", grown(29, 0, { isOpen: false, members: matesOf(3, 2) }), PHONE, 14, { tab: "tabCrystal" }],
     ["who has no team", null, LAPTOP, 35, {}],
     ["who has no team, by a leader's link", null, LAPTOP, 29, { invite: INVITE }],
     ["who can found one, while the bank is shown", outside(), LAPTOP, 14, { scene: "bank", coins: 12_000_000, told: { "/teams/list": { teams: [], isAnyTeam: false, joinAnotherFrom: null } } }],
@@ -857,6 +863,47 @@ test.describe("Teams on the real server", () => {
       await expect(deposit(bens).getByRole("textbox")).toHaveCount(0);
     });
 
+    test("what one puts into the crystal is seen by all, and is taken once, also when the answer to the press is lost", async ({ browser }) => {
+      const db = new Client({ connectionString: database! });
+      await db.connect();
+      const [anna, ben] = [await account(db, "anna", 12_495_000), await account(db, "ben", 700)];
+      await cameToStay(db, anna.token);
+      await db.end();
+      const { teamId } = await ask<{ teamId: string }>(anna.token, "/teams/create", { pressId: randomUUID(), ...newTeam() });
+      await ask(ben.token, "/teams/apply", { teamId });
+      await ask(anna.token, "/teams/applications/answer", { teamId, player: ben.key, accept: true });
+      const [annas, bens] = [await visit(browser, anna.token, "/#teams"), await visit(browser, ben.token, "/#teams")];
+      const t = teamTexts("en");
+      const foot = (page: Page) => layer(page).getByRole("region", { name: t("level", { level: 0 }) });
+      const invest = (page: Page) => page.getByRole("dialog", { name: t("investTitle") });
+      const toInvest = (page: Page) => pressUntil(foot(page).getByRole("button", { name: t("invest"), exact: true }), invest(page));
+      for (const page of [annas, bens]) await expect(foot(page)).toContainText(/^Level 0 ?0 of /u);
+
+      await toInvest(annas);
+      const window = invest(annas);
+      await window.getByRole("button", { name: "500,000", exact: true }).click();
+      await expect(window.getByRole("definition")).toHaveText(["2,500,000", "2,000,000"]);
+      let lost = 0;
+      await annas.route("**/teams/invest", async (route) => {
+        if (route.request().method() !== "POST" || lost === 2) return route.continue();
+        lost += 1;
+        await route.fetch();
+        return route.abort();
+      });
+      const go = window.getByRole("button", { name: t("doInvest", { coins: 500_000 }) });
+      await go.click();
+      await expect(window).toContainText(t("noConnection"), { timeout: 15_000 });
+      await expect(foot(bens)).toContainText("500K of ");
+      await go.click();
+      await expect(window).toHaveCount(0);
+      for (const page of [annas, bens]) await expect(foot(page)).toContainText("500K of ");
+      expect((await ask<{ balance: number }>(anna.token, "/auth/me")).balance).toBe(2_000_000);
+
+      await toInvest(bens);
+      await expect(invest(bens)).toContainText(t("gateDays", { done: 0, days: TEAM_CONFIG.trustDays }));
+      await expect(invest(bens).getByRole("textbox")).toHaveCount(0);
+    });
+
     test("what a member asks for is in their purse at once when the leader says yes, once, and a no is read with its reason", async ({ browser }) => {
       test.setTimeout(90_000);
       const db = new Client({ connectionString: database! });
@@ -1140,7 +1187,9 @@ test.describe("Teams on the real server", () => {
         await expect(layer(page).locator("h2")).toHaveText(name);
         await expect(layer(page).locator(".tmHeadWords")).toContainText(`[${tag}]`);
         await expect(layer(page).locator(".tmHeadWords")).toContainText(/[12] of 2 online/u);
-        await expect(layer(page).locator(".tmArt > img")).toHaveJSProperty("naturalWidth", CREST_SIZES[2]);
+        // On the marble the first shard of their crystal.
+        await expect(layer(page).locator(".tmCrystal > img")).toHaveAttribute("src", crystalPictures(0).still);
+        await expect(layer(page).locator(".tmArt > img")).toHaveCount(0);
         // Both read the same of each other, and only the leader is offered the empty places.
         await expect(layer(page).locator(".tmMate")).toHaveText([/^(?:anna|ben)/u, /^(?:anna|ben)/u]);
         await expect(layer(page).locator("li", { hasText: /^anna/u }).getByRole("img", { name: teamTexts("en")("leader") })).toBeVisible();

@@ -63,20 +63,22 @@ export function useTeam(auth: Account, code: string | null): Team {
   const who = whoPlays(auth);
   const { heard, link, refresh } = useHeard(who, code);
   useTeamNews(who?.token ?? null, refresh);
-  useWithPayouts(refresh);
+  useWithSwitches(refresh);
   const press = usePress(auth, who, link);
   const onWay = useSyncExternalStore(pressesOnWay.subscribe, pressesOnWay.get, pressesOnWay.get);
   return { state: useSteady(teamState(who && who.key, heard, useMinute())), press, onWay, refresh };
 }
 
-/** Behind a phone's tabs there is no hall. */
-const PHONE_WIDTHS = [HEAD_CREST_WIDTH];
-const WIDTHS = [HEAD_CREST_WIDTH, HALL_CREST_WIDTH];
+const HEAD_ONLY = [HEAD_CREST_WIDTH];
+const HEAD_AND_HALL = [HEAD_CREST_WIDTH, HALL_CREST_WIDTH];
+
+/** Behind a phone's tabs there is no hall, and where the crystal stands in it the crest does not. */
+const crestWidths = (hasCrystal: boolean, isPhone: boolean): readonly number[] => (hasCrystal || isPhone ? HEAD_ONLY : HEAD_AND_HALL);
 
 /** Another crest of the same team takes the place of the last one when its pictures are here; all else is shown as it is. */
 function useSteady(state: TeamState): TeamState {
   const team = state.role === "member" || state.role === "leader" ? state : null;
-  const crest = useSteadyCrest(team && team.teamId, team && team.crest, useIsPhone() ? PHONE_WIDTHS : WIDTHS);
+  const crest = useSteadyCrest(team && team.teamId, team && team.crest, crestWidths(team?.crystal !== undefined, useIsPhone()));
   return team === null || crest === null ? state : { ...team, crest };
 }
 
@@ -132,7 +134,7 @@ const askAnew = (token: string, link: LinkedTeam): Promise<unknown> =>
   Promise.all([mine.ask(token), ...[list, link].map((shown) => (shown.known(token) === null ? null : shown.ask(token)))]);
 
 /** Deeds after which the player may have other coins than before. */
-const MOVES_COINS: ReadonlySet<Deed> = new Set<Deed>(["create", "deposit", "grant", "give"]);
+const MOVES_COINS: ReadonlySet<Deed> = new Set<Deed>(["create", "deposit", "invest", "grant", "give"]);
 
 /** How many answers have said by now what is in the purse. */
 let pursesTold = 0;
@@ -168,15 +170,16 @@ function useTeamNews(token: string | null, refresh: () => void): void {
   });
 }
 
-/** Asks anew when payouts are switched off or on again: what the leader may do is the server's to say. */
-function useWithPayouts(refresh: () => void): void {
-  const isOn = useSwitches().isOn("teamPayouts");
-  const known = useRef(isOn);
+/** Asks anew when payouts or the crystal are switched off or on again: what can be done then is the server's to say. */
+function useWithSwitches(refresh: () => void): void {
+  const switches = useSwitches();
+  const areOn = `${switches.isOn("teamPayouts")} ${switches.isOn("crystal")}`;
+  const known = useRef(areOn);
   useEffect(() => {
-    if (known.current === isOn) return;
-    known.current = isOn;
+    if (known.current === areOn) return;
+    known.current = areOn;
     refresh();
-  }, [isOn, refresh]);
+  }, [areOn, refresh]);
 }
 
 const MINUTE_MS = 60_000;

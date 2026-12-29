@@ -60,7 +60,7 @@ const SAYS: { readonly [Why in Refused["error"]]: Key | ByDeed } = {
   more_than_asked: "refusedMoreThanAsked",
   one_request: "refusedOneRequest",
   invalid_reason: "refusedReason",
-  switched_off: { grant: "payoutsPaused", give: "payoutsPaused", otherwise: "teamsOff" },
+  switched_off: { grant: "payoutsPaused", give: "payoutsPaused", invest: "investPaused", otherwise: "teamsOff" },
 
   signedOut: "logInAgain",
   tooFast: "tooFast",

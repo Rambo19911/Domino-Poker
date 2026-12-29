@@ -12,7 +12,7 @@ import { NOW } from "./answers";
 
 const t = teamTexts("en");
 const said = (deed: Deed, error: Exclude<Refused["error"], "not_ready" | "wallet_full">, about = {}) => refusalText("en", deed, { error } as Refused, about);
-const DEEDS: readonly Deed[] = ["create", "apply", "apply/cancel", "apply/read", "seen", "applications/answer", "leave", "keep", "disband", "leader", "remove", "deposit", "request", "request/cancel", "decline", "grant", "give"];
+const DEEDS: readonly Deed[] = ["create", "apply", "apply/cancel", "apply/read", "seen", "applications/answer", "leave", "keep", "disband", "leader", "remove", "deposit", "invest", "request", "request/cancel", "decline", "grant", "give"];
 
 describe("why nothing was done", () => {
   it("is said of the player themself, or of the one the press was about", () => {
@@ -32,7 +32,8 @@ describe("why nothing was done", () => {
     for (const deed of ["create", "deposit"] as const) expect(said(deed, "gone"), deed).toBe(t("logInAgain"));
   });
 
-  it("tells Teams that is off from payouts that are", () => {
+  it("tells Teams that is off from payouts that are, and from the crystal", () => {
+    expect(said("invest", "switched_off")).toBe(t("investPaused"));
     for (const deed of ["grant", "give"] as const) expect(said(deed, "switched_off"), deed).toBe(t("payoutsPaused"));
     for (const deed of ["apply", "deposit", "leave"] as const) expect(said(deed, "switched_off"), deed).toBe(t("teamsOff"));
   });
