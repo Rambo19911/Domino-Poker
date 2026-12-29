@@ -1,6 +1,7 @@
 "use client";
 
 import type { ChatMessage } from "@domino-poker/shared";
+import type { ButtonHTMLAttributes } from "react";
 
 import type { AppStrings } from "../../lib/i18n";
 import { translateChatMessage } from "../../lib/mp/chatTranslation";
@@ -13,6 +14,23 @@ export type ChatTranslationState =
 /** Words are translated: a line of emoji alone reads the same in every language. */
 const HAS_WORDS = /\p{L}/u;
 
+interface TranslateButtonProps extends Pick<ButtonHTMLAttributes<HTMLButtonElement>, "disabled" | "onClick" | "aria-busy" | "aria-pressed"> {
+  readonly labels: AppStrings;
+  /** The message it stands beside. */
+  readonly text: string;
+}
+
+/** The sign that translates a message, alike in every chat. Whoever draws it says how: it asks nobody by itself. */
+export function TranslateButton({ labels: t, text, ...button }: TranslateButtonProps) {
+  if (!HAS_WORDS.test(text)) return null;
+  return (
+    <button className="mpChatTranslateButton" type="button" aria-label={t.mpTranslateMessage} title={t.mpTranslateMessage} {...button}>
+      <TranslateIcon />
+    </button>
+  );
+}
+
+/** The sign in the public chats, whose words the public route translates. */
 export function MpChatTranslationButton({
   labels: t,
   message,
@@ -32,20 +50,7 @@ export function MpChatTranslationButton({
       result.ok ? { status: "translated", text: result.translatedText } : { status: "error" }
     );
   };
-
-  if (!HAS_WORDS.test(message.text)) return null;
-  return (
-    <button
-      className="mpChatTranslateButton"
-      type="button"
-      aria-label={t.mpTranslateMessage}
-      title={t.mpTranslateMessage}
-      disabled={state?.status === "loading"}
-      onClick={translate}
-    >
-      <TranslateIcon />
-    </button>
-  );
+  return <TranslateButton labels={t} text={message.text} disabled={state?.status === "loading"} onClick={translate} />;
 }
 
 export function MpChatTranslationText({

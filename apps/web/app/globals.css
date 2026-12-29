@@ -73,6 +73,8 @@
 @import "../styles/pyramid-lobby.css";
 /* Teams over the lobby: its layer, which is the cup's, and what is in it. */
 @import "../styles/teams.css";
+/* A talk of a team or of two friends: its lines, and the field to write in. */
+@import "../styles/talk.css";
 /* What stands behind the content of a screen. */
 @import "../styles/decor.css";
 /* Giving a link on: its button, and the window with the ways to send it. */
