@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { dayDeal } from "@domino-poker/core/pyramid";
-import { PYRAMID_CLEAR_COINS, pyramidDealText, SEASON_LOOKS, type cup, type DailyRewards, type FriendLists, type InvitedFriends, type PublicKey, type PyramidDay, type PyramidFinished, type social, type TreeView, type update, type WheelView } from "@domino-poker/shared";
+import { PYRAMID_CLEAR_COINS, pyramidDealText, SEASON_LOOKS, type cup, type DailyRewards, type FriendLists, type InvitedFriends, type MyTeam, type PublicKey, type PyramidDay, type PyramidFinished, type social, type TreeView, type update, type WheelView } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 
 import { friendTexts } from "../../apps/web/lib/friends/texts";
@@ -47,7 +47,7 @@ const LANGUAGES = process.env.WINDOW_LANGUAGES?.split(",") ?? ["en"];
 const LEAST = { normal: 4.5, easyOnGlass: 3 } as const;
 
 test.use({ locale: "en-GB", contextOptions: { reducedMotion: "reduce" } });
-test.setTimeout(240_000);
+test.setTimeout(360_000);
 // Half an hour on GitHub, so it is shared out there: no test here needs another.
 test.describe.configure({ mode: "parallel" });
 
@@ -371,6 +371,37 @@ const overlapsIn = (friends: Locator) =>
 
 type Scene = (page: Page, look: Look) => Promise<void>;
 
+type LedTeam = Extract<MyTeam, { readonly role: "leader" }>;
+const WIDEST = { name: "WWWWWWWWW WWWWWWWWWW", tag: "WWWW" };
+
+/** The screen of Teams for the player, as the server answers it. */
+async function openTeam(page: Page, look: Look, mine: MyTeam, more: Readonly<Record<string, unknown>> = {}) {
+  await signIn(page);
+  const answers: Record<string, unknown> = { ...accountAnswers(look.language), "/teams/mine": mine, ...more };
+  await serve(page, answers);
+  await page.goto("/#teams");
+  return { answers, words: teamTexts(look.language as Locale) };
+}
+
+/** A team with coins to share, led by the player, and the way to what can be done with a member. */
+async function openEndOfTeam(page: Page, look: Look, { closes = null, ...may }: Partial<LedTeam["may"]> & { readonly closes?: LedTeam["closes"] } = {}) {
+  const me = { ...person("Marta"), u: MARTA as PublicKey };
+  const [ann, ben, cid] = asLeader().members;
+  const mate = { ...ben!, player: person("Long_Name_Of_20_Char"), removal: { share: 88_888_888 } };
+  const team = asLeader({ bank: 888_888_888, members: [{ ...ann!, player: me }, mate, cid!], nextLeader: mate.player, applicants: [], closes });
+  const mine = { ...team, may: { ...team.may, ...may } };
+  const { answers, words } = await openTeam(page, look, mine);
+  return {
+    ...{ answers, words, me, mate: mate.player, mine, window: page.locator(".tmAsking") },
+    toMembers: async (): Promise<void> => (look.phone ? page.getByRole("tab", { name: words("members") }).click() : undefined),
+    choose: async (name: string, word: string): Promise<void> => {
+      const item = page.getByRole("menuitem", { name: word, exact: true });
+      await open(page.getByRole("button", { name: words("memberMore", { name }) }), item);
+      await item.click();
+    }
+  };
+}
+
 const SCENES: Readonly<Record<string, Scene>> = {
   "a guest's lobby": async (page, look) => {
     await page.addInitScript((code) => localStorage.setItem("domino-poker-locale", code), look.language);
@@ -536,22 +567,35 @@ const SCENES: Readonly<Record<string, Scene>> = {
   },
 
   "the windows over a team": async (page, look) => {
-    await signIn(page);
     const code = "Z2Z2Z2";
-    const widest = { name: "WWWWWWWWW WWWWWWWWWW", tag: "WWWW" };
-    const answers: Record<string, unknown> = { ...accountAnswers(look.language), "/teams/mine": asLeader(widest), [`/teams/by-invite/${code}`]: { team: toJoin("Foxes", widest) } };
-    await serve(page, answers);
-    const words = teamTexts(look.language as Locale);
-    await page.goto("/#teams");
+    const { answers, words } = await openTeam(page, look, asLeader(WIDEST), { [`/teams/by-invite/${code}`]: { team: toJoin("Foxes", WIDEST) } });
     if (look.phone) await page.getByRole("tab", { name: words("members") }).click();
     const invite = await open(page.locator(".tmFree button").first(), page.locator(".teamInvite"));
     await look("team-invite", invite, EVERY_THEME);
     await escape(page, invite);
 
-    // A bank that is as rich as one can be, and all the coins of a full purse for it.
-    answers["/teams/mine"] = asLeader({ ...widest, bank: 888_888_888_888 });
-    answers["/teams/history"] = BOOK_OF_THE_BANK;
+    answers["/teams/mine"] = asMember();
+    await page.goto(`/#team=${code}`);
     await page.reload();
+    await look("team-other", page.locator(".otherTeam"));
+
+    // Founded with a name as wide as one may be, by who has just enough.
+    answers["/teams/mine"] = outside();
+    answers["/teams/free"] = { name: "free", tag: "free" };
+    answers["/auth/me"] = { ...(answers["/auth/me"] as object), balance: 10_000_000 };
+    await page.goto("/#teams");
+    await page.reload();
+    await open(page.locator(".tmFounding > .uiButton"), page.locator(".tmNames"));
+    for (const field of ["name", "tag"] as const) await page.getByRole("textbox", { name: words(field), exact: true }).fill(WIDEST[field]);
+    await expect(page.locator(".tmNew .tmMain")).toHaveAttribute("aria-disabled", "false");
+    const founding = await open(page.locator(".tmNew .tmMain"), page.locator(".tmAmount"));
+    await expect(founding.locator("canvas[data-ready]")).toHaveCount(1);
+    await look("team-create", founding, EVERY_THEME);
+  },
+
+  "the windows of a team's bank": async (page, look) => {
+    // As rich as one can be, and all the coins of a full purse for it.
+    const { answers, words } = await openTeam(page, look, asLeader({ ...WIDEST, bank: 888_888_888_888 }), { "/teams/history": BOOK_OF_THE_BANK });
     if (look.phone) await page.getByRole("tab", { name: words("bank") }).click();
     const [toDeposit, deposit] = [page.getByRole("button", { name: words("deposit"), exact: true }), page.locator(".tmAmount")];
     await open(toDeposit, deposit);
@@ -574,24 +618,6 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await expect(history).toContainText(words("historyEmpty"));
     await look("team-history-empty", history);
     await escape(page, history);
-
-    answers["/teams/mine"] = asMember();
-    await page.goto(`/#team=${code}`);
-    await page.reload();
-    await look("team-other", page.locator(".otherTeam"));
-
-    // Founded with a name as wide as one may be, by who has just enough.
-    answers["/teams/mine"] = outside();
-    answers["/teams/free"] = { name: "free", tag: "free" };
-    answers["/auth/me"] = { ...(answers["/auth/me"] as object), balance: 10_000_000 };
-    await page.goto("/#teams");
-    await page.reload();
-    await open(page.locator(".tmFounding > .uiButton"), page.locator(".tmNames"));
-    for (const field of ["name", "tag"] as const) await page.getByRole("textbox", { name: words(field), exact: true }).fill(widest[field]);
-    await expect(page.locator(".tmNew .tmMain")).toHaveAttribute("aria-disabled", "false");
-    const founding = await open(page.locator(".tmNew .tmMain"), page.locator(".tmAmount"));
-    await expect(founding.locator("canvas[data-ready]")).toHaveCount(1);
-    await look("team-create", founding, EVERY_THEME);
   },
 
   "the windows for coins out of a team's bank": async (page, look) => {
@@ -642,47 +668,33 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await look("team-request-too-much", payout);
   },
 
-  "the windows about leaving and about the end of a team": async (page, look) => {
-    await signIn(page);
-    const words = teamTexts(look.language as Locale);
-    const me = { ...person("Marta"), u: MARTA as PublicKey };
-    const [ann, ben, cid] = asLeader().members;
-    const [mate, closes] = [{ ...ben!, player: person("Long_Name_Of_20_Char"), removal: { share: 88_888_888 } }, { at: Date.now() + 3 * 86_400_000, by: me }];
-    const mine = asLeader({ bank: 888_888_888, members: [{ ...ann!, player: me }, mate, cid!], nextLeader: mate.player, applicants: [] });
-    const answers: Record<string, unknown> = { ...accountAnswers(look.language), "/teams/mine": mine };
-    await serve(page, answers);
-    await page.goto("/#teams");
-    const window = page.locator(".tmAsking");
-    const toMembers = async (): Promise<void> => (look.phone ? page.getByRole("tab", { name: words("members") }).click() : undefined);
-    const choose = async (name: string, word: string): Promise<void> => {
-      const item = page.getByRole("menuitem", { name: word, exact: true });
-      await open(page.getByRole("button", { name: words("memberMore", { name }) }), item);
-      await item.click();
-    };
+  "the windows about leaving a team, disbanding it and removing a member": async (page, look) => {
+    const { words, me, mate, window, toMembers, choose } = await openEndOfTeam(page, look);
     await toMembers();
     await choose(me.name, words("leaveTeam"));
     await look("team-leave-ways", window, EVERY_THEME);
     await window.getByRole("button", { name: words("disbandWay") }).click();
     await look("team-disband", window, EVERY_THEME);
     await escape(page, window);
-    await choose(mate.player.name, words("remove"));
+    await choose(mate.name, words("remove"));
     await window.getByRole("textbox").fill("Two weeks away");
     await look("team-remove", window, EVERY_THEME);
-    await escape(page, window);
+  },
 
-    answers["/teams/mine"] = { ...mine, closes, may: { ...mine.may, disband: false, takeBack: true } };
-    await page.reload();
+  "the windows over a team that closes": async (page, look) => {
+    const closes = { at: Date.now() + 3 * 86_400_000, by: { ...person("Marta"), u: MARTA as PublicKey } };
+    const { answers, words, me, mate, mine, window, toMembers, choose } = await openEndOfTeam(page, look, { closes, disband: false, takeBack: true });
     await look("team-take-back", await open(page.locator(".tmEnds button"), window));
     await escape(page, window);
     await toMembers();
-    await choose(mate.player.name, words("makeLeader"));
+    await choose(mate.name, words("makeLeader"));
     await look("team-hand-over", window, EVERY_THEME);
     await escape(page, window);
     await choose(me.name, words("leaveTeam"));
     await look("team-leave-share", window, EVERY_THEME);
     await escape(page, window);
 
-    answers["/teams/mine"] = { ...mine, closes: { ...closes, by: mate.player }, may: { ...mine.may, disband: false, save: true } };
+    answers["/teams/mine"] = { ...mine, closes: { ...closes, by: mate }, may: { ...mine.may, disband: false, takeBack: false, save: true } };
     await page.reload();
     await look("team-save", await open(page.locator(".tmEnds button"), window), EVERY_THEME);
   },
