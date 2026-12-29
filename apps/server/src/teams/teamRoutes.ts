@@ -16,6 +16,7 @@ import {
   sayInTeamSchema,
   teamCommandSchema,
   teamMemberSchema,
+  translateTeamLineSchema,
   type FreeName,
   type KeptChat,
   type MyTeam,
@@ -27,7 +28,7 @@ import {
   type TeamRefused,
   type TeamTable
 } from "@domino-poker/shared";
-import { z } from "zod";
+import type { z } from "zod";
 
 import type { AuthService } from "../auth/AuthService.js";
 import { NOT_TRANSLATED, type PrivateTranslation } from "../chat/privateTranslate.js";
@@ -120,11 +121,9 @@ const route = <Body>(limiter: Limiter, schema: z.ZodType<Body>, deed: (me: strin
 
 /** Translating has no limit but the characters of the whole game. */
 const NO_LIMIT: Limiter = { check: () => true };
-/** A line by its number, never by its words. `targetLanguage`: the language of the page. */
-const translateLineSchema = readTeamChatSchema.extend({ targetLanguage: z.string() });
 
 /** The words are read, and the database is let go, before the outside service is asked. */
-async function translated({ lines, translation, clock }: TeamRoutesOptions, me: string, { teamId, seq, targetLanguage }: z.infer<typeof translateLineSchema>): Promise<Reply> {
+async function translated({ lines, translation, clock }: TeamRoutesOptions, me: string, { teamId, seq, targetLanguage }: z.infer<typeof translateTeamLineSchema>): Promise<Reply> {
   const line = { id: `team ${teamId} ${seq}`, read: () => lines.wordsOf({ userId: me, teamId }, seq, clock()) };
   const answer = await translation.translateFor(line, targetLanguage);
   return typeof answer === "string" ? refused(NOT_TRANSLATED[answer], answer) : { status: 200, body: answer };
@@ -168,7 +167,7 @@ function routesOf(options: TeamRoutesOptions, { reading }: Limits): ReadonlyMap<
     ["GET /teams/chat", toRead((me) => chatOf(chat, me))],
     ["POST /teams/chat", route(new WritingPace(clock), sayInTeamSchema, (me, { teamId, pressId, text }) => chat.say({ userId: me, teamId, sentId: pressId, text }))],
     ["POST /teams/chat/read", route(new RateLimiter(MARKS, HOUR_MS, clock), readTeamChatSchema, (me, { teamId, seq }) => chat.readUpTo({ userId: me, teamId }, seq))],
-    ["POST /teams/chat/translate", posted(NO_LIMIT, translateLineSchema, (me, line) => translated(options, me, line))],
+    ["POST /teams/chat/translate", posted(NO_LIMIT, translateTeamLineSchema, (me, line) => translated(options, me, line))],
     [
       "POST /teams/seen",
       route(often, sawEndingSchema, async (me, { ended }) => {

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useRef, useState } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { MpEmojiPicker } from "../../components/mp/MpEmojiPicker";
 
@@ -30,6 +30,22 @@ describe("MpEmojiPicker", () => {
     fireEvent.click(screen.getByRole("option", { name: "Insert 👍" }));
 
     expect(input.value).toBe("1234");
+  });
+
+  it("is closed by Escape alone: the window around it does not hear of the key", () => {
+    const heard = vi.fn();
+    document.addEventListener("keydown", heard);
+    render(<Harness initialValue="" maxLength={5} />);
+    fireEvent.click(screen.getByRole("button", { name: "Choose emoji" }));
+    fireEvent.keyDown(document.body, { key: "a" });
+    expect(heard).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Chat" }));
+    expect(heard).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(heard).toHaveBeenCalledTimes(2);
+    document.removeEventListener("keydown", heard);
   });
 });
 

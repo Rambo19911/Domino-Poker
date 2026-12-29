@@ -43,6 +43,7 @@ import { parseCrest } from "./crest.js";
  *   POST /teams/give                  `giveCoinsSchema`          `teamDeedSchema`
  *   POST /teams/chat                  `sayInTeamSchema`          `saidInTeamSchema`
  *   POST /teams/chat/read             `readTeamChatSchema`       `teamChatReadSchema`
+ *   POST /teams/chat/translate        `translateTeamLineSchema`  `translatedTeamLineSchema`; refused with words of its own
  *
  * What is refused comes as `teamRefusedSchema`, with 409; `switched_off` with 503. Besides `{ error }` can be 429
  * `rate_limited`, 401 `unauthorized`, 400 `invalid_input`.
@@ -96,6 +97,9 @@ export const sayInTeamSchema = teamCommandSchema.extend({ pressId, text: words(T
 /** `seq`: the number of the last line the player has seen. No database keeps a larger one. */
 export const readTeamChatSchema = teamCommandSchema.extend({ seq: z.int().min(1).max(2_147_483_647) });
 
+/** A line by its number, never by its words. `targetLanguage`: that of the page. */
+export const translateTeamLineSchema = readTeamChatSchema.extend({ targetLanguage: z.string() });
+
 /** `ended`: the `at` of the ending the page showed. Another one that came since stays to be read. */
 export const sawEndingSchema = z.strictObject({ ended: z.int() });
 
@@ -119,6 +123,7 @@ export const requestedCoinsSchema = z.object({ requestId: z.string(), isNew });
 export const saidInTeamSchema = z.object({ line: teamLineSchema, isNew });
 /** Up to which line the player has read, on whatever device: it never goes back. */
 export const teamChatReadSchema = z.object({ readSeq: readUpTo });
+export const translatedTeamLineSchema = z.object({ translatedText: z.string().min(1) });
 
 /** Why no team can be founded with a name or a tag: as it is, or because of another team. */
 const NAME_REFUSALS = ["name_too_short", "name_too_long", "name_sign", "name_two_alphabets", "name_not_allowed", "name_taken"] as const;

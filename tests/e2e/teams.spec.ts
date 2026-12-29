@@ -53,7 +53,8 @@ interface Opened {
 
 /** The layer opened by its address, for an account to whom the server says this of its team. */
 async function openLayer(page: Page, size: { readonly width: number; readonly height: number }, mine: object, { language = "en", told = {}, guest = false, invite, coins }: Opened = {}): Promise<void> {
-  await playServer(page, { size, language, guest }, () => [], { "/teams/mine": mine, ...told });
+  const chat = "teamId" in mine ? { "/teams/chat": { teamId: mine.teamId, lines: [], requests: [], readSeq: 0 } } : {};
+  await playServer(page, { size, language, guest }, () => [], { "/teams/mine": mine, ...chat, ...told });
   if (coins !== undefined)
     await page.route("**/auth/me", (route) => {
       const user = { id: "u-marta", publicKey: "0123456789abcdef0123456789abcdef", username: "Marta", avatar: "avatar-02" };
@@ -397,14 +398,15 @@ test.describe("the layer of Teams", () => {
 
   for (const [who, mine, size, lines, more] of [
     // The head has 4 lines, or 7 with its tabs; each list its name; the bank its sum and two ways on; and the members how many they are, and two for each of them.
-    ["a member of a team with the longest name", asMember(LONGEST), LAPTOP, 17, {}],
-    ["a member on a phone", asMember(), PHONE, 7, {}],
+    // The chat, where nobody has written, says so, and has its emoji and its button.
+    ["a member of a team with the longest name", asMember(LONGEST), LAPTOP, 20, {}],
+    ["a member on a phone", asMember(), PHONE, 10, {}],
     ["a member at the bank on a phone", asMember({ bank: TWELVE_DIGITS }), PHONE, 12, { tab: "bank" }],
-    ["the leader of one with empty places", martasTeam(), LAPTOP, 37, {}],
+    ["the leader of one with empty places", martasTeam(), LAPTOP, 40, {}],
     ["the leader of a full one on a phone", martasTeam(5), PHONE, 39, { tab: "members" }],
-    ["the leader for whom much waits", muchWaits(), LAPTOP, 70, {}],
+    ["the leader for whom much waits", muchWaits(), LAPTOP, 73, {}],
     ["the leader for whom much waits, on a phone", muchWaits(), PHONE, 63, { tab: "bank" }],
-    ["who waits for the leader, while the bank gives nothing out", whoWaits(), LAPTOP, 31, {}],
+    ["who waits for the leader, while the bank gives nothing out", whoWaits(), LAPTOP, 34, {}],
     ["who has no team", null, LAPTOP, 28, {}],
     ["who has no team, by a leader's link", null, LAPTOP, 29, { invite: INVITE }],
     ["who can found one", outside(), LAPTOP, 8, { coins: 12_000_000, told: { "/teams/list": { teams: [], isAnyTeam: false, joinAnotherFrom: null } } }],
@@ -414,6 +416,8 @@ test.describe("the layer of Teams", () => {
       test.setTimeout(150_000);
       const told = { ...everythingOutside(), ...byInvite(LONGEST) };
       await openLayer(page, size, mine ?? told["/teams/mine"], { told: mine === null ? told : byInvite(LONGEST), ...more });
+      // The sign of the development server lies over the emoji on a phone.
+      await page.addStyleTag({ content: "nextjs-portal { display: none }" });
       if ("tab" in more) await page.getByRole("tab", { name: teamTexts("en")(more.tab) }).click();
       for (const isGlassOn of [false, true]) {
         await setGlass(page, isGlassOn);
@@ -748,6 +752,86 @@ test.describe("Teams on the real server", () => {
       await expect(giving).toHaveCount(0);
       await bens.keyboard.press("Escape");
       await expect(purse).toHaveText("655,700");
+    });
+
+    test("three members write to each other, each in a page of their own language, and a line is there once also when the answer to it is lost", async ({ browser }) => {
+      const db = new Client({ connectionString: database! });
+      await db.connect();
+      const [anna, ben, cid] = [await account(db, "anna", 20_000_000), await account(db, "ben", 700), await account(db, "cid", 700)];
+      await cameToStay(db, anna.token);
+      for (const [{ token }, language] of [[anna, "lv"], [ben, "en"], [cid, "pl"]] as const)
+        await db.query("INSERT INTO user_preferences (user_id, language) SELECT user_id, $2 FROM auth_tokens WHERE token_hash = $1", [createHash("sha256").update(token).digest("hex"), language]);
+      await db.end();
+      const { teamId } = await ask<{ teamId: string }>(anna.token, "/teams/create", { pressId: randomUUID(), ...newTeam() });
+      for (const { token, key } of [ben, cid]) {
+        await ask(token, "/teams/apply", { teamId });
+        await ask(anna.token, "/teams/applications/answer", { teamId, player: key, accept: true });
+      }
+      await ask(anna.token, "/teams/deposit", { teamId, pressId: randomUUID(), amount: 900_000 });
+      const pages = [await visit(browser, anna.token, "/#teams"), await visit(browser, ben.token, "/#teams"), await visit(browser, cid.token)] as const;
+      const [annas, bens, cids] = pages;
+      const [lv, en, pl] = [teamTexts("lv"), teamTexts("en"), teamTexts("pl")];
+      const lines = (page: Page) => layer(page).locator(".tmChat [data-seq]");
+      const field = (page: Page) => layer(page).locator(".tmChat .mpChatInput");
+      const say = async (page: Page, text: string): Promise<void> => {
+        await field(page).fill(text);
+        await field(page).press("Enter");
+      };
+      // What happened before they came is told to each in their own language.
+      await expect(lines(annas).last()).toContainText(/^anna\w+ iemaksāja bankā 900.000/u);
+      await expect(lines(bens).last()).toContainText(/^anna\w+ put 900,000 into the bank/u);
+
+      // One in the lobby has a dot on the crest until the lines were seen.
+      await say(annas, "Sveiki visiem");
+      await expect(lines(bens).last()).toContainText("Sveiki visiem");
+      await expect(crestOf(cids)).toHaveAttribute("data-dot", /.*/u);
+      await pressUntil(crestOf(cids), layer(cids));
+      await expect(lines(cids).last()).toContainText("Sveiki visiem");
+      await cids.keyboard.press("Escape");
+      await expect(crestOf(cids)).not.toHaveAttribute("data-dot", /.*/u);
+      await pressUntil(crestOf(cids), layer(cids));
+
+      // The server has the words, and Ben does not hear of it: neither at once nor when his page asks by itself once more.
+      let lost = 0;
+      await bens.routeWebSocket(/\/ws\/social$/u, () => undefined);
+      await bens.reload();
+      await expect(field(bens)).toBeVisible();
+      await bens.route("**/teams/chat", async (route) => {
+        if (route.request().method() !== "POST" || lost === 2) return route.continue();
+        lost += 1;
+        await route.fetch();
+        return route.abort();
+      });
+      await say(bens, "Hello all");
+      await expect(field(bens)).toHaveValue("Hello all", { timeout: 15_000 });
+      await expect(layer(bens).getByRole("alert")).toHaveText(en("noConnection"));
+      await field(bens).press("Enter");
+      await expect(field(bens)).toHaveValue("");
+      await say(cids, "Cześć");
+      await expect(lines(annas).last()).toContainText("Cześć");
+      expect((await lines(annas).allInnerTexts()).slice(-3).map((text) => text.split("\n").at(-1))).toEqual(["Sveiki visiem", "Hello all", "Cześć"]);
+      await expect(lines(bens).filter({ hasText: "Hello all" })).toHaveCount(1);
+
+      // A request is answered in the chat, and all three read the same of it.
+      await ask(cid.token, "/teams/request", { teamId, pressId: randomUUID(), amount: 250_000, reason: "Turniej" });
+      const card = (page: Page) => lines(page).filter({ hasText: "Turniej" });
+      await expect(card(cids).locator(".yesNo")).toHaveCount(1);
+      await expect(card(annas).locator(".yesNo")).toHaveCount(2);
+      await annas.waitForTimeout(700);
+      await card(annas).locator('[data-is="yes"]').dblclick();
+      await expect(card(annas).locator(".tmEnd")).toHaveText(lv("requestApproved"));
+      await expect(card(cids).locator(".tmEnd")).toHaveText(pl("requestApproved"));
+      await expect(layer(annas).locator(".tmBank .tmBankSum")).toHaveText(/^650.000$/u);
+      await expect(lines(cids).last()).toContainText(/^anna\w+ przekazuje 250.000 graczowi cid/u);
+      // He has no line, and reads it as his page is opened again.
+      await bens.reload();
+      await expect(card(bens).locator(".tmEnd")).toHaveText(en("requestApproved"));
+
+      // Whoever leaves reads no more, and what they said stays.
+      await ask(cid.token, "/teams/leave", { teamId });
+      await expect(layer(cids).locator(".tmChat")).toHaveCount(0);
+      await expect(lines(annas).last()).toContainText(/^cid\w+ pameta komandu/u);
+      await expect(lines(annas).filter({ hasText: "Cześć" })).toHaveCount(1);
     });
 
     test("the leader and a member see the same team with its own crest, and who was put out of it a dot on Teams", async ({ browser }) => {

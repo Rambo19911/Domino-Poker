@@ -30,33 +30,11 @@ export function MpEmojiPicker({
   const wrapperRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const closeOnOutsidePress = (event: PointerEvent) => {
-      if (!wrapperRef.current?.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setIsOpen(false);
-        inputRef.current?.focus();
-      }
-    };
-
-    document.addEventListener("pointerdown", closeOnOutsidePress);
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", closeOnOutsidePress);
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [inputRef, isOpen]);
+  useClosing(isOpen, wrapperRef, inputRef, setIsOpen);
 
   const insertEmoji = (emoji: string) => {
     const input = inputRef.current;
-    const start = input?.selectionStart ?? value.length;
-    const end = input?.selectionEnd ?? value.length;
+    const [start, end] = selectionOf(input, value);
     const availableLength = maxLength - (value.length - (end - start));
     if (emoji.length > availableLength) {
       setIsOpen(false);
@@ -105,6 +83,37 @@ export function MpEmojiPicker({
       ) : null}
     </div>
   );
+}
+
+/** What is chosen in the field, or its end. */
+const selectionOf = (input: HTMLInputElement | null, value: string): readonly [start: number, end: number] => [input?.selectionStart ?? value.length, input?.selectionEnd ?? value.length];
+
+/** A press beside the panel closes it, and so does Escape, which goes back to the field. */
+function useClosing(isOpen: boolean, wrapperRef: RefObject<HTMLElement | null>, inputRef: RefObject<HTMLInputElement | null>, setIsOpen: (isOpen: boolean) => void): void {
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const closeOnOutsidePress = (event: PointerEvent) => {
+      if (!wrapperRef.current?.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      // The panel alone: what it lies over hears the keys on the document, and would close too.
+      event.preventDefault();
+      event.stopPropagation();
+      setIsOpen(false);
+      inputRef.current?.focus();
+    };
+
+    document.addEventListener("pointerdown", closeOnOutsidePress);
+    window.addEventListener("keydown", closeOnEscape, true);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePress);
+      window.removeEventListener("keydown", closeOnEscape, true);
+    };
+  }, [isOpen, wrapperRef, inputRef, setIsOpen]);
 }
 
 function EmojiIcon() {

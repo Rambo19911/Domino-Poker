@@ -10,8 +10,10 @@ import type { NotDone } from "./useDeeds";
 
 /** A text without a number of days or the like. */
 type Key = { readonly [Name in keyof TeamsMessages]: TeamsMessages[Name] extends string ? Name : never }[keyof TeamsMessages];
+/** A deed, or words for the chat. */
+type Pressed = Deed | "chat";
 /** Where a word of the server means something else by what was pressed. `otherwise`: for all that is not named. */
-type ByDeed = Partial<Readonly<Record<Deed, Key>>> & { readonly otherwise: Key };
+type ByDeed = Partial<Readonly<Record<Pressed, Key>>> & { readonly otherwise: Key };
 
 /** What each word of the server says to the player, for every window of Teams. The compiler asks for the words of a new one. */
 const SAYS: { readonly [Why in Refused["error"]]: Key | ByDeed } = {
@@ -74,7 +76,7 @@ export interface About {
 }
 
 /** Why the server did not do what was pressed, in the player's words. To be made as it is shown, for `about` may come later than the refusal. */
-export function refusalText(locale: Locale, deed: Deed, refused: Refused, about: About = {}): string {
+export function refusalText(locale: Locale, deed: Pressed, refused: Refused, about: About = {}): string {
   const says = SAYS[refused.error];
   const key = typeof says === "string" ? says : (says[deed] ?? says.otherwise);
   const params = { ...paramsOf(refused), ...(about.name === undefined ? {} : { name: about.name }) };

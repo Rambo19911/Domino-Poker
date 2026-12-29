@@ -16,15 +16,23 @@ import {
   removeMemberSchema,
   requestCoinsSchema,
   requestedCoinsSchema,
+  saidInTeamSchema,
   sawEndingSchema,
+  teamChatReadSchema,
+  teamChatSchema,
   teamCommandSchema,
   teamDeedSchema,
   teamHistorySchema,
   teamMemberSchema,
   teamRefusedSchema,
+  translatedTeamLineSchema,
   type FreeName,
+  type KeptChat,
+  type readTeamChatSchema,
+  type sayInTeamSchema,
   type TeamHistory,
-  type TeamRefused
+  type TeamRefused,
+  type translateTeamLineSchema
 } from "@domino-poker/shared";
 import { z } from "zod";
 
@@ -64,7 +72,8 @@ export type Said<D extends Deed> = z.output<(typeof DEEDS)[D]["said"]>;
 
 /** Why nothing was done, or why nobody knows: the server's word with what belongs to it, or what may stop any question. */
 export type Refused = TeamRefused | { readonly error: NoAnswer | "signedOut" };
-export type Outcome<D extends Deed> = { readonly ok: true; readonly said: Said<D> } | { readonly ok: false; readonly refused: Refused };
+type OutcomeOf<Told> = { readonly ok: true; readonly said: Told } | { readonly ok: false; readonly refused: Refused };
+export type Outcome<D extends Deed> = OutcomeOf<Said<D>>;
 
 /** The presses on their way, by their names. */
 const onWay = new Map<string, Promise<unknown>>();
@@ -86,15 +95,17 @@ export function doTeamDeed<D extends Deed>(who: Viewer, deed: D, body: Body<D>):
 async function send<D extends Deed>(token: string, deed: D, body: Body<D>, name: string): Promise<Outcome<D>> {
   const { body: form, said: answers } = DEEDS[deed];
   const whole = "pressId" in form.shape ? { ...body, pressId: idOfPress(name) } : body;
-  const answer = await retryUnanswered(async () => asAnswer(await requestJson<unknown>(`/teams/${deed}`, inTime(jsonInit("POST", whole, token)))), ONCE_MORE_MS);
-  const outcome = answer.ok ? readAs(answers, answer.data) : ({ ok: false, refused: whyNot(answer) } as const);
+  const outcome = await post<Said<Deed>>(token, deed, whole, answers);
   if (saysWhatBecameOfIt(outcome)) forgetPress(name);
   return outcome as Outcome<D>;
 }
 
-function readAs(answers: z.ZodType, data: unknown): Outcome<Deed> {
-  const said = answers.safeParse(data);
-  return said.success ? { ok: true, said: said.data as Said<Deed> } : { ok: false, refused: { error: "failed" } };
+/** Sent once more by itself when no answer comes: whatever goes here may come twice. */
+async function post<Told>(token: string, path: string, form: object, answers: z.ZodType<Told>): Promise<OutcomeOf<Told>> {
+  const answer = await retryUnanswered(async () => asAnswer(await requestJson<unknown>(`/teams/${path}`, inTime(jsonInit("POST", form, token)))), ONCE_MORE_MS);
+  if (!answer.ok) return { ok: false, refused: whyNot(answer) };
+  const said = answers.safeParse(answer.data);
+  return said.success ? { ok: true, said: said.data } : { ok: false, refused: { error: "failed" } };
 }
 
 /** A no in the server's own words is an answer. By its status alone, 503, it would be asked for once more. */
@@ -111,7 +122,7 @@ function whyNot(answer: Extract<AuthResult<unknown>, { readonly ok: false }>): R
 
 /** What stops a press before the server looks for it: the same press may have been done by an earlier try. */
 const NOT_ABOUT_IT: ReadonlySet<Refused["error"]> = new Set(["switched_off", "signedOut", "tooFast", "noConnection", "failed"] as const);
-const saysWhatBecameOfIt = (outcome: Outcome<Deed>): boolean => outcome.ok || !NOT_ABOUT_IT.has(outcome.refused.error);
+const saysWhatBecameOfIt = (outcome: OutcomeOf<unknown>): boolean => outcome.ok || !NOT_ABOUT_IT.has(outcome.refused.error);
 
 const OPEN_KEY = "domino-poker-team-presses";
 const openSchema = z.array(z.tuple([z.string(), z.uuid()]));
@@ -149,6 +160,21 @@ async function read<Told>(token: string, path: string, schema: z.ZodType<Told>):
 /** A page of the books of the player's bank, the newest row first. `before`: the `next` of the page before. */
 export const fetchTeamHistory = (token: string, before?: number): Promise<TeamHistory | null> =>
   read(token, before === undefined ? "history" : `history?before=${before}`, teamHistorySchema);
+
+/** All that is kept of the chat of the player's team. */
+export const fetchTeamChat = (token: string): Promise<KeptChat | null> => read(token, "chat", teamChatSchema);
+
+/** Writes into the chat. The same `pressId` is the same line, however often it comes. */
+export const sayInTeam = (token: string, words: z.input<typeof sayInTeamSchema>): Promise<OutcomeOf<z.output<typeof saidInTeamSchema>>> => post(token, "chat", words, saidInTeamSchema);
+
+/** The player has seen the chat up to this line. */
+export const readTeamChat = (token: string, upTo: z.input<typeof readTeamChatSchema>): Promise<OutcomeOf<z.output<typeof teamChatReadSchema>>> => post(token, "chat/read", upTo, teamChatReadSchema);
+
+/** The words of a line in another language. Null: there is no translation, whatever the reason. */
+export async function translateTeamLine(token: string, line: z.input<typeof translateTeamLineSchema>): Promise<string | null> {
+  const outcome = await post(token, "chat/translate", line, translatedTeamLineSchema);
+  return outcome.ok ? outcome.said.translatedText : null;
+}
 
 /** Whether a team could be founded with this name, this tag, or both, as they are typed. */
 export const fetchFreeName = (token: string, wish: { readonly name?: string; readonly tag?: string }): Promise<FreeName | null> =>

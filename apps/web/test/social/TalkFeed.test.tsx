@@ -32,7 +32,10 @@ function Happened({ line: { seq, who } }: { readonly line: Line }) {
 }
 
 const translate = vi.fn<(line: Line) => Promise<string | null>>();
-const send = vi.fn<(text: string) => Promise<string | null>>();
+const send = vi.fn<(text: string, id: string) => Promise<string | null>>();
+/** What was sent, without its ids. */
+const sent = (): readonly string[] => send.mock.calls.map(([text]) => text);
+const ids = (): readonly string[] => send.mock.calls.map(([, id]) => id);
 const onRead = vi.fn<(seq: number) => void>();
 const view: TalkView<Line> = {
   isOwn: ({ who }) => who === ME,
@@ -42,8 +45,10 @@ const view: TalkView<Line> = {
 };
 const words = { label: "Team chat", placeholder: "Write to the team", empty: "Nobody has written yet", isNew: "New", below: (count: number) => `${count} new`, gone: "Former member" };
 
+/** A talk of each test: what is begun in one stays in it. */
+let talks = 0;
 const feed = (more: Partial<TalkFeedProps<Line>> = {}) => (
-  <TalkFeed talk="team 1" lines={linesTo(40)} readSeq={40} onRead={onRead} view={view} send={send} maxLength={200} words={words} labels={labels} locale="en" {...more} />
+  <TalkFeed talk={`team ${talks}`} lines={linesTo(40)} readSeq={40} onRead={onRead} view={view} send={send} maxLength={200} words={words} labels={labels} locale="en" {...more} />
 );
 
 const row = (seq: number): HTMLElement => document.querySelector<HTMLElement>(`[data-seq="${seq}"]`)!;
@@ -70,6 +75,7 @@ beforeEach(() => {
   for (const spy of [drawn, translate, send, onRead]) spy.mockReset();
   send.mockResolvedValue(null);
   sessionStorage.clear();
+  talks += 1;
   layOut();
 });
 afterEach(() => {
@@ -128,7 +134,7 @@ describe("where a talk opens", () => {
   it("opens another talk at its own place", () => {
     const { rerender } = render(feed({ readSeq: 10 }));
     type("for one");
-    rerender(feed({ talk: "team 2", readSeq: 20 }));
+    rerender(feed({ talk: "another", readSeq: 20 }));
     expect(over(21)).toEqual(["New"]);
     expect(inView()[0]).toBe(21);
     expect(field().value).toBe("");
@@ -260,6 +266,18 @@ describe("where the reader is, when something comes", () => {
     grow(5, 100);
     resizeTo(400);
     expect(feedOf().scrollTop).toBe(0);
+  });
+
+  it("stays at its line, or at the end, when a line above becomes higher by itself", () => {
+    const { rerender } = render(feed({ lines: all, shape: "asks" }));
+    grow(5, 30);
+    rerender(feed({ lines: all, shape: "answered" }));
+    expect(inView().at(-1)).toBe(40);
+    scrollTo(1_030);
+    const before = row(25).offsetTop - feedOf().scrollTop;
+    grow(5, 60);
+    rerender(feed({ lines: all, shape: "asks again" }));
+    expect(row(25).offsetTop - feedOf().scrollTop).toBe(before);
   });
 
   it("does not touch the scroll when a line comes below: a finger may be moving it", () => {
@@ -394,6 +412,31 @@ describe("a message with more to it than words", () => {
     expect(icon(2)).toBeNull();
     expect([1, 2].map((seq) => within(row(seq)).getAllByRole("button", { name: "Give" }).length)).toEqual([1, 1]);
   });
+
+  it("leaves the keyboard among the lines when what was pressed is gone, and where it is when that was elsewhere", () => {
+    let isOpen = true;
+    const Sign = () => (isOpen ? <button type="button">Give</button> : null);
+    const drawnAs = (shape: string) => feed({ lines: linesTo(3), shape, view: { ...view, said: (one: Line) => ({ ...view.said(one)!, answer: <Sign /> }) } });
+    const { rerender } = render(drawnAs("asks"));
+    act(() => screen.getAllByRole("button", { name: "Give" })[1]!.focus());
+    isOpen = false;
+    rerender(drawnAs("answered"));
+    expect(document.activeElement).toBe(feedOf());
+    act(() => field().focus());
+    act(() => field().blur());
+    rerender(drawnAs("asks again"));
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe("somebody whose picture or account is not there", () => {
+  it("has the name that is known of them, and the picture's place", () => {
+    const said = ({ seq, who, text }: Line) => ({ by: seq === 1 ? null : { u: seq === 2 ? null : keyOf(who), name: who, avatar: seq === 2 ? "avatar-01" : null }, text: text! });
+    render(feed({ lines: linesTo(3), view: { ...view, said } }));
+    expect([1, 2, 3].map((seq) => row(seq).querySelector("b")!.textContent)).toEqual([words.gone, "Anna", "Anna"]);
+    expect([1, 2, 3].map((seq) => row(seq).querySelectorAll("img, .cupGone").length)).toEqual([1, 1, 1]);
+    expect(document.querySelectorAll(".cupGone").length).toBe(3);
+  });
 });
 
 describe("days", () => {
@@ -423,7 +466,7 @@ describe("the field", () => {
     expect(send).not.toHaveBeenCalled();
     type("  hello ");
     await submit();
-    expect(send.mock.calls).toEqual([["hello"]]);
+    expect(sent()).toEqual(["hello"]);
     expect(field().value).toBe("");
   });
 
@@ -442,7 +485,8 @@ describe("the field", () => {
     type("hello again!");
     expect(screen.queryByRole("alert")).toBeNull();
     await submit();
-    expect(send.mock.calls.at(-1)).toEqual(["hello again!"]);
+    expect(sent()).toEqual(["hello", "hello again!"]);
+    expect(new Set(ids()).size).toBe(2);
   });
 
   it("keeps what one has begun to write until it is sent, and the page is not loaded anew meanwhile", async () => {
@@ -456,7 +500,11 @@ describe("the field", () => {
     expect(isHeld()).toBe(false);
     render(feed());
     expect(field().value).toBe("half a");
+    let answer: (why: string | null) => void = () => undefined;
+    send.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
     await submit();
+    expect([field().value, isHeld()]).toEqual(["", true]);
+    await act(async () => answer(null));
     expect(isHeld()).toBe(false);
     cleanup();
     render(feed());
@@ -473,6 +521,82 @@ describe("the field", () => {
     await act(async () => answer("No connection"));
     render(feed());
     expect(field().value).toBe("hello");
+  });
+
+  it("sends the same words as the same ones until it is known that they came", async () => {
+    send.mockResolvedValueOnce("No connection").mockResolvedValueOnce("No connection");
+    render(feed());
+    type("hello");
+    await submit();
+    type("hello ");
+    await submit();
+    await submit();
+    type("hello");
+    await submit();
+    expect(sent()).toEqual(["hello", "hello", "hello", "hello"]);
+    const [first, second, third, fourth] = ids();
+    expect([second, third]).toEqual([first, first]);
+    expect(fourth).not.toBe(first);
+  });
+
+  it("does not have the words any more once they are seen in the talk, whatever was said of them", async () => {
+    let answer: (why: string | null) => void = () => undefined;
+    send.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    const mine = (seq: number): Line => line(seq, { who: ME, text: "hello" });
+    const before = [...linesTo(40), mine(41)];
+    const { rerender } = render(feed({ lines: before }));
+    type("hello");
+    await submit();
+    type("and");
+    await act(async () => answer("No connection"));
+    // The same words of the reader before, or of somebody else, are not these.
+    rerender(feed({ lines: [...before, line(42, { text: "hello" })] }));
+    expect(field().value).toBe("hello and");
+    expect(screen.getByRole("alert").textContent).toBe("No connection");
+    rerender(feed({ lines: [...before, line(42, { text: "hello" }), mine(43)] }));
+    expect(field().value).toBe("and");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("goes on when the words are seen in the talk before the answer comes, and leaves alone what was written since", async () => {
+    const answers: ((why: string | null) => void)[] = [];
+    send.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+    const all = linesTo(40);
+    const { rerender } = render(feed({ lines: all }));
+    type("hello");
+    await submit();
+    // The same once more is another message.
+    type("hello");
+    rerender(feed({ lines: [...all, line(41, { who: ME, text: "hello" })] }));
+    expect(field().value).toBe("hello");
+    type("more");
+    await submit();
+    type("and more");
+    await act(async () => answers[0]!("No connection"));
+    expect(field().value).toBe("and more");
+    expect(screen.queryByRole("alert")).toBeNull();
+    // The second is still on its way.
+    await submit();
+    expect(sent()).toEqual(["hello", "more"]);
+    await act(async () => answers[1]!("No connection"));
+    expect(field().value).toBe("more and more");
+  });
+
+  it("has the words of a page that was loaded anew before the answer, and sends them as the same ones", async () => {
+    send.mockImplementationOnce(() => new Promise(() => undefined));
+    render(feed());
+    type("hello");
+    await submit();
+    type("and");
+    expect(reloadGate.isOpen()).toBe(false);
+    cleanup();
+    vi.resetModules();
+    const { TalkFeed: Anew } = await import("../../components/social/TalkFeed");
+    render(<Anew {...(feed({ lines: null }).props as TalkFeedProps<Line>)} />);
+    expect(field().value).toBe("hello and");
+    type("hello");
+    await submit();
+    expect(ids()[1]).toBe(ids()[0]);
   });
 
   it("has the focus again after the button was pressed by the keyboard", async () => {

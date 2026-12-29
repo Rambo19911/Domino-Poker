@@ -118,7 +118,7 @@ describe("the members of a team", () => {
     act(() => void vi.advanceTimersByTime(inDays(1, 0) - NOW + 60_000));
     expect(words()).toEqual(["7 days", "1 day"]);
     expect(row("Six").querySelector(".tmSeen")!.getAttribute("data-tone")).toBe("late");
-    expect(server.asked).toEqual(["mine"]);
+    expect(server.asked).toEqual(["mine", "chat"]);
   });
 
   it("are led by one, and one of them is who looks", async () => {

@@ -102,10 +102,10 @@ function useRequestWindows(props: PartProps<InTeam>, onEnd: Ended): Pick<Request
 }
 
 /** Whether the leader can give what was asked for, as far as the page knows. */
-const canPay = (state: InTeam): boolean => state.role === "leader" && state.may.pay;
+export const canPay = (state: InTeam): boolean => state.role === "leader" && state.may.pay;
 
 /** So many coins the bank has too few for this one; the leader reads that, and nobody else. */
-const missingFor = (state: InTeam, { amount }: CoinRequest, free: number): number => (canPay(state) ? Math.max(0, amount - free) : 0);
+export const missingFor = (state: InTeam, { amount }: CoinRequest, free: number): number => (canPay(state) ? Math.max(0, amount - free) : 0);
 
 type SignsProps = Pick<PartProps<InTeam>, "state" | "t" | "labels"> & {
   readonly request: CoinRequest;

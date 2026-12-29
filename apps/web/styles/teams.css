@@ -284,6 +284,63 @@
   padding: 0 var(--tm-gap) 16px;
 }
 
+/* Another tab is seen. */
+.tmChat[hidden] {
+  display: none;
+}
+
+/* A request in it: how much, and what for, in the line of the words. */
+.tmChat .talkWords > .tmCoins {
+  gap: 4px;
+  margin-right: 8px;
+  font-variant-numeric: tabular-nums;
+  line-height: inherit;
+  vertical-align: bottom;
+}
+
+.tmChat .talkSaid > .talkWords > .openPlayer {
+  --open-ring: 2px;
+  --open-out: 2px;
+  border-radius: var(--radius-md);
+}
+
+@media (hover: hover) {
+  .tmChat .talkSaid > .talkWords > .openPlayer:hover {
+    background: rgb(var(--primary-rgb) / 0.07);
+  }
+}
+
+/* A sum stands under its word: beside it the name and the reason would have too little room. */
+.tmChat .tmEnd {
+  display: block;
+  width: min-content;
+  min-width: 0;
+  max-width: none;
+}
+
+/* Nobody said no: it is over, no more. */
+.tmChat .tmEnd:is([data-end="cancelled"], [data-end="expired"]) {
+  color: var(--text-secondary);
+}
+
+.tmChat .tmUnder,
+.tmChat .tmWhyNot {
+  display: block;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--talk-small);
+  line-height: var(--talk-small-row);
+  quotes: none;
+}
+
+.tmChat .tmUnder[data-short] {
+  color: var(--warning);
+}
+
+.tmChat .tmUnder.tmProblem {
+  color: var(--danger-text-coral);
+}
+
 .tmRoom > .tmChat {
   background: linear-gradient(270deg, rgb(var(--cup-layer-rgb) / 0.9) 90%, transparent);
 }
@@ -2164,6 +2221,18 @@
     min-height: 46px;
     padding: 0 6px;
     font-size: 15px;
+  }
+
+  /* Something new stands in the chat, as on the crest in the lobby: right after the word, which does not move for it. */
+  .tmChatWaits #teams-tab-chat::after {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin: 0 -14px 9px 5px;
+    border-radius: 50%;
+    vertical-align: middle;
+    background: var(--error);
+    content: "";
   }
 
   .tmPage {

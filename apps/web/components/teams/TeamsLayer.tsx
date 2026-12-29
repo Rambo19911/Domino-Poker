@@ -3,6 +3,7 @@
 import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
+import { useSocial } from "../../lib/social/useSocial";
 import { useSwitches } from "../../lib/switches/useSwitches";
 import { TEAMS_NAME } from "../../lib/teams/brand";
 import type { TeamState } from "../../lib/teams/model";
@@ -115,7 +116,7 @@ function Screen({ auth, invite, onSignIn, ...given }: Given & Pick<TeamsLayerPro
     case "leader":
       return (
         <>
-          <Room {...shared} state={state} />
+          <Room key={state.teamId} {...shared} state={state} />
           <OtherTeam {...given} team={wasOutside ? null : state.otherTeam} />
         </>
       );
@@ -223,6 +224,9 @@ function Room(props: PartProps<InTeam>) {
     setTab(next);
   };
   const names: Readonly<Record<Tab, string>> = { chat: t("tabChat"), bank: t("bank"), members: t("members") };
+  const unread = useSocial((now) => now?.unread.team ?? 0);
+  const waits = tab !== "chat" && unread > 0;
+  const label = waits ? `${state.name}. ${names.chat}: ${t("newBelow", { count: unread })}` : state.name;
   return (
     <>
       <header className="cupHead tmHead" data-tabs={isPhone || undefined}>
@@ -233,7 +237,7 @@ function Room(props: PartProps<InTeam>) {
           <h2 id={TITLE_ID}>{state.name}</h2>
           <TagAndOnline state={state} t={t} />
         </div>
-        {isPhone ? <Tabs base={TABS_BASE} label={state.name} className="tmTabs" tabs={TABS.map((id) => ({ id, label: names[id] }))} selected={tab} onSelect={pick} /> : null}
+        {isPhone ? <Tabs base={TABS_BASE} label={label} className={waits ? "tmTabs tmChatWaits" : "tmTabs"} tabs={TABS.map((id) => ({ id, label: names[id] }))} selected={tab} onSelect={pick} /> : null}
       </header>
       {isPhone ? (
         <div className="cupBody tmBody" id={panelId(TABS_BASE, tab)} role="tabpanel" aria-labelledby={tabId(TABS_BASE, tab)}>
@@ -260,19 +264,24 @@ function TagAndOnline({ state, t }: { readonly state: InTeam; readonly t: TeamTe
   );
 }
 
+/** The chat stays while another tab is seen: it hears what is said, and the reader comes back to where they were. */
 function OneTab({ tab, ...props }: PartProps<InTeam> & { readonly tab: Tab }) {
-  if (tab === "chat") return <TeamChat {...props} />;
   return (
-    <div className="tmPage">
-      {tab === "bank" ? (
-        <>
-          <Bank {...props} />
-          <Requests {...props} />
-        </>
-      ) : (
-        <Members {...props} />
+    <>
+      <TeamChat {...props} isHidden={tab !== "chat"} />
+      {tab === "chat" ? null : (
+        <div className="tmPage">
+          {tab === "bank" ? (
+            <>
+              <Bank {...props} />
+              <Requests {...props} />
+            </>
+          ) : (
+            <Members {...props} />
+          )}
+        </div>
       )}
-    </div>
+    </>
   );
 }
 

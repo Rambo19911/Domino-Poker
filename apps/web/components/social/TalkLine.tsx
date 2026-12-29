@@ -1,6 +1,6 @@
 "use client";
 
-import type { social } from "@domino-poker/shared";
+import type { PublicKey } from "@domino-poker/shared";
 import { memo, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import type { AppStrings } from "../../lib/i18n";
@@ -15,16 +15,25 @@ export interface TalkLine {
   readonly at: number;
 }
 
+/** Whoever has written it. Without a key the account is gone, and without a picture none is known: its place stays empty then. */
+export interface Speaker {
+  readonly u: PublicKey | null;
+  readonly name: string;
+  readonly avatar: string | null;
+}
+
 /** What somebody has written. */
 export interface Said {
-  /** `null`: the account is gone. */
-  readonly by: social.Person | null;
+  /** `null`: the account is gone, and its name with it. */
+  readonly by: Speaker | null;
   readonly text: string;
   /** A few words after the name, such as "asks for". */
   readonly after?: string | undefined;
   /** Before the words, on their line. */
   readonly before?: ReactNode;
-  /** What can be done about it, at the end of the row. */
+  /** Lines of its own under the words. */
+  readonly under?: ReactNode;
+  /** What can be done about it, at the end of the row. Whatever draws nothing takes no room. */
   readonly answer?: ReactNode;
 }
 
@@ -77,15 +86,15 @@ function Happened<Line extends TalkLine>({ line, view, isFresh, clock }: TalkRow
 }
 
 const Face = ({ by, isOwn }: Pick<Said, "by"> & { readonly isOwn: boolean }) =>
-  by === null ? <GoneAvatar size={FACE} /> : <CupPlayerAvatar player={{ u: by.u, n: by.name, a: by.avatar }} size={FACE} own={isOwn} />;
+  by === null || by.u === null || by.avatar === null ? <GoneAvatar size={FACE} /> : <CupPlayerAvatar player={{ u: by.u, n: by.name, a: by.avatar }} size={FACE} own={isOwn} />;
 
 function Message<Line extends TalkLine>({ line, view, isFresh, gone, labels, clock, onGrown, said }: TalkRowProps<Line> & { readonly said: Said }) {
-  const { by, text, after, before, answer } = said;
+  const { by, text, after, before, under, answer } = said;
   const row = useRef<HTMLLIElement>(null);
   const isOwn = view.isOwn(line);
   const translation = useTranslation(line, view.translate, row, onGrown);
   return (
-    <li {...attributes({ line, isFresh })} ref={row} className="talkSaid" data-own={isOwn || undefined} data-answer={answer ? "" : undefined}>
+    <li {...attributes({ line, isFresh })} ref={row} className="talkSaid" data-own={isOwn || undefined}>
       <Face by={by} isOwn={isOwn} />
       <div className="talkHead">
         <b>{by === null ? gone : by.name}</b>
@@ -97,6 +106,7 @@ function Message<Line extends TalkLine>({ line, view, isFresh, gone, labels, clo
         {before}
         <LiveText text={text} fresh={isFresh} />
         <MpChatTranslationText labels={labels} state={translation.shown} />
+        {under}
       </div>
       {answer ? <div className="talkAnswer">{answer}</div> : null}
     </li>

@@ -12,6 +12,8 @@ export interface Numbers {
   readonly news: readonly number[];
   /** Of those and the ones this page can not draw, which the server counts as well. */
   readonly toRead: readonly number[];
+  /** Another one when a line may have become higher or lower by itself. */
+  readonly shape: string;
 }
 
 export interface TalkPlace {
@@ -30,7 +32,7 @@ export interface TalkPlace {
  * at the end stays there as lines come, unless nobody can see them: then it waits at the first one they have not seen.
  * For everybody else no line moves, whatever comes, goes or changes its size.
  */
-export function useTalkPlace({ last, news, toRead }: Numbers, readSeq: number, onRead: (seq: number) => void): TalkPlace {
+export function useTalkPlace({ last, news, toRead, shape }: Numbers, readSeq: number, onRead: (seq: number) => void): TalkPlace {
   const feed = useRef<HTMLDivElement>(null);
   const place = useRef<Place>("news");
   const seen = useRef(readSeq);
@@ -73,7 +75,7 @@ export function useTalkPlace({ last, news, toRead }: Numbers, readSeq: number, o
     }
     settle();
   });
-  useLayoutEffect(() => onLines(), [last, news, firstNew]);
+  useLayoutEffect(() => onLines(), [last, news, firstNew, shape]);
 
   const onSize = useEffectEvent(() => settle());
   const onVisible = useEffectEvent(() => onScroll());

@@ -84,7 +84,18 @@
   text-align: center;
 }
 
+/* Why there are no lines, and the way to ask again. */
+div.talkEmpty {
+  gap: 14px;
+  align-content: center;
+}
+
+.talkEmpty > p {
+  margin: 0;
+}
+
 .talkSaid {
+  position: relative;
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr);
   gap: 0 11px;
@@ -94,6 +105,12 @@
   grid-row: 1 / 3;
   align-self: start;
   margin-top: 2px;
+}
+
+/* Over a button that is the whole row. */
+.talkSaid > :is(:first-child, .talkAnswer),
+.talkHead > .mpChatTranslateButton {
+  z-index: 1;
 }
 
 .talkHead {
@@ -146,8 +163,13 @@
 
 /* What can be done about a line stands beside both of its rows, in a column that is there only with it. */
 .talkAnswer {
+  position: relative;
   grid-area: 1 / 3 / 3;
   align-self: center;
+}
+
+.talkAnswer:empty {
+  display: none;
 }
 
 .talkWords > .mpChatTranslation {
@@ -257,6 +279,14 @@
   width: 44px;
 }
 
+/* With nothing to send it is quiet, and its word is read all the same. */
+.talkFoot > .mpChatSend:disabled {
+  border-color: rgb(var(--text-primary-rgb) / 0.2);
+  background: rgb(var(--text-primary-rgb) / 0.07);
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
 .talkFoot .mpChatInput {
   font-size: 15px;
 }
@@ -284,7 +314,7 @@
   }
 
   /* The answer takes the room of the hour. */
-  .talkSaid[data-answer] time {
+  .talkSaid:has(> .talkAnswer:not(:empty)) time {
     display: none;
   }
 

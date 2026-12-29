@@ -1,11 +1,11 @@
-import { TEAM_REFUSALS, type MyTeam, type TeamList, type TeamToJoin } from "@domino-poker/shared";
+import { TEAM_REFUSALS, type KeptChat, type MyTeam, type social, type TeamList, type TeamToJoin } from "@domino-poker/shared";
 import { vi } from "vitest";
 
-import { outside } from "./answers";
+import { outside, person } from "./answers";
 
 /**
- * The server behind Teams, played by a test. Of coins it does what the real one does: the same press moves them once, and is
- * answered as often as it comes.
+ * The server behind Teams, played by a test. Of coins and of words it does what the real one does: the same press moves them
+ * once, or is one line, and is answered as often as it comes.
  */
 
 /** What becomes of a press on its way. "lost": it is done, and nobody hears of it. "away": it never came. A number: this status instead. */
@@ -19,12 +19,15 @@ export interface Came {
 }
 
 const START = { purse: 1_000, bank: 0 };
+const NOTHING_SAID: Omit<KeptChat, "teamId"> = { lines: [], requests: [], readSeq: 0 };
 export const server = {
   /** What the reading routes say; null: there is no connection. */
   mine: outside() as MyTeam | null,
   list: { teams: [], isAnyTeam: false, joinAnotherFrom: null } as TeamList | null,
   /** The teams behind the links, by their codes. */
   links: {} as Readonly<Record<string, TeamToJoin | null>>,
+  /** What is kept of the chat; what is said comes to its end. null: there is no connection. */
+  chat: NOTHING_SAID as Omit<KeptChat, "teamId"> | null,
   /** For any other address. */
   others: {} as Readonly<Record<string, unknown>>,
   /** For how long the next questions wait, one after another. What they are told is what was so when they came. */
@@ -52,8 +55,33 @@ function movedBy(path: string, body: Came["body"]): { readonly bank: number; rea
   return player === null ? { bank: -amount * members, purse: amount } : { bank: -amount, purse: 0 };
 }
 
+/** The line of a press, by the id of that. */
+const said = new Map<unknown, social.TeamLine>();
+
+/** Whoever has the token says it. */
+function say({ token, body }: Came): object {
+  const before = said.get(body.pressId);
+  if (before !== undefined) return { line: before, isNew: false };
+  const lines = server.chat?.lines ?? [];
+  const line: social.TeamLine = { seq: (lines.at(-1)?.seq ?? 0) + 1, at: Date.now(), kind: "text", author: person(token!.split(" ")[2]!), text: String(body.text) };
+  server.chat = { ...(server.chat ?? NOTHING_SAID), lines: [...lines, line] };
+  said.set(body.pressId, line);
+  return { line, isNew: true };
+}
+
+/** The words of a line, by its number, in the language that is asked for. */
+function translated({ seq, targetLanguage }: Came["body"]): object {
+  const line = server.chat?.lines.find((one) => one.seq === seq);
+  const text = line === undefined ? "" : "text" in line ? line.text : "reason" in line ? line.reason : "";
+  return { translatedText: `${text} (${String(targetLanguage)})`, targetLanguage, detectedSourceLanguage: null };
+}
+
 /** A press is known again by its id, and an approval by the requests it is of. */
-function press({ path, body }: Came): object {
+function press(came: Came): object {
+  const { path, body } = came;
+  if (path === "chat") return say(came);
+  if (path === "chat/read") return { readSeq: body.seq };
+  if (path === "chat/translate") return translated(body);
   const name = path === "grant" ? JSON.stringify(body.items) : body.pressId;
   const isNew = name === undefined || !server.presses.has(name);
   if (isNew) {
@@ -76,21 +104,24 @@ function toPress(came: Came): Response {
   if (typeof fate === "number") return Response.json({ error: "whatever" }, { status: fate });
   if (typeof fate === "string" && fate !== "lost") return Response.json({ error: fate }, { status: fate === "switched_off" ? 503 : 409 });
   if (typeof fate === "object" && "refused" in fate) return Response.json(fate.refused, { status: 409 });
-  const said = press(came);
+  const answer = press(came);
   if (fate === "lost") return offline();
-  return Response.json(typeof fate === "object" ? fate.says : said);
+  return Response.json(typeof fate === "object" ? fate.says : answer);
 }
+
+const chatNow = (): KeptChat | null => (server.chat === null || server.mine === null || server.mine.role === "none" ? null : { teamId: server.mine.teamId, ...server.chat });
 
 function toQuestion(address: string): Response {
   server.asked.push(address);
   const code = /^by-invite\/(\w+)$/u.exec(address)?.[1];
-  const said = address === "mine" ? server.mine : address === "list" ? server.list : code !== undefined ? { team: server.links[code] ?? null } : server.others[address];
-  return said === null || said === undefined ? offline() : Response.json(said);
+  if (code !== undefined) return Response.json({ team: server.links[code] ?? null });
+  const answers: Readonly<Record<string, unknown>> = { ...server.others, mine: server.mine, list: server.list, chat: chatNow() };
+  return answers[address] === null || answers[address] === undefined ? offline() : Response.json(answers[address]);
 }
 
 /** Puts it where the page finds the game's server, as it is at the start. */
 export function startServer(): void {
-  Object.assign(server, { mine: outside(), list: { teams: [], isAnyTeam: false, joinAnotherFrom: null }, links: {}, others: {}, waits: [], slow: [], fates: [], asked: [], came: [], ...START, presses: new Set() });
+  Object.assign(server, { mine: outside(), list: { teams: [], isAnyTeam: false, joinAnotherFrom: null }, links: {}, chat: NOTHING_SAID, others: {}, waits: [], slow: [], fates: [], asked: [], came: [], ...START, presses: new Set() });
   vi.stubGlobal("fetch", async (address: string, init: RequestInit = {}) => {
     const { pathname, search } = new URL(address);
     if (!pathname.startsWith("/teams/")) return new Promise(() => undefined);
