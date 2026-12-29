@@ -3,8 +3,8 @@ import { defaultLocale, isLocale, type Locale } from "../i18n";
 export interface LocaleClues {
   /** What the player picked on this device. */
   readonly kept: string | null;
-  /** The address of the page that was read: a public page stands under its language (`/lv/rules`). */
-  readonly page: string;
+  /** The address of the page that was read: a public page stands under its language (`/lv/rules`). Some browsers' add-ons take `document.referrer` away altogether. */
+  readonly page: string | undefined;
   /** This site: another site's addresses say nothing. */
   readonly origin: string;
   /** The browser's languages, the dearest first (`navigator.languages`). */
@@ -25,7 +25,7 @@ function languageOf(tag: string): string {
   return NORWEGIAN[language] ?? language;
 }
 
-function languageOfPage(address: string, origin: string): string {
+function languageOfPage(address = "", origin: string): string {
   const [first = ""] = address.startsWith(`${origin}/`) ? address.slice(origin.length + 1).split(/[/?#]/u) : [];
   return first;
 }

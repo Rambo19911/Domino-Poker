@@ -25,6 +25,10 @@ describe("the first language", () => {
     expect(met({ page: "https://domino-poker.com.lv/", languages: ["de-DE"] })).toBe("de");
   });
 
+  it("is found also where the browser tells nothing of the page before", () => {
+    expect(met({ page: undefined, languages: ["de-DE"] })).toBe("de");
+  });
+
   it("is the first of the browser's languages the game speaks", () => {
     expect(met({ languages: ["ja-JP", "pt-BR", "en-US"] })).toBe("pt");
     expect(met({ languages: ["LV"] })).toBe("lv");
