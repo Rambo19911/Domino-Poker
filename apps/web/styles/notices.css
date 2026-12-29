@@ -21,10 +21,17 @@
 }
 
 /* What is to be pressed goes first: a friend's call stands here, and the line that the page is on its way to a table
-   (friends.css). The notice begins once they have gone. */
-:root:has(.callNotice) .notice,
+   (friends.css). The notice begins once they are not seen any more. */
+:root:has(.callNotice):not(:has(.friendsDialog)) .notice,
 :root[data-on-the-way]:not(:has([role="dialog"], .mpSeatGrid)) .notice {
   display: none;
+}
+
+/* There any open window hides the call. */
+@media (orientation: portrait) and (max-width: 768px) {
+  :root:has(.callNotice):has([role="dialog"]) .notice {
+    display: flex;
+  }
 }
 
 .notice > :is(img, .reliefIcon) {
