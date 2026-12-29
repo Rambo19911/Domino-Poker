@@ -1,10 +1,17 @@
-import { CRYSTAL_LEVELS, CRYSTAL_SHARE } from "../economy.js";
+import { CRYSTAL_KEEPERS, CRYSTAL_LEVELS, CRYSTAL_SHARE } from "../economy.js";
 
 /** From this level on each one opens a bonus for the whole team, and the income no longer grows. */
 export const FIRST_BONUS_LEVEL = 21;
 
 /** What all levels cost together: a crystal never takes more coins. Its last levels may still wait for their days then. */
-export const CRYSTAL_PRICE = CRYSTAL_LEVELS.reduce((sum, { price }) => sum + price, 0);
+export const CRYSTAL_PRICE = priceUpTo(CRYSTAL_LEVELS.length);
+
+function priceUpTo(level: number): number {
+  return CRYSTAL_LEVELS.slice(0, level).reduce((sum, { price }) => sum + price, 0);
+}
+
+/** What a member has to have put in by the time the crystal reaches this level (one of `CRYSTAL_KEEPERS`) to get its trophy. */
+export const keeperCoins = (level: number): number => (priceUpTo(level) * CRYSTAL_KEEPERS.percent) / 100;
 
 /**
  * What the crystal pays the bank for one day, in whole coins.

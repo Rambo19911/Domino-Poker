@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { publicKeySchema } from "../avatarCatalog.js";
-import { WALLET_LIMIT } from "../economy.js";
+import { CRYSTAL_LEVELS, WALLET_LIMIT } from "../economy.js";
 import { listLookSchema } from "../loadout.js";
 import { personSchema } from "../social/people.js";
 import { moment, readable, readUpTo } from "../social/reading.js";
@@ -28,7 +28,7 @@ import { parseCrest } from "./crest.js";
  *   POST /teams/apply                 `teamCommandSchema`        `teamDeedSchema`
  *   POST /teams/apply/cancel          `teamCommandSchema`        `teamDeedSchema`
  *   POST /teams/apply/read            `teamCommandSchema`        `readSchema`; the player knows now that this team refused them
- *   POST /teams/seen                  `sawSchema`                `readSchema`; the player knows now how it ended with their last team, or what the crystal paid
+ *   POST /teams/seen                  `sawSchema`                `readSchema`; the player knows now how it ended with their last team, what the crystal paid, or how far it has grown
  *   POST /teams/applications/answer   `answerApplicationSchema`  `teamDeedSchema`
  *   POST /teams/leave                 `teamCommandSchema`        `leftTeamSchema`
  *   POST /teams/keep                  `teamCommandSchema`        `teamDeedSchema`; saves a team that is disbanded
@@ -105,8 +105,10 @@ export const translateTeamLineSchema = readTeamChatSchema.extend({ targetLanguag
 export const sawEndingSchema = z.strictObject({ ended: z.int() });
 /** `day`: that of the income the page showed (`crystal.paid`). What was paid for a later one stays to be seen. */
 export const sawIncomeSchema = teamCommandSchema.extend({ day: z.string().regex(/^\d{8}$/u) });
-/** One of the two. */
-export const sawSchema = z.union([sawEndingSchema, sawIncomeSchema]);
+/** `level`: the one the page showed the crystal grow to. */
+export const sawLevelSchema = teamCommandSchema.extend({ level: z.int().min(1).max(CRYSTAL_LEVELS.length) });
+/** One of the three. */
+export const sawSchema = z.union([sawEndingSchema, sawIncomeSchema, sawLevelSchema]);
 
 /** False: it was so already, or this press had done it before. */
 const isNew = z.boolean();
@@ -274,6 +276,8 @@ const ownTeamSchema = teamFaceSchema.extend({
       playedDays: z.int().nonnegative(),
       /** It takes coins now: not while the crystal is switched off, nor once it has the coins for all its levels. What the player lacks for it is `depositNeeds`. */
       isOpen: z.boolean(),
+      /** The last level the player has seen it grow to, on whatever device; who joins knows the one of then. Missing: the server is older than this. */
+      knownLevel: z.int().nonnegative().optional(),
       /** What it has paid into the bank for yesterday, by the server's day (UTC). `null`: nothing, or not yet. Missing: the server is older than this. */
       paid: z
         .object({

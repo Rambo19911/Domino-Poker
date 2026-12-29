@@ -1,4 +1,4 @@
-import type { ProfileChoice, PublicKey, TeamOnCard } from "@domino-poker/shared";
+import { CRYSTAL_KEEPERS, type ProfileChoice, type PublicKey, type TeamOnCard } from "@domino-poker/shared";
 
 import { patronBadgeSql } from "./PatronStore.js";
 
@@ -25,6 +25,8 @@ export interface ProfileRecord extends ProfileChoice {
   readonly team: TeamOnCard | null;
   /** Ever, whatever has become of the team since. */
   readonly hasFoundedTeam: boolean;
+  /** The levels of `CRYSTAL_KEEPERS` whose trophy they keep, whatever team it was in. */
+  readonly keptLevels: readonly number[];
 }
 
 /** What each account chose to show (migration 0027), read together with what there is to show. */
@@ -43,6 +45,9 @@ export function isProfileStore(value: unknown): value is ProfileStore {
 /** Whether the account ever paid for a team. Its own books say so for as long as it is there: the team may go to others, be closed or forget. */
 const foundedTeamSql = (user: string): string => `EXISTS (SELECT 1 FROM coin_ledger l WHERE l.user_id = ${user} AND l.reason = 'team_create')`;
 
+const keepsSql = (user: string): string =>
+  CRYSTAL_KEEPERS.levels.map((level) => `EXISTS (SELECT 1 FROM crystal_keepers k WHERE k.user_id = ${user} AND k.level = ${level}) AS keeps_${level}`).join(", ");
+
 /** One statement for all of it, the same in both dialects. `column`: what the account is found by. */
 export function profileSql(column: "id" | "public_key", parameter: "$1" | "?"): string {
   // Each win has as many lost games before it as the other wins of its run, and as no win outside it.
@@ -58,7 +63,7 @@ export function profileSql(column: "id" | "public_key", parameter: "$1" | "?"): 
                WHERE placement = 1 GROUP BY lost_before) runs) AS longest_win_run,
            ${patronBadgeSql("u.id")} AS patron,
            t.name AS team_name, t.tag AS team_tag, t.crest AS team_crest,
-           ${foundedTeamSql("u.id")} AS founded_team
+           ${foundedTeamSql("u.id")} AS founded_team, ${keepsSql("u.id")}
       FROM users u
       LEFT JOIN user_profile p ON p.user_id = u.id
       LEFT JOIN user_stats s ON s.user_id = u.id
@@ -87,6 +92,7 @@ export interface ProfileRow {
   readonly team_tag: string | null;
   readonly team_crest: string | null;
   readonly founded_team: boolean | number;
+  readonly [keeps: `keeps_${number}`]: boolean | number;
 }
 
 function teamOf({ team_name: name, team_tag: tag, team_crest: crest }: ProfileRow): TeamOnCard | null {
@@ -109,6 +115,7 @@ export function rowToProfile(row: ProfileRow): ProfileRecord {
     longestWinRun: Number(row.longest_win_run ?? 0),
     patron: Boolean(row.patron),
     team: teamOf(row),
-    hasFoundedTeam: Boolean(row.founded_team)
+    hasFoundedTeam: Boolean(row.founded_team),
+    keptLevels: CRYSTAL_KEEPERS.levels.filter((level) => Boolean(row[`keeps_${level}`]))
   };
 }

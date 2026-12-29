@@ -311,13 +311,14 @@ describe("SqliteStorage schema version tracking", () => {
       "0041_invites",
       "0042_teams",
       "0043_cup_seat_away",
-      "0044_team_crests"
+      "0044_team_crests",
+      "0045_crystal_back"
     ]);
 
     // Reopen: nepiemēro neko atkārtoti (joprojām tieši tās pašas rindas).
     const second = new SqliteStorage({ filename: tmpFile });
     await second.close();
-    expect(recordedMigrations()).toHaveLength(44);
+    expect(recordedMigrations()).toHaveLength(45);
   });
 
   it("keeps the stored looks when their migration runs a second time", async () => {
@@ -332,6 +333,6 @@ describe("SqliteStorage schema version tracking", () => {
     const second = new SqliteStorage({ filename: tmpFile });
     expect(await second.getLoadout("u1")).toEqual({ frame: "frame.gold-casino" });
     await second.close();
-    expect(recordedMigrations()).toHaveLength(44);
+    expect(recordedMigrations()).toHaveLength(45);
   });
 });

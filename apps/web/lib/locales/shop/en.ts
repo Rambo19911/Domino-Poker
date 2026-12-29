@@ -404,5 +404,7 @@ export const en = {
   trophyClubHost: "Invite {friends} friends who play",
   fromFriends: "Invite {friends} friends who play",
 
-  trophyTeamFounder: "Create a team"
+  trophyTeamFounder: "Create a team",
+
+  trophyCrystalKeeper: "Invest {coins} coins in the crystal of your team before it reaches level {level}"
 } as const;

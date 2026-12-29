@@ -405,5 +405,7 @@ export const hu = {
   trophyClubHost: "Hívj meg {friends} barátot, akik játszanak is",
   fromFriends: "Hívj meg {friends} barátot, akik játszanak is",
 
-  trophyTeamFounder: "Hozz létre egy csapatot"
+  trophyTeamFounder: "Hozz létre egy csapatot",
+
+  trophyCrystalKeeper: "Fektess be {coins} érmét a csapatod kristályába, mielőtt eléri a {level}. szintet"
 } as const satisfies ShopMessages;

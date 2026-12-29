@@ -405,5 +405,7 @@ export const lv = {
   trophyClubHost: "Uzaicini {friends} draugus, kuri spēlē",
   fromFriends: "Uzaicini {friends} draugus, kuri spēlē",
 
-  trophyTeamFounder: "Izveido komandu"
+  trophyTeamFounder: "Izveido komandu",
+
+  trophyCrystalKeeper: "Ieguldi savas komandas kristālā {coins} monētu, pirms tas sasniedz {level}. līmeni"
 } as const satisfies ShopMessages;

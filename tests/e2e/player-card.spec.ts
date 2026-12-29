@@ -128,7 +128,7 @@ function cutOff(card: Locator): Promise<string[]> {
   return card.evaluate((element) => {
     const edge = element.getBoundingClientRect();
     return [...element.querySelectorAll<HTMLElement>("h2, p, button, img, span, dt, dd, li")].flatMap((part) => {
-      if (part.closest(".gSwitch, .srOnly") !== null) return [];
+      if (part.closest(".gSwitch, .srOnly") !== null || part.getClientRects().length === 0) return [];
       const box = part.getBoundingClientRect();
       const outside = box.left < edge.left - 0.5 || box.right > edge.right + 0.5;
       return outside || part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).display !== "inline" ? [`${part.tagName}.${part.className}: ${part.textContent}`] : [];
@@ -202,6 +202,7 @@ for (const size of SIZES) {
       await expect.poll(() => account.showcase).toEqual([SOME[1], SOME[0]]);
       await shoot(page, `trophies-${language}`, size);
       const back = card.getByRole("button", { name: "OK" });
+      if (size.height > 600) await expect(back).toBeInViewport({ ratio: 1 });
       await back.click();
       await expect(card.getByRole("listitem").nth(1)).toHaveText("Cup Champion");
     });
@@ -219,6 +220,20 @@ for (const size of SIZES) {
     });
   }
 }
+
+for (const size of SIZES.filter(({ height }) => height > 600))
+  test(`in a season, which takes a part of the window's height, every trophy and all there is to choose from are seen at once (${size.width}x${size.height})`, async ({ page }) => {
+    const card = await openCard(page, size, { ...FULL, tree: 5 });
+    const scrolls = () => card.locator(".playerCard").evaluate((element) => element.scrollHeight - element.clientHeight);
+    await page.evaluate(() => void (document.documentElement.dataset.theme = "winter"));
+    expect(await card.evaluate((element) => Number.parseFloat(getComputedStyle(element.closest(".modalBackdrop")!).paddingTop)), "the snow has its room").toBeGreaterThan(20);
+    await expect.poll(scrolls).toBeLessThanOrEqual(0);
+    await shoot(page, "winter", size);
+    await card.getByRole("listitem").first().getByRole("button").click();
+    await expect(card.getByRole("button", { name: "OK" })).toBeVisible();
+    await expect.poll(scrolls).toBeLessThanOrEqual(0);
+    await shoot(page, "winter-trophies", size);
+  });
 
 const TREES = [
   { tree: 5, name: "Domino Tree: Star Tree", part: 1 },

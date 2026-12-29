@@ -405,5 +405,7 @@ export const lt = {
   trophyClubHost: "Pakviesk {friends} žaidžiančius draugus",
   fromFriends: "Pakviesk žaidžiančių draugų: {friends}",
 
-  trophyTeamFounder: "Sukurk komandą"
+  trophyTeamFounder: "Sukurk komandą",
+
+  trophyCrystalKeeper: "Investuok {coins} monetų į savo komandos kristalą, kol jis nepasiekė {level} lygio"
 } as const satisfies ShopMessages;

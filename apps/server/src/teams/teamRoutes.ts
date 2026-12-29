@@ -171,7 +171,8 @@ function routesOf(options: TeamRoutesOptions, { reading }: Limits): ReadonlyMap<
     [
       "POST /teams/seen",
       route(often, sawSchema, async (me, saw) => {
-        await ("ended" in saw ? service.sawEnding(me, saw.ended) : service.sawIncome(me, saw.teamId, saw.day));
+        if ("ended" in saw) await service.sawEnding(me, saw.ended);
+        else await ("day" in saw ? service.sawIncome(me, saw.teamId, saw.day) : service.sawLevel(me, saw.teamId, saw.level));
         return { read: true };
       })
     ],

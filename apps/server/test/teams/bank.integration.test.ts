@@ -1,6 +1,6 @@
-import { CRYSTAL_PRICE, TEAM_CONFIG } from "@domino-poker/shared";
+import { CRYSTAL_LEVELS, CRYSTAL_PRICE, TEAM_CONFIG } from "@domino-poker/shared";
 import { Client } from "pg";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { integer } from "../../src/cup/cupRows.js";
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
@@ -303,7 +303,7 @@ describeIfPostgres("the bank of a team, on PostgreSQL", () => {
   };
 
   /** The deletion as it is made now. `changed`: every team it was told of. */
-  const deleteBy = (server: PostgresStorage, userId: string, changed: string[] = []) => server.hardDeleteUser(userId, { ...presence, now: NOW, changed: (teamId) => void changed.push(teamId) });
+  const deleteBy = (server: PostgresStorage, userId: string, changed: string[] = [], now = NOW) => server.hardDeleteUser(userId, { ...presence, now, changed: (teamId) => void changed.push(teamId) });
   const kindsOf = async (teamId: string) => (await schema.sql.query<{ kind: string }>(`SELECT kind FROM team_messages WHERE team_id = $1 ORDER BY seq`, [teamId])).rows.map(({ kind }) => kind);
   const leaderOf = async (teamId: string) => (await schema.sql.query<{ leader_id: string }>(`SELECT leader_id FROM teams WHERE id = $1 AND closed_at IS NULL`, [teamId])).rows[0]?.leader_id;
 
@@ -433,4 +433,111 @@ describeIfPostgres("the bank of a team, on PostgreSQL", () => {
     // As many as the seven have statements, or nothing was tried.
     expect(deaths).toBeGreaterThan(150);
   }, 120_000);
+
+  describe("what the crystal gives back at level 10", () => {
+    const [NEXT_DAY, TENTH] = [NOW + DAY_MS, 960_000];
+    /** The members of a team have given so much each, and it lacks one played day for level 10: the first plays on that day. Or it lacks `coins` of its price. */
+    const almostTen = async (teamId: string, given: Readonly<Record<string, number>>, coins = 0) => {
+      await team(teamId, Object.keys(given));
+      const invested = CRYSTAL_LEVELS.slice(0, 10).reduce((sum, { price }) => sum + price, 0) - coins;
+      await schema.sql.query(`UPDATE teams SET invested = $2, played_days = $3, level = 9, back_level = 5 WHERE id = $1`, [teamId, invested, coins === 0 ? 89 : 90]);
+      for (const [id, amount] of Object.entries(given)) await schema.sql.query(`INSERT INTO crystal_investments (id, team_id, user_id, amount, created_at) VALUES ($1, $2, $1, $3, 2)`, [id, teamId, amount]);
+      await servers[0]!.recordGameResult({ id: teamId, userId: Object.keys(given)[0]!, mode: "mp", placement: 4, roundCount: 1, bidMet: 1, bidExceeded: 0, bidMissed: 0, completedAt: NOW });
+    };
+    /** Who has what: the boxes, the trophies, and up to where all of it is written down in the team and its members. */
+    const givenBack = async (teamId: string) =>
+      (
+        await schema.sql.query<{ said: string }>(
+          `SELECT 'box ' || user_id || ' ' || coins || ' ' || (params->>'team') || ' ' || (params->>'level') AS said FROM parcels WHERE ref LIKE $1 || ':%'
+            UNION ALL SELECT 'trophy ' || user_id || ' ' || level FROM crystal_keepers WHERE team_id = $1
+            UNION ALL SELECT 'member ' || user_id || ' ' || back_until FROM team_members WHERE team_id = $1
+            UNION ALL SELECT 'team ' || level || ' ' || back_level FROM teams WHERE id = $1 ORDER BY said`,
+          [teamId]
+        )
+      ).rows.map(({ said }) => said);
+
+    it("a server that dies after any statement of what brings it leaves all of it or nothing, and the next one gives it once", async () => {
+      let deaths = 0;
+      const [box, trophy, member] = [["box goes 960000", "box lead 5"], ["trophy goes 10"], ["member goes 9600000", "member lead 50"]];
+      const done = {
+        loop: [...box, ...member, ...trophy], leave: [...box, member[1]!, ...trophy], remove: [...box, member[1]!, ...trophy], keep: [...box, member[0]!, ...trophy], close: [...box, ...trophy],
+        // With an account goes all that waits for it.
+        deletion: [box[0]!, member[0]!, ...trophy],
+        invest: ["box goes 960030", box[1]!, "member goes 9600300", member[1]!, ...trophy]
+      };
+      for (const deed of Object.keys(done) as (keyof typeof done)[]) {
+        for (let statements = 0, survived = false; !survived; statements += 1) {
+          const [teamId, lead, goes] = [`${deed}-${statements}`, `lead-${deed}-${statements}`, `goes-${deed}-${statements}`];
+          await almostTen(teamId, { [goes]: 10 * TENTH, [lead]: 57 }, deed === "invest" ? 300 : 0);
+          await schema.sql.query(`UPDATE teams SET leader_id = $2 WHERE id = $1`, [teamId, lead]);
+          const next = new TeamStore(servers[0]!, presence);
+          if (deed === "keep" || deed === "close") await next.disband(lead, teamId, NOW);
+          const act = {
+            loop: (store: TeamStore) => store.closeDays(teamId, NEXT_DAY),
+            leave: (store: TeamStore) => store.leave(goes, teamId, NEXT_DAY),
+            remove: (store: TeamStore) => store.remove({ leaderId: lead, teamId, memberId: goes, reason: null }, NEXT_DAY),
+            keep: (store: TeamStore) => store.keep(goes, teamId, NEXT_DAY),
+            close: (store: TeamStore) => store.closeDisbanded(teamId, CLOSES),
+            deletion: (_: TeamStore, storage: PostgresStorage) => deleteBy(storage, lead, [], NEXT_DAY),
+            invest: (store: TeamStore) => store.invest({ userId: goes, teamId, pressId: "press", amount: 300 }, NOW + 9)
+          }[deed] as (store: TeamStore, storage: PostgresStorage) => Promise<unknown>;
+          // The names without the round they belong to.
+          const state = async () => (await givenBack(teamId)).map((line) => line.replaceAll(`-${deed}-${statements}`, "").replace(` ${teamId} 10`, ""));
+          const before = await state();
+          expect(before).toEqual(["member goes 0", "member lead 0", "team 9 5"]);
+
+          const pool = new DyingPool(schema.url);
+          const doomed = await PostgresStorage.fromPool(pool as never);
+          pool.left = statements;
+          await act(new TeamStore(doomed, presence), doomed).catch(() => undefined);
+          survived = !pool.isDead;
+          await pool.end();
+          if (!survived) deaths += 1;
+
+          const after = [...done[deed], "team 10 10"].sort();
+          expect(await state(), `${deed}, died after ${statements}`).toEqual(survived ? after : before);
+          for (const _again of [1, 2]) await act(next, servers[0]!);
+          expect(await state(), `${deed}, died after ${statements}, then done again`).toEqual(after);
+        }
+      }
+      expect(deaths).toBeGreaterThan(100);
+    }, 240_000);
+
+    it("two servers on which the day is closed, coins are given, one leaves, one is removed and one is deleted at once: each who was there has one box, of what they had given until then", async () => {
+      for (let round = 0; round < 12; round += 1) {
+        const [teamId, ids] = [`owls-${round}`, ["a-lead", "b-gives", "c-leaves", "d-removed", "e-deleted", "f-stays"].map((name) => `${name}-${round}`)];
+        const [lead, gives, leaves, removed, deleted] = ids as [string, string, string, string, string];
+        await almostTen(teamId, Object.fromEntries(ids.map((id, n) => [id, 10 * TENTH + 10 * n])));
+        const [one, other] = servers.map((server) => new TeamStore(server, presence)) as [TeamStore, TeamStore];
+        await Promise.all(servers.flatMap((server) => Array.from({ length: 5 }, () => server.getUserById(lead))));
+        const deeds = [
+          () => one.closeDays(teamId, NEXT_DAY), () => other.closeDays(teamId, NEXT_DAY), () => one.invest({ userId: gives, teamId, pressId: "press", amount: 500 }, NEXT_DAY), () => other.leave(leaves, teamId, NEXT_DAY),
+          () => one.remove({ leaderId: lead, teamId, memberId: removed, reason: null }, NEXT_DAY), () => deleteBy(servers[1]!, deleted, [], NEXT_DAY), () => other.closeDays(teamId, NEXT_DAY)
+        ];
+        // Another of them comes first each time.
+        const answers = await Promise.all([...deeds.slice(round % deeds.length), ...deeds.slice(0, round % deeds.length)].map((deed) => deed()));
+        expect(answers.filter((answer) => typeof answer === "string" && answer !== "deleted")).toEqual([]);
+
+        const said = await givenBack(teamId);
+        const left = ids.flatMap((id, n) => (id === deleted ? [] : [[id, n] as const]));
+        expect(said.filter((line) => line.startsWith("box "))).toEqual(left.map(([id, n]) => `box ${id} ${TENTH + n} ${teamId} 10`));
+        expect(said.filter((line) => line.startsWith("trophy "))).toEqual(left.map(([id]) => `trophy ${id} 10`));
+      }
+    });
+
+    it("an account that is deleted by a release that knows no teams, while its box is laid: all others have theirs, and nothing is of it", async () => {
+      for (const isDeleted of [true, false]) {
+        const [teamId, stays, goes] = [`owls-${isDeleted}`, `stays-${isDeleted}`, `goes-${isDeleted}`];
+        await almostTen(teamId, { [stays]: 100, [goes]: 10 * TENTH });
+        const deletion = await openDeletion(goes);
+        if (isDeleted) await deletion.takeRows();
+        const answer = new TeamStore(servers[0]!, presence).closeDays(teamId, NEXT_DAY);
+        await expect.poll(deletion.waiting).toBe(1);
+        if (!isDeleted) await deletion.takeRows();
+        await deletion.end();
+        expect(await answer).toMatchObject({ isNew: true });
+        expect(await givenBack(teamId)).toEqual([`box ${stays} 10 ${teamId} 10`, `member ${stays} 100`, "team 10 10"]);
+      }
+    });
+  });
 });

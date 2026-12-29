@@ -405,5 +405,7 @@ export const da = {
   trophyClubHost: "Inviter {friends} venner, der spiller",
   fromFriends: "Inviter {friends} venner, der spiller",
 
-  trophyTeamFounder: "Opret et hold"
+  trophyTeamFounder: "Opret et hold",
+
+  trophyCrystalKeeper: "Invester {coins} mønter i dit holds krystal, før den når niveau {level}"
 } as const satisfies ShopMessages;

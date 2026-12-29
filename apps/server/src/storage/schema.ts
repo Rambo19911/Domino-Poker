@@ -1620,6 +1620,26 @@ function teamCrestsSchema(t: DialectTypes): string {
 }
 
 /**
+ * 0045: what the crystal of a team gives its members back. `teams.back_level` is the last of the levels that bring it which was
+ * paid for: one the release before reaches after a rollback is above it, and is paid for later. `team_members.back_until` counts
+ * coins, not time: a tenth of so many of those the member has put in since they joined has come back. `crystal_keepers` is who
+ * keeps the trophy of a level, also when they have left the team it only names. Only adds.
+ */
+function crystalBackSchema(t: DialectTypes, dialect: SchemaDialect): string {
+  return `
+  ${addColumn(dialect, "teams", "back_level INTEGER NOT NULL DEFAULT 0")}
+  ${addColumn(dialect, "team_members", `back_until ${t.bigint} NOT NULL DEFAULT 0`)}
+  CREATE TABLE IF NOT EXISTS crystal_keepers (
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    level      INTEGER NOT NULL,
+    team_id    TEXT NOT NULL,
+    created_at ${t.bigint} NOT NULL,
+    PRIMARY KEY (user_id, level)
+  );
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1688,6 +1708,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0041_invites", up: invitesSchema(t) },
     { id: "0042_teams", up: teamsSchema(t) },
     { id: "0043_cup_seat_away", up: cupSeatAwaySchema(dialect) },
-    { id: "0044_team_crests", up: teamCrestsSchema(t) }
+    { id: "0044_team_crests", up: teamCrestsSchema(t) },
+    { id: "0045_crystal_back", up: crystalBackSchema(t, dialect) }
   ];
 }

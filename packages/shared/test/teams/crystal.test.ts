@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CRYSTAL_LEVELS, CRYSTAL_PRICE, crystalIncome, crystalLevel, crystalPart, FIRST_BONUS_LEVEL, TEAM_CONFIG } from "../../src/index.js";
+import { CRYSTAL_LEVELS, CRYSTAL_PRICE, crystalIncome, crystalLevel, crystalPart, FIRST_BONUS_LEVEL, keeperCoins, TEAM_CONFIG } from "../../src/index.js";
 
 /** What the crystal pays a day with 1, 5 and 10 active members. */
 const incomes = (level: number): readonly number[] => [1, 5, 10].map((active) => crystalIncome(level, active));
@@ -54,6 +54,12 @@ describe("a whole crystal", () => {
   it("takes a billion coins, and with them and the days it has its last level", () => {
     expect(CRYSTAL_PRICE).toBe(1_000_000_000);
     expect([crystalLevel(CRYSTAL_PRICE - 1, 90), crystalLevel(CRYSTAL_PRICE, 90), crystalLevel(CRYSTAL_PRICE, 89)]).toEqual([CRYSTAL_LEVELS.length - 1, CRYSTAL_LEVELS.length, 9]);
+  });
+});
+
+describe("a trophy of the crystal", () => {
+  it("takes a hundredth of what the crystal has cost up to its level", () => {
+    expect([10, 20].map(keeperCoins)).toEqual([960_000, 3_970_000]);
   });
 });
 

@@ -201,6 +201,11 @@ export class TeamService {
     this.options.tell({ outside: [userId] });
   }
 
+  async sawLevel(userId: string, teamId: string, level: number): Promise<void> {
+    await this.teams.sawLevel(userId, teamId, level);
+    this.options.tell({ outside: [userId] });
+  }
+
   async found(founderId: string, wish: TeamWish): Promise<Founded | FoundRefusal | `${"name" | "tag"}_${NameRefusal}`> {
     const { words, clock, onBalance, onFounded, crests } = this.options;
     const name = teamName(wish.name, words.list());

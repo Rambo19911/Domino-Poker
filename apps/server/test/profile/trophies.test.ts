@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { earnedTrophies, type TrophyFacts } from "../../src/profile/trophies.js";
 
-const NOTHING: TrophyFacts = { cupsWon: 0, ratedClassicWins: 0, longestWinRun: 0, hasFoundedTeam: false, bought: [], weeklyTaskClaims: [], ...NO_FACTS };
+const NOTHING: TrophyFacts = { cupsWon: 0, ratedClassicWins: 0, longestWinRun: 0, hasFoundedTeam: false, keptLevels: [], bought: [], weeklyTaskClaims: [], ...NO_FACTS };
 const earned = (facts: Partial<TrophyFacts>) => earnedTrophies({ ...NOTHING, ...facts });
 
 const RELIC_VAULT = getFullSet().flatMap((tile) => [1, 2, 3].map((level) => `vault.${tileKey(tile)}.${level}`));
@@ -46,6 +46,12 @@ describe("trophies", () => {
 
   it("who has founded a team has the founder's", () => {
     expect(earned({ hasFoundedTeam: true })).toEqual(["trophy.team-founder"]);
+  });
+
+  it("who keeps a level of a crystal has the trophy of that level, and not the other", () => {
+    expect(earned({ keptLevels: [10] })).toEqual(["trophy.emerald-keeper"]);
+    expect(earned({ keptLevels: [20] })).toEqual(["trophy.sapphire-keeper"]);
+    expect(earned({ keptLevels: [10, 20] })).toEqual(["trophy.emerald-keeper", "trophy.sapphire-keeper"]);
   });
 
   it("the vault counts when its last tile is a relic", () => {

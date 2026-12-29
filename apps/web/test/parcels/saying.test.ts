@@ -12,7 +12,8 @@ const REASONS: { readonly [Of in Exclude<ParcelWhy["of"], "newThing">]: Extract<
   friendInvited: { of: "friendInvited" },
   fiveGames: { of: "fiveGames" },
   bonusCame: { of: "bonusCame", name: LONGEST },
-  friendsPlay: { of: "friendsPlay", count: 11 }
+  friendsPlay: { of: "friendsPlay", count: 11 },
+  crystalBack: { of: "crystalBack", team: LONGEST, level: 11 }
 };
 const THINGS = [...REWARDS.map(({ id }) => id), ...TROPHY_IDS].filter((id) => parcelThing(id) !== undefined);
 
@@ -23,7 +24,8 @@ describe("what a parcel of the server says", () => {
       { coins: 10_000, why: "A friend invites you to play dominoes" },
       { coins: 10_000, why: "You have played your first five games" },
       { coins: 10_000, why: `${LONGEST} plays thanks to you` },
-      { coins: 10_000, why: "11 friends play thanks to you" }
+      { coins: 10_000, why: "11 friends play thanks to you" },
+      { coins: 10_000, why: "Your crystal reached level 11", note: LONGEST }
     ]);
   });
 
@@ -41,7 +43,9 @@ describe("what a parcel of the server says", () => {
     expect(notes).toMatchObject({
       "reward.title.lord-of-doubles": "New title. Doubles in Gold",
       "reward.emblem.club-patron": "New table emblem. Support a Weekly Challenge as a patron",
-      "trophy.win-streak": "New trophy. Win 5 multiplayer games in a row"
+      "trophy.win-streak": "New trophy. Win 5 multiplayer games in a row",
+      "trophy.emerald-keeper": "New trophy. Invest 960,000 coins in the crystal of your team before it reaches level 10",
+      "trophy.sapphire-keeper": "New trophy. Invest 3,970,000 coins in the crystal of your team before it reaches level 20"
     });
     for (const { id, kind } of REWARDS.filter(({ id }) => id.startsWith("reward.title.") && !/lord|host/u.test(id))) expect(notes[id], `${id} ${kind}`).toBe("New title. Won in the Boss Arena");
   });
@@ -49,11 +53,13 @@ describe("what a parcel of the server says", () => {
   it("is whole in every language, for every reason and every thing there is", () => {
     for (const { code: locale } of locales) {
       for (const why of Object.values(REASONS)) {
-        const { why: words } = sayingOf(parcel(why))!(locale);
+        const { why: words, note } = sayingOf(parcel(why))!(locale);
         expect(words, `${locale} ${why.of}`).toMatch(/\S/u);
         expect(words, `${locale} ${why.of}`).not.toMatch(/[{}]|undefined/u);
         if ("name" in why) expect(words, locale).toContain(LONGEST);
-        if ("count" in why) expect(words, locale).toContain("11");
+        if ("count" in why || "level" in why) expect(words, locale).toContain("11");
+        // They may have left that team since, and be in another.
+        expect(note, `${locale} ${why.of}`).toBe("team" in why ? why.team : undefined);
       }
       for (const id of THINGS) {
         const { item, why, note } = sayingOf(parcel({ of: "newThing" }, id))!(locale);

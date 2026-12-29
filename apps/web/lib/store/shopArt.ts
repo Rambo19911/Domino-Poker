@@ -101,7 +101,7 @@ const PICTURES: readonly { idPrefix: string; folder: string; names: readonly str
   { idPrefix: "victory", folder: "victory", names: ["coin-rain", "fireworks"] },
   { idPrefix: "trophy", folder: "trophy", names: [
     "cup-champion", "vault-master", "boss-slayer", "club-patron", "classic-champion", "win-streak",
-    "high-roller", "winter-crown", "club-host", "team-founder"
+    "high-roller", "winter-crown", "club-host", "team-founder", "emerald-keeper", "sapphire-keeper"
   ] },
   { idPrefix: "title", folder: "title", names: ["the-host"] },
   { idPrefix: "boss", folder: "boss", names: ["architect", "warden", "raider"] },

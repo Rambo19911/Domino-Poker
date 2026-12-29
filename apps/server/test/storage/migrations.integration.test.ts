@@ -197,6 +197,32 @@ describeIfPostgres("runMigrations on PostgreSQL", () => {
     expect((await schema.sql.query("SELECT code FROM team_crests")).rows).toEqual([{ code: "a" }]);
   });
 
+  it("0045 says of the teams there are that nothing was given back yet, and of their members and whom the release before lets in too; run again it keeps what was written since", async () => {
+    const id = "0045_crystal_back";
+    const before = MIGRATIONS.filter((migration) => migration.id < id);
+    // As the release before lets somebody in: it does not know the column.
+    const enter = (user: string) => schema.sql.query(`INSERT INTO team_members (user_id, team_id, joined_at) VALUES ('${user}', 'owls', 1)`);
+    const rows = async (sql: string): Promise<unknown[]> => (await schema.sql.query(sql)).rows;
+    const members = () => rows("SELECT user_id, back_until FROM team_members ORDER BY user_id");
+    await runMigrations(pool(), { migrations: before });
+    await schema.sql.query(`INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at) SELECT u, u, u, 'h', 'avatar-01', 1, 1 FROM UNNEST(ARRAY['ann', 'bob']) AS u`);
+    await schema.sql.query(`INSERT INTO teams (id, name, name_key, tag, tag_key, crest, leader_id, invite_code, closed_through, created_at, level) VALUES ('owls', 'n', 'n', 't', 't', 'c', 'ann', 'c', '20270114', 1, 7)`);
+    await enter("ann");
+    expect(await runMigrations(pool(), { migrations: MIGRATIONS.filter((migration) => migration.id <= id) })).toEqual([id]);
+    await enter("bob");
+    expect([await rows("SELECT level, back_level FROM teams"), await members()]).toEqual([[{ level: 7, back_level: 0 }], ["ann", "bob"].map((user_id) => ({ user_id, back_until: "0" }))]);
+
+    await schema.sql.query("UPDATE teams SET back_level = 5");
+    await schema.sql.query("UPDATE team_members SET back_until = 30000000000 WHERE user_id = 'ann'");
+    await schema.sql.query("INSERT INTO crystal_keepers (user_id, level, team_id, created_at) VALUES ('ann', 10, 'owls', 1766300000000)");
+    await schema.sql.query(MIGRATIONS.find((migration) => migration.id === id)!.up);
+    expect([await rows("SELECT back_level FROM teams"), (await members())[0], await rows("SELECT user_id, level, created_at FROM crystal_keepers")]).toEqual([
+      [{ back_level: 5 }],
+      { user_id: "ann", back_until: "30000000000" },
+      [{ user_id: "ann", level: 10, created_at: "1766300000000" }]
+    ]);
+  });
+
   it("a step put in before ones a database already has is applied there, and those are not run again", async () => {
     // Parts are written side by side, so a lower number can come later than a higher one.
     const late = "0037_visit_counts";

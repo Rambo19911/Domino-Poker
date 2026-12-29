@@ -231,9 +231,11 @@
   --trophy-gap: 8px;
 }
 
-/* To choose from there are three rows, for what each takes needs the width: smaller, the way back stays under them. */
-.cardTrophyChoice:has(> :nth-child(9)) {
-  --trophy: 72px;
+/* From the tenth on that would be three rows: six in a row, and smaller again. */
+.cardTrophies:not(.cardTrophyChoice):has(> :nth-child(10)) {
+  --trophy: 70px;
+  --trophy-row: 6;
+  --trophy-gap: 5px;
 }
 
 /* A trophy stands on the card itself, with nothing drawn round it. */
@@ -298,9 +300,9 @@ button.cardTrophy:hover:not(:disabled) {
 
 button.cardTrophy[aria-pressed="true"]::before {
   position: absolute;
-  inset: -6px 0 auto;
+  inset: 0 auto 0 0;
   z-index: -1;
-  height: calc(var(--trophy) + 12px);
+  width: 60px;
   background: radial-gradient(closest-side, rgb(var(--primary-rgb) / 0.45), transparent);
   content: "";
 }
@@ -334,6 +336,60 @@ button.cardTrophy:focus-visible {
   stroke-width: 3.5;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* All there are to choose from: what each takes needs a line's length, so a list, and in two columns the way back stays under it. */
+.cardTrophies.cardTrophyChoice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 10px;
+}
+
+/* The whole list is seen at once: in which team they are they know. */
+.playerCard:has(.cardTrophyChoice) .cardTeam {
+  display: none;
+}
+
+.cardTrophyChoice .cardTrophy {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  column-gap: 10px;
+  align-content: center;
+  min-height: 50px;
+  padding: 3px 28px 3px 8px;
+  line-height: 1.3;
+  text-align: left;
+}
+
+/* No mark will stand beside its words. */
+.cardTrophyChoice .cardTrophy:disabled {
+  padding-right: 0;
+}
+
+.cardTrophyChoice .cardTrophy img {
+  grid-row: 1 / span 2;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+}
+
+.cardTrophyChoice .cardTrophyName {
+  align-self: end;
+  font-size: 14px;
+}
+
+.cardTrophyChoice .cardTrophyName:not(:has(+ .cardTrophyCondition)) {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+.cardTrophyChoice .cardTrophyCondition {
+  align-self: start;
+  margin: 0;
+}
+
+.cardTrophyChoice .cardTrophyMark {
+  top: calc(50% - 10px);
 }
 
 /* --- The numbers, and what stands in their place. --- */
@@ -509,15 +565,17 @@ button.cardTrophy:focus-visible {
     --trophy: 68px;
   }
 
-  .cardTrophyChoice:has(> :nth-child(9)) {
-    --trophy: 60px;
+  .cardTrophies:not(.cardTrophyChoice):has(> :nth-child(10)) {
+    --trophy: 62px;
   }
 
   .cardNote:has(+ .cardTrophies) {
     padding-block: 10px 4px;
   }
+}
 
-  /* At a table: the gift and the mute beside each other. */
+/* At a table: the gift and the mute beside each other. In a higher window too, for a season takes a part of its height. */
+@media (max-height: 819px) and (min-width: 481px) {
   .playerCardDialog .playerActions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -611,54 +669,28 @@ button.cardTrophy:focus-visible {
     padding-block: 10px 6px;
   }
 
-  /* What each takes needs a line's length: a list. */
-  .cardTrophyChoice {
-    display: grid;
+  .cardTrophies:not(.cardTrophyChoice):has(> :nth-child(10)) {
+    --trophy: 48px;
+    --trophy-gap: 2px;
+  }
+
+  /* The longest word of their names in so narrow a place. */
+  .cardTrophies:not(.cardTrophyChoice):has(> :nth-child(10)) .cardTrophyName {
+    font-size: 11px;
+  }
+
+  .cardTrophies.cardTrophyChoice {
     grid-template-columns: minmax(0, 1fr);
-    gap: 5px;
   }
 
   .cardTrophyChoice .cardTrophy {
-    display: grid;
-    grid-template-columns: 44px minmax(0, 1fr);
-    column-gap: 10px;
-    align-content: center;
-    min-height: 52px;
-    padding: 3px 34px 3px 8px;
-    line-height: 1.3;
-    text-align: left;
+    grid-template-columns: 38px minmax(0, 1fr);
+    min-height: 44px;
   }
 
   .cardTrophyChoice .cardTrophy img {
-    grid-row: 1 / span 2;
-    width: 44px;
-    height: 44px;
-    margin: 0;
-  }
-
-  .cardTrophyChoice .cardTrophyName {
-    align-self: end;
-    font-size: 14px;
-  }
-
-  .cardTrophyChoice .cardTrophyName:not(:has(+ .cardTrophyCondition)) {
-    grid-row: 1 / span 2;
-    align-self: center;
-  }
-
-  .cardTrophyChoice .cardTrophyCondition {
-    align-self: start;
-    margin: 0;
-  }
-
-  .cardTrophyChoice .cardTrophyMark {
-    top: calc(50% - 10px);
-  }
-
-  button.cardTrophy[aria-pressed="true"]::before {
-    inset: 0 auto 0 0;
-    width: 60px;
-    height: auto;
+    width: 38px;
+    height: 38px;
   }
 
   /* Small bold letters run together. */
@@ -730,6 +762,15 @@ button.cardTrophy:focus-visible {
   .cardTrophies:not(.cardTrophyChoice):has(> :nth-child(9)) {
     --trophy: 48px;
     --trophy-gap: 2px;
+  }
+
+  .cardTrophies:not(.cardTrophyChoice):has(> :nth-child(10)) {
+    --trophy: 42px;
+    --trophy-gap: 1px;
+  }
+
+  .cardTrophies:not(.cardTrophyChoice):has(> :nth-child(10)) .cardTrophyName {
+    font-size: 10px;
   }
 
   .cardTrophyChoice .cardTrophy {

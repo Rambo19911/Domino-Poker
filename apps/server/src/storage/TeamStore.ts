@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import { CRYSTAL_PRICE, crystalIncome, crystalLevel, crystalPart, GAME_LANGUAGES, TEAM_CONFIG, TEAM_PRICE, WALLET_LIMIT, type GameLanguage, type social } from "@domino-poker/shared";
+import { CRYSTAL_BACK, CRYSTAL_KEEPERS, CRYSTAL_PRICE, crystalIncome, crystalLevel, crystalPart, GAME_LANGUAGES, keeperCoins, TEAM_CONFIG, TEAM_PRICE, WALLET_LIMIT, type GameLanguage, type social } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { DEFAULT_ACCOUNT_LANGUAGE, type HardDeleteOutcome } from "../auth/AuthStore.js";
@@ -10,6 +10,7 @@ import { bookRow, closeDays, playersOn } from "../teams/teamBook.js";
 import type { CheckedName } from "../teams/teamName.js";
 import { DAY_MS, utcDayKey, utcDayStart } from "../time/utcDay.js";
 import type { FriendPerson } from "./FriendStore.js";
+import { layCoins } from "./ParcelStore.js";
 import { newInviteCode, person, PERSON_COLUMNS } from "./ReferralStore.js";
 import { isActiveBan } from "./schema.js";
 import { holdAccounts, holdWallets, moveCoins, rowsOf, whoIsThere, type Script, type ScriptRunner, type Statement } from "./script.js";
@@ -327,6 +328,8 @@ export interface OwnTeam {
     readonly invested: number;
     /** Days that are over on which the team played. */
     readonly playedDays: number;
+    /** The last level who reads has seen it grow to. */
+    readonly knownLevel: number;
     /** What it has paid for yesterday; null: nothing, or not yet. */
     readonly paid: {
       readonly day: string;
@@ -362,6 +365,8 @@ export interface Hearer {
   readonly lastSeq: number;
   /** Up to which one they have read. */
   readonly readSeq: number;
+  /** The last level for which the crystal has given its members something back: when it is another, a box may wait for them. */
+  readonly backLevel: number;
   readonly unread: social.TeamUnread;
 }
 
@@ -392,7 +397,7 @@ export interface Applications {
 }
 
 /**
- * Teams, who is in them, their bank and their crystal (migration 0042).
+ * Teams, who is in them, their bank and their crystal (migrations 0042 and 0045).
  *
  * Every transaction that changes a team takes its locks in this order:
  *
@@ -570,16 +575,20 @@ export class TeamStore {
 
   /**
    * Closes the books of every day that is over by `now` (`teams/teamBook.ts`), and has the crystal pay for them. Whoever joins,
-   * leaves, removes or invests does it first by themselves. `isNew`: a level that had waited for the days is there.
+   * leaves, removes or invests does it first by themselves. `isNew`: a level that had waited for the days is there, or what one
+   * brings the members that a release reached which gives nothing back.
    */
   closeDays(teamId: string, now: number): Promise<ClosedDays> {
     return this.db.runScript(closeBooks(teamId, this.presence, now));
   }
 
-  /** The open teams with a day that is over by `now` and not closed in their books, or not paid for if it can be paid now. */
+  /**
+   * The open teams with a day that is over by `now` and not closed in their books, or not paid for if it can be paid now, or with
+   * a level whose members were given nothing back.
+   */
   withOpenDays(now: number): Promise<readonly string[]> {
     const isOwed = this.presence.isCrystalOn?.() ? `OR id IN (SELECT team_id FROM team_days WHERE income IS NULL)` : "";
-    return this.teamsWhere({ sql: `SELECT id FROM teams WHERE closed_at IS NULL AND (closed_through < @1 ${isOwed})`, values: [utcDayKey(now - DAY_MS)] });
+    return this.teamsWhere({ sql: `SELECT id FROM teams WHERE closed_at IS NULL AND (closed_through < @1 ${isOwed} OR ${OWES_MEMBERS})`, values: [utcDayKey(now - DAY_MS)] });
   }
 
   /** Writes down that the requests of a team that have waited too long are over, and answers which. Nobody can pay, decline or take them back since then in any case. */
@@ -675,6 +684,11 @@ export class TeamStore {
   /** The member has seen what the crystal of their team has paid for this day. It never goes back to an earlier one. */
   async sawIncome(userId: string, teamId: string, day: string): Promise<void> {
     await this.db.runScript(sawIncome(userId, teamId, day));
+  }
+
+  /** The member has seen the crystal of their team grow to this level. It never goes back to a lower one. */
+  async sawLevel(userId: string, teamId: string, level: number): Promise<void> {
+    await this.db.runScript(sawLevel(userId, teamId, level));
   }
 
   /** Which of the keys of a name and a tag an open team has. */
@@ -791,10 +805,16 @@ function* writeTeam({ founderId, name, tag, crest }: NewTeam, teamId: string, in
   return written.length > 0;
 }
 
-/** Makes an account that is held a member. False: it is in a team by now. Whom else it has asked is over. */
+/**
+ * Makes an account that is held a member. False: it is in a team by now. Whom else it has asked is over. They know the level the
+ * crystal has now. What they gave it before they once left is older than their joining, also when it was in the same moment or
+ * by the clock of another server: it would come back to them again.
+ */
 function* addMember(teamId: string, userId: string, now: number): Script<boolean> {
   const added = yield* rowsOf(userRow, {
-    sql: `INSERT INTO team_members (user_id, team_id, joined_at) VALUES (@1, @2, @3) ON CONFLICT DO NOTHING RETURNING user_id`,
+    sql: `INSERT INTO team_members (user_id, team_id, joined_at, shown_level)
+          SELECT @1, id, COALESCE((SELECT MAX(created_at) + 1 FROM crystal_investments WHERE team_id = @2 AND user_id = @1 AND created_at >= @3), @3), level
+            FROM teams WHERE id = @2 ON CONFLICT DO NOTHING RETURNING user_id`,
     values: [userId, teamId, now]
   });
   if (added.length === 0) return false;
@@ -1264,12 +1284,18 @@ function* invest({ userId, teamId, pressId, amount }: Deposit, presence: Presenc
   if (taken <= 0) return "finished";
   const paid = yield* moveCoins({ userId, delta: -taken, reason: "crystal_invest", ref, minBalance: 0, now });
   if (!paid.ok) return "insufficient_coins";
-  const { played_days, level } = yield* toToday(teamId, team, presence, now);
-  const grown = crystalLevel(team.invested + taken, played_days);
-  yield { sql: `INSERT INTO crystal_investments (id, team_id, user_id, amount, created_at) VALUES (@1, @2, @3, @4, @5)`, values: [id, teamId, userId, taken, now] };
+  const today = yield* toToday(teamId, team, presence, now);
+  const grown = crystalLevel(team.invested + taken, today.played_days);
+  // Never older than their joining, which may be by the clock of another server: it would count for nobody.
+  yield {
+    sql: `INSERT INTO crystal_investments (id, team_id, user_id, amount, created_at)
+          VALUES (@1, @2, @3, @4, COALESCE((SELECT joined_at FROM team_members WHERE user_id = @3 AND joined_at > @5), @5))`,
+    values: [id, teamId, userId, taken, now]
+  };
   yield { sql: `UPDATE teams SET invested = invested + @2, level = @3 WHERE id = @1`, values: [teamId, taken, grown] };
   yield* writeLine(teamId, "invested", giver, now, { amount: taken });
-  yield* writeLevels(teamId, level, grown, now);
+  yield* writeLevels(teamId, today.level, grown, now);
+  yield* giveBack(teamId, { ...today, level: grown }, now);
   return { amount: taken, balance: paid.balance, isNew: true };
 }
 
@@ -1561,14 +1587,15 @@ export function applicants(teamId: string, now: number): Script<readonly FriendP
 }
 
 const hearerRow = z
-  .object({ user_id: z.string(), team_id: z.string(), leader_id: z.string(), last_seq: integer, read_seq: integer, unread: integer, waiting: integer })
+  .object({ user_id: z.string(), team_id: z.string(), leader_id: z.string(), last_seq: integer, read_seq: integer, back_level: integer, unread: integer, waiting: integer })
   .transform(
-    ({ user_id, team_id, leader_id, last_seq, read_seq, unread, waiting }): Hearer => ({
+    ({ user_id, team_id, leader_id, last_seq, read_seq, back_level, unread, waiting }): Hearer => ({
       userId: user_id,
       teamId: team_id,
       isLeader: user_id === leader_id,
       lastSeq: last_seq,
       readSeq: read_seq,
+      backLevel: back_level,
       unread: { team: unread, teamRequests: waiting }
     })
   );
@@ -1576,7 +1603,7 @@ const hearerRow = z
 /** One question, and so one moment for all of it. Nobody is a member of a closed team. */
 function hearers(by: "m.team_id" | "m.user_id", id: string, now: number): Script<readonly Hearer[]> {
   return rowsOf(hearerRow, {
-    sql: `SELECT m.user_id, m.team_id, t.leader_id, t.last_seq, m.read_seq, ${unreadBy("@2")} AS unread,
+    sql: `SELECT m.user_id, m.team_id, t.leader_id, t.last_seq, m.read_seq, t.back_level, ${unreadBy("@2")} AS unread,
                  CASE WHEN t.leader_id <> m.user_id THEN 0
                       ELSE (SELECT COUNT(*) FROM team_requests r WHERE r.team_id = t.id AND r.state = 'open' AND r.created_at > @3)
                          + (SELECT COUNT(*) FROM team_applications a WHERE a.team_id = t.id AND ${isWaiting("@3")}) END AS waiting
@@ -1615,12 +1642,13 @@ const ownRow = z
     payouts_from: integer.nullable(),
     income: integer.nullable(),
     paid_level: integer.nullable(),
-    shown_day: z.string().nullable()
+    shown_day: z.string().nullable(),
+    shown_level: integer
   })
-  .transform(({ id, invite_code, invested, played_days, leader_id, disbands_at, disbands_by, payouts_from, income, paid_level, shown_day, ...team }) => ({
+  .transform(({ id, invite_code, invested, played_days, leader_id, disbands_at, disbands_by, payouts_from, income, paid_level, shown_day, shown_level, ...team }) => ({
     teamId: id,
     ...team,
-    crystal: { invested, playedDays: played_days },
+    crystal: { invested, playedDays: played_days, knownLevel: shown_level },
     yesterday: income === null || paid_level === null ? null : { income, level: paid_level, shownDay: shown_day },
     inviteCode: invite_code,
     leaderId: leader_id,
@@ -1636,7 +1664,7 @@ function* ownTeam(userId: string, presence: Presence, now: number): Script<OwnTe
   // What is in the bank and what has come into it are read at one moment.
   const [row] = yield* rowsOf(ownRow, {
     sql: `SELECT t.id, t.name, t.tag, t.crest, t.level, t.invite_code, t.bank, t.invested, t.played_days, t.leader_id, t.disbands_at, t.disbands_by, t.payouts_from,
-                 d.income, d.level AS paid_level, m.shown_day
+                 d.income, d.level AS paid_level, m.shown_day, m.shown_level
             FROM team_members m JOIN teams t ON t.id = m.team_id LEFT JOIN team_days d ON d.team_id = t.id AND d.day = @2 AND d.income > 0
            WHERE m.user_id = @1`,
     values: [userId, day]
@@ -1683,6 +1711,10 @@ function* sawEnding(userId: string, at: number): Script<void> {
 
 function* sawIncome(userId: string, teamId: string, day: string): Script<void> {
   yield { sql: `UPDATE team_members SET shown_day = @3 WHERE user_id = @1 AND team_id = @2 AND COALESCE(shown_day, '') < @3`, values: [userId, teamId, day] };
+}
+
+function* sawLevel(userId: string, teamId: string, level: number): Script<void> {
+  yield { sql: `UPDATE team_members SET shown_level = @3 WHERE user_id = @1 AND team_id = @2 AND shown_level < @3`, values: [userId, teamId, level] };
 }
 
 const flag = integer.transform((value) => value === 1);
@@ -1747,13 +1779,13 @@ const awakeTeams = (members: `${"<" | ">="} @2`, count: number, limit: number, n
 const toJoin = (limit: number, now: number): Script<readonly ListedTeam[]> => awakeTeams("< @2", TEAM_CONFIG.maxMembers, limit, now);
 const ranked = (limit: number, now: number): Script<readonly ListedTeam[]> => awakeTeams(">= @2", TEAM_CONFIG.rankedMembers, limit, now);
 
-const heldRow = bookRow.extend({ leader_id: z.string(), bank: integer, disbands_at: integer.nullable(), disbands_by: z.string().nullable(), payouts_from: integer.nullable() });
+const heldRow = bookRow.extend({ name: z.string(), leader_id: z.string(), bank: integer, back_level: integer, disbands_at: integer.nullable(), disbands_by: z.string().nullable(), payouts_from: integer.nullable() });
 type HeldTeam = z.output<typeof heldRow>;
 
 /** An open team, held to the end of the transaction: until then nobody else changes it, its members, their requests or its bank. */
 function* holdTeam(teamId: string): Script<HeldTeam | undefined> {
   const [team] = yield* rowsOf(heldRow, {
-    sql: `SELECT leader_id, bank, closed_through, invested, played_days, level, disbands_at, disbands_by, payouts_from FROM teams WHERE id = @1 AND closed_at IS NULL`,
+    sql: `SELECT name, leader_id, bank, closed_through, invested, played_days, level, back_level, disbands_at, disbands_by, payouts_from FROM teams WHERE id = @1 AND closed_at IS NULL`,
     values: [teamId],
     lock: "FOR UPDATE"
   });
@@ -1768,14 +1800,54 @@ function* holdTeamToday(teamId: string, presence: Presence, now: number): Script
 
 /**
  * Closes the books of every day that is over for a team that is held, pays into its bank what they bring, and says in its chat
- * which levels have come with them. Answers the team as it is then: what was in the bank before is not to be shared any more.
+ * which levels have come with them; the members of now are given back what those bring. Answers the team as it is then: what was
+ * in the bank before is not to be shared any more.
  * A new line pushes old ones out, and whose they are is held for that: so whoever needs purses holds them before.
  */
 function* toToday(teamId: string, team: HeldTeam, { isCrystalOn }: Presence, now: number): Script<HeldTeam> {
   const crystal = yield* closeDays(teamId, team, now);
   const income = isCrystalOn?.() ? yield* payDays(teamId, now) : 0;
   yield* writeLevels(teamId, team.level, crystal.level, now);
-  return { ...team, ...crystal, bank: team.bank + income };
+  const today = { ...team, ...crystal, bank: team.bank + income };
+  return { ...today, back_level: yield* giveBack(teamId, today, now) };
+}
+
+/** True of a team at one of the levels that give something back, if its members have not had it. */
+const OWES_MEMBERS = `(${CRYSTAL_BACK.levels.map((level) => `level >= ${level} AND back_level < ${level}`).join(" OR ")})`;
+
+const backRow = z.object({ user_id: z.string(), back_until: integer, coins: integer });
+
+/**
+ * Lays ready for each member of a team that is held a part of the coins they have put into its crystal, if it has reached one of
+ * the levels that bring this since the last time: once for all of them it has passed. And writes down who keeps the trophy of
+ * those levels. Answers up to which of them that is done now.
+ *
+ * Where one level ends and the next begins is told by how many of a member's coins have had their part, and not by time: many
+ * coins can go in at one moment. Those too few for a whole coin count for the next level.
+ */
+function* giveBack(teamId: string, { name, level, back_level }: Pick<HeldTeam, "name" | "level" | "back_level">, now: number): Script<number> {
+  const reached = CRYSTAL_BACK.levels.filter((one) => one <= level).at(-1) ?? 0;
+  if (reached <= back_level) return back_level;
+  yield { sql: `UPDATE teams SET back_level = @2 WHERE id = @1`, values: [teamId, reached] };
+  const givers = yield* rowsOf(backRow, {
+    sql: `SELECT m.user_id, m.back_until, SUM(given.coins) AS coins FROM (${INVESTED}) AS given JOIN team_members m ON m.user_id = given.user_id GROUP BY m.user_id, m.back_until`,
+    values: [teamId]
+  });
+  if (givers.length === 0) return reached;
+  // Who is not there any more is being deleted.
+  const there = yield* holdAccounts(givers.map(({ user_id }) => user_id));
+  const crowns = CRYSTAL_KEEPERS.levels.filter((one) => one > back_level && one <= reached);
+  for (const { user_id: userId, back_until, coins } of givers.filter(({ user_id }) => there.has(user_id))) {
+    const back = Math.floor(((coins - back_until) * CRYSTAL_BACK.percent) / 100);
+    if (back > 0) {
+      yield* layCoins({ userId, ref: `${teamId}:${reached}`, coins: back, reason: "crystal_back", why: { of: "crystalBack", team: name, level: reached } }, now);
+      yield { sql: `UPDATE team_members SET back_until = back_until + @2 WHERE user_id = @1`, values: [userId, (back * 100) / CRYSTAL_BACK.percent] };
+    }
+    for (const crown of crowns.filter((one) => coins >= keeperCoins(one))) {
+      yield { sql: `INSERT INTO crystal_keepers (user_id, level, team_id, created_at) VALUES (@1, @2, @3, @4) ON CONFLICT DO NOTHING`, values: [userId, crown, teamId, now] };
+    }
+  }
+  return reached;
 }
 
 const owedRow = z.object({ day: z.string(), active: integer, level: integer });
@@ -1799,8 +1871,8 @@ function* payDays(teamId: string, now: number): Script<number> {
 function* closeBooks(teamId: string, presence: Presence, now: number): Script<ClosedDays> {
   const team = yield* holdTeam(teamId);
   if (team === undefined) return { isNew: false, income: 0 };
-  const { level, bank } = yield* toToday(teamId, team, presence, now);
-  return { isNew: level !== team.level, income: bank - team.bank };
+  const { level, back_level, bank } = yield* toToday(teamId, team, presence, now);
+  return { isNew: level !== team.level || back_level !== team.back_level, income: bank - team.bank };
 }
 
 /** The members of a team that is held, as long as nobody of them is deleted. For whoever has to hold their wallets before `holdMembers`. */

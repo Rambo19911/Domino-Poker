@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { TROPHIES, type PublicLoadout, type TrophyId } from "@domino-poker/shared";
+import { TROPHIES, TROPHY_IDS, type PublicLoadout, type TrophyId } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -173,7 +173,7 @@ describe("the player's own card", () => {
   it("has a place to press for each trophy there is, which opens all the trophies there are to earn", async () => {
     profileServer(FULL, { earned: EARNED, showcase: ["trophy.win-streak"] });
     const card = await open({ own: true });
-    expect(within(card).getAllByRole("listitem").map((item) => within(item).getByRole("button").textContent)).toEqual(["Win Streak", ...Array.from({ length: 8 }, () => "+Empty")]);
+    expect(within(card).getAllByRole("listitem").map((item) => within(item).getByRole("button").textContent)).toEqual(["Win Streak", ...Array.from({ length: TROPHY_IDS.length - 1 }, () => "+Empty")]);
     await press(within(card).getAllByRole("button", { name: "Empty" })[1]!);
     expect(fields()).toEqual([
       "Cup Champion",
@@ -184,7 +184,9 @@ describe("the player's own card", () => {
       "Win Streak",
       "High RollerOwn goods worth 10,000,000",
       "Club HostInvite 25 friends who play",
-      "Team FounderCreate a team"
+      "Team FounderCreate a team",
+      "Emerald KeeperInvest 960,000 coins in the crystal of your team before it reaches level 10",
+      "Sapphire KeeperInvest 3,970,000 coins in the crystal of your team before it reaches level 20"
     ]);
     expect(pressed()).toEqual(["Win Streak"]);
   });
@@ -223,7 +225,7 @@ describe("the player's own card", () => {
     const card = await open({ own: true });
     expect(card.textContent).toContain("No trophies yet");
     await press(within(card).getAllByRole("button", { name: "Empty" })[0]!);
-    expect(screen.getAllByRole("listitem").map((item) => within(item).getByRole<HTMLButtonElement>("button").disabled)).toEqual(Array.from({ length: 9 }, () => true));
+    expect(screen.getAllByRole("listitem").map((item) => within(item).getByRole<HTMLButtonElement>("button").disabled)).toEqual(TROPHY_IDS.map(() => true));
     expect(document.activeElement).toBe(button("OK"));
   });
 

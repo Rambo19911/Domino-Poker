@@ -371,12 +371,30 @@ describeTeamsOverHttp("the chat of a team", (world) => {
       pass(DAY);
       for (let again = 0; again < 2; again += 1) {
         await round();
-        expect(await told(ann!, ben!, cid!)).toEqual(again === 0 ? Array(3).fill(["bank 0/0"]) : [[], [], []]);
+        // And that a box may be there: nobody has been given anything back for the level yet.
+        expect(await told(ann!, ben!, cid!)).toEqual(again === 0 ? Array(3).fill(["bank 0/0", "SOCIAL_PARCEL"]) : [[], [], []]);
       }
       const bensPhone = await come("ben");
       await told(ann!, ben!, cid!, bensPhone);
       expect(await press("ben", "seen", { teamId, day: "20270115" })).toEqual({ read: true });
       expect(await told(ann!, ben!, cid!, bensPhone)).toEqual([[], ["self 0/0"], [], ["self 0/0"]]);
+      expect(await press("ben", "seen", { teamId, level: 10 })).toEqual({ read: true });
+      expect(await told(ann!, ben!, cid!, bensPhone)).toEqual([[], ["self 0/0"], [], ["self 0/0"]]);
+    });
+
+    it("what a level gives back is in no line either: every page of all looks for a box, also that of who leaves as the level comes with the day", async () => {
+      await trust("ben");
+      await pay("ben", 1_000_000);
+      await sql(`UPDATE teams SET level = 4, back_level = 0, invested = 95000000, played_days = 20`);
+      expect(await press("ben", "invest", { teamId, pressId: newPress(), amount: 1_000_000 })).toMatchObject({ isNew: true });
+      await play("ann");
+      pass(DAY);
+      expect((await told(ann!, ben!, cid!)).flat().filter((news) => news === "SOCIAL_PARCEL")).toEqual([]);
+      expect(await press("ben", "leave", { teamId })).toEqual({ closed: false });
+      expect((await told(ann!, ben!, cid!)).map((news) => news.filter((one) => one === "SOCIAL_PARCEL"))).toEqual(Array(3).fill(["SOCIAL_PARCEL"]));
+      expect(await sql(`SELECT user_id, params FROM parcels`)).toEqual([{ user_id: "account-ben", params: expect.anything() }]);
+      await round();
+      expect((await told(ann!, ben!, cid!)).flat().filter((news) => news === "SOCIAL_PARCEL")).toEqual([]);
     });
 
     it("what the leader gives to each is a notice for all others, and new to all but the leader", async () => {
@@ -429,7 +447,8 @@ describeTeamsOverHttp("the chat of a team", (world) => {
       await told(ann, ben);
       pass(7 * DAY);
       await round();
-      expect(await told(ann, ben)).toEqual([["coins 500", "self 0/0"], ["coins 500", "self 0/0"]]);
+      // Whether the last days have brought a level nobody can say any more: they look whether a box is there.
+      expect(await told(ann, ben)).toEqual([["coins 500", "self 0/0", "SOCIAL_PARCEL"], ["coins 500", "self 0/0", "SOCIAL_PARCEL"]]);
       expect(await say("ben", teamId, "Is it over?")).toBe("409 not_member");
     });
 

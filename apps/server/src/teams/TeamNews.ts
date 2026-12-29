@@ -148,7 +148,7 @@ export class TeamNews {
     const news = await this.newsOf(teamId, Math.min(...[...here.map(({ before }) => before), ...out].map(({ lastSeq }) => lastSeq)), members[0]?.lastSeq, ended);
     const person = applicant === undefined ? undefined : await this.whoAsks(teamId, applicant);
     here.forEach(({ member, before }) => this.send(member.userId, member, toMember(member, before, news, person, isPaid)));
-    out.forEach((one) => this.send(one.userId, null, toWhoIsOut(one, news)));
+    out.forEach((one) => this.send(one.userId, null, toWhoIsOut(one, news, members[0]?.backLevel)));
     const movedHere = [...here.filter(({ before }) => before.isNew).map(({ member }) => member), ...out];
     movedHere.filter(({ userId }) => !moved.includes(userId)).forEach(({ userId }) => hub.circleChanged(userId));
   }
@@ -212,13 +212,17 @@ function toMember(member: Hearer, before: Before, { lines, ended }: ChatNews, ap
   if (before.readSeq !== readSeq) messages.push({ type: "SOCIAL_TEAM_READ", seq: readSeq, unread });
   // Somebody asks no more to be let in: no line tells that.
   if (messages.length === 0 && before.unread.teamRequests !== unread.teamRequests) messages.push(changed("applications", unread));
-  return messages;
+  return [...messages, ...boxesOf(before, member.backLevel)];
 }
 
-/** Their own removal is the last line they hear. */
-const toWhoIsOut = (one: Hearer, { lines }: ChatNews): readonly Message[] => [
+/** To whom the crystal may have given something back since they were told last: whether a box is there their pages ask by themselves. */
+const boxesOf = (before: Hearer, backLevel: number | undefined): readonly Message[] => (before.backLevel === backLevel ? [] : [{ type: "SOCIAL_PARCEL" }]);
+
+/** Their own removal is the last line they hear. `backLevel`: that of the team now; `undefined`, if nobody is in it to say so. */
+const toWhoIsOut = (one: Hearer, { lines }: ChatNews, backLevel: number | undefined): readonly Message[] => [
   ...lines.filter(({ line, authorId }) => line.kind === "removed" && authorId === one.userId && line.seq > one.lastSeq).map((told) => lineTo(one, told, NOTHING_WAITS)),
-  changed("self", NOTHING_WAITS)
+  changed("self", NOTHING_WAITS),
+  ...boxesOf(one, backLevel)
 ];
 
 /** The end of a request, for `reader`. A yes or a no is a line of the chat too, and has its notice there. */

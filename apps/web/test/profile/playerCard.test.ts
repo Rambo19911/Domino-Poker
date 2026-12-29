@@ -138,8 +138,10 @@ describe("the player's own card", () => {
     expect(server.own.showcase).toEqual(["trophy.win-streak", "trophy.cup-champion"]);
   });
 
-  it("has room for every trophy there is to earn", () => {
-    expect(TROPHY_IDS.length, "with more than this, a full card needs a way to say so").toBeLessThanOrEqual(SHOWCASE_SIZE);
+  it("has room for every trophy there is to earn", async () => {
+    profileServer({ ...FULL, trophies: [...TROPHY_IDS] });
+    expect(shown(await opened(theirs())).trophies).toHaveLength(11);
+    expect(SHOWCASE_SIZE, "with fewer, a full card needs a way to say so").toBe(TROPHY_IDS.length);
   });
 
   it("hides its stats and shows them again at once", async () => {

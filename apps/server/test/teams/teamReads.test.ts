@@ -15,7 +15,7 @@ import { CREST, DAY, describeTeamsOverHttp, idOf, newPress, NOBODY, NOW, NOWHERE
 const HOUR = 3_600_000;
 const { maxMembers, disbandDays, rejoinDays, requestDays, awayDays, rankedMembers, listedTeams, trustDays, trustGames } = TEAM_CONFIG;
 /** The crystal of a team that has done nothing for it. */
-const NO_CRYSTAL = { invested: 0, playedDays: 0, isOpen: true, paid: null };
+const NO_CRYSTAL = { invested: 0, playedDays: 0, isOpen: true, knownLevel: 0, paid: null };
 const NEEDS = { days: { done: 0, needed: trustDays }, games: { done: 0, needed: trustGames } };
 /** A sum that stands nowhere but in a bank. */
 const BANK = 918_273_645;
@@ -228,7 +228,7 @@ describeTeamsOverHttp("what one can read in Teams", (world) => {
         const { crystal, level, members } = await mine<Mate | Leader>(who);
         return [crystal, level, members.map(({ player, invested }) => [player.name, invested])];
       };
-      const all = { invested: 1_000_005, playedDays: 0, isOpen: true, paid: null };
+      const all = { invested: 1_000_005, playedDays: 0, isOpen: true, knownLevel: 0, paid: null };
       for (const who of ["ann", "ben", "cid"]) expect(await seenBy(who)).toEqual([all, 1, [["ann", 100_000], ["ben", 900_005], ["cid", 0]]]);
 
       // Who comes back begins anew, and the crystal keeps what they gave.
@@ -237,13 +237,13 @@ describeTeamsOverHttp("what one can read in Teams", (world) => {
       expect(await seenBy("cid")).toEqual([all, 1, [["ann", 100_000], ["cid", 0]]]);
       pass(1);
       await letIn("ann", teamId, "ben");
-      expect(await seenBy("ben")).toEqual([all, 1, [["ann", 100_000], ["cid", 0], ["ben", 0]]]);
+      expect(await seenBy("ben")).toEqual([{ ...all, knownLevel: 1 }, 1, [["ann", 100_000], ["cid", 0], ["ben", 0]]]);
 
       turned.isCrystalOn = false;
       expect(await seenBy("cid")).toMatchObject([{ ...all, isOpen: false }, 1, expect.anything()]);
       turned.isCrystalOn = true;
       await sql(`UPDATE teams SET invested = @1, played_days = 34`, CRYSTAL_PRICE);
-      expect((await seenBy("cid"))[0]).toEqual({ invested: CRYSTAL_PRICE, playedDays: 34, isOpen: false, paid: null });
+      expect((await seenBy("cid"))[0]).toEqual({ invested: CRYSTAL_PRICE, playedDays: 34, isOpen: false, knownLevel: 0, paid: null });
     });
 
     it("each member sees who has played today, what the crystal paid for yesterday and their own part of it, until they have seen it on one of their devices", async () => {
@@ -293,6 +293,27 @@ describeTeamsOverHttp("what one can read in Teams", (world) => {
       pass(DAY);
       await round();
       expect([await paid("ben"), (await mine<Mate>("ben")).crystal!.playedDays]).toEqual([null, 93]);
+    });
+
+    it("each member reads which level they have seen the crystal grow to, on whatever device; who joins knows the one of then", async () => {
+      const teamId = await annsTeam();
+      const known = async (who: Name) => (await mine<Mate | Leader>(who)).crystal!.knownLevel;
+      const saw = (who: Name, level: number, team = teamId) => press(who, "seen", { teamId: team, level });
+      await sql(`UPDATE teams SET level = 4, invested = 10000000`);
+      expect([await known("ann"), await known("ben")]).toEqual([0, 0]);
+      for (const level of [2, 4]) expect(await saw("ben", level)).toEqual({ read: true });
+      // The other device says only now what it has shown.
+      await saw("ben", 3);
+      await saw("ann", 4, NOWHERE);
+      expect([await known("ann"), await known("ben")]).toEqual([0, 4]);
+      await letIn("ann", teamId, "cid");
+      expect(await known("cid")).toBe(4);
+      await sql(`UPDATE teams SET level = 6`);
+      expect([await known("ann"), await known("ben"), await known("cid")]).toEqual([0, 4, 4]);
+      // Who comes back knows it as it is then.
+      await press("ben", "leave", { teamId });
+      await letIn("ann", teamId, "ben");
+      expect(await known("ben")).toBe(6);
     });
 
     it("nobody's purse is told to anybody, not even by the share of who is removed", async () => {

@@ -44,6 +44,8 @@ export const parcelWhySchema = z.discriminatedUnion("of", [
   z.object({ of: z.literal("bonusCame"), name: z.string() }),
   /** So many friends who came by the player's link play. */
   z.object({ of: z.literal("friendsPlay"), count: z.int().positive() }),
+  /** A part of the player's own coins, for the level the crystal of their team has reached. Both as they were then. */
+  z.object({ of: z.literal("crystalBack"), team: z.string(), level: z.int().positive() }),
   /** A thing whose name and kind say enough. */
   z.object({ of: z.literal("newThing") })
 ]);

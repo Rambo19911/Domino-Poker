@@ -8,6 +8,7 @@ const REASON_TEXT: Readonly<Record<string, string>> = {
   team_create: "Teams: price of founding",
   team_deposit: "Teams: put into a bank",
   crystal_invest: "Teams: invested in a crystal",
+  crystal_back: "Teams: a tenth back from a crystal",
   team_grant: "Teams: given from a bank",
   team_share: "Teams: share of a bank",
   team_burned: "Teams: burned with a bank",

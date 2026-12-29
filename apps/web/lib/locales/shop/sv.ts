@@ -405,5 +405,7 @@ export const sv = {
   trophyClubHost: "Bjud in {friends} vänner som spelar",
   fromFriends: "Bjud in {friends} vänner som spelar",
 
-  trophyTeamFounder: "Skapa ett lag"
+  trophyTeamFounder: "Skapa ett lag",
+
+  trophyCrystalKeeper: "Investera {coins} mynt i ditt lags kristall innan den når nivå {level}"
 } as const satisfies ShopMessages;

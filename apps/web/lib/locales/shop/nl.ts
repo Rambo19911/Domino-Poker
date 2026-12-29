@@ -405,5 +405,7 @@ export const nl = {
   trophyClubHost: "Nodig {friends} vrienden uit die echt spelen",
   fromFriends: "Nodig {friends} vrienden uit die echt spelen",
 
-  trophyTeamFounder: "Maak een team"
+  trophyTeamFounder: "Maak een team",
+
+  trophyCrystalKeeper: "Investeer {coins} munten in het kristal van je team voordat het level {level} bereikt"
 } as const satisfies ShopMessages;

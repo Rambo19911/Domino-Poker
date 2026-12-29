@@ -4,8 +4,9 @@
  */
 import { z } from "zod";
 
-import { TREE_STEPS } from "./economy.js";
+import { CRYSTAL_KEEPERS, TREE_STEPS } from "./economy.js";
 import { publicLoadoutSchema } from "./loadout.js";
+import { keeperCoins } from "./teams/crystal.js";
 
 interface Trophy {
   readonly id: `trophy.${string}`;
@@ -15,6 +16,14 @@ interface Trophy {
   /** Nobody can earn it yet: it is told to no one and has no rule. */
   readonly hidden?: true;
 }
+
+/** At which level of their team's crystal each of these trophies is given. */
+export const KEEPER_TROPHIES = { "trophy.emerald-keeper": CRYSTAL_KEEPERS.levels[0], "trophy.sapphire-keeper": CRYSTAL_KEEPERS.levels[1] } as const;
+
+const keeperCondition = (trophy: keyof typeof KEEPER_TROPHIES): string => {
+  const level = KEEPER_TROPHIES[trophy];
+  return `Invest ${keeperCoins(level).toLocaleString("en-US")} coins in the crystal of your team before it reaches level ${level}`;
+};
 
 /** Every trophy, in the order they are shown. */
 export const TROPHIES = [
@@ -27,6 +36,8 @@ export const TROPHIES = [
   { id: "trophy.high-roller", name: "High Roller", condition: "Own goods worth 10,000,000" },
   { id: "trophy.club-host", name: "Club Host", condition: "Invite 25 friends who play" },
   { id: "trophy.team-founder", name: "Team Founder", condition: "Create a team" },
+  { id: "trophy.emerald-keeper", name: "Emerald Keeper", condition: keeperCondition("trophy.emerald-keeper") },
+  { id: "trophy.sapphire-keeper", name: "Sapphire Keeper", condition: keeperCondition("trophy.sapphire-keeper") },
   { id: "trophy.winter-crown", name: "Winter Crown", condition: "Collect all four winter items", hidden: true }
 ] as const satisfies readonly Trophy[];
 

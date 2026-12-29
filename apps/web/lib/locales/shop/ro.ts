@@ -405,5 +405,7 @@ export const ro = {
   trophyClubHost: "Invită {friends} de prieteni care joacă",
   fromFriends: "Invită {friends} prieteni care joacă",
 
-  trophyTeamFounder: "Creează o echipă"
+  trophyTeamFounder: "Creează o echipă",
+
+  trophyCrystalKeeper: "Investește {coins} de monede în cristalul echipei tale înainte să ajungă la nivelul {level}"
 } as const satisfies ShopMessages;

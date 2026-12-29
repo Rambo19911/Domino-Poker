@@ -405,5 +405,7 @@ export const pl = {
   trophyClubHost: "Zaproś {friends} znajomych, którzy grają",
   fromFriends: "Zaproś {friends} znajomych, którzy grają",
 
-  trophyTeamFounder: "Utwórz drużynę"
+  trophyTeamFounder: "Utwórz drużynę",
+
+  trophyCrystalKeeper: "Zainwestuj {coins} monet w kryształ swojej drużyny, zanim osiągnie poziom {level}"
 } as const satisfies ShopMessages;

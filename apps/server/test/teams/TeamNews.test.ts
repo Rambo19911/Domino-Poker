@@ -17,6 +17,8 @@ describe("TeamNews", () => {
   /** The one team, as the database has it: whoever is in it, and how many lines there are. */
   let members: string[];
   let lastSeq: number;
+  /** The last of the crystal's levels that has given its members something back. */
+  let backLevel: number;
   let online: Set<string>;
   let heard: string[];
   let asked: string[];
@@ -25,10 +27,10 @@ describe("TeamNews", () => {
   let meanwhile: (() => void) | undefined;
 
   beforeEach(() => {
-    [members, lastSeq, online, heard, asked, logged, meanwhile] = [["ann", "ben"], 5, new Set(["ann", "ben"]), [], [], [], undefined];
+    [members, lastSeq, backLevel, online, heard, asked, logged, meanwhile] = [["ann", "ben"], 5, 5, new Set(["ann", "ben"]), [], [], [], undefined];
   });
 
-  const hearer = (userId: string): Hearer => ({ userId, teamId: "owls", isLeader: userId === "ann", lastSeq, readSeq: 5, unread: { team: lastSeq - 5, teamRequests: 0 } });
+  const hearer = (userId: string): Hearer => ({ userId, teamId: "owls", isLeader: userId === "ann", lastSeq, readSeq: 5, backLevel, unread: { team: lastSeq - 5, teamRequests: 0 } });
   const lines = (after: number, upTo: number): ChatNews["lines"] =>
     Array.from({ length: upTo - after }, (_, n) => ({ line: { seq: after + 1 + n, at: 1, kind: "level", level: 1 }, authorId: null, byId: null }));
   const answer = async <T>(what: string, value: () => T): Promise<T> => {
@@ -139,7 +141,34 @@ describe("TeamNews", () => {
     members = [];
     news.tell({ teamId: "owls" });
     await news.settled();
-    expect([asked, heard]).toEqual([["hearers", "hearers"], ["ben: self", "ben: circle"]]);
+    expect([asked, heard]).toEqual([["hearers", "hearers"], ["ben: self", "ben: SOCIAL_PARCEL", "ben: circle"]]);
+  });
+
+  it("whoever is in the team when a level gives something back looks for a box, once, whatever else was told with it; who comes after it knows already", async () => {
+    const news = start();
+    await news.comes("ann");
+    backLevel = 10;
+    write(news);
+    await news.settled();
+    expect(heard.splice(0)).toEqual(["ann: 6", "ann: SOCIAL_PARCEL"]);
+    await news.comes("ben");
+    write(news);
+    news.tell({ teamId: "owls", isPaid: true });
+    await news.settled();
+    expect(heard).toEqual(["ann: 7", "ben: 7", "ann: bank", "ben: bank"]);
+  });
+
+  it("so does who is out of it by the time the news are read: the level may have come with their going. Nobody can tell of a team in which nobody is", async () => {
+    const news = start();
+    for (const name of ["ann", "ben"]) await news.comes(name);
+    [members, backLevel] = [["ann"], 10];
+    news.tell({ teamId: "owls", moved: ["ben"] });
+    await news.settled();
+    expect(heard.splice(0)).toEqual(["ben: circle", "ann: SOCIAL_PARCEL", "ben: self", "ben: SOCIAL_PARCEL"]);
+    members = [];
+    news.tell({ teamId: "owls", moved: ["ann"] });
+    await news.settled();
+    expect(heard).toEqual(["ann: circle", "ann: self", "ann: SOCIAL_PARCEL"]);
   });
 
   it("asks nothing when nobody is here, and for no lines when nobody of the team is", async () => {
@@ -222,6 +251,13 @@ describe("TeamNews", () => {
       write(first!);
       await Promise.all([first!.settled(), second!.settled()]);
       expect(heard.filter((news) => news.startsWith("2 "))).toEqual(["2 ben: circle", "2 ben: self"]);
+    });
+
+    it("what a level gives back is told by both, whichever paid it", async () => {
+      backLevel = 10;
+      first!.tell({ teamId: "owls" });
+      await Promise.all([first!.settled(), second!.settled()]);
+      expect([...heard].sort()).toEqual(["1 ann: SOCIAL_PARCEL", "2 ben: SOCIAL_PARCEL"]);
     });
 
     it("what was not heard while the way was cut is told when it is there again", async () => {

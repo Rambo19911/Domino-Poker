@@ -25,7 +25,8 @@ const WORDS: { readonly [Of in Exclude<ParcelWhy["of"], "newThing">]: (why: Extr
   friendInvited: (_why, { friends }) => friends("previewFriend"),
   fiveGames: (_why, { parcels }) => parcels("fiveGames"),
   bonusCame: ({ name }, { friends }) => friends("bonusCame", { name }),
-  friendsPlay: ({ count }, { friends }) => friends("rewardCame", { count })
+  friendsPlay: ({ count }, { friends }) => friends("rewardCame", { count }),
+  crystalBack: ({ level }, { parcels }) => parcels("crystalLevel", { level })
 };
 
 const NEW: Readonly<Record<ThingKind, keyof ParcelsMessages>> = { title: "newTitle", avatar_frame: "newFrame", medallion: "newEmblem", trophy: "newTrophy" };
@@ -47,7 +48,9 @@ export type Saying = (locale: Locale) => ParcelReward;
 /** Undefined for a thing this page does not know: it waits for a newer one. */
 export function sayingOf({ coins, item, why }: Parcel): Saying | undefined {
   const tongueOf = (locale: Locale): Tongue => ({ parcels: parcelTexts(locale), friends: friendTexts(locale) });
-  if (item === null) return why.of === "newThing" ? undefined : (locale) => ({ coins, why: reasonIn(why, tongueOf(locale)) });
+  // Whose crystal it was: they may be in another team by now.
+  const whose = why.of === "crystalBack" ? { note: why.team } : {};
+  if (item === null) return why.of === "newThing" ? undefined : (locale) => ({ coins, why: reasonIn(why, tongueOf(locale)), ...whose });
   const thing = parcelThing(item);
   if (thing === undefined) return undefined;
   const picture = artPath(item);

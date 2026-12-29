@@ -158,7 +158,7 @@ describe("the loop of Teams", () => {
   it("has the crystal pay for a day as it closes it, and for the days on which it was switched off in the first round after it is on again, also of another server", async () => {
     const { waits } = await start();
     const teamId = await found("ann");
-    rows(`UPDATE teams SET invested = 96000000, played_days = 90, level = 10 WHERE id = '${teamId}'`);
+    rows(`UPDATE teams SET invested = 96000000, played_days = 90, level = 10, back_level = 10 WHERE id = '${teamId}'`);
     here.set("ann", now);
     await waits("ann");
     heard.length = 0;
@@ -180,6 +180,41 @@ describe("the loop of Teams", () => {
     await start();
     await roundAt(now + MINUTE);
     expect([paid(), log]).toEqual([[149_500, 149_500, 149_500], []]);
+  });
+
+  it("gives the members back what a level brings them, when it comes with a day, and in its first round for one an older release has reached: their pages look for the box once it is there", async () => {
+    const { waits } = await start();
+    const teamId = await found("ann");
+    put(teamId, "bob");
+    const boxes = () => rows("SELECT user_id, coins FROM parcels ORDER BY user_id, coins");
+    const give = (id: string, amount: number) => rows(`INSERT INTO crystal_investments (id, team_id, user_id, amount, created_at) VALUES ('${id} ${amount}', '${teamId}', '${id}', ${amount}, ${now})`);
+    // The day that is missing for the fifth level.
+    rows(`UPDATE teams SET invested = 96000000, played_days = 20, level = 4 WHERE id = '${teamId}'`);
+    give("bob", 400);
+    await play("ann", now);
+    for (const id of ["ann", "bob"]) {
+      here.set(id, now);
+      await waits(id);
+    }
+    heard.length = 0;
+    const parcel = (id: string) => [id, { type: "SOCIAL_PARCEL" }];
+    const looks = async () => {
+      await module!.settled();
+      return heard.splice(0).filter(([, { type }]) => type === "SOCIAL_PARCEL");
+    };
+    await roundAt(MIDNIGHT + DAY + MINUTE);
+    expect([boxes(), await looks()]).toEqual([[], []]);
+    await roundAt(MIDNIGHT + DAY + 2 * MINUTE);
+    expect([boxes(), await looks()]).toEqual([[{ user_id: "bob", coins: 40 }], [parcel("ann"), parcel("bob")]]);
+    await roundAt(now + MINUTE);
+    expect([boxes().length, await looks()]).toEqual([1, []]);
+
+    // As the older release does it: it writes the level and nothing else.
+    await module!.stop();
+    give("bob", 700);
+    rows(`UPDATE teams SET played_days = 90, level = 10 WHERE id = '${teamId}'`);
+    await start();
+    expect([boxes(), log]).toEqual([[{ user_id: "bob", coins: 40 }, { user_id: "bob", coins: 70 }], []]);
   });
 
   describe("who leads", () => {

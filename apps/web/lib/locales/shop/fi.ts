@@ -405,5 +405,7 @@ export const fi = {
   trophyClubHost: "Kutsu {friends} ystävää, jotka pelaavat",
   fromFriends: "Kutsu {friends} ystävää, jotka pelaavat",
 
-  trophyTeamFounder: "Luo joukkue"
+  trophyTeamFounder: "Luo joukkue",
+
+  trophyCrystalKeeper: "Sijoita {coins} kolikkoa joukkueesi kristalliin, ennen kuin se nousee tasolle {level}"
 } as const satisfies ShopMessages;
