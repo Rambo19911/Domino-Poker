@@ -172,6 +172,7 @@ export const ro = {
   waitingForLeader: "În așteptarea căpitanului",
   online: "online",
   today: "azi",
+  yesterday: "ieri",
   daysAgo: {
     one: "{count} zi",
     few: "{count} zile",
@@ -192,6 +193,7 @@ export const ro = {
   removeReason: "Motiv, dacă vrei",
   toEach: "Fiecărui membru",
   staysForGood: "Ce investești rămâne definitiv în cristal.",
+  depositStays: "Ce depui în vistierie rămâne echipei.",
   nextPays: "Nivelul {next} plătește {coins} pe zi",
   levelPays: "Nivelul {level}: {now} pe zi, înainte {before}",
   daysPlayed: "Zile jucate: {done} din {days}",

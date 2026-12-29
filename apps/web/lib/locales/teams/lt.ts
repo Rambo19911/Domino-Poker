@@ -172,6 +172,7 @@ export const lt = {
   waitingForLeader: "Laukiama kapitono",
   online: "tinkle",
   today: "šiandien",
+  yesterday: "vakar",
   daysAgo: {
     one: "prieš {count} dieną",
     few: "prieš {count} dienas",
@@ -192,6 +193,7 @@ export const lt = {
   removeReason: "Priežastis, jei norite",
   toEach: "Kiekvienam nariui",
   staysForGood: "Tai, ką investuojate, lieka kristale visam laikui.",
+  depositStays: "Tai, ką įnešate į iždą, lieka komandai.",
   nextPays: "{next} lygis moka {coins} per dieną",
   levelPays: "{level} lygis: {now} per dieną, anksčiau {before}",
   daysPlayed: "Sužaista dienų: {done} iš {days}",

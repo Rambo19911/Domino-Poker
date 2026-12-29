@@ -16,7 +16,7 @@ import { chatHistory, RESULT, seatFrame, seatsOf, type SeatFrameInput } from "..
 import { playedFrames } from "../../apps/web/test/cup/played";
 import { patronsOf, viewOf } from "../../apps/web/test/cup/views";
 import { keyOf } from "../../apps/web/test/publicKey";
-import { asLeader, asMember, toJoin } from "../../apps/web/test/teams/answers";
+import { asLeader, asMember, person, toJoin } from "../../apps/web/test/teams/answers";
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE, mockCup, mockLive, START, STATES } from "./cup-mocks";
 import { openDomino } from "./full-tables";
@@ -249,6 +249,18 @@ const MARTA = "0123456789abcdef0123456789abcdef";
 const LEVELS = ["bot.sage.apprentice", "bot.sage.tactician", "bot.sage.the-sage", "bot.sage.match-analyst"];
 const people = ["Marta", "Long_Name_Of_20_Char", "Aleks77", "Cids"];
 const listed = people.map((username, nth) => ({ rank: nth + 1, publicKey: nth === 0 ? MARTA : keyOf(username), username, avatar: `avatar-0${nth + 1}`, wins: 40 - nth, losses: 10 + nth, gamesPlayed: 50, winRate: (40 - nth) / 50, language: "en" }));
+/** All that can be told of a team's coins, and so few rows that none lies under the fade at the foot. */
+const BOOK_OF_THE_BANK = (() => {
+  const [leader, member] = [person("Long_Name_Of_20_Char"), person("Aleks77")];
+  const noon = new Date().setHours(12, 0, 0, 0);
+  const rows = [
+    { at: noon, delta: -500_000, reason: "grant", member: leader, by: leader },
+    { at: noon - 86_400_000, delta: -888_888_888, reason: "grant", member, by: leader },
+    { at: noon - 86_400_001, delta: 888_888_888_888, reason: "deposit", member: leader, by: leader },
+    { at: noon - 40 * 86_400_000, delta: -75_000, reason: "share", member, by: null }
+  ].map((row) => ({ ...row, balance: 888_888_888_888 }));
+  return { rows, next: null };
+})();
 const accountAnswers = (language: string): Record<string, unknown> => ({
   "/auth/me": { user: { id: "windows-e2e", publicKey: MARTA, username: "Marta", avatar: "avatar-02" }, stats: { wins: 17, losses: 24, gamesPlayed: 41 }, rankBadge: null, balance: 9_000_000, language },
   "/store/owned": { owned: LEVELS },
@@ -514,7 +526,7 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await signIn(page);
     const code = "Z2Z2Z2";
     const widest = { name: "WWWWWWWWW WWWWWWWWWW", tag: "WWWW" };
-    const answers = { ...accountAnswers(look.language), "/teams/mine": asLeader(widest), [`/teams/by-invite/${code}`]: { team: toJoin("Foxes", widest) } };
+    const answers: Record<string, unknown> = { ...accountAnswers(look.language), "/teams/mine": asLeader(widest), [`/teams/by-invite/${code}`]: { team: toJoin("Foxes", widest) } };
     await serve(page, answers);
     const words = teamTexts(look.language as Locale);
     await page.goto("/#teams");
@@ -522,6 +534,33 @@ const SCENES: Readonly<Record<string, Scene>> = {
     const invite = await open(page.locator(".tmFree button").first(), page.locator(".teamInvite"));
     await look("team-invite", invite, EVERY_THEME);
     await escape(page, invite);
+
+    // A bank that is as rich as one can be, and all the coins of a full purse for it.
+    answers["/teams/mine"] = asLeader({ ...widest, bank: 888_888_888_888 });
+    answers["/teams/history"] = BOOK_OF_THE_BANK;
+    await page.reload();
+    if (look.phone) await page.getByRole("tab", { name: words("bank") }).click();
+    const [toDeposit, deposit] = [page.getByRole("button", { name: words("deposit"), exact: true }), page.locator(".tmAmount")];
+    await open(toDeposit, deposit);
+    await deposit.getByRole("button", { name: words("all"), exact: true }).click();
+    await look("team-deposit", deposit, EVERY_THEME);
+    await deposit.getByRole("textbox").fill("999999999");
+    await look("team-deposit-too-much", deposit);
+    await escape(page, deposit);
+    const history = await open(page.getByRole("button", { name: words("history"), exact: true }), page.locator(".tmHistory"));
+    await expect(history.getByRole("listitem")).toHaveCount(BOOK_OF_THE_BANK.rows.length);
+    await look("team-history", history, EVERY_THEME);
+    await escape(page, history);
+    answers["/teams/mine"] = asMember({ depositNeeds: { days: { done: 5, needed: 5 }, games: { done: 12, needed: 20 } } });
+    answers["/teams/history"] = { rows: [], next: null };
+    await page.reload();
+    if (look.phone) await page.getByRole("tab", { name: words("bank") }).click();
+    await look("team-deposit-not-yet", await open(toDeposit, deposit), EVERY_THEME);
+    await escape(page, deposit);
+    await open(page.getByRole("button", { name: words("history"), exact: true }), history);
+    await expect(history).toContainText(words("historyEmpty"));
+    await look("team-history-empty", history);
+    await escape(page, history);
 
     answers["/teams/mine"] = asMember();
     await page.goto(`/#team=${code}`);

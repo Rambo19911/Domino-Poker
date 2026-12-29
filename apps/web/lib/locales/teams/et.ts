@@ -170,6 +170,7 @@ export const et = {
   waitingForLeader: "Ootab kapteni vastust",
   online: "võrgus",
   today: "täna",
+  yesterday: "eile",
   daysAgo: {
     one: "{count} päev",
     other: "{count} päeva"
@@ -189,6 +190,7 @@ export const et = {
   removeReason: "Põhjus, kui soovid",
   toEach: "Igale liikmele",
   staysForGood: "Investeeritu jääb kristalli lõplikult.",
+  depositStays: "See, mille kassasse paned, jääb tiimile.",
   nextPays: "{next}. tase toob {coins} päevas",
   levelPays: "{level}. tase: {now} päevas, varem {before}",
   daysPlayed: "Mängitud päevi: {done}/{days}",

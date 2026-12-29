@@ -174,6 +174,7 @@ export const uk = {
   waitingForLeader: "Чекаємо на капітана",
   online: "онлайн",
   today: "сьогодні",
+  yesterday: "вчора",
   daysAgo: {
     one: "{count} день тому",
     few: "{count} дні тому",
@@ -195,6 +196,7 @@ export const uk = {
   removeReason: "Причина (необов'язково)",
   toEach: "Кожному учаснику",
   staysForGood: "Усе вкладене залишається в кристалі назавжди.",
+  depositStays: "Усе, що ви вносите до скарбниці, залишається в команді.",
   nextPays: "Рівень {next} дає {coins} на день",
   levelPays: "Рівень {level}: {now} на день (було {before})",
   daysPlayed: "Зіграно днів: {done} із {days}",

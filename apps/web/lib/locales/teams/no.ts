@@ -170,6 +170,7 @@ export const no = {
   waitingForLeader: "Venter på kapteinen",
   online: "på nett",
   today: "i dag",
+  yesterday: "i går",
   daysAgo: {
     one: "{count} dag",
     other: "{count} dager"
@@ -189,6 +190,7 @@ export const no = {
   removeReason: "Grunn, om du vil",
   toEach: "Til hvert medlem",
   staysForGood: "Det du investerer, blir i krystallen for godt.",
+  depositStays: "Det du setter inn i kassen, blir hos laget.",
   nextPays: "Nivå {next} gir {coins} om dagen",
   levelPays: "Nivå {level}: {now} om dagen, tidligere {before}",
   daysPlayed: "{done} av {days} dager spilt",

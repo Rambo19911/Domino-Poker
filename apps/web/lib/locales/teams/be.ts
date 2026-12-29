@@ -174,6 +174,7 @@ export const be = {
   waitingForLeader: "Чакае адказу капітана",
   online: "анлайн",
   today: "сёння",
+  yesterday: "учора",
   daysAgo: {
     one: "{count} дзень таму",
     few: "{count} дні таму",
@@ -195,6 +196,7 @@ export const be = {
   removeReason: "Прычына (па жаданні)",
   toEach: "Кожнаму ўдзельніку",
   staysForGood: "Укладзеныя манеты застаюцца ў крышталі назаўсёды.",
+  depositStays: "Усё, што вы ўносіце ў касу, застаецца ў каманды.",
   nextPays: "Узровень {next} прыносіць {coins} за дзень",
   levelPays: "Узровень {level}: {now} за дзень, раней {before}",
   daysPlayed: "Згуляна дзён: {done} з {days}",

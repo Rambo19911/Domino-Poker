@@ -169,6 +169,7 @@ export const en = {
   waitingForLeader: "Waiting for the leader",
   online: "online",
   today: "today",
+  yesterday: "yesterday",
   daysAgo: {
     one: "{count} day",
     other: "{count} days"
@@ -188,6 +189,7 @@ export const en = {
   removeReason: "Reason, if you like",
   toEach: "To each member",
   staysForGood: "What you invest stays in the crystal for good.",
+  depositStays: "What you put into the bank stays with the team.",
   nextPays: "Level {next} pays {coins} a day",
   levelPays: "Level {level}: {now} a day, before {before}",
   daysPlayed: "{done} of {days} days played",

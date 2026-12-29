@@ -170,6 +170,7 @@ export const fi = {
   waitingForLeader: "Odotetaan kapteenia",
   online: "verkossa",
   today: "tänään",
+  yesterday: "eilen",
   daysAgo: {
     one: "{count} päivä",
     other: "{count} päivää"
@@ -189,6 +190,7 @@ export const fi = {
   removeReason: "Syy, jos haluat",
   toEach: "Jokaiselle jäsenelle",
   staysForGood: "Sijoittamasi kolikot jäävät kristalliin pysyvästi.",
+  depositStays: "Kassaan laittamasi kolikot jäävät joukkueelle.",
   nextPays: "Taso {next} tuottaa {coins} päivässä",
   levelPays: "Taso {level}: {now} päivässä, aiemmin {before}",
   daysPlayed: "Päiviä pelattu: {done}/{days}",

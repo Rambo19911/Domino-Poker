@@ -170,6 +170,7 @@ export const nl = {
   waitingForLeader: "Wachten op de aanvoerder",
   online: "online",
   today: "vandaag",
+  yesterday: "gisteren",
   daysAgo: {
     one: "{count} dag",
     other: "{count} dagen"
@@ -189,6 +190,7 @@ export const nl = {
   removeReason: "Reden, als je wilt",
   toEach: "Aan elk lid",
   staysForGood: "Wat je investeert, blijft voorgoed in het kristal.",
+  depositStays: "Wat je in de kas stort, blijft bij het team.",
   nextPays: "Level {next} keert {coins} per dag uit",
   levelPays: "Level {level}: {now} per dag, voorheen {before}",
   daysPlayed: "Dagen gespeeld: {done} van {days}",

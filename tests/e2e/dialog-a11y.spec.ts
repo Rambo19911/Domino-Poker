@@ -3,7 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { THEME_IDS } from "../../apps/web/lib/theme";
 import { keyOf } from "../../apps/web/test/publicKey";
-import { asLeader, asMember, toJoin } from "../../apps/web/test/teams/answers";
+import { asLeader, asMember, person, toJoin } from "../../apps/web/test/teams/answers";
 import { LAPTOP, playServer } from "./decor-parts";
 import { friendsOf } from "./lobby-parts";
 import { newcomer } from "./newcomer";
@@ -260,6 +260,62 @@ test.describe("dialog accessibility", () => {
     await expect(ways.first()).toBeFocused();
     // The layer under it is still there.
     await expect(page.locator(".teamsLayer")).toBeVisible();
+  });
+
+  test("coins are put into the bank, and its history is read, with the keyboard alone", async ({ page }) => {
+    const at = Date.now();
+    const rows = Array.from({ length: 30 }, (_, nth) => ({ at: at - nth, delta: 100, balance: 5_000, reason: "deposit", member: person("Ben"), by: person("Ben") }));
+    await playServer(page, { size: LAPTOP }, () => [], { "/teams/mine": asMember(), "/teams/deposit": { balance: 400, isNew: true }, "/teams/history": { rows, next: null } });
+    await page.goto("/#teams");
+    const bank = page.getByRole("region", { name: "Bank" });
+    const [toDeposit, toHistory] = ["Deposit", "History"].map((name) => bank.getByRole("button", { name, exact: true })) as [Locator, Locator];
+    const window = page.getByRole("dialog", { name: "Deposit to the bank" });
+    const openWith = async (way: Locator, opened: Locator): Promise<void> => {
+      await way.focus();
+      await expect(async () => {
+        if (!(await opened.isVisible())) await page.keyboard.press("Enter");
+        await expect(opened).toBeVisible({ timeout: 1_500 });
+      }).toPass();
+      await expectModalDialog(opened);
+      // It is seen a moment before the keyboard is in it.
+      await expect(opened.getByRole("button", { name: "Close" })).toBeFocused();
+    };
+    await openWith(toDeposit, window);
+    // The way out, three amounts, the field, all of it, and the button: round and back to the way out.
+    const stops: string[] = [];
+    for (let step = 0; step < 7; step += 1) {
+      stops.push(await page.evaluate(() => document.activeElement!.getAttribute("aria-label") ?? (document.activeElement!.textContent || document.activeElement!.tagName)));
+      await page.keyboard.press("Tab");
+    }
+    expect(stops).toEqual(["Close", "50", "100", "500", "INPUT", "All", "Deposit"]);
+    await expect(window.getByRole("button", { name: "Close" })).toBeFocused();
+    await window.getByRole("textbox", { name: "Amount" }).focus();
+    await page.keyboard.type("100");
+    // Enter in the field gives nothing away: that is the button's alone.
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    // Told with the button: what one has, what is left, and that it is the team's then.
+    const go = window.getByRole("button", { name: "Deposit 100" });
+    await expect(go).toBeFocused();
+    await expect(go).not.toHaveAttribute("aria-busy", "true");
+    await expect(go).toHaveAccessibleDescription("You have 500 Left after 400 What you put into the bank stays with the team.");
+    await page.keyboard.press("Enter");
+    await expect(window).toHaveCount(0);
+    await expect(toDeposit).toBeFocused();
+
+    const history = page.getByRole("dialog", { name: "Bank history" });
+    await openWith(toHistory, history);
+    // The list itself is a stop, so that the arrows move it.
+    await page.keyboard.press("Tab");
+    const list = history.getByRole("group", { name: "Bank history" });
+    await expect(list).toBeFocused();
+    await expect(history.getByRole("listitem")).toHaveCount(30);
+    await page.keyboard.press("End");
+    await expect.poll(() => list.evaluate((all) => all.scrollTop)).toBeGreaterThan(100);
+    await page.keyboard.press("Escape");
+    await expect(history).toHaveCount(0);
+    await expect(toHistory).toBeFocused();
   });
 
   test("the link of another team is told to a member once, and Enter closes it", async ({ page }) => {

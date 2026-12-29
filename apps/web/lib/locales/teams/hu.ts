@@ -170,6 +170,7 @@ export const hu = {
   waitingForLeader: "Várakozás a kapitányra",
   online: "online",
   today: "ma",
+  yesterday: "tegnap",
   daysAgo: {
     one: "{count} napja",
     other: "{count} napja"
@@ -189,6 +190,7 @@ export const hu = {
   removeReason: "Indoklás (nem kötelező)",
   toEach: "Minden tagnak",
   staysForGood: "Amit befektetsz, az végleg a kristályban marad.",
+  depositStays: "Amit a kasszába teszel, az a csapatnál marad.",
   nextPays: "A(z) {next}. szint napi kifizetése: {coins}",
   levelPays: "{level}. szint: napi {now} (korábban {before})",
   daysPlayed: "{done}/{days} játszott nap",

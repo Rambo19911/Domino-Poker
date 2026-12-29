@@ -12,7 +12,8 @@ import { keyOf } from "../publicKey";
 
 /** The layer of Teams by itself, as the lobby opens it, with the server of `server.ts` behind it. */
 
-export const [play, onClose, onSignIn] = [vi.fn(), vi.fn(), vi.fn()];
+/** `askPurse`: the page asks what is in the purse now. */
+export const [play, onClose, onSignIn, askPurse] = [vi.fn(), vi.fn(), vi.fn(), vi.fn()];
 export const everyPartIsOn = (): SwitchBoard => new SwitchBoard(async () => []);
 export const settle = (ms = 0): Promise<void> => act(async () => void (await new Promise((resolve) => setTimeout(resolve, ms))));
 
@@ -41,7 +42,7 @@ function layerOf({ who, locale = "en", switches = everyPartIsOn(), invite = null
   };
   return (
     <SwitchesContext.Provider value={switches}>
-      <CoinsContext.Provider value={{ signedIn: Boolean(who), balance: who ? balance : null, refresh: () => undefined }}>
+      <CoinsContext.Provider value={{ signedIn: Boolean(who), balance: who ? balance : null, refresh: askPurse }}>
         <SocialLineProvider token={isOnLine ? (auth.getToken() ?? null) : null}>
           <TeamsLayer
             auth={auth}

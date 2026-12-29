@@ -99,6 +99,32 @@ const martasTeam = (more = 0) =>
   });
 /** The parts of a member's row, none over another. */
 const MEMBER_PARTS = { "a face": ".tmMembers .cupAvatar", "a name": ".tmMate > span", "the crown": ".tmMate > img", "how long away": ".tmSeen", "a way to invite": ".tmFree button", "how many": ".tmMembers .tmPlaces" };
+/** The parts of the bank, and of its windows. */
+const BANK_PARTS = { "the safe": ".tmBank > .tmSafe", "its name": ".tmBank h3", "the way to the history": ".tmQuiet", "the sum": ".tmBank .tmBankSum", "the way to put coins in": ".tmPair .uiButton" };
+const DEPOSIT_PARTS = {
+  "the title": ".tmAmount h2",
+  "the way out": ".tmAmount .uiIconButton",
+  "what is in the bank": ".tmAmountPicture > div",
+  "an amount": ".tmAmount .cupDonateAmounts button",
+  "the name of the field": ".tmAmount .uiFieldLabel",
+  "what is wrong with it": ".tmAmount .uiFieldError",
+  "the field": ".tmAmount .uiFieldBox",
+  "what one has, and keeps": ".tmSums > div",
+  "that it stays": ".tmNote",
+  "the button": ".tmGo > .uiButton"
+};
+const HISTORY_PARTS = { "the title": ".tmHistory h2", "what is in the bank": ".tmHistory .tmCoins", "the way out": ".tmHistory .uiIconButton", "a day": ".tmHistory h3", "when": ".tmHistory time", "a face": ".tmHistory li > .cupAvatar", "who": ".tmHistory .tmMove", "how much": ".tmHistory li > b", "what was in it then": ".tmHistory .tmAfter" };
+/** As many digits as a team that has played for years could have. */
+const TWELVE_DIGITS = 888_888_888_888;
+/** One who puts in all of it and one who is given a part, with names as wide as one may be. */
+const largeMoves = () => {
+  const [from, to] = [person(WIDEST), { ...person("M"), name: "M".repeat(20) }];
+  const rows = [
+    { at: daysAgo(1) + 5, delta: -888_888_888, balance: TWELVE_DIGITS, reason: "grant", member: to, by: from },
+    { at: daysAgo(1), delta: TWELVE_DIGITS, balance: TWELVE_DIGITS, reason: "deposit", member: from, by: from }
+  ];
+  return { "/teams/history": { rows, next: null } };
+};
 const byInvite = (more = {}) => ({ [`/teams/by-invite/${INVITE}`]: { team: toJoin("Foxes", more) } });
 
 /** What stands in front of who is in no team, and beside it. */
@@ -195,6 +221,41 @@ test.describe("the layer of Teams", () => {
       expect(await page.locator(".tmMembers li:visible").evaluateAll((all) => [...new Set(all.map((one) => Math.round(one.getBoundingClientRect().height)))])).toEqual([isPhone ? 52 : size.width >= 1600 ? 43 : 31]);
     });
 
+  for (const size of [LAPTOP, FULL_HD, { width: 1280, height: 640 }, { width: 900, height: 650 }, { width: 844, height: 390 }, PHONE, SMALL_PHONE])
+    test(`has room in the bank and in its windows for twelve digits at ${size.width}x${size.height}`, async ({ page }) => {
+      const t = teamTexts("fi");
+      await openLayer(page, size, asMember({ bank: TWELVE_DIGITS }), { language: "fi", told: largeMoves(), coins: 2_000_000_000 });
+      if (size.width <= 820) await page.getByRole("tab", { name: t("bank") }).click();
+      /** What is wider than its own place, or reaches out of the part it is in. */
+      const tooWide = (part: string) =>
+        page.locator(part).evaluate((whole) => {
+          const { left, right } = (whole.closest(".tmLists, .tmPage") ?? whole).getBoundingClientRect();
+          const isOut = (one: Element): boolean => ((box) => box.width > 0 && (box.left < left - 0.5 || box.right > right + 0.5))(one.getBoundingClientRect());
+          return [...whole.querySelectorAll("*")].filter((one) => isOut(one) || (/^(?:P|BUTTON|DD|INPUT)$/u.test(one.tagName) && one.scrollWidth > one.clientWidth)).map((one) => `${one.tagName} ${one.className}`);
+        });
+      const sum = page.locator(".tmBank .tmBankSum");
+      await expect(sum).toHaveText(/^888.888.888.888$/u);
+      expect(await overlapsOf(page, BANK_PARTS)).toEqual([]);
+      expect(await tooWide(".tmBank > div")).toEqual([]);
+      expect(await sum.evaluate((line) => Number.parseFloat(getComputedStyle(line).fontSize)), "still the largest number there").toBeGreaterThan(18);
+
+      const [deposit, history] = [page.locator(".tmAmount"), page.locator(".tmHistory")];
+      await pressUntil(page.getByRole("button", { name: t("deposit"), exact: true }), deposit);
+      await deposit.getByRole("textbox").fill("9999999999");
+      await expect(deposit.locator(".uiFieldError")).toBeVisible();
+      expect(await overlapsOf(page, DEPOSIT_PARTS)).toEqual([]);
+      expect(await tooWide(".tmAmount .dialogScroll")).toEqual([]);
+      await expect(deposit).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press("Escape");
+      await expect(deposit).toHaveCount(0);
+
+      await pressUntil(page.getByRole("button", { name: t("history"), exact: true }), history);
+      await expect(history.getByRole("listitem")).toHaveCount(2);
+      expect(await overlapsOf(page, HISTORY_PARTS)).toEqual([]);
+      expect(await tooWide(".tmHistory")).toEqual([]);
+      await expect(history).toBeInViewport({ ratio: 1 });
+    });
+
   for (const size of [LAPTOP, FULL_HD, { width: 1280, height: 640 }, { width: 1100, height: 768 }, { width: 900, height: 650 }, PHONE, SMALL_PHONE])
     for (const [how, more] of [["", {}], [" by a leader's link", { invite: INVITE }]] as const)
       test(`has a place for all that is said to who has no team${how} at ${size.width}x${size.height}`, async ({ page }) => {
@@ -223,10 +284,11 @@ test.describe("the layer of Teams", () => {
   });
 
   for (const [who, mine, size, lines, more] of [
-    // The head has 4 lines, or 7 with its tabs; each list its name; and the members how many they are, and two for each of them.
-    ["a member of a team with the longest name", asMember(LONGEST), LAPTOP, 14, {}],
+    // The head has 4 lines, or 7 with its tabs; each list its name; the bank its sum and two ways on; and the members how many they are, and two for each of them.
+    ["a member of a team with the longest name", asMember(LONGEST), LAPTOP, 17, {}],
     ["a member on a phone", asMember(), PHONE, 7, {}],
-    ["the leader of one with empty places", martasTeam(), LAPTOP, 23, {}],
+    ["a member at the bank on a phone", asMember({ bank: TWELVE_DIGITS }), PHONE, 12, { tab: "bank" }],
+    ["the leader of one with empty places", martasTeam(), LAPTOP, 26, {}],
     ["the leader of a full one on a phone", martasTeam(5), PHONE, 29, { tab: "members" }],
     ["who has no team", null, LAPTOP, 28, {}],
     ["who has no team, by a leader's link", null, LAPTOP, 29, { invite: INVITE }],
@@ -308,7 +370,7 @@ test.describe("the way to Teams and back", () => {
       await expect(layer(page).getByRole("button", { name: labels.close })).toBeFocused();
       await expect(bar).toBeHidden();
       // Round once with the keyboard: only what is in the layer is reached, or the browser's own.
-      for (let step = 0; step < 9; step += 1) {
+      for (let step = 0; step < 11; step += 1) {
         await page.keyboard.press("Tab");
         expect(await page.evaluate(() => document.activeElement === document.body || document.activeElement!.closest(".teamsLayer") !== null || document.activeElement!.tagName === "NEXTJS-PORTAL")).toBe(true);
       }
@@ -391,6 +453,14 @@ test.describe("Teams on the real server", () => {
       return (await response.json()) as Answer;
     }
 
+    /** An account as old, and with as many games without bots, as it takes to put coins into a bank. */
+    async function cameToStay(db: Client, token: string): Promise<void> {
+      const { rows } = await db.query<{ user_id: string }>("SELECT user_id FROM auth_tokens WHERE token_hash = $1", [createHash("sha256").update(token).digest("hex")]);
+      const [id, since] = [rows[0]!.user_id, Date.now() - 30 * 24 * HOUR];
+      await db.query("UPDATE users SET created_at = $2 WHERE id = $1", [id, since]);
+      for (let nth = 0; nth < 20; nth += 1) await db.query("INSERT INTO player_game_results (id, user_id, mode, placement, round_count, bid_met, bid_exceeded, bid_missed, completed_at, away) VALUES ($1, $2, 'mp', 1, 7, 7, 0, 0, $3, 0)", [randomUUID(), id, since + (nth + 1) * HOUR]);
+    }
+
     /** A name, a tag and a crest nobody else has. */
     const newTeam = () => ({
       name: `Owls ${randomUUID().slice(0, 6).replaceAll(/\d/gu, "x")}`,
@@ -433,6 +503,54 @@ test.describe("Teams on the real server", () => {
       await ask(anna.token, "/teams/applications/answer", { teamId, player: applicants[0]!.u, accept: true });
       // The page hears of it by itself.
       await expect(layer(page).locator("h2")).toHaveText(team.name);
+    });
+
+    test("what one puts into the bank is there for all, and once, also when the answer to the press is lost", async ({ browser }) => {
+      const db = new Client({ connectionString: database! });
+      await db.connect();
+      const [anna, ben] = [await account(db, "anna", 12_495_000), await account(db, "ben", 700)];
+      await cameToStay(db, anna.token);
+      await db.end();
+      const { teamId } = await ask<{ teamId: string }>(anna.token, "/teams/create", { pressId: randomUUID(), ...newTeam() });
+      await ask(ben.token, "/teams/apply", { teamId });
+      await ask(anna.token, "/teams/applications/answer", { teamId, player: ben.key, accept: true });
+      const [annas, bens] = [await visit(browser, anna.token, "/#teams"), await visit(browser, ben.token, "/#teams")];
+      const [t, sumOf] = [teamTexts("en"), (page: Page) => layer(page).locator(".tmBank .tmBankSum")];
+      const deposit = (page: Page) => page.getByRole("dialog", { name: t("depositTitle") });
+      const toDeposit = (page: Page) => pressUntil(layer(page).getByRole("button", { name: t("deposit"), exact: true }), deposit(page));
+      for (const page of [annas, bens]) await expect(sumOf(page)).toHaveText("0");
+
+      // Of 12,500,000 with the first coins of an account, less what a team costs.
+      await toDeposit(annas);
+      const window = deposit(annas);
+      await window.getByRole("button", { name: "500,000", exact: true }).click();
+      await expect(window.getByRole("definition")).toHaveText(["2,500,000", "2,000,000"]);
+      // The page asks once more by itself: that answer is lost as well.
+      let lost = 0;
+      await annas.route("**/teams/deposit", async (route) => {
+        if (route.request().method() !== "POST" || lost === 2) return route.continue();
+        lost += 1;
+        await route.fetch();
+        return route.abort();
+      });
+      const go = window.getByRole("button", { name: t("doDeposit", { coins: 500_000 }) });
+      await go.click();
+      // The coins are there already, and only the player does not know it yet.
+      await expect(window).toContainText(t("noConnection"), { timeout: 15_000 });
+      await expect(sumOf(bens)).toHaveText("500,000");
+      await go.click();
+      await expect(window).toHaveCount(0);
+      for (const page of [annas, bens]) await expect(sumOf(page)).toHaveText("500,000");
+      expect((await ask<{ balance: number }>(anna.token, "/auth/me")).balance).toBe(2_000_000);
+
+      await layer(bens).getByRole("button", { name: t("history"), exact: true }).click();
+      await expect(bens.getByRole("dialog", { name: t("historyTitle") }).getByRole("listitem")).toHaveText([/^\d\d:\d\danna\w+\+500,000500,000$/u]);
+      await bens.keyboard.press("Escape");
+      // An account of today may not yet, and reads what is missing.
+      await toDeposit(bens);
+      await expect(deposit(bens)).toContainText(t("gateDays", { done: 0, days: TEAM_CONFIG.trustDays }));
+      await expect(deposit(bens)).toContainText(t("gateGames", { done: 0, games: TEAM_CONFIG.trustGames }));
+      await expect(deposit(bens).getByRole("textbox")).toHaveCount(0);
     });
 
     test("the leader and a member see the same team with its own crest, and who was put out of it a dot on Teams", async ({ browser }) => {

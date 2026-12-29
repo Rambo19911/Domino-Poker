@@ -172,6 +172,7 @@ export const sk = {
   waitingForLeader: "Čaká sa na kapitána",
   online: "online",
   today: "dnes",
+  yesterday: "včera",
   daysAgo: {
     one: "{count} deň",
     few: "{count} dni",
@@ -192,6 +193,7 @@ export const sk = {
   removeReason: "Dôvod, ak chcete",
   toEach: "Každému členovi",
   staysForGood: "To, čo investujete, zostáva v kryštáli natrvalo.",
+  depositStays: "To, čo vložíte do pokladnice, zostáva tímu.",
   nextPays: "Úroveň {next} vypláca {coins} denne",
   levelPays: "Úroveň {level}: {now} denne, predtým {before}",
   daysPlayed: "Odohrané dni: {done} z {days}",

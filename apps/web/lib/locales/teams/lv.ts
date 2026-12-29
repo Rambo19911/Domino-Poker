@@ -172,6 +172,7 @@ export const lv = {
   waitingForLeader: "Gaida līdera atbildi",
   online: "tiešsaistē",
   today: "šodien",
+  yesterday: "vakar",
   daysAgo: {
     zero: "pirms {count} dienām",
     one: "pirms {count} dienas",
@@ -192,6 +193,7 @@ export const lv = {
   removeReason: "Iemesls, ja vēlies",
   toEach: "Katram dalībniekam",
   staysForGood: "Ieguldītais paliek kristālā uz visiem laikiem.",
+  depositStays: "Tas, ko iemaksā bankā, paliek komandai.",
   nextPays: "{next}. līmenis dod {coins} dienā",
   levelPays: "{level}. līmenis: {now} dienā, iepriekš {before}",
   daysPlayed: "Dienas ar spēli: {done} no {days}",
