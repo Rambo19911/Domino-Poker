@@ -18,7 +18,7 @@ import { server, startServer } from "../teams/server";
 
 const HALL = ["/assets/teams/hall/winter.avif", "/assets/decor/base/stand-lacquer.avif"];
 const NEWCOMER: Viewer = { hasAccount: true, hasTeams: true, team: undefined, hall: HALL, moves: true, films: true, isPhone: false, worn: {}, sound: undefined, season: undefined, drawn: [] };
-const memberAt = (level: number, isNextNear = false): Viewer => ({ ...NEWCOMER, team: { level, isNextNear } });
+const memberAt = (level: number, isNextNear = false, known = level): Viewer => ({ ...NEWCOMER, team: { level, known, isNextNear } });
 const MEMBER = memberAt(7);
 const ofTeams = (paths: readonly string[]): readonly string[] => paths.filter((path) => path.includes("/teams/"));
 const size = (path: string): number => statSync(join(import.meta.dirname, "../../public", path.split("?")[0]!)).size;
@@ -35,10 +35,18 @@ describe("what is loaded ahead for Teams", () => {
 
   it("is after all else the loop of the team's own level, and only when the next one is near how it grows to that, with the picture this ends in", () => {
     expect(filmsAhead(MEMBER)).toEqual([crystalPictures(7).loop]);
-    expect(filmsAhead(memberAt(7, true))).toEqual([crystalPictures(7).loop, crystalPictures(8).still, crystalGrowth(8)]);
+    expect(filmsAhead(memberAt(7, true))).toEqual([crystalPictures(7).loop, crystalPictures(8).still, crystalGrowth(8), "/assets/sounds/crystal_level_1.mp3"]);
     expect(filmsAhead({ ...memberAt(7, true), moves: false, films: false }), "where nothing moves").toEqual([]);
     expect(filmsAhead({ ...MEMBER, films: false }), "it is a picture that moves, and no film").toEqual([crystalPictures(7).loop]);
     expect(filmsAhead({ ...memberAt(7, true), hasTeams: false })).toEqual([]);
+  });
+
+  it("is before all else how it has grown, for who has not seen it yet: the still they know, and the film and the sound of the last step", () => {
+    const away = memberAt(10, false, 7);
+    expect(assetsAhead(away)).toEqual(expect.arrayContaining([crystalPictures(7).still, crystalPictures(10).still]));
+    expect(filmsAhead(away)).toEqual([crystalGrowth(10), "/assets/sounds/crystal_level_10.mp3", crystalPictures(10).loop]);
+    const still: Viewer = { ...away, moves: false, films: false };
+    expect([assetsAhead(still).includes(crystalPictures(7).still), filmsAhead(still)], "where nothing moves the new one is simply there").toEqual([false, []]);
   });
 
   it("is for who is in no team the presentation: its films, or their last pictures where nothing moves", () => {
@@ -58,7 +66,7 @@ describe("what is loaded ahead for Teams", () => {
 
   it("fits with all the rest into what a computer loads, whatever the season and whoever they are", () => {
     const weights = (["winter", "spring", "summer", "autumn"] as const).flatMap((season) =>
-      [NEWCOMER, ...CRYSTAL_LEVELS.map((_, level) => memberAt(level, true)), memberAt(CRYSTAL_LEVELS.length)].map((who) => {
+      [NEWCOMER, ...CRYSTAL_LEVELS.map((_, level) => memberAt(level, true, 0)), memberAt(CRYSTAL_LEVELS.length, false, 0)].map((who) => {
         const viewer: Viewer = { ...who, season, sound: "sound.wood", hall: [`/assets/teams/hall/${season}.avif`], drawn: ["sp-room", "mp-room"].map((room) => `/assets/seasons/${season}/${room}.avif`) };
         return [...assetsAhead(viewer), ...filmsAhead(viewer)].reduce((sum, path) => sum + size(path), 0);
       })

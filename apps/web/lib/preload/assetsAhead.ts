@@ -17,6 +17,7 @@ import { SAFE } from "../teams/brand";
 import type { TeamAhead } from "../teams/crystal";
 import { crystalGrowth, crystalPictures, LAMP_LIGHT } from "../teams/crystalPictures";
 import { FILMS } from "../teams/films";
+import { soundOf } from "../teams/newLevel";
 import { treePicture } from "../tree/treeArt";
 
 /** Whose browser it is, as far as it decides what they will see next. */
@@ -68,21 +69,25 @@ type OfTeams = Pick<Viewer, "hasTeams" | "team" | "hall" | "moves" | "films">;
 const FILMS_OF_TEAMS = Object.values(FILMS);
 
 /** The hall, and what stands in it: the team's crystal and its safe, or without a team the presentation, which is a film or its last picture. */
-function teamsOf({ hasTeams, team, hall, films }: Omit<OfTeams, "moves">): readonly string[] {
+function teamsOf({ hasTeams, team, hall, moves, films }: OfTeams): readonly string[] {
   if (!hasTeams) return [];
-  if (team !== undefined) return [...hall, crystalPictures(team.level).still, LAMP_LIGHT, SAFE];
+  if (team !== undefined) return [...hall, crystalPictures(team.level).still, ...(moves && hasGrown(team) ? [crystalPictures(team.known).still] : []), LAMP_LIGHT, SAFE];
   return [...hall, ...(films ? [] : FILMS_OF_TEAMS.map(({ poster }) => poster))];
 }
 
-/** What is large: it comes after all the rest. The films of the presentation, the lightest first; or the crystal as it moves, and then as it grows to its next level. */
+/** Its growth is shown to them the next time they look at it. */
+const hasGrown = ({ level, known }: TeamAhead): boolean => known < level;
+
+/** What is large: it comes after all the rest. The films of the presentation, the lightest first; or the crystal as it has grown since they saw it, as it moves, and then as it grows to its next level. */
 export function filmsAhead({ hasTeams, team, moves, films }: OfTeams): readonly string[] {
   if (!hasTeams) return [];
   if (team === undefined) return films ? FILMS_OF_TEAMS.map(({ film }) => film) : [];
-  return moves ? [crystalPictures(team.level).loop, ...(team.isNextNear ? nextOf(team.level) : [])] : [];
+  return moves ? [...(hasGrown(team) ? growthTo(team.level) : []), crystalPictures(team.level).loop, ...(team.isNextNear ? nextOf(team.level) : [])] : [];
 }
 
+const growthTo = (level: number): readonly string[] => [crystalGrowth(level), ...effectFiles(undefined)[soundOf(level)]];
 /** It is shown to grow only if the picture this ends in is here as well. */
-const nextOf = (level: number): readonly string[] => [crystalPictures(level + 1).still, crystalGrowth(level + 1)];
+const nextOf = (level: number): readonly string[] => [crystalPictures(level + 1).still, ...growthTo(level + 1)];
 
 /**
  * The pictures and sounds a player in the lobby is likely to meet next, the nearest first.
@@ -114,7 +119,7 @@ export function assetsAhead({ hasAccount, worn, sound, season, drawn, moves, isP
     ...(["acorn", "step-1", "fruit"] as const).map((name) => treePicture(name).src),
     // A reward that waits in the lobby: any of the wrappings, and all of its sounds.
     ...parcelsOf(hasAccount, files),
-    ...teamsOf(viewer),
+    ...teamsOf({ ...viewer, moves }),
     // The player's card and the leaderboard.
     ...TROPHY_IDS.flatMap((id) => artPath(id) ?? []),
     ...badges,

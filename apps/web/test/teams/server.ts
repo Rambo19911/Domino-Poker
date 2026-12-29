@@ -1,4 +1,4 @@
-import { TEAM_PRICE, TEAM_REFUSALS, type KeptChat, type MyTeam, type social, type TeamList, type TeamToJoin } from "@domino-poker/shared";
+import { TEAM_PRICE, TEAM_REFUSALS, type KeptChat, type MyTeam, type Parcel, type social, type TeamList, type TeamToJoin } from "@domino-poker/shared";
 import { vi } from "vitest";
 
 import { outside, person } from "./answers";
@@ -28,6 +28,8 @@ export const server = {
   links: {} as Readonly<Record<string, TeamToJoin | null>>,
   /** What is kept of the chat; what is said comes to its end. null: there is no connection. */
   chat: NOTHING_SAID as Omit<KeptChat, "teamId"> | null,
+  /** What waits for the player as wrapped boxes; null: there is no connection. */
+  parcels: [] as readonly Parcel[] | null,
   /** For any other address. */
   others: {} as Readonly<Record<string, unknown>>,
   /** For how long the next questions wait, one after another. What they are told is what was so when they came. */
@@ -124,9 +126,13 @@ function toQuestion(address: string): Response {
 
 /** Puts it where the page finds the game's server, as it is at the start. */
 export function startServer(): void {
-  Object.assign(server, { mine: outside(), list: { teams: [], isAnyTeam: false, joinAnotherFrom: null }, links: {}, chat: NOTHING_SAID, others: {}, waits: [], slow: [], fates: [], asked: [], came: [], ...START, presses: new Set() });
+  Object.assign(server, { mine: outside(), list: { teams: [], isAnyTeam: false, joinAnotherFrom: null }, links: {}, chat: NOTHING_SAID, parcels: [], others: {}, waits: [], slow: [], fates: [], asked: [], came: [], ...START, presses: new Set() });
   vi.stubGlobal("fetch", async (address: string, init: RequestInit = {}) => {
     const { pathname, search } = new URL(address);
+    if (pathname === "/parcels") {
+      server.asked.push("parcels");
+      return server.parcels === null ? offline() : Response.json({ parcels: server.parcels });
+    }
     if (!pathname.startsWith("/teams/")) return new Promise(() => undefined);
     const path = pathname.slice("/teams/".length);
     const token = new Headers(init.headers).get("authorization")?.replace("Bearer ", "") ?? null;

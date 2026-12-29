@@ -1,8 +1,9 @@
-import type { PublicKey, social } from "@domino-poker/shared";
+import type { Parcel, PublicKey, social } from "@domino-poker/shared";
 import { expect, type Locator, type Page } from "@playwright/test";
 
 import type { Locale } from "../../apps/web/lib/i18n";
 import { crystalPictures, LAMP_LIGHT, LAMPS } from "../../apps/web/lib/teams/crystalPictures";
+import { levelWords } from "../../apps/web/lib/teams/newLevel";
 import { teamTexts } from "../../apps/web/lib/teams/texts";
 import { person, wants } from "../../apps/web/test/teams/answers";
 import { grown, matesOf } from "../../apps/web/test/teams/crystals";
@@ -74,8 +75,8 @@ const theirs = () => {
 };
 
 /** Teams, opened by its address. `told`: what the server says; it may be changed later. */
-async function openCrystal(page: Page, size: Size, mine: ReturnType<typeof grown>, language: Locale = "en"): Promise<Record<string, object>> {
-  const told: Record<string, object> = { "/teams/mine": mine, "/teams/chat": { teamId: mine.teamId, lines: [], requests: [], readSeq: 0 } };
+async function openCrystal(page: Page, size: Size, mine: ReturnType<typeof grown>, language: Locale = "en", more: Readonly<Record<string, object>> = {}): Promise<Record<string, object>> {
+  const told: Record<string, object> = { ...more, "/teams/mine": mine, "/teams/chat": { teamId: mine.teamId, lines: [], requests: [], readSeq: 0 } };
   await playServer(page, { size, language }, () => [], told);
   await page.route("**/auth/me", (route) =>
     route.fulfill({
@@ -239,6 +240,90 @@ test("follows what others do without being loaded again: more coins, and a new l
   await hears(news({ kind: "level", level: 8 }), "0 of 19M to level 9");
   await expect(page.locator('.tmCrystal > img[src*="level-8."]')).toBeVisible();
   expect(await page.evaluate(() => "isSamePage" in window)).toBe(true);
+});
+
+test.describe("a new level", () => {
+  /** What stands and is said while the last words of it are read. */
+  const GROWN_PARTS = {
+    "the head": ".tmHead h2",
+    "the team": ".tmLists",
+    "the chat": ".tmChat",
+    "a line of it": ".tmGrown > p",
+    "the button": ".tmFoot > .uiButton",
+    "who has played": ".tmFoot > .tmPlayed",
+    "what comes under the hall": ".tmGiven h3"
+  };
+  /** Marta's team as it has reached a level that gives her a box of coins and a trophy. */
+  const reached = (level: keyof typeof KEEPERS) => grown(level, 888_000, { knownLevel: level - 1, playedDays: 400, members: theirs().members, name: "Owls" });
+  const KEEPERS = { 10: "trophy.emerald-keeper", 20: "trophy.sapphire-keeper" } as const;
+  const given = (level: keyof typeof KEEPERS) => {
+    const parcels: readonly Parcel[] = [
+      { ref: "one", kind: "casket", coins: 88_800_000, item: null, why: { of: "crystalBack", team: "Owls", level } },
+      { ref: "two", kind: "egg", coins: 0, item: KEEPERS[level], why: { of: "newThing" } }
+    ];
+    return { "/parcels": { parcels }, "/teams/seen": { read: true } };
+  };
+  /** How high over the first line of words the lowest of the gifts ends. */
+  const overWords = (page: Page): Promise<number> =>
+    page.locator(".tmGifts").evaluate((gifts) => {
+      const ends = [...gifts.querySelectorAll("canvas")].map((canvas) => {
+        const { width, height } = canvas;
+        const points = width === 0 ? [] : canvas.getContext("2d")!.getImageData(0, 0, width, height).data;
+        let last = -1;
+        for (let at = 3; at < points.length; at += 4) if (points[at]! > 200) last = at;
+        const { top, height: seen } = canvas.getBoundingClientRect();
+        return last < 0 ? Infinity : top + (Math.floor(last / 4 / width) / height) * seen;
+      });
+      return document.querySelector(".tmGrown > p")!.getBoundingClientRect().top - Math.max(...ends);
+    });
+
+  for (const [level, size, languages] of [[10, LAPTOP, ["de", "fi", "hu", "lv"]], [10, PHONE, ["de", "fi", "hu", "lv"]], [10, FULL_HD, ["de"]], [10, { width: 1280, height: 640 }, ["fi"]], [10, { width: 900, height: 650 }, ["de"]], [10, { width: 360, height: 640 }, ["hu"]], [20, LAPTOP, ["hu"]], [20, PHONE, ["hu"]], [20, FULL_HD, ["hu"]], [20, { width: 900, height: 650 }, ["de"]]] as const)
+    for (const language of languages)
+      test(`has a place for its words and its gifts at ${size.width}x${size.height} (${level}, ${language})`, async ({ page }) => {
+        // Then the end of it is there at once.
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        const t = teamTexts(language);
+        await openCrystal(page, size, reached(level), language, given(level));
+        await expect(page.locator(".tmGrown > p")).toHaveCount(3);
+        await expect(page.locator(".tmGrown > p").first()).toHaveText(levelWords(t, level));
+        await expect.poll(() => overWords(page)).toBeGreaterThan(-1);
+        expect(await overWords(page), "they stand on the marble").toBeLessThan(40);
+        expect(await overlapsOf(page, GROWN_PARTS)).toEqual([]);
+        expect(await outOf(page, ".tmStage")).toEqual([]);
+      });
+
+  test.describe("with motion", () => {
+    test.use({ contextOptions: { reducedMotion: "no-preference" } });
+    for (const size of [LAPTOP, PHONE])
+      test(`is shown once, with the light over the hall, and leaves nothing behind at ${size.width}x${size.height}`, async ({ page }) => {
+        const seen: unknown[] = [];
+        page.on("request", (request) => {
+          if (request.method() === "POST" && new URL(request.url()).pathname === "/teams/seen") seen.push(request.postDataJSON());
+        });
+        /** How far the page and its parts could be scrolled. */
+        const reach = () => page.evaluate(() => [...document.querySelectorAll("html, .teamsLayer, .cupPanel, .tmPage")].map(({ scrollWidth, scrollHeight }) => [scrollWidth, scrollHeight]));
+        await openCrystal(page, size, reached(10), "en", given(10));
+        await expect(page.locator(".tmFoot > h3")).toHaveText("Level 9");
+        await expect(page.locator(".tmCrystal > img.liveFilm")).toBeVisible();
+        const [light, around] = [(await page.locator(".tmLight[data-over]").boundingBox())!, (await page.locator(size.width > 820 ? ".cupPanel" : ".tmStage").boundingBox())!];
+        for (const side of ["x", "y", "width", "height"] as const) expect(light[side]).toBeCloseTo(around[side], 0);
+        const during = await reach();
+        await expect(page.locator(".tmGrown > p")).toHaveCount(3, { timeout: 10_000 });
+        await expect(page.locator(".tmGrown")).toBeEmpty({ timeout: 10_000 });
+        await expect(page.locator(".tmFoot > h3")).toHaveText("Level 10");
+        await expect(page.locator(".tmLight, .tmGifts, .liveFilm")).toHaveCount(0);
+        expect(during, "nothing can be scrolled further for the light").toEqual(await reach());
+        expect(seen).toEqual([{ teamId: reached(10).teamId, level: 10 }]);
+
+        // The server has not heard of it, and the page is loaded anew.
+        await page.reload();
+        if (size.width <= 820) await page.getByRole("tab", { name: "Crystal" }).click();
+        await expect(page.locator(".tmFoot > h3")).toHaveText("Level 10");
+        await expect.poll(() => seen.length).toBe(2);
+        await page.waitForTimeout(1_500);
+        await expect(page.locator(".tmLight, .tmGifts, .liveFilm, .tmGrown > p")).toHaveCount(0);
+      });
+  });
 });
 
 for (const [who, from, to] of [["Cid", 2, 0], ["Eve", 0, 1]] as const)

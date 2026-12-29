@@ -72,6 +72,12 @@ export class SoundEffects {
     void this.ready(this.worn.files, PLACE_SOUNDS[place]);
   }
 
+  /** Has one sound at hand before it is asked for. */
+  loadSound(name: EffectName): void {
+    this.askAgain();
+    void this.ready(this.worn.files, [name]);
+  }
+
   /** Has sounds of a pack at hand before they are asked for. */
   loadPack(pack: string | undefined, sounds: readonly TableSound[]): void {
     void this.ready(effectFiles(pack), sounds);

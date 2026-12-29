@@ -18,12 +18,12 @@ import { RequestDialog } from "./RequestDialog";
 
 const TITLE_ID = "teams-bank";
 
-/** The coins of the team, the ways to put own ones to them and to get some out, and the book of all that came and went. */
-export function Bank(props: PartProps<InTeam>) {
+/** The coins of the team, the ways to put own ones to them and to get some out, and the book of all that came and went. `isHeld`: what the crystal has paid waits for greater news of it. */
+export function Bank({ isHeld = false, ...props }: PartProps<InTeam> & { readonly isHeld?: boolean }) {
   const { state, t, locale, playClick } = props;
   const { open, nth, openWith, close } = useOneWindow<"deposit" | "request" | "take" | "history">();
   const me = state.members.find(({ isMe }) => isMe);
-  const income = useIncome(props);
+  const income = useIncome(props, isHeld);
   const pressed = (go: () => void) => (): void => {
     playClick();
     go();

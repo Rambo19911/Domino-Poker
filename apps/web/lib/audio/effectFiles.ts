@@ -17,7 +17,10 @@ export const PLACE_SOUNDS = {
 } as const;
 export type SoundPlace = keyof typeof PLACE_SOUNDS;
 
-export type EffectName = TableSound | (typeof COMMON_SOUNDS)[number] | (typeof PLACE_SOUNDS)[SoundPlace][number];
+/** The crystal of a team grows to a level. Each is loaded alone, as that level comes near. Whose it is: `soundOf` in `lib/teams/newLevel.ts`. */
+export type CrystalSound = `crystal${1 | 5 | 10 | 11 | 12 | 15 | 20 | 21 | 22}`;
+
+export type EffectName = TableSound | (typeof COMMON_SOUNDS)[number] | (typeof PLACE_SOUNDS)[SoundPlace][number] | CrystalSound;
 
 /** Each sound's files; one with several plays them by turns. */
 export type EffectFiles = Readonly<Record<EffectName, readonly string[]>>;
@@ -48,7 +51,16 @@ const STANDARD: EffectFiles = {
   parcelClub: ["/assets/sounds/parcel_club.mp3"],
   parcelCasket: ["/assets/sounds/parcel_casket.mp3"],
   parcelEgg: ["/assets/sounds/parcel_egg.mp3"],
-  teamFounded: ["/assets/sounds/team_founded.mp3"]
+  teamFounded: ["/assets/sounds/team_founded.mp3"],
+  crystal1: ["/assets/sounds/crystal_level_1.mp3"],
+  crystal5: ["/assets/sounds/crystal_level_5.mp3"],
+  crystal10: ["/assets/sounds/crystal_level_10.mp3"],
+  crystal11: ["/assets/sounds/crystal_level_11.mp3"],
+  crystal12: ["/assets/sounds/crystal_level_12.mp3"],
+  crystal15: ["/assets/sounds/crystal_level_15.mp3"],
+  crystal20: ["/assets/sounds/crystal_level_20.mp3"],
+  crystal21: ["/assets/sounds/crystal_level_21.mp3"],
+  crystal22: ["/assets/sounds/crystal_level_22.mp3"]
 };
 
 /** The files of a sound pack, by its item in the store; the standard ones for none, or one this version does not know. */

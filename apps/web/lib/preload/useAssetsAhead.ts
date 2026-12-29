@@ -31,7 +31,7 @@ const isPhone = (): boolean => window.matchMedia(PHONE_PORTRAIT_QUERY).matches;
 const isSignedIn = (): boolean => Boolean(readLocalStorage(AUTH_TOKEN_STORAGE_KEY));
 const createAhead = () => createFetchAhead(fetchFromBrowser, isPhone() ? PHONE_BUDGET : COMPUTER_BUDGET);
 
-/** The player's team; `null`: they are in none; `undefined`: nobody knows yet, or Teams is switched off (`useCrestAhead`). */
+/** The player's team; `null`: they are in none; `undefined`: nobody knows yet, or Teams is switched off (`useTeamAhead`). */
 type OwnTeam = TeamAhead | null | undefined;
 
 const viewerOf = (worn: UsePlayerStore["worn"], season: SeasonId | undefined, team: OwnTeam): Viewer => ({

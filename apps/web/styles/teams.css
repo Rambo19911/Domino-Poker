@@ -2440,7 +2440,7 @@
 /* On the front of the marble. */
 .tmFoot {
   position: absolute;
-  z-index: 1;
+  z-index: 3;
   top: calc(var(--base) + var(--cw) * 0.015 + 8px);
   left: 50cqw;
   grid-template-columns: 100%;
@@ -2504,6 +2504,97 @@
 
 .tmToNext > .tmBar > i {
   background: linear-gradient(rgb(var(--glass-highlight-rgb) / 0.5), transparent 55%), var(--primary);
+}
+
+/* ── The crystal grows to another level ──────────────────────────────────── */
+/* Its light lies over the whole panel: behind the crystal and before it, and always under the lists, the chat and the marble's words. */
+.tmLight {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+
+.tmLight[data-over] {
+  z-index: 2;
+}
+
+.tmGifts {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 0.35s var(--ease-standard);
+}
+
+.tmGifts > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tmGifts[data-leaves],
+.tmGrown[data-leaves] {
+  opacity: 0;
+}
+
+/* What it brings is said where the level, the bar and the lines under it are at other times. */
+.tmGrown {
+  position: absolute;
+  top: calc(var(--cw) * 0.012);
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  width: max-content;
+  max-width: min(100cqw - 28px, 560px);
+  transform: translateX(-50%);
+  transition: opacity 0.35s var(--ease-standard);
+}
+
+.tmGrown > p {
+  margin: 0;
+  animation: tmGrownIn 0.4s var(--ease-standard) both;
+}
+
+.tmGrown > p:first-child {
+  font-size: 1.12em;
+  font-weight: 700;
+}
+
+@keyframes tmGrownIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.tmFoot > :not(.tmGrown, .uiButton, .tmPlayed) {
+  transition: opacity 0.35s var(--ease-standard);
+}
+
+.tmFoot[data-grows] > :not(.tmGrown, .uiButton, .tmPlayed) {
+  opacity: 0;
+}
+
+/* The shade over the columns gives way to the light, or that would end at their edges; and the greatest have all of the room for
+   themselves while they last. */
+.tmTeam,
+.tmRoom > .tmChat,
+.tmRoom::after {
+  transition: opacity 0.6s var(--ease-standard);
+}
+
+.tmRoom[data-grows]::after {
+  opacity: 0.75;
+}
+
+.tmRoom[data-grows="great"]::after {
+  opacity: 0.2;
+}
+
+.tmRoom[data-grows="great"] > :is(.tmTeam, .tmChat) {
+  opacity: 0.25;
 }
 
 /* A team that was founded a moment ago: its crest and its name stand there until the crystal has come, and go as it comes. The words on
@@ -2715,6 +2806,11 @@
     font-size: 36px;
   }
 
+  .tmGrown {
+    gap: 3px;
+    font-size: 17px;
+  }
+
   .tmFoot > .uiButton.cupAction {
     min-height: 46px;
     font-size: 16.5px;
@@ -2831,6 +2927,11 @@
     z-index: 1;
     display: block;
     overflow: clip;
+  }
+
+  /* Longer than the column it would go into a second line. */
+  .tmGrown > p:first-child {
+    font-size: inherit;
   }
 
   .tmRoom > .tmStage:has(> .tmFoot) ~ .tmChat {
@@ -2955,6 +3056,12 @@
 
   .tmPage .tmFoot > .tmPlayed {
     order: 2;
+  }
+
+  /* Three lines have to stand over the button there. */
+  .tmGrown {
+    top: 0;
+    line-height: 1.25;
   }
 
   .tmPage > section + section {

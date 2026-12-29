@@ -7,19 +7,19 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ALL_ON, type Switches } from "../../lib/switches/SwitchBoard";
 import { SwitchesContext } from "../../lib/switches/useSwitches";
 import { mine } from "../../lib/teams/mine";
-import { useCrestAhead } from "../../lib/teams/ownTeam";
+import { useTeamAhead } from "../../lib/teams/ownTeam";
 import { asLeader, asMember, outside } from "../teams/answers";
 import { costOf, grown } from "../teams/crystals";
 
 /** Whose crystal is loaded ahead: `undefined` says that nothing of Teams is to come yet, and `null` that they are in no team. */
 
-type Who = Parameters<typeof useCrestAhead>[0];
+type Who = Parameters<typeof useTeamAhead>[0];
 const GUEST: Who = { status: "anonymous", token: null };
 const ANN: Who = { status: "authenticated", token: "ann" };
 
 function open(who: Who, switches: Switches = ALL_ON) {
   const wrapper = ({ children }: { readonly children: ReactNode }) => <SwitchesContext.Provider value={{ get: () => switches, subscribe: () => () => undefined }}>{children}</SwitchesContext.Provider>;
-  return renderHook(({ now }: { readonly now: Who }) => useCrestAhead(now), { wrapper, initialProps: { now: who } });
+  return renderHook(({ now }: { readonly now: Who }) => useTeamAhead(now), { wrapper, initialProps: { now: who } });
 }
 afterEach(cleanup);
 
@@ -42,14 +42,24 @@ it("goes with what the server says of the account: let in, another level, out ag
   };
   expect(says(outside())).toBeNull();
   const seven = says(grown(7));
-  expect(seven).toEqual({ level: 7, isNextNear: false });
+  expect(seven).toEqual({ level: 7, known: 7, isNextNear: false });
   // Loading ahead begins anew with another one: not each time the bank has other coins.
   expect(says(grown(7, 100, { bank: 5 }))).toBe(seven);
-  expect(says(asLeader({ level: 8, crystal: grown(8).crystal }))).toEqual({ level: 8, isNextNear: false });
+  expect(says(asLeader({ level: 8, crystal: grown(8).crystal }))).toEqual({ level: 8, known: 8, isNextNear: false });
   expect(says(outside())).toBeNull();
-  expect(says(asMember({ level: 7 })), "a server that knows of no crystal").toEqual({ level: 7, isNextNear: false });
+  expect(says(asMember({ level: 7 })), "a server that knows of no crystal").toEqual({ level: 7, known: 7, isNextNear: false });
   rerender({ now: { status: "authenticated", token: "ben" } });
   expect(result.current).toBeUndefined();
+});
+
+it("tells which level the player has seen, so that its growth comes as well; not where the server does not say", () => {
+  const knows = (level: number, knownLevel?: number) => {
+    act(() => mine.note("ann", grown(level, 0, { ...(knownLevel === undefined ? {} : { knownLevel }) })));
+    const { known } = open(ANN).result.current!;
+    cleanup();
+    return known;
+  };
+  expect([knows(8, 5), knows(8, 8), knows(8, 0), knows(8)]).toEqual([5, 8, 0, 8]);
 });
 
 describe("the next level is near", () => {

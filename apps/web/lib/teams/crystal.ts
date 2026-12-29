@@ -34,9 +34,14 @@ export interface NextLevel {
 /** What of a team decides which pictures of its crystal are loaded ahead (`lib/preload/`). */
 export interface TeamAhead {
   readonly level: number;
+  /** The one the player has seen it at. Where that is lower, its growth is still to be shown to them. */
+  readonly known: number;
   /** The next level can come at any moment. */
   readonly isNextNear: boolean;
 }
+
+/** The level the player has seen on whatever device. A server that does not say has no growth to show. */
+export const knownLevel = ({ crystal, level }: Pick<InTeam, "crystal" | "level">): number => Math.min(level, crystal?.knownLevel ?? level);
 
 /** So many coins one member may put in at once. */
 const AT_ONCE = 10_000_000;
@@ -54,18 +59,22 @@ const aheadOf = (invested: number, level: number): number => invested - CRYSTAL_
 /** So many days no level goes beyond. */
 const MOST_DAYS = Math.max(...CRYSTAL_LEVELS.map(({ days }) => days));
 
-/** `null`: the server is one that knows of no crystal. */
-export function crystalNow({ crystal, level, members }: Pick<InTeam, "crystal" | "level" | "members">): CrystalNow | null {
+/**
+ * `null`: the server is one that knows of no crystal. `level`: the one that is seen, which may be lower than the one it has
+ * reached: until the growth is shown, all that the next one takes is in it.
+ */
+export function crystalNow({ crystal, level: reached, members }: Pick<InTeam, "crystal" | "level" | "members">, level = reached): CrystalNow | null {
   if (crystal === undefined) return null;
   const { invested, playedDays, isOpen } = crystal;
-  const ahead = aheadOf(invested, level);
+  const isGrowing = level < reached;
+  const ahead = isGrowing ? CRYSTAL_LEVELS[level]!.price : aheadOf(invested, level);
   const takes = CRYSTAL_PRICE - invested;
   const lamps = lampsOf(members);
   const played = lamps.filter(({ isLit }) => isLit).length;
   return {
     level,
     ahead,
-    next: nextLevel(level, ahead),
+    next: nextLevel(level, isGrowing ? 0 : ahead),
     days: daysOf(level, playedDays),
     takes,
     door: takes === 0 ? "full" : isOpen ? "open" : "paused",
@@ -75,6 +84,7 @@ export function crystalNow({ crystal, level, members }: Pick<InTeam, "crystal" |
   };
 }
 
+/** `ahead`: the coins that lie there for it. */
 function nextLevel(level: number, ahead: number): NextLevel | null {
   const next = CRYSTAL_LEVELS[level];
   if (next === undefined) return null;

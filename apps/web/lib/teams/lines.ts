@@ -2,6 +2,7 @@ import type { PublicKey, social } from "@domino-poker/shared";
 
 import type { Locale } from "../i18n";
 import { formatInstant } from "../text/format";
+import { levelWords } from "./newLevel";
 import type { TeamTexts } from "./texts";
 
 type LineOf<Kind extends social.TeamLineKind> = Extract<social.TeamLine, { readonly kind: Kind }>;
@@ -22,7 +23,7 @@ const EVENTS: { readonly [Kind in social.TeamLineKind]: Says<Kind> | null } = {
   declined: ({ player: { name }, amount: coins }, t) => t("eventDeclined", { name, coins }),
   deposit: ({ player: { name }, amount: coins }, t) => t("eventDeposit", { name, coins }),
   invested: ({ player: { name }, amount: coins }, t) => t("eventInvested", { name, coins }),
-  level: ({ level }, t) => t("eventLevel", { level }),
+  level: ({ level }, t) => levelWords(t, level),
   disband: ({ player: { name }, closesAt }, t, locale) => t("eventDisband", { name, when: formatInstant(locale, closesAt, "full") }),
   kept: ({ player: { name }, saved }, t) => t(saved ? "eventKept" : "eventDisbandOff", { name }),
   renamed: (_line, t) => t("eventChanged")

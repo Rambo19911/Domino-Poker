@@ -10,11 +10,13 @@ import { TEAMS_NAME } from "../../lib/teams/brand";
 import { HALL_CREST_WIDTH, HEAD_CREST_WIDTH } from "../../lib/teams/crest";
 import type { TeamState } from "../../lib/teams/model";
 import { backToTitle, BesideLayer, OverLayer, TITLE_ID } from "../../lib/teams/overLayer";
+import { sizeOf, type SceneSize } from "../../lib/teams/newLevel";
 import type { InTeam, PartProps } from "../../lib/teams/parts";
 import { teamTexts, type TeamTexts } from "../../lib/teams/texts";
 import { useFlights, type Flights } from "../../lib/teams/useFlights";
 import { useFounding } from "../../lib/teams/useFounding";
-import { useIsPhone } from "../../lib/teams/useIsPhone";
+import { useHasNoHall, useIsPhone } from "../../lib/teams/useIsPhone";
+import { useNewLevel, type Scene } from "../../lib/teams/useNewLevel";
 import { useTeam, type Account, type Team } from "../../lib/teams/useTeam";
 import { isSoldTheme } from "../../lib/theme";
 import type { AudioSettings } from "../../lib/useAudioSettings";
@@ -23,6 +25,7 @@ import { MotionOfLook } from "../background/BackgroundMotion";
 import { layerOrigin, useLayerEscape } from "../boss/arenaLayer";
 import type { ArenaOrigin } from "../cup/CupArena";
 import { Dialog } from "../Dialog";
+import { useFilmsSeen } from "../live/Film";
 import { PlayerWindows } from "../profile/PlayerWindows";
 import { HelpIcon } from "../RulesDialog";
 import { Button } from "../ui/Button";
@@ -351,7 +354,7 @@ function OneTab({ tab, ...props }: PartProps<InTeam> & { readonly tab: Tab }) {
           ) : null}
           {tab === "crystal" ? (
             <>
-              <Crystal {...props} />
+              <CrystalByItself {...props} />
               <Contributions {...props} />
             </>
           ) : null}
@@ -362,9 +365,20 @@ function OneTab({ tab, ...props }: PartProps<InTeam> & { readonly tab: Tab }) {
   );
 }
 
+/** How large the crystal grows in this moment, for the room round it. */
+const growing = (scene: Scene | null): SceneSize | undefined => (scene?.part === "film" || scene?.part === "words" ? sizeOf(scene.level) : undefined);
+
+/** Its news waits until its tab is looked at. */
+function CrystalByItself(props: PartProps<InTeam>) {
+  return <Crystal {...props} newLevel={useNewLevel(props, useFilmsSeen())} />;
+}
+
 /** Only here the crown flies to a new leader: on a phone the chat that tells of one and the members are never seen together. */
 function SideBySide({ onNewLeader, isFounded, ...props }: RoomProps & Pick<Flights, "onNewLeader">) {
   const { state } = props;
+  const hasNoHall = useHasNoHall();
+  const isSeen = useFilmsSeen() && !hasNoHall;
+  const newLevel = useNewLevel(props, isSeen);
   const crestAndName = (
     <>
       {isFounded ? <StandingCrest design={parseCrest(state.crest)!} founded={state.crest} /> : <Crest code={state.crest} width={HALL_CREST_WIDTH} />}
@@ -372,15 +386,15 @@ function SideBySide({ onNewLeader, isFounded, ...props }: RoomProps & Pick<Fligh
     </>
   );
   return (
-    <div className="tmRoom">
+    <div className="tmRoom" data-grows={growing(newLevel.scene)}>
       <div className="tmTeam">
         <div className="tmLists">
-          <Bank {...props} />
+          <Bank {...props} isHeld={newLevel.isAhead && !hasNoHall} />
           <Requests {...props} />
           <Members {...props} />
         </div>
       </div>
-      {state.crystal === undefined ? <Hall>{crestAndName}</Hall> : <Crystal {...props} founded={isFounded ? crestAndName : null} />}
+      {state.crystal === undefined ? <Hall>{crestAndName}</Hall> : <Crystal {...props} newLevel={newLevel} founded={isFounded ? crestAndName : null} />}
       <TeamChat {...props} onNewLeader={onNewLeader} />
     </div>
   );

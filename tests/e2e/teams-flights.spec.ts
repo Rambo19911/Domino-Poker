@@ -244,6 +244,8 @@ test.describe("what flies in the screen of a team", () => {
     const { teamId, anna, ben } = await found(20_000_000);
     await ask(anna.token, "/teams/invest", { teamId, pressId: randomUUID(), amount: 1_000_000 });
     await paidYesterday(teamId, anna);
+    // Anna has seen how it grew.
+    await ask(anna.token, "/teams/seen", { teamId, level: 1 });
     const page = await visit(browser, anna);
     const paid = [t("crystalPaid", { coins: 5_200 }), t("yourGameAdded", { coins: 600 })];
     const seen = await flown(page);
@@ -264,14 +266,20 @@ test.describe("what flies in the screen of a team", () => {
       await expect(layer(again).locator(".tmPaid")).toHaveCount(0);
     }
 
-    // Ben has not played, and loads the page anew while the coins are in the air.
+    // Ben sees it grow to its first level before the coins, has not played, and loads the page anew while those are in the air.
     const bens = await visit(browser, ben);
-    await expect(layer(bens).locator(".tmPaid[data-told] > span")).toHaveText([paid[0]!]);
+    const [film, told] = [layer(bens).locator(".tmCrystal > .liveFilm"), layer(bens).locator(".tmPaid[data-told] > span")];
+    await expect(film).toBeVisible();
+    await expect(sum(bens)).toHaveText("0");
+    await expect(told).toHaveText([paid[0]!], { timeout: 15_000 });
+    await expect(layer(bens).locator(".tmGrown")).toBeEmpty();
     await bens.reload();
     await expect(sum(bens)).toHaveText("5,200");
-    await bens.waitForTimeout(2_000);
+    await expect(bens.getByRole("heading", { name: t("level", { level: 1 }), exact: true })).toBeVisible();
+    await bens.waitForTimeout(2_500);
     expect(await bens.evaluate(() => window.__flights)).toEqual([]);
-    expect(await ask(ben.token, "/teams/mine")).toMatchObject({ crystal: { paid: { income: 5_200, own: 0, isSeen: true } } });
+    await expect(film).toHaveCount(0);
+    expect(await ask(ben.token, "/teams/mine")).toMatchObject({ crystal: { knownLevel: 1, paid: { income: 5_200, own: 0, isSeen: true } } });
   });
 
   test("is what the leader gives, too, for a player in the lobby: out of the crest of the team into the purse", async ({ browser }) => {

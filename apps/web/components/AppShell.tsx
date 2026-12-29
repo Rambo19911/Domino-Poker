@@ -48,7 +48,7 @@ import { useResetLink } from "../lib/shell/useResetLink";
 import { useSpReward, type SpReward } from "../lib/shell/useSpReward";
 import { SocialLineProvider } from "../lib/social/SocialLineProvider";
 import { SwitchesProvider } from "../lib/switches/SwitchesProvider";
-import { useCrestAhead } from "../lib/teams/ownTeam";
+import { useTeamAhead } from "../lib/teams/ownTeam";
 import { useTeamsAddress, type TeamsAddress } from "../lib/teams/teamLink";
 import { EarnedTitleContext, LoadoutContext, NOTHING_WORN } from "../lib/store/LoadoutContext";
 import { CoinsContext } from "../lib/store/CoinsContext";
@@ -189,7 +189,7 @@ function AppScreens({ auth, onTheWay }: { readonly auth: UseAuthUser; readonly o
   const shown = shownScreen(reset.token, screen, cupStack.atCupTable, classic.shown);
 
   useScreenColours();
-  useAssetsAhead(store, useCrestAhead(auth), shown.kind === "lobby", CODE_AHEAD);
+  useAssetsAhead(store, useTeamAhead(auth), shown.kind === "lobby", CODE_AHEAD);
   useOwnCardAhead(auth, store.worn?.public, shown.kind === "lobby");
 
   const atLobby = shown.kind === "lobby";

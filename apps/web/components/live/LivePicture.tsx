@@ -13,21 +13,28 @@ export interface Cue {
   readonly ms?: number;
 }
 
-interface LiveProps {
+interface PictureProps {
   readonly className?: string | undefined;
   /** What stands there until the moving picture has come, and for good where nothing may move. */
   readonly still: string;
   /** At rest: it goes round and round. */
   readonly loop: string;
   readonly cue?: Cue | null;
+  readonly width?: number;
+  readonly height?: number;
+}
+
+interface ClearProps extends PictureProps {
   /**
    * The pictures have a clear ground: what lies under a clip would be seen through it, so nothing is. `still` and `loop` may
    * change together with the cue: what stood there stays until the clip begins, and when it has ended, or does not come, the
    * new picture stands there. The place is `position: relative` and as large as the picture.
    */
-  readonly clear?: boolean;
-  readonly width?: number;
-  readonly height?: number;
+  readonly clear: true;
+  /** Of each cue once: the first picture of its clip is on the screen in the next frame. `moves`: false when it does not come, and the new picture simply stands there. */
+  readonly onBegin?: (moves: boolean) => void;
+  /** The clip is over, or nobody looks at it any more. Not told of one that another has begun over. */
+  readonly onEnd?: () => void;
 }
 
 /** A clip that comes later than this after its moment is not shown. */
@@ -39,11 +46,9 @@ const CLIP_MS = 4_000;
  * goes over into the other unseen (only one on `clear` ground may end in a new picture); a browser
  * that does not know the clips' format (AVIF that moves) keeps the still one, and is shown no cue.
  */
-export function LivePicture({ clear = false, ...picture }: LiveProps) {
-  return clear ? <ClearPicture {...picture} /> : <SolidPicture {...picture} />;
+export function LivePicture(props: ClearProps | (PictureProps & { readonly clear?: false })) {
+  return props.clear ? <ClearPicture {...props} /> : <SolidPicture {...props} />;
 }
-
-type PictureProps = Omit<LiveProps, "clear">;
 
 const imageOf = ({ width, height }: PictureProps) => ({ alt: "", "aria-hidden": true, draggable: false, width, height }) as const;
 const lengthOf = (ms: number) => ({ "--cue-ms": `${ms}ms` }) as CSSProperties;
@@ -153,7 +158,7 @@ interface Scene {
  * Only one of the three is seen at a time. All that will be needed is here before a film begins, and when each is seen stands in
  * the style sheet: the page can be busy the whole time, and still the film gives way to the new picture in time.
  */
-function ClearPicture(props: PictureProps) {
+function ClearPicture(props: ClearProps) {
   const { atRest, film, before } = useChange(props);
   const { className } = props;
   const picture = { ...imageOf(props), style: film === null ? undefined : lengthOf(film.ms) } as const;
@@ -167,7 +172,7 @@ function ClearPicture(props: PictureProps) {
   );
 }
 
-function useChange({ still, loop, cue = null }: PictureProps) {
+function useChange({ still, loop, cue = null, onBegin, onEnd }: ClearProps) {
   const [{ nth, film, before }, setScene] = useState<Scene>({ nth: 0, film: null, before: null });
   /** The last cue of which it is known whether its film is shown. */
   const [settled, setSettled] = useState<string | null>(null);
@@ -180,8 +185,12 @@ function useChange({ still, loop, cue = null }: PictureProps) {
   useFilmOf(awaited, still, (key, next) => {
     setSettled(key);
     if (next !== null) setScene({ nth: nth + 1, film: next, before: film ?? atRest });
+    onBegin?.(next !== null);
   });
-  useEndOf(film, () => setScene({ nth, film: null, before: null }));
+  useEndOf(film, () => {
+    setScene({ nth, film: null, before: null });
+    onEnd?.();
+  });
   return { atRest, film, before };
 }
 
@@ -218,11 +227,17 @@ function useEndOf(film: Film | null, onEnd: () => void): void {
   const end = useEffectEvent(onEnd);
   useEffect(() => {
     if (film === null) return undefined;
-    const over = setTimeout(end, film.ms);
-    document.addEventListener("visibilitychange", end);
+    const isOver = new AbortController();
+    const finish = (): void => {
+      if (isOver.signal.aborted) return;
+      isOver.abort();
+      end();
+    };
+    const over = setTimeout(finish, film.ms);
+    document.addEventListener("visibilitychange", finish, { signal: isOver.signal });
     return () => {
+      isOver.abort();
       clearTimeout(over);
-      document.removeEventListener("visibilitychange", end);
       URL.revokeObjectURL(film.src);
     };
   }, [film]);

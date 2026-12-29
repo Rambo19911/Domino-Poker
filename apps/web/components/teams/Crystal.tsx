@@ -5,9 +5,10 @@ import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "
 import { forgetClips } from "../../lib/live/clips";
 import { loadPicture } from "../../lib/slam/picture";
 import { crystalNow, type CrystalNow } from "../../lib/teams/crystal";
-import { CRYSTAL_SIZE, crystalPictures, heartOf, LAMPS } from "../../lib/teams/crystalPictures";
+import { CRYSTAL_SIZE, heartOf, LAMPS } from "../../lib/teams/crystalPictures";
 import { OverLayer } from "../../lib/teams/overLayer";
 import type { InTeam, PartProps } from "../../lib/teams/parts";
+import { bringGrowth, type NewLevel } from "../../lib/teams/useNewLevel";
 import { useOneWindow } from "../../lib/teams/useOneWindow";
 import { withNodes } from "../../lib/teams/withNodes";
 import { formatNumber } from "../../lib/text/format";
@@ -15,6 +16,7 @@ import { LivePicture } from "../live/LivePicture";
 import { Button } from "../ui/Button";
 import { Presence } from "../usePresence";
 import { InvestDialog } from "./InvestDialog";
+import { FallenGifts, GrowthLight, hasTheMarble, LevelWords } from "./NewLevel";
 import { Hall } from "./NoTeam";
 import { ToNextLevel, type CrystalWords } from "./ToNextLevel";
 
@@ -22,35 +24,38 @@ import { ToNextLevel, type CrystalWords } from "./ToNextLevel";
  * The team's crystal on the marble of the hall: how far it has grown, what the next level takes, who has played today, and
  * the way to put coins into it. `founded`: what the founding has left on the marble, which goes as soon as the crystal can come.
  */
-export function Crystal({ founded = null, ...props }: PartProps<InTeam> & { readonly founded?: ReactNode }) {
-  const now = crystalNow(props.state);
-  return now === null ? null : <OnMarble {...props} now={now} founded={founded} />;
+export function Crystal({ founded = null, ...props }: PartProps<InTeam> & { readonly newLevel: NewLevel; readonly founded?: ReactNode }) {
+  const [now, told] = [crystalNow(props.state), crystalNow(props.state, props.newLevel.told)];
+  return now === null || told === null ? null : <OnMarble {...props} now={now} told={told} founded={founded} />;
 }
 
-function OnMarble({ now, founded, ...props }: PartProps<InTeam> & { readonly now: CrystalNow; readonly founded: ReactNode }) {
+/** `now`: how the crystal is; `told`: how it was before it has grown, until that is seen. */
+function OnMarble({ now, told, newLevel, founded, ...props }: PartProps<InTeam> & { readonly now: CrystalNow; readonly told: CrystalNow; readonly newLevel: NewLevel; readonly founded: ReactNode }) {
   const { t, locale } = props;
-  const pictures = crystalPictures(now.level);
+  const { pictures, scene, cue, onBegin, onEnd } = newLevel;
   const hasCome = useHasCome(pictures.still, founded !== null);
   const titleId = useId();
   useEffect(() => forgetClips, []);
   return (
     <Hall
       foot={
-        <section className="tmFoot tmToNext" aria-labelledby={titleId}>
-          <h3 id={titleId}>{t("level", { level: now.level })}</h3>
-          <ToNextLevel now={now} t={t} locale={locale} />
+        <section className="tmFoot tmToNext" aria-labelledby={titleId} data-grows={hasTheMarble(scene) || undefined}>
+          <h3 id={titleId}>{t("level", { level: told.level })}</h3>
+          <ToNextLevel now={told} t={t} locale={locale} />
           <Invest {...props} now={now} />
-          <PlayedToday now={now} t={t} locale={locale} />
+          <PlayedToday now={told} t={t} locale={locale} />
+          <LevelWords scene={scene} t={t} locale={locale} />
         </section>
       }
     >
       {founded}
+      <GrowthLight scene={scene} />
       <div className="tmCrystal" data-come={hasCome || undefined}>
-        {/* Another level is simply there. A film of how the crystal grows to it is a `cue`, when the coins on their way have landed (`landsIn`). */}
-        <LivePicture clear {...pictures} {...CRYSTAL_SIZE} />
+        <LivePicture clear {...pictures} {...CRYSTAL_SIZE} cue={cue} onBegin={onBegin} onEnd={onEnd} />
         <span className="tmHeart" style={{ "--y": heartOf(now.level) } as CSSProperties} />
         <Lamps now={now} t={t} />
       </div>
+      <FallenGifts scene={scene} />
     </Hall>
   );
 }
@@ -96,6 +101,11 @@ const SHUT = { paused: "investPaused", full: "refusedFinished" } as const;
 function Invest(props: PartProps<InTeam> & { readonly now: CrystalNow }) {
   const { now, t, playClick } = props;
   const { open, nth, openWith, close } = useOneWindow<true>();
+  // What is put in now may bring the next level at once.
+  const [isOpen, next] = [open !== null, now.next?.level ?? null];
+  useEffect(() => {
+    if (isOpen && next !== null) void bringGrowth(next);
+  }, [isOpen, next]);
   const pressed = (go: () => void) => (): void => {
     playClick();
     go();

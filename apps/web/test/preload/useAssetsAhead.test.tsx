@@ -125,7 +125,7 @@ describe("loading ahead", () => {
 });
 
 describe("Teams ahead", () => {
-  const SEVEN = { level: 7, isNextNear: false };
+  const SEVEN = { level: 7, known: 7, isNextNear: false };
   const films = (): readonly string[] => asked().filter((path) => path.includes("/film/") && path.endsWith(".avif"));
   const posters = (): readonly string[] => asked().filter((path) => path.includes("/film/") && !path.endsWith(".avif"));
   /** The pictures of crystals, by their names. */
@@ -165,8 +165,8 @@ describe("Teams ahead", () => {
       await rest();
       return asked().slice(before);
     };
-    expect(crystals(await turn({ level: 7, isNextNear: true })), "the next level is near").toEqual(["K008", "K207"]);
-    expect(crystals(await turn({ level: 8, isNextNear: false }))).toEqual(["K108"]);
+    expect(crystals(await turn({ level: 7, known: 7, isNextNear: true })), "the next level is near").toEqual(["K008", "K207"]);
+    expect(crystals(await turn({ level: 8, known: 8, isNextNear: false }))).toEqual(["K108"]);
     expect(await turn(null), "they have left").toEqual(films());
     expect(await turn(SEVEN)).toEqual([]);
   });

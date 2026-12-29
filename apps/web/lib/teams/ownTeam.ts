@@ -9,7 +9,7 @@ import { useKnown, useLatestAnswer } from "../friends/latestAnswer";
 import { useSocial, useSocialNews } from "../social/useSocial";
 import { useSwitches } from "../switches/useSwitches";
 import { RIM_CREST_WIDTH } from "./crest";
-import { isNextNear, type TeamAhead } from "./crystal";
+import { isNextNear, knownLevel, type TeamAhead } from "./crystal";
 import { mine } from "./mine";
 import { useSteadyCrest } from "./useSteadyCrest";
 
@@ -56,7 +56,7 @@ export function useOwnTeam(auth: Pick<UseAuthUser, "status" | "getToken"> & Purs
 const WIDTHS = [RIM_CREST_WIDTH];
 
 /** The player's team, for what is loaded ahead; `null`: they are in none; `undefined`: nobody knows yet, or Teams is switched off. The lobby asks for it (`useOwnTeam`). */
-export function useCrestAhead({ status, token }: Pick<UseAuthUser, "status" | "token">): TeamAhead | null | undefined {
+export function useTeamAhead({ status, token }: Pick<UseAuthUser, "status" | "token">): TeamAhead | null | undefined {
   const { isSettled, isOn } = useSwitches();
   const said = useKnown(mine, token);
   const ahead = useAheadOf(said === null || said.role === "none" ? null : said);
@@ -67,8 +67,9 @@ export function useCrestAhead({ status, token }: Pick<UseAuthUser, "status" | "t
 /** The same object for as long as the same pictures are to come. */
 function useAheadOf(team: Parameters<typeof isNextNear>[0] | null): TeamAhead | null {
   const level = team?.level;
+  const known = team === null ? 0 : knownLevel(team);
   const isNear = team !== null && isNextNear(team);
-  return useMemo(() => (level === undefined ? null : { level, isNextNear: isNear }), [level, isNear]);
+  return useMemo(() => (level === undefined ? null : { level, known, isNextNear: isNear }), [level, known, isNear]);
 }
 
 function crestIn(said: MyTeam | null): string | null | undefined {

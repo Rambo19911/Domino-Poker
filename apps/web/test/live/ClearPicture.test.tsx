@@ -19,6 +19,7 @@ let loaded: string[] = [];
 beforeEach(() => {
   startWorld();
   loaded = [];
+  told = [];
   vi.stubGlobal(
     "Image",
     class {
@@ -50,7 +51,11 @@ afterEach(() => {
 
 const GROWS_MS = 2_500;
 const growsTo = (level: number): Cue => ({ key: `level-${level}`, clip: `/grow-${level}.avif`, ms: GROWS_MS });
-const crystal = (level: number, cue: Cue | null = null) => <LivePicture className="crystal" clear still={`/still-${level}.avif`} loop={`/loop-${level}.avif`} cue={cue} />;
+/** What the picture has told, in its order. */
+let told: string[] = [];
+const crystal = (level: number, cue: Cue | null = null) => (
+  <LivePicture className="crystal" clear still={`/still-${level}.avif`} loop={`/loop-${level}.avif`} cue={cue} onBegin={(moves) => told.push(moves ? "begins" : "stands")} onEnd={() => told.push("ends")} />
+);
 
 /** What lies on the page from the lowest to the highest, each with the part it plays while a clip does. */
 const layers = () => [...document.querySelectorAll("img")].map((image) => [image.className.replace(/^crystal ?/, ""), image.getAttribute("src")].filter(Boolean).join(" "));
@@ -298,4 +303,70 @@ it("a new picture without a cue takes the old one's place in the same element, s
   await later();
   expect(layers()).toEqual(AT_REST_8);
   expect(document.querySelector("img")).toBe(element);
+});
+
+describe("tells whoever plays a sound to it", () => {
+  it("when the film begins, with the film on the page, and when it is over; each once", async () => {
+    const { rerender } = await grow();
+    expect([told, layers().includes("liveFilm blob:1")]).toEqual([["begins"], true]);
+    rerender(crystal(8, { ...growsTo(8) }));
+    await later(GROWS_MS - 1);
+    expect(told).toEqual(["begins"]);
+    await later(1);
+    expect(told).toEqual(["begins", "ends"]);
+    await later(5_000);
+    expect(told).toEqual(["begins", "ends"]);
+  });
+
+  it("not before the film has come", async () => {
+    world.answers.set("/grow-8.avif", after(300));
+    await grow();
+    await later(299);
+    expect(told).toEqual([]);
+    await later(1);
+    expect(told).toEqual(["begins"]);
+  });
+
+  it.each([
+    ["the film does not come", () => void world.answers.set("/grow-8.avif", missing)],
+    ["it comes too late", () => void world.answers.set("/grow-8.avif", after(2_000))],
+    ["less motion is wanted", () => void (world.lessMotion = true)]
+  ])("that the new picture simply stands there when %s: then nothing ends either", async (_, given) => {
+    given();
+    await grow();
+    await later(4_000);
+    expect(told).toEqual(["stands"]);
+  });
+
+  it("that it is over when the page is hidden in the middle, once", async () => {
+    await grow();
+    await later(100);
+    seen(true);
+    await later(GROWS_MS);
+    expect(told).toEqual(["begins", "ends"]);
+  });
+
+  it("nothing more once it is taken off the page, nor of a cue that was taken back", async () => {
+    const { unmount } = await grow();
+    unmount();
+    await later(GROWS_MS);
+    expect(told).toEqual(["begins"]);
+    told = [];
+    world.answers.set("/grow-9.avif", after(300));
+    const { rerender } = render(crystal(8));
+    await later();
+    rerender(crystal(9, growsTo(9)));
+    await later();
+    rerender(crystal(9));
+    await later(4_000);
+    expect(told).toEqual([]);
+  });
+
+  it("of a second film that begins over the first one: that one ends, and not twice", async () => {
+    const { rerender } = await grow();
+    await later(1_000);
+    rerender(crystal(9, growsTo(9)));
+    await later(GROWS_MS);
+    expect(told).toEqual(["begins", "begins", "ends"]);
+  });
 });

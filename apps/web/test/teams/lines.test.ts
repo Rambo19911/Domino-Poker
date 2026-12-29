@@ -36,7 +36,12 @@ const SAID: { readonly [Of in Kind]: readonly (readonly [social.TeamLine, en: st
   declined: [[line("declined", { player: ben, requestId: "r", amount: 300 }), "The request of Ben for 300 was declined", "Spēlētāja Ben lūgums (300) tika noraidīts"]],
   deposit: [[line("deposit", { player: ben, amount: 20_000 }), "Ben put 20,000 into the bank", "Ben iemaksāja bankā 20 000"]],
   invested: [[line("invested", { player: ben, amount: 20_000 }), "Ben invested 20,000 in the crystal", "Ben ieguldīja kristālā 20 000"]],
-  level: [[line("level", { level: 7 }), "The crystal reached level 7!", "Kristāls sasniedza 7. līmeni!"]],
+  level: [
+    [line("level", { level: 1 }), "Level 1 pays the bank up to 10,000 a day", "1. līmenis dod bankai līdz 10 000 dienā"],
+    [line("level", { level: 7 }), "Level 7: up to 175,000 a day, before 135,000", "7. līmenis: līdz 175 000 dienā, bija 135 000"],
+    // From there on it pays no more than before.
+    [line("level", { level: 21 }), "The crystal reached level 21!", "Kristāls sasniedza 21. līmeni!"]
+  ],
   disband: [[line("disband", { player: ann, closesAt: inDays(3) }), "Ann is disbanding the team. It closes: Thursday 31 December at 15:00", "Ann izformē komandu. Tā tiks slēgta: ceturtdiena, 31. decembris 15:00"]],
   kept: [
     [line("kept", { player: ben, saved: true }), "Ben saved the team", "Ben izglāba komandu"],
