@@ -159,13 +159,17 @@ test.describe("the worker", () => {
 test.describe("another crest of the team while the page is open", () => {
   const [OWL, WOLF] = ["1-11-1-1-2-1-v1", "3-7-12-4-11-2-v1"] as const;
 
-  /** Every frame from now on: which crest is on the rim, and whether its picture is really there. */
+  /**
+   * Every frame from now on: which crest is on the rim, and whether its picture has come. The browser of the tests keeps nothing
+   * in its cache while a test answers for the server, and may ask for a picture a second time: one that has come once counts.
+   */
   const watch = (page: Page, crest: string): Promise<void> =>
     page.evaluate((where) => {
       const seen = ((window as Window & { __seen?: string[] }).__seen = [] as string[]);
+      const hasCome = (picture: HTMLImageElement): boolean => (picture.complete && picture.naturalWidth > 0) || performance.getEntriesByName(picture.src).length > 0;
       const look = (): void => {
         const picture = document.querySelector<HTMLImageElement>(where);
-        const now = picture === null ? "none" : `${/crest\/([^?]+)/u.exec(picture.src)?.[1]} ${picture.complete && picture.naturalWidth > 0 ? "there" : "empty"}`;
+        const now = picture === null ? "none" : `${/crest\/([^?]+)/u.exec(picture.src)?.[1]} ${hasCome(picture) ? "there" : "empty"}`;
         if (seen.at(-1) !== now) seen.push(now);
         requestAnimationFrame(look);
       };
