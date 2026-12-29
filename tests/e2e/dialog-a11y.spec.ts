@@ -260,7 +260,7 @@ test.describe("dialog accessibility", () => {
     await page.keyboard.press("Tab");
     const go = window.getByRole("button", { name: /^Create the team/u });
     await expect(go).toBeFocused();
-    await expect(go).toHaveAccessibleDescription("You have 12,500,000 Left after 2,500,000 Name, tag and crest are chosen once.");
+    await expect(go).toHaveAccessibleDescription("You have 12,500,000 Left after 2,500,000 Name, tag and crest cannot be changed later.");
     await page.keyboard.press("Tab");
     await expect(window.getByRole("button", { name: "Close" })).toBeFocused();
     await page.keyboard.press("Escape");

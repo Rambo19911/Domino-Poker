@@ -42,7 +42,7 @@ const SAID: { readonly [Of in Kind]: readonly (readonly [social.TeamLine, en: st
     [line("kept", { player: ben, saved: true }), "Ben saved the team", "Ben izglāba komandu"],
     [line("kept", { player: ann, saved: false }), "Ann took it back. The team stays.", "Ann atsauca lēmumu. Komanda paliek."]
   ],
-  renamed: [[line("renamed", {}), "The administrator changed the name, tag or crest of the team.", "Administrators nomainīja komandas nosaukumu, saīsinājumu vai ģerboni."]]
+  renamed: [[line("renamed", {}), "The administrator corrected the team's details.", "Administrators veica labojumus komandas datos."]]
 };
 
 describe.each(Object.values(SAID).flat().map(([told, en, lv]) => ({ told, en, lv, kind: told.kind })))("the line $kind", ({ told, en, lv }) => {
