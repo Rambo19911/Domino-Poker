@@ -635,6 +635,7 @@ const teams: TeamsModule | undefined =
         words: chatModeration,
         onBalance: (userId, balance) => gateway.sendToAccount(userId, { type: "WALLET_UPDATED", balance }),
         arePayoutsOn: () => switches.isOn("teamPayouts"),
+        leaderMail: emailSender && { sender: emailSender, isOn: () => switches.isOn("teams"), gameUrl: config.email.appBaseUrl },
         hub,
         wire: storage instanceof PostgresStorage ? new PostgresTeamWire({ connectionString: config.databaseUrl, db: storage, log: (line) => console.error(line) }) : undefined,
         clock,

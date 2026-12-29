@@ -7,6 +7,7 @@ import { TeamChatStore } from "../storage/TeamChatStore.js";
 import { lastSight, TeamStore, type Farewell, type Presence } from "../storage/TeamStore.js";
 import { utcDayKey } from "../time/utcDay.js";
 import { Crests, drawCrest, type CrestStore } from "./crestImage.js";
+import { LeaderMails, type LeaderMailOptions } from "./leaderMail.js";
 import { absentSince, type ServerStart } from "./nextLeader.js";
 import { TeamChat } from "./TeamChat.js";
 import { TeamHouse } from "./TeamHouse.js";
@@ -42,6 +43,8 @@ export interface MountTeamsOptions extends Omit<TeamServiceOptions, "crests" | "
   readonly hub: Pick<SocialHub, "onlineSince"> & TeamNewsOptions["hub"];
   /** A test gives its own, to draw nothing. */
   readonly draw?: typeof drawCrest;
+  /** The mails to leaders who are away; without a mail service there are none. */
+  readonly leaderMail?: LeaderMailOptions | undefined;
   /** The loop that runs the rounds; a test gives its own to run them by hand. */
   readonly startLoop?: typeof startWakeLoop;
   readonly log: (line: string) => void;
@@ -72,6 +75,7 @@ export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModul
     store,
     chat: lines,
     service,
+    mails: options.leaderMail && new LeaderMails({ ...options.leaderMail, store, clock, log }),
     tell,
     isAwayKnown: () => awaySince(clock()) !== -Infinity,
     arePayoutsOn,
@@ -106,6 +110,7 @@ interface RoundsOptions extends Pick<TeamServiceOptions, "arePayoutsOn" | "onBal
   readonly store: TeamStore;
   readonly chat: TeamChatStore;
   readonly service: Pick<TeamService, "checkLeader">;
+  readonly mails: LeaderMails | undefined;
   /** Not just after a start (`absentSince`): a look at the leaders would change nothing then, and the next is a day later. */
   readonly isAwayKnown: () => boolean;
   readonly clock: () => number;
@@ -133,7 +138,7 @@ class Rounds {
   }
 
   async round(): Promise<void> {
-    const { store, service, isAwayKnown, clock, tell } = this.options;
+    const { store, service, mails, isAwayKnown, clock, tell } = this.options;
     const settled = (): number => clock() - RESULTS_LATE_MS;
     await this.each("closing the books of a day", () => store.withOpenDays(settled()), (teamId) => store.closeDays(teamId, settled()));
     await this.each("closing disbanded teams", () => store.dueToClose(clock()), (teamId) => this.closeDisbanded(teamId));
@@ -149,6 +154,8 @@ class Rounds {
     const today = utcDayKey(clock());
     await this.each("looking who leads", async () => (isAwayKnown() ? this.leaders.due(today) : []), (teamId) => this.leaders.do(teamId));
     await this.each("forgetting old lines", () => this.oldLines.due(today), (teamId) => this.oldLines.do(teamId));
+    // Last, for they wait for another service: all else of this round is done by then.
+    if (mails !== undefined && isAwayKnown()) await this.each("looking which leaders are to be written to", () => mails.due(), (teamId) => mails.write(teamId));
   }
 
   /** One after another, for the games need the database too. One that fails holds up nothing else, and is due again in the next round. */

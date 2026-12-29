@@ -4006,6 +4006,167 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         ]);
       });
 
+      describe("a leader who is told that the team gets another", () => {
+        const WEEK = 7 * DAY;
+        /** When Ann, who leads, was last here. */
+        const GONE = NOW + DAY;
+        /** The absences that count at `at`: those that are a week old, and at most half a day older. */
+        const absence = (at: number) => ({ after: at - WEEK - DAY / 2, until: at - WEEK });
+        const due = (at = GONE + WEEK) => teams.withAbsentLeader(absence(at));
+        const tell = (teamId: string, at = GONE + WEEK, by = teams) => by.noticeToLeader(teamId, absence(at), at);
+        const mailFor = async (teamId: string) => integer.nullable().parse(((await query(`SELECT leader_mail_for FROM teams WHERE id = '${teamId}'`)) as readonly { leader_mail_for: unknown }[])[0]!.leader_mail_for);
+        const address = (id: string, email: string | null = `${id}@post.example`) => query(`UPDATE users SET email = ${email === null ? "NULL" : `'${email}'`} WHERE id = '${id}'`);
+        const ofAnn = { email: "ann@post.example", language: "en", team: "Of ann" };
+
+        /** Bob was here an hour after Ann, and so he leads once she has been away for ten days. */
+        const annsTeam = async (leader = "ann", member = "bob"): Promise<string> => {
+          const teamId = await teamOf(leader);
+          await put(teamId, member);
+          await address(leader);
+          await seen(leader, GONE);
+          await seen(member, GONE + HOUR);
+          return teamId;
+        };
+
+        it("is told once for each absence, from its seventh day on, by the name the team has then and in the language of the account", async () => {
+          const teamId = await annsTeam();
+          expect([await due(GONE + WEEK - 1), await tell(teamId, GONE + WEEK - 1), await mailFor(teamId)]).toEqual([[], undefined, null]);
+          expect([await due(), await tell(teamId), await mailFor(teamId)]).toEqual([[teamId], ofAnn, GONE]);
+          expect([await due(), await tell(teamId), await due(GONE + WEEK + HOUR), await tell(teamId, GONE + WEEK + HOUR)]).toEqual([[], undefined, [], undefined]);
+
+          // She came, and stays away again.
+          await seen("ann", GONE + WEEK);
+          await seen("bob", GONE + WEEK + HOUR);
+          await storage.setUserLanguage("ann", "lv", NOW);
+          await query(`UPDATE teams SET name = 'Night Owls' WHERE id = '${teamId}'`);
+          const again = GONE + 2 * WEEK;
+          expect([await due(again), await tell(teamId, again)]).toEqual([[teamId], { ...ofAnn, language: "lv", team: "Night Owls" }]);
+          // A language that only a newer release has.
+          await query(`UPDATE user_preferences SET language = 'xx' WHERE user_id = 'ann'`);
+          await query(`UPDATE teams SET leader_mail_for = NULL WHERE id = '${teamId}'`);
+          expect(await tell(teamId, again)).toMatchObject({ language: "en" });
+        });
+
+        it("is told in the first half day or not at all: later fewer than three days are left", async () => {
+          const teamId = await annsTeam();
+          const late = GONE + WEEK + DAY / 2;
+          expect([await due(late), await tell(teamId, late), await mailFor(teamId)]).toEqual([[], undefined, null]);
+          expect([await due(late - 1), await tell(teamId, late - 1)]).toEqual([[teamId], ofAnn]);
+        });
+
+        it("is told nothing that will not come true: alone, or with others who are away longer or banned, they go on leading", async () => {
+          const teamId = await annsTeam();
+          const nobodyIsTold = async (why: string) => expect([await tell(teamId), await mailFor(teamId)], why).toEqual([undefined, null]);
+          await seen("bob", GONE - 1);
+          await nobodyIsTold("Bob is away longer");
+          await seen("bob", null);
+          await nobodyIsTold("nobody knows when Bob was here");
+          here.set("bob", NOW);
+          await ban("bob");
+          await nobodyIsTold("Bob is banned");
+          await query("DELETE FROM team_members WHERE user_id = 'bob'");
+          await nobodyIsTold("alone");
+          expect(await due()).toEqual([teamId]);
+
+          await query("DELETE FROM bans");
+          await put(teamId, "bob");
+          expect(await tell(teamId)).toEqual(ofAnn);
+        });
+
+        it("nor is one who has no address, is banned, is here, does not lead any more, or whose team is closed or will be by then", async () => {
+          const teamId = await annsTeam();
+          const nobodyIsTold = async (why: string) => expect([await tell(teamId), await mailFor(teamId)], why).toEqual([undefined, null]);
+          await address("ann", null);
+          expect(await due()).toEqual([]);
+          await nobodyIsTold("no address");
+          await address("ann");
+          await ban("ann");
+          await nobodyIsTold("banned");
+          await query("DELETE FROM bans");
+          here.set("ann", GONE + WEEK - 1);
+          await nobodyIsTold("here");
+          here.clear();
+          await query(`UPDATE teams SET disbands_at = ${GONE + 10 * DAY} WHERE id = '${teamId}'`);
+          await nobodyIsTold("its last day is the tenth");
+          await query(`UPDATE teams SET leader_id = 'bob' WHERE id = '${teamId}'`);
+          await address("bob");
+          await nobodyIsTold("Bob leads, and has been away for less than a week");
+          await query(`UPDATE teams SET leader_id = 'gone' WHERE id = '${teamId}'`);
+          await nobodyIsTold("who led it is deleted");
+          await query(`UPDATE teams SET leader_id = 'ann', closed_at = ${NOW} WHERE id = '${teamId}'`);
+          expect(await due()).toEqual([]);
+          await nobodyIsTold("closed");
+          expect(await tell("no team")).toBeUndefined();
+
+          await query(`UPDATE teams SET disbands_at = ${GONE + 10 * DAY + 1}, closed_at = NULL WHERE id = '${teamId}'`);
+          expect(await tell(teamId)).toEqual(ofAnn);
+        });
+
+        it("two leaders of one team are each told of their own absence, and nobody of an older one than was told of last", async () => {
+          const teamId = await annsTeam();
+          await tell(teamId);
+          await address("bob");
+          await put(teamId, "cat");
+          await seen("cat", GONE + 2 * HOUR);
+          await handOver(teamId, "bob");
+          expect(await tell(teamId, GONE + WEEK + HOUR)).toEqual({ ...ofAnn, email: "bob@post.example" });
+          // Ann leads again and has not been here meanwhile: she was told.
+          await handOver(teamId, "ann", "bob");
+          expect([await due(GONE + WEEK + HOUR), await tell(teamId, GONE + WEEK + HOUR)]).toEqual([[], undefined]);
+        });
+
+        it("who comes back as the team is looked at is not told", async () => {
+          const teamId = await annsTeam();
+          for (const after of [1, 2]) {
+            await seen("ann", GONE);
+            let asked = 0;
+            const db: ScriptRunner = {
+              runScript: (script, keep) =>
+                storage.runScript(
+                  (function* () {
+                    let step = script.next();
+                    while (!step.done) {
+                      const answer = yield step.value;
+                      asked += 1;
+                      if (asked === after) yield { sql: `UPDATE users SET last_seen_at = @1 WHERE id = 'ann'`, values: [GONE + WEEK] };
+                      step = script.next(answer);
+                    }
+                    return step.value;
+                  })(),
+                  keep
+                )
+            };
+            expect([await tell(teamId, GONE + WEEK, new TeamStore(db, presence)), await mailFor(teamId)], `after ${after}`).toEqual([undefined, null]);
+          }
+        });
+
+        it("by several servers at once is told by one of them, whoever leads the team by then", async () => {
+          for (let turn = 0; turn < 10; turn += 1) {
+            const [lead, next] = [`lead-${turn}`, `next-${turn}`];
+            for (const id of [lead, next]) await join(id);
+            const teamId = await annsTeam(lead, next);
+            await openLines();
+            const answers = await Promise.all([tell(teamId), tell(teamId), ...(turn % 2 === 0 ? [] : [handOver(teamId, next, lead)]), tell(teamId), tell(teamId)]);
+            const told = answers.filter((answer) => answer !== undefined && typeof answer === "object" && "email" in answer);
+            expect(told.length, `${turn}`).toBeLessThanOrEqual(1);
+            if (turn % 2 === 0) expect(told).toEqual([{ ...ofAnn, email: `${lead}@post.example`, team: `Of ${lead}` }]);
+            expect(await mailFor(teamId)).toBe(told.length === 1 ? GONE : null);
+          }
+        });
+
+        it("at once with the deletion of the account, or of the one who would lead next: nobody waits in a circle", async () => {
+          for (let turn = 0; turn < 10; turn += 1) {
+            const [lead, next] = [`lead-${turn}`, `next-${turn}`];
+            for (const id of [lead, next]) await join(id);
+            const teamId = await annsTeam(lead, next);
+            await openLines();
+            const answers = await Promise.allSettled([tell(teamId), deleteAccount(turn % 2 === 0 ? lead : next, GONE + WEEK), tell(teamId)]);
+            expect(rejected(answers)).toEqual([]);
+            expect(await tell(teamId)).toBeUndefined();
+          }
+        });
+      });
+
       it("nobody gets the team by hand from whom the game would take it at once: who is away, or banned", async () => {
         const teamId = await teamOf("ann");
         for (const id of ["bob", "cat"]) await put(teamId, id);

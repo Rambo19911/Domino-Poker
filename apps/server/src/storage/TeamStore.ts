@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import { TEAM_CONFIG, TEAM_PRICE, WALLET_LIMIT, type social } from "@domino-poker/shared";
+import { GAME_LANGUAGES, TEAM_CONFIG, TEAM_PRICE, WALLET_LIMIT, type GameLanguage, type social } from "@domino-poker/shared";
 import { z } from "zod";
 
-import type { HardDeleteOutcome } from "../auth/AuthStore.js";
+import { DEFAULT_ACCOUNT_LANGUAGE, type HardDeleteOutcome } from "../auth/AuthStore.js";
 import { integer } from "../cup/cupRows.js";
 import { AWAY_MS, canLead, nextLeader, type TeamMate } from "../teams/nextLeader.js";
 import { bookRow, closeDays } from "../teams/teamBook.js";
@@ -182,6 +182,20 @@ export interface HandOver {
 }
 /** "away": the game would take the team from that member at once, for they are away or banned while another is here. */
 export type HandOverRefusal = "not_leader" | "not_member" | "away";
+
+/** Who was last here after `after`, and at `until` or before. */
+export interface Absence {
+  readonly after: number;
+  readonly until: number;
+}
+/** What a mail to a leader who is away needs. The address is for the mail alone: no log and no answer may have it. */
+export interface LeaderNotice {
+  readonly email: string;
+  /** Of the account. */
+  readonly language: GameLanguage;
+  /** What the team is called now. */
+  readonly team: string;
+}
 
 /** "too_late": the day has come. */
 export type CallOffRefusal = "not_leader" | "too_late";
@@ -392,6 +406,20 @@ export class TeamStore {
    */
   checkLeader(teamId: string, now: number): Promise<Done | "gone"> {
     return whoIsThere(this.db, () => checkLeader(teamId, this.presence, now));
+  }
+
+  /** The teams whose leader has been away so long and may have to be told that another will lead (`noticeToLeader`). */
+  withAbsentLeader({ after, until }: Absence): Promise<readonly string[]> {
+    return this.teamsWhere({ sql: `SELECT t.id ${UNTOLD_LEADERS}`, values: [after, until] });
+  }
+
+  /**
+   * Writes down that the leader of the team was told of this absence, and answers what they are to be told with. Once for each
+   * absence, whoever asks and how often. `undefined`: they are not to be told, for they were, are not away so long, have no
+   * address or are banned, or would go on leading all the same.
+   */
+  noticeToLeader(teamId: string, absence: Absence, now: number): Promise<LeaderNotice | undefined> {
+    return this.db.runScript(noticeToLeader(teamId, absence, this.presence, now));
   }
 
   /** The old leader stays a member. */
@@ -804,6 +832,34 @@ function* checkLeader(teamId: string, presence: Presence, now: number): Script<D
     return { isNew: false };
   }
   return { isNew: yield* makeLeader(teamId, team.leader_id, leaderAmong(members, team.leader_id, presence, now), now) };
+}
+
+/**
+ * The leaders who were last here after @1, and at @2 or before, have an address, and were not told of it. An absence is known by
+ * when it began. That only grows from one to the next, so nobody is ever told of the same one again, whoever led meanwhile.
+ */
+const UNTOLD_LEADERS = `
+  FROM teams t JOIN users u ON u.id = t.leader_id LEFT JOIN user_preferences p ON p.user_id = u.id
+ WHERE t.closed_at IS NULL AND u.email IS NOT NULL AND u.last_seen_at > @1 AND u.last_seen_at <= @2
+   AND (t.leader_mail_for IS NULL OR t.leader_mail_for < u.last_seen_at)`;
+const untoldRow = z.object({ name: z.string(), email: z.string(), language: z.enum(GAME_LANGUAGES).catch(DEFAULT_ACCOUNT_LANGUAGE), last_seen_at: integer });
+
+function* noticeToLeader(teamId: string, { after, until }: Absence, presence: Presence, now: number): Script<LeaderNotice | undefined> {
+  const team = yield* holdTeam(teamId);
+  if (team === undefined || !willBeReplaced(team, present(yield* holdMembers(teamId, now), presence))) return undefined;
+  // Read last: whoever has come back by now is not among them any more.
+  const [leader] = yield* rowsOf(untoldRow, { sql: `SELECT t.name, u.email, p.language, u.last_seen_at ${UNTOLD_LEADERS} AND t.id = @3`, values: [after, until, teamId] });
+  if (leader === undefined) return undefined;
+  yield { sql: `UPDATE teams SET leader_mail_for = @2 WHERE id = @1`, values: [teamId, leader.last_seen_at] };
+  return { email: leader.email, language: leader.language, team: leader.name };
+}
+
+/** Whether another leads the team on the day its leader has been away for `awayDays`, if nobody comes until then. */
+function willBeReplaced(team: HeldTeam, members: readonly OwnMate[]): boolean {
+  const leader = members.find(({ userId }) => userId === team.leader_id);
+  // Who is banned loses the team now, and not for being away.
+  if (leader === undefined || leader.isBanned || isDue(team, leader.lastSeenAt + AWAY_MS)) return false;
+  return nextLeader(members, leader.userId, leader.lastSeenAt) !== leader;
 }
 
 function* handOver({ leaderId, teamId, memberId }: HandOver, presence: Presence, now: number): Script<Done | HandOverRefusal> {

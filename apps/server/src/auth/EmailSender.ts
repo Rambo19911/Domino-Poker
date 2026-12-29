@@ -42,6 +42,23 @@ export interface AdminNoticeSender {
   sendAdminNotice(to: string, subject: string, text: string): Promise<void>;
 }
 
+/** A finished mail in plain text. */
+export interface Mail {
+  readonly subject: string;
+  readonly text: string;
+}
+
+/**
+ * Tells the leader of a team that it is about to get another. Rejects if the mail was refused, or not taken in time: then it
+ * can have been delivered all the same.
+ */
+export interface LeaderMailSender {
+  sendLeaderMail(to: string, mail: Mail): Promise<void>;
+}
+
+/** The rounds of Teams wait for a mail, and the server for them as it stops (`SHUTDOWN_LIMITS_MS`): so long at most. */
+const LEADER_MAIL_MS = 8_000;
+
 /** Admin 2FA OTP e-pasta saturs (tikai angļu — admin panelis ir ENG-only). */
 const ADMIN_CODE_EMAIL = {
   subject: "Domino Poker Admin — login code",
@@ -108,7 +125,7 @@ const CONTACT_EMAIL: Record<
 };
 
 /** Dev/test senderis: logo reset linku konsolē (nesūta reālu e-pastu). */
-export class ConsoleEmailSender implements EmailSender, AdminNoticeSender {
+export class ConsoleEmailSender implements EmailSender, AdminNoticeSender, LeaderMailSender {
   async sendPasswordReset(to: string, resetUrl: string, locale: EmailLocale): Promise<void> {
     // Tikai dev: drošs izvads atkļūdošanai. Prod NEKAD nelieto šo senderi.
     console.log(`[email:dev] password reset (${locale}) for ${to}: ${resetUrl}`);
@@ -140,13 +157,17 @@ export class ConsoleEmailSender implements EmailSender, AdminNoticeSender {
   async sendAdminNotice(to: string, subject: string, text: string): Promise<void> {
     console.log(`[email:dev] admin notice for ${to}: ${subject}: ${text}`);
   }
+
+  async sendLeaderMail(_to: string, { subject, text }: Mail): Promise<void> {
+    console.log(`[email:dev] to the leader of a team: ${subject}\n${text}`);
+  }
 }
 
 /**
  * Prod senderis caur Resend HTTP API (https://resend.com). Bez SDK atkarības —
  * tikai `fetch`. `from` jābūt verificētā domēnā (piem. `no-reply@domino-poker.com`).
  */
-export class ResendEmailSender implements EmailSender, AdminNoticeSender {
+export class ResendEmailSender implements EmailSender, AdminNoticeSender, LeaderMailSender {
   constructor(
     private readonly apiKey: string,
     private readonly from: string
@@ -186,19 +207,25 @@ export class ResendEmailSender implements EmailSender, AdminNoticeSender {
     await this.post({ to, subject, text });
   }
 
-  private async post(mail: { to: string; subject: string; text: string; reply_to?: string }): Promise<void> {
+  async sendLeaderMail(to: string, { subject, text }: Mail): Promise<void> {
+    await this.post({ to, subject, text }, AbortSignal.timeout(LEADER_MAIL_MS));
+  }
+
+  private async post(mail: { to: string; subject: string; text: string; reply_to?: string }, signal: AbortSignal | null = null): Promise<void> {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${this.apiKey}`,
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({ from: this.from, ...mail })
+      body: JSON.stringify({ from: this.from, ...mail }),
+      signal
     });
     if (!response.ok) {
       // Detaļas (NE raw tokenu) logošanai; kļūda paceļas uz izsaucēju.
       const detail = await response.text().catch(() => "");
-      throw new Error(`Resend API error ${response.status}: ${detail.slice(0, 200)}`);
+      // The detail can quote the address; the code is for a log that may not (`failureKind`).
+      throw Object.assign(new Error(`Resend API error ${response.status}: ${detail.slice(0, 200)}`), { code: String(response.status) });
     }
   }
 }
@@ -215,7 +242,7 @@ export interface EmailSenderConfig {
  *   • dev (NODE_ENV != production) bez key → `ConsoleEmailSender`;
  *   • prod bez key → `undefined` (funkcija atspējota; sk. moduļa komentāru).
  */
-export function createEmailSender(config: EmailSenderConfig): (EmailSender & AdminNoticeSender) | undefined {
+export function createEmailSender(config: EmailSenderConfig): (EmailSender & AdminNoticeSender & LeaderMailSender) | undefined {
   if (config.resendApiKey && config.emailFrom) {
     return new ResendEmailSender(config.resendApiKey, config.emailFrom);
   }
