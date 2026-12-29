@@ -90,7 +90,7 @@ function press(came: Came): object {
     server.bank += bank;
   }
   server.presses.add(name);
-  return { isNew, balance: server.purse, requestId: "request-new" };
+  return { isNew, balance: server.purse, requestId: "request-new", share: 0, closed: false };
 }
 
 const offline = (): never => {

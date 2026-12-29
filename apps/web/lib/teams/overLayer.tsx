@@ -11,3 +11,9 @@ export function OverLayer({ children }: { readonly children: ReactNode }) {
   const beside = useContext(BesideLayer);
   return beside === null ? null : createPortal(children, beside);
 }
+
+/** The heading of the layer: there is one whatever it shows. */
+export const TITLE_ID = "teams-layer-title";
+
+/** Where the keyboard goes on when what it was on goes with a deed. Not on what comes next: a second press of Enter would do something else there. */
+export const backToTitle = (): void => document.getElementById(TITLE_ID)?.focus({ preventScroll: true });

@@ -130,13 +130,17 @@ describe("a gift", () => {
   });
 
   it("is offered nowhere where the bank is empty or gives nothing out", async () => {
+    const offers = (): readonly string[] => {
+      press(screen.getByRole("button", { name: t("memberMore", { name: "Ben" }) }));
+      return screen.getAllByRole("menuitem").map(({ textContent }) => textContent!);
+    };
     await openAs(leading({ bank: 0 }));
-    expect(screen.queryByRole("button", { name: t("memberMore", { name: "Ben" }) })).toBeNull();
+    expect(offers()).toEqual([t("makeLeader"), t("remove")]);
     expect(inBank(t("take")).disabled).toBe(true);
     expect(bank().textContent).not.toContain(t("payoutsPaused"));
     cleanup();
     await openAs(leading({ may: { save: false, pay: false, disband: true, takeBack: false }, payoutsFrom: new Date(2026, 11, 31, 12).getTime() }));
-    expect(screen.queryByRole("button", { name: t("memberMore", { name: "Ben" }) })).toBeNull();
+    expect(offers()).not.toContain(t("giveCoins"));
     expect(inBank(t("take")).disabled).toBe(true);
     expect(bank().textContent).toMatch(/The bank gives nothing out until .*31.*\./u);
   });

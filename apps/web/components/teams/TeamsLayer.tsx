@@ -7,7 +7,7 @@ import { useSocial } from "../../lib/social/useSocial";
 import { useSwitches } from "../../lib/switches/useSwitches";
 import { TEAMS_NAME } from "../../lib/teams/brand";
 import type { TeamState } from "../../lib/teams/model";
-import { BesideLayer, OverLayer } from "../../lib/teams/overLayer";
+import { backToTitle, BesideLayer, OverLayer, TITLE_ID } from "../../lib/teams/overLayer";
 import type { InTeam, PartProps } from "../../lib/teams/parts";
 import { teamTexts, type TeamTexts } from "../../lib/teams/texts";
 import { useTeam, type Account } from "../../lib/teams/useTeam";
@@ -23,14 +23,13 @@ import { IconButton } from "../ui/IconButton";
 import { panelId, tabId, Tabs } from "../ui/Tabs";
 import { Presence, PresenceContext } from "../usePresence";
 import { Bank } from "./Bank";
+import { Ends } from "./DisbandDialog";
 import { Crest } from "./LobbyCrest";
 import { Members } from "./Members";
 import { Hall, NoTeam, type NoTeamProps } from "./NoTeam";
 import { Requests } from "./Requests";
 import { TeamChat } from "./TeamChat";
 import { TeamRulesDialog } from "./TeamRulesDialog";
-
-const TITLE_ID = "teams-layer-title";
 
 export interface TeamsLayerProps {
   readonly auth: Account;
@@ -184,7 +183,9 @@ function NotYet({ role, t, playClick }: Given & { readonly role: Extract<TeamSta
 function Head() {
   return (
     <header className="cupHead tmHead">
-      <h2 id={TITLE_ID}>{TEAMS_NAME}</h2>
+      <h2 id={TITLE_ID} tabIndex={-1}>
+        {TEAMS_NAME}
+      </h2>
     </header>
   );
 }
@@ -214,19 +215,21 @@ const TABS = ["chat", "bank", "members"] as const;
 type Tab = (typeof TABS)[number];
 const TABS_BASE = "teams";
 
+/** Whoever has left, or was removed while they looked, had the keyboard on something of that team. */
+const goneWithTeam = (): void => {
+  if (document.activeElement === document.body) backToTitle();
+};
+
 /** The team: all its parts side by side round the hall, or on a phone behind tabs, and without the hall. */
 function Room(props: PartProps<InTeam>) {
   const { state, t, playClick } = props;
+  useEffect(() => goneWithTeam, []);
   const isPhone = useSyncExternalStore(subscribe, () => window.matchMedia(PHONE).matches);
   const [tab, setTab] = useState<Tab>("chat");
   const pick = (next: Tab): void => {
     playClick();
     setTab(next);
   };
-  const names: Readonly<Record<Tab, string>> = { chat: t("tabChat"), bank: t("bank"), members: t("members") };
-  const unread = useSocial((now) => now?.unread.team ?? 0);
-  const waits = tab !== "chat" && unread > 0;
-  const label = waits ? `${state.name}. ${names.chat}: ${t("newBelow", { count: unread })}` : state.name;
   return (
     <>
       <header className="cupHead tmHead" data-tabs={isPhone || undefined}>
@@ -234,11 +237,14 @@ function Room(props: PartProps<InTeam>) {
           <Crest code={state.crest} width={58} />
         </span>
         <div className="tmTitle">
-          <h2 id={TITLE_ID}>{state.name}</h2>
+          <h2 id={TITLE_ID} tabIndex={-1}>
+            {state.name}
+          </h2>
           <TagAndOnline state={state} t={t} />
         </div>
-        {isPhone ? <Tabs base={TABS_BASE} label={label} className={waits ? "tmTabs tmChatWaits" : "tmTabs"} tabs={TABS.map((id) => ({ id, label: names[id] }))} selected={tab} onSelect={pick} /> : null}
+        {isPhone ? <PhoneTabs state={state} t={t} tab={tab} onPick={pick} /> : <Ends {...props} />}
       </header>
+      {isPhone ? <Ends {...props} /> : null}
       {isPhone ? (
         <div className="cupBody tmBody" id={panelId(TABS_BASE, tab)} role="tabpanel" aria-labelledby={tabId(TABS_BASE, tab)}>
           <OneTab {...props} tab={tab} />
@@ -250,6 +256,15 @@ function Room(props: PartProps<InTeam>) {
       )}
     </>
   );
+}
+
+/** They tell of what is new in the chat while another part is seen. */
+function PhoneTabs({ state, t, tab, onPick }: Pick<PartProps<InTeam>, "state" | "t"> & { readonly tab: Tab; readonly onPick: (tab: Tab) => void }) {
+  const names: Readonly<Record<Tab, string>> = { chat: t("tabChat"), bank: t("bank"), members: t("members") };
+  const unread = useSocial((now) => now?.unread.team ?? 0);
+  const waits = tab !== "chat" && unread > 0;
+  const label = waits ? `${state.name}. ${names.chat}: ${t("newBelow", { count: unread })}` : state.name;
+  return <Tabs base={TABS_BASE} label={label} className={waits ? "tmTabs tmChatWaits" : "tmTabs"} tabs={TABS.map((id) => ({ id, label: names[id] }))} selected={tab} onSelect={onPick} />;
 }
 
 function TagAndOnline({ state, t }: { readonly state: InTeam; readonly t: TeamTexts }) {

@@ -31,6 +31,8 @@ const PARTS = {
   "the crest in the head": ".tmHeadCrest",
   "the name": ".tmHead h2",
   "the tag, and who is online": ".tmHeadWords",
+  "when it closes": ".tmEnds > p",
+  "the way to stop that": ".tmEnds > .uiButton",
   "the way out": ".tmCorner",
   "the tabs": ".tmTabs",
   "the team": ".tmLists, .tmPage",
@@ -152,6 +154,23 @@ const PAYOUT_PARTS = {
   "how long it is": ".tmCount",
   "the reason": ".tmReason .uiFieldBox"
 };
+/** Those of the windows after which nothing is as it was. */
+const ASKING_PARTS = {
+  "the question": ".tmAsking h2",
+  "the way out": ".tmAsking .uiIconButton",
+  "whom or what it is about": ".tmAbout > :first-child, .tmWayPicture",
+  "the words of a way": ".tmWays > button > :not(.tmWayPicture)",
+  "the main sentence": ".tmAbout > p",
+  "a day or a sum": ".tmSums > div",
+  "all who get it": ".tmFaces > .cupAvatar",
+  "what it comes to": ".tmAsking .cupConfirmTerms > li",
+  "the name of the field": ".tmAsking .uiFieldLabel",
+  "how long the reason is": ".tmAsking .tmCount",
+  "the field": ".tmAsking .uiFieldBox",
+  "a button": ".tmAsking .dialogActions > .uiButton"
+};
+/** The way in which a team closes in three days, by its leader or by another member. */
+const inThreeDays = (by: ReturnType<typeof person>) => ({ at: Date.now() + 3 * 24 * HOUR, by });
 const HISTORY_PARTS = { "the title": ".tmHistory h2", "what is in the bank": ".tmHistory .tmCoins", "the way out": ".tmHistory .uiIconButton", "a day": ".tmHistory h3", "when": ".tmHistory time", "a face": ".tmHistory li > .cupAvatar", "who": ".tmHistory .tmMove", "how much": ".tmHistory li > b", "what was in it then": ".tmHistory .tmAfter" };
 /** As many digits as a team that has played for years could have. */
 const TWELVE_DIGITS = 888_888_888_888;
@@ -283,8 +302,8 @@ test.describe("the layer of Teams", () => {
     });
 
   /** Nothing in a window for coins lies over anything or reaches out of it, and all of it is on the screen. Then it is closed. */
-  async function expectRoom(page: Page, window: Locator): Promise<void> {
-    expect(await overlapsOf(page, PAYOUT_PARTS)).toEqual([]);
+  async function expectRoom(page: Page, window: Locator, parts: Readonly<Record<string, string>> = PAYOUT_PARTS): Promise<void> {
+    expect(await overlapsOf(page, parts)).toEqual([]);
     const outsideOf = await window.locator(".dialogScroll").evaluate((whole) => {
       const { left, right } = whole.getBoundingClientRect();
       return [...whole.querySelectorAll("*")].map((one) => [`${one.tagName} ${one.className}`, one.getBoundingClientRect()] as const).filter(([, box]) => box.width > 1 && (box.left < left - 0.5 || box.right > right + 0.5)).map(([what]) => what);
@@ -335,6 +354,60 @@ test.describe("the layer of Teams", () => {
       await expectRoom(page, window);
     });
   }
+
+  for (const size of [LAPTOP, FULL_HD, { width: 1280, height: 640 }, { width: 900, height: 650 }, { width: 844, height: 390 }, PHONE, SMALL_PHONE])
+    test(`has room in the windows about leaving and about the end of a team at ${size.width}x${size.height}, however wide names and numbers are`, async ({ page }) => {
+      const t = teamTexts("hu");
+      const window = page.locator(".tmAsking");
+      const full = { ...martasTeam(TEAM_CONFIG.maxMembers - martasTeam().members.length), nextLeader: { ...person("Mate 0"), name: WIDEST }, bank: TWELVE_DIGITS };
+      const toMembers = async (): Promise<void> => (size.width <= 820 ? page.getByRole("tab", { name: t("members") }).click() : undefined);
+      /** What can be chosen about a member, by where they stand in the list. */
+      const choose = async (nth: number, word: string): Promise<void> => {
+        const [dots, item] = [page.locator(".tmMembers .moreMenu button").nth(nth), page.getByRole("menuitem", { name: word, exact: true })];
+        // On a low screen the list scrolls to the row, and a menu goes when what it stands beside moves.
+        await expect(async () => {
+          if (!(await item.isVisible())) await dots.click({ timeout: 1_000 });
+          await item.click({ timeout: 1_000 });
+          await expect(window).toBeVisible({ timeout: 1_000 });
+        }).toPass();
+      };
+      const expectAll = async (): Promise<void> => {
+        const rows = await window.locator("h2").evaluate((title) => Math.round(title.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(title).lineHeight)));
+        expect(rows, "a long name leaves the question whole").toBeLessThanOrEqual(2);
+        await expectRoom(page, window, ASKING_PARTS);
+      };
+      await openLayer(page, size, full, { language: "hu" });
+      await toMembers();
+      for (const way of [null, 0, 1]) {
+        await choose(0, t("leaveTeam"));
+        if (way !== null) await window.locator(".tmWays > button").nth(way).click();
+        await expectAll();
+      }
+      await choose(1, t("makeLeader"));
+      await expectAll();
+      await choose(1, t("remove"));
+      await window.getByRole("textbox").fill(LONGEST_REASON);
+      await expectAll();
+
+      // The same team while it is being closed: by its leader, who can take it back, and by another member, from whom it can be saved.
+      const end = page.locator(".tmEnds");
+      for (const [closes, may, way] of [
+        [inThreeDays(full.members[0]!.player), { ...full.may, disband: false, takeBack: true }, t("takeBack")],
+        [inThreeDays(full.members[1]!.player), { ...full.may, disband: false, save: true }, t("saveTeam")]
+      ] as const) {
+        await openLayer(page, size, { ...full, closes, may }, { language: "hu" });
+        await page.reload();
+        await expect(end).toContainText(t("closesIn", { count: 3 }));
+        expect(await overlapsOf(page, PARTS)).toEqual([]);
+        await expect(end).toBeInViewport({ ratio: 1 });
+        await pressUntil(end.getByRole("button", { name: way }), window);
+        await expectAll();
+        await toMembers();
+        await choose(0, t("leaveTeam"));
+        await expect(window).toContainText(/88.888.888.888/u);
+        await expectAll();
+      }
+    });
 
   for (const size of [LAPTOP, FULL_HD, { width: 1280, height: 640 }, { width: 900, height: 650 }, { width: 844, height: 390 }, PHONE, SMALL_PHONE])
     test(`has room in the bank and in its windows for twelve digits at ${size.width}x${size.height}`, async ({ page }) => {
@@ -399,16 +472,19 @@ test.describe("the layer of Teams", () => {
   });
 
   for (const [who, mine, size, lines, more] of [
-    // The head has 4 lines, or 7 with its tabs; each list its name; the bank its sum and two ways on; and the members how many they are, and two for each of them.
+    // The head has 4 lines, or 7 with its tabs; each list its name; the bank its sum and two ways on; and the members how many they are, two for each of them, and the way to remove who was away too long.
     // The chat, where nobody has written, says so, and has its emoji and its button.
     ["a member of a team with the longest name", asMember(LONGEST), LAPTOP, 20, {}],
     ["a member on a phone", asMember(), PHONE, 10, {}],
     ["a member at the bank on a phone", asMember({ bank: TWELVE_DIGITS }), PHONE, 12, { tab: "bank" }],
-    ["the leader of one with empty places", martasTeam(), LAPTOP, 40, {}],
-    ["the leader of a full one on a phone", martasTeam(5), PHONE, 39, { tab: "members" }],
+    ["the leader of one with empty places", martasTeam(), LAPTOP, 41, {}],
+    ["the leader of a full one on a phone", martasTeam(5), PHONE, 40, { tab: "members" }],
     ["the leader for whom much waits", muchWaits(), LAPTOP, 73, {}],
     ["the leader for whom much waits, on a phone", muchWaits(), PHONE, 63, { tab: "bank" }],
     ["who waits for the leader, while the bank gives nothing out", whoWaits(), LAPTOP, 34, {}],
+    // The day it closes on, and the way to stop that.
+    ["a member whose team is being closed", asMember({ closes: inThreeDays(person("Ann")), may: { save: true, request: true } }), LAPTOP, 23, {}],
+    ["the leader who closes it, on a phone", asLeader({ closes: inThreeDays(person("Ann")), may: { save: false, pay: true, disband: false, takeBack: true } }), PHONE, 13, {}],
     ["who has no team", null, LAPTOP, 35, {}],
     ["who has no team, by a leader's link", null, LAPTOP, 29, { invite: INVITE }],
     ["who can found one, while the bank is shown", outside(), LAPTOP, 14, { scene: "bank", coins: 12_000_000, told: { "/teams/list": { teams: [], isAnyTeam: false, joinAnotherFrom: null } } }],
@@ -757,6 +833,105 @@ test.describe("Teams on the real server", () => {
       await expect(giving).toHaveCount(0);
       await bens.keyboard.press("Escape");
       await expect(purse).toHaveText("655,700");
+    });
+
+    test("three of one team: one is removed while they look, the end is taken back and prevented at the same moment, and the last one goes", async ({ browser }) => {
+      test.setTimeout(120_000);
+      const db = new Client({ connectionString: database! });
+      await db.connect();
+      const [anna, ben, cid] = [await account(db, "anna", 20_000_000), await account(db, "ben", 700), await account(db, "cid", 700)];
+      for (const { token } of [anna, cid]) await cameToStay(db, token);
+      await db.end();
+      const team = newTeam();
+      const { teamId } = await ask<{ teamId: string }>(anna.token, "/teams/create", { pressId: randomUUID(), ...team });
+      const joins = async ({ token, key }: typeof ben): Promise<void> => {
+        await ask(token, "/teams/apply", { teamId });
+        await ask(anna.token, "/teams/applications/answer", { teamId, player: key, accept: true });
+      };
+      for (const one of [ben, cid]) await joins(one);
+      await ask(anna.token, "/teams/deposit", { teamId, pressId: randomUUID(), amount: 899_000 });
+      await ask(cid.token, "/teams/deposit", { teamId, pressId: randomUUID(), amount: 1_000 });
+
+      const t = teamTexts("en");
+      const [annas, bens, cids] = [await visit(browser, anna.token, "/#teams"), await visit(browser, ben.token, "/#teams"), await visit(browser, cid.token, "/#teams")];
+      const [end, name] = [(page: Page) => layer(page).locator(".tmEnds"), (page: Page) => layer(page).locator("h2")];
+      const window = (page: Page) => page.getByRole("dialog");
+      const choose = async (page: Page, whom: RegExp, word: string): Promise<void> => {
+        await pressUntil(layer(page).locator(".tmMembers li", { hasText: whom }).locator(".moreMenu button"), page.getByRole("menu"));
+        await page.getByRole("menuitem", { name: word, exact: true }).click();
+        await expect(window(page)).toBeVisible();
+      };
+      const press = (page: Page, word: string): Promise<void> => window(page).getByRole("button", { name: word, exact: true }).click();
+
+      // Cid is about to leave when he is removed: his window goes, and he reads who did what and why, and what he got: no more than he had put in.
+      await choose(cids, /^cid/u, t("leaveTeam"));
+      await choose(annas, /^cid/u, t("remove"));
+      await expect(window(annas)).toContainText(/^Remove cid\w+\?cid\w+ gets 1,000 from the bank\./u);
+      await window(annas).getByRole("textbox", { name: t("removeReason") }).fill("Two weeks away");
+      await press(annas, t("remove"));
+      await expect(window(annas)).toHaveCount(0);
+      await expect(layer(annas).locator(".tmMate")).toHaveText([/^(?:anna|ben)/u, /^(?:anna|ben)/u]);
+      await expect(name(annas)).toBeFocused();
+      await expect(window(cids)).toHaveCount(0);
+      await expect(layer(cids).locator(".tmEnded p")).toHaveText([t("youWereRemoved", { team: team.name }), "Two weeks away", t("yourShare", { coins: 1_000 })]);
+      await expect(name(cids)).toBeFocused();
+
+      // He may come back at once. Then the leader ends the team: all see it, each with their own way to stop it.
+      await joins(cid);
+      await expect(name(cids)).toHaveText(team.name);
+      await choose(annas, /^anna/u, t("leaveTeam"));
+      await window(annas).getByRole("button", { name: t("disbandWay") }).click();
+      await expect(window(annas).getByRole("definition")).toHaveText([/^\w+ \d+ \w+ at \d\d:\d\d$/u, "899,000", "299,666"]);
+      await expect(window(annas).getByRole("button", { name: t("keepTeam") })).toBeFocused();
+      await press(annas, t("disband"));
+      for (const page of [annas, bens, cids]) await expect(end(page)).toContainText(t("closesIn", { count: TEAM_CONFIG.disbandDays }));
+      await expect(end(annas).getByRole("button")).toHaveText(t("takeBack"));
+      for (const page of [bens, cids]) await expect(end(page).getByRole("button")).toHaveText(t("saveTeam"));
+
+      // Both at the same moment: one of them was first, and all three pages show what came of that.
+      for (const page of [annas, bens]) await pressUntil(end(page).getByRole("button"), window(page));
+      await expect(window(bens)).toContainText(t("saveLeader"));
+      await Promise.all([press(annas, t("takeBack")), press(bens, t("saveTeam"))]);
+      const { role } = await ask<{ role: string }>(anna.token, "/teams/mine");
+      for (const page of [bens, cids]) {
+        await expect(end(page)).toHaveCount(0);
+        await expect(name(page)).toHaveText(team.name);
+        await expect(layer(page).locator(".tmMate")).toHaveCount(role === "none" ? 2 : 3);
+      }
+      await expect(window(bens)).toHaveCount(0);
+      await expect(name(annas)).toHaveText(role === "none" ? "Teams" : team.name);
+      if (role !== "none") {
+        // Now one alone, and the answer to the press is lost.
+        await ask(anna.token, "/teams/disband", { teamId, on: true });
+        await pressUntil(end(bens).getByRole("button"), window(bens));
+        let lost = 0;
+        await bens.route("**/teams/keep", async (route) => {
+          if (route.request().method() !== "POST") return route.continue();
+          lost += 1;
+          await route.fetch();
+          return route.abort();
+        });
+        await press(bens, t("saveTeam"));
+        await expect.poll(() => lost).toBeGreaterThan(0);
+        for (const page of [bens, cids]) await expect(end(page)).toHaveCount(0);
+        await expect(window(bens)).toHaveCount(0);
+      }
+      await expect(layer(annas).locator(".tmEnded p")).toHaveText([t("teamSaved", { team: team.name })]);
+
+      // Who leads now goes, then the last one: only that one is told that the coins burn.
+      const leads = await layer(bens).locator("li", { hasText: /^ben/u }).getByRole("img", { name: t("leader") }).count();
+      const [first, last] = (leads === 1 ? [[bens, /^ben/u], [cids, /^cid/u]] : [[cids, /^cid/u], [bens, /^ben/u]]) as [[Page, RegExp], [Page, RegExp]];
+      await choose(...first, t("leaveTeam"));
+      await window(first[0]).getByRole("button", { name: t("leaveWay") }).click();
+      await expect(window(first[0])).toContainText(t("depositStays"));
+      await press(first[0], t("leaveTeam"));
+      await expect(name(first[0])).toHaveText("Teams");
+      await expect(name(first[0])).toBeFocused();
+      await expect(layer(last[0]).locator(".tmMate")).toHaveCount(1);
+      await choose(...last, t("leaveTeam"));
+      await expect(window(last[0])).toContainText(`${t("leaveBurned", { coins: 899_000 })}${t("leaveLast")}`);
+      await press(last[0], t("leaveTeam"));
+      await expect(name(last[0])).toHaveText("Teams");
     });
 
     test("three members write to each other, each in a page of their own language, and a line is there once also when the answer to it is lost", async ({ browser }) => {

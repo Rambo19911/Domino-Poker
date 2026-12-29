@@ -9,6 +9,7 @@ import type { OneWindow } from "../../lib/teams/useOneWindow";
 import { MoreMenu } from "../friends/MoreMenu";
 import { Presence } from "../usePresence";
 import { GiveDialog } from "./GiveDialog";
+import { HandOverDialog, LeaveDialog, RemoveDialog } from "./LeaveDialog";
 
 export type Mate = InTeam["members"][number];
 
@@ -22,7 +23,7 @@ export interface MemberWindowProps extends PartProps<InTeam> {
 }
 
 /** The window each deed goes on in. A deed that has none here is offered nowhere: neither in a menu nor beside a name. */
-export const MEMBER_WINDOWS: { [Of in MemberDeed]?: ComponentType<MemberWindowProps> } = { give: GiveDialog };
+export const MEMBER_WINDOWS: { [Of in MemberDeed]?: ComponentType<MemberWindowProps> } = { give: GiveDialog, leader: HandOverDialog, remove: RemoveDialog, leave: LeaveDialog };
 
 const WORDS = { give: "giveCoins", leader: "makeLeader", remove: "remove", leave: "leaveTeam" } as const;
 

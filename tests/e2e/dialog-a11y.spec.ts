@@ -1,4 +1,4 @@
-import type { FriendLists } from "@domino-poker/shared";
+import type { FriendLists, PublicKey } from "@domino-poker/shared";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { THEME_IDS } from "../../apps/web/lib/theme";
@@ -342,6 +342,82 @@ test.describe("dialog accessibility", () => {
     await expect(less).toHaveCount(0);
     await expect(dots).toBeFocused();
     expect(came.filter((path) => path === "/teams/give")).toHaveLength(1);
+  });
+
+  test("a leader ends the team, and takes that back, with the keyboard alone, and Enter pressed twice does neither", async ({ page }) => {
+    const [ann, ...mates] = asLeader().members;
+    const mine = asLeader({ applicants: [], members: [{ ...ann!, player: { ...person("Marta"), u: "0123456789abcdef0123456789abcdef" as PublicKey } }, ...mates] });
+    const closing = { ...mine, closes: { at: Date.now() + 7 * 86_400_000, by: mine.members[0]!.player }, may: { ...mine.may, disband: false, takeBack: true } };
+    const told: Record<string, object> = { "/teams/mine": mine, "/teams/disband": { isNew: true } };
+    const came: unknown[] = [];
+    page.on("request", (request) => void (request.method() === "POST" && request.url().endsWith("/teams/disband") ? came.push(request.postDataJSON().on) : 0));
+    await playServer(page, { size: LAPTOP }, () => [], told);
+    await page.goto("/#teams");
+    const title = page.locator(".teamsLayer h2");
+    const dots = page.getByRole("button", { name: "Marta: more" });
+    const leave = page.getByRole("menuitem", { name: "Leave team" });
+    const toWays = async (): Promise<Locator> => {
+      await dots.focus();
+      await expect(async () => {
+        if (!(await leave.isVisible())) await page.keyboard.press("Enter");
+        await expect(leave).toBeVisible({ timeout: 1_500 });
+      }).toPass();
+      await leave.focus();
+      await page.keyboard.press("Enter");
+      const ways = page.getByRole("dialog", { name: "Leave Owls?" });
+      await expectModalDialog(ways);
+      await expect(ways.getByRole("button", { name: "Close", exact: true })).toBeFocused();
+      return ways;
+    };
+    const ways = await toWays();
+    await page.keyboard.press("Escape");
+    await expect(ways).toHaveCount(0);
+    await expect(dots).toBeFocused();
+
+    // The window goes on in the same place, and the keyboard is on the button that does nothing.
+    await toWays();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(ways.getByRole("button", { name: "Disband the team" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    const window = page.getByRole("dialog", { name: "Disband Owls?" });
+    await expectModalDialog(window);
+    const [keep, disband] = ["Keep the team", "Disband"].map((name) => window.getByRole("button", { name, exact: true })) as [Locator, Locator];
+    await expect(keep).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(window).toHaveCount(0);
+    expect(came).toEqual([]);
+    await expect(dots).toBeFocused();
+
+    await toWays();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect(keep).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(disband).toBeFocused();
+    await expect(disband).toHaveAccessibleDescription(/In the bank now 1,000 For each member 333 Until then everything works as usual/u);
+    told["/teams/mine"] = closing;
+    await page.keyboard.press("Enter");
+    await expect(window).toHaveCount(0);
+    // On the name of the team, where Enter does nothing; the next stop is the way back.
+    await expect(title).toBeFocused();
+    await page.keyboard.press("Enter");
+    const back = page.getByRole("button", { name: "Take back" });
+    await expect(back).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(back).toBeFocused();
+    await page.keyboard.press("Enter");
+    const asked = page.getByRole("dialog", { name: "Keep Owls?" });
+    await expectModalDialog(asked);
+    await expect(asked.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    told["/teams/mine"] = mine;
+    await page.keyboard.press("Enter");
+    await expect(asked).toHaveCount(0);
+    await expect(back).toHaveCount(0);
+    await expect(title).toBeFocused();
+    expect(came).toEqual([true, false]);
   });
 
   test("coins are put into the bank, and its history is read, with the keyboard alone", async ({ page }) => {

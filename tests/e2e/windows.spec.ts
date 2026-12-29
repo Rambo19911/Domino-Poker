@@ -616,6 +616,51 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await look("team-request-too-much", payout);
   },
 
+  "the windows about leaving and about the end of a team": async (page, look) => {
+    await signIn(page);
+    const words = teamTexts(look.language as Locale);
+    const me = { ...person("Marta"), u: MARTA as PublicKey };
+    const [ann, ben, cid] = asLeader().members;
+    const [mate, closes] = [{ ...ben!, player: person("Long_Name_Of_20_Char"), removal: { share: 88_888_888 } }, { at: Date.now() + 3 * 86_400_000, by: me }];
+    const mine = asLeader({ bank: 888_888_888, members: [{ ...ann!, player: me }, mate, cid!], nextLeader: mate.player, applicants: [] });
+    const answers: Record<string, unknown> = { ...accountAnswers(look.language), "/teams/mine": mine };
+    await serve(page, answers);
+    await page.goto("/#teams");
+    const window = page.locator(".tmAsking");
+    const toMembers = async (): Promise<void> => (look.phone ? page.getByRole("tab", { name: words("members") }).click() : undefined);
+    const choose = async (name: string, word: string): Promise<void> => {
+      const item = page.getByRole("menuitem", { name: word, exact: true });
+      await open(page.getByRole("button", { name: words("memberMore", { name }) }), item);
+      await item.click();
+    };
+    await toMembers();
+    await choose(me.name, words("leaveTeam"));
+    await look("team-leave-ways", window, EVERY_THEME);
+    await window.getByRole("button", { name: words("disbandWay") }).click();
+    await look("team-disband", window, EVERY_THEME);
+    await escape(page, window);
+    await choose(mate.player.name, words("remove"));
+    await window.getByRole("textbox").fill("Two weeks away");
+    await look("team-remove", window, EVERY_THEME);
+    await escape(page, window);
+
+    answers["/teams/mine"] = { ...mine, closes, may: { ...mine.may, disband: false, takeBack: true } };
+    await page.reload();
+    await look("team-take-back", await open(page.locator(".tmEnds button"), window));
+    await escape(page, window);
+    await toMembers();
+    await choose(mate.player.name, words("makeLeader"));
+    await look("team-hand-over", window, EVERY_THEME);
+    await escape(page, window);
+    await choose(me.name, words("leaveTeam"));
+    await look("team-leave-share", window, EVERY_THEME);
+    await escape(page, window);
+
+    answers["/teams/mine"] = { ...mine, closes: { ...closes, by: mate.player }, may: { ...mine.may, disband: false, save: true } };
+    await page.reload();
+    await look("team-save", await open(page.locator(".tmEnds button"), window), EVERY_THEME);
+  },
+
   "a friend who calls": async (page, look) => {
     await signIn(page);
     const social = await mockSocial(page, { online: FRIENDS_HERE });
