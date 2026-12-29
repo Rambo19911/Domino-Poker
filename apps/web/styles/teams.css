@@ -38,8 +38,8 @@
   --tm-dim: 0.72;
 }
 
-/* Without a team there are words on the ground itself. */
-.teamsLayer:has(.tmFront) {
+/* Without a team, and under the crystal on a phone, there are words on the ground itself. */
+.teamsLayer:has(.tmFront, .tmGiven) {
   --tm-dim: 0.82;
 }
 
@@ -1193,6 +1193,7 @@
 .tmAbout > :is(img:not(.tmSafe), .reliefIcon) {
   width: 96px;
   height: 96px;
+  object-fit: contain;
 }
 
 /* In a sentence it stands on the line of the words. */
@@ -1686,11 +1687,19 @@
   padding-bottom: 6px;
 }
 
+/* The face, the name with what is said beside it, the coins, the dots: all rows have the same columns, so their words end in one line. */
+.tmMembers :is(ul, ol) {
+  --apart: 9px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+
 .tmMembers li {
   --face: 26px;
   position: relative;
-  display: flex;
-  gap: 9px;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
   min-height: 31px;
   margin: 0 -8px;
@@ -1712,7 +1721,7 @@
 .tmMembers .openPlayer {
   --open-ring: 2px;
   --open-out: -2px;
-  border-radius: inherit;
+  border-radius: var(--radius-md);
 }
 
 @media (hover: hover) {
@@ -1721,7 +1730,20 @@
   }
 }
 
-/* A long name gives way: to the crown, to how long they were away and to the buttons. */
+.tmMembers li > * {
+  grid-row: 1;
+}
+
+.tmLine {
+  display: flex;
+  grid-column: 2;
+  gap: var(--apart);
+  align-items: center;
+  min-width: 0;
+  margin-left: var(--apart);
+}
+
+/* A long name gives way: to the crown, to how long they were away, to the coins and to the buttons. */
 .tmMate {
   display: flex;
   flex: 1;
@@ -1769,6 +1791,33 @@
   color: var(--danger-text-coral);
 }
 
+.tmSum {
+  grid-column: 3;
+  margin-left: var(--apart);
+  color: var(--coin);
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* At the foot of the row, from the name to the end of the coins. The button over the row has its presses. */
+.tmMembers .tmBar {
+  grid-column: 2 / 4;
+  align-self: end;
+  height: 3px;
+  margin: 0 0 1px var(--apart);
+  border-radius: 2px;
+  background: rgb(var(--text-primary-rgb) / 0.1);
+}
+
+.tmMembers .tmBar > i {
+  background: var(--primary);
+}
+
+.tmGiven > h3 {
+  padding-bottom: 6px;
+}
+
 /* Over the button that is the whole row. */
 .tmMembers :is(.tmRemove, .moreMenu) {
   position: relative;
@@ -1785,6 +1834,20 @@
   font-weight: var(--weight-bold);
 }
 
+/* Beside coins there is no room for that in every language: rather than the name, how long they were away goes into a second line. */
+.tmLine:has(> .tmRemove) {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.tmLine:has(> .tmRemove) > .tmMate {
+  flex-basis: 4.5em;
+}
+
+.tmRemove ~ .tmSeen {
+  margin: 4px 0 4px auto;
+}
+
 @media (hover: hover) {
   .tmRemove:hover {
     background: rgb(var(--text-primary-rgb) / 0.08);
@@ -1797,23 +1860,18 @@
 }
 
 .tmMembers .moreMenu {
-  --dots: 28px;
-  margin-right: -8px;
+  grid-column: 4;
+  margin: 0 -8px 0 var(--apart);
 }
 
 .tmMembers .moreMenu > .uiIconButton {
-  width: var(--dots);
+  width: 28px;
   height: 28px;
 }
 
 .tmMembers .moreMenu .iconSvg {
   width: 20px;
   height: 20px;
-}
-
-/* Where some have the dots, the words of all end in one line. */
-.tmMembers ul[data-menus] > li:not(.tmFree):not(:has(.moreMenu)) {
-  padding-right: calc(var(--dots, 28px) + 9px);
 }
 
 /* The menu lies in the panel, whose parts come in one after another as the layer opens. */
@@ -1823,8 +1881,8 @@
 
 .tmFree button {
   display: flex;
-  flex: 1;
-  gap: 9px;
+  grid-column: 1 / -1;
+  gap: var(--apart);
   align-items: center;
   align-self: stretch;
   margin: 0 -8px;
@@ -2512,14 +2570,13 @@
     min-height: 36px;
   }
 
-  .tmMembers li {
-    --face: 32px;
-    gap: 11px;
-    min-height: 43px;
+  .tmMembers :is(ul, ol) {
+    --apart: 11px;
   }
 
-  .tmFree button {
-    gap: 11px;
+  .tmMembers li {
+    --face: 32px;
+    min-height: 43px;
   }
 
   .tmMate > img {
@@ -2839,20 +2896,23 @@
     padding-right: 10px;
   }
 
-  .tmMembers li {
-    --face: 34px;
-    gap: 11px;
-    min-height: 52px;
-    font-size: 15px;
+  .tmMembers :is(ul, ol) {
+    --apart: 11px;
   }
 
-  .tmFree button {
-    gap: 11px;
+  .tmMembers li {
+    --face: 34px;
+    min-height: 52px;
+    font-size: 15px;
   }
 
   .tmMate > img {
     width: 22px;
     height: 22px;
+  }
+
+  .tmGiven li {
+    min-height: 46px;
   }
 
   .tmMembers .moreMenu > .uiIconButton {
@@ -2863,10 +2923,6 @@
   .tmMembers .moreMenu .iconSvg {
     width: 24px;
     height: 24px;
-  }
-
-  .tmMembers ul[data-menus] {
-    --dots: 40px;
   }
 
   .tmRemove {

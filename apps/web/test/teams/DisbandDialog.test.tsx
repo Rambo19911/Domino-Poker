@@ -76,6 +76,15 @@ describe("a leader who disbands the team", () => {
     expect(isOpen()).toBe(false);
   });
 
+  it("reads that the crystal goes with the team, if anybody has ever put coins into it, also who is in the team no more", async () => {
+    const withCrystal = (invested: number) => asLeader({ crystal: { invested, playedDays: 9, isOpen: true }, members: asLeader().members.map((mate) => ({ ...mate, invested: 0 })) });
+    await ask(withCrystal(700));
+    expect(says()).toEqual([t("disbandUntil"), t("disbandKeep"), t("disbandCrystal")]);
+    cleanup();
+    await ask(withCrystal(0));
+    expect(says()).toEqual([t("disbandUntil"), t("disbandKeep")]);
+  });
+
   it("is not told of coins where there are none", async () => {
     await ask(asLeader({ bank: 2 }));
     expect([...window().querySelectorAll("dt")].map(({ textContent }) => textContent)).toEqual([t("closes"), t("bankNow")]);

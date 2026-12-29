@@ -86,16 +86,17 @@ const MARTA = "0123456789abcdef0123456789abcdef" as PublicKey;
 const WIDEST = "W".repeat(20);
 /** So many days ago at noon: a day has passed at midnight, whatever the hour is now. */
 const daysAgo = (days: number): number => new Date().setHours(12, 0, 0, 0) - days * 24 * HOUR;
-/** Marta leads: one of each tone, all that is worn in a row, and names as wide as one may be. `more` of them came to stay. */
+/** Marta leads: one of each tone, all that is worn in a row, and names as wide as one may be. `more` of them came to stay. Whoever stands further down has put less into the crystal, the tenth nothing. */
 const martasTeam = (more = 0) =>
   asLeader({
     ...LONGEST,
     members: [
-      { player: { ...person(WIDEST), u: MARTA }, loadout: { frame: "frame.gold-casino", plate: "plate.emerald" }, isLeader: true, presence: { online: true }, canLead: false, removal: null },
+      { player: { ...person(WIDEST), u: MARTA }, loadout: { frame: "frame.gold-casino", plate: "plate.emerald" }, isLeader: true, invested: 888_888_888, presence: { online: true }, canLead: false, removal: null },
       ...[0, 6, 7, 10, ...Array.from({ length: more }, () => 1)].map((days, nth) => ({
         player: { ...person(`Mate ${nth}`), name: nth % 2 === 0 ? `${nth}${WIDEST.slice(1)}` : `Mate ${nth}` },
         ...(nth === 1 ? { loadout: { plate: "plate.steel" } } : {}),
         isLeader: false,
+        invested: Math.floor(888_888_888 / 12 ** (nth + 1)),
         presence: { online: false as const, seenAt: daysAgo(days) },
         canLead: true,
         removal: { share: 0 }
@@ -103,7 +104,7 @@ const martasTeam = (more = 0) =>
     ]
   });
 /** The parts of a member's row, none over another. */
-const MEMBER_PARTS = { "a face": ".tmMembers .cupAvatar", "a name": ".tmMate > span", "the crown": ".tmMate > img", "how long away": ".tmSeen", "a way to invite": ".tmFree button", "how many": ".tmMembers .tmPlaces" };
+const MEMBER_PARTS = { "a face": ".tmMembers .cupAvatar", "a name": ".tmMate > span", "the crown": ".tmMate > img", "the way to remove one": ".tmRemove", "how long away": ".tmSeen", "how much was invested": ".tmSum", "the dots": ".tmMembers .moreMenu", "a way to invite": ".tmFree button", "how many": ".tmMembers .tmPlaces" };
 /** The parts of the list of what waits. */
 const WAITING_PARTS = {
   "its name": ".tmRequests h3",
@@ -271,16 +272,22 @@ test.describe("the layer of Teams", () => {
       if (isPhone) await page.getByRole("tab", { name: teamTexts("lv")("members") }).click();
       await expect(page.locator(".tmMembers li:has(.tmMate)")).toHaveCount(mine.members.length);
       await expect(page.locator(".tmFree:visible")).toHaveCount(isPhone ? 1 : TEAM_CONFIG.maxMembers - mine.members.length);
+      await expect(page.locator(".tmSum")).toHaveCount(isPhone ? 0 : mine.members.length);
       expect(await overlapsOf(page, MEMBER_PARTS)).toEqual([]);
       const outsideOf = await page.locator(".tmMembers").evaluate((part) => {
         const column = part.closest(".tmLists, .tmPage")!.getBoundingClientRect();
         return [...part.querySelectorAll("*")].map((one) => [one.className, one.getBoundingClientRect()] as const).filter(([, box]) => box.width > 0 && (box.left < column.left || box.right > column.right)).map(([what]) => what);
       });
       expect(outsideOf, "nothing reaches out of its column").toEqual([]);
-      // The words of all the rows end in one line, and all rows are as high.
-      const ends = await page.locator(".tmSeen").evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().right)));
-      expect(new Set(ends).size).toBe(1);
-      expect(await page.locator(".tmMembers li:visible").evaluateAll((all) => [...new Set(all.map((one) => Math.round(one.getBoundingClientRect().height)))])).toEqual([isPhone ? 52 : size.width >= 1600 ? 43 : 31]);
+      // The words of all the rows end in one line, and so do their coins.
+      for (const what of [".tmSeen", ...(isPhone ? [] : [".tmSum"])]) {
+        const ends = await page.locator(what).evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().right)));
+        expect(new Set(ends).size, what).toBe(1);
+      }
+      const cut = await page.locator(".tmMate > span").evaluateAll((all) => all.filter((one) => one.scrollWidth > one.clientWidth).map((one) => one.clientWidth));
+      expect(cut.filter((width) => width < 55), "of a name that is cut some letters are read").toEqual([]);
+      // All rows are as high; only who can be removed may need a second line.
+      expect(await page.locator(".tmMembers li:not(:has(.tmRemove)):visible").evaluateAll((all) => [...new Set(all.map((one) => Math.round(one.getBoundingClientRect().height)))])).toEqual([isPhone ? 52 : size.width >= 1600 ? 43 : 31]);
     });
 
   for (const size of [LAPTOP, FULL_HD, { width: 1280, height: 640 }, { width: 900, height: 650 }, PHONE, SMALL_PHONE])
@@ -364,7 +371,7 @@ test.describe("the layer of Teams", () => {
     test(`has room in the windows about leaving and about the end of a team at ${size.width}x${size.height}, however wide names and numbers are`, async ({ page }) => {
       const t = teamTexts("hu");
       const window = page.locator(".tmAsking");
-      const full = { ...martasTeam(TEAM_CONFIG.maxMembers - martasTeam().members.length), nextLeader: { ...person("Mate 0"), name: WIDEST }, bank: TWELVE_DIGITS };
+      const full = { ...martasTeam(TEAM_CONFIG.maxMembers - martasTeam().members.length), crystal: { invested: 999_999_999, playedDays: 9, isOpen: true }, nextLeader: { ...person("Mate 0"), name: WIDEST }, bank: TWELVE_DIGITS };
       const toMembers = async (): Promise<void> => (size.width <= 820 ? page.getByRole("tab", { name: t("members") }).click() : undefined);
       /** What can be chosen about a member, by where they stand in the list. */
       const choose = async (nth: number, word: string): Promise<void> => {
@@ -390,6 +397,7 @@ test.describe("the layer of Teams", () => {
       await choose(1, t("makeLeader"));
       await expectAll();
       await choose(1, t("remove"));
+      await expect(window.locator(".cupConfirmTerms")).toContainText(/74.074.074/u);
       await window.getByRole("textbox").fill(LONGEST_REASON);
       await expectAll();
 
@@ -492,12 +500,12 @@ test.describe("the layer of Teams", () => {
   });
 
   for (const [who, mine, size, lines, more] of [
-    // The head has 4 lines, or 7 with its tabs; the marble the name and the tag; each list its name; the bank its sum and two ways on; and the members how many they are, two for each of them, and the way to remove who was away too long.
+    // The head has 4 lines, or 7 with its tabs; the marble the name and the tag; each list its name; the bank its sum and two ways on; and the members how many they are, two for each of them or three with their coins, and the way to remove who was away too long.
     // The chat, where nobody has written, says so, and has its emoji and its button. A member reads for how many there is room.
     ["a member of a team with the longest name", asMember(LONGEST), LAPTOP, 23, {}],
     ["a member on a phone", asMember(), PHONE, 10, {}],
     ["a member at the bank on a phone", asMember({ bank: TWELVE_DIGITS }), PHONE, 12, { tab: "bank" }],
-    ["the leader of one with empty places", martasTeam(), LAPTOP, 43, {}],
+    ["the leader of one with empty places", martasTeam(), LAPTOP, 48, {}],
     ["the leader of a full one on a phone", martasTeam(5), PHONE, 40, { tab: "members" }],
     ["the leader for whom much waits", muchWaits(), LAPTOP, 75, {}],
     ["the leader for whom much waits, on a phone", muchWaits(), PHONE, 63, { tab: "bank" }],
@@ -507,7 +515,8 @@ test.describe("the layer of Teams", () => {
     ["the leader who closes it, on a phone", asLeader({ closes: inThreeDays(person("Ann")), may: { save: false, pay: true, disband: false, takeBack: true } }), PHONE, 13, {}],
     // On the marble its level, what is missing in coins and in days or what comes next, the button, and who has played.
     ["a member at the crystal", grown(9, 6_200_000, { playedDays: 46, members: matesOf(3, 2) }), LAPTOP, 28, {}],
-    ["a member at the crystal on a phone", grown(9, 6_200_000, { playedDays: 46, members: matesOf(3, 2) }), PHONE, 15, { tab: "tabCrystal" }],
+    // Under it on a phone, by their title: each with their coins.
+    ["a member at the crystal on a phone", grown(9, 6_200_000, { playedDays: 46, members: matesOf(3, 2).map((mate, nth) => ({ ...mate, invested: 5_200_000 * nth })) }), PHONE, 22, { tab: "tabCrystal" }],
     ["a member at the crystal while nothing is taken, on a phone", grown(29, 0, { isOpen: false, members: matesOf(3, 2) }), PHONE, 14, { tab: "tabCrystal" }],
     ["who has no team", null, LAPTOP, 35, {}],
     ["who has no team, by a leader's link", null, LAPTOP, 29, { invite: INVITE }],

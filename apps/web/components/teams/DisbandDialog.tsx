@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode 
 import { avatarUrl } from "../../lib/auth/avatarUrl";
 import type { Closing } from "../../lib/teams/model";
 import { backToTitle, OverLayer } from "../../lib/teams/overLayer";
-import { fine, loss, shareOfEach, type Term } from "../../lib/teams/parting";
+import { crystalGoes, fine, loss, shareOfEach, type Term } from "../../lib/teams/parting";
 import type { InTeam, PartProps } from "../../lib/teams/parts";
 import { notDoneText } from "../../lib/teams/refusals";
 import type { Body, Deed } from "../../lib/teams/teamsApi";
@@ -153,7 +153,7 @@ interface EndProps {
 /** As wide as a face is among them (teams.css). */
 const FACE = 40;
 
-/** The leader ends the team: on which day, what is in the bank, and what each gets of it then. */
+/** The leader ends the team: on which day, what is in the bank, what each gets of it then, and that the crystal goes. */
 export function Disband({ part, titleId, ...ways }: EndProps & { readonly titleId: string }) {
   const { state, t, locale } = part;
   // The day is counted from when they were asked: it does not walk on while they read.
@@ -194,7 +194,7 @@ export function Disband({ part, titleId, ...ways }: EndProps & { readonly titleI
       titleId={titleId}
       question={t("disbandAsk")}
       about={about}
-      terms={[fine(t("disbandUntil")), loss(t("disbandKeep"))]}
+      terms={[fine(t("disbandUntil")), loss(t("disbandKeep")), ...crystalGoes(state, t)]}
       deed="disband"
       body={{ teamId: state.teamId, on: true }}
       whom={state.name}

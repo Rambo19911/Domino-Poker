@@ -1,7 +1,7 @@
 "use client";
 
 import { TEAM_CONFIG } from "@domino-poker/shared";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 
 import { avatarUrl } from "../../lib/auth/avatarUrl";
 import { GAME_BRANDS } from "../../lib/classic/brand";
@@ -13,8 +13,10 @@ import { MenuInListContext, useSteadyHand, useSteadyOrder } from "../../lib/frie
 import type { Locale } from "../../lib/i18n";
 import { accountOf } from "../../lib/profile/player";
 import { useSocial } from "../../lib/social/useSocial";
+import { shortAmount } from "../../lib/teams/amount";
+import { byContribution, byLastSeen, type Given, type InList } from "../../lib/teams/contributions";
 import type { Leader } from "../../lib/teams/model";
-import type { InTeam, PartProps } from "../../lib/teams/parts";
+import type { InTeam, Mate, PartProps } from "../../lib/teams/parts";
 import type { TeamTexts } from "../../lib/teams/texts";
 import { useIsPhone } from "../../lib/teams/useIsPhone";
 import { useOneWindow } from "../../lib/teams/useOneWindow";
@@ -24,19 +26,23 @@ import { PlayerName } from "../PlayerName";
 import { OpenPlayer } from "../profile/OpenPlayer";
 import { usePlayerOpener } from "../profile/PlayerWindows";
 import { useTeamInvite } from "../share/TeamInvite";
-import { deedsFor, MemberMenu, MemberWindow, type Mate, type MemberMenuProps, type Picked } from "./MemberMenu";
+import { deedsFor, MemberMenu, MemberWindow, type MemberMenuProps, type Picked } from "./MemberMenu";
 import { Places } from "./TeamList";
 
 const TITLE_ID = "teams-members";
 /** As wide as a face is on a phone, the largest of its places (teams.css). */
 const FACE = 34;
 
-/** Who is in the team: who leads it, who is here, how long the others were away, and what can be done about each. For a leader the empty places are the way to invite. */
+/**
+ * Who is in the team: who leads it, who is here, how long the others were away, what each has put into the crystal, and what can
+ * be done about each. For a leader the empty places are the way to invite. A phone has the sums in a list of their own (`Contributions`).
+ */
 export function Members(props: PartProps<InTeam>) {
   const { state, t, playClick, locale } = props;
   const window = useOneWindow<Picked>();
   const { isBusy, hand, onMenu } = useSteadyHand();
-  const shown = useSteadyOrder(state.members.map((mate) => ({ u: mate.player.u, mate })), isBusy);
+  const isPhone = useIsPhone();
+  const shown = useSteadyOrder((isPhone ? null : byContribution(state.members)) ?? byLastSeen(state.members), isBusy);
   return (
     <section className="tmMembers" aria-labelledby={TITLE_ID}>
       <header>
@@ -44,9 +50,9 @@ export function Members(props: PartProps<InTeam>) {
         <Places team={{ members: state.members.length }} t={t} />
       </header>
       <MenuInListContext.Provider value={onMenu}>
-        <ul data-menus={shown.some(({ mate }) => deedsFor(mate).length > 0) || undefined} {...hand}>
-          {shown.map(({ u, mate }) => (
-            <MemberRow key={u} mate={mate} t={t} locale={locale} playClick={playClick} onPick={(deed) => window.openWith({ deed, u })} />
+        <ul {...hand}>
+          {shown.map((listed) => (
+            <MemberRow key={listed.u} {...listed} t={t} locale={locale} playClick={playClick} onPick={(deed) => window.openWith({ deed, u: listed.u })} />
           ))}
           {state.role === "leader" ? <FreePlaces {...props} state={state} /> : null}
         </ul>
@@ -57,30 +63,67 @@ export function Members(props: PartProps<InTeam>) {
   );
 }
 
+interface MateRowProps extends InList, Pick<PartProps<InTeam>, "t" | "locale"> {
+  /** What is said of them beside the name, for who points at the row. */
+  readonly about?: string | undefined;
+  readonly nameId?: string;
+  readonly isCrowned?: boolean;
+  /** What stands beside the name. */
+  readonly children?: ReactNode;
+  /** What stands at the end of the row. */
+  readonly menu?: ReactNode;
+}
+
 /** A press anywhere on the row but on its buttons opens their card. */
-function MemberRow({ mate, locale, ...menu }: MemberMenuProps & { readonly locale: Locale }) {
-  const { player, loadout, isLeader, isMe, seen } = mate;
-  const { t, playClick, onPick } = menu;
-  const [nameId, removeId] = [useId(), useId()];
+export function MateRow({ mate: { player, loadout, isMe }, given, t, locale, about, nameId, isCrowned = false, children, menu }: MateRowProps) {
   const avatarSrc = avatarUrl(player.avatar);
   const opener = usePlayerOpener()(accountOf(player.u, { name: player.name, avatarSrc, loadout }));
+  const sum = given === null ? null : { ...given, said: t("inTheCrystal", { coins: given.coins }) };
+  return (
+    // The button over the row lies on its words too: only the row itself can say to who points at it what is cut or short.
+    <li data-u={player.u} data-me={isMe || undefined} title={[player.name, about, sum?.said].filter((words) => words !== undefined).join(" · ")}>
+      <PlayerAvatar place="cup" src={avatarSrc} loadout={loadout} listSize={FACE} isOwn={isMe} />
+      <span className="tmLine">
+        <span className="tmMate">
+          <PlayerName id={nameId} variant="compact" loadout={loadout}>
+            {player.name}
+          </PlayerName>
+          {isCrowned ? <img src="/assets/teams/crest/T52-crown.avif" alt={t("leader")} draggable={false} /> : null}
+        </span>
+        {opener === undefined ? null : <OpenPlayer {...opener} />}
+        {children}
+      </span>
+      {sum === null ? null : <Sum {...sum} locale={locale} />}
+      {menu}
+    </li>
+  );
+}
+
+/** What somebody has put into the crystal, and under their name how much that is beside the largest. */
+function Sum({ coins, part, said, locale }: Given & { readonly said: string; readonly locale: Locale }) {
+  return (
+    <>
+      <b className="tmSum" role="img" aria-label={said}>
+        {shortAmount(locale, coins)}
+      </b>
+      <span className="tmBar" aria-hidden="true">
+        <i style={{ transform: `scaleX(${part})` }} />
+      </span>
+    </>
+  );
+}
+
+function MemberRow({ u, mate, given, locale, ...menu }: InList & MemberMenuProps & { readonly locale: Locale }) {
+  const { t, playClick, onPick } = menu;
+  const [nameId, removeId] = [useId(), useId()];
   const words = useSeenWords(mate, t, locale);
-  const isGone = seen.when === "days" && seen.tone === "gone";
+  const isGone = mate.seen.when === "days" && mate.seen.tone === "gone";
   const remove = (): void => {
     playClick();
     onPick("remove");
   };
   return (
-    // The button over the row lies on its words too: only the row itself can say to who points at it what is cut or short.
-    <li data-u={player.u} data-me={isMe || undefined} title={words === null ? player.name : `${player.name} · ${words.said}`}>
-      <PlayerAvatar place="cup" src={avatarSrc} loadout={loadout} listSize={FACE} isOwn={isMe} />
-      <span className="tmMate">
-        <PlayerName id={nameId} variant="compact" loadout={loadout}>
-          {player.name}
-        </PlayerName>
-        {isLeader ? <img src="/assets/teams/crest/T52-crown.avif" alt={t("leader")} draggable={false} /> : null}
-      </span>
-      {opener === undefined ? null : <OpenPlayer {...opener} />}
+    <MateRow u={u} mate={mate} given={given} t={t} locale={locale} about={words?.said} nameId={nameId} isCrowned={mate.isLeader} menu={<MemberMenu mate={mate} {...menu} />}>
       {isGone && deedsFor(mate).includes("remove") ? (
         <button id={removeId} type="button" className="tmRemove" aria-labelledby={`${removeId} ${nameId}`} onClick={remove}>
           {t("remove")}
@@ -91,8 +134,7 @@ function MemberRow({ mate, locale, ...menu }: MemberMenuProps & { readonly local
           {words.short}
         </span>
       )}
-      <MemberMenu mate={mate} {...menu} />
-    </li>
+    </MateRow>
   );
 }
 

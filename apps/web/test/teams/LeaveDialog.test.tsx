@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getAppStrings } from "../../lib/i18n";
+import { crystalPictures } from "../../lib/teams/crystalPictures";
 import { teamTexts } from "../../lib/teams/texts";
 import { StubSocket, stubSockets } from "../live/stubSocket";
 import { keyOf } from "../publicKey";
@@ -35,6 +36,14 @@ const choose = (name: string, word: string): void => {
   press(screen.getByRole("menuitem", { name: word }));
 };
 const sent = () => server.came.filter(({ path }) => path !== "seen").map(({ path, body: { teamId, pressId: _press, ...rest } }) => [path, teamId === TEAM, rest]);
+/** The same team with a crystal, in which each of them has so many coins, by their names; it holds what others left in it besides. */
+const withCrystal = <Mine extends MyTeam>(mine: Mine, sums: Readonly<Record<string, number>>, left = 0): Mine => {
+  if (mine.role === "none") return mine;
+  const invested = Object.values(sums).reduce((sum, coins) => sum + coins, left);
+  return { ...mine, level: 7, crystal: { invested, playedDays: 9, isOpen: true }, members: mine.members.map((mate) => ({ ...mate, invested: sums[mate.player.name] ?? 0 })) };
+};
+/** The picture beside the sentence that counts most. */
+const picture = (): string | null => window().querySelector(".tmAbout img")?.getAttribute("src") ?? null;
 /** The team with nobody but who looks. */
 const alone = (bank: number): MyTeam => {
   const { members, ...mine } = asLeader({ bank, nextLeader: null, applicants: [] });
@@ -92,6 +101,45 @@ describe("a member who leaves", () => {
       expect(says(), String(at)).toEqual([t("leaveNoShare", { coins: 333 }), WAIT]);
       cleanup();
     }
+  });
+});
+
+describe("whoever leaves a crystal behind", () => {
+  it("reads first how much of it was theirs, and that they begin anew if they come back; each thing once", async () => {
+    await openAs(withCrystal(asMember(), { Ann: 5, Ben: 6_900_000 }));
+    choose("Ben", t("leaveTeam"));
+    expect(says()).toEqual([t("leaveInvested", { coins: 6_900_000 }), t("depositStays"), WAIT, t("leaveBack"), t("leaveAgain")]);
+    expect(picture()).toBe(crystalPictures(7).still);
+    expect(document.getElementById(button(t("leaveTeam")).getAttribute("aria-describedby")!)!.textContent).toContain("6,900,000");
+  });
+
+  it("reads nothing of it where nothing of it is theirs, whatever the others have put in", async () => {
+    await openAs(withCrystal(asMember(), { Ann: 5 }));
+    choose("Ben", t("leaveTeam"));
+    expect(says()).toEqual([t("depositStays"), WAIT, t("leaveBack")]);
+  });
+
+  it("reads first of the share that is lost while the team is being closed, and nothing of coming back", async () => {
+    await openAs(withCrystal(asMember({ closes: CLOSES }), { Ben: 6_900_000 }));
+    choose("Ben", t("leaveTeam"));
+    expect(says()).toEqual([t("leaveNoShare", { coins: 333 }), t("leaveInvested", { coins: 6_900_000 }), WAIT]);
+  });
+
+  it("hears as the leader who leads after them, too", async () => {
+    await openAs(withCrystal(asLeader(), { Ann: 12_400_000 }));
+    choose("Ann", t("leaveTeam"));
+    press(within(window()).getByRole("button", { name: new RegExp(`^${t("leaveWay")}`, "u") }));
+    expect(says()).toEqual([t("leaveInvested", { coins: 12_400_000 }), t("depositStays"), t("leaveNextLeader", { name: "Ben" }), WAIT, t("leaveBack"), t("leaveAgain")]);
+  });
+
+  it.each([
+    ["with their own coins in it", { Ann: 12_400_000 }, 0, 18_450, [t("leaveBurned", { coins: 18_450 }), t("leaveLast"), t("disbandCrystal"), WAIT]],
+    ["with those of others who left before", {}, 700, 0, [t("leaveLast"), t("disbandCrystal"), WAIT]],
+    ["but not of one with nothing in it", {}, 0, 0, [t("leaveLast"), WAIT]]
+  ])("is told as the last one that the crystal goes with the team, %s", async (_what, sums, left, bank, lines) => {
+    await openAs(withCrystal(alone(bank), sums, left));
+    choose("Ann", t("leaveTeam"));
+    expect(says()).toEqual(lines);
   });
 });
 
@@ -157,6 +205,15 @@ describe("a member who is removed by the leader", () => {
     press(button(t("remove")));
     await settle();
     expect(sent().at(-1)).toEqual(["remove", true, { player: keyOf("Cid"), reason: "Two weeks away" }]);
+  });
+
+  it("is shown with what they have put into the crystal, if they have", async () => {
+    await openAs(withCrystal(asLeader(), { Ann: 9, Ben: 5_200_000 }));
+    choose("Ben", t("remove"));
+    expect(says().slice(0, 2)).toEqual([t("removeShare", { name: "Ben", coins: 100 }), t("removeInvested", { name: "Ben", coins: 5_200_000 })]);
+    press(button(labels.cancel));
+    choose("Cid", t("remove"));
+    expect(window().querySelectorAll("li")).toHaveLength(0);
   });
 
   it("is another one than whose removal is still on its way: only that button waits", async () => {

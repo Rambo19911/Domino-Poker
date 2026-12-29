@@ -388,8 +388,8 @@ async function openTeam(page: Page, look: Look, mine: MyTeam, more: Readonly<Rec
 async function openEndOfTeam(page: Page, look: Look, { closes = null, ...may }: Partial<LedTeam["may"]> & { readonly closes?: LedTeam["closes"] } = {}) {
   const me = { ...person("Marta"), u: MARTA as PublicKey };
   const [ann, ben, cid] = asLeader().members;
-  const mate = { ...ben!, player: person("Long_Name_Of_20_Char"), removal: { share: 88_888_888 } };
-  const team = asLeader({ bank: 888_888_888, members: [{ ...ann!, player: me }, mate, cid!], nextLeader: mate.player, applicants: [], closes });
+  const mate = { ...ben!, player: person("Long_Name_Of_20_Char"), invested: 88_888_888, removal: { share: 88_888_888 } };
+  const team = asLeader({ level: 7, crystal: { invested: 555_555_555, playedDays: 9, isOpen: true }, bank: 888_888_888, members: [{ ...ann!, player: me, invested: 444_444_444 }, mate, { ...cid!, invested: 0 }], nextLeader: mate.player, applicants: [], closes });
   const mine = { ...team, may: { ...team.may, ...may } };
   const { answers, words } = await openTeam(page, look, mine);
   return {
@@ -700,6 +700,10 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await look("team-leave-ways", window, EVERY_THEME);
     await window.getByRole("button", { name: words("disbandWay") }).click();
     await look("team-disband", window, EVERY_THEME);
+    await escape(page, window);
+    await choose(me.name, words("leaveTeam"));
+    await window.getByRole("button", { name: words("leaveWay") }).click();
+    await look("team-leave", window);
     await escape(page, window);
     await choose(mate.name, words("remove"));
     await window.getByRole("textbox").fill("Two weeks away");

@@ -64,6 +64,8 @@ interface Within<Mate> {
 /** What the page adds to a member. */
 interface Known {
   readonly isMe: boolean;
+  /** Their place among those who are in the team now, by when they joined: 0 is the first. */
+  readonly joined: number;
   readonly seen: Seen;
   /** What whoever looks can do about them, or about themselves. */
   readonly deeds: readonly MemberDeed[];
@@ -167,9 +169,9 @@ function inside(mine: InTeam, me: PublicKey, link: AllHeard["link"], now: number
   };
   const known = <Mate extends InTeam["members"][number]>(mates: readonly Mate[], can: (mate: Mate, isMe: boolean) => readonly MemberDeed[]) =>
     mates
-      .map((mate) => {
+      .map((mate, joined) => {
         const isMe = mate.player.u === me;
-        return { ...mate, isMe, seen: seenAt(mate.presence, now), deeds: can(mate, isMe) };
+        return { ...mate, isMe, joined, seen: seenAt(mate.presence, now), deeds: can(mate, isMe) };
       })
       .sort((one, other) => daysAway(one.seen) - daysAway(other.seen));
   if (mine.role === "member") return { ...mine, ...all, members: known(mine.members, (_mate, isMe) => (isMe ? ["leave"] : [])), may: { request: mine.may.request } };

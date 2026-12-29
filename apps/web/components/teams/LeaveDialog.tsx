@@ -5,6 +5,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { avatarUrl } from "../../lib/auth/avatarUrl";
 import { SAFE } from "../../lib/teams/brand";
+import { crystalPictures } from "../../lib/teams/crystalPictures";
 import type { Leader } from "../../lib/teams/model";
 import { fine, loss, partingOf } from "../../lib/teams/parting";
 import type { InTeam, PartProps } from "../../lib/teams/parts";
@@ -105,7 +106,9 @@ function Leave({ part, ...window }: StepProps) {
     first.coins === null ? (
       <About picture={<Crest code={state.crest} width={96} />}>{t(first.says)}</About>
     ) : (
-      <About picture={<img className="tmSafe" src={SAFE} alt="" draggable={false} />}>{withNodes(t(first.says), { coins: <Coins coins={first.coins} locale={locale} /> })}</About>
+      <About picture={first.says === "leaveInvested" ? <img src={crystalPictures(state.level).still} alt="" draggable={false} /> : <img className="tmSafe" src={SAFE} alt="" draggable={false} />}>
+        {withNodes(t(first.says), { coins: <Coins coins={first.coins} locale={locale} /> })}
+      </About>
     );
   return <Ask part={part} question={t("leaveAsk")} about={about} terms={terms} deed="leave" body={{ teamId: state.teamId }} whom={state.name} stay={t("stay")} go={t("leaveTeam")} isLoss {...window} />;
 }
@@ -113,7 +116,7 @@ function Leave({ part, ...window }: StepProps) {
 /** The leader removes a member, who reads the reason if there is one. */
 export function RemoveDialog({ mate, onDone, onClose, ...part }: MemberWindowProps) {
   const { state, t, labels, locale } = part;
-  const { player } = mate;
+  const { player, invested = 0 } = mate;
   const [reason, setReason] = useState("");
   const share = "removal" in mate ? (mate.removal?.share ?? 0) : 0;
   const name = <b>{player.name}</b>;
@@ -123,7 +126,7 @@ export function RemoveDialog({ mate, onDone, onClose, ...part }: MemberWindowPro
       part={part}
       question={t("removeAsk")}
       about={<About picture={<Face state={state} of={player} />}>{share === 0 ? withNodes(t("removeNoShare"), { name }) : withNodes(t("removeShare"), { name, coins: <Coins coins={share} locale={locale} /> })}</About>}
-      terms={[]}
+      terms={invested > 0 ? [fine(t("removeInvested", { name: player.name, coins: invested }))] : []}
       deed="remove"
       body={{ teamId: state.teamId, player: player.u, ...(why === "" ? {} : { reason: why }) }}
       whom={player.name}

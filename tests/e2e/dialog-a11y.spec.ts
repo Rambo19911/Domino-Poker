@@ -1,6 +1,7 @@
 import type { FriendLists, PublicKey } from "@domino-poker/shared";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
+import { teamTexts } from "../../apps/web/lib/teams/texts";
 import { THEME_IDS } from "../../apps/web/lib/theme";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { asLeader, asMember, outside, person, toJoin, wants } from "../../apps/web/test/teams/answers";
@@ -375,7 +376,8 @@ test.describe("dialog accessibility", () => {
 
   test("a leader ends the team, and takes that back, with the keyboard alone, and Enter pressed twice does neither", async ({ page }) => {
     const [ann, ...mates] = asLeader().members;
-    const mine = asLeader({ applicants: [], members: [{ ...ann!, player: { ...person("Marta"), u: "0123456789abcdef0123456789abcdef" as PublicKey } }, ...mates] });
+    const crystal = { invested: 700, playedDays: 3, isOpen: true };
+    const mine = asLeader({ applicants: [], crystal, members: [{ ...ann!, player: { ...person("Marta"), u: "0123456789abcdef0123456789abcdef" as PublicKey } }, ...mates] });
     const closing = { ...mine, closes: { at: Date.now() + 7 * 86_400_000, by: mine.members[0]!.player }, may: { ...mine.may, disband: false, takeBack: true } };
     const told: Record<string, object> = { "/teams/mine": mine, "/teams/disband": { isNew: true } };
     const came: unknown[] = [];
@@ -426,6 +428,7 @@ test.describe("dialog accessibility", () => {
     await page.keyboard.press("Tab");
     await expect(disband).toBeFocused();
     await expect(disband).toHaveAccessibleDescription(/In the bank now 1,000 For each member 333 Until then everything works as usual/u);
+    await expect(disband).toHaveAccessibleDescription(new RegExp(` ${teamTexts("en")("disbandCrystal")}$`, "u"));
     told["/teams/mine"] = closing;
     await page.keyboard.press("Enter");
     await expect(window).toHaveCount(0);

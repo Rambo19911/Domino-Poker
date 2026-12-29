@@ -1,10 +1,10 @@
 import type { PublicKey, social } from "@domino-poker/shared";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import type { Locale } from "../../apps/web/lib/i18n";
 import { crystalPictures, LAMP_LIGHT, LAMPS } from "../../apps/web/lib/teams/crystalPictures";
 import { teamTexts } from "../../apps/web/lib/teams/texts";
-import { person } from "../../apps/web/test/teams/answers";
+import { person, wants } from "../../apps/web/test/teams/answers";
 import { grown, matesOf } from "../../apps/web/test/teams/crystals";
 import { LAPTOP, PHONE, playServer, type Size } from "./decor-parts";
 import { overlapsOf } from "./lobby-parts";
@@ -31,6 +31,16 @@ const PARTS = {
   "the button": ".tmFoot > .uiButton",
   "who has played": ".tmFoot > .tmPlayed"
 };
+/** Those of who has put how much into it: under the crystal on a phone, else in the list of the members. */
+const GIVERS_PARTS = {
+  "what stands over them": ".tmFoot > .tmPlayed, .tmRequests",
+  "their title": ".tmMembers h3",
+  "a face": ".tmMembers .cupAvatar",
+  "a name": ".tmMate > span",
+  "how long away": ".tmSeen",
+  "how much": ".tmSum",
+  "the dots": ".tmMembers .moreMenu"
+};
 /** Those of the window to invest. */
 const WINDOW_PARTS = {
   "the title": ".tmAmount h2",
@@ -47,10 +57,12 @@ const WINDOW_PARTS = {
 
 const layer = (page: Page) => page.locator(".teamsLayer");
 
-/** A team of ten with the longest words the crystal has, Marta in it. Eight of them have played today. */
+const DAY_MS = 86_400_000;
+/** A team of ten with the longest words the crystal has, Marta in it, and three who ask for coins. Eight have played today. Their names are as long as one may be; each was here a day longer ago and has put less into the crystal, the last two nothing. */
 const theirs = () => {
   const [leader, me, ...others] = matesOf(10, 8);
-  return grown(19, 36_900_000, { members: [leader!, { ...me!, player: { ...person("Marta"), u: MARTA } }, ...others] });
+  const members = [{ ...leader!, invested: 888_800_000 }, { ...me!, player: { ...person("Marta"), u: MARTA }, invested: 88_800_000 }, ...others.map((mate, nth) => ({ ...mate, player: { ...mate.player, name: `Der_Dominokoenig_Nr_${nth}` }, invested: nth > 5 ? 0 : 8_800_000 - nth * 1_700_000, presence: { online: false as const, seenAt: Date.now() - (nth + 1) * DAY_MS } }))];
+  return grown(19, 36_900_000, { members, requests: members.slice(2, 5).map(({ player }) => ({ ...wants("Cid", 1_000_000), requestId: `request-${player.name}`, player })) });
 };
 
 /** Teams, opened by its address. `told`: what the server says; it may be changed later. */
@@ -80,6 +92,13 @@ const outOf = (page: Page, whole: string): Promise<readonly string[]> =>
       .map(({ textContent }) => textContent!);
   });
 
+/** What of a list reaches out of the column it stands in. */
+const outOfColumn = (list: Locator): Promise<readonly string[]> =>
+  list.evaluate((whole) => {
+    const { left, right } = whole.closest(".tmLists, .tmPage")!.getBoundingClientRect();
+    return [...whole.querySelectorAll("*")].map((one) => [`${one.tagName} ${one.className}`, one.getBoundingClientRect()] as const).filter(([, box]) => box.width > 0 && (box.left < left || box.right > right)).map(([what]) => what);
+  });
+
 for (const [size, languages] of [[LAPTOP, ["de", "fi", "hu", "lv"]], [PHONE, ["de", "fi", "hu", "lv"]], [FULL_HD, ["de"]], [{ width: 1536, height: 864 }, ["hu"]], [{ width: 1280, height: 640 }, ["fi"]], [{ width: 900, height: 650 }, ["de"]], [{ width: 360, height: 640 }, ["hu"]]] as const)
   for (const language of languages)
     test(`has a place for every word at ${size.width}x${size.height} (${language})`, async ({ page }) => {
@@ -90,6 +109,14 @@ for (const [size, languages] of [[LAPTOP, ["de", "fi", "hu", "lv"]], [PHONE, ["d
       if (size.width > 820) for (const part of [".tmFoot > h3", ".tmFoot > .uiButton", ".tmPlayed"]) await expect(page.locator(part)).toBeInViewport({ ratio: 1 });
       const [stage, foot] = [(await page.locator(".tmStage").boundingBox())!, (await page.locator(".tmFoot").boundingBox())!];
       expect(stage.y + stage.height - foot.y - foot.height, "nothing is cut off at its lower edge").toBeGreaterThan(3);
+
+      expect(await overlapsOf(page, GIVERS_PARTS)).toEqual([]);
+      expect(await outOfColumn(page.locator(".tmMembers"))).toEqual([]);
+      const last = page.locator(".tmMembers li").last();
+      await last.scrollIntoViewIfNeeded();
+      await expect(last, "the column scrolls to its end").toBeInViewport({ ratio: 1 });
+      await expect(last.locator(".tmSum")).toHaveText("0");
+      await page.locator(".tmFoot").scrollIntoViewIfNeeded();
 
       const window = page.getByRole("dialog", { name: t("investTitle") });
       await pressUntil(page.getByRole("button", { name: t("invest"), exact: true }), window);
@@ -177,3 +204,24 @@ test("follows what others do without being loaded again: more coins, and a new l
   await expect(page.locator('.tmCrystal > img[src*="level-8."]')).toBeVisible();
   expect(await page.evaluate(() => "isSamePage" in window)).toBe(true);
 });
+
+for (const [who, from, to] of [["Cid", 2, 0], ["Eve", 0, 1]] as const)
+  test(`keeps the keyboard on the row it was on when others invest and the rows change places (${from + 1} to ${to + 1})`, async ({ page }) => {
+    const line = await mockSocial(page);
+    const team = (sums: Readonly<Record<string, number>>) =>
+      grown(7, 6_200_000, { members: Object.entries(sums).map(([name, invested], nth) => ({ player: name === "Marta" ? { ...person(name), u: MARTA } : person(name), isLeader: nth === 0, invested, presence: { online: true } })) });
+    const told = await openCrystal(page, LAPTOP, team({ Marta: 5_000, Cid: 300, Eve: 9_000 }));
+    const names = page.locator(".tmMembers .tmMate");
+    await expect(names).toHaveText(["Eve", "Marta", "Cid"]);
+    const button = page.locator(".tmMembers li", { hasText: who }).locator(".openPlayer");
+    await button.focus();
+    told["/teams/mine"] = team({ Marta: 5_000, Cid: 40_000, Eve: 9_000 });
+    await expect(async () => {
+      line.tell({ type: "SOCIAL_TEAM_LINE", notice: false, line: { seq: 1, at: Date.now(), kind: "invested", player: person("Cid"), amount: 39_700 } } as social.ServerMessage);
+      await expect(names).toHaveText(["Cid", "Eve", "Marta"], { timeout: 1_500 });
+    }).toPass();
+    await expect(names.nth(to)).toHaveText(who);
+    await expect(button).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog")).toContainText(who);
+  });

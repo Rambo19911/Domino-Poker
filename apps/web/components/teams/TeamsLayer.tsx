@@ -31,6 +31,7 @@ import { IconButton } from "../ui/IconButton";
 import { panelId, tabId, Tabs } from "../ui/Tabs";
 import { Presence, PresenceContext } from "../usePresence";
 import { Bank } from "./Bank";
+import { Contributions } from "./Contributions";
 import { Crystal } from "./Crystal";
 import { Ends } from "./DisbandDialog";
 import { NameOnMarble, StandingCrest } from "./Founding";
@@ -348,7 +349,12 @@ function OneTab({ tab, ...props }: PartProps<InTeam> & { readonly tab: Tab }) {
               <Requests {...props} />
             </>
           ) : null}
-          {tab === "crystal" ? <Crystal {...props} /> : null}
+          {tab === "crystal" ? (
+            <>
+              <Crystal {...props} />
+              <Contributions {...props} />
+            </>
+          ) : null}
           {tab === "members" ? <Members {...props} /> : null}
         </div>
       )}

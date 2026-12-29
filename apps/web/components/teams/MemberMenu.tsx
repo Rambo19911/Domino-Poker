@@ -4,14 +4,12 @@ import { useEffect, type ComponentType } from "react";
 
 import type { MemberDeed } from "../../lib/teams/model";
 import { OverLayer } from "../../lib/teams/overLayer";
-import type { InTeam, PartProps } from "../../lib/teams/parts";
+import type { InTeam, Mate, PartProps } from "../../lib/teams/parts";
 import type { OneWindow } from "../../lib/teams/useOneWindow";
 import { MoreMenu } from "../friends/MoreMenu";
 import { Presence } from "../usePresence";
 import { GiveDialog } from "./GiveDialog";
 import { HandOverDialog, LeaveDialog, RemoveDialog } from "./LeaveDialog";
-
-export type Mate = InTeam["members"][number];
 
 /** What the window of a deed is given: all its part has, and whom it is about, as they are now. */
 export interface MemberWindowProps extends PartProps<InTeam> {

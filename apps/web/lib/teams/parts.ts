@@ -14,3 +14,4 @@ export interface PartProps<State> extends Pick<Team, "press" | "onWay"> {
 
 /** Whoever is in a team. What the leader alone sees or does is told apart by `state.role`. */
 export type InTeam = Member | Leader;
+export type Mate = InTeam["members"][number];
