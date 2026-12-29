@@ -1,0 +1,676 @@
+/* A new team in the layer of Teams (NewTeam in components/teams/NoTeam.tsx): its crest on the marble, and beside it what
+   that is chosen from. The layer, the hall and the words of a button with a price are in teams.css.
+
+   Windows it answers to:
+     over 820px wide          the crest on the left, all its parts in rows on the right; no row scrolls: the pictures are as
+                              large as the width and the height let them
+     1600px wide and 860px high, and more   larger words
+     up to 1000px wide        less for the crest, more for the rows
+     up to 820px              a phone: the crest above, one part at a time below it */
+.tmNew {
+  --tm-label: 88px;
+  display: grid;
+  flex: 1;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.32fr);
+  min-width: 0;
+  min-height: 0;
+  outline: none;
+}
+
+.tmNew > .tmStage {
+  --foot: 132px;
+  --fill: 0.96;
+}
+
+/* The head's words over the bright hall. */
+.teamsLayer:has(.tmNew) .tmHead::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 0;
+  width: 360px;
+  background: linear-gradient(90deg, rgb(var(--cup-layer-rgb) / 0.9) 40%, transparent);
+  content: "";
+}
+
+/* ── The crest ───────────────────────────────────────────────────────────── */
+.tmCrestArt {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 16px 20px rgb(var(--shadow-rgb) / 0.65));
+}
+
+/* It stands where the picture of a team's crest does. */
+.tmArt > .tmCrestArt {
+  --size: calc(var(--cw) * 0.84);
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--cw) * 0.965 - var(--size) * 0.97);
+  left: calc(50% - var(--size) / 2);
+  width: var(--size);
+}
+
+.tmCrestArt > canvas,
+.tmCrestPieces,
+.tmCrestInner,
+.tmCrestLight,
+.tmCrestPieces :is(canvas, img) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Another choice: the new crest is set onto the last one. */
+.tmCrestArt > [data-state="comes"] {
+  animation: tmCrestComes 0.24s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.tmCrestArt > [data-state="goes"] {
+  animation: tmCrestGoes 0.24s linear both;
+}
+
+@keyframes tmCrestComes {
+  from {
+    opacity: 0;
+    transform: scale(1.045);
+  }
+}
+
+@keyframes tmCrestGoes {
+  45% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Founded: four steps, each a little after the last, and then a light over all of it. */
+.tmCrestArt[data-coming] {
+  /* The window that asked has to be gone first. */
+  --begins: 0.24s;
+}
+
+.tmCrestArt[data-coming] > canvas {
+  visibility: hidden;
+}
+
+.tmCrestPieces [data-step] {
+  --step: 0;
+  animation: 0.66s cubic-bezier(0.16, 0.84, 0.3, 1) calc(var(--begins) + var(--step) * 80ms) backwards;
+}
+
+.tmCrestPieces [data-step="1"] {
+  animation-name: tmFieldRises;
+}
+
+.tmCrestPieces [data-step="2"] {
+  --step: 1;
+  animation-name: tmPatternSpreads;
+}
+
+.tmCrestPieces [data-step="3"] {
+  --step: 2;
+  animation-name: tmFrameCloses;
+}
+
+.tmCrestPieces [data-step="4"] {
+  --step: 3;
+  animation-name: tmFigureLands;
+}
+
+@keyframes tmFieldRises {
+  from {
+    opacity: 0;
+    transform: translateY(16%) scale(0.7);
+  }
+}
+
+@keyframes tmPatternSpreads {
+  from {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+}
+
+@keyframes tmFrameCloses {
+  from {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+@keyframes tmFigureLands {
+  from {
+    opacity: 0;
+    transform: translateY(-14%) scale(2.1);
+  }
+  62% {
+    transform: scale(0.955);
+  }
+}
+
+/* `outlineOf` gives it the outline of the crest. */
+.tmCrestLight {
+  overflow: hidden;
+  mask-repeat: no-repeat;
+}
+
+.tmCrestLight > i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, transparent 32%, rgb(var(--glass-highlight-rgb) / 0.16) 40%, rgb(var(--glass-highlight-rgb) / 0.82) 50%, rgb(var(--glass-highlight-rgb) / 0.16) 60%, transparent 68%);
+  animation: tmLightGoesOver 0.95s cubic-bezier(0.3, 0.2, 0.7, 0.85) calc(var(--begins) + 0.86s) both;
+}
+
+@keyframes tmLightGoesOver {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* The name on the front of the marble: nowhere beside it, and below the blossoms of spring, which hang over its edge by 0.136 of the crest.
+   `--wide`: so many times its own size it is wide. */
+.tmArt > .tmNewName {
+  --largest: 30px;
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--cw) * 0.965 + max(var(--foot) * 0.5, var(--cw) * 0.14));
+  left: 50%;
+  width: max-content;
+  font-size: min(var(--largest), 80cqw / (var(--wide) + 0.3));
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-shadow: 0 2px 6px rgb(var(--shadow-rgb));
+  transform: translateX(-50%);
+}
+
+.tmNewName small {
+  color: var(--coin);
+  font-size: 0.7em;
+  font-weight: 700;
+}
+
+.tmArt:has([data-coming]) > .tmNewName {
+  animation: tmNameComes 0.4s var(--ease-standard) 0.86s backwards;
+}
+
+@keyframes tmNameComes {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 30%);
+  }
+}
+
+/* ── What it is chosen from ──────────────────────────────────────────────── */
+.tmMaking {
+  z-index: 1;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px var(--tm-gap) 18px 14px;
+  background: linear-gradient(270deg, rgb(var(--cup-layer-rgb) / 0.9) 90%, transparent);
+}
+
+/* What is said of the two stands under them, in a line that is always there: nothing moves under the hand of who types. */
+.tmNames {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  gap: 0 14px;
+  margin-left: calc(var(--tm-label) + 16px);
+}
+
+.tmNames .uiField {
+  grid-template-rows: auto auto 17px;
+  gap: 4px;
+}
+
+.tmNames .uiFieldInput {
+  height: 42px;
+  font-size: 16px;
+}
+
+.tmNames .uiField + .uiField .uiFieldInput {
+  text-transform: uppercase;
+}
+
+.tmNames small {
+  color: var(--warning);
+  font-size: 13px;
+  line-height: 17px;
+  white-space: nowrap;
+}
+
+.tmNames .uiField + .uiField small {
+  justify-self: end;
+}
+
+.tmNames .uiFieldError {
+  color: var(--danger-text-coral);
+}
+
+.tmNames .tmFreeName small {
+  color: var(--online);
+}
+
+/* `--cell`: as large as a picture of the row with the most of them can be. All six rows, with what lies between them, are
+   8.4 of these high. */
+.tmParts {
+  display: grid;
+  align-content: space-between;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+}
+
+.tmPart {
+  --cell: min((100cqw - var(--tm-label) - 16px) / 12, 100cqh / 8.4);
+  display: grid;
+  grid-template-columns: var(--tm-label) minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+
+.teamsLayer .tmPart > h4 {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: right;
+}
+
+.tmChoices {
+  --many: 12;
+  --size: var(--cell);
+  display: grid;
+  grid-template-columns: repeat(var(--many), minmax(0, 1fr));
+}
+
+.tmChoices:is([data-part="shield"], [data-part="frame"]) {
+  --many: 8;
+  --size: calc(var(--cell) * 1.24);
+}
+
+.tmChoices[data-part="figure"] {
+  --size: calc(var(--cell) * 0.94);
+}
+
+.tmChoices:is([data-part="ground"], [data-part="accent"]) {
+  --size: calc(var(--cell) * 0.8);
+}
+
+.tmChoices > label {
+  position: relative;
+  display: grid;
+  height: var(--size);
+  place-items: center;
+  cursor: pointer;
+  isolation: isolate;
+}
+
+.tmChoices :is(canvas, img) {
+  width: var(--size);
+  height: var(--size);
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+
+/* There is nothing to be seen of it yet. */
+.tmChoices canvas:not([data-ready]) {
+  visibility: hidden;
+}
+
+/* What is picked has light behind it. */
+.tmChoices > label::before {
+  --lit: calc(var(--size) * 1.55);
+  position: absolute;
+  z-index: -1;
+  top: calc(50% - var(--lit) / 2);
+  left: calc(50% - var(--lit) / 2);
+  width: var(--lit);
+  height: var(--lit);
+  background: radial-gradient(closest-side, rgb(var(--primary-rgb) / 0.72), rgb(var(--primary-rgb) / 0.24) 58%, transparent);
+  opacity: 0;
+  transition: opacity var(--motion-base) var(--ease-standard);
+  content: "";
+}
+
+.tmChoices > label:has(:checked)::before {
+  opacity: 1;
+}
+
+.tmChoices > label:has(:checked) > :is(canvas, img) {
+  transform: scale(1.12);
+}
+
+@media (hover: hover) {
+  .tmChoices > label:not(:has(:checked, :disabled)):hover > :is(canvas, img) {
+    transform: scale(1.08);
+  }
+
+  .tmChoices > label:not(:has(:checked, :disabled)):hover::before {
+    opacity: 0.4;
+  }
+}
+
+.tmChoices > label:has(:focus-visible) {
+  border-radius: var(--radius-md);
+  outline: 2px solid var(--text-primary);
+}
+
+/* A plain field has no second colour. */
+.tmChoices > label:has(:disabled) {
+  cursor: default;
+  opacity: 0.28;
+}
+
+.tmMaking > footer {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.tmMaking > footer > p {
+  flex: 1;
+  margin-left: calc(var(--tm-label) + 16px);
+  color: var(--text-secondary);
+  line-height: 1.3;
+}
+
+.tmMaking > footer .uiButton {
+  min-height: 48px;
+}
+
+/* The price is gold, which the button's own colour would leave hard to read. */
+.teamsLayer .tmMaking > footer > .tmMain {
+  background: rgb(var(--wheel-arc-top-rgb) / 0.68);
+}
+
+.teamsLayer .tmMaking > footer > .tmMain[aria-disabled="true"] {
+  border-color: rgb(var(--text-primary-rgb) / 0.2);
+  background: rgb(var(--cup-layer-rgb) / 0.7);
+  color: var(--text-secondary);
+}
+
+/* ── The window before the coins go ──────────────────────────────────────── */
+.tmAmountPicture > .tmCrestArt {
+  width: 250px;
+}
+
+.tmFaceName {
+  max-width: 100%;
+  margin: 6px 0 0;
+  font-size: 19px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.tmFaceName > small {
+  color: var(--coin);
+  font-size: 0.8em;
+}
+
+.tmAmount .cupDialogHead h2 {
+  overflow-wrap: anywhere;
+}
+
+/* Gold is not read on the bright ground of the button that spends it. */
+.tmGo > .uiButton > .tmCoins {
+  color: inherit;
+}
+
+/* The press is seen at once: a team takes the server longer than anything else here, for it draws the crest. */
+.tmAmount:has(.tmFaceName) .tmGo > .uiButton {
+  transition:
+    opacity var(--motion-base),
+    transform var(--motion-base);
+}
+
+.tmAmount:has(.tmFaceName) .tmGo > .uiButton[aria-busy="true"] {
+  opacity: 0.55;
+  transform: scale(0.98);
+}
+
+/* ── The team that was founded ───────────────────────────────────────────── */
+/* In the middle, where its page has it a moment later. */
+.tmNew[data-founded] {
+  grid-template-columns: 372px minmax(0, 1fr) 400px;
+  cursor: pointer;
+}
+
+.tmNew[data-founded] > .tmStage {
+  --foot: 162px;
+  --fill: 0.9;
+  grid-column: 2;
+}
+
+/* ── Other windows ───────────────────────────────────────────────────────── */
+@media (min-width: 1600px) and (min-height: 860px) {
+  .tmNew {
+    --tm-label: 112px;
+  }
+
+  .tmNew > .tmStage {
+    --foot: 176px;
+  }
+
+  .tmNew[data-founded] {
+    grid-template-columns: 480px minmax(0, 1fr) 560px;
+  }
+
+  .tmNew[data-founded] > .tmStage {
+    --foot: 214px;
+  }
+
+  .tmArt > .tmNewName {
+    --largest: 40px;
+  }
+
+  .tmMaking {
+    gap: 18px;
+    padding-block: 20px 26px;
+  }
+
+  .tmNames {
+    grid-template-columns: minmax(0, 1fr) 220px;
+  }
+
+  .tmNames .uiFieldLabel,
+  .teamsLayer .tmPart > h4 {
+    font-size: 15px;
+  }
+
+  .tmNames .uiFieldInput {
+    height: 48px;
+    font-size: 18px;
+  }
+
+  .tmNames .uiField {
+    grid-template-rows: auto auto 20px;
+  }
+
+  .tmNames small {
+    font-size: 15px;
+    line-height: 20px;
+  }
+
+  .tmMaking > footer .uiButton {
+    min-height: 52px;
+    font-size: 16.5px;
+  }
+}
+
+@media (max-width: 1000px) {
+  .tmNew {
+    --tm-label: 76px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr);
+  }
+
+  .tmNew[data-founded] {
+    grid-template-columns: 0 minmax(0, 1fr) 0;
+  }
+
+  .tmNew > .tmStage {
+    --fill: 1.1;
+  }
+}
+
+@media (max-width: 820px) {
+  .tmNew,
+  .tmNew[data-founded] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* The crest stays in sight while one chooses. */
+  .tmNew > .tmStage {
+    --foot: 24px;
+    --fill: 0.7;
+    flex: 0 0 31%;
+  }
+
+  /* Its name stands in the field right below it. */
+  .tmNew:not([data-founded]) .tmNewName {
+    display: none;
+  }
+
+  .tmNew[data-founded] > .tmStage {
+    --foot: 150px;
+    --fill: 0.94;
+    flex: 1;
+  }
+
+  .tmArt > .tmNewName {
+    --largest: 22px;
+  }
+
+  .tmNew[data-founded] .tmNewName {
+    --largest: 30px;
+  }
+
+  .tmMaking {
+    flex: 1;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 10px 14px 14px;
+    background: rgb(var(--cup-layer-rgb) / 0.9);
+  }
+
+  .tmNames {
+    grid-template-columns: minmax(0, 1fr) 104px;
+    gap: 0 10px;
+    margin: 0;
+  }
+
+  .tmNames .uiFieldInput {
+    height: 44px;
+  }
+
+  /* Wider than the screen in some languages: it goes on beyond its edge, and fades there. */
+  .tmPartTabs {
+    flex: none;
+    margin: 0 -14px;
+    padding: 0 6px;
+    mask: linear-gradient(90deg, transparent, #000 14px calc(100% - 14px), transparent);
+  }
+
+  .tmPartTabs .uiTab {
+    flex: 1 0 auto;
+    padding: 0 8px;
+    font-size: 14px;
+  }
+
+  .tmParts {
+    align-content: center;
+  }
+
+  .tmParts > .tmChoices {
+    --rows: 2;
+    --many: 6;
+    --size: calc(min(100cqw / var(--many), 100cqh / var(--rows)) * 0.86);
+    row-gap: calc(var(--size) * 0.12);
+  }
+
+  .tmParts > .tmChoices[data-part="shield"] {
+    --many: 4;
+  }
+
+  .tmParts > .tmChoices[data-part="frame"] {
+    --many: 3;
+  }
+
+  .tmParts > .tmChoices[data-part="figure"] {
+    --rows: 4;
+  }
+
+  /* The window says it too. */
+  .tmMaking > footer > p:not(:has(.tmCoins)) {
+    display: none;
+  }
+
+  .tmMaking > footer {
+    flex-wrap: wrap;
+  }
+
+  .tmMaking > footer > p {
+    flex: 0 0 100%;
+    margin: 0;
+    text-align: center;
+  }
+
+  .tmMaking > footer > .tmMain {
+    flex: 1;
+    min-width: 0;
+    padding: 0 10px;
+  }
+
+  /* The title has the name. */
+  .tmFaceName > b {
+    display: none;
+  }
+
+  .tmFaceName > small {
+    font-size: 22px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .tmAmountPicture > .tmCrestArt {
+    width: 164px;
+  }
+}
+
+/* A tall phone has room for a larger crest, and for larger patterns and colours. */
+@media (max-width: 820px) and (min-height: 780px) {
+  .tmNew > .tmStage {
+    flex-basis: 39%;
+  }
+
+  .tmParts > .tmChoices:is([data-part="pattern"], [data-part="ground"], [data-part="accent"]) {
+    --rows: 3;
+    --many: 4;
+  }
+}
+
+/* The narrowest phones: the button has the price in it, whatever the language. */
+@media (max-width: 380px) {
+  .tmMaking > footer {
+    gap: 8px;
+  }
+
+  .tmMaking > footer .uiButton {
+    padding: 0 8px;
+    font-size: 14px;
+  }
+
+  .tmMaking > footer > .tmMain {
+    gap: 6px;
+  }
+}

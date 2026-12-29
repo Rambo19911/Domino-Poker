@@ -1,4 +1,4 @@
-import { TEAM_REFUSALS, type KeptChat, type MyTeam, type social, type TeamList, type TeamToJoin } from "@domino-poker/shared";
+import { TEAM_PRICE, TEAM_REFUSALS, type KeptChat, type MyTeam, type social, type TeamList, type TeamToJoin } from "@domino-poker/shared";
 import { vi } from "vitest";
 
 import { outside, person } from "./answers";
@@ -48,6 +48,7 @@ const sumOf = (items: readonly { readonly amount: number }[]): number => items.r
 /** What a press does to the bank and to the purse of who pressed, once: a gift to each goes to all the page knows of, and who gives is one of them. */
 function movedBy(path: string, body: Came["body"]): { readonly bank: number; readonly purse: number } {
   const { amount = 0, player, items = [] } = body as { readonly amount?: number; readonly player?: string | null; readonly items?: readonly { readonly amount: number }[] };
+  if (path === "create") return { bank: 0, purse: -TEAM_PRICE };
   if (path === "deposit") return { bank: amount, purse: -amount };
   if (path === "grant") return { bank: -sumOf(items), purse: 0 };
   if (path !== "give") return { bank: 0, purse: 0 };
@@ -90,7 +91,7 @@ function press(came: Came): object {
     server.bank += bank;
   }
   server.presses.add(name);
-  return { isNew, balance: server.purse, requestId: "request-new", share: 0, closed: false };
+  return { isNew, balance: server.purse, requestId: "request-new", teamId: "team-new", share: 0, closed: false };
 }
 
 const offline = (): never => {
@@ -115,8 +116,9 @@ function toQuestion(address: string): Response {
   server.asked.push(address);
   const code = /^by-invite\/(\w+)$/u.exec(address)?.[1];
   if (code !== undefined) return Response.json({ team: server.links[code] ?? null });
-  const answers: Readonly<Record<string, unknown>> = { ...server.others, mine: server.mine, list: server.list, chat: chatNow() };
-  return answers[address] === null || answers[address] === undefined ? offline() : Response.json(answers[address]);
+  const own: Readonly<Record<string, unknown>> = { mine: server.mine, list: server.list, chat: chatNow() };
+  const answer = own[address] ?? server.others[address] ?? null;
+  return answer === null ? offline() : Response.json(answer);
 }
 
 /** Puts it where the page finds the game's server, as it is at the start. */

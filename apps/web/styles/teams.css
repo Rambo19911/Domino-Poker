@@ -1932,15 +1932,6 @@
   padding-top: 8px;
 }
 
-.tmNew {
-  display: grid;
-  flex: 1;
-  gap: 16px;
-  align-content: start;
-  justify-items: start;
-  padding: 20px var(--tm-gap);
-}
-
 .tmInvited + * {
   grid-row: 4;
   margin-top: 24px;

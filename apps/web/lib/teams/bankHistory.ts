@@ -1,11 +1,11 @@
 "use client";
 
 import type { TeamHistory } from "@domino-poker/shared";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 
 import type { Locale } from "../i18n";
 import { intlLocale } from "../text/translate";
-import { mine } from "./mine";
+import { useReader } from "./mine";
 import { fetchTeamHistory } from "./teamsApi";
 import type { TeamTexts } from "./texts";
 
@@ -72,13 +72,9 @@ export interface BankHistory {
   readonly isBusy: boolean;
 }
 
-/** Whoever the team on the screen was told to. */
-const reader = (): string | null => mine.get()?.token ?? null;
-const nobody = (): null => null;
-
 /** The books of the player's bank. `bank`: what is in it now; another sum has another movement, and the newest are asked for again. */
 export function useBankHistory(bank: number): BankHistory {
-  const token = useSyncExternalStore(mine.subscribe, reader, nobody);
+  const token = useReader();
   const [known, setKnown] = useState<TeamHistory | null>(null);
   const [hasFailed, setHasFailed] = useState(false);
   const [isBusy, setIsBusy] = useState(false);

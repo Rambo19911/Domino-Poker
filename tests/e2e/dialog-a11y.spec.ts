@@ -3,7 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { THEME_IDS } from "../../apps/web/lib/theme";
 import { keyOf } from "../../apps/web/test/publicKey";
-import { asLeader, asMember, person, toJoin, wants } from "../../apps/web/test/teams/answers";
+import { asLeader, asMember, outside, person, toJoin, wants } from "../../apps/web/test/teams/answers";
 import { LAPTOP, playServer } from "./decor-parts";
 import { friendsOf } from "./lobby-parts";
 import { newcomer } from "./newcomer";
@@ -239,6 +239,34 @@ test.describe("dialog accessibility", () => {
     await expect(gone).toContainText("This table no longer exists.", { timeout: 30_000 });
     await expect(gone.getByRole("button", { name: "Open rooms" })).toBeFocused();
     await expect(yes).toHaveCount(0);
+  });
+
+  test("the window before a team is founded is left with Escape, back to its button, and tells with its own button what is paid and kept", async ({ page }) => {
+    await playServer(page, { size: LAPTOP }, () => [], { "/teams/mine": outside(), "/teams/free": { name: "free", tag: "free" } });
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type" };
+    await page.route("**/auth/me", (route) => route.fulfill({ headers, json: { user: { id: "u-marta", publicKey: keyOf("Marta"), username: "Marta", avatar: "avatar-02" }, stats: { wins: 1, losses: 1, gamesPlayed: 2 }, rankBadge: null, balance: 12_500_000, language: "en" } }));
+    await page.goto("/#teams");
+    const name = page.getByRole("textbox", { name: "Name" });
+    await pressUntil(page.getByRole("button", { name: /^Create a team/u }), name);
+    await name.fill("Night Owls");
+    await page.getByRole("textbox", { name: "Tag" }).fill("owl");
+    const create = page.locator(".tmNew").getByRole("button", { name: /^Create the team/u });
+    await expect(create).toHaveAttribute("aria-disabled", "false");
+    await create.focus();
+    await page.keyboard.press("Enter");
+    const window = page.getByRole("dialog", { name: "Create Night Owls for 10,000,000 coins?" });
+    await expectModalDialog(window);
+    await expect(window.getByRole("button", { name: "Close" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    const go = window.getByRole("button", { name: /^Create the team/u });
+    await expect(go).toBeFocused();
+    await expect(go).toHaveAccessibleDescription("You have 12,500,000 Left after 2,500,000 Name, tag and crest are chosen once.");
+    await page.keyboard.press("Tab");
+    await expect(window.getByRole("button", { name: "Close" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(window).toHaveCount(0);
+    await expect(create).toBeFocused();
+    await expect(name).toHaveValue("Night Owls");
   });
 
   test("a leader invites to the team with the keyboard, and comes back to the empty place", async ({ page }) => {

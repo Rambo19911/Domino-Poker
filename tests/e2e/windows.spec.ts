@@ -16,7 +16,7 @@ import { chatHistory, RESULT, seatFrame, seatsOf, type SeatFrameInput } from "..
 import { playedFrames } from "../../apps/web/test/cup/played";
 import { patronsOf, viewOf } from "../../apps/web/test/cup/views";
 import { keyOf } from "../../apps/web/test/publicKey";
-import { asLeader, asMember, person, toJoin, wants } from "../../apps/web/test/teams/answers";
+import { asLeader, asMember, outside, person, toJoin, wants } from "../../apps/web/test/teams/answers";
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE, mockCup, mockLive, START, STATES } from "./cup-mocks";
 import { openDomino } from "./full-tables";
@@ -566,6 +566,19 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await page.goto(`/#team=${code}`);
     await page.reload();
     await look("team-other", page.locator(".otherTeam"));
+
+    // Founded with a name as wide as one may be, by who has just enough.
+    answers["/teams/mine"] = outside();
+    answers["/teams/free"] = { name: "free", tag: "free" };
+    answers["/auth/me"] = { ...(answers["/auth/me"] as object), balance: 10_000_000 };
+    await page.goto("/#teams");
+    await page.reload();
+    await open(page.locator(".tmFounding > .uiButton"), page.locator(".tmNames"));
+    for (const field of ["name", "tag"] as const) await page.getByRole("textbox", { name: words(field), exact: true }).fill(widest[field]);
+    await expect(page.locator(".tmNew .tmMain")).toHaveAttribute("aria-disabled", "false");
+    const founding = await open(page.locator(".tmNew .tmMain"), page.locator(".tmAmount"));
+    await expect(founding.locator("canvas[data-ready]")).toHaveCount(1);
+    await look("team-create", founding, EVERY_THEME);
   },
 
   "the windows for coins out of a team's bank": async (page, look) => {

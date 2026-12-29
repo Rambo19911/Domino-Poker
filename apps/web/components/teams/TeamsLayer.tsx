@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
 import { useSocial } from "../../lib/social/useSocial";
@@ -10,6 +10,8 @@ import type { TeamState } from "../../lib/teams/model";
 import { backToTitle, BesideLayer, OverLayer, TITLE_ID } from "../../lib/teams/overLayer";
 import type { InTeam, PartProps } from "../../lib/teams/parts";
 import { teamTexts, type TeamTexts } from "../../lib/teams/texts";
+import { useFounding } from "../../lib/teams/useFounding";
+import { useIsPhone } from "../../lib/teams/useIsPhone";
 import { useTeam, type Account } from "../../lib/teams/useTeam";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { layerOrigin, useLayerEscape } from "../boss/arenaLayer";
@@ -26,7 +28,7 @@ import { Bank } from "./Bank";
 import { Ends } from "./DisbandDialog";
 import { Crest } from "./LobbyCrest";
 import { Members } from "./Members";
-import { Hall, NoTeam, type NoTeamProps } from "./NoTeam";
+import { Hall, NewTeam, NoTeam, type NewTeamProps, type NoTeamProps } from "./NoTeam";
 import { Requests } from "./Requests";
 import { TeamChat } from "./TeamChat";
 import { TeamRulesDialog } from "./TeamRulesDialog";
@@ -106,10 +108,11 @@ type Given = Pick<PartProps<unknown>, "t" | "labels" | "locale" | "playClick">;
 /** All the server has said is asked for here, once for the whole screen. */
 function Screen({ auth, invite, onSignIn, ...given }: Given & Pick<TeamsLayerProps, "auth" | "invite" | "onSignIn">) {
   const { state, press, onWay, refresh } = useTeam(auth, invite);
+  const founding = useFounding(state, { press, refresh });
+  useFocusAfter(founding.isOn);
   const shared = { ...given, press, onWay };
-  // Whoever was let into a team while they looked knows of the other one.
-  const [wasOutside, setWasOutside] = useState(false);
-  if (state.role === "none" && !wasOutside) setWasOutside(true);
+  const wasOutside = useWasOutside(state.role);
+  if (founding.isOn) return <NewTeamPage {...given} onWay={onWay} founding={founding} />;
   switch (state.role) {
     case "member":
     case "leader":
@@ -125,13 +128,41 @@ function Screen({ auth, invite, onSignIn, ...given }: Given & Pick<TeamsLayerPro
         <>
           <Head />
           <div className="cupBody tmBody">
-            <NoTeam {...shared} state={state} refresh={refresh} onSignIn={onSignIn} />
+            <NoTeam {...shared} state={state} refresh={refresh} onSignIn={onSignIn} onFound={founding.open} />
           </div>
         </>
       );
     default:
       return <NotYet {...given} role={state.role} />;
   }
+}
+
+/** Whoever was let into a team while they looked knows of the other one. */
+function useWasOutside(role: TeamState["role"]): boolean {
+  const [wasOutside, setWasOutside] = useState(false);
+  if (role === "none" && !wasOutside) setWasOutside(true);
+  return wasOutside;
+}
+
+const NewTeamPage = (props: NewTeamProps) => (
+  <>
+    <Head title={props.founding.founded?.name ?? props.t("newTeam")} />
+    <div className="cupBody tmBody">
+      <NewTeam {...props} />
+    </div>
+  </>
+);
+
+/** Back where the page of a new team was opened, or on with the first thing a new leader has to do; behind a phone's tabs at the tab. */
+const AFTER_FOUNDING = '.tmFounding > .uiButton, .tmFree button, .tmTabs [aria-selected="true"]';
+
+/** That page takes along what had the focus. */
+function useFocusAfter(isFounding: boolean): void {
+  const was = useRef(false);
+  useEffect(() => {
+    if (was.current && !isFounding) document.querySelector<HTMLElement>(AFTER_FOUNDING)?.focus({ preventScroll: true });
+    was.current = isFounding;
+  }, [isFounding]);
 }
 
 /** To who is in a team and has opened the link of another: told once, for all else they see is their own. */
@@ -180,11 +211,11 @@ function NotYet({ role, t, playClick }: Given & { readonly role: Extract<TeamSta
 }
 
 /** The head without a team. */
-function Head() {
+function Head({ title = TEAMS_NAME }: { readonly title?: string }) {
   return (
     <header className="cupHead tmHead">
       <h2 id={TITLE_ID} tabIndex={-1}>
-        {TEAMS_NAME}
+        {title}
       </h2>
     </header>
   );
@@ -202,15 +233,6 @@ function Said({ isBusy = false, children }: { readonly isBusy?: boolean; readonl
   );
 }
 
-/** Up to this width teams.css draws the layer for a phone: one part at a time. */
-const PHONE = "(max-width: 820px)";
-
-function subscribe(changed: () => void): () => void {
-  const media = window.matchMedia(PHONE);
-  media.addEventListener("change", changed);
-  return () => media.removeEventListener("change", changed);
-}
-
 const TABS = ["chat", "bank", "members"] as const;
 type Tab = (typeof TABS)[number];
 const TABS_BASE = "teams";
@@ -224,7 +246,7 @@ const goneWithTeam = (): void => {
 function Room(props: PartProps<InTeam>) {
   const { state, t, playClick } = props;
   useEffect(() => goneWithTeam, []);
-  const isPhone = useSyncExternalStore(subscribe, () => window.matchMedia(PHONE).matches);
+  const isPhone = useIsPhone();
   const [tab, setTab] = useState<Tab>("chat");
   const pick = (next: Tab): void => {
     playClick();

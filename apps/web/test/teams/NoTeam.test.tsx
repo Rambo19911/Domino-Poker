@@ -91,9 +91,10 @@ describe("founding a team", () => {
     expect(create().disabled).toBe(false);
     expect(screen.queryByRole("progressbar")).toBeNull();
     await press(/^Create a team/u);
-    expect(screen.getByRole("heading", { level: 3 }).textContent).toBe(t("newTeam"));
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(t("newTeam"));
     await press(t("back"));
-    expect(create().disabled).toBe(false);
+    expect(document.activeElement).toBe(create());
+    expect(play.mock.calls).toEqual([["uiClick"], ["uiClick"]]);
   });
 
   it("says nothing of coins that are not known yet", async () => {

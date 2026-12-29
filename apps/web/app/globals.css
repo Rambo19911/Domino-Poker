@@ -75,6 +75,8 @@
 @import "../styles/teams.css";
 /* What one sees there first who is in no team. */
 @import "../styles/team-show.css";
+/* A new team in it: the crest, and what it is chosen from. */
+@import "../styles/teams-create.css";
 /* A talk of a team or of two friends: its lines, and the field to write in. */
 @import "../styles/talk.css";
 /* What stands behind the content of a screen. */

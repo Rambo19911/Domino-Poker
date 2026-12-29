@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import { CREST_SIZES, TEAM_CONFIG, type PublicKey } from "@domino-poker/shared";
+import { CREST_SIZES, TEAM_CONFIG, TEAM_PRICE, type PublicKey } from "@domino-poker/shared";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { Client } from "pg";
 
@@ -489,7 +489,11 @@ test.describe("the layer of Teams", () => {
     ["who has no team, by a leader's link", null, LAPTOP, 29, { invite: INVITE }],
     ["who can found one, while the bank is shown", outside(), LAPTOP, 14, { scene: "bank", coins: 12_000_000, told: { "/teams/list": { teams: [], isAnyTeam: false, joinAnotherFrom: null } } }],
     ["a guest on a phone", outside(), PHONE, 9, { guest: true }],
-    ["a guest on a phone, by a leader's link", outside(), PHONE, 8, { invite: INVITE, guest: true }]
+    ["a guest on a phone, by a leader's link", outside(), PHONE, 8, { invite: INVITE, guest: true }],
+    // The title and two signs in the corner; the name and the tag on the marble, over each field and in a word below it; six rows; and what is chosen once, with two buttons, one of them with the price.
+    ["who puts a team together", outside(), LAPTOP, 19, { coins: 12_000_000, told: { "/teams/free": { name: "free", tag: "free" } }, isNew: true }],
+    // A phone has the marble without a name and six tabs, and the window has what is chosen once.
+    ["who puts one together on a phone, with a name that is taken", outside(), PHONE, 16, { coins: 12_000_000, told: { "/teams/free": { name: "name_taken", tag: "free" } }, isNew: true }]
   ] as const)
     test(`is read in every look by ${who}, with Glass and without`, async ({ page }) => {
       test.setTimeout(150_000);
@@ -499,6 +503,10 @@ test.describe("the layer of Teams", () => {
       await page.addStyleTag({ content: "nextjs-portal { display: none }" });
       if ("tab" in more) await page.getByRole("tab", { name: teamTexts("en")(more.tab) }).click();
       if ("scene" in more) await page.getByRole("button", { name: teamTexts("en")("showBank").replace("|", " ") }).click();
+      if ("isNew" in more) {
+        await pressUntil(page.locator(".tmFounding > .uiButton"), page.locator(".tmNames"));
+        for (const field of ["name", "tag"] as const) await page.getByRole("textbox", { name: teamTexts("en")(field) }).fill(LONGEST[field]);
+      }
       for (const isGlassOn of [false, true]) {
         await setGlass(page, isGlassOn);
         for (const look of THEME_IDS) {
@@ -524,17 +532,19 @@ async function putOn(page: Page, look: string): Promise<void> {
 
 /** What can not be pressed yet says until when, or what is missing: that is read as well. */
 async function readDisabledToo(page: Page): Promise<Reading[]> {
-  await layer(page).locator("button:disabled").evaluateAll((all) =>
+  await layer(page).locator("button:disabled, .tmNew button[aria-disabled=true]").evaluateAll((all) =>
     (all as HTMLButtonElement[]).forEach((button) => {
       const { color, background, borderColor, opacity } = getComputedStyle(button);
       Object.assign(button.style, { color, background, borderColor, opacity });
-      Object.assign(button, { disabled: false }).dataset.wasOff = "";
+      button.dataset.wasOff = button.disabled ? "disabled" : "aria-disabled";
+      button.disabled = false;
+      button.ariaDisabled = null;
     })
   );
   const words = await readings(page, page.locator(".teamsLayer, .teamsLayer *"));
   await layer(page).locator("[data-was-off]").evaluateAll((all) =>
     (all as HTMLButtonElement[]).forEach((button) => {
-      button.disabled = true;
+      button.setAttribute(button.dataset.wasOff!, "true");
       delete button.dataset.wasOff;
       button.removeAttribute("style");
     })
@@ -666,6 +676,62 @@ test.describe("Teams on the real server", () => {
       name: `Owls ${letters(8)}`,
       tag: letters(4),
       crest: "2-3-6-3-9-2-v1"
+    });
+
+    test("one with the coins founds a team by the keyboard alone, and pays once, also when the answer to the press is lost", async ({ browser }) => {
+      const db = new Client({ connectionString: database! });
+      await db.connect();
+      const [anna, ben] = [await account(db, "anna", 20_000_000), await account(db, "ben", 12_495_000)];
+      await db.end();
+      const [annas, bens, t] = [newTeam(), newTeam(), teamTexts("en")];
+      await ask(anna.token, "/teams/create", { pressId: randomUUID(), ...annas });
+
+      const page = await visit(browser, ben.token, "/#teams");
+      const [name, tag] = [page.getByRole("textbox", { name: t("name") }), page.getByRole("textbox", { name: t("tag") })];
+      const begin = layer(page).getByRole("button", { name: t("create") });
+      await expect(async () => {
+        if (!(await name.isVisible())) await begin.press("Enter", { timeout: 1_000 });
+        await expect(name).toBeFocused({ timeout: 1_500 });
+      }).toPass();
+      // A name another team has, in other letters: it is said while it is typed.
+      await page.keyboard.type(annas.name.toUpperCase());
+      await expect(name).toHaveAccessibleDescription(t("taken"));
+      await page.keyboard.press("Control+A");
+      await page.keyboard.type(bens.name);
+      await expect(name).toHaveAccessibleDescription(t("free"));
+      await page.keyboard.press("Tab");
+      await expect(tag).toBeFocused();
+      await page.keyboard.type(bens.tag.toLowerCase());
+      await expect(tag).toHaveAccessibleDescription(t("free"));
+      // The second shield, and of the rest what one begins with: six rows, the way back, and the button.
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("ArrowRight");
+      for (let stop = 0; stop < 7; stop += 1) await page.keyboard.press("Tab");
+      await expect(layer(page).getByRole("button", { name: t("createThis") })).toBeFocused();
+      await page.keyboard.press("Enter");
+      const window = page.getByRole("dialog", { name: t("createAsk", { team: bens.name, coins: TEAM_PRICE }) });
+      await expect(window.getByRole("definition")).toHaveText(["12,500,000", "2,500,000"]);
+      await expect(window.getByRole("button", { name: labels.close })).toBeFocused();
+
+      // The page asks once more by itself: that answer is lost as well.
+      let sent = 0;
+      await page.route("**/teams/create", async (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        sent += 1;
+        await route.fetch();
+        return route.abort();
+      });
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Enter");
+      // The page hears of the team although no answer came.
+      await expect(layer(page).locator("h2")).toHaveText(bens.name, { timeout: 20_000 });
+      await expect(layer(page).getByRole("button", { name: t("inviteToTeam") })).toBeFocused({ timeout: 10_000 });
+      expect(sent).toBeGreaterThanOrEqual(1);
+      const mine = await ask<{ name: string; tag: string; crest: string }>(ben.token, "/teams/mine");
+      expect(mine).toMatchObject({ name: bens.name, tag: bens.tag, crest: "2-11-1-1-12-1-v1" });
+      expect((await ask<{ balance: number }>(ben.token, "/auth/me")).balance).toBe(2_500_000);
+      await expect(layer(page).locator(".tmArt > img")).toHaveJSProperty("naturalWidth", CREST_SIZES[2]);
     });
 
     test("a guest with a leader's link registers and applies, and is in the team once the leader says yes", async ({ browser }) => {
