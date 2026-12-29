@@ -36,6 +36,7 @@ export const ro = {
   notLetIn: "Echipa {team} nu te-a acceptat.",
   inviteToTeam: "Invită jucători",
   teamLink: "Link către echipa ta",
+  teamLinkSentence: "Hai în echipa mea „{team}” din Domino Poker!",
   newTeam: "Echipă nouă",
   name: "Nume",
   tag: "Tag",

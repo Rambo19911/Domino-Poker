@@ -75,14 +75,14 @@ type LinkedTeam = LatestAnswer<TeamBehindLink>;
 /** The news is heard in one place, for all that is asked (`useTeamNews`). */
 const noNews = (): boolean => false;
 
-/** What the server says to `who`. The teams one can join are asked for only by who is in none. */
+/** What the server says to `who`. The teams one can join are asked for only by who is in none; whoever is in one is told that a link leads to another. */
 function useHeard(who: Who, code: string | null): { readonly heard: AllHeard; readonly link: LinkedTeam; readonly refresh: () => void } {
   const token = who?.token ?? null;
   const own = useLatestAnswer(mine, token, noNews);
   const isOutside = own.said?.role === "none";
   const listed = useLatestAnswer(list, isOutside ? token : null, noNews);
   const link = useMemo((): LinkedTeam => new LatestAnswer(`/teams/by-invite/${code}`, teamBehindLinkSchema), [code]);
-  const linked = useLatestAnswer(link, code !== null && (who === null || isOutside) ? tokenOf(who) : null, noNews);
+  const linked = useLatestAnswer(link, code !== null && (who === null || own.said !== null) ? tokenOf(who) : null, noNews);
 
   const [askMine, askList, askLink] = [own.refresh, listed.refresh, linked.refresh];
   const refresh = useCallback(() => [askMine, askList, askLink].forEach((ask) => ask()), [askMine, askList, askLink]);

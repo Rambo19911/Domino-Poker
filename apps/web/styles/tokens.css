@@ -74,14 +74,15 @@
      --danger ≠ --error (#e1233f, validācija); --positive ≠ --success (#2e7d32) un
        ≠ --slider-active (audio slīdnis) — vēsturiski DIVi sarkanie un DIVi zaļie,
        neapvienojam.
-     (--warning izlaists: neviens CSS literālis vai aizvietošana to nereferencē;
-       pievienot, kad reāli parādās warning stāvoklis.) */
+     --warning: vārdi, kas brīdina, pirms kaut kas notiek (sen neredzēts komandas biedrs);
+       dzeltenāks par --coin, jo tas vienmēr nozīmē monētas. */
   --surface-floating: #1d6b50;
   --surface-floating-rgb: 29 107 80;
   --danger: #c0392b;
   --danger-rgb: 192 57 43;
   --online: #46c46a;
   --online-rgb: 70 196 106;
+  --warning: #f0c75a;
   --positive: #4caf50;
   --positive-rgb: 76 175 80;
   --neutral: #8a8f94;

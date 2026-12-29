@@ -134,8 +134,51 @@ describe("somebody in a team", () => {
     expect(state).toMatchObject({ role: "leader", applicants: [person("Dan")], inviteCode: "K7QM2X", nextLeader: person("Ben"), may: { pay: true, disband: true } });
   });
 
-  it("is not shown the link of another team they came by", () => {
-    expect(teamState(BEN, { ...NOTHING, mine: heard<MyTeam>(asMember()), link: linkTo(toJoin("Foxes")) }, NOW)).not.toHaveProperty("link");
+  it("is told of another team whose link they came by, and of nothing else a link can lead to", () => {
+    const cameBy = (link: AllHeard["link"], mine: MyTeam = asMember()) => (teamState(BEN, { ...NOTHING, mine: heard(mine), link }, NOW) as Member | Leader).otherTeam?.name ?? null;
+    expect([cameBy(linkTo(toJoin("Foxes"))), cameBy(linkTo(toJoin("Foxes")), asLeader())]).toEqual(["Foxes", "Foxes"]);
+    // Their own, one that is no more, one that is not answered yet or never, and no link at all.
+    expect([linkTo(toJoin("Owls")), linkTo(null), heard<TeamBehindLink>(null), heard<TeamBehindLink>(null, true), null].map((link) => cameBy(link))).toEqual([null, null, null, null, null]);
+  });
+
+  describe("who was away how long", () => {
+    const team = (...seen: readonly (number | null | "here")[]) =>
+      asMember({ members: seen.map((at, n) => ({ player: person(`M${n}`), isLeader: n === 0, presence: at === "here" ? { online: true } : { online: false, seenAt: at } })) });
+    const seen = (at: number | null | "here", now = NOW) => member(team(at), now).members[0]!.seen;
+
+    it("is told by the calendar: here, today, so many days; late from the seventh, and gone from the tenth", () => {
+      expect([seen("here"), seen(inDays(0, 1)), seen(null)]).toEqual([{ when: "online" }, { when: "today" }, { when: "unknown" }]);
+      expect([1, 6, 7, 9, 10, 40].map((days) => seen(inDays(-days)))).toEqual([
+        { when: "days", days: 1, tone: "fine" }, { when: "days", days: 6, tone: "fine" }, { when: "days", days: 7, tone: "late" },
+        { when: "days", days: 9, tone: "late" }, { when: "days", days: 10, tone: "gone" }, { when: "days", days: 40, tone: "gone" }
+      ]);
+    });
+
+    it("turns with the day, at midnight; a clock that is behind the server's still says today", () => {
+      const lateOnTheSixth = inDays(-6, 23);
+      expect([seen(lateOnTheSixth, inDays(0, 23)), seen(lateOnTheSixth, inDays(1, 0))]).toMatchObject([{ days: 6, tone: "fine" }, { days: 7, tone: "late" }]);
+      expect([seen(NOW + 5_000), seen(inDays(1, 0), inDays(0, 23))]).toEqual([{ when: "today" }, { when: "today" }]);
+    });
+
+    it("puts those who are here first, then whoever was here last; of two alike, who joined first", () => {
+      const names = (mine: MyTeam) => member(mine).members.map(({ player }) => player.name);
+      expect(names(team(inDays(-3), null, "here", inDays(-12), inDays(0, 9), "here", inDays(0, 14), inDays(-3, 8)))).toEqual(["M2", "M5", "M4", "M6", "M0", "M7", "M3", "M1"]);
+    });
+  });
+
+  describe("what can be done about a member", () => {
+    const deeds = ({ members }: Member | Leader) => members.map(({ player, deeds: can }) => [player.name, can]);
+
+    it("a member can do nothing about the others, and leave", () => {
+      expect(deeds(member(asMember()))).toEqual([["Ann", []], ["Ben", ["leave"]], ["Cid", []]]);
+    });
+
+    it("a leader can do what the server lets them", () => {
+      expect(deeds(leader(asLeader()))).toEqual([["Ann", ["leave"]], ["Ben", ["give", "leader", "remove"]], ["Cid", ["give", "remove"]]]);
+      const [ann, ben, cid] = asLeader().members;
+      const bound = asLeader({ members: [ann!, { ...ben!, removal: null }, { ...cid!, removal: null }], may: { save: false, pay: false, disband: false, takeBack: true } });
+      expect(deeds(leader(bound))).toEqual([["Ann", ["leave"]], ["Ben", ["leader"]], ["Cid", []]]);
+    });
   });
 
   it.each([

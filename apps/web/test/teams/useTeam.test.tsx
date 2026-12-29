@@ -128,11 +128,19 @@ describe("what is asked, and of whom", () => {
     expect(server.asked).toEqual(["mine", "list"]);
   });
 
-  it("a member asks for no list and no link", async () => {
+  it("a member asks for no list, and for the team of a link only when they came by one", async () => {
     server.mine = asMember();
+    server.links = { [CODE]: toJoin("Foxes") };
     const page = openPage("Ben", CODE);
     await settle();
-    expect(page.state()).toMatchObject({ role: "member", name: "Owls", online: 2 });
+    expect(page.state()).toMatchObject({ role: "member", name: "Owls", online: 2, otherTeam: { name: "Foxes" } });
+    expect(server.asked).toEqual(["mine", `by-invite/${CODE}`]);
+  });
+
+  it("a member who came without a link asks for the team alone", async () => {
+    server.mine = asMember();
+    openPage("Ben");
+    await settle();
     expect(server.asked).toEqual(["mine"]);
   });
 

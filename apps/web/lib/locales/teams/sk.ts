@@ -36,6 +36,7 @@ export const sk = {
   notLetIn: "Tím {team} vás neprijal.",
   inviteToTeam: "Pozvať hráčov",
   teamLink: "Odkaz na váš tím",
+  teamLinkSentence: "Pridajte sa k môjmu tímu {team} v hre Domino Poker!",
   newTeam: "Nový tím",
   name: "Názov",
   tag: "Skratka",

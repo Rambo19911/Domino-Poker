@@ -51,6 +51,7 @@ describeTeamsOverHttp("what one can read in Teams", (world) => {
     await join(name);
     await sql(`INSERT INTO team_members (user_id, team_id, joined_at) VALUES (@1, @2, @3)`, idOf(name), teamId, now());
   };
+  const wear = (name: Name, loadout: object) => sql(`INSERT INTO user_loadout (user_id, loadout, updated_at) VALUES (@1, @2, 1)`, idOf(name), JSON.stringify(loadout));
   const isNew = { isNew: true };
 
   describe("how it ended with a team", () => {
@@ -167,6 +168,24 @@ describeTeamsOverHttp("what one can read in Teams", (world) => {
       });
       const known = await allReadBy("ben", "NOBODY");
       for (const secret of [cid.u, dan.u, await codeOf("ann")]) expect(known).not.toContain(secret);
+    });
+
+    it("members see what each of them wears, as in every list of players, and nobody else is told it", async () => {
+      const teamId = await annsTeam();
+      await put(teamId, "dan");
+      const look = { frame: "frame.brushed-steel", title: "title.night-owl", plate: "plate.steel" };
+      // Of the rest a row shows nothing, and an item this release does not know is not worn.
+      await wear("ann", { ...look, back: "back.obsidian-hex", theme: "theme.bubbles" });
+      await wear("ben", { frame: "frame.of-a-later-release", title: "title.night-owl" });
+      for (const who of ["ann", "ben"]) {
+        const { members } = await mine<Mate | Leader>(who);
+        expect(members.map(({ player, loadout }) => [player.name, loadout])).toEqual([["ann", look], ["ben", { title: "title.night-owl" }], ["dan", undefined]]);
+      }
+      await ask("ben", teamId, 5);
+      await press("cid", "apply", { teamId });
+      const { requests, applicants, nextLeader } = await mine<Leader>("ann");
+      expect(JSON.stringify([requests, applicants, nextLeader])).not.toContain("title.");
+      expect(await allReadBy("cid", await codeOf("ann"))).not.toMatch(/loadout|title\./u);
     });
 
     it("members stand in the order they joined, and those who ask in the order they asked", async () => {
@@ -551,6 +570,7 @@ describeTeamsOverHttp("what one can read in Teams", (world) => {
         await sql(`INSERT INTO team_ledger (id, team_id, delta, balance, reason, ref, member_id, by_id, created_at) VALUES (@1, @2, 1, 1, 'deposit', 'ref', @3, @3, @4)`, `l${n}-${m}`, team, idOf(`m${n}-${m}`), NOW + m);
       }
     }
+    for (let m = 2; m < 9; m += 1) await wear(`m0-${m}`, { frame: "frame.brushed-steel" });
     await sql(`UPDATE users SET last_seen_at = ${NOW}`);
     const [cids, lists] = [await mine<Outsider>("cid"), await list("cid")];
     expect([cids.applied.length, lists.teams.length, (await mine<Mate>("ben")).requests.length, (await mine<Leader>("ann")).members.length]).toEqual([10, 10, 7, 9]);

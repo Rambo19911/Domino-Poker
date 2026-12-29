@@ -6,12 +6,15 @@ import type { AppStrings, Locale } from "../../lib/i18n";
 import { useSwitches } from "../../lib/switches/useSwitches";
 import { TEAMS_NAME } from "../../lib/teams/brand";
 import type { TeamState } from "../../lib/teams/model";
+import { BesideLayer, OverLayer } from "../../lib/teams/overLayer";
 import type { InTeam, PartProps } from "../../lib/teams/parts";
 import { teamTexts, type TeamTexts } from "../../lib/teams/texts";
 import { useTeam, type Account } from "../../lib/teams/useTeam";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { layerOrigin, useLayerEscape } from "../boss/arenaLayer";
 import type { ArenaOrigin } from "../cup/CupArena";
+import { Dialog } from "../Dialog";
+import { PlayerWindows } from "../profile/PlayerWindows";
 import { HelpIcon } from "../RulesDialog";
 import { Button } from "../ui/Button";
 import { CloseIcon } from "../ui/CloseIcon";
@@ -50,6 +53,7 @@ export function TeamsLayer({ auth, audio, labels, locale, origin, invite, onSign
   const isOn = useSwitches().isOn("teams");
   const corner = useRef<HTMLDivElement>(null);
   const [isRulesOpen, setIsRulesOpen] = useState(false);
+  const [beside, setBeside] = useState<Element | null>(null);
 
   const playClick = (): void => audio.play("uiClick");
   const press = (go: () => void) => (): void => {
@@ -62,7 +66,7 @@ export function TeamsLayer({ auth, audio, labels, locale, origin, invite, onSign
   useLayerEscape(leave);
 
   return (
-    <>
+    <PlayerWindows labels={labels} playClick={playClick}>
       <section className="cupArena teamsLayer" data-state={presence} style={layerOrigin(origin)} aria-labelledby={TITLE_ID} inert={presence === "closing"}>
         <div className="cupStage">
           <div className="cupPanel" data-frame="corners">
@@ -76,7 +80,11 @@ export function TeamsLayer({ auth, audio, labels, locale, origin, invite, onSign
                 <CloseIcon />
               </IconButton>
             </div>
-            {isOn ? <Screen auth={auth} invite={invite} onSignIn={onSignIn} t={t} labels={labels} locale={locale} playClick={playClick} /> : (
+            {isOn ? (
+              <BesideLayer.Provider value={beside}>
+                <Screen auth={auth} invite={invite} onSignIn={onSignIn} t={t} labels={labels} locale={locale} playClick={playClick} />
+              </BesideLayer.Provider>
+            ) : (
               <Said>
                 <p role="status">{t("teamsOff")}</p>
               </Said>
@@ -87,7 +95,8 @@ export function TeamsLayer({ auth, audio, labels, locale, origin, invite, onSign
       <Presence open={isRulesOpen && isOn}>
         <TeamRulesDialog audio={audio} labels={labels} t={t} onClose={() => setIsRulesOpen(false)} />
       </Presence>
-    </>
+      <div ref={setBeside} className="tmBeside" />
+    </PlayerWindows>
   );
 }
 
@@ -98,10 +107,18 @@ type Given = Pick<PartProps<unknown>, "t" | "labels" | "locale" | "playClick">;
 function Screen({ auth, invite, onSignIn, ...given }: Given & Pick<TeamsLayerProps, "auth" | "invite" | "onSignIn">) {
   const { state, press, onWay, refresh } = useTeam(auth, invite);
   const shared = { ...given, press, onWay };
+  // Whoever was let into a team while they looked knows of the other one.
+  const [wasOutside, setWasOutside] = useState(false);
+  if (state.role === "none" && !wasOutside) setWasOutside(true);
   switch (state.role) {
     case "member":
     case "leader":
-      return <Room {...shared} state={state} />;
+      return (
+        <>
+          <Room {...shared} state={state} />
+          <OtherTeam {...given} team={wasOutside ? null : state.otherTeam} />
+        </>
+      );
     case "guest":
     case "none":
       return (
@@ -115,6 +132,34 @@ function Screen({ auth, invite, onSignIn, ...given }: Given & Pick<TeamsLayerPro
     default:
       return <NotYet {...given} role={state.role} />;
   }
+}
+
+/** To who is in a team and has opened the link of another: told once, for all else they see is their own. */
+function OtherTeam({ team, t, labels, playClick }: Given & { readonly team: InTeam["otherTeam"] }) {
+  const [isRead, setIsRead] = useState(false);
+  const close = (): void => {
+    playClick();
+    setIsRead(true);
+  };
+  return (
+    <OverLayer>
+      <Presence open={team !== null && !isRead}>
+        {team === null ? null : (
+          <Dialog ariaLabelledBy="other-team-title" className="alertDialog linkDialog otherTeam" onEscape={close}>
+            <Crest code={team.crest} width={96} />
+            <h2 id="other-team-title">
+              {team.name}
+              <small> [{team.tag}]</small>
+            </h2>
+            <p>{t("refusedInTeam")}</p>
+            <div className="dialogActions">
+              <Button onClick={close}>{labels.ok}</Button>
+            </div>
+          </Dialog>
+        )}
+      </Presence>
+    </OverLayer>
+  );
 }
 
 /** Nothing to show yet, or no answer. What came may also be more than this page knows of: a page loaded anew does. */

@@ -4,6 +4,7 @@ import { vi } from "vitest";
 import { TeamsLayer } from "../../components/teams/TeamsLayer";
 import { getAppStrings, type Locale } from "../../lib/i18n";
 import { CoinsContext } from "../../lib/store/CoinsContext";
+import { SocialLineProvider } from "../../lib/social/SocialLineProvider";
 import { SwitchBoard } from "../../lib/switches/SwitchBoard";
 import { SwitchesContext } from "../../lib/switches/useSwitches";
 import type { AudioSettings } from "../../lib/useAudioSettings";
@@ -24,11 +25,13 @@ export interface Setup {
   readonly invite?: string | null;
   /** What is in the purse; null: that is not known yet. */
   readonly balance?: number | null;
+  /** The page has the social line; the test plays its server (`StubSocket`). */
+  readonly isOnLine?: boolean;
 }
 
 let pages = 0;
 
-function layerOf({ who, locale = "en", switches = everyPartIsOn(), invite = null, balance = 1_000 }: Setup, page: number) {
+function layerOf({ who, locale = "en", switches = everyPartIsOn(), invite = null, balance = 1_000, isOnLine = false }: Setup, page: number) {
   const auth = {
     status: who === undefined ? ("loading" as const) : who === null ? ("anonymous" as const) : ("authenticated" as const),
     user: who ? { id: who, publicKey: keyOf(who), username: who, avatar: "avatar-01" } : null,
@@ -39,16 +42,18 @@ function layerOf({ who, locale = "en", switches = everyPartIsOn(), invite = null
   return (
     <SwitchesContext.Provider value={switches}>
       <CoinsContext.Provider value={{ signedIn: Boolean(who), balance: who ? balance : null, refresh: () => undefined }}>
-        <TeamsLayer
-          auth={auth}
-          invite={invite}
-          audio={{ play } as unknown as AudioSettings}
-          labels={getAppStrings(locale)}
-          locale={locale}
-          origin={{ branch: null, wheel: null }}
-          onSignIn={onSignIn}
-          onClose={onClose}
-        />
+        <SocialLineProvider token={isOnLine ? (auth.getToken() ?? null) : null}>
+          <TeamsLayer
+            auth={auth}
+            invite={invite}
+            audio={{ play } as unknown as AudioSettings}
+            labels={getAppStrings(locale)}
+            locale={locale}
+            origin={{ branch: null, wheel: null }}
+            onSignIn={onSignIn}
+            onClose={onClose}
+          />
+        </SocialLineProvider>
       </CoinsContext.Provider>
     </SwitchesContext.Provider>
   );

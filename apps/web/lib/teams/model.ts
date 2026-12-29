@@ -52,11 +52,35 @@ type InTeam = As<"member" | "leader">;
 
 /** What the page adds to a team one is in, or says in other words than the server. */
 interface Within<Mate> {
-  readonly members: readonly (Mate & { readonly isMe: boolean })[];
+  /** Those who are here first, then whoever was here last. */
+  readonly members: readonly (Mate & Known)[];
   readonly online: number;
   readonly requests: readonly (InTeam["requests"][number] & { readonly isMine: boolean })[];
   readonly closes: Closing | null;
+  /** The team whose leader's link they came by, when it is not their own. */
+  readonly otherTeam: TeamToJoin | null;
 }
+
+/** What the page adds to a member. */
+interface Known {
+  readonly isMe: boolean;
+  readonly seen: Seen;
+  /** What whoever looks can do about them, or about themselves. */
+  readonly deeds: readonly MemberDeed[];
+}
+
+/** When a member was here last, in days by the calendar. */
+export type Seen =
+  | { readonly when: "online" }
+  | { readonly when: "today" }
+  /** Whoever was never seen since the server writes that down. */
+  | { readonly when: "unknown" }
+  /** `late`: the team begins to wonder. `gone`: so long that the leader is offered to remove them. */
+  | { readonly when: "days"; readonly days: number; readonly tone: "fine" | "late" | "gone" };
+
+/** Coins out of the bank, the lead, or an end to it; `leave` is one's own. */
+export type MemberDeed = "give" | "leader" | "remove" | "leave";
+
 type Own<Role extends InTeam["role"], May> = Omit<As<Role>, keyof Within<never> | "may"> & Within<As<Role>["members"][number]> & { readonly may: May };
 export type Member = Own<"member", Pick<As<"member">["may"], "request">>;
 export type Leader = Own<"leader", Pick<As<"leader">["may"], "pay" | "disband">>;
@@ -87,7 +111,7 @@ export function teamState(me: PublicKey | null | undefined, { mine, list, link }
   if (me === undefined) return { role: "asking" };
   if (me === null) return { role: "guest", link: linked(link, NONE_ASKED, now) };
   if (mine.said === null) return { role: unheard(mine) };
-  return mine.said.role === "none" ? outside(mine.said, list, link, now) : inside(mine.said, me, now);
+  return mine.said.role === "none" ? outside(mine.said, list, link, now) : inside(mine.said, me, link, now);
 }
 
 const unheard = ({ hasFailed }: Heard<unknown>): "asking" | "failed" => (hasFailed ? "failed" : "asking");
@@ -133,17 +157,44 @@ function standingOf({ teamId, members, applyFrom, isAwake }: TeamToJoin, asked: 
   return { standing: isAwake ? "free" : "asleep" };
 }
 
-function inside(mine: InTeam, me: PublicKey, now: number): Member | Leader {
+function inside(mine: InTeam, me: PublicKey, link: AllHeard["link"], now: number): Member | Leader {
+  const linkedTo = link?.said?.team ?? null;
   const all = {
     online: mine.members.filter(({ presence }) => presence.online).length,
     requests: mine.requests.map((request) => ({ ...request, isMine: request.player.u === me })),
-    closes: closing(mine, now)
+    closes: closing(mine, now),
+    otherTeam: linkedTo === null || linkedTo.teamId === mine.teamId ? null : linkedTo
   };
-  const mark = <Mate extends InTeam["members"][number]>(mate: Mate) => ({ ...mate, isMe: mate.player.u === me });
-  if (mine.role === "member") return { ...mine, ...all, members: mine.members.map(mark), may: { request: mine.may.request } };
+  const known = <Mate extends InTeam["members"][number]>(mates: readonly Mate[], can: (mate: Mate) => readonly MemberDeed[]) =>
+    mates
+      .map((mate) => {
+        const isMe = mate.player.u === me;
+        return { ...mate, isMe, seen: seenAt(mate.presence, now), deeds: isMe ? OWN_DEEDS : can(mate) };
+      })
+      .sort((one, other) => daysAway(one.seen) - daysAway(other.seen));
+  if (mine.role === "member") return { ...mine, ...all, members: known(mine.members, () => []), may: { request: mine.may.request } };
   const { pay, disband } = mine.may;
-  return { ...mine, ...all, members: mine.members.map(mark), may: { pay, disband } };
+  return { ...mine, ...all, members: known(mine.members, (mate) => leadersDeeds(mate, pay)), may: { pay, disband } };
 }
+
+const OWN_DEEDS: readonly MemberDeed[] = ["leave"];
+
+function leadersDeeds({ canLead, removal }: As<"leader">["members"][number], canPay: boolean): readonly MemberDeed[] {
+  const can: Readonly<Record<Exclude<MemberDeed, "leave">, boolean>> = { give: canPay, leader: canLead, remove: removal !== null };
+  return (["give", "leader", "remove"] as const).filter((deed) => can[deed]);
+}
+
+function seenAt(presence: InTeam["members"][number]["presence"], now: number): Seen {
+  if (presence.online) return { when: "online" };
+  if (presence.seenAt === null) return { when: "unknown" };
+  const days = -daysUntil(presence.seenAt, now);
+  return days <= 0 ? { when: "today" } : { when: "days", days, tone: toneOf(days) };
+}
+
+const toneOf = (days: number): "fine" | "late" | "gone" => (days >= TEAM_CONFIG.awayDays ? "gone" : days >= TEAM_CONFIG.warnDays ? "late" : "fine");
+
+/** To put members in order. Of whom nothing is known, comes last. */
+const daysAway = (seen: Seen): number => (seen.when === "days" ? seen.days : { online: -1, today: 0, unknown: Number.MAX_VALUE }[seen.when]);
 
 function closing(mine: InTeam, now: number): Closing | null {
   if (mine.closes === null) return null;

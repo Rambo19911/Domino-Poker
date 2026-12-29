@@ -38,6 +38,7 @@ export const pl = {
   notLetIn: "Drużyna {team} Cię nie przyjęła.",
   inviteToTeam: "Zaproś graczy",
   teamLink: "Link do Twojej drużyny",
+  teamLinkSentence: "Dołącz do mojej drużyny „{team}” w Domino Poker!",
   newTeam: "Nowa drużyna",
   name: "Nazwa",
   tag: "Tag",

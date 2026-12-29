@@ -36,6 +36,7 @@ export const lv = {
   notLetIn: "{team} tevi neuzņēma.",
   inviteToTeam: "Uzaicināt spēlētājus",
   teamLink: "Saite uz tavu komandu",
+  teamLinkSentence: "Pievienojies manai komandai \"{team}\" spēlē Domino Poker!",
   newTeam: "Jauna komanda",
   name: "Nosaukums",
   tag: "Saīsinājums",

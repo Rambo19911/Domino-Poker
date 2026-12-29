@@ -4,12 +4,16 @@ import { inviteCodeSchema } from "@domino-poker/shared";
 import { useCallback, useEffect, useState } from "react";
 
 import { useLayerAddress, type LayerAddress } from "../shell/useLayerAddress";
+import { SITE_URL } from "../site";
 import { TEAMS_HASH, TEAMS_MARKS } from "./brand";
 
 /** Where Teams is in the page's address: `#teams`, or `#team=<code>` for who came by a leader's link. */
 
 /** The address of the team with this code. */
 export const teamLinkHash = (code: string): string => `#team=${code}`;
+
+/** The link a leader gives on: whoever comes by it can ask to be let in. */
+export const teamLink = (code: string): string => new URL(`/${teamLinkHash(code)}`, SITE_URL).href;
 
 export interface TeamsAddress extends LayerAddress {
   /** The code of the leader's link; null without one. */

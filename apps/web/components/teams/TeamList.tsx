@@ -93,7 +93,7 @@ function TeamRow({ team, deeds, t, labels }: Pick<TeamListProps, "t" | "labels">
 export const waitsFor = ({ leader }: Offer, t: TeamListProps["t"]): string => (leader === null ? t("waitingForLeader") : t("waitingFor", { name: leader.name }));
 
 /** How many are in the team, of how many. */
-export function Places({ team: { members }, t }: { readonly team: Offer; readonly t: TeamListProps["t"] }) {
+export function Places({ team: { members }, t }: { readonly team: Pick<Offer, "members">; readonly t: TeamListProps["t"] }) {
   const max = TEAM_CONFIG.maxMembers;
   return (
     <span className="tmPlaces" role="img" aria-label={t("membersOf", { members, max })}>

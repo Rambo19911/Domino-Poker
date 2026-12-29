@@ -5,6 +5,7 @@ import { PYRAMID_CLEAR_COINS, pyramidDealText, SEASON_LOOKS, type cup, type Dail
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 
 import { friendTexts } from "../../apps/web/lib/friends/texts";
+import { teamTexts } from "../../apps/web/lib/teams/texts";
 import type { Locale } from "../../apps/web/lib/i18n";
 import { DEFAULT_GLASS_SETTINGS, GLASS_CHANGE_EVENT, GLASS_PRESET_IDS, GLASS_SETTINGS_KEY, glassCss, withPreset, type GlassPresetId, type GlassSettings } from "../../apps/web/lib/glass/settings";
 import { THEME_SLUGS } from "../../packages/shared/src/store-catalog";
@@ -15,6 +16,7 @@ import { chatHistory, RESULT, seatFrame, seatsOf, type SeatFrameInput } from "..
 import { playedFrames } from "../../apps/web/test/cup/played";
 import { patronsOf, viewOf } from "../../apps/web/test/cup/views";
 import { keyOf } from "../../apps/web/test/publicKey";
+import { asLeader, asMember, toJoin } from "../../apps/web/test/teams/answers";
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE, mockCup, mockLive, START, STATES } from "./cup-mocks";
 import { openDomino } from "./full-tables";
@@ -506,6 +508,25 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await open(friendsOf(page), friends);
     await expect(friends.locator('.decor[data-place="noFriends"] .decorPicture')).toHaveAttribute("data-ready", /.*/u);
     await look("friends-nobody", friends);
+  },
+
+  "the windows over a team": async (page, look) => {
+    await signIn(page);
+    const code = "Z2Z2Z2";
+    const widest = { name: "WWWWWWWWW WWWWWWWWWW", tag: "WWWW" };
+    const answers = { ...accountAnswers(look.language), "/teams/mine": asLeader(widest), [`/teams/by-invite/${code}`]: { team: toJoin("Foxes", widest) } };
+    await serve(page, answers);
+    const words = teamTexts(look.language as Locale);
+    await page.goto("/#teams");
+    if (look.phone) await page.getByRole("tab", { name: words("members") }).click();
+    const invite = await open(page.locator(".tmFree button").first(), page.locator(".teamInvite"));
+    await look("team-invite", invite, EVERY_THEME);
+    await escape(page, invite);
+
+    answers["/teams/mine"] = asMember();
+    await page.goto(`/#team=${code}`);
+    await page.reload();
+    await look("team-other", page.locator(".otherTeam"));
   },
 
   "a friend who calls": async (page, look) => {

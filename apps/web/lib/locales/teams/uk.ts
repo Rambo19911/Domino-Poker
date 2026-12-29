@@ -38,6 +38,7 @@ export const uk = {
   notLetIn: "Команда «{team}» не прийняла вас.",
   inviteToTeam: "Запросити гравців",
   teamLink: "Посилання на вашу команду",
+  teamLinkSentence: "Приєднуйтеся до моєї команди «{team}» у Domino Poker!",
   newTeam: "Нова команда",
   name: "Назва",
   tag: "Тег",

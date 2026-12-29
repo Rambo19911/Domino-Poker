@@ -2,6 +2,7 @@ import type { MyTeam, TeamHistory, TeamTable, TeamToJoin } from "@domino-poker/s
 
 import type { FriendPerson } from "../storage/FriendStore.js";
 import { shareOf, type Applications, type Departed, type ListedTeam, type Movement, type OwnMate, type OwnTeam, type Wait } from "../storage/TeamStore.js";
+import type { MatesLooks } from "./matesLooks.js";
 import { canLead, nextLeader } from "./nextLeader.js";
 
 /**
@@ -24,6 +25,7 @@ export interface Circumstances {
   /** The switch `teamPayouts`. */
   readonly arePayoutsOn: boolean;
   readonly depositNeeds: InTeam["depositNeeds"];
+  readonly looks: MatesLooks;
 }
 
 /** A team for `me`, one of its members. */
@@ -52,10 +54,10 @@ export function toMember(team: OwnTeam, me: string, around: Circumstances): InTe
   const save = canStillStay(team, now) && disbandsBy !== me;
   if (team.forLeader !== null) return { ...all, ...toLeader(team, team.forLeader, me, around, save) };
   const request = !team.requests.some(({ userId }) => userId === me);
-  return { ...all, role: "member", members: members.map((mate) => mateOf(team, mate)), may: { save, request } };
+  return { ...all, role: "member", members: members.map((mate) => mateOf(team, mate, around.looks)), may: { save, request } };
 }
 
-function toLeader(team: OwnTeam, { applicants, given }: NonNullable<OwnTeam["forLeader"]>, me: string, { now, absentSince, arePayoutsOn }: Circumstances, save: boolean) {
+function toLeader(team: OwnTeam, { applicants, given }: NonNullable<OwnTeam["forLeader"]>, me: string, { now, absentSince, arePayoutsOn, looks }: Circumstances, save: boolean) {
   const { bank, members, leaderId, inviteCode } = team;
   const next = nextLeader(members.filter(({ userId }) => userId !== me), leaderId, absentSince);
   const toOther = (mate: OwnMate): Pick<AsLeader["members"][number], "canLead" | "removal"> => ({
@@ -65,7 +67,7 @@ function toLeader(team: OwnTeam, { applicants, given }: NonNullable<OwnTeam["for
   });
   return {
     role: "leader" as const,
-    members: members.map((mate) => ({ ...mateOf(team, mate), ...(mate.userId === me ? { canLead: false, removal: null } : toOther(mate)) })),
+    members: members.map((mate) => ({ ...mateOf(team, mate, looks), ...(mate.userId === me ? { canLead: false, removal: null } : toOther(mate)) })),
     applicants: applicants.map(publicly),
     inviteCode,
     nextLeader: next === undefined ? null : publicly(next),
@@ -73,8 +75,9 @@ function toLeader(team: OwnTeam, { applicants, given }: NonNullable<OwnTeam["for
   };
 }
 
-const mateOf = ({ leaderId }: OwnTeam, mate: OwnMate): InTeam["members"][number] => ({
+const mateOf = ({ leaderId }: OwnTeam, mate: OwnMate, looks: MatesLooks): InTeam["members"][number] => ({
   player: publicly(mate),
+  loadout: looks.get(mate.userId),
   isLeader: mate.userId === leaderId,
   presence: mate.onlineSince !== undefined ? { online: true } : { online: false, seenAt: mate.lastSeenAt === 0 ? null : mate.lastSeenAt }
 });

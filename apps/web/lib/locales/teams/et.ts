@@ -34,6 +34,7 @@ export const et = {
   notLetIn: "{team} ei võtnud sind vastu.",
   inviteToTeam: "Kutsu mängijaid",
   teamLink: "Sinu tiimi link",
+  teamLinkSentence: "Liitu minu tiimiga „{team}“ mängus Domino Poker!",
   newTeam: "Uus tiim",
   name: "Nimi",
   tag: "Tähis",

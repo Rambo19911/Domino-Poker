@@ -34,6 +34,7 @@ export const pt = {
   notLetIn: "A equipa {team} não te aceitou.",
   inviteToTeam: "Convidar jogadores",
   teamLink: "Link da tua equipa",
+  teamLinkSentence: "Junta-te à minha equipa {team} no Domino Poker!",
   newTeam: "Nova equipa",
   name: "Nome",
   tag: "Sigla",

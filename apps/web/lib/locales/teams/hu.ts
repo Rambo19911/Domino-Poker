@@ -34,6 +34,7 @@ export const hu = {
   notLetIn: "A(z) {team} nem fogadta el a jelentkezésedet.",
   inviteToTeam: "Játékosok meghívása",
   teamLink: "A csapatod linkje",
+  teamLinkSentence: "Csatlakozz a csapatomhoz ({team}) a Domino Pokerben!",
   newTeam: "Új csapat",
   name: "Név",
   tag: "Rövidítés",

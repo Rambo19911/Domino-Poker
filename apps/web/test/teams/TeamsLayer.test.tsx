@@ -22,7 +22,9 @@ const layer = (): HTMLElement => document.querySelector<HTMLElement>(".teamsLaye
 const title = (): string => screen.getByRole("heading", { level: 2 }).textContent!;
 /** The parts that are on the page, by their names, in the order they are read in. */
 const parts = (): readonly string[] => screen.queryAllByRole("region").filter((part) => part !== layer()).map((part) => part.getAttribute("aria-label") ?? document.getElementById(part.getAttribute("aria-labelledby")!)!.textContent!);
-const crests = (): readonly (string | null)[] => [...layer().querySelectorAll("img")].map((picture) => picture.getAttribute("src"));
+/** The team's own crest, wherever it stands. */
+const crestPictures = (): readonly HTMLImageElement[] => [...layer().querySelectorAll<HTMLImageElement>(".tmHeadCrest img, .tmStage img")];
+const crests = (): readonly (string | null)[] => crestPictures().map((picture) => picture.getAttribute("src"));
 const press = (name: string): void => act(() => void fireEvent.click(screen.getByRole("button", { name })));
 
 beforeEach(() => {
@@ -54,7 +56,7 @@ describe("the layer of Teams for who is in a team", () => {
   it("puts the sign of Teams where a crest does not come", async () => {
     server.mine = asMember();
     await open();
-    for (const picture of layer().querySelectorAll("img")) act(() => void fireEvent.error(picture));
+    for (const picture of crestPictures()) act(() => void fireEvent.error(picture));
     expect(crests()).toEqual([]);
     expect(layer().querySelectorAll('.reliefIcon[data-icon="teams"]')).toHaveLength(2);
   });

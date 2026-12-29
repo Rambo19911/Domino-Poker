@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import { CREST_SIZES, type PublicKey } from "@domino-poker/shared";
+import { CREST_SIZES, TEAM_CONFIG, type PublicKey } from "@domino-poker/shared";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { Client } from "pg";
 
@@ -9,7 +9,7 @@ import { DEFAULT_GLASS_SETTINGS, GLASS_CHANGE_EVENT, GLASS_SETTINGS_KEY, glassCs
 import { teamTexts } from "../../apps/web/lib/teams/texts";
 import { THEME_IDS } from "../../apps/web/lib/theme";
 import { friendTexts } from "../../apps/web/lib/friends/texts";
-import { asLeader, asMember, HOUR, outside, toJoin } from "../../apps/web/test/teams/answers";
+import { asLeader, asMember, HOUR, outside, person, toJoin } from "../../apps/web/test/teams/answers";
 import { LAPTOP, PHONE, playServer, wear } from "./decor-parts";
 import { crestOf, overlapsOf } from "./lobby-parts";
 import { serverOrigin } from "./ports";
@@ -75,6 +75,30 @@ const everythingOutside = () => {
   };
 };
 const INVITE = "K7QM2X";
+
+/** The account of `playServer`. */
+const MARTA = "0123456789abcdef0123456789abcdef" as PublicKey;
+const WIDEST = "W".repeat(20);
+/** So many days ago at noon: a day has passed at midnight, whatever the hour is now. */
+const daysAgo = (days: number): number => new Date().setHours(12, 0, 0, 0) - days * 24 * HOUR;
+/** Marta leads: one of each tone, all that is worn in a row, and names as wide as one may be. `more` of them came to stay. */
+const martasTeam = (more = 0) =>
+  asLeader({
+    ...LONGEST,
+    members: [
+      { player: { ...person(WIDEST), u: MARTA }, loadout: { frame: "frame.gold-casino", plate: "plate.emerald" }, isLeader: true, presence: { online: true }, canLead: false, removal: null },
+      ...[0, 6, 7, 10, ...Array.from({ length: more }, () => 1)].map((days, nth) => ({
+        player: { ...person(`Mate ${nth}`), name: nth % 2 === 0 ? `${nth}${WIDEST.slice(1)}` : `Mate ${nth}` },
+        ...(nth === 1 ? { loadout: { plate: "plate.steel" } } : {}),
+        isLeader: false,
+        presence: { online: false as const, seenAt: daysAgo(days) },
+        canLead: true,
+        removal: { share: 0 }
+      }))
+    ]
+  });
+/** The parts of a member's row, none over another. */
+const MEMBER_PARTS = { "a face": ".tmMembers .cupAvatar", "a name": ".tmMate > span", "the crown": ".tmMate > img", "how long away": ".tmSeen", "a way to invite": ".tmFree button", "how many": ".tmMembers .tmPlaces" };
 const byInvite = (more = {}) => ({ [`/teams/by-invite/${INVITE}`]: { team: toJoin("Foxes", more) } });
 
 /** What stands in front of who is in no team, and beside it. */
@@ -151,6 +175,26 @@ test.describe("the layer of Teams", () => {
       await expect(page.locator(".tmStage")).toHaveCount(0);
     });
 
+  for (const size of [LAPTOP, FULL_HD, { width: 1280, height: 640 }, { width: 900, height: 650 }, PHONE, SMALL_PHONE])
+    test(`has a row for each member and for each empty place at ${size.width}x${size.height}, however wide the names are`, async ({ page }) => {
+      const mine = martasTeam();
+      await openLayer(page, size, mine, { language: "lv" });
+      const isPhone = size.width <= 820;
+      if (isPhone) await page.getByRole("tab", { name: teamTexts("lv")("members") }).click();
+      await expect(page.locator(".tmMembers li:has(.tmMate)")).toHaveCount(mine.members.length);
+      await expect(page.locator(".tmFree:visible")).toHaveCount(isPhone ? 1 : TEAM_CONFIG.maxMembers - mine.members.length);
+      expect(await overlapsOf(page, MEMBER_PARTS)).toEqual([]);
+      const outsideOf = await page.locator(".tmMembers").evaluate((part) => {
+        const column = part.closest(".tmLists, .tmPage")!.getBoundingClientRect();
+        return [...part.querySelectorAll("*")].map((one) => [one.className, one.getBoundingClientRect()] as const).filter(([, box]) => box.width > 0 && (box.left < column.left || box.right > column.right)).map(([what]) => what);
+      });
+      expect(outsideOf, "nothing reaches out of its column").toEqual([]);
+      // The words of all the rows end in one line, and all rows are as high.
+      const ends = await page.locator(".tmSeen").evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().right)));
+      expect(new Set(ends).size).toBe(1);
+      expect(await page.locator(".tmMembers li:visible").evaluateAll((all) => [...new Set(all.map((one) => Math.round(one.getBoundingClientRect().height)))])).toEqual([isPhone ? 52 : size.width >= 1600 ? 43 : 31]);
+    });
+
   for (const size of [LAPTOP, FULL_HD, { width: 1280, height: 640 }, { width: 1100, height: 768 }, { width: 900, height: 650 }, PHONE, SMALL_PHONE])
     for (const [how, more] of [["", {}], [" by a leader's link", { invite: INVITE }]] as const)
       test(`has a place for all that is said to who has no team${how} at ${size.width}x${size.height}`, async ({ page }) => {
@@ -179,8 +223,11 @@ test.describe("the layer of Teams", () => {
   });
 
   for (const [who, mine, size, lines, more] of [
-    ["a member of a team with the longest name", asMember(LONGEST), LAPTOP, 7, {}],
+    // The head has 4 lines, or 7 with its tabs; each list its name; and the members how many they are, and two for each of them.
+    ["a member of a team with the longest name", asMember(LONGEST), LAPTOP, 14, {}],
     ["a member on a phone", asMember(), PHONE, 7, {}],
+    ["the leader of one with empty places", martasTeam(), LAPTOP, 23, {}],
+    ["the leader of a full one on a phone", martasTeam(5), PHONE, 29, { tab: "members" }],
     ["who has no team", null, LAPTOP, 28, {}],
     ["who has no team, by a leader's link", null, LAPTOP, 29, { invite: INVITE }],
     ["who can found one", outside(), LAPTOP, 8, { coins: 12_000_000, told: { "/teams/list": { teams: [], isAnyTeam: false, joinAnotherFrom: null } } }],
@@ -190,6 +237,7 @@ test.describe("the layer of Teams", () => {
       test.setTimeout(150_000);
       const told = { ...everythingOutside(), ...byInvite(LONGEST) };
       await openLayer(page, size, mine ?? told["/teams/mine"], { told: mine === null ? told : byInvite(LONGEST), ...more });
+      if ("tab" in more) await page.getByRole("tab", { name: teamTexts("en")(more.tab) }).click();
       for (const isGlassOn of [false, true]) {
         await setGlass(page, isGlassOn);
         for (const look of THEME_IDS) {
@@ -260,7 +308,7 @@ test.describe("the way to Teams and back", () => {
       await expect(layer(page).getByRole("button", { name: labels.close })).toBeFocused();
       await expect(bar).toBeHidden();
       // Round once with the keyboard: only what is in the layer is reached, or the browser's own.
-      for (let step = 0; step < 6; step += 1) {
+      for (let step = 0; step < 9; step += 1) {
         await page.keyboard.press("Tab");
         expect(await page.evaluate(() => document.activeElement === document.body || document.activeElement!.closest(".teamsLayer") !== null || document.activeElement!.tagName === "NEXTJS-PORTAL")).toBe(true);
       }
@@ -357,9 +405,14 @@ test.describe("Teams on the real server", () => {
       await db.end();
       const team = newTeam();
       const { teamId } = await ask<{ teamId: string }>(anna.token, "/teams/create", { pressId: randomUUID(), ...team });
-      const { inviteCode } = await ask<{ inviteCode: string }>(anna.token, "/teams/mine");
 
-      const page = await visit(browser, null, `/#team=${inviteCode}`);
+      // The leader finds the link behind the first empty place.
+      const leaders = await visit(browser, anna.token, "/#teams");
+      await pressUntil(layer(leaders).getByRole("button", { name: teamTexts("en")("inviteToTeam") }), leaders.getByRole("dialog"));
+      const link = await leaders.getByRole("dialog").getByRole("textbox", { name: teamTexts("en")("teamLink") }).inputValue();
+      await leaders.context().close();
+
+      const page = await visit(browser, null, `/${link.slice(link.indexOf("#"))}`);
       await expect(layer(page).getByRole("heading", { level: 3 })).toHaveText(`${team.name} [${team.tag}]`);
       await expect(layer(page).locator(".tmArt > img")).toHaveJSProperty("naturalWidth", CREST_SIZES[2]);
       const [window, wayIn] = [page.getByRole("dialog"), layer(page).getByRole("button", { name: labels.register })];
@@ -402,6 +455,10 @@ test.describe("Teams on the real server", () => {
         await expect(layer(page).locator(".tmHeadWords")).toContainText(`[${tag}]`);
         await expect(layer(page).locator(".tmHeadWords")).toContainText(/[12] of 2 online/u);
         await expect(layer(page).locator(".tmArt > img")).toHaveJSProperty("naturalWidth", CREST_SIZES[2]);
+        // Both read the same of each other, and only the leader is offered the empty places.
+        await expect(layer(page).locator(".tmMate")).toHaveText([/^(?:anna|ben)/u, /^(?:anna|ben)/u]);
+        await expect(layer(page).locator("li", { hasText: /^anna/u }).getByRole("img", { name: teamTexts("en")("leader") })).toBeVisible();
+        await expect(layer(page).locator(".tmFree")).toHaveCount(token === anna.token ? TEAM_CONFIG.maxMembers - 2 : 0);
         await page.context().close();
       }
 

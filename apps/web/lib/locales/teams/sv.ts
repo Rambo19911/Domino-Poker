@@ -34,6 +34,7 @@ export const sv = {
   notLetIn: "{team} tog inte in dig.",
   inviteToTeam: "Bjud in spelare",
   teamLink: "Länk till ditt lag",
+  teamLinkSentence: "Gå med i mitt lag {team} i Domino Poker!",
   newTeam: "Nytt lag",
   name: "Namn",
   tag: "Tagg",

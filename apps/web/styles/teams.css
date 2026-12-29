@@ -222,14 +222,14 @@
   min-height: 0;
 }
 
-/* The words of a column lie on its own ground, which lets the hall through towards the middle. */
+/* The words of a column lie on its own ground, which lets the hall through towards the middle, after the last of what can be pressed. */
 .tmTeam {
   z-index: 1;
   display: grid;
   grid-template-rows: minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
-  background: linear-gradient(90deg, rgb(var(--cup-layer-rgb) / 0.9) 86%, transparent);
+  background: linear-gradient(90deg, rgb(var(--cup-layer-rgb) / 0.9) 94%, transparent);
 }
 
 .tmLists {
@@ -286,6 +286,224 @@
 
 .tmRoom > .tmChat {
   background: linear-gradient(270deg, rgb(var(--cup-layer-rgb) / 0.9) 90%, transparent);
+}
+
+/* The windows of the parts lie over the layer, and this place of theirs is nothing by itself. */
+.tmBeside {
+  display: contents;
+}
+
+/* ── Members ─────────────────────────────────────────────────────────────── */
+.tmMembers > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 6px;
+}
+
+.tmMembers li {
+  --face: 26px;
+  position: relative;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  min-height: 31px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border-radius: var(--radius-md);
+}
+
+.tmMembers li[data-me] {
+  background: rgb(var(--primary-rgb) / 0.1);
+}
+
+.tmMembers :is(.cupAvatar, .tmFree i) {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--face);
+  height: var(--face);
+}
+
+.tmMembers .openPlayer {
+  --open-ring: 2px;
+  --open-out: -2px;
+  border-radius: inherit;
+}
+
+@media (hover: hover) {
+  .tmMembers .openPlayer:hover {
+    background: rgb(var(--primary-rgb) / 0.07);
+  }
+}
+
+/* A long name gives way: to the crown, to how long they were away and to the buttons. */
+.tmMate {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.tmMate > span {
+  overflow: hidden;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The stripe of a nameplate stands in the middle between the face and the name. */
+.tmMate > .plateStripe {
+  --stripe-out: 6px;
+}
+
+.tmMate > img {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.tmSeen {
+  flex: none;
+  color: var(--text-secondary);
+  font-size: var(--tm-small);
+  white-space: nowrap;
+}
+
+.tmSeen[data-tone="here"] {
+  color: var(--online);
+}
+
+.tmSeen[data-tone="late"] {
+  color: var(--warning);
+}
+
+.tmSeen[data-tone="gone"],
+.tmRemove {
+  color: var(--danger-text-coral);
+}
+
+/* Over the button that is the whole row. */
+.tmMembers :is(.tmRemove, .moreMenu) {
+  position: relative;
+  flex: none;
+}
+
+.tmRemove {
+  min-height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font-size: var(--tm-small);
+  font-weight: var(--weight-bold);
+}
+
+@media (hover: hover) {
+  .tmRemove:hover {
+    background: rgb(var(--text-primary-rgb) / 0.08);
+  }
+}
+
+:is(.tmRemove, .tmFree button):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.tmMembers .moreMenu {
+  --dots: 28px;
+  margin-right: -8px;
+}
+
+.tmMembers .moreMenu > .uiIconButton {
+  width: var(--dots);
+  height: 28px;
+}
+
+.tmMembers .moreMenu .iconSvg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Where some have the dots, the words of all end in one line. */
+.tmMembers ul[data-menus] > li:not(.tmFree):not(:has(.moreMenu)) {
+  padding-right: calc(var(--dots, 28px) + 9px);
+}
+
+/* The menu lies in the panel, whose parts come in one after another as the layer opens. */
+.teamsLayer .moreMenuItems {
+  animation: none;
+}
+
+.tmFree button {
+  display: flex;
+  flex: 1;
+  gap: 9px;
+  align-items: center;
+  align-self: stretch;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: var(--text-secondary);
+  font-size: inherit;
+  text-align: left;
+}
+
+.tmFree i {
+  border: 1px dashed currentColor;
+  border-radius: 50%;
+  background: linear-gradient(currentColor 0 0) center / 40% 1.5px no-repeat, linear-gradient(currentColor 0 0) center / 1.5px 40% no-repeat;
+}
+
+@media (hover: hover) {
+  .tmFree button:hover {
+    background: rgb(var(--primary-rgb) / 0.07);
+    color: var(--primary);
+  }
+}
+
+/* Whom one is invited to: the team as its crest, with the link under it. */
+.teamInviteWho {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding-bottom: 20px;
+  text-align: center;
+}
+
+.teamInviteWho > :is(img, .reliefIcon) {
+  width: 132px;
+  height: 132px;
+  filter: drop-shadow(0 8px 14px rgb(var(--shadow-rgb) / 0.55));
+}
+
+.teamInviteWho > b {
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+
+:is(.teamInviteWho, .otherTeam) small {
+  margin-left: 8px;
+  color: var(--coin);
+  font-size: 0.72em;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+/* A name of two lines has its tag right behind it. */
+.otherTeam > h2 {
+  display: block;
+}
+
+.otherTeam > :is(img, .reliefIcon) {
+  display: block;
+  margin-inline: auto;
+  width: 96px;
+  height: 96px;
+  filter: drop-shadow(0 6px 10px rgb(var(--shadow-rgb) / 0.55));
 }
 
 /* ── In no team ──────────────────────────────────────────────────────────── */
@@ -738,6 +956,21 @@
     padding-top: 13px;
   }
 
+  .tmMembers li {
+    --face: 32px;
+    gap: 11px;
+    min-height: 43px;
+  }
+
+  .tmFree button {
+    gap: 11px;
+  }
+
+  .tmMate > img {
+    width: 24px;
+    height: 24px;
+  }
+
   .tmStage {
     --foot: 214px;
   }
@@ -944,6 +1177,45 @@
     padding: 16px 16px 24px;
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+
+  .tmMembers li {
+    --face: 34px;
+    gap: 11px;
+    min-height: 52px;
+    font-size: 15px;
+  }
+
+  .tmFree button {
+    gap: 11px;
+  }
+
+  .tmMate > img {
+    width: 22px;
+    height: 22px;
+  }
+
+  .tmMembers .moreMenu > .uiIconButton {
+    width: 40px;
+    height: 44px;
+  }
+
+  .tmMembers .moreMenu .iconSvg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .tmMembers ul[data-menus] {
+    --dots: 40px;
+  }
+
+  .tmRemove {
+    min-height: 44px;
+  }
+
+  /* One way to invite is enough where there is so little room. */
+  .tmFree ~ .tmFree {
+    display: none;
   }
 
   .tmChat {

@@ -3,6 +3,8 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { THEME_IDS } from "../../apps/web/lib/theme";
 import { keyOf } from "../../apps/web/test/publicKey";
+import { asLeader, asMember, toJoin } from "../../apps/web/test/teams/answers";
+import { LAPTOP, playServer } from "./decor-parts";
 import { friendsOf } from "./lobby-parts";
 import { newcomer } from "./newcomer";
 import { serverOrigin, serverPort } from "./ports";
@@ -237,6 +239,38 @@ test.describe("dialog accessibility", () => {
     await expect(gone).toContainText("This table no longer exists.", { timeout: 30_000 });
     await expect(gone.getByRole("button", { name: "Open rooms" })).toBeFocused();
     await expect(yes).toHaveCount(0);
+  });
+
+  test("a leader invites to the team with the keyboard, and comes back to the empty place", async ({ page }) => {
+    await playServer(page, { size: LAPTOP }, () => [], { "/teams/mine": asLeader() });
+    await page.goto("/#teams");
+    // Seven empty places are one stop on the way.
+    const ways = page.locator(".tmFree button");
+    await expect(ways).toHaveCount(7);
+    await expect(page.getByRole("button", { name: "Invite players" })).toHaveCount(1);
+    await ways.first().focus();
+    const window = page.getByRole("dialog", { name: "Invite players" });
+    await expect(async () => {
+      if (!(await window.isVisible())) await page.keyboard.press("Enter");
+      await expect(window).toBeVisible({ timeout: 1_500 });
+    }).toPass();
+    await expectModalDialog(window);
+    await page.keyboard.press("Escape");
+    await expect(window).toHaveCount(0);
+    await expect(ways.first()).toBeFocused();
+    // The layer under it is still there.
+    await expect(page.locator(".teamsLayer")).toBeVisible();
+  });
+
+  test("the link of another team is told to a member once, and Enter closes it", async ({ page }) => {
+    await playServer(page, { size: LAPTOP }, () => [], { "/teams/mine": asMember(), "/teams/by-invite/Z2Z2Z2": { team: toJoin("Foxes") } });
+    await page.goto("/#team=Z2Z2Z2");
+    const told = page.getByRole("dialog", { name: "Foxes [FOX]" });
+    await expectModalDialog(told);
+    await expect(told.getByRole("button")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(told).toHaveCount(0);
+    await expect(page.locator(".teamsLayer h2")).toHaveText("Owls");
   });
 
   test("every bid is read in every theme, the chosen one and the bold seven with its bonus too", async ({ page }) => {

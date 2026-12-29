@@ -36,6 +36,7 @@ export const lt = {
   notLetIn: "Komanda „{team}“ jūsų nepriėmė.",
   inviteToTeam: "Pakviesti žaidėjus",
   teamLink: "Jūsų komandos nuoroda",
+  teamLinkSentence: "Prisijunkite prie mano komandos „{team}“ žaidime „Domino Poker“!",
   newTeam: "Nauja komanda",
   name: "Pavadinimas",
   tag: "Trumpinys",

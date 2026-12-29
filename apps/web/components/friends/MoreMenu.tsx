@@ -19,35 +19,38 @@ export interface MoreMenuProps {
   readonly playClick: () => void;
 }
 
-/** Three dots, and what can be chosen under them. The menu lies over the whole dialog around it: a list that scrolls would cut it off. */
+/** What a menu lies over: the dialog around its button, or the panel of a layer of the lobby. */
+const ROOM = '[role="dialog"], .cupPanel';
+
+/** Three dots, and what can be chosen under them. The menu lies over all of the window around it: a list that scrolls would cut it off. */
 export function MoreMenu({ label, items, playClick }: MoreMenuProps) {
   const place = useRef<HTMLSpanElement>(null);
-  const [dialog, setDialog] = useState<Element | null>(null);
+  const [room, setRoom] = useState<Element | null>(null);
   const toggle = (): void => {
     playClick();
-    setDialog((now) => (now === null ? place.current!.closest('[role="dialog"]') : null));
+    setRoom((now) => (now === null ? place.current!.closest(ROOM) : null));
   };
   const close = (): void => {
-    setDialog(null);
+    setRoom(null);
     place.current?.querySelector("button")?.focus({ preventScroll: true });
   };
   return (
     <span ref={place} className="moreMenu">
-      <IconButton label={label} title={label} aria-haspopup="menu" aria-expanded={dialog !== null} onClick={toggle}>
+      <IconButton label={label} title={label} aria-haspopup="menu" aria-expanded={room !== null} onClick={toggle}>
         <svg className="iconSvg" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 5.4h.01M12 12h.01M12 18.6h.01" />
         </svg>
       </IconButton>
-      {dialog === null ? null : createPortal(<Menu label={label} items={items} dialog={dialog} place={place} playClick={playClick} onClose={close} onLeave={() => setDialog(null)} />, dialog)}
+      {room === null ? null : createPortal(<Menu label={label} items={items} room={room} place={place} playClick={playClick} onClose={close} onLeave={() => setRoom(null)} />, room)}
     </span>
   );
 }
 
-/** Between the button and the menu, and between the menu and the dialog's edge. */
+/** Between the button and the menu, and between the menu and the edge of the window. */
 const GAP = 4;
 
 interface MenuProps extends MoreMenuProps {
-  readonly dialog: Element;
+  readonly room: Element;
   readonly place: { readonly current: HTMLElement | null };
   /** Closes it, and the keyboard is on the button again. */
   readonly onClose: () => void;
@@ -55,15 +58,15 @@ interface MenuProps extends MoreMenuProps {
   readonly onLeave: () => void;
 }
 
-function Menu({ label, items, dialog, place, playClick, onClose, onLeave }: MenuProps) {
+function Menu({ label, items, room, place, playClick, onClose, onLeave }: MenuProps) {
   const menu = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    standBy(menu.current!, place.current!.getBoundingClientRect(), dialog.getBoundingClientRect());
+    standBy(menu.current!, place.current!.getBoundingClientRect(), room.getBoundingClientRect());
     menu.current!.querySelector("button")?.focus({ preventScroll: true });
-  }, [dialog, place]);
+  }, [room, place]);
   useMenuInList();
   useKeys(menu, onClose);
-  useLeaving(menu, { dialog, place, onClose, onLeave });
+  useLeaving(menu, { room, place, onClose, onLeave });
 
   return (
     <div ref={menu} className="moreMenuItems glass" role="menu" aria-label={label} data-frame="off">
@@ -88,7 +91,7 @@ function Menu({ label, items, dialog, place, playClick, onClose, onLeave }: Menu
   );
 }
 
-/** Under its button, or over it where the dialog ends. */
+/** Under its button, or over it where the window ends. */
 function standBy(menu: HTMLElement, button: DOMRect, room: DOMRect): void {
   const under = button.bottom - room.top + GAP;
   const isLow = under + menu.offsetHeight + GAP > room.height;
@@ -110,14 +113,14 @@ function useKeys(menu: MenuRef, onClose: () => void): void {
   });
   useEffect(() => {
     const hear = (event: KeyboardEvent): void => press.current(event);
-    // On the window, for the dialog hears the keys on the document: Escape is to close the menu, not the dialog.
+    // On the page's window, for a dialog and a layer hear the keys on the document: Escape is to close the menu alone.
     window.addEventListener("keydown", hear, true);
     return () => window.removeEventListener("keydown", hear, true);
   }, [press]);
 }
 
 /** A press beside the menu closes it, and so does whatever moves its button away. */
-function useLeaving(menu: MenuRef, { dialog, place, onClose, onLeave }: Pick<MenuProps, "dialog" | "place" | "onClose" | "onLeave">): void {
+function useLeaving(menu: MenuRef, { room, place, onClose, onLeave }: Pick<MenuProps, "room" | "place" | "onClose" | "onLeave">): void {
   const close = useLatest(onClose);
   const leave = useLatest(onLeave);
   useEffect(() => {
@@ -127,14 +130,14 @@ function useLeaving(menu: MenuRef, { dialog, place, onClose, onLeave }: Pick<Men
     };
     const move = (): void => close.current();
     document.addEventListener("pointerdown", press, true);
-    dialog.addEventListener("scroll", move, true);
+    room.addEventListener("scroll", move, true);
     window.addEventListener("resize", move);
     return () => {
       document.removeEventListener("pointerdown", press, true);
-      dialog.removeEventListener("scroll", move, true);
+      room.removeEventListener("scroll", move, true);
       window.removeEventListener("resize", move);
     };
-  }, [menu, dialog, place, close, leave]);
+  }, [menu, room, place, close, leave]);
 }
 
 /** What was given last, for listeners that stay. */

@@ -41,6 +41,7 @@ import {
 } from "../storage/TeamStore.js";
 import { DAY_MS } from "../time/utcDay.js";
 import type { Crests } from "./crestImage.js";
+import { looksOf } from "./matesLooks.js";
 import { absentSince, type ServerStart } from "./nextLeader.js";
 import { teamName, teamTag, type CheckedName, type NameRefusal } from "./teamName.js";
 import type { Happened } from "./TeamNews.js";
@@ -116,7 +117,8 @@ export class TeamService {
     if (team === undefined) return toNobodysMember(await this.teams.departureOf(userId), await this.teams.applicationsOf(userId, now));
     const trust = await this.trustOf(userId);
     const depositNeeds = trust === "gone" || isTrusted(trust) ? null : trust;
-    return toMember(team, userId, { now, absentSince: absentSince(now, this.startedAt), arePayoutsOn: arePayoutsOn(), depositNeeds });
+    const looks = await looksOf(this.options.db, team.members.map((mate) => mate.userId));
+    return toMember(team, userId, { now, absentSince: absentSince(now, this.startedAt), arePayoutsOn: arePayoutsOn(), depositNeeds, looks });
   }
 
   /** The teams one can join. */

@@ -34,6 +34,7 @@ export const fi = {
   notLetIn: "{team} ei hyväksynyt sinua mukaan.",
   inviteToTeam: "Kutsu pelaajia",
   teamLink: "Linkki joukkueeseesi",
+  teamLinkSentence: "Liity joukkueeseeni \"{team}\" Domino Pokerissa!",
   newTeam: "Uusi joukkue",
   name: "Nimi",
   tag: "Lyhenne",

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { publicKeySchema } from "../avatarCatalog.js";
 import { WALLET_LIMIT } from "../economy.js";
+import { listLookSchema } from "../loadout.js";
 import { personSchema } from "../social/people.js";
 import { moment, readable, readUpTo } from "../social/reading.js";
 import { teamLineSchema } from "../social/teamLine.js";
@@ -236,6 +237,8 @@ const withoutTeamSchema = z.object({
 
 const teamMateSchema = z.object({
   player: personSchema,
+  /** What they wear. Missing: they have never chosen, or the server is older than this. */
+  loadout: listLookSchema.optional().catch(undefined),
   isLeader: z.boolean(),
   /** `seenAt`: when they were last here; `null`: that is not known. */
   presence: z.discriminatedUnion("online", [z.object({ online: z.literal(true) }), z.object({ online: z.literal(false), seenAt: moment.nullable() })])
