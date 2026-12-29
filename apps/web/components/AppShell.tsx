@@ -48,6 +48,7 @@ import { useResetLink } from "../lib/shell/useResetLink";
 import { useSpReward, type SpReward } from "../lib/shell/useSpReward";
 import { SocialLineProvider } from "../lib/social/SocialLineProvider";
 import { SwitchesProvider } from "../lib/switches/SwitchesProvider";
+import { useCrestAhead } from "../lib/teams/ownTeam";
 import { useTeamsAddress, type TeamsAddress } from "../lib/teams/teamLink";
 import { EarnedTitleContext, LoadoutContext, NOTHING_WORN } from "../lib/store/LoadoutContext";
 import { CoinsContext } from "../lib/store/CoinsContext";
@@ -55,7 +56,7 @@ import { OwnedContext } from "../lib/store/OwnedContext";
 import { LIGHTNING } from "../lib/slam/strike";
 import { shopTexts } from "../lib/store/texts";
 import { usePlayerStore, type UsePlayerStore } from "../lib/store/usePlayerStore";
-import { useAssetsAhead } from "../lib/preload/useAssetsAhead";
+import { useAssetsAhead, type CodeAhead } from "../lib/preload/useAssetsAhead";
 import { useOwnCardAhead } from "../lib/profile/useOwnCardAhead";
 import { reloadGate, type Place } from "../lib/pwa/reloadGate";
 import { readSessionStorage, writeSessionStorage } from "../lib/safeStorage";
@@ -82,6 +83,8 @@ const ClassicRoomsScreen = dynamic(
   () => import("./classic/rooms/ClassicRoomsScreen").then((module) => module.ClassicRoomsScreen),
   { ssr: false }
 );
+
+const CODE_AHEAD: CodeAhead = { game: loadGame, teams: () => Promise.all([import("./teams/TeamsLayer"), import("../lib/teams/newsTexts")]) };
 
 /** The screens the player moves between. */
 type AppScreen = "lobby" | "game" | "mp-lobby" | Shown<"pyramid">;
@@ -186,7 +189,7 @@ function AppScreens({ auth, onTheWay }: { readonly auth: UseAuthUser; readonly o
   const shown = shownScreen(reset.token, screen, cupStack.atCupTable, classic.shown);
 
   useScreenColours();
-  useAssetsAhead(store, shown.kind === "lobby", loadGame);
+  useAssetsAhead(store, useCrestAhead(auth), shown.kind === "lobby", CODE_AHEAD);
   useOwnCardAhead(auth, store.worn?.public, shown.kind === "lobby");
 
   const atLobby = shown.kind === "lobby";

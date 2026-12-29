@@ -8,9 +8,12 @@ import { LatestAnswer, useLatestAnswer } from "../friends/latestAnswer";
 import type { Viewer } from "../friends/viewer";
 import { Kept } from "../social/Kept";
 import { useSocialNews } from "../social/useSocial";
+import { HALL_CREST_WIDTH, HEAD_CREST_WIDTH } from "./crest";
 import { mine } from "./mine";
 import { isTeamNews, teamState, type AllHeard, type TeamState } from "./model";
 import { doTeamDeed, type Body, type Deed, type Outcome } from "./teamsApi";
+import { useIsPhone } from "./useIsPhone";
+import { useSteadyCrest } from "./useSteadyCrest";
 
 const list = new LatestAnswer<TeamList>("/teams/list", teamListSchema);
 
@@ -61,7 +64,18 @@ export function useTeam(auth: Account, code: string | null): Team {
   useTeamNews(who?.token ?? null, refresh);
   const press = usePress(auth, who, link);
   const onWay = useSyncExternalStore(pressesOnWay.subscribe, pressesOnWay.get, pressesOnWay.get);
-  return { state: teamState(who && who.key, heard, useMinute()), press, onWay, refresh };
+  return { state: useSteady(teamState(who && who.key, heard, useMinute())), press, onWay, refresh };
+}
+
+/** Behind a phone's tabs there is no hall. */
+const PHONE_WIDTHS = [HEAD_CREST_WIDTH];
+const WIDTHS = [HEAD_CREST_WIDTH, HALL_CREST_WIDTH];
+
+/** Another crest of the same team takes the place of the last one when its pictures are here; all else is shown as it is. */
+function useSteady(state: TeamState): TeamState {
+  const team = state.role === "member" || state.role === "leader" ? state : null;
+  const crest = useSteadyCrest(team && team.teamId, team && team.crest, useIsPhone() ? PHONE_WIDTHS : WIDTHS);
+  return team === null || crest === null ? state : { ...team, crest };
 }
 
 function whoPlays({ status, user, getToken }: Account): Who {

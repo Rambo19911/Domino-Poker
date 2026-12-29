@@ -3,10 +3,12 @@ import { Fragment, useEffect, useEffectEvent, useRef, useState, type CSSProperti
 
 import { forgetClips, loadClip } from "../../lib/live/clips";
 import { still } from "../../lib/still";
+import { FILMS } from "../../lib/teams/films";
 import type { PartProps } from "../../lib/teams/parts";
 import type { TeamTexts } from "../../lib/teams/texts";
 import { formatNumber } from "../../lib/text/format";
-import { Film, filmsPlay, useFilmsSeen } from "../live/Film";
+import { Film, useFilmsSeen } from "../live/Film";
+import { filmsPlay } from "../live/filmsPlay";
 
 /** A number that goes with what is seen. */
 interface Tally {
@@ -39,8 +41,7 @@ const passed = (ms: number, from: number, to: number): number => Math.max(0, Mat
 /** What is told, in this order. A scene promises only what the game has. */
 export const SCENES: readonly Scene[] = [
   {
-    film: "/assets/teams/film/V01-crest.avif",
-    poster: "/assets/teams/film/V01-crest-poster.webp",
+    ...FILMS.crest,
     place: { left: 29.8, wide: 84, middle: 50 },
     way: "fall",
     words: (t) => [t("showCrest"), t("showCrestMore")],
@@ -48,8 +49,7 @@ export const SCENES: readonly Scene[] = [
     tally: { at: (ms) => Math.max(0, Math.min(TEAM_CONFIG.maxMembers, Math.floor((ms - 375) / 150) + 1)), after: ` / ${TEAM_CONFIG.maxMembers}` }
   },
   {
-    film: "/assets/teams/film/V02-safe.avif",
-    poster: "/assets/teams/film/V02-safe-poster.webp",
+    ...FILMS.bank,
     place: { left: -10, wide: 81, middle: 47 },
     way: "depth",
     words: (t) => [t("showBank"), t("showBankMore")],

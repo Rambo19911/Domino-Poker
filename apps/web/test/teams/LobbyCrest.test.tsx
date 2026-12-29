@@ -14,7 +14,9 @@ import { StubSocket, stubSockets } from "../live/stubSocket";
 import { keyOf, PUBLIC_KEY } from "../publicKey";
 import { asMember, outside } from "./answers";
 
-vi.mock("../../lib/slam/picture", async (original) => ({ ...(await original<object>()), loadPicture: async () => new Image() }));
+/** What a picture waits for that is loaded before it is shown. */
+const picture = vi.hoisted(() => ({ comes: Promise.resolve() }));
+vi.mock("../../lib/slam/picture", async (original) => ({ ...(await original<object>()), loadPicture: () => picture.comes.then(() => new Image()) }));
 
 /** The way to one's team in the lobby: what is seen and said on it, and then in the whole game, where the numbers are the server's. */
 
@@ -125,6 +127,7 @@ describe("the way to one's team in the lobby", () => {
     localStorage.clear();
     sessionStorage.clear();
     localStorage.setItem("domino-poker-locale", "en");
+    picture.comes = Promise.resolve();
     // What is known of one account stays on the page: each test has one of its own.
     localStorage.setItem("domino-poker-auth-token", `token-${(tests += 1)}`);
     stubSockets();
@@ -198,10 +201,14 @@ describe("the way to one's team in the lobby", () => {
     });
     const form = document.querySelector<HTMLFormElement>(".authDialog form")!;
     act(() => void fireEvent.submit(form));
-    await vi.waitFor(async () => {
-      await settle(0);
-      expect(document.querySelector(".teamsLayer")).not.toBeNull();
-    });
+    // The first who opens the screen here waits for its code: over a second on a busy computer.
+    await vi.waitFor(
+      async () => {
+        await settle(0);
+        expect(document.querySelector(".teamsLayer")).not.toBeNull();
+      },
+      { timeout: 15_000 }
+    );
     expect(windows()).toEqual([]);
     expect(window.location.hash).toBe("#teams");
   });
@@ -281,6 +288,35 @@ describe("the way to one's team in the lobby", () => {
     tell(news("self"));
     await settle();
     expect(seen()).toEqual(both(SIGN));
+  });
+
+  it("keeps the crest that is there until the picture of another one has come, or cannot: no empty place is seen between the two", async () => {
+    mine = asMember();
+    // The first one waits for nothing: its place would be empty.
+    picture.comes = new Promise(() => undefined);
+    await load();
+    act(() => void line().up());
+    tell(lineOpens({ team: 0, teamRequests: 0 }));
+    expect(seen()).toEqual(both(OWN));
+    const PLAIN = { ...OWN, picture: expect.stringContaining("/teams/crest/1-1-1-1-2-1-v1?s=256") as unknown as string };
+    const turnTo = async (crest: string): Promise<{ readonly come: () => void; readonly fail: () => void }> => {
+      let [come, fail]: (() => void)[] = [];
+      picture.comes = new Promise((resolve, reject) => ([come, fail] = [resolve, () => reject(new Error("no picture"))]));
+      mine = asMember({ crest });
+      tell({ type: "SOCIAL_TEAM_CHANGED", what: "self", applicant: null });
+      await settle();
+      return { come: come!, fail: fail! };
+    };
+    const { come } = await turnTo("1-1-1-1-2-1-v1");
+    expect(seen()).toEqual(both(OWN));
+    come();
+    await settle();
+    expect(seen()).toEqual(both(PLAIN));
+    const { fail } = await turnTo(OWLS.crest);
+    expect(seen()).toEqual(both(PLAIN));
+    fail();
+    await settle();
+    expect(seen()).toEqual(both(OWN));
   });
 
   it("leaves the questions to the screen of Teams while that lies over it, and shows what came of them", async () => {

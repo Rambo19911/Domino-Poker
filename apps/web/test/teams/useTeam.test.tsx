@@ -3,6 +3,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { loadPicture } from "../../lib/slam/picture";
 import { SocialLineProvider } from "../../lib/social/SocialLineProvider";
 import type { Leader, Member, Offer, Outside } from "../../lib/teams/model";
 import type { Body, Deed, Outcome } from "../../lib/teams/teamsApi";
@@ -11,6 +12,8 @@ import { StubSocket, stubSockets } from "../live/stubSocket";
 import { keyOf } from "../publicKey";
 import { asLeader, asMember, inDays, NOW, outside, person, toJoin, wants } from "./answers";
 import { server, startServer } from "./server";
+
+vi.mock("../../lib/slam/picture", () => ({ loadPicture: vi.fn(async () => new Image()) }));
 
 /** The one hook of Teams on a page with the social line, and the server behind both, played by the test. */
 
@@ -372,6 +375,41 @@ describe("the social line", () => {
     tell({ ...changed, what: "self" });
     await settle(SOON);
     expect(page.state()).toMatchObject({ role: "member", name: "Owls" });
+  });
+
+  it("shows another crest when its pictures have come, those of its hall too, and all else at once", async () => {
+    server.mine = asMember();
+    const page = await opened("Ben");
+    let come = (): void => undefined;
+    const asked = vi.mocked(loadPicture).mockClear().mockReturnValue(new Promise((resolve) => (come = () => resolve(new Image()))));
+    server.mine = asMember({ crest: "1-1-1-1-2-1-v1", bank: 7 });
+    tell({ ...changed, what: "self" });
+    await settle(SOON);
+    expect(page.state()).toMatchObject({ bank: 7, crest: asMember().crest });
+    expect(asked.mock.calls.map(([address]) => new URL(address).search)).toEqual(["?s=256", "?s=1024"]);
+    come();
+    await settle();
+    expect(page.state()).toMatchObject({ bank: 7, crest: "1-1-1-1-2-1-v1" });
+  });
+
+  it("asks on a phone, which has no hall, for the small picture of another crest alone", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("820px"), addEventListener: () => undefined, removeEventListener: () => undefined }));
+    server.mine = asMember();
+    await opened("Ben");
+    const asked = vi.mocked(loadPicture).mockClear();
+    server.mine = asMember({ crest: "1-1-1-1-2-1-v1" });
+    tell({ ...changed, what: "self" });
+    await settle(SOON);
+    expect(asked.mock.calls.map(([address]) => new URL(address).search)).toEqual(["?s=256"]);
+  });
+
+  it("shows the crest of a team the player has come to at once", async () => {
+    const page = await opened("Ben");
+    vi.mocked(loadPicture).mockReturnValue(new Promise(() => undefined));
+    server.mine = asMember();
+    tell({ ...changed, what: "self" });
+    await settle(SOON);
+    expect(page.state()).toMatchObject({ role: "member", crest: asMember().crest });
   });
 
   it("that was away has everything asked for again when it is back", async () => {

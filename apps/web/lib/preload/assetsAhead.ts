@@ -13,12 +13,21 @@ import { POT_CHEST_TIERS } from "../mp/potChest";
 import { PARCEL_PICTURES } from "../parcels/parcelFiles";
 import { artPath, artPathsOf, cardPicture, clubScenePath, COIN_PICTURE, sageLoopPath, SMALL_FRAME_PATHS, stickerPath, tabArtPath, themeArt } from "../store/shopArt";
 import { onShow, SHOP_ITEMS, SHOP_TABS } from "../store/shopTabs";
+import { SAFE } from "../teams/brand";
+import { crestAddress, HALL_CREST_WIDTH } from "../teams/crest";
+import { FILMS } from "../teams/films";
 import { treePicture } from "../tree/treeArt";
 
 /** Whose browser it is, as far as it decides what they will see next. */
 export interface Viewer {
   /** Only an account's rewards wait for it, wrapped. */
   readonly hasAccount: boolean;
+  /** Teams comes ahead: it is switched on, it is known what team they have, and it is no phone. */
+  readonly hasTeams: boolean;
+  /** Their team; undefined: they are in none. */
+  readonly team: { readonly crest: string } | undefined;
+  /** What the stylesheet draws the hall of Teams with (`hallPictures`). */
+  readonly hall: readonly string[];
   /** What the player wears; a guest wears nothing. */
   readonly worn: PublicLoadout;
   /** The sound pack they wear. */
@@ -28,6 +37,8 @@ export interface Viewer {
   readonly drawn: readonly string[];
   /** Pictures move in it (`picturesMove`). */
   readonly moves: boolean;
+  /** Films play in it (`filmsPlay`). */
+  readonly films: boolean;
   /** Held upright: the store shows The Sage small, and still. */
   readonly isPhone: boolean;
 }
@@ -52,6 +63,19 @@ const capsOf = (drawn: readonly string[]): readonly string[] =>
 const parcelsOf = (hasAccount: boolean, files: EffectFiles): readonly string[] =>
   hasAccount ? [...PARCEL_PICTURES, ...PLACE_SOUNDS.parcel.flatMap((name) => files[name])] : [];
 
+type OfTeams = Pick<Viewer, "hasTeams" | "team" | "hall" | "films">;
+const FILMS_OF_TEAMS = Object.values(FILMS);
+
+/** The hall, and what stands in it: the team's crest and its safe, or without a team the presentation, which is a film or its last picture. */
+function teamsOf({ hasTeams, team, hall, films }: OfTeams): readonly string[] {
+  if (!hasTeams) return [];
+  if (team !== undefined) return [...hall, crestAddress(team.crest, HALL_CREST_WIDTH), SAFE];
+  return [...hall, ...(films ? [] : FILMS_OF_TEAMS.map(({ poster }) => poster))];
+}
+
+/** What is large: it comes after all the rest, the lightest first. */
+export const filmsAhead = ({ hasTeams, team, films }: OfTeams): readonly string[] => (hasTeams && films && team === undefined ? FILMS_OF_TEAMS.map(({ film }) => film) : []);
+
 /**
  * The pictures and sounds a player in the lobby is likely to meet next, the nearest first.
  * Every address comes from where the screens take it, so something new is in here by itself.
@@ -60,7 +84,7 @@ const parcelsOf = (hasAccount: boolean, files: EffectFiles): readonly string[] =
  * (2 MB, and it plays while it loads), the other themes' backgrounds (seen only by who puts
  * one on) and what only a cup's final shows.
  */
-export function assetsAhead({ hasAccount, worn, sound, season, drawn, moves, isPhone }: Viewer): readonly string[] {
+export function assetsAhead({ hasAccount, worn, sound, season, drawn, moves, isPhone, ...viewer }: Viewer): readonly string[] {
   const wornPictures = Object.values(worn).flatMap((id) => (id === undefined ? [] : (artPath(id) ?? [])));
   const onSale = onShow(SHOP_ITEMS, { season, owned: null, pickedId: undefined });
   const badges = Array.from({ length: RANKED_BADGE_LIMIT }, (_, place) => rankToBadge(place + 1)).flatMap((badge) => (badge === null ? [] : badgeAssetPath(badge)));
@@ -82,6 +106,7 @@ export function assetsAhead({ hasAccount, worn, sound, season, drawn, moves, isP
     ...(["acorn", "step-1", "fruit"] as const).map((name) => treePicture(name).src),
     // A reward that waits in the lobby: any of the wrappings, and all of its sounds.
     ...parcelsOf(hasAccount, files),
+    ...teamsOf(viewer),
     // The player's card and the leaderboard.
     ...TROPHY_IDS.flatMap((id) => artPath(id) ?? []),
     ...badges,

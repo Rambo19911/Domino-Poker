@@ -8,19 +8,29 @@ import type { UsePlayerStore } from "../../lib/store/usePlayerStore";
 
 const MB = 1024 * 1024;
 const GUEST: Pick<UsePlayerStore, "worn" | "season" | "status"> = { status: "ready", worn: null, season: undefined };
-const loadCode = vi.fn(async () => undefined);
+const code = { game: vi.fn(async () => undefined), teams: vi.fn(async () => undefined) };
+/** Of their team; `null`: they are in none; `undefined`: Teams is switched off, or nobody knows yet. */
+type Crest = string | null | undefined;
 /** Every file is this large. */
 let size = 1;
 const asked = (): string[] => vi.mocked(fetch).mock.calls.map(([path]) => String(path));
 const rest = () => vi.advanceTimersByTimeAsync(10_000);
-const open = (inLobby = true, store = GUEST) => renderHook((props: { readonly inLobby: boolean; readonly store: typeof GUEST }) => useAssetsAhead(props.store, props.inLobby, loadCode), { initialProps: { inLobby, store } });
+interface Page {
+  readonly inLobby: boolean;
+  readonly store: typeof GUEST;
+  readonly crest?: Crest;
+}
+const open = (inLobby = true, store = GUEST, crest?: Crest) => renderHook((props: Page) => useAssetsAhead(props.store, props.crest, props.inLobby, code), { initialProps: { inLobby, store, crest } as Page });
 const network = (connection: object | undefined) => vi.stubGlobal("navigator", { connection });
-const phone = (matches: boolean) => vi.spyOn(window, "matchMedia").mockReturnValue({ matches } as MediaQueryList);
+const media = (matches: (query: string) => boolean) => vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: matches(query) }) as MediaQueryList);
+const isAboutMotion = (query: string): boolean => query.includes("reduced-motion");
+const phone = (isPhone: boolean) => media((query) => isPhone && !isAboutMotion(query));
 
 beforeEach(() => {
   vi.useFakeTimers();
   size = 1;
-  loadCode.mockClear();
+  code.game.mockClear();
+  code.teams.mockClear();
   phone(false);
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, blob: async () => ({ size }) })));
 });
@@ -39,7 +49,7 @@ describe("loading ahead", () => {
     await rest();
     expect(asked().length).toBeGreaterThan(100);
     expect(vi.mocked(fetch).mock.calls[0]![1]).toEqual({ priority: "low", cache: "force-cache" });
-    expect(loadCode).toHaveBeenCalledOnce();
+    expect(code.game).toHaveBeenCalledOnce();
   });
 
   it("brings the parcels only to who has an account", async () => {
@@ -74,7 +84,7 @@ describe("loading ahead", () => {
     open();
     await rest();
     expect(asked()).toEqual([]);
-    expect(loadCode).not.toHaveBeenCalled();
+    expect(code.game).not.toHaveBeenCalled();
   });
 
   it.each([undefined, { saveData: false, effectiveType: "4g" }])("begins on %o", async (connection) => {
@@ -101,8 +111,8 @@ describe("loading ahead", () => {
     expect(asked()).toHaveLength(before);
   });
 
-  it("brings at most about 10 MB to a computer and 6.5 MB to a phone", async () => {
-    size = MB / 8;
+  it("brings at most about 30 MB to a computer and 6.5 MB to a phone", async () => {
+    size = MB / 4;
     open();
     await rest();
     const computer = asked().length;
@@ -110,6 +120,89 @@ describe("loading ahead", () => {
     phone(true);
     open();
     await rest();
-    expect([computer, asked().length]).toEqual([85, 57]);
+    expect([computer, asked().length]).toEqual([125, 31]);
+  });
+});
+
+describe("Teams ahead", () => {
+  const OWL = "1-11-1-1-2-1-v1";
+  const WOLF = "3-7-12-4-11-2-v1";
+  const films = (): readonly string[] => asked().filter((path) => path.includes("/film/") && path.endsWith(".avif"));
+  const posters = (): readonly string[] => asked().filter((path) => path.includes("/film/") && !path.endsWith(".avif"));
+  const crests = (): readonly string[] => asked().flatMap((path) => /\/teams\/crest\/([^?]+)/u.exec(path)?.[1] ?? []);
+
+  it("brings who is in no team the hall the stylesheet draws, the films, last of all, and the code of the screen", async () => {
+    document.head.innerHTML = '<style>.teamsLayer { --tm-hall: url("/assets/teams/hall/spring.avif") }</style>';
+    open(true, GUEST, null);
+    await rest();
+    document.head.innerHTML = "";
+    expect(asked()).toContain("/assets/teams/hall/spring.avif");
+    expect(films()).toHaveLength(2);
+    expect(asked().slice(-2)).toEqual(films());
+    expect([posters(), crests()]).toEqual([[], []]);
+    expect(code.teams).toHaveBeenCalledOnce();
+  });
+
+  it("brings nothing of it while nobody knows what team they have, and then theirs", async () => {
+    const page = open();
+    await rest();
+    const before = asked().length;
+    expect([films(), posters(), crests()]).toEqual([[], [], []]);
+    expect(code.teams).not.toHaveBeenCalled();
+    page.rerender({ inLobby: true, store: GUEST, crest: OWL });
+    await rest();
+    expect(crests()).toEqual([OWL]);
+    expect(asked().length - before, "the crest and the safe").toBe(2);
+    expect(films()).toEqual([]);
+  });
+
+  it("begins anew when the team changes, and asks only for what is new", async () => {
+    const page = open(true, GUEST, OWL);
+    await rest();
+    const turn = async (crest: Crest): Promise<readonly string[]> => {
+      const before = asked().length;
+      page.rerender({ inLobby: true, store: GUEST, crest });
+      await rest();
+      return asked().slice(before);
+    };
+    expect(await turn(WOLF)).toEqual([expect.stringContaining(WOLF)]);
+    expect(await turn(null), "they have left").toEqual(films());
+    expect(await turn(OWL)).toEqual([]);
+  });
+
+  it("goes on with the films after a game that began before they came", async () => {
+    const page = open(true, GUEST, null);
+    await vi.advanceTimersByTimeAsync(0);
+    page.rerender({ inLobby: false, store: GUEST, crest: null });
+    await rest();
+    expect(asked()).toEqual([]);
+    page.rerender({ inLobby: true, store: GUEST, crest: null });
+    await rest();
+    expect(films()).toHaveLength(2);
+  });
+
+  it("with less motion brings the last pictures of the films and no film", async () => {
+    media(isAboutMotion);
+    open(true, GUEST, null);
+    await rest();
+    expect([films().length, posters().length]).toEqual([0, 2]);
+  });
+
+  it("brings a phone nothing of it, not the code either", async () => {
+    phone(true);
+    open(true, GUEST, OWL);
+    open(true, GUEST, null);
+    await rest();
+    expect([films(), posters(), crests()]).toEqual([[], [], []]);
+    expect(asked().filter((path) => path.includes("/teams/"))).toEqual([]);
+    expect(code.teams).not.toHaveBeenCalled();
+  });
+
+  it.each([{ saveData: true }, { effectiveType: "3g" }])("brings nothing on %o", async (connection) => {
+    network(connection);
+    open(true, GUEST, null);
+    await rest();
+    expect(asked()).toEqual([]);
+    expect(code.teams).not.toHaveBeenCalled();
   });
 });

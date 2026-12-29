@@ -1,14 +1,16 @@
 "use client";
 
 import type { MyTeam, social } from "@domino-poker/shared";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import type { UseAuthUser } from "../auth/useAuthUser";
 import { beat, bringCoin, coinFlight, landsIn, seenAt } from "../effects/coinFlight";
 import { useKnown, useLatestAnswer } from "../friends/latestAnswer";
 import { useSocial, useSocialNews } from "../social/useSocial";
 import { useSwitches } from "../switches/useSwitches";
+import { RIM_CREST_WIDTH } from "./crest";
 import { mine } from "./mine";
+import { useSteadyCrest } from "./useSteadyCrest";
 
 /** The player's own team, as far as the lobby shows it. `crest`: its code. */
 export type OwnTeam = Pick<Extract<MyTeam, { readonly role: "member" }>, "name" | "tag" | "crest">;
@@ -44,10 +46,26 @@ export function useOwnTeam(auth: Pick<UseAuthUser, "status" | "getToken"> & Purs
   const { hasFailed } = useLatestAnswer(mine, isSettled && isOn("teams") && !isScreenOpen ? token : null, isCrestNews);
   const said = useKnown(mine, token);
   const isAnswered = token === null || said !== null || hasFailed;
-  const shown = shownOf(said);
+  const shown = useShown(token, said);
   const hasTeam = shown.team !== null;
   useEffect(() => (hasTeam ? bringCoin() : undefined), [hasTeam]);
   return { isKnown: auth.status !== "loading" && isSettled && isAnswered, ...shown };
+}
+
+const WIDTHS = [RIM_CREST_WIDTH];
+
+/** The crest of the player's team, for what is loaded ahead; `null`: they are in none; `undefined`: nobody knows yet, or Teams is switched off. The lobby asks for it (`useOwnTeam`). */
+export function useCrestAhead({ status, token }: Pick<UseAuthUser, "status" | "token">): string | null | undefined {
+  const { isSettled, isOn } = useSwitches();
+  const said = useSyncExternalStore(mine.subscribe, () => crestIn(mine.known(token)), unknown);
+  if (status === "loading" || !isSettled || !isOn("teams")) return undefined;
+  return token === null ? null : said;
+}
+
+const unknown = (): undefined => undefined;
+function crestIn(said: MyTeam | null): string | null | undefined {
+  if (said === null) return undefined;
+  return said.role === "none" ? null : said.crest;
 }
 
 /** Coins come without a press of the player's: the server says how many there are now. */
@@ -73,7 +91,10 @@ function intoPurse(coins: number): void {
 
 const tokenOf = ({ status, getToken }: Pick<UseAuthUser, "status" | "getToken">): string | null => (status === "authenticated" && getToken()) || null;
 
-function shownOf(said: MyTeam | null): Pick<TeamOnCrest, "team" | "hasEnded"> {
+/** Another crest of the team comes when its picture is here; until then the last one stays. */
+function useShown(token: string | null, said: MyTeam | null): Pick<TeamOnCrest, "team" | "hasEnded"> {
+  const crest = useSteadyCrest(said === null ? null : token, crestIn(said) ?? null, WIDTHS);
   if (said === null) return { team: null, hasEnded: false };
-  return said.role === "none" ? { team: null, hasEnded: said.ended !== null } : { team: said, hasEnded: false };
+  if (said.role === "none") return { team: null, hasEnded: said.ended !== null };
+  return { team: crest === null ? null : { ...said, crest }, hasEnded: false };
 }

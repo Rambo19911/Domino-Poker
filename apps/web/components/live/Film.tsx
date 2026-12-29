@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 
-import { loadClip, picturesMove } from "../../lib/live/clips";
+import { loadClip } from "../../lib/live/clips";
 import { usePageSeen } from "../../lib/notices/usePageSeen";
+import { filmsPlay } from "./filmsPlay";
 
 export interface FilmProps {
   readonly className?: string | undefined;
@@ -24,11 +25,6 @@ export interface FilmProps {
 const SIZE = { width: 1280, height: 720 };
 /** A film that has not come by then is not waited for any longer, nor is a last picture. */
 const WAIT_MS = 1_200;
-/** A phone shows no films, however it is held. */
-const PHONE = "(max-width: 820px), (max-height: 500px)";
-
-/** Films are shown here: pictures move, and it is no phone. */
-export const filmsPlay = (): boolean => picturesMove() && !window.matchMedia(PHONE).matches;
 
 /**
  * One showing of a film, from its first picture to its last; for another one give it another `key`. Where nothing may

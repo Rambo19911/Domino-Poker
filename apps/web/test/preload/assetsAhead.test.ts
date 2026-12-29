@@ -6,7 +6,7 @@ import { PARCEL_PICTURES } from "../../lib/parcels/parcelFiles";
 import { cardPicture } from "../../lib/store/shopArt";
 import { SHOP_ITEMS } from "../../lib/store/shopTabs";
 
-const GUEST: Viewer = { hasAccount: false, moves: true, isPhone: false, worn: {}, sound: undefined, season: undefined, drawn: ["/assets/backgrounds/themes/rain/sp-room.svg?v=1"] };
+const GUEST: Viewer = { hasAccount: false, hasTeams: false, team: undefined, hall: [], moves: true, films: true, isPhone: false, worn: {}, sound: undefined, season: undefined, drawn: ["/assets/backgrounds/themes/rain/sp-room.svg?v=1"] };
 const first = (paths: readonly string[], part: string): number => {
   const at = paths.findIndex((path) => path.includes(part));
   expect(at, part).toBeGreaterThanOrEqual(0);

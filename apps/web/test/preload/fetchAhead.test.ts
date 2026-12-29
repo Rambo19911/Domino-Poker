@@ -53,6 +53,36 @@ describe("files loaded ahead", () => {
     expect(asked).toEqual(upTo(12));
   });
 
+  it("are followed by the large ones, one by one: whatever the player asks for meanwhile has the line to itself but for one", async () => {
+    const { asked, fetchFile, come } = browser();
+    createFetchAhead(fetchFile, 1_000).start(["/a", "/b"], ["/film-1", "/film-2", "/film-3"]);
+    await come();
+    expect(asked, "the last of the small ones is still on its way").toEqual(["/a", "/b"]);
+    await come();
+    expect(asked).toEqual(["/a", "/b", "/film-1"]);
+    await come(1, null);
+    expect(asked).toEqual(["/a", "/b", "/film-1", "/film-2"]);
+  });
+
+  it("the large ones among them wait for the end of a game too, and count", async () => {
+    const { asked, fetchFile, come } = browser();
+    const ahead = createFetchAhead(fetchFile, 30);
+    const films = ["/film-1", "/film-2", "/film-3"];
+    ahead.start(["/a"], films)();
+    await come();
+    expect(asked).toEqual(["/a"]);
+    const stop = ahead.start(["/a"], films);
+    await settle();
+    expect(asked).toEqual(["/a", "/film-1"]);
+    stop();
+    await come();
+    expect(asked).toEqual(["/a", "/film-1"]);
+    ahead.start(["/a"], films);
+    await settle();
+    await come();
+    expect(asked, "30 bytes have come").toEqual(["/a", "/film-1", "/film-2"]);
+  });
+
   it("do not end with one that does not come", async () => {
     const { asked, fetchFile, come } = browser();
     createFetchAhead(fetchFile, 1_000).start(FILES);

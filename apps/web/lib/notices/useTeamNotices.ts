@@ -5,7 +5,7 @@ import { useRef } from "react";
 
 import type { Locale } from "../i18n";
 import { useSocialNews } from "../social/useSocial";
-import { crestAddress } from "../teams/crest";
+import { crestAddress, RIM_CREST_WIDTH } from "../teams/crest";
 import { mine } from "../teams/mine";
 import type { NoticeQueue } from "./NoticeQueue";
 import { placeAfter, sayMany, sayOf } from "./teamWords";
@@ -17,7 +17,7 @@ export interface Hearer {
 }
 
 /** The crest is asked for as wide as the lobby has it: then it is the same picture, and there already. */
-export const CREST_WIDTH = 96;
+export const CREST_WIDTH = RIM_CREST_WIDTH;
 /** For so long a notice waits for its picture: in the 1.5 s it is on the screen, that would come too late. */
 const PICTURE_MS = 1_000;
 

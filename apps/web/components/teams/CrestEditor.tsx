@@ -3,7 +3,6 @@
 import { crestFiles, type CrestDesign } from "@domino-poker/shared";
 import { useId, useState, type KeyboardEvent } from "react";
 
-import { partAddress } from "../../lib/teams/crestDrawing";
 import { choicesOf, PART_WORDS, PARTS, type Choice, type CrestPart } from "../../lib/teams/crestWords";
 import type { PartProps } from "../../lib/teams/parts";
 import { useDrawnCrest } from "../../lib/teams/useDrawnCrest";
@@ -97,11 +96,14 @@ function toOtherRow(event: KeyboardEvent<HTMLElement>): void {
   next?.click();
 }
 
+/** Each figure is 160 points wide there: the row shows all of them at once, and the parts a crest is drawn from are far heavier. */
+const figureAddress = (design: CrestDesign): string => `/assets/teams/crest/figures/${crestFiles(design).figure}.webp`;
+
 /** What a choice looks like: only that of the crest which it changes. */
 function ChoicePicture({ part, choice: { design } }: { readonly part: CrestPart; readonly choice: Choice }) {
   switch (part) {
     case "figure":
-      return <img src={partAddress(crestFiles(design, true).figure)} alt="" draggable={false} />;
+      return <img src={figureAddress(design)} alt="" draggable={false} />;
     case "ground":
     case "accent":
       // In a rim, or black and midnight would be lost on a dark ground.
