@@ -22,7 +22,7 @@ describe("what is loaded ahead", () => {
   });
 
   it("goes from the table and what the player wears to the store, the bosses, what players send, and the sounds", () => {
-    const paths = assetsAhead({ ...GUEST, worn: { back: "back.royal-velvet", banner: "banner.aurora" }, sound: "sound.wood" });
+    const paths = assetsAhead({ ...GUEST, worn: { back: "back.royal-velvet", banner: "banner.aurora", crest: { code: "1-11-1-1-2-1-v1", setting: 5 } }, sound: "sound.wood" });
     expect(paths.slice(0, 3)).toEqual(["/assets/backgrounds/themes/rain/sp-room.svg?v=1", "/assets/shop/back/royal-velvet.svg", "/assets/shop/banner/aurora.webp"]);
     const order = ["/avatars/", "/trophy/", "/tab/", "/boss/", "/sticker/", "/gift/", "/sound/wood/"].map((part) => first(paths, part));
     expect(order).toEqual([...order].sort((a, b) => a - b));

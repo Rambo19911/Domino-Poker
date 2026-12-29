@@ -13,6 +13,7 @@ import { TeamChat } from "./TeamChat.js";
 import { TeamHouse } from "./TeamHouse.js";
 import { TeamNews, type TeamNewsOptions } from "./TeamNews.js";
 import { TeamService, type TeamServiceOptions } from "./TeamService.js";
+import type { WornCrests } from "./WornCrests.js";
 
 export interface TeamsModule {
   /** What players do. */
@@ -41,6 +42,8 @@ export interface MountTeamsOptions extends Omit<TeamServiceOptions, "crests" | "
   readonly pictures: CrestStore;
   /** Who is here, and the way to their pages. */
   readonly hub: Pick<SocialHub, "onlineSince"> & TeamNewsOptions["hub"];
+  /** Whoever shows a player asks it for their crest. It is started here, and told of every change. */
+  readonly worn: WornCrests;
   /** A test gives its own, to draw nothing. */
   readonly draw?: typeof drawCrest;
   /** The mails to leaders who are away; without a mail service there are none. */
@@ -56,7 +59,7 @@ const RESULTS_LATE_MS = 2 * 60_000;
 
 /** Teams, as the server runs them. To be called before anybody can come (`TeamService.start`). */
 export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModule> {
-  const { db, clock, hub, words, wire, arePayoutsOn, isCrystalOn, log } = options;
+  const { db, clock, hub, words, worn, wire, arePayoutsOn, isCrystalOn, log } = options;
   // A page at a table hears it on the line of the games; one in the lobby has the social line alone.
   const onBalance = (userId: string, balance: number): void => {
     options.onBalance(userId, balance);
@@ -68,7 +71,8 @@ export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModul
   const awaySince = (now: number): number => absentSince(now, start);
   const presence: Presence = { onlineSince, absentSince: awaySince, isCrystalOn };
   const [store, lines] = [new TeamStore(db, presence), new TeamChatStore(db)];
-  const news = new TeamNews({ teams: store, chat: lines, hub, wire, clock, log });
+  await worn.start();
+  const news = new TeamNews({ teams: store, chat: lines, hub, worn, wire, clock, log });
   const tell = news.tell.bind(news);
   const service = await TeamService.start({ ...options, crests, onlineSince, tell, onBalance });
   const rounds = new Rounds({
@@ -77,6 +81,7 @@ export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModul
     service,
     mails: options.leaderMail && new LeaderMails({ ...options.leaderMail, store, clock, log }),
     tell,
+    worn,
     isAwayKnown: () => awaySince(clock()) !== -Infinity,
     arePayoutsOn,
     isCrystalOn,
@@ -111,6 +116,7 @@ interface RoundsOptions extends Pick<TeamServiceOptions, "arePayoutsOn" | "isCry
   readonly store: TeamStore;
   readonly chat: TeamChatStore;
   readonly service: Pick<TeamService, "checkLeader">;
+  readonly worn: Pick<WornCrests, "missed" | "look">;
   readonly mails: LeaderMails | undefined;
   /** Not just after a start (`absentSince`): a look at the leaders would change nothing then, and the next is a day later. */
   readonly isAwayKnown: () => boolean;
@@ -139,7 +145,7 @@ class Rounds {
   }
 
   async round(): Promise<void> {
-    const { store, service, mails, isAwayKnown, clock, tell } = this.options;
+    const { store, service, worn, mails, isAwayKnown, clock, tell } = this.options;
     const settled = (): number => clock() - RESULTS_LATE_MS;
     await this.each("closing the books of a day", () => store.withOpenDays(settled()), async (teamId) => {
       const { isNew, income } = await store.closeDays(teamId, settled());
@@ -158,6 +164,7 @@ class Rounds {
     const today = utcDayKey(clock());
     await this.each("looking who leads", async () => (isAwayKnown() ? this.leaders.due(today) : []), (teamId) => this.leaders.do(teamId));
     await this.each("forgetting old lines", () => this.oldLines.due(today), (teamId) => this.oldLines.do(teamId));
+    await this.each("looking again what crest is worn", async () => worn.missed(), (teamId) => worn.look(teamId));
     // Last, for they wait for another service: all else of this round is done by then.
     if (mails !== undefined && isAwayKnown()) await this.each("looking which leaders are to be written to", () => mails.due(), (teamId) => mails.write(teamId));
   }

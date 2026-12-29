@@ -9,6 +9,7 @@ import { AvatarRankBadge } from "./AvatarRankBadge";
 import { FacePicture } from "./live/LiveFaces";
 import { plateOf } from "./PlayerName";
 import { OpenPlayer, type PlayerOpener } from "./profile/OpenPlayer";
+import { SeatCrest } from "./teams/SeatCrest";
 
 /** The class of each part of an avatar in one place, and its measures in that place's own pixels. */
 interface AvatarPlace {
@@ -22,24 +23,27 @@ interface AvatarPlace {
   readonly frameSize?: number;
   /** What is written on it. */
   readonly words?: "name" | "title";
+  /** The crest of the player's team is on its rim. */
+  readonly crest?: true;
 }
 
 const TABLE_PICTURE = { wrap: "playerProfileWrap", circle: "playerProfile", picture: "profileAvatarImage" } as const;
 const TABLE = { ...TABLE_PICTURE, words: "name" } as const;
 
 const PLACES = {
-  table: { ...TABLE, size: 144, frameSize: 164 },
+  table: { ...TABLE, size: 144, frameSize: 164, crest: true },
   // The side seats touch the screen's edge: here a frame keeps inside the circle.
   phoneTable: {
     wrap: "mpmProfileWrap",
     circle: "mpmProfile",
     picture: "mpmProfileAvatar",
     size: MP_MOBILE_SIZE.profilePx,
-    words: "title"
+    words: "title",
+    crest: true
   },
-  classicPhone: { ...TABLE, size: 72 },
-  waitingRoom: { wrap: "avatarBadgeWrap", circle: "mpSeatAvatar", size: 54 },
-  classicRoomSeat: { wrap: "avatarBadgeWrap", circle: "classicLobbySeatCircle", size: 58 },
+  classicPhone: { ...TABLE, size: 72, crest: true },
+  waitingRoom: { wrap: "avatarBadgeWrap", circle: "mpSeatAvatar", size: 54, crest: true },
+  classicRoomSeat: { wrap: "avatarBadgeWrap", circle: "classicLobbySeatCircle", size: 58, crest: true },
   classicRoomOwner: { circle: "classicRoomOwnerPic", size: 44 },
   lobby: { wrap: "avatarBadgeWrap lobbyProfileAvatarWrap", circle: "lobbyProfileAvatar", size: 235 },
   leaderboard: { circle: "lbAvatarImg", size: 26 },
@@ -93,8 +97,8 @@ export interface PlayerAvatarProps extends Partial<PlayerOpener> {
 }
 
 /**
- * A player's avatar: the round picture, the frame they wear, the rank badge and
- * the name written on it. The frame is the circle's sibling: the circle cuts off
+ * A player's avatar: the round picture, the frame they wear, the rank badge, the crest
+ * of their team at a table, and the name written on it. The frame is the circle's sibling: the circle cuts off
  * whatever leaves it. With a frame the circle shrinks into the frame's opening,
  * and the name stays where it was, over the frame. Without one nothing differs
  * from an avatar that never knew of frames. In a circle too small for it, a list's
@@ -103,7 +107,7 @@ export interface PlayerAvatarProps extends Partial<PlayerOpener> {
  */
 export function PlayerAvatar(props: PlayerAvatarProps) {
   const { place, src, loadout, isTurn, isDealer, isWinner, isAway, style } = props;
-  const { wrap, circle, picture, size, frameSize = size, words }: AvatarPlace = PLACES[place];
+  const { wrap, circle, picture, size, frameSize = size, words, crest: hasCrest }: AvatarPlace = PLACES[place];
   const opener = props.onOpen === undefined || props.openLabel === undefined ? null : <OpenPlayer onOpen={props.onOpen} openLabel={props.openLabel} />;
   const frame = wornFrame(loadout);
   if (wrap === undefined) {
@@ -141,6 +145,7 @@ export function PlayerAvatar(props: PlayerAvatarProps) {
       ) : null}
       {framed || plated ? <div className="nameLayer">{caption}</div> : null}
       <AvatarRankBadge badge={props.rankBadge} />
+      {hasCrest && <SeatCrest look={loadout} />}
       {props.children}
       {opener}
     </div>

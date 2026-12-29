@@ -6,8 +6,10 @@
 import { getFullSet, tileKey, type DominoTile } from "@domino-poker/core";
 import { z } from "zod";
 
+import { CRYSTAL_BACK } from "./economy.js";
 import { getWearable } from "./rewards.js";
 import type { StoreItemKind } from "./store-catalog.js";
+import { parseCrest } from "./teams/crest.js";
 import { vaultLevels, vaultSetDone, type VaultLevel } from "./vault.js";
 
 /** The kind of item each place takes. Everyone at the table sees these. */
@@ -38,13 +40,29 @@ type Place = PublicPlace | PrivatePlace;
 type PublicChoice = { readonly [P in PublicPlace]?: string | undefined };
 export type PrivateLoadout = { readonly [P in PrivatePlace]?: string | undefined };
 
+/** The levels of the crystal from which on the crest of its team has another setting, each dearer than the one before: those that give coins back. 0: none yet. */
+const CREST_SETTINGS = [0, ...CRYSTAL_BACK.levels] as const;
+export type CrestSetting = (typeof CREST_SETTINGS)[number];
+
+/** The setting a crest has while the crystal of its team is at this level. */
+export const crestSetting = (level: number): CrestSetting => CREST_SETTINGS.filter((from) => from <= level).at(-1) ?? 0;
+
+/** The crest of the team a player is in now. */
+export interface WornCrest {
+  /** Its design (`crestCode`). */
+  readonly code: string;
+  readonly setting: CrestSetting;
+}
+
 /** What the others see. */
 export type PublicLoadout = PublicChoice & {
   /** A level '0'..'3' for each of the 28 tiles, in the order of `getFullSet()`; missing = nothing engraved. */
   readonly vault?: string | undefined;
+  /** Missing: they are in no team, or Teams is switched off. */
+  readonly crest?: WornCrest | undefined;
 };
 
-/** What a player chooses and the server stores. The vault is not in it: it follows from what is owned. */
+/** What a player chooses and the server stores. Neither the vault nor the crest is in it: they follow from what is owned, and from the team. */
 export type LoadoutChoice = PublicChoice & PrivateLoadout;
 
 function isPlace(field: string): field is Place {
@@ -88,7 +106,11 @@ export const publicLoadoutSchema = z.object({
   banner: worn("banner"),
   slam: worn("slam"),
   victory: worn("victory"),
-  vault: z.string().regex(VAULT_PATTERN).optional().catch(undefined)
+  vault: z.string().regex(VAULT_PATTERN).optional().catch(undefined),
+  crest: z
+    .object({ code: z.string().refine((code) => parseCrest(code) !== undefined), setting: z.literal(CREST_SETTINGS).catch(0) })
+    .optional()
+    .catch(undefined)
 } satisfies Record<keyof PublicLoadout, z.ZodType>);
 
 // ---- a player's choice ----

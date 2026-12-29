@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkLoadout,
   cleanLoadout,
+  crestSetting,
   listLook,
   listLookSchema,
   getStoreItem,
@@ -120,6 +121,34 @@ describe("publicLoadoutSchema", () => {
     { hat: "frame.clockwork" }
   ])("reads %j as the standard look and keeps the rest", (bad) => {
     expect(publicLoadoutSchema.parse({ ...bad, frame: "frame.clockwork" })).toEqual({ frame: "frame.clockwork" });
+  });
+});
+
+describe("the crest of the team", () => {
+  const code = "3-7-12-4-11-2-v1";
+
+  it("gets a richer setting with every fifth level of the crystal, up to the twentieth", () => {
+    expect([0, 4, 5, 9, 10, 14, 15, 19, 20, 30].map(crestSetting)).toEqual([0, 0, 5, 5, 10, 10, 15, 15, 20, 20]);
+  });
+
+  it.each([0, 5, 10, 15, 20])("is seen by everybody, in the setting of level %i", (setting) => {
+    expect(publicLoadoutSchema.parse({ frame: "frame.clockwork", crest: { code, setting } })).toEqual({ frame: "frame.clockwork", crest: { code, setting } });
+  });
+
+  it("is drawn without a setting where that is one of a later release", () => {
+    for (const setting of [25, "5", undefined]) expect(publicLoadoutSchema.parse({ crest: { code, setting } })).toEqual({ crest: { code, setting: 0 } });
+  });
+
+  it("is left out where it can not be drawn, and costs nothing else of the look", () => {
+    for (const crest of ["", null, code, {}, { code: "" }, { code: "../../etc", setting: 5 }, { code: "9-1-1-1-1-1-v1", setting: 5 }]) {
+      expect(publicLoadoutSchema.parse({ frame: "frame.clockwork", crest })).toEqual({ frame: "frame.clockwork" });
+    }
+  });
+
+  it("can not be chosen: it follows from the team", () => {
+    const crest = { code, setting: 20 };
+    expect(checkLoadout({ crest }, ownsAll)).toEqual({ ok: false, error: "unknown_field" });
+    expect(cleanLoadout({ crest, frame: "frame.clockwork" }, ownsAll)).toEqual({ frame: "frame.clockwork" });
   });
 });
 

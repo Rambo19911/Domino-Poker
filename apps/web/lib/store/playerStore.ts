@@ -88,8 +88,9 @@ export function createPlayerStore({ getToken, onBalance, browserTheme }: {
 
   const shown = (): LoadoutView | null => {
     if (confirmed === null || wanted === null) return confirmed;
-    // The engravings are owned, not chosen.
-    return { ...confirmed, loadout: wanted, public: { ...publicLoadoutSchema.parse(wanted), vault: confirmed.public.vault } };
+    // The engravings are owned, and the crest is the team's: neither is chosen.
+    const { vault, crest } = confirmed.public;
+    return { ...confirmed, loadout: wanted, public: { ...publicLoadoutSchema.parse(wanted), vault, ...(crest && { crest }) } };
   };
 
   const read = async (known: string): Promise<void> => {

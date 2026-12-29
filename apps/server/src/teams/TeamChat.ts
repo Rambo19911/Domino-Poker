@@ -34,6 +34,6 @@ export class TeamChat {
   }
 
   private tellNew(teamId: string, answer: Said | ReadUpTo | "not_member"): void {
-    if (answer !== "not_member" && answer.isNew) this.options.news.tell({ teamId });
+    if (answer !== "not_member" && answer.isNew) this.options.news.tell({ teamId, isTalk: true });
   }
 }

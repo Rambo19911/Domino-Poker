@@ -11,6 +11,7 @@ import { classicTexts, type ClassicTexts } from "../../lib/classic/texts";
 import type { TutorialPlayer } from "../../lib/classic/tutorial/experience";
 import { tutorialUsed } from "../../lib/classic/tutorial/firstMatch";
 import { useClassicSp } from "../../lib/classic/useClassicSp";
+import { useCrestNews } from "../../lib/profile/useCrestNews";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { useCountedGame } from "../../lib/visits/useCountedGame";
 import { ClassicTable } from "./ClassicTable";
@@ -77,6 +78,7 @@ export function ClassicScreen({
   readonly onExit: () => void;
 }) {
   const t = classicTexts(locale);
+  useCrestNews();
   // The browser's first match of Classic may show the tutorial, which tells nothing of Lightning.
   const hasLightning = (): boolean => ownsLightning && (rules === "fives" || tutorialUsed());
   const matchOf = (deal: Deal) => ({ id: deal.id, settings: { rules, level, target, seed: deal.seed, ownsLightning: hasLightning() } });

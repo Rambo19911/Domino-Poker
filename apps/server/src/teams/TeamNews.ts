@@ -6,6 +6,7 @@ import type { SocialHub } from "../social/SocialHub.js";
 import type { ChatNews, TeamChatStore, ToldLine } from "../storage/TeamChatStore.js";
 import type { Hearer, TeamStore } from "../storage/TeamStore.js";
 import { noticeFor } from "./noticeFor.js";
+import type { WornCrests } from "./WornCrests.js";
 
 const ids = z.array(z.string()).readonly().optional();
 
@@ -25,7 +26,9 @@ export const happenedSchema = z.object({
   /** Whom a team has answered, or who has read that on one of their devices. They are in no team, or need not be. */
   outside: ids,
   /** The crystal has paid into the bank. No line of the chat tells that. */
-  isPaid: z.boolean().optional()
+  isPaid: z.boolean().optional(),
+  /** Somebody has said something, or read it: nothing else is new in the team. */
+  isTalk: z.boolean().optional()
 });
 export type Happened = z.output<typeof happenedSchema>;
 
@@ -42,11 +45,15 @@ export interface TeamNewsOptions {
   readonly teams: Pick<TeamStore, "hearers" | "hearer" | "applicants">;
   readonly chat: Pick<TeamChatStore, "news">;
   readonly hub: Pick<SocialHub, "isOnline" | "toUser" | "circleChanged">;
+  /** What the players wear of their team: looked at before anybody is told, so that a page that asks then sees the new one. */
+  readonly worn: Pick<WornCrests, "look">;
   /** Without it there is one server. */
   readonly wire?: TeamWire | undefined;
   readonly clock: () => number;
   readonly log: (line: string) => void;
 }
+
+const LOOKING = "looking what crest is worn";
 
 type Message = social.ServerMessage;
 const NOTHING_WAITS: social.TeamUnread = { team: 0, teamRequests: 0 };
@@ -70,7 +77,10 @@ export class TeamNews {
   constructor(private readonly options: TeamNewsOptions) {
     options.wire?.start(
       (what) => this.hear(what),
-      () => new Set([...this.told.values()].map((one) => one?.teamId)).forEach((teamId) => teamId !== undefined && this.hear({ teamId }))
+      () => {
+        this.later(LOOKING, () => options.worn.look());
+        new Set([...this.told.values()].map((one) => one?.teamId)).forEach((teamId) => teamId !== undefined && this.hear({ teamId }));
+      }
     );
   }
 
@@ -123,9 +133,11 @@ export class TeamNews {
   }
 
   private hear(what: Happened): void {
-    const { teamId, moved = [], outside = [] } = what;
-    const { hub } = this.options;
+    const { teamId, moved = [], outside = [], isTalk = false } = what;
+    const { hub, worn } = this.options;
     moved.forEach((userId) => hub.circleChanged(userId));
+    // Before what follows can be left out: a look that is under way may have asked before this deed.
+    if (teamId !== undefined && !isTalk) this.later(LOOKING, () => worn.look(teamId));
     if (teamId !== undefined && isTeamAlone(what)) {
       if (this.due.has(teamId)) return;
       this.due.add(teamId);

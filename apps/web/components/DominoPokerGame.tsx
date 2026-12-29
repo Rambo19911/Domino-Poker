@@ -21,6 +21,7 @@ import { useBossGameBack } from "../lib/boss/useBossArena";
 import { useBossFaces } from "../lib/boss/useBossFaces";
 import type { BotDifficulty } from "../lib/bot/difficulty";
 import { resolveAiMove, tryAdvance, type SimpleMove } from "../lib/bot/liveness";
+import { useCrestNews } from "../lib/profile/useCrestNews";
 import { NO_FACES, pokerBotLooks, type SeatFaces, type SeatLooks } from "../lib/seatLooks";
 import { EmblemPicture } from "../lib/store/EmblemPicture";
 import { useLoadout } from "../lib/store/LoadoutContext";
@@ -55,7 +56,7 @@ import { useIsPhonePortrait } from "../lib/mobileStage";
 import { spMoment } from "../lib/audio/tableMoment";
 import { useCueSounds } from "../lib/audio/useTableSounds";
 import { spPlay } from "../lib/slam/tablePlay";
-import { useLanding } from "../lib/slam/useLanding";
+import { TileDown, useLanding } from "../lib/slam/useLanding";
 import { useVictory, winnerFirst } from "../lib/victory/useVictory";
 import { spWinner } from "../lib/victory/winner";
 import { HUMAN_SEAT, spLightning, startSpTable, stepSpTable } from "../lib/sp/spTable";
@@ -132,6 +133,7 @@ export function DominoPokerGame({
   readonly onExitToLobby: () => void;
 }) {
   const humanLoadout = useLoadout();
+  useCrestNews();
   const [lookSeed, setLookSeed] = useState(newLookSeed);
   const isBossGame = bossMatch !== undefined;
   const looks = useMemo<SeatLooks>(
@@ -323,7 +325,7 @@ export function DominoPokerGame({
 
   const moment = spMoment(gameState, { summary: showRoundSummary, winner: showGameEnd });
   const victory = useVictory(moment, looks.map((look) => look?.victory), useCueSounds(audio));
-  const { play, lightning, onCue } = useLanding(moment, winnerFirst(spPlay(gameState, looks, isBossGame ? BOSS_SLAMS_FROM : undefined)), victory.onCue, spLightning(table));
+  const { down, play, lightning, onCue } = useLanding(moment, winnerFirst(spPlay(gameState, looks, isBossGame ? BOSS_SLAMS_FROM : undefined)), victory.onCue, spLightning(table));
 
   const scheduleCompleteTrick = useCallback(() => {
     if (completionTimerRef.current !== null) return;
@@ -568,6 +570,7 @@ export function DominoPokerGame({
       <BackgroundMotion screen="sp-room" />
       <Atmosphere place="table" />
       <Decor place="table" full={false} />
+      <TileDown value={down}>
       {isPhonePortrait ? (
         <SpMobileTable
           labels={labels}
@@ -661,6 +664,7 @@ export function DominoPokerGame({
         </div>
       </div>
       )}
+      </TileDown>
 
       <LightningNews labels={labels} revealed={lightning.revealed} nameOf={(seat) => (seat === HUMAN_SEAT ? null : (gameState.players[seat]?.name ?? null))} />
       <SlamEffect moment={moment} play={play} live roundWindow onCue={onCue} />

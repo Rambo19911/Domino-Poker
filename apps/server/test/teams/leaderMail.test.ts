@@ -7,6 +7,7 @@ import type { Founded } from "../../src/storage/TeamStore.js";
 import { leaderMail } from "../../src/teams/leaderMail.js";
 import { LEADER_MAIL } from "../../src/teams/leaderMailTexts.js";
 import { mountTeams, type MountTeamsOptions, type TeamsModule } from "../../src/teams/mountTeams.js";
+import { WornCrests } from "../../src/teams/WornCrests.js";
 import { querySqlite } from "../storage/querySqlite.js";
 
 const [MINUTE, HOUR, DAY] = [60_000, 3_600_000, 86_400_000];
@@ -66,6 +67,7 @@ describe("the mail to a leader who is away", () => {
     module = await mountTeams({
       db: storage, pictures: storage, accounts: storage, words: { list: () => [], filter: (text) => text }, onBalance: () => undefined, onFounded: () => undefined, arePayoutsOn: () => true, isCrystalOn: () => true,
       hub: { onlineSince: () => undefined, isOnline: () => false, toUser: () => undefined, circleChanged: () => undefined }, clock: () => now, log: (line) => log.push(line),
+      worn: new WornCrests({ db: storage, isOn: () => true, onChange: () => undefined }),
       draw: async () => ({ 96: Uint8Array.of(1), 256: Uint8Array.of(2), 1024: Uint8Array.of(3) }),
       startLoop: (wake) => {
         round = wake;

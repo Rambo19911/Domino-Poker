@@ -112,6 +112,7 @@ import { createCrestHandler } from "./teams/crestRoutes.js";
 import { mountTeams, type TeamsModule } from "./teams/mountTeams.js";
 import { PostgresTeamWire } from "./teams/PostgresTeamWire.js";
 import { createTeamHandler } from "./teams/teamRoutes.js";
+import { WornCrests } from "./teams/WornCrests.js";
 import { runningVersion } from "./update/runningVersion.js";
 import { stopServer } from "./update/shutdown.js";
 import { UpdateFiles } from "./update/UpdateFiles.js";
@@ -259,16 +260,20 @@ const gifts = wallet ? new GiftTill(wallet) : undefined;
 // Who gave to a cup that was played, and how many friends came by a player's link and play: the store and the looks ask
 // for what that earns, the card for its trophies.
 const deeds = { patrons: isPatronStore(storage) ? storage : undefined, referrals: new ReferralStore(storage) };
-// What players wear. One for the whole server: whoever shows a player asks this one, and a purchase clears what it remembers.
 // Every change of a look shows at the tables where the player sits, without a new connection.
+const showLook = async (userId: string): Promise<void> => gatewayHolder.current?.refreshLoadout(userId);
+// The crest of the team each player is in. Teams starts it, and tells it of every change; without Teams nobody has one.
+const wornCrests = new WornCrests({ db: storage, isOn: () => switches.isOn("teams"), onChange: showLook });
+// What players wear. One for the whole server: whoever shows a player asks this one, and a purchase clears what it remembers.
 const loadouts =
   wallet && isLoadoutStore(storage)
     ? new LoadoutService({
         store: storage,
         wallet,
         ...deeds,
+        crestOf: (userId) => wornCrests.of(userId),
         clock,
-        onChange: (userId) => void gatewayHolder.current?.refreshLoadout(userId)
+        onChange: (userId) => void showLook(userId)
       })
     : undefined;
 // The card each player shows to others.
@@ -637,6 +642,7 @@ const teams: TeamsModule | undefined =
         onFounded: (userId) => void parcels?.look(userId),
         arePayoutsOn: () => switches.isOn("teamPayouts"),
         isCrystalOn: () => switches.isOn("crystal"),
+        worn: wornCrests,
         leaderMail: emailSender && { sender: emailSender, isOn: () => switches.isOn("teams"), gameUrl: config.email.appBaseUrl },
         hub,
         wire: storage instanceof PostgresStorage ? new PostgresTeamWire({ connectionString: config.databaseUrl, db: storage, log: (line) => console.error(line) }) : undefined,
@@ -647,6 +653,7 @@ const teams: TeamsModule | undefined =
 switches.onChange((off) => {
   // What was owed while the bonus was off is laid ready now; still off, it does nothing.
   inviteBonuses?.roundNow();
+  void wornCrests.switched();
   // Before the line itself is closed, or its pages would never hear why.
   hub?.switched(off);
   if (off.includes("social")) social.switchOff();

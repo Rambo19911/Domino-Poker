@@ -23,11 +23,15 @@ describe("TeamNews", () => {
   let heard: string[];
   let asked: string[];
   let logged: string[];
+  /** Where it was looked what crest is worn, and how much the pages had heard by then. */
+  let looked: string[];
+  let isWornBroken: boolean;
   /** Done before the next question is answered, once. */
   let meanwhile: (() => void) | undefined;
 
   beforeEach(() => {
     [members, lastSeq, backLevel, online, heard, asked, logged, meanwhile] = [["ann", "ben"], 5, 5, new Set(["ann", "ben"]), [], [], [], undefined];
+    [looked, isWornBroken] = [[], false];
   });
 
   const hearer = (userId: string): Hearer => ({ userId, teamId: "owls", isLeader: userId === "ann", lastSeq, readSeq: 5, backLevel, unread: { team: lastSeq - 5, teamRequests: 0 } });
@@ -58,11 +62,17 @@ describe("TeamNews", () => {
         circleChanged: (userId) => heard.push(`${server}${userId}: circle`),
         toUser: (userId, message) => heard.push(`${server}${userId}: ${inShort(message)}`)
       },
+      worn: {
+        look: async (teamId) => {
+          looked.push(`${teamId ?? "all"} after ${heard.length}`);
+          if (isWornBroken) throw new Error("SECRET-IN-MESSAGE");
+        }
+      },
       wire, clock: () => 1, log: (line) => logged.push(line)
     });
   const write = (news: TeamNews): void => {
     lastSeq += 1;
-    news.tell({ teamId: "owls" });
+    news.tell({ teamId: "owls", isTalk: true });
   };
 
   it("a line that is written just before what waits for a member is asked for again, in the same stay, is told all the same", async () => {
@@ -76,6 +86,28 @@ describe("TeamNews", () => {
     expect(heard).toEqual(["ben: 6"]);
     news.goes("ben");
     expect(await news.comes("ben")).toEqual({ team: 1, teamRequests: 0 });
+  });
+
+  it("looks what crest is worn before it tells of a deed, for a page asks then; not for what is only said, and pages are told also when it fails", async () => {
+    const news = start();
+    await news.comes("ben");
+    write(news);
+    await news.settled();
+    expect([heard, looked]).toEqual([["ben: 6"], []]);
+    for (isWornBroken of [false, true]) {
+      lastSeq += 1;
+      news.tell({ teamId: "owls" });
+      await news.settled();
+    }
+    expect([heard, looked]).toEqual([["ben: 6", "ben: 7", "ben: 8"], ["owls after 1", "owls after 2"]]);
+    expect(logged).toEqual(["[teams] looking what crest is worn failed (Error)"]);
+  });
+
+  it("looks for every deed, also for one that comes while another is waited for: that look may have begun before it", async () => {
+    const news = start();
+    for (let n = 0; n < 3; n += 1) news.tell({ teamId: "owls" });
+    await news.settled();
+    expect(looked).toHaveLength(3);
   });
 
   it("many lines at once cost the questions of a few, and each is told once and in order", async () => {

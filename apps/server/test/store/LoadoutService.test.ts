@@ -1,5 +1,5 @@
 import { getFullSet, tileKey } from "@domino-poker/core";
-import { SEASON_LOOKS, SEASON_SETS } from "@domino-poker/shared";
+import { SEASON_LOOKS, SEASON_SETS, type WornCrest } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
@@ -20,21 +20,51 @@ describe("LoadoutService", () => {
   /** Runs before each read answers with what it has already found. */
   let beforeAnswer: () => Promise<void>;
   let loadouts: LoadoutService;
+  /** Of the team each account is in now. */
+  let crests: Map<string, WornCrest>;
+  /** How often the database was asked for a choice. */
+  let reads: number;
 
   beforeEach(() => {
     rows = new Map();
+    crests = new Map();
+    reads = 0;
     owned = [STEEL, GOLD, BUBBLES];
     now = 1_000;
     beforeAnswer = async () => undefined;
     const store: LoadoutStore = {
       getLoadout: async (userId) => {
+        reads += 1;
         const found = rows.get(userId);
         await beforeAnswer();
         return found;
       },
       putLoadout: async (userId, loadout) => void rows.set(userId, loadout)
     };
-    loadouts = new LoadoutService({ store, wallet: { listOwnedItems: async () => owned, bossPoints: async () => 0 }, clock: () => now });
+    loadouts = new LoadoutService({ store, wallet: { listOwnedItems: async () => owned, bossPoints: async () => 0 }, crestOf: (userId) => crests.get(userId), clock: () => now });
+  });
+
+  it("puts the crest of the player's team on every look of theirs, the one of now also on a look that is remembered", async () => {
+    const crest = { code: "3-7-12-4-11-2-v1", setting: 5 } as const;
+    crests.set("u1", crest);
+    expect(await loadouts.save("u1", { frame: STEEL })).toMatchObject({ view: { loadout: { frame: STEEL }, public: { frame: STEEL, crest } } });
+    expect((await loadouts.view("u1")).public).toEqual({ frame: STEEL, crest });
+    expect(await loadouts.resolvePublicLoadout("u1")).toEqual({ frame: STEEL, crest });
+    expect(await loadouts.resolvePublicLoadout("u2")).toEqual({});
+    const before = reads;
+    crests.set("u1", { ...crest, setting: 10 });
+    expect(await loadouts.resolvePublicLoadout("u1")).toEqual({ frame: STEEL, crest: { ...crest, setting: 10 } });
+    crests.delete("u1");
+    expect(await loadouts.resolvePublicLoadout("u1")).toEqual({ frame: STEEL });
+    expect(reads).toBe(before);
+    // A row of a list draws none.
+    crests.set("u1", crest);
+    expect((await loadouts.listLooks(["u1"])).get("u1")).toEqual({ frame: STEEL });
+  });
+
+  it("does not let a player choose a crest: it is their team's", async () => {
+    expect(await loadouts.save("u1", { frame: STEEL, crest: { code: "3-7-12-4-11-2-v1", setting: 20 } })).toMatchObject({ ok: false });
+    expect(await loadouts.view("u1")).toEqual({ loadout: {}, public: {}, saved: false });
   });
 
   it("tells a player who never chose from one who chose the standard look", async () => {

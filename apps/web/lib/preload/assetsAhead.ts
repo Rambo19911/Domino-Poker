@@ -93,7 +93,7 @@ const nextOf = (level: number): readonly string[] => [crystalPictures(level + 1)
  * one on) and what only a cup's final shows.
  */
 export function assetsAhead({ hasAccount, worn, sound, season, drawn, moves, isPhone, ...viewer }: Viewer): readonly string[] {
-  const wornPictures = Object.values(worn).flatMap((id) => (id === undefined ? [] : (artPath(id) ?? [])));
+  const wornPictures = Object.values(worn).flatMap((id) => (typeof id === "string" ? (artPath(id) ?? []) : []));
   const onSale = onShow(SHOP_ITEMS, { season, owned: null, pickedId: undefined });
   const badges = Array.from({ length: RANKED_BADGE_LIMIT }, (_, place) => rankToBadge(place + 1)).flatMap((badge) => (badge === null ? [] : badgeAssetPath(badge)));
   const files = effectFiles(sound);

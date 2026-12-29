@@ -168,6 +168,19 @@ describe("buying", () => {
     expect(store.get().worn?.public).toEqual({ title: "title.night-owl", vault: "02".padEnd(28, "0") });
   });
 
+  it("keeps the crest of the player's team on while a choice is being saved: it is given, not chosen", async () => {
+    const crest = { code: "3-7-12-4-11-2-v1", setting: 10 } as const;
+    seen = { vault: "0".repeat(28), crest };
+    owned = ["title.night-owl"];
+    const store = account();
+    await store.load();
+    held = [];
+    const saving = store.wear("title", "title.night-owl");
+    expect(store.get().worn?.public).toEqual({ title: "title.night-owl", vault: "0".repeat(28), crest });
+    await letGo();
+    await saving;
+  });
+
   it("takes the true balance from a refusal for want of coins", async () => {
     balance = 40;
     const store = account();

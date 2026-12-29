@@ -1,14 +1,16 @@
 // @vitest-environment happy-dom
-import type { MyTeam, social } from "@domino-poker/shared";
+import type { MyTeam, PublicLoadout, social } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppShell } from "../../components/AppShell";
-import { CrestButton } from "../../components/teams/LobbyCrest";
+import { CrestButton, LobbyCrest } from "../../components/teams/LobbyCrest";
 import { friendTexts } from "../../lib/friends/texts";
 import type { Locale } from "../../lib/i18n";
 import { en } from "../../lib/locales/en";
 import { endFlights } from "../../lib/effects/coinFlight";
+import { LoadoutContext } from "../../lib/store/LoadoutContext";
+import { OwnedContext } from "../../lib/store/OwnedContext";
 import { forgetMoves, inAir, moves, movesInAir, stubMoves, wantMotion, wayOf } from "../effects/flights";
 import { StubSocket, stubSockets } from "../live/stubSocket";
 import { keyOf, PUBLIC_KEY } from "../publicKey";
@@ -32,7 +34,7 @@ afterEach(cleanup);
 describe.each(["rim", "plate"] as const)("the crest on the %s", (place) => {
   type Values = Partial<Parameters<typeof CrestButton>[0]>;
   const onOpen = vi.fn();
-  const crest = (values: Values = {}) => <CrestButton place={place} team={OWLS} isNew={false} requests={0} isKnown locale="en" onOpen={onOpen} {...values} />;
+  const crest = (values: Values = {}) => <CrestButton place={place} team={OWLS} setting={0} isNew={false} requests={0} isKnown locale="en" onOpen={onOpen} {...values} />;
   const button = (): HTMLButtonElement => document.querySelector("button")!;
   /** What is seen: the picture or the sign, the number, the dot; and what is read aloud. */
   const shown = () => ({
@@ -92,6 +94,15 @@ describe.each(["rim", "plate"] as const)("the crest on the %s", (place) => {
     await until(() => expect(shown().said).toBe("Night Owls: 3 lūgumi"));
   });
 
+  it.each([[5, "T55-setting-5"], [20, "T58-setting-20"]] as const)("lies on the setting of level %i", (setting, file) => {
+    const { rerender } = render(crest({ setting }));
+    const pictures = (): readonly string[] => [...button().querySelectorAll("img")].map((img) => img.getAttribute("src")!);
+    expect(pictures()).toEqual([`/assets/teams/crest/${file}.avif`, PICTURE]);
+    // The sign of Teams is no crest.
+    rerender(crest({ setting, team: null }));
+    expect(pictures()).toEqual([]);
+  });
+
   it("is a place alone until it is known who looks", () => {
     const { rerender } = render(crest({ team: null, isKnown: false }));
     expect(button().disabled).toBe(true);
@@ -102,6 +113,27 @@ describe.each(["rim", "plate"] as const)("the crest on the %s", (place) => {
   });
 });
 
+it("the setting is asked for each time the lobby comes, and is only that of the crest the team has now", () => {
+  const load = vi.fn(() => Promise.resolve());
+  const settings = (code: string): readonly string[] => {
+    render(
+      <OwnedContext.Provider value={{ owned: [], load }}>
+        <LoadoutContext.Provider value={{ crest: { code, setting: 15 } }}>
+          <LobbyCrest place="rim" own={{ team: OWLS, isKnown: true, hasEnded: false }} locale="en" onOpen={() => undefined} />
+        </LoadoutContext.Provider>
+      </OwnedContext.Provider>
+    );
+    const found = [...document.querySelectorAll(".crestSetting")].map((img) => img.getAttribute("src")!);
+    cleanup();
+    return found;
+  };
+  expect(settings(OWLS.crest)).toEqual(["/assets/teams/crest/T57-setting-15.avif"]);
+  expect(load).toHaveBeenCalledTimes(1);
+  // What the player wears was read before the house gave the team another crest.
+  expect(settings("1-1-1-1-2-1-v1")).toEqual([]);
+  expect(load).toHaveBeenCalledTimes(2);
+});
+
 describe("the way to one's team in the lobby", () => {
   const crests = (): HTMLButtonElement[] => [...document.querySelectorAll<HTMLButtonElement>(".lobbyCrestRim, .lobbyCrestPlate")];
   const windows = (): string[] => screen.queryAllByRole("dialog").map(({ className }) => className);
@@ -110,6 +142,8 @@ describe("the way to one's team in the lobby", () => {
   /** What the server says of the account's team; `null`: it does not answer; "never": it has not yet. */
   let mine: MyTeam | null | "never";
   let off: readonly string[];
+  /** What the others see on the account; `null`: the server does not say. */
+  let look: PublicLoadout | null;
   let asked: string[];
 
   async function load(): Promise<void> {
@@ -124,6 +158,7 @@ describe("the way to one's team in the lobby", () => {
     account.balance = 5_000;
     mine = outside();
     off = [];
+    look = null;
     asked = [];
     window.history.replaceState(null, "", "/");
     localStorage.clear();
@@ -139,6 +174,8 @@ describe("the way to one's team in the lobby", () => {
       asked.push(pathname);
       if (pathname === "/friends/invite/K7QM2X") return Promise.resolve(Response.json({ player: { u: keyOf("joao"), name: "JoaoR", avatar: "avatar-03" } }));
       if (pathname === "/switches") return Promise.resolve(Response.json({ off }));
+      if (pathname === "/store/owned" && look !== null) return Promise.resolve(Response.json({ owned: [] }));
+      if (pathname === "/store/loadout" && look !== null) return Promise.resolve(Response.json({ loadout: {}, public: look, saved: true }));
       if (pathname === "/teams/mine" && mine !== "never") return mine === null ? Promise.reject(new TypeError("no network")) : Promise.resolve(Response.json(mine));
       if (pathname === "/auth/register" || pathname === "/auth/login") return Promise.resolve(Response.json({ token: `new-${tests}`, user: account.user }));
       if (pathname !== "/auth/me" || who === "not said") return new Promise(() => undefined);
@@ -267,6 +304,7 @@ describe("the way to one's team in the lobby", () => {
   });
 
   it("changes with the team: let in, and put out again; what is told of the coins asks nobody", async () => {
+    look = {};
     await load();
     act(() => void line().up());
     tell(lineOpens({ team: 0, teamRequests: 0 }));
@@ -274,15 +312,19 @@ describe("the way to one's team in the lobby", () => {
     expect(seen()).toEqual(both(SIGN));
     const news = (what: "self" | "members" | "bank" | "applications" | "crystal"): social.ServerMessage => ({ type: "SOCIAL_TEAM_CHANGED", what, applicant: null });
     mine = asMember();
+    look = { crest: { code: OWLS.crest, setting: 10 } };
     asked.length = 0;
     for (const what of ["bank", "applications", "crystal"] as const) tell(news(what));
     await settle();
     expect(asked).toEqual([]);
     tell(news("self"));
     await settle();
-    expect(asked).toEqual(["/teams/mine"]);
-    expect(seen()).toEqual(both(OWN));
+    // The team, and what the player wears of it at a table: that once, though both places show it.
+    expect([...asked].sort()).toEqual(["/store/loadout", "/store/owned", "/teams/mine"]);
+    // On the rim there is room for the setting; the small plates stand close together.
+    expect(crests().map((crest) => [...crest.querySelectorAll("img")].map((img) => img.getAttribute("src")))).toEqual([["/assets/teams/crest/T56-setting-10.avif", PICTURE], [PICTURE]]);
     mine = outside();
+    look = {};
     tell(news("self"));
     await settle();
     expect(seen()).toEqual(both(SIGN));
@@ -431,7 +473,7 @@ describe.each(["rim", "plate"] as const)("the crest on the %s without a connecti
     vi.resetModules();
     vi.doMock("../../lib/teams/newsTexts", () => Promise.reject(new Error("offline")));
     const { CrestButton: Fresh } = await import("../../components/teams/LobbyCrest");
-    render(<Fresh place={place} team={OWLS} isNew requests={0} isKnown locale="en" onOpen={() => undefined} />);
+    render(<Fresh place={place} team={OWLS} setting={0} isNew requests={0} isKnown locale="en" onOpen={() => undefined} />);
     await settle();
     const button = document.querySelector("button")!;
     expect(button.hasAttribute("data-dot")).toBe(true);

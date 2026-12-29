@@ -22,6 +22,7 @@ import { TeamStore } from "../../src/storage/TeamStore.js";
 import { LoadoutService } from "../../src/store/LoadoutService.js";
 import { createCrestHandler } from "../../src/teams/crestRoutes.js";
 import { mountTeams, type TeamsModule } from "../../src/teams/mountTeams.js";
+import { WornCrests } from "../../src/teams/WornCrests.js";
 import { createTeamHandler } from "../../src/teams/teamRoutes.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
 import { FakeClock } from "../cup/fakeClock.js";
@@ -84,6 +85,10 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
   let server: ReturnType<typeof createHealthHttpServer>;
   let hub: SocialHub;
   let teams: TeamsModule;
+  let worn: WornCrests;
+  let loadouts: LoadoutService;
+  /** Whose tables were told to look again what they wear, by the account. */
+  let redrawn: string[];
   /** What the loop of the teams does once a minute. */
   let round: () => Promise<void>;
   /** Every answer and every message of the test: none may name an account by its id. */
@@ -122,7 +127,8 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     ({ storage, drop } = await open());
     clock = new FakeClock(NOW);
     Object.assign(turned, { isOn: true, arePayoutsOn: true, isCrystalOn: true, here: new Map(), drawn: [], canDraw: true, asked: [], broken: undefined, isTranslating: true, translated: [], translator: goodTranslator });
-    [sent, logged, said] = [[], [], new SaidTexts()];
+    [sent, logged, redrawn, said] = [[], [], [], new SaidTexts()];
+    worn = new WornCrests({ db: counted, isOn: () => turned.isOn, onChange: (userId) => redrawn.push(userId) });
     // Somebody was here just before the server started: whoever is away then is known two minutes later.
     await join("early");
     await sql(`UPDATE users SET last_seen_at = ${NOW - 1}`);
@@ -137,7 +143,7 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     teams = await mountTeams({
       db: counted, pictures: storage, accounts: storage, words: { list: () => ["bad"], filter: (text) => text.replaceAll("bad", "****") }, onBalance: () => undefined, onFounded: () => undefined,
       hub: { onlineSince: (userId) => turned.here.get(userId) ?? hub.onlineSince(userId), isOnline: (userId) => hub.isOnline(userId), circleChanged: (userId) => hub.circleChanged(userId), toUser: (...news) => hub.toUser(...news) },
-      arePayoutsOn: () => turned.arePayoutsOn, isCrystalOn: () => turned.isCrystalOn, clock: clock.now, log,
+      arePayoutsOn: () => turned.arePayoutsOn, isCrystalOn: () => turned.isCrystalOn, worn, clock: clock.now, log,
       // The picture says which crest it is of, and in which width.
       draw: async (design) => {
         const code = crestCode(design);
@@ -176,7 +182,8 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     const privately = new PrivateTranslation({ service: translation, isOn: () => turned.isTranslating, maxKept: 100, log });
     const common = { isOn: () => turned.isOn, webOrigins: [ORIGIN], clock: clock.now, dev: false, trustProxy: true };
     const wallet = new WalletService({ coins: storage, clock: clock.now });
-    const profiles = new ProfileService({ store: storage, wallet, loadouts: new LoadoutService({ store: storage, wallet, clock: clock.now }), areTeamsOn: () => turned.isOn });
+    loadouts = new LoadoutService({ store: storage, wallet, crestOf: (userId) => worn.of(userId), clock: clock.now });
+    const profiles = new ProfileService({ store: storage, wallet, loadouts, areTeamsOn: () => turned.isOn });
     const adminAuth = { resolveSession: async (token: string) => (token === "signed-in" ? { tokenHash: "", createdAt: 1, lastUsedAt: 1, expiresAt: 1, ip: ADMIN_IP } : undefined) };
     server = createHealthHttpServer({
       apiHandlers: [
@@ -287,6 +294,21 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
   return {
     turned, sql, join, keyOf, pay, purseOf, trust, play, send, admin, press, wish, found, letIn, bank, ask, annsTeam,
     come,
+    /** The crest the others see on them, as the tables ask for it. */
+    crestOf: async (name: Name) => (await loadouts.resolvePublicLoadout(idOf(name))).crest,
+    /** Whose tables were told to look again, since it was last asked. */
+    redrawn: (): readonly string[] => redrawn.splice(0).map((userId) => userId.replace("account-", "")).sort(),
+    /** The switch `teams` is turned, as the server hears it. */
+    turnTeams: (isOn: boolean): Promise<void> => {
+      turned.isOn = isOn;
+      return worn.switched();
+    },
+    /** A server that starts now, on the same database. */
+    startAnew: async (onChange: (userId: string) => void): Promise<WornCrests> => {
+      const other = new WornCrests({ db: counted, isOn: () => true, onChange });
+      await other.start();
+      return other;
+    },
     /** All that was done so far is told, to the last page. */
     settled: (): Promise<void> => teams.settled(),
     go: (page: TeamPage): void => hub.disconnected(page),

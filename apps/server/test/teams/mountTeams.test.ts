@@ -6,6 +6,7 @@ import type { ScriptRunner } from "../../src/storage/script.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import type { Founded } from "../../src/storage/TeamStore.js";
 import { mountTeams, type MountTeamsOptions, type TeamsModule } from "../../src/teams/mountTeams.js";
+import { WornCrests } from "../../src/teams/WornCrests.js";
 import { querySqlite } from "../storage/querySqlite.js";
 
 /** What each deed of the loop does, and what two servers do to each other, is proved on both databases in `storageContract.ts`. */
@@ -63,6 +64,7 @@ describe("the loop of Teams", () => {
     module = await mountTeams({
       db: storage, pictures: storage, accounts: storage, words: { list: () => [], filter: (text) => text }, onBalance: (...news) => told.push(news), onFounded: () => undefined, arePayoutsOn: () => arePayoutsOn, isCrystalOn: () => isCrystalOn,
       hub: { onlineSince: (userId) => here.get(userId), isOnline: (userId) => here.has(userId), toUser: (...news) => heard.push(news), circleChanged: (userId) => circles.push(userId) }, clock: () => now, log: (line) => log.push(line),
+      worn: new WornCrests({ db: storage, isOn: () => true, onChange: () => undefined }),
       draw: async (design) => {
         await new Promise((resolve) => setTimeout(resolve, 5));
         drawn.push(crestCode(design));

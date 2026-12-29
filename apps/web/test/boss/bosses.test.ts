@@ -31,7 +31,7 @@ describe("what they wear", () => {
 
   it("is all in the Store, each thing in the place it is made for", () => {
     for (const look of BOSS_LOOKS) {
-      const { vault, ...things } = look!;
+      const { vault, crest: _none, ...things } = look!;
       for (const id of Object.values(things)) expect(getStoreItem(id!), id).toBeDefined();
       // Every table reads a look through this: what it drops would not be seen.
       expect(publicLoadoutSchema.parse(look)).toEqual(look);

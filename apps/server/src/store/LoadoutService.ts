@@ -9,7 +9,8 @@ import {
   type ListLook,
   type LoadoutChoice,
   type LoadoutError,
-  type PublicLoadout
+  type PublicLoadout,
+  type WornCrest
 } from "@domino-poker/shared";
 
 import type { LoadoutStore } from "../storage/LoadoutStore.js";
@@ -24,7 +25,7 @@ const LIST_READS = 4;
 /** A player's own view of what they wear. */
 export interface LoadoutView {
   readonly loadout: LoadoutChoice;
-  /** What the others see of it, with the vault. */
+  /** What the others see of it, with the vault and the crest of their team. */
   readonly public: PublicLoadout;
   /** Whether the player has ever chosen: an empty choice is the standard look on purpose. */
   readonly saved: boolean;
@@ -41,6 +42,8 @@ export interface LoadoutServiceOptions extends DeedSources {
   readonly store: LoadoutStore;
   readonly wallet: Pick<WalletService, "listOwnedItems" | "bossPoints">;
   readonly clock: () => number;
+  /** The crest of the team the account is in now. It asks nothing of the database; left out, nobody wears one. */
+  readonly crestOf?: (userId: string) => WornCrest | undefined;
   /** Told whenever a player's look may have changed; `resolvePublicLoadout` then reads the new one. */
   readonly onChange?: (userId: string) => void;
 }
@@ -81,9 +84,20 @@ export class LoadoutService {
 
   /** `owned`: all the player owns, from who knows it already. */
   async view(userId: string, owned?: readonly string[]): Promise<LoadoutView> {
+    const view = await this.chosen(userId, owned);
+    return { ...view, public: this.withCrest(userId, view.public) };
+  }
+
+  private async chosen(userId: string, owned?: readonly string[]): Promise<LoadoutView> {
     const { store, wallet } = this.options;
     const [stored, bought] = await Promise.all([store.getLoadout(userId), owned ?? wallet.listOwnedItems(userId)]);
     return viewOf(stored, owned ?? (await this.ownedFor(stored, bought, userId)));
+  }
+
+  /** Put on last, when all else has been read: it is always the one they have now, also on a look that is remembered. */
+  private withCrest(userId: string, look: PublicLoadout): PublicLoadout {
+    const crest = this.options.crestOf?.(userId);
+    return crest === undefined ? look : { ...look, crest };
   }
 
   /** Replaces the whole choice, or changes nothing. */
@@ -94,19 +108,25 @@ export class LoadoutService {
     if (!check.ok) return check;
     await store.putLoadout(userId, check.loadout, clock());
     this.forget(userId);
-    return { ok: true, view: viewOf(check.loadout, owned) };
+    const view = viewOf(check.loadout, owned);
+    return { ok: true, view: { ...view, public: this.withCrest(userId, view.public) } };
   }
 
   /**
    * What the others at a table see. Up to a minute old when another server changed it;
-   * a choice or a purchase made through this one shows at once.
+   * a choice or a purchase made through this one shows at once, and so does the crest.
    */
-  resolvePublicLoadout(userId: string): Promise<PublicLoadout> {
+  async resolvePublicLoadout(userId: string): Promise<PublicLoadout> {
+    return this.withCrest(userId, await this.remember(userId));
+  }
+
+  /** The look without the crest. */
+  private remember(userId: string): Promise<PublicLoadout> {
     const now = this.options.clock();
     const known = this.remembered.get(userId);
     if (known && now < known.until) return known.look;
 
-    const look = this.view(userId).then((view) => view.public);
+    const look = this.chosen(userId).then((view) => view.public);
     const entry = { look, until: now + REMEMBER_MS };
     this.remembered.delete(userId);
     this.remembered.set(userId, entry);
@@ -127,7 +147,7 @@ export class LoadoutService {
     const read = async (): Promise<void> => {
       for (const userId of waiting) {
         try {
-          looks.set(userId, listLook(await this.resolvePublicLoadout(userId)));
+          looks.set(userId, listLook(await this.remember(userId)));
         } catch {
           failed += 1;
         }
