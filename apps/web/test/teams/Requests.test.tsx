@@ -280,7 +280,7 @@ describe("under the leader's hand", () => {
     await settle();
     expect(sent()).toEqual([["grant", { items: [expect.objectContaining({ amount: 300 }), expect.objectContaining({ amount: 200 })] }]]);
     // The hand is still, and what came meanwhile takes its place.
-    await settle(1_100);
+    await settle(3_100);
     expect(rows().map((one) => one.querySelector(".tmAskName")!.firstElementChild!.textContent)).toEqual(["Eve", "Ben", "Cid"]);
   });
 
@@ -294,8 +294,21 @@ describe("under the leader's hand", () => {
     expect(rows().map((one) => one.textContent)).toEqual(["Dan", expect.stringMatching(/^Ben.*Approved$/u), expect.stringMatching(/^Cid/u)]);
     expect(within(rows()[1]!).queryAllByRole("button")).toEqual([]);
     expect(within(part()).getByRole("status").textContent).toBe("Ben: Approved");
-    await settle(1_100);
+    await settle(3_100);
     expect(rows()).toHaveLength(1);
+  });
+
+  it("a leader who takes a second and a half for each of them is heard every time: what was answered stays where it is", async () => {
+    await openAs(leading({ requests: [ofBen, ofCid, wants("Eve", 100)] }), { isOnLine: true });
+    goOnLine();
+    for (const [name, left] of [["Ben", ["Cid", "Eve"]], ["Cid", ["Eve"]], ["Eve", []]] as const) {
+      point();
+      press(button("Approve", name));
+      await become(leading({ requests: left.map((one) => wants(one, one === "Cid" ? 200 : 100)) }));
+      await settle(1_150);
+      expect(rows()).toHaveLength(3);
+    }
+    expect(sent()).toHaveLength(3);
   });
 
   it("a request that somebody else has ended says how", async () => {
@@ -436,7 +449,7 @@ describe("whoever asked", () => {
     tell({ type: "SOCIAL_TEAM_REQUEST", requestId: ofBen.requestId, notice: false, ...news } as social.ServerMessage);
     await become(mine({ requests: [ofCid], may: { save: false, request: true } }));
     // Longer than a hand would hold the row.
-    await settle(1_100);
+    await settle(3_100);
   };
 
   it("reads that it was declined, and why, until they put it away", async () => {
@@ -467,7 +480,7 @@ describe("whoever asked", () => {
     expect(rows()).toHaveLength(1);
     tell({ type: "SOCIAL_TEAM_REQUEST", requestId: ofCid.requestId, state: "declined", answer: null, notice: false });
     await become(mine({ requests: [] }));
-    await settle(1_100);
+    await settle(3_100);
     expect(isThere()).toBe(false);
   });
 

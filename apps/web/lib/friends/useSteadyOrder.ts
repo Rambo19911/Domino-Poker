@@ -20,9 +20,10 @@ export function useMenuInList(): void {
 /**
  * Whether the hand is at work on a list: a row that jumps away between the look and the press is a press on somebody
  * else, so nothing in it moves meanwhile. `hand`: for the element whose rows are to keep still. `onMenu`: for
- * `MenuInListContext` around them, for an open menu is read with a hand that lies still, or by the keyboard.
+ * `MenuInListContext` around them, for an open menu is read with a hand that lies still, or by the keyboard. `stillMs`: how
+ * long the hand lies still while its player only reads, if that is longer than usual.
  */
-export function useSteadyHand() {
+export function useSteadyHand(stillMs = STILL_MS) {
   const [isBusy, setIsBusy] = useState(false);
   const isDown = useRef(false);
   const isMenuOpen = useRef(false);
@@ -32,8 +33,8 @@ export function useSteadyHand() {
   const moved = useCallback((): void => {
     setIsBusy(true);
     clearTimeout(timer.current);
-    if (!isDown.current && !isMenuOpen.current) timer.current = setTimeout(() => setIsBusy(false), STILL_MS);
-  }, []);
+    if (!isDown.current && !isMenuOpen.current) timer.current = setTimeout(() => setIsBusy(false), stillMs);
+  }, [stillMs]);
   const onMenu = useCallback(
     (isOpen: boolean): void => {
       isMenuOpen.current = isOpen;

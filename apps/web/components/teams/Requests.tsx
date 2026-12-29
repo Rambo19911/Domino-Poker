@@ -157,10 +157,13 @@ const TITLE_ID = "teams-requests";
 /** As wide as a face is on a phone, the largest of its places (teams.css). */
 const FACE = 34;
 
+/** So long a leader may take over the next one before what is answered makes room: rows that rise as the hand comes down take the press with them. */
+const READS_MS = 3_000;
+
 /** What waits for the leader: who wants to join, and who asks for coins. All members see it, and whoever asked reads the answer here. */
 export function Requests(props: PartProps<InTeam>) {
   const { state, t, locale } = props;
-  const { isBusy, hand } = useSteadyHand();
+  const { isBusy, hand } = useSteadyHand(READS_MS);
   const { rows, endOf, tell, putAway } = useWaiting(state, isBusy);
   const [said, setSaid] = useState("");
   const presses = useDeeds(props);
