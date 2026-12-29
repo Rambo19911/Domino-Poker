@@ -3,6 +3,10 @@ import type { AddressInfo } from "node:net";
 import { crestCode, foundedTeamSchema, requestedCoinsSchema, TEAM_CONFIG, TEAM_PRICE, teamRefusedSchema, type PublicKey, type social } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect } from "vitest";
 
+import { ChatTranslationService } from "../../src/chat/ChatTranslationService.js";
+import { createChatTranslateHandler } from "../../src/chat/chatTranslateRoutes.js";
+import { PrivateTranslation } from "../../src/chat/privateTranslate.js";
+import { SaidTexts } from "../../src/chat/SaidTexts.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
 import type { SocialLink } from "../../src/social/SocialGateway.js";
 import { circleOf, SocialHub } from "../../src/social/SocialHub.js";
@@ -10,6 +14,7 @@ import type { StoredUser } from "../../src/auth/AuthStore.js";
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
 import type { Script, ScriptRunner } from "../../src/storage/script.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
+import { TeamChatStore } from "../../src/storage/TeamChatStore.js";
 import { TeamStore } from "../../src/storage/TeamStore.js";
 import { createCrestHandler } from "../../src/teams/crestRoutes.js";
 import { mountTeams, type TeamsModule } from "../../src/teams/mountTeams.js";
@@ -47,6 +52,10 @@ const openPostgres = async () => {
   return { storage, drop };
 };
 
+/** Characters, for all chats together. */
+export const TRANSLATED_A_DAY = 2_000;
+const goodTranslator = async (text: string, language: string): Promise<string> => `${text} (${language})`;
+
 export type TeamWorld = ReturnType<typeof teamWorld>;
 
 /** Teams over HTTP with the accounts of a database, for the suites that press and read there. SQLite always runs; PostgreSQL runs when `TEST_POSTGRES_DATABASE_URL` is set. */
@@ -70,6 +79,8 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
   /** Every answer and every message of the test: none may name an account by its id. */
   let sent: SentText[];
   let logged: string[];
+  /** What the lobby and the tables have said, for all to read. */
+  let said: SaidTexts;
   /** What the test turns by hand. */
   const turned = {
     /** The switches `teams` and `teamPayouts`. */
@@ -83,7 +94,13 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     /** What the teams have asked the database since a test has emptied it, each with the lock it takes. */
     asked: [] as string[],
     /** The questions the database fails to answer. */
-    broken: undefined as RegExp | undefined
+    broken: undefined as RegExp | undefined,
+    /** The switch `privateTranslate`. */
+    isTranslating: true,
+    /** What the outside service was asked to translate, each text with the language. */
+    translated: [] as string[],
+    /** What that service says to a text and a language. */
+    translator: goodTranslator
   };
   const counted: ScriptRunner = {
     runScript: (script, keep) => storage.runScript(countedScript(script, turned), keep)
@@ -92,8 +109,8 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
   beforeEach(async () => {
     ({ storage, drop } = await open());
     clock = new FakeClock(NOW);
-    Object.assign(turned, { isOn: true, arePayoutsOn: true, here: new Map(), drawn: [], canDraw: true, asked: [], broken: undefined });
-    [sent, logged] = [[], []];
+    Object.assign(turned, { isOn: true, arePayoutsOn: true, here: new Map(), drawn: [], canDraw: true, asked: [], broken: undefined, isTranslating: true, translated: [], translator: goodTranslator });
+    [sent, logged, said] = [[], [], new SaidTexts()];
     // Somebody was here just before the server started: whoever is away then is known two minutes later.
     await join("early");
     await sql(`UPDATE users SET last_seen_at = ${NOW - 1}`);
@@ -134,8 +151,25 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
       }
     };
     const { service, chat, crests } = teams;
+    // One service for all chats, as in the game.
+    const translation = new ChatTranslationService({
+      translator: {
+        translateText: async ({ text, targetLanguage }) => {
+          turned.translated.push(`${targetLanguage}: ${text}`);
+          return { translatedText: await turned.translator(text, targetLanguage), detectedSourceLanguage: "en" };
+        }
+      },
+      clock: clock.now, dailyCharLimit: TRANSLATED_A_DAY, monthlyCharLimit: 100_000, cacheMaxEntries: 100
+    });
+    const privately = new PrivateTranslation({ service: translation, isOn: () => turned.isTranslating, maxKept: 100, log });
     const common = { isOn: () => turned.isOn, webOrigins: [ORIGIN], clock: clock.now, dev: false, trustProxy: true };
-    server = createHealthHttpServer({ apiHandlers: [createCrestHandler({ crests, ...common }), createTeamHandler({ auth, service, chat, accounts: storage, ...common })] });
+    server = createHealthHttpServer({
+      apiHandlers: [
+        createChatTranslateHandler({ translation, rateLimitPerMinute: 100, isChatText: (text) => said.has(text), ...common }),
+        createCrestHandler({ crests, ...common }),
+        createTeamHandler({ auth, service, chat, lines: new TeamChatStore(counted), translation: privately, accounts: storage, ...common })
+      ]
+    });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     for (const name of ["ann", "ben", "cid"]) await join(name);
   });
@@ -228,6 +262,8 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     round: (): Promise<void> => round(),
     /** What has been written into the log since it was last asked. */
     log: (): readonly string[] => logged.splice(0),
+    /** Somebody says it in the lobby. */
+    sayToAll: (text: string): void => said.add(text),
     now: (): number => clock.now(),
     pass: (ms: number): void => clock.advance(ms),
     deleteAccount: (name: Name) => storage.hardDeleteUser(idOf(name)),

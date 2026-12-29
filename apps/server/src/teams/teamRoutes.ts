@@ -27,9 +27,10 @@ import {
   type TeamRefused,
   type TeamTable
 } from "@domino-poker/shared";
-import type { z } from "zod";
+import { z } from "zod";
 
 import type { AuthService } from "../auth/AuthService.js";
+import { NOT_TRANSLATED, type PrivateTranslation } from "../chat/privateTranslate.js";
 import { WritingPace } from "../chat/WritingPace.js";
 import { failureKind } from "../cup/failureKind.js";
 import { applyCors, bearerToken, clientIp, writeJson } from "../http/httpUtils.js";
@@ -37,7 +38,7 @@ import { RateLimiter } from "../http/rateLimiter.js";
 import { readJsonBody } from "../http/readJsonBody.js";
 import type { ApiHandler } from "../httpServer.js";
 import type { ProfileStore } from "../storage/ProfileStore.js";
-import type { ReadUpTo, Said } from "../storage/TeamChatStore.js";
+import type { ReadUpTo, Said, TeamChatStore } from "../storage/TeamChatStore.js";
 import type { Deposited, Done, Founded, Left, Removed, Requested, WalletFull } from "../storage/TeamStore.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 import type { TeamChat } from "./TeamChat.js";
@@ -48,6 +49,9 @@ export interface TeamRoutesOptions {
   readonly auth: Pick<AuthService, "resolveToken">;
   readonly service: TeamService;
   readonly chat: TeamChat;
+  /** The words of a line, for whoever may read it. */
+  readonly lines: Pick<TeamChatStore, "wordsOf">;
+  readonly translation: Pick<PrivateTranslation, "translateFor">;
   readonly accounts: Pick<ProfileStore, "getProfileByKey">;
   /** The switch `teams`. */
   readonly isOn: () => boolean;
@@ -102,14 +106,28 @@ interface Route {
   readonly run: (me: string, request: IncomingMessage, asked: URLSearchParams) => Promise<Reply>;
 }
 
-/** `deed` with a body that `schema` accepts. `me`: the account of the token. */
-function route<Body>(limiter: Limiter, schema: z.ZodType<Body>, deed: (me: string, body: Body) => Promise<Answer>): Route {
+/** `answer` to a body that `schema` accepts. `me`: the account of the token. */
+function posted<Body>(limiter: Limiter, schema: z.ZodType<Body>, answer: (me: string, body: Body) => Promise<Reply>): Route {
   const run: Route["run"] = async (me, request) => {
     const read = await readJsonBody(request);
     const body = schema.safeParse(read.ok ? read.value : undefined);
-    return body.success ? replyTo(await deed(me, body.data)) : refused(400, "invalid_input");
+    return body.success ? answer(me, body.data) : refused(400, "invalid_input");
   };
   return { limiter, run };
+}
+const route = <Body>(limiter: Limiter, schema: z.ZodType<Body>, deed: (me: string, body: Body) => Promise<Answer>): Route =>
+  posted(limiter, schema, async (me, body) => replyTo(await deed(me, body)));
+
+/** Translating has no limit but the characters of the whole game. */
+const NO_LIMIT: Limiter = { check: () => true };
+/** A line by its number, never by its words. `targetLanguage`: the language of the page. */
+const translateLineSchema = readTeamChatSchema.extend({ targetLanguage: z.string() });
+
+/** The words are read, and the database is let go, before the outside service is asked. */
+async function translated({ lines, translation, clock }: TeamRoutesOptions, me: string, { teamId, seq, targetLanguage }: z.infer<typeof translateLineSchema>): Promise<Reply> {
+  const line = { id: `team ${teamId} ${seq}`, read: () => lines.wordsOf({ userId: me, teamId }, seq, clock()) };
+  const answer = await translation.translateFor(line, targetLanguage);
+  return typeof answer === "string" ? refused(NOT_TRANSLATED[answer], answer) : { status: 200, body: answer };
 }
 
 /** The `at` of a row, in milliseconds. */
@@ -134,7 +152,8 @@ interface Limits {
   readonly links: RateLimiter;
 }
 
-function routesOf({ service, chat, accounts, clock }: TeamRoutesOptions, { reading }: Limits): ReadonlyMap<string, Route> {
+function routesOf(options: TeamRoutesOptions, { reading }: Limits): ReadonlyMap<string, Route> {
+  const { service, chat, accounts, clock } = options;
   const [applying, told, often] = [new RateLimiter(APPLICATIONS, HOUR_MS, clock), new RateLimiter(TOLD, HOUR_MS, clock), new RateLimiter(OFTEN, HOUR_MS, clock)];
   const toRead = (run: (me: string, asked: URLSearchParams) => Promise<Reply>): Route => ({ limiter: reading, run: (me, _request, asked) => run(me, asked) });
   /** For a key nobody has, an id nobody has: the answer is that about somebody who is gone, and comes after "not_leader". */
@@ -149,6 +168,7 @@ function routesOf({ service, chat, accounts, clock }: TeamRoutesOptions, { readi
     ["GET /teams/chat", toRead((me) => chatOf(chat, me))],
     ["POST /teams/chat", route(new WritingPace(clock), sayInTeamSchema, (me, { teamId, pressId, text }) => chat.say({ userId: me, teamId, sentId: pressId, text }))],
     ["POST /teams/chat/read", route(new RateLimiter(MARKS, HOUR_MS, clock), readTeamChatSchema, (me, { teamId, seq }) => chat.readUpTo({ userId: me, teamId }, seq))],
+    ["POST /teams/chat/translate", posted(NO_LIMIT, translateLineSchema, (me, line) => translated(options, me, line))],
     [
       "POST /teams/seen",
       route(often, sawEndingSchema, async (me, { ended }) => {

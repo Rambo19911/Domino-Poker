@@ -584,7 +584,7 @@ it("a guest who only says that they come from elsewhere is counted by where they
     const service = { behindLink: async () => ({ team: null }) } as unknown as TeamService;
     const auth = { resolveToken: async () => undefined };
     const accounts = { getProfileByKey: async () => undefined };
-    const handler = createTeamHandler({ auth, service, chat: {} as TeamChat, accounts, isOn: () => true, webOrigins: [], clock: () => NOW, dev: false, ...trust });
+    const handler = createTeamHandler({ auth, service, chat: {} as TeamChat, lines: { wordsOf: async () => undefined }, translation: { translateFor: async () => "switched_off" as const }, accounts, isOn: () => true, webOrigins: [], clock: () => NOW, dev: false, ...trust });
     const server = createHealthHttpServer({ apiHandlers: [handler] });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     let status = 0;

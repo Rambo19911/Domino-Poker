@@ -22,6 +22,7 @@ import { createEmailSender } from "./auth/EmailSender.js";
 import { ChatTranslationService } from "./chat/ChatTranslationService.js";
 import { GoogleCloudTranslator } from "./chat/GoogleCloudTranslator.js";
 import { LobbyChat } from "./chat/LobbyChat.js";
+import { PrivateTranslation } from "./chat/privateTranslate.js";
 import { SaidTexts } from "./chat/SaidTexts.js";
 import { createChatTranslateHandler } from "./chat/chatTranslateRoutes.js";
 import { loadServerConfig } from "./config.js";
@@ -97,7 +98,7 @@ import { TreeService } from "./daily/TreeService.js";
 import { WeeklyTaskService } from "./weekly/WeeklyTaskService.js";
 import { PlayerStatsService } from "./stats/PlayerStatsService.js";
 import { PostgresStorage } from "./storage/PostgresStorage.js";
-import { FriendStore, openStorage, SwitchStore, type StoragePort } from "./storage/index.js";
+import { FriendStore, openStorage, SwitchStore, TeamChatStore, type StoragePort } from "./storage/index.js";
 import type { ScriptRunner } from "./storage/script.js";
 import { SystemTurnTimerScheduler } from "./timers/SystemTurnTimerScheduler.js";
 import { lightningOwners } from "./store/lightning.js";
@@ -127,7 +128,12 @@ const clock: () => number = () => Date.now();
 const storage: StoragePort & ScriptRunner & CrestStore = await openStorage(config.databaseUrl, config.pg);
 const persistence = new MatchPersistence({ storage, clock });
 // Which parts of the game the admin has switched off. Known before anything is served.
-const switches = new SwitchService({ store: new SwitchStore(storage), clock, log: (line) => console.error(line) });
+const switches = new SwitchService({
+  store: new SwitchStore(storage),
+  missing: config.translation.enabled ? [] : ["privateTranslate"],
+  clock,
+  log: (line) => console.error(line)
+});
 await switches.start();
 // Globālā Leaderboard serviss (kešots rangu momentuzņēmums; lēmums B). Pieejams
 // tikai ar auth-spējīgu glabātuvi (abas to ir). Konstruēts PIRMS OutcomeRecorder,
@@ -492,6 +498,13 @@ const chatTranslation = translator
       cacheMaxEntries: config.translation.cacheMaxEntries
     })
   : undefined;
+// For the chats only a few can read: the same service, and nothing of it where the public ones could find it.
+const privateTranslation = new PrivateTranslation({
+  service: chatTranslation,
+  isOn: () => switches.isOn("privateTranslate"),
+  maxKept: config.translation.cacheMaxEntries,
+  log: (line) => console.error(line)
+});
 // Hidratācija startā: ielādējam pēdējās ziņas no DB, lai CHAT_HISTORY jaunam
 // dalībniekam iekļautu pirms-restarta ziņas. Top-level await (ESM modulis).
 try {
@@ -1030,6 +1043,8 @@ const server = createHealthHttpServer({
             auth: authService,
             service: teams.service,
             chat: teams.chat,
+            lines: new TeamChatStore(storage),
+            translation: privateTranslation,
             accounts: storage,
             isOn: () => switches.isOn("teams"),
             webOrigins: config.webOrigins,

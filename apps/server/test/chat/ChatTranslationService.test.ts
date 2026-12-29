@@ -49,4 +49,57 @@ describe("ChatTranslationService", () => {
       error: "quota_exceeded"
     });
   });
+
+  it("words that not everybody may read count in the same characters, and stay out of the cache", async () => {
+    const translator: TextTranslator = { translateText: vi.fn(async ({ text }) => ({ translatedText: `${text}!` })) };
+    const service = new ChatTranslationService({ translator, clock: () => baseTime, dailyCharLimit: 10, monthlyCharLimit: 100, cacheMaxEntries: 10 });
+    const hello = { text: "hi", targetLanguage: "lv" };
+    const made = { ok: true, translation: { translatedText: "hi!" } };
+
+    expect([await service.translateUnkept(hello), await service.translateUnkept(hello)]).toEqual([made, made]);
+    expect(translator.translateText).toHaveBeenCalledTimes(2);
+    // Nobody in public can see from a quick answer that it was asked before.
+    expect([await service.translate(hello), await service.translate(hello)]).toEqual([made, made]);
+    expect(translator.translateText).toHaveBeenCalledTimes(3);
+    expect(await service.translateUnkept(hello)).toEqual(made);
+    expect(await service.translateUnkept({ text: "bye", targetLanguage: "lv" })).toEqual({ ok: false, error: "quota_exceeded" });
+  });
+
+  it("many who ask at once do not get past the limit together, and what failed is given back", async () => {
+    let fails = true;
+    const translator: TextTranslator = {
+      translateText: vi.fn(async ({ text }) => {
+        await Promise.resolve();
+        if (fails) throw new Error("not there");
+        return { translatedText: text };
+      })
+    };
+    let now = baseTime;
+    const service = new ChatTranslationService({ translator, clock: () => now, dailyCharLimit: 10, monthlyCharLimit: 24, cacheMaxEntries: 10 });
+    const askAll = async (): Promise<readonly string[]> => {
+      const all = await Promise.allSettled(["one1", "two2", "thr3", "fou4"].map((text) => service.translateUnkept({ text, targetLanguage: "lv" })));
+      return all.map((one) => (one.status === "rejected" ? "failed" : one.value.ok ? "ok" : one.value.error));
+    };
+
+    expect(await askAll()).toEqual(["failed", "failed", "quota_exceeded", "quota_exceeded"]);
+    fails = false;
+    expect(await askAll()).toEqual(["ok", "ok", "quota_exceeded", "quota_exceeded"]);
+    now += 86_400_000;
+    expect(await askAll()).toEqual(["ok", "ok", "quota_exceeded", "quota_exceeded"]);
+    // The month has room for two more texts, and then for none.
+    now += 86_400_000;
+    expect(await askAll()).toEqual(["ok", "ok", "quota_exceeded", "quota_exceeded"]);
+    now += 86_400_000;
+    expect(await askAll()).toEqual(Array(4).fill("quota_exceeded"));
+  });
+
+  it("an address gets the characters of its share back when the translation failed", async () => {
+    const translateText = vi.fn<TextTranslator["translateText"]>().mockRejectedValueOnce(new Error("not there")).mockImplementation(async ({ text }) => ({ translatedText: text }));
+    const service = new ChatTranslationService({ translator: { translateText }, clock: () => baseTime, dailyCharLimit: 100, monthlyCharLimit: 100, cacheMaxEntries: 10, perClientDailyCharLimit: 4 });
+    const ask = (text: string) => service.translate({ text, targetLanguage: "lv" }, "203.0.113.9");
+
+    await expect(ask("abcd")).rejects.toThrow("not there");
+    expect(await ask("abcd")).toMatchObject({ ok: true });
+    expect(await ask("e")).toEqual({ ok: false, error: "quota_exceeded" });
+  });
 });

@@ -10,6 +10,8 @@ const READ_EVERY_MS = 15_000;
 
 export interface SwitchServiceOptions {
   readonly store: Pick<SwitchStore, "list" | "set">;
+  /** What this server can not do as it is set up: off here, whatever the admin turns. */
+  readonly missing?: readonly SwitchKey[];
   readonly clock: Clock;
   readonly log: (line: string) => void;
 }
@@ -47,7 +49,7 @@ export class SwitchService {
   }
 
   isOn(key: SwitchKey): boolean {
-    return this.changes.get(key)?.on ?? true;
+    return !this.options.missing?.includes(key) && (this.changes.get(key)?.on ?? true);
   }
 
   off(): readonly SwitchKey[] {

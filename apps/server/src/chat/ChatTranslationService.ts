@@ -72,34 +72,56 @@ export class ChatTranslationService {
     if (cached !== undefined) {
       return { ok: true, translation: cached };
     }
+    const result = await this.translateUnkept(input, clientKey);
+    if (result.ok) {
+      this.cache.set(cacheKey, result.translation);
+      this.trimCache();
+    }
+    return result;
+  }
 
-    const charCount = Array.from(input.text).length;
+  /**
+   * As `translate`, with the same characters of a day and a month, but the cache is neither asked nor filled: for words
+   * that not everybody may read. From the cache anybody could learn that somebody had them translated.
+   */
+  async translateUnkept(input: TranslateTextInput, clientKey?: string): Promise<ChatTranslationResult> {
+    const giveBack = this.reserve(Array.from(input.text).length, clientKey);
+    if (giveBack === undefined) {
+      return { ok: false, error: "quota_exceeded" };
+    }
+    try {
+      return { ok: true, translation: await this.translator.translateText(input) };
+    } catch (error) {
+      giveBack();
+      throw error;
+    }
+  }
+
+  /**
+   * Takes the characters before the wait, or many who ask at once would get past a limit together. `undefined`: they
+   * are over one. The answer gives them back to the day and the month they were taken from.
+   */
+  private reserve(charCount: number, clientKey: string | undefined): (() => void) | undefined {
     this.refreshWindows();
     const clientUsed = clientKey === undefined ? 0 : (this.perClientDaily.get(clientKey) ?? 0);
     const overClientShare =
       clientKey !== undefined && clientUsed + charCount > this.perClientDailyCharLimit;
     if (!this.canSpend(charCount) || overClientShare) {
-      return { ok: false, error: "quota_exceeded" };
+      return undefined;
     }
-    // Rezervē klienta daļu PIRMS gaidīšanas, lai paralēli pieprasījumi nepārsniegtu limitu.
+    const { daily, monthly } = this;
+    daily.used += charCount;
+    monthly.used += charCount;
     if (clientKey !== undefined) {
       this.perClientDaily.set(clientKey, clientUsed + charCount);
     }
-
-    let translation: TranslateTextOutput;
-    try {
-      translation = await this.translator.translateText(input);
-    } catch (error) {
+    return () => {
+      daily.used -= charCount;
+      monthly.used -= charCount;
       if (clientKey !== undefined) {
         this.perClientDaily.set(clientKey, (this.perClientDaily.get(clientKey) ?? charCount) - charCount);
       }
-      throw error;
-    }
-    this.daily.used += charCount;
-    this.monthly.used += charCount;
-    this.cache.set(cacheKey, translation);
-    this.trimCache();
-    return { ok: true, translation };
+    };
   }
 
   private refreshWindows(): void {

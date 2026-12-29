@@ -55,9 +55,9 @@ describe.each([
       await database.drop();
     });
 
-    async function server(around: (store: SwitchStore) => Pick<SwitchStore, "list" | "set"> = (store) => store) {
+    async function server(around: (store: SwitchStore) => Pick<SwitchStore, "list" | "set"> = (store) => store, missing: readonly SwitchKey[] = []) {
       const storage = await database.connect();
-      const service = new SwitchService({ store: around(new SwitchStore(storage)), clock: () => NOW, log: (line) => logged.push(line) });
+      const service = new SwitchService({ store: around(new SwitchStore(storage)), missing, clock: () => NOW, log: (line) => logged.push(line) });
       running.push({ service, storage });
       await service.start();
       return service;
@@ -93,6 +93,21 @@ describe.each([
       await stopAll();
 
       expect((await server()).off()).toEqual(["inviteBonus"]);
+    });
+
+    it("what a server can not do is off there, whatever the admin turns, and nobody hears of a change; another server can do it", async () => {
+      const [without, other] = [await server(undefined, ["privateTranslate"]), await server()];
+      const heard: (readonly SwitchKey[])[] = [];
+      without.onChange((off) => heard.push(off));
+      expect([without.isOn("privateTranslate"), without.off(), other.off()]).toEqual([false, ["privateTranslate"], []]);
+
+      await without.set("privateTranslate", false, "It costs too much", ADMIN);
+      await without.set("privateTranslate", true, "It is paid for", ADMIN);
+      expect([without.isOn("privateTranslate"), without.view().find(({ key }) => key === "privateTranslate")?.on, heard]).toEqual([false, false, []]);
+      await without.set("social", false, "Too many connections", ADMIN);
+      expect(heard).toEqual([["social", "privateTranslate"]]);
+      await readAgain(other);
+      expect(other.off()).toEqual(["social"]);
     });
 
     it("two servers on one database agree after 15 seconds, and until then each goes by what it knows", async () => {
