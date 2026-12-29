@@ -1,5 +1,6 @@
 import type { GameLanguage, LeaderboardResponse, PublicKey, RankBadgeId } from "@domino-poker/shared";
 
+import { inTime } from "../daily/inTime";
 import { serverHttpBase } from "../mp/serverHttpBase";
 
 /**
@@ -126,7 +127,7 @@ export interface MeResponse {
 }
 
 export function apiMe(token: string): Promise<AuthResult<MeResponse>> {
-  return requestJson<MeResponse>("/auth/me", jsonInit("GET", undefined, token));
+  return requestJson<MeResponse>("/auth/me", inTime(jsonInit("GET", undefined, token)));
 }
 
 export function apiUpdateProfile(

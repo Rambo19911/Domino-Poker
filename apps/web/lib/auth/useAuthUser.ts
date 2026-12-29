@@ -25,6 +25,9 @@ export const AUTH_TOKEN_STORAGE_KEY = "domino-poker-auth-token";
 /** Nobody has ever had an account in this browser: whoever logs out leaves an empty text. */
 export const hasNeverSignedIn = (): boolean => readLocalStorage(AUTH_TOKEN_STORAGE_KEY) === null;
 
+/** A page that goes on as a guest's only because nobody said who the player is asks again after so long, and when the network is back. */
+export const ASK_AGAIN_MS = 30_000;
+
 export type AuthStatus = "loading" | "anonymous" | "authenticated";
 
 export interface UseAuthUser {
@@ -107,7 +110,7 @@ export function useAuthUser(): UseAuthUser {
   //    iegūšana; false: lobby refresh).
   //  - `atMount`: the page has just come and does not know who the player is. While nobody
   //    answers (the server restarts) it asks again; when no answer says who it is, it goes on
-  //    as a guest's. The token goes only with the server's own 401: a request that was cut
+  //    as a guest's, and asks now and then (`asGuestWith`). The token goes only with the server's own 401: a request that was cut
   //    off, by the next load of the page too, says nothing about it.
   const loadMe = useCallback(
     async (
@@ -153,6 +156,19 @@ export function useAuthUser(): UseAuthUser {
     setToken(stored);
     void loadMe(stored, { applyLanguage: true, atMount: true });
   }, [loadMe]);
+
+  // Only a page that nobody has answered is a guest's and still has a token.
+  const asGuestWith = status === "anonymous" ? token : null;
+  useEffect(() => {
+    if (asGuestWith === null) return undefined;
+    const ask = (): void => void loadMe(asGuestWith, { applyLanguage: true, atMount: false });
+    const again = setInterval(ask, ASK_AGAIN_MS);
+    window.addEventListener("online", ask);
+    return () => {
+      clearInterval(again);
+      window.removeEventListener("online", ask);
+    };
+  }, [asGuestWith, loadMe]);
 
   // Publisks: pārlādē profilu + statistiku (NEMaina UI valodu — applyLanguage:false;
   // pārejošu kļūmi NEizlogo — tikai 401, kā agrāk).
