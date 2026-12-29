@@ -69,7 +69,7 @@ function MemberRow({ mate, locale, ...menu }: MemberMenuProps & { readonly local
   };
   return (
     // The button over the row lies on its words too: only the row itself can say to who points at it what is cut or short.
-    <li data-me={isMe || undefined} title={words === null ? player.name : `${player.name} · ${words.said}`}>
+    <li data-u={player.u} data-me={isMe || undefined} title={words === null ? player.name : `${player.name} · ${words.said}`}>
       <PlayerAvatar place="cup" src={avatarSrc} loadout={loadout} listSize={FACE} isOwn={isMe} />
       <span className="tmMate">
         <PlayerName id={nameId} variant="compact" loadout={loadout}>

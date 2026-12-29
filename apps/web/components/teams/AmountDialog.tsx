@@ -4,7 +4,7 @@ import { TEAM_CONFIG, type TeamRefused } from "@domino-poker/shared";
 import { useEffect, useId, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 
-import { effectsAllowed } from "../../lib/effects/motion";
+import { beat, landsIn } from "../../lib/effects/coinFlight";
 import type { AppStrings } from "../../lib/i18n";
 import { amountIn, cursorIn, mostOf, roundAmounts, takenFrom } from "../../lib/teams/amount";
 import { SAFE } from "../../lib/teams/brand";
@@ -57,7 +57,7 @@ export function SafeWithSum({ state, t, locale }: Pick<PartProps<InTeam>, "state
   );
 }
 
-/** What is in the bank, by the server alone. It counts to another number, and gives a beat with it. */
+/** What is in the bank, by the server alone. It counts to another number, and gives a beat with it, or when the coins that are on their way have come. */
 export function BankSum({ coins, t, locale }: Pick<PartProps<unknown>, "t" | "locale"> & { readonly coins: number }) {
   return (
     <p ref={useBeat(coins)} className="tmBankSum" style={signs(formatNumber(locale, coins))}>
@@ -72,7 +72,7 @@ function useBeat(value: number): RefObject<HTMLParagraphElement | null> {
   useEffect(() => {
     if (shown.current === value) return;
     shown.current = value;
-    if (effectsAllowed()) line.current?.animate?.([{ transform: "none" }, { transform: "scale(1.07)", offset: 0.35 }, { transform: "none" }], { duration: 520, easing: "ease-out" });
+    beat(line.current, landsIn(document.querySelector(".tmBank > .tmSafe")));
   }, [value]);
   return line;
 }

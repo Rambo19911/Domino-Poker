@@ -1,0 +1,20 @@
+/* What flies from one place on the page to another (lib/effects/coinFlight.ts): over everything, and never in the way of a
+   press. Only there while something is in the air. The code says where each thing is, and moves it by `transform` and
+   `opacity` alone. */
+.flights {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-notice);
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+.flights > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* Before its way and after it, it is not there. */
+  opacity: 0;
+  will-change: transform, opacity;
+}

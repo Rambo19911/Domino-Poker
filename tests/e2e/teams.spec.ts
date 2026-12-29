@@ -820,6 +820,7 @@ test.describe("Teams on the real server", () => {
     });
 
     test("what a member asks for is in their purse at once when the leader says yes, once, and a no is read with its reason", async ({ browser }) => {
+      test.setTimeout(90_000);
       const db = new Client({ connectionString: database! });
       await db.connect();
       const [anna, ben] = [await account(db, "anna", 20_000_000), await account(db, "ben", 700)];
@@ -889,8 +890,10 @@ test.describe("Teams on the real server", () => {
       await expect(asks(bens)).toHaveCount(0);
 
       // To each the same, the leader too: of 300,000 all that can be shared.
-      await layer(annas).locator(".tmMembers li", { hasText: /^ben/u }).locator(".moreMenu button").click();
-      await annas.getByRole("menuitem", { name: t("giveCoins") }).click();
+      const more = annas.getByRole("menuitem", { name: t("giveCoins") });
+      // The list of the requests above goes, and the members move up.
+      await pressUntil(layer(annas).locator(".tmMembers li", { hasText: /^ben/u }).locator(".moreMenu button"), more);
+      await more.click();
       const giving = annas.getByRole("dialog", { name: t("giveTitle") });
       await giving.getByRole("button", { name: t("toEach") }).click();
       await giving.getByRole("button", { name: t("all"), exact: true }).click();

@@ -8,9 +8,13 @@ import { CrestButton } from "../../components/teams/LobbyCrest";
 import { friendTexts } from "../../lib/friends/texts";
 import type { Locale } from "../../lib/i18n";
 import { en } from "../../lib/locales/en";
+import { endFlights } from "../../lib/effects/coinFlight";
+import { forgetMoves, inAir, moves, movesInAir, stubMoves, wantMotion, wayOf } from "../effects/flights";
 import { StubSocket, stubSockets } from "../live/stubSocket";
 import { keyOf, PUBLIC_KEY } from "../publicKey";
 import { asMember, outside } from "./answers";
+
+vi.mock("../../lib/slam/picture", async (original) => ({ ...(await original<object>()), loadPicture: async () => new Image() }));
 
 /** The way to one's team in the lobby: what is seen and said on it, and then in the whole game, where the numbers are the server's. */
 
@@ -137,7 +141,12 @@ describe("the way to one's team in the lobby", () => {
       return Promise.resolve(Response.json(account));
     }));
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    endFlights();
+    forgetMoves();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   /** What is seen of both: the picture or the sign, the number, the dot; and whether one can go there. */
   const seen = () => crests().map((crest) => ({ picture: crest.querySelector("img")?.getAttribute("src") ?? crest.querySelector<HTMLElement>(".reliefIcon")!.dataset.icon, number: crest.querySelector("b")?.textContent ?? null, dot: crest.hasAttribute("data-dot"), isThere: !crest.disabled }));
@@ -307,6 +316,36 @@ describe("the way to one's team in the lobby", () => {
     tell({ type: "SOCIAL_COINS", balance: 1_005_000 });
     await vi.waitFor(() => expect(purse()).toBe("1,005,000"));
     expect(asked).toEqual([]);
+  });
+
+  it("lets the coins the leader gives fall out of the team's crest into the purse, where both are seen", async () => {
+    const [crestAt, purseAt] = [[900, 300], [980, 560]] as const;
+    stubMoves((part) => (part.matches(".lobbyCrestRim > .crestPicture") ? crestAt : part.matches(".lobbyProfileBalance") ? purseAt : undefined));
+    wantMotion(true);
+    mine = asMember();
+    await load();
+    act(() => void line().up());
+    tell(lineOpens({ team: 0, teamRequests: 0 }));
+    await settle();
+    tell({ type: "SOCIAL_COINS", balance: 1_005_000 });
+    const way = wayOf(movesInAir()[0]!);
+    expect(Math.hypot(way[0]!.x - crestAt[0], way[0]!.y - crestAt[1])).toBeLessThan(40);
+    expect(Math.hypot(way.at(-1)!.x - purseAt[0], way.at(-1)!.y - purseAt[1])).toBeLessThan(40);
+    const lands = Math.max(...movesInAir().map(({ delay, duration }) => delay + duration));
+    const beats = moves.filter(({ element }) => element.matches(".lobbyProfileBalance"));
+    expect([beats.length, Math.round(beats[0]!.delay / 20)]).toEqual([1, Math.round(lands / 20)]);
+    endFlights();
+    // Fewer than before is no gift: the server has only put the number right.
+    moves.length = 0;
+    tell({ type: "SOCIAL_COINS", balance: 5_000 });
+    expect(moves).toEqual([]);
+    act(() => void fireEvent.click(crests()[0]!));
+    await vi.waitFor(async () => {
+      await settle();
+      expect(document.querySelector(".teamsLayer")).not.toBeNull();
+    });
+    tell({ type: "SOCIAL_COINS", balance: 1_005_000 });
+    expect(inAir()).toHaveLength(0);
   });
 
   it("asks what is in the purse when a lost line is back, for nobody tells again of the coins that came meanwhile", async () => {

@@ -389,7 +389,7 @@ function CoinRow(props: CoinRowProps) {
   const opener = canPay(state) && deeds.free > 0 ? less : card;
   const isGone = isOver && onPutAway === null;
   return (
-    <li data-over={isGone || undefined} title={reason}>
+    <li data-request={asks.requestId} data-over={isGone || undefined} title={reason}>
       <PlayerAvatar place="cup" src={avatarSrc} loadout={loadout} listSize={FACE} isOwn={isMine} />
       <div>
         <p className="tmAskName">

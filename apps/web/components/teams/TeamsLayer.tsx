@@ -10,6 +10,7 @@ import type { TeamState } from "../../lib/teams/model";
 import { backToTitle, BesideLayer, OverLayer, TITLE_ID } from "../../lib/teams/overLayer";
 import type { InTeam, PartProps } from "../../lib/teams/parts";
 import { teamTexts, type TeamTexts } from "../../lib/teams/texts";
+import { useFlights, type Flights } from "../../lib/teams/useFlights";
 import { useFounding } from "../../lib/teams/useFounding";
 import { useIsPhone } from "../../lib/teams/useIsPhone";
 import { useTeam, type Account } from "../../lib/teams/useTeam";
@@ -243,7 +244,9 @@ const goneWithTeam = (): void => {
 };
 
 /** The team: all its parts side by side round the hall, or on a phone behind tabs, and without the hall. */
-function Room(props: PartProps<InTeam>) {
+function Room(room: PartProps<InTeam>) {
+  const { press, onNewLeader } = useFlights(room);
+  const props = { ...room, press };
   const { state, t, playClick } = props;
   useEffect(() => goneWithTeam, []);
   const isPhone = useIsPhone();
@@ -273,7 +276,7 @@ function Room(props: PartProps<InTeam>) {
         </div>
       ) : (
         <div className="cupBody tmBody">
-          <SideBySide {...props} />
+          <SideBySide {...props} onNewLeader={onNewLeader} />
         </div>
       )}
     </>
@@ -322,7 +325,8 @@ function OneTab({ tab, ...props }: PartProps<InTeam> & { readonly tab: Tab }) {
   );
 }
 
-function SideBySide(props: PartProps<InTeam>) {
+/** Only here the crown flies to a new leader: on a phone the chat that tells of one and the members are never seen together. */
+function SideBySide({ onNewLeader, ...props }: PartProps<InTeam> & Pick<Flights, "onNewLeader">) {
   return (
     <div className="tmRoom">
       <div className="tmTeam">
@@ -335,7 +339,7 @@ function SideBySide(props: PartProps<InTeam>) {
       <Hall>
         <Crest code={props.state.crest} width={512} />
       </Hall>
-      <TeamChat {...props} />
+      <TeamChat {...props} onNewLeader={onNewLeader} />
     </div>
   );
 }

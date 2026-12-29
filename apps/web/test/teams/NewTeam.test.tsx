@@ -452,14 +452,14 @@ describe("the team that was founded", () => {
   }, 10_000);
 
   it("is not shown again when the next one is put together, also for who went back before it was there", async () => {
-    server.slow = [60];
+    server.slow = [600];
     const page = await openNew();
     await openWindow();
     server.mine = asLeader();
     fireEvent.click(confirm());
     await press(within(window()).getByRole("button", { name: labels.close }));
     await press(screen.getByRole("button", { name: t("back") }));
-    await settle(150);
+    await settle(700);
     expect(screen.queryByRole("region", { name: t("bank") })).not.toBeNull();
     // That team is no more, and there are coins for another.
     server.mine = outside();

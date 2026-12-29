@@ -12,6 +12,8 @@ import { notDoneText, refusalText } from "../../lib/teams/refusals";
 import type { CoinRequest, RequestEnd } from "../../lib/teams/requests";
 import type { TeamTexts } from "../../lib/teams/texts";
 import { useDeeds, type NotDone } from "../../lib/teams/useDeeds";
+import type { Flights } from "../../lib/teams/useFlights";
+import { useNewLeader } from "../../lib/teams/useNewLeader";
 import { useCalm } from "../../lib/teams/useWaiting";
 import { formatNumber } from "../../lib/text/format";
 import { CoinIcon } from "../CoinIcon";
@@ -24,10 +26,11 @@ type Line = social.TeamLine;
 type RequestLine = Extract<Line, { readonly kind: "request" }>;
 
 /** What the team writes, and what happens in it. It has the whole height of the screen, and scrolls in itself. `isHidden`: another tab is seen. */
-export function TeamChat({ isHidden = false, ...props }: PartProps<InTeam> & { readonly isHidden?: boolean }) {
+export function TeamChat({ isHidden = false, onNewLeader, ...props }: PartProps<InTeam> & Partial<Pick<Flights, "onNewLeader">> & { readonly isHidden?: boolean }) {
   const { state, t, labels, locale, playClick } = props;
   const me = state.members.find(({ isMe }) => isMe)?.player.u;
   const { chat, now } = useChat(state.teamId);
+  const onRead = useNewLeader(chat, now, me, onNewLeader);
   const { cards, shape, windows } = useCards(props, { me, chat }, now);
   const view = useView(props, { me, chat, faces: useFaces(state, now.lines) });
   const words = useMemo(
@@ -50,7 +53,7 @@ export function TeamChat({ isHidden = false, ...props }: PartProps<InTeam> & { r
           lines={now.lines}
           failed={now.hasFailed ? <Failed t={t} retry={labels.leaderboardRetry} onRetry={askAgain} /> : null}
           readSeq={now.readSeq}
-          onRead={(seq) => chat.read(seq)}
+          onRead={onRead}
           view={view}
           shape={shape}
           send={send}
@@ -168,7 +171,7 @@ function Asked({ line }: { readonly line: RequestLine }) {
       <span id={ids.name} hidden>
         {name}
       </span>
-      <span className="tmCoins">
+      <span className="tmCoins" data-request={line.requestId}>
         <CoinIcon />
         <span id={ids.sum}>{formatNumber(locale, line.amount)}</span>
       </span>

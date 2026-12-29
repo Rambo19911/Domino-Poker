@@ -1,8 +1,10 @@
 "use client";
 
 import type { MyTeam, social } from "@domino-poker/shared";
+import { useEffect } from "react";
 
 import type { UseAuthUser } from "../auth/useAuthUser";
+import { beat, bringCoin, coinFlight, landsIn, seenAt } from "../effects/coinFlight";
 import { useKnown, useLatestAnswer } from "../friends/latestAnswer";
 import { useSocial, useSocialNews } from "../social/useSocial";
 import { useSwitches } from "../switches/useSwitches";
@@ -29,28 +31,44 @@ function isCrestNews(message: social.ServerMessage): boolean {
   return message.type === "SOCIAL_STATE" || (message.type === "SOCIAL_TEAM_CHANGED" && !NOT_ON_THE_CREST.has(message.what));
 }
 
+type Purse = Pick<UseAuthUser, "balance" | "applyBalance" | "refresh">;
+
 /**
  * The team of whoever plays, for the lobby; once for the whole screen. What the team gives them is in their purse there at
  * once. `isScreenOpen`: the screen of Teams lies over it, and asks for both.
  */
-export function useOwnTeam(auth: Pick<UseAuthUser, "status" | "getToken" | "applyBalance" | "refresh">, isScreenOpen: boolean): TeamOnCrest {
+export function useOwnTeam(auth: Pick<UseAuthUser, "status" | "getToken"> & Purse, isScreenOpen: boolean): TeamOnCrest {
   usePurseNews(auth);
   const { isSettled, isOn } = useSwitches();
   const token = tokenOf(auth);
   const { hasFailed } = useLatestAnswer(mine, isSettled && isOn("teams") && !isScreenOpen ? token : null, isCrestNews);
   const said = useKnown(mine, token);
   const isAnswered = token === null || said !== null || hasFailed;
-  return { isKnown: auth.status !== "loading" && isSettled && isAnswered, ...shownOf(said) };
+  const shown = shownOf(said);
+  const hasTeam = shown.team !== null;
+  useEffect(() => (hasTeam ? bringCoin() : undefined), [hasTeam]);
+  return { isKnown: auth.status !== "loading" && isSettled && isAnswered, ...shown };
 }
 
 /** Coins come without a press of the player's: the server says how many there are now. */
-function usePurseNews({ applyBalance, refresh }: Pick<UseAuthUser, "applyBalance" | "refresh">): void {
+function usePurseNews({ balance, applyBalance, refresh }: Purse): void {
   // At the line's first word the page has just asked by itself. A line that is back has missed what was told meanwhile.
   const wasOpen = useSocial((now) => now !== null);
   useSocialNews((message) => {
-    if (message.type === "SOCIAL_COINS") applyBalance(message.balance);
+    if (message.type === "SOCIAL_COINS") {
+      applyBalance(message.balance);
+      if (balance !== null) intoPurse(message.balance - balance);
+    }
     if (message.type === "SOCIAL_STATE" && wasOpen) refresh();
   });
+}
+
+/** The team has given them: they fly from its crest into the purse, where nothing lies over the two. */
+function intoPurse(coins: number): void {
+  if (coins <= 0 || document.querySelector('[aria-modal="true"], .cupArena') !== null) return;
+  const purse = document.querySelector(".lobbyProfileBalance");
+  coinFlight([...document.querySelectorAll(".lobbyCrest > .crestPicture")].find((crest) => seenAt(crest) !== null) ?? null, [purse], coins);
+  beat(purse, landsIn(purse));
 }
 
 const tokenOf = ({ status, getToken }: Pick<UseAuthUser, "status" | "getToken">): string | null => (status === "authenticated" && getToken()) || null;
