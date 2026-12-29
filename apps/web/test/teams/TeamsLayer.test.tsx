@@ -182,6 +182,24 @@ describe("the layer of Teams that can not show a team", () => {
 });
 
 describe("the way out of the layer of Teams, and its rules", () => {
+  it("tells the leader at once that payouts were switched off, and when they go on", async () => {
+    const switches = everyPartIsOn();
+    const leads = asLeader({ bank: 500 });
+    server.mine = leads;
+    await open({ who: "Ann", switches });
+    const take = () => screen.getByRole<HTMLButtonElement>("button", { name: t("take") });
+    const says = () => layer().textContent!.includes(t("payoutsPaused"));
+    expect([take().disabled, says()]).toEqual([false, false]);
+    server.mine = { ...leads, may: { ...leads.may, pay: false } };
+    act(() => switches.told(["teamPayouts"]));
+    await settle();
+    expect([take().disabled, says()]).toEqual([true, true]);
+    server.mine = leads;
+    act(() => switches.told([]));
+    await settle();
+    expect([take().disabled, says()]).toEqual([false, false]);
+  });
+
   it("has no rules any more when Teams is switched off over them", async () => {
     const switches = everyPartIsOn();
     await open({ who: "Ben", switches });

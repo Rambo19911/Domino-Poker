@@ -8,6 +8,7 @@ import { LatestAnswer, useLatestAnswer } from "../friends/latestAnswer";
 import type { Viewer } from "../friends/viewer";
 import { Kept } from "../social/Kept";
 import { useSocialNews } from "../social/useSocial";
+import { useSwitches } from "../switches/useSwitches";
 import { HALL_CREST_WIDTH, HEAD_CREST_WIDTH } from "./crest";
 import { mine } from "./mine";
 import { isTeamNews, teamState, type AllHeard, type TeamState } from "./model";
@@ -62,6 +63,7 @@ export function useTeam(auth: Account, code: string | null): Team {
   const who = whoPlays(auth);
   const { heard, link, refresh } = useHeard(who, code);
   useTeamNews(who?.token ?? null, refresh);
+  useWithPayouts(refresh);
   const press = usePress(auth, who, link);
   const onWay = useSyncExternalStore(pressesOnWay.subscribe, pressesOnWay.get, pressesOnWay.get);
   return { state: useSteady(teamState(who && who.key, heard, useMinute())), press, onWay, refresh };
@@ -164,6 +166,17 @@ function useTeamNews(token: string | null, refresh: () => void): void {
       refresh();
     }, GATHER_MS);
   });
+}
+
+/** Asks anew when payouts are switched off or on again: what the leader may do is the server's to say. */
+function useWithPayouts(refresh: () => void): void {
+  const isOn = useSwitches().isOn("teamPayouts");
+  const known = useRef(isOn);
+  useEffect(() => {
+    if (known.current === isOn) return;
+    known.current = isOn;
+    refresh();
+  }, [isOn, refresh]);
 }
 
 const MINUTE_MS = 60_000;
