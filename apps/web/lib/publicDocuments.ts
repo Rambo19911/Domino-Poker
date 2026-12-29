@@ -28,6 +28,7 @@ import {
   type PublicPage,
   type SectionPage
 } from "./site";
+import { teamsPageContent } from "./teams/rulesPage";
 
 /** Where a page sends its reader to play: the link's words and its address. */
 export type PlayLink = { readonly label: string; readonly href: string };
@@ -180,6 +181,7 @@ const WRITTEN: Record<PublicPage, (locale: Locale) => PageContent | undefined> =
   howToPlay: sectionContent("howToPlay"),
   strategy: sectionContent("strategy"),
   about: sectionContent("about"),
+  teams: teamsPageContent,
   dailyPyramid: pyramidRulesContent,
   classicRules: classicRulesContent,
   fivesRules: fivesRulesContent,

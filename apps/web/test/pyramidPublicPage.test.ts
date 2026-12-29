@@ -109,7 +109,7 @@ describe("the Daily Pyramid's public page", () => {
   it("leaves no English in another language's page", async () => {
     const english = new Set(textsIn(await page("en")));
     const names = getAppStrings("en");
-    const shared = new Set<string>(["Domino Poker", PYRAMID_NAME, ...locales.map((entry) => names[entry.labelKey])]);
+    const shared = new Set<string>(["Domino Poker", "Teams", PYRAMID_NAME, ...locales.map((entry) => names[entry.labelKey])]);
     for (const locale of LANGUAGES.filter((code) => code !== "en")) {
       expect(textsIn(await page(locale)).filter((text) => english.has(text) && !shared.has(text)), locale).toEqual([]);
     }

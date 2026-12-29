@@ -44,8 +44,8 @@ function jpegSize(bytes: Buffer): { width: number; height: number } {
 }
 
 describe("kopīgošanas attēli", () => {
-  it("the site declares the game's own image, one for each game beside it, and one for each kind of link between players", () => {
-    expect(Object.keys(SHARING_IMAGES)).toEqual(["poker", "classic", "cup", "pyramid", "fives", "table", "friend"]);
+  it("the site declares the game's own image, one for each game beside it, one for Teams, and one for each kind of link between players", () => {
+    expect(Object.keys(SHARING_IMAGES)).toEqual(["poker", "classic", "cup", "pyramid", "fives", "teams", "table", "friend"]);
     expect(new Set(IMAGES.map(([, image]) => image.path)).size).toBe(IMAGES.length);
   });
 
@@ -104,7 +104,7 @@ describe("publisko lapu og:image", () => {
   });
 
   it("a page about Domino Poker shares the game's image, described in the page's language", () => {
-    const section = EVERY_DOCUMENT.filter((doc) => doc.page !== "classicRules" && doc.page !== "fivesRules" && doc.page !== "weeklyCup" && doc.page !== "dailyPyramid");
+    const section = EVERY_DOCUMENT.filter((doc) => doc.page !== "classicRules" && doc.page !== "fivesRules" && doc.page !== "weeklyCup" && doc.page !== "teams" && doc.page !== "dailyPyramid");
     expect(section).toHaveLength(10);
     for (const doc of section) {
       expect(doc.image.path).toBe(SHARING_IMAGES.poker.path);
@@ -146,6 +146,13 @@ describe("publisko lapu og:image", () => {
       // German joins the name to its noun with hyphens: "All-Fives-Tisch".
       expect(doc.image.alt, doc.locale).toMatch(/All[ -]Fives/u);
     }
+    expect(new Set(pages.map((doc) => doc.image.alt)).size).toBe(pages.length);
+  });
+
+  it("the page about Teams shares a team's crest, described in each of its languages in that language's own words", () => {
+    const pages = EVERY_DOCUMENT.filter((doc) => doc.page === "teams");
+    expect(pages).toHaveLength(21);
+    for (const doc of pages) expect(doc.image.path, doc.locale).toBe("/images/teams-open-graph.jpg");
     expect(new Set(pages.map((doc) => doc.image.alt)).size).toBe(pages.length);
   });
 

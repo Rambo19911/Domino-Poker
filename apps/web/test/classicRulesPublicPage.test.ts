@@ -14,8 +14,8 @@ import { LANGUAGES, NOT_FOUND, SITE_URLS, html, linksIn, mainOf, numbersIn, para
  * the site's modules anew under the switch it is about.
  */
 
-/** Every build has the Daily Pyramid's page, in each of the languages. */
-const PYRAMID_URLS = LANGUAGES.map((code) => `https://domino-poker.com/${code}/daily-pyramid`);
+/** Every build has the pages about Teams and the Daily Pyramid, in each of the languages. */
+const EVERY_BUILDS_URLS = ["teams", "daily-pyramid"].flatMap((slug) => LANGUAGES.map((code) => `https://domino-poker.com/${code}/${slug}`));
 const RULES_URLS = LANGUAGES.map((code) => `https://domino-poker.com/${code}/classic-domino-rules`);
 
 async function site(classicMode: "on" | "") {
@@ -46,18 +46,18 @@ describe("Classic Domino's public rules page, in a build with Classic on", () =>
   it("is in the sitemap in each of the game's 21 languages, beside the addresses the site had", async () => {
     const { sitemap } = await site("on");
     const urls = sitemap().map((entry) => entry.url);
-    expect([...urls].sort()).toEqual([...SITE_URLS, ...PYRAMID_URLS, ...RULES_URLS].sort());
+    expect([...urls].sort()).toEqual([...SITE_URLS, ...EVERY_BUILDS_URLS, ...RULES_URLS].sort());
     expect(new Set(urls).size).toBe(urls.length);
   });
 
   it("is one more document of the registry in every language, and the registry stays whole", async () => {
     const { registry, pages, i18n } = await site("on");
     expect(i18n.locales.map((entry) => entry.code)).toEqual([...LANGUAGES]);
-    expect(pages.PUBLIC_PAGES).toEqual(["home", "rules", "howToPlay", "strategy", "about", "dailyPyramid", "classicRules"]);
+    expect(pages.PUBLIC_PAGES).toEqual(["home", "rules", "howToPlay", "strategy", "about", "teams", "dailyPyramid", "classicRules"]);
     const rules = registry.PUBLIC_DOCUMENTS.filter((doc) => doc.page === "classicRules");
     expect(rules.map((doc) => doc.url)).toEqual(RULES_URLS);
     expect(rules.map((doc) => doc.locale)).toEqual([...LANGUAGES]);
-    expect(registry.PUBLIC_DOCUMENTS).toHaveLength(SITE_URLS.length - 1 + PYRAMID_URLS.length + RULES_URLS.length);
+    expect(registry.PUBLIC_DOCUMENTS).toHaveLength(SITE_URLS.length - 1 + EVERY_BUILDS_URLS.length + RULES_URLS.length);
     expect(registry.validatePublicDocuments(registry.PUBLIC_DOCUMENTS)).toEqual([]);
   });
 
@@ -209,6 +209,7 @@ describe("Classic Domino's public rules page, in a build with Classic on", () =>
       { href: "/en/how-to-play", hreflang: null, text: "How to play" },
       { href: "/en/strategy", hreflang: null, text: "Strategy" },
       { href: "/en/about", hreflang: null, text: "About" },
+      { href: "/en/teams", hreflang: null, text: "Teams" },
       { href: "/en/daily-pyramid", hreflang: null, text: "Daily Pyramid" },
       { href: "/en/classic-domino-rules", hreflang: null, text: "Classic Domino rules" }
     ]);
@@ -221,8 +222,8 @@ describe("Classic Domino's public rules page, in a build with Classic on", () =>
       hreflang: null,
       text: "Classic Domino noteikumi"
     });
-    // A language the site's section is not written in has no navigation to it: only the Daily Pyramid's page is beside this one.
-    expect(linksIn(nav(await html(route.default, "de")) ?? "").map((link) => link.href)).toEqual(["/de/daily-pyramid", "/de/classic-domino-rules"]);
+    // A language the site's section is not written in has no navigation to it: only the pages of every build are beside this one.
+    expect(linksIn(nav(await html(route.default, "de")) ?? "").map((link) => link.href)).toEqual(["/de/teams", "/de/daily-pyramid", "/de/classic-domino-rules"]);
   });
 
   it("names its navigation link as the page itself is headed", async () => {
@@ -238,7 +239,7 @@ describe("Classic Domino's public rules page, in a build with Classic on", () =>
     const english = new Set(textsIn(await html(route.default, "en")));
     // What every language says alike: the site's name, a game's, an item's, and the languages' own names.
     const names = i18n.getAppStrings("en");
-    const shared = new Set<string>(["Domino Poker", "Daily Pyramid", "Lightning", ...i18n.locales.map((entry) => names[entry.labelKey])]);
+    const shared = new Set<string>(["Domino Poker", "Teams", "Daily Pyramid", "Lightning", ...i18n.locales.map((entry) => names[entry.labelKey])]);
     for (const locale of LANGUAGES.filter((code) => code !== "en")) {
       const left = textsIn(await html(route.default, locale)).filter((text) => english.has(text) && !shared.has(text));
       expect(left, locale).toEqual([]);
@@ -281,21 +282,21 @@ describe("Classic Domino's public rules page, in a build with Classic on", () =>
 describe("Classic Domino's public rules page, in a build without Classic", () => {
   it("is not in the sitemap: the site's addresses are the ones it had", async () => {
     const { sitemap } = await site("");
-    expect(sitemap().map((entry) => entry.url).sort()).toEqual([...SITE_URLS, ...PYRAMID_URLS].sort());
+    expect(sitemap().map((entry) => entry.url).sort()).toEqual([...SITE_URLS, ...EVERY_BUILDS_URLS].sort());
   });
 
   it("is no document of the registry, and is built at no address", async () => {
     const { registry, pages, route } = await site("");
-    expect(pages.PUBLIC_PAGES).toEqual(["home", "rules", "howToPlay", "strategy", "about", "dailyPyramid"]);
-    expect(registry.PUBLIC_DOCUMENTS.map((doc) => doc.url).sort()).toEqual([...SITE_URLS.slice(1), ...PYRAMID_URLS].sort());
+    expect(pages.PUBLIC_PAGES).toEqual(["home", "rules", "howToPlay", "strategy", "about", "teams", "dailyPyramid"]);
+    expect(registry.PUBLIC_DOCUMENTS.map((doc) => doc.url).sort()).toEqual([...SITE_URLS.slice(1), ...EVERY_BUILDS_URLS].sort());
     expect(registry.PUBLIC_DOCUMENTS.filter((doc) => doc.page === "classicRules")).toEqual([]);
     expect(route.generateStaticParams()).toEqual([]);
   });
 
-  it("leaves the public pages their languages: all of the Daily Pyramid's page, two without it", async () => {
+  it("leaves the public pages their languages: all of those about Teams and the Daily Pyramid, two without them", async () => {
     const { publicPage, registry } = await site("");
     expect(LANGUAGES.filter((locale) => publicPage.isPublicLocale(locale))).toEqual([...LANGUAGES]);
-    const section = registry.PUBLIC_DOCUMENTS.filter((doc) => doc.page !== "dailyPyramid");
+    const section = registry.PUBLIC_DOCUMENTS.filter((doc) => doc.page !== "teams" && doc.page !== "dailyPyramid");
     expect(LANGUAGES.filter((locale) => publicPage.isPublicLocale(locale, section))).toEqual(["en", "lv"]);
     // Asked of a registry of its own, it answers by that registry.
     expect(publicPage.isPublicLocale("lv", [])).toBe(false);

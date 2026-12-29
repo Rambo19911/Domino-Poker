@@ -315,7 +315,7 @@ describe("the window before the coins go", () => {
 
 describe("the coins", () => {
   it("go once, however often the button is pressed, and the window does not count again meanwhile", async () => {
-    server.slow = [30];
+    server.slow = [500];
     const page = await openNew();
     await openWindow();
     server.mine = asLeader();
@@ -327,7 +327,7 @@ describe("the coins", () => {
     // The new balance is here before the answer.
     await page.become({ balance: RICH - TEAM_PRICE });
     expect(within(window()).getAllByRole("definition").map(({ textContent }) => textContent)).toEqual(["12,500,000", "2,500,000"]);
-    await settle(60);
+    await settle(600);
     expect(created()).toHaveLength(1);
     expect(created()[0]).toMatchObject({ name: "Night Owls", tag: "OWL" });
     expect(server.purse).toBe(RICH - TEAM_PRICE);

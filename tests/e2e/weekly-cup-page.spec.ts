@@ -65,16 +65,16 @@ test.describe("with the Weekly Cup on", () => {
     await menu.locator('a[hreflang="uk"]').click();
     await expect(page).toHaveURL(/\/uk\/weekly-cup$/u);
     expect(await page.locator("html").getAttribute("lang")).toBe("uk");
-    // Ukrainian has no page of the site's section: the Daily Pyramid's page is beside this
+    // Ukrainian has no page of the site's section: those about Teams and the Daily Pyramid are beside this
     // one, and the rules of Classic Domino and of All Fives in a build that has them.
-    await expect(page.locator(".publicNav a")).toHaveText(["Daily Pyramid", ...(CLASSIC_RUN ? [/Classic Domino/u] : []), ...(FIVES_RUN ? [/All Fives/u] : []), "Виклик тижня"]);
+    await expect(page.locator(".publicNav a")).toHaveText(["Teams", "Daily Pyramid", ...(CLASSIC_RUN ? [/Classic Domino/u] : []), ...(FIVES_RUN ? [/All Fives/u] : []), "Виклик тижня"]);
   });
 
   test("the site's navigation names every page of this build, the tournament's last, and marks the page one is on", async ({ page }) => {
     await page.goto("/en/weekly-cup");
     const links = page.locator(".publicNav a");
     await expect(links).toHaveCount(PUBLIC_PAGES.length);
-    expect(PUBLIC_PAGES).toHaveLength(7 + Number(CLASSIC_RUN) + Number(FIVES_RUN));
+    expect(PUBLIC_PAGES).toHaveLength(8 + Number(CLASSIC_RUN) + Number(FIVES_RUN));
     await expect(links.last()).toHaveText("Weekly Challenge");
     await expect(page.locator('.publicNav a[aria-current="page"]')).toHaveText(["Weekly Challenge"]);
     await page.goto("/lv");
@@ -89,7 +89,7 @@ test.describe("with the Weekly Cup on", () => {
   ]) {
     test(`no page is wider than a ${viewport.width}px screen, with the language menu closed or open, and its navigation stays inside it`, async ({ page }) => {
       await page.setViewportSize(viewport);
-      // The site's own pages carry the same navigation: with both games it has seven links.
+      // The site's own pages carry the same navigation: with every game it has ten links.
       for (const path of [...PATHS, "/en", "/lv/about"]) {
         await page.goto(path);
         const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

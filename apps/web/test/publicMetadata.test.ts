@@ -8,6 +8,7 @@ import { generateMetadata as howToPlayMetadata } from "../app/(public)/[locale]/
 import { generateMetadata as homeMetadata } from "../app/(public)/[locale]/page";
 import { generateMetadata as rulesMetadata } from "../app/(public)/[locale]/rules/page";
 import { generateMetadata as strategyMetadata } from "../app/(public)/[locale]/strategy/page";
+import { generateMetadata as teamsMetadata } from "../app/(public)/[locale]/teams/page";
 import { generateMetadata as weeklyCupMetadata } from "../app/(public)/[locale]/weekly-cup/page";
 import { PUBLIC_DOCUMENTS, findPublicDocument, writtenIn } from "../lib/publicDocuments";
 import { publicMetadataOf, publicPageMetadata } from "../lib/publicPage";
@@ -156,6 +157,7 @@ const ROUTE_METADATA: Readonly<
   howToPlay: howToPlayMetadata,
   strategy: strategyMetadata,
   about: aboutMetadata,
+  teams: teamsMetadata,
   dailyPyramid: dailyPyramidMetadata,
   // Classic Domino's rules page: in a build with Classic on (`classicRulesPublicPage.test.ts`).
   classicRules: classicRulesMetadata,

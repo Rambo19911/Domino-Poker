@@ -14,6 +14,7 @@ export const VISIT_LANDINGS = [
   "howToPlay",
   "strategy",
   "about",
+  "teams",
   "dailyPyramid",
   "classicRules",
   "fivesRules",

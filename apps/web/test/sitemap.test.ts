@@ -30,8 +30,8 @@ const EXPECTED_URLS = [
   "https://domino-poker.com/lv/how-to-play",
   "https://domino-poker.com/lv/strategy",
   "https://domino-poker.com/lv/about",
-  // The Daily Pyramid's page is written in every language of the game.
-  ...LANGUAGES.map((code) => `https://domino-poker.com/${code}/daily-pyramid`)
+  // The pages about Teams and the Daily Pyramid are written in every language of the game.
+  ...LANGUAGES.flatMap((code) => [`https://domino-poker.com/${code}/teams`, `https://domino-poker.com/${code}/daily-pyramid`])
 ];
 
 /**

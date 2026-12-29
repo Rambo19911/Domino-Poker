@@ -1,0 +1,177 @@
+import { readFileSync } from "node:fs";
+
+import { TEAM_CONFIG } from "@domino-poker/shared";
+import { describe, expect, it } from "vitest";
+
+import * as home from "../../app/(public)/[locale]/page";
+import * as route from "../../app/(public)/[locale]/teams/page";
+import sitemap from "../../app/sitemap";
+import { SCENES } from "../../components/teams/TeamShow";
+import { getAppStrings, locales } from "../../lib/i18n";
+import { getPublicChrome } from "../../lib/publicNav";
+import { TEAMS_HASH, TEAMS_NAME } from "../../lib/teams/brand";
+import { teamsPageMessagesOf } from "../../lib/teams/pageTexts";
+import { teamRules } from "../../lib/teams/rulesDoc";
+import { teamsPage } from "../../lib/teams/rulesPage";
+import { teamMessagesOf, teamTexts } from "../../lib/teams/texts";
+import { LANGUAGES, NOT_FOUND, html, linksIn, mainOf, params, tags, textsIn, unescape } from "../publicPageKit";
+
+/**
+ * The public page about Teams as a visitor and a crawler get it: its address in the sitemap, its head and its HTML.
+ * No switch of a build is about it.
+ */
+
+const URLS = LANGUAGES.map((code) => `https://domino-poker.com/${code}/teams`);
+const page = (locale: string): Promise<string> => html(route.default, locale);
+const navOf = (markup: string) => linksIn(/<nav class="publicNav"[^>]*>([\s\S]*?)<\/nav>/u.exec(markup)?.[1] ?? "");
+/** The words of a heading or a paragraph, whatever is marked in it. */
+const plain = (markup: string): string => markup.replace(/<[^>]+>/gu, "").trim();
+const headings = (markup: string): string[] => tags(markup, "h2").map(plain);
+
+describe("the public page about Teams", () => {
+  it("is in the sitemap in each of the game's 21 languages", () => {
+    expect(sitemap().map(({ url }) => url).filter((url) => url.endsWith("/teams"))).toEqual(URLS);
+  });
+
+  it("has in every language its own title and description, itself as canonical, all 21 versions with x-default, and its sharing image", async () => {
+    const alternates = { ...Object.fromEntries(LANGUAGES.map((code, at) => [code, URLS[at]])), "x-default": URLS[0] };
+    for (const [index, locale] of LANGUAGES.entries()) {
+      const head = await route.generateMetadata(params(locale));
+      const { titleFirst, descriptionFirst, shareImageAltFirst: alt } = teamsPageMessagesOf(locale);
+      const [title, description] = [titleFirst, descriptionFirst].map((text) => text.replace("{site}", "Domino Poker"));
+      expect(head.title, locale).toEqual({ absolute: title });
+      expect(head.description, locale).toBe(description);
+      expect(head.alternates, locale).toEqual({ canonical: URLS[index], languages: alternates });
+      expect(head.openGraph, locale).toMatchObject({ url: URLS[index], title, description, siteName: "Domino Poker" });
+      expect(head.openGraph?.images, locale).toEqual([{ url: "https://domino-poker.com/images/teams-open-graph.jpg", width: 1200, height: 630, alt }]);
+      expect(head.robots, locale).toBeUndefined();
+    }
+  });
+
+  it("says in English, under one h1, what a team is, what it gives, that its coins are play money, and the rules", async () => {
+    const markup = await page("en");
+    expect(tags(markup, "h1")).toEqual(["Teams"]);
+    expect(headings(markup)).toEqual(["Ten players, one crest", "One bank for all", "Contents", "The team", "Joining", "Bank", "Requests", "Who can deposit", "Leader", "Leaving", "Disbanding"]);
+    const [, lead, crest, bank, coins] = tags(mainOf(markup), "p");
+    expect([lead, crest, bank, coins]).toEqual([
+      "In Domino Poker up to 10 players can form a team with a crest, a shared bank of coins and a chat of their own.",
+      "Found your own team or join one.",
+      "Anyone can pay in. Need coins? Just ask.",
+      "The coins are play money. They cannot be bought or sold and have no value outside the game."
+    ]);
+    // The lead says it by the configuration, the titles in words.
+    expect(TEAM_CONFIG.maxMembers).toBe(10);
+  });
+
+  it("says in every language the whole document, nothing left blank, and links each section of the rules from its contents", async () => {
+    for (const locale of LANGUAGES) {
+      const markup = await page(locale);
+      const { lead, coins, scenes, sections } = teamsPage(locale);
+      expect(sections, locale).toEqual(teamRules(teamTexts(locale)));
+      expect(tags(markup, "h1"), locale).toEqual([TEAMS_NAME]);
+      expect(headings(markup), locale).toEqual([...scenes.map(({ title }) => title.join(" ")), teamsPageMessagesOf(locale).contents, ...sections.map(({ title }) => title)]);
+      const said = sections.flatMap(({ blocks }) => blocks.flatMap((block) => (block.kind === "text" ? [block.text] : block.kind === "list" ? block.items : [])));
+      const main = textsIn(mainOf(markup));
+      expect(main, locale).toEqual(expect.arrayContaining([lead, coins, ...scenes.map(({ more }) => more), ...said]));
+      expect(main.join("\n"), locale).not.toMatch(/[{}|]/u);
+      const toc = /<nav class="publicToc"[^>]*>([\s\S]*?)<\/nav>/u.exec(markup)?.[1] ?? "";
+      expect(linksIn(toc).map((link) => link.href), locale).toEqual(sections.map(({ id }) => `#${id}`));
+      for (const { id } of sections) expect(markup.split(`id="${id}"`).length - 1, `${locale} ${id}`).toBe(1);
+    }
+  });
+
+  it("tells the scenes of the game's own presentation, each with its words and a still picture as large as the page says", async () => {
+    for (const locale of LANGUAGES) {
+      const t = teamTexts(locale);
+      const { scenes } = teamsPage(locale);
+      expect(scenes.map(({ title, more }) => [title.join("|"), more]), locale).toEqual(SCENES.map(({ words }) => words(t)));
+      const { crestImageAlt, bankImageAlt } = teamsPageMessagesOf(locale);
+      const shown = [...mainOf(await page(locale)).matchAll(/<img\s[^>]*src="\/assets[^>]*>/gu)].map(([tag]) => unescape(/ alt="([^"]*)"/u.exec(tag)?.[1] ?? ""));
+      expect(shown, locale).toEqual([crestImageAlt, bankImageAlt]);
+    }
+    const markup = mainOf(await page("en"));
+    for (const { picture } of teamsPage("en").scenes) {
+      expect(markup).toContain(`<img src="${picture.src}" width="${picture.width}" height="${picture.height}"`);
+      const bytes = readFileSync(new URL(`../../public${picture.src}`, import.meta.url));
+      // On clear ground: the extended form of WebP, which says its size in 24 bits, less one.
+      expect(bytes.toString("ascii", 12, 16), picture.src).toBe("VP8X");
+      expect([bytes.readUIntLE(24, 3) + 1, bytes.readUIntLE(27, 3) + 1], picture.src).toEqual([picture.width, picture.height]);
+    }
+    expect(markup).not.toMatch(/\.avif|<video/u);
+  });
+
+  it("shows one picture of the real screen, in two sizes, described and captioned in the page's language", async () => {
+    for (const locale of LANGUAGES) {
+      const main = mainOf(await page(locale));
+      const figures = [.../<figure[\s\S]*<\/figure>/u.exec(main)![0].matchAll(/<img\s[^>]*>/gu)].map((match) => unescape(match[0]));
+      const { tableImageAltFirst, tableImageCaptionFirst } = teamsPageMessagesOf(locale);
+      expect(figures, locale).toHaveLength(1);
+      expect(figures[0], locale).toContain('srcSet="/images/teams-800.webp 800w, /images/teams-1440.webp 1440w"');
+      expect(figures[0], locale).toContain(`alt="${tableImageAltFirst}"`);
+      expect(tags(main, "figcaption"), locale).toEqual([tableImageCaptionFirst]);
+    }
+  });
+
+  it("leads into the game, to Teams, by the first and the last link of the page, in its language", async () => {
+    for (const locale of LANGUAGES) {
+      const { play } = teamsPageMessagesOf(locale);
+      const way = { href: `/${TEAMS_HASH}`, hreflang: null, text: play };
+      const links = linksIn(mainOf(await page(locale)));
+      expect([links[0], links.at(-1)], locale).toEqual([way, way]);
+      expect(links.filter(({ href }) => href === way.href), locale).toHaveLength(2);
+    }
+  });
+
+  it("links to each of its 20 other languages, each named as that language names itself", async () => {
+    const names = getAppStrings("en");
+    for (const locale of LANGUAGES) {
+      const menu = /<details class="publicLangMenu">([\s\S]*?)<\/details>/u.exec(await page(locale))?.[1] ?? "";
+      expect(linksIn(menu), locale).toEqual(locales.filter(({ code }) => code !== locale).map(({ code, labelKey }) => ({ href: `/${code}/teams`, hreflang: code, text: names[labelKey] })));
+    }
+  });
+
+  it("is named by the game's own name in the navigation of every language, before the pages of the games", async () => {
+    const own = (locale: string) => ({ href: `/${locale}/teams`, hreflang: null, text: TEAMS_NAME });
+    for (const locale of LANGUAGES) expect(navOf(await page(locale)).slice(-2), locale).toEqual([own(locale), { href: `/${locale}/daily-pyramid`, hreflang: null, text: "Daily Pyramid" }]);
+    for (const locale of ["en", "lv"] as const) {
+      expect(getPublicChrome(locale).nav.teams, locale).toBe(TEAMS_NAME);
+      expect(navOf(await html(home.default, locale)), locale).toContainEqual(own(locale));
+    }
+  });
+
+  it("says nothing of what a team does not have yet", async () => {
+    const all = async (locale: string): Promise<string> => {
+      const { title, description } = await route.generateMetadata(params(locale));
+      return [JSON.stringify(title), description, await page(locale)].join("\n").toLowerCase();
+    };
+    expect(await all("en")).not.toMatch(/crystal|level|bonus|league|rating|soon/u);
+    // The word by its first letters: a language can bend its end.
+    for (const locale of LANGUAGES) expect(await all(locale), locale).not.toContain(teamMessagesOf(locale).tabCrystal.slice(0, 5).toLowerCase());
+  });
+
+  it("leaves no English in another language's page", async () => {
+    const english = new Set(textsIn(await page("en")));
+    const names = getAppStrings("en");
+    const shared = new Set<string>(["Domino Poker", TEAMS_NAME, "Daily Pyramid", ...locales.map((entry) => names[entry.labelKey])]);
+    for (const locale of LANGUAGES.filter((code) => code !== "en")) {
+      const same = textsIn(await page(locale)).filter((text) => english.has(text) && !shared.has(text));
+      // A bank is a bank in more languages than one.
+      expect(same.filter((text) => text !== "Bank"), locale).toEqual([]);
+    }
+  });
+
+  it("describes itself to machines as the page it is, in its language, and claims no game entity the site does not describe", async () => {
+    for (const [index, locale] of LANGUAGES.entries()) {
+      const { title, description } = await route.generateMetadata(params(locale));
+      const blocks = tags(await page(locale), "script").map((block) => JSON.parse(block.replace(/\\u003c/gu, "<")) as unknown);
+      expect(blocks, locale).toEqual([
+        { "@context": "https://schema.org", "@type": "WebPage", "@id": `${URLS[index]}#webpage`, url: URLS[index], name: (title as { absolute: string }).absolute, description, inLanguage: locale }
+      ]);
+    }
+  });
+
+  it("is a 404 in a language the game does not have", async () => {
+    await expect(route.default(params("xx"))).rejects.toEqual(NOT_FOUND);
+    await expect(route.generateMetadata(params("xx"))).rejects.toEqual(NOT_FOUND);
+  });
+});

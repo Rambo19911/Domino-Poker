@@ -18,8 +18,8 @@ const CONFIG = cup.CUP_CONFIG;
 
 const urlsOf = (slug: string): string[] => LANGUAGES.map((code) => `https://domino-poker.com/${code}/${slug}`);
 const CUP_URLS = urlsOf("weekly-cup");
-/** Every build has it. */
-const PYRAMID_URLS = urlsOf("daily-pyramid");
+/** Every build has these. */
+const EVERY_BUILDS_URLS = [...urlsOf("teams"), ...urlsOf("daily-pyramid")];
 const CLASSIC_URLS = urlsOf("classic-domino-rules");
 const FIVES_URLS = urlsOf("all-fives-rules");
 
@@ -62,19 +62,19 @@ describe("the Weekly Cup's public page, in a build with the cup on", () => {
   it("is in the sitemap in each of the game's 21 languages, beside the addresses the site had", async () => {
     const { sitemap } = await site("on");
     const urls = sitemap().map((entry) => entry.url);
-    expect([...urls].sort()).toEqual([...SITE_URLS, ...PYRAMID_URLS, ...CUP_URLS].sort());
+    expect([...urls].sort()).toEqual([...SITE_URLS, ...EVERY_BUILDS_URLS, ...CUP_URLS].sort());
     expect(new Set(urls).size).toBe(urls.length);
   });
 
   it("is one more document of the registry in every language, and the registry stays whole", async () => {
     const { registry, pages, i18n } = await site("on");
     expect(i18n.locales.map((entry) => entry.code)).toEqual([...LANGUAGES]);
-    expect(pages.PUBLIC_PAGES).toEqual(["home", "rules", "howToPlay", "strategy", "about", "dailyPyramid", "weeklyCup"]);
+    expect(pages.PUBLIC_PAGES).toEqual(["home", "rules", "howToPlay", "strategy", "about", "teams", "dailyPyramid", "weeklyCup"]);
     const own = registry.PUBLIC_DOCUMENTS.filter((doc) => doc.page === "weeklyCup");
     expect(own.map((doc) => doc.url)).toEqual(CUP_URLS);
     expect(own.map((doc) => doc.locale)).toEqual([...LANGUAGES]);
     expect(registry.writtenIn("weeklyCup")).toEqual([...LANGUAGES]);
-    expect(registry.PUBLIC_DOCUMENTS).toHaveLength(SITE_URLS.length - 1 + PYRAMID_URLS.length + CUP_URLS.length);
+    expect(registry.PUBLIC_DOCUMENTS).toHaveLength(SITE_URLS.length - 1 + EVERY_BUILDS_URLS.length + CUP_URLS.length);
     expect(registry.validatePublicDocuments(registry.PUBLIC_DOCUMENTS)).toEqual([]);
   });
 
@@ -235,6 +235,7 @@ describe("the Weekly Cup's public page, in a build with the cup on", () => {
       { href: "/en/how-to-play", hreflang: null, text: "How to play" },
       { href: "/en/strategy", hreflang: null, text: "Strategy" },
       { href: "/en/about", hreflang: null, text: "About" },
+      { href: "/en/teams", hreflang: null, text: "Teams" },
       { href: "/en/daily-pyramid", hreflang: null, text: "Daily Pyramid" },
       { href: "/en/weekly-cup", hreflang: null, text: "Weekly Challenge" }
     ]);
@@ -242,8 +243,8 @@ describe("the Weekly Cup's public page, in a build with the cup on", () => {
     // The site's own pages lead to it, too, and its home page tells of the tournament.
     expect(tags(await html(home.default, "en"), "h2")).toContain("The Weekly Challenge");
     expect(linksIn(navOf(await html(home.default, "lv")) ?? "").at(-1)).toEqual({ href: "/lv/weekly-cup", hreflang: null, text: "Nedēļas izaicinājums" });
-    // In a language the site's section is not written in, only the Daily Pyramid's page is beside this one.
-    expect(linksIn(navOf(await html(route.default, "de")) ?? "").map((link) => link.href)).toEqual(["/de/daily-pyramid", "/de/weekly-cup"]);
+    // In a language the site's section is not written in, only the pages of every build are beside this one.
+    expect(linksIn(navOf(await html(route.default, "de")) ?? "").map((link) => link.href)).toEqual(["/de/teams", "/de/daily-pyramid", "/de/weekly-cup"]);
   });
 
   it("names its navigation link as the page itself is headed: by the tournament's own name", async () => {
@@ -287,12 +288,12 @@ describe("the Weekly Cup's public page, in a build with the cup on", () => {
 describe("the Weekly Cup's public page, in a build without the cup", () => {
   it("is not in the sitemap: the site's addresses are the ones it had", async () => {
     const { sitemap } = await site("");
-    expect(sitemap().map((entry) => entry.url).sort()).toEqual([...SITE_URLS, ...PYRAMID_URLS].sort());
+    expect(sitemap().map((entry) => entry.url).sort()).toEqual([...SITE_URLS, ...EVERY_BUILDS_URLS].sort());
   });
 
   it("is no document of the registry, and is built at no address", async () => {
     const { registry, pages, route } = await site("");
-    expect(pages.PUBLIC_PAGES).toEqual(["home", "rules", "howToPlay", "strategy", "about", "dailyPyramid"]);
+    expect(pages.PUBLIC_PAGES).toEqual(["home", "rules", "howToPlay", "strategy", "about", "teams", "dailyPyramid"]);
     expect(registry.PUBLIC_DOCUMENTS.filter((doc) => doc.page === "weeklyCup")).toEqual([]);
     expect(route.generateStaticParams()).toEqual([]);
   });
@@ -310,7 +311,7 @@ describe("the Weekly Cup's public page, in a build without the cup", () => {
     for (const locale of ["en", "lv"]) {
       const markup = await html(home.default, locale);
       expect(linksIn(markup).filter((link) => link.href.includes("weekly-cup") || link.href.includes("#cup")), locale).toEqual([]);
-      expect(linksIn(navOf(markup) ?? ""), locale).toHaveLength(6);
+      expect(linksIn(navOf(markup) ?? ""), locale).toHaveLength(7);
       expect(tags(markup, "h2"), locale).not.toContain(locale === "en" ? "The Weekly Challenge" : "Nedēļas izaicinājums");
     }
   });
@@ -330,8 +331,8 @@ describe("the Weekly Cup's public page, in a build without the cup", () => {
 });
 
 describe("the builds there are: with and without the cup, Classic Domino and All Fives", () => {
-  const SITE = ["home", "rules", "howToPlay", "strategy", "about", "dailyPyramid"];
-  const ALWAYS = [...SITE_URLS, ...PYRAMID_URLS];
+  const SITE = ["home", "rules", "howToPlay", "strategy", "about", "teams", "dailyPyramid"];
+  const ALWAYS = [...SITE_URLS, ...EVERY_BUILDS_URLS];
   const BUILDS: readonly { cupMode: Switch; classicMode: Switch; fivesMode: Switch; pages: string[]; urls: string[] }[] = [
     { cupMode: "", classicMode: "", fivesMode: "", pages: SITE, urls: ALWAYS },
     { cupMode: "", classicMode: "on", fivesMode: "", pages: [...SITE, "classicRules"], urls: [...ALWAYS, ...CLASSIC_URLS] },
@@ -362,6 +363,7 @@ describe("the builds there are: with and without the cup, Classic Domino and All
       { href: "/en/how-to-play", hreflang: null, text: "How to play" },
       { href: "/en/strategy", hreflang: null, text: "Strategy" },
       { href: "/en/about", hreflang: null, text: "About" },
+      { href: "/en/teams", hreflang: null, text: "Teams" },
       { href: "/en/daily-pyramid", hreflang: null, text: "Daily Pyramid" },
       { href: "/en/classic-domino-rules", hreflang: null, text: "Classic Domino rules" },
       { href: "/en/weekly-cup", hreflang: null, text: "Weekly Challenge" }
@@ -370,12 +372,13 @@ describe("the builds there are: with and without the cup, Classic Domino and All
     expect(linksIn(navOf(await html(home.default, "lv")) ?? "").slice(-2).map((link) => link.text)).toEqual(["Classic Domino noteikumi", "Nedēļas izaicinājums"]);
   });
 
-  it("with both, the two pages lead to each other, and to the Daily Pyramid's, in every other language too, each named as it is headed", async () => {
+  it("with both, the two pages lead to each other, and to those of every build, in every other language too, each named as it is headed", async () => {
     const { route, classicRoute } = await site("on", "on");
     for (const locale of LANGUAGES.filter((code) => code !== "en" && code !== "lv")) {
       const cupPage = await html(route.default, locale);
       const rulesPage = await html(classicRoute.default, locale);
       const expected = [
+        { href: `/${locale}/teams`, hreflang: null, text: "Teams" },
         { href: `/${locale}/daily-pyramid`, hreflang: null, text: "Daily Pyramid" },
         { href: `/${locale}/classic-domino-rules`, hreflang: null, text: tags(rulesPage, "h1")[0] },
         { href: `/${locale}/weekly-cup`, hreflang: null, text: tags(cupPage, "h1")[0] }

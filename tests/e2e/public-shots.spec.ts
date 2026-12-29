@@ -1,5 +1,5 @@
 import { dayDeal } from "@domino-poker/core/pyramid";
-import { seasonAt, TREE_STEPS, TROPHY_IDS, type DailyRewards, type FriendLists, type InvitedFriends, type PyramidDay, type social } from "@domino-poker/shared";
+import { crestCode, CREST_SIZES, parseCrest, seasonAt, TREE_STEPS, TROPHY_IDS, type DailyRewards, type FriendLists, type InvitedFriends, type KeptChat, type PyramidDay, type social } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
 
@@ -8,6 +8,8 @@ import { chatHistory, KEY, seatFrame, seatsOf, type SeatFrameInput } from "../..
 import { playedFrames } from "../../apps/web/test/cup/played";
 import { viewOf } from "../../apps/web/test/cup/views";
 import { keyOf } from "../../apps/web/test/publicKey";
+import { asLeader } from "../../apps/web/test/teams/answers";
+import { drawCrest } from "../../apps/server/src/teams/crestImage";
 import { CLASSIC_RUN } from "./classic-run";
 import { CUP_RUN, mockCup, mockLive, PLAYER, START, STATES, WEDNESDAY } from "./cup-mocks";
 import { playServer } from "./decor-parts";
@@ -279,6 +281,98 @@ test("the Domino Tree: its third step, with three fruits to collect", async ({ p
   await expect(page.locator(".treeFruit")).toHaveCount(3);
   await settle(page);
   await page.screenshot({ path: `${dir}/domino-tree.png` });
+});
+
+/** A team by an invented name, led by the player: who is in it, their face, what they wear, and how many hours ago they were here; 0: they are here now. */
+const OWLS = ([
+  ["Marta", 1, 0, { frame: "frame.gold-casino", title: "title.cool-head" }],
+  ["Ilze", 17, 0, {}],
+  ["Aleks77", 7, 0, { plate: "plate.gold" }],
+  ["Nora", 32, 0, {}],
+  ["Tuisku", 35, 0, { frame: "frame.royal-velvet" }],
+  ["Marcin", 12, 0.5, {}],
+  ["Bram", 34, 2, {}],
+  ["Lina", 36, 26, {}],
+  ["Viktor", 14, 50, {}]
+] as const).map(([name, face, hoursAway, loadout], nth) => ({
+  player: { u: nth === 0 ? PLAYER.publicKey : keyOf(name), name, avatar: avatarOf(face) },
+  loadout,
+  isLeader: nth === 0,
+  presence: hoursAway === 0 ? ({ online: true } as const) : { online: false as const, seenAt: WEDNESDAY - hoursAway * 3_600_000 },
+  canLead: nth !== 0,
+  removal: nth === 0 ? null : { share: 0 }
+}));
+const owl = (name: string): social.Person => OWLS.find(({ player }) => player.name === name)!.player;
+const ASKED = { requestId: "request-2", player: owl("Tuisku"), amount: 500_000, reason: "Same room as Nora" };
+const TEAM = asLeader({
+  name: "Night Owls",
+  tag: "OWL",
+  crest: crestCode({ shield: "heater", pattern: "rays", figure: "owl", ground: "emerald", accent: "gold", frame: "gold" }),
+  bank: 6_240_000,
+  members: OWLS,
+  requests: [{ ...ASKED, at: WEDNESDAY - 6 * 60_000 }],
+  applicants: [{ u: keyOf("Kestrel"), name: "Kestrel", avatar: avatarOf(11) }],
+  nextLeader: owl("Ilze")
+});
+/** What was written and done today, each so many minutes ago. */
+const TALK: readonly (readonly [minutes: number, line: object])[] = [
+  [212, { kind: "joined", player: owl("Bram") }],
+  [208, { kind: "text", author: owl("Ilze"), text: "Welcome, Bram!" }],
+  [96, { kind: "deposit", player: owl("Aleks77"), amount: 750_000 }],
+  [58, { kind: "text", author: owl("Ilze"), text: "Who plays tonight?" }],
+  [55, { kind: "text", author: owl("Aleks77"), text: "Me. The room opens at 20:00, two seats are free." }],
+  [41, { kind: "text", author: owl("Marcin"), text: "Wchodzę! Do zobaczenia o ósmej." }],
+  [23, { kind: "request", player: owl("Nora"), requestId: "request-1", amount: 500_000, reason: "Room at 20:00" }],
+  [21, { kind: "granted", player: owl("Nora"), by: owl("Marta"), amount: 500_000 }],
+  [19, { kind: "text", author: owl("Nora"), text: "Thank you! I will bring it back with a win." }],
+  [6, { kind: "request", ...ASKED }],
+  [2, { kind: "text", author: owl("Marta"), text: "One moment. Good luck tonight, Owls!" }]
+];
+const CHAT: KeptChat = {
+  teamId: TEAM.teamId,
+  lines: TALK.map(([minutes, line], nth) => ({ seq: nth + 1, at: WEDNESDAY - minutes * 60_000, ...line }) as social.TeamLine),
+  requests: [
+    { requestId: "request-1", state: "approved", granted: 500_000, answer: null },
+    { requestId: ASKED.requestId, state: "open", granted: null, answer: null }
+  ],
+  readSeq: TALK.length
+};
+
+/** The hall of the team, with its crest as the server draws it. */
+async function openTeams(page: Page, size: { readonly width: number; readonly height: number }): Promise<void> {
+  await page.setViewportSize(size);
+  await mockCup(page, STATES.notRegistered);
+  const online = OWLS.filter(({ player, presence }) => presence.online && player.u !== PLAYER.publicKey).map(({ player: { u } }) => ({ u, friend: false, online: true as const, place: u === keyOf("Ilze") ? ({ kind: "poker", state: "playing" } as const) : null }));
+  await mockSocial(page, { online });
+  await serve(page, answers({ "/teams/mine": TEAM, "/teams/chat": CHAT, "/teams/chat/read": { readSeq: CHAT.readSeq }, "/switches": { off: [] } }));
+  await page.route(
+    (url) => Number(url.port) === serverPort && url.pathname.startsWith("/teams/crest/"),
+    async (route) => {
+      const { pathname, searchParams } = new URL(route.request().url());
+      const pictures = await drawCrest(parseCrest(pathname.split("/").at(-1)!)!);
+      await route.fulfill({ contentType: "image/webp", body: Buffer.from(pictures[CREST_SIZES.find((width) => String(width) === searchParams.get("s"))!]) });
+    }
+  );
+  await page.goto("/#teams");
+  await expect(page.locator(".teamsLayer h2")).toHaveText(TEAM.name);
+  await expect(page.locator(".tmChat [data-seq]")).toHaveCount(CHAT.lines.length);
+  await expect(page.locator(".tmArt > img")).toHaveJSProperty("naturalWidth", CREST_SIZES.at(-1));
+  // The way out has the focus as the screen opens, and shows it.
+  await page.locator(".tmCorner button").last().blur();
+}
+
+test("Teams: the screen of a team, with its bank, its people and its chat", async ({ page }) => {
+  await openTeams(page, WIDE);
+  await settle(page);
+  await page.screenshot({ path: `${dir}/teams.png` });
+});
+
+test("Teams: the crest on its stand, with nothing before it", async ({ page }) => {
+  await openTeams(page, SHARE);
+  // What stands beside the hall is out of the way, equally much on either side.
+  await page.addStyleTag({ content: ".tmHead, .tmCorner, .tmTeam, .tmChat, .cupPanel::before, .cupPanel::after { visibility: hidden } .tmRoom { grid-template-columns: 1fr 3fr 1fr }" });
+  await settle(page);
+  await page.screenshot({ path: `${dir}/teams-share.png` });
 });
 
 test("the Weekly Cup: its lobby as a guest finds it", async ({ page }) => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { PUBLIC_DOCUMENTS } from "../lib/publicDocuments";
 import { PUBLIC_PAGES } from "../lib/publicPages";
 import {
   GAME_PATH,
@@ -16,6 +17,7 @@ import {
   publicPath
 } from "../lib/site";
 import { locales } from "../lib/i18n";
+import { LANGUAGES } from "./publicPageKit";
 
 // D1 maršrutu modelis, ierakstīts VERBĀLI. Ja kāds nomaina slug vai valodas
 // prefiksu, canonical, `hreflang` un sitemap sāktu klusi novirzīties viens no otra —
@@ -26,12 +28,14 @@ const EXPECTED_ROUTES = [
   "/en/how-to-play",
   "/en/strategy",
   "/en/about",
+  "/en/teams",
   "/en/daily-pyramid",
   "/lv",
   "/lv/rules",
   "/lv/how-to-play",
   "/lv/strategy",
   "/lv/about",
+  "/lv/teams",
   "/lv/daily-pyramid"
 ];
 
@@ -82,7 +86,7 @@ describe("site konfigurācija", () => {
   });
 
   it("a page about a part of the game is a page of the build only with that part on, after the site's own", () => {
-    const site = ["home", "rules", "howToPlay", "strategy", "about", "dailyPyramid"];
+    const site = ["home", "rules", "howToPlay", "strategy", "about", "teams", "dailyPyramid"];
     expect(publicPages({ classic: false, fives: false, cup: false })).toEqual(site);
     expect(publicPages({ classic: true, fives: false, cup: false })).toEqual([...site, "classicRules"]);
     expect(publicPages({ classic: false, fives: false, cup: true })).toEqual([...site, "weeklyCup"]);
@@ -91,6 +95,11 @@ describe("site konfigurācija", () => {
     expect(publicPages({ classic: true, fives: true, cup: true })).toEqual(Object.keys(PAGE_SLUGS));
     // The tests run as a build without Classic and without the cup does.
     expect(PUBLIC_PAGES).toEqual(site);
+  });
+
+  it("the page about Teams is a page of every build, at one address in each of the game's 21 languages", () => {
+    for (const classic of [false, true]) for (const cup of [false, true]) expect(publicPages({ classic, fives: classic, cup })).toContain("teams");
+    expect(PUBLIC_DOCUMENTS.filter(({ page }) => page === "teams").map(({ path }) => path)).toEqual(LANGUAGES.map((code) => `/${code}/teams`));
   });
 
   it("the page of All Fives' rules is a page of the build only with both Classic Domino and All Fives on, after Classic's", () => {

@@ -157,7 +157,7 @@ describe("All Fives' public rules page, in a build with All Fives on", () => {
     const { route, i18n } = await site("on");
     const english = new Set(textsIn(await html(route.default, "en")));
     const names = i18n.getAppStrings("en");
-    const shared = new Set<string>(["Domino Poker", "Daily Pyramid", "Lightning", ...i18n.locales.map((entry) => names[entry.labelKey])]);
+    const shared = new Set<string>(["Domino Poker", "Teams", "Daily Pyramid", "Lightning", ...i18n.locales.map((entry) => names[entry.labelKey])]);
     for (const locale of LANGUAGES.filter((code) => code !== "en")) {
       expect(textsIn(await html(route.default, locale)).filter((text) => english.has(text) && !shared.has(text)), locale).toEqual([]);
     }
