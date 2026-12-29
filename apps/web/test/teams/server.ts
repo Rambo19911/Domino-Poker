@@ -40,15 +40,29 @@ export const server = {
   presses: new Set<unknown>()
 };
 
-/** What a press does, once: it puts its `amount`, if it has one, into the bank. */
-function press({ pressId, amount }: Came["body"]): object {
-  const isNew = pressId === undefined || !server.presses.has(pressId);
-  if (isNew && typeof amount === "number") {
-    server.purse -= amount;
-    server.bank += amount;
+const sumOf = (items: readonly { readonly amount: number }[]): number => items.reduce((sum, { amount }) => sum + amount, 0);
+
+/** What a press does to the bank and to the purse of who pressed, once: a gift to each goes to all the page knows of, and who gives is one of them. */
+function movedBy(path: string, body: Came["body"]): { readonly bank: number; readonly purse: number } {
+  const { amount = 0, player, items = [] } = body as { readonly amount?: number; readonly player?: string | null; readonly items?: readonly { readonly amount: number }[] };
+  if (path === "deposit") return { bank: amount, purse: -amount };
+  if (path === "grant") return { bank: -sumOf(items), purse: 0 };
+  if (path !== "give") return { bank: 0, purse: 0 };
+  const members = server.mine === null || server.mine.role === "none" ? 0 : server.mine.members.length;
+  return player === null ? { bank: -amount * members, purse: amount } : { bank: -amount, purse: 0 };
+}
+
+/** A press is known again by its id, and an approval by the requests it is of. */
+function press({ path, body }: Came): object {
+  const name = path === "grant" ? JSON.stringify(body.items) : body.pressId;
+  const isNew = name === undefined || !server.presses.has(name);
+  if (isNew) {
+    const { bank, purse } = movedBy(path, body);
+    server.purse += purse;
+    server.bank += bank;
   }
-  server.presses.add(pressId);
-  return { isNew, balance: server.purse };
+  server.presses.add(name);
+  return { isNew, balance: server.purse, requestId: "request-new" };
 }
 
 const offline = (): never => {
@@ -62,7 +76,7 @@ function toPress(came: Came): Response {
   if (typeof fate === "number") return Response.json({ error: "whatever" }, { status: fate });
   if (typeof fate === "string" && fate !== "lost") return Response.json({ error: fate }, { status: fate === "switched_off" ? 503 : 409 });
   if (typeof fate === "object" && "refused" in fate) return Response.json(fate.refused, { status: 409 });
-  const said = press(came.body);
+  const said = press(came);
   if (fate === "lost") return offline();
   return Response.json(typeof fate === "object" ? fate.says : said);
 }

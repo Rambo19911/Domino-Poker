@@ -13,6 +13,8 @@ function inShort(message: social.ServerMessage): string {
   switch (message.type) {
     case "SOCIAL_STATE":
       return `state${numbers}`;
+    case "SOCIAL_COINS":
+      return `coins ${message.balance}`;
     case "SOCIAL_TEAM_LINE":
       return `${message.line.seq} ${message.line.kind}${"text" in message.line ? ` "${message.line.text}"` : ""}${mark}${numbers}`;
     case "SOCIAL_TEAM_REQUEST":
@@ -300,7 +302,7 @@ describeTeamsOverHttp("the chat of a team", (world) => {
     it("who founds a team hears so on their other devices", async () => {
       const ann = await come("ann");
       const teamId = await found("ann");
-      expect(await told(ann)).toEqual([["state 0/0", "1 created 0/0", "self 0/0"]]);
+      expect(await told(ann)).toEqual([["state 0/0", "coins 0", "1 created 0/0", "self 0/0"]]);
       await say("ann", teamId, "Hello");
       expect(await told(ann)).toEqual([['2 text "Hello" 0/0']]);
     });
@@ -334,7 +336,7 @@ describeTeamsOverHttp("the chat of a team", (world) => {
       expect(await press("ann", "grant", { teamId, items: [{ requestId, amount: 30 }] })).toEqual({ isNew: true });
       expect((await told(ann!, ben!, cid!)).map((news) => news.slice(1))).toEqual([
         ["5 granted 1/0", "request approved 30 1/0"],
-        ["5 granted! 0/0", "request approved 30 0/0"],
+        ["coins 30", "5 granted! 0/0", "request approved 30 0/0"],
         ["5 granted 2/0", "request approved 30 2/0"]
       ]);
       await press("ben", "request/cancel", { teamId, requestId: await ask("ben", teamId, 40) });
@@ -349,9 +351,9 @@ describeTeamsOverHttp("the chat of a team", (world) => {
 
     it("what the leader gives to each is a notice for all others, and new to all but the leader", async () => {
       expect(await press("ann", "give", { teamId, pressId: newPress(), amount: 10, player: null })).toEqual({ isNew: true });
-      expect(await told(ann!, ben!, cid!)).toEqual([["4 gaveEach 0/0"], ["4 gaveEach! 1/0"], ["4 gaveEach! 1/0"]]);
+      expect(await told(ann!, ben!, cid!)).toEqual([["coins 10", "4 gaveEach 0/0"], ["coins 10", "4 gaveEach! 1/0"], ["coins 10", "4 gaveEach! 1/0"]]);
       expect(await press("ann", "give", { teamId, pressId: newPress(), amount: 10, player: await keyOf("ben") })).toEqual({ isNew: true });
-      expect(await told(ann!, ben!, cid!)).toEqual([["5 granted 0/0"], ["5 granted! 1/0"], ["5 granted 2/0"]]);
+      expect(await told(ann!, ben!, cid!)).toEqual([["5 granted 0/0"], ["coins 20", "5 granted! 1/0"], ["5 granted 2/0"]]);
     });
   });
 
@@ -397,7 +399,7 @@ describeTeamsOverHttp("the chat of a team", (world) => {
       await told(ann, ben);
       pass(7 * DAY);
       await round();
-      expect(await told(ann, ben)).toEqual([["self 0/0"], ["self 0/0"]]);
+      expect(await told(ann, ben)).toEqual([["coins 500", "self 0/0"], ["coins 500", "self 0/0"]]);
       expect(await say("ben", teamId, "Is it over?")).toBe("409 not_member");
     });
 

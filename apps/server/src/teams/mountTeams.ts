@@ -50,7 +50,12 @@ const RESULTS_LATE_MS = 2 * 60_000;
 
 /** Teams, as the server runs them. To be called before anybody can come (`TeamService.start`). */
 export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModule> {
-  const { db, clock, hub, words, wire, arePayoutsOn, onBalance, log } = options;
+  const { db, clock, hub, words, wire, arePayoutsOn, log } = options;
+  // A page at a table hears it on the line of the games; one in the lobby has the social line alone.
+  const onBalance = (userId: string, balance: number): void => {
+    options.onBalance(userId, balance);
+    hub.toUser(userId, { type: "SOCIAL_COINS", balance });
+  };
   const onlineSince = (userId: string): number | undefined => hub.onlineSince(userId);
   const start: ServerStart = { at: clock(), lastSightBefore: await lastSight(db) };
   const crests = new Crests({ store: options.pictures, draw: options.draw ?? drawCrest, clock, onFailure: (error) => log(`[teams] a crest could not be drawn: ${failureKind(error)}`) });
@@ -59,7 +64,7 @@ export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModul
   const [store, lines] = [new TeamStore(db, presence), new TeamChatStore(db)];
   const news = new TeamNews({ teams: store, chat: lines, hub, wire, clock, log });
   const tell = news.tell.bind(news);
-  const service = await TeamService.start({ ...options, crests, onlineSince, tell });
+  const service = await TeamService.start({ ...options, crests, onlineSince, tell, onBalance });
   const rounds = new Rounds({
     store,
     chat: lines,

@@ -6,6 +6,7 @@ import { formatInstant } from "../text/format";
 import type { TextParams } from "../text/translate";
 import type { Deed, Refused } from "./teamsApi";
 import { teamTexts } from "./texts";
+import type { NotDone } from "./useDeeds";
 
 /** A text without a number of days or the like. */
 type Key = { readonly [Name in keyof TeamsMessages]: TeamsMessages[Name] extends string ? Name : never }[keyof TeamsMessages];
@@ -77,10 +78,16 @@ export function refusalText(locale: Locale, deed: Deed, refused: Refused, about:
   const says = SAYS[refused.error];
   const key = typeof says === "string" ? says : (says[deed] ?? says.otherwise);
   const params = { ...paramsOf(refused), ...(about.name === undefined ? {} : { name: about.name }) };
-  if (key !== "payoutsWait") return teamTexts(locale)(key, params);
-  const { payoutsFrom = null } = about;
-  return payoutsFrom === null ? teamTexts(locale)("payoutsPaused") : teamTexts(locale)(key, { when: formatInstant(locale, payoutsFrom, "full") });
+  return key === "payoutsWait" ? nothingOutText(locale, about.payoutsFrom ?? null) : teamTexts(locale)(key, params);
 }
+
+/** That the bank gives nothing out now: until when, or `null` as long as nobody has said so. */
+export const nothingOutText = (locale: Locale, payoutsFrom: number | null): string =>
+  payoutsFrom === null ? teamTexts(locale)("payoutsPaused") : teamTexts(locale)("payoutsWait", { when: formatInstant(locale, payoutsFrom, "full") });
+
+/** The same of the last press of a window or a list. One that was about nobody alone names nobody: whom it could not be done for the server says. */
+export const notDoneText = (locale: Locale, { deed, refused, about }: NotDone, payoutsFrom: number | null): string =>
+  refusalText(locale, deed, refused, { payoutsFrom, ...(about === "" ? {} : { name: about }) });
 
 function paramsOf(refused: Refused): TextParams {
   if (refused.error === "wallet_full") return { name: refused.walletFull.name, coins: refused.walletFull.room };

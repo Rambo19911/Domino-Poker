@@ -10,7 +10,7 @@ import type { Press } from "./useTeam";
 export interface NotDone {
   readonly deed: Deed;
   readonly refused: Refused;
-  /** The name of the team or the person it was about. */
+  /** The name of the team or the person it was about; empty: of nobody alone. */
   readonly about: string;
 }
 

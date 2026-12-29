@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { dayDeal } from "@domino-poker/core/pyramid";
-import { PYRAMID_CLEAR_COINS, pyramidDealText, SEASON_LOOKS, type cup, type DailyRewards, type FriendLists, type InvitedFriends, type PyramidDay, type PyramidFinished, type social, type TreeView, type update, type WheelView } from "@domino-poker/shared";
+import { PYRAMID_CLEAR_COINS, pyramidDealText, SEASON_LOOKS, type cup, type DailyRewards, type FriendLists, type InvitedFriends, type PublicKey, type PyramidDay, type PyramidFinished, type social, type TreeView, type update, type WheelView } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 
 import { friendTexts } from "../../apps/web/lib/friends/texts";
@@ -16,7 +16,7 @@ import { chatHistory, RESULT, seatFrame, seatsOf, type SeatFrameInput } from "..
 import { playedFrames } from "../../apps/web/test/cup/played";
 import { patronsOf, viewOf } from "../../apps/web/test/cup/views";
 import { keyOf } from "../../apps/web/test/publicKey";
-import { asLeader, asMember, person, toJoin } from "../../apps/web/test/teams/answers";
+import { asLeader, asMember, person, toJoin, wants } from "../../apps/web/test/teams/answers";
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE, mockCup, mockLive, START, STATES } from "./cup-mocks";
 import { openDomino } from "./full-tables";
@@ -566,6 +566,54 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await page.goto(`/#team=${code}`);
     await page.reload();
     await look("team-other", page.locator(".otherTeam"));
+  },
+
+  "the windows for coins out of a team's bank": async (page, look) => {
+    await signIn(page);
+    const words = teamTexts(look.language as Locale);
+    const [me, asks] = [{ ...person("Marta"), u: MARTA as PublicKey }, person("Long_Name_Of_20_Char")];
+    const [ann, ben, cid] = asLeader().members;
+    const reason = "A room with an entry of a million at nine, and after it the cup, for which I have not enough coins of my own any more";
+    const answers: Record<string, unknown> = {
+      ...accountAnswers(look.language),
+      "/teams/mine": asLeader({ bank: 888_888_888_888, members: [{ ...ann!, player: me }, { ...ben!, player: asks }, cid!], applicants: [], requests: [{ ...wants("Ben", 1_888_888_888), player: asks, reason }] })
+    };
+    await serve(page, answers);
+    await page.goto("/#teams");
+    if (look.phone) await page.getByRole("tab", { name: words("bank") }).click();
+    const [payout, row] = [page.locator(".tmAmount"), page.locator(".tmRequests li")];
+    const all = payout.getByRole("button", { name: words("all"), exact: true });
+    await open(row.locator(".openPlayer"), payout);
+    await look("team-give-less", payout, EVERY_THEME);
+    await payout.getByRole("textbox").fill("1999999999");
+    await look("team-give-more", payout);
+    await escape(page, payout);
+    const no = await open(row.locator('[data-is="no"]'), page.locator(".tmDecline"));
+    await no.getByRole("textbox").fill("After the cup");
+    await look("team-decline", no, EVERY_THEME);
+    await escape(page, no);
+    await open(page.getByRole("button", { name: words("take"), exact: true }), payout);
+    await all.click();
+    await look("team-take", payout);
+    await escape(page, payout);
+    if (look.phone) await page.getByRole("tab", { name: words("members") }).click();
+    const give = page.getByRole("menuitem", { name: words("giveCoins") });
+    await open(page.getByRole("button", { name: words("memberMore", { name: asks.name }) }), give);
+    await give.click();
+    await all.click();
+    await look("team-give", payout, EVERY_THEME);
+    await payout.getByRole("button", { name: words("toEach") }).click();
+    await look("team-give-each", payout);
+    await escape(page, payout);
+
+    answers["/teams/mine"] = asMember();
+    await page.reload();
+    if (look.phone) await page.getByRole("tab", { name: words("bank") }).click();
+    await open(page.getByRole("button", { name: words("request"), exact: true }), payout);
+    await payout.getByRole("textbox").last().fill(reason);
+    await look("team-request", payout);
+    await payout.getByRole("textbox").first().fill("999999999");
+    await look("team-request-too-much", payout);
   },
 
   "a friend who calls": async (page, look) => {

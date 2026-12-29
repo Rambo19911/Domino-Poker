@@ -165,23 +165,23 @@ function inside(mine: InTeam, me: PublicKey, link: AllHeard["link"], now: number
     closes: closing(mine, now),
     otherTeam: linkedTo === null || linkedTo.teamId === mine.teamId ? null : linkedTo
   };
-  const known = <Mate extends InTeam["members"][number]>(mates: readonly Mate[], can: (mate: Mate) => readonly MemberDeed[]) =>
+  const known = <Mate extends InTeam["members"][number]>(mates: readonly Mate[], can: (mate: Mate, isMe: boolean) => readonly MemberDeed[]) =>
     mates
       .map((mate) => {
         const isMe = mate.player.u === me;
-        return { ...mate, isMe, seen: seenAt(mate.presence, now), deeds: isMe ? OWN_DEEDS : can(mate) };
+        return { ...mate, isMe, seen: seenAt(mate.presence, now), deeds: can(mate, isMe) };
       })
       .sort((one, other) => daysAway(one.seen) - daysAway(other.seen));
-  if (mine.role === "member") return { ...mine, ...all, members: known(mine.members, () => []), may: { request: mine.may.request } };
+  if (mine.role === "member") return { ...mine, ...all, members: known(mine.members, (_mate, isMe) => (isMe ? ["leave"] : [])), may: { request: mine.may.request } };
   const { pay, disband } = mine.may;
-  return { ...mine, ...all, members: known(mine.members, (mate) => leadersDeeds(mate, pay)), may: { pay, disband } };
+  // An empty bank has nothing to give.
+  const canGive = pay && mine.bank > 0;
+  return { ...mine, ...all, members: known(mine.members, (mate, isMe) => leadersDeeds(mate, isMe, canGive)), may: { pay, disband } };
 }
 
-const OWN_DEEDS: readonly MemberDeed[] = ["leave"];
-
-function leadersDeeds({ canLead, removal }: As<"leader">["members"][number], canPay: boolean): readonly MemberDeed[] {
-  const can: Readonly<Record<Exclude<MemberDeed, "leave">, boolean>> = { give: canPay, leader: canLead, remove: removal !== null };
-  return (["give", "leader", "remove"] as const).filter((deed) => can[deed]);
+function leadersDeeds({ canLead, removal }: As<"leader">["members"][number], isMe: boolean, canGive: boolean): readonly MemberDeed[] {
+  const can: Readonly<Record<MemberDeed, boolean>> = { give: canGive, leader: canLead, remove: removal !== null, leave: isMe };
+  return (["give", "leader", "remove", "leave"] as const).filter((deed) => can[deed]);
 }
 
 function seenAt(presence: InTeam["members"][number]["presence"], now: number): Seen {

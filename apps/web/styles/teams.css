@@ -369,6 +369,15 @@
   padding-top: 7px;
 }
 
+/* Under all of the bank: nothing comes out of it now. */
+.tmNothingOut {
+  grid-column: 1 / -1;
+  margin: -4px 0 0;
+  color: var(--warning);
+  font-size: var(--tm-small);
+  line-height: 1.4;
+}
+
 /* The window in which coins change hands: what it is about, and beside it what is done. */
 .alertDialog.tmAmount {
   width: min(740px, 100%);
@@ -394,7 +403,7 @@
   text-align: center;
 }
 
-.tmAmountPicture > div {
+.tmAmountPicture > .tmSafe + div {
   --largest: 30px;
   width: 100%;
   color: var(--text-secondary);
@@ -411,6 +420,158 @@
 .tmAmountPicture .tmBankSum {
   margin: 0 auto;
   transform-origin: 50%;
+}
+
+/* Whom the coins go to, as large as there is room for it: their face, their name, and what they have asked for. */
+:is(.tmAmountPicture, .tmWhoAsks) .lobbyProfileAvatarWrap {
+  --face: 176px;
+  width: var(--face);
+  height: var(--face);
+}
+
+:is(.tmAmountPicture, .tmWhoAsks) .lobbyProfileAvatar {
+  border: 0;
+  box-shadow: none;
+}
+
+.tmGets {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  min-width: 0;
+  max-width: 100%;
+  padding-top: 16px;
+}
+
+.tmGets > strong {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 20px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tmGets > .tmAsks {
+  color: var(--text-primary);
+  font-size: 15px;
+}
+
+.tmGets > .tmAsks > q {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-secondary);
+}
+
+.tmEverybody {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.tmEverybody > .cupAvatar {
+  width: 48px;
+  height: 48px;
+}
+
+/* One of two, side by side. */
+.tmToWhom {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 4px;
+  border-radius: var(--radius-lg);
+  background: rgb(var(--shadow-rgb) / 0.3);
+}
+
+.tmToWhom > button {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tmToWhom > button[aria-pressed="true"] {
+  background: rgb(var(--primary-rgb) / 0.18);
+  color: var(--text-primary);
+}
+
+.tmToWhom > button:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .tmToWhom > button:not([aria-pressed="true"]):hover {
+    color: var(--text-primary);
+  }
+}
+
+/* How much room is left for the reason stands where another field says what is wrong with it. */
+.tmReason {
+  position: relative;
+  margin-top: 14px;
+}
+
+.tmReason .uiField .uiFieldInput {
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.tmReason .uiFieldLabel {
+  margin-right: 72px;
+}
+
+.tmCount {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The leader's no: who asks and for what, why not, and one button. */
+.alertDialog.tmDecline {
+  width: min(460px, 100%);
+}
+
+.tmDecline > .dialogScroll {
+  padding: 20px 26px 26px;
+}
+
+.tmWhoAsks {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+
+.tmWhoAsks .lobbyProfileAvatarWrap {
+  --face: 72px;
+}
+
+.tmWhoAsks > .tmGets {
+  gap: 4px;
+  justify-items: start;
+  padding-top: 0;
+  text-align: left;
+}
+
+.tmDecline .tmReason {
+  margin-top: 18px;
 }
 
 .tmAmount .cupDonateAmounts {
@@ -480,6 +641,7 @@
 
 .tmSums {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 5px;
   margin: 16px 0 0;
   font-size: 15px;
@@ -493,11 +655,16 @@
   justify-content: space-between;
 }
 
+/* A long name gives way to the sum. */
 .tmSums dt {
+  overflow: hidden;
   color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tmSums dd {
+  flex: none;
   margin: 0;
   color: var(--coin);
   font-size: 17px;
@@ -762,6 +929,33 @@
     transform-origin: 0 50%;
   }
 
+  .tmAmountPicture .lobbyProfileAvatarWrap {
+    --face: 72px;
+  }
+
+  .tmAmountPicture > .tmGets {
+    gap: 2px;
+    justify-self: start;
+    justify-items: start;
+    padding-top: 0;
+  }
+
+  .tmEverybody {
+    grid-column: 1 / -1;
+    gap: 6px;
+    align-items: center;
+    min-height: 72px;
+  }
+
+  .tmEverybody > .cupAvatar {
+    width: 32px;
+    height: 32px;
+  }
+
+  .tmDecline > .dialogScroll {
+    padding: 16px 18px 20px;
+  }
+
   /* When it was says the day over it; the hour, and what was in the bank then, have no room beside the names. */
   .tmHistory > .dialogScroll {
     grid-template-columns: auto minmax(0, 1fr) max-content;
@@ -804,6 +998,260 @@
   .tmHistory > .cupDialogHead > .uiIconButton {
     grid-column: 3;
   }
+}
+
+/* ── What waits for the leader ───────────────────────────────────────────── */
+/* The keyboard comes back to the list when what was pressed in it is gone. */
+.tmRequests:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.tmRequests > header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  padding-bottom: 4px;
+}
+
+.tmRequests h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* The gold and the size of the number on the crest in the lobby. */
+.tmNumber {
+  min-width: 21px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: var(--radius-pill);
+  background: var(--coin);
+  color: var(--on-primary);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  line-height: 21px;
+  text-align: center;
+}
+
+/* One tick for all: the same tick as in the rows, right over theirs. */
+.uiButton.tmApproveAll {
+  gap: 8px;
+  min-height: 32px;
+  margin-right: -8px;
+  padding: 0 7px 0 10px;
+  border: 1px solid rgb(var(--text-primary-rgb) / 0.2);
+  border-radius: 10px;
+  background: none;
+  color: var(--text-primary);
+  font-size: var(--tm-small);
+}
+
+.tmApproveAll > .iconSvg {
+  width: 24px;
+  height: 24px;
+  color: var(--online);
+  stroke-width: 3;
+}
+
+@media (hover: hover) {
+  .uiButton.tmApproveAll:not([aria-disabled]):hover {
+    border-color: var(--online);
+    background: rgb(var(--online-rgb) / 0.1);
+  }
+}
+
+.tmLeft {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--tm-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.tmLeft > b {
+  color: var(--coin);
+}
+
+.tmApproveAll + .tmLeft {
+  flex-basis: 100%;
+  text-align: right;
+}
+
+.tmRequests li {
+  --face: 30px;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--face) minmax(0, 1fr) auto;
+  gap: 0 10px;
+  align-items: center;
+  min-height: 42px;
+  margin: 0 -8px;
+  padding: 3px 8px;
+  border-radius: var(--radius-md);
+}
+
+.tmRequests .cupAvatar {
+  box-sizing: border-box;
+  width: var(--face);
+  height: var(--face);
+}
+
+.tmRequests .openPlayer {
+  --open-ring: 2px;
+  --open-out: -2px;
+  border-radius: inherit;
+}
+
+@media (hover: hover) {
+  .tmRequests .openPlayer:hover {
+    background: rgb(var(--primary-rgb) / 0.07);
+  }
+}
+
+.tmRequests li p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--tm-small);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.tmRequests li p.tmAskName {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  color: var(--text-primary);
+  font-size: inherit;
+}
+
+/* A long name gives way to when it was. */
+.tmAskName > :first-child {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tmAskName > .plateStripe {
+  --stripe-out: 5px;
+}
+
+.tmAskName > time {
+  flex: none;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.tmAsks {
+  margin: 0;
+}
+
+.tmAsks > .tmCoins {
+  gap: 4px;
+  margin-right: 8px;
+  font-variant-numeric: tabular-nums;
+  vertical-align: bottom;
+}
+
+.tmAsks > q,
+.tmOwnEnd > q {
+  quotes: none;
+}
+
+/* A long reason is read whole where the row leads to, and by who points at it. */
+.tmRequests .tmAsks {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.tmRequests li p[data-short],
+.tmLeft[data-short] {
+  color: var(--warning);
+}
+
+.tmRequests li p.tmProblem,
+.tmProblem {
+  margin: 0;
+  color: var(--danger-text-coral);
+  font-size: var(--tm-small);
+  line-height: 1.4;
+}
+
+.tmRequests > .tmQuietLine {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--tm-small);
+}
+
+/* Over the button that is the whole row. */
+.tmSigns {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  margin-right: -5px;
+}
+
+/* What can not be pressed now. */
+.tmSigns > .yesNo[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.tmSigns > .yesNo[data-is="yes"][aria-disabled="true"] {
+  color: var(--text-secondary);
+}
+
+.tmSigns > .yesNo[data-is="no"] .iconSvg {
+  width: 20px;
+  height: 20px;
+}
+
+.tmApproveAll[aria-disabled="true"] {
+  cursor: default;
+}
+
+.tmApproveAll[aria-disabled="true"] > .iconSvg {
+  color: var(--text-secondary);
+  opacity: 0.45;
+}
+
+/* It is over, and stays a moment for the hand that is at work here. */
+.tmRequests li[data-over] > :is(.cupAvatar, div) {
+  opacity: 0.55;
+}
+
+/* Where the two signs were, and as wide. */
+.tmEnd {
+  min-width: 67px;
+  max-width: 96px;
+  font-size: var(--tm-small);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: right;
+}
+
+[data-end="approved"] {
+  color: var(--online);
+}
+
+[data-end="declined"] {
+  color: var(--danger-text-coral);
+}
+
+.tmOwnEnd > [data-end] {
+  margin-right: 6px;
+  font-weight: 700;
+}
+
+.tmOwnEnd > q {
+  color: var(--text-primary);
 }
 
 /* ── Members ─────────────────────────────────────────────────────────────── */
@@ -1491,6 +1939,21 @@
     font-size: 16.5px;
   }
 
+  .tmRequests li {
+    --face: 40px;
+    gap: 0 12px;
+    min-height: 58px;
+    padding-block: 5px;
+  }
+
+  .tmAskName > time {
+    font-size: 13px;
+  }
+
+  .uiButton.tmApproveAll {
+    min-height: 36px;
+  }
+
   .tmMembers li {
     --face: 32px;
     gap: 11px;
@@ -1725,6 +2188,28 @@
 
   .tmPair > .uiButton.cupAction {
     min-height: 44px;
+  }
+
+  .tmPage > section + section {
+    padding-top: 14px;
+    border-top: 1px solid var(--tm-line);
+  }
+
+  .tmRequests li {
+    --face: 34px;
+    gap: 0 11px;
+    min-height: 58px;
+    font-size: 15px;
+  }
+
+  .tmSigns > .yesNo.uiIconButton {
+    width: 40px;
+    height: 44px;
+  }
+
+  .uiButton.tmApproveAll {
+    min-height: 40px;
+    padding-right: 10px;
   }
 
   .tmMembers li {

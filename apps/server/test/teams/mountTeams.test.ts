@@ -467,7 +467,10 @@ describe("the loop of Teams", () => {
     expect(days()).toEqual(Array(3).fill("20270101: 1"));
   });
 
-  it("the service it gives obeys the switch of payouts, and tells the pages of whoever has other coins", async () => {
+  /** What the pages were told on the social line of the coins of their account. */
+  const purses = () => heard.flatMap(([userId, message]) => (message.type === "SOCIAL_COINS" ? [[userId, message.balance]] : []));
+
+  it("the service it gives obeys the switch of payouts, and tells the pages of whoever has other coins, at a table and in the lobby", async () => {
     const { service } = await start();
     const teamId = await found("ann");
     expect(told).toEqual([["ann", 5]]);
@@ -478,5 +481,6 @@ describe("the loop of Teams", () => {
     arePayoutsOn = true;
     expect(await give()).toEqual({ isNew: true });
     expect(told).toEqual([["ann", 5], ["ann", 12]]);
+    expect(purses()).toEqual(told);
   });
 });

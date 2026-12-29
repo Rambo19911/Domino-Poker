@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getAppStrings } from "../../lib/i18n";
 import { SwitchBoard } from "../../lib/switches/SwitchBoard";
 import { teamTexts } from "../../lib/teams/texts";
-import { asLeader, asMember } from "./answers";
+import { asLeader, asMember, wants } from "./answers";
 import { everyPartIsOn, onClose, openLayer as open, play, settle } from "./openLayer";
 import { server, startServer } from "./server";
 
@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 describe("the layer of Teams for who is in a team", () => {
-  it.each([["a member", asMember()], ["the leader", asLeader()]])("shows %s the team's crest, name, tag and how many are here, and all parts side by side", async (_who, mine) => {
+  it.each([["a member", asMember({ requests: [wants("Cid")] })], ["the leader", asLeader()]])("shows %s the team's crest, name, tag and how many are here, and all parts side by side", async (_who, mine) => {
     server.mine = mine;
     await open();
     expect(title()).toBe("Owls");
@@ -63,7 +63,7 @@ describe("the layer of Teams for who is in a team", () => {
 
   it("has three tabs on a phone, the chat first, and no picture in the middle", async () => {
     isPhone = true;
-    server.mine = asMember();
+    server.mine = asMember({ requests: [wants("Cid")] });
     await open();
     const tabs = screen.getAllByRole("tab");
     expect(tabs.map(({ textContent }) => textContent)).toEqual(["Chat", "Bank", "Members"]);

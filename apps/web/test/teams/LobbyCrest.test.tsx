@@ -113,6 +113,7 @@ describe("the way to one's team in the lobby", () => {
   let tests = 0;
   beforeEach(() => {
     who = "account";
+    account.balance = 5_000;
     mine = outside();
     off = [];
     asked = [];
@@ -290,6 +291,36 @@ describe("the way to one's team in the lobby", () => {
     await settle(150);
     expect(asked.filter((path) => path === "/teams/mine")).toHaveLength(1);
     expect(seen()).toEqual(both(OWN));
+  });
+
+  /** What the lobby shows that the player has. It counts there, so a test waits for it. */
+  const purse = (): string => document.querySelector(".lobbyProfileBalance")!.textContent!;
+
+  it("has the coins the leader gives in the player's purse at once, wherever in the lobby they are, and nothing is asked for that", async () => {
+    mine = asMember();
+    await load();
+    act(() => void line().up());
+    tell(lineOpens({ team: 0, teamRequests: 0 }));
+    await settle();
+    expect(purse()).toBe("5,000");
+    asked.length = 0;
+    tell({ type: "SOCIAL_COINS", balance: 1_005_000 });
+    await vi.waitFor(() => expect(purse()).toBe("1,005,000"));
+    expect(asked).toEqual([]);
+  });
+
+  it("asks what is in the purse when a lost line is back, for nobody tells again of the coins that came meanwhile", async () => {
+    await load();
+    act(() => void line().up());
+    asked.length = 0;
+    tell(lineOpens({ team: 0, teamRequests: 0 }));
+    await settle();
+    // The page has asked as it came.
+    expect(asked).not.toContain("/auth/me");
+    account.balance = 1_005_000;
+    tell(lineOpens({ team: 0, teamRequests: 0 }));
+    await vi.waitFor(() => expect(purse()).toBe("1,005,000"));
+    expect(asked.filter((path) => path === "/auth/me")).toHaveLength(1);
   });
 
   it("is gone with its place while Teams is switched off, and asks for nothing", async () => {

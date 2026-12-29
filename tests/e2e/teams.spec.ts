@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 
 import { CREST_SIZES, TEAM_CONFIG, type PublicKey } from "@domino-poker/shared";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { Client } from "pg";
 
 import { getAppStrings, type Locale } from "../../apps/web/lib/i18n";
@@ -9,7 +9,7 @@ import { DEFAULT_GLASS_SETTINGS, GLASS_CHANGE_EVENT, GLASS_SETTINGS_KEY, glassCs
 import { teamTexts } from "../../apps/web/lib/teams/texts";
 import { THEME_IDS } from "../../apps/web/lib/theme";
 import { friendTexts } from "../../apps/web/lib/friends/texts";
-import { asLeader, asMember, HOUR, outside, person, toJoin } from "../../apps/web/test/teams/answers";
+import { asLeader, asMember, HOUR, outside, person, toJoin, wants } from "../../apps/web/test/teams/answers";
 import { LAPTOP, PHONE, playServer, wear } from "./decor-parts";
 import { crestOf, overlapsOf } from "./lobby-parts";
 import { serverOrigin } from "./ports";
@@ -99,6 +99,28 @@ const martasTeam = (more = 0) =>
   });
 /** The parts of a member's row, none over another. */
 const MEMBER_PARTS = { "a face": ".tmMembers .cupAvatar", "a name": ".tmMate > span", "the crown": ".tmMate > img", "how long away": ".tmSeen", "a way to invite": ".tmFree button", "how many": ".tmMembers .tmPlaces" };
+/** The parts of the list of what waits. */
+const WAITING_PARTS = {
+  "its name": ".tmRequests h3",
+  "one tick for all": ".tmApproveAll",
+  "what is left": ".tmLeft",
+  "a face": ".tmRequests .cupAvatar",
+  "a name": ".tmAskName > :first-child",
+  "when": ".tmAskName > time",
+  "how much and what for": ".tmRequests li .tmAsks",
+  "what is said under it": ".tmRequests li p:not(.tmAskName, .tmAsks)",
+  "a sign": ".tmSigns > button"
+};
+/** As long as a reason may be. */
+const LONGEST_REASON = `${"Der Raum mit einer Million um 21:00, und danach der Wochenpokal ".repeat(2).slice(0, TEAM_CONFIG.reasonLength - 1)}!`;
+/** All that can wait for a leader at once: three who want to join a full team, and all its nine other members who ask for coins, the last ones for more than there is. */
+const muchWaits = () => {
+  const mine = martasTeam(TEAM_CONFIG.maxMembers - martasTeam().members.length);
+  const requests = mine.members.slice(1).map(({ player }, nth) => ({ ...wants("Ben", 111_111_111 * (nth + 1)), requestId: `request-${nth}`, player, reason: nth % 2 === 0 ? LONGEST_REASON : "The cup", at: daysAgo(nth) }));
+  return { ...mine, bank: 888_888_888, applicants: [person("Ada"), { ...person("B"), name: "B".repeat(20) }, { ...person("C"), name: WIDEST }], requests };
+};
+/** Marta has asked, and so has another. */
+const whoWaits = () => asMember({ requests: [wants("Cid", 200), { ...wants("Ben", 300), player: { ...person("Marta"), u: MARTA } }], may: { save: false, request: false }, payoutsFrom: Date.now() + 3 * 24 * HOUR });
 /** The parts of the bank, and of its windows. */
 const BANK_PARTS = { "the safe": ".tmBank > .tmSafe", "its name": ".tmBank h3", "the way to the history": ".tmQuiet", "the sum": ".tmBank .tmBankSum", "the way to put coins in": ".tmPair .uiButton" };
 const DEPOSIT_PARTS = {
@@ -112,6 +134,22 @@ const DEPOSIT_PARTS = {
   "what one has, and keeps": ".tmSums > div",
   "that it stays": ".tmNote",
   "the button": ".tmGo > .uiButton"
+};
+/** Those of the windows in which coins are given or asked for, or a request is declined. */
+const PAYOUT_PARTS = {
+  ...DEPOSIT_PARTS,
+  "what is in the bank": ".tmAmountPicture > .tmSafe + div",
+  "the name of the field": ".tmAmountBody > .uiField > .uiFieldLabel",
+  "the field": ".tmAmountBody > .uiField > .uiFieldBox",
+  "a face": ":is(.tmAmount, .tmDecline) :is(.lobbyProfileAvatar, .tmEverybody > .cupAvatar)",
+  "whose it is": ":is(.tmAmount, .tmDecline) .tmGets > strong",
+  "what they ask for": ":is(.tmAmount, .tmDecline) .tmGets > .tmAsks",
+  "to whom": ".tmToWhom",
+  "the title of a no": ".tmDecline h2",
+  "the way out of it": ".tmDecline .uiIconButton",
+  "the name of a reason": ".tmReason .uiFieldLabel",
+  "how long it is": ".tmCount",
+  "the reason": ".tmReason .uiFieldBox"
 };
 const HISTORY_PARTS = { "the title": ".tmHistory h2", "what is in the bank": ".tmHistory .tmCoins", "the way out": ".tmHistory .uiIconButton", "a day": ".tmHistory h3", "when": ".tmHistory time", "a face": ".tmHistory li > .cupAvatar", "who": ".tmHistory .tmMove", "how much": ".tmHistory li > b", "what was in it then": ".tmHistory .tmAfter" };
 /** As many digits as a team that has played for years could have. */
@@ -221,6 +259,80 @@ test.describe("the layer of Teams", () => {
       expect(await page.locator(".tmMembers li:visible").evaluateAll((all) => [...new Set(all.map((one) => Math.round(one.getBoundingClientRect().height)))])).toEqual([isPhone ? 52 : size.width >= 1600 ? 43 : 31]);
     });
 
+  for (const size of [LAPTOP, FULL_HD, { width: 1280, height: 640 }, { width: 900, height: 650 }, PHONE, SMALL_PHONE])
+    test(`has a row for each who waits at ${size.width}x${size.height}, with all the ticks one under the other`, async ({ page }) => {
+      const mine = muchWaits();
+      await openLayer(page, size, mine, { language: "lt" });
+      if (size.width <= 820) await page.getByRole("tab", { name: teamTexts("lt")("bank") }).click();
+      await expect(page.locator(".tmRequests li")).toHaveCount(12);
+      await expect(page.locator(".tmNumber")).toHaveText("12");
+      expect(await overlapsOf(page, WAITING_PARTS)).toEqual([]);
+      const outsideOf = await page.locator(".tmRequests").evaluate((part) => {
+        const column = part.closest(".tmLists, .tmPage")!.getBoundingClientRect();
+        return [...part.querySelectorAll("*")].map((one) => [one.className, one.getBoundingClientRect()] as const).filter(([, box]) => box.width > 1 && (box.left < column.left || box.right > column.right)).map(([what]) => what);
+      });
+      expect(outsideOf, "nothing reaches out of its column").toEqual([]);
+      const ticks = await page.locator('.tmApproveAll > .iconSvg, .tmSigns > [data-is="yes"] > .iconSvg').evaluateAll((all) => all.map((one) => ((box) => Math.round(box.left + box.width / 2))(one.getBoundingClientRect())));
+      expect(ticks).toHaveLength(13);
+      expect(Math.max(...ticks) - Math.min(...ticks)).toBeLessThanOrEqual(1);
+      // Of a long reason two lines are enough in a list.
+      expect(await page.locator(".tmRequests .tmAsks").evaluateAll((all) => Math.max(...all.map((one) => Math.round(one.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(one).lineHeight)))))).toBe(2);
+    });
+
+  /** Nothing in a window for coins lies over anything or reaches out of it, and all of it is on the screen. Then it is closed. */
+  async function expectRoom(page: Page, window: Locator): Promise<void> {
+    expect(await overlapsOf(page, PAYOUT_PARTS)).toEqual([]);
+    const outsideOf = await window.locator(".dialogScroll").evaluate((whole) => {
+      const { left, right } = whole.getBoundingClientRect();
+      return [...whole.querySelectorAll("*")].map((one) => [`${one.tagName} ${one.className}`, one.getBoundingClientRect()] as const).filter(([, box]) => box.width > 1 && (box.left < left - 0.5 || box.right > right + 0.5)).map(([what]) => what);
+    });
+    expect(outsideOf, "nothing reaches out of it").toEqual([]);
+    await expect(window).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Escape");
+    await expect(window).toHaveCount(0);
+  }
+
+  for (const size of [LAPTOP, FULL_HD, { width: 1280, height: 640 }, { width: 900, height: 650 }, PHONE, SMALL_PHONE]) {
+    const t = teamTexts("hu");
+    const toTab = async (page: Page, name: "bank" | "members"): Promise<void> => (size.width <= 820 ? page.getByRole("tab", { name: t(name) }).click() : undefined);
+
+    test(`has room in the leader's windows for coins at ${size.width}x${size.height}, however wide names and numbers are`, async ({ page }) => {
+      const [window, no] = [page.locator(".tmAmount"), page.locator(".tmDecline")];
+      await openLayer(page, size, { ...muchWaits(), bank: TWELVE_DIGITS }, { language: "hu", coins: 100 });
+      await toTab(page, "bank");
+      const asking = page.locator(".tmRequests li").nth(3);
+      await pressUntil(asking.locator(".openPlayer"), window);
+      await window.getByRole("textbox").fill("999999999");
+      await expect(window.locator(".uiFieldError")).toHaveText(t("refusedMoreThanAsked"));
+      await expectRoom(page, window);
+      await pressUntil(asking.locator('[data-is="no"]'), no);
+      await no.getByRole("textbox").fill(LONGEST_REASON);
+      await expectRoom(page, no);
+      await pressUntil(page.getByRole("button", { name: t("take"), exact: true }), window);
+      await window.getByRole("button", { name: t("all"), exact: true }).click();
+      await expectRoom(page, window);
+      await toTab(page, "members");
+      for (const toEach of [false, true]) {
+        await pressUntil(page.locator(".tmMembers .moreMenu button").nth(3), page.getByRole("menu"));
+        await page.getByRole("menuitem", { name: t("giveCoins") }).click();
+        if (toEach) await window.getByRole("button", { name: t("toEach") }).click();
+        await window.getByRole("button", { name: t("all"), exact: true }).click();
+        await expectRoom(page, window);
+      }
+    });
+
+    test(`has room in the window of who asks for coins at ${size.width}x${size.height}`, async ({ page }) => {
+      const window = page.locator(".tmAmount");
+      await openLayer(page, size, asMember({ bank: 1_999_999_999 }), { language: "hu", coins: 100 });
+      await toTab(page, "bank");
+      await pressUntil(page.getByRole("button", { name: t("request"), exact: true }), window);
+      await window.getByRole("textbox").first().fill("9999999999");
+      await expect(window.locator(".uiFieldError")).toHaveText(t("bankMissing", { missing: 8_000_000_000 }));
+      await window.getByRole("textbox").last().fill(LONGEST_REASON);
+      await expectRoom(page, window);
+    });
+  }
+
   for (const size of [LAPTOP, FULL_HD, { width: 1280, height: 640 }, { width: 900, height: 650 }, { width: 844, height: 390 }, PHONE, SMALL_PHONE])
     test(`has room in the bank and in its windows for twelve digits at ${size.width}x${size.height}`, async ({ page }) => {
       const t = teamTexts("fi");
@@ -288,8 +400,11 @@ test.describe("the layer of Teams", () => {
     ["a member of a team with the longest name", asMember(LONGEST), LAPTOP, 17, {}],
     ["a member on a phone", asMember(), PHONE, 7, {}],
     ["a member at the bank on a phone", asMember({ bank: TWELVE_DIGITS }), PHONE, 12, { tab: "bank" }],
-    ["the leader of one with empty places", martasTeam(), LAPTOP, 26, {}],
-    ["the leader of a full one on a phone", martasTeam(5), PHONE, 29, { tab: "members" }],
+    ["the leader of one with empty places", martasTeam(), LAPTOP, 37, {}],
+    ["the leader of a full one on a phone", martasTeam(5), PHONE, 39, { tab: "members" }],
+    ["the leader for whom much waits", muchWaits(), LAPTOP, 70, {}],
+    ["the leader for whom much waits, on a phone", muchWaits(), PHONE, 63, { tab: "bank" }],
+    ["who waits for the leader, while the bank gives nothing out", whoWaits(), LAPTOP, 31, {}],
     ["who has no team", null, LAPTOP, 28, {}],
     ["who has no team, by a leader's link", null, LAPTOP, 29, { invite: INVITE }],
     ["who can found one", outside(), LAPTOP, 8, { coins: 12_000_000, told: { "/teams/list": { teams: [], isAnyTeam: false, joinAnotherFrom: null } } }],
@@ -551,6 +666,88 @@ test.describe("Teams on the real server", () => {
       await expect(deposit(bens)).toContainText(t("gateDays", { done: 0, days: TEAM_CONFIG.trustDays }));
       await expect(deposit(bens)).toContainText(t("gateGames", { done: 0, games: TEAM_CONFIG.trustGames }));
       await expect(deposit(bens).getByRole("textbox")).toHaveCount(0);
+    });
+
+    test("what a member asks for is in their purse at once when the leader says yes, once, and a no is read with its reason", async ({ browser }) => {
+      const db = new Client({ connectionString: database! });
+      await db.connect();
+      const [anna, ben] = [await account(db, "anna", 20_000_000), await account(db, "ben", 700)];
+      await cameToStay(db, anna.token);
+      await db.end();
+      const { teamId } = await ask<{ teamId: string }>(anna.token, "/teams/create", { pressId: randomUUID(), ...newTeam() });
+      await ask(ben.token, "/teams/apply", { teamId });
+      await ask(anna.token, "/teams/applications/answer", { teamId, player: ben.key, accept: true });
+      await ask(anna.token, "/teams/deposit", { teamId, pressId: randomUUID(), amount: 900_000 });
+      const t = teamTexts("en");
+      const [annas, bens] = [await visit(browser, anna.token, "/#teams"), await visit(browser, ben.token)];
+      const [purse, asks] = [bens.locator(".lobbyProfileBalance"), (page: Page) => layer(page).locator(".tmRequests li")];
+      // With the first coins of an account.
+      await expect(purse).toHaveText("5,700");
+
+      const askFor = async (reason: string): Promise<void> => {
+        const window = bens.getByRole("dialog", { name: t("requestTitle") });
+        await pressUntil(layer(bens).getByRole("button", { name: t("request"), exact: true }), window);
+        await window.getByRole("button", { name: "500,000", exact: true }).click();
+        await window.getByRole("textbox", { name: t("whatFor") }).fill(reason);
+        await window.getByRole("button", { name: labels.mpSend }).click();
+        await expect(window).toHaveCount(0);
+        await expect(asks(bens)).toContainText([`500,000${reason}${t("waitingForLeader")}`]);
+        await expect(layer(bens).getByRole("button", { name: t("request"), exact: true })).toBeDisabled();
+      };
+      await pressUntil(crestOf(bens), layer(bens));
+      await askFor("Room with a 1M entry at 21:00");
+      await bens.keyboard.press("Escape");
+      await expect(layer(bens)).toHaveCount(0);
+
+      // It has come to the leader by itself, who presses twice.
+      await expect(asks(annas)).toContainText(["500,000Room with a 1M entry at 21:00"]);
+      await expect(layer(annas).locator(".tmLeft")).toHaveText("Left after 400,000");
+      let asked = 0;
+      bens.on("request", (request) => void (request.url().endsWith("/auth/me") && request.method() === "GET" ? (asked += 1) : 0));
+      // A press right after the rows have moved is taken for one that was meant for what stood there.
+      await annas.waitForTimeout(700);
+      await asks(annas).locator('[data-is="yes"]').dblclick();
+      // He stands in the lobby, and has not so much as moved.
+      await expect(purse).toHaveText("505,700");
+      expect(asked, "the server has told it unasked").toBe(0);
+      await expect(layer(annas).locator(".tmBank .tmBankSum")).toHaveText("400,000");
+      expect((await ask<{ balance: number }>(ben.token, "/auth/me")).balance).toBe(505_700);
+
+      // What is left is too little for another one: the tick is off, and the leader says why not.
+      await pressUntil(crestOf(bens), layer(bens));
+      const amount = bens.getByRole("dialog").getByRole("textbox", { name: t("amount") });
+      await pressUntil(layer(bens).getByRole("button", { name: t("request"), exact: true }), amount);
+      await amount.fill("400000");
+      await bens.getByRole("dialog").getByRole("textbox", { name: t("whatFor") }).fill("The cup");
+      await bens.getByRole("dialog").getByRole("button", { name: labels.mpSend }).click();
+      await expect(asks(annas)).toContainText(["400,000The cup"]);
+      const [take, taking] = [layer(annas).getByRole("button", { name: t("take"), exact: true }), annas.getByRole("dialog", { name: t("takeTitle") })];
+      await pressUntil(take, taking);
+      await taking.getByRole("button", { name: "100,000", exact: true }).click();
+      await taking.getByRole("button", { name: t("doTake", { coins: 100_000 }) }).click();
+      await expect(taking).toHaveCount(0);
+      await expect(asks(annas)).toContainText([t("bankMissing", { missing: 100_000 })]);
+      await expect(asks(annas).locator('[data-is="yes"]')).toHaveAttribute("aria-disabled", "true");
+      const declining = annas.getByRole("dialog");
+      await pressUntil(asks(annas).locator('[data-is="no"]'), declining);
+      await declining.getByRole("textbox", { name: t("declineWhy") }).fill("After the cup");
+      await declining.getByRole("button", { name: t("decline"), exact: true }).click();
+      await expect(asks(bens)).toContainText([`${t("requestDeclined")}After the cup`]);
+      await expect(layer(bens).getByRole("button", { name: t("request"), exact: true })).toBeEnabled();
+      await asks(bens).getByRole("button", { name: new RegExp(`^${labels.close}`, "u") }).click();
+      await expect(asks(bens)).toHaveCount(0);
+
+      // To each the same, the leader too: of 300,000 all that can be shared.
+      await layer(annas).locator(".tmMembers li", { hasText: /^ben/u }).locator(".moreMenu button").click();
+      await annas.getByRole("menuitem", { name: t("giveCoins") }).click();
+      const giving = annas.getByRole("dialog", { name: t("giveTitle") });
+      await giving.getByRole("button", { name: t("toEach") }).click();
+      await giving.getByRole("button", { name: t("all"), exact: true }).click();
+      await expect(giving.getByRole("definition")).toHaveText(["300,000", "300,000", "0"]);
+      await giving.getByRole("button", { name: t("doGive", { coins: 150_000 }) }).click();
+      await expect(giving).toHaveCount(0);
+      await bens.keyboard.press("Escape");
+      await expect(purse).toHaveText("655,700");
     });
 
     test("the leader and a member see the same team with its own crest, and who was put out of it a dot on Teams", async ({ browser }) => {

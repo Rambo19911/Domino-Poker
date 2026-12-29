@@ -1,7 +1,7 @@
 "use client";
 
 import { TEAM_CONFIG } from "@domino-poker/shared";
-import { useCallback, useId, useState } from "react";
+import { useId } from "react";
 
 import { avatarUrl } from "../../lib/auth/avatarUrl";
 import { GAME_BRANDS } from "../../lib/classic/brand";
@@ -16,6 +16,7 @@ import { useSocial } from "../../lib/social/useSocial";
 import type { Leader } from "../../lib/teams/model";
 import type { InTeam, PartProps } from "../../lib/teams/parts";
 import type { TeamTexts } from "../../lib/teams/texts";
+import { useOneWindow } from "../../lib/teams/useOneWindow";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
 import { OpenPlayer } from "../profile/OpenPlayer";
@@ -31,8 +32,7 @@ const FACE = 34;
 /** Who is in the team: who leads it, who is here, how long the others were away, and what can be done about each. For a leader the empty places are the way to invite. */
 export function Members(props: PartProps<InTeam>) {
   const { state, t, playClick, locale } = props;
-  const [picked, setPicked] = useState<Picked | null>(null);
-  const close = useCallback(() => setPicked(null), []);
+  const window = useOneWindow<Picked>();
   const { isBusy, hand, onMenu } = useSteadyHand();
   const shown = useSteadyOrder(state.members.map((mate) => ({ u: mate.player.u, mate })), isBusy);
   return (
@@ -44,12 +44,12 @@ export function Members(props: PartProps<InTeam>) {
       <MenuInListContext.Provider value={onMenu}>
         <ul data-menus={shown.some(({ mate }) => deedsFor(mate).length > 0) || undefined} {...hand}>
           {shown.map(({ u, mate }) => (
-            <MemberRow key={u} mate={mate} t={t} locale={locale} playClick={playClick} onPick={(deed) => setPicked({ deed, u })} />
+            <MemberRow key={u} mate={mate} t={t} locale={locale} playClick={playClick} onPick={(deed) => window.openWith({ deed, u })} />
           ))}
           {state.role === "leader" ? <FreePlaces {...props} state={state} /> : null}
         </ul>
       </MenuInListContext.Provider>
-      <MemberWindow {...props} picked={picked} onClose={close} />
+      <MemberWindow {...props} window={window} />
     </section>
   );
 }

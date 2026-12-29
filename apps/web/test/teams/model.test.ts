@@ -174,7 +174,9 @@ describe("somebody in a team", () => {
     });
 
     it("a leader can do what the server lets them", () => {
-      expect(deeds(leader(asLeader()))).toEqual([["Ann", ["leave"]], ["Ben", ["give", "leader", "remove"]], ["Cid", ["give", "remove"]]]);
+      expect(deeds(leader(asLeader()))).toEqual([["Ann", ["give", "leave"]], ["Ben", ["give", "leader", "remove"]], ["Cid", ["give", "remove"]]]);
+      // An empty bank has nothing for anybody.
+      expect(deeds(leader(asLeader({ bank: 0 })))).toEqual([["Ann", ["leave"]], ["Ben", ["leader", "remove"]], ["Cid", ["remove"]]]);
       const [ann, ben, cid] = asLeader().members;
       const bound = asLeader({ members: [ann!, { ...ben!, removal: null }, { ...cid!, removal: null }], may: { save: false, pay: false, disband: false, takeBack: true } });
       expect(deeds(leader(bound))).toEqual([["Ann", ["leave"]], ["Ben", ["leader"]], ["Cid", []]]);

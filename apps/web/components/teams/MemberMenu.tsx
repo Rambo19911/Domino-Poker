@@ -5,19 +5,24 @@ import { useEffect, type ComponentType } from "react";
 import type { MemberDeed } from "../../lib/teams/model";
 import { OverLayer } from "../../lib/teams/overLayer";
 import type { InTeam, PartProps } from "../../lib/teams/parts";
+import type { OneWindow } from "../../lib/teams/useOneWindow";
 import { MoreMenu } from "../friends/MoreMenu";
 import { Presence } from "../usePresence";
+import { GiveDialog } from "./GiveDialog";
 
 export type Mate = InTeam["members"][number];
 
 /** What the window of a deed is given: all its part has, and whom it is about, as they are now. */
 export interface MemberWindowProps extends PartProps<InTeam> {
   readonly mate: Mate;
+  /** It is done: the window goes without a sound. */
+  readonly onDone: () => void;
+  /** The player closes it. */
   readonly onClose: () => void;
 }
 
 /** The window each deed goes on in. A deed that has none here is offered nowhere: neither in a menu nor beside a name. */
-export const MEMBER_WINDOWS: { [Of in MemberDeed]?: ComponentType<MemberWindowProps> } = {};
+export const MEMBER_WINDOWS: { [Of in MemberDeed]?: ComponentType<MemberWindowProps> } = { give: GiveDialog };
 
 const WORDS = { give: "giveCoins", leader: "makeLeader", remove: "remove", leave: "leaveTeam" } as const;
 
@@ -45,16 +50,20 @@ export interface Picked {
 }
 
 /** The window that was chosen. It closes by itself once the deed is done or can not be done any more: they have left, or somebody else leads. */
-export function MemberWindow({ picked, onClose, ...part }: PartProps<InTeam> & { readonly picked: Picked | null; readonly onClose: () => void }) {
+export function MemberWindow({ window: { open: picked, nth, close }, ...part }: PartProps<InTeam> & { readonly window: OneWindow<Picked> }) {
   const mate = picked === null ? undefined : part.state.members.find(({ player }) => player.u === picked.u);
   const isOver = picked !== null && !mate?.deeds.includes(picked.deed);
   useEffect(() => {
-    if (isOver) onClose();
-  }, [isOver, onClose]);
+    if (isOver) close();
+  });
+  const closeByHand = (): void => {
+    part.playClick();
+    close();
+  };
   const Window = picked === null || isOver ? undefined : MEMBER_WINDOWS[picked.deed];
   return (
     <OverLayer>
-      <Presence open={Window !== undefined}>{Window === undefined || mate === undefined ? null : <Window {...part} mate={mate} onClose={onClose} />}</Presence>
+      <Presence open={Window !== undefined}>{Window === undefined || mate === undefined ? null : <Window key={nth} {...part} mate={mate} onDone={close} onClose={closeByHand} />}</Presence>
     </OverLayer>
   );
 }

@@ -156,6 +156,7 @@ describe("the members of a team", () => {
 
 describe("what can be done about a member", () => {
   it("is not offered as long as nothing would open", async () => {
+    for (const deed of ALL) delete MEMBER_WINDOWS[deed];
     await openAs(forLeader(AWAY));
     expect(rows().map((one) => within(one).queryByRole("button", { name: /: more$/u }))).toEqual(AWAY.map(() => null));
     expect(within(part()).queryByRole("button", { name: /remove/iu })).toBeNull();
@@ -172,7 +173,7 @@ describe("what can be done about a member", () => {
     bringWindows(...ALL);
     await openAs(forLeader([ANN, mate("Six", 6), mate("Nine", 9, { canLead: false }), mate("Ten", 10)]));
     const all = [t("giveCoins"), t("makeLeader"), t("remove")];
-    expect(["Ann", "Six", "Nine", "Ten"].map((name) => menuOf(name))).toEqual([[t("leaveTeam")], all, [t("giveCoins"), t("remove")], all]);
+    expect(["Ann", "Six", "Nine", "Ten"].map((name) => menuOf(name))).toEqual([[t("giveCoins"), t("leaveTeam")], all, [t("giveCoins"), t("remove")], all]);
     const removes = within(part()).getAllByRole("button", { name: /^Remove/u });
     expect(removes.map((button) => button.closest("li"))).toEqual([row("Ten")]);
     // Of ten such buttons each says whom it is about.

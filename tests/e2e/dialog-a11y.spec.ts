@@ -3,7 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { THEME_IDS } from "../../apps/web/lib/theme";
 import { keyOf } from "../../apps/web/test/publicKey";
-import { asLeader, asMember, person, toJoin } from "../../apps/web/test/teams/answers";
+import { asLeader, asMember, person, toJoin, wants } from "../../apps/web/test/teams/answers";
 import { LAPTOP, playServer } from "./decor-parts";
 import { friendsOf } from "./lobby-parts";
 import { newcomer } from "./newcomer";
@@ -260,6 +260,88 @@ test.describe("dialog accessibility", () => {
     await expect(ways.first()).toBeFocused();
     // The layer under it is still there.
     await expect(page.locator(".teamsLayer")).toBeVisible();
+  });
+
+  test("a leader answers requests and gives coins with the keyboard alone, and never says yes to the next one by a second Enter", async ({ page }) => {
+    const [ben, cid] = [wants("Ben", 300), wants("Cid", 200)];
+    // The server's answer changes as the leader goes on.
+    const told: Record<string, object> = { "/teams/mine": asLeader({ applicants: [], requests: [ben, cid] }), "/teams/grant": { isNew: true }, "/teams/decline": { isNew: true }, "/teams/give": { isNew: true } };
+    const came: string[] = [];
+    page.on("request", (request) => void (request.method() === "POST" ? came.push(new URL(request.url()).pathname) : 0));
+    await playServer(page, { size: LAPTOP }, () => [], told);
+    await page.goto("/#teams");
+    const list = page.getByRole("region", { name: "Requests" });
+    const sign = (word: string, of: string): Locator => list.getByRole("button", { name: new RegExp(`^${word}.*${of}`, "u") });
+    await sign("Approve all", "500").focus();
+    const stops: string[] = [];
+    for (let step = 0; step < 7; step += 1) {
+      stops.push(await page.evaluate(() => (document.activeElement!.getAttribute("title") ?? document.activeElement!.getAttribute("aria-label"))!));
+      await page.keyboard.press("Tab");
+    }
+    expect(stops).toEqual(["Approve all: 500", "Give less: Ben", "Decline", "Approve", "Give less: Cid", "Decline", "Approve"]);
+
+    /** A press right after the rows have moved does nothing. */
+    const decline = async (name: string): Promise<Locator> => {
+      const window = page.getByRole("dialog", { name: `Decline the request of ${name}?` });
+      await sign("Decline", name).focus();
+      await expect(async () => {
+        if (!(await window.isVisible())) await page.keyboard.press("Enter");
+        await expect(window).toBeVisible({ timeout: 700 });
+      }).toPass();
+      return window;
+    };
+    const no = await decline("Ben");
+    await expectModalDialog(no);
+    await page.keyboard.press("Escape");
+    await expect(no).toHaveCount(0);
+    await expect(sign("Decline", "Ben")).toBeFocused();
+
+    const less = page.getByRole("dialog", { name: "Give from the bank" });
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Enter");
+    await expectModalDialog(less);
+    await expect(less.getByRole("textbox")).toHaveValue("300");
+    await expect(less.getByRole("button", { name: "Give 300" })).toHaveAccessibleDescription("In the bank 1,000 Ben 300 Left after 700");
+    await page.keyboard.press("Escape");
+    await expect(less).toHaveCount(0);
+    await expect(sign("Give less", "Ben")).toBeFocused();
+
+    told["/teams/mine"] = asLeader({ applicants: [], bank: 700, requests: [cid] });
+    await sign("Approve", "Ben").focus();
+    await page.keyboard.press("Enter");
+    await expect(sign("Approve", "Ben")).toHaveCount(0);
+    await expect(list).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(list.getByRole("status")).toHaveText("Ben: Approved");
+    expect(came.filter((path) => path === "/teams/grant")).toHaveLength(1);
+
+    // The no takes its row away while its window fades: the list is where the keyboard is then, also when nothing is left in it.
+    told["/teams/mine"] = asLeader({ applicants: [], bank: 700, requests: [] });
+    const other = await decline("Cid");
+    await other.getByRole("button", { name: "Decline", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(other).toHaveCount(0);
+    await expect(list).toContainText("Nothing is waiting");
+    await expect(list).toBeFocused();
+
+    const dots = page.getByRole("button", { name: "Cid: more" });
+    await dots.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitem", { name: "Give coins" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expectModalDialog(less);
+    await less.getByRole("button", { name: "To each member" }).focus();
+    await page.keyboard.press("Enter");
+    await less.getByRole("textbox").focus();
+    await page.keyboard.type("100");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(less.getByRole("button", { name: "Give 100" })).toBeFocused();
+    await expect(less.getByRole("button", { name: "Give 100" })).toHaveAccessibleDescription("In the bank 700 3 × 100 300 Left after 400");
+    await page.keyboard.press("Enter");
+    await expect(less).toHaveCount(0);
+    await expect(dots).toBeFocused();
+    expect(came.filter((path) => path === "/teams/give")).toHaveLength(1);
   });
 
   test("coins are put into the bank, and its history is read, with the keyboard alone", async ({ page }) => {

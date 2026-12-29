@@ -83,6 +83,8 @@ const MESSAGES: readonly social.ServerMessage[] = [
   { type: "SOCIAL_CALL", player: ann, code: "ABCD2345", over: false },
   { type: "SOCIAL_CALL", player: ann, code: "ABCD2345", over: true },
   { type: "SOCIAL_PARCEL" },
+  { type: "SOCIAL_COINS", balance: 1_005_000 },
+  { type: "SOCIAL_COINS", balance: 0 },
   ...LINES.map((line) => ({ type: "SOCIAL_TEAM_LINE" as const, line, notice: true, unread })),
   { type: "SOCIAL_TEAM_REQUEST", requestId: "r1", state: "approved", granted: 900_000, notice: false, unread },
   { type: "SOCIAL_TEAM_REQUEST", requestId: "r1", state: "declined", answer: "Next week", notice: false },
@@ -111,8 +113,8 @@ describe("what the page knows", () => {
     expect(message.type.startsWith(social.SOCIAL_MESSAGE_PREFIX)).toBe(true);
   });
 
-  it("all twelve messages and all sixteen kinds of line stand above", () => {
-    expect(new Set(MESSAGES.map(({ type }) => type)).size).toBe(12);
+  it("all thirteen messages and all sixteen kinds of line stand above", () => {
+    expect(new Set(MESSAGES.map(({ type }) => type)).size).toBe(13);
     expect(new Set(LINES.map(({ kind }) => kind)).size).toBe(16);
   });
 });
@@ -174,6 +176,8 @@ describe("a server that is newer than the page", () => {
   it.each([
     { type: "SOCIAL_FRIEND", kind: "married", player: ann, waiting: 1 },
     { type: "SOCIAL_CALL", player: ann },
+    { type: "SOCIAL_COINS" },
+    { type: "SOCIAL_COINS", balance: 1.5 },
     { type: "SOCIAL_TEAM_REQUEST", requestId: "r1", state: "halved" },
     { type: "SOCIAL_THREAD", thread: { ...thread, state: "frozen" } }
   ])("%j says nothing the page could show", (message) => {
@@ -239,7 +243,7 @@ describe("the numbers of what waits", () => {
   });
 
   it("nothing else changes them", () => {
-    for (const type of ["SOCIAL_PRESENCE", "SOCIAL_CALL", "SOCIAL_PARCEL", "SOCIAL_LETTER", "SOCIAL_THREAD", "SOCIAL_SWITCHES"]) expect(after(about(type)[0]!), type).toEqual(before);
+    for (const type of ["SOCIAL_PRESENCE", "SOCIAL_CALL", "SOCIAL_PARCEL", "SOCIAL_COINS", "SOCIAL_LETTER", "SOCIAL_THREAD", "SOCIAL_SWITCHES"]) expect(after(about(type)[0]!), type).toEqual(before);
   });
 });
 
