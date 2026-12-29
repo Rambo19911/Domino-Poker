@@ -20,7 +20,8 @@ const numbersIn = (text: string): number[] => (text.replace(/(\d)[.,\s](?=\d{3}(
 
 /** What the rules say once more is there: the crystal, the bonuses, the league, the ratings. */
 const LATER = [
-  "rulesLevelTable", "rulesCrystal", "rulesCrystalDays", "rulesBack", "rulesBonusesTitle", "rulesBonuses", "rulesEye", "rulesRating",
+  "rulesLevelTable", "rulesTableCosts", "rulesTableDays", "rulesTablePays", "rulesCrystal", "rulesCrystalDays", "rulesBack", "rulesCrest",
+  "rulesBonusesTitle", "rulesBonuses", "rulesEye", "rulesRating",
   "rulesWhoTitle", "rulesWho", "rulesLeave", "rulesLeaveCrystal", "rulesDisband"
 ];
 

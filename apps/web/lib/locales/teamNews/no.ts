@@ -38,6 +38,7 @@ export const no = {
   gave: "{by} ga {coins} til {name}",
   invested: "{name} investerte {coins} i krystallen",
   levelReached: "Krystallen nådde nivå {level}",
+  levelPays: "Nivå {level}: opptil {now} per dag, før {before}",
   disbanding: {
     one: "{team} legges ned om {count} dag",
     other: "{team} legges ned om {count} dager"

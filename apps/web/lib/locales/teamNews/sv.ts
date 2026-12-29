@@ -38,6 +38,7 @@ export const sv = {
   gave: "{by} gav {coins} till {name}",
   invested: "{name} investerade {coins} i kristallen",
   levelReached: "Kristallen nådde nivå {level}",
+  levelPays: "Nivå {level}: högst {now} per dag, förut {before}",
   disbanding: {
     one: "{team} stängs om {count} dag",
     other: "{team} stängs om {count} dagar"

@@ -38,6 +38,7 @@ export const es = {
   gave: "{by} dio {coins} a {name}",
   invested: "{name} invirtió {coins} en el cristal",
   levelReached: "El cristal llegó al nivel {level}",
+  levelPays: "Nivel {level}: hasta {now} al día, antes {before}",
   disbanding: {
     one: "{team} cierra en {count} día",
     other: "{team} cierra en {count} días"

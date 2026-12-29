@@ -38,8 +38,10 @@ const BUTTONS = [
 ] as const satisfies readonly TeamKey[];
 /** So many signs still stand beside a second button in a window 360 pixels wide. */
 const LONGEST_BUTTON = 20;
-/** Longest words for narrower places: the button at the end of a team's row, and what is wrong with a name or a tag, in one row under its field. */
-const NARROW = { apply: 11, nameSign: 40, nameTwoAlphabets: 34, tagSign: 15, notAllowed: 16 } as const satisfies Partial<Record<TeamKey, number>>;
+/** Longest words for narrower places: the button at the end of a team's row, what is wrong with a name or a tag, in one row under its field, and the heads of a table's columns. */
+const NARROW = {
+  apply: 11, nameSign: 40, nameTwoAlphabets: 34, tagSign: 15, notAllowed: 16, rulesTableCosts: 12, rulesTableDays: 20, rulesTablePays: 22
+} as const satisfies Partial<Record<TeamKey, number>>;
 
 /** A text for now, and the one that also speaks of what is still to come. */
 const PAIRS = [
@@ -55,9 +57,25 @@ const LINE_WORDS = {
   leader: ["eventMadeLeader", "eventNewLeader"],
   request: ["asksFor", "requestApproved", "requestLess", "requestDeclined", "requestCancelled", "requestExpired"],
   granted: ["eventGave", "eventTook"], gaveEach: ["eventGaveEach"], declined: ["eventDeclined"], deposit: ["eventDeposit"], invested: ["eventInvested"],
-  level: ["eventLevel", "eventLevelBonus", "eventBonus", "congratulations"],
+  level: ["eventLevel", "levelPays", "eventLevelBonus", "eventBonus", "congratulations"],
   disband: ["eventDisband"], kept: ["eventKept", "eventDisbandOff"], renamed: ["eventChanged"]
 } as const satisfies Record<social.TeamLineKind, readonly string[]>;
+
+/** What is said of the crystal: beside it and in its window, by its lamps, as it pays and grows, in the lists, the rules and the presentation. */
+const CRYSTAL = [
+  "tabCrystal", "contributions", "invest", "investTitle", "doInvest", "staysForGood", "crystalTakes", "investPaused", "investCloses", "refusedFinished",
+  "level", "toLevel", "coinsAhead", "daysPlayed", "daysMissing", "nextPays", "highestLevel", "playedToday", "playedTodayOnly", "lampOn", "lampOff",
+  "crystalPaid", "yourGameAdded", "moveCrystal", "eventInvested", "eventLevel", "levelPays", "crystalBack",
+  "inTheCrystal", "leaveInvested", "leaveAgain", "removeInvested", "disbandCrystal",
+  "showCrystal", "showCrystalMore", "showCrystalLevel",
+  "rulesCrystal", "rulesCrystalDays", "rulesBack", "rulesCrest", "rulesLevelTable", "rulesTableCosts", "rulesTableDays", "rulesTablePays",
+  "rulesWhoTitle", "rulesLeaveCrystal", "rulesDisband"
+] as const satisfies readonly TeamKey[];
+const CRYSTAL_NEWS = ["invested", "levelReached", "levelPays"] as const satisfies readonly NewsKey[];
+/** The word for a bonus in all languages, and the hole for the name of one; no Latvian crest (ģerbonis). */
+const BONUS = /(?<!ģer)b[oó]+n[iu]|бон[уі]|privalum/iu;
+/** So many signs have room in the two lines of a notice, beside the crest. */
+const LONGEST_NOTICE = 56;
 
 const NAME = "W".repeat(24);
 const TEAM = "W".repeat(TEAM_CONFIG.nameLength.max);
@@ -68,6 +86,7 @@ const LARGEST: TextParams = {
   max: TEAM_CONFIG.reasonLength, min: TEAM_CONFIG.nameLength.min, used: TEAM_CONFIG.reasonLength, members: TEAM_CONFIG.maxMembers, online: TEAM_CONFIG.maxMembers,
   played: TEAM_CONFIG.maxMembers, done: TEAM_CONFIG.trustGames, days: TEAM_CONFIG.requestDays, games: TEAM_CONFIG.trustGames,
   level: CRYSTAL_LEVELS.length, levels: CRYSTAL_LEVELS.length, next: CRYSTAL_LEVELS.length, first: 21, second: 20, last: CRYSTAL_LEVELS.length,
+  least: 960_000, more: 3_970_000,
   clock: "00:00", when: "31.12.2026, 23:59", tile: "5-3", nth: 7
 };
 
@@ -139,6 +158,20 @@ describe.each(CODES)("the words of teams: %s", (code) => {
   it("says something else where more is still to come", () => {
     for (const [now, later] of PAIRS) expect(messages[now], now).not.toBe(messages[later]);
     expect(teamNewsMessagesOf(code)[NEWS_PAIR[0]]).not.toBe(teamNewsMessagesOf(code)[NEWS_PAIR[1]]);
+  });
+
+  it("tells of the crystal in the same words in the chat and in the notice over the game", () => {
+    const notice = teamNewsMessagesOf(code);
+    const calmly = (text: string): string => text.replace(/[¡!]/gu, "").trim();
+    expect([notice.invested, notice.levelReached, notice.levelPays]).toEqual([messages.eventInvested, calmly(messages.eventLevel), messages.levelPays]);
+    const longest = teamNewsTexts(code)("levelPays", { level: CRYSTAL_LEVELS.length, now: 1_000_000, before: 1_000_000 });
+    expect([...longest].length, longest).toBeLessThanOrEqual(LONGEST_NOTICE);
+  });
+
+  it("speaks of no bonus where it speaks of the crystal alone", () => {
+    const notice = teamNewsMessagesOf(code);
+    expect(messages.rulesBonusesTitle).toMatch(BONUS);
+    for (const text of [...CRYSTAL.map((key) => messages[key]), ...CRYSTAL_NEWS.map((key) => notice[key])]) expect(formsOf(text).join(" ")).not.toMatch(BONUS);
   });
 
   it("has words for every kind of line in the team's chat", () => {

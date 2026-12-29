@@ -38,6 +38,7 @@ export const et = {
   gave: "{by} andis mängijale {name} {coins}",
   invested: "{name} investeeris kristalli {coins}",
   levelReached: "Kristall jõudis {level}. tasemele",
+  levelPays: "{level}. tase: kuni {now} päevas, varem {before}",
   disbanding: {
     one: "Tiim {team} suletakse {count} päeva pärast",
     other: "Tiim {team} suletakse {count} päeva pärast"

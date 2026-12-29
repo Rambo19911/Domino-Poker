@@ -38,6 +38,7 @@ export const hu = {
   gave: "{by} ennyit adott {name} részére: {coins}",
   invested: "{name} ennyit fektetett a kristályba: {coins}",
   levelReached: "A kristály {level}. szintre lépett",
+  levelPays: "{level}. szint: napi max. {now}, eddig {before}",
   disbanding: {
     one: "A(z) {team} csapat {count} nap múlva bezár",
     other: "A(z) {team} csapat {count} nap múlva bezár"

@@ -42,6 +42,7 @@ export const lv = {
   gave: "{by} iedeva {coins} spēlētājam {name}",
   invested: "{name} ieguldīja kristālā {coins}",
   levelReached: "Kristāls sasniedza {level}. līmeni",
+  levelPays: "{level}. līmenis: līdz {now} dienā, bija {before}",
   disbanding: {
     zero: "{team} tiks slēgta pēc {count} dienām",
     one: "{team} tiks slēgta pēc {count} dienas",

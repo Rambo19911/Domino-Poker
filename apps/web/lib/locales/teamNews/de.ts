@@ -37,7 +37,8 @@ export const de = {
   deposited: "{name} legt {coins} in die Kasse",
   gave: "{by} hat {coins} an {name} gegeben",
   invested: "{name} hat {coins} in den Kristall investiert",
-  levelReached: "Kristall erreicht Stufe {level}",
+  levelReached: "Der Kristall hat Stufe {level} erreicht",
+  levelPays: "Stufe {level}: bis zu {now} am Tag, zuvor {before}",
   disbanding: {
     one: "{team} schließt in {count} Tag",
     other: "{team} schließt in {count} Tagen"

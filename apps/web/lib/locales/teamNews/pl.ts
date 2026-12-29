@@ -46,6 +46,7 @@ export const pl = {
   gave: "{by} przekazuje {coins} graczowi {name}",
   invested: "{name} inwestuje {coins} w kryształ",
   levelReached: "Kryształ osiągnął poziom {level}",
+  levelPays: "Poziom {level}: do {now} dziennie, było {before}",
   disbanding: {
     one: "{team}: zamknięcie za {count} dzień",
     few: "{team}: zamknięcie za {count} dni",
