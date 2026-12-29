@@ -50,7 +50,7 @@ describe("one look at a player's card", () => {
     const nothing = () => undefined;
     const teams = await TeamService.start({
       db: storage, accounts: storage, crests: { prepare: async () => undefined }, words: { list: () => [], filter: (text) => text }, onBalance: nothing, onFounded: nothing,
-      tell: nothing, onlineSince: nothing, arePayoutsOn: () => true, clock: () => 1
+      tell: nothing, onlineSince: nothing, arePayoutsOn: () => true, isCrystalOn: () => true, clock: () => 1
     });
     const team = { name: "Night Owls", tag: "OWL", crest: "1-1-1-1-2-1-v1" };
     expect(await teams.found("ann", { pressId: "press", ...team })).toMatchObject({ isNew: true });

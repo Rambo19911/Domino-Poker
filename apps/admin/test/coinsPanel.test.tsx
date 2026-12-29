@@ -31,10 +31,11 @@ describe("the coins table on the analytics page", () => {
   });
 
   it("says in words what the lines of the teams are, and leaves one it does not know as it is written", () => {
-    const lines = ["team_create", "team_deposit", "team_grant", "team_share", "team_burned", "team_of_later"].map((reason) => ({ reason, inflow: 5, outflow: 5, players: 1 }));
+    const lines = ["team_create", "team_deposit", "crystal_invest", "team_grant", "team_share", "team_burned", "team_of_later"].map((reason) => ({ reason, inflow: 5, outflow: 5, players: 1 }));
     expect(cells(htmlOf(lines)).slice(1, -1).map(([reason]) => reason)).toEqual([
       "Teams: price of founding",
       "Teams: put into a bank",
+      "Teams: invested in a crystal",
       "Teams: given from a bank",
       "Teams: share of a bank",
       "Teams: burned with a bank",

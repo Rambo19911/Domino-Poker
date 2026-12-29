@@ -53,6 +53,7 @@ const SAYS: { readonly [Why in Refused["error"]]: Key | ByDeed } = {
 
   insufficient_coins: "refusedCoins",
   insufficient_bank: "refusedBank",
+  finished: "refusedFinished",
   not_ready: "notYet",
   wallet_full: "refusedWalletFull",
   payouts_wait: "payoutsWait",

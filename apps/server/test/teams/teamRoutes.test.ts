@@ -1,6 +1,8 @@
 import {
+  CRYSTAL_PRICE,
   depositedCoinsSchema,
   foundedTeamSchema,
+  investedCoinsSchema,
   leftTeamSchema,
   removedMemberSchema,
   requestedCoinsSchema,
@@ -35,6 +37,7 @@ describeTeamsOverHttp("what one can do in Teams", (world) => {
     leader: { teamId, player },
     remove: { teamId, player },
     deposit: { teamId, pressId: newPress(), amount: 1 },
+    invest: { teamId, pressId: newPress(), amount: 1 },
     request: { teamId, pressId: newPress(), amount: 1, reason: "The cup" },
     "request/cancel": { teamId, requestId },
     decline: { teamId, requestId },
@@ -43,7 +46,7 @@ describeTeamsOverHttp("what one can do in Teams", (world) => {
   });
   /** Everything these deeds change. */
   const standing = async (): Promise<unknown> => {
-    const tables = ["teams", "team_members", "team_departures", "team_applications", "team_requests", "team_ledger", "coin_balances"];
+    const tables = ["teams", "team_members", "team_departures", "team_applications", "team_requests", "team_ledger", "crystal_investments", "coin_balances"];
     return Promise.all(tables.map((table) => sql(`SELECT * FROM ${table} ORDER BY 1, 2`)));
   };
 
@@ -77,6 +80,10 @@ describeTeamsOverHttp("what one can do in Teams", (world) => {
     expect(depositedCoinsSchema.parse(await press("ann", "deposit", deposit))).toEqual({ balance: 10, isNew: true });
     // In whatever case the id is written, it is the same press.
     expect(await press("ann", "deposit", { ...deposit, pressId: deposit.pressId.toUpperCase() })).toEqual({ balance: 10, isNew: false });
+    // The id of a press counts for each deed by itself.
+    const investment = { teamId, pressId: deposit.pressId, amount: 3 };
+    expect(investedCoinsSchema.parse(await press("ann", "invest", investment))).toEqual({ amount: 3, balance: 7, isNew: true });
+    expect(await press("ann", "invest", { ...investment, pressId: deposit.pressId.toUpperCase() })).toEqual({ amount: 3, balance: 7, isNew: false });
 
     const request = { teamId, pressId: newPress(), amount: 9, reason: " For a bad cup " };
     const { requestId } = requestedCoinsSchema.parse(await press("ben", "request", request));
@@ -95,7 +102,7 @@ describeTeamsOverHttp("what one can do in Teams", (world) => {
     const gift = { teamId, pressId: newPress(), player: ben, amount: 2 };
     expect([await press("ann", "give", gift), await press("ann", "give", gift)]).toEqual([isNew, { isNew: false }]);
     expect(await press("ann", "give", { teamId, pressId: newPress(), player: null, amount: 3 })).toEqual(isNew);
-    expect([await purseOf("ann"), await purseOf("ben")]).toEqual([10 + 3, 7 + 2 + 3]);
+    expect([await purseOf("ann"), await purseOf("ben")]).toEqual([7 + 3, 7 + 2 + 3]);
 
     await letIn("ann", teamId, "cid");
     expect(removedMemberSchema.parse(await press("ann", "remove", { teamId, player: cid, reason: "Too bad" }))).toEqual({ share: 0 });
@@ -175,6 +182,20 @@ describeTeamsOverHttp("what one can do in Teams", (world) => {
       for (const name of ["ben", "cid"]) await trust(name);
       expect([await deposit("ben", 11), await deposit("cid", 5), await deposit("ghost", 5)]).toEqual(["409 insufficient_coins", "409 not_member", "409 gone"]);
       expect(await deposit("ben", 10)).toEqual({ balance: 0, isNew: true });
+    });
+
+    it("the crystal: the same of the account as for a deposit, then who is no member, a crystal that is whole, and coins that are missing", async () => {
+      const teamId = await annsTeam();
+      const invest = (who: Name, amount: number) => press(who, "invest", { teamId, pressId: newPress(), amount });
+      await pay("ben", 10);
+      const refusal = await invest("ben", 5);
+      expect(refusal).toEqual(["409 not_ready", { notReady: { days: { done: 0, needed: trustDays }, games: { done: 0, needed: trustGames } } }]);
+      expect(refusal).toEqual(await press("ben", "deposit", { teamId, pressId: newPress(), amount: 5 }));
+      for (const name of ["ben", "cid"]) await trust(name);
+      expect([await invest("ben", 11), await invest("cid", 5), await invest("ghost", 5)]).toEqual(["409 insufficient_coins", "409 not_member", "409 gone"]);
+      await sql(`UPDATE teams SET invested = @1`, CRYSTAL_PRICE - 4);
+      expect(await invest("ben", WALLET_LIMIT)).toEqual({ amount: 4, balance: 6, isNew: true });
+      expect([await invest("ben", 1), await invest("ben", 7)]).toEqual(["409 finished", "409 finished"]);
     });
 
     it("requests: one at a time, with a reason, of a member; and only the one who asked takes it back", async () => {
@@ -289,13 +310,13 @@ describeTeamsOverHttp("what one can do in Teams", (world) => {
       const wrongs: readonly (readonly [string, object])[] = [
         ...["applications/answer", "leader", "remove", "give"].map((path) => [path, { player: idOf("ben") }] as const),
         ...["applications/answer", "leader", "remove"].map((path) => [path, { player: null }] as const),
-        ...["create", "deposit", "request", "give"].flatMap((path) => ["", "press", "\0"].map((pressId) => [path, { pressId }] as const)),
-        ...["deposit", "request", "give"].flatMap((path) => [0, -1, WALLET_LIMIT + 1, "5", null].map((amount) => [path, { amount }] as const)),
+        ...["create", "deposit", "invest", "request", "give"].flatMap((path) => ["", "press", "\0"].map((pressId) => [path, { pressId }] as const)),
+        ...["deposit", "invest", "request", "give"].flatMap((path) => [0, -1, WALLET_LIMIT + 1, "5", null].map((amount) => [path, { amount }] as const)),
         ...[0, -1, 1.5, WALLET_LIMIT + 1].map((amount) => ["grant", { items: [{ requestId, amount }] }] as const),
         ["grant", { items: [] }],
         ["grant", { items: Array(maxMembers + 1).fill({ requestId, amount: 1 }) }],
         ["grant", { items: [{ requestId, amount: 1, userId: idOf("ben") }] }],
-        ...["apply", "leave", "keep", "deposit"].flatMap((path) => ["", "\0", "x".repeat(65), "a b"].map((id) => [path, { teamId: id }] as const)),
+        ...["apply", "leave", "keep", "deposit", "invest"].flatMap((path) => ["", "\0", "x".repeat(65), "a b"].map((id) => [path, { teamId: id }] as const)),
         ...["request/cancel", "decline"].map((path) => [path, { requestId: "\0" }] as const),
         ...["remove", "decline", "request"].flatMap((path) => ["x".repeat(reasonLength + 1), "a\0b", null].map((reason) => [path, { reason }] as const)),
         ...["", "owl", "1-1-1-1-2", "1-1-1-1-2-1-v2", "1-1-1-1-2-1-v1 ", "<b>"].map((crest) => ["create", { crest }] as const)
@@ -352,10 +373,10 @@ describeTeamsOverHttp("what one can do in Teams", (world) => {
     it("what the team reads in its chat and its books is counted together, 60 an hour; answering those who ask is not held up by it", async () => {
       const teamId = await annsTeam();
       const told = bodies(NOWHERE, NOBODY, NOWHERE);
-      const { create, leave, keep, disband, leader, remove, deposit, request, give } = told;
+      const { create, leave, keep, disband, leader, remove, deposit, invest, request, give } = told;
       // One was the founding of the team.
-      expect(await times(51, () => press("ann", "leave", leave))).toEqual(["409 not_member"]);
-      const deeds = { create, keep, disband, leader, remove, deposit, request, give };
+      expect(await times(50, () => press("ann", "leave", leave))).toEqual(["409 not_member"]);
+      const deeds = { create, keep, disband, leader, remove, deposit, invest, request, give };
       for (const [path, body] of Object.entries(deeds)) expect([path, await press("ann", path, body)]).not.toEqual([path, "429 rate_limited"]);
       for (const [path, body] of Object.entries({ leave, ...deeds })) expect([path, await press("ann", path, body)]).toEqual([path, "429 rate_limited"]);
 
@@ -393,6 +414,22 @@ describeTeamsOverHttp("what one can do in Teams", (world) => {
       expect([await press("ann", "grant", grant), await press("ann", "give", give), await press("ann", "remove", remove)]).toEqual(Array(3).fill("503 switched_off"));
       expect(await press("ann", "decline", decline)).toEqual(isNew);
       expect(await press("ben", "leave", { teamId })).toEqual({ closed: false });
+    });
+
+    it("the crystal: nobody puts coins into it, and all else goes on; on again it takes them", async () => {
+      const teamId = await annsTeam();
+      await trust("ben");
+      await pay("ben", 10);
+      const investment = { teamId, pressId: newPress(), amount: 4 };
+      expect(await press("ben", "invest", investment)).toEqual({ amount: 4, balance: 6, isNew: true });
+      const before = await standing();
+      turned.isCrystalOn = false;
+      // Also to who is not ready or no member, and to a press that was done before.
+      for (const who of ["ann", "ben", "cid"]) expect(await press(who, "invest", investment)).toBe("503 switched_off");
+      expect(await standing()).toEqual(before);
+      expect(await press("ben", "deposit", { teamId, pressId: newPress(), amount: 1 })).toEqual({ balance: 5, isNew: true });
+      turned.isCrystalOn = true;
+      expect(await press("ben", "invest", { ...investment, pressId: newPress() })).toEqual({ amount: 4, balance: 1, isNew: true });
     });
   });
 });

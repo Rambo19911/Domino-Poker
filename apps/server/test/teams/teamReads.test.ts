@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 
-import { freeNameSchema, myTeamSchema, TEAM_CONFIG, TEAM_PRICE, teamBehindLinkSchema, teamHistorySchema, teamListSchema, teamTableSchema, type MyTeam, type TeamHistory } from "@domino-poker/shared";
+import { CRYSTAL_PRICE, freeNameSchema, myTeamSchema, TEAM_CONFIG, TEAM_PRICE, teamBehindLinkSchema, teamHistorySchema, teamListSchema, teamTableSchema, type MyTeam, type TeamHistory } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 import type { z } from "zod";
 
@@ -14,6 +14,8 @@ import { CREST, DAY, describeTeamsOverHttp, idOf, newPress, NOBODY, NOW, type Na
 
 const HOUR = 3_600_000;
 const { maxMembers, disbandDays, rejoinDays, requestDays, awayDays, rankedMembers, listedTeams, trustDays, trustGames } = TEAM_CONFIG;
+/** The crystal of a team that has done nothing for it. */
+const NO_CRYSTAL = { invested: 0, playedDays: 0, isOpen: true };
 const NEEDS = { days: { done: 0, needed: trustDays }, games: { done: 0, needed: trustGames } };
 /** A sum that stands nowhere but in a bank. */
 const BANK = 918_273_645;
@@ -121,7 +123,7 @@ describeTeamsOverHttp("what one can read in Teams", (world) => {
       const text = await allReadBy("cid", code);
       await press("cid", "apply", { teamId });
       expect(await mine("cid")).toEqual({ role: "none", ended: null, applied: [team], refusedBy: [] });
-      for (const secret of [...secrets, "bank", "inviteCode"]) expect([secret, (text + (await allReadBy("cid", code))).includes(secret)]).toEqual([secret, false]);
+      for (const secret of [...secrets, "bank", "invested", "inviteCode"]) expect([secret, (text + (await allReadBy("cid", code))).includes(secret)]).toEqual([secret, false]);
       // The trap is one: a member reads all of these.
       const known = await allReadBy("ben", code);
       for (const secret of secrets) expect([secret, known.includes(secret)]).toEqual([secret, true]);
@@ -149,12 +151,12 @@ describeTeamsOverHttp("what one can read in Teams", (world) => {
 
       const [ann, ben, cid, dan] = [await face("ann"), await face("ben"), await face("cid"), await face("dan")];
       const all = {
-        teamId, name: "Night Owls", tag: "OWL", crest: CREST, level: 0, bank: BANK, closes: null, payoutsFrom: null, depositNeeds: NEEDS,
+        teamId, name: "Night Owls", tag: "OWL", crest: CREST, level: 0, bank: BANK, crystal: NO_CRYSTAL, closes: null, payoutsFrom: null, depositNeeds: NEEDS,
         requests: [{ requestId, player: ben, amount: 100, reason: "The cup", at: NOW + 1 }]
       };
       const [annsRow, bensRow] = [
-        { player: ann, isLeader: true, presence: { online: true } },
-        { player: ben, isLeader: false, presence: { online: false, seenAt: NOW - 3 * DAY } }
+        { player: ann, isLeader: true, invested: 0, presence: { online: true } },
+        { player: ben, isLeader: false, invested: 0, presence: { online: false, seenAt: NOW - 3 * DAY } }
       ];
       expect(await mine("ben")).toEqual({ ...all, role: "member", members: [annsRow, bensRow], may: { save: false, request: false } });
       expect(await mine("ann")).toEqual({
@@ -209,6 +211,39 @@ describeTeamsOverHttp("what one can read in Teams", (world) => {
         await sql(`INSERT INTO crystal_investments (id, team_id, user_id, amount, created_at) VALUES (@1, @2, @3, @4, @5)`, id, teamId, idOf("ben"), amount, at);
       }
       expect((await mine<Leader>("ann")).members[1]!.removal).toEqual({ share: 30 });
+    });
+
+    it("everybody in the team sees who has given the crystal how much since they joined, what it holds, and whether it takes more", async () => {
+      const teamId = await annsTeam();
+      for (const name of ["ann", "ben"]) {
+        await trust(name);
+        await pay(name, 2_000_000);
+      }
+      await letIn("ann", teamId, "cid");
+      const invest = (who: Name, amount: number) => press(who, "invest", { teamId, pressId: newPress(), amount });
+      await invest("ben", 900_000);
+      await invest("ann", 100_000);
+      await invest("ben", 5);
+      const seenBy = async (who: Name) => {
+        const { crystal, level, members } = await mine<Mate | Leader>(who);
+        return [crystal, level, members.map(({ player, invested }) => [player.name, invested])];
+      };
+      const all = { invested: 1_000_005, playedDays: 0, isOpen: true };
+      for (const who of ["ann", "ben", "cid"]) expect(await seenBy(who)).toEqual([all, 1, [["ann", 100_000], ["ben", 900_005], ["cid", 0]]]);
+
+      // Who comes back begins anew, and the crystal keeps what they gave.
+      pass(1);
+      await press("ben", "leave", { teamId });
+      expect(await seenBy("cid")).toEqual([all, 1, [["ann", 100_000], ["cid", 0]]]);
+      pass(1);
+      await letIn("ann", teamId, "ben");
+      expect(await seenBy("ben")).toEqual([all, 1, [["ann", 100_000], ["cid", 0], ["ben", 0]]]);
+
+      turned.isCrystalOn = false;
+      expect(await seenBy("cid")).toMatchObject([{ ...all, isOpen: false }, 1, expect.anything()]);
+      turned.isCrystalOn = true;
+      await sql(`UPDATE teams SET invested = @1, played_days = 34`, CRYSTAL_PRICE);
+      expect((await seenBy("cid"))[0]).toEqual({ invested: CRYSTAL_PRICE, playedDays: 34, isOpen: false });
     });
 
     it("nobody's purse is told to anybody, not even by the share of who is removed", async () => {

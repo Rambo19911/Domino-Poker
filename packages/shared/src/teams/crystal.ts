@@ -3,6 +3,9 @@ import { CRYSTAL_LEVELS, CRYSTAL_SHARE } from "../economy.js";
 /** From this level on each one opens a bonus for the whole team, and the income no longer grows. */
 export const FIRST_BONUS_LEVEL = 21;
 
+/** What all levels cost together: a crystal never takes more coins. Its last levels may still wait for their days then. */
+export const CRYSTAL_PRICE = CRYSTAL_LEVELS.reduce((sum, { price }) => sum + price, 0);
+
 /**
  * What the crystal pays the bank for one day, in whole coins.
  *

@@ -391,7 +391,7 @@ describe.each([
         it("a team that was founded, and nothing for who joins one", async () => {
           const teams = await TeamService.start({
             db: storage, accounts: storage, crests: { prepare: async () => undefined }, words: { list: () => [], filter: (text) => text }, onBalance: () => undefined, onFounded: look,
-            tell: () => undefined, onlineSince: () => undefined, arePayoutsOn: () => true, clock: () => now
+            tell: () => undefined, onlineSince: () => undefined, arePayoutsOn: () => true, isCrystalOn: () => true, clock: () => now
           });
           const wish = { pressId: "press", name: "Night Owls", tag: "OWL", crest: "1-1-1-1-2-1-v1" };
           expect(await teams.found(idOf("bob"), wish)).toBe("gone");

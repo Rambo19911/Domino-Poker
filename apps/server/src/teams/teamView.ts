@@ -1,4 +1,4 @@
-import type { MyTeam, TeamHistory, TeamTable, TeamToJoin } from "@domino-poker/shared";
+import { CRYSTAL_PRICE, type MyTeam, type TeamHistory, type TeamTable, type TeamToJoin } from "@domino-poker/shared";
 
 import type { FriendPerson } from "../storage/FriendStore.js";
 import { shareOf, type Applications, type Departed, type ListedTeam, type Movement, type OwnMate, type OwnTeam, type Wait } from "../storage/TeamStore.js";
@@ -24,14 +24,16 @@ export interface Circumstances {
   readonly absentSince: number;
   /** The switch `teamPayouts`. */
   readonly arePayoutsOn: boolean;
+  /** The switch `crystal`. */
+  readonly isCrystalOn: boolean;
   readonly depositNeeds: InTeam["depositNeeds"];
   readonly looks: MatesLooks;
 }
 
 /** A team for `me`, one of its members. */
 export function toMember(team: OwnTeam, me: string, around: Circumstances): InTeam {
-  const { now, depositNeeds } = around;
-  const { teamId, name, tag, crest, level, bank, members, disbandsAt, disbandsBy } = team;
+  const { now, isCrystalOn, depositNeeds } = around;
+  const { teamId, name, tag, crest, level, bank, crystal, members, disbandsAt, disbandsBy } = team;
   const playerOf = (userId: string | null): Person | null => {
     const mate = members.find((one) => one.userId === userId);
     return mate === undefined ? null : publicly(mate);
@@ -43,6 +45,7 @@ export function toMember(team: OwnTeam, me: string, around: Circumstances): InTe
     crest,
     level,
     bank,
+    crystal: { ...crystal, isOpen: isCrystalOn && crystal.invested < CRYSTAL_PRICE },
     requests: team.requests.flatMap(({ requestId, userId, amount, reason, at }) => {
       const player = playerOf(userId);
       return player === null ? [] : [{ requestId, player, amount, reason, at }];
@@ -75,10 +78,11 @@ function toLeader(team: OwnTeam, { applicants, given }: NonNullable<OwnTeam["for
   };
 }
 
-const mateOf = ({ leaderId }: OwnTeam, mate: OwnMate, looks: MatesLooks): InTeam["members"][number] => ({
+const mateOf = ({ leaderId, investedBy }: OwnTeam, mate: OwnMate, looks: MatesLooks): InTeam["members"][number] => ({
   player: publicly(mate),
   loadout: looks.get(mate.userId),
   isLeader: mate.userId === leaderId,
+  invested: investedBy.get(mate.userId) ?? 0,
   presence: mate.onlineSince !== undefined ? { online: true } : { online: false, seenAt: mate.lastSeenAt === 0 ? null : mate.lastSeenAt }
 });
 

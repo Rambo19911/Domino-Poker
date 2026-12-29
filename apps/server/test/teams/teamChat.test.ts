@@ -29,7 +29,7 @@ function inShort(message: social.ServerMessage): string {
 }
 
 describeTeamsOverHttp("the chat of a team", (world) => {
-  const { turned, keyOf, press, send, ask, letIn, annsTeam, found, sql, come, go, settled, round, log, pass, join } = world;
+  const { turned, keyOf, press, send, ask, letIn, annsTeam, found, trust, pay, sql, come, go, settled, round, log, pass, join } = world;
   const say = (who: Name, teamId: string, text: string, pressId = newPress()) => press(who, "chat", { teamId, pressId, text });
   const answerTo = async (player: Name, teamId: string, accept: boolean) => press("ann", "applications/answer", { teamId, player: await keyOf(player), accept });
   const remove = async (teamId: string, player: Name) => press("ann", "remove", { teamId, player: await keyOf(player) });
@@ -347,6 +347,22 @@ describeTeamsOverHttp("the chat of a team", (world) => {
       await round();
       const [anns, bens, cids] = await told(ann!, ben!, cid!);
       expect([anns, bens, cids]).toEqual([["request expired 3/0"], ["request expired! 0/0"], ["request expired 4/0"]]);
+    });
+
+    it("what a member puts into the bank or the crystal, and the level it brings, is told to all, and once; only of the crystal it is a notice", async () => {
+      await trust("ben");
+      await pay("ben", 1_000_010);
+      const put = async (deed: string, amount: number) => {
+        const coins = { teamId, pressId: newPress(), amount };
+        for (const isNew of [true, false]) expect(await press("ben", deed, coins)).toMatchObject({ isNew });
+        const [anns, bens, cids] = await told(ann!, ben!, cid!);
+        // The purse is told by itself, before or after the lines.
+        const isPurse = (news: string) => news.startsWith("coins ");
+        return [anns, bens!.filter((news) => !isPurse(news)), cids, new Set(bens!.filter(isPurse))];
+      };
+      expect(await put("deposit", 10)).toEqual([["4 deposit 1/0"], ["4 deposit 0/0"], ["4 deposit 1/0"], new Set(["coins 1000000"])]);
+      const all = ["5 invested! 3/0", "6 level! 3/0"];
+      expect(await put("invest", 1_000_000)).toEqual([all, ["5 invested! 1/0", "6 level! 1/0"], all, new Set(["coins 0"])]);
     });
 
     it("what the leader gives to each is a notice for all others, and new to all but the leader", async () => {

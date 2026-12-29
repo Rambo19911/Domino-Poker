@@ -26,6 +26,8 @@ import {
   type GrantRefusal,
   type HandOver,
   type HandOverRefusal,
+  type Invested,
+  type InvestRefusal,
   type JoinRefusal,
   type KeepRefusal,
   type Leadership,
@@ -72,7 +74,7 @@ export interface NotReady {
   readonly notReady: Trust;
 }
 
-/** Payouts are switched off (`teamPayouts`): no coins leave a bank for a purse. */
+/** Switched off are payouts (`teamPayouts`): no coins leave a bank for a purse; or the crystal (`crystal`): it takes none. */
 export type SwitchedOff = "switched_off";
 
 export interface TeamServiceOptions {
@@ -89,6 +91,8 @@ export interface TeamServiceOptions {
   readonly tell: (what: Happened) => void;
   /** The switch `teamPayouts`. */
   readonly arePayoutsOn: () => boolean;
+  /** The switch `crystal`. */
+  readonly isCrystalOn: () => boolean;
   readonly onlineSince: Presence["onlineSince"];
   readonly clock: () => number;
 }
@@ -111,7 +115,7 @@ export class TeamService {
 
   /** All the page of Teams opens with. Whoever opens it as a member has it looked at who leads, too. */
   async mine(userId: string): Promise<MyTeam> {
-    const { clock, arePayoutsOn } = this.options;
+    const { clock, arePayoutsOn, isCrystalOn } = this.options;
     const now = clock();
     const read = () => this.teams.ownTeam(userId, now);
     const found = await read();
@@ -120,7 +124,7 @@ export class TeamService {
     const trust = await this.trustOf(userId);
     const depositNeeds = trust === "gone" || isTrusted(trust) ? null : trust;
     const looks = await looksOf(this.options.db, team.members.map((mate) => mate.userId));
-    return toMember(team, userId, { now, absentSince: absentSince(now, this.startedAt), arePayoutsOn: arePayoutsOn(), depositNeeds, looks });
+    return toMember(team, userId, { now, absentSince: absentSince(now, this.startedAt), arePayoutsOn: arePayoutsOn(), isCrystalOn: isCrystalOn(), depositNeeds, looks });
   }
 
   /** The teams one can join. */
@@ -277,16 +281,26 @@ export class TeamService {
   }
 
   /** Puts coins of a member into the bank of their team, as many as they like, once the account is trusted. */
-  async deposit(deposit: Deposit): Promise<Deposited | DepositRefusal | NotReady> {
-    const { clock, onBalance } = this.options;
-    const trust = await this.trustOf(deposit.userId);
+  deposit(deposit: Deposit): Promise<Deposited | DepositRefusal | NotReady> {
+    return this.taking(deposit, (now) => this.teams.deposit(deposit, now));
+  }
+
+  /** The same into its crystal, which gives nothing back and takes no more than it lacks. */
+  async invest(coins: Deposit): Promise<Invested | InvestRefusal | NotReady | SwitchedOff> {
+    if (!this.options.isCrystalOn()) return "switched_off";
+    return this.taking(coins, (now) => this.teams.invest(coins, now));
+  }
+
+  /** Takes coins of a member for their team, whatever becomes of them there, once the account is trusted. */
+  private async taking<Taken extends Deposited | DepositRefusal | InvestRefusal>({ userId, teamId }: Deposit, take: (now: number) => Promise<Taken>): Promise<Taken | "gone" | NotReady> {
+    const trust = await this.trustOf(userId);
     if (trust === "gone") return "gone";
     if (!isTrusted(trust)) return { notReady: trust };
-    const answer = await this.teams.deposit(deposit, clock());
+    const answer = await take(this.options.clock());
     if (typeof answer === "string") return answer;
     // Also after a repeated press, as with `found`.
-    onBalance(deposit.userId, answer.balance);
-    if (answer.isNew) this.options.tell({ teamId: deposit.teamId });
+    this.options.onBalance(userId, answer.balance);
+    if (answer.isNew) this.options.tell({ teamId });
     return answer;
   }
 

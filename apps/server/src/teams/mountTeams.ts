@@ -140,7 +140,9 @@ class Rounds {
   async round(): Promise<void> {
     const { store, service, mails, isAwayKnown, clock, tell } = this.options;
     const settled = (): number => clock() - RESULTS_LATE_MS;
-    await this.each("closing the books of a day", () => store.withOpenDays(settled()), (teamId) => store.closeDays(teamId, settled()));
+    await this.each("closing the books of a day", () => store.withOpenDays(settled()), async (teamId) => {
+      if ((await store.closeDays(teamId, settled())).isNew) tell({ teamId });
+    });
     await this.each("closing disbanded teams", () => store.dueToClose(clock()), (teamId) => this.closeDisbanded(teamId));
     await this.each("ending old requests", () => store.withOverdueRequests(clock()), async (teamId) => {
       const ended = await store.expireRequests(teamId, clock());

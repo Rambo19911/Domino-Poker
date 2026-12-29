@@ -19,6 +19,7 @@ describe("the loop of Teams", () => {
   let log: string[];
   let told: [string, number][];
   let arePayoutsOn: boolean;
+  let isCrystalOn: boolean;
   /** What was drawn. */
   let drawn: string[];
   let canDraw: boolean;
@@ -60,7 +61,7 @@ describe("the loop of Teams", () => {
     await module?.stop();
     let first: Promise<void> | undefined;
     module = await mountTeams({
-      db: storage, pictures: storage, accounts: storage, words: { list: () => [], filter: (text) => text }, onBalance: (...news) => told.push(news), onFounded: () => undefined, arePayoutsOn: () => arePayoutsOn,
+      db: storage, pictures: storage, accounts: storage, words: { list: () => [], filter: (text) => text }, onBalance: (...news) => told.push(news), onFounded: () => undefined, arePayoutsOn: () => arePayoutsOn, isCrystalOn: () => isCrystalOn,
       hub: { onlineSince: (userId) => here.get(userId), isOnline: (userId) => here.has(userId), toUser: (...news) => heard.push(news), circleChanged: (userId) => circles.push(userId) }, clock: () => now, log: (line) => log.push(line),
       draw: async (design) => {
         await new Promise((resolve) => setTimeout(resolve, 5));
@@ -135,6 +136,23 @@ describe("the loop of Teams", () => {
     expect(days()).toEqual(["20270101: 1", "20270102: 1"]);
     await roundAt(now + 2 * MINUTE);
     expect(days()).toEqual(["20270101: 1", "20270102: 1", "20270104: 1"]);
+  });
+
+  it("tells the pages of a team that a level has come with its day, also while the crystal is switched off; the day is not paid then", async () => {
+    isCrystalOn = false;
+    const { waits } = await start();
+    const teamId = await found("ann");
+    // As it was left when it was switched off: coins for the second level, and one played day short of it.
+    rows(`UPDATE teams SET invested = 3000000, played_days = 2, level = 1 WHERE id = '${teamId}'`);
+    await play("ann", now);
+    here.set("ann", now);
+    await waits("ann");
+    heard.length = 0;
+    for (const at of [MIDNIGHT + DAY + MINUTE, MIDNIGHT + DAY + 2 * MINUTE, MIDNIGHT + DAY + 3 * MINUTE]) await roundAt(at);
+    await module!.settled();
+    const line = { seq: 2, at: MIDNIGHT + DAY, kind: "level", level: 2 };
+    expect(heard).toEqual([["ann", { type: "SOCIAL_TEAM_LINE", line, notice: true, unread: { team: 1, teamRequests: 0 } }]]);
+    expect([rows("SELECT level, played_days, invested FROM teams"), rows("SELECT day, active, level, income FROM team_days")]).toEqual([[{ level: 2, played_days: 3, invested: 3_000_000 }], [{ day: "20270101", active: 1, level: 1, income: null }]]);
   });
 
   describe("who leads", () => {

@@ -1,4 +1,4 @@
-import { social, TEAM_CONFIG } from "@domino-poker/shared";
+import { FIRST_BONUS_LEVEL, social, TEAM_CONFIG } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { integer } from "../cup/cupRows.js";
@@ -269,6 +269,13 @@ export function writeLine(teamId: string, kind: EventKind, { userId, name }: Nam
 /** Says in the chat of a team that is held that the house changed its name, tag or crest. It is news to every member. */
 export const writeRenamed = (teamId: string, now: number): Script<void> => addLine(teamId, { kind: "renamed", authorId: null }, now);
 
+/** Says in the chat of a team that is held that its crystal has grown from one level to another: a line for each, those that opened a bonus for good. */
+export function* writeLevels(teamId: string, from: number, to: number, now: number): Script<void> {
+  for (let level = from + 1; level <= to; level += 1) {
+    yield* addLine(teamId, { kind: "level", authorId: null, data: JSON.stringify({ level }), isForGood: level >= FIRST_BONUS_LEVEL }, now);
+  }
+}
+
 interface NewLine {
   readonly kind: string;
   /** Null: it tells of nobody. */
@@ -277,16 +284,18 @@ interface NewLine {
   readonly data?: string;
   readonly requestId?: string | undefined;
   readonly sentId?: string;
+  /** It stays when old lines go. */
+  readonly isForGood?: boolean;
 }
 
 /** The one way a line comes into a chat. The team is held, and so is the account, if there is one. */
-function* addLine(teamId: string, { kind, authorId, text, data, requestId, sentId }: NewLine, now: number): Script<void> {
+function* addLine(teamId: string, { kind, authorId, text, data, requestId, sentId, isForGood = false }: NewLine, now: number): Script<void> {
   const [team] = yield* rowsOf(z.object({ last_seq: integer }), { sql: `UPDATE teams SET last_seq = last_seq + 1 WHERE id = @1 RETURNING last_seq`, values: [teamId] });
   const seq = team!.last_seq;
   if (seq > TEAM_CONFIG.chatKept) yield* forget(`team_id = @1 AND keep = 0 AND seq <= @2`, [teamId, seq - TEAM_CONFIG.chatKept]);
   yield {
-    sql: `INSERT INTO team_messages (team_id, seq, kind, author_id, text, data, request_id, sent_id, created_at) VALUES (@1, @2, @3, @4, @5, @6, @7, @8, @9)`,
-    values: [teamId, seq, kind, authorId, text ?? null, data ?? null, requestId ?? null, sentId ?? null, now]
+    sql: `INSERT INTO team_messages (team_id, seq, kind, author_id, text, data, request_id, sent_id, keep, created_at) VALUES (@1, @2, @3, @4, @5, @6, @7, @8, @9, @10)`,
+    values: [teamId, seq, kind, authorId, text ?? null, data ?? null, requestId ?? null, sentId ?? null, isForGood ? 1 : 0, now]
   };
 }
 

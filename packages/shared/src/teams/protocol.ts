@@ -36,6 +36,7 @@ import { parseCrest } from "./crest.js";
  *   POST /teams/leader                `teamMemberSchema`         `teamDeedSchema`; the member leads from now on
  *   POST /teams/remove                `removeMemberSchema`       `removedMemberSchema`
  *   POST /teams/deposit               `depositCoinsSchema`       `depositedCoinsSchema`
+ *   POST /teams/invest                `depositCoinsSchema`       `investedCoinsSchema`; into the crystal, for good
  *   POST /teams/request               `requestCoinsSchema`       `requestedCoinsSchema`
  *   POST /teams/request/cancel        `coinRequestSchema`        `teamDeedSchema`
  *   POST /teams/decline               `declineRequestSchema`     `teamDeedSchema`
@@ -117,6 +118,8 @@ export const readSchema = z.object({ read: z.literal(true) });
 /** `share`: what the member was paid from the bank. */
 export const removedMemberSchema = z.object({ share: z.int().nonnegative() });
 export const depositedCoinsSchema = z.object({ balance, isNew });
+/** `amount`: what the crystal took. Less than was offered, if it lacked no more: the rest stayed with the player. */
+export const investedCoinsSchema = z.object({ amount: z.int().positive(), balance, isNew });
 export const requestedCoinsSchema = z.object({ requestId: z.string(), isNew });
 
 /** The line as everybody reads it. It comes to the player's own pages too, like any other. */
@@ -153,6 +156,8 @@ export const TEAM_REFUSALS = [
   "not_yours",
   "insufficient_coins",
   "insufficient_bank",
+  /** The crystal has the coins for all its levels (`CRYSTAL_PRICE`): it takes no more. */
+  "finished",
   /** A member has saved the team: its bank gives nothing out before the day on which it would have closed. */
   "payouts_wait",
   "more_than_asked",
@@ -160,14 +165,14 @@ export const TEAM_REFUSALS = [
   "one_request",
   /** There is none, where the leader has to know. */
   "invalid_reason",
-  /** Teams, or what this would pay out of a bank. Which of them, `/switches` tells. */
+  /** Teams, what this would pay out of a bank, or the crystal. Which of them, `/switches` tells. */
   "switched_off"
 ] as const;
 export type TeamRefusal = (typeof TEAM_REFUSALS)[number];
 
 /** `done` is never more than `needed`. */
 const progress = z.object({ done: z.int().nonnegative(), needed: z.int().positive() });
-/** How far the account is with what it needs before it can put coins into a bank: days since it registered, and games. */
+/** How far the account is with what it needs before it can put coins into a bank or a crystal: days since it registered, and games. */
 const trust = z.object({ days: progress, games: progress });
 
 export const teamRefusedSchema = z.discriminatedUnion("error", [
@@ -245,6 +250,8 @@ const teamMateSchema = z.object({
   /** What they wear. Missing: they have never chosen, or the server is older than this. */
   loadout: listLookSchema.optional().catch(undefined),
   isLeader: z.boolean(),
+  /** Coins they have put into the crystal since they last joined. Missing: the server is older than this. */
+  invested: z.int().nonnegative().optional(),
   /** `seenAt`: when they were last here; `null`: that is not known. */
   presence: z.discriminatedUnion("online", [z.object({ online: z.literal(true) }), z.object({ online: z.literal(false), seenAt: moment.nullable() })])
 });
@@ -252,13 +259,24 @@ const teamMateSchema = z.object({
 /** What all of a team see of it. */
 const ownTeamSchema = teamFaceSchema.extend({
   bank: z.int().nonnegative(),
+  /** Missing: the server is older than this. */
+  crystal: z
+    .object({
+      /** All coins it has ever taken, also from who is in the team no more: with `playedDays` they make its `level` (`crystalLevel`). */
+      invested: z.int().nonnegative(),
+      /** Days that are over on which anybody of the team finished a game, since it was founded. */
+      playedDays: z.int().nonnegative(),
+      /** It takes coins now: not while the crystal is switched off, nor once it has the coins for all its levels. What the player lacks for it is `depositNeeds`. */
+      isOpen: z.boolean()
+    })
+    .optional(),
   /** Who asks for coins of the bank, the first first. The player's own is the one with their key: they can take it back. */
   requests: z.array(z.object({ requestId: z.string(), player: personSchema, amount: z.int().positive(), reason: z.string(), at: moment })),
   /** The team is disbanded: when it closes, and who leaves alone if a member saves it. `by` is `null` if that would be nobody. */
   closes: z.object({ at: moment, by: personSchema.nullable() }).nullable(),
   /** A member has saved the team, and until then its bank gives nothing out. */
   payoutsFrom: moment.nullable(),
-  /** What the player still needs before they can put coins into the bank. `null`: nothing. */
+  /** What the player still needs before they can put coins into the bank or the crystal. `null`: nothing. */
   depositNeeds: trust.nullable()
 });
 

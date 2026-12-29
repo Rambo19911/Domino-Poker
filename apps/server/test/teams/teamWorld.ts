@@ -96,6 +96,8 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     /** The switches `teams` and `teamPayouts`. */
     isOn: true,
     arePayoutsOn: true,
+    /** The switch `crystal`. */
+    isCrystalOn: true,
     /** Since when who is here now has been. */
     here: new Map<string, number>(),
     /** The crests that were drawn, or were to be. */
@@ -119,7 +121,7 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
   beforeEach(async () => {
     ({ storage, drop } = await open());
     clock = new FakeClock(NOW);
-    Object.assign(turned, { isOn: true, arePayoutsOn: true, here: new Map(), drawn: [], canDraw: true, asked: [], broken: undefined, isTranslating: true, translated: [], translator: goodTranslator });
+    Object.assign(turned, { isOn: true, arePayoutsOn: true, isCrystalOn: true, here: new Map(), drawn: [], canDraw: true, asked: [], broken: undefined, isTranslating: true, translated: [], translator: goodTranslator });
     [sent, logged, said] = [[], [], new SaidTexts()];
     // Somebody was here just before the server started: whoever is away then is known two minutes later.
     await join("early");
@@ -135,7 +137,7 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     teams = await mountTeams({
       db: counted, pictures: storage, accounts: storage, words: { list: () => ["bad"], filter: (text) => text.replaceAll("bad", "****") }, onBalance: () => undefined, onFounded: () => undefined,
       hub: { onlineSince: (userId) => turned.here.get(userId) ?? hub.onlineSince(userId), isOnline: (userId) => hub.isOnline(userId), circleChanged: (userId) => hub.circleChanged(userId), toUser: (...news) => hub.toUser(...news) },
-      arePayoutsOn: () => turned.arePayoutsOn, clock: clock.now, log,
+      arePayoutsOn: () => turned.arePayoutsOn, isCrystalOn: () => turned.isCrystalOn, clock: clock.now, log,
       // The picture says which crest it is of, and in which width.
       draw: async (design) => {
         const code = crestCode(design);

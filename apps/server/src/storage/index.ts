@@ -22,7 +22,7 @@ export type { AccountReferrals, Claim, InviteBonus, Referral } from "./ReferralS
 export { TeamChatStore } from "./TeamChatStore.js";
 export type { Message, OwnChat, Reader, ReadUpTo, RequestOutcome, Said } from "./TeamChatStore.js";
 export { isGranted, lastSight, TeamStore } from "./TeamStore.js";
-export type { Answer, Applications, CoinRequest, Decline, Deposit, Deposited, DepositRefusal, Done, Founded, FoundRefusal, Gift, GiftRefusal, Grant, Granted, GrantRefusal, HandOver, HandOverRefusal, JoinRefusal, Left, LeaveRefusal, ListedTeam, Movement, NewTeam, Presence, Removal, Removed, RemoveRefusal, Requested, RequestRefusal, WalletFull } from "./TeamStore.js";
+export type { Answer, Applications, CoinRequest, Decline, Deposit, Deposited, DepositRefusal, Done, Founded, FoundRefusal, Gift, GiftRefusal, Grant, Granted, GrantRefusal, HandOver, HandOverRefusal, Invested, InvestRefusal, JoinRefusal, Left, LeaveRefusal, ListedTeam, Movement, NewTeam, Presence, Removal, Removed, RemoveRefusal, Requested, RequestRefusal, WalletFull } from "./TeamStore.js";
 export { SwitchStore } from "./SwitchStore.js";
 export type { SwitchChange } from "./SwitchStore.js";
 export { isFinishedGamesStore } from "./finishedGames.js";

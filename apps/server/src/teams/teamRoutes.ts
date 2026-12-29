@@ -40,7 +40,7 @@ import { readJsonBody } from "../http/readJsonBody.js";
 import type { ApiHandler } from "../httpServer.js";
 import type { ProfileStore } from "../storage/ProfileStore.js";
 import type { ReadUpTo, Said, TeamChatStore } from "../storage/TeamChatStore.js";
-import type { Deposited, Done, Founded, Left, Removed, Requested, WalletFull } from "../storage/TeamStore.js";
+import type { Deposited, Done, Founded, Invested, Left, Removed, Requested, WalletFull } from "../storage/TeamStore.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 import type { TeamChat } from "./TeamChat.js";
 import type { NotReady, TeamService } from "./TeamService.js";
@@ -86,7 +86,7 @@ const ok = (body: Shown): Reply => ({ status: 200, body });
 const refused = (status: number, error: string): Reply => ({ status, body: { error } });
 
 /** What was done, in fields that others may read: nothing with an account's id fits in here. */
-type Deed = Done | Founded | Left | Pick<Removed, "share"> | Deposited | Requested | Said | Pick<ReadUpTo, "readSeq"> | { readonly read: true };
+type Deed = Done | Founded | Left | Pick<Removed, "share"> | Deposited | Invested | Requested | Said | Pick<ReadUpTo, "readSeq"> | { readonly read: true };
 type Answer = Deed | TeamRefusal | NotReady | WalletFull;
 /** What is read. */
 type Shown = MyTeam | TeamHistory | TeamList | TeamBehindLink | TeamTable | FreeName | KeptChat;
@@ -201,6 +201,7 @@ function routesOf(options: TeamRoutesOptions, { reading }: Limits): ReadonlyMap<
       route(told, removeMemberSchema, async (me, { teamId, player, reason = null }) => service.remove({ leaderId: me, teamId, memberId: await idOf(player), reason }))
     ],
     ["POST /teams/deposit", route(told, depositCoinsSchema, (me, coins) => service.deposit({ ...coins, userId: me }))],
+    ["POST /teams/invest", route(told, depositCoinsSchema, (me, coins) => service.invest({ ...coins, userId: me }))],
     ["POST /teams/request", route(told, requestCoinsSchema, (me, wish) => service.request({ ...wish, userId: me }))],
     ["POST /teams/request/cancel", route(often, coinRequestSchema, (me, { teamId, requestId }) => service.cancelRequest(me, teamId, requestId))],
     ["POST /teams/decline", route(often, declineRequestSchema, (me, { reason: answer = null, ...request }) => service.decline({ ...request, leaderId: me, answer }))],

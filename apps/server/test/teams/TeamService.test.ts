@@ -18,6 +18,7 @@ describe("TeamService", () => {
   let prepared: string[];
   /** Who was named as the founder of a team. */
   let founders: string[];
+  let isCrystalOn: boolean;
   let arePayoutsOn: boolean;
   /** Since when who is here now has been. */
   let here: Map<string, number>;
@@ -29,6 +30,7 @@ describe("TeamService", () => {
     prepared = [];
     founders = [];
     arePayoutsOn = true;
+    isCrystalOn = true;
     here = new Map();
     for (const id of ["ann", "bob"]) {
       await storage.createUser({ id, username: id, usernameNorm: id, passwordHash: "h", avatar: "avatar-01", createdAt: 1, updatedAt: 1 });
@@ -40,7 +42,7 @@ describe("TeamService", () => {
   const start = () =>
     TeamService.start({
       crests: { prepare: async (crest) => void prepared.push(crest) }, db: storage, accounts: storage, words: { list: () => ["bad"], filter: (text) => text.replaceAll("bad", "****") }, onBalance: (...news) => told.push(news), onFounded: (founderId) => founders.push(founderId),
-      tell: () => undefined, onlineSince: (userId) => here.get(userId), arePayoutsOn: () => arePayoutsOn, clock: () => now
+      tell: () => undefined, onlineSince: (userId) => here.get(userId), arePayoutsOn: () => arePayoutsOn, isCrystalOn: () => isCrystalOn, clock: () => now
     });
 
   afterEach(() => storage.close());
@@ -311,6 +313,7 @@ describe("TeamService", () => {
       }
     };
     const deposit = (userId: string, amount: number, pressId = "press") => teams.deposit({ userId, teamId, pressId, amount });
+    const invest = (userId: string, amount: number, pressId = "press") => teams.invest({ userId, teamId, pressId, amount });
 
     /** Bob is in Ann's team, on the first day of his account. */
     beforeEach(async () => {
@@ -340,6 +343,29 @@ describe("TeamService", () => {
       expect(await teams.trustOf("ann")).toEqual({ days: { done: trustDays, needed: trustDays }, games: { done: trustGames, needed: trustGames } });
       expect(await deposit("ann", 5)).toEqual({ balance: 0, isNew: true });
       expect([await deposit("nobody", 5), await teams.trustOf("nobody")]).toEqual(["gone", "gone"]);
+    });
+
+    it("and those for the crystal wait for the same, are written down at the time of the clock, and their player's pages are told what is left", async () => {
+      const crystal = () => rows("SELECT invested FROM teams");
+      expect(await invest("bob", 5)).toEqual(await deposit("bob", 5));
+      expect(await invest("bob", 5)).toHaveProperty("notReady");
+      now += trustDays * DAY;
+      await play("bob", trustGames - 1);
+      expect(await invest("bob", 5)).toEqual({ notReady: { days: { done: trustDays, needed: trustDays }, games: { done: trustGames - 1, needed: trustGames } } });
+      expect([await invest("nobody", 5), told, crystal()]).toEqual(["gone", [], [{ invested: 0 }]]);
+
+      await play("bob", trustGames);
+      expect(await invest("bob", 9)).toEqual({ amount: 9, balance: TEAM_PRICE - 4, isNew: true });
+      expect(await invest("bob", 9)).toEqual({ amount: 9, balance: TEAM_PRICE - 4, isNew: false });
+      expect(await invest("bob", TEAM_PRICE, "too much")).toBe("insufficient_coins");
+      expect(told).toEqual([["bob", TEAM_PRICE - 4], ["bob", TEAM_PRICE - 4]]);
+      expect([crystal(), rows("SELECT user_id, amount, created_at FROM crystal_investments")]).toEqual([[{ invested: 9 }], [{ user_id: "bob", amount: 9, created_at: now }]]);
+
+      isCrystalOn = false;
+      for (const who of ["bob", "ann", "nobody"]) expect(await invest(who, 1, "off")).toBe("switched_off");
+      expect([told.length, crystal()]).toEqual([2, [{ invested: 9 }]]);
+      isCrystalOn = true;
+      expect(await invest("bob", 1, "off")).toMatchObject({ isNew: true });
     });
 
     it("are in the books at the time of the clock, and the pages of whoever has other coins than before are told, nobody else's", async () => {
