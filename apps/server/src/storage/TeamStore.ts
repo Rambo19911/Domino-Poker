@@ -1159,10 +1159,12 @@ function* letIn({ leaderId, teamId, applicantId }: Answer, presence: Presence, n
   // Their account is being deleted.
   if (leader === undefined) return "not_leader";
   if (applicant === undefined) return "gone";
+  // Asked first: whoever is let in elsewhere between the two has no application any more, and is found in that team.
+  const isApplicant = yield* hasApplied(teamId, applicantId, now);
   const standing = yield* standingTo(teamId, applicantId, now);
   if (standing === "member") return { isNew: false };
   if (standing === "in_team") return "in_team";
-  if (!(yield* hasApplied(teamId, applicantId, now))) return "gone";
+  if (!isApplicant) return "gone";
   if (standing !== "free") return standing;
   if (!(yield* addMember(teamId, applicantId, now))) return "in_team";
   yield* forgetDeparture(applicantId);
