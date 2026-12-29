@@ -164,6 +164,7 @@ export const hu = {
   rulesCoinsSpBody: "Egyjátékos módban az 1. vagy 2. hely elérése a gépek ellen nehézség szerint ad érméket: Közepes 50, Nehéz 100, Epikus 300. Napi korlátok érvényesek. Fiók nélkül is játszhatsz, de a névtelen játékkal nem szerzel semmit.",
   rulesCoinsMpBody: "Többjátékos módban egy szobának lehet arany nevezési díja. Minden játékos a helyfoglaláskor fizeti meg, a nyereménykasszán pedig az első két regisztrált emberi játékos osztozik. A teljes részletekért lásd a többjátékos szabályokat.",
   rulesCoinsInvite: "Küldd el egy barátodnak a saját linkedet vagy az asztalod linkjét. Ha ezen keresztül fiókot hoz létre, 5000 érmés ajándék vár rá. Amint 3 különböző napon összesen 5 játszmát befejezett, amelyekből legalább egyet online játszott, rá 10 000 érmés, rád pedig 25 000 érmés ajándék vár. Az ajándékok az előcsarnokban várnak, és amint kibontod őket, az érmék a tieid lesznek. Ezt az ajándékot 30 nap alatt legfeljebb 10 barát után kapod meg; a következő barát után járó ajándék a sorára vár.",
+  rulesCoinsTeam: "Egy csapat létrehozása 10 000 000 érmébe kerül. A tagok érméket tehetnek a csapatuk kasszájába, és a kapitány ad ki belőle a tagoknak. Amit a kasszába teszel, az a csapatnál marad, akkor is, ha kilépsz.",
   difficultySection: "Nehézség",
   difficultyScopeNote: "Ez a nehézség csak az egyjátékos, gépek elleni játékokra vonatkozik. A többjátékos módra nincs hatása.",
   botRepoLinkText: "Link a bot repóhoz",

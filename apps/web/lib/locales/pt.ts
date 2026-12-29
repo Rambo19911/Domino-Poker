@@ -164,6 +164,7 @@ export const pt = {
   rulesCoinsSpBody: "No modo de um jogador, terminar em 1.º ou 2.º contra os bots atribui moedas consoante a dificuldade: Médio 50, Difícil 100, Épico 300. Aplicam-se limites diários. Podes jogar sem uma conta, mas o jogo anónimo não ganha nada.",
   rulesCoinsMpBody: "No multijogador, uma sala pode ter uma taxa de entrada em ouro. Cada jogador paga-a ao ocupar um lugar, e o pote do prémio é partilhado entre os dois melhores jogadores humanos registados. Consulta as regras do multijogador para os detalhes completos.",
   rulesCoinsInvite: "Envia a um amigo o teu link pessoal ou o link da tua mesa. Quando o teu amigo criar uma conta através desse link, tem um presente de 5.000 moedas à sua espera. Assim que terminar 5 partidas em 3 dias diferentes, com pelo menos uma online, há um presente de 10.000 moedas à sua espera e outro de 25.000 moedas à tua. Os presentes ficam à espera no saguão, e as moedas são tuas assim que os abrires. Recebes este presente por até 10 amigos em 30 dias; para o amigo seguinte, o presente aguarda a sua vez.",
+  rulesCoinsTeam: "Criar uma equipa custa 10.000.000 de moedas. Os membros podem depositar moedas no cofre da sua equipa, e o capitão distribui-as aos membros. O que depositares no cofre fica com a equipa, mesmo que saias dela.",
   difficultySection: "Dificuldade",
   difficultyScopeNote: "Esta dificuldade aplica-se apenas aos jogos para um jogador contra os bots. Não tem efeito no multijogador.",
   botRepoLinkText: "Link para o repositório do bot",

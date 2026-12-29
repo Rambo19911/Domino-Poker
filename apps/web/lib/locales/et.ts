@@ -164,6 +164,7 @@ export const et = {
   rulesCoinsSpBody: "Üksikmängus annab botide vastu 1. või 2. koha saavutamine münte raskusastme järgi: Keskmine 50, Raske 100, Eepiline 300. Kehtivad päevased piirid. Mängida saab ka ilma kontota, kuid anonüümne mäng ei teeni midagi.",
   rulesCoinsMpBody: "Mitmikmängus võib toal olla kuldne sisenemistasu. Iga mängija maksab selle koha võtmisel ja auhinnapank jagatakse kahe parima registreeritud inimmängija vahel. Täpsemad üksikasjad leiad mitmikmängu reeglitest.",
   rulesCoinsInvite: "Anna sõbrale oma link või oma laua link. Kui ta selle kaudu konto loob, ootab teda kingituseks 5000 münti. Kui sõber on lõpetanud 5 mängu 3 erineval päeval, neist vähemalt ühe võrgus, ootab teda kingituseks 10 000 münti ja sind 25 000 münti. Kingitused ootavad ooteruumis ja mündid on sinu omad kohe, kui kingituse avad. Selle kingituse saad kuni 10 sõbra eest 30 päeva jooksul; järgmise sõbra puhul ootab see oma järge.",
+  rulesCoinsTeam: "Tiimi loomine maksab 10 000 000 münti. Liikmed saavad oma tiimi kassasse münte panna ja kapten jagab neid liikmetele välja. See, mille kassasse paned, jääb tiimile, isegi kui tiimist lahkud.",
   difficultySection: "Raskusaste",
   difficultyScopeNote: "See raskusaste kehtib ainult üksikmängu mängudele botide vastu. Sellel pole mõju mitmikmängule.",
   botRepoLinkText: "Link robotite repole",

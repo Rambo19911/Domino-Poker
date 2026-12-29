@@ -164,6 +164,7 @@ export const fr = {
   rulesCoinsSpBody: "En solo, terminer 1er ou 2e contre les bots rapporte des pièces selon la difficulté : Moyen 50, Difficile 100, Épique 300. Des limites quotidiennes s'appliquent. Vous pouvez jouer sans compte, mais le jeu anonyme ne rapporte rien.",
   rulesCoinsMpBody: "En multijoueur, une salle peut avoir des frais d'entrée en or. Chaque joueur les paie en prenant une place, et le pot est partagé entre les deux meilleurs joueurs humains inscrits. Consultez les règles du multijoueur pour tous les détails.",
   rulesCoinsInvite: "Partagez votre propre lien ou celui de votre table avec un ami ou une amie. Lorsque cette personne crée un compte via ce lien, un cadeau de 5 000 pièces l'attend. Une fois qu'elle a terminé 5 parties sur 3 jours différents, dont au moins une en ligne, un cadeau de 10 000 pièces l'attend et un autre de 25 000 pièces vous attend. Les cadeaux attendent dans le salon, et dès que vous les ouvrez, les pièces sont à vous. Vous recevez ce cadeau pour 10 amis maximum en 30 jours ; pour la personne suivante, il attend son tour.",
+  rulesCoinsTeam: "Créer une équipe coûte 10 000 000 de pièces. Les membres peuvent déposer des pièces dans la caisse de leur équipe, et son capitaine les distribue aux membres. Ce que vous déposez dans la caisse reste à l'équipe, même si vous la quittez.",
   difficultySection: "Difficulté",
   difficultyScopeNote: "Cette difficulté s'applique uniquement aux parties solo contre les bots. Elle n'a aucun effet sur le multijoueur.",
   botRepoLinkText: "Lien vers le dépôt du bot",

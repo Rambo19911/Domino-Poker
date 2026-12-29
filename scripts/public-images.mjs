@@ -15,8 +15,7 @@
 //   nothing drawn. The sizes are declared in `apps/web/lib/site.ts` (`SHARING_IMAGES`) and
 //   `apps/web/lib/publicContent.ts`, and tests hold the declarations against these files.
 // Under `apps/web/public/assets/teams/page` the scenes of the page about Teams: the last pictures of the game's films.
-// And README's pictures, under `Screenshots/`, as they were taken. A window none of whose signs
-// has changed (the Store's other tabs, the profile, the Match Analyst) has no raw picture and stays.
+// And README's pictures, under `Screenshots/`, as they were taken.
 //
 // `sharp` is the server's dependency (avatars); this script borrows it.
 
@@ -114,14 +113,15 @@ const README_NAMES = {
 const README_OWN = [
   ...["season-winter-lobby", "season-spring-table", "season-summer-table", "season-autumn-table"],
   ...["weekly-challenge-lobby", "weekly-challenge-arena", "weekly-challenge-bracket", "weekly-challenge-table", "weekly-challenge-final"],
-  ...["classic-lobby", "multiplayer-lobby", "leaderboard", "settings", "rules-singleplayer", "rules-multiplayer", "friends", "player-card"]
+  ...["classic-lobby", "multiplayer-lobby", "leaderboard", "settings", "rules-singleplayer", "rules-multiplayer", "friends", "teams", "teams-founding", "player-card"],
+  ...["store-tiles", "store-frames", "store-themes", "profile-avatars", "statistics", "match-analyst"]
 ];
 
 /** The emblem over a table: on the right, clear of the scoreboard above it. */
 const OVER_TABLE = { size: 320, left: 848, top: 294 };
 /** Clear of the pyramid's bottom row too, which is wider than any other table's middle. */
 const BY_PYRAMID = { size: 290, left: 873, top: 320 };
-/** The sharing images that are one picture: a table of a game with its emblem over it, and the hall of a team as it is. */
+/** The sharing images that are one picture: a table of a game with its emblem over it, and the crest of a team, as it is, in the moment the team is founded. */
 const SHARED = [
   { from: "trick-share.png", emblem: "domino_poker_logo.webp", to: "domino-poker-open-graph.jpg" },
   { from: "classic-table-share.png", emblem: "classic-domino.webp", to: "classic-domino-open-graph.jpg" },

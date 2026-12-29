@@ -1,11 +1,13 @@
-import { FRIENDS_CONFIG, INVITE_COINS } from "@domino-poker/shared";
+import { FRIENDS_CONFIG, INVITE_COINS, TEAM_PRICE } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { getAppStrings, locales } from "../lib/i18n";
 import { en } from "../lib/locales/en";
 import { lv } from "../lib/locales/lv";
 import { getMpRulesDoc } from "../lib/mpRulesContent";
+import { getAbout } from "../lib/publicContent";
 import { getSpRulesSections } from "../lib/rulesContent";
+import { INDEXED_LOCALES } from "../lib/site";
 import { formatNumber } from "../lib/text/format";
 
 /** Saplacina MP noteikumu dokumentu vienā teksta virknē (sekciju + bloku meklēšanai). */
@@ -74,6 +76,22 @@ describe("Gold-coin rules content (Phase 5)", () => {
   it("the coins for a friend come as gifts, and are there once a gift is opened", () => {
     expect(en.rulesCoinsInvite).toMatch(/gift.*open/iu);
     expect(lv.rulesCoinsInvite).toMatch(/dāvan.*atver/iu);
+  });
+
+  it.each(locales.map(({ code }) => code))("the main rules say what creating a team costs: %s", (code) => {
+    const labels = getAppStrings(code);
+    const coins = getSpRulesSections(labels).find(({ title }) => title === labels.rulesCoinsTitle)?.body;
+    expect(coins).toContain(labels.rulesCoinsTeam);
+    expect(labels.rulesCoinsTeam).toContain(formatNumber(code, TEAM_PRICE));
+  });
+
+  it("the public words about gold coins say what creating a team costs, and that coins in its bank stay with the team", () => {
+    const stays = { en: "stays with the team, even if you leave", lv: "paliek komandai, pat ja" };
+    for (const locale of INDEXED_LOCALES) {
+      const { coinsNote } = getAbout(locale);
+      expect(coinsNote, locale).toContain(formatNumber(locale, TEAM_PRICE));
+      expect(coinsNote, locale).toContain(stays[locale]);
+    }
   });
 
   it("falls back to en for an unknown locale", () => {

@@ -168,6 +168,7 @@ export const lv = {
   rulesCoinsSpBody: "Viena spēlētāja režīmā par 1. vai 2. vietu pret botiem piešķir monētas pēc grūtības: Medium 50, Hard 100, Epic 300. Ir spēkā dienas limiti. Var spēlēt arī bez konta, taču anonīma spēle nedod neko.",
   rulesCoinsMpBody: "Daudzspēlētāju režīmā istabai var būt zelta dalības maksa. Katrs spēlētājs to samaksā, ieņemot vietu, un balvas pods tiek sadalīts starp diviem augstāk novērtētajiem reģistrētajiem cilvēkiem. Pilnu aprakstu skaties daudzspēlētāju noteikumos.",
   rulesCoinsInvite: "Nosūti draugam savu saiti vai saiti uz savu galdu. Kad draugs to atver un izveido kontu, viņu gaida 5000 monētu dāvana. Kad draugs 3 dažādās dienās pabeidz kopumā 5 spēles, no kurām vismaz viena ir tiešsaistē, viņu gaida 10 000 monētu dāvana, bet tevi — 25 000 monētu dāvana. Dāvanas gaida lobijā, un, tiklīdz tās atver, monētas ir tavas. Šo dāvanu saņem par ne vairāk kā 10 draugiem 30 dienu laikā; par nākamo draugu dāvana gaida savu kārtu.",
+  rulesCoinsTeam: "Komandas izveide maksā 10 000 000 monētu. Dalībnieki var iemaksāt monētas savas komandas bankā, un līderis tās izsniedz dalībniekiem. Tas, ko iemaksā bankā, paliek komandai, pat ja to pamet.",
   difficultySection: "Grūtība",
   difficultyScopeNote: "Šī grūtība attiecas tikai uz viena spēlētāja spēlēm pret botiem. Daudzspēlētāju režīmu tā neietekmē.",
   botRepoLinkText: "Saite uz botu repozitoriju",

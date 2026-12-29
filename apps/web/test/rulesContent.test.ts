@@ -86,7 +86,7 @@ describe("SP noteikumu dokuments", () => {
             labels.rulesPlayRegularBody
           ],
           [labels.rulesWinBody],
-          [labels.rulesCoinsIntro, labels.rulesCoinsSpBody, labels.rulesCoinsMpBody, labels.rulesCoinsInvite],
+          [labels.rulesCoinsIntro, labels.rulesCoinsSpBody, labels.rulesCoinsMpBody, labels.rulesCoinsInvite, labels.rulesCoinsTeam],
           [labels.rulesStatsBody]
         ]);
       });

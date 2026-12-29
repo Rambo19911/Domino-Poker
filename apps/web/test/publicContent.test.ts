@@ -1,6 +1,6 @@
 import { TRUMPS } from "@domino-poker/core";
 import { FIVES_CONFIG } from "@domino-poker/core/classic";
-import { FRIENDS_CONFIG, INVITE_COINS, PYRAMID_CLEAR_COINS, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
+import { FRIENDS_CONFIG, INVITE_COINS, PYRAMID_CLEAR_COINS, TEAM_CONFIG, TEAM_PRICE, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PUBLIC_DOCUMENTS } from "../lib/publicDocuments";
@@ -419,6 +419,39 @@ describe("Friends on the public pages", () => {
       const { coinsNote } = getAbout(locale);
       for (const amount of Object.values(INVITE_COINS)) expect(coinsNote, locale).toContain(formatNumber(locale, amount));
       expect(coinsNote, locale).toContain(said[locale].gifts);
+    }
+  });
+});
+
+describe("Teams on the public pages", () => {
+  const said = {
+    en: { after: "Friends", members: "10 players", bank: "bank", stays: "stays with the team", ends: "ends after 7 days", online: "Multiplayer", card: "with their team, trophies", account: "be in a team", crest: "crest of their team", later: /crystal|bonus|level|league|rating|letter|soon/iu },
+    lv: { after: "Draugi", members: "10 spēlētāji", bank: "bank", stays: "paliek komandai", ends: "pēc 7 dienām", online: "Daudzspēlētāju režīms", card: "komandu, trofejām", account: "būtu komandā", crest: "komandas ģerboni", later: /kristāl|bonus|līmen|līg[aāu]|reiting|vēstul|drīzumā/iu }
+  };
+
+  it("are told of in both languages, after Friends: how many are in one, what it costs, how one gets in, and whose the coins of the bank are", () => {
+    const { maxMembers, requestDays } = TEAM_CONFIG;
+    for (const locale of INDEXED_LOCALES) {
+      const { after, members, bank, stays, ends, later } = said[locale];
+      expect([members, ends].join(), locale).toMatch(new RegExp(`${maxMembers}.*${requestDays}`, "u"));
+      const { sections } = getHome(locale);
+      const headings = sections.map(({ heading }) => heading);
+      expect(headings.indexOf("Teams"), locale).toBe(headings.indexOf(after) + 1);
+      const home = sections.find(({ heading }) => heading === "Teams")!.paragraphs.join(" ");
+      for (const words of [members, formatNumber(locale, TEAM_PRICE), ends, bank, stays]) expect(home, locale).toContain(words);
+      const fact = getAbout(locale).facts.find(({ label }) => label === "Teams")?.value;
+      for (const words of [members, bank]) expect(fact, locale).toContain(words);
+      // What this release does not have is not told.
+      expect(`${home} ${fact}`, locale).not.toMatch(later);
+    }
+  });
+
+  it("are on a player's card, need an account, and are seen in the lobby", () => {
+    for (const locale of INDEXED_LOCALES) {
+      const { online, card, account, crest } = said[locale];
+      expect(getHome(locale).sections.find(({ heading }) => heading === online)?.paragraphs.at(-1), locale).toContain(card);
+      expect(getHowToPlay(locale).steps[0]?.body, locale).toContain(account);
+      expect(getScreenshots(locale).find(({ slug }) => slug === SCREENSHOT_FILES.lobby.slug)?.alt, locale).toContain(crest);
     }
   });
 });
