@@ -16,6 +16,7 @@ const PYRAMID: readonly EffectName[] = ["pyramidPick", "pyramidAlone", "pyramidU
 const DAILY: readonly EffectName[] = ["wheelTick", "wheelPrize", "wheelRing", "fruitPick", "treeGrow"];
 const FIVES: readonly EffectName[] = ["fivesScore1", "fivesScore2", "fivesScore3"];
 const PARCEL: readonly EffectName[] = ["parcelCharge", "parcelSmall", "parcelClub", "parcelCasket", "parcelEgg"];
+const TEAM: readonly EffectName[] = ["teamFounded"];
 const PYRAMID_FILES = ["pyramid_alone.mp3", "pyramid_pick.mp3", "pyramid_stuck.mp3", "pyramid_undo.mp3"];
 const wood = "sound.wood";
 const PACKS = STORE_CATALOG.filter((item) => item.kind === "sound_pack").map((item) => item.id);
@@ -37,7 +38,7 @@ describe("the file of each sound", () => {
     const files = effectFiles(wood);
     expect(files.tilePlaced).toEqual([1, 2, 3].map((n) => `/assets/shop/sound/wood/tile_placed-${n}.mp3`));
     expect(files.matchWin).toEqual(["/assets/shop/sound/wood/match_win.mp3"]);
-    for (const name of [...OTHERS, ...PYRAMID, ...DAILY, ...FIVES]) expect(files[name]).toEqual(effectFiles(undefined)[name]);
+    for (const name of [...OTHERS, ...PYRAMID, ...DAILY, ...FIVES, ...TEAM]) expect(files[name]).toEqual(effectFiles(undefined)[name]);
   });
 
   it("is there for every pack in the store", () => {
@@ -130,6 +131,18 @@ describe("the page's sound effects", () => {
     for (const name of PARCEL) page.effects.play(name);
     await settled();
     expect(names(page.started)).toEqual(files);
+  });
+
+  it("asks for the sound of a founding on the page of a new team, and cuts it off softly when the scene is skipped", async () => {
+    page.effects.loadPlace("team");
+    await settled();
+    expect(names(page.asked)).toEqual(["team_founded.mp3"]);
+    const scene = new AbortController();
+    page.effects.voice(undefined, scene.signal).play("teamFounded");
+    await settled();
+    expect([names(page.started), page.stopped]).toEqual([["team_founded.mp3"], []]);
+    scene.abort();
+    expect([names(page.stopped), names(page.softly)], "without a click").toEqual([["team_founded.mp3"], ["team_founded.mp3"]]);
   });
 
   it("asks again when the place opens the next time for a file that did not come", async () => {

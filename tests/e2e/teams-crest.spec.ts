@@ -14,8 +14,8 @@ import { overlapsOf } from "./lobby-parts";
 import { pressUntil } from "./press-until";
 import { test } from "./strong-computer";
 
-// A team is put together: what its crest is chosen from, that the crest on the page is the one the server draws, and how it
-// comes together once the team is founded. The server is played by the test; with the real one, teams.spec.ts founds a team.
+// A team is put together: what its crest is chosen from, and that the crest on the page is the one the server draws. The
+// server is played by the test; with the real one, teams.spec.ts founds a team, and teams-founding.spec.ts sees the scene of it.
 
 const FULL_HD = { width: 1920, height: 1080 };
 const SMALL_PHONE = { width: 360, height: 640 };
@@ -195,100 +195,16 @@ test.describe("the crest on the page", () => {
 });
 
 test.describe("the crest of a team that was founded", () => {
-  /** Founds it with a crest in a laurel, which has the most parts. */
-  async function found(page: Page): Promise<void> {
+  test("is shown whole on the marble for who wants less motion, and then the team's page is there", async ({ page }) => {
+    // It has the most parts, and stands in a laurel.
     await openNew(page, LAPTOP, { name: "Night Owls", tag: "OWL", crest: "3-8-10-6-10-6-v1" });
     await create(page).click();
     const window = page.getByRole("dialog");
     await expect(window.locator("canvas")).toHaveCount(1);
     await window.getByRole("button", { name: t("createThis") }).click();
-  }
-  const pieces = (page: Page): Locator => page.locator(".tmCrestPieces");
-
-  test("comes together in four steps, 80 ms apart and 900 ms in all, and then a light goes over it", async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    // The first moment of it is kept: by the time the test looks, it may be over.
-    await page.addInitScript(() => {
-      new MutationObserver(() => {
-        const together = document.querySelector(".tmCrestPieces");
-        const kept = window as unknown as { steps?: object[] };
-        if (together === null || kept.steps !== undefined) return;
-        kept.steps = together.getAnimations({ subtree: true }).map((motion) => {
-          const { target } = motion.effect as KeyframeEffect;
-          const { delay, endTime } = motion.effect!.getComputedTiming();
-          const moved = new Set((motion.effect as KeyframeEffect).getKeyframes().flatMap((frame) => Object.keys(frame).filter((name) => !["offset", "computedOffset", "easing", "composite"].includes(name))));
-          return { step: Number((target as HTMLElement).dataset.step ?? 0), from: delay, to: endTime, moved: [...moved].sort() };
-        });
-      }).observe(document, { childList: true, subtree: true });
-    });
-    await found(page);
-    await expect(pieces(page)).toHaveCount(1);
-    const steps = await page.evaluate(() => (window as unknown as { steps: { step: number; from: number; to: number; moved: string[] }[] }).steps);
-    const begins = Math.min(...steps.map(({ from }) => from));
-    const at = (nth: number) => [...new Set(steps.filter(({ step }) => step === nth).map(({ from }) => Math.round(from - begins)))];
-    expect([1, 2, 3, 4].map(at)).toEqual([[0], [80], [160], [240]]);
-    const parts = steps.filter(({ step }) => step > 0);
-    expect(parts, "the field, its pattern, the frame and its laurel, and the figure").toHaveLength(5);
-    expect(Math.round(Math.max(...parts.map(({ to }) => to)) - begins)).toBe(900);
-    const light = steps.find(({ step }) => step === 0)!;
-    expect(light.from - begins).toBeGreaterThanOrEqual(850);
-    // Nothing is moved by anything a graphics card can not do alone.
-    expect([...new Set(steps.flatMap(({ moved }) => moved))].sort()).toEqual(["opacity", "transform"]);
-
-    // It is over by itself, and nothing goes on: the crest is one picture again, and then the team's page is there.
+    await expect(newTeam(page).getByRole("status")).toHaveText("Night Owls [OWL]");
+    await expect(preview(page)).toBeVisible();
     await expect(page.getByRole("region", { name: t("bank") })).toBeVisible();
     await expect(page.locator(".teamsLayer h2")).toHaveText("Night Owls");
-    await expect(page.locator(".tmCrestArt")).toHaveCount(0);
-  });
-
-  test("has all its pieces where they are in the whole crest, so that nothing jumps when it is put in their place", async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    // Stopped as soon as it begins.
-    await page.addInitScript(() => {
-      new MutationObserver(() => {
-        const [together, stopped] = [document.querySelector(".tmCrestPieces"), window as unknown as { motions?: Animation[] }];
-        if (together === null || stopped.motions !== undefined) return;
-        stopped.motions = together.getAnimations({ subtree: true });
-        stopped.motions.forEach((motion) => motion.pause());
-      }).observe(document, { childList: true, subtree: true });
-    });
-    await found(page);
-    await expect(pieces(page)).toHaveCount(1);
-    await expect(page.getByRole("dialog"), "the window still fades over it").toHaveCount(0);
-    // All four steps are done, and the light is still beside the crest.
-    await page.evaluate(() => {
-      const { motions } = window as unknown as { motions: Animation[] };
-      const landed = Math.max(...motions.filter(({ effect }) => ((effect as KeyframeEffect).target as HTMLElement).dataset.step !== undefined).map(({ effect }) => Number(effect!.getComputedTiming().endTime)));
-      motions.forEach((motion) => (motion.currentTime = landed));
-    });
-    const clip = (await page.locator(".tmStage .tmCrestArt").boundingBox())!;
-    const inPieces = await fieldsOf(await page.screenshot({ clip }));
-    await page.addStyleTag({ content: ".tmCrestPieces { visibility: hidden !important } .tmCrestPieces * { visibility: hidden !important } .tmCrestArt[data-coming] > canvas { visibility: visible !important }" });
-    const whole = await fieldsOf(await page.screenshot({ clip }));
-    const apart = Math.max(...whole.map((value, at) => Math.abs(value - inPieces[at]!)));
-    test.info().annotations.push({ type: "apart", description: `${apart} of 255` });
-    expect(apart).toBeLessThan(15);
-    // And it was looked at: the crest is not the empty hall.
-    await page.addStyleTag({ content: ".tmStage .tmCrestArt { display: none !important }" });
-    const hall = await fieldsOf(await page.screenshot({ clip }));
-    expect(Math.max(...whole.map((value, at) => Math.abs(value - hall[at]!)))).toBeGreaterThan(80);
-  });
-
-  test("is whole at once for who presses", async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await found(page);
-    await expect(pieces(page)).toHaveCount(1);
-    await page.locator(".tmStage").click({ position: { x: 60, y: 300 } });
-    await expect(page.getByRole("region", { name: t("bank") })).toBeVisible({ timeout: 1_000 });
-    await expect(page.locator(".tmFree button").first()).toBeFocused();
-  });
-
-  test("is whole at once for who wants less motion", async ({ page: still }) => {
-    await still.addInitScript(() => new MutationObserver(() => document.querySelector(".tmCrestPieces") && Object.assign(window, { hasMoved: true })).observe(document, { childList: true, subtree: true }));
-    await found(still);
-    await expect(newTeam(still).getByRole("status")).toHaveText("Night Owls [OWL]");
-    await expect(preview(still)).toBeVisible();
-    await expect(still.getByRole("region", { name: t("bank") })).toBeVisible();
-    expect(await still.evaluate(() => "hasMoved" in window)).toBe(false);
   });
 });

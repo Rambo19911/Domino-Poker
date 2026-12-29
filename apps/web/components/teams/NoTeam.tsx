@@ -1,11 +1,11 @@
 import { parseCrest, TEAM_CONFIG, TEAM_PRICE } from "@domino-poker/shared";
-import { useCallback, useContext, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { useFriendWords } from "../../lib/friends/useFriendWords";
 import type { Locale } from "../../lib/i18n";
 import { CoinsContext } from "../../lib/store/CoinsContext";
 import { takenFrom } from "../../lib/teams/amount";
-import { crestAddress } from "../../lib/teams/crest";
+import { HALL_CREST_WIDTH } from "../../lib/teams/crest";
 import type { Guest, Offer, Outside } from "../../lib/teams/model";
 import { teamOf, useNewTeam, type NewTeam as Draft } from "../../lib/teams/newTeam";
 import { OverLayer } from "../../lib/teams/overLayer";
@@ -28,6 +28,7 @@ import { Presence } from "../usePresence";
 import { AmountDialog } from "./AmountDialog";
 import { CrestEditor } from "./CrestEditor";
 import { CrestPicture } from "./CrestPicture";
+import { asFounded, NameOnMarble, Scene, StandingCrest, useShowing } from "./Founding";
 import { Crest } from "./LobbyCrest";
 import { AskButton, Places, TeamList, waitsFor } from "./TeamList";
 import { TeamShow } from "./TeamShow";
@@ -101,7 +102,7 @@ function Invited({ team, foot, ...props }: NoTeamProps & { readonly team: Offer;
   return (
     <section className="tmFront" data-invited="" aria-labelledby={FRONT_ID}>
       <Hall>
-        <Crest code={team.crest} width={512} />
+        <Crest code={team.crest} width={HALL_CREST_WIDTH} />
       </Hall>
       <div className="tmInvited">
         <h3 id={FRONT_ID}>
@@ -213,7 +214,7 @@ export interface NewTeamProps extends Omit<PartProps<unknown>, "state" | "press"
   readonly founding: FoundingOfTeam;
 }
 
-/** A team is put together, beside its crest on the marble; and once it is founded, the crest comes together there. */
+/** A team is put together, beside its crest on the marble; and once it is founded, the crest is struck there. */
 export function NewTeam({ founding, ...props }: NewTeamProps) {
   const { founded, press, leave } = founding;
   const isFounded = founded !== null;
@@ -223,15 +224,14 @@ export function NewTeam({ founding, ...props }: NewTeamProps) {
   const nameId = useId();
   const window = useOneWindow<TeamFace>();
   const [refusals, setRefusals] = useState(0);
-  const { isWhole, onWhole, skip } = useShowing(founding, page);
+  const { scene, skip } = useShowing(founding, window.open, page);
   return (
     <section ref={page} className="tmNew" tabIndex={-1} {...(isFounded ? asFounded(nameId, skip) : {})}>
       <Hall>
-        <CrestPicture design={parseCrest(team.crest) ?? wish.design} isComing={isFounded && !isWhole} onWhole={onWhole} />
-        <p id={nameId} className="tmNewName" role={isFounded ? "status" : undefined} style={{ "--wide": wideOf(team.name) + 0.7 * wideOf(`[${team.tag}]`) } as CSSProperties}>
-          {team.name} {team.tag === "" ? null : <small>[{team.tag}]</small>}
-        </p>
+        <StandingCrest design={parseCrest(team.crest) ?? wish.design} founded={founded?.crest ?? null} />
+        <NameOnMarble id={nameId} team={team} isTold={isFounded} />
       </Hall>
+      {scene === null ? null : <Scene {...scene} team={team} locale={props.locale} words={props.t("createThis")} />}
       {isFounded ? null : <Making {...props} wish={wish} change={change} refusals={refusals} onGo={window.openWith} onBack={leave} />}
       <OverLayer>
         <AskOnce {...props} window={window} isFounded={isFounded} press={press} onRefused={() => setRefusals((times) => times + 1)} />
@@ -246,47 +246,6 @@ const AskOnce = ({ window, isFounded, ...props }: Omit<BeforeCoinsGoProps, "team
     {window.open === null ? null : <BeforeCoinsGo {...props} team={window.open} onClose={window.close} />}
   </Presence>
 );
-
-/** It is called by the name of the team then; and whoever has seen enough of the crest presses, and the team's page comes. */
-const asFounded = (nameId: string, skip: () => void) => ({
-  "data-founded": true,
-  "aria-labelledby": nameId,
-  onClick: skip,
-  onKeyDown: (event: KeyboardEvent): void => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    event.preventDefault();
-    skip();
-  }
-});
-
-/** How wide words are at the most, in sizes of their font: capitals and the wide small letters take almost a square each. */
-const wideOf = (words: string): number => [...words].reduce((sum, sign) => sum + (/[\p{Lu}\p{Lo}mwжмфшщыю]/u.test(sign) ? 1 : 0.62), 0);
-
-/** So long the team is shown with its whole crest, before its page takes the place. */
-const SHOWN_MS = 1_400;
-
-/** What becomes of the page once the team is founded: its crest is whole at some time, stands there for a moment, and the team's own page comes. */
-function useShowing({ founded, end }: FoundingOfTeam, page: RefObject<HTMLElement | null>) {
-  const [isWhole, setIsWhole] = useState(false);
-  const onWhole = useCallback(() => setIsWhole(true), []);
-  const crest = founded?.crest;
-  useEffect(() => {
-    if (crest === undefined) return;
-    page.current?.focus({ preventScroll: true });
-    // The team's page shows it as the server has drawn it.
-    new Image().src = crestAddress(crest, 512);
-  }, [crest, page]);
-  useEffect(() => {
-    if (!isWhole) return undefined;
-    const timer = setTimeout(end, SHOWN_MS);
-    return () => clearTimeout(timer);
-  }, [isWhole, end]);
-  const skip = (): void => {
-    onWhole();
-    end();
-  };
-  return { isWhole, onWhole, skip };
-}
 
 interface MakingProps extends Omit<NewTeamProps, "founding" | "onWay" | "labels">, Draft {
   /** With another number the name and the tag are judged anew. */

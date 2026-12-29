@@ -16,6 +16,8 @@ export interface Founding extends Steps {
   readonly founded: TeamFace | null;
   /** The press that founds it. */
   readonly press: Team["press"];
+  /** The team that was founded since this page is open, and shown: its own page goes on from there. */
+  readonly shown: string | null;
 }
 
 /** Always the same functions. */
@@ -61,11 +63,13 @@ export function useFounding(state: TeamState, { press, refresh }: Pick<Team, "pr
   const [sent, setSent] = useState<Sent | null>(null);
   const founded = foundedBy(sent, state);
   const isInTeam = hasTeam(state);
+  const [shown, setShown] = useState<string | null>(null);
 
   // Into the team they founded once it was shown, or into another that has let them in meanwhile.
   if (stage !== "closed" && isInTeam && (stage === "shown" || founded === null)) {
     setStage("closed");
     setSent(null);
+    if (founded !== null && "teamId" in state) setShown(state.teamId);
   }
 
   useAsking(founded !== null && !isInTeam, refresh);
@@ -91,5 +95,5 @@ export function useFounding(state: TeamState, { press, refresh }: Pick<Team, "pr
     },
     [press]
   );
-  return { isOn: stage !== "closed" && (state.role === "none" || founded !== null), founded, press: watched, ...steps };
+  return { isOn: stage !== "closed" && (state.role === "none" || founded !== null), founded, press: watched, shown, ...steps };
 }

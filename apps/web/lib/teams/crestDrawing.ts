@@ -63,8 +63,11 @@ const SHELVES = { large: new Shelf(512, 24), small: new Shelf(160, Infinity) } a
 export interface HowToDraw {
   readonly size: keyof typeof SHELVES;
   /** What of the crest is left out. */
-  readonly without?: "figure" | "figure and frame" | undefined;
+  readonly without?: "figure" | undefined;
 }
+
+/** The parts of a crest, all read at one size. */
+export const crestLayers = (design: CrestDesign): Promise<CrestLayers<Picture>> => layersOf(design, { size: "large" });
 
 async function layersOf(design: CrestDesign, { size, without }: HowToDraw): Promise<CrestLayers<Picture>> {
   const files = crestFiles(design, true);
@@ -73,13 +76,12 @@ async function layersOf(design: CrestDesign, { size, without }: HowToDraw): Prom
     const [ofLight, ofGloss] = await Promise.all([read(light), read(gloss)]);
     return { light: ofLight, gloss: ofGloss };
   };
-  const isFramed = without !== "figure and frame";
   const [shield, pattern, figure, frame, laurel] = await Promise.all([
     both(files.shield),
     files.pattern && both(files.pattern),
     without === undefined ? read(files.figure) : NOTHING,
-    isFramed ? read(files.frame) : NOTHING,
-    isFramed && files.laurel !== null ? read(files.laurel) : null
+    read(files.frame),
+    files.laurel === null ? null : read(files.laurel)
   ]);
   return { shield, pattern, figure, frame, laurel };
 }

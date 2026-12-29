@@ -1,11 +1,13 @@
 "use client";
 
+import { parseCrest } from "@domino-poker/shared";
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
 import { useSocial } from "../../lib/social/useSocial";
 import { useSwitches } from "../../lib/switches/useSwitches";
 import { TEAMS_NAME } from "../../lib/teams/brand";
+import { HALL_CREST_WIDTH, HEAD_CREST_WIDTH } from "../../lib/teams/crest";
 import type { TeamState } from "../../lib/teams/model";
 import { backToTitle, BesideLayer, OverLayer, TITLE_ID } from "../../lib/teams/overLayer";
 import type { InTeam, PartProps } from "../../lib/teams/parts";
@@ -30,6 +32,7 @@ import { panelId, tabId, Tabs } from "../ui/Tabs";
 import { Presence, PresenceContext } from "../usePresence";
 import { Bank } from "./Bank";
 import { Ends } from "./DisbandDialog";
+import { NameOnMarble, StandingCrest } from "./Founding";
 import { Crest } from "./LobbyCrest";
 import { Members } from "./Members";
 import { Hall, NewTeam, NoTeam, type NewTeamProps, type NoTeamProps } from "./NoTeam";
@@ -126,7 +129,7 @@ function Screen({ auth, invite, onSignIn, ...given }: Given & Pick<TeamsLayerPro
     case "leader":
       return (
         <>
-          <Room key={state.teamId} {...shared} state={state} />
+          <Room key={state.teamId} {...shared} state={state} isFounded={founding.shown === state.teamId} />
           <OtherTeam {...given} team={wasOutside ? null : state.otherTeam} />
         </>
       );
@@ -264,8 +267,13 @@ const goneWithTeam = (): void => {
   if (document.activeElement === document.body) backToTitle();
 };
 
+interface RoomProps extends PartProps<InTeam> {
+  /** It was founded here a moment ago: the hall is on the page already, and all the rest comes to it. */
+  readonly isFounded: boolean;
+}
+
 /** The team: all its parts side by side round the hall, or on a phone behind tabs, and without the hall. */
-function Room(room: PartProps<InTeam>) {
+function Room({ isFounded, ...room }: RoomProps) {
   const { press, onNewLeader } = useFlights(room);
   const props = { ...room, press };
   const { state, t, playClick } = props;
@@ -278,9 +286,9 @@ function Room(room: PartProps<InTeam>) {
   };
   return (
     <>
-      <header className="cupHead tmHead" data-tabs={isPhone || undefined}>
+      <header className="cupHead tmHead" data-tabs={isPhone || undefined} data-founded={isFounded || undefined}>
         <span className="tmHeadCrest">
-          <Crest code={state.crest} width={58} />
+          <Crest code={state.crest} width={HEAD_CREST_WIDTH} />
         </span>
         <div className="tmTitle">
           <h2 id={TITLE_ID} tabIndex={-1}>
@@ -296,8 +304,8 @@ function Room(room: PartProps<InTeam>) {
           <OneTab {...props} tab={tab} />
         </div>
       ) : (
-        <div className="cupBody tmBody">
-          <SideBySide {...props} onNewLeader={onNewLeader} />
+        <div className="cupBody tmBody" data-founded={isFounded || undefined}>
+          <SideBySide {...props} isFounded={isFounded} onNewLeader={onNewLeader} />
         </div>
       )}
     </>
@@ -347,7 +355,8 @@ function OneTab({ tab, ...props }: PartProps<InTeam> & { readonly tab: Tab }) {
 }
 
 /** Only here the crown flies to a new leader: on a phone the chat that tells of one and the members are never seen together. */
-function SideBySide({ onNewLeader, ...props }: PartProps<InTeam> & Pick<Flights, "onNewLeader">) {
+function SideBySide({ onNewLeader, isFounded, ...props }: RoomProps & Pick<Flights, "onNewLeader">) {
+  const { state } = props;
   return (
     <div className="tmRoom">
       <div className="tmTeam">
@@ -358,7 +367,8 @@ function SideBySide({ onNewLeader, ...props }: PartProps<InTeam> & Pick<Flights,
         </div>
       </div>
       <Hall>
-        <Crest code={props.state.crest} width={512} />
+        {isFounded ? <StandingCrest design={parseCrest(state.crest)!} founded={state.crest} /> : <Crest code={state.crest} width={HALL_CREST_WIDTH} />}
+        {isFounded ? <NameOnMarble team={state} /> : null}
       </Hall>
       <TeamChat {...props} onNewLeader={onNewLeader} />
     </div>

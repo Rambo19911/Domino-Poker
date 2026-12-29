@@ -153,9 +153,8 @@ export class SoundEffects {
     if (signal?.aborted === true || this.settings.muted || output.context.state !== "running" || this.ports.now() - asked > LATE_MS) return;
     const source = output.context.createBufferSource();
     source.buffer = buffer;
-    source.connect(output.gain);
+    source.connect(outletOf(source, output, signal));
     source.start();
-    signal?.addEventListener("abort", () => source.stop());
   }
 
   private load(path: string): Promise<ArrayBuffer | null> {
@@ -197,6 +196,21 @@ export class SoundEffects {
     }
   }
 }
+
+/** Where a sound goes. One with a `signal` ends with that: in a moment, for a wave that is broken off is heard as a click. */
+function outletOf(source: AudioBufferSourceNode, { context, gain }: { readonly context: AudioContext; readonly gain: GainNode }, signal: AbortSignal | undefined): AudioNode {
+  if (signal === undefined) return gain;
+  const own = context.createGain();
+  own.connect(gain);
+  signal.addEventListener("abort", () => {
+    const silent = context.currentTime + CUT_S;
+    own.gain.setValueAtTime(1, context.currentTime);
+    own.gain.linearRampToValueAtTime(0, silent);
+    source.stop(silent);
+  });
+  return own;
+}
+const CUT_S = 0.08;
 
 function volumeOf({ muted, volume }: EffectSettings): number {
   return muted ? 0 : volume;

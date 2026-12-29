@@ -1,0 +1,135 @@
+/* The scene of a founding (Scene in components/teams/Founding.tsx) over the page of the new team, and the team's own page,
+   which comes to the hall that is there already. All that glows and flies is drawn on the canvas; the page tells it apart by
+   `data-scene`: "pays" while the coins leave the purse, "strikes", "lands" when the crest stands, "named" when its name comes,
+   and "stands" when nothing moves on the page any more. */
+
+/* ── The page under it ───────────────────────────────────────────────────── */
+.tmNew[data-founded] {
+  position: relative;
+}
+
+.tmNew[data-scene] {
+  will-change: transform;
+}
+
+.tmNew[data-scene] > .tmStage {
+  transform-origin: 0 0;
+}
+
+/* Where the walls of the hall lie over the lobby that stands still meanwhile, and all the computer has goes to the scene. In a look
+   of the store the lobby itself is behind the scene: it goes on. */
+.lobbyShell:has(.teamsLayer[data-ground="hall"] .tmNew[data-scene]) > :is(.backgroundMotion, .atmosphere) * {
+  animation-play-state: paused;
+}
+
+/* No head over it: that comes last, with the name and the crest of the team. */
+.teamsLayer:has(.tmNew[data-scene]) .tmHead {
+  opacity: 0;
+}
+
+/* The crest and its shadow are there once it has landed, under the one that is drawn; the name when all of it is over. */
+.tmNew[data-scene] .tmArt > :is(img, .tmCrestArt),
+.tmNew[data-scene] .tmArt::after {
+  transition: opacity 0.2s linear;
+}
+
+.tmNew:is([data-scene="pays"], [data-scene="strikes"]) .tmArt > :is(img, .tmCrestArt),
+.tmNew:is([data-scene="pays"], [data-scene="strikes"]) .tmArt::after,
+.tmNew[data-scene]:not([data-scene="stands"]) .tmNewName:not(.tmLetters) {
+  opacity: 0;
+}
+
+/* ── What lies over it ───────────────────────────────────────────────────── */
+/* As large as the panel of the layer: that is measured as it begins. */
+.tmScene {
+  position: absolute;
+  pointer-events: none;
+}
+
+.tmScene > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The place of the name once more, over the canvas. */
+.tmScene + .tmStage {
+  pointer-events: none;
+}
+
+.tmScene + .tmStage > .tmArt::before,
+.tmScene + .tmStage > .tmArt::after {
+  content: none;
+}
+
+.tmLetters span {
+  display: inline-block;
+  white-space: pre;
+  opacity: 0;
+}
+
+/* Each a little after the one before, but a long name takes no longer than others. */
+.tmNew:is([data-scene="named"], [data-scene="stands"]) .tmLetters span {
+  animation: tmLetterFalls 0.34s cubic-bezier(0.3, 0, 0.35, 1) calc(var(--nth) * min(22ms, 330ms / var(--signs))) both;
+}
+
+/* A letter that has fallen lies on a whole point of the screen, and one of the name between two: the one goes over into the other. */
+.tmNew[data-scene="stands"] .tmLetters {
+  opacity: 0;
+  transition: opacity 0.2s linear;
+}
+
+@keyframes tmLetterFalls {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5em) scale(1.9);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* The button that was pressed, where it stood: its price runs down with the coins that leave it. */
+.tmPaying {
+  position: absolute;
+  right: var(--tm-gap);
+  bottom: 18px;
+  transition: opacity 0.35s ease-in;
+}
+
+/* As wide as the whole price is. */
+.tmPaying .tmCoins > span {
+  text-align: right;
+}
+
+.tmNew:not([data-scene="pays"]) .tmPaying {
+  opacity: 0;
+}
+
+/* ── The team's own page ─────────────────────────────────────────────────── */
+/* The hall, the crest and the name are where they were, and do not come anew. */
+.cupPanel > .tmBody[data-founded] {
+  animation: none;
+}
+
+.cupPanel > .tmHead[data-founded],
+.tmBody[data-founded] .tmRoom > :not(.tmStage),
+.tmBody[data-founded] .tmRoom::after {
+  animation: tmRoomComes 0.5s var(--ease-standard) backwards;
+}
+
+@keyframes tmRoomComes {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ── Other windows ───────────────────────────────────────────────────────── */
+@media (min-width: 1600px) and (min-height: 860px) {
+  .tmPaying {
+    bottom: 26px;
+  }
+}

@@ -50,11 +50,7 @@
   width: var(--size);
 }
 
-.tmCrestArt > canvas,
-.tmCrestPieces,
-.tmCrestInner,
-.tmCrestLight,
-.tmCrestPieces :is(canvas, img) {
+.tmCrestArt > canvas {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -86,93 +82,6 @@
   }
 }
 
-/* Founded: four steps, each a little after the last, and then a light over all of it. */
-.tmCrestArt[data-coming] {
-  /* The window that asked has to be gone first. */
-  --begins: 0.24s;
-}
-
-.tmCrestArt[data-coming] > canvas {
-  visibility: hidden;
-}
-
-.tmCrestPieces [data-step] {
-  --step: 0;
-  animation: 0.66s cubic-bezier(0.16, 0.84, 0.3, 1) calc(var(--begins) + var(--step) * 80ms) backwards;
-}
-
-.tmCrestPieces [data-step="1"] {
-  animation-name: tmFieldRises;
-}
-
-.tmCrestPieces [data-step="2"] {
-  --step: 1;
-  animation-name: tmPatternSpreads;
-}
-
-.tmCrestPieces [data-step="3"] {
-  --step: 2;
-  animation-name: tmFrameCloses;
-}
-
-.tmCrestPieces [data-step="4"] {
-  --step: 3;
-  animation-name: tmFigureLands;
-}
-
-@keyframes tmFieldRises {
-  from {
-    opacity: 0;
-    transform: translateY(16%) scale(0.7);
-  }
-}
-
-@keyframes tmPatternSpreads {
-  from {
-    opacity: 0;
-    transform: scale(0.72);
-  }
-}
-
-@keyframes tmFrameCloses {
-  from {
-    opacity: 0;
-    transform: scale(1.6);
-  }
-}
-
-@keyframes tmFigureLands {
-  from {
-    opacity: 0;
-    transform: translateY(-14%) scale(2.1);
-  }
-  62% {
-    transform: scale(0.955);
-  }
-}
-
-/* `outlineOf` gives it the outline of the crest. */
-.tmCrestLight {
-  overflow: hidden;
-  mask-repeat: no-repeat;
-}
-
-.tmCrestLight > i {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(112deg, transparent 32%, rgb(var(--glass-highlight-rgb) / 0.16) 40%, rgb(var(--glass-highlight-rgb) / 0.82) 50%, rgb(var(--glass-highlight-rgb) / 0.16) 60%, transparent 68%);
-  animation: tmLightGoesOver 0.95s cubic-bezier(0.3, 0.2, 0.7, 0.85) calc(var(--begins) + 0.86s) both;
-}
-
-@keyframes tmLightGoesOver {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(100%);
-  }
-}
-
 /* The name on the front of the marble: nowhere beside it, and below the blossoms of spring, which hang over its edge by 0.136 of the crest.
    `--wide`: so many times its own size it is wide. */
 .tmArt > .tmNewName {
@@ -182,7 +91,10 @@
   top: calc(var(--cw) * 0.965 + max(var(--foot) * 0.5, var(--cw) * 0.14));
   left: 50%;
   width: max-content;
-  font-size: min(var(--largest), 80cqw / (var(--wide) + 0.3));
+  font-size: min(var(--largest), min(80cqw, var(--cw) * 0.92) / (var(--wide) + 0.3));
+  /* It also comes sign by sign (founding.css), and those know nothing of the ones beside them. */
+  font-kerning: none;
+  font-variant-ligatures: none;
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
@@ -194,17 +106,6 @@
   color: var(--coin);
   font-size: 0.7em;
   font-weight: 700;
-}
-
-.tmArt:has([data-coming]) > .tmNewName {
-  animation: tmNameComes 0.4s var(--ease-standard) 0.86s backwards;
-}
-
-@keyframes tmNameComes {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 30%);
-  }
 }
 
 /* ── What it is chosen from ──────────────────────────────────────────────── */
@@ -384,12 +285,12 @@
   line-height: 1.3;
 }
 
-.tmMaking > footer .uiButton {
+:is(.tmMaking > footer, .tmPaying) .uiButton {
   min-height: 48px;
 }
 
 /* The price is gold, which the button's own colour would leave hard to read. */
-.teamsLayer .tmMaking > footer > .tmMain {
+.teamsLayer :is(.tmMaking > footer, .tmPaying) > .tmMain {
   background: rgb(var(--wheel-arc-top-rgb) / 0.68);
 }
 
@@ -448,7 +349,7 @@
 .tmNew[data-founded] > .tmStage {
   --foot: 162px;
   --fill: 0.9;
-  grid-column: 2;
+  grid-area: 1 / 2;
 }
 
 /* ── Other windows ───────────────────────────────────────────────────────── */
@@ -497,7 +398,7 @@
     line-height: 20px;
   }
 
-  .tmMaking > footer .uiButton {
+  :is(.tmMaking > footer, .tmPaying) .uiButton {
     min-height: 52px;
     font-size: 16.5px;
   }

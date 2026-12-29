@@ -77,6 +77,8 @@
 @import "../styles/team-show.css";
 /* A new team in it: the crest, and what it is chosen from. */
 @import "../styles/teams-create.css";
+/* The scene when it is founded, and how its own page comes after that. */
+@import "../styles/founding.css";
 /* A talk of a team or of two friends: its lines, and the field to write in. */
 @import "../styles/talk.css";
 /* What stands behind the content of a screen. */

@@ -12,7 +12,8 @@ export const PLACE_SOUNDS = {
   pyramid: ["pyramidPick", "pyramidAlone", "pyramidUndo", "pyramidStuck"],
   daily: ["wheelTick", "wheelPrize", "wheelRing", "fruitPick", "treeGrow"],
   fives: ["fivesScore1", "fivesScore2", "fivesScore3"],
-  parcel: ["parcelCharge", "parcelSmall", "parcelClub", "parcelCasket", "parcelEgg"]
+  parcel: ["parcelCharge", "parcelSmall", "parcelClub", "parcelCasket", "parcelEgg"],
+  team: ["teamFounded"]
 } as const;
 export type SoundPlace = keyof typeof PLACE_SOUNDS;
 
@@ -46,7 +47,8 @@ const STANDARD: EffectFiles = {
   parcelSmall: ["/assets/sounds/parcel_small.mp3"],
   parcelClub: ["/assets/sounds/parcel_club.mp3"],
   parcelCasket: ["/assets/sounds/parcel_casket.mp3"],
-  parcelEgg: ["/assets/sounds/parcel_egg.mp3"]
+  parcelEgg: ["/assets/sounds/parcel_egg.mp3"],
+  teamFounded: ["/assets/sounds/team_founded.mp3"]
 };
 
 /** The files of a sound pack, by its item in the store; the standard ones for none, or one this version does not know. */
