@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 
 
 import { verifyPassword } from "../auth/passwords.js";
 import type { EmailSender } from "../auth/EmailSender.js";
+import { failureKind } from "../cup/failureKind.js";
 import type { AdminSessionRecord, AdminStore } from "./AdminStore.js";
 
 /**
@@ -99,7 +100,7 @@ export class AdminAuthService {
       attempts: 0
     });
     void this.emailSender.sendAdminLoginCode(this.email, code).catch((error: unknown) => {
-      console.error("[admin] login code delivery failed:", error);
+      console.error("[admin] login code delivery failed:", failureKind(error));
     });
     return `${now}.${this.signChallenge(now)}`;
   }

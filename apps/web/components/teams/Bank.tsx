@@ -4,7 +4,6 @@ import { useContext, useEffect } from "react";
 
 import { CoinsContext } from "../../lib/store/CoinsContext";
 import { useSwitches } from "../../lib/switches/useSwitches";
-import { SAFE } from "../../lib/teams/brand";
 import { OverLayer } from "../../lib/teams/overLayer";
 import type { InTeam, PartProps } from "../../lib/teams/parts";
 import { nothingOutText, refusalText } from "../../lib/teams/refusals";
@@ -13,7 +12,7 @@ import { useDeeds } from "../../lib/teams/useDeeds";
 import { useOneWindow } from "../../lib/teams/useOneWindow";
 import { Button } from "../ui/Button";
 import { Presence } from "../usePresence";
-import { AmountDialog, AmountForm, BankSum, Gate, SafeWithSum } from "./AmountDialog";
+import { AmountDialog, AmountForm, BankSum, Gate, Safe, SafeWithSum } from "./AmountDialog";
 import { BankHistoryDialog } from "./BankHistory";
 import { GiveDialog } from "./GiveDialog";
 import { RequestDialog } from "./RequestDialog";
@@ -32,8 +31,8 @@ export function Bank(props: PartProps<InTeam>) {
   const turnTo = (window: NonNullable<typeof open>) => pressed(() => openWith(window));
   const window = { ...props, onDone: close, onClose: pressed(close) };
   return (
-    <section className="tmBank" aria-labelledby={TITLE_ID} data-empty={state.bank === 0 || undefined}>
-      <img className="tmSafe" src={SAFE} alt="" draggable={false} />
+    <section className="tmBank" aria-labelledby={TITLE_ID}>
+      <Safe coins={state.bank} />
       <div>
         <header>
           <h3 id={TITLE_ID}>{t("bank")}</h3>

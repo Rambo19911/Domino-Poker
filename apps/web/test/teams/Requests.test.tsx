@@ -91,10 +91,10 @@ describe("what waits", () => {
     expect(all()).toBeNull();
     // How many wait is the leader's to know.
     expect(within(part()).getByRole("heading").textContent).toBe("Requests");
-    server.slow = [50];
+    server.slow = [200];
     press(button(labels.cancel, "Ben"));
     press(button(labels.cancel, "Ben"));
-    await settle(100);
+    await settle(600);
     expect(sent()).toEqual([["request/cancel", { requestId: ofBen.requestId }]]);
     expect(play.mock.calls).toEqual([["uiClick"]]);
   });
@@ -114,12 +114,12 @@ describe("what waits", () => {
 describe("the leader's yes", () => {
   it("gives what was asked, once, however quickly it is pressed twice", async () => {
     await openAs(leading());
-    server.slow = [50];
+    server.slow = [200];
     const yes = button("Approve", "Ben");
     press(yes);
     expect(isOff(yes)).toBe(true);
     press(yes);
-    await settle(100);
+    await settle(600);
     expect(sent()).toEqual([["grant", { items: [{ requestId: ofBen.requestId, amount: 300 }] }]]);
     expect(play.mock.calls).toEqual([["uiClick"]]);
   });
@@ -150,12 +150,12 @@ describe("the leader's yes", () => {
   it("counts what is on its way out of the bank already", async () => {
     await openAs(leading({ bank: 400 }));
     expect(isOff(button("Approve", "Cid"))).toBe(false);
-    server.slow = [50];
+    server.slow = [200];
     press(button("Approve", "Ben"));
     expect(isOff(button("Approve", "Cid"))).toBe(true);
     expect(row("Cid").textContent).toContain("The bank has 100 too few");
     press(button("Approve", "Cid"));
-    await settle(100);
+    await settle(600);
     expect(sent()).toHaveLength(1);
   });
 
@@ -166,11 +166,11 @@ describe("the leader's yes", () => {
     const gift = within(screen.getByRole("dialog"));
     press(gift.getByRole("button", { name: t("toEach") }));
     press(gift.getByRole("button", { name: "100" }));
-    server.slow = [50];
+    server.slow = [200];
     press(gift.getByRole("button", { name: "Give 100" }));
     expect(row("Ben").textContent).toContain("The bank has 100 too few");
     expect(isOff(button("Approve", "Ben"))).toBe(true);
-    await settle(100);
+    await settle(600);
   });
 
   it("is counted once when the bank shows it before its answer is here", async () => {
@@ -180,7 +180,7 @@ describe("the leader's yes", () => {
     press(button("Approve", "Ben"));
     await become(leading({ bank: 200, requests: [ofCid] }));
     expect(isOff(button("Approve", "Cid"))).toBe(false);
-    await settle(400);
+    await settle(700);
   });
 
   it("is off while the bank gives nothing out, and the bank says why; a no is still theirs", async () => {
@@ -231,12 +231,12 @@ describe("one yes for all", () => {
     await openAs(leading());
     expect(all()!.getAttribute("title")).toBe("Approve all: 500");
     expect(part().querySelector("header")!.textContent).toBe("Requests2All500Left after 500");
-    server.slow = [50];
+    server.slow = [200];
     press(all()!);
     expect([isOff(all()!), isOff(button("Approve", "Ben")), isOff(button("Decline", "Cid"))]).toEqual([true, true, true]);
     press(all()!);
     press(button("Approve", "Cid"));
-    await settle(100);
+    await settle(600);
     expect(within(part()).getByRole("status").textContent).toBe("Approved: 500");
     expect(sent()).toEqual([["grant", { items: [{ requestId: ofBen.requestId, amount: 300 }, { requestId: ofCid.requestId, amount: 200 }] }]]);
   });
@@ -370,12 +370,12 @@ describe("the leader's no", () => {
     press(button("Decline", "Ben"));
     expect(server.came).toEqual([]);
     expect(window().textContent).toContain("300");
-    server.slow = [50];
+    server.slow = [200];
     press(decline());
     // What is written after the press is none of it.
     act(() => void fireEvent.change(within(window()).getByRole("textbox"), { target: { value: "Later" } }));
     press(decline());
-    await settle(100);
+    await settle(600);
     expect(sent()).toEqual([["decline", { requestId: ofBen.requestId }]]);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -420,10 +420,10 @@ describe("the leader's no", () => {
   it("to one of two who want the last place is not said for the player: the second yes waits for the first", async () => {
     const nine = Array.from({ length: TEAM_CONFIG.maxMembers - 1 }, (_, nth) => ({ ...asLeader().members[nth === 0 ? 0 : 1]!, player: person(nth === 0 ? "Ann" : `M${nth}`) }));
     await openAs(leading({ applicants: [person("Dan"), person("Eve")], members: nine }));
-    server.slow = [50];
+    server.slow = [200];
     press(button("Accept", "Dan"));
     press(button("Accept", "Eve"));
-    await settle(100);
+    await settle(600);
     expect(sent()).toHaveLength(1);
   });
 });

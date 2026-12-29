@@ -266,11 +266,6 @@
   font-weight: 700;
 }
 
-.mpRoomButton:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
 /* Hosta "Start" poga istabu sarakstā — aizpildīta zelta CTA (izceļas no kontūras
    "Open room" pogas). Redzama tikai hostam, kad istaba ir pilna un gaida. */
 .mpRoomStart {

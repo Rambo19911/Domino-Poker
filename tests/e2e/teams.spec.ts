@@ -301,6 +301,8 @@ test.describe("the layer of Teams", () => {
       expect(await page.locator(".tmRequests .tmAsks").evaluateAll((all) => Math.max(...all.map((one) => Math.round(one.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(one).lineHeight)))))).toBe(2);
     });
 
+  const rowsOf = (title: Locator): Promise<number> => title.evaluate((words) => Math.round(words.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(words).lineHeight)));
+
   /** Nothing in a window for coins lies over anything or reaches out of it, and all of it is on the screen. Then it is closed. */
   async function expectRoom(page: Page, window: Locator, parts: Readonly<Record<string, string>> = PAYOUT_PARTS): Promise<void> {
     expect(await overlapsOf(page, parts)).toEqual([]);
@@ -329,6 +331,7 @@ test.describe("the layer of Teams", () => {
       await expectRoom(page, window);
       await pressUntil(asking.locator('[data-is="no"]'), no);
       await no.getByRole("textbox").fill(LONGEST_REASON);
+      expect(await rowsOf(no.locator("h2")), "a long name leaves the question whole").toBeLessThanOrEqual(2);
       await expectRoom(page, no);
       await pressUntil(page.getByRole("button", { name: t("take"), exact: true }), window);
       await window.getByRole("button", { name: t("all"), exact: true }).click();
@@ -372,8 +375,7 @@ test.describe("the layer of Teams", () => {
         }).toPass();
       };
       const expectAll = async (): Promise<void> => {
-        const rows = await window.locator("h2").evaluate((title) => Math.round(title.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(title).lineHeight)));
-        expect(rows, "a long name leaves the question whole").toBeLessThanOrEqual(2);
+        expect(await rowsOf(window.locator("h2")), "a long name leaves the question whole").toBeLessThanOrEqual(2);
         await expectRoom(page, window, ASKING_PARTS);
       };
       await openLayer(page, size, full, { language: "hu" });
@@ -442,6 +444,22 @@ test.describe("the layer of Teams", () => {
       expect(await overlapsOf(page, HISTORY_PARTS)).toEqual([]);
       expect(await tooWide(".tmHistory")).toEqual([]);
       await expect(history).toBeInViewport({ ratio: 1 });
+    });
+
+  for (const size of [LAPTOP, PHONE])
+    test(`has a dark safe wherever it stands for a bank with nothing in it at ${size.width}x${size.height}`, async ({ page }) => {
+      const t = teamTexts("en");
+      await openLayer(page, size, asMember({ bank: 0 }), { coins: 100, told: { "/teams/history": { rows: [], next: null } } });
+      if (size === PHONE) await page.getByRole("tab", { name: t("bank") }).click();
+      const lightOf = (safe: Locator): Promise<string> => safe.evaluate((one) => getComputedStyle(one).filter);
+      const dark = await lightOf(page.locator(".tmBank > .tmSafe"));
+      expect(dark).toContain("brightness(0.5)");
+      for (const [name, window] of [["deposit", ".tmAmount"], ["history", ".tmHistory"]] as const) {
+        await pressUntil(page.getByRole("button", { name: t(name), exact: true }), page.locator(window));
+        expect(await lightOf(page.locator(`${window} .tmSafe`)), name).toBe(dark);
+        await page.keyboard.press("Escape");
+        await expect(page.locator(window)).toHaveCount(0);
+      }
     });
 
   for (const size of [LAPTOP, FULL_HD, { width: 1280, height: 640 }, { width: 1100, height: 768 }, { width: 900, height: 650 }, PHONE, SMALL_PHONE])

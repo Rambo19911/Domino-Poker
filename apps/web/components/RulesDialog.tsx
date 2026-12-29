@@ -40,13 +40,17 @@ export function RulesFrame({
       className={className === undefined ? "rulesDialog" : `rulesDialog ${className}`}
       onClose={onClose}
     >
-      {/* A stop for the keyboard: its arrows move the text then. */}
-      <div className="rulesContent" role="group" aria-labelledby="rules-title" tabIndex={0}>
-        {children}
-      </div>
+      <RulesContent titleId="rules-title">{children}</RulesContent>
     </TitledDialog>
   );
 }
+
+/** The scrolling room of a window with rules, whose title is `titleId`. A stop for the keyboard: its arrows move the text then. */
+export const RulesContent = ({ titleId, children }: { readonly titleId: string; readonly children: ReactNode }) => (
+  <div className="rulesContent" role="group" aria-labelledby={titleId} tabIndex={0}>
+    {children}
+  </div>
+);
 
 /** The rules of a game that has them as a document. */
 export function RuleSections({ sections }: { readonly sections: readonly ClassicRuleSection[] }) {

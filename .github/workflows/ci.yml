@@ -115,11 +115,20 @@ jobs:
           XML
           fc-match system-ui | grep Roboto
 
-      - run: npx playwright test ${{ matrix.part }}
+      # A notice is looked at over the cup's screens too.
+      - run: npx playwright test ${{ matrix.part == 'weekly-cup' && 'weekly-cup notices' || matrix.part }}
         env:
           CI: "true"
           CUP_E2E: ${{ matrix.part == 'weekly-cup' && '1' || '' }}
           THEME_PERF: ${{ matrix.part == 'theme-performance' && '1' || '' }}
+
+      # And over those of Classic Domino and All Fives: with them and the cup in one client the server needs a PostgreSQL.
+      - if: matrix.part == 'weekly-cup'
+        run: npx playwright test notices --grep "over every screen"
+        env:
+          CI: "true"
+          CLASSIC_E2E: "1"
+          FIVES_E2E: "1"
 
       # What the page looked like as a test failed, and the trace of its second try.
       - if: failure()

@@ -13,7 +13,7 @@ import { teamTexts, type TeamTexts } from "../../lib/teams/texts";
 import { useFlights, type Flights } from "../../lib/teams/useFlights";
 import { useFounding } from "../../lib/teams/useFounding";
 import { useIsPhone } from "../../lib/teams/useIsPhone";
-import { useTeam, type Account } from "../../lib/teams/useTeam";
+import { useTeam, type Account, type Team } from "../../lib/teams/useTeam";
 import { isSoldTheme } from "../../lib/theme";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { useTheme } from "../../lib/useTheme";
@@ -141,7 +141,7 @@ function Screen({ auth, invite, onSignIn, ...given }: Given & Pick<TeamsLayerPro
         </>
       );
     default:
-      return <NotYet {...given} role={state.role} />;
+      return <NotYet {...given} role={state.role} refresh={refresh} />;
   }
 }
 
@@ -201,9 +201,23 @@ function OtherTeam({ team, t, labels, playClick }: Given & { readonly team: InTe
   );
 }
 
+/** So long nothing is said of an answer that is on its way. Without a network the page goes on asking who plays here for a minute. */
+const QUIET_MS = 4_000;
+/** The team is asked for again and again: it comes by itself once the network is back. */
+const ASK_AGAIN_MS = 5_000;
+
 /** Nothing to show yet, or no answer. What came may also be more than this page knows of: a page loaded anew does. */
-function NotYet({ role, t, playClick }: Given & { readonly role: Extract<TeamState, { readonly role: "asking" | "failed" }>["role"] }) {
-  if (role === "asking") return <Said isBusy />;
+function NotYet({ role, refresh, t, playClick }: Given & Pick<Team, "refresh"> & { readonly role: Extract<TeamState, { readonly role: "asking" | "failed" }>["role"] }) {
+  const [isLate, setIsLate] = useState(false);
+  useEffect(() => {
+    if (role === "failed") {
+      const again = setInterval(refresh, ASK_AGAIN_MS);
+      return () => clearInterval(again);
+    }
+    const late = setTimeout(() => setIsLate(true), QUIET_MS);
+    return () => clearTimeout(late);
+  }, [role, refresh]);
+  if (role === "asking" && !isLate) return <Said isBusy />;
   const loadAgain = (): void => {
     playClick();
     window.location.reload();

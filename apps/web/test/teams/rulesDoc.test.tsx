@@ -49,7 +49,7 @@ describe("the rules of Teams", () => {
 
   it("say the numbers Teams is played by", () => {
     const { maxMembers, requestDays, trustDays, trustGames, awayDays, rejoinDays, disbandDays } = TEAM_CONFIG;
-    expect(numbersIn(read("en"))).toEqual([maxMembers, TEAM_PRICE, requestDays, trustDays, trustGames, awayDays, rejoinDays, disbandDays]);
+    expect(numbersIn(read("en"))).toEqual([maxMembers, TEAM_PRICE, requestDays, requestDays, trustDays, trustGames, awayDays, rejoinDays, disbandDays]);
     expect(read("en")).toContain("Creating one costs 10,000,000 coins.");
   });
 
@@ -58,8 +58,12 @@ describe("the rules of Teams", () => {
     expect(read("en", others)).toContain("Creating one costs 12,345,678 coins.");
     for (const { code } of locales) {
       expect(read(code, others), code).not.toMatch(/[{}]/u);
-      expect(numbersIn(read(code, others)).sort((a, b) => a - b), code).toEqual(Object.values(others).sort((a, b) => a - b));
+      expect(numbersIn(read(code, others)).sort((a, b) => a - b), code).toEqual([...Object.values(others), others.requestDays].sort((a, b) => a - b));
     }
+  });
+
+  it("tell that an application, as a request, ends by itself, and that one may ask again", () => {
+    expect(read("en")).toContain("Without an answer an application ends after 7 days, and you can apply again.");
   });
 
   it("name the button for asking by the word that stands on it", () => {

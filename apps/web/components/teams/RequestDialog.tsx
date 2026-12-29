@@ -19,6 +19,7 @@ import { Button } from "../ui/Button";
 import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
 import { AmountDialog, AmountForm, ReasonField, SafeWithSum } from "./AmountDialog";
+import { Question } from "./DisbandDialog";
 
 /** How much somebody asks for, and what for; wherever a request stands. `sumId`: a button beside it says the sum too. */
 export function RequestWords({ request, locale, sumId }: Pick<PartProps<unknown>, "locale"> & { readonly request: CoinRequest; readonly sumId?: string }) {
@@ -103,7 +104,7 @@ export function DeclineDialog({ request, onDone, onClose, ...props }: WindowProp
     <Dialog ariaLabelledBy={titleId} className="alertDialog cupConfirm tmDecline" onEscape={onClose}>
       <div className="dialogScroll">
         <header className="cupDialogHead">
-          <h2 id={titleId}>{t("declineTitle", { name: player.name })}</h2>
+          <Question id={titleId} words={t("declineTitle")} name={player.name} />
           <IconButton size="sm" label={labels.close} onClick={onClose}>
             <CloseIcon />
           </IconButton>

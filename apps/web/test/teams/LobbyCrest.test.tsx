@@ -23,6 +23,8 @@ vi.mock("../../lib/slam/picture", async (original) => ({ ...(await original<obje
 const OWLS = { name: "Night Owls", tag: "OWL", crest: "3-7-12-4-11-2-v1" };
 /** The address of its picture on the game's server, sharp at 96 px on a screen with two points to each. */
 const PICTURE = expect.stringMatching(/^https?:\/\/[^/]+\/teams\/crest\/3-7-12-4-11-2-v1\?s=256$/u) as unknown as string;
+/** The whole Teams screen is loaded on the way, which takes a busy computer a while. */
+const until = (see: () => void | Promise<void>): Promise<void> => vi.waitFor(see, { timeout: 15_000 });
 const settle = (ms = 20): Promise<void> => act(async () => void (await new Promise((resolve) => setTimeout(resolve, ms))));
 
 afterEach(cleanup);
@@ -69,12 +71,12 @@ describe.each(["rim", "plate"] as const)("the crest on the %s", (place) => {
   it("has a dot for what is new, and says so", async () => {
     render(crest({ isNew: true }));
     expect(shown()).toEqual({ picture: PICTURE, number: null, dot: true, said: "Night Owls" });
-    await vi.waitFor(() => expect(shown().said).toBe("Night Owls: something new"));
+    await until(() => expect(shown().said).toBe("Night Owls: something new"));
   });
 
   it("has the number of what waits for the leader, and no dot beside it", async () => {
     const { rerender } = render(crest({ isNew: true, requests: 3 }));
-    await vi.waitFor(() => expect(shown()).toEqual({ picture: PICTURE, number: "3", dot: false, said: "Night Owls: 3 requests" }));
+    await until(() => expect(shown()).toEqual({ picture: PICTURE, number: "3", dot: false, said: "Night Owls: 3 requests" }));
     rerender(crest({ isNew: true, requests: 1 }));
     expect(shown()).toMatchObject({ number: "1", said: "Night Owls: 1 request" });
     rerender(crest({ isNew: true }));
@@ -85,9 +87,9 @@ describe.each(["rim", "plate"] as const)("the crest on the %s", (place) => {
 
   it("says it in the language of the page, also after that has changed", async () => {
     const { rerender } = render(crest({ requests: 3 }));
-    await vi.waitFor(() => expect(shown().said).toBe("Night Owls: 3 requests"));
+    await until(() => expect(shown().said).toBe("Night Owls: 3 requests"));
     rerender(crest({ requests: 3, locale: "lv" satisfies Locale }));
-    await vi.waitFor(() => expect(shown().said).toBe("Night Owls: 3 lūgumi"));
+    await until(() => expect(shown().said).toBe("Night Owls: 3 lūgumi"));
   });
 
   it("is a place alone until it is known who looks", () => {
@@ -171,7 +173,7 @@ describe("the way to one's team in the lobby", () => {
     localStorage.removeItem("domino-poker-auth-token");
     await load();
     expect(document.querySelector(".lobbyProfile")).toBeNull();
-    await vi.waitFor(() => {
+    await until(() => {
       fireEvent.click(crests()[nth]!);
       expect(screen.queryByText(friendTexts("en")("reasonTeam"))).not.toBeNull();
     });
@@ -183,7 +185,7 @@ describe("the way to one's team in the lobby", () => {
     localStorage.removeItem("domino-poker-auth-token");
     window.history.replaceState(null, "", "/#friend=K7QM2X");
     await load();
-    await vi.waitFor(() => {
+    await until(() => {
       fireEvent.click(crests()[0]!);
       expect(screen.queryByText(friendTexts("en")("reasonFriendLink", { name: "JoaoR" }))).not.toBeNull();
     });
@@ -201,14 +203,10 @@ describe("the way to one's team in the lobby", () => {
     });
     const form = document.querySelector<HTMLFormElement>(".authDialog form")!;
     act(() => void fireEvent.submit(form));
-    // The first who opens the screen here waits for its code: over a second on a busy computer.
-    await vi.waitFor(
-      async () => {
-        await settle(0);
-        expect(document.querySelector(".teamsLayer")).not.toBeNull();
-      },
-      { timeout: 15_000 }
-    );
+    await until(async () => {
+      await settle(0);
+      expect(document.querySelector(".teamsLayer")).not.toBeNull();
+    });
     expect(windows()).toEqual([]);
     expect(window.location.hash).toBe("#teams");
   });
@@ -225,7 +223,7 @@ describe("the way to one's team in the lobby", () => {
       fireEvent.change(screen.getByLabelText(en.password, { selector: "input" }), { target: { value: "correct horse" } });
     });
     act(() => void fireEvent.submit(document.querySelector<HTMLFormElement>(".authDialog form")!));
-    await vi.waitFor(async () => {
+    await until(async () => {
       await settle(0);
       expect(windows()).toEqual([]);
     });
@@ -265,7 +263,7 @@ describe("the way to one's team in the lobby", () => {
     mine = outside({ ended: { how: "removed", team: "Night Owls", at: 1, share: 0, reason: null } });
     await load();
     expect(seen()).toEqual(both({ ...SIGN, dot: true }));
-    await vi.waitFor(() => expect(crests()[0]!.getAttribute("aria-label")).toBe("Teams: something new"));
+    await until(() => expect(crests()[0]!.getAttribute("aria-label")).toBe("Teams: something new"));
   });
 
   it("changes with the team: let in, and put out again; what is told of the coins asks nobody", async () => {
@@ -324,7 +322,7 @@ describe("the way to one's team in the lobby", () => {
     await load();
     act(() => void line().up());
     tell(lineOpens({ team: 0, teamRequests: 0 }));
-    await vi.waitFor(async () => {
+    await until(async () => {
       await settle();
       expect(document.querySelector(".teamsLayer")).not.toBeNull();
     });
@@ -350,7 +348,7 @@ describe("the way to one's team in the lobby", () => {
     expect(purse()).toBe("5,000");
     asked.length = 0;
     tell({ type: "SOCIAL_COINS", balance: 1_005_000 });
-    await vi.waitFor(() => expect(purse()).toBe("1,005,000"));
+    await until(() => expect(purse()).toBe("1,005,000"));
     expect(asked).toEqual([]);
   });
 
@@ -376,7 +374,7 @@ describe("the way to one's team in the lobby", () => {
     tell({ type: "SOCIAL_COINS", balance: 5_000 });
     expect(moves).toEqual([]);
     act(() => void fireEvent.click(crests()[0]!));
-    await vi.waitFor(async () => {
+    await until(async () => {
       await settle();
       expect(document.querySelector(".teamsLayer")).not.toBeNull();
     });
@@ -394,7 +392,7 @@ describe("the way to one's team in the lobby", () => {
     expect(asked).not.toContain("/auth/me");
     account.balance = 1_005_000;
     tell(lineOpens({ team: 0, teamRequests: 0 }));
-    await vi.waitFor(() => expect(purse()).toBe("1,005,000"));
+    await until(() => expect(purse()).toBe("1,005,000"));
     expect(asked.filter((path) => path === "/auth/me")).toHaveLength(1);
   });
 

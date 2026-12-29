@@ -133,6 +133,30 @@ describe("the layer of Teams that can not show a team", () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
+  it("says so too when it takes long to learn who plays here, and shows the team as soon as that is known", async () => {
+    server.mine = asMember();
+    const { become } = await open({ who: undefined });
+    expect(screen.queryByRole("alert")).toBeNull();
+    await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toBe(t("loadFailed")), { timeout: 10_000 });
+    expect(screen.getByRole("button", { name: t("loadAgain") })).toBeTruthy();
+    await become({ who: "Ben" });
+    await settle();
+    expect([title(), screen.queryByRole("alert")]).toEqual(["Owls", null]);
+  });
+
+  it("asks again by itself while no answer comes, and shows the team with the first one", async () => {
+    server.mine = null;
+    await open();
+    expect(screen.getByRole("alert").textContent).toBe(t("loadFailed"));
+    server.mine = asMember();
+    await vi.waitFor(() => expect(title()).toBe("Owls"), { timeout: 15_000 });
+    expect(reload).not.toHaveBeenCalled();
+    // Then it is left alone.
+    const asked = server.asked.length;
+    await settle(6_000);
+    expect(server.asked).toHaveLength(asked);
+  });
+
   it("says that Teams is switched off, asks for nothing, and stays open: also when that happens while somebody looks", async () => {
     let off: readonly SwitchKey[] = ["teams"];
     const switches = new SwitchBoard(async () => off);

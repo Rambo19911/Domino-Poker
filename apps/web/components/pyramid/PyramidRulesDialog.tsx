@@ -7,7 +7,7 @@ import { getAppStrings, type Locale } from "../../lib/i18n";
 import { pyramidRules } from "../../lib/pyramid/rulesDoc";
 import { pyramidTexts } from "../../lib/pyramid/texts";
 import { Dialog } from "../Dialog";
-import { HelpIcon, RuleSections } from "../RulesDialog";
+import { HelpIcon, RulesContent, RuleSections } from "../RulesDialog";
 import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
 import { Presence } from "../usePresence";
@@ -42,9 +42,9 @@ function PyramidRulesDialog({ locale, onClose }: { readonly locale: Locale; read
           <CloseIcon />
         </IconButton>
       </div>
-      <div className="rulesContent">
+      <RulesContent titleId={TITLE_ID}>
         <RuleSections sections={pyramidRules(t)} />
-      </div>
+      </RulesContent>
     </Dialog>
   );
 }

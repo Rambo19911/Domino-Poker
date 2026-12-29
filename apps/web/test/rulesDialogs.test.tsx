@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { ClassicRulesDialog } from "../components/classic/ClassicRulesDialog";
 import { RulesDialog } from "../components/RulesDialog";
 import { MpLobbyDialogs } from "../components/mp/MpLobbyDialogs";
+import { usePyramidRules } from "../components/pyramid/PyramidRulesDialog";
 import { getAppStrings, type AppStrings, type Locale } from "../lib/i18n";
 import { en } from "../lib/locales/en";
 import { lv } from "../lib/locales/lv";
@@ -28,6 +29,35 @@ describe("RulesDialog gold-coin section (Phase 5)", () => {
     expect(screen.getByText(lv.rulesCoinsIntro)).toBeTruthy();
   });
 });
+
+/** The scrolling room of a window with rules can be reached by Tab, and says whose it is. */
+const isStop = (window: HTMLElement): boolean => {
+  const room = window.querySelector<HTMLElement>(".rulesContent")!;
+  return room.tabIndex === 0 && room.getAttribute("role") === "group" && room.getAttribute("aria-labelledby") === window.getAttribute("aria-labelledby");
+};
+
+it("the rules against the computer are a stop for the keyboard", () => {
+  render(<RulesDialog audio={audio} labels={en} onClose={() => {}} />);
+  expect(isStop(screen.getByRole("dialog"))).toBe(true);
+});
+
+it("the rules of the Daily Pyramid are one too", () => {
+  render(<PyramidRules />);
+  fireEvent.click(screen.getByRole("button", { name: "Open" }));
+  expect(isStop(screen.getByRole("dialog"))).toBe(true);
+});
+
+function PyramidRules() {
+  const [open, window] = usePyramidRules("en");
+  return (
+    <>
+      <button type="button" onClick={open}>
+        Open
+      </button>
+      {window}
+    </>
+  );
+}
 
 /** The rule comes from a player who owns something: everyone has to be able to read it. */
 const LIGHTNING_RULE = {
@@ -82,6 +112,11 @@ describe("MP rules dialog gold-coin section (Phase 5)", () => {
     // Nothing is left out, and Lightning is the last.
     expect(parts).toHaveLength(sections.length + 2);
     expect(new Set(parts).size).toBe(parts.length);
+  });
+
+  it("is a stop for the keyboard, which moves the text then", () => {
+    renderMpRules(en);
+    expect(isStop(screen.getByRole("dialog"))).toBe(true);
   });
 
   it("shows the paid-room rules heading in English", () => {

@@ -12,7 +12,12 @@ export interface Reader {
   readonly team: string;
 }
 /** A notice in the words of whoever reads it. */
-export type Say = (reader: Reader) => Sentence;
+export interface Say {
+  (reader: Reader): Sentence;
+  /** It is about the reader (`News.isOwn`). */
+  readonly isOwn?: true;
+}
+const own = (say: Say): Say => Object.assign((reader: Reader) => say(reader), { isOwn: true as const });
 
 /** In a text they keep the place of what stands out there. Nobody can have them in a name. */
 const [NAME, COINS] = ["\uE000", "\uE001"];
@@ -31,7 +36,8 @@ const about = (key: "wrote" | "wantsToJoin" | "joined" | "left" | "removed" | "n
 const aboutTeam = (key: "youAreIn" | "youWereRemoved" | "disbandingOff"): Say => ({ t, team }) => sentence(t(key, { team: NAME }), team);
 const aboutCoins = (key: "asksFor" | "received" | "invested", amount: number, name = ""): Say => ({ t, locale }) =>
   sentence(t(key, { name: NAME, coins: COINS }), name, formatNumber(locale, amount));
-const plain = (key: "declined" | "expired" | "youAreLeader"): Say => ({ t }) => [t(key)];
+const received = (amount: number): Say => own(aboutCoins("received", amount));
+const aboutMe = (key: "declined" | "expired" | "youAreLeader"): Say => own(({ t }) => [t(key)]);
 
 /** So many of them at once. */
 export const sayMany = (count: number): Say => ({ t }) => t("newInTeams", { count }).split(/(\d+)/u).flatMap((part, nth) => (part === "" ? [] : [nth % 2 === 1 ? { is: "count", text: part } : part]));
@@ -45,14 +51,14 @@ const untold = (): null => null;
 /** What each line of a team's chat is told as, where the server wants it told. What somebody has written is in none of them. */
 const LINES: { readonly [K in Kind]: (line: Line<K>, me: PublicKey) => Say | null } = {
   text: ({ author }) => author && about("wrote", author.name),
-  joined: ({ player }, me) => (player.u === me ? aboutTeam("youAreIn") : about("joined", player.name)),
+  joined: ({ player }, me) => (player.u === me ? own(aboutTeam("youAreIn")) : about("joined", player.name)),
   left: ({ player }) => about("left", player.name),
-  removed: ({ player }, me) => (player.u === me ? aboutTeam("youWereRemoved") : about("removed", player.name)),
-  leader: ({ player }, me) => (player.u === me ? plain("youAreLeader") : about("newLeader", player.name)),
+  removed: ({ player }, me) => (player.u === me ? own(aboutTeam("youWereRemoved")) : about("removed", player.name)),
+  leader: ({ player }, me) => (player.u === me ? aboutMe("youAreLeader") : about("newLeader", player.name)),
   request: ({ player, amount }) => aboutCoins("asksFor", amount, player.name),
-  granted: ({ amount }) => aboutCoins("received", amount),
-  gaveEach: ({ amount }) => aboutCoins("received", amount),
-  declined: () => plain("declined"),
+  granted: ({ amount }) => received(amount),
+  gaveEach: ({ amount }) => received(amount),
+  declined: () => aboutMe("declined"),
   invested: ({ player, amount }) => aboutCoins("invested", amount, player.name),
   level: ({ level }) => ({ t }) => [t("levelReached", { level })],
   disband: ({ at, closesAt }) => ({ t, team }) => sentence(t("disbanding", { team: NAME, count: Math.round((closesAt - at) / DAY_MS) }), team),
@@ -74,7 +80,7 @@ export function sayOf(message: social.ServerMessage, me: PublicKey): Say | null 
     case "SOCIAL_TEAM_LINE":
       return message.notice ? sayLine(message.line, me) : null;
     case "SOCIAL_TEAM_REQUEST":
-      return message.notice && message.state === "expired" ? plain("expired") : null;
+      return message.notice && message.state === "expired" ? aboutMe("expired") : null;
     case "SOCIAL_TEAM_CHANGED":
       return message.applicant && about("wantsToJoin", message.applicant.name);
     default:

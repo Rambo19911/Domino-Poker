@@ -131,7 +131,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
+  /* What moves on a background is held where it is, or goes on (background-motion.css): sent to its end, all the rain would lie on the ground. */
+  :where(:not(.backgroundMotion *)),
   *::before,
   *::after {
     animation-duration: 0.01ms !important;

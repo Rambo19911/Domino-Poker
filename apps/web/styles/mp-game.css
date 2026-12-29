@@ -316,10 +316,13 @@
   text-align: right;
 }
 
+/* What can not be pressed now is quiet, and its word is read all the same. */
 .mpPrimaryButton:disabled,
 .mpRoomButton:disabled {
+  border-color: rgb(var(--text-primary-rgb) / 0.2);
+  background: rgb(var(--text-primary-rgb) / 0.07);
+  color: var(--text-secondary);
   cursor: not-allowed;
-  opacity: 0.52;
   transform: none;
 }
 

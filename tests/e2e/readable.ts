@@ -13,9 +13,9 @@ export interface Reading {
   readonly easy: boolean;
 }
 
-/** What of `parts` has words of its own on the screen now, or is an icon drawn in one colour, and how well each is read. A control that is disabled is not there to be read. */
-export async function readings(page: Page, parts: Locator): Promise<Reading[]> {
-  const lines = await parts.evaluateAll((all) => {
+/** What of `parts` has words of its own on the screen now, or is an icon drawn in one colour, and how well each is read. A control that is disabled is not there to be read, but for one that is asked for by itself (`evenOff`). */
+export async function readings(page: Page, parts: Locator, evenOff = false): Promise<Reading[]> {
+  const lines = await parts.evaluateAll((all, evenOff) => {
     const probe = document.body.appendChild(document.createElement("i"));
     probe.style.color = "var(--text-secondary)";
     const second = getComputedStyle(probe).color;
@@ -24,7 +24,7 @@ export async function readings(page: Page, parts: Locator): Promise<Reading[]> {
       const { color, fontSize, fontWeight, stroke, fill } = getComputedStyle(part);
       const icon = part.matches("svg") && [stroke, fill].includes(color);
       const own = [...part.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== "");
-      if ((own.length === 0 && !icon) || part.closest(":disabled, [aria-disabled=true], .srOnly") !== null || !part.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return [];
+      if ((own.length === 0 && !icon) || part.closest(evenOff ? ".srOnly" : ":disabled, [aria-disabled=true], .srOnly") !== null || !part.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return [];
       const range = document.createRange();
       if (icon) range.selectNode(part);
       else {
@@ -43,7 +43,7 @@ export async function readings(page: Page, parts: Locator): Promise<Reading[]> {
       if (right - left < 2 || bottom - top < 2) return [];
       return [{ words: icon ? `icon ${part.parentElement!.className || part.parentElement!.tagName}` : own.map((node) => node.textContent!.trim()).join(" ").slice(0, 60), easy: icon || color === second || parseFloat(fontSize) >= (Number(fontWeight) >= 700 ? 18.66 : 24), x: left, y: top, width: right - left, height: bottom - top, color, opacity }];
     });
-  });
+  }, evenOff);
   const shoot = async (): Promise<string> => (await page.screenshot({ animations: "disabled" })).toString("base64");
   const shown = await shoot();
   // A style of its own rather than a class: what the page is made of stays as it was. The colour stays too, as a halo may be made of it.

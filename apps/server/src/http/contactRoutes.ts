@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { z } from "zod";
 
 import type { EmailSender } from "../auth/EmailSender.js";
+import { failureKind } from "../cup/failureKind.js";
 import { applyCors, clientIp, writeJson } from "./httpUtils.js";
 import { readJsonBody } from "./readJsonBody.js";
 import { RateLimiter } from "./rateLimiter.js";
@@ -103,7 +104,7 @@ export function createContactHandler(options: ContactRoutesOptions): ContactHand
       writeJson(response, 200, { ok: true });
     } catch (error) {
       // Piegādes kļūme (piem. Resend nepieejams) → 502 (NE klusa veiksme).
-      console.error("[contact] route error:", error);
+      console.error("[contact] route error:", failureKind(error));
       if (!response.headersSent) {
         writeJson(response, 502, { error: "send_failed" });
       }

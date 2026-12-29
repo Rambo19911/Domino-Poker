@@ -17,7 +17,7 @@ export function teamRules(t: TeamTexts, numbers: TeamRuleNumbers = TEAM_NUMBERS)
   const { price, maxMembers, requestDays, trustDays, trustGames, awayDays, rejoinDays, disbandDays } = numbers;
   return [
     ruleSection("team", t("rulesTeamTitle"), t("rulesTeam", { members: maxMembers, price })),
-    ruleSection("join", t("rulesJoinTitle"), t("rulesJoin")),
+    ruleSection("join", t("rulesJoinTitle"), t("rulesJoin", { days: requestDays })),
     ruleSection("bank", t("bank"), t("rulesBank")),
     ruleSection("requests", t("requests"), t("rulesRequests", { days: requestDays })),
     ruleSection("who", t("rulesWhoTitleFirst"), t("rulesWhoFirst", { days: trustDays, games: trustGames })),

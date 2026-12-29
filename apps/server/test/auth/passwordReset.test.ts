@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthService } from "../../src/auth/AuthService.js";
 import type { EmailLocale, EmailSender } from "../../src/auth/EmailSender.js";
@@ -105,6 +105,20 @@ describe("password reset (AuthService + SqliteStorage)", () => {
     const resetToken = tokenFromUrl(email.sent[0]!.resetUrl);
     await auth.resetPassword(resetToken, "brandnew99");
     expect(await auth.resolveToken(oldToken)).toBeUndefined();
+  });
+
+  it("writes into the log only what kind of failure a mail met: the service's own words can quote the address", async () => {
+    const log = vi.spyOn(console, "error").mockReturnValue(undefined);
+    vi.spyOn(email, "sendPasswordReset").mockRejectedValue(Object.assign(new Error("Resend API error 422: no such address alice@example.com"), { code: "422" }));
+    const { id } = (await storage.getUserByEmailNorm("alice@example.com"))!;
+    await auth.requestPasswordReset("alice@example.com", "en");
+    expect([await auth.adminSendResetEmail(id, "en"), await auth.adminForcePasswordReset(id, "en")]).toEqual(["email_failed", "email_failed"]);
+    expect(log.mock.calls.map((words) => words.join(" "))).toEqual([
+      "[auth] password reset email delivery failed: Error 422",
+      "[auth] admin reset email delivery failed: Error 422",
+      "[auth] admin force-reset email delivery failed: Error 422"
+    ]);
+    log.mockRestore();
   });
 
   it("invalidates a previous unused reset token when a new one is requested", async () => {

@@ -146,8 +146,8 @@ class Rounds {
       const ended = await store.expireRequests(teamId, clock());
       if (ended.length > 0) tell({ teamId, ended });
     });
-    await this.each("forgetting old applications", () => store.overApplications(clock()), async (one) => {
-      await store.forgetApplication(one, clock());
+    await this.each("ending old applications", () => store.overApplications(clock()), async (one) => {
+      await store.endApplication(one, clock());
       tell({ teamId: one.teamId, outside: [one.userId] });
     });
     await this.each("replacing leaders who are banned or gone", () => store.withoutLeader(clock()), (teamId) => service.checkLeader(teamId));

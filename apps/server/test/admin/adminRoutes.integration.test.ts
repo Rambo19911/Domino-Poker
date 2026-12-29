@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { STARTING_COINS } from "@domino-poker/shared";
 
@@ -194,11 +194,14 @@ describe("admin HTTP routes (integration)", () => {
     expect(email.lastCode).toBeUndefined(); // bet kods NETIEK sūtīts
   });
 
-  it("never surfaces an email delivery failure (always 200, no oracle)", async () => {
+  it("never surfaces an email delivery failure (always 200, no oracle), and the log has only its kind", async () => {
+    const log = vi.spyOn(console, "error").mockReturnValue(undefined);
     email.throwOnSend = true;
     const res = await post("/admin/login", { password: PASSWORD });
     // Piegādes kļūme NEDRĪKST kļūt par atbildes kodu (atklātu paroles pareizību) — vienmēr 200.
     expect(res.status).toBe(200);
+    expect(log.mock.calls).toEqual([["[admin] login code delivery failed:", "Error"]]);
+    log.mockRestore();
   });
 
   it("rejects an invalid login body (400)", async () => {

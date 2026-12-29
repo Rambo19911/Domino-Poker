@@ -14,6 +14,7 @@ import { PlayerAvatar } from "../PlayerAvatar";
 import { Button } from "../ui/Button";
 import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
+import { Safe } from "./AmountDialog";
 
 type Words = Pick<PartProps<InTeam>, "t" | "locale">;
 
@@ -36,7 +37,7 @@ export function BankHistoryDialog({ state, t, labels, locale, playClick, onClose
   return (
     <Dialog ariaLabelledBy={titleId} className="alertDialog cupConfirm tmHistory" onEscape={onClose}>
       <header className="cupDialogHead">
-        <img className="tmSafe" src={SAFE} alt="" draggable={false} />
+        <Safe coins={state.bank} />
         <h2 id={titleId}>{t("historyTitle")}</h2>
         <p className="tmCoins">
           {formatNumber(locale, state.bank)}

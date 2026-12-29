@@ -74,12 +74,12 @@ describe("a member who leaves", () => {
     choose("Ben", t("leaveTeam"));
     const go = button(t("leaveTeam"));
     expect(document.getElementById(go.getAttribute("aria-describedby")!)!.textContent).toContain(WAIT);
-    server.slow = [50];
+    server.slow = [200];
     press(go);
     press(go);
     expect(go.getAttribute("aria-busy")).toBe("true");
     server.mine = outside();
-    await settle(100);
+    await settle(600);
     expect(sent()).toEqual([["leave", true, {}]]);
     expect(isOpen()).toBe(false);
     expect(document.activeElement).toBe(screen.getByRole("heading", { level: 2, name: "Teams" }));
@@ -171,7 +171,7 @@ describe("a member who is removed by the leader", () => {
     choose("Ben", t("remove"));
     expect(button(t("remove")).getAttribute("aria-busy")).toBe("true");
     press(button(t("remove")));
-    await settle(250);
+    await settle(600);
     expect(sent()).toEqual([["remove", true, { player: keyOf("Ben") }]]);
     // It is done in the window they had closed: the keyboard stays in the one that is open.
     expect(window().contains(document.activeElement)).toBe(true);

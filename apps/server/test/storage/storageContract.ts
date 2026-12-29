@@ -5619,7 +5619,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         }
       });
 
-      it("an application goes after seven days without an answer, and a refusal nobody has read after ninety, also that of a closed team", async () => {
+      it("an application is over after seven days without an answer, which its player is told once like a refusal; what nobody has read goes after ninety, also of a closed team", async () => {
         const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
         for (const id of ["dan", "eve"]) await join(id);
         await apply("cat", owls, NOW + 1);
@@ -5628,32 +5628,43 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await refuse(foxes, "cat", NOW + 5, "bob");
         await refuse(foxes, "eve", NOW + 6, "bob");
         await leave("bob", foxes);
-        const forget = async (at: number) => {
-          for (const one of await teams.overApplications(at)) await teams.forgetApplication(one, at);
+        const end = async (at: number) => {
+          for (const one of await teams.overApplications(at)) await teams.endApplication(one, at);
           return applications();
         };
         const all = [`cat ${foxes}`, `cat ${owls}`, `dan ${owls}`, `eve ${foxes}`].sort();
-        expect(await forget(NOW + 7 * DAY)).toEqual(all);
-        expect(await forget(NOW + 1 + 7 * DAY)).toEqual(all.filter((one) => one !== `cat ${owls}`));
-        expect(await forget(NOW + 4 + 90 * DAY)).toEqual([`cat ${foxes}`, `eve ${foxes}`]);
-        expect(await refusals("cat")).toEqual(["Of bob"]);
-        expect([await forget(NOW + 5 + 90 * DAY), await forget(NOW + 6 + 90 * DAY)]).toEqual([[`eve ${foxes}`], []]);
+        const over = NOW + 1 + 7 * DAY;
+        expect([await end(over - 1), await refusals("cat", over)]).toEqual([all, ["Of bob"]]);
+        expect([await end(over), await refusals("cat", over), await wait("dan", over)]).toEqual([all, ["Of bob", "Of ann"], ["Of ann"]]);
+        // Told once: it is not found again, and what was read is gone.
+        expect(await teams.overApplications(over)).toEqual([]);
+        await teams.sawRefusal("cat", owls);
+        expect([await end(over + 1), await refusals("dan", over + 1)]).toEqual([all.filter((one) => one !== `cat ${owls}`), ["Of ann"]]);
+        // Whoever asks again waits again.
+        expect(await apply("dan", owls, over + 2)).toEqual({ isNew: true });
+        expect([await wait("dan", over + 2), await refusals("dan", over + 2)]).toEqual([["Of ann"], []]);
+
+        const again = over + 2 + 7 * DAY;
+        expect(await end(again)).toEqual([`cat ${foxes}`, `dan ${owls}`, `eve ${foxes}`].sort());
+        expect(await end(NOW + 4 + 90 * DAY)).toHaveLength(3);
+        expect([await end(NOW + 5 + 90 * DAY), await end(NOW + 6 + 90 * DAY)]).toEqual([[`dan ${owls}`, `eve ${foxes}`].sort(), [`dan ${owls}`]]);
+        expect([await end(again + 90 * DAY - 1), await end(again + 90 * DAY)]).toEqual([[`dan ${owls}`], []]);
       });
 
-      it("an application is forgotten alone, and not if it was made anew since it was found to be over", async () => {
+      it("an application ends alone, and not if it was made anew since it was found to be over", async () => {
         const [owls, foxes] = [await teamOf("ann"), await teamOf("bob")];
         await join("dan");
         for (const [userId, teamId] of [["cat", owls], ["cat", foxes], ["dan", owls]] as const) await apply(userId, teamId, NOW);
         const at = NOW + 7 * DAY;
         expect(await teams.overApplications(at)).toHaveLength(3);
-        await teams.forgetApplication({ teamId: owls, userId: "cat" }, at);
-        expect(await applications()).toEqual([`cat ${foxes}`, `dan ${owls}`].sort());
+        await teams.endApplication({ teamId: owls, userId: "cat" }, at);
+        expect([await refusals("cat", at), await refusals("dan", at)]).toEqual([["Of ann"], []]);
         await apply("dan", owls, at);
-        await teams.forgetApplication({ teamId: owls, userId: "dan" }, at);
-        expect(await applications()).toEqual([`cat ${foxes}`, `dan ${owls}`].sort());
+        await teams.endApplication({ teamId: owls, userId: "dan" }, at);
+        expect([await wait("dan", at), await refusals("dan", at)]).toEqual([["Of ann"], []]);
       });
 
-      it("applications are forgotten as their people join, are answered or are deleted: nobody waits in a circle, and nobody waits for a team after", async () => {
+      it("applications end as their people join, are answered or are deleted: nobody waits in a circle, and nobody waits for a team after", async () => {
         for (let round = 0; round < 10; round += 1) {
           const leaders = [1, 2, 3].map((n) => `lead-${round}-${n}`);
           const people = [1, 2, 3].map((n) => `asks-${round}-${n}`);
@@ -5663,14 +5674,15 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           const at = NOW + 1 + 7 * DAY;
           for (const [n, teamId] of teamIds.entries()) for (const id of people) await apply(id, teamId, n === 0 ? at - 1 : NOW + 1);
           await openLines();
-          const forget = async () => {
-            for (const one of await teams.overApplications(at)) await teams.forgetApplication(one, at);
+          const end = async () => {
+            for (const one of await teams.overApplications(at)) await teams.endApplication(one, at);
           };
-          const answers = await Promise.allSettled([forget(), letIn(teamIds[0]!, people[0]!, at, leaders[0]), deleteAccount(people[1]!), forget(), apply(people[2]!, teamIds[1]!, at), teams.leave(leaders[2]!, teamIds[2]!, at)]);
+          const answers = await Promise.allSettled([end(), letIn(teamIds[0]!, people[0]!, at, leaders[0]), deleteAccount(people[1]!), end(), apply(people[2]!, teamIds[1]!, at), teams.leave(leaders[2]!, teamIds[2]!, at)]);
           expect(rejected(answers)).toEqual([]);
-          await forget();
-          const left = (await applications()).filter((one) => teamIds.some((id) => one.endsWith(id)));
-          expect(left).toEqual([`${people[2]} ${teamIds[0]}`, `${people[2]} ${teamIds[1]}`].sort());
+          await end();
+          expect((await wait(people[2]!, at)).sort()).toEqual([`Of ${leaders[0]}`, `Of ${leaders[1]}`]);
+          for (const id of people.slice(0, 2)) expect((await applications()).filter((one) => one.startsWith(`${id} `))).toEqual([]);
+          expect(await teams.overApplications(at)).toEqual([]);
         }
       });
 

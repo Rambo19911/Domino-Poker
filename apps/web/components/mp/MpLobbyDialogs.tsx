@@ -18,7 +18,7 @@ import type { AudioSettings } from "../../lib/useAudioSettings";
 import { CoinGif } from "../CoinGif";
 import { Dialog } from "../Dialog";
 import { Presence } from "../usePresence";
-import { HelpIcon, LightningRule } from "../RulesDialog";
+import { HelpIcon, LightningRule, RulesContent } from "../RulesDialog";
 import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
 
@@ -390,7 +390,7 @@ function MultiplayerRulesDialog({
         </IconButton>
       </div>
 
-      <div className="rulesContent">
+      <RulesContent titleId="mp-rules-title">
         {sections.slice(...HOW_TO_PLAY).map(ruleSection)}
         {intro.length > 0 ? (
           <section className="rulesSection">
@@ -401,7 +401,7 @@ function MultiplayerRulesDialog({
         ) : null}
         {sections.filter((_, at) => at < HOW_TO_PLAY[0] || at >= HOW_TO_PLAY[1]).map(ruleSection)}
         <LightningRule labels={t} />
-      </div>
+      </RulesContent>
     </Dialog>
   );
 }

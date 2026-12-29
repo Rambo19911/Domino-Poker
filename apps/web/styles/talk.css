@@ -286,14 +286,6 @@
   width: 44px;
 }
 
-/* With nothing to send it is quiet, and its word is read all the same. */
-.talkFoot > .mpChatSend:disabled {
-  border-color: rgb(var(--text-primary-rgb) / 0.2);
-  background: rgb(var(--text-primary-rgb) / 0.07);
-  color: var(--text-secondary);
-  opacity: 1;
-}
-
 .talkFoot .mpChatInput {
   font-size: 15px;
 }

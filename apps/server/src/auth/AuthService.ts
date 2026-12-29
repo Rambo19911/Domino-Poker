@@ -12,6 +12,7 @@ import {
   type TitleId
 } from "@domino-poker/shared";
 
+import { failureKind } from "../cup/failureKind.js";
 import { smallAvatars } from "./avatarImage.js";
 import type { AuthStore, AvatarPicture, StoredUser, UserRecord } from "./AuthStore.js";
 import type { EmailLocale, EmailSender } from "./EmailSender.js";
@@ -388,7 +389,7 @@ export class AuthService {
       await sender.sendPasswordReset(user.email, resetUrl, locale);
     } catch (error) {
       // NEKAD nelogojam raw tokenu; piegādes kļūme neatklāj konta esamību klientam.
-      console.error("[auth] password reset email delivery failed:", error);
+      console.error("[auth] password reset email delivery failed:", failureKind(error));
     }
   }
 
@@ -414,7 +415,7 @@ export class AuthService {
     try {
       await sender.sendPasswordReset(user.email, resetUrl, locale);
     } catch (error) {
-      console.error("[auth] admin reset email delivery failed:", error);
+      console.error("[auth] admin reset email delivery failed:", failureKind(error));
       // NEatstāj aktīvu, NEpiegādātu reset tokenu pie kļūmes (Codex) — iztīra, tāpat kā
       // cietais ceļš. Neto rezultāts: lietotāja neizmantotie reset tokeni notīrīti (droši).
       await this.store.deleteUnusedPasswordResetTokens(user.id);
@@ -446,7 +447,7 @@ export class AuthService {
     try {
       await sender.sendPasswordReset(user.email, resetUrl, locale);
     } catch (error) {
-      console.error("[auth] admin force-reset email delivery failed:", error);
+      console.error("[auth] admin force-reset email delivery failed:", failureKind(error));
       // Atritina tikko izveidoto (nepiegādāto) tokenu; paroli/sesijas NEAIZSKAR.
       await this.store.deleteUnusedPasswordResetTokens(user.id);
       return "email_failed";

@@ -147,11 +147,13 @@ describe("the sum", () => {
     expect(beats).not.toHaveBeenCalled();
   });
 
-  it("of nothing leaves the safe dark until the first coins come", async () => {
+  it("of nothing leaves the safe dark until the first coins come, in the window of a deposit too", async () => {
     await openAs(asMember({ bank: 0 }), { isOnLine: true });
-    expect(bank().hasAttribute("data-empty")).toBe(true);
+    const areDark = (): readonly boolean[] => [...document.querySelectorAll(".tmBank > .tmSafe, .tmAmount .tmSafe")].map((safe) => safe.hasAttribute("data-empty"));
+    openDeposit();
+    expect(areDark()).toEqual([true, true]);
     await changeTo(1);
-    expect(bank().hasAttribute("data-empty")).toBe(false);
+    expect(areDark()).toEqual([false, false]);
   });
 });
 
@@ -278,12 +280,12 @@ describe("a deposit", () => {
     await openAs(asMember());
     openDeposit();
     type("100");
-    server.slow = [50];
+    server.slow = [200];
     press(button("Deposit 100"));
     const busy = button("Deposit 100");
     expect([busy.getAttribute("aria-busy"), busy.hasAttribute("disabled")]).toEqual(["true", false]);
     press(busy);
-    await settle(100);
+    await settle(600);
     expect([deposits(), server.bank, isOpen()]).toEqual([[100], 100, false]);
   });
 
@@ -319,11 +321,11 @@ describe("a deposit", () => {
     server.others = { history: { rows: [], next: null } };
     openDeposit();
     type("100");
-    server.slow = [100];
+    server.slow = [200];
     press(button("Deposit 100"));
     press(button(labels.close));
     press(within(bank()).getByRole("button", { name: t("history") }));
-    await settle(300);
+    await settle(600);
     expect(server.bank).toBe(100);
     expect(screen.getByRole("dialog", { name: t("historyTitle") })).toBeTruthy();
   });
@@ -332,7 +334,7 @@ describe("a deposit", () => {
     await openAs(asMember());
     openDeposit();
     type("100");
-    server.waits = [300];
+    server.waits = [600];
     press(button("Deposit 100"));
     await settle(50);
     openDeposit();
@@ -340,7 +342,7 @@ describe("a deposit", () => {
     press(button("Deposit 100"));
     await settle();
     expect([deposits(), button("Deposit 100").getAttribute("aria-busy")]).toEqual([[100], "true"]);
-    await settle(400);
+    await settle(1_000);
     press(button("Deposit 100"));
     await settle();
     expect(deposits()).toEqual([100, 100]);
@@ -377,11 +379,11 @@ describe("a deposit", () => {
     await openAs(asMember());
     openDeposit();
     type("100");
-    server.slow = [100];
+    server.slow = [200];
     press(button("Deposit 100"));
     type("1007");
     expect(field().value).toBe("100");
-    await settle(200);
+    await settle(600);
     expect(deposits()).toEqual([100]);
   });
 

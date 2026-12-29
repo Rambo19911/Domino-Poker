@@ -92,6 +92,8 @@ async function openChat(page: Page, size: { readonly width: number; readonly hei
     if (request.method() === "POST" && request.url().includes("/teams/")) posts.push({ path: request.url().split("/teams/")[1]!, body: request.postDataJSON() as { readonly [name: string]: unknown } });
   });
   await page.goto("/#teams");
+  // The development server's own sign lies over the button of the small pictures on a phone.
+  await page.addStyleTag({ content: "nextjs-portal { display: none }" });
   await expect(field(page)).toBeVisible();
   if (chat.lines.length > 0) await expect(page.locator(".tmChat [data-seq]").first()).toBeAttached();
   await expect.poll(() => line).toBeDefined();

@@ -119,6 +119,18 @@ describe("a notice", () => {
     expect(screen.getByRole("status").firstChild).not.toBe(first);
   });
 
+  it("is of its own what is about the player, however much has come with it: one after another, and then the rest together", async () => {
+    await open();
+    await tell(joined("TileFox"));
+    await tell(wrote("Ann"), line({ kind: "granted", player: named(ME), by: named("Ann"), amount: 500 }), wrote("Cid"), line({ kind: "leader", player: named(ME), by: named("Ann") }), line({ kind: "leader", player: named("Cid"), by: null }));
+    const all: unknown[] = [];
+    while (notice() !== null) {
+      all.push(said());
+      itsTimeIsOver();
+    }
+    expect(all).toEqual(["TileFox joined the team", "You received 500", "You are the leader now", "3 new in Teams"]);
+  });
+
   it("does not come for what was there before the page: that is told by the dots", async () => {
     await open({}, 5);
     expect([notice(), spoken()]).toEqual([null, ""]);
@@ -322,6 +334,27 @@ describe("the words", () => {
     await open({ locale: "lt" });
     await tell(line({ kind: "removed", player: named(ME) }));
     expect([said(), notice()!.querySelector("b")!.textContent, notice()!.querySelector("p")!.hasAttribute("data-inside")]).toEqual(["Jus pašalino iš komandos „Owls“", "„Owls“", false]);
+  });
+
+  it.each<[string, object, boolean]>([
+    ["somebody was let in", joined(ME), true],
+    ["somebody else was", joined("Dan"), false],
+    ["they were put out", line({ kind: "removed", player: named(ME) }), true],
+    ["somebody else was put out", line({ kind: "removed", player: named("Dan") }), false],
+    ["coins came to each", line({ kind: "gaveEach", by: named("Ann"), amount: 300 }), true],
+    ["the leader said no", line({ kind: "declined", player: named(ME), requestId: "r1", amount: 5 }), true],
+    ["nobody has answered", { type: "SOCIAL_TEAM_REQUEST", requestId: "r1", state: "expired", notice: true }, true],
+    ["somebody asks for coins", line({ kind: "request", player: named("Ann"), ...request }), false],
+    ["somebody asks to be let in", { type: "SOCIAL_TEAM_CHANGED", what: "applications", applicant: person("Dan") }, false],
+    ["the team stays", line({ kind: "kept", player: named("Ann"), saved: true }), false]
+  ])("are told among others where they are about the player: %s", async (_what, news, isOwn) => {
+    await open();
+    await tell(wrote("Ann"));
+    await tell(wrote("Cid"), news);
+    itsTimeIsOver();
+    expect(said() !== "2 new in Teams").toBe(isOwn);
+    itsTimeIsOver();
+    expect(said()).toBe(isOwn ? "Cid wrote in Teams" : undefined);
   });
 
   it("are there in every language, with the name and the coins in them", async () => {

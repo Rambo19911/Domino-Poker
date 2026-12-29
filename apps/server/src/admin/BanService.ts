@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type { AuthStore } from "../auth/AuthStore.js";
 import type { EmailLocale, EmailSender } from "../auth/EmailSender.js";
+import { failureKind } from "../cup/failureKind.js";
 import type { AdminAuditService } from "./AdminAuditService.js";
 import type { AdminStore, BanKind, BanListEntry, BanRecord } from "./AdminStore.js";
 
@@ -134,7 +135,7 @@ export class BanService {
         try {
           await this.emailSender.sendBanNotice(user.email, record.reason, record.durationLabel, locale);
         } catch (error) {
-          console.error("[ban] ban notice email failed:", error);
+          console.error("[ban] ban notice email failed:", failureKind(error));
         }
       }
       await this.audit.record({

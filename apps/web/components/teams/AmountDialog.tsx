@@ -44,11 +44,14 @@ export function AmountDialog({ title, picture, labels, onClose, children }: {
   );
 }
 
+/** The safe of the bank with so many coins in it: dark while there are none, for they light it up. */
+export const Safe = ({ coins }: { readonly coins: number }) => <img className="tmSafe" src={SAFE} alt="" draggable={false} data-empty={coins === 0 || undefined} />;
+
 /** The safe as large as there is room for it, and what is in it. */
 export function SafeWithSum({ state, t, locale }: Pick<PartProps<InTeam>, "state" | "t" | "locale">) {
   return (
     <>
-      <img className="tmSafe" src={SAFE} alt="" draggable={false} />
+      <Safe coins={state.bank} />
       <div>
         <span>{t("inTheBank")}</span>
         <BankSum coins={state.bank} t={t} locale={locale} />

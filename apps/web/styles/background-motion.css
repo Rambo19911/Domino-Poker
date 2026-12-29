@@ -90,14 +90,15 @@
   filter: brightness(var(--bright));
 }
 
+/* `!important`: a drop or a piece of confetti has its whole animation written on itself, which says that it runs. */
 .backgroundMotion[data-still] * {
-  animation-play-state: paused;
+  animation-play-state: paused !important;
 }
 
 /* A theme of the store stands still where the system asks for less motion. */
 @media (prefers-reduced-motion: reduce) {
   .backgroundMotion:not([data-look="default"]) * {
-    animation-play-state: paused;
+    animation-play-state: paused !important;
   }
 }
 

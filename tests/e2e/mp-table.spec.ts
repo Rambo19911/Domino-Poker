@@ -1,6 +1,9 @@
 import type { PublicLoadout, RoomSeatView, RoomView, ServerEvent } from "@domino-poker/shared";
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
+import { THEME_SLUGS } from "../../packages/shared/src/store-catalog";
+import { SEASON_LOOKS } from "@domino-poker/shared";
 import { serverPort } from "./ports";
+import { readings } from "./readable";
 import { samePicture } from "./same-picture";
 
 // What each player's tiles are made of, at the tables of Domino Poker: a tile in the trick
@@ -81,12 +84,14 @@ interface Moment {
   readonly viewer?: number;
   /** How many tiles of the trick lie on the table; after three it is Marta's turn. */
   readonly played: 3 | 4;
+  /** The table says of the trick that it was led with a trump. */
+  readonly isTrumpLead?: boolean;
 }
 
-function snapshotOf({ viewer = 0, played }: Moment): ServerEvent {
+function snapshotOf({ viewer = 0, played, isTrumpLead = false }: Moment): ServerEvent {
   const snapshot = {
     gameId: "r1", phase: "playing", currentRound: 1, totalRounds: 7, dealerIndex: 0, currentPlayerIndex: played === 3 ? 0 : 2, trickLeaderIndex: 1,
-    isTrumpLead: false, isAceLead: false, leadTile: tileOf([5, 2]), requiredNumber: 5,
+    isTrumpLead, isAceLead: false, leadTile: tileOf([5, 2]), requiredNumber: 5,
     currentTrick: TRICK.slice(0, played).map(([playerIndex, tile], at) => ({ playerIndex, tile: tileOf(tile), ...(at === 0 ? { declaredNumber: 5 } : {}) })),
     completedTricks: [], trickWinners: [], trickValidations: [],
     players: NAMES.map((_, index) => ({
@@ -125,6 +130,21 @@ async function openTable(page: Page, size: Size, materials: Materials, moment: M
 
 const TRICK_TILES = ".playedTileWithLabel .dominoTile, .mpmTrickTile .dominoTile";
 const HAND_TILES = ".humanTileButton .dominoTile, .mpmHandTile .dominoTile";
+
+test("the table says in words that can be read, in every look, that a trump was led", async ({ page }) => {
+  await openTable(page, COMPUTERS[1], NOBODY, { played: 3, isTrumpLead: true });
+  const said = page.locator(".trickInfo");
+  await expect(said).toHaveText("Trump");
+  await page.addStyleTag({ content: "nextjs-portal { display: none }" });
+  const unread: string[] = [];
+  for (const look of [null, ...THEME_SLUGS, ...SEASON_LOOKS]) {
+    if (look !== null) await putOn(page, look);
+    // Words that are not found at all are not read either.
+    const contrast = (await readings(page, said))[0]?.contrast ?? 0;
+    if (contrast < 4.5) unread.push(`${look ?? "the standard look"}: ${contrast.toFixed(2)}`);
+  }
+  expect(unread).toEqual([]);
+});
 
 /** What each tile is made of, in the order they were played or are held. */
 const made = (page: Page, tiles: string): Promise<(string | undefined)[]> =>
@@ -219,10 +239,10 @@ for (const size of SIZES) {
       const dialog = page.locator(".settingsDialog");
       await expect(dialog.locator(".settingsSectionTitle").nth(2)).toHaveText(language === "lv" ? "Galds" : "Table");
       const rows = dialog.locator(".tableSettings label");
-      await expect(rows).toHaveCount(5);
+      await expect(rows).toHaveCount(6);
       const row = rows.first();
       await row.scrollIntoViewIfNeeded();
-      expect(await rows.locator("> span:first-child").evaluateAll((all) => all.map((words) => words.scrollWidth <= words.clientWidth && words.getClientRects().length === 1))).toEqual([true, true, true, true, true]);
+      expect(await rows.locator("> span:first-child").evaluateAll((all) => all.map((words) => words.scrollWidth <= words.clientWidth && words.getClientRects().length === 1))).toEqual([true, true, true, true, true, true]);
       await row.click();
       await expect(row.getByRole("checkbox")).toBeChecked();
       await row.evaluate((element) => element.scrollIntoView({ block: "center" }));

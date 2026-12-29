@@ -501,8 +501,12 @@ test.describe("on the real server", () => {
   }
 
   async function seeNote(page: Page, name: string, what: string): Promise<void> {
-    await opener(page, name).click();
-    await expect(page.locator(".playerNoteDialog").getByText(what, { exact: true })).toBeVisible();
+    const note = page.locator(".playerNoteDialog").getByText(what, { exact: true });
+    // It is closed by a turn too.
+    await expect(async () => {
+      if (!(await note.isVisible())) await opener(page, name).click({ timeout: 1_000 });
+      await expect(note).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 45_000 });
     await page.keyboard.press("Escape");
     await expect(page.locator(".playerNoteDialog")).toHaveCount(0);
   }
@@ -569,8 +573,8 @@ test.describe("on the real server", () => {
     await seeCard(his, marta, "real-classic-list");
     await his.getByRole("listitem", { name: `${marta.name}'s room` }).getByRole("button", { name: "Sit at seat 2" }).click();
     for (const seat of [3, 4]) await hers.getByRole("button", { name: `Add a bot at seat ${seat}` }).click();
-    // A turn that comes closes the card, so they look while hers lasts.
-    await expect(hers.getByRole("status").filter({ hasText: "Your turn" })).toBeVisible({ timeout: 60_000 });
+    // Whose turn comes first is the deal's to say: her tiles are there whoever has it.
+    for (const page of [hers, his]) await expect(page.locator(".classicHandTile").first()).toBeVisible({ timeout: 60_000 });
     await seeCard(hers, ben, "real-classic-table");
     await seeCard(his, marta, "real-classic-table");
     await seeNote(hers, "AI 4", "Bot");

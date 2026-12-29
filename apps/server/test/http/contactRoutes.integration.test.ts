@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EmailLocale, EmailSender } from "../../src/auth/EmailSender.js";
 import { createContactHandler } from "../../src/http/contactRoutes.js";
@@ -84,6 +84,14 @@ describe("contact HTTP route (integration)", () => {
         locale: "lv"
       }
     ]);
+  });
+
+  it("says that a message was not taken (502), and writes the author's address into no log", async () => {
+    const log = vi.spyOn(console, "error").mockReturnValue(undefined);
+    vi.spyOn(email, "sendContactMessage").mockRejectedValue(Object.assign(new Error("Resend API error 422: reply_to player@example.com"), { code: "422" }));
+    expect((await postContact({ email: "player@example.com", message: "Found a bug in the lobby." })).status).toBe(502);
+    expect(log.mock.calls.map((words) => words.join(" "))).toEqual(["[contact] route error: Error 422"]);
+    log.mockRestore();
   });
 
   it("defaults locale to lv when omitted", async () => {

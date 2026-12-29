@@ -264,18 +264,26 @@ describe("the loop of Teams", () => {
     });
   });
 
-  it("writes down that a request is over, and forgets an application nobody answered", async () => {
+  it("writes down that a request is over, and an application nobody answered, and tells whose they are", async () => {
     const { service } = await start();
     const teamId = await found("ann");
     put(teamId, "bob");
     await service.request({ userId: "bob", teamId, pressId: "press", amount: 5, reason: "The cup" });
     await service.apply("cat", teamId);
-    const waits = () => [rows("SELECT state, decided_at FROM team_requests"), rows("SELECT user_id FROM team_applications")];
+    const waits = () => [rows("SELECT state, decided_at FROM team_requests"), rows("SELECT user_id, refused_at FROM team_applications")];
+    here.set("cat", now);
     const over = now + TEAM_CONFIG.requestDays * DAY;
     await roundAt(over - 1);
-    expect(waits()).toEqual([[{ state: "open", decided_at: null }], [{ user_id: "cat" }]]);
+    expect(waits()).toEqual([[{ state: "open", decided_at: null }], [{ user_id: "cat", refused_at: null }]]);
+    heard.length = 0;
     await roundAt(over);
-    expect(waits()).toEqual([[{ state: "expired", decided_at: over }], []]);
+    expect(waits()).toEqual([[{ state: "expired", decided_at: over }], [{ user_id: "cat", refused_at: over }]]);
+    await module!.settled();
+    expect(heard).toEqual([["cat", { type: "SOCIAL_TEAM_CHANGED", what: "self", applicant: null, unread: { team: 0, teamRequests: 0 } }]]);
+    heard.length = 0;
+    await roundAt(over + MINUTE);
+    await module!.settled();
+    expect(heard).toEqual([]);
   });
 
   describe("what was said long ago", () => {
@@ -413,7 +421,7 @@ describe("the loop of Teams", () => {
     for (const id of ["ann", "bob"]) await play(id, now);
     rows(`CREATE TRIGGER broken BEFORE UPDATE OF closed_through ON teams WHEN OLD.id = '${owls}' BEGIN SELECT RAISE(ABORT, 'secret words'); END`);
     await roundAt(now + 7 * DAY);
-    expect([days(), rows("SELECT user_id FROM team_applications")]).toEqual([["20270101: 1"], []]);
+    expect([days(), rows("SELECT user_id FROM team_applications WHERE refused_at IS NULL")]).toEqual([["20270101: 1"], []]);
     expect(log).toEqual(["[teams] closing the books of a day failed (1 x, Error ERR_SQLITE_ERROR), and is tried again in the next round"]);
 
     rows("DROP TRIGGER broken");

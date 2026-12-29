@@ -191,7 +191,7 @@
 
 .trickInfo.danger {
   border-color: var(--error);
-  color: var(--error);
+  color: var(--danger-text-coral);
 }
 
 .trickInfo.gold {

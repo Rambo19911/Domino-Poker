@@ -1,5 +1,5 @@
 import { THEME_SLUGS } from "@domino-poker/shared";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { awayFromPlace, mixedLooks, watchLooks } from "./looks";
 import { SCREENS, type Screen } from "./screens";
@@ -53,4 +53,37 @@ for (const [name, screen] of Object.entries(SCREENS) as [string, Screen][])
       expect(seen[1], look).toEqual(LAYERED.includes(look) ? [look] : []);
     }
     expect(await mixedLooks(page)).toEqual([]);
+  });
+
+/** How many things move on the lobby's background in this look, of how many that could. */
+const moving = (page: Page, look: string): Promise<readonly [running: number, all: number]> =>
+  page.evaluate(async (theme) => {
+    const layer = `.lobbyShell > .backgroundMotion[data-look="${theme}"]`;
+    // Once, as it hears what the player wears, the page puts its own look on.
+    while (document.querySelector(layer) === null) {
+      document.documentElement.dataset.theme = theme;
+      await new Promise(requestAnimationFrame);
+    }
+    const all = document.querySelector(layer)!.getAnimations({ subtree: true });
+    return [all.filter(({ playState }) => playState === "running").length, all.length] as const;
+  }, look);
+
+for (const [who, reducedMotion, atmosphere] of [["the system asks for less motion", "reduce", "on"], ["the tests want it still", "no-preference", undefined]] as const)
+  test.describe(`where ${who}`, () => {
+    test.use({ contextOptions: { reducedMotion } });
+    test("each theme of the Store stands still", async ({ page }) => {
+      if (atmosphere !== undefined) await page.addInitScript((on) => void Object.assign(window, { __atmosphere: on }), atmosphere);
+      await page.goto("/");
+      await expect(page.locator(".lobbyShell > .backgroundMotion")).toBeAttached({ timeout: 60_000 });
+      // The standard look goes on where the system asks for less motion, as it always has.
+      const ofStandard = () => page.evaluate(() => [...new Set(document.querySelector(".lobbyShell > .backgroundMotion")!.getAnimations({ subtree: true }).map(({ playState }) => playState))]);
+      await expect.poll(ofStandard).toEqual([atmosphere === undefined ? "paused" : "running"]);
+      const goOn: string[] = [];
+      for (const look of THEME_SLUGS) {
+        const [running, all] = await moving(page, look);
+        expect(all, `${look}: what stands still is somewhere on its way, and not at its end`).toBeGreaterThan(0);
+        if (running > 0) goOn.push(`${look}: ${running} of ${all}`);
+      }
+      expect(goOn).toEqual([]);
+    });
   });

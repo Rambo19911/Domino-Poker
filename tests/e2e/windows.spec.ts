@@ -308,6 +308,17 @@ async function escape(page: Page, window: Locator): Promise<void> {
   }).toPass({ timeout: 10_000 });
 }
 
+/** With nothing to send the button of a chat is quiet, but its word is read. */
+async function lookAtSend(page: Page, look: Look, chat: string): Promise<void> {
+  const send = page.locator(`${chat} .mpChatSend`);
+  await expect(send).toBeDisabled();
+  for (const theme of [...EVERY_THEME, ...SEASON_LOOKS]) {
+    await wearLook(page, theme);
+    for (const { words, contrast } of await readings(page, send, true)) if (contrast < LEAST.normal) look.unread.push(`${chat}, ${theme}, nothing to send: ${contrast.toFixed(2)} "${words}"`);
+  }
+  await page.evaluate(() => delete document.documentElement.dataset.theme);
+}
+
 /** A moment of a room with a tile each has put down, and the player's turn. */
 const TURN: RoomMoment = { done: 3, hand: [[6, 1], [3, 2], [5, 4], [0, 0]], trick: [[4, 3], [4, 1], [4, 0]], turn: 0 };
 
@@ -1052,6 +1063,7 @@ const CUP_SCENES: Readonly<Record<string, Scene>> = {
       table.send(chatHistory([{ id: "c1", at: Date.now(), text: "Good luck, everyone!" }, { id: "c2", at: Date.now(), text: "Have fun" }]));
       await page.locator(".cupTableChatToggle").click();
       await look("cup-chat", page.locator(".cupTableChatSheet"));
+      await lookAtSend(page, look, ".cupTableChatSheet");
       await page.locator(".cupTableChatClose").click();
     }
     await page.locator(".exitButton, .mpmLeaveButton").click();
@@ -1143,6 +1155,7 @@ const CLASSIC_SCENES: Readonly<Record<string, Scene>> = {
       await look("classic-chat-button", page.locator(".classicChatToggle"));
       await page.locator(".classicChatToggle").click();
       await look("classic-chat", page.locator(".cupTableChatSheet"));
+      await lookAtSend(page, look, ".cupTableChatSheet");
       await page.locator(".cupTableChatClose").click();
     }
     const playing = [human("Marta"), human("Aleks77"), human("Cids"), human("Janis")] as const;

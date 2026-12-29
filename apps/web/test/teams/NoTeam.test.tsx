@@ -169,13 +169,13 @@ describe("the teams one can join", () => {
 
   it("does a press once, however often it comes, and shows that it is on its way", async () => {
     listOf(toJoin("Foxes"));
-    server.slow = [20];
+    server.slow = [200];
     await openLayer();
     const button = screen.getByRole("button", { name: "Apply Foxes" });
     fireEvent.click(button);
     expect(button.getAttribute("aria-busy")).toBe("true");
     fireEvent.click(button);
-    await settle(60);
+    await settle(600);
     expect(pressed()).toHaveLength(1);
     expect(play).toHaveBeenCalledOnce();
     expect(button.getAttribute("aria-busy")).toBeNull();
@@ -223,12 +223,12 @@ describe("how it ended", () => {
     ["saved by somebody else", { how: "saved", team: "Owls", at: NOW } as const, t("teamSaved", { team: "Owls" })]
   ])("with the last team is read once: %s", async (_how, ending, words) => {
     server.mine = outside({ ended: ending });
-    server.slow = [10];
+    server.slow = [200];
     await openLayer();
     expect(ended()).toBe(words);
     // The server hears that it was read, and has nothing to tell the next time.
     server.mine = outside();
-    await settle(40);
+    await settle(600);
     expect(pressed()).toEqual([["seen", { ended: NOW }]]);
     expect(ended(), "it stays for as long as Teams is open").toBe(words);
     expect(play).not.toHaveBeenCalled();
@@ -249,12 +249,12 @@ describe("how it ended", () => {
 
   it("with the teams that did not let one in is read once too", async () => {
     server.mine = outside({ refusedBy: [{ teamId: "team-Bears", name: "Bears" }, { teamId: "team-Foxes", name: "Foxes" }] });
-    server.slow = [10, 10];
+    server.slow = [200, 200];
     await openLayer();
     const words = [t("notLetIn", { team: "Bears" }), t("notLetIn", { team: "Foxes" })].join("");
     expect(ended()).toBe(words);
     server.mine = outside();
-    await settle(40);
+    await settle(600);
     expect(pressed()).toEqual([["apply/read", { teamId: "team-Bears" }], ["apply/read", { teamId: "team-Foxes" }]]);
     expect(ended()).toBe(words);
   });

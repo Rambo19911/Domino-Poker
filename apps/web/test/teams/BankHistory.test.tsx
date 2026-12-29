@@ -53,6 +53,15 @@ afterEach(() => {
 });
 
 describe("the history of the bank", () => {
+  it.each([[0, true], [1, false]])("has a dark safe in its head only while nothing is in the bank (%i)", async (bank, isDark) => {
+    server.mine = asMember({ bank });
+    await openBook(page([move(NOW, -5, { member: null, by: null, reason: "burned", balance: 0 })]));
+    const isEmpty = (safe: Element | null): boolean => safe!.hasAttribute("data-empty");
+    expect([isEmpty(book().querySelector("header .tmSafe")), isEmpty(document.querySelector(".tmBank > .tmSafe"))]).toEqual([isDark, isDark]);
+    // In a row it stands for the bank, whatever was in it.
+    expect(isEmpty(rows()[0]!.querySelector(".tmSafe"))).toBe(false);
+  });
+
   it("tells of each movement who, how much, when, to whom, and what was in the bank then", async () => {
     await openBook(
       page([

@@ -35,7 +35,7 @@ export function useTeamNotices(queue: NoticeQueue, { token, me, locale }: Hearer
       if (team === null) return;
       if (team.crest !== null) await isLoaded(crestAddress(team.crest, CREST_WIDTH));
       const reader = { t: teamNewsTexts(locale), locale, team: team.name };
-      queue.add({ words: say(reader), crest: team.crest, many: (count) => sayMany(count)(reader) });
+      queue.add({ words: say(reader), crest: team.crest, isOwn: say.isOwn === true, many: (count) => sayMany(count)(reader) });
     };
     // Without a connection nothing is told: the dots do it once it is back.
     before.current = before.current.then(tell).catch(() => undefined);

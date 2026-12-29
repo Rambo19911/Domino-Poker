@@ -64,10 +64,10 @@ describe("a gift", () => {
     const go = button("Give 5,000");
     const told = go.getAttribute("aria-describedby")!.split(" ").map((id) => document.getElementById(id)!.textContent);
     expect(told.join(" ")).toBe("In the bank18,450Ben5,000Left after13,450");
-    server.slow = [50];
+    server.slow = [200];
     press(go);
     press(go);
-    await settle(100);
+    await settle(600);
     expect(sent()).toEqual([["give", true, { player: keyOf("Ben"), amount: 5_000 }]]);
     expect(isOpen()).toBe(false);
   });
@@ -142,7 +142,7 @@ describe("a gift", () => {
     await openAs(leading({ may: { save: false, pay: false, disband: true, takeBack: false }, payoutsFrom: new Date(2026, 11, 31, 12).getTime() }));
     expect(offers()).not.toContain(t("giveCoins"));
     expect(inBank(t("take")).disabled).toBe(true);
-    expect(bank().textContent).toMatch(/The bank gives nothing out until .*31.*\./u);
+    expect(bank().textContent).toMatch(/The leader cannot give out coins until .*31.*\./u);
   });
 });
 
@@ -230,10 +230,10 @@ describe("a member who asks", () => {
     expect(isOff(send())).toBe(true);
     type(" The cup ", why());
     expect(isOff(send())).toBe(false);
-    server.slow = [50];
+    server.slow = [200];
     press(send());
     press(send());
-    await settle(100);
+    await settle(600);
     expect(sent()).toEqual([["request", true, { amount: 1_000, reason: "The cup" }]]);
     expect(isOpen()).toBe(false);
   });

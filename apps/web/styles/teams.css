@@ -368,14 +368,15 @@
 
 /* Its picture has an empty rim above and below, a tenth of its height each. */
 .tmSafe {
+  --under: 0 6px 10px;
   display: block;
   width: var(--safe);
   height: var(--safe);
-  filter: drop-shadow(0 6px 10px rgb(var(--shadow-rgb) / 0.6));
+  filter: drop-shadow(var(--under) rgb(var(--shadow-rgb) / 0.6));
 }
 
 /* No coins yet: they light it up. */
-.tmBank[data-empty] > .tmSafe {
+.tmSafe[data-empty] {
   filter: saturate(0.35) brightness(0.5);
 }
 
@@ -477,8 +478,8 @@
 
 .tmAmountPicture .tmSafe {
   --safe: 290px;
+  --under: 0 14px 18px;
   margin: -26px 0 -18px;
-  filter: drop-shadow(0 14px 18px rgb(var(--shadow-rgb) / 0.6));
 }
 
 .tmAmountPicture .tmBankSum {
@@ -984,8 +985,8 @@
 
   .tmAmountPicture .tmSafe {
     --safe: 120px;
+    --under: 0 6px 10px;
     margin: -10px 0 -8px;
-    filter: drop-shadow(0 6px 10px rgb(var(--shadow-rgb) / 0.6));
   }
 
   .tmAmountPicture .tmBankSum {
@@ -1113,7 +1114,7 @@
   padding: 20px 26px 24px;
 }
 
-.tmAsking h2 {
+:is(.tmAsking, .tmDecline) h2 {
   display: block;
   line-height: 1.35;
   text-wrap: balance;

@@ -355,7 +355,7 @@ export interface Wait {
 /** What became of an account's applications. */
 export interface Applications {
   readonly waiting: readonly ListedTeam[];
-  /** Whose refusal the account has not read yet (`sawRefusal`), the first first. */
+  /** Who has refused the account or not answered it in time, which it has not read yet (`sawRefusal`), the first first. */
   readonly refusedBy: readonly { readonly teamId: string; readonly name: string }[];
 }
 
@@ -571,12 +571,12 @@ export class TeamStore {
 
   /** The applications nobody answered in time, and the refusals nobody has come to read for long. No list shows the first. */
   overApplications(now: number): Promise<readonly OverApplication[]> {
-    return this.db.runScript(rowsOf(overApplicationRow, { sql: `SELECT team_id, user_id FROM team_applications WHERE ${isOver("@1", "@2")}`, values: [openSince(now), now - REFUSAL_MS] }));
+    return this.db.runScript(rowsOf(overApplicationRow, { sql: `SELECT team_id, user_id FROM team_applications WHERE (${isUnanswered("@1")}) OR ${isForgotten("@2")}`, values: [openSince(now), now - REFUSAL_MS] }));
   }
 
-  /** Takes one of them away, unless it was made anew meanwhile. */
-  async forgetApplication({ teamId, userId }: OverApplication, now: number): Promise<void> {
-    await this.db.runScript(forgetApplication(teamId, userId, now));
+  /** Ends one of them, unless it was made anew meanwhile: what nobody answered is told to its player once, like a refusal (`Applications.refusedBy`), and a refusal nobody has read goes. */
+  async endApplication({ teamId, userId }: OverApplication, now: number): Promise<void> {
+    await this.db.runScript(endApplication(teamId, userId, now));
   }
 
   /** The team the account is in, if it is in one. */
@@ -1061,8 +1061,10 @@ const openSince = (now: number): number => now - APPLICATION_MS;
 
 /** True of a request that has waited too long and is not written down as over. `since`: as for `isOpen`. */
 const isOverdue = (since: string): string => `state = 'open' AND created_at <= ${since}`;
-/** True of an application that has waited too long, and of a refusal from `unread` or before. */
-const isOver = (since: string, unread: string): string => `((refused_at IS NULL AND created_at <= ${since}) OR refused_at <= ${unread})`;
+/** True of an application that has waited too long. `since`: as for `isOpen`. */
+const isUnanswered = (since: string): string => `refused_at IS NULL AND created_at <= ${since}`;
+/** True of a refusal from `unread` or before. */
+const isForgotten = (unread: string): string => `refused_at <= ${unread}`;
 
 const overApplicationRow = z.object({ team_id: z.string(), user_id: z.string() }).transform(({ team_id, user_id }) => ({ teamId: team_id, userId: user_id }));
 type OverApplication = z.output<typeof overApplicationRow>;
@@ -1095,8 +1097,9 @@ function* cancelApplication(userId: string, teamId: string): Script<Done | "gone
 }
 
 /** One row and no other lock: whoever holds it waits for nothing, so nobody can wait for this in a circle. */
-function* forgetApplication(teamId: string, userId: string, now: number): Script<void> {
-  yield { sql: `DELETE FROM team_applications WHERE team_id = @1 AND user_id = @2 AND ${isOver("@3", "@4")}`, values: [teamId, userId, openSince(now), now - REFUSAL_MS] };
+function* endApplication(teamId: string, userId: string, now: number): Script<void> {
+  yield { sql: `DELETE FROM team_applications WHERE team_id = @1 AND user_id = @2 AND ${isForgotten("@3")}`, values: [teamId, userId, now - REFUSAL_MS] };
+  yield { sql: `UPDATE team_applications SET refused_at = @3 WHERE team_id = @1 AND user_id = @2 AND ${isUnanswered("@4")}`, values: [teamId, userId, now, openSince(now)] };
 }
 
 function* letIn({ leaderId, teamId, applicantId }: Answer, now: number): Script<Done | JoinRefusal | "not_leader"> {

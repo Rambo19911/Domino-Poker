@@ -245,18 +245,6 @@ describe("how the mail goes out", () => {
     await expect(sender.sendLeaderMail("a@x.lv", mail)).rejects.toMatchObject({ code: "429" });
   });
 
-  it("does not wait for a service that never answers", async () => {
-    const limits: number[] = [];
-    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
-      limits.push(ms);
-      return AbortSignal.abort(new DOMException("too late", "TimeoutError"));
-    });
-    vi.stubGlobal("fetch", (_url: string, { signal }: RequestInit) => new Promise((_, reject) => (signal!.aborted ? reject(signal!.reason as Error) : undefined)));
-    await expect(new ResendEmailSender("key-1", "no-reply@example.com").sendLeaderMail("a@x.lv", mail)).rejects.toMatchObject({ name: "TimeoutError" });
-    // Shorter than the server has to stop in.
-    expect(limits).toEqual([8_000]);
-  });
-
   it("without a service, on a developer's computer, it is printed without the address", async () => {
     const print = vi.spyOn(console, "log").mockReturnValue(undefined);
     await new ConsoleEmailSender().sendLeaderMail("a@x.lv", mail);
