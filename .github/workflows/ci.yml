@@ -1,9 +1,9 @@
 name: CI
 
-# Palaiž katrā push uz main un uz Teams, un katrā pull request uz main (t.i. pirms katra merge).
+# Palaiž katrā push uz main un katrā pull request uz main (t.i. pirms katra merge). Darba zarā testus nelaiž.
 on:
   push:
-    branches: [main, Teams]
+    branches: [main]
   pull_request:
     branches: [main]
 
