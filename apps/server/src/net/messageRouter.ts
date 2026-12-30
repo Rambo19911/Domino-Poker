@@ -1277,7 +1277,7 @@ export class CoreMessageRouter implements MessageRouter {
     const otherOnline = this.rooms.getSeatedHumans(roomId).some(
       (human) => human.clientId !== clientId && hub.isOnline(human.clientId)
     );
-    if (!otherOnline) return; // neviens cits online → abandon ceļš apstrādā visus
+    if (!otherOnline) return; // neviens cits online → abandon ceļš apstrādā visus, or it is asked again as somebody is back
     const { room, events, destroyed } = this.rooms.forfeitInGame(clientId);
     if (destroyed) {
       this.releaseRoomLease(room.id);

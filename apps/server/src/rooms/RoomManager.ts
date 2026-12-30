@@ -478,7 +478,8 @@ export class RoomManager {
   /**
    * Somebody sat down, went, came back or left, or the match began: looks who is here now (`isOnline`), and asks anew
    * until when the seat of everybody who is not is kept; then `giveUp` (net slāņa puses) izpilda re-pārbaudes +
-   * forfeit vai pamešanu + piegādi. A match asks only as somebody goes. Grace ≤ 0 → atspējots (testi).
+   * forfeit vai pamešanu + piegādi. A seat whose time ran out while nobody was here to play on is asked about at once
+   * as somebody is back. Grace ≤ 0 → atspējots (testi).
    */
   limitSeatsOfTheGone(roomId: string, isOnline: (clientId: string) => boolean, giveUp: (clientId: string, now: number) => void): void {
     if (this.abandonGraceMs <= 0) return;
@@ -488,12 +489,12 @@ export class RoomManager {
       const isHere = isOnline(clientId);
       const now = before?.isHere === isHere ? before : { isHere, since: this.clock() };
       this.presence.set(clientId, now);
-      return { clientId, now, isNew: now !== before };
+      return { clientId, now };
     });
-    for (const { clientId, now, isNew } of people) {
+    for (const { clientId, now } of people) {
       if (now.isHere) {
         this.cancelDisconnectForfeit(roomId, clientId);
-      } else if (isNew || room.status !== "IN_GAME") {
+      } else {
         const until = seatKeptUntil(room, now.since, people.map((one) => one.now), this.abandonGraceMs);
         this.scheduleDisconnectForfeit(roomId, clientId, until, giveUp);
       }

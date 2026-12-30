@@ -246,11 +246,14 @@ describe("a private room that waits", () => {
 });
 
 describe("a match", () => {
-  it("gives its minute as before: listed also while nobody is there, and asked only as somebody goes", async () => {
-    await open();
+  let roomId: string;
+  const now = (): string => seated(world.rooms.getRoomView(roomId));
+
+  beforeEach(() => open());
+
+  it("gives each their minute: a seat whose minute ends while nobody is there is a bot's as soon as somebody is back", async () => {
     const cid = await world.connect("cid");
-    const roomId = await world.match([ann, ben, cid]);
-    const now = (): string => seated(world.rooms.getRoomView(roomId));
+    roomId = await world.match([ann, ben, cid]);
     breaksOff(ben);
     world.timer.advance(MINUTE_MS - 1_000);
     breaksOff(ann);
@@ -258,11 +261,27 @@ describe("a match", () => {
     expect(listed()).toEqual([4]);
     world.timer.advance(1_000);
     expect(now()).toBe("ann* ben cid bot");
-    await world.comesBack("cid", cid);
+    const back = await world.comesBack("cid", cid);
     world.timer.advance(1);
-    expect(now()).toBe("ann* ben cid bot");
+    expect([now(), seenBy(back)]).toEqual(["ann* bot cid bot", "ann* bot cid bot"]);
+    // ann went later, and has her whole minute.
+    world.timer.advance(MINUTE_MS - 1_000 - 2);
+    expect(now()).toBe("ann* bot cid bot");
+    world.timer.advance(1);
+    expect(now()).toBe("bot bot cid* bot");
+  });
+
+  it("whoever is back sits where they sat: the first one, however late, and the next one within their minute", async () => {
+    roomId = await world.match([ann, ben]);
+    breaksOff(ben);
+    world.timer.advance(MINUTE_MS - 10_000);
+    breaksOff(ann);
+    world.timer.advance(20_000);
+    await world.comesBack("ben", ben);
+    world.timer.advance(MINUTE_MS - 20_000 - 1);
+    await world.comesBack("ann", ann);
     world.timer.advance(MINUTE_MS);
-    expect(now()).toBe("bot ben* cid bot");
+    expect(now()).toBe("ann* ben bot bot");
   });
 });
 
