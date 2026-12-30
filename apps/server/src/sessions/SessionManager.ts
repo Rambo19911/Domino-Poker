@@ -238,6 +238,8 @@ export class SessionManager {
     }
     this.byConnection.set(connectionId, identity);
     this.activeByPlayer.set(playerId, connectionId);
+    // Whoever gave the number, this is the one the page is told: the player sits under it too.
+    this.displayIds.tell(playerId, session.displayId);
     return { identity, replacedConnectionId };
   }
 
@@ -338,6 +340,8 @@ export class SessionManager {
     this.byConnection.delete(connectionId);
     if (this.activeByPlayer.get(identity.playerId) === connectionId) {
       this.activeByPlayer.delete(identity.playerId);
+      // The table keeps the number and says it again: without this every guest who ever came would hold one here too.
+      if (this.durableStore !== undefined) this.displayIds.release(identity.playerId);
     }
     return identity;
   }

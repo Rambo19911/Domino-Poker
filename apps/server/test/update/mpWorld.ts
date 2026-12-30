@@ -7,6 +7,7 @@ import type { GatewayConnection } from "../../src/net/GatewayConnection.js";
 import { CoreMessageRouter, type CoreMessageRouterOptions } from "../../src/net/messageRouter.js";
 import { WebSocketGateway } from "../../src/net/WebSocketGateway.js";
 import { RoomManager, type RoomManagerOptions } from "../../src/rooms/RoomManager.js";
+import type { DurableSessionStore } from "../../src/sessions/DurableSessionStore.js";
 import { FakeClock } from "../cup/fakeClock.js";
 import { publicKeyOf } from "../cup/keys.js";
 
@@ -52,6 +53,8 @@ export class MpClient implements GatewayConnection {
 export interface MpWorldOptions {
   readonly rooms?: Partial<RoomManagerOptions>;
   readonly router?: Partial<CoreMessageRouterOptions>;
+  /** The table of sessions that the servers of one database share. Without it they are in memory, as with SQLite. */
+  readonly sessions?: DurableSessionStore | undefined;
 }
 
 export class MpWorld {
@@ -69,6 +72,7 @@ export class MpWorld {
       clock,
       displayIds,
       router: this.router,
+      ...(options.sessions ? { durableSessionStore: options.sessions } : {}),
       resolveAuth: async (token) => ({ userId: token, publicKey: publicKeyOf(token), username: token, avatar: "avatar-01", title: "student" })
     });
     this.rooms.setUserIdResolver((clientId) => this.gateway.getUserId(clientId));

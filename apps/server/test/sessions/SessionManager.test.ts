@@ -199,6 +199,23 @@ describe("SessionManager (9.1)", () => {
     expect(restored.identity.displayId).toBe(created.identity.displayId);
   });
 
+  it.each([
+    { where: "the shared store", durableStore: new FakeDurableSessionStore(), kept: false },
+    { where: "memory", durableStore: undefined, kept: true }
+  ])("with the numbers in $where, that of somebody who is gone is held here: $kept", async ({ durableStore, kept }) => {
+    const displayIds = new DisplayIdRegistry();
+    const sessions = new SessionManager({ displayIds, ...(durableStore ? { durableStore } : {}) });
+    const here = await sessions.registerAsync("conn-1", "client-A");
+    if (!here.ok) throw new Error("expected ok");
+    expect(displayIds.get("client-A")).toBe(here.identity.displayId);
+
+    sessions.unregister("conn-1");
+    expect(displayIds.has("client-A")).toBe(kept);
+    const back = await sessions.registerAsync("conn-2", "client-A", here.identity.reconnectToken);
+    expect(back.ok && back.identity.displayId).toBe(here.identity.displayId);
+    expect(displayIds.get("client-A")).toBe(here.identity.displayId);
+  });
+
   it("rejects a cross-instance reconnect with the wrong durable token", async () => {
     const store = new FakeDurableSessionStore();
     const first = new SessionManager({

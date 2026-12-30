@@ -201,7 +201,25 @@ describe("LobbyManager a bot's seat", () => {
     expect(lobby.assignSeat(id, "friend", 2).seats[2]?.displayId).toBe(own);
     lobby.destroyRoom(id);
 
+    expect(displayIds.get("friend")).toBe(own);
+    displayIds.release("friend");
+    displayIds.release("h1");
     expect(displayIds.size()).toBe(0);
+  });
+
+  it("takes another number when a person sits down beside it who has the same one from their session", () => {
+    const displayIds = new DisplayIdRegistry();
+    const lobby = new LobbyManager({ clock: () => 0, displayIds });
+    const { id } = lobby.createRoom({ hostPlayerId: "h1" });
+    lobby.fillSeatsWithBots(id, "h1");
+    const [host, bot, , last] = lobby.getRoomView(id).seats.map((seat) => seat.displayId!);
+    displayIds.tell("friend", bot!);
+    lobby.assignSeat(id, "friend", 2);
+
+    const [hosts, other, friends, lasts] = lobby.getRoomView(id).seats.map((seat) => seat.displayId);
+    expect([hosts, friends, lasts]).toEqual([host, bot, last]);
+    expect(other).toMatch(/^#\d{5}$/);
+    expect(new Set([hosts, other, friends, lasts]).size).toBe(SEAT_COUNT);
   });
 
   it.each([-1, SEAT_COUNT, 1.5])("is not found at number %s", (index) => {

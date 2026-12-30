@@ -58,6 +58,19 @@ describe("DisplayIdRegistry", () => {
     expect(reassigned).toBe(original);
   });
 
+  it("holds the number it is told, which nobody else is given, also after a bot that had it is gone", () => {
+    const registry = new DisplayIdRegistry();
+    const number = registry.assign("bot");
+    const former = registry.assign("guest");
+    registry.tell("guest", number);
+    expect(registry.assign("guest")).toBe(number);
+    registry.release("bot");
+    expect(registry.assign("bot")).not.toBe(number);
+    expect(registry.size()).toBe(2);
+    registry.release("guest");
+    expect(registry.assign("guest")).toBe(former);
+  });
+
   it("reports get/has correctly", () => {
     const registry = new DisplayIdRegistry();
     expect(registry.get("player-1")).toBeUndefined();

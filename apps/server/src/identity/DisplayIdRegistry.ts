@@ -17,10 +17,14 @@ const DISPLAY_ID_SPACE = 100_000; // 00000..99999
  *   datos, ne pašā `displayId`.
  *
  * Pilns `playerId`/`clientId` netiek atklāts — citiem rāda tikai `displayId`.
+ *
+ * With PostgreSQL the table of sessions, which all servers share, gives the numbers of people, and this registry is only
+ * told of them (`tell`); bots are numbered here. With SQLite everybody is.
  */
 export class DisplayIdRegistry {
   private readonly byPlayer = new Map<string, string>();
-  private readonly used = new Set<string>();
+  /** Whose each number is. */
+  private readonly holders = new Map<string, string>();
 
   /** Piešķir (vai atgriež jau piešķirto) `displayId` dotajam `playerId`. */
   assign(playerId: string): string {
@@ -35,9 +39,15 @@ export class DisplayIdRegistry {
     }
 
     const displayId = this.deriveUnique(key);
-    this.byPlayer.set(key, displayId);
-    this.used.add(displayId);
+    this.hold(key, displayId);
     return displayId;
+  }
+
+  /** The player has this number from their session, and it stands, also if a bot was given the same one here. */
+  tell(playerId: string, displayId: string): void {
+    const key = playerId.trim();
+    this.release(key);
+    this.hold(key, displayId);
   }
 
   /** Atgriež jau piešķirto `displayId`, vai `undefined`, ja nav piešķirts. */
@@ -55,17 +65,22 @@ export class DisplayIdRegistry {
     const displayId = this.byPlayer.get(key);
     if (displayId === undefined) return;
     this.byPlayer.delete(key);
-    this.used.delete(displayId);
+    if (this.holders.get(displayId) === key) this.holders.delete(displayId);
   }
 
   size(): number {
     return this.byPlayer.size;
   }
 
+  private hold(playerId: string, displayId: string): void {
+    this.byPlayer.set(playerId, displayId);
+    this.holders.set(displayId, playerId);
+  }
+
   private deriveUnique(playerId: string): string {
     for (let salt = 0; salt < DISPLAY_ID_SPACE; salt += 1) {
       const candidate = deriveDisplayIdCandidate(playerId, salt);
-      if (!this.used.has(candidate)) {
+      if (!this.holders.has(candidate)) {
         return candidate;
       }
     }

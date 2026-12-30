@@ -813,6 +813,7 @@ export class RoomManager {
         // Momentuzņemam autentificēto userId (ja ielogojies) cilvēka sēdvietai —
         // tieši partijas sākumā, lai vēlāka login/logout nemainītu vēsturi (Fāze 3).
         const userId = this.accountAt(seat);
+        const displayId = this.lobby.numberOf(seat);
         return {
           seatIndex: seat.index,
           corePlayerId: corePlayerIdForSeat(seat.index),
@@ -820,7 +821,7 @@ export class RoomManager {
           // Cilvēka `seat.playerId` ir stabilais clientId (reconnect identitāte) — to
           // lieto statistikas atslēgai (F5). Botiem to neiekļaujam.
           ...(isHuman && seat.playerId !== undefined ? { clientId: seat.playerId } : {}),
-          ...(seat.displayId !== undefined ? { displayId: seat.displayId } : {}),
+          ...(displayId !== undefined ? { displayId } : {}),
           ...(userId !== undefined ? { userId } : {})
         };
       });

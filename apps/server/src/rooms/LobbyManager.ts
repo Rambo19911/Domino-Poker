@@ -50,6 +50,7 @@ export interface Seat {
   readonly index: number;
   readonly kind: SeatKind;
   readonly playerId?: string;
+  /** The number as the seat was taken. What it is now: `LobbyManager.numberOf`. */
   readonly displayId?: string;
   /**
    * Maksas istabas sēdvietas ieņemšanas dati (Fāze 3): aizpildīts tikai cilvēka
@@ -93,6 +94,8 @@ export interface LobbyManagerOptions {
  * Visi publiskie skati (`listRooms`, `getRoomView`) atklāj tikai `displayId`,
  * nekad `playerId`. Cross-room "viena istaba vienlaikus" (`ALREADY_IN_ROOM` pēc
  * clientId) un komandu maršrutēšana pieder `RoomManager` (5.3).
+ *
+ * A person's number belongs to their session, which outlives the room: only bots get theirs here and give it back.
  */
 export class LobbyManager {
   private readonly rooms = new Map<string, Room>();
@@ -211,7 +214,7 @@ export class LobbyManager {
     if (bot !== undefined) this.displayIds.release(bot);
     return this.replaceRoom({
       ...room,
-      seats: this.withSeat(room.seats, index, person),
+      seats: this.withSeat(room.seats, index, person).map((seat) => this.unlike(person, seat)),
       // Maksas istabā katra cilvēka ieņemšana palielina podu par vienu dalības maksu.
       pot: seatEntry !== undefined ? room.pot + room.entryFee : room.pot
     });
@@ -249,7 +252,6 @@ export class LobbyManager {
       throw new LobbyError("PLAYER_NOT_IN_ROOM", `Player ${playerId} is not in room ${roomId}.`);
     }
 
-    this.displayIds.release(playerId);
     const seats = this.withSeat(room.seats, seat.index, emptySeat(seat.index));
     const remainingHumans = seats.filter((candidate) => candidate.kind === "human");
     // Maksas sēdvietas atbrīvošana (WAITING) atgriež tās maksu no poda; faktisko
@@ -288,11 +290,10 @@ export class LobbyManager {
       (candidate) => candidate.kind === "human" && candidate.playerId !== playerId
     );
     if (otherHumans.length === 0) {
-      // Neviens cilvēks nepaliek → iznīcina (atbrīvo visus sēdvietu displayId).
+      // Neviens cilvēks nepaliek → iznīcina (atbrīvo botu displayId).
       return this.destroyRoom(roomId);
     }
 
-    this.displayIds.release(playerId);
     const botSeat = this.makeSeat(seat.index, botId(room, seat), "bot");
     const seats = this.withSeat(room.seats, seat.index, botSeat);
     const nextHostPlayerId =
@@ -344,11 +345,11 @@ export class LobbyManager {
     return this.replaceRoom({ ...room, status: "FINISHED" });
   }
 
-  /** Iznīcina istabu (pazūd no saraksta); atbrīvo sēdvietu displayId. */
+  /** Iznīcina istabu (pazūd no saraksta); atbrīvo botu displayId. */
   destroyRoom(roomId: string): Room {
     const room = this.getRoom(roomId);
     for (const seat of room.seats) {
-      if (seat.playerId) this.displayIds.release(seat.playerId);
+      if (seat.kind === "bot" && seat.playerId) this.displayIds.release(seat.playerId);
     }
     return this.replaceRoom({ ...room, status: "DESTROYED", hostPlayerId: undefined });
   }
@@ -396,6 +397,18 @@ export class LobbyManager {
       // Maksas ieņemšanas dati tikai cilvēka sēdvietai; boti nekad nemaksā.
       ...(kind === "human" && entry !== undefined ? { entry } : {})
     };
+  }
+
+  /** A person's number stands: a bot beside them that has the same one takes another. */
+  private unlike(person: Seat, seat: Seat): Seat {
+    if (seat.kind !== "bot" || seat.playerId === undefined || seat.displayId !== person.displayId) return seat;
+    this.displayIds.release(seat.playerId);
+    return this.makeSeat(seat.index, seat.playerId, "bot");
+  }
+
+  /** What whoever sits there is called now; somebody who is away, as they sat down. */
+  numberOf({ playerId, displayId }: Seat): string | undefined {
+    return (playerId === undefined ? undefined : this.displayIds.get(playerId)) ?? displayId;
   }
 
   private withSeat(seats: readonly Seat[], index: number, seat: Seat): readonly Seat[] {
@@ -447,7 +460,7 @@ export class LobbyManager {
       status: room.status,
       seatsFilled: room.seats.filter((seat) => seat.kind !== "empty").length,
       seatsTotal: SEAT_COUNT,
-      hostDisplayId: host?.displayId,
+      hostDisplayId: host && this.numberOf(host),
       createdAt: room.createdAt,
       expiresAt: room.expiresAt,
       numberOfRounds: room.numberOfRounds,
@@ -462,7 +475,7 @@ export class LobbyManager {
       seats: room.seats.map((seat) => ({
         index: seat.index,
         kind: seat.kind,
-        displayId: seat.displayId,
+        displayId: this.numberOf(seat),
         isHost: seat.playerId !== undefined && seat.playerId === room.hostPlayerId,
         isAI: seat.kind === "bot"
       }))
