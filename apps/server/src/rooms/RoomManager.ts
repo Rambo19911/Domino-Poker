@@ -866,12 +866,16 @@ export class RoomManager {
    * `botPaceMs > 0` (produkcija) — izspēlē botus PA VIENAM ar aizturi caur sink,
    * tā ka cilvēka turns (un 10s deadline) sākas tikai tad, kad boti nospēlējuši;
    * šajā gadījumā atgriež `[]` (botu eventi atnāk vēlāk caur sink).
+   *
+   * While the countdown runs nothing moves, whoever asks: the players were promised `startsAt`, and the countdown's own
+   * timer goes on from there.
    */
   advanceGame(roomId: string): readonly SequencedRoomEvent[] {
     const director = this.directors.get(roomId);
     if (!director) {
       throw new LobbyError("ROOM_NOT_FOUND", `Room ${roomId} has no active game.`);
     }
+    if (this.preGameTimers.has(roomId)) return [];
     if (this.botPaceMs <= 0) {
       return director.advance().events;
     }

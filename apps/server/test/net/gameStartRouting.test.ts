@@ -9,6 +9,7 @@ import { CoreMessageRouter } from "../../src/net/messageRouter.js";
 import { WebSocketGateway } from "../../src/net/WebSocketGateway.js";
 import { RoomManager } from "../../src/rooms/RoomManager.js";
 import { ManualTimerController } from "../../src/timers/ManualTimerController.js";
+import { MpWorld, type MpClient } from "../update/mpWorld.js";
 
 class FakeConnection implements GatewayConnection {
   readonly id: string;
@@ -188,6 +189,36 @@ describe("Pre-game countdown (START_GAME grace)", () => {
     expect(host.typed("GAME_EVENT").some((entry) => entry.event.type === "TURN_STARTED")).toBe(true);
     expect(host.lastTyped("STATE_SNAPSHOT")).toBeDefined();
   });
+});
+
+/** With the tiles of `seed-6` the first seat begins. */
+describe("ann, whose turn is the first one, goes while the countdown runs", () => {
+  const COUNTDOWN_MS = 10_000;
+  const goings = [
+    { how: "she presses Exit", goes: (_world: MpWorld, ann: MpClient) => ann.say({ type: "LEAVE_ROOM" }) },
+    { how: "her line drops, and her time to come back runs out", goes: ({ gateway }: MpWorld, ann: MpClient) => gateway.close(ann) }
+  ];
+
+  it.each(goings.flatMap((going) => [{ ...going, botPaceMs: 800 }, { ...going, botPaceMs: 0 }]))(
+    "$how: ben keeps the whole countdown, and then a bot plays for her (a step every $botPaceMs ms)",
+    async ({ goes, botPaceMs }) => {
+      const world = new MpWorld({ rooms: { preGameDelayMs: COUNTDOWN_MS, abandonGraceMs: 3_000, botPaceMs, createSeed: () => "seed-6" } });
+      const [ann, ben] = [await world.connect("ann"), await world.connect("ben")];
+      await world.match([ann, ben]);
+      const { startsAt } = ben.last("GAME_STARTING")!;
+      const heard = () => ben.all("GAME_EVENT").map(({ event }) => event);
+      const turns = () => heard().flatMap((event) => (event.type === "TURN_STARTED" ? [event.turn] : []));
+
+      goes(world, ann);
+      world.timer.advance(COUNTDOWN_MS - 1);
+      expect(heard()).toContainEqual(expect.objectContaining({ type: "PLAYER_LEFT", playerId: "1" }));
+      expect(turns()).toEqual([]);
+
+      world.timer.advance(1 + 2 * botPaceMs);
+      expect(turns()[0]).toMatchObject({ playerId: "1", startedAt: startsAt + botPaceMs });
+      expect(heard()).toContainEqual(expect.objectContaining({ type: "BID_ACCEPTED", playerId: "1" }));
+    }
+  );
 });
 
 describe("a person who calls themselves by the name of a bot that is still to come", () => {
