@@ -1,9 +1,10 @@
 import type { SeasonId } from "@domino-poker/shared";
 
-import { isSoldTheme, type ThemeId } from "../theme";
+import { isSoldTheme, type SceneLook, type ThemeId } from "../theme";
 
 export interface Atmosphere {
-  readonly season: SeasonId;
+  /** The look whose pieces fall. */
+  readonly look: SceneLook;
   /** How much falls. */
   readonly drift: "none" | "light" | "full";
 }
@@ -45,11 +46,11 @@ const FALLS: Readonly<Record<ThemeId, Falls>> = {
   luminous: LIVELY
 };
 
-/** The atmosphere of a screen: of the season whose look is worn, or else of the season it is. `null` while that season's look is not ready. */
+/** The atmosphere of a screen: of the scene that is worn, or else of the season it is. `null` while that look is not ready. */
 export function atmosphereOf({ theme, season: now, place, ready, phone, on, moves }: AtmosphereFacts): Atmosphere | null {
-  const season = theme === "default" || isSoldTheme(theme) ? now : theme;
-  if (!ready.includes(season)) return null;
-  return { season, drift: on && moves ? driftAt(FALLS[theme], place, phone) : "none" };
+  const look = theme === "default" || isSoldTheme(theme) ? now : theme;
+  if (!ready.includes(look)) return null;
+  return { look, drift: on && moves ? driftAt(FALLS[theme], place, phone) : "none" };
 }
 
 function driftAt(falls: Falls, place: AtmosphereFacts["place"], phone: boolean): Atmosphere["drift"] {

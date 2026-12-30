@@ -1,16 +1,16 @@
 // @vitest-environment happy-dom
-import { SEASON_SETS, type SeasonId } from "@domino-poker/shared";
 import { cleanup, render } from "@testing-library/react";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { SeasonDrift } from "../../components/season/SeasonDrift";
+import { SCENE_LOOKS, type SceneLook } from "../../lib/theme";
 
 afterEach(cleanup);
 
-function drift(season: SeasonId, amount: number) {
-  const { container } = render(<SeasonDrift season={season} amount={amount} />);
+function drift(look: SceneLook, amount: number) {
+  const { container } = render(<SeasonDrift look={look} amount={amount} />);
   return { layer: container.querySelector<HTMLElement>(".seasonDrift")!, pieces: [...container.querySelectorAll<HTMLElement>(".driftPiece")] };
 }
 /** What a piece says of itself to the stylesheet. */
@@ -28,12 +28,12 @@ describe("what falls in a season", () => {
     expect(layer.textContent).toBe("");
   });
 
-  it.each(Object.keys(SEASON_SETS) as SeasonId[])("in %s every piece is one of the season's two pictures, in turn, and nothing else", (season) => {
-    const { layer, pieces } = drift(season, 24);
-    expect(layer.dataset.season).toBe(season);
+  it.each(SCENE_LOOKS)("in %s every piece is one of the look's two pictures, in turn, and nothing else", (look) => {
+    const { layer, pieces } = drift(look, 24);
+    expect(layer.dataset.season).toBe(look);
     expect(layer.querySelectorAll("*")).toHaveLength(48);
     const seen = pieces.map((piece) => piece.querySelector<HTMLElement>("i.driftPicture")!.style.backgroundImage.replace(/^url\("?|"?\)$/gu, ""));
-    const two = [`/assets/seasons/${season}/drift-1.avif`, `/assets/seasons/${season}/drift-2.avif`];
+    const two = [`/assets/seasons/${look}/drift-1.avif`, `/assets/seasons/${look}/drift-2.avif`];
     expect(seen).toEqual(Array.from({ length: 12 }, () => two).flat());
     expect(two.every((path) => existsSync(join(import.meta.dirname, "../../public", path)))).toBe(true);
   });

@@ -1,9 +1,8 @@
-import type { SeasonId } from "@domino-poker/shared";
 import { useCallback, useId, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 
 import { boxIn, CORNERS, PLACES, scaleIn, TILES, type Box, type Corner, type ObjectName, type Piece, type Place, type PlaceName, type Rays, type Size } from "../../lib/decor/places";
 import { still } from "../../lib/still";
-import { isSoldTheme, type ThemeId } from "../../lib/theme";
+import { isSoldTheme, type SceneLook, type ThemeId } from "../../lib/theme";
 import { useTheme } from "../../lib/useTheme";
 
 interface DecorProps {
@@ -24,8 +23,8 @@ export function Decor({ place, full }: DecorProps) {
   return hasRoom && !isEmpty && <Scene key={`${place} ${look}`} place={place} look={look} full={full} />;
 }
 
-/** Whose pictures are drawn. A season has its own of everything; the other themes give their colour to those of the standard look. */
-type Look = "base" | SeasonId;
+/** Whose pictures are drawn. A scene has its own of everything; the other themes give their colour to those of the standard look. */
+type Look = "base" | SceneLook;
 const lookOf = (theme: ThemeId): Look => (theme === "default" || isSoldTheme(theme) ? "base" : theme);
 const cornersOf = (place: PlaceName, look: Look): readonly Corner[] => (look === "base" ? [] : (CORNERS[place] ?? []));
 

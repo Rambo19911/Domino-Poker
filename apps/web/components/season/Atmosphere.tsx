@@ -31,7 +31,7 @@ export const Atmosphere = memo(function Atmosphere({ place }: Pick<AtmosphereFac
   if (atmosphere === null || atmosphere.drift === "none") return null;
   return (
     <div className="atmosphere" data-place={place} aria-hidden="true">
-      <SeasonDrift season={atmosphere.season} amount={PIECES[atmosphere.drift]} />
+      <SeasonDrift look={atmosphere.look} amount={PIECES[atmosphere.drift]} />
     </div>
   );
 });

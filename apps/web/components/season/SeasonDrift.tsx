@@ -1,27 +1,28 @@
-import type { SeasonId } from "@domino-poker/shared";
 import type { CSSProperties } from "react";
+
+import type { SceneLook } from "../../lib/theme";
 
 /** With more it is a storm, and hides what it falls behind. */
 const MOST = 24;
 
-/** What falls in each season is two pictures. Each holds one piece twice, side by side, in two lights. */
-const picture = (season: SeasonId, at: number): string => `url("/assets/seasons/${season}/drift-${(at % 2) + 1}.avif")`;
+/** What falls in each look is two pictures. Each holds one piece twice, side by side, in two lights. */
+const picture = (look: SceneLook, at: number): string => `url("/assets/seasons/${look}/drift-${(at % 2) + 1}.avif")`;
 
 /**
  * What falls in a season: snow, petals, seeds or leaves, over the whole of the place it is
  * put in and behind what stands there. The place needs `position: relative; isolation: isolate`.
  * Where nothing may move, the pieces hang where they are.
  */
-export function SeasonDrift({ season, amount }: {
-  readonly season: SeasonId;
+export function SeasonDrift({ look, amount }: {
+  readonly look: SceneLook;
   /** How many pieces; never more than 24. */
   readonly amount: number;
 }) {
   return (
-    <div className="seasonDrift" data-season={season} aria-hidden="true">
+    <div className="seasonDrift" data-season={look} aria-hidden="true">
       {Array.from({ length: Math.min(amount, MOST) }, (_, at) => (
         <span key={at} className="driftPiece" style={{ ...motion(at), ...depth(at) } as CSSProperties}>
-          <i className="driftPicture" style={{ backgroundImage: picture(season, at) }} />
+          <i className="driftPicture" style={{ backgroundImage: picture(look, at) }} />
         </span>
       ))}
     </div>

@@ -39,7 +39,7 @@ export function ClubSection({ ref, season, items, phone, pickedId, onPick, onPut
       ) : (
         <section className="club" data-season={season.id} aria-labelledby="club-title">
           <img key={season.id} className="clubScene" src={clubScenePath(season.id)} alt="" draggable={false} />
-          <SeasonDrift season={season.id} amount={22} />
+          <SeasonDrift look={season.id} amount={22} />
           <ClubWords locale={locale} season={season} whole={sets.find((each) => each.season === season.id)} shownId={shownId} onPick={onPick} />
           <ul className="clubGoods">
             {collection.map((item) => (

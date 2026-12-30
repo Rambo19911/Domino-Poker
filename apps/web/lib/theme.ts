@@ -14,12 +14,21 @@ import { readLocalStorage, removeLocalStorage, writeLocalStorage } from "./safeS
  * The look of a season is a theme too. It is not sold but earned (`REWARDS`), and its
  * backgrounds are still pictures.
  */
-export type ThemeId = "default" | ThemeSlug | SeasonId;
+export type ThemeId = "default" | ThemeSlug | SceneLook;
+
+/**
+ * The looks that have pictures of their own for every screen, each worn as the reward `reward.theme.<id>`. One that is
+ * no season is added here: it is then a theme like the others, and the type check and the tests name what it still lacks.
+ */
+export const SCENE_LOOKS = Object.keys(SEASON_SETS) as readonly SeasonId[];
+
+/** What a screen looks like. Which season it is by the calendar, and whose collection something belongs to, is `SeasonId`. */
+export type SceneLook = (typeof SCENE_LOOKS)[number];
 
 export const DEFAULT_THEME: ThemeId = "default";
 export const THEME_STORAGE_KEY = "domino-poker-theme";
 
-export const THEME_IDS: readonly ThemeId[] = [DEFAULT_THEME, ...THEME_SLUGS, ...(Object.keys(SEASON_SETS) as SeasonId[])];
+export const THEME_IDS: readonly ThemeId[] = [DEFAULT_THEME, ...THEME_SLUGS, ...SCENE_LOOKS];
 
 /** Vai vērtība ir reģistrēts tēmas id (sargs pret bojātu/novecojušu localStorage). */
 export function isThemeId(value: string | null | undefined): value is ThemeId {

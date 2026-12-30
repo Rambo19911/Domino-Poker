@@ -2,12 +2,13 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { SEASON_LOOKS, type SeasonId } from "@domino-poker/shared";
+import { SEASON_LOOKS } from "@domino-poker/shared";
 // The server's dependency (avatars), borrowed: it reads how large a picture is.
 import sharp from "sharp";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { themeArt } from "../../lib/store/shopArt";
+import { SCENE_LOOKS, type SceneLook } from "../../lib/theme";
 
 /**
  * A season's look is a stylesheet and a folder of pictures. What the stylesheet leaves out is not seen as a fault:
@@ -41,7 +42,7 @@ function toldByTwilight(shell: Shell): readonly string[] {
 }
 
 /** The page in a season's look, with nothing but these stylesheets. */
-function wear(season: SeasonId, ...sheets: readonly string[]): (shell: Shell | "html" | ".glass", token: string) => string {
+function wear(season: SceneLook, ...sheets: readonly string[]): (shell: Shell | "html" | ".glass", token: string) => string {
   document.documentElement.dataset.theme = season;
   document.head.innerHTML = `<style>${sheets.join("\n")}</style>`;
   document.body.innerHTML = SHELLS.map((shell) => `<main class="${shell.replaceAll(".", " ").trim()}"></main>`).join("") + '<section class="glass"></section>';
@@ -61,7 +62,7 @@ it("spring is ready", () => {
   expect(SEASON_LOOKS).toContain("spring");
 });
 
-describe.each(SEASON_LOOKS)("the look of %s", (season) => {
+describe.each(SCENE_LOOKS)("the look of %s", (season) => {
   const css = (): string => read("styles", "seasons", `${season}.css`);
   const folder = join(web, "public", "assets", "seasons", season);
 

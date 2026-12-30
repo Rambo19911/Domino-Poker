@@ -1,12 +1,12 @@
 import { readdirSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { SEASON_LOOKS } from "@domino-poker/shared";
 // The server's dependency (avatars), borrowed: an AVIF tells nothing of its rims without being decoded.
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
 import { OBJECTS, ROW, seenOf, TILES, type ObjectName } from "../../lib/decor/places";
+import { SCENE_LOOKS } from "../../lib/theme";
 
 const ROOT = fileURLToPath(new URL("../../public/assets/decor/", import.meta.url));
 const DIR = `${ROOT}base/`;
@@ -92,7 +92,7 @@ const FURTHER = 0.09;
 /** Twigs in blossom reach out of spring's falling row on three sides; its tiles stand where the standard ones do, and nothing of it is cut off. */
 const FURTHER_STILL: Readonly<Record<string, number>> = { "spring/chain": 0.11 };
 
-describe.each(SEASON_LOOKS)("the pictures of the decor in the look of %s", (season) => {
+describe.each(SCENE_LOOKS)("the pictures of the decor in the look of %s", (season) => {
   const folder = `${ROOT}${season}/`;
   const weight = (name: string): number => statSync(`${folder}${name}.avif`).size / 1024;
 

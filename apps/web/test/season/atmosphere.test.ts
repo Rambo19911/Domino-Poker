@@ -40,13 +40,13 @@ describe("which atmosphere a screen has", () => {
   });
 
   it("with a season's look it is that season all year, with any other theme the season it is", () => {
-    const seasonsWith = (theme: ThemeId) => SEASONS.map((season) => atmosphereOf({ ...PLAIN, theme, season })?.season);
+    const seasonsWith = (theme: ThemeId) => SEASONS.map((season) => atmosphereOf({ ...PLAIN, theme, season })?.look);
     for (const look of SEASONS) expect(seasonsWith(look)).toEqual([look, look, look, look]);
     for (const theme of THEME_IDS.filter((id) => !SEASONS.some((season) => season === id))) expect(seasonsWith(theme)).toEqual(SEASONS);
   });
 
   it.each(["on", "moves"] as const)("nothing falls anywhere without `%s`, and the season is still known", (fact) => {
-    for (const theme of THEME_IDS) for (const place of ["lobby", "table"] as const) for (const phone of [false, true]) expect(atmosphereOf({ ...PLAIN, theme, place, phone, [fact]: false })).toEqual({ season: SEASONS.find((season) => season === theme) ?? "spring", drift: "none" });
+    for (const theme of THEME_IDS) for (const place of ["lobby", "table"] as const) for (const phone of [false, true]) expect(atmosphereOf({ ...PLAIN, theme, place, phone, [fact]: false })).toEqual({ look: SEASONS.find((season) => season === theme) ?? "spring", drift: "none" });
   });
 
   it("there is none of a season that is not ready, worn or not", () => {
@@ -55,7 +55,7 @@ describe("which atmosphere a screen has", () => {
     expect(atmosphereOf({ ...PLAIN, theme: "winter", ready: ["spring"] })).toBeNull();
     expect(atmosphereOf({ ...PLAIN, theme: "rain", ready: [] })).toBeNull();
     // Worn, it does not wait for the season it is.
-    expect(atmosphereOf({ ...PLAIN, theme: "winter", ready: ["winter"] })).toEqual({ season: "winter", drift: "full" });
+    expect(atmosphereOf({ ...PLAIN, theme: "winter", ready: ["winter"] })).toEqual({ look: "winter", drift: "full" });
   });
 });
 
