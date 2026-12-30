@@ -50,7 +50,8 @@ const EXPECTED_IDS = [
   "0045_crystal_back",
   "0046_crystal_eye",
   "0047_session_use",
-  "0048_rated_bids"
+  "0048_rated_bids",
+  "0049_league"
 ];
 
 const SHARED_TABLES = [
@@ -115,7 +116,15 @@ const SHARED_TABLES = [
   "crystal_investments",
   "team_crests",
   "crystal_keepers",
-  "match_eyes"
+  "match_eyes",
+  "league_weeks",
+  "league_groups",
+  "league_entries",
+  "league_days",
+  "league_runs",
+  "league_players",
+  "rating_weeks",
+  "rating_games"
 ];
 
 const PG_ONLY_TABLES = ["player_sessions", "room_leases", "server_event_fanout"];

@@ -1,0 +1,410 @@
+import { randomBytes, randomInt, randomUUID } from "node:crypto";
+
+import { league } from "@domino-poker/shared";
+import type { Pool } from "pg";
+import { z } from "zod";
+
+import { avatarOf, integer, personColumns } from "../cup/cupRows.js";
+import { CONNECT_TIMEOUT_MS, QUERY_TIMEOUT_MS } from "../cup/PostgresCupStore.js";
+import { openPool } from "../storage/pgPool.js";
+import { inTransaction } from "../storage/PostgresStorage.js";
+import { readKeyedRows } from "../storage/publicKey.js";
+import {
+  dayScore,
+  type Closing,
+  type DayBots,
+  type GroupMember,
+  type Joining,
+  type LeagueDay,
+  type LeagueGroup,
+  type LeagueRun,
+  type LeagueStore,
+  type RunSave,
+  type RunStart
+} from "./LeagueStore.js";
+
+/**
+ * `LeagueStore` in PostgreSQL, on a small pool of its own, like the cup's. Rows are parsed here, once.
+ *
+ * The locks are taken in one order: the week, then accounts ascending, then their rows. Joining and
+ * closing hold the week, so the draw of a group sees all who came before, and a closing sees a week
+ * nobody can enter any more. The deletion of an account takes the account before its rows as well.
+ */
+
+const POOL_SIZE = 4;
+
+/** The pool, or one connection in a transaction. */
+interface Db {
+  query(sql: string, values?: readonly unknown[]): Promise<{ readonly rows: readonly unknown[]; readonly rowCount: number | null }>;
+}
+
+async function read<T>(db: Db, row: z.ZodType<T>, sql: string, values: readonly unknown[]): Promise<readonly T[]> {
+  return (await db.query(sql, values)).rows.map((raw) => row.parse(raw));
+}
+
+const json = <T>(shape: z.ZodType<T>) =>
+  z
+    .string()
+    .transform((text): unknown => JSON.parse(text))
+    .pipe(shape);
+const words = json(z.array(z.string()));
+const seed = z.string().regex(/^[0-9a-f]{64}$/u);
+const flag = integer.pipe(z.union([z.literal(0), z.literal(1)])).transform((value) => value === 1);
+const bandList = json(z.array(z.object({ from: z.number().int(), to: z.number().int(), expected: z.number().int() })));
+const dayBots = json(z.partialRecord(z.enum([...league.MARKED_BOTS, "server"]), z.number().int()));
+
+const placeRow = z.object({ group_id: z.string(), level: integer }).transform((row): Joining => ({ status: "in", groupId: row.group_id, level: row.level }));
+const levelRow = z.object({ level: integer });
+const openWeekRow = z.object({ bands: bandList });
+const openGroupRow = z.object({ id: z.string(), nr: integer, people: integer });
+const groupRow = z.object({ seed: seed.transform((hex) => Buffer.from(hex, "hex")) });
+const dayRow = z.object({ seed, dealers: json(z.array(z.number().int().min(0).max(3))) });
+
+const runRow = z
+  .object({ user_id: z.string(), day: z.string(), group_id: z.string(), lightning: flag, eye: flag, actions: words, hints: words, rev: integer, started_at: integer })
+  .and(
+    z.discriminatedUnion("state", [
+      z.object({ state: z.literal("playing") }),
+      z.object({ state: z.literal("expired") }),
+      z.object({ state: z.literal("finished"), points: integer, finished_at: integer })
+    ])
+  )
+  .transform(
+    (row): LeagueRun => ({
+      userId: row.user_id,
+      day: row.day,
+      groupId: row.group_id,
+      lightning: row.lightning,
+      eye: row.eye,
+      startedAt: row.started_at,
+      actions: row.actions,
+      hints: row.hints,
+      rev: row.rev,
+      ...(row.state === "finished" ? { state: row.state, points: row.points, finishedAt: row.finished_at } : { state: row.state })
+    })
+  );
+
+const dayBotsRow = z.object({ day: z.string(), bots: dayBots }).transform((row): readonly [string, DayBots] => [row.day, row.bots]);
+const memberRow = z
+  .object({ ...personColumns, username: z.string(), level: integer, days: z.record(z.string(), z.number().int()).nullable() })
+  .transform((row): GroupMember => ({ userId: row.user_id, publicKey: row.public_key, name: row.username, avatar: avatarOf(row), level: row.level, days: new Map(Object.entries(row.days ?? {})) }));
+
+/** The account's entry in the week, and whether its own game of today is over. `$1` account, `$2` week, `$3` today. */
+const ME_SQL = `
+  WITH me AS (
+    SELECT e.group_id, EXISTS (SELECT 1 FROM league_runs r WHERE r.user_id = e.user_id AND r.day = $3 AND r.state <> 'playing') AS is_over
+      FROM league_entries e WHERE e.user_id = $1 AND e.week = $2)`;
+
+export class PostgresLeagueStore implements LeagueStore {
+  constructor(private readonly pool: Pool) {}
+
+  /** The tables must exist already: the storage layer runs the migrations at boot. */
+  static open(connectionString: string): PostgresLeagueStore {
+    const pool = openPool({ connectionString, max: POOL_SIZE, connectionTimeoutMillis: CONNECT_TIMEOUT_MS, query_timeout: QUERY_TIMEOUT_MS });
+    // An idle connection that breaks must not take the process down; the next query reconnects.
+    pool.on("error", () => undefined);
+    return new PostgresLeagueStore(pool);
+  }
+
+  async close(): Promise<void> {
+    await this.pool.end();
+  }
+
+  async join(userId: string, now: number): Promise<Joining> {
+    const week = league.weekOf(now);
+    return (await placeOf(this.pool, week, userId)) ?? inTransaction(this.pool, (client) => takePlace(client, week, userId, now));
+  }
+
+  async openDay(groupId: string, day: string): Promise<LeagueDay> {
+    const [group] = await read(this.pool, groupRow, `SELECT seed FROM league_groups WHERE id = $1`, [groupId]);
+    const groupSeed = group!.seed;
+    await this.pool.query(`INSERT INTO league_days (group_id, day, seed, dealers) VALUES ($1, $2, $3, $4) ON CONFLICT (group_id, day) DO NOTHING`, [
+      groupId,
+      day,
+      league.daySeed(groupSeed, day),
+      JSON.stringify(league.dayDealers(groupSeed, day))
+    ]);
+    const [made] = await read(this.pool, dayRow, `SELECT seed, dealers FROM league_days WHERE group_id = $1 AND day = $2`, [groupId, day]);
+    return { groupId, day, ...made! };
+  }
+
+  async openRun(start: RunStart): Promise<LeagueRun> {
+    await this.pool.query(
+      `INSERT INTO league_runs (user_id, day, group_id, state, lightning, eye, actions, hints, started_at) VALUES ($1, $2, $3, 'playing', $4, $5, '[]', '[]', $6)
+       ON CONFLICT (user_id, day) DO NOTHING`,
+      [start.userId, start.day, start.groupId, Number(start.lightning), Number(start.eye), start.startedAt]
+    );
+    const [run] = await read(
+      this.pool,
+      runRow,
+      `SELECT user_id, day, group_id, state, lightning, eye, actions, hints, rev, started_at, finished_at, points FROM league_runs WHERE user_id = $1 AND day = $2`,
+      [start.userId, start.day]
+    );
+    return run!;
+  }
+
+  async saveRun({ userId, day, rev, actions, hints, end }: RunSave): Promise<boolean> {
+    const saved = await this.pool.query(
+      `UPDATE league_runs SET actions = $4, hints = $5, rev = rev + 1, state = $6, points = $7, finished_at = $8
+        WHERE user_id = $1 AND day = $2 AND rev = $3 AND state = 'playing'`,
+      [userId, day, rev, JSON.stringify(actions), JSON.stringify(hints), end === undefined ? "playing" : "finished", end?.points, end?.at]
+    );
+    return saved.rowCount === 1;
+  }
+
+  async expireRuns(now: number): Promise<void> {
+    await expireBefore(this.pool, league.dayOf(now));
+  }
+
+  async saveBots(groupId: string, day: string, results: DayBots): Promise<void> {
+    await this.pool.query(
+      `UPDATE league_days SET bots = ($3::jsonb || COALESCE(bots, '{}')::jsonb)::text
+        WHERE group_id = $1 AND day = $2 AND NOT COALESCE(bots::jsonb ? 'server', FALSE)`,
+      [groupId, day, JSON.stringify(results)]
+    );
+  }
+
+  async groupOf(userId: string, now: number): Promise<LeagueGroup | undefined> {
+    const who = [userId, league.weekOf(now), league.dayOf(now)];
+    const members = await readKeyedRows(
+      this.pool,
+      `${ME_SQL}
+       SELECT e.user_id, u.public_key, u.username, u.avatar, u.updated_at AS avatar_version, e.level,
+              (SELECT json_object_agg(r.day, r.points) FROM league_runs r
+                WHERE r.user_id = e.user_id AND r.group_id = e.group_id AND r.state = 'finished' AND (r.day < $3 OR me.is_over)) AS days
+         FROM me JOIN league_entries e ON e.group_id = me.group_id JOIN users u ON u.id = e.user_id
+        ORDER BY e.joined_at, e.user_id`,
+      who
+    );
+    if (members.length === 0) return undefined;
+    const bots = await read(
+      this.pool,
+      dayBotsRow,
+      `${ME_SQL}
+       SELECT d.day, d.bots FROM me JOIN league_days d ON d.group_id = me.group_id WHERE d.bots IS NOT NULL AND (d.day < $3 OR me.is_over)`,
+      who
+    );
+    return { members: members.map((row) => memberRow.parse(row)), bots: new Map(bots) };
+  }
+
+  closeWeek(now: number): Promise<Closing> {
+    return inTransaction(this.pool, (client) => closeOldest(client, now));
+  }
+}
+
+async function placeOf(db: Db, week: string, userId: string): Promise<Joining | undefined> {
+  const [place] = await read(db, placeRow, `SELECT group_id, level FROM league_entries WHERE week = $1 AND user_id = $2`, [week, userId]);
+  return place;
+}
+
+async function takePlace(client: Db, week: string, userId: string, now: number): Promise<Joining> {
+  const bands = await holdWeek(client, week);
+  if (bands === undefined) return { status: "counting" };
+  const account = await client.query(`SELECT 1 FROM users WHERE id = $1 FOR KEY SHARE`, [userId]);
+  if (account.rowCount === 0) return { status: "gone" };
+  // The same person may have come in through another server while this one waited for the week.
+  const there = await placeOf(client, week, userId);
+  if (there !== undefined) return there;
+  const level = await levelOf(client, userId, now);
+  const groupId = await drawGroup(client, week, bands, league.bandOf(bands, level));
+  await client.query(`INSERT INTO league_entries (week, user_id, group_id, level, joined_at) VALUES ($1, $2, $3, $4, $5)`, [week, userId, groupId, level, now]);
+  return { status: "in", groupId, level };
+}
+
+/** Holds the week, and gives its bands; `undefined` when it can not be entered yet. Later weeks are made by the closing of the one before. */
+async function holdWeek(client: Db, week: string): Promise<readonly league.Band[] | undefined> {
+  await client.query(
+    `INSERT INTO league_weeks (week, state, bands) SELECT $1, 'open', $2 WHERE NOT EXISTS (SELECT 1 FROM league_weeks) ON CONFLICT (week) DO NOTHING`,
+    [week, JSON.stringify(league.bandsOf(league.LEAGUE_LEVELS.map(() => 0)))]
+  );
+  const [held] = await read(
+    client,
+    openWeekRow,
+    `SELECT bands FROM league_weeks WHERE week = $1 AND state = 'open' FOR UPDATE`,
+    [week]
+  );
+  return held?.bands;
+}
+
+/** Where the account stands; who has never played begins on level 1. */
+async function levelOf(client: Db, userId: string, now: number): Promise<number> {
+  await client.query(`INSERT INTO league_players (user_id, level, best_level, updated_at) VALUES ($1, 1, 1, $2) ON CONFLICT (user_id) DO NOTHING`, [userId, now]);
+  const [player] = await read(client, levelRow, `SELECT level FROM league_players WHERE user_id = $1`, [userId]);
+  return player!.level;
+}
+
+async function drawGroup(client: Db, week: string, bands: readonly league.Band[], band: number): Promise<string> {
+  const groups = await read(
+    client,
+    openGroupRow,
+    `SELECT g.id, g.nr, (SELECT COUNT(*) FROM league_entries e WHERE e.group_id = g.id) AS people FROM league_groups g WHERE g.week = $1 AND g.band = $2`,
+    [week, band]
+  );
+  const nr = league.groupFor(bands[band]!, groups, randomInt);
+  const there = groups.find((group) => group.nr === nr);
+  if (there !== undefined) return there.id;
+  const id = randomUUID();
+  await client.query(`INSERT INTO league_groups (id, week, band, nr, seed) VALUES ($1, $2, $3, $4, $5)`, [
+    id,
+    week,
+    band,
+    nr,
+    randomBytes(league.GROUP_SEED_BYTES).toString("hex")
+  ]);
+  return id;
+}
+
+/** In one order, so that two servers do not wait for each other. */
+async function expireBefore(db: Db, day: string): Promise<void> {
+  await db.query(
+    `UPDATE league_runs r SET state = 'expired'
+       FROM (SELECT user_id, day FROM league_runs WHERE state = 'playing' AND day < $1 ORDER BY user_id, day FOR UPDATE) late
+      WHERE r.user_id = late.user_id AND r.day = late.day`,
+    [day]
+  );
+}
+
+const overWeekRow = z.object({ week: z.string(), bands: bandList, absent_fall: flag });
+const standingRow = z
+  .object({ user_id: z.string(), level: integer, away: integer, group_id: z.string().nullable() })
+  .transform((row) => ({ userId: row.user_id, level: row.level, away: row.away, groupId: row.group_id }));
+const playedRow = z
+  .object({ user_id: z.string(), level: integer, group_id: z.string(), day: z.string(), points: integer, bots: dayBots.nullable() })
+  .transform((row) => ({ userId: row.user_id, groupId: row.group_id, day: row.day, score: dayScore(row.points, row.bots ?? undefined, row.level) }));
+const ratingRow = z
+  .object({ user_id: z.string(), week: z.string(), before: integer, online: integer, league: integer })
+  .transform((row): league.RatingWeek => ({ userId: row.user_id, week: row.week, before: row.before, online: row.online, league: row.league }));
+
+type Standing = z.output<typeof standingRow>;
+/** A finished game of the week. Without a `score` it waits for its club bot. */
+type Played = z.output<typeof playedRow>;
+type Counted = Played & { readonly score: number };
+const isCounted = (run: Played): run is Counted => run.score !== undefined;
+
+async function closeOldest(client: Db, now: number): Promise<Closing> {
+  const [over] = await read(
+    client,
+    overWeekRow,
+    `SELECT week, bands, absent_fall FROM league_weeks WHERE state = 'open' AND week < $1 ORDER BY week LIMIT 1 FOR UPDATE`,
+    [league.weekOf(now)]
+  );
+  if (over === undefined) return { status: "nothing" };
+  const { week, bands, absent_fall: wasOn } = over;
+  const next = weekAfter(week);
+  await client.query(`SELECT 1 FROM users u JOIN league_players p ON p.user_id = u.id ORDER BY u.id FOR KEY SHARE OF u`);
+  await expireBefore(client, next);
+  const played = await playedIn(client, week);
+  const counted = played.filter(isCounted);
+  if (counted.length < played.length) return { status: "waits", days: daysOf(played.filter((run) => !isCounted(run))) };
+
+  // On a later day than its own Monday the server was away, and may have been away in the week too.
+  const playable = wasOn && league.dayOf(now) === next;
+  const players = playersOf(await standingsIn(client, week), counted);
+  const closed = league.closeWeek({ players, playable, bands });
+  await writeEntries(client, week, players, closed.entries);
+  await writeStandings(client, closed.players, now);
+  if (playable) await writeRatings(client, ratingsAfter(week, players, await latestRatings(client, players)));
+  await client.query(`INSERT INTO league_weeks (week, state, bands) VALUES ($1, 'open', $2) ON CONFLICT (week) DO NOTHING`, [next, JSON.stringify(closed.bands)]);
+  await client.query(`UPDATE league_weeks SET state = 'closed', closed_at = $2, absent_fall = $3 WHERE week = $1`, [week, now, Number(playable)]);
+  return { status: "closed", week };
+}
+
+/** The name of the week after this one, which is that of its Monday. */
+function weekAfter(week: string): string {
+  return league.dayOf(Date.UTC(Number(week.slice(0, 4)), Number(week.slice(4, 6)) - 1, Number(week.slice(6)) + 7));
+}
+
+const playedIn = (client: Db, week: string): Promise<readonly Played[]> =>
+  read(
+    client,
+    playedRow,
+    `SELECT e.user_id, e.level, r.group_id, r.day, r.points, d.bots
+       FROM league_entries e
+       JOIN league_runs r ON r.user_id = e.user_id AND r.group_id = e.group_id AND r.state = 'finished'
+       JOIN league_days d ON d.group_id = r.group_id AND d.day = r.day
+      WHERE e.week = $1`,
+    [week]
+  );
+
+const standingsIn = (client: Db, week: string): Promise<readonly Standing[]> =>
+  read(client, standingRow, `SELECT p.user_id, p.level, p.away, e.group_id FROM league_players p LEFT JOIN league_entries e ON e.user_id = p.user_id AND e.week = $1`, [week]);
+
+/** The days of these games, each once. */
+function daysOf(runs: readonly Played[]): Extract<Closing, { status: "waits" }>["days"] {
+  return [...new Map(runs.map(({ groupId, day }) => [`${groupId}/${day}`, { groupId, day }])).values()];
+}
+
+function playersOf(standings: readonly Standing[], played: readonly Counted[]): readonly league.LeaguePlayer[] {
+  const sums = new Map<string, { readonly days: number; readonly points: number }>();
+  for (const { userId, score } of played) {
+    const { days, points } = sums.get(userId) ?? { days: 0, points: 0 };
+    sums.set(userId, { days: days + 1, points: points + score });
+  }
+  return standings.map(({ userId, level, away, groupId }) => ({
+    userId,
+    level,
+    away,
+    entry: groupId === null ? null : { group: groupId, ...(sums.get(userId) ?? { days: 0, points: 0 }) }
+  }));
+}
+
+async function latestRatings(client: Db, players: readonly league.LeaguePlayer[]): Promise<ReadonlyMap<string, league.RatingWeek>> {
+  const latest = await read(
+    client,
+    ratingRow,
+    `SELECT DISTINCT ON (user_id) user_id, week, before, online, league FROM rating_weeks WHERE user_id = ANY($1) ORDER BY user_id, week DESC`,
+    [players.filter(({ entry }) => entry !== null).map(({ userId }) => userId)]
+  );
+  return new Map(latest.map((rating) => [rating.userId, rating]));
+}
+
+function ratingsAfter(week: string, players: readonly league.LeaguePlayer[], latest: ReadonlyMap<string, league.RatingWeek>): readonly league.RatingWeek[] {
+  const groups = new Map<string, league.RatedMate[]>();
+  for (const { userId, entry } of players) {
+    if (entry === null) continue;
+    const mate = { days: entry.days, points: entry.points, rating: league.ratingInWeek(userId, week, latest.get(userId)) };
+    groups.set(entry.group, [...(groups.get(entry.group) ?? []), mate]);
+  }
+  return [...groups.values()].flatMap((group) => league.ratingAfterWeek(group));
+}
+
+async function writeEntries(client: Db, week: string, players: readonly league.LeaguePlayer[], results: readonly league.LeagueResult[]): Promise<void> {
+  const entries = new Map(players.map(({ userId, entry }) => [userId, entry]));
+  await client.query(
+    `UPDATE league_entries e SET days = c.days, points = c.points, place = c.place, new_level = c.new_level, reward = c.reward
+       FROM UNNEST($2::text[], $3::int[], $4::int[], $5::int[], $6::int[], $7::int[]) AS c (user_id, days, points, place, new_level, reward)
+      WHERE e.week = $1 AND e.user_id = c.user_id`,
+    [
+      week,
+      results.map(({ userId }) => userId),
+      results.map(({ userId }) => entries.get(userId)!.days),
+      results.map(({ userId }) => entries.get(userId)!.points),
+      results.map(({ place }) => place),
+      results.map(({ newLevel }) => newLevel),
+      results.map(({ reward }) => reward)
+    ]
+  );
+}
+
+async function writeStandings(client: Db, players: readonly league.LeagueStanding[], now: number): Promise<void> {
+  await client.query(
+    `UPDATE league_players p SET level = c.level, best_level = GREATEST(p.best_level, c.level), away = c.away, updated_at = $1
+       FROM UNNEST($2::text[], $3::int[], $4::int[]) AS c (user_id, level, away) WHERE p.user_id = c.user_id`,
+    [now, players.map(({ userId }) => userId), players.map(({ level }) => level), players.map(({ away }) => away)]
+  );
+}
+
+/** The part of the league is set, not added to. */
+async function writeRatings(client: Db, ratings: readonly league.RatingWeek[]): Promise<void> {
+  await client.query(
+    `INSERT INTO rating_weeks (user_id, week, before, online, league) SELECT * FROM UNNEST($1::text[], $2::text[], $3::int[], $4::int[], $5::int[])
+     ON CONFLICT (user_id, week) DO UPDATE SET league = EXCLUDED.league`,
+    [
+      ratings.map(({ userId }) => userId),
+      ratings.map(({ week }) => week),
+      ratings.map(({ before }) => before),
+      ratings.map(({ online }) => online),
+      ratings.map((rating) => rating.league)
+    ]
+  );
+}

@@ -7845,6 +7845,100 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
       });
     });
 
+    describe("the tables of the league", () => {
+      const NOW = 1_800_000_000_000;
+      type Row = Readonly<Record<string, string | number | null>>;
+
+      beforeEach(async () => {
+        for (const id of ["ann", "bob"]) await storage.createUser(makeUser({ id, username: id, usernameNorm: id }));
+      });
+
+      const literal = (value: string | number | null) => (typeof value === "string" ? `'${value}'` : String(value));
+      /** One row that is right for each table, in the order they need each other. Each test changes in it only what it is about. */
+      const RIGHT = {
+        league_weeks: { week: "20270111", state: "open", bands: "[]" },
+        league_groups: { id: "group", week: "20270111", band: 0, nr: 0, seed: "aa" },
+        league_players: { user_id: "ann", level: 1, best_level: 1, updated_at: NOW },
+        league_entries: { week: "20270111", user_id: "ann", group_id: "group", level: 1, joined_at: NOW },
+        league_days: { group_id: "group", day: "20270115", seed: "bb", dealers: "[]" },
+        league_runs: { user_id: "ann", day: "20270115", group_id: "group", state: "playing", actions: "[]", hints: "[]", started_at: NOW },
+        rating_weeks: { user_id: "ann", week: "20270111", before: 1_000 },
+        rating_games: { match_id: "match", user_id: "ann", week: "20270111", delta: -1_500, rating_before: 1_000, rating_after: 998 }
+      } as const satisfies Readonly<Record<string, Row>>;
+      type Table = keyof typeof RIGHT;
+      const TABLES = Object.keys(RIGHT) as readonly Table[];
+      const write = (table: Table, change: Row = {}) => {
+        const row = { ...RIGHT[table], ...change };
+        return query(`INSERT INTO ${table} (${Object.keys(row).join(", ")}) VALUES (${Object.values(row).map(literal).join(", ")})`);
+      };
+      /** How both databases say which rule a row broke. */
+      const TAKEN = /unique constraint/iu;
+      const WRONG = /check constraint/iu;
+      const NOBODY = /foreign key constraint/iu;
+
+      it("begin with nothing counted, nobody away and nothing shown", async () => {
+        for (const table of TABLES) await write(table);
+        expect(await query("SELECT absent_fall, closed_at FROM league_weeks")).toEqual([{ absent_fall: 1, closed_at: null }]);
+        expect(await query("SELECT days, points, place, new_level, reward, paid_at FROM league_entries")).toEqual([{ days: null, points: null, place: null, new_level: null, reward: null, paid_at: null }]);
+        expect(await query("SELECT bots FROM league_days")).toEqual([{ bots: null }]);
+        expect(await query("SELECT lightning, eye, rev, finished_at, points FROM league_runs")).toEqual([{ lightning: 0, eye: 0, rev: 0, finished_at: null, points: null }]);
+        expect(await query("SELECT away, shown_week FROM league_players")).toEqual([{ away: 0, shown_week: null }]);
+        expect(await query("SELECT before, online, league FROM rating_weeks")).toEqual([{ before: 1_000, online: 0, league: 0 }]);
+      });
+
+      it("hold one of each: a place in a week, a game on a day, a row for a match, a group with a number", async () => {
+        for (const table of TABLES) await write(table);
+        await write("league_groups", { id: "other", nr: 1 });
+        await write("league_days", { group_id: "other" });
+        for (const [table, change] of [["league_entries", { group_id: "other" }], ["league_runs", { group_id: "other" }], ["rating_games", {}], ["league_groups", { id: "third" }]] as const) {
+          await expect(write(table, change), table).rejects.toThrow(TAKEN);
+        }
+        await write("league_groups", { id: "third", band: 1 });
+        await write("league_runs", { user_id: "bob" });
+      });
+
+      it("take no row that says two things at once", async () => {
+        for (const table of ["league_weeks", "league_groups", "league_days"] as const) await write(table);
+        const wrong: readonly (readonly [Table, Row])[] = [
+          ["league_weeks", { week: "20270118", state: "closed" }],
+          ["league_weeks", { week: "20270118", closed_at: NOW }],
+          ["league_weeks", { week: "20270118", state: "over" }],
+          ["league_entries", { level: 0 }],
+          ["league_entries", { level: 11 }],
+          ["league_runs", { state: "finished" }],
+          ["league_runs", { state: "finished", points: 5 }],
+          ["league_runs", { state: "finished", finished_at: NOW }],
+          ["league_runs", { points: 5 }],
+          ["league_runs", { state: "expired", points: 0 }],
+          ["league_runs", { state: "left" }]
+        ];
+        for (const [table, change] of wrong) await expect(write(table, change), JSON.stringify(change)).rejects.toThrow(WRONG);
+        await write("league_weeks", { week: "20270118", state: "closed", closed_at: NOW });
+        await write("league_entries", { level: 10 });
+        await write("league_runs", { state: "finished", points: -5, finished_at: NOW });
+        await write("league_runs", { user_id: "bob", state: "expired" });
+      });
+
+      it("a game needs the day of its group, and a place its week", async () => {
+        await write("league_weeks");
+        await write("league_groups");
+        await expect(write("league_runs")).rejects.toThrow(NOBODY);
+        await expect(write("league_entries", { week: "20270118" })).rejects.toThrow(NOBODY);
+        await expect(write("league_days", { group_id: "nowhere" })).rejects.toThrow(NOBODY);
+      });
+
+      it("let go of an account that is deleted: its rows go with it, those of the others and of the group stay", async () => {
+        const own = ["league_players", "league_entries", "league_runs", "rating_weeks", "rating_games"] as const;
+        for (const table of TABLES) await write(table);
+        for (const table of own) await write(table, { user_id: "bob" });
+
+        expect(await storage.hardDeleteUser("ann")).toBe("deleted");
+
+        for (const table of own) expect(await query(`SELECT user_id FROM ${table}`), table).toEqual([{ user_id: "bob" }]);
+        for (const table of ["league_weeks", "league_groups", "league_days"] as const) expect(await query(`SELECT 1 AS one FROM ${table}`), table).toHaveLength(1);
+      });
+    });
+
     describe("the public key of an account", () => {
       const picture = { contentType: "image/webp", bytes: new Uint8Array([1, 2, 3]), updatedAt: 4242 };
       /** The account as the release before this one makes it: it does not know the column. */

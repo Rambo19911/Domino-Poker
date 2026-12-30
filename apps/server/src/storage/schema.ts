@@ -1708,6 +1708,124 @@ function ratedBidsSchema(dialect: SchemaDialect): string {
 }
 
 /**
+ * 0049: the weekly league and the personal rating (`LeagueStore`, `packages/shared/src/league`). Played on PostgreSQL only; SQLite
+ * has the tables too, for what counts the games of an account is one text for both. Days and weeks by the names of `dayOf` and `weekOf`.
+ *
+ * `league_weeks.bands`: which levels share groups. `absent_fall` is 0 when the week could not be played: then nobody falls.
+ * `league_groups.seed`, `league_days.seed`, `league_days.dealers`: secrets. Who has a group's seed knows its tiles of all seven days.
+ * `league_days.bots`: what the bots had on the same tiles (`DayBots`), a secret for everybody whose own game of the day is not over.
+ * `league_entries`: somebody's place in a week; `days` to `reward` are written when it is closed, `paid_at` when the prize is given.
+ * `league_runs`: the one game of an account on a day. `actions` is all that was done at the table and `hints` the help used, both as
+ * lists; `lightning` and `eye` are what the person plays with. `rev` lets one server at a time go on with it. `points` are the game's
+ * own: what a day brings is worked out when it is read (`dayScore`).
+ * `league_players`: where an account stands. `away`: weeks in a row without a finished game. `shown_week`: the last closed week it has seen.
+ * `rating_weeks`: a `RatingWeek`. `rating_games`: each online game that has counted, once for each player, with `delta` in thousandths of
+ * a point and the whole ratings that were seen before and after it.
+ *
+ * Only adds.
+ */
+function leagueSchema(t: DialectTypes): string {
+  return `
+  CREATE TABLE IF NOT EXISTS league_weeks (
+    week        TEXT NOT NULL PRIMARY KEY,
+    state       TEXT NOT NULL CHECK (state IN ('open', 'closed')),
+    bands       TEXT NOT NULL,
+    absent_fall INTEGER NOT NULL DEFAULT 1 CHECK (absent_fall IN (0, 1)),
+    closed_at   ${t.bigint},
+    CHECK ((closed_at IS NOT NULL) = (state = 'closed'))
+  );
+
+  CREATE TABLE IF NOT EXISTS league_groups (
+    id   TEXT NOT NULL PRIMARY KEY,
+    week TEXT NOT NULL REFERENCES league_weeks (week),
+    band INTEGER NOT NULL,
+    nr   INTEGER NOT NULL,
+    seed TEXT NOT NULL,
+    UNIQUE (week, band, nr)
+  );
+
+  CREATE TABLE IF NOT EXISTS league_entries (
+    week      TEXT NOT NULL REFERENCES league_weeks (week),
+    user_id   TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    group_id  TEXT NOT NULL REFERENCES league_groups (id),
+    level     INTEGER NOT NULL CHECK (level BETWEEN 1 AND 10),
+    joined_at ${t.bigint} NOT NULL,
+    days      INTEGER,
+    points    INTEGER,
+    place     INTEGER,
+    new_level INTEGER,
+    reward    INTEGER,
+    paid_at   ${t.bigint},
+    PRIMARY KEY (week, user_id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_league_entries_group ON league_entries (group_id);
+  CREATE INDEX IF NOT EXISTS idx_league_entries_user ON league_entries (user_id);
+
+  CREATE TABLE IF NOT EXISTS league_days (
+    group_id TEXT NOT NULL REFERENCES league_groups (id),
+    day      TEXT NOT NULL,
+    seed     TEXT NOT NULL,
+    dealers  TEXT NOT NULL,
+    bots     TEXT,
+    PRIMARY KEY (group_id, day)
+  );
+
+  CREATE TABLE IF NOT EXISTS league_runs (
+    user_id     TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    day         TEXT NOT NULL,
+    group_id    TEXT NOT NULL,
+    state       TEXT NOT NULL CHECK (state IN ('playing', 'finished', 'expired')),
+    lightning   INTEGER NOT NULL DEFAULT 0 CHECK (lightning IN (0, 1)),
+    eye         INTEGER NOT NULL DEFAULT 0 CHECK (eye IN (0, 1)),
+    actions     TEXT NOT NULL,
+    hints       TEXT NOT NULL,
+    rev         INTEGER NOT NULL DEFAULT 0,
+    started_at  ${t.bigint} NOT NULL,
+    finished_at ${t.bigint},
+    points      INTEGER,
+    PRIMARY KEY (user_id, day),
+    FOREIGN KEY (group_id, day) REFERENCES league_days (group_id, day),
+    CHECK ((state = 'finished') = (points IS NOT NULL)),
+    CHECK ((state = 'finished') = (finished_at IS NOT NULL))
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_league_runs_day ON league_runs (group_id, day);
+  CREATE INDEX IF NOT EXISTS idx_league_runs_state ON league_runs (state, day);
+
+  CREATE TABLE IF NOT EXISTS league_players (
+    user_id    TEXT NOT NULL PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    level      INTEGER NOT NULL CHECK (level BETWEEN 1 AND 10),
+    best_level INTEGER NOT NULL CHECK (best_level BETWEEN 1 AND 10),
+    away       INTEGER NOT NULL DEFAULT 0,
+    shown_week TEXT,
+    updated_at ${t.bigint} NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS rating_weeks (
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    week    TEXT NOT NULL,
+    before  INTEGER NOT NULL,
+    online  INTEGER NOT NULL DEFAULT 0,
+    league  INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, week)
+  );
+
+  CREATE TABLE IF NOT EXISTS rating_games (
+    match_id      TEXT NOT NULL,
+    user_id       TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    week          TEXT NOT NULL,
+    delta         INTEGER NOT NULL,
+    rating_before INTEGER NOT NULL,
+    rating_after  INTEGER NOT NULL,
+    PRIMARY KEY (match_id, user_id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_rating_games_user ON rating_games (user_id);
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1780,6 +1898,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0045_crystal_back", up: crystalBackSchema(t, dialect) },
     { id: "0046_crystal_eye", up: crystalEyeSchema(t, dialect) },
     { id: "0047_session_use", up: sessionUseSchema(dialect) },
-    { id: "0048_rated_bids", up: ratedBidsSchema(dialect) }
+    { id: "0048_rated_bids", up: ratedBidsSchema(dialect) },
+    { id: "0049_league", up: leagueSchema(t) }
   ];
 }

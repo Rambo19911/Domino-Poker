@@ -268,6 +268,28 @@ describeIfPostgres("runMigrations on PostgreSQL", () => {
     ]);
   });
 
+  it("0049 begins with no week, leaves the accounts as they were, and lets the release before delete one that has played; run again it keeps what was written since", async () => {
+    const id = "0049_league";
+    const rows = async (sql: string): Promise<unknown[]> => (await schema.sql.query(sql)).rows;
+    await runMigrations(pool(), { migrations: MIGRATIONS.filter((migration) => migration.id < id) });
+    await schema.sql.query(`INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at) SELECT u, u, u, 'h', 'avatar-01', 1, 1 FROM UNNEST(ARRAY['ann', 'bob']) AS u`);
+    const accounts = await rows("SELECT * FROM users ORDER BY id");
+
+    expect(await runMigrations(pool(), { migrations: MIGRATIONS.filter((migration) => migration.id <= id) })).toEqual([id]);
+    expect(await rows("SELECT * FROM users ORDER BY id")).toEqual(accounts);
+    expect(await rows("SELECT * FROM league_weeks")).toEqual([]);
+
+    await schema.sql.query(`INSERT INTO league_weeks (week, state, bands, closed_at) VALUES ('20270111', 'closed', '[]', 1766300000000)`);
+    await schema.sql.query(`INSERT INTO league_players (user_id, level, best_level, away, shown_week, updated_at) VALUES ('ann', 3, 4, 2, '20270111', 1766300000000), ('bob', 1, 1, 0, NULL, 1)`);
+    const before = [await rows("SELECT * FROM league_weeks"), await rows("SELECT * FROM league_players ORDER BY user_id")];
+    await schema.sql.query(MIGRATIONS.find((migration) => migration.id === id)!.up);
+    expect([await rows("SELECT * FROM league_weeks"), await rows("SELECT * FROM league_players ORDER BY user_id")]).toEqual(before);
+
+    // As the release before does it: it knows none of these tables.
+    await schema.sql.query("DELETE FROM users WHERE id = 'ann'");
+    expect(await rows("SELECT user_id FROM league_players")).toEqual([{ user_id: "bob" }]);
+  });
+
   it("a step put in before ones a database already has is applied there, and those are not run again", async () => {
     // Parts are written side by side, so a lower number can come later than a higher one.
     const late = "0037_visit_counts";

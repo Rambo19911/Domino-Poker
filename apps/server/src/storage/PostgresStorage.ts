@@ -1175,20 +1175,8 @@ export class PostgresStorage
     return this.inTransaction((client) => runSteps(client, checked(script, keep)), keep);
   }
 
-  /** `run` vienā transakcijā; kļūda vai rezultāts, ko `keep` noraida, to atritina. */
-  private async inTransaction<T>(run: (client: PgPoolClient) => Promise<T>, keep: (result: T) => boolean = () => true): Promise<T> {
-    const client = await this.pool.connect();
-    try {
-      await client.query("BEGIN");
-      const result = await run(client);
-      await client.query(keep(result) ? "COMMIT" : "ROLLBACK");
-      return result;
-    } catch (error) {
-      await client.query("ROLLBACK").catch(() => undefined);
-      throw error;
-    } finally {
-      client.release();
-    }
+  private inTransaction<T>(run: (client: PgPoolClient) => Promise<T>, keep?: (result: T) => boolean): Promise<T> {
+    return inTransaction(this.pool, run, keep);
   }
 
   async getSlotSpin(userId: string, spinId: string): Promise<SlotSpinRecord | undefined> {
@@ -2829,6 +2817,22 @@ async function runSteps<T>(client: PgPoolClient, steps: Script<T>): Promise<T> {
   let step = steps.next();
   while (!step.done) step = steps.next(await takeStep(client, step.value));
   return step.value;
+}
+
+/** `run` in one transaction. An error, or a result `keep` says no to, takes back all it did. */
+export async function inTransaction<T>(pool: Pick<PgPool, "connect">, run: (client: PgPoolClient) => Promise<T>, keep: (result: T) => boolean = () => true): Promise<T> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await run(client);
+    await client.query(keep(result) ? "COMMIT" : "ROLLBACK");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 /** The deletion of an account (`hardDeleteUser`). Whatever `isDeletion` says no to must be rolled back. */
