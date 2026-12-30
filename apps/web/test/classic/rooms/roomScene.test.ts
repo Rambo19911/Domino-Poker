@@ -232,6 +232,38 @@ describe("passes and the round's result", () => {
     expect(scene.history).toEqual([{ round: 1, kind: "out", winner: 0, gain: 19 }]);
   });
 
+  describe("of a blocked round", () => {
+    const { hands, line } = outResult;
+    const gains = [{ round: 1, kind: "out", seat: 3, gain: 30 }, { round: 2, kind: "blocked", seat: 1, gain: 19 }] as const;
+    const over = roundOverTable({ round: 2, phase: { kind: "roundOver", result: { kind: "blocked", winner: 1, gain: 19, hands, line }, nextLead: 1 }, totals: [0, 19, 0, 30], gains });
+    const passes = [{ type: "PASSED", seat: 2 }, { type: "PASSED", seat: 3 }] as const;
+    const before = { totals: [0, 0, 0, 30], history: [{ round: 1 }], verdict: null, view: { open: false } };
+    const after = { totals: [0, 19, 0, 30], history: [{ round: 1 }, { round: 2, kind: "blocked", winner: 1, gain: 19 }], verdict: { kind: "blocked", winner: 1, gain: 19 }, view: { open: true, passing: null } };
+
+    it("tells the points and the round in the list with its result, once the last pass has been shown", () => {
+      const room = held(0, eventFrame(passes, over, 0, 50_000));
+      expect(roomScene(room, 50_000, WORDS)).toMatchObject(before);
+      expect(roomScene(room, 50_000 + 2 * PASS - 1, WORDS)).toMatchObject(before);
+      expect(roomScene(room, 50_000 + 2 * PASS, WORDS)).toMatchObject(after);
+    });
+
+    it("tells nothing either while the page's clock still stands before the message", () => {
+      expect(roomScene(held(0, eventFrame(passes, over, 0, 50_000)), 49_800, WORDS)).toMatchObject(before);
+      // With no passes there is nothing to wait for.
+      expect(roomScene(held(0, eventFrame([{ type: "ROUND_ENDED", round: 2, result: { kind: "blocked", winner: 1, gain: 19, hands, line }, totals: [0, 19, 0, 30] }], over, 0, 50_000)), 49_800, WORDS)).toMatchObject(after);
+    });
+
+    it("tells all of it at once to who comes in the middle of the passes: the server names them to nobody then", () => {
+      expect(roomScene(held(0, stateFrame(over, 0, 51_000)), 51_000, WORDS)).toMatchObject(after);
+    });
+
+    it("shows who only watches no face of the hand at the bottom before the hands open", () => {
+      const room = held(null, eventFrame(passes, over, null, 50_000));
+      expect(roomScene(room, 50_000, WORDS).view.hands[0]).toBe(1);
+      expect(roomScene(room, 50_000 + 2 * PASS, WORDS).view.hands[0]).toEqual([{ side1: 1, side2: 2 }]);
+    });
+  });
+
   it("lists every finished round as the server says it ended, also the rounds played before the client came, the winners turned to the player", () => {
     const gains = [
       { round: 1, kind: "out", seat: 3, gain: 8 },
@@ -332,6 +364,14 @@ describe("a table of All Fives", () => {
     expect(over.view.hands[0]).toEqual([]);
     expect(over.verdict).toMatchObject({ kind: "out", winner: 0, gain: 20, addends: [9, 7, 3] });
     expect(over.history).toEqual([{ round: 1, points: [20, 0, 10, 0], seat: 0 }]);
+  });
+
+  it("tells the points of the tile that blocked the round while the passes are shown, and those of the hands with the result", () => {
+    const { hands, laid } = fivesOut;
+    const over = { ...fivesRoundOver({ kind: "blocked", winner: 1, gain: 15, hands, laid }), totals: [0, 15, 5, 10] as const, gains: [{ round: 1, kind: "blocked", seat: 1, gain: 15, points: [0, 15, 5, 10] }] as const };
+    const room = held(1, fivesEventFrame([{ type: "PASSED", seat: 3 }], over, 1, 50_000));
+    expect(fivesScene(room, 50_000)).toMatchObject({ totals: [0, 5, 10, 0], history: [], verdict: null });
+    expect(fivesScene(room, 50_000 + PASS)).toMatchObject({ totals: [15, 5, 10, 0], history: [{ round: 1, seat: 0 }], verdict: { kind: "blocked", gain: 15 } });
   });
 
   it("names nobody as the winner of a round whose lowest hand is shared", () => {

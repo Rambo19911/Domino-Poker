@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { spStep, startSpMatch, type SpAction, type SpMatch } from "../../lib/classic/spMatch";
 import { places, playableTiles, spScene, tableView, verdict } from "../../lib/classic/spView";
-import { goingOut as aboutToGoOut, humanToPlay, midRound, placed, tile } from "./fixtures";
+import { landedScene } from "../../lib/classic/scene";
+import { blocking, fivesToPlay, goingOut as aboutToGoOut, humanToPlay, midRound, placed, tile } from "./fixtures";
 
 /** What the table shows of a match: the line, the hands, whose turn, the passes and the round's result. */
 
@@ -120,9 +121,8 @@ describe("verdict", () => {
     });
   });
 
-  it("is nothing while the round is played or its passes are still shown", () => {
+  it("is nothing while the round is played", () => {
     expect(verdict(humanToPlay())).toBeNull();
-    expect(verdict(shown(blocked([tile(2, 2)]), 3))).toBeNull();
   });
 
   it("also writes the match's last round", () => {
@@ -186,6 +186,29 @@ describe("spScene", () => {
       { round: 2, kind: "blockedTie" },
       { round: 3, kind: "out", winner: 0, gain: 13 }
     ]);
+  });
+
+  it("tells nothing of a blocked round before its last pass has been shown, the match's last round and one nobody won too", () => {
+    const told = (match: SpMatch) => [0, 3, 4].map((passes) => spScene(shown(match, passes), me)).map(({ totals, history, verdict: result }) => [totals, history.length, result?.kind]);
+    expect(told(blocked([tile(2, 2)]))).toEqual([[[0, 0, 0, 0], 0, undefined], [[0, 0, 0, 0], 0, undefined], [[0, 43, 0, 0], 1, "blocked"]]);
+    expect(told(blocked([tile(2, 2), tile(2, 6)]))).toEqual([[[0, 0, 0, 0], 0, undefined], [[0, 0, 0, 0], 0, undefined], [[0, 0, 0, 0], 1, "blockedTie"]]);
+    const start = blocking([tile(2, 2)]);
+    const last = play({ ...start, game: { ...start.game, totals: [0, 90, 0, 0] } }, { type: "tap", tile: tile(0, 3) });
+    expect(told(last)).toEqual([[[0, 90, 0, 0], 0, undefined], [[0, 90, 0, 0], 0, undefined], [[0, 133, 0, 0], 1, "blocked"]]);
+    expect(places(play(shown(last, 4), { type: "next" }))?.[0]).toEqual({ place: 1, seat: 1, total: 133 });
+  });
+
+  it("tells the points of the tile that blocks All Fives as it lies there, and those of the hands with the result", () => {
+    const hands = [[tile(0, 3), tile(6, 6)], [tile(2, 2)], [tile(4, 4)], [tile(1, 6)]] as const;
+    let match = spStep(fivesToPlay({ hands }), { type: "tap", tile: tile(0, 3) });
+    const told = (down = true) => {
+      const { totals, history, verdict: result } = landedScene(spScene(match, me), { down, lightning: { revealed: [] } });
+      return [totals, history.length, result?.kind];
+    };
+    expect(told(false)).toEqual([[20, 0, 0, 0], 0, undefined]);
+    for (let passes = 0; passes < 4; passes += 1, match = spStep(match, { type: "passShown" })) expect(told()).toEqual([[25, 0, 0, 0], 0, undefined]);
+    // 12 + 8 + 7 in the hands: 25.
+    expect(told()).toEqual([[25, 25, 0, 0], 1, "blocked"]);
   });
 
   it("knows the last round's result leads to the match's places", () => {

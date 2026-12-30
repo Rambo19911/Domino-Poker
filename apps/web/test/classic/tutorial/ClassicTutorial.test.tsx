@@ -327,13 +327,13 @@ describe("the first match at a room's table", () => {
     expect(await shown()).toBe(WON);
   });
 
-  it("explains a blocked round once its last passes have been shown, though its result is on the table for an instant before them", async () => {
+  it("explains a blocked round once its last passes have been shown, and its result is not on the table for an instant before them", async () => {
     const { emit } = room();
     emit(roomFrame({ state: "PLAYING", seats: [...seats] }, 0));
     emit(stateFrame(playingTable()));
     await shown();
     // The round's last frame comes between two ticks of the table's clock, with two passes still to be shown:
-    // until the next tick the table shows the result already, then the passes one after another, then the result.
+    // the table shows them one after another, and only then the result.
     vi.setSystemTime(Date.now() + 100);
     const result = { ...outResult, kind: "blocked" as const, hands: [outResult.hands[0], [{ side1: 0, side2: 0 }], outResult.hands[2], outResult.hands[3]] as const };
     const table = roundOverTable({ phase: { kind: "roundOver", result, nextLead: 1 }, gains: [{ round: 1, kind: "blocked", seat: 1, gain: 19 }], nextRoundAt: 30_000 });
@@ -348,7 +348,7 @@ describe("the first match at a room's table", () => {
         Date.now()
       )
     );
-    expect(screen.getByText("Blocked")).toBeTruthy();
+    expect(screen.queryByText("Blocked")).toBeNull();
     expect(hint()).toBeNull();
     await wait(CLASSIC_CONFIG.passPauseMs);
     expect(screen.queryByText("Blocked")).toBeNull();

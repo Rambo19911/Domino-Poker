@@ -320,6 +320,21 @@ describe("ClassicTable: the round's end", () => {
     expect(screen.getByText("Any tile starts the line")).toBeTruthy();
   });
 
+  it.each([["computer", ""], ["phone", "portrait"]])("%s: while the last passes of a blocked round are shown its points and its row are not told; they come with the result", (_, screenIs) => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: screenIs !== "" && query.includes(screenIs), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    const told = (match: SpMatch) => {
+      render(<Table initial={match} />);
+      const words = (what: string) => [...document.querySelectorAll(`.classicPanel ${what}`)].map((one) => one.textContent);
+      const seen = { points: words(".classicTotal"), gains: words(".classicRow em"), rounds: words("li > span:nth-child(2)"), result: document.querySelector(".classicVerdict h2")?.textContent };
+      cleanup();
+      return seen;
+    };
+    const start = blocking([tile(2, 2)]);
+    const passed = (passes: number) => play({ ...start, game: { ...start.game, totals: [10, 20, 0, 0] } }, { type: "tap", tile: tile(0, 3) }, ...Array<SpAction>(passes).fill({ type: "passShown" }));
+    for (const passes of [0, 1, 2, 3]) expect(told(passed(passes))).toEqual({ points: ["10", "20", "0", "0"], gains: ["", "", "", ""], rounds: [], result: undefined });
+    expect(told(passed(4))).toEqual({ points: ["10", "63", "0", "0"], gains: ["", "+43", "", ""], rounds: ["Blocked: AI 1's hand was lowest"], result: "Blocked" });
+  });
+
   it("says why a blocked round went to the lowest hand", () => {
     const over = play(blocking([tile(2, 2)]), { type: "tap", tile: tile(0, 3) }, ...Array<SpAction>(4).fill({ type: "passShown" }));
     render(<Table initial={over} />);

@@ -4,7 +4,7 @@ import { chargedTile } from "@domino-poker/core";
 
 import { fivesVerdictOf, type FivesScene, type FivesVerdict, type FivesView } from "../fives/scene";
 import { PLAIN_BOTS, type BotLooks } from "../seatLooks";
-import { lastPlayedAt, placesOf, roundRecords, verdictOf, type Four, type Person, type Place, type SeatLook, type SeatsView, type TableScene, type TableView, type Verdict } from "./scene";
+import { lastPlayedAt, placesOf, roundRecords, toldScene, verdictOf, type Four, type Person, type Place, type SeatLook, type SeatsView, type TableScene, type TableView, type Verdict } from "./scene";
 import { HUMAN, playersTurn, type SpMatch } from "./spMatch";
 import { playableOf } from "./tap";
 
@@ -53,16 +53,12 @@ export function playableTiles(match: SpMatch<MatchState>): readonly Tile[] {
   return phase === null ? [] : playableOf(phase, HUMAN);
 }
 
-export function verdict(match: SpMatch): Verdict | null {
-  const { game, beat } = match;
-  if (game.phase.kind === "playing" || beat.kind === "pass") {
-    return null;
-  }
-  return verdictOf(game.phase.result);
+export function verdict({ game }: SpMatch): Verdict | null {
+  return game.phase.kind === "playing" ? null : verdictOf(game.phase.result);
 }
 
-function fivesVerdict({ game, beat }: SpMatch<fives.FivesState>): FivesVerdict | null {
-  return game.phase.kind === "playing" || beat.kind === "pass" ? null : fivesVerdictOf(game.phase.result);
+function fivesVerdict({ game }: SpMatch<fives.FivesState>): FivesVerdict | null {
+  return game.phase.kind === "playing" ? null : fivesVerdictOf(game.phase.result);
 }
 
 /** The places once the match is over and they are shown; otherwise `null`. */
@@ -86,7 +82,7 @@ export function spScene(match: SpMatch<fives.FivesState>, me: Person, bots?: Bot
 export function spScene(match: SpMatch<MatchState>, me: Person, bots?: BotLooks): TableScene | FivesScene;
 export function spScene(match: SpMatch<MatchState>, me: Person, bots: BotLooks = PLAIN_BOTS): TableScene | FivesScene {
   const { game } = match;
-  return game.rules === "fives" ? fivesScene({ ...match, game }, me, bots) : classicScene({ ...match, game }, me, bots);
+  return toldScene(game.rules === "fives" ? fivesScene({ ...match, game }, me, bots) : classicScene({ ...match, game }, me, bots));
 }
 
 function classicScene(match: SpMatch<ClassicState>, me: Person, bots: BotLooks): TableScene {

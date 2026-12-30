@@ -3,7 +3,7 @@ import { DEFAULT_AVATAR_ID, type classic, type PublicKey, type PublicLoadout } f
 
 import { avatarUrl } from "../../auth/avatarUrl";
 import { fivesVerdictOf, gainVerdict, isFives, type FivesScene } from "../../fives/scene";
-import { lastPlayedAt, placesOf, roundRecords, verdictOf, type Four, type HandPlay, type Person, type Place, type SeatLook, type SeatsView, type ShownHand, type TableScene } from "../scene";
+import { lastPlayedAt, placesOf, roundRecords, toldScene, verdictOf, type Four, type HandPlay, type Person, type Place, type SeatLook, type SeatsView, type ShownHand, type TableScene } from "../scene";
 import { fivesTapOutcome, tapOutcome, type TapOutcome } from "../tap";
 import type { HeldRoom, HeldTable, RoomView } from "./roomsState";
 
@@ -64,6 +64,11 @@ function passingAt(table: HeldTable, at: number): Seat | null {
   return index < 0 ? null : (table.passes.seats[index] ?? null);
 }
 
+/** Whether every pass of the latest move has been shown, server time `at`. The page's clock may still stand before the move, whose passes are then to come. */
+function passesShown({ passes: { seats, from } }: HeldTable, at: number): boolean {
+  return seats.length === 0 || at >= from + seats.length * CLASSIC_CONFIG.passPauseMs;
+}
+
 /** This device's time of the newest thing known: what the page's clock says, or when a move came that is newer than its last tick. A scene of before it would leave out the passes the move brought. */
 export function knownAt(table: HeldTable, now: number): number {
   return Math.max(now, table.passes.from - table.offset);
@@ -78,8 +83,8 @@ export function roomScene(room: HeldRoom, table: HeldTable, now: number, words: 
   const at = now + table.offset;
   const passing = passingAt(table, at);
   const seated = seatedScene(room, table, passing, at, words);
-  const around = seatsView(table, passing);
-  return game.rules === "fives" ? { ...seated, ...laidScene(game, around, you) } : { ...seated, ...lineScene(game, around, you, table.lastEnd) };
+  const around = seatsView(table, passing, passesShown(table, at));
+  return toldScene(game.rules === "fives" ? { ...seated, ...laidScene(game, around, you) } : { ...seated, ...lineScene(game, around, you, table.lastEnd) });
 }
 
 /** What the table shows of either game alike. */
@@ -104,12 +109,12 @@ function seatedScene(room: HeldRoom, table: HeldTable, passing: Seat | null, at:
 }
 
 /** Each seat's tiles, and whose turn or pass it is. While a round's last passes are shown its table stays as it was played, and every hand opens after them. */
-function seatsView(table: HeldTable, passing: Seat | null): SeatsView {
+function seatsView(table: HeldTable, passing: Seat | null, arePassesShown: boolean): SeatsView {
   const { you } = table;
   const { phase } = table.view;
   return {
     hands: turned(handsOf(table), you),
-    open: phase.kind !== "playing" && passing === null,
+    open: phase.kind !== "playing" && arePassesShown,
     turn: shownSeat(passing ?? (phase.kind === "playing" ? phase.turn : null), you),
     passing: shownSeat(passing, you)
   };
@@ -128,7 +133,7 @@ function lineScene({ phase, gains }: classic.ClassicTableView, around: SeatsView
       ...around,
       ends: around.open ? null : lineEnds(line)
     },
-    verdict: phase.kind === "playing" || !around.open ? null : verdictOf(turnedResult(phase.result, you)),
+    verdict: phase.kind === "playing" ? null : verdictOf(turnedResult(phase.result, you)),
     history: roundRecords(gains, (seat) => tableSeat(seat, you))
   };
 }
@@ -138,7 +143,7 @@ function laidScene({ phase, gains }: classic.FivesTableView, around: SeatsView, 
   const { laid } = phase.kind === "playing" ? phase : phase.result;
   return {
     view: { laid: laid.map((tile) => ({ ...tile, seat: tableSeat(tile.seat, you) })), ...around },
-    verdict: phase.kind === "playing" || !around.open ? null : fivesVerdictOf(turnedResult(phase.result, you)),
+    verdict: phase.kind === "playing" ? null : fivesVerdictOf(turnedResult(phase.result, you)),
     history: gains.map(({ round, points, seat }) => ({ round, points: turned(points, you), seat: shownSeat(seat, you) }))
   };
 }

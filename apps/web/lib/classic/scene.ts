@@ -163,6 +163,9 @@ export interface TableScene<View extends SeatsView = TableView> {
   readonly lightning: ShownLightning;
 }
 
+/** A round's end is told all at once, as every hand opens (`view.open`): until its last passes have been shown the table is as before it. */
+export const toldScene = <Scene extends TableScene | FivesScene>(scene: Scene): Scene => (scene.view.open ? scene : beforeVerdict(scene));
+
 /** The table as it may be seen by now: what a tile brings about is told once it is down. */
 export const landedScene = <Scene extends TableScene | FivesScene>(scene: Scene, { down, lightning }: Pick<Landing, "down" | "lightning">): Scene => ({ ...(down ? scene : beforePoints(beforeVerdict(scene), scene)), lightning });
 
@@ -178,8 +181,8 @@ function beforePoints<Scene extends TableScene | FivesScene>(scene: Scene, playe
 }
 
 /**
- * The table while the tile that ends the round is still in the air: it tells of the
- * end once the tile is down. Who only watches sees no face of the hand at the bottom.
+ * The table that does not tell of the round's end yet: the tile that ends it is still in
+ * the air, or its last passes are shown. Who only watches sees no face of the hand at the bottom.
  */
 export function beforeVerdict<Scene extends TableScene | FivesScene>(scene: Scene): Scene {
   const { verdict, view, totals, history, self } = scene;

@@ -38,9 +38,7 @@ export const HINT_MS = 8_000;
 /**
  * How long a hint's moment has to stand before the hint is drawn. A moment that
  * only flickers by draws nothing and uses no hint up: a tile tapped and put back
- * at once, or a room's table, which between two ticks of its clock shows a
- * round's result for an instant before the round's last passes. Longer than
- * such a tick (`TICK_MS`).
+ * at once. Longer than a tick of a room's clock (`TICK_MS`).
  */
 export const HINT_SETTLE_MS = 400;
 
