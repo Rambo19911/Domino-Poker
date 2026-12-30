@@ -59,7 +59,8 @@ import { spPlay } from "../lib/slam/tablePlay";
 import { TileDown, useLanding } from "../lib/slam/useLanding";
 import { useVictory, winnerFirst } from "../lib/victory/useVictory";
 import { spWinner } from "../lib/victory/winner";
-import { HUMAN_SEAT, spLightning, startSpTable, stepSpTable } from "../lib/sp/spTable";
+import { HUMAN_SEAT, spLightning, startSpTable, tilesInView, type SpPowers } from "../lib/sp/spTable";
+import { useSpTable } from "../lib/sp/useSpTable";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { LOGO_SRC } from "../lib/site";
 import { useCountedGame } from "../lib/visits/useCountedGame";
@@ -100,6 +101,7 @@ export function DominoPokerGame({
   isAuthed = false,
   getToken,
   ownsLightning = false,
+  hasEye = false,
   onGameEnd,
   onExitToLobby
 }: {
@@ -128,6 +130,8 @@ export function DominoPokerGame({
   readonly getToken?: () => string | undefined;
   /** The player owns Lightning, as far as it is known when a game begins: later changes nothing in that game. */
   readonly ownsLightning?: boolean;
+  /** The same of Crystal Eye: who leaves the team or loses the connection in the middle of a game keeps it to its end. */
+  readonly hasEye?: boolean;
   /** Fāze 2: izsaukts VIENREIZ pie spēles beigām ar cilvēka vietu (1..4). */
   readonly onGameEnd?: (result: SpGameResult) => void;
   readonly onExitToLobby: () => void;
@@ -144,14 +148,11 @@ export function DominoPokerGame({
   const botNames = useMemo(() => (isBossGame ? bossNames(labels.localeCode) : undefined), [isBossGame, labels.localeCode]);
   const behaviors = bossMatch === undefined ? undefined : bossBehaviors(bossMatch);
   const humanPlayerName = humanProfile.displayName.trim() || labels.you;
-  const [table, setTable] = useState(() => startSpTable({ numberOfRounds, playerName: humanPlayerName }, ownsLightning, botNames));
+  const powers: SpPowers = { lightning: ownsLightning, eye: hasEye };
+  const { table, setTable, setGameState } = useSpTable(() => startSpTable({ numberOfRounds, playerName: humanPlayerName }, powers, botNames));
   const { game: gameState, hasJustStruck } = table;
   useCountedGame("poker", "the only one", gameState.phase === "gameEnd");
   const endedReview = useSpReview(table, isAuthed, getToken);
-  const setGameState = useCallback(
-    (next: (latest: GameState) => GameState) => setTable((latest) => stepSpTable(latest, next(latest.game))),
-    []
-  );
   const [isProcessingTrick, setIsProcessingTrick] = useState(false);
   const [pendingNumberTile, setPendingNumberTile] = useState<DominoTile | null>(null);
   const [invalidMessage, setInvalidMessage] = useState<string | null>(null);
@@ -183,9 +184,10 @@ export function DominoPokerGame({
   // Per-seat botu uzvedības (speciālā istaba) — lasām async AI efektā caur ref, kā grūtību.
   // Parastā spēlē `undefined` → boti uzvedas kā šobrīd (inclusion). Nemainās spēles laikā.
   const behaviorsRef = useRef(behaviors);
-  const ownsLightningRef = useRef(ownsLightning);
-  const lightningRef = useRef(table.lightning);
-  lightningRef.current = table.lightning;
+  const powersRef = useRef(powers);
+  powersRef.current = powers;
+  const tableRef = useRef(table);
+  tableRef.current = table;
   const stageLayout = useStageContainLayout();
 
   // A4: SupportHuman padoms. `hintsAllowed` — cik raundā dod konta līmenis (ledger-atvasināts,
@@ -216,18 +218,14 @@ export function DominoPokerGame({
   }, [behaviors]);
 
   useEffect(() => {
-    ownsLightningRef.current = ownsLightning;
-  }, [ownsLightning]);
-
-  useEffect(() => {
     if (!didInitializeGameRef.current) {
       didInitializeGameRef.current = true;
       return;
     }
 
-    setTable(startSpTable({ numberOfRounds, playerName: humanPlayerName }, ownsLightningRef.current, botNames));
+    setTable(startSpTable({ numberOfRounds, playerName: humanPlayerName }, powersRef.current, botNames));
     setLookSeed(newLookSeed());
-  }, [humanPlayerName, numberOfRounds, botNames]);
+  }, [humanPlayerName, numberOfRounds, botNames, setTable]);
 
   const currentPlayer = gameState.players[gameState.currentPlayerIndex];
   const validHumanTiles = useMemo(() => {
@@ -299,7 +297,7 @@ export function DominoPokerGame({
     setHintComputing(true);
     let move: SimpleMove | null = null;
     try {
-      move = await decideHint(snapshot, HUMAN_SEAT, lightningRef.current?.revealed ?? []);
+      move = await decideHint(snapshot, HUMAN_SEAT, tilesInView(tableRef.current));
     } catch (error) {
       console.error("SupportHuman hint failed.", error);
     }

@@ -7,7 +7,7 @@ import { spLightning, startSpTable, stepSpTable, type SpTable } from "../../lib/
 
 /** A game against the computer with Lightning beside it: the game is played as ever, and the rule is the core's. */
 
-const start = (seed: number, owns: boolean, numberOfRounds = 2): SpTable => startSpTable({ numberOfRounds, playerName: "Marta", rng: mulberry32(seed) }, owns);
+const start = (seed: number, owns: boolean, numberOfRounds = 2): SpTable => startSpTable({ numberOfRounds, playerName: "Marta", rng: mulberry32(seed) }, { lightning: owns, eye: false });
 
 /** Every moment of a whole game in which each player plays the first tile allowed. */
 function* played(table: SpTable): Generator<SpTable> {
@@ -105,8 +105,8 @@ describe("a game against the computer", () => {
     const seeds = [1, 2, 3, 4].map((seed) => start(seed, true).lightning?.seed);
     expect(new Set(seeds).size).toBe(4);
     const [mine, others] = [vi.fn(mulberry32(3)), vi.fn(mulberry32(3))];
-    startSpTable({ rng: mine }, true);
-    startSpTable({ rng: others }, false);
+    startSpTable({ rng: mine }, { lightning: true, eye: false });
+    startSpTable({ rng: others }, { lightning: false, eye: false });
     expect(mine.mock.calls.length).toBeGreaterThan(others.mock.calls.length);
   });
 

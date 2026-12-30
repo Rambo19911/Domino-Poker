@@ -12,7 +12,7 @@ import { startSpTable, stepSpTable, type SpTable } from "../../lib/sp/spTable";
 export function playBoth(index: number, rounds = 1 + (index % 3)) {
   const seed = `same-${index}`;
   const { state: dealt, metadata } = createMultiplayerGameSetup({ gameId: "g", seed, numberOfRounds: rounds });
-  let single: SpTable = startSpTable({ numberOfRounds: rounds, dealerIndex: metadata.dealerIndex, deck: metadata.initialDeck, rng: createSeededRng(seed) }, index % 2 === 0);
+  let single: SpTable = startSpTable({ numberOfRounds: rounds, dealerIndex: metadata.dealerIndex, deck: metadata.initialDeck, rng: createSeededRng(seed) }, { lightning: index % 2 === 0, eye: false });
   expect(single.game.players.map(({ hand }) => hand)).toEqual(dealt.players.map(({ hand }) => hand));
   const lightning = single.lightning && { seed: single.lightning.seed, seats: [0] as const };
 

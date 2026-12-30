@@ -12,7 +12,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const start = { ...startSpTable({ numberOfRounds: 2, playerName: "Me" }, false, ["A", "W", "R"]).game, currentPlayerIndex: 0 };
+const start = { ...startSpTable({ numberOfRounds: 2, playerName: "Me" }, { lightning: false, eye: false }, ["A", "W", "R"]).game, currentPlayerIndex: 0 };
 const cues = (faces: ReturnType<typeof useBossFaces>) => [...faces.values()].map(({ cue }) => cue?.clip.split("/").at(-1));
 
 it("a face has its mood only while it is felt: a table drawn anew later, as when a phone is turned, does not show it again", () => {

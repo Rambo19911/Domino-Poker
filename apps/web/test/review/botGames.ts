@@ -5,7 +5,7 @@ import { getTile, legalMoves, mulberry32, type GameState as Round, type Move, ty
 import type { MatchReview } from "@domino-poker/shared";
 
 import { buildPlayerView } from "../../lib/bot/botBridge";
-import { startSpTable, stepSpTable, type SpTable } from "../../lib/sp/spTable";
+import { openEye, startSpTable, stepSpTable, type EyePress, type SpTable } from "../../lib/sp/spTable";
 
 /** Somebody at the table: how they bid and play, knowing only what is in `view`. */
 export interface Player {
@@ -59,13 +59,19 @@ export interface BotGame {
   /** The three others. */
   readonly opponents?: Player;
   readonly lightning?: boolean;
+  /** The player has Crystal Eye: which back they press at each moment. Missing: they have none. */
+  readonly eye?: (table: SpTable) => EyePress | null;
 }
 
 /** A whole game against the computer, with a bot in the player's place. */
-export function playBotGame({ seed, rounds, player, opponents = bot(500), lightning = false }: BotGame): MatchReview {
+export function playBotGame({ seed, rounds, player, opponents = bot(500), lightning = false, eye }: BotGame): MatchReview {
   const rng = createSeededRng(seed);
-  let table: SpTable = startSpTable({ numberOfRounds: rounds, rng }, lightning);
-  while (table.game.phase !== "gameEnd") table = stepSpTable(table, next(table.game));
+  let table: SpTable = startSpTable({ numberOfRounds: rounds, rng }, { lightning, eye: eye !== undefined });
+  while (table.game.phase !== "gameEnd") {
+    const press = eye?.(table) ?? null;
+    if (press !== null) table = openEye(table, press);
+    table = stepSpTable(table, next(table.game));
+  }
   return { matchId: seed, rounds, seat: 0, names: ["You", null, null, null], decisions: [...table.decisions], playedRounds: [...table.playedRounds] };
 
   function next(game: GameState): GameState {

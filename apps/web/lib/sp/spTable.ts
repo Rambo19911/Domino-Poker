@@ -3,13 +3,19 @@ import {
   chargedTile,
   createLightning,
   createNewGame,
+  openTile,
   strike,
   type DominoTile,
+  type EyeGame,
+  type EyeState,
   type GameState,
   type LightningState,
   type NewGameOptions,
-  type PlayedTile
+  type PlayedTile,
+  type RevealedTile
 } from "@domino-poker/core";
+import type { Seat } from "@domino-poker/core/classic";
+import { createEye, eyedCounts, ownEyeOf, tilesSeenBy, type PlayerSnapshot } from "@domino-poker/core/multiplayer";
 import { reviewDecision, reviewRound, type ReviewDecision, type ReviewRound } from "@domino-poker/shared";
 
 import type { LightningFrame } from "../slam/strike";
@@ -17,11 +23,20 @@ import type { LightningFrame } from "../slam/strike";
 /** The player's seat; the bots sit at 1 to 3. */
 export const HUMAN_SEAT = 0;
 
-/** A game against the computer, with Lightning beside it for a player who owns it. */
+/** What of the player's own is played with, as it was known when the game began. The bots have none of it. */
+export interface SpPowers {
+  readonly lightning: boolean;
+  /** Crystal Eye. */
+  readonly eye: boolean;
+}
+
+/** A game against the computer, with Lightning and Crystal Eye beside it for a player who has them. */
 export interface SpTable {
   readonly game: GameState;
   /** Missing: the player had no Lightning as the game began, and gets none in the middle of it. */
   readonly lightning: LightningState | undefined;
+  /** Missing in the same way. It holds which tile lies under which back: draw from `spEye`, never from this. */
+  readonly eye: EyeState | undefined;
   /** The latest thing that happened is a tile that turned one of a bot up. Not so for a charge that turned nothing up. */
   readonly hasJustStruck: boolean;
   /** Every tile the player has played in the whole game, with what they knew then: what its review is made of. */
@@ -31,13 +46,14 @@ export interface SpTable {
 }
 
 /** `botNames`: of the bots at seats 1 to 3, where they have names of their own. */
-export function startSpTable(options: NewGameOptions, ownsLightning: boolean, botNames?: readonly [string, string, string]): SpTable {
+export function startSpTable(options: NewGameOptions, powers: SpPowers, botNames?: readonly [string, string, string]): SpTable {
   const game = named(createNewGame(options), botNames);
-  if (!ownsLightning) return { game, lightning: undefined, hasJustStruck: false, decisions: [], playedRounds: [] };
-  // From the chance that dealt the tiles, after it: the deal is the same with Lightning and without.
+  // From the chance that dealt the tiles, after it, and Lightning's first: the deal is the same with either and without, and so is the charge.
   const chance = options.rng ?? Math.random;
-  const lightning = createLightning({ seed: `${chance()}:${chance()}:lightning`, seats: [HUMAN_SEAT] }, game.totalRounds);
-  return { game, lightning: lightning && chargeHands(lightning, game.currentRound, handsOf(game)), hasJustStruck: false, decisions: [], playedRounds: [] };
+  const seedFor = (power: string): string => `${chance()}:${chance()}:${power}`;
+  const lightning = powers.lightning ? createLightning({ seed: seedFor("lightning"), seats: [HUMAN_SEAT] }, game.totalRounds) : undefined;
+  const eye = powers.eye ? createEye({ seed: seedFor("eye"), teams: [0, null, null, null] }) : undefined;
+  return { game, lightning: lightning && chargeHands(lightning, game.currentRound, handsOf(game)), eye, hasJustStruck: false, decisions: [], playedRounds: [] };
 }
 
 const named = (game: GameState, botNames: readonly string[] | undefined): GameState =>
@@ -48,9 +64,9 @@ export function stepSpTable(table: SpTable, game: GameState): SpTable {
   if (game === table.game) return table;
   const play = newPlay(table.game, game);
   const { lightning, hit } = table.lightning === undefined ? NO_STRIKE : stepLightning(table.lightning, table.game, game, play);
-  const decisions = play?.playerIndex === HUMAN_SEAT ? [...table.decisions, reviewDecision(table.game, table.lightning?.revealed ?? [], play)] : table.decisions;
+  const decisions = play?.playerIndex === HUMAN_SEAT ? [...table.decisions, reviewDecision(table.game, tilesInView(table), play)] : table.decisions;
   const over = table.game.completedTricks.length < 7 ? reviewRound(game, true) : undefined;
-  return { game, lightning, hasJustStruck: hit !== undefined, decisions, playedRounds: over === undefined ? table.playedRounds : [...table.playedRounds, over] };
+  return { game, lightning, eye: table.eye, hasJustStruck: hit !== undefined, decisions, playedRounds: over === undefined ? table.playedRounds : [...table.playedRounds, over] };
 }
 
 /** The tile that led from one to the other, if one did. */
@@ -74,5 +90,37 @@ export function spLightning({ game, lightning }: Pick<SpTable, "game" | "lightni
     newest: newest === undefined ? null : { seat: newest.playerIndex, tile: newest.tile }
   };
 }
+
+/** A press on a back, as a room and the cup are sent it: `back` counts from 0 the tiles of `seat` that lie face down, without those in `revealed` and `eyeTiles`. */
+export interface EyePress {
+  readonly seat: Seat;
+  readonly back: number;
+}
+
+/** The player opens a tile with Crystal Eye. The very same table where the rule refuses it. Nobody else in the game learns of it. */
+export function openEye(table: SpTable, { seat, back }: EyePress): SpTable {
+  const answer = openTile(eyeGameOf(table), HUMAN_SEAT, seat, back);
+  return answer.ok ? { ...table, eye: answer.eye } : table;
+}
+
+/** What the table shows of Crystal Eye, by the names it has in a player's view of a room and of the cup. No bot has the Eye, so there is never an `ownEyed`. */
+export type SpEye = Pick<PlayerSnapshot, "eyed" | "eyeTiles" | "ownEyed" | "ownEye">;
+
+/** Nothing at all for who plays without. */
+export function spEye(table: SpTable): SpEye {
+  const state = eyeGameOf(table);
+  const eyeTiles = tilesSeenBy(state, HUMAN_SEAT);
+  // No clock stops here between two moves: the rule itself refuses while a full trick is being shown.
+  const ownEye = ownEyeOf(state, HUMAN_SEAT, true);
+  return { ...(eyeTiles.length > 0 ? { eyed: eyedCounts(state), eyeTiles } : {}), ...(ownEye === undefined ? {} : { ownEye }) };
+}
+
+/** The bots' tiles the player knows by now: those Lightning turned up, and those they opened. For the player's own helpers, never for a bot. */
+export const tilesInView = (table: SpTable): readonly RevealedTile[] => [
+  ...(table.lightning?.revealed ?? []),
+  ...tilesSeenBy(eyeGameOf(table), HUMAN_SEAT)
+];
+
+const eyeGameOf = ({ game, lightning, eye }: SpTable): EyeGame => ({ coreState: game, lightning, eye });
 
 const handsOf = (game: GameState): readonly (readonly DominoTile[])[] => game.players.map(({ hand }) => hand);

@@ -27,6 +27,7 @@ import { createBrowserConnection } from "../lib/live/browserConnection";
 import { LiveConnectionProvider, useLiveConnection } from "../lib/live/LiveConnection";
 import { startGlassSettings } from "../lib/glass/settings";
 import { startLiquidGlass } from "../lib/glass/liquidGlass";
+import { hasEyeNow } from "../lib/sp/eyeOwner";
 import { apiSpStart } from "../lib/sp/spReward";
 import type { AppStrings, Locale } from "../lib/i18n";
 import { useAccountTheme } from "../lib/shell/useAccountTheme";
@@ -47,7 +48,9 @@ import { useLocale, type ShellLocale } from "../lib/shell/useLocale";
 import { useResetLink } from "../lib/shell/useResetLink";
 import { useSpReward, type SpReward } from "../lib/shell/useSpReward";
 import { SocialLineProvider } from "../lib/social/SocialLineProvider";
+import type { Switches } from "../lib/switches/SwitchBoard";
 import { SwitchesProvider } from "../lib/switches/SwitchesProvider";
+import { useSwitches } from "../lib/switches/useSwitches";
 import { useTeamAhead } from "../lib/teams/ownTeam";
 import { useTeamsAddress, type TeamsAddress } from "../lib/teams/teamLink";
 import { EarnedTitleContext, LoadoutContext, NOTHING_WORN } from "../lib/store/LoadoutContext";
@@ -149,6 +152,7 @@ function AppScreens({ auth, onTheWay }: { readonly auth: UseAuthUser; readonly o
   const { register, ...friendLink } = useFriendLink({ auth, register: shellLocale.register, isPersonal: invite.isPersonal, isOnTheWay: invite.table !== null });
   const classic = useClassicStack(loadClassicScreen, auth.getToken);
   const store = usePlayerStore(auth);
+  const switches = useSwitches();
   useAccountTheme(auth.status, store);
   const owned = useMemo(() => ({ owned: store.owned, load: store.load }), [store.owned, store.load]);
   const { status: authStatus, balance, refresh } = auth;
@@ -301,6 +305,7 @@ function AppScreens({ auth, onTheWay }: { readonly auth: UseAuthUser; readonly o
     audio,
     auth,
     store,
+    switches,
     shellLocale,
     bots,
     rounds: selectedRoundCount,
@@ -405,6 +410,7 @@ interface ScreenProps {
   readonly auth: UseAuthUser;
   /** What the account has in the store, and wears. */
   readonly store: UsePlayerStore;
+  readonly switches: Switches;
   readonly shellLocale: ShellLocale;
   readonly bots: ShellDifficulty;
   readonly rounds: number;
@@ -634,6 +640,7 @@ function singlePlayerGame(app: ScreenProps): ReactNode {
       isAuthed={app.auth.status === "authenticated"}
       getToken={app.auth.getToken}
       ownsLightning={app.store.owned?.includes(LIGHTNING) ?? false}
+      hasEye={hasEyeNow(app.store.owned, app.switches)}
       {...played}
       onGameEnd={(result) => {
         app.onResult(true);

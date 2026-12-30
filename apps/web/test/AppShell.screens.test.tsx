@@ -60,6 +60,8 @@ const fake = vi.hoisted(() => ({
   cup: undefined as object | undefined,
   /** What the server says the others see on the account. */
   look: {} as { readonly frame?: string },
+  /** The parts of the game an admin has switched off. */
+  switchedOff: [] as readonly string[],
   /** The build's Classic Domino switch (NEXT_PUBLIC_CLASSIC_MODE). */
   classic: false,
   /** The build's All Fives switch (NEXT_PUBLIC_CLASSIC_FIVES). */
@@ -309,6 +311,7 @@ vi.mock("../components/DominoPokerGame", () => ({
         data-avatar={String(profile.avatarUrl !== null)}
         data-authed={String(props.isAuthed)}
         data-lightning={String(props.ownsLightning)}
+        data-eye={String(props.hasEye)}
         data-frame={String(look.frame)}
       >
         <button
@@ -330,7 +333,7 @@ vi.mock("../components/DominoPokerGame", () => ({
 }));
 vi.mock("../lib/pwa/versionReload", () => ({ versionReload: { serverIs: () => undefined, want: fake.wantReload, cameFor: () => null } }));
 vi.mock("../lib/update/updateApi", () => ({ fetchUpdateStatus: async () => ({ kind: "absent" }) }));
-vi.mock("../lib/switches/switchesApi", () => ({ fetchSwitchedOff: async () => [] }));
+vi.mock("../lib/switches/switchesApi", () => ({ fetchSwitchedOff: async () => fake.switchedOff }));
 vi.mock("../components/cup/table/CupTableScreen", () => ({
   CupTableScreen: (props: Props) => <div data-testid="screen" data-screen="cup-table" data-viewer={String(props.viewerId)} />
 }));
@@ -412,6 +415,7 @@ beforeEach(() => {
   fake.cup = undefined;
   fake.room = undefined;
   fake.look = {};
+  fake.switchedOff = [];
   window.localStorage.clear();
   window.sessionStorage.clear();
   window.history.replaceState(null, "", "/");
@@ -531,6 +535,27 @@ describe("which screen the shell shows", () => {
     expect((await screen.findByTestId("screen")).dataset.lightning).toBe("true");
     await become(GUEST);
     expect(shown().dataset.lightning).toBe("false");
+  });
+
+  it("begins a game with Crystal Eye for a member of a team that has it, plain and with the bosses; a guest, a page without a connection and a switch turned off have none", async () => {
+    fake.fetchOwned.mockResolvedValue({ ok: true, data: { owned: ["reward.eye.crystal"] } });
+    const eyeAt = async (button: string): Promise<string | undefined> => {
+      await press(button);
+      const { eye } = (await screen.findByTestId("screen")).dataset;
+      await press("back to lobby");
+      return eye;
+    };
+    const { become, unmount } = await mount(SIGNED_IN);
+    expect([await eyeAt("play"), await eyeAt("weekly boss")]).toEqual(["true", "true"]);
+    const line = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    expect([await eyeAt("play"), await eyeAt("weekly boss")]).toEqual(["false", "false"]);
+    line.mockRestore();
+    await become(GUEST);
+    expect([await eyeAt("play"), await eyeAt("weekly boss")]).toEqual(["false", "false"]);
+    unmount();
+    fake.switchedOff = ["crystalEye"];
+    await mount(SIGNED_IN);
+    expect(await eyeAt("play")).toBe("false");
   });
 
   it("tells Classic Domino too, and says no until it is known", async () => {
