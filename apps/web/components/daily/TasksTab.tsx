@@ -4,7 +4,6 @@ import { Fragment, useState, useSyncExternalStore, type ReactNode } from "react"
 
 import { ARENA_EMBLEM_SRC } from "../../lib/boss/bossArt";
 import { isBossTask, type BossArenaView } from "../../lib/boss/bossArena";
-import { cupTexts } from "../../lib/cup/texts";
 import type { DailyClaimView, DailyDifficulty, DailyTasksView } from "../../lib/daily/dailyApi";
 import type { PlaceName } from "../../lib/decor/places";
 import type { AppStrings, Locale } from "../../lib/i18n";
@@ -317,11 +316,10 @@ function Help({ id, label, lines, onPress }: { readonly id: string; readonly lab
 const deviceClock = (): number => Date.now();
 
 function ResetLine({ text, locale, endsAt }: { readonly text: string; readonly locale: Locale; readonly endsAt: number }) {
-  const days = cupTexts(locale);
   return (
     <p className="dailyReset">
       <Countdown until={endsAt} now={deviceClock}>
-        {(parts) => text.replace("{time}", clockText(parts, (count) => days("daysShort", { days: count })))}
+        {(parts) => text.replace("{time}", clockText(parts, locale))}
       </Countdown>
     </p>
   );

@@ -201,15 +201,6 @@
   letter-spacing: 0.04em;
 }
 
-.tmHeadWords i {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 5px;
-  border-radius: 50%;
-  background: var(--online);
-}
-
 /* ── Under the head ──────────────────────────────────────────────────────── */
 /* Each part scrolls in itself, in every window. The hall reaches up behind the head, and all of it lies under the corners
    of the frame. */

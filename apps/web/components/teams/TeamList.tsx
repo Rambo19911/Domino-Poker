@@ -7,6 +7,7 @@ import type { PartProps } from "../../lib/teams/parts";
 import { refusalText } from "../../lib/teams/refusals";
 import { useDeeds, type Deeds } from "../../lib/teams/useDeeds";
 import type { Press, Team } from "../../lib/teams/useTeam";
+import { shortDays } from "../../lib/text/format";
 import { EmptyPlace } from "../decor/EmptyPlace";
 import { Button } from "../ui/Button";
 import { Crest } from "./LobbyCrest";
@@ -67,7 +68,7 @@ function NoRows({ state: { list }, t, labels, playClick, refresh, hasRows }: Tea
   return <EmptyPlace place="noTeams">{t(list.empty === "noneYet" ? "noTeamsYet" : "noTeams")}</EmptyPlace>;
 }
 
-function TeamRow({ team, deeds, t, labels }: Pick<TeamListProps, "t" | "labels"> & { readonly team: Offer; readonly deeds: Deeds }) {
+function TeamRow({ team, deeds, t, labels, locale }: Pick<TeamListProps, "t" | "labels" | "locale"> & { readonly team: Offer; readonly deeds: Deeds }) {
   const nameId = useId();
   const isAsked = team.standing === "asked";
   return (
@@ -82,7 +83,7 @@ function TeamRow({ team, deeds, t, labels }: Pick<TeamListProps, "t" | "labels">
         <small>{isAsked ? waitsFor(team, t) : t("level", { level: team.level })}</small>
       </span>
       {isAsked ? null : <Places team={team} t={t} />}
-      <AskButton team={team} nameId={nameId} deeds={deeds} t={t} labels={labels} />
+      <AskButton team={team} nameId={nameId} deeds={deeds} t={t} labels={labels} locale={locale} />
     </li>
   );
 }
@@ -99,7 +100,7 @@ export function Places({ team: { members }, t }: { readonly team: Pick<Offer, "m
   );
 }
 
-interface AskButtonProps extends Pick<TeamListProps, "t" | "labels"> {
+interface AskButtonProps extends Pick<TeamListProps, "t" | "labels" | "locale"> {
   readonly team: Offer;
   /** The element with the name of the team. */
   readonly nameId: string;
@@ -110,19 +111,21 @@ interface AskButtonProps extends Pick<TeamListProps, "t" | "labels"> {
 
 /** The one thing to be done about a team: to ask it, to take that back, or to wait for the day. None where the team can not be asked. */
 export function AskButton(props: AskButtonProps): ReactNode {
-  const { team, nameId, t } = props;
+  const { team, nameId, t, locale } = props;
   const id = useId();
   const named = { id, "aria-labelledby": `${id} ${nameId}` };
   switch (team.standing) {
     case "full":
     case "asleep":
       return null;
-    case "waits":
+    case "waits": {
+      const said = t("applyIn", { count: team.days });
       return (
-        <Button {...named} className="cupAction" variant="text" disabled>
-          {t("applyIn", { count: team.days })}
+        <Button {...named} className="cupAction" variant="text" disabled aria-label={said} title={said}>
+          {shortDays(locale, team.days)}
         </Button>
       );
+    }
     default:
       return <AskOrTakeBack {...props} named={named} />;
   }

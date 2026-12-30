@@ -13,13 +13,12 @@ import type { FriendTexts } from "./texts";
 export type OnlineNow = ReturnType<SocialState["online"]["get"]> | null;
 
 /**
- * What stands under somebody's name: where they are. The names of the games are the same in every language.
- * `gameAlone`: of a table that waits, not how many are at it.
+ * What stands under somebody's name: where they are. The names of the games are the same in every language. Null: at no table, and
+ * whether they are here at all is told by the dot. `gameAlone`: of a table that waits, not how many are at it.
  */
-export function whereWords(who: OnlineNow, words: FriendTexts, locale: Locale, gameAlone = false): string {
-  const place = who?.place;
-  if (place === undefined) return words("offline");
-  if (place === null) return words("online");
+export function whereWords(who: OnlineNow, words: FriendTexts, locale: Locale, gameAlone = false): string | null {
+  const place = who?.place ?? null;
+  if (place === null) return null;
   if (place.kind === "private") return words("inPrivateRoom");
   if (place.kind === "cup") return words("playing", { game: cupTexts(locale)("title") });
   const game = GAME_BRANDS[place.kind].name;

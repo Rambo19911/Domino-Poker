@@ -82,6 +82,14 @@ describe("what waits", () => {
     expect(button("Approve", "Ben").getAttribute("aria-labelledby")!.split(" ").map((id) => document.getElementById(id)!).map((one) => one.getAttribute("aria-label") ?? one.textContent)).toEqual(["Approve", "Ben", "300"]);
   });
 
+  it("says of one that waits longer for how many days it does, and in full to who hears the page", async () => {
+    const ago = (days: number): number => new Date().setHours(12, 0, 0, 0) - days * 86_400_000;
+    await openAs(leading({ requests: [{ ...ofBen, at: ago(1) }, { ...ofCid, at: ago(4) }] }));
+    const times = ["Ben", "Cid"].map((name) => row(name).querySelector("time")!);
+    expect(times.map(({ textContent }) => textContent)).toEqual(["1d", "4d"]);
+    expect(times.map((time) => time.getAttribute("aria-label"))).toEqual(["Yesterday", expect.stringMatching(/^\d+ \p{L}+( \d{4})?$/u)]);
+  });
+
   it("is for a member seen as well, and only their own is theirs to take back", async () => {
     await openAs(asMember({ requests: [ofCid, ofBen], may: { save: false, request: false } }));
     expect(rows()).toEqual([row("Ben"), row("Cid")]);

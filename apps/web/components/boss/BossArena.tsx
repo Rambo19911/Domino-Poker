@@ -107,7 +107,7 @@ export function BossArena({ audio, labels: t, locale, view, viewer, balance, res
                 {resetAt === null ? null : (
                   <span role="timer">
                     <Countdown until={resetAt} now={deviceClock}>
-                      {(parts) => text("arenaNewIn", { time: clockText(parts, (days) => layer("daysShort", { days })) })}
+                      {(parts) => text("arenaNewIn", { time: clockText(parts, locale) })}
                     </Countdown>
                   </span>
                 )}

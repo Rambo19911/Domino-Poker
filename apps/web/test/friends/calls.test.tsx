@@ -9,7 +9,7 @@ import { FriendsWindow } from "../../components/friends/FriendsWindow";
 import { en } from "../../lib/locales/en";
 import { SocialLineProvider } from "../../lib/social/SocialLineProvider";
 import { StubSocket } from "../live/stubSocket";
-import { audio, here, listsOf, news, open, pass, person, row, server, settle, state, stubMedia, tell, token } from "./friendsWindow";
+import { audio, dot, here, listsOf, news, open, pass, person, server, settle, state, stubMedia, tell, token } from "./friendsWindow";
 
 /** A friend calls the player to a table: the notice over whatever is on the screen, and the first row of the window Friends. */
 
@@ -173,7 +173,7 @@ describe("a call in the window Friends", () => {
     tell(calls("Ben", "WXYZ6789", true));
     expect(calling()).toEqual(["Anna calls you to a table"]);
     // They are still one of the friends, where they always stand.
-    expect(row("Ben").textContent).toContain("Online");
+    expect(dot("Ben")).toBe("Online");
   });
 
   it("is one row for each friend: whoever calls to another table calls no more to the first", async () => {

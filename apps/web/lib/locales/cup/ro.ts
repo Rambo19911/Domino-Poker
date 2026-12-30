@@ -26,7 +26,6 @@ export const ro = {
   branchFinished: "Încheiată",
   branchCancelled: "Anulată",
   branchStarts: "Începe: {when}",
-  daysShort: "{days}\u00a0z",
 
   youGuestTitle: "Participă la provocarea din această săptămână",
   youGuestLine: "Autentifică-te ca să te înscrii. Taxa de intrare este de {fee}.",

@@ -25,8 +25,7 @@ export function talkTime(locale: Locale): TalkTime {
   return {
     clock: (at) => clock.format(at),
     day: (at, today) => {
-      // A clock that is behind the server's makes today's lines tomorrow's.
-      const ago = Math.max(0, Math.round((today - dayStart(at)) / DAY_MS));
+      const ago = daysBefore(at, today);
       if (isKnown && ago < 2) return withCapital(near.format(-ago, "day"), tags);
       return (new Date(at).getFullYear() === new Date(today).getFullYear() ? dayOf : dayOfYear).format(at);
     }
@@ -39,6 +38,9 @@ const DAY_MS = 86_400_000;
 export const dayStart = (at: number): number => new Date(at).setHours(0, 0, 0, 0);
 
 const withCapital = (words: string, tags: string[]): string => words.charAt(0).toLocaleUpperCase(tags) + words.slice(1);
+
+/** How many days before `today` (as `dayStart`) something was. A clock that is behind the server's makes today's lines tomorrow's: they are of today. */
+export const daysBefore = (at: number, today: number): number => Math.max(0, Math.round((today - dayStart(at)) / DAY_MS));
 
 /** The day it is, as `dayStart`; a talk that stays open over midnight is told. */
 export function useToday(): number {

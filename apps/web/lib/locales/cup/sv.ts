@@ -26,7 +26,6 @@ export const sv = {
   branchFinished: "Avslutad",
   branchCancelled: "Inställd",
   branchStarts: "Startar {when}",
-  daysShort: "{days} d",
 
   youGuestTitle: "Var med i veckans utmaning",
   youGuestLine: "Logga in för att anmäla dig. Insatsen är {fee}.",

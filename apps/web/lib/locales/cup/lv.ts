@@ -26,7 +26,6 @@ export const lv = {
   branchFinished: "Noslēdzies",
   branchCancelled: "Atcelts",
   branchStarts: "Sākums: {when}",
-  daysShort: "{days} d.",
 
   youGuestTitle: "Piedalies šīs nedēļas izaicinājumā",
   youGuestLine: "Ielogojies, lai reģistrētos. Dalības maksa ir {fee}.",

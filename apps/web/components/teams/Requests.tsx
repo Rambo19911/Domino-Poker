@@ -15,7 +15,7 @@ import { useDeeds, type Deeds, type NotDone } from "../../lib/teams/useDeeds";
 import { useOneWindow } from "../../lib/teams/useOneWindow";
 import type { Press } from "../../lib/teams/useTeam";
 import { useCalm, useWaiting } from "../../lib/teams/useWaiting";
-import { useWhen } from "../../lib/teams/useWhen";
+import { useWhen, type When } from "../../lib/teams/useWhen";
 import { formatNumber } from "../../lib/text/format";
 import { CoinIcon } from "../CoinIcon";
 import { Sign } from "../friends/YesNo";
@@ -374,7 +374,7 @@ function JoinSigns({ joins, joining, t, nameId }: { readonly joins: Applicant; r
 interface CoinRowProps extends RowProps {
   readonly asks: CoinRequest;
   readonly deeds: RequestDeeds;
-  readonly when: (at: number) => string;
+  readonly when: (at: number) => When;
   /** `undefined`: how it ended was not told. */
   readonly end: RequestEnd | undefined;
   /** For the player's own that was answered: they have read it. */
@@ -388,6 +388,7 @@ function CoinRow(props: CoinRowProps) {
   const [nameId, sumId, whyId] = [useId(), useId(), useId()];
   const { avatarSrc, loadout, card } = useCard(player, state);
   const missing = isOver ? 0 : missingFor(state, asks, deeds.free);
+  const asked = when(at);
   const less: PlayerOpener = { openLabel: `${t("lessInstead")}: ${player.name}`, onOpen: unless(deeds.isOnWay(asks), () => deeds.giveLess(asks)) };
   const opener = canPay(state) && deeds.free > 0 ? less : card;
   const isGone = isOver && onPutAway === null;
@@ -399,7 +400,9 @@ function CoinRow(props: CoinRowProps) {
           <PlayerName as="strong" id={nameId} variant="compact" loadout={loadout}>
             {player.name}
           </PlayerName>
-          <time dateTime={new Date(at).toISOString()}>{when(at)}</time>
+          <time dateTime={new Date(at).toISOString()} aria-label={asked.said}>
+            {asked.short}
+          </time>
         </p>
         <RequestWords request={asks} locale={locale} sumId={sumId} />
         <UnderRequest {...props} missing={missing} whyId={whyId} />

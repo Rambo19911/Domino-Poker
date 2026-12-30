@@ -42,7 +42,6 @@ export const en = {
   branchFinished: "Finished",
   branchCancelled: "Cancelled",
   branchStarts: "Starts {when}",
-  daysShort: "{days}d",
 
   youGuestTitle: "Join this week's challenge",
   youGuestLine: "Log in to register. The entry fee is {fee}.",

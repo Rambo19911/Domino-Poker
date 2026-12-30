@@ -39,14 +39,16 @@ describe("a friend in a private room", () => {
 
 describe("where a friend is", () => {
   it("is said in the reader's language, with the names of the games as they are", () => {
-    expect(whereWords(null, friendTexts("en"), "en")).toBe("Offline");
-    expect(says(null)).toBe("Online");
     expect(says(waiting("poker"))).toBe("Domino Poker, 2 of 4");
     expect(says(waiting("fives"))).toBe("All Fives, 2 of 4");
     expect(says({ kind: "classic", state: "playing" })).toBe("Classic Domino, playing");
     expect(says({ kind: "cup" })).toBe("Weekly Challenge, playing");
     expect(says({ kind: "classic", state: "playing" }, "lv")).toContain("Classic Domino");
     expect(says({ kind: "private" }, "lv")).toBe(friendTexts("lv")("inPrivateRoom"));
+  });
+
+  it("is nothing to say of who is at no table: that they are here is told by the dot", () => {
+    expect([whereWords(null, friendTexts("en"), "en"), says(null)]).toEqual([null, null]);
   });
 });
 

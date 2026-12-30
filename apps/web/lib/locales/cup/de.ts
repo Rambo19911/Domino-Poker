@@ -26,7 +26,6 @@ export const de = {
   branchFinished: "Beendet",
   branchCancelled: "Abgesagt",
   branchStarts: "Start: {when}",
-  daysShort: "{days} T",
 
   youGuestTitle: "Mach mit bei der Challenge dieser Woche",
   youGuestLine: "Melde dich an, um dich für die Challenge zu registrieren. Das Startgeld beträgt {fee}.",

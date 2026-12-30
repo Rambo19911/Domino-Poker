@@ -98,15 +98,18 @@ describe("the members of a team", () => {
   it("stand with those who are here first, each with how long they were away, in three tones", async () => {
     await openAs(forMember(AWAY));
     expect(rows().map((one) => [one.querySelector(".tmMate")!.textContent, one.querySelector(".tmSeen")?.textContent ?? null, one.querySelector(".tmSeen")?.getAttribute("data-tone") ?? null])).toEqual([
-      ["Ann", "online", "here"],
-      ["Ben", "online", "here"],
-      ["Six", "6 days", "fine"],
-      ["Seven", "7 days", "late"],
-      ["Ten", "10 days", "gone"],
+      ["Ann", "", "here"],
+      ["Ben", "", "here"],
+      ["Six", "6d", "fine"],
+      ["Seven", "7d", "late"],
+      ["Ten", "10d", "gone"],
       ["Never", null, null]
     ]);
-    // What the number is of is said to who hears the page, and to who points at it.
-    expect(within(row("Seven")).getByRole("img", { name: "Last here: 7 days" }).textContent).toBe("7 days");
+    // Who is here has the green dot and no word; the word is for who hears the page.
+    expect(rows().filter((one) => one.querySelector(".onlineSign") !== null)).toEqual([row("Ann"), row("Ben")]);
+    expect(within(row("Ben")).getByRole("img", { name: "online" })).toBe(row("Ben").querySelector(".onlineSign"));
+    // What the number is of is said in full to who hears the page, and to who points at it.
+    expect(within(row("Seven")).getByRole("img", { name: "Last here: 7 days" }).textContent).toBe("7d");
     expect([row("Seven").title, row("Never").title]).toEqual(["Seven · Last here: 7 days", "Never"]);
     expect(within(part()).getByRole("img", { name: "6 of 10 members" }).textContent).toBe("6 / 10");
   });
@@ -114,9 +117,10 @@ describe("the members of a team", () => {
   it("turn a day older at midnight, on a page that nobody touches", async () => {
     await openAs(forMember([ANN, mate("Ben", "here"), mate("Six", 6), mate("Today", 0)]));
     const words = () => ["Six", "Today"].map((name) => row(name).querySelector(".tmSeen")!.textContent);
-    expect(words()).toEqual(["6 days", "today"]);
+    expect(words()).toEqual(["6d", "today"]);
     act(() => void vi.advanceTimersByTime(inDays(1, 0) - NOW + 60_000));
-    expect(words()).toEqual(["7 days", "1 day"]);
+    expect(words()).toEqual(["7d", "1d"]);
+    expect(within(row("Today")).getByRole("img", { name: "Last here: 1 day" }).textContent).toBe("1d");
     expect(row("Six").querySelector(".tmSeen")!.getAttribute("data-tone")).toBe("late");
     expect(server.asked).toEqual(["mine", "chat"]);
   });
@@ -149,8 +153,9 @@ describe("the members of a team", () => {
       })
     );
     await settle();
-    const seen = (name: string) => row(name).querySelector(".tmSeen")!.textContent;
-    expect(["Ann", "Ben", "Cid", "Dan"].map(seen)).toEqual(["Classic Domino", "online", "online", cupTexts("en")("title")]);
+    const seen = (name: string) => row(name).querySelector(".tmSeen > .onlineSign")!;
+    expect(["Ann", "Ben", "Cid", "Dan"].map((name) => seen(name).textContent)).toEqual(["Classic Domino", "", "", cupTexts("en")("title")]);
+    expect(["Ann", "Ben", "Cid"].map((name) => seen(name).getAttribute("aria-label"))).toEqual(["Classic Domino, playing", "online", "In a private room"]);
   });
 });
 

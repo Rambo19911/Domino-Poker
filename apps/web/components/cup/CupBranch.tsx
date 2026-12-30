@@ -6,7 +6,7 @@ import type { BranchView } from "../../lib/cup/branchView";
 import type { BranchPlace } from "../LobbyWheel";
 import { branchDrawings, plateBox, WHEEL_CENTRE } from "../wheelBranch";
 import { CUP_EMBLEM_SRC } from "../../lib/cup/emblem";
-import type { CupTexts } from "../../lib/cup/texts";
+import type { Locale } from "../../lib/i18n";
 
 import { clockText, Countdown } from "../Countdown";
 
@@ -18,7 +18,7 @@ const BOXES: CSSProperties = Object.assign({}, ...DRAWINGS.map((plate) => plateB
 
 interface BranchProps {
   readonly view: BranchView;
-  readonly t: CupTexts;
+  readonly locale: Locale;
   /** The server's clock. */
   readonly now: () => number;
   readonly onOpen: () => void;
@@ -63,7 +63,7 @@ function CupCompactBranch(props: BranchProps) {
 
 function BranchButton({
   view,
-  t,
+  locale,
   now,
   onOpen,
   className,
@@ -89,7 +89,7 @@ function BranchButton({
             view.value.text
           ) : (
             <Countdown until={view.value.until} now={now}>
-              {(parts) => clockText(parts, (days) => t("daysShort", { days }))}
+              {(parts) => clockText(parts, locale)}
             </Countdown>
           )}
         </span>

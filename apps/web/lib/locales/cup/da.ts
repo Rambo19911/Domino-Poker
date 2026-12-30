@@ -26,7 +26,6 @@ export const da = {
   branchFinished: "Afsluttet",
   branchCancelled: "Aflyst",
   branchStarts: "Starter {when}",
-  daysShort: "{days} d",
 
   youGuestTitle: "Vær med i ugens udfordring",
   youGuestLine: "Log ind for at tilmelde dig. Deltagergebyret er {fee}.",

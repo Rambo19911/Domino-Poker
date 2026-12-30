@@ -124,7 +124,7 @@ test.describe("by name", () => {
     await Promise.all(both.map(([page, friend]) => expect(row(page, friend).filter({ hasText: `You and ${friend.name} are friends now` })).toBeVisible()));
     for (const [page, friend] of both) {
       await expect(row(page, friend)).toHaveCount(1, { timeout: 15_000 });
-      await expect(row(page, friend)).toContainText("Online");
+      await expect(row(page, friend).getByRole("img", { name: "Online", exact: true })).toBeVisible();
       await expect(friendsWindow(page)).toContainText("1 of 100 friends");
     }
   }
@@ -622,7 +622,7 @@ test.describe("a hundred friends", () => {
       await page.mouse.move(at.x + 60, at.y + at.height / 2);
       await page.mouse.down();
       line.tell(comes(last));
-      await expect(row(page, last)).toContainText("Online");
+      await expect(row(page, last).getByRole("img", { name: "Online", exact: true })).toHaveCount(1);
       await page.waitForTimeout(1_500);
       expect((await row(page, shown).boundingBox())!.y).toBe(at.y);
       await page.mouse.up();
