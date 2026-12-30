@@ -58,6 +58,8 @@ test("the podium in the cup's window", async ({ page }) => {
   const { x, width } = (await page.locator('.decor[data-place="cupPodium"]').boundingBox())!;
   // Without the words over it: they are of one language only, and the panel's low frame takes a tenth away at the top and at the bottom.
   await page.locator(".cupOverview h3, .cupOverview p, .cupOverview li, .cupOverview ol").evaluateAll((all) => all.forEach((words) => ((words as HTMLElement).style.visibility = "hidden")));
+  // And without what hangs in the window's corner, which comes with the look: only its tip would be in the picture.
+  await page.addStyleTag({ content: ".decorCorner { visibility: hidden }" });
   const height = 500;
   await take(page, "look-cup", { x: x + (width - (height * SIZE.width) / SIZE.height) / 2, y: 395, height });
 });

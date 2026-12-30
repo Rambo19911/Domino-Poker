@@ -170,7 +170,6 @@ const STILLS: ReadonlyMap<string, string> = new Map([
   ["reward.slam.crystal", `${BONUSES}/B05-crystal-slam.avif`],
   ["reward.mat.living-crystal", `${BONUSES}/B07-living-crystal.avif`],
   ["reward.victory.crystal", `${BONUSES}/B08-crystal-victory.avif`],
-  ["reward.theme.crystal-cave", `${BONUSES}/B09-crystal-cave.avif`],
   ["reward.eye.crystal", `${BONUSES}/B10-crystal-eye.avif`]
 ]);
 
@@ -182,11 +181,16 @@ export function stillOf(id: string): string | undefined {
 /** The game draws the item itself, as it draws every standard look (null). */
 export const isDrawn = (item: StoreItem | null): boolean => item === null || stillOf(item.id) === undefined;
 
-/** Those that are drawn out of a sheet, as pictures: one tile of the stone, a plate for its box, where nobody's name is on it, and the gate as it stands open. */
+/**
+ * Those that are not shown by themselves as they are on their card. Three are drawn out of a sheet: one tile of the stone, a
+ * plate for its box, where nobody's name is on it, and the gate as it stands open. Crystal Cave is shown by views of the game,
+ * which would lie in the box with a frame round them.
+ */
 const ALONE: ReadonlyMap<string, string> = new Map([
   [FROZEN_CREST, `${ROOT}/back/frozen-crest-tile.webp`],
   [CRYSTAL_PLATE, `${BONUSES}/B02-crystal-nameplate.avif`],
-  [GRAND_ENTRANCE, `${ROOT}/entrance/grand-entrance-open.webp`]
+  [GRAND_ENTRANCE, `${ROOT}/entrance/grand-entrance-open.webp`],
+  ["reward.theme.crystal-cave", `${BONUSES}/B09-crystal-cave.avif`]
 ]);
 
 /** What an item is shown by where it stands by itself: in the store, and in its box. */
@@ -230,10 +234,11 @@ const THEME_SCRIMS: Readonly<Record<ThemeId, { readonly lobby: number; readonly 
   winter: { lobby: 0, table: 0 },
   spring: { lobby: 0, table: 0 },
   summer: { lobby: 0, table: 0 },
-  autumn: { lobby: 0, table: 0 }
+  autumn: { lobby: 0, table: 0 },
+  "crystal-cave": { lobby: 0, table: 0 }
 };
 
-/** The two pictures a theme is shown by. Of a season they are views of the game in its look, the cup's window and a table (tests/e2e/season-shots.spec.ts takes them): its bare scenes are dark and empty. */
+/** The two pictures a theme is shown by. Of a season and of Crystal Cave they are views of the game in its look, the cup's window and a table (tests/e2e/season-shots.spec.ts takes them): its bare scenes are dark and empty. */
 function stillPictures(theme: ThemeId): { readonly lobby: string; readonly table: string } {
   if (theme === DEFAULT_THEME) return { lobby: "/assets/backgrounds/lobby.svg?v=2", table: "/assets/backgrounds/mp-room.svg?v=2" };
   if (isSoldTheme(theme)) return { lobby: `/assets/backgrounds/themes/${theme}/poster/lobby.jpg?v=1`, table: `/assets/backgrounds/themes/${theme}/poster/mp-room.jpg?v=1` };

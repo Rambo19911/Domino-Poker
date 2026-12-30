@@ -43,11 +43,11 @@
   background: var(--modal-scrim);
 }
 
-/* While a season is worn, a window leaves room on the screen for what stands out over its edge (`--cap-…`,
+/* While the look of a season or of Crystal Cave is worn, a window leaves room on the screen for what stands out over its edge (`--cap-…`,
    window-frame.css), on the side where that is. It keeps its own sizes and its place in the middle for as long as both fit.
    Where they do not it moves away from the cap first, and only then gets lower: what scrolls in it scrolls, and one that
    does not scroll begins under that room. */
-:is([data-theme="winter"], [data-theme="spring"], [data-theme="summer"], [data-theme="autumn"]) {
+:is([data-theme="winter"], [data-theme="spring"], [data-theme="summer"], [data-theme="autumn"], [data-theme="crystal-cave"]) {
   .modalBackdrop:has(> .modalScale > .glass) {
     --room-above: max(20px, var(--cap-top, 0px) + 6px);
     --room-below: max(20px, var(--cap-bottom, 0px) + 6px);

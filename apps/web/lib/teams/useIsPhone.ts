@@ -1,16 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-
-/** Whether the window is so now, and from then on. */
-function matching(query: string): () => boolean {
-  const subscribe = (changed: () => void): (() => void) => {
-    const media = window.matchMedia(query);
-    media.addEventListener("change", changed);
-    return () => media.removeEventListener("change", changed);
-  };
-  return () => useSyncExternalStore(subscribe, () => window.matchMedia(query).matches, () => false);
-}
+import { matching } from "../matching";
 
 /** Up to this width the style sheets of Teams draw the layer for a phone: one part at a time. */
 export const useIsPhone = matching("(max-width: 820px)");

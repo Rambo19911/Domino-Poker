@@ -24,6 +24,7 @@ it.each([
   [undefined, "/assets/teams/hall/standard.avif"],
   ["winter", "/assets/teams/hall/winter.avif"],
   ["autumn", "/assets/teams/hall/autumn.avif"],
+  ["crystal-cave", "/assets/teams/hall/crystal-cave.avif"],
   [THEME_SLUGS[0], "/assets/decor/base/stand.avif"]
 ])("in the look %s it is %s", (look, picture) => {
   if (look !== undefined) document.documentElement.dataset.theme = look;

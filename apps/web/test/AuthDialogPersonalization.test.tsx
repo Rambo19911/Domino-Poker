@@ -110,6 +110,18 @@ describe("the themes in the profile", () => {
     expect(worn).toEqual({ theme: "reward.theme.winter" });
   });
 
+  it("have Crystal Cave among them for who is in a team that has it, and for nobody else", async () => {
+    owned = ["theme.rain", "reward.back.frozen-crest", "reward.theme.crystal-cave"];
+    await openThemes();
+    expect(themes()).toEqual(["Default (on)", "Rain Drops", "Crystal Cave"]);
+    await press(theme("Crystal Cave"));
+    expect(worn).toEqual({ theme: "reward.theme.crystal-cave" });
+    cleanup();
+    [owned, worn] = [["theme.rain", "reward.back.frozen-crest"], {}];
+    await openThemes();
+    expect(themes()).toEqual(["Default (on)", "Rain Drops"]);
+  });
+
   it("are chosen for the account, and the rest of what is worn stays", async () => {
     owned = ["theme.rain"];
     worn = { frame: "frame.clockwork" };

@@ -102,7 +102,7 @@ test.describe("the hall of Teams", () => {
     expect(Math.max(...steps)).toBeLessThan(9);
   });
 
-  for (const look of ["", "winter", "autumn"])
+  for (const look of ["", "winter", "autumn", "crystal-cave"])
     test(`has a light on its velvet that leaves it its colour (${look || "default"})`, async ({ page }) => {
       await open(page, LAPTOP, team(asMember()));
       await wear(page, look);

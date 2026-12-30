@@ -1,6 +1,7 @@
-import { SEASON_LOOKS, TROPHY_IDS, type TeamOnCard } from "@domino-poker/shared";
+import { TROPHY_IDS, type TeamOnCard } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { DEFAULT_GLASS_SETTINGS, glassCss, withPreset } from "../../apps/web/lib/glass/settings";
+import { SCENE_LOOKS } from "../../apps/web/lib/theme";
 import { THEME_SLUGS } from "../../packages/shared/src/store-catalog";
 import { serverPort } from "./ports";
 import { readings } from "./readable";
@@ -406,7 +407,7 @@ for (const size of [...SIZES, { width: 1366, height: 650 }, { width: 360, height
       }
     });
 
-const LOOKS = ["", ...THEME_SLUGS, ...SEASON_LOOKS];
+const LOOKS = ["", ...THEME_SLUGS, ...SCENE_LOOKS];
 
 for (const size of [SIZES[1], SIZES[2]])
   test(`the team is read in every look, with Glass off and on (${size.width}x${size.height})`, async ({ page }) => {

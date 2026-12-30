@@ -38,6 +38,22 @@ describe("what is loaded ahead", () => {
     expect(pieces("/assets/seasons/winter/sp-room.avif?v=1")).toEqual([]);
   });
 
+  it("has for who wears Crystal Cave what stands before its scenes, and what lies on its windows; for nobody else a single file of it", () => {
+    const FOLDER = "/assets/seasons/crystal-cave";
+    const wide = ["sp-room", "mp-room", "mp-lobby"].map((screen) => `${FOLDER}/${screen}.avif?v=1`);
+    const cave = (viewer: Partial<Viewer>) => assetsAhead({ ...GUEST, hasAccount: true, hasTeams: true, ...viewer }).filter((path) => path.includes("crystal-cave"));
+    const layers = ["mp-lobby-left", "mp-lobby-right", "mp-lobby-boat", "mp-lobby-near-right", "drift-1", "drift-2", "sp-room-ring", "sp-room-near-left", "sp-room-near-right", "mp-room-left", "mp-room-right", "mp-room-near-right"];
+    const ahead = cave({ drawn: wide });
+    expect(ahead).toHaveLength(wide.length + layers.length + 1);
+    expect(ahead).toEqual(expect.arrayContaining([...wide, `${FOLDER}/cap.avif?v=1`, ...layers.map((name) => `${FOLDER}/${name}.avif?v=1`)]));
+    for (const path of ahead) expect(existsSync(new URL(`../../public${path.split("?")[0]}`, import.meta.url)), path).toBe(true);
+    // In a window that is higher than wide a screen of it is one picture.
+    const upright = wide.map((path) => path.replace(".avif", "-phone.avif"));
+    expect(cave({ drawn: upright })).toEqual([...upright, `${FOLDER}/cap.avif?v=1`]);
+    // Its picture in the ring round the team's crystal is that of a bonus, not of the look.
+    for (const drawn of [GUEST.drawn, ["/assets/seasons/winter/sp-room.avif?v=1"], ["/assets/backgrounds/sp-room.svg?v=2"]]) expect(cave({ drawn }).filter((path) => path.startsWith(FOLDER) || path.startsWith("/assets/decor/")), drawn[0]).toEqual([]);
+  });
+
   it("has, after the scenes of the season's look that is on, what lies on its windows: the first one opens with it", () => {
     const scenes = ["/assets/seasons/winter/sp-room.avif?v=1", "/assets/seasons/winter/mp-room.avif?v=1"];
     const cap = "/assets/seasons/winter/cap.avif?v=1";

@@ -1,8 +1,9 @@
-import { AVATAR_IDS, avatarFilePath, RANKED_BADGE_LIMIT, rankToBadge, SEASON_LOOKS, STICKER_PACKS, TROPHY_IDS, type PublicLoadout, type SeasonId } from "@domino-poker/shared";
+import { AVATAR_IDS, avatarFilePath, RANKED_BADGE_LIMIT, rankToBadge, STICKER_PACKS, TROPHY_IDS, type PublicLoadout, type SeasonId } from "@domino-poker/shared";
 
 import { SPINNING_COIN } from "../../components/CoinGif";
 import { WINNER_GIFS } from "../../components/WinnerGif";
 import { effectFiles, PLACE_SOUNDS, TABLE_SOUNDS, type EffectFiles } from "../audio/effectFiles";
+import { cavePicture, cavePieces } from "../background/cave";
 import { MOTION, starPictures } from "../background/motion";
 import { bossFaceClip, bossFigureClip } from "../boss/bossArt";
 import { BOSS_MOODS } from "../boss/bossMoods";
@@ -19,6 +20,7 @@ import type { TeamAhead } from "../teams/crystal";
 import { crystalGrowth, crystalPictures, LAMP_LIGHT } from "../teams/crystalPictures";
 import { FILMS } from "../teams/films";
 import { soundOf } from "../teams/newLevel";
+import { SCENE_LOOKS } from "../theme";
 import { treePicture } from "../tree/treeArt";
 
 /** Whose browser it is, as far as it decides what they will see next. */
@@ -52,16 +54,18 @@ const BOSS_CLIPS: readonly string[] = [
   ...BOSSES.flatMap(({ id }) => (["idle", ...BOSS_MOODS] as const).map((mood) => bossFaceClip(id, mood)))
 ];
 
-/** The pictures that lie on the still picture of a table, for who has a look on that has some: the standard one, and Twilight. */
-const piecesOf = (drawn: readonly string[]): readonly string[] =>
-  (["sp-room", "mp-room"] as const).flatMap((screen) => {
+/** The pictures that lie on the still picture of a screen, for who has a look on that has some: the standard one and Twilight at the tables, and Crystal Cave, which stands before the rooms too. */
+const piecesOf = (drawn: readonly string[]): readonly string[] => [
+  ...(["sp-room", "mp-room"] as const).flatMap((screen) => {
     const isDrawn = (folder: string): boolean => drawn.some((path) => path.startsWith(`/assets/backgrounds/${folder}${screen}.svg`));
     return [...(isDrawn("") ? MOTION[screen].pieces.map(({ picture }) => picture) : []), ...(isDrawn("themes/twilight/") ? starPictures(screen) : [])];
-  });
+  }),
+  ...(["sp-room", "mp-room", "mp-lobby"] as const).flatMap((screen) => (drawn.includes(cavePicture(screen)) ? cavePieces(screen) : []))
+];
 
-/** What a season's look leaves on every window, for who has that look on: the scenes that are drawn are then the season's. */
+/** What the look of a season or of Crystal Cave leaves on every window, for who has that look on: the scenes that are drawn are then its own. */
 const capsOf = (drawn: readonly string[]): readonly string[] =>
-  SEASON_LOOKS.map((season) => `/assets/seasons/${season}`).flatMap((folder) => (drawn.some((path) => path.startsWith(`${folder}/`)) ? `${folder}/cap.avif?v=1` : []));
+  SCENE_LOOKS.map((look) => `/assets/seasons/${look}`).flatMap((folder) => (drawn.some((path) => path.startsWith(`${folder}/`)) ? `${folder}/cap.avif?v=1` : []));
 
 const parcelsOf = (hasAccount: boolean, files: EffectFiles): readonly string[] =>
   hasAccount ? [...PARCEL_PICTURES, ...PLACE_SOUNDS.parcel.flatMap((name) => files[name])] : [];

@@ -1,5 +1,6 @@
-import { getWearable, SEASON_SETS, THEME_SLUGS, themeItemId, type SeasonId, type StoreItem, type ThemeSlug } from "@domino-poker/shared";
+import { crystalBonus, getWearable, SEASON_SETS, THEME_SLUGS, themeItemId, type SeasonId, type StoreItem, type ThemeSlug } from "@domino-poker/shared";
 
+import { AUTH_TOKEN_STORAGE_KEY } from "./auth/tokenKey";
 import { readLocalStorage, removeLocalStorage, writeLocalStorage } from "./safeStorage";
 
 /**
@@ -11,19 +12,22 @@ import { readLocalStorage, removeLocalStorage, writeLocalStorage } from "./safeS
  *
  * The themes are sold in the store, so its catalogue lists and names them. Jaunu pievieno:
  * (1) prece `store-catalog.ts`; (2) bloki `[data-theme="<id>"]` `tokens.css` un attēli.
- * The look of a season is a theme too. It is not sold but earned (`REWARDS`), and its
+ * The look of a season is a theme too, and so is Crystal Cave. They are not sold but earned (`REWARDS`), and their
  * backgrounds are still pictures.
  */
 export type ThemeId = "default" | ThemeSlug | SceneLook;
 
 /**
  * The looks that have pictures of their own for every screen, each worn as the reward `reward.theme.<id>`. One that is
- * no season is added here: it is then a theme like the others, and the type check and the tests name what it still lacks.
+ * no season is named here by itself, like Crystal Cave, which a team's crystal opens.
  */
-export const SCENE_LOOKS = Object.keys(SEASON_SETS) as readonly SeasonId[];
+export const SCENE_LOOKS = [...(Object.keys(SEASON_SETS) as SeasonId[]), "crystal-cave"] as const;
 
 /** What a screen looks like. Which season it is by the calendar, and whose collection something belongs to, is `SeasonId`. */
 export type SceneLook = (typeof SCENE_LOOKS)[number];
+
+/** What a team's crystal opens is its members' for as long as they are in the team, so never a guest's. */
+const OF_A_TEAM = SCENE_LOOKS.filter((look) => crystalBonus(`reward.theme.${look}`) !== undefined);
 
 export const DEFAULT_THEME: ThemeId = "default";
 export const THEME_STORAGE_KEY = "domino-poker-theme";
@@ -112,15 +116,17 @@ export function applyTheme(id: ThemeId): void {
  */
 export function getThemeBootstrapScript(): string {
   // Visas reģistrētās tēmas (pre-paint nevar pārbaudīt īpašumtiesības; kad konts ir zināms,
-  // lapu pārzīmē `useAccountTheme`).
+  // lapu pārzīmē `useAccountTheme`). A guest is known at once, by the token that is not there.
   const validIds = JSON.stringify(THEME_IDS);
   const key = JSON.stringify(THEME_STORAGE_KEY);
   const fallback = JSON.stringify(DEFAULT_THEME);
+  const ofATeam = JSON.stringify(OF_A_TEAM);
+  const token = JSON.stringify(AUTH_TOKEN_STORAGE_KEY);
   // The second try: a weak computer, and a system that asks for less motion, get `data-theme-motion="static"`.
   // It stops slams, victories and the lens of the glass. The backgrounds need no such help and do not hear it.
   return (
     `(function(){var r=document.documentElement;` +
-    `try{var t=localStorage.getItem(${key});if(t&&t!==${fallback}&&${validIds}.indexOf(t)!==-1){r.dataset.theme=t;}}catch(e){}` +
+    `try{var t=localStorage.getItem(${key});if(t&&t!==${fallback}&&${validIds}.indexOf(t)!==-1&&(${ofATeam}.indexOf(t)===-1||localStorage.getItem(${token}))){r.dataset.theme=t;}}catch(e){}` +
     `try{var w=(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)` +
     `||(navigator.deviceMemory&&navigator.deviceMemory<=2)` +
     `||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4);` +

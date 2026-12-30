@@ -45,7 +45,7 @@ it("are said by every screen in every look: one that left a colour out would hav
   const css = ["tokens.css", ...readdirSync(join(styles, "seasons")).filter((file) => file !== "every.css").map((file) => `seasons/${file}`)].map((file) => readFileSync(join(styles, file), "utf8").replace(/\/\*[\s\S]*?\*\//gu, "")).join("\n");
   const blocks = [...css.matchAll(/([^{};]+)\{([^{}]*--primary:[^{}]*)\}/gu)].map(([, selectors, body]) => ({ selectors: selectors!.split(",").map((one) => one.trim()), body: body! }));
   const looks = [...new Set([...css.matchAll(/\[data-theme="(\w[\w-]*)"\]/gu)].map(([, look]) => look!))];
-  expect(looks.length).toBe(10);
+  expect(looks.length).toBe(11);
   const screens = [".lobbyShell", ".mpLobby", ".gameShell.spRoomBg", ".gameShell.mpRoomBg"];
   const said = (selector: string): readonly string[] => blocks.filter(({ selectors }) => selectors.includes(selector)).flatMap(({ body }) => [...body.matchAll(/(--[\w-]+)\s*:/gu)].map(([, name]) => name!));
   // No colour that all of them have is left behind.

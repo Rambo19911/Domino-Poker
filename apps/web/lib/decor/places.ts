@@ -5,6 +5,7 @@
  * A place is the part of a screen its decor lies in, and its numbers are pixels in a region of the size
  * `region`. In a region of another size `boxIn` lays the pieces out.
  */
+import type { SceneLook } from "../theme";
 
 export type Size = readonly [width: number, height: number];
 
@@ -480,7 +481,7 @@ const drifts = (left: number, right: number): readonly Corner[] => [
 /** Under the goods of a shelf. A shelf that is full has none, as it has no object. */
 const SHELF: readonly Corner[] = [{ picture: "bottom", side: "left", width: 330, yields: true }];
 
-/** What every season puts into the corners of the places, each its own two pictures. Without a season's look there are none. */
+/** What every season puts into the corners of the places, each its own two pictures. */
 export const CORNERS: Readonly<Partial<Record<PlaceName, readonly Corner[]>>> = {
   lobby: drifts(360, 230),
   classicList: [
@@ -508,6 +509,15 @@ export const CORNERS: Readonly<Partial<Record<PlaceName, readonly Corner[]>>> = 
   "store.banner": SHELF,
   "store.bot_assistant": SHELF
 };
+
+/** On these Crystal Cave has crystals of its own in the same corners, near the eye. */
+const CAVE_STANDS: ReadonlySet<PlaceName> = new Set(["lobby", "mpShell", "waitingRoom", "table"]);
+
+/** What lies in the corners of a place in a look. Without pictures of its own (`base`) it has nothing there. */
+export function cornersOf(place: PlaceName, look: "base" | SceneLook): readonly Corner[] {
+  const isFree = look !== "base" && !(look === "crystal-cave" && CAVE_STANDS.has(place));
+  return (isFree ? CORNERS[place] : undefined) ?? [];
+}
 
 /** The acorn, the sprout and the sapling stand on the pedestal of `treeScene`, higher than the ground by `lift` pixels of the scene. The larger trees have a base of their own. */
 export const PEDESTAL = { steps: [0, 1, 2], lift: 78 } as const;

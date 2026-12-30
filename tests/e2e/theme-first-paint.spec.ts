@@ -53,6 +53,24 @@ test("the browser's offer to install the game is caught before Next has come", a
   expect(caught).toBe(true);
 });
 
+// Crystal Cave is its player's while they are in the team that has it: a guest is in none.
+test("a guest whose browser still keeps Crystal Cave never sees it, and nothing of it is loaded", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (request) => void (request.url().includes("crystal-cave") && asked.push(request.url())));
+  await page.addInitScript(() => localStorage.setItem("domino-poker-theme", "crystal-cave"));
+  const letNextComeIn = await holdBackNext(page);
+  await page.goto("/", { waitUntil: "commit" });
+  await firstPicture(page);
+  const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+  expect(await theme(), "in the first picture").toBeUndefined();
+
+  letNextComeIn();
+  await takenOver(page);
+  await expect(page.locator('.lobbyShell > .backgroundMotion[data-look="default"]')).toBeAttached();
+  await page.waitForLoadState("networkidle");
+  expect([await theme(), asked]).toEqual([undefined, []]);
+});
+
 /** A browser that keeps Twilight and Glass from an earlier visit. */
 async function keepLook(page: Page): Promise<void> {
   await page.addInitScript(() => {

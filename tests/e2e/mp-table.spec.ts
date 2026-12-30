@@ -1,7 +1,7 @@
 import type { PublicLoadout, RoomSeatView, RoomView, ServerEvent } from "@domino-poker/shared";
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
+import { SCENE_LOOKS } from "../../apps/web/lib/theme";
 import { THEME_SLUGS } from "../../packages/shared/src/store-catalog";
-import { SEASON_LOOKS } from "@domino-poker/shared";
 import { serverPort } from "./ports";
 import { readings } from "./readable";
 import { samePicture } from "./same-picture";
@@ -137,7 +137,7 @@ test("the table says in words that can be read, in every look, that a trump was 
   await expect(said).toHaveText("Trump");
   await page.addStyleTag({ content: "nextjs-portal { display: none }" });
   const unread: string[] = [];
-  for (const look of [null, ...THEME_SLUGS, ...SEASON_LOOKS]) {
+  for (const look of [null, ...THEME_SLUGS, ...SCENE_LOOKS]) {
     if (look !== null) await putOn(page, look);
     // Words that are not found at all are not read either.
     const contrast = (await readings(page, said))[0]?.contrast ?? 0;

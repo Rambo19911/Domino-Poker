@@ -1,7 +1,7 @@
-import { SEASON_LOOKS } from "@domino-poker/shared";
 import { expect, type Locator, type Page } from "@playwright/test";
 
 import { PLACES, seenOf, type Box, type Piece, type PlaceName } from "../../apps/web/lib/decor/places";
+import { SCENE_LOOKS } from "../../apps/web/lib/theme";
 import { serverPort } from "./ports";
 import { pressUntil } from "./press-until";
 import { readings } from "./readable";
@@ -134,7 +134,7 @@ export async function wear(page: Page, look: string): Promise<void> {
     const scenes = [...document.querySelectorAll(".lobbyShell, .mpLobby, .gameShell")].flatMap((screen) => [...getComputedStyle(screen).backgroundImage.matchAll(/url\("([^"]+)"\)/gu)].map(([, url]) => url!));
     await Promise.all(scenes.map((url) => Object.assign(new Image(), { src: url }).decode()));
   });
-  const decor = SEASON_LOOKS.some((season) => season === look) ? look : "base";
+  const decor = SCENE_LOOKS.some((scene) => scene === look) ? look : "base";
   await expect(page.locator(`.decor:not([data-look="${decor}"]), .decorPicture:not([data-ready])`)).toHaveCount(0);
   await page.waitForTimeout(300);
 }

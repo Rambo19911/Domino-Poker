@@ -324,11 +324,17 @@ describe("shop art", () => {
     expect((["winter", "spring", "summer", "autumn"] as const).filter((season) => !isPublicFile(clubScenePath(season)))).toEqual([]);
   });
 
-  it.each(["winter", "spring", "summer", "autumn"])("shows the look of %s with its own still pictures, and no layer over them", (season) => {
+  it.each(["winter", "spring", "summer", "autumn", "crystal-cave"])("shows the look of %s with its own still pictures, and no layer over them", (season) => {
     expect(themeArt(`reward.theme.${season}`)).toEqual({
       lobby: { src: `/assets/seasons/${season}/look-cup.avif?v=1`, scrim: 0 },
       table: { src: `/assets/seasons/${season}/look-table.avif?v=1`, scrim: 0 }
     });
+  });
+
+  it("shows Crystal Cave by one small picture in its box, where a view of the game would have a frame round it, and loads that ahead for nobody", () => {
+    expect([picturePath("reward.theme.crystal-cave"), artPath("reward.theme.crystal-cave")]).toEqual(["/assets/teams/bonus/B09-crystal-cave.avif", undefined]);
+    expect(isPublicFile(picturePath("reward.theme.crystal-cave"))).toBe(true);
+    expect(cardPicture("theme", getWearable("reward.theme.crystal-cave") ?? null)).toEqual(themeArt("reward.theme.crystal-cave").lobby);
   });
 
   it("has a file for every reward that is shown as a picture", () => {
@@ -358,7 +364,7 @@ describe("shop art", () => {
   });
 
   it("has a still picture for all that the crystal of a team opens and the game does not draw yet, small enough to come as it is asked for, and none for anything else", () => {
-    const drawn = ["reward.back.frozen-crest", "reward.plate.crystal", "reward.entrance.grand"];
+    const drawn = ["reward.back.frozen-crest", "reward.plate.crystal", "reward.entrance.grand", "reward.theme.crystal-cave"];
     const toCome = CRYSTAL_BONUSES.filter(({ id }) => !drawn.includes(id));
     for (const { id } of toCome) {
       const still = stillOf(id);

@@ -13,7 +13,7 @@ export async function watchLooks(page: Page): Promise<void> {
     const ask = (): void => {
       for (const shell of document.querySelectorAll(".lobbyShell, .mpLobby, .spRoomBg, .mpRoomBg")) {
         const { backgroundImage } = getComputedStyle(shell);
-        const picture = /\/themes\/([\w-]+)\/|\/seasons\/(\w+)\//u.exec(backgroundImage)?.slice(1).find(Boolean) ?? "default";
+        const picture = /\/themes\/([\w-]+)\/|\/seasons\/([\w-]+)\//u.exec(backgroundImage)?.slice(1).find(Boolean) ?? "default";
         const layers = [...shell.querySelectorAll<HTMLElement>(":scope > .backgroundMotion")].filter((layer) => layer.getClientRects().length > 0).map((layer) => layer.dataset.look);
         if (layers.length > 1 || (layers.length === 1 && layers[0] !== picture)) mixed.add(`${layers.join(" and ")} over the picture of ${picture}`);
       }

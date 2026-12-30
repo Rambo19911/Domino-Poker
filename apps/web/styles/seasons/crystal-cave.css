@@ -1,0 +1,136 @@
+/* The look of Crystal Cave, which a team's crystal opens at level 29: all that it changes on a screen, but for what moves
+   there (background-motion.css). Its lines are those of a season's look, and seasons/winter.css says what each is for:
+   amethyst for what one presses and plays on, old gold for every line and accent, the dark of the stone under the words. */
+
+/* ---- The four screens: a great cave with a lake, a grotto where a boat lies, a hollow stone, a gate between two walls. ---- */
+[data-theme="crystal-cave"] .lobbyShell,
+[data-theme="crystal-cave"] .mpLobby,
+[data-theme="crystal-cave"] .gameShell.spRoomBg,
+[data-theme="crystal-cave"] .gameShell.mpRoomBg {
+  --scrim: 0;
+  --primary: #f2cf8e; --primary-rgb: 242 207 142;
+  --surface: #35195c; --surface-rgb: 53 25 92;
+  --surface-floating: #44226f; --surface-floating-rgb: 68 34 111;
+  --felt: #28134a; --felt-rgb: 40 19 74;
+  --wheel-arc-top-rgb: 74 36 124; --wheel-arc-bottom-rgb: 44 20 82;
+  --tile-back: #44226f; --tile-back-rgb: 68 34 111;
+  /* Lighter than in the other looks: the numbers of coins lie on lit stone. */
+  --coin: #ecc866; --coin-rgb: 236 200 102;
+  --decor-deep: #6a34c4;
+  --corner-light: #7d6fa8;
+  /* The layers over the lobby, and the Weekly Cup's own words for its state. */
+  --cup-live: #ff5d73; --cup-live-rgb: 255 93 115;
+  --cup-gold: #f6ecc8; --cup-gold-rgb: 246 236 200;
+  --cup-through: #f2cf8e; --cup-through-rgb: 242 207 142;
+  --cup-out: #a79fba; --cup-out-rgb: 167 159 186;
+  --cup-line: #efe9f8; --cup-line-rgb: 239 233 248;
+  --cup-layer: #0d0819; --cup-layer-rgb: 13 8 25;
+}
+
+[data-theme="crystal-cave"] .lobbyShell {
+  --bg-lobby: url("/assets/seasons/crystal-cave/lobby.avif?v=1");
+}
+
+[data-theme="crystal-cave"] .mpLobby {
+  --bg-mp-lobby: url("/assets/seasons/crystal-cave/mp-lobby.avif?v=1");
+}
+
+[data-theme="crystal-cave"] .gameShell.spRoomBg {
+  --bg-sp-room: url("/assets/seasons/crystal-cave/sp-room.avif?v=1");
+}
+
+[data-theme="crystal-cave"] .gameShell.mpRoomBg {
+  --bg-mp-room: url("/assets/seasons/crystal-cave/mp-room.avif?v=1");
+}
+
+@media (orientation: portrait) {
+  [data-theme="crystal-cave"] .lobbyShell {
+    --bg-lobby: url("/assets/seasons/crystal-cave/lobby-phone.avif?v=1");
+  }
+
+  [data-theme="crystal-cave"] .mpLobby {
+    --bg-mp-lobby: url("/assets/seasons/crystal-cave/mp-lobby-phone.avif?v=1");
+  }
+
+  [data-theme="crystal-cave"] .gameShell.spRoomBg {
+    --bg-sp-room: url("/assets/seasons/crystal-cave/sp-room-phone.avif?v=1");
+  }
+
+  [data-theme="crystal-cave"] .gameShell.mpRoomBg {
+    --bg-mp-room: url("/assets/seasons/crystal-cave/mp-room-phone.avif?v=1");
+  }
+}
+
+/* ---- The boxes in windows and at the tables. ---- */
+[data-theme="crystal-cave"] {
+  --overlay: #1f1436; --overlay-rgb: 31 20 54;
+  --dialog-surface: #2c1d49;
+}
+
+/* ---- On every window: a crust of crystals. ---- */
+[data-theme="crystal-cave"],
+[data-theme="crystal-cave"] .glass {
+  --frame-line: #e9c98a;
+  --window-line: rgb(255 255 255 / 0.15);
+  --cap-image: url("/assets/seasons/crystal-cave/cap.avif?v=1");
+  --cap-slice: 209 353 0 600;
+  --cap-width: calc(104px * var(--cap-scale)) calc(176px * var(--cap-scale)) 0 calc(300px * var(--cap-scale));
+  --cap-top: calc(56px * var(--cap-scale));
+  --cap-bottom: 0px;
+  --cap-side: calc(12px * var(--cap-scale));
+  --cap-outset: var(--cap-top) var(--cap-side) 0 var(--cap-side);
+}
+
+/* ---- Words that lie on lit stone bring their own dark with them, a soft cloud without an edge. ---- */
+
+/* Beside a face at a table: on which crystals they lie depends on the window. */
+[data-theme="crystal-cave"] .playerStats {
+  background: rgb(var(--cup-layer-rgb) / 0.86);
+  border-radius: 10px;
+  box-shadow: 0 0 12px 7px rgb(var(--cup-layer-rgb) / 0.86);
+}
+
+/* Under two of the lobby's emblems, where in a low window a crystal lies behind their names, and the tag after a team's longest name: it ends on the crystals of the marble. */
+[data-theme="crystal-cave"] :is(.bossBranchWheel .bossBranchName, .pyrBranchState, .tmNewName small) {
+  background: rgb(var(--cup-layer-rgb) / 0.6);
+  border-radius: 8px;
+  box-shadow: 0 0 9px 5px rgb(var(--cup-layer-rgb) / 0.6);
+}
+
+@media (max-width: 899px) {
+  /* On a phone the lobby's words lie on the lit walls at both its sides, and the name of the waiting room on crystals. */
+  [data-theme="crystal-cave"] :is(.cupBranchText, .gameBranchText, .compactRoundHeader > :first-child, .lobbyPlate > span:last-child, .lobbyProfileStat, .mpWaitingTop h2) {
+    background: rgb(var(--cup-layer-rgb) / 0.66);
+    border-radius: 8px;
+    box-shadow: 0 0 8px 4px rgb(var(--cup-layer-rgb) / 0.66);
+  }
+
+  /* The cloud is as long as the words. */
+  [data-theme="crystal-cave"] .mpWaitingTop h2 {
+    width: fit-content;
+  }
+
+  [data-theme="crystal-cave"] .lobbyProfileBalance {
+    background: linear-gradient(rgb(var(--coin-rgb) / 0.14) 0 0), rgb(var(--cup-layer-rgb) / 0.8);
+  }
+}
+
+/* The three windows of the rooms are glass before lanterns and lit crystals. On a small screen they cover nearly all of these: there the glass is darker. */
+[data-theme="crystal-cave"] .mpColumn {
+  background: rgb(var(--overlay-rgb) / 0.5);
+}
+
+@media (max-width: 1600px) {
+  [data-theme="crystal-cave"] .mpColumn {
+    background: rgb(var(--cup-layer-rgb) / 0.74);
+  }
+}
+
+/* A room in play steps back by its words, not by its ground, or the lantern shines through it. */
+[data-theme="crystal-cave"] .mplRow.isLocked {
+  opacity: 1;
+}
+
+[data-theme="crystal-cave"] .mplRow.isLocked > * {
+  opacity: 0.8;
+}

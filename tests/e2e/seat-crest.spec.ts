@@ -1,4 +1,4 @@
-import { CREST_SIZES, parseCrest, SEASON_LOOKS, type PublicLoadout, type RoomSeatView, type WornCrest } from "@domino-poker/shared";
+import { CREST_SIZES, parseCrest, type PublicLoadout, type RoomSeatView, type WornCrest } from "@domino-poker/shared";
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 
 import { drawCrest } from "../../apps/server/src/teams/crestImage";
@@ -6,6 +6,7 @@ import { fivesFrame, fivesTable, human, listFrame, playingTable, roomFrame, stat
 import { seatFrame, seatsOf } from "../../apps/web/test/cup/table/messages";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { asMember } from "../../apps/web/test/teams/answers";
+import { SCENE_LOOKS } from "../../apps/web/lib/theme";
 import { THEME_SLUGS } from "../../packages/shared/src/store-catalog";
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE, mockCup, STATES } from "./cup-mocks";
@@ -304,7 +305,7 @@ const ROOM = KINDS.find(({ name }) => name === "room")!;
 const BOTS = KINDS.find(({ name }) => name === "bots")!;
 const [COMPUTER, , PHONE] = SIZES;
 /** The standard look, those of the Store and those of the seasons. */
-const LOOKS = ["", ...THEME_SLUGS, ...SEASON_LOOKS];
+const LOOKS = ["", ...THEME_SLUGS, ...SCENE_LOOKS];
 
 for (const size of [COMPUTER, PHONE])
   test(`in every look of the game, ${size.width} px: the crests stand where they stood, and over nothing`, async ({ page }) => {

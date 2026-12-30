@@ -1,6 +1,6 @@
-/* What every season needs, whatever is in its pictures: words and signs that lie on the scene itself, on the decor or
+/* What the look of every season needs, and that of Crystal Cave, whatever is in its pictures: words and signs that lie on the scene itself, on the decor or
    on what is left on a window. A season's own stylesheet has only its colours, its pictures and what it alone needs. */
-:is([data-theme="winter"], [data-theme="spring"], [data-theme="summer"], [data-theme="autumn"]) {
+:is([data-theme="winter"], [data-theme="spring"], [data-theme="summer"], [data-theme="autumn"], [data-theme="crystal-cave"]) {
   /* What lies on a window ends behind its title, an icicle or a leaf: the window's own dark keeps the words and the
      icon apart from it. */
   .glass h2 {

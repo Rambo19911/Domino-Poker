@@ -22,7 +22,7 @@ for (const [name, screen] of Object.entries(SCREENS) as [string, Screen][])
     });
 
 /** The looks whose pictures stand still and have what moves on them in a layer. */
-const LAYERED: readonly string[] = ["default", ...THEME_SLUGS];
+const LAYERED: readonly string[] = ["default", ...THEME_SLUGS, "crystal-cave"];
 
 for (const [name, screen] of Object.entries(SCREENS) as [string, Screen][])
   test(`what moves on the background of ${name} goes with the look, from each to the next`, async ({ page }) => {
@@ -35,7 +35,7 @@ for (const [name, screen] of Object.entries(SCREENS) as [string, Screen][])
     await expect(layer).toHaveCount(0, { timeout: 60_000 });
     await page.evaluate(() => delete document.documentElement.dataset.theme);
     await expect(layer).toHaveAttribute("data-look", "default", { timeout: 60_000 });
-    for (const look of ["default", "bubbles", "confetti", "luminous", "pop-out", "rain", "twilight", "winter", "bubbles", "default"]) {
+    for (const look of ["default", "bubbles", "confetti", "luminous", "pop-out", "rain", "twilight", "crystal-cave", "winter", "crystal-cave", "bubbles", "default"]) {
       // The picture's address and the layer in the first frame that is drawn with the look.
       const seen = await page.evaluate(
         ([shell, theme]) =>

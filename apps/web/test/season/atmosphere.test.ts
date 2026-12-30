@@ -4,7 +4,7 @@ import { SEASON_LOOKS, type SeasonId } from "@domino-poker/shared";
 
 import { atmosphereOf, type Atmosphere } from "../../lib/season/atmosphere";
 import { readySeasons } from "../../lib/season/ready";
-import { THEME_IDS, type ThemeId } from "../../lib/theme";
+import { isSoldTheme, SCENE_LOOKS, THEME_IDS, type ThemeId } from "../../lib/theme";
 
 type Facts = Parameters<typeof atmosphereOf>[0];
 type Drift = Atmosphere["drift"];
@@ -26,7 +26,8 @@ const ROWS: readonly (readonly [ThemeId, Drift, Drift, Drift, Drift])[] = [
   ["rain", "none", "none", "none", "none"],
   ["confetti", "none", "none", "none", "none"],
   ["bubbles", "none", "none", "none", "none"],
-  ["luminous", "none", "none", "none", "none"]
+  ["luminous", "none", "none", "none", "none"],
+  ["crystal-cave", "none", "none", "none", "none"]
 ];
 
 describe("which atmosphere a screen has", () => {
@@ -39,14 +40,17 @@ describe("which atmosphere a screen has", () => {
     expect(ROWS.map(([theme]) => theme).sort()).toEqual([...THEME_IDS].sort());
   });
 
-  it("with a season's look it is that season all year, with any other theme the season it is", () => {
+  /** The themes that have no scene of their own. */
+  const PLAIN_THEMES = THEME_IDS.filter((id) => id === "default" || isSoldTheme(id));
+
+  it("with a season's look it is that season all year, in Crystal Cave the Cave's, with any other theme that of the season it is", () => {
     const seasonsWith = (theme: ThemeId) => SEASONS.map((season) => atmosphereOf({ ...PLAIN, theme, season })?.look);
-    for (const look of SEASONS) expect(seasonsWith(look)).toEqual([look, look, look, look]);
-    for (const theme of THEME_IDS.filter((id) => !SEASONS.some((season) => season === id))) expect(seasonsWith(theme)).toEqual(SEASONS);
+    for (const look of SCENE_LOOKS) expect(seasonsWith(look)).toEqual([look, look, look, look]);
+    for (const theme of PLAIN_THEMES) expect(seasonsWith(theme)).toEqual(SEASONS);
   });
 
   it.each(["on", "moves"] as const)("nothing falls anywhere without `%s`, and the season is still known", (fact) => {
-    for (const theme of THEME_IDS) for (const place of ["lobby", "table"] as const) for (const phone of [false, true]) expect(atmosphereOf({ ...PLAIN, theme, place, phone, [fact]: false })).toEqual({ look: SEASONS.find((season) => season === theme) ?? "spring", drift: "none" });
+    for (const theme of THEME_IDS) for (const place of ["lobby", "table"] as const) for (const phone of [false, true]) expect(atmosphereOf({ ...PLAIN, theme, place, phone, [fact]: false })).toEqual({ look: SCENE_LOOKS.find((look) => look === theme) ?? "spring", drift: "none" });
   });
 
   it("there is none of a season that is not ready, worn or not", () => {
@@ -54,6 +58,8 @@ describe("which atmosphere a screen has", () => {
     expect(atmosphereOf({ ...PLAIN, ready: ["winter"] })).toBeNull();
     expect(atmosphereOf({ ...PLAIN, theme: "winter", ready: ["spring"] })).toBeNull();
     expect(atmosphereOf({ ...PLAIN, theme: "rain", ready: [] })).toBeNull();
+    // Crystal Cave is no season: it waits for none.
+    expect(atmosphereOf({ ...PLAIN, theme: "crystal-cave", ready: [] })).toEqual({ look: "crystal-cave", drift: "none" });
     // Worn, it does not wait for the season it is.
     expect(atmosphereOf({ ...PLAIN, theme: "winter", ready: ["winter"] })).toEqual({ look: "winter", drift: "full" });
   });

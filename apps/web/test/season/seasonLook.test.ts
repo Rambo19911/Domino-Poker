@@ -11,7 +11,7 @@ import { themeArt } from "../../lib/store/shopArt";
 import { SCENE_LOOKS, type SceneLook } from "../../lib/theme";
 
 /**
- * A season's look is a stylesheet and a folder of pictures. What the stylesheet leaves out is not seen as a fault:
+ * The look of a season, and of the Cave, is a stylesheet and a folder of pictures. What the stylesheet leaves out is not seen as a fault:
  * the screen is drawn in the standard green there. So it is asked here as the browser asks it.
  */
 
@@ -25,7 +25,8 @@ type Shell = keyof typeof SCREENS;
 const SHELLS = Object.keys(SCREENS) as readonly Shell[];
 
 /** How large a picture is, and how many KB of 1024 bytes it may weigh. */
-const FILES: Readonly<Record<string, { readonly size: readonly [number, number] | undefined; readonly maxKB: number }>> = {
+type Files = Readonly<Record<string, { readonly size: readonly [number, number] | undefined; readonly maxKB: number }>>;
+const FILES: Files = {
   ...Object.fromEntries(Object.values(SCREENS).flatMap((name) => [[`${name}.avif`, { size: [1920, 1080], maxKB: 220 }], [`${name}-phone.avif`, { size: [1080, 1920], maxKB: 120 }]])),
   "cap.avif": { size: undefined, maxKB: 65 },
   // Taken from the game by tests/e2e/season-shots.spec.ts.
@@ -34,6 +35,16 @@ const FILES: Readonly<Record<string, { readonly size: readonly [number, number] 
   "drift-1.avif": { size: [384, 192], maxKB: 40 },
   "drift-2.avif": { size: [384, 192], maxKB: 40 }
 };
+/** In the Cave a screen has walls and near crystals of its own besides, and what floats across it is seen five times as large as what falls in a season. */
+const CAVE_FILES: Files = {
+  ...FILES,
+  "drift-1.avif": { size: [768, 384], maxKB: 40 },
+  "drift-2.avif": { size: [768, 384], maxKB: 40 },
+  ...Object.fromEntries(
+    ["lobby-left", "lobby-right", "lobby-near-left", "lobby-near-right", "mp-lobby-left", "mp-lobby-right", "mp-lobby-boat", "mp-lobby-near-right", "sp-room-ring", "sp-room-near-left", "sp-room-near-right", "mp-room-left", "mp-room-right", "mp-room-near-right"].map((name) => [`${name}.avif`, { size: undefined, maxKB: 120 }])
+  )
+};
+const filesOf = (look: SceneLook): Files => (look === "crystal-cave" ? CAVE_FILES : FILES);
 
 /** What Twilight, a look that is sold, says of a screen: every colour the standard look would show through otherwise. */
 function toldByTwilight(shell: Shell): readonly string[] {
@@ -132,8 +143,9 @@ describe.each(SCENE_LOOKS)("the look of %s", (season) => {
   });
 
   it("has all its pictures, and no others, each of its size and none too heavy", async () => {
-    expect(readdirSync(folder).sort()).toEqual(Object.keys(FILES).sort());
-    for (const [name, { size, maxKB }] of Object.entries(FILES)) {
+    const files = filesOf(season);
+    expect(readdirSync(folder).sort()).toEqual(Object.keys(files).sort());
+    for (const [name, { size, maxKB }] of Object.entries(files)) {
       const { width, height } = await sharp(join(folder, name)).metadata();
       if (size !== undefined) expect([width, height], name).toEqual(size);
       expect(statSync(join(folder, name)).size, name).toBeLessThanOrEqual(maxKB * 1024);

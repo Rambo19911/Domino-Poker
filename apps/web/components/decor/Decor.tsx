@@ -1,6 +1,6 @@
 import { useCallback, useId, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 
-import { boxIn, CORNERS, PLACES, scaleIn, TILES, type Box, type Corner, type ObjectName, type Piece, type Place, type PlaceName, type Rays, type Size } from "../../lib/decor/places";
+import { boxIn, cornersOf, PLACES, scaleIn, TILES, type Box, type Corner, type ObjectName, type Piece, type Place, type PlaceName, type Rays, type Size } from "../../lib/decor/places";
 import { still } from "../../lib/still";
 import { isSoldTheme, type SceneLook, type ThemeId } from "../../lib/theme";
 import { useTheme } from "../../lib/useTheme";
@@ -26,7 +26,6 @@ export function Decor({ place, full }: DecorProps) {
 /** Whose pictures are drawn. A scene has its own of everything; the other themes give their colour to those of the standard look. */
 type Look = "base" | SceneLook;
 const lookOf = (theme: ThemeId): Look => (theme === "default" || isSoldTheme(theme) ? "base" : theme);
-const cornersOf = (place: PlaceName, look: Look): readonly Corner[] => (look === "base" ? [] : (CORNERS[place] ?? []));
 
 function Scene({ place, look, full }: DecorProps & { readonly look: Look }) {
   const { region, pieces, below = 0 }: Place = PLACES[place];

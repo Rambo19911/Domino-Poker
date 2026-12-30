@@ -286,6 +286,21 @@ describe("in the look of a season", () => {
     }
   });
 
+  it("Crystal Cave has crystals of its own near the eye on its four screens: no picture is asked for the corners there, and everywhere else it has all that a season has", () => {
+    applyTheme("crystal-cave");
+    const isOwn = (place: PlaceName): boolean => {
+      render(<Decor place={place} full={false} />);
+      const [width, height] = PLACES[place].region;
+      if (root() !== null) resize(width, height);
+      const found = corners().map((corner) => pictureIn(corner).getAttribute("src")!);
+      expect(sources().filter((src) => !src.startsWith("/assets/decor/crystal-cave/")), place).toEqual([]);
+      cleanup();
+      expect([0, CORNERS[place]!.length], place).toContain(found.length);
+      return found.length === 0;
+    };
+    expect((Object.keys(CORNERS) as PlaceName[]).filter(isOwn).sort()).toEqual(["lobby", "mpShell", "table", "waitingRoom"]);
+  });
+
   it.each(Object.keys(CORNERS) as PlaceName[])("%s has as many corners as it was given", (place) => {
     applyTheme("winter");
     decor(place);

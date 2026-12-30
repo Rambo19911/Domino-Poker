@@ -24,10 +24,13 @@ describe("LoadoutService", () => {
   let crests: Map<string, WornCrest>;
   /** How often the database was asked for a choice. */
   let reads: number;
+  /** That of the crystal of the player's team; undefined: they are in none. */
+  let level: number | undefined;
 
   beforeEach(() => {
     rows = new Map();
     crests = new Map();
+    level = undefined;
     reads = 0;
     owned = [STEEL, GOLD, BUBBLES];
     now = 1_000;
@@ -41,7 +44,7 @@ describe("LoadoutService", () => {
       },
       putLoadout: async (userId, loadout) => void rows.set(userId, loadout)
     };
-    loadouts = new LoadoutService({ store, wallet: { listOwnedItems: async () => owned, bossPoints: async () => 0 }, crestOf: (userId) => crests.get(userId), clock: () => now });
+    loadouts = new LoadoutService({ store, wallet: { listOwnedItems: async () => owned, bossPoints: async () => 0 }, teams: { factsOf: async () => (level === undefined ? undefined : { team: "Night Owls", level }) }, crestOf: (userId) => crests.get(userId), clock: () => now });
   });
 
   it("puts the crest of the player's team on every look of theirs, the one of now also on a look that is remembered", async () => {
@@ -117,6 +120,20 @@ describe("LoadoutService", () => {
     const ready = SEASON_LOOKS.includes(season);
     expect((await loadouts.view("u1")).loadout).toEqual(ready ? { theme } : {});
     expect(await loadouts.save("u1", { theme })).toMatchObject(ready ? { ok: true } : { ok: false, error: "not_owned" });
+  });
+
+  it("lets a member of a team whose crystal has reached level 29 wear Crystal Cave; who leaves has the standard look, and back in such a team the Cave again", async () => {
+    const theme = "reward.theme.crystal-cave";
+    owned.push("theme.rain");
+    await loadouts.save("u1", { theme: "theme.rain" });
+    level = 28;
+    expect(await loadouts.save("u1", { theme })).toEqual({ ok: false, error: "not_owned" });
+    level = 29;
+    expect(await loadouts.save("u1", { frame: STEEL, theme })).toMatchObject({ ok: true, view: { loadout: { frame: STEEL, theme } } });
+    level = undefined;
+    expect((await loadouts.view("u1")).loadout).toEqual({ frame: STEEL });
+    level = 30;
+    expect((await loadouts.view("u1")).loadout).toEqual({ frame: STEEL, theme });
   });
 
   it("stores nothing of a choice with one bad field", async () => {

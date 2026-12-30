@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 
-import { DAILY_TASKS, SEASON_LOOKS, TEAM_CONFIG, type SeasonId, type social } from "@domino-poker/shared";
+import { DAILY_TASKS, TEAM_CONFIG, type social } from "@domino-poker/shared";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { PUBLIC_PAGES } from "../../apps/web/lib/publicPages";
 import { PUBLIC_ROUTES } from "../../apps/web/lib/site";
-import { THEME_IDS } from "../../apps/web/lib/theme";
+import { SCENE_LOOKS, THEME_IDS, type SceneLook } from "../../apps/web/lib/theme";
 import { weeklyTasks, type TaskChanges } from "../../apps/web/test/boss/weeklyTasks";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { asLeader } from "../../apps/web/test/teams/answers";
@@ -763,10 +763,10 @@ function roomOf(season: string): Room {
   const px = (side: keyof Room): number => Number(new RegExp(`--cap-${side}:\\s*(?:calc\\()?(\\d+)px`, "u").exec(css)![1]);
   return { top: px("top"), bottom: px("bottom"), side: px("side") };
 }
-const CAPS = Object.fromEntries(SEASON_LOOKS.map((season) => [season, roomOf(season)])) as Readonly<Record<SeasonId, Room>>;
+const CAPS = Object.fromEntries(SCENE_LOOKS.map((season) => [season, roomOf(season)])) as Readonly<Record<SceneLook, Room>>;
 
 /** Once a window is open: the page sets the theme of its own accord as it starts. */
-const wear = (page: Page, season: SeasonId | null): Promise<unknown> =>
+const wear = (page: Page, season: SceneLook | null): Promise<unknown> =>
   page.evaluate((id) => (id === null ? delete document.documentElement.dataset.theme : (document.documentElement.dataset.theme = id)), season);
 
 /** A window of the lobby, open and at rest. */
@@ -870,7 +870,7 @@ test("on a phone the Store fills the screen and the settings use its width, in a
 for (const [width, height] of [[1920, 910], [1366, 768], [1366, 600], [844, 390], [390, 844]] as const) {
   test(`what a season leaves on a window is whole on the screen, and behind no word, at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    for (const season of SEASON_LOOKS) {
+    for (const season of SCENE_LOOKS) {
       await page.goto("/");
       await openFromLobby(page, ".lobbySettingsButton", ".settingsDialog");
       await wear(page, season);
@@ -897,7 +897,7 @@ test("a small question stays where it is in every season, and what that leaves o
     if (height === 768) await clickVisiblePlayButton(page, "desktop");
     const question = await openFromLobby(page, ".exitButton", ".exitDialog");
     const place = await question.boundingBox();
-    for (const season of SEASON_LOOKS) {
+    for (const season of SCENE_LOOKS) {
       await wear(page, season);
       expect(await question.boundingBox(), `${season}, ${height}`).toEqual(place);
       const cap = await capOf(question);
@@ -913,7 +913,7 @@ test("a window that is too high for a season gives up room on the side of what t
   await page.setViewportSize({ width: 1366, height: 600 });
   await page.goto("/");
   const settings = await openFromLobby(page, ".lobbySettingsButton", ".settingsDialog");
-  for (const season of SEASON_LOOKS) {
+  for (const season of SCENE_LOOKS) {
     await wear(page, season);
     const { y, height } = (await settings.boundingBox())!;
     const { top, bottom } = CAPS[season];

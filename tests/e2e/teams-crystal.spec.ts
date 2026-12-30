@@ -388,7 +388,7 @@ test.describe("the ring round it", () => {
   for (const level of [24, 30])
     test(`has numbers that are read on the gold and on the stone in every look (level ${level})`, async ({ page }) => {
       await openRing(page, LAPTOP, level);
-      for (const look of ["", "twilight", "rain", "pop-out", "confetti", "bubbles", "luminous", "winter", "spring", "summer", "autumn"]) {
+      for (const look of ["", "twilight", "rain", "pop-out", "confetti", "bubbles", "luminous", "winter", "spring", "summer", "autumn", "crystal-cave"]) {
         await wear(page, look);
         // The hall of a look is painted a moment after it was put on: between the two pictures that are compared all would change.
         await expect.poll(async () => (await readings(page, page.locator(".tmRing small"))).filter(({ contrast }) => contrast >= 4.5).length, look).toBe(10);

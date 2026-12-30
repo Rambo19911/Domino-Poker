@@ -171,6 +171,44 @@ describe("the theme of an account", () => {
   });
 });
 
+describe("Crystal Cave, which is its player's for as long as they are in a team that has it", () => {
+  const CAVE = "reward.theme.crystal-cave";
+  /** What the server says of who wears it, and once they have left the team: it leaves out what is not theirs, and keeps the choice itself. */
+  const inTeam = (): Account => ({ owned: ["theme.rain", CAVE], worn: { theme: CAVE }, saved: true });
+  const outside = (): Account => ({ owned: ["theme.rain"], worn: {}, saved: true });
+
+  it("gives way to the standard look when they leave, not to one they wore before, and the browser keeps nothing of it", async () => {
+    accounts.u1 = { owned: ["theme.rain", CAVE], worn: { theme: "theme.rain" }, saved: true };
+    const { store, leave } = await page();
+    await act(async () => void (await store().wear("theme", CAVE)));
+    expect([look(), kept()]).toEqual(["crystal-cave", "crystal-cave"]);
+    puts = [];
+    // The page hears that something about their team has changed, and asks anew (useCrestNews).
+    accounts.u1 = outside();
+    await act(async () => void (await store().load()));
+    expect([look(), kept()]).toEqual(["default", null]);
+    leave();
+    await page();
+    expect(look()).toBe("default");
+    expect(puts, "nothing is chosen for them").toEqual([]);
+  });
+
+  it("goes as well when they left while the page was closed", async () => {
+    localStorage.setItem(THEME_STORAGE_KEY, "crystal-cave");
+    accounts.u1 = outside();
+    await page();
+    expect([look(), kept(), puts]).toEqual(["default", null, []]);
+  });
+
+  it("is back by itself when they are in such a team again", async () => {
+    accounts.u1 = outside();
+    const { store } = await page();
+    accounts.u1 = inTeam();
+    await act(async () => void (await store().load()));
+    expect([look(), kept(), puts]).toEqual(["crystal-cave", "crystal-cave", []]);
+  });
+});
+
 describe("a theme chosen before accounts kept it", () => {
   beforeEach(() => localStorage.setItem(THEME_STORAGE_KEY, "rain"));
 

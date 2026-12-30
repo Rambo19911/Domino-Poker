@@ -13,10 +13,10 @@ import { applyTheme, THEME_IDS, type ThemeId } from "../../lib/theme";
 
 const css = readFileSync(join(import.meta.dirname, "../../styles/background-motion.css"), "utf8").replace(/\/\*.*?\*\//gsu, "");
 
-/** Which properties each step of a motion names, by the name of its @keyframes. */
+/** Which properties each step of a motion changes, by the name of its @keyframes. */
 const motionsIn = (sheet: string) =>
   [...sheet.matchAll(/@keyframes (\w+) ?\{((?:[^{}]*\{[^{}]*\})*)/gu)].map(
-    ([, name, steps]) => [name!, new Map([...steps!.matchAll(/([\d.]+%) ?\{([^}]*)\}/gu)].map(([, at, body]) => [at!, [...body!.matchAll(/([\w-]+):/gu)].map(([, property]) => property!)]))] as const
+    ([, name, steps]) => [name!, new Map([...steps!.matchAll(/([\d.]+%) ?\{([^}]*)\}/gu)].map(([, at, body]) => [at!, [...body!.matchAll(/([\w-]+):/gu)].map(([, property]) => property!).filter((property) => property !== "animation-timing-function")]))] as const
   );
 
 const SCREENS = Object.keys(MOTION) as BackgroundScreen[];
@@ -25,6 +25,7 @@ const THINGS: Readonly<Partial<Record<ThemeId, Readonly<Record<BackgroundScreen,
   default: { lobby: 47, "mp-lobby": 47, "sp-room": 11, "mp-room": 12 },
   bubbles: { lobby: 35, "mp-lobby": 35, "sp-room": 35, "mp-room": 35 },
   confetti: { lobby: 50, "mp-lobby": 50, "sp-room": 50, "mp-room": 50 },
+  "crystal-cave": { lobby: 46, "mp-lobby": 43, "sp-room": 30, "mp-room": 36 },
   luminous: { lobby: 10, "mp-lobby": 10, "sp-room": 10, "mp-room": 10 },
   "pop-out": { lobby: 120, "mp-lobby": 120, "sp-room": 120, "mp-room": 120 },
   rain: { lobby: 240, "mp-lobby": 240, "sp-room": 240, "mp-room": 240 },

@@ -11,6 +11,7 @@ import {
   applyTheme,
   DEFAULT_THEME,
   getThemeBootstrapScript,
+  isSoldTheme,
   isThemeId,
   itemOfTheme,
   keptTheme,
@@ -21,8 +22,12 @@ import {
   tryTheme
 } from "../lib/theme";
 import { useTheme } from "../lib/useTheme";
+import { AUTH_TOKEN_STORAGE_KEY } from "../lib/auth/useAuthUser";
 
 const SEASONS: readonly SeasonId[] = ["winter", "spring", "summer", "autumn"];
+
+/** What a team's crystal opens: nobody has it without an account. */
+const CAVE = "crystal-cave";
 
 const drawn = (): string | undefined => document.documentElement.dataset.theme;
 
@@ -78,6 +83,19 @@ describe("theme module", () => {
     expect(drawn()).toBeUndefined();
   });
 
+  it("bootstrap script draws Crystal Cave for who is signed in, and never for a guest: it was somebody's who had it by their team", () => {
+    const draw = new Function(getThemeBootstrapScript());
+    localStorage.setItem(THEME_STORAGE_KEY, CAVE);
+    draw();
+    expect(drawn(), "nobody has ever signed in").toBeUndefined();
+    localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, "");
+    draw();
+    expect(drawn(), "somebody has signed out").toBeUndefined();
+    localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, "token-1");
+    draw();
+    expect(drawn()).toBe(CAVE);
+  });
+
   // Fāze 5.5 — pre-paint veiktspējas heiristika bootstrapā.
   it("bootstrap script includes the pre-paint motion heuristic (reduced-motion / weak device)", () => {
     const script = getThemeBootstrapScript();
@@ -87,8 +105,8 @@ describe("theme module", () => {
     expect(script).toContain("themeMotion");
   });
 
-  it("knows the standard look, what is sold and the four seasons", () => {
-    expect(THEME_IDS).toEqual([DEFAULT_THEME, ...THEME_SLUGS, ...SEASONS]);
+  it("knows the standard look, what is sold, the four seasons and Crystal Cave", () => {
+    expect(THEME_IDS).toEqual([DEFAULT_THEME, ...THEME_SLUGS, ...SEASONS, CAVE]);
     expect(THEME_IDS.every(isThemeId)).toBe(true);
   });
 
@@ -100,12 +118,13 @@ describe("theme module", () => {
     }
   });
 
-  it("a season's theme is a reward, and the reward leads back to it", () => {
-    for (const season of SEASONS) {
-      const reward = REWARDS.find(({ id }) => id === `reward.theme.${season}`);
+  it("the look of a season and of Crystal Cave is a reward and not sold, and the reward leads back to it", () => {
+    for (const look of [...SEASONS, CAVE] as const) {
+      const reward = REWARDS.find(({ id }) => id === `reward.theme.${look}`);
       expect(reward).toBeDefined();
-      expect(itemOfTheme(season)).toBe(reward);
-      expect(themeOfItem(`reward.theme.${season}`)).toBe(season);
+      expect(itemOfTheme(look)).toBe(reward);
+      expect(themeOfItem(`reward.theme.${look}`)).toBe(look);
+      expect(isSoldTheme(look)).toBe(false);
     }
   });
 

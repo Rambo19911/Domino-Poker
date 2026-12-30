@@ -19,9 +19,9 @@ import {
   type UserStats
 } from "./authApi";
 import { retryUnanswered } from "./retryUnanswered";
+import { AUTH_TOKEN_STORAGE_KEY } from "./tokenKey";
 
-/** localStorage atslēga auth tokenam (atsevišķi no anonīmā `clientId`). */
-export const AUTH_TOKEN_STORAGE_KEY = "domino-poker-auth-token";
+export { AUTH_TOKEN_STORAGE_KEY };
 /** Nobody has ever had an account in this browser: whoever logs out leaves an empty text. */
 export const hasNeverSignedIn = (): boolean => readLocalStorage(AUTH_TOKEN_STORAGE_KEY) === null;
 

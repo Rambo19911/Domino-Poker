@@ -90,6 +90,87 @@
   filter: brightness(var(--bright));
 }
 
+/* The near crystals of Crystal Cave stand in the lower corners of the window, whatever its shape is: the picture lies whole in it. */
+.caveNear {
+  --unit: min(100cqw / var(--picture-wide), 100cqh / var(--picture-high));
+
+  position: absolute;
+  inset: 0;
+}
+
+/* In a narrow window what stands in the lobby is nearer to the corners. */
+@container (max-width: 1240px) {
+  .caveNear {
+    --unit: calc(0.7 * min(100cqw / var(--picture-wide), 100cqh / var(--picture-high)));
+  }
+}
+
+.caveNear > .backgroundPiece {
+  top: auto;
+  bottom: 0;
+}
+
+.caveNear > .caveRight {
+  right: 0;
+  left: auto;
+}
+
+/* A soft hole: the brighter picture is seen through it. */
+.caveHole {
+  overflow: hidden;
+  mask-image: radial-gradient(closest-side, #000 0, rgb(0 0 0 / 0.72) 34%, rgb(0 0 0 / 0.24) 68%, transparent 100%);
+}
+
+/* Without its motion, as in a picture that a browser test takes, a thing is as it is when it begins: a light at its first
+   place, a crystal outside the picture, and what is seen for a moment not at all. */
+.caveWay {
+  transform: translate(calc(var(--x0) * var(--unit)), calc(var(--y0) * var(--unit)));
+}
+
+.caveWay > .backgroundPiece {
+  transform: translate(calc(var(--x0) * -1 * var(--unit)), calc(var(--y0) * -1 * var(--unit)));
+}
+
+.caveFloat {
+  transform: translate(calc(var(--wide) * -1.3 * var(--unit)), 0);
+}
+
+:is(.caveMote, .caveGlint, .caveDrop, .caveRing) {
+  opacity: 0;
+}
+
+.caveWater {
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 22% 78%, transparent), linear-gradient(transparent, #000 24% 76%, transparent);
+  mask-composite: intersect;
+}
+
+.caveBoat {
+  transform-origin: 45% 60%;
+}
+
+.caveCrystal {
+  position: absolute;
+  inset: 0;
+  background-size: 200% 100%;
+}
+
+.caveCrystal > .caveCrystal {
+  background-position: 100% 0;
+}
+
+.caveMote {
+  background: radial-gradient(closest-side, #fff, var(--colour) 28%, transparent);
+}
+
+.caveGlint {
+  background: radial-gradient(closest-side, var(--colour), transparent 46%);
+}
+
+:is(.caveGlint, .caveRing) {
+  transform-origin: 50% 50%;
+}
+
 /* `!important`: a drop or a piece of confetti has its whole animation written on itself, which says that it runs. */
 .backgroundMotion[data-still] * {
   animation-play-state: paused !important;
@@ -150,6 +231,102 @@
 @keyframes pulseRuns {
   0% { transform: translate(0, 0); }
   100% { transform: translate(calc(240 * var(--unit)), 0); }
+}
+
+/* --- Crystal Cave --- */
+
+@keyframes caveSways {
+  0% { transform: translate(calc(var(--sways) * -1 * var(--unit)), 0); }
+  50% { transform: translate(calc(var(--sways) * var(--unit)), 0); }
+  100% { transform: translate(calc(var(--sways) * -1 * var(--unit)), 0); }
+}
+
+@keyframes caveRocks {
+  0% { transform: translate(0, calc(2 * var(--unit))) rotate(-0.7deg); }
+  50% { transform: translate(calc(5 * var(--unit)), calc(-2.5 * var(--unit))) rotate(0.9deg); }
+  100% { transform: translate(0, calc(2 * var(--unit))) rotate(-0.7deg); }
+}
+
+/* These two are always each other's opposite. */
+@keyframes caveGoes {
+  0% { transform: translate(calc(var(--x0) * var(--unit)), calc(var(--y0) * var(--unit))); }
+  25% { transform: translate(calc(var(--x1) * var(--unit)), calc(var(--y1) * var(--unit))); }
+  50% { transform: translate(calc(var(--x2) * var(--unit)), calc(var(--y2) * var(--unit))); }
+  75% { transform: translate(calc(var(--x3) * var(--unit)), calc(var(--y3) * var(--unit))); }
+  100% { transform: translate(calc(var(--x0) * var(--unit)), calc(var(--y0) * var(--unit))); }
+}
+
+@keyframes caveGoesBack {
+  0% { transform: translate(calc(var(--x0) * -1 * var(--unit)), calc(var(--y0) * -1 * var(--unit))); }
+  25% { transform: translate(calc(var(--x1) * -1 * var(--unit)), calc(var(--y1) * -1 * var(--unit))); }
+  50% { transform: translate(calc(var(--x2) * -1 * var(--unit)), calc(var(--y2) * -1 * var(--unit))); }
+  75% { transform: translate(calc(var(--x3) * -1 * var(--unit)), calc(var(--y3) * -1 * var(--unit))); }
+  100% { transform: translate(calc(var(--x0) * -1 * var(--unit)), calc(var(--y0) * -1 * var(--unit))); }
+}
+
+@keyframes caveBreathes {
+  0% { opacity: var(--from); }
+  50% { opacity: 1; }
+  100% { opacity: var(--from); }
+}
+
+@keyframes caveSlides {
+  0% { transform: translate(calc(var(--by) * -1 * var(--unit)), 0); }
+  50% { transform: translate(calc(var(--by) * var(--unit)), 0); }
+  100% { transform: translate(calc(var(--by) * -1 * var(--unit)), 0); }
+}
+
+/* From outside one side of the picture to outside the other. */
+@keyframes caveCrosses {
+  0% { transform: translate(calc(var(--wide) * -1.3 * var(--unit)), 0); }
+  50% { transform: translate(calc((var(--picture-wide) - var(--wide)) / 2 * var(--unit)), calc(var(--rises) * var(--unit))); }
+  100% { transform: translate(calc((var(--picture-wide) + var(--wide) * 0.3) * var(--unit)), 0); }
+}
+
+@keyframes caveTurns {
+  0% { transform: rotate(-14deg); }
+  25% { transform: rotate(16deg); }
+  50% { transform: rotate(38deg); }
+  75% { transform: rotate(12deg); }
+  100% { transform: rotate(-14deg); }
+}
+
+@keyframes caveOtherLight {
+  0% { opacity: 0; }
+  50% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes caveRises {
+  0% { transform: translate(0, 0); opacity: 0; }
+  20% { opacity: 0.85; }
+  50% { transform: translate(calc(var(--aside) * var(--unit)), calc(var(--up) / -2 * var(--unit))); opacity: 0.35; }
+  75% { opacity: 0.8; }
+  100% { transform: translate(0, calc(var(--up) * -1 * var(--unit))); opacity: 0; }
+}
+
+@keyframes caveGlints {
+  0% { transform: scale(0.2) rotate(0deg); opacity: 0; }
+  78% { transform: scale(0.2) rotate(0deg); opacity: 0; }
+  89% { transform: scale(1) rotate(24deg); opacity: 1; }
+  100% { transform: scale(0.2) rotate(0deg); opacity: 0; }
+}
+
+/* A drop falls faster and faster, and is gone where the rings begin. */
+@keyframes caveDrops {
+  0% { transform: translate(0, calc(var(--from) * var(--unit))); opacity: 0; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  1% { opacity: 0.8; }
+  9% { transform: translate(0, 0); opacity: 0.8; }
+  9.2% { transform: translate(0, 0); opacity: 0; }
+  100% { transform: translate(0, 0); opacity: 0; }
+}
+
+@keyframes caveRings {
+  0% { transform: scale(0.04); opacity: 0; }
+  9% { transform: scale(0.04); opacity: 0; }
+  9.4% { transform: scale(0.06); opacity: 0.7; animation-timing-function: cubic-bezier(0.15, 0.6, 0.4, 1); }
+  30% { transform: scale(1); opacity: 0; }
+  100% { transform: scale(1); opacity: 0; }
 }
 
 /* The ways of the floating lights. While one is not to be seen it goes to its next place. */

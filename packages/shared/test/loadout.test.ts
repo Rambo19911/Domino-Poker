@@ -9,6 +9,8 @@ import {
   listLookSchema,
   getStoreItem,
   loadoutPlace,
+  NO_FACTS,
+  ownedWithRewards,
   publicLoadoutSchema,
   SEASON_SETS,
   vaultLevel,
@@ -118,6 +120,13 @@ describe("the look of a season", () => {
     expect(checkLoadout({ theme: look }, SEASON_SETS[season])).toEqual({ ok: false, error: "not_owned" });
     expect(cleanLoadout({ theme: look, frame: everyPlace.frame }, [everyPlace.frame])).toEqual({ frame: everyPlace.frame });
     expect(checkLoadout({ back: look }, [look])).toEqual({ ok: false, error: "wrong_item" });
+  });
+
+  it("goes with the team where the team's crystal gave it: who leaves has the standard look, and not one they wore before", () => {
+    const worn = { theme: "reward.theme.crystal-cave", frame: everyPlace.frame };
+    const owns = (teamLevel: number): readonly string[] => ownedWithRewards([everyPlace.frame, "theme.rain", ...SEASON_SETS.winter], { ...NO_FACTS, teamLevel });
+    expect(checkLoadout(worn, owns(29))).toEqual({ ok: true, loadout: worn });
+    for (const level of [28, 0]) expect(cleanLoadout(worn, owns(level)), `level ${level}`).toEqual({ frame: everyPlace.frame });
   });
 });
 

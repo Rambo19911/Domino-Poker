@@ -63,6 +63,11 @@
   --tm-hall-tall: url("/assets/teams/hall/autumn-phone.avif");
 }
 
+[data-theme="crystal-cave"] .teamsLayer {
+  --tm-hall: url("/assets/teams/hall/crystal-cave.avif");
+  --tm-hall-tall: url("/assets/teams/hall/crystal-cave-phone.avif");
+}
+
 /* A look that is all colour has no hall: its own lobby is the ground, darkened, and there is the stand alone, whose
    marble takes the look's colour. */
 .teamsLayer[data-ground="lobby"] {
@@ -2863,6 +2868,13 @@
   border: 0;
   background: none;
   text-align: center;
+}
+
+/* The two views of a theme are as wide as the window: they leave its corner to the way out. */
+@media (min-width: 481px) {
+  .tmTry .shopPreview[data-kind="theme"] {
+    margin-inline: 36px;
+  }
 }
 
 /* On a phone the store has only a strip for it, and draws all small: here it is twice as large. */
