@@ -22,6 +22,7 @@ import type { AudioSettings } from "../lib/useAudioSettings";
 import type { AuthDialogProps } from "./auth/AuthDialog";
 import { BackgroundMotion } from "./background/BackgroundMotion";
 import { Dialog } from "./Dialog";
+import { EntrancePictures } from "./entrance/Entrances";
 import { LinkWindows } from "./friends/LinkWindows";
 import { MpDesktopLobby } from "./mp/MpDesktopLobby";
 import { MpGameTable } from "./mp/MpGameTable";
@@ -195,6 +196,7 @@ export function MultiplayerLobby({
     <main className="mpLobby">
       <BackgroundMotion screen="mp-lobby" />
       <Atmosphere place="lobby" />
+      <EntrancePictures looks={isSeatedInActiveRoom ? activeRoom!.seats.map(({ loadout }) => loadout) : []} />
       <GuestAsksContext.Provider value={guest.asks}>
         <PlayerWindows labels={t} playClick={() => audio.play("uiClick")}>
           {isPhonePortrait && !currentRoom ? (

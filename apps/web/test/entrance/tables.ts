@@ -1,11 +1,11 @@
 import type { classic, cup, PublicLoadout, RoomSeatView, RoomView, ServerEvent } from "@domino-poker/shared";
 
 import { EMPTY_ROOMS, reduceRooms } from "../../lib/classic/rooms/roomsState";
-import { EMPTY_TABLES, reduceTables } from "../../lib/cup/table/tableState";
+import { EMPTY_TABLES, reduceTables, type TableState } from "../../lib/cup/table/tableState";
 import { cupTableView } from "../../lib/cup/table/tableView";
 import { classicRoomOpening, cupOpening, roomOpening, type Opening } from "../../lib/entrance/opening";
 import { initialClientView, reduceServerEvent, type ClientView, type GameSnapshot } from "../../lib/mp/clientView";
-import { toGameTableView } from "../../lib/mp/gameTableView";
+import { toGameTableView, type MpGameTableView } from "../../lib/mp/gameTableView";
 import { bot, human, roomFrame } from "../classic/rooms/frames";
 import { closedFrame, seatFrame, seatsOf } from "../cup/table/messages";
 import { keyOf } from "../publicKey";
@@ -36,7 +36,7 @@ export interface Page {
 }
 
 /** A room of Domino Poker, whose clock is the page's own. */
-export function roomPage(): Page {
+export function roomPage(): Page & { readonly table: () => MpGameTableView } {
   let view: ClientView = initialClientView;
   const hear = (event: Partial<ServerEvent>): void => void (view = reduceServerEvent(view, { roomId: "r1", serverNow: BEGINS, ...event } as ServerEvent));
   const show = (worn: Worn, bot?: Seat, turnId?: string): void => {
@@ -45,11 +45,10 @@ export function roomPage(): Page {
     hear({ type: "ROOM_VIEW", room: { id: "r1", status: "IN_GAME", pot: 0, seats: [0, 1, 2, 3].map(seat) } as unknown as RoomView });
     hear({ type: "STATE_SNAPSHOT", seq: 1, snapshot: snapshot(bot, turnId) });
   };
+  const table = () => toGameTableView(view.game.snapshot, view.room, view.game.turnId, view.game.startsAt)!;
   return {
-    opening: () => {
-      const table = toGameTableView(view.game.snapshot, view.room, view.game.turnId, view.game.startsAt);
-      return table === undefined ? null : roomOpening("r1", table);
-    },
+    table,
+    opening: () => roomOpening("r1", table()),
     begins: (worn, _, bot) => {
       show(worn, bot);
       hear({ type: "GAME_STARTING", startsAt: BEGINS + 10_000 });
@@ -65,8 +64,8 @@ function snapshot(bot: Seat | undefined, turnId: string | undefined): GameSnapsh
   return { ...round, players: [0, 1, 2, 3].map(player), viewerPlayerId: "0", turnId } as unknown as GameSnapshot;
 }
 
-/** A table of the Weekly Cup: it counts a minute. */
-export function cupPage(): Page & { readonly closes: () => void } {
+/** A table of the Weekly Cup: it counts a minute, and BEGINS is its last ten seconds. `early`: the page hears of it so many ms before that. */
+export function cupPage(early = 0): Page & { readonly closes: () => void; readonly state: () => TableState } {
   let state = EMPTY_TABLES;
   let version = 0;
   const hear = (moment: cup.TableMoment, worn: Worn, now: number, bot?: Seat, onItsWay = 0): void => {
@@ -74,7 +73,7 @@ export function cupPage(): Page & { readonly closes: () => void } {
     const seats = seatsOf({ 0: person(0), 1: person(1), 2: person(2), 3: person(3) } as Parameters<typeof seatsOf>[0]);
     state = reduceTables(state, { type: "frame", message: seatFrame({ v: ++version, serverNow: now + AHEAD - onItsWay, moment, seats }), now });
   };
-  const counts = { kind: "countdown", startsAt: BEGINS + 60_000 + AHEAD } as const;
+  const counts = { kind: "countdown", startsAt: BEGINS + early + 10_000 + AHEAD } as const;
   return {
     opening: () => {
       const held = state.seat;
@@ -82,7 +81,8 @@ export function cupPage(): Page & { readonly closes: () => void } {
     },
     begins: (worn, late = 0, bot) => hear(counts, worn, BEGINS + late, bot),
     again: (worn, after, bot) => hear(counts, worn, BEGINS + after, bot, ON_ITS_WAY),
-    starts: (worn) => hear({ kind: "dealing", until: BEGINS + 63_000 + AHEAD }, worn, BEGINS + 60_000),
+    starts: (worn) => hear({ kind: "dealing", until: BEGINS + early + 13_000 + AHEAD }, worn, BEGINS + early + 10_000),
+    state: () => state,
     // The server goes down.
     closes: () => void (state = reduceTables(state, { type: "frame", message: closedFrame(undefined, version + 1), now: BEGINS + 3_000 }))
   };

@@ -41,6 +41,9 @@ const FILES: readonly ShopFile[] = [
   // One stone for a whole hand, in pieces: only who meets it at a table loads it.
   { file: "back/frozen-crest.webp", maxKB: 280, size: [1454, 1027], alpha: true },
   { file: "back/frozen-crest-tile.webp", maxKB: 20, size: [205, 365], alpha: true },
+  // The gate through which its player comes to a table, in pieces, and as it stands open.
+  { file: "entrance/grand-entrance.webp", maxKB: 280, size: [1500, 975], alpha: true },
+  { file: "entrance/grand-entrance-open.webp", maxKB: 40, size: [379, 438], alpha: true },
   { file: "vault/silver.svg", maxKB: 3, size: [80, 144] },
   { file: "vault/gold.svg", maxKB: 3, size: [80, 144] },
   { file: "vault/relic.svg", maxKB: 3, size: [80, 144] },
@@ -349,8 +352,13 @@ describe("shop art", () => {
     expect(isPublicFile(picturePath(worn))).toBe(true);
   });
 
+  it("shows Grand Entrance by its gate as it stands open, and loads its pieces ahead for nobody but who wears it", () => {
+    const worn = "reward.entrance.grand";
+    expect([artPath(worn), picturePath(worn), cardPicture("entrance", getWearable(worn) ?? null)]).toEqual(["/assets/shop/entrance/grand-entrance.webp", "/assets/shop/entrance/grand-entrance-open.webp", { src: "/assets/shop/entrance/grand-entrance-open.webp" }]);
+  });
+
   it("has a still picture for all that the crystal of a team opens and the game does not draw yet, small enough to come as it is asked for, and none for anything else", () => {
-    const drawn = ["reward.back.frozen-crest", "reward.plate.crystal"];
+    const drawn = ["reward.back.frozen-crest", "reward.plate.crystal", "reward.entrance.grand"];
     const toCome = CRYSTAL_BONUSES.filter(({ id }) => !drawn.includes(id));
     for (const { id } of toCome) {
       const still = stillOf(id);

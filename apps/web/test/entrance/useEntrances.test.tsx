@@ -20,12 +20,14 @@ let isHidden = false;
 /** Every gate that has begun: the ms since the countdown did, and the seat. */
 let begun: string[] = [];
 let gates: Gate[] = [];
+/** The pictures of a gate have come. */
+let isReady = true;
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(BEGINS);
   wantMotion(true);
-  [isHidden, begun, gates] = [false, [], []];
+  [isHidden, isReady, begun, gates] = [false, true, [], []];
   vi.spyOn(document, "hidden", "get").mockImplementation(() => isHidden);
 });
 
@@ -43,7 +45,7 @@ function look(first: Opening | null) {
     begun.push(`${Date.now() - BEGINS}: ${gate.seat}${gate.isOwn ? " own" : ""}`);
     gates.push(gate);
   };
-  const view = renderHook(({ opening }) => useEntrances(opening, onGate), { initialProps: { opening: first }, wrapper: StrictMode });
+  const view = renderHook(({ opening }) => useEntrances(opening, () => isReady, onGate), { initialProps: { opening: first }, wrapper: StrictMode });
   return {
     show: (opening: Opening | null) => view.rerender({ opening }),
     awaited: () => view.result.current.awaited,
@@ -280,6 +282,18 @@ describe("a room of Classic Domino that counts more than once", () => {
   });
 });
 
+describe("a gate whose pictures have not come as it is due", () => {
+  it("is left out: its player is seen, and the next one opens in its time", () => {
+    isReady = false;
+    const table = open(roomPage(), [0, 1]);
+    wait(1_000);
+    expect([begun, table.awaited(), table.standing()]).toEqual([[], [0], []]);
+    isReady = true;
+    wait(9_000);
+    expect(begun).toEqual(["1950: 0 own"]);
+  });
+});
+
 describe("who watches", () => {
   it("sees the same gates, none of them their own", () => {
     open(classicPage({ you: null }), [0, 2]);
@@ -293,6 +307,78 @@ describe("a player who sits at another seat than the first", () => {
     open(classicPage({ you: 2 }), [1, 2]);
     wait(9_000);
     expect(begun).toEqual(["500: 3", "1950: 0 own"]);
+  });
+});
+
+describe("a table of the cup, which counts a minute", () => {
+  /** What the page has heard by then is shown, and `ms` go by. */
+  const hears = (page: Page, table: ReturnType<typeof look>, worn: Worn, after: number, ms: number): void => {
+    page.again(worn, after);
+    table.show(page.opening());
+    wait(ms);
+  };
+
+  it("opens the gates in its last ten seconds, and takes nobody from the table before that", () => {
+    const page = cupPage(50_000);
+    const table = open(page, [0, 1]);
+    wait(49_900);
+    expect([begun, table.awaited()]).toEqual([[], []]);
+    hears(page, table, [0, 1], 49_900, 300);
+    expect([begun, table.awaited()], "who sits there is seen until their own gate").toEqual([[], []]);
+    wait(9_000);
+    expect(begun).toEqual(["50500: 1", "51950: 0 own"]);
+  });
+
+  it("opens them for who sits there by then", () => {
+    const page = cupPage(50_000);
+    const table = open(page, [1, 2]);
+    wait(20_000);
+    hears(page, table, [2, 3], 20_000, 40_000);
+    expect(begun).toEqual(["50500: 2", "51950: 3"]);
+  });
+
+  it("opens them once on a page that was loaded in the middle of the minute, and none on one loaded after they have begun", () => {
+    const [middle, late] = [cupPage(15_000), cupPage()];
+    open(middle, [0, 1]);
+    wait(25_000);
+    expect(begun).toEqual(["15500: 1", "16950: 0 own"]);
+    cleanup();
+    open(late, [0, 1], 3_000);
+    wait(9_000);
+    expect(begun).toHaveLength(2);
+  });
+
+  it("opens them once for each when the game is put off", () => {
+    const [first, later] = [cupPage(20_000), cupPage(40_000)];
+    const table = open(first, [0, 1]);
+    wait(20_600);
+    later.begins([0, 1], 20_600);
+    table.show(later.opening());
+    wait(40_000);
+    expect(begun).toEqual(["20500: 1", "40500: 0 own"]);
+  });
+
+  it("asks only as they are due whether anybody looks", () => {
+    isHidden = true;
+    open(cupPage(50_000), [0, 1]);
+    wait(30_000);
+    hide(false);
+    wait(30_000);
+    expect(begun).toEqual(["50500: 1", "51950: 0 own"]);
+    cleanup();
+    vi.setSystemTime(BEGINS);
+    open(cupPage(50_000), [0, 1]);
+    wait(30_000);
+    hide(true);
+    wait(30_000);
+    expect(begun).toHaveLength(2);
+  });
+
+  it("leaves nothing behind when the table is left before that", () => {
+    const table = open(cupPage(50_000), [0, 1]);
+    wait(1_000);
+    table.leave();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
@@ -311,33 +397,51 @@ describe("a cup's table whose server goes down in the countdown", () => {
 describe("a table against bots", () => {
   const game = createNewGame({ playerName: "Marta", numberOfRounds: 2, dealerIndex: 3 });
 
+  it("has the player's own name and look on the gate", () => {
+    look(botsOpening("game 1", game, GRAND, false));
+    wait(600);
+    expect(gates).toEqual([expect.objectContaining({ who: "Marta", look: GRAND })]);
+  });
+
   it("of Domino Poker opens the player's gate as it is first seen, once for each game", () => {
-    const table = look(botsOpening("game 1", game, GRAND));
+    const table = look(botsOpening("game 1", game, GRAND, false));
     expect(table.awaited()).toEqual([0]);
     wait(600);
-    table.show(botsOpening("game 1", makeBid(game, 2), GRAND));
+    table.show(botsOpening("game 1", makeBid(game, 2), GRAND, false));
     wait(5_000);
     expect(begun).toEqual(["500: 0 own"]);
-    table.show(botsOpening("game 2", game, GRAND));
+    table.show(botsOpening("game 2", game, GRAND, false));
     wait(5_000);
     expect(begun).toEqual(["500: 0 own", "6100: 0 own"]);
   });
 
   it("of Domino Poker ends it with the last bid, and has none in a later round", () => {
-    const table = look(botsOpening("game 1", game, GRAND));
+    const table = look(botsOpening("game 1", game, GRAND, false));
     wait(1_000);
-    table.show(botsOpening("game 1", [1, 2, 3, 0].reduce((now, bid) => makeBid(now, bid), game), GRAND));
+    table.show(botsOpening("game 1", [1, 2, 3, 0].reduce((now, bid) => makeBid(now, bid), game), GRAND, false));
     expect(gates.map(({ signal }) => signal.aborted)).toEqual([true]);
-    expect(botsOpening("game 1", { currentRound: 2, phase: "bidding" }, GRAND)).toBeNull();
+    expect(botsOpening("game 1", { ...game, currentRound: 2 }, GRAND, false)).toBeNull();
+  });
+
+  it("of Domino Poker gives way to the player's turn where the gate stands over their tiles, and only there", () => {
+    const beforeThem = makeBid(createNewGame({ playerName: "Marta", numberOfRounds: 2, dealerIndex: 1 }), 2);
+    const theirTurn = makeBid(beforeThem, 3);
+    const table = look(botsOpening("game 1", beforeThem, GRAND, true));
+    wait(1_000);
+    table.show(botsOpening("game 1", theirTurn, GRAND, false));
+    expect([begun, gates.map(({ signal }) => signal.aborted)]).toEqual([["500: 0 own"], [false]]);
+    table.show(botsOpening("game 1", theirTurn, GRAND, true));
+    expect(gates.map(({ signal }) => signal.aborted)).toEqual([true]);
   });
 
   it("opens nothing for who wears no entrance", () => {
-    const table = look(botsOpening("game 1", game, { slam: "slam.frost" }));
+    const table = look(botsOpening("game 1", game, { slam: "slam.frost" }, false));
     wait(5_000);
     expect([begun, table.awaited()]).toEqual([[], []]);
   });
 
-  const opened = (match: SpMatch<MatchState>) => classicBotsOpening(match.settings.seed, spScene(match, { name: "Marta", avatarUrl: null, title: null, loadout: GRAND }));
+  const sceneOf = (match: SpMatch<MatchState>) => spScene(match, { name: "Marta", avatarUrl: null, title: null, loadout: GRAND });
+  const opened = (match: SpMatch<MatchState>, hidesHand = false) => classicBotsOpening(match.settings.seed, sceneOf(match), hidesHand);
 
   // In Classic the player holds the 6-6, which goes down with the deal and is no move of theirs.
   it.each([["Classic Domino", undefined, "s1"], ["All Fives", "fives", "s4"]] as const)("of %s opens the player's gate until their first tile, and never again in the match", (_, rules, seed) => {
@@ -352,6 +456,7 @@ describe("a table against bots", () => {
       else if (own === 0) bots += 1;
       match = step(match);
       expect(opened(match) === null, `after ${own} tiles of the player`).toBe(own > 0);
+      expect(opened(match, true) === null, "over their tiles it gives way to their turn").toBe(own > 0 || sceneOf(match).hand.myTurn);
       table.show(opened(match));
     }
     expect(bots, "the bots play under the gate").toBeGreaterThan(0);

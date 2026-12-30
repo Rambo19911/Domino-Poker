@@ -16,6 +16,7 @@ import { chatProblemText, turnProblemText } from "../../../lib/cup/table/tableWo
 import type { CupTableApi } from "../../../lib/cup/table/useCupTable";
 import { cupTexts, type CupTexts } from "../../../lib/cup/texts";
 import type { UseCup } from "../../../lib/cup/useCup";
+import { cupOpening } from "../../../lib/entrance/opening";
 import type { AppStrings, Locale } from "../../../lib/i18n";
 import { clockOf, playOf, reactionSeats } from "../../../lib/mp/tablePlayers";
 import { useIsPhonePortrait } from "../../../lib/mobileStage";
@@ -27,6 +28,7 @@ import { loadLaurel } from "../../../lib/victory/effects/laurelArt";
 import { BackgroundMotion } from "../../background/BackgroundMotion";
 import { Decor } from "../../decor/Decor";
 import { Dialog } from "../../Dialog";
+import { Entrances } from "../../entrance/Entrances";
 import { ChatIcon } from "../../ui/ChatIcon";
 import { RulesDialog } from "../../RulesDialog";
 import { Presence } from "../../usePresence";
@@ -305,6 +307,8 @@ function ShownTable({
         </PlayerWindows>
         <ReactionMenu />
       </TableReactions>
+
+      <Entrances opening={cupOpening(held, table)} seats={table.seats.map(({ visualSeat }) => visualSeat)} />
 
       <Presence open={confirmLeave && screen.ending === null}>
         <Dialog ariaLabelledBy="cup-table-leave-title" className="alertDialog" onEscape={() => setConfirmLeave(false)}>

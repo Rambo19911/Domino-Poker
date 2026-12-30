@@ -15,6 +15,7 @@ import type { ClassicTexts } from "../../lib/classic/texts";
 import type { TutorialPlayer } from "../../lib/classic/tutorial/experience";
 import { tutorialUsed } from "../../lib/classic/tutorial/firstMatch";
 import { useTutorial, type TableTutorial } from "../../lib/classic/tutorial/useTutorial";
+import { classicBotsOpening } from "../../lib/entrance/opening";
 import { placesOf } from "../../lib/fives/choices";
 import { FIVES_TABLE_EMBLEM_SRC, gainVerdict, isFives, type FivesScene } from "../../lib/fives/scene";
 import { fivesTexts } from "../../lib/fives/texts";
@@ -32,6 +33,7 @@ import type { AudioSettings } from "../../lib/useAudioSettings";
 import { BackgroundMotion } from "../background/BackgroundMotion";
 import { Decor } from "../decor/Decor";
 import { Dialog } from "../Dialog";
+import { Entrances } from "../entrance/Entrances";
 import { ExitDialog, ExitIcon } from "../GameDialogs";
 import { EndWindow, VictoryFirst } from "../mp/EndWindow";
 import { LightningNews } from "../mp/LightningTiles";
@@ -149,6 +151,7 @@ export function ClassicTable({
       outside={
         <>
           <SlamEffect moment={moment} play={landing.play} live onCue={landing.onCue} />
+          <Entrances opening={classicBotsOpening(match.settings.seed, played, viewport.phone)} seats={[1, 2, 3, 0]} />
           <Presence open={leaving}>
             <ExitDialog audio={audio} labels={labels} onCancel={() => setLeaving(false)} onExit={onLeave} />
           </Presence>

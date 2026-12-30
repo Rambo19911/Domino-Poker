@@ -50,6 +50,8 @@
 @import "../styles/profile-card.css";
 @import "../styles/avatar-badge.css";
 @import "../styles/seat-crest.css";
+/* The gate through which who wears Grand Entrance comes to a table. */
+@import "../styles/entrance.css";
 /* Weekly Cup: the branch on the lobby wheel and the cup's own layer. After
    responsive.css: it has its own answers for the compact lobby. */
 @import "../styles/cup.css";

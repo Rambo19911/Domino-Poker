@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import type { AppStrings } from "../../lib/i18n";
+import { roomOpening } from "../../lib/entrance/opening";
 import type { ClientView } from "../../lib/mp/clientView";
 import { hostLoadout, type MpGameTableView, type MpTableSeat } from "../../lib/mp/gameTableView";
 import type { MpHint } from "../../lib/mp/useMpHint";
@@ -12,6 +13,7 @@ import { useCountedGame } from "../../lib/visits/useCountedGame";
 import { BackgroundMotion } from "../background/BackgroundMotion";
 import { CoinGif } from "../CoinGif";
 import { Decor } from "../decor/Decor";
+import { Entrances } from "../entrance/Entrances";
 import { ExitDialog } from "../GameDialogs";
 import { PlayerName } from "../PlayerName";
 import { PlayerWindows } from "../profile/PlayerWindows";
@@ -122,6 +124,7 @@ export function MpGameTable({
         </PlayerWindows>
         <ReactionMenu />
       </TableReactions>
+      <Entrances opening={roomOpening(room, table)} seats={table.seats.map(({ visualSeat }) => visualSeat)} />
 
       <div className="mpGameConnection">
         <ConnectionBanner status={view.connection} floating labels={t} />

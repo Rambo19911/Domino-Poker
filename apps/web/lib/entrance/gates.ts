@@ -19,8 +19,15 @@ export const nameOf = ({ table, countdown }: Opening): string => `${table} ${cou
 /** Its time is so long gone that it does not begin any more. */
 export const isMissed = (at: number, now: number): boolean => now - at > LATE_MS;
 
+/** How long the table still counts before the part of its countdown in which the gates open; 0 where that has begun, or is about to. */
+export function waitOf({ countdown }: Opening, now: number): number {
+  if (countdown === null || !countdown.isToldLate) return 0;
+  const wait = countdown.startsAt - countdown.offset - countdown.lasts - now;
+  return wait > LATE_MS ? wait : 0;
+}
+
 /**
- * The gates of a table that is first seen `now`: one after another, the viewer's own last. Where the countdown is too short for
+ * The gates of a table, `now` being the first of its time for them that is seen: one after another, the viewer's own last. Where the countdown is too short for
  * all, those of others are left out first: each that begins is over before the game does.
  */
 export function gatesOf({ countdown, comers }: Opening, now: number): readonly DueGate[] {
@@ -32,7 +39,7 @@ export function gatesOf({ countdown, comers }: Opening, now: number): readonly D
   return inOrder.slice(Math.max(0, inOrder.length - count)).map((comer, nth) => ({ ...comer, at: first + nth * NEXT_MS }));
 }
 
-/** When the first gate begins; null for who comes in the middle of the countdown. */
+/** When the first gate begins; null for who comes in the middle of their time. */
 function firstAt(countdown: Countdown | null, now: number): number | null {
   if (countdown === null) return now + FIRST_MS;
   const due = countdown.startsAt - countdown.offset - countdown.lasts + FIRST_MS;

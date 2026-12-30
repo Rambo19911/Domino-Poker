@@ -15,6 +15,7 @@ import { DominoTileView, HiddenTile } from "../DominoTileView";
 import { LivePicture } from "../live/LivePicture";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { CardHead } from "../profile/CardHead";
+import { EntrancePreview } from "./EntrancePreview";
 import { SlamPreview } from "./SlamPreview";
 import { SoundArt } from "./SoundArt";
 import { StickersPreview } from "./StickersPreview";
@@ -52,7 +53,7 @@ const PREVIEWS: Partial<Record<StoreItemKind, ComponentType<PreviewProps>>> = {
   sticker_pack: StickersPreview,
   medallion: EmblemPreview,
   bot_assistant: SagePreview,
-  entrance: LookPreview
+  entrance: EntrancePreview
 };
 
 export function ItemPreview(shown: PreviewProps) {

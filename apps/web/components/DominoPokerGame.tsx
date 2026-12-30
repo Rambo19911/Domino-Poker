@@ -32,6 +32,7 @@ import type { SpGameResult } from "../lib/sp/spReward";
 import { BackgroundMotion } from "./background/BackgroundMotion";
 import { Decor } from "./decor/Decor";
 import { DominoTileView } from "./DominoTileView";
+import { Entrances } from "./entrance/Entrances";
 import {
   BidDialog,
   ExitDialog,
@@ -50,6 +51,7 @@ import { RulesDialog } from "./RulesDialog";
 import { SlamEffect } from "./SlamEffect";
 import { SpMobileTable } from "./SpMobileTable";
 import { TableControls } from "./ui/TableControls";
+import { botsOpening } from "../lib/entrance/opening";
 import type { AppStrings } from "../lib/i18n";
 import { frameTop } from "../lib/appFrame";
 import { useIsPhonePortrait } from "../lib/mobileStage";
@@ -668,6 +670,7 @@ export function DominoPokerGame({
 
       <LightningNews labels={labels} revealed={lightning.revealed} nameOf={(seat) => (seat === HUMAN_SEAT ? null : (gameState.players[seat]?.name ?? null))} />
       <SlamEffect moment={moment} play={play} live roundWindow onCue={onCue} />
+      <Entrances opening={botsOpening(lookSeed, gameState, looks[0], isPhonePortrait)} seats={isPhonePortrait ? [0, 1, 2, 3] : [1, 2, 3, 0]} />
 
       {!isPhonePortrait ? (
         <TableControls

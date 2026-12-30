@@ -14,6 +14,13 @@ export type Piece = readonly [x: number, y: number, width: number, height: numbe
 /** A size in pixels of the page. What is drawn smaller as a whole says how large one of them is (`--piece-px`). */
 const px = (size: number): string => `calc(${Math.round(size * 1e3) / 1e3} * var(--piece-px, 1px))`;
 
+/** The piece as an element of its own. */
+export function pieceOf(sheet: Sheet, piece: Piece): HTMLElement {
+  const element = document.createElement("i");
+  Object.assign(element.style, pieceStyle(sheet, piece));
+  return element;
+}
+
 /** An empty element with this style shows the piece in its place. `edge`: so much of the picture lies outside the thing it is a picture of. */
 export function pieceStyle({ src, size, unit }: Sheet, [x, y, width, height, left, top]: Piece, edge = 0): CSSProperties {
   const at = (length: number): string => px(length / unit);

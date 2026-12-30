@@ -440,8 +440,8 @@
   mask-image: linear-gradient(90deg, transparent var(--fade-from), #000 var(--fade-to), #000 calc(100% - var(--fade-to)), transparent calc(100% - var(--fade-from)));
 }
 
-/* The crystals of a long name reach as far as the tiles of the hand beside it: they lie under the tiles. */
-.fixedStage > .avatarPlated:has(.crystalPlate) {
+/* The crystals of a long name reach as far as the tiles of the hand beside it: they lie under the tiles. Not of who comes in through a gate: they are before it. */
+.fixedStage > .avatarPlated:has(.crystalPlate):not([data-entrance]) {
   z-index: -1;
 }
 

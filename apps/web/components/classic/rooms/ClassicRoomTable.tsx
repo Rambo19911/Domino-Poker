@@ -8,12 +8,13 @@ import type { ClassicLive } from "../../../lib/classic/rooms/classicLive";
 import { knownAt, resultShown, roomPayout, roomPlaces, roomScene, seatsOnly, tapInRoom, type RoomPayout, type SeatWords } from "../../../lib/classic/rooms/roomScene";
 import { ownerLoadout, roomScreen, type AfterResult, type LeaveKind, type RoomScreen, type SeatSlot } from "../../../lib/classic/rooms/roomScreen";
 import type { HeldRoom } from "../../../lib/classic/rooms/roomsState";
-import { landedScene, namesOf, type TableScene } from "../../../lib/classic/scene";
+import { landedScene, namesOf, SEATS, type TableScene } from "../../../lib/classic/scene";
 import { DESKTOP, FIVES_DESKTOP, type TablePlaces } from "../../../lib/classic/tableLayout";
 import type { SeatNames } from "../../../lib/classic/tableWords";
 import type { ClassicTexts } from "../../../lib/classic/texts";
 import type { TutorialPlayer } from "../../../lib/classic/tutorial/experience";
 import { useTutorial, type TableTutorial } from "../../../lib/classic/tutorial/useTutorial";
+import { classicRoomOpening } from "../../../lib/entrance/opening";
 import { FIVES_TABLE_EMBLEM_SRC, type FivesScene } from "../../../lib/fives/scene";
 import { fivesTexts } from "../../../lib/fives/texts";
 import { reachedWords } from "../../../lib/fives/words";
@@ -38,6 +39,7 @@ import { useCountedGame } from "../../../lib/visits/useCountedGame";
 import { CoinIcon } from "../../CoinIcon";
 import { Decor } from "../../decor/Decor";
 import { Dialog } from "../../Dialog";
+import { EntrancePictures, Entrances } from "../../entrance/Entrances";
 import { FlockText } from "../../FlockText";
 import { EndWindow, VictoryFirst } from "../../mp/EndWindow";
 import { PlayerWindows } from "../../profile/PlayerWindows";
@@ -162,6 +164,8 @@ export function ClassicRoomTable({
             <>
               <ReactionMenu />
               <SlamEffect moment={moment} play={landing.play} live={link === "open"} onCue={landing.onCue} />
+              <EntrancePictures looks={looks} />
+              <Entrances opening={classicRoomOpening(room)} seats={SEATS} />
               {phone && chatOpen ? <ChatSheet t={t} labels={labels} onClose={() => setChatOpen(false)} chat={chat} /> : null}
               <Presence open={leaving}>
                 <LeaveDialog kind={screen.leave} fee={room.view.entryFee} t={t} onStay={() => setLeaving(false)} onLeave={leaveNow} />

@@ -1,5 +1,5 @@
 import { goesWith, once, seed } from "./motion";
-import { pieceStyle, type Piece, type Sheet } from "./sheet";
+import { pieceOf, type Piece, type Sheet } from "./sheet";
 
 export interface Burst {
   readonly sheet: Sheet;
@@ -19,9 +19,8 @@ export function burst(host: HTMLElement, { sheet, pieces, count, far, from = { w
   for (let one = 0; one < count; one++) {
     const chance = (of: number): number => seed(nth * 31 + one * 7 + of);
     const [x, y, width, height] = pieces[(one + nth) % pieces.length]!;
-    const splinter = document.createElement("i");
+    const splinter = pieceOf(sheet, [x, y, width, height, -width / 2, -height / 2]);
     splinter.className = "crystalSplinter";
-    Object.assign(splinter.style, pieceStyle(sheet, [x, y, width, height, -width / 2, -height / 2]));
     host.append(splinter);
 
     const way = ((one + chance(1) * 0.7) / count) * Math.PI * 2;

@@ -77,6 +77,10 @@ export const isFrozenCrest = (id: string | undefined): boolean => id === FROZEN_
 const CRYSTAL_PLATE = "reward.plate.crystal";
 export const CRYSTAL_PLATE_SHEET = `${ROOT}/nameplate/crystal-nameplate.webp`;
 
+/** What the crystal of a team opens for the way to a table: a gate, built of the pieces of one sheet (`lib/entrance/gatePieces.ts`). */
+const GRAND_ENTRANCE = "reward.entrance.grand";
+export const GRAND_ENTRANCE_SHEET = `${ROOT}/entrance/grand-entrance.webp`;
+
 /** What a sound pack is made to sound like: tiles of a material (its item in the store), or chips. */
 const SOUND_ARTS: ReadonlyMap<string, SoundArt> = new Map([
   ["sound.wood", { material: "mat.walnut" }],
@@ -143,9 +147,15 @@ export function lookName(kind: StoreItemKind, id: string | undefined): string | 
   return name.slice(name.indexOf(".") + 1);
 }
 
+/** What is drawn out of a sheet of pieces. */
+const SHEETS: ReadonlyMap<string, string> = new Map([
+  [FROZEN_CREST, FROZEN_CREST_SHEET],
+  [GRAND_ENTRANCE, GRAND_ENTRANCE_SHEET]
+]);
+
 /** The picture of an item, or `undefined` for one that has none. Sticker packs: `stickersOf`. */
 export function artPath(id: string): string | undefined {
-  return isFrozenCrest(id) ? FROZEN_CREST_SHEET : ART_PATHS.get(withoutReward(id));
+  return SHEETS.get(id) ?? ART_PATHS.get(withoutReward(id));
 }
 
 const BONUSES = "/assets/teams/bonus";
@@ -158,7 +168,6 @@ const STILLS: ReadonlyMap<string, string> = new Map([
   ["reward.frame.living", `${BONUSES}/B03-living-frame.avif`],
   ["reward.emblem.crest-hologram", `${BONUSES}/B04-crest-hologram.avif`],
   ["reward.slam.crystal", `${BONUSES}/B05-crystal-slam.avif`],
-  ["reward.entrance.grand", `${BONUSES}/B06-grand-entrance.avif`],
   ["reward.mat.living-crystal", `${BONUSES}/B07-living-crystal.avif`],
   ["reward.victory.crystal", `${BONUSES}/B08-crystal-victory.avif`],
   ["reward.theme.crystal-cave", `${BONUSES}/B09-crystal-cave.avif`],
@@ -173,13 +182,11 @@ export function stillOf(id: string): string | undefined {
 /** The game draws the item itself, as it draws every standard look (null). */
 export const isDrawn = (item: StoreItem | null): boolean => item === null || stillOf(item.id) === undefined;
 
-/** One tile of the stone: its sheet is no picture to look at, and only who wears it needs it. */
-const FROZEN_CREST_TILE = `${ROOT}/back/frozen-crest-tile.webp`;
-
-/** The two that are drawn out of a sheet, as pictures. A nameplate has one for its box, where nobody's name is on it. */
+/** Those that are drawn out of a sheet, as pictures: one tile of the stone, a plate for its box, where nobody's name is on it, and the gate as it stands open. */
 const ALONE: ReadonlyMap<string, string> = new Map([
-  [FROZEN_CREST, FROZEN_CREST_TILE],
-  [CRYSTAL_PLATE, `${BONUSES}/B02-crystal-nameplate.avif`]
+  [FROZEN_CREST, `${ROOT}/back/frozen-crest-tile.webp`],
+  [CRYSTAL_PLATE, `${BONUSES}/B02-crystal-nameplate.avif`],
+  [GRAND_ENTRANCE, `${ROOT}/entrance/grand-entrance-open.webp`]
 ]);
 
 /** What an item is shown by where it stands by itself: in the store, and in its box. */

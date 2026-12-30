@@ -1,0 +1,301 @@
+/* Grand Entrance: the gate through which a player comes to the table (lib/entrance/). All of it is counted from its own point,
+   the one its wings open about, in pixels of a computer's table; the gate is made larger or smaller as a whole.
+   Only transform, its single parts and opacity ever move. Its colours are those of its crystal, alike in every look. */
+
+/* Whose gate is still to come is not at the table yet. */
+[data-entrance="awaited"] {
+  visibility: hidden;
+}
+
+/* Over the countdown and the gate, wherever they are on their way; what they pass can be pressed. */
+:is(.playerProfileWrap, .mpmProfileWrap)[data-entrance="comes"] {
+  z-index: calc(var(--z-overlay) + 2);
+}
+
+[data-entrance="comes"],
+[data-entrance="comes"] * {
+  pointer-events: none;
+}
+
+.gate {
+  position: absolute;
+  z-index: calc(var(--z-overlay) + 1);
+  width: 0;
+  height: 0;
+}
+
+.gate,
+.gate * {
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.gate i {
+  position: absolute;
+  display: block;
+  background-repeat: no-repeat;
+}
+
+.gate > *,
+.gateBody > *,
+.gateArch > *,
+.gateLit > *,
+.gateHalo > * {
+  position: absolute;
+}
+
+.gateBody,
+.gateArch,
+.gateLit,
+.gateHalo,
+.gateAir {
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+
+/* The wings come nearer to the eye than the rest was drawn for: what opens towards the viewer has to be seen to do so.
+   While they are shut they rise behind the lower edge of this window. */
+.gateLeaves {
+  left: -300px;
+  top: -260px;
+  width: 600px;
+  height: 440px;
+  overflow: hidden;
+}
+
+.gateLeaves > div {
+  position: absolute;
+  left: 300px;
+  top: 260px;
+  width: 0;
+  height: 0;
+  perspective: 620px;
+  perspective-origin: 0 0;
+}
+
+.gateWing {
+  position: absolute;
+  top: -85px;
+  width: 85.8px;
+  height: 264px;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.gate .gateShade {
+  inset: 0;
+  background: linear-gradient(rgb(6 0 20 / 0.9), rgb(20 0 60 / 0.75));
+  opacity: 0;
+}
+
+/* The page's ground goes dark behind it, softly: gold and light stand out on the lightest look too. */
+.gate .gateBed {
+  left: -250px;
+  top: -320px;
+  width: 500px;
+  height: 620px;
+  background: radial-gradient(50% 50%, rgb(10 3 26 / 0.86) 30%, rgb(10 3 26 / 0.6) 58%, transparent);
+}
+
+.gateCrack {
+  left: 0;
+  top: 204px;
+  width: 0;
+  height: 0;
+}
+
+.gate .gateCrackGlow {
+  left: -230px;
+  top: -46px;
+  width: 460px;
+  height: 92px;
+  background: radial-gradient(50% 50%, rgb(200 130 255 / 0.85), rgb(120 50 240 / 0.4) 45%, transparent);
+}
+
+.gate .gateGlow {
+  left: -260px;
+  top: -270px;
+  width: 520px;
+  height: 520px;
+  background: radial-gradient(closest-side, rgb(170 90 255 / 0.55), rgb(110 40 230 / 0.28) 52%, transparent);
+}
+
+.gateRays {
+  left: 0;
+  top: -40px;
+  width: 0;
+  height: 0;
+  scale: 1.4;
+  will-change: transform;
+}
+
+/* The steps and the pillars come up behind the lower edge of this one. */
+.gateGround {
+  left: -230px;
+  top: -240px;
+  width: 460px;
+  height: 446px;
+  overflow: hidden;
+}
+
+.gateGround > div {
+  position: absolute;
+  left: 230px;
+  top: 240px;
+  width: 0;
+  height: 0;
+}
+
+.gateLit {
+  filter: brightness(1.75) saturate(1.1);
+  opacity: 0;
+  will-change: opacity;
+}
+
+.gateBeyond {
+  left: -88px;
+  top: -86px;
+  width: 176px;
+  height: 266px;
+  overflow: hidden;
+  border-radius: 88px 88px 0 0;
+  background: linear-gradient(#5a1fd0, #a867ff 45%, #e9ccff 80%, #fff);
+}
+
+.gate .gateWhite {
+  inset: -20px;
+  background: radial-gradient(60% 52% at 50% 66%, #fff 12%, rgb(255 236 255 / 0.85) 34%, rgb(205 150 255 / 0.35) 66%, transparent);
+}
+
+.gateBeams {
+  position: absolute;
+  left: 88px;
+  top: 230px;
+  width: 0;
+  height: 0;
+  scale: 1.5;
+  opacity: 0.8;
+  mix-blend-mode: screen;
+  will-change: transform;
+}
+
+.gate .gateSpill {
+  left: -250px;
+  top: 150px;
+  width: 500px;
+  height: 124px;
+  background: radial-gradient(50% 50%, #fff, rgb(236 196 255 / 0.9) 24%, rgb(178 104 255 / 0.55) 52%, transparent);
+  transform-origin: 50% 30%;
+  opacity: 0;
+}
+
+/* The light that comes out of it lies over the edges of the stone round it. */
+.gate .gateBloom {
+  left: -190px;
+  top: -170px;
+  width: 380px;
+  height: 460px;
+  background: radial-gradient(50% 50% at 50% 56%, rgb(255 240 255 / 0.3) 18%, rgb(190 110 255 / 0.2) 50%, transparent);
+  opacity: 0;
+}
+
+.gate .gateFlash {
+  left: -240px;
+  top: -190px;
+  width: 480px;
+  height: 480px;
+  background: radial-gradient(closest-side, rgb(255 244 255 / 0.75), rgb(190 120 255 / 0.4) 40%, transparent);
+  opacity: 0;
+}
+
+/* In the key of the arch: a crest, or the light on a bare stone. */
+.gate .gateCrest {
+  left: -40px;
+  top: -165.5px;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: var(--gate-crest, radial-gradient(38% 30% at 38% 28%, rgb(255 240 255 / 0.95), transparent)) center / 88% no-repeat, radial-gradient(closest-side, #7a35e0, #2a0a66 88%);
+  box-shadow: 0 0 16px 4px rgb(226 176 255 / 0.95), inset 0 0 10px #12002e;
+  filter: brightness(1.22) saturate(1.15);
+}
+
+.gateStar {
+  translate: 0 -125.5px;
+}
+
+.gate .gateLine {
+  left: -13px;
+  top: -240px;
+  width: 26px;
+  height: 452px;
+  background: radial-gradient(50% 50%, #fff 22%, #f4d4ff 38%, rgb(172 90 255 / 0.75) 58%, transparent);
+  opacity: 0;
+}
+
+/* The name in gold, on a dark bed of its own. */
+.gateName {
+  left: 0;
+  top: 209px;
+  /* As wide as the gate at the most: it stands in corners. */
+  overflow: hidden;
+  max-width: 382px;
+  text-overflow: ellipsis;
+  translate: -50% 0;
+  padding: 3px 34px 6px;
+  color: #ffe3a0;
+  background: radial-gradient(50% 50%, rgb(10 3 26 / 0.92) 55%, transparent);
+  font: 700 31px/1.15 Georgia, "Times New Roman", serif;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 0 #5d4210, 0 0 14px rgb(255 190 80 / 0.7);
+  white-space: nowrap;
+}
+
+.gateName[data-long] {
+  font-size: 27px;
+  letter-spacing: 0;
+}
+
+.gate .gateMote {
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fff 20%, #cf8dff 45%, transparent);
+}
+
+.gate .gateMoteGold {
+  background: radial-gradient(closest-side, #fff6dc 20%, #ffc65a 45%, transparent);
+}
+
+/* Whoever comes out of the light is a shape of light first. It lies over the player's own picture and moves with it. */
+.gateDawn {
+  position: absolute;
+  inset: -9%;
+  z-index: 9;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fff 40%, #f1d6ff 66%, rgb(186 110 255 / 0.85) 86%, transparent);
+  pointer-events: none;
+}
+
+/* The place at a table in the store: as large as the gate, and made smaller as a whole. */
+.gateStage {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 400px;
+  height: 494px;
+  margin: -247px 0 0 -200px;
+  transform: scale(var(--gate-zoom, 0.5));
+  isolation: isolate;
+}
+
+.shopPreview .gateStage .playerProfileWrap {
+  position: absolute;
+  top: 196px;
+  left: 128px;
+  zoom: 1;
+}
