@@ -32,6 +32,7 @@ import { HelpIcon } from "../RulesDialog";
 import { Button } from "../ui/Button";
 import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
+import { OnlineSign } from "../ui/OnlineSign";
 import { panelId, tabId, Tabs } from "../ui/Tabs";
 import { Presence, PresenceContext } from "../usePresence";
 import { Bank } from "./Bank";
@@ -336,10 +337,9 @@ function TagAndOnline({ state, t }: { readonly state: InTeam; readonly t: TeamTe
   return (
     <p className="tmHeadWords">
       <b>[{state.tag}]</b>
-      <span>
-        <i aria-hidden="true" />
-        {t("onlineOf", { online: state.online, members: state.members.length })}
-      </span>
+      <OnlineSign said={t("onlineOf", { online: state.online, members: state.members.length })}>
+        {state.online} / {state.members.length}
+      </OnlineSign>
     </p>
   );
 }

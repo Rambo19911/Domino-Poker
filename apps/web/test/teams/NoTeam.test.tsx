@@ -198,7 +198,8 @@ describe("the teams one can join", () => {
     await openLayer();
     expect(section(t("join")).textContent).toContain(t("joinAgainIn", { count: 3 }));
     const waits = within(rowOf("Foxes")).getByRole("button") as HTMLButtonElement;
-    expect([waits.textContent, waits.disabled]).toEqual([t("applyIn", { count: 3 }), true]);
+    expect([waits.textContent, waits.disabled, waits.title]).toEqual(["3d", true, t("applyIn", { count: 3 })]);
+    expect(within(rowOf("Foxes")).getByRole("button", { name: `${t("applyIn", { count: 3 })} Foxes` })).toBe(waits);
     expect((within(rowOf("Owls")).getByRole("button") as HTMLButtonElement).disabled).toBe(false);
   });
 

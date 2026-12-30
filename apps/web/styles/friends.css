@@ -274,17 +274,15 @@
   flex: none;
 }
 
-.personRow[data-online="true"] > .personFace::after {
+.personFace > .onlineSign {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  box-sizing: border-box;
-  width: 13px;
-  height: 13px;
-  border: 2px solid var(--overlay);
-  border-radius: 50%;
-  background: var(--online);
-  content: "";
+  right: 2px;
+  bottom: 2px;
+}
+
+/* Cut out of the picture it lies on. */
+.personFace > .onlineSign > i {
+  box-shadow: 0 0 0 2px var(--overlay);
 }
 
 .personRow[data-online="false"] > :is(.personFace, .personWords) {

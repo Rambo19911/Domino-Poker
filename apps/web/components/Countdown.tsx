@@ -2,7 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
-import { countdownClock, countdownParts, type CountdownParts } from "../lib/text/format";
+import type { Locale } from "../lib/i18n";
+import { countdownClock, countdownParts, shortDays, type CountdownParts } from "../lib/text/format";
 import { FlockText } from "./FlockText";
 
 /**
@@ -42,7 +43,7 @@ export function Countdown({
 }
 
 /** The running digits, with the days before them when there are any: "3d 04:12:09", "14:32". */
-export function clockText(parts: CountdownParts, daysShort: (days: number) => string): string {
+export function clockText(parts: CountdownParts, locale: Locale): string {
   const clock = countdownClock(parts);
-  return parts.days > 0 ? `${daysShort(parts.days)} ${clock}` : clock;
+  return parts.days > 0 ? `${shortDays(locale, parts.days)} ${clock}` : clock;
 }

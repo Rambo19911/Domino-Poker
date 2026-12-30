@@ -182,8 +182,7 @@
   z-index: var(--z-sheet);
 }
 .mplChatHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex: 0 0 auto; }
-.mplChatOnline { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-secondary); }
-.mplChatOnlineDot { width: 10px; height: 10px; border-radius: 50%; background: var(--online); }
+.mplChatOnline { font-size: 14px; color: var(--text-secondary); }
 .mplChatClose {
   display: grid;
   place-items: center;

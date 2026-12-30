@@ -8,8 +8,10 @@ import {
   formatList,
   formatNumber,
   formatSeconds,
-  formatTimeZoneName
+  formatTimeZoneName,
+  shortDays
 } from "../../lib/text/format";
+import { locales } from "../../lib/i18n";
 import { pluralForm } from "../../lib/text/translate";
 
 /** Saturday 20:00 in Riga. */
@@ -50,6 +52,16 @@ describe("formatInstant: an instant on the user's own clock", () => {
     expect(formatInstant("en", START, "day", "Europe/Riga")).toBe("Saturday 20:00");
     expect(formatInstant("en", START, "time", "Europe/Riga")).toBe("20:00");
     expect(formatInstant("en", START - 15 * 60_000, "time", "Asia/Tokyo")).toBe("02:45");
+  });
+});
+
+describe("shortDays: so many days, where there is room for a sign only", () => {
+  it("is the number and one letter in every language, without a space or a dot", () => {
+    for (const { code } of locales) for (const days of [1, 2, 12, 140]) expect(shortDays(code, days), code).toMatch(new RegExp(`^${days}\\p{L}$`, "u"));
+  });
+
+  it("has the letter people know: the day's own where a language has one", () => {
+    expect((["lv", "en", "de", "fr", "it", "hu", "et", "ro", "uk", "be"] as const).map((locale) => shortDays(locale, 12))).toEqual(["12d", "12d", "12T", "12j", "12g", "12n", "12p", "12z", "12д", "12д"]);
   });
 });
 

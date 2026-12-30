@@ -232,7 +232,7 @@ function NextIn({ until, now, locale, t }: { readonly until: number; readonly no
   return (
     <span role="timer">
       <Countdown until={until} now={now}>
-        {(parts) => t("nextIn", { time: clockText(parts, (days) => cupTexts(locale)("daysShort", { days })) })}
+        {(parts) => t("nextIn", { time: clockText(parts, locale) })}
       </Countdown>
     </span>
   );

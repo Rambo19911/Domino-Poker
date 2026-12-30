@@ -26,7 +26,6 @@ export const uk = {
   branchFinished: "Завершено",
   branchCancelled: "Скасовано",
   branchStarts: "Початок: {when}",
-  daysShort: "{days} дн.",
 
   youGuestTitle: "Зіграйте у виклику цього тижня",
   youGuestLine: "Щоб зареєструватися, увійдіть. Вступний внесок: {fee}.",

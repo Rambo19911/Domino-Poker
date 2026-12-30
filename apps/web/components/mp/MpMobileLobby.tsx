@@ -13,6 +13,7 @@ import { PersonName } from "../profile/PersonName";
 import { ChatIcon } from "../ui/ChatIcon";
 import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
+import { OnlineSign } from "../ui/OnlineSign";
 import { ReliefIcon } from "../ui/ReliefIcon";
 import {
   type ChatTranslationState,
@@ -406,8 +407,7 @@ function ChatOverlay({
     >
       <div className="mplChatHead">
         <span className="mplChatOnline">
-          <span className="mplChatOnlineDot" aria-hidden="true" />
-          {onlineCount} {t.mpOnlineCount}
+          <OnlineSign said={`${onlineCount} ${t.mpOnlineCount}`}>{onlineCount}</OnlineSign>
         </span>
         <button className="mplChatClose" type="button" aria-label={t.close} onClick={onClose}>
           <CloseIcon />

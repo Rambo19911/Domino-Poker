@@ -26,6 +26,7 @@ import { HelpIcon } from "../RulesDialog";
 import { useTableInvite, type Inviting } from "../share/TableInvite";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
+import { OnlineSign } from "../ui/OnlineSign";
 import { ReliefIcon } from "../ui/ReliefIcon";
 import { MpChatFeed } from "./MpChatFeed";
 import { ConnectionBanner } from "./ConnectionBanner";
@@ -266,8 +267,7 @@ export function MpDesktopLobby({
               <header className="mpColumnHead">
                 <h2 id="mp-chat-heading">{t.mpOnlineChat}</h2>
                 <span className="mpChip mpChipOnline">
-                  <span className="mpOnlineDot" aria-hidden="true" />
-                  {onlineCount} {t.mpOnlineCount}
+                  <OnlineSign said={`${onlineCount} ${t.mpOnlineCount}`}>{onlineCount}</OnlineSign>
                 </span>
               </header>
               <div className="mpColumnBody mpChatBody">

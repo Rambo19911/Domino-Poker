@@ -3,7 +3,6 @@ import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { CupBranch } from "../../components/cup/CupBranch";
-import { cupTexts } from "../../lib/cup/texts";
 
 /**
  * Where the cup's branch is drawn on the wheel, in the wheel's own units: the
@@ -21,7 +20,7 @@ describe("the cup's branch on the wheel", () => {
       <CupBranch
         place="wheel"
         view={{ value: { kind: "text", text: "Live" }, live: true, spoken: "Weekly Cup. Live" }}
-        t={cupTexts("en")}
+        locale="en"
         now={() => 0}
         onOpen={() => undefined}
       />

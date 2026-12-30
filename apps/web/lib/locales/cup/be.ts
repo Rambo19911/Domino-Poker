@@ -26,7 +26,6 @@ export const be = {
   branchFinished: "Завершана",
   branchCancelled: "Скасавана",
   branchStarts: "Пачатак: {when}",
-  daysShort: "{days} дн.",
 
   youGuestTitle: "Далучайцеся да выкліку гэтага тыдня",
   youGuestLine: "Каб зарэгістравацца, увайдзіце. Уступны ўзнос: {fee}.",

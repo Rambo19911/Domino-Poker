@@ -1,9 +1,9 @@
 "use client";
 
 import type { CupCommand } from "../../lib/cup/cupApi";
-import type { CupTexts } from "../../lib/cup/texts";
 import type { CupPending } from "../../lib/cup/useCup";
 import type { YouAction, YouBar } from "../../lib/cup/youBar";
+import type { Locale } from "../../lib/i18n";
 import { Button } from "../ui/Button";
 
 import { clockText, Countdown } from "../Countdown";
@@ -21,7 +21,7 @@ const SENDS: Partial<Record<YouAction, CupCommand>> = { "check-in": "check-in" }
 export function CupStatusBar({
   bar,
   viewer,
-  t,
+  locale,
   now,
   pending,
   problem,
@@ -30,7 +30,7 @@ export function CupStatusBar({
   readonly bar: YouBar;
   /** The signed-in account, or null for a guest. */
   readonly viewer: { readonly name: string; readonly avatarSrc: string } | null;
-  readonly t: CupTexts;
+  readonly locale: Locale;
   readonly now: () => number;
   readonly pending: CupPending | null;
   /** Why the last command did nothing, in words. */
@@ -61,7 +61,7 @@ export function CupStatusBar({
           <small aria-hidden="true">{bar.countdown.label}</small>
           <b>
             <Countdown until={bar.countdown.until} now={now}>
-              {(parts) => clockText(parts, (days) => t("daysShort", { days }))}
+              {(parts) => clockText(parts, locale)}
             </Countdown>
           </b>
         </span>

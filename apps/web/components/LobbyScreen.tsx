@@ -66,7 +66,7 @@ import { useSignInFirst } from "../lib/auth/afterAuth";
 import type { UseAuthUser } from "../lib/auth/useAuthUser";
 import { branchView, type BranchView } from "../lib/cup/branchView";
 import { cupFormat } from "../lib/cup/format";
-import { cupTexts, type CupTexts } from "../lib/cup/texts";
+import { cupTexts } from "../lib/cup/texts";
 import { standingOf } from "../lib/pyramid/dayView";
 import type { PyramidToday } from "../lib/pyramid/usePyramidDay";
 import type { ShopTabId } from "../lib/store/shopTabs";
@@ -334,7 +334,7 @@ export function LobbyScreen({
 
   const draw = ({ face, coin, branches: gameBranches, rules, leaderboard, setup, moreStatistics }: LobbyParts) => {
     // What grows out of the wheel, drawn alike by the desktop wheel and the compact panel.
-    const branches: readonly LobbyBranch[] = [...pyramidBranches(pyramid, pyramidLayer, locale), ...cupBranches(cupLayer, cup.serverNow), ...gameBranches];
+    const branches: readonly LobbyBranch[] = [...pyramidBranches(pyramid, pyramidLayer, locale), ...cupBranches(cupLayer, cup.serverNow, locale), ...gameBranches];
     const isCalm = dialog === null && setup === undefined;
     const noDialog = isCalm && friendLink.word === null;
     const friends = { labels: t, locale, isKnown: auth.status !== "loading", onOpen: openFriends };
@@ -835,7 +835,7 @@ function useTeamsLayer({ open, onOpen, onClose }: LayerWays, audio: AudioSetting
 
 /** The Weekly Cup in the lobby: its branch on the wheel while there is a cup, and its layer over the lobby. */
 interface CupLayer extends WheelLayer {
-  readonly branch: { readonly view: BranchView; readonly t: CupTexts } | null;
+  readonly branch: BranchView | null;
   /** The layer is shown. It is for a cup: a server without one has nothing to show in it. */
   readonly open: boolean;
   readonly leave: () => void;
@@ -843,10 +843,7 @@ interface CupLayer extends WheelLayer {
 
 function useCupLayer(cup: UseCup, cupArena: CupArenaState, locale: Locale, audio: AudioSettings): CupLayer {
   const cupNow = cup.data.status === "ready" ? cup.data.cup : null;
-  const branch = useMemo(
-    () => (cupNow === null ? null : { view: branchView(cupNow, cupTexts(locale), cupFormat(locale)), t: cupTexts(locale) }),
-    [cupNow, locale]
-  );
+  const branch = useMemo(() => (cupNow === null ? null : branchView(cupNow, cupTexts(locale), cupFormat(locale))), [cupNow, locale]);
   const absent = cup.data.status === "absent";
   const open = cupArena.open && !absent;
   const leave = cupArena.leave;
@@ -866,14 +863,14 @@ function useFocusBranchOnClose(open: boolean, branch: string): void {
 }
 
 /** The cup's entry in the wheel's branches: one while there is a cup, none without. */
-function cupBranches(layer: CupLayer, now: () => number): readonly LobbyBranch[] {
+function cupBranches(layer: CupLayer, now: () => number, locale: Locale): readonly LobbyBranch[] {
   const branch = layer.branch;
   if (branch === null) return [];
   return [
     {
       id: "cup",
       compact: "beside",
-      render: (place) => <CupBranch place={place} view={branch.view} t={branch.t} now={now} onOpen={layer.enter} />
+      render: (place) => <CupBranch place={place} view={branch} locale={locale} now={now} onOpen={layer.enter} />
     }
   ];
 }

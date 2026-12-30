@@ -26,7 +26,6 @@ export const cs = {
   branchFinished: "Dohráno",
   branchCancelled: "Zrušeno",
   branchStarts: "Začátek: {when}",
-  daysShort: "{days} d",
 
   youGuestTitle: "Zahrajte si výzvu tohoto týdne",
   youGuestLine: "Pro registraci se přihlaste. Startovné: {fee}.",

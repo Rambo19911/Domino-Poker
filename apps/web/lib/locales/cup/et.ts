@@ -26,7 +26,6 @@ export const et = {
   branchFinished: "Lõppenud",
   branchCancelled: "Tühistatud",
   branchStarts: "Algus: {when}",
-  daysShort: "{days} p",
 
   youGuestTitle: "Osale selle nädala väljakutses",
   youGuestLine: "Registreerumiseks logi sisse. Osalustasu on {fee}.",

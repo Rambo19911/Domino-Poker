@@ -500,21 +500,21 @@ test.describe("the layer of Teams", () => {
   });
 
   for (const [who, mine, size, lines, more] of [
-    // The head has 4 lines, or 7 with its tabs; the marble the name and the tag; each list its name; the bank its sum and two ways on; and the members how many they are, two for each of them or three with their coins, and the way to remove who was away too long.
+    // The head has 4 lines, or 7 with its tabs; the marble the name and the tag; each list its name; the bank its sum and two ways on; and the members how many they are, two for each of them or three with their coins, one less for who is here (that is a dot), and the way to remove who was away too long.
     // The chat, where nobody has written, says so, and has its emoji and its button. A member reads for how many there is room.
-    ["a member of a team with the longest name", asMember(LONGEST), LAPTOP, 23, {}],
+    ["a member of a team with the longest name", asMember(LONGEST), LAPTOP, 21, {}],
     ["a member on a phone", asMember(), PHONE, 10, {}],
     ["a member at the bank on a phone", asMember({ bank: TWELVE_DIGITS }), PHONE, 12, { tab: "bank" }],
-    ["the leader of one with empty places", martasTeam(), LAPTOP, 48, {}],
-    ["the leader of a full one on a phone", martasTeam(5), PHONE, 40, { tab: "members" }],
+    ["the leader of one with empty places", martasTeam(), LAPTOP, 47, {}],
+    ["the leader of a full one on a phone", martasTeam(5), PHONE, 39, { tab: "members" }],
     ["the leader for whom much waits", muchWaits(), LAPTOP, 75, {}],
     ["the leader for whom much waits, on a phone", muchWaits(), PHONE, 63, { tab: "bank" }],
-    ["who waits for the leader, while the bank gives nothing out", whoWaits(), LAPTOP, 37, {}],
+    ["who waits for the leader, while the bank gives nothing out", whoWaits(), LAPTOP, 35, {}],
     // The day it closes on, and the way to stop that.
-    ["a member whose team is being closed", asMember({ closes: inThreeDays(person("Ann")), may: { save: true, request: true } }), LAPTOP, 26, {}],
+    ["a member whose team is being closed", asMember({ closes: inThreeDays(person("Ann")), may: { save: true, request: true } }), LAPTOP, 24, {}],
     ["the leader who closes it, on a phone", asLeader({ closes: inThreeDays(person("Ann")), may: { save: false, pay: true, disband: false, takeBack: true } }), PHONE, 13, {}],
     // On the marble its level, what is missing in coins and in days or what comes next, the button, and who has played; and round the crystal ten numbers.
-    ["a member at the crystal", grown(9, 6_200_000, { playedDays: 46, members: matesOf(3, 2) }), LAPTOP, 38, {}],
+    ["a member at the crystal", grown(9, 6_200_000, { playedDays: 46, members: matesOf(3, 2) }), LAPTOP, 35, {}],
     // Under it on a phone, by their title: each with their coins.
     ["a member at the crystal on a phone", grown(9, 6_200_000, { playedDays: 46, members: matesOf(3, 2).map((mate, nth) => ({ ...mate, invested: 5_200_000 * nth })) }), PHONE, 32, { tab: "tabCrystal" }],
     ["a member at the crystal while nothing is taken, on a phone", grown(29, 0, { isOpen: false, members: matesOf(3, 2) }), PHONE, 24, { tab: "tabCrystal" }],
@@ -1195,7 +1195,7 @@ test.describe("Teams on the real server", () => {
         await pressUntil(crestOf(page), layer(page));
         await expect(layer(page).locator("h2")).toHaveText(name);
         await expect(layer(page).locator(".tmHeadWords")).toContainText(`[${tag}]`);
-        await expect(layer(page).locator(".tmHeadWords")).toContainText(/[12] of 2 online/u);
+        await expect(layer(page).locator(".tmHeadWords").getByRole("img", { name: /^[12] of 2 online$/u })).toHaveText(/^[12] \/ 2$/u);
         // On the marble the first shard of their crystal.
         await expect(layer(page).locator(".tmCrystal > img")).toHaveAttribute("src", crystalPictures(0).still);
         await expect(layer(page).locator(".tmArt > img")).toHaveCount(0);

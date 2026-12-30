@@ -154,5 +154,7 @@ export const rows = (): HTMLElement[] => within(list()).getAllByRole("listitem")
 export const names = (): string[] => rows().map((row) => row.querySelector("b")!.textContent!);
 export const row = (name: string): HTMLElement => rows().find((each) => each.querySelector("b")!.textContent === name)!;
 export const line = (name: string): string | undefined => row(name).querySelector("small")?.textContent ?? undefined;
+/** What the dot on their face says; undefined: they have none. */
+export const dot = (name: string): string | undefined => row(name).querySelector(".personFace > .onlineSign")?.getAttribute("aria-label") ?? undefined;
 export const join = (name: string): HTMLElement | null => within(row(name)).queryByRole("button", { name: `Join ${name}` });
 export const card = (name: string): HTMLElement => within(row(name)).getByRole("button", { name: `Profile of ${name}` });

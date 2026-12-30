@@ -124,7 +124,7 @@ const FriendRow = memo(function FriendRow({ friend, ways }: { readonly friend: s
       // A phone has no room for the seats beside the coins, and the coins matter more.
       line={whereWords(now, words, locale, isPhone && fee !== null)}
       after={fee === null ? null : <TableFee id={feeId} name={labels.mpEntryFee} coins={formatNumber(locale, fee)} />}
-      isOnline={now !== null}
+      presence={{ isHere: now !== null, said: words(now === null ? "offline" : "online") }}
       actions={(nameId) => (
         <>
           {table === null ? null : <JoinButton label={labels.mpJoin} nameId={nameId} feeId={fee === null ? undefined : feeId} onPress={() => onJoin?.(table)} />}

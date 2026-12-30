@@ -1,0 +1,16 @@
+/* Somebody is here now (`OnlineSign`): one dot, of one size and one green, wherever it stands. */
+.onlineSign {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.onlineSign > i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--online);
+  /* No word stands beside it: a computer that chooses the colours itself must leave it there. */
+  forced-color-adjust: none;
+}

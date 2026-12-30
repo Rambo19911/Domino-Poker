@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { readInvitation } from "../../app/(link)/invitation";
 import { useOwnCode } from "../../components/share/useOwnCode";
 import { friendTexts } from "../../lib/friends/texts";
-import { card, here, join, line, list, listsOf, names, news, onPhone, open, OWN, pass, presence, row, server, settle, state, table, tell, token } from "./friendsWindow";
+import { card, dot, here, join, line, list, listsOf, names, news, onPhone, open, OWN, pass, presence, row, server, settle, state, table, tell, token } from "./friendsWindow";
 
 /** The window Friends as a player uses it: who is in it, who is here, where Join leads, and what it does while it is looked at. */
 
@@ -15,7 +15,13 @@ describe("who is in it", () => {
     expect(screen.getByRole("dialog", { name: "Friends" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "3 of 100 friends" })).toBeTruthy();
     expect(names()).toEqual(["Carl", "Anna", "Ben"]);
-    expect(["Carl", "Anna"].map(line)).toEqual(["Domino Poker, 2 of 4", "Offline"]);
+    expect(["Carl", "Anna"].map((name) => [dot(name), line(name)])).toEqual([["Online", "Domino Poker, 2 of 4"], [undefined, undefined]]);
+  });
+
+  it("have a green dot when they are here and no word beside it; who hears the page is told of both", async () => {
+    await open({ tells: [state(here("Ben"))] });
+    expect(["Ben", "Anna"].map((name) => [dot(name), line(name), row(name).title])).toEqual([["Online", undefined, "Ben · Online"], [undefined, undefined, "Anna · Offline"]]);
+    expect(within(row("Anna")).getByText("Offline").className).toBe("srOnly");
   });
 
   it("those one can join stand before the others who are online", async () => {
@@ -32,7 +38,7 @@ describe("who is in it", () => {
     expect(fee.textContent).toBe("1,000");
     expect(line("Anna")).toBe("Domino Poker, 2 of 41,000");
     expect(join("Anna")!.getAttribute("aria-describedby")).toBe(fee.id);
-    expect(within(row("Ben")).queryByRole("img")).toBeNull();
+    expect(within(row("Ben")).queryByRole("img", { name: /^Entry fee/u })).toBeNull();
     expect(join("Ben")!.getAttribute("aria-describedby")).toBeNull();
   });
 
@@ -107,7 +113,7 @@ describe("who is in it", () => {
     expect(document.querySelector("[data-online]")).toBeNull();
     tell(state(here("Ben")));
     expect(names()).toEqual(["Ben", "Anna", "Carl"]);
-    expect(line("Ben")).toBe("Online");
+    expect(dot("Ben")).toBe("Online");
   });
 });
 
@@ -149,7 +155,7 @@ describe("a list that changes while it is looked at", () => {
     tell(presence(here("Carl")));
     expect(names()).toEqual(["Anna", "Ben", "Carl"]);
     // What is said of a friend does not wait.
-    expect(line("Carl")).toBe("Online");
+    expect(dot("Carl")).toBe("Online");
     pass(5_000);
     expect(names()).toEqual(["Anna", "Ben", "Carl"]);
     fireEvent.pointerUp(list());

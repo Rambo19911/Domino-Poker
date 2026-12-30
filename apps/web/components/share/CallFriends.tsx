@@ -32,7 +32,7 @@ export function CallFriends({ friends, stateOf, call, words, locale, playClick }
               key={friend.u}
               person={friend}
               problem={state === undefined || isUnderWay(state) ? null : saidOfCall(state, words, locale)}
-              isOnline
+              presence={{ isHere: true, said: words("online") }}
               isPlain
               actions={(nameId) => (
                 <CallButton

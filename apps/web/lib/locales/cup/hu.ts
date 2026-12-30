@@ -26,7 +26,6 @@ export const hu = {
   branchFinished: "Véget ért",
   branchCancelled: "Törölve",
   branchStarts: "Kezdés: {when}",
-  daysShort: "{days} nap",
 
   youGuestTitle: "Nevezz az e heti kihívásra",
   youGuestLine: "A nevezéshez jelentkezz be. A nevezési díj {fee}.",

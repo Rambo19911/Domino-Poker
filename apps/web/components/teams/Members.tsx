@@ -21,12 +21,14 @@ import type { TeamTexts } from "../../lib/teams/texts";
 import { useGlidingRows } from "../../lib/teams/useGlidingRows";
 import { useIsPhone } from "../../lib/teams/useIsPhone";
 import { useOneWindow } from "../../lib/teams/useOneWindow";
+import { shortDays } from "../../lib/text/format";
 import { EmptyPlace } from "../decor/EmptyPlace";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
 import { OpenPlayer } from "../profile/OpenPlayer";
 import { usePlayerOpener } from "../profile/PlayerWindows";
 import { useTeamInvite } from "../share/TeamInvite";
+import { OnlineSign } from "../ui/OnlineSign";
 import { Fill } from "./Fill";
 import { deedsFor, MemberMenu, MemberWindow, type MemberMenuProps, type Picked } from "./MemberMenu";
 import { Places } from "./TeamList";
@@ -132,7 +134,11 @@ function MemberRow({ u, mate, given, locale, ...menu }: InList & MemberMenuProps
           {t("remove")}
         </button>
       ) : null}
-      {words === null ? null : (
+      {words === null ? null : words.tone === "here" ? (
+        <span className="tmSeen" data-tone="here">
+          <OnlineSign said={words.said}>{words.short}</OnlineSign>
+        </span>
+      ) : (
         <span className="tmSeen" data-tone={words.tone} role="img" aria-label={words.said}>
           {words.short}
         </span>
@@ -143,7 +149,8 @@ function MemberRow({ u, mate, given, locale, ...menu }: InList & MemberMenuProps
 
 interface SeenWords {
   readonly tone: "here" | "fine" | "late" | "gone";
-  readonly short: string;
+  /** What stands in the row. Null: the dot says it all. */
+  readonly short: string | null;
   /** The whole of it. */
   readonly said: string;
 }
@@ -152,20 +159,20 @@ interface SeenWords {
 function useSeenWords({ player, seen }: Mate, t: TeamTexts, locale: Locale): SeenWords | null {
   const now = useSocial((line) => line?.online.get(player.u) ?? null);
   const words = useFriendWords(now !== null, locale);
-  const away = (tone: SeenWords["tone"], when: string): SeenWords => ({ tone, short: when, said: t("awayFor", { when }) });
+  const away = (tone: SeenWords["tone"], when: string, short = when): SeenWords => ({ tone, short, said: t("awayFor", { when }) });
   switch (seen.when) {
     case "online":
-      return { tone: "here", short: gameOf(now, locale) ?? t("online"), said: placeOf(now, words, locale) ?? t("online") };
+      return { tone: "here", short: gameOf(now, locale), said: placeOf(now, words, locale) ?? t("online") };
     case "today":
       return away("fine", t("today"));
     case "days":
-      return away(seen.tone, t("daysAgo", { count: seen.days }));
+      return away(seen.tone, t("daysAgo", { count: seen.days }), shortDays(locale, seen.days));
     case "unknown":
       return null;
   }
 }
 
-/** Where they are, in full; null: not known yet, or those words have not come. */
+/** Where they are, in full; null: at no table, or not known yet, or those words have not come. */
 const placeOf = (now: OnlineNow, words: FriendTexts | null, locale: Locale): string | null => (now === null || words === null ? null : whereWords(now, words, locale));
 
 /** The game somebody is at a table of; null: at none, or at one that is nobody's business. */

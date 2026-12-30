@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clockText, Countdown } from "../../components/Countdown";
 import { CupAvatar, CupPlayerAvatar } from "../../components/cup/CupPlayerAvatar";
 import { CupStatusBar } from "../../components/cup/CupStatusBar";
-import { cupTexts } from "../../lib/cup/texts";
 import { LoadoutContext } from "../../lib/store/LoadoutContext";
 import type { YouBar } from "../../lib/cup/youBar";
 import { nextIndex, Tabs } from "../../components/ui/Tabs";
@@ -62,10 +61,9 @@ describe("Countdown: the time left, drawn again only when the shown second chang
   });
 
   it("writes the days before the clock only when there are any", () => {
-    const days = (count: number): string => `${count}d`;
-    expect(clockText({ days: 3, hours: 4, minutes: 12, seconds: 9 }, days)).toBe("3d 04:12:09");
-    expect(clockText({ days: 0, hours: 4, minutes: 12, seconds: 9 }, days)).toBe("04:12:09");
-    expect(clockText({ days: 0, hours: 0, minutes: 14, seconds: 32 }, days)).toBe("14:32");
+    expect(clockText({ days: 3, hours: 4, minutes: 12, seconds: 9 }, "lv")).toBe("3d 04:12:09");
+    expect(clockText({ days: 0, hours: 4, minutes: 12, seconds: 9 }, "lv")).toBe("04:12:09");
+    expect(clockText({ days: 0, hours: 0, minutes: 14, seconds: 32 }, "lv")).toBe("14:32");
   });
 });
 
@@ -104,7 +102,7 @@ describe("the you-bar's short word, for a phone", () => {
       <CupStatusBar
         bar={bar}
         viewer={{ name: "Marta", avatarSrc: "/assets/avatars/avatar-09.svg" }}
-        t={cupTexts("en")}
+        locale="en"
         now={() => 0}
         pending={null}
         problem={problem}
@@ -133,12 +131,12 @@ describe("the you-bar's short word, for a phone", () => {
 describe("the you-bar's picture", () => {
   const bar = { tone: "good", title: "You're in", line: "Heats, table 3", short: null, countdown: null, fact: null, action: null } as const;
   const draw = (viewer: { name: string; avatarSrc: string } | null) =>
-    render(<CupStatusBar bar={bar} viewer={viewer} t={cupTexts("en")} now={() => 0} pending={null} problem={null} onAction={vi.fn()} />).container;
+    render(<CupStatusBar bar={bar} viewer={viewer} locale="en" now={() => 0} pending={null} problem={null} onAction={vi.fn()} />).container;
 
   it("rings it in the colour of the frame the viewer wears, and then not in the accent too", () => {
     const { container } = render(
       <LoadoutContext.Provider value={{ frame: "frame.gold-casino" }}>
-        <CupStatusBar bar={bar} viewer={{ name: "Marta", avatarSrc: "/me.svg" }} t={cupTexts("en")} now={() => 0} pending={null} problem={null} onAction={vi.fn()} />
+        <CupStatusBar bar={bar} viewer={{ name: "Marta", avatarSrc: "/me.svg" }} locale="en" now={() => 0} pending={null} problem={null} onAction={vi.fn()} />
       </LoadoutContext.Provider>
     );
     const picture = container.querySelector<HTMLElement>(".cupAvatar")!;

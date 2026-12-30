@@ -355,6 +355,8 @@ describe("the friends who are here", () => {
     await press(invites()[0]!);
     expect(names()).toEqual(["Anna", "Zoe"]);
     expect(button("Anna")).toBe(within(dialog()!).getByRole("button", { name: "Call Anna" }));
+    // They are here: the green dot, and the word for who hears the page.
+    expect(rows().map((one) => within(one).getByRole("img", { name: "Online" }).textContent)).toEqual(["", ""]);
     expect(rows()[0]!.compareDocumentPosition(link()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     moves(at("Ben"), at("Zoe", { kind: "private" }));
     expect(names()).toEqual(["Anna", "Ben"]);

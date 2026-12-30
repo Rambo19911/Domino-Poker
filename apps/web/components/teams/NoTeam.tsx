@@ -117,7 +117,7 @@ function Invited({ team, foot, ...props }: NoTeamProps & { readonly team: Offer;
           <Places team={team} t={t} />
         </p>
         <WhyNot team={team} t={t} />
-        {isGuest && canAsk ? <Register {...props} team={team.name} /> : <AskButton team={team} nameId={nameId} deeds={deeds} t={t} labels={labels} isWanted />}
+        {isGuest && canAsk ? <Register {...props} team={team.name} /> : <AskButton team={team} nameId={nameId} deeds={deeds} t={t} labels={labels} locale={locale} isWanted />}
         {notDone !== null && canAsk ? <p role="alert">{refusalText(locale, notDone.deed, notDone.refused)}</p> : null}
       </div>
       {foot ?? (canAsk ? null : <Register {...props} team={null} />)}

@@ -26,7 +26,6 @@ export const fi = {
   branchFinished: "Päättynyt",
   branchCancelled: "Peruttu",
   branchStarts: "Alkaa: {when}",
-  daysShort: "{days} pv",
 
   youGuestTitle: "Tule mukaan tämän viikon haasteeseen",
   youGuestLine: "Kirjaudu sisään ilmoittautuaksesi. Osallistumismaksu on {fee}.",

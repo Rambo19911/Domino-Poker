@@ -26,7 +26,6 @@ export const nl = {
   branchFinished: "Afgelopen",
   branchCancelled: "Afgelast",
   branchStarts: "Begint {when}",
-  daysShort: "{days} d",
 
   youGuestTitle: "Doe mee aan de uitdaging van deze week",
   youGuestLine: "Log in om je in te schrijven. De inleg is {fee}.",

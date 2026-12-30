@@ -155,7 +155,7 @@ it("keeps in the list of a leader what can be done about a member beside the sum
   expect(names()).toEqual(["Cid", "Ann", "Ben"]);
   const cids = within(row("Cid"));
   expect(cids.getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([expect.stringContaining("Cid"), t("remove"), t("memberMore", { name: "Cid" })]);
-  expect([cids.getByRole("img", { name: t("awayFor", { when: t("daysAgo", { count: 12 }) }) }).textContent, cids.getByText("9")]).toEqual([t("daysAgo", { count: 12 }), row("Cid").querySelector(".tmSum")]);
+  expect([cids.getByRole("img", { name: t("awayFor", { when: t("daysAgo", { count: 12 }) }) }).textContent, cids.getByText("9")]).toEqual(["12d", row("Cid").querySelector(".tmSum")]);
   expect(list().querySelectorAll(".tmFree")).toHaveLength(7);
   expect(row("Cid").getAttribute("data-u")).toBe(keyOf("Cid"));
 });

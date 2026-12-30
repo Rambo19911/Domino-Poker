@@ -84,6 +84,17 @@ export function countdownClock(parts: CountdownParts): string {
   return `${parts.minutes}:${two(parts.seconds)}`;
 }
 
+/** The letter each language has for a day in a short time. Finnish has two for it ("pv"), and its "p" is a point: there it is the "d" all know. */
+const DAY_LETTER: Readonly<Record<Locale, string>> = {
+  en: "d", lv: "d", et: "p", lt: "d", pl: "d", de: "T", fr: "j", es: "d", sv: "d", no: "d", fi: "d",
+  da: "d", it: "g", nl: "d", cs: "d", uk: "д", ro: "z", pt: "d", sk: "d", hu: "n", be: "д"
+};
+
+/** So many days since or until something, in a row or a counter: "1d", "12d". In a sentence they are words. */
+export function shortDays(locale: Locale, days: number): string {
+  return `${formatNumber(locale, days)}${DAY_LETTER[locale]}`;
+}
+
 /** A length in whole minutes with the language's short units: "23 min", "2 h 12 min". */
 export function formatDuration(locale: Locale, minutes: number): string {
   const whole = Math.round(minutes);

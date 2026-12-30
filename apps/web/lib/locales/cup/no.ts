@@ -26,7 +26,6 @@ export const no = {
   branchFinished: "Avsluttet",
   branchCancelled: "Avlyst",
   branchStarts: "Starter {when}",
-  daysShort: "{days} d",
 
   youGuestTitle: "Bli med i ukens utfordring",
   youGuestLine: "Logg inn for å melde deg på. Inngangsavgiften er {fee}.",

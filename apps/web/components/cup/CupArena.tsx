@@ -225,7 +225,7 @@ export function CupArena({
                 <CupStatusBar
                   bar={withTableAction(youBar(model, t, f, live === null ? null : ownTable(model, live.state)), table?.canGo ?? false, t)}
                   viewer={viewer}
-                  t={t}
+                  locale={locale}
                   now={serverNow}
                   pending={pending}
                   problem={barProblem}
