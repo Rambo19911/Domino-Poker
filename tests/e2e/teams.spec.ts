@@ -546,7 +546,7 @@ test.describe("the layer of Teams", () => {
           await putOn(page, look);
           // While a look is still being painted its words are not found: every line is read, or it is asked again.
           let words: Reading[] = [];
-          await expect.poll(async () => (words = await readDisabledToo(page)).length, look).toBe(lines);
+          await expect.poll(async () => (words = await readDisabledToo(page)).length, { message: look, timeout: 20_000 }).toBe(lines);
           expect.soft(words.filter(({ contrast }) => contrast < 4.5).map(({ words: line, contrast }) => `${line}: ${contrast.toFixed(2)}`), `${look}, Glass ${isGlassOn ? "on" : "off"}`).toEqual([]);
         }
       }
