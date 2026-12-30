@@ -1143,8 +1143,8 @@ test.describe("the vault", () => {
       const lit = await page.evaluate(() => (window as unknown as { lit: string[] }).lit);
       expect(lit.sort()).toEqual(motion === "reduce" ? [] : ["shopPanel 0.45s", "vaultPick 0.45s"]);
       // The button that has just come back still changes its colours: those are no animations.
-      const running = await dialog.locator(".shopBody").evaluate((element) => element.getAnimations({ subtree: true }).filter((each) => each instanceof CSSAnimation && each.playState === "running").length);
-      expect(running).toBe(0);
+      const running = () => dialog.locator(".shopBody").evaluate((element) => element.getAnimations({ subtree: true }).filter((each) => each instanceof CSSAnimation && each.playState === "running").length);
+      await expect.poll(running).toBe(0);
     });
 });
 
