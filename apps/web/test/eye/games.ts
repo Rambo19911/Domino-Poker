@@ -33,6 +33,7 @@ const goesOn = (state: Game): Game => send(state, { ...BASE, type: "START_TURN",
 interface Deal {
   readonly teams?: EyeSetup["teams"];
   readonly seed?: string;
+  readonly dealer?: Seat;
   /** Who plays with Lightning. */
   readonly charged?: readonly Seat[];
   /** What a player does in their turn before they bid. */
@@ -40,8 +41,8 @@ interface Deal {
 }
 
 /** Dealt, and all have bid: whoever's turn it is may play. */
-export function dealt({ teams = TEAMS, seed = "eye-seen", charged = [], before = (state) => state }: Deal = {}): Game {
-  let state = send(undefined, { ...BASE, type: "CREATE_GAME", seed, numberOfRounds: 2, dealerIndex: 3, humanSeatIndices: [...SEATS], lightning: { seed: `${seed}:lightning`, seats: charged }, eye: { seed: `${seed}:eye`, teams } });
+export function dealt({ teams = TEAMS, seed = "eye-seen", dealer = 3, charged = [], before = (state) => state }: Deal = {}): Game {
+  let state = send(undefined, { ...BASE, type: "CREATE_GAME", seed, numberOfRounds: 2, dealerIndex: dealer, humanSeatIndices: [...SEATS], lightning: { seed: `${seed}:lightning`, seats: charged }, eye: { seed: `${seed}:eye`, teams } });
   while (state.coreState.phase === "bidding") {
     state = goesOn(state);
     state = before(state, state.coreState.currentPlayerIndex as Seat);
@@ -49,6 +50,13 @@ export function dealt({ teams = TEAMS, seed = "eye-seen", charged = [], before =
     state = send(state, { ...BASE, type: "SUBMIT_BID", playerId, turnId, now: 0, bid: 1 });
   }
   return goesOn(state);
+}
+
+/** Just before that player bids for the first time. */
+export function beforeBidOf(seat: Seat): Game {
+  let asked: Game | undefined;
+  dealt({ before: (state, bidder) => (bidder === seat && (asked = state), state) });
+  return asked!;
 }
 
 /** The tiles are played until it is the turn of `seat`. */

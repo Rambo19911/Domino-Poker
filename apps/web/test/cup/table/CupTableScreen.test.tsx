@@ -39,6 +39,7 @@ function apiOf(state: TableState): CupTableApi {
     watch: noop,
     bid: noop,
     move: noop,
+    openEye: () => false,
     resume: noop,
     chat: noop,
     draft: noop,

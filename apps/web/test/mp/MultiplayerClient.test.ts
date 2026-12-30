@@ -401,6 +401,25 @@ describe("MultiplayerClient game-over return to lobby", () => {
   });
 });
 
+describe("a press on a back with Crystal Eye", () => {
+  it("goes out with the room and the turn, and says under what name; without a turn or a server that listens it does not go", () => {
+    const { client, sockets } = buildHarness();
+    client.connect();
+    sockets[0]!.open();
+    const pressed = () => client.openEye({ seat: 2, back: 3 });
+    const presses = () => sockets[0]!.sent.filter(({ type }) => type === "OPEN_EYE");
+    welcomeEmit(sockets[0]!);
+    sockets[0]!.emit({ type: "ROOM_JOINED", room: roomView("room-1") });
+    expect([pressed(), presses()]).toEqual([undefined, []]);
+    sockets[0]!.emit(turnStarted(2, "turn-7"));
+    const requestId = pressed();
+    expect(requestId).toEqual(expect.any(String));
+    expect(presses()).toEqual([{ type: "OPEN_EYE", requestId, roomId: "room-1", turnId: "turn-7", seat: 2, back: 3 }]);
+    sockets[0]!.serverClose();
+    expect([pressed(), presses().length]).toEqual([undefined, 1]);
+  });
+});
+
 describe("MultiplayerClient hint requests (B daļa)", () => {
   it("sends REQUEST_HINT with roomId and turnId for the active turn", () => {
     const { client, sockets } = buildHarness();

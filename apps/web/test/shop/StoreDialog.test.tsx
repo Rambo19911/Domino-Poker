@@ -327,7 +327,7 @@ describe("what the crystal of a team opens", () => {
     for (const bonus of ALL) {
       await open(bonus);
       const isDrawn = DRAWN.includes(bonus);
-      const picture = expect.stringMatching(isDrawn ? /^\/assets\/(?:shop\/[a-z-]+\/[a-z-]+\.webp|teams\/bonus\/B04-crest-hologram\.avif|seasons\/crystal-cave\/look-cup\.avif\?v=1)$/u : new RegExp(`^/assets/teams/bonus/B${String(bonus.level - 20).padStart(2, "0")}-[a-z-]+\\.avif$`, "u"));
+      const picture = expect.stringMatching(isDrawn ? /^\/assets\/(?:shop\/[a-z-]+\/[a-z-]+\.webp|teams\/bonus\/(?:B04-crest-hologram|B10-crystal-eye)\.avif|seasons\/crystal-cave\/look-cup\.avif\?v=1)$/u : new RegExp(`^/assets/teams/bonus/B${String(bonus.level - 20).padStart(2, "0")}-[a-z-]+\\.avif$`, "u"));
       expect(card(bonus.name).textContent, bonus.name).toBe(`${shownBy(bonus, setup.balance === null ? "You" : undefined)}${bonus.name}LockedLevel ${bonus.level}`);
       expect([...card(bonus.name).querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(bonus === PLATE || bonus === TILES ? [] : [picture]);
       expect(card(bonus.name).querySelector('[data-mat="living-crystal"]') !== null, bonus.name).toBe(bonus === TILES);
@@ -382,7 +382,7 @@ describe("what the crystal of a team opens", () => {
     await store();
     for (const bonus of ALL) {
       await open(bonus);
-      const isPlayed = DRAWN.includes(bonus) && ["slam_fx", "victory_fx", "entrance"].includes(bonus.kind);
+      const isPlayed = DRAWN.includes(bonus) && ["slam_fx", "victory_fx", "entrance", "eye"].includes(bonus.kind);
       expect(panel().querySelector(".shopSample") !== null, bonus.name).toBe(isPlayed);
     }
   });

@@ -107,7 +107,7 @@ const room = (input: SeatFrameInput) => (
 );
 const cupTable = (input: SeatFrameInput) => {
   const state = reduceTables(EMPTY_TABLES, { type: "frame", message: seatFrame(input), now: 5_000 });
-  const api: CupTableApi = { state, link: "open", screen: tableScreen(state, { cancelled: null, seatedAt: KEY }, 5_000), canGo: false, notice: null, reactions: null, open: noop, leave: noop, watch: noop, bid: noop, move: noop, resume: noop, chat: noop, draft: noop, playHere: noop };
+  const api: CupTableApi = { state, link: "open", screen: tableScreen(state, { cancelled: null, seatedAt: KEY }, 5_000), canGo: false, notice: null, reactions: null, open: noop, leave: noop, watch: noop, bid: noop, move: noop, openEye: () => false, resume: noop, chat: noop, draft: noop, playHere: noop };
   return <CupTableScreen api={api} cup={{ data: { status: "loading" }, live: null } as unknown as UseCup} locale="en" audio={audio} labels={t} viewerId={null} />;
 };
 const classic = (match: SpMatch, loadout: PublicLoadout) => (

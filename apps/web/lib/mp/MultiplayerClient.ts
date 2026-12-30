@@ -16,6 +16,7 @@ import {
 
 import { newUuid } from "../newUuid";
 import { giftRefusal, isReactionRefusal, type ReactionNews } from "../reactions/news";
+import type { EyePress } from "../sp/spTable";
 import {
   initialClientView,
   isSeated,
@@ -396,6 +397,15 @@ export class MultiplayerClient {
     this.send({ type: "SUBMIT_MOVE", requestId: this.nextRequestId(), roomId, turnId, move });
   }
 
+  /** Asks to open a back with Crystal Eye. Gives the name of the request, which a refusal of it bears; undefined when it could not go. */
+  openEye(press: EyePress): string | undefined {
+    const roomId = this.view.room?.id;
+    const turnId = this.view.game.turnId;
+    if (roomId === undefined || turnId === undefined) return undefined;
+    const requestId = this.nextRequestId();
+    return this.sendWelcomed({ type: "OPEN_EYE", requestId, roomId, turnId, ...press }) ? requestId : undefined;
+  }
+
   /**
    * Pieprasa "supportHuman" padomu pašreizējam aktīvajam turnam (B daļa). Serveris ir kvotas
    * vārti; atbilde atnāk kā `HINT_GRANTED`/`HINT_DENIED` caur `onHintResponse`. Atgriež
@@ -433,7 +443,7 @@ export class MultiplayerClient {
     return gone;
   }
 
-  private sendWelcomed(frame: CupClientFrame | classic.ClassicClientMessage | Extract<ClientMessage, { type: "SEND_CHAT" | "SEND_REACTION" | "SEND_GIFT" }>): boolean {
+  private sendWelcomed(frame: CupClientFrame | classic.ClassicClientMessage | Extract<ClientMessage, { type: "SEND_CHAT" | "SEND_REACTION" | "SEND_GIFT" | "OPEN_EYE" }>): boolean {
     if (!this.socket || !this.socketOpen || !this.welcomed) return false;
     this.socket.send(JSON.stringify(frame));
     return true;

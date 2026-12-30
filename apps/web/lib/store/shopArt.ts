@@ -194,8 +194,7 @@ const BONUSES = "/assets/teams/bonus";
  * itself. Whoever draws a look takes its line out, and from then on it is shown as all of its kind are.
  */
 const STILLS: ReadonlyMap<string, string> = new Map([
-  ["reward.frame.living", `${BONUSES}/B03-living-frame.avif`],
-  ["reward.eye.crystal", `${BONUSES}/B10-crystal-eye.avif`]
+  ["reward.frame.living", `${BONUSES}/B03-living-frame.avif`]
 ]);
 
 /** The still picture of an item that the game does not draw; `undefined` for all others. It is no `artPath`: that one is worn, lies on tables and is loaded ahead. */
@@ -210,7 +209,7 @@ export const isDrawn = (item: StoreItem | null): boolean => item === null || sti
  * Those that are not shown by themselves as they are on their card. Four are drawn out of a sheet: one tile of the stone, a
  * plate for its box, where nobody's name is on it, the hologram with a crest in it, and the gate as it stands open. Of Living
  * Crystal it is a tile, and not the stone all are cut from. Crystal Cave is shown by views of the game, which would lie in the
- * box with a frame round them.
+ * box with a frame round them. The Eye is nothing that is worn.
  */
 const ALONE: ReadonlyMap<string, string> = new Map([
   [FROZEN_CREST, `${ROOT}/back/frozen-crest-tile.webp`],
@@ -218,7 +217,8 @@ const ALONE: ReadonlyMap<string, string> = new Map([
   [CREST_HOLOGRAM, `${BONUSES}/B04-crest-hologram.avif`],
   [GRAND_ENTRANCE, `${ROOT}/entrance/grand-entrance-open.webp`],
   [LIVING_CRYSTAL, `${BONUSES}/B07-living-crystal.avif`],
-  ["reward.theme.crystal-cave", `${BONUSES}/B09-crystal-cave.avif`]
+  ["reward.theme.crystal-cave", `${BONUSES}/B09-crystal-cave.avif`],
+  ["reward.eye.crystal", `${BONUSES}/B10-crystal-eye.avif`]
 ]);
 
 /** What an item is shown by where it stands by itself: in the store, and in its box. */

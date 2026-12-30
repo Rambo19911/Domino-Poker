@@ -4,10 +4,12 @@ import { useState } from "react";
 
 import type { AppStrings } from "../../lib/i18n";
 import { roomOpening } from "../../lib/entrance/opening";
+import { useRoomEye } from "../../lib/eye/useRoomEye";
 import type { ClientView } from "../../lib/mp/clientView";
 import { hostLoadout, seatedLoadouts, type MpGameTableView, type MpTableSeat } from "../../lib/mp/gameTableView";
 import type { MpHint } from "../../lib/mp/useMpHint";
 import type { MoveIntent } from "../../lib/mp/MultiplayerClient";
+import type { EyePress } from "../../lib/sp/spTable";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { useCountedGame } from "../../lib/visits/useCountedGame";
 import { BackgroundMotion } from "../background/BackgroundMotion";
@@ -37,6 +39,8 @@ import { tableEmblem } from "../../lib/store/tableEmblem";
 import { useSteadyEmblem } from "../../lib/store/useSteadyEmblem";
 import { numberFor } from "../../lib/text/numberFor";
 
+const noEye = (): undefined => undefined;
+
 export function MpGameTable({
   audio,
   labels: t,
@@ -49,6 +53,7 @@ export function MpGameTable({
   reactions = null,
   onSubmitBid,
   onSubmitMove,
+  onOpenEye = noEye,
   onExitToLobby,
   onLeaveFinishedGame
 }: {
@@ -67,6 +72,8 @@ export function MpGameTable({
   readonly reactions?: ReactionLine | null;
   readonly onSubmitBid: (bid: number) => void;
   readonly onSubmitMove: (move: MoveIntent) => void;
+  /** Gives the name of the request; undefined when it could not go. */
+  readonly onOpenEye?: (press: EyePress) => string | undefined;
   /** Mid-game iziešana (forfeit) — sūta LEAVE_ROOM serverim. */
   readonly onExitToLobby: () => void;
   /** Spēles-beigu "OK" — lokāla atgriešanās lobby (istaba serverī jau iznīcināta). */
@@ -76,7 +83,8 @@ export function MpGameTable({
   const [showRulesDialog, setShowRulesDialog] = useState(false);
   const [showExitDialog, setShowExitDialog] = useState(false);
   // Servera noraidīts gājiens/solījums → īslaicīgs toasts (state nemainās lokāli).
-  const errorToast = useTurnErrorToast(view.lastError);
+  const eye = useRoomEye(view.lastError, onOpenEye);
+  const errorToast = useTurnErrorToast(eye.otherError);
 
   // Skaņa + dialoga atvēršana dalīta starp mobile (onLeave) un desktop vadīklām.
   const openRules = () => {
@@ -109,6 +117,8 @@ export function MpGameTable({
             showsWinner
             onSubmitBid={onSubmitBid}
             onSubmitMove={onSubmitMove}
+            onOpenEye={eye.open}
+            eyeRefusal={eye.refusal}
             onShowRules={openRules}
             onShowExit={openExit}
           >

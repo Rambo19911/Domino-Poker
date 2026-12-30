@@ -170,6 +170,26 @@ describe("a turn", () => {
   });
 });
 
+describe("a press on a back with Crystal Eye", () => {
+  const myTurn = seatFrame({ v: 10, game: { turnId: "t-1", deadlineAt: 1_030_000 } });
+  const pressed = run(frame(myTurn), { type: "sent", requestId: "e1", kind: "eye" });
+
+  it("leaves the turn the player's: the bid is still asked for, and a tile may still be played", () => {
+    expect([pressed.moving, reduceTables(pressed, frame(reply("e1"))).moving]).toEqual([null, null]);
+    const moved = reduceTables(pressed, { type: "sent", requestId: "r1", kind: "turn", turnId: "t-1" });
+    expect(reduceTables(moved, frame(reply("e1", "eye_used"))).moving).toBe("t-1");
+  });
+
+  it("is told why it opened nothing, once for each answer, and nothing of it is a problem of the turn", () => {
+    expect([pressed, reduceTables(pressed, frame(reply("e1")))].map(({ eyeRefusal }) => eyeRefusal)).toEqual([null, null]);
+    for (const code of ["eye_used", "eye_no_such_back", "CUP_TABLE_NOT_YOUR_TURN", "CUP_TABLE_TURN_PASSED"]) {
+      const refused = reduceTables(pressed, frame(reply("e1", code)));
+      expect([refused.eyeRefusal, refused.turnProblem]).toEqual([{ code }, null]);
+      expect(reduceTables(refused, frame(reply("e1", code)))).toBe(refused);
+    }
+  });
+});
+
 describe("watching", () => {
   const ask: TableAction = { type: "watch", key: OTHER_KEY, requestId: "w1" };
 

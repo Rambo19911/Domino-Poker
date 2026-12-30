@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import type { LinkState } from "../../live/sharedConnection";
 import type { MoveIntent } from "../../mp/MultiplayerClient";
 import type { ReactionLine } from "../../reactions/news";
+import type { EyePress } from "../../sp/spTable";
 import type { UseCup } from "../useCup";
 
 import { cupReactions } from "./cupReactions";
@@ -33,6 +34,8 @@ export interface CupTableApi {
   watch(stage: number, tableNo: number): void;
   bid(bid: number): void;
   move(move: MoveIntent): void;
+  /** Opens a back with Crystal Eye, and the turn goes on; false: that could not be told to the server. */
+  openEye(press: EyePress): boolean;
   resume(): void;
   chat(text: string): void;
   draft(text: string): void;
@@ -158,6 +161,13 @@ export function useCupTable(cupApi: UseCup, identity: string | null, playHere: (
         tile: move.tile,
         ...(move.declaredNumber === undefined ? {} : { declaredNumber: move.declaredNumber })
       })),
+    openEye: (press) => {
+      if (seatTable === null || turnId === undefined) return false;
+      const id = requestId();
+      const isGone = send({ type: "CUP_TABLE_OPEN_EYE", requestId: id, table: seatTable, turnId, ...press });
+      if (isGone) dispatch({ type: "sent", requestId: id, kind: "eye" });
+      return isGone;
+    },
     resume: () => {
       if (seatTable === null) return;
       const id = requestId();

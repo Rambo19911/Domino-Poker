@@ -275,6 +275,8 @@ function ShownTable({
             emblem={CUP_EMBLEM}
             onSubmitBid={api.bid}
             onSubmitMove={api.move}
+            onOpenEye={api.openEye}
+            eyeRefusal={api.state.eyeRefusal ?? undefined}
             onShowRules={() => setRules(true)}
             onShowExit={askLeave}
           >

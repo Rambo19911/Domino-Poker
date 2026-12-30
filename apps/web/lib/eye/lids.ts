@@ -1,4 +1,4 @@
-import type { TimedFrame } from "../crystal/motion";
+import { forever, type TimedFrame } from "../crystal/motion";
 import type { Timed } from "./moment";
 import { box } from "./pieces";
 
@@ -63,10 +63,31 @@ function openings(way: readonly LidStep[]): readonly (readonly [at: number, open
   }, [[first![0], first![1]]]);
 }
 
-export function moveLids(timed: Timed, { lids, inside, rim }: Sight, way: readonly LidStep[]): void {
+/** What each part of it does on that way. */
+function lidFrames({ lids, inside, rim }: Sight, way: readonly LidStep[]): readonly (readonly [part: HTMLElement, frames: readonly TimedFrame[]])[] {
   const frames = (heightOf: (open: number) => number): readonly TimedFrame[] => openings(way).map(([at, open]) => ({ at, transform: `scaleY(${heightOf(open).toFixed(4)})` }));
   const window = frames((open) => open);
-  timed(lids, window);
-  timed(rim, window);
-  timed(inside, frames((open) => 1 / open));
+  return [[lids, window], [rim, window], [inside, frames((open) => 1 / open)]];
+}
+
+export function moveLids(timed: Timed, sight: Sight, way: readonly LidStep[]): void {
+  for (const [part, frames] of lidFrames(sight, way)) timed(part, frames);
+}
+
+/** The same without an end: the way begins again as it is over. */
+export function liveLids(sight: Sight, way: readonly LidStep[]): readonly (Animation | undefined)[] {
+  const ms = way.at(-1)![0];
+  return lidFrames(sight, way).map(([part, frames]) => forever(part, frames.map(({ at, ...frame }) => ({ ...frame, offset: at / ms })), ms));
+}
+
+/** Open so far, with nothing moving. */
+export function setLids({ lids, inside, rim }: Sight, open: number): void {
+  lids.style.transform = rim.style.transform = `scaleY(${open})`;
+  inside.style.transform = `scaleY(${1 / open})`;
+}
+
+/** How far they are open as they are seen now, also on their way. */
+export function lidsNow({ lids }: Sight): number {
+  const tall = Number(getComputedStyle(lids).transform.split(",")[3]);
+  return Math.min(1, Math.max(SHUT, tall || SHUT));
 }

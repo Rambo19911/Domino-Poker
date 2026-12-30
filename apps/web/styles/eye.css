@@ -83,7 +83,7 @@
 }
 
 /* All they are drawn with has such a name; the tiles among it keep their own ways. */
-:is(.eyeAir, .eyeScene, .eyePool) :is([class^="eye"], i),
+:is(.eyeAir, .eyeScene, .eyePool, .eyeSocket, .eyeAnswer) :is([class^="eye"], i),
 .eyePool,
 .glassInside i {
   position: absolute;
@@ -171,6 +171,10 @@
 .eyeRim {
   border-radius: 50%;
   will-change: transform;
+}
+
+.eyeJewel .eyeRim {
+  box-shadow: inset 0 0 0 1px rgb(255 214 140 / 0.9), inset 0 6px 7px rgb(24 4 60 / 0.75), inset 0 -3px 5px rgb(24 4 60 / 0.45);
 }
 
 .eyeOfLight .eyeRim {
@@ -295,4 +299,209 @@
 
 .eyeFlown > .dominoTile {
   display: grid;
+}
+
+/* ---- the player's own Eye (components/EyeButton.tsx): the jewel that is pressed first, in its four states */
+
+.eyeButton {
+  position: absolute;
+  z-index: var(--z-floating);
+  width: 92px;
+  height: 92px;
+  margin: -46px 0 0 -46px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  transition: transform 0.18s ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 54 pixels on a phone 390 wide. */
+.eyeButton[data-phone] {
+  scale: 1.6304;
+}
+
+.eyeButton[aria-disabled="true"] {
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .eyeButton:hover:not([aria-disabled="true"]) {
+    transform: scale(1.07);
+  }
+}
+
+.eyeButton:active:not([aria-disabled="true"]) {
+  transform: scale(0.96);
+}
+
+.eyeButton:focus-visible {
+  outline: 3px solid #e9ccff;
+  outline-offset: 2px;
+}
+
+.eyeSocket {
+  position: absolute;
+  top: 53%;
+  left: 50%;
+  pointer-events: none;
+}
+
+.eyeGlow {
+  top: -80px;
+  left: -78px;
+  width: 156px;
+  height: 150px;
+  background: radial-gradient(closest-side, rgb(176 92 255 / 0.62), rgb(120 44 240 / 0.28) 52%, transparent);
+}
+
+.eyeWave {
+  top: -62px;
+  left: -62px;
+  width: 124px;
+  height: 124px;
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(closest-side, transparent 60%, rgb(224 176 255 / 0.9) 84%, transparent);
+}
+
+.eyeGlow,
+.eyeLit,
+.eyeFire {
+  opacity: 0;
+  transition: opacity 0.28s ease-out;
+}
+
+.eyeLook {
+  transition: transform 0.12s ease-out;
+}
+
+[data-state="wait"] > .eyeLit {
+  opacity: 0.28;
+}
+
+[data-state="may"] > :is(.eyeLit, .eyeGlow) {
+  opacity: 0.85;
+}
+
+[data-state="armed"] > :is(.eyeLit, .eyeGlow),
+[data-state="armed"] .eyeFire {
+  opacity: 1;
+}
+
+/* Lids that are shut leave no slit. */
+.eyeJewel:is([data-state="wait"], [data-state="spent"]) > .eyeHole {
+  opacity: 0;
+  transition: opacity 0.06s linear 0.14s;
+}
+
+/* Gold and stone have gone cold, so that it is not taken for one that only waits. */
+[data-state="spent"] > .eyeBase {
+  filter: brightness(0.58) saturate(0.55);
+}
+
+/* ---- the backs that may be opened answer with a light in their edges */
+
+.eyeTouch {
+  position: absolute;
+  z-index: var(--z-raised);
+  box-sizing: border-box;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.eyeTouch::before {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: 9px;
+  background: radial-gradient(circle, rgb(214 160 255 / 0.55), rgb(140 60 255 / 0.25));
+  content: "";
+  opacity: 0;
+  transition: opacity 0.14s ease-out;
+}
+
+.eyeTouch:is(:hover, :focus-visible)::before {
+  opacity: 1;
+}
+
+.eyeTouch:focus-visible {
+  outline: 3px solid #fff;
+}
+
+.eyeTouch > :is(.hiddenTile, .eyeAnswer) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.eyeAnswer {
+  width: 100%;
+  height: 100%;
+}
+
+.answerBreath {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+}
+
+.eyeTouch[data-lying] .answerBreath {
+  rotate: 90deg;
+}
+
+.answerWindow {
+  position: absolute;
+  inset: 2px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.answerGleam {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 25%, rgb(226 190 255 / 0.75) 50%, transparent 75%);
+  transform: translateX(-100%);
+}
+
+/* On a phone the players answer first. */
+.eyeAsks > .openPlayer::before {
+  position: absolute;
+  inset: -26px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, transparent 74%, rgb(226 176 255 / 0.95) 82%, rgb(150 60 255 / 0.5) 88%, transparent);
+  content: "";
+}
+
+/* There the window that asks for the bid lies over the avatars at the sides: it gives way until the Eye is put away. */
+@media (orientation: portrait) and (max-width: 768px) {
+  /* With what it is made larger or smaller by, which would take the press. */
+  .modalScale:has(> .eyeIsArmed) {
+    visibility: hidden;
+  }
+}
+
+/* ---- the small table of the store, to try it on (components/shop/EyePreview.tsx) */
+
+/* Three hands are as wide as the box: a little smaller, the light round the outer ones has room as well. */
+.eyeStage {
+  scale: 0.93;
+}
+
+.eyeStageHand {
+  position: absolute;
+}
+
+.shopPreview .eyeStage .playerProfileWrap {
+  position: absolute;
+  top: 272px;
+  left: 166px;
+  zoom: 1;
 }

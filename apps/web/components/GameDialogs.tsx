@@ -4,6 +4,7 @@ import { useCallback, type ReactNode } from "react";
 import { calculateRoundScore, getStandings, getWinner } from "@domino-poker/core";
 import type { DominoTile, GameState } from "@domino-poker/core";
 import type { AppStrings } from "../lib/i18n";
+import type { JewelState } from "../lib/eye/jewel";
 import type { TablePlace } from "../lib/mp/tablePlace";
 import type { SeatFaces, SeatLooks } from "../lib/seatLooks";
 import type { AudioSettings } from "../lib/useAudioSettings";
@@ -19,20 +20,24 @@ import { numberFor } from "../lib/text/numberFor";
 export function BidDialog({
   labels,
   place,
+  eye,
   onBid
 }: {
   readonly labels: AppStrings;
   /** Over the table's centre (`lib/mp/tablePlace.ts`); centred in the window without it. */
   readonly place?: TablePlace | undefined;
+  /** The player's Crystal Eye, which is best used before the bid. */
+  readonly eye?: JewelState | undefined;
   readonly onBid: (bid: number) => void;
 }) {
   return (
     <Dialog
       ariaLabelledBy="bid-dialog-title"
-      className="bidDialog"
+      className={`bidDialog${eye === "armed" ? " eyeIsArmed" : ""}`}
       frame="off"
       transparent
       place={place}
+      isHolding={eye !== "may" && eye !== "armed"}
     >
       <h2 id="bid-dialog-title">{labels.bidPrompt}</h2>
       <div className="bidGrid">

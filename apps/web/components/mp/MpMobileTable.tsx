@@ -35,6 +35,7 @@ import { MobileRoundCount } from "../MobileRoundCount";
 import { BotMark } from "../cup/BotMark";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
+import type { PlayerOpener } from "../profile/OpenPlayer";
 import { usePlayerOpener } from "../profile/PlayerWindows";
 import { GiftIcons } from "../reactions/GiftIcons";
 import { ReactionBubbles } from "../reactions/ReactionBubbles";
@@ -67,6 +68,7 @@ export function MpMobileTable({
   onLeave,
   stageOverlay,
   reactionSide = "left",
+  asksAt,
   emblem,
   recommendedTileKey = null,
   recommendedDeclaredNumber,
@@ -94,6 +96,8 @@ export function MpMobileTable({
   readonly stageOverlay?: ReactNode;
   /** Beside the player's own avatar, the side the table leaves free. */
   readonly reactionSide?: "left" | "right" | undefined;
+  /** What a press on an avatar does while Crystal Eye is in use; undefined: it opens that player's window. */
+  readonly asksAt?: ((seat: number) => PlayerOpener | undefined) | undefined;
   /** The picture in the table's centre. */
   readonly emblem: TableEmblem;
   /** B daļa: "supportHuman" padoma UI (visi undefined/false → poga slēpta, ja nav `onUseHint`). */
@@ -166,6 +170,7 @@ export function MpMobileTable({
           seat={seat}
           open={openTilesOf(lightning, seat.gameSeatIndex)}
           eye={eye}
+          asks={asksAt?.(seat.gameSeatIndex)}
           activeSeatIndex={activeSeatIndex}
           remainingSeconds={remainingSeconds}
         />
@@ -245,6 +250,7 @@ function MpmSeat({
   seat,
   open,
   eye,
+  asks,
   activeSeatIndex,
   remainingSeconds
 }: {
@@ -252,6 +258,7 @@ function MpmSeat({
   readonly seat: MpTableSeat;
   readonly open: readonly DominoTile[];
   readonly eye: ShownEye;
+  readonly asks: PlayerOpener | undefined;
   readonly activeSeatIndex: number | undefined;
   readonly remainingSeconds: number | undefined;
 }) {
@@ -282,9 +289,9 @@ function MpmSeat({
         tricks={seat.tricksWon}
         isAway={isDisconnected}
         label={seat.note ? `${label}, ${seat.note}` : label}
-        wrapClass={seat.visualSeat === 1 || seat.visualSeat === 3 ? "mpmSideSeat" : undefined}
+        wrapClass={`${seat.visualSeat === 1 || seat.visualSeat === 3 ? "mpmSideSeat" : ""} ${asks === undefined ? "" : "eyeAsks"}`.trim()}
         style={centerBox(pos.profile, MP_MOBILE_SIZE.profilePx, 1)}
-        {...openerOf(playerAt(seat, t), seat.visualSeat)}
+        {...(asks ?? openerOf(playerAt(seat, t), seat.visualSeat))}
       >
         <AutoPlayMark status={seat.status} />
         <SageMark labels={t} seat={seat} />

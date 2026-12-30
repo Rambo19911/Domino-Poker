@@ -22,12 +22,16 @@ const cameFrom = new WeakMap<Element, HTMLElement | null>();
 /**
  * The dialog's first focus is on its first button, or on the one marked `data-autofocus` (React's `autoFocus` too). When
  * it goes, the focus goes back to where the player came from: past the dialogs they came through, if those are gone.
+ *
+ * `isHolding`: Tab goes round in it. Not so for one beside which the page can be used as well.
  */
 export function useDialogFocus<T extends HTMLElement>(
-  onEscape?: () => void
+  onEscape?: () => void,
+  isHolding = true
 ): RefObject<T | null> {
   const dialogRef = useRef<T | null>(null);
   const onEscapeRef = useRef(onEscape);
+  const isHoldingRef = useRef(isHolding);
   // React's `autoFocus` moves the focus before any effect: after that nobody could say where it was.
   const [focusBefore] = useState(focusNow);
   /** The dialog came with the focus on something of its own. What its parts do in effects of theirs is no wish for the first focus. */
@@ -38,7 +42,8 @@ export function useDialogFocus<T extends HTMLElement>(
 
   useEffect(() => {
     onEscapeRef.current = onEscape;
-  }, [onEscape]);
+    isHoldingRef.current = isHolding;
+  }, [onEscape, isHolding]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -48,7 +53,7 @@ export function useDialogFocus<T extends HTMLElement>(
     cameFrom.set(dialog, (dialog.contains(now) ? focusBefore : now) ?? wayIntoLeaving());
     if (!isChosen.current) firstFocusOf(dialog).focus({ preventScroll: true });
 
-    const handleKeyDown = (event: KeyboardEvent) => answerKey(event, dialog, onEscapeRef.current);
+    const handleKeyDown = (event: KeyboardEvent) => answerKey(event, dialog, onEscapeRef.current, isHoldingRef.current);
     open.push(dialog);
     document.addEventListener("keydown", handleKeyDown, true);
     return () => {
@@ -61,7 +66,7 @@ export function useDialogFocus<T extends HTMLElement>(
   return dialogRef;
 }
 
-function answerKey(event: KeyboardEvent, dialog: HTMLElement, onEscape: (() => void) | undefined): void {
+function answerKey(event: KeyboardEvent, dialog: HTMLElement, onEscape: (() => void) | undefined, isHolding: boolean): void {
   if (!isOnTop(dialog)) return;
 
   // Ligzdots native `<dialog open>` (Domino Slots Rules/Auto Spin lieto `showModal()`)
@@ -71,7 +76,7 @@ function answerKey(event: KeyboardEvent, dialog: HTMLElement, onEscape: (() => v
   if (dialog.querySelector("dialog[open]") !== null) return;
 
   if (event.key === "Tab") {
-    trapTabFocus(event, dialog);
+    if (isHolding) trapTabFocus(event, dialog);
     return;
   }
 

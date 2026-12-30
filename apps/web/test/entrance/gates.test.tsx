@@ -136,7 +136,7 @@ const openRoom: Open = async (worn) => {
 const openCup: Open = async (worn) => {
   const page = cupPage();
   const table = (): ReactElement => {
-    const api: CupTableApi = { state: page.state(), link: "open", screen: tableScreen(page.state(), { cancelled: null, seatedAt: KEY }, Date.now()), canGo: false, notice: null, reactions: null, open: noop, leave: noop, watch: noop, bid: noop, move: noop, resume: noop, chat: noop, draft: noop, playHere: noop };
+    const api: CupTableApi = { state: page.state(), link: "open", screen: tableScreen(page.state(), { cancelled: null, seatedAt: KEY }, Date.now()), canGo: false, notice: null, reactions: null, open: noop, leave: noop, watch: noop, bid: noop, move: noop, openEye: () => false, resume: noop, chat: noop, draft: noop, playHere: noop };
     return <CupTableScreen api={api} cup={{ data: { status: "loading" }, live: null } as unknown as UseCup} locale="en" audio={audio} labels={t} viewerId={null} />;
   };
   page.begins(worn);

@@ -34,6 +34,7 @@ import { BackgroundMotion } from "./background/BackgroundMotion";
 import { Decor } from "./decor/Decor";
 import { DominoTileView } from "./DominoTileView";
 import { Entrances } from "./entrance/Entrances";
+import { EyeControls, eyeAsks } from "./EyeButton";
 import {
   BidDialog,
   ExitDialog,
@@ -55,7 +56,9 @@ import { SlamEffect } from "./SlamEffect";
 import { SpMobileTable } from "./SpMobileTable";
 import { TableControls } from "./ui/TableControls";
 import { botsOpening } from "../lib/entrance/opening";
-import { useShownEye } from "../lib/eye/useShownEye";
+import { DESKTOP_EYE, PHONE_EYE } from "../lib/eye/buttonPlace";
+import { useFreeHint } from "../lib/eye/useFreeHint";
+import { useTableEye } from "../lib/eye/useTableEye";
 import type { AppStrings } from "../lib/i18n";
 import { frameTop } from "../lib/appFrame";
 import { useIsPhonePortrait, useMobileStageLayout } from "../lib/mobileStage";
@@ -94,6 +97,7 @@ type StageContainLayout = {
 };
 
 const NO_TOKEN = (): undefined => undefined;
+const BOT_SEATS = [1, 2, 3] as const;
 
 export function DominoPokerGame({
   audio,
@@ -156,7 +160,7 @@ export function DominoPokerGame({
   const behaviors = bossMatch === undefined ? undefined : bossBehaviors(bossMatch);
   const humanPlayerName = humanProfile.displayName.trim() || labels.you;
   const powers: SpPowers = { lightning: ownsLightning, eye: hasEye };
-  const { table, setTable, setGameState, eye: ownView } = useSpTable(() => startSpTable({ numberOfRounds, playerName: humanPlayerName }, powers, botNames));
+  const { table, setTable, setGameState, eye: ownView, openEye } = useSpTable(() => startSpTable({ numberOfRounds, playerName: humanPlayerName }, powers, botNames));
   const { game: gameState, hasJustStruck } = table;
   useCountedGame("poker", "the only one", gameState.phase === "gameEnd");
   const endedReview = useSpReview(table, isAuthed, getToken);
@@ -288,6 +292,8 @@ export function DominoPokerGame({
   useEffect(() => {
     setRecommendedMove(null);
   }, [decisionPoint]);
+  const { isFree: isHintFree, paidIn, spend: spendFreeHint } = useFreeHint(ownView.eyeTiles?.length ?? 0, decisionPoint, () => setRecommendedMove(null));
+  const mayAskHint = isViewerTurn && (hintsRemaining > 0 || isHintFree) && !hintComputing;
 
   // A4: izmanto vienu padomu — meklēšana uz cilvēka PAŠA skata (visvairāk punktu pret pārējiem)
   // atgriež PILNU gājienu (kauliņš + pieteiktais pips), ko izgaismo. Aprēķins iet
@@ -299,13 +305,14 @@ export function DominoPokerGame({
       snapshot.phase === "playing" &&
       snapshot.currentPlayerIndex === HUMAN_SEAT &&
       !snapshot.players[HUMAN_SEAT]?.isAI;
-    if (!active || hintComputing || hintsRemaining <= 0) return;
+    if (!active || !mayAskHint) return;
     audio.play("uiClick");
     const key = turnKey(snapshot);
+    const inView = tilesInView(tableRef.current);
     setHintComputing(true);
     let move: SimpleMove | null = null;
     try {
-      move = await decideHint(snapshot, HUMAN_SEAT, tilesInView(tableRef.current));
+      move = await decideHint(snapshot, HUMAN_SEAT, inView);
     } catch (error) {
       console.error("SupportHuman hint failed.", error);
     }
@@ -313,10 +320,12 @@ export function DominoPokerGame({
     const latest = gameStateRef.current;
     // Pielieto TIKAI, ja tas pats lēmuma punkts (D11) UN ieteiktais gājiens ir legāls pilns
     // gājiens (tryAdvance virza spēli) — citādi netērē padomu.
-    if (!move || turnKey(latest) !== key || !tryAdvance(latest, move)) return;
+    if (!move || turnKey(latest) !== key || tilesInView(tableRef.current).length !== inView.length || !tryAdvance(latest, move)) return;
     setRecommendedMove({ key: tileKey(move.tile), declaredNumber: move.declaredNumber });
+    if (isHintFree) return spendFreeHint();
+    paidIn(key);
     setHintsUsed((used) => used + 1);
-  }, [audio, hintComputing, hintsRemaining]);
+  }, [audio, mayAskHint, isHintFree, paidIn, spendFreeHint]);
 
   const clearTimer = (timerRef: React.MutableRefObject<number | null>) => {
     if (timerRef.current !== null) {
@@ -336,7 +345,18 @@ export function DominoPokerGame({
   const frame = spLightning(table);
   const { down, play, lightning, onCue } = useLanding(moment, winnerFirst(spPlay(gameState, looks, isBossGame ? BOSS_SLAMS_FROM : undefined)), victory.onCue, frame);
   // The table knows by itself whether its game has the Eye: what the player wears would only tell of their team.
-  const eye = useShownEye({ eye: ownView, me: HUMAN_SEAT, revealed: frame.revealed, shown: lightning.revealed, looks: [], localeCode: labels.localeCode });
+  const tableEye = useTableEye({
+    eye: ownView,
+    me: HUMAN_SEAT,
+    revealed: frame.revealed,
+    shown: lightning.revealed,
+    looks: [],
+    localeCode: labels.localeCode,
+    others: BOT_SEATS.map((seat) => ({ seat, side: seat, name: gameState.players[seat]?.name ?? "", look: looks[seat], count: gameState.players[seat]?.hand.length ?? 0 })),
+    turn: decisionPoint,
+    onOpen: (press) => (openEye(press), true)
+  });
+  const { shown: eye } = tableEye;
   const nameOf = (seat: number): string | null => (seat === HUMAN_SEAT ? null : (gameState.players[seat]?.name ?? null));
 
   const scheduleCompleteTrick = useCallback(() => {
@@ -593,6 +613,8 @@ export function DominoPokerGame({
           humanTitle={humanProfile.title}
           looks={looks}
           emblem={emblem}
+          eyeButton={<EyeControls eye={tableEye} place={PHONE_EYE.bots} />}
+          asksAt={(seat) => eyeAsks(tableEye, seat)}
           validTileKeys={validTileKeySet}
           recommendedTileKey={recommendedMove?.key ?? null}
           recommendedDeclaredNumber={recommendedMove?.declaredNumber}
@@ -601,7 +623,7 @@ export function DominoPokerGame({
           onLeave={openExitDialog}
           onUseHint={hintsAllowed > 0 && isAuthed ? useHint : undefined}
           hintsRemaining={hintsRemaining}
-          hintEnabled={isViewerTurn && hintsRemaining > 0 && !hintComputing}
+          hintEnabled={mayAskHint}
           hintComputing={hintComputing}
         />
       ) : (
@@ -667,10 +689,11 @@ export function DominoPokerGame({
             onTileClick={handleTileClick}
             onUseHint={hintsAllowed > 0 && isAuthed ? useHint : undefined}
             hintsRemaining={hintsRemaining}
-            hintEnabled={isViewerTurn && hintsRemaining > 0 && !hintComputing}
+            hintEnabled={mayAskHint}
             hintComputing={hintComputing}
           />
 
+          <EyeControls eye={tableEye} place={DESKTOP_EYE} />
           <InfoPanel gameState={gameState} looks={looks} labels={labels} />
           {showParticleBurst ? <ParticleBurst /> : null}
           {invalidMessage ? (
@@ -703,7 +726,7 @@ export function DominoPokerGame({
 
       <Presence open={gameState.phase === "bidding" && !!currentPlayer && !currentPlayer.isAI}>
         {/* In the middle of the window it would lie over tiles of the bots, and one of them may be open before the bid. */}
-        <BidDialog labels={labels} place={eye.mayCome ? (isPhonePortrait ? phoneTablePlace(phoneLayout) : desktopTablePlace(stageLayout)) : undefined} onBid={makeHumanBid} />
+        <BidDialog labels={labels} place={eye.mayCome ? (isPhonePortrait ? phoneTablePlace(phoneLayout) : desktopTablePlace(stageLayout)) : undefined} eye={tableEye.use?.state} onBid={makeHumanBid} />
       </Presence>
 
       <Presence open={showRulesDialog}>

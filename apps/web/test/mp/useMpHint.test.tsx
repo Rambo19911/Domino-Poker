@@ -157,3 +157,67 @@ describe("useMpHint (B daļa)", () => {
     expect(result.current.hintEnabled).toBe(false);
   });
 });
+
+describe("a tile that is opened with Crystal Eye in the same turn", () => {
+  const tile = { side1: 6, side2: 5 } as const;
+  const opened = { eyeTiles: [{ seat: 1, tile }] } as unknown as GameSnapshot;
+  const shown = ({ result }: ReturnType<typeof setup>) => [result.current.recommendedTileKey, result.current.hintsRemaining, result.current.hintEnabled];
+  const advised = async (at: ReturnType<typeof setup>) => waitFor(() => expect(at.result.current.recommendedTileKey).toBe("1-2"));
+
+  it("takes the shown advice away; asked again in that turn the Sage counts it in, without a word to the server, once", async () => {
+    const at = setup({ hintsPerRound: 1 });
+    act(() => at.result.current.useHint());
+    at.emit(granted("req-1", 0));
+    await advised(at);
+    expect(shown(at)).toEqual(["1-2", 0, false]);
+
+    at.rerender({ ...at.base, hintsPerRound: 1, snapshot: opened });
+    expect(shown(at)).toEqual([null, 0, true]);
+    act(() => at.result.current.useHint());
+    await advised(at);
+    expect(shown(at)).toEqual(["1-2", 0, false]);
+    expect(at.requestHint).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(computeMpHint).mock.calls).toEqual([[snapshot], [opened]]);
+    act(() => at.result.current.useHint());
+    expect([at.requestHint.mock.calls.length, vi.mocked(computeMpHint).mock.calls.length]).toEqual([1, 2]);
+  });
+
+  it("gives nothing free to who has not asked in that turn, nor in the next one", async () => {
+    const at = setup();
+    at.rerender({ ...at.base, snapshot: opened });
+    act(() => at.result.current.useHint());
+    expect(at.requestHint).toHaveBeenCalledTimes(1);
+
+    const late = setup({ hintsPerRound: 1 });
+    act(() => late.result.current.useHint());
+    late.emit(granted("req-1", 0));
+    await advised(late);
+    late.rerender({ ...late.base, hintsPerRound: 1, snapshot: opened });
+    late.rerender({ ...late.base, hintsPerRound: 1, snapshot: opened, turnId: "t2" });
+    expect(shown(late)).toEqual([null, 0, false]);
+  });
+
+  it("while the Sage is thinking: what they thought of is never shown, and asking again is free", async () => {
+    let answers: (move: Awaited<ReturnType<typeof computeMpHint>>) => void = () => undefined;
+    vi.mocked(computeMpHint).mockReturnValueOnce(new Promise((resolve) => void (answers = resolve)));
+    const at = setup({ hintsPerRound: 1 });
+    act(() => at.result.current.useHint());
+    at.emit(granted("req-1", 0));
+    at.rerender({ ...at.base, hintsPerRound: 1, snapshot: opened });
+    await act(async () => answers({ tile: { side1: 5, side2: 5 }, declaredNumber: undefined } as never));
+    expect(shown(at)).toEqual([null, 0, true]);
+    act(() => at.result.current.useHint());
+    await advised(at);
+    expect(at.requestHint).toHaveBeenCalledTimes(1);
+  });
+
+  it("before the server has answered: the one advice that comes knows the tile, and nothing is free", async () => {
+    const at = setup({ hintsPerRound: 1 });
+    act(() => at.result.current.useHint());
+    at.rerender({ ...at.base, hintsPerRound: 1, snapshot: opened });
+    at.emit(granted("req-1", 0));
+    await advised(at);
+    expect(vi.mocked(computeMpHint).mock.calls).toEqual([[opened]]);
+    expect(shown(at)).toEqual(["1-2", 0, false]);
+  });
+});

@@ -77,6 +77,27 @@ describe("watching a table over the app's socket", () => {
   });
 });
 
+describe("a press on a back with Crystal Eye", () => {
+  it("goes out for the turn that is open, and says whether it could", () => {
+    const { sent, emit, cupApi } = socket();
+    const hook = renderHook(({ api }) => useCupTable(api, "u-1", () => {}), { initialProps: { api: cupApi("open") } });
+    const press = () => {
+      let isGone: boolean | undefined;
+      act(() => void (isGone = hook.result.current.openEye({ seat: 3, back: 1 })));
+      return isGone;
+    };
+    expect(press()).toBe(false);
+    emit(seatFrame({ v: 10, game: { turnId: "t-1" } }));
+    expect(press()).toBe(true);
+    expect(sent).toEqual([{ type: "CUP_TABLE_OPEN_EYE", requestId: expect.any(String), table: KEY, turnId: "t-1", seat: 3, back: 1 }]);
+    expect(hook.result.current.state.moving).toBeNull();
+    emit(reply(sent[0]!.requestId, "eye_used"));
+    expect(hook.result.current.state.eyeRefusal).toEqual({ code: "eye_used" });
+    hook.rerender({ api: cupApi("lost") });
+    expect([press(), sent.length, hook.result.current.state.turnProblem]).toEqual([false, 1, null]);
+  });
+});
+
 describe("reactions at the table shown", () => {
   const reaction = (seat: number, key = KEY) => ({ type: "CUP_TABLE_REACTION", ...key, seat, reactionId: "😂" }) as cup.TableServerMessage;
 

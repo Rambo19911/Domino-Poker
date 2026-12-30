@@ -5,8 +5,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { tileKey } from "@domino-poker/core";
 import type { HintDeniedEvent, HintGrantedEvent } from "@domino-poker/shared";
 
+import { useFreeHint } from "../eye/useFreeHint";
 import { computeMpHint } from "./botView";
 import type { GameSnapshot } from "./clientView";
+
+/** How many tiles the viewer has seen opened with Crystal Eye. */
+const openedOn = (snapshot: GameSnapshot | undefined): number => snapshot?.eyeTiles?.length ?? 0;
 
 /** MP padoma UI stāvoklis (dala poga + izgaismošana). */
 export interface MpHint {
@@ -77,6 +81,10 @@ export function useMpHint(params: UseMpHintParams): MpHint {
    */
   const inFlightRef = useRef(false);
 
+  const { isFree, paidIn, spend } = useFreeHint(openedOn(snapshot), turnId, () => setRecommended(null));
+  const isFreeRef = useRef(isFree);
+  isFreeRef.current = isFree;
+
   // Kvota atjaunojas katrā raundā (serveris to atiestata efemēri); notīra ieteikumu + ceļā-sargu.
   useEffect(() => {
     setCountedByServer(null);
@@ -92,6 +100,20 @@ export function useMpHint(params: UseMpHintParams): MpHint {
     setRecommended(null);
     inFlightRef.current = false;
   }, [turnId]);
+
+  const compute = useCallback((snap: GameSnapshot, askedAt: string | undefined) => {
+    void computeMpHint(snap)
+      .then((move) => {
+        // D11: turns nomainījies, kamēr rēķināja → izmetam. The same for a tile that was opened meanwhile.
+        if (turnIdRef.current !== askedAt || openedOn(snapshotRef.current) > openedOn(snap)) return;
+        setRecommended({ tileKey: tileKey(move.tile), declaredNumber: move.declaredNumber });
+      })
+      .catch(() => undefined)
+      .then(() => {
+        inFlightRef.current = false;
+        setHintComputing(false);
+      });
+  }, []);
 
   const handleResponse = useCallback((event: HintGrantedEvent | HintDeniedEvent) => {
     const pending = pendingRef.current;
@@ -109,7 +131,7 @@ export function useMpHint(params: UseMpHintParams): MpHint {
 
     // HINT_GRANTED: serveris atskaitīja kvotu → sinhronizējam skaitītāju un rēķinam lokāli.
     setCountedByServer(event.hintsRemaining);
-    const grantTurnId = pending.turnId;
+    paidIn(pending.turnId);
     pendingRef.current = null;
     const snap = snapshotRef.current;
     if (!snap) {
@@ -117,21 +139,8 @@ export function useMpHint(params: UseMpHintParams): MpHint {
       inFlightRef.current = false;
       return;
     }
-    void computeMpHint(snap)
-      .then((move) => {
-        inFlightRef.current = false;
-        if (turnIdRef.current !== grantTurnId) {
-          setHintComputing(false); // D11: turns nomainījies, kamēr rēķināja → izmetam
-          return;
-        }
-        setRecommended({ tileKey: tileKey(move.tile), declaredNumber: move.declaredNumber });
-        setHintComputing(false);
-      })
-      .catch(() => {
-        inFlightRef.current = false;
-        setHintComputing(false);
-      });
-  }, []);
+    compute(snap, pending.turnId);
+  }, [compute, paidIn]);
 
   useEffect(() => {
     registerHintResponse(handleResponse);
@@ -142,23 +151,30 @@ export function useMpHint(params: UseMpHintParams): MpHint {
     const gate = gateRef.current;
     // `inFlightRef` ir SINHRONS sargs (state atjaunojas tikai nākamajā renderī) — novērš
     // dubultu kvotas tēriņu no diviem klikšķiem vienā tickā.
-    if (inFlightRef.current || !gate.isViewerMoveTurn || gate.hintsRemaining <= 0) {
+    if (inFlightRef.current || !gate.isViewerMoveTurn) return;
+    // The server only counts the hints: it need not hear of one that is free.
+    if (isFreeRef.current && snapshotRef.current) {
+      inFlightRef.current = true;
+      spend();
+      setHintComputing(true);
+      compute(snapshotRef.current, turnIdRef.current);
       return;
     }
+    if (gate.hintsRemaining <= 0) return;
     const requestId = requestHintRef.current();
     if (requestId === undefined) return;
     inFlightRef.current = true;
     pendingRef.current = { requestId, turnId: turnIdRef.current };
     setRecommended(null);
     setHintComputing(true);
-  }, []);
+  }, [compute, spend]);
 
   return {
     hintsRemaining,
     hintComputing,
     recommendedTileKey: recommended?.tileKey ?? null,
     recommendedDeclaredNumber: recommended?.declaredNumber,
-    hintEnabled: isViewerMoveTurn && hintsRemaining > 0 && !hintComputing,
+    hintEnabled: isViewerMoveTurn && (hintsRemaining > 0 || isFree) && !hintComputing,
     useHint
   };
 }

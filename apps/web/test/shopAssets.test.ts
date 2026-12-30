@@ -389,6 +389,12 @@ describe("shop art", () => {
     expect([artPath(worn), picturePath(worn), cardPicture("entrance", getWearable(worn) ?? null)]).toEqual(["/assets/shop/entrance/grand-entrance.webp", "/assets/shop/entrance/grand-entrance-open.webp", { src: "/assets/shop/entrance/grand-entrance-open.webp" }]);
   });
 
+  it("shows Crystal Eye by its picture, which is drawn on no table", () => {
+    const eye = "reward.eye.crystal";
+    expect([artPath(eye), picturePath(eye)]).toEqual([undefined, "/assets/teams/bonus/B10-crystal-eye.avif"]);
+    expect(isPublicFile(picturePath(eye))).toBe(true);
+  });
+
   it("shows Crystal Slam by its own picture among the slams, and its stones nowhere by themselves", () => {
     const worn = "reward.slam.crystal";
     expect([stillOf(worn), artPath(worn), picturePath(worn), cardPicture("slam_fx", getWearable(worn) ?? null)]).toEqual([undefined, "/assets/shop/slam/crystal.webp", "/assets/shop/slam/crystal.webp", { src: "/assets/shop/slam/crystal.webp" }]);
@@ -417,7 +423,7 @@ describe("shop art", () => {
   });
 
   it("has a still picture for all that the crystal of a team opens and the game does not draw yet, small enough to come as it is asked for, and none for anything else", () => {
-    const drawn = ["reward.back.frozen-crest", "reward.plate.crystal", "reward.emblem.crest-hologram", "reward.slam.crystal", "reward.entrance.grand", "reward.mat.living-crystal", "reward.victory.crystal", "reward.theme.crystal-cave"];
+    const drawn = ["reward.back.frozen-crest", "reward.plate.crystal", "reward.emblem.crest-hologram", "reward.slam.crystal", "reward.entrance.grand", "reward.mat.living-crystal", "reward.victory.crystal", "reward.theme.crystal-cave", "reward.eye.crystal"];
     const toCome = CRYSTAL_BONUSES.filter(({ id }) => !drawn.includes(id));
     for (const { id } of toCome) {
       const still = stillOf(id);

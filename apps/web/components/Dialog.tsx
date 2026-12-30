@@ -13,7 +13,8 @@ export function Dialog({
   resetScrollOnMount = false,
   transparent = false,
   frame,
-  place
+  place,
+  isHolding = true
 }: {
   readonly ariaLabelledBy: string;
   readonly children: ReactNode;
@@ -25,8 +26,10 @@ export function Dialog({
   readonly frame?: "corners" | "off" | undefined;
   /** Drawn with its centre on this point and at this scale, in window pixels; centred in the window without it. */
   readonly place?: { readonly x: number; readonly y: number; readonly scale: number } | undefined;
+  /** False while something of the page beside it can be used as well: the keyboard then goes there too. */
+  readonly isHolding?: boolean | undefined;
 }) {
-  const dialogRef = useDialogFocus<HTMLElement>(onEscape);
+  const dialogRef = useDialogFocus<HTMLElement>(onEscape, isHolding);
   // "open" pēc noklusējuma (bez `Presence` ietinēja); "closing" palaiž izejas CSS.
   const presenceStatus = useContext(PresenceContext);
 
@@ -63,7 +66,7 @@ export function Dialog({
           className={`glass ${className}`}
           data-frame={frame}
           role="dialog"
-          aria-modal="true"
+          aria-modal={isHolding}
           aria-labelledby={ariaLabelledBy}
           tabIndex={-1}
           // Izejas laikā padara dialogu pilnībā neinteraktīvu (arī tastatūrai —

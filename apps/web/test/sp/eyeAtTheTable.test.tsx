@@ -12,6 +12,7 @@ import { BOSS_LOOKS, BOSS_SLAMS_FROM, type BossMatch } from "../../lib/boss/boss
 import { getAppStrings } from "../../lib/i18n";
 import { HAND_ROWS, placeInRow } from "../../lib/mp/handRow";
 import { centerPoint, MP_MOBILE_POS, REVEALED_POS } from "../../lib/mp/mobileLayout";
+import { COMET_MS } from "../../lib/eye/comet";
 import { spPlay } from "../../lib/slam/tablePlay";
 import type { SpGameResult } from "../../lib/sp/spReward";
 import { openEye } from "../../lib/sp/spTable";
@@ -24,7 +25,6 @@ import { letMove, moveNothing } from "../teams/moving";
 
 /**
  * Crystal Eye in the page of a game against the computer, plain and at the Boss Arena, from the first bid to the result.
- * The page has no button for it yet: the test presses in its place, with what the table gives such a button.
  */
 
 const atTable = vi.hoisted(() => ({ now: undefined as SpTableInPlay | undefined }));
@@ -38,7 +38,7 @@ vi.mock("@domino-poker/core", async (original) => {
   return { ...real, startNextRound: (state: GameState) => real.startNextRound(state, real.shuffleSet(mulberry32(state.currentRound))) };
 });
 /** Everything the bots were asked with, and what the Sage was told of the others' tiles. */
-const told = vi.hoisted(() => ({ bots: [] as string[], sage: [] as (readonly RevealedTile[])[] }));
+const told = vi.hoisted(() => ({ bots: [] as string[], sage: [] as (readonly RevealedTile[])[], waits: undefined as Promise<void> | undefined }));
 vi.mock("../../lib/bot/botBridge", () => ({
   decideBid: async (...asked: readonly unknown[]) => (told.bots.push(JSON.stringify(asked)), 1),
   decideMove: async (state: GameState, seat: number, ...more: readonly unknown[]) => {
@@ -47,6 +47,7 @@ vi.mock("../../lib/bot/botBridge", () => ({
   },
   decideHint: async (state: GameState, seat: number, revealed: readonly RevealedTile[]) => {
     told.sage.push(revealed);
+    await told.waits;
     return safetyMove(state.players[seat]!, state);
   }
 }));
@@ -73,14 +74,25 @@ const game = ({ bossMatch, ...more }: Asked) => (
 const all = (selector: string) => [...document.querySelectorAll<HTMLButtonElement>(selector)].filter((one) => one.closest("[inert]") === null);
 const eye = () => atTable.now!.eye;
 const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
-const press = (seat: 1 | 2 | 3, back: number) => act(() => atTable.now!.openEye({ seat, back }));
+/** What the game says to a press, whatever the page has for it. */
+const force = (seat: 1 | 2 | 3, back: number) => act(() => atTable.now!.openEye({ seat, back }));
+/** As a player does it: the button, on a phone the avatar, and the back. */
+async function press(seat: 1 | 2 | 3, back: number): Promise<void> {
+  await wordsCome();
+  const { name } = atTable.now!.table.game.players[seat]!;
+  const presses = (called: string) => act(() => all(`button[aria-label="${called}"]`)[0]!.click());
+  presses("Open a tile");
+  if (phone.portrait) presses(name);
+  presses(`Open tile ${back + 1} of ${name}`);
+  await wait(COMET_MS);
+}
 const isOver = () => document.querySelector(".finalScores") !== null;
 const ownTile = () => all(".humanTileButton.valid, .mpmHandTile.valid")[0];
 
 /** Answers whatever the game asks of the player, after `look` has had its turn. */
-async function playUntil(done: () => boolean, look: () => void = () => undefined): Promise<void> {
+async function playUntil(done: () => boolean, look: () => void | Promise<void> = () => undefined): Promise<void> {
   for (let step = 0; step < 1_600 && !done(); step += 1) {
-    look();
+    await look();
     const button = all(".bidDialog .bidButton, .numberDialog .numberChoices button, .primaryButton").find((one) => !one.disabled) ?? ownTile();
     if (button) act(() => button.click());
     await wait(250);
@@ -115,10 +127,10 @@ describe.each(GAMES)("a game %s", (_, bossMatch) => {
     render(game({ hasEye: true, bossMatch, onGameEnd }));
     /** What each press opened. The player presses as soon as they may, which is before they bid. */
     const opened: object[] = [];
-    await playUntil(isOver, () => {
+    await playUntil(isOver, async () => {
       if (!presses || eye().ownEye !== "ready") return;
       expect(atTable.now!.table.game.phase).toBe("bidding");
-      press(2, 1);
+      await press(2, 1);
       expect(eye()).toMatchObject({ ownEye: "spent", eyed: [0, 0, 1, 0], eyeTiles: [{ seat: 2 }] });
       opened.push({ ...eye().eyeTiles![0]!, after: null });
     });
@@ -150,18 +162,70 @@ describe.each(GAMES)("a game %s", (_, bossMatch) => {
       await wait(0);
     };
     await askSage();
-    press(3, 0);
+    await press(3, 0);
     await askSage();
     expect(told.sage).toEqual([[], eye().eyeTiles]);
     expect(told.sage[1]).toHaveLength(1);
     expect(atTable.now!.table.game.players[3]!.hand).toContainEqual(told.sage[1]![0]!.tile);
   });
 
+  it("takes the shown advice away as a tile is opened, and asking again in that turn is free, once", async () => {
+    render(game({ hasEye: true, bossMatch, isAuthed: true }));
+    await playUntil(() => ownTile() !== undefined);
+    const sage = () => all(".hintButton")[0]!;
+    const isShown = () => parts(".humanTileButton.recommended").length > 0;
+    const asks = async () => {
+      act(() => sage().click());
+      await wait(0);
+    };
+    const left = () => Number(sage().textContent);
+    const all3 = left();
+    await asks();
+    expect([isShown(), left()]).toEqual([true, all3 - 1]);
+    await press(3, 0);
+    expect([isShown(), left(), sage().disabled]).toEqual([false, all3 - 1, false]);
+    await asks();
+    expect([isShown(), left()]).toEqual([true, all3 - 1]);
+    await asks();
+    expect([isShown(), left()]).toEqual([true, all3 - 2]);
+  });
+
+  it("the free one is there also when it was the last of the round, and is gone with the turn", async () => {
+    render(game({ hasEye: true, bossMatch, isAuthed: true }));
+    await playUntil(() => ownTile() !== undefined);
+    const sage = () => all(".hintButton")[0]!;
+    while (!sage().disabled) {
+      act(() => sage().click());
+      await wait(0);
+    }
+    expect(sage().textContent).toBe("0");
+    await press(3, 0);
+    expect(sage().disabled).toBe(false);
+    const { currentTrick, completedTricks } = atTable.now!.table.game;
+    await playUntil(() => atTable.now!.table.game.completedTricks.length > completedTricks.length && ownTile() !== undefined);
+    expect([currentTrick.length < 4, sage().disabled]).toEqual([true, true]);
+  });
+
+  it("a tile opened while the Sage is thinking: what they thought of is not shown, and costs nothing", async () => {
+    render(game({ hasEye: true, bossMatch, isAuthed: true }));
+    await playUntil(() => ownTile() !== undefined);
+    const sage = () => all(".hintButton")[0]!;
+    const before = sage().textContent;
+    let answers: () => void = () => undefined;
+    told.waits = new Promise<void>((resolve) => void (answers = resolve));
+    act(() => sage().click());
+    await press(3, 0);
+    answers();
+    told.waits = undefined;
+    await wait(0);
+    expect([parts(".humanTileButton.recommended").length, sage().textContent, sage().disabled]).toEqual([0, before, false]);
+  });
+
   it("has no Eye for who has none as it begins, also when it is only known in the middle", async () => {
     const view = render(game({ bossMatch }));
     const nothing = () => {
-      expect(eye()).toEqual({});
-      press(1, 0);
+      expect([eye(), parts(".eyeButton")]).toEqual([{}, []]);
+      force(1, 0);
       expect(eye()).toEqual({});
     };
     nothing();
@@ -173,9 +237,9 @@ describe.each(GAMES)("a game %s", (_, bossMatch) => {
     const view = render(game({ hasEye: true, bossMatch }));
     view.rerender(game({ hasEye: false, bossMatch }));
     const used = new Set<number>();
-    await playUntil(isOver, () => {
+    await playUntil(isOver, async () => {
       if (eye().ownEye !== "ready") return;
-      press(1, 0);
+      await press(1, 0);
       expect(eye().eyeTiles).toHaveLength(1);
       used.add(atTable.now!.table.game.currentRound);
     });
@@ -192,7 +256,7 @@ it("two presses at once are one use, and a press that is refused leaves the tabl
   });
   expect(eye()).toMatchObject({ ownEye: "spent", eyeTiles: [{ seat: 1 }] });
   const { table, eye: shown } = atTable.now!;
-  press(3, 0);
+  force(3, 0);
   expect(atTable.now!.table).toBe(table);
   expect(atTable.now!.eye).toBe(shown);
 });
@@ -245,8 +309,7 @@ describe.each(EVERYWHERE)("a tile opened %s, on %s,", (_where, _screen, bossMatc
     render(game({ hasEye: true, bossMatch }));
     await playUntil(mayPress);
     expect([handAt(seat), eyed()]).toEqual([portrait ? ["7"] : Array.from({ length: 7 }, () => "back"), []]);
-    press(seat, 3);
-    await wordsCome();
+    await press(seat, 3);
     const [{ tile }] = eye().eyeTiles as readonly [RevealedTile];
     const said = `${botAt(seat).name} has ${tileLabel(tile)}`;
     expect(eyed().map((one) => [one.getAttribute("aria-label"), one.querySelectorAll(".pip").length])).toEqual([[said, tile.side1 + tile.side2]]);
@@ -259,11 +322,11 @@ describe.each(EVERYWHERE)("a tile opened %s, on %s,", (_where, _screen, bossMatc
     /** By rounds: how often the opened tile was seen in the hand, and how often its bot had played it. */
     const seen = { 1: [0, 0], 2: [0, 0] } as Record<number, [number, number]>;
     let tile: DominoTile | undefined;
-    await playUntil(isOver, () => {
+    await playUntil(isOver, async () => {
       const { currentRound, phase } = atTable.now!.table.game;
       if (mayPress()) {
         expect(eyed()).toEqual([]);
-        press(2, currentRound);
+        await press(2, currentRound);
         tile = eye().eyeTiles![0]!.tile;
       }
       for (const seat of BOTS) expect([seat, handAt(seat)]).toEqual([seat, handHeld(seat)]);
@@ -319,8 +382,7 @@ describe("the page of a game with the Eye", () => {
   it("shows the tile on the other table too as a phone is turned", async () => {
     const page = render(game({ hasEye: true }));
     await playUntil(mayPress);
-    press(1, 0);
-    await wordsCome();
+    await press(1, 0);
     for (const portrait of [true, false]) {
       phone.portrait = portrait;
       page.rerender(game({ hasEye: true }));
@@ -382,7 +444,7 @@ describe("the moments of the Eye in a game against the computer", () => {
     render(game({ hasEye: true, ownsLightning, bossMatch: { kind: "obsidian" } }));
     await playUntil(() => atTable.now!.table.game.currentRound === round && mayPress());
     heard.length = 0;
-    press(seat, backOf(seat, tile));
+    await press(seat, backOf(seat, tile));
     expect(eye().eyeTiles).toEqual([{ seat, tile }]);
   }
 

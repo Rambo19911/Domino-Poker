@@ -68,6 +68,7 @@ function tableOf(state: TableState, reactions: ReactionLine | null = null) {
     watch: noop,
     bid,
     move,
+    openEye: () => false,
     resume: noop,
     chat: noop,
     draft: noop,

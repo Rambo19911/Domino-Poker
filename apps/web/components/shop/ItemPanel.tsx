@@ -41,7 +41,6 @@ export function ItemPanel({ player, sound, nameId, ...offer }: ItemPanelProps) {
   );
 }
 
-/** Its preview is an effect that is over after a moment. */
-const isPlayed = (kind: StoreItemKind, item: StoreItem | null): boolean =>
-  // Without a gate a player simply sits at the table.
-  kind === "entrance" ? item !== null && isDrawn(item) : (kind === "slam_fx" || kind === "victory_fx") && isDrawn(item);
+const PLAYED: readonly StoreItemKind[] = ["slam_fx", "victory_fx", "entrance", "eye"];
+/** Its preview is an effect that is over after a moment. Without a gate a player simply sits at the table. */
+const isPlayed = (kind: StoreItemKind, item: StoreItem | null): boolean => PLAYED.includes(kind) && isDrawn(item) && !(kind === "entrance" && item === null);

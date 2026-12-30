@@ -4,19 +4,25 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { isTrump, tileKey } from "@domino-poker/core";
 import type { DominoTile } from "@domino-poker/core";
+import type { Seat } from "@domino-poker/core/classic";
 import type { AppStrings } from "../../lib/i18n";
 import type { MpGameTableView } from "../../lib/mp/gameTableView";
 import type { MpHint } from "../../lib/mp/useMpHint";
 import type { MoveIntent } from "../../lib/mp/MultiplayerClient";
 import { roomMoment } from "../../lib/audio/tableMoment";
 import { useCueSounds } from "../../lib/audio/useTableSounds";
-import { useShownEye } from "../../lib/eye/useShownEye";
+import { DESKTOP_EYE, PHONE_EYE } from "../../lib/eye/buttonPlace";
+import type { OtherPlayer } from "../../lib/eye/hands";
+import type { EyeRefusal } from "../../lib/eye/refusal";
+import { useTableEye } from "../../lib/eye/useTableEye";
 import { roomLightning } from "../../lib/slam/strike";
 import { roomPlay } from "../../lib/slam/tablePlay";
 import { TileDown, useLanding } from "../../lib/slam/useLanding";
 import { useVictory, winnerFirst } from "../../lib/victory/useVictory";
 import { roomWinner } from "../../lib/victory/winner";
+import type { EyePress } from "../../lib/sp/spTable";
 import type { AudioSettings } from "../../lib/useAudioSettings";
+import { EyeControls, eyeAsks } from "../EyeButton";
 import { BidDialog, NumberDialog } from "../GameDialogs";
 import { SlamEffect } from "../SlamEffect";
 import { Presence } from "../usePresence";
@@ -35,6 +41,7 @@ import { LOGO_SRC } from "../../lib/site";
 import { tableEmblem, type TableEmblem } from "../../lib/store/tableEmblem";
 
 const GAME_MARK = tableEmblem(LOGO_SRC);
+const noEye = (): boolean => false;
 
 /**
  * The multiplayer table in play: the stage for a phone or a desktop, the table's
@@ -57,6 +64,8 @@ export function MpPlayStage({
   showsWinner = false,
   onSubmitBid,
   onSubmitMove,
+  onOpenEye = noEye,
+  eyeRefusal,
   onShowRules,
   onShowExit,
   children
@@ -83,6 +92,10 @@ export function MpPlayStage({
   readonly showsWinner?: boolean;
   readonly onSubmitBid: (bid: number) => void;
   readonly onSubmitMove: (move: MoveIntent) => void;
+  /** Opens a tile with Crystal Eye; false: that could not be told to the server. */
+  readonly onOpenEye?: (press: EyePress) => boolean;
+  /** Why the server has opened nothing. */
+  readonly eyeRefusal?: EyeRefusal | undefined;
   readonly onShowRules: () => void;
   readonly onShowExit: () => void;
   /** The windows over the table that tell what its last tile has brought about (`EndWindow`). */
@@ -104,13 +117,26 @@ export function MpPlayStage({
   const victory = useVictory(showsWinner ? moment : null, looks.map((look) => look?.victory), winner, useCueSounds(audio, moment, looks, emblem.item));
   const frame = roomLightning(table);
   const { down, play, lightning, onCue } = useLanding(moment, showsWinner ? winnerFirst(roomPlay(table)) : roomPlay(table), victory.onCue, frame);
-  const eye = useShownEye({ eye: table.eye, me: table.viewerSeat?.gameSeatIndex, revealed: table.revealed, shown: lightning.revealed, looks, localeCode: t.localeCode });
   const nameOf = (seatIndex: number): string | null => {
     const seat = table.seats.find(({ gameSeatIndex }) => gameSeatIndex === seatIndex);
     return seat === undefined || seat.isViewer ? null : seatLabel(seat.displayId, seat.isAI, seatIndex, t);
   };
 
   const interactive = !frozen;
+  const tableEye = useTableEye({
+    eye: table.eye,
+    me: table.viewerSeat?.gameSeatIndex,
+    revealed: table.revealed,
+    shown: lightning.revealed,
+    looks,
+    localeCode: t.localeCode,
+    others: othersOf(table, t),
+    turn: live && interactive ? table.turnId : undefined,
+    refusal: eyeRefusal,
+    onOpen: onOpenEye
+  });
+  const { shown: eye } = tableEye;
+  const eyeButton = <EyeControls eye={tableEye} place={isPhonePortrait ? (reactionSide === "right" ? PHONE_EYE.cup : PHONE_EYE.room) : DESKTOP_EYE} />;
   // Izgaismojums = servera aktīvā sēdvieta (currentPlayerIndex). Pēc pabeigta trika
   // tas ir uzvarētājs (viņš vada nākamo) — tāpēc aizturē izgaismojas uzvarētājs.
   const activeSeatIndex = table.seats.find((seat) => seat.isActive)?.gameSeatIndex;
@@ -170,11 +196,12 @@ export function MpPlayStage({
           validTileKeys={validTileKeys}
           remainingSeconds={remainingSeconds}
           preGameSeconds={preGameSeconds}
-          errorToast={errorToast}
+          errorToast={errorToast ?? tableEye.problem}
           onTileClick={handleTileClick}
           onLeave={onShowExit}
-          stageOverlay={stageOverlay}
+          stageOverlay={<>{eyeButton}{stageOverlay}</>}
           reactionSide={reactionSide}
+          asksAt={(seat) => eyeAsks(tableEye, seat)}
           emblem={emblem}
           {...hintProps}
         />
@@ -193,11 +220,11 @@ export function MpPlayStage({
           validTileKeys={validTileKeys}
           remainingSeconds={remainingSeconds}
           preGameSeconds={preGameSeconds}
-          errorToast={errorToast}
+          errorToast={errorToast ?? tableEye.problem}
           onTileClick={handleTileClick}
           onShowRules={onShowRules}
           onShowExit={onShowExit}
-          stageOverlay={stageOverlay}
+          stageOverlay={<>{eyeButton}{stageOverlay}</>}
           infoPanelBelow={infoPanelBelow}
           emblem={emblem}
           {...hintProps}
@@ -213,6 +240,7 @@ export function MpPlayStage({
         <BidDialog
           labels={t}
           place={isPhonePortrait ? phoneTablePlace(phoneLayout) : desktopTablePlace(stageLayout)}
+          eye={tableEye.use?.state}
           onBid={(bid) => {
             audio.play("bidClick");
             onSubmitBid(bid);
@@ -237,6 +265,12 @@ export function MpPlayStage({
       {showsWinner ? <VictoryFirst victory={victory} winner={winner} labels={t}>{children}</VictoryFirst> : children}
     </TileDown>
   );
+}
+
+function othersOf({ seats }: MpGameTableView, labels: AppStrings): readonly OtherPlayer[] {
+  return seats
+    .filter(({ isViewer }) => !isViewer)
+    .map(({ gameSeatIndex, visualSeat, displayId, isAI, loadout, handCount }) => ({ seat: gameSeatIndex as Seat, side: visualSeat, name: seatLabel(displayId, isAI, gameSeatIndex, labels), look: loadout, count: handCount }));
 }
 
 /** Countdown takts: tikšķ tikai kamēr ir aktīvs deadline (citādi nevajadzīgi renderi). */

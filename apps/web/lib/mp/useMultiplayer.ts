@@ -7,6 +7,7 @@ import type { HintDeniedEvent, HintGrantedEvent } from "@domino-poker/shared";
 import { useLiveConnection } from "../live/LiveConnection";
 import type { ReactionLine, ReactionNews } from "../reactions/news";
 import { readLocalStorage, writeLocalStorage } from "../safeStorage";
+import type { EyePress } from "../sp/spTable";
 import { watchBrowserConnectivity } from "./browserConnectivity";
 import { getOrCreateClientId } from "./clientId";
 import { initialClientView, type ClientView } from "./clientView";
@@ -34,6 +35,8 @@ export interface MultiplayerActions {
   readonly sendChat: (text: string) => boolean;
   readonly submitBid: (bid: number) => void;
   readonly submitMove: (move: MoveIntent) => void;
+  /** Asks to open a back with Crystal Eye; gives the name of the request, or undefined when it could not go. */
+  readonly openEye: (press: EyePress) => string | undefined;
   readonly listRooms: () => void;
   /** B daļa: pieprasa "supportHuman" padomu; atgriež `requestId` (vai `undefined` bez turna). */
   readonly requestHint: () => string | undefined;
@@ -143,6 +146,7 @@ export function useMultiplayer(options: UseMultiplayerOptions = {}): Multiplayer
       sendChat: (text) => clientRef.current?.game()?.sendChat(text) ?? false,
       submitBid: (bid) => clientRef.current?.game()?.submitBid(bid),
       submitMove: (move) => clientRef.current?.game()?.submitMove(move),
+      openEye: (press) => clientRef.current?.game()?.openEye(press),
       listRooms: () => clientRef.current?.game()?.listRooms(),
       requestHint: () => clientRef.current?.game()?.requestHint()
     }),

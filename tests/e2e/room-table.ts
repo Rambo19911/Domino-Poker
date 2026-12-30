@@ -1,5 +1,6 @@
 import type { GiftRequest, PublicLoadout, RoomSeatView, ServerEvent } from "@domino-poker/shared";
 import { expect, type Page, type WebSocketRoute } from "@playwright/test";
+import type { EyePress } from "../../apps/web/lib/sp/spTable";
 import { serverPort } from "./ports";
 
 // A multiplayer room's table whose server is the test: it sends the page one moment of
@@ -71,10 +72,17 @@ export interface RoomTable {
   readonly reactions: readonly string[];
   /** The gifts it was asked to send. Neither does it answer these. */
   readonly gifts: readonly GiftRequest[];
+  /** The backs it was asked to open with Crystal Eye. To these it says nothing either. */
+  readonly eyes: readonly EyeAsk[];
   /** What is told of the four from now on. */
   readonly seat: (people: readonly Partial<RoomSeatView>[]) => void;
   /** Any other event of the server. */
   readonly tell: (event: ServerEvent) => void;
+}
+
+/** A press on a back, as the server is told of it. */
+export interface EyeAsk extends EyePress {
+  readonly requestId: string;
 }
 
 /** `slams`: the effect each of the four wears. `answers`: what the server says at a path; at any other it knows nothing. `people`: what else is told of the four, instead of an account's name, avatar and look. */
@@ -85,6 +93,7 @@ export async function openRoomTable(page: Page, moment: RoomMoment, slams: reado
   const moves: unknown[] = [];
   const reactions: string[] = [];
   const gifts: GiftRequest[] = [];
+  const eyes: EyeAsk[] = [];
   const send = (event: object): void => socket?.send(JSON.stringify(event));
   const seats = NAMES.map<RoomSeatView>((displayId, index) => {
     const loadout: PublicLoadout = slams[index] === undefined ? {} : { slam: slams[index] };
@@ -111,6 +120,7 @@ export async function openRoomTable(page: Page, moment: RoomMoment, slams: reado
         if (type === "SUBMIT_MOVE") moves.push(move);
         if (type === "SEND_REACTION") reactions.push(reactionId!);
         if (type === "SEND_GIFT") gifts.push(message as unknown as GiftRequest);
+        if (type === "OPEN_EYE") eyes.push(message as unknown as EyeAsk);
         if (type !== "HELLO") return;
         send({ type: "WELCOME", sessionId: "e2e", playerId: "p0", displayId: "Marta", reconnectToken: "e2e", serverNow: Date.now() });
         send({ type: "LOBBY_STATE", rooms: [], onlineCount: 4 });
@@ -130,6 +140,7 @@ export async function openRoomTable(page: Page, moment: RoomMoment, slams: reado
     moves,
     reactions,
     gifts,
+    eyes,
     seat: (next) => {
       room = roomOf(seats.map((seat, index) => ({ ...seat, ...next[index] })));
       send({ type: "ROOM_VIEW", room });

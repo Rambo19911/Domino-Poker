@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { calculateRoundScore, tileKey } from "@domino-poker/core";
 import type { DominoTile, GameState } from "@domino-poker/core";
 import type { PublicLoadout } from "@domino-poker/shared";
@@ -28,6 +29,7 @@ import { MobileRoundCount } from "./MobileRoundCount";
 import { BotMark } from "./cup/BotMark";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { PlayerName } from "./PlayerName";
+import type { PlayerOpener } from "./profile/OpenPlayer";
 import { EmblemPicture } from "../lib/store/EmblemPicture";
 import { spRoundSeen, type TableEmblem } from "../lib/store/tableEmblem";
 
@@ -51,6 +53,8 @@ export function SpMobileTable({
   humanTitle,
   looks,
   emblem,
+  eyeButton,
+  asksAt,
   validTileKeys,
   recommendedTileKey = null,
   recommendedDeclaredNumber,
@@ -72,6 +76,10 @@ export function SpMobileTable({
   readonly looks: SeatLooks;
   /** The picture in the table's centre. */
   readonly emblem: TableEmblem;
+  /** What the player opens a tile with, drawn over the table. */
+  readonly eyeButton?: ReactNode;
+  /** What a press on an avatar does while that is in use. */
+  readonly asksAt?: (seat: number) => PlayerOpener | undefined;
   readonly validTileKeys: ReadonlySet<string>;
   readonly recommendedTileKey?: string | null;
   /** A4: ieteiktais pieteiktais pips vedumam (rādīts uz ieteiktā kauliņa); undefined = nav. */
@@ -156,6 +164,7 @@ export function SpMobileTable({
             seatIndex={index as VisualSeat}
             open={openTilesOf(lightning, index)}
             eye={eye}
+            asks={asksAt?.(index)}
             isActive={gameState.currentPlayerIndex === index}
             isDealer={gameState.dealerIndex === index}
             avatarUrl={faces[index] ?? null}
@@ -208,6 +217,7 @@ export function SpMobileTable({
             <span className="mpmHintCount">{hintsRemaining}</span>
           </button>
         ) : null}
+        {eyeButton}
       </div>
     </div>
   );
@@ -219,6 +229,7 @@ function SpmSeat({
   seatIndex,
   open,
   eye,
+  asks,
   isActive,
   isDealer,
   avatarUrl,
@@ -230,6 +241,7 @@ function SpmSeat({
   readonly seatIndex: VisualSeat;
   readonly open: readonly DominoTile[];
   readonly eye: ShownEye;
+  readonly asks: PlayerOpener | undefined;
   readonly isActive: boolean;
   readonly isDealer: boolean;
   readonly avatarUrl: string | null;
@@ -255,7 +267,9 @@ function SpmSeat({
         isDealer={isDealer}
         tricks={player.tricksWon}
         label={player.name}
+        wrapClass={asks && "eyeAsks"}
         style={centerBox(pos.profile, MP_MOBILE_SIZE.profilePx, 1)}
+        {...asks}
       />
 
       <div

@@ -1,6 +1,7 @@
 import { cupTableChatErrorCodes, cupTableErrorCodes, cupTableWatchErrorCodes } from "@domino-poker/shared";
 import type { cup, CupTableChatErrorCode, CupTableErrorCode, CupTableWatchErrorCode } from "@domino-poker/shared";
 
+import type { EyeRefusal } from "../../eye/refusal";
 import type { LinkState } from "../../live/sharedConnection";
 
 /**
@@ -45,7 +46,7 @@ export interface Watch {
   readonly table: HeldTable<cup.PublicTableMessage> | null;
 }
 
-export type RequestKind = "turn" | "resume" | "watch" | "chat";
+export type RequestKind = "turn" | "eye" | "resume" | "watch" | "chat";
 
 /** Why the screen went back to the arena, or what the arena should be told. */
 export type TableNotice =
@@ -72,6 +73,8 @@ export interface TableState {
   readonly sending: { readonly requestId: string; readonly text: string } | null;
   readonly chatProblem: { readonly code: CupTableChatErrorCode | "offline"; readonly at: number } | null;
   readonly turnProblem: { readonly code: CupTableErrorCode | "offline"; readonly at: number } | null;
+  /** Why the last press on a back with Crystal Eye opened nothing. */
+  readonly eyeRefusal: EyeRefusal | null;
   readonly notice: { readonly notice: TableNotice; readonly at: number } | null;
 }
 
@@ -85,7 +88,7 @@ export type TableAction =
   /** A request to watch this table was sent. */
   | { readonly type: "watch"; readonly key: cup.TableKey; readonly requestId: string }
   | { readonly type: "sent"; readonly requestId: string; readonly kind: "turn"; readonly turnId: string }
-  | { readonly type: "sent"; readonly requestId: string; readonly kind: "resume" }
+  | { readonly type: "sent"; readonly requestId: string; readonly kind: "resume" | "eye" }
   /** A request could not go: the socket is not open. */
   | { readonly type: "unsent"; readonly kind: "turn" | "chat"; readonly now: number }
   | { readonly type: "chatSent"; readonly requestId: string; readonly text: string }
@@ -105,6 +108,7 @@ export const EMPTY_TABLES: TableState = {
   sending: null,
   chatProblem: null,
   turnProblem: null,
+  eyeRefusal: null,
   notice: null
 };
 
@@ -279,6 +283,9 @@ function onReply(state: TableState, message: cup.TableReplyMessage, now: number)
   switch (kind) {
     case "turn":
       return isTurnCode(message.code) ? { ...answered, moving: null, turnProblem: { code: message.code, at: now } } : { ...answered, moving: null };
+    // The turn goes on, whatever came of it.
+    case "eye":
+      return { ...answered, eyeRefusal: { code: message.code } };
     case "chat":
       return isChatCode(message.code) ? { ...answered, sending: null, chatProblem: { code: message.code, at: now } } : { ...answered, sending: null };
     case "watch":

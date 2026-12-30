@@ -151,14 +151,14 @@
   }
 
   /* A low window takes a little from the picture, and nothing from the words and the buttons. */
-  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"], [data-kind="vault_tier"]) {
+  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"], [data-kind="eye"], [data-kind="vault_tier"]) {
     flex: 0 1 250px;
     min-height: 180px;
   }
 }
 
 @media (min-width: 481px) and (max-height: 740px) {
-  .shopPreview[data-kind="slam_fx"] {
+  .shopPreview:is([data-kind="slam_fx"], [data-kind="eye"]) {
     --slam-zoom: 0.46;
   }
 
@@ -531,7 +531,7 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
 }
 
 /* A table with something happening on it has its own ground and its own edges. */
-.shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"]) {
+.shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"], [data-kind="eye"]) {
   overflow: hidden;
   background: radial-gradient(closest-side, var(--ground-light, #1b6048), var(--ground-dark, #0d211a));
 }
@@ -1321,7 +1321,7 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
   }
 
   /* A small table: wide enough for its tiles, and for what flies from under one of them. */
-  .shopPanel:has(> .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"])) {
+  .shopPanel:has(> .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"], [data-kind="eye"])) {
     --slam-table: clamp(108px, 34vw, 132px);
     --slam-zoom: 0.23;
     --gate-zoom: 0.19;
@@ -1329,12 +1329,12 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     grid-template-columns: var(--slam-table) minmax(0, 1fr);
   }
 
-  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"]) {
+  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"], [data-kind="eye"]) {
     width: var(--slam-table);
     min-height: 96px;
   }
 
-  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"]) .shopPreviewArt {
+  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"], [data-kind="eye"]) .shopPreviewArt {
     height: 88px;
   }
 
@@ -1557,23 +1557,23 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     font-weight: 400;
   }
 
-  .shopPanel:has(> .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"])) {
+  .shopPanel:has(> .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"], [data-kind="eye"])) {
     --slam-zoom: 0.2;
   }
 
   /* Beside the words there is no room for the button; under the small table there is. */
-  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"]):has(~ .shopSample button) {
+  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"], [data-kind="eye"]):has(~ .shopSample button) {
     grid-column: 1;
     margin-bottom: 40px;
   }
 
-  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"]) ~ .shopSample:has(button) {
+  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"], [data-kind="eye"]) ~ .shopSample:has(button) {
     grid-area: 1 / 1 / 6 / 2;
     align-self: end;
     margin: 0;
   }
 
-  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"]) ~ .shopSample .uiButton {
+  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"], [data-kind="eye"]) ~ .shopSample .uiButton {
     flex: 1 1 auto;
     gap: 6px;
     min-width: 0;

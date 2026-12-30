@@ -178,6 +178,7 @@ export function MultiplayerLobby({
           review={{ source: { from: "server", matchId: activeRoom.id }, owned, getToken: () => getAuthToken?.() ?? authToken ?? undefined }}
           onSubmitBid={(bid) => actions.submitBid(bid)}
           onSubmitMove={(move) => actions.submitMove(move)}
+          onOpenEye={actions.openEye}
           onExitToLobby={() => {
             audio.play("uiClick");
             actions.leaveRoom();
