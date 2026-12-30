@@ -146,7 +146,7 @@ export const mpRulesHu: MpRulesDoc = {
     {
       title: "Statisztika",
       blocks: [
-        "A statisztika csak azokból a többjátékos játszmákból számít, ahol mind a négy helyet négy különböző, regisztrált (bejelentkezett) játékos foglalja el."
+        "A többjátékos statisztikába csak azok a játszmák számítanak bele, amelyekben mind a négy helyet négy különböző, regisztrált (bejelentkezett) játékos foglalja el."
       ]
     }
   ]

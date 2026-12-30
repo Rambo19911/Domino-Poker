@@ -161,7 +161,7 @@ export const lv = {
   trophyBossSlayer: "Uzveic bosus",
   trophyClubPatron: "Atbalsti Nedēļas izaicinājumu kā mecenāts",
   trophyClassicChampion: "Uzvari 25 Classic reitinga spēles",
-  trophyWinStreak: "Uzvari 5 daudzspēlētāju spēles pēc kārtas",
+  trophyWinStreak: "Uzvari 5 daudzspēlētāju reitinga spēles pēc kārtas",
   trophyHighRoller: "Tev pieder preces {worth} monētu vērtībā",
 
   tileRevealed: "Tavs {tile} tika atklāts",

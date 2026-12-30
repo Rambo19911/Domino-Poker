@@ -123,7 +123,7 @@ describe("the advanced statistics in the profile", () => {
 
   it("stand under the free ones, which say the same as before", async () => {
     await openStatistics();
-    expect(screen.getByText("No games played yet — play to see your stats.")).toBeTruthy();
+    expect(screen.getByText("No games in the statistics yet.")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Grandmaster Lab" })).toBeTruthy();
   });
 

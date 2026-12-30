@@ -160,7 +160,7 @@ export const en = {
   trophyBossSlayer: "Beat the bosses",
   trophyClubPatron: "Support a Weekly Challenge as a patron",
   trophyClassicChampion: "Win 25 rated Classic games",
-  trophyWinStreak: "Win 5 multiplayer games in a row",
+  trophyWinStreak: "Win 5 rated multiplayer games in a row",
   trophyHighRoller: "Own goods worth {worth}",
 
   tileRevealed: "Your {tile} was revealed",

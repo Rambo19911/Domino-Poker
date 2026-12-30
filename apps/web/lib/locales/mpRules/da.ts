@@ -146,7 +146,7 @@ export const mpRulesDa: MpRulesDoc = {
     {
       title: "Statistik",
       blocks: [
-        "Statistik tælles kun fra multiplayer-spil, hvor alle fire pladser er besat af fire forskellige registrerede (loggede ind) spillere."
+        "Multiplayer-statistikken medregner kun spil, hvor alle fire pladser er besat af fire forskellige registrerede (indloggede) spillere."
       ]
     }
   ]

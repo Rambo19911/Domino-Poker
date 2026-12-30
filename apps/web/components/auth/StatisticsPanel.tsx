@@ -105,7 +105,7 @@ export function StatisticsPanel({
 
       <section className="statsSection">
         <h3 className="statsHeading">{t.statsMpPlacement}</h3>
-        <PlacementRow label="" dist={stats.mpPlacement} t={t} hideLabel />
+        <PlacementRow label="" dist={stats.mpPlacement} t={t} hideLabel none={t.statsNoGames} />
       </section>
     </div>
   );
@@ -162,19 +162,22 @@ function PlacementRow({
   label,
   dist,
   t,
-  hideLabel = false
+  hideLabel = false,
+  none = t.statsNoGamesMode
 }: {
   readonly label: string;
   readonly dist: PlacementDistribution;
   readonly t: AppStrings;
   readonly hideLabel?: boolean;
+  /** What stands there without a game that counts. */
+  readonly none?: string;
 }) {
   const total = sumDist(dist);
   return (
     <div className="statsPlaceRow">
       <span className="statsPlaceLabel">{hideLabel ? "" : label}</span>
       {total === 0 ? (
-        <span className="statsHint statsPlaceEmpty">{t.statsNoGamesMode}</span>
+        <span className="statsHint statsPlaceEmpty">{none}</span>
       ) : (
         <>
           <div

@@ -53,15 +53,20 @@ function gamesOf({ days, weeks }: (typeof PLAYERS)[keyof typeof PLAYERS]) {
   return [...ofDay, ...ofWeek];
 }
 
-/** Starts the server again, and before it opens its database the games are in it: nobody plays 34 games in a test. */
+/** Starts the server again, and before it opens its database the games are in it, those online all rated: nobody plays 34 games in a test. */
 async function writeGames(): Promise<void> {
   const ofLeo = [0, 0, 1, 1, 2].map((daysAgo) => ({ name: "leo", mode: "mp", difficulty: null, rounds: 7, variant: null, ms: null, daysAgo }));
   const games = [...Object.entries(PLAYERS).flatMap(([name, won]) => gamesOf(won).map((game) => ({ name, ...game, daysAgo: 0 }))), ...ofLeo];
   const code = `
     import { DatabaseSync } from "node:sqlite";
     const database = new DatabaseSync(process.env.DATABASE_URL);
-    const write = database.prepare("INSERT INTO player_game_results (id, user_id, mode, difficulty, placement, round_count, bid_met, bid_exceeded, bid_missed, completed_at, duration_ms, variant) VALUES (?, (SELECT id FROM users WHERE username = ?), ?, ?, 1, ?, ?, 0, 0, ?, ?, ?)");
-    ${JSON.stringify(games)}.forEach(({ name, mode, difficulty, rounds, variant, ms, daysAgo }, nth) => write.run("won-" + nth, name, mode, difficulty, rounds, rounds, Date.now() - daysAgo * 86_400_000, ms, variant));
+    const write = database.prepare("INSERT INTO player_game_results (id, user_id, mode, difficulty, placement, round_count, bid_met, bid_exceeded, bid_missed, completed_at, duration_ms, variant) VALUES (?, ?, ?, ?, 1, ?, ?, 0, 0, ?, ?, ?)");
+    const rate = database.prepare("INSERT INTO match_user_outcomes (match_id, user_id, outcome, recorded_at) VALUES (?, ?, 'win', 1)");
+    ${JSON.stringify(games)}.forEach(({ name, mode, difficulty, rounds, variant, ms, daysAgo }, nth) => {
+      const { id } = database.prepare("SELECT id FROM users WHERE username = ?").get(name);
+      write.run(mode + ":won-" + nth + ":" + id, id, mode, difficulty, rounds, rounds, Date.now() - daysAgo * 86_400_000, ms, variant);
+      if (mode === "mp") rate.run("won-" + nth, id);
+    });
     database.close();`;
   const before = process.env.NODE_OPTIONS;
   process.env.NODE_OPTIONS = `${before ?? ""} --import data:text/javascript,${encodeURIComponent(code)}`;
@@ -199,7 +204,7 @@ test.describe("what was earned while one was away", () => {
     expect(await purse(page)).toBe(start);
 
     await at(page, 2).click({ force: true });
-    await expect(told(page)).toHaveText("Win Streak. New trophy. Win 5 multiplayer games in a row", { timeout: 15_000 });
+    await expect(told(page)).toHaveText("Win Streak. New trophy. Win 5 rated multiplayer games in a row", { timeout: 15_000 });
     const later = page.getByRole("button", { name: "Later" });
     await expect(later).toBeVisible();
     expect(await page.locator(".parcelWords img").evaluate((picture) => (picture as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);

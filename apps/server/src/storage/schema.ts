@@ -1673,6 +1673,41 @@ function sessionUseSchema(dialect: SchemaDialect): string {
 }
 
 /**
+ * 0048: how much of `player_bid_stats` is from rated multiplayer games (`isRatedMatch`), the only ones the statistics count.
+ * The sums do not say which games they are from, so for the games there are the matches are read again: each round's end is kept
+ * with what every seat bid and took, and `match_user_outcomes` has a row for each player of a rated match. Games from before the
+ * bids were counted (0024) stay out, as they are out of the sums. A game without its events adds nothing.
+ *
+ * Only adds: `played` and `made` go on as they were. The release before knows neither column, so the bids of a rated game that
+ * ends while it runs again after a rollback are missing here.
+ */
+function ratedBidsSchema(dialect: SchemaDialect): string {
+  const each = (json: string, path: string, name: string): string =>
+    dialect === "pg" ? `jsonb_path_query(${json}, '${path}[*]') AS ${name} (value)` : `json_each(${json}, '${path}') AS ${name}`;
+  return `
+  ${addColumn(dialect, "player_bid_stats", "rated_played INTEGER NOT NULL DEFAULT 0")}
+  ${addColumn(dialect, "player_bid_stats", "rated_made INTEGER NOT NULL DEFAULT 0")}
+  UPDATE player_bid_stats SET rated_played = rated.played, rated_made = rated.made
+    FROM (
+      SELECT o.user_id, CAST(result.value ->> 'bid' AS INTEGER) AS bid, COUNT(*) AS played,
+             SUM(CASE WHEN result.value ->> 'tricksWon' = result.value ->> 'bid' THEN 1 ELSE 0 END) AS made
+        FROM match_user_outcomes o
+        JOIN player_game_results r ON r.id = 'mp:' || o.match_id || ':' || o.user_id
+        JOIN matches m ON m.match_id = o.match_id
+        JOIN match_events e ON e.match_id = o.match_id
+        CROSS JOIN ${each("m.players_json", "$", "seat")}
+        CROSS JOIN ${each("e.event_json", "$.playerResults", "result")}
+       WHERE r.completed_at >= (SELECT applied_at FROM schema_migrations WHERE id = '0024_player_bid_stats')
+         AND e.event_json ->> 'type' = 'ROUND_RESULT'
+         AND seat.value ->> 'userId' = o.user_id
+         AND result.value ->> 'playerId' = seat.value ->> 'corePlayerId'
+       GROUP BY 1, 2
+    ) AS rated
+   WHERE player_bid_stats.mode = 'mp' AND player_bid_stats.user_id = rated.user_id AND player_bid_stats.bid = rated.bid;
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1744,6 +1779,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0044_team_crests", up: teamCrestsSchema(t) },
     { id: "0045_crystal_back", up: crystalBackSchema(t, dialect) },
     { id: "0046_crystal_eye", up: crystalEyeSchema(t, dialect) },
-    { id: "0047_session_use", up: sessionUseSchema(dialect) }
+    { id: "0047_session_use", up: sessionUseSchema(dialect) },
+    { id: "0048_rated_bids", up: ratedBidsSchema(dialect) }
   ];
 }

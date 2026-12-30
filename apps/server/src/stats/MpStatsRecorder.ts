@@ -1,6 +1,7 @@
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
 
 import type { SequencedRoomEvent } from "../rooms/RoomEngine.js";
+import { isRatedMatch } from "../storage/OutcomeRecorder.js";
 import type { GameResultRecord, PlayedRound, PlayerStatsStore } from "../storage/PlayerStatsStore.js";
 import type { MatchStartedRecord } from "../storage/StoragePort.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
@@ -17,9 +18,9 @@ import type { Clock } from "../timers/TurnTimerScheduler.js";
  * core `applyStartNextRound`), NE no jau-resetota stāvokļa. Pie `GAME_OVER` apvieno
  * uzkrāto ar gala `standings` → vieta, un persistē VIENU rindu uz reģistrētu cilvēku.
  *
- * Politika (atšķiras no `OutcomeRecorder`): ieraksta VISAS pabeigtās MP spēles, kurās
- * piedalās reģistrēts lietotājs (arī ar botiem) — personīga atgriezeniskā saite, dzen
- * NEKO konkurētspējīgu. Eligibility + userId no START roster.
+ * Every finished game of a registered person gets its row, also one with bots: the tasks, the
+ * invitations and a team's day go by the games played. The statistics count only the rated ones
+ * (`isRatedMatch`). Who sat down and with which account is told by the START roster.
  *
  * Robeža (kā `OutcomeRecorder`): tikai-atmiņā uzkrājums uz īpašnieka; ja īpašnieks
  * avarē pirms `GAME_OVER`, tās partijas MP statistika zūd (fanout/idempotences-droši,
@@ -28,6 +29,7 @@ import type { Clock } from "../timers/TurnTimerScheduler.js";
 interface MpMatchState {
   /** Reģistrēto cilvēku `userId → core player id` (no START roster). */
   readonly humans: ReadonlyMap<string, string>;
+  readonly isRated: boolean;
   /** `userId →` uzkrātie solījumu-precizitātes skaitītāji un paši raundi. */
   readonly tallies: Map<string, { met: number; exceeded: number; missed: number; rounds: PlayedRound[] }>;
   /** Jau ieskaitīto raundu numuri (dedupē atkārtotu event piegādi). */
@@ -70,7 +72,7 @@ export class MpStatsRecorder {
     }
     // Nav reģistrētu cilvēku → nav ko ierakstīt (anonīmie nesaņem statistiku).
     if (humans.size === 0) return;
-    this.matches.set(record.matchId, { humans, tallies: new Map(), countedRounds: new Set() });
+    this.matches.set(record.matchId, { humans, isRated: isRatedMatch(record.players), tallies: new Map(), countedRounds: new Set() });
   }
 
   /**
@@ -138,6 +140,7 @@ export class MpStatsRecorder {
         bidMissed: tally.missed,
         completedAt: now,
         rounds: tally.rounds,
+        ...(state.isRated ? { rated: true } : {}),
         ...(away.includes(corePlayerId) ? { away: 1 } : {})
       };
       this.persist(record);

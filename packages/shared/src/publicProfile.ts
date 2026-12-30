@@ -32,7 +32,7 @@ export const TROPHIES = [
   { id: "trophy.boss-slayer", name: "First Boss Win", condition: "Beat the bosses" },
   { id: "trophy.club-patron", name: "Club Patron", condition: "Support a Weekly Challenge as a patron" },
   { id: "trophy.classic-champion", name: "Classic Champion", condition: "Win 25 rated Classic games" },
-  { id: "trophy.win-streak", name: "Win Streak", condition: "Win 5 multiplayer games in a row" },
+  { id: "trophy.win-streak", name: "Win Streak", condition: "Win 5 rated multiplayer games in a row" },
   { id: "trophy.high-roller", name: "High Roller", condition: "Own goods worth 10,000,000" },
   { id: "trophy.club-host", name: "Club Host", condition: "Invite 25 friends who play" },
   { id: "trophy.team-founder", name: "Team Founder", condition: "Create a team" },

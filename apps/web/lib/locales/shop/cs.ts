@@ -161,7 +161,7 @@ export const cs = {
   trophyBossSlayer: "Poraz bossy",
   trophyClubPatron: "Podpoř Týdenní výzvu jako patron",
   trophyClassicChampion: "Vyhraj 25 hodnocených her Classic",
-  trophyWinStreak: "Vyhraj 5 her pro více hráčů v řadě",
+  trophyWinStreak: "Vyhraj 5 hodnocených her pro více hráčů v řadě",
   trophyHighRoller: "Vlastni předměty v hodnotě {worth}",
 
   tileRevealed: "Váš kámen {tile} byl odhalen",

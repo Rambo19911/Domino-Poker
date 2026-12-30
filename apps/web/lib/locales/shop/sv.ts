@@ -161,7 +161,7 @@ export const sv = {
   trophyBossSlayer: "Besegra bossarna",
   trophyClubPatron: "Stöd Veckans utmaning som sponsor",
   trophyClassicChampion: "Vinn 25 rankade spel i Classic",
-  trophyWinStreak: "Vinn 5 flerspelarpartier i rad",
+  trophyWinStreak: "Vinn 5 rankade flerspelarpartier i rad",
   trophyHighRoller: "Äg föremål värda {worth}",
 
   tileRevealed: "Din {tile} avslöjades",

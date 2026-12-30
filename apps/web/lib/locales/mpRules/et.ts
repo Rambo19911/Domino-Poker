@@ -146,7 +146,7 @@ export const mpRulesEt: MpRulesDoc = {
     {
       title: "Statistika",
       blocks: [
-        "Statistikat arvestatakse ainult mitmikmängudest, kus kõik neli kohta on hõivatud nelja erineva registreeritud (sisselogitud) mängijaga."
+        "Mitmikmängu statistikas arvestatakse ainult mänge, kus kõik neli kohta on hõivatud nelja erineva registreeritud (sisselogitud) mängijaga."
       ]
     }
   ]

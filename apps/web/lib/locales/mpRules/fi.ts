@@ -146,7 +146,7 @@ export const mpRulesFi: MpRulesDoc = {
     {
       title: "Tilastot",
       blocks: [
-        "Tilastot lasketaan vain moninpeleistä, joissa kaikki neljä paikkaa ovat neljän eri rekisteröityneen (kirjautuneen) pelaajan hallussa."
+        "Moninpelin tilastoihin lasketaan vain pelit, joissa kaikki neljä paikkaa ovat neljän eri rekisteröityneen (kirjautuneen) pelaajan hallussa."
       ]
     }
   ]

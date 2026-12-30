@@ -146,7 +146,7 @@ export const mpRulesRo: MpRulesDoc = {
     {
       title: "Statistici",
       blocks: [
-        "Statisticile se contabilizează doar din jocurile multiplayer în care toate cele patru locuri sunt ocupate de patru jucători înregistrați (autentificați) distincți."
+        "Statisticile multiplayer includ doar jocurile în care toate cele patru locuri sunt ocupate de patru jucători înregistrați (autentificați) distincți."
       ]
     }
   ]

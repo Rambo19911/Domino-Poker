@@ -142,7 +142,9 @@ import { scrubSeats } from "./matchAnonymize.js";
 import { newPublicKey, storedPublicKey } from "./publicKey.js";
 import {
   assertValidGameResult,
+  bidStatsSql,
   countBids,
+  ratedGamesSql,
   resultsByWeekSql,
   rowToWeekResults,
   type BidStatsRow,
@@ -1559,11 +1561,13 @@ export class PostgresStorage
   private async addBids(client: PgPoolClient, record: GameResultRecord): Promise<void> {
     for (const { bid, played, made } of countBids(record.rounds ?? [])) {
       await client.query(
-        `INSERT INTO player_bid_stats (user_id, mode, bid, played, made) VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO player_bid_stats (user_id, mode, bid, played, made, rated_played, rated_made) VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (user_id, mode, bid) DO UPDATE SET
-           played = player_bid_stats.played + excluded.played,
-           made   = player_bid_stats.made + excluded.made`,
-        [record.userId, record.mode, bid, played, made]
+           played       = player_bid_stats.played + excluded.played,
+           made         = player_bid_stats.made + excluded.made,
+           rated_played = player_bid_stats.rated_played + excluded.rated_played,
+           rated_made   = player_bid_stats.rated_made + excluded.rated_made`,
+        [record.userId, record.mode, bid, played, made, record.rated ? played : 0, record.rated ? made : 0]
       );
     }
   }
@@ -1658,19 +1662,21 @@ export class PostgresStorage
   async getPlayerGameStats(userId: string): Promise<readonly GameStatsAggregateRow[]> {
     const result = await this.pool.query<GameResultsAggRow>(
       `SELECT mode, difficulty, placement,
+              id IN (${ratedGamesSql("$1")}) AS rated,
               COUNT(*)::int          AS games,
               SUM(bid_met)::int      AS bid_met,
               SUM(bid_exceeded)::int AS bid_exceeded,
               SUM(bid_missed)::int   AS bid_missed
          FROM player_game_results
         WHERE user_id = $1
-        GROUP BY mode, difficulty, placement`,
+        GROUP BY mode, difficulty, placement, rated`,
       [userId]
     );
     return result.rows.map((row) => ({
       mode: row.mode as GameStatsAggregateRow["mode"],
       difficulty: (row.difficulty ?? null) as GameStatsAggregateRow["difficulty"],
       placement: Number(row.placement),
+      rated: row.rated,
       games: Number(row.games),
       bidMet: Number(row.bid_met),
       bidExceeded: Number(row.bid_exceeded),
@@ -1684,7 +1690,7 @@ export class PostgresStorage
   }
 
   async getBidStats(userId: string): Promise<readonly BidStatsRow[]> {
-    const result = await this.pool.query<BidStatsRow>(`SELECT mode, bid, played, made FROM player_bid_stats WHERE user_id = $1`, [userId]);
+    const result = await this.pool.query<BidStatsRow>(bidStatsSql("$1"), [userId]);
     return result.rows;
   }
 
@@ -2538,6 +2544,7 @@ interface GameResultsAggRow {
   readonly mode: string;
   readonly difficulty: string | null;
   readonly placement: number | string;
+  readonly rated: boolean;
   readonly games: number | string;
   readonly bid_met: number | string;
   readonly bid_exceeded: number | string;

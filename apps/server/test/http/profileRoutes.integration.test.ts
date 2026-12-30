@@ -92,7 +92,7 @@ describe("Profile HTTP routes (integration)", () => {
       const matchId = `${player.id}:${game}`;
       await storage.recordUserMatchOutcome(matchId, player.id, "win", START + game);
       await storage.recordGameResult({
-        id: `mp:${matchId}`,
+        id: `mp:${matchId}:${player.id}`,
         userId: player.id,
         mode: "mp",
         placement: 1,

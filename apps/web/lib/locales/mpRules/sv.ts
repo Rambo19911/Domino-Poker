@@ -146,7 +146,7 @@ export const mpRulesSv: MpRulesDoc = {
     {
       title: "Statistik",
       blocks: [
-        "Statistik räknas endast från flerspelarspel där alla fyra platser tas av fyra olika registrerade (inloggade) spelare."
+        "I flerspelarstatistiken räknas endast spel där alla fyra platser tas av fyra olika registrerade (inloggade) spelare."
       ]
     }
   ]

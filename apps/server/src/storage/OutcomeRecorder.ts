@@ -38,6 +38,20 @@ export interface OutcomeRecorderOptions {
   readonly onStatsChanged?: () => void;
 }
 
+/** Whether a match counts for wins, losses and the statistics: four different registered people have its four seats as it starts. */
+export function isRatedMatch(players: readonly MatchSeatRecord[]): boolean {
+  const humans = players.filter((seat) => seat.kind === "human");
+  const userIds = humans
+    .map((seat) => seat.userId)
+    .filter((userId): userId is string => userId !== undefined);
+  return (
+    players.length === 4 &&
+    humans.length === 4 &&
+    userIds.length === 4 &&
+    new Set(userIds).size === 4
+  );
+}
+
 export class OutcomeRecorder {
   private readonly storage: Pick<StoragePort, "recordUserMatchOutcome">;
   private readonly clock: Clock;
@@ -58,16 +72,7 @@ export class OutcomeRecorder {
 
   /** Partija sākta: kešo START roster un aprēķina, vai spēle ir skaitāma. */
   matchStarted(record: MatchStartedRecord): void {
-    const humans = record.players.filter((seat) => seat.kind === "human");
-    const userIds = humans
-      .map((seat) => seat.userId)
-      .filter((userId): userId is string => userId !== undefined);
-    const eligible =
-      record.players.length === 4 &&
-      humans.length === 4 &&
-      userIds.length === 4 &&
-      new Set(userIds).size === 4;
-    this.matches.set(record.matchId, { roster: record.players, eligible, decided: new Map() });
+    this.matches.set(record.matchId, { roster: record.players, eligible: isRatedMatch(record.players), decided: new Map() });
   }
 
   /** Forfeit (apzināts exit / auto-forfeit pēc grace): `lose` šim sēdvietas lietotājam. */

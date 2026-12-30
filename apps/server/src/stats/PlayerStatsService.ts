@@ -28,7 +28,7 @@ export interface PlacementDistribution {
 /**
  * Komponēta spēlētāja statistika UI formā (lasīts pie "Statistika" taba). `bidAccuracy`
  * ir kopā pa SP+MP; `spByDifficulty` — vietu sadalījums pret botiem pa grūtībām;
- * `mpPlacement` — vietu sadalījums MP spēlēs (bez grūtības).
+ * `mpPlacement` — vietu sadalījums MP spēlēs (bez grūtības). Of multiplayer only the rated games count.
  */
 export interface PlayerStats {
   readonly bidAccuracy: { readonly met: number; readonly exceeded: number; readonly missed: number };
@@ -100,7 +100,7 @@ export class PlayerStatsService {
   }
 
   /**
-   * Komponē statistiku UI formā no agregātrindām (GROUP BY pēc mode/difficulty/placement):
+   * Komponē statistiku UI formā no agregātrindām (GROUP BY pēc mode/difficulty/placement/rated):
    * solījumu precizitāte kopā (SP+MP), vietu sadalījums pa SP grūtībām un MP. Tukšam
    * lietotājam visi skaitļi ir 0.
    */
@@ -115,6 +115,7 @@ export class PlayerStatsService {
     };
     const mpPlacement = emptyDist();
     for (const row of rows) {
+      if (row.mode === "mp" && !row.rated) continue;
       bidAccuracy.met += row.bidMet;
       bidAccuracy.exceeded += row.bidExceeded;
       bidAccuracy.missed += row.bidMissed;

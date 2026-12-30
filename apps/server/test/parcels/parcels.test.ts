@@ -474,10 +474,11 @@ describe.each([
       async function giveToACup(who: string): Promise<void> {
         await storage.runScript(aGiftToACup(idOf(who), now), () => true);
       }
-      /** `who` wins so many games online in a row. */
+      /** `who` wins so many rated games online in a row. */
       async function play(who: string, wins: number): Promise<void> {
         for (let n = 0; n < wins; n += 1) {
-          await storage.recordGameResult({ id: `${who}-${n}`, userId: idOf(who), mode: "mp", placement: 1, roundCount: 7, bidMet: 7, bidExceeded: 0, bidMissed: 0, completedAt: now + n });
+          await storage.recordUserMatchOutcome(`${who}-${n}`, idOf(who), "win", now + n);
+          await storage.recordGameResult({ id: `mp:${who}-${n}:${idOf(who)}`, userId: idOf(who), mode: "mp", placement: 1, roundCount: 7, bidMet: 7, bidExceeded: 0, bidMissed: 0, completedAt: now + n });
         }
       }
     });

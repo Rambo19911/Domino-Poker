@@ -161,7 +161,7 @@ export const da = {
   trophyBossSlayer: "Besejr bosserne",
   trophyClubPatron: "Støt Ugens udfordring som mæcen",
   trophyClassicChampion: "Vind 25 rangerede Classic-spil",
-  trophyWinStreak: "Vind 5 multiplayer-spil i træk",
+  trophyWinStreak: "Vind 5 rangerede multiplayer-spil i træk",
   trophyHighRoller: "Hav varer til en værdi af {worth}",
 
   tileRevealed: "Din {tile} blev afsløret",

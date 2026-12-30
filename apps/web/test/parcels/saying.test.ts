@@ -45,7 +45,7 @@ describe("what a parcel of the server says", () => {
     expect(notes).toMatchObject({
       "reward.title.lord-of-doubles": "New title. Doubles in Gold",
       "reward.emblem.club-patron": "New table emblem. Support a Weekly Challenge as a patron",
-      "trophy.win-streak": "New trophy. Win 5 multiplayer games in a row",
+      "trophy.win-streak": "New trophy. Win 5 rated multiplayer games in a row",
       "trophy.emerald-keeper": "New trophy. Invest 960,000 coins in the crystal of your team before it reaches level 10",
       "trophy.sapphire-keeper": "New trophy. Invest 3,970,000 coins in the crystal of your team before it reaches level 20"
     });

@@ -18,6 +18,7 @@ const ID_0010 = "0010_coin_ledger_open_reason";
 function freshDb(incl0010: boolean): DatabaseSync {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON;");
+  db.exec("CREATE TABLE schema_migrations (id TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)");
   for (const m of MIGRATIONS) {
     if (m.id === ID_0010 && !incl0010) {
       break;
