@@ -1,4 +1,4 @@
-import { composeCrest, crestFiles, type CrestDesign, type CrestLayers, type Enamel, type Picture } from "@domino-poker/shared";
+import { composeCrest, crestFiles, parseCrest, type CrestDesign, type CrestLayers, type Enamel, type Picture } from "@domino-poker/shared";
 
 import { loadPicture } from "../slam/picture";
 
@@ -68,6 +68,9 @@ export interface HowToDraw {
 
 /** The parts of a crest, all read at one size. */
 export const crestLayers = (design: CrestDesign): Promise<CrestLayers<Picture>> => layersOf(design, { size: "large" });
+
+/** The parts of the crest a player wears (`useWornCrest`), for an effect that draws each by itself. The whole crest on a canvas is its picture (`wornCrestAddress`). */
+export const wornCrestLayers = (code: string): Promise<CrestLayers<Picture>> => crestLayers(parseCrest(code)!);
 
 async function layersOf(design: CrestDesign, { size, without }: HowToDraw): Promise<CrestLayers<Picture>> {
   const files = crestFiles(design, true);

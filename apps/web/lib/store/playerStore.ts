@@ -57,6 +57,9 @@ interface Order {
   readonly send: (token: string) => Promise<AuthResult<BuyResult>>;
 }
 
+/** The server's view, without what only a later release than this page can draw. */
+const readable = (view: LoadoutView): LoadoutView => ({ ...view, public: publicLoadoutSchema.parse(view.public) });
+
 /** What the page knows is out of date when the server refuses with one of these. */
 const OUT_OF_DATE: readonly string[] = ["off_season", "changed"];
 
@@ -101,7 +104,7 @@ export function createPlayerStore({ getToken, onBalance, browserTheme }: {
     const nowOwned = owned.ok ? owned.data.owned : state.owned;
     const theme = browserTheme();
     const toMove = worn.ok && !worn.data.saved && theme !== undefined && nowOwned?.includes(theme) === true;
-    if (worn.ok) confirmed = toMove ? { ...worn.data, loadout: { ...worn.data.loadout, theme } } : worn.data;
+    if (worn.ok) confirmed = readable(toMove ? { ...worn.data, loadout: { ...worn.data.loadout, theme } } : worn.data);
     set({ owned: nowOwned, season: owned.ok ? seasonOf(owned.data) : state.season, worn: shown(), status: nowOwned !== null && confirmed !== null ? "ready" : "failed" });
     // The account has never chosen: what the browser kept is its first choice. Not saved, it is still worn here and asked for again with the next look.
     if (toMove && confirmed !== null && wanted === null) void choose(known, confirmed.loadout);
@@ -116,7 +119,7 @@ export function createPlayerStore({ getToken, onBalance, browserTheme }: {
       const result = await apiSaveLoadout(known, choice);
       changes += 1;
       saved = result.ok;
-      if (result.ok) confirmed = result.data;
+      if (result.ok) confirmed = readable(result.data);
       if (wanted === choice) wanted = null;
     }
     set({ worn: shown() });

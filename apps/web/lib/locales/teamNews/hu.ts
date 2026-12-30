@@ -36,7 +36,7 @@ export const hu = {
   newLeader: "Mostantól {name} a kapitány",
   deposited: "{name} ennyit tett a kasszába: {coins}",
   gave: "{by} ennyit adott {name} részére: {coins}",
-  invested: "{name} ennyit fektetett a kristályba: {coins}",
+  invested: "{name} tett a kristályba: {coins}",
   eventLevel: "A kristály {level}. szintre lépett",
   nextPays: "{next}. szinten napi legfeljebb {coins} kerül a kasszába",
   levelPays: "{level}. szint: napi max. {now}, eddig {before}",

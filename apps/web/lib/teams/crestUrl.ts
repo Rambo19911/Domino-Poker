@@ -1,6 +1,6 @@
 import { SMALL_CREST_PX, type CrestSetting } from "@domino-poker/shared";
 
-import { crestAddress } from "./crest";
+import { crestAddress, RIM_CREST_WIDTH } from "./crest";
 
 /** Where a crest lies on the picture of its setting, in parts of that picture's side: the crest's middle, and how wide it is. */
 const SETTING_AT = { x: 0.5, y: 0.565, side: 0.72 } as const;
@@ -26,3 +26,9 @@ export function settingAddress(setting: CrestSetting): string | null {
 
 /** The crest on a player's picture: one file for every table, however large the table is. */
 export const seatCrestAddress = (code: string): string => crestAddress(code, SMALL_CREST_PX);
+
+/**
+ * The crest on what a player wears (`useWornCrest`): one file for a table, sharp up to 128 pixels of the page. It is the
+ * one of the lobby, so a player's own is there already. What shows it larger asks for its own width (`crestAddress`).
+ */
+export const wornCrestAddress = (code: string): string => crestAddress(code, RIM_CREST_WIDTH);

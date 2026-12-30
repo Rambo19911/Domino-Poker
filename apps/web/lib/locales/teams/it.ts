@@ -274,7 +274,7 @@ export const it = {
   eventTook: "{name} ha prelevato {coins} dalla cassa",
   eventDeclined: "Richiesta di {name} per {coins} rifiutata",
   eventDeposit: "{name} ha versato {coins} nella cassa",
-  eventInvested: "{name} ha investito {coins} nel cristallo",
+  eventInvested: "{name} investe {coins} nel cristallo",
   eventLevel: "Il cristallo ha raggiunto il livello {level}!",
   eventLevelBonus: "Livello {level} raggiunto!",
   eventBonus: "Ora avete tutti {bonus}.",

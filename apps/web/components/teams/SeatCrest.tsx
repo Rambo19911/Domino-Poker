@@ -6,8 +6,8 @@ import { useContext, useEffect, useState } from "react";
 import { whenIdle } from "../../lib/idle";
 import { loadPicture } from "../../lib/slam/picture";
 import { TileDown } from "../../lib/slam/useLanding";
-import { useSwitches } from "../../lib/switches/useSwitches";
 import { AROUND_CREST, seatCrestAddress, settingAddress } from "../../lib/teams/crestUrl";
+import { useWornCrest } from "../../lib/teams/useWornCrest";
 
 /**
  * The crest of a player's team on the rim of their picture, on the setting its crystal has earned it. It stands beside the
@@ -15,8 +15,8 @@ import { AROUND_CREST, seatCrestAddress, settingAddress } from "../../lib/teams/
  * and the player's card does.
  */
 export function SeatCrest({ look }: { readonly look: PublicLoadout | undefined }) {
-  const isOn = useSwitches().isOn("teams");
-  return isOn && look?.crest ? <ArrivingCrest crest={look.crest} /> : null;
+  const crest = useWornCrest(look);
+  return crest === null ? null : <ArrivingCrest crest={crest} />;
 }
 
 /** Not there until its pictures are, nor where one of them does not come: the seat is whole without it. */

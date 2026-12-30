@@ -181,6 +181,18 @@ describe("buying", () => {
     await saving;
   });
 
+  it("leaves out of the look what only a later release can draw, and keeps the rest of it", async () => {
+    const later = { frame: "frame.clockwork", hat: "hat.of-tomorrow", crest: { code: "3-7-12-4-11-2-v2", setting: 10 } };
+    seen = later as PublicLoadout;
+    owned = ["frame.clockwork"];
+    const store = account();
+    await store.load();
+    expect(store.get().worn?.public).toEqual({ frame: "frame.clockwork" });
+    seen = { ...later, crest: { code: "3-7-12-4-11-2-v1", setting: 25 } } as unknown as PublicLoadout;
+    await store.wear("frame", "frame.clockwork");
+    expect(store.get().worn?.public).toEqual({ frame: "frame.clockwork", crest: { code: "3-7-12-4-11-2-v1", setting: 0 } });
+  });
+
   it("takes the true balance from a refusal for want of coins", async () => {
     balance = 40;
     const store = account();

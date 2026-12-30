@@ -274,7 +274,7 @@ export const nl = {
   eventTook: "{name} heeft {coins} uit de kas opgenomen",
   eventDeclined: "Het verzoek van {name} om {coins} is afgewezen",
   eventDeposit: "{name} heeft {coins} in de kas gestort",
-  eventInvested: "{name} heeft {coins} in het kristal geïnvesteerd",
+  eventInvested: "{name} stak {coins} in het kristal",
   eventLevel: "Het kristal heeft level {level} bereikt!",
   eventLevelBonus: "Level {level} bereikt!",
   eventBonus: "Jullie hebben nu allemaal {bonus}.",

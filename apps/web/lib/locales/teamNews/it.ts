@@ -36,7 +36,7 @@ export const it = {
   newLeader: "{name} è ora capitano",
   deposited: "{name} versa {coins} in cassa",
   gave: "{by} ha dato {coins} a {name}",
-  invested: "{name} ha investito {coins} nel cristallo",
+  invested: "{name} investe {coins} nel cristallo",
   eventLevel: "Il cristallo ha raggiunto il livello {level}",
   nextPays: "Il livello {next} versa in cassa fino a {coins} al giorno",
   levelPays: "Liv. {level}: fino a {now} al giorno, prima {before}",

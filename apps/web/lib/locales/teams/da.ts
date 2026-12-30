@@ -274,7 +274,7 @@ export const da = {
   eventTook: "{name} tog {coins} fra kassen",
   eventDeclined: "Anmodningen fra {name} på {coins} blev afvist",
   eventDeposit: "{name} indbetalte {coins} til kassen",
-  eventInvested: "{name} investerede {coins} i krystallen",
+  eventInvested: "{name} satte {coins} i krystallen",
   eventLevel: "Krystallen nåede niveau {level}!",
   eventLevelBonus: "Niveau {level} nået!",
   eventBonus: "I har nu alle {bonus}.",

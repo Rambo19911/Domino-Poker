@@ -274,7 +274,7 @@ export const hu = {
   eventTook: "{name} ennyit vett ki a kasszából: {coins}",
   eventDeclined: "{name} kérelmét ({coins}) elutasították",
   eventDeposit: "{name} ennyit tett a kasszába: {coins}",
-  eventInvested: "{name} ennyit fektetett a kristályba: {coins}",
+  eventInvested: "{name} tett a kristályba: {coins}",
   eventLevel: "A kristály {level}. szintre lépett!",
   eventLevelBonus: "{level}. szint elérve!",
   eventBonus: "Mostantól mindannyiótoké: {bonus}.",
