@@ -30,7 +30,7 @@ RUN npm ci
 # kas lieki būvētu arī Next.js web / simulatorus / load-test (lēni, lielāks attēls,
 # un web `next build` neveiksme citādi bloķētu servera attēlu).
 COPY . .
-RUN npm run build --workspace packages/ai_bot/packages/engine --workspace packages/ai_bot/packages/ai --workspace packages/core --workspace packages/shared --workspace packages/analyst --workspace apps/server
+RUN npm run build:server
 
 # Pēc būves dev atkarības (TypeScript, testu rīki) izpildei vairs nav vajadzīgas.
 RUN npm prune --omit=dev

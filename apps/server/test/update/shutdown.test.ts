@@ -4,6 +4,9 @@ import { parseServerEvent, update } from "@domino-poker/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 
+import { startComputeProcess, type ComputeProcess } from "../../src/compute/computeProcess.js";
+import { ComputeRunner } from "../../src/compute/ComputeRunner.js";
+import type { JobQueue } from "../../src/compute/jobs.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
 import { attachWebSocketGateway, drainWebSockets } from "../../src/net/wsTransport.js";
 import { LastSeen } from "../../src/social/LastSeen.js";
@@ -27,6 +30,7 @@ function partsOf(more: Partial<ServerParts>): { readonly parts: ServerParts; rea
     did,
     parts: {
       stopTaking: () => void did.push("stop taking"),
+      compute: { stop: doing("compute") },
       updates: { stop: doing("updates") },
       rooms: { cancelAllRooms: () => (did.push("rooms"), []) },
       settled: doing("settled"),
@@ -47,27 +51,33 @@ function partsOf(more: Partial<ServerParts>): { readonly parts: ServerParts; rea
 }
 
 describe("the order the server stops in", () => {
-  it("games first, the players told, then sockets, HTTP and the database", async () => {
+  it("the process that computes, the games, the players told, then sockets, HTTP and the database", async () => {
     const { parts, did } = partsOf({ rooms: { cancelAllRooms: () => [{ roomId: "r", clientIds: ["ann"], refunds: [] }] } });
     await stopServer(parts);
     const steps = did.filter((step) => !step.startsWith("[shutdown]"));
-    expect(steps[0]).toBe("stop taking");
-    expect(steps.slice(1, 7).sort()).toEqual(["classic", "cup", "settled", "social", "teams", "updates"]);
-    expect(steps.slice(7)).toEqual(["tell ann ROOM_LEFT", "sockets", "http", "stores"]);
+    expect(steps.slice(0, 2)).toEqual(["stop taking", "compute"]);
+    expect(steps.slice(2, 8).sort()).toEqual(["classic", "cup", "settled", "social", "teams", "updates"]);
+    expect(steps.slice(8)).toEqual(["tell ann ROOM_LEFT", "sockets", "http", "stores"]);
   });
 
   it("what fails does not keep the rest from being done", async () => {
     const fail = async (): Promise<never> => Promise.reject(new Error("no database"));
-    const { parts, did } = partsOf({ settled: fail, updates: { stop: fail }, classic: { stop: fail }, cup: { stop: fail }, social: { stop: fail }, teams: { stop: fail }, closeSockets: fail, closeHttp: fail });
+    const { parts, did } = partsOf({ settled: fail, compute: { stop: fail }, updates: { stop: fail }, classic: { stop: fail }, cup: { stop: fail }, social: { stop: fail }, teams: { stop: fail }, closeSockets: fail, closeHttp: fail });
     await stopServer(parts);
     expect(did.at(-1)).toBe("stores");
-    expect(did.filter((line) => line.endsWith("failed: no database"))).toHaveLength(8);
+    expect(did.filter((line) => line.endsWith("failed: no database"))).toHaveLength(9);
   });
 
-  it("a server without Classic, a cup, a social line, teams, coins or leases stops without a complaint", async () => {
-    const { parts, did } = partsOf({ classic: undefined, cup: undefined, social: undefined, teams: undefined, rooms: { cancelAllRooms: () => [{ roomId: "r", clientIds: [], refunds: [] }] } });
+  it("a server without a process that computes, Classic, a cup, a social line, teams, coins or leases stops without a complaint", async () => {
+    const { parts, did } = partsOf({ compute: undefined, classic: undefined, cup: undefined, social: undefined, teams: undefined, rooms: { cancelAllRooms: () => [{ roomId: "r", clientIds: [], refunds: [] }] } });
     await stopServer(parts);
     expect(did.filter((line) => line.startsWith("[shutdown]"))).toEqual(["[shutdown] 1 rooms cancelled, 0 fees returned"]);
+  });
+
+  it("what is being worked out is saved, or left, before the database closes", async () => {
+    const { parts, did } = partsOf({ compute: { stop: () => new Promise((resolve) => setTimeout(() => resolve(void did.push("saved")), 20)) } });
+    await stopServer(parts);
+    expect(did.filter((step) => step === "saved" || step === "stores")).toEqual(["saved", "stores"]);
   });
 
   it("sockets cut off at their limit are not reported as left behind", async () => {
@@ -82,12 +92,12 @@ describe("the order the server stops in", () => {
   it("is over well before systemd would kill the process, though nothing ever finishes", async () => {
     vi.useFakeTimers();
     const hang = (): Promise<void> => new Promise(() => undefined);
-    const { parts, did } = partsOf({ settled: hang, updates: { stop: hang }, classic: { stop: hang }, cup: { stop: hang }, social: { stop: hang }, teams: { stop: hang }, closeSockets: hang, closeHttp: hang, closeStores: hang });
+    const { parts, did } = partsOf({ settled: hang, compute: { stop: hang }, updates: { stop: hang }, classic: { stop: hang }, cup: { stop: hang }, social: { stop: hang }, teams: { stop: hang }, closeSockets: hang, closeHttp: hang, closeStores: hang });
     let over = false;
     void stopServer(parts).then(() => (over = true));
 
     await vi.advanceTimersByTimeAsync(SHUTDOWN_LIMITS_MS.games);
-    expect(did.filter((line) => line.includes("not done in"))).toHaveLength(6);
+    expect(did.filter((line) => line.includes("not done in"))).toHaveLength(7);
     await vi.advanceTimersByTimeAsync(20_000 - SHUTDOWN_LIMITS_MS.games);
 
     expect(over).toBe(true);
@@ -127,6 +137,33 @@ it("when each account was last here is written before its line is cut and before
   const last = ["ann seen at 61000", "ben seen at 61000", `ann closed with ${RESTART}`, `ben closed with ${RESTART}`, "http", "stores"];
   expect(did.filter((step) => last.includes(step))).toEqual(last);
 });
+
+it("a job of half a minute under way ends with its process, which counts as nobody's fault, and the server stops at once", async () => {
+  const { parts, did } = partsOf({});
+  const queue: JobQueue<"strongBot"> = {
+    kind: "strongBot",
+    next: async () => ({ id: "day", given: { level: "epic", game: { gameId: "day", seed: "bots-9", numberOfRounds: 7 } } }),
+    save: async () => void did.push("saved"),
+    giveUp: async () => void did.push("given up")
+  };
+  let result: Promise<unknown> | undefined;
+  // The built process (`npm run build:server`), as in `computeProcess.test.ts`.
+  const start = (): ComputeProcess => {
+    const made = startComputeProcess(new URL("../../dist/compute/child.js", import.meta.url));
+    return { ...made, compute: (job) => (result = made.compute(job)) };
+  };
+  const compute = new ComputeRunner({ queues: [queue], start, log: parts.log });
+  compute.start();
+  await vi.waitFor(() => expect(result).toBeDefined(), 20_000);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+
+  const from = performance.now();
+  await stopServer({ ...parts, compute });
+
+  expect(performance.now() - from).toBeLessThan(5_000);
+  await expect(result).rejects.toThrow("ended with SIGKILL");
+  expect(did.filter((step) => /compute|saved|given up/.test(step))).toEqual([]);
+}, 60_000);
 
 describe("multiplayer rooms as the server stops", () => {
   /** A world whose rooms record what they say of their matches. */

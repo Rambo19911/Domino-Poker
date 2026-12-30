@@ -31,6 +31,8 @@ import { FriendService } from "./friends/FriendService.js";
 import { createFriendHandler } from "./friends/friendRoutes.js";
 import { InviteBonuses } from "./friends/InviteBonuses.js";
 import { mountClassic } from "./classic/mountClassic.js";
+import { startComputeProcess } from "./compute/computeProcess.js";
+import { ComputeRunner } from "./compute/ComputeRunner.js";
 import { mountCup } from "./cup/mountCup.js";
 import { createAuthHandler } from "./http/authRoutes.js";
 import { createClientErrorHandler, logClientError } from "./http/clientErrorRoutes.js";
@@ -828,6 +830,10 @@ const updates = new UpdateService({
 });
 await updates.start();
 
+// What takes seconds to work out. Its process is there only while a job waits, and no queue is in use yet.
+const compute = new ComputeRunner({ queues: [], start: startComputeProcess, log: (line) => console.error(line) });
+compute.start();
+
 const server = createHealthHttpServer({
   connectionCount: () => gateway.onlineCount(),
   // The API modules in precedence order: the first that claims a request answers it. Most own
@@ -1321,6 +1327,7 @@ async function shutdown(signal: string): Promise<void> {
       clearInterval(entryHoldReconcileTimer);
       roomOwnership?.stopRenewing();
     },
+    compute,
     updates,
     rooms,
     settled: () => Promise.all([router.settled(), payouts?.settled(), persistence.settled()]),

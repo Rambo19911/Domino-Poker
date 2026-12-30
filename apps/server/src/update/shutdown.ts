@@ -6,7 +6,9 @@ import type { WalletService } from "../wallet/WalletService.js";
 
 /**
  * How the server stops, for an update or for any other reason (07-contract.md,
- * "Server shutdown"). The order is what keeps the money right:
+ * "Server shutdown"). First the process that computes is ended: systemd tells it of the stop
+ * in the same moment, and from then on its end is nobody's fault. The order of the rest is
+ * what keeps the money right:
  *
  *   1. every multiplayer room ends in memory, timers first, in one go: from
  *      there on no game writes anything;
@@ -28,6 +30,8 @@ export const SHUTDOWN_LIMITS_MS = { games: 12_000, sockets: 2_000, http: 1_000, 
 export interface ServerParts {
   /** Whatever could start something new, stopped at once: listening, sweeps, renewals. */
   readonly stopTaking: () => void;
+  /** What is worked out in a process of its own. Its job is done again after the next start. */
+  readonly compute?: { stop(): Promise<void> } | undefined;
   readonly updates: { stop(): Promise<void> };
   readonly rooms: Pick<RoomManager, "cancelAllRooms">;
   /** Joins, refunds and payouts under way, one of which may be holding a fee it has just taken, and what is still being written of a game that has ended. */
@@ -54,6 +58,7 @@ export async function stopServer(parts: ServerParts): Promise<void> {
   parts.stopTaking();
   const cancelled = parts.rooms.cancelAllRooms();
   await Promise.all([
+    within("compute", games, async () => parts.compute?.stop()),
     within("update service", games, () => parts.updates.stop()),
     within("refunds", games, () => returnFees(parts, cancelled)),
     within("classic", games, async () => parts.classic?.stop()),

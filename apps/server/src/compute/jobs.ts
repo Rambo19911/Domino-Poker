@@ -1,0 +1,26 @@
+import type { BotDifficulty } from "@domino-poker/analyst/difficulty";
+import type { GameToPlay } from "@domino-poker/core/multiplayer";
+
+/** What the child process can work out, by its name. What is given and what comes back are plain data: both are sent as JSON. */
+export interface Jobs {
+  /** The points that a strong bot in seat 0 has at the end of a game against three bots of the server. */
+  readonly strongBot: { readonly given: { readonly level: BotDifficulty; readonly game: GameToPlay }; readonly result: number };
+}
+export type JobKind = keyof Jobs;
+
+/** As it is sent to the child process. */
+export type Job = { readonly [Kind in JobKind]: { readonly kind: Kind; readonly given: Jobs[Kind]["given"] } }[JobKind];
+
+/**
+ * The jobs of one kind that wait. They stand nowhere but in the database, as what has no result yet, and are looked for
+ * there each time: so nothing is lost with a process, and what has been saved is not found again.
+ */
+export interface JobQueue<Kind extends JobKind> {
+  readonly kind: Kind;
+  /** The next one that has no result, but for those of `setAside`. The id stands in the server's log when the job fails. */
+  next(setAside: ReadonlySet<string>): Promise<{ readonly id: string; readonly given: Jobs[Kind]["given"] } | undefined>;
+  save(id: string, result: Jobs[Kind]["result"]): Promise<void>;
+  /** The job has no result, and is not asked for again before the next start of the server. */
+  giveUp(id: string): Promise<void>;
+}
+export type AnyJobQueue = { readonly [Kind in JobKind]: JobQueue<Kind> }[JobKind];

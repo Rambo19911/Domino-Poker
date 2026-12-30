@@ -22,7 +22,12 @@ const output = join(root, ".cache", "test-all");
 /** Tests that no run here executes, by a part of their name, and where they do run. */
 const NOT_HERE = {
   "reviewQuality.test.ts": "takes hours, after a change of the review's search: node scripts/review-quality.mjs",
-  ...(process.platform === "win32" ? { "the current link is flipped, also over a leftover of a killed flip": "needs Linux: npm run update:vps -- full" } : {})
+  ...(process.platform === "win32"
+    ? {
+        "the current link is flipped, also over a leftover of a killed flip": "needs Linux: npm run update:vps -- full",
+        "goes on with its job when systemd tells it to stop": "Windows has no signals: in CI"
+      }
+    : {})
 };
 
 /** name -> did any run execute it */
@@ -108,8 +113,7 @@ if (!existsSync(process.env.PW_CHROMIUM_PATH ?? chromium.executablePath())) {
 }
 rmSync(output, { recursive: true, force: true });
 mkdirSync(output, { recursive: true });
-const built = ["packages/ai_bot/packages/engine", "packages/ai_bot/packages/ai", "packages/core", "packages/shared", "packages/analyst", "apps/server", "tools/load-test"];
-await step("build", `npm run build ${built.map((path) => `--workspace ${path}`).join(" ")}`);
+await step("build", "npm run build:server && npm run build --workspace tools/load-test");
 if (failed.length === 0) await withDatabases(["domino_test", "domino_e2e"], everything);
 
 const never = neverExecuted();

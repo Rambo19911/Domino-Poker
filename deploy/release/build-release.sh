@@ -130,12 +130,7 @@ build() {
   web_flags "$ws_url" >apps/web/.env.production
 
   install_packages
-  npm run build --workspace packages/ai_bot/packages/engine
-  npm run build --workspace packages/ai_bot/packages/ai
-  npm run build --workspace packages/core
-  npm run build --workspace packages/shared
-  npm run build --workspace packages/analyst
-  npm run build --workspace apps/server
+  npm run build:server
   npm run build --workspace apps/web
   # The admin portal and its API have the same origin, so its API address is empty.
   NEXT_PUBLIC_ADMIN_API_BASE='' npm run build --workspace apps/admin
