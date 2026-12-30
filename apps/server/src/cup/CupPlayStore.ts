@@ -1,3 +1,4 @@
+import type { EyeSetup } from "@domino-poker/core/multiplayer";
 import type { cup, PublicKey } from "@domino-poker/shared";
 
 /**
@@ -43,6 +44,16 @@ export interface ClaimedTable {
   readonly checkpoint: unknown;
   /** The seats that play with Lightning, as the first claim that named any wrote them; `undefined` if none has. */
   readonly lightningSeats: readonly cup.SeatNo[] | undefined;
+  /** The same of Crystal Eye: with which team each seat has it. */
+  readonly eyeTeams: EyeSetup["teams"] | undefined;
+}
+
+/** Who opens a table, from which attempt, and what its people play with, as whoever opens it first has asked. */
+export interface TableClaim {
+  readonly seen: number;
+  readonly owner: string;
+  readonly lightningSeats?: readonly cup.SeatNo[] | undefined;
+  readonly eyeTeams?: EyeSetup["teams"] | undefined;
 }
 
 export interface StartFacts {
@@ -176,13 +187,10 @@ export interface CupPlayStore {
    * must hold the lease: nothing is dealt with an attempt that is not saved
    * first. `undefined`, and nothing written, if the table is complete, its
    * attempt is no longer `seen`, or `owner` does not hold the lease.
-   * `lightningSeats` are written with it only if the table has none written yet,
-   * so they stay what they were when the table was first opened.
+   * `lightningSeats` and `eyeTeams` are each written with it only if the table has
+   * none written yet, so they stay what they were when the table was first opened.
    */
-  claimTable(
-    key: cup.TableKey,
-    claim: { readonly seen: number; readonly owner: string; readonly lightningSeats?: readonly cup.SeatNo[] }
-  ): Promise<ClaimedTable | undefined>;
+  claimTable(key: cup.TableKey, claim: TableClaim): Promise<ClaimedTable | undefined>;
 
   /**
    * A table opened with `dealAttempt` has finished `rounds` rounds: its

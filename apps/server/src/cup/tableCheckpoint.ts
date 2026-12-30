@@ -12,8 +12,10 @@ import type { CupTableInput } from "./tableInput.js";
  * It is taken only between rounds, so it holds no hand and no open turn, and it
  * holds no seed: the deals of a rebuilt table are derived again from the cup's
  * seed and the deal attempt its caller gives it, and so is what Lightning draws
- * from. Of Lightning it says only whose charge is still to come. Presence is not in it either: a
- * restart drops every connection.
+ * from. Of Lightning it says only whose charge is still to come. Of Crystal Eye it
+ * says nothing: who has it stands with the table (`cup_tables.eye_teams`), so a release
+ * from before the Eye can read it. Presence is not in it either: a restart drops every
+ * connection.
  */
 
 export type CheckpointSeat = (cup.UserSeat & { readonly control: cup.SeatControl }) | cup.FillerSeat;
@@ -25,7 +27,7 @@ export type CheckpointCharge = Pick<LightningCharge, "seat" | "fromRound">;
  * The game between two rounds. Its id and seeds are the table's to derive, and no turn is open.
  * `charges`: missing at a table nobody owns Lightning at; empty once every charge is spent.
  */
-export type CheckpointGame = Omit<MultiplayerGameState, "gameId" | "seed" | "currentTurn" | "lightning"> & {
+export type CheckpointGame = Omit<MultiplayerGameState, "gameId" | "seed" | "currentTurn" | "lightning" | "eye"> & {
   readonly charges?: readonly CheckpointCharge[] | undefined;
 };
 

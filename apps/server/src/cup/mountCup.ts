@@ -9,6 +9,7 @@ import type { GiftTill } from "../reactions/GiftTill.js";
 import type { Pace } from "../rooms/pacing.js";
 import type { LightningOwners } from "../store/lightning.js";
 import type { ListLooks } from "../store/LoadoutService.js";
+import type { EyeOwners } from "../teams/eyeTeams.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import type { WalletService } from "../wallet/WalletService.js";
 import { CupAdmin, type CupAdminStore } from "./CupAdmin.js";
@@ -84,6 +85,8 @@ export interface MountCupOptions {
   readonly listLooks?: ListLooks | undefined;
   /** Who plays with Lightning; without it nobody does. */
   readonly lightningOwners?: LightningOwners | undefined;
+  /** The same for Crystal Eye. */
+  readonly eyeOwners?: EyeOwners | undefined;
   /** Where gifts are paid for, one for every game of the server; without it nobody has coins for one. */
   readonly gifts?: GiftTill | undefined;
   /** The loop that calls `wake`; a test gives its own to call it by hand. */
@@ -131,6 +134,7 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
     createScheduler: options.createScheduler,
     startLoop: options.startLoop ?? startWakeLoop,
     lightningOwners: options.lightningOwners,
+    eyeOwners: options.eyeOwners,
     journal
   });
   const live = new CupLive({ store, rows: store.live, balance: (userId) => wallet.getBalance(userId), tables, listLooks: options.listLooks, clock: options.clock });
@@ -169,6 +173,8 @@ export interface CupParts {
   readonly startLoop: typeof startWakeLoop;
   /** Who plays with Lightning; without it nobody does. */
   readonly lightningOwners?: LightningOwners | undefined;
+  /** The same for Crystal Eye. */
+  readonly eyeOwners?: EyeOwners | undefined;
   /** Where the conductor's lines go; the console unless a test keeps them. */
   readonly log?: (line: string) => void;
   /** Keeps the last lines for the admin page: the conductor's, and whatever else the caller adds. A new one if left out. */
@@ -209,6 +215,7 @@ export function assembleCup(parts: CupParts): {
     createScheduler: parts.createScheduler,
     wakeNow: () => held.loop?.kick(),
     lightningOwners: parts.lightningOwners,
+    eyeOwners: parts.eyeOwners,
     log
   });
   const wake = async (): Promise<void> => {

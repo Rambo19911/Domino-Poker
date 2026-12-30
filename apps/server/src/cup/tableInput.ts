@@ -1,3 +1,4 @@
+import type { EyeSetup } from "@domino-poker/core/multiplayer";
 import type { cup, PublicKey } from "@domino-poker/shared";
 
 /** What a cup table is opened with. Everything in it is decided before the table exists. */
@@ -28,6 +29,12 @@ export interface CupTableInput {
    * checkpoint, which knows whose charge is spent.
    */
   readonly lightningSeats?: readonly cup.SeatNo[];
+  /**
+   * With which team each seat has Crystal Eye, as it was when the table was first
+   * opened; nobody if left out. A table rebuilt from a checkpoint goes by it too:
+   * the Eye is there anew in every round, so there is nothing of it to checkpoint.
+   */
+  readonly eyeTeams?: EyeSetup["teams"] | undefined;
   /**
    * Which deal attempt this table deals with: 0 at the draw, the table row's
    * counter after a recovery. Rounds finished before a recovery keep the attempt

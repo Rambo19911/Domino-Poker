@@ -886,6 +886,35 @@ describeIfPostgres("Weekly Cup: the rows of a cup that is played (real PostgreSQ
       expect(await play.claimTable(key(0, 1), { seen: 1, owner: "me", lightningSeats: [1] })).toMatchObject({ lightningSeats: [] });
     });
 
+    it("the teams that play with Crystal Eye are the first claim's: a later one is told them, changes nothing, and can add nobody", async () => {
+      await startedAndMine();
+      expect(await play.claimTable(key(0, 2), { seen: 0, owner: "me", eyeTeams: [0, null, 1, 0] })).toEqual({ dealAttempt: 1, eyeTeams: [0, null, 1, 0] });
+      expect(await play.claimTable(key(0, 2), { seen: 1, owner: "me" })).toMatchObject({ dealAttempt: 2, eyeTeams: [0, null, 1, 0] });
+      expect(await play.claimTable(key(0, 2), { seen: 2, owner: "me", eyeTeams: [null, 0, null, null] })).toMatchObject({ eyeTeams: [0, null, 1, 0] });
+
+      // Nobody had it then: that is remembered too.
+      const nobody = [null, null, null, null] as const;
+      await play.claimTable(key(0, 1), { seen: 0, owner: "me", eyeTeams: nobody });
+      expect(await play.claimTable(key(0, 1), { seen: 1, owner: "me", eyeTeams: [0, 0, 0, 0] })).toMatchObject({ eyeTeams: nobody });
+    });
+
+    it("the release before Crystal Eye claims a table without a word of it: the next claim finds it as it was, and a table that one opened first has none", async () => {
+      /** The claim as release 10.0 writes it. */
+      const byTheReleaseBefore = (tableNo: number): Promise<unknown[]> =>
+        world.rows(
+          `UPDATE cup_tables t SET deal_attempt = t.deal_attempt + 1, lightning_seats = COALESCE(t.lightning_seats, $1::jsonb)
+            WHERE t.cup_id = $2 AND t.stage_idx = 0 AND t.table_no = $3 AND t.state <> 'complete' RETURNING t.deal_attempt`,
+          ["[]", CUP_ID, tableNo]
+        );
+      await startedAndMine();
+      await play.claimTable(key(0, 2), { seen: 0, owner: "me", eyeTeams: [0, null, 1, 0] });
+      expect(await byTheReleaseBefore(2)).toEqual([{ deal_attempt: 2 }]);
+      expect(await play.claimTable(key(0, 2), { seen: 2, owner: "me" })).toMatchObject({ dealAttempt: 3, eyeTeams: [0, null, 1, 0] });
+
+      expect(await byTheReleaseBefore(1)).toEqual([{ deal_attempt: 1 }]);
+      expect((await play.claimTable(key(0, 1), { seen: 1, owner: "me" }))?.eyeTeams).toBeUndefined();
+    });
+
     it("a claim made from an attempt that is no longer the table's gets nothing: someone opened it since", async () => {
       await startedAndMine();
       await play.claimTable(key(0, 1), { seen: 0, owner: "me" });

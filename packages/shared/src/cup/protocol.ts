@@ -17,7 +17,7 @@
 import { z } from "zod";
 
 import { publicKeySchema, type PublicKey } from "../avatarCatalog.js";
-import { maxIdentifierLength } from "../clientMessages.js";
+import { eyePress, maxIdentifierLength } from "../clientMessages.js";
 import { cupTableReplyCodeSchema } from "../errors.js";
 import { publicLoadoutSchema } from "../loadout.js";
 import { giftRequest, seatGiftSchema, tableGift } from "../tableGifts.js";
@@ -58,6 +58,8 @@ const turn = { ...request, turnId: identifier };
 export const tableClientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("CUP_TABLE_BID"), ...turn, bid: z.number().int().min(0).max(7) }),
   z.object({ type: z.literal("CUP_TABLE_MOVE"), ...turn, tile, declaredNumber: pip.optional() }),
+  /** A press on a back with Crystal Eye. The turn goes on, and what was opened is in the views alone. */
+  z.object({ type: z.literal("CUP_TABLE_OPEN_EYE"), ...turn, ...eyePress }),
   /** "I'm back": the account takes its seat back from the autopilot. */
   z.object({ type: z.literal("CUP_TABLE_RESUME"), ...request }),
   /** A reaction to the match the account plays in. Which seat it comes from, the server knows. */
@@ -133,6 +135,8 @@ const trickValidation = z.object({
   errorMessage: z.string().optional()
 });
 
+const tilesOfSeats = z.array(z.object({ seat: seatNo, tile })).readonly();
+
 /** `PublicGame` of `table`: every index in it is a seat number. */
 const game = z.object({
   phase: z.enum(["bidding", "playing", "roundEnd", "gameEnd"]),
@@ -158,7 +162,9 @@ const game = z.object({
    * is new beside a `move` was turned up by that move: no event says so, because a client from
    * before Lightning refuses a whole message for an event it does not know.
    */
-  revealed: z.array(z.object({ seat: seatNo, tile })).readonly().optional()
+  revealed: tilesOfSeats.optional(),
+  /** How many tiles of each seat somebody has open with Crystal Eye; missing when there are none. No event says when it changes. */
+  eyed: z.tuple([z.number().int(), z.number().int(), z.number().int(), z.number().int()]).readonly().optional()
 });
 
 /** `PublicTableView` of `table`: the table as anyone sees it. */
@@ -172,8 +178,18 @@ const tableInPublic = {
   game
 };
 
-/** `SeatTableView` of `table`: the table as anyone sees it, the viewer's own hand and their own charged tile. */
-const seatTableView = z.object({ ...tableInPublic, you: z.object({ seat: seatNo, hand: z.array(tile).readonly(), chargedTile: tile.optional() }) });
+/** What only the seat itself is told: `PlayerSnapshot` of the game says what each field is. */
+const you = z.object({
+  seat: seatNo,
+  hand: z.array(tile).readonly(),
+  chargedTile: tile.optional(),
+  eyeTiles: tilesOfSeats.optional(),
+  ownEyed: z.array(tile).readonly().optional(),
+  ownEye: z.enum(["waiting", "ready", "spent"]).optional()
+});
+
+/** `SeatTableView` of `table`: the table as anyone sees it, and the viewer's own part. */
+const seatTableView = z.object({ ...tableInPublic, you });
 
 /**
  * The view a watcher is sent. It has no viewer and so no hand, and `you` says

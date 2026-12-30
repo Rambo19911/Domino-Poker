@@ -13,6 +13,7 @@ import { PostgresCupStore } from "../../src/cup/PostgresCupStore.js";
 import { startWakeLoop, type WakeLoop } from "../../src/cup/wakeLoop.js";
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
 import type { LightningOwners } from "../../src/store/lightning.js";
+import type { EyeOwners } from "../../src/teams/eyeTeams.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
 import { publicKeyOf } from "./keys.js";
 import { NetWorld } from "./netWorld.js";
@@ -52,6 +53,8 @@ export interface PlayWorldOptions {
   readonly seed?: Uint8Array;
   /** Who owns Lightning; without it nobody is asked about. */
   readonly lightningOwners?: LightningOwners;
+  /** The same for Crystal Eye. */
+  readonly eyeOwners?: EyeOwners;
 }
 
 export interface CupRow {
@@ -368,6 +371,7 @@ export class PlayWorld {
       clock: net.clock.now,
       createScheduler: net.clock.createScheduler,
       lightningOwners: this.options.lightningOwners,
+      eyeOwners: this.options.eyeOwners,
       // A dead process says nothing.
       log: (line) => {
         if (!this.dead) this.lines.push(line);

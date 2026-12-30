@@ -1,4 +1,4 @@
-import type { MultiplayerCommand, MultiplayerGameState, PlayerSnapshot } from "@domino-poker/core/multiplayer";
+import { createEye, type EyeSetup, type MultiplayerCommand, type MultiplayerGameState, type PlayerSnapshot } from "@domino-poker/core/multiplayer";
 import { cup, type PublicLoadout } from "@domino-poker/shared";
 
 import { GameDirector } from "../rooms/GameDirector.js";
@@ -39,7 +39,7 @@ export type { CupTableInput } from "./tableInput.js";
 
 type Tile = PlayerSnapshot["hand"][number];
 
-/** A person's bid or move. `turnId` is the turn the client saw (`game.turnId` of a view). */
+/** A person's bid, move or press with Crystal Eye on a back of `seat`. `turnId` is the turn the client saw (`game.turnId` of a view). */
 export type CupTableCommand =
   | { readonly type: "bid"; readonly requestId: string; readonly turnId: string; readonly bid: number }
   | {
@@ -48,7 +48,8 @@ export type CupTableCommand =
       readonly turnId: string;
       readonly tile: Tile;
       readonly declaredNumber?: number;
-    };
+    }
+  | { readonly type: "eye"; readonly requestId: string; readonly turnId: string; readonly seat: cup.SeatNo; readonly back: number };
 
 export type CupTableOutcome =
   | { readonly ok: true }
@@ -118,6 +119,11 @@ function valid(input: CupTableInput): CupTableInput {
     throw new Error(`Cup table ${input.cupId}/${input.table.stage}/${input.table.tableNo}: ${problem}`);
   }
   return input;
+}
+
+/** Who plays with Crystal Eye, and the order of the backs as this deal attempt has it. */
+function eyeOf({ eyeTeams: teams, masterSeed, table: { stage, tableNo }, dealAttempt }: CupTableInput): EyeSetup | undefined {
+  return teams && { seed: cup.eyeSeed(masterSeed, stage, tableNo, dealAttempt), teams };
 }
 
 /** The four seats with `changed` in its own place. */
@@ -230,13 +236,14 @@ export class CupTableHost {
     const [a, b, c, d] = input.table.seats;
     this.seats = [seatAt(a), seatAt(b), seatAt(c), seatAt(d)];
     this.rounds = from?.rounds ?? [];
+    const eye = eyeOf(input);
     this.engine = new RoomEngine({
       clock: deps.clock,
       scheduler: deps.createScheduler(),
       onTurnTimeout: (events) => this.afterTimeout(events),
       // The game reads its seed only to deal a round whose seed is not named, and the
       // table names every one. So it only has to be a seed of this table.
-      ...(from !== undefined ? { initialState: this.gameOf(from) } : {})
+      ...(from !== undefined ? { initialState: this.gameOf(from, eye) } : {})
     });
     this.director = new GameDirector({
       engine: this.engine,
@@ -261,7 +268,8 @@ export class CupTableHost {
       humanSeatIndices: this.seats.filter((seat) => seat.kind === "user").map((seat) => seat.seat),
       numberOfRounds: this.totalRounds,
       turnDurationMs: cup.CUP_CONFIG.moveClockMs,
-      ...(input.lightningSeats?.length ? { lightning: { seed: this.lightningSeed(), seats: input.lightningSeats } } : {})
+      ...(input.lightningSeats?.length ? { lightning: { seed: this.lightningSeed(), seats: input.lightningSeats } } : {}),
+      eye
     });
     this.phase = this.clock() < input.startsAt ? this.countdown(input.startsAt) : this.dealing();
   }
@@ -303,10 +311,12 @@ export class CupTableHost {
   }
 
   /**
-   * A bid or a move from the account `userId`. Only a command the game accepts
-   * changes anything: it makes the move, returns control to the player and
-   * starts the count of timeouts again. A copy of a request already made is
-   * accepted and changes nothing.
+   * A bid, a move or a press from the account `userId`. Only a command the game
+   * accepts changes anything: a bid or a move is made, returns control to the
+   * player and starts the count of timeouts again. A press changes only what the
+   * views show: if it counted as being there, the seat would go over to the
+   * autopilot a turn later than one that does nothing, and tell everybody that it
+   * has the Eye. A copy of a request already made is accepted and changes nothing.
    */
   command(userId: string, command: CupTableCommand): CupTableOutcome {
     const seat = this.listeningTo(userId);
@@ -318,6 +328,10 @@ export class CupTableHost {
       return { ok: false, reason: "rejected", code: result.errors[0]?.code ?? "unknown" };
     }
     if (result.idempotentReplay) {
+      return OK;
+    }
+    if (command.type === "eye") {
+      this.viewsChanged();
       return OK;
     }
     this.seats = withSeat(this.seats, { ...seat, control: cup.controlAfter(seat.control, "commanded") });
@@ -482,7 +496,7 @@ export class CupTableHost {
     return { ...(this.recovered !== undefined ? { recovered: this.recovered } : {}), ...(this.paused ? { paused: true } : {}) };
   }
 
-  /** What the account's seat may see: the public view, its own hand and its own charged tile. Nothing for an account not at the table. */
+  /** What the account's seat may see: the public view, its own hand, its own charged tile and what Crystal Eye tells it. Nothing for an account not at the table. */
   seatView(userId: string): cup.SeatTableView | undefined {
     const seat = this.seatOf(userId);
     if (seat === undefined) {
@@ -650,13 +664,14 @@ export class CupTableHost {
 
   // ---- the game ----
 
-  /** The game as the checkpoint left it, with the seeds it does not hold. No tile is face up between rounds. */
-  private gameOf({ game: { charges, ...game } }: CupTableCheckpoint): MultiplayerGameState {
+  /** The game as the checkpoint left it, with the seeds it does not hold. No tile is face up between rounds, and none is open. */
+  private gameOf({ game: { charges, ...game } }: CupTableCheckpoint, eye: EyeSetup | undefined): MultiplayerGameState {
     return {
       ...game,
       gameId: this.gameId,
       seed: this.dealSeedOf(1),
-      ...(charges !== undefined ? { lightning: { seed: this.lightningSeed(), charges, revealed: [] } } : {})
+      ...(charges !== undefined ? { lightning: { seed: this.lightningSeed(), charges, revealed: [] } } : {}),
+      eye: createEye(eye)
     };
   }
 
@@ -695,14 +710,19 @@ export class CupTableHost {
       turnId: command.turnId,
       now: 0
     };
-    return command.type === "bid"
-      ? { type: "SUBMIT_BID", ...base, bid: command.bid }
-      : {
+    switch (command.type) {
+      case "bid":
+        return { type: "SUBMIT_BID", ...base, bid: command.bid };
+      case "move":
+        return {
           type: "SUBMIT_MOVE",
           ...base,
           tile: command.tile,
           ...(command.declaredNumber !== undefined ? { declaredNumber: command.declaredNumber } : {})
         };
+      case "eye":
+        return { type: "OPEN_EYE", ...base, target: command.seat, back: command.back };
+    }
   }
 
   /** A command of the table's own that the game must accept; if it does not, the table is broken. */

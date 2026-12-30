@@ -4,7 +4,7 @@ import { createHash, createHmac } from "node:crypto";
 import { shuffleMultiplayerDominoSet } from "@domino-poker/core/multiplayer";
 import { describe, expect, it } from "vitest";
 
-import { dealSeed, drawKey, firstDealer, hmacSha256, lightningSeed, seedCommitment, tieKey } from "../../src/cup/seed.js";
+import { dealSeed, drawKey, eyeSeed, firstDealer, hmacSha256, lightningSeed, seedCommitment, tieKey } from "../../src/cup/seed.js";
 import type { PublicKey } from "../../src/avatarCatalog.js";
 import { keyOf } from "./keys.js";
 
@@ -176,6 +176,18 @@ describe("lightningSeed: what Lightning at a table draws from", () => {
   it("is the seed in lowercase hex, the stage, the table and the word", () => {
     const seed = pattern(32, 1);
     expect(lightningSeed(seed, 2, 41)).toBe(`${hex(seed)}:2:41:lightning`);
+  });
+});
+
+describe("eyeSeed: what the order of the backs at a table is drawn from", () => {
+  const seed = pattern(32, 1);
+
+  it("is the HMAC of its name, the stage, the table and the deal attempt, as any standard tool gives it", () => {
+    expect(eyeSeed(seed, 2, 41, 3)).toBe(createHmac("sha256", seed).update("eye|2|41|3").digest("hex"));
+  });
+
+  it("is another one after a crash: an order that was seen says nothing of the round that is dealt anew", () => {
+    expect(eyeSeed(seed, 2, 41, 4)).not.toBe(eyeSeed(seed, 2, 41, 3));
   });
 });
 

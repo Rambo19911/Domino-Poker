@@ -37,6 +37,8 @@ export type DrawKey = Derived<"DrawKey">;
 export type TieKey = Derived<"TieKey">;
 /** Seed for the game's deal generator (`createDealRng`). */
 export type DealSeed = Derived<"DealSeed">;
+/** Seed for the order of the backs (`EyeState` of the game). */
+export type EyeSeed = Derived<"EyeSeed">;
 
 const BLOCK_BYTES = 64;
 const INNER_PAD = 0x36;
@@ -95,6 +97,15 @@ export function firstDealer(seed: MasterSeed, stage: number, tableNo: number): 0
  */
 export function lightningSeed(seed: MasterSeed, stage: number, tableNo: number): string {
   return `${hex(seed)}:${stage}:${tableNo}:lightning`;
+}
+
+/**
+ * What says which tile lies under which back at a table (Crystal Eye). As secret as
+ * a deal's seed. The deal attempt is in it: a round dealt again after a crash has
+ * another order, so a back that was opened before tells nothing of the new tiles.
+ */
+export function eyeSeed(seed: MasterSeed, stage: number, tableNo: number, dealAttempt: number): EyeSeed {
+  return derive(seed, ["eye", stage, tableNo, dealAttempt]);
 }
 
 function derive<Key extends string>(seed: MasterSeed, fields: readonly (string | number)[]): Key {

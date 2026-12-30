@@ -13,6 +13,7 @@ import {
   type StageEndFacts,
   type StageToOpen,
   type StartFacts,
+  type TableClaim,
   type TableToOpen
 } from "./CupPlayStore.js";
 import { CUP_LEDGER_SQL, cupLedgerRow } from "./cupLedger.js";
@@ -51,7 +52,13 @@ const seatNo = integer.pipe(z.union([z.literal(0), z.literal(1), z.literal(2), z
 
 const cupInPlayRow = z.object({ stage_idx: integer.nullable(), tables: integer.nullable(), complete: integer, halted: z.string().nullable() });
 const leaseRow = z.object({ held: z.boolean(), owner: z.string().nullable(), alive_at: integer.nullable() });
-const claimedRow = z.object({ deal_attempt: integer, state_json: z.string().nullable(), lightning_seats: z.array(seatNo).nullable() });
+const eyeTeam = z.number().int().nullable();
+const claimedRow = z.object({
+  deal_attempt: integer,
+  state_json: z.string().nullable(),
+  lightning_seats: z.array(seatNo).nullable(),
+  eye_teams: z.tuple([eyeTeam, eyeTeam, eyeTeam, eyeTeam]).nullable()
+});
 const writtenRow = z.object({ written: z.boolean() });
 
 const startEntryRow = z
@@ -182,17 +189,15 @@ export class PostgresCupPlayStore implements CupPlayStore {
     await this.pool.query(`UPDATE cup_conductor SET expires_at = $2, alive_at = $2 WHERE id = 1 AND owner = $1`, [owner, now]);
   }
 
-  async claimTable(
-    key: cup.TableKey,
-    claim: { readonly seen: number; readonly owner: string; readonly lightningSeats?: readonly cup.SeatNo[] }
-  ): Promise<ClaimedTable | undefined> {
+  async claimTable(key: cup.TableKey, claim: TableClaim): Promise<ClaimedTable | undefined> {
+    const json = (value: unknown): string | null => (value === undefined ? null : JSON.stringify(value));
     const result = await this.pool.query(
-      `UPDATE cup_tables t SET deal_attempt = t.deal_attempt + 1, lightning_seats = COALESCE(t.lightning_seats, $6::jsonb)
+      `UPDATE cup_tables t SET deal_attempt = t.deal_attempt + 1, lightning_seats = COALESCE(t.lightning_seats, $6::jsonb), eye_teams = COALESCE(t.eye_teams, $7::jsonb)
         WHERE t.cup_id = $1 AND t.stage_idx = $2 AND t.table_no = $3 AND t.deal_attempt = $4 AND t.state <> 'complete'
           AND EXISTS (SELECT 1 FROM cup_conductor WHERE id = 1 AND owner = $5)
-       RETURNING t.deal_attempt, t.lightning_seats,
+       RETURNING t.deal_attempt, t.lightning_seats, t.eye_teams,
                  (SELECT c.state_json FROM cup_checkpoints c WHERE c.cup_id = t.cup_id AND c.stage_idx = t.stage_idx AND c.table_no = t.table_no) AS state_json`,
-      [key.cupId, key.stage, key.tableNo, claim.seen, claim.owner, claim.lightningSeats === undefined ? null : JSON.stringify(claim.lightningSeats)]
+      [key.cupId, key.stage, key.tableNo, claim.seen, claim.owner, json(claim.lightningSeats), json(claim.eyeTeams)]
     );
     const row = result.rows[0];
     if (row === undefined) {
@@ -202,7 +207,8 @@ export class PostgresCupPlayStore implements CupPlayStore {
     return {
       dealAttempt: claimed.deal_attempt,
       checkpoint: claimed.state_json === null ? undefined : (JSON.parse(claimed.state_json) as unknown),
-      lightningSeats: claimed.lightning_seats ?? undefined
+      lightningSeats: claimed.lightning_seats ?? undefined,
+      eyeTeams: claimed.eye_teams ?? undefined
     };
   }
 

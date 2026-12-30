@@ -1640,6 +1640,30 @@ function crystalBackSchema(t: DialectTypes, dialect: SchemaDialect): string {
 }
 
 /**
+ * 0046: Crystal Eye (`teams/eyeTeams.ts`), a secret in every column: who may read one while its game runs is told what others
+ * must not know. `eye_teams`: a JSON list with a number or null for each seat, seat 0 first: with which of the teams at this table it
+ * has the Eye. Decided as a game is made: of a cup table for a restart, of a match for its replay. NULL: nobody has it, or the game
+ * was made by the release before. `match_eyes`: the tile a player opened in a round of a match, and the last event before that,
+ * so a replay knows from which decision on it was seen. Only adds.
+ */
+function crystalEyeSchema(t: DialectTypes, dialect: SchemaDialect): string {
+  return `
+  ${addColumn(dialect, "cup_tables", `eye_teams ${t.json}`)}
+  ${addColumn(dialect, "matches", `eye_teams ${t.json}`)}
+  CREATE TABLE IF NOT EXISTS match_eyes (
+    match_id    TEXT NOT NULL,
+    round       INTEGER NOT NULL,
+    seat        INTEGER NOT NULL,
+    target_seat INTEGER NOT NULL,
+    side1       INTEGER NOT NULL,
+    side2       INTEGER NOT NULL,
+    event_seq   ${t.bigint} NOT NULL,
+    PRIMARY KEY (match_id, round, seat)
+  );
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1709,6 +1733,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0042_teams", up: teamsSchema(t) },
     { id: "0043_cup_seat_away", up: cupSeatAwaySchema(dialect) },
     { id: "0044_team_crests", up: teamCrestsSchema(t) },
-    { id: "0045_crystal_back", up: crystalBackSchema(t, dialect) }
+    { id: "0045_crystal_back", up: crystalBackSchema(t, dialect) },
+    { id: "0046_crystal_eye", up: crystalEyeSchema(t, dialect) }
   ];
 }

@@ -408,6 +408,7 @@ describeIfPostgres("CUP_MODE on PostgreSQL", () => {
       tables: (clock) => {
         const module = mountCup({
           ...options("on"),
+          eyeOwners: async (userIds) => new Map(userIds.map((userId) => [userId, "a-team"])),
           clock: clock.now,
           createScheduler: clock.createScheduler,
           startLoop: (wake) => {
@@ -441,7 +442,7 @@ describeIfPostgres("CUP_MODE on PostgreSQL", () => {
 
       const gap = cupRules.CUP_CONFIG.gapMs;
       const table = client.table()?.view;
-      expect(table).toMatchObject({ cupId: CUP_ID, stage: 0, moment: { kind: "countdown", startsAt: START + gap } });
+      expect(table).toMatchObject({ cupId: CUP_ID, stage: 0, moment: { kind: "countdown", startsAt: START + gap }, you: { ownEye: "waiting" } });
       const response = await fetch(`${base}/cup/current`, { headers: { authorization: `Bearer ${account.token}` } });
       expect(await response.json()).toMatchObject({
         cup: { id: CUP_ID, state: "running" },

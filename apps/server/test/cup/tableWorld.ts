@@ -36,6 +36,7 @@ export interface TableOptions {
   readonly tableNo?: number;
   readonly dealAttempt?: number;
   readonly lightningSeats?: readonly cup.SeatNo[];
+  readonly eyeTeams?: CupTableInput["eyeTeams"];
   /** Who of them gave to the cup. */
   readonly patrons?: readonly string[];
   /** Rounds of the match. Default: 3, to keep the many whole matches of these tests short. */
@@ -93,6 +94,7 @@ export function inputOf(options: TableOptions = {}): CupTableInput {
     publicKeys: publicKeysOf(names),
     dealAttempt: options.dealAttempt ?? 0,
     ...(options.lightningSeats !== undefined ? { lightningSeats: options.lightningSeats } : {}),
+    ...(options.eyeTeams !== undefined ? { eyeTeams: options.eyeTeams } : {}),
     ...(options.patrons !== undefined ? { patrons: options.patrons } : {}),
     // A test of a missing number must be able to pass `undefined` through.
     rounds: "rounds" in options ? (options.rounds as number) : 3,

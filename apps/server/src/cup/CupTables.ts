@@ -5,6 +5,7 @@ import {
   type CupTableErrorCode,
   type CupTableReplyCode,
   type CupTableWatchErrorCode,
+  type EyeErrorCode,
   type GiftRequest,
   type PublicKey,
   type PublicLoadout,
@@ -151,7 +152,7 @@ type Refusal = Exclude<CupTableOutcome, { readonly ok: true }>;
 const nameOf = (key: cup.TableKey): string => `${key.cupId}/${key.stage}/${key.tableNo}`;
 
 /** The game's reasons, as a client is told them. What the game refuses for any other reason is a move it does not allow. */
-function codeOf(refusal: Refusal): CupTableErrorCode {
+function codeOf(refusal: Refusal): CupTableErrorCode | EyeErrorCode {
   if (refusal.reason !== "rejected") {
     return "CUP_TABLE_NOT_SEATED";
   }
@@ -162,6 +163,12 @@ function codeOf(refusal: Refusal): CupTableErrorCode {
     case "turn_id_mismatch":
     case "ACTION_TOO_LATE":
       return "CUP_TABLE_TURN_PASSED";
+    case "no_eye":
+      return "eye_not_owned";
+    case "used":
+      return "eye_used";
+    case "no_such_back":
+      return "eye_no_such_back";
     default:
       return "CUP_TABLE_MOVE_REJECTED";
   }
@@ -228,7 +235,7 @@ function withGifts<V extends cup.PublicTableView>(gifts: TableGifts, view: V) {
 }
 
 /** What only an account with a seat may ask of its table. */
-type SeatRequest = Extract<cup.TableClientMessage, { readonly type: "CUP_TABLE_BID" | "CUP_TABLE_MOVE" | "CUP_TABLE_RESUME" }>;
+type SeatRequest = Extract<cup.TableClientMessage, { readonly type: "CUP_TABLE_BID" | "CUP_TABLE_MOVE" | "CUP_TABLE_OPEN_EYE" | "CUP_TABLE_RESUME" }>;
 
 export class CupTables implements GatewayExtension {
   readonly capability = cup.CUP_CAPABILITY;
@@ -798,6 +805,8 @@ export class CupTables implements GatewayExtension {
           tile: request.tile,
           ...(request.declaredNumber !== undefined ? { declaredNumber: request.declaredNumber } : {})
         });
+      case "CUP_TABLE_OPEN_EYE":
+        return host.command(userId, { type: "eye", requestId: request.requestId, turnId: request.turnId, seat: request.seat, back: request.back });
       case "CUP_TABLE_RESUME":
         return host.resumeControl(userId);
     }

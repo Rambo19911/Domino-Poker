@@ -8,6 +8,7 @@ import {
   cupTableErrorCodes,
   cupTableReplyCodes,
   cupTableWatchErrorCodes,
+  eyeErrorCodes,
   protocolErrorCodes
 } from "../../src/errors.js";
 import { CUP_TABLE_AUDIENCE } from "../../src/cup/audience.js";
@@ -133,8 +134,8 @@ describe("the cup capability", () => {
 
   it("every cup message type starts with the prefix the gateway hands over by, and no room message does", () => {
     expect(CUP_MESSAGE_PREFIX).toBe("CUP_");
-    for (const type of ["CUP_TABLE_BID", "CUP_TABLE_MOVE", "CUP_TABLE_RESUME"]) {
-      expect(parseClientMessage({ type, requestId: "r1", table: KEY, turnId: "0.1", bid: 1, tile: { side1: 1, side2: 2 } }).success, type).toBe(false);
+    for (const type of ["CUP_TABLE_BID", "CUP_TABLE_MOVE", "CUP_TABLE_OPEN_EYE", "CUP_TABLE_RESUME"]) {
+      expect(parseClientMessage({ type, requestId: "r1", table: KEY, turnId: "0.1", bid: 1, tile: { side1: 1, side2: 2 }, seat: 1, back: 0 }).success, type).toBe(false);
     }
   });
 });
@@ -143,12 +144,13 @@ describe("what a seated account may send", () => {
   const request = { requestId: "r1", table: KEY };
   const bid = { type: "CUP_TABLE_BID", ...request, turnId: "0.1", bid: 3 } as const;
   const move = { type: "CUP_TABLE_MOVE", ...request, turnId: "0.9", tile: { side1: 0, side2: 6 }, declaredNumber: 6 } as const;
+  const press = { type: "CUP_TABLE_OPEN_EYE", ...request, turnId: "0.9", seat: 3, back: 6 } as const;
   const resume = { type: "CUP_TABLE_RESUME", ...request } as const;
 
-  it("a bid, a move with or without a declared number, and \"I'm back\" are taken as they are", () => {
+  it("a bid, a move with or without a declared number, a press on a back, and \"I'm back\" are taken as they are", () => {
     const { declaredNumber: _declared, ...plainMove } = move;
 
-    for (const message of [bid, move, plainMove, resume]) {
+    for (const message of [bid, move, plainMove, press, { ...press, seat: 0, back: 0 }, resume]) {
       expect(tableClientMessageSchema.parse(overTheWire(message)), message.type).toEqual(message);
     }
   });
@@ -167,6 +169,12 @@ describe("what a seated account may send", () => {
     ["a pip that is not whole", { ...move, tile: { side1: 2.5, side2: 0 } }],
     ["a declared number above six", { ...move, declaredNumber: 7 }],
     ["a move without a tile", { ...move, tile: undefined }],
+    ["a press on a seat that is not there", { ...press, seat: 4 }],
+    ["a press on nobody", { ...press, seat: undefined }],
+    ["a press on an eighth back", { ...press, back: 7 }],
+    ["a press on a back below zero", { ...press, back: -1 }],
+    ["a press without a back", { ...press, back: undefined }],
+    ["a press without its turn", { ...press, turnId: undefined }],
     ["no request id", { ...resume, requestId: undefined }],
     ["an empty request id", { ...resume, requestId: "" }],
     ["a request id too long to keep", { ...resume, requestId: "r".repeat(maxIdentifierLength + 1) }],
@@ -580,6 +588,14 @@ describe("why a table refuses to be watched or to take a line", () => {
     expect(cupTableReplyCodes).toEqual([...cupTableErrorCodes, ...cupTableWatchErrorCodes, ...cupTableChatErrorCodes]);
     expect(new Set(cupTableReplyCodes).size).toBe(14);
     for (const code of cupTableReplyCodes) {
+      const refusal = { type: "CUP_TABLE_REPLY", requestId: "r1", ok: false, code };
+      expect(tableServerMessageSchema.parse(refusal), code).toEqual(refusal);
+    }
+  });
+
+  it("a pressed back is refused with the codes of every other game", () => {
+    expect(eyeErrorCodes).toHaveLength(3);
+    for (const code of eyeErrorCodes) {
       const refusal = { type: "CUP_TABLE_REPLY", requestId: "r1", ok: false, code };
       expect(tableServerMessageSchema.parse(refusal), code).toEqual(refusal);
     }

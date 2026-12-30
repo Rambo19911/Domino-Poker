@@ -252,6 +252,19 @@ describe.each(dialects)("Weekly Cup schema (%s)", (_name, open) => {
     });
   });
 
+  describe("the tiles opened with Crystal Eye in a match", () => {
+    const OPENED = (round: string, seat: string, side = "3"): string =>
+      `INSERT INTO match_eyes (match_id, round, seat, target_seat, side1, side2, event_seq) VALUES ('m', ${round}, ${seat}, 2, ${side}, 6, 12)`;
+
+    it("are one in a round for each player, and each says which it was", async () => {
+      await legal(OPENED("1", "0"));
+      await illegal(OPENED("1", "0"));
+      await legal(OPENED("1", "1"));
+      await legal(OPENED("2", "0"));
+      await illegal(OPENED("3", "0", "NULL"));
+    });
+  });
+
   describe("stages, tables, seats and checkpoints", () => {
     beforeEach(async () => {
       await legal(CUP("c1"));
@@ -299,6 +312,10 @@ describe.each(dialects)("Weekly Cup schema (%s)", (_name, open) => {
       await illegal(TABLE(0, 3, { state: "'closed'" }));
       await illegal(TABLE(0, 3, { round_no: "-1" }));
       await illegal(TABLE(0, 3, { deal_attempt: "-1" }));
+    });
+
+    it("a table may say with which team each seat has Crystal Eye", async () => {
+      await legal(TABLE(0, 3, { eye_teams: "'[0, null, 1, 0]'" }));
     });
 
     it("a seat needs its table and is one of four", async () => {

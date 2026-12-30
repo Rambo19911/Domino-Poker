@@ -111,6 +111,11 @@ export class Client implements GatewayConnection {
     return this.ask({ type: "CUP_TABLE_MOVE", requestId, table, turnId, tile, ...(declaredNumber !== undefined ? { declaredNumber } : {}) });
   }
 
+  /** Presses a back of `seat` with Crystal Eye. */
+  openEye(table: cup.TableKey, turnId: string, seat: number, back = 0, requestId = nextRequestId()): Reply {
+    return this.ask({ type: "CUP_TABLE_OPEN_EYE", requestId, table, turnId, seat, back });
+  }
+
   resume(table: cup.TableKey, requestId = nextRequestId()): Reply {
     return this.ask({ type: "CUP_TABLE_RESUME", requestId, table });
   }

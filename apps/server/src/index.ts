@@ -741,7 +741,8 @@ const cupModule = mountCup({
   said,
   loadoutOf: (link) => gateway.getSeatProfile(link.clientId)?.loadout,
   listLooks: loadouts?.listLooks,
-  lightningOwners: whoOwnsLightning
+  lightningOwners: whoOwnsLightning,
+  eyeOwners: whoHasTheEye
 });
 // The cup's tables and live topics reach their players through the gateway, which knows them only as an extension.
 if (cupModule) {

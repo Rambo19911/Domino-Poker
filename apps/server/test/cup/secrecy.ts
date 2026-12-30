@@ -25,7 +25,7 @@ const HEX_RUN = /[0-9a-f]{64}/u;
 interface Secrets {
   /** The seed itself, in every way it could be written into JSON. */
   readonly seed: readonly string[];
-  /** The seeds of the table's deals and its tie keys. */
+  /** The seeds of the table's deals and of its backs, and its tie keys. */
   readonly derived: readonly string[];
 }
 
@@ -43,7 +43,8 @@ function secretsOf(input: CupTableInput): Secrets {
     Array.from({ length: input.dealAttempt + 2 }, (_, attempt) => cup.dealSeed(input.masterSeed, stage, tableNo, round, attempt))
   );
   const tieKeys = seats.flatMap((seat) => (seat.kind === "user" ? [cup.tieKey(input.masterSeed, stage, tableNo, input.publicKeys[seat.userId]!)] : []));
-  const derived = [hex(input.masterSeed), ...dealSeeds, ...tieKeys];
+  const eyeSeeds = Array.from({ length: input.dealAttempt + 2 }, (_, attempt) => cup.eyeSeed(input.masterSeed, stage, tableNo, attempt));
+  const derived = [hex(input.masterSeed), ...dealSeeds, ...tieKeys, ...eyeSeeds];
   for (const value of derived) {
     // The short cut in `hiddenFrom` rests on this.
     expect(value).toMatch(DERIVED);
@@ -115,10 +116,11 @@ export function hiddenFrom(to: { readonly userId: string | undefined }, payload:
     expect(heldBy(mine.seat)).toContain(nameOf(view.you.chargedTile));
   }
   const faceUp = faceUpAt(input, view, heldBy);
+  const opened = openedFor(input, view, mine.seat, heldBy);
   let hidden = 0;
   for (const seat of [0, 1, 2, 3].filter((other) => other !== mine.seat)) {
     expect(view.seats[seat]!.handCount).toBe(heldBy(seat).length);
-    const concealed = heldBy(seat).filter((tile) => !faceUp.includes(tile));
+    const concealed = heldBy(seat).filter((tile) => !faceUp.includes(tile) && !opened.includes(tile));
     expect(concealed.filter((tile) => shown.has(tile)), `a tile seat ${seat} still holds, sent to seat ${mine.seat}`).toEqual([]);
     hidden += concealed.length;
   }
@@ -133,6 +135,28 @@ function faceUpAt(input: CupTableInput, view: Pick<cup.PublicTableView, "game">,
   const revealed = view.game.revealed ?? [];
   expect(revealed.length).toBeLessThanOrEqual(input.lightningSeats?.length ?? 0);
   return revealed.map(({ seat, tile }) => {
+    expect(heldBy(seat)).toContain(nameOf(tile));
+    return nameOf(tile);
+  });
+}
+
+/**
+ * The tiles of others the seat has open with Crystal Eye, as its own part says it:
+ * never more than one for each player of its team, so none for a seat without it,
+ * and each in the hand it names. Of its own hand it is told which were seen, as
+ * many as everybody is told. Who opened what is not in a frame, so whether a tile
+ * is this team's is for the test to say that made the presses (`cupTableEye.test.ts`).
+ */
+function openedFor(input: CupTableInput, { you, game }: Pick<cup.SeatTableView, "you" | "game">, mine: cup.SeatNo, heldBy: (seat: number) => string[]): string[] {
+  const teams = input.eyeTeams ?? [null, null, null, null];
+  const team = teams[mine];
+  const { eyeTiles = [], ownEyed = [] } = you;
+  expect(you.ownEye !== undefined, "only a seat with the Eye is told how it stands").toBe(team !== null);
+  expect(eyeTiles.length).toBeLessThanOrEqual(team === null ? 0 : teams.filter((other) => other === team).length);
+  expect(ownEyed).toHaveLength(game.eyed?.[mine] ?? 0);
+  expect(heldBy(mine)).toEqual(expect.arrayContaining(ownEyed.map(nameOf)));
+  return eyeTiles.map(({ seat, tile }) => {
+    expect(seat).not.toBe(mine);
     expect(heldBy(seat)).toContain(nameOf(tile));
     return nameOf(tile);
   });

@@ -176,7 +176,7 @@ export type CupTableChatErrorCode = (typeof cupTableChatErrorCodes)[number];
 /** Every code of a cup table's own. */
 export const cupTableReplyCodes = [...cupTableErrorCodes, ...cupTableWatchErrorCodes, ...cupTableChatErrorCodes] as const;
 
-/** Those, and why the table did not take a reaction or a gift: the codes of every other game. */
-export const cupTableReplyCodeSchema = z.enum([...cupTableReplyCodes, ...reactionErrorCodes, ...giftErrorCodes]);
+/** Those, and why the table did not take a reaction, a gift or a press of Crystal Eye: the codes of every other game. */
+export const cupTableReplyCodeSchema = z.enum([...cupTableReplyCodes, ...reactionErrorCodes, ...giftErrorCodes, ...eyeErrorCodes]);
 
 export type CupTableReplyCode = z.infer<typeof cupTableReplyCodeSchema>;

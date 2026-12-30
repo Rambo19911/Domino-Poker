@@ -223,6 +223,30 @@ describeIfPostgres("runMigrations on PostgreSQL", () => {
     ]);
   });
 
+  it("0046 says of the cup tables and matches there are that nobody has Crystal Eye, and of those the release before writes too; run again it keeps what was written since", async () => {
+    const id = "0046_crystal_eye";
+    // As the release before writes them: it knows neither of the columns.
+    const write = async (n: number): Promise<void> => {
+      await schema.sql.query(`INSERT INTO cup_tables (cup_id, stage_idx, table_no, state) VALUES ('c', 0, ${n}, 'seated')`);
+      await schema.sql.query(`INSERT INTO matches (match_id, seed, number_of_rounds, players_json, started_at) VALUES ('m${n}', 's', 7, '[]', 1)`);
+    };
+    const rows = async (sql: string): Promise<unknown[]> => (await schema.sql.query(sql)).rows;
+    const teams = () => rows("SELECT eye_teams FROM cup_tables UNION ALL SELECT eye_teams FROM matches");
+    await runMigrations(pool(), { migrations: MIGRATIONS.filter((migration) => migration.id < id) });
+    await schema.sql.query(`INSERT INTO cups (id, game, local_start, tz, starts_at, state, entry_fee, guarantee) VALUES ('c', 'poker', '2026-12-19T10:00', 'Europe/Riga', 1, 'registration', 1, 1)`);
+    await schema.sql.query(`INSERT INTO cup_stages (cup_id, idx, rule, players, tables, lucky, rounds, state) VALUES ('c', 0, 'heats', 9, 3, 1, 7, 'pending')`);
+    await write(1);
+    expect(await runMigrations(pool(), { migrations: MIGRATIONS.filter((migration) => migration.id <= id) })).toEqual([id]);
+    await write(2);
+    expect(await teams()).toEqual(Array.from({ length: 4 }, () => ({ eye_teams: null })));
+
+    await schema.sql.query("UPDATE cup_tables SET eye_teams = '[0,null,1,0]'");
+    await schema.sql.query("INSERT INTO match_eyes (match_id, round, seat, target_seat, side1, side2, event_seq) VALUES ('m2', 1, 0, 2, 3, 6, 1766300000000)");
+    await schema.sql.query(MIGRATIONS.find((migration) => migration.id === id)!.up);
+    expect(await rows("SELECT eye_teams FROM cup_tables")).toEqual([{ eye_teams: [0, null, 1, 0] }, { eye_teams: [0, null, 1, 0] }]);
+    expect(await rows("SELECT * FROM match_eyes")).toEqual([{ match_id: "m2", round: 1, seat: 0, target_seat: 2, side1: 3, side2: 6, event_seq: "1766300000000" }]);
+  });
+
   it("a step put in before ones a database already has is applied there, and those are not run again", async () => {
     // Parts are written side by side, so a lower number can come later than a higher one.
     const late = "0037_visit_counts";

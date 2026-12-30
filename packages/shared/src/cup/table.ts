@@ -142,7 +142,8 @@ export interface TableNotices {
 
 /**
  * `PublicSnapshot` of the glossary: the table without anybody's tiles, but for
- * those Lightning has turned up for everyone (`game.revealed`).
+ * those Lightning has turned up for everyone (`game.revealed`). Of the tiles opened
+ * with Crystal Eye it has only how many there are (`game.eyed`).
  */
 export interface PublicTableView extends TableKey, TableNotices {
   readonly moment: TableMoment;
@@ -152,15 +153,11 @@ export interface PublicTableView extends TableKey, TableNotices {
 
 /**
  * The public view and what only the account that owns the seat may see: its hand,
- * and its charged tile (Lightning) if it has one. During the countdown the hand is
- * empty and nothing is said of a charge.
+ * its charged tile (Lightning) if it has one, and what Crystal Eye tells it. During
+ * the countdown the hand is empty and nothing is said of a charge.
  */
 export interface SeatTableView extends PublicTableView {
-  readonly you: {
-    readonly seat: SeatNo;
-    readonly hand: PlayerSnapshot["hand"];
-    readonly chargedTile?: PlayerSnapshot["chargedTile"];
-  };
+  readonly you: { readonly seat: SeatNo } & Pick<PlayerSnapshot, "hand" | "chargedTile" | "eyeTiles" | "ownEyed" | "ownEye">;
 }
 
 export function matchResult(input: {
@@ -252,7 +249,8 @@ export function seatTableView(
   moment: TableMoment,
   notices: TableNotices = {}
 ): SeatTableView {
-  const { viewerPlayerId, hand, chargedTile, ...publicSnapshot } = snapshot;
+  // By name: what is not taken out here goes into the part that everybody at the table is sent.
+  const { viewerPlayerId, hand, chargedTile, eyeTiles, ownEyed, ownEye, ...publicSnapshot } = snapshot;
   const viewer = seats[snapshot.players.findIndex((player) => player.playerId === viewerPlayerId)];
   if (viewer === undefined) {
     throw new Error(`The viewer of the snapshot (${viewerPlayerId}) is not at the table.`);
@@ -262,7 +260,10 @@ export function seatTableView(
     you: {
       seat: viewer.seat,
       hand: isDealt(moment) ? hand : [],
-      ...(chargedTile !== undefined && isDealt(moment) ? { chargedTile } : {})
+      ...(chargedTile !== undefined && isDealt(moment) ? { chargedTile } : {}),
+      ...(eyeTiles !== undefined ? { eyeTiles } : {}),
+      ...(ownEyed !== undefined ? { ownEyed } : {}),
+      ...(ownEye !== undefined ? { ownEye } : {})
     }
   };
 }

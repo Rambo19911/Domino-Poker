@@ -460,4 +460,54 @@ describe("Lightning in the views", () => {
   });
 });
 
+describe("Crystal Eye in the views", () => {
+  const fresh = freshGame();
+  const [, ben, cid] = fresh.coreState.players.map((player) => player.hand[0]!) as [Tile, Tile, Tile];
+  /** Ann and Cid are of one team, Ben of another. Ann has opened a tile of Ben's, and Ben one of Cid's. It is nobody's turn. */
+  const state: MultiplayerGameState = {
+    ...fresh,
+    eye: {
+      seed: "the-seed-of-the-backs",
+      teams: [0, 1, 0, null],
+      opened: [
+        { round: 1, by: 0, target: 1, tile: ben },
+        { round: 1, by: 1, target: 2, tile: cid }
+      ]
+    }
+  };
+  const seen = (playerId: string, moment = PLAY) => seatTableView(KEY, SEATS, createPlayerSnapshot(state, playerId), moment);
+  const watched = publicTableView(KEY, SEATS, createPublicSnapshot(state), PLAY);
+  const eyeOf = ({ you }: ReturnType<typeof seen>): unknown => ({ ...you, seat: undefined, hand: undefined });
+
+  it("each seat is told what is its own, beside its hand: its team's open tiles, its own that were seen, and how its Eye stands", () => {
+    expect(eyeOf(seen("1"))).toEqual({ eyeTiles: [{ seat: 1, tile: ben }], ownEye: "spent" });
+    expect(eyeOf(seen("2"))).toEqual({ eyeTiles: [{ seat: 2, tile: cid }], ownEyed: [ben], ownEye: "spent" });
+    expect(eyeOf(seen("3"))).toEqual({ eyeTiles: [{ seat: 1, tile: ben }], ownEyed: [cid], ownEye: "waiting" });
+  });
+
+  it("everybody else at the table and who watches gets counts only", () => {
+    expect(watched.game.eyed).toEqual([0, 1, 1, 0]);
+    expect(tilesIn(watched)).toEqual([]);
+    for (const { you: _you, ...forAll } of [seen("1"), seen("2"), seen("3")]) {
+      expect(forAll).toEqual(watched);
+    }
+    expect(JSON.stringify(watched)).not.toMatch(/eyeTiles|ownEye|seed/u);
+  });
+
+  it("a table where nobody has opened a tile says nothing to anybody but the owners of an Eye", () => {
+    const unopened = { ...state, eye: { ...state.eye!, opened: [] } };
+    expect(publicTableView(KEY, SEATS, createPublicSnapshot(unopened), PLAY)).toEqual(publicTableView(KEY, SEATS, createPublicSnapshot(fresh), PLAY));
+    const without = { ...unopened, eye: { ...unopened.eye, teams: [0, null, null, null] as const } };
+    expect(Object.keys(seatTableView(KEY, SEATS, createPlayerSnapshot(without, "2"), PLAY).you)).toEqual(["seat", "hand"]);
+  });
+
+  it("goes over the wire as it is, to a seat and to a watcher", () => {
+    const seat = { type: "CUP_TABLE", v: 3, serverNow: 7, events: [], view: seen("2") };
+    const watcher = { ...seat, type: "CUP_TABLE_PUBLIC", view: watched };
+
+    expect(tableServerMessageSchema.parse(JSON.parse(JSON.stringify(seat)))).toEqual(seat);
+    expect(tableServerMessageSchema.parse(JSON.parse(JSON.stringify(watcher)))).toEqual(watcher);
+  });
+});
+
 type Tile = MultiplayerGameState["coreState"]["players"][number]["hand"][number];
