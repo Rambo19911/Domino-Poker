@@ -1,4 +1,4 @@
-import { isSpinOn, totalBetOf, type GameState, type SpinError } from '../app/gameState';
+import { canChangeBet, isSpinOn, totalBetOf, type GameState, type SpinError } from '../app/gameState';
 import { getAssetDefinition, type Rect } from '../config/assetManifest';
 import { SLOT_MATH_CONFIG } from '@domino-poker/core/slots';
 import { HUD_HIT_AREAS, RULES_HIT_AREA } from '../config/layout';
@@ -12,7 +12,7 @@ export type ToastKind = 'info' | 'warning' | 'error';
 const SPIN_ERROR_MESSAGES: Partial<Record<SpinError, string>> = {
   SESSION_EXPIRED: 'SESSION EXPIRED — PLEASE LOG IN AGAIN',
   RATE_LIMITED: 'TOO MANY SPINS — PLEASE WAIT',
-  SPIN_FAILED: 'CONNECTION PROBLEM — SPIN NOT PLACED',
+  SPIN_FAILED: 'CONNECTION LOST — SPIN NOT CONFIRMED',
 };
 
 /** Toast durations per type (UI/UX section 15.1). */
@@ -180,12 +180,13 @@ export class AccessibilityBridge {
 
     const idle = state.phase === 'IDLE';
     const noAuto = state.autoSpin === null;
+    const betOn = canChangeBet(state);
     const steps = SLOT_MATH_CONFIG.lineBetSteps;
     const maxBet = steps[steps.length - 1] as number;
     this.proxies.rules.disabled = !idle;
-    this.proxies.minus.disabled = !(idle && noAuto && state.lineBet > (steps[0] as number));
-    this.proxies.plus.disabled = !(idle && noAuto && state.lineBet < maxBet);
-    this.proxies.maxBet.disabled = !(idle && noAuto && state.lineBet < maxBet);
+    this.proxies.minus.disabled = !(betOn && state.lineBet > (steps[0] as number));
+    this.proxies.plus.disabled = !(betOn && state.lineBet < maxBet);
+    this.proxies.maxBet.disabled = !(betOn && state.lineBet < maxBet);
     this.proxies.spin.disabled = !isSpinOn(state);
     // The active Hold control keeps working through the whole autoplay.
     this.proxies.auto.disabled = !(idle || !noAuto);

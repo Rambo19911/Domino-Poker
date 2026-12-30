@@ -34,6 +34,11 @@ export interface GameState {
   readonly lastWin: Coins;
   readonly autoSpin: AutoSpinState | null;
   readonly pendingSpin: SpinResult | null;
+  /**
+   * The spin that was sent, until the server has told what became of it: its bet may be taken. It was sent at `lineBet`,
+   * so that stays as it is (`canChangeBet`), and the next spin asks for this one again.
+   */
+  readonly unansweredSpinId: string | null;
   readonly error: SpinError | null;
 }
 
@@ -43,6 +48,10 @@ export interface GameState {
  */
 export function isSpinOn({ phase }: GameState): boolean {
   return phase === 'IDLE' || phase === 'REQUESTING';
+}
+
+export function canChangeBet({ phase, autoSpin, unansweredSpinId }: GameState): boolean {
+  return phase === 'IDLE' && autoSpin === null && unansweredSpinId === null;
 }
 
 export function totalBetOf(lineBet: LineBet): Coins {

@@ -337,6 +337,49 @@ test("auto spins cannot be picked while a spin waits for its answer, and a refus
   await answer(5, "continue");
 });
 
+test("a spin whose answer is lost keeps its bet on the screen, and the next press shows that spin", async ({ page }) => {
+  test.setTimeout(120_000);
+  const asked: { readonly spinId: string; readonly lineBet: number }[] = [];
+  const taken: { readonly applied: boolean; readonly balance: number }[] = [];
+  await page.route("**/slots/spin", async (route) => {
+    asked.push(route.request().postDataJSON());
+    // The server takes the bet, its answer is lost, and the line stays down for the game's own second try.
+    if (asked.length === 2) return route.abort();
+    const response = await route.fetch();
+    taken.push(await response.json());
+    return asked.length === 1 ? route.abort() : route.fulfill({ response });
+  });
+  await signIn(page);
+  await page.goto("/");
+  await page.locator(".lobbySlotsButton").click();
+  const spin = page.getByRole("button", { name: "Spin", exact: true });
+  await expect(spin).toBeEnabled({ timeout: 90_000 });
+  const pressDrawnMaxBet = async () => {
+    const { x, y, width, height } = await onPage(page, HUD_HIT_AREAS.maxBet);
+    await page.mouse.click(x + width / 2, y + height / 2);
+  };
+  const totalBet = page.getByText(/^Total bet:/u);
+
+  await spin.press("Enter");
+  await expect(page.getByText("CONNECTION LOST — SPIN NOT CONFIRMED")).toBeVisible();
+  await pressDrawnMaxBet();
+  await expect(totalBet).toHaveText("Total bet: 220 coins");
+  const canvas = page.locator(".slotsGameRoot canvas");
+  expect(await canvas.evaluate((drawing) => getComputedStyle(drawing).cursor), "over the drawn button").not.toBe("pointer");
+
+  // The game takes no second press within 250 ms of the first.
+  await expect.poll(async () => {
+    await spin.press("Enter");
+    return asked.length;
+  }).toBe(3);
+  await expect(page.getByRole("button", { name: "Maximum bet" })).toBeEnabled({ timeout: 30_000 });
+  expect(asked).toEqual([asked[0], asked[0], asked[0]]);
+  expect(taken.map(({ applied }) => applied), "bets taken").toEqual([true, false]);
+  await expect(page.getByText(/^Balance:/u)).toHaveText(`Balance: ${taken[1]!.balance.toLocaleString("en-US")} coins`);
+  await pressDrawnMaxBet();
+  await expect(totalBet).toHaveText("Total bet: 2,200 coins");
+});
+
 test("the numbers are still there after the graphics card was gone for a moment", async ({ page }) => {
   test.setTimeout(120_000);
   await signIn(page);

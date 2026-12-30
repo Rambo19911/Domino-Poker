@@ -2,7 +2,7 @@ import { SLOT_MATH_CONFIG } from '@domino-poker/core/slots';
 import type { LineBet } from '@domino-poker/core/slots';
 import type { SpinResult } from '@domino-poker/core/slots';
 import { AUTO_SPIN_OPTIONS } from '../config/presentation';
-import { totalBetOf, type GameState, type SpinError } from './gameState';
+import { canChangeBet, totalBetOf, type GameState, type SpinError } from './gameState';
 import type { GameStore } from './GameStore';
 
 /** Servera atbilde vienam griezienam, jau normalizēta kontrolierim. */
@@ -43,6 +43,15 @@ const FAILURE_ERRORS: Readonly<Record<SpinFailure['reason'], SpinError>> = {
   network: 'SPIN_FAILED',
   failed: 'SPIN_FAILED',
 };
+
+/** Whether the server may have played a spin that ended so, now or when it was sent before (`resent`). */
+function mayBePlayed(reason: SpinFailure['reason'], resent: boolean): boolean {
+  // Looked for by its id, and not there.
+  if (reason === 'insufficient') return false;
+  // Refused before anybody looked for the spin: that says nothing of the time before.
+  if (reason === 'unauthorized' || reason === 'rate_limited') return resent;
+  return true;
+}
 
 /**
  * Owns every state transition (plan sections 8-10).
@@ -91,13 +100,6 @@ export class GameController {
   /** Servera bilance, ko lobijs vēl nav redzējis (grieziens norēķināts, ruļļi griežas). */
   private unpublishedBalance: number | null = null;
 
-  /**
-   * Vēl neatrisināts `spinId`: pieprasījums, kas beidzās ar tīkla kļūmi, VARĒJA būt
-   * nostrādājis serverī. Nākamais mēģinājums lieto to pašu id, tāpēc serveris atdod
-   * ierakstīto iznākumu, nevis paņem otru likmi. Notīrās tikai pēc skaidras atbildes.
-   */
-  private unresolvedSpinId: string | null = null;
-
   /** Sāk sesiju ar konta bilanci; režģis paliek tukšs, līdz pirmajam griezienam. */
   boot(balance: number): void {
     this.store.patch({
@@ -107,6 +109,7 @@ export class GameController {
       lastWin: 0n,
       autoSpin: null,
       pendingSpin: null,
+      unansweredSpinId: null,
       error: null,
     });
   }
@@ -120,7 +123,7 @@ export class GameController {
     // Pirmais sargs ir `disposed`, ne fāze: Auto Spin dialogam ir 150 ms aizture, un
     // bez šī lietotājs, kas aizver dialogu tās laikā, joprojām noliktu ĪSTU likmi.
     if (this.disposed || this.state.phase !== 'IDLE') return false;
-    const lineBet = this.state.lineBet;
+    const { lineBet, unansweredSpinId } = this.state;
     // Pietiekamību izlemj TIKAI serveris (D1). Agrāk šeit bija lokāla ātrā pārbaude,
     // bet tā radīja strupceļu: ja lokālā bilance bija novecojusi UZ LEJU, pieprasījums
     // nekad netika izsūtīts, tāpēc arī neviena servera atbilde to nevarēja izlabot —
@@ -131,21 +134,21 @@ export class GameController {
 
     // Until the answer is there nothing else can be begun or chosen: no second spin, no auto spins, no rules, no other bet.
     // The refusal of the spin before is over: if this one is refused for the same reason, that is told anew.
-    this.store.patch({ phase: 'REQUESTING', error: null });
-    // Neatrisināts id no iepriekšējās tīkla kļūmes tiek LIETOTS ATKĀRTOTI: tā likme,
-    // iespējams, jau ir noņemta, un jauns id nozīmētu otru likmi par to pašu klikšķi.
-    const spinId = this.unresolvedSpinId ?? this.createSpinId();
+    // Neatbildēta grieziena id tiek LIETOTS ATKĀRTOTI: tā likme, iespējams, jau ir noņemta,
+    // un jauns id nozīmētu otru likmi par to pašu klikšķi.
+    const spinId = unansweredSpinId ?? this.createSpinId();
+    let resent = unansweredSpinId !== null;
+    this.store.patch({ phase: 'REQUESTING', unansweredSpinId: spinId, error: null });
     try {
       let response = await this.spin(spinId, lineBet);
       // Atkārtojums NEDRĪKST notikt pēc `dispose`: ja pirmais pieprasījums serveri
       // nekad nesasniedza, atkārtojums noliktu PIRMO īsto likmi uz jau aizvērtas
       // spēles. `disposed` sargs `requestSpin` sākumā to nesedz — mēs jau esam
-      // await iekšienē. Id paliek rezervēts zemāk, tāpēc likme netiek pazaudēta.
+      // await iekšienē.
       if (!response.ok && response.reason === 'network' && !this.disposed) {
+        resent = true;
         response = await this.spin(spinId, lineBet);
       }
-      // Tīkla kļūme ir NESKAIDRA — id paliek rezervēts nākamajam mēģinājumam.
-      this.unresolvedSpinId = !response.ok && response.reason === 'network' ? spinId : null;
       if (!response.ok) {
         if (this.disposed) {
           // Novēlots noraidījums pēc aizvēršanas. HUD vairs nav, tāpēc store NETIEK
@@ -155,6 +158,7 @@ export class GameController {
           if (response.balance !== undefined) this.onBalanceChange?.(response.balance);
           return false;
         }
+        if (!mayBePlayed(response.reason, resent)) this.store.patch({ unansweredSpinId: null });
         this.fail(response);
         return false;
       }
@@ -174,6 +178,7 @@ export class GameController {
         // Serveris atdod GALA bilanci; grieziena laikā rāda stāvokli pēc likmes.
         balance: BigInt(balance - payout),
         pendingSpin: result,
+        unansweredSpinId: null,
         error: null,
         // YOUR WIN resets when the spin starts so the settle count-up always
         // rises from zero (UI/UX 9.3); the new total arrives at settlement.
@@ -237,16 +242,12 @@ export class GameController {
 
   // --- Bet controls: IDLE only, never during Auto Spin (plan section 10.6) ---
 
-  private canChangeBet(): boolean {
-    return this.state.phase === 'IDLE' && this.state.autoSpin === null;
-  }
-
   private setLineBet(lineBet: LineBet): void {
     this.store.patch({ lineBet });
   }
 
   betMinus(): boolean {
-    if (!this.canChangeBet()) return false;
+    if (!canChangeBet(this.state)) return false;
     const steps = SLOT_MATH_CONFIG.lineBetSteps;
     const index = steps.indexOf(this.state.lineBet);
     if (index <= 0) return false;
@@ -255,7 +256,7 @@ export class GameController {
   }
 
   betPlus(): boolean {
-    if (!this.canChangeBet()) return false;
+    if (!canChangeBet(this.state)) return false;
     const steps = SLOT_MATH_CONFIG.lineBetSteps;
     const index = steps.indexOf(this.state.lineBet);
     if (index < 0 || index >= steps.length - 1) return false;
@@ -264,7 +265,7 @@ export class GameController {
   }
 
   maxBet(): boolean {
-    if (!this.canChangeBet()) return false;
+    if (!canChangeBet(this.state)) return false;
     const max = SLOT_MATH_CONFIG.lineBetSteps[SLOT_MATH_CONFIG.lineBetSteps.length - 1] as LineBet;
     if (this.state.lineBet === max) return false;
     this.setLineBet(max);
@@ -327,6 +328,7 @@ export function createInitialState(): GameState {
     lastWin: 0n,
     autoSpin: null,
     pendingSpin: null,
+    unansweredSpinId: null,
     error: null,
   };
 }

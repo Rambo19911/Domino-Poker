@@ -23,6 +23,8 @@ function slowServer(ms: number) {
 
 /** What must not be chosen while a spin runs. */
 const CHOICES: readonly SlotsButton[] = ["Auto spin", "Game rules and paytable", "Decrease bet", "Increase bet", "Maximum bet"];
+/** What a spin gives back that nobody knows the end of: its bet stays (`unansweredSpin.test.ts`). */
+const ALL_BUT_THE_BET = CHOICES.slice(0, 2);
 
 describe("Domino Slots while a spin waits for the server's answer", () => {
   beforeEach(() => {
@@ -69,7 +71,13 @@ describe("Domino Slots while a spin waits for the server's answer", () => {
     expect(asked).toHaveLength(1);
   });
 
-  it.each<SpinFailure["reason"]>(["insufficient", "unauthorized", "rate_limited", "network", "failed"])("gives everything back when it is refused: %s", async (reason) => {
+  it.each<[SpinFailure["reason"], readonly SlotsButton[]]>([
+    ["insufficient", CHOICES],
+    ["unauthorized", CHOICES],
+    ["rate_limited", CHOICES],
+    ["network", ALL_BUT_THE_BET],
+    ["failed", ALL_BUT_THE_BET]
+  ])("gives back what can be chosen when it ends without a result: %s", async (reason, givenBack) => {
     const game = openGame();
     game.press("Increase bet");
     game.press("Spin");
@@ -80,16 +88,16 @@ describe("Domino Slots while a spin waits for the server's answer", () => {
 
     await game.answer({ ok: false, reason });
     expect(game.isOn("Spin")).toBe(true);
-    expect(CHOICES.filter(game.isOn)).toEqual(CHOICES);
+    expect(CHOICES.filter(game.isOn)).toEqual(givenBack);
   });
 
-  it("gives everything back when the answer cannot be read", async () => {
+  it("gives back all but the bet when the answer cannot be read", async () => {
     const told = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const game = openGame(() => Promise.reject(new Error("no JSON")));
     game.press("Increase bet");
     game.press("Spin");
     await vi.advanceTimersByTimeAsync(0);
-    expect(CHOICES.filter(game.isOn)).toEqual(CHOICES);
+    expect(CHOICES.filter(game.isOn)).toEqual(ALL_BUT_THE_BET);
     expect(told).toHaveBeenCalledOnce();
     told.mockRestore();
   });

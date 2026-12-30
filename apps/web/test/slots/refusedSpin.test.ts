@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpinFailure, SpinResponse } from "../../components/slots/app/GameController";
 import { openGame } from "./openGame";
 
-const LOST = "CONNECTION PROBLEM — SPIN NOT PLACED";
+const LOST = "CONNECTION LOST — SPIN NOT CONFIRMED";
 const refusedFor = (reason: SpinFailure["reason"]): SpinResponse => ({ ok: false, reason });
 
 describe("a refused spin of Domino Slots", () => {
