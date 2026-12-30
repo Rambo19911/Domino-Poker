@@ -3,7 +3,7 @@
  * that costs. The only place that knows it, for the page that shows a price and for the server
  * that takes it.
  */
-import { STORE_CATALOG, type SeasonId, type StoreItem } from "./store-catalog.js";
+import { STORE_CATALOG, type SeasonId, type SoldItem } from "./store-catalog.js";
 
 /** By name, not derived from `item.season`: a fifth item added one day would take the look from those who have it. */
 export const SEASON_SETS: Readonly<Record<SeasonId, readonly string[]>> = {
@@ -20,7 +20,7 @@ export interface SeasonSet {
   readonly have: number;
   readonly need: number;
   /** What is missing, each with what is paid for it when all that is missing is bought at once. */
-  readonly missing: readonly { readonly item: StoreItem; readonly price: number }[];
+  readonly missing: readonly { readonly item: SoldItem; readonly price: number }[];
   /** What the missing goods cost one by one, and what they cost at once. The same unless `have` is 0. */
   readonly oneByOne: number;
   readonly price: number;

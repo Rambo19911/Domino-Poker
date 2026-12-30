@@ -1,6 +1,6 @@
 "use client";
 
-import { getStoreItem, REWARDS, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
+import { getStoreItem, REWARDS, type SoldKind, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
 import type { ReactNode, Ref } from "react";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
@@ -69,7 +69,7 @@ export function ShopSection({ ref, kind, items, phone, pickedId, onPick, onPutAw
       ref={ref}
       labels={t}
       phone={phone}
-      shelf={status === "loading" ? undefined : `store.${kind}`}
+      shelf={status === "loading" || !isSold(kind) ? undefined : `store.${kind}`}
       panel={shown === undefined ? null : panelOf(kind, shown, rest, { sets, onPickItem })}
       onPutAway={onPutAway}
     >
@@ -94,8 +94,12 @@ export function ShopSection({ ref, kind, items, phone, pickedId, onPick, onPutAw
 const shownOf = (cards: readonly ShownItem[], pickedId: string | undefined, phone: boolean): ShownItem | undefined =>
   cards.find(({ id }) => id === pickedId) ?? (phone ? undefined : cards.find(({ item }) => item !== null));
 
+/** The names on plates are words, though a plate that the game does not draw yet is a picture among them. */
 const hasPictures = (kind: StoreItemKind, items: readonly StoreItem[]): boolean =>
-  kind === "sound_pack" || kind === "sticker_pack" || items.some((item) => cardPicture(kind, item) !== undefined);
+  kind === "sound_pack" || kind === "sticker_pack" || (kind !== "nameplate" && items.some((item) => cardPicture(kind, item) !== undefined));
+
+/** The other two kinds are one thing each, and have no shelf of their own. */
+const isSold = (kind: StoreItemKind): kind is SoldKind => kind !== "entrance" && kind !== "eye";
 
 /** Stand where the cards will, until the server has answered. */
 export function waitingCards(count: number): ReactNode {
@@ -147,13 +151,15 @@ function cardsOf(kind: StoreItemKind, items: readonly StoreItem[], sets: readonl
   const standard = standardState(kind, shopper.loadout);
   const looks = sets.filter(({ item }) => item.kind === kind).map((set) => shownSet(set, locale));
   // The look of a whole collection is a reward too: it has its card already.
-  const rewards = REWARDS.filter((reward) => reward.kind === kind && shopper.owned?.includes(reward.id) === true && !looks.some(({ id }) => id === reward.id));
+  // So has what the crystal of a team opens, which is shown to all.
+  const isThere = (id: string): boolean => looks.some((look) => look.id === id) || items.some((item) => item.id === id);
+  const rewards = REWARDS.filter((reward) => reward.kind === kind && shopper.owned?.includes(reward.id) === true && !isThere(reward.id));
   const single = (item: StoreItem): ShownItem => shownItem(item, shopper);
   return [...(standard === undefined ? [] : [{ id: STANDARD, item: null, state: standard }]), ...items.map(single), ...looks, ...rewards.map(single)];
 }
 
 /** The item a locked one waits for, and the way to it. */
 function firstOf(state: ItemState, open: (item: StoreItem) => void): { readonly name: string; readonly onPick: () => void } | null {
-  const item = state.kind === "locked" ? getStoreItem(state.requires) : undefined;
+  const item = state.kind === "locked" && state.requires !== undefined ? getStoreItem(state.requires) : undefined;
   return item === undefined ? null : { name: item.name, onPick: () => open(item) };
 }

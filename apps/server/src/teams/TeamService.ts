@@ -123,7 +123,7 @@ export class TeamService {
     if (team === undefined) return toNobodysMember(await this.teams.departureOf(userId), await this.teams.applicationsOf(userId, now));
     const trust = await this.trustOf(userId);
     const depositNeeds = trust === "gone" || isTrusted(trust) ? null : trust;
-    const looks = await looksOf(this.options.db, team.members.map((mate) => mate.userId));
+    const looks = await looksOf(this.options.db, team.teamId, now);
     return toMember(team, userId, { now, absentSince: absentSince(now, this.startedAt), arePayoutsOn: arePayoutsOn(), isCrystalOn: isCrystalOn(), depositNeeds, looks });
   }
 
@@ -173,10 +173,15 @@ export class TeamService {
     if (team !== undefined) await this.isLedWell(team, now);
   }
 
-  /** An account was banned. Also a team it does not lead is looked at once it is held: at this moment it may be handed to it. */
+  /**
+   * An account was banned. Also a team it does not lead is looked at once it is held: at this moment it may be handed to it.
+   * The team is told in any case: what its crystal opens is not the account's any more, at any table of any server.
+   */
   async wasBanned(userId: string): Promise<void> {
     const team = await this.teams.leadership(userId, this.options.clock());
-    if (team !== undefined) await this.checkLeader(team.teamId);
+    if (team === undefined) return;
+    this.options.tell({ teamId: team.teamId });
+    await this.checkLeader(team.teamId);
   }
 
   /** False: somebody else leads the team from now on, or it is gone. Nothing is written or locked where nothing changes. */

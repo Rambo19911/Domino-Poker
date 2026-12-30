@@ -1,4 +1,4 @@
-import { getStoreItem, SAGE_ITEM_IDS, STORE_CATALOG, type StoreItem } from "@domino-poker/shared";
+import { CRYSTAL_BONUSES, getStoreItem, SAGE_ITEM_IDS, STORE_CATALOG, type StoreItem } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { itemState, type Shopper } from "../../lib/store/itemState";
@@ -15,6 +15,7 @@ const frost = item("frame.sapphire-frost");
 const [apprentice, tactician, sage, analyst, lab] = SAGE_ITEM_IDS.map(item) as [StoreItem, StoreItem, StoreItem, StoreItem, StoreItem];
 const analystToCome: StoreItem = { ...analyst, hidden: true };
 const labToCome: StoreItem = { ...lab, hidden: true };
+const [, plate, , , , , , , , eye] = CRYSTAL_BONUSES as unknown as readonly StoreItem[] as [StoreItem, StoreItem, StoreItem, StoreItem, StoreItem, StoreItem, StoreItem, StoreItem, StoreItem, StoreItem];
 const needsSteel: StoreItem = { ...casino, id: "frame.gold-casino", requires: steel.id };
 
 const rich: Shopper = { signedIn: true, balance: 1_000_000, owned: [], loadout: {}, season: "summer" };
@@ -44,6 +45,12 @@ describe("the state of an item", () => {
     ["is the level after those", analyst, { ...rich, balance: 2_500_000, owned: ["bot.supportHuman"] }, { kind: "forSale", askFirst: true }],
     ["is a level still to come", analystToCome, { ...rich, owned: ["bot.supportHuman"] }, { kind: "soon" }],
     ["is a level still to come, for a guest", labToCome, guest, { kind: "soon" }],
+    ["is opened by a crystal of a higher level", plate, rich, { kind: "locked", level: 22 }],
+    ["is opened by a crystal, for a guest", eye, guest, { kind: "locked", level: 30 }],
+    ["is opened by a crystal, before anything is known", plate, { ...rich, balance: null, owned: null, loadout: null }, { kind: "locked", level: 22 }],
+    ["has been opened by the crystal", plate, { ...rich, owned: [plate.id] }, { kind: "ownedToWear" }],
+    ["has been opened by the crystal and is worn", plate, { ...rich, owned: [plate.id], loadout: { plate: plate.id } }, { kind: "worn" }],
+    ["has been opened by the crystal and is not for wearing", eye, { ...rich, owned: [eye.id] }, { kind: "owned" }],
     ["waits for the balance", steel, { ...rich, balance: null }, { kind: "loading" }]
   ])("%s", (_what, what, shopper, state) => {
     expect(itemState(what, shopper)).toEqual(state);

@@ -7,6 +7,7 @@ import {
   REWARDS,
   vaultString,
   type ListLook,
+  type LoadoutCheck,
   type LoadoutChoice,
   type LoadoutError,
   type PublicLoadout,
@@ -45,7 +46,7 @@ export interface LoadoutServiceOptions extends DeedSources {
   /** The crest of the team the account is in now. It asks nothing of the database; left out, nobody wears one. */
   readonly crestOf?: (userId: string) => WornCrest | undefined;
   /** Told whenever a player's look may have changed; `resolvePublicLoadout` then reads the new one. */
-  readonly onChange?: (userId: string) => void;
+  readonly onChange?: (userId: string) => unknown;
 }
 
 function viewOf(stored: unknown, owned: readonly string[]): LoadoutView {
@@ -104,12 +105,18 @@ export class LoadoutService {
   async save(userId: string, raw: unknown): Promise<SaveLoadoutResult> {
     const { store, wallet, clock } = this.options;
     const owned = await this.ownedFor(raw, await wallet.listOwnedItems(userId), userId);
-    const check = checkLoadout(raw, owned);
+    const check = await this.check(userId, raw, owned);
     if (!check.ok) return check;
     await store.putLoadout(userId, check.loadout, clock());
     this.forget(userId);
     const view = viewOf(check.loadout, owned);
     return { ok: true, view: { ...view, public: this.withCrest(userId, view.public) } };
+  }
+
+  /** What is worn now is asked for only when something in the new choice is not the player's: they may have lost it since their page read it. */
+  private async check(userId: string, raw: unknown, owned: readonly string[]): Promise<LoadoutCheck> {
+    const check = checkLoadout(raw, owned);
+    return check.ok ? check : checkLoadout(raw, owned, await this.options.store.getLoadout(userId));
   }
 
   /**
@@ -160,9 +167,9 @@ export class LoadoutService {
     return looks;
   };
 
-  /** The player's look may have changed: the next `resolvePublicLoadout` reads it again, and `onChange` is told. */
-  forget(userId: string): void {
+  /** The player's look may have changed: the next `resolvePublicLoadout` reads it again, and `onChange` is told. Its answer is given back, for who waits until the tables have the new one. */
+  forget(userId: string): unknown {
     this.remembered.delete(userId);
-    this.options.onChange?.(userId);
+    return this.options.onChange?.(userId);
   }
 }

@@ -24,7 +24,12 @@ export type StoreItemKind =
   | "slam_fx"
   | "victory_fx"
   | "sticker_pack"
-  | "vault_tier";
+  | "vault_tier"
+  | "entrance"
+  | "eye";
+
+/** The kinds the store sells. The other two are only opened by the crystal of a team. */
+export type SoldKind = Exclude<StoreItemKind, "entrance" | "eye">;
 
 export type SeasonId = "winter" | "spring" | "summer" | "autumn";
 
@@ -44,6 +49,11 @@ export interface StoreItem {
   readonly hidden?: true;
   /** No longer sold, but still works for its owners. */
   readonly retired?: true;
+}
+
+/** An item that is sold. */
+export interface SoldItem extends StoreItem {
+  readonly kind: SoldKind;
 }
 
 /** Pērkamo tēmu slugi — atbilst web `ThemeId` ne-bezmaksas tēmām (Default ir bezmaksas, nav šeit). */
@@ -78,7 +88,7 @@ export function themeItemId(slug: ThemeSlug): string {
  */
 export const SUPPORT_HUMAN_ITEM_ID = "bot.supportHuman";
 
-export const STORE_CATALOG: readonly StoreItem[] = [
+export const STORE_CATALOG: readonly SoldItem[] = [
   ...THEME_SLUGS.map((slug) => ({
     id: themeItemId(slug),
     kind: "theme" as const,
@@ -203,8 +213,8 @@ export const STORE_CATALOG: readonly StoreItem[] = [
 /** Kataloga prece pēc id, vai `undefined`, ja nezināma (serveris noraida pirkumu ar 400). */
 export function getStoreItem(
   id: string,
-  catalog: readonly StoreItem[] = STORE_CATALOG
-): StoreItem | undefined {
+  catalog: readonly SoldItem[] = STORE_CATALOG
+): SoldItem | undefined {
   return catalog.find((item) => item.id === id);
 }
 

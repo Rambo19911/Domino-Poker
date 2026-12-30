@@ -1,13 +1,16 @@
-import { FRIENDS_CONFIG, parcelThing, type OpenedParcel, type ParcelRefusal, type Parcels, type ParcelWhy } from "@domino-poker/shared";
+import { crystalBonus, FRIENDS_CONFIG, parcelThing, type OpenedParcel, type ParcelRefusal, type Parcels, type ParcelWhy } from "@domino-poker/shared";
 
 import { failureKind } from "../cup/failureKind.js";
 import type { ProfileService } from "../profile/ProfileService.js";
 import { ParcelStore, type OwnedThing } from "../storage/ParcelStore.js";
 import type { ScriptRunner } from "../storage/script.js";
+import type { TeamFacts } from "../teams/TeamFacts.js";
 
 export interface ParcelServiceOptions {
   readonly db: ScriptRunner;
   readonly profiles: Pick<ProfileService, "belongings">;
+  /** Of which team a bonus of the crystal is; without it, none is given. */
+  readonly teams?: Pick<TeamFacts, "factsOf"> | undefined;
   /** A box was opened: every page of the account is told, for it may be on others too. */
   readonly onOpened: (userId: string, opened: OpenedParcel) => void;
   /** A thing that was earned waits in a new box: every page of the account is told. */
@@ -23,6 +26,13 @@ const EARNED_BY: Readonly<Record<string, ParcelWhy>> = {
   "trophy.club-host": { of: "friendsPlay", count: FRIENDS_CONFIG.hostSteps.trophy }
 };
 
+/** `team`: the one they are in. Undefined: a bonus of a team that they have left since it was asked what they own. */
+function whyOf(item: string, team: string | undefined): ParcelWhy | undefined {
+  const bonus = crystalBonus(item);
+  if (bonus === undefined) return EARNED_BY[item] ?? { of: "newThing" };
+  return team === undefined ? undefined : { of: "crystalBack", team, level: bonus.level };
+}
+
 /** What waits for a player to be opened, whatever earned it. A new thing needs nothing here: it is found among what the player owns. */
 export class ParcelService {
   private readonly parcels: ParcelStore;
@@ -32,7 +42,10 @@ export class ParcelService {
   }
 
   async waiting(userId: string): Promise<Parcels> {
-    return { parcels: await this.parcels.waiting(userId, await this.thingsOf(userId), this.options.clock()) };
+    const things = await this.thingsOf(userId);
+    const parcels = await this.parcels.waiting(userId, things, this.options.clock());
+    // Said as it is now: since a bonus was laid ready, the player may have gone over to another team.
+    return { parcels: parcels.map((parcel) => ({ ...parcel, why: things.find(({ item }) => item === parcel.item)?.why ?? parcel.why })) };
   }
 
   /**
@@ -50,7 +63,12 @@ export class ParcelService {
   /** What the account owns that comes in a box. */
   private async thingsOf(userId: string): Promise<readonly OwnedThing[]> {
     const { owned, trophies } = (await this.options.profiles.belongings(userId)) ?? { owned: [], trophies: [] };
-    return [...owned, ...trophies].filter((id) => parcelThing(id) !== undefined).map((item) => ({ item, why: EARNED_BY[item] ?? { of: "newThing" } }));
+    const things = [...owned, ...trophies].filter((id) => parcelThing(id) !== undefined);
+    const team = things.some((id) => crystalBonus(id) !== undefined) ? await this.options.teams?.factsOf(userId) : undefined;
+    return things.flatMap((item) => {
+      const why = whyOf(item, team?.team);
+      return why === undefined ? [] : [{ item, why }];
+    });
   }
 
   async open(userId: string, ref: string): Promise<OpenedParcel | ParcelRefusal> {

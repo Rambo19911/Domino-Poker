@@ -6,7 +6,7 @@ import { shownTitle } from "../../lib/auth/titleLabel";
 import { LOGO_SRC } from "../../lib/site";
 import { EmblemPicture } from "../../lib/store/EmblemPicture";
 import { useEarnedTitle, useLoadout } from "../../lib/store/LoadoutContext";
-import { artPath, sageLoopPath, scrimStyle, themeArt } from "../../lib/store/shopArt";
+import { artPath, isDrawn, picturePath, sageLoopPath, scrimStyle, themeArt } from "../../lib/store/shopArt";
 import { tableEmblem } from "../../lib/store/tableEmblem";
 import { MotionOfLook } from "../background/BackgroundMotion";
 import { DominoTileView, HiddenTile } from "../DominoTileView";
@@ -35,7 +35,7 @@ export interface PreviewProps {
   readonly locale: Locale;
 }
 
-/** How each kind of item looks on the player. A kind that is not here is shown by its picture. */
+/** How each kind of item looks on the player. A kind that is not here is shown by its picture, and so is what the game does not draw yet. */
 const PREVIEWS: Partial<Record<StoreItemKind, ComponentType<PreviewProps>>> = {
   avatar_frame: LookPreview,
   title: LookPreview,
@@ -49,13 +49,16 @@ const PREVIEWS: Partial<Record<StoreItemKind, ComponentType<PreviewProps>>> = {
   sound_pack: SoundArt,
   sticker_pack: StickersPreview,
   medallion: EmblemPreview,
-  bot_assistant: SagePreview
+  bot_assistant: SagePreview,
+  entrance: LookPreview
 };
 
 export function ItemPreview(shown: PreviewProps) {
-  const Preview = PREVIEWS[shown.kind] ?? PictureAlone;
+  // A still picture has neither the preview nor the place of its kind.
+  const kind = isDrawn(shown.item) ? shown.kind : undefined;
+  const Preview = (kind && PREVIEWS[kind]) ?? PictureAlone;
   return (
-    <div className="shopPreview" data-kind={shown.kind}>
+    <div className="shopPreview" data-kind={kind}>
       <Preview {...shown} />
     </div>
   );
@@ -124,7 +127,7 @@ function SagePreview(shown: PreviewProps) {
 
 /** An item that is not seen on the player. */
 function PictureAlone({ item }: PreviewProps) {
-  return item === null ? null : <img className="shopPreviewArt" src={artPath(item.id)} alt="" draggable={false} />;
+  return item === null ? null : <img className="shopPreviewArt" src={picturePath(item.id)} alt="" draggable={false} />;
 }
 
 /** The middle of a table, and who has opened the room it is in: the emblem is as bright as the whole table sees it there. */

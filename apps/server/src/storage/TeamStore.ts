@@ -1887,7 +1887,7 @@ export const mateRow = person.and(
 );
 
 /** True of an account that is banned. Both are written as the question names them. */
-const isBanned = (userId: string, now: string): string => `EXISTS (SELECT 1 FROM bans WHERE user_id = ${userId} AND ${isActiveBan(now)})`;
+export const isBanned = (userId: string, now: string): string => `EXISTS (SELECT 1 FROM bans WHERE user_id = ${userId} AND ${isActiveBan(now)})`;
 
 /** The members of a team, in no particular order. Of `team_members` nothing is read but by a question within, so that no lock is taken there. */
 export const matesOf = (teamId: string, now: number): Statement => ({

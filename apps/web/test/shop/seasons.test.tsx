@@ -240,7 +240,7 @@ describe("an item of a season among those of its kind", () => {
   it("is there in its season, and says which that is", async () => {
     await open();
     await click(tab("Backs"));
-    expect(names().slice(-2)).toEqual(["Crimson Deco", "Sapphire Frost"]);
+    expect(names().slice(-3)).toEqual(["Crimson Deco", "Sapphire Frost", "Frozen Crest"]);
     expect(tags()).toEqual(["Winter"]);
     await click(card("Sapphire Frost"));
     expect(offer()).toEqual(["Buy · 250,000"]);
@@ -250,7 +250,7 @@ describe("an item of a season among those of its kind", () => {
     owned = ["back.golden-sunburst"];
     await open();
     await click(tab("Backs"));
-    expect(names().slice(-2)).toEqual(["Sapphire Frost", "Golden Sunburst"]);
+    expect(names().slice(-3)).toEqual(["Sapphire Frost", "Golden Sunburst", "Frozen Crest"]);
     expect(tags()).toEqual(["Winter", "Summer"]);
     await click(card("Golden Sunburst"));
     await click(within(panel()).getByRole("button", { name: "Equip" }));
@@ -263,9 +263,9 @@ describe("a season that ends while the store is open", () => {
     await open();
     await click(tab("Backs"));
     await pass(SPRING - WINTER - 1_000);
-    expect(names().at(-1)).toBe("Sapphire Frost");
+    expect(names().at(-2)).toBe("Sapphire Frost");
     await pass(2_000);
-    expect(names().at(-1)).toBe("Emerald Scales");
+    expect(names().at(-2)).toBe("Emerald Scales");
     await click(tab("Club"));
     expect(club().dataset.season).toBe("spring");
     expect(names()).toEqual(NAMES.spring);
@@ -280,7 +280,7 @@ describe("a season that ends while the store is open", () => {
     await pass(DAY / 24);
     expect(offer()).toEqual(["Returns in December", "Out of season (off)"]);
     await click(card("Obsidian Hex"));
-    expect(names().slice(-2)).toEqual(["Crimson Deco", "Emerald Scales"]);
+    expect(names().slice(-3)).toEqual(["Crimson Deco", "Emerald Scales", "Frozen Crest"]);
   });
 
   it("refuses a purchase that came too late, takes no coins and says when the item returns", async () => {
@@ -642,7 +642,7 @@ describe("a season's whole collection", () => {
   describe("among the themes", () => {
     it("is one more card, with its price", async () => {
       await openThemes();
-      expect(names()).toEqual(["Default", "Twilight", "Rain Drops", "Pop Out", "Confetti", "Bubbles", "Luminous", "Winter"]);
+      expect(names()).toEqual(["Default", "Twilight", "Rain Drops", "Pop Out", "Confetti", "Bubbles", "Luminous", "Crystal Cave", "Winter"]);
       expect(cardSays("Winter")).toEqual(["Winter", "855,000"]);
       expect(within(panel()).getByRole("heading").textContent).toBe("Twilight");
       await click(card("Winter"));
@@ -695,7 +695,7 @@ describe("a season's whole collection", () => {
       ready = [];
       owned = [...ALL];
       await openThemes();
-      expect(names()).toEqual(["Default", "Twilight", "Rain Drops", "Pop Out", "Confetti", "Bubbles", "Luminous"]);
+      expect(names()).toEqual(["Default", "Twilight", "Rain Drops", "Pop Out", "Confetti", "Bubbles", "Luminous", "Crystal Cave"]);
       await click(tab("Tiles"));
       expect(within(panel()).queryByRole("button", { name: "Themes" })).toBeNull();
       await click(tab("Club"));

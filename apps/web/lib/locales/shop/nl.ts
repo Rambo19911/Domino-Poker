@@ -407,5 +407,12 @@ export const nl = {
 
   trophyTeamFounder: "Maak een team",
 
-  trophyCrystalKeeper: "Investeer {coins} munten in het kristal van je team voordat het level {level} bereikt"
+  trophyCrystalKeeper: "Investeer {coins} munten in het kristal van je team voordat het level {level} bereikt",
+
+  sectionEntrances: "Entrees",
+  aboutEntrances: "De hele tafel ziet het wanneer het potje begint.",
+  sectionEye: "Crystal Eye",
+  aboutEye: "Eén keer per ronde, tijdens je beurt, zie je één verborgen steen van een tegenstander. Alleen in Domino Poker.",
+  bonusLevel: "Level {level}",
+  bonusOf: "Level {level} van het teamkristal"
 } as const satisfies ShopMessages;

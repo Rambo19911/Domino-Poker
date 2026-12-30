@@ -43,7 +43,7 @@ describe("loadoutPlace", () => {
   });
 
   it("has no place for what is not worn", () => {
-    for (const kind of ["vault_tier", "sticker_pack", "bot_assistant"] as const) expect(loadoutPlace(kind)).toBeUndefined();
+    for (const kind of ["vault_tier", "sticker_pack", "bot_assistant", "eye"] as const) expect(loadoutPlace(kind)).toBeUndefined();
   });
 });
 
@@ -89,6 +89,23 @@ describe("checkLoadout", () => {
     expect(checkLoadout({ title: "title.night-owl", ...bad }, ownsAll)).toEqual({ ok: false, error });
   });
 
+  describe("with something in it that was worn and is not the player's any more", () => {
+    const [LOST, TITLE] = ["reward.frame.living", "title.night-owl"];
+
+    it("leaves that out and takes the rest: the page may not have heard of it yet", () => {
+      expect(checkLoadout({ frame: LOST, title: TITLE }, ownsAll, { frame: LOST })).toEqual({ ok: true, loadout: { title: TITLE } });
+      expect(checkLoadout({ frame: LOST }, ownsAll, { frame: LOST, title: TITLE })).toEqual({ ok: true, loadout: {} });
+    });
+
+    it("refuses what is put on only now, in that place or in another, and what is wrong besides", () => {
+      expect(checkLoadout({ frame: LOST, title: TITLE }, ownsAll)).toEqual({ ok: false, error: "not_owned" });
+      expect(checkLoadout({ frame: LOST }, ownsAll, { frame: "frame.astrolabe" })).toEqual({ ok: false, error: "not_owned" });
+      expect(checkLoadout({ frame: LOST, back: "back.crimson-deco" }, ownsAll, { frame: LOST })).toEqual({ ok: false, error: "not_owned" });
+      expect(checkLoadout({ frame: LOST, hat: "x" }, ownsAll, { frame: LOST })).toEqual({ ok: false, error: "unknown_field" });
+      expect(checkLoadout({ frame: LOST }, ownsAll, null)).toEqual({ ok: false, error: "not_owned" });
+    });
+  });
+
   it("refuses anything that is no object", () => {
     for (const raw of notObjects) expect(checkLoadout(raw, ownsAll)).toEqual({ ok: false, error: "not_an_object" });
   });
@@ -121,6 +138,14 @@ describe("publicLoadoutSchema", () => {
     { hat: "frame.clockwork" }
   ])("reads %j as the standard look and keeps the rest", (bad) => {
     expect(publicLoadoutSchema.parse({ ...bad, frame: "frame.clockwork" })).toEqual({ frame: "frame.clockwork" });
+  });
+});
+
+describe("the entrance", () => {
+  it("is seen by everybody at a table, and one this version does not know costs nothing of the rest", () => {
+    const look = { entrance: "reward.entrance.grand", frame: "frame.clockwork" };
+    expect(publicLoadoutSchema.parse(look)).toEqual(look);
+    for (const entrance of ["reward.entrance.of-tomorrow", "frame.clockwork", 7]) expect(publicLoadoutSchema.parse({ ...look, entrance })).toEqual({ frame: "frame.clockwork" });
   });
 });
 

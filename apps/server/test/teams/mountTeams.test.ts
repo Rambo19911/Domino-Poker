@@ -64,7 +64,7 @@ describe("the loop of Teams", () => {
     module = await mountTeams({
       db: storage, pictures: storage, accounts: storage, words: { list: () => [], filter: (text) => text }, onBalance: (...news) => told.push(news), onFounded: () => undefined, arePayoutsOn: () => arePayoutsOn, isCrystalOn: () => isCrystalOn,
       hub: { onlineSince: (userId) => here.get(userId), isOnline: (userId) => here.has(userId), toUser: (...news) => heard.push(news), circleChanged: (userId) => circles.push(userId) }, clock: () => now, log: (line) => log.push(line),
-      worn: new WornCrests({ db: storage, isOn: () => true, onChange: () => undefined }),
+      worn: new WornCrests({ db: storage, isOn: () => true, onChange: () => undefined, clock: () => 1 }),
       draw: async (design) => {
         await new Promise((resolve) => setTimeout(resolve, 5));
         drawn.push(crestCode(design));

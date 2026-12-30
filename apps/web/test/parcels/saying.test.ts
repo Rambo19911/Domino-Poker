@@ -1,4 +1,4 @@
-import { FRIENDS_CONFIG, parcelThing, REWARDS, THING_KINDS, TROPHY_IDS, type Parcel, type ParcelWhy } from "@domino-poker/shared";
+import { CRYSTAL_BONUSES, crystalBonus, FRIENDS_CONFIG, parcelThing, REWARDS, THING_KINDS, TROPHY_IDS, type Parcel, type ParcelWhy } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { locales } from "../../lib/i18n";
@@ -15,7 +15,9 @@ const REASONS: { readonly [Of in Exclude<ParcelWhy["of"], "newThing">]: Extract<
   friendsPlay: { of: "friendsPlay", count: 11 },
   crystalBack: { of: "crystalBack", team: LONGEST, level: 11 }
 };
-const THINGS = [...REWARDS.map(({ id }) => id), ...TROPHY_IDS].filter((id) => parcelThing(id) !== undefined);
+const IN_BOXES = [...REWARDS.map(({ id }) => id), ...TROPHY_IDS].filter((id) => parcelThing(id) !== undefined);
+/** Those whose name and kind say enough. */
+const THINGS = IN_BOXES.filter((id) => crystalBonus(id) === undefined);
 
 describe("what a parcel of the server says", () => {
   it("is what its coins are for, with the name in it", () => {
@@ -50,6 +52,23 @@ describe("what a parcel of the server says", () => {
     for (const { id, kind } of REWARDS.filter(({ id }) => id.startsWith("reward.title.") && !/lord|host/u.test(id))) expect(notes[id], `${id} ${kind}`).toBe("New title. Won in the Boss Arena");
   });
 
+  it("is of a thing that a team's crystal opened its name, its still picture, the level, and while they are in which team it is theirs", () => {
+    expect(sayingOf(parcel({ of: "crystalBack", team: "Night Owls", level: 23 }, "reward.frame.living"))!("en")).toEqual({
+      item: { name: "Living Frame", picture: "/assets/teams/bonus/B03-living-frame.avif" },
+      why: "Your crystal reached level 23",
+      note: "Yours while you are in Night Owls"
+    });
+    for (const { code: locale } of locales) {
+      for (const { id, name, level } of CRYSTAL_BONUSES) {
+        const { item, why, note } = sayingOf(parcel({ of: "crystalBack", team: LONGEST, level }, id))!(locale);
+        expect(item).toEqual({ name, picture: expect.stringMatching(/^\/assets\/teams\/bonus\/B\d\d-[a-z-]+\.avif$/u) });
+        expect(why, locale).toContain(String(level));
+        expect(note, locale).toContain(LONGEST);
+        expect(`${why} ${note}`, locale).not.toMatch(/[{}]|undefined/u);
+      }
+    }
+  });
+
   it("is whole in every language, for every reason and every thing there is", () => {
     for (const { code: locale } of locales) {
       for (const why of Object.values(REASONS)) {
@@ -72,9 +91,11 @@ describe("what a parcel of the server says", () => {
   it("is nothing for a thing this page does not know", () => {
     expect(sayingOf(parcel({ of: "newThing" }, "reward.title.of-next-year"))).toBeUndefined();
     expect(sayingOf(parcel({ of: "newThing" }))).toBeUndefined();
+    // Of a kind it has no words for, should a later server give one so.
+    expect(sayingOf(parcel({ of: "newThing" }, "reward.entrance.grand"))).toBeUndefined();
   });
 
   it("all kinds of things that come in a box are among those there are to earn", () => {
-    expect(new Set(THINGS.map((id) => parcelThing(id)!.kind))).toEqual(new Set(THING_KINDS));
+    expect(new Set(IN_BOXES.map((id) => parcelThing(id)!.kind))).toEqual(new Set(THING_KINDS));
   });
 });

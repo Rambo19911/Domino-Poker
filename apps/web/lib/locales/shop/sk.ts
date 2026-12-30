@@ -407,5 +407,12 @@ export const sk = {
 
   trophyTeamFounder: "Vytvor tím",
 
-  trophyCrystalKeeper: "Investuj {coins} mincí do kryštálu svojho tímu, skôr než dosiahne úroveň {level}"
+  trophyCrystalKeeper: "Investuj {coins} mincí do kryštálu svojho tímu, skôr než dosiahne úroveň {level}",
+
+  sectionEntrances: "Nástupy",
+  aboutEntrances: "Celý stôl to vidí na začiatku hry.",
+  sectionEye: "Crystal Eye",
+  aboutEye: "Raz za kolo, keď ste na ťahu, uvidíte jeden skrytý kameň súpera. Len v hre Domino Poker.",
+  bonusLevel: "Úroveň {level}",
+  bonusOf: "Úroveň {level} tímového kryštálu"
 } as const satisfies ShopMessages;

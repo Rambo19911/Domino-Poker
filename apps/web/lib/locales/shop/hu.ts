@@ -407,5 +407,12 @@ export const hu = {
 
   trophyTeamFounder: "Hozz létre egy csapatot",
 
-  trophyCrystalKeeper: "Fektess be {coins} érmét a csapatod kristályába, mielőtt eléri a {level}. szintet"
+  trophyCrystalKeeper: "Fektess be {coins} érmét a csapatod kristályába, mielőtt eléri a {level}. szintet",
+
+  sectionEntrances: "Bevonulások",
+  aboutEntrances: "Az egész asztal látja, amikor elkezdődik a játék.",
+  sectionEye: "Crystal Eye",
+  aboutEye: "Körönként egyszer, amikor te jössz, láthatod egy ellenfél egyik rejtett kövét. Csak a Domino Pokerben.",
+  bonusLevel: "{level}. szint",
+  bonusOf: "A csapat kristályának {level}. szintje"
 } as const satisfies ShopMessages;

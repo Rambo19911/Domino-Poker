@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { BOSS_TICKETS, bossPoints, STARTING_COINS, type BossTicketTier, type StoreItem, type StoreItemKind, type TreeRecord } from "@domino-poker/shared";
+import { BOSS_TICKETS, bossPoints, STARTING_COINS, type BossTicketTier, type SoldItem, type SoldKind, type TreeRecord } from "@domino-poker/shared";
 
 import type { BossTicketStore, BuyBossTicketResult } from "../storage/BossTicketStore.js";
 import type { ApplyLedgersResult, CoinStore, LedgerEntryInput, Spend, SpendResult } from "../storage/CoinStore.js";
@@ -15,7 +15,7 @@ export type PurchaseReason = "theme_purchase" | "bot_purchase" | "store_purchase
  * from these same reasons, so a kind that can be bought can also be owned. Themes and the
  * bot keep the reasons their existing purchases already have.
  */
-export const PURCHASE_REASON: Readonly<Record<StoreItemKind, PurchaseReason>> = {
+export const PURCHASE_REASON: Readonly<Record<SoldKind, PurchaseReason>> = {
   theme: "theme_purchase",
   bot_assistant: "bot_purchase",
   tile_back: "store_purchase",
@@ -40,7 +40,7 @@ const TREE_FRUIT_REF = "tree:";
 
 /** A good and what is paid for it here, which is not always its price in the catalogue. */
 export interface PricedGood {
-  readonly item: Pick<StoreItem, "id" | "kind">;
+  readonly item: Pick<SoldItem, "id" | "kind">;
   readonly price: number;
 }
 

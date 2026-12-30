@@ -10,7 +10,7 @@ const KEYS = Object.keys(en) as (keyof ShopMessages)[];
 const CODES = locales.map((entry) => entry.code as Locale);
 
 /** A name that stays as it is in every language, and a number that many write alike. */
-const SAME_EVERYWHERE: ReadonlySet<string> = new Set(["Club", "−{percent}%"]);
+const SAME_EVERYWHERE: ReadonlySet<string> = new Set(["Club", "−{percent}%", "Crystal Eye"]);
 /** Words a language writes as English does. */
 const SAME_WORD: Partial<Record<Locale, readonly string[]>> = {
   de: ["Standard", "Gold", "Finalist", "Tickets", "Winter"],
@@ -19,7 +19,7 @@ const SAME_WORD: Partial<Record<Locale, readonly string[]>> = {
   no: ["Standard", "Finalist", "Pause", "Start", "Send {gift} · {price}"],
   da: ["Standard", "Finalist", "Pause", "Start", "Send {gift} · {price}", "{count} point"],
   it: ["Standard"],
-  nl: ["Banners", "Stickers", "Week", "Finalist", "Tickets", "Winter"],
+  nl: ["Banners", "Stickers", "Week", "Finalist", "Tickets", "Winter", "Level {level}"],
   pl: ["Standard", "Patron"],
   ro: ["Standard", "Finalist"],
   pt: ["Banners"],

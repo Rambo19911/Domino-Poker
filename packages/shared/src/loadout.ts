@@ -22,7 +22,8 @@ const PUBLIC_PLACES = {
   medallion: "medallion",
   banner: "banner",
   slam: "slam_fx",
-  victory: "victory_fx"
+  victory: "victory_fx",
+  entrance: "entrance"
 } as const satisfies Record<string, StoreItemKind>;
 
 /** The same for what only the player sees or hears. */
@@ -106,6 +107,7 @@ export const publicLoadoutSchema = z.object({
   banner: worn("banner"),
   slam: worn("slam"),
   victory: worn("victory"),
+  entrance: worn("entrance"),
   vault: z.string().regex(VAULT_PATTERN).optional().catch(undefined),
   crest: z
     .object({ code: z.string().refine((code) => parseCrest(code) !== undefined), setting: z.literal(CREST_SETTINGS).catch(0) })
@@ -121,18 +123,21 @@ export type LoadoutCheck =
   | { readonly ok: true; readonly loadout: LoadoutChoice }
   | { readonly ok: false; readonly error: LoadoutError };
 
-/** Sorts a raw choice into what the player may wear and what is wrong with the rest. */
-function sortChoice(raw: unknown, owned: readonly string[]): { loadout: LoadoutChoice; errors: LoadoutError[] } {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+const isObject = (raw: unknown): raw is Readonly<Record<string, unknown>> => typeof raw === "object" && raw !== null && !Array.isArray(raw);
+
+/** Sorts a raw choice into what the player may wear and what is wrong with the rest. `before`: as in `checkLoadout`. */
+function sortChoice(raw: unknown, owned: readonly string[], before?: unknown): { loadout: LoadoutChoice; errors: LoadoutError[] } {
+  if (!isObject(raw)) {
     return { loadout: {}, errors: ["not_an_object"] };
   }
+  const worn = isObject(before) ? before : {};
   const loadout: { [P in Place]?: string } = {};
   const errors: LoadoutError[] = [];
   for (const [field, id] of Object.entries(raw)) {
     if (!isPlace(field)) errors.push("unknown_field");
     else if (typeof id !== "string" || !fits(field, id)) errors.push("wrong_item");
-    else if (!owned.includes(id)) errors.push("not_owned");
-    else loadout[field] = id;
+    else if (owned.includes(id)) loadout[field] = id;
+    else if (worn[field] !== id) errors.push("not_owned");
   }
   return { loadout, errors };
 }
@@ -142,9 +147,12 @@ export function cleanLoadout(raw: unknown, owned: readonly string[]): LoadoutCho
   return sortChoice(raw, owned).loadout;
 }
 
-/** For a choice about to be stored: one bad field refuses the whole of it. */
-export function checkLoadout(raw: unknown, owned: readonly string[]): LoadoutCheck {
-  const { loadout, errors } = sortChoice(raw, owned);
+/**
+ * For a choice about to be stored: one bad field refuses the whole of it. `before`: the choice stored now. What is worn
+ * in it and is the player's no more, as when they have left a team, is left out: their page may not have heard of it yet.
+ */
+export function checkLoadout(raw: unknown, owned: readonly string[], before?: unknown): LoadoutCheck {
+  const { loadout, errors } = sortChoice(raw, owned, before);
   const error = errors[0];
   return error === undefined ? { ok: true, loadout } : { ok: false, error };
 }

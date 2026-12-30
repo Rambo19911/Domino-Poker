@@ -1,4 +1,4 @@
-import { parcelThing, type Parcel, type ParcelThing } from "@domino-poker/shared";
+import { loadoutPlace, parcelThing, type Parcel, type ParcelThing } from "@domino-poker/shared";
 
 import { isBossTask } from "../boss/bossArena";
 import type { DailyTasksView, DailyTaskView } from "../daily/dailyApi";
@@ -25,7 +25,7 @@ export interface TaskReward extends Waiting {
 export interface LaidReward extends Waiting {
   readonly of: "parcel";
   readonly says: Saying;
-  /** What stays with the player; null for coins. */
+  /** What the player can put on or show now; null for coins, and for a thing that only works. */
   readonly thing: ParcelThing | null;
 }
 
@@ -43,8 +43,11 @@ export const laidReward = ({ ref, kind, coins, item }: Parcel, says: Saying): La
   kind,
   coins,
   says,
-  thing: item === null ? null : (parcelThing(item) ?? null)
+  thing: item === null ? null : wearable(parcelThing(item))
 });
+
+const wearable = (thing: ParcelThing | undefined): ParcelThing | null =>
+  thing !== undefined && (thing.kind === "trophy" || loadoutPlace(thing.kind) !== undefined) ? thing : null;
 
 const worthOf = ({ kind, coins, turn }: WaitingReward): number => {
   if (kind === "egg") return Number.MAX_SAFE_INTEGER;

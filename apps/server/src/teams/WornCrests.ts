@@ -1,25 +1,37 @@
-import { crestSetting, type WornCrest } from "@domino-poker/shared";
+import { crestSetting, CRYSTAL_BONUSES, type WornCrest } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { integer } from "../cup/cupRows.js";
 import { rowsOf, type ScriptRunner } from "../storage/script.js";
+import { openLevel } from "./TeamFacts.js";
 
 export interface WornCrestsOptions {
   readonly db: ScriptRunner;
   /** The switch `teams`: while it is off, nobody wears one. */
   readonly isOn: () => boolean;
-  /** The account wears another crest than before, or none any more. A promise is waited for before the next is told. */
+  /**
+   * The account wears another crest than before, or none any more, or the crystal opens more or less for it: whatever is
+   * remembered of its look is old. A promise is waited for before the next is told.
+   */
   readonly onChange: (userId: string) => unknown;
+  /** The crystal opens something for the account that it did not before: a box may wait. */
+  readonly onOpened?: (userId: string) => void;
+  readonly clock: () => number;
 }
 
 interface Member {
   readonly teamId: string;
   readonly crest: WornCrest;
+  /** How many of its bonuses the crystal opens for them. */
+  readonly bonuses: number;
 }
 
 const memberRow = z
-  .object({ user_id: z.string(), team_id: z.string(), crest: z.string(), level: integer })
-  .transform(({ user_id, team_id, crest, level }) => [user_id, { teamId: team_id, crest: { code: crest, setting: crestSetting(level) } }] as const);
+  .object({ user_id: z.string(), team_id: z.string(), crest: z.string(), level: integer, open_level: integer })
+  .transform(({ user_id, team_id, crest, level, open_level }) => {
+    const bonuses = CRYSTAL_BONUSES.filter((bonus) => bonus.level <= open_level).length;
+    return [user_id, { teamId: team_id, crest: { code: crest, setting: crestSetting(level) }, bonuses }] as const;
+  });
 
 /** A team by its id; `undefined`: all of them. */
 type Where = string | undefined;
@@ -28,7 +40,8 @@ type Where = string | undefined;
  * Which crest each player wears: that of the team they are in now, in the setting its crystal has reached. Everybody in a
  * team is remembered, so nobody who shows a player asks the database. `look` is called for a team after each deed that may
  * have changed who is in it, its level or its crest, and compares what is there now with what was known: what the deed was
- * does not matter, nor which server did it.
+ * does not matter, nor which server did it. The bonuses of the crystal come and go with the same deeds, and are looked at
+ * with it.
  */
 export class WornCrests {
   private members = new Map<string, Member>();
@@ -83,16 +96,18 @@ export class WornCrests {
     this.unseen.delete(teamId);
     // Who has gone over to another team since is known by that one.
     const out = [...this.members].filter(([userId, before]) => (teamId === undefined || before.teamId === teamId) && !now.has(userId)).map(([userId]) => userId);
-    const changed = [...now].filter(([userId, { crest }]) => !isSame(this.members.get(userId)?.crest, crest)).map(([userId]) => userId);
+    const changed = [...now].filter(([userId, member]) => !isSame(this.members.get(userId), member)).map(([userId]) => userId);
+    const richer = [...now].filter(([userId, { bonuses }]) => bonuses > (this.members.get(userId)?.bonuses ?? 0)).map(([userId]) => userId);
     out.forEach((userId) => this.members.delete(userId));
     now.forEach((member, userId) => this.members.set(userId, member));
     await this.tell([...out, ...changed]);
+    richer.forEach((userId) => this.options.onOpened?.(userId));
   }
 
   private async read(teamId: Where): Promise<Map<string, Member>> {
-    const [where, values] = teamId === undefined ? ["", []] : ["WHERE m.team_id = @1", [teamId]];
-    const sql = `SELECT m.user_id, m.team_id, t.crest, t.level FROM team_members m JOIN teams t ON t.id = m.team_id ${where}`;
-    return new Map(await this.options.db.runScript(rowsOf(memberRow, { sql, values }), () => true));
+    const [where, values] = teamId === undefined ? ["", []] : ["WHERE m.team_id = @2", [teamId]];
+    const sql = `SELECT m.user_id, m.team_id, t.crest, t.level, ${openLevel("@1")} FROM team_members m JOIN teams t ON t.id = m.team_id ${where}`;
+    return new Map(await this.options.db.runScript(rowsOf(memberRow, { sql, values: [this.options.clock(), ...values] }), () => true));
   }
 
   /** One after another: each asks the database what else the player wears, and the games need it too. */
@@ -101,4 +116,5 @@ export class WornCrests {
   }
 }
 
-const isSame = (before: WornCrest | undefined, { code, setting }: WornCrest): boolean => before?.code === code && before.setting === setting;
+const isSame = (before: Member | undefined, { crest, bonuses }: Member): boolean =>
+  before?.crest.code === crest.code && before.crest.setting === crest.setting && before.bonuses === bonuses;

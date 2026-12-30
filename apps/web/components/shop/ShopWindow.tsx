@@ -8,6 +8,7 @@ import { tabArtPath } from "../../lib/store/shopArt";
 import type { SeasonNow } from "../../lib/store/season";
 import { collectionOf, filledTabs, onShow, setsOnShow, type FilledSection, type ShopTabId } from "../../lib/store/shopTabs";
 import { shopTexts } from "../../lib/store/texts";
+import { useSwitches } from "../../lib/switches/useSwitches";
 import { CoinBalance } from "../CoinBalance";
 import { Dialog } from "../Dialog";
 import { Button } from "../ui/Button";
@@ -52,11 +53,12 @@ export function ShopWindow({
   const { labels: t, locale, shopper } = rest;
   const text = shopTexts(locale);
   const phone = usePhone();
+  const { isOn } = useSwitches();
   const [pickedTab, setPickedTab] = useState(initialTab);
   const [pickedKind, setPickedKind] = useState<StoreItemKind>();
   const [pickedId, setPickedId] = useState<string>();
   // Until the server has answered the club is there, and waits like any tab: it does not push the others aside as it comes.
-  const tabs = filledTabs(onShow(items, { season: season?.id, owned: shopper.owned, pickedId }), rest.status !== "ready" || collectionOf(items, season?.id).length > 0);
+  const tabs = filledTabs(onShow(items, { season: season?.id, owned: shopper.owned, pickedId, areTeamsOn: isOn("teams") }), rest.status !== "ready" || collectionOf(items, season?.id).length > 0);
   const card = usePickedCard(phone ? pickedId : undefined);
 
   const tab = tabs.find(({ id }) => id === pickedTab) ?? tabs[0];

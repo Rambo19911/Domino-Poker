@@ -180,7 +180,7 @@ for (const size of SIZES) {
         expect(await cutOff(dialog)).toEqual([]);
 
         await pickTab(dialog, language === "lv" ? "Materiāli" : "Materials");
-        await expect(dialog.locator(".shopCard")).toHaveCount(7);
+        await expect(dialog.locator(".shopCard")).toHaveCount(8);
         expect(await cutOff(dialog)).toEqual([]);
 
         await pickTab(dialog, language === "lv" ? "Galds" : "Table");
@@ -290,7 +290,8 @@ test.describe("a theme", () => {
       const dialog = await openStore(page, size, { language: "en" });
       await pickTab(dialog, "Table");
       await expect(dialog.locator('.shopGrid[data-kind="theme"]')).toBeVisible();
-      const cards = dialog.locator(".shopCard");
+      // One that the game does not draw yet has a still picture and no screens.
+      const cards = dialog.locator(".shopCard").filter({ hasNot: page.locator('img[src^="/assets/teams/bonus/"]') });
       // The first is the standard look, whose two pictures stand in the same places.
       for (let at = 0; at < (await cards.count()); at++) {
         await cards.nth(at).click();
@@ -643,8 +644,8 @@ test.describe("a slam", () => {
           await pickTab(dialog, words.section);
         };
         await goThere();
-        await expect(dialog.locator(".shopCard")).toHaveCount(7);
-        await expect(dialog.locator(".shopCardArt > img")).toHaveCount(6);
+        await expect(dialog.locator(".shopCard")).toHaveCount(8);
+        await expect(dialog.locator(".shopCardArt > img")).toHaveCount(7);
         for (const each of await dialog.locator(".shopCard").all()) await expect(each).toBeInViewport({ ratio: 1 });
         const canvas = panel(dialog).locator("canvas");
         await shoot(page, `slams-${language}`, size);
@@ -714,7 +715,7 @@ test.describe("a victory", () => {
           await pickTab(dialog, words.section);
         };
         await goThere();
-        await expect(dialog.locator(".shopCard")).toHaveCount(3);
+        await expect(dialog.locator(".shopCard")).toHaveCount(4);
         for (const each of await dialog.locator(".shopCard").all()) await expect(each).toBeInViewport({ ratio: 1 });
         await shoot(page, `victories-${language}`, size);
 
@@ -812,8 +813,8 @@ test.describe("an emblem", () => {
         const dialog = await openStore(page, size, { language, account });
         await pickTab(dialog, words.tab);
         await pickTab(dialog, words.section);
-        // The game's own mark and the ten on sale: those of the seasons wait.
-        await expect(dialog.locator(".shopCard")).toHaveCount(11);
+        // The game's own mark, the ten on sale and that of a team's crystal: those of the seasons wait.
+        await expect(dialog.locator(".shopCard")).toHaveCount(12);
         await shoot(page, `emblems-${language}`, size);
 
         await card(dialog, "Wisdom Owl").click();
@@ -1185,7 +1186,7 @@ test.describe("a title and a nameplate", () => {
         await shoot(page, `title-default-${language}`, size);
 
         await pickTab(dialog, language === "lv" ? "Plāksnītes" : "Nameplates");
-        await expect(dialog.locator(".shopCard")).toHaveCount(6);
+        await expect(dialog.locator(".shopCard")).toHaveCount(7);
         await expect(dialog.locator(".shopCardPlate")).toHaveText(Array.from({ length: 6 }, () => LONG));
         await card(dialog, "Aurora").click();
         await expect(preview.locator('[data-plate="aurora"]')).toBeVisible();

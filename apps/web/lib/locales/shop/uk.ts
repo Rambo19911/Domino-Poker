@@ -407,5 +407,12 @@ export const uk = {
 
   trophyTeamFounder: "Створи команду",
 
-  trophyCrystalKeeper: "Вклади {coins} монет у кристал своєї команди, перш ніж він досягне рівня {level}"
+  trophyCrystalKeeper: "Вклади {coins} монет у кристал своєї команди, перш ніж він досягне рівня {level}",
+
+  sectionEntrances: "Ефекти появи",
+  aboutEntrances: "Усі за столом бачать це на початку партії.",
+  sectionEye: "Crystal Eye",
+  aboutEye: "Раз за раунд, у свій хід, ви бачите одну приховану кістку суперника. Лише в Domino Poker.",
+  bonusLevel: "Рівень {level}",
+  bonusOf: "Рівень {level} кристала команди"
 } as const satisfies ShopMessages;

@@ -1,4 +1,4 @@
-import { SEASON_SETS, STORE_CATALOG, type SeasonId, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
+import { CRYSTAL_BONUSES, crystalBonus, SEASON_SETS, STORE_CATALOG, type SeasonId, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
 
 import type { ShopMessages } from "../locales/shop/types";
 import { comingSoon, type Shopper } from "./itemState";
@@ -39,8 +39,10 @@ export const SHOP_TABS: readonly ShopTab[] = [
     { kind: "medallion", label: "sectionEmblems", about: "aboutEmblems" },
     { kind: "slam_fx", label: "sectionSlams", about: "aboutSlams" },
     { kind: "victory_fx", label: "sectionVictories", about: "aboutVictories" },
+    { kind: "entrance", label: "sectionEntrances", about: "aboutEntrances" },
     { kind: "sound_pack", label: "sectionSounds", about: "aboutSounds" },
-    { kind: "sticker_pack", label: "sectionStickers", about: "aboutStickers" }
+    { kind: "sticker_pack", label: "sectionStickers", about: "aboutStickers" },
+    { kind: "eye", label: "sectionEye", about: "aboutEye" }
   ] },
   { id: "advisor", label: "tabAdvisor", sections: [{ kind: "bot_assistant", label: null, about: null }] },
   // The season's collection repeats items of other tabs, so no kind is at home here.
@@ -73,10 +75,13 @@ export function sectionLabel(kind: StoreItemKind): keyof ShopMessages | undefine
   return sectionOf(kind)?.label ?? undefined;
 }
 
-/** What the store shows: what is on sale, and the levels of the Sage still to come. */
+/** What is on sale, and the levels of the Sage still to come. */
 export const SHOP_ITEMS: readonly StoreItem[] = STORE_CATALOG.filter(
   (item) => (item.hidden !== true || comingSoon(item)) && item.retired !== true
 );
+
+/** What the store shows: what is on sale, and what the crystal of a team opens, for all to try. */
+export const SHOP_GOODS: readonly StoreItem[] = [...SHOP_ITEMS, ...CRYSTAL_BONUSES];
 
 export interface FilledSection extends ShopSection {
   readonly items: readonly StoreItem[];
@@ -89,13 +94,16 @@ export function collectionOf(items: readonly StoreItem[], season: SeasonId | und
 /**
  * What is shown among the items of its kind: of the seasons' goods those of `season`, and
  * the player's own all year. The one looked at stays when its season ends, and says so.
+ * `areTeamsOn`: false, and what the crystal of a team opens is shown only to who has it.
  */
-export function onShow(items: readonly StoreItem[], { season, owned, pickedId }: {
+export function onShow(items: readonly StoreItem[], { season, owned, pickedId, areTeamsOn = true }: {
   readonly season: SeasonId | undefined;
   readonly owned: readonly string[] | null;
   readonly pickedId: string | undefined;
+  readonly areTeamsOn?: boolean;
 }): readonly StoreItem[] {
-  return items.filter((item) => item.season === undefined || item.season === season || item.id === pickedId || owned?.includes(item.id) === true);
+  const isOffered = ({ id, season: its }: StoreItem): boolean => (its === undefined || its === season || id === pickedId) && (areTeamsOn || crystalBonus(id) === undefined);
+  return items.filter((item) => isOffered(item) || owned?.includes(item.id) === true);
 }
 
 /** A season's whole collection where it is shown. */

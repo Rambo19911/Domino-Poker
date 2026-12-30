@@ -1,3 +1,4 @@
+import { CRYSTAL_BONUSES, loadoutPlace } from "@domino-poker/shared";
 import { existsSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -53,6 +54,12 @@ describe("what is loaded ahead", () => {
       if (picture === undefined || item.kind === "avatar_frame" || item.kind === "tile_back") continue;
       expect(paths.includes(picture), item.id).toBe(item.season === undefined);
     }
+  });
+
+  it("has no still picture of what a team's crystal opens, not even for who wears it all: the lobby shows none of them", () => {
+    const worn = Object.fromEntries(CRYSTAL_BONUSES.flatMap(({ kind, id }) => (loadoutPlace(kind) === undefined ? [] : [[loadoutPlace(kind), id]])));
+    expect(Object.keys(worn)).toHaveLength(9);
+    expect(assetsAhead({ ...GUEST, worn, hasAccount: true }).filter((path) => path.includes("/bonus/"))).toEqual([]);
   });
 
   it("has the moving pictures after the still ones of the same place, and only where they are shown", () => {

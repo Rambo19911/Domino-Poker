@@ -1,10 +1,10 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { REWARDS, STORE_CATALOG, SUPPORT_HUMAN_ITEM_ID, type StoreItemKind } from "@domino-poker/shared";
+import { CRYSTAL_BONUSES, REWARDS, STORE_CATALOG, SUPPORT_HUMAN_ITEM_ID, type StoreItemKind } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { artPath, backColor, clubScenePath, frameArt, stickerPath, stickersOf, themeArt } from "../lib/store/shopArt";
+import { artPath, backColor, clubScenePath, frameArt, stickerPath, stickersOf, stillOf, themeArt } from "../lib/store/shopArt";
 
 const stickerPaths = (pack: string): readonly string[] => stickersOf(pack).map(stickerPath);
 
@@ -327,7 +327,19 @@ describe("shop art", () => {
   it("has a file for every reward that is shown as a picture", () => {
     const shown = REWARDS.filter(({ kind }) => KINDS_WITH_PICTURE.includes(kind)).map(({ id }) => id);
     expect(shown.length).toBeGreaterThan(0);
-    expect(shown.filter((id) => !isPublicFile(artPath(id)))).toEqual([]);
+    expect(shown.filter((id) => !isPublicFile(stillOf(id) ?? artPath(id)))).toEqual([]);
+  });
+
+  it("has a still picture for all that the crystal of a team opens, small enough to come as it is asked for, and none for anything else", () => {
+    for (const { id } of CRYSTAL_BONUSES) {
+      const still = stillOf(id);
+      expect(isPublicFile(still), id).toBe(true);
+      expect(statSync(`${PUBLIC_DIR}${still}`).size, id).toBeLessThanOrEqual(40 * 1024);
+      // Whoever asks what to load ahead or to lay on a table asks this, and it is none of that.
+      expect(artPath(id), id).toBeUndefined();
+    }
+    expect(new Set(CRYSTAL_BONUSES.map(({ id }) => stillOf(id))).size).toBe(CRYSTAL_BONUSES.length);
+    for (const { id } of [...STORE_CATALOG, ...REWARDS.filter((reward) => !CRYSTAL_BONUSES.some((bonus) => bonus.id === reward.id))]) expect(stillOf(id), id).toBeUndefined();
   });
 
   it("has no path for an item without a picture or an unknown id", () => {

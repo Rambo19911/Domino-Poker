@@ -407,5 +407,12 @@ export const ro = {
 
   trophyTeamFounder: "Creează o echipă",
 
-  trophyCrystalKeeper: "Investește {coins} de monede în cristalul echipei tale înainte să ajungă la nivelul {level}"
+  trophyCrystalKeeper: "Investește {coins} de monede în cristalul echipei tale înainte să ajungă la nivelul {level}",
+
+  sectionEntrances: "Intrări",
+  aboutEntrances: "Toată masa o vede când începe partida.",
+  sectionEye: "Crystal Eye",
+  aboutEye: "O dată pe rundă, când este rândul tău, vezi o piesă ascunsă a unui adversar. Doar în Domino Poker.",
+  bonusLevel: "Nivel {level}",
+  bonusOf: "Nivelul {level} al cristalului echipei"
 } as const satisfies ShopMessages;

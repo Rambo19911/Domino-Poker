@@ -406,5 +406,12 @@ export const en = {
 
   trophyTeamFounder: "Create a team",
 
-  trophyCrystalKeeper: "Invest {coins} coins in the crystal of your team before it reaches level {level}"
+  trophyCrystalKeeper: "Invest {coins} coins in the crystal of your team before it reaches level {level}",
+
+  sectionEntrances: "Entrances",
+  aboutEntrances: "The whole table sees it as the game begins.",
+  sectionEye: "Crystal Eye",
+  aboutEye: "Once each round, in your turn, you see one hidden tile of an opponent. Domino Poker only.",
+  bonusLevel: "Level {level}",
+  bonusOf: "Level {level} of the team's crystal"
 } as const;

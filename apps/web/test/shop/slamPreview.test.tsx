@@ -51,12 +51,13 @@ const showSlams = () => {
 };
 
 describe("the slams in the store", () => {
-  it("are six, cheapest first, after the plain knock, each a picture", () => {
+  it("are six, cheapest first, after the plain knock, and then that of a team's crystal, each a picture", () => {
     showSlams();
     const cards = within(grid()).getAllByRole("button");
     expect(cards.map((card) => card.querySelector("img")?.getAttribute("src"))).toEqual([
       undefined,
-      ...["emerald-wave", "gold-sparks", "frost", "phoenix", "nebula", "lightning"].map((name) => `/assets/shop/slam/${name}.webp`)
+      ...["emerald-wave", "gold-sparks", "frost", "phoenix", "nebula", "lightning"].map((name) => `/assets/shop/slam/${name}.webp`),
+      "/assets/teams/bonus/B05-crystal-slam.avif"
     ]);
   });
 

@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { getFullSet, tileKey } from "@domino-poker/core";
-import { STORE_CATALOG, type LoadoutChoice, type PublicLoadout, type SeasonId, type StoreItem } from "@domino-poker/shared";
+import { CRYSTAL_BONUSES, STORE_CATALOG, type LoadoutChoice, type PublicLoadout, type SeasonId, type StoreItem } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { VaultNews } from "../../components/shop/VaultNews";
 import { StoreDialog } from "../../components/StoreDialog";
 import { getAppStrings, type Locale } from "../../lib/i18n";
 import { EarnedTitleContext, LoadoutContext, NOTHING_WORN } from "../../lib/store/LoadoutContext";
@@ -14,6 +15,7 @@ import { LOGO_SRC } from "../../lib/site";
 import { themeArt } from "../../lib/store/shopArt";
 import type { ShopTabId } from "../../lib/store/shopTabs";
 import { usePlayerStore } from "../../lib/store/usePlayerStore";
+import { SwitchesContext } from "../../lib/switches/useSwitches";
 import { setUniformTiles } from "../../lib/uniformTiles";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { PUBLIC_KEY } from "../publicKey";
@@ -170,30 +172,30 @@ describe("the store today", () => {
   it("has what tiles are made of beside it, cheapest first, after the standard look", async () => {
     await store({ balance: 5_000 });
     await click(screen.getByRole("tab", { name: "Materials" }));
-    expect(cards()).toEqual(["DefaultEquippedYours", "Walnut50,000", "Obsidian150,000", "Jade300,000", "Marble600,000", "Crystal1,000,000", "Forged Gold1,500,000"]);
+    expect(cards()).toEqual(["DefaultEquippedYours", "Walnut50,000", "Obsidian150,000", "Jade300,000", "Marble600,000", "Crystal1,000,000", "Forged Gold1,500,000", "Living CrystalLockedLevel 27"]);
   });
 
   it("has the tile backs beside them, cheapest first, after the standard look", async () => {
     await store({ balance: 5_000 });
     await click(screen.getByRole("tab", { name: "Backs" }));
-    expect(cards()).toHaveLength(13);
+    expect(cards()).toHaveLength(14);
     expect(cards().slice(0, 3)).toEqual(["DefaultEquippedYours", "Emerald Geometry8,000", "Obsidian Hex20,000"]);
-    expect(cards().at(-1)).toBe("Crimson Deco450,000");
+    expect(cards().slice(-2)).toEqual(["Crimson Deco450,000", "Frozen CrestLockedLevel 21"]);
   });
 
   it("has the frames on the tab of the player's identity, cheapest first, after the standard look", async () => {
     await store({ initialTab: "identity", balance: 5_000 });
     expect(names(tabs("Identity"))).toEqual(["Frames", "Titles", "Nameplates", "Banners"]);
-    expect(cards()).toHaveLength(14);
+    expect(cards()).toHaveLength(15);
     expect(cards().slice(0, 3)).toEqual(["DefaultDefaultEquippedYours", "Brushed Steel15,000", "Bronze Laurels40,000"]);
-    expect(cards().at(-1)).toBe("Domino Sovereign1,000,000");
+    expect(cards().slice(-2)).toEqual(["Domino Sovereign1,000,000", "Living FrameLockedLevel 23"]);
     expect(card("Brushed Steel").querySelector("img")?.getAttribute("src")).toBe("/assets/shop/frame/brushed-steel.webp");
   });
 
   it("has the six themes on the table's tab, after the standard look", async () => {
     await store({ initialTab: "table", balance: 5_000 });
-    expect(names(tabs("Table"))).toEqual(["Themes", "Emblems", "Slams", "Victories", "Sounds", "Stickers"]);
-    expect(cards()).toEqual(["DefaultEquippedYours", ...["Twilight", "Rain Drops", "Pop Out", "Confetti", "Bubbles", "Luminous"].map((name) => `${name}200,000`)]);
+    expect(names(tabs("Table"))).toEqual(["Themes", "Emblems", "Slams", "Victories", "Entrances", "Sounds", "Stickers", "Crystal Eye"]);
+    expect(cards()).toEqual(["DefaultEquippedYours", ...["Twilight", "Rain Drops", "Pop Out", "Confetti", "Bubbles", "Luminous"].map((name) => `${name}200,000`), "Crystal CaveLockedLevel 29"]);
   });
 
   it("has the five levels of the Sage on the advisor's tab", async () => {
@@ -296,6 +298,111 @@ describe("the store today", () => {
   });
 });
 
+describe("what the crystal of a team opens", () => {
+  /** Where each lies: its tab and its section. */
+  const PLACES = [
+    ["Tiles", "Backs"], ["Identity", "Nameplates"], ["Identity", "Frames"], ["Table", "Emblems"], ["Table", "Slams"],
+    ["Table", "Entrances"], ["Tiles", "Materials"], ["Table", "Victories"], ["Table", "Themes"], ["Table", "Crystal Eye"]
+  ] as const;
+  const ALL = CRYSTAL_BONUSES.map((bonus, nth) => ({ ...bonus, tab: PLACES[nth]![0], section: PLACES[nth]![1] }));
+  const [FRAME, SLAM, ENTRANCE, EYE] = [ALL[2]!, ALL[4]!, ALL[5]!, ALL[9]!];
+  const open = async ({ tab, section, name }: (typeof ALL)[number]): Promise<void> => {
+    await click(screen.getByRole("tab", { name: tab }));
+    await click(screen.getByRole("tab", { name: section }));
+    await click(card(name));
+  };
+  /** The words and pictures of a price, anywhere in the window but the player's own balance. */
+  const prices = (): number => card(within(panel()).getByRole("heading").textContent!).querySelectorAll(".shopCoin").length + panel().querySelectorAll(".shopCoin, .shopBuy").length;
+
+  it.each<[string, Setup]>([
+    ["a member of a team of a lower level", { balance: 100_000_000 }],
+    ["one without coins", { balance: 0 }],
+    ["a guest", { balance: null }]
+  ])("is seen by %s, each with its picture and its level, with no price, no way to buy it and none to put it on", async (_who, setup) => {
+    await store(setup);
+    for (const bonus of ALL) {
+      await open(bonus);
+      const still = expect.stringMatching(new RegExp(`^/assets/teams/bonus/B${String(bonus.level - 20).padStart(2, "0")}-[a-z-]+\\.avif$`, "u"));
+      expect(card(bonus.name).textContent, bonus.name).toBe(`${bonus.name}LockedLevel ${bonus.level}`);
+      expect([...card(bonus.name).querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual([still]);
+      expect([...panel().querySelectorAll(".shopPreview img")].map((img) => img.getAttribute("src"))).toEqual([still]);
+      expect(offer(), bonus.name).toEqual({ lines: [`Level ${bonus.level} of the team's crystal`], buttons: ["Locked (off)"] });
+      expect(prices(), bonus.name).toBe(0);
+    }
+  });
+
+  it("is seen whole: its place on the shelf is as high as it is, and in the panel it is not in the frame of what the game draws", async () => {
+    await store();
+    for (const bonus of ALL) {
+      await open(bonus);
+      const still = card(bonus.name).querySelector("img")!;
+      expect([still.parentElement!.style.minHeight, still.style.objectFit, panel().querySelector<HTMLElement>(".shopPreview")!.dataset.kind], bonus.name).toEqual(["min-content", "contain", undefined]);
+    }
+    await open({ ...ALL[8]!, name: "Twilight" });
+    expect([card("Twilight").querySelector("img")!.style.objectFit, panel().querySelector<HTMLElement>(".shopPreview")!.dataset.kind]).toEqual(["", "theme"]);
+  });
+
+  it("is among the player's own once it is open: put on with its button, and taken off with the standard look", async () => {
+    owned = ALL.map(({ id }) => id);
+    await store();
+    for (const bonus of ALL.filter(({ id }) => id !== EYE.id)) {
+      await open(bonus);
+      expect(card(bonus.name).textContent, bonus.name).toBe(`${bonus.name}Owned`);
+      expect(offer(), bonus.name).toEqual({ lines: [], buttons: ["Equip"] });
+      expect(screen.getAllByRole("listitem").filter((each) => each.textContent!.startsWith(bonus.name))).toHaveLength(1);
+    }
+    await open(ENTRANCE);
+    await click(button("Equip"));
+    expect([worn, offer().buttons, prices()]).toEqual([{ entrance: ENTRANCE.id }, ["Equipped (off)"], 0]);
+    await click(card("Default"));
+    expect(panel().querySelector(".shopPreview")!.childElementCount).toBe(1);
+    await click(button("Equip"));
+    expect(worn).toEqual({});
+  });
+
+  it("is not a thing to wear when it is the Eye: its section says what it does, and that the player has it", async () => {
+    owned = [EYE.id];
+    await store();
+    await open(EYE);
+    expect(cards()).toEqual(["Crystal EyeOwned"]);
+    expect(panel().querySelector(".shopItemAbout")!.textContent).toBe("Once each round, in your turn, you see one hidden tile of an opponent. Domino Poker only.");
+    expect(offer()).toEqual({ lines: [], buttons: ["Owned (off)"] });
+  });
+
+  it("offers to play a slam again only where one is played: not a still picture of one", async () => {
+    await item("Table", "Slams", "Phoenix Flame", { items: STORE_CATALOG });
+    expect(panel().querySelector(".shopSample")).not.toBeNull();
+    cleanup();
+    await store();
+    await open(SLAM);
+    expect(panel().querySelector(".shopSample")).toBeNull();
+  });
+
+  it("changes nothing of how the names on plates are laid out, and has its picture among pictures in the two new sections", async () => {
+    await store();
+    const hasPictures = (): boolean => document.querySelector<HTMLElement>(".shopGrid")!.dataset.pictures !== undefined;
+    await open(ALL[1]!);
+    expect(hasPictures()).toBe(false);
+    for (const bonus of [FRAME, ENTRANCE, EYE]) {
+      await open(bonus);
+      expect(hasPictures(), bonus.name).toBe(true);
+    }
+  });
+
+  it("is shown only to who has it while Teams is switched off", async () => {
+    owned = [FRAME.id];
+    const switches = { isSettled: true, isOn: (part: string) => part !== "teams" };
+    const off = { get: () => switches, subscribe: () => () => undefined };
+    render(<SwitchesContext.Provider value={off}><Store /></SwitchesContext.Provider>);
+    await settle();
+    await click(screen.getByRole("tab", { name: "Table" }));
+    expect(names(tabs("Table"))).toEqual(["Themes", "Emblems", "Slams", "Victories", "Sounds", "Stickers"]);
+    expect(cards().join()).not.toContain("Crystal Cave");
+    await open(FRAME);
+    expect(offer().buttons).toEqual(["Equip"]);
+  });
+});
+
 describe("the store with every item of the catalogue", () => {
   it("shows a section with its first item in the panel", async () => {
     await store({ items: STORE_CATALOG });
@@ -392,6 +499,14 @@ describe("the decor of a shelf", () => {
     await settle();
     expect(places()).toEqual(["store.theme", "storePanel", "storePicked"]);
     expect(roomy()).toBe(true);
+  });
+
+  it.each(["Entrances", "Crystal Eye"])("is only that of the panel where a section is one thing that a team's crystal opens (%s)", async (section) => {
+    layOut(400);
+    await store({ initialTab: "table" });
+    await click(screen.getByRole("tab", { name: section }));
+    expect(places()).toEqual(["storePanel", "storePicked"]);
+    expect(roomy()).toBe(false);
   });
 
   it("is light alone behind the tiles of the vault, which fill it", async () => {
@@ -1120,8 +1235,15 @@ describe("the vault", () => {
       await store();
       expect([news(), done()]).toEqual([[], ["Doubles in Gold", "Trumps in Relic", "All in Relic"]]);
       await click(screen.getByRole("tab", { name: "Backs" }));
-      expect(cards()).toHaveLength(14);
+      expect(cards()).toHaveLength(15);
       expect(cards().at(-1)).toBe("Master VaultOwned");
+    });
+
+    it("says nothing of what the crystal of the player's team has opened meanwhile", () => {
+      const before = [...engraved(DOUBLES.slice(0, 6), 1, 2), ...engraved(["6-6"], 1)];
+      const now = [...before, "vault.6-6.2", "reward.title.lord-of-doubles", ...CRYSTAL_BONUSES.map(({ id }) => id)];
+      render(<VaultNews locale="en" before={before} owned={now} onGo={vi.fn()} />);
+      expect(names(screen.getAllByRole("button"))).toEqual(["Titles"]);
     });
 
     it("gives nothing to wear before that: the store does not even show it", async () => {

@@ -7,6 +7,7 @@ import { BOSS_TITLES } from "./bossTickets.js";
 import { FRIENDS_CONFIG } from "./friends.js";
 import { seasonSet } from "./seasonSets.js";
 import { getStoreItem, type SeasonId, type StoreItem } from "./store-catalog.js";
+import { FIRST_BONUS_LEVEL } from "./teams/crystal.js";
 import { vaultLevels, vaultSetDone } from "./vault.js";
 
 /** What a player has done that earns rewards. */
@@ -16,14 +17,18 @@ export interface RewardFacts {
   readonly clubPatron: boolean;
   /** Friends who came by the player's invitation and have played enough. One whose account is deleted since still counts. */
   readonly friendsPlayed: number;
+  /** The level of the crystal of the team they are in now; 0: in none, or it has none. */
+  readonly teamLevel: number;
 }
 
 /** Of who has done nothing yet, and where nobody knows what was done. */
-export const NO_FACTS: RewardFacts = { bossPoints: 0, clubPatron: false, friendsPlayed: 0 };
+export const NO_FACTS: RewardFacts = { bossPoints: 0, clubPatron: false, friendsPlayed: 0, teamLevel: 0 };
 
 /** Like an item in all but its price, which nobody is ever asked. */
 interface Reward extends StoreItem {
   readonly price: 0;
+  /** Earned with a purchase: the store shows it there and then, and it does not come in a box. */
+  readonly withPurchase?: true;
   /** `looks`: the seasons whose look is ready. */
   readonly earned: (owned: readonly string[], facts: RewardFacts, looks: readonly SeasonId[]) => boolean;
 }
@@ -37,13 +42,44 @@ const seasonLook = (season: SeasonId, name: string): Reward => ({
   kind: "theme",
   name,
   price: 0,
+  withPurchase: true,
   earned: (owned, _facts, looks) => looks.includes(season) && seasonSet(season, owned).missing.length === 0
 });
+
+/** What one level of a team's crystal opens for all its members. */
+export interface CrystalBonus extends StoreItem {
+  readonly price: 0;
+  readonly level: number;
+}
+
+/**
+ * What the crystal of a team opens, one with each level from `FIRST_BONUS_LEVEL` on, the first first. The only list of
+ * them. A player has them as long as they are in a team of that level, and nobody has them for good.
+ */
+export const CRYSTAL_BONUSES: readonly CrystalBonus[] = (
+  [
+    { id: "reward.back.frozen-crest", kind: "tile_back", name: "Frozen Crest" },
+    { id: "reward.plate.crystal", kind: "nameplate", name: "Crystal Nameplate" },
+    { id: "reward.frame.living", kind: "avatar_frame", name: "Living Frame" },
+    { id: "reward.emblem.crest-hologram", kind: "medallion", name: "Crest Hologram" },
+    { id: "reward.slam.crystal", kind: "slam_fx", name: "Crystal Slam" },
+    { id: "reward.entrance.grand", kind: "entrance", name: "Grand Entrance" },
+    { id: "reward.mat.living-crystal", kind: "tile_material", name: "Living Crystal" },
+    { id: "reward.victory.crystal", kind: "victory_fx", name: "Crystal Victory" },
+    { id: "reward.theme.crystal-cave", kind: "theme", name: "Crystal Cave" },
+    { id: "reward.eye.crystal", kind: "eye", name: "Crystal Eye" }
+  ] as const
+).map((bonus, nth) => ({ ...bonus, price: 0, level: FIRST_BONUS_LEVEL + nth }));
+
+/** The bonus with this id; undefined for everything else. */
+export function crystalBonus(id: string): CrystalBonus | undefined {
+  return CRYSTAL_BONUSES.find((bonus) => bonus.id === id);
+}
 
 /** Every reward there is. The id is `reward.` and what an item of its kind would have: its picture is found by that. */
 export const REWARDS: readonly Reward[] = [
   { id: "reward.title.lord-of-doubles", kind: "title", name: "Lord of Doubles", price: 0, earned: (owned) => vaultSetDone("doubles", vaultLevels(owned)) },
-  { id: "reward.back.master-vault", kind: "tile_back", name: "Master Vault", price: 0, earned: (owned) => vaultSetDone("all", vaultLevels(owned)) },
+  { id: "reward.back.master-vault", kind: "tile_back", name: "Master Vault", price: 0, withPurchase: true, earned: (owned) => vaultSetDone("all", vaultLevels(owned)) },
   ...BOSS_TITLES.map(({ id, name, points }): Reward => ({ id, kind: "title", name, price: 0, earned: (_owned, { bossPoints }) => bossPoints >= points })),
   { id: "reward.emblem.club-patron", kind: "medallion", name: "Club Patron", price: 0, earned: (_owned, { clubPatron }) => clubPatron },
   { id: "reward.title.the-host", kind: "title", name: "The Host", price: 0, earned: (_owned, { friendsPlayed }) => friendsPlayed >= FRIENDS_CONFIG.hostSteps.title },
@@ -51,7 +87,8 @@ export const REWARDS: readonly Reward[] = [
   seasonLook("winter", "Winter"),
   seasonLook("spring", "Spring"),
   seasonLook("summer", "Summer"),
-  seasonLook("autumn", "Autumn")
+  seasonLook("autumn", "Autumn"),
+  ...CRYSTAL_BONUSES.map(({ level, ...bonus }): Reward => ({ ...bonus, earned: (_owned, { teamLevel }) => teamLevel >= level }))
 ];
 
 /**

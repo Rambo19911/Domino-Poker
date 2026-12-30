@@ -48,9 +48,9 @@ const boxesOf = (page: Page, parts: string): Promise<readonly Box[]> => page.loc
 
 /** The shelves with an object under their goods: all but the full ones, and those of so low a window. */
 const WITH_OBJECT = [
-  [OWNERS, ["tile_material", "title", "nameplate", "banner", "theme", "slam_fx", "victory_fx", "sound_pack", "sticker_pack", "bot_assistant"]],
-  [LAPTOP, ["title", "nameplate", "theme", "victory_fx", "sound_pack", "sticker_pack", "bot_assistant"]],
-  [SMALL, ["title", "nameplate", "theme", "victory_fx", "sound_pack", "sticker_pack", "bot_assistant"]]
+  [OWNERS, ["tile_material", "title", "nameplate", "banner", "slam_fx", "victory_fx", "sound_pack", "sticker_pack", "bot_assistant"]],
+  [LAPTOP, ["title", "nameplate", "victory_fx", "sound_pack", "sticker_pack", "bot_assistant"]],
+  [SMALL, ["title", "nameplate", "victory_fx", "sound_pack", "sticker_pack", "bot_assistant"]]
 ] as const satisfies readonly (readonly [Visitor["size"], readonly Kind[]])[];
 
 for (const [size, withObject] of WITH_OBJECT)

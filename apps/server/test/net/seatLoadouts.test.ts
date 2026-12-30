@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 
-import { botLoadout, type PublicLoadout, type RoomView, type ServerEvent, type StoreItem } from "@domino-poker/shared";
+import { botLoadout, type PublicLoadout, type RoomView, type ServerEvent, type SoldItem } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 
@@ -22,7 +22,7 @@ const STEEL = "frame.brushed-steel";
 const GOLD = "frame.gold-casino";
 const BUBBLES = "theme.bubbles";
 /** On sale only here: the engravings are not in the store yet. */
-const ENGRAVING: StoreItem = { id: "vault.0-0.1", kind: "vault_tier", name: "Silver 0-0", price: 100 };
+const ENGRAVING: SoldItem = { id: "vault.0-0.1", kind: "vault_tier", name: "Silver 0-0", price: 100 };
 
 /** A player's browser: one real socket and everything it was sent. */
 class Client {

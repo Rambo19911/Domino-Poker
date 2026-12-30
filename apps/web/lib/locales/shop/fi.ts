@@ -407,5 +407,12 @@ export const fi = {
 
   trophyTeamFounder: "Luo joukkue",
 
-  trophyCrystalKeeper: "Sijoita {coins} kolikkoa joukkueesi kristalliin, ennen kuin se nousee tasolle {level}"
+  trophyCrystalKeeper: "Sijoita {coins} kolikkoa joukkueesi kristalliin, ennen kuin se nousee tasolle {level}",
+
+  sectionEntrances: "Sisääntulot",
+  aboutEntrances: "Koko pöytä näkee sen pelin alkaessa.",
+  sectionEye: "Crystal Eye",
+  aboutEye: "Kerran kierroksessa omalla vuorollasi näet vastustajan piilossa olevista laatoista yhden. Vain Domino Pokerissa.",
+  bonusLevel: "Taso {level}",
+  bonusOf: "Joukkueen kristallin taso {level}"
 } as const satisfies ShopMessages;

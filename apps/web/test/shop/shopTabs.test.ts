@@ -1,8 +1,8 @@
-import { SEASON_SETS, STORE_CATALOG, type SeasonId, type StoreItem } from "@domino-poker/shared";
+import { CRYSTAL_BONUSES, SEASON_SETS, STORE_CATALOG, type SeasonId, type StoreItem } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import type { Shopper } from "../../lib/store/itemState";
-import { filledTabs, onShow, setsOnShow, SHOP_ITEMS, SHOP_TABS } from "../../lib/store/shopTabs";
+import { filledTabs, onShow, setsOnShow, SHOP_GOODS, SHOP_ITEMS, SHOP_TABS } from "../../lib/store/shopTabs";
 
 /** A tab and its sections, as `tiles: tile_material, tile_back`. */
 const outline = (items: readonly StoreItem[]): string[] =>
@@ -46,6 +46,19 @@ describe("the store's tabs", () => {
     expect(outline([])).toEqual([]);
   });
 
+  it("show what the crystal of a team opens after what is on sale, each among those of its kind, and the two new kinds by themselves", () => {
+    expect(outline(SHOP_GOODS)).toEqual([
+      "tiles: vault_tier, tile_material, tile_back",
+      "identity: avatar_frame, title, nameplate, banner",
+      "table: theme, medallion, slam_fx, victory_fx, entrance, sound_pack, sticker_pack, eye",
+      "advisor: bot_assistant"
+    ]);
+    const sections = filledTabs(SHOP_GOODS).flatMap((tab) => tab.sections);
+    for (const { id, kind } of CRYSTAL_BONUSES) expect(sections.find((section) => section.kind === kind)!.items.at(-1)!.id).toBe(id);
+    // What is sold, and what the cheapest of it costs, does not change by them.
+    expect(SHOP_ITEMS.every(({ price }) => price > 0)).toBe(true);
+  });
+
   it("lose no item on the way", () => {
     const shown = filledTabs(STORE_CATALOG).flatMap((tab) => tab.sections.flatMap((section) => section.items));
     expect(new Set(shown)).toEqual(new Set(STORE_CATALOG));
@@ -67,6 +80,16 @@ describe("the goods of the seasons", () => {
 
   it("stay while they are looked at, though the season ended meanwhile", () => {
     expect(seasonal(onShow(SHOP_ITEMS, { season: undefined, owned: [], pickedId: "frame.botanical" }))).toEqual(["frame.botanical"]);
+  });
+
+  it("without Teams, what a crystal opens is shown to who has it, and to nobody else", () => {
+    const crystals = (shown: readonly StoreItem[]) => shown.flatMap(({ id }) => (CRYSTAL_BONUSES.some((bonus) => bonus.id === id) ? [id] : []));
+    const [first] = CRYSTAL_BONUSES;
+    const nothing = { season: undefined, owned: null, pickedId: undefined };
+    expect(crystals(onShow(SHOP_GOODS, nothing))).toHaveLength(10);
+    expect(crystals(onShow(SHOP_GOODS, { ...nothing, areTeamsOn: false }))).toEqual([]);
+    expect(crystals(onShow(SHOP_GOODS, { ...nothing, areTeamsOn: false, owned: [first!.id] }))).toEqual([first!.id]);
+    expect(onShow(SHOP_ITEMS, { ...nothing, areTeamsOn: false })).toEqual(onShow(SHOP_ITEMS, nothing));
   });
 
   it("take nothing else away", () => {

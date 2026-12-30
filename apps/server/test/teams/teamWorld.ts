@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 
-import { crestCode, foundedTeamSchema, requestedCoinsSchema, TEAM_CONFIG, TEAM_PRICE, teamRefusedSchema, type PublicKey, type social } from "@domino-poker/shared";
+import { crestCode, crystalBonus, foundedTeamSchema, requestedCoinsSchema, TEAM_CONFIG, TEAM_PRICE, teamRefusedSchema, type LoadoutChoice, type Parcel, type PublicKey, type PublicLoadout, type social } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect } from "vitest";
 
 import { createAdminTeamHandler } from "../../src/admin/adminTeamRoutes.js";
@@ -10,6 +10,7 @@ import { PrivateTranslation } from "../../src/chat/privateTranslate.js";
 import { SaidTexts } from "../../src/chat/SaidTexts.js";
 import { createProfileHandler } from "../../src/http/profileRoutes.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
+import { ParcelService } from "../../src/parcels/ParcelService.js";
 import { ProfileService } from "../../src/profile/ProfileService.js";
 import type { SocialLink } from "../../src/social/SocialGateway.js";
 import { circleOf, SocialHub } from "../../src/social/SocialHub.js";
@@ -20,8 +21,10 @@ import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { TeamChatStore } from "../../src/storage/TeamChatStore.js";
 import { TeamStore } from "../../src/storage/TeamStore.js";
 import { LoadoutService } from "../../src/store/LoadoutService.js";
+import { StoreService } from "../../src/store/StoreService.js";
 import { createCrestHandler } from "../../src/teams/crestRoutes.js";
 import { mountTeams, type TeamsModule } from "../../src/teams/mountTeams.js";
+import { TeamFacts } from "../../src/teams/TeamFacts.js";
 import { WornCrests } from "../../src/teams/WornCrests.js";
 import { createTeamHandler } from "../../src/teams/teamRoutes.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
@@ -87,6 +90,8 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
   let teams: TeamsModule;
   let worn: WornCrests;
   let loadouts: LoadoutService;
+  let store: StoreService;
+  let parcels: ParcelService;
   /** Whose tables were told to look again what they wear, by the account. */
   let redrawn: string[];
   /** What the loop of the teams does once a minute. */
@@ -128,7 +133,8 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     clock = new FakeClock(NOW);
     Object.assign(turned, { isOn: true, arePayoutsOn: true, isCrystalOn: true, here: new Map(), drawn: [], canDraw: true, asked: [], broken: undefined, isTranslating: true, translated: [], translator: goodTranslator });
     [sent, logged, redrawn, said] = [[], [], [], new SaidTexts()];
-    worn = new WornCrests({ db: counted, isOn: () => turned.isOn, onChange: (userId) => redrawn.push(userId) });
+    // As the server does it: the tables ask for the look again once the one that is remembered is forgotten.
+    worn = new WornCrests({ db: counted, isOn: () => turned.isOn, onChange: (userId) => loadouts.forget(userId), onOpened: (userId) => hub.toUser(userId, { type: "SOCIAL_PARCEL" }), clock: clock.now });
     // Somebody was here just before the server started: whoever is away then is known two minutes later.
     await join("early");
     await sql(`UPDATE users SET last_seen_at = ${NOW - 1}`);
@@ -182,8 +188,11 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     const privately = new PrivateTranslation({ service: translation, isOn: () => turned.isTranslating, maxKept: 100, log });
     const common = { isOn: () => turned.isOn, webOrigins: [ORIGIN], clock: clock.now, dev: false, trustProxy: true };
     const wallet = new WalletService({ coins: storage, clock: clock.now });
-    loadouts = new LoadoutService({ store: storage, wallet, crestOf: (userId) => worn.of(userId), clock: clock.now });
-    const profiles = new ProfileService({ store: storage, wallet, loadouts, areTeamsOn: () => turned.isOn });
+    const deeds = { teams: new TeamFacts({ db: counted, clock: clock.now }) };
+    loadouts = new LoadoutService({ store: storage, wallet, ...deeds, crestOf: (userId) => worn.of(userId), clock: clock.now, onChange: (userId) => redrawn.push(userId) });
+    const profiles = new ProfileService({ store: storage, wallet, loadouts, ...deeds, areTeamsOn: () => turned.isOn });
+    store = new StoreService(wallet, deeds);
+    parcels = new ParcelService({ db: storage, profiles, ...deeds, onOpened: () => undefined, onLaid: () => undefined, clock: clock.now, log });
     const adminAuth = { resolveSession: async (token: string) => (token === "signed-in" ? { tokenHash: "", createdAt: 1, lastUsedAt: 1, expiresAt: 1, ip: ADMIN_IP } : undefined) };
     server = createHealthHttpServer({
       apiHandlers: [
@@ -296,6 +305,28 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     come,
     /** The crest the others see on them, as the tables ask for it. */
     crestOf: async (name: Name) => (await loadouts.resolvePublicLoadout(idOf(name))).crest,
+    /** What the crystal of their team has opened for them, as the store lists it. */
+    bonusesOf: async (name: Name): Promise<readonly string[]> => (await store.listOwned(idOf(name))).filter((id) => crystalBonus(id) !== undefined),
+    /** They put on all of `choice`, and nothing else: what they wear then, or why not. */
+    wear: async (name: Name, choice: LoadoutChoice) => {
+      const saved = await loadouts.save(idOf(name), choice);
+      return saved.ok ? saved.view.loadout : saved.error;
+    },
+    /** What the others at a table see on them, but for the crest. */
+    lookOf: async (name: Name): Promise<PublicLoadout> => {
+      const { crest: _crest, ...look } = await loadouts.resolvePublicLoadout(idOf(name));
+      return look;
+    },
+    /** What waits for them in the lobby. */
+    boxesOf: async (name: Name): Promise<readonly Parcel[]> => (await parcels.waiting(idOf(name))).parcels,
+    openBox: (name: Name, ref: string) => parcels.open(idOf(name), ref),
+    buy: (name: Name, item: string) => store.purchase(idOf(name), item, clock.now()),
+    /** The admin bans the account, as the server hears it. */
+    ban: async (name: Name, until?: number): Promise<void> => {
+      const end = until === undefined ? { kind: "permanent" as const } : { kind: "temporary" as const, expiresAt: until };
+      await storage.createBan({ id: newPress(), userId: idOf(name), reason: "x", durationLabel: "x", createdAt: clock.now(), createdBy: "admin", ...end });
+      teams.banned(idOf(name));
+    },
     /** Whose tables were told to look again, since it was last asked. */
     redrawn: (): readonly string[] => redrawn.splice(0).map((userId) => userId.replace("account-", "")).sort(),
     /** The switch `teams` is turned, as the server hears it. */
@@ -305,7 +336,7 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     },
     /** A server that starts now, on the same database. */
     startAnew: async (onChange: (userId: string) => void): Promise<WornCrests> => {
-      const other = new WornCrests({ db: counted, isOn: () => true, onChange });
+      const other = new WornCrests({ db: counted, isOn: () => true, onChange, clock: clock.now });
       await other.start();
       return other;
     },

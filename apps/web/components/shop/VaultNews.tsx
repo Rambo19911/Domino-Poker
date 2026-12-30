@@ -1,4 +1,4 @@
-import { REWARDS, type StoreItem } from "@domino-poker/shared";
+import { crystalBonus, REWARDS, type StoreItem } from "@domino-poker/shared";
 
 import type { Locale } from "../../lib/i18n";
 import { sectionLabel } from "../../lib/store/shopTabs";
@@ -25,7 +25,8 @@ export function VaultNews({ locale, before, owned, onGo }: {
           {after}
         </p>
       ))}
-      {REWARDS.filter(({ id }) => owned.includes(id) && !before.includes(id)).map((reward) => {
+      {/* The crystal of the player's team may have grown meanwhile: that is no news of the vault. */}
+      {REWARDS.filter(({ id }) => owned.includes(id) && !before.includes(id) && crystalBonus(id) === undefined).map((reward) => {
         const section = sectionLabel(reward.kind);
         return section === undefined ? null : (
           <Button key={reward.id} variant="secondary" size="sm" onClick={() => onGo(reward)}>

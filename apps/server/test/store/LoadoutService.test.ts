@@ -110,7 +110,9 @@ describe("LoadoutService", () => {
     rows.set("u1", { theme });
     owned = others;
     expect(await loadouts.view("u1")).toMatchObject({ loadout: {} });
+    rows.clear();
     expect(await loadouts.save("u1", { theme })).toEqual({ ok: false, error: "not_owned" });
+    rows.set("u1", { theme });
     owned = [first!, ...others];
     const ready = SEASON_LOOKS.includes(season);
     expect((await loadouts.view("u1")).loadout).toEqual(ready ? { theme } : {});
@@ -121,6 +123,24 @@ describe("LoadoutService", () => {
     await loadouts.save("u1", { frame: STEEL });
     expect(await loadouts.save("u1", { frame: GOLD, back: "back.obsidian-hex" })).toEqual({ ok: false, error: "not_owned" });
     expect(await loadouts.view("u1")).toMatchObject({ loadout: { frame: STEEL } });
+  });
+
+  it("saves another choice of who has lost a thing they wear, without that thing, and asks what they wore only then", async () => {
+    await loadouts.save("u1", { frame: GOLD });
+    owned = [STEEL, BUBBLES];
+    reads = 0;
+    expect(await loadouts.save("u1", { frame: GOLD, theme: BUBBLES })).toMatchObject({ ok: true, view: { loadout: { theme: BUBBLES }, public: {} } });
+    expect([rows.get("u1"), reads]).toEqual([{ theme: BUBBLES }, 1]);
+    expect(await loadouts.save("u1", { frame: GOLD })).toEqual({ ok: false, error: "not_owned" });
+    expect(rows.get("u1")).toEqual({ theme: BUBBLES });
+    reads = 0;
+    expect(await loadouts.save("u1", { frame: STEEL })).toMatchObject({ ok: true });
+    expect(reads).toBe(0);
+  });
+
+  it("gives back what the tables answer, for who waits until they have the new look", async () => {
+    const told = new LoadoutService({ store: { getLoadout: async () => undefined, putLoadout: async () => undefined }, wallet: { listOwnedItems: async () => owned, bossPoints: async () => 0 }, clock: () => now, onChange: async (userId) => `${userId} is redrawn` });
+    expect(await told.forget("u1")).toBe("u1 is redrawn");
   });
 
   describe("the remembered public look", () => {

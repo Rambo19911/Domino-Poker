@@ -127,6 +127,38 @@ export function artPath(id: string): string | undefined {
   return ART_PATHS.get(withoutReward(id));
 }
 
+const BONUSES = "/assets/teams/bonus";
+
+/**
+ * What the crystal of a team opens and the game does not draw yet: a still picture stands for it where it is shown by
+ * itself. Whoever draws a look takes its line out, and from then on it is shown as all of its kind are.
+ */
+const STILLS: ReadonlyMap<string, string> = new Map([
+  ["reward.back.frozen-crest", `${BONUSES}/B01-frozen-crest.avif`],
+  ["reward.plate.crystal", `${BONUSES}/B02-crystal-nameplate.avif`],
+  ["reward.frame.living", `${BONUSES}/B03-living-frame.avif`],
+  ["reward.emblem.crest-hologram", `${BONUSES}/B04-crest-hologram.avif`],
+  ["reward.slam.crystal", `${BONUSES}/B05-crystal-slam.avif`],
+  ["reward.entrance.grand", `${BONUSES}/B06-grand-entrance.avif`],
+  ["reward.mat.living-crystal", `${BONUSES}/B07-living-crystal.avif`],
+  ["reward.victory.crystal", `${BONUSES}/B08-crystal-victory.avif`],
+  ["reward.theme.crystal-cave", `${BONUSES}/B09-crystal-cave.avif`],
+  ["reward.eye.crystal", `${BONUSES}/B10-crystal-eye.avif`]
+]);
+
+/** The still picture of an item that the game does not draw; `undefined` for all others. It is no `artPath`: that one is worn, lies on tables and is loaded ahead. */
+export function stillOf(id: string): string | undefined {
+  return STILLS.get(id);
+}
+
+/** The game draws the item itself, as it draws every standard look (null). */
+export const isDrawn = (item: StoreItem | null): boolean => item === null || stillOf(item.id) === undefined;
+
+/** What an item is shown by where it stands by itself: in the store, and in its box. */
+export function picturePath(id: string): string | undefined {
+  return stillOf(id) ?? artPath(id);
+}
+
 /** A title with a sign of its own, as the stylesheet knows its look (`data-title`); `undefined` for one that is plain words. */
 export function titleLook(id: string | undefined): string | undefined {
   return id === undefined || artPath(id) === undefined ? undefined : withoutReward(id).replace(/^title\./, "");
@@ -183,9 +215,9 @@ export function themeArt(id: string | undefined): { readonly lobby: Picture; rea
 
 /** The picture on an item's card, or on the card of the standard look; `undefined` where there is none. */
 export function cardPicture(kind: StoreItemKind, item: StoreItem | null): Picture | undefined {
-  if (kind === "theme") return themeArt(item?.id).lobby;
+  if (kind === "theme" && isDrawn(item)) return themeArt(item?.id).lobby;
   if (kind === "medallion" && item === null) return { src: LOGO_SRC };
-  const src = item === null ? undefined : artPath(item.id);
+  const src = item === null ? undefined : picturePath(item.id);
   return src === undefined ? undefined : { src };
 }
 

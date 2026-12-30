@@ -407,5 +407,12 @@ export const da = {
 
   trophyTeamFounder: "Opret et hold",
 
-  trophyCrystalKeeper: "Invester {coins} mønter i dit holds krystal, før den når niveau {level}"
+  trophyCrystalKeeper: "Invester {coins} mønter i dit holds krystal, før den når niveau {level}",
+
+  sectionEntrances: "Entréer",
+  aboutEntrances: "Hele bordet ser det, når spillet begynder.",
+  sectionEye: "Crystal Eye",
+  aboutEye: "Én gang pr. runde, når det er din tur, ser du én skjult brik hos en modstander. Kun i Domino Poker.",
+  bonusLevel: "Niveau {level}",
+  bonusOf: "Niveau {level} for holdets krystal"
 } as const satisfies ShopMessages;

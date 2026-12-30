@@ -4,7 +4,7 @@
  */
 import { getFullSet, isAce, isTrump, tileKey, type DominoTile } from "@domino-poker/core";
 
-import type { StoreItem } from "./store-catalog.js";
+import type { SoldItem } from "./store-catalog.js";
 
 /** From the lowest: each level needs the one before. Trumps and aces are strong: they are seen the most when it matters. */
 const LEVELS = [
@@ -25,7 +25,7 @@ function engravingId(tile: DominoTile, level: EngravedLevel): string {
   return `vault.${tileKey(tile)}.${level}`;
 }
 
-function engravingsOf(tile: DominoTile): readonly StoreItem[] {
+function engravingsOf(tile: DominoTile): readonly SoldItem[] {
   const strong = isTrump(tile) || isAce(tile);
   return LEVELS.map((each, index) => {
     const before = LEVELS[index - 1];
@@ -40,10 +40,10 @@ function engravingsOf(tile: DominoTile): readonly StoreItem[] {
 }
 
 /** Every engraving there is, tile by tile in the order of `getFullSet()`. */
-export const VAULT_ITEMS: readonly StoreItem[] = TILES.flatMap(engravingsOf);
+export const VAULT_ITEMS: readonly SoldItem[] = TILES.flatMap(engravingsOf);
 
 /** The engraving to buy next for a tile engraved this far; undefined for a finished one. */
-export function nextEngraving(tile: DominoTile, level: VaultLevel): StoreItem | undefined {
+export function nextEngraving(tile: DominoTile, level: VaultLevel): SoldItem | undefined {
   const next = LEVELS.find((each) => each.level === level + 1);
   return next === undefined ? undefined : VAULT_ITEMS.find((item) => item.id === engravingId(tile, next.level));
 }

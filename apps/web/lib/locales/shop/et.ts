@@ -407,5 +407,12 @@ export const et = {
 
   trophyTeamFounder: "Loo tiim",
 
-  trophyCrystalKeeper: "Investeeri oma tiimi kristalli {coins} münti, enne kui see jõuab {level}. tasemele"
+  trophyCrystalKeeper: "Investeeri oma tiimi kristalli {coins} münti, enne kui see jõuab {level}. tasemele",
+
+  sectionEntrances: "Sisenemised",
+  aboutEntrances: "Kogu laud näeb seda, kui mäng algab.",
+  sectionEye: "Crystal Eye",
+  aboutEye: "Kord voorus näed oma käigul vastase üht varjatud kivi. Ainult mängus Domino Poker.",
+  bonusLevel: "Tase {level}",
+  bonusOf: "Tiimi kristalli {level}. tase"
 } as const satisfies ShopMessages;

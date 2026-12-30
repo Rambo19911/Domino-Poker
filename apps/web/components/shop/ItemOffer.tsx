@@ -131,7 +131,7 @@ function inTheWay({ locale, item, first, buyLabel, kind, actions }: ItemOfferPro
     case "soon":
       return nothingToDo(text("comingSoon"));
     case "locked":
-      return { ...nothingToDo(text("locked")), line: first === null ? undefined : <BuyFirst locale={locale} {...first} /> };
+      return { ...nothingToDo(text("locked")), line: openerOf(state.level, first, locale) };
     case "short":
       return {
         ...nothingToDo(buyWords),
@@ -186,6 +186,12 @@ function buyWordsOf({ locale, kind, item: { price }, buyLabel }: Pick<Sold, "loc
 
 function Priced({ children }: { readonly children: ReactNode }) {
   return <span>{children} <Coin /></span>;
+}
+
+/** What opens a locked item: a level of the crystal of the player's team, or another item. */
+function openerOf(level: number | undefined, first: ItemOfferProps["first"], locale: Locale): ReactNode {
+  if (level !== undefined) return shopTexts(locale)("bonusOf", { level });
+  return first === null ? undefined : <BuyFirst locale={locale} {...first} />;
 }
 
 function BuyFirst({ locale, name, onPick }: NonNullable<ItemOfferProps["first"]> & { readonly locale: Locale }) {

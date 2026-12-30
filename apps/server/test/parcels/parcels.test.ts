@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 
-import { FRIENDS_CONFIG, INVITE_COINS, openedParcelSchema, parcelsSchema, REWARDS, STARTING_COINS, STORE_CATALOG, TROPHY_IDS, WALLET_LIMIT, WEEKLY_TASKS, type Parcel } from "@domino-poker/shared";
+import { CRYSTAL_BONUSES, FRIENDS_CONFIG, INVITE_COINS, openedParcelSchema, parcelsSchema, REWARDS, STARTING_COINS, STORE_CATALOG, TROPHY_IDS, WALLET_LIMIT, WEEKLY_TASKS, type Parcel } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -314,15 +314,25 @@ describe.each([
 
       it("of everything there is to earn: each once, but for what comes with a purchase", async () => {
         const all = { owned: ["frame.gold-casino", ...REWARDS.map(({ id }) => id)], trophies: TROPHY_IDS };
-        const everything = new ParcelService({ db: storage, profiles: { belongings: async () => all }, onOpened: () => undefined, onLaid: () => undefined, clock: () => now, log: () => undefined });
+        const teams = { factsOf: async () => ({ team: "Night Owls", level: 30 }) };
+        const everything = new ParcelService({ db: storage, profiles: { belongings: async () => all }, teams, onOpened: () => undefined, onLaid: () => undefined, clock: () => now, log: () => undefined });
         const { parcels } = await everything.waiting(idOf("ann"));
-        const bought = REWARDS.filter(({ kind }) => kind === "tile_back" || kind === "theme");
+        const bought = REWARDS.filter(({ withPurchase }) => withPurchase);
+        expect(bought).toHaveLength(5);
         expect(parcels.map(({ item }) => item).sort()).toEqual([...REWARDS.filter((one) => !bought.includes(one)).map(({ id }) => id), ...TROPHY_IDS].sort());
-        expect(parcels.filter(({ why }) => why.of !== "newThing").map(({ item, why }) => [item, why])).toEqual([
+        const ofTheCrystal = parcels.filter(({ why }) => why.of === "crystalBack");
+        expect(Object.fromEntries(ofTheCrystal.map(({ item, why }) => [item, why]))).toEqual(Object.fromEntries(CRYSTAL_BONUSES.map(({ id, level }) => [id, { of: "crystalBack", team: "Night Owls", level }])));
+        expect(parcels.filter(({ why }) => why.of !== "newThing" && why.of !== "crystalBack").map(({ item, why }) => [item, why])).toEqual([
           [FRAME, { of: "friendsPlay", count: FRAME_AT }],
           [TITLE, { of: "friendsPlay", count: TITLE_AT }],
           ["trophy.club-host", { of: "friendsPlay", count: FRIENDS_CONFIG.hostSteps.trophy }]
         ]);
+      });
+
+      it("a bonus of a team is none for who has left it since it was asked what they own", async () => {
+        const teams = { factsOf: async () => undefined };
+        const late = new ParcelService({ db: storage, profiles: { belongings: async () => ({ owned: [CRYSTAL_BONUSES[0]!.id, TITLE], trophies: [] }) }, teams, onOpened: () => undefined, onLaid: () => undefined, clock: () => now, log: () => undefined });
+        expect((await late.waiting(idOf("ann"))).parcels.map(({ item }) => item)).toEqual([TITLE]);
       });
 
       it("what was bought is no egg: the store has shown it", async () => {

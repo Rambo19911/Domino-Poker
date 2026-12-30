@@ -69,5 +69,8 @@ describe("what waits", () => {
     expect(idsOf(all)).toEqual(["win10_medium", "link", "friend", "mp_finish_20", "boss50", "title"]);
     expect(all.at(-1)).toMatchObject({ of: "parcel", kind: "egg", thing: { id: "reward.title.the-host", name: "The Host", kind: "title" } });
     expect(all[1]).toMatchObject({ of: "parcel", kind: "small", coins: 5_000, thing: null });
+    // What can not be put on has nothing to press, and goes by itself.
+    const bonus = (item: string) => laidReward({ ref: item, kind: "egg", coins: 0, item, why: { of: "crystalBack", team: "Night Owls", level: 30 } }, says).thing;
+    expect([bonus("reward.entrance.grand")?.kind, bonus("reward.eye.crystal"), bonus("trophy.win-streak")?.kind]).toEqual(["entrance", null, "trophy"]);
   });
 });

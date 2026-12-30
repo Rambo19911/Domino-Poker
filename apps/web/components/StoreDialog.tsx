@@ -11,7 +11,7 @@ import type { AuthUser } from "../lib/auth/authApi";
 import { avatarUrl } from "../lib/auth/avatarUrl";
 import type { BuyOutcome } from "../lib/store/playerStore";
 import { useSeason } from "../lib/store/season";
-import { SHOP_ITEMS, type ShopTabId } from "../lib/store/shopTabs";
+import { SHOP_GOODS, type ShopTabId } from "../lib/store/shopTabs";
 import { shopTexts } from "../lib/store/texts";
 import type { UsePlayerStore } from "../lib/store/usePlayerStore";
 import type { AppStrings, Locale } from "../lib/i18n";
@@ -23,7 +23,7 @@ export function StoreDialog({
   audio,
   labels: t,
   locale,
-  items = SHOP_ITEMS,
+  items = SHOP_GOODS,
   initialTab,
   store,
   user,

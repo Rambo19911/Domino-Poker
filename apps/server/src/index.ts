@@ -111,6 +111,7 @@ import type { CrestStore } from "./teams/crestImage.js";
 import { createCrestHandler } from "./teams/crestRoutes.js";
 import { mountTeams, type TeamsModule } from "./teams/mountTeams.js";
 import { PostgresTeamWire } from "./teams/PostgresTeamWire.js";
+import { TeamFacts } from "./teams/TeamFacts.js";
 import { createTeamHandler } from "./teams/teamRoutes.js";
 import { WornCrests } from "./teams/WornCrests.js";
 import { runningVersion } from "./update/runningVersion.js";
@@ -258,12 +259,18 @@ const wallet = isCoinStore(storage) && isBossTicketStore(storage)
 // Where gifts are paid for. One for the whole server: an account gives once in ten seconds, whatever it plays.
 const gifts = wallet ? new GiftTill(wallet) : undefined;
 // Who gave to a cup that was played, and how many friends came by a player's link and play: the store and the looks ask
-// for what that earns, the card for its trophies.
-const deeds = { patrons: isPatronStore(storage) ? storage : undefined, referrals: new ReferralStore(storage) };
+// for what that earns, the card for its trophies. And what the crystal of the team they are in opens for them.
+const deeds = { patrons: isPatronStore(storage) ? storage : undefined, referrals: new ReferralStore(storage), teams: new TeamFacts({ db: storage, clock }) };
 // Every change of a look shows at the tables where the player sits, without a new connection.
 const showLook = async (userId: string): Promise<void> => gatewayHolder.current?.refreshLoadout(userId);
 // The crest of the team each player is in. Teams starts it, and tells it of every change; without Teams nobody has one.
-const wornCrests = new WornCrests({ db: storage, isOn: () => switches.isOn("teams"), onChange: showLook });
+const wornCrests: WornCrests = new WornCrests({
+  db: storage,
+  isOn: () => switches.isOn("teams"),
+  onChange: (userId) => loadouts?.forget(userId),
+  onOpened: (userId) => hub?.toUser(userId, { type: "SOCIAL_PARCEL" }),
+  clock
+});
 // What players wear. One for the whole server: whoever shows a player asks this one, and a purchase clears what it remembers.
 const loadouts =
   wallet && isLoadoutStore(storage)
@@ -273,7 +280,7 @@ const loadouts =
         ...deeds,
         crestOf: (userId) => wornCrests.of(userId),
         clock,
-        onChange: (userId) => void showLook(userId)
+        onChange: showLook
       })
     : undefined;
 // The card each player shows to others.
@@ -606,6 +613,7 @@ const parcels = profiles
   ? new ParcelService({
       db: storage,
       profiles,
+      teams: deeds.teams,
       onOpened: (userId, { balance }) => {
         hub?.toUser(userId, { type: "SOCIAL_PARCEL" });
         gateway.sendToAccount(userId, { type: "WALLET_UPDATED", balance });

@@ -1,4 +1,4 @@
-import { loadoutPlace, ownedWithGrants, type LoadoutChoice, type SeasonId, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
+import { crystalBonus, loadoutPlace, ownedWithGrants, type CrystalBonus, type LoadoutChoice, type SeasonId, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
 
 /** What the store shows of an item to one player, and so what they can do with it. */
 export type ItemState =
@@ -7,7 +7,9 @@ export type ItemState =
   | { readonly kind: "forSale"; readonly askFirst: boolean }
   | { readonly kind: "short"; readonly missing: number }
   /** `requires`: id of the item to buy first. */
-  | { readonly kind: "locked"; readonly requires: string }
+  | { readonly kind: "locked"; readonly requires: string; readonly level?: undefined }
+  /** `level`: that of the crystal of the player's team, which opens it. */
+  | { readonly kind: "locked"; readonly level: number; readonly requires?: undefined }
   | { readonly kind: "offSeason"; readonly season: SeasonId }
   | { readonly kind: "guest" }
   /** Shown before it can be bought. */
@@ -35,19 +37,31 @@ export function comingSoon(item: StoreItem): boolean {
   return item.kind === "bot_assistant" && item.hidden === true;
 }
 
-/** The server's own order of refusals, so that the store promises nothing the server then refuses. */
-export function itemState(item: StoreItem, { signedIn, balance, owned: bought, loadout, season }: Shopper): ItemState {
+export function itemState(item: StoreItem, shopper: Shopper): ItemState {
   if (comingSoon(item)) return { kind: "soon" };
+  const bonus = crystalBonus(item.id);
+  return bonus === undefined ? soldState(item, shopper) : bonusState(bonus, shopper);
+}
+
+/** Nobody can buy it, so there is no price to wait for: until it is known that the player has it, it is locked. */
+function bonusState(bonus: CrystalBonus, { owned, loadout }: Shopper): ItemState {
+  return loadout !== null && owned?.includes(bonus.id) === true ? ownedState(bonus, loadout) : { kind: "locked", level: bonus.level };
+}
+
+/** The server's own order of refusals, so that the store promises nothing the server then refuses. */
+function soldState(item: StoreItem, { signedIn, balance, owned: bought, loadout, season }: Shopper): ItemState {
   if (bought === null || loadout === null) return { kind: "loading" };
   const owned = ownedWithGrants(bought);
   if (owned.includes(item.id)) return ownedState(item, loadout);
   if (item.season !== undefined && item.season !== season) return { kind: "offSeason", season: item.season };
   if (!signedIn) return { kind: "guest" };
   if (item.requires !== undefined && !owned.includes(item.requires)) return { kind: "locked", requires: item.requires };
+  return priceState(item.price, balance);
+}
+
+function priceState(price: number, balance: number | null): ItemState {
   if (balance === null) return { kind: "loading" };
-  return balance < item.price
-    ? { kind: "short", missing: item.price - balance }
-    : { kind: "forSale", askFirst: item.price >= ASK_FIRST_FROM };
+  return balance < price ? { kind: "short", missing: price - balance } : { kind: "forSale", askFirst: price >= ASK_FIRST_FROM };
 }
 
 function ownedState(item: StoreItem, loadout: LoadoutChoice): ItemState {

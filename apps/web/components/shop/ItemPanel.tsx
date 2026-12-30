@@ -1,7 +1,9 @@
 "use client";
 
+import type { StoreItem, StoreItemKind } from "@domino-poker/shared";
 import { useState } from "react";
 
+import { isDrawn } from "../../lib/store/shopArt";
 import { aboutOf } from "../../lib/store/shopTabs";
 import { shopTexts } from "../../lib/store/texts";
 import { ItemOffer, type ItemOfferProps } from "./ItemOffer";
@@ -24,10 +26,13 @@ export function ItemPanel({ player, sound, ...offer }: ItemOfferProps & { readon
       <h3 className="shopItemName">{item === null ? standardName(kind, locale) : item.name}</h3>
       <p className="shopItemAbout">{about === undefined ? "" : text(about)}</p>
       {kind === "sound_pack" ? <PackSample item={item} sound={sound} text={text} /> : null}
-      {kind === "slam_fx" || kind === "victory_fx" ? <SlamAgain onPlay={() => setAgain(again + 1)} text={text} /> : null}
+      {isPlayed(kind, item) ? <SlamAgain onPlay={() => setAgain(again + 1)} text={text} /> : null}
       {kind === "sticker_pack" ? <StickersAgain onPlay={() => setAgain(again + 1)} text={text} /> : null}
       {item?.id === "bot.sage.match-analyst" ? <ReviewSample locale={locale} /> : null}
       <ItemOffer {...offer} />
     </>
   );
 }
+
+/** Its preview is an effect that is over after a moment. */
+const isPlayed = (kind: StoreItemKind, item: StoreItem | null): boolean => (kind === "slam_fx" || kind === "victory_fx") && isDrawn(item);

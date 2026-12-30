@@ -4,6 +4,9 @@ import { describe, expect, it } from "vitest";
 import {
   checkLoadout,
   cleanLoadout,
+  CRYSTAL_BONUSES,
+  CRYSTAL_LEVELS,
+  crystalBonus,
   FRIENDS_CONFIG,
   getStoreItem,
   getWearable,
@@ -148,13 +151,52 @@ describe("the look of a season", () => {
   });
 });
 
+describe("what the crystal of a team opens", () => {
+  const at = (teamLevel: number): readonly string[] => ownedWithRewards([], { ...NO_FACTS, teamLevel });
+
+  it("is one thing with each level from 21 to 30, in the order they are named in", () => {
+    expect(CRYSTAL_BONUSES.map(({ level, id, kind, name }) => [level, id, kind, name])).toEqual([
+      [21, "reward.back.frozen-crest", "tile_back", "Frozen Crest"],
+      [22, "reward.plate.crystal", "nameplate", "Crystal Nameplate"],
+      [23, "reward.frame.living", "avatar_frame", "Living Frame"],
+      [24, "reward.emblem.crest-hologram", "medallion", "Crest Hologram"],
+      [25, "reward.slam.crystal", "slam_fx", "Crystal Slam"],
+      [26, "reward.entrance.grand", "entrance", "Grand Entrance"],
+      [27, "reward.mat.living-crystal", "tile_material", "Living Crystal"],
+      [28, "reward.victory.crystal", "victory_fx", "Crystal Victory"],
+      [29, "reward.theme.crystal-cave", "theme", "Crystal Cave"],
+      [30, "reward.eye.crystal", "eye", "Crystal Eye"]
+    ]);
+    expect(CRYSTAL_BONUSES.at(-1)!.level).toBe(CRYSTAL_LEVELS.length);
+  });
+
+  it("belongs to who is in a team of that level: at 23 those of 21 to 23 and not that of 24, in no team none", () => {
+    expect(at(23)).toEqual(["reward.back.frozen-crest", "reward.plate.crystal", "reward.frame.living"]);
+    expect([0, 1, 20, 21, 29, 30].map((level) => at(level).length)).toEqual([0, 0, 0, 1, 9, 10]);
+    expect(ownedWithRewards(STORE_CATALOG.map(({ id }) => id), { ...NO_FACTS, bossPoints: 1_000, friendsPlayed: 1_000, clubPatron: true }).filter((id) => crystalBonus(id) !== undefined)).toEqual([]);
+  });
+
+  it("is found by its id, and nothing else is", () => {
+    for (const bonus of CRYSTAL_BONUSES) expect(crystalBonus(bonus.id)).toBe(bonus);
+    for (const id of [LORD, MASTER, "frame.living", "back.obsidian-hex", ""]) expect(crystalBonus(id), id).toBeUndefined();
+  });
+
+  it("is worn in the place of its kind, but for the Eye, which is not worn", () => {
+    const worn = Object.fromEntries(CRYSTAL_BONUSES.flatMap(({ kind, id }) => (loadoutPlace(kind) === undefined ? [] : [[loadoutPlace(kind), id]])));
+    expect(Object.keys(worn)).toEqual(["back", "plate", "frame", "medallion", "slam", "entrance", "material", "victory", "theme"]);
+    expect(checkLoadout(worn, at(30))).toEqual({ ok: true, loadout: worn });
+    expect(checkLoadout(worn, at(28))).toEqual({ ok: false, error: "not_owned" });
+    expect(cleanLoadout(worn, at(28))).toEqual({ ...worn, theme: undefined });
+  });
+});
+
 describe("a reward", () => {
   it("is no item of the catalogue, but is found by its id like one", () => {
     for (const { id, kind, name } of REWARDS) {
       expect(id).toMatch(/^reward\.[a-z]+\.[a-z-]+$/u);
       expect(getStoreItem(id), id).toBeUndefined();
       expect(getWearable(id)).toMatchObject({ id, kind, name });
-      expect(loadoutPlace(kind), id).toBeDefined();
+      if (kind !== "eye") expect(loadoutPlace(kind), id).toBeDefined();
     }
     expect(STORE_CATALOG.filter((item) => item.id.startsWith("reward."))).toEqual([]);
     expect(getWearable("back.obsidian-hex")).toBe(getStoreItem("back.obsidian-hex"));

@@ -407,5 +407,12 @@ export const lv = {
 
   trophyTeamFounder: "Izveido komandu",
 
-  trophyCrystalKeeper: "Ieguldi savas komandas kristālā {coins} monētu, pirms tas sasniedz {level}. līmeni"
+  trophyCrystalKeeper: "Ieguldi savas komandas kristālā {coins} monētu, pirms tas sasniedz {level}. līmeni",
+
+  sectionEntrances: "Ierašanās",
+  aboutEntrances: "To redz viss galds, kad sākas spēle.",
+  sectionEye: "Crystal Eye",
+  aboutEye: "Reizi raundā sava gājiena laikā tu redzi vienu slēptu pretinieka kauliņu. Tikai spēlē Domino Poker.",
+  bonusLevel: "{level}. līmenis",
+  bonusOf: "Komandas kristāla {level}. līmenis"
 } as const satisfies ShopMessages;

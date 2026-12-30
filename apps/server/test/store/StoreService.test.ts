@@ -4,7 +4,7 @@ import {
   SUPPORT_HUMAN_ITEM_ID,
   THEME_PRICE,
   type SeasonId,
-  type StoreItem
+  type SoldItem
 } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -16,7 +16,7 @@ import { WalletService } from "../../src/wallet/WalletService.js";
 const NOW = 5000;
 
 /** No item on sale has these rules yet, so the tests bring their own. */
-const RULED_CATALOG: readonly StoreItem[] = [
+const RULED_CATALOG: readonly SoldItem[] = [
   { id: "vault.1", kind: "vault_tier", name: "Vault 1", price: 100 },
   { id: "vault.2", kind: "vault_tier", name: "Vault 2", price: 200, requires: "vault.1" },
   { id: "back.winter", kind: "tile_back", name: "Winter", price: 300, season: "winter" },

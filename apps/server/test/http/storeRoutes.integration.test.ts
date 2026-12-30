@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 
-import { isSeasonOpen, SEASON_SETS, STORE_CATALOG, THEME_PRICE, type StoreItem } from "@domino-poker/shared";
+import { isSeasonOpen, SEASON_SETS, STORE_CATALOG, THEME_PRICE, type SoldItem } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AuthService } from "../../src/auth/AuthService.js";
@@ -15,7 +15,7 @@ import { WalletService } from "../../src/wallet/WalletService.js";
 const ORIGIN = "http://localhost:3000";
 
 /** An item for each rule of a sale, cheap enough for a new account. */
-const RULED_ITEMS: readonly StoreItem[] = [
+const RULED_ITEMS: readonly SoldItem[] = [
   { id: "vault.1", kind: "vault_tier", name: "Vault 1", price: 100 },
   { id: "vault.2", kind: "vault_tier", name: "Vault 2", price: 200, requires: "vault.1" },
   { id: "back.winter", kind: "tile_back", name: "Winter", price: 300, season: "winter" },

@@ -1,4 +1,4 @@
-import { getStoreItem, ownedWithGrants, seasonSet, STORE_CATALOG, type SeasonId, type SeasonSet, type StoreItem } from "@domino-poker/shared";
+import { getStoreItem, ownedWithGrants, seasonSet, STORE_CATALOG, type SeasonId, type SeasonSet, type SoldItem } from "@domino-poker/shared";
 
 import { PURCHASE_REASON, type WalletService } from "../wallet/WalletService.js";
 import { ownedBy, type DeedSources } from "./ownedBy.js";
@@ -25,7 +25,7 @@ export type SetPurchaseResult =
   | { readonly ok: false; readonly reason: "changed" };
 
 export interface StoreServiceOptions extends Omit<DeedSources, "wallet"> {
-  readonly catalog?: readonly StoreItem[];
+  readonly catalog?: readonly SoldItem[];
   /** Whether seasonal goods of `season` are on sale at `now` (ms). Every season is closed by default. */
   readonly isSeasonOpen?: (season: SeasonId, now: number) => boolean;
   /** Told after every paid purchase, before the buyer gets the answer. */
@@ -34,17 +34,17 @@ export interface StoreServiceOptions extends Omit<DeedSources, "wallet"> {
 
 export class StoreService {
   private readonly wallet: WalletService;
-  private readonly catalog: readonly StoreItem[];
+  private readonly catalog: readonly SoldItem[];
   private readonly isSeasonOpen: (season: SeasonId, now: number) => boolean;
   private readonly deeds: Omit<DeedSources, "wallet">;
   private readonly onPurchase: (userId: string) => void;
 
-  constructor(wallet: WalletService, options: StoreServiceOptions = {}) {
+  constructor(wallet: WalletService, { catalog, isSeasonOpen, onPurchase, ...deeds }: StoreServiceOptions = {}) {
     this.wallet = wallet;
-    this.catalog = options.catalog ?? STORE_CATALOG;
-    this.isSeasonOpen = options.isSeasonOpen ?? (() => false);
-    this.deeds = { patrons: options.patrons, referrals: options.referrals };
-    this.onPurchase = options.onPurchase ?? (() => undefined);
+    this.catalog = catalog ?? STORE_CATALOG;
+    this.isSeasonOpen = isSeasonOpen ?? (() => false);
+    this.deeds = deeds;
+    this.onPurchase = onPurchase ?? (() => undefined);
   }
 
   /**

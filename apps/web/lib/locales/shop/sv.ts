@@ -407,5 +407,12 @@ export const sv = {
 
   trophyTeamFounder: "Skapa ett lag",
 
-  trophyCrystalKeeper: "Investera {coins} mynt i ditt lags kristall innan den når nivå {level}"
+  trophyCrystalKeeper: "Investera {coins} mynt i ditt lags kristall innan den når nivå {level}",
+
+  sectionEntrances: "Entréer",
+  aboutEntrances: "Hela bordet ser den när partiet börjar.",
+  sectionEye: "Crystal Eye",
+  aboutEye: "En gång per rond, när det är din tur, ser du en dold bricka hos en motståndare. Endast i Domino Poker.",
+  bonusLevel: "Nivå {level}",
+  bonusOf: "Nivå {level} på lagets kristall"
 } as const satisfies ShopMessages;

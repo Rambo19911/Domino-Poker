@@ -67,7 +67,7 @@ describe("the mail to a leader who is away", () => {
     module = await mountTeams({
       db: storage, pictures: storage, accounts: storage, words: { list: () => [], filter: (text) => text }, onBalance: () => undefined, onFounded: () => undefined, arePayoutsOn: () => true, isCrystalOn: () => true,
       hub: { onlineSince: () => undefined, isOnline: () => false, toUser: () => undefined, circleChanged: () => undefined }, clock: () => now, log: (line) => log.push(line),
-      worn: new WornCrests({ db: storage, isOn: () => true, onChange: () => undefined }),
+      worn: new WornCrests({ db: storage, isOn: () => true, onChange: () => undefined, clock: () => 1 }),
       draw: async () => ({ 96: Uint8Array.of(1), 256: Uint8Array.of(2), 1024: Uint8Array.of(3) }),
       startLoop: (wake) => {
         round = wake;

@@ -407,5 +407,12 @@ export const pl = {
 
   trophyTeamFounder: "Utwórz drużynę",
 
-  trophyCrystalKeeper: "Zainwestuj {coins} monet w kryształ swojej drużyny, zanim osiągnie poziom {level}"
+  trophyCrystalKeeper: "Zainwestuj {coins} monet w kryształ swojej drużyny, zanim osiągnie poziom {level}",
+
+  sectionEntrances: "Wejścia",
+  aboutEntrances: "Wszyscy przy stole widzą je na początku gry.",
+  sectionEye: "Crystal Eye",
+  aboutEye: "Raz na rundę, w swojej turze, zobaczysz jedną zakrytą kostkę rywala. Tylko w Domino Poker.",
+  bonusLevel: "Poziom {level}",
+  bonusOf: "Poziom {level} kryształu drużyny"
 } as const satisfies ShopMessages;

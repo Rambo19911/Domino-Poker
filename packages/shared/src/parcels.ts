@@ -3,6 +3,7 @@ import { z } from "zod";
 import { TROPHIES } from "./publicProfile.js";
 import { REWARDS } from "./rewards.js";
 import { readable } from "./social/reading.js";
+import type { StoreItemKind } from "./store-catalog.js";
 
 /**
  * A parcel: something a player has earned that waits in the lobby as a wrapped box, coins or a thing that stays.
@@ -44,15 +45,17 @@ export const parcelWhySchema = z.discriminatedUnion("of", [
   z.object({ of: z.literal("bonusCame"), name: z.string() }),
   /** So many friends who came by the player's link play. */
   z.object({ of: z.literal("friendsPlay"), count: z.int().positive() }),
-  /** A part of the player's own coins, for the level the crystal of their team has reached. Both as they were then. */
+  /** Of the crystal of the player's team, for a level it has reached: a part of their own coins, as both were then, or what the level opens. */
   z.object({ of: z.literal("crystalBack"), team: z.string(), level: z.int().positive() }),
   /** A thing whose name and kind say enough. */
   z.object({ of: z.literal("newThing") })
 ]);
 export type ParcelWhy = z.infer<typeof parcelWhySchema>;
 
-/** The kinds of earned things that come in a box. One of another kind comes with a purchase, and the store shows it there and then. */
-export const THING_KINDS = ["title", "avatar_frame", "medallion", "trophy"] as const;
+/** What may lie in a box: every kind of thing one earns, and the only place that says so. */
+export const THING_KINDS = [
+  "trophy", "title", "avatar_frame", "medallion", "tile_back", "nameplate", "slam_fx", "entrance", "tile_material", "victory_fx", "theme", "eye"
+] as const satisfies readonly (StoreItemKind | "trophy")[];
 export type ThingKind = (typeof THING_KINDS)[number];
 
 export interface ParcelThing {
@@ -62,13 +65,13 @@ export interface ParcelThing {
   readonly kind: ThingKind;
 }
 
-/** The earned thing with this id, if it is one that comes in a box: what was bought never does. */
+/** The earned thing with this id, if it is one that comes in a box: what was bought never does, nor what is earned with a purchase. */
 export function parcelThing(id: string): ParcelThing | undefined {
   const trophy = TROPHIES.find((one) => one.id === id);
   if (trophy !== undefined) return { id, name: trophy.name, kind: "trophy" };
   const reward = REWARDS.find((one) => one.id === id);
   const kind = THING_KINDS.find((one) => one === reward?.kind);
-  return reward === undefined || kind === undefined ? undefined : { id, name: reward.name, kind };
+  return reward === undefined || reward.withPurchase || kind === undefined ? undefined : { id, name: reward.name, kind };
 }
 
 export const parcelSchema = z.object({

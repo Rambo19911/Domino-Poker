@@ -43,11 +43,11 @@ afterEach(() => {
 });
 
 describe("the victories in the store", () => {
-  it("are two, cheapest first, after the plain one, each a picture with its price", () => {
+  it("are two, cheapest first, after the plain one, each a picture with its price, and then that of a team's crystal with its level", () => {
     showVictories();
     const cards = within(grid()).getAllByRole("button");
-    expect(cards.map((card) => card.querySelector("img")?.getAttribute("src"))).toEqual([undefined, "/assets/shop/victory/coin-rain.webp", "/assets/shop/victory/fireworks.webp"]);
-    expect(cards.map(({ textContent }) => textContent?.replace(/\D/g, ""))).toEqual(["", "300000", "500000"]);
+    expect(cards.map((card) => card.querySelector("img")?.getAttribute("src"))).toEqual([undefined, "/assets/shop/victory/coin-rain.webp", "/assets/shop/victory/fireworks.webp", "/assets/teams/bonus/B08-crystal-victory.avif"]);
+    expect(cards.map(({ textContent }) => textContent?.replace(/\D/g, ""))).toEqual(["", "300000", "500000", "28"]);
   });
 
   it("play round the player's own avatar once as they are picked, and again at each click", () => {

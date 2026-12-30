@@ -165,7 +165,7 @@ for (const size of [SIZES[1]!, PHONE]) {
   test(`among the backs are this season's and the player's own, each with its mark (${size.width}x${size.height})`, async ({ page }) => {
     const store = await openStore(page, size, "en", DAYS.winter, { owned: ["back.golden-sunburst"] });
     await pickTab(store, "Backs");
-    await expect(store.locator(".shopCard")).toHaveCount(15);
+    await expect(store.locator(".shopCard")).toHaveCount(16);
     for (const [name, season] of [["Sapphire Frost", "Winter"], ["Golden Sunburst", "Summer"]] as const) {
       const mark = card(store, name).locator('[data-tag="season"]');
       await mark.scrollIntoViewIfNeeded();
@@ -284,7 +284,8 @@ test.describe("a season's whole collection", () => {
           await expect(buttons).toHaveCount(2);
           for (const button of await buttons.all()) await expect(button).toBeInViewport({ ratio: 1 });
           expect(await misplacedInPanel(panel)).toEqual([]);
-          expect(await misplaced(store.locator(".shopScroll"))).toEqual([]);
+          // The goods as a whole: nine themes are three rows, and a low window scrolls them.
+          expect(await misplaced(store.locator(".shopScroll > :first-child"))).toEqual([]);
         }
         await shoot(page, `set-ask-${language}`, size);
       });

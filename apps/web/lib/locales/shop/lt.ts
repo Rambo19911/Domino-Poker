@@ -407,5 +407,12 @@ export const lt = {
 
   trophyTeamFounder: "Sukurk komandą",
 
-  trophyCrystalKeeper: "Investuok {coins} monetų į savo komandos kristalą, kol jis nepasiekė {level} lygio"
+  trophyCrystalKeeper: "Investuok {coins} monetų į savo komandos kristalą, kol jis nepasiekė {level} lygio",
+
+  sectionEntrances: "Įėjimo efektai",
+  aboutEntrances: "Prasidedant žaidimui tai mato visas stalas.",
+  sectionEye: "Crystal Eye",
+  aboutEye: "Kartą per raundą, kai jūsų ėjimas, matote vieną paslėptą varžovo kauliuką. Tik „Domino Poker“.",
+  bonusLevel: "{level} lygis",
+  bonusOf: "Komandos kristalo {level} lygis"
 } as const satisfies ShopMessages;

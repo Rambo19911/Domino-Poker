@@ -5,7 +5,7 @@ import { friendTexts, type FriendTexts } from "../friends/texts";
 import type { Locale } from "../i18n";
 import type { ParcelsMessages } from "../locales/parcels/types";
 import { trophyCondition } from "../profile/trophyTexts";
-import { artPath } from "../store/shopArt";
+import { picturePath } from "../store/shopArt";
 import { shopTexts } from "../store/texts";
 import { parcelTexts, type ParcelTexts } from "./texts";
 
@@ -29,7 +29,8 @@ const WORDS: { readonly [Of in Exclude<ParcelWhy["of"], "newThing">]: (why: Extr
   crystalBack: ({ level }, { parcels }) => parcels("crystalLevel", { level })
 };
 
-const NEW: Readonly<Record<ThingKind, keyof ParcelsMessages>> = { title: "newTitle", avatar_frame: "newFrame", medallion: "newEmblem", trophy: "newTrophy" };
+/** What a thing is, where nothing else is said of it. Without a word here it is one of those that say which team's crystal opened them. */
+const NEW: Readonly<Partial<Record<ThingKind, keyof ParcelsMessages>>> = { title: "newTitle", avatar_frame: "newFrame", medallion: "newEmblem", trophy: "newTrophy" };
 
 /** How a thing was earned, where neither its name nor its reason says it. A trophy says it itself. */
 const EARNED_BY: Readonly<Record<string, (locale: Locale) => string>> = {
@@ -45,7 +46,7 @@ const reasonIn = (why: Exclude<ParcelWhy, { readonly of: "newThing" }>, tongue: 
 /** What came and what for, in a language. */
 export type Saying = (locale: Locale) => ParcelReward;
 
-/** Undefined for a thing this page does not know: it waits for a newer one. */
+/** Undefined for a thing this page does not know or has no words for: it waits for a newer one. */
 export function sayingOf({ coins, item, why }: Parcel): Saying | undefined {
   const tongueOf = (locale: Locale): Tongue => ({ parcels: parcelTexts(locale), friends: friendTexts(locale) });
   // Whose crystal it was: they may be in another team by now.
@@ -53,11 +54,19 @@ export function sayingOf({ coins, item, why }: Parcel): Saying | undefined {
   if (item === null) return why.of === "newThing" ? undefined : (locale) => ({ coins, why: reasonIn(why, tongueOf(locale)), ...whose });
   const thing = parcelThing(item);
   if (thing === undefined) return undefined;
-  const picture = artPath(item);
+  const picture = picturePath(item);
   const shown = { name: thing.name, ...(picture === undefined ? {} : { picture }) };
+  if (why.of === "crystalBack") {
+    return (locale) => {
+      const tongue = tongueOf(locale);
+      return { item: shown, why: reasonIn(why, tongue), note: tongue.parcels("whileMember", { team: why.team }) };
+    };
+  }
+  const word = NEW[thing.kind];
+  if (word === undefined) return undefined;
   return (locale) => {
     const tongue = tongueOf(locale);
-    const isNew = tongue.parcels(NEW[thing.kind]);
+    const isNew = tongue.parcels(word);
     return why.of === "newThing" ? { item: shown, why: isNew, note: howEarned(thing, locale) } : { item: shown, why: reasonIn(why, tongue), note: isNew };
   };
 }

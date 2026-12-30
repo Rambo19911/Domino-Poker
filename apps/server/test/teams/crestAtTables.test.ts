@@ -11,6 +11,7 @@ import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import type { Founded } from "../../src/storage/TeamStore.js";
 import { LoadoutService } from "../../src/store/LoadoutService.js";
 import { mountTeams, type TeamsModule } from "../../src/teams/mountTeams.js";
+import { TeamFacts } from "../../src/teams/TeamFacts.js";
 import { WornCrests } from "../../src/teams/WornCrests.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
 import { ClassicWorld } from "../classic/classicWorld.js";
@@ -18,8 +19,10 @@ import { publicKeyOf } from "../cup/keys.js";
 import { NetWorld } from "../cup/netWorld.js";
 
 /** Teams as the server runs them, and beside them the tables of each game with real connections: what the others at a table are told. */
-describe("the crest of a team, at the tables", () => {
+describe("the crest of a team and what its crystal opens, at the tables", () => {
   const CREST = "3-7-12-4-11-2-v1";
+  /** What the twenty-third level opens. */
+  const FRAME = "reward.frame.living";
   let storage: SqliteStorage;
   let teams: TeamsModule;
   let loadouts: LoadoutService;
@@ -35,10 +38,17 @@ describe("the crest of a team, at the tables", () => {
     const clock = () => 1_800_000_000_000;
     for (const id of ["ann", "ben", "cid", "dan"]) {
       await storage.createUser({ id, username: id, usernameNorm: id, passwordHash: "h", avatar: "avatar-01", createdAt: 1, updatedAt: 1 });
+      // They had it on in a team of before, and nobody has taken it off.
+      await storage.putLoadout(id, { frame: FRAME, title: "title.night-owl" }, 1);
+      await storage.applyLedger({ id: `coin of ${id}`, userId: id, delta: 1, reason: "admin_adjust", ref: "coin", now: 1 });
+      await storage.applyLedger({ id: `title of ${id}`, userId: id, delta: -1, reason: "store_purchase", ref: "title.night-owl", now: 1 });
     }
     await storage.applyLedger({ id: "gift", userId: "ann", delta: TEAM_PRICE, reason: "admin_adjust", ref: "gift", now: 1 });
-    worn = new WornCrests({ db: storage, isOn: () => isOn, onChange: (userId) => gateway.refreshLoadout(userId) });
-    loadouts = new LoadoutService({ store: storage, wallet: new WalletService({ coins: storage, clock }), crestOf: (userId) => worn.of(userId), clock });
+    worn = new WornCrests({ db: storage, isOn: () => isOn, onChange: (userId) => loadouts.forget(userId), clock });
+    loadouts = new LoadoutService({
+      store: storage, wallet: new WalletService({ coins: storage, clock }), teams: new TeamFacts({ db: storage, clock }), crestOf: (userId) => worn.of(userId), clock,
+      onChange: (userId) => gateway.refreshLoadout(userId)
+    });
     teams = await mountTeams({
       db: storage, pictures: storage, accounts: storage, words: { list: () => [], filter: (text) => text }, onBalance: () => undefined, onFounded: () => undefined, arePayoutsOn: () => true, isCrystalOn: () => true,
       hub: { onlineSince: () => undefined, isOnline: () => false, toUser: () => undefined, circleChanged: () => undefined }, worn, clock, log: () => undefined,
@@ -52,7 +62,14 @@ describe("the crest of a team, at the tables", () => {
   });
 
   const looks = (userId: string): Promise<PublicLoadout> => loadouts.resolvePublicLoadout(userId);
-  const crest = (setting = 0) => ({ code: CREST, setting });
+  /** Of who is in the team: their crest, and the frame if the crystal opens it. */
+  const crest = (setting = 0, frame?: string) => ({ crest: { code: CREST, setting }, frame });
+  /** Of who is in none. Nobody's title goes with the frame. */
+  const NONE = { crest: undefined, frame: undefined };
+  const partOf = (look: PublicLoadout | undefined) => {
+    expect(look?.title).toBe("title.night-owl");
+    return { crest: look?.crest, frame: look?.frame };
+  };
   const join = async (userId: string): Promise<void> => {
     await teams.service.apply(userId, teamId);
     await teams.service.letIn({ leaderId: "ann", teamId, applicantId: userId });
@@ -64,30 +81,40 @@ describe("the crest of a team, at the tables", () => {
     await teams.settled();
   };
 
-  /** All that can happen to it while a table is on. `shown`: the crests of Ann, Ben and Cid, who sit there; `settle`: what was read has arrived. */
+  /** All that can happen to it while a table is on. `shown`: what Ann, Ben and Cid, who sit there, have of their team; `settle`: what was read has arrived. */
   const follow = async (shown: () => readonly unknown[], settle: () => Promise<void>): Promise<void> => {
     const now = async (): Promise<readonly unknown[]> => {
       await teams.settled();
       await settle();
       return shown();
     };
-    expect(await now()).toEqual([crest(), crest(), undefined]);
+    expect(await now()).toEqual([crest(), crest(), NONE]);
     await join("cid");
     expect(await now(), "who joins").toEqual([crest(), crest(), crest()]);
-    await setLevel(20);
+    await setLevel(22);
     expect(await now(), "a new level").toEqual([crest(20), crest(20), crest(20)]);
+    await setLevel(23);
+    expect(await now(), "the level that opens it").toEqual([crest(20, FRAME), crest(20, FRAME), crest(20, FRAME)]);
     await teams.service.leave("ben", teamId);
-    expect(await now(), "who leaves").toEqual([crest(20), undefined, crest(20)]);
+    expect(await now(), "who leaves").toEqual([crest(20, FRAME), NONE, crest(20, FRAME)]);
+    await join("ben");
+    expect(await now(), "who comes back").toEqual([crest(20, FRAME), crest(20, FRAME), crest(20, FRAME)]);
     await teams.service.remove({ leaderId: "ann", teamId, memberId: "cid", reason: null });
-    expect(await now(), "who is removed").toEqual([crest(20), undefined, undefined]);
+    expect(await now(), "who is removed").toEqual([crest(20, FRAME), crest(20, FRAME), NONE]);
+    await storage.createBan({ id: "ban", userId: "ben", reason: "x", kind: "permanent", durationLabel: "x", createdAt: 1, createdBy: "admin" });
+    teams.banned("ben");
+    expect(await now(), "who is banned").toEqual([crest(20, FRAME), crest(20), NONE]);
+    await teams.service.remove({ leaderId: "ann", teamId, memberId: "ben", reason: null });
     await teams.house.mend({ teamId, resetCrest: true, reason: "rude", ip: undefined });
-    expect(await now(), "taken away by the house").toEqual([{ code: PLAIN_CREST, setting: 20 }, undefined, undefined]);
+    const plain = { crest: { code: PLAIN_CREST, setting: 20 }, frame: FRAME };
+    expect(await now(), "taken away by the house").toEqual([plain, NONE, NONE]);
     for (isOn of [false, true]) {
       await worn.switched();
-      expect(await now(), `the switch ${isOn}`).toEqual([isOn ? { code: PLAIN_CREST, setting: 20 } : undefined, undefined, undefined]);
+      // What is worn already stays.
+      expect(await now(), `the switch ${isOn}`).toEqual([isOn ? plain : { ...plain, crest: undefined }, NONE, NONE]);
     }
     await teams.service.leave("ann", teamId);
-    expect(await now(), "the last one").toEqual([undefined, undefined, undefined]);
+    expect(await now(), "the last one").toEqual([NONE, NONE, NONE]);
   };
   const setLevel = async (level: number): Promise<void> => {
     await storage.runScript(
@@ -109,7 +136,7 @@ describe("the crest of a team, at the tables", () => {
     const [, ben, , fan] = await world.connectAll(["ann", "ben", "cid", "dan"]);
     await read();
     fan!.watch(world.open({ people: ["ann", "ben", "cid", null] }));
-    const seen = (view: cup.PublicTableMessage["view"] | cup.SeatTableMessage["view"]) => view.seats.slice(0, 3).map((seat) => (seat.kind === "user" ? seat.loadout?.crest : seat));
+    const seen = (view: cup.PublicTableMessage["view"] | cup.SeatTableMessage["view"]) => view.seats.slice(0, 3).map((seat) => (seat.kind === "user" ? partOf(seat.loadout) : seat));
     await follow(() => {
       expect(seen(fan!.watched()!.view)).toEqual(seen(ben!.table()!.view));
       return seen(ben!.table()!.view);
@@ -136,7 +163,7 @@ describe("the crest of a team, at the tables", () => {
     };
     await settle();
     expect(ann!.room()!.room.rules ?? "classic").toBe(rules);
-    const seen = ({ room }: NonNullable<ReturnType<NonNullable<typeof ann>["room"]>>) => room.seats.slice(0, 3).map((seat) => (seat.kind === "human" ? seat.loadout?.crest : seat));
+    const seen = ({ room }: NonNullable<ReturnType<NonNullable<typeof ann>["room"]>>) => room.seats.slice(0, 3).map((seat) => (seat.kind === "human" ? partOf(seat.loadout) : seat));
     await follow(() => {
       expect(seen(eve!.room()!)).toEqual(seen(ben!.room()!));
       return seen(ben!.room()!);
@@ -172,7 +199,7 @@ describe("the crest of a team, at the tables", () => {
     await follow(() => {
       const { seats, status } = ann!.room()!;
       expect([status === "WAITING", seats[3]!.kind, seats[3]!.loadout?.crest]).toEqual([false, "bot", undefined]);
-      return seats.slice(0, 3).map(({ loadout }) => loadout?.crest);
+      return seats.slice(0, 3).map(({ loadout }) => partOf(loadout));
     }, read);
   });
 });
