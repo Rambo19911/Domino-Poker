@@ -270,6 +270,7 @@ function MpmSeat({
         title={seat.title ? titleLabel(t, seat.title) : null}
         isTurn={isActive}
         isDealer={seat.isDealer}
+        tricks={seat.tricksWon}
         isAway={isDisconnected}
         label={seat.note ? `${label}, ${seat.note}` : label}
         wrapClass={seat.visualSeat === 1 || seat.visualSeat === 3 ? "mpmSideSeat" : undefined}

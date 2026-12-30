@@ -111,6 +111,7 @@ const FILES: readonly ShopFile[] = [
   { file: "banner/sanctuary.webp", maxKB: 30, size: [800, 200], alpha: false },
   { file: "banner/eclipse.webp", maxKB: 30, size: [800, 200], alpha: false },
   { file: "banner/amber-oak.webp", maxKB: 30, size: [800, 200], alpha: false },
+  { file: "nameplate/crystal-nameplate.webp", maxKB: 48, size: [616, 532], alpha: true },
   { file: "gift/espresso.webp", maxKB: 30, size: [256, 256], alpha: true },
   { file: "gift/clover.webp", maxKB: 30, size: [256, 256], alpha: true },
   { file: "gift/horseshoe.webp", maxKB: 30, size: [256, 256], alpha: true },
@@ -341,8 +342,16 @@ describe("shop art", () => {
     expect(isPublicFile(picturePath(worn))).toBe(true);
   });
 
+  it("shows the Crystal Nameplate with a name on it on its card, and in its box, where there is no name, as a picture", () => {
+    const worn = "reward.plate.crystal";
+    expect(cardPicture("nameplate", getWearable(worn) ?? null)).toBeUndefined();
+    expect(picturePath(worn)).toMatch(/crystal-nameplate\.avif$/u);
+    expect(isPublicFile(picturePath(worn))).toBe(true);
+  });
+
   it("has a still picture for all that the crystal of a team opens and the game does not draw yet, small enough to come as it is asked for, and none for anything else", () => {
-    const toCome = CRYSTAL_BONUSES.filter(({ id }) => id !== "reward.back.frozen-crest");
+    const drawn = ["reward.back.frozen-crest", "reward.plate.crystal"];
+    const toCome = CRYSTAL_BONUSES.filter(({ id }) => !drawn.includes(id));
     for (const { id } of toCome) {
       const still = stillOf(id);
       expect(isPublicFile(still), id).toBe(true);

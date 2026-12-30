@@ -307,7 +307,9 @@ describe("what the crystal of a team opens", () => {
   const ALL = CRYSTAL_BONUSES.map((bonus, nth) => ({ ...bonus, tab: PLACES[nth]![0], section: PLACES[nth]![1] }));
   /** Those that the game draws by now are shown as all of their kind are, by a picture of the Store. */
   const [DRAWN, STILL] = [ALL.filter(({ id }) => stillOf(id) === undefined), ALL.filter(({ id }) => stillOf(id) !== undefined)];
-  const [FRAME, SLAM, ENTRANCE, EYE] = [ALL[2]!, ALL[4]!, ALL[5]!, ALL[9]!];
+  const [PLATE, FRAME, SLAM, ENTRANCE, EYE] = [ALL[1]!, ALL[2]!, ALL[4]!, ALL[5]!, ALL[9]!];
+  /** A nameplate is shown with the player's own name on it, all others by a picture. */
+  const shownBy = (bonus: (typeof ALL)[number], name = user.username): string => (bonus === PLATE ? name : "");
   const open = async ({ tab, section, name }: (typeof ALL)[number]): Promise<void> => {
     await click(screen.getByRole("tab", { name: tab }));
     await click(screen.getByRole("tab", { name: section }));
@@ -326,8 +328,8 @@ describe("what the crystal of a team opens", () => {
       await open(bonus);
       const isDrawn = DRAWN.includes(bonus);
       const picture = expect.stringMatching(isDrawn ? /^\/assets\/shop\/[a-z-]+\/[a-z-]+\.webp$/u : new RegExp(`^/assets/teams/bonus/B${String(bonus.level - 20).padStart(2, "0")}-[a-z-]+\\.avif$`, "u"));
-      expect(card(bonus.name).textContent, bonus.name).toBe(`${bonus.name}LockedLevel ${bonus.level}`);
-      expect([...card(bonus.name).querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual([picture]);
+      expect(card(bonus.name).textContent, bonus.name).toBe(`${shownBy(bonus, setup.balance === null ? "You" : undefined)}${bonus.name}LockedLevel ${bonus.level}`);
+      expect([...card(bonus.name).querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(bonus === PLATE ? [] : [picture]);
       if (!isDrawn) expect([...panel().querySelectorAll(".shopPreview img")].map((img) => img.getAttribute("src"))).toEqual([picture]);
       expect(offer(), bonus.name).toEqual({ lines: [`Level ${bonus.level} of the team's crystal`], buttons: ["Locked (off)"] });
       expect(prices(), bonus.name).toBe(0);
@@ -350,9 +352,9 @@ describe("what the crystal of a team opens", () => {
     await store();
     for (const bonus of ALL.filter(({ id }) => id !== EYE.id)) {
       await open(bonus);
-      expect(card(bonus.name).textContent, bonus.name).toBe(`${bonus.name}Owned`);
+      expect(card(bonus.name).textContent, bonus.name).toBe(`${shownBy(bonus)}${bonus.name}Owned`);
       expect(offer(), bonus.name).toEqual({ lines: [], buttons: ["Equip"] });
-      expect(screen.getAllByRole("listitem").filter((each) => each.textContent!.startsWith(bonus.name))).toHaveLength(1);
+      expect(screen.getAllByRole("listitem").filter((each) => each.textContent!.startsWith(`${shownBy(bonus)}${bonus.name}`))).toHaveLength(1);
     }
     await open(ENTRANCE);
     await click(button("Equip"));

@@ -417,6 +417,7 @@ function MpPlayerProfile({
       status={seat.note || (isDisconnected ? t.mpDisconnected : undefined)}
       isTurn={isActive}
       isDealer={seat.isDealer}
+      tricks={seat.tricksWon}
       style={{ ...getProfileStyle(seat.visualSeat), width: TABLE_AVATAR_SIZE, height: TABLE_AVATAR_SIZE }}
       {...openerOf(playerAt(seat, t), seat.visualSeat)}
     >

@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject }
 import { along, cornerOf, fromLeft, piecesLeft, piecesOf, RIME_MS, TILE, type Spot, type Turn } from "../../lib/crystal/frozenCrest";
 import { crystalMoves, forever, once, quiet } from "../../lib/crystal/motion";
 import { useClosing } from "../../lib/crystal/useClosing";
+import { useMotion } from "../../lib/crystal/useMotion";
 import { onDeal } from "../../lib/slam/dealt";
 import { FrozenSlab, FrozenTile } from "./FrozenTile";
 import { Rime } from "./Rime";
@@ -99,17 +100,6 @@ function useFrost(): boolean {
     return () => clearTimeout(melted);
   }, [deal]);
   return deal > 0 && crystalMoves();
-}
-
-/** Sets something in the hand in motion while `isOn`. */
-function useMotion(root: RefObject<HTMLElement | null>, isOn: boolean, start: (hand: HTMLElement) => readonly (Animation | undefined)[], pieces?: readonly number[]): void {
-  const begin = useRef(start);
-  begin.current = start;
-  useLayoutEffect(() => {
-    if (!isOn) return undefined;
-    const motions = begin.current(root.current!);
-    return () => motions.forEach((motion) => motion?.cancel());
-  }, [root, isOn, pieces]);
 }
 
 /** A window goes over the stone, and what is lit in it goes the other way, and so stands still. */

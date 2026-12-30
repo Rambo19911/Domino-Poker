@@ -1187,7 +1187,7 @@ test.describe("a title and a nameplate", () => {
 
         await pickTab(dialog, language === "lv" ? "Plāksnītes" : "Nameplates");
         await expect(dialog.locator(".shopCard")).toHaveCount(7);
-        await expect(dialog.locator(".shopCardPlate")).toHaveText(Array.from({ length: 6 }, () => LONG));
+        await expect(dialog.locator(".shopCardPlate")).toHaveText(Array.from({ length: 7 }, () => LONG));
         await card(dialog, "Aurora").click();
         await expect(preview.locator('[data-plate="aurora"]')).toBeVisible();
         const inside = await preview.evaluate((element) => {

@@ -73,6 +73,10 @@ export const FROZEN_CREST_SHEET = `${ROOT}/back/frozen-crest.webp`;
 const FROZEN_CREST_COLOR = "#7a35d8";
 export const isFrozenCrest = (id: string | undefined): boolean => id === FROZEN_CREST;
 
+/** What the crystal of a team opens for the names: a plate as long as the name on it, so its picture is a sheet of pieces as well (`lib/crystal/crystalPlate.ts`). */
+const CRYSTAL_PLATE = "reward.plate.crystal";
+export const CRYSTAL_PLATE_SHEET = `${ROOT}/nameplate/crystal-nameplate.webp`;
+
 /** What a sound pack is made to sound like: tiles of a material (its item in the store), or chips. */
 const SOUND_ARTS: ReadonlyMap<string, SoundArt> = new Map([
   ["sound.wood", { material: "mat.walnut" }],
@@ -151,7 +155,6 @@ const BONUSES = "/assets/teams/bonus";
  * itself. Whoever draws a look takes its line out, and from then on it is shown as all of its kind are.
  */
 const STILLS: ReadonlyMap<string, string> = new Map([
-  ["reward.plate.crystal", `${BONUSES}/B02-crystal-nameplate.avif`],
   ["reward.frame.living", `${BONUSES}/B03-living-frame.avif`],
   ["reward.emblem.crest-hologram", `${BONUSES}/B04-crest-hologram.avif`],
   ["reward.slam.crystal", `${BONUSES}/B05-crystal-slam.avif`],
@@ -173,9 +176,15 @@ export const isDrawn = (item: StoreItem | null): boolean => item === null || sti
 /** One tile of the stone: its sheet is no picture to look at, and only who wears it needs it. */
 const FROZEN_CREST_TILE = `${ROOT}/back/frozen-crest-tile.webp`;
 
+/** The two that are drawn out of a sheet, as pictures. A nameplate has one for its box, where nobody's name is on it. */
+const ALONE: ReadonlyMap<string, string> = new Map([
+  [FROZEN_CREST, FROZEN_CREST_TILE],
+  [CRYSTAL_PLATE, `${BONUSES}/B02-crystal-nameplate.avif`]
+]);
+
 /** What an item is shown by where it stands by itself: in the store, and in its box. */
 export function picturePath(id: string): string | undefined {
-  return isFrozenCrest(id) ? FROZEN_CREST_TILE : (stillOf(id) ?? artPath(id));
+  return ALONE.get(id) ?? stillOf(id) ?? artPath(id);
 }
 
 /** A title with a sign of its own, as the stylesheet knows its look (`data-title`); `undefined` for one that is plain words. */
@@ -232,10 +241,12 @@ export function themeArt(id: string | undefined): { readonly lobby: Picture; rea
   return { lobby: { src: lobby, scrim: scrims.lobby }, table: { src: table, scrim: scrims.table } };
 }
 
-/** The picture on an item's card, or on the card of the standard look; `undefined` where there is none. */
+/** The picture on an item's card, or on the card of the standard look; `undefined` where there is none, or the game draws the item itself. */
 export function cardPicture(kind: StoreItemKind, item: StoreItem | null): Picture | undefined {
   if (kind === "theme" && isDrawn(item)) return themeArt(item?.id).lobby;
   if (kind === "medallion" && item === null) return { src: LOGO_SRC };
+  // The player's own name stands on it.
+  if (kind === "nameplate") return undefined;
   const src = item === null ? undefined : picturePath(item.id);
   return src === undefined ? undefined : { src };
 }

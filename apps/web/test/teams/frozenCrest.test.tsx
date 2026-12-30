@@ -2,7 +2,6 @@
 import type { DominoTile, GameState, Player } from "@domino-poker/core";
 import { STORE_CATALOG, type PublicLoadout } from "@domino-poker/shared";
 import { act, cleanup, render } from "@testing-library/react";
-import type { ReactElement } from "react";
 import { flushSync } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -32,6 +31,8 @@ import { tableEffects } from "../../lib/tableEffects";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { seatFrame, seatsOf } from "../cup/table/messages";
 import { wantMotion } from "../slam/table";
+import { htmlOf } from "./drawn";
+import { letMove, moveNothing, moving } from "./moving";
 
 const phone = vi.hoisted(() => ({ portrait: false }));
 vi.mock("../../lib/mobileStage", async (original) => ({ ...(await original<object>()), useIsPhonePortrait: () => phone.portrait }));
@@ -48,47 +49,14 @@ const all = (selector: string, root: ParentNode = document) => [...root.querySel
 const pieceOf = (tile: HTMLElement): number => Number(tile.dataset.piece);
 /** The pieces of the stone on a hand's tiles, from the hand's first tile on the page to its last. */
 const pieces = (root: ParentNode = document) => all(".frozenTile", root).map(pieceOf);
-const html = (view: ReactElement): string => {
-  const { container, unmount } = render(view);
-  const drawn = container.innerHTML;
-  unmount();
-  return drawn;
-};
-
-/** What was set in motion, and has not been called off. */
-interface Moved {
-  readonly element: Element;
-  readonly lasts: number;
-  readonly endless: boolean;
-  readonly frames: readonly Record<string, unknown>[];
-  /** It has come to its end. */
-  readonly end: () => void;
-}
-let moving: Moved[];
-function letMove(): void {
-  moving = [];
-  Element.prototype.animate = function animate(this: Element, frames: Keyframe[], options: KeyframeAnimationOptions) {
-    let end = (): void => undefined;
-    const finished = new Promise<void>((resolve) => void (end = resolve));
-    const one: Moved = { element: this, end, lasts: Number(options.delay ?? 0) + Number(options.duration), endless: options.iterations === Infinity, frames: frames as Record<string, unknown>[] };
-    moving.push(one);
-    const stop = (): void => void (moving = moving.filter((each) => each !== one));
-    return { cancel: stop, finish: stop, finished } as unknown as Animation;
-  } as typeof Element.prototype.animate;
-  Element.prototype.getAnimations = function getAnimations(this: Element) {
-    return moving.filter(({ element }) => this.contains(element)).map((one) => ({ cancel: () => void (moving = moving.filter((each) => each !== one)), finish: () => undefined, effect: null })) as unknown as Animation[];
-  };
-}
 
 beforeEach(() => {
-  moving = [];
   wantMotion(true);
 });
 afterEach(() => {
   cleanup();
   phone.portrait = false;
-  Reflect.deleteProperty(Element.prototype, "animate");
-  Reflect.deleteProperty(Element.prototype, "getAnimations");
+  moveNothing();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -104,7 +72,7 @@ describe("a tile face down whose player wears Frozen Crest", () => {
   });
 
   it("is the stone alone where there is no crest, and asks for no picture of one", () => {
-    const drawn = html(<HiddenTile orientation="vertical" back={FROZEN} />);
+    const drawn = htmlOf(<HiddenTile orientation="vertical" back={FROZEN} />);
     expect(drawn).toContain(SHEET);
     expect(drawn).not.toMatch(/crest\/|frozenCrest/u);
   });
@@ -121,10 +89,10 @@ describe("a tile face down of anybody else", () => {
   const STANDARD = '<span class="hiddenTile hiddenVertical"><span class="hiddenTileSide"></span><span class="hiddenDivider"></span><span class="hiddenTileSide"></span></span>';
 
   it("is drawn as it always was, whatever team they are in", () => {
-    expect(html(<HiddenTile orientation="vertical" />)).toBe(STANDARD);
-    expect(html(<HiddenTile orientation="vertical" crest={OWLS} />)).toBe(STANDARD);
+    expect(htmlOf(<HiddenTile orientation="vertical" />)).toBe(STANDARD);
+    expect(htmlOf(<HiddenTile orientation="vertical" crest={OWLS} />)).toBe(STANDARD);
     for (const { id } of STORE_CATALOG.filter(({ kind }) => kind === "tile_back")) {
-      expect(html(<HiddenTile orientation="vertical" back={id} crest={OWLS} />), id).toMatch(/^<span class="hiddenTile hiddenVertical hiddenWithBack" style="--back-color: #[0-9a-f]{6};"><img alt="" decoding="sync" draggable="false" src="\/assets\/shop\/back\/[a-z-]+\.svg"><\/span>$/u);
+      expect(htmlOf(<HiddenTile orientation="vertical" back={id} crest={OWLS} />), id).toMatch(/^<span class="hiddenTile hiddenVertical hiddenWithBack" style="--back-color: #[0-9a-f]{6};"><img alt="" decoding="sync" draggable="false" src="\/assets\/shop\/back\/[a-z-]+\.svg"><\/span>$/u);
     }
   });
 
@@ -136,7 +104,7 @@ describe("a tile face down of anybody else", () => {
       expect(container.children).toHaveLength(7);
       expect(container.querySelectorAll('[class*="frozen"]')).toHaveLength(0);
     }
-    expect(moving).toEqual([]);
+    expect(moving()).toEqual([]);
     expect(document.body.innerHTML).not.toContain(SHEET);
   });
 });
@@ -202,7 +170,7 @@ describe("a hand", () => {
   it("knows of its player's tiles only how many there are", () => {
     const HANDS: readonly (readonly DominoTile[])[] = [[{ side1: 0, side2: 0 }, { side1: 1, side2: 1 }, { side1: 6, side2: 6 }], [{ side1: 5, side2: 2 }, { side1: 4, side2: 3 }, { side1: 5, side2: 4 }]];
     const drawn = HANDS.map((tiles) =>
-      html(<PlayerSeat gameState={{ currentPlayerIndex: 0, dealerIndex: 0 } as GameState} isWinnerGlow={false} labels={labels} loadout={LOOK} lightning={NO_LIGHTNING} player={{ name: "AI 1", hand: tiles, bid: 2, tricksWon: 0 } as unknown as Player} seatIndex={1} />)
+      htmlOf(<PlayerSeat gameState={{ currentPlayerIndex: 0, dealerIndex: 0 } as GameState} isWinnerGlow={false} labels={labels} loadout={LOOK} lightning={NO_LIGHTNING} player={{ name: "AI 1", hand: tiles, bid: 2, tricksWon: 0 } as unknown as Player} seatIndex={1} />)
     );
     expect(drawn[0]).toContain(SHEET);
     expect(drawn[1]).toBe(drawn[0]);
@@ -220,15 +188,15 @@ describe("a hand", () => {
   it("has one light that goes over all of it without end, and none once it has left the page", () => {
     letMove();
     const { unmount } = render(hand(1, 7));
-    expect(new Set(moving.map(({ endless, lasts }) => `${endless} ${lasts}`))).toEqual(new Set(["true 6000"]));
-    expect(moving).toHaveLength(2);
+    expect(new Set(moving().map(({ endless, lasts }) => `${endless} ${lasts}`))).toEqual(new Set(["true 6000"]));
+    expect(moving()).toHaveLength(2);
     unmount();
-    expect(moving).toEqual([]);
+    expect(moving()).toEqual([]);
   });
 
   it("lights up behind the crests as its player gets the turn, and glows while they have it", async () => {
     letMove();
-    const glow = () => moving.filter(({ element }) => element.matches(".frozenTile .frozenCore"));
+    const glow = () => moving().filter(({ element }) => element.matches(".frozenTile .frozenCore"));
     const glowing = () => glow().length;
     const { rerender } = render(hand(3, 5));
     expect(glowing()).toBe(0);
@@ -246,7 +214,7 @@ describe("a hand", () => {
     vi.spyOn(Math, "random").mockReturnValue(0.5);
     const { rerender } = render(hand(1, 7));
     rerender(hand(1, 6));
-    const slid = moving.filter(({ element }) => element.matches(".frozenTile"));
+    const slid = moving().filter(({ element }) => element.matches(".frozenTile"));
     // Piece 3 is gone, and those farther from the avatar come up: a tile is 88 pixels from the next.
     expect(slid.map(({ element, frames }) => [pieceOf(element as HTMLElement), frames[0]!.transform])).toEqual([[4, "translate(0px, 88px)"], [5, "translate(0px, 88px)"], [6, "translate(0px, 88px)"]]);
     expect(all(".frozenGap")).toHaveLength(1);
@@ -258,7 +226,7 @@ describe("a hand", () => {
     expect(all(".frozenRime")).toHaveLength(0);
     act(tellDeal);
     expect(all(".frozenRime")).toHaveLength(7);
-    const grown = moving.filter(({ element }) => element.closest(".frozenRime") !== null && !element.matches(".frozenRime")).map(({ lasts }) => lasts);
+    const grown = moving().filter(({ element }) => element.closest(".frozenRime") !== null && !element.matches(".frozenRime")).map(({ lasts }) => lasts);
     // As it is heard: on the seventh tile 360 ms after the first.
     expect([Math.min(...grown), Math.max(...grown)]).toEqual([300, 660]);
   });
@@ -269,7 +237,7 @@ describe("a hand", () => {
     const { rerender } = render(hand(1, 7, { isTurn: true }));
     act(tellDeal);
     rerender(hand(1, 6));
-    expect([moving, all(".frozenRime, .frozenGap, .frozenLight")]).toEqual([[], []]);
+    expect([moving(), all(".frozenRime, .frozenGap, .frozenLight")]).toEqual([[], []]);
     expect(pieces()).toHaveLength(6);
   });
 });
@@ -289,7 +257,7 @@ describe("a tile that is played out of it", () => {
     </TileDown>
   );
   const inAir = () => [all(".frozenFlying").length, all(".crystalSplinter").length];
-  const faces = () => moving.filter(({ element }) => element.matches(".dominoTile")).map(({ element }) => all(".dominoTile").indexOf(element as HTMLElement));
+  const faces = () => moving().filter(({ element }) => element.matches(".dominoTile")).map(({ element }) => all(".dominoTile").indexOf(element as HTMLElement));
 
   it("flies there as the piece that has left, turns over halfway, and ten splinters break off it", () => {
     letMove();
@@ -300,7 +268,7 @@ describe("a tile that is played out of it", () => {
     expect(inAir()).toEqual([1, 10]);
     expect(Number(all(".frozenFlying .frozenSlab")[0]!.dataset.piece)).toBe(6);
     expect(faces()).toEqual([1]);
-    const [face] = moving.filter(({ element }) => element.matches(".dominoTile"));
+    const [face] = moving().filter(({ element }) => element.matches(".dominoTile"));
     // Not seen until the back has turned away, and it lies at last as the table lays it.
     expect(face!.frames[0]!.transform).toMatch(/scale\(0, /u);
     expect(face!.frames.at(-1)!.transform).toBe("none");
@@ -339,7 +307,7 @@ describe("a tile that is played out of it", () => {
     missed.unmount();
     const plain = render(table(7, 1, { look: CRIMSON }));
     plain.rerender(table(6, 2, { look: CRIMSON }));
-    expect(moving).toEqual([]);
+    expect(moving()).toEqual([]);
   });
 
   it.each([
@@ -439,12 +407,12 @@ describe("the player's own hand as it is dealt", () => {
     act(tellDeal);
     expect(all(".frozenDeal .frozenSlab").map((slab) => Number(slab.dataset.piece))).toEqual(WHOLE);
     expect(all(".frozenDeal .frozenCrest")).toHaveLength(7);
-    const faces = moving.filter(({ element }) => element.matches(`${OWN[screen]} .dominoTile`));
+    const faces = moving().filter(({ element }) => element.matches(`${OWN[screen]} .dominoTile`));
     expect([faces.length, Math.max(...faces.map(({ lasts }) => lasts))]).toEqual([7, 600]);
     expect(canPress(screen)).toBeGreaterThan(0);
     act(() => void vi.advanceTimersByTime(700));
     expect(all(".frozenDeal .frozenSlab")).toHaveLength(0);
-    expect(moving.filter(({ element }) => element.matches(".dominoTile"))).toEqual([]);
+    expect(moving().filter(({ element }) => element.matches(".dominoTile"))).toEqual([]);
   });
 
   it.each(SCREENS)("on a %s can be read and pressed at once by who wants less motion", (screen) => {
@@ -453,7 +421,7 @@ describe("the player's own hand as it is dealt", () => {
     wantMotion(false);
     render(table(LOOK));
     act(tellDeal);
-    expect([all(".frozenDeal .frozenSlab").length, moving.length]).toEqual([0, 0]);
+    expect([all(".frozenDeal .frozenSlab").length, moving().length]).toEqual([0, 0]);
     expect(canPress(screen)).toBeGreaterThan(0);
   });
 
@@ -462,7 +430,7 @@ describe("the player's own hand as it is dealt", () => {
     letMove();
     render(table(CRIMSON));
     act(tellDeal);
-    expect([all('[class*="frozen"]').length, moving.length]).toEqual([0, 0]);
+    expect([all('[class*="frozen"]').length, moving().length]).toEqual([0, 0]);
   });
 
   it("is seen in Classic Domino and All Fives as well", () => {
@@ -497,15 +465,15 @@ describe("the player's own hand as it is dealt", () => {
     expect(all(".frozenDeal .frozenSlab")).toHaveLength(7);
     view.rerender(table(LOOK, HAND.slice(1)));
     expect(all(".frozenDeal .frozenSlab")).toHaveLength(0);
-    expect(moving.filter(({ element }) => element.matches(".dominoTile"))).toEqual([]);
+    expect(moving().filter(({ element }) => element.matches(".dominoTile"))).toEqual([]);
   });
 
   it("is seen whole at once where the table goes in the middle of it", () => {
     letMove();
     const { unmount } = render(table(LOOK));
     act(tellDeal);
-    expect(moving.length).toBeGreaterThan(0);
+    expect(moving().length).toBeGreaterThan(0);
     unmount();
-    expect(moving).toEqual([]);
+    expect(moving()).toEqual([]);
   });
 });

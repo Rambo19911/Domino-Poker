@@ -240,6 +240,211 @@
   }
 }
 
+/* The one that nobody can buy: a plate cut out of one stone, with crystals at its ends (components/crystal/CrystalPlate.tsx).
+   It lies behind the name, reaches out of its box and takes no room. A length of it is in pixels of a name 14 high
+   (--piece-px), and along the plate it is measured by the plate itself (cqw). */
+[data-plate="crystal"] {
+  --plate-ground: #22005c;
+  --plate-edge: transparent;
+  --plate-words: #fff;
+  --stripe: #ecc2ff;
+  --stripe-end: #7a2bff;
+}
+
+:where(.plate[data-plate="crystal"]) {
+  position: relative;
+}
+
+/* 1: there is no room beside the name. It is the setting alone then, close to the words and without the crystals at its
+   ends. A phone has room in the one window where a bonus is tried on. */
+:root,
+.tmTry {
+  --plate-bare: 0;
+}
+
+.mpmProfileTitle,
+.classicPhone,
+.cardPerson,
+.mpSeatInfo,
+.tmGets {
+  --plate-bare: 1;
+}
+
+/* Beside an avatar the points of the setting are to end before it. */
+:is(.mpSeatInfo, .tmGets) > .plateBox[data-plate="crystal"] {
+  max-width: 100%;
+  margin-inline: 0;
+  padding-inline: 0.6em;
+}
+
+@media (max-width: 820px), (max-height: 680px) {
+  .lobbyProfile {
+    --plate-bare: 1;
+  }
+
+  /* The points of the setting, too, stay off the numbers on both sides. */
+  .lobbyProfileName[data-plate="crystal"] {
+    max-width: calc(var(--lobby-avatar) - 10px);
+    margin-inline: 5px;
+    padding-inline: 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  :root {
+    --plate-bare: 1;
+  }
+}
+
+:root .plate[data-plate="crystal"] {
+  isolation: isolate;
+  overflow: visible;
+  text-shadow: 0 1px 2px rgb(20 0 50 / 0.9);
+}
+
+.plate > .crystalPlate {
+  --piece-px: calc(1em / 14);
+  --plate-out: calc((7.7 * var(--plate-bare) - 5) * var(--piece-px));
+  --cut-out: calc(80 * (1 - var(--plate-bare)) * var(--piece-px));
+  --cut-side: calc(-2.2 * var(--piece-px) - var(--cut-out));
+  --cut-tip: calc(-16 * var(--piece-px) - var(--cut-out));
+  --cut-edge: calc(11.6 * var(--piece-px) - var(--cut-out));
+
+  position: absolute;
+  z-index: -1;
+  top: calc(50% - 25 * var(--piece-px));
+  right: var(--plate-out);
+  left: var(--plate-out);
+  display: block;
+  height: calc(50 * var(--piece-px));
+  clip-path: polygon(var(--cut-tip) 50%, var(--cut-side) var(--cut-edge), calc(100% - var(--cut-side)) var(--cut-edge), calc(100% - var(--cut-tip)) 50%, calc(100% - var(--cut-side)) calc(100% - var(--cut-edge)), var(--cut-side) calc(100% - var(--cut-edge)));
+  container-type: inline-size;
+  font-size: inherit;
+  pointer-events: none;
+}
+
+/* A name too long for its place is cut off in here. */
+.plate > .crystalPlateName {
+  display: block;
+  overflow: hidden;
+  color: inherit;
+  font-size: inherit;
+  text-overflow: ellipsis;
+}
+
+/* At a table a name is 14 high, and what holds it knows nothing of that. */
+.nameLayer .plateBox > .crystalPlate {
+  --piece-px: 1px;
+}
+
+.classicPhone .nameLayer .plateBox > .crystalPlate {
+  --piece-px: calc(0.786px * var(--k));
+}
+
+.mpmProfileTitle > .crystalPlate {
+  --piece-px: 2.3px;
+}
+
+@media (max-width: 480px) {
+  .shopPreview .plateBox > .crystalPlate {
+    --piece-px: 2px;
+  }
+
+  .shopCardArt .shopCardPlate[data-plate="crystal"] {
+    max-width: calc(100% - 1.4em);
+  }
+}
+
+/* A card of the store has room for a name and its crystals only in smaller letters. It is as high as they are, and has no
+   other ground there. */
+@media (min-width: 481px) {
+  .shopCardArt .shopCardPlate[data-plate="crystal"] {
+    --plate-ground: transparent;
+
+    max-width: calc(100% - 4em);
+    padding-inline: 8px;
+    font-size: 17px;
+    line-height: 40px;
+  }
+}
+
+/* It is one line high, whatever is on it. */
+.victoryName[data-long][data-plate="crystal"] {
+  font-size: min(max(17px, calc(24 * var(--u))), 4.2vw);
+  white-space: nowrap;
+}
+
+.plate > .crystalPlate :is(span, i) {
+  position: absolute;
+  display: block;
+  font-size: inherit;
+}
+
+.crystalPlate > span {
+  inset: 0;
+}
+
+.crystalPlate i {
+  background-repeat: no-repeat;
+}
+
+/* The ends lie over the middle, and pass into it. */
+.crystalPlate .crystalPlateMiddle {
+  right: calc(2 * var(--piece-px));
+  left: calc(2 * var(--piece-px));
+  background-repeat: repeat-x;
+}
+
+.crystalPlateLeft {
+  left: calc(-27.25 * var(--piece-px));
+  mask-image: linear-gradient(90deg, #000 calc(100% - 6 * var(--piece-px)), transparent);
+}
+
+.crystalPlateRight {
+  right: calc(-27.25 * var(--piece-px));
+  mask-image: linear-gradient(270deg, #000 calc(100% - 6 * var(--piece-px)), transparent);
+}
+
+.crystalPlateCore,
+.crystalPlateSpark {
+  opacity: 0;
+}
+
+.crystalPlateCore[data-lit] {
+  opacity: 0.55;
+}
+
+/* A window of light, and in it the lit stone, which goes the other way and so stands still. */
+.crystalPlate > .crystalPlateLight {
+  right: auto;
+  left: calc(-32 * var(--piece-px));
+  width: calc(74 * var(--piece-px));
+  overflow: hidden;
+  opacity: 0;
+  mask-image: linear-gradient(105deg, transparent 10%, #000 50%, transparent 90%);
+}
+
+.crystalPlateLit {
+  top: 0;
+  left: calc(32 * var(--piece-px));
+  width: 100cqw;
+  height: calc(50 * var(--piece-px));
+}
+
+/* Under the words the stone stays dark whatever burns round them: white on it is read at every moment. */
+.crystalPlateGround {
+  --fade-from: calc((2 - var(--plate-bare)) * var(--piece-px));
+  --fade-to: calc((9 - 5 * var(--plate-bare)) * var(--piece-px));
+
+  background: linear-gradient(transparent, rgb(34 0 92 / 0.8) 24%, rgb(34 0 92 / 0.8) 76%, transparent) 0 50% / 100% calc(20 * var(--piece-px)) no-repeat;
+  mask-image: linear-gradient(90deg, transparent var(--fade-from), #000 var(--fade-to), #000 calc(100% - var(--fade-to)), transparent calc(100% - var(--fade-from)));
+}
+
+/* The crystals of a long name reach as far as the tiles of the hand beside it: they lie under the tiles. */
+.fixedStage > .avatarPlated:has(.crystalPlate) {
+  z-index: -1;
+}
+
 /* The titles nobody can buy that have a look of their own (`TitleWords` of components/PlayerAvatar.tsx): a sign of
    their own before the words, and letters of metal. The sign is taller than the line and gives none of that to it:
    a line with one is as high as any other. */

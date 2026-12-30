@@ -6,8 +6,9 @@ import { shownTitle } from "../lib/auth/titleLabel";
 import { MP_MOBILE_SIZE } from "../lib/mp/mobileLayout";
 import { frameArt, framePath, titleLook, type FrameArt } from "../lib/store/shopArt";
 import { AvatarRankBadge } from "./AvatarRankBadge";
+import { CrystalPlate, OnCrystalPlate, type AtTable } from "./crystal/CrystalPlate";
 import { FacePicture } from "./live/LiveFaces";
-import { drawnPlate } from "./PlayerName";
+import { drawnPlate, isCrystalPlate } from "./PlayerName";
 import { OpenPlayer, type PlayerOpener } from "./profile/OpenPlayer";
 import { SeatCrest } from "./teams/SeatCrest";
 
@@ -81,6 +82,8 @@ export interface PlayerAvatarProps extends Partial<PlayerOpener> {
   readonly isTurn?: boolean;
   readonly isDealer?: boolean;
   readonly isWinner?: boolean;
+  /** The tricks they have won this round, in a game that has them: what they wear may answer one more. */
+  readonly tricks?: number;
   /** Drawn faded. */
   readonly isAway?: boolean;
   /** In a list: the player who looks at it. */
@@ -194,16 +197,45 @@ interface CaptionProps extends PlayerAvatarProps {
  * or a plain dark one. Who wears either has one line under the name at the most. Where only the title
  * is written, the nameplate is behind that.
  */
-function Caption({ words, name, title, loadout, status, chip, isTurn, worn, framed, plate }: CaptionProps) {
-  if (words === "title") return title ? <span className={classes("mpmProfileTitle", plate && "plate")} data-plate={plate} data-long={title.length > LONG_TITLE || undefined}><TitleWords loadout={loadout}>{title}</TitleWords></span> : null;
+function Caption({ words, name, title, loadout, status, chip, isTurn = false, tricks, worn, framed, plate }: CaptionProps) {
+  const ground = { plate, atTable: { isTurn, tricks } };
+  if (words === "title") return <TitleAlone title={title} loadout={loadout} {...ground} />;
   const written = <div className={classes("profileName", isTurn && "activeName")}>{name}</div>;
   return (
     <div className="profileBottom">
-      {framed || plate !== undefined ? <div className="plateBox plate" data-plate={plate}>{written}</div> : written}
-      {title && !(worn && (status || chip)) ? <div className="profileTitle"><TitleWords loadout={loadout}>{title}</TitleWords></div> : null}
+      {framed || plate !== undefined ? <OnPlate {...ground}>{written}</OnPlate> : written}
+      {worn && (status || chip) ? null : <TitleLine title={title} loadout={loadout} />}
       {status ? <div className="mpSeatStatus">{status}</div> : null}
       {chip}
     </div>
+  );
+}
+
+interface Ground {
+  readonly plate: string | undefined;
+  readonly atTable: AtTable;
+}
+
+function OnPlate({ plate, atTable, children }: Ground & { readonly children: ReactNode }) {
+  return (
+    <div className="plateBox plate" data-plate={plate}>
+      {isCrystalPlate(plate) ? <CrystalPlate atTable={atTable} /> : null}
+      {children}
+    </div>
+  );
+}
+
+function TitleLine({ title, loadout }: Pick<CaptionProps, "title" | "loadout">) {
+  return title ? <div className="profileTitle"><TitleWords loadout={loadout}>{title}</TitleWords></div> : null;
+}
+
+function TitleAlone({ title, loadout, plate, atTable }: Ground & Pick<CaptionProps, "title" | "loadout">) {
+  if (!title) return null;
+  const shown = <TitleWords loadout={loadout}>{title}</TitleWords>;
+  return (
+    <span className={classes("mpmProfileTitle", plate && "plate")} data-plate={plate} data-long={title.length > LONG_TITLE || undefined}>
+      {isCrystalPlate(plate) ? <OnCrystalPlate atTable={atTable}>{shown}</OnCrystalPlate> : shown}
+    </span>
   );
 }
 

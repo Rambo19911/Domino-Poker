@@ -359,6 +359,7 @@ function PlayerProfile({
       isTurn={gameState.currentPlayerIndex === playerIndex}
       isDealer={gameState.dealerIndex === playerIndex}
       isWinner={isWinnerGlow}
+      tricks={player.tricksWon}
       style={{ ...style, width: TABLE_AVATAR_SIZE, height: TABLE_AVATAR_SIZE }}
     />
   );

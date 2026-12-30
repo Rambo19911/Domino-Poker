@@ -242,6 +242,7 @@ function SpmSeat({
         title={title}
         isTurn={isActive}
         isDealer={isDealer}
+        tricks={player.tricksWon}
         label={player.name}
         style={centerBox(pos.profile, MP_MOBILE_SIZE.profilePx, 1)}
       />
