@@ -34,8 +34,8 @@ const bar = (inside: HTMLElement) => {
   const found = within(inside).getByRole("progressbar");
   return [found.getAttribute("aria-valuenow"), found.getAttribute("aria-valuemax"), found.getAttribute("aria-label")];
 };
-/** What stands on the marble: the pictures of the crystal, or the crest. */
-const pictures = (): readonly (string | null)[] => [...document.querySelectorAll(".tmStage img")].map((picture) => picture.getAttribute("src"));
+/** What stands on the marble, without the ring round it: the pictures of the crystal, or the crest. */
+const pictures = (): readonly (string | null)[] => [...document.querySelectorAll(".tmArt > img, .tmArt > :not(.tmRing) img")].map((picture) => picture.getAttribute("src"));
 const lamps = (): readonly string[] => [...document.querySelectorAll(".tmLamps > li")].map((lamp) => `${lamp.textContent!}${lamp.querySelector("[data-lit]") === null ? "" : " *"}`);
 const invest = (): HTMLElement | null => screen.queryByRole("button", { name: t("invest") });
 const window_ = (): HTMLElement => screen.getByRole("dialog", { name: t("investTitle") });

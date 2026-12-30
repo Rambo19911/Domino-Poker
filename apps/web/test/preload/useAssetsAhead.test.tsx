@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AUTH_TOKEN_STORAGE_KEY } from "../../lib/auth/useAuthUser";
 import { useAssetsAhead } from "../../lib/preload/useAssetsAhead";
 import type { UsePlayerStore } from "../../lib/store/usePlayerStore";
+import { RING } from "../../lib/teams/bonuses";
 
 const MB = 1024 * 1024;
 const GUEST: Pick<UsePlayerStore, "worn" | "season" | "status"> = { status: "ready", worn: null, season: undefined };
@@ -152,7 +153,7 @@ describe("Teams ahead", () => {
     page.rerender({ inLobby: true, store: GUEST, team: SEVEN });
     await rest();
     expect(crystals()).toEqual(["K007", "K300", "K107"]);
-    expect(asked().length - before, "the crystal and the safe").toBe(4);
+    expect(asked().length - before, "the crystal and the safe, and of each in the ring its icon, how it turns, its film and the picture of that").toBe(4 + 4 * RING.length);
     expect(films()).toEqual([]);
   });
 

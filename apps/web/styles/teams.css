@@ -2627,6 +2627,308 @@
   visibility: hidden;
 }
 
+/* ── What the crystal opens ──────────────────────────────────────────────── */
+/* All ten stand round it from level 1 on, at both its sides: its point and its pedestal stay free. */
+.tmArt {
+  --icon: clamp(46px, var(--cw) * 0.145, 92px);
+}
+
+.tmRing {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 0.6s var(--ease-standard);
+}
+
+.tmRing > li {
+  --side: calc(50cqw - var(--icon) / 2 - 2px);
+  --to-x: calc(var(--x) * min(var(--side), var(--cw) * 0.6));
+  --to-y: calc(var(--y) * max(var(--cw) * 0.5, var(--icon) * 3.5));
+  position: absolute;
+  top: max(var(--cw) * 0.56, var(--icon) * 3.87);
+  left: 50%;
+  width: var(--icon);
+  transform: translate(-50%, -50%) translate(var(--to-x), var(--to-y));
+  transition: transform 0.3s var(--ease-standard);
+}
+
+/* A film needs the middle: the ring steps aside, five at each side, one above the other. */
+.tmRing:has([aria-pressed="true"]) > li {
+  --to-x: calc(var(--side-of) * min(var(--side), var(--cw) * 0.6));
+  --to-y: calc(var(--row) * var(--cw) * 0.205);
+}
+
+.tmRing button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.tmRing img {
+  position: relative;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  transform-origin: 50% 96%;
+  transition: transform 0.2s var(--ease-standard);
+}
+
+.tmRing button:not([data-open]) img {
+  filter: grayscale(0.7) brightness(0.46);
+}
+
+/* Read on the crystal's gold as well as on the stone of the hall. */
+.tmRing small {
+  position: relative;
+  margin-top: -2px;
+  font-size: max(13px, var(--icon) * 0.19);
+  font-weight: 800;
+  line-height: 1.1;
+  text-shadow:
+    0 0 2px rgb(var(--shadow-rgb)),
+    0 0 3px rgb(var(--shadow-rgb)),
+    0 1px 6px rgb(var(--shadow-rgb));
+  -webkit-text-stroke: 4px rgb(var(--shadow-rgb) / 0.9);
+  paint-order: stroke fill;
+}
+
+.tmRing [data-open] {
+  color: var(--text-primary);
+}
+
+/* A swell that runs round the ring: one after the other, and not all at once. */
+.tmRing:not([data-calm]) [data-open] img {
+  animation: tmSwell 4s ease-in-out calc(var(--nth) * 0.24s) infinite;
+}
+
+@keyframes tmSwell {
+  25% {
+    transform: scale(1.07);
+  }
+
+  50%,
+  100% {
+    transform: none;
+  }
+}
+
+.tmRing button:is(:focus-visible, [aria-pressed="true"]) img {
+  animation: none;
+  transform: scale(1.12);
+}
+
+@media (hover: hover) {
+  .tmRing button:hover img {
+    animation: none;
+    transform: scale(1.12);
+  }
+}
+
+/* The one that is looked at has a light behind it. */
+.tmRing > li::before {
+  position: absolute;
+  inset: -24% -28% -4%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--primary-rgb) / 0.75), rgb(var(--primary-rgb) / 0.25) 55%, transparent);
+  opacity: 0;
+  transition: opacity 0.2s var(--ease-standard);
+  content: "";
+}
+
+.tmRing > li:has([aria-pressed="true"])::before {
+  opacity: 1;
+}
+
+.tmRing button:focus-visible {
+  border-radius: 10px;
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* While an icon turns the crystal is its still picture: one thing moves at a time. */
+.tmAtRest {
+  position: absolute;
+  inset: 0;
+  background: center / 100% 100%;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.2s linear,
+    visibility 0s 0.2s;
+}
+
+.tmCrystal[data-rests] > .tmAtRest {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.tmCrystal[data-rests] > img {
+  visibility: hidden;
+  transition: visibility 0s 0.2s;
+}
+
+/* The film of the one that was pressed, in the crystal's place; under it what it is, and what can be done with it. */
+.tmBonus {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--cw) * 0.03);
+  bottom: calc(var(--cw) * 0.14);
+  left: 50%;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  width: calc(var(--cw) * 0.98);
+  text-align: center;
+  text-shadow:
+    0 1px 3px rgb(var(--shadow-rgb) / 0.95),
+    0 0 10px rgb(var(--shadow-rgb) / 0.8);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.tmBonusFilm {
+  position: relative;
+  width: min(100%, 100cqw - var(--icon) * 1.7);
+  aspect-ratio: 16 / 9;
+}
+
+.tmBonusFilm > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: opacity 0.2s linear;
+  animation: tmBonusIn 0.2s linear;
+}
+
+.tmBonusFilm > img[data-under] {
+  opacity: 0;
+}
+
+@keyframes tmBonusIn {
+  from {
+    opacity: 0;
+  }
+}
+
+.tmBonus p {
+  max-width: calc(100cqw - var(--icon) * 2 - 20px);
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.tmBonus > [role="alert"] {
+  color: var(--warning);
+}
+
+.tmBonusDeeds {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 8px;
+  text-shadow: none;
+}
+
+.tmBonusDeeds > .uiButton.cupAction {
+  min-width: min(120px, (100cqw - var(--icon) * 2 - 30px) / 2);
+  padding-inline: 12px;
+  pointer-events: auto;
+}
+
+/* The window to try it in: the store's own panel, by itself. */
+.alertDialog.tmTry {
+  width: min(480px, 100vw - 32px);
+  max-height: calc(100dvh - var(--app-top) - 32px);
+}
+
+.tmTry > .uiIconButton {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  right: 10px;
+}
+
+.tmTry > .shopPanel {
+  display: flex;
+  max-height: none;
+  padding: 22px 26px 26px;
+  border: 0;
+  background: none;
+  text-align: center;
+}
+
+/* On a phone the store has only a strip for it, and draws all small: here it is twice as large. */
+@media (max-width: 480px) {
+  .tmTry > .shopPanel {
+    gap: 8px;
+    padding: 22px 18px 18px;
+  }
+
+  .tmTry .shopPreview {
+    align-self: center;
+    zoom: 2;
+  }
+
+  .tmTry .shopPanel > p,
+  .tmTry .shopItemName {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.35;
+    text-align: center;
+  }
+
+  .tmTry .shopItemName {
+    font-size: 23px;
+  }
+
+  .tmTry .shopItemButtons .uiButton {
+    min-height: 54px;
+    font-size: 17px;
+  }
+}
+
+/* All of the hall round it brings the crystal back. */
+.tmBesideBonus {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--above) * -1);
+  left: calc(50% - 50cqw);
+  width: 100cqw;
+  height: var(--high);
+}
+
+.tmCrystal {
+  transition: opacity 0.25s var(--ease-standard);
+}
+
+@container (min-width: 300px) and (min-height: 421px) {
+  .tmCrystal:has(~ .tmBonus[data-shown]) {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.25s var(--ease-standard),
+      visibility 0s 0.25s;
+  }
+}
+
+/* No room for ten round it: the crystal is there alone. */
+@container not ((min-width: 300px) and (min-height: 421px)) {
+  .tmRing,
+  .tmBonus,
+  .tmBesideBonus {
+    display: none;
+  }
+}
+
 /* ── What each level costs and pays, in the rules ────────────────────────── */
 .tmLevels {
   width: min(100%, 580px);
@@ -2940,6 +3242,17 @@
 
   .tmTeam:has(~ .tmStage > .tmFoot) {
     grid-area: 2 / 1;
+  }
+}
+
+/* A high one has room for the ring as well. */
+@media (max-width: 1000px) and (min-height: 860px) {
+  .tmRoom:has(> .tmStage > .tmFoot) {
+    grid-template-rows: 480px minmax(0, 1fr);
+  }
+
+  .tmRoom > .tmStage:has(> .tmFoot) {
+    --fill: 0.9;
   }
 }
 

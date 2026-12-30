@@ -1,15 +1,17 @@
-import type { Parcel, PublicKey, social } from "@domino-poker/shared";
+import { CRYSTAL_BONUSES, type Parcel, type PublicKey, type social } from "@domino-poker/shared";
 import { expect, type Locator, type Page } from "@playwright/test";
 
 import type { Locale } from "../../apps/web/lib/i18n";
+import { bonusAt } from "../../apps/web/lib/teams/bonuses";
 import { crystalPictures, LAMP_LIGHT, LAMPS } from "../../apps/web/lib/teams/crystalPictures";
 import { levelWords } from "../../apps/web/lib/teams/newLevel";
 import { teamTexts } from "../../apps/web/lib/teams/texts";
 import { person, wants } from "../../apps/web/test/teams/answers";
 import { grown, matesOf } from "../../apps/web/test/teams/crystals";
-import { LAPTOP, PHONE, playServer, type Size } from "./decor-parts";
+import { LAPTOP, PHONE, playServer, wear, type Size } from "./decor-parts";
 import { overlapsOf } from "./lobby-parts";
 import { pressUntil } from "./press-until";
+import { readings } from "./readable";
 import { mockSocial } from "./social-mocks";
 import { test } from "./strong-computer";
 
@@ -88,7 +90,8 @@ async function openCrystal(page: Page, size: Size, mine: ReturnType<typeof grown
   await expect(layer(page).locator("h2")).toHaveText(mine.name);
   if (size.width <= 820) await page.getByRole("tab", { name: teamTexts(language)("tabCrystal") }).click();
   await expect(page.locator(".tmCrystal > img")).toHaveJSProperty("complete", true);
-  await layer(page).evaluate((whole) => Promise.all(whole.getAnimations({ subtree: true }).filter(({ timeline }) => timeline === document.timeline).map(({ finished }) => finished)));
+  // What the crystal has opened swells for as long as one looks.
+  await layer(page).evaluate((whole) => Promise.all(whole.getAnimations({ subtree: true }).filter(({ timeline, effect }) => timeline === document.timeline && effect!.getComputedTiming().iterations !== Infinity).map(({ finished }) => finished)));
   return told;
 }
 
@@ -96,7 +99,7 @@ async function openCrystal(page: Page, size: Size, mine: ReturnType<typeof grown
 const outOf = (page: Page, whole: string): Promise<readonly string[]> =>
   page.locator(whole).evaluate((all) => {
     const { left, right } = all.getBoundingClientRect();
-    return [...all.querySelectorAll<HTMLElement>("h2, h3, strong, p:not(.srOnly), button, dd, dt")]
+    return [...all.querySelectorAll<HTMLElement>("h2, h3, strong, p:not(.srOnly), button:not(.tmRing button), dd, dt")]
       .filter((one) => ((box) => box.left < left - 0.5 || box.right > right + 0.5)(one.getBoundingClientRect()) || one.scrollWidth > one.clientWidth + 1)
       .map(({ textContent }) => textContent!);
   });
@@ -323,6 +326,137 @@ test.describe("a new level", () => {
         await page.waitForTimeout(1_500);
         await expect(page.locator(".tmLight, .tmGifts, .liveFilm, .tmGrown > p")).toHaveCount(0);
       });
+  });
+});
+
+test.describe("the ring round it", () => {
+  const icon = (page: Page, level: number): Locator => page.locator(`.tmRing li:nth-child(${level - 20}) button`);
+  /** Marta's team at this level: what it has opened is hers, as the store says it. */
+  const openRing = async (page: Page, size: Size, level: number, language: Locale = "en", knownLevel = level): Promise<void> => {
+    const owned = CRYSTAL_BONUSES.filter((bonus) => bonus.level <= level).map(({ id }) => id);
+    const more = { "/teams/seen": { read: true }, "/parcels": { parcels: [] }, "/store/owned": { owned }, "/store/loadout": { loadout: {}, public: {}, saved: true } };
+    await openCrystal(page, size, grown(level, 0, { members: theirs().members, knownLevel, playedDays: 400 }), language, more);
+    await expect(page.locator(".tmRing li")).toHaveCount(10);
+  };
+  /** Each of the ten, and what stands round them. */
+  const ICONS = Object.fromEntries(CRYSTAL_BONUSES.map(({ level }) => [`number ${level}`, `.tmRing li:nth-child(${level - 20}) button`]));
+  const ROUND = { ...ICONS, "the head": ".tmHead h2", "the way out": ".tmCorner", "the team": ".tmLists", "the chat": ".tmChat", "its level": ".tmFoot > h3", "the button": ".tmFoot > .uiButton" };
+  const SHOWN = { ...ROUND, "its name": ".tmBonus h3", "its line": ".tmBonus p", "to try it": ".tmBonusDeeds > button:first-child", "to put it on": ".tmBonusDeeds > button:last-child" };
+
+  for (const [size, language] of [[LAPTOP, "de"], [PHONE, "fi"], [FULL_HD, "en"], [{ width: 1280, height: 720 }, "hu"], [{ width: 1100, height: 650 }, "de"], [{ width: 900, height: 900 }, "fi"], [{ width: 360, height: 640 }, "hu"]] as const)
+    test(`has ten places at ${size.width}x${size.height}, and steps aside for a film (${language})`, async ({ page }) => {
+      await openRing(page, size, 30, language);
+      expect(await overlapsOf(page, ROUND)).toEqual([]);
+      const { stage, crystal, places } = await page.locator(".tmStage").evaluate((whole) => ({
+        stage: whole.getBoundingClientRect().toJSON() as DOMRect,
+        crystal: whole.querySelector(".tmCrystal")!.getBoundingClientRect().toJSON() as DOMRect,
+        places: [...whole.querySelectorAll(".tmRing button")].map((button) => button.getBoundingClientRect().toJSON() as DOMRect)
+      }));
+      for (const place of places) {
+        expect(Math.min(place.width, place.height), "a finger finds it").toBeGreaterThanOrEqual(44);
+        expect(Math.min(place.left - stage.left, stage.right - place.right, place.top - stage.top), "it is in the hall").toBeGreaterThanOrEqual(0);
+        expect(place.right <= crystal.left + crystal.width * 0.43 || place.left >= crystal.right - crystal.width * 0.43, "the crystal's middle is free").toBe(true);
+      }
+
+      for (const level of [26, 29]) {
+        await pressUntil(icon(page, level), page.locator(".tmBonus h3", { hasText: bonusAt(level)!.bonus.name }));
+        await page.waitForTimeout(400);
+        expect(await overlapsOf(page, SHOWN), `${level}`).toEqual([]);
+        expect(await outOf(page, ".tmStage")).toEqual([]);
+        await expect(page.locator(".tmCrystal")).toBeHidden();
+        // Its picture has an empty rim at both sides.
+        const film = (await page.locator(".tmBonusFilm").boundingBox())!;
+        for (const place of await page.locator(".tmRing button").evaluateAll((all) => all.map((button) => button.getBoundingClientRect().toJSON() as DOMRect)))
+          expect(place.right <= film.x + film.width * 0.13 || place.left >= film.x + film.width * 0.87, "none stands before the film").toBe(true);
+      }
+      const window = page.getByRole("dialog", { name: bonusAt(29)!.bonus.name });
+      await page.getByRole("button", { name: teamTexts(language)("tryBonus"), exact: true }).click();
+      await expect(window).toBeInViewport({ ratio: 0.99 });
+      expect(await overlapsOf(page, { "the way out": ".tmTry > .uiIconButton", "the picture": ".tmTry .shopPreview img", "its name": ".tmTry h3", "a line": ".tmTry p:not(.srOnly)", "the button": ".tmTry .shopItemButtons button" })).toEqual([]);
+      expect(await outOf(page, ".tmTry .dialogScroll")).toEqual([]);
+    });
+
+  test("leaves the crystal alone where there is no room for it", async ({ page }) => {
+    await openRing(page, { width: 900, height: 650 }, 30);
+    await expect(page.locator(".tmRing")).toBeHidden();
+    await expect(page.locator(".tmCrystal")).toBeVisible();
+  });
+
+  for (const level of [24, 30])
+    test(`has numbers that are read on the gold and on the stone in every look (level ${level})`, async ({ page }) => {
+      await openRing(page, LAPTOP, level);
+      for (const look of ["", "twilight", "rain", "pop-out", "confetti", "bubbles", "luminous", "winter", "spring", "summer", "autumn"]) {
+        await wear(page, look);
+        // The hall of a look is painted a moment after it was put on: between the two pictures that are compared all would change.
+        await expect.poll(async () => (await readings(page, page.locator(".tmRing small"))).filter(({ contrast }) => contrast >= 4.5).length, look).toBe(10);
+      }
+    });
+
+  test("is gone through by the keyboard, and Escape goes back one step at a time", async ({ page }) => {
+    await openRing(page, LAPTOP, 24);
+    const name = page.locator(".tmBonus h3");
+    await icon(page, 21).focus();
+    await page.keyboard.press("Tab");
+    await expect(icon(page, 22)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(name).toHaveText("Crystal Nameplate");
+    const deeds = page.locator(".tmBonusDeeds > button");
+    await expect(deeds).toHaveCount(2);
+    await icon(page, 30).focus();
+    await page.keyboard.press("Tab");
+    await expect(deeds.first()).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(deeds.first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(name).toHaveCount(0);
+    await expect(icon(page, 22)).toBeFocused();
+    await expect(page.locator(".tmCrystal")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(layer(page)).toHaveCount(0);
+  });
+
+  test.describe("with motion", () => {
+    test.use({ contextOptions: { reducedMotion: "no-preference" }, serviceWorkers: "block" });
+    test.beforeEach(({ page }) => page.addInitScript(() => Object.assign(window, { __atmosphere: "on" })));
+
+    test("shows the film of the one that is pressed, and one thing moves at a time", async ({ page }) => {
+      const asked: string[] = [];
+      page.on("request", (request) => void asked.push(new URL(request.url()).pathname));
+      /** The moving pictures that are seen now. */
+      const moving = () => page.locator(".tmStage img").evaluateAll((all) => all.filter((one) => /^blob:|crystal\/K1/u.test(one.getAttribute("src")!) && one.checkVisibility({ visibilityProperty: true, opacityProperty: true })).length);
+      await openRing(page, LAPTOP, 24);
+      await expect.poll(moving, "the crystal").toBe(1);
+      await icon(page, 23).hover();
+      await expect(icon(page, 23).locator("img")).toHaveAttribute("src", /^blob:/u);
+      await expect.poll(moving, "the icon, and the crystal rests").toBe(1);
+      await expect(page.locator(".tmAtRest")).toBeVisible();
+
+      await icon(page, 28).click();
+      const film = page.locator(".tmBonusFilm > img");
+      await expect(film).toHaveCount(2);
+      await expect(film.first(), "its poster has gone").toHaveCSS("opacity", "0");
+      await expect.poll(moving, "the film").toBe(1);
+      expect(asked).toContain(bonusAt(28)!.film.film);
+      await page.locator(".tmBesideBonus").click({ position: { x: 90, y: 10 } });
+      await expect(film).toHaveCount(0);
+      await page.mouse.move(5, 5);
+      await expect.poll(moving, "the crystal again").toBe(1);
+    });
+
+    test("shows what a new level has opened, once", async ({ page }) => {
+      const name = page.locator(".tmBonus h3");
+      await openRing(page, LAPTOP, 24, "en", 23);
+      await expect(name).toHaveText("Crest Hologram", { timeout: 20_000 });
+      await expect(page.locator(".tmBonusFilm > img")).toHaveCount(2);
+      await expect(page.getByRole("button", { name: "Equip", exact: true })).toBeVisible();
+      await page.reload();
+      await expect(page.locator(".tmRing [data-open]")).toHaveCount(4);
+      await page.waitForTimeout(2_000);
+      await expect(name).toHaveCount(0);
+    });
   });
 });
 

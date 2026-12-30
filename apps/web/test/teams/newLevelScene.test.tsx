@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { MyTeam, Parcel } from "@domino-poker/shared";
+import { CRYSTAL_BONUSES, type MyTeam, type Parcel } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,9 +9,12 @@ import { endFlights } from "../../lib/effects/coinFlight";
 import { forgetClips } from "../../lib/live/clips";
 import { drawShut } from "../../lib/parcels/draw";
 import { parcelTexts } from "../../lib/parcels/texts";
+import { shopTexts } from "../../lib/store/texts";
+import { bonusAt } from "../../lib/teams/bonuses";
 import { crystalGrowth, crystalPictures } from "../../lib/teams/crystalPictures";
 import { levelWords } from "../../lib/teams/newLevel";
 import { teamTexts } from "../../lib/teams/texts";
+import type { Wardrobe } from "../../lib/teams/wardrobe";
 import { forgetMoves, hidePage, inAir, movesInAir, stubMoves } from "../effects/flights";
 import { StubSocket, stubSockets } from "../live/stubSocket";
 import { layOut } from "../social/fakeLayout";
@@ -45,9 +48,9 @@ const later = (ms = 0): Promise<void> => act(async () => void (await vi.advanceT
 const pass = async (ms: number): Promise<void> => {
   for (let left = ms; left > 0; left -= 50) await later(Math.min(50, left));
 };
-const openAs = async (mine: Mine): Promise<void> => {
+const openAs = async (mine: Mine, store: Partial<Wardrobe> = {}): Promise<void> => {
   server.mine = mine;
-  await openLayer({ who: "Ben", isOnLine: true, balance: 50_000_000 });
+  await openLayer({ who: "Ben", isOnLine: true, balance: 50_000_000, store });
   act(() => void StubSocket.last.up());
   await later(1);
 };
@@ -369,6 +372,91 @@ describe("what is one's own", () => {
     await openAs(team(10, 9));
     await pass(OPENS + 5_500);
     expect([words(), gifts()]).toEqual([[levelWords(t, 10)], 0]);
+  });
+});
+
+describe("what the level opens", () => {
+  const shop = shopTexts("en");
+  /** The name of what stands in the crystal's place; `undefined`: the crystal itself. */
+  const shown = (): string | undefined => document.querySelector(".tmBonus h3")?.textContent ?? undefined;
+  const open = (): number => document.querySelectorAll(".tmRing [data-open]").length;
+  const has = (level: number): Partial<Wardrobe> => ({ owned: CRYSTAL_BONUSES.filter((bonus) => bonus.level <= level).map(({ id }) => id), worn: { loadout: {}, public: {}, saved: true } });
+
+  it("opens with the words, and shows itself as the last act: its film, its name and the way to put it on; once, and not the next day again", async () => {
+    await openAs(team(22, 21), has(22));
+    await pass(OPENS + 300);
+    expect([seen(), open(), shown()], "while the crystal grows nothing tells of it").toEqual(["film 22", 1, undefined]);
+    await pass(1_500);
+    expect([words(), open(), shown()]).toEqual([[levelWords(t, 22)], 2, undefined]);
+    for (let ms = 0; words().length > 0; ms += 50) {
+      expect(shown(), `${ms} ms`).toBeUndefined();
+      await pass(50);
+    }
+    expect([shown(), screen.getByRole("button", { name: shop("equip") }).hasAttribute("disabled")]).toEqual(["Crystal Nameplate", false]);
+    expect([...document.querySelectorAll(".tmBonus img")].map((picture) => picture.getAttribute("src"))[0]).toBe(bonusAt(22)!.film.poster);
+    expect(page.asked).toContain(bonusAt(22)!.film.film);
+    cleanup();
+    sessionStorage.clear();
+    await openAs(team(22, 22), has(22));
+    await pass(OPENS + WHOLE);
+    expect([shown(), open()]).toEqual([undefined, 2]);
+  });
+
+  it("is shown of several levels at once the newest, and nothing of a level that opens nothing", async () => {
+    await openAs(team(24, 20));
+    await pass(OPENS + WHOLE);
+    expect([shown(), open()]).toEqual(["Crest Hologram", 4]);
+    cleanup();
+    sessionStorage.clear();
+    await openAs(team(20, 19));
+    await pass(OPENS + WHOLE);
+    expect([shown(), open()]).toEqual([undefined, 0]);
+  });
+
+  it("is there for who went away in the middle of the growth, when they come back", async () => {
+    await openAs(team(22, 21));
+    await pass(OPENS + 500);
+    act(() => hidePage(true));
+    await pass(500);
+    act(() => hidePage(false));
+    await pass(100);
+    expect([seen(), shown()]).toEqual(["level 22", "Crystal Nameplate"]);
+  });
+
+  it("is there for who sees no film: a still picture", async () => {
+    page.isStill = true;
+    await openAs(team(22, 21));
+    await pass(WHOLE);
+    expect([shown(), [...document.querySelectorAll(".tmBonus img")].map((picture) => picture.getAttribute("src")), page.asked]).toEqual(["Crystal Nameplate", [bonusAt(22)!.film.poster], []]);
+  });
+
+  it("gives the crystal its place back when that grows, whatever was looked at", async () => {
+    await openAs(team(22, 22));
+    await pass(OPENS);
+    press(screen.getByRole("button", { name: t("bonusOpen", { bonus: "Frozen Crest", level: 21 }) }));
+    expect(shown()).toBe("Frozen Crest");
+    await become(team(23, 22));
+    await pass(500);
+    expect([seen(), shown()]).toEqual(["film 23", undefined]);
+    await pass(WHOLE);
+    expect(shown()).toBe("Living Frame");
+  });
+
+  it("is not hidden by the rest the crystal takes while an icon turns under the mouse", async () => {
+    await openAs(team(22, 21));
+    await pass(OPENS + 300);
+    const crystal = document.querySelector(".tmCrystal")!;
+    act(() => void fireEvent.pointerEnter(screen.getByRole("button", { name: t("bonusOpen", { bonus: "Frozen Crest", level: 21 }) })));
+    expect([seen(), crystal.hasAttribute("data-rests")]).toEqual(["film 22", false]);
+    // Nor by a press on one of them.
+    press(screen.getByRole("button", { name: t("bonusOpen", { bonus: "Frozen Crest", level: 21 }) }));
+    expect([seen(), shown()]).toEqual(["film 22", undefined]);
+  });
+
+  it("has its film asked for while the crystal grows: it comes right after that", async () => {
+    await openAs(team(22, 21));
+    await pass(OPENS + 300);
+    expect(page.asked).toContain(bonusAt(22)!.film.film);
   });
 });
 

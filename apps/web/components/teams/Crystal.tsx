@@ -10,11 +10,13 @@ import { OverLayer } from "../../lib/teams/overLayer";
 import type { InTeam, PartProps } from "../../lib/teams/parts";
 import { bringGrowth, type NewLevel } from "../../lib/teams/useNewLevel";
 import { useOneWindow } from "../../lib/teams/useOneWindow";
+import { useShownBonus } from "../../lib/teams/useShownBonus";
 import { withNodes } from "../../lib/teams/withNodes";
 import { formatNumber } from "../../lib/text/format";
 import { LivePicture } from "../live/LivePicture";
 import { Button } from "../ui/Button";
 import { Presence } from "../usePresence";
+import { BonusRing } from "./BonusRing";
 import { InvestDialog } from "./InvestDialog";
 import { FallenGifts, GrowthLight, hasTheMarble, LevelWords } from "./NewLevel";
 import { Hall } from "./NoTeam";
@@ -34,6 +36,8 @@ function OnMarble({ now, told, newLevel, founded, ...props }: PartProps<InTeam> 
   const { t, locale } = props;
   const { pictures, scene, cue, onBegin, onEnd } = newLevel;
   const hasCome = useHasCome(pictures.still, founded !== null);
+  const ring = useShownBonus(scene);
+  const [rests, setRests] = useState(false);
   const titleId = useId();
   useEffect(() => forgetClips, []);
   return (
@@ -50,12 +54,14 @@ function OnMarble({ now, told, newLevel, founded, ...props }: PartProps<InTeam> 
     >
       {founded}
       <GrowthLight scene={scene} />
-      <div className="tmCrystal" data-come={hasCome || undefined}>
+      <div className="tmCrystal" data-come={hasCome || undefined} data-rests={(rests && scene === null) || undefined}>
         <LivePicture clear {...pictures} {...CRYSTAL_SIZE} cue={cue} onBegin={onBegin} onEnd={onEnd} />
+        <span className="tmAtRest" style={{ backgroundImage: `url("${pictures.still}")` }} />
         <span className="tmHeart" style={{ "--y": heartOf(now.level) } as CSSProperties} />
         <Lamps now={now} t={t} />
       </div>
       <FallenGifts scene={scene} />
+      {hasCome ? <BonusRing {...props} {...ring} level={told.level} isGrowing={scene !== null} onTurn={setRests} /> : null}
     </Hall>
   );
 }

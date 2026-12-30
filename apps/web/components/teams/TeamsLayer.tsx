@@ -18,6 +18,7 @@ import { useFounding } from "../../lib/teams/useFounding";
 import { useHasNoHall, useIsPhone } from "../../lib/teams/useIsPhone";
 import { useNewLevel, type Scene } from "../../lib/teams/useNewLevel";
 import { useTeam, type Account, type Team } from "../../lib/teams/useTeam";
+import { WardrobeContext, type Wardrobe } from "../../lib/teams/wardrobe";
 import { isSoldTheme } from "../../lib/theme";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { useTheme } from "../../lib/useTheme";
@@ -48,6 +49,8 @@ import { TeamRulesDialog } from "./TeamRulesDialog";
 export interface TeamsLayerProps {
   readonly auth: Account;
   readonly audio: AudioSettings;
+  /** Where what the crystal opens is put on. */
+  readonly store: Wardrobe;
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly origin: ArenaOrigin;
@@ -61,7 +64,7 @@ export interface TeamsLayerProps {
  * Teams over the lobby, as the cup's layer is (its look is the cup's `.cupArena`, and teams.css). The layer is one and
  * the same whatever it has to show: what the server says, or that Teams was switched off, also while somebody looks.
  */
-export function TeamsLayer({ auth, audio, labels, locale, origin, invite, onSignIn, onClose }: TeamsLayerProps) {
+export function TeamsLayer({ auth, audio, store, labels, locale, origin, invite, onSignIn, onClose }: TeamsLayerProps) {
   const presence = useContext(PresenceContext);
   const t = useMemo(() => teamTexts(locale), [locale]);
   const isOn = useSwitches().isOn("teams");
@@ -101,7 +104,9 @@ export function TeamsLayer({ auth, audio, labels, locale, origin, invite, onSign
             </div>
             {isOn ? (
               <BesideLayer.Provider value={beside}>
-                <Screen auth={auth} invite={invite} onSignIn={onSignIn} t={t} labels={labels} locale={locale} playClick={playClick} />
+                <WardrobeContext.Provider value={store}>
+                  <Screen auth={auth} invite={invite} onSignIn={onSignIn} t={t} labels={labels} locale={locale} playClick={playClick} />
+                </WardrobeContext.Provider>
               </BesideLayer.Provider>
             ) : (
               <Said>

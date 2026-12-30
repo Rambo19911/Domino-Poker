@@ -513,11 +513,11 @@ test.describe("the layer of Teams", () => {
     // The day it closes on, and the way to stop that.
     ["a member whose team is being closed", asMember({ closes: inThreeDays(person("Ann")), may: { save: true, request: true } }), LAPTOP, 26, {}],
     ["the leader who closes it, on a phone", asLeader({ closes: inThreeDays(person("Ann")), may: { save: false, pay: true, disband: false, takeBack: true } }), PHONE, 13, {}],
-    // On the marble its level, what is missing in coins and in days or what comes next, the button, and who has played.
-    ["a member at the crystal", grown(9, 6_200_000, { playedDays: 46, members: matesOf(3, 2) }), LAPTOP, 28, {}],
+    // On the marble its level, what is missing in coins and in days or what comes next, the button, and who has played; and round the crystal ten numbers.
+    ["a member at the crystal", grown(9, 6_200_000, { playedDays: 46, members: matesOf(3, 2) }), LAPTOP, 38, {}],
     // Under it on a phone, by their title: each with their coins.
-    ["a member at the crystal on a phone", grown(9, 6_200_000, { playedDays: 46, members: matesOf(3, 2).map((mate, nth) => ({ ...mate, invested: 5_200_000 * nth })) }), PHONE, 22, { tab: "tabCrystal" }],
-    ["a member at the crystal while nothing is taken, on a phone", grown(29, 0, { isOpen: false, members: matesOf(3, 2) }), PHONE, 14, { tab: "tabCrystal" }],
+    ["a member at the crystal on a phone", grown(9, 6_200_000, { playedDays: 46, members: matesOf(3, 2).map((mate, nth) => ({ ...mate, invested: 5_200_000 * nth })) }), PHONE, 32, { tab: "tabCrystal" }],
+    ["a member at the crystal while nothing is taken, on a phone", grown(29, 0, { isOpen: false, members: matesOf(3, 2) }), PHONE, 24, { tab: "tabCrystal" }],
     ["who has no team", null, LAPTOP, 37, {}],
     ["who has no team, by a leader's link", null, LAPTOP, 30, { invite: INVITE }],
     ["who can found one, while the bank is shown", outside(), LAPTOP, 14, { scene: "bank", coins: 12_000_000, told: { "/teams/list": { teams: [], isAnyTeam: false, joinAnotherFrom: null } } }],

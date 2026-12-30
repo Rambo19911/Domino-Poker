@@ -536,7 +536,7 @@ export function LobbyScreen({
             <PyramidOverLobby pyramid={pyramid} locale={locale} viewer={arenaViewer(auth.status)} own={auth.user?.publicKey ?? null} origin={pyramidLayer.origin} />
           </Presence>
           <Presence open={teamsLayer.isOpen}>
-            {teamsLayer.Layer && <teamsLayer.Layer auth={auth} audio={audio} labels={t} locale={locale} origin={teamsLayer.origin} invite={teams.invite} onSignIn={signInForTeams} onClose={teams.onClose} />}
+            {teamsLayer.Layer && <teamsLayer.Layer auth={auth} audio={audio} store={store} labels={t} locale={locale} origin={teamsLayer.origin} invite={teams.invite} onSignIn={signInForTeams} onClose={teams.onClose} />}
           </Presence>
         </PlayerWindows>
 

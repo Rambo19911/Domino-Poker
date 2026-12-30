@@ -40,14 +40,13 @@
   content: none;
 }
 
-/* The words of the columns lie in the shade, which begins on their side of the hall and goes up behind the head as well: it is
-   one room, and no strip between two. The panel cuts it off at its edge. */
+/* The words of the columns lie in the shade, which ends where the ring round the crystal begins and goes up behind the head as
+   well: it is one room, and no strip between two. The panel cuts it off at its edge. */
 .tmRoom {
   position: relative;
 }
 
 .tmRoom::after {
-  --hall: calc(100% - var(--tm-team) - var(--tm-chat));
   --chat: calc(100% - var(--tm-chat));
   --most: rgb(var(--cup-layer-rgb) / 0.9);
   --much: rgb(var(--cup-layer-rgb) / 0.66);
@@ -57,15 +56,15 @@
   inset: -200px 0 0;
   background: linear-gradient(
     90deg,
-    var(--most) var(--tm-team),
-    var(--much) calc(var(--tm-team) + var(--hall) * 0.05),
-    var(--some) calc(var(--tm-team) + var(--hall) * 0.11),
-    var(--less) calc(var(--tm-team) + var(--hall) * 0.17),
-    transparent calc(var(--tm-team) + var(--hall) * 0.23) calc(var(--chat) - var(--hall) * 0.23),
-    var(--less) calc(var(--chat) - var(--hall) * 0.17),
-    var(--some) calc(var(--chat) - var(--hall) * 0.11),
-    var(--much) calc(var(--chat) - var(--hall) * 0.05),
-    var(--most) var(--chat)
+    var(--most) calc(var(--tm-team) - 24px),
+    var(--much) calc(var(--tm-team) - 8px),
+    var(--some) calc(var(--tm-team) + 11px),
+    var(--less) calc(var(--tm-team) + 27px),
+    transparent calc(var(--tm-team) + 44px) calc(var(--chat) - 44px),
+    var(--less) calc(var(--chat) - 27px),
+    var(--some) calc(var(--chat) - 11px),
+    var(--much) calc(var(--chat) + 8px),
+    var(--most) calc(var(--chat) + 24px)
   );
   pointer-events: none;
   content: "";

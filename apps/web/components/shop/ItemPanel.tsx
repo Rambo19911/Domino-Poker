@@ -14,8 +14,15 @@ import { ReviewSample } from "./ReviewSample";
 import { SlamAgain } from "./SlamPreview";
 import { StickersAgain } from "./StickersPreview";
 
+interface ItemPanelProps extends ItemOfferProps {
+  readonly player: ShopPlayer;
+  readonly sound: SampleSound;
+  /** The id of its name, for a window that is called by it. */
+  readonly nameId?: string;
+}
+
 /** The item picked: how it looks on the player, what it is for, and the one thing to do with it now. */
-export function ItemPanel({ player, sound, ...offer }: ItemOfferProps & { readonly player: ShopPlayer; readonly sound: SampleSound }) {
+export function ItemPanel({ player, sound, nameId, ...offer }: ItemPanelProps) {
   const { locale, kind, item } = offer;
   const text = shopTexts(locale);
   const about = aboutOf(kind, item);
@@ -23,7 +30,7 @@ export function ItemPanel({ player, sound, ...offer }: ItemOfferProps & { readon
   return (
     <>
       <ItemPreview kind={kind} item={item} player={player} again={again} locale={locale} />
-      <h3 className="shopItemName">{item === null ? standardName(kind, locale) : item.name}</h3>
+      <h3 id={nameId} className="shopItemName">{item === null ? standardName(kind, locale) : item.name}</h3>
       <p className="shopItemAbout">{about === undefined ? "" : text(about)}</p>
       {kind === "sound_pack" ? <PackSample item={item} sound={sound} text={text} /> : null}
       {isPlayed(kind, item) ? <SlamAgain onPlay={() => setAgain(again + 1)} text={text} /> : null}

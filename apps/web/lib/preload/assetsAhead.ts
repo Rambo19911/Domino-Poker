@@ -13,6 +13,7 @@ import { POT_CHEST_TIERS } from "../mp/potChest";
 import { PARCEL_PICTURES } from "../parcels/parcelFiles";
 import { artPath, artPathsOf, cardPicture, clubScenePath, COIN_PICTURE, sageLoopPath, SMALL_FRAME_PATHS, stickerPath, tabArtPath, themeArt } from "../store/shopArt";
 import { onShow, SHOP_ITEMS, SHOP_TABS } from "../store/shopTabs";
+import { RING, ringAhead, type RingBonus } from "../teams/bonuses";
 import { SAFE } from "../teams/brand";
 import type { TeamAhead } from "../teams/crystal";
 import { crystalGrowth, crystalPictures, LAMP_LIGHT } from "../teams/crystalPictures";
@@ -68,21 +69,31 @@ const parcelsOf = (hasAccount: boolean, files: EffectFiles): readonly string[] =
 type OfTeams = Pick<Viewer, "hasTeams" | "team" | "hall" | "moves" | "films">;
 const FILMS_OF_TEAMS = Object.values(FILMS);
 
-/** The hall, and what stands in it: the team's crystal and its safe, or without a team the presentation, which is a film or its last picture. */
+/** The hall, and what stands in it: the team's crystal with the ring round it, and its safe, or without a team the presentation. Of a film where none plays the picture that stands for it. */
 function teamsOf({ hasTeams, team, hall, moves, films }: OfTeams): readonly string[] {
   if (!hasTeams) return [];
-  if (team !== undefined) return [...hall, crystalPictures(team.level).still, ...(moves && hasGrown(team) ? [crystalPictures(team.known).still] : []), LAMP_LIGHT, SAFE];
+  if (team !== undefined) return [...hall, crystalPictures(team.level).still, ...(moves && hasGrown(team) ? [crystalPictures(team.known).still] : []), LAMP_LIGHT, SAFE, ...RING.map(({ icon }) => icon.still), ...(films ? [] : ringAhead(team.level).map(({ film }) => film.poster))];
   return [...hall, ...(films ? [] : FILMS_OF_TEAMS.map(({ poster }) => poster))];
 }
 
 /** Its growth is shown to them the next time they look at it. */
 const hasGrown = ({ level, known }: TeamAhead): boolean => known < level;
 
-/** What is large: it comes after all the rest. The films of the presentation, the lightest first; or the crystal as it has grown since they saw it, as it moves, and then as it grows to its next level. */
+/**
+ * What is large: it comes after all the rest. The films of the presentation, the lightest first; or the crystal as it has grown since they saw
+ * it, as it moves, and then as it grows to its next level. After it comes the ring round it: whoever looks at a film before that asks for it then.
+ */
 export function filmsAhead({ hasTeams, team, moves, films }: OfTeams): readonly string[] {
   if (!hasTeams) return [];
   if (team === undefined) return films ? FILMS_OF_TEAMS.map(({ film }) => film) : [];
-  return moves ? [...(hasGrown(team) ? growthTo(team.level) : []), crystalPictures(team.level).loop, ...(team.isNextNear ? nextOf(team.level) : [])] : [];
+  return moves ? [...new Set(largeOf(team, films))] : [];
+}
+
+function largeOf(team: TeamAhead, films: boolean): readonly string[] {
+  const filmsOf = (ring: readonly RingBonus[]): readonly string[] => (films ? ring.flatMap(({ film }) => [film.poster, film.film]) : []);
+  // What the new level opens shows its film as soon as the crystal has grown.
+  const grown = hasGrown(team) ? [...growthTo(team.level), ...filmsOf(RING.filter(({ bonus }) => bonus.level === team.level))] : [];
+  return [...grown, crystalPictures(team.level).loop, ...(team.isNextNear ? nextOf(team.level) : []), ...RING.map(({ icon }) => icon.loop), ...filmsOf(ringAhead(team.level))];
 }
 
 const growthTo = (level: number): readonly string[] => [crystalGrowth(level), ...effectFiles(undefined)[soundOf(level)]];

@@ -4,6 +4,7 @@ import { vi } from "vitest";
 import { TeamsLayer } from "../../components/teams/TeamsLayer";
 import { getAppStrings, type Locale } from "../../lib/i18n";
 import { CoinsContext } from "../../lib/store/CoinsContext";
+import type { Wardrobe } from "../../lib/teams/wardrobe";
 import { SocialLineProvider } from "../../lib/social/SocialLineProvider";
 import { SwitchBoard } from "../../lib/switches/SwitchBoard";
 import { SwitchesContext } from "../../lib/switches/useSwitches";
@@ -28,11 +29,15 @@ export interface Setup {
   readonly balance?: number | null;
   /** The page has the social line; the test plays its server (`StubSocket`). */
   readonly isOnLine?: boolean;
+  /** What the account has in the store, and wears. */
+  readonly store?: Partial<Wardrobe>;
 }
+
+const NOTHING_KNOWN: Wardrobe = { owned: null, worn: null, load: async () => undefined, wear: async () => true };
 
 let pages = 0;
 
-function layerOf({ who, locale = "en", switches = everyPartIsOn(), invite = null, balance = 1_000, isOnLine = false }: Setup, page: number) {
+function layerOf({ who, locale = "en", switches = everyPartIsOn(), invite = null, balance = 1_000, isOnLine = false, store }: Setup, page: number) {
   const auth = {
     status: who === undefined ? ("loading" as const) : who === null ? ("anonymous" as const) : ("authenticated" as const),
     user: who ? { id: who, publicKey: keyOf(who), username: who, avatar: "avatar-01" } : null,
@@ -48,6 +53,7 @@ function layerOf({ who, locale = "en", switches = everyPartIsOn(), invite = null
             auth={auth}
             invite={invite}
             audio={{ play } as unknown as AudioSettings}
+            store={{ ...NOTHING_KNOWN, ...store }}
             labels={getAppStrings(locale)}
             locale={locale}
             origin={{ branch: null, wheel: null }}
