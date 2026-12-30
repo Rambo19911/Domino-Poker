@@ -13,6 +13,7 @@ import { backToTitle, BesideLayer, OverLayer, TITLE_ID } from "../../lib/teams/o
 import { sizeOf, type SceneSize } from "../../lib/teams/newLevel";
 import type { InTeam, PartProps } from "../../lib/teams/parts";
 import { teamTexts, type TeamTexts } from "../../lib/teams/texts";
+import { ChatFilmContext, useChatFilm } from "../../lib/teams/useChatFilm";
 import { useFlights, type Flights } from "../../lib/teams/useFlights";
 import { useFounding } from "../../lib/teams/useFounding";
 import { useHasNoHall, useIsPhone } from "../../lib/teams/useIsPhone";
@@ -382,8 +383,9 @@ function CrystalByItself(props: PartProps<InTeam>) {
 function SideBySide({ onNewLeader, isFounded, ...props }: RoomProps & Pick<Flights, "onNewLeader">) {
   const { state } = props;
   const hasNoHall = useHasNoHall();
-  const isSeen = useFilmsSeen() && !hasNoHall;
-  const newLevel = useNewLevel(props, isSeen);
+  const isSeen = useFilmsSeen();
+  const newLevel = useNewLevel(props, isSeen && !hasNoHall);
+  const chatFilm = useChatFilm(!isSeen || newLevel.scene !== null);
   const crestAndName = (
     <>
       {isFounded ? <StandingCrest design={parseCrest(state.crest)!} founded={state.crest} /> : <Crest code={state.crest} width={HALL_CREST_WIDTH} />}
@@ -391,16 +393,18 @@ function SideBySide({ onNewLeader, isFounded, ...props }: RoomProps & Pick<Fligh
     </>
   );
   return (
-    <div className="tmRoom" data-grows={growing(newLevel.scene)}>
-      <div className="tmTeam">
-        <div className="tmLists">
-          <Bank {...props} isHeld={newLevel.isAhead && !hasNoHall} />
-          <Requests {...props} />
-          <Members {...props} />
+    <ChatFilmContext.Provider value={chatFilm}>
+      <div className="tmRoom" data-grows={growing(newLevel.scene)}>
+        <div className="tmTeam">
+          <div className="tmLists">
+            <Bank {...props} isHeld={newLevel.isAhead && !hasNoHall} />
+            <Requests {...props} />
+            <Members {...props} />
+          </div>
         </div>
+        {state.crystal === undefined ? <Hall>{crestAndName}</Hall> : <Crystal {...props} newLevel={newLevel} founded={isFounded ? crestAndName : null} />}
+        <TeamChat {...props} onNewLeader={onNewLeader} />
       </div>
-      {state.crystal === undefined ? <Hall>{crestAndName}</Hall> : <Crystal {...props} newLevel={newLevel} founded={isFounded ? crestAndName : null} />}
-      <TeamChat {...props} onNewLeader={onNewLeader} />
-    </div>
+    </ChatFilmContext.Provider>
   );
 }

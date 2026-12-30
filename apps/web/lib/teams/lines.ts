@@ -2,6 +2,7 @@ import type { PublicKey, social } from "@domino-poker/shared";
 
 import type { Locale } from "../i18n";
 import { formatInstant } from "../text/format";
+import { bonusAt, type RingBonus } from "./bonuses";
 import { levelWords } from "./newLevel";
 import type { TeamTexts } from "./texts";
 
@@ -34,6 +35,12 @@ export function eventWords(t: TeamTexts, locale: Locale, line: social.TeamLine):
   const says = EVENTS[line.kind] as Says<typeof line.kind> | null;
   return says === null ? null : says(line as never, t, locale);
 }
+
+/** What the crystal has opened with the level a line tells of: such a line has a picture, and `openedWords`. */
+export const openedBy = (line: social.TeamLine): RingBonus | undefined => (line.kind === "level" ? bonusAt(line.level) : undefined);
+
+/** The level first, then what all have now, and then to whom that is said. */
+export const openedWords = (t: TeamTexts, { bonus }: RingBonus, team: string): readonly [level: string, opened: string, team: string] => [t("eventLevelBonus", { level: bonus.level }), t("eventBonus", { bonus: bonus.name }), t("congratulations", { team })];
 
 /** Written or done by the reader, or about them: the server does not count such a line as unread either. `me`: undefined when nobody knows who that is. */
 export function isOwnLine(line: social.TeamLine, me: PublicKey | undefined): boolean {

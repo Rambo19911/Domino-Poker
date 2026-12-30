@@ -1,15 +1,17 @@
 "use client";
 
 import type { CrystalBonus } from "@domino-poker/shared";
-import { useEffect, useEffectEvent, useId, useRef, useState, type CSSProperties } from "react";
+import { useContext, useEffect, useEffectEvent, useId, useRef, useState, type CSSProperties } from "react";
 
 import { avatarUrl } from "../../lib/auth/avatarUrl";
+import type { Locale } from "../../lib/i18n";
 import { loadChange, loadClip } from "../../lib/live/clips";
 import { still } from "../../lib/still";
 import { shopTexts } from "../../lib/store/texts";
 import { RING, type RingBonus } from "../../lib/teams/bonuses";
 import { OverLayer } from "../../lib/teams/overLayer";
 import type { InTeam, PartProps } from "../../lib/teams/parts";
+import { ChatFilmContext } from "../../lib/teams/useChatFilm";
 import { useOneWindow } from "../../lib/teams/useOneWindow";
 import type { ShownBonus } from "../../lib/teams/useShownBonus";
 import { useWearing, type Wearing } from "../../lib/teams/wardrobe";
@@ -36,9 +38,11 @@ interface BonusRingProps extends PartProps<InTeam>, ShownBonus {
 export function BonusRing({ shown, show, level, isGrowing, onTurn, ...props }: BonusRingProps) {
   const { t, playClick } = props;
   const ring = useRef<HTMLUListElement>(null);
+  const chatFilm = useContext(ChatFilmContext);
   const pick = (bonus: RingBonus | null): void => {
     if (isGrowing) return;
     playClick();
+    chatFilm.play(null);
     show(bonus);
   };
   const back = (): void => {
@@ -47,7 +51,7 @@ export function BonusRing({ shown, show, level, isGrowing, onTurn, ...props }: B
   };
   // In a window too small for the ring nothing of it is seen, and Escape is the screen's.
   useEscape(shown === null ? null : back, () => ring.current!.getClientRects().length === 0);
-  const isCalm = isGrowing || shown !== null;
+  const isCalm = isGrowing || shown !== null || chatFilm.seq !== null;
   return (
     <>
       {shown === null ? null : <div className="tmBesideBonus" onClick={back} />}
@@ -161,7 +165,7 @@ function useLoop({ still: first, loop }: RingBonus["icon"], turns: boolean): str
 function Picked({ shown, level, ...props }: PartProps<InTeam> & Pick<BonusRingProps, "shown" | "level">) {
   return (
     <div className="tmBonus" data-shown={shown !== null || undefined}>
-      {shown === null ? null : <BonusFilm key={`film ${shown.bonus.id}`} {...shown.film} />}
+      {shown === null ? null : <FilmOfRing key={`film ${shown.bonus.id}`} {...shown.film} />}
       <div role="status">
         {shown === null ? null : (
           <>
@@ -178,28 +182,46 @@ function Picked({ shown, level, ...props }: PartProps<InTeam> & Pick<BonusRingPr
 /** One round of a film. They go round by themselves. */
 const ROUND_MS = 6_000;
 
-/** The poster stands until the film is here, and for good where none plays; and again while nobody can look. */
-function BonusFilm({ film, poster }: RingBonus["film"]) {
-  const plays = useFilmsSeen() && filmsPlay() && !still();
-  const isHere = useIsHere(film, plays);
-  const [moves, setMoves] = useState(false);
-  if (!plays && moves) setMoves(false);
+/** Where they do not, only their posters are seen. */
+export const bonusFilmsPlay = (): boolean => filmsPlay() && !still();
+
+/** It stands while nobody can look, and while one plays in the chat. */
+function FilmOfRing(film: RingBonus["film"]) {
+  const isLookedAt = useFilmsSeen();
+  const isChatStill = useContext(ChatFilmContext).seq === null;
+  return <BonusFilm {...film} plays={isLookedAt && isChatStill && bonusFilmsPlay()} />;
+}
+
+/** `onEnd`: it has gone round once, or its file does not come. It goes on for as long as it `plays`. */
+type BonusFilmProps = RingBonus["film"] & { readonly plays: boolean; readonly onEnd?: () => void };
+
+/** The poster stands until the film is here, and whenever that does not play. One goes over into the other. */
+export function BonusFilm({ film, poster, plays, onEnd }: BonusFilmProps) {
+  const isHere = useIsHere(film, plays, onEnd);
+  /** `nth`: which showing it is; each begins at the first picture, also while the one before is still going. */
+  const [{ nth, moves }, setShowing] = useState({ nth: 0, moves: false });
+  if (!plays && moves) setShowing({ nth: nth + 1, moves: false });
   return (
-    <div className="tmBonusFilm">
-      <img src={poster} width={1280} height={720} alt="" draggable={false} data-under={moves || undefined} />
-      {plays && isHere ? <Film src={film} poster={poster} lasts={ROUND_MS} onBegin={setMoves} onEnd={() => undefined} /> : null}
-    </div>
+    <span className="tmBonusFilm">
+      <img loading="lazy" src={poster} width={1280} height={720} alt="" draggable={false} data-under={moves || undefined} />
+      <Presence open={plays && isHere}>
+        <Film key={nth} src={film} poster={poster} lasts={ROUND_MS} onBegin={(begins) => setShowing({ nth, moves: begins })} onEnd={() => onEnd?.()} />
+      </Presence>
+    </span>
   );
 }
 
 /** Whether the file has come, which is asked for as soon as it is wanted. */
-function useIsHere(file: string, isWanted: boolean): boolean {
+function useIsHere(file: string, isWanted: boolean, onMissing?: () => void): boolean {
   const [isHere, setIsHere] = useState(false);
+  const miss = useEffectEvent(() => onMissing?.());
   useEffect(() => {
     if (!isWanted) return undefined;
     let isOver = false;
     void loadClip(file).then((blob) => {
-      if (!isOver) setIsHere(blob !== null);
+      if (isOver) return;
+      setIsHere(blob !== null);
+      if (blob === null) miss();
     });
     return () => {
       isOver = true;
@@ -226,16 +248,7 @@ function Deeds({ bonus, isOpen, ...props }: PartProps<InTeam> & { readonly bonus
         <Button className="cupAction" variant="secondary" onClick={pressed(() => openWith(true))}>
           {t("tryBonus")}
         </Button>
-        {wearing.state.kind === "ownedToWear" ? (
-          <Button className="cupAction" onClick={put}>
-            {shop("equip")}
-          </Button>
-        ) : null}
-        {wearing.state.kind === "worn" ? (
-          <Button className="cupAction" variant="secondary" disabled>
-            {shop("equipped")}
-          </Button>
-        ) : null}
+        <WearIt wearing={wearing} locale={locale} onWear={put} />
       </div>
       <OverLayer>
         <Presence open={open !== null}>
@@ -244,6 +257,28 @@ function Deeds({ bonus, isOpen, ...props }: PartProps<InTeam> & { readonly bonus
       </OverLayer>
     </>
   );
+}
+
+/** Puts it on where the player has it, and says so when they wear it. Of what is no look, and of what they do not have, nothing. */
+export function WearIt({ wearing, locale, onWear }: { readonly wearing: Wearing; readonly locale: Locale; readonly onWear: () => void }) {
+  const shop = shopTexts(locale);
+  switch (wearing.state.kind) {
+    case "ownedToWear":
+      return (
+        <Button className="cupAction" onClick={onWear}>
+          {shop("equip")}
+        </Button>
+      );
+    case "worn":
+      // Not the same button as the other: the keyboard would stay on one that can not be pressed.
+      return (
+        <Button key="worn" className="cupAction" variant="secondary" disabled>
+          {shop("equipped")}
+        </Button>
+      );
+    default:
+      return null;
+  }
 }
 
 /** No bonus is a pack of sounds, which is the only thing that is heard here. */

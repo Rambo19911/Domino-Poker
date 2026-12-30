@@ -203,6 +203,77 @@
   margin-left: 8px;
 }
 
+/* What the crystal of a team has opened: the picture of its film, the level with the hour beside it, what all have now, and the
+   way to put that on. The film lies on its picture and the button has its place from the start, so the line is always as high. */
+.talkEvent:has(> .talkOpened) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  color: var(--text-primary);
+  font-size: var(--talk-text);
+  line-height: var(--talk-row);
+}
+
+.talkOpened {
+  display: contents;
+}
+
+.talkOpened > * {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.talkOpened > :is(button, .tmBonusFilm) {
+  justify-self: center;
+  width: min(100%, 352px);
+}
+
+.talkOpened > button {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: none;
+  cursor: pointer;
+}
+
+.talkOpened > button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.talkOpened > button > .tmBonusFilm {
+  width: 100%;
+}
+
+.talkOpened > b {
+  grid-area: 2 / 2;
+  color: var(--coin);
+  font-size: calc(var(--talk-text) + 3px);
+  line-height: calc(var(--talk-row) + 4px);
+}
+
+.talkEvent > .talkOpened + time {
+  grid-area: 2 / 3;
+  justify-self: start;
+  line-height: calc(var(--talk-row) + 6px);
+}
+
+.talkOpened > .talkOpenedDeed {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 6px;
+}
+
+.talkOpenedDeed > [role="alert"] {
+  margin: 0;
+  color: var(--danger-text-coral);
+  font-size: var(--talk-small);
+  line-height: var(--talk-small-row);
+  text-wrap: balance;
+}
+
 .talkDay {
   color: var(--text-secondary);
   font-size: var(--talk-small);

@@ -1,8 +1,9 @@
-import { TEAM_CONFIG, type KeptChat, type PublicKey, type social } from "@domino-poker/shared";
+import { CRYSTAL_BONUSES, TEAM_CONFIG, type KeptChat, type PublicKey, type social } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 
 import { DEFAULT_GLASS_SETTINGS, GLASS_CHANGE_EVENT, GLASS_SETTINGS_KEY, glassCss } from "../../apps/web/lib/glass/settings";
 import { getAppStrings, type Locale } from "../../apps/web/lib/i18n";
+import { shopTexts } from "../../apps/web/lib/store/texts";
 import { teamTexts } from "../../apps/web/lib/teams/texts";
 import { THEME_IDS } from "../../apps/web/lib/theme";
 import { asLeader, asMember, HOUR, person, wants } from "../../apps/web/test/teams/answers";
@@ -51,6 +52,8 @@ function everything(): Omit<KeptChat, "teamId"> {
   const requests = [ended(1, "approved", { granted: 1_888_888_888 }), ended(2, "approved", { granted: 1_999_999_999 }), ended(3, "cancelled"), ended(4, "expired"), ended(5, "declined", { answer: LONGEST_REASON }), { ...ended(6, "declined"), state: "open" as const }, { ...ended(7, "declined"), state: "open" as const }];
   return { lines, requests, readSeq: 27 };
 }
+/** What the crystal has opened: something Marta wears, something she does not, and something that is not worn. */
+const opened = (from: number, levels = [22, 24, 30]): readonly Line[] => levels.map((level, nth) => ({ seq: from + nth, at: minutesAgo(1), kind: "level", level }));
 /** Marta leads, and two wait for her answer: for one of them the bank has too few. */
 const leads = () =>
   asLeader({
@@ -71,7 +74,7 @@ interface Played {
 
 /** The chat opened by its address, with a server and a social line played by the test. */
 async function openChat(page: Page, size: { readonly width: number; readonly height: number }, mine: { readonly teamId: string }, chat: Omit<KeptChat, "teamId">, language: Locale = "en"): Promise<Played> {
-  await playServer(page, { size, language }, () => [], { "/teams/mine": mine, "/teams/chat": { teamId: mine.teamId, ...chat }, "/teams/chat/read": { readSeq: 1 }, "/teams/chat/translate": { translatedText: "Tulkojums, kas ir garāks par vienu rindu šajā kolonnā, un tāpēc aizņem divas." }, "/switches": { off: [] } });
+  await playServer(page, { size, language }, () => [], { "/teams/mine": mine, "/teams/chat": { teamId: mine.teamId, ...chat }, "/teams/chat/read": { readSeq: 1 }, "/store/owned": { owned: CRYSTAL_BONUSES.map(({ id }) => id) }, "/store/loadout": { loadout: { plate: "reward.plate.crystal" }, public: {}, saved: true }, "/teams/chat/translate": { translatedText: "Tulkojums, kas ir garāks par vienu rindu šajā kolonnā, un tāpēc aizņem divas." }, "/switches": { off: [] } });
   let line: WebSocketRoute | undefined;
   await page.routeWebSocket(
     (url) => Number(url.port) === serverPort && url.pathname === "/ws/social",
@@ -159,12 +162,15 @@ test.describe("the chat of a team", () => {
   for (const size of SIZES)
     for (const [who, mine] of [["leader", leads], ["member", isIn]] as const)
       test(`has a place for everything a line can hold at ${nameOf(size)}, for a ${who}`, async ({ page }) => {
-        await openChat(page, size, mine(), everything(), "hu");
-        await expect(page.locator(".tmChat [data-seq]"), "one is of a later release").toHaveCount(28);
+        const { lines, ...rest } = everything();
+        await openChat(page, size, mine(), { ...rest, lines: [...lines, ...opened(30)] }, "hu");
+        await expect(page.locator(".tmChat [data-seq]"), "one is of a later release").toHaveCount(31);
+        await expect(page.locator(".tmChat .talkOpenedDeed > button")).toHaveText([shopTexts("hu")("equipped"), shopTexts("hu")("equip")]);
         await expect(page.locator(".tmChat .tmSigns")).toHaveCount(who === "leader" ? 2 : 0);
         const parts = { "a face": ".tmChat .talkSaid > :first-child", "a name": ".tmChat .talkHead > b", "that they ask": ".tmChat .talkHead > span", "an hour": ".tmChat time", "what stands beside a line": ".tmChat .talkAnswer" };
         expect(await overlapsOf(page, { ...parts, "the words": ".tmChat .talkWords" })).toEqual([]);
         expect(await overlapsOf(page, { ...parts, "the sign that translates": ".tmChat .mpChatTranslateButton" })).toEqual([]);
+        expect(await overlapsOf(page, { ...parts, "a picture": ".talkOpened > .tmBonusFilm", "a level": ".talkOpened > b", "what it has opened": ".talkOpened > p", "to put it on": ".talkOpenedDeed > button" })).toEqual([]);
         // Whatever is under it, a sign is what is pressed.
         for (const sign of await page.locator(".tmChat .talkSaid :is(.mpChatTranslateButton, .yesNo, .opensPlayer > .openPlayer)").all()) {
           await sign.scrollIntoViewIfNeeded();
@@ -245,7 +251,8 @@ test.describe("the chat of a team", () => {
   for (const [who, mine, size, chat] of [
     ["the leader", leads, LAPTOP, everything],
     ["a member on a phone", isIn, PHONE, everything],
-    ["who is the first there", isIn, LAPTOP, () => ({ lines: [], requests: [], readSeq: 0 })]
+    ["who is the first there", isIn, LAPTOP, () => ({ lines: [], requests: [], readSeq: 0 })],
+    ["a member whose crystal has opened something", isIn, LAPTOP, () => ({ lines: [...opened(1, [22, 24])], requests: [], readSeq: 2 })]
   ] as const)
     test(`is read in every look by ${who}, with Glass and without`, async ({ page }) => {
       test.setTimeout(150_000);

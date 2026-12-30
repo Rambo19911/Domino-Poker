@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
+import { useContext, useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
 
 import { forgetClips } from "../../lib/live/clips";
 import { loadPicture } from "../../lib/slam/picture";
@@ -8,6 +8,7 @@ import { crystalNow, type CrystalNow } from "../../lib/teams/crystal";
 import { CRYSTAL_SIZE, heartOf, LAMPS } from "../../lib/teams/crystalPictures";
 import { OverLayer } from "../../lib/teams/overLayer";
 import type { InTeam, PartProps } from "../../lib/teams/parts";
+import { ChatFilmContext } from "../../lib/teams/useChatFilm";
 import { bringGrowth, type NewLevel } from "../../lib/teams/useNewLevel";
 import { useOneWindow } from "../../lib/teams/useOneWindow";
 import { useShownBonus } from "../../lib/teams/useShownBonus";
@@ -37,7 +38,8 @@ function OnMarble({ now, told, newLevel, founded, ...props }: PartProps<InTeam> 
   const { pictures, scene, cue, onBegin, onEnd } = newLevel;
   const hasCome = useHasCome(pictures.still, founded !== null);
   const ring = useShownBonus(scene);
-  const [rests, setRests] = useState(false);
+  const [turns, setTurns] = useState(false);
+  const isChatStill = useContext(ChatFilmContext).seq === null;
   const titleId = useId();
   useEffect(() => forgetClips, []);
   return (
@@ -54,14 +56,14 @@ function OnMarble({ now, told, newLevel, founded, ...props }: PartProps<InTeam> 
     >
       {founded}
       <GrowthLight scene={scene} />
-      <div className="tmCrystal" data-come={hasCome || undefined} data-rests={(rests && scene === null) || undefined}>
+      <div className="tmCrystal" data-come={hasCome || undefined} data-rests={((turns || !isChatStill) && scene === null) || undefined}>
         <LivePicture clear {...pictures} {...CRYSTAL_SIZE} cue={cue} onBegin={onBegin} onEnd={onEnd} />
         <span className="tmAtRest" style={{ backgroundImage: `url("${pictures.still}")` }} />
         <span className="tmHeart" style={{ "--y": heartOf(now.level) } as CSSProperties} />
         <Lamps now={now} t={t} />
       </div>
       <FallenGifts scene={scene} />
-      {hasCome ? <BonusRing {...props} {...ring} level={told.level} isGrowing={scene !== null} onTurn={setRests} /> : null}
+      {hasCome ? <BonusRing {...props} {...ring} level={told.level} isGrowing={scene !== null} onTurn={setTurns} /> : null}
     </Hall>
   );
 }

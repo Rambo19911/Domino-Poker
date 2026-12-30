@@ -1,7 +1,8 @@
-import type { social } from "@domino-poker/shared";
+import { CRYSTAL_BONUSES, type social } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { eventWords, isOwnLine } from "../../lib/teams/lines";
+import { bonusAt } from "../../lib/teams/bonuses";
+import { eventWords, isOwnLine, openedBy, openedWords } from "../../lib/teams/lines";
 import { teamTexts } from "../../lib/teams/texts";
 import { keyOf } from "../publicKey";
 import { inDays, NOW, person } from "./answers";
@@ -55,6 +56,24 @@ describe.each(Object.values(SAID).flat().map(([told, en, lv]) => ({ told, en, lv
     expect(eventWords(teamTexts("en"), "en", told)).toBe(en);
     // The Latvian way to part the thousands is a space that does not break.
     expect(eventWords(teamTexts("lv"), "lv", told)?.replaceAll("\u00a0", " ") ?? null).toBe(lv);
+  });
+});
+
+describe("a level of the crystal that opens something", () => {
+  const opened = (told: social.TeamLine): string | undefined => openedBy(told)?.bonus.name;
+
+  it("is known by its line, from level 21 on, and nothing else is", () => {
+    expect(CRYSTAL_BONUSES.map(({ level }) => opened(line("level", { level })))).toEqual(CRYSTAL_BONUSES.map(({ name }) => name));
+    expect([line("level", { level: 1 }), line("level", { level: 20 }), line("level", { level: 31 }), line("deposit", { player: ben, amount: 24 }), line("unknown", {})].map(opened)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+  });
+
+  it("is told with its name, and with that of the team", () => {
+    const words = (locale: "en" | "lv" | "de"): readonly string[] => openedWords(teamTexts(locale), bonusAt(24)!, "Night Owls");
+    expect([words("en"), words("lv"), words("de")]).toEqual([
+      ["Level 24 reached!", "All of you now have Crest Hologram.", "Congratulations, Night Owls!"],
+      ["Sasniegts 24. līmenis!", "Jums visiem tagad ir Crest Hologram.", "Apsveicam, Night Owls!"],
+      ["Stufe 24 erreicht!", "Ihr alle habt jetzt Crest Hologram.", "Glückwunsch, Night Owls!"]
+    ]);
   });
 });
 

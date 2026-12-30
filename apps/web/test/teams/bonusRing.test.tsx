@@ -207,7 +207,8 @@ describe("one that was pressed", () => {
     await picturesCome();
     const [, first] = films();
     await press(screen.getByRole("button", { name: t("deposit") }));
-    await later(50);
+    // One picture goes over into the other.
+    await later(250);
     expect([films(), document.querySelector(".tmBonus img")!.hasAttribute("data-under")]).toEqual([[bonusAt(24)!.film.poster], false]);
     escape(screen.getByRole("dialog"));
     await later(1_000);

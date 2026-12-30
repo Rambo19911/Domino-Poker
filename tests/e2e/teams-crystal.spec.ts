@@ -2,6 +2,7 @@ import { CRYSTAL_BONUSES, type Parcel, type PublicKey, type social } from "@domi
 import { expect, type Locator, type Page } from "@playwright/test";
 
 import type { Locale } from "../../apps/web/lib/i18n";
+import { shopTexts } from "../../apps/web/lib/store/texts";
 import { bonusAt } from "../../apps/web/lib/teams/bonuses";
 import { crystalPictures, LAMP_LIGHT, LAMPS } from "../../apps/web/lib/teams/crystalPictures";
 import { levelWords } from "../../apps/web/lib/teams/newLevel";
@@ -78,7 +79,7 @@ const theirs = () => {
 
 /** Teams, opened by its address. `told`: what the server says; it may be changed later. */
 async function openCrystal(page: Page, size: Size, mine: ReturnType<typeof grown>, language: Locale = "en", more: Readonly<Record<string, object>> = {}): Promise<Record<string, object>> {
-  const told: Record<string, object> = { ...more, "/teams/mine": mine, "/teams/chat": { teamId: mine.teamId, lines: [], requests: [], readSeq: 0 } };
+  const told: Record<string, object> = { "/teams/mine": mine, "/teams/chat": { teamId: mine.teamId, lines: [], requests: [], readSeq: 0 }, ...more };
   await playServer(page, { size, language }, () => [], told);
   await page.route("**/auth/me", (route) =>
     route.fulfill({
@@ -332,10 +333,12 @@ test.describe("a new level", () => {
 test.describe("the ring round it", () => {
   const icon = (page: Page, level: number): Locator => page.locator(`.tmRing li:nth-child(${level - 20}) button`);
   /** Marta's team at this level: what it has opened is hers, as the store says it. */
-  const openRing = async (page: Page, size: Size, level: number, language: Locale = "en", knownLevel = level): Promise<void> => {
+  const openRing = async (page: Page, size: Size, level: number, language: Locale = "en", knownLevel = level, lines: readonly social.TeamLine[] = []): Promise<void> => {
     const owned = CRYSTAL_BONUSES.filter((bonus) => bonus.level <= level).map(({ id }) => id);
-    const more = { "/teams/seen": { read: true }, "/parcels": { parcels: [] }, "/store/owned": { owned }, "/store/loadout": { loadout: {}, public: {}, saved: true } };
-    await openCrystal(page, size, grown(level, 0, { members: theirs().members, knownLevel, playedDays: 400 }), language, more);
+    const mine = grown(level, 0, { members: theirs().members, knownLevel, playedDays: 400 });
+    const chat = { teamId: mine.teamId, lines, requests: [], readSeq: lines.length };
+    const more = { "/teams/chat": chat, "/teams/seen": { read: true }, "/parcels": { parcels: [] }, "/store/owned": { owned }, "/store/loadout": { loadout: {}, public: {}, saved: true } };
+    await openCrystal(page, size, mine, language, more);
     await expect(page.locator(".tmRing li")).toHaveCount(10);
   };
   /** Each of the ten, and what stands round them. */
@@ -422,11 +425,14 @@ test.describe("the ring round it", () => {
     test.use({ contextOptions: { reducedMotion: "no-preference" }, serviceWorkers: "block" });
     test.beforeEach(({ page }) => page.addInitScript(() => Object.assign(window, { __atmosphere: "on" })));
 
+    /** The moving pictures that are seen now in the hall, or in another part of the screen. */
+    const movingIn = (page: Page, part = ".tmStage") => (): Promise<number> =>
+      page.locator(`${part} img`).evaluateAll((all) => all.filter((one) => /^blob:|crystal\/K1/u.test(one.getAttribute("src")!) && one.checkVisibility({ visibilityProperty: true, opacityProperty: true })).length);
+
     test("shows the film of the one that is pressed, and one thing moves at a time", async ({ page }) => {
       const asked: string[] = [];
       page.on("request", (request) => void asked.push(new URL(request.url()).pathname));
-      /** The moving pictures that are seen now. */
-      const moving = () => page.locator(".tmStage img").evaluateAll((all) => all.filter((one) => /^blob:|crystal\/K1/u.test(one.getAttribute("src")!) && one.checkVisibility({ visibilityProperty: true, opacityProperty: true })).length);
+      const moving = movingIn(page);
       await openRing(page, LAPTOP, 24);
       await expect.poll(moving, "the crystal").toBe(1);
       await icon(page, 23).hover();
@@ -444,6 +450,57 @@ test.describe("the ring round it", () => {
       await expect(film).toHaveCount(0);
       await page.mouse.move(5, 5);
       await expect.poll(moving, "the crystal again").toBe(1);
+    });
+
+    test("plays it in the chat too, and puts it on from there: nothing in the hall moves meanwhile, and no line of the chat ever", async ({ page }) => {
+      const says = (seq: number): social.TeamLine => ({ seq, at: Date.now() - (61 - seq) * 60_000, kind: "text", author: person("Cid"), text: `Line ${seq}` });
+      const lines = Array.from({ length: 60 }, (_, nth): social.TeamLine => (nth === 55 ? { seq: 56, at: Date.now() - 300_000, kind: "level", level: 24 } : says(nth + 1)));
+      await openRing(page, LAPTOP, 24, "de", 24, lines);
+      const [hall, chat] = [movingIn(page), movingIn(page, ".tmChat")];
+      const line = page.locator('.tmChat [data-seq="56"]');
+      await expect(line).toBeInViewport({ ratio: 1 });
+      await expect.poll(hall, "the crystal").toBe(1);
+      /** Where the lines stand, looked at in every frame. */
+      const places = await page.evaluateHandle(() => {
+        const seen = new Set<string>();
+        const look = (): void => {
+          seen.add([...document.querySelectorAll(".tmChat .talkLines > li")].map((one) => ((box) => `${box.top} ${box.height}`)(one.getBoundingClientRect())).join());
+          requestAnimationFrame(look);
+        };
+        look();
+        return seen;
+      });
+
+      const film = line.getByRole("button", { name: "Crest Hologram" });
+      await film.click();
+      await expect.poll(chat, "the film").toBe(1);
+      await expect.poll(hall, "the crystal rests").toBe(0);
+      await expect(film).toHaveAttribute("aria-pressed", "true");
+      const boxes = await film.evaluate((button) => [button, ...button.querySelectorAll("img")].map((one) => ((box) => [box.x, box.y, box.width, box.height].map(Math.round).join())(one.getBoundingClientRect())));
+      expect(new Set(boxes), "the film lies on its picture, and both in their place").toEqual(new Set([boxes[0]]));
+      expect(boxes).toHaveLength(3);
+      await expect(film, "it goes round once").toHaveAttribute("aria-pressed", "false", { timeout: 15_000 });
+      await expect.poll(chat).toBe(0);
+      await expect.poll(hall, "the crystal again").toBe(1);
+
+      const shop = shopTexts("de");
+      let isBroken = true;
+      const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "*" };
+      await page.route("**/store/loadout", (route) => (isBroken && route.request().method() !== "OPTIONS" ? route.fulfill({ status: 500, headers, json: {} }) : route.fulfill({ headers, json: { loadout: { medallion: bonusAt(24)!.bonus.id }, public: {}, saved: true } })));
+      const equip = line.getByRole("button", { name: shop("equip"), exact: true });
+      await equip.click();
+      await expect(line.getByRole("alert")).toHaveText(shop("saveFailed"));
+      expect(await overlapsOf(page, { "why not": '.tmChat [role="alert"]', "the button": ".talkOpenedDeed > button", "its words": ".talkOpened > p" })).toEqual([]);
+      isBroken = false;
+      await equip.click();
+      await expect(line.getByRole("button", { name: shop("equipped") })).toBeDisabled();
+      expect(await places.evaluate((seen) => seen.size)).toBe(1);
+      const withoutIt = await line.evaluate((row) => {
+        const whole = row.getBoundingClientRect().height;
+        row.querySelector(".talkOpenedDeed > button")!.remove();
+        return row.getBoundingClientRect().height - whole;
+      });
+      expect(withoutIt, "its place is there before the button").toBe(0);
     });
 
     test("shows what a new level has opened, once", async ({ page }) => {
