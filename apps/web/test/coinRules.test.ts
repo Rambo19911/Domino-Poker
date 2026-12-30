@@ -111,7 +111,7 @@ describe("Gold-coin rules content (Phase 5)", () => {
     };
     const stays = { en: "What is invested stays in the crystal", lv: "Ieguldītais paliek kristālā" };
     for (const locale of INDEXED_LOCALES) {
-      const { coinsNote } = getAbout(locale);
+      const coinsNote = getAbout(locale).coinsNotes.join(" ");
       for (const words of says[locale]) expect(coinsNote, locale).toContain(words);
       expect(coinsNote, locale).toContain(`${CRYSTAL_BACK.percent}%`);
       expect(coinsNote, locale).toContain(formatList(locale, CRYSTAL_BACK.levels.map(String), "conjunction"));
@@ -122,7 +122,7 @@ describe("Gold-coin rules content (Phase 5)", () => {
   it("the public words about gold coins say what creating a team costs, and that coins in its bank stay with the team", () => {
     const stays = { en: "stays with the team, even if you leave", lv: "paliek komandai, pat ja" };
     for (const locale of INDEXED_LOCALES) {
-      const { coinsNote } = getAbout(locale);
+      const coinsNote = getAbout(locale).coinsNotes.join(" ");
       expect(coinsNote, locale).toContain(formatNumber(locale, TEAM_PRICE));
       expect(coinsNote, locale).toContain(stays[locale]);
     }

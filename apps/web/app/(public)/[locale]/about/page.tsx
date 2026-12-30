@@ -37,7 +37,11 @@ export default async function AboutPage({
           </div>
         ))}
       </dl>
-      <p className="publicNote">{about.coinsNote}</p>
+      {about.coinsNotes.map((paragraph) => (
+        <p key={paragraph} className="publicNote">
+          {paragraph}
+        </p>
+      ))}
     </PublicPageShell>
   );
 }

@@ -36,7 +36,7 @@ function allStrings(locale: (typeof INDEXED_LOCALES)[number]): string[] {
     strategy.disclaimer,
     ...strategy.sections.flatMap((section) => [section.heading, ...section.paragraphs]),
     about.intro,
-    about.coinsNote,
+    ...about.coinsNotes,
     ...about.facts.flatMap((fact) => [fact.label, fact.value]),
     home.intro,
     home.galleryHeading,
@@ -346,14 +346,20 @@ describe("About", () => {
   });
 
   it("skaidri pasaka, ka monētām nav reālas naudas vērtības", () => {
-    expect(getAbout("en").coinsNote).toContain("no real-world value");
-    expect(getAbout("lv").coinsNote).toContain("nav reālas naudas vērtības");
+    expect(getAbout("en").coinsNotes.join(" ")).toContain("no real-world value");
+    expect(getAbout("lv").coinsNotes.join(" ")).toContain("nav reālas naudas vērtības");
+  });
+
+  it("says what coins are in paragraphs a reader gets through: in no language is one longer than 1200 signs", () => {
+    for (const locale of INDEXED_LOCALES) {
+      for (const paragraph of getAbout(locale).coinsNotes) expect(paragraph.length, `${locale}: ${paragraph.slice(0, 40)}`).toBeLessThan(1200);
+    }
   });
 
   it("tells of the Daily Pyramid, and how many coins it pays, in both languages", () => {
     const coins = new RegExp(`${PYRAMID_CLEAR_COINS / 1000}[,.\\s]?000`, "u");
     for (const locale of INDEXED_LOCALES) {
-      expect(getAbout(locale).coinsNote, locale).toMatch(coins);
+      expect(getAbout(locale).coinsNotes.join(" "), locale).toMatch(coins);
       expect(getAbout(locale).facts.map(({ value }) => value).join(), locale).toContain("Daily Pyramid");
       expect(getHome(locale).sections.map(({ heading }) => heading), locale).toContain("Daily Pyramid");
     }
@@ -367,7 +373,7 @@ describe("About", () => {
     for (const locale of INDEXED_LOCALES) {
       const { heading, spins, notSold } = said[locale];
       const home = getHome(locale).sections.find((section) => section.heading === heading)?.paragraphs.join(" ");
-      for (const text of [getAbout(locale).coinsNote, home]) {
+      for (const text of [getAbout(locale).coinsNotes.join(" "), home]) {
         expect(text, locale).toContain(spins);
         expect(text, locale).toContain(notSold);
       }
@@ -382,7 +388,7 @@ describe("About", () => {
     const [first, last] = [TREE_STEPS[0]!, TREE_STEPS.at(-1)!];
     for (const locale of INDEXED_LOCALES) {
       const { heading, name, noLoss, notSold } = said[locale];
-      const { coinsNote } = getAbout(locale);
+      const coinsNote = getAbout(locale).coinsNotes.join(" ");
       for (const amount of [first.price, first.fruit, last.fruit, last.days]) {
         expect(coinsNote, locale).toContain(formatNumber(locale, amount));
       }
@@ -416,7 +422,7 @@ describe("Friends on the public pages", () => {
 
   it("bring coins by the shared amounts, as gifts one opens", () => {
     for (const locale of INDEXED_LOCALES) {
-      const { coinsNote } = getAbout(locale);
+      const coinsNote = getAbout(locale).coinsNotes.join(" ");
       for (const amount of Object.values(INVITE_COINS)) expect(coinsNote, locale).toContain(formatNumber(locale, amount));
       expect(coinsNote, locale).toContain(said[locale].gifts);
     }
