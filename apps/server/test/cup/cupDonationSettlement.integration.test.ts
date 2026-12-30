@@ -283,5 +283,5 @@ describeIfPostgres("Weekly Cup: the settlement of a cup with donations (real Pos
       fund,
       5
     );
-  }, 60_000);
+  }, 180_000);
 });

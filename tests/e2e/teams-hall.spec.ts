@@ -102,7 +102,8 @@ test.describe("the hall of Teams", () => {
     expect(Math.max(...steps)).toBeLessThan(9);
   });
 
-  for (const look of ["", "winter", "autumn", "crystal-cave"])
+  const [RED, GREEN, BLUE] = [0, 1, 2];
+  for (const [look, cloth] of [["", GREEN], ["winter", BLUE], ["autumn", RED], ["crystal-cave", BLUE]] as const)
     test(`has a light on its velvet that leaves it its colour (${look || "default"})`, async ({ page }) => {
       await open(page, LAPTOP, team(asMember()));
       await wear(page, look);
@@ -110,14 +111,16 @@ test.describe("the hall of Teams", () => {
       // Between the arch and the crest, where only folds are, and the light ends.
       const patch = async () => {
         const all = await columnsOf(page, { x: Math.round(art.x + art.width * 0.02), y: Math.round(art.y + art.height * 0.45), width: 24, height: 60 });
-        return [0, 1, 2].map((nth) => all.reduce((sum, colour) => sum + colour[nth]!, 0) / all.length);
+        return [RED, GREEN, BLUE].map((nth) => all.reduce((sum, colour) => sum + colour[nth]!, 0) / all.length);
       };
+      const strongest = (colour: readonly number[]) => colour.indexOf(Math.max(...colour));
+      // The cloth is a picture, and on a busy computer it is painted after its look is on: until then the light lies on the bare floor.
+      await expect.poll(async () => strongest(await patch()), "the cloth under the light").toBe(cloth);
       const lit = await patch();
       await page.addStyleTag({ content: ".tmArt::before { content: none !important }" });
+      await expect.poll(async () => strongest(await patch()), "the cloth without it").toBe(cloth);
       const dark = await patch();
       expect(lightOf(lit)).toBeGreaterThan(lightOf(dark) * 1.2);
-      const strongest = (colour: readonly number[]) => colour.indexOf(Math.max(...colour));
-      expect(strongest(lit)).toBe(strongest(dark));
       expect(Math.min(...lit) / Math.max(...lit)).toBeCloseTo(Math.min(...dark) / Math.max(...dark), 0);
     });
 

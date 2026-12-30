@@ -136,7 +136,8 @@ describe.each([
       expect(people(await opensRoom(second))).toEqual([`${SECOND} host`]);
     });
 
-    it.runIf(name === "PostgreSQL")("on a server started anew and on one beside it, without the other guest there", async () => {
+    // Two servers share PostgreSQL only; a skipped test of SQLite would be one that no run ever executes.
+    if (name === "PostgreSQL") it("on a server started anew and on one beside it, without the other guest there", async () => {
       await world.connect(FIRST, true);
       let second = await world.connect(SECOND, true);
       const number = told(second);

@@ -96,11 +96,10 @@ export default story("who wears all that a crystal of level 30 opens, plays with
   expect(teamsAtTables.length).toBeGreaterThan(0);
   await expectCoinsToAddUp(rows);
 
-  // The live release knows none of the ten: who wears them has the standard look, and nothing stands in anybody's way.
+  // The live release knows the ten as well (since 10.2): all of it is worn there, and the Eye opens a tile.
   server = yield;
   for (const who of [ann, ben]) {
-    const worn = await wornBy(server, who);
-    expect(worn.loadout.back, `the back that ${who.name} has under the live release`).toBeOneOf([undefined, ALL.back]);
+    expect(await wornBy(server, who), `what ${who.name} wears under the live release`).toMatchObject({ loadout: ALL, public: SEEN });
     await server.ask<Parcels>(who, "/parcels");
     expect((await server.ask<{ games: readonly ReviewSummary[] }>(who, "/review/recent")).games.map(({ matchId }) => matchId)).toContain(withEye.matchId);
   }
@@ -109,6 +108,7 @@ export default story("who wears all that a crystal of level 30 opens, plays with
   expect(guestAgain.displayId, "the number of the guest").toBe(guest.displayId);
   await guestAgain.close();
   const underLive = await playInRoom(server);
+  expect(underLive.opened).toMatchObject({ ownEye: "spent" });
   pages = await allCome(server, field, []);
   for (const page of pages) await page.sees("a tile it may play at the table of the challenge", ({ currentRound, currentTrick }) => currentRound >= 2 && currentTrick.length > 0);
   for (const page of pages) await page.close();
@@ -126,11 +126,11 @@ export default story("who wears all that a crystal of level 30 opens, plays with
   expect(guestOnceMore.displayId, "the number of the guest").toBe(guest.displayId);
   await guestOnceMore.close();
 
-  // The games of both releases can be read again: that with the Eye says what it opened, and that of the live release has none.
+  // The games of both releases can be read again: each says what the Eye opened.
   expect(await reviewOf(server, ann, withEye.matchId)).toEqual(review);
-  expect(seenIn(await reviewOf(server, ann, underLive.matchId))).toBe(0);
+  expect(seenIn(await reviewOf(server, ann, underLive.matchId))).toBe(1);
 
-  // The table of the challenge has kept who has the Eye, though the release between knew nothing of it.
+  // The table of the challenge has kept who has the Eye, over both releases.
   expect(await tables()).toEqual(teamsAtTables);
   pages = await allCome(server, field, [dan, eva]);
   for (const page of pages.slice(0, 2)) await page.sees("the tile it opens again", ({ currentRound, ownEye }) => currentRound >= 2 && ownEye === "spent");

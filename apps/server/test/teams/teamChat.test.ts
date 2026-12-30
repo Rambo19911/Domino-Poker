@@ -270,7 +270,11 @@ describeTeamsOverHttp("the chat of a team", (world) => {
       for (const name of ["dan", "eve"]) await join(name);
       const other = await found("dan", "Foxes", "FOX");
       const dan = await come("dan");
-      for (const name of ["cid", "eve"]) await press(name, "apply", { teamId: other });
+      for (const name of ["cid", "eve"]) {
+        await press(name, "apply", { teamId: other });
+        // The number that wait is counted as the news go out, which is after the answer to the press.
+        await settled();
+      }
       await letIn("ann", teamId, "cid");
       expect(await told(dan)).toEqual([["state 0/0", "applications cid 0/1", "applications eve 0/2", "applications 0/1"]]);
       await found("eve", "Hawks", "HWK");

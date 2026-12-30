@@ -482,13 +482,19 @@ test.describe("what stands behind the overview", () => {
         await openOverview(page, size, entries);
         await expect(decor(page, "cupPath")).toBeVisible();
         for (const button of await page.locator(".cupArena button:enabled:visible").all()) await button.click({ trial: true });
-        const content = (): Promise<string[]> =>
-          page.locator(".cupArena :is(button, h2, h3, p, b, li, dt, dd, .cupCol, .cupSep, .cupClock)").evaluateAll((all) =>
-            all.map((element) => `${element.className} ${JSON.stringify(element.getBoundingClientRect())} ${element.scrollWidth} ${element.scrollHeight}`)
-          );
-        const withDecor = await content();
-        await page.locator(".decor, .cupCorners, .cupRest").evaluateAll((all) => all.forEach((element) => element.remove()));
-        expect(await content()).toEqual(withDecor);
+        // In one go: no second passes on the clock between the two looks.
+        const [withDecor, without] = await page.evaluate(() => {
+          const content = (): string[] =>
+            Array.from(
+              document.querySelectorAll(".cupArena :is(button, h2, h3, p, b, li, dt, dd, .cupCol, .cupSep, .cupClock)"),
+              (element) => `${element.className} ${JSON.stringify(element.getBoundingClientRect())} ${element.scrollWidth} ${element.scrollHeight}`
+            );
+          const before = content();
+          document.querySelectorAll(".decor, .cupCorners, .cupRest").forEach((element) => element.remove());
+          return [before, content()];
+        });
+        expect(withDecor.length).toBeGreaterThan(20);
+        expect(without).toEqual(withDecor);
       });
 
   // Without a cup before this one the column has room for the fan; the last cup takes most of it.
