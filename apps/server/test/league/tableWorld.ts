@@ -61,6 +61,20 @@ const declarations = ({ side1, side2 }: Tile): readonly (number | undefined)[] =
 
 export const isPersonsTurn = ({ turnId, currentPlayerIndex }: LeagueTableView): boolean => turnId !== undefined && currentPlayerIndex === 0;
 
+export type PersonsAction = Pick<Extract<LeagueTableCommand, { type: "bid" }>, "type" | "bid"> | Pick<Extract<LeagueTableCommand, { type: "move" }>, "type" | "tile" | "declaredNumber">;
+
+/** What the person does in their turn. */
+export async function actFor({ hand, phase }: LeagueTableView, say: (action: PersonsAction) => Promise<LeagueTableOutcome>): Promise<LeagueTableOutcome> {
+  if (phase === "bidding") return say({ type: "bid", bid: BID });
+  for (const tile of hand) {
+    for (const declaredNumber of declarations(tile)) {
+      const outcome = await say({ type: "move", tile, declaredNumber });
+      if (outcome.ok || outcome.reason === "closed") return outcome;
+    }
+  }
+  throw new Error("the game takes none of the tiles");
+}
+
 /** A page at the table of a run. Whenever the table closes itself, the page opens the run again. */
 export class TableWorld {
   readonly clock = new FakeClock();
@@ -130,19 +144,11 @@ export class TableWorld {
   }
 
   /** The person's bid or move. */
-  async act(): Promise<LeagueTableOutcome> {
-    const { hand, phase } = this.view;
-    if (phase === "bidding") return this.say({ type: "bid", bid: BID });
-    for (const tile of hand) {
-      for (const declaredNumber of declarations(tile)) {
-        const outcome = await this.say({ type: "move", tile, declaredNumber });
-        if (outcome.ok || outcome.reason === "closed") return outcome;
-      }
-    }
-    throw new Error("the game takes none of the tiles");
+  act(): Promise<LeagueTableOutcome> {
+    return actFor(this.view, (action) => this.say(action));
   }
 
-  say(action: Pick<Extract<LeagueTableCommand, { type: "bid" }>, "type" | "bid"> | Pick<Extract<LeagueTableCommand, { type: "move" }>, "type" | "tile" | "declaredNumber">): Promise<LeagueTableOutcome> {
+  say(action: PersonsAction): Promise<LeagueTableOutcome> {
     return this.table.command({ requestId: `r${(this.requests += 1)}`, turnId: this.view.turnId!, ...action });
   }
 
