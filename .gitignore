@@ -42,6 +42,7 @@ logs/
 .codex/
 .agent/
 .playwright-mcp/
+proofs/
 
 # tools/ — lokāli vienreizēji darbarīki netiek publicēti;
 # izsekotie workspace (simulators, load-test) paliek izsekoti.
