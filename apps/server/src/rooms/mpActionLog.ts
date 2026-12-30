@@ -27,6 +27,8 @@ import type { RoomDispatchResult } from "./RoomEngine.js";
  * nonāk arī `journalctl -u domino-poker`. Mapi pārraksta ar `MP_ACTION_LOG_DIR`.
  * Faila rakstīšanas kļūda NEKAD nesalauž spēli (best-effort, kā persistence).
  * Tikai MP — SP neiet caur `RoomEngine`.
+ *
+ * A press of Crystal Eye is left out: that a seat has the Eye is a secret, and its line would tell it.
  */
 export function resolveMpActionLogEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   const flag = env.MP_ACTION_LOG;
@@ -43,6 +45,8 @@ export function mpActionLogEnabled(): boolean {
   return ENABLED;
 }
 
+const isLogged = ({ type }: MultiplayerCommand): boolean => ENABLED && type !== "OPEN_EYE";
+
 /** Logo vienu dispatch rezultātu (no `RoomEngine.process`). No-op, ja izslēgts. */
 export function logMpAction(
   nowMs: number,
@@ -50,7 +54,7 @@ export function logMpAction(
   result: RoomDispatchResult,
   state: MultiplayerGameState | undefined
 ): void {
-  if (!ENABLED) return;
+  if (!isLogged(command)) return;
   const head = `[mp ${formatTime(nowMs)}] room=${command.gameId} ${command.type} p=${playerOf(command)} req=${command.requestId}${payloadOf(command)}`;
 
   if (result.idempotentReplay) {
@@ -70,7 +74,7 @@ export function logMpAction(
 
 /** Logo re-entrant (rindā ielikto) komandu — aizdomīga aizsardzības situācija. */
 export function logMpQueued(nowMs: number, command: MultiplayerCommand): void {
-  if (!ENABLED) return;
+  if (!isLogged(command)) return;
   emit(
     command.gameId,
     nowMs,

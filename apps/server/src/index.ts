@@ -111,6 +111,7 @@ import type { CrestStore } from "./teams/crestImage.js";
 import { createCrestHandler } from "./teams/crestRoutes.js";
 import { mountTeams, type TeamsModule } from "./teams/mountTeams.js";
 import { PostgresTeamWire } from "./teams/PostgresTeamWire.js";
+import { eyeOwners } from "./teams/eyeTeams.js";
 import { TeamFacts } from "./teams/TeamFacts.js";
 import { createTeamHandler } from "./teams/teamRoutes.js";
 import { WornCrests } from "./teams/WornCrests.js";
@@ -300,6 +301,8 @@ const store = wallet
   : undefined;
 // Who plays with Lightning: every kind of table asks this as its game starts. It is bought, so nobody is asked what the players have done.
 const whoOwnsLightning = wallet ? lightningOwners((userId) => wallet.listOwnedItems(userId)) : undefined;
+// Who plays with Crystal Eye: asked in the same way, of the teams.
+const whoHasTheEye = eyeOwners({ facts: deeds.teams, isOn: () => switches.isOn("crystalEye") });
 // Domino Slots: servera puses RNG + norēķins vienā transakcijā (sk. domino-slots-integration-plan.md).
 const slots = wallet && isSlotStore(storage) ? new SlotService({ wallet }) : undefined;
 // Admin panelis (sk. docs/TODO/admin-panel-plan.md, Fāze 0). Iespējots TIKAI ja ir admin
@@ -544,6 +547,7 @@ const router = new CoreMessageRouter({
   lobbyStateDebounceMs: config.lobbyStateDebounceMs,
   mayStartGame: () => updates.mayStartGame(),
   ...(whoOwnsLightning ? { lightningOwners: whoOwnsLightning } : {}),
+  eyeOwners: whoHasTheEye,
   ...(roomOwnership ? { roomOwnership } : {}),
   // Fāze 3: maksas istabu dalības maksas debets/refunds (entry/join/leave/delete/TTL).
   ...(wallet ? { wallet } : {}),

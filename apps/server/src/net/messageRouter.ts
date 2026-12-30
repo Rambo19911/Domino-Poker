@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type {
   ChatMessage,
   ClientMessage,
+  EyeErrorCode,
   HintDenyReason,
   ProtocolErrorCode,
   PublicKey,
@@ -25,6 +26,7 @@ import {
 import type { RoomDispatchResult, SequencedRoomEvent } from "../rooms/RoomEngine.js";
 import type { RoomManager, SeatRefund } from "../rooms/RoomManager.js";
 import { NO_OWNERS, type LightningOwners } from "../store/lightning.js";
+import { NO_TEAMS, type EyeOwners } from "../teams/eyeTeams.js";
 import { PendingWork } from "../update/PendingWork.js";
 import type { WalletService } from "../wallet/WalletService.js";
 import { publishGameUpdate, publishRoomView } from "./gameUpdateDelivery.js";
@@ -83,6 +85,12 @@ const GIFT_REFUSALS: Readonly<Record<Extract<GiftVerdict, { ok: false }>["error"
   gift_rate_limited: ["gift_rate_limited", "You are giving too quickly."],
   insufficient_coins: ["insufficient_coins", "Not enough gold for this gift."],
   gift_mismatch: ["gift_mismatch", "This gift was already sent as another one."]
+};
+/** By the codes of the engine. */
+const EYE_REFUSALS: Readonly<Record<string, readonly [EyeErrorCode, string]>> = {
+  no_eye: ["eye_not_owned", "This seat has no Crystal Eye."],
+  used: ["eye_used", "Crystal Eye was already used in this round."],
+  no_such_back: ["eye_no_such_back", "This tile cannot be opened."]
 };
 
 export type { GatewayHub };
@@ -162,6 +170,15 @@ export interface CoreMessageRouterOptions {
   readonly mayStartGame?: () => boolean;
   /** Asked once as a match starts; without it nobody plays with Lightning. */
   readonly lightningOwners?: LightningOwners;
+  /** The same for Crystal Eye. */
+  readonly eyeOwners?: EyeOwners;
+}
+
+/** What the accounts asked about so far bring into the game that starts. */
+interface Owners {
+  readonly lightning: ReadonlySet<string>;
+  /** With which team each has Crystal Eye. */
+  readonly eye: ReadonlyMap<string, string>;
 }
 
 /**
@@ -190,6 +207,7 @@ export class CoreMessageRouter implements MessageRouter {
   private readonly lobbyStateDebounceMs: number;
   private readonly mayStartGame: () => boolean;
   private readonly lightningOwners: LightningOwners | undefined;
+  private readonly eyeOwners: EyeOwners | undefined;
   /** Gaidošā debounce flush (ja kāda) + pēdējais hub LOBBY_STATE izsūtīšanai. */
   private lobbyFlushTimer: ReturnType<typeof setTimeout> | undefined;
   private pendingLobbyHub: GatewayHub | undefined;
@@ -225,6 +243,7 @@ export class CoreMessageRouter implements MessageRouter {
     this.lobbyStateDebounceMs = Math.max(0, options.lobbyStateDebounceMs ?? 0);
     this.mayStartGame = options.mayStartGame ?? (() => true);
     this.lightningOwners = options.lightningOwners;
+    this.eyeOwners = options.eyeOwners;
     this.giftTill = options.gifts ?? noGiftTill();
     this.rooms.setSeatGiftResolver((roomId, seat) => this.gifts.get(roomId)?.at(seat));
   }
@@ -265,6 +284,8 @@ export class CoreMessageRouter implements MessageRouter {
         return this.handleSubmitBid(ctx, message);
       case "SUBMIT_MOVE":
         return this.handleSubmitMove(ctx, message);
+      case "OPEN_EYE":
+        return this.handleOpenEye(ctx, message);
       case "REQUEST_HINT":
         return this.handleRequestHint(ctx, message);
       case "REQUEST_SNAPSHOT":
@@ -593,16 +614,16 @@ export class CoreMessageRouter implements MessageRouter {
   }
 
   private handleStartGame(ctx: RouteContext): MaybePromise<void> {
-    return this.guard(ctx, () => this.startWhenAsked(ctx, this.requireCurrentRoom(ctx), new Set(), NO_OWNERS));
+    return this.guard(ctx, () => this.startWhenAsked(ctx, this.requireCurrentRoom(ctx), new Set(), { lightning: NO_OWNERS, eye: NO_TEAMS }));
   }
 
   /**
-   * Starts the game once everybody who sits at the table has been asked about: who of them owns Lightning. The
-   * question takes time, and so may the lease of the room; meanwhile people sit down, leave, and an update comes.
+   * Starts the game once everybody who sits at the table has been asked about: who of them owns Lightning, and who has
+   * Crystal Eye. The question takes time, and so may the lease of the room; meanwhile people sit down, leave, and an update comes.
    * So all that is looked at in one step with the start, and for accounts nobody has asked about yet it goes round
    * once more. Nobody is asked about for a room its sender may not start, nor for one with guests and bots only.
    */
-  private startWhenAsked(ctx: RouteContext, roomId: string, asked: ReadonlySet<string>, owners: ReadonlySet<string>): MaybePromise<void> {
+  private startWhenAsked(ctx: RouteContext, roomId: string, asked: ReadonlySet<string>, owners: Owners): MaybePromise<void> {
     return this.withOwnedRoom(ctx, roomId, () => {
       this.requireMembership(ctx, roomId);
       if (!this.mayStartGame()) {
@@ -610,18 +631,22 @@ export class CoreMessageRouter implements MessageRouter {
         throw new LobbyError("FORBIDDEN", "An update is coming. New games start after it.");
       }
       const unasked = this.rooms.accountsToStart(ctx.identity.playerId).filter((userId) => !asked.has(userId));
-      if (this.lightningOwners === undefined || unasked.length === 0) {
+      const { lightningOwners, eyeOwners } = this;
+      if ((lightningOwners ?? eyeOwners) === undefined || unasked.length === 0) {
         this.startGame(ctx, owners);
         return;
       }
-      return this.lightningOwners(unasked).then((named) =>
-        this.startWhenAsked(ctx, roomId, new Set([...asked, ...unasked]), new Set([...owners, ...named]))
+      return Promise.all([lightningOwners?.(unasked) ?? NO_OWNERS, eyeOwners?.(unasked) ?? NO_TEAMS]).then(([lightning, eye]) =>
+        this.startWhenAsked(ctx, roomId, new Set([...asked, ...unasked]), {
+          lightning: new Set([...owners.lightning, ...lightning]),
+          eye: new Map([...owners.eye, ...eye])
+        })
       );
     });
   }
 
-  private startGame(ctx: RouteContext, lightningOwners: ReadonlySet<string>): void {
-    const { room, startsAt, startsNow } = this.rooms.startGame(ctx.identity.playerId, lightningOwners);
+  private startGame(ctx: RouteContext, { lightning, eye }: Owners): void {
+    const { room, startsAt, startsNow } = this.rooms.startGame(ctx.identity.playerId, lightning, eye);
     this.limitSeatsOfTheGone(ctx.hub, room.id);
     this.reactions.set(room.id, new TableReactions(async (userId) => this.wallet?.listOwnedItems(userId) ?? []));
     this.gifts.set(room.id, new TableGifts(this.giftTill, room.id, ctx.serverNow));
@@ -694,8 +719,25 @@ export class CoreMessageRouter implements MessageRouter {
     }));
   }
 
+  /** Goes the way of a move, but the turn stays open and no event tells of it: each player's own view is all that is sent. */
+  private handleOpenEye(
+    ctx: RouteContext,
+    message: Extract<PostHandshakeMessage, { type: "OPEN_EYE" }>
+  ): MaybePromise<void> {
+    return this.handleSubmit(ctx, message.roomId, message.requestId, (corePlayerId) => ({
+      type: "OPEN_EYE",
+      gameId: message.roomId,
+      requestId: message.requestId,
+      playerId: corePlayerId,
+      turnId: message.turnId,
+      now: 0,
+      target: message.seat,
+      back: message.back
+    }));
+  }
+
   /**
-   * Kopīgais gājiena ceļš (SUBMIT_BID/SUBMIT_MOVE). Servera validācijas secība:
+   * Kopīgais gājiena ceļš (SUBMIT_BID/SUBMIT_MOVE/OPEN_EYE). Servera validācijas secība:
    * Zod (gateway) → roomId pieder spēlētājam (transports) → core (kārta, turnId,
    * deadline, requestId idempotence, legalitāte) caur `RoomEngine.dispatch`.
    * Klients NEKAD nesūta playerId — to autoritatīvi nosaka identitāte/sēdvieta.
@@ -733,7 +775,7 @@ export class CoreMessageRouter implements MessageRouter {
       return;
     }
     if (!result.accepted) {
-      ctx.conn.send(errorEvent(toMoveErrorCode(result.errors), firstErrorMessage(result.errors), requestId));
+      ctx.conn.send(errorEvent(...moveRefusal(result.errors), requestId));
       return;
     }
     // Pieņemts: gājiena eventi + tālāka cilpa (botu darbības/nākamais turns) → piegāde.
@@ -884,7 +926,9 @@ export class CoreMessageRouter implements MessageRouter {
               serverNow: ctx.serverNow
             });
           }
-          return;
+          // A press of Crystal Eye has no number: the page may have the last event and not know of it. So while a tile is open
+          // the view goes with the events, to everybody: that one is open they all may know, and before that nobody has the Eye.
+          if (this.rooms.getSnapshotForClient(message.roomId, ctx.identity.playerId).eyed === undefined) return;
         }
         ctx.conn.send(this.snapshotFor(ctx, message.roomId));
       });
@@ -1622,6 +1666,11 @@ function toMoveErrorCode(errors: RoomDispatchResult["errors"]): ProtocolErrorCod
       // bid_rejected / move_rejected / action_not_allowed / queued / u.c. → nelegāls gājiens.
       return "MOVE_REJECTED";
   }
+}
+
+/** What the sender of a move or a press is told of its refusal. */
+function moveRefusal(errors: RoomDispatchResult["errors"]): readonly [ProtocolErrorCode, string] {
+  return EYE_REFUSALS[errors[0]?.code ?? ""] ?? [toMoveErrorCode(errors), firstErrorMessage(errors)];
 }
 
 function firstErrorMessage(errors: RoomDispatchResult["errors"]): string {

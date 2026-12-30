@@ -15,6 +15,7 @@ import type { SequencedRoomEvent } from "../../src/rooms/RoomEngine.js";
 import { RoomManager } from "../../src/rooms/RoomManager.js";
 import type { MatchStartedRecord } from "../../src/storage/StoragePort.js";
 import type { LightningOwners } from "../../src/store/lightning.js";
+import type { EyeOwners } from "../../src/teams/eyeTeams.js";
 import { ClassicWorld, firstLegal } from "../classic/classicWorld.js";
 import { FakeClock } from "../cup/fakeClock.js";
 import { isOver, NetWorld } from "../cup/netWorld.js";
@@ -96,6 +97,8 @@ export const owning =
 export interface GameOptions {
   /** Left out: a server that never asks. */
   readonly owners?: LightningOwners;
+  /** Who has Crystal Eye in a room, and with which team. Left out: a server that never asks. */
+  readonly eye?: EyeOwners;
 }
 
 // ---- Domino Poker, in a room ----
@@ -160,7 +163,8 @@ export class RoomWorld {
       rooms: this.rooms,
       chat: new LobbyChat({ clock }),
       ...(options.mayStartGame !== undefined ? { mayStartGame: options.mayStartGame } : {}),
-      ...(options.owners !== undefined ? { lightningOwners: options.owners } : {})
+      ...(options.owners !== undefined ? { lightningOwners: options.owners } : {}),
+      ...(options.eye !== undefined ? { eyeOwners: options.eye } : {})
     });
     this.gateway = new WebSocketGateway({
       clock,

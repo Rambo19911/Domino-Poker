@@ -21,6 +21,18 @@ export const giftErrorCodes = [
 
 export type GiftErrorCode = (typeof giftErrorCodes)[number];
 
+/** Why a press of Crystal Eye opened nothing, in every game. A turn that is another's or over is refused as a move is. */
+export const eyeErrorCodes = [
+  /** The sender plays this game without it. */
+  "eye_not_owned",
+  /** The sender has had this round's use. */
+  "eye_used",
+  /** The seat has no back with this number for the sender: the own seat, or a tile that was played, turned up or opened by a mate meanwhile. */
+  "eye_no_such_back"
+] as const;
+
+export type EyeErrorCode = (typeof eyeErrorCodes)[number];
+
 /**
  * Protokola kļūdu kodi. Apvieno transporta/validācijas kodus ar lobby/istabu
  * kodiem (sakrīt ar servera `LobbyErrorCode`) un gājienu kodiem.
@@ -45,7 +57,8 @@ export const protocolErrorCodes = [
   "ACTION_TOO_LATE",
   "MOVE_REJECTED",
   ...reactionErrorCodes,
-  ...giftErrorCodes
+  ...giftErrorCodes,
+  ...eyeErrorCodes
 ] as const;
 
 export type ProtocolErrorCode = (typeof protocolErrorCodes)[number];

@@ -402,6 +402,7 @@ export class RoomEngine {
       case "START_TURN":
       case "SUBMIT_BID":
       case "SUBMIT_MOVE":
+      case "OPEN_EYE":
       case "TURN_TIMEOUT":
         return { ...command, now: this.clock() };
       default:

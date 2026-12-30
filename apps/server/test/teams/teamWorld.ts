@@ -92,6 +92,7 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
   let loadouts: LoadoutService;
   let store: StoreService;
   let parcels: ParcelService;
+  let facts: TeamFacts;
   /** Whose tables were told to look again what they wear, by the account. */
   let redrawn: string[];
   /** What the loop of the teams does once a minute. */
@@ -188,7 +189,8 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     const privately = new PrivateTranslation({ service: translation, isOn: () => turned.isTranslating, maxKept: 100, log });
     const common = { isOn: () => turned.isOn, webOrigins: [ORIGIN], clock: clock.now, dev: false, trustProxy: true };
     const wallet = new WalletService({ coins: storage, clock: clock.now });
-    const deeds = { teams: new TeamFacts({ db: counted, clock: clock.now }) };
+    facts = new TeamFacts({ db: counted, clock: clock.now });
+    const deeds = { teams: facts };
     loadouts = new LoadoutService({ store: storage, wallet, ...deeds, crestOf: (userId) => worn.of(userId), clock: clock.now, onChange: (userId) => redrawn.push(userId) });
     const profiles = new ProfileService({ store: storage, wallet, loadouts, ...deeds, areTeamsOn: () => turned.isOn });
     store = new StoreService(wallet, deeds);
@@ -307,6 +309,11 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     crestOf: async (name: Name) => (await loadouts.resolvePublicLoadout(idOf(name))).crest,
     /** What the crystal of their team has opened for them, as the store lists it. */
     bonusesOf: async (name: Name): Promise<readonly string[]> => (await store.listOwned(idOf(name))).filter((id) => crystalBonus(id) !== undefined),
+    /** With which team each of them has what a crystal opens at `level`, Crystal Eye if it is not said; who has it with none is missing. */
+    eyeTeamsOf: async (names: readonly Name[], level = 30): Promise<Readonly<Record<Name, string>>> => {
+      const teamOf = await facts.teamsWith(names.map(idOf), level);
+      return Object.fromEntries(names.flatMap((name) => (teamOf.has(idOf(name)) ? [[name, teamOf.get(idOf(name))!]] : [])));
+    },
     /** They put on all of `choice`, and nothing else: what they wear then, or why not. */
     wear: async (name: Name, choice: LoadoutChoice) => {
       const saved = await loadouts.save(idOf(name), choice);

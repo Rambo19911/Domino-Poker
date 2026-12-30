@@ -144,6 +144,27 @@ export const submitMoveSchema = z.object({
 });
 
 /**
+ * What a press on a back with Crystal Eye says in every game; whose it is, the server knows. `back` counts from 0 the
+ * tiles of `seat` that lie face down for the sender: those in `revealed` and in the own `eyeTiles` are not among them.
+ */
+export const eyePress = {
+  seat: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+  back: z.number().int().min(0).max(6)
+};
+
+/**
+ * A press in the sender's own turn, which goes on. No event tells of it: the answer is the next `STATE_SNAPSHOT`, for
+ * each player with what they may know. The same `requestId` sent again is one use.
+ */
+export const openEyeSchema = z.object({
+  type: z.literal("OPEN_EYE"),
+  requestId: nonEmpty,
+  roomId: nonEmpty,
+  turnId: nonEmpty,
+  ...eyePress
+});
+
+/**
  * MP "supportHuman" padoma pieprasījums (B daļa). Serveris ir kvotas vārti (servera-
  * autoritatīva kvota `RoomEngine`); PADOMU PAŠU aprēķina KLIENTS (tam ir savs skats),
  * serveris tikai atskaita kvotu un atbild `HINT_GRANTED`/`HINT_DENIED` (D8). `requestId`
@@ -204,6 +225,7 @@ export const clientMessageSchema = z.union([
   startGameSchema,
   submitBidSchema,
   submitMoveSchema,
+  openEyeSchema,
   requestHintSchema,
   playerResumeSchema,
   requestSnapshotSchema,

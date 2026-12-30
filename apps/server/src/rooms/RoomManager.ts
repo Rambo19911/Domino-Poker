@@ -9,6 +9,7 @@ import type { SeatProfile } from "../sessions/SessionManager.js";
 
 import { DisplayIdRegistry } from "../identity/DisplayIdRegistry.js";
 import { lightningSeats, lightningSeed, NO_OWNERS } from "../store/lightning.js";
+import { eyeSeed, eyeTeams, NO_TEAMS } from "../teams/eyeTeams.js";
 import type { MatchSeatRecord, MatchStartedRecord } from "../storage/StoragePort.js";
 import {
   noopTurnTimerScheduler,
@@ -643,11 +644,13 @@ export class RoomManager {
    * `advanceGame`, ko maršrutētājs izsauc gan pēc starta, gan pēc katra SUBMIT.
    *
    * `lightningOwners`: which of `accountsToStart` own Lightning. It is held against who sits
-   * where now, and kept with the match. `startsNow`: there is no wait before the first turn.
+   * where now, and kept with the match. `eyeOwners`: the same of Crystal Eye, with the team each has it with.
+   * `startsNow`: there is no wait before the first turn.
    */
   startGame(
     clientId: string,
-    lightningOwners: ReadonlySet<string> = NO_OWNERS
+    lightningOwners: ReadonlySet<string> = NO_OWNERS,
+    eyeOwners: ReadonlyMap<string, string> = NO_TEAMS
   ): { readonly room: Room; readonly startsAt: number; readonly startsNow: boolean } {
     const roomId = this.requireRoomOf(clientId);
     const startingRoom = this.lobby.startGame(roomId, clientId); // host + min-to-start → STARTING
@@ -678,7 +681,8 @@ export class RoomManager {
     // Satveram seed mainīgajā, lai to gan padotu dzinējam (determinisms), gan
     // saglabātu match metadata (atkārtotai izspēlei). Maisīšanas loģika nemainās.
     const seed = this.createSeed();
-    const owners = lightningSeats(startingRoom.seats.map((seat) => this.accountAt(seat)), lightningOwners);
+    const accounts = startingRoom.seats.map((seat) => this.accountAt(seat));
+    const owners = lightningSeats(accounts, lightningOwners);
     const created = engine.dispatch({
       type: "CREATE_GAME",
       gameId: roomId,
@@ -687,6 +691,7 @@ export class RoomManager {
       humanSeatIndices,
       numberOfRounds: startingRoom.numberOfRounds,
       ...(owners.length > 0 ? { lightning: { seed: lightningSeed(seed), seats: owners } } : {}),
+      eye: { seed: eyeSeed(seed), teams: eyeTeams(accounts, eyeOwners) },
       ...(this.turnDurationMs !== undefined ? { turnDurationMs: this.turnDurationMs } : {})
     });
     if (!created.accepted) {
