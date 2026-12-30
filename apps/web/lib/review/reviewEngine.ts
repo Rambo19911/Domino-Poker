@@ -1,10 +1,11 @@
-import { differenceThatLasts, lookAtBids, lookAtMoves, type Outlook } from "@domino-poker/ai";
+import { differenceThatLasts, lookAtBids, lookAtMoves, type Outlook, type RevealedTile } from "@domino-poker/ai";
+import { tileEquals } from "@domino-poker/core";
 import { createSeededRng } from "@domino-poker/core/multiplayer";
 import type { Move, PlayerView, Seat, SeatTuple } from "@domino-poker/engine";
 import type { MatchReview, ReviewDecision } from "@domino-poker/shared";
 
 import { assemblePlayerView, clampSeat, toBotMove, toTileIndex } from "../bot/playerView";
-import { gradeOf, rounded, type BidAnalysis, type Depth, type MoveAnalysis, type Prospect } from "./gameAnalysis";
+import { gradeOf, justOpened, rounded, type BidAnalysis, type Depth, type MoveAnalysis, type Prospect } from "./gameAnalysis";
 import { bidReasons, moveReasons } from "./reasons";
 import { biddingPlace, bidsKnown, roundsOf, type RoundFacts } from "./rounds";
 
@@ -39,9 +40,14 @@ export function judgeBid(review: MatchReview, round: number, depth: Depth, effor
   const { bid, ownBid } = facts;
   const seat = clampSeat(review.seat);
   const view = bidViewOf(facts, seat);
-  const look = (nth: number, playouts: number): Outlook[] => lookAtBids(view, createSeededRng(`${review.matchId}:bid:${round}:${nth}`), { playouts });
+  const opened = justOpened(review, { kind: "bid", round });
+  const looksKnowing = (tiles: readonly KnownTile[]): Outlook[][] => {
+    const revealed = tiles.map(toRevealed);
+    const look = (nth: number, playouts: number): Outlook[] => lookAtBids(view, createSeededRng(`${review.matchId}:bid:${round}:${nth}`), { playouts, revealed });
+    return depth === "quick" ? [look(0, effort.quick)] : times(effort.looks, (nth) => look(nth + 1, effort.bid));
+  };
 
-  const looks = depth === "quick" ? [look(0, effort.quick)] : times(effort.looks, (nth) => look(nth + 1, effort.bid));
+  const looks = looksKnowing(opened);
   const bids = averageOf(looks);
   const best = bestOf(bids);
   const better = ownBid ? betterThan(bid, looks) : bid;
@@ -52,6 +58,7 @@ export function judgeBid(review: MatchReview, round: number, depth: Depth, effor
     options: bids.map((one) => prospect(one, seat)),
     bid,
     best: ownBid ? better : best,
+    ...withoutEye(better, ownBid && depth === "deep" && opened.length > 0, () => betterThan(better, looksKnowing([]))),
     loss,
     grade: ownBid ? gradeOf(loss) : null,
     reasons: loss > 0 ? bidReasons(view, [bid, better], [bids[bid]!, bids[better]!]) : [],
@@ -66,27 +73,43 @@ export function judgeMove(review: MatchReview, index: number, depth: Depth, effo
   const view = viewOf(decision, seat);
   const moves = decision.legal.map((move) => botMove(decision, move));
   const played = moves.findIndex((move) => sameMove(move, botMove(decision, decision.played)));
-  const revealed = decision.revealed.map((one) => ({ seat: clampSeat(one.seat), tile: toTileIndex(one.tile) }));
-  const look = (nth: number, playouts: number, chosen: readonly number[]): Outlook[] =>
-    lookAtMoves(view, createSeededRng(`${review.matchId}:${index}:${nth}`), { playouts, revealed, moves: chosen.map((one) => moves[one]!) });
-
-  const first = look(0, effort.quick, [...moves.keys()]);
-  const { chosen, looks } = depth === "quick" ? { chosen: [...moves.keys()], looks: [first] } : compareDeeply(first, played, effort, look);
-  const compared = averageOf(looks);
   const share = differenceThatLasts(view);
+  /** The best move for who knows these tiles, which is `held` unless another is better by enough to tell. */
+  const compareKnowing = (tiles: readonly KnownTile[], held: number) => {
+    const revealed = tiles.map(toRevealed);
+    const look = (nth: number, playouts: number, chosen: readonly number[]): Outlook[] =>
+      lookAtMoves(view, createSeededRng(`${review.matchId}:${index}:${nth}`), { playouts, revealed, moves: chosen.map((one) => moves[one]!) });
+    const first = look(0, effort.quick, [...moves.keys()]);
+    const { chosen, looks } = depth === "quick" ? { chosen: [...moves.keys()], looks: [first] } : compareDeeply(first, held, effort, look);
+    return { first, chosen, looks, best: chosen[betterThan(chosen.indexOf(held), looks, share)]! };
+  };
+
+  const { first, chosen, looks, best } = compareKnowing(decision.revealed, played);
+  const compared = averageOf(looks);
   const outlooks = nearer(first.map((one, move) => compared[chosen.indexOf(move)] ?? one), seat, share);
-  const best = chosen[betterThan(chosen.indexOf(played), looks, share)]!;
   const loss = lossOf(outlooks, played, best);
+  const opened = justOpened(review, { kind: "move", index });
+  const knownBefore = decision.revealed.filter(({ tile }) => !opened.some((one) => tileEquals(one.tile, tile)));
   return {
     index,
     depth,
     options: outlooks.map((one) => ({ ...prospect(one, seat), takesTrick: rounded(one.winner[seat], 1000) })),
     played,
     best,
+    ...withoutEye(best, depth === "deep" && opened.length > 0, () => compareKnowing(knownBefore, best).best),
     loss,
     grade: gradeOf(loss),
     reasons: loss > 0 ? moveReasons(view, [moves[played]!, moves[best]!], [outlooks[played]!, outlooks[best]!]) : []
   };
+}
+
+/**
+ * The search is asked once more, without the tiles just opened: only where there are such, and not in a first look. What it
+ * would rather have then is told where it is not `best`, and by so much that it is not the search's own noise.
+ */
+function withoutEye(best: number, isAsked: boolean, bestWithout: () => number): { readonly withoutEye?: number } {
+  const without = isAsked ? bestWithout() : best;
+  return without === best ? {} : { withoutEye: without };
 }
 
 /** Which of the moves are compared deeply, and what each of the looks at them found. */
@@ -155,7 +178,7 @@ function bidViewOf(facts: RoundFacts, seat: Seat): PlayerView {
   });
 }
 
-/** What the player knew at that decision, but for the tiles that lay face up. */
+/** What the player knew at that decision, but for the tiles of others that they knew. */
 export function viewOf({ hand, bids, tricksWon, table }: ReviewDecision, seat: Seat): PlayerView {
   const plays = table.map(({ seat: playerIndex, ...move }) => ({ playerIndex, ...move }));
   const over = plays.length - (plays.length % 4);
@@ -170,6 +193,8 @@ export function viewOf({ hand, bids, tricksWon, table }: ReviewDecision, seat: S
   });
 }
 
+type KnownTile = ReviewDecision["revealed"][number];
+const toRevealed = ({ seat, tile }: KnownTile): RevealedTile => ({ seat: clampSeat(seat), tile: toTileIndex(tile) });
 const botMove = ({ table }: ReviewDecision, move: ReviewDecision["played"]): Move => toBotMove({ playerIndex: 0, ...move }, table.length % 4 === 0);
 const sameMove = (one: Move, other: Move): boolean => one.tile === other.tile && one.calledPip === other.calledPip;
 const mean = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;

@@ -1,13 +1,14 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { parseLightningSetup } from "@domino-poker/core";
-import { replaySteps, type MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { matchReviewSchema, RECENT_REVIEWS, reviewDecisions, reviewRounds, type MatchReview, type ReviewSummary } from "@domino-poker/shared";
+import { parseEyeSetup, replaySteps, type MultiplayerEvent } from "@domino-poker/core/multiplayer";
+import { matchReviewSchema, RECENT_REVIEWS, reviewDecisions, reviewRounds, type KeptEye, type KeptOpening, type MatchReview, type ReviewSummary } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { failureKind } from "../cup/failureKind.js";
 import type { ReviewMatchRecord, ReviewStore } from "../storage/ReviewStore.js";
 import { lightningSeed } from "../store/lightning.js";
+import { eyeSeed } from "../teams/eyeTeams.js";
 
 export interface ReviewServiceOptions {
   readonly store: ReviewStore;
@@ -79,9 +80,10 @@ export class ReviewService {
     if (seats === undefined || own === undefined) return undefined;
     if (!match.isOver) return "on";
     const stored = await this.store.getReviewEvents(matchId);
+    const opened = match.eyeTeams === null ? [] : await this.store.getReviewEyes(matchId);
     return this.readable(matchId, () => {
       const events = stored.map((event) => fromJson(event) as MultiplayerEvent);
-      return isWhole(events) ? reviewOf(matchId, match, seats, own, events) : "gaps";
+      return isWhole(events) ? reviewOf(matchId, match, seats, own, events, opened) : "gaps";
     });
   }
 
@@ -102,15 +104,16 @@ const fromJson = (value: unknown): unknown => (typeof value === "string" ? JSON.
 const isWhole = (events: readonly MultiplayerEvent[]): boolean =>
   events.at(-1)?.eventSeq === events.length && events.some(({ type }) => type === "GAME_OVER");
 
-function reviewOf(matchId: string, match: ReviewMatchRecord, seats: readonly StoredSeat[], own: StoredSeat, events: readonly MultiplayerEvent[]): MatchReview {
+function reviewOf(matchId: string, match: ReviewMatchRecord, seats: readonly StoredSeat[], own: StoredSeat, events: readonly MultiplayerEvent[], opened: readonly KeptOpening[]): MatchReview {
   const steps = replaySteps(events, match.seed, match.rounds, lightningOf(match));
+  const eye = eyeOf(match, opened);
   return matchReviewSchema.parse({
     matchId,
     rounds: match.rounds,
     seat: own.seatIndex,
     names: [0, 1, 2, 3].map((index) => nameOf(seats.find(({ seatIndex }) => seatIndex === index))),
-    decisions: reviewDecisions(steps, own.corePlayerId),
-    playedRounds: reviewRounds(steps, own.corePlayerId)
+    decisions: reviewDecisions(steps, own.corePlayerId, eye),
+    playedRounds: reviewRounds(steps, own.corePlayerId, eye)
   });
 }
 
@@ -119,6 +122,14 @@ function lightningOf({ seed, lightningSeats }: ReviewMatchRecord) {
   const setup = parseLightningSetup({ seed: lightningSeed(seed), seats: fromJson(lightningSeats) });
   if (setup === undefined) throw new Error("The seats with Lightning make no sense.");
   return setup;
+}
+
+/** Which tiles of it a player may read of, `reviewDecisions` and `reviewRounds` decide by the teams. */
+function eyeOf({ seed, eyeTeams }: ReviewMatchRecord, opened: readonly KeptOpening[]): KeptEye | undefined {
+  if (eyeTeams === null) return undefined;
+  const setup = parseEyeSetup({ seed: eyeSeed(seed), teams: fromJson(eyeTeams) });
+  if (setup === undefined || opened.some(({ by }) => setup.teams[by] === null)) throw new Error("The teams with Crystal Eye make no sense.");
+  return { teams: setup.teams, opened };
 }
 
 /** The table numbers its bots by itself. A name goes with its account, so it is told only while the account is there. */

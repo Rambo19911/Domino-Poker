@@ -1,19 +1,21 @@
 "use client";
 
-import { tileKey, tileLabel } from "@domino-poker/core";
+import { tileKey, tileLabel, type DominoTile } from "@domino-poker/core";
 import type { MatchReview } from "@domino-poker/shared";
 import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
+import type { Locale } from "../../lib/i18n";
+import { useNewsWords } from "../../lib/notices/useNewsWords";
 import type { BidAnalysis, Choice, Grade, MoveAnalysis, RoundAnalysis } from "../../lib/review/gameAnalysis";
-import { biddingOrder, foundOf, handOf, isFault, lossOf, tableOf, tricksOf, type HeldTile, type TableView, type TrickView } from "../../lib/review/gameView";
-import { bidWords, chanceInTable, moveWords, type Words } from "../../lib/review/reasonText";
+import { biddingOrder, foundOf, handOf, isFault, lossOf, tableOf, tricksOf, type HeldTile, type OtherView, type TableView, type TrickView } from "../../lib/review/gameView";
+import { bidWords, chanceInTable, eyeWords, moveWords, type EyeWords, type Words } from "../../lib/review/reasonText";
 import { lightningTexts } from "../../lib/store/texts";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { nextIndex, panelId, tabId } from "../ui/Tabs";
 import { BidChart } from "./BidChart";
 import { Swap } from "./Overview";
-import { gradeText, Sentence, Sign, Tile, whole, type Texts } from "./parts";
+import { Filled, gradeText, Sentence, Sign, Tile, whole, type Texts } from "./parts";
 
 interface RoundProps extends Texts {
   readonly review: MatchReview;
@@ -232,6 +234,7 @@ function Judged({ title, found, isDeciding, review, words, children, text, local
   readonly children: ReactNode;
 }) {
   const grade = found?.grade ?? null;
+  const changed = eyeWords(review, found);
   return (
     <section className="reviewJudged" aria-live="polite">
       <h4>
@@ -250,9 +253,20 @@ function Judged({ title, found, isDeciding, review, words, children, text, local
           <Sentence words={one} locale={locale} />
         </p>
       ))}
+      {changed === null ? null : <EyeChanged words={changed} locale={locale} />}
       {isDeciding ? <p className="reviewDeciding">{text("reviewDeciding")}</p> : null}
     </section>
   );
+}
+
+/** The words of the Eye come a moment later, and only to a review that has a use for them. */
+function EyeChanged({ words: { key, values }, locale }: { readonly words: EyeWords; readonly locale: Locale }) {
+  const news = useNewsWords(locale);
+  return news ? (
+    <p>
+      <Filled template={news(key)} values={values} />
+    </p>
+  ) : null;
 }
 
 /** What the player had bid and taken, and so what they were after. */
@@ -265,7 +279,8 @@ function OwnBid({ table: { own, aim }, text }: Pick<Texts, "text"> & { readonly 
  * The trick as it went, in the order the tiles came, each with its player and what they had bid and taken by
  * then. The tiles that came after the player's stand back: nobody knew them yet.
  */
-function Played({ trick: { plays, winner }, table, grade, seat, names, labels, text }: Texts & { readonly trick: TrickView; readonly table: TableView | null; readonly grade: Grade | null; readonly seat: number; readonly names: readonly string[] }) {
+function Played({ trick: { plays, winner }, table, grade, seat, names, ...texts }: Texts & { readonly trick: TrickView; readonly table: TableView | null; readonly grade: Grade | null; readonly seat: number; readonly names: readonly string[] }) {
+  const { labels, text } = texts;
   const at = plays.findIndex((play) => play.seat === seat);
   const asked = table?.asked ?? null;
   return (
@@ -284,7 +299,7 @@ function Played({ trick: { plays, winner }, table, grade, seat, names, labels, t
             </span>
             <span>
               <span className="reviewWho">{names[who]}</span>
-              <Other one={table?.others.find((other) => other.seat === who)} labels={labels} text={text} />
+              <Other one={table?.others.find((other) => other.seat === who)} name={names[who]!} {...texts} />
             </span>
           </li>
         ))}
@@ -293,20 +308,36 @@ function Played({ trick: { plays, winner }, table, grade, seat, names, labels, t
   );
 }
 
-/** What another player had bid and taken, and which of their tiles everybody saw. */
-function Other({ one, labels, text }: Pick<Texts, "labels" | "text"> & { readonly one: TableView["others"][number] | undefined }) {
+/** What another player had bid and taken, and which of their tiles the player saw. */
+function Other({ one, name, labels, text, locale }: Texts & { readonly one: OtherView | undefined; readonly name: string }) {
   if (one === undefined) return null;
   return (
     <>
       <span>{text("reviewBidHas", { bid: one.bid, taken: one.taken })}</span>
       {one.revealed.map((tile) => (
-        <span key={tileKey(tile)} className="reviewRevealed">
-          <Tile move={{ tile }} />
+        <Revealed key={tileKey(tile)} tile={tile}>
           <span className="srOnly">{lightningTexts(labels.localeCode).seen(tileLabel(tile))}</span>
-        </span>
+        </Revealed>
+      ))}
+      {one.opened.map((tile) => (
+        <Revealed key={tileKey(tile)} tile={tile}>
+          <EyeSeen name={name} tile={tile} locale={locale} />
+        </Revealed>
       ))}
     </>
   );
+}
+
+const Revealed = ({ tile, children }: { readonly tile: DominoTile; readonly children: ReactNode }) => (
+  <span className="reviewRevealed">
+    <Tile move={{ tile }} />
+    {children}
+  </span>
+);
+
+function EyeSeen({ name, tile, locale }: { readonly name: string; readonly tile: DominoTile; readonly locale: Locale }) {
+  const news = useNewsWords(locale);
+  return news ? <span className="srOnly">{news("eyeSeen", { name, tile: tileLabel(tile) })}</span> : null;
 }
 
 function Hand({ hand, grade = "best", areAllOpen = false, text, locale }: Texts & { readonly hand: readonly HeldTile[]; readonly grade?: Grade; readonly areAllOpen?: boolean }) {

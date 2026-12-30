@@ -1,6 +1,7 @@
+import type { EyeState } from "@domino-poker/core";
 import type { Seat } from "@domino-poker/core/classic";
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import type { ChatMessage } from "@domino-poker/shared";
+import type { ChatMessage, KeptOpening } from "@domino-poker/shared";
 
 /**
  * Persistences slānis (Fāze 10). `StoragePort` ir **DB-agnostisks** līgums starp
@@ -32,6 +33,12 @@ export interface StoragePort {
    * lai novēlota/atkārtota piegāde nedublētu žurnālu.
    */
   appendMatchEvent(matchId: string, event: MatchEventRecord): Promise<void>;
+
+  /**
+   * Keeps a tile that was opened with Crystal Eye, for the review once the match is over. Written twice, the
+   * first one of a seat in a round stays.
+   */
+  saveMatchEye(matchId: string, opening: KeptOpening): Promise<void>;
 
   /** Iezīmē partiju kā pabeigtu un saglabā rezultātu. Idempotents pēc `matchId`. */
   saveMatchFinished(result: MatchFinishedRecord): Promise<void>;
@@ -132,6 +139,8 @@ export interface MatchStartedRecord {
    * from before Lightning.
    */
   readonly lightningSeats?: readonly Seat[] | undefined;
+  /** With which of the teams at the table each seat has Crystal Eye. Missing where nobody has it. */
+  readonly eyeTeams?: EyeState["teams"] | undefined;
   /**
    * Zelta monētu pods partijas sākumā (Fāze 3); `0`/izlaists bezmaksas istabās.
    * Tikai atmiņā (poda izmaksai pie GAME_OVER) — NETIEK persistēts (storage to ignorē).

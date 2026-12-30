@@ -1,4 +1,4 @@
-import type { MatchReview } from "@domino-poker/shared";
+import type { MatchReview, ReviewEyeTile } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { analyseGame, choicesOf, type BidAnalysis, type MoveAnalysis } from "../../lib/review/gameAnalysis";
@@ -77,15 +77,22 @@ describe("the other players", () => {
   });
 });
 
+interface Bidding {
+  readonly hand: string;
+  readonly lead: number;
+  readonly bids: readonly [number, number, number, number];
+  readonly eyeTiles?: readonly ReviewEyeTile[];
+}
+
 /** The bid of a round in which the player at seat 0 holds `hand`. `lead`: who opens it, and so bids last. */
-function bidOf({ hand, lead, bids }: { readonly hand: string; readonly lead: number; readonly bids: readonly [number, number, number, number] }, ownBid = true): BidAnalysis {
+function bidOf({ hand, lead, bids, eyeTiles }: Bidding, ownBid = true, depth: "quick" | "deep" = "deep"): BidAnalysis {
   const tiles = hand.split(" ").map((tile) => ({ side1: Number(tile[0]), side2: Number(tile[1]) }));
   // Tiles that others played before the player's first one: only who led matters.
   const spare = ["12", "13", "01", "16"].filter((tile) => !hand.includes(tile)).map((tile) => ({ tile: { side1: Number(tile[0]), side2: Number(tile[1]) } }));
   const table = Array.from({ length: (4 - lead) % 4 }, (_none, nth) => ({ seat: lead + nth, ...spare[nth]! }));
   const first = { round: 1, trick: 1, hand: tiles, table, bids: [...bids] as [number, number, number, number], tricksWon: [0, 0, 0, 0] as [number, number, number, number], revealed: [], legal: [{ tile: tiles[0]! }], played: { tile: tiles[0]! } };
-  const review: MatchReview = { matchId: "bid", rounds: 1, seat: 0, names: ["A", "B", "C", "D"], decisions: [first], playedRounds: [{ round: 1, ownBid, plays: [...table, { seat: 0, tile: tiles[0]! }] }] };
-  return judgeBid(review, 1, "deep", LIGHT);
+  const review: MatchReview = { matchId: "bid", rounds: 1, seat: 0, names: ["A", "B", "C", "D"], decisions: [first], playedRounds: [{ round: 1, ownBid, plays: [...table, { seat: 0, tile: tiles[0]! }], ...(eyeTiles ? { eyeTiles: [...eyeTiles] } : {}) }] };
+  return judgeBid(review, 1, depth, LIGHT);
 }
 const LEADS = 0;
 const BIDS_FIRST = 3;
@@ -154,6 +161,80 @@ describe("tiles that lie face up", () => {
   it("are where they lie: 6-6 may lose, but not once 0-1 and 0-6 are seen in one hand", () => {
     expect(chanceOf(leads("66"))).toBeLessThan(0.6);
     expect(chanceOf(leads("66", bothInOneHand))).toBeGreaterThan(0.95);
+  });
+});
+
+describe("a tile just opened with Crystal Eye", () => {
+  const eyeTile = (seat: 1 | 2 | 3, side1: number, side2: number, after: number | null): ReviewEyeTile => ({ seat, tile: { side1, side2 }, after });
+  const withEye = (review: MatchReview, ...eyeTiles: ReviewEyeTile[]): MatchReview => ({ ...review, playedRounds: [{ ...review.playedRounds![0]!, eyeTiles }] });
+
+  describe("before a tile", () => {
+    /** The trumps are gone and one trick is still needed. With 0-4 in one hand 2-2 may be led at once: the other two tiles lose then. */
+    const NEEDS_ONE = { why: "", lead: 0, bids: "4200", hand: "11 15 16 06 22 23 24", plays: "11 00 46 14  13 44 45 15  16 01 55 26  060 02 36 05  22" };
+    const review = reviewOf({ ...NEEDS_ONE, revealed: "16:304" });
+    const last = review.decisions.length - 1;
+    // A first look that is long enough to tell the two apart.
+    const judge = (game: MatchReview, depth: "quick" | "deep" = "deep") => judgeMove(game, last, depth, { ...LIGHT, quick: 4 * LIGHT.quick });
+
+    it("tells which tile would have been better without it, and nothing else is another", () => {
+      const { withoutEye, ...found } = judge(withEye(review, eyeTile(3, 0, 4, 16)));
+      const legal = legalAt(review, found as MoveAnalysis);
+      expect([legal[found.best], legal[withoutEye!]]).toEqual(["22", "233"]);
+      expect(found).toEqual(judge(review));
+      // It is what the very same search says of a player who knows no such tile.
+      const blind = judge(reviewOf(NEEDS_ONE));
+      expect(blind.options[withoutEye!]!.ahead).toBeGreaterThan(blind.options[found.best]!.ahead + 1);
+    });
+
+    it.each([
+      ["what Lightning turned up", review, "deep"],
+      ["a tile known since an earlier turn", withEye(review, eyeTile(3, 0, 4, 12)), "deep"],
+      ["a first look", withEye(review, eyeTile(3, 0, 4, 16)), "quick"]
+    ] as const)("is not asked about for %s", (_what, game, depth) => {
+      expect(judge(game, depth)).not.toHaveProperty("withoutEye");
+    });
+
+    it("is asked about alone: what the player knew before stays known", () => {
+      const both = reviewOf({ ...NEEDS_ONE, revealed: "16:304 16:156" });
+      const found = judge(withEye(both, eyeTile(1, 5, 6, 16)));
+      expect(legalAt(both, found)[found.best]).toBe("22");
+      expect(found).not.toHaveProperty("withoutEye");
+    });
+
+    it("tells nothing where the best tile is the same without it", () => {
+      const surely = reviewOf({ ...because("needs one trick, last to play, and does not take it"), revealed: "7:366" });
+      const found = judgeMove(withEye(surely, eyeTile(3, 6, 6, 7)), 1, "deep", LIGHT);
+      expect(found).not.toHaveProperty("withoutEye");
+      expect(legalAt(surely, found)[found.best]).toBe("16");
+    });
+  });
+
+  describe("before the bid", () => {
+    /** Five trumps in a hand that bids last. The one who might have trumped highest with 1-1 bid 0. */
+    const HAND = { hand: "01 12 15 16 22 44 55", lead: LEADS, bids: [6, 0, 0, 1] } as const;
+    const SEEN = [eyeTile(2, 1, 1, null)];
+
+    it("is gone by, and the review tells which bid would have been better without it", () => {
+      const [seeing, blind] = [bidOf({ ...HAND, eyeTiles: SEEN }), bidOf(HAND)];
+      expect(seeing).toMatchObject({ best: 6, loss: 0, grade: "best", withoutEye: 5 });
+      // It is what the very same search says of a player who knows no such tile.
+      expect(blind).toMatchObject({ best: 5 });
+      expect(blind.loss).toBeGreaterThan(5);
+      expect(blind).not.toHaveProperty("withoutEye");
+    });
+
+    it.each([
+      ["a tile opened after it", bidOf({ ...HAND, eyeTiles: [eyeTile(2, 1, 6, 0)] })],
+      ["a bid the clock made", bidOf({ ...HAND, eyeTiles: SEEN }, false)],
+      ["a first look", bidOf({ ...HAND, eyeTiles: SEEN }, true, "quick")]
+    ])("is not asked about for %s", (_what, found) => {
+      expect(found).not.toHaveProperty("withoutEye");
+    });
+
+    it("tells nothing where the best bid is the same without it", () => {
+      expect(bidOf({ hand: NOTHING, lead: LEADS, bids: [0, 1, 1, 1], eyeTiles: [eyeTile(1, 0, 0, null)] })).toMatchObject({ best: 0, grade: "best" });
+      expect(bidOf({ hand: NOTHING, lead: LEADS, bids: [0, 1, 1, 1], eyeTiles: [eyeTile(1, 0, 0, null)] })).not.toHaveProperty("withoutEye");
+    });
   });
 });
 

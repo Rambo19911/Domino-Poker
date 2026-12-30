@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import type { Seat } from "@domino-poker/core/classic";
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { CRYSTAL_LEVELS, CRYSTAL_PRICE, crystalIncome, crystalLevel, FRIENDS_CONFIG, INVITE_COINS, inviteCodeSchema, parsePublicKey, TEAM_CONFIG, TEAM_PRICE, WALLET_LIMIT, type ChatMessage, type social } from "@domino-poker/shared";
+import { CRYSTAL_LEVELS, CRYSTAL_PRICE, crystalIncome, crystalLevel, FRIENDS_CONFIG, INVITE_COINS, inviteCodeSchema, parsePublicKey, TEAM_CONFIG, TEAM_PRICE, WALLET_LIMIT, type ChatMessage, type KeptOpening, type social } from "@domino-poker/shared";
 import { z } from "zod";
 
 import type { AdminStore } from "../../src/admin/AdminStore.js";
@@ -177,6 +178,15 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await loaded("room-3")).not.toHaveProperty("lightningSeats");
       });
 
+      it("keeps which seats play with Crystal Eye and in which of the teams there; a match that names none has none", async () => {
+        await storage.saveMatchStarted(makeMatch({ eyeTeams: [0, null, 1, 0] }));
+        await storage.saveMatchStarted(makeMatch({ matchId: "room-2" }));
+
+        const loaded = async (matchId: string) => (await storage.loadUnfinishedMatch(matchId))!.match;
+        expect((await loaded("room-1")).eyeTeams).toEqual([0, null, 1, 0]);
+        expect(await loaded("room-2")).not.toHaveProperty("eyeTeams");
+      });
+
       it("is idempotent for repeated match starts and events", async () => {
         await storage.saveMatchStarted(makeMatch());
         await storage.saveMatchStarted(makeMatch({ seed: "DIFFERENT" }));
@@ -224,13 +234,31 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await storage.appendMatchEvent("room-2", { seq: 1, event: bidEvent(1) });
 
         const on = (await storage.getReviewMatch("room-1"))!;
-        expect({ ...on, players: json(on.players), lightningSeats: json(on.lightningSeats) }).toEqual({ seed: "seed-abc", rounds: 7, isOver: false, players, lightningSeats: [1, 3] });
+        expect({ ...on, players: json(on.players), lightningSeats: json(on.lightningSeats) }).toEqual({ seed: "seed-abc", rounds: 7, isOver: false, players, lightningSeats: [1, 3], eyeTeams: null });
         await storage.saveMatchFinished({ matchId: "room-1", finishedAt: 5000 });
         expect((await storage.getReviewMatch("room-1"))!.isOver).toBe(true);
         expect((await storage.getReviewMatch("room-2"))!.lightningSeats).toBeNull();
         expect(await storage.getReviewMatch("room-3")).toBeUndefined();
         expect((await storage.getReviewEvents("room-1")).map(json)).toEqual([bidEvent(1), bidEvent(2)]);
         expect(await storage.getReviewEvents("room-3")).toEqual([]);
+      });
+
+      it("gives what was opened with Crystal Eye in order, each round and seat once, and to nobody while the match is on", async () => {
+        const opening = (round: number, by: Seat, afterEvent: number, side2 = 6): KeptOpening => ({ round, by, target: 2, tile: { side1: 3, side2 }, afterEvent });
+        const eyed = [opening(1, 0, 12), opening(1, 3, 7), opening(2, 0, 41)];
+        await storage.saveMatchStarted(makeMatch({ eyeTeams: [0, null, null, 0] }));
+        await storage.saveMatchStarted(makeMatch({ matchId: "room-2", eyeTeams: [0, null, null, 0] }));
+        for (const one of eyed) await storage.saveMatchEye("room-1", one);
+        // Written again after a failure in between, the first one stays.
+        await storage.saveMatchEye("room-1", opening(1, 0, 13, 4));
+        await storage.saveMatchEye("room-2", opening(1, 0, 3));
+
+        expect(json((await storage.getReviewMatch("room-1"))!.eyeTeams)).toEqual([0, null, null, 0]);
+        expect(await storage.getReviewEyes("room-1")).toEqual([]);
+        await storage.saveMatchFinished({ matchId: "room-1", finishedAt: 5000 });
+        expect(await storage.getReviewEyes("room-1")).toEqual([eyed[1], eyed[0], eyed[2]]);
+        expect(await storage.getReviewEyes("room-2")).toEqual([]);
+        expect(await storage.getReviewEyes("room-3")).toEqual([]);
       });
 
       it("lists the account's own finished multiplayer games, the latest first", async () => {

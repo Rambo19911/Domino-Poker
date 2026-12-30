@@ -405,10 +405,11 @@ describe("a whole game in which everybody opens what they can", () => {
     expect(room.players[3]!.frames.join("")).not.toMatch(/ownEye"|eyeTiles/u);
   });
 
-  it("leaves in the storage what the same game without the Eye leaves, also when who pressed lets their time run out", async () => {
+  it("leaves in the storage what the same game without the Eye leaves and, for its review, with which team each seat has it, also when who pressed lets their time run out", async () => {
     const [withEye, without] = [await playThrough({ eye: having(TEAMS) }, undefined, ["cid"]), await playThrough({}, undefined, ["cid"])];
     expect(withEye.events.map(({ event }) => event.type)).toEqual(expect.arrayContaining(["TURN_TIMEOUT", "AUTO_PLAY_ENABLED", "GAME_OVER"]));
     expect(withEye.events).toEqual(without.events);
-    expect(withEye.started).toEqual(without.started);
+    expect(withEye.started).toEqual(without.started.map((record) => ({ ...record, eyeTeams: [0, 1, 0, null] })));
+    expect(without.started.map((record) => "eyeTeams" in record)).toEqual([false]);
   });
 });

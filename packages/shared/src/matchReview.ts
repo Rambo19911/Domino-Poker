@@ -2,8 +2,9 @@
  * A finished game of Domino Poker as one player lived it: every tile they chose to play, and
  * beside it only what they knew as they chose. Single player and multiplayer give the same.
  */
-import type { GameState, PlayedTile, RevealedTile } from "@domino-poker/core";
-import { legalMoves, type MultiplayerLegalMove, type ReplayStep } from "@domino-poker/core/multiplayer";
+import type { EyedTile, EyeState, GameState, PlayedTile, RevealedTile } from "@domino-poker/core";
+import type { Seat } from "@domino-poker/core/classic";
+import { legalMoves, tilesSeenBy, type MultiplayerLegalMove, type ReplayStep } from "@domino-poker/core/multiplayer";
 import { z } from "zod";
 
 const seatSchema = z.int().min(0).max(3);
@@ -28,11 +29,21 @@ const decisionSchema = z.strictObject({
   /** By seat. Everyone has bid before the first tile is played. */
   bids: eachSeat(tricksSchema),
   tricksWon: eachSeat(tricksSchema),
-  /** The tiles Lightning had turned up and nobody had played yet, the player's own among them. */
+  /**
+   * The tiles nobody had played yet that lay open to the player: those Lightning had turned up for everybody, the
+   * player's own among them, then those their team had opened with Crystal Eye. The round's `eyeTiles` tells which these are.
+   */
   revealed: z.array(z.strictObject({ seat: seatSchema, tile: tileSchema })),
   /** Every move the rules allowed. */
   legal: z.array(moveSchema).min(1),
   played: moveSchema
+});
+
+const eyeTileSchema = z.strictObject({
+  seat: seatSchema,
+  tile: tileSchema,
+  /** How many tiles had been played in the round as the player first saw it. `null`: they had yet to bid. */
+  after: z.int().min(0).max(27).nullable()
 });
 
 const roundSchema = z.strictObject({
@@ -40,7 +51,12 @@ const roundSchema = z.strictObject({
   /** False: the clock or a bot made the bid. */
   ownBid: z.boolean(),
   /** Every tile of the round in the order played, each four a trick. Fewer than 28 where the end was not written down. */
-  plays: z.array(moveSchema.extend({ seat: seatSchema })).min(1).max(28)
+  plays: z.array(moveSchema.extend({ seat: seatSchema })).min(1).max(28),
+  /**
+   * What the player saw by Crystal Eye, in order: their own openings and their mates', and never that anybody else has it.
+   * Missing where there was nothing: a page from before the Eye refuses a round with it.
+   */
+  eyeTiles: z.array(eyeTileSchema).min(1).optional()
 });
 
 /** Strict: the server sends its answer through this, so a field that is not named here cannot leave it. */
@@ -59,6 +75,7 @@ export const matchReviewSchema = z.strictObject({
 });
 
 export type ReviewDecision = z.infer<typeof decisionSchema>;
+export type ReviewEyeTile = z.infer<typeof eyeTileSchema>;
 export type ReviewRound = z.infer<typeof roundSchema>;
 export type MatchReview = z.infer<typeof matchReviewSchema>;
 
@@ -80,6 +97,17 @@ export const recentReviewsSchema = z.strictObject({ games: z.array(reviewSummary
 /** How many of the latest games are listed, and how many a browser keeps. */
 export const RECENT_REVIEWS = 5;
 
+/** A use of Crystal Eye as it was kept, with how many events the game had by then. */
+export interface KeptOpening extends EyedTile {
+  readonly afterEvent: number;
+}
+
+/** What Crystal Eye did in a finished game: a secret of each team, also when the game is over. */
+export interface KeptEye {
+  readonly teams: EyeState["teams"];
+  readonly opened: readonly KeptOpening[];
+}
+
 /** What the player to move knew in `game`, and the move they then made. No other hand is read. */
 export function reviewDecision(game: GameState, revealed: readonly RevealedTile[], played: MultiplayerLegalMove): ReviewDecision {
   const player = game.players[game.currentPlayerIndex]!;
@@ -96,41 +124,68 @@ export function reviewDecision(game: GameState, revealed: readonly RevealedTile[
   };
 }
 
+/** Of these openings, the tiles that the player's team, and nobody else, still saw at this step. */
+function seenByTeam({ state, revealed }: ReplayStep, playerId: string, eye: KeptEye | undefined, isSo: (one: KeptOpening) => boolean): readonly RevealedTile[] {
+  if (eye === undefined) return [];
+  const seat = state.players.findIndex(({ id }) => id === playerId) as Seat;
+  const kept = { seed: "", teams: eye.teams, opened: eye.opened.filter(isSo) };
+  return tilesSeenBy({ coreState: state, lightning: { seed: "", charges: [], revealed }, eye: kept }, seat);
+}
+
+/** The game for as long as the player was in it: after that a bot has their seat. */
+function untilLeft(steps: readonly ReplayStep[], playerId: string): readonly ReplayStep[] {
+  const left = steps.findIndex(({ event }) => event?.type === "PLAYER_LEFT" && event.playerId === playerId);
+  return left === -1 ? steps : steps.slice(0, left);
+}
+
 /** The tiles the player chose themselves in a replayed game: not what the clock played for them, nor the bot after they left. */
-export function reviewDecisions(steps: readonly ReplayStep[], playerId: string): ReviewDecision[] {
+export function reviewDecisions(steps: readonly ReplayStep[], playerId: string, eye?: KeptEye): ReviewDecision[] {
   const decisions: ReviewDecision[] = [];
   let missedTurn: string | undefined;
-  for (const [index, { event }] of steps.entries()) {
+  for (const [index, { event }] of untilLeft(steps, playerId).entries()) {
     if (event === undefined) continue;
-    if (event.type === "PLAYER_LEFT" && event.playerId === playerId) break;
     if (event.type === "TURN_TIMEOUT") missedTurn = event.turnId;
     if (event.type === "MOVE_ACCEPTED" && event.playerId === playerId && event.turnId !== missedTurn) {
-      const { state, revealed } = steps[index - 1]!;
-      decisions.push(reviewDecision(state, revealed, event));
+      const before = steps[index - 1]!;
+      const seen = seenByTeam(before, playerId, eye, ({ afterEvent }) => afterEvent < index);
+      decisions.push(reviewDecision(before.state, [...before.revealed, ...seen], event));
     }
   }
   return decisions;
 }
 
 /** A round that is over, or `undefined` while it goes on. */
-export function reviewRound({ completedTricks, currentRound }: GameState, ownBid: boolean): ReviewRound | undefined {
+export function reviewRound({ completedTricks, currentRound }: GameState, ownBid: boolean, eyeTiles: readonly ReviewEyeTile[] = []): ReviewRound | undefined {
   if (completedTricks.length < 7) return undefined;
-  return { round: currentRound, ownBid, plays: completedTricks.flat().map((play) => ({ seat: play.playerIndex, ...moveOf(play) })) };
+  const plays = completedTricks.flat().map((play) => ({ seat: play.playerIndex, ...moveOf(play) }));
+  return { round: currentRound, ownBid, plays, ...(eyeTiles.length === 0 ? {} : { eyeTiles: [...eyeTiles] }) };
+}
+
+/** A tile that is opened for the player in `game` with Crystal Eye, as the round keeps it. */
+export function reviewEyeTile({ players, completedTricks, currentTrick }: GameState, playerId: string, { seat, tile }: RevealedTile): ReviewEyeTile {
+  const hasBid = players.find(({ id }) => id === playerId)!.bid >= 0;
+  return { seat, tile, after: hasBid ? 4 * completedTricks.length + currentTrick.length : null };
 }
 
 /** The rounds of a replayed game that ended before the player left it. */
-export function reviewRounds(steps: readonly ReplayStep[], playerId: string): ReviewRound[] {
+export function reviewRounds(steps: readonly ReplayStep[], playerId: string, eye?: KeptEye): ReviewRound[] {
   const rounds: ReviewRound[] = [];
+  const seen = steps.flatMap((step, index) => firstSeen(step, playerId, eye, index));
   let missedTurn: string | undefined;
   let ownBid = false;
-  for (const { event, state } of steps) {
-    if (event?.type === "PLAYER_LEFT" && event.playerId === playerId) break;
+  for (const { event, state } of untilLeft(steps, playerId)) {
     if (event?.type === "TURN_TIMEOUT") missedTurn = event.turnId;
     if (event?.type === "BID_ACCEPTED" && event.playerId === playerId) ownBid = event.turnId !== missedTurn;
-    const over = reviewRound(state, ownBid);
-    if (over !== undefined && rounds.at(-1)?.round !== over.round) rounds.push(over);
+    const over = reviewRound(state, ownBid, seen.filter(({ round }) => round === state.currentRound).map(({ eyeTile }) => eyeTile));
+    if (over !== undefined && over.round > rounds.length) rounds.push(over);
   }
   return rounds;
+}
+
+/** What Crystal Eye opened for the player right after a step, with its round. */
+function firstSeen(step: ReplayStep, playerId: string, eye: KeptEye | undefined, index: number): { readonly round: number; readonly eyeTile: ReviewEyeTile }[] {
+  const opened = seenByTeam(step, playerId, eye, ({ afterEvent }) => afterEvent === index);
+  return opened.map((one) => ({ round: step.state.currentRound, eyeTile: reviewEyeTile(step.state, playerId, one) }));
 }
 
 const moveOf = ({ tile, declaredNumber }: MultiplayerLegalMove | PlayedTile) => ({ tile, ...(declaredNumber === undefined ? {} : { declaredNumber }) });

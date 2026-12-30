@@ -7,7 +7,7 @@ import type { AppStrings, Locale } from "../../lib/i18n";
 import type { ShopMessages } from "../../lib/locales/shop/types";
 import type { Grade, ReviewMove } from "../../lib/review/gameAnalysis";
 import { calledNumber } from "../../lib/review/gameView";
-import type { Words } from "../../lib/review/reasonText";
+import type { Words, WordValues } from "../../lib/review/reasonText";
 import { useLoadout } from "../../lib/store/LoadoutContext";
 import { shopMessagesOf, type ShopTexts } from "../../lib/store/texts";
 import { intlLocale } from "../../lib/text/translate";
@@ -76,15 +76,16 @@ function InlineTile({ move }: { readonly move: ReviewMove }) {
   );
 }
 
+export const Sentence = ({ words: { key, values }, locale }: { readonly words: Words; readonly locale: Locale }) => <Filled template={shopMessagesOf(locale)[key]} values={values} />;
+
 /** One sentence, with its tiles drawn in it. */
-export function Sentence({ words: { key, values }, locale }: { readonly words: Words; readonly locale: Locale }) {
-  const template = shopMessagesOf(locale)[key];
+export function Filled({ template, values }: { readonly template: string; readonly values: WordValues }) {
   return template
     .split(/\{(\w+)\}/u)
     .map((part, nth): ReactNode => <Fragment key={nth}>{nth % 2 === 0 ? part : drawn(values[part])}</Fragment>);
 }
 
-function drawn(value: Words["values"][string] | undefined): ReactNode {
+function drawn(value: WordValues[string] | undefined): ReactNode {
   if (typeof value !== "object") return value;
   if (isTiles(value)) return value.map((tile) => <InlineTile key={tileKey(tile)} move={{ tile }} />);
   return <InlineTile move={value} />;

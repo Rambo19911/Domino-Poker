@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { publicAvatarKey, update, type BossTicketTier, type ChatMessage, type CrestSize, type LoadoutChoice, type ProfileChoice, type PublicKey, type ReviewSummary, type SmallAvatarSize, type SpVariant, type WheelSpin } from "@domino-poker/shared";
+import { publicAvatarKey, update, type BossTicketTier, type ChatMessage, type CrestSize, type KeptOpening, type LoadoutChoice, type ProfileChoice, type PublicKey, type ReviewSummary, type SmallAvatarSize, type SpVariant, type WheelSpin } from "@domino-poker/shared";
 
 import type {
   MatchEventRecord,
@@ -77,11 +77,14 @@ import { profileSql, rowToProfile, type ProfileRecord, type ProfileRow, type Pro
 import {
   recentReviewsSql,
   reviewEventsSql,
+  reviewEyesSql,
   reviewMatchSql,
+  rowToOpening,
   rowToReviewMatch,
   rowToReviewSummary,
   type RecentReviewRow,
   type ReviewEventRow,
+  type ReviewEyeRow,
   type ReviewMatchRecord,
   type ReviewMatchRow,
   type ReviewStore
@@ -285,8 +288,8 @@ export class SqliteStorage
     this.db
       .prepare(
         `INSERT OR IGNORE INTO matches
-           (match_id, seed, number_of_rounds, players_json, started_at, lightning_seats)
-         VALUES (?, ?, ?, ?, ?, ?)`
+           (match_id, seed, number_of_rounds, players_json, started_at, lightning_seats, eye_teams)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         match.matchId,
@@ -294,7 +297,8 @@ export class SqliteStorage
         match.numberOfRounds,
         JSON.stringify(match.players),
         match.startedAt,
-        match.lightningSeats === undefined ? null : JSON.stringify(match.lightningSeats)
+        match.lightningSeats === undefined ? null : JSON.stringify(match.lightningSeats),
+        match.eyeTeams === undefined ? null : JSON.stringify(match.eyeTeams)
       );
   }
 
@@ -306,6 +310,15 @@ export class SqliteStorage
          VALUES (?, ?, ?)`
       )
       .run(matchId, event.seq, JSON.stringify(event.event));
+  }
+
+  async saveMatchEye(matchId: string, { round, by, target, tile, afterEvent }: KeptOpening): Promise<void> {
+    this.db
+      .prepare(
+        `INSERT OR IGNORE INTO match_eyes (match_id, round, seat, target_seat, side1, side2, event_seq)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(matchId, round, by, target, tile.side1, tile.side2, afterEvent);
   }
 
   async saveMatchFinished(result: MatchFinishedRecord): Promise<void> {
@@ -322,7 +335,7 @@ export class SqliteStorage
   async loadUnfinishedMatch(matchId: string): Promise<UnfinishedMatch | undefined> {
     const row = this.db
       .prepare(
-        `SELECT match_id, seed, number_of_rounds, players_json, started_at, lightning_seats
+        `SELECT match_id, seed, number_of_rounds, players_json, started_at, lightning_seats, eye_teams
            FROM matches
           WHERE match_id = ? AND finished_at IS NULL`
       )
@@ -1392,6 +1405,10 @@ export class SqliteStorage
     return rows.map((row) => row.event_json);
   }
 
+  async getReviewEyes(matchId: string): Promise<readonly KeptOpening[]> {
+    return (this.db.prepare(reviewEyesSql("?")).all(matchId) as unknown as ReviewEyeRow[]).map(rowToOpening);
+  }
+
   async listRecentReviews(userId: string, limit: number): Promise<readonly ReviewSummary[]> {
     const rows = this.db.prepare(recentReviewsSql("?", "?")).all(userId, limit) as unknown as RecentReviewRow[];
     return rows.map(rowToReviewSummary);
@@ -2286,6 +2303,7 @@ interface MatchRow {
   readonly players_json: string;
   readonly started_at: number;
   readonly lightning_seats?: string | null;
+  readonly eye_teams?: string | null;
 }
 
 interface MatchSummaryRow extends MatchRow {
@@ -2320,7 +2338,8 @@ function rowToMatchStarted(row: MatchRow): MatchStartedRecord {
     numberOfRounds: Number(row.number_of_rounds),
     players: JSON.parse(row.players_json) as MatchStartedRecord["players"],
     startedAt: Number(row.started_at),
-    ...(row.lightning_seats ? { lightningSeats: JSON.parse(row.lightning_seats) as MatchStartedRecord["lightningSeats"] } : {})
+    ...(row.lightning_seats ? { lightningSeats: JSON.parse(row.lightning_seats) as MatchStartedRecord["lightningSeats"] } : {}),
+    ...(row.eye_teams ? { eyeTeams: JSON.parse(row.eye_teams) as MatchStartedRecord["eyeTeams"] } : {})
   };
 }
 

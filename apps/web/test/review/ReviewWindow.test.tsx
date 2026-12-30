@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { tileEquals, tileLabel } from "@domino-poker/core";
 import type { MatchReview } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { StrictMode } from "react";
@@ -336,6 +337,63 @@ describe("a round", () => {
     answerAll(review, foundBid(1, 30, USUAL));
     expect(chosen()).toBe(trick);
     expect(panel()).toContain("The best choice");
+  });
+});
+
+describe("a tile opened with Crystal Eye", () => {
+  const SEEN = { seat: 1, tile: { side1: 6, side2: 6 } };
+  const EVERYBODY = { seat: 2, tile: { side1: 5, side2: 6 } };
+  /** At the first choice of round 1 the player knew a tile by Lightning and one by the Eye. */
+  function eyed(isEyeKnown = true): { readonly review: MatchReview; readonly index: number } {
+    const review = gameOf();
+    const [index] = choicesIn(review, 1) as [number];
+    const decisions = review.decisions.map((one, nth) => (nth === index ? { ...one, revealed: [EVERYBODY, SEEN] } : one));
+    const playedRounds = review.playedRounds!.map((one) => (one.round === 1 && isEyeKnown ? { ...one, eyeTiles: [{ ...SEEN, after: 0 }] } : one));
+    return { review: { ...review, decisions, playedRounds }, index };
+  }
+  const openAt = async (review: MatchReview, step: number, found: readonly Found[], locale: Locale = "en"): Promise<void> => {
+    await open({ from: "table", review }, { locale });
+    answerAll(review, ...found);
+    act(() => void fireEvent.click(document.querySelector('[data-opens="1"]')!));
+    act(() => tabs()[step]!.click());
+    await act(async () => void (await vi.dynamicImportSettled()));
+  };
+  const lineOf = (words: string) => [...document.querySelectorAll(".reviewJudged p")].filter(({ textContent }) => textContent!.startsWith(words)).map(({ textContent }) => textContent);
+  /** What a screen reader says beside each tile that lies open. */
+  const told = () => [...document.querySelectorAll(".reviewRevealed > .srOnly")].map(({ textContent }) => textContent);
+
+  it("that made another tile the best is told in one line, also of a good choice", async () => {
+    const { review, index } = eyed();
+    const { legal, played, trick } = review.decisions[index]!;
+    const other = legal.findIndex(({ tile }) => !tileEquals(tile, played.tile));
+    await openAt(review, trick, [foundMove(review, index, { withoutEye: other })]);
+    expect(lineOf("With the Eye")).toEqual([expect.stringMatching(new RegExp(`^With the Eye: .*${tileLabel(played.tile)}.* instead of .*${tileLabel(legal[other]!.tile)}`, "u"))]);
+    expect(panel()).toContain("The best choice");
+  });
+
+  it("that made another bid the best is told beside the bid, in the player's language", async () => {
+    const { review } = eyed();
+    await openAt(review, 0, [foundBid(1, 0, { ...USUAL, bid: 3, best: 3, withoutEye: 2 })], "lv");
+    expect(lineOf("Ar Aci")).toEqual(["Ar Aci: solīt 3, nevis 2"]);
+  });
+
+  it("is not spoken of where it changed nothing", async () => {
+    const { review, index } = eyed();
+    await openAt(review, review.decisions[index]!.trick, []);
+    expect(lineOf("With the Eye")).toEqual([]);
+    act(() => tabs()[0]!.click());
+    expect(lineOf("With the Eye")).toEqual([]);
+  });
+
+  it("is not called seen by everyone, as one of Lightning's is", async () => {
+    const { review, index } = eyed();
+    const { trick } = review.decisions[index]!;
+    await openAt(review, trick, []);
+    expect(told().sort()).toEqual(["5-6, seen by everyone", "Janis has 6-6"]);
+    cleanup();
+    const { review: before, index: same } = eyed(false);
+    await openAt(before, before.decisions[same]!.trick, []);
+    expect(told().sort()).toEqual(["5-6, seen by everyone", "6-6, seen by everyone"]);
   });
 });
 

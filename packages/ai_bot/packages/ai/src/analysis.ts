@@ -34,7 +34,7 @@ const CURIOSITY_AFTER = 0.1;
 export type LookOptions = {
   // For each move or bid.
   playouts: number;
-  // Tiles of other hands that lie face up.
+  // Tiles of other hands that the player knows.
   revealed?: readonly RevealedTile[];
 };
 
@@ -64,8 +64,8 @@ export function lookAtBids(view: PlayerView, rng: Rng, options: LookOptions): Ou
 }
 
 // The same as the playouts tell it, which are played less well than a good player plays.
-export function playOutBids(view: PlayerView, rng: Rng, { playouts }: LookOptions): Outlook[] {
-  const deal = dealsKnowingBids(view, rng);
+export function playOutBids(view: PlayerView, rng: Rng, { playouts, revealed }: LookOptions): Outlook[] {
+  const deal = dealsKnowingBids(view, rng, revealed);
   const playOn = playOnFor(view.seat);
   const chance = oneChance(rng);
   const branches = BIDS.map((bid) => {

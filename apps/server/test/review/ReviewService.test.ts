@@ -3,9 +3,10 @@ import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { legalMoves } from "@domino-poker/core/multiplayer";
+import { createPlayerSnapshot, legalMoves } from "@domino-poker/core/multiplayer";
+import type { MatchReview } from "@domino-poker/shared";
 import { Client } from "pg";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ReviewService } from "../../src/review/ReviewService.js";
 import { openStorage } from "../../src/storage/index.js";
@@ -60,10 +61,46 @@ async function postgres(): Promise<Database> {
 
 let game: PlayedGame;
 let plain: PlayedGame;
+/** The same game, in which `ann` and `cid` have Crystal Eye together and `ben` by himself; `dan` has none. */
+let eyed: PlayedGame;
 beforeAll(async () => {
-  game = await playGame(3, owning("ann", "ben"));
+  game = await playGame(3, { lightning: owning("ann", "ben") });
   plain = await playGame(1);
+  eyed = await playGame(3, { lightning: owning("ann", "ben"), eye: { ann: "owls", ben: "foxes", cid: "owls" } });
 }, 30_000);
+
+/** The same game under another name, for a second one in the same database. */
+const named = (matchId: string, { match, events, ...rest }: PlayedGame): PlayedGame => ({
+  ...rest,
+  match: { ...match, matchId },
+  events: events.map(({ seq, event }) => ({ seq, event: { ...event, gameId: matchId } }))
+});
+const withoutTeams = (played: PlayedGame): PlayedGame => {
+  const { eyeTeams: _teams, ...match } = played.match;
+  return { ...played, match };
+};
+
+/** What the review has to list for each tile the person at `seat` chose: read from the game itself as it was then. */
+function asLived({ chosen }: PlayedGame, seat: number, review: MatchReview): unknown[] {
+  return chosen[seat]!.map((state, nth) => {
+    const { coreState, lightning } = state;
+    const { hand } = coreState.players[seat]!;
+    const legal = legalMoves(state, String(seat + 1));
+    const { played } = review.decisions[nth]!;
+    expect(legal).toContainEqual(played);
+    return {
+      round: coreState.currentRound,
+      trick: coreState.completedTricks.length + 1,
+      hand,
+      table: [...coreState.completedTricks.flat(), ...coreState.currentTrick].map(({ playerIndex, ...play }) => ({ seat: playerIndex, ...play })),
+      bids: coreState.players.map(({ bid }) => bid),
+      tricksWon: coreState.players.map(({ tricksWon }) => tricksWon),
+      revealed: [...lightning!.revealed, ...(createPlayerSnapshot(state, String(seat + 1)).eyeTiles ?? [])],
+      legal,
+      played
+    };
+  });
+}
 
 describe.each([["SQLite", sqlite], ...(postgresUrl ? [["PostgreSQL", postgres] as const] : [])] as const)("the review of a multiplayer game, in %s", (_name, make) => {
   let database: Database;
@@ -91,26 +128,7 @@ describe.each([["SQLite", sqlite], ...(postgresUrl ? [["PostgreSQL", postgres] a
     for (const [seat, who] of FOUR.entries()) {
       const review = (await reviews.review(room(), who))!;
       expect(review).toMatchObject({ matchId: room(), rounds: 3, seat, names: Object.values(NAMES) });
-      expect(review.decisions).toEqual(
-        game.chosen[seat]!.map((state, nth) => {
-          const { coreState, lightning } = state;
-          const { hand } = coreState.players[seat]!;
-          const legal = legalMoves(state, String(seat + 1));
-          const { played } = review.decisions[nth]!;
-          expect(legal).toContainEqual(played);
-          return {
-            round: coreState.currentRound,
-            trick: coreState.completedTricks.length + 1,
-            hand,
-            table: [...coreState.completedTricks.flat(), ...coreState.currentTrick].map(({ playerIndex, ...play }) => ({ seat: playerIndex, ...play })),
-            bids: coreState.players.map(({ bid }) => bid),
-            tricksWon: coreState.players.map(({ tricksWon }) => tricksWon),
-            revealed: lightning!.revealed,
-            legal,
-            played
-          };
-        })
-      );
+      expect(review.decisions).toEqual(asLived(game, seat, review));
     }
     const seen = (await reviews.review(room(), "ann"))!.decisions.filter(({ revealed }) => revealed.length > 0);
     expect(seen.length).toBeGreaterThan(0);
@@ -130,6 +148,55 @@ describe.each([["SQLite", sqlite], ...(postgresUrl ? [["PostgreSQL", postgres] a
         expect(tilesIn(decision).filter((tile) => hidden.includes(tile))).toEqual([]);
       });
     }
+  });
+
+  it("lists the tiles the player's team opened with Crystal Eye from that moment on, and with each round when they were seen", async () => {
+    persist(storage, eyed);
+    const reviewOf = async (who: string) => (await reviews.review(room(), who))!;
+    for (const [seat, who] of FOUR.entries()) {
+      const review = await reviewOf(who);
+      expect(review.decisions).toEqual(asLived(eyed, seat, review));
+      review.decisions.forEach((decision, nth) => {
+        const hidden = hiddenFrom(seat, eyed.chosen[seat]![nth]!);
+        expect(tilesIn(decision).filter((tile) => hidden.includes(tile))).toEqual([]);
+      });
+    }
+    const [ann, ben] = [await reviewOf("ann"), await reviewOf("ben")];
+    const openedBy = (seats: readonly number[], round: number) => eyed.openings.filter((one) => one.round === round && seats.includes(one.by)).map(({ target, tile }) => ({ seat: target, tile }));
+    // `cid` was there for the first round only.
+    expect(openedBy([2], 1)).toHaveLength(1);
+    expect(openedBy([2], 2)).toEqual([]);
+    for (const [review, seats] of [[ann, [0, 2]], [ben, [1]]] as const) {
+      expect(review.playedRounds!.map(({ eyeTiles }) => eyeTiles!.map(({ seat, tile }) => ({ seat, tile })))).toEqual([1, 2, 3].map((round) => openedBy(seats, round)));
+      expect(review.playedRounds!.map(({ eyeTiles }) => eyeTiles!.every(({ after }) => (after === null || after === 0)))).toEqual([true, false, true]);
+    }
+    expect(ben.playedRounds![1]!.eyeTiles![0]!.after).toBe(ben.decisions.find(({ round, trick }) => round === 2 && trick === 2)!.table.length);
+  });
+
+  it("tells who has no Crystal Eye nothing of it: theirs is to the letter the review of a game without it", async () => {
+    expect(eyed.match.eyeTeams).toEqual([0, 1, 0, null]);
+    persist(storage, eyed);
+    persist(storage, { ...withoutTeams(named("without", eyed)), openings: [] });
+    const [dan, without] = [await reviews.review(room(), "dan"), await reviews.review("without", "dan")];
+    expect(dan!.playedRounds).toHaveLength(3);
+    expect(JSON.stringify(dan)).toBe(JSON.stringify({ ...without!, matchId: room() }));
+    // One of a team sees nothing of what the other team did, nor that it has the Eye.
+    for (const [who, others] of [["ann", [1]], ["ben", [0, 2]]] as const) {
+      persist(storage, { ...named(`only-${who}`, eyed), openings: eyed.openings.filter(({ by }) => !(others as readonly number[]).includes(by)) });
+      expect(JSON.stringify(await reviews.review(`only-${who}`, who))).toBe(JSON.stringify({ ...(await reviews.review(room(), who))!, matchId: `only-${who}` }));
+    }
+  });
+
+  it("is what it would be without the Eye where its tiles could not be written, and reads none of a game that names nobody with it", async () => {
+    persist(storage, { match: eyed.match, events: eyed.events });
+    persist(storage, withoutTeams(named("nobody", eyed)));
+    const read = vi.spyOn(storage, "getReviewEyes");
+    const [unwritten, nobody] = [(await reviews.review(room(), "ann"))!, (await reviews.review("nobody", "ann"))!];
+    expect(read.mock.calls).toEqual([[room()]]);
+    expect(unwritten.decisions).toHaveLength(21);
+    expect(JSON.stringify(unwritten)).not.toContain("eyeTiles");
+    expect(JSON.stringify({ ...nobody, matchId: room() })).toBe(JSON.stringify(unwritten));
+    expect(logged).toEqual([]);
   });
 
   it("is nobody else's, and says at once that there is nothing, just as for a game there never was", async () => {
@@ -221,12 +288,14 @@ describe.each([["SQLite", sqlite], ...(postgresUrl ? [["PostgreSQL", postgres] a
     ["seats", `UPDATE matches SET players_json = '{"a":1}'`],
     ["seats with Lightning", `UPDATE matches SET lightning_seats = '[7]'`],
     ["owners of Lightning", `UPDATE matches SET lightning_seats = '[]'`],
+    ["teams with Crystal Eye", `UPDATE matches SET eye_teams = '[0,1]'`],
+    ["owners of what was opened", `UPDATE matches SET eye_teams = '[null,1,0,null]'`],
     ["seed", `UPDATE matches SET seed = 'another'`],
     ["number of rounds", `UPDATE matches SET number_of_rounds = 2`],
     ["event", `UPDATE match_events SET event_json = 'null' WHERE seq = 10`],
     ["order of events", `UPDATE match_events SET event_json = (SELECT e.event_json FROM match_events e WHERE e.seq = 11) WHERE seq = 10`]
   ])("treats a game with broken %s as none, and logs it without a word of what is in it", async (_what, spoil) => {
-    persist(storage, game);
+    persist(storage, eyed);
     await reviews.review(room(), "ann");
     await database.run(spoil);
     expect(await reviews.review(room(), "ann")).toBeUndefined();

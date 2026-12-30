@@ -9,6 +9,7 @@ import {
   type PlayerSnapshot,
   type PublicSnapshot
 } from "@domino-poker/core/multiplayer";
+import type { KeptOpening } from "@domino-poker/shared";
 
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import { logMpAction, logMpQueued } from "./mpActionLog.js";
@@ -78,6 +79,8 @@ export interface RoomEngineOptions {
    * tā kļūdas tiek apslāpētas, lai NEKAD nesalauztu single-writer plūsmu.
    */
   readonly onEventsAppended?: (events: readonly SequencedRoomEvent[]) => void;
+  /** A tile was opened with Crystal Eye. No event tells of it, and nobody at the table may learn it from whoever listens here. */
+  readonly onEyeOpened?: (opening: KeptOpening) => void;
   /**
    * A state to start from instead of an empty engine waiting for `CREATE_GAME`.
    * A Weekly Cup table rebuilt after a crash starts from its last checkpoint.
@@ -104,6 +107,7 @@ export class RoomEngine {
   private readonly onEventsAppended:
     | ((events: readonly SequencedRoomEvent[]) => void)
     | undefined;
+  private readonly onEyeOpened: ((opening: KeptOpening) => void) | undefined;
   private pendingTurnId: string | undefined;
   private lastStruckAt: number | undefined;
 
@@ -134,6 +138,7 @@ export class RoomEngine {
     this.maxEventLog = options.maxEventLog ?? DEFAULT_MAX_EVENT_LOG;
     this.onTurnTimeout = options.onTurnTimeout;
     this.onEventsAppended = options.onEventsAppended;
+    this.onEyeOpened = options.onEyeOpened;
     this.state = options.initialState;
   }
 
@@ -383,6 +388,7 @@ export class RoomEngine {
     if (result.events.some((event) => event.type === "TILE_REVEALED")) this.lastStruckAt = this.clock();
     this.updateTurnTimer(result.events);
     this.notifyEventsAppended(sequenced);
+    this.notifyEyeOpened(command, result.nextState);
 
     const dispatchResult: RoomDispatchResult = {
       accepted: true,
@@ -429,6 +435,16 @@ export class RoomEngine {
       this.onEventsAppended(events);
     } catch {
       // Persistence ir best-effort; novērotāja kļūda nedrīkst ietekmēt dispatch.
+    }
+  }
+
+  /** As with events, nothing that goes wrong with whoever listens reaches the game. */
+  private notifyEyeOpened({ type }: MultiplayerCommand, { eye, eventSeq }: MultiplayerGameState): void {
+    if (type !== "OPEN_EYE") return;
+    try {
+      this.onEyeOpened?.({ ...eye!.opened.at(-1)!, afterEvent: eventSeq });
+    } catch {
+      // The game goes on without it being kept.
     }
   }
 

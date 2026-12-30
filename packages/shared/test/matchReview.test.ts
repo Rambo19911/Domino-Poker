@@ -1,8 +1,8 @@
 import { tileKey, type DominoTile } from "@domino-poker/core";
-import { applyCommand, autoMove, createSeededRng, legalBids, legalMoves, replaySteps, type MultiplayerCommand, type MultiplayerEvent, type MultiplayerGameState } from "@domino-poker/core/multiplayer";
+import { applyCommand, autoMove, createPlayerSnapshot, createSeededRng, legalBids, legalMoves, replaySteps, type EyeSetup, type MultiplayerCommand, type MultiplayerEvent, type MultiplayerGameState } from "@domino-poker/core/multiplayer";
 import { describe, expect, it } from "vitest";
 
-import { matchReviewSchema, reviewDecisions, reviewRounds, reviewSummarySchema, type MatchReview, type ReviewDecision } from "../src/index.js";
+import { matchReviewSchema, reviewDecisions, reviewRounds, reviewSummarySchema, type KeptOpening, type MatchReview, type ReviewDecision, type ReviewRound } from "../src/index.js";
 
 const SEATS = [0, 1, 2, 3] as const;
 const LEAVER = 2;
@@ -13,8 +13,14 @@ interface Moment {
   readonly move: { readonly tile: DominoTile; readonly declaredNumber?: number | undefined };
 }
 
-/** A whole game with moves picked at random, some left to the clock; seat 2 may leave it half way. `own`: what each player chose to play. */
-function play(index: number, rounds: number) {
+/** Two teams of two, sitting across. */
+const TWO_TEAMS: EyeSetup["teams"] = [0, 1, 0, 1];
+
+/**
+ * A whole game with moves picked at random, some left to the clock; seat 2 may leave it half way. `own`: what each player chose to play.
+ * `teams`: who has Crystal Eye, and presses it at some moment of most rounds. The rest of the game is the same whoever has it.
+ */
+function play(index: number, rounds: number, teams?: EyeSetup["teams"]) {
   const base = { gameId: "game-1", requestId: "r" };
   const seed = `${SEED}-${index}`;
   const lightning = index % 2 === 0 ? { seed: `${seed}:lightning`, seats: SEATS } : undefined;
@@ -30,7 +36,24 @@ function play(index: number, rounds: number) {
   };
   const rng = createSeededRng(`moves-${index}`);
   const pick = <T>(from: readonly T[]): T => from[Math.floor(rng() * from.length)]!;
-  let state = send(undefined, { ...base, type: "CREATE_GAME", seed, numberOfRounds: rounds, humanSeatIndices: SEATS, ...(lightning ? { lightning } : {}) });
+  const pressing = createSeededRng(`presses-${index}`);
+  const opened: KeptOpening[] = [];
+  /** By seat: each tile of another that the player's own view came to hold, and when. */
+  const shown: Shown[][] = [[], [], [], []];
+  const press = (from: MultiplayerGameState, playerId: string, turnId: string): MultiplayerGameState => {
+    const target = SEATS[Math.floor(pressing() * 4)]!;
+    const { nextState = from, errors } = applyCommand(from, { ...base, type: "OPEN_EYE", playerId, turnId, now: 0, target, back: Math.floor(pressing() * 3) });
+    if (errors.length > 0) return from;
+    opened.push({ ...nextState.eye!.opened.at(-1)!, afterEvent: nextState.eventSeq });
+    for (const seat of SEATS) {
+      const [before, after] = [from, nextState].map((one) => createPlayerSnapshot(one, String(seat + 1)).eyeTiles ?? []) as [Shown["tiles"], Shown["tiles"]];
+      const { players, completedTricks, currentTrick, currentRound } = from.coreState;
+      const tiles = after.filter(({ tile }) => !before.some((one) => tileKey(one.tile) === tileKey(tile)));
+      if (tiles.length > 0) shown[seat]!.push({ round: currentRound, tiles, after: players[seat]!.bid < 0 ? null : 4 * completedTricks.length + currentTrick.length });
+    }
+    return nextState;
+  };
+  let state = send(undefined, { ...base, type: "CREATE_GAME", seed, numberOfRounds: rounds, humanSeatIndices: SEATS, ...(lightning ? { lightning } : {}), ...(teams ? { eye: { seed: `${seed}:eye`, teams } } : {}) });
   for (let turn = 1; state.coreState.phase !== "gameEnd"; turn += 1) {
     if (state.coreState.phase === "roundEnd") {
       state = send(state, { ...base, type: "START_NEXT_ROUND" });
@@ -44,6 +67,7 @@ function play(index: number, rounds: number) {
       state = send(state, { ...base, type: "PLAYER_FORFEIT", playerId });
     }
     const left = state.players.find((player) => player.playerId === playerId)!.status === "bot";
+    if (teams && !left && pressing() < 0.3) state = press(state, playerId, turnId);
     const isLate = !left && rng() < 0.2;
     if (phase === "bidding") ownBids[Number(playerId) - 1]!.push(!left && !isLate);
     if (isLate) state = send(state, { ...base, type: "TURN_TIMEOUT", turnId, now: deadlineAt + 1 });
@@ -54,7 +78,13 @@ function play(index: number, rounds: number) {
       state = send(state, { ...base, type: "SUBMIT_MOVE", playerId, turnId, now: 0, tile: move.tile, declaredNumber: move.declaredNumber });
     }
   }
-  return { steps: replaySteps(events, seed, rounds, lightning), own, ownBids, seed };
+  return { steps: replaySteps(events, seed, rounds, lightning), own, ownBids, seed, opened, shown };
+}
+
+interface Shown {
+  readonly round: number;
+  readonly tiles: readonly { readonly seat: number; readonly tile: DominoTile }[];
+  readonly after: number | null;
 }
 
 /** Every tile face in the JSON of a value, whichever way round it is written. */
@@ -72,6 +102,8 @@ const DECISION: ReviewDecision = {
   legal: [{ tile: { side1: 5, side2: 4 } }],
   played: { tile: { side1: 5, side2: 4 } }
 };
+const ROUND: ReviewRound = { round: 1, ownBid: true, plays: DECISION.table };
+const EYE_TILE = { seat: 1 as const, tile: { side1: 6, side2: 3 }, after: null };
 const REVIEW: MatchReview = { matchId: "m", rounds: 1, seat: 0, names: ["Marta", "#04217", null, null], decisions: [DECISION] };
 
 describe("a player's own decisions in a finished game", () => {
@@ -157,9 +189,65 @@ describe("the rounds of a finished game", () => {
   }, 20_000);
 });
 
+describe("a game with Crystal Eye", () => {
+  const GAMES = Array.from({ length: 60 }, (_none, index) => ({ index, rounds: 1 + (index % 3), teams: ([TWO_TEAMS, [0, 0, null, null], [null, 0, null, 0]] as const)[index % 3]! }));
+
+  it("lists with each choice what the player's own view held then: what Lightning turned up first, then what their team had opened", () => {
+    let seen = 0;
+    for (const { index, rounds, teams } of GAMES) {
+      const { steps, own, opened } = play(index, rounds, teams);
+      for (const seat of SEATS) {
+        const expected = own[seat]!.map(({ before }) => [...(before.lightning?.revealed ?? []), ...(createPlayerSnapshot(before, String(seat + 1)).eyeTiles ?? [])]);
+        const decisions = reviewDecisions(steps, String(seat + 1), { teams, opened });
+        expect(decisions.map(({ revealed }) => revealed)).toEqual(expected);
+        matchReviewSchema.parse({ ...REVIEW, decisions });
+        // All the rest is the review of a game in which nobody opened anything.
+        const plain = reviewDecisions(steps, String(seat + 1));
+        expect(decisions.map((one, nth) => ({ ...one, revealed: plain[nth]!.revealed }))).toEqual(plain);
+        seen += decisions.filter(({ revealed }, nth) => revealed.length > plain[nth]!.revealed.length).length;
+      }
+    }
+    expect(seen).toBeGreaterThan(200);
+  }, 20_000);
+
+  it("tells with each round which tiles those were and when the player first saw them, before their bid too, and nothing where there were none", () => {
+    const told = { beforeBid: 0, afterBid: 0, later: 0, none: 0 };
+    for (const { index, rounds, teams } of GAMES) {
+      const { steps, opened, shown } = play(index, rounds, teams);
+      for (const seat of SEATS) {
+        const played = reviewRounds(steps, String(seat + 1), { teams, opened });
+        const plain = reviewRounds(steps, String(seat + 1));
+        played.forEach(({ eyeTiles, ...round }: ReviewRound, nth) => {
+          expect(round).toEqual(plain[nth]);
+          const expected = shown[seat]!.filter((one) => one.round === round.round).flatMap(({ tiles, after }) => tiles.map((tile) => ({ ...tile, after })));
+          expect(eyeTiles).toEqual(expected.length === 0 ? undefined : expected);
+          if (eyeTiles === undefined) expect(Object.keys(played[nth]!)).not.toContain("eyeTiles");
+          for (const { after } of eyeTiles ?? []) told[after === null ? "beforeBid" : after === 0 ? "afterBid" : "later"] += 1;
+          if (eyeTiles === undefined) told.none += 1;
+        });
+        matchReviewSchema.parse({ ...REVIEW, playedRounds: played });
+      }
+    }
+    for (const times of Object.values(told)) expect(times).toBeGreaterThan(10);
+  }, 20_000);
+
+  it("is for a player of no team, and of one that opened nothing, the same to the letter as a game without it", () => {
+    for (const { index, rounds } of GAMES.slice(0, 20)) {
+      const { steps, opened } = play(index, rounds, [0, null, 0, null]);
+      expect(opened.length).toBeGreaterThan(0);
+      for (const stranger of ["2", "4"]) {
+        const eye = { teams: [0, null, 0, 1], opened } as const;
+        expect(JSON.stringify([reviewDecisions(steps, stranger, eye), reviewRounds(steps, stranger, eye)])).toBe(JSON.stringify([reviewDecisions(steps, stranger), reviewRounds(steps, stranger)]));
+      }
+    }
+  });
+});
+
 describe("the review of a game", () => {
   it("refuses whatever it does not name, however deep", () => {
     expect(matchReviewSchema.parse(REVIEW)).toEqual(REVIEW);
+    const withEye = { ...REVIEW, playedRounds: [{ ...ROUND, eyeTiles: [EYE_TILE, { ...EYE_TILE, after: 0 }] }] };
+    expect(matchReviewSchema.parse(withEye)).toEqual(withEye);
     const wrong: unknown[] = [
       { ...REVIEW, seed: "s" },
       { ...REVIEW, decisions: [{ ...DECISION, hands: [] }] },
@@ -167,7 +255,11 @@ describe("the review of a game", () => {
       { ...REVIEW, decisions: [{ ...DECISION, revealed: [{ ...DECISION.revealed[0], from: 2 }] }] },
       { ...REVIEW, decisions: [{ ...DECISION, played: { ...DECISION.played, charged: true } }] },
       { ...REVIEW, decisions: [{ ...DECISION, hand: [{ side1: 7, side2: 0 }] }] },
-      { ...REVIEW, names: ["Marta"] }
+      { ...REVIEW, names: ["Marta"] },
+      { ...REVIEW, playedRounds: [{ ...ROUND, eyeTiles: [] }] },
+      { ...REVIEW, playedRounds: [{ ...ROUND, eyeTiles: [{ ...EYE_TILE, by: 2 }] }] },
+      { ...REVIEW, playedRounds: [{ ...ROUND, eyeTiles: [{ ...EYE_TILE, after: 28 }] }] },
+      { ...REVIEW, playedRounds: [{ ...ROUND, eyeTiles: [{ seat: 1, tile: EYE_TILE.tile }] }] }
     ];
     expect(wrong.map((review) => matchReviewSchema.safeParse(review).success)).toEqual(wrong.map(() => false));
   });

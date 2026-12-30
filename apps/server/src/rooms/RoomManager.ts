@@ -4,7 +4,7 @@ import type {
   MultiplayerPlayerState,
   PlayerSnapshot
 } from "@domino-poker/core/multiplayer";
-import { botLoadout, type RankBadgeId, type SeatGift } from "@domino-poker/shared";
+import { botLoadout, type KeptOpening, type RankBadgeId, type SeatGift } from "@domino-poker/shared";
 import type { SeatProfile } from "../sessions/SessionManager.js";
 
 import { DisplayIdRegistry } from "../identity/DisplayIdRegistry.js";
@@ -116,6 +116,8 @@ export interface RoomManagerOptions {
    */
   readonly onMatchStarted?: (record: MatchStartedRecord) => void;
   readonly onMatchEvents?: (events: readonly SequencedRoomEvent[]) => void;
+  /** A tile was opened with Crystal Eye: a secret of that team, to be kept for the review and told to nobody while the match is on. */
+  readonly onEyeOpened?: (matchId: string, opening: KeptOpening) => void;
   /**
    * Partija pabeigta ar GAME_OVER (Fāze 3). `standings` ir core spēlētāju id rangā
    * (1. vieta → pēdējā), aprēķināts no dzinēja gala stāvokļa. Lieto kontu MP
@@ -186,6 +188,7 @@ export class RoomManager {
   private readonly onMatchEvents:
     | ((events: readonly SequencedRoomEvent[]) => void)
     | undefined;
+  private readonly onEyeOpened: ((matchId: string, opening: KeptOpening) => void) | undefined;
   private readonly onMatchFinished:
     | ((matchId: string, standings: readonly string[], away: readonly string[]) => void)
     | undefined;
@@ -222,6 +225,7 @@ export class RoomManager {
     this.turnDurationMs = options.turnDurationMs;
     this.onMatchStarted = options.onMatchStarted;
     this.onMatchEvents = options.onMatchEvents;
+    this.onEyeOpened = options.onEyeOpened;
     this.onMatchFinished = options.onMatchFinished;
     this.onPlayerForfeited = options.onPlayerForfeited;
     this.onRoomAbandoned = options.onRoomAbandoned;
@@ -676,13 +680,15 @@ export class RoomManager {
           const { coreState, players } = engine.getGameState();
           this.onMatchFinished(roomId, getStandings(coreState), awayPlayers(players));
         }
-      }
+      },
+      onEyeOpened: (opening) => this.onEyeOpened?.(roomId, opening)
     });
     // Satveram seed mainīgajā, lai to gan padotu dzinējam (determinisms), gan
     // saglabātu match metadata (atkārtotai izspēlei). Maisīšanas loģika nemainās.
     const seed = this.createSeed();
     const accounts = startingRoom.seats.map((seat) => this.accountAt(seat));
     const owners = lightningSeats(accounts, lightningOwners);
+    const teams = eyeTeams(accounts, eyeOwners);
     const created = engine.dispatch({
       type: "CREATE_GAME",
       gameId: roomId,
@@ -691,7 +697,7 @@ export class RoomManager {
       humanSeatIndices,
       numberOfRounds: startingRoom.numberOfRounds,
       ...(owners.length > 0 ? { lightning: { seed: lightningSeed(seed), seats: owners } } : {}),
-      eye: { seed: eyeSeed(seed), teams: eyeTeams(accounts, eyeOwners) },
+      eye: { seed: eyeSeed(seed), teams },
       ...(this.turnDurationMs !== undefined ? { turnDurationMs: this.turnDurationMs } : {})
     });
     if (!created.accepted) {
@@ -700,7 +706,7 @@ export class RoomManager {
     this.engines.set(roomId, engine);
     this.directors.set(roomId, new GameDirector({ engine, gameId: roomId }));
     const room = this.lobby.markInGame(roomId);
-    this.emitMatchStarted(roomId, seed, startingRoom, owners);
+    this.emitMatchStarted(roomId, seed, startingRoom, { lightningSeats: owners, eyeTeams: teams });
 
     // Pirms-spēles grace: pirmo turnu atver tikai pēc `startsAt`. Ja delay=0,
     // sākam uzreiz (maršrutētājs to izdara inline; nekas netiek ieplānots).
@@ -796,7 +802,7 @@ export class RoomManager {
    * sastāvs (cilvēks/bots + displayId) tiek momentuzņemts partijas sākumā. Tukšas
    * sēdvietas neiekļaujam (startGame jau prasa pilnu galdu). Blakusefekts.
    */
-  private emitMatchStarted(roomId: string, seed: string, room: Room, owners: MatchStartedRecord["lightningSeats"]): void {
+  private emitMatchStarted(roomId: string, seed: string, room: Room, playedWith: { readonly [Field in "lightningSeats" | "eyeTeams"]: NonNullable<MatchStartedRecord[Field]> }): void {
     if (!this.onMatchStarted) return;
     const players: MatchSeatRecord[] = room.seats
       .filter((seat) => seat.kind !== "empty")
@@ -822,7 +828,8 @@ export class RoomManager {
       numberOfRounds: room.numberOfRounds,
       players,
       startedAt: this.clock(),
-      lightningSeats: owners,
+      lightningSeats: playedWith.lightningSeats,
+      ...(playedWith.eyeTeams.some((team) => team !== null) ? { eyeTeams: playedWith.eyeTeams } : {}),
       // Fāze 3: pods partijas sākumā (poda izmaksai pie GAME_OVER); 0 bezmaksas istabās.
       ...(room.pot > 0 ? { pot: room.pot } : {})
     });

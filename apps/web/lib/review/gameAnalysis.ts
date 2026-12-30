@@ -1,5 +1,5 @@
-import type { DominoTile } from "@domino-poker/core";
-import type { MatchReview, ReviewDecision } from "@domino-poker/shared";
+import { tileEquals, type DominoTile } from "@domino-poker/core";
+import type { MatchReview, ReviewDecision, ReviewEyeTile } from "@domino-poker/shared";
 
 import { bidsKnown, roundsOf, type RoundFacts } from "./rounds";
 
@@ -43,6 +43,11 @@ export interface BidAnalysis {
   readonly bid: number;
   /** The same as `bid` where nothing was better by enough to tell. */
   readonly best: number;
+  /**
+   * What would have been better than `best` without the tiles just opened with Crystal Eye. Missing where they
+   * changed nothing, where there were none, and in a first look.
+   */
+  readonly withoutEye?: number;
   /** How much more `best` brings. 0 when the clock or a bot made the bid. */
   readonly loss: number;
   /** `null`: the clock or a bot made the bid. */
@@ -62,6 +67,8 @@ export interface MoveAnalysis {
   /** Which of them was played, and which was best: the same where nothing was better by enough to tell. */
   readonly played: number;
   readonly best: number;
+  /** As with a bid, and one of the `legal` moves too. */
+  readonly withoutEye?: number;
   readonly loss: number;
   readonly grade: Grade;
   readonly reasons: readonly MoveReason[];
@@ -141,6 +148,20 @@ export function choicesOf(review: MatchReview): Choice[] {
     ...roundsOf(review).map(({ round }) => ({ kind: "bid", round }) as const),
     ...review.decisions.flatMap(({ legal }, index) => (legal.length > 1 ? [{ kind: "move", index } as const] : []))
   ];
+}
+
+/** What Crystal Eye showed the player in a round. */
+export const eyeTilesOf = ({ playedRounds }: MatchReview, round: number): readonly ReviewEyeTile[] => playedRounds?.find((one) => one.round === round)?.eyeTiles ?? [];
+
+/**
+ * The tiles opened with Crystal Eye that the player first knew at this choice: those before their bid, or those
+ * since their last turn. One that was opened later, or played before they came to choose, is not among them.
+ */
+export function justOpened(review: MatchReview, choice: Choice): readonly ReviewEyeTile[] {
+  if (choice.kind === "bid") return eyeTilesOf(review, choice.round).filter(({ after }) => after === null);
+  const { round, table, revealed: known } = review.decisions[choice.index]!;
+  const lastTurn = table.map((play) => play.seat).lastIndexOf(review.seat);
+  return eyeTilesOf(review, round).filter(({ after, tile }) => after !== null && after > lastTurn && known.some((one) => tileEquals(one.tile, tile)));
 }
 
 /** The whole game, put together from what has been found in it so far. */

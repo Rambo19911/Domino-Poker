@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { QueryResult, QueryResultRow } from "pg";
 
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { publicAvatarKey, type BossTicketTier, type ChatMessage, type CrestSize, type LoadoutChoice, type ProfileChoice, type PublicKey, type ReviewSummary, type SmallAvatarSize, type SpVariant, type WheelSpin } from "@domino-poker/shared";
+import { publicAvatarKey, type BossTicketTier, type ChatMessage, type CrestSize, type KeptOpening, type LoadoutChoice, type ProfileChoice, type PublicKey, type ReviewSummary, type SmallAvatarSize, type SpVariant, type WheelSpin } from "@domino-poker/shared";
 
 import {
   ADMIN_LOGIN_CODE_ID,
@@ -56,11 +56,14 @@ import { profileSql, rowToProfile, type ProfileRecord, type ProfileRow, type Pro
 import {
   recentReviewsSql,
   reviewEventsSql,
+  reviewEyesSql,
   reviewMatchSql,
+  rowToOpening,
   rowToReviewMatch,
   rowToReviewSummary,
   type RecentReviewRow,
   type ReviewEventRow,
+  type ReviewEyeRow,
   type ReviewMatchRecord,
   type ReviewMatchRow,
   type ReviewStore
@@ -287,8 +290,8 @@ export class PostgresStorage
 
   async saveMatchStarted(match: MatchStartedRecord): Promise<void> {
     await this.pool.query(
-      `INSERT INTO matches (match_id, seed, number_of_rounds, players_json, started_at, lightning_seats)
-       VALUES ($1, $2, $3, $4::jsonb, $5, $6::jsonb)
+      `INSERT INTO matches (match_id, seed, number_of_rounds, players_json, started_at, lightning_seats, eye_teams)
+       VALUES ($1, $2, $3, $4::jsonb, $5, $6::jsonb, $7::jsonb)
        ON CONFLICT (match_id) DO NOTHING`,
       [
         match.matchId,
@@ -296,7 +299,8 @@ export class PostgresStorage
         match.numberOfRounds,
         JSON.stringify(match.players),
         match.startedAt,
-        match.lightningSeats === undefined ? null : JSON.stringify(match.lightningSeats)
+        match.lightningSeats === undefined ? null : JSON.stringify(match.lightningSeats),
+        match.eyeTeams === undefined ? null : JSON.stringify(match.eyeTeams)
       ]
     );
   }
@@ -307,6 +311,15 @@ export class PostgresStorage
        VALUES ($1, $2, $3::jsonb)
        ON CONFLICT (match_id, seq) DO NOTHING`,
       [matchId, event.seq, JSON.stringify(event.event)]
+    );
+  }
+
+  async saveMatchEye(matchId: string, { round, by, target, tile, afterEvent }: KeptOpening): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO match_eyes (match_id, round, seat, target_seat, side1, side2, event_seq)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (match_id, round, seat) DO NOTHING`,
+      [matchId, round, by, target, tile.side1, tile.side2, afterEvent]
     );
   }
 
@@ -321,7 +334,7 @@ export class PostgresStorage
 
   async loadUnfinishedMatch(matchId: string): Promise<UnfinishedMatch | undefined> {
     const matchResult = await this.pool.query<MatchRow>(
-      `SELECT match_id, seed, number_of_rounds, players_json, started_at, lightning_seats
+      `SELECT match_id, seed, number_of_rounds, players_json, started_at, lightning_seats, eye_teams
          FROM matches
         WHERE match_id = $1 AND finished_at IS NULL`,
       [matchId]
@@ -1458,6 +1471,10 @@ export class PostgresStorage
     return (await this.pool.query<ReviewEventRow>(reviewEventsSql("$1"), [matchId])).rows.map((row) => row.event_json);
   }
 
+  async getReviewEyes(matchId: string): Promise<readonly KeptOpening[]> {
+    return (await this.pool.query<ReviewEyeRow>(reviewEyesSql("$1"), [matchId])).rows.map(rowToOpening);
+  }
+
   async listRecentReviews(userId: string, limit: number): Promise<readonly ReviewSummary[]> {
     return (await this.pool.query<RecentReviewRow>(recentReviewsSql("$1", "$2"), [userId, limit])).rows.map(rowToReviewSummary);
   }
@@ -2339,6 +2356,7 @@ interface MatchRow {
   readonly players_json: unknown;
   readonly started_at: number | string;
   readonly lightning_seats?: unknown;
+  readonly eye_teams?: unknown;
 }
 
 interface MatchSummaryRow extends MatchRow {
@@ -2398,7 +2416,8 @@ function rowToMatchStarted(row: MatchRow): MatchStartedRecord {
     numberOfRounds: Number(row.number_of_rounds),
     players: parseJsonValue<MatchStartedRecord["players"]>(row.players_json),
     startedAt: Number(row.started_at),
-    ...(row.lightning_seats ? { lightningSeats: parseJsonValue<MatchStartedRecord["lightningSeats"]>(row.lightning_seats) } : {})
+    ...(row.lightning_seats ? { lightningSeats: parseJsonValue<MatchStartedRecord["lightningSeats"]>(row.lightning_seats) } : {}),
+    ...(row.eye_teams ? { eyeTeams: parseJsonValue<MatchStartedRecord["eyeTeams"]>(row.eye_teams) } : {})
   };
 }
 

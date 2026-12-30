@@ -3,14 +3,33 @@ import type { MatchReview } from "@domino-poker/shared";
 
 import type { Locale } from "../i18n";
 import type { ShopMessages } from "../locales/shop/types";
+import type { TeamNewsMessages } from "../locales/teamNews/types";
 import { intlLocale } from "../text/translate";
 import type { BidAnalysis, BidReason, MoveAnalysis, MoveReason, Prospect, ReviewMove } from "./gameAnalysis";
 import { isFault } from "./gameView";
 
-/** Why a choice was worse, as sentences. A tile in one is given as a tile, for it is drawn. */
+/** What is put into a sentence. A tile is given as a tile, for it is drawn. */
+export type WordValues = Readonly<Record<string, string | number | ReviewMove | readonly DominoTile[]>>;
+
+/** Why a choice was worse, as sentences. */
 export interface Words {
   readonly key: keyof ShopMessages;
-  readonly values: Readonly<Record<string, string | number | ReviewMove | readonly DominoTile[]>>;
+  readonly values: WordValues;
+}
+
+/** What Crystal Eye changed at a choice. Its words are among those of the team. */
+export interface EyeWords {
+  readonly key: keyof Pick<TeamNewsMessages, "eyeChangedBid" | "eyeChangedPlay">;
+  readonly values: WordValues;
+}
+
+/** `null`: the best was the same without the tile just opened, or there was none. */
+export function eyeWords({ decisions }: MatchReview, found: BidAnalysis | MoveAnalysis | null): EyeWords | null {
+  if (found?.withoutEye === undefined) return null;
+  const { best, withoutEye } = found;
+  if ("bid" in found) return { key: "eyeChangedBid", values: { now: best, before: withoutEye } };
+  const { legal } = decisions[found.index]!;
+  return { key: "eyeChangedPlay", values: { now: legal[best]!, before: legal[withoutEye]! } };
 }
 
 const FREE = { bidZero: "reviewFreeZero", bidPassed: "reviewFreePassed", bidLost: "reviewFreeLost" } as const;

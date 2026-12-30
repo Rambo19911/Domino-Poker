@@ -1,7 +1,7 @@
 import { isAce, isTrump, tileEquals, type DominoTile } from "@domino-poker/core";
 import type { MatchReview, ReviewDecision, ReviewRound } from "@domino-poker/shared";
 
-import type { BidAnalysis, Choice, GameAnalysis, Grade, MoveAnalysis, ReviewMove, RoundAnalysis } from "./gameAnalysis";
+import { eyeTilesOf, type BidAnalysis, type Choice, type GameAnalysis, type Grade, type MoveAnalysis, type ReviewMove, type RoundAnalysis } from "./gameAnalysis";
 import { biddingPlace, trickTaker } from "./rounds";
 
 /** What the review's window shows of a `GameAnalysis`: numbers, tiles and names of things, no texts. */
@@ -142,12 +142,23 @@ export interface TableView {
   readonly asked: "trump" | number | null;
   readonly own: BidView;
   readonly aim: Aim;
-  /** From the player's left on, with the tiles of theirs that lay face up. */
-  readonly others: readonly (BidView & { readonly seat: number; readonly revealed: readonly DominoTile[] })[];
+  /** From the player's left on. */
+  readonly others: readonly OtherView[];
 }
 
-export function tableOf({ decisions, seat }: MatchReview, index: number): TableView {
-  const { table, trick, bids, tricksWon, revealed } = decisions[index]!;
+export interface OtherView extends BidView {
+  readonly seat: number;
+  /** The tiles of theirs that lay face up for everybody. */
+  readonly revealed: readonly DominoTile[];
+  /** Those the player's team had opened with Crystal Eye: nobody else saw them. */
+  readonly opened: readonly DominoTile[];
+}
+
+export function tableOf(review: MatchReview, index: number): TableView {
+  const { seat } = review;
+  const { round, table, trick, bids, tricksWon, revealed } = review.decisions[index]!;
+  const eyeTiles = eyeTilesOf(review, round);
+  const isOpened = (tile: DominoTile): boolean => eyeTiles.some((one) => tileEquals(one.tile, tile));
   const own = { bid: bids[seat]!, taken: tricksWon[seat]! };
   return {
     asked: askedBy(table[table.length - (table.length % 4)]),
@@ -155,7 +166,8 @@ export function tableOf({ decisions, seat }: MatchReview, index: number): TableV
     aim: aimOf(own, 8 - trick),
     others: [1, 2, 3].map((after) => {
       const one = (seat + after) % 4;
-      return { seat: one, bid: bids[one]!, taken: tricksWon[one]!, revealed: revealed.filter((tile) => tile.seat === one).map(({ tile }) => tile) };
+      const known = revealed.filter((tile) => tile.seat === one).map(({ tile }) => tile);
+      return { seat: one, bid: bids[one]!, taken: tricksWon[one]!, revealed: known.filter((tile) => !isOpened(tile)), opened: known.filter(isOpened) };
     })
   };
 }

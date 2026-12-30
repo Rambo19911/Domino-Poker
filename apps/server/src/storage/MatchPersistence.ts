@@ -1,5 +1,6 @@
-import type { ChatMessage } from "@domino-poker/shared";
+import type { ChatMessage, KeptOpening } from "@domino-poker/shared";
 
+import { failureKind } from "../cup/failureKind.js";
 import type { SequencedRoomEvent } from "../rooms/RoomEngine.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 import type { MatchSeatRecord, StoragePort } from "./StoragePort.js";
@@ -58,6 +59,22 @@ export class MatchPersistence {
       if (entry.event.type === "GAME_OVER") {
         this.matchFinished(matchId, entry.event.winnerPlayerId);
       }
+    }
+  }
+
+  /**
+   * A tile was opened with Crystal Eye: a secret for as long as the match goes on, and it goes on whether this is written
+   * or not. A database quotes the row it refuses, so of a failure only the kind is told.
+   */
+  eyeOpened(matchId: string, opening: KeptOpening): void {
+    void this.saveOpening(matchId, opening);
+  }
+
+  private async saveOpening(matchId: string, opening: KeptOpening): Promise<void> {
+    try {
+      await this.storage.saveMatchEye(matchId, opening);
+    } catch (error) {
+      this.onError("saveMatchEye", failureKind(error));
     }
   }
 

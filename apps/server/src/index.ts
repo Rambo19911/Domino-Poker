@@ -438,6 +438,7 @@ const rooms = new RoomManager({
     // Statistika: uzkrāj MP bid-accuracy no ROUND_RESULT (PIRMS GAME_OVER tajā pašā batch).
     mpStats?.recordEvents(events);
   },
+  onEyeOpened: (matchId, opening) => persistence.eyeOpened(matchId, opening),
   onMatchFinished: (matchId, standings, away) => {
     outcomes.gameOver(matchId, standings);
     // Statistika: persistē MP per-cilvēka rindu (vieta no standings + uzkrātie skaitītāji).

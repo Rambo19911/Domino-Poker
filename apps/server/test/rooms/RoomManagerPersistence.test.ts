@@ -31,6 +31,50 @@ function createManager(): { manager: RoomManager; captured: Captured } {
   return { manager, captured };
 }
 
+describe("Crystal Eye in what a room keeps", () => {
+  /** `ann` has the Eye. Everybody else is a bot, and the first turn that is hers is running. */
+  function room(eyeOwners: ReadonlyMap<string, string>) {
+    const timer = new ManualTimerController(1_000);
+    const told: { readonly started: MatchStartedRecord[]; readonly events: SequencedRoomEvent[]; readonly opened: unknown[] } = { started: [], events: [], opened: [] };
+    const manager = new RoomManager({
+      clock: timer.now,
+      createRoomId: () => "room-1",
+      createSeed: () => "seed-1",
+      onMatchStarted: (record) => told.started.push(record),
+      onMatchEvents: (events) => told.events.push(...events),
+      onEyeOpened: (matchId, opening) => told.opened.push({ matchId, opening })
+    });
+    manager.setUserIdResolver((clientId) => clientId.replace("device-", ""));
+    manager.createRoom("device-ann");
+    manager.fillSeatsWithBots("device-ann");
+    manager.startGame("device-ann", undefined, eyeOwners);
+    manager.advanceGame("room-1");
+    const { turnId, currentPlayerIndex } = manager.getSnapshotForClient("room-1", "device-ann");
+    expect(currentPlayerIndex).toBe(0);
+    const press = (requestId: string) => manager.routeMessageToRoomEngine("room-1", { type: "OPEN_EYE", gameId: "room-1", requestId, playerId: "1", turnId: turnId!, now: 0, target: 2, back: 4 });
+    return { manager, told, press };
+  }
+
+  it("names with the start who has it, and tells each opened tile once, beside the events and never among them", () => {
+    const { manager, told, press } = room(new Map([["ann", "owls"]]));
+    expect(told.started[0]!.eyeTeams).toEqual([0, null, null, null]);
+    const events = [...told.events];
+    expect(press("a").accepted).toBe(true);
+    press("a");
+    press("b");
+    const { eyeTiles } = manager.getSnapshotForClient("room-1", "device-ann");
+    expect(told.opened).toEqual([{ matchId: "room-1", opening: { round: 1, by: 0, target: 2, tile: eyeTiles![0]!.tile, afterEvent: events.at(-1)!.event.eventSeq } }]);
+    expect(told.events).toEqual(events);
+  });
+
+  it("holds no word of it where nobody has it", () => {
+    const { told, press } = room(new Map([["eve", "owls"]]));
+    expect(press("a").accepted).toBe(false);
+    expect(told.started[0]).not.toHaveProperty("eyeTeams");
+    expect(told.opened).toEqual([]);
+  });
+});
+
 describe("RoomManager persistence emission (10.3)", () => {
   it("emits a match-started record with the seed and seat composition on startGame", () => {
     const { manager, captured } = createManager();

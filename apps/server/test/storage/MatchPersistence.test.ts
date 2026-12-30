@@ -1,4 +1,5 @@
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
+import type { KeptOpening } from "@domino-poker/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LobbyChat } from "../../src/chat/LobbyChat.js";
@@ -19,6 +20,7 @@ class RecordingStorage implements StoragePort {
   readonly started: MatchStartedRecord[] = [];
   readonly events: Array<{ matchId: string; event: MatchEventRecord }> = [];
   readonly finished: MatchFinishedRecord[] = [];
+  readonly eyed: Array<{ matchId: string; opening: KeptOpening }> = [];
 
   async saveMatchStarted(match: MatchStartedRecord): Promise<void> {
     this.started.push(match);
@@ -28,6 +30,9 @@ class RecordingStorage implements StoragePort {
   }
   async saveMatchFinished(result: MatchFinishedRecord): Promise<void> {
     this.finished.push(result);
+  }
+  async saveMatchEye(matchId: string, opening: KeptOpening): Promise<void> {
+    this.eyed.push({ matchId, opening });
   }
   async loadUnfinishedMatch(): Promise<undefined> {
     return undefined;
@@ -127,6 +132,40 @@ describe("MatchPersistence coordinator", () => {
 
     await new Promise((resolve) => setImmediate(resolve));
     expect(onError).toHaveBeenCalledWith("saveMatchStarted", expect.any(Error));
+  });
+});
+
+describe("MatchPersistence and Crystal Eye", () => {
+  const opening: KeptOpening = { round: 2, by: 0, target: 3, tile: { side1: 5, side2: 6 }, afterEvent: 44 };
+
+  it("writes each tile that was opened to its match", () => {
+    const storage = new RecordingStorage();
+    new MatchPersistence({ storage, clock: () => 1 }).eyeOpened("room-1", opening);
+    expect(storage.eyed).toEqual([{ matchId: "room-1", opening }]);
+  });
+
+  it.each([
+    ["a refusal of the database", () => Promise.reject(Object.assign(new Error("room-1 tile 5-6"), { name: "DatabaseError", code: "23502", detail: "Failing row contains (room-1, 2, 0, 3, 5, 6, 44)." })), "DatabaseError 23502"],
+    [
+      "a failure at once",
+      () => {
+        throw new TypeError("room-1 tile 5-6");
+      },
+      "TypeError"
+    ]
+  ])("goes on after %s, and logs its kind without a word of the tile, the seat or the match", async (_what, saveMatchEye, kind) => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const storage = Object.assign(new RecordingStorage(), { saveMatchEye });
+      const persistence = new MatchPersistence({ storage, clock: () => 1 });
+      expect(() => persistence.eyeOpened("room-1", opening)).not.toThrow();
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(logged.mock.calls).toEqual([["[persistence] saveMatchEye:", kind]]);
+      persistence.events([{ seq: 5, event: gameOver("room-1", "2") }]);
+      expect(storage.finished).toHaveLength(1);
+    } finally {
+      logged.mockRestore();
+    }
   });
 });
 

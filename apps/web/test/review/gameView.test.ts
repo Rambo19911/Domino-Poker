@@ -114,7 +114,16 @@ describe("the table as the player saw it", () => {
     expect(table).toMatchObject({ asked: 5, own: { bid: 0, taken: 0 }, aim: "any" });
     expect(table.others.map(({ seat, bid, taken }) => [seat, bid, taken])).toEqual([[1, 2, 0], [2, 2, 0], [3, 3, 0]]);
     expect(table.others.map(({ revealed }) => revealed)).toEqual([[], [], [{ side1: 6, side2: 6 }]]);
+    expect(table.others.map(({ opened }) => opened)).toEqual([[], [], []]);
     expect(tableOf(...last(TRICK, 2)).others.map(({ seat }) => seat)).toEqual([3, 0, 1]);
+  });
+
+  it("tells the tiles the player's team had opened with Crystal Eye from those everybody saw, round by round", () => {
+    const [review, index] = last({ ...TRICK, revealed: "1:366 1:234" });
+    const eyeTiles = [{ seat: 2, tile: { side1: 3, side2: 4 }, after: 1 }];
+    const other = { ...review.playedRounds![0]!, round: 2, eyeTiles: [{ seat: 3, tile: { side1: 6, side2: 6 }, after: 1 }] };
+    const table = tableOf({ ...review, playedRounds: [{ ...review.playedRounds![0]!, eyeTiles }, other] }, index);
+    expect(table.others.map(({ seat, revealed, opened }) => [seat, revealed, opened])).toEqual([[1, [], []], [2, [], [{ side1: 3, side2: 4 }]], [3, [{ side1: 6, side2: 6 }], []]]);
   });
 
   it("says that a trump was asked for, and nothing where the player led", () => {

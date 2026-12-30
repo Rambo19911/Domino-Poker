@@ -4,7 +4,7 @@
 
 import type { PlayerView, Rng, Seat, SeatTuple } from "@domino-poker/engine";
 import { sampleDeal } from "./dealer.js";
-import { inferConstraints } from "./inference.js";
+import { inferConstraints, type RevealedTile } from "./inference.js";
 import type { Determinizer } from "./ismcts.js";
 import { estimateExpectedTricks } from "./rollout.js";
 
@@ -33,9 +33,9 @@ function bidderOf(hand: number, seat: Seat, firstSeat: Seat): { readonly middle:
 }
 
 // The unseen tiles of a round nobody has played in yet, dealt the more often the better they fit the bids
-// made so far (-1: none yet). Dealt once and then drawn from.
-export function dealsKnowingBids(view: PlayerView, rng: Rng): Determinizer {
-  const constraints = inferConstraints(view);
+// made so far (-1: none yet). A known tile is always dealt to who holds it. Dealt once and then drawn from.
+export function dealsKnowingBids(view: PlayerView, rng: Rng, revealed?: readonly RevealedTile[]): Determinizer {
+  const constraints = inferConstraints(view, revealed);
   const known = ([0, 1, 2, 3] as const).filter((seat) => seat !== view.seat && view.bids[seat] !== -1);
   if (known.length === 0) return (draw) => sampleDeal(constraints, draw).hands;
 
