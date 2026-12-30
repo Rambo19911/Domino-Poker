@@ -10,6 +10,7 @@ export * from "./inactivity";
 export * from "./invariants";
 export * from "./legalBids";
 export * from "./legalMoves";
+export * from "./playToEnd";
 export * from "./replay";
 export * from "./snapshots";
 export * from "./types";
