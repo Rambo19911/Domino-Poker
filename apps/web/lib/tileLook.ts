@@ -1,6 +1,7 @@
 import { isAce, isTrump, normalizeTile, type DominoTile } from "@domino-poker/core";
-import { getStoreItem, trumpsSparkle, vaultLevel, type VaultLevel } from "@domino-poker/shared";
+import { trumpsSparkle, vaultLevel, type VaultLevel } from "@domino-poker/shared";
 
+import { lookName, stillOf } from "./store/shopArt";
 import { useUniformTiles } from "./uniformTiles";
 
 /** `off`: it may not be played in this turn. `wait`: it is another player's turn. `pick`: the one that stands out from the hand. */
@@ -82,10 +83,9 @@ function marksOf(tile: DominoTile, state: TileState): readonly TileMark[] {
   return state === "pick" ? [...rank, "pick"] : rank;
 }
 
-/** `undefined` for an item that is no material, or for one this version does not know. */
+/** `undefined` for an item that is no material, for one this version does not know, and for one the game does not draw yet. */
 function materialName(id: string | undefined): string | undefined {
-  if (id === undefined || getStoreItem(id)?.kind !== "tile_material") return undefined;
-  return id.replace(/^mat\./, "");
+  return id === undefined || stillOf(id) !== undefined ? undefined : lookName("tile_material", id);
 }
 
 /** How far the picture (190 px, see `tokens.css`) can move under a tile (76 × 140 inside its edge) and still cover it. */

@@ -1,6 +1,6 @@
 /** Where the pictures of the shop items are, and what the game must know to draw them. */
 
-import { STICKER_PACKS, type GiftId, type ReactionId, type SeasonId, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
+import { getWearable, STICKER_PACKS, type GiftId, type ReactionId, type SeasonId, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
 import type { CSSProperties } from "react";
 
 import { LOGO_SRC } from "../site";
@@ -122,6 +122,17 @@ function withoutReward(id: string): string {
   return id.replace(/^reward\./, "");
 }
 
+/**
+ * What an item is called by the stylesheet (`data-plate`, `data-mat`, `data-title`): `plate.gold` is `gold`, and a
+ * reward is called as an item of its kind. `undefined` for none, for an item of another kind and for one this version
+ * does not know. The game may not draw it yet: whoever wears it on the page asks `stillOf` first.
+ */
+export function lookName(kind: StoreItemKind, id: string | undefined): string | undefined {
+  if (id === undefined || getWearable(id)?.kind !== kind) return undefined;
+  const name = withoutReward(id);
+  return name.slice(name.indexOf(".") + 1);
+}
+
 /** The picture of an item, or `undefined` for one that has none. Sticker packs: `stickersOf`. */
 export function artPath(id: string): string | undefined {
   return ART_PATHS.get(withoutReward(id));
@@ -161,7 +172,7 @@ export function picturePath(id: string): string | undefined {
 
 /** A title with a sign of its own, as the stylesheet knows its look (`data-title`); `undefined` for one that is plain words. */
 export function titleLook(id: string | undefined): string | undefined {
-  return id === undefined || artPath(id) === undefined ? undefined : withoutReward(id).replace(/^title\./, "");
+  return id === undefined || artPath(id) === undefined ? undefined : lookName("title", id);
 }
 
 /** A level of The Sage, moving; its still picture is `artPath`. */

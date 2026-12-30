@@ -7,7 +7,7 @@ import { MP_MOBILE_SIZE } from "../lib/mp/mobileLayout";
 import { frameArt, framePath, titleLook, type FrameArt } from "../lib/store/shopArt";
 import { AvatarRankBadge } from "./AvatarRankBadge";
 import { FacePicture } from "./live/LiveFaces";
-import { plateOf } from "./PlayerName";
+import { drawnPlate } from "./PlayerName";
 import { OpenPlayer, type PlayerOpener } from "./profile/OpenPlayer";
 import { SeatCrest } from "./teams/SeatCrest";
 
@@ -115,7 +115,7 @@ export function PlayerAvatar(props: PlayerAvatarProps) {
     return opener === null ? image : <div className="opensPlayer">{image}{opener}</div>;
   }
   const framed = frame !== undefined && size >= SMALLEST_PICTURED;
-  const plate = plateOf(loadout);
+  const plate = drawnPlate(loadout);
   const title = shownTitle(loadout, props.title);
   const plated = plate !== undefined && (words === "name" || (words === "title" && Boolean(title)));
   const caption = words && <Caption {...props} title={title} words={words} worn={frame !== undefined || plated} framed={framed} plate={plate} />;

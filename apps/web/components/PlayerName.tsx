@@ -1,10 +1,16 @@
-import { getStoreItem, type PublicLoadout } from "@domino-poker/shared";
+import type { PublicLoadout } from "@domino-poker/shared";
 import type { ComponentPropsWithoutRef } from "react";
+
+import { lookName, stillOf } from "../lib/store/shopArt";
 
 /** The nameplate worn, as the stylesheet knows it (`data-plate`); undefined for none, or one this version does not know. */
 export function plateOf(loadout: PublicLoadout | undefined): string | undefined {
-  const item = loadout?.plate === undefined ? undefined : getStoreItem(loadout.plate);
-  return item?.kind === "nameplate" ? item.id.slice(item.id.indexOf(".") + 1) : undefined;
+  return lookName("nameplate", loadout?.plate);
+}
+
+/** The nameplate to draw: none for one that the game does not draw yet, and the name stands as it does without. */
+export function drawnPlate(loadout: PublicLoadout | undefined): string | undefined {
+  return loadout?.plate === undefined || stillOf(loadout.plate) !== undefined ? undefined : plateOf(loadout);
 }
 
 /** How much of a nameplate there is room for: all of it behind the name, or in a list a stripe of its colour. */
@@ -23,6 +29,6 @@ export function PlayerName({ as: Element = "span", variant, loadout, className, 
   /** What the player wears. */
   readonly loadout: PublicLoadout | undefined;
 }) {
-  const plate = plateOf(loadout);
+  const plate = drawnPlate(loadout);
   return <Element {...rest} className={[className, plate && VARIANTS[variant]].filter(Boolean).join(" ") || undefined} data-plate={plate} />;
 }

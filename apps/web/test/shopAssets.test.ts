@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { CRYSTAL_BONUSES, REWARDS, STORE_CATALOG, SUPPORT_HUMAN_ITEM_ID, type StoreItemKind } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { artPath, backColor, clubScenePath, frameArt, stickerPath, stickersOf, stillOf, themeArt } from "../lib/store/shopArt";
+import { artPath, backColor, clubScenePath, frameArt, lookName, stickerPath, stickersOf, stillOf, themeArt } from "../lib/store/shopArt";
 
 const stickerPaths = (pack: string): readonly string[] => stickersOf(pack).map(stickerPath);
 
@@ -362,6 +362,27 @@ describe("shop art", () => {
     ["reward.title.the-host", "/assets/shop/title/the-host.webp"]
   ])("shows %s with %s", (id, path) => {
     expect(artPath(id)).toBe(path);
+  });
+
+  it("calls every reward as an item of its kind would be called", () => {
+    const names = Object.fromEntries(CRYSTAL_BONUSES.map(({ id, kind }) => [id, lookName(kind, id)]));
+    expect(names).toEqual({
+      "reward.back.frozen-crest": "frozen-crest",
+      "reward.plate.crystal": "crystal",
+      "reward.frame.living": "living",
+      "reward.emblem.crest-hologram": "crest-hologram",
+      "reward.slam.crystal": "crystal",
+      "reward.entrance.grand": "grand",
+      "reward.mat.living-crystal": "living-crystal",
+      "reward.victory.crystal": "crystal",
+      "reward.theme.crystal-cave": "crystal-cave",
+      "reward.eye.crystal": "crystal"
+    });
+    expect([lookName("tile_back", "reward.back.master-vault"), lookName("tile_material", "mat.crystal"), lookName("nameplate", "plate.gold")]).toEqual(["master-vault", "crystal", "gold"]);
+  });
+
+  it("has no name for an item of another kind, for an unknown one and for none", () => {
+    expect([lookName("tile_material", "reward.plate.crystal"), lookName("nameplate", "plate.nope"), lookName("nameplate", undefined)]).toEqual([undefined, undefined, undefined]);
   });
 
   it("reaches every gift, trophy, ticket, boss and Sage picture by its id", () => {
