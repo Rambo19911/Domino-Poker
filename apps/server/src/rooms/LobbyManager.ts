@@ -116,6 +116,8 @@ export class LobbyManager {
 
   /** Izveido jaunu istabu; izveidotājs kļūst par host pie sēdekļa 0. */
   createRoom(options: {
+    /** From `newRoomId`, when it had to be known before the room is there. */
+    readonly id?: string;
     readonly hostPlayerId: string;
     readonly visibility?: RoomVisibility;
     readonly numberOfRounds?: number;
@@ -134,7 +136,7 @@ export class LobbyManager {
     }
     const now = this.clock();
     const room: Room = {
-      id: this.nextRoomId(),
+      id: options.id ?? this.newRoomId(),
       code: this.nextRoomCode(),
       visibility: options.visibility ?? "public",
       status: "WAITING",
@@ -150,6 +152,15 @@ export class LobbyManager {
     this.rooms.set(room.id, room);
     this.codes.add(room.code);
     return room;
+  }
+
+  /** An id no room here has. */
+  newRoomId(): string {
+    for (let attempt = 0; attempt < 1000; attempt += 1) {
+      const id = this.createRoomId();
+      if (!this.rooms.has(id)) return id;
+    }
+    throw new Error("LobbyManager could not generate a unique room id.");
   }
 
   /** Servera iekšējais lasījums (satur `playerId`). Met ROOM_NOT_FOUND, ja nav. */
@@ -431,14 +442,6 @@ export class LobbyManager {
     if (room.hostPlayerId !== requestingPlayerId) {
       throw new LobbyError("NOT_HOST", `Player ${requestingPlayerId} is not the host of room ${room.id}.`);
     }
-  }
-
-  private nextRoomId(): string {
-    for (let attempt = 0; attempt < 1000; attempt += 1) {
-      const id = this.createRoomId();
-      if (!this.rooms.has(id)) return id;
-    }
-    throw new Error("LobbyManager could not generate a unique room id.");
   }
 
   private nextRoomCode(): string {

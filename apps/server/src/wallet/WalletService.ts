@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { BOSS_TICKETS, bossPoints, STARTING_COINS, type BossTicketTier, type SoldItem, type SoldKind, type TreeRecord } from "@domino-poker/shared";
 
 import type { BossTicketStore, BuyBossTicketResult } from "../storage/BossTicketStore.js";
-import type { ApplyLedgersResult, CoinStore, LedgerEntryInput, Spend, SpendResult } from "../storage/CoinStore.js";
+import type { ApplyLedgerResult, ApplyLedgersResult, CoinStore, LedgerEntryInput, Spend, SpendResult } from "../storage/CoinStore.js";
 import type { EntryHoldStore } from "../storage/EntryHoldStore.js";
 import type { SlotSpinRecord, SlotStore } from "../storage/SlotStore.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
@@ -64,7 +64,7 @@ export interface WalletServiceOptions {
   readonly slots?: SlotStore;
   /**
    * Turēto MP iemaksu glabātuve (tā pati instance, kas `coins`). Ar to restarts vai
-   * krahs maksas istabas/mača laikā vairs nesadedzina iemaksas: sk. `holdEntryFee` un
+   * krahs maksas istabas/mača laikā vairs nesadedzina iemaksas: sk. `debitEntryFee` un
    * `refundOrphanedEntries`. Bez tās turējumu metodes ir no-op (uzvedība kā agrāk).
    */
   readonly entryHolds?: EntryHoldStore;
@@ -177,13 +177,18 @@ export class WalletService {
    * ieņemšanas atslēga, NE roomId — citādi refund→rejoin tai pašai istabai būtu
    * no-op = bezmaksas sēdvieta). `entryId` korelē debetu ar tā refundu/payout.
    * `{ ok:false }` ja bilance nepietiek (sēdvieta netiek piešķirta).
+   *
+   * The fee is held for `roomId` from the moment it is taken (one transaction): if the process dies before it is
+   * returned or the match is settled, `refundOrphanedEntries` gives it back. So `roomId` has to be live by then.
    */
   async debitEntryFee(
     userId: string,
     entryId: string,
-    fee: number
+    fee: number,
+    roomId: string
   ): Promise<DebitResult> {
-    return this.debitOnce(userId, "mp_entry", entryId, fee);
+    const { entryHolds } = this;
+    return this.debitOnce(userId, "mp_entry", entryId, fee, entryHolds && ((debit) => entryHolds.takeEntryFee(debit, roomId)));
   }
 
   /**
@@ -306,9 +311,15 @@ export class WalletService {
     return { steps: steps.map((row) => row.createdAt), collected: fruits.map((row) => row.ref.slice(TREE_FRUIT_REF.length)) };
   }
 
-  /** Takes `fee` once per `(userId, reason, ref)`, and only if the balance covers it. */
-  private async debitOnce(userId: string, reason: "mp_entry" | "cup_entry" | "cup_donation" | "classic_entry" | "tree_step", ref: string, fee: number): Promise<DebitResult> {
-    const result = await this.coins.applyLedger({ id: this.createId(), userId, delta: -fee, reason, ref, minBalance: 0, now: this.clock() });
+  /** Takes `fee` once per `(userId, reason, ref)`, and only if the balance covers it. `write`: with what belongs to it. */
+  private async debitOnce(
+    userId: string,
+    reason: "mp_entry" | "cup_entry" | "cup_donation" | "classic_entry" | "tree_step",
+    ref: string,
+    fee: number,
+    write: (debit: LedgerEntryInput) => Promise<ApplyLedgerResult> = (debit) => this.coins.applyLedger(debit)
+  ): Promise<DebitResult> {
+    const result = await write({ id: this.createId(), userId, delta: -fee, reason, ref, minBalance: 0, now: this.clock() });
     return result.ok ? { ok: true, balance: result.balance } : result;
   }
 
@@ -319,15 +330,6 @@ export class WalletService {
   private async credit(userId: string, reason: CreditReason, ref: string, amount: number): Promise<{ applied: boolean; balance: number }> {
     const result = await this.coins.applyLedger({ id: this.createId(), userId, delta: amount, reason, ref, now: this.clock() });
     return result.ok ? { applied: result.applied, balance: result.balance } : { applied: false, balance: await this.coins.getBalance(userId) };
-  }
-
-  /**
-   * Reģistrē, ka `entryId` iemaksa tiek turēta istabai `roomId` (sauc PĒC veiksmīga
-   * debeta un sēdvietas ieņemšanas). No šī brīža iemaksa ir aizsargāta: ja process
-   * nomirst, pirms tā ir atmaksāta vai mačs noslēgts, `refundOrphanedEntries` to atdod.
-   */
-  async holdEntryFee(userId: string, entryId: string, fee: number, roomId: string): Promise<void> {
-    await this.entryHolds?.holdEntry({ entryId, userId, roomId, fee, now: this.clock() });
   }
 
   /**

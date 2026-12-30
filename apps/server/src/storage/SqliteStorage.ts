@@ -69,7 +69,7 @@ import {
 import { rulePurchase, type BossTicket, type BossTicketChange, type OpenBossTicket } from "../sp/bossTicket.js";
 import { BOSS_TICKET_COLUMNS, changingColumns, countByTier, rowToBossTicket, type BossTicketPurchase, type BossTicketRow, type BossTicketStore, type BuyBossTicketResult } from "./BossTicketStore.js";
 import { allOrNone, assertDebited, listLedgerRowsSql, repeatedSpend, spendEntry, toLedgerRowView, type ApplyLedgerResult, type ApplyLedgersResult, type CoinStore, type LedgerEntryInput, type LedgerPart, type LedgerReason, type LedgerRow, type LedgerRowView, type SpendInput, type SpendRecord, type SpendResult, type SpendRow, type StoredLedgerRow } from "./CoinStore.js";
-import type { EntryHold, EntryHoldInput, EntryHoldStore } from "./EntryHoldStore.js";
+import type { EntryHold, EntryHoldStore } from "./EntryHoldStore.js";
 import { countFinishedGamesSql, countServerGamesSql, playedDaysSql, rowToPlayedDay, type FinishedGamesStore } from "./finishedGames.js";
 import type { LoadoutStore } from "./LoadoutStore.js";
 import { clubPatronSql, type ClubPatronRow, type PatronStore } from "./PatronStore.js";
@@ -1030,6 +1030,21 @@ export class SqliteStorage
       .run(...changingColumns(ticket), userId, ticket.id);
   }
 
+  async takeEntryFee(debit: LedgerEntryInput, roomId: string): Promise<ApplyLedgerResult> {
+    return this.inTransaction(
+      () => {
+        const taken = this.applyLedgerRow(debit);
+        if (taken.ok && taken.applied) {
+          this.db
+            .prepare(`INSERT INTO mp_entry_holds (entry_id, user_id, room_id, fee, created_at) VALUES (?, ?, ?, ?, ?)`)
+            .run(debit.ref, debit.userId, roomId, -debit.delta, debit.now);
+        }
+        return taken;
+      },
+      (taken) => taken.ok
+    );
+  }
+
   async settleRoomHolds(roomId: string, shares: readonly LedgerEntryInput[]): Promise<readonly number[]> {
     return this.inTransaction(() => {
       this.db.prepare(`DELETE FROM mp_entry_holds WHERE room_id = ?`).run(roomId);
@@ -1412,15 +1427,6 @@ export class SqliteStorage
   async listRecentReviews(userId: string, limit: number): Promise<readonly ReviewSummary[]> {
     const rows = this.db.prepare(recentReviewsSql("?", "?")).all(userId, limit) as unknown as RecentReviewRow[];
     return rows.map(rowToReviewSummary);
-  }
-
-  async holdEntry(hold: EntryHoldInput): Promise<void> {
-    this.db
-      .prepare(
-        `INSERT OR IGNORE INTO mp_entry_holds (entry_id, user_id, room_id, fee, created_at)
-         VALUES (?, ?, ?, ?, ?)`
-      )
-      .run(hold.entryId, hold.userId, hold.roomId, hold.fee, hold.now);
   }
 
   async releaseEntryHold(entryId: string): Promise<void> {

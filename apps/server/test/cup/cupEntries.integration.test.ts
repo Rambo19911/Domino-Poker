@@ -311,7 +311,7 @@ describeIfPostgres("Weekly Cup: register, withdraw, check in (real PostgreSQL)",
         await world.addUser(id, coins);
 
         const [room, cup] = await Promise.all([
-          world.wallet.debitEntryFee(id, `room-entry-${round}`, roomFee),
+          world.wallet.debitEntryFee(id, `room-entry-${round}`, roomFee, "room"),
           (round % 2 === 0 ? one : two).register(id, CUP_ID)
         ]);
 

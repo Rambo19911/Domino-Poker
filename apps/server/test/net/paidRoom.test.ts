@@ -386,8 +386,8 @@ describe("Paid MP rooms (Phase 3 routing)", () => {
     let failNextRefund = true;
     const harness = await buildHarness({
       routerWallet: (real) => ({
-        debitEntryFee: (userId: string, entryId: string, fee: number) =>
-          real.debitEntryFee(userId, entryId, fee),
+        debitEntryFee: (userId: string, entryId: string, fee: number, roomId: string) =>
+          real.debitEntryFee(userId, entryId, fee, roomId),
         refundEntryFee: async (userId: string, entryId: string, fee: number) => {
           if (failNextRefund) {
             failNextRefund = false;

@@ -1,4 +1,4 @@
-import type { LedgerEntryInput } from "./CoinStore.js";
+import type { ApplyLedgerResult, LedgerEntryInput } from "./CoinStore.js";
 
 /**
  * Turēto MP dalības maksu (escrow) glabātuve — noturīgs ieraksts par KATRU iemaksu,
@@ -10,7 +10,7 @@ import type { LedgerEntryInput } from "./CoinStore.js";
  * un cik jāatdod. Turējums pārdzīvo procesu, tāpēc nākamais starts to var atmaksāt.
  *
  * Dzīves cikls:
- *   - `holdEntry`             — sēdvieta ieņemta (pēc veiksmīga `mp_entry` debeta);
+ *   - `takeEntryFee`          — iemaksa atskaitīta (`mp_entry`) tajā pašā transakcijā;
  *   - `releaseEntryHold`      — šī iemaksa atmaksāta (`mp_refund`);
  *   - `refundEntryHold`       — bārenis atmaksāts tajā pašā transakcijā;
  *   - `settleRoomHolds`       — mačs noslēgts: banka izmaksāta tajā pašā transakcijā;
@@ -30,18 +30,12 @@ export interface EntryHold {
   readonly createdAt: number;
 }
 
-export interface EntryHoldInput {
-  readonly entryId: string;
-  readonly userId: string;
-  readonly roomId: string;
-  readonly fee: number;
-  /** Servera laiks (ms). */
-  readonly now: number;
-}
-
 export interface EntryHoldStore {
-  /** Reģistrē turējumu. Idempotents pēc `entryId` (atkārtots izsaukums neko nemaina). */
-  holdEntry(hold: EntryHoldInput): Promise<void>;
+  /**
+   * Takes the fee `debit` and writes down that it is held for `roomId`, in ONE transaction: both or neither, so
+   * wherever the process dies the next one finds it. Asked again for the same entry it takes and holds nothing more.
+   */
+  takeEntryFee(debit: LedgerEntryInput, roomId: string): Promise<ApplyLedgerResult>;
   /** Noņem vienu turējumu; nezināms `entryId` → no-op. */
   releaseEntryHold(entryId: string): Promise<void>;
   /** Noņem visus istabas turējumus; nezināms `roomId` → no-op. */
@@ -67,7 +61,7 @@ export function isEntryHoldStore(value: unknown): value is EntryHoldStore {
   return (
     typeof value === "object" &&
     value !== null &&
-    typeof (value as EntryHoldStore).holdEntry === "function" &&
+    typeof (value as EntryHoldStore).takeEntryFee === "function" &&
     typeof (value as EntryHoldStore).releaseEntryHold === "function" &&
     typeof (value as EntryHoldStore).releaseRoomEntryHolds === "function" &&
     typeof (value as EntryHoldStore).settleRoomHolds === "function" &&

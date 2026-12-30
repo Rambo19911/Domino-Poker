@@ -243,6 +243,8 @@ export class RoomManager {
   createRoom(
     clientId: string,
     options: {
+      /** From `newRoomId`, when it had to be known before the room is there. */
+      readonly id?: string;
       readonly visibility?: RoomVisibility;
       readonly numberOfRounds?: number;
       /** Fāze 3: maksas istaba — hosts jau atomiski debitēts ar šo `hostEntry`. */
@@ -253,6 +255,7 @@ export class RoomManager {
     this.assertOpen();
     this.assertNotInRoom(clientId);
     const room = this.lobby.createRoom({
+      ...(options.id !== undefined ? { id: options.id } : {}),
       hostPlayerId: clientId,
       ...(options.visibility ? { visibility: options.visibility } : {}),
       ...(options.numberOfRounds !== undefined ? { numberOfRounds: options.numberOfRounds } : {}),
@@ -261,6 +264,11 @@ export class RoomManager {
     });
     this.clientRoom.set(clientId, room.id);
     return room;
+  }
+
+  /** An id for a room that is still to be made. */
+  newRoomId(): string {
+    return this.lobby.newRoomId();
   }
 
   /** Atver istabas skatu bez sēdvietas ieņemšanas. */

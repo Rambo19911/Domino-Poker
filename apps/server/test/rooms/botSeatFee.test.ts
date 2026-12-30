@@ -103,13 +103,12 @@ describe("a bot's seat at a table with an entry fee", () => {
       rooms,
       chat: new LobbyChat({ clock: () => NOW }),
       wallet: {
-        debitEntryFee: async (userId, entryId, fee) => {
-          const debit = await wallet.debitEntryFee(userId, entryId, fee);
+        debitEntryFee: async (userId, entryId, fee, roomId) => {
+          const debit = await wallet.debitEntryFee(userId, entryId, fee, roomId);
           await door.pass(userId);
           return debit;
         },
         refundEntryFee: (userId, entryId, fee) => wallet.refundEntryFee(userId, entryId, fee),
-        holdEntryFee: (userId, entryId, fee, roomId) => wallet.holdEntryFee(userId, entryId, fee, roomId),
         listOwnedItems: (userId) => wallet.listOwnedItems(userId)
       }
     });

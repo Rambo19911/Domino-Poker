@@ -141,9 +141,7 @@ export interface MessageRouter {
 export type RouterWallet = Pick<
   WalletService,
   "debitEntryFee" | "refundEntryFee" | "listOwnedItems"
-> &
-  // Neobligāts: maks bez turējumu glabātuves (vai testa dubultnieks) darbojas kā agrāk.
-  Partial<Pick<WalletService, "holdEntryFee">>;
+>;
 
 export interface CoreMessageRouterOptions {
   readonly rooms: RoomManager;
@@ -342,9 +340,13 @@ export class CoreMessageRouter implements MessageRouter {
   /**
    * Maksas istabas izveide (Fāze 3, D6): atomiski debitē hostu PIRMS istabas, tad
    * izveido istabu ar `pot = entryFee` un hosta sēdvietu, kas nes `entryId`. Jebkura
-   * KĻŪDA pēc debeta (createRoom / lease / fillWithBots) → idempotents refunds +
+   * KĻŪDA pēc debeta (createRoom / fillWithBots) → idempotents refunds +
    * istabas iznīcināšana (Codex: pilns rollback). Anonīms / bez maka / nepietiekama
    * bilance → noraida pirms jebkādas state izmaiņas (neapmaksāta istaba nekad nerodas).
+   *
+   * The fee is held for the room before the room is there, so the lease comes first of all: a held fee whose room
+   * nobody has is given back (`refundOrphanedEntries`), and the host would sit here without having paid. SQLite
+   * has no leases: there nothing else runs between the two.
    */
   private async createPaidRoom(
     ctx: RouteContext,
@@ -361,41 +363,37 @@ export class CoreMessageRouter implements MessageRouter {
       return;
     }
     const entryId = this.createEntryId();
-    const debit = await this.wallet.debitEntryFee(userId, entryId, fee);
-    if (!debit.ok) {
-      ctx.conn.send(errorEvent("INSUFFICIENT_FUNDS", "Not enough gold for this entry fee."));
-      return;
-    }
     const hostEntry: SeatEntry = { entryId, payerUserId: userId };
-
-    let room;
+    const roomId = this.rooms.newRoomId();
+    await this.ensureOwnership(roomId, ctx.serverNow);
+    let isPaid = false;
     try {
-      room = this.rooms.createRoom(ctx.identity.playerId, {
+      const debit = await this.wallet.debitEntryFee(userId, entryId, fee, roomId);
+      if (!debit.ok) {
+        this.releaseRoomLease(roomId);
+        ctx.conn.send(errorEvent("INSUFFICIENT_FUNDS", "Not enough gold for this entry fee."));
+        return;
+      }
+      isPaid = true;
+      this.rooms.createRoom(ctx.identity.playerId, {
+        id: roomId,
         ...(message.visibility ? { visibility: message.visibility } : {}),
         ...(message.numberOfRounds !== undefined ? { numberOfRounds: message.numberOfRounds } : {}),
         entryFee: fee,
         hostEntry
       });
-      this.limitSeatsOfTheGone(ctx.hub, room.id);
-    } catch (error) {
-      // Istaba netika izveidota → tikai refunds (nav ko iznīcināt).
-      await this.refundDebit(ctx.hub, hostEntry, fee, ctx.identity.playerId);
-      throw error;
-    }
-
-    try {
-      await this.holdEntry(hostEntry, fee, room.id);
-      await this.ensureOwnership(room.id, ctx.serverNow);
+      this.limitSeatsOfTheGone(ctx.hub, roomId);
       if (message.fillWithBots === true) {
         this.rooms.fillSeatsWithBots(ctx.identity.playerId);
       }
-      ctx.conn.send({ type: "ROOM_CREATED", room: this.rooms.getRoomView(room.id) });
+      ctx.conn.send({ type: "ROOM_CREATED", room: this.rooms.getRoomView(roomId) });
       ctx.conn.send({ type: "WALLET_UPDATED", balance: debit.balance });
       this.pushLobbyState(ctx.hub);
     } catch (error) {
-      // Post-debet kļūda (lease / fillWithBots) → iznīcina istabu + refunds host.
-      this.destroyRoomAfterFailedLease(ctx.hub, room.id);
-      await this.refundDebit(ctx.hub, hostEntry, fee, ctx.identity.playerId);
+      // Istabas nav vai tā tiek iznīcināta → tās noma beidzas + refunds host.
+      this.destroyRoomAfterFailedLease(ctx.hub, roomId);
+      this.releaseRoomLease(roomId);
+      if (isPaid) await this.refundDebit(ctx.hub, hostEntry, fee, ctx.identity.playerId);
       throw error;
     }
   }
@@ -465,7 +463,7 @@ export class CoreMessageRouter implements MessageRouter {
       return;
     }
     const entryId = this.createEntryId();
-    const debit = await this.wallet.debitEntryFee(userId, entryId, fee);
+    const debit = await this.wallet.debitEntryFee(userId, entryId, fee, roomId);
     if (!debit.ok) {
       ctx.conn.send(errorEvent("INSUFFICIENT_FUNDS", "Not enough gold to join this room."));
       return;
@@ -487,7 +485,6 @@ export class CoreMessageRouter implements MessageRouter {
         ? this.rooms.joinRoom(ctx.identity.playerId, { code, seatIndex: message.seatIndex }, entry)
         : this.rooms.joinRoom(ctx.identity.playerId, { roomId, seatIndex: message.seatIndex }, entry);
       this.limitSeatsOfTheGone(ctx.hub, room.id);
-      await this.holdEntry(entry, fee, room.id);
       this.pushRoomView(ctx.hub, room.id);
       ctx.conn.send({ type: "WALLET_UPDATED", balance: debit.balance });
       this.pushLobbyState(ctx.hub);
@@ -1479,19 +1476,6 @@ export class CoreMessageRouter implements MessageRouter {
    */
   private ensureOwnership(roomId: string, now: number): Promise<void> {
     return Promise.resolve(this.roomOwnership.ensureOwner(roomId, now));
-  }
-
-  /**
-   * Noturīgi reģistrē apmaksātu sēdvietu kā turētu iemaksu, lai restarts/krahs to
-   * nesadedzinātu (sk. `WalletService.holdEntryFee`). Kļūda NEATCEĻ sēdvietu: spēlētājs
-   * jau samaksāja un sēž; zaudēta tiktu tikai aizsardzība pret restartu, tāpēc reģistrējam.
-   */
-  private async holdEntry(entry: SeatEntry, fee: number, roomId: string): Promise<void> {
-    try {
-      await this.wallet?.holdEntryFee?.(entry.payerUserId, entry.entryId, fee, roomId);
-    } catch (error) {
-      console.error(`[wallet] failed to hold entry ${entry.payerUserId}/${entry.entryId}:`, error);
-    }
   }
 
   /**

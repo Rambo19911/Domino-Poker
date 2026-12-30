@@ -2094,20 +2094,21 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         ).toBe("created");
       });
 
-      const hold = (entryId: string, userId: string, roomId: string) => ({
-        entryId,
-        userId,
-        roomId,
-        fee: 100,
-        now: 500
-      });
+      const fee = (entryId: string, userId: string) => ({ id: `fee-${entryId}-${userId}`, userId, delta: -100, reason: "mp_entry" as const, ref: entryId, minBalance: 0, now: 500 });
+      const give = (userId: string, delta: number, ref: string) => storage.applyLedger({ id: `gift-${ref}`, userId, delta, reason: "signup", ref, now: 400 });
+
+      /** An account that had just enough for the fee has paid it. */
+      const hold = async (entryId: string, userId: string, roomId: string): Promise<void> => {
+        await give(userId, 100, entryId);
+        expect(await storage.takeEntryFee(fee(entryId, userId), roomId)).toEqual({ ok: true, applied: true, balance: 0 });
+      };
 
       it("starts with no holds", async () => {
         expect(await storage.listEntryHolds()).toEqual([]);
       });
 
       it("keeps a held entry until it is released", async () => {
-        await storage.holdEntry(hold("entry-A", "user-1", "room-1"));
+        await hold("entry-A", "user-1", "room-1");
 
         expect(await storage.listEntryHolds()).toEqual([
           { entryId: "entry-A", userId: "user-1", roomId: "room-1", fee: 100, createdAt: 500 }
@@ -2117,19 +2118,43 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await storage.listEntryHolds()).toEqual([]);
       });
 
-      it("holds the same entry only once (idempotent)", async () => {
-        await storage.holdEntry(hold("entry-A", "user-1", "room-1"));
-        await storage.holdEntry({ ...hold("entry-A", "user-1", "room-1"), fee: 999, now: 900 });
+      it("takes and holds the same fee only once (idempotent)", async () => {
+        await give("user-1", 250, "start");
+        expect(await storage.takeEntryFee(fee("entry-A", "user-1"), "room-1")).toEqual({ ok: true, applied: true, balance: 150 });
+
+        expect(await storage.takeEntryFee({ ...fee("entry-A", "user-1"), id: "again", now: 900 }, "room-2")).toEqual({ ok: true, applied: false, balance: 150 });
 
         expect(await storage.listEntryHolds()).toEqual([
           { entryId: "entry-A", userId: "user-1", roomId: "room-1", fee: 100, createdAt: 500 }
         ]);
       });
 
+      it("holds nothing where the coins do not cover the fee", async () => {
+        await give("user-1", 99, "start");
+
+        expect(await storage.takeEntryFee(fee("entry-A", "user-1"), "room-1")).toEqual({ ok: false, reason: "insufficient" });
+
+        expect(await storage.getBalance("user-1")).toBe(99);
+        expect(await storage.listLedgerRefs("user-1", "mp_entry")).toEqual([]);
+        expect(await storage.listEntryHolds()).toEqual([]);
+      });
+
+      it("takes nothing where the hold can not be written", async () => {
+        await hold("entry-A", "user-1", "room-1");
+        await give("user-2", 100, "start");
+
+        // There is one hold for each entry, and this one is another's.
+        await expect(storage.takeEntryFee(fee("entry-A", "user-2"), "room-1")).rejects.toThrow();
+
+        expect(await storage.getBalance("user-2")).toBe(100);
+        expect(await storage.listLedgerRefs("user-2", "mp_entry")).toEqual([]);
+        expect((await storage.listEntryHolds()).map((entry) => entry.userId)).toEqual(["user-1"]);
+      });
+
       it("releases every hold of one room and leaves other rooms alone", async () => {
-        await storage.holdEntry(hold("entry-A", "user-1", "room-1"));
-        await storage.holdEntry(hold("entry-B", "user-2", "room-1"));
-        await storage.holdEntry(hold("entry-C", "user-2", "room-2"));
+        await hold("entry-A", "user-1", "room-1");
+        await hold("entry-B", "user-2", "room-1");
+        await hold("entry-C", "user-2", "room-2");
 
         await storage.releaseRoomEntryHolds("room-1");
 
@@ -2146,9 +2171,9 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
       });
 
       it("settles a room: its holds go and its shares are paid together, once", async () => {
-        await storage.holdEntry(hold("entry-A", "user-1", "room-1"));
-        await storage.holdEntry(hold("entry-B", "user-2", "room-1"));
-        await storage.holdEntry(hold("entry-C", "user-2", "room-2"));
+        await hold("entry-A", "user-1", "room-1");
+        await hold("entry-B", "user-2", "room-1");
+        await hold("entry-C", "user-2", "room-2");
 
         expect(await storage.settleRoomHolds("room-1", [share("user-2", 140), share("user-1", 60)])).toEqual([140, 60]);
 
@@ -2159,7 +2184,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
       });
 
       it("a settlement that fails half way pays nobody and keeps every hold", async () => {
-        await storage.holdEntry(hold("entry-A", "user-1", "room-1"));
+        await hold("entry-A", "user-1", "room-1");
 
         await expect(storage.settleRoomHolds("room-1", [share("user-1", 60), share("nobody", 40)])).rejects.toThrow();
 
@@ -2168,7 +2193,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
       });
 
       it("refunds a hold with its row, and nothing where the hold is gone", async () => {
-        await storage.holdEntry(hold("entry-A", "user-1", "room-1"));
+        await hold("entry-A", "user-1", "room-1");
         const refund = (id: string) => ({ id, userId: "user-1", delta: 100, reason: "mp_refund" as const, ref: "entry-A", now: 600 });
 
         expect(await storage.refundEntryHold(refund("r1"))).toBe(100);
@@ -2178,7 +2203,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
       });
 
       it("a hold whose fee was already refunded only goes: the fee is not paid twice", async () => {
-        await storage.holdEntry(hold("entry-A", "user-1", "room-1"));
+        await hold("entry-A", "user-1", "room-1");
         const refund = { id: "r1", userId: "user-1", delta: 100, reason: "mp_refund" as const, ref: "entry-A", now: 600 };
         await storage.applyLedger(refund);
 

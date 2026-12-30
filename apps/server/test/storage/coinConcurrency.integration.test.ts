@@ -109,7 +109,7 @@ describeIfPostgres("Coin wallet concurrency (real PostgreSQL, multi-instance)", 
 
     // 12 vienlaicīgi debeti pa 1000 (kopā 12000 > 5000) ar ATŠĶIRĪGIem entryId.
     const results = await Promise.all(
-      Array.from({ length: 12 }, (_unused, i) => wallet.debitEntryFee("u1", `e-${i}`, 1000))
+      Array.from({ length: 12 }, (_unused, i) => wallet.debitEntryFee("u1", `e-${i}`, 1000, "room"))
     );
     const ok = results.filter((r) => r.ok).length;
     const insufficient = results.filter((r) => !r.ok).length;
@@ -125,7 +125,7 @@ describeIfPostgres("Coin wallet concurrency (real PostgreSQL, multi-instance)", 
     await seedUser(storage, "u1"); // 5000
 
     const results = await Promise.allSettled(
-      Array.from({ length: 16 }, () => wallet.debitEntryFee("u1", "dup", 1000))
+      Array.from({ length: 16 }, () => wallet.debitEntryFee("u1", "dup", 1000, "room"))
     );
     // Neviena unique-violation avārija — visi atrisinās (FOR UPDATE serializē).
     expect(results.every((r) => r.status === "fulfilled")).toBe(true);
@@ -155,7 +155,7 @@ describeIfPostgres("Coin wallet concurrency (real PostgreSQL, multi-instance)", 
 
     // 12 debeti pa 1000, atšķirīgi entryId, dalīti starp abām instancēm, visi vienlaikus.
     const calls = Array.from({ length: 12 }, (_unused, i) =>
-      (i % 2 === 0 ? walletA : walletB).debitEntryFee("u1", `e-${i}`, 1000)
+      (i % 2 === 0 ? walletA : walletB).debitEntryFee("u1", `e-${i}`, 1000, "room")
     );
     const results = await Promise.all(calls);
     expect(results.filter((r) => r.ok).length).toBe(5);
@@ -171,8 +171,8 @@ describeIfPostgres("Coin wallet concurrency (real PostgreSQL, multi-instance)", 
     const walletB = walletFor(b);
 
     const calls = [
-      ...Array.from({ length: 8 }, () => walletA.debitEntryFee("u1", "dup", 1000)),
-      ...Array.from({ length: 8 }, () => walletB.debitEntryFee("u1", "dup", 1000))
+      ...Array.from({ length: 8 }, () => walletA.debitEntryFee("u1", "dup", 1000, "room")),
+      ...Array.from({ length: 8 }, () => walletB.debitEntryFee("u1", "dup", 1000, "room"))
     ];
     const results = await Promise.allSettled(calls);
     expect(results.every((r) => r.status === "fulfilled")).toBe(true);
@@ -210,7 +210,7 @@ describeIfPostgres("Coin wallet concurrency (real PostgreSQL, multi-instance)", 
     // Katram lietotājam 5 vienlaicīgi atšķirīgi debeti pa 100 (dalīti starp instancēm).
     const calls = userIds.flatMap((id) =>
       Array.from({ length: 5 }, (_unused, k) =>
-        (k % 2 === 0 ? walletA : walletB).debitEntryFee(id, `${id}-e${k}`, 100)
+        (k % 2 === 0 ? walletA : walletB).debitEntryFee(id, `${id}-e${k}`, 100, "room")
       )
     );
     const results = await Promise.all(calls);
@@ -228,7 +228,7 @@ describeIfPostgres("Coin wallet concurrency (real PostgreSQL, multi-instance)", 
     await seedUser(a, "u1"); // 5000
     const walletA = walletFor(a);
     const walletB = walletFor(b);
-    expect((await walletA.debitEntryFee("u1", "e1", 1000)).ok).toBe(true); // 4000
+    expect((await walletA.debitEntryFee("u1", "e1", 1000, "room")).ok).toBe(true); // 4000
 
     const calls = [
       ...Array.from({ length: 8 }, () => walletA.refundEntryFee("u1", "e1", 1000)),
@@ -244,7 +244,7 @@ describeIfPostgres("Coin wallet concurrency (real PostgreSQL, multi-instance)", 
     const storage = await openInstance();
     const wallet = walletFor(storage);
     await seedUser(storage, "u1"); // 5000
-    const debit = await wallet.debitEntryFee("u1", "e1", 1000); // 4000
+    const debit = await wallet.debitEntryFee("u1", "e1", 1000, "room"); // 4000
     expect(debit.ok).toBe(true);
 
     const results = await Promise.allSettled(

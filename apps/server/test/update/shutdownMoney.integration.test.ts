@@ -122,7 +122,7 @@ describeIfPostgres("the fees as the server stops, on PostgreSQL", () => {
         closeStores: async () => undefined,
         log: () => undefined
       });
-    return { pool, storage, wallet, payouts, world, stop };
+    return { pool, storage, wallet, payouts, ownership, world, stop };
   }
 
   /**
@@ -138,8 +138,7 @@ describeIfPostgres("the fees as the server stops, on PostgreSQL", () => {
     await world.match([cid, dan, eve], 200);
     await dan.ask({ type: "LEAVE_ROOM" }, "ROOM_LEFT");
     for (const id of ["fay", "gus"]) {
-      await wallet.debitEntryFee(id, `entry-${id}`, 300);
-      await wallet.holdEntryFee(id, `entry-${id}`, 300, "over");
+      await wallet.debitEntryFee(id, `entry-${id}`, 300, "over");
     }
     payouts.matchStarted({
       matchId: "over",
@@ -149,8 +148,7 @@ describeIfPostgres("the fees as the server stops, on PostgreSQL", () => {
       pot: 600,
       players: ["fay", "gus"].map((id, at) => ({ seatIndex: at, corePlayerId: String(at + 1), kind: "human" as const, clientId: id, userId: id }))
     });
-    await wallet.debitEntryFee("hal", "entry-hal", 400);
-    await wallet.holdEntryFee("hal", "entry-hal", 400, "elsewhere");
+    await wallet.debitEntryFee("hal", "entry-hal", 400, "elsewhere");
     await storage.acquireRoomLease({ roomId: "elsewhere", ownerInstanceId: "other", now: world.timer.now(), ttlMs: 10 * LEASE_MS });
     server.pool.statements = 0;
     return { ...server, waiting, people: { ann, ben, cid, dan, eve } };
@@ -227,6 +225,74 @@ describeIfPostgres("the fees as the server stops, on PostgreSQL", () => {
       expect(await holds()).toEqual(["hal"]);
     }
     expect(deaths).toBeGreaterThan(30);
+  });
+
+  it("wherever the process dies as a paid room is opened and a seat in it is taken, everybody has their fee back, once", async () => {
+    let finished = false;
+    let deaths = 0;
+    for (let statements = 0; !finished; statements += 1) {
+      await schema.sql.query("TRUNCATE coin_ledger, mp_entry_holds, room_leases");
+      await schema.sql.query("UPDATE coin_balances SET balance = $1", [START]);
+      const { pool, storage, world } = await boot();
+      const [ann, ben] = [await world.connect("ann"), await world.connect("ben")];
+      pool.statements = 0;
+      pool.mortality = statements;
+
+      ann.say({ type: "CREATE_ROOM", entryFee: 100 });
+      await world.router.settled();
+      const opened = ann.last("ROOM_CREATED");
+      if (opened) ben.say({ type: "JOIN_ROOM", roomId: opened.room.id, seatIndex: 1 });
+      await world.router.settled();
+      finished = pool.statements < statements;
+      deaths += finished ? 0 : 1;
+      if (finished) expect(await balances()).toMatchObject({ ann: 4_900, ben: 4_900 });
+      await storage.close();
+      await nextProcess(world.timer.now());
+      await nextProcess(world.timer.now() + LEASE_MS);
+
+      expect(await balances(), `dead after ${statements} statements`).toMatchObject({ ann: START, ben: START });
+      expect(await holds()).toEqual([]);
+    }
+    expect(deaths).toBeGreaterThan(10);
+  });
+
+  it("a room is not taken for one that is gone while it is being opened: its host has paid, and is not paid back", async () => {
+    const { ownership, storage, wallet, world } = await boot();
+    const debit = wallet.debitEntryFee.bind(wallet);
+    vi.spyOn(wallet, "debitEntryFee").mockImplementation(async (...fee) => {
+      const taken = await debit(...fee);
+      await nextProcess(world.timer.now()); // Another server looks for fees that nobody's room holds.
+      return taken;
+    });
+    const ann = await world.connect("ann");
+
+    await ann.ask({ type: "CREATE_ROOM", entryFee: 100 }, "ROOM_CREATED");
+
+    expect(await balances()).toMatchObject({ ann: START - 100 });
+    expect(await holds()).toEqual(["ann"]);
+    expect(ownership.getOwnedRoomCount()).toBe(1);
+    await storage.close();
+  });
+
+  it("a room that comes to nothing leaves no fee, no hold and no lease behind", async () => {
+    const { ownership, storage, world } = await boot();
+    const ann = await world.connect("ann");
+
+    expect(await ann.ask({ type: "CREATE_ROOM", entryFee: START + 1 }, "ERROR")).toMatchObject({ code: "INSUFFICIENT_FUNDS" });
+    await vi.waitFor(async () => expect((await schema.sql.query("SELECT room_id FROM room_leases")).rows).toEqual([]));
+
+    // Two at once: the second is paid for before it is known that the first has its host.
+    ann.say({ type: "CREATE_ROOM", entryFee: 100 });
+    ann.say({ type: "CREATE_ROOM", entryFee: 200 });
+    await world.router.settled();
+    await vi.waitFor(async () => expect((await schema.sql.query("SELECT room_id FROM room_leases")).rows).toHaveLength(1));
+    const [opened, ...more] = ann.all("ROOM_CREATED");
+    expect(more).toEqual([]);
+    expect(ann.last("ERROR")).toMatchObject({ code: "ALREADY_IN_ROOM" });
+    expect(await balances()).toMatchObject({ ann: START - opened!.room.entryFee });
+    expect(await holds()).toEqual(["ann"]);
+    expect(ownership.getOwnedRoomCount()).toBe(1);
+    await storage.close();
   });
 
   /** ann waits in a paid room of hers; ben sat down in it too, and his connection has been gone for as long as a seat is kept. */
