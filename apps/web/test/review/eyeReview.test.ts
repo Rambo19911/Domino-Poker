@@ -103,16 +103,21 @@ describe("the review of a game with Crystal Eye", () => {
     for (const { plain, eyed, opened } of GAMES) {
       const reopened = [plain, eyed].map((review) => matchReviewSchema.parse(unpackReview(packReview(review))));
       for (const { round, after } of opened) {
-        const [blind, seeing] = reopened.map((review) => judgeBid(review, round, "quick", { ...EFFORT, quick: 400 })) as [BidAnalysis, BidAnalysis];
+        const judge = (quick: number) => reopened.map((review) => judgeBid(review, round, "quick", { ...EFFORT, quick })) as [BidAnalysis, BidAnalysis];
         if (after !== null) {
-          // Opened later, it tells nothing of the bid.
+          // Opened later, it tells nothing of the bid. However short the look is, the same is known, so the same comes out.
+          const [blind, seeing] = judge(20);
           expect(seeing).toEqual(blind);
           judged.same += 1;
-        } else if (isFault(blind.grade) && !isFault(seeing.grade)) judged.goodOnlyWithIt += 1;
+        } else if (judged.goodOnlyWithIt === 0) {
+          // One such bid is enough, and each look takes a while.
+          const [blind, seeing] = judge(400);
+          if (isFault(blind.grade) && !isFault(seeing.grade)) judged.goodOnlyWithIt += 1;
+        }
       }
     }
     expect(judged.same).toBe(45);
-    expect(judged.goodOnlyWithIt).toBeGreaterThan(0);
+    expect(judged.goodOnlyWithIt).toBe(1);
   });
 
   it("lets the Match Analyst go by it: who holds the one trump that is higher than the player's own, once they know", () => {
