@@ -146,7 +146,7 @@ export const mpRulesNl: MpRulesDoc = {
     {
       title: "Statistieken",
       blocks: [
-        "Statistieken tellen alleen mee uit multiplayerspellen waarin alle vier de plaatsen worden ingenomen door vier verschillende geregistreerde (ingelogde) spelers."
+        "Voor de multiplayerstatistieken tellen alleen spellen mee waarin alle vier de plaatsen worden ingenomen door vier verschillende geregistreerde (ingelogde) spelers."
       ]
     }
   ]

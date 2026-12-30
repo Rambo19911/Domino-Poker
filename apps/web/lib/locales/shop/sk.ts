@@ -161,7 +161,7 @@ export const sk = {
   trophyBossSlayer: "Poraz bossov",
   trophyClubPatron: "Podpor Týždennú výzvu ako patrón",
   trophyClassicChampion: "Vyhraj 25 hodnotených hier Classic",
-  trophyWinStreak: "Vyhraj 5 hier pre viac hráčov po sebe",
+  trophyWinStreak: "Vyhraj 5 hodnotených hier pre viac hráčov po sebe",
   trophyHighRoller: "Vlastni predmety v hodnote {worth}",
 
   tileRevealed: "Váš kameň {tile} bol odhalený",

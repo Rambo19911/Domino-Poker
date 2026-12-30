@@ -161,7 +161,7 @@ export const be = {
   trophyBossSlayer: "Перамажы босаў",
   trophyClubPatron: "Падтрымай Выклік тыдня як мецэнат",
   trophyClassicChampion: "Выйграй 25 рэйтынгавых гульняў у Classic",
-  trophyWinStreak: "Выйграй 5 сеткавых партый запар",
+  trophyWinStreak: "Выйграй 5 рэйтынгавых сеткавых партый запар",
   trophyHighRoller: "Валодай таварамі на суму {worth}",
 
   tileRevealed: "Вашу костку {tile} адкрылі",

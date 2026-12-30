@@ -163,7 +163,9 @@ import { scrubSeats } from "./matchAnonymize.js";
 import { newPublicKey, storedPublicKey } from "./publicKey.js";
 import {
   assertValidGameResult,
+  bidStatsSql,
   countBids,
+  ratedGamesSql,
   resultsByWeekSql,
   rowToWeekResults,
   type BidStatsRow,
@@ -1471,13 +1473,15 @@ export class SqliteStorage
 
   private addBids(record: GameResultRecord): void {
     const add = this.db.prepare(
-      `INSERT INTO player_bid_stats (user_id, mode, bid, played, made) VALUES (?, ?, ?, ?, ?)
+      `INSERT INTO player_bid_stats (user_id, mode, bid, played, made, rated_played, rated_made) VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (user_id, mode, bid) DO UPDATE SET
-         played = player_bid_stats.played + excluded.played,
-         made   = player_bid_stats.made + excluded.made`
+         played       = player_bid_stats.played + excluded.played,
+         made         = player_bid_stats.made + excluded.made,
+         rated_played = player_bid_stats.rated_played + excluded.rated_played,
+         rated_made   = player_bid_stats.rated_made + excluded.rated_made`
     );
     for (const { bid, played, made } of countBids(record.rounds ?? [])) {
-      add.run(record.userId, record.mode, bid, played, made);
+      add.run(record.userId, record.mode, bid, played, made, record.rated ? played : 0, record.rated ? made : 0);
     }
   }
 
@@ -1577,19 +1581,21 @@ export class SqliteStorage
     const rows = this.db
       .prepare(
         `SELECT mode, difficulty, placement,
+                id IN (${ratedGamesSql("?1")}) AS rated,
                 COUNT(*)        AS games,
                 SUM(bid_met)    AS bid_met,
                 SUM(bid_exceeded) AS bid_exceeded,
                 SUM(bid_missed) AS bid_missed
            FROM player_game_results
-          WHERE user_id = ?
-          GROUP BY mode, difficulty, placement`
+          WHERE user_id = ?1
+          GROUP BY mode, difficulty, placement, rated`
       )
       .all(userId) as unknown as GameResultsAggRow[];
     return rows.map((row) => ({
       mode: row.mode as GameStatsAggregateRow["mode"],
       difficulty: (row.difficulty ?? null) as GameStatsAggregateRow["difficulty"],
       placement: Number(row.placement),
+      rated: Boolean(row.rated),
       games: Number(row.games),
       bidMet: Number(row.bid_met),
       bidExceeded: Number(row.bid_exceeded),
@@ -1603,7 +1609,7 @@ export class SqliteStorage
   }
 
   async getBidStats(userId: string): Promise<readonly BidStatsRow[]> {
-    const rows = this.db.prepare(`SELECT mode, bid, played, made FROM player_bid_stats WHERE user_id = ?`).all(userId);
+    const rows = this.db.prepare(bidStatsSql("?")).all(userId);
     return rows.map((row) => ({ ...row }) as unknown as BidStatsRow);
   }
 
@@ -2409,6 +2415,7 @@ interface GameResultsAggRow {
   readonly mode: string;
   readonly difficulty: string | null;
   readonly placement: number | bigint;
+  readonly rated: number | bigint;
   readonly games: number | bigint;
   readonly bid_met: number | bigint;
   readonly bid_exceeded: number | bigint;

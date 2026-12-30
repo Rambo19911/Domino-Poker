@@ -1,6 +1,7 @@
 import { CRYSTAL_KEEPERS, type ProfileChoice, type PublicKey, type TeamOnCard } from "@domino-poker/shared";
 
 import { patronBadgeSql } from "./PatronStore.js";
+import { ratedGamesSql } from "./PlayerStatsStore.js";
 
 /** An account as its profile needs it: what others see it by, what its owner chose, and what its trophies are told from. */
 export interface ProfileRecord extends ProfileChoice {
@@ -17,7 +18,7 @@ export interface ProfileRecord extends ProfileChoice {
   readonly ratedClassicWins: number;
   /** First places in cups that are settled. */
   readonly cupsWon: number;
-  /** The most multiplayer games ever won, in 1st place, one after the other. */
+  /** The most rated multiplayer games ever won, in 1st place, one after the other. */
   readonly longestWinRun: number;
   /** Gave to a cup that is not paid yet: wears the badge. */
   readonly patron: boolean;
@@ -58,8 +59,8 @@ export function profileSql(column: "id" | "public_key", parameter: "$1" | "?"): 
              WHERE e.user_id = u.id AND e.final_place = 1 AND k.state = 'paid') AS cups_won,
            (SELECT MAX(run) FROM (
               SELECT COUNT(*) AS run FROM (
-                SELECT placement, SUM(CASE WHEN placement = 1 THEN 0 ELSE 1 END) OVER (ORDER BY completed_at, id) AS lost_before
-                  FROM player_game_results WHERE user_id = u.id AND mode = 'mp') games
+                SELECT r.placement, SUM(CASE WHEN r.placement = 1 THEN 0 ELSE 1 END) OVER (ORDER BY r.completed_at, r.id) AS lost_before
+                  FROM (${ratedGamesSql("u.id")}) rated JOIN player_game_results r ON r.id = rated.id) games
                WHERE placement = 1 GROUP BY lost_before) runs) AS longest_win_run,
            ${patronBadgeSql("u.id")} AS patron,
            t.name AS team_name, t.tag AS team_tag, t.crest AS team_crest,

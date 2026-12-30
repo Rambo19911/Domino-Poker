@@ -161,7 +161,7 @@ export const uk = {
   trophyBossSlayer: "Переможи босів",
   trophyClubPatron: "Підтримай Виклик тижня як меценат",
   trophyClassicChampion: "Виграй 25 рейтингових партій у Classic",
-  trophyWinStreak: "Виграй 5 мережевих партій поспіль",
+  trophyWinStreak: "Виграй 5 рейтингових мережевих партій поспіль",
   trophyHighRoller: "Володій товарами на суму {worth}",
 
   tileRevealed: "Вашу кістку {tile} відкрито",

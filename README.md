@@ -106,7 +106,7 @@ but the bidding, scoring, and special-tile rules here are their own thing.
   player one of sixteen gifts, from an espresso to a crown. Hide them all, or mute one player.
 - 🏆 **Profiles, leaderboard & stats.** Pick an avatar, earn a title, and track your lifetime
   record. A tap on any player's picture opens their card with their team and up to eleven trophies. A global leaderboard ranks the best players, and a personal statistics panel breaks
-  down your bidding accuracy and finishing positions.
+  down your bidding accuracy and finishing positions. Of multiplayer, both count only games of four registered players.
 - 🗣️ **Play in 21 languages.** A new player is met in the browser's language; the full UI is localized, and every chat, in the lobby, at
   the tables and in a team, can be **translated live** so players understand each other.
 - 📰 **What's new.** The scroll in the lobby's top bar lists the versions with their dates;

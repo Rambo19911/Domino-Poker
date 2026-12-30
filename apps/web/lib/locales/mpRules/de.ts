@@ -146,7 +146,7 @@ export const mpRulesDe: MpRulesDoc = {
     {
       title: "Statistik",
       blocks: [
-        "Statistiken werden nur aus Mehrspieler-Partien gezählt, in denen alle vier Plätze von vier verschiedenen registrierten (angemeldeten) Spielern besetzt sind."
+        "Für die Mehrspieler-Statistik zählen nur Partien, in denen alle vier Plätze von vier verschiedenen registrierten (angemeldeten) Spielern besetzt sind."
       ]
     }
   ]

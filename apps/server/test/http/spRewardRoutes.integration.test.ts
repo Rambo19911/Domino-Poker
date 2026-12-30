@@ -175,7 +175,7 @@ describe("SP reward HTTP routes (integration)", () => {
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({ recorded: true, coinsAwarded: 100, balance: 5100 });
       expect(await storage.getPlayerGameStats(id)).toEqual([
-        { mode: "sp", difficulty: "hard", placement: 1, games: 1, bidMet: 5, bidExceeded: 1, bidMissed: 1 }
+        { mode: "sp", difficulty: "hard", placement: 1, rated: false, games: 1, bidMet: 5, bidExceeded: 1, bidMissed: 1 }
       ]);
     });
 
@@ -203,7 +203,7 @@ describe("SP reward HTTP routes (integration)", () => {
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({ recorded: true, coinsAwarded: 0, balance: 5000 });
       expect(await storage.getPlayerGameStats(id)).toEqual([
-        { mode: "sp", difficulty: "medium", placement: 3, games: 1, bidMet: 2, bidExceeded: 2, bidMissed: 1 }
+        { mode: "sp", difficulty: "medium", placement: 3, rated: false, games: 1, bidMet: 2, bidExceeded: 2, bidMissed: 1 }
       ]);
     });
 

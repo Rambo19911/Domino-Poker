@@ -161,7 +161,7 @@ export const lt = {
   trophyBossSlayer: "Įveik bosus",
   trophyClubPatron: "Tapk Savaitės iššūkio rėmėju",
   trophyClassicChampion: "Laimėk 25 reitinguojamus Classic žaidimus",
-  trophyWinStreak: "Laimėk 5 kelių žaidėjų partijas iš eilės",
+  trophyWinStreak: "Laimėk 5 reitinguojamas kelių žaidėjų partijas iš eilės",
   trophyHighRoller: "Turėk {worth} vertės prekių",
 
   tileRevealed: "Jūsų {tile} atverstas",

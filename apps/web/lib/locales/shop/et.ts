@@ -161,7 +161,7 @@ export const et = {
   trophyBossSlayer: "Alista bossid",
   trophyClubPatron: "Hakka Nädala väljakutse toetajaks",
   trophyClassicChampion: "Võida 25 Classicu reitingumängu",
-  trophyWinStreak: "Võida 5 mitmikmängu partiid järjest",
+  trophyWinStreak: "Võida 5 mitmikmängu reitingupartiid järjest",
   trophyHighRoller: "Kogu {worth} väärtuses kaupa",
 
   tileRevealed: "Sinu {tile} paljastati",

@@ -161,7 +161,7 @@ export const pl = {
   trophyBossSlayer: "Pokonaj bossów",
   trophyClubPatron: "Wesprzyj Wyzwanie Tygodnia jako patron",
   trophyClassicChampion: "Wygraj 25 gier rankingowych w Classic",
-  trophyWinStreak: "Wygraj 5 gier wieloosobowych z rzędu",
+  trophyWinStreak: "Wygraj 5 rankingowych gier wieloosobowych z rzędu",
   trophyHighRoller: "Posiadaj przedmioty o wartości {worth}",
 
   tileRevealed: "Twoja kostka {tile} została odkryta",

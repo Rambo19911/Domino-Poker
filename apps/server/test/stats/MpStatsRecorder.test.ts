@@ -134,8 +134,8 @@ describe("MpStatsRecorder", () => {
 
     expect(errors).toEqual([]);
     expect(querySqlite(storage, `SELECT * FROM player_bid_stats ORDER BY user_id, bid`)).toEqual([
-      { user_id: "uA", mode: "mp", bid: 3, played: 2, made: 1 },
-      { user_id: "uB", mode: "mp", bid: 2, played: 1, made: 0 }
+      { user_id: "uA", mode: "mp", bid: 3, played: 2, made: 1, rated_played: 0, rated_made: 0 },
+      { user_id: "uB", mode: "mp", bid: 2, played: 1, made: 0, rated_played: 0, rated_made: 0 }
     ]);
     await storage.close();
   });

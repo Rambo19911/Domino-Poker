@@ -162,7 +162,7 @@ const en: MpRulesDoc = {
     {
       title: "Statistics",
       blocks: [
-        "Statistics are counted only from multiplayer games where all four seats are taken by four distinct registered (logged-in) players."
+        "Multiplayer statistics count only games in which all four seats are taken by four distinct registered (logged-in) players."
       ]
     }
   ]
@@ -314,7 +314,7 @@ const lv: MpRulesDoc = {
     {
       title: "Statistika",
       blocks: [
-        "Statistika tiek uzskaitīta tikai no Multiplayer spēlēm, kurās visas 4 vietas aizņem atšķirīgi reģistrēti (ielogoti) spēlētāji."
+        "Multiplayer statistikā tiek ieskaitītas tikai spēles, kurās visas 4 vietas aizņem atšķirīgi reģistrēti (ielogoti) spēlētāji."
       ]
     }
   ]

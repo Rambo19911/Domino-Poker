@@ -49,7 +49,8 @@ const EXPECTED_IDS = [
   "0044_team_crests",
   "0045_crystal_back",
   "0046_crystal_eye",
-  "0047_session_use"
+  "0047_session_use",
+  "0048_rated_bids"
 ];
 
 const SHARED_TABLES = [

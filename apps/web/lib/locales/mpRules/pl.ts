@@ -146,7 +146,7 @@ export const mpRulesPl: MpRulesDoc = {
     {
       title: "Statystyki",
       blocks: [
-        "Statystyki liczą się wyłącznie z gier wieloosobowych, w których wszystkie cztery miejsca zajmuje czterech różnych zarejestrowanych (zalogowanych) graczy."
+        "Statystyki gry wieloosobowej uwzględniają wyłącznie gry, w których wszystkie cztery miejsca zajmuje czterech różnych zarejestrowanych (zalogowanych) graczy."
       ]
     }
   ]

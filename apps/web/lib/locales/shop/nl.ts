@@ -161,7 +161,7 @@ export const nl = {
   trophyBossSlayer: "Versla de bazen",
   trophyClubPatron: "Steun een Weekuitdaging als sponsor",
   trophyClassicChampion: "Win 25 ranglijstspellen in Classic",
-  trophyWinStreak: "Win 5 multiplayer-potjes op rij",
+  trophyWinStreak: "Win 5 multiplayer-ranglijstpotjes op rij",
   trophyHighRoller: "Bezit spullen ter waarde van {worth}",
 
   tileRevealed: "Je {tile} is onthuld",

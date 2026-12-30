@@ -161,7 +161,7 @@ export const ro = {
   trophyBossSlayer: "Învinge boșii",
   trophyClubPatron: "Sprijină Provocarea săptămânii ca susținător",
   trophyClassicChampion: "Câștigă 25 de jocuri Classic de clasament",
-  trophyWinStreak: "Câștigă 5 partide multiplayer la rând",
+  trophyWinStreak: "Câștigă 5 partide multiplayer de clasament la rând",
   trophyHighRoller: "Deține bunuri în valoare de {worth}",
 
   tileRevealed: "Piesa ta {tile} a fost dezvăluită",

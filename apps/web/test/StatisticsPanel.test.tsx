@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { StatisticsPanel } from "../components/auth/StatisticsPanel";
@@ -40,10 +40,19 @@ describe("StatisticsPanel", () => {
     expect(screen.getByText(en.statsUnderbidding)).toBeTruthy();
   });
 
-  it("shows the empty state when there are no games", async () => {
+  // Multiplayer games with bots or guests are played but not counted, so neither text may say that nothing was played.
+  it("says of an empty tab that no game is in the statistics", async () => {
     vi.spyOn(statsApi, "apiGetStats").mockResolvedValue({ ok: true, data: empty });
     render(<StatisticsPanel labels={en} getToken={() => "tok"} />);
-    await waitFor(() => expect(screen.getByText(en.statsEmpty)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("No games in the statistics yet.")).toBeTruthy());
+  });
+
+  it("says of multiplayer that there are no rated games, and of a level of the bots that there are no games", async () => {
+    vi.spyOn(statsApi, "apiGetStats").mockResolvedValue({ ok: true, data: { ...sample, mpPlacement: emptyDist } });
+    render(<StatisticsPanel labels={en} getToken={() => "tok"} />);
+    const partOf = async (heading: string) => within((await screen.findByRole("heading", { name: heading })).closest("section")!);
+    expect((await partOf(en.statsMpPlacement)).getByText("No rated games yet")).toBeTruthy();
+    expect((await partOf(en.statsPlacementVsBots)).getAllByText("No games")).toHaveLength(1);
   });
 
   it("shows an error message when the fetch fails", async () => {

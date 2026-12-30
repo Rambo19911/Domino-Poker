@@ -146,7 +146,7 @@ export const mpRulesEs: MpRulesDoc = {
     {
       title: "Estadísticas",
       blocks: [
-        "Las estadísticas se cuentan solo en partidas multijugador donde los cuatro asientos están ocupados por cuatro jugadores registrados (con sesión iniciada) distintos."
+        "En las estadísticas multijugador solo cuentan las partidas en las que los cuatro asientos están ocupados por cuatro jugadores registrados (con sesión iniciada) distintos."
       ]
     }
   ]

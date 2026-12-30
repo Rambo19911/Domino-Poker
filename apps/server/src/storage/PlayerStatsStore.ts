@@ -63,10 +63,12 @@ export interface GameResultRecord {
   readonly away?: 1 | undefined;
   /** Each counted round, added to `player_bid_stats`. Missing when an older page reports the game. */
   readonly rounds?: readonly PlayedRound[] | undefined;
+  /** Multiplayer only: the match is rated (`isRatedMatch`), and the statistics count its rounds. The game itself is known by its outcome (`ratedGamesSql`). */
+  readonly rated?: true | undefined;
 }
 
 /**
- * Agregāta rinda: grupēta pēc `(mode, difficulty, placement)`. `games` = spēļu skaits
+ * Agregāta rinda: grupēta pēc `(mode, difficulty, placement, rated)`. `games` = spēļu skaits
  * grupā; `bid*` = solījumu-precizitātes raundu SUMMAS šajā grupā. `PlayerStatsService`
  * no šīm rindām būvē placement-sadali un bid-accuracy kopsummas.
  */
@@ -74,6 +76,8 @@ export interface GameStatsAggregateRow {
   readonly mode: GameMode;
   readonly difficulty: GameDifficulty | null;
   readonly placement: number;
+  /** Multiplayer: whether the statistics count these games. `false` for every single player game. */
+  readonly rated: boolean;
   readonly games: number;
   readonly bidMet: number;
   readonly bidExceeded: number;
@@ -82,7 +86,7 @@ export interface GameStatsAggregateRow {
 
 export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** Games of one kind that ended in one week. Those before the first week asked for are one row for each kind. */
+/** Games of one kind that ended in one week, of multiplayer the rated ones. Those before the first week asked for are one row for each kind. */
 export interface WeekResultsRow {
   readonly mode: GameMode;
   readonly difficulty: GameDifficulty | null;
@@ -93,7 +97,7 @@ export interface WeekResultsRow {
   readonly wins: number;
 }
 
-/** How often an account made one bid, and how often it then took exactly that many tricks. */
+/** How often an account made one bid, and how often it then took exactly that many tricks; in multiplayer in rated games. */
 export interface BidStatsRow {
   readonly mode: GameMode;
   readonly bid: number;
@@ -114,7 +118,7 @@ export interface PlayerStatsStore {
   recordGameResult(record: GameResultRecord): Promise<boolean>;
 
   /**
-   * Lietotāja statistikas agregāts (grupēts pēc mode/difficulty/placement). Tukšs
+   * Lietotāja statistikas agregāts (grupēts pēc mode/difficulty/placement/rated). Tukšs
    * masīvs, ja vēl nav nevienas spēles.
    */
   getPlayerGameStats(userId: string): Promise<readonly GameStatsAggregateRow[]>;
@@ -191,6 +195,20 @@ export function isPlayerStatsStore(value: unknown): value is PlayerStatsStore {
   );
 }
 
+/**
+ * The ids in `player_game_results` of the account's rated multiplayer games. `OutcomeRecorder` leaves an outcome for each
+ * match that is rated and for no other, so the games from before the statistics asked for it are told apart as well.
+ */
+export const ratedGamesSql = (user: string): string => `SELECT 'mp:' || match_id || ':' || user_id AS id FROM match_user_outcomes WHERE user_id = ${user}`;
+
+/** One statement in both dialects. The sums of all multiplayer games are kept beside those of the rated ones for the release before. */
+export const bidStatsSql = (user: "$1" | "?"): string => `
+    SELECT mode, bid,
+           CASE mode WHEN 'mp' THEN rated_played ELSE played END AS played,
+           CASE mode WHEN 'mp' THEN rated_made ELSE made END AS made
+      FROM player_bid_stats
+     WHERE user_id = ${user} AND (mode = 'sp' OR rated_played > 0)`;
+
 /** One statement in both dialects: parameter 1 is the account, 2 where week 0 begins. */
 export function resultsByWeekSql(parameter: "$" | "?"): string {
   // SQLite is given numbers as floating point, and would divide into fractions of a week.
@@ -201,7 +219,7 @@ export function resultsByWeekSql(parameter: "$" | "?"): string {
            COUNT(*) AS games,
            SUM(CASE WHEN placement <= ${WEEKLY_TASK_PLACEMENT_MAX} THEN 1 ELSE 0 END) AS wins
       FROM player_game_results
-     WHERE user_id = ${parameter}1
+     WHERE user_id = ${parameter}1 AND (mode = 'sp' OR id IN (${ratedGamesSql(`${parameter}1`)}))
      GROUP BY 1, 2, 3, 4`;
 }
 

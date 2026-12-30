@@ -146,7 +146,7 @@ export const mpRulesFr: MpRulesDoc = {
     {
       title: "Statistiques",
       blocks: [
-        "Les statistiques ne sont comptabilisées qu'à partir des parties multijoueur où les quatre places sont occupées par quatre joueurs distincts inscrits (connectés)."
+        "Les statistiques multijoueur ne comptabilisent que les parties où les quatre places sont occupées par quatre joueurs distincts inscrits (connectés)."
       ]
     }
   ]

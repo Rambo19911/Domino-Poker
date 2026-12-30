@@ -9,12 +9,15 @@ import type { AdminStore } from "../../src/admin/AdminStore.js";
 import type { AuthStore, UserRecord } from "../../src/auth/AuthStore.js";
 import { integer } from "../../src/cup/cupRows.js";
 import { FASTEST_BOSS_GAME_MS, finishBossTicket, startBossTicket } from "../../src/sp/bossTicket.js";
+import { MpStatsRecorder } from "../../src/stats/MpStatsRecorder.js";
+import { PlayerStatsService } from "../../src/stats/PlayerStatsService.js";
 import { isCoinStore, type CoinStore, type LedgerPart, type SpendInput } from "../../src/storage/CoinStore.js";
 import type { BossTicketPurchase, BossTicketStore } from "../../src/storage/BossTicketStore.js";
 import type { EntryHoldStore } from "../../src/storage/EntryHoldStore.js";
 import { isFinishedGamesStore, type FinishedGamesStore } from "../../src/storage/finishedGames.js";
 import { askToBeFriends, FriendStore, type FriendPerson } from "../../src/storage/FriendStore.js";
 import type { LoadoutStore } from "../../src/storage/LoadoutStore.js";
+import { OutcomeRecorder } from "../../src/storage/OutcomeRecorder.js";
 import { ParcelStore } from "../../src/storage/ParcelStore.js";
 import type { PatronStore } from "../../src/storage/PatronStore.js";
 import type { ProfileStore } from "../../src/storage/ProfileStore.js";
@@ -411,6 +414,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
             placement: 2, roundCount: 7, bidMet: 3, bidExceeded: 2, bidMissed: 2, completedAt: 300
           })
         ).toBe(true);
+        await storage.recordUserMatchOutcome("match-A", "user-1", "win", 300);
 
         const agg = [...(await storage.getPlayerGameStats("user-1"))].sort((a, b) =>
           `${a.mode}|${a.difficulty}|${a.placement}`.localeCompare(
@@ -418,9 +422,9 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           )
         );
         expect(agg).toEqual([
-          { mode: "mp", difficulty: null, placement: 2, games: 1, bidMet: 3, bidExceeded: 2, bidMissed: 2 },
-          { mode: "sp", difficulty: "hard", placement: 3, games: 1, bidMet: 4, bidExceeded: 0, bidMissed: 1 },
-          { mode: "sp", difficulty: "medium", placement: 1, games: 1, bidMet: 5, bidExceeded: 1, bidMissed: 1 }
+          { mode: "mp", difficulty: null, placement: 2, rated: true, games: 1, bidMet: 3, bidExceeded: 2, bidMissed: 2 },
+          { mode: "sp", difficulty: "hard", placement: 3, rated: false, games: 1, bidMet: 4, bidExceeded: 0, bidMissed: 1 },
+          { mode: "sp", difficulty: "medium", placement: 1, rated: false, games: 1, bidMet: 5, bidExceeded: 1, bidMissed: 1 }
         ]);
       });
 
@@ -434,7 +438,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           ).toBe(true);
         }
         expect(await storage.getPlayerGameStats("user-1")).toEqual([
-          { mode: "sp", difficulty: "epic", placement: 1, games: 2, bidMet: 4, bidExceeded: 2, bidMissed: 2 }
+          { mode: "sp", difficulty: "epic", placement: 1, rated: false, games: 2, bidMet: 4, bidExceeded: 2, bidMissed: 2 }
         ]);
       });
 
@@ -481,7 +485,8 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
             await storage.recordGameResult({ ...game, id, ...change });
           }
           const { difficulty: _difficulty, ...mp } = game;
-          await storage.recordGameResult({ ...mp, id: "mp", mode: "mp", completedAt: SINCE + 8 * DAY, placement: 4 });
+          await storage.recordGameResult({ ...mp, id: "mp:m:user-1", mode: "mp", completedAt: SINCE + 8 * DAY, placement: 4 });
+          await storage.recordUserMatchOutcome("m", "user-1", "lose", SINCE + 8 * DAY);
 
           const rows = await storage.getResultsByWeek("user-1", SINCE);
           const byKind = (row: (typeof rows)[number]): string => `${row.mode} ${row.difficulty} ${row.variant} ${row.week}: ${row.wins}/${row.games}`;
@@ -503,6 +508,97 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
             { mode: "sp", bid: 3, played: 2, made: 2 }
           ]);
           expect(await storage.getBidStats("user-2")).toEqual([]);
+        });
+      });
+
+      describe("multiplayer games, as the server records them when they end", () => {
+        const NOTHING = { bidAccuracy: { met: 0, exceeded: 0, missed: 0 }, mp: { p1: 0, p2: 0, p3: 0, p4: 0 }, bids: [], games: 0, longestWinRun: 0 };
+        const FOUR = ["user-1", "user-2", "user-3", "user-4"];
+        let service: PlayerStatsService;
+
+        beforeEach(async () => {
+          for (const id of FOUR.slice(1)) await storage.createUser(makeUser({ id, username: id, usernameNorm: id }));
+          service = new PlayerStatsService({ store: storage });
+        });
+
+        /** A match of one round to its end; `seats`: accounts, guests and bots, in the order of their places. All bid 3, and only the first makes it. */
+        const play = async (matchId: string, seats: readonly string[], at = 5000): Promise<void> => {
+          const written: Promise<boolean>[] = [];
+          const kept = (write: Promise<boolean>): Promise<boolean> => (written.push(write), write);
+          const outcomes = new OutcomeRecorder({ storage: { recordUserMatchOutcome: (...told) => kept(storage.recordUserMatchOutcome(...told)) }, clock: () => at });
+          const results = new MpStatsRecorder({ store: { recordGameResult: (record) => kept(storage.recordGameResult(record)) }, clock: () => at });
+          const players = seats.map((seat, seatIndex) => ({
+            seatIndex,
+            corePlayerId: String(seatIndex + 1),
+            kind: seat === "bot" ? ("bot" as const) : ("human" as const),
+            ...(seat.startsWith("user-") ? { userId: seat } : {})
+          }));
+          const started = makeMatch({ matchId, players });
+          const standings = players.map(({ corePlayerId }) => corePlayerId);
+          await storage.saveMatchStarted(started);
+          for (const recorder of [outcomes, results]) recorder.matchStarted(started);
+          const playerResults = standings.map((playerId) => ({ playerId, bid: 3, tricksWon: playerId === "1" ? 3 : 0 }));
+          results.recordEvents([{ seq: 1, event: { type: "ROUND_RESULT", gameId: matchId, eventSeq: 1, round: 1, playerResults } }]);
+          outcomes.gameOver(matchId, standings);
+          results.gameOver(matchId, standings, []);
+          await Promise.all(written);
+          await storage.saveMatchFinished({ matchId, finishedAt: at });
+        };
+
+        /** What the tab Statistics, with the part that is sold, and the card tell of the player's multiplayer games. */
+        const shown = async (userId = "user-1") => {
+          const { bidAccuracy, mpPlacement: mp } = await service.getStats(userId);
+          const { bids, weeks } = await service.getAdvanced(userId, 5000);
+          return {
+            bidAccuracy,
+            mp,
+            bids: bids.mp.flatMap(({ played, made }, bid) => (played === 0 ? [] : [{ bid, played, made }])),
+            games: weeks.reduce((sum, week) => sum + week.mp.games, 0),
+            longestWinRun: (await storage.getProfileOf(userId))!.longestWinRun
+          };
+        };
+
+        it("count in the statistics when four different registered players sat down, and only then", async () => {
+          await play("bots", ["user-1", "bot", "bot", "bot"]);
+          await play("one bot", ["user-1", "user-2", "user-3", "bot"]);
+          await play("a guest", ["user-1", "user-2", "user-3", "guest"]);
+          await play("one account twice", ["user-1", "user-2", "user-3", "user-3"]);
+          for (const userId of FOUR) expect(await shown(userId)).toEqual(NOTHING);
+
+          await play("four", FOUR);
+          expect(await shown()).toEqual({
+            bidAccuracy: { met: 1, exceeded: 0, missed: 0 },
+            mp: { p1: 1, p2: 0, p3: 0, p4: 0 },
+            bids: [{ bid: 3, played: 1, made: 1 }],
+            games: 1,
+            longestWinRun: 1
+          });
+          expect(await shown("user-4")).toEqual({
+            bidAccuracy: { met: 0, exceeded: 0, missed: 1 },
+            mp: { p1: 0, p2: 0, p3: 0, p4: 1 },
+            bids: [{ bid: 3, played: 1, made: 0 }],
+            games: 1,
+            longestWinRun: 0
+          });
+        });
+
+        it("neither lengthen nor end a run of wins on the card when they do not count", async () => {
+          await play("won 1", FOUR, 1000);
+          await play("lost with bots", ["bot", "user-1", "bot", "bot"], 2000);
+          await play("won 2", FOUR, 3000);
+          expect((await shown()).longestWinRun).toBe(2);
+          for (const at of [4000, 4001]) await play(`won with bots ${at}`, ["user-1", "bot", "bot", "bot"], at);
+          expect((await shown()).longestWinRun).toBe(2);
+        });
+
+        it("are played games all the same: for the tasks, the days, the friends, the list of the Match Analyst and an admin's export", async () => {
+          await play("bots", ["user-1", "bot", "bot", "bot"]);
+          await play("four", FOUR, 6000);
+          expect(await storage.countMpFinishedSince("user-1", 0, 9000)).toBe(2);
+          expect(await storage.countFinishedGames("user-1", 0, 9000)).toBe(2);
+          expect(await storage.countServerGames("user-1")).toBe(2);
+          expect((await storage.listRecentReviews("user-1", 9)).map(({ matchId }) => matchId)).toEqual(["four", "bots"]);
+          expect((await storage.getPlayerGameStats("user-1")).reduce((sum, row) => sum + row.games, 0)).toBe(2);
         });
       });
 
@@ -1882,6 +1978,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
       const play = async (places: readonly number[], more: { readonly userId?: string; readonly mode?: "sp" | "mp"; readonly from?: number } = {}) => {
         const { userId = "user-1", mode = "mp", from = 0 } = more;
         for (const [at, placement] of places.entries()) {
+          if (mode === "mp") await storage.recordUserMatchOutcome(String(from + at), userId, placement <= 2 ? "win" : "lose", from + at);
           await storage.recordGameResult({
             id: `${mode}:${from + at}:${userId}`,
             userId,

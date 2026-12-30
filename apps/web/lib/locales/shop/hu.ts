@@ -161,7 +161,7 @@ export const hu = {
   trophyBossSlayer: "Győzd le a főellenfeleket",
   trophyClubPatron: "Támogass egy Heti kihívást mecénásként",
   trophyClassicChampion: "Nyerj 25 rangsorolt Classic játszmát",
-  trophyWinStreak: "Nyerj 5 többjátékos játszmát egymás után",
+  trophyWinStreak: "Nyerj 5 rangsorolt többjátékos játszmát egymás után",
   trophyHighRoller: "Birtokolj {worth} értékű tárgyakat",
 
   tileRevealed: "Felfedték a kövedet: {tile}",

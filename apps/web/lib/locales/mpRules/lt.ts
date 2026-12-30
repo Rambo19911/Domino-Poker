@@ -146,7 +146,7 @@ export const mpRulesLt: MpRulesDoc = {
     {
       title: "Statistika",
       blocks: [
-        "Statistika skaičiuojama tik iš daugelio žaidėjų žaidimų, kuriuose visas keturias vietas užima keturi skirtingi registruoti (prisijungę) žaidėjai."
+        "Daugelio žaidėjų režimo statistika skaičiuojama tik iš žaidimų, kuriuose visas keturias vietas užima keturi skirtingi registruoti (prisijungę) žaidėjai."
       ]
     }
   ]

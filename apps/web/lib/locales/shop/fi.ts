@@ -161,7 +161,7 @@ export const fi = {
   trophyBossSlayer: "Päihitä pomot",
   trophyClubPatron: "Ryhdy Viikkohaasteen tukijaksi",
   trophyClassicChampion: "Voita 25 rankattua Classic-peliä",
-  trophyWinStreak: "Voita 5 moninpeliä peräkkäin",
+  trophyWinStreak: "Voita 5 rankattua moninpeliä peräkkäin",
   trophyHighRoller: "Omista esineitä {worth} kolikon arvosta",
 
   tileRevealed: "Laattasi {tile} paljastettiin",

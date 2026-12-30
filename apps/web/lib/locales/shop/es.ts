@@ -161,7 +161,7 @@ export const es = {
   trophyBossSlayer: "Derrota a los jefes",
   trophyClubPatron: "Apoya un Desafío semanal como mecenas",
   trophyClassicChampion: "Gana 25 partidas clasificatorias de Classic",
-  trophyWinStreak: "Gana 5 partidas multijugador seguidas",
+  trophyWinStreak: "Gana 5 partidas multijugador clasificatorias seguidas",
   trophyHighRoller: "Ten artículos por valor de {worth}",
 
   tileRevealed: "Se reveló tu {tile}",

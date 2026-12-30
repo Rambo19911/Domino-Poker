@@ -146,7 +146,7 @@ export const mpRulesSk: MpRulesDoc = {
     {
       title: "Štatistiky",
       blocks: [
-        "Štatistiky sa počítajú len z hier pre viac hráčov, kde všetky štyri miesta obsadia štyria odlišní registrovaní (prihlásení) hráči."
+        "Štatistiky režimu pre viac hráčov sa počítajú len z hier, v ktorých všetky štyri miesta obsadia štyria odlišní registrovaní (prihlásení) hráči."
       ]
     }
   ]

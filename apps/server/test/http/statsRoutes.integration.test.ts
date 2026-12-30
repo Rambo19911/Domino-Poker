@@ -99,6 +99,7 @@ describe("Stats HTTP route (integration)", () => {
       id: `mp:m:${id}`, userId: id, mode: "mp",
       placement: 2, roundCount: 7, bidMet: 4, bidExceeded: 2, bidMissed: 1, completedAt: 4
     });
+    await storage.recordUserMatchOutcome("m", id, "win", 4);
 
     const res = await getStats(token);
     expect(res.status).toBe(200);
@@ -130,15 +131,17 @@ describe("Stats HTTP route (integration)", () => {
       for (const item of items) await wallet.purchaseItem(userId, item, 1, "bot_purchase");
     }
 
-    /** One game; its rounds are written as bid and `+` for made, `-` for not: `"0+ 2- 2+"`. */
+    /** One game, in multiplayer a rated one; its rounds are written as bid and `+` for made, `-` for not: `"0+ 2- 2+"`. */
     let count = 0;
-    function played(userId: string, kind: "medium" | "hard" | "epic" | "bosses" | "mp", placement: number, completedAt: number, bids = "1+"): Promise<boolean> {
+    async function played(userId: string, kind: "medium" | "hard" | "epic" | "bosses" | "mp", placement: number, completedAt: number, bids = "1+"): Promise<boolean> {
       const rounds = bids.split(" ").map((round) => ({ bid: Number(round[0]), made: round[1] === "+" }));
       const bidMet = rounds.filter((round) => round.made).length;
+      const matchId = `game-${(count += 1)}`;
+      if (kind === "mp") await storage.recordUserMatchOutcome(matchId, userId, placement <= 2 ? "win" : "lose", completedAt);
       const game: GameResultRecord = {
-        id: `game-${(count += 1)}`, userId, mode: kind === "mp" ? "mp" : "sp", placement, completedAt,
+        id: `${kind === "mp" ? "mp" : "sp"}:${matchId}:${userId}`, userId, mode: kind === "mp" ? "mp" : "sp", placement, completedAt,
         roundCount: rounds.length, bidMet, bidExceeded: 0, bidMissed: rounds.length - bidMet, rounds,
-        ...(kind === "mp" ? {} : { difficulty: kind === "bosses" ? "epic" : kind }),
+        ...(kind === "mp" ? { rated: true } : { difficulty: kind === "bosses" ? "epic" : kind }),
         ...(kind === "bosses" ? { variant: "weekly_bosses" } : {})
       };
       return storage.recordGameResult(game);

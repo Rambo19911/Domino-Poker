@@ -161,7 +161,7 @@ export const no = {
   trophyBossSlayer: "Slå bossene",
   trophyClubPatron: "Støtt Ukens utfordring som støttespiller",
   trophyClassicChampion: "Vinn 25 rangerte Classic-spill",
-  trophyWinStreak: "Vinn 5 flerspillerpartier på rad",
+  trophyWinStreak: "Vinn 5 rangerte flerspillerpartier på rad",
   trophyHighRoller: "Ha varer verdt {worth}",
 
   tileRevealed: "Din {tile} ble avslørt",
