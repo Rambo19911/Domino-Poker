@@ -5857,8 +5857,10 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
             await openLines();
             const [first, , second, , again] = await Promise.allSettled([invest(goes, teamId, 700, "at once", at), other(), invest(stays, teamId, 50, "stays", at), teams.closeDays(teamId, at), invest(goes, teamId, 700, "at once", at)]);
             expect(rejected([first, second, again])).toEqual([]);
-            const taken = [first, second].map((answer) => (answer.status === "fulfilled" && typeof answer.value === "object" ? answer.value.amount : 0));
-            if (taken[0] === 0) expect(["not_member", "gone"]).toContain((first as PromiseFulfilledResult<unknown>).value);
+            const tookBy = (answer: PromiseSettledResult<unknown>): number => (answer.status === "fulfilled" && typeof answer.value === "object" ? (answer.value as { readonly amount: number }).amount : 0);
+            for (const press of [first, again]) if (tookBy(press) === 0) expect(["not_member", "gone"]).toContain((press as PromiseFulfilledResult<unknown>).value);
+            // One press, sent twice, and either may be the one that comes first: an account that is deleted between the two hears nothing of its coins.
+            const taken = [Math.max(tookBy(first), tookBy(again)), tookBy(second)];
             seen.add(`${round % 5} ${taken[0] !== 0}`);
 
             expect((await crystalOf(teamId)).invested).toBe(3_000_000 + taken[0]! + taken[1]!);
