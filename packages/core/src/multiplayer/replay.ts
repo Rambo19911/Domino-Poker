@@ -21,9 +21,10 @@ export function replayEvents(
   events: readonly MultiplayerEvent[],
   seed: string,
   numberOfRounds?: number,
-  lightningSetup?: LightningSetup
+  lightningSetup?: LightningSetup,
+  dealers?: readonly number[]
 ): GameState {
-  return replaySteps(events, seed, numberOfRounds, lightningSetup).at(-1)!.state;
+  return replaySteps(events, seed, numberOfRounds, lightningSetup, dealers).at(-1)!.state;
 }
 
 /**
@@ -31,19 +32,24 @@ export function replayEvents(
  *
  * `lightningSetup`: the owners the game was created with. Without them, or with
  * others, a recorded `TILE_REVEALED` does not fit and the replay stops there.
+ *
+ * `dealers`: the dealers the game was created with, if they were named. Without
+ * them, or with others, the first bid of a round does not fit.
  */
 export function replaySteps(
   events: readonly MultiplayerEvent[],
   seed: string,
   numberOfRounds?: number,
-  lightningSetup?: LightningSetup
+  lightningSetup?: LightningSetup,
+  dealers?: readonly number[]
 ): readonly [ReplayStep, ...ReplayStep[]] {
   // `numberOfRounds` jānodod, ja oriģinālā spēle nelietoja noklusējuma kārtu skaitu
   // (citādi `totalRounds` diverģē un `ROUND_RESULT`/`GAME_OVER` pārejas nesakrīt).
   const setup = createMultiplayerGameSetup({
     gameId: events[0]?.gameId ?? "replay",
     seed,
-    ...(numberOfRounds !== undefined ? { numberOfRounds } : {})
+    ...(numberOfRounds !== undefined ? { numberOfRounds } : {}),
+    dealers
   });
   let state = setup.state;
   let lightning = startLightning(lightningSetup, state);
@@ -64,7 +70,7 @@ export function replaySteps(
     }
 
     const before = state;
-    state = applyReplayEvent(before, event, seed);
+    state = applyReplayEvent(before, event, seed, dealers);
     if (lightning !== undefined) {
       ({ lightning, hit: owed } = replayLightning(lightning, event, before, state));
     }
@@ -99,7 +105,8 @@ function isSameReveal(owed: TileRevealed | undefined, told: TileRevealed | undef
 function applyReplayEvent(
   state: GameState,
   event: MultiplayerEvent,
-  seed: string
+  seed: string,
+  dealers: readonly number[] | undefined
 ): GameState {
   switch (event.type) {
     case "TURN_STARTED":
@@ -160,7 +167,8 @@ function applyReplayEvent(
         state,
         state.currentRound >= state.totalRounds
           ? []
-          : shuffleMultiplayerDominoSet(`${seed}:round:${state.currentRound + 1}`)
+          : shuffleMultiplayerDominoSet(`${seed}:round:${state.currentRound + 1}`),
+        dealers
       );
 
     case "GAME_OVER": {

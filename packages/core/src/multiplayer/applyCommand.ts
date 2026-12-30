@@ -541,7 +541,7 @@ function applyStartNextRound(
       : shuffleMultiplayerDominoSet(
           command.deckSeed ?? `${state.seed}:round:${state.coreState.currentRound + 1}`
         );
-  const nextCoreState = startNextRound(state.coreState, nextRoundDeck);
+  const nextCoreState = startNextRound(state.coreState, nextRoundDeck, state.dealers);
   if (nextCoreState === state.coreState) {
     return fail(state, "next_round_rejected", "Next round was rejected by core rules.");
   }
@@ -818,7 +818,8 @@ function applyCreateGame(
       numberOfRounds: command.numberOfRounds,
       humanSeatIndices: command.humanSeatIndices,
       turnDurationMs: command.turnDurationMs,
-      dealerIndex: command.dealerIndex
+      dealerIndex: command.dealerIndex,
+      dealers: command.dealers
     });
     const lightning = startLightning(lightningOwners(command.lightning, setup.state), setup.state);
     const eye = createEye(eyeTeams(command.eye, setup.state));

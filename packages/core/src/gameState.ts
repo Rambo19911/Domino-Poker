@@ -334,9 +334,11 @@ export function completeTrick(state: GameState): GameState {
   return nextState;
 }
 
+/** `dealers`: the seat that deals each round, the first round first. Left out, whoever won the round deals the next. */
 export function startNextRound(
   state: GameState,
-  deck: readonly DominoTile[] = shuffleSet()
+  deck: readonly DominoTile[] = shuffleSet(),
+  dealers?: readonly number[]
 ): GameState {
   if (state.phase !== "roundEnd") return state;
 
@@ -346,10 +348,8 @@ export function startNextRound(
 
   const validatedDeck = validateRoundDeck(deck, state.players.length);
 
-  const dealerIndex =
-    state.lastRoundWinnerIndex !== undefined
-      ? state.lastRoundWinnerIndex
-      : state.dealerIndex;
+  // Rounds count from 1 and the list from 0, so the round just over stands at the place of the next one.
+  const dealerIndex = dealers?.[state.currentRound] ?? state.lastRoundWinnerIndex ?? state.dealerIndex;
 
   const resetPlayers = state.players.map(resetPlayerRound);
   return {

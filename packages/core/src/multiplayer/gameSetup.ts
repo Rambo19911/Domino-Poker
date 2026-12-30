@@ -1,3 +1,4 @@
+import { SEATS } from "../classic/seats";
 import { createNewGame } from "../gameState";
 import type { DominoTile, GameState } from "../types";
 import { createDealRng, shuffleMultiplayerDominoSet } from "./determinism";
@@ -6,12 +7,15 @@ const defaultNumberOfRounds = 7;
 /** Noklusējuma turna ilgums (ms), ja `CREATE_GAME` to nenorāda. */
 export const DEFAULT_TURN_DURATION_MS = 10_000;
 const MIN_TURN_DURATION_MS = 100;
-const MAX_TURN_DURATION_MS = 600_000;
+/** A day, for a game without a clock for the move. Rooms and the Weekly Cup have shorter limits of their own. */
+const MAX_TURN_DURATION_MS = 86_400_000;
 
 export interface MultiplayerGameMetadata {
   readonly gameId: string;
   readonly seed: string;
   readonly dealerIndex: number;
+  /** Missing in a game whose rounds are dealt by the winner of the round before. */
+  readonly dealers?: readonly number[] | undefined;
   readonly initialDeck: readonly DominoTile[];
   /** Turna ilgums (ms) — no kā tiek rēķināts `deadlineAt`. */
   readonly turnDurationMs: number;
@@ -29,7 +33,9 @@ export interface CreateMultiplayerGameOptions {
   readonly playerName?: string | undefined;
   readonly numberOfRounds?: number | undefined;
   readonly dealerIndex?: number | undefined;
-  /** Turna ilgums (ms); noklusējums 10000. Validēts diapazonā [100, 600000]. */
+  /** The seat that deals each round, one for every round. Instead of `dealerIndex`, not beside it. */
+  readonly dealers?: readonly number[] | undefined;
+  /** Turna ilgums (ms); noklusējums 10000. Validēts diapazonā [100, 86400000]. */
   readonly turnDurationMs?: number | undefined;
   /**
    * Sēdvietu indeksi (0-bāzes), kuros sēž **cilvēki**; pārējie ir AI boti.
@@ -49,12 +55,14 @@ export function createMultiplayerGameSetup(
     options.seed ?? createGeneratedSeed(options.createSeed)
   );
   const initialDeck = shuffleMultiplayerDominoSet(seed);
-  const dealerIndex = options.dealerIndex ?? deriveDealerIndex(seed, 4);
+  const numberOfRounds = options.numberOfRounds ?? defaultNumberOfRounds;
+  const dealers = validateDealers(options, numberOfRounds);
+  const dealerIndex = dealers?.[0] ?? options.dealerIndex ?? deriveDealerIndex(seed, 4);
   const turnDurationMs = validateTurnDuration(options.turnDurationMs);
 
   const baseState = createNewGame({
     playerName: options.playerName,
-    numberOfRounds: options.numberOfRounds ?? defaultNumberOfRounds,
+    numberOfRounds,
     dealerIndex,
     deck: initialDeck
   });
@@ -69,6 +77,7 @@ export function createMultiplayerGameSetup(
       gameId,
       seed,
       dealerIndex,
+      ...(dealers ? { dealers } : {}),
       initialDeck,
       turnDurationMs
     }
@@ -77,7 +86,7 @@ export function createMultiplayerGameSetup(
 
 /**
  * Validē turna ilgumu (ms). Noklusējums 10000; jābūt veselam skaitlim diapazonā
- * [100, 600000]. Tas NEIETEKMĒ maisīšanu/izdali (determinisms saglabājas).
+ * [100, 86400000]. Tas NEIETEKMĒ maisīšanu/izdali (determinisms saglabājas).
  */
 function validateTurnDuration(value: number | undefined): number {
   if (value === undefined) {
@@ -119,6 +128,25 @@ function applyHumanSeats(state: GameState, humanSeatIndices: readonly number[]):
       };
     })
   };
+}
+
+/** Every round needs its dealer: with one missing the winner would deal it, and a replay would not know why. */
+function validateDealers(
+  { dealers, dealerIndex }: CreateMultiplayerGameOptions,
+  numberOfRounds: number
+): readonly number[] | undefined {
+  if (dealers === undefined) return undefined;
+  if (dealerIndex !== undefined) {
+    throw new Error("Name the dealers or the first dealer (dealerIndex), not both.");
+  }
+  if (dealers.length !== numberOfRounds) {
+    throw new Error(`dealers must name one for each of the ${numberOfRounds} rounds. Received ${dealers.length}.`);
+  }
+  const wrong = dealers.findIndex((dealer) => !SEATS.some((seat) => seat === dealer));
+  if (wrong !== -1) {
+    throw new Error(`Each of the dealers must be a seat from 0 to 3. Received ${dealers[wrong]} for round ${wrong + 1}.`);
+  }
+  return dealers;
 }
 
 function deriveDealerIndex(seed: string, playerCount: number): number {

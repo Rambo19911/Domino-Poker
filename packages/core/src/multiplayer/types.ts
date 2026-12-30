@@ -41,6 +41,8 @@ export interface MultiplayerGameState {
   readonly players: readonly MultiplayerPlayerState[];
   readonly currentTurn?: MultiplayerTurnState | undefined;
   readonly eventSeq: number;
+  /** The seat that deals each round, if named in advance: a secret, no view and no event tells it. Missing in every other game. */
+  readonly dealers?: readonly number[] | undefined;
   /** Missing in a game nobody owns Lightning in. */
   readonly lightning?: LightningState | undefined;
   /** Missing in a game nobody has Crystal Eye in. A secret, and never told by an event. */
@@ -63,6 +65,7 @@ export function createInitialMultiplayerGameState(
       autoPlayEnabled: false,
       connectionState: player.isAI ? "disconnected" : "connected"
     })),
-    eventSeq: 0
+    eventSeq: 0,
+    ...(setup.metadata.dealers ? { dealers: setup.metadata.dealers } : {})
   };
 }

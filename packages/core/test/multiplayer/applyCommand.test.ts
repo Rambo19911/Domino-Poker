@@ -1277,13 +1277,18 @@ describe("applyCommand CREATE_GAME turnDurationMs (Phase 12.1)", () => {
     expect(deadlineFor(state, 1000)).toBe(4000);
   });
 
-  it("rejects an out-of-range turnDurationMs (does not create the game)", () => {
+  it("takes a tenth of a second as the shortest and, for a game without a clock, a day as the longest", () => {
+    expect(deadlineFor(createWithDuration(100), 1000)).toBe(1100);
+    expect(deadlineFor(createWithDuration(86_400_000), 1000)).toBe(86_401_000);
+  });
+
+  it.each([99, 86_400_001])("rejects an out-of-range turnDurationMs of %i (does not create the game)", (turnDurationMs) => {
     const result = applyCommand(undefined, {
       type: "CREATE_GAME",
       gameId: "game-bad",
       requestId: "req-bad",
       seed: "seed-1",
-      turnDurationMs: 50
+      turnDurationMs
     });
     expect(result.nextState).toBeUndefined();
     expect(result.errors[0]?.code).toBe("create_game_failed");

@@ -18,7 +18,7 @@ const BASE = { gameId: "game-1", requestId: "request" };
 
 type CreateCommand = Extract<MultiplayerCommand, { readonly type: "CREATE_GAME" }>;
 
-export interface GameOptions extends Pick<CreateCommand, "eye"> {
+export interface GameOptions extends Pick<CreateCommand, "eye" | "dealers"> {
   readonly seed: string;
   readonly numberOfRounds?: number;
   readonly lightning?: LightningSetup;

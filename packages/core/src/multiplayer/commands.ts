@@ -60,6 +60,12 @@ export interface CreateGameCommand extends MultiplayerCommandBase<"CREATE_GAME">
    * chooses it, as it always did. It changes nobody's tiles.
    */
   readonly dealerIndex?: number | undefined;
+  /**
+   * The seat that deals each round, one for every round, instead of `dealerIndex`.
+   * Left out, whoever won a round deals the next. It changes nobody's tiles. A
+   * replay needs the same list: no event tells who deals.
+   */
+  readonly dealers?: readonly number[] | undefined;
   /** The people who own Lightning, by seat, and the seed it picks tiles from. It changes nobody's tiles. */
   readonly lightning?: LightningSetup | undefined;
   /** The teams at the table that have Crystal Eye, by seat, and the seed of its backs. It changes nobody's tiles. */

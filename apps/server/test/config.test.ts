@@ -366,9 +366,10 @@ describe("loadServerConfig", () => {
   });
 
   it("rejects an out-of-range TURN_DURATION_MS", () => {
-    expect(() => loadServerConfig({ TURN_DURATION_MS: "50" }, missingEnvPath)).toThrow(
-      "TURN_DURATION_MS must be an integer"
-    );
+    // The engine takes a day for the league; a room never does.
+    for (const TURN_DURATION_MS of ["50", "600001", "86400000"]) {
+      expect(() => loadServerConfig({ TURN_DURATION_MS }, missingEnvPath)).toThrow("TURN_DURATION_MS must be an integer");
+    }
   });
 
   it("accepts HTTP_PORT as an alias for SERVER_PORT", () => {
