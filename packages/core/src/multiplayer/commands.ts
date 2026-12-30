@@ -1,5 +1,7 @@
+import type { Seat } from "../classic/types";
 import type { LightningSetup } from "../reveal";
 import type { DominoTile } from "../types";
+import type { EyeSetup } from "./eye";
 
 /**
  * MP komandu kontrakts. UZMANĪBU (m3): NE visas šeit deklarētās komandas apstrādā
@@ -23,6 +25,7 @@ export const multiplayerCommandTypes = [
   "START_TURN",
   "SUBMIT_BID",
   "SUBMIT_MOVE",
+  "OPEN_EYE",
   "TURN_TIMEOUT",
   "ENABLE_AUTO_PLAY",
   "DISABLE_AUTO_PLAY",
@@ -59,6 +62,8 @@ export interface CreateGameCommand extends MultiplayerCommandBase<"CREATE_GAME">
   readonly dealerIndex?: number | undefined;
   /** The people who own Lightning, by seat, and the seed it picks tiles from. It changes nobody's tiles. */
   readonly lightning?: LightningSetup | undefined;
+  /** The teams at the table that have Crystal Eye, by seat, and the seed of its backs. It changes nobody's tiles. */
+  readonly eye?: EyeSetup | undefined;
 }
 
 export interface AddPlayerCommand extends MultiplayerCommandBase<"ADD_PLAYER"> {
@@ -108,6 +113,17 @@ export interface SubmitMoveCommand extends MultiplayerCommandBase<"SUBMIT_MOVE">
   readonly declaredNumber?: number | undefined;
 }
 
+/** A press on a back in the own turn, which goes on. It tells no event: what lies there is only in the snapshots. */
+export interface OpenEyeCommand extends MultiplayerCommandBase<"OPEN_EYE"> {
+  readonly playerId: string;
+  readonly turnId: string;
+  readonly now: number;
+  /** The seat whose back was pressed. */
+  readonly target: Seat;
+  /** Which of its backs, from 0, as the player's own snapshot leaves them: without `revealed` and `eyeTiles`. */
+  readonly back: number;
+}
+
 export interface TurnTimeoutCommand extends MultiplayerCommandBase<"TURN_TIMEOUT"> {
   readonly turnId: string;
   readonly now: number;
@@ -155,6 +171,7 @@ export type MultiplayerCommand =
   | StartTurnCommand
   | SubmitBidCommand
   | SubmitMoveCommand
+  | OpenEyeCommand
   | TurnTimeoutCommand
   | EnableAutoPlayCommand
   | DisableAutoPlayCommand

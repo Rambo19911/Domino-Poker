@@ -1,3 +1,5 @@
+import { SEATS } from "../classic/seats";
+import type { Seat } from "../classic/types";
 import { chargedTile, type RevealedTile } from "../reveal";
 import type {
   DominoTile,
@@ -6,6 +8,7 @@ import type {
   Player,
   TrickValidation
 } from "../types";
+import { eyedCounts, eyedOf, ownEyeOf, tilesSeenBy, type OwnEye } from "./eye";
 import type {
   MultiplayerConnectionState,
   MultiplayerGameState,
@@ -68,18 +71,29 @@ export interface PublicSnapshot {
   readonly turnId?: string | undefined;
   /** Tiles Lightning turned up that are still in a hand. Missing when there are none. */
   readonly revealed?: readonly RevealedTile[] | undefined;
+  /**
+   * How many tiles of each seat somebody has open with Crystal Eye: neither which nor who. Missing
+   * when there are none, also in a game with the Eye: that somebody has it is not told before.
+   */
+  readonly eyed?: readonly [number, number, number, number] | undefined;
 }
 
 /**
- * Konkrēta spēlētāja personīgais skats: publiskais state + **tikai šī**
- * spēlētāja privātā roka + aktīvā gājiena deadline. Citu spēlētāju kauliņi
- * šeit nekad neparādās.
+ * One player's own view: what everybody sees, this player's hand, and what only
+ * this player is told of Lightning and Crystal Eye. Of the others' hidden tiles
+ * it holds none but those in `eyeTiles`.
  */
 export interface PlayerSnapshot extends PublicSnapshot {
   readonly viewerPlayerId: string;
   readonly hand: readonly DominoTile[];
   /** The viewer's own charged tile (Lightning), while it is in the hand. */
   readonly chargedTile?: DominoTile | undefined;
+  /** Tiles of others the viewer's team has open with Crystal Eye. As secret as `hand`. Missing when there are none. */
+  readonly eyeTiles?: readonly RevealedTile[] | undefined;
+  /** The viewer's own tiles that somebody has open, a team mate or a stranger. Missing when there are none. */
+  readonly ownEyed?: readonly DominoTile[] | undefined;
+  /** How the viewer's own Eye stands: `ready` exactly when `OPEN_EYE` would be taken. Missing when the viewer has none. */
+  readonly ownEye?: OwnEye | undefined;
 }
 
 /**
@@ -89,6 +103,7 @@ export function createPublicSnapshot(state: MultiplayerGameState): PublicSnapsho
   const core = state.coreState;
   const playerStatusById = indexPlayerStateById(state.players);
   const revealed = state.lightning?.revealed ?? [];
+  const eyed = eyedCounts(state);
 
   return {
     gameId: state.gameId,
@@ -113,23 +128,21 @@ export function createPublicSnapshot(state: MultiplayerGameState): PublicSnapsho
     eventSeq: state.eventSeq,
     deadlineAt: state.currentTurn?.deadlineAt,
     turnId: state.currentTurn?.turnId,
-    ...(revealed.length > 0
-      ? { revealed: revealed.map(({ seat, tile }) => ({ seat, tile: cloneTile(tile) })) }
-      : {})
+    ...(revealed.length > 0 ? { revealed: revealed.map(cloneRevealed) } : {}),
+    ...(eyed.some((count) => count > 0) ? { eyed } : {})
   };
 }
 
 /**
- * Izveido konkrētā spēlētāja personīgo snapshotu. Satur publisko state un
- * **tikai** šī spēlētāja roku; pretinieku kauliņi netiek atklāti.
+ * The view of one player. Never send it to anybody else.
  */
 export function createPlayerSnapshot(
   state: MultiplayerGameState,
   playerId: string
 ): PlayerSnapshot {
-  const seat = state.coreState.players.findIndex((player) => player.id === playerId);
-  const viewer = state.coreState.players[seat];
-  if (!viewer) {
+  const { players } = state.coreState;
+  const seat = SEATS.find((one) => players[one]?.id === playerId);
+  if (seat === undefined) {
     throw new Error(`createPlayerSnapshot: unknown playerId ${playerId}.`);
   }
 
@@ -137,8 +150,24 @@ export function createPlayerSnapshot(
   return {
     ...createPublicSnapshot(state),
     viewerPlayerId: playerId,
-    hand: viewer.hand.map(cloneTile),
-    ...(charged ? { chargedTile: cloneTile(charged) } : {})
+    hand: players[seat]!.hand.map(cloneTile),
+    ...(charged ? { chargedTile: cloneTile(charged) } : {}),
+    ...privateEye(state, seat)
+  };
+}
+
+/** What only the seat itself is told of Crystal Eye: nothing at all where there is nothing to tell. */
+function privateEye(
+  state: MultiplayerGameState,
+  seat: Seat
+): Pick<PlayerSnapshot, "eyeTiles" | "ownEyed" | "ownEye"> {
+  const eyeTiles = tilesSeenBy(state, seat);
+  const ownEyed = eyedOf(state, seat);
+  const ownEye = ownEyeOf(state, seat, state.currentTurn !== undefined);
+  return {
+    ...(eyeTiles.length > 0 ? { eyeTiles: eyeTiles.map(cloneRevealed) } : {}),
+    ...(ownEyed.length > 0 ? { ownEyed: ownEyed.map(cloneTile) } : {}),
+    ...(ownEye !== undefined ? { ownEye } : {})
   };
 }
 
@@ -184,6 +213,10 @@ function cloneTrick(trick: readonly PlayedTile[]): readonly PlayedTile[] {
 
 function cloneTile(tile: DominoTile): DominoTile {
   return { side1: tile.side1, side2: tile.side2 };
+}
+
+function cloneRevealed({ seat, tile }: RevealedTile): RevealedTile {
+  return { seat, tile: cloneTile(tile) };
 }
 
 function cloneOptionalTile(tile: DominoTile | undefined): DominoTile | undefined {

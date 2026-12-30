@@ -84,14 +84,22 @@ export function openedByTeam(eye: EyeState, round: number, seat: Seat): readonly
   return eye.opened.filter((one) => one.round === round && eye.teams[one.by] === eye.teams[seat]);
 }
 
+/** Whether the seat has had its use of the round that is being played. When the round is over, none counts any more. */
+export function isSpent(eye: EyeState, game: GameState, seat: Seat): boolean {
+  return isRoundRunning(game) && eye.opened.some((one) => one.round === game.currentRound && one.by === seat);
+}
+
+function isRoundRunning({ phase }: GameState): boolean {
+  return phase === "bidding" || phase === "playing";
+}
+
 function refusalOf(eye: EyeState, game: GameState, seat: Seat): EyeRefusal | undefined {
   if (eye.teams[seat] === null) return "no_eye";
-  if (game.phase !== "bidding" && game.phase !== "playing") return "round_over";
+  if (!isRoundRunning(game)) return "round_over";
   // A full trick still names who closed it as the current player, until it is taken away.
   const isTrickFull = game.currentTrick.length === game.players.length;
   if (game.currentPlayerIndex !== seat || isTrickFull) return "not_your_turn";
-  const hasUsed = eye.opened.some((one) => one.round === game.currentRound && one.by === seat);
-  return hasUsed ? "used" : undefined;
+  return isSpent(eye, game, seat) ? "used" : undefined;
 }
 
 function tilesUnderBacks(eye: EyeState, { coreState, lightning }: EyeGame, seat: Seat, target: Seat): readonly DominoTile[] {

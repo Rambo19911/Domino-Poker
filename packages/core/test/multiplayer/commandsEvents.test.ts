@@ -19,6 +19,7 @@ describe("multiplayer command and event types", () => {
       "START_TURN",
       "SUBMIT_BID",
       "SUBMIT_MOVE",
+      "OPEN_EYE",
       "TURN_TIMEOUT",
       "ENABLE_AUTO_PLAY",
       "DISABLE_AUTO_PLAY",

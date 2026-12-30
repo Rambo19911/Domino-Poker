@@ -1,3 +1,6 @@
+import { SEATS } from "../classic/seats";
+import type { Seat } from "../classic/types";
+import { openTile } from "../eye";
 import { completeTrick, getWinner, makeBid, playTile, startNextRound } from "../gameState";
 import { parseLightningSetup, type LightningSetup } from "../reveal";
 import type { DominoTile, GameState } from "../types";
@@ -5,6 +8,7 @@ import { autoMove } from "./autoMove";
 import { legalBids } from "./legalBids";
 import type { MultiplayerCommand } from "./commands";
 import type { MultiplayerEvent } from "./events";
+import { createEye, parseEyeSetup, type EyeSetup } from "./eye";
 import { shuffleMultiplayerDominoSet } from "./determinism";
 import { createMultiplayerGameSetup } from "./gameSetup";
 import {
@@ -56,6 +60,10 @@ export function applyCommand(
     case "SUBMIT_MOVE":
       return requireExistingState(state, command, (currentState) =>
         applySubmitMove(currentState, command)
+      );
+    case "OPEN_EYE":
+      return requireExistingState(state, command, (currentState) =>
+        applyOpenEye(currentState, command)
       );
     case "TURN_TIMEOUT":
       return requireExistingState(state, command, (currentState) =>
@@ -773,6 +781,27 @@ function applySubmitBid(
   }
 }
 
+/**
+ * A back was pressed. The answer is in the state alone: events go to every seat
+ * and are stored. The turn goes on, and no event number is used up.
+ */
+function applyOpenEye(
+  state: MultiplayerGameState,
+  command: Extract<MultiplayerCommand, { readonly type: "OPEN_EYE" }>
+): MultiplayerApplyResult {
+  const turnError = validateOwnTurn(state, command.turnId, command.playerId, command.now, "eye");
+  if (turnError) {
+    return fail(state, turnError.code, turnError.message);
+  }
+
+  // A running turn is always the current player's.
+  const seat = state.coreState.currentPlayerIndex as Seat;
+  const answer = openTile(state, seat, command.target, command.back);
+  return answer.ok
+    ? ok({ ...state, eye: answer.eye }, [])
+    : fail(state, answer.reason, `OPEN_EYE was refused: ${answer.reason}.`);
+}
+
 function applyCreateGame(
   state: MultiplayerGameState | undefined,
   command: Extract<MultiplayerCommand, { readonly type: "CREATE_GAME" }>
@@ -792,23 +821,43 @@ function applyCreateGame(
       dealerIndex: command.dealerIndex
     });
     const lightning = startLightning(lightningOwners(command.lightning, setup.state), setup.state);
-    return ok({ ...createInitialMultiplayerGameState(setup), ...(lightning ? { lightning } : {}) }, []);
+    const eye = createEye(eyeTeams(command.eye, setup.state));
+    return ok(
+      { ...createInitialMultiplayerGameState(setup), ...(lightning ? { lightning } : {}), ...(eye ? { eye } : {}) },
+      []
+    );
   } catch (error) {
     return fail(undefined, "create_game_failed", getErrorMessage(error));
   }
 }
 
-/** The owners as the command names them. Lightning is for people: a bot's seat is refused. */
+/** The owners as the command names them. */
 function lightningOwners(input: LightningSetup | undefined, state: GameState): LightningSetup | undefined {
   if (input === undefined) return undefined;
   const setup = parseLightningSetup(input);
   if (setup === undefined) {
     throw new Error("Lightning needs a non-empty seed and different seats from 0 to 3.");
   }
-  if (setup.seats.some((seat) => state.players[seat]?.isAI !== false)) {
-    throw new Error("Lightning can only belong to a person's seat.");
-  }
+  requirePeople("Lightning", setup.seats, state);
   return setup;
+}
+
+/** The teams as the command names them. */
+function eyeTeams(input: EyeSetup | undefined, state: GameState): EyeSetup | undefined {
+  if (input === undefined) return undefined;
+  const setup = parseEyeSetup(input);
+  if (setup === undefined) {
+    throw new Error("Crystal Eye needs a non-empty seed and a team's number or null for each of the four seats.");
+  }
+  requirePeople("Crystal Eye", SEATS.filter((seat) => setup.teams[seat] !== null), state);
+  return setup;
+}
+
+/** Both are for people: a bot's seat is refused. */
+function requirePeople(power: "Lightning" | "Crystal Eye", seats: readonly Seat[], state: GameState): void {
+  if (seats.some((seat) => state.players[seat]?.isAI !== false)) {
+    throw new Error(`${power} can only belong to a person's seat.`);
+  }
 }
 
 function validateTurnAction(
@@ -818,6 +867,29 @@ function validateTurnAction(
   now: number,
   actionType: "SUBMIT_BID" | "SUBMIT_MOVE" | "TURN_TIMEOUT",
   actionLabel: "bid" | "move" | "timeout"
+): MultiplayerApplyError | undefined {
+  const turnError = validateOwnTurn(state, turnId, playerId, now, actionLabel);
+  if (turnError) {
+    return turnError;
+  }
+
+  if (!state.currentTurn?.allowedActionTypes.includes(actionType)) {
+    return {
+      code: "action_not_allowed",
+      message: `${actionLabel} is not allowed for the current turn.`
+    };
+  }
+
+  return undefined;
+}
+
+/** `playerId` acts in its own running turn, before the deadline. */
+function validateOwnTurn(
+  state: MultiplayerGameState,
+  turnId: string,
+  playerId: string,
+  now: number,
+  actionLabel: "bid" | "move" | "timeout" | "eye"
 ): MultiplayerApplyError | undefined {
   const turn = state.currentTurn;
   if (!turn) {
@@ -852,13 +924,6 @@ function validateTurnAction(
     return {
       code: "wrong_player",
       message: `Player ${playerId} does not own the current turn.`
-    };
-  }
-
-  if (!turn.allowedActionTypes.includes(actionType)) {
-    return {
-      code: "action_not_allowed",
-      message: `${actionLabel} is not allowed for the current turn.`
     };
   }
 

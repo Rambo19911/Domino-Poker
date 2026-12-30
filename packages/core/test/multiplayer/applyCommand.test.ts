@@ -580,6 +580,19 @@ describe("applyCommand", () => {
     ]);
   });
 
+  it("rejects a move in a turn to bid, and a bid in a turn to play", () => {
+    const bidding = startTurnForCurrentPlayer(createGame(), "SUBMIT_BID", "turn-1");
+    const { playerId, turnId } = bidding.currentTurn!;
+    const base = { gameId: "game-1", requestId: "request-other", playerId, turnId, now: 1000 };
+    const move = applyCommand(bidding, { ...base, type: "SUBMIT_MOVE", tile: { side1: 0, side2: 0 } });
+    const playing = { ...bidding, currentTurn: { ...bidding.currentTurn!, allowedActionTypes: ["SUBMIT_MOVE"] as const } };
+    const bid = applyCommand(playing, { ...base, type: "SUBMIT_BID", bid: 1 });
+    for (const [result, state] of [[move, bidding], [bid, playing]] as const) {
+      expect(result.errors.map((error) => error.code)).toEqual(["action_not_allowed"]);
+      expect(result.nextState).toBe(state);
+    }
+  });
+
   it("rejects SUBMIT_BID when core rules reject the bid", () => {
     const state = createGame();
     const stateWithTurn = startTurnForCurrentPlayer(state, "SUBMIT_BID", "turn-1");

@@ -4,6 +4,7 @@ export * from "./autoMove";
 export * from "./commands";
 export * from "./determinism";
 export * from "./events";
+export * from "./eye";
 export * from "./gameSetup";
 export * from "./inactivity";
 export * from "./invariants";

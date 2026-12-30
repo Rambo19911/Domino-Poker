@@ -1,3 +1,4 @@
+import type { EyeState } from "../eye";
 import type { LightningState } from "../reveal";
 import type { GamePhase, GameState } from "../types";
 import type { MultiplayerGameSetup } from "./gameSetup";
@@ -42,6 +43,8 @@ export interface MultiplayerGameState {
   readonly eventSeq: number;
   /** Missing in a game nobody owns Lightning in. */
   readonly lightning?: LightningState | undefined;
+  /** Missing in a game nobody has Crystal Eye in. A secret, and never told by an event. */
+  readonly eye?: EyeState | undefined;
 }
 
 export function createInitialMultiplayerGameState(
