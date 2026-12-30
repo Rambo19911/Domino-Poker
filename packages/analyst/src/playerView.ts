@@ -15,6 +15,7 @@ import type { Move, PlayerView, PlayEvent, Seat, SeatTuple, TrickState } from "@
 import {
   appendTrickMove,
   createEmptyTrick,
+  getTile,
   isTrump as tileIsTrump,
   tileBit,
   tileIndex
@@ -52,6 +53,12 @@ export function toBotMove(play: PlayedTile, isLead: boolean): Move {
     tile: toTileIndex(play.tile),
     calledPip: isLead ? leadCalledPip(play.tile, play.declaredNumber) : -1
   };
+}
+
+/** The way back: the tile a bot has chosen, as the game takes it. */
+export function fromBotMove({ tile, calledPip }: Move): { readonly tile: DominoTile; readonly declaredNumber: number | undefined } {
+  const { a: side1, b: side2 } = getTile(tile);
+  return { tile: { side1, side2 }, declaredNumber: calledPip >= 0 ? calledPip : undefined };
 }
 
 export function handToMask(hand: readonly DominoTile[]): number {

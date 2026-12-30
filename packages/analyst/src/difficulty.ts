@@ -1,7 +1,7 @@
 // Vieglā botu grūtības konfigurācija + tipi. APZINĀTI bez smagajiem importiem
 // (@domino-poker/ai / engine), lai lobby (AppShell, LobbyScreen) to var importēt,
-// neievelkot ISMCTS botu sākotnējā bundle. Pati lēmumu loģika dzīvo `apps/web/lib/bot/botBridge.ts`
-// (kas šo konfigurāciju lieto un tiek code-split spēles chunk-ā).
+// neievelkot ISMCTS botu sākotnējā bundle. Pati lēmumu loģika dzīvo `bots.ts`
+// (kas šo konfigurāciju lieto; pārlūkā to ielādē tikai spēles worker-is).
 
 export type BotDifficulty = "medium" | "hard" | "epic";
 

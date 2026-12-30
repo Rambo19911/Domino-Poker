@@ -1,8 +1,8 @@
 import { completeTrick, createNewGame, makeBid, playTile, type GameState } from "@domino-poker/core";
-import { applyBid, applyMove, createGameState, createPlayerView, getTile, legalMoves, mulberry32, type Move, type Seat, type SeatTuple } from "@domino-poker/engine";
+import { applyBid, applyMove, createGameState, createPlayerView, getTile, isTrump, legalMoves, mulberry32, TILE_COUNT, type Move, type Seat, type SeatTuple } from "@domino-poker/engine";
 import { describe, expect, it } from "vitest";
 
-import { buildPlayerView, handToMask } from "../src/playerView.ts";
+import { buildPlayerView, fromBotMove, handToMask, toBotMove } from "../src/playerView.ts";
 
 const SEATS = [0, 1, 2, 3] as const;
 
@@ -41,6 +41,16 @@ describe("what a player knows of a game", () => {
         [game, round] = [played(game, move), applyMove(round, move)];
       }
       expect(round.history).toHaveLength(28);
+    }
+  });
+
+  it("has every tile and the number it was called by as the bots write them, and back", () => {
+    for (let nth = 0; nth < TILE_COUNT; nth += 1) {
+      const { a: side1, b: side2 } = getTile(nth);
+      const tile = { side1, side2 };
+      expect(fromBotMove(toBotMove({ tile, playerIndex: 0 }, false))).toEqual({ tile });
+      if (isTrump(nth)) expect(fromBotMove(toBotMove({ tile, playerIndex: 0 }, true))).toEqual({ tile });
+      else for (const declaredNumber of [side1, side2]) expect(fromBotMove(toBotMove({ tile, playerIndex: 0, declaredNumber }, true))).toEqual({ tile, declaredNumber });
     }
   });
 

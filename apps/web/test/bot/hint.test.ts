@@ -2,7 +2,7 @@ import { createNewGame, makeBid, type GameState } from "@domino-poker/core";
 import { legalMoves, mulberry32, tileIndex, type Move, type PlayerView } from "@domino-poker/engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { buildPlayerView, decideAdvice, decideHint, decideMove } from "../../lib/bot/botBridge";
+import { buildPlayerView, decideAdvice, decideBid, decideHint, decideMove } from "../../lib/bot/botBridge";
 
 type Asked = { readonly id: number; readonly kind: string; readonly view: PlayerView } & Record<string, unknown>;
 const asked: Asked[] = [];
@@ -49,8 +49,11 @@ describe("what The Sage is told", () => {
     expect(together).toEqual(alone);
   });
 
-  it("is asked in a way of its own: a bot's move is asked for as ever", async () => {
+  it("is asked in a way of its own: a bot is told its level, and the same for a bid as for a tile", async () => {
     await decideMove(game, seat, "epic");
-    expect(asked[0]).toEqual({ id: expect.any(Number), kind: "move", view: buildPlayerView(game, seat), moveIterations: 50_000, seed: expect.any(Number) });
+    // This worker knows no bids.
+    await expect(decideBid(game, seat, "hard")).rejects.toThrow();
+    const view = buildPlayerView(game, seat);
+    expect(asked).toEqual([{ id: expect.any(Number), kind: "choice", view, level: "epic" }, { id: expect.any(Number), kind: "choice", view, level: "hard" }]);
   });
 });

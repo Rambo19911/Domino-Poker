@@ -11,24 +11,14 @@
 
 import type { DominoTile, GameState, RevealedTile } from "@domino-poker/core";
 
-import type { Move, PlayerView, Seat } from "@domino-poker/engine";
-import { getTile } from "@domino-poker/engine";
+import type { Hunt } from "@domino-poker/analyst/bots";
+import type { PlayerView, Seat } from "@domino-poker/engine";
 
+import type { BotAnswer, BotRequest } from "./botWorker";
 import { BOT_DIFFICULTIES, type BotBehaviorChoice, type BotDifficulty } from "./difficulty";
-import { buildPlayerView, seedFor, toTileIndex } from "./playerView";
+import { buildPlayerView, fromBotMove, seedFor, toTileIndex } from "./playerView";
 
 export { buildPlayerView };
-
-/**
- * Uz cilvēku vērstas uzvedības payload worker-im (sk. `docs/bot-behaviors.md`). Tikai
- * ne-`inclusion` mērķiem; `targetSeat` = cilvēka sēdvieta (aprēķināta no `GameState`).
- * Tips ar string-literāļiem (bez `@domino-poker/ai` importa), lai šis modulis nepievelk botu bundle.
- */
-type WorkerMoveBehavior = {
-  readonly objective: "denyHuman" | "aggressiveVsHuman";
-  readonly targetSeat: Seat;
-  readonly weight?: number;
-};
 
 /**
  * Atrisina per-seat uzvedības izvēli uz worker payload. `inclusion` / nav izvēles / nav cilvēka
@@ -38,7 +28,7 @@ type WorkerMoveBehavior = {
 function resolveWorkerBehavior(
   state: GameState,
   choice: BotBehaviorChoice | undefined
-): WorkerMoveBehavior | undefined {
+): Hunt | undefined {
   if (choice === undefined || choice.objective === "inclusion") {
     return undefined;
   }
@@ -55,7 +45,8 @@ function resolveWorkerBehavior(
 
 // Grūtības budžeti (bidSamples / moveIterations) dzīvo vieglajā `difficulty.ts`, lai lobby
 // to var importēt, neievelkot šo moduli (sk. AppShell code-split komentāru). Smago meklēšanu
-// (`@domino-poker/ai`) NEIMPORTĒ šeit — tā dzīvo `botWorker.ts` (off-thread, sk. zemāk).
+// (`@domino-poker/ai`, `@domino-poker/analyst/bots`) NEIMPORTĒ šeit, izņemot tipus — tā dzīvo
+// `botWorker.ts` (off-thread, sk. zemāk).
 
 // Drošības rezerve, ja worker neuzstartē/uzkaras (slikts URL, crash) — lēmums tiek noraidīts, un
 // izsaucēja liveness tīkls pārņem. Worker pats nekad nebloķē UI; tas ir tikai "nekad uz mūžu".
@@ -65,12 +56,7 @@ const WORKER_TIMEOUT_MS = 20000;
 // Web Worker transports (bota aprēķins off-thread)
 // ---------------------------------------------------------------------------
 
-type WorkerResponse = {
-  readonly id: number;
-  readonly bid?: number;
-  readonly move?: Move;
-  readonly error?: string;
-};
+type WorkerResponse = BotAnswer & { readonly id: number };
 
 type PendingRequest = {
   readonly resolve: (response: WorkerResponse) => void;
@@ -115,25 +101,7 @@ function getWorker(): Worker {
   return worker;
 }
 
-// Solījuma/gājiena pieprasījums worker-im (bez `id`; to pievieno requestFromWorker).
-type BotWorkerRequest =
-  | { kind: "bid"; view: PlayerView; bidSamples: number; seed: number }
-  | {
-      kind: "move";
-      view: PlayerView;
-      moveIterations: number;
-      seed: number;
-      behavior?: WorkerMoveBehavior;
-    }
-  | {
-      kind: "advice";
-      view: PlayerView;
-      moveIterations: number;
-      seed: number;
-      revealed: readonly { seat: Seat; tile: number }[];
-    };
-
-function requestFromWorker(message: BotWorkerRequest): Promise<WorkerResponse> {
+function requestFromWorker(message: BotRequest): Promise<WorkerResponse> {
   const id = nextRequestId++;
   const activeWorker = getWorker();
   return new Promise<WorkerResponse>((resolve, reject) => {
@@ -157,9 +125,7 @@ export async function decideBid(
   seat: number,
   difficulty: BotDifficulty
 ): Promise<number> {
-  const view = buildPlayerView(state, seat);
-  const { bidSamples } = BOT_DIFFICULTIES[difficulty];
-  const response = await requestFromWorker({ kind: "bid", view, bidSamples, seed: seedFor(view) });
+  const response = await requestFromWorker({ kind: "choice", view: buildPlayerView(state, seat), level: difficulty });
   if (typeof response.bid !== "number") throw new Error("bot worker: invalid bid response");
   return response.bid;
 }
@@ -172,11 +138,7 @@ export type BotMove = {
 /** Worker-a atbilde atpakaļ uz {side1,side2} + calledPip → declaredNumber. */
 function toBotTile({ move }: WorkerResponse): BotMove {
   if (!move) throw new Error("bot worker: invalid move response");
-  const tile = getTile(move.tile);
-  return {
-    tile: { side1: tile.a, side2: tile.b },
-    declaredNumber: move.calledPip >= 0 ? move.calledPip : undefined
-  };
+  return fromBotMove(move);
 }
 
 export async function decideMove(
@@ -185,15 +147,13 @@ export async function decideMove(
   difficulty: BotDifficulty,
   behavior?: BotBehaviorChoice
 ): Promise<BotMove> {
-  const view = buildPlayerView(state, seat);
   const hunt = resolveWorkerBehavior(state, behavior);
   return toBotTile(
     await requestFromWorker({
-      kind: "move",
-      view,
-      moveIterations: BOT_DIFFICULTIES[difficulty].moveIterations,
-      seed: seedFor(view),
-      ...(hunt === undefined ? {} : { behavior: hunt })
+      kind: "choice",
+      view: buildPlayerView(state, seat),
+      level: difficulty,
+      ...(hunt === undefined ? {} : { hunt })
     })
   );
 }
