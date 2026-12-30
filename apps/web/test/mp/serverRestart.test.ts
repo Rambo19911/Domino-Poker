@@ -201,6 +201,13 @@ describe("a room the server no longer has", () => {
     expect(player.view().roomLost).toBeUndefined();
   });
 
+  it("is gone by the server's own word when it ended while everybody waited", () => {
+    const player = connect();
+    player.play(paid(waiting), { type: "ROOM_LEFT", roomId, reason: "gone" });
+    expect(player.view().room).toBeUndefined();
+    expect(player.view().roomLost).toEqual({ cause: "gone", paid: true });
+  });
+
   it("is not told when the player left by themselves, and is forgotten in the next room", () => {
     const player = connect();
     player.play(inGame, table, { type: "ROOM_LEFT", roomId });

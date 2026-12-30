@@ -393,7 +393,7 @@ function LinkAtRest({ link, isAtRest, labels, playClick, signIn }: { readonly li
 
 const LOST_WORDS = { update: { true: "cancelledRefund", false: "cancelled" }, gone: { true: "roomGone", false: "roomGone" } } as const;
 
-/** Why the player is back in the lobby: their room did not live through the server's restart. */
+/** Why the player is back in the lobby: their room did not live through the server's restart, or waited too long. */
 function RoomLostDialog({ lost, labels: t, onClose }: { readonly lost: RoomLost; readonly labels: AppStrings; readonly onClose: () => void }) {
   const { locale } = useUpdateState();
   return (

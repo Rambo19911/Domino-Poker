@@ -68,8 +68,11 @@ export interface RoomViewEvent {
 export interface RoomLeftEvent {
   readonly type: "ROOM_LEFT";
   readonly roomId: string;
-  /** Why, when the player did not ask to leave: the server restarts for an update and has returned the fees. */
-  readonly reason?: "update";
+  /**
+   * Why, when the player did not ask to leave: `update`, the server restarts for one; `gone`, the room waited longer
+   * than a room may. The fees go back in both.
+   */
+  readonly reason?: "update" | "gone";
 }
 
 export interface LobbyStateEvent {
@@ -250,7 +253,7 @@ export const serverEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ROOM_CREATED"), room: passthrough }),
   z.object({ type: z.literal("ROOM_JOINED"), room: passthrough }),
   z.object({ type: z.literal("ROOM_VIEW"), room: passthrough }),
-  z.object({ type: z.literal("ROOM_LEFT"), roomId: z.string(), reason: z.literal("update").optional().catch(undefined) }),
+  z.object({ type: z.literal("ROOM_LEFT"), roomId: z.string(), reason: z.enum(["update", "gone"]).optional().catch(undefined) }),
   z.object({
     type: z.literal("LOBBY_STATE"),
     rooms: z.array(passthrough),

@@ -139,7 +139,7 @@ export function reduceServerEvent(view: ClientView, event: ServerEvent): ClientV
     case "ROOM_VIEW":
       return { ...view, room: event.room, roomLost: undefined };
     case "ROOM_LEFT": {
-      if (event.reason === "update" && view.room?.id === event.roomId) return withoutRoom(view, "update");
+      if (event.reason !== undefined && view.room?.id === event.roomId) return withoutRoom(view, event.reason);
       // Atgriežoties lobby, notīrām jebkuru gaistošu spēles kļūdu (citādi tā paliktu
       // "iestrēgusi" lobby — piem. "does not own current turn" pēc spēles beigām).
       const room = view.room?.id === event.roomId ? undefined : view.room;

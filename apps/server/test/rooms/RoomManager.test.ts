@@ -364,7 +364,7 @@ describe("RoomManager destroyExpiredRooms (TTL sweep)", () => {
   it("returns empty (no broadcast) when nothing has expired yet", () => {
     const { manager } = createManager();
     manager.createRoom("host");
-    expect(manager.destroyExpiredRooms(2_000)).toEqual({ roomIds: [], refunds: [] });
+    expect(manager.destroyExpiredRooms(2_000)).toEqual({ roomIds: [], departed: [], refunds: [] });
   });
 });
 

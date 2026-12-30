@@ -421,23 +421,24 @@ export class RoomManager {
    * iznīcina istabas, kurām beidzies laiks (WAITING/STARTING/FINISHED; IN_GAME
    * paliek līdz partijas beigām), atbrīvo to dzinējus/timerus un notīra sēdošo
    * cilvēku dalību (citādi host paliktu "iesprūdis" jau iznīcinātā istabā). Atgriež
-   * iznīcināto istabu id (≥1 → net slānis pārraida jauno LOBBY_STATE).
+   * iznīcināto istabu id (≥1 → net slānis pārraida jauno LOBBY_STATE) and who sat in them
+   * (net slānis tiem sūta `ROOM_LEFT`, as in `deleteWaitingRoomByHost`).
    */
   destroyExpiredRooms(now: number): {
     readonly roomIds: readonly string[];
+    readonly departed: readonly { readonly clientId: string; readonly roomId: string }[];
     /** Fāze 3: maksas sēdvietu refundi no iznīcinātajām (WAITING/STARTING) istabām. */
     readonly refunds: readonly SeatRefund[];
   } {
     const destroyed = this.lobby.destroyExpired(now);
-    if (destroyed.length === 0) return { roomIds: destroyed, refunds: [] };
+    if (destroyed.length === 0) return { roomIds: destroyed, departed: [], refunds: [] };
     // Refundus savāc PIRMS dzinēju/dalību tīrīšanas (iznīcinātās istabas vēl lasāmas).
     const refunds = destroyed.flatMap((roomId) => collectSeatRefunds(this.lobby.getRoom(roomId)));
     const destroyedSet = new Set(destroyed);
-    for (const [clientId, roomId] of this.clientRoom) {
-      if (destroyedSet.has(roomId)) this.departMember(clientId);
-    }
+    const departed = [...this.clientRoom].flatMap(([clientId, roomId]) => (destroyedSet.has(roomId) ? [{ clientId, roomId }] : []));
+    for (const { clientId } of departed) this.departMember(clientId);
     for (const roomId of destroyed) this.disposeRoom(roomId);
-    return { roomIds: destroyed, refunds };
+    return { roomIds: destroyed, departed, refunds };
   }
 
   /** Noņem istabas dzinēju, direktoru un visus timerus (pēc iznīcināšanas). */

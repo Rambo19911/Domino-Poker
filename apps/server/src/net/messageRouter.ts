@@ -1323,10 +1323,13 @@ export class CoreMessageRouter implements MessageRouter {
   }
 
   sweepExpiredRooms(hub: GatewayHub, now: number): void {
-    const { roomIds, refunds } = this.rooms.destroyExpiredRooms(now);
+    const { roomIds, departed, refunds } = this.rooms.destroyExpiredRooms(now);
     if (roomIds.length > 0) {
       for (const roomId of roomIds) {
         this.releaseRoomLease(roomId);
+      }
+      for (const { clientId, roomId } of departed) {
+        hub.sendToPlayer(clientId, { type: "ROOM_LEFT", roomId, reason: "gone" });
       }
       this.pushLobbyState(hub);
     }
