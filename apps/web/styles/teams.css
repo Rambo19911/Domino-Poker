@@ -2921,6 +2921,10 @@
     font-size: 23px;
   }
 
+  .tmTry .shopSample {
+    align-self: center;
+  }
+
   .tmTry .shopItemButtons .uiButton {
     min-height: 54px;
     font-size: 17px;

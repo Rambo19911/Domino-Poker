@@ -379,6 +379,24 @@ test.describe("the ring round it", () => {
       expect(await outOf(page, ".tmTry .dialogScroll")).toEqual([]);
     });
 
+  for (const width of [360, 390])
+    test(`has no hole in the window of what can be played again, and that button in its middle (${width} px)`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.addInitScript(() => Object.assign(window, { __atmosphere: "on" }));
+      await openRing(page, { width, height: 780 }, 30);
+      for (const level of [25, 30]) {
+        const { name } = bonusAt(level)!.bonus;
+        await pressUntil(icon(page, level), page.locator(".tmBonus h3", { hasText: name }));
+        await page.getByRole("button", { name: "Try", exact: true }).click();
+        await expect(page.getByRole("dialog", { name })).toBeInViewport({ ratio: 0.99 });
+        const [window, picture, title, again] = await Promise.all([".dialogScroll", ".shopPreview", "h3", ".shopSample button"].map(async (part) => (await page.locator(`.tmTry ${part}`).boundingBox())!));
+        expect(title!.y - picture!.y - picture!.height, `from the picture of ${name} to its name`).toBeLessThanOrEqual(12);
+        expect(Math.abs(again!.x + again!.width / 2 - window!.x - window!.width / 2), `${name}: the button beside the middle`).toBeLessThanOrEqual(1);
+        await page.keyboard.press("Escape");
+        await expect(page.locator(".tmTry")).toHaveCount(0);
+      }
+    });
+
   test("leaves the crystal alone where there is no room for it", async ({ page }) => {
     await openRing(page, { width: 900, height: 650 }, 30);
     await expect(page.locator(".tmRing")).toBeHidden();

@@ -67,7 +67,7 @@ export function riseCrown(motions: Motions, { rays, glow, tall, band, young, rim
   growOutOfFoot(tall, TALL);
   tall.forEach((crystal, nth) =>
     motions.plays(crystal, [
-      { transform: "scale(.2, 0)", opacity: 0 },
+      { transform: "scale(.2, .05)", opacity: 0 },
       { opacity: 1, offset: 0.12 },
       { transform: "scale(1.06, 1.13)", opacity: 1, offset: 0.55, easing: "ease-in-out" },
       { transform: "scale(.99, .975)", opacity: 1, offset: 0.78, easing: "ease-in-out" },
@@ -76,7 +76,7 @@ export function riseCrown(motions: Motions, { rays, glow, tall, band, young, rim
   );
   growOutOfFoot(young, YOUNG);
   young.forEach((crystal, nth) =>
-    motions.plays(crystal, [{ transform: "scale(.2, 0)", opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: "scale(1.05, 1.18)", opacity: 1, offset: 0.6 }, { transform: "none", opacity: 1 }], AT.crest + 260 + Math.floor(nth / 2) * 36, 330, { easing: SOFT })
+    motions.plays(crystal, [{ transform: "scale(.2, .05)", opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: "scale(1.05, 1.18)", opacity: 1, offset: 0.6 }, { transform: "none", opacity: 1 }], AT.crest + 260 + Math.floor(nth / 2) * 36, 330, { easing: SOFT })
   );
   for (const round of [rim, face]) {
     motions.plays(round, [{ transform: "scale(1.9)", opacity: 0 }, { opacity: 1, offset: 0.5 }, { transform: "scale(.95)", opacity: 1, offset: 0.75 }, { transform: "none", opacity: 1 }], AT.crest + 330, 330, { easing: "cubic-bezier(.4,0,.6,1)" });

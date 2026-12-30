@@ -1,5 +1,5 @@
 import { crestCode, PLAIN_CREST, TEAM_CONFIG, TEAM_PRICE, type social } from "@domino-poker/shared";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { startWakeLoop } from "../../src/cup/wakeLoop.js";
 import type { ScriptRunner } from "../../src/storage/script.js";
@@ -110,6 +110,32 @@ describe("the loop of Teams", () => {
     expect(days()).toEqual(["20270101: 1"]);
     await roundAt(MIDNIGHT + DAY + 3 * MINUTE);
     expect([days(), log]).toEqual([["20270101: 1"], []]);
+  });
+
+  it("stops once the look that is being read is read, and begins no other: the database is closed after that", async () => {
+    let areTeamsOn = true;
+    let read: (() => void) | undefined;
+    const told: string[] = [];
+    const isRead = (userId: string): unknown => areTeamsOn || new Promise<void>((resolve) => void (told.push(userId), (read = resolve)));
+    const worn = new WornCrests({ db: storage, isOn: () => areTeamsOn, onChange: isRead, clock: () => 1 });
+    await start({ worn });
+    const teamId = await found("ann");
+    ["bob", "cat"].forEach((userId) => put(teamId, userId));
+    await worn.look();
+
+    // All three have to be told, one after another, and then all are looked at again.
+    areTeamsOn = false;
+    void worn.switched();
+    void worn.look();
+    await expect.poll(() => told.length).toBe(1);
+    let isStopped = false;
+    const stopped = module!.stop().then(() => void (isStopped = true));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(isStopped, "while a look is being read").toBe(false);
+    const asked = vi.spyOn(storage, "runScript");
+    read!();
+    await stopped;
+    expect([told.length, asked.mock.calls.length]).toEqual([1, 0]);
   });
 
   it("has the plainest crest drawn from its first start on, and stops only when it is kept", async () => {

@@ -21,7 +21,7 @@ export function DominoTileView({
 }: {
   readonly tile: DominoTile;
   readonly isPlayable?: boolean;
-  /** Of the player whose turn it is not: no tile of theirs may be played, and none is any worse than another. */
+  /** Of a player who may play no tile now, for it is not their turn or they are bidding: none is any worse than another. */
   readonly isWaiting?: boolean;
   /** The tile that stands out from the hand. Drawn by the tile itself only on a material: the standard one leaves it to what it lies in. */
   readonly isPicked?: boolean;

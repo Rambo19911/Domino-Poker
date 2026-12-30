@@ -107,7 +107,7 @@ export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModul
     settled: () => news.settled(),
     stop: async () => {
       rounds.stop();
-      await Promise.all([loop.stop(), crests.settled(), news.stop()]);
+      await Promise.all([loop.stop(), crests.settled(), news.stop(), worn.stop()]);
     }
   };
 }

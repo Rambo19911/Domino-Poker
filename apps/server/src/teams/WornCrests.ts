@@ -50,6 +50,7 @@ export class WornCrests {
   private wasOn: boolean;
   /** One look after another: of two answers the later one has to be the newer. */
   private last: Promise<unknown> = Promise.resolve();
+  private isStopped = false;
 
   constructor(private readonly options: WornCrestsOptions) {
     this.wasOn = options.isOn();
@@ -84,8 +85,14 @@ export class WornCrests {
     });
   }
 
+  /** The server stops: nobody sees a player any more, so whoever has not been told by now is not. Waits for what is being read. */
+  async stop(): Promise<void> {
+    this.isStopped = true;
+    await this.last;
+  }
+
   private inTurn(deed: () => Promise<void>): Promise<void> {
-    const done = this.last.then(deed);
+    const done = this.last.then(() => (this.isStopped ? undefined : deed()));
     this.last = done.catch(() => undefined);
     return done;
   }
@@ -112,7 +119,7 @@ export class WornCrests {
 
   /** One after another: each asks the database what else the player wears, and the games need it too. */
   private async tell(userIds: readonly string[]): Promise<void> {
-    for (const userId of userIds) await this.options.onChange(userId);
+    for (const userId of userIds) if (!this.isStopped) await this.options.onChange(userId);
   }
 }
 

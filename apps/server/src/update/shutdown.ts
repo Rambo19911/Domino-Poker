@@ -30,7 +30,7 @@ export interface ServerParts {
   readonly stopTaking: () => void;
   readonly updates: { stop(): Promise<void> };
   readonly rooms: Pick<RoomManager, "cancelAllRooms">;
-  /** Joins, refunds and payouts under way; one of them may be holding a fee it has just taken. */
+  /** Joins, refunds and payouts under way, one of which may be holding a fee it has just taken, and what is still being written of a game that has ended. */
   readonly settled: () => Promise<unknown>;
   readonly wallet: Pick<WalletService, "refundOrphanedEntries"> | undefined;
   readonly releaseLease: ((roomId: string) => MaybePromise<void>) | undefined;

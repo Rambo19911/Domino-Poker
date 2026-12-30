@@ -150,6 +150,8 @@ test.describe("at a table", () => {
     // A plain tile, an ace and a trump come down together.
     table.show({ ...HAND, trick: [[5, 4], [5, 5], [1, 4]], turn: 0 });
     await expect(page.locator(".livingFlare")).toHaveCount(3);
+    // They come out of nothing: a picture taken before they have come shows none of their pips.
+    await page.locator(".playedTileWithLabel").evaluateAll((tiles) => Promise.all(tiles.flatMap((tile) => tile.getAnimations()).map((motion) => motion.finished)));
     const worst: Record<string, number> = {};
     for (const [nth, part] of [0.08, 0.15, 0.22, 0.3, 0.38, 0.5, 0.7].entries()) {
       expect(await hold(page, part, nth * 5_300)).toBe(6);

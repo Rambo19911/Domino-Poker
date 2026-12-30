@@ -3,6 +3,7 @@ import type { ChatMessage, KeptOpening } from "@domino-poker/shared";
 import { failureKind } from "../cup/failureKind.js";
 import type { SequencedRoomEvent } from "../rooms/RoomEngine.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
+import { PendingWork } from "../update/PendingWork.js";
 import type { MatchSeatRecord, StoragePort } from "./StoragePort.js";
 
 export interface MatchPersistenceOptions {
@@ -28,6 +29,7 @@ export class MatchPersistence {
   private readonly onError: (context: string, error: unknown) => void;
   /** Partijas sastāvs (matchId → sēdvietas), lai pie GAME_OVER aprēķinātu statistiku. */
   private readonly rosters = new Map<string, readonly MatchSeatRecord[]>();
+  private readonly work = new PendingWork();
 
   constructor(options: MatchPersistenceOptions) {
     this.storage = options.storage;
@@ -67,7 +69,7 @@ export class MatchPersistence {
    * or not. A database quotes the row it refuses, so of a failure only the kind is told.
    */
   eyeOpened(matchId: string, opening: KeptOpening): void {
-    void this.saveOpening(matchId, opening);
+    void this.work.track(this.saveOpening(matchId, opening));
   }
 
   private async saveOpening(matchId: string, opening: KeptOpening): Promise<void> {
@@ -81,6 +83,11 @@ export class MatchPersistence {
   /** Lobby čata ziņa: append-only (pārdzīvo restartu). */
   chatMessage(message: ChatMessage): void {
     this.run("appendChatMessage", () => this.storage.appendChatMessage(message));
+  }
+
+  /** Resolves once all it was told is written, or refused: a server that stops closes the database after that. */
+  settled(): Promise<void> {
+    return this.work.settled();
   }
 
   private matchFinished(matchId: string, winnerPlayerId: string | undefined): void {
@@ -125,7 +132,7 @@ export class MatchPersistence {
   /** Izpilda asinhronu glabāšanas darbību fire-and-forget ar kļūdu reģistrāciju. */
   private run(context: string, action: () => Promise<void>): void {
     try {
-      action().catch((error: unknown) => this.onError(context, error));
+      void this.work.track(action().catch((error: unknown) => this.onError(context, error)));
     } catch (error) {
       // Sinhrona kļūda (piem. JSON serializācija) — arī nedrīkst salauzt plūsmu.
       this.onError(context, error);

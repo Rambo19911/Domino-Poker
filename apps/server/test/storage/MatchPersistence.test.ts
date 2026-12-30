@@ -135,6 +135,34 @@ describe("MatchPersistence coordinator", () => {
   });
 });
 
+describe("MatchPersistence and a server that stops", () => {
+  it("is settled once all that a finished game leaves is written: how it ended, and what each player played", async () => {
+    const written: string[] = [];
+    const slowly = (what: string) => new Promise<void>((resolve) => setTimeout(() => resolve(void written.push(what)), 5));
+    const storage = Object.assign(new RecordingStorage(), {
+      saveMatchFinished: () => slowly("the end"),
+      incrementPlayerStats: ({ playerId }: { readonly playerId: string }) => slowly(playerId)
+    });
+    const persistence = new MatchPersistence({ storage, clock: () => 1 });
+    const human = (seat: number, clientId: string) => ({ seatIndex: seat, corePlayerId: String(seat), kind: "human" as const, nickname: clientId, clientId });
+    persistence.matchStarted({ matchId: "g1", seed: "s", numberOfRounds: 7, players: [human(0, "ann"), human(1, "ben")], startedAt: 1 });
+
+    persistence.events([{ seq: 9, event: gameOver("g1", "0") }]);
+    await persistence.settled();
+
+    expect(written.sort()).toEqual(["ann", "ben", "the end"]);
+  });
+
+  it("is settled also when the database refuses", async () => {
+    const onError = vi.fn();
+    const storage = Object.assign(new RecordingStorage(), { saveMatchFinished: () => Promise.reject(new Error("gone")) });
+    const persistence = new MatchPersistence({ storage, clock: () => 1, onError });
+    persistence.events([{ seq: 9, event: gameOver("g1") }]);
+    await expect(persistence.settled()).resolves.toBeUndefined();
+    expect(onError).toHaveBeenCalledOnce();
+  });
+});
+
 describe("MatchPersistence and Crystal Eye", () => {
   const opening: KeptOpening = { round: 2, by: 0, target: 3, tile: { side1: 5, side2: 6 }, afterEvent: 44 };
 

@@ -9,6 +9,7 @@ import { PROTOCOL_VERSION } from "@domino-poker/shared";
 import { WebSocket } from "ws";
 
 import { newcomer } from "../../../../tests/e2e/newcomer.js";
+import { cupEventKind } from "../../src/cup/cupJournal.js";
 
 export interface Release {
   /** What the report calls it. */
@@ -34,9 +35,11 @@ export interface Server {
   send<Answer>(headers: Readonly<Record<string, string>>, path: string, body?: unknown, method?: string): Promise<Answer>;
   /** The account opens the game: from now on it is online, for half a minute if nobody opens it again. */
   visit(account: Account): Promise<void>;
+  /** A line to the tables (`/ws`) or to friends (`/ws/social`), open, and nothing said on it yet. */
+  line(path: "/ws" | "/ws/social"): Promise<WebSocket>;
   /** Everything it has said so far. */
   log(): string;
-  /** What of it were errors. */
+  /** What of it were errors. The Weekly Challenge tells its good news in the same place: that is left out. */
   errors(): string;
   /** As an update stops it: it returns what it holds and writes down what it knows. */
   stop(): Promise<void>;
@@ -77,7 +80,7 @@ export async function startServer(release: Release, databaseUrl: string, hangsMs
   const server: Server = {
     ...player(origin),
     log: () => run.log,
-    errors: () => run.errors,
+    errors: () => run.errors.split(/(?<=\n)/u).filter((line) => !isCupNews(line)).join(""),
     stop: async () => {
       if (run.ended !== undefined) throw await failed(`did not go on: ${run.ended}`);
       // One that has just ended by itself hears nothing any more.
@@ -94,6 +97,9 @@ export async function startServer(release: Release, databaseUrl: string, hangsMs
   };
   return server;
 }
+
+/** The challenge went on as it should: it has begun, a round is over, a table is open again after a new start. */
+const isCupNews = (line: string): boolean => line.startsWith("[cup] ") && ["info", "recovery"].includes(cupEventKind(line));
 
 interface Run {
   readonly child: ChildProcess;
@@ -145,7 +151,7 @@ export const lastLines = (log: string): string => `The last lines of its server:
 /** All accounts of a run are in one database. */
 let accounts = 0;
 
-function player(origin: string): Pick<Server, "register" | "signIn" | "ask" | "send" | "visit"> {
+function player(origin: string): Pick<Server, "register" | "signIn" | "ask" | "send" | "visit" | "line"> {
   const send: Server["send"] = async <Answer>(headers: Readonly<Record<string, string>>, path: string, body?: unknown, method = body === undefined ? "GET" : "POST") => {
     const response = await fetch(origin + path, {
       method,
@@ -161,6 +167,11 @@ function player(origin: string): Pick<Server, "register" | "signIn" | "ask" | "s
     const { token } = await send<{ token: string }>({}, path, { username: name, password: PASSWORD, ...more });
     return { name, token };
   };
+  const line: Server["line"] = async (path) => {
+    const socket = new WebSocket(origin.replace("http", "ws") + path, { headers: newcomer(), handshakeTimeout: HANGS_MS });
+    await once(socket, "open");
+    return socket;
+  };
   return {
     register: (name) => {
       const username = `${name}-${(accounts += 1)}`;
@@ -169,12 +180,12 @@ function player(origin: string): Pick<Server, "register" | "signIn" | "ask" | "s
     signIn: ({ name }) => enter("/auth/login", name),
     ask: ({ token }, path, body, method) => send({ authorization: `Bearer ${token}` }, path, body, method),
     send,
+    line,
     visit: async ({ name, token }) => {
-      const line = new WebSocket(`${origin.replace("http", "ws")}/ws/social`, { headers: newcomer(), handshakeTimeout: HANGS_MS });
-      await once(line, "open");
-      line.send(JSON.stringify({ type: "HELLO", protocolVersion: PROTOCOL_VERSION, clientBuild: "way-back", clientId: name, authToken: token }));
-      const [answer] = (await once(line, "message")) as [Buffer];
-      line.close();
+      const social = await line("/ws/social");
+      social.send(JSON.stringify({ type: "HELLO", protocolVersion: PROTOCOL_VERSION, clientBuild: "way-back", clientId: name, authToken: token }));
+      const [answer] = (await once(social, "message")) as [Buffer];
+      social.close();
       const { type } = JSON.parse(answer.toString()) as { type: string };
       if (type !== "WELCOME") throw new Error(`${name} came and was told ${type}`);
     }

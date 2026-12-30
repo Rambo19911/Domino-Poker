@@ -1561,19 +1561,19 @@ li:first-child > .shopCard[data-kind="title"] .shopCardWord {
     --slam-zoom: 0.2;
   }
 
-  /* Beside the words there is no room for the button; under the small table there is. */
-  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"], [data-kind="eye"]):has(~ .shopSample button) {
+  /* In the strip there is no room for the button beside the words; under the small table there is. */
+  .shopBody .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"], [data-kind="eye"]):has(~ .shopSample button) {
     grid-column: 1;
     margin-bottom: 40px;
   }
 
-  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"], [data-kind="eye"]) ~ .shopSample:has(button) {
+  .shopBody .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"], [data-kind="eye"]) ~ .shopSample:has(button) {
     grid-area: 1 / 1 / 6 / 2;
     align-self: end;
     margin: 0;
   }
 
-  .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"], [data-kind="eye"]) ~ .shopSample .uiButton {
+  .shopBody .shopPreview:is([data-kind="slam_fx"], [data-kind="victory_fx"], [data-kind="entrance"], [data-kind="eye"]) ~ .shopSample .uiButton {
     flex: 1 1 auto;
     gap: 6px;
     min-width: 0;

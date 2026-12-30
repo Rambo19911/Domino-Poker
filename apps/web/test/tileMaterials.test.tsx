@@ -38,6 +38,8 @@ const DEVICES = [["a computer", false], ["a phone", true]] as const;
 const tiles = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
 /** What each tile is made of. */
 const made = (selector: string) => tiles(selector).map((tile) => tile.dataset.mat ?? STANDARD);
+/** How the tiles of the hand are seen. */
+const states = () => [...new Set(tiles(HAND).map((tile) => tile.dataset.st))];
 const theSwitch = () => screen.getByRole<HTMLInputElement>("checkbox", { name: "Show all tiles the same" });
 
 beforeEach(() => {
@@ -63,7 +65,7 @@ const LOOKS: readonly PublicLoadout[] = [
 ];
 
 /** The room and the cup share this table; the cup's own view feeds it here. Seat 2 leads the trick. */
-function table({ viewer = 0, turn = viewer, played = 4, looks = LOOKS, hint }: { readonly viewer?: 0 | 2; readonly turn?: 0 | 1 | 2; readonly played?: number; readonly looks?: readonly PublicLoadout[]; readonly hint?: string } = {}) {
+function table({ viewer = 0, turn = viewer, played = 4, phase = "playing", looks = LOOKS, hint }: { readonly viewer?: 0 | 2; readonly phase?: "bidding" | "playing"; readonly turn?: 0 | 1 | 2; readonly played?: number; readonly looks?: readonly PublicLoadout[]; readonly hint?: string } = {}) {
   const person = (seat: 0 | 1 | 2 | 3) => ({ kind: "user" as const, publicKey: keyOf(`u-${seat}`), displayName: `P${seat}`, avatar: "avatar-07", control: "player" as const, presence: "online" as const, loadout: looks[seat]! });
   const currentTrick = [
     { playerIndex: 2, tile: { side1: 5, side2: 2 }, declaredNumber: 5 },
@@ -72,7 +74,7 @@ function table({ viewer = 0, turn = viewer, played = 4, looks = LOOKS, hint }: {
     { playerIndex: 1, tile: { side1: 5, side2: 4 } }
   ].slice(0, played);
   const view = cupTableView(
-    seatFrame({ seat: viewer, seats: seatsOf({ 0: person(0), 1: person(1), 2: person(2), 3: person(3) }), game: { phase: "playing", currentPlayerIndex: turn, turnId: "t1", currentTrick, ...(played > 0 ? { leadTile: currentTrick[0]!.tile, requiredNumber: 5 } : {}) } }),
+    seatFrame({ seat: viewer, seats: seatsOf({ 0: person(0), 1: person(1), 2: person(2), 3: person(3) }), game: { phase, currentPlayerIndex: turn, turnId: "t1", currentTrick, ...(played > 0 ? { leadTile: currentTrick[0]!.tile, requiredNumber: 5 } : {}) } }),
     { words: { bot: "Bot", autopilot: "Autopilot" }, moving: null, offset: 0, here: "live" }
   );
   const advice: MpHint | undefined = hint === undefined ? undefined : { hintsRemaining: 1, hintComputing: false, recommendedTileKey: hint, recommendedDeclaredNumber: undefined, hintEnabled: true, useHint: vi.fn() };
@@ -106,13 +108,18 @@ describe.each(DEVICES)("at a table with others, on %s", (_, portrait) => {
   });
 
   it("the hand waits for its turn in what it is made of, and on it a tile that may not be played goes grey", () => {
-    const states = () => [...new Set(tiles(HAND).map((tile) => tile.dataset.st))];
     render(table({ turn: 1 }));
     expect(states()).toEqual(["wait"]);
     cleanup();
     render(table({ played: 1 }));
     expect(states()).toContain("off");
     expect(states()).not.toContain("wait");
+  });
+
+  it("the hand waits also while its player bids: they read it then, and no tile is any worse than another", () => {
+    render(table({ phase: "bidding", played: 0 }));
+    expect(document.querySelector(".bidDialog")).not.toBeNull();
+    expect(states()).toEqual(["wait"]);
   });
 
   it("a standard hand looks the same while it waits as a tile that may not be played", () => {
@@ -147,7 +154,12 @@ describe.each(DEVICES)("against bots, on %s", (_, portrait) => {
     expect(made(HAND)).toEqual(Array.from({ length: 7 }, () => "jade"));
 
     const playable = ".humanTileButton.valid, .mpmHandTile.valid";
-    for (let step = 0; step < 100 && tiles(playable).length === 0; step += 1) await press(".bidDialog .bidButton");
+    const whileBidding = new Set<string | undefined>();
+    for (let step = 0; step < 100 && tiles(playable).length === 0; step += 1) {
+      if (tiles(".bidDialog").length > 0) states().forEach((state) => whileBidding.add(state));
+      await press(".bidDialog .bidButton");
+    }
+    expect([...whileBidding]).toEqual(["wait"]);
     await press(".hintButton, .mpmHintButton");
     expect(tiles(".recommended .dominoTile").map((tile) => tile.dataset.st?.split(" ").at(-1))).toEqual(["pick"]);
 

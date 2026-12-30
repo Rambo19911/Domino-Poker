@@ -94,7 +94,7 @@ export function freeze(motions: Motions, { dim, front, behindFront, growing }: I
     const root = place(part("icyRoot", fern), at);
     Object.assign(root.style, { rotate: `${(way * 180) / Math.PI + 90 + (chance(3) - 0.5) * 70}deg`, scale: String((0.42 + 0.55 * chance(4)) * Math.max(0.55, pane)) });
     growing.append(root);
-    motions.plays(fern, [{ transform: "scale(.1, 0)", opacity: 0.4 }, { transform: "none", opacity: 1 }], Math.max(0, reaches(distance) - 130), 250, { easing: SOFT });
+    motions.plays(fern, [{ transform: "scale(.1, .05)", opacity: 0.4 }, { transform: "none", opacity: 1 }], Math.max(0, reaches(distance) - 130), 250, { easing: SOFT });
   }
   for (const { kind, at, size, isLying } of frozen) {
     const coat = one(kind === "lid" ? LID : COAT);

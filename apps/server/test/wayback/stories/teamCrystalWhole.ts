@@ -1,7 +1,7 @@
-import { CRYSTAL_LEVELS, STARTING_COINS } from "@domino-poker/shared";
+import { CRYSTAL_BONUSES, CRYSTAL_LEVELS, STARTING_COINS } from "@domino-poker/shared";
 import { expect } from "vitest";
 
-import { closeBooks, crystalOf, giftOf, giftsOf, invest, keeps } from "../crystal.js";
+import { bonusBoxesOf, closeBooks, crystalOf, giftOf, giftsOf, invest, keeps } from "../crystal.js";
 import { open, purse } from "../friends.js";
 import type { Account } from "../server.js";
 import { story } from "../story.js";
@@ -16,6 +16,8 @@ export default story("a crystal from its first coin to its last level, and the d
   let server = yield;
   const [ben, cat, dan] = [await server.register("ben"), await server.register("cat"), await server.register("dan")];
   const people = [ann, ben, cat, dan];
+  // Each page asks once as it opens. Who asks for the first time after the days that go by here would count as an account from before boxes.
+  expect(await Promise.all(people.map((who) => bonusBoxesOf(server, who)))).toEqual([[], [], [], []]);
   // Ann has 5,000 more than she needs. By the trophies of the levels 10 and 20, which ask for 960,000 and 3,970,000: ben has
   // enough for the first and a coin too little for the second, and with cat it is the other way round.
   for (const [who, coins] of [[ann, 992_059_994 + 5_000], [ben, 3_969_999], [cat, 3_970_000], [dan, 7]] as const) await prepare(server, rows, who, coins);
@@ -87,6 +89,7 @@ export default story("a crystal from its first coin to its last level, and the d
   // A tenth of what each had given by levels 5, 10, 15 and 20. What is too little for a coin counts for the next of them.
   const gifts = [{ 5: 1_600_000, 10: 7_804_000, 15: 12_902_000, 20: 16_599_999 }, { 5: 100_000, 15: 296_999 }, { 10: 95_999, 15: 301_001 }, {}];
   expect(await Promise.all(people.map((who) => giftsOf(server, who))), "the boxes of ann, ben, cat and dan").toEqual(gifts);
+  expect(await Promise.all(people.map((who) => bonusBoxesOf(server, who))), "the boxes with the ten bonuses").toEqual(people.map(() => CRYSTAL_BONUSES.map(({ level }) => level)));
   expect(await Promise.all(people.map((who) => keeps(server, who))), "the trophies of ann, ben, cat and dan").toEqual([["trophy.emerald-keeper", "trophy.sapphire-keeper"], ["trophy.emerald-keeper"], ["trophy.sapphire-keeper"], []]);
   for (const [n, who] of people.entries()) for (const level of Object.keys(gifts[n]!)) await open(server, who, await giftOf(server, who, Number(level)));
   expect(await Promise.all(people.map((who) => purse(server, who))), "the purses of ann, ben, cat and dan").toEqual([5_000 + 38_905_999, 396_999, 397_000, 0].map((coins) => STARTING_COINS + coins));

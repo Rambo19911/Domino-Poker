@@ -1323,7 +1323,7 @@ async function shutdown(signal: string): Promise<void> {
     },
     updates,
     rooms,
-    settled: () => Promise.all([router.settled(), payouts?.settled()]),
+    settled: () => Promise.all([router.settled(), payouts?.settled(), persistence.settled()]),
     wallet,
     releaseLease: roomOwnership ? (roomId) => roomOwnership.release(roomId) : undefined,
     tell: (clientId, event) => gateway.sendToPlayer(clientId, event),

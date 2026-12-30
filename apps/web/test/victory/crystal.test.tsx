@@ -223,6 +223,14 @@ describe("the end of a match in Crystal Victory", () => {
     expect([flashes.length, Math.max(...flashes.flatMap(({ frames }) => frames.map(({ opacity }) => Number(opacity))))]).toEqual([1, BRIGHTEST_FLASH]);
   });
 
+  // A browser draws such a thing for the first time a few pixels high, and pulls that to its size: a pale board stands there for a moment.
+  it("lets nothing grow from no height or no width", async () => {
+    await endOfRoom();
+    await wait(800);
+    const flat = sceneMotions().filter(({ frames }) => /scale\((?:[^)]*, )?0\)|scale\(0,/u.test(String(frames[0]!.transform)));
+    expect(flat.map(({ element, frames }) => [element.parentElement!.className, frames[0]!.transform])).toEqual([]);
+  });
+
   it("breaks all of its ice: every plate comes, and every one of them goes", async () => {
     await endOfRoom();
     await wait(800);

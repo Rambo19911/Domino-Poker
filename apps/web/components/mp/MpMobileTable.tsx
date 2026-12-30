@@ -194,7 +194,7 @@ export function MpMobileTable({
             style={centerPoint(pos)}
             onClick={() => onTileClick(tile)}
           >
-            <DominoTileView tile={tile} isPlayable={isValid} isWaiting={!isViewerTurn} isPicked={isRecommended} look={table.viewerSeat?.loadout} />
+            <DominoTileView tile={tile} isPlayable={isValid} isWaiting={!isViewerTurn || validTileKeys.size === 0} isPicked={isRecommended} look={table.viewerSeat?.loadout} />
             {isCharged ? <ChargeMark /> : null}
             {eyed === undefined ? null : <OwnEyed one={eyed} isCharged={isCharged} />}
             {isRecommended && recommendedDeclaredNumber !== undefined ? (

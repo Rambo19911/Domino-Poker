@@ -25,9 +25,13 @@ export async function crystalOf(server: Server, who: Account) {
  */
 export const closeBooks = (server: Server, team: Team, leader: Account, member: Account): Promise<unknown> => letIn(server, leader, team, member);
 
-/** What the crystal has given back and nobody has opened: the coins of each level. */
+/** What the crystal has given back and nobody has opened: the coins of each level. A box with a bonus of the crystal has none. */
 export const giftsOf = async (server: Server, who: Account): Promise<Record<number, number>> =>
-  Object.fromEntries((await waiting(server, who)).flatMap(({ coins, why }) => (why.of === "crystalBack" ? [[why.level, coins]] : [])));
+  Object.fromEntries((await waiting(server, who)).flatMap(({ item, coins, why }) => (item === null && why.of === "crystalBack" ? [[why.level, coins]] : [])));
+
+/** Of which levels a box waits that holds a bonus of the crystal. */
+export const bonusBoxesOf = async (server: Server, who: Account): Promise<readonly number[]> =>
+  (await waiting(server, who)).flatMap(({ item, why }) => (item !== null && why.of === "crystalBack" ? [why.level] : [])).sort((one, other) => one - other);
 
 /** The box of a level, to be opened (`open`), and to be tried again. */
 export const giftOf = async (server: Server, who: Account, level: number): Promise<Parcel | undefined> =>
