@@ -33,6 +33,8 @@ async function win(page: Page, size: Size, look: string): Promise<void> {
   await page.clock.install({ time: 0 });
   await page.goto(`/dev/victories?${look}`);
   await expect(page.locator(".humanTileButton, .mpmHandTile").first()).toBeVisible();
+  // A winner whose pictures have not come has the plain light.
+  await page.waitForLoadState("networkidle");
   await page.clock.pauseAt(60_000);
   await page.getByRole("button", { name: "End the match" }).click();
   await expect(page.locator(".victory")).toHaveCount(0);
@@ -47,10 +49,14 @@ const isIn = ({ left, right, top, bottom }: DOMRect, { width, height }: Size): b
 test.describe("with motion", () => {
   test.use({ contextOptions: { reducedMotion: "no-preference" } });
 
-  for (const size of SIZES) {
-    test(`shows who won whole, and is left by a click (${size.width}x${size.height})`, async ({ page }) => {
-      await win(page, size, `effect=victory.coin-rain&plate=plate.gold&frame=frame.clockwork&lang=uk&name=${LONG_NAME}`);
-      const [avatar, title, name] = await Promise.all([".victoryAvatar .playerProfile", ".victoryTitle", ".victoryName"].map((part) => boxOf(page, part)));
+  const LOOKS = [
+    { effect: "victory.coin-rain", face: ".victoryAvatar .playerProfile" },
+    { effect: "reward.victory.crystal", face: ".icyFace" }
+  ];
+  for (const [size, { effect, face }] of SIZES.flatMap((size) => LOOKS.map((look) => [size, look] as const))) {
+    test(`shows who won whole, and is left by a click: ${effect} (${size.width}x${size.height})`, async ({ page }) => {
+      await win(page, size, `effect=${effect}&plate=plate.gold&frame=frame.clockwork&lang=uk&name=${LONG_NAME}`);
+      const [avatar, title, name] = await Promise.all([face, ".victoryTitle", ".victoryName"].map((part) => boxOf(page, part)));
       expect([avatar!, title!, name!].map((box) => isIn(box, size))).toEqual([true, true, true]);
       expect([title!.top >= avatar!.bottom, name!.top >= title!.bottom]).toEqual([true, true]);
       // The name is read to its last letter.
@@ -73,7 +79,28 @@ test.describe("with motion", () => {
     });
   }
 
-  for (const effect of ["", "victory.coin-rain", "victory.fireworks"]) {
+  for (const { width, height } of [SIZES[1], SIZES[3]]) {
+    test(`Crystal Victory freezes the table, shows the team's crest, and gives the table back at a press (${width}px)`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.addInitScript(() => void ((window as unknown as { __atmosphere: string }).__atmosphere = "on"));
+      await page.route("**/teams/crest/**", (route) => route.fulfill({ path: "apps/web/public/assets/shop/victory/crystal.webp", headers: { "access-control-allow-origin": "*" } }));
+      await page.goto("/dev/victories?effect=reward.victory.crystal&crest=1-2-1-1-9-1-v1");
+      await expect(page.locator(".humanTileButton, .mpmHandTile").first()).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      const isTableDrawn = () => page.locator(".fixedStage, .mpmStage").evaluate((stage) => getComputedStyle(stage).contentVisibility !== "hidden");
+      await page.getByRole("button", { name: "End the match" }).click();
+      await expect(page.locator(".icyFront")).toBeVisible();
+      expect(await isTableDrawn()).toBe(true);
+      await expect.poll(isTableDrawn).toBe(false);
+      await expect(page.locator(".icyCrest")).toBeVisible();
+      await page.getByRole("button", { name: "Skip" }).click();
+      expect(await isTableDrawn()).toBe(true);
+      await expect(page.locator(".victory")).toHaveCount(0);
+      await expect(page.locator(".summaryDialog")).toBeVisible();
+    });
+  }
+
+  for (const effect of ["", "victory.coin-rain", "victory.fireworks", "reward.victory.crystal"]) {
     test(`goes on by itself: ${effect || "the plain one"}`, async ({ page }) => {
       await win(page, SIZES[1], `effect=${effect}`);
       await pass(page, SHOWN_MS - 300);

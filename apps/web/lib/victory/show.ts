@@ -1,17 +1,14 @@
-import { PICTURE_FADE_MS, soundEffects } from "../audio/soundEffects";
 import { Air } from "../slam/air";
 import { Ceilings } from "../slam/ceilings";
 import { Flash } from "../slam/flash";
 import type { Pen, Random } from "../slam/particles";
 import { PHONE_SHARE, STEP_MS } from "../slam/show";
-import { hushSlam } from "../slam/sound";
 import { isSteady, pushCamera, steady, stepCamera, viewOf } from "../slam/springs";
-import type { VictoryFx, VictoryStage } from "./effects/victoryFx";
+import { SMALL_PICTURE, type DrawnFx, type VictoryStage } from "./effects/victoryFx";
+import { hearVictory } from "./heard";
 
 /** What the effects count the avatar's width as. */
 const AVATAR = 176;
-/** A picture with a side shorter than this is a phone's, or a small one in the store. */
-const SMALL = 480;
 const PHONE_SHAKE = 0.6;
 /** The longest step a slow picture takes: the effect then goes slower, and does not jump. */
 const LONGEST_FRAME_MS = 50;
@@ -49,7 +46,7 @@ export class VictoryShow {
   /** `isSteady`: the player wants no shaken screen; all the rest stays. */
   constructor(
     private readonly screen: VictoryScreen,
-    private readonly fx: VictoryFx,
+    private readonly fx: DrawnFx,
     private readonly isSteady: boolean,
     random: Random = Math.random
   ) {
@@ -75,7 +72,7 @@ export class VictoryShow {
 
   play(): void {
     void this.fx.load?.();
-    this.sound();
+    hearVictory(this.fx, this.quiet);
     this.lastFrame = performance.now();
     this.frame = requestAnimationFrame(this.onFrame);
   }
@@ -107,19 +104,6 @@ export class VictoryShow {
   end(): void {
     this.hush();
     this.clear();
-  }
-
-  private sound(): void {
-    const { sounds } = this.fx;
-    if (sounds === undefined) return;
-    hushSlam();
-    const { signal } = this.quiet;
-    for (const { name, at } of sounds) soundEffects.play(name, { after: at, signal, fade: PICTURE_FADE_MS });
-    // Its picture stands still in a hidden page, and the sound would run on without it.
-    const look = (): void => {
-      if (document.hidden) this.hush();
-    };
-    document.addEventListener("visibilitychange", look, { signal });
   }
 
   private clear(): void {
@@ -161,7 +145,7 @@ export class VictoryShow {
 
   private stage(): VictoryStage {
     const { air, unit, middle, size, fx } = this;
-    const small = Math.min(size.width, size.height) < SMALL;
+    const small = Math.min(size.width, size.height) < SMALL_PICTURE;
     const strength = this.isSteady ? 0 : this.ceilings.shake("light", 0) * (small ? PHONE_SHAKE : 1);
     return {
       make: air.make,

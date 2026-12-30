@@ -8,8 +8,9 @@ import { HOLD_AT_MOST_MS } from "../slam/conductor";
 import type { SlamCue, TablePlay } from "../slam/player";
 import { tableEvents } from "../slam/tableEvents";
 import { tableEffects } from "../tableEffects";
+import { useWornCrest } from "../teams/useWornCrest";
 import { victoryFx } from "./effects";
-import { fxOf, type VictoryWinner } from "./winner";
+import { fxOf, readyFx, type VictoryWinner } from "./winner";
 
 /** The match's last tile, its slam and its trick are looked at for this long before the winner is shown: the sound of the trick has died away then. */
 const LAST_TILE_MS = 1_050;
@@ -59,6 +60,7 @@ export function useVictory(moment: TableMoment | null, worn: readonly (string | 
   useEffect(() => {
     if (tableEffects.on()) for (const item of wanted.split(",")) void victoryFx(item).load?.();
   }, [wanted]);
+  useCrestOf(winner);
 
   const turnTo = useCallback((stage: Stage) => setSeen((last) => ({ ...last, stage: last.stage === "none" ? "none" : stage })), []);
   const end = useCallback(() => turnTo("none"), [turnTo]);
@@ -92,8 +94,17 @@ export function useVictory(moment: TableMoment | null, worn: readonly (string | 
   return { stage: now.stage, end, onCue: hear };
 }
 
+/** Gets the crest that the winner's effect shows. No other at a table is as large, so it is asked for only now: the winner is known as the match ends, some seconds before their crest is seen. */
+function useCrestOf(winner: VictoryWinner | null): void {
+  const crest = useWornCrest(winner?.loadout)?.code;
+  const fx = winner && fxOf(winner);
+  useEffect(() => {
+    if (crest !== undefined && fx !== null && "crest" in fx && tableEffects.on()) void fx.crest(crest);
+  }, [crest, fx]);
+}
+
 /** Not where no victory is shown, and the still picture, for who wants less motion, has no sound. */
-const soundsItself = (winner: VictoryWinner | null): boolean => winner !== null && tableEffects.on() && effectsAllowed() && fxOf(winner).sounds !== undefined;
+const soundsItself = (winner: VictoryWinner | null): boolean => winner !== null && tableEffects.on() && effectsAllowed() && readyFx(fxOf(winner)).sounds !== undefined;
 
 /** What is seen once the table shows `moment`; the same thing when that is known. */
 function after(seen: Seen, moment: TableMoment): Seen {

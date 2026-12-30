@@ -330,7 +330,8 @@
   filter: drop-shadow(0 calc(8 * var(--u)) calc(14 * var(--u)) rgb(0 0 0 / 0.6));
 }
 
-.victoryAvatar .cupSeatBot {
+.victoryAvatar .cupSeatBot,
+.icyFace > .cupSeatBot {
   --cup-layer: #101815;
 
   position: absolute;
@@ -340,7 +341,7 @@
   background: none;
 }
 
-.victoryAvatar .cupSeatBot svg {
+:is(.victoryAvatar, .icyFace) .cupSeatBot svg {
   width: 100%;
   height: 100%;
 }

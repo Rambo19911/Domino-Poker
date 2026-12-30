@@ -1,36 +1,31 @@
 // @vitest-environment happy-dom
-import type { PublicLoadout } from "@domino-poker/shared";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MpGameTable } from "../../components/mp/MpGameTable";
 import { VictoryPreview } from "../../components/shop/VictoryPreview";
 import { soundEffects, type Playing } from "../../lib/audio/soundEffects";
-import { cupTableView } from "../../lib/cup/table/tableView";
-import { getAppStrings } from "../../lib/i18n";
-import { initialClientView } from "../../lib/mp/clientView";
 import type { MpGameTableView } from "../../lib/mp/gameTableView";
-import type { MpHint } from "../../lib/mp/useMpHint";
 import { SlamSound } from "../../lib/slam/sound";
 import type { PreviewProps } from "../../components/shop/ItemPreview";
 import { tableEffects } from "../../lib/tableEffects";
-import type { AudioSettings } from "../../lib/useAudioSettings";
 import { championLaurel } from "../../lib/victory/effects/laurel";
-import type { VictoryFx } from "../../lib/victory/effects/victoryFx";
-import { seatFrame, seatsOf, type SeatFrameInput } from "../cup/table/messages";
+import type { DrawnFx } from "../../lib/victory/effects/victoryFx";
 import { stubPen, wantMotion } from "../slam/table";
+import { endOfRoom as endOf, wait, type Looks } from "./room";
 
 /** What is heard of the winner of a match: a victory with sounds of its own has them with its picture, and all others the sound of the table. */
 
 const CRYSTAL = "reward.victory.crystal";
 
-/** A victory that sounds as that of the crystal does. */
+/** One of the store that sounds as that of the crystal does, and draws nothing. */
 vi.mock("../../lib/victory/effects", async (original) => {
   const { victoryFx } = await original<typeof import("../../lib/victory/effects")>();
-  const loud: VictoryFx = { ...victoryFx(undefined), id: "victory.crystal", sounds: [{ name: "crystalVictoryFrost", at: 0 }, { name: "crystalVictory", at: 1_180 }] };
-  const fxs: Readonly<Record<string, VictoryFx>> = { "reward.victory.crystal": loud, "victory.coin-rain": { ...loud, begin: () => undefined } };
-  return { victoryFx: (item: string | null | undefined) => fxs[item ?? ""] ?? victoryFx(item) };
+  const { plain } = await import("../../lib/victory/effects/plain");
+  const { sounds } = victoryFx("reward.victory.crystal");
+  const loud: DrawnFx = { ...plain, id: "victory.coin-rain", begin: () => undefined, ...(sounds && { sounds }) };
+  return { victoryFx: (item: string | null | undefined) => (item === loud.id ? loud : victoryFx(item)) };
 });
+vi.mock("../../lib/slam/picture", () => ({ loadPicture: async () => new Image() }));
 
 let heard: { readonly name: string; readonly how: Playing }[] = [];
 const names = () => heard.map(({ name }) => name);
@@ -38,48 +33,14 @@ const names = () => heard.map(({ name }) => name);
 const goesOn = () => heard.filter(({ how }) => how.signal?.aborted !== true).map(({ name }) => name);
 const OWN = ["crystalVictoryFrost", "crystalVictory"];
 
-const t = getAppStrings("en");
-const noop = (): void => undefined;
-const audio = { play: (name: string) => void heard.push({ name, how: {} }) } as unknown as AudioSettings;
-const hint = { recommendedTileKey: null, recommendedDeclaredNumber: undefined, useHint: noop, hintsRemaining: 0, hintEnabled: false, hintComputing: false } as unknown as MpHint;
-const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
-type Looks = Partial<Record<0 | 1 | 2 | 3, PublicLoadout>>;
-
-/** A multiplayer room as its last tile is played, until its winner, who sits in seat 2, is due. */
-async function endOfRoom(looks: Looks, more: Partial<MpGameTableView> = {}) {
-  const trick = [1, 2, 3, 0].map((playerIndex) => ({ playerIndex, tile: { side1: 6, side2: 6 } }));
-  const seats = seatsOf(Object.fromEntries(Object.entries(looks).map(([seat, loadout]) => [seat, { loadout }])));
-  const frame = (whole: boolean, over = false): SeatFrameInput => ({
-    seats,
-    game: { phase: over ? "gameEnd" : whole ? "roundEnd" : "playing", currentRound: 2, totalRounds: 2, completedTricks: Array.from({ length: whole ? 7 : 6 }, () => trick), currentTrick: whole ? [] : trick.slice(0, 3) }
-  });
-  const room = (input: SeatFrameInput, extra: Partial<MpGameTableView> = {}) => (
-    <MpGameTable
-      audio={audio}
-      labels={t}
-      table={{ ...cupTableView(seatFrame(input), { words: { bot: "Bot", autopilot: "Autopilot" }, moving: null, offset: 0, here: "live" }), ...extra }}
-      view={{ ...initialClientView, connection: "connected" }}
-      hint={hint}
-      ownsBot={false}
-      onSubmitBid={noop}
-      onSubmitMove={noop}
-      onExitToLobby={noop}
-      onLeaveFinishedGame={noop}
-    />
-  );
-  const view = render(room(frame(false)));
-  view.rerender(room(frame(true)));
-  await wait(800);
-  heard = [];
-  view.rerender(room(frame(true, true), { winnerSeatIndex: 2, standingsSeatOrder: [2, 0, 1, 3], ...more }));
-  await wait(300);
-  return view;
-}
+/** A room's last tile, and its winner; what the tile sounded like is not looked at. */
+const endOfRoom = (looks: Looks, more: Partial<MpGameTableView> = {}) => endOf(looks, { play: (name) => void heard.push({ name, how: {} }), more, onLastTile: () => void (heard = []) });
 const winner = () => document.querySelector<HTMLElement>(".victory")?.dataset.effect;
 
-beforeEach(() => {
+beforeEach(async () => {
   heard = [];
+  await import("../../lib/crystal/victoryScene");
   localStorage.clear();
   vi.useFakeTimers();
   wantMotion(true);
@@ -111,7 +72,7 @@ describe("a victory with sounds of its own", () => {
     await wait(1_000);
     drawn.mockClear();
     await wait(500);
-    expect([winner(), drawn.mock.calls.length, goesOn()]).toEqual(["victory.crystal", 0, OWN]);
+    expect([winner(), drawn.mock.calls.length, goesOn()]).toEqual(["victory.coin-rain", 0, OWN]);
   });
 
   it.each<[string, Looks, Partial<MpGameTableView>]>([
@@ -177,8 +138,9 @@ describe("a victory with sounds of its own", () => {
 describe("the store", () => {
   const preview = (id: string, again: number) => <VictoryPreview {...({ item: { id, kind: "victory_fx", name: "", price: 0 }, player: { name: "Marta", avatarSrc: null }, again, locale: "en" } as unknown as PreviewProps)} />;
 
-  it("lets a victory with sounds of its own be heard, anew at each showing, and the others as silent as they are", () => {
+  it("lets a victory with sounds of its own be heard, anew at each showing, and the others as silent as they are", async () => {
     const view = render(preview(CRYSTAL, 0));
+    await wait(0);
     expect(names()).toEqual(OWN);
     view.rerender(preview(CRYSTAL, 1));
     expect([names(), goesOn()]).toEqual([[...OWN, ...OWN], OWN]);

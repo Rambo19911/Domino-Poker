@@ -11,7 +11,7 @@ import type { Opening } from "../../lib/entrance/opening";
 import { useEntrances, type Gate } from "../../lib/entrance/useEntrances";
 import { useIsPhonePortrait } from "../../lib/mobileStage";
 import type { VisualSeat } from "../../lib/mp/gameTableView";
-import { stageOf, tableTiles } from "../../lib/slam/tableTiles";
+import { playersOn, stageOf, tableTiles } from "../../lib/slam/tableTiles";
 import { tableEffects } from "../../lib/tableEffects";
 import { useWornCrest } from "../../lib/teams/useWornCrest";
 
@@ -51,10 +51,9 @@ export function Entrances({ opening, seats }: EntrancesProps) {
   );
 }
 
-/** Every table draws its players in one of these. */
 function playersOf(page: HTMLElement): readonly HTMLElement[] {
   const stage = tableTiles(page)?.stage;
-  return stage === undefined ? [] : [...stage.querySelectorAll<HTMLElement>(".playerProfileWrap, .mpmProfileWrap")];
+  return stage === undefined ? [] : playersOn(stage);
 }
 
 /** For a room that waits for its players: whoever wears an entrance is there long before their gate, and so are its pictures. */

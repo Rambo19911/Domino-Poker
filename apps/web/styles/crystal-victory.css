@@ -1,0 +1,285 @@
+/* Crystal Victory: the scene of a winner that a team's crystal opens (components/crystal/CrystalVictory.tsx, lib/crystal/victoryScene.ts).
+   It stands where every winner is shown (slam.css). The ice is counted in its own pixels from where it is struck, the crown in the
+   effect's units from the same point; the scene says how large both are. Only transform, its single parts and opacity ever move.
+   Its colours are those of its crystal, alike in every look. */
+
+/* It comes over the table by itself, and the dark round the winner is its own. */
+.victory[data-effect="victory.crystal"]:not([data-state="closing"]) {
+  animation: none;
+}
+
+.victory[data-effect="victory.crystal"]::before {
+  content: none;
+}
+
+.icyScene {
+  /* So far down is the middle of the crown: over a table, where the ice is struck. */
+  --stands: 44%;
+}
+
+.icyScene,
+.icyScene * {
+  box-sizing: border-box;
+}
+
+.icyScene i {
+  display: block;
+  background-repeat: no-repeat;
+}
+
+.icyScene > *,
+.icyStage > *,
+.icyCrown > *,
+.icyLit > *,
+.icyAir > *,
+.icyRays > *,
+.icyFerns > *,
+.icyRoot > *,
+.icyChunk > *,
+.icyPlates > * {
+  position: absolute;
+}
+
+/* Points, from which everything in them is counted. */
+.icyStage,
+.icyCrown,
+.icyLit,
+.icyAir,
+.icyFerns,
+.icyRoot,
+.icyChunk,
+.icyPlates {
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+
+.icyAir > div,
+.icyAir > div > div {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.icyAir > div i {
+  position: absolute;
+}
+
+/* --- The ice. --- */
+.icyDim {
+  inset: 0;
+  background: linear-gradient(rgb(30 14 70 / 0.42), rgb(16 6 44 / 0.55));
+}
+
+.icyBelow,
+.icyFlash {
+  top: 44%;
+  left: 50%;
+  border-radius: 50%;
+}
+
+.icyBelow {
+  width: 1800px;
+  height: 1800px;
+  margin: -900px 0 0 -900px;
+  background: radial-gradient(closest-side, #fff 0, #f0d0ff 9%, rgb(178 92 255 / 0.9) 26%, rgb(110 40 235 / 0.55) 52%, transparent);
+  opacity: 0;
+}
+
+.icyFlash {
+  width: 2200px;
+  height: 2200px;
+  margin: -1100px 0 0 -1100px;
+  background: radial-gradient(closest-side, #fff, #ecd0ff 45%, rgb(170 100 255 / 0.55) 80%, transparent);
+  opacity: 0;
+}
+
+.icyFront {
+  width: 2000px;
+  height: 2000px;
+  margin: -1000px 0 0 -1000px;
+  mask-image: radial-gradient(closest-side, #000 72%, rgb(0 0 0 / 0.6) 82%, transparent);
+  will-change: transform;
+}
+
+.icyThrough {
+  position: absolute;
+  top: 1000px;
+  left: 1000px;
+  width: 0;
+  height: 0;
+  will-change: transform;
+}
+
+.icyPane {
+  position: absolute;
+  width: 1960px;
+  height: 1220px;
+  margin: -610px 0 0 -980px;
+  background: var(--ice) 0 0 / 100% 100%;
+}
+
+.icyPane,
+.icyPlates {
+  scale: var(--icy-pane);
+  rotate: var(--icy-turn);
+}
+
+.icyPlates {
+  top: 44%;
+  left: 50%;
+}
+
+/* What flies out of the ice falls down in every picture. */
+.icyScene > .icyChunks {
+  rotate: none;
+}
+
+.icyPlate {
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.icyShape {
+  position: absolute;
+  inset: 0;
+  background-image: var(--broken-ice);
+  background-size: 1960px 1220px;
+}
+
+/* --- The crown. --- */
+.icyGround {
+  inset: -30px;
+  background: radial-gradient(circle at 50% 43%, #2c0d5c 0, #120529 34%, #05020d 72%);
+}
+
+/* So wide that the scene can read the size of one unit from it. */
+.icyStage {
+  top: var(--stands);
+  left: 50%;
+  width: calc(1000 * var(--u));
+  scale: var(--icy-unit);
+  transform-origin: 0 0;
+}
+
+.icyCrown {
+  translate: 0 -33px;
+}
+
+/* The tall crystals stand out behind the crest on every side: they grow from the gold, 76 below the middle of the crown. */
+.icyFan {
+  scale: 1.3;
+  transform-origin: 0 76px;
+}
+
+.icyRays {
+  top: -100px;
+  left: 0;
+  width: 0;
+  height: 0;
+  scale: 1.9;
+}
+
+.icyGlow {
+  top: -500px;
+  left: -430px;
+  width: 860px;
+  height: 860px;
+  background: radial-gradient(closest-side, rgb(214 150 255 / 0.75), rgb(140 60 255 / 0.4) 42%, transparent);
+}
+
+.icyLit {
+  filter: brightness(1.8) saturate(1.1);
+  opacity: 0;
+  will-change: opacity;
+}
+
+.icyCrest {
+  top: -226px;
+  left: -126px;
+  width: 252px;
+  height: 252px;
+}
+
+.icyCrestPicture {
+  position: absolute;
+  inset: 0;
+  background: var(--crest) center / contain no-repeat;
+  filter: drop-shadow(0 6px 14px rgb(12 0 40 / 0.8));
+}
+
+.icySweep {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  mask: var(--crest) center / contain no-repeat;
+}
+
+.icySweep > i {
+  position: absolute;
+  inset: -30% 33%;
+  background: linear-gradient(90deg, transparent, rgb(255 240 214 / 0.75), transparent);
+  transform: translate(-190%, 0) rotate(18deg);
+}
+
+.icyFace {
+  top: 45.5px;
+  left: -43.5px;
+  width: 87px;
+  height: 87px;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.icyFace > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.icyRing {
+  top: -520px;
+  left: -460px;
+  width: 920px;
+  height: 920px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, transparent 86%, rgb(196 110 255 / 0.5) 92%, #fff2cf 95%, rgb(255 186 84 / 0.6) 97%, transparent);
+  opacity: 0;
+}
+
+.icyMote {
+  top: -4px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fff 20%, #cf8dff 45%, transparent);
+}
+
+.icyMoteGold {
+  background: radial-gradient(closest-side, #fff6dc 20%, #ffc65a 45%, transparent);
+}
+
+.icyScene > .victoryWords {
+  top: calc(var(--stands) + 184 * var(--u));
+  gap: calc(6 * var(--u));
+}
+
+.icyScene :is(.victoryTitle, .victoryName) {
+  animation: none;
+}
+
+/* In the store all of it is as small as its box, and the crest is seen whole there as well: it stands lower than over a table. */
+.shopPreview .icyScene {
+  --u: 0.37px;
+  --stands: 48%;
+}
+
+@media (max-width: 480px) {
+  .shopPreview .icyScene {
+    --u: 0.23px;
+    --stands: 58%;
+  }
+}

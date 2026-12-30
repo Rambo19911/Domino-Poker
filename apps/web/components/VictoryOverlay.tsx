@@ -1,37 +1,38 @@
 "use client";
 
-import { useContext, useEffect, useLayoutEffect, useRef } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { effectsAllowed } from "../lib/effects/motion";
 import { reloadGate } from "../lib/pwa/reloadGate";
 import { screenShake } from "../lib/tableEffects";
-import type { VictoryFx } from "../lib/victory/effects/victoryFx";
+import type { DrawnFx, VictoryFx } from "../lib/victory/effects/victoryFx";
 import { VictoryShow } from "../lib/victory/show";
-import type { VictoryWinner } from "../lib/victory/winner";
+import { readyFx } from "../lib/victory/winner";
+import { CrystalVictory } from "./crystal/CrystalVictory";
 import { BotMark } from "./cup/BotMark";
 import { PlayerAvatar } from "./PlayerAvatar";
-import { PlayerName } from "./PlayerName";
 import { PresenceContext } from "./usePresence";
+import { VictoryWords, type WordsProps } from "./VictoryWords";
 
 /** How long the winner takes to go out, as `styles/slam.css` has it. */
 export const VICTORY_EXIT_MS = 320;
 
 /** How long the still picture is looked at by who wants less motion. */
 const STILL_MS = 1_200;
-/** With more letters than this a name is written smaller. */
-const LONG_NAME = 12;
 
-interface SceneProps {
+interface SceneProps extends WordsProps {
   readonly fx: VictoryFx;
-  /** What the winner is called, over the name. */
-  readonly title: string;
-  readonly winner: VictoryWinner;
-  readonly titleId?: string;
-  readonly nameId?: string;
+  /** The table it is shown over is part of it. */
+  readonly isAtTable?: boolean;
 }
 
 /** The winner in the middle of the effect: at a table over the whole screen, in the store in a small picture. It fills what it stands in. */
-export function VictoryScene({ fx, title, winner, titleId, nameId }: SceneProps) {
+export function VictoryScene({ fx, isAtTable = false, ...words }: SceneProps) {
+  return "build" in fx ? <CrystalVictory fx={fx} isAtTable={isAtTable} {...words} /> : <DrawnVictory fx={fx} {...words} />;
+}
+
+function DrawnVictory({ fx, ...words }: WordsProps & { readonly fx: DrawnFx }) {
+  const { winner } = words;
   const scene = useRef<HTMLDivElement | null>(null);
   const avatar = useRef<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
@@ -67,12 +68,7 @@ export function VictoryScene({ fx, title, winner, titleId, nameId }: SceneProps)
           <span className="victoryLight" aria-hidden="true" />
           <PlayerAvatar place="victory" src={winner.avatarSrc} instead={<BotMark />} loadout={winner.loadout} />
         </div>
-        <div className="victoryWords">
-          <p className="victoryTitle" id={titleId}>{title}</p>
-          <PlayerName as="strong" variant="full" loadout={winner.loadout} className="victoryName" id={nameId} data-long={winner.name.length > LONG_NAME || undefined}>
-            {winner.name}
-          </PlayerName>
-        </div>
+        <VictoryWords {...words} />
       </div>
       <div ref={flash} className="victoryFlash" aria-hidden="true" />
     </div>
@@ -87,8 +83,10 @@ const NAME_ID = "victory-name";
  * or at once by a click anywhere, Escape or Enter. Nothing on the screen says so: who only looks is
  * not hurried on. `skip`: what a screen reader calls the way out. `onEnd`: what comes after it may be shown.
  */
-export function VictoryOverlay({ fx: worn, title: usual, winner, skip, onEnd }: Omit<SceneProps, "titleId" | "nameId"> & { readonly skip: string; readonly onEnd: () => void }) {
-  const { fx, title } = winner.honour ?? { fx: worn, title: usual };
+export function VictoryOverlay({ fx: worn, title: usual, winner, skip, onEnd }: Omit<SceneProps, "titleId" | "nameId" | "isAtTable"> & { readonly skip: string; readonly onEnd: () => void }) {
+  const { fx: due, title } = winner.honour ?? { fx: worn, title: usual };
+  // Settled as they are shown: pictures that come later begin nothing anew.
+  const [fx] = useState(() => readyFx(due));
   const overlay = useRef<HTMLDivElement | null>(null);
   const isLeaving = useContext(PresenceContext) === "closing";
   const end = useRef(onEnd);
@@ -124,7 +122,7 @@ export function VictoryOverlay({ fx: worn, title: usual, winner, skip, onEnd }: 
   return (
     // The keys are heard on the whole page, and the button, which lies unseen over all of it, does the same.
     <div ref={overlay} className="victory" role="dialog" aria-modal="true" aria-labelledby={`${TITLE_ID} ${NAME_ID}`} data-effect={fx.id} data-state={isLeaving ? "closing" : "open"} inert={isLeaving} onClick={onEnd}>
-      <VictoryScene fx={fx} title={title} winner={winner} titleId={TITLE_ID} nameId={NAME_ID} />
+      <VictoryScene fx={fx} isAtTable title={title} winner={winner} titleId={TITLE_ID} nameId={NAME_ID} />
       <button type="button" className="victorySkip">
         <span className="srOnly">{skip}</span>
       </button>

@@ -1,5 +1,5 @@
-import { pieceOf } from "../crystal/sheet";
-import { FISSURE, KEY, PILLARS, RAYS, SPARK, STEPS, STONES, WING_EDGE, WINGS, type Pieces } from "./gatePieces";
+import { drawn, light, one, part } from "../crystal/parts";
+import { FISSURE, KEY, PILLARS, RAYS, SPARK, STEPS, STONES, WING_EDGE, WINGS } from "./gatePieces";
 
 /** The gate as elements, all of it counted from its own point: the one its wings open about. How they look is in entrance.css. */
 
@@ -9,22 +9,6 @@ const WING = 85.8;
 const GAP = 0.8;
 /** With more letters than this a name is wider than the gate. */
 const LONG_NAME = 12;
-
-function part(className: string, ...inside: readonly (Node | string)[]): HTMLElement {
-  const element = document.createElement("div");
-  element.className = className;
-  element.append(...inside);
-  return element;
-}
-
-const light = (className: string): HTMLElement => {
-  const element = document.createElement("i");
-  element.className = className;
-  return element;
-};
-
-const drawn = ({ sheet, pieces }: Pieces): HTMLElement[] => pieces.map((piece) => pieceOf(sheet, piece));
-const one = (pieces: Pieces): HTMLElement => drawn(pieces)[0]!;
 
 export interface Wing {
   /** Which way it opens: -1 for the left one. */

@@ -1,7 +1,7 @@
 import { FULL, glow, ring, type Mark, type Pen } from "../../slam/particles";
 import { launchRockets } from "./fireworks";
 import { drawLeaf, drawWreath, LEAF_KINDS, loadLaurel } from "./laurelArt";
-import { SHOWN_MS, type VictoryFx, type VictoryStage } from "./victoryFx";
+import { SHOWN_MS, type DrawnFx, type VictoryStage } from "./victoryFx";
 
 /** The wreath's side: the avatar is 44 % of it. */
 const SIDE = 400;
@@ -24,10 +24,10 @@ const GOLD = "#ffd873";
 const PACE = 1.25;
 
 /** For who comes 2nd to 4th in a cup's final. */
-export const finalistLaurel: VictoryFx = { id: "laurel.finalist", ms: SHOWN_MS, pace: PACE, stillAt: 2_000, load: loadLaurel, begin: crown };
+export const finalistLaurel: DrawnFx = { id: "laurel.finalist", ms: SHOWN_MS, pace: PACE, stillAt: 2_000, load: loadLaurel, begin: crown };
 
 /** For a cup's champion: the wreath, and then twelve rockets round it. */
-export const championLaurel: VictoryFx = {
+export const championLaurel: DrawnFx = {
   id: "laurel.champion",
   ms: SHOWN_MS,
   pace: PACE,

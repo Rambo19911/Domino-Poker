@@ -37,8 +37,15 @@ import { bot, closedFrame, eventFrame, human, listFrame, matchOverTable, playing
 import { KEY, RESULT, seatFrame, seatsOf, type SeatFrameInput } from "../cup/table/messages";
 import { fakeConnection } from "../live/fakeServer";
 import { stubPen, wantMotion } from "../slam/table";
+import { moveNothing } from "../teams/moving";
+import { CRYSTAL_WINNER, frostAndCrest, OWLS, spreadPlayers } from "./frost";
 
 /** The end of a match at each table: the winner is shown first, with the winner's own effect, and then the window with the result. */
+
+vi.mock("../../lib/slam/picture", () => ({ loadPicture: async () => new Image() }));
+/** On an upright phone a table of Domino Poker draws the player first. */
+const phone = vi.hoisted(() => ({ portrait: false }));
+vi.mock("../../lib/mobileStage", async (original) => ({ ...(await original<object>()), useIsPhonePortrait: () => phone.portrait }));
 
 vi.mock("../../lib/bot/botBridge", () => ({
   decideBid: async () => 1,
@@ -55,6 +62,7 @@ const audio = { play: (name: string) => void (name.endsWith("Click") || heard.pu
 beforeEach(() => {
   heard = [];
   counted = [];
+  phone.portrait = false;
   vi.spyOn(visits, "game").mockImplementation((step, game) => void counted.push(`${step} ${game}`));
   localStorage.clear();
   vi.useFakeTimers();
@@ -64,6 +72,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  moveNothing();
   tableEffects.set(true);
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -369,7 +378,8 @@ it("a Weekly Cup's table opens its window behind the winner", async () => {
 });
 
 describe("Domino Poker against the computer", () => {
-  it("shows the one that the result calls the winner, a boss in its own effect", async () => {
+  /** A match of one round, played until its winner is shown. */
+  async function playToTheEnd() {
     vi.spyOn(Math, "random").mockImplementation(mulberry32(20261218));
     render(<DominoPokerGame audio={audio} difficulty="medium" bossMatch={{ kind: "weekly" }} humanProfile={{ avatarUrl: null, displayName: "Marta", title: null }} labels={t} numberOfRounds={1} spAward={150} onExitToLobby={noop} />);
     const choose = (selector: string): boolean => {
@@ -378,9 +388,13 @@ describe("Domino Poker against the computer", () => {
       return button !== undefined;
     };
     for (let ms = 0; ms < 200_000 && shown() === null; ms += 250) {
-      void (choose(".bidDialog .bidButton") || choose(".numberDialog .numberChoices button") || choose(".humanTileButton") || choose(".summaryDialog .primaryButton"));
+      void (choose(".bidDialog .bidButton") || choose(".numberDialog .numberChoices button") || choose(".humanTileButton, .mpmHandTile") || choose(".summaryDialog .primaryButton"));
       await wait(250);
     }
+  }
+
+  it("shows the one that the result calls the winner, a boss in its own effect", async () => {
+    await playToTheEnd();
     expect(result()).toBeNull();
     const winner = shown()!;
     const names = bossNames("en");
@@ -392,11 +406,20 @@ describe("Domino Poker against the computer", () => {
     expect(heard.filter((sound) => sound === "matchWin")).toHaveLength(1);
     expect(counted).toEqual(["start poker", "finish poker"]);
   });
+
+  it.each([["on a computer", false], ["on an upright phone", true]])("lets the frost of Crystal Victory begin at the winner's place: %s", async (_, isPhone) => {
+    phone.portrait = isPhone;
+    await spreadPlayers();
+    for (let seat = 0; seat < BOSS_LOOKS.length; seat++) vi.spyOn(BOSS_LOOKS as unknown as PublicLoadout[], seat as never, "get").mockReturnValue(CRYSTAL_WINNER as never);
+    await playToTheEnd();
+    await wait(0);
+    expect(frostAndCrest()).toEqual({ from: shown()!.name, crest: OWLS });
+  });
 });
 
 describe("Classic Domino against the computer", () => {
-  const show = (match: SpMatch) => (
-    <ClassicTable match={match} act={noop} me={{ name: "Marta", avatarUrl: null, title: null, loadout: { victory: "victory.coin-rain" } }} player={{ kind: "guest" }} t={classicTexts("en")} labels={t} locale="en" audio={audio} onPlayAgain={noop} onLeave={noop} />
+  const show = (match: SpMatch, loadout: PublicLoadout = { victory: "victory.coin-rain" }) => (
+    <ClassicTable match={match} act={noop} me={{ name: "Marta", avatarUrl: null, title: null, loadout }} player={{ kind: "guest" }} t={classicTexts("en")} labels={t} locale="en" audio={audio} onPlayAgain={noop} onLeave={noop} />
   );
 
   it("shows the winner once the player asks for the result", async () => {
@@ -412,13 +435,24 @@ describe("Classic Domino against the computer", () => {
     await wait(SHOWN_MS);
     expect([shown(), [...document.querySelectorAll(".summaryDialog button")].map(({ textContent }) => textContent)]).toEqual([null, ["Back to lobby", "Play again"]]);
   });
+
+  it("lets the frost of Crystal Victory begin at the winner's place", async () => {
+    await spreadPlayers();
+    const view = render(show(goingOut([95, 0, 0, 0]), CRYSTAL_WINNER));
+    const last = spStep(goingOut([95, 0, 0, 0]), { type: "tap", tile: tile(5, 6) });
+    view.rerender(show(last, CRYSTAL_WINNER));
+    await wait(5_000);
+    view.rerender(show(spStep(last, { type: "next" }), CRYSTAL_WINNER));
+    await wait(0);
+    expect(frostAndCrest()).toEqual({ from: "Marta", crest: OWLS });
+  });
 });
 
 describe("a Classic Domino room", () => {
-  const seats = [human("Anna", { loadout: { victory: "victory.fireworks" } }), human("Ben", { avatar: "avatar-07", loadout: { victory: "victory.coin-rain" } }), bot, bot] as const;
   const PLAYED = [{ type: "PLAYED", seat: 0, tile: { side1: 6, side2: 3 }, end: "right", source: "player" }] as const;
 
-  async function end(you: 0 | null, untilShown = true) {
+  async function end(you: 0 | null, untilShown = true, ben: PublicLoadout = { victory: "victory.coin-rain" }) {
+    const seats = [human("Anna", { loadout: { victory: "victory.fireworks" } }), human("Ben", { avatar: "avatar-07", loadout: ben }), bot, bot] as const;
     vi.setSystemTime(10_000);
     const world = fakeConnection();
     render(
@@ -453,6 +487,12 @@ describe("a Classic Domino room", () => {
     expect(counted).toEqual(["start online", "finish online"]);
   });
 
+  it.each([["a player", 0], ["one who watches", null]] as const)("lets the frost of Crystal Victory begin at the winner's place, for %s", async (_, you) => {
+    await spreadPlayers();
+    await end(you, true, CRYSTAL_WINNER);
+    expect(frostAndCrest()).toEqual({ from: "Ben", crest: OWLS });
+  });
+
   it("shows the same to who only watches", async () => {
     await end(null);
     expect(shown()).toMatchObject({ effect: "victory.coin-rain", name: "Ben" });
@@ -479,7 +519,7 @@ describe("a Classic Domino room", () => {
   it("does not keep the winner on the screen once the room goes on", async () => {
     const emit = await end(0);
     await wait(500);
-    emit(roomFrame({ state: "REMATCH", seats, startsAt: 60_000 }, 0));
+    emit(roomFrame({ state: "REMATCH", seats: [human("Anna"), human("Ben"), bot, bot], startsAt: 60_000 }, 0));
     await wait(400);
     expect([document.querySelector(".victory"), result()]).toEqual([null, null]);
   });

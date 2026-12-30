@@ -18,8 +18,12 @@ import { KEY, ME, NEXT_KEY, OTHER_KEY, publicFrame, seatFrame, seatsOf, type Sea
 import { viewOf } from "../cup/views";
 import { keyOf } from "../publicKey";
 import { stubPen, wantMotion } from "../slam/table";
+import { moveNothing } from "../teams/moving";
+import { CRYSTAL_WINNER, frostAndCrest, OWLS, spreadPlayers } from "./frost";
 
 /** The end of a match at a cup's table: the winner's own effect before the result, and in the final, and only there, the laurel. */
+
+vi.mock("../../lib/slam/picture", () => ({ loadPicture: async () => new Image() }));
 
 const noop = (): void => undefined;
 let heard: string[] = [];
@@ -35,6 +39,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  moveNothing();
   tableEffects.set(true);
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -259,6 +264,17 @@ describe("the end of any other table of the cup", () => {
       expect([shown(), result() !== null]).toEqual([null, true]);
       cleanup();
     }
+  });
+
+  it.each<[string, Seen]>([
+    ["themselves", { viewer: ALEKS }],
+    ["one who lost", { viewer: ME }],
+    ["one who watches", { viewer: keyOf("u-fan"), watches: true }]
+  ])("lets the frost of Crystal Victory begin at the winner's place, for %s", async (_, seen) => {
+    await spreadPlayers();
+    await toEnd({ rule: "heats", ...seen }, { seats: seatsOf({ ...PEOPLE, 2: { loadout: CRYSTAL_WINNER } } as never) });
+    await wait(0);
+    expect(frostAndCrest()).toEqual({ from: "Aleks77", crest: OWLS });
   });
 
   it("has the plain light for a winner who wears nothing, or asks for the laurel", async () => {

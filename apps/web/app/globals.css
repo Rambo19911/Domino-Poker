@@ -55,6 +55,8 @@
 @import "../styles/entrance.css";
 /* The tiles opened with Crystal Eye. */
 @import "../styles/eye.css";
+/* A winner whose victory is that of a team's crystal. After slam.css, where every winner stands. */
+@import "../styles/crystal-victory.css";
 /* Weekly Cup: the branch on the lobby wheel and the cup's own layer. After
    responsive.css: it has its own answers for the compact lobby. */
 @import "../styles/cup.css";

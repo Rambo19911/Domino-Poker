@@ -42,6 +42,9 @@ export function tilesOn(stage: HTMLElement): TableTiles {
   };
 }
 
+/** The pictures of a table's players, in the order in which it draws them: every table draws them in one of these. */
+export const playersOn = (stage: HTMLElement): readonly HTMLElement[] => [...stage.querySelectorAll<HTMLElement>(".playerProfileWrap, .mpmProfileWrap")];
+
 /** Where a tile lies on its stage, in the stage's own pixels. */
 export interface Place {
   readonly centre: Point;

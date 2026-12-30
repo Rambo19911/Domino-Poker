@@ -324,7 +324,7 @@ describe("to try it", () => {
     await press(icon(28));
     await press(button(t("tryBonus")));
     expect(screen.getByRole("dialog", { name: "Crystal Victory" })).toBe(window_());
-    expect(window_().querySelector(".shopPreview img")!.getAttribute("src")).toBe(bonusAt(28)!.icon.still);
+    expect(window_().querySelector(".shopPreview img")!.getAttribute("src")).toBe("/assets/shop/victory/crystal.webp");
     expect(within(window_()).getByText(shop("bonusOf", { level: 28 }))).toBeTruthy();
     expect(within(window_()).getByRole("button", { name: shop("locked") })).toHaveProperty("disabled", true);
     await press(within(window_()).getByRole("button", { name: labels.close }));

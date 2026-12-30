@@ -89,6 +89,10 @@ export const GRAND_ENTRANCE_SHEET = `${ROOT}/entrance/grand-entrance.webp`;
 /** What the crystal of a team opens for the tiles that are slammed: every stone of it on one sheet (`lib/crystal/slamStones.ts`). Its item has a still picture of its own, as the slams of the store. */
 export const CRYSTAL_STONES_SHEET = `${ROOT}/slam/crystal-stones.webp`;
 
+/** What the crystal of a team opens for who wins a match: its pieces on one sheet (`lib/crystal/victoryPieces.ts`), the ice over the table, and the same ice as it breaks. */
+export const CRYSTAL_VICTORY_SHEET = `${ROOT}/victory/crystal-victory.webp`;
+export const CRYSTAL_ICE_PICTURES = [`${ROOT}/victory/crystal-victory-ice.avif`, `${ROOT}/victory/crystal-victory-broken.avif`] as const;
+
 /** What a sound pack is made to sound like: tiles of a material (its item in the store), or chips. */
 const SOUND_ARTS: ReadonlyMap<string, SoundArt> = new Map([
   ["sound.wood", { material: "mat.walnut" }],
@@ -120,7 +124,7 @@ const PICTURES: readonly { idPrefix: string; folder: string; names: readonly str
     "champagne", "mushroom", "watch", "one-one", "sapphire", "crown"
   ] },
   { idPrefix: "slam", folder: "slam", names: ["emerald-wave", "gold-sparks", "lightning", "frost", "phoenix", "nebula", "crystal"] },
-  { idPrefix: "victory", folder: "victory", names: ["coin-rain", "fireworks"] },
+  { idPrefix: "victory", folder: "victory", names: ["coin-rain", "fireworks", "crystal"] },
   { idPrefix: "trophy", folder: "trophy", names: [
     "cup-champion", "vault-master", "boss-slayer", "club-patron", "classic-champion", "win-streak",
     "high-roller", "winter-crown", "club-host", "team-founder", "emerald-keeper", "sapphire-keeper"
@@ -176,7 +180,6 @@ const BONUSES = "/assets/teams/bonus";
 const STILLS: ReadonlyMap<string, string> = new Map([
   ["reward.frame.living", `${BONUSES}/B03-living-frame.avif`],
   ["reward.mat.living-crystal", `${BONUSES}/B07-living-crystal.avif`],
-  ["reward.victory.crystal", `${BONUSES}/B08-crystal-victory.avif`],
   ["reward.eye.crystal", `${BONUSES}/B10-crystal-eye.avif`]
 ]);
 

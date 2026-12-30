@@ -11,6 +11,17 @@ export interface Sheet {
 /** Where a piece lies on its sheet, and how far it lay from the corner of the picture it was cut from: all in the sheet's own pixels. */
 export type Piece = readonly [x: number, y: number, width: number, height: number, left: number, top: number];
 
+/** Pieces of one sheet, and how large they are on the page. */
+export interface Pieces {
+  readonly sheet: Sheet;
+  readonly pieces: readonly Piece[];
+}
+
+/** Where a piece lies on its sheet, for what has no place of its own in a larger picture: it is placed by its middle. */
+export type Cut = readonly [x: number, y: number, width: number, height: number];
+
+export const byMiddle = (sheet: Sheet, cuts: readonly Cut[]): Pieces => ({ sheet, pieces: cuts.map(([x, y, width, height]): Piece => [x, y, width, height, -width / 2, -height / 2]) });
+
 /** A size in pixels of the page. What is drawn smaller as a whole says how large one of them is (`--piece-px`). */
 const px = (size: number): string => `calc(${Math.round(size * 1e3) / 1e3} * var(--piece-px, 1px))`;
 

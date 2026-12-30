@@ -1,4 +1,4 @@
-import type { Piece, Sheet } from "../crystal/sheet";
+import { byMiddle, type Cut, type Piece, type Pieces, type Sheet } from "../crystal/sheet";
 import { GRAND_ENTRANCE_SHEET } from "../store/shopArt";
 
 /** The pieces of the gate of Grand Entrance on its sheet. */
@@ -12,19 +12,12 @@ const ABOVE = 11;
 /** What is part of the gate lies where it lay in the picture of the whole, counted from the gate's own point. */
 const inPlace = ([x, y, width, height, left, top]: Piece): Piece => [x, y, width, height, left - (WHOLE / 2) * SHEET.unit, top - (WHOLE / 2 + ABOVE) * SHEET.unit];
 
-/** Pieces, and how large they are on the table. */
-export interface Pieces {
-  readonly sheet: Sheet;
-  readonly pieces: readonly Piece[];
-}
-
 const standing = (...pieces: readonly Piece[]): Pieces => ({ sheet: SHEET, pieces: pieces.map(inPlace) });
 
 /** The wings are placed where they hang, and what flies or shines about its own middle. */
 const loose = (unit: number, ...pieces: readonly Piece[]): Pieces => ({ sheet: { ...SHEET, unit }, pieces });
 const aboutMiddle = (unit: number, [wide, high]: readonly [number, number], [x, y, width, height, left, top]: Piece): Pieces => loose(unit, [x, y, width, height, left - wide / 2, top - high / 2]);
-const flying = (unit: number, ...cuts: readonly (readonly [x: number, y: number, width: number, height: number])[]): Pieces =>
-  loose(unit, ...cuts.map(([x, y, width, height]): Piece => [x, y, width, height, -width / 2, -height / 2]));
+const flying = (unit: number, ...cuts: readonly Cut[]): Pieces => byMiddle({ ...SHEET, unit }, cuts);
 
 export const STEPS = standing([2, 887, 702, 86, 99, 814]);
 export const PILLARS = standing([376, 2, 230, 403, 72, 462], [608, 2, 232, 403, 598, 462]);

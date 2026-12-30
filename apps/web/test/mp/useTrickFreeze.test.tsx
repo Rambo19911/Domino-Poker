@@ -3,7 +3,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DominoTile } from "@domino-poker/core";
-import type { MpTrickPlay } from "../../lib/mp/gameTableView";
+import type { MpGameTableView, MpTrickPlay } from "../../lib/mp/gameTableView";
 import { useTrickFreeze } from "../../lib/mp/useTrickFreeze";
 
 function play(side1: number, side2: number): MpTrickPlay {
@@ -18,6 +18,7 @@ function play(side1: number, side2: number): MpTrickPlay {
 }
 
 type Input = {
+  phase?: MpGameTableView["phase"];
   completedTrickCount: number;
   lastCompletedTrick: readonly MpTrickPlay[] | undefined;
   trick: readonly MpTrickPlay[];
@@ -27,7 +28,7 @@ const liveTrick = [play(1, 1)];
 const completed = [play(2, 2), play(3, 3), play(4, 4), play(5, 5)];
 
 function renderFreeze(initial: Input) {
-  return renderHook(({ table }: { table: Input }) => useTrickFreeze(table), {
+  return renderHook(({ table }: { table: Input }) => useTrickFreeze({ phase: "playing", ...table }), {
     initialProps: { table: initial }
   });
 }
@@ -76,7 +77,7 @@ describe("useTrickFreeze (client trick-completion hold)", () => {
     const lengths: number[] = [];
     const { rerender } = renderHook(
       ({ table }: { table: Input }) => {
-        const r = useTrickFreeze(table);
+        const r = useTrickFreeze({ phase: "playing", ...table });
         lengths.push(r.displayTrick.length);
         return r;
       },
@@ -86,5 +87,26 @@ describe("useTrickFreeze (client trick-completion hold)", () => {
     act(() => rerender({ table: { completedTrickCount: 1, lastCompletedTrick: completed, trick: [] } }));
     expect(lengths).not.toContain(0); // nekad netukšojas → 3 esošie kauliņi paliek mountēti
     expect(lengths.every((n) => n === completed.length)).toBe(true);
+  });
+
+  it("leaves the last trick of a match on the table: no other comes that needs its place, until a new match begins", () => {
+    const whole = { completedTrickCount: 7, lastCompletedTrick: completed, trick: [] };
+    const { result, rerender } = renderFreeze({ completedTrickCount: 6, lastCompletedTrick: undefined, trick: liveTrick });
+    act(() => rerender({ table: { ...whole, phase: "roundEnd" } }));
+    act(() => vi.advanceTimersByTime(800));
+    act(() => rerender({ table: { ...whole, phase: "gameEnd" } }));
+    act(() => vi.advanceTimersByTime(60_000));
+    expect([result.current.frozen, result.current.displayTrick]).toEqual([true, completed]);
+    act(() => rerender({ table: { completedTrickCount: 0, lastCompletedTrick: undefined, trick: [] } }));
+    expect([result.current.frozen, result.current.displayTrick]).toEqual([false, []]);
+  });
+
+  it("does not lay a trick back that was off the table as the match ended", () => {
+    const whole = { completedTrickCount: 7, lastCompletedTrick: completed, trick: [] };
+    const { result, rerender } = renderFreeze({ completedTrickCount: 6, lastCompletedTrick: undefined, trick: liveTrick });
+    act(() => rerender({ table: { ...whole, phase: "roundEnd" } }));
+    act(() => vi.advanceTimersByTime(1600));
+    act(() => rerender({ table: { ...whole, phase: "gameEnd" } }));
+    expect([result.current.frozen, result.current.displayTrick]).toEqual([false, []]);
   });
 });

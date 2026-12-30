@@ -203,6 +203,11 @@ const FILES: readonly ShopFile[] = [
   { file: "slam/crystal-stones.webp", maxKB: 256, size: [1400, 1447], alpha: true },
   { file: "victory/coin-rain.webp", maxKB: 56, size: [328, 328], alpha: true },
   { file: "victory/fireworks.webp", maxKB: 56, size: [328, 328], alpha: true },
+  { file: "victory/crystal.webp", maxKB: 56, size: [328, 328], alpha: true },
+  // The crown and all that flies, the ice over the whole table, and the same ice broken: only who meets them at a table, or looks at them in the store, loads them.
+  { file: "victory/crystal-victory.webp", maxKB: 344, size: [1500, 1544], alpha: true },
+  { file: "victory/crystal-victory-ice.avif", maxKB: 384, size: [1960, 1220], alpha: true },
+  { file: "victory/crystal-victory-broken.avif", maxKB: 240, size: [1372, 854], alpha: true },
   { file: "sound/chips-art.webp", maxKB: 24, size: [328, 328], alpha: true },
   { file: "sound/wood/domino_deal.mp3", maxKB: 40 },
   { file: "sound/wood/match_win.mp3", maxKB: 40 },
@@ -267,6 +272,13 @@ function readWebpHeader(bytes: Buffer): ImageHeader {
   throw new Error(`unknown WebP chunk "${chunk}"`);
 }
 
+/** The first `ispe` is that of the picture itself; a second picture, with its own mark, holds its transparency. */
+function readAvifHeader(bytes: Buffer): ImageHeader {
+  const at = bytes.indexOf("ispe", 0, "latin1");
+  if (bytes.toString("latin1", 4, 12) !== "ftypavif" || at < 0) throw new Error("not an AVIF file");
+  return { size: [bytes.readUInt32BE(at + 8), bytes.readUInt32BE(at + 12)], alpha: bytes.includes("auxiliary:alpha", 0, "latin1") };
+}
+
 function readSvgHeader(text: string): ImageHeader {
   const match = /<svg\b[^>]*\swidth="(\d+)"[^>]*\sheight="(\d+)"/.exec(text);
   if (!match) throw new Error("the SVG has no width and height");
@@ -275,7 +287,8 @@ function readSvgHeader(text: string): ImageHeader {
 
 function readHeader(file: string): ImageHeader {
   const bytes = readFileSync(`${SHOP_DIR}/${file}`);
-  return file.endsWith(".svg") ? readSvgHeader(bytes.toString("utf8")) : readWebpHeader(bytes);
+  if (file.endsWith(".svg")) return readSvgHeader(bytes.toString("utf8"));
+  return file.endsWith(".avif") ? readAvifHeader(bytes) : readWebpHeader(bytes);
 }
 
 function isPublicFile(url: string | undefined): boolean {
@@ -381,8 +394,14 @@ describe("shop art", () => {
     expect(artPathsOf("emblem").filter((path) => path.includes("hologram"))).toEqual([]);
   });
 
+  it("shows Crystal Victory by its own picture among the victories, and its ice nowhere by itself", () => {
+    const worn = "reward.victory.crystal";
+    expect([stillOf(worn), artPath(worn), picturePath(worn), cardPicture("victory_fx", getWearable(worn) ?? null)]).toEqual([undefined, "/assets/shop/victory/crystal.webp", "/assets/shop/victory/crystal.webp", { src: "/assets/shop/victory/crystal.webp" }]);
+    expect(artPathsOf("victory").filter((path) => path.includes("crystal-victory"))).toEqual([]);
+  });
+
   it("has a still picture for all that the crystal of a team opens and the game does not draw yet, small enough to come as it is asked for, and none for anything else", () => {
-    const drawn = ["reward.back.frozen-crest", "reward.plate.crystal", "reward.emblem.crest-hologram", "reward.slam.crystal", "reward.entrance.grand", "reward.theme.crystal-cave"];
+    const drawn = ["reward.back.frozen-crest", "reward.plate.crystal", "reward.emblem.crest-hologram", "reward.slam.crystal", "reward.entrance.grand", "reward.victory.crystal", "reward.theme.crystal-cave"];
     const toCome = CRYSTAL_BONUSES.filter(({ id }) => !drawn.includes(id));
     for (const { id } of toCome) {
       const still = stillOf(id);

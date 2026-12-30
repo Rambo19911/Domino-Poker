@@ -330,7 +330,7 @@ export function DominoPokerGame({
   const clearBurstTimer = useCallback(() => clearTimer(burstTimerRef), []);
 
   const moment = spMoment(gameState, { summary: showRoundSummary, winner: showGameEnd });
-  const winner = spWinner(gameState, faces, looks);
+  const winner = spWinner(gameState, faces, looks, isPhonePortrait);
   const emblem = useSteadyEmblem(tableEmblem(LOGO_SRC, looks[0]), lookSeed);
   const victory = useVictory(moment, looks.map((look) => look?.victory), winner, useCueSounds(audio, moment, looks, emblem.item));
   const frame = spLightning(table);

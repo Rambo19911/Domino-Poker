@@ -1,12 +1,12 @@
 import { ring } from "../../slam/particles";
-import { SHOWN_MS, type VictoryFx } from "./victoryFx";
+import { SHOWN_MS, type DrawnFx } from "./victoryFx";
 
 /** Between two small swarms of embers, and how long before the end the last of them comes. */
 const SWARM_MS = 90;
 const LAST_MS = 1_300;
 
 /** For a winner who wears no effect: a golden shimmer that rises round the avatar. */
-export const plain: VictoryFx = {
+export const plain: DrawnFx = {
   id: "plain",
   ms: SHOWN_MS,
   pace: 1,

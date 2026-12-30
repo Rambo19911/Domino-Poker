@@ -1,5 +1,5 @@
 import { FULL, glow, ring, type Mark } from "../../slam/particles";
-import { SHOWN_MS, type VictoryFx, type VictoryStage } from "./victoryFx";
+import { SHOWN_MS, type DrawnFx, type VictoryStage } from "./victoryFx";
 
 const COLORS = [["#2ee6b6", "#d9fff3"], ["#ffd166", "#fff3c4"], ["#4de8ff", "#ffffff"], ["#7dffb0", "#ffd166"]] as const;
 const FLIGHT_MS = 620;
@@ -9,7 +9,7 @@ const TRAIL_MS = 14;
 const WIDE = 700;
 
 /** Rockets go up on both sides of the winner and burst in emerald, gold and aqua. */
-export const fireworks: VictoryFx = {
+export const fireworks: DrawnFx = {
   id: "victory.fireworks",
   ms: SHOWN_MS,
   pace: 1.15,

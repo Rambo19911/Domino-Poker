@@ -6,7 +6,7 @@ import { coinRain } from "../../lib/victory/effects/coinRain";
 import { fireworks } from "../../lib/victory/effects/fireworks";
 import { championLaurel, finalistLaurel } from "../../lib/victory/effects/laurel";
 import { plain } from "../../lib/victory/effects/plain";
-import type { VictoryFx } from "../../lib/victory/effects/victoryFx";
+import type { DrawnFx } from "../../lib/victory/effects/victoryFx";
 import { VictoryShow } from "../../lib/victory/show";
 import { holdClock, stubPen } from "../slam/table";
 
@@ -27,7 +27,7 @@ const FRAME = 1000 / 60;
 
 let pictures: ReturnType<typeof stubPen>;
 
-function stage({ width, height }: typeof COMPUTER, fx: VictoryFx, isSteady = false) {
+function stage({ width, height }: typeof COMPUTER, fx: DrawnFx, isSteady = false) {
   const [scene, avatar, canvas, flash] = ["div", "div", "canvas", "div"].map((tag) => document.createElement(tag));
   vi.spyOn(canvas!, "offsetWidth", "get").mockReturnValue(width);
   vi.spyOn(canvas!, "offsetHeight", "get").mockReturnValue(height);
