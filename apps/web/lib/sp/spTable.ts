@@ -16,7 +16,7 @@ import {
 } from "@domino-poker/core";
 import type { Seat } from "@domino-poker/core/classic";
 import { createEye, eyedCounts, ownEyeOf, tilesSeenBy, type PlayerSnapshot } from "@domino-poker/core/multiplayer";
-import { reviewDecision, reviewRound, type ReviewDecision, type ReviewRound } from "@domino-poker/shared";
+import { reviewDecision, reviewEyeTile, reviewRound, type ReviewDecision, type ReviewEyeTile, type ReviewRound } from "@domino-poker/shared";
 
 import type { LightningFrame } from "../slam/strike";
 
@@ -41,6 +41,8 @@ export interface SpTable {
   readonly hasJustStruck: boolean;
   /** Every tile the player has played in the whole game, with what they knew then: what its review is made of. */
   readonly decisions: readonly ReviewDecision[];
+  /** What the player opened with Crystal Eye in this round, and when: told with the round once it is over. */
+  readonly seenByEye: readonly ReviewEyeTile[];
   /** The rounds that are over, whole. The player makes every bid of theirs here. */
   readonly playedRounds: readonly ReviewRound[];
 }
@@ -53,7 +55,7 @@ export function startSpTable(options: NewGameOptions, powers: SpPowers, botNames
   const seedFor = (power: string): string => `${chance()}:${chance()}:${power}`;
   const lightning = powers.lightning ? createLightning({ seed: seedFor("lightning"), seats: [HUMAN_SEAT] }, game.totalRounds) : undefined;
   const eye = powers.eye ? createEye({ seed: seedFor("eye"), teams: [0, null, null, null] }) : undefined;
-  return { game, lightning: lightning && chargeHands(lightning, game.currentRound, handsOf(game)), eye, hasJustStruck: false, decisions: [], playedRounds: [] };
+  return { game, lightning: lightning && chargeHands(lightning, game.currentRound, handsOf(game)), eye, hasJustStruck: false, decisions: [], seenByEye: [], playedRounds: [] };
 }
 
 const named = (game: GameState, botNames: readonly string[] | undefined): GameState =>
@@ -65,8 +67,14 @@ export function stepSpTable(table: SpTable, game: GameState): SpTable {
   const play = newPlay(table.game, game);
   const { lightning, hit } = table.lightning === undefined ? NO_STRIKE : stepLightning(table.lightning, table.game, game, play);
   const decisions = play?.playerIndex === HUMAN_SEAT ? [...table.decisions, reviewDecision(table.game, tilesInView(table), play)] : table.decisions;
-  const over = table.game.completedTricks.length < 7 ? reviewRound(game, true) : undefined;
-  return { game, lightning, eye: table.eye, hasJustStruck: hit !== undefined, decisions, playedRounds: over === undefined ? table.playedRounds : [...table.playedRounds, over] };
+  return { game, lightning, eye: table.eye, hasJustStruck: hit !== undefined, decisions, ...stepRound(table, game) };
+}
+
+/** What is kept of the running round, and of those before it. */
+function stepRound(table: SpTable, game: GameState): Pick<SpTable, "seenByEye" | "playedRounds"> {
+  if (game.currentRound !== table.game.currentRound) return { seenByEye: [], playedRounds: table.playedRounds };
+  const over = table.game.completedTricks.length < 7 ? reviewRound(game, true, table.seenByEye) : undefined;
+  return { seenByEye: table.seenByEye, playedRounds: over === undefined ? table.playedRounds : [...table.playedRounds, over] };
 }
 
 /** The tile that led from one to the other, if one did. */
@@ -100,7 +108,9 @@ export interface EyePress {
 /** The player opens a tile with Crystal Eye. The very same table where the rule refuses it. Nobody else in the game learns of it. */
 export function openEye(table: SpTable, { seat, back }: EyePress): SpTable {
   const answer = openTile(eyeGameOf(table), HUMAN_SEAT, seat, back);
-  return answer.ok ? { ...table, eye: answer.eye } : table;
+  if (!answer.ok) return table;
+  const seen = reviewEyeTile(table.game, table.game.players[HUMAN_SEAT]!.id, { seat, tile: answer.opened.tile });
+  return { ...table, eye: answer.eye, seenByEye: [...table.seenByEye, seen] };
 }
 
 /** What the table shows of Crystal Eye, by the names it has in a player's view of a room and of the cup. No bot has the Eye, so there is never an `ownEyed`. */

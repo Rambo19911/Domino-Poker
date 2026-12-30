@@ -97,28 +97,32 @@ describe.each(GAMES)("a game %s", (_, bossMatch) => {
     told.bots.length = 0;
     const onGameEnd = vi.fn<(result: SpGameResult) => void>();
     render(game({ hasEye: true, bossMatch, onGameEnd }));
-    let used = 0;
+    /** What each press opened. The player presses as soon as they may, which is before they bid. */
+    const opened: object[] = [];
     await playUntil(isOver, () => {
       if (!presses || eye().ownEye !== "ready") return;
+      expect(atTable.now!.table.game.phase).toBe("bidding");
       press(2, 1);
-      used += 1;
       expect(eye()).toMatchObject({ ownEye: "spent", eyed: [0, 0, 1, 0], eyeTiles: [{ seat: 2 }] });
+      opened.push({ ...eye().eyeTiles![0]!, after: null });
     });
     cleanup();
-    return { used, asked: [...told.bots], results: onGameEnd.mock.calls, review: readSpReviews()[0]!.review };
+    return { opened, asked: [...told.bots], results: onGameEnd.mock.calls, review: readSpReviews()[0]!.review };
   }
 
   it("asks the bots the very same with a press in every round and without, ends in the same, and tells the server the same", async () => {
     const [plain, pressed] = [await whole(false), await whole(true)];
-    expect([plain.used, pressed.used]).toEqual([0, 2]);
+    expect([plain.opened.length, pressed.opened.length]).toEqual([0, 2]);
     expect(plain.asked.length).toBeGreaterThan(40);
     expect(pressed.asked).toEqual(plain.asked);
     expect(pressed.results).toHaveLength(1);
     expect(pressed.results).toEqual(plain.results);
-    // The game that the browser keeps for the Match Analyst tells of the tile, and differs in nothing else.
+    // The game that the browser keeps for the Match Analyst tells of the tile and of when it was opened, and differs in nothing else.
     const seen = (one: typeof plain) => one.review.decisions.flatMap(({ revealed }) => revealed);
-    const without = ({ review: { decisions, playedRounds, seat, names, rounds } }: typeof plain) => ({ decisions: decisions.map((each) => ({ ...each, revealed: [] })), playedRounds, seat, names, rounds });
+    const eyed = (one: typeof plain) => one.review.playedRounds!.map(({ eyeTiles }) => eyeTiles);
+    const without = ({ review: { decisions, playedRounds, seat, names, rounds } }: typeof plain) => ({ decisions: decisions.map((each) => ({ ...each, revealed: [] })), playedRounds: playedRounds!.map(({ eyeTiles: _eyeTiles, ...round }) => round), seat, names, rounds });
     expect([seen(plain).length, seen(pressed).length > 0]).toEqual([0, true]);
+    expect([eyed(plain), eyed(pressed)]).toEqual([[undefined, undefined], pressed.opened.map((one) => [one])]);
     expect(without(pressed)).toEqual(without(plain));
   }, 30_000);
 

@@ -25,6 +25,19 @@ describe("a game against the computer and one on the server", () => {
     expect(revealed).toBeGreaterThan(50);
   }, 20_000);
 
+  it("tell the same of each tile opened with Crystal Eye, from the same moment on: before the bid, and in any turn", () => {
+    const told = { beforeBid: 0, later: 0 };
+    for (let index = 0; index < 100; index += 1) {
+      const { single, server, serverRounds, rounds } = playBoth(index, undefined, true);
+      expect(JSON.stringify(single.decisions)).toBe(JSON.stringify(server));
+      expect(JSON.stringify(single.playedRounds)).toBe(JSON.stringify(serverRounds));
+      expect(serverRounds.map(({ eyeTiles }) => eyeTiles?.length)).toEqual(Array.from({ length: rounds }, () => 1));
+      for (const { eyeTiles } of serverRounds) told[eyeTiles![0]!.after === null ? "beforeBid" : "later"] += 1;
+    }
+    expect(told.beforeBid).toBeGreaterThan(50);
+    expect(told.later).toBeGreaterThan(50);
+  }, 20_000);
+
   it("hold all that the bot needs to look at a move again: who played what, in which trick, and so who did not follow", () => {
     for (const index of [0, 1, 2, 5]) {
       const { single, before } = playBoth(index);

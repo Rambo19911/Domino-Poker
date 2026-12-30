@@ -2,8 +2,10 @@ import { isTrump, tileKey, trumpPriority, TRUMPS, type DominoTile } from "@domin
 import { matchReviewSchema, type MatchReview, type ReviewDecision } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
+import { justOpened, type BidAnalysis } from "../../lib/review/gameAnalysis";
+import { isFault } from "../../lib/review/gameView";
 import { packedReviewSchema, packReview, unpackReview } from "../../lib/review/packedReview";
-import { EFFORT, judgeMove } from "../../lib/review/reviewEngine";
+import { EFFORT, judgeBid, judgeMove } from "../../lib/review/reviewEngine";
 import { openEye, spEye, type EyePress, type SpTable } from "../../lib/sp/spTable";
 import { playBotGame, SIMPLE } from "./botGames";
 
@@ -14,6 +16,8 @@ interface Opened {
   /** How many tiles the player had chosen in the game by then. */
   readonly before: number;
   readonly name: string;
+  /** How many tiles had been played in the round by then; `null`: the player had yet to bid. */
+  readonly after: number | null;
 }
 
 const ROUNDS = 3;
@@ -37,7 +41,9 @@ function twice(seed: string, nth: number): { readonly plain: MatchReview; readon
     eye(table) {
       const press = pressIn(nth, table);
       const after = press === null ? table : openEye(table, press);
-      if (after !== table) opened.push({ round: table.game.currentRound, before: table.decisions.length, name: nameOf(spEye(after).eyeTiles![0]!) });
+      const { currentRound: round, phase, completedTricks, currentTrick } = table.game;
+      const played = phase === "bidding" ? null : completedTricks.length * 4 + currentTrick.length;
+      if (after !== table) opened.push({ round, before: table.decisions.length, name: nameOf(spEye(after).eyeTiles![0]!), after: played });
       return press;
     }
   });
@@ -51,7 +57,11 @@ describe("the review of a game with Crystal Eye", () => {
     let listed = 0;
     for (const { plain, eyed, opened } of GAMES) {
       expect(opened.map(({ round }) => round)).toEqual([1, 2, 3]);
-      const without = (review: MatchReview) => ({ ...review, decisions: review.decisions.map((one) => ({ ...one, revealed: [] })) });
+      const without = (review: MatchReview) => ({
+        ...review,
+        decisions: review.decisions.map((one) => ({ ...one, revealed: [] })),
+        playedRounds: review.playedRounds!.map(({ eyeTiles: _eyeTiles, ...round }) => round)
+      });
       expect(without(eyed)).toEqual(without(plain));
       eyed.decisions.forEach((decision, index) => {
         const { name } = opened.find(({ round, before }) => round === decision.round && before <= index) ?? {};
@@ -67,14 +77,42 @@ describe("the review of a game with Crystal Eye", () => {
     expect(listed).toBeGreaterThan(100);
   });
 
-  it("has the form reviews have had before, for the window and for the browser's storage, and is the same when it is opened again", () => {
-    // Stored, the tiles in view stand in the order they came to be seen; nothing goes by that order.
-    const sorted = (review: MatchReview) => JSON.parse(JSON.stringify({ ...review, decisions: review.decisions.map((one) => ({ ...one, revealed: seenIn(one) })) })) as object;
+  it("names the tile in its round, with the moment the player first saw it: before the bid, or in which turn", () => {
+    for (const { plain, eyed, opened } of GAMES) {
+      const told = eyed.playedRounds!.map(({ round, eyeTiles }) => eyeTiles!.map((one) => ({ round, name: nameOf(one), after: one.after })));
+      expect(told).toEqual(opened.map(({ round, name, after }) => [{ round, name, after }]));
+      expect(JSON.stringify(plain)).not.toContain("eyeTiles");
+      // It belongs to the bid, or to the very tile it was opened for, and to no other choice.
+      const isNews = (choice: Parameters<typeof justOpened>[1]) => justOpened(eyed, choice).length > 0;
+      expect(opened.filter(({ round }) => isNews({ kind: "bid", round }))).toEqual(opened.filter(({ after }) => after === null));
+      expect(eyed.decisions.flatMap((_one, index) => (isNews({ kind: "move", index }) ? [index] : []))).toEqual(opened.flatMap(({ before, after }) => (after === null ? [] : [before])));
+    }
+  });
+
+  it("is the same when it is opened again from the browser's storage", () => {
     for (const { eyed } of GAMES) {
       expect(matchReviewSchema.parse(eyed)).toEqual(eyed);
       const stored = packedReviewSchema.parse(JSON.parse(JSON.stringify(packReview(eyed))));
-      expect(sorted(matchReviewSchema.parse(unpackReview(stored)))).toEqual(sorted(eyed));
+      // The simple player bids -0, which no text can say.
+      expect(matchReviewSchema.parse(unpackReview(stored))).toEqual(JSON.parse(JSON.stringify(eyed)));
     }
+  });
+
+  it("judges a bid by the tile the player had opened before it: a good bid is not called a mistake", () => {
+    const judged = { goodOnlyWithIt: 0, same: 0 };
+    for (const { plain, eyed, opened } of GAMES) {
+      const reopened = [plain, eyed].map((review) => matchReviewSchema.parse(unpackReview(packReview(review))));
+      for (const { round, after } of opened) {
+        const [blind, seeing] = reopened.map((review) => judgeBid(review, round, "quick", { ...EFFORT, quick: 400 })) as [BidAnalysis, BidAnalysis];
+        if (after !== null) {
+          // Opened later, it tells nothing of the bid.
+          expect(seeing).toEqual(blind);
+          judged.same += 1;
+        } else if (isFault(blind.grade) && !isFault(seeing.grade)) judged.goodOnlyWithIt += 1;
+      }
+    }
+    expect(judged.same).toBe(45);
+    expect(judged.goodOnlyWithIt).toBeGreaterThan(0);
   });
 
   it("lets the Match Analyst go by it: who holds the one trump that is higher than the player's own, once they know", () => {

@@ -77,17 +77,19 @@ describe("Crystal Eye against the computer", () => {
   });
 
   it("changes nothing of the game by a press: every tile, strike and point is the same", () => {
+    /** All but what the round tells of the Eye. */
+    const gameOf = ({ game, lightning, hasJustStruck, playedRounds }: SpTable) => ({ game, lightning, hasJustStruck, playedRounds: playedRounds.map(({ eyeTiles: _eyeTiles, ...round }) => round) });
     for (const seed of SEEDS) {
-      const plain = [...played(start(seed, LIGHTNING))].map(({ game, lightning, hasJustStruck, playedRounds }) => ({ game, lightning, hasJustStruck, playedRounds }));
+      const plain = [...played(start(seed, LIGHTNING))].map(gameOf);
       for (const press of [atOnce, later]) {
         const moments = [...played(start(seed, BOTH), press)];
         moments.slice(1).forEach((after, nth) => {
           const before = moments[nth]!;
-          if (after.game === before.game) expect({ ...after, eye: before.eye }).toEqual(before);
+          if (after.game === before.game) expect({ ...after, eye: before.eye, seenByEye: before.seenByEye }).toEqual(before);
         });
         const withoutPresses = moments.filter((now, nth) => nth === 0 || now.game !== moments[nth - 1]!.game);
         expect(moments.length - withoutPresses.length).toBe(3);
-        expect(withoutPresses.map(({ game, lightning, hasJustStruck, playedRounds }) => ({ game, lightning, hasJustStruck, playedRounds }))).toEqual(plain);
+        expect(withoutPresses.map(gameOf)).toEqual(plain);
       }
     }
   });
@@ -164,6 +166,37 @@ describe("Crystal Eye against the computer", () => {
       }
     }
     expect(turnedUp).toBeGreaterThan(0);
+  });
+});
+
+describe("a round that is over", () => {
+  it("tells which tile was opened in it, and when: before the bid, or after how many tiles", () => {
+    for (const seed of SEEDS) {
+      for (const press of [atOnce, later]) {
+        const expected: unknown[] = [];
+        let last: SpTable | null = null;
+        for (const now of played(start(seed, BOTH), press)) {
+          if (last !== null && last.game === now.game) {
+            const { phase, completedTricks, currentTrick } = now.game;
+            const [opened] = spEye(now).eyeTiles!;
+            expected.push([{ ...opened!, after: phase === "bidding" ? null : completedTricks.length * 4 + currentTrick.length }]);
+          }
+          last = now;
+        }
+        expect(expected).toHaveLength(3);
+        expect(last!.playedRounds.map(({ eyeTiles }) => eyeTiles)).toEqual(expected);
+      }
+    }
+  });
+
+  it("holds not a word of the Eye where it was not used, whoever has it", () => {
+    for (const powers of [BOTH, EYE, LIGHTNING, NONE]) {
+      const { playedRounds } = [...played(start(3, powers))].at(-1)!;
+      expect(playedRounds.map((round) => Object.keys(round))).toEqual([1, 2, 3].map(() => ["round", "ownBid", "plays"]));
+    }
+    // In one round of three only.
+    const once = [...played(start(3, EYE), (now) => (now.game.currentRound === 2 ? atOnce() : null))].at(-1)!;
+    expect(once.playedRounds.map((round) => "eyeTiles" in round)).toEqual([false, true, false]);
   });
 });
 

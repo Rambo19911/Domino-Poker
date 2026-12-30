@@ -1,6 +1,12 @@
-import { completeTrick, createPlayer, playTile, type DominoTile, type GameState } from "@domino-poker/core";
-import { reviewDecision, type MatchReview, type ReviewDecision, type ReviewRound } from "@domino-poker/shared";
+import { completeTrick, createPlayer, playTile, type DominoTile, type GameState, type RevealedTile } from "@domino-poker/core";
+import type { Seat } from "@domino-poker/core/classic";
+import { reviewDecision, type MatchReview, type ReviewDecision, type ReviewEyeTile, type ReviewRound } from "@domino-poker/shared";
 import { z } from "zod";
+
+/** In place of a number of plays: the player had yet to bid. */
+const BEFORE_BID = "bid";
+/** `when:tile`, one after the other. */
+const seenTilesSchema = (when: string) => z.string().regex(new RegExp(`^${when}:[0-3][0-6]{2}( ${when}:[0-3][0-6]{2})*$`, "u"));
 
 /**
  * A review of a game against the computer, small enough for the browser's storage. A round is what
@@ -17,7 +23,12 @@ const roundSchema = z.strictObject({
   /** Every tile, with the number it was called by as a third digit. Games kept by an older version end with the player's last one. */
   plays: z.string().regex(/^[0-6]{2,3}( [0-6]{2,3}){0,27}$/u),
   /** The tiles Lightning turned up: how many plays there had been when the player first saw it, the seat and the tile. Missing for none. */
-  revealed: z.string().regex(/^\d{1,2}:[0-3][0-6]{2}( \d{1,2}:[0-3][0-6]{2})*$/u).optional()
+  revealed: seenTilesSchema(String.raw`\d{1,2}`).optional(),
+  /**
+   * Those the player opened with Crystal Eye, in the same way: none of them is in `revealed` too. Missing for none: a
+   * version from before the Eye leaves out a game with it.
+   */
+  eyeTiles: seenTilesSchema(String.raw`(${BEFORE_BID}|\d{1,2})`).optional()
 });
 
 export const packedReviewSchema = z.strictObject({
@@ -38,19 +49,26 @@ export function packReview({ matchId, seat, names, rounds, decisions, playedRoun
 
 function packRound(decisions: readonly ReviewDecision[], seat: number, whole: ReviewRound | undefined): PackedRound {
   const [first, last] = [decisions[0]!, decisions.at(-1)!];
-  const seen = new Map<string, string>();
-  for (const { table, revealed } of decisions) {
-    for (const one of revealed) {
-      const tile = `${one.seat}${digits(one.tile)}`;
-      if (!seen.has(tile)) seen.set(tile, `${table.length}:${tile}`);
-    }
-  }
   return {
     lead: first.table[0]?.seat ?? seat,
     bids: first.bids.join(""),
     hand: first.hand.map(digits).join(""),
     plays: (whole?.plays ?? [...last.table, last.played]).map(({ tile, declaredNumber }) => `${digits(tile)}${declaredNumber ?? ""}`).join(" "),
-    ...(seen.size === 0 ? {} : { revealed: [...seen.values()].join(" ") })
+    ...packSeenTiles(decisions, whole?.eyeTiles ?? [])
+  };
+}
+
+function packSeenTiles(decisions: readonly ReviewDecision[], opened: readonly ReviewEyeTile[]): Pick<PackedRound, "revealed" | "eyeTiles"> {
+  const eyeTiles = new Map(opened.map((one) => [seatAndTile(one), `${one.after ?? BEFORE_BID}:${seatAndTile(one)}`]));
+  const revealed = new Map<string, string>();
+  for (const decision of decisions) {
+    for (const tile of decision.revealed.map(seatAndTile)) {
+      if (!eyeTiles.has(tile) && !revealed.has(tile)) revealed.set(tile, `${decision.table.length}:${tile}`);
+    }
+  }
+  return {
+    ...(revealed.size === 0 ? {} : { revealed: [...revealed.values()].join(" ") }),
+    ...(eyeTiles.size === 0 ? {} : { eyeTiles: [...eyeTiles.values()].join(" ") })
   };
 }
 
@@ -61,10 +79,8 @@ export function unpackReview({ matchId, seat, names, rounds }: PackedReview): un
 }
 
 function unpackRound(round: PackedRound, seat: number, currentRound: number, totalRounds: number): { readonly decisions: ReviewDecision[]; readonly whole: ReviewRound } {
-  const reveals = (round.revealed?.split(" ") ?? []).map((text) => {
-    const [after, what] = text.split(":") as [string, string];
-    return { after: Number(after), seat: Number(what[0]) as 0 | 1 | 2 | 3, tile: tileOf(what.slice(1)) };
-  });
+  const eyeTiles = seenTiles(round.eyeTiles);
+  const known = [...seenTiles(round.revealed), ...eyeTiles];
   const played = new Set<string>();
   const decisions: ReviewDecision[] = [];
   const plays: ReviewRound["plays"] = [];
@@ -72,14 +88,20 @@ function unpackRound(round: PackedRound, seat: number, currentRound: number, tot
   round.plays.split(" ").forEach((text, index) => {
     const move: Move = { tile: tileOf(text), ...(text.length === 3 ? { declaredNumber: Number(text[2]) } : {}) };
     if (game.currentPlayerIndex === seat) {
-      decisions.push(reviewDecision(game, reveals.filter(({ after, tile }) => after <= index && !played.has(digits(tile))), move));
+      decisions.push(reviewDecision(game, known.filter(({ after, tile }) => (after ?? 0) <= index && !played.has(digits(tile))), move));
     }
     plays.push({ seat: game.currentPlayerIndex, ...move });
     game = afterMove(game, seat, move);
     played.add(digits(move.tile));
   });
-  return { decisions, whole: { round: currentRound, ownBid: true, plays } };
+  return { decisions, whole: { round: currentRound, ownBid: true, plays, ...(eyeTiles.length === 0 ? {} : { eyeTiles }) } };
 }
+
+const seenTiles = (text: string | undefined): (ReviewEyeTile & RevealedTile)[] =>
+  (text?.split(" ") ?? []).map((one) => {
+    const [when, what] = one.split(":") as [string, string];
+    return { seat: Number(what[0]) as Seat, tile: tileOf(what.slice(1)), after: when === BEFORE_BID ? null : Number(when) };
+  });
 
 function dealt({ lead, bids, hand }: PackedRound, seat: number, currentRound: number, totalRounds: number): GameState {
   const tiles = hand.match(/../gu)!.map(tileOf);
@@ -109,5 +131,6 @@ function afterMove(game: GameState, seat: number, { tile, declaredNumber }: Move
   return trickComplete ? completeTrick(state) : state;
 }
 
+const seatAndTile = ({ seat, tile }: ReviewDecision["revealed"][number]): string => `${seat}${digits(tile)}`;
 const digits = ({ side1, side2 }: DominoTile): string => `${side1}${side2}`;
 const tileOf = (text: string): DominoTile => ({ side1: Number(text[0]), side2: Number(text[1]) });

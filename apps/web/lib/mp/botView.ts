@@ -52,7 +52,10 @@ export function buildMpPlayerView(snapshot: PlayerSnapshot): PlayerView {
  * Aprēķina epic padoma gājienu no MP snapshot (off-thread worker). Atgriež PILNU gājienu
  * `{tile, declaredNumber}` — izsaucējs izgaismo `tile` un rāda `declaredNumber` (ja ir).
  * Async; izsaucējam jāatceļ novecojis rezultāts, ja mainījusies kārta/roka (D11).
+ *
+ * The Sage knows the tiles of others that this player knows: those Lightning turned up for everybody, and those the
+ * player or a mate at this table opened with Crystal Eye.
  */
 export function computeMpHint(snapshot: PlayerSnapshot): Promise<BotMove> {
-  return decideAdvice(buildMpPlayerView(snapshot), snapshot.revealed ?? []);
+  return decideAdvice(buildMpPlayerView(snapshot), [...(snapshot.revealed ?? []), ...(snapshot.eyeTiles ?? [])]);
 }

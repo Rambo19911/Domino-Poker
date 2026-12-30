@@ -11,7 +11,7 @@ import type { ReviewSource } from "../../lib/review/openReview";
 import type { PlayedGame } from "../../lib/review/playedGame";
 import { choicesOf, type BidAnalysis, type MoveAnalysis } from "../../lib/review/gameAnalysis";
 import { keepAnalysis } from "../../lib/review/keptAnalyses";
-import { keepSpReview } from "../../lib/review/spReviews";
+import { keepSpReview, readSpReview } from "../../lib/review/spReviews";
 import type { ReviewAnswer, ReviewAsk } from "../../lib/review/reviewRun";
 import { foundBid, foundMove } from "./findings";
 import { playBoth } from "./randomGames";
@@ -394,6 +394,18 @@ describe("a tile opened with Crystal Eye", () => {
     const { review: before, index: same } = eyed(false);
     await openAt(before, before.decisions[same]!.trick, []);
     expect(told().sort()).toEqual(["5-6, seen by everyone", "6-6, seen by everyone"]);
+  });
+
+  it("is told in the same way of a game against the computer that the browser kept", async () => {
+    const { single, rounds } = playBoth(3, undefined, true);
+    const { matchId, ...played } = gameOf({ rounds, decisions: [...single.decisions], playedRounds: [...single.playedRounds] });
+    keepSpReview({ finishedAt: 1, placement: 1, review: { matchId, ...played } });
+    const review = readSpReview(matchId, null)!;
+    const [first] = review.decisions;
+    const { tile } = review.playedRounds![0]!.eyeTiles![0]!;
+    await openAt(review, 1, [foundMove(review, 0, { withoutEye: first!.legal.findIndex((move) => !tileEquals(move.tile, first!.played.tile)) })]);
+    expect(told()).toEqual([`Janis has ${tileLabel(tile)}`]);
+    expect(lineOf("With the Eye")).toHaveLength(1);
   });
 });
 
