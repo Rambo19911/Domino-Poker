@@ -232,6 +232,7 @@ export class RoomManager {
     this.onRoomCancelled = options.onRoomCancelled;
     this.lobby = new LobbyManager({
       clock: options.clock,
+      accountName: (clientId) => this.resolveSeatProfile?.(clientId)?.username,
       ...(options.displayIds ? { displayIds: options.displayIds } : {}),
       ...(options.ttlMs !== undefined ? { ttlMs: options.ttlMs } : {}),
       ...(options.createRoomId ? { createRoomId: options.createRoomId } : {}),
@@ -610,7 +611,7 @@ export class RoomManager {
     const view = this.lobby.getRoomView(roomId);
     const engine = this.engines.get(roomId);
     // Fāze 4: bagātinām cilvēku sēdvietas ar reģistrētā spēlētāja profilu (avatars/
-    // tituls) un pārrakstām publisko displayId ar username (atrisinot Fāzes 2 robu).
+    // tituls); vārdu tai jau devis LobbyManager (`nameOf`).
     // clientId nāk no iekšējā Room (publiskais skats to neatklāj). Anonīmiem nekas.
     // Bota izskats izriet no istabas un vietas, tāpēc to nekur neglabā.
     const internal = this.lobby.getRoom(roomId);
@@ -631,7 +632,6 @@ export class RoomManager {
         const rankBadge = clientId !== undefined ? this.resolveRankBadge?.(clientId) : undefined;
         return {
           ...played,
-          displayId: profile.username,
           avatar: profile.avatar,
           publicKey: profile.publicKey,
           title: profile.title,

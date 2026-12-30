@@ -540,7 +540,7 @@ function PublicRoomRow({
   // "Start" tieši no saraksta — TIKAI hostam, kad istaba gaida un visas 4 vietas
   // aizpildītas (serveris citādi dod NOT_ENOUGH_PLAYERS). Ļauj sākt bez istabas atvēršanas.
   const canStartFromList =
-    canStartRoomFromList(room, selfDisplayId) && isConnected && !isPlaying;
+    isOwnActiveRoom && canStartRoomFromList(room, selfDisplayId) && isConnected && !isPlaying;
   return (
     <div className={`mpRoomRow${isPlaying ? " isLocked" : ""}`}>
       <div className="mpRoomMeta">
@@ -578,7 +578,8 @@ function PublicRoomRow({
 /**
  * Vai šī istaba ir startējama tieši no saraksta? Tikai HOSTAM (publiskais
  * `hostDisplayId` == skatītāja `displayId`), kad istaba gaida un visas vietas
- * aizpildītas. Serveris paliek autoritatīvs (START_GAME ir host-only + pilns galds).
+ * aizpildītas. The name alone is not enough: the same account may host in another browser, so the
+ * row must also be the player's own room (`isOwnActiveRoom`). Serveris paliek autoritatīvs (START_GAME ir host-only + pilns galds).
  */
 function canStartRoomFromList(room: RoomSummary, selfDisplayId: string | undefined): boolean {
   return (
@@ -620,7 +621,7 @@ function PrivateRoomRow({
   const buttonDisabled = isOwnActiveRoom ? false : !isJoinable;
   const buttonAction = isOwnActiveRoom ? onOpenRoom : onJoinWithCode;
   const canStartFromList =
-    canStartRoomFromList(room, selfDisplayId) && isConnected && !isPlaying;
+    isOwnActiveRoom && canStartRoomFromList(room, selfDisplayId) && isConnected && !isPlaying;
   return (
     <div className={`mpRoomRow${isPlaying ? " isLocked" : ""}`}>
       <div className="mpRoomMeta">

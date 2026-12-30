@@ -318,7 +318,9 @@ function RoomRow({
   const isJoinable = isConnected && !hasHiddenRoom && !isPlaying && room.seatsFilled < room.seatsTotal;
   const joinLabel = isOwnActive ? t.mpOpenRoom : isPrivate ? t.mpJoinWithCode : t.mpJoin;
   const joinDisabled = isOwnActive ? false : !isJoinable;
+  // Its own room only: the same account may host another one in another browser, under the same name.
   const canStart =
+    isOwnActive &&
     selfDisplayId !== undefined &&
     room.hostDisplayId === selfDisplayId &&
     room.status === "WAITING" &&

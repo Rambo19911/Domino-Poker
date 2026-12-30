@@ -535,7 +535,7 @@ test.describe("on the real server", () => {
       await expect(words).toHaveValue("", { timeout: 500 });
     }).toPass({ timeout: 15_000 });
     await seeCard(his, ben, "real-lobby-chat", his.locator(".mpChatId").getByRole("button", { name: `Profile of ${ben.name}` }));
-    // The list calls a host by the number of their visit; the card says who it is.
+    // The list calls the host by their name.
     // Rooms of other specs may still be there.
     const created = sent.get(hers)!.find((message) => message.startsWith('{"type":"ROOM_CREATED"'))!;
     const { id: roomId, hostDisplayId: host } = (JSON.parse(created) as { room: { id: string; hostDisplayId: string } }).room;

@@ -81,6 +81,8 @@ export interface Room {
 export interface LobbyManagerOptions {
   readonly clock: Clock;
   readonly displayIds?: DisplayIdRegistry;
+  /** The name of the account a person plays with; `undefined` for a guest. */
+  readonly accountName?: (playerId: string) => string | undefined;
   readonly ttlMs?: number;
   readonly createRoomId?: () => string;
   readonly createRoomCode?: () => string;
@@ -102,6 +104,7 @@ export class LobbyManager {
   private readonly codes = new Set<string>();
   private readonly clock: Clock;
   private readonly displayIds: DisplayIdRegistry;
+  private readonly accountName: (playerId: string) => string | undefined;
   private readonly ttlMs: number;
   private readonly createRoomId: () => string;
   private readonly createRoomCode: () => string;
@@ -109,6 +112,7 @@ export class LobbyManager {
   constructor(options: LobbyManagerOptions) {
     this.clock = options.clock;
     this.displayIds = options.displayIds ?? new DisplayIdRegistry();
+    this.accountName = options.accountName ?? (() => undefined);
     this.ttlMs = options.ttlMs ?? DEFAULT_ROOM_TTL_MS;
     this.createRoomId = options.createRoomId ?? defaultRoomId;
     this.createRoomCode = options.createRoomCode ?? defaultRoomCode;
@@ -412,9 +416,15 @@ export class LobbyManager {
     return this.makeSeat(seat.index, seat.playerId, "bot");
   }
 
-  /** What whoever sits there is called now; somebody who is away, as they sat down. */
+  /** The number of whoever sits there as it is now; of somebody who is away, as they sat down. */
   numberOf({ playerId, displayId }: Seat): string | undefined {
     return (playerId === undefined ? undefined : this.displayIds.get(playerId)) ?? displayId;
+  }
+
+  /** What everybody is shown for whoever sits there, on their seat and as the host: the name `WELCOME` told them. */
+  private nameOf(seat: Seat): string | undefined {
+    const account = seat.kind === "human" && seat.playerId !== undefined ? this.accountName(seat.playerId) : undefined;
+    return account ?? this.numberOf(seat);
   }
 
   private withSeat(seats: readonly Seat[], index: number, seat: Seat): readonly Seat[] {
@@ -462,7 +472,7 @@ export class LobbyManager {
       status: room.status,
       seatsFilled: room.seats.filter((seat) => seat.kind !== "empty").length,
       seatsTotal: SEAT_COUNT,
-      hostDisplayId: host && this.numberOf(host),
+      hostDisplayId: host && this.nameOf(host),
       createdAt: room.createdAt,
       expiresAt: room.expiresAt,
       numberOfRounds: room.numberOfRounds,
@@ -477,7 +487,7 @@ export class LobbyManager {
       seats: room.seats.map((seat) => ({
         index: seat.index,
         kind: seat.kind,
-        displayId: this.numberOf(seat),
+        displayId: this.nameOf(seat),
         isHost: seat.playerId !== undefined && seat.playerId === room.hostPlayerId,
         isAI: seat.kind === "bot"
       }))
