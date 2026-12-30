@@ -53,7 +53,7 @@ export const lt = {
   noticesSwitch: "Pranešimai apie komandas ir žinutes",
   noticesSwitchFirst: "Pranešimai apie komandas",
   eyeButton: "Atversti kauliuką",
-  eyePick: "Pasirinkite varžovo kauliuką",
+  eyePick: "Pasirinkite kito žaidėjo kauliuką",
   eyeBack: "Atversti varžovo {name} kauliuką Nr. {nth}",
   eyeSeen: "{name} turi {tile}",
   eyeOpenedOther: "Atverstas žaidėjo {name} kauliukas",

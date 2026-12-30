@@ -286,7 +286,7 @@ describe.each(EVERYWHERE)("in %s, on %s,", (_where, _screen, tableOf, portrait) 
     expect(activeElement).toBe(document.body);
     act(() => jewel().focus());
     press(jewel());
-    expect(screen.getAllByRole("status").map(({ textContent }) => textContent)).toContain("Pick a tile of an opponent");
+    expect(screen.getAllByRole("status").map(({ textContent }) => textContent)).toContain("Pick a tile of another player");
     if (portrait) press(document.activeElement as HTMLElement);
     const [first] = backs();
     expect(document.activeElement).toBe(first);

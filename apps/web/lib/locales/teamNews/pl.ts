@@ -58,7 +58,7 @@ export const pl = {
   noticesSwitch: "Powiadomienia o drużynach i wiadomościach",
   noticesSwitchFirst: "Powiadomienia o drużynach",
   eyeButton: "Odkryj kostkę",
-  eyePick: "Wybierz kostkę rywala",
+  eyePick: "Wybierz kostkę innego gracza",
   eyeBack: "Odkryj kostkę nr {nth} gracza {name}",
   eyeSeen: "{name} ma {tile}",
   eyeOpenedOther: "Odkryto kostkę gracza {name}",

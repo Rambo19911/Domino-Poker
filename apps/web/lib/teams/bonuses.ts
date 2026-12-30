@@ -11,21 +11,23 @@ export interface RingBonus {
   readonly film: { readonly film: string; readonly poster: string };
   /** The one line that says what it does. */
   readonly about: (typeof SHOWN)[number][1];
+  /** All the rules say of it. */
+  readonly rules: (typeof SHOWN)[number][2];
 }
 
-/** What the files of each are called, and its line, in the order of the levels. */
+/** What the files of each are called, its line, and what the rules say of it, in the order of the levels. */
 const SHOWN = [
-  ["frozen-crest", "aboutFrozenCrest"],
-  ["crystal-nameplate", "aboutCrystalNameplate"],
-  ["living-frame", "aboutLivingFrame"],
-  ["crest-hologram", "aboutCrestHologram"],
-  ["crystal-slam", "aboutCrystalSlam"],
-  ["grand-entrance", "aboutGrandEntrance"],
-  ["living-crystal", "aboutLivingCrystal"],
-  ["crystal-victory", "aboutCrystalVictory"],
-  ["crystal-cave", "aboutCrystalCave"],
-  ["crystal-eye", "aboutCrystalEye"]
-] as const satisfies readonly (readonly [file: string, about: keyof TeamsMessages])[];
+  ["frozen-crest", "aboutFrozenCrest", "rulesFrozenCrest"],
+  ["crystal-nameplate", "aboutCrystalNameplate", "rulesCrystalNameplate"],
+  ["living-frame", "aboutLivingFrame", "rulesLivingFrame"],
+  ["crest-hologram", "aboutCrestHologram", "rulesCrestHologram"],
+  ["crystal-slam", "aboutCrystalSlam", "rulesCrystalSlam"],
+  ["grand-entrance", "aboutGrandEntrance", "rulesGrandEntrance"],
+  ["living-crystal", "aboutLivingCrystal", "rulesLivingCrystal"],
+  ["crystal-victory", "aboutCrystalVictory", "rulesCrystalVictory"],
+  ["crystal-cave", "aboutCrystalCave", "rulesCrystalCave"],
+  ["crystal-eye", "aboutCrystalEye", "rulesCrystalEye"]
+] as const satisfies readonly (readonly [file: string, about: keyof TeamsMessages, rules: keyof TeamsMessages])[];
 
 const FOLDER = "/assets/teams";
 /** The files are numbered by kind and place: B03 is the still of the third, B13 its loop, B23 its film. */
@@ -38,12 +40,16 @@ export const RING: readonly RingBonus[] = CRYSTAL_BONUSES.map((bonus, nth) => {
     bonus,
     icon: { still: `${FOLDER}/bonus/${numbered(0, nth)}.avif`, loop: `${FOLDER}/bonus/${numbered(1, nth)}.avif` },
     film: { film: `${film}.avif`, poster: `${film}-poster.webp` },
-    about: SHOWN[nth]![1]
+    about: SHOWN[nth]![1],
+    rules: SHOWN[nth]![2]
   };
 });
 
 /** What this level opens; `undefined`: nothing. */
 export const bonusAt = (level: number): RingBonus | undefined => RING.find(({ bonus }) => bonus.level === level);
 
+/** All that a team of this level has. */
+export const bonusesTo = (level: number): readonly RingBonus[] => RING.filter(({ bonus }) => bonus.level <= level);
+
 /** In the order a member of a team of this level is likely to look at them: those that are still to come, the next one first, and then those the team has. */
-export const ringAhead = (level: number): readonly RingBonus[] => [...RING.filter(({ bonus }) => bonus.level > level), ...RING.filter(({ bonus }) => bonus.level <= level)];
+export const ringAhead = (level: number): readonly RingBonus[] => [...RING.filter(({ bonus }) => bonus.level > level), ...bonusesTo(level)];

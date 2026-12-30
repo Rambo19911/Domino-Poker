@@ -48,7 +48,7 @@ export const de = {
   noticesSwitch: "Hinweise zu Teams und Nachrichten",
   noticesSwitchFirst: "Hinweise zu Teams",
   eyeButton: "Stein aufdecken",
-  eyePick: "Wähle einen gegnerischen Stein",
+  eyePick: "Wähle einen Stein eines anderen Spielers",
   eyeBack: "Stein {nth} von {name} aufdecken",
   eyeSeen: "{name} hat {tile}",
   eyeOpenedOther: "Ein Stein von {name} wurde aufgedeckt",

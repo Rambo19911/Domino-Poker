@@ -59,7 +59,7 @@ export const mpRulesFi: MpRulesDoc = {
     {
       title: "Pelin aloittaminen",
       blocks: [
-        "Kun isäntä aloittaa täyden huoneen, palvelin luo auktoritatiivisen pelitilan ja lähettää jokaiselle istuvalle ihmispelaajalle hänen oman henkilökohtaisen pelitilannekuvansa. Jokainen pelaaja saa vain oman kätensä. Vastustajien piilotettuja laattoja ei koskaan lähetetä muille pelaajille.",
+        "Kun isäntä aloittaa täyden huoneen, palvelin luo auktoritatiivisen pelitilan ja lähettää jokaiselle istuvalle ihmispelaajalle hänen oman henkilökohtaisen pelitilannekuvansa. Jokainen pelaaja saa vain oman kätensä.",
         "Kun huone siirtyy peliin, ennen ensimmäistä huutovuoroa on 10 sekunnin pelinalkulaskuri. Tämä antaa pelaajille aikaa ladata pöytä ennen kuin oikea vuoroajastin alkaa.",
         "Tämä pelinalkulaskuri on erillinen vuorokohtaisesta 10 sekunnin ajastimesta."
       ]
@@ -139,7 +139,7 @@ export const mpRulesFi: MpRulesDoc = {
       title: "Yksityisyys ja reiluus",
       blocks: [
         "Moninpelipalvelin on auktoritatiivinen. Se omistaa sekoitetun pakan, pelitilan, ajastimien määräajat, sääntöjenmukaisten siirtojen tarkistuksen, pisteytyksen ja kierrosten etenemisen.",
-        "Jokainen pelaaja saa vain oman kätensä. Muiden pelaajien piilotettuja laattoja ei sisällytetä heidän tilannekuviinsa. Julkista tietoa ovat huudot, voitetut tikit, kokonaispisteet, nykyinen tikki, valmistuneet tikit, pelaajien tilat ja kunkin pelaajan jäljellä olevien laattojen määrä.",
+        "Jokainen pelaaja saa vain oman kätensä. Muiden pelaajien piilotettuja laattoja ei sisällytetä heidän tilannekuviinsa. Kaksi asiaa paljastaa yhden näistä laatoista: Lightning-isku näyttää sen koko pöydälle, ja Crystal Eye -bonus näyttää sen pelaajalle, joka sen paljasti, sekä hänen joukkueensa jäsenille, jotka ovat samassa pöydässä. Julkista tietoa ovat huudot, voitetut tikit, kokonaispisteet, nykyinen tikki, valmistuneet tikit, pelaajien tilat ja kunkin pelaajan jäljellä olevien laattojen määrä.",
         "Moninpelin jako luodaan palvelinpuolen siemenestä. Tämä tekee otteluista toistettavia siemenestä ja tapahtumahistoriasta, mikä auttaa reiluustarkastuksissa, uusinnassa, vianetsinnässä ja palautuksessa."
       ]
     },

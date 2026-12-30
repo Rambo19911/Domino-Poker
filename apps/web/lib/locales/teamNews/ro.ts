@@ -53,7 +53,7 @@ export const ro = {
   noticesSwitch: "Notificări pentru echipe și mesaje",
   noticesSwitchFirst: "Notificări pentru echipe",
   eyeButton: "Dezvăluie o piesă",
-  eyePick: "Alege o piesă a unui adversar",
+  eyePick: "Alege o piesă a altui jucător",
   eyeBack: "Dezvăluie piesa {nth} a jucătorului {name}",
   eyeSeen: "{name} are {tile}",
   eyeOpenedOther: "O piesă a jucătorului {name} a fost dezvăluită",

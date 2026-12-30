@@ -48,7 +48,7 @@ export const et = {
   noticesSwitch: "Tiimide ja sõnumite teavitused",
   noticesSwitchFirst: "Tiimide teavitused",
   eyeButton: "Ava kivi",
-  eyePick: "Vali vastase kivi",
+  eyePick: "Vali teise mängija kivi",
   eyeBack: "Ava mängija {name} {nth}. kivi",
   eyeSeen: "Mängijal {name} on {tile}",
   eyeOpenedOther: "Mängija {name} kivi avati",

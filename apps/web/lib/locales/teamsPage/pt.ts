@@ -2,11 +2,8 @@ import type { TeamsPageMessages } from "./types";
 
 export const pt = {
   title: "Teams no {site}: um cofre, um cristal, bónus partilhados",
-  titleFirst: "Teams no {site}: dez jogadores, um cofre, um brasão",
   description: "Como funcionam as equipas no {site}, jogo de dominó online grátis no navegador: criar uma equipa, o cofre comum, o cristal que cresce e os seus bónus.",
-  descriptionFirst: "Como funcionam as equipas no {site}, jogo de dominó online grátis no navegador: criar uma equipa, o brasão, o cofre comum e a conversa da equipa.",
   lead: "No {site}, até {members} jogadores podem formar uma equipa. Partilham um cofre de moedas e um cristal que cresce e desbloqueia bónus para todos.",
-  leadCrystal: "No {site}, até {members} jogadores podem formar uma equipa. Partilham um cofre de moedas e um cristal que cresce e paga moedas para o cofre.",
   contents: "Índice",
   coins: "As moedas são dinheiro fictício. Não podem ser compradas nem vendidas e não têm valor fora do jogo.",
   play: "Abrir o Teams",
@@ -14,8 +11,8 @@ export const pt = {
   crestImageAlt: "Dez peças de dominó em semicírculo à volta do brasão de uma equipa: uma coruja dourada num escudo verde.",
   bankImageAlt: "Um cofre aberto cheio de moedas de ouro, com mais moedas espalhadas sobre uma mesa de mármore preto.",
   crystalImageAlt: "Um grande cristal violeta com uma coroa dourada e outros mais pequenos, azuis e verdes, à sua volta, sobre um pedestal de mármore preto.",
-  shareImageAlt: "Um grande cristal sobre um pedestal de mármore com o brasão da equipa, rodeado de pequenas imagens dos seus bónus.",
-  shareImageAltCrystal: "Um grande cristal verde com uma peça de dominó no interior, sobre um pedestal de mármore preto e ouro entre colunas.",
-  tableImageAlt: "O ecrã do Teams: o cofre, os pedidos e os membros à esquerda, o cristal ao centro e a conversa da equipa à direita.",
+  bonusesImageAlt: "Uma peça de dominó sobre uma mesa redonda de mármore preto: cristais violeta, azuis e verdes irrompem à sua volta.",
+  shareImageAlt: "Um grande cristal violeta com uma coroa dourada sobre um pedestal de mármore preto e, à sua volta, pequenas imagens dos seus dez bónus.",
+  tableImageAlt: "O ecrã do Teams: o cofre, os pedidos e os membros à esquerda, o cristal com os seus dez bónus ao centro e a conversa da equipa à direita.",
   tableImageCaption: "O ecrã do Teams: cofre e membros, o cristal e a conversa."
 } as const satisfies TeamsPageMessages;

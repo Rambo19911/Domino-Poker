@@ -59,7 +59,7 @@ export const mpRulesFr: MpRulesDoc = {
     {
       title: "Démarrer la partie",
       blocks: [
-        "Quand l'hôte démarre une salle complète, le serveur crée l'état de jeu faisant autorité et envoie à chaque joueur humain assis son propre instantané de partie personnel. Chaque joueur ne reçoit que sa propre main. Les tuiles cachées des adversaires ne sont jamais envoyées aux autres joueurs.",
+        "Quand l'hôte démarre une salle complète, le serveur crée l'état de jeu faisant autorité et envoie à chaque joueur humain assis son propre instantané de partie personnel. Chaque joueur ne reçoit que sa propre main.",
         "Après que la salle entre en partie, il y a un compte à rebours d'avant-partie de 10 secondes avant le début du premier tour d'annonces. Cela laisse aux joueurs le temps de charger la table avant que le vrai minuteur de tour ne démarre.",
         "Ce compte à rebours d'avant-partie est distinct du minuteur de 10 secondes par tour."
       ]
@@ -139,7 +139,7 @@ export const mpRulesFr: MpRulesDoc = {
       title: "Confidentialité et équité",
       blocks: [
         "Le serveur multijoueur fait autorité. Il détient le jeu mélangé, l'état de la partie, les échéances du minuteur, la validation des coups légaux, le décompte des points et la progression des manches.",
-        "Chaque joueur ne reçoit que sa propre main. Les tuiles cachées des autres joueurs ne sont pas incluses dans leurs instantanés. Les informations publiques comprennent les annonces, les plis remportés, les scores totaux, le pli en cours, les plis terminés, les statuts des joueurs et le nombre de tuiles restantes de chaque joueur.",
+        "Chaque joueur ne reçoit que sa propre main. Les tuiles cachées des autres joueurs ne sont pas incluses dans leurs instantanés. Deux éléments révèlent l'une de ces tuiles : la frappe Lightning la montre à toute la table, et le bonus Crystal Eye la montre au joueur qui l'a révélée et aux membres de son équipe à la table. Les informations publiques comprennent les annonces, les plis remportés, les scores totaux, le pli en cours, les plis terminés, les statuts des joueurs et le nombre de tuiles restantes de chaque joueur.",
         "La distribution multijoueur est générée à partir d'une graine côté serveur. Cela rend les parties reproductibles à partir de la graine et de l'historique des événements, ce qui aide pour les contrôles d'équité, la relecture, le débogage et la récupération."
       ]
     },

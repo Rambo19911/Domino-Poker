@@ -48,7 +48,7 @@ export const it = {
   noticesSwitch: "Avvisi su squadre e messaggi",
   noticesSwitchFirst: "Avvisi sulle squadre",
   eyeButton: "Scopri una tessera",
-  eyePick: "Scegli una tessera di un avversario",
+  eyePick: "Scegli una tessera di un altro giocatore",
   eyeBack: "Scopri la tessera {nth} di {name}",
   eyeSeen: "{name} ha {tile}",
   eyeOpenedOther: "Una tessera di {name} è stata scoperta",

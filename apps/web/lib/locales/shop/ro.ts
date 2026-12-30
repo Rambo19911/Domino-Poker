@@ -101,12 +101,13 @@ export const ro = {
   aboutDefault: "Aspectul cu care începi.",
   aboutBacks: "Adversarii îl văd pe piesele tale cu fața în jos. Pe telefon, Classic Domino arată doar culoarea sa, iar Domino Poker doar numărul de piese.",
   aboutMaterials: "Fiecare piesă pe care o joci arată așa pentru toată masa.",
-  aboutFrames: "Apare în jurul avatarului tău la fiecare masă și în fiecare listă.",
+  aboutFrames: "Se poartă în jurul avatarului tău. Unde avatarul este mic, ca în liste, este un inel de culoarea ei.",
   aboutTitles: "Apare sub numele tău în locul titlului câștigat.",
   aboutNameplates: "Plăcuța din spatele numelui tău.",
   aboutBanners: "Partea de sus a cardului tău de profil.",
   aboutThemes: "Fundalul lobby-ului și al mesei. Doar tu îl vezi.",
   aboutEmblems: "În mijlocul mesei, în camerele găzduite de tine. O văd toți cei de acolo. Apare și în partidele tale împotriva boților.",
+  aboutHologram: "În mijlocul mesei, în camerele găzduite de tine și în cele a căror gazdă nu poartă nicio emblemă. O văd toți cei de acolo. Apare și în partidele tale împotriva boților.",
   aboutSlams: "Apare la piesele tale mari: ași, atuuri și piese decisive în Domino Poker; duble, piese de blocaj și câștigătoare în Classic Domino. Doar efect vizual.",
   aboutLightning: "O dată pe joc, o piesă de-a ta este încărcată. Dacă o joci, dezvăluie întregii mese o piesă aleatorie a unui adversar.",
   aboutVictories: "Se vede la toată masa când câștigi.",
@@ -412,7 +413,7 @@ export const ro = {
   sectionEntrances: "Intrări",
   aboutEntrances: "Toată masa o vede când începe partida.",
   sectionEye: "Crystal Eye",
-  aboutEye: "O dată pe rundă, când este rândul tău, vezi o piesă ascunsă a unui adversar. Doar în Domino Poker.",
+  aboutEye: "O dată pe rundă, când este rândul tău, dezvălui o piesă ascunsă a altui jucător. O vede și echipa ta de la masă. Doar în Domino Poker.",
   bonusLevel: "Nivel {level}",
   bonusOf: "Nivelul {level} al cristalului echipei"
 } as const satisfies ShopMessages;

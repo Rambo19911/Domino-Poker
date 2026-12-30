@@ -101,12 +101,13 @@ export const lv = {
   aboutDefault: "Izskats, ar kuru sāc.",
   aboutBacks: "Pretinieki to redz uz taviem aizklātajiem kauliņiem. Telefonā Classic Domino rāda tikai krāsu, bet Domino Poker — tikai kauliņu skaitu.",
   aboutMaterials: "Katrs tavs izspēlētais kauliņš šādi izskatās visam galdam.",
-  aboutFrames: "Redzams ap tavu avataru pie katra galda un visos sarakstos.",
+  aboutFrames: "Redzams ap tavu avataru. Kur avatars ir mazs, piemēram, sarakstos, tas ir gredzens rāmja krāsā.",
   aboutTitles: "Redzams zem tava vārda nopelnītā titula vietā.",
   aboutNameplates: "Plāksnīte aiz tava vārda.",
   aboutBanners: "Tavas profila kartītes augšdaļa.",
   aboutThemes: "Lobija un galda fons. To redzi tikai tu.",
   aboutEmblems: "Galda vidū tevis izveidotajās istabās. Tur to redz visi. To redzēsi arī spēlēs pret botiem.",
+  aboutHologram: "Galda vidū tevis izveidotajās istabās un tajās, kuru izveidotājs nelieto emblēmu. Tur to redz visi. To redzēsi arī spēlēs pret botiem.",
   aboutSlams: "Parādās pie taviem lielajiem gājieniem: Domino Poker spēlē dūži, trumpji un izšķirošie kauliņi; Classic Domino dubultnieki, bloķējoši un uzvaras gājieni. Tikai vizuāls efekts.",
   aboutLightning: "Reizi spēlē viens no taviem kauliņiem ir uzlādēts. Izspēlē to, un tas visam galdam atklās nejaušu pretinieka kauliņu.",
   aboutVictories: "To redz viss galds, kad uzvari.",
@@ -412,7 +413,7 @@ export const lv = {
   sectionEntrances: "Ierašanās",
   aboutEntrances: "To redz viss galds, kad sākas spēle.",
   sectionEye: "Crystal Eye",
-  aboutEye: "Reizi raundā sava gājiena laikā tu redzi vienu slēptu pretinieka kauliņu. Tikai spēlē Domino Poker.",
+  aboutEye: "Reizi raundā sava gājiena laikā tu atklāj vienu slēptu cita spēlētāja kauliņu. To redz arī tava komanda pie galda. Tikai spēlē Domino Poker.",
   bonusLevel: "{level}. līmenis",
   bonusOf: "Komandas kristāla {level}. līmenis"
 } as const satisfies ShopMessages;

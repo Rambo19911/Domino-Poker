@@ -59,7 +59,7 @@ export const mpRulesEs: MpRulesDoc = {
     {
       title: "Inicio de la partida",
       blocks: [
-        "Cuando el anfitrión inicia una sala completa, el servidor crea el estado de juego autoritativo y envía a cada jugador humano sentado su propia instantánea personal de la partida. Cada jugador recibe solo su propia mano. Las fichas ocultas de los oponentes nunca se envían a otros jugadores.",
+        "Cuando el anfitrión inicia una sala completa, el servidor crea el estado de juego autoritativo y envía a cada jugador humano sentado su propia instantánea personal de la partida. Cada jugador recibe solo su propia mano.",
         "Después de que la sala entra en la partida, hay una cuenta atrás previa de 10 segundos antes de que comience el primer turno de anuncios. Esto da tiempo a los jugadores para cargar la mesa antes de que se inicie el temporizador real del turno.",
         "Esta cuenta atrás previa a la partida es independiente del temporizador de 10 segundos por turno."
       ]
@@ -139,7 +139,7 @@ export const mpRulesEs: MpRulesDoc = {
       title: "Privacidad y equidad",
       blocks: [
         "El servidor multijugador es autoritativo. Posee la baraja barajada, el estado de la partida, los plazos del temporizador, la validación de jugadas legales, la puntuación y el avance de las rondas.",
-        "Cada jugador recibe solo su propia mano. Las fichas ocultas de los demás jugadores no se incluyen en sus instantáneas. La información pública incluye los anuncios, las bazas ganadas, las puntuaciones totales, la baza actual, las bazas completadas, los estados de los jugadores y el número de fichas restantes de cada jugador.",
+        "Cada jugador recibe solo su propia mano. Las fichas ocultas de los demás jugadores no se incluyen en sus instantáneas. Dos cosas revelan una de estas fichas: el golpe Lightning se la muestra a toda la mesa, y el bonus Crystal Eye se la muestra al jugador que la reveló y a los miembros de su equipo en la mesa. La información pública incluye los anuncios, las bazas ganadas, las puntuaciones totales, la baza actual, las bazas completadas, los estados de los jugadores y el número de fichas restantes de cada jugador.",
         "El reparto multijugador se genera a partir de una semilla del lado del servidor. Esto hace que las partidas sean reproducibles a partir de la semilla y el historial de eventos, lo que ayuda con las comprobaciones de equidad, la repetición, la depuración y la recuperación."
       ]
     },

@@ -59,7 +59,7 @@ export const mpRulesPl: MpRulesDoc = {
     {
       title: "Rozpoczęcie gry",
       blocks: [
-        "Gdy gospodarz rozpoczyna pełny pokój, serwer tworzy autorytatywny stan gry i wysyła każdemu zasiadającemu graczowi-człowiekowi jego własny, osobisty zrzut gry. Każdy gracz otrzymuje tylko własną rękę. Ukryte kostki przeciwników nigdy nie są wysyłane innym graczom.",
+        "Gdy gospodarz rozpoczyna pełny pokój, serwer tworzy autorytatywny stan gry i wysyła każdemu zasiadającemu graczowi-człowiekowi jego własny, osobisty zrzut gry. Każdy gracz otrzymuje tylko własną rękę.",
         "Po wejściu pokoju do gry następuje 10-sekundowe odliczanie przed pierwszą turą licytacji. Daje to graczom czas na załadowanie stołu, zanim ruszy właściwy licznik tury.",
         "To odliczanie przed grą jest oddzielne od 10-sekundowego licznika na każdą turę."
       ]
@@ -139,7 +139,7 @@ export const mpRulesPl: MpRulesDoc = {
       title: "Prywatność i uczciwość",
       blocks: [
         "Serwer gry wieloosobowej jest autorytatywny. Należy do niego potasowana talia, stan gry, terminy licznika, weryfikacja zgodnych z zasadami ruchów, punktacja i przebieg rund.",
-        "Każdy gracz otrzymuje tylko własną rękę. Ukryte kostki innych graczy nie są zawarte w ich zrzutach. Informacje publiczne obejmują deklaracje, wygrane lewy, łączne wyniki, bieżącą lewę, ukończone lewy, statusy graczy oraz liczbę pozostałych kostek każdego gracza.",
+        "Każdy gracz otrzymuje tylko własną rękę. Ukryte kostki innych graczy nie są zawarte w ich zrzutach. Jedną z tych kostek odkrywają dwie rzeczy: uderzenie Lightning pokazuje ją całemu stołowi, a bonus Crystal Eye — graczowi, który ją odkrył, i członkom jego drużyny przy stole. Informacje publiczne obejmują deklaracje, wygrane lewy, łączne wyniki, bieżącą lewę, ukończone lewy, statusy graczy oraz liczbę pozostałych kostek każdego gracza.",
         "Rozdanie w grze wieloosobowej jest generowane z ziarna po stronie serwera. Dzięki temu rozgrywki są odtwarzalne z ziarna i historii zdarzeń, co pomaga w kontroli uczciwości, powtórkach, debugowaniu i odzyskiwaniu."
       ]
     },

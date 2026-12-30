@@ -1,6 +1,6 @@
 import { TRUMPS } from "@domino-poker/core";
 import { FIVES_CONFIG } from "@domino-poker/core/classic";
-import { CRYSTAL_BACK, CRYSTAL_LEVELS, FRIENDS_CONFIG, INVITE_COINS, PYRAMID_CLEAR_COINS, TEAM_CONFIG, TEAM_PRICE, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
+import { CRYSTAL_BACK, CRYSTAL_BONUSES, CRYSTAL_LEVELS, FRIENDS_CONFIG, INVITE_COINS, PYRAMID_CLEAR_COINS, TEAM_CONFIG, TEAM_PRICE, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PUBLIC_DOCUMENTS } from "../lib/publicDocuments";
@@ -431,8 +431,8 @@ describe("Friends on the public pages", () => {
 
 describe("Teams on the public pages", () => {
   const said = {
-    en: { after: "Friends", members: "10 players", bank: "bank", stays: "stays with the team", ends: "ends after 7 days", online: "Multiplayer", card: "with their team, trophies", account: "be in a team", crest: "crest of their team", crystal: "crystal", stay: "What is invested stays in the crystal", atTables: "at every table", later: /bonus|league|rating|letter|soon/iu },
-    lv: { after: "Draugi", members: "10 spēlētāji", bank: "bank", stays: "paliek komandai", ends: "pēc 7 dienām", online: "Daudzspēlētāju režīms", card: "komandu, trofejām", account: "būtu komandā", crest: "komandas ģerboni", crystal: "kristāl", stay: "Ieguldītais paliek kristālā", atTables: "pie katra galda", later: /bonus|līg[aāu]|reiting|vēstul|drīzumā/iu }
+    en: { after: "Friends", members: "10 players", bank: "bank", stays: "stays with the team", ends: "ends after 7 days", online: "Multiplayer", card: "with their team, trophies", account: "be in a team", crest: "crest of their team", crystal: "crystal", stay: "What is invested stays in the crystal", atTables: "at every table", later: /league|rating|letter|soon/iu },
+    lv: { after: "Draugi", members: "10 spēlētāji", bank: "bank", stays: "paliek komandai", ends: "pēc 7 dienām", online: "Daudzspēlētāju režīms", card: "komandu, trofejām", account: "būtu komandā", crest: "komandas ģerboni", crystal: "kristāl", stay: "Ieguldītais paliek kristālā", atTables: "pie katra galda", later: /līg[aāu]|reiting|vēstul|drīzumā/iu }
   };
 
   it("are told of in both languages, after Friends: how many are in one, what it costs, how one gets in, and whose the coins of the bank are", () => {
@@ -456,9 +456,32 @@ describe("Teams on the public pages", () => {
     const most = Math.max(...CRYSTAL_LEVELS.map(({ income }) => income));
     for (const locale of INDEXED_LOCALES) {
       const { crystal, stay, atTables } = said[locale];
-      const home = getHome(locale).sections.find(({ heading }) => heading === "Teams")!.paragraphs.at(-1)!;
+      const home = getHome(locale).sections.find(({ heading }) => heading === "Teams")!.paragraphs.find((paragraph) => paragraph.includes(stay))!;
       for (const words of [crystal, `${CRYSTAL_LEVELS.length}`, formatNumber(locale, most), stay, formatList(locale, CRYSTAL_BACK.levels.map(String), "conjunction"), `${CRYSTAL_BACK.percent}%`, atTables]) expect(home, locale).toContain(words);
       expect(getAbout(locale).facts.find(({ label }) => label === "Teams")?.value, locale).toContain(crystal);
+    }
+  });
+
+  it("have ten bonuses: from which level on, that no shop sells them, and what the one that acts in the game does and whom it shows a tile", () => {
+    const words = {
+      en: { bonus: "opens a bonus for all members", notSold: "not sold in the Store", eye: /Crystal Eye opens one hidden tile of another player each round, for the team alone\./u, opensAt: /Crystal Eye(?:, which the crystal opens)? at level 30/u, acts: /one hidden tile of another player.*the members of (?:the|your) team at the table see its value/u, notOnly: "Two things from the Store act during a game." },
+      lv: { bonus: "atver bonusu visiem dalībniekiem", notSold: "veikalā nepārdod", eye: /Crystal Eye dalībnieks katrā raundā atklāj vienu slēptu cita spēlētāja kauliņu, un tā vērtību redz tikai komanda\./u, opensAt: /Crystal Eye,?(?: ko kristāls atver)? 30\. līmenī/u, acts: /vienu slēptu cita spēlētāja kauliņu.*tā vērtību redz (?:tavas )?komandas dalībnieki pie galda/u, notOnly: "Divas lietas no veikala darbojas pašā spēlē." }
+    };
+    expect(CRYSTAL_BONUSES.find(({ kind }) => kind === "eye")!.level).toBe(30);
+    for (const locale of INDEXED_LOCALES) {
+      const { bonus, notSold, eye, opensAt, acts, notOnly } = words[locale];
+      const home = getHome(locale).sections.find(({ heading }) => heading === "Teams")!.paragraphs.at(-1)!;
+      const coins = getAbout(locale).coinsNotes.join(" ");
+      for (const told of [home, coins]) {
+        for (const said of [bonus, notSold, `${CRYSTAL_BONUSES[0]!.level}`]) expect(told, locale).toContain(said);
+        expect(told, locale).toMatch(opensAt);
+        expect(told, locale).toMatch(acts);
+      }
+      expect(getAbout(locale).facts.find(({ label }) => label === "Teams")?.value, locale).toMatch(/bonus/u);
+      // Whoever learns the game hears of all that can act in it.
+      const steps = getHowToPlay(locale).steps.map(({ body }) => body).join(" ");
+      expect(steps, locale).toContain(notOnly);
+      expect(steps, locale).toMatch(eye);
     }
   });
 

@@ -6,6 +6,7 @@ import { AUTH_TOKEN_STORAGE_KEY } from "../../lib/auth/useAuthUser";
 import { useAssetsAhead } from "../../lib/preload/useAssetsAhead";
 import type { UsePlayerStore } from "../../lib/store/usePlayerStore";
 import { RING } from "../../lib/teams/bonuses";
+import { FILMS } from "../../lib/teams/films";
 
 const MB = 1024 * 1024;
 const GUEST: Pick<UsePlayerStore, "worn" | "season" | "status"> = { status: "ready", worn: null, season: undefined };
@@ -127,6 +128,7 @@ describe("loading ahead", () => {
 
 describe("Teams ahead", () => {
   const SEVEN = { level: 7, known: 7, isNextNear: false };
+  /** Of the presentation alone: its last film is one of the ring too. */
   const films = (): readonly string[] => asked().filter((path) => path.includes("/film/") && path.endsWith(".avif"));
   const posters = (): readonly string[] => asked().filter((path) => path.includes("/film/") && !path.endsWith(".avif"));
   /** The pictures of crystals, by their names. */
@@ -139,7 +141,7 @@ describe("Teams ahead", () => {
     document.head.innerHTML = "";
     expect(asked()).toContain("/assets/teams/hall/spring.avif");
     expect(films()).toHaveLength(3);
-    expect(asked().slice(-3)).toEqual(films());
+    expect(asked().slice(-4)).toEqual([...films(), FILMS.bonuses.film]);
     expect([posters(), crystals()]).toEqual([[], []]);
     expect(code.teams).toHaveBeenCalledOnce();
   });

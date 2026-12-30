@@ -53,7 +53,7 @@ export const sk = {
   noticesSwitch: "Oznámenia o tímoch a správach",
   noticesSwitchFirst: "Oznámenia o tímoch",
   eyeButton: "Odkryť kameň",
-  eyePick: "Vyberte kameň súpera",
+  eyePick: "Vyberte kameň iného hráča",
   eyeBack: "Odkryť {nth}. kameň hráča {name}",
   eyeSeen: "{name} má {tile}",
   eyeOpenedOther: "Kameň hráča {name} bol odkrytý",

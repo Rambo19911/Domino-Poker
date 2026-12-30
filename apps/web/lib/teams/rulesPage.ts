@@ -1,3 +1,5 @@
+import { FIRST_BONUS_LEVEL } from "@domino-poker/shared";
+
 import type { ClassicRuleBlock, ClassicRuleSection } from "../classic/rulesDoc";
 import type { Locale } from "../i18n";
 import type { PageContent } from "../publicDocuments";
@@ -6,7 +8,7 @@ import { GAME_PATH, SHARING_IMAGES, SITE_NAME } from "../site";
 
 import { TEAMS_HASH, TEAMS_NAME } from "./brand";
 import { teamsPageTexts, type TeamsPageTexts } from "./pageTexts";
-import { isLevelTable, TEAM_NUMBERS, teamRules, type LevelCells, type TeamRuleSection } from "./rulesDoc";
+import { isBonusList, isLevelTable, TEAM_NUMBERS, teamRules, type LevelCells, type TeamRuleSection } from "./rulesDoc";
 import { teamTexts, type TeamTexts } from "./texts";
 
 /** One of the advantages of a team as the page shows it: a still picture on clear ground, and the words the game says beside it. */
@@ -24,8 +26,14 @@ interface PageTable {
   readonly rows: readonly (readonly string[])[];
 }
 
+/** What it shows as names, each with what is said of it. */
+interface PageTerms {
+  readonly kind: "terms";
+  readonly terms: readonly (readonly [name: string, says: string])[];
+}
+
 /** A section of the rules on the page. */
-type PageSection = Omit<ClassicRuleSection, "blocks"> & { readonly blocks: readonly (ClassicRuleBlock | PageTable)[] };
+type PageSection = Omit<ClassicRuleSection, "blocks"> & { readonly blocks: readonly (ClassicRuleBlock | PageTable | PageTerms)[] };
 
 /** Teams as its public page says it: a lead, the scenes of the game's own presentation, a picture of the screen, and the rules behind its question mark. */
 export interface TeamsPage {
@@ -48,13 +56,18 @@ function scenesOf(t: TeamTexts, page: TeamsPageTexts): readonly PageScene[] {
   return [
     scene(picture("crest", page("crestImageAlt")), t("showCrest"), t("showCrestMore")),
     scene(picture("bank", page("bankImageAlt")), t("showBank"), t("showBankMore")),
-    scene(picture("crystal", page("crystalImageAlt")), t("showCrystal"), t("showCrystalMore"))
+    scene(picture("crystal", page("crystalImageAlt")), t("showCrystal"), t("showCrystalMore")),
+    scene(picture("bonuses", page("bonusesImageAlt")), t("showBonuses"), t("showWornMore", { first: FIRST_BONUS_LEVEL }))
   ];
 }
 
 /** The rules as they are in the game. */
-const sectionOf = (section: TeamRuleSection): PageSection =>
-  isLevelTable(section) ? { id: section.id, title: section.title, blocks: [{ kind: "table", heads: cellsOf(section.heads), rows: section.rows.map(cellsOf) }] } : section;
+function sectionOf(section: TeamRuleSection): PageSection {
+  const { id, title } = section;
+  if (isLevelTable(section)) return { id, title, blocks: [{ kind: "table", heads: cellsOf(section.heads), rows: section.rows.map(cellsOf) }] };
+  if (isBonusList(section)) return { id, title, blocks: [{ kind: "text", text: section.intro }, { kind: "terms", terms: section.bonuses.map((bonus) => [bonus.title, bonus.says]) }] };
+  return section;
+}
 
 const cellsOf = ({ level, costs, days, pays }: LevelCells): readonly string[] => [level, costs, days, pays];
 
@@ -62,7 +75,7 @@ export function teamsPage(locale: Locale): TeamsPage {
   const page = teamsPageTexts(locale);
   const t = teamTexts(locale);
   return {
-    lead: page("leadCrystal", { site: SITE_NAME, members: TEAM_NUMBERS.maxMembers }),
+    lead: page("lead", { site: SITE_NAME, members: TEAM_NUMBERS.maxMembers }),
     scenes: scenesOf(t, page),
     coins: page("coins"),
     hall: { ...SCREENSHOT_FILES.teams, alt: page("tableImageAlt"), caption: page("tableImageCaption") },
@@ -77,11 +90,11 @@ export function teamsPage(locale: Locale): TeamsPage {
 export function teamsPageContent(locale: Locale): PageContent {
   const page = teamsPageTexts(locale);
   return {
-    title: page("titleFirst", { site: SITE_NAME }),
-    description: page("descriptionFirst", { site: SITE_NAME }),
+    title: page("title", { site: SITE_NAME }),
+    description: page("description", { site: SITE_NAME }),
     // The name the navigation leads here by.
     heading: TEAMS_NAME,
-    image: { ...SHARING_IMAGES.teams, alt: page("shareImageAltCrystal") },
+    image: { ...SHARING_IMAGES.teams, alt: page("shareImageAlt") },
     // Straight to Teams: a guest sees what a team is and which ones there are.
     play: { label: page("play"), href: `${GAME_PATH}${TEAMS_HASH}` },
     footerNote: page("footer", { site: SITE_NAME })

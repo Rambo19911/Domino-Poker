@@ -101,12 +101,13 @@ export const pl = {
   aboutDefault: "Wygląd, z którym zaczynasz.",
   aboutBacks: "Rywale widzą ten wzór na Twoich zakrytych kostkach. Na telefonie w Classic Domino widać tylko jego kolor, a w Domino Poker — liczbę kostek.",
   aboutMaterials: "Każda kostka, którą zagrasz, wygląda tak dla całego stołu.",
-  aboutFrames: "Otacza Twój awatar przy każdym stole i na każdej liście.",
+  aboutFrames: "Wyświetlana wokół Twojego awatara. Tam, gdzie awatar jest mały, jak na listach, ramka jest pierścieniem w swoim kolorze.",
   aboutTitles: "Wyświetlany pod Twoją nazwą zamiast zdobytego tytułu.",
   aboutNameplates: "Tabliczka za Twoją nazwą.",
   aboutBanners: "Górna część Twojej karty profilu.",
   aboutThemes: "Tło lobby i stołu. Widzisz je tylko Ty.",
   aboutEmblems: "Na środku stołu w utworzonych przez Ciebie pokojach. Widzą to wszyscy w pokoju. Pojawia się też w Twoich grach przeciwko botom.",
+  aboutHologram: "Na środku stołu w utworzonych przez Ciebie pokojach oraz w tych, których gospodarz nie używa emblematu. Widzą to wszyscy w pokoju. Pojawia się też w Twoich grach przeciwko botom.",
   aboutSlams: "Pojawia się przy Twoich ważnych kostkach: asach, atutach i decydujących w Domino Poker; dubletach, blokujących i zwycięskich w Classic Domino. Tylko efekt wizualny.",
   aboutLightning: "Raz na grę jedna z Twoich kostek jest naładowana. Zagraj ją, aby odkryć całemu stołowi losową kostkę przeciwnika.",
   aboutVictories: "Gdy wygrasz, widzi to cały stół.",
@@ -412,7 +413,7 @@ export const pl = {
   sectionEntrances: "Wejścia",
   aboutEntrances: "Wszyscy przy stole widzą je na początku gry.",
   sectionEye: "Crystal Eye",
-  aboutEye: "Raz na rundę, w swojej turze, zobaczysz jedną zakrytą kostkę rywala. Tylko w Domino Poker.",
+  aboutEye: "Raz na rundę, w swoim ruchu, odkrywasz jedną zakrytą kostkę innego gracza. Widzi ją też Twoja drużyna przy stole. Tylko w Domino Poker.",
   bonusLevel: "Poziom {level}",
   bonusOf: "Poziom {level} kryształu drużyny"
 } as const satisfies ShopMessages;

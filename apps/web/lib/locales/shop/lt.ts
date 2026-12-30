@@ -101,12 +101,13 @@ export const lt = {
   aboutDefault: "Išvaizda, su kuria pradedi.",
   aboutBacks: "Varžovai tai mato ant tavo užverstų kauliukų. Telefone Classic Domino rodo tik nugarėlės spalvą, o Domino Poker – tik kauliukų skaičių.",
   aboutMaterials: "Kiekvienas tavo padėtas kauliukas taip atrodo visam stalui.",
-  aboutFrames: "Juosia tavo avatarą prie kiekvieno stalo ir visuose sąrašuose.",
+  aboutFrames: "Rodomas aplink tavo avatarą. Ten, kur avataras mažas, pavyzdžiui, sąrašuose, rėmelis yra tos pačios spalvos žiedas.",
   aboutTitles: "Rodomas po tavo vardu vietoj pelnyto titulo.",
   aboutNameplates: "Lentelė už tavo vardo.",
   aboutBanners: "Tavo profilio kortelės viršus.",
   aboutThemes: "Vestibiulio ir stalo fonas. Jį matai tik tu.",
   aboutEmblems: "Stalo viduryje tavo sukurtuose kambariuose. Ten ją mato visi. Ji rodoma ir tavo partijose prieš botus.",
+  aboutHologram: "Stalo viduryje tavo sukurtuose kambariuose ir tuose, kurių kūrėjas nenaudoja emblemos. Ten ją mato visi. Ji rodoma ir tavo partijose prieš botus.",
   aboutSlams: "Suveikia dedant svarbius kauliukus: Domino Poker – tūzus, kozirius ir lemiamus; Classic Domino – dublius, blokuojančius ir pergalingus. Tik vizualinis efektas.",
   aboutLightning: "Kartą per partiją vienas iš tavo kauliukų būna įkrautas. Padėk jį, ir visam stalui atsivers atsitiktinis varžovo kauliukas.",
   aboutVictories: "Kai laimi, tai mato visas stalas.",
@@ -412,7 +413,7 @@ export const lt = {
   sectionEntrances: "Įėjimo efektai",
   aboutEntrances: "Prasidedant žaidimui tai mato visas stalas.",
   sectionEye: "Crystal Eye",
-  aboutEye: "Kartą per raundą, kai jūsų ėjimas, matote vieną paslėptą varžovo kauliuką. Tik „Domino Poker“.",
+  aboutEye: "Kartą per raundą, per savo ėjimą, gali atversti vieną paslėptą kito žaidėjo kauliuką. Jį mato ir tavo komanda prie stalo. Tik Domino Poker žaidime.",
   bonusLevel: "{level} lygis",
   bonusOf: "Komandos kristalo {level} lygis"
 } as const satisfies ShopMessages;

@@ -1,10 +1,13 @@
-import { CRYSTAL_BACK, CRYSTAL_LEVELS, CRYSTAL_SHARE, KEEPER_TROPHIES, keeperCoins, TEAM_CONFIG, TEAM_PRICE, TROPHIES, type CrystalLevel } from "@domino-poker/shared";
+import { CRYSTAL_BACK, CRYSTAL_BONUSES, CRYSTAL_LEVELS, CRYSTAL_SHARE, FIRST_BONUS_LEVEL, KEEPER_TROPHIES, keeperCoins, TEAM_CONFIG, TEAM_PRICE, TROPHIES, type CrystalLevel } from "@domino-poker/shared";
 
+import { CLASSIC_NAME, FIVES_NAME } from "../classic/brand";
 import type { ClassicRuleSection } from "../classic/rulesDoc";
 import type { Locale } from "../i18n";
 import { ruleSection } from "../ruleSection";
+import { SITE_NAME } from "../site";
 import { formatList, formatNumber } from "../text/format";
 import { intlTags } from "../text/translate";
+import { RING } from "./bonuses";
 import type { TeamTexts } from "./texts";
 
 /** A trophy for who has put so many coins into the crystal by the time it reaches a level. */
@@ -53,9 +56,19 @@ export interface LevelTable {
   readonly rows: readonly LevelCells[];
 }
 
-export type TeamRuleSection = ClassicRuleSection | LevelTable;
+/** The section with a picture for each of its points: what the levels of the crystal open. */
+export interface BonusList {
+  readonly id: string;
+  readonly title: string;
+  readonly intro: string;
+  /** The first level first. `title`: its name and its level. */
+  readonly bonuses: readonly { readonly title: string; readonly says: string; readonly picture: string }[];
+}
+
+export type TeamRuleSection = ClassicRuleSection | LevelTable | BonusList;
 
 export const isLevelTable = (section: TeamRuleSection): section is LevelTable => "rows" in section;
+export const isBonusList = (section: TeamRuleSection): section is BonusList => "bonuses" in section;
 
 /**
  * The rules of Teams as a document. The numbers are the configuration's, never the text's. Players give coins away by what
@@ -70,9 +83,11 @@ export function teamRules(t: TeamTexts, locale: Locale, numbers: TeamRuleNumbers
     ruleSection("requests", t("requests"), t("rulesRequests", { days: requestDays })),
     crystalRules(t, locale, numbers),
     levelTable(t, locale, numbers.crystal.levels),
+    bonusList(t),
+    eyeRules(t),
     ruleSection("who", t("rulesWhoTitle"), t("rulesWhoFirst", { days: trustDays, games: trustGames })),
     ruleSection("leader", t("leader"), t("rulesLeader", { days: awayDays })),
-    ruleSection("leave", t("rulesLeaveTitle"), t("rulesLeaveCrystal"), t("rulesLeaveWait", { days: rejoinDays }), t("rulesLeaveNoWait"), t("rulesLeaveRemoved"), t("rulesLeaveLast")),
+    ruleSection("leave", t("rulesLeaveTitle"), t("rulesLeave"), t("rulesLeaveWait", { days: rejoinDays }), t("rulesLeaveNoWait"), t("rulesLeaveRemoved"), t("rulesLeaveLast")),
     ruleSection("disband", t("rulesDisbandTitle"), t("rulesDisband", { days: disbandDays }), t("rulesDisbandUntil"), t("rulesDisbandSave"))
   ];
 }
@@ -108,3 +123,24 @@ function levelTable(t: TeamTexts, locale: Locale, levels: readonly CrystalLevel[
     rows: levels.map(({ price, days, income }, nth) => ({ level: written(nth + 1), costs: written(price), days: written(days), pays: written(income) }))
   };
 }
+
+function bonusList(t: TeamTexts): BonusList {
+  return {
+    id: "bonuses",
+    title: t("rulesBonusesTitle"),
+    intro: t("rulesBonuses", { first: FIRST_BONUS_LEVEL, last: CRYSTAL_LEVELS.length }),
+    bonuses: RING.map(({ bonus: { name, level }, icon, rules }) => ({ title: t("bonusOpen", { bonus: name, level }), says: t(rules, { game: SITE_NAME, classic: CLASSIC_NAME, fives: FIVES_NAME }), picture: icon.still }))
+  };
+}
+
+/** The one bonus that acts in the game: everybody at a table may meet it. */
+const eyeRules = (t: TeamTexts): ClassicRuleSection =>
+  ruleSection(
+    "eye",
+    CRYSTAL_BONUSES.find(({ kind }) => kind === "eye")!.name,
+    t("rulesEye"),
+    t("rulesEyeSeen"),
+    t("rulesEyeWhere", { game: SITE_NAME, classic: CLASSIC_NAME, fives: FIVES_NAME }),
+    t("rulesEyeKept"),
+    t("rulesEyeSage")
+  );

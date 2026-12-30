@@ -59,7 +59,7 @@ export const mpRulesCs: MpRulesDoc = {
     {
       title: "Spuštění hry",
       blocks: [
-        "Když hostitel spustí plnou místnost, server vytvoří autoritativní stav hry a každému usazenému lidskému hráči pošle jeho vlastní osobní snímek hry. Každý hráč obdrží pouze svou vlastní ruku. Skryté kameny soupeřů se ostatním hráčům nikdy neposílají.",
+        "Když hostitel spustí plnou místnost, server vytvoří autoritativní stav hry a každému usazenému lidskému hráči pošle jeho vlastní osobní snímek hry. Každý hráč obdrží pouze svou vlastní ruku.",
         "Poté, co místnost vstoupí do hry, proběhne před prvním sázecím tahem 10sekundový odpočet před hrou. To dává hráčům čas na načtení stolu, než se spustí skutečný časovač tahu.",
         "Tento odpočet před hrou je oddělený od 10sekundového časovače na každý tah."
       ]
@@ -139,7 +139,7 @@ export const mpRulesCs: MpRulesDoc = {
       title: "Soukromí a férovost",
       blocks: [
         "Server pro více hráčů je autoritativní. Vlastní zamíchaný balíček, stav hry, lhůty časovače, ověřování legálních tahů, počítání bodů a postup kol.",
-        "Každý hráč obdrží pouze svou vlastní ruku. Skryté kameny ostatních hráčů nejsou součástí jejich snímků. Veřejné informace zahrnují sázky, získané zdvihy, celková skóre, aktuální zdvih, dokončené zdvihy, stavy hráčů a počet zbývajících kamenů každého hráče.",
+        "Každý hráč obdrží pouze svou vlastní ruku. Skryté kameny ostatních hráčů nejsou součástí jejich snímků. Jeden z těchto kamenů odkryjí dvě věci: úder Lightning jej ukáže celému stolu a bonus Crystal Eye jej ukáže hráči, který jej odkryl, a členům jeho týmu u stolu. Veřejné informace zahrnují sázky, získané zdvihy, celková skóre, aktuální zdvih, dokončené zdvihy, stavy hráčů a počet zbývajících kamenů každého hráče.",
         "Rozdání pro více hráčů se generuje ze serverového semínka. Díky tomu jsou zápasy reprodukovatelné ze semínka a historie událostí, což pomáhá při kontrolách férovosti, opakování, ladění a obnově."
       ]
     },

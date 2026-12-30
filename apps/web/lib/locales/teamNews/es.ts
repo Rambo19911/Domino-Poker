@@ -48,7 +48,7 @@ export const es = {
   noticesSwitch: "Avisos de equipos y mensajes",
   noticesSwitchFirst: "Avisos de equipos",
   eyeButton: "Destapar una ficha",
-  eyePick: "Elige una ficha de un rival",
+  eyePick: "Elige una ficha de otro jugador",
   eyeBack: "Destapar la ficha {nth} de {name}",
   eyeSeen: "{name} tiene {tile}",
   eyeOpenedOther: "Se destapó una ficha de {name}",

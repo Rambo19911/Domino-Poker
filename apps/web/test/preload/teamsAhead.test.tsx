@@ -79,8 +79,11 @@ describe("what is loaded ahead for Teams", () => {
     expect(filmsAhead({ ...still, moves: true }).filter(isOfRing)).toEqual(RING.map(({ icon }) => icon.loop));
   });
 
-  it("is nothing of the ring for who is in no team: no page of theirs shows it", () => {
-    for (const viewer of [NEWCOMER, { ...NEWCOMER, moves: false, films: false }]) expect([...assetsAhead(viewer), ...filmsAhead(viewer)].filter(isOfRing)).toEqual([]);
+  it("is of the ring for who is in no team only the film that the presentation shows", () => {
+    const { film, poster } = bonusAt(25)!.film;
+    const ofRing = (viewer: Viewer): readonly string[] => [...assetsAhead(viewer), ...filmsAhead(viewer)].filter(isOfRing);
+    expect(ofRing(NEWCOMER)).toEqual([film]);
+    expect(ofRing({ ...NEWCOMER, moves: false, films: false })).toEqual([poster]);
   });
 
   it("is for who is in no team the presentation: its films, or their last pictures where nothing moves", () => {

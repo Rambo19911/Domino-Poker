@@ -101,12 +101,13 @@ export const cs = {
   aboutDefault: "Vzhled, se kterým začínáš.",
   aboutBacks: "Tento vzor vidí soupeři na tvých zakrytých kamenech. Na mobilu Classic Domino zobrazuje jen jeho barvu a Domino Poker pouze počet kamenů.",
   aboutMaterials: "Každý kámen, který zahraješ, takto vidí celý stůl.",
-  aboutFrames: "Zobrazuje se kolem tvého avatara u každého stolu i v každém seznamu.",
+  aboutFrames: "Zobrazuje se kolem tvého avataru. Tam, kde je avatar malý, například v seznamech, je rámeček prstencem ve stejné barvě.",
   aboutTitles: "Zobrazuje se pod tvým jménem místo získaného titulu.",
   aboutNameplates: "Štítek za tvým jménem.",
   aboutBanners: "Horní část tvé profilové karty.",
   aboutThemes: "Pozadí lobby a stolu. Vidíš ho jen ty.",
   aboutEmblems: "Uprostřed stolu v místnostech, které založíš. Vidí ho tam všichni. Je i ve tvých hrách proti botům.",
+  aboutHologram: "Uprostřed stolu v místnostech, které založíš, a v těch, jejichž zakladatel nepoužívá žádný emblém. Vidí ho tam všichni. Je i ve tvých hrách proti botům.",
   aboutSlams: "Spouští se, když zahraješ klíčové kameny: esa, trumfy a rozhodující kameny v Domino Pokeru; dvojité, blokující a vítězné v Classic Domino. Čistě vizuální.",
   aboutLightning: "Jednou za hru je jeden z tvých kamenů nabitý. Zahraj ho a odhalí celému stolu náhodný soupeřův kámen.",
   aboutVictories: "Když vyhraješ, uvidí to celý stůl.",
@@ -412,7 +413,7 @@ export const cs = {
   sectionEntrances: "Nástupy",
   aboutEntrances: "Na začátku hry to vidí celý stůl.",
   sectionEye: "Crystal Eye",
-  aboutEye: "Jednou za kolo, když jste na tahu, uvidíte jeden skrytý kámen soupeře. Jen ve hře Domino Poker.",
+  aboutEye: "Jednou za kolo, ve svém tahu, odkryješ jeden zakrytý kámen jiného hráče. Vidí ho i tvůj tým u stolu. Jen pro Domino Poker.",
   bonusLevel: "Úroveň {level}",
   bonusOf: "Úroveň {level} týmového krystalu"
 } as const satisfies ShopMessages;

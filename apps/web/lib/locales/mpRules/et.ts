@@ -59,7 +59,7 @@ export const mpRulesEt: MpRulesDoc = {
     {
       title: "Mängu alustamine",
       blocks: [
-        "Kui võõrustaja alustab täis tuba, loob server autoriteetse mänguoleku ja saadab igale istuvale inimmängijale tema isikliku mängu hetkeülesvõtte. Iga mängija saab ainult oma käe. Vastaste peidetud kive ei saadeta kunagi teistele mängijatele.",
+        "Kui võõrustaja alustab täis tuba, loob server autoriteetse mänguoleku ja saadab igale istuvale inimmängijale tema isikliku mängu hetkeülesvõtte. Iga mängija saab ainult oma käe.",
         "Pärast seda, kui tuba siseneb mängu, toimub enne esimest pakkumiskäiku 10-sekundiline mängueelne pöördloendus. See annab mängijatele aega laud laadida, enne kui tegelik käigutaimer käivitub.",
         "See mängueelne pöördloendus on eraldi käigupõhisest 10-sekundilisest taimerist."
       ]
@@ -139,7 +139,7 @@ export const mpRulesEt: MpRulesDoc = {
       title: "Privaatsus ja õiglus",
       blocks: [
         "Mitmikmängu server on autoriteetne. Talle kuuluvad segatud kividepakk, mänguolek, taimeri tähtajad, lubatud käikude valideerimine, punktiarvestus ja ringide edenemine.",
-        "Iga mängija saab ainult oma käe. Teiste mängijate peidetud kive nende hetkeülesvõtetesse ei kaasata. Avalik teave hõlmab pakkumisi, võidetud tihisid, kogusummasid, praegust tihi, lõpetatud tihisid, mängijate staatusi ja iga mängija allesjäänud kivide arvu.",
+        "Iga mängija saab ainult oma käe. Teiste mängijate peidetud kive nende hetkeülesvõtetesse ei kaasata. Ühe neist kividest avab kaks asja: löök Lightning näitab seda kogu lauale ja boonus Crystal Eye näitab seda mängijale, kes selle avas, ning tema tiimi liikmetele lauas. Avalik teave hõlmab pakkumisi, võidetud tihisid, kogusummasid, praegust tihi, lõpetatud tihisid, mängijate staatusi ja iga mängija allesjäänud kivide arvu.",
         "Mitmikmängu jagamine genereeritakse serveripoolsest seemnest. See teeb partiid seemnest ja sündmuste ajaloost taasloodavaks, mis aitab õiglusekontrollide, kordusvaatamise, silumise ja taastamise puhul."
       ]
     },

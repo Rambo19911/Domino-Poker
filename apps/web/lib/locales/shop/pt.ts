@@ -101,12 +101,13 @@ export const pt = {
   aboutDefault: "O visual com que começas.",
   aboutBacks: "Os adversários veem-no nas tuas peças viradas para baixo. No telemóvel, o Classic Domino só mostra a cor e o Domino Poker o número de peças.",
   aboutMaterials: "Cada peça que jogas tem este aspeto para toda a mesa.",
-  aboutFrames: "Aparece à volta do teu avatar em todas as mesas e listas.",
+  aboutFrames: "Usa-se à volta do teu avatar. Onde o avatar é pequeno, como nas listas, a moldura é um anel da sua cor.",
   aboutTitles: "Aparece por baixo do teu nome em vez do título que conquistaste.",
   aboutNameplates: "A placa por trás do teu nome.",
   aboutBanners: "O topo do teu cartão de perfil.",
   aboutThemes: "O fundo do lobby e da mesa. Só tu o vês.",
   aboutEmblems: "No centro da mesa nas salas que crias. Todos na sala o veem. Também aparece nas tuas partidas contra os bots.",
+  aboutHologram: "No centro da mesa nas salas que crias e naquelas em que o anfitrião não tem emblema equipado. Todos na sala o veem. Também aparece nas tuas partidas contra os bots.",
   aboutSlams: "Ativa-se nas tuas peças-chave: ases, trunfos e peças decisivas no Domino Poker; duplos, peças de bloqueio e de vitória no Classic Domino. Apenas visual.",
   aboutLightning: "Uma vez por partida, uma peça tua fica carregada. Joga-a para revelar uma peça aleatória de um adversário a toda a mesa.",
   aboutVictories: "Toda a mesa vê quando vences.",
@@ -412,7 +413,7 @@ export const pt = {
   sectionEntrances: "Entradas",
   aboutEntrances: "Visível para toda a mesa quando a partida começa.",
   sectionEye: "Crystal Eye",
-  aboutEye: "Uma vez por ronda, na tua vez, vês uma peça oculta de um adversário. Só no Domino Poker.",
+  aboutEye: "Uma vez por ronda, na tua vez, revelas uma peça oculta de outro jogador. A tua equipa na mesa também a vê. Só no Domino Poker.",
   bonusLevel: "Nível {level}",
   bonusOf: "Nível {level} do cristal da equipa"
 } as const satisfies ShopMessages;

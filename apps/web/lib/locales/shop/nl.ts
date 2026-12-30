@@ -101,12 +101,13 @@ export const nl = {
   aboutDefault: "De stijl waarmee je begint.",
   aboutBacks: "Tegenstanders zien dit op je gedekte stenen. Op een telefoon toont Classic Domino alleen de kleur en Domino Poker alleen het aantal stenen.",
   aboutMaterials: "Elke steen die je speelt ziet er zo uit voor de hele tafel.",
-  aboutFrames: "Te zien rond je avatar aan elke tafel en in elke lijst.",
+  aboutFrames: "Zit rond je avatar. Waar de avatar klein is, zoals in lijsten, is het een ring in dezelfde kleur.",
   aboutTitles: "Staat onder je naam in plaats van je verdiende titel.",
   aboutNameplates: "Het plaatje achter je naam.",
   aboutBanners: "De bovenkant van je profielkaart.",
   aboutThemes: "De achtergrond van de lobby en de tafel. Alleen jij ziet het.",
   aboutEmblems: "In het midden van de tafel in kamers die jij host. Iedereen daar ziet het. Het is ook te zien in je potjes tegen bots.",
+  aboutHologram: "In het midden van de tafel in kamers die jij host, en in kamers waarvan de host geen embleem gebruikt. Iedereen daar ziet het. Het is ook te zien in je potjes tegen bots.",
   aboutSlams: "Verschijnt bij je sterkste stenen: azen, troeven en beslissende in Domino Poker; dubbele, blokkerende en winnende in Classic Domino. Puur visueel.",
   aboutLightning: "Elk potje is één van je stenen opgeladen. Speel hem en de hele tafel ziet een willekeurige steen van een tegenstander.",
   aboutVictories: "De hele tafel ziet het als je wint.",
@@ -412,7 +413,7 @@ export const nl = {
   sectionEntrances: "Entrees",
   aboutEntrances: "De hele tafel ziet het wanneer het potje begint.",
   sectionEye: "Crystal Eye",
-  aboutEye: "Eén keer per ronde, tijdens je beurt, zie je één verborgen steen van een tegenstander. Alleen in Domino Poker.",
+  aboutEye: "Eén keer per ronde, tijdens jouw beurt, onthul je één verborgen steen van een andere speler. Je team aan tafel ziet hem ook. Alleen in Domino Poker.",
   bonusLevel: "Level {level}",
   bonusOf: "Level {level} van het teamkristal"
 } as const satisfies ShopMessages;

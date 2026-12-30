@@ -59,7 +59,7 @@ export const mpRulesRo: MpRulesDoc = {
     {
       title: "Începerea jocului",
       blocks: [
-        "Când gazda pornește o cameră plină, serverul creează starea autoritară a jocului și trimite fiecărui jucător uman așezat propriul instantaneu personal al jocului. Fiecare jucător primește doar propria mână. Piesele ascunse ale adversarilor nu sunt trimise niciodată altor jucători.",
+        "Când gazda pornește o cameră plină, serverul creează starea autoritară a jocului și trimite fiecărui jucător uman așezat propriul instantaneu personal al jocului. Fiecare jucător primește doar propria mână.",
         "După ce camera intră în joc, există o numărătoare inversă de 10 secunde înainte de partidă, înainte ca primul tur de licitație să înceapă. Aceasta le oferă jucătorilor timp să încarce masa înainte ca cronometrul real al turului să pornească.",
         "Această numărătoare inversă dinaintea partidei este separată de cronometrul de 10 secunde per tur."
       ]
@@ -139,7 +139,7 @@ export const mpRulesRo: MpRulesDoc = {
       title: "Confidențialitate și corectitudine",
       blocks: [
         "Serverul multiplayer este autoritar. El deține pachetul amestecat, starea jocului, termenele-limită ale cronometrului, validarea mutărilor legale, punctajul și progresia rundelor.",
-        "Fiecare jucător primește doar propria mână. Piesele ascunse ale celorlalți jucători nu sunt incluse în instantaneele lor. Informațiile publice includ anunțurile, levatele câștigate, punctajele totale, levata curentă, levatele finalizate, statusurile jucătorilor și numărul de piese rămase ale fiecărui jucător.",
+        "Fiecare jucător primește doar propria mână. Piesele ascunse ale celorlalți jucători nu sunt incluse în instantaneele lor. Două lucruri dezvăluie una dintre aceste piese: lovitura Lightning o arată întregii mese, iar bonusul Crystal Eye o arată jucătorului care a dezvăluit-o și membrilor echipei sale de la masă. Informațiile publice includ anunțurile, levatele câștigate, punctajele totale, levata curentă, levatele finalizate, statusurile jucătorilor și numărul de piese rămase ale fiecărui jucător.",
         "Împărțirea în multiplayer este generată dintr-o sămânță de pe partea serverului. Astfel, partidele devin reproductibile din sămânță și din istoricul evenimentelor, ceea ce ajută la verificările de corectitudine, reluare, depanare și recuperare."
       ]
     },

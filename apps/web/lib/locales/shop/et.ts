@@ -101,12 +101,13 @@ export const et = {
   aboutDefault: "Välimus, millega alustad.",
   aboutBacks: "Vastased näevad seda su tagurpidi kividel. Telefonis näitab Classic Domino ainult selle värvi ja Domino Poker vaid kivide arvu.",
   aboutMaterials: "Iga sinu mängitud kivi paistab kogu lauale selline.",
-  aboutFrames: "Ümbritseb sinu avatari igas lauas ja igas nimekirjas.",
+  aboutFrames: "Kuvatakse sinu avatari ümber. Seal, kus avatar on väike, näiteks nimekirjades, on raam sama värvi rõngas.",
   aboutTitles: "Nähtav sinu nime all teenitud tiitli asemel.",
   aboutNameplates: "Taustaplaat sinu nime taga.",
   aboutBanners: "Sinu profiilikaardi ülaosa.",
   aboutThemes: "Ooteruumi ja laua taust. Seda näed ainult sina.",
   aboutEmblems: "Laua keskel sinu loodud tubades. Seal näevad seda kõik. See on olemas ka sinu mängudes botide vastu.",
+  aboutHologram: "Laua keskel sinu loodud tubades ja neis, mille looja embleemi ei kasuta. Seal näevad seda kõik. See on olemas ka sinu mängudes botide vastu.",
   aboutSlams: "Käivitub, kui mängid tähtsa kivi: Domino Pokeris ässa, trumbi või otsustava kivi; Classic Dominos duubli, lukustava kivi või võidukivi. Ainult visuaalne.",
   aboutLightning: "Kord mängus on üks sinu kividest laetud. Kui selle mängid, paljastab see kogu lauale vastase juhusliku kivi.",
   aboutVictories: "Kogu laud näeb seda, kui võidad.",
@@ -412,7 +413,7 @@ export const et = {
   sectionEntrances: "Sisenemised",
   aboutEntrances: "Kogu laud näeb seda, kui mäng algab.",
   sectionEye: "Crystal Eye",
-  aboutEye: "Kord voorus näed oma käigul vastase üht varjatud kivi. Ainult mängus Domino Poker.",
+  aboutEye: "Kord igas voorus saad oma käigu ajal avada teise mängija ühe peidetud kivi. Seda näeb ka sinu tiim lauas. Ainult Domino Pokeris.",
   bonusLevel: "Tase {level}",
   bonusOf: "Tiimi kristalli {level}. tase"
 } as const satisfies ShopMessages;

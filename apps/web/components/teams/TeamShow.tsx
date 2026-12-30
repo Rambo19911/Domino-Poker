@@ -1,4 +1,4 @@
-import { CRYSTAL_LEVELS, TEAM_CONFIG } from "@domino-poker/shared";
+import { CRYSTAL_BONUSES, CRYSTAL_LEVELS, FIRST_BONUS_LEVEL, TEAM_CONFIG } from "@domino-poker/shared";
 import { Fragment, useEffect, useEffectEvent, useRef, useState, type CSSProperties, type RefObject } from "react";
 
 import { forgetClips, loadClip } from "../../lib/live/clips";
@@ -63,6 +63,14 @@ export const SCENES: readonly Scene[] = [
     words: (t) => [t("showCrystal"), t("showCrystalMore")],
     // It grows from the first of these moments to the second.
     tally: { at: (ms) => Math.round(1 + (CRYSTAL_LEVELS.length - 1) * passed(ms, 125, 3_330)), before: (t) => `${t("showCrystalLevel")} ` }
+  },
+  {
+    ...FILMS.bonuses,
+    place: { left: -8.5, wide: 74, middle: 50 },
+    way: "rise",
+    words: (t) => [t("showBonuses"), t("showWornMore", { first: FIRST_BONUS_LEVEL })],
+    // The tile strikes at the first of these moments, and at the second all crystals stand.
+    tally: { at: (ms) => Math.round(CRYSTAL_BONUSES.length * passed(ms, 1_030, 1_900)) }
   }
 ];
 

@@ -1,7 +1,7 @@
 import { useId } from "react";
 
 import { defaultLocale, isLocale, type AppStrings } from "../../lib/i18n";
-import { isLevelTable, teamRules, type LevelTable } from "../../lib/teams/rulesDoc";
+import { isBonusList, isLevelTable, teamRules, type BonusList, type LevelTable, type TeamRuleSection } from "../../lib/teams/rulesDoc";
 import type { TeamTexts } from "../../lib/teams/texts";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { CoinIcon } from "../CoinIcon";
@@ -12,8 +12,35 @@ export function TeamRulesDialog({ audio, labels, t, onClose }: { readonly audio:
   const locale = isLocale(labels.localeCode) ? labels.localeCode : defaultLocale;
   return (
     <RulesFrame audio={audio} labels={labels} title={t("rules")} onClose={onClose}>
-      {teamRules(t, locale).map((section) => (isLevelTable(section) ? <Levels key={section.id} {...section} /> : <RuleSections key={section.id} sections={[section]} />))}
+      {teamRules(t, locale).map((section) => (
+        <Section key={section.id} section={section} />
+      ))}
     </RulesFrame>
+  );
+}
+
+function Section({ section }: { readonly section: TeamRuleSection }) {
+  if (isLevelTable(section)) return <Levels {...section} />;
+  if (isBonusList(section)) return <Bonuses {...section} />;
+  return <RuleSections sections={[section]} />;
+}
+
+/** What the levels of the crystal open, each beside its picture. */
+function Bonuses({ title, intro, bonuses }: BonusList) {
+  return (
+    <section className="rulesSection">
+      <h3>{title}</h3>
+      <p>{intro}</p>
+      <ul className="tmOpens">
+        {bonuses.map((bonus) => (
+          <li key={bonus.title}>
+            <img src={bonus.picture} alt="" width={96} height={96} loading="lazy" draggable={false} />
+            <b>{bonus.title}</b>
+            <p>{bonus.says}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

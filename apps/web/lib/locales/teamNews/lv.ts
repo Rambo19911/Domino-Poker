@@ -53,7 +53,7 @@ export const lv = {
   noticesSwitch: "Paziņojumi par komandām un vēstulēm",
   noticesSwitchFirst: "Paziņojumi par komandām",
   eyeButton: "Atklāt kauliņu",
-  eyePick: "Izvēlies pretinieka kauliņu",
+  eyePick: "Izvēlies cita spēlētāja kauliņu",
   eyeBack: "Atklāt spēlētāja {name} {nth}. kauliņu",
   eyeSeen: "Spēlētājam {name} ir {tile}",
   eyeOpenedOther: "Spēlētāja {name} kauliņš tika atklāts",

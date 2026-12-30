@@ -371,8 +371,22 @@ describe("what the crystal of a team opens", () => {
     await store();
     await open(EYE);
     expect(cards()).toEqual(["Crystal EyeOwned"]);
-    expect(panel().querySelector(".shopItemAbout")!.textContent).toBe("Once each round, in your turn, you see one hidden tile of an opponent. Domino Poker only.");
+    expect(panel().querySelector(".shopItemAbout")!.textContent).toBe("Once each round, in your turn, you open one hidden tile of another player. Your team at the table sees it too. Domino Poker only.");
     expect(offer()).toEqual({ lines: [], buttons: ["Owned (off)"] });
+  });
+
+  it("says where the frame and the hologram are seen, and whose tile the Eye opens", async () => {
+    await store();
+    const said: Record<string, string | null | undefined> = {};
+    for (const bonus of ALL.filter(({ name }) => ["Living Frame", "Crest Hologram", "Crystal Eye"].includes(name))) {
+      await open(bonus);
+      said[bonus.name] = panel().querySelector(".shopItemAbout")?.textContent;
+    }
+    expect(said).toEqual({
+      "Living Frame": "Worn around your avatar. Where the avatar is small, as in lists, it is a ring of its color.",
+      "Crest Hologram": "In the middle of the table in rooms you host, and in those whose host wears no emblem. Everyone there sees it. It is also in your games against bots.",
+      "Crystal Eye": "Once each round, in your turn, you open one hidden tile of another player. Your team at the table sees it too. Domino Poker only."
+    });
   });
 
   it("offers to play again only what is played: not a still picture of it", async () => {
@@ -609,7 +623,7 @@ describe("an item in the panel", () => {
     expect(frame.getAttribute("src")).toBe("/assets/shop/frame/gold-casino.webp");
     expect(frame.parentElement!.querySelector(".playerProfile img")!.getAttribute("src")).toContain("avatar-03");
     expect(frame.parentElement!.querySelector(".profileName")!.textContent).toBe("cup_p2");
-    expect(shown.textContent).toContain("Worn around your avatar at every table and in every list.");
+    expect(shown.textContent).toContain("Worn around your avatar. Where the avatar is small, as in lists, it is a ring of its color.");
     await click(card("Default"));
     expect(panel().querySelector(".frameImg")).toBeNull();
     expect(panel().querySelector(".playerProfile")!.textContent).toBe("cup_p2");

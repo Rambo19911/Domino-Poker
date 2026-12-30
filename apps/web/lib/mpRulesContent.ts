@@ -75,7 +75,7 @@ const en: MpRulesDoc = {
     {
       title: "Starting the Game",
       blocks: [
-        "When the host starts a full room, the server creates the authoritative game state and sends each seated human player their own personal game snapshot. Each player receives only their own hand. Opponents' hidden tiles are never sent to other players.",
+        "When the host starts a full room, the server creates the authoritative game state and sends each seated human player their own personal game snapshot. Each player receives only their own hand.",
         "After the room enters the game, there is a 10-second pre-game countdown before the first bidding turn begins. This gives players time to load the table before the real turn timer starts.",
         "This pre-game countdown is separate from the per-turn 10-second timer."
       ]
@@ -155,7 +155,7 @@ const en: MpRulesDoc = {
       title: "Privacy and Fairness",
       blocks: [
         "The multiplayer server is authoritative. It owns the shuffled deck, the game state, the timer deadlines, legal move validation, scoring, and round progression.",
-        "Each player receives only their own hand. Other players' hidden tiles are not included in their snapshots. Public information includes bids, tricks won, total scores, current trick, completed tricks, player statuses, and each player's remaining tile count.",
+        "Each player receives only their own hand. Other players' hidden tiles are not included in their snapshots. Two things open one of these tiles: the slam Lightning shows it to the whole table, and the bonus Crystal Eye shows it to the player who opened it and to the members of their team at the table. Public information includes bids, tricks won, total scores, current trick, completed tricks, player statuses, and each player's remaining tile count.",
         "The multiplayer deal is generated from a server-side seed. This makes matches reproducible from the seed and event history, which helps with fairness checks, replay, debugging, and recovery."
       ]
     },
@@ -227,7 +227,7 @@ const lv: MpRulesDoc = {
     {
       title: "Spēles sākšana",
       blocks: [
-        "Kad saimnieks sāk pilnu istabu, serveris izveido autoritatīvo spēles stāvokli un katram nosēdinātajam cilvēkam nosūta viņa personīgo spēles momentuzņēmumu. Katrs spēlētājs saņem tikai savu roku. Pretinieku slēptie kauliņi citiem spēlētājiem nekad netiek nosūtīti.",
+        "Kad saimnieks sāk pilnu istabu, serveris izveido autoritatīvo spēles stāvokli un katram nosēdinātajam cilvēkam nosūta viņa personīgo spēles momentuzņēmumu. Katrs spēlētājs saņem tikai savu roku.",
         "Pēc tam, kad istaba ieiet spēlē, pirms pirmā solīšanas gājiena notiek 10 sekunžu atpakaļskaitīšana. Tā dod spēlētājiem laiku ielādēt galdu, pirms sākas īstais gājiena taimeris.",
         "Šī pirmsspēles atpakaļskaitīšana ir atsevišķa no katra gājiena 10 sekunžu taimera."
       ]
@@ -307,7 +307,7 @@ const lv: MpRulesDoc = {
       title: "Privātums un godīgums",
       blocks: [
         "Daudzspēlētāju serveris ir autoritatīvs. Tam pieder sajauktā kava, spēles stāvoklis, taimera termiņi, likumīgo gājienu pārbaude, punktu skaitīšana un raundu virzība.",
-        "Katrs spēlētājs saņem tikai savu roku. Citu spēlētāju slēptie kauliņi nav iekļauti viņu momentuzņēmumos. Publiskā informācija ietver solījumus, paņemtos stiķus, kopējos punktus, pašreizējo stiķi, pabeigtos stiķus, spēlētāju statusus un katra spēlētāja atlikušo kauliņu skaitu.",
+        "Katrs spēlētājs saņem tikai savu roku. Citu spēlētāju slēptie kauliņi nav iekļauti viņu momentuzņēmumos. Divas lietas atklāj kādu no šiem kauliņiem: sitiens Lightning to parāda visam galdam, bet bonuss Crystal Eye — spēlētājam, kurš to atklāja, un viņa komandas dalībniekiem pie galda. Publiskā informācija ietver solījumus, paņemtos stiķus, kopējos punktus, pašreizējo stiķi, pabeigtos stiķus, spēlētāju statusus un katra spēlētāja atlikušo kauliņu skaitu.",
         "Daudzspēlētāju dalīšana tiek ģenerēta no servera puses sēklas. Tas padara spēles atkārtojamas no sēklas un notikumu vēstures, kas palīdz godīguma pārbaudēs, atkārtošanā, atkļūdošanā un atjaunošanā."
       ]
     },

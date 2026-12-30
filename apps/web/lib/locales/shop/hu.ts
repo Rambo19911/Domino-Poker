@@ -101,12 +101,13 @@ export const hu = {
   aboutDefault: "Ezzel a megjelenéssel indulsz.",
   aboutBacks: "Az ellenfelek ezt látják a lefordított köveiden. Telefonon a Classic Domino csak a színét mutatja, a Domino Poker pedig csak a kövek számát.",
   aboutMaterials: "Minden kijátszott kövedet ilyennek lát az egész asztal.",
-  aboutFrames: "Az avatarod körül látszik minden asztalnál és listában.",
+  aboutFrames: "Az avatarod körül jelenik meg. Ahol az avatar kicsi, például a listákban, a kerettel megegyező színű gyűrűként látszik.",
   aboutTitles: "A neved alatt jelenik meg a kiérdemelt címed helyett.",
   aboutNameplates: "A neved mögötti tábla.",
   aboutBanners: "A profilkártyád felső része.",
   aboutThemes: "A lobbi és az asztal háttere. Csak te látod.",
   aboutEmblems: "Az asztal közepén az általad létrehozott szobákban. Ott mindenki látja. A gépek elleni játszmáidban is megjelenik.",
+  aboutHologram: "Az asztal közepén az általad létrehozott szobákban, valamint azokban, amelyek létrehozója nem használ emblémát. Ott mindenki látja. A gépek elleni játszmáidban is megjelenik.",
   aboutSlams: "A nagy köveidnél aktiválódik: ászok, aduk és döntő kövek (Domino Poker); dupla, elakasztó és nyerő kövek (Classic Domino). Csak látvány.",
   aboutLightning: "Játszmánként egyszer az egyik köved feltöltődik. Ha kijátszod, felfedi egy ellenfél véletlenszerű kövét az egész asztalnak.",
   aboutVictories: "Az egész asztal látja, amikor nyersz.",
@@ -412,7 +413,7 @@ export const hu = {
   sectionEntrances: "Bevonulások",
   aboutEntrances: "Az egész asztal látja, amikor elkezdődik a játék.",
   sectionEye: "Crystal Eye",
-  aboutEye: "Körönként egyszer, amikor te jössz, láthatod egy ellenfél egyik rejtett kövét. Csak a Domino Pokerben.",
+  aboutEye: "Körönként egyszer, amikor te jössz, felfedheted egy másik játékos egyik rejtett kövét. Az asztalnál ülő csapatod is látja. Csak Domino Pokerben.",
   bonusLevel: "{level}. szint",
   bonusOf: "A csapat kristályának {level}. szintje"
 } as const satisfies ShopMessages;

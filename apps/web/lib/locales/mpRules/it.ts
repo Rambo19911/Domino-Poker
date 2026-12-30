@@ -59,7 +59,7 @@ export const mpRulesIt: MpRulesDoc = {
     {
       title: "Avvio della partita",
       blocks: [
-        "Quando l'host avvia una stanza piena, il server crea lo stato autoritativo della partita e invia a ogni giocatore umano seduto la propria istantanea personale della partita. Ogni giocatore riceve solo la propria mano. Le tessere nascoste degli avversari non vengono mai inviate agli altri giocatori.",
+        "Quando l'host avvia una stanza piena, il server crea lo stato autoritativo della partita e invia a ogni giocatore umano seduto la propria istantanea personale della partita. Ogni giocatore riceve solo la propria mano.",
         "Dopo che la stanza entra in partita, c'è un conto alla rovescia pre-partita di 10 secondi prima che inizi il primo turno di dichiarazione. Questo dà ai giocatori il tempo di caricare il tavolo prima che parta il vero timer del turno.",
         "Questo conto alla rovescia pre-partita è separato dal timer di 10 secondi per ogni turno."
       ]
@@ -139,7 +139,7 @@ export const mpRulesIt: MpRulesDoc = {
       title: "Privacy ed equità",
       blocks: [
         "Il server multigiocatore è autoritativo. Possiede il mazzo mescolato, lo stato della partita, le scadenze del timer, la convalida delle mosse legali, il punteggio e la progressione delle mani.",
-        "Ogni giocatore riceve solo la propria mano. Le tessere nascoste degli altri giocatori non sono incluse nelle loro istantanee. Le informazioni pubbliche includono le dichiarazioni, le prese vinte, i punteggi totali, la presa attuale, le prese completate, gli stati dei giocatori e il numero di tessere rimaste a ciascun giocatore.",
+        "Ogni giocatore riceve solo la propria mano. Le tessere nascoste degli altri giocatori non sono incluse nelle loro istantanee. Una di queste tessere può essere scoperta in due modi: il colpo Lightning la mostra a tutto il tavolo, mentre il bonus Crystal Eye la mostra al giocatore che l'ha scoperta e ai membri della sua squadra al tavolo. Le informazioni pubbliche includono le dichiarazioni, le prese vinte, i punteggi totali, la presa attuale, le prese completate, gli stati dei giocatori e il numero di tessere rimaste a ciascun giocatore.",
         "La distribuzione del multigiocatore è generata da un seed lato server. Questo rende le partite riproducibili dal seed e dalla cronologia degli eventi, il che aiuta nei controlli di equità, nel replay, nel debug e nel ripristino."
       ]
     },

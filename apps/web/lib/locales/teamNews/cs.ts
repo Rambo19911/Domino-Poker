@@ -53,7 +53,7 @@ export const cs = {
   noticesSwitch: "Oznámení o týmech a zprávách",
   noticesSwitchFirst: "Oznámení o týmech",
   eyeButton: "Odkrýt kámen",
-  eyePick: "Vyberte kámen soupeře",
+  eyePick: "Vyberte kámen jiného hráče",
   eyeBack: "Odkrýt {nth}. kámen hráče {name}",
   eyeSeen: "{name} má {tile}",
   eyeOpenedOther: "Kámen hráče {name} byl odkryt",

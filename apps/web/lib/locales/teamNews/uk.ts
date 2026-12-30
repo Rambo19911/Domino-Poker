@@ -58,7 +58,7 @@ export const uk = {
   noticesSwitch: "Сповіщення про команди й повідомлення",
   noticesSwitchFirst: "Сповіщення про команди",
   eyeButton: "Відкрити кістку",
-  eyePick: "Оберіть кістку суперника",
+  eyePick: "Оберіть кістку іншого гравця",
   eyeBack: "Відкрити кістку {nth} гравця {name}",
   eyeSeen: "{name} має {tile}",
   eyeOpenedOther: "Відкрито кістку гравця {name}",

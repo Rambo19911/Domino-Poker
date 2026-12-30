@@ -59,7 +59,7 @@ export const mpRulesSk: MpRulesDoc = {
     {
       title: "Spustenie hry",
       blocks: [
-        "Keď hostiteľ spustí plnú miestnosť, server vytvorí autoritatívny stav hry a každému usadenému ľudskému hráčovi pošle jeho vlastnú osobnú snímku hry. Každý hráč dostane len svoju vlastnú ruku. Skryté kamene súperov sa ostatným hráčom nikdy neposielajú.",
+        "Keď hostiteľ spustí plnú miestnosť, server vytvorí autoritatívny stav hry a každému usadenému ľudskému hráčovi pošle jeho vlastnú osobnú snímku hry. Každý hráč dostane len svoju vlastnú ruku.",
         "Keď miestnosť vstúpi do hry, pred prvým kolom hlášok prebehne 10-sekundový predzápasový odpočet. Ten dáva hráčom čas načítať stôl skôr, než sa spustí skutočný časovač ťahu.",
         "Tento predzápasový odpočet je oddelený od 10-sekundového časovača pre jednotlivé ťahy."
       ]
@@ -139,7 +139,7 @@ export const mpRulesSk: MpRulesDoc = {
       title: "Súkromie a férovosť",
       blocks: [
         "Server pre viac hráčov je autoritatívny. Vlastní zamiešaný balíček, stav hry, lehoty časovača, overovanie legálnych ťahov, bodovanie a postup kôl.",
-        "Každý hráč dostane len svoju vlastnú ruku. Skryté kamene ostatných hráčov nie sú zahrnuté v ich snímkach. Verejné informácie zahŕňajú hlášky, vyhrané zdvihy, celkové skóre, aktuálny zdvih, dokončené zdvihy, stavy hráčov a počet zostávajúcich kameňov každého hráča.",
+        "Každý hráč dostane len svoju vlastnú ruku. Skryté kamene ostatných hráčov nie sú zahrnuté v ich snímkach. Jeden z týchto kameňov odkrývajú dve veci: úder Lightning ho ukáže celému stolu a bonus Crystal Eye ho ukáže hráčovi, ktorý ho odkryl, a členom jeho tímu pri stole. Verejné informácie zahŕňajú hlášky, vyhrané zdvihy, celkové skóre, aktuálny zdvih, dokončené zdvihy, stavy hráčov a počet zostávajúcich kameňov každého hráča.",
         "Rozdanie pre viac hráčov sa generuje zo serverového semienka. Vďaka tomu sú zápasy reprodukovateľné zo semienka a histórie udalostí, čo pomáha pri kontrolách férovosti, prehrávaní, ladení a obnove."
       ]
     },

@@ -48,7 +48,7 @@ export const hu = {
   noticesSwitch: "Csapat- és üzenetértesítések",
   noticesSwitchFirst: "Csapatértesítések",
   eyeButton: "Kő felfedése",
-  eyePick: "Válaszd ki egy ellenfél kövét",
+  eyePick: "Válaszd ki egy másik játékos egyik kövét",
   eyeBack: "{name} {nth}. kövének felfedése",
   eyeSeen: "{name} köve: {tile}",
   eyeOpenedOther: "{name} egyik kövét felfedték",

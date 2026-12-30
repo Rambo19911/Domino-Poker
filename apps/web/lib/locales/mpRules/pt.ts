@@ -59,7 +59,7 @@ export const mpRulesPt: MpRulesDoc = {
     {
       title: "Iniciar o jogo",
       blocks: [
-        "Quando o anfitrião inicia uma sala cheia, o servidor cria o estado de jogo autoritativo e envia a cada jogador humano sentado o seu próprio retrato pessoal do jogo. Cada jogador recebe apenas a sua própria mão. As peças escondidas dos adversários nunca são enviadas a outros jogadores.",
+        "Quando o anfitrião inicia uma sala cheia, o servidor cria o estado de jogo autoritativo e envia a cada jogador humano sentado o seu próprio retrato pessoal do jogo. Cada jogador recebe apenas a sua própria mão.",
         "Depois de a sala entrar no jogo, há uma contagem decrescente de 10 segundos antes de começar o primeiro turno de aposta. Isto dá aos jogadores tempo para carregar a mesa antes de começar o verdadeiro temporizador de turno.",
         "Esta contagem decrescente pré-jogo é separada do temporizador de 10 segundos por turno."
       ]
@@ -139,7 +139,7 @@ export const mpRulesPt: MpRulesDoc = {
       title: "Privacidade e justiça",
       blocks: [
         "O servidor multijogador é autoritativo. É dono do baralho baralhado, do estado do jogo, dos prazos do temporizador, da validação de jogadas legais, da pontuação e da progressão das mãos.",
-        "Cada jogador recebe apenas a sua própria mão. As peças escondidas dos outros jogadores não são incluídas nos seus retratos. A informação pública inclui as apostas, as vazas ganhas, as pontuações totais, a vaza atual, as vazas concluídas, os estados dos jogadores e o número de peças restantes de cada jogador.",
+        "Cada jogador recebe apenas a sua própria mão. As peças escondidas dos outros jogadores não são incluídas nos seus retratos. Duas coisas revelam uma destas peças: o impacto Lightning mostra-a a toda a mesa, e o bónus Crystal Eye mostra-a ao jogador que a revelou e aos membros da sua equipa à mesa. A informação pública inclui as apostas, as vazas ganhas, as pontuações totais, a vaza atual, as vazas concluídas, os estados dos jogadores e o número de peças restantes de cada jogador.",
         "A distribuição do multijogador é gerada a partir de uma semente do lado do servidor. Isto torna as partidas reproduzíveis a partir da semente e do histórico de eventos, o que ajuda nas verificações de justiça, na repetição, na depuração e na recuperação."
       ]
     },

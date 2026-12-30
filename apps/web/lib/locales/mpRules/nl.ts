@@ -59,7 +59,7 @@ export const mpRulesNl: MpRulesDoc = {
     {
       title: "Het spel starten",
       blocks: [
-        "Wanneer de host een volle kamer start, maakt de server de gezaghebbende spelstatus aan en stuurt hij elke gezeten menselijke speler zijn eigen persoonlijke momentopname van het spel. Elke speler ontvangt alleen zijn eigen hand. De verborgen stenen van tegenstanders worden nooit naar andere spelers gestuurd.",
+        "Wanneer de host een volle kamer start, maakt de server de gezaghebbende spelstatus aan en stuurt hij elke gezeten menselijke speler zijn eigen persoonlijke momentopname van het spel. Elke speler ontvangt alleen zijn eigen hand.",
         "Nadat de kamer het spel binnengaat, is er een aftelling van 10 seconden vóór het spel voordat de eerste biedbeurt begint. Dit geeft spelers tijd om de tafel te laden voordat de echte beurttimer start.",
         "Deze aftelling vóór het spel staat los van de 10-secondentimer per beurt."
       ]
@@ -139,7 +139,7 @@ export const mpRulesNl: MpRulesDoc = {
       title: "Privacy en eerlijkheid",
       blocks: [
         "De multiplayerserver is gezaghebbend. Hij beheert het geschudde dek, de spelstatus, de timerdeadlines, de validatie van geldige zetten, het scoren en de rondevoortgang.",
-        "Elke speler ontvangt alleen zijn eigen hand. De verborgen stenen van andere spelers zijn niet opgenomen in hun momentopnamen. Openbare informatie omvat biedingen, gewonnen slagen, totaalscores, de huidige slag, voltooide slagen, spelersstatussen en het resterende aantal stenen van elke speler.",
+        "Elke speler ontvangt alleen zijn eigen hand. De verborgen stenen van andere spelers zijn niet opgenomen in hun momentopnamen. Twee dingen onthullen een van deze stenen: de slam Lightning toont hem aan de hele tafel, en de bonus Crystal Eye toont hem aan de speler die hem heeft onthuld en aan de leden van zijn team aan tafel. Openbare informatie omvat biedingen, gewonnen slagen, totaalscores, de huidige slag, voltooide slagen, spelersstatussen en het resterende aantal stenen van elke speler.",
         "De multiplayerdeling wordt gegenereerd uit een seed aan de serverkant. Hierdoor zijn partijen reproduceerbaar vanuit de seed en de gebeurtenisgeschiedenis, wat helpt bij eerlijkheidscontroles, herhaling, foutopsporing en herstel."
       ]
     },

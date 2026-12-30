@@ -1,13 +1,15 @@
 import { dayDeal } from "@domino-poker/core/pyramid";
-import { crestCode, crestSetting, CREST_SIZES, crystalLevel, parseCrest, seasonAt, TEAM_PRICE, TREE_STEPS, TROPHY_IDS, type DailyRewards, type FriendLists, type InvitedFriends, type KeptChat, type MyTeam, type PyramidDay, type social } from "@domino-poker/shared";
+import { crestCode, crestSetting, CREST_SIZES, CRYSTAL_LEVELS, crystalLevel, parseCrest, seasonAt, TEAM_PRICE, TREE_STEPS, TROPHY_IDS, type DailyRewards, type FriendLists, type InvitedFriends, type KeptChat, type MyTeam, type PublicLoadout, type PyramidDay, type ServerEvent, type social } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
 
+import type { SceneLook } from "../../apps/web/lib/theme";
 import { exampleReview } from "../../apps/web/lib/review/exampleReview";
 import { weeklyTasks } from "../../apps/web/test/boss/weeklyTasks";
 import { chatHistory, KEY, seatFrame, seatsOf, type SeatFrameInput } from "../../apps/web/test/cup/table/messages";
 import { playedFrames } from "../../apps/web/test/cup/played";
 import { viewOf } from "../../apps/web/test/cup/views";
+import { dealt, NAMES as FOUR, OPENER, opens, playsAny, roomSnapshot, type Game } from "../../apps/web/test/eye/games";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { asLeader, outside } from "../../apps/web/test/teams/answers";
 import { costOf } from "../../apps/web/test/teams/crystals";
@@ -72,7 +74,7 @@ function answers(more: Readonly<Record<string, unknown>> = {}): Readonly<Record<
   };
 }
 
-/** What the player wears, with the crest and what the crystal of the team has earned it. */
+/** What the player wears, with the crest and the setting that the crystal of the team has earned it. */
 const worn = (loadout: Readonly<Record<string, string>> = {}) => ({ loadout, public: { ...loadout, crest: { code: TEAM.crest!, setting: crestSetting(TEAM.level) } }, saved: true });
 
 /** Answers at the given paths, and draws every crest as the server does; any other is left to the mock that lies under this one. */
@@ -305,16 +307,16 @@ test("the Domino Tree: its third step, with three fruits to collect", async ({ p
  * ago they were here (0: they are here now), and what they wear. Whoever was here today has played.
  */
 const OWLS = ([
-  ["Marta", 1, 8_100_000, 0, { frame: "frame.gold-casino", title: "title.cool-head" }],
-  ["Ilze", 17, 9_400_000, 0, {}],
-  ["Aleks77", 7, 6_350_000, 0, { plate: "plate.gold" }],
-  ["Nora", 32, 5_200_000, 0, {}],
-  ["Tuisku", 35, 4_400_000, 0, { frame: "frame.royal-velvet" }],
-  ["Marcin", 12, 3_600_000, 0.5, {}],
-  ["Bram", 34, 2_900_000, 2, {}],
-  ["Lina", 36, 2_050_000, 26, {}],
-  ["Viktor", 14, 1_500_000, 50, {}],
-  ["Kestrel", 11, 700_000, 29, {}]
+  ["Marta", 1, 148_100_000, 0, { frame: "reward.frame.living", plate: "reward.plate.crystal", title: "title.cool-head" }],
+  ["Ilze", 17, 139_400_000, 0, { frame: "reward.frame.living" }],
+  ["Aleks77", 7, 121_300_000, 0, { plate: "plate.gold" }],
+  ["Nora", 32, 98_200_000, 0, { plate: "reward.plate.crystal" }],
+  ["Tuisku", 35, 84_400_000, 0, { frame: "frame.royal-velvet" }],
+  ["Marcin", 12, 71_600_000, 0.5, {}],
+  ["Bram", 34, 52_900_000, 2, {}],
+  ["Lina", 36, 38_000_000, 26, {}],
+  ["Viktor", 14, 27_500_000, 50, {}],
+  ["Kestrel", 11, 14_800_000, 29, {}]
 ] as const).map(([name, face, invested, hoursAway, loadout], nth) => ({
   player: { u: nth === 0 ? PLAYER.publicKey : keyOf(name), name, avatar: avatarOf(face) },
   loadout,
@@ -327,8 +329,8 @@ const OWLS = ([
 }));
 const owl = (name: string): social.Person => OWLS.find(({ player }) => player.name === name)!.player;
 const ASKED = { requestId: "request-2", player: owl("Tuisku"), amount: 500_000, reason: "Same room as Nora" };
-/** Its crystal after seven weeks. Every coin in it is of who is in the team. */
-const CRYSTAL = { invested: OWLS.reduce((sum, { invested }) => sum + invested, 0), playedDays: 52 };
+/** Its crystal, with seven of its ten bonuses open. Every coin in it is of who is in the team. */
+const CRYSTAL = { invested: OWLS.reduce((sum, { invested }) => sum + invested, 0), playedDays: 186 };
 const LEVEL = crystalLevel(CRYSTAL.invested, CRYSTAL.playedDays);
 const TEAM = asLeader({
   name: "Night Owls",
@@ -336,7 +338,7 @@ const TEAM = asLeader({
   crest: crestCode({ shield: "heater", pattern: "rays", figure: "owl", ground: "emerald", accent: "gold", frame: "gold" }),
   level: LEVEL,
   crystal: { ...CRYSTAL, isOpen: true, knownLevel: LEVEL, paid: null },
-  bank: 6_240_000,
+  bank: 46_240_000,
   members: OWLS,
   requests: [{ ...ASKED, at: WEDNESDAY - 6 * 60_000 }],
   applicants: [],
@@ -344,15 +346,15 @@ const TEAM = asLeader({
 });
 /** What was written and done today, each so many minutes ago. */
 const TALK: readonly (readonly [minutes: number, line: object])[] = [
-  [96, { kind: "deposit", player: owl("Aleks77"), amount: 750_000 }],
+  [96, { kind: "deposit", player: owl("Aleks77"), amount: 1_750_000 }],
   [58, { kind: "text", author: owl("Ilze"), text: "Who plays tonight?" }],
   [55, { kind: "text", author: owl("Aleks77"), text: "Me. The room opens at 20:00, two seats are free." }],
   [41, { kind: "text", author: owl("Marcin"), text: "Wchodzę! Do zobaczenia o ósmej." }],
   [23, { kind: "request", player: owl("Nora"), requestId: "request-1", amount: 500_000, reason: "Room at 20:00" }],
   [21, { kind: "granted", player: owl("Nora"), by: owl("Marta"), amount: 500_000 }],
   [19, { kind: "text", author: owl("Nora"), text: "Thank you! I will bring it back with a win." }],
-  [14, { kind: "invested", player: owl("Ilze"), amount: 1_200_000 }],
-  [12, { kind: "text", author: owl("Bram"), text: "Only 8.8M to level 8!" }],
+  [14, { kind: "invested", player: owl("Ilze"), amount: 4_200_000 }],
+  [12, { kind: "text", author: owl("Bram"), text: "Only 38.8M to level 28!" }],
   [6, { kind: "request", ...ASKED }],
   [2, { kind: "text", author: owl("Marta"), text: "One moment. Good luck tonight, Owls!" }]
 ];
@@ -384,7 +386,8 @@ async function openHall(page: Page, size: { readonly width: number; readonly hei
 test("Teams: the screen of a team, with its bank, its people, its crystal and its chat", async ({ page }) => {
   await openHall(page, WIDE);
   await settle(page);
-  await page.screenshot({ path: `${dir}/teams.png` });
+  // To hide the caret would change the page's styles: it would ask for the hall anew, and stand without it in the picture.
+  await page.screenshot({ path: `${dir}/teams.png`, caret: "initial" });
 });
 
 test("the Weekly Cup: its lobby as a guest finds it", async ({ page }) => {
@@ -445,8 +448,8 @@ test("an online table: gifts by the players, and the window one is chosen in", a
 /** The wheel with all the games round it, as large as a computer shows it. */
 const FULL = { width: 1920, height: 1080 } as const;
 
-/** Opens the lobby in the look of a season, which its owner wears; `earned`: what they have. */
-async function inSeason(page: Page, season: "winter" | "spring" | "summer" | "autumn", size: { readonly width: number; readonly height: number }): Promise<void> {
+/** Opens the lobby in the look of a season or of the Cave, which its owner wears; `earned`: what they have. */
+async function wearLook(page: Page, season: SceneLook, size: { readonly width: number; readonly height: number }): Promise<void> {
   const theme = `reward.theme.${season}`;
   await page.setViewportSize(size);
   await page.addInitScript((id) => {
@@ -467,12 +470,13 @@ test.describe("with motion", () => {
   test.describe("near", () => {
     test.use({ deviceScaleFactor: 1.25 });
 
-    // Shown beside a link, small and in every language: the crystal alone, without a word. The light of its growth lies over the hall.
-    test("Teams: the crystal has grown to its tenth level (teams-share)", async ({ page }) => {
-      const level = 10;
+    // Shown beside a link, small and in every language: the crystal alone with its bonuses round it, without a word. The light of its
+    // growth lies over the hall.
+    test("Teams: the crystal has grown to its last level (teams-share)", async ({ page }) => {
+      const level = CRYSTAL_LEVELS.length;
       // Without the season's snow: half a flake at the edge would look like a fault.
       await page.addInitScript(() => localStorage.setItem("domino-poker-seasons", "off"));
-      const grown: MyTeam = { ...TEAM, level, crystal: { invested: costOf(level), playedDays: 90, isOpen: true, knownLevel: level - 1, paid: null } };
+      const grown: MyTeam = { ...TEAM, level, crystal: { invested: costOf(level), playedDays: 300, isOpen: true, knownLevel: level - 1, paid: null } };
       await openHall(page, SHARE, { "/teams/mine": grown, "/teams/seen": { read: true }, "/parcels": { parcels: [] } });
       await page.addStyleTag({ content: ".tmHead, .tmCorner, .tmTeam, .tmChat, .tmFoot, .cupPanel::before, .cupPanel::after { visibility: hidden }" });
       // They are said once the film is calm.
@@ -528,7 +532,7 @@ test.describe("with motion", () => {
   });
 
   test("README: the lobby in winter, where snow falls", async ({ page }) => {
-    await inSeason(page, "winter", WIDE);
+    await wearLook(page, "winter", WIDE);
     await settle(page);
     await page.waitForTimeout(12_000);
     await page.screenshot({ path: `${dir}/season-winter-lobby.png` });
@@ -537,13 +541,59 @@ test.describe("with motion", () => {
 
 for (const season of ["spring", "summer", "autumn"] as const) {
   test(`README: a table in ${season}`, async ({ page }) => {
-    await inSeason(page, season, WIDE);
+    await wearLook(page, season, WIDE);
     await page.getByRole("button", { name: "Play", exact: true }).click();
     await page.getByRole("dialog", { name: /How many tricks/iu }).waitFor();
     await settle(page);
     await page.screenshot({ path: `${dir}/season-${season}-table.png` });
   });
 }
+
+/** What the crystal of the Owls has opened by its last level, on two of them who sit at a table; the other two are of no team. */
+const OWL_LOOK: PublicLoadout = { crest: { code: TEAM.crest!, setting: crestSetting(CRYSTAL_LEVELS.length) }, frame: "reward.frame.living", plate: "reward.plate.crystal", medallion: "reward.emblem.crest-hologram", back: "reward.back.frozen-crest", material: "reward.mat.living-crystal" };
+const AT_TABLE: readonly PublicLoadout[] = [OWL_LOOK, OWL_LOOK, { frame: "frame.bronze-laurels" }, { title: "title.table-legend" }];
+
+/** The player begins the third trick: nothing lies over the hologram. A tile of the third player is open to the team. */
+function inTheCave(): Game {
+  for (let seed = 0; ; seed += 1) {
+    let state = dealt({ seed: `cave-${seed}` });
+    while (state.coreState.completedTricks.length < 2) state = playsAny(state);
+    if (state.coreState.currentPlayerIndex === OPENER) return opens(state, 2);
+  }
+}
+
+test("README: a table in Crystal Cave, with what the crystal of a team opens (crystal-cave-table)", async ({ page }) => {
+  await page.setViewportSize(WIDE);
+  await page.addInitScript(() => {
+    localStorage.setItem("domino-poker-auth-token", "public-shots");
+    localStorage.setItem("domino-poker-theme", "crystal-cave");
+  });
+  const game = inTheCave();
+  const dealtNow = roomSnapshot(game, OPENER);
+  // Later in a match, and with time left.
+  const snapshot = { ...dealtNow, currentRound: 4, totalRounds: 7, deadlineAt: Date.now() + 14_000, players: dealtNow.players.map((player, seat) => ({ ...player, totalScore: [70, 45, 55, 30][seat]! })) };
+  const look = { ...OWL_LOOK, theme: "reward.theme.crystal-cave" };
+  const table = await openRoomTable(
+    page,
+    { done: 0, trick: [], hand: snapshot.hand.map(({ side1, side2 }) => [side1, side2] as const), turn: 1 },
+    [],
+    answers({ "/store/owned": { owned: ["reward.eye.crystal"] }, "/store/loadout": { loadout: look, public: look, saved: true } }),
+    FOUR.map((name, seat) => ({ publicKey: seat === 0 ? PLAYER.publicKey : keyOf(name), avatar: avatarOf([1, 17, 7, 12][seat]!), loadout: AT_TABLE[seat]! }))
+  );
+  await serve(page, {});
+  table.tell({ type: "STATE_SNAPSHOT", roomId: "r1", seq: 10, serverNow: Date.now(), snapshot } as unknown as ServerEvent);
+  await expect(page.locator(".crestHologram")).toBeVisible();
+  await expect(page.locator(".eyedTile")).toHaveCount(1);
+  await page.waitForTimeout(3_000);
+  await page.evaluate(() => Promise.all([...document.images].map((image) => image.decode().catch(() => undefined))));
+  await page.screenshot({ path: `${dir}/crystal-cave-table.png` });
+});
+
+test("README: the lobby in Crystal Cave (crystal-cave-lobby)", async ({ page }) => {
+  await wearLook(page, "crystal-cave", WIDE);
+  await settle(page);
+  await page.screenshot({ path: `${dir}/crystal-cave-lobby.png` });
+});
 
 test("README: the Store's other tabs, each with something chosen in it", async ({ page }) => {
   await page.setViewportSize(WIDE);

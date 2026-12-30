@@ -101,12 +101,13 @@ export const fi = {
   aboutDefault: "Ulkoasu, jolla aloitat.",
   aboutBacks: "Vastustajat näkevät sen laattojesi selkäpuolella. Puhelimella Classic Domino näyttää vain sen värin ja Domino Poker vain laattojen määrän.",
   aboutMaterials: "Jokainen pelaamasi laatta näyttää tältä koko pöydälle.",
-  aboutFrames: "Näkyy avatarisi ympärillä jokaisessa pöydässä ja listassa.",
+  aboutFrames: "Näkyy avatarisi ympärillä. Kun avatar on pieni, kuten listoissa, kehys on oman värisensä rengas.",
   aboutTitles: "Näkyy nimesi alla ansaitsemasi arvonimen sijaan.",
   aboutNameplates: "Kyltti nimesi takana.",
   aboutBanners: "Profiilikorttisi yläosa.",
   aboutThemes: "Aulan ja pöydän tausta. Vain sinä näet sen.",
   aboutEmblems: "Pöydän keskellä isännöimissäsi huoneissa. Kaikki siellä olevat näkevät sen. Se näkyy myös peleissäsi botteja vastaan.",
+  aboutHologram: "Pöydän keskellä isännöimissäsi huoneissa sekä huoneissa, joiden isäntä ei käytä tunnusta. Kaikki siellä olevat näkevät sen. Se näkyy myös peleissäsi botteja vastaan.",
   aboutSlams: "Näkyy tärkeissä laatoissasi: ässät, valtit ja ratkaisevat Domino Pokerissa; tuplat, jumittavat ja voittavat Classic Dominossa. Vain visuaalinen.",
   aboutLightning: "Kerran pelissä yksi laatoistasi latautuu. Kun pelaat sen, se paljastaa vastustajan satunnaisen laatan koko pöydälle.",
   aboutVictories: "Koko pöytä näkee sen, kun voitat.",
@@ -412,7 +413,7 @@ export const fi = {
   sectionEntrances: "Sisääntulot",
   aboutEntrances: "Koko pöytä näkee sen pelin alkaessa.",
   sectionEye: "Crystal Eye",
-  aboutEye: "Kerran kierroksessa omalla vuorollasi näet vastustajan piilossa olevista laatoista yhden. Vain Domino Pokerissa.",
+  aboutEye: "Kerran kierroksessa vuorollasi avaat yhden piilossa olevan laatan toiselta pelaajalta. Myös pöydässä oleva joukkueesi näkee sen. Vain Domino Pokerissa.",
   bonusLevel: "Taso {level}",
   bonusOf: "Joukkueen kristallin taso {level}"
 } as const satisfies ShopMessages;

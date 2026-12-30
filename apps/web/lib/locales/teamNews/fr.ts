@@ -48,7 +48,7 @@ export const fr = {
   noticesSwitch: "Notifications d'équipe et de messages",
   noticesSwitchFirst: "Notifications d'équipe",
   eyeButton: "Révéler une tuile",
-  eyePick: "Choisissez une tuile d'un adversaire",
+  eyePick: "Choisissez une tuile d'un autre joueur",
   eyeBack: "Révéler la tuile {nth} de {name}",
   eyeSeen: "{name} a la tuile {tile}",
   eyeOpenedOther: "Une tuile de {name} a été révélée",

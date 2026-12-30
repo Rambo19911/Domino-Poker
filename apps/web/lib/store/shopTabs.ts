@@ -51,6 +51,7 @@ export const SHOP_TABS: readonly ShopTab[] = [
 
 /** What an item is for, where that is not what its whole kind is for. */
 const ITEM_ABOUTS: ReadonlyMap<string, keyof ShopMessages> = new Map([
+  ["reward.emblem.crest-hologram", "aboutHologram"],
   ["slam.lightning", "aboutLightning"],
   ["bot.sage.apprentice", "aboutSage1"],
   ["bot.sage.tactician", "aboutSage2"],

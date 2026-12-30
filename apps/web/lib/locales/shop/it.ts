@@ -101,12 +101,13 @@ export const it = {
   aboutDefault: "L'aspetto con cui inizi.",
   aboutBacks: "Gli avversari lo vedono sulle tue tessere coperte. Su telefono, Classic Domino mostra solo il colore e Domino Poker il numero di tessere.",
   aboutMaterials: "Ogni tessera che giochi appare così a tutto il tavolo.",
-  aboutFrames: "Intorno al tuo avatar a ogni tavolo e in ogni elenco.",
+  aboutFrames: "Appare attorno al tuo avatar. Dove l'avatar è piccolo, come nelle liste, è un anello del colore della cornice.",
   aboutTitles: "Mostrato sotto il tuo nome al posto del titolo ottenuto.",
   aboutNameplates: "La targhetta dietro il tuo nome.",
   aboutBanners: "La parte superiore della tua scheda profilo.",
   aboutThemes: "Lo sfondo della lobby e del tavolo. Lo vedi solo tu.",
   aboutEmblems: "Al centro del tavolo nelle stanze che crei. Lo vedono tutti nella stanza. Appare anche nelle tue partite contro i bot.",
+  aboutHologram: "Al centro del tavolo nelle stanze che crei e in quelle il cui creatore non usa alcun emblema. Lo vedono tutti nella stanza. Appare anche nelle tue partite contro i bot.",
   aboutSlams: "Si attiva con le tue tessere chiave: assi, briscole e tessere decisive in Domino Poker; tessere doppie, di blocco e vincenti in Classic Domino. Solo estetico.",
   aboutLightning: "Una volta a partita una tua tessera è carica. Giocala per rivelare a tutto il tavolo una tessera a caso di un avversario.",
   aboutVictories: "Visibile a tutto il tavolo quando vinci.",
@@ -412,7 +413,7 @@ export const it = {
   sectionEntrances: "Ingressi",
   aboutEntrances: "Tutto il tavolo lo vede all'inizio della partita.",
   sectionEye: "Crystal Eye",
-  aboutEye: "Una volta a mano, quando tocca a te, vedi una tessera coperta di un avversario. Solo in Domino Poker.",
+  aboutEye: "Una volta per mano, nel tuo turno, scopri una tessera coperta di un altro giocatore. La vede anche la tua squadra al tavolo. Solo in Domino Poker.",
   bonusLevel: "Livello {level}",
   bonusOf: "Livello {level} del cristallo della squadra"
 } as const satisfies ShopMessages;

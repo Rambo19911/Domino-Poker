@@ -59,7 +59,7 @@ export const mpRulesDe: MpRulesDoc = {
     {
       title: "Das Spiel starten",
       blocks: [
-        "Wenn der Host einen vollen Raum startet, erstellt der Server den maßgeblichen Spielzustand und sendet jedem sitzenden menschlichen Spieler seinen eigenen persönlichen Spiel-Snapshot. Jeder Spieler erhält nur seine eigene Hand. Die verdeckten Steine der Gegner werden niemals an andere Spieler gesendet.",
+        "Wenn der Host einen vollen Raum startet, erstellt der Server den maßgeblichen Spielzustand und sendet jedem sitzenden menschlichen Spieler seinen eigenen persönlichen Spiel-Snapshot. Jeder Spieler erhält nur seine eigene Hand.",
         "Nachdem der Raum ins Spiel übergeht, gibt es einen 10-sekündigen Vorspiel-Countdown, bevor der erste Ansage-Zug beginnt. Dies gibt den Spielern Zeit, den Tisch zu laden, bevor der eigentliche Zug-Timer startet.",
         "Dieser Vorspiel-Countdown ist getrennt vom 10-Sekunden-Timer pro Zug."
       ]
@@ -139,7 +139,7 @@ export const mpRulesDe: MpRulesDoc = {
       title: "Datenschutz und Fairness",
       blocks: [
         "Der Mehrspieler-Server ist maßgeblich. Ihm gehören das gemischte Deck, der Spielzustand, die Timer-Fristen, die Prüfung regelkonformer Züge, die Wertung und der Rundenfortschritt.",
-        "Jeder Spieler erhält nur seine eigene Hand. Die verdeckten Steine anderer Spieler sind nicht in ihren Snapshots enthalten. Zu den öffentlichen Informationen gehören Ansagen, gewonnene Stiche, Gesamtpunktzahlen, der aktuelle Stich, abgeschlossene Stiche, Spielerstatus und die verbleibende Steinanzahl jedes Spielers.",
+        "Jeder Spieler erhält nur seine eigene Hand. Die verdeckten Steine anderer Spieler sind nicht in ihren Snapshots enthalten. Zwei Dinge decken einen dieser Steine auf: Der Slam Lightning zeigt ihn dem ganzen Tisch, und der Bonus Crystal Eye zeigt ihn dem Spieler, der ihn aufgedeckt hat, sowie den Mitgliedern seines Teams am Tisch. Zu den öffentlichen Informationen gehören Ansagen, gewonnene Stiche, Gesamtpunktzahlen, der aktuelle Stich, abgeschlossene Stiche, Spielerstatus und die verbleibende Steinanzahl jedes Spielers.",
         "Die Mehrspieler-Verteilung wird aus einem serverseitigen Seed generiert. Dadurch sind Partien aus dem Seed und der Ereignishistorie reproduzierbar, was bei Fairness-Prüfungen, Wiederholung, Fehlersuche und Wiederherstellung hilft."
       ]
     },

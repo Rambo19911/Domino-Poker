@@ -33,7 +33,7 @@
 // nozīmē, ka diviem pretiniekiem tā nav” — patiesībā garantē tikai vienu).
 
 import { FIVES_CONFIG } from "@domino-poker/core/classic";
-import { CRYSTAL_BACK, CRYSTAL_LEVELS, FRIENDS_CONFIG, INVITE_COINS, PYRAMID_CLEAR_COINS, TEAM_CONFIG, TEAM_PRICE, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
+import { CRYSTAL_BACK, CRYSTAL_BONUSES, CRYSTAL_LEVELS, FIRST_BONUS_LEVEL, FRIENDS_CONFIG, INVITE_COINS, PYRAMID_CLEAR_COINS, TEAM_CONFIG, TEAM_PRICE, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
 
 import { BUILD_PARTS } from "./publicPages";
 import { SCREENSHOT_FILES, type PublicImage } from "./publicScreenshots";
@@ -198,8 +198,8 @@ const HOW_TO_PLAY: Record<IndexedLocale, HowToPlayContent> = {
         body: "Matching your bid exactly is worth 15 points per trick. Taking more tricks than you bid replaces that with 5 points per trick. Falling short costs 5 points per missing trick. Bidding and taking all seven adds 50 bonus points; bidding seven and missing it costs 50."
       },
       {
-        title: "Know the two extras",
-        body: "Two things from the Store act during a game. The Sage suggests a move, up to three times a round, and in a multiplayer room the whole table sees how many hints you have used. The slam Lightning turns one random tile of an opponent face up, once per game. The rules stay the same for everyone."
+        title: "Know the three extras",
+        body: "Two things from the Store act during a game. The Sage suggests a move, up to three times a round, and in a multiplayer room the whole table sees how many hints you have used. The slam Lightning turns one random tile of an opponent face up, once per game. The third comes with the crystal of a team: Crystal Eye opens one hidden tile of another player each round, for the team alone."
       }
     ],
     fullRulesNote:
@@ -234,8 +234,8 @@ const HOW_TO_PLAY: Record<IndexedLocale, HowToPlayContent> = {
         body: "Precīzi izpildīts solījums dod 15 punktus par stiķi. Ja paņem vairāk, nekā solīji, tas nomaina bonusu ar 5 punktiem par stiķi. Par katru trūkstošo stiķi atņem 5 punktus. Solīt un paņemt visus septiņus dod +50 bonusa punktus; solīt septiņus un nepaņemt maksā -50."
       },
       {
-        title: "Zini divus papildinājumus",
-        body: "Divas lietas no veikala darbojas pašā spēlē. The Sage iesaka gājienu, līdz trim reizēm raundā, un daudzspēlētāju istabā viss galds redz, cik padomu esi izmantojis. Sitiens Lightning reizi spēlē atver vienu nejaušu pretinieka kauliņu. Noteikumi visiem paliek tie paši."
+        title: "Zini trīs papildinājumus",
+        body: "Divas lietas no veikala darbojas pašā spēlē. The Sage iesaka gājienu, līdz trim reizēm raundā, un daudzspēlētāju istabā viss galds redz, cik padomu esi izmantojis. Sitiens Lightning reizi spēlē atver vienu nejaušu pretinieka kauliņu. Trešo dod komandas kristāls: ar Crystal Eye dalībnieks katrā raundā atklāj vienu slēptu cita spēlētāja kauliņu, un tā vērtību redz tikai komanda."
       }
     ],
     fullRulesNote:
@@ -367,6 +367,8 @@ const incomes = CRYSTAL_LEVELS.map(({ income }) => income);
 const most = Math.max(...incomes);
 /** The crystal of a team: how many levels it has, what it pays at most for a day at the first of them and at all, and from which level on that is. */
 const CRYSTAL = { levels: incomes.length, first: incomes[0]!, most, mostFrom: incomes.indexOf(most) + 1 };
+/** The level that opens the one bonus that acts in the game. */
+const EYE_LEVEL = CRYSTAL_BONUSES.find(({ kind }) => kind === "eye")!.level;
 /** The levels at which it gives its members coins back. */
 const backLevels = (locale: IndexedLocale): string => formatList(locale, CRYSTAL_BACK.levels.map(String), "conjunction");
 
@@ -402,7 +404,7 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       },
       {
         label: "Teams",
-        value: `Up to ${TEAM_CONFIG.maxMembers} players with a crest, a shared bank of coins, a crystal that pays into it, and a chat of their own`
+        value: `Up to ${TEAM_CONFIG.maxMembers} players with a crest, a shared bank of coins, a crystal that pays into it and opens bonuses, and a chat of their own`
       },
       {
         label: "Daily puzzle",
@@ -431,8 +433,8 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
     coinsNotes: [
       `Gold coins are a virtual in-game currency. They are earned by playing, for example ${coins("en")} for clearing the day's Daily Pyramid, and by free spins of the Daily Wheel: a finished game, won or lost, gives an account one, up to ${WHEEL_SPINS_A_DAY} a day, and a spin can never be bought. They also come for inviting a friend, as gifts to open in the lobby: ${formatNumber("en", INVITE_COINS.joined)} for a friend who creates an account by your link, and once that friend has finished ${inviteGames} games on ${inviteDaysPlayed} different days, at least one of them online, ${formatNumber("en", INVITE_COINS.played)} more for the friend and ${formatNumber("en", INVITE_COINS.inviter)} for you.`,
       `They are spent inside the game: in the Store on the look of your tiles, avatar, profile card and table, on sounds, stickers and gifts for other players, on optional coin-entry rooms, on tickets for games against the bosses, and on the prizes of the Weekly Challenge. They also plant the Domino Tree: once, for ${formatNumber("en", PLANTED.price)} coins, and from then on it gives a fruit with ${formatNumber("en", PLANTED.fruit)} coins for each day with a finished game. More played days and more coins let it grow, up to ${formatNumber("en", GROWN.fruit)} coins a day on its last step, which needs ${formatNumber("en", GROWN.days)} played days. A day without a game takes nothing away, and a tree is never sold back.`,
-      `Creating a team costs ${formatNumber("en", TEAM_PRICE)} coins. Members can put coins into the bank of their team, and its leader gives them out to the members; what you put into the bank stays with the team, even if you leave it. They can also invest coins in the crystal of their team, which grows up to level ${CRYSTAL.levels}. For each day on which a member finished a game, it pays coins into the bank, more with every member who played: at most ${formatNumber("en", CRYSTAL.first)} a day at level 1, and at most ${formatNumber("en", CRYSTAL.most)} from level ${CRYSTAL.mostFrom} on. At the levels ${backLevels("en")} each member gets back ${CRYSTAL_BACK.percent}% of what they invested since the last of these levels, as a gift. What is invested stays in the crystal, even if the member leaves the team.`,
-      `Two things in the Store do more than change looks. The Sage suggests a move a few times per round, also in multiplayer rooms, where the whole table sees how many hints a player has used; its higher levels explain your finished games. The slam Lightning turns one random tile of an opponent face up for the whole table, once per game. Coins cannot be bought, cannot be paid out, and have no real-world value.`
+      `Creating a team costs ${formatNumber("en", TEAM_PRICE)} coins. Members can put coins into the bank of their team, and its leader gives them out to the members; what you put into the bank stays with the team, even if you leave it. They can also invest coins in the crystal of their team, which grows up to level ${CRYSTAL.levels}. For each day on which a member finished a game, it pays coins into the bank, more with every member who played: at most ${formatNumber("en", CRYSTAL.first)} a day at level 1, and at most ${formatNumber("en", CRYSTAL.most)} from level ${CRYSTAL.mostFrom} on. From level ${FIRST_BONUS_LEVEL} on each level opens a bonus for all members that is not sold in the Store. At the levels ${backLevels("en")} each member gets back ${CRYSTAL_BACK.percent}% of what they invested since the last of these levels, as a gift. What is invested stays in the crystal, even if the member leaves the team.`,
+      `Two things in the Store do more than change looks. The Sage suggests a move a few times per round, also in multiplayer rooms, where the whole table sees how many hints a player has used; its higher levels explain your finished games. The slam Lightning turns one random tile of an opponent face up for the whole table, once per game. A bonus of a team does more too: with Crystal Eye, which the crystal opens at level ${EYE_LEVEL}, a member opens one hidden tile of another player each round, and the members of the team at the table see its value. Coins cannot be bought, cannot be paid out, and have no real-world value.`
     ]
   },
   lv: {
@@ -460,7 +462,7 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       },
       {
         label: "Teams",
-        value: `Līdz ${TEAM_CONFIG.maxMembers} spēlētājiem ar ģerboni, kopīgu monētu banku, kristālu, kas tai izmaksā monētas, un savu čatu`
+        value: `Līdz ${TEAM_CONFIG.maxMembers} spēlētājiem ar ģerboni, kopīgu monētu banku, kristālu, kas tai izmaksā monētas un atver bonusus, un savu čatu`
       },
       {
         label: "Dienas mīkla",
@@ -489,8 +491,8 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
     coinsNotes: [
       `Zelta monētas ir virtuāla spēles valūta. Tās nopelna spēlējot, piemēram, ${coins("lv")} par dienas piramīdas atrisināšanu spēlē Daily Pyramid, un ar bezmaksas rata griezieniem: par pabeigtu spēli, uzvarētu vai zaudētu, konts saņem vienu griezienu, līdz ${WHEEL_SPINS_A_DAY} dienā, un griezienu nekad nevar nopirkt. Tās var iegūt arī par drauga uzaicināšanu — kā dāvanas, kas jāatver lobijā: ${formatNumber("lv", INVITE_COINS.joined)} draugam, kas ar tavu saiti izveido kontu, un, kad draugs ${inviteDaysPlayed} dažādās dienās pabeidz ${inviteGames} spēles, no kurām vismaz viena ir tiešsaistē, vēl ${formatNumber("lv", INVITE_COINS.played)} draugam un ${formatNumber("lv", INVITE_COINS.inviter)} tev.`,
       `Monētas tērē spēles iekšienē: veikalā kauliņu, avatāra, profila kartes un galda izskatam, skaņām, uzlīmēm un dāvanām citiem spēlētājiem, neobligātajām istabām ar monētu dalības maksu, biļetēm uz spēlēm pret bosiem un Nedēļas izaicinājuma balvām. Par monētām var arī iestādīt Domino koku: vienreiz, par ${formatNumber("lv", PLANTED.price)} monētām, un pēc tam tas par katru dienu ar pabeigtu spēli dod augli ar ${formatNumber("lv", PLANTED.fruit)} monētām. Vairāk spēles dienu un vairāk monētu ļauj tam augt, līdz pat ${formatNumber("lv", GROWN.fruit)} monētām dienā pēdējā posmā, kam vajag ${formatNumber("lv", GROWN.days)} spēles dienu. Diena bez spēles neko neatņem, un koku nekad nevar pārdot atpakaļ.`,
-      `Komandas izveide maksā ${formatNumber("lv", TEAM_PRICE)} monētu. Dalībnieki var iemaksāt monētas savas komandas bankā, un līderis tās izsniedz dalībniekiem; tas, ko iemaksā bankā, paliek komandai, pat ja to pamet. Viņi var arī ieguldīt monētas savas komandas kristālā, kas aug līdz ${CRYSTAL.levels}. līmenim. Par katru dienu, kurā kāds dalībnieks pabeidza spēli, kristāls izmaksā monētas bankai, un ar katru spēlējušo dalībnieku summa ir lielāka: ne vairāk kā ${formatNumber("lv", CRYSTAL.first)} dienā 1. līmenī un ne vairāk kā ${formatNumber("lv", CRYSTAL.most)}, sākot no ${CRYSTAL.mostFrom}. līmeņa. Līmeņos ${backLevels("lv")} katrs dalībnieks kā dāvanu saņem atpakaļ ${CRYSTAL_BACK.percent}% no tā, ko ieguldījis kopš iepriekšējā šāda līmeņa. Ieguldītais paliek kristālā, pat ja dalībnieks pamet komandu.`,
-      `Divas lietas veikalā maina ne tikai izskatu. The Sage dažas reizes raundā iesaka gājienu, arī istabās ar citiem spēlētājiem, un tur viss galds redz, cik padomu spēlētājs izmantojis; tā augstākie līmeņi izskaidro tavas pabeigtās spēles. Sitiens Lightning reizi spēlē atver visam galdam vienu nejaušu pretinieka kauliņu. Monētas nevar nopirkt, nevar izmaksāt, un tām nav reālas naudas vērtības.`
+      `Komandas izveide maksā ${formatNumber("lv", TEAM_PRICE)} monētu. Dalībnieki var iemaksāt monētas savas komandas bankā, un līderis tās izsniedz dalībniekiem; tas, ko iemaksā bankā, paliek komandai, pat ja to pamet. Viņi var arī ieguldīt monētas savas komandas kristālā, kas aug līdz ${CRYSTAL.levels}. līmenim. Par katru dienu, kurā kāds dalībnieks pabeidza spēli, kristāls izmaksā monētas bankai, un ar katru spēlējušo dalībnieku summa ir lielāka: ne vairāk kā ${formatNumber("lv", CRYSTAL.first)} dienā 1. līmenī un ne vairāk kā ${formatNumber("lv", CRYSTAL.most)}, sākot no ${CRYSTAL.mostFrom}. līmeņa. Sākot no ${FIRST_BONUS_LEVEL}. līmeņa, katrs līmenis atver bonusu visiem dalībniekiem, un to veikalā nepārdod. Līmeņos ${backLevels("lv")} katrs dalībnieks kā dāvanu saņem atpakaļ ${CRYSTAL_BACK.percent}% no tā, ko ieguldījis kopš iepriekšējā šāda līmeņa. Ieguldītais paliek kristālā, pat ja dalībnieks pamet komandu.`,
+      `Divas lietas veikalā maina ne tikai izskatu. The Sage dažas reizes raundā iesaka gājienu, arī istabās ar citiem spēlētājiem, un tur viss galds redz, cik padomu spēlētājs izmantojis; tā augstākie līmeņi izskaidro tavas pabeigtās spēles. Sitiens Lightning reizi spēlē atver visam galdam vienu nejaušu pretinieka kauliņu. Ne tikai izskatu maina arī viens komandas bonuss: ar Crystal Eye, ko kristāls atver ${EYE_LEVEL}. līmenī, dalībnieks katrā raundā atklāj vienu slēptu cita spēlētāja kauliņu, un tā vērtību redz komandas dalībnieki pie galda. Monētas nevar nopirkt, nevar izmaksāt, un tām nav reālas naudas vērtības.`
     ]
   }
 };
@@ -538,7 +540,8 @@ const HOME: Record<IndexedLocale, HomeContent> = {
           `Up to ${TEAM_CONFIG.maxMembers} players can form a team with a name, a crest, a bank and a chat of their own. Apply to one from the list, or come by the link of its leader, who decides who joins. An application nobody answers ends after ${TEAM_CONFIG.requestDays} days. You need an account, and you can be in one team at a time.`,
           `You can also create a team of your own for ${formatNumber("en", TEAM_PRICE)} coins. You choose its name and put its crest together from a shield, a pattern, a figure, two colours and a frame.`,
           "Members put coins into the bank, and the leader gives them out, for example for the entry fee of a room. The whole team sees every movement, and what you put in stays with the team.",
-          `In the hall of the team stands its crystal. Members invest coins in it, it grows up to level ${CRYSTAL.levels}, and it pays coins into the bank for each day on which they play, up to ${formatNumber("en", CRYSTAL.most)} a day. What is invested stays in the crystal. At the levels ${backLevels("en")} each member gets back ${CRYSTAL_BACK.percent}% of what they invested since the last of these levels, as a gift, and the crest gets a richer setting. The crest is seen on the edge of a member's avatar at every table. The rules are on the page about Teams.`
+          `In the hall of the team stands its crystal. Members invest coins in it, it grows up to level ${CRYSTAL.levels}, and it pays coins into the bank for each day on which they play, up to ${formatNumber("en", CRYSTAL.most)} a day. What is invested stays in the crystal. At the levels ${backLevels("en")} each member gets back ${CRYSTAL_BACK.percent}% of what they invested since the last of these levels, as a gift, and the crest gets a richer setting. The crest is seen on the edge of a member's avatar at every table.`,
+          `Each level from ${FIRST_BONUS_LEVEL} to ${CRYSTAL.levels} opens a bonus for all members, for as long as they are in the team. They are not sold in the Store: tile backs of crystal with the crest, a nameplate, a living frame, the crest in light over the table, a slam, a crystal gate through which you come to the table, tiles with light inside, a victory, and a look for the whole game. The last one, Crystal Eye at level ${EYE_LEVEL}, acts in Domino Poker: once a round you open one hidden tile of another player, and the members of your team at the table see its value. The rules are on the page about Teams.`
         ]
       },
       {
@@ -629,7 +632,8 @@ const HOME: Record<IndexedLocale, HomeContent> = {
           `Komandā var apvienoties līdz ${TEAM_CONFIG.maxMembers} spēlētājiem, un tai ir savs nosaukums, ģerbonis, banka un čats. Piesakies komandai no saraksta vai ar tās līdera saiti — līderis izlemj, kas pievienojas. Ja uz pieteikumu neviens neatbild, tas beidzas pēc ${TEAM_CONFIG.requestDays} dienām. Tev vajadzīgs konts, un vienlaikus vari būt tikai vienā komandā.`,
           `Vari arī izveidot savu komandu par ${formatNumber("lv", TEAM_PRICE)} monētām. Tu izvēlies tās nosaukumu un saliec ģerboni no vairoga, raksta, figūras, divām krāsām un rāmja.`,
           "Dalībnieki iemaksā monētas bankā, un līderis tās izsniedz, piemēram, istabas dalības maksai. Visa komanda redz katru darījumu, un tas, ko iemaksā, paliek komandai.",
-          `Komandas zālē stāv tās kristāls. Dalībnieki tajā iegulda monētas, tas aug līdz ${CRYSTAL.levels}. līmenim, un par katru dienu, kurā viņi spēlē, tas izmaksā monētas bankai — līdz ${formatNumber("lv", CRYSTAL.most)} dienā. Ieguldītais paliek kristālā. Līmeņos ${backLevels("lv")} katrs dalībnieks kā dāvanu saņem atpakaļ ${CRYSTAL_BACK.percent}% no tā, ko ieguldījis kopš iepriekšējā šāda līmeņa, un ģerbonis iegūst greznāku ietvaru. Ģerbonis ir redzams dalībnieka avatara malā pie katra galda. Noteikumi ir lapā par Teams.`
+          `Komandas zālē stāv tās kristāls. Dalībnieki tajā iegulda monētas, tas aug līdz ${CRYSTAL.levels}. līmenim, un par katru dienu, kurā viņi spēlē, tas izmaksā monētas bankai — līdz ${formatNumber("lv", CRYSTAL.most)} dienā. Ieguldītais paliek kristālā. Līmeņos ${backLevels("lv")} katrs dalībnieks kā dāvanu saņem atpakaļ ${CRYSTAL_BACK.percent}% no tā, ko ieguldījis kopš iepriekšējā šāda līmeņa, un ģerbonis iegūst greznāku ietvaru. Ģerbonis ir redzams dalībnieka avatara malā pie katra galda.`,
+          `Katrs līmenis no ${FIRST_BONUS_LEVEL}. līdz ${CRYSTAL.levels}. atver bonusu visiem dalībniekiem uz tik ilgu laiku, kamēr viņi ir komandā. Tos veikalā nepārdod: kauliņu mugurpuses no kristāla ar ģerboni, vārda plāksne, dzīvs rāmis, ģerbonis gaismā virs galda, sitiens, kristāla vārti, pa kuriem ienāc pie galda, kauliņi ar gaismu iekšpusē, uzvaras skats un noformējums visai spēlei. Pēdējais, Crystal Eye ${EYE_LEVEL}. līmenī, darbojas spēlē Domino Poker: reizi raundā tu atklāj vienu slēptu cita spēlētāja kauliņu, un tā vērtību redz tavas komandas dalībnieki pie galda. Noteikumi ir lapā par Teams.`
         ]
       },
       {

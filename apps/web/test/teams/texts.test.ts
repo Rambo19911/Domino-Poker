@@ -45,7 +45,7 @@ const NARROW = {
 
 /** A text for now, and the one that also speaks of what is still to come. */
 const PAIRS = [
-  ["rulesWhoFirst", "rulesWho"], ["rulesLeaveCrystal", "rulesLeave"]
+  ["rulesWhoFirst", "rulesWho"]
 ] as const satisfies readonly (readonly [TeamKey, TeamKey])[];
 const NEWS_PAIR = ["noticesSwitchFirst", "noticesSwitch"] as const satisfies readonly [NewsKey, NewsKey];
 
@@ -68,7 +68,7 @@ const CRYSTAL = [
   "inTheCrystal", "leaveInvested", "leaveAgain", "removeInvested", "disbandCrystal",
   "showCrystal", "showCrystalMore", "showCrystalLevel",
   "rulesCrystal", "rulesCrystalPays", "rulesCrystalCounts", "rulesCrystalDays", "rulesBack", "rulesTrophies", "rulesCrest", "rulesLevelTable", "rulesTableCosts", "rulesTableDays", "rulesTablePays",
-  "rulesWhoTitle", "rulesLeaveCrystal", "rulesLeaveRemoved", "rulesLeaveLast", "rulesDisband"
+  "rulesWhoTitle", "rulesLeaveRemoved", "rulesLeaveLast", "rulesDisband"
 ] as const satisfies readonly TeamKey[];
 const CRYSTAL_NEWS = ["invested", "eventLevel", "nextPays", "levelPays"] as const satisfies readonly NewsKey[];
 /** The word for a bonus in all languages, and the hole for the name of one; no Latvian crest (ģerbonis). */
@@ -82,7 +82,7 @@ const NAME = "W".repeat(24);
 const TEAM = "W".repeat(TEAM_CONFIG.nameLength.max);
 /** The longest names, the largest numbers and the longest words a text is ever given. */
 const LARGEST: TextParams = {
-  name: NAME, by: NAME, team: TEAM, bonus: "Crystal Nameplate", classic: "Classic Domino", game: "Domino Poker", reason: "W".repeat(TEAM_CONFIG.reasonLength),
+  name: NAME, by: NAME, team: TEAM, bonus: "Crystal Nameplate", classic: "Classic Domino", fives: "All Fives", game: "Domino Poker", reason: "W".repeat(TEAM_CONFIG.reasonLength),
   coins: 2_000_000_000, price: 10_000_000, missing: 2_000_000_000, now: 1_000_000, before: 1_000_000,
   max: TEAM_CONFIG.reasonLength, min: TEAM_CONFIG.nameLength.min, used: TEAM_CONFIG.reasonLength, members: TEAM_CONFIG.maxMembers, online: TEAM_CONFIG.maxMembers,
   played: TEAM_CONFIG.maxMembers, done: TEAM_CONFIG.trustGames, days: TEAM_CONFIG.requestDays, games: TEAM_CONFIG.trustGames,

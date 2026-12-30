@@ -100,12 +100,13 @@ export const en = {
   aboutDefault: "The look you start with.",
   aboutBacks: "Opponents see it on your face-down tiles. On a phone, Classic Domino shows only its color, and Domino Poker just the number of tiles.",
   aboutMaterials: "Every tile you play looks like this to the whole table.",
-  aboutFrames: "Worn around your avatar at every table and in every list.",
+  aboutFrames: "Worn around your avatar. Where the avatar is small, as in lists, it is a ring of its color.",
   aboutTitles: "Shown under your name instead of the title you earned.",
   aboutNameplates: "The plate behind your name.",
   aboutBanners: "The top of your profile card.",
   aboutThemes: "The background of the lobby and the table. Only you see it.",
   aboutEmblems: "In the middle of the table in rooms you host. Everyone there sees it. It is also in your games against bots.",
+  aboutHologram: "In the middle of the table in rooms you host, and in those whose host wears no emblem. Everyone there sees it. It is also in your games against bots.",
   aboutSlams: "Plays on your big tiles: aces, trumps and deciding tiles in Domino Poker; doubles, blocking and winning tiles in Classic Domino. Looks only.",
   aboutLightning: "Once per game one of your tiles is charged. Play it and it reveals a random opponent tile to the whole table.",
   aboutVictories: "The whole table sees it when you win.",
@@ -411,7 +412,7 @@ export const en = {
   sectionEntrances: "Entrances",
   aboutEntrances: "The whole table sees it as the game begins.",
   sectionEye: "Crystal Eye",
-  aboutEye: "Once each round, in your turn, you see one hidden tile of an opponent. Domino Poker only.",
+  aboutEye: "Once each round, in your turn, you open one hidden tile of another player. Your team at the table sees it too. Domino Poker only.",
   bonusLevel: "Level {level}",
   bonusOf: "Level {level} of the team's crystal"
 } as const;

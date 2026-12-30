@@ -4,6 +4,7 @@ import { TEAM_CONFIG } from "@domino-poker/shared";
 import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { avatarUrl } from "../../lib/auth/avatarUrl";
+import { bonusesTo } from "../../lib/teams/bonuses";
 import { SAFE } from "../../lib/teams/brand";
 import { crystalPictures } from "../../lib/teams/crystalPictures";
 import type { Leader } from "../../lib/teams/model";
@@ -110,7 +111,27 @@ function Leave({ part, ...window }: StepProps) {
         {withNodes(t(first.says), { coins: <Coins coins={first.coins} locale={locale} /> })}
       </About>
     );
-  return <Ask part={part} question={t("leaveAsk")} about={about} terms={terms} deed="leave" body={{ teamId: state.teamId }} whom={state.name} stay={t("stay")} go={t("leaveTeam")} isLoss {...window} />;
+  const says = (
+    <>
+      {about}
+      <Going state={state} t={t} />
+    </>
+  );
+  return <Ask part={part} question={t("leaveAsk")} about={says} terms={terms} deed="leave" body={{ teamId: state.teamId }} whom={state.name} stay={t("stay")} go={t("leaveTeam")} isLoss {...window} />;
+}
+
+/** What the crystal has opened is the team's: whoever leaves has none of it any more. */
+function Going({ state: { level }, t }: Pick<PartProps<InTeam>, "state" | "t">) {
+  const going = bonusesTo(level);
+  if (going.length === 0) return null;
+  return (
+    <div className="tmGoing">
+      <p>{t("leaveLose")}</p>
+      {going.map(({ bonus: { name }, icon }) => (
+        <img key={name} src={icon.still} alt={name} title={name} width={72} height={72} draggable={false} />
+      ))}
+    </div>
+  );
 }
 
 /** The leader removes a member, who reads the reason if there is one. */

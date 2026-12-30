@@ -48,7 +48,7 @@ export const pt = {
   noticesSwitch: "Avisos sobre equipas e mensagens",
   noticesSwitchFirst: "Avisos sobre equipas",
   eyeButton: "Revelar peça",
-  eyePick: "Escolhe uma peça de um adversário",
+  eyePick: "Escolhe uma peça de outro jogador",
   eyeBack: "Revelar a peça {nth} de {name}",
   eyeSeen: "{name} tem {tile}",
   eyeOpenedOther: "Uma peça de {name} foi revelada",

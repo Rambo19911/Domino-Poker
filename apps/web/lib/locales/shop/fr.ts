@@ -101,12 +101,13 @@ export const fr = {
   aboutDefault: "Votre apparence de départ.",
   aboutBacks: "Les adversaires le voient sur vos tuiles face cachée. Sur mobile, Classic Domino n'affiche que sa couleur, Domino Poker le nombre de tuiles.",
   aboutMaterials: "Chaque tuile que vous jouez a cet aspect pour toute la table.",
-  aboutFrames: "Affiché autour de votre avatar à chaque table et dans chaque liste.",
+  aboutFrames: "Affiché autour de votre avatar. Là où l'avatar est petit, comme dans les listes, c'est un anneau de la couleur du cadre.",
   aboutTitles: "Affiché sous votre nom à la place de votre titre obtenu.",
   aboutNameplates: "La plaque derrière votre nom.",
   aboutBanners: "Le haut de votre carte de profil.",
   aboutThemes: "L'arrière-plan du salon et de la table. Vous seul le voyez.",
   aboutEmblems: "Au centre de la table dans les salles que vous hébergez. Tous les joueurs présents le voient. Il apparaît aussi dans vos parties contre les bots.",
+  aboutHologram: "Au centre de la table dans les salles que vous hébergez, et dans celles dont l'hôte n'a équipé aucun emblème. Tous les joueurs présents le voient. Il apparaît aussi dans vos parties contre les bots.",
   aboutSlams: "Se déclenche sur vos tuiles clés\u00a0: as, atouts et tuiles décisives dans Domino Poker\u00a0; doubles, tuiles bloquantes et gagnantes dans Classic Domino. Purement visuel.",
   aboutLightning: "Une fois par partie, une de vos tuiles est chargée. Jouez-la pour révéler à toute la table une tuile adverse au hasard.",
   aboutVictories: "Visible par toute la table quand vous gagnez.",
@@ -412,7 +413,7 @@ export const fr = {
   sectionEntrances: "Entrées",
   aboutEntrances: "Toute la table voit votre entrée au début de la partie.",
   sectionEye: "Crystal Eye",
-  aboutEye: "Une fois par manche, à votre tour, vous voyez une tuile cachée d'un adversaire. Domino Poker uniquement.",
+  aboutEye: "Une fois par manche, à votre tour, vous révélez une tuile cachée d'un autre joueur. Votre équipe à la table la voit aussi. Domino Poker uniquement.",
   bonusLevel: "Niveau {level}",
   bonusOf: "Niveau {level} du cristal de l'équipe"
 } as const satisfies ShopMessages;

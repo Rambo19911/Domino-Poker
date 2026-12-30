@@ -41,7 +41,8 @@ but the bidding, scoring, and special-tile rules here are their own thing.
 - 👥 **Friends.** See which friends are online and in which game, sit down at their table with one
   press, and invite others with a link that leads straight to a seat, no account needed.
 - 🛡️ **Teams.** Up to ten players with a crest, a bank of coins and a chat of their own. The crystal they grow together
-  pays coins into the bank for every day they play. Create a team, or join one from the list or by its leader's link.
+  pays coins into the bank for every day they play, and each of its last ten levels opens a bonus that the store does not
+  sell. Create a team, or join one from the list or by its leader's link.
 - 🪙 **A gold-coin economy.** Register to claim a welcome bonus, earn coins by winning
   single-player games, and ante up in paid multiplayer rooms where the prize pot goes to the
   top finishers. Anonymous play always stays free and unaffected.
@@ -170,13 +171,35 @@ shown what a team is, or the one a leader's link leads to.
   keep: Emerald Keeper and Sapphire Keeper.
 - **The crest at every table.** Everybody sees it on the rim of a member's picture. When the crystal reaches level 5 it
   gets a setting, and a richer one at levels 10, 15 and 20.
+- **Ten bonuses.** Each level from 21 to 30 opens one for every member, for as long as they are in the team. The store does not
+  sell them. They stand round the crystal from its first level on: press one to see what it does, and try it on, also before your
+  team has it.
+
+  | Level | Bonus | What it does |
+  | --- | --- | --- |
+  | 21 | Frozen Crest | The backs of your tiles are cut from one crystal, with the crest of your team in each |
+  | 22 | Crystal Nameplate | A plate of crystal and gold behind your name, which glows in your turn |
+  | 23 | Living Frame | Crystals that move round your avatar |
+  | 24 | Crest Hologram | The crest of your team in light over the middle of the table |
+  | 25 | Crystal Slam | Your big tiles come down in a burst of crystals |
+  | 26 | Grand Entrance | A gate of crystal and gold through which you come to the table |
+  | 27 | Living Crystal | Tiles of black crystal with light moving inside |
+  | 28 | Crystal Victory | You win a match, the table freezes and shatters, and the crest of your team rises |
+  | 29 | Crystal Cave | A look for the whole game, from the lobby to the tables |
+  | 30 | Crystal Eye | Opens one hidden tile of another player each round |
+
+- **Crystal Eye** is the only bonus that acts in the game, and only in Domino Poker: in online rooms, in the Weekly Challenge,
+  against bots and in the Boss Arena. Once each round, in your own turn, you open one hidden tile of any other player. You and
+  the members of your team at the table see it until it is played. Its owner sees which tile was opened, and everybody
+  else only that one was.
 - **Requests.** Ask for coins and say what for. The leader gives them, gives less or declines; a request without
   an answer ends after 7 days.
 - **The chat** also tells what has happened in the team. A short notice over any screen brings the news;
   a switch in the settings turns the notices off.
 - **Who leads.** The leader can hand the team over. One who has been away for 7 days gets an e-mail, and after 10 days
   a member who has been here since then becomes the leader.
-- **Leaving.** What you put into the bank and the crystal stays with the team, and after 7 days you can join another one.
+- **Leaving.** What you put into the bank and the crystal stays with the team, and so do its bonuses. After 7 days you can join
+  another one.
   Whoever is removed gets a share of the bank, never more than they put into both. A team that its leader disbands closes
   after 7 days: the bank is shared equally, and the crystal is gone. Until then any other member can save the team.
 - **On your player card** everyone sees the team's crest, name and tag. The list of its members only the team
@@ -365,7 +388,8 @@ economy** on top, kept fully **server-authoritative** so it can't be cheated:
 Anonymous users have no wallet, can't join paid rooms, and earn nothing — the free game is
 never gated behind coins. **Coins can't be bought with money.** Everything in the store
 but The Sage and Lightning only changes looks and sounds. Lightning shows the whole table one
-tile of an opponent, once per game, in every kind of game. The Sage does help: it suggests a move from what you can already see, also in
+tile of an opponent, once per game, in every kind of game. [Crystal Eye](#teams), which is not for sale, shows a team one
+tile of another player each round, in Domino Poker alone. The Sage does help: it suggests a move from what you can already see, also in
 multiplayer, so the table is shown each hint you use. It plays no part in the Weekly Challenge,
 Classic Domino or All Fives.
 
@@ -386,7 +410,7 @@ Click a picture to see it in full size.
 | --- | --- |
 | **Domino Poker** | <a href="Screenshots/gameplay-bidding.png"><img src="Screenshots/gameplay-bidding.png" alt="Single-player table: choosing how many tricks to bid" title="Single-player table: choosing how many tricks to bid" width="150"></a> <a href="Screenshots/gameplay-trick.png"><img src="Screenshots/gameplay-trick.png" alt="Single-player table mid-trick: the number to follow, and the tiles that may be played lit" title="Single-player table mid-trick: the number to follow, and the tiles that may be played lit" width="150"></a> <a href="Screenshots/multiplayer-lobby.png"><img src="Screenshots/multiplayer-lobby.png" alt="Multiplayer lobby with public/private rooms and online chat" title="Multiplayer lobby with public/private rooms and online chat" width="150"></a> <a href="Screenshots/boss-arena.png"><img src="Screenshots/boss-arena.png" alt="Boss Arena: the Architect, the Warden and the Raider, and the two weekly challenges" title="Boss Arena: the Architect, the Warden and the Raider, and the two weekly challenges" width="150"></a> <a href="Screenshots/table-gifts.png"><img src="Screenshots/table-gifts.png" alt="Online table with gifts beside the players, and the window for choosing one" title="Online table with gifts beside the players, and the window for choosing one" width="150"></a> |
 | **Friends** | <a href="Screenshots/friends.png"><img src="Screenshots/friends.png" alt="Friends: who is online and at which table, the player's own link, and the coins and rewards for inviting" title="Friends: who is online and at which table, the player's own link, and the coins and rewards for inviting" width="150"></a> |
-| **Teams** | <a href="Screenshots/teams.png"><img src="Screenshots/teams.png" alt="The hall of a team: the bank, a request and ten members with what each has invested on the left, the crystal on black marble, and the team chat on the right" title="The hall of a team: the bank, a request and ten members with what each has invested on the left, the crystal on black marble, and the team chat on the right" width="150"></a> <a href="Screenshots/teams-founding.png"><img src="Screenshots/teams-founding.png" alt="A team has just been created: its crest stands on the marble in its own light, with the name of the team under it" title="A team has just been created: its crest stands on the marble in its own light, with the name of the team under it" width="150"></a> |
+| **Teams** | <a href="Screenshots/teams.png"><img src="Screenshots/teams.png" alt="The hall of a team: the bank, a request and ten members with what each has invested on the left, the crystal on black marble with its ten bonuses round it, seven of them open, and the team chat on the right" title="The hall of a team: the bank, a request and ten members with what each has invested on the left, the crystal on black marble with its ten bonuses round it, seven of them open, and the team chat on the right" width="150"></a> <a href="Screenshots/teams-founding.png"><img src="Screenshots/teams-founding.png" alt="A team has just been created: its crest stands on the marble in its own light, with the name of the team under it" title="A team has just been created: its crest stands on the marble in its own light, with the name of the team under it" width="150"></a> <a href="Screenshots/crystal-cave-table.png"><img src="Screenshots/crystal-cave-table.png" alt="A table in Crystal Cave with other bonuses of a team: the crest in light over the middle, tiles of black crystal, two living frames and nameplates, and a tile opened with Crystal Eye" title="A table in Crystal Cave with other bonuses of a team: the crest in light over the middle, tiles of black crystal, two living frames and nameplates, and a tile opened with Crystal Eye" width="150"></a> <a href="Screenshots/crystal-cave-lobby.png"><img src="Screenshots/crystal-cave-lobby.png" alt="Main menu in the look Crystal Cave, the bonus of level 29" title="Main menu in the look Crystal Cave, the bonus of level 29" width="150"></a> |
 | **Weekly Challenge** | <a href="Screenshots/weekly-challenge-lobby.png"><img src="Screenshots/weekly-challenge-lobby.png" alt="Main menu wheel with the Daily Pyramid, the Weekly Challenge, Boss Arena, Classic Domino and All Fives around it, and the countdown to the next Challenge" title="Main menu wheel with the Daily Pyramid, the Weekly Challenge, Boss Arena, Classic Domino and All Fives around it, and the countdown to the next Challenge" width="150"></a> <a href="Screenshots/weekly-challenge-arena.png"><img src="Screenshots/weekly-challenge-arena.png" alt="Weekly Challenge lobby: next start, prize pool, patrons, path to the final and last week's finalists" title="Weekly Challenge lobby: next start, prize pool, patrons, path to the final and last week's finalists" width="150"></a> <a href="Screenshots/weekly-challenge-bracket.png"><img src="Screenshots/weekly-challenge-bracket.png" alt="Weekly Challenge bracket: every table with its players, and the threads to the tables they went on to" title="Weekly Challenge bracket: every table with its players, and the threads to the tables they went on to" width="150"></a> <a href="Screenshots/weekly-challenge-table.png"><img src="Screenshots/weekly-challenge-table.png" alt="Weekly Challenge table mid-trick, with the table chat and the autopilot mark on an absent player" title="Weekly Challenge table mid-trick, with the table chat and the autopilot mark on an absent player" width="150"></a> <a href="Screenshots/weekly-challenge-final.png"><img src="Screenshots/weekly-challenge-final.png" alt="Final table result with the four prizes and the countdown back to the Challenge Lobby" title="Final table result with the four prizes and the countdown back to the Challenge Lobby" width="150"></a> |
 | **Classic Domino** | <a href="Screenshots/classic-lobby.png"><img src="Screenshots/classic-lobby.png" alt="Main menu wheel showing Classic Domino, with the Daily Pyramid, the Weekly Challenge and Boss Arena on the left, and All Fives and Domino Poker to switch to on the right" title="Main menu wheel showing Classic Domino, with the Daily Pyramid, the Weekly Challenge and Boss Arena on the left, and All Fives and Domino Poker to switch to on the right" width="150"></a> <a href="Screenshots/classic-table.png"><img src="Screenshots/classic-table.png" alt="Classic Domino table against bots: the line of tiles, the player's hand with the playable tiles lit, and the score panel with the open ends" title="Classic Domino table against bots: the line of tiles, the player's hand with the playable tiles lit, and the score panel with the open ends" width="150"></a> <a href="Screenshots/classic-rooms.png"><img src="Screenshots/classic-rooms.png" alt="Classic Domino's open rooms: free rooms and rooms for coins, with people, bots and free seats" title="Classic Domino's open rooms: free rooms and rooms for coins, with people, bots and free seats" width="150"></a> |
 | **All Fives** | <a href="Screenshots/all-fives-table.png"><img src="Screenshots/all-fives-table.png" alt="All Fives table against bots: tiles on four arms, a number at each open end and their sum, and the points of all four players" title="All Fives table against bots: tiles on four arms, a number at each open end and their sum, and the points of all four players" width="150"></a> |
@@ -548,7 +572,7 @@ The full Domino Poker rules are available in the [`docs`](docs) folder:
 
 The game shows Classic Domino's and All Fives' rules in their lobbies (**Game rules**) and, on a computer, at their
 tables, and the Daily Pyramid's in its window and at its table. The rules of Teams, with a table
-of what each level of the crystal costs and pays, stand behind the question mark in Teams.
+of what each level of the crystal costs and pays and with what each bonus does, stand behind the question mark in Teams.
 Public pages in 21 languages: `/en/teams` and `/en/daily-pyramid` in every build,
 `/en/classic-domino-rules`, `/en/all-fives-rules` and `/en/weekly-cup` in builds with that game's
 switches on.
@@ -802,7 +826,7 @@ single-player rewards, paid multiplayer rooms with 70/30 pot split); an in-game 
 tile materials, engravings and backs, avatar frames, titles, nameplates, banners, emblems, slams,
 victory animations, sound packs, stickers, six animated themes and the advisor in five levels; daily and weekly tasks; in-game hints; Domino Slots; deep
 per-player statistics; the Boss Arena; player cards with trophies; reactions, stickers and gifts;
-friends, calls to a table and invitations by link; teams with a crest, a bank, a crystal and a chat; seasonal collections, each with a look of its own; an analysis of every bid and tile of finished games; a 21-language UI; email-based password reset; an internal
+friends, calls to a table and invitations by link; teams with a crest, a bank, a crystal with ten bonuses, and a chat; seasonal collections, each with a look of its own; an analysis of every bid and tile of finished games; a 21-language UI; email-based password reset; an internal
 admin/moderation portal; an installable PWA with a responsive desktop/mobile UI.
 
 **Weekly Challenge**: a weekly live knockout tournament with
@@ -885,4 +909,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: 3dd2fc56 -->
+<!-- readme-sync: 513eb2c0 -->

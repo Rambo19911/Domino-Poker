@@ -101,12 +101,13 @@ export const de = {
   aboutDefault: "Der Look, mit dem du startest.",
   aboutBacks: "Gegner sehen es auf deinen verdeckten Steinen. Auf dem Handy zeigt Classic Domino nur die Farbe und Domino Poker nur die Anzahl der Steine.",
   aboutMaterials: "Jeder Stein, den du spielst, sieht für den ganzen Tisch so aus.",
-  aboutFrames: "Umrahmt deinen Avatar an jedem Tisch und in jeder Liste.",
+  aboutFrames: "Wird um deinen Avatar getragen. Wo der Avatar klein ist, wie in Listen, ist der Rahmen ein Ring in seiner Farbe.",
   aboutTitles: "Wird unter deinem Namen statt deines erspielten Titels angezeigt.",
   aboutNameplates: "Die Plakette hinter deinem Namen.",
   aboutBanners: "Der obere Bereich deiner Profilkarte.",
   aboutThemes: "Der Hintergrund von Lobby und Tisch. Nur du siehst ihn.",
   aboutEmblems: "In der Tischmitte in Räumen, die du erstellst. Alle im Raum sehen es. Es wird auch in deinen Partien gegen Bots angezeigt.",
+  aboutHologram: "In der Tischmitte in Räumen, die du erstellst, und in solchen, deren Gastgeber kein Emblem ausgerüstet hat. Alle im Raum sehen es. Es wird auch in deinen Partien gegen Bots angezeigt.",
   aboutSlams: "Für große Züge: Asse, Trümpfe, entscheidende Steine (Domino Poker); Doppel-, Blockier- und Siegsteine (Classic Domino). Rein optisch.",
   aboutLightning: "Einmal pro Spiel ist ein Stein von dir aufgeladen. Spiele ihn und der ganze Tisch sieht einen zufälligen gegnerischen Stein.",
   aboutVictories: "Der ganze Tisch sieht es, wenn du gewinnst.",
@@ -412,7 +413,7 @@ export const de = {
   sectionEntrances: "Auftritte",
   aboutEntrances: "Der ganze Tisch sieht deinen Auftritt, wenn das Spiel beginnt.",
   sectionEye: "Crystal Eye",
-  aboutEye: "Einmal pro Runde, wenn du dran bist, siehst du einen verdeckten Stein eines Gegners. Nur in Domino Poker.",
+  aboutEye: "Einmal pro Runde deckst du in deinem Zug einen verdeckten Stein eines anderen Spielers auf. Dein Team am Tisch sieht ihn auch. Nur in Domino Poker.",
   bonusLevel: "Stufe {level}",
   bonusOf: "Stufe {level} des Teamkristalls"
 } as const satisfies ShopMessages;

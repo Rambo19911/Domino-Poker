@@ -48,7 +48,7 @@ export const no = {
   noticesSwitch: "Varsler om lag og meldinger",
   noticesSwitchFirst: "Varsler om lag",
   eyeButton: "Avslør en brikke",
-  eyePick: "Velg en brikke hos en motstander",
+  eyePick: "Velg en brikke hos en annen spiller",
   eyeBack: "Avslør brikke {nth} hos {name}",
   eyeSeen: "{name} har {tile}",
   eyeOpenedOther: "En brikke hos {name} ble avslørt",

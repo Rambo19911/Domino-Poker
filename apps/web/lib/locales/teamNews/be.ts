@@ -58,7 +58,7 @@ export const be = {
   noticesSwitch: "Апавяшчэнні пра каманды і лісты",
   noticesSwitchFirst: "Апавяшчэнні пра каманды",
   eyeButton: "Адкрыць костку",
-  eyePick: "Абярыце костку саперніка",
+  eyePick: "Абярыце костку іншага гульца",
   eyeBack: "Адкрыць костку {nth} гульца {name}",
   eyeSeen: "{name} мае {tile}",
   eyeOpenedOther: "Костку гульца {name} адкрылі",

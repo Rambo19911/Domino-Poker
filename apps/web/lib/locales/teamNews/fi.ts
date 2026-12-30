@@ -48,7 +48,7 @@ export const fi = {
   noticesSwitch: "Joukkue- ja viesti-ilmoitukset",
   noticesSwitchFirst: "Joukkueilmoitukset",
   eyeButton: "Avaa laatta",
-  eyePick: "Valitse vastustajan laatta",
+  eyePick: "Valitse toisen pelaajan laatta",
   eyeBack: "Avaa pelaajan {name} laatta {nth}",
   eyeSeen: "Pelaajalla {name} on {tile}",
   eyeOpenedOther: "Pelaajan {name} laatta avattiin",

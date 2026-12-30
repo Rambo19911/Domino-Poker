@@ -59,7 +59,7 @@ export const mpRulesSv: MpRulesDoc = {
     {
       title: "Att starta spelet",
       blocks: [
-        "När värden startar ett fullt rum skapar servern det auktoritativa speltillståndet och skickar varje sittande mänsklig spelare sin egen personliga ögonblicksbild av spelet. Varje spelare får endast sin egen hand. Motståndarnas dolda brickor skickas aldrig till andra spelare.",
+        "När värden startar ett fullt rum skapar servern det auktoritativa speltillståndet och skickar varje sittande mänsklig spelare sin egen personliga ögonblicksbild av spelet. Varje spelare får endast sin egen hand.",
         "Efter att rummet går in i spelet sker en 10-sekunders nedräkning före spelet innan den första budomgången börjar. Detta ger spelarna tid att ladda bordet innan den riktiga dragtimern startar.",
         "Denna nedräkning före spelet är skild från 10-sekunderstimern per drag."
       ]
@@ -139,7 +139,7 @@ export const mpRulesSv: MpRulesDoc = {
       title: "Integritet och rättvisa",
       blocks: [
         "Flerspelarservern är auktoritativ. Den äger den blandade kortleken, speltillståndet, timerns tidsfrister, valideringen av tillåtna drag, poängräkningen och rondernas förlopp.",
-        "Varje spelare får endast sin egen hand. Andra spelares dolda brickor ingår inte i deras ögonblicksbilder. Offentlig information inkluderar bud, vunna stick, totalpoäng, aktuellt stick, avslutade stick, spelarstatusar och varje spelares antal kvarvarande brickor.",
+        "Varje spelare får endast sin egen hand. Andra spelares dolda brickor ingår inte i deras ögonblicksbilder. Två saker avslöjar en av dessa brickor: slaget Lightning visar den för hela bordet, och bonusen Crystal Eye visar den för spelaren som avslöjade den och för medlemmarna i dennes lag vid bordet. Offentlig information inkluderar bud, vunna stick, totalpoäng, aktuellt stick, avslutade stick, spelarstatusar och varje spelares antal kvarvarande brickor.",
         "Flerspelarutdelningen genereras från ett serverframställt frö. Detta gör matcherna reproducerbara från fröet och händelsehistoriken, vilket hjälper vid rättvisekontroller, repris, felsökning och återställning."
       ]
     },

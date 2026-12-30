@@ -101,12 +101,13 @@ export const sv = {
   aboutDefault: "Utseendet du börjar med.",
   aboutBacks: "Motståndarna ser den på dina nedåtvända brickor. På mobilen visar Classic Domino endast färgen och Domino Poker bara antalet brickor.",
   aboutMaterials: "Varje bricka du spelar ser ut så här för hela bordet.",
-  aboutFrames: "Visas runt din avatar vid varje bord och i alla listor.",
+  aboutFrames: "Används runt din avatar. Där avataren är liten, som i listor, är den en ring i samma färg.",
   aboutTitles: "Visas under ditt namn istället för din intjänade titel.",
   aboutNameplates: "Skylten bakom ditt namn.",
   aboutBanners: "Överst på ditt profilkort.",
   aboutThemes: "Bakgrunden för lobbyn och bordet. Bara du ser den.",
   aboutEmblems: "Mitt på bordet i rum du är värd för. Alla i rummet ser det. Det visas också i dina partier mot bottar.",
+  aboutHologram: "Mitt på bordet i rum du är värd för, och i rum där värden inte använder något emblem. Alla i rummet ser det. Det visas också i dina partier mot bottar.",
   aboutSlams: "Visas vid dina viktiga brickor: ess, trumf och avgörande brickor i Domino Poker; dubbelbrickor, blockerande och vinnande brickor i Classic Domino. Endast visuellt.",
   aboutLightning: "En gång per parti är en av dina brickor laddad. Spela den så avslöjas en slumpmässig motståndarbricka för hela bordet.",
   aboutVictories: "Hela bordet ser det när du vinner.",
@@ -412,7 +413,7 @@ export const sv = {
   sectionEntrances: "Entréer",
   aboutEntrances: "Hela bordet ser den när partiet börjar.",
   sectionEye: "Crystal Eye",
-  aboutEye: "En gång per rond, när det är din tur, ser du en dold bricka hos en motståndare. Endast i Domino Poker.",
+  aboutEye: "En gång per rond, när det är din tur, avslöjar du en dold bricka hos en annan spelare. Ditt lag vid bordet ser den också. Endast i Domino Poker.",
   bonusLevel: "Nivå {level}",
   bonusOf: "Nivå {level} på lagets kristall"
 } as const satisfies ShopMessages;

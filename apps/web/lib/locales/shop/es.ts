@@ -101,12 +101,13 @@ export const es = {
   aboutDefault: "El aspecto con el que empiezas.",
   aboutBacks: "Los rivales lo ven en tus fichas boca abajo. En el teléfono, Classic Domino muestra solo su color y Domino Poker, solo el número de fichas.",
   aboutMaterials: "Cada ficha que juegues se verá así para toda la mesa.",
-  aboutFrames: "Rodea tu avatar en todas las mesas y listas.",
+  aboutFrames: "Se lleva alrededor de tu avatar. Donde el avatar es pequeño, como en las listas, es un anillo de su color.",
   aboutTitles: "Aparece bajo tu nombre en lugar del título que ganaste.",
   aboutNameplates: "La placa detrás de tu nombre.",
   aboutBanners: "La parte superior de tu tarjeta de perfil.",
   aboutThemes: "El fondo del vestíbulo y de la mesa. Solo lo ves tú.",
   aboutEmblems: "En el centro de la mesa en las salas que crees. Todos en la sala lo ven. También aparece en tus partidas contra bots.",
+  aboutHologram: "En el centro de la mesa en las salas que crees y en aquellas cuyo anfitrión no lleve emblema. Todos en la sala lo ven. También aparece en tus partidas contra bots.",
   aboutSlams: "Se activa con tus fichas clave: ases, triunfos y fichas decisivas en Domino Poker; fichas dobles, de bloqueo y ganadoras en Classic Domino. Solo visual.",
   aboutLightning: "Una vez por partida, una de tus fichas se carga. Al jugarla, revela a toda la mesa una ficha al azar de un rival.",
   aboutVictories: "Toda la mesa lo ve cuando ganas.",
@@ -412,7 +413,7 @@ export const es = {
   sectionEntrances: "Entradas",
   aboutEntrances: "Toda la mesa ve tu entrada al empezar la partida.",
   sectionEye: "Crystal Eye",
-  aboutEye: "Una vez por ronda, en tu turno, ves una ficha oculta de un rival. Solo en Domino Poker.",
+  aboutEye: "Una vez por ronda, en tu turno, destapas una ficha oculta de otro jugador. Tu equipo en la mesa también la ve. Solo en Domino Poker.",
   bonusLevel: "Nivel {level}",
   bonusOf: "Nivel {level} del cristal del equipo"
 } as const satisfies ShopMessages;

@@ -7,8 +7,7 @@ import { teamsPageMessagesOf, teamsPageTexts } from "../../lib/teams/pageTexts";
 
 /**
  * The texts only the public page about Teams has (its title, its description, its few labels), in every language of the
- * game. The rules and the words of the scenes are not here: they are the game's own texts. A key that ends in `First`
- * is for a team as it is now, the one without for what it will have.
+ * game. The rules and the words of the scenes are not here: they are the game's own texts.
  */
 
 const KEYS = Object.keys(en) as (keyof TeamsPageMessages)[];
@@ -34,12 +33,10 @@ describe.each(CODES)("the texts of the public page about Teams: %s", (code) => {
 
   it("has titles and descriptions a search engine shows whole", () => {
     const t = teamsPageTexts(code);
-    for (const key of ["title", "titleFirst"] as const) expect(t(key, { site: "Domino Poker" }).length, key).toBeLessThanOrEqual(65);
-    for (const key of ["description", "descriptionFirst"] as const) {
-      const { length } = t(key, { site: "Domino Poker" });
-      expect(length, key).toBeGreaterThanOrEqual(50);
-      expect(length, key).toBeLessThanOrEqual(160);
-    }
+    expect(t("title", { site: "Domino Poker" }).length).toBeLessThanOrEqual(65);
+    const { length } = t("description", { site: "Domino Poker" });
+    expect(length).toBeGreaterThanOrEqual(50);
+    expect(length).toBeLessThanOrEqual(160);
   });
 
   if (code !== "en") it("is translated: none of its texts is the English one", () => {
@@ -49,6 +46,6 @@ describe.each(CODES)("the texts of the public page about Teams: %s", (code) => {
 
 describe("the texts of the public page about Teams across the languages", () => {
   it("give every language its own title and its own description", () => {
-    for (const key of ["titleFirst", "descriptionFirst"] as const) expect(new Set(CODES.map((code) => teamsPageMessagesOf(code)[key])).size, key).toBe(CODES.length);
+    for (const key of ["title", "description"] as const) expect(new Set(CODES.map((code) => teamsPageMessagesOf(code)[key])).size, key).toBe(CODES.length);
   });
 });

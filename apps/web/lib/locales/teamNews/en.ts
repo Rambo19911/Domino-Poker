@@ -47,7 +47,7 @@ export const en = {
   noticesSwitch: "Notices about teams and letters",
   noticesSwitchFirst: "Notices about teams",
   eyeButton: "Open a tile",
-  eyePick: "Pick a tile of an opponent",
+  eyePick: "Pick a tile of another player",
   eyeBack: "Open tile {nth} of {name}",
   eyeSeen: "{name} has {tile}",
   eyeOpenedOther: "A tile of {name} was opened",

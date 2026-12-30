@@ -59,7 +59,7 @@ export const mpRulesHu: MpRulesDoc = {
     {
       title: "A játszma indítása",
       blocks: [
-        "Amikor a házigazda elindít egy megtelt szobát, a szerver létrehozza a hiteles játékállapotot, és minden leültetett emberi játékosnak elküldi a saját, személyes játékpillanatképét. Minden játékos csak a saját lapját kapja meg. Az ellenfelek rejtett kövei soha nem kerülnek elküldésre más játékosoknak.",
+        "Amikor a házigazda elindít egy megtelt szobát, a szerver létrehozza a hiteles játékállapotot, és minden leültetett emberi játékosnak elküldi a saját, személyes játékpillanatképét. Minden játékos csak a saját lapját kapja meg.",
         "Miután a szoba belép a játszmába, az első bemondási kör kezdete előtt 10 másodperces, játék előtti visszaszámlálás van. Ez időt ad a játékosoknak az asztal betöltésére, mielőtt elindul a valódi köri időzítő.",
         "Ez a játék előtti visszaszámlálás független a körönkénti 10 másodperces időzítőtől."
       ]
@@ -139,7 +139,7 @@ export const mpRulesHu: MpRulesDoc = {
       title: "Adatvédelem és igazságosság",
       blocks: [
         "A többjátékos szerver hiteles forrás. Hozzá tartozik a megkevert pakli, a játékállapot, az időzítő-határidők, a szabályos lépések ellenőrzése, a pontozás és a körök léptetése.",
-        "Minden játékos csak a saját lapját kapja meg. Más játékosok rejtett kövei nem szerepelnek a pillanatképükben. A nyilvános információk közé tartoznak a bemondások, a megnyert ütések, az összpontszámok, a jelenlegi ütés, a befejezett ütések, a játékosok állapotai és minden játékos megmaradt köveinek száma.",
+        "Minden játékos csak a saját lapját kapja meg. Más játékosok rejtett kövei nem szerepelnek a pillanatképükben. Két dolog fed fel egy ilyen követ: a Lightning lecsapás az egész asztalnak megmutatja, a Crystal Eye bónusz pedig annak a játékosnak, aki felfedte, valamint az asztalnál ülő csapattársainak. A nyilvános információk közé tartoznak a bemondások, a megnyert ütések, az összpontszámok, a jelenlegi ütés, a befejezett ütések, a játékosok állapotai és minden játékos megmaradt köveinek száma.",
         "A többjátékos osztás egy szerveroldali magból generálódik. Ez a magból és az eseménytörténetből reprodukálhatóvá teszi a játszmákat, ami segít az igazságossági ellenőrzésekben, a visszajátszásban, a hibakeresésben és a helyreállításban."
       ]
     },

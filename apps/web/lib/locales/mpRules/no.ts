@@ -59,7 +59,7 @@ export const mpRulesNo: MpRulesDoc = {
     {
       title: "Å starte spillet",
       blocks: [
-        "Når verten starter et fullt rom, oppretter serveren den autoritative spilltilstanden og sender hver innsittende menneskelige spiller sitt eget personlige spilløyeblikksbilde. Hver spiller mottar bare sin egen hånd. Motstandernes skjulte brikker sendes aldri til andre spillere.",
+        "Når verten starter et fullt rom, oppretter serveren den autoritative spilltilstanden og sender hver innsittende menneskelige spiller sitt eget personlige spilløyeblikksbilde. Hver spiller mottar bare sin egen hånd.",
         "Etter at rommet går inn i spillet, er det en 10-sekunders nedtelling før spillet før den første meldingsturen begynner. Dette gir spillerne tid til å laste bordet før selve turtimeren starter.",
         "Denne nedtellingen før spillet er atskilt fra 10-sekunders-timeren per tur."
       ]
@@ -139,7 +139,7 @@ export const mpRulesNo: MpRulesDoc = {
       title: "Personvern og rettferdighet",
       blocks: [
         "Flerspillerserveren er autoritativ. Den eier den stokkede kortstokken, spilltilstanden, timerfristene, validering av lovlige trekk, poengberegning og rundeforløp.",
-        "Hver spiller mottar bare sin egen hånd. Andre spilleres skjulte brikker er ikke inkludert i øyeblikksbildene deres. Offentlig informasjon inkluderer meldinger, vunne stikk, totalpoeng, gjeldende stikk, fullførte stikk, spillerstatuser og hver spillers gjenværende antall brikker.",
+        "Hver spiller mottar bare sin egen hånd. Andre spilleres skjulte brikker er ikke inkludert i øyeblikksbildene deres. To ting avdekker én av disse brikkene: slageffekten Lightning viser den til hele bordet, og bonusen Crystal Eye viser den til spilleren som avdekket den, og til medlemmene på samme lag ved bordet. Offentlig informasjon inkluderer meldinger, vunne stikk, totalpoeng, gjeldende stikk, fullførte stikk, spillerstatuser og hver spillers gjenværende antall brikker.",
         "Flerspillerutdelingen genereres fra en serverside-seed. Dette gjør kamper reproduserbare fra seeden og hendelseshistorikken, noe som hjelper med rettferdighetskontroller, reprise, feilsøking og gjenoppretting."
       ]
     },

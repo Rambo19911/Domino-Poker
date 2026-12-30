@@ -59,7 +59,7 @@ export const mpRulesLt: MpRulesDoc = {
     {
       title: "Žaidimo pradėjimas",
       blocks: [
-        "Kai šeimininkas pradeda pilną kambarį, serveris sukuria autoritetinę žaidimo būseną ir kiekvienam sėdinčiam žmogui siunčia jo asmeninį žaidimo momentinį vaizdą. Kiekvienas žaidėjas gauna tik savo ranką. Varžovų paslėpti kauliukai niekada nesiunčiami kitiems žaidėjams.",
+        "Kai šeimininkas pradeda pilną kambarį, serveris sukuria autoritetinę žaidimo būseną ir kiekvienam sėdinčiam žmogui siunčia jo asmeninį žaidimo momentinį vaizdą. Kiekvienas žaidėjas gauna tik savo ranką.",
         "Kambariui įėjus į žaidimą, prieš prasidedant pirmajai deklaravimo eilei vyksta 10 sekundžių žaidimo pradžios atgalinis skaičiavimas. Tai suteikia žaidėjams laiko įkelti stalą, prieš prasidedant tikram eilės laikmačiui.",
         "Šis žaidimo pradžios atgalinis skaičiavimas yra atskiras nuo kiekvienos eilės 10 sekundžių laikmačio."
       ]
@@ -139,7 +139,7 @@ export const mpRulesLt: MpRulesDoc = {
       title: "Privatumas ir sąžiningumas",
       blocks: [
         "Daugelio žaidėjų serveris yra autoritetinis. Jam priklauso sumaišyta kaladė, žaidimo būsena, laikmačio terminai, teisėtų ėjimų tikrinimas, taškų skaičiavimas ir raundų eiga.",
-        "Kiekvienas žaidėjas gauna tik savo ranką. Kitų žaidėjų paslėpti kauliukai į jų momentinius vaizdus neįtraukiami. Vieša informacija apima deklaracijas, laimėtus kirčius, bendrus rezultatus, dabartinį kirtį, baigtus kirčius, žaidėjų būsenas ir kiekvieno žaidėjo likusių kauliukų skaičių.",
+        "Kiekvienas žaidėjas gauna tik savo ranką. Kitų žaidėjų paslėpti kauliukai į jų momentinius vaizdus neįtraukiami. Vieną iš šių kauliukų atverčia du dalykai: smūgis „Lightning“ parodo jį visam stalui, o privalumas „Crystal Eye“ – jį atvertusiam žaidėjui ir jo komandos nariams prie stalo. Vieša informacija apima deklaracijas, laimėtus kirčius, bendrus rezultatus, dabartinį kirtį, baigtus kirčius, žaidėjų būsenas ir kiekvieno žaidėjo likusių kauliukų skaičių.",
         "Daugelio žaidėjų dalijimas generuojamas iš serverio pusės sėklos. Tai daro mačus atkartojamus iš sėklos ir įvykių istorijos, o tai padeda sąžiningumo patikroms, peržaidimui, derinimui ir atkūrimui."
       ]
     },

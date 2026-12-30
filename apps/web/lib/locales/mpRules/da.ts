@@ -59,7 +59,7 @@ export const mpRulesDa: MpRulesDoc = {
     {
       title: "At starte spillet",
       blocks: [
-        "Når værten starter et fuldt rum, opretter serveren den autoritative spiltilstand og sender hver siddende menneskelig spiller deres eget personlige spil-øjebliksbillede. Hver spiller modtager kun sin egen hånd. Modstandernes skjulte brikker sendes aldrig til andre spillere.",
+        "Når værten starter et fuldt rum, opretter serveren den autoritative spiltilstand og sender hver siddende menneskelig spiller deres eget personlige spil-øjebliksbillede. Hver spiller modtager kun sin egen hånd.",
         "Efter rummet går ind i spillet, er der en 10-sekunders nedtælling før spillet, før den første meldetur begynder. Dette giver spillerne tid til at indlæse bordet, før den rigtige turtimer starter.",
         "Denne nedtælling før spillet er adskilt fra den 10-sekunders timer pr. tur."
       ]
@@ -139,7 +139,7 @@ export const mpRulesDa: MpRulesDoc = {
       title: "Privatliv og retfærdighed",
       blocks: [
         "Multiplayer-serveren er autoritativ. Den ejer den blandede bunke, spiltilstanden, timerfristerne, validering af lovlige træk, pointgivning og rundeforløb.",
-        "Hver spiller modtager kun sin egen hånd. Andre spilleres skjulte brikker er ikke inkluderet i deres øjebliksbilleder. Offentlig information omfatter meldinger, vundne stik, samlede scorer, det aktuelle stik, fuldførte stik, spillerstatusser og hver spillers antal resterende brikker.",
+        "Hver spiller modtager kun sin egen hånd. Andre spilleres skjulte brikker er ikke inkluderet i deres øjebliksbilleder. To ting afslører en af disse brikker: nedslaget Lightning viser den til hele bordet, og bonussen Crystal Eye viser den til den spiller, der afslørede den, og til medlemmerne af spillerens hold ved bordet. Offentlig information omfatter meldinger, vundne stik, samlede scorer, det aktuelle stik, fuldførte stik, spillerstatusser og hver spillers antal resterende brikker.",
         "Multiplayer-uddelingen genereres ud fra en server-side seed. Dette gør partier reproducerbare ud fra seedet og hændelseshistorikken, hvilket hjælper med retfærdighedstjek, replay, fejlfinding og gendannelse."
       ]
     },

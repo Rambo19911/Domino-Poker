@@ -1192,6 +1192,26 @@
   object-fit: contain;
 }
 
+/* What the crystal has opened, and who leaves loses: five in a row. */
+.tmGoing {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 72px));
+  gap: 6px 10px;
+  margin-bottom: 14px;
+}
+
+.tmGoing > p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--danger-text);
+  font-weight: var(--weight-bold);
+}
+
+.tmGoing > img {
+  width: 100%;
+  height: auto;
+}
+
 /* In a sentence it stands on the line of the words. */
 .tmAbout .tmCoins {
   display: inline;
@@ -2938,6 +2958,33 @@
   .tmBesideBonus {
     display: none;
   }
+}
+
+/* ── What the levels open, in the rules: each beside its picture ─────────── */
+.rulesSection .tmOpens {
+  gap: 14px;
+  margin-top: 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.tmOpens > li {
+  display: grid;
+  grid-template: auto 1fr / 96px 1fr;
+  gap: 3px 16px;
+  align-items: start;
+}
+
+.tmOpens img {
+  grid-row: 1 / 3;
+  width: 100%;
+  height: auto;
+}
+
+.tmOpens b {
+  align-self: end;
+  color: var(--text-primary);
+  font-size: 15px;
 }
 
 /* ── What each level costs and pays, in the rules ────────────────────────── */

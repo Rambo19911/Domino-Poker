@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { TEAM_CONFIG, type MyTeam } from "@domino-poker/shared";
+import { CRYSTAL_BONUSES, TEAM_CONFIG, type MyTeam } from "@domino-poker/shared";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -140,6 +140,44 @@ describe("whoever leaves a crystal behind", () => {
     await openAs(withCrystal(alone(bank), sums, left));
     choose("Ann", t("leaveTeam"));
     expect(says()).toEqual(lines);
+  });
+});
+
+describe("whoever leaves a team whose crystal opens something", () => {
+  const atLevel = <Mine extends MyTeam>(mine: Mine, level: number): Mine => ({ ...mine, level });
+  /** The names of the pictures of what goes, under the words for it. */
+  const going = (): readonly (string | null)[] => [...window().querySelectorAll(".tmGoing img")].map((one) => one.getAttribute("alt"));
+  const leaveAs = async (mine: MyTeam, name: string): Promise<void> => {
+    await openAs(mine);
+    choose(name, t("leaveTeam"));
+  };
+
+  it.each([
+    [20, []],
+    [21, ["Frozen Crest"]],
+    [23, ["Frozen Crest", "Crystal Nameplate", "Living Frame"]],
+    [30, CRYSTAL_BONUSES.map(({ name }) => name)]
+  ])("at level %i sees what goes with it", async (level, names) => {
+    await leaveAs(atLevel(asMember(), level), "Ben");
+    expect(going()).toEqual(names);
+    expect(says().includes(t("leaveLose"))).toBe(names.length > 0);
+    // It belongs to what is read to who stands on the button that does it.
+    const told = document.getElementById(button(t("leaveTeam")).getAttribute("aria-describedby")!)!;
+    expect(told.querySelectorAll("img[alt]:not([alt=''])")).toHaveLength(names.length);
+  });
+
+  it("sees it also as the last one, as the leader, and while the team is being closed", async () => {
+    const all = CRYSTAL_BONUSES.slice(0, 2).map(({ name }) => name);
+    await leaveAs(atLevel(alone(0), 22), "Ann");
+    expect(going()).toEqual(all);
+    cleanup();
+    await leaveAs(atLevel(asMember({ closes: CLOSES }), 22), "Ben");
+    expect(going()).toEqual(all);
+    cleanup();
+    await leaveAs(atLevel(asLeader(), 22), "Ann");
+    expect(window().querySelector(".tmGoing"), "nothing is said of it beside the two ways").toBeNull();
+    press(within(window()).getByRole("button", { name: new RegExp(`^${t("leaveWay")}`, "u") }));
+    expect(going()).toEqual(all);
   });
 });
 

@@ -101,12 +101,13 @@ export const no = {
   aboutDefault: "Utseendet du starter med.",
   aboutBacks: "Motstanderne ser den på brikkene dine med forsiden ned. På mobil viser Classic Domino bare fargen, og Domino Poker bare antall brikker.",
   aboutMaterials: "Hver brikke du spiller, ser slik ut for hele bordet.",
-  aboutFrames: "Vises rundt avataren din ved alle bord og i alle lister.",
+  aboutFrames: "Brukes rundt avataren din. Der avataren er liten, som i lister, er den en ring i samme farge.",
   aboutTitles: "Vises under navnet ditt i stedet for den opptjente tittelen din.",
   aboutNameplates: "Platen bak navnet ditt.",
   aboutBanners: "Toppen av profilkortet ditt.",
   aboutThemes: "Bakgrunnen for lobbyen og bordet. Bare du ser den.",
   aboutEmblems: "Midt på bordet i rom du er vert for. Alle der ser det. Det vises også når du spiller mot boter.",
+  aboutHologram: "Midt på bordet i rom du er vert for, og i rom der verten ikke bruker noe emblem. Alle der ser det. Det vises også når du spiller mot boter.",
   aboutSlams: "Vises når du spiller viktige brikker: ess, trumf og avgjørende brikker i Domino Poker; dobbeltbrikker, blokkerings- og vinnerbrikker i Classic Domino. Bare visuelt.",
   aboutLightning: "Én gang per parti er én av brikkene dine ladet. Spiller du den, avsløres en tilfeldig motstanderbrikke for hele bordet.",
   aboutVictories: "Hele bordet ser det når du vinner.",
@@ -412,7 +413,7 @@ export const no = {
   sectionEntrances: "Entreer",
   aboutEntrances: "Hele bordet ser det når spillet begynner.",
   sectionEye: "Crystal Eye",
-  aboutEye: "Én gang per runde, på din tur, ser du én skjult brikke hos en motstander. Bare i Domino Poker.",
+  aboutEye: "Én gang hver runde, når det er din tur, avslører du én skjult brikke hos en annen spiller. Laget ditt ved bordet ser den også. Bare i Domino Poker.",
   bonusLevel: "Nivå {level}",
   bonusOf: "Nivå {level} på lagets krystall"
 } as const satisfies ShopMessages;

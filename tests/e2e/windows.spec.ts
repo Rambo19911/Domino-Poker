@@ -402,7 +402,7 @@ async function openEndOfTeam(page: Page, look: Look, { closes = null, ...may }: 
   const me = { ...person("Marta"), u: MARTA as PublicKey };
   const [ann, ben, cid] = asLeader().members;
   const mate = { ...ben!, player: person("Long_Name_Of_20_Char"), invested: 88_888_888, removal: { share: 88_888_888 } };
-  const team = asLeader({ level: 7, crystal: { invested: 555_555_555, playedDays: 9, isOpen: true }, bank: 888_888_888, members: [{ ...ann!, player: me, invested: 444_444_444 }, mate, { ...cid!, invested: 0 }], nextLeader: mate.player, applicants: [], closes });
+  const team = asLeader({ level: 30, crystal: { invested: 1_555_555_555, playedDays: 99, isOpen: true }, bank: 888_888_888, members: [{ ...ann!, player: me, invested: 444_444_444 }, mate, { ...cid!, invested: 0 }], nextLeader: mate.player, applicants: [], closes });
   const mine = { ...team, may: { ...team.may, ...may } };
   const { answers, words } = await openTeam(page, look, mine);
   return {
@@ -764,6 +764,8 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await look("team-rules", rules, EVERY_THEME);
     await rules.getByRole("table").evaluate((table) => table.scrollIntoView({ block: "center" }));
     await look("team-rules-levels", rules, EVERY_THEME);
+    await rules.locator(".tmOpens").evaluate((bonuses) => bonuses.scrollIntoView({ block: "start" }));
+    await look("team-rules-bonuses", rules);
     await rules.locator(".rulesContent").evaluate((all) => all.scrollTo(0, all.scrollHeight));
     await expect(rules.getByRole("listitem").last()).toBeInViewport({ ratio: 0.99 });
     await look("team-rules-end", rules, EVERY_THEME);

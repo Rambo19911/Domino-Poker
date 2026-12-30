@@ -14,7 +14,7 @@
 // - a sharing image for each game, 1200×630 (JPEG): a real screenshot and the game's emblem,
 //   nothing drawn. The sizes are declared in `apps/web/lib/site.ts` (`SHARING_IMAGES`) and
 //   `apps/web/lib/publicContent.ts`, and tests hold the declarations against these files.
-// Under `apps/web/public/assets/teams/page` the scenes of the page about Teams: the last pictures of the game's films.
+// Under `apps/web/public/assets/teams/page` the scenes of the page about Teams: the pictures that stand for the game's films.
 // And README's pictures, under `Screenshots/`, as they were taken.
 //
 // `sharp` is the server's dependency (avatars); this script borrows it.
@@ -113,7 +113,7 @@ const README_NAMES = {
 const README_OWN = [
   ...["season-winter-lobby", "season-spring-table", "season-summer-table", "season-autumn-table"],
   ...["weekly-challenge-lobby", "weekly-challenge-arena", "weekly-challenge-bracket", "weekly-challenge-table", "weekly-challenge-final"],
-  ...["classic-lobby", "multiplayer-lobby", "leaderboard", "settings", "rules-singleplayer", "rules-multiplayer", "friends", "teams", "teams-founding", "player-card"],
+  ...["classic-lobby", "multiplayer-lobby", "leaderboard", "settings", "rules-singleplayer", "rules-multiplayer", "friends", "teams", "teams-founding", "player-card", "crystal-cave-table", "crystal-cave-lobby"],
   ...["store-tiles", "store-frames", "store-themes", "profile-avatars", "statistics", "match-analyst"]
 ];
 
@@ -121,7 +121,7 @@ const README_OWN = [
 const OVER_TABLE = { size: 320, left: 848, top: 294 };
 /** Clear of the pyramid's bottom row too, which is wider than any other table's middle. */
 const BY_PYRAMID = { size: 290, left: 873, top: 320 };
-/** The sharing images that are one picture: a table of a game with its emblem over it, and the crystal of a team, as it is, in the light of its tenth level. */
+/** The sharing images that are one picture: a table of a game with its emblem over it, and the crystal of a team, as it is, with its ten bonuses in the light of its last level. */
 const SHARED = [
   { from: "trick-share.png", emblem: "domino_poker_logo.webp", to: "domino-poker-open-graph.jpg" },
   { from: "classic-table-share.png", emblem: "classic-domino.webp", to: "classic-domino-open-graph.jpg" },
@@ -135,11 +135,12 @@ const SHARED = [
  */
 const CUP_ARENA = { from: "cup-arena-share.png", emblem: "weekly-cup-emblem.webp", to: "weekly-cup-open-graph.jpg", emblemSize: 290 };
 
-/** The scenes of the page about Teams: the last picture of each film, and the file the page has of it. */
+/** The scenes of the page about Teams: the picture that stands for each film, and the file the page has of it. */
 const SCENES = [
-  { from: "V01-crest-poster.webp", to: "crest.webp" },
-  { from: "V02-safe-poster.webp", to: "bank.webp" },
-  { from: "V03-crystal-poster.webp", to: "crystal.webp" }
+  { from: "film/V01-crest-poster.webp", to: "crest.webp" },
+  { from: "film/V02-safe-poster.webp", to: "bank.webp" },
+  { from: "film/V03-crystal-poster.webp", to: "crystal.webp" },
+  { from: "films/B25-crystal-slam-poster.webp", to: "bonuses.webp" }
 ];
 /** Twice as large as the page shows them (`apps/web/lib/teams/rulesPage.ts` says it too, and a test holds the files against that). */
 const SCENE = { width: 880, height: 600 };
@@ -170,7 +171,7 @@ if (isWanted("teams")) {
   await mkdir(page, { recursive: true });
   for (const { from, to } of SCENES) {
     // Clear ground round what is in the picture is left out, so that all stand equally large and on one line.
-    const seen = sharp(join(publicDir, "assets/teams/film", from)).trim({ threshold: 8 });
+    const seen = sharp(join(publicDir, "assets/teams", from)).trim({ threshold: 8 });
     await seen.resize({ ...SCENE, fit: "contain", position: "bottom", background: { r: 0, g: 0, b: 0, alpha: 0 } }).webp({ quality: 82, effort: 6 }).toFile(join(page, to));
     console.log(`assets/teams/page/${to}  ${(await stat(join(page, to))).size} bytes`);
   }

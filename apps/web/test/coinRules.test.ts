@@ -101,6 +101,22 @@ describe("Gold-coin rules content (Phase 5)", () => {
     expect(CRYSTAL_BACK.percent).toBe(10);
   });
 
+  it("the main rules say after that what its highest levels open, and that no Store sells it", () => {
+    expect(en.rulesCoinsTeam).toMatch(/as a gift\. Its highest levels open bonuses for all members, which are not sold in the Store\. What you invest stays/u);
+    expect(lv.rulesCoinsTeam).toMatch(/ieguldījuma\. Tā augstākie līmeņi atver visiem dalībniekiem bonusus, ko veikalā nepārdod\. Tas, ko ieguldi/u);
+    const sentences = locales.map(({ code }) => [code, getAppStrings(code).rulesCoinsTeam.split(/(?<=[.!?]) (?=\D)/u).length]);
+    expect(sentences).toEqual(locales.map(({ code }) => [code, 9]));
+  });
+
+  it.each(locales.map(({ code }) => code))("the rules of multiplayer say which two things open a tile of another player, and promise nowhere that none is ever sent: %s", (code) => {
+    const { sections } = getMpRulesDoc(code);
+    const [starting, privacy] = [sections[5]!, sections.at(-2)!].map(({ blocks }) => blocks.filter((block) => typeof block === "string"));
+    // What a player gets as the game starts: their own hand, and no word more.
+    expect(starting![0]!.split(/(?<=[.!?]) /u)).toHaveLength(2);
+    expect(privacy!.filter((block) => block.includes("Lightning"))).toEqual([privacy![1]]);
+    expect(privacy![1]).toContain("Crystal Eye");
+  });
+
   it("the public words about gold coins say what the crystal of a team pays and gives back, by the shared amounts, and that what is invested stays in it", () => {
     const incomes = CRYSTAL_LEVELS.map(({ income }) => income);
     const most = Math.max(...incomes);
