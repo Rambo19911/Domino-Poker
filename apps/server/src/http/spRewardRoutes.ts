@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { SP_REWARDS } from "@domino-poker/shared";
+import { SP_REWARDS, storableText } from "@domino-poker/shared";
 import { z } from "zod";
 
 import type { AuthService } from "../auth/AuthService.js";
@@ -42,8 +42,10 @@ const startSchema = z.object({
   // Momentuzņemts tokenā → nedēļas uzdevumu 3/4 skaits balstās uz ŠO, ne klienta apgalvojumu.
   variant: z.enum(["weekly_bosses"]).optional()
 });
+/** One that was never given out is an invalid token, whatever signs are in it. */
+const gameToken = z.string().min(1).max(64).transform(storableText);
 const rewardSchema = z.object({
-  gameToken: z.string().min(1).max(64),
+  gameToken,
   placement: z.union([z.literal(1), z.literal(2)])
 });
 /**
@@ -52,7 +54,7 @@ const rewardSchema = z.object({
  * pārbaudīts), tāpēc klients tos nevar uzpūst. Difficulty + roundCount nāk no tokena.
  */
 const completeSchema = z.object({
-  gameToken: z.string().min(1).max(64),
+  gameToken,
   placement: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
   bidMet: z.number().int().min(0).max(SP_MAX_ROUNDS),
   bidExceeded: z.number().int().min(0).max(SP_MAX_ROUNDS),

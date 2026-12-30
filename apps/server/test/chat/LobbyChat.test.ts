@@ -31,6 +31,13 @@ describe("LobbyChat (6.6)", () => {
     expect(chat.history()).toHaveLength(0);
   });
 
+  it("leaves U+0000 out of a line: nobody sees it, and the database can not keep it", () => {
+    const chat = new LobbyChat({ clock: () => 0, filterText: (text) => text.replace("darn", "****") });
+    expect(chat.submit("p1", "#11111", " \0 hello \0")).toMatchObject({ ok: true, message: { text: "hello" } });
+    expect(chat.submit("p1", "#11111", "da\0rn")).toMatchObject({ ok: true, message: { text: "****" } });
+    expect(chat.submit("p1", "#11111", " \0 ")).toMatchObject({ ok: false, code: "INVALID_MESSAGE" });
+  });
+
   it("rejects messages longer than the limit with INVALID_MESSAGE", () => {
     const chat = makeChat({ maxLength: 5 });
     expect(chat.submit("p1", "#11111", "123456")).toMatchObject({ ok: false, code: "INVALID_MESSAGE" });

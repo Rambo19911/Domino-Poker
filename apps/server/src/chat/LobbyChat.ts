@@ -1,4 +1,4 @@
-import type { ChatMessage } from "@domino-poker/shared";
+import { storableText, type ChatMessage } from "@domino-poker/shared";
 
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 import type { SaidTexts } from "./SaidTexts.js";
@@ -108,7 +108,8 @@ export class LobbyChat {
    * HTML-escaping radītu dubultu escaping (lietotājs redzētu `&lt;`).
    */
   submit(authorPlayerId: string, authorDisplayId: string, rawText: string): ChatSubmitResult {
-    const text = rawText.trim();
+    // The database has to keep the line as it is shown. U+0000 is seen by nobody, so the line goes on without it.
+    const text = storableText(rawText.replaceAll("\0", "")).trim();
     if (text === "") {
       return { ok: false, code: "INVALID_MESSAGE", reason: "Chat message must not be empty." };
     }

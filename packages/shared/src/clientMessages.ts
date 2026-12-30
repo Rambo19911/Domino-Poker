@@ -25,10 +25,13 @@ export const BOT_ID_PREFIX = "bot:";
  */
 export const maxChatTextLength = 1000;
 /**
- * Whether the database keeps a text as it is. PostgreSQL has no U+0000 in any text, and `jsonb` refuses half of a
- * surrogate pair as well; in a column of text either database makes another character of such a half.
+ * A text as the database can keep it. PostgreSQL has no U+0000 in any text, and `jsonb` refuses half of a surrogate
+ * pair as well; in a column of text either database makes U+FFFD of such a half, and so does this of both. Nothing the
+ * game gives out has that sign in it: whoever is looked up by such a text is not found.
  */
-export const isStorableText = (text: string): boolean => !/[\0\p{Surrogate}]/u.test(text);
+export const storableText = (text: string): string => text.replace(/[\0\p{Surrogate}]/gu, "\ufffd");
+/** Whether the database keeps a text as it is. */
+export const isStorableText = (text: string): boolean => storableText(text) === text;
 const nonEmpty = z.string().min(1).max(maxIdentifierLength);
 const pip = z.number().int().min(0).max(6);
 // `trim` PIRMS `min(1)`: tikai atstarpju id ir tukšs id un krīt jau pie robežas

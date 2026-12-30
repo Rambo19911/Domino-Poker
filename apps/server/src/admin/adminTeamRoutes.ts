@@ -6,7 +6,7 @@ import { failureKind } from "../cup/failureKind.js";
 import { writeJson } from "../http/httpUtils.js";
 import { readJsonBody } from "../http/readJsonBody.js";
 import type { TeamHouse } from "../teams/TeamHouse.js";
-import { applyAdminCors, clampInt, MAX_ADMIN_BODY_BYTES, requireAdmin, type AdminGuard, type AdminHandler } from "./adminRoutes.js";
+import { applyAdminCors, clampInt, MAX_ADMIN_BODY_BYTES, requireAdmin, writtenByAdmin, type AdminGuard, type AdminHandler } from "./adminRoutes.js";
 
 /** Teams for the admin's panel. All of a team can be looked at but its members' words; only its name, tag and crest can be changed. */
 export interface AdminTeamRoutesOptions extends AdminGuard {
@@ -16,7 +16,7 @@ export interface AdminTeamRoutesOptions extends AdminGuard {
 }
 
 const mendSchema = z
-  .strictObject({ name: z.string().max(200).optional(), tag: z.string().max(200).optional(), resetCrest: z.literal(true).optional(), reason: z.string().trim().min(3).max(300) })
+  .strictObject({ name: z.string().max(200).optional(), tag: z.string().max(200).optional(), resetCrest: z.literal(true).optional(), reason: writtenByAdmin.min(3).max(300) })
   .refine(({ name, tag, resetCrest }) => (name ?? tag ?? resetCrest) !== undefined);
 
 interface Asked {

@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { AVATAR_SIZES, FULL_AVATAR_SIZE, GAME_LANGUAGES, type AvatarSize } from "@domino-poker/shared";
+import { AVATAR_SIZES, FULL_AVATAR_SIZE, GAME_LANGUAGES, isStorableText, storableText, type AvatarSize } from "@domino-poker/shared";
 import { z } from "zod";
 
 import type { LoginSource } from "../admin/AdminStore.js";
@@ -34,7 +34,8 @@ const registerSchema = z.object({
   email: emailField
 });
 const loginSchema = z.object({
-  username: z.string().min(1).max(40),
+  // Looked up, and written down as it was tried.
+  username: z.string().min(1).max(40).transform(storableText),
   password: z.string().min(1).max(200)
 });
 const profileSchema = z.object({
@@ -663,7 +664,7 @@ async function handleAvatarFetch(
     writeJson(response, 404, { error: "not_found" });
     return;
   }
-  if (address.length === 0 || address.length > 64) {
+  if (address.length === 0 || address.length > 64 || !isStorableText(address)) {
     writeJson(response, 404, { error: "not_found" });
     return;
   }

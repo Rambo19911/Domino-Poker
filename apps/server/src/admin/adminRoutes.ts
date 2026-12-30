@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { isIP } from "node:net";
 
-import { SWITCH_KEYS } from "@domino-poker/shared";
+import { isStorableText, SWITCH_KEYS } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { emailField, usernameField } from "../auth/authFields.js";
@@ -67,6 +67,8 @@ const verifySchema = z.object({ code: z.string().regex(/^\d{6}$/u) });
 const COIN_ADJUST_LIMIT = 100_000_000;
 const STATS_LIMIT = 1_000_000;
 const REASON_MAX = 500;
+/** What the admin writes: refused before anything is done if the audit log can not keep it. */
+export const writtenByAdmin = z.string().trim().refine(isStorableText);
 
 /** Fāze 2.1 — konta rediģēšana (vismaz viens lauks). username/email no koplietotā `authFields`. */
 const accountUpdateSchema = z
@@ -81,7 +83,7 @@ const accountUpdateSchema = z
 const statsAdjustSchema = z.object({
   wins: z.number().int().min(0).max(STATS_LIMIT),
   losses: z.number().int().min(0).max(STATS_LIMIT),
-  reason: z.string().trim().min(1).max(REASON_MAX)
+  reason: writtenByAdmin.min(1).max(REASON_MAX)
 });
 
 /** Fāze 2.3 — valūtas korekcija. `adjustmentId` = idempotences atslēga (serveris ģenerē, ja nav). */
@@ -92,7 +94,7 @@ const coinsAdjustSchema = z.object({
     .min(-COIN_ADJUST_LIMIT)
     .max(COIN_ADJUST_LIMIT)
     .refine((d) => d !== 0),
-  reason: z.string().trim().min(1).max(REASON_MAX),
+  reason: writtenByAdmin.min(1).max(REASON_MAX),
   adjustmentId: z.string().uuid().optional()
 });
 
@@ -102,7 +104,7 @@ const resetSchema = z.object({ locale: z.enum(["lv", "en"]).optional() });
 /** Fāze 3.1 — bana ievade. `durationDays` obligāts tikai `temporary` banam. */
 const MAX_BAN_DAYS = 3650;
 const banFields = z.object({
-  reason: z.string().trim().min(1).max(REASON_MAX),
+  reason: writtenByAdmin.min(1).max(REASON_MAX),
   kind: z.enum(["permanent", "temporary"]),
   durationDays: z.number().int().min(1).max(MAX_BAN_DAYS).optional()
 });
@@ -115,8 +117,8 @@ const ipBanSchema = banFields
   .refine((v) => v.kind === "permanent" || v.durationDays !== undefined);
 
 /** Fāze 3.2 — čata moderācija (bloķētais vārds + admin paziņojums). */
-const blockedWordSchema = z.object({ word: z.string().trim().min(1).max(64) });
-const announceSchema = z.object({ text: z.string().trim().min(1).max(REASON_MAX) });
+const blockedWordSchema = z.object({ word: writtenByAdmin.min(1).max(64) });
+const announceSchema = z.object({ text: writtenByAdmin.min(1).max(REASON_MAX) });
 
 export type AdminHandler = (
   request: IncomingMessage,
@@ -1188,7 +1190,7 @@ async function handleUpdateAction(request: IncomingMessage, response: ServerResp
   await writeUpdate(response, options.updates);
 }
 
-const switchChangeSchema = z.strictObject({ key: z.enum(SWITCH_KEYS), on: z.boolean(), reason: z.string().trim().min(3).max(300) });
+const switchChangeSchema = z.strictObject({ key: z.enum(SWITCH_KEYS), on: z.boolean(), reason: writtenByAdmin.min(3).max(300) });
 
 /** GET /admin/switches: every switch, and how busy the server is. */
 async function handleSwitchesView(request: IncomingMessage, response: ServerResponse, options: AdminRoutesOptions, switches: AdminSwitches): Promise<void> {
@@ -1221,7 +1223,7 @@ async function handleSwitchChange(request: IncomingMessage, response: ServerResp
 type CupAction = "resume" | "cancel" | "retry-settlement";
 
 /** Why the admin cancels a cup: it goes to the audit log beside the cancellation. */
-const cupCancelSchema = z.strictObject({ note: z.string().trim().min(1).max(500) });
+const cupCancelSchema = z.strictObject({ note: writtenByAdmin.min(1).max(500) });
 
 /** GET /admin/cup: the latest cups as the admin page shows them. The answer is parsed before it leaves. */
 async function handleCupOverview(request: IncomingMessage, response: ServerResponse, options: AdminRoutesOptions): Promise<void> {

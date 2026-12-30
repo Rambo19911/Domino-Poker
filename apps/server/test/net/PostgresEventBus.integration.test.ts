@@ -135,6 +135,20 @@ describeIfPostgres("PostgresEventBus integration", () => {
     await expect(waitFor(() => received[0])).resolves.toEqual(message);
   });
 
+  it("fans out every line the lobby's chat takes, also one that was cut through an emoji", async () => {
+    const received: ServerEventFanoutMessage[] = [];
+    await receiver.start((message) => received.push(message));
+    const chat = new LobbyChat({ clock: () => 1 });
+
+    for (const text of ["nul\0line", "cut \ud83d"]) {
+      const said = chat.submit("p1", "#12345", text);
+      if (said.ok) await sender.publish({ kind: "broadcast", event: { type: "CHAT_MESSAGE", ...said.message } });
+    }
+
+    await waitFor(() => received[1]);
+    expect(received.map((message) => message.kind === "broadcast" && message.event)).toMatchObject(chat.history());
+  });
+
   it("fans out a session supersede signal between instances", async () => {
     const received: ServerEventFanoutMessage[] = [];
     await receiver.start((message) => received.push(message));

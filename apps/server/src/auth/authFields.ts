@@ -1,3 +1,4 @@
+import { isStorableText } from "@domino-poker/shared";
 import { z } from "zod";
 
 /**
@@ -59,4 +60,5 @@ export const emailField = z
   .trim()
   .min(3)
   .max(254)
-  .regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/u);
+  .regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/u)
+  .refine(isStorableText);

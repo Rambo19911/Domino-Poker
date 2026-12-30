@@ -656,6 +656,26 @@ describe("admin HTTP routes (integration)", () => {
     expect((await mutate("/admin/chat/announce", "POST", { text: "  " }, auth)).status).toBe(400);
   });
 
+  it("refuses a reason, a word or an announcement that the audit log can not keep, before anything is done", async () => {
+    const auth = await signIn();
+    const id = "u-kept";
+    await seedPlayer(storage, { id, username: "Kept" });
+    for (const text of ["odd\0one", "cut \ud83d"]) {
+      for (const [method, path, body] of [
+        ["PATCH", `/admin/players/${id}/stats`, { wins: 1, losses: 1, reason: text }],
+        ["POST", `/admin/players/${id}/coins`, { delta: 5, reason: text }],
+        ["POST", `/admin/players/${id}/ban`, { reason: text, kind: "permanent" }],
+        ["POST", "/admin/bans/ip", { ip: "203.0.113.9", reason: text, kind: "permanent" }],
+        ["POST", "/admin/chat/blocked-words", { word: text }],
+        ["POST", "/admin/chat/announce", { text }]
+      ] as const) {
+        expect((await mutate(path, method, body, auth)).status, path).toBe(400);
+      }
+    }
+    expect(announcements).toEqual([]);
+    expect((await mutate(`/admin/players/${id}/coins`, "POST", { delta: 5, reason: "Kļūda 🁣" }, auth)).status).toBe(200);
+  });
+
   it("3.2 requires CSRF for blocked-word add and announce", async () => {
     const { cookieHeader } = await signIn();
     expect(
