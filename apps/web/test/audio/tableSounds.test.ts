@@ -96,8 +96,8 @@ describe("the moment each table shows", () => {
   it("is a room's or a cup's table: no round before its tiles are dealt, its start until anyone is asked for a bid", () => {
     const empty = { handCount: 0 };
     expect(roomMoment(view({ seats: seatsOf({ 0: empty, 1: empty, 2: empty, 3: empty }) })).round).toBe(0);
-    expect(roomMoment(view())).toMatchObject({ round: 1, tiles: 0, tricks: 0, over: null, fromStart: true });
-    expect(roomMoment(view({ game: { deadlineAt: 1_010_000, turnId: "t1" } })).fromStart).toBe(false);
+    expect(roomMoment(view())).toMatchObject({ round: 1, tiles: 0, tricks: 0, over: null, fromStart: true, isCovered: true });
+    expect(roomMoment(view({ game: { deadlineAt: 1_010_000, turnId: "t1" } }))).toMatchObject({ fromStart: false, isCovered: false });
     expect(roomMoment(view({ seats: seatsOf({ 1: { bid: 2 } }) })).fromStart).toBe(false);
     expect(roomMoment(view({ game: { currentRound: 2 } })).fromStart).toBe(false);
   });

@@ -25,7 +25,8 @@ import { useCrestNews } from "../lib/profile/useCrestNews";
 import { NO_FACES, pokerBotLooks, type SeatFaces, type SeatLooks } from "../lib/seatLooks";
 import { EmblemPicture } from "../lib/store/EmblemPicture";
 import { useLoadout } from "../lib/store/LoadoutContext";
-import { tableEmblem } from "../lib/store/tableEmblem";
+import { spRoundSeen, tableEmblem, type TableEmblem } from "../lib/store/tableEmblem";
+import { useSteadyEmblem } from "../lib/store/useSteadyEmblem";
 import { apiFetchOwned } from "../lib/store/storeApi";
 import { useSpReview } from "../lib/review/useSpReview";
 import type { SpGameResult } from "../lib/sp/spReward";
@@ -330,7 +331,7 @@ export function DominoPokerGame({
 
   const moment = spMoment(gameState, { summary: showRoundSummary, winner: showGameEnd });
   const winner = spWinner(gameState, faces, looks);
-  const emblem = tableEmblem(LOGO_SRC, looks[0]);
+  const emblem = useSteadyEmblem(tableEmblem(LOGO_SRC, looks[0]), lookSeed);
   const victory = useVictory(moment, looks.map((look) => look?.victory), winner, useCueSounds(audio, moment, looks, emblem.item));
   const frame = spLightning(table);
   const { down, play, lightning, onCue } = useLanding(moment, winnerFirst(spPlay(gameState, looks, isBossGame ? BOSS_SLAMS_FROM : undefined)), victory.onCue, frame);
@@ -591,6 +592,7 @@ export function DominoPokerGame({
           faces={faces}
           humanTitle={humanProfile.title}
           looks={looks}
+          emblem={emblem}
           validTileKeys={validTileKeySet}
           recommendedTileKey={recommendedMove?.key ?? null}
           recommendedDeclaredNumber={recommendedMove?.declaredNumber}
@@ -614,7 +616,7 @@ export function DominoPokerGame({
           }}
           aria-label={labels.gameTableLabel}
         >
-          <GameTable gameState={gameState} looks={looks} labels={labels} />
+          <GameTable gameState={gameState} looks={looks} emblem={emblem} labels={labels} />
 
           <PlayerSeat
             gameState={gameState}
@@ -783,15 +785,17 @@ function useCloseWarning(active: boolean): void {
 function GameTable({
   gameState,
   looks,
+  emblem,
   labels
 }: {
   readonly gameState: GameState;
   readonly looks: SeatLooks;
+  readonly emblem: TableEmblem;
   readonly labels: AppStrings;
 }) {
   return (
     <section className="table" aria-label={labels.currentTrickLabel}>
-      <EmblemPicture className="tableLogo" emblem={tableEmblem(LOGO_SRC, looks[0])} />
+      <EmblemPicture className="tableLogo" emblem={emblem} round={spRoundSeen(gameState)} />
       <div className="tableContent">
         {gameState.currentTrick.length === 0 ? (
           gameState.leadTile && gameState.phase === "playing" ? (

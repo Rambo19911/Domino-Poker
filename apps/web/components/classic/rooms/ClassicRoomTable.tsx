@@ -31,7 +31,8 @@ import { classicPlay } from "../../../lib/slam/tablePlay";
 import { classicLightning } from "../../../lib/slam/strike";
 import { TileDown, useLanding } from "../../../lib/slam/useLanding";
 import { EmblemPicture } from "../../../lib/store/EmblemPicture";
-import { tableEmblem, type TableEmblem } from "../../../lib/store/tableEmblem";
+import { tableEmblem, type RoundSeen, type TableEmblem } from "../../../lib/store/tableEmblem";
+import { useSteadyEmblem } from "../../../lib/store/useSteadyEmblem";
 import { useVictory, winnerFirst } from "../../../lib/victory/useVictory";
 import { classicWinner } from "../../../lib/victory/winner";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
@@ -124,7 +125,8 @@ export function ClassicRoomTable({
   const known = sceneOf(room, screen, room.table === null ? now : knownAt(room.table, now), words);
   const moment = momentOf(room, known, screen, now);
   const looks = room.view.seats.map((seat) => ("loadout" in seat ? seat.loadout : undefined));
-  const victory = useVictory(moment, looks.map((look) => look?.victory), classicWinner(known, roomPlaces(room)), useCueSounds(audio, moment, looks, roomEmblem(room).item));
+  const emblem = useSteadyEmblem(tableEmblem(TABLES[rules].mark, ownerLoadout(room.view), looks), matchOf(room));
+  const victory = useVictory(moment, looks.map((look) => look?.victory), classicWinner(known, roomPlaces(room)), useCueSounds(audio, moment, looks, emblem.item));
   const landing = useLanding(moment, known && winnerFirst(classicPlay(known)), victory.onCue, known === null ? undefined : classicLightning(known));
   const scene = played && landedScene(played, landing);
   const phone = viewport.phone;
@@ -182,10 +184,10 @@ export function ClassicRoomTable({
           }
         >
           {scene === null ? (
-            <SeatsStage room={room} screen={screen} at={at} phone={phone} t={t} live={live} />
+            <SeatsStage room={room} emblem={emblem} screen={screen} at={at} phone={phone} t={t} live={live} />
           ) : (
             <TileDown value={landing.down}>
-              <MatchStage room={room} scene={scene} at={at} phone={phone} t={t} locale={locale} live={live} tutorial={tutorial} />
+              <MatchStage room={room} emblem={emblem} scene={scene} at={at} phone={phone} t={t} locale={locale} live={live} tutorial={tutorial} />
             </TileDown>
           )}
           <ReactionsOnTable at={at} phone={phone} rules={rules} />
@@ -214,9 +216,6 @@ function ReactionsOnTable({ at, phone, rules }: { readonly at: TablePlaces; read
 }
 
 const tableLabel = (rules: Rules, t: ClassicTexts, locale: Locale): string => (rules === "fives" ? fivesTexts(locale)("tableLabel") : t("tableLabel"));
-
-/** The emblem of the room's owner, before the match and in it. */
-const roomEmblem = (room: HeldRoom): TableEmblem => tableEmblem(TABLES[rulesOf(room)].mark, ownerLoadout(room.view));
 
 /** The match on the table, while it is the room's stage. */
 function sceneOf(room: HeldRoom, screen: RoomScreen, now: number, words: SeatWords): TableScene | FivesScene | null {
@@ -263,6 +262,7 @@ function matchInPlay<Scene>(scene: Scene | null, room: HeldRoom, now: number): S
 /** The match on the table, with a pill for one who watches it. */
 function MatchStage({
   room,
+  emblem,
   scene,
   at,
   phone,
@@ -272,6 +272,7 @@ function MatchStage({
   tutorial
 }: {
   readonly room: HeldRoom;
+  readonly emblem: TableEmblem;
   readonly scene: TableScene | FivesScene;
   readonly at: TablePlaces;
   readonly phone: boolean;
@@ -293,7 +294,7 @@ function MatchStage({
         t={t}
         locale={locale}
         phone={phone}
-        emblem={roomEmblem(room)}
+        emblem={emblem}
         tutorial={tutorial}
         onTap={(tile) => tapTile(room, live, tile)}
         onEnd={(side) => playAtEnd(room, live, side)}
@@ -382,9 +383,15 @@ function aboveChat(at: TablePlaces, phone: boolean, rules: Rules): TablePlaces {
   return phone ? at : { ...at, panel: { ...at.panel, bottom: TABLES[rules].chatTop - CHAT_DOCK.gap } };
 }
 
+/** The match that is played or was just won; null while the room waits. */
+const matchOf = ({ view }: HeldRoom): string | null => (view.state === "PLAYING" || view.state === "RESULT" ? view.id : null);
+
+const TO_OPEN: RoundSeen = { isToOpen: true, isOver: false };
+
 /** The table before a match: each seat with what it offers, and the room's moment in the middle. */
 function SeatsStage({
   room,
+  emblem,
   screen,
   at,
   phone,
@@ -392,6 +399,7 @@ function SeatsStage({
   live
 }: {
   readonly room: HeldRoom;
+  readonly emblem: TableEmblem;
   readonly screen: RoomScreen;
   readonly at: TablePlaces;
   readonly phone: boolean;
@@ -401,7 +409,7 @@ function SeatsStage({
   const place = (shown: number) => (shown === 0 ? at.me : at.seats[shown as 1 | 2 | 3].profile);
   return (
     <>
-      <EmblemPicture className="classicEmblem classicEmblemDim" emblem={roomEmblem(room)} style={box(at.emblem)} />
+      <EmblemPicture className="classicEmblem classicEmblemDim" emblem={emblem} style={box(at.emblem)} round={TO_OPEN} />
       {screen.seats.map((slot, shown) => (
         <SeatSpot key={slot.seat} slot={slot} at={place(shown)} phone={phone} t={t} roomId={room.view.id} live={live} />
       ))}

@@ -1,0 +1,403 @@
+/* Crest Hologram: the crest of a team in light, in place of the emblem in the middle of a table (lib/crystal/crestHologram.ts).
+   All of it is counted from the middle of the medallion, in pixels of one that is 450 wide, and is made larger or smaller as a whole.
+   Only transform, its single parts and opacity ever move. Its colours are those of its crystal, alike in every look. */
+
+/* It fills the medallion, up to its rim and past it, and is as bright as it was drawn. */
+.crestHologram:is(.tableLogo, .mpmTableLogo) {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.crestHologram:is(.tableLogo, .mpmTableLogo, .classicEmblem) {
+  container-type: size;
+  border-radius: 0;
+  opacity: 1;
+  pointer-events: none;
+}
+
+/* On a phone the crest looks out over the tiles, above the table. */
+.mpmTable:has(.crestHologram) {
+  overflow: visible;
+}
+
+.holo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  /* `tan(atan2())` makes a number of two lengths. */
+  scale: tan(atan2(100cqw, 450px));
+}
+
+.holo,
+.holo * {
+  box-sizing: border-box;
+}
+
+.holo i {
+  position: absolute;
+  display: block;
+  background-repeat: no-repeat;
+}
+
+.holo > div,
+.holoSetting > div,
+.holoRays,
+.holoCone,
+.holoSpecks,
+.holoRun > div {
+  position: absolute;
+}
+
+:is(.holoLit, .holoFlash, .holoEdge, .holoUnder, .holoBed, .holoSaid) {
+  opacity: 0;
+}
+
+:is(.holoLit, .holoFlash, .holoUnder, .holoCrest) {
+  will-change: opacity;
+}
+
+/* Where the foot stands: below the middle, a little larger than it was drawn. */
+.holoFoot,
+.holoLit {
+  transform: translate(0, 108px) scale(1.15);
+}
+
+/* A window that goes round the ring of stones: in it they are lit. */
+.holoRun {
+  left: -230px;
+  top: -230px;
+  width: 460px;
+  height: 460px;
+  opacity: 0.9;
+  mask-image: conic-gradient(from -60deg, transparent, #000 50deg, #000 70deg, transparent 120deg);
+}
+
+.holoRun > div {
+  left: 230px;
+  top: 230px;
+  width: 0;
+  height: 0;
+}
+
+.holoRun i {
+  filter: brightness(1.9) saturate(1.1);
+}
+
+/* The light, counted from the eye in the foot that it comes out of. */
+.holoLight {
+  left: 0;
+  top: 117px;
+}
+
+.holoCone,
+.holoRays {
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+
+/* Drawn smaller than it stands: it has no edges. */
+.holoRays {
+  scale: 2.3;
+  will-change: transform, opacity;
+}
+
+.holoRays > i {
+  translate: 0 -65px;
+}
+
+.holoHalo {
+  left: -215px;
+  top: -400px;
+  width: 430px;
+  height: 430px;
+  background: radial-gradient(closest-side, rgb(150 80 255 / 0.5), rgb(120 50 240 / 0.22) 45%, transparent);
+}
+
+.holoDust {
+  left: -100px;
+  top: -190px;
+  width: 200px;
+  height: 300px;
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, #000 30%, #000 75%, transparent);
+}
+
+.holoSpecks {
+  left: 100px;
+  top: 276px;
+  scale: 1.15;
+}
+
+.holoSpecks > i {
+  scale: 2;
+}
+
+.holoCrest {
+  left: -160px;
+  top: -227px;
+  width: 320px;
+  height: 330px;
+  transform-origin: 50% 0;
+}
+
+.holoWindow,
+.holoBuilt,
+.holoTurn {
+  position: absolute;
+  inset: 0;
+}
+
+/* The crest builds itself in it from below. */
+.holoWindow {
+  overflow: hidden;
+}
+
+.holoBuilt {
+  perspective: 900px;
+}
+
+.holoTurn,
+.holoSpin {
+  transform-style: preserve-3d;
+}
+
+/* As it stands where nothing moves: turned a little, so that its depth is seen. */
+.holoSpin {
+  position: absolute;
+  left: 15px;
+  top: 20px;
+  width: 290px;
+  height: 290px;
+  transform: rotateY(-10deg);
+  will-change: transform;
+}
+
+.holoLayer {
+  inset: 0;
+  background-size: 100%;
+}
+
+/* The body between two layers is light too, only deeper in colour. */
+.holoLayer[data-side] {
+  opacity: 0.55;
+  filter: brightness(0.9) sepia(1) hue-rotate(225deg) saturate(4);
+}
+
+/* Fine lines that run upwards, cut out by the crest, and now and then one bright one. */
+.holoLines {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transform: translateZ(29px);
+  mask: var(--holo-frame) center / 100%, var(--holo-field) center / 100%;
+}
+
+.holoFine {
+  inset: 0 0 -120px;
+  background: repeating-linear-gradient(rgb(20 0 70 / 0.3) 0 1px, transparent 1px 3px, rgb(235 215 255 / 0.16) 3px 4px, transparent 4px 5px);
+}
+
+.holoBand {
+  inset: 0 0 auto;
+  height: 46px;
+  background: linear-gradient(transparent, rgb(240 215 255 / 0.55) 82%, #fff 86%, transparent 90%);
+}
+
+/* The line at which it builds itself. */
+.holoEdge {
+  inset: -14px -20px auto;
+  height: 28px;
+  background: radial-gradient(50% 50% at 50% 50%, #fff, rgb(215 160 255 / 0.85) 22%, transparent);
+}
+
+.holoFlash {
+  left: -200px;
+  top: -262px;
+  width: 400px;
+  height: 400px;
+  background: radial-gradient(closest-side, rgb(235 205 255 / 0.7), rgb(160 85 255 / 0.4) 40%, transparent);
+}
+
+/* The plain felt, with the same light on it as the medallion has. */
+.holoUnder,
+.holoSaid {
+  left: -199px;
+  top: -199px;
+  width: 398px;
+  height: 398px;
+  background: radial-gradient(circle 318px, var(--felt), var(--overlay));
+}
+
+/* Where the row of tiles lies. */
+.holoUnder {
+  border-radius: 50%;
+  mask-image: linear-gradient(transparent 21%, #000 31%, #000 72%, transparent 78%);
+}
+
+/* Where the line about the trick stands. */
+.holoSaid {
+  mask-image: radial-gradient(105px 30px at 50% 64px, #000 68%, transparent);
+}
+
+/* The place of one player's tile on a phone, up to the rim of the medallion. */
+.holoBed {
+  --at: calc(50% - var(--x)) calc(50% - var(--y));
+
+  left: calc(var(--x) - 68px);
+  top: calc(var(--y) - 116px);
+  width: 136px;
+  height: 232px;
+  background: radial-gradient(circle 318px at var(--at), var(--felt), var(--overlay));
+  mask:
+    linear-gradient(90deg, transparent, #000 9px calc(100% - 9px), transparent),
+    linear-gradient(transparent, #000 9px calc(100% - 9px), transparent),
+    radial-gradient(circle at var(--at), #000 226px, transparent 228px);
+  mask-composite: intersect;
+}
+
+.holoBed[data-slot="S"] {
+  --x: 0px;
+  --y: 117px;
+}
+
+.holoBed[data-slot="W"] {
+  --x: -142px;
+  --y: 0px;
+}
+
+.holoBed[data-slot="N"] {
+  --x: 0px;
+  --y: -113px;
+}
+
+.holoBed[data-slot="E"] {
+  --x: 143px;
+  --y: 0px;
+}
+
+/* What of it gives way to the tiles, how fast, and how long it waits before that: it comes back slowly, and not between two tricks. */
+.holoSetting,
+.holoFoot,
+.holoLight,
+.holoDust,
+.holoCrest,
+.holoUnder {
+  transition: var(--holo-takes, 1s) ease-in-out var(--holo-waits, 0.9s);
+  transition-property: opacity, translate, scale;
+}
+
+.holoSetting,
+.holoFoot {
+  opacity: var(--holo-body, 1);
+}
+
+.holoLight {
+  opacity: var(--holo-light, 1);
+}
+
+.holoDust {
+  opacity: var(--holo-dust, 1);
+}
+
+.holoCrest {
+  opacity: var(--holo-crest, 1);
+  translate: 0 var(--holo-rise, 0px);
+  scale: var(--holo-size, 1);
+}
+
+/* On a phone the empty places would be seen as a cross once the tiles are gone: they go with them. */
+.holoBed,
+.holoSaid {
+  transition: opacity 0.4s ease-in-out;
+}
+
+/* Under a tile is the plain felt, for a trump and an ace are seen through, and light would be read as their pips. The light grows low,
+   and the crest rises, smaller, so that its head looks out over the tiles. */
+:is(.table:has(.playedWrap), .mpmTable:has(~ .mpmTrickTile)) > .crestHologram {
+  --holo-takes: 0.4s;
+  --holo-waits: 0s;
+  --holo-light: 0.45;
+  --holo-dust: 0;
+  --holo-crest: 0.86;
+  --holo-rise: -40px;
+  --holo-size: 0.74;
+}
+
+.mpmTable:has(~ .mpmTrickTile) > .crestHologram {
+  --holo-rise: -240px;
+  --holo-size: 0.72;
+}
+
+/* Between the player over there and the word about the trick there is less room. */
+.mpmTable:has(~ .mpmTableTopLabel):has(~ .mpmTrickTile) > .crestHologram {
+  --holo-rise: -262px;
+  --holo-size: 0.62;
+}
+
+.table:has(.playedWrap) .holoUnder,
+.table:has(.trickInfo) .holoSaid,
+.mpmTable:has(~ .mpmTrickTile[data-slot="S"]) .holoBed[data-slot="S"],
+.mpmTable:has(~ .mpmTrickTile[data-slot="W"]) .holoBed[data-slot="W"],
+.mpmTable:has(~ .mpmTrickTile[data-slot="N"]) .holoBed[data-slot="N"],
+.mpmTable:has(~ .mpmTrickTile[data-slot="E"]) .holoBed[data-slot="E"] {
+  opacity: 1;
+}
+
+/* A round is over: no trick follows, and the crest is to be whole as it turns about itself. */
+.crestHologram[data-over] {
+  --holo-takes: 0.6s;
+  --holo-waits: 0s;
+}
+
+/* The line of Classic Domino and All Fives runs over all of it, with numbers and empty places at its ends: it stays where it is, and
+   shines lower. The tile that opens the match lies on it alone, and then it is as bright as ever. */
+.crestHologram:has(~ .classicLine :is(.classicLineTile ~ .classicLineTile, .classicSlot, .fivesEnd)) {
+  --holo-takes: 0.4s;
+  --holo-waits: 0s;
+  --holo-body: 0.45;
+  --holo-light: 0.3;
+  --holo-dust: 0;
+  --holo-crest: 0.45;
+  --holo-lit: hidden;
+}
+
+.holoLit {
+  visibility: var(--holo-lit, visible);
+}
+
+/* What is read and pressed there has a dark ground of its own, as the line about a trick has. */
+.crestHologram ~ .classicLine .classicSlot {
+  isolation: isolate;
+}
+
+.crestHologram ~ .classicLine :is(.fivesEnd, .classicSlot)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+}
+
+.crestHologram ~ .classicLine .fivesEnd::before {
+  inset: calc(50% - 0.75em);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--overlay-rgb) / 0.94) 65%, transparent);
+}
+
+.crestHologram ~ .classicLine .classicSlot::before {
+  inset: 0;
+  background: rgb(var(--overlay-rgb) / 0.6);
+}
+
+/* Before the table opens it is switched off: only its foot is there, in the dark. Not by an opacity that comes back slowly. */
+.crestHologram[data-off] :is(.holoSetting, .holoLight, .holoDust, .holoCrest) {
+  visibility: hidden;
+}
+
+.crestHologram[data-off] .holoFoot > i {
+  opacity: 0.2;
+}

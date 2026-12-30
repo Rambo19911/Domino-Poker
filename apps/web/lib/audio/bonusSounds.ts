@@ -19,14 +19,11 @@ export function bonusSounds(worn: readonly string[]): readonly BonusSound[] {
   return Object.entries(BONUS_SOUNDS).flatMap(([bonus, sounds]) => (worn.includes(bonus) && stillOf(bonus) === undefined ? sounds : []));
 }
 
-/**
- * What is heard over a deal: frost over the backs, once however many wear it, and the hologram as it is switched on.
- * `emblem`: the item in the middle of the table. `opens`: the table opens with this deal.
- */
-export function dealSounds(looks: readonly (PublicLoadout | undefined)[], emblem: string | undefined, opens: boolean): readonly BonusSound[] {
-  const hasFrost = looks.some((look) => isWorn(look?.back, "reward.back.frozen-crest"));
-  return [...(hasFrost ? (["frozenCrest"] as const) : []), ...(opens && isWorn(emblem, "reward.emblem.crest-hologram") ? (["crestHologram"] as const) : [])];
-}
+/** What is heard over a deal: frost over the backs, once however many wear it. */
+export const dealSounds = (looks: readonly (PublicLoadout | undefined)[]): readonly BonusSound[] => (looks.some((look) => isWorn(look?.back, "reward.back.frozen-crest")) ? ["frozenCrest"] : []);
+
+/** What is heard as a table opens: the hologram as it is switched on. `emblem`: the item in the middle of the table. */
+export const openingSounds = (emblem: string | undefined): readonly BonusSound[] => (isWorn(emblem, "reward.emblem.crest-hologram") ? ["crestHologram"] : []);
 
 /** How fast the one glass is played for a tile, and so how high it rings. The tones are of the scale of all the bonuses. */
 const TONES = [0.6674, 0.7492, 0.8909, 1, 1.4983, 1.7818, 2] as const;

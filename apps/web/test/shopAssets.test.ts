@@ -41,6 +41,8 @@ const FILES: readonly ShopFile[] = [
   // One stone for a whole hand, in pieces: only who meets it at a table loads it.
   { file: "back/frozen-crest.webp", maxKB: 280, size: [1454, 1027], alpha: true },
   { file: "back/frozen-crest-tile.webp", maxKB: 20, size: [205, 365], alpha: true },
+  // What the crest of a team stands in, in the middle of a table, in pieces.
+  { file: "emblem/crest-hologram.webp", maxKB: 200, size: [924, 1615], alpha: true },
   // The gate through which its player comes to a table, in pieces, and as it stands open.
   { file: "entrance/grand-entrance.webp", maxKB: 280, size: [1500, 975], alpha: true },
   { file: "entrance/grand-entrance-open.webp", maxKB: 40, size: [379, 438], alpha: true },
@@ -372,8 +374,15 @@ describe("shop art", () => {
     expect(artPathsOf("slam").filter((path) => path.includes("stones"))).toEqual([]);
   });
 
+  it("shows Crest Hologram by a picture with a crest in it, and loads its pieces ahead for nobody but who wears it", () => {
+    const worn = "reward.emblem.crest-hologram";
+    expect([artPath(worn), picturePath(worn), cardPicture("medallion", getWearable(worn) ?? null)]).toEqual(["/assets/shop/emblem/crest-hologram.webp", "/assets/teams/bonus/B04-crest-hologram.avif", { src: "/assets/teams/bonus/B04-crest-hologram.avif" }]);
+    expect(isPublicFile(picturePath(worn))).toBe(true);
+    expect(artPathsOf("emblem").filter((path) => path.includes("hologram"))).toEqual([]);
+  });
+
   it("has a still picture for all that the crystal of a team opens and the game does not draw yet, small enough to come as it is asked for, and none for anything else", () => {
-    const drawn = ["reward.back.frozen-crest", "reward.plate.crystal", "reward.slam.crystal", "reward.entrance.grand", "reward.theme.crystal-cave"];
+    const drawn = ["reward.back.frozen-crest", "reward.plate.crystal", "reward.emblem.crest-hologram", "reward.slam.crystal", "reward.entrance.grand", "reward.theme.crystal-cave"];
     const toCome = CRYSTAL_BONUSES.filter(({ id }) => !drawn.includes(id));
     for (const { id } of toCome) {
       const still = stillOf(id);

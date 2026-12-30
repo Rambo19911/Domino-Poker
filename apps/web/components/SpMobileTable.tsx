@@ -28,9 +28,8 @@ import { MobileRoundCount } from "./MobileRoundCount";
 import { BotMark } from "./cup/BotMark";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { PlayerName } from "./PlayerName";
-import { LOGO_SRC } from "../lib/site";
 import { EmblemPicture } from "../lib/store/EmblemPicture";
-import { tableEmblem } from "../lib/store/tableEmblem";
+import { spRoundSeen, type TableEmblem } from "../lib/store/tableEmblem";
 
 type SpPlayer = GameState["players"][number];
 
@@ -51,6 +50,7 @@ export function SpMobileTable({
   faces,
   humanTitle,
   looks,
+  emblem,
   validTileKeys,
   recommendedTileKey = null,
   recommendedDeclaredNumber,
@@ -70,6 +70,8 @@ export function SpMobileTable({
   readonly faces: SeatFaces;
   readonly humanTitle: string | null;
   readonly looks: SeatLooks;
+  /** The picture in the table's centre. */
+  readonly emblem: TableEmblem;
   readonly validTileKeys: ReadonlySet<string>;
   readonly recommendedTileKey?: string | null;
   /** A4: ieteiktais pieteiktais pips vedumam (rādīts uz ieteiktā kauliņa); undefined = nav. */
@@ -119,7 +121,7 @@ export function SpMobileTable({
           aria-label={t.currentTrickLabel}
           style={centerBox(MP_MOBILE_POS.table, MP_MOBILE_SIZE.tablePx, MP_MOBILE_SIZE.tableAspect)}
         >
-          <EmblemPicture className="mpmTableLogo" emblem={tableEmblem(LOGO_SRC, looks[0])} />
+          <EmblemPicture className="mpmTableLogo" emblem={emblem} round={spRoundSeen(gameState)} />
         </section>
 
         {showLeadInfo && (gameState.isTrumpLead || gameState.isAceLead) ? (
@@ -137,6 +139,7 @@ export function SpMobileTable({
             <div
               key={`${play.playerIndex}-${play.tile.side1}-${play.tile.side2}`}
               className="mpmTrickTile"
+              data-slot={slot}
               style={centerPoint(MP_MOBILE_POS.trick[slot])}
             >
               <DominoTileView tile={play.tile} isPlayable look={looks[play.playerIndex]} />

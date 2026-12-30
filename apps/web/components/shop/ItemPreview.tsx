@@ -136,11 +136,11 @@ function PictureAlone({ item }: PreviewProps) {
 
 /** The middle of a table, and who has opened the room it is in: the emblem is as bright as the whole table sees it there. */
 function EmblemPreview({ item, player }: PreviewProps) {
-  const emblem = tableEmblem(LOGO_SRC, { medallion: item?.id });
+  const emblem = tableEmblem(LOGO_SRC, { ...useLoadout(), medallion: item?.id });
   return (
     <>
       <div className="table">
-        <EmblemPicture key={emblem.src} className="tableLogo shopPreviewArt" emblem={emblem} />
+        <EmblemPicture key={emblem.src} className="tableLogo shopPreviewArt" emblem={emblem} opens />
       </div>
       <span className="shopPreviewPlayer">
         <img src={player.avatarSrc} alt="" draggable={false} />

@@ -327,7 +327,7 @@ describe("what the crystal of a team opens", () => {
     for (const bonus of ALL) {
       await open(bonus);
       const isDrawn = DRAWN.includes(bonus);
-      const picture = expect.stringMatching(isDrawn ? /^\/assets\/(?:shop\/[a-z-]+\/[a-z-]+\.webp|seasons\/crystal-cave\/look-cup\.avif\?v=1)$/u : new RegExp(`^/assets/teams/bonus/B${String(bonus.level - 20).padStart(2, "0")}-[a-z-]+\\.avif$`, "u"));
+      const picture = expect.stringMatching(isDrawn ? /^\/assets\/(?:shop\/[a-z-]+\/[a-z-]+\.webp|teams\/bonus\/B04-crest-hologram\.avif|seasons\/crystal-cave\/look-cup\.avif\?v=1)$/u : new RegExp(`^/assets/teams/bonus/B${String(bonus.level - 20).padStart(2, "0")}-[a-z-]+\\.avif$`, "u"));
       expect(card(bonus.name).textContent, bonus.name).toBe(`${shownBy(bonus, setup.balance === null ? "You" : undefined)}${bonus.name}LockedLevel ${bonus.level}`);
       expect([...card(bonus.name).querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(bonus === PLATE ? [] : [picture]);
       if (!isDrawn) expect([...panel().querySelectorAll(".shopPreview img")].map((img) => img.getAttribute("src"))).toEqual([picture]);

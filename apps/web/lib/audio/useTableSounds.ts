@@ -1,16 +1,16 @@
 "use client";
 
 import type { PublicLoadout } from "@domino-poker/shared";
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 import { effectsAllowed } from "../effects/motion";
-import { tellDeal } from "../slam/dealt";
+import { tellDeal, tellOpening } from "../slam/dealt";
 import { slamFx } from "../slam/effects";
 import type { SlamCue } from "../slam/player";
 import { tableEffects } from "../tableEffects";
 import { useUniformTiles } from "../uniformTiles";
 import type { AudioSettings } from "../useAudioSettings";
-import { bonusSounds, dealSounds } from "./bonusSounds";
+import { bonusSounds, dealSounds, openingSounds } from "./bonusSounds";
 import { soundEffects } from "./soundEffects";
 import { SoundQueue } from "./soundQueue";
 import type { TableMoment } from "./tableMoment";
@@ -67,9 +67,6 @@ type Looks = readonly (PublicLoadout | undefined)[];
 /** What the bonuses of a table are heard by. */
 interface BonusTable {
   readonly looks: Looks;
-  readonly emblem: string | undefined;
-  /** Nothing was played at it yet. */
-  readonly isOpening: boolean;
   /** Every tile is drawn alike, whatever its player wears. */
   readonly isUniform: boolean;
 }
@@ -83,10 +80,38 @@ function useBonusSounds(moment: TableMoment | null, looks: Looks, emblem: string
     if (tableEffects.on() && effectsAllowed()) for (const item of items) void slamFx(item)?.load?.();
   }, [worn]);
 
-  const now: BonusTable = { looks, emblem, isOpening: useIsOpening(moment), isUniform: useUniformTiles() };
+  const now: BonusTable = { looks, isUniform: useUniformTiles() };
   const table = useRef(now);
   table.current = now;
-  return useCallback((cue) => playBonus(cue, table.current), []);
+  const open = useOpening(moment, emblem);
+  return useCallback(
+    (cue) => {
+      playBonus(cue, table.current);
+      if (cue.cue === "deal" && cue.heard) open();
+    },
+    [open]
+  );
+}
+
+/** Opens the table with its first deal: at once, or where a window that counts to the start lies over its middle, as that goes. */
+function useOpening(moment: TableMoment | null, emblem: string | undefined): () => void {
+  const isCovered = moment?.isCovered === true;
+  const now = { emblem, isCovered, isOpening: useIsOpening(moment) };
+  const table = useRef(now);
+  table.current = now;
+
+  const isToOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (isCovered || !isToOpen.current) return;
+    isToOpen.current = false;
+    if (!document.hidden) openTable(table.current.emblem);
+  }, [isCovered]);
+  return useCallback(() => {
+    const { emblem, isCovered, isOpening } = table.current;
+    if (!isOpening) return;
+    if (isCovered) isToOpen.current = true;
+    else openTable(emblem);
+  }, []);
 }
 
 const itemsOf = (looks: Looks): readonly string[] => [...new Set(looks.flatMap((look) => Object.values(look ?? {})))].filter((item) => typeof item === "string");
@@ -99,13 +124,20 @@ function useIsOpening(moment: TableMoment | null): boolean {
 }
 
 /** They come with a picture that moves, and so not for who wants less motion. What is drawn over a deal begins with its sound. */
-function playBonus({ cue, heard, tone }: SlamCue, { looks, emblem, isOpening, isUniform }: BonusTable): void {
+function playBonus({ cue, heard, tone }: SlamCue, { looks, isUniform }: BonusTable): void {
   if (!heard || !effectsAllowed()) return;
   if (cue === "deal") {
     tellDeal();
-    for (const sound of dealSounds(looks, emblem, isOpening)) soundEffects.play(sound);
+    for (const sound of dealSounds(looks)) soundEffects.play(sound);
   }
   if (tone !== undefined && !isUniform) soundEffects.play("livingCrystal", { rate: tone });
+}
+
+/** What is switched on as the table opens is seen and heard together. */
+function openTable(emblem: string | undefined): void {
+  if (!effectsAllowed()) return;
+  tellOpening();
+  for (const sound of openingSounds(emblem)) soundEffects.play(sound);
 }
 
 /** What the points of each tile that has not hit the table yet will sound like, the first played first; `null` for a tile without any. */

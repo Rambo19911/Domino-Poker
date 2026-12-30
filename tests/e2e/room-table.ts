@@ -12,8 +12,12 @@ export type Tile = readonly [number, number];
 
 /** One moment of a round, seen by Marta in seat 0. */
 export interface RoomMoment {
+  /** Of the seven rounds: the last while it is left out. */
+  readonly round?: number;
   /** The tricks finished before this one. */
   readonly done: number;
+  /** A trump leads this trick. */
+  readonly trumpLead?: boolean;
   /** The tiles of this trick so far, in the order they came, from the seat `first`. */
   readonly trick: readonly Tile[];
   readonly first?: number;
@@ -35,15 +39,15 @@ export interface RoomMoment {
 const tileOf = ([side1, side2]: Tile) => ({ side1, side2 });
 
 function snapshotOf(moment: RoomMoment, seq: number, people: readonly Partial<RoomSeatView>[]): ServerEvent {
-  const { done, trick, first = 1, hand, turn, taker = 0, bids = [2, 2, 2, 2], taken = [0, 0, 0, 0], dealer = 0, auto = [], ended = false } = moment;
+  const { round = 7, done, trumpLead = false, trick, first = 1, hand, turn, taker = 0, bids = [2, 2, 2, 2], taken = [0, 0, 0, 0], dealer = 0, auto = [], ended = false } = moment;
   // With its fourth tile a trick is counted and off the table: the client holds it there by itself.
   const whole = trick.length === 4;
   const plays = trick.map((tile, nth) => ({ playerIndex: (first + nth) % 4, tile: tileOf(tile), ...(nth === 0 && tile[0] !== tile[1] ? { declaredNumber: tile[0] } : {}) }));
   const tricks = done + (whole ? 1 : 0);
   const [lead] = trick;
   const snapshot = {
-    gameId: "r1", phase: ended ? "gameEnd" : tricks === 7 ? "roundEnd" : "playing", currentRound: 7, totalRounds: 7, dealerIndex: dealer, currentPlayerIndex: turn ?? taker, trickLeaderIndex: first,
-    isTrumpLead: false, isAceLead: false, ...(!whole && lead !== undefined ? { leadTile: tileOf(lead), requiredNumber: lead[0] } : {}),
+    gameId: "r1", phase: ended ? "gameEnd" : tricks === 7 ? "roundEnd" : "playing", currentRound: round, totalRounds: 7, dealerIndex: dealer, currentPlayerIndex: turn ?? taker, trickLeaderIndex: first,
+    isTrumpLead: trumpLead, isAceLead: false, ...(!whole && lead !== undefined ? { leadTile: tileOf(lead), requiredNumber: lead[0] } : {}),
     currentTrick: whole ? [] : plays,
     completedTricks: Array.from({ length: tricks }, () => (whole ? plays : [])),
     trickWinners: Array.from({ length: tricks }, () => taker), trickValidations: [],

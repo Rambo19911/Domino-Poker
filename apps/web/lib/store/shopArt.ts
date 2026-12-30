@@ -77,6 +77,11 @@ export const isFrozenCrest = (id: string | undefined): boolean => id === FROZEN_
 const CRYSTAL_PLATE = "reward.plate.crystal";
 export const CRYSTAL_PLATE_SHEET = `${ROOT}/nameplate/crystal-nameplate.webp`;
 
+/** What the crystal of a team opens for the middle of a table: a crest that stands in light, over a foot out of the pieces of one sheet (`lib/crystal/crestHologram.ts`). */
+const CREST_HOLOGRAM = "reward.emblem.crest-hologram";
+export const CREST_HOLOGRAM_SHEET = `${ROOT}/emblem/crest-hologram.webp`;
+export const isCrestHologram = (id: string | undefined): boolean => id === CREST_HOLOGRAM;
+
 /** What the crystal of a team opens for the way to a table: a gate, built of the pieces of one sheet (`lib/entrance/gatePieces.ts`). */
 const GRAND_ENTRANCE = "reward.entrance.grand";
 export const GRAND_ENTRANCE_SHEET = `${ROOT}/entrance/grand-entrance.webp`;
@@ -153,6 +158,7 @@ export function lookName(kind: StoreItemKind, id: string | undefined): string | 
 /** What is drawn out of a sheet of pieces. */
 const SHEETS: ReadonlyMap<string, string> = new Map([
   [FROZEN_CREST, FROZEN_CREST_SHEET],
+  [CREST_HOLOGRAM, CREST_HOLOGRAM_SHEET],
   [GRAND_ENTRANCE, GRAND_ENTRANCE_SHEET]
 ]);
 
@@ -169,7 +175,6 @@ const BONUSES = "/assets/teams/bonus";
  */
 const STILLS: ReadonlyMap<string, string> = new Map([
   ["reward.frame.living", `${BONUSES}/B03-living-frame.avif`],
-  ["reward.emblem.crest-hologram", `${BONUSES}/B04-crest-hologram.avif`],
   ["reward.mat.living-crystal", `${BONUSES}/B07-living-crystal.avif`],
   ["reward.victory.crystal", `${BONUSES}/B08-crystal-victory.avif`],
   ["reward.eye.crystal", `${BONUSES}/B10-crystal-eye.avif`]
@@ -184,13 +189,14 @@ export function stillOf(id: string): string | undefined {
 export const isDrawn = (item: StoreItem | null): boolean => item === null || stillOf(item.id) === undefined;
 
 /**
- * Those that are not shown by themselves as they are on their card. Three are drawn out of a sheet: one tile of the stone, a
- * plate for its box, where nobody's name is on it, and the gate as it stands open. Crystal Cave is shown by views of the game,
- * which would lie in the box with a frame round them.
+ * Those that are not shown by themselves as they are on their card. Four are drawn out of a sheet: one tile of the stone, a
+ * plate for its box, where nobody's name is on it, the hologram with a crest in it, and the gate as it stands open. Crystal
+ * Cave is shown by views of the game, which would lie in the box with a frame round them.
  */
 const ALONE: ReadonlyMap<string, string> = new Map([
   [FROZEN_CREST, `${ROOT}/back/frozen-crest-tile.webp`],
   [CRYSTAL_PLATE, `${BONUSES}/B02-crystal-nameplate.avif`],
+  [CREST_HOLOGRAM, `${BONUSES}/B04-crest-hologram.avif`],
   [GRAND_ENTRANCE, `${ROOT}/entrance/grand-entrance-open.webp`],
   ["reward.theme.crystal-cave", `${BONUSES}/B09-crystal-cave.avif`]
 ]);

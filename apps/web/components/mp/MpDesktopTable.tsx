@@ -8,7 +8,7 @@ import type { PublicLoadout } from "@domino-poker/shared";
 import type { AppStrings } from "../../lib/i18n";
 import { avatarUrl } from "../../lib/auth/avatarUrl";
 import { titleLabel } from "../../lib/auth/titleLabel";
-import { playerLoadout, type MpGameTableView, type MpTableSeat, type MpTrickPlay, type VisualSeat } from "../../lib/mp/gameTableView";
+import { playerLoadout, roundSeen, type MpGameTableView, type MpTableSeat, type MpTrickPlay, type VisualSeat } from "../../lib/mp/gameTableView";
 import { chestForPot } from "../../lib/mp/potChest";
 import type { StageContainLayout } from "../../lib/mp/desktopStage";
 import { eyeAt, type ShownEye } from "../../lib/eye/useShownEye";
@@ -229,7 +229,7 @@ function MpTableCenter({
   const showLeadInfo = !frozen && table.leadTile !== undefined && table.phase === "playing";
   return (
     <section className="table" aria-label={t.currentTrickLabel}>
-      <EmblemPicture className="tableLogo" emblem={emblem} />
+      <EmblemPicture className="tableLogo" emblem={emblem} round={roundSeen(table, hasTrick)} />
       <div className="tableContent">
         {showLeadInfo ? <MpTrickInfo labels={t} table={table} /> : null}
         {hasTrick ? (

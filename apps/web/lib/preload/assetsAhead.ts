@@ -12,10 +12,11 @@ import { WHEEL_PICTURES } from "../daily/wheelArt";
 import { badgeAssetPath } from "../leaderboard/badgeAsset";
 import { POT_CHEST_TIERS } from "../mp/potChest";
 import { PARCEL_PICTURES } from "../parcels/parcelFiles";
-import { artPath, artPathsOf, cardPicture, clubScenePath, COIN_PICTURE, sageLoopPath, SMALL_FRAME_PATHS, stickerPath, tabArtPath, themeArt } from "../store/shopArt";
+import { artPath, artPathsOf, cardPicture, clubScenePath, COIN_PICTURE, isCrestHologram, sageLoopPath, SMALL_FRAME_PATHS, stickerPath, tabArtPath, themeArt } from "../store/shopArt";
 import { onShow, SHOP_ITEMS, SHOP_TABS } from "../store/shopTabs";
 import { RING, ringAhead, type RingBonus } from "../teams/bonuses";
 import { SAFE } from "../teams/brand";
+import { wornCrestParts } from "../teams/crestDrawing";
 import type { TeamAhead } from "../teams/crystal";
 import { crystalGrowth, crystalPictures, LAMP_LIGHT } from "../teams/crystalPictures";
 import { FILMS } from "../teams/films";
@@ -66,6 +67,9 @@ const piecesOf = (drawn: readonly string[]): readonly string[] => [
 /** What the look of a season or of Crystal Cave leaves on every window, for who has that look on: the scenes that are drawn are then its own. */
 const capsOf = (drawn: readonly string[]): readonly string[] =>
   SCENE_LOOKS.map((look) => `/assets/seasons/${look}`).flatMap((folder) => (drawn.some((path) => path.startsWith(`${folder}/`)) ? `${folder}/cap.avif?v=1` : []));
+
+/** The hologram of a team's crest is made of its parts, as the table opens. */
+const crestInLight = ({ medallion, crest }: PublicLoadout): readonly string[] => (isCrestHologram(medallion) && crest !== undefined ? wornCrestParts(crest.code) : []);
 
 const parcelsOf = (hasAccount: boolean, files: EffectFiles): readonly string[] =>
   hasAccount ? [...PARCEL_PICTURES, ...PLACE_SOUNDS.parcel.flatMap((name) => files[name])] : [];
@@ -123,6 +127,7 @@ export function assetsAhead({ hasAccount, worn, sound, season, drawn, moves, isP
     ...piecesOf(drawn),
     ...capsOf(drawn),
     ...wornPictures,
+    ...crestInLight(worn),
     ...AVATAR_IDS.map(avatarFilePath),
     ...SMALL_FRAME_PATHS,
     ...artPathsOf("back"),

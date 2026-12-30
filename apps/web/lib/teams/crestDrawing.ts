@@ -72,6 +72,14 @@ export const crestLayers = (design: CrestDesign): Promise<CrestLayers<Picture>> 
 /** The parts of the crest a player wears (`useWornCrest`), for an effect that draws each by itself. The whole crest on a canvas is its picture (`wornCrestAddress`). */
 export const wornCrestLayers = (code: string): Promise<CrestLayers<Picture>> => crestLayers(parseCrest(code)!);
 
+/** The addresses of the parts of that crest; none for one that this page cannot read. */
+export function wornCrestParts(code: string): readonly string[] {
+  const design = parseCrest(code);
+  if (design === undefined) return [];
+  const { shield, pattern, figure, frame, laurel } = crestFiles(design, true);
+  return [shield.light, shield.gloss, pattern?.light, pattern?.gloss, figure, frame, laurel].flatMap((file) => (file ? partAddress(file) : []));
+}
+
 async function layersOf(design: CrestDesign, { size, without }: HowToDraw): Promise<CrestLayers<Picture>> {
   const files = crestFiles(design, true);
   const read = (file: string): Promise<Picture> => SHELVES[size].get(file);

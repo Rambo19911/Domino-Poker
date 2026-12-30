@@ -3,6 +3,7 @@ import type { DominoTile, GameState, Player, RevealedTile } from "@domino-poker/
 import { publicLoadoutSchema, seatGiftSchema, type PublicKey, type PublicLoadout, type RankBadgeId, type RoomSeatView, type RoomView, type SeatGift, type TitleId } from "@domino-poker/shared";
 
 import { eyeOf, type EyeView } from "../eye/view";
+import type { RoundSeen } from "../store/tableEmblem";
 import type { VictoryWinner } from "../victory/winner";
 import type { GameSnapshot } from "./clientView";
 
@@ -157,6 +158,22 @@ export function playerLoadout({ seats }: MpGameTableView, { gameSeatIndex }: MpT
 /** What the room's host wears; nothing for a guest, and when a bot plays the host's seat. */
 export function hostLoadout({ seats }: Pick<MpGameTableView, "seats">): PublicLoadout | undefined {
   return seats.find((seat) => seat.isHost && !seat.isAI)?.loadout;
+}
+
+/** Nobody has been asked for a bid yet: in a room of Domino Poker a window that counts to the start lies over the middle of the table. */
+export const isBeforeStart = ({ currentRound, completedTrickCount, trick, deadlineAt, seats }: MpGameTableView): boolean =>
+  currentRound === 1 && completedTrickCount === 0 && trick.length === 0 && deadlineAt === undefined && seats.every(({ bid }) => bid < 0);
+
+/** What the emblem in the middle is told of the round. `hasTrick`: tiles lie on it still. */
+export const roundSeen = (table: MpGameTableView, hasTrick: boolean): RoundSeen => ({
+  isToOpen: isBeforeStart(table),
+  tricks: table.completedTrickCount,
+  isOver: !hasTrick && (table.phase === "roundEnd" || table.phase === "gameEnd")
+});
+
+/** What the people at the table wear, from the room's first seat on: alike for whoever looks at it. */
+export function seatedLoadouts({ seats }: Pick<MpGameTableView, "seats">): readonly (PublicLoadout | undefined)[] {
+  return [...seats].filter(({ isAI }) => !isAI).sort((one, other) => one.gameSeatIndex - other.gameSeatIndex).map(({ loadout }) => loadout);
 }
 
 /**

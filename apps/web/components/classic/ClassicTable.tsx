@@ -27,6 +27,7 @@ import { classicLightning } from "../../lib/slam/strike";
 import { openTilesOf, TileDown, useLanding } from "../../lib/slam/useLanding";
 import { EmblemPicture } from "../../lib/store/EmblemPicture";
 import { tableEmblem, type TableEmblem } from "../../lib/store/tableEmblem";
+import { useSteadyEmblem } from "../../lib/store/useSteadyEmblem";
 import { useVictory, winnerFirst } from "../../lib/victory/useVictory";
 import { classicWinner } from "../../lib/victory/winner";
 import type { AudioSettings } from "../../lib/useAudioSettings";
@@ -122,7 +123,7 @@ export function ClassicTable({
   const played = spScene(match, me, bots);
   const moment = classicMoment(played, { result: standings !== null, countdown: null, fromStart: true });
   const looks = played.seats.map(({ person }) => person.loadout);
-  const emblem = tableEmblem(table.mark, me.loadout);
+  const emblem = useSteadyEmblem(tableEmblem(table.mark, me.loadout), match.settings.seed);
   const victory = useVictory(moment, looks.map((look) => look?.victory), classicWinner(played, standings), useCueSounds(audio, moment, looks, emblem.item));
   const landing = useLanding(moment, winnerFirst(classicPlay(played)), victory.onCue, classicLightning(played));
   // Before the pause of the next bot begins, which waits for it.
@@ -346,7 +347,7 @@ export function TableContent(table: AnyTable) {
     seatChip({ seat, passing: view.passing === seat, verdict, seconds: scene.clock?.seat === seat ? scene.clock.seconds : null, t });
   return (
     <>
-      <EmblemPicture className="classicEmblem" emblem={emblem} style={box(at.emblem)} />
+      <EmblemPicture className="classicEmblem" emblem={emblem} style={box(at.emblem)} round={{ isOver: scene.verdict !== null }} />
       <Line table={table} looked={looked} />
       {([1, 2, 3] as const).map((seat) => (
         <OtherSeat

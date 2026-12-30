@@ -2,7 +2,7 @@ import type { DominoTile } from "@domino-poker/core";
 import { CRYSTAL_BONUSES } from "@domino-poker/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { bonusSounds, dealSounds, playGate, toneOf } from "../../lib/audio/bonusSounds";
+import { bonusSounds, dealSounds, openingSounds, playGate, toneOf } from "../../lib/audio/bonusSounds";
 import { BONUS_SOUNDS, effectFiles, type EffectName } from "../../lib/audio/effectFiles";
 import { LATE_MS, soundEffects } from "../../lib/audio/soundEffects";
 import { browser, names, settled } from "./browserAudio";
@@ -216,21 +216,18 @@ describe("the sounds a table needs", () => {
 
 describe("what the bonuses add to a deal", () => {
   it("is one frost, however many wear it", () => {
-    expect(dealSounds([undefined, { back: FROST }, { back: "back.crimson-deco" }, { back: FROST }], undefined, false)).toEqual(["frozenCrest"]);
-    expect(dealSounds([undefined, { slam: SLAM }], undefined, true)).toEqual([]);
+    expect(dealSounds([undefined, { back: FROST }, { back: "back.crimson-deco" }, { back: FROST }])).toEqual(["frozenCrest"]);
+    expect(dealSounds([undefined, { slam: SLAM }, { medallion: HOLOGRAM }])).toEqual([]);
   });
 
-  it("is the hologram where the table shows one, only as the table opens", () => {
-    const worn = [{ medallion: HOLOGRAM }, undefined];
-    expect(dealSounds(worn, HOLOGRAM, true)).toEqual(["crestHologram"]);
-    expect(dealSounds(worn, HOLOGRAM, false)).toEqual([]);
-    expect(dealSounds(worn, undefined, true), "a table with an emblem of its own").toEqual([]);
-    expect(dealSounds([{ back: FROST }], HOLOGRAM, true)).toEqual(["frozenCrest", "crestHologram"]);
+  it("is the hologram where the table shows one, as that opens", () => {
+    expect(openingSounds(HOLOGRAM)).toEqual(["crestHologram"]);
+    expect([openingSounds(undefined), openingSounds("emblem.owl")], "a table with another emblem").toEqual([[], []]);
   });
 
   it("is nothing for bonuses the game does not draw yet", () => {
     for (const id of [FROST, HOLOGRAM]) stills.add(id);
-    expect(dealSounds([{ back: FROST }], HOLOGRAM, true)).toEqual([]);
+    expect([dealSounds([{ back: FROST }]), openingSounds(HOLOGRAM)]).toEqual([[], []]);
   });
 });
 

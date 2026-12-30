@@ -29,6 +29,13 @@ export function timed(element: Element, frames: readonly TimedFrame[]): Animatio
   return plays(element, frames.map(({ at, ...frame }) => ({ ...frame, offset: (at - from) / ms })), from, ms);
 }
 
+/** The same thing once more, over it, for a motion that may begin before the last of its kind is over. */
+export function twin<Kind extends Element>(element: Kind): Kind {
+  const copy = element.cloneNode(true) as Kind;
+  element.after(copy);
+  return copy;
+}
+
 /** The element is there for one motion only, and goes with it, also when it is called off. */
 export function goesWith(element: Element, motion: Animation | undefined): void {
   const go = (): void => element.remove();

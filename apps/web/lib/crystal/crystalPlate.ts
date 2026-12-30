@@ -1,5 +1,5 @@
 import { CRYSTAL_PLATE_SHEET } from "../store/shopArt";
-import { forever, goesWith, once } from "./motion";
+import { forever, goesWith, once, twin } from "./motion";
 import type { Piece, Sheet } from "./sheet";
 
 /**
@@ -98,11 +98,4 @@ export function sparkRound(plate: HTMLElement): void {
     glint({ at: start, size: 0.1, turn: 720, opacity: 0 })
   ];
   goesWith(spark, once(spark, frames, ROUND_MS));
-}
-
-/** The same thing once more, over it. */
-function twin(element: HTMLElement): HTMLElement {
-  const copy = element.cloneNode(true) as HTMLElement;
-  element.after(copy);
-  return copy;
 }

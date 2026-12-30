@@ -6,7 +6,7 @@ import type { DominoTile } from "@domino-poker/core";
 import type { AppStrings } from "../../lib/i18n";
 import { avatarUrl } from "../../lib/auth/avatarUrl";
 import { titleLabel } from "../../lib/auth/titleLabel";
-import { playerLoadout, type MpGameTableView, type MpTableSeat, type MpTrickPlay } from "../../lib/mp/gameTableView";
+import { playerLoadout, roundSeen, type MpGameTableView, type MpTableSeat, type MpTrickPlay } from "../../lib/mp/gameTableView";
 import { bidWonColor } from "../../lib/mp/bidWon";
 import {
   MP_MOBILE_POS,
@@ -135,7 +135,7 @@ export function MpMobileTable({
         aria-label={t.currentTrickLabel}
         style={centerBox(MP_MOBILE_POS.table, MP_MOBILE_SIZE.tablePx, MP_MOBILE_SIZE.tableAspect)}
       >
-        <EmblemPicture className="mpmTableLogo" emblem={emblem} />
+        <EmblemPicture className="mpmTableLogo" emblem={emblem} round={roundSeen(table, trick.length > 0)} />
       </section>
 
       {showLeadInfo && (table.isTrumpLead || table.isAceLead) ? (
@@ -151,6 +151,7 @@ export function MpMobileTable({
         <div
           key={`${play.gameSeatIndex}-${play.tile.side1}-${play.tile.side2}`}
           className="mpmTrickTile"
+          data-slot={TRICK_SLOT_BY_VISUAL_SEAT[play.visualSeat]}
           style={centerPoint(MP_MOBILE_POS.trick[TRICK_SLOT_BY_VISUAL_SEAT[play.visualSeat]])}
         >
           <DominoTileView tile={play.tile} isPlayable look={playerLoadout(table, play)} />

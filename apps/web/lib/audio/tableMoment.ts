@@ -3,7 +3,7 @@ import { fives } from "@domino-poker/core/classic";
 
 import type { TableScene } from "../classic/scene";
 import { isFives, type FivesScene } from "../fives/scene";
-import type { MpGameTableView } from "../mp/gameTableView";
+import { isBeforeStart, type MpGameTableView } from "../mp/gameTableView";
 
 /** What the sounds of a table follow: one moment of it, as the screen shows it. */
 export interface TableMoment {
@@ -19,6 +19,8 @@ export interface TableMoment {
   readonly countdown: number | null;
   /** Nothing has happened in the match yet: one who sees this moment first sees the match from its start. */
   readonly fromStart: boolean;
+  /** A window that counts to the start lies over the middle of the table. Only a room of Domino Poker has it. */
+  readonly isCovered?: boolean;
   /** The table tells that nobody could go on, and the round is over with it. Only Classic Domino and All Fives have it. */
   readonly blocked?: boolean;
   /** What the newest tile has scored by the open ends, 0 for nothing. Only All Fives has it. */
@@ -48,13 +50,15 @@ export function roomMoment(table: MpGameTableView): TableMoment {
   const tiles = tilesDown(table.completedTrickCount, table.trick.length);
   // A cup's table is on the screen before its tiles are dealt.
   const round = tiles > 0 || table.seats.some((seat) => seat.handCount > 0) ? table.currentRound : 0;
+  const fromStart = round === 1 && isBeforeStart(table);
   return {
     round,
     tiles,
     tricks: table.completedTrickCount,
     over: overOf({ round: table.phase === "roundEnd", match: table.phase === "gameEnd", last: table.currentRound >= table.totalRounds }),
     countdown: null,
-    fromStart: round === 1 && tiles === 0 && table.deadlineAt === undefined && table.seats.every((seat) => seat.bid < 0)
+    fromStart,
+    isCovered: fromStart
   };
 }
 

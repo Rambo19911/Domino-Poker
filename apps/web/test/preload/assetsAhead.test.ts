@@ -72,6 +72,15 @@ describe("what is loaded ahead", () => {
     }
   });
 
+  it("brings the parts of the crest for who wears it in light: a table makes its picture of them as it opens", () => {
+    const crest = { code: "2-1-4-1-9-6-v1", setting: 0 } as const;
+    const partsIn = (medallion: string | undefined, worn: object = { crest }) => assetsAhead({ ...GUEST, worn: { ...(medallion ? { medallion } : {}), ...worn } }).filter((path) => path.startsWith("/assets/teams/crest/"));
+    const parts = partsIn("reward.emblem.crest-hologram");
+    expect(parts.length).toBeGreaterThanOrEqual(5);
+    for (const part of ["round", "tile", "laurel"]) expect(parts.some((path) => path.includes(part)), part).toBe(true);
+    expect([partsIn("emblem.owl"), partsIn(undefined), partsIn("reward.emblem.crest-hologram", {}), partsIn("reward.emblem.crest-hologram", { crest: { ...crest, code: "x" } })]).toEqual([[], [], [], []]);
+  });
+
   it("has no still picture of what a team's crystal opens, not even for who wears it all: the lobby shows none of them", () => {
     const worn = Object.fromEntries(CRYSTAL_BONUSES.flatMap(({ kind, id }) => (loadoutPlace(kind) === undefined ? [] : [[loadoutPlace(kind), id]])));
     expect(Object.keys(worn)).toHaveLength(9);

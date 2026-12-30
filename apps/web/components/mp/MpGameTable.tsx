@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { AppStrings } from "../../lib/i18n";
 import { roomOpening } from "../../lib/entrance/opening";
 import type { ClientView } from "../../lib/mp/clientView";
-import { hostLoadout, type MpGameTableView, type MpTableSeat } from "../../lib/mp/gameTableView";
+import { hostLoadout, seatedLoadouts, type MpGameTableView, type MpTableSeat } from "../../lib/mp/gameTableView";
 import type { MpHint } from "../../lib/mp/useMpHint";
 import type { MoveIntent } from "../../lib/mp/MultiplayerClient";
 import type { AudioSettings } from "../../lib/useAudioSettings";
@@ -34,6 +34,7 @@ import type { ReactionLine } from "../../lib/reactions/news";
 import { useTurnErrorToast } from "../../lib/mp/useTurnErrorToast";
 import { LOGO_SRC } from "../../lib/site";
 import { tableEmblem } from "../../lib/store/tableEmblem";
+import { useSteadyEmblem } from "../../lib/store/useSteadyEmblem";
 import { numberFor } from "../../lib/text/numberFor";
 
 export function MpGameTable({
@@ -87,6 +88,7 @@ export function MpGameTable({
     setShowExitDialog(true);
   };
 
+  const emblem = useSteadyEmblem(tableEmblem(LOGO_SRC, hostLoadout(table), seatedLoadouts(table)), room);
   const clock = clockOf(table, t);
   return (
     <main className="gameShell mpRoomBg">
@@ -103,7 +105,7 @@ export function MpGameTable({
             errorToast={errorToast}
             hint={hint}
             ownsBot={ownsBot}
-            emblem={tableEmblem(LOGO_SRC, hostLoadout(table))}
+            emblem={emblem}
             showsWinner
             onSubmitBid={onSubmitBid}
             onSubmitMove={onSubmitMove}

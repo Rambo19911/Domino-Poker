@@ -203,7 +203,7 @@ describe("every table tells it of the turn and of the tricks", () => {
       const players = [0, 1, 2, 3].map((nth) => ({ name: `P${nth}`, isAI: nth > 0, hand: [], bid: 2, tricksWon: nth === 0 ? tricks : 0, totalScore: 0 }));
       const gameState = { currentPlayerIndex: turn ? 0 : 1, dealerIndex: 0, phase: "playing", players, currentTrick: [], completedTricks: [], trickWinners: [], currentRound: 1, totalRounds: 7 } as unknown as GameState;
       return (
-        <SpMobileTable labels={labels} gameState={gameState} lightning={NO_LIGHTNING} faces={["/a.webp", null, null, null]} humanTitle="King" looks={[LOOK, undefined, undefined, undefined]} validTileKeys={new Set()} recommendedTileKey={null} recommendedDeclaredNumber={undefined} isViewerTurn={false} onTileClick={vi.fn()} onLeave={vi.fn()} onUseHint={undefined} hintsRemaining={0} hintEnabled={false} hintComputing={false} />
+        <SpMobileTable labels={labels} gameState={gameState} lightning={NO_LIGHTNING} faces={["/a.webp", null, null, null]} humanTitle="King" looks={[LOOK, undefined, undefined, undefined]} emblem={{ src: "/mark.webp", worn: false }} validTileKeys={new Set()} recommendedTileKey={null} recommendedDeclaredNumber={undefined} isViewerTurn={false} onTileClick={vi.fn()} onLeave={vi.fn()} onUseHint={undefined} hintsRemaining={0} hintEnabled={false} hintComputing={false} />
       );
     };
     expect(seen(view)).toEqual(ANSWERED);

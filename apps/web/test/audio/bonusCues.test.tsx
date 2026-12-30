@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { soundEffects } from "../../lib/audio/soundEffects";
 import type { TableMoment } from "../../lib/audio/tableMoment";
 import { useCueSounds } from "../../lib/audio/useTableSounds";
+import { onOpening } from "../../lib/slam/dealt";
 import type { SlamCue } from "../../lib/slam/player";
 import { setUniformTiles } from "../../lib/uniformTiles";
 import { wantMotion } from "../slam/table";
@@ -116,12 +117,51 @@ describe("the hologram in the middle of a table", () => {
     expect(since(), "another match after one of a single round, and its next round").toEqual(["deal", "deal"]);
   });
 
+  it.each([["with the deal", dealt], ["as the window over the table goes", { ...dealt, isCovered: true }]])("is told to build itself in the moment in which it is heard, once (%s)", (_, moment) => {
+    const { hear, since, show } = table([], { emblem: HOLOGRAM, moment });
+    const stop = onOpening(() => void heard.push("built"));
+    hear("deal");
+    show(dealt);
+    show({ ...dealt, round: 2 });
+    hear("deal");
+    expect(since()).toEqual(["deal", "built", "crestHologram", "deal"]);
+    stop();
+  });
+
   it("is heard with the first deal at a table that waited for its players", () => {
     const { hear, since, show } = table([], { emblem: HOLOGRAM, moment: null });
     show(WAITING);
     show(dealt);
     hear("deal");
     expect(since()).toEqual(["deal", "crestHologram"]);
+  });
+
+  it("waits where a window that counts to the start lies over the table, and is heard once that is gone", () => {
+    const covered = { ...dealt, isCovered: true };
+    const { hear, since, show } = table([FROST], { emblem: HOLOGRAM, moment: covered });
+    hear("deal");
+    expect(since()).toEqual(["deal", "frozenCrest"]);
+    show(covered);
+    expect(since()).toEqual([]);
+    show(dealt);
+    expect(since()).toEqual(["crestHologram"]);
+    show(dealt);
+    show(covered);
+    show(dealt);
+    expect(since()).toEqual([]);
+  });
+
+  it("is not heard after a deal under that window that was missed, nor behind another tab", () => {
+    const covered = { ...dealt, isCovered: true };
+    const missed = table([], { emblem: HOLOGRAM, moment: covered });
+    missed.hear("deal", { heard: false });
+    missed.show(dealt);
+    expect(missed.since()).toEqual([]);
+    const behind = table([], { emblem: HOLOGRAM, moment: covered });
+    behind.hear("deal");
+    vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    behind.show(dealt);
+    expect(behind.since()).toEqual(["deal"]);
   });
 
   it.each([[{ ...dealt, tiles: 3, fromStart: false }], [{ ...dealt, round: 4, fromStart: false }]])("is not heard by who comes in the middle of a match", (moment) => {

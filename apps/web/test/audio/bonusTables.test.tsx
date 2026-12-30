@@ -171,8 +171,11 @@ describe("the bonuses worn at a table are loaded with it and heard over its deal
     expect([loaded, heard]).toEqual([["frozenCrest", "crestHologram"], ["deal", "frozenCrest"]]);
     cleanup();
     [heard, loaded] = [[], []];
-    render(room({ seats }));
-    expect([loaded, heard]).toEqual([["frozenCrest", "crestHologram"], ["deal", "frozenCrest", "crestHologram"]]);
+    // Its middle lies under the window that counts to the start: the hologram is switched on as that is gone.
+    const { rerender } = render(room({ seats }));
+    expect([loaded, heard]).toEqual([["frozenCrest", "crestHologram"], ["deal", "frozenCrest"]]);
+    rerender(room({ seats, game: { turnId: "t1", deadlineAt: 1_024_000 } }));
+    expect(heard).toEqual(["deal", "frozenCrest", "crestHologram"]);
     cleanup();
     [heard, loaded] = [[], []];
     render(room({ seats: seatsOf({ 0: { loadout: PLAIN } }) }));

@@ -1,12 +1,12 @@
 "use client";
 
-import { useContext, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
 import { CALM, glow, LIT, SHEET, shine, SPARK, sparkRound } from "../../lib/crystal/crystalPlate";
 import { crystalMoves, quiet } from "../../lib/crystal/motion";
 import { pieceStyle, type Piece } from "../../lib/crystal/sheet";
 import { useMotion } from "../../lib/crystal/useMotion";
-import { TileDown } from "../../lib/slam/useLanding";
+import { useOneMore } from "../../lib/crystal/useOneMore";
 
 /** What the plate of a player at a table answers. */
 export interface AtTable {
@@ -72,7 +72,7 @@ function Light({ isTurn, tricks }: AtTable) {
   }, []);
   useMotion(plate, moves, shine);
   useMotion(plate, moves && isTurn, glow);
-  useTrick(plate, tricks, moves);
+  useOneMore(tricks, () => void (moves && sparkRound(plate.current!)));
   return (
     <>
       <span ref={core} className="crystalPlateCore" data-lit={isTurn || undefined}>
@@ -90,16 +90,4 @@ function Light({ isTurn, tricks }: AtTable) {
       ) : null}
     </>
   );
-}
-
-/** One trick more, once the tile that took it has hit the table. */
-function useTrick(plate: RefObject<HTMLElement | null>, tricks: number | undefined, moves: boolean): void {
-  const seen = useRef(tricks);
-  const isDown = useContext(TileDown);
-  useLayoutEffect(() => {
-    if (!isDown) return;
-    const isWon = (tricks ?? 0) > (seen.current ?? 0);
-    seen.current = tricks;
-    if (isWon && moves) sparkRound(plate.current!);
-  }, [plate, tricks, isDown, moves]);
 }

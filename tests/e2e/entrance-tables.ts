@@ -2,7 +2,7 @@ import { CREST_SIZES, parseCrest, type PublicLoadout } from "@domino-poker/share
 import { expect, type Page, type WebSocketRoute } from "@playwright/test";
 
 import { drawCrest } from "../../apps/server/src/teams/crestImage";
-import { human, listFrame, playingTable, roomFrame, stateFrame, summary } from "../../apps/web/test/classic/rooms/frames";
+import { fivesFrame, fivesTable, human, listFrame, playingTable, roomFrame, stateFrame, summary } from "../../apps/web/test/classic/rooms/frames";
 import { seatFrame, seatsOf } from "../../apps/web/test/cup/table/messages";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { mockCup, STATES } from "./cup-mocks";
@@ -21,6 +21,7 @@ const HAND = [[6, 5], [5, 3], [4, 1], [2, 0], [3, 3], [6, 1], [0, 0]] as const;
 export const GRAND_SHEET = "/assets/shop/entrance/grand-entrance.webp";
 
 export type Seat = 0 | 1 | 2 | 3;
+type FivesLaid = NonNullable<NonNullable<Parameters<typeof fivesTable>[1]>["laid"]>;
 
 /** What the four wear: the player at the page has seat 0. `worn`: who has the entrance. */
 export const looksOf = (worn: readonly Seat[], hasCrest = true, more: PublicLoadout = {}): readonly PublicLoadout[] =>
@@ -37,7 +38,7 @@ export interface Counting {
 type Open = (page: Page, looks: readonly PublicLoadout[], left?: number) => Promise<Counting>;
 
 const OWN = { "/auth/me": { user: { id: "e2e", publicKey: keyOf("e2e"), username: "Marta", avatar: "avatar-01" }, stats: null, rankBadge: null, balance: 5_000 }, "/store/owned": { owned: [] } };
-const answersOf = (look: PublicLoadout | undefined): Readonly<Record<string, unknown>> => ({ ...OWN, "/store/loadout": { loadout: {}, public: look ?? {}, saved: true } });
+export const answersOf = (look: PublicLoadout | undefined): Readonly<Record<string, unknown>> => ({ ...OWN, "/store/loadout": { loadout: {}, public: look ?? {}, saved: true } });
 
 const drawn = new Map<string, ReturnType<typeof drawCrest>>();
 const crestOf = (code: string): ReturnType<typeof drawCrest> => {
@@ -46,7 +47,7 @@ const crestOf = (code: string): ReturnType<typeof drawCrest> => {
   return known;
 };
 /** Drawn before the page asks: a gate does not wait for one. */
-async function serveCrests(page: Page): Promise<void> {
+export async function serveCrests(page: Page): Promise<void> {
   await Promise.all(CODES.map(crestOf));
   await page.route(
     (url) => Number(url.port) === serverPort && url.pathname.startsWith("/teams/crest/"),
@@ -65,7 +66,7 @@ const answer = (page: Page, answers: Readonly<Record<string, unknown>>): Promise
   );
 const silence = (page: Page): Promise<unknown> => page.route((url) => Number(url.port) === serverPort, (route) => route.fulfill({ status: 404, headers: CORS, body: "{}" }));
 
-const signIn = (page: Page): Promise<unknown> =>
+export const signIn = (page: Page): Promise<unknown> =>
   page.addInitScript(() => {
     localStorage.setItem("domino-poker-auth-token", "e2e");
     localStorage.setItem("domino-poker-classic-tutorial", "used");
@@ -104,7 +105,7 @@ export const PLAYERS = ".fixedStage .playerProfileWrap, .mpmStage .mpmProfileWra
 /** A room of Domino Poker: its countdown is told once, as it begins. */
 export const openRoom: Open = async (page, looks) => {
   await signIn(page);
-  const dealt = { done: 0, trick: [], hand: HAND, bids: [-1, -1, -1, -1] };
+  const dealt = { round: 1, done: 0, trick: [], hand: HAND, bids: [-1, -1, -1, -1] };
   const table = await openRoomTable(page, dealt, [], answersOf(looks[0]));
   // It answers all that is asked of the server: only then the crests are asked for.
   await serveCrests(page);
@@ -138,8 +139,8 @@ export const openCup: Open = async (page, looks, left = 12_000) => {
   };
 };
 
-/** A room of Classic Domino or All Fives. */
-export const openClassic = (rules: "classic" | "fives"): Open => async (page, looks, left = 10_000) => {
+/** A room of Classic Domino or All Fives. `laid`: the tiles that lie on the table of All Fives as the match starts. */
+export const openClassic = (rules: "classic" | "fives", laid?: FivesLaid): Open => async (page, looks, left = 10_000) => {
   const people = looks.map((loadout, seat) => human(NAMES[seat]!, { avatar: `avatar-0${seat + 1}`, publicKey: keyOf(seat === 0 ? "e2e" : `u-${seat}`), loadout }));
   const seats = people as unknown as NonNullable<Parameters<typeof roomFrame>[0]>["seats"] & object;
   const more = rules === "fives" ? { rules } : {};
@@ -160,7 +161,9 @@ export const openClassic = (rules: "classic" | "fives"): Open => async (page, lo
   return {
     starts: () => {
       send(roomFrame({ seats, pot: 0, state: "PLAYING", ...more } as never, 0, Date.now()));
-      if (rules === "classic") send(stateFrame(playingTable({ turnClock: { opensAt: Date.now(), endsAt: Date.now() + 20_000 }, autopilot: [false, false, false, false] }, { turn: 0 }), 0, Date.now()));
+      const now = Date.now();
+      const clock = { turnClock: { opensAt: now, endsAt: now + 20_000 }, autopilot: [false, false, false, false] } as const;
+      send(rules === "classic" ? stateFrame(playingTable(clock, { turn: 0 }), 0, now) : fivesFrame(fivesTable(clock, { turn: 0, ...(laid && { laid }) }), 0, now));
     },
     drops
   };
