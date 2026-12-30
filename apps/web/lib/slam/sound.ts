@@ -20,9 +20,9 @@ export class SlamSound {
     if (this.sounds.before !== undefined) this.play(this.sounds.before);
   }
 
-  /** `isShort`: what comes after its height is not seen. */
+  /** `isShort`: less motion is asked for. */
   strike(isShort: boolean): void {
-    this.play(this.sounds.strike, isShort ? this.sounds.shortMs : undefined);
+    this.play(this.sounds.strike, isShort ? this.sounds.shortMs : this.sounds.lastsMs);
   }
 
   end(): void {

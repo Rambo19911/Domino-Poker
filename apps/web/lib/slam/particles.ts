@@ -50,6 +50,14 @@ export interface Mark {
   readonly life: number;
   /** It lies over the table, as ice does; the others are lights, and add up. */
   readonly solid?: true;
+  /** It stands as high as the tiles, 0 to 1 of it by now: the slammed tile throws a shadow on it, and what the player has to read lies over it: their own hand, the open tiles of the others and each tile that comes later. */
+  readonly stones?: (age: number) => number;
+  /** It lies on the slammed tile itself. It is drawn from the middle of the tile, as that lies now, and the tile's edge is the pen's path. */
+  readonly onTile?: true;
+  /** It belongs to what comes before the strike, and is gone with it. */
+  readonly untilStrike?: true;
+  /** Where the slammed tile is taken away before this age, it is this old at once: what should have ended on the tile ends now. */
+  readonly endsFrom?: number;
   /** `part`: of its life, 0 to 1. */
   readonly draw: (pen: Pen, part: number, age: number) => void;
 }
@@ -160,7 +168,7 @@ function lie(coin: Particle, lain: number, dt: number): void {
   coin.turn = face + (turn - face) * slowed;
 }
 
-/** Everything of one moment: the lights add up, and only ice, dust and coins are laid over the table. */
+/** Everything of one moment that is under the slammed tile: the lights add up, and only ice, stones, dust and coins are laid over the table. */
 export function drawAll(pen: Pen, marks: readonly Mark[], particles: readonly Particle[]): void {
   pen.lineCap = pen.lineJoin = "round";
   pen.globalCompositeOperation = "lighter";
@@ -191,7 +199,7 @@ function drawEmber(pen: Pen, { x, y, size, color, age, life, sway = 0 }: Particl
   glow(pen, x + Math.sin(age * 5 + sway) * 5, y, size * (1 - part * 0.4), color, Math.sin(Math.min(1, part * 1.15) * Math.PI) * (size > 22 ? 0.5 : 0.8));
 }
 
-function drawMarks(pen: Pen, marks: readonly Mark[]): void {
+export function drawMarks(pen: Pen, marks: readonly Mark[]): void {
   for (const { age, life, draw } of marks) draw(pen, age / life, age);
 }
 
@@ -225,28 +233,33 @@ function drawSplinter(pen: Pen, { x, y, size, color, age, life, turn = 0 }: Part
   pen.restore();
 }
 
-const glows = new Map<string, HTMLCanvasElement>();
-
-/** A soft light. Its picture is drawn once for each colour. */
-export function glow(pen: Pen, x: number, y: number, radius: number, color: string, seen: number): void {
-  if (seen <= 0 || radius <= 0) return;
-  let picture = glows.get(color);
-  if (picture === undefined) glows.set(color, (picture = glowPicture(color)));
-  pen.globalAlpha = Math.min(1, seen);
-  pen.drawImage(picture, x - radius, y - radius, radius * 2, radius * 2);
+/** A round spot that is drawn once for each colour, and then only made larger or smaller. `stops`: its colours from the middle out. */
+function spotOf(side: number, stops: (color: string) => readonly (readonly [at: number, color: string])[]): typeof glow {
+  const pictures = new Map<string, HTMLCanvasElement>();
+  return (pen, x, y, radius, color, seen) => {
+    if (seen <= 0 || radius <= 0) return;
+    let picture = pictures.get(color);
+    if (picture === undefined) pictures.set(color, (picture = spotPicture(side, stops(color))));
+    pen.globalAlpha = Math.min(1, seen);
+    pen.drawImage(picture, x - radius, y - radius, radius * 2, radius * 2);
+  };
 }
 
-function glowPicture(color: string): HTMLCanvasElement {
+function spotPicture(side: number, stops: readonly (readonly [at: number, color: string])[]): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 64;
+  canvas.width = canvas.height = side;
   const pen = canvas.getContext("2d");
   if (pen === null) return canvas;
-  const light = pen.createRadialGradient(32, 32, 0, 32, 32, 32);
-  light.addColorStop(0, "#ffffff");
-  light.addColorStop(0.18, color);
-  light.addColorStop(0.5, `${color}55`);
-  light.addColorStop(1, `${color}00`);
-  pen.fillStyle = light;
-  pen.fillRect(0, 0, 64, 64);
+  const middle = side / 2;
+  const spot = pen.createRadialGradient(middle, middle, 0, middle, middle, middle);
+  for (const [at, color] of stops) spot.addColorStop(at, color);
+  pen.fillStyle = spot;
+  pen.fillRect(0, 0, side, side);
   return canvas;
 }
+
+/** A soft light. */
+export const glow: (pen: Pen, x: number, y: number, radius: number, color: string, seen: number) => void = spotOf(64, (color) => [[0, "#ffffff"], [0.18, color], [0.5, `${color}55`], [1, `${color}00`]]);
+
+/** One colour that fades from its middle: the light behind a stone, or the dark under it. */
+export const haze: typeof glow = spotOf(128, (color) => [[0, color], [1, `${color}00`]]);

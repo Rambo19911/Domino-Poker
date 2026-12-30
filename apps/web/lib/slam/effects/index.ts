@@ -1,3 +1,4 @@
+import { crystal } from "./crystal";
 import { emeraldWave } from "./emeraldWave";
 import { frost } from "./frost";
 import { goldenSparks } from "./goldenSparks";
@@ -12,7 +13,8 @@ const EFFECTS: ReadonlyMap<string, SlamFx> = new Map([
   ["slam.lightning", lightning],
   ["slam.frost", frost],
   ["slam.phoenix", phoenix],
-  ["slam.nebula", nebula]
+  ["slam.nebula", nebula],
+  ["reward.slam.crystal", crystal]
 ]);
 
 /** The effect of a store item. None for a player who wears none, or one this version cannot draw yet: their tiles only knock. */

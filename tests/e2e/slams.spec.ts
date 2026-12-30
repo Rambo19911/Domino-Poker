@@ -145,6 +145,58 @@ for (const { effect, answered, strikes } of [
   });
 }
 
+/** Of each tile on the table, and of what is round the third of the trick, how large a part is hidden: 0 to 1. */
+const hidden = (page: Page) =>
+  page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>(".slamCanvas")!;
+    const { left, top, width } = canvas.getBoundingClientRect();
+    const density = canvas.width / width;
+    // The very edge of a tile is left out: the crown's light lies on it.
+    const part = ({ x, y, width, height }: DOMRect, inside: number): number => {
+      const { data } = canvas.getContext("2d")!.getImageData((x + inside - left) * density, (y + inside - top) * density, (width - 2 * inside) * density, (height - 2 * inside) * density);
+      return data.filter((alpha, at) => at % 4 === 3 && alpha > 200).length / (data.length / 4);
+    };
+    const all = (tiles: string) => [...document.querySelectorAll(tiles)].map((tile) => tile.getBoundingClientRect()).map((tile) => part(tile, tile.width / 12));
+    const slammed = document.querySelectorAll(":is(.playedTileWithLabel, .mpmTrickTile) .dominoTile")[2]!.getBoundingClientRect();
+    return { trick: all(":is(.playedTileWithLabel, .mpmTrickTile) .dominoTile"), hand: all(":is(.humanTileButton, .mpmHandTile) .dominoTile"), others: all(".hiddenTile"), round: part(slammed, -slammed.width / 2) };
+  });
+
+for (const size of SIZES) {
+  test(`the crown of Crystal Slam on ${size.name} hides no pip of its tile, of the player's hand, of an open tile and of one that comes while it stands, and leaves nothing behind`, async ({ page }) => {
+    await open(page, size);
+    // The first one gets its stones.
+    const stones = page.waitForResponse(/crystal-stones/u);
+    await slam(page, "Crystal Slam", "Top trump");
+    await (await stones).finished();
+    await pass(page, 7000);
+    const before = await table(page);
+    await slam(page, "Crystal Slam", "Top trump");
+    await pass(page, 725 + 700);
+    // Of the others' tiles, whose backs it may hide, one lies open from now on: that which it hides most. A phone shows none of them.
+    const { others } = await hidden(page);
+    const turned = others.indexOf(Math.max(...others));
+    if (turned >= 0) {
+      expect(others[turned]).toBeGreaterThan(0.1);
+      await page.evaluate((nth) => document.querySelectorAll(".hiddenTile")[nth]!.classList.add("revealedTile"), turned);
+    }
+    await pass(page, 7000);
+    await page.getByRole("button", { name: "Slam, and a bot answers" }).click();
+    // 725 ms of its flight, and the crown is whole soon after.
+    await pass(page, 100 + 725 + 700);
+    const seen = await hidden(page);
+    expect(seen.round).toBeGreaterThan(0.3);
+    expect(seen.trick).toHaveLength(4);
+    const read = [seen.trick[2], seen.trick[3], ...seen.hand, ...(turned >= 0 ? [seen.others[turned]] : [])];
+    expect(read).toEqual(read.map(() => 0));
+    await pass(page, 4000);
+    await expect(page.locator(".slamCanvas")).toBeHidden();
+    // The same table as before the answer.
+    await slam(page, "Crystal Slam", "Top trump");
+    await pass(page, 7000);
+    expect(await table(page)).toEqual(before);
+  });
+}
+
 test.describe("in Classic Domino", () => {
   const line = (page: Page) => page.locator(".classicLineTile").evaluateAll((tiles) => tiles.map((tile) => tile.getBoundingClientRect()).map(({ x, y, width, height }) => [x, y, width, height]));
 

@@ -3,6 +3,7 @@ import { screenShake, tableEffects } from "../tableEffects";
 import { Ceilings } from "./ceilings";
 import { conduct, dueAt, plainSince, START, type SlamCommand, type SlamEvent, type SlamState, type TableCue } from "./conductor";
 import { slamFx } from "./effects";
+import { WHOLE_FROM } from "./effects/slamFx";
 import { Fall } from "./fall";
 import type { SlamMoment } from "./moment";
 import type { Random } from "./particles";
@@ -26,11 +27,18 @@ export interface TablePlay {
   readonly hit?: string | undefined;
   /** The table shows the winner before the result, and the effect of the last tile goes on until then. */
   readonly winnerFirst?: boolean;
+  /** It is there to be looked at, as in the store: its effect is seen whole however soon after the last. */
+  readonly onShow?: boolean;
 }
 
 export interface SlamPlay extends TablePlay {
   /** Where it lay before; null where nobody saw it. */
   readonly from: Place | null;
+}
+
+/** A tile that is played, with what it does as it comes down: told once, for the form of an effect hangs on those before it. */
+interface PlayedTile extends SlamPlay {
+  readonly slam: SlamInput["slam"];
 }
 
 /** What the table is told, as each thing that happened is due on the screen. */
@@ -44,7 +52,7 @@ export interface SlamCue {
   /** A glass is heard over the knock of this tile: how fast it is played. */
   readonly tone?: number | undefined;
 }
-type Cue = Extract<SlamCommand<SlamPlay>, { do: "cue" }>;
+type Cue = Extract<SlamCommand<PlayedTile>, { do: "cue" }>;
 
 /** The longest step a slow picture takes: the effect then goes slower, and does not jump. */
 const LONGEST_FRAME_MS = 50;
@@ -55,7 +63,7 @@ const LONGEST_FRAME_MS = 50;
  * it does nothing at all.
  */
 export class SlamPlayer {
-  private state: SlamState<SlamPlay> = START;
+  private state: SlamState<PlayedTile> = START;
   private show: SlamShow | null = null;
   /** The tiles of a blocked table as they drop; never while a tile is played. */
   private fall: Fall | null = null;
@@ -78,12 +86,14 @@ export class SlamPlayer {
   ) {}
 
   play(play: SlamPlay): void {
-    const slam = slamOf(play);
+    const slam = this.slamOf(play);
     this.winnerFirst = play.winnerFirst === true;
-    this.send({ type: "play", play, flight: slam === null ? null : isThrown(play) ? flightOf(slam.fx.air ?? 0) : 0 });
+    const before = this.show;
+    this.send({ type: "play", play: { ...play, slam }, flight: slam === null ? null : isThrown(play) ? flightOf(slam.fx.air ?? 0) : 0 });
     // At once, before the page is drawn: the tile must not be seen in its place before its throw.
     if (tableEffects.on()) this.safely(() => this.place());
     else this.send({ type: "placed" });
+    if (before !== null && before !== this.show) this.safely(() => this.show?.takeOver(before));
   }
 
   /** The page was drawn anew, and is not seen yet: the effect goes with its tile, and where that is gone what is in the air burns out. */
@@ -96,7 +106,7 @@ export class SlamPlayer {
     });
   }
 
-  send(event: SlamEvent<SlamPlay>): void {
+  send(event: SlamEvent<PlayedTile>): void {
     const told = event.type === "win" && this.winnerFirst ? { ...event, noWindow: true } : event;
     const { state, commands } = conduct(this.state, told, performance.now());
     this.state = state;
@@ -139,13 +149,23 @@ export class SlamPlayer {
     this.wake();
   }
 
-  private strike(show: SlamShow, play: SlamPlay): void {
+  /** The effect that is seen: whole at the great moments, and never twice within a while. One that nobody watches is not counted. */
+  private slamOf(play: SlamPlay): SlamInput["slam"] {
+    const slam = slamOf(play);
+    if (slam === null || slam.fx.short === undefined) return slam;
+    const now = performance.now();
+    const isGreat = slam.moment.power >= WHOLE_FROM && now >= this.state.quietUntil;
+    const isWhole = isGreat && (play.onShow === true || this.ceilings.mayBeWhole(now));
+    return isWhole ? slam : { ...slam, fx: slam.fx.short };
+  }
+
+  private strike(show: SlamShow, { slam }: PlayedTile): void {
     show.strike(performance.now());
-    this.struck = slamOf(play);
+    this.struck = slam;
     show.draw();
   }
 
-  private draw(command: Exclude<SlamCommand<SlamPlay>, Cue>): void {
+  private draw(command: Exclude<SlamCommand<PlayedTile>, Cue>): void {
     switch (command.do) {
       case "throw":
         this.show = this.showOf(command.play);
@@ -191,18 +211,21 @@ export class SlamPlayer {
     if (this.state.coming?.strikeAt === null && this.inputOf(this.state.coming.play) !== null) this.send({ type: "placed" });
   }
 
-  private showOf(play: SlamPlay): SlamShow | null {
+  private showOf(play: PlayedTile): SlamShow | null {
     const input = tableEffects.on() ? this.inputOf(play) : null;
-    return input === null ? null : new SlamShow(this.screen, input, this.ceilings, this.random);
+    if (input === null) return null;
+    // Who came to the table late may not have its pictures yet.
+    if (!input.calm) void input.slam?.fx.load?.();
+    return new SlamShow(this.screen, input, this.ceilings, this.random);
   }
 
   /** Null while the table does not show the tile yet; the plain ones after it may already lie there too. */
-  private inputOf(play: SlamPlay): SlamInput | null {
+  private inputOf(play: PlayedTile): SlamInput | null {
     const table = tableTiles(this.root);
     const landing = table?.trick[play.nth - 1];
     const since = this.state.coming === null ? 0 : plainSince(this.state.coming);
     if (table === null || landing === undefined || table.trick.length !== (play.of ?? play.nth) + since) return null;
-    return { table, landing, slam: slamOf(play), hit: play.hit, from: play.from, calm: !effectsAllowed(), steady: !screenShake.on() };
+    return { table, landing, slam: play.slam, hit: play.hit, from: play.from, calm: !effectsAllowed(), steady: !screenShake.on() };
   }
 
   /** Runs while there is something to draw or to wait for, and not a picture longer. */

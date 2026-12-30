@@ -24,6 +24,9 @@ export function tableTiles(root: ParentNode): TableTiles | null {
   return stage === null ? null : tilesOn(stage);
 }
 
+/** One of the others' tiles whose face everybody sees. */
+export const isOpenTile = (tile: HTMLElement): boolean => tile.matches(".revealedTile, .classicOpen");
+
 /** The stage that a part of a table lies on. */
 export const stageOf = (part: Element): HTMLElement | null => part.closest<HTMLElement>(`.fixedStage, ${PHONE}`);
 

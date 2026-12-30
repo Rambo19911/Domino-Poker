@@ -196,6 +196,9 @@ const FILES: readonly ShopFile[] = [
   { file: "slam/frost.webp", maxKB: 48, size: [328, 328], alpha: true },
   { file: "slam/phoenix.webp", maxKB: 48, size: [328, 328], alpha: true },
   { file: "slam/nebula.webp", maxKB: 48, size: [328, 328], alpha: true },
+  { file: "slam/crystal.webp", maxKB: 48, size: [328, 328], alpha: true },
+  // Every stone of it: only who meets it at a table, or looks at it in the store, loads it.
+  { file: "slam/crystal-stones.webp", maxKB: 256, size: [1400, 1447], alpha: true },
   { file: "victory/coin-rain.webp", maxKB: 56, size: [328, 328], alpha: true },
   { file: "victory/fireworks.webp", maxKB: 56, size: [328, 328], alpha: true },
   { file: "sound/chips-art.webp", maxKB: 24, size: [328, 328], alpha: true },
@@ -363,8 +366,14 @@ describe("shop art", () => {
     expect([artPath(worn), picturePath(worn), cardPicture("entrance", getWearable(worn) ?? null)]).toEqual(["/assets/shop/entrance/grand-entrance.webp", "/assets/shop/entrance/grand-entrance-open.webp", { src: "/assets/shop/entrance/grand-entrance-open.webp" }]);
   });
 
+  it("shows Crystal Slam by its own picture among the slams, and its stones nowhere by themselves", () => {
+    const worn = "reward.slam.crystal";
+    expect([stillOf(worn), artPath(worn), picturePath(worn), cardPicture("slam_fx", getWearable(worn) ?? null)]).toEqual([undefined, "/assets/shop/slam/crystal.webp", "/assets/shop/slam/crystal.webp", { src: "/assets/shop/slam/crystal.webp" }]);
+    expect(artPathsOf("slam").filter((path) => path.includes("stones"))).toEqual([]);
+  });
+
   it("has a still picture for all that the crystal of a team opens and the game does not draw yet, small enough to come as it is asked for, and none for anything else", () => {
-    const drawn = ["reward.back.frozen-crest", "reward.plate.crystal", "reward.entrance.grand", "reward.theme.crystal-cave"];
+    const drawn = ["reward.back.frozen-crest", "reward.plate.crystal", "reward.slam.crystal", "reward.entrance.grand", "reward.theme.crystal-cave"];
     const toCome = CRYSTAL_BONUSES.filter(({ id }) => !drawn.includes(id));
     for (const { id } of toCome) {
       const still = stillOf(id);

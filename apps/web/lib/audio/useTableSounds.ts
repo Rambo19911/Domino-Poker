@@ -5,7 +5,9 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 
 import { effectsAllowed } from "../effects/motion";
 import { tellDeal } from "../slam/dealt";
+import { slamFx } from "../slam/effects";
 import type { SlamCue } from "../slam/player";
+import { tableEffects } from "../tableEffects";
 import { useUniformTiles } from "../uniformTiles";
 import type { AudioSettings } from "../useAudioSettings";
 import { bonusSounds, dealSounds } from "./bonusSounds";
@@ -72,11 +74,13 @@ interface BonusTable {
   readonly isUniform: boolean;
 }
 
-/** Loads the sounds of the bonuses worn at a table, and gives what plays those that come with a deal or a tile. */
+/** Loads the sounds of the bonuses worn at a table and the pictures of its slams, and gives what plays those that come with a deal or a tile. */
 function useBonusSounds(moment: TableMoment | null, looks: Looks, emblem: string | undefined): (cue: SlamCue) => void {
   const worn = itemsOf(looks).join();
   useEffect(() => {
-    for (const sound of bonusSounds(worn.split(","))) soundEffects.loadSound(sound);
+    const items = worn.split(",");
+    for (const sound of bonusSounds(items)) soundEffects.loadSound(sound);
+    if (tableEffects.on() && effectsAllowed()) for (const item of items) void slamFx(item)?.load?.();
   }, [worn]);
 
   const now: BonusTable = { looks, emblem, isOpening: useIsOpening(moment), isUniform: useUniformTiles() };

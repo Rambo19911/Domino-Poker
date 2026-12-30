@@ -307,7 +307,7 @@ describe("what the crystal of a team opens", () => {
   const ALL = CRYSTAL_BONUSES.map((bonus, nth) => ({ ...bonus, tab: PLACES[nth]![0], section: PLACES[nth]![1] }));
   /** Those that the game draws by now are shown as all of their kind are, by a picture of the Store. */
   const [DRAWN, STILL] = [ALL.filter(({ id }) => stillOf(id) === undefined), ALL.filter(({ id }) => stillOf(id) !== undefined)];
-  const [PLATE, FRAME, SLAM, ENTRANCE, EYE] = [ALL[1]!, ALL[2]!, ALL[4]!, ALL[5]!, ALL[9]!];
+  const [PLATE, FRAME, ENTRANCE, EYE] = [ALL[1]!, ALL[2]!, ALL[5]!, ALL[9]!];
   /** A nameplate is shown with the player's own name on it, all others by a picture. */
   const shownBy = (bonus: (typeof ALL)[number], name = user.username): string => (bonus === PLATE ? name : "");
   const open = async ({ tab, section, name }: (typeof ALL)[number]): Promise<void> => {
@@ -374,13 +374,16 @@ describe("what the crystal of a team opens", () => {
     expect(offer()).toEqual({ lines: [], buttons: ["Owned (off)"] });
   });
 
-  it("offers to play a slam again only where one is played: not a still picture of one", async () => {
+  it("offers to play again only what is played: not a still picture of it", async () => {
     await item("Table", "Slams", "Phoenix Flame", { items: STORE_CATALOG });
     expect(panel().querySelector(".shopSample")).not.toBeNull();
     cleanup();
     await store();
-    await open(SLAM);
-    expect(panel().querySelector(".shopSample")).toBeNull();
+    for (const bonus of ALL) {
+      await open(bonus);
+      const isPlayed = DRAWN.includes(bonus) && ["slam_fx", "victory_fx", "entrance"].includes(bonus.kind);
+      expect(panel().querySelector(".shopSample") !== null, bonus.name).toBe(isPlayed);
+    }
   });
 
   it("changes nothing of how the names on plates are laid out, and has its picture among pictures in the two new sections", async () => {

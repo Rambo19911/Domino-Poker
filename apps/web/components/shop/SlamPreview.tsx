@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import type { TableMoment } from "../../lib/audio/tableMoment";
 import { effectsAllowed } from "../../lib/effects/motion";
+import { slamFx } from "../../lib/slam/effects";
 import type { TablePlay } from "../../lib/slam/player";
 import { LIGHTNING } from "../../lib/slam/strike";
 import { useLanding } from "../../lib/slam/useLanding";
@@ -22,7 +23,7 @@ const TRICK: readonly DominoTile[] = [{ side1: 5, side2: 3 }, { side1: 6, side2:
 const NTH = 3;
 /** With Lightning the last of them is another player's, face down until it is struck. */
 const HELD = TRICK[4]!;
-/** Nothing is heard here: the sounds of a table are other items. */
+/** The knock of a tile is not heard here: the sounds of a table are other items. An effect with sounds of its own is. */
 const SILENT = (): void => undefined;
 
 /** Whether a slam or a victory is played at a table on this device. */
@@ -37,13 +38,17 @@ export function SlamPreview({ item, again }: { readonly item: StoreItem | null; 
 }
 
 function SmallTable({ effect, again }: { readonly effect: string | undefined; readonly again: number }) {
-  // The table is seen first, and the tile is played on it.
+  // The table is seen first, and the tile is played on it: once the pictures of its effect are there, if it has any.
   const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(true), []);
+  useEffect(() => {
+    const load = slamFx(effect)?.load;
+    if (load === undefined) setOpen(true);
+    else void load().then(() => setOpen(true));
+  }, [effect]);
   const moment: TableMoment = { round: 1, tiles: (open ? 1 : 0) + again, tricks: 0, over: null, countdown: null, fromStart: false };
   const strikes = effect === LIGHTNING;
   const trick = strikes ? TRICK.slice(0, -1) : TRICK;
-  const play: TablePlay = { effect, moment: { power: 1, shake: "full", reach: "table" }, nth: NTH, of: trick.length, hit: strikes ? tileKey(HELD) : undefined };
+  const play: TablePlay = { effect, moment: { power: 1, shake: "full", reach: "table" }, nth: NTH, of: trick.length, onShow: true, hit: strikes ? tileKey(HELD) : undefined };
   const { down, onCue } = useLanding(moment, play, SILENT);
   return (
     <>

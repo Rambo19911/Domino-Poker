@@ -13,7 +13,8 @@ export const EFFECTS = {
   Lightning: "slam.lightning",
   "Frost Shatter": "slam.frost",
   "Phoenix Flame": "slam.phoenix",
-  "Nebula Portal": "slam.nebula"
+  "Nebula Portal": "slam.nebula",
+  "Crystal Slam": "reward.slam.crystal"
 } as const;
 export type Effect = keyof typeof EFFECTS;
 

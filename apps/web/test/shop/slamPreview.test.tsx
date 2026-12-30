@@ -6,11 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SlamPreview } from "../../components/shop/SlamPreview";
 import { StoreDialog } from "../../components/StoreDialog";
+import { soundEffects } from "../../lib/audio/soundEffects";
 import { getAppStrings } from "../../lib/i18n";
 import type { UsePlayerStore } from "../../lib/store/usePlayerStore";
 import { tableEffects } from "../../lib/tableEffects";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { holdClock, stubPen, wantMotion } from "../slam/table";
+
+/** The pictures that an effect is drawn with come when the test says so. */
+const pictures = vi.hoisted(() => ({ come: (): void => undefined }));
+vi.mock("../../lib/slam/picture", () => ({ loadPicture: () => new Promise((resolve) => (pictures.come = () => resolve(new Image()))) }));
 
 /** The slams in the store, played by the tables' own effects on a small table. */
 
@@ -57,7 +62,7 @@ describe("the slams in the store", () => {
     expect(cards.map((card) => card.querySelector("img")?.getAttribute("src"))).toEqual([
       undefined,
       ...["emerald-wave", "gold-sparks", "frost", "phoenix", "nebula", "lightning"].map((name) => `/assets/shop/slam/${name}.webp`),
-      "/assets/teams/bonus/B05-crystal-slam.avif"
+      "/assets/shop/slam/crystal.webp"
     ]);
   });
 
@@ -117,6 +122,22 @@ describe("the slams in the store", () => {
     click(again);
     wait(330);
     expect(flying()).toBe(true);
+  });
+
+  it("wait for the pictures that Crystal Slam is drawn with, and then show it whole each time", async () => {
+    const heard = vi.spyOn(soundEffects, "play").mockReturnValue(undefined);
+    showSlams();
+    pick("Crystal Slam");
+    wait(1000);
+    expect([flying(), heard.mock.calls.length]).toEqual([false, 0]);
+    pictures.come();
+    await act(async () => undefined);
+    wait(330);
+    expect(flying()).toBe(true);
+    wait(3500);
+    click(screen.getByRole("button", { name: "Play again" }));
+    wait(1000);
+    expect(heard.mock.calls.map(([sound]) => sound)).toEqual(["slamBreath", "slamStrike", "slamBreath", "slamStrike"]);
   });
 
   it("stop as another item is picked, and with the window", () => {

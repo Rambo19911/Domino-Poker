@@ -25,7 +25,9 @@ import { LiveConnectionProvider } from "../../lib/live/LiveConnection";
 import { initialClientView } from "../../lib/mp/clientView";
 import type { MpGameTableView } from "../../lib/mp/gameTableView";
 import type { MpHint } from "../../lib/mp/useMpHint";
+import { slamFx } from "../../lib/slam/effects";
 import { LoadoutContext } from "../../lib/store/LoadoutContext";
+import { tableEffects } from "../../lib/tableEffects";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import type { VictoryFx } from "../../lib/victory/effects/victoryFx";
 import { goingOut, tile } from "../classic/fixtures";
@@ -148,6 +150,19 @@ describe("the bonuses worn at a table are loaded with it and heard over its deal
   it.each(begin)("%s nothing is loaded or heard where nobody wears one", async (_, open) => {
     await open(PLAIN);
     expect([loaded, heard]).toEqual([[], ["deal"]]);
+  });
+
+  it.each(begin)("%s the pictures of a slam that is worn come with it, but not where slams are not seen", async (_, open) => {
+    const asked = vi.spyOn(slamFx("reward.slam.crystal")!, "load").mockResolvedValue();
+    await open({ slam: "reward.slam.crystal" });
+    expect(asked).toHaveBeenCalled();
+    for (const isSeen of [() => tableEffects.set(false), () => (tableEffects.set(true), wantMotion(false))]) {
+      cleanup();
+      asked.mockClear();
+      isSeen();
+      await open({ slam: "reward.slam.crystal" });
+      expect(asked).not.toHaveBeenCalled();
+    }
   });
 
   it("in a room of Domino Poker, and at a cup's table, whose emblem is its own", () => {

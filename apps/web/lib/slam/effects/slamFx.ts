@@ -15,7 +15,14 @@ export interface SlamFx {
   readonly strike: (stage: SlamStage) => void;
   /** Missing: it is heard as the table's own knock of a tile. */
   readonly sounds?: SlamSounds;
+  /** Gets the pictures it is drawn with. Asked for with a table at which somebody wears it. */
+  readonly load?: () => Promise<void>;
+  /** What is seen in its place where the moment is no great one (`WHOLE_FROM`), and soon after one that was seen whole. Missing: it is always the same. */
+  readonly short?: SlamFx;
 }
+
+/** A moment with this much power is a great one: the highest trump so far, a tile that decides a bid, one that wins. */
+export const WHOLE_FROM = 1;
 
 /** What is heard of an effect that has sounds of its own. They go out with its picture. */
 export interface SlamSounds {
@@ -23,7 +30,9 @@ export interface SlamSounds {
   readonly before?: BonusSound;
   /** With the strike, in place of the table's knock. */
   readonly strike: BonusSound;
-  /** So much of the strike's is heard, in milliseconds, where what comes after its height is not seen: with less motion. */
+  /** So much of the strike's is heard, in milliseconds; missing: all of it. */
+  readonly lastsMs?: number;
+  /** The same where what comes after its height is not seen: with less motion. */
   readonly shortMs: number;
 }
 
@@ -40,6 +49,10 @@ export interface SlamStage {
   readonly make: Make;
   /** How hard the tile comes down; 1 is a slam in full. */
   readonly power: number;
+  /** The slammed tile lies on its side, as in a line of Classic Domino. */
+  readonly lying: boolean;
+  /** Of what flies on a computer, so much flies here: for what `scatter` does not throw. */
+  readonly share: number;
   /** Where the top of the screen is. */
   readonly sky: number;
   /** The tiles on the table that the moment reaches, without the slammed one and the player's own hand, which is never coloured. */
@@ -53,8 +66,10 @@ export interface SlamStage {
   readonly flash: (light: Light) => void;
   /** Darkens the table round the tile, 0 to 1, until it is told otherwise. */
   readonly shade: (part: number) => void;
-  /** Draws the tiles in to the middle, and round it, until the strike. */
-  readonly pull: () => void;
+  /** Draws the tiles in to the middle, and round it, until the strike. `part`: how strongly, 1 as usual. */
+  readonly pull: (part?: number) => void;
+  /** Holds the slammed tile up in its place, so that it is seen by this part larger, until it is told otherwise. */
+  readonly carry: (part: number) => void;
   /** Pushes the tiles the moment reaches away from the slammed one, the nearest first and hardest. `speed`: how far the push gets in a second; `lift`: how high they jump, 1 as usual. */
   readonly blast: (strength: number, speed?: number, lift?: number) => void;
   readonly mark: (mark: Mark) => void;

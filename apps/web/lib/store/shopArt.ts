@@ -81,6 +81,9 @@ export const CRYSTAL_PLATE_SHEET = `${ROOT}/nameplate/crystal-nameplate.webp`;
 const GRAND_ENTRANCE = "reward.entrance.grand";
 export const GRAND_ENTRANCE_SHEET = `${ROOT}/entrance/grand-entrance.webp`;
 
+/** What the crystal of a team opens for the tiles that are slammed: every stone of it on one sheet (`lib/crystal/slamStones.ts`). Its item has a still picture of its own, as the slams of the store. */
+export const CRYSTAL_STONES_SHEET = `${ROOT}/slam/crystal-stones.webp`;
+
 /** What a sound pack is made to sound like: tiles of a material (its item in the store), or chips. */
 const SOUND_ARTS: ReadonlyMap<string, SoundArt> = new Map([
   ["sound.wood", { material: "mat.walnut" }],
@@ -111,7 +114,7 @@ const PICTURES: readonly { idPrefix: string; folder: string; names: readonly str
     "espresso", "clover", "horseshoe", "rose", "bell", "truffles", "sundae", "cigar", "dice", "whiskey",
     "champagne", "mushroom", "watch", "one-one", "sapphire", "crown"
   ] },
-  { idPrefix: "slam", folder: "slam", names: ["emerald-wave", "gold-sparks", "lightning", "frost", "phoenix", "nebula"] },
+  { idPrefix: "slam", folder: "slam", names: ["emerald-wave", "gold-sparks", "lightning", "frost", "phoenix", "nebula", "crystal"] },
   { idPrefix: "victory", folder: "victory", names: ["coin-rain", "fireworks"] },
   { idPrefix: "trophy", folder: "trophy", names: [
     "cup-champion", "vault-master", "boss-slayer", "club-patron", "classic-champion", "win-streak",
@@ -167,7 +170,6 @@ const BONUSES = "/assets/teams/bonus";
 const STILLS: ReadonlyMap<string, string> = new Map([
   ["reward.frame.living", `${BONUSES}/B03-living-frame.avif`],
   ["reward.emblem.crest-hologram", `${BONUSES}/B04-crest-hologram.avif`],
-  ["reward.slam.crystal", `${BONUSES}/B05-crystal-slam.avif`],
   ["reward.mat.living-crystal", `${BONUSES}/B07-living-crystal.avif`],
   ["reward.victory.crystal", `${BONUSES}/B08-crystal-victory.avif`],
   ["reward.eye.crystal", `${BONUSES}/B10-crystal-eye.avif`]

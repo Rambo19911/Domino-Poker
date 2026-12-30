@@ -24,9 +24,21 @@ export class Air {
     this.queue = [...this.queue, { at: this.time + ms, act }];
   }
 
-  /** What was still to come comes no more. */
+  /** The slammed tile is taken away. */
+  letGo(): void {
+    this.callOff();
+    for (const mark of this.marks) mark.age = Math.max(mark.age, mark.endsFrom ?? 0);
+  }
+
+  /** How much of the stones on the table stands, 0 to 1. */
+  get stones(): number {
+    return Math.max(0, ...this.marks.map(({ stones, age }) => stones?.(age) ?? 0));
+  }
+
+  /** What was still to come comes no more, and what was there until the strike is gone. */
   callOff(): void {
     this.queue = [];
+    this.marks = this.marks.filter(({ untilStrike }) => untilStrike !== true);
   }
 
   mark(mark: Mark): void {
@@ -49,7 +61,13 @@ export class Air {
     this.marks = this.marks.filter(({ age, life }) => age < life);
   }
 
+  /** What is under the slammed tile. */
   draw(pen: Pen): void {
-    drawAll(pen, this.marks, this.particles);
+    drawAll(pen, this.marks.filter(({ onTile }) => onTile !== true), this.particles);
+  }
+
+  /** What lies on the slammed tile itself. */
+  get onTile(): readonly Mark[] {
+    return this.marks.filter(({ onTile }) => onTile === true);
   }
 }
