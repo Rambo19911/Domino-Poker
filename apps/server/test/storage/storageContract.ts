@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { Seat } from "@domino-poker/core/classic";
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { CRYSTAL_LEVELS, CRYSTAL_PRICE, crystalIncome, crystalLevel, FRIENDS_CONFIG, INVITE_COINS, inviteCodeSchema, parsePublicKey, TEAM_CONFIG, TEAM_PRICE, WALLET_LIMIT, type ChatMessage, type KeptOpening, type social } from "@domino-poker/shared";
+import { CRYSTAL_LEVELS, CRYSTAL_PRICE, crystalIncome, crystalLevel, FRIENDS_CONFIG, INVITE_COINS, inviteCodeSchema, parseClientMessage, parsePublicKey, TEAM_CONFIG, TEAM_PRICE, WALLET_LIMIT, type ChatMessage, type KeptOpening, type social } from "@domino-poker/shared";
 import { z } from "zod";
 
 import type { AdminStore } from "../../src/admin/AdminStore.js";
@@ -188,6 +188,22 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         const loaded = async (matchId: string) => (await storage.loadUnfinishedMatch(matchId))!.match;
         expect((await loaded("room-1")).eyeTeams).toEqual([0, null, 1, 0]);
         expect(await loaded("room-2")).not.toHaveProperty("eyeTeams");
+      });
+
+      it("keeps the match of every player the protocol lets in, whatever id their page has chosen", async () => {
+        const chosen = ["7f1f0a52-9b1c-4a53-8f0e-0d5b7a3a9f11", "client-mb2k3x1a-4fz81kq0", "Jānis 🁣", "id\u0001x", "id\ud800x", "id\udc00x", "id\0x"];
+        const letIn = chosen.filter((clientId) => parseClientMessage({ type: "HELLO", protocolVersion: "1", clientBuild: "test", clientId }).success);
+        expect(letIn).toEqual(expect.arrayContaining(chosen.slice(0, 3)));
+
+        for (const [index, clientId] of letIn.entries()) {
+          const matchId = `room-${index}`;
+          const players = [{ seatIndex: 0, corePlayerId: "1", kind: "human" as const, clientId, displayId: "P-100" }];
+          await storage.saveMatchStarted(makeMatch({ matchId, players }));
+          await storage.incrementPlayerStats({ playerId: clientId, gamesPlayedDelta: 1, gamesWonDelta: 0, updatedAt: 100 });
+
+          expect((await storage.loadUnfinishedMatch(matchId))?.match.players).toEqual(players);
+          expect(await storage.getPlayerStats(clientId)).toMatchObject({ playerId: clientId, gamesPlayed: 1 });
+        }
       });
 
       it("is idempotent for repeated match starts and events", async () => {

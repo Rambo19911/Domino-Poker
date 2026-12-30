@@ -152,6 +152,18 @@ describe("client message schemas", () => {
     }
   });
 
+  it("takes only a clientId that the database can keep: one that it can not would cost the whole table its record", () => {
+    const hello = (clientId: string) => parseClientMessage({ type: "HELLO", protocolVersion: "1", clientBuild: "dev", clientId });
+    // A half of a surrogate pair, either one, by itself or in the wrong order, and U+0000.
+    for (const odd of ["id\ud800x", "id\udc00x", "\ud800", "\ude00\ud83d", "id\0x", "\0"]) {
+      expect(hello(odd).success, JSON.stringify(odd)).toBe(false);
+    }
+    // Whatever pages, old ones too, and scripts name themselves, and every whole character.
+    for (const id of ["7f1f0a52-9b1c-4a53-8f0e-0d5b7a3a9f11", "client-mb2k3x1a-4fz81kq0", "load-1234-7", "cup-smoke-anna_1", "Jānis 🁣", "\u0001"]) {
+      expect(hello(id), id).toMatchObject({ success: true, message: { clientId: id } });
+    }
+  });
+
   it("bounds clientBuild, identifiers, and chat text length (F4)", () => {
     // clientBuild robežots ar maxIdentifierLength.
     const helloBase = { type: "HELLO", protocolVersion: "1", clientId: "c1" } as const;

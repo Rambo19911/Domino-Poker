@@ -24,12 +24,23 @@ export const BOT_ID_PREFIX = "bot:";
  * `LobbyChat`; šī robeža ar rezervi to nemaina, tikai bloķē milzu kadrus.
  */
 export const maxChatTextLength = 1000;
+/**
+ * Whether the database keeps a text as it is. PostgreSQL has no U+0000 in any text, and `jsonb` refuses half of a
+ * surrogate pair as well; in a column of text either database makes another character of such a half.
+ */
+export const isStorableText = (text: string): boolean => !/[\0\p{Surrogate}]/u.test(text);
 const nonEmpty = z.string().min(1).max(maxIdentifierLength);
 const pip = z.number().int().min(0).max(6);
 // `trim` PIRMS `min(1)`: tikai atstarpju id ir tukšs id un krīt jau pie robežas
 // (serveris id apgriež; neapgriezts " " agrāk izraisīja neķertu kļūdu sesiju slānī).
-// A page chooses its own id, and a room knows its seats by them: nobody may come as one of its bots.
-const clientId = z.string().trim().min(1).max(maxIdentifierLength).refine((id) => !id.startsWith(BOT_ID_PREFIX));
+// A page chooses its own id, and a room knows its seats by them: nobody may come as one of its bots. A match is written
+// down with the ids of all its players, so one that can not be kept would cost the others their record.
+const clientId = z
+  .string()
+  .trim()
+  .min(1)
+  .max(maxIdentifierLength)
+  .refine((id) => !id.startsWith(BOT_ID_PREFIX) && isStorableText(id));
 const reconnectToken = z.string().max(maxIdentifierLength);
 
 export const tileSchema = z.object({
