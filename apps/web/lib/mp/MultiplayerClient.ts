@@ -23,7 +23,8 @@ import {
   reduceServerEvent,
   withoutRoom,
   type ClientView,
-  type GameSnapshot
+  type GameSnapshot,
+  type RoomLost
 } from "./clientView";
 
 type TimerHandle = ReturnType<typeof setTimeout>;
@@ -257,8 +258,8 @@ export class MultiplayerClient {
   private snapshotRequest: SnapshotRequest | undefined;
   /** A gift of the player's is on its way, and not answered yet. */
   private giving = false;
-  /** The socket was closed for a restart, and the room has not been heard of since. */
-  private restarted = false;
+  /** Why the room will be gone, if it is: the socket was closed, for a restart or with the session, and the room has not been heard of since. */
+  private lostBy: RoomLost["cause"] = "gone";
 
   constructor(options: MultiplayerClientOptions) {
     this.options = options;
@@ -548,6 +549,9 @@ export class MultiplayerClient {
     }
     this.trackSnapshotRecovery(event);
 
+    if (event.type === "ERROR" && event.code === "SESSION_ENDED" && this.view.room !== undefined) {
+      this.lostBy = "signedOut";
+    }
     if (event.type === "ERROR" && event.code === "PROTOCOL_VERSION_MISMATCH") {
       // Neatkārtojam savienojumu nesaderīgas versijas gadījumā.
       this.stop();
@@ -591,10 +595,10 @@ export class MultiplayerClient {
 
   /** The room did not live through the lost connection: back to the lobby, and its player is told why. */
   private leaveGoneRoom(seated: boolean): void {
-    const view = withoutRoom(this.view, this.restarted ? "update" : "gone");
+    const view = withoutRoom(this.view, this.lostBy);
     this.view = seated ? view : { ...view, roomLost: undefined };
     this.snapshotRequest = undefined;
-    this.restarted = false;
+    this.lostBy = "gone";
     this.options.onView(this.view);
   }
 
@@ -609,7 +613,7 @@ export class MultiplayerClient {
   private trackSnapshotRecovery(event: ServerEvent): void {
     if (this.snapshotRequest === undefined || !isAnswerTo(this.snapshotRequest, event)) return;
     this.snapshotRequest = undefined;
-    this.restarted = false;
+    this.lostBy = "gone";
   }
 
   private handleClose(code?: number): void {
@@ -630,7 +634,7 @@ export class MultiplayerClient {
     this.view = { ...this.view, connection: "reconnecting" };
     this.options.onView(this.view);
     if (code === update.SERVICE_RESTART_CLOSE_CODE) {
-      this.restarted = true;
+      this.lostBy = "update";
       this.options.onServerRestart?.();
       this.reconnectIn(restartDelay(this.random()));
     } else {

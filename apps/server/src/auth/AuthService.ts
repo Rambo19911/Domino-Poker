@@ -138,6 +138,8 @@ export interface AuthServiceOptions {
   readonly banChecker?: ((userId: string) => Promise<BanInfo | undefined>) | undefined;
   /** Told of the account at every token that is good. Nothing waits for it. */
   readonly onSeen?: ((userId: string) => void) | undefined;
+  /** The account's password was reset, by its owner or by the admin, and its tokens are gone: whatever is open with them has to end. */
+  readonly onPasswordReset?: ((userId: string) => void) | undefined;
 }
 
 /**
@@ -155,6 +157,7 @@ export class AuthService {
   private readonly resetTtlMs: number;
   private readonly banChecker: ((userId: string) => Promise<BanInfo | undefined>) | undefined;
   private readonly onSeen: ((userId: string) => void) | undefined;
+  private readonly onPasswordReset: ((userId: string) => void) | undefined;
   /** Kešots dummy hašs login timing-uzbrukuma mazināšanai (lietotājs nav atrasts). */
   private dummyHash: Promise<string> | undefined;
 
@@ -167,6 +170,7 @@ export class AuthService {
     this.resetTtlMs = options.resetTtlMs ?? RESET_TTL_MS;
     this.banChecker = options.banChecker;
     this.onSeen = options.onSeen;
+    this.onPasswordReset = options.onPasswordReset;
   }
 
   async register(input: RegisterInput): Promise<RegisterResult> {
@@ -456,6 +460,7 @@ export class AuthService {
     // izsniegtais) APZINĀTI pārdzīvo — lietotājs to izmanto, lai uzstādītu jaunu paroli.
     const unusableHash = await hashPassword(randomBytes(TOKEN_BYTES).toString("base64url"));
     await this.store.adminInvalidateCredentials(user.id, unusableHash, this.clock());
+    this.onPasswordReset?.(user.id);
     return "sent";
   }
 
@@ -488,7 +493,11 @@ export class AuthService {
       newHash,
       this.clock()
     );
-    return userId !== undefined;
+    if (userId === undefined) {
+      return false;
+    }
+    this.onPasswordReset?.(userId);
+    return true;
   }
 
   private async issueToken(userId: string, now: number): Promise<string> {

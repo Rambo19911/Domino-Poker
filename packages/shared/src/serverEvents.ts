@@ -217,6 +217,10 @@ export type ServerEvent =
 
 export type ServerEventType = ServerEvent["type"];
 
+/** What takes all tokens of an account away at once, and ends its open connections with them. */
+export const sessionsEndSchema = z.enum(["banned", "deleted", "passwordReset"]);
+export type SessionsEnd = z.infer<typeof sessionsEndSchema>;
+
 /**
  * Cross-instance fanout ziņojums (transporta līgums). Dzīvo `shared`, jo tas ietin
  * `ServerEvent` un to lieto gan WS gateway, gan Postgres event bus.
@@ -224,7 +228,8 @@ export type ServerEventType = ServerEvent["type"];
 export type ServerEventFanoutMessage =
   | { readonly kind: "broadcast"; readonly event: ServerEvent }
   | { readonly kind: "player"; readonly playerId: string; readonly event: ServerEvent }
-  | { readonly kind: "supersede"; readonly playerId: string };
+  | { readonly kind: "supersede"; readonly playerId: string }
+  | { readonly kind: "sessionsEnded"; readonly userId: string; readonly why: SessionsEnd };
 
 // ---- Runtime validācija servera → klients eventiem (boundary aizsardzība) ----
 // Validējam ENVELOPE (diskriminantu + skalāros laukus), bet NE core-atvasinātos
@@ -336,7 +341,8 @@ export function parseServerEvent(
 export const serverEventFanoutSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("broadcast"), event: serverEventSchema }),
   z.object({ kind: z.literal("player"), playerId: z.string(), event: serverEventSchema }),
-  z.object({ kind: z.literal("supersede"), playerId: z.string() })
+  z.object({ kind: z.literal("supersede"), playerId: z.string() }),
+  z.object({ kind: z.literal("sessionsEnded"), userId: z.string(), why: sessionsEndSchema })
 ]);
 
 /** Validē neuzticamu fanout payload; veiksmē atgriež oriģinālo ziņojumu. */

@@ -6,6 +6,7 @@ import {
   type PublicKey,
   type PublicLoadout,
   type ServerEvent,
+  type SessionsEnd,
   type TitleId
 } from "@domino-poker/shared";
 
@@ -76,6 +77,13 @@ const DEFAULT_MISSED_PONG_THRESHOLD = 2;
 const DEFAULT_SLOW_CLIENT_BUFFER_CAP = 1024 * 1024; // 1 MB
 /** Cik bieži (ms) izslaucīt istabas, kurām beidzies TTL (1h). 60s ir pietiekami. */
 const ROOM_SWEEP_INTERVAL_MS = 60_000;
+
+/** The last thing a page of the account is told. */
+const SESSIONS_ENDED: Readonly<Record<SessionsEnd, ServerEvent>> = {
+  banned: errorEvent("FORBIDDEN", "Your account has been banned."),
+  deleted: errorEvent("FORBIDDEN", "Your account has been deleted."),
+  passwordReset: errorEvent("SESSION_ENDED", "Your session has ended. Log in again.")
+};
 
 /** Atrisinātā autentifikācija (opcionālais auth slānis); `undefined` = anonīms. */
 export interface ResolvedAuthInfo {
@@ -609,23 +617,24 @@ export class WebSocketGateway implements GatewayHub {
   /**
    * Atvieno visas dotā banotā lietotāja aktīvās WS sesijas (Fāze 3.1, D1(b) izpilde). Izsauc
    * `BanService` pēc bana saglabāšanas (push, NE poll). Kombinēts ar handshake pārbaudi un
-   * auth tokenu atsaukšanu, banots konts nevar palikt autentificēts. The same for one that is deleted. Its players
-   * leave a room that waits, also those whose page is away just now.
+   * auth tokenu atsaukšanu, banots konts nevar palikt autentificēts. The same for one that is deleted, and for one
+   * whose password is reset. Its players leave a room that waits, also those whose page is away just now. In a match
+   * the owner of a new password has lost the line like anybody else, and their seat is kept as long.
    */
-  disconnectUser(userId: string, reason: string, isDeleted: boolean): void {
+  disconnectUser(userId: string, why: SessionsEnd): void {
     const players = this.sessions.playersOf(userId);
     for (const ctx of [...this.contexts.values()]) {
       if (ctx.state === "connected" && ctx.identity?.userId === userId) {
-        ctx.conn.send(errorEvent("FORBIDDEN", reason));
+        ctx.conn.send(SESSIONS_ENDED[why]);
         this.teardown(ctx, {
           closeSocket: true,
           code: GATEWAY_CLOSE.sessionRejected,
-          reason: "banned",
-          suppressDisconnectedIdentity: true
+          reason: why,
+          suppressDisconnectedIdentity: why !== "passwordReset"
         });
       }
     }
-    this.router.onAccountEnded(this, players, isDeleted);
+    this.router.onAccountEnded(this, players, why === "deleted");
   }
 
   /**

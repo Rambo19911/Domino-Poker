@@ -142,7 +142,7 @@ export class SocialGateway implements SocketEndpoint {
     this.endAll(GATEWAY_CLOSE.heartbeatTimeout, "silent for too long", ({ heardAt }) => now - heardAt >= SILENCE_MS);
   }
 
-  /** The account is banned or deleted. */
+  /** The account is banned or deleted, or its password was reset. */
   disconnectUser(userId: string): void {
     this.endAll(social.FINAL_CLOSE_CODES.refused, "no account", (line) => line.userId === userId);
   }

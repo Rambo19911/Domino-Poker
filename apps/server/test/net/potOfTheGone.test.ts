@@ -94,6 +94,21 @@ describe.each([
       expect(await won()).toEqual({ ann: -FEE, ben: POT - FEE });
     });
 
+    it("ben sets a new password: his page goes on as a guest's, he signs in again, and what he wins is his, once", async () => {
+      const { reconnectToken } = ben.last("WELCOME")!;
+      world.gateway.disconnectUser("ben", "passwordReset");
+      expect([ben.closedWith, ann.closedWith]).toEqual([4004, undefined]);
+      const guest = await world.connect("ben", true, reconnectToken);
+      expect(guest.last("STATE_SNAPSHOT")).toBeDefined();
+      ben = await world.comesBack("ben", guest);
+      goes(ann);
+      world.timer.runUntil(() => !world.rooms.isOpen(roomId));
+
+      expect(await won()).toEqual({ ann: -FEE, ben: POT - FEE });
+      await serverStartsAnew();
+      expect(await won()).toEqual({ ann: -FEE, ben: POT - FEE });
+    });
+
     it.each([
       { what: "both at once", between: 0 },
       { what: "one after the other", between: GRACE_MS - 10_000 }

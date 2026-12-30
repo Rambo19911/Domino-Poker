@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { availableParallelism, loadavg } from "node:os";
 
-import { isSeasonOpen } from "@domino-poker/shared";
+import { isSeasonOpen, type SessionsEnd } from "@domino-poker/shared";
 
 import { AdminAuditService } from "./admin/AdminAuditService.js";
 import { AdminAuthService } from "./admin/AdminAuthService.js";
@@ -181,15 +181,22 @@ function toBanInfo(ban: BanRecord | undefined): BanInfo | undefined {
 // zemāk, pirms apkalpošanas; bana izpilde (runtime) to izsauc, kad gateway jau eksistē.
 // `social` is the same for the second line: what ends the sessions of an account ends them on both.
 const gatewayHolder: { current?: WebSocketGateway; social?: SocialGateway; hub?: SocialHub | undefined } = {};
-const endSessions = (userId: string, reason: string, isDeleted: boolean): void => {
-  gatewayHolder.current?.disconnectUser(userId, reason, isDeleted);
+const endSessionsHere = (userId: string, why: SessionsEnd): void => {
+  gatewayHolder.current?.disconnectUser(userId, why);
   gatewayHolder.social?.disconnectUser(userId);
+};
+/** Whatever takes all tokens of an account away comes through here: a line that is open is never asked for its token again. The other servers do the same with their lines. */
+const endSessions = (userId: string, why: SessionsEnd): void => {
+  endSessionsHere(userId, why);
+  void eventBus?.publish({ kind: "sessionsEnded", userId, why }).catch((error: unknown) => {
+    console.error("[sessions] the other servers could not be told that an account's sessions have ended:", error);
+  });
 };
 // Pēc-pārsaukšanas efekti VIENĀ vietā (kopīgs spēlētāja PATCH /auth/me un admin konta
 // rediģēšanas ceļam; izsaukts TIKAI pie faktiskas username maiņas): (1) leaderboard kešs
 // citādi rādītu veco vārdu līdz TTL; (2) dzīvās WS sesijas kešo veco vārdu kā displayId/
-// profilu kopš HELLO — klusa pārstartēšana (auto-reconnect) atnes svaigu WELCOME. Kā ban
-// disconnectUser, sniedzas tikai pār ŠĪS instances sesijām (pieņemtais viena-instances
+// profilu kopš HELLO — klusa pārstartēšana (auto-reconnect) atnes svaigu WELCOME.
+// Sniedzas tikai pār ŠĪS instances sesijām (pieņemtais viena-instances
 // ierobežojums — cita instance atsvaidzinās savā nākamajā HELLO).
 const onUsernameChanged = (userId: string): void => {
   leaderboard?.invalidate();
@@ -208,7 +215,7 @@ const banService =
         clock,
         emailSender,
         onUserBanned: (userId) => {
-          endSessions(userId, "Your account has been banned.", false);
+          endSessions(userId, "banned");
           teams?.banned(userId);
         }
       })
@@ -241,7 +248,8 @@ const authService = isAuthStore(storage)
       emailSender,
       appBaseUrl: config.email.appBaseUrl,
       banChecker,
-      onSeen: (userId) => lastSeen?.saw(userId)
+      onSeen: (userId) => lastSeen?.saw(userId),
+      onPasswordReset: (userId) => endSessions(userId, "passwordReset")
     })
   : undefined;
 // Fāze 0: zelta monētu maks (virtuālā valūta). Gan SqliteStorage, gan PostgresStorage
@@ -345,7 +353,7 @@ const adminAnalytics =
 const adminGovernance =
   isAdminStore(storage) && isAuthStore(storage) && isPlayerStatsStore(storage) && wallet && adminAudit
     ? new AdminPlayerGovernanceService(storage, wallet, adminAudit, clock, (userId) => {
-        endSessions(userId, "Your account has been deleted.", true);
+        endSessions(userId, "deleted");
         gatewayHolder.hub?.circleChanged(userId);
       }, () => gatewayHolder.hub, () => teams)
     : undefined;
@@ -678,6 +686,10 @@ await eventBus?.start((message) => {
   }
   if (message.kind === "supersede") {
     gateway.closeRemoteSupersededPlayer(message.playerId);
+    return;
+  }
+  if (message.kind === "sessionsEnded") {
+    endSessionsHere(message.userId, message.why);
     return;
   }
   gateway.deliverRemoteToPlayer(message.playerId, message.event);

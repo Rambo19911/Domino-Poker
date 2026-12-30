@@ -285,18 +285,19 @@ describe("a match", () => {
   });
 });
 
-describe("an account that is banned or deleted while it sits in a room that waits", () => {
+describe("an account that is signed out everywhere while it sits in a room that waits", () => {
   it.each([
-    { what: "banned", isDeleted: false, comesBack: ["ben has it back"] },
-    { what: "deleted", isDeleted: true, comesBack: [] }
-  ])("$what: its seat is free at once, also when its page is away, and the fee goes where the account's coins are", async ({ isDeleted, comesBack }) => {
+    { why: "banned", comesBack: ["ben has it back"] },
+    { why: "deleted", comesBack: [] },
+    { why: "passwordReset", comesBack: ["ben has it back"] }
+  ] as const)("$why: its seat is free at once, also when its page is away, and the fee goes where the account's coins are", async ({ why, comesBack }) => {
     for (const isAway of [false, true]) {
       const { wallet, moved } = slowWallet();
       await open({ router: { wallet } });
       const { room } = await ann.ask({ type: "CREATE_ROOM", entryFee: 100, visibility: "private" }, "ROOM_CREATED");
       await ben.ask({ type: "JOIN_ROOM", code: room.code, seatIndex: 1 }, "WALLET_UPDATED");
       if (isAway) breaksOff(ben);
-      world.gateway.disconnectUser("ben", "Your account is gone.", isDeleted);
+      world.gateway.disconnectUser("ben", why);
       await world.router.settled();
       expect([seenBy(ann), ann.last("ROOM_JOINED")!.room.pot]).toEqual(["ann* - - -", 100]);
       expect(moved).toEqual(["ann pays", "ben pays", ...comesBack]);
@@ -306,8 +307,23 @@ describe("an account that is banned or deleted while it sits in a room that wait
   it("in a match nothing is new: the seat stays theirs", async () => {
     await open();
     const roomId = await world.match([ann, ben]);
-    world.gateway.disconnectUser("ben", "Your account has been banned.", false);
+    world.gateway.disconnectUser("ben", "banned");
     expect(seated(world.rooms.getRoomView(roomId))).toBe("ann* ben bot bot");
+  });
+
+  it("in a match whoever has a new password has lost the line like anybody else: a minute to come back, then a bot plays on", async () => {
+    await open();
+    const roomId = await world.match([ann, ben]);
+    const table = (): string => seated(world.rooms.getRoomView(roomId));
+    world.gateway.disconnectUser("ben", "passwordReset");
+    world.timer.advance(GRACE_MS - 1);
+    expect(table()).toBe("ann* ben bot bot");
+    const back = await world.comesBack("ben", ben);
+    expect(back.last("STATE_SNAPSHOT")).toBeDefined();
+
+    world.gateway.disconnectUser("ben", "passwordReset");
+    world.timer.advance(GRACE_MS);
+    expect(table()).toBe("ann* bot bot bot");
   });
 });
 

@@ -43,6 +43,8 @@ export const protocolErrorCodes = [
   "INVALID_MESSAGE",
   "RATE_LIMITED",
   "INTERNAL_ERROR",
+  /** The account is signed out everywhere: its password was set anew. The connection closes, and the next one is a guest's. */
+  "SESSION_ENDED",
   // Lobby / istabas
   "ROOM_NOT_FOUND",
   "ROOM_FULL",

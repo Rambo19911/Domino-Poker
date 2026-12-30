@@ -53,10 +53,11 @@ export interface WalletView {
 
 /**
  * A room the player held a seat in and the server no longer has: closed for an
- * update, or simply gone. `paid`: its entry fee came back with it.
+ * update, left with the session of the account, or simply gone. `paid`: its entry
+ * fee came back with it.
  */
 export interface RoomLost {
-  readonly cause: "update" | "gone";
+  readonly cause: "update" | "signedOut" | "gone";
   readonly paid: boolean;
 }
 
