@@ -2,22 +2,22 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { MatchSeatRecord, MatchStartedRecord } from "../../src/storage/StoragePort.js";
 import { MatchPayoutService } from "../../src/wallet/MatchPayoutService.js";
-import type { PotShare } from "../../src/wallet/WalletService.js";
+import type { PaidShare } from "../../src/storage/EntryHoldStore.js";
+import type { PayoutWallet } from "../../src/wallet/MatchPayoutService.js";
 
-/** Viltus maks: reģistrē izmaksas, atgriež pieaugošu bilanci uz lietotāju. */
-function fakeWallet() {
+/** Viltus maks: reģistrē izmaksas, atgriež pieaugošu bilanci uz lietotāju. `gone`: whose account is deleted by then. */
+function fakeWallet(gone: readonly string[] = []) {
   const calls: { userId: string; matchId: string; amount: number }[] = [];
   const balances = new Map<string, number>();
   return {
     calls,
-    async settlePot(matchId: string, shares: readonly PotShare[]): Promise<readonly number[]> {
-      return shares.map(({ userId, amount }) => {
+    settlePot: (async (matchId, people, sharesOf) =>
+      sharesOf(people.filter((userId) => !gone.includes(userId))).map(({ userId, amount }) => {
         calls.push({ userId, matchId, amount });
-        const next = (balances.get(userId) ?? 5000) + amount;
-        balances.set(userId, next);
-        return next;
-      });
-    }
+        const balance = (balances.get(userId) ?? 5000) + amount;
+        balances.set(userId, balance);
+        return { userId, amount, balance };
+      })) satisfies PayoutWallet["settlePot"]
   };
 }
 
@@ -59,7 +59,7 @@ describe("MatchPayoutService", () => {
 
     expect(await svc.gameOver("m1", ["1"])).toEqual([]);
 
-    expect(settlePot).toHaveBeenCalledWith("m1", []);
+    expect(settlePot).toHaveBeenCalledWith("m1", [], expect.any(Function));
   });
 
   it("a cancelled match is forgotten with its holds in place, so its fees can be refunded", async () => {
@@ -78,7 +78,7 @@ describe("MatchPayoutService", () => {
 
   it("a settlement under way is not cancelled, stays pending until it is done, and can be waited for", async () => {
     let pay = (): void => undefined;
-    const settlePot = vi.fn(() => new Promise<readonly number[]>((resolve) => (pay = () => resolve([5100]))));
+    const settlePot = vi.fn(() => new Promise<readonly PaidShare[]>((resolve) => (pay = () => resolve([{ userId: "u1", amount: 100, balance: 5100 }]))));
     const svc = new MatchPayoutService({ wallet: { settlePot } });
     svc.matchStarted(startedRecord("m1", [seat(0, "human", { userId: "u1", clientId: "c1" })], 100));
     const paid = svc.gameOver("m1", ["1"]);
@@ -195,6 +195,22 @@ describe("MatchPayoutService", () => {
     svc.matchAbandoned("ab");
     expect(await svc.gameOver("ab", ["1"])).toEqual([]);
     expect(wallet.calls).toHaveLength(0);
+  });
+
+  it.each([
+    { gone: ["u1"], paid: { u2: 210, u3: 90 } },
+    { gone: ["u2"], paid: { u1: 210, u3: 90 } },
+    { gone: ["u3"], paid: { u1: 210, u2: 90 } },
+    { gone: ["u1", "u2"], paid: { u3: 300 } },
+    { gone: ["u1", "u2", "u3"], paid: {} }
+  ])("the pot goes to the best two who still have an account: without $gone it is $paid", async ({ gone, paid }) => {
+    const svc = new MatchPayoutService({ wallet: fakeWallet(gone) });
+    svc.matchStarted(startedRecord("m1", [1, 2, 3].map((n) => seat(n - 1, "human", { userId: `u${n}`, clientId: `c${n}` })), 300));
+
+    const results = await svc.gameOver("m1", ["1", "2", "3"]);
+
+    expect(Object.fromEntries(results.map(({ userId, amount }) => [userId, amount]))).toEqual(paid);
+    expect(results.every(({ clientId, userId }) => clientId === userId.replace("u", "c"))).toBe(true);
   });
 
   it("reports a payout DB error without throwing (fire-and-forget safety)", async () => {

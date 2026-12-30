@@ -2,7 +2,7 @@ import { splitPot } from "@domino-poker/shared";
 
 import type { MatchSeatRecord, MatchStartedRecord } from "../storage/StoragePort.js";
 import { PendingWork } from "../update/PendingWork.js";
-import type { WalletService } from "./WalletService.js";
+import type { PotShare, WalletService } from "./WalletService.js";
 
 /** Vienas poda daļas izmaksas rezultāts (orķestrācijai bilances push vajadzībām). */
 export interface PayoutResult {
@@ -47,6 +47,8 @@ export interface MatchPayoutServiceOptions {
  *  - **Izmaksa tikai maksas spēlēs** (`pot > 0`), neatkarīgi no stats eligibility —
  *    maksas istabā var būt cilvēki + boti, un cilvēks(-i) tomēr saņem podu (D4/D5).
  *  - **Boti nesaņem podu** (`kind === "human"` + `userId`); **forfeitējušie cilvēki arī ne**.
+ *  - **Dzēsts konts nav reģistrēts cilvēks**: kam izmaksas brīdī konta vairs nav, tā vietā
+ *    ir nākamais pēc rezultāta. To izlemj izmaksas transakcija, jo dzēst var arī cits serveris.
  *  - **Sadalījums** 70/30 ar atlikumu 1. vietai (A1); 1 cilvēks → 100% (A2) — `splitPot`.
  *  - **Idempotents pēc `matchId`** (kešs dzēsts pie pirmā GAME_OVER + `WalletService`
  *    ledger `mp_payout/ref=matchId` kā galīgais aizsargs pret dubultu izmaksu).
@@ -137,12 +139,13 @@ export class MatchPayoutService {
     const state = this.matches.get(matchId);
     if (!state || state.settling) return [];
     state.settling = true;
-    const winners = winnersOf(state, standings);
+    const clients = contendersOf(state, standings);
     try {
-      const balances = await this.work.track(this.wallet.settlePot(matchId, winners));
-      return winners.flatMap(({ clientId, userId, amount }, at) =>
-        clientId === undefined ? [] : [{ clientId, userId, amount, balance: balances[at]! }]
-      );
+      const paid = await this.work.track(this.wallet.settlePot(matchId, [...clients.keys()], (there) => potShares(state.pot, there)));
+      return paid.flatMap((share) => {
+        const clientId = clients.get(share.userId);
+        return clientId === undefined ? [] : [{ clientId, ...share }];
+      });
     } catch (error) {
       this.onError("settlePot", error);
       return [];
@@ -152,23 +155,21 @@ export class MatchPayoutService {
   }
 }
 
-interface Winner {
-  readonly clientId: string | undefined;
-  readonly userId: string;
-  readonly amount: number;
+/** Reģistrētie, NE-forfeitējušie cilvēki `standings` secībā: `userId` → `clientId`. */
+function contendersOf(state: PayoutState, standings: readonly string[]): ReadonlyMap<string, string | undefined> {
+  const seatByCore = new Map(state.roster.map((seat) => [seat.corePlayerId, seat] as const));
+  return new Map(
+    standings.flatMap((coreId) => {
+      const seat = seatByCore.get(coreId);
+      const contends = seat?.kind === "human" && seat.userId !== undefined && !state.forfeited.has(coreId);
+      return contends ? [[seat.userId, seat.clientId] as const] : [];
+    })
+  );
 }
 
-/** Bankas saņēmēji: top-2 reģistrētie, NE-forfeitējušie cilvēki pēc `standings`, katrs ar savu daļu. */
-function winnersOf(state: PayoutState, standings: readonly string[]): readonly Winner[] {
-  const seatByCore = new Map(state.roster.map((seat) => [seat.corePlayerId, seat] as const));
-  const people = standings
-    .flatMap((coreId) => {
-      const seat = seatByCore.get(coreId);
-      const paid = seat?.kind === "human" && seat.userId !== undefined && !state.forfeited.has(coreId);
-      return paid ? [{ clientId: seat.clientId, userId: seat.userId }] : [];
-    })
-    .slice(0, 2);
-  if (people.length === 0) return [];
-  const amounts = splitPot(state.pot, people.length);
-  return people.map((person, at) => ({ ...person, amount: amounts[at] ?? 0 })).filter((winner) => winner.amount > 0);
+/** Bankas saņēmēji: divi labākie no `there`, kas ir rezultāta secībā, katrs ar savu daļu. */
+function potShares(pot: number, there: readonly string[]): readonly PotShare[] {
+  const best = there.slice(0, 2);
+  const amounts = splitPot(pot, best.length);
+  return best.map((userId, at) => ({ userId, amount: amounts[at] ?? 0 })).filter((share) => share.amount > 0);
 }

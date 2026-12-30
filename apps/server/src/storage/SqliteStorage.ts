@@ -69,7 +69,7 @@ import {
 import { rulePurchase, type BossTicket, type BossTicketChange, type OpenBossTicket } from "../sp/bossTicket.js";
 import { BOSS_TICKET_COLUMNS, changingColumns, countByTier, rowToBossTicket, type BossTicketPurchase, type BossTicketRow, type BossTicketStore, type BuyBossTicketResult } from "./BossTicketStore.js";
 import { allOrNone, assertDebited, listLedgerRowsSql, repeatedSpend, spendEntry, toLedgerRowView, type ApplyLedgerResult, type ApplyLedgersResult, type CoinStore, type LedgerEntryInput, type LedgerPart, type LedgerReason, type LedgerRow, type LedgerRowView, type SpendInput, type SpendRecord, type SpendResult, type SpendRow, type StoredLedgerRow } from "./CoinStore.js";
-import type { EntryHold, EntryHoldStore } from "./EntryHoldStore.js";
+import { settleRoom, type EntryHold, type EntryHoldStore, type PaidShare, type SharesOf } from "./EntryHoldStore.js";
 import { countFinishedGamesSql, countServerGamesSql, playedDaysSql, rowToPlayedDay, type FinishedGamesStore } from "./finishedGames.js";
 import type { LoadoutStore } from "./LoadoutStore.js";
 import { clubPatronSql, type ClubPatronRow, type PatronStore } from "./PatronStore.js";
@@ -1045,14 +1045,8 @@ export class SqliteStorage
     );
   }
 
-  async settleRoomHolds(roomId: string, shares: readonly LedgerEntryInput[]): Promise<readonly number[]> {
-    return this.inTransaction(() => {
-      this.db.prepare(`DELETE FROM mp_entry_holds WHERE room_id = ?`).run(roomId);
-      return shares.map((share) => {
-        const paid = this.applyLedgerRow(share);
-        return paid.ok ? paid.balance : 0;
-      });
-    });
+  async settleRoomHolds(roomId: string, people: readonly string[], sharesOf: SharesOf): Promise<readonly PaidShare[]> {
+    return this.runScript(settleRoom(roomId, people, sharesOf), () => true);
   }
 
   async refundEntryHold(refund: LedgerEntryInput): Promise<number | undefined> {

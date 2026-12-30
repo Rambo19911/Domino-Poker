@@ -4,7 +4,7 @@ import { BOSS_TICKETS, bossPoints, STARTING_COINS, type BossTicketTier, type Sol
 
 import type { BossTicketStore, BuyBossTicketResult } from "../storage/BossTicketStore.js";
 import type { ApplyLedgerResult, ApplyLedgersResult, CoinStore, LedgerEntryInput, Spend, SpendResult } from "../storage/CoinStore.js";
-import type { EntryHoldStore } from "../storage/EntryHoldStore.js";
+import type { EntryHoldStore, PaidShare } from "../storage/EntryHoldStore.js";
 import type { SlotSpinRecord, SlotStore } from "../storage/SlotStore.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 
@@ -336,15 +336,19 @@ export class WalletService {
    * Mačs noslēgts: istabas turējumi pazūd un banka tiek izmaksāta VIENĀ transakcijā, tāpēc
    * process, kas nomirst jebkurā brīdī, atstāj vai nu turējumus (iemaksas atmaksās
    * saskaņošana), vai izmaksātu banku, nekad abus un nekad neko. Idempotents pēc
-   * `matchId`, kā `payoutCoins`. Atgriež bilances `shares` secībā.
+   * `matchId`, kā `payoutCoins`. `sharesOf` divides the pot among those of `people` whose
+   * account is still there as it is paid. Atgriež daļas tajā pašā secībā.
    */
-  async settlePot(matchId: string, shares: readonly PotShare[]): Promise<readonly number[]> {
+  async settlePot(
+    matchId: string,
+    people: readonly string[],
+    sharesOf: (there: readonly string[]) => readonly PotShare[]
+  ): Promise<readonly PaidShare[]> {
     if (this.entryHolds === undefined) {
-      return Promise.all(shares.map((share) => this.payoutCoins(share.userId, matchId, share.amount)));
+      return Promise.all(sharesOf(people).map(async (share) => ({ ...share, balance: await this.payoutCoins(share.userId, matchId, share.amount) })));
     }
-    return this.entryHolds.settleRoomHolds(
-      matchId,
-      shares.map((share) => this.payoutEntry(share.userId, matchId, share.amount))
+    return this.entryHolds.settleRoomHolds(matchId, people, (there) =>
+      sharesOf(there).map((share) => this.payoutEntry(share.userId, matchId, share.amount))
     );
   }
 

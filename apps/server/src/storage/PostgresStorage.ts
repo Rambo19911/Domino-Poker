@@ -48,7 +48,7 @@ import type {
 import { rulePurchase, type BossTicket, type BossTicketChange, type OpenBossTicket } from "../sp/bossTicket.js";
 import { BOSS_TICKET_COLUMNS, changingColumns, countByTier, rowToBossTicket, type BossTicketPurchase, type BossTicketRow, type BossTicketStore, type BuyBossTicketResult } from "./BossTicketStore.js";
 import { allOrNone, assertDebited, listLedgerRowsSql, repeatedSpend, spendEntry, toLedgerRowView, type ApplyLedgerResult, type ApplyLedgersResult, type CoinStore, type LedgerEntryInput, type LedgerPart, type LedgerReason, type LedgerRow, type LedgerRowView, type SpendInput, type SpendRecord, type SpendResult, type SpendRow, type StoredLedgerRow } from "./CoinStore.js";
-import type { EntryHold, EntryHoldStore } from "./EntryHoldStore.js";
+import { settleRoom, type EntryHold, type EntryHoldStore, type PaidShare, type SharesOf } from "./EntryHoldStore.js";
 import { countFinishedGamesSql, countServerGamesSql, playedDaysSql, rowToPlayedDay, type FinishedGamesStore } from "./finishedGames.js";
 import type { LoadoutStore } from "./LoadoutStore.js";
 import { clubPatronSql, type ClubPatronRow, type PatronStore } from "./PatronStore.js";
@@ -1154,21 +1154,14 @@ export class PostgresStorage
     );
   }
 
-  async settleRoomHolds(roomId: string, shares: readonly LedgerEntryInput[]): Promise<readonly number[]> {
-    return this.inTransaction(async (client) => {
-      await client.query(`DELETE FROM mp_entry_holds WHERE room_id = $1`, [roomId]);
-      const balances = new Map<LedgerEntryInput, number>();
-      // Bilanču rindas vienmēr bloķē vienā secībā: divi mači ar tiem pašiem uzvarētājiem nestrupceļo.
-      for (const share of [...shares].sort((a, b) => (a.userId < b.userId ? -1 : 1))) {
-        const paid = await applyLedgerIn(client, share);
-        balances.set(share, paid.ok ? paid.balance : 0);
-      }
-      return shares.map((share) => balances.get(share)!);
-    });
+  async settleRoomHolds(roomId: string, people: readonly string[], sharesOf: SharesOf): Promise<readonly PaidShare[]> {
+    return this.runScript(settleRoom(roomId, people, sharesOf), () => true);
   }
 
   async refundEntryHold(refund: LedgerEntryInput): Promise<number | undefined> {
     return this.inTransaction(async (client) => {
+      // The purse before the hold, as `settleRoom` and the deletion of an account take them: else each could wait for the other.
+      await client.query(`SELECT 1 FROM coin_balances WHERE user_id = $1 FOR UPDATE`, [refund.userId]);
       const held = await client.query(`DELETE FROM mp_entry_holds WHERE entry_id = $1`, [refund.ref]);
       if (held.rowCount === 0) return undefined;
       const refunded = await applyLedgerIn(client, refund);

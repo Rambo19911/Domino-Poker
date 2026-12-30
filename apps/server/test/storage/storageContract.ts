@@ -2175,18 +2175,40 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         await hold("entry-B", "user-2", "room-1");
         await hold("entry-C", "user-2", "room-2");
 
-        expect(await storage.settleRoomHolds("room-1", [share("user-2", 140), share("user-1", 60)])).toEqual([140, 60]);
+        const people = ["user-2", "user-1"];
+        expect(await storage.settleRoomHolds("room-1", people, () => [share("user-2", 140), share("user-1", 60)])).toEqual([
+          { userId: "user-2", amount: 140, balance: 140 },
+          { userId: "user-1", amount: 60, balance: 60 }
+        ]);
 
         expect((await storage.listEntryHolds()).map((entry) => entry.entryId)).toEqual(["entry-C"]);
         expect(await storage.getBalance("user-1")).toBe(60);
 
-        expect(await storage.settleRoomHolds("room-1", [share("user-2", 140, "again")])).toEqual([140]);
+        expect(await storage.settleRoomHolds("room-1", people, () => [share("user-2", 140, "again")])).toEqual([{ userId: "user-2", amount: 140, balance: 140 }]);
+      });
+
+      it("a pot is divided among those whose account is still there, in the order they were named in", async () => {
+        await storage.createUser(makeUser({ id: "user-3", username: "Trešais", usernameNorm: "trešais" }));
+        await hold("entry-A", "user-1", "room-1");
+        await hold("entry-B", "user-2", "room-1");
+        await hold("entry-C", "user-3", "room-1");
+        await storage.hardDeleteUser("user-2");
+        const asked: (readonly string[])[] = [];
+
+        const paid = await storage.settleRoomHolds("room-1", ["user-3", "user-2", "user-1"], (there) => {
+          asked.push(there);
+          return there.map((userId) => share(userId, 150));
+        });
+
+        expect(asked).toEqual([["user-3", "user-1"]]);
+        expect(paid.map(({ userId, balance }) => [userId, balance])).toEqual([["user-3", 150], ["user-1", 150]]);
+        expect(await storage.listEntryHolds()).toEqual([]);
       });
 
       it("a settlement that fails half way pays nobody and keeps every hold", async () => {
         await hold("entry-A", "user-1", "room-1");
 
-        await expect(storage.settleRoomHolds("room-1", [share("user-1", 60), share("nobody", 40)])).rejects.toThrow();
+        await expect(storage.settleRoomHolds("room-1", ["user-1"], () => [share("user-1", 60), share("user-9", 40)])).rejects.toThrow();
 
         expect(await storage.getBalance("user-1")).toBe(0);
         expect((await storage.listEntryHolds()).map((entry) => entry.entryId)).toEqual(["entry-A"]);

@@ -7,6 +7,7 @@ import { finishBossTicket, startBossTicket } from "../../src/sp/bossTicket.js";
 import { openPool } from "../../src/storage/pgPool.js";
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
 import { StoreService } from "../../src/store/StoreService.js";
+import { MatchPayoutService } from "../../src/wallet/MatchPayoutService.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
 
 /**
@@ -253,6 +254,78 @@ describeIfPostgres("Coin wallet concurrency (real PostgreSQL, multi-instance)", 
     expect(results.every((r) => r.status === "fulfilled")).toBe(true);
     expect(await storage.getBalance("u1")).toBe(5000); // refundēts tieši vienreiz
     expect(await ledgerRowCount("u1", "mp_refund", "e1")).toBe(1);
+  });
+
+  describe("the pot of a match, as an account of it is deleted at that very moment", () => {
+    const PEOPLE = ["u1", "u2", "u3"];
+    /** Three have paid 1,000 each and end in the order of their names. */
+    async function finishedMatch(storage: PostgresStorage): Promise<MatchPayoutService> {
+      const wallet = new WalletService({ coins: storage, entryHolds: storage, clock: () => NOW });
+      for (const id of PEOPLE) {
+        await seedUser(storage, id);
+        await wallet.debitEntryFee(id, `entry-${id}`, 1_000, "room");
+      }
+      const payouts = new MatchPayoutService({ wallet });
+      payouts.matchStarted({
+        matchId: "room",
+        seed: "s",
+        numberOfRounds: 1,
+        startedAt: 1,
+        pot: 3_000,
+        players: PEOPLE.map((id, at) => ({ seatIndex: at, corePlayerId: id, kind: "human" as const, clientId: id, userId: id }))
+      });
+      return payouts;
+    }
+    const rowsLeft = async () => (await admin.query("SELECT user_id FROM mp_entry_holds")).rowCount;
+    /** Does `deed` while the account of u1 is being deleted, as `hardDeleteUser` does it: the purse, and then the account with all its rows. */
+    async function whileDeleted<T>(deed: () => Promise<T>): Promise<T> {
+      await admin.query("BEGIN");
+      await admin.query("SELECT 1 FROM coin_balances WHERE user_id = 'u1' FOR UPDATE");
+      const done = deed();
+      await vi.waitFor(async () => expect((await admin.query("SELECT 1 FROM pg_locks l JOIN pg_stat_activity a USING (pid) WHERE NOT l.granted AND a.query LIKE '%coin_balances%'")).rowCount).toBeGreaterThan(0), 20_000);
+      await admin.query("DELETE FROM users WHERE id = 'u1'");
+      await admin.query("COMMIT");
+      return done;
+    }
+
+    it("a deletion under way is waited for, and the pot is paid to the two who are left", async () => {
+      const payouts = await finishedMatch(await openInstance());
+
+      const paid = await whileDeleted(() => payouts.gameOver("room", PEOPLE));
+
+      expect(paid.map(({ userId, amount }) => [userId, amount])).toEqual([["u2", 2_100], ["u3", 900]]);
+      expect(await rowsLeft()).toBe(0);
+    });
+
+    it("a fee that is given back just then waits for the deletion too, and nothing fails", async () => {
+      const failures = vi.spyOn(console, "error");
+      const storage = await openInstance();
+      await finishedMatch(storage);
+      const wallet = new WalletService({ coins: storage, entryHolds: storage, clock: () => NOW });
+
+      const refunded = await whileDeleted(() => wallet.refundOrphanedEntries(async () => false));
+
+      expect(refunded.map(({ userId }) => userId).sort()).toEqual(["u2", "u3"]);
+      expect(await rowsLeft()).toBe(0);
+      expect(failures).not.toHaveBeenCalled();
+      failures.mockRestore();
+    });
+
+    it("whichever comes first, on two servers: the deletion succeeds and the whole pot is paid", async () => {
+      const [a, b] = [await openInstance(), await openInstance()];
+      for (let round = 0; round < 10; round += 1) {
+        const payouts = await finishedMatch(a);
+
+        const [deleted, paid] = await Promise.all([b.hardDeleteUser("u1"), payouts.gameOver("room", PEOPLE)]);
+
+        expect(deleted).toBe("deleted");
+        expect(paid.map(({ amount }) => amount)).toEqual([2_100, 900]);
+        const left = { u2: await a.getBalance("u2"), u3: await a.getBalance("u3") };
+        expect(left).toEqual(paid[0]!.userId === "u1" ? { u2: 4_900, u3: 4_000 } : { u2: 6_100, u3: 4_900 });
+        expect(await rowsLeft()).toBe(0);
+        await admin.query("DELETE FROM users");
+      }
+    });
   });
 
   const gift = (n: number, price = 1_000) => ({ uuid: `gift-${n}`, kind: "gift", item: "gift.rose", price, target: "room:2" }) as const;

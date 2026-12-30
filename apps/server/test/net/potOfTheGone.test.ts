@@ -109,6 +109,16 @@ describe.each([
       expect(await won()).toEqual({ ann: -FEE, ben: POT - FEE });
     });
 
+    it("ann's account is deleted in the middle of the match: the whole pot is ben's", async () => {
+      await storage.hardDeleteUser("ann");
+      world.gateway.disconnectUser("ann", "deleted");
+      world.timer.runUntil(() => !world.rooms.isOpen(roomId));
+
+      expect((await won()).ben).toBe(POT - FEE);
+      await serverStartsAnew();
+      expect((await won()).ben).toBe(POT - FEE);
+    });
+
     it.each([
       { what: "both at once", between: 0 },
       { what: "one after the other", between: GRACE_MS - 10_000 }

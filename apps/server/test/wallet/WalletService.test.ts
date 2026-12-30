@@ -242,24 +242,30 @@ describe("WalletService", () => {
   });
 
   describe("settlePot", () => {
-    const shares = [
+    const people = ["u1", "u2"];
+    const shares = () => [
       { userId: "u1", amount: 700 },
       { userId: "u2", amount: 300 }
+    ];
+    const paid = [
+      { userId: "u1", amount: 700, balance: 5700 },
+      { userId: "u2", amount: 300, balance: 5300 }
     ];
 
     beforeEach(async () => {
       await storage.createUser(user("u2"));
+      await wallet.grantSignupBonus("u2");
     });
 
     it.each([
       ["with the entry holds", () => new WalletService({ coins: storage, entryHolds: storage, clock: () => 5000 })],
       ["without them", () => wallet]
-    ])("%s: pays every share once and answers with the balances in the same order", async (_name, make) => {
+    ])("%s: pays every share once and answers with the shares in the same order", async (_name, make) => {
       const paying = make();
       await paying.grantSignupBonus("u1");
 
-      expect(await paying.settlePot("match-X", shares)).toEqual([5700, 300]);
-      expect(await paying.settlePot("match-X", shares)).toEqual([5700, 300]);
+      expect(await paying.settlePot("match-X", people, shares)).toEqual(paid);
+      expect(await paying.settlePot("match-X", people, shares)).toEqual(paid);
       expect(await storage.listLedgerRefs("u2", "mp_payout")).toEqual(["match-X"]);
     });
 
@@ -268,7 +274,7 @@ describe("WalletService", () => {
       await paying.grantSignupBonus("u1");
       await paying.debitEntryFee("u1", "entry-1", 500, "match-X");
 
-      await paying.settlePot("match-X", shares);
+      await paying.settlePot("match-X", people, shares);
 
       expect(await paying.refundOrphanedEntries(async () => false)).toEqual([]);
     });
@@ -279,7 +285,7 @@ describe("WalletService", () => {
       await paying.debitEntryFee("u1", "entry-1", 500, "match-X");
 
       const refunded = await paying.refundOrphanedEntries(async () => {
-        await paying.settlePot("match-X", shares);
+        await paying.settlePot("match-X", people, shares);
         return false;
       });
 
