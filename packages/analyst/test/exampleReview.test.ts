@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { EXAMPLE_FINDINGS } from "../../lib/review/exampleFindings";
-import { exampleReview } from "../../lib/review/exampleReview";
-import { analyseGame, choicesOf } from "../../lib/review/gameAnalysis";
-import { verdictOf } from "../../lib/review/gameView";
-import { judgeBid, judgeMove } from "../../lib/review/reviewEngine";
+import { EXAMPLE_FINDINGS } from "../src/exampleFindings.ts";
+import { exampleReview } from "../src/exampleReview.ts";
+import { analyseGame, choicesOf } from "../src/gameAnalysis.ts";
+import { verdictOf } from "../src/gameView.ts";
+import { judgeBid, judgeMove } from "../src/reviewEngine.ts";
 
 describe("the example shown to who has not bought the analysis", () => {
   const review = exampleReview();

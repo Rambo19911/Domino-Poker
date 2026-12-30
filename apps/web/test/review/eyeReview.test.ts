@@ -1,3 +1,4 @@
+import { EFFORT, judgeBid, judgeMove } from "@domino-poker/analyst/reviewEngine";
 import { isTrump, tileKey, trumpPriority, TRUMPS, type DominoTile } from "@domino-poker/core";
 import { matchReviewSchema, type MatchReview, type ReviewDecision } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
@@ -5,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import { justOpened, type BidAnalysis } from "../../lib/review/gameAnalysis";
 import { isFault } from "../../lib/review/gameView";
 import { packedReviewSchema, packReview, unpackReview } from "../../lib/review/packedReview";
-import { EFFORT, judgeBid, judgeMove } from "../../lib/review/reviewEngine";
 import { openEye, spEye, type EyePress, type SpTable } from "../../lib/sp/spTable";
 import { playBotGame, SIMPLE } from "./botGames";
 

@@ -5,18 +5,19 @@
 // tieši pārlūka pakojumā (caur npm workspace) un apejam `bot-adapter` (kas lieto Node
 // worker_threads). Meklēšana notiek off-thread Web Worker-ī (sk. decideMove/decideBid).
 //
-// PlayerView tīrās konversijas (stiķa/vēstures rekonstrukcija, calledPip, hand mask)
-// dzīvo `./playerView.ts` — VIENĪGAIS avots, ko dala GAN šis SP tilts, GAN MP builder
-// (`../mp/botView.ts`). Šeit paliek tikai worker transports + core-GameState → PlayerView
-// salikums + lēmumi.
+// PlayerView tīrās konversijas (core GameState → PlayerView, stiķa/vēstures rekonstrukcija,
+// calledPip, hand mask) dzīvo `packages/analyst/src/playerView.ts` — VIENĪGAIS avots, ko dala
+// GAN šis SP tilts, GAN MP builder (`../mp/botView.ts`). Šeit paliek tikai worker transports + lēmumi.
 
 import type { DominoTile, GameState, RevealedTile } from "@domino-poker/core";
 
-import type { Move, PlayerView, Seat, SeatTuple } from "@domino-poker/engine";
+import type { Move, PlayerView, Seat } from "@domino-poker/engine";
 import { getTile } from "@domino-poker/engine";
 
 import { BOT_DIFFICULTIES, type BotBehaviorChoice, type BotDifficulty } from "./difficulty";
-import { assemblePlayerView, seedFor, toTileIndex } from "./playerView";
+import { buildPlayerView, seedFor, toTileIndex } from "./playerView";
+
+export { buildPlayerView };
 
 /**
  * Uz cilvēku vērstas uzvedības payload worker-im (sk. `docs/bot-behaviors.md`). Tikai
@@ -59,39 +60,6 @@ function resolveWorkerBehavior(
 // Drošības rezerve, ja worker neuzstartē/uzkaras (slikts URL, crash) — lēmums tiek noraidīts, un
 // izsaucēja liveness tīkls pārņem. Worker pats nekad nebloķē UI; tas ir tikai "nekad uz mūžu".
 const WORKER_TIMEOUT_MS = 20000;
-
-// ---------------------------------------------------------------------------
-// PlayerView no core GameState (SP; MP ekvivalents dzīvo ../mp/botView.ts)
-// ---------------------------------------------------------------------------
-
-export function buildPlayerView(state: GameState, seat: number): PlayerView {
-  const player = state.players[seat];
-  if (!player) {
-    throw new Error(`buildPlayerView: no player at seat ${seat}.`);
-  }
-
-  const bids: SeatTuple<number> = [
-    state.players[0]?.bid ?? -1,
-    state.players[1]?.bid ?? -1,
-    state.players[2]?.bid ?? -1,
-    state.players[3]?.bid ?? -1
-  ];
-  const taken: SeatTuple<number> = [
-    state.players[0]?.tricksWon ?? 0,
-    state.players[1]?.tricksWon ?? 0,
-    state.players[2]?.tricksWon ?? 0,
-    state.players[3]?.tricksWon ?? 0
-  ];
-
-  return assemblePlayerView({
-    seat,
-    hand: player.hand,
-    bids,
-    taken,
-    dealerIndex: state.dealerIndex,
-    trickSource: state
-  });
-}
 
 // ---------------------------------------------------------------------------
 // Web Worker transports (bota aprēķins off-thread)

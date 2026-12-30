@@ -46,7 +46,10 @@ export async function installFlat(vps, say) {
 printf 'NEXT_PUBLIC_MP_WS_URL=${vps.siteUrl.replace("https", "wss")}/ws\\nNEXT_PUBLIC_CUP_MODE=on\\nNEXT_PUBLIC_CLASSIC_MODE=on\\n' >apps/web/.env.production
 if grep -qE '^CLASSIC_FIVES=on[[:space:]]*$' .env; then echo NEXT_PUBLIC_CLASSIC_FIVES=on >>apps/web/.env.production; fi
 npm ci --no-audit --no-fund
-for name in packages/core packages/shared apps/server apps/web apps/admin; do npm run build --workspace $name; done
+for name in packages/ai_bot/packages/engine packages/ai_bot/packages/ai packages/core packages/shared packages/analyst apps/server apps/web apps/admin; do
+  # An older release has fewer packages, and npm refuses a workspace it does not know.
+  if [ -e $name/package.json ]; then npm run build --workspace $name; fi
+done
 mkdir -p logs data; chown -R domino:domino ${ROOT}`);
   assert.equal(status, 0, output.slice(-3000));
   vps.flatUnits();

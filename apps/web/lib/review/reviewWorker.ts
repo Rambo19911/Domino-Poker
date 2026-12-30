@@ -3,9 +3,9 @@
 
 /// <reference lib="webworker" />
 
+import { judgeBid, judgeMove } from "@domino-poker/analyst/reviewEngine";
 import type { MatchReview } from "@domino-poker/shared";
 
-import { judgeBid, judgeMove } from "./reviewEngine";
 import type { ReviewAnswer, ReviewAsk } from "./reviewRun";
 
 const ctx = self as unknown as DedicatedWorkerGlobalScope;

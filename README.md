@@ -588,7 +588,7 @@ npm run dev:server     # Build core → shared → server and run the authoritat
 npm run build          # Build all workspaces
 npm run typecheck      # TypeScript checks for all workspaces
 npm run lint           # ESLint
-npm run test           # Vitest unit tests across workspaces (core, shared, server, web, admin, tools)
+npm run test           # Vitest unit tests across workspaces (core, shared, analyst, server, web, admin, tools)
 npm run test:all       # Every test, those the other commands skip included (needs Docker)
 npm run test:coverage  # The same with coverage
 npm run test:web       # Playwright web e2e tests
@@ -692,6 +692,7 @@ packages/core    Pure TypeScript rules, scoring, state, AI — incl. the `multip
                  Daily Pyramid's deals and solver (`pyramid/`)
 packages/shared  Protocol contracts + single-source economy constants — one source of truth
 packages/ai_bot  Single-player ISMCTS search bot; `engine` + `ai` consumed by apps/web
+packages/analyst The Match Analyst's engine and the levels of the bots; runs in the browser and in Node
                  (standalone repo: github.com/Rambo19911/Domino_Poker_MAX_BOT)
 tools/simulators Headless full-game simulator (determinism + invariant stress tests)
 tools/load-test  Local WebSocket load generator (npm run load:local)

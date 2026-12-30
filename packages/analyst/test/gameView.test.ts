@@ -1,11 +1,11 @@
 import type { MatchReview } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { analyseGame, type BidAnalysis, type Findings, type MoveAnalysis } from "../../lib/review/gameAnalysis";
-import { biddingOrder, handOf, tableOf, tricksOf, verdictOf, worstFirst } from "../../lib/review/gameView";
-import { exampleReview } from "../../lib/review/exampleReview";
-import { foundBid, foundMove } from "./findings";
-import { OBVIOUS_MISTAKES, reviewOf, type Position } from "./obviousMistakes";
+import { analyseGame, type BidAnalysis, type Findings, type MoveAnalysis } from "../src/gameAnalysis.ts";
+import { biddingOrder, handOf, tableOf, tricksOf, verdictOf, worstFirst } from "../src/gameView.ts";
+import { exampleReview } from "../src/exampleReview.ts";
+import { foundBid, foundMove } from "./findings.ts";
+import { OBVIOUS_MISTAKES, reviewOf, type Position } from "./obviousMistakes.ts";
 
 const example = exampleReview();
 const viewOf = (review: MatchReview, bids: readonly BidAnalysis[], moves: readonly MoveAnalysis[] = []) => {

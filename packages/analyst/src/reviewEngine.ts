@@ -4,14 +4,14 @@ import { createSeededRng } from "@domino-poker/core/multiplayer";
 import type { Move, PlayerView, Seat, SeatTuple } from "@domino-poker/engine";
 import type { MatchReview, ReviewDecision } from "@domino-poker/shared";
 
-import { assemblePlayerView, clampSeat, toBotMove, toTileIndex } from "../bot/playerView";
-import { gradeOf, justOpened, rounded, type BidAnalysis, type Depth, type MoveAnalysis, type Prospect } from "./gameAnalysis";
-import { bidReasons, moveReasons } from "./reasons";
-import { biddingPlace, bidsKnown, roundsOf, type RoundFacts } from "./rounds";
+import { assemblePlayerView, clampSeat, toBotMove, toTileIndex } from "./playerView.ts";
+import { gradeOf, justOpened, rounded, type BidAnalysis, type Depth, type MoveAnalysis, type Prospect } from "./gameAnalysis.ts";
+import { bidReasons, moveReasons } from "./reasons.ts";
+import { biddingPlace, bidsKnown, roundsOf, type RoundFacts } from "./rounds.ts";
 
 /** The search over a finished game's bids and tiles. Heavy: only the review's workers and the tests take it in. */
 
-/** How hard a choice is looked at. The numbers are measured: see `reviewQuality.test.ts`. */
+/** How hard a choice is looked at. The numbers are measured: see `apps/web/test/review/reviewQuality.test.ts`. */
 export const EFFORT = {
   /** Rounds played out for each bid or tile in a first look at all of the game. */
   quick: 2000,

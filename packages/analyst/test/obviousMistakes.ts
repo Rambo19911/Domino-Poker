@@ -1,7 +1,7 @@
 import { matchReviewSchema, type MatchReview } from "@domino-poker/shared";
 
-import type { MoveReason } from "../../lib/review/gameAnalysis";
-import { unpackReview } from "../../lib/review/packedReview";
+import type { MoveReason } from "../src/gameAnalysis.ts";
+import { unpackReview } from "../src/packedReview.ts";
 
 /**
  * A position made by hand. The last tile is played by the player at seat 0, and is the one to look at.

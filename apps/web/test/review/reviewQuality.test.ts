@@ -1,11 +1,11 @@
 import { appendFileSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { EFFORT, judgeBid, judgeMove } from "@domino-poker/analyst/reviewEngine";
 import type { MatchReview } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { analyseGame, choicesOf, type Findings, type Grade } from "../../lib/review/gameAnalysis";
-import { EFFORT, judgeBid, judgeMove } from "../../lib/review/reviewEngine";
 import { toBotMove } from "../../lib/bot/playerView";
 import { bot, careless, playBotGame, RANDOM, sage, SIMPLE, type Player } from "./botGames";
 import { replayBid, replayFrom, type Table } from "./replayRounds";

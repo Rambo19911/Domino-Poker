@@ -27,7 +27,7 @@ const nextConfig: NextConfig = {
   // "off" is said too: left out, Next would take the word from the environment of the build.
   env: { NEXT_PUBLIC_APP_VERSION: appVersion, NEXT_PUBLIC_STILL: still ? "on" : "off" },
   poweredByHeader: false,
-  transpilePackages: ["@domino-poker/core"],
+  transpilePackages: ["@domino-poker/core", "@domino-poker/analyst"],
   experimental: {
     // `app/global-not-found.tsx` prasa šo karogu (Next 16 tas joprojām ir eksperimentāls,
     // noklusējums `false`). Bez tā Turbopack komponentu gan paņem, bet Webpack ceļš to

@@ -1,9 +1,9 @@
+import { biddingPlace, bidsKnown, roundsOf } from "@domino-poker/analyst/rounds";
 import type { MatchReview } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { analyseGame, choicesOf, gradeOf } from "../../lib/review/gameAnalysis";
 import { habitsOf } from "../../lib/review/habits";
-import { biddingPlace, bidsKnown, roundsOf } from "../../lib/review/rounds";
 import { foundBid, foundMove } from "./findings";
 import { playBoth } from "./randomGames";
 

@@ -18,6 +18,7 @@ COPY packages/core/package.json packages/core/
 COPY packages/shared/package.json packages/shared/
 COPY packages/ai_bot/packages/engine/package.json packages/ai_bot/packages/engine/
 COPY packages/ai_bot/packages/ai/package.json packages/ai_bot/packages/ai/
+COPY packages/analyst/package.json packages/analyst/
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 COPY apps/admin/package.json apps/admin/
@@ -65,7 +66,7 @@ ENV NEXT_PUBLIC_MP_WS_URL=${NEXT_PUBLIC_MP_WS_URL} \
     NEXT_PUBLIC_CLASSIC_FIVES=${NEXT_PUBLIC_CLASSIC_FIVES} \
     NEXT_TELEMETRY_DISABLED=1
 
-# The web `prebuild` script builds its own workspace dependencies (engine, ai, core, shared).
+# The web `prebuild` script builds its own workspace dependencies (engine, ai, core, shared, analyst).
 RUN npm run build --workspace apps/${NEXT_APP}
 
 # No `npm prune --omit=dev` on purpose: `next start` loads `next.config.ts`, and the VPS

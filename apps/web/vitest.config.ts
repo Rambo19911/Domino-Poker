@@ -17,6 +17,10 @@ export default defineConfig({
       {
         find: /^@domino-poker\/core(\/(?:multiplayer|slots|classic|pyramid))?$/,
         replacement: fileURLToPath(new URL("../../packages/core/src$1/index.ts", import.meta.url))
+      },
+      {
+        find: /^@domino-poker\/analyst\/(\w+)$/,
+        replacement: fileURLToPath(new URL("../../packages/analyst/src/$1.ts", import.meta.url))
       }
     ]
   },

@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "predev": "npm run build -w @domino-poker/engine -w @domino-poker/ai -w @domino-poker/shared",
+    "predev": "npm run build -w @domino-poker/engine -w @domino-poker/ai -w @domino-poker/shared -w @domino-poker/analyst",
     "dev": "next dev",
-    "prebuild": "npm run build -w @domino-poker/engine -w @domino-poker/ai -w @domino-poker/shared",
+    "prebuild": "npm run build -w @domino-poker/engine -w @domino-poker/ai -w @domino-poker/shared -w @domino-poker/analyst",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@domino-poker/ai": "1.0.0",
+    "@domino-poker/analyst": "1.0.0",
     "@domino-poker/core": "1.0.0",
     "@domino-poker/engine": "1.0.0",
     "@domino-poker/shared": "1.0.0",

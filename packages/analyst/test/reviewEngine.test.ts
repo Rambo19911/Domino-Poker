@@ -1,12 +1,11 @@
 import type { MatchReview, ReviewEyeTile } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { analyseGame, choicesOf, type BidAnalysis, type MoveAnalysis } from "../../lib/review/gameAnalysis";
-import { EFFORT, judgeBid, judgeMove } from "../../lib/review/reviewEngine";
-import { bot, playBotGame } from "./botGames";
-import { OBVIOUS_MISTAKES, reviewOf, TRICKS_WITH_BID_0, written, type Position } from "./obviousMistakes";
+import type { BidAnalysis, MoveAnalysis } from "../src/gameAnalysis.ts";
+import { EFFORT, judgeBid, judgeMove } from "../src/reviewEngine.ts";
+import { OBVIOUS_MISTAKES, reviewOf, TRICKS_WITH_BID_0, written, type Position } from "./obviousMistakes.ts";
 
-/** Less thought than a player's own game gets, which is `reviewQuality.test.ts`: these are clear enough. */
+/** Less thought than a player's own game gets, which is `apps/web/test/review/reviewQuality.test.ts`: these are clear enough. */
 const LIGHT = { ...EFFORT, quick: 600, tile: 1500, bid: 1500 };
 const lastMove = (review: MatchReview): MoveAnalysis => judgeMove(review, review.decisions.length - 1, "deep", LIGHT);
 const because = (reason: string) => OBVIOUS_MISTAKES.find(({ why }) => why === reason)!;
@@ -238,22 +237,56 @@ describe("a tile just opened with Crystal Eye", () => {
   });
 });
 
-describe("a whole game", () => {
-  // The bot plays and the review searches: some seconds, and more on a busy computer.
-  it("comes out the same every time, and is put together from its parts", { timeout: 60_000 }, () => {
-    const review = playBotGame({ seed: "quick", rounds: 2, player: bot(4000) });
-    const look = () => {
-      const choices = choicesOf(review);
-      return {
-        bids: choices.flatMap((one) => (one.kind === "bid" ? [judgeBid(review, one.round, "quick", LIGHT)] : [])),
-        moves: choices.flatMap((one) => (one.kind === "move" ? [judgeMove(review, one.index, "quick", LIGHT)] : []))
-      };
-    };
-    const findings = look();
-    expect(look()).toEqual(findings);
-    const game = analyseGame(review, findings);
-    expect(game.rounds.map(({ round, moves }) => [round, moves.length])).toEqual([[1, 7], [2, 7]]);
-    expect(game.lostInMoves).toBeCloseTo(findings.moves.reduce((sum, { loss }) => sum + loss, 0));
-    expect(game.lostInBids).toBeCloseTo(findings.bids.reduce((sum, { loss }) => sum + loss, 0));
+/** What an experienced player goes by, by the numbers of `docs/game_strategy.md`, and what the search makes of it. */
+describe("the rules of good play", () => {
+  /** What the search tells of each tile the rules allowed in front of the last one of the position. */
+  const outlooksAt = (position: Omit<Position, "why">) => {
+    const review = reviewOf({ why: "", ...position });
+    const found = lastMove(review);
+    return { ...found, at: (name: string) => found.options[legalAt(review, found).indexOf(name)]! };
+  };
+
+  it("0: seven tricks are bid on trumps from the top and a number of one's own with the first lead, and six without it", () => {
+    const bidAs = (lead: number) => bidOf({ hand: OWNERS_SEVEN, lead, bids: [6, 1, 1, 1] });
+    const leading = bidAs(LEADS);
+    expect(leading.best).toBe(7);
+    expect(leading.options[7]!.makesBid).toBeGreaterThan(0.6);
+    expect(leading.options[7]!.makesBid).toBeLessThan(0.8);
+    expect([1, 2, 3].map((lead) => bidAs(lead).best)).toEqual([6, 6, 6]);
+  });
+
+  it("1: 6-6 mostly takes the trick it leads as the only six of the hand, and never beside three more", () => {
+    const takes = (hand: string) => outlooksAt({ lead: 0, bids: "1222", hand, plays: "66" }).at("66").takesTrick;
+    const alone = takes("66 02 23 24 35 45 03");
+    expect(alone).toBeGreaterThan(0.65);
+    expect(alone).toBeLessThan(0.8);
+    expect(takes("66 26 36 46 23 45 03")).toBeLessThan(0.01);
+  });
+
+  it("6: 5-5 takes every other trick with the first lead, and without it is not to be counted on", () => {
+    const hand = "55 05 23 24 36 46 03";
+    const led = outlooksAt({ lead: 0, bids: "1222", hand, plays: "55" }).at("55").takesTrick;
+    expect(led).toBeGreaterThan(0.48);
+    expect(led).toBeLessThan(0.6);
+    for (const lead of [1, 2, 3]) {
+      const seldom = bidOf({ hand, lead, bids: [3, 2, 2, 2] }).reasons.find((reason) => reason.kind === "seldomHold")!;
+      expect(seldom.tiles).toEqual([{ side1: 5, side2: 5 }]);
+      expect(seldom.holds).toBeGreaterThan(0.25);
+      expect(seldom.holds).toBeLessThan(0.42);
+    }
+  });
+
+  it("9: once the bid is made 5-5 goes under 1-1, though any other tile costs next to nothing", () => {
+    const { at, options, grade, loss } = outlooksAt({ lead: 1, bids: "1222", hand: "01 55 23 02 03 26 36", plays: "44 34 24 01  232 22 25 05  11 12 13 26" });
+    const best = Math.max(...options.map(({ ahead }) => ahead));
+    expect(at("55").ahead).toBe(best);
+    expect(best - Math.min(...options.map(({ ahead }) => ahead))).toBeLessThan(2);
+    expect({ grade, loss }).toEqual({ grade: "best", loss: 0 });
+  });
+
+  it("10: with a bid of 0 the better tile is kept to take a trick from somebody: 2-3 goes, 3-6 stays", () => {
+    const { at, best, options } = outlooksAt({ lead: 1, bids: "0322", hand: "01 16 25 04 02 23 36", plays: "00 12 13 01  11 14 15 16  55 45 35 25  44 34 24 04  565 05 46 36" });
+    expect(options[best]).toBe(at("23"));
+    expect(at("23").ahead - at("36").ahead).toBeGreaterThan(1);
   });
 });

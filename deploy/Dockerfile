@@ -15,6 +15,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/core/package.json packages/core/
 COPY packages/shared/package.json packages/shared/
+COPY packages/ai_bot/packages/engine/package.json packages/ai_bot/packages/engine/
+COPY packages/ai_bot/packages/ai/package.json packages/ai_bot/packages/ai/
+COPY packages/analyst/package.json packages/analyst/
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 COPY tools/simulators/package.json tools/simulators/
@@ -23,11 +26,11 @@ COPY tools/load-test/package.json tools/load-test/
 RUN npm ci
 
 # Pārējais kods + būve. Konteiners palaiž TIKAI serveri, tāpēc būvējam tikai tā
-# atkarību ķēdi (core → shared → server) pareizā secībā — NEvis pilno `npm run build`,
+# atkarību ķēdi (engine → ai → core → shared → analyst → server) pareizā secībā — NEvis pilno `npm run build`,
 # kas lieki būvētu arī Next.js web / simulatorus / load-test (lēni, lielāks attēls,
 # un web `next build` neveiksme citādi bloķētu servera attēlu).
 COPY . .
-RUN npm run build --workspace packages/core --workspace packages/shared --workspace apps/server
+RUN npm run build --workspace packages/ai_bot/packages/engine --workspace packages/ai_bot/packages/ai --workspace packages/core --workspace packages/shared --workspace packages/analyst --workspace apps/server
 
 # Pēc būves dev atkarības (TypeScript, testu rīki) izpildei vairs nav vajadzīgas.
 RUN npm prune --omit=dev

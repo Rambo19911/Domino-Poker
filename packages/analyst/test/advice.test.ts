@@ -2,9 +2,9 @@ import { adviseMove, dealsLikeTheBids } from "@domino-poker/ai";
 import { getTile, mulberry32, popcount, tileBit, tileIndex, TRUMP_MASK, type PlayerView } from "@domino-poker/engine";
 import { describe, expect, it } from "vitest";
 
-import { seedFor } from "../../lib/bot/playerView";
-import { viewOf } from "../../lib/review/reviewEngine";
-import { OBVIOUS_MISTAKES, reviewOf, type Position } from "../review/obviousMistakes";
+import { seedFor } from "../src/playerView.ts";
+import { viewOf } from "../src/reviewEngine.ts";
+import { OBVIOUS_MISTAKES, reviewOf, type Position } from "./obviousMistakes.ts";
 
 /** The position in front of the last of its tiles. */
 const before = (position: Position): PlayerView => viewOf(reviewOf(position).decisions.at(-1)!, 0);

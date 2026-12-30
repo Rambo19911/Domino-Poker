@@ -108,7 +108,7 @@ if (!existsSync(process.env.PW_CHROMIUM_PATH ?? chromium.executablePath())) {
 }
 rmSync(output, { recursive: true, force: true });
 mkdirSync(output, { recursive: true });
-const built = ["packages/ai_bot/packages/engine", "packages/ai_bot/packages/ai", "packages/core", "packages/shared", "apps/server", "tools/load-test"];
+const built = ["packages/ai_bot/packages/engine", "packages/ai_bot/packages/ai", "packages/core", "packages/shared", "packages/analyst", "apps/server", "tools/load-test"];
 await step("build", `npm run build ${built.map((path) => `--workspace ${path}`).join(" ")}`);
 if (failed.length === 0) await withDatabases(["domino_test", "domino_e2e"], everything);
 

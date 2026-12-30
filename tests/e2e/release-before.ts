@@ -56,8 +56,10 @@ function build(commit: string, directory: string): void {
   // By its bare name: a tar of Git for Windows takes "C:" for another computer.
   ran("tar", ["-xf", "release.tar"], directory);
   ran("npm", ["ci", "--no-audit", "--no-fund"], directory);
-  const parts = ["packages/core", "packages/shared", "apps/server", "apps/web"].map((part) => `--workspace=${part}`);
-  ran("npm", ["run", "build", ...parts], directory, { NODE_ENV: "production", NEXT_PUBLIC_CLASSIC_MODE: "on" });
+  const parts = ["packages/ai_bot/packages/engine", "packages/ai_bot/packages/ai", "packages/core", "packages/shared", "packages/analyst", "apps/server", "apps/web"];
+  // An older release has fewer packages, and npm refuses a workspace it does not know.
+  const known = parts.filter((part) => existsSync(join(directory, part, "package.json"))).map((part) => `--workspace=${part}`);
+  ran("npm", ["run", "build", ...known], directory, { NODE_ENV: "production", NEXT_PUBLIC_CLASSIC_MODE: "on" });
 }
 
 /** What a command said, once it has done its work. None of this run's switches for the client reach it. */

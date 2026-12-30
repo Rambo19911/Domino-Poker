@@ -2,7 +2,7 @@ import type { DominoTile } from "@domino-poker/core";
 import { score, trickWinner } from "@domino-poker/engine";
 import type { MatchReview, ReviewDecision, ReviewRound } from "@domino-poker/shared";
 
-import { buildTrick } from "../bot/playerView";
+import { buildTrick } from "./playerView.ts";
 
 /** One round of a finished game, put together from the player's moves in it and from how it ended. */
 export interface RoundFacts {

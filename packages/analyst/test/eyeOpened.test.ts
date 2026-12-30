@@ -1,8 +1,8 @@
 import type { MatchReview, ReviewEyeTile } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { justOpened } from "../../lib/review/gameAnalysis";
-import { reviewOf, type Position } from "./obviousMistakes";
+import { justOpened } from "../src/gameAnalysis.ts";
+import { reviewOf, type Position } from "./obviousMistakes.ts";
 
 /**
  * The player to the left leads every trick, and the player is always the last. 4-4 was turned up by Lightning after the

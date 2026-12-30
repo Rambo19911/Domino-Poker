@@ -16,6 +16,7 @@ runs:
     # Servera/shared vitest testi importē @domino-poker/shared (un core) no dist,
     # tāpēc tos jābūvē pirms testiem (sk. ai_rules.md). Apmācītā bota engine+ai dist
     # (no packages/ai_bot/src) ir vajadzīga web typecheck/build — būvē engine pirms ai.
+    # packages/analyst stands on all four, so it comes after them and before the server.
     # Playwright starts the game server from apps/server/dist.
-    - run: npm run build --workspace packages/ai_bot/packages/engine --workspace packages/ai_bot/packages/ai --workspace packages/core --workspace packages/shared --workspace apps/server
+    - run: npm run build --workspace packages/ai_bot/packages/engine --workspace packages/ai_bot/packages/ai --workspace packages/core --workspace packages/shared --workspace packages/analyst --workspace apps/server
       shell: bash

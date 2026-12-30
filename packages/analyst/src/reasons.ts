@@ -2,7 +2,7 @@ import type { Outlook } from "@domino-poker/ai";
 import type { DominoTile } from "@domino-poker/core";
 import { ACE_MASK, ALL_TILES_MASK, getTile, maskToTiles, PIP_RANK, popcount, SUIT_MASK, tileBit, TRUMP_MASK, TRUMP_RANK, TRUMP_STRONGER_THAN, type Move, type PlayerView } from "@domino-poker/engine";
 
-import type { BidReason, MoveReason } from "./gameAnalysis";
+import type { BidReason, MoveReason } from "./gameAnalysis.ts";
 
 /** Why a choice was worse than the best one, as far as the search's numbers bear it out. */
 
