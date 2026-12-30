@@ -320,6 +320,25 @@ describe("useCup: commands", () => {
     });
   });
 
+  it.each<[string, CupAuth]>([
+    ["has signed out", authOf({ status: "anonymous", user: null, getToken: () => undefined })],
+    ["plays with another account", authOf({ user: { id: "u2" }, getToken: () => "token-2" })]
+  ])("the balance of an answer is for nobody else: who pressed %s meanwhile", async (_name, auth) => {
+    let answer: (value: CupCommandAnswer) => void = () => undefined;
+    api.sendCupCommand.mockImplementation(() => new Promise<CupCommandAnswer>((resolve) => (answer = resolve)));
+    const { result, rerender } = mount();
+    await settle();
+    let sent: Promise<unknown> = Promise.resolve();
+    act(() => void (sent = result.current.send("register")));
+    rerender({ enabled: true, auth, lobby: true, arenaOpen: false });
+    await act(async () => {
+      answer(registered());
+      await sent;
+    });
+    expect(applyBalance).not.toHaveBeenCalled();
+    expect(result.current.data).toMatchObject({ cup: { player: { code: "not_registered" } } });
+  });
+
   it("a refusal comes back as its code, the wallet is left alone, and the cup is asked for again", async () => {
     api.sendCupCommand.mockResolvedValue({ kind: "refused", code: "CUP_REGISTRATION_CLOSED" });
     const { result } = mount();

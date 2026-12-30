@@ -4,14 +4,15 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LiveConnectionProvider } from "../../../lib/live/LiveConnection";
-import { useCup, type CupAuth } from "../../../lib/cup/useCup";
+import type { CupLoad } from "../../../lib/cup/cupApi";
+import { useCup, type CupAuth, type UseCup } from "../../../lib/cup/useCup";
 import { fakeConnection } from "../../live/fakeServer";
-import { viewOf } from "../views";
+import { FEE, viewOf } from "../views";
 
 import afterCup from "./frames-after-cup.json";
 import started from "./frames-cup-start.json";
 
-const api = vi.hoisted(() => ({ fetchCup: vi.fn(), sendCupCommand: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchCup: vi.fn(), sendCupCommand: vi.fn(), sendCupDonation: vi.fn() }));
 vi.mock("../../../lib/cup/cupApi", async (actual) => ({ ...(await actual<object>()), ...api }));
 
 const MINUTE = 60_000;
@@ -100,6 +101,39 @@ describe("useCup over the app's one connection", () => {
 
     await pass(10 * MINUTE);
     expect(api.fetchCup).toHaveBeenCalledTimes(asked);
+  });
+
+  it.each<[string, (cup: UseCup) => Promise<unknown>]>([
+    ["register", (cup) => cup.send("register")],
+    ["withdraw", (cup) => cup.send("withdraw")],
+    ["check-in", (cup) => cup.send("check-in")],
+    ["donate", (cup) => cup.donate({ cupId: "cup-2026-W53", amount: 50_000 })]
+  ])("gives the purse what a command left in it, also when the socket told a newer cup before the answer (%s)", async (_name, press) => {
+    const world = fakeConnection();
+    const told: number[] = [];
+    const { result } = mount(world, { auth: { ...signedIn, applyBalance: (sum) => void told.push(sum) }, arenaOpen: true });
+    await pass(0);
+    act(() => {
+      world.last().up();
+      world.last().emit(recorded(started, "CUP_SNAPSHOT", "summary"));
+      world.last().emit(recorded(started, "CUP_SNAPSHOT", "me"));
+    });
+    let answer: (load: CupLoad) => void = () => undefined;
+    const onItsWay = new Promise<CupLoad>((resolve) => (answer = resolve));
+    api.sendCupCommand.mockReturnValue(onItsWay);
+    api.sendCupDonation.mockReturnValue(onItsWay);
+    let outcome: Promise<unknown> = Promise.resolve();
+    act(() => void (outcome = press(result.current)));
+    act(() => world.last().emit(recorded(started, "CUP_DELTA", "summary")));
+    const newest = result.current.data;
+
+    await act(async () => {
+      answer({ kind: "view", view: viewOf({ entry: "registered", balance: 60_000 - FEE }) });
+      await expect(outcome).resolves.toEqual({ kind: "done" });
+    });
+
+    expect(told).toEqual([60_000 - FEE]);
+    expect(result.current.data).toBe(newest);
   });
 
   it("asks over HTTP again while the socket is lost, and keeps what it showed", async () => {

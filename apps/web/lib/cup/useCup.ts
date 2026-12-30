@@ -110,9 +110,9 @@ export function useCup(options: {
   const serverNow = useCallback((): number => Date.now() + clockOffset.current, []);
 
   /** Shows an answer unless a newer one is shown already or the one who asked is gone. */
-  const show = useCallback((request: Request, answer: CupLoad): CupModel | null => {
+  const show = useCallback((request: Request, answer: CupLoad): void => {
     if (!alive.current || request.seq < requests.current.shown || request.identity !== latest.current.identity) {
-      return null;
+      return;
     }
     requests.current.shown = request.seq;
     const model = answer.kind === "view" ? cupModel(answer.view, played.current) : null;
@@ -120,7 +120,6 @@ export function useCup(options: {
       clockOffset.current = serverInstant(answer.view) - Date.now();
     }
     setData((previous) => nextData(previous, answer, model));
-    return model;
   }, []);
 
   const begin = useCallback((): Request => {
@@ -195,9 +194,11 @@ export function useCup(options: {
       }
       switch (answer.kind) {
         case "view": {
-          const model = show(started, answer);
-          if (model !== null && model.balance !== null) {
-            latest.current.auth.applyBalance(model.balance);
+          show(started, answer);
+          // Also when a newer cup is shown already: the socket tells the cup, not the purse. Never to whoever plays here since.
+          const here = latest.current.auth;
+          if (answer.view.me !== undefined && here.getToken() === token) {
+            here.applyBalance(answer.view.me.balance);
           }
           return { kind: "done" };
         }
