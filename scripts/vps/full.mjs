@@ -189,7 +189,8 @@ async function deployThird(vps, say, clone, before) {
   assert.equal(vps.served(), version);
   assert.match(clone.git("show", "--name-status", "--format=", "HEAD"), new RegExp(`release-notes/${version}\\.md`));
   const { notes } = JSON.parse(vps.sh("curl -s 'http://127.0.0.1:4000/update/notes?lang=en'").stdout);
-  assert.deepEqual(notes.map((note) => [note.version, note.sections.new]), [[version, [NOTE]]]);
+  // The newest first; behind it stand those of the releases that the repository has had.
+  assert.deepEqual([notes[0].version, notes[0].sections.new], [version, [NOTE]]);
   const links = vps.sh(`stat -c %h ${ROOT}/current/node_modules/typescript/package.json`).stdout;
   assert.ok(Number(links) > 1, "the packages were copied, not linked");
   const size = vps.sh(`cd ${ROOT}/releases; du -sm ${before} ${version} | cut -f1 | tr '\\n' ' '`).stdout;
