@@ -1,21 +1,30 @@
 // @vitest-environment happy-dom
-import type { GameState, RevealedTile } from "@domino-poker/core";
+import { tileEquals, tileKey, tileLabel, type DominoTile, type GameState, type RevealedTile } from "@domino-poker/core";
 import { mulberry32 } from "@domino-poker/engine";
+import { crestSetting, crystalBonus, type PublicLoadout } from "@domino-poker/shared";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DominoPokerGame } from "../../components/DominoPokerGame";
+import { soundEffects } from "../../lib/audio/soundEffects";
 import { safetyMove } from "../../lib/bot/liveness";
-import type { BossMatch } from "../../lib/boss/bosses";
+import { BOSS_LOOKS, BOSS_SLAMS_FROM, type BossMatch } from "../../lib/boss/bosses";
 import { getAppStrings } from "../../lib/i18n";
+import { HAND_ROWS, placeInRow } from "../../lib/mp/handRow";
+import { centerPoint, MP_MOBILE_POS, REVEALED_POS } from "../../lib/mp/mobileLayout";
+import { spPlay } from "../../lib/slam/tablePlay";
 import type { SpGameResult } from "../../lib/sp/spReward";
+import { openEye } from "../../lib/sp/spTable";
 import type { SpTableInPlay } from "../../lib/sp/useSpTable";
+import { LoadoutContext } from "../../lib/store/LoadoutContext";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { readSpReviews } from "../review/keptReviews";
+import { stubPen, wantMotion } from "../slam/table";
+import { letMove, moveNothing } from "../teams/moving";
 
 /**
  * Crystal Eye in the page of a game against the computer, plain and at the Boss Arena, from the first bid to the result.
- * Nothing on the page draws it yet: the test takes from the table what such a button will.
+ * The page has no button for it yet: the test presses in its place, with what the table gives such a button.
  */
 
 const atTable = vi.hoisted(() => ({ now: undefined as SpTableInPlay | undefined }));
@@ -42,6 +51,10 @@ vi.mock("../../lib/bot/botBridge", () => ({
   }
 }));
 
+const phone = vi.hoisted(() => ({ portrait: false }));
+vi.mock("../../lib/mobileStage", async (original) => ({ ...(await original<object>()), useIsPhonePortrait: () => phone.portrait }));
+vi.mock("../../lib/slam/picture", () => ({ loadPicture: async () => new Image() }));
+
 const labels = getAppStrings("en");
 const audio = { play: vi.fn() } as unknown as AudioSettings;
 const GAMES: readonly (readonly [string, BossMatch | undefined])[] = [["against bots", undefined], ["at the Boss Arena", { kind: "obsidian" }]];
@@ -50,6 +63,7 @@ interface Asked {
   readonly hasEye?: boolean;
   readonly bossMatch?: BossMatch | undefined;
   readonly isAuthed?: boolean;
+  readonly ownsLightning?: boolean;
   readonly onGameEnd?: (result: SpGameResult) => void;
 }
 const game = ({ bossMatch, ...more }: Asked) => (
@@ -61,7 +75,7 @@ const eye = () => atTable.now!.eye;
 const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 const press = (seat: 1 | 2 | 3, back: number) => act(() => atTable.now!.openEye({ seat, back }));
 const isOver = () => document.querySelector(".finalScores") !== null;
-const ownTile = () => all(".humanTileButton.valid")[0];
+const ownTile = () => all(".humanTileButton.valid, .mpmHandTile.valid")[0];
 
 /** Answers whatever the game asks of the player, after `look` has had its turn. */
 async function playUntil(done: () => boolean, look: () => void = () => undefined): Promise<void> {
@@ -81,9 +95,11 @@ beforeEach(() => {
   localStorage.clear();
   told.bots.length = 0;
   told.sage.length = 0;
+  phone.portrait = false;
 });
 afterEach(() => {
   cleanup();
+  moveNothing();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -179,4 +195,234 @@ it("two presses at once are one use, and a press that is refused leaves the tabl
   press(3, 0);
   expect(atTable.now!.table).toBe(table);
   expect(atTable.now!.eye).toBe(shown);
+});
+
+const SCREENS = [["a computer", false], ["a phone", true]] as const;
+const EVERYWHERE = GAMES.flatMap(([where, bossMatch]) => SCREENS.map(([screen, portrait]) => [where, screen, bossMatch, portrait] as const));
+type BotSeat = 1 | 2 | 3;
+const BOTS: readonly BotSeat[] = [1, 2, 3];
+
+const parts = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
+const eyed = () => parts(".eyedTile");
+const news = () => parts(".srOnly[aria-live='polite']").map(({ textContent }) => textContent).join("");
+const botAt = (seat: BotSeat) => atTable.now!.table.game.players[seat]!;
+const holds = (seat: BotSeat, one: DominoTile) => botAt(seat).hand.some((tile) => tileEquals(tile, one));
+/** The words come a moment after the table. */
+const wordsCome = () => act(async () => void (await vi.dynamicImportSettled()));
+const mayPress = () => eye().ownEye === "ready";
+/** The back under which that tile lies for who presses. */
+const backOf = (seat: BotSeat, one: DominoTile) =>
+  botAt(seat).hand.findIndex((_, back) => openEye(atTable.now!.table, { seat, back }).seenByEye.some(({ tile }) => tileEquals(tile, one)));
+
+/** What lies on the place of each tile of a bot's hand, from its avatar on; on a phone only what lies open, and the number. */
+function handAt(seat: BotSeat): readonly string[] {
+  const sort = (tile: HTMLElement) => (tile.matches(".eyedTile") ? "eyed" : tile.matches(".revealedTile") ? "struck" : "back");
+  const at = ({ left, top }: { readonly left?: unknown; readonly top?: unknown }) => {
+    const px = (side: unknown) => (typeof side === "number" ? `${side}px` : String(side));
+    return parts(".hiddenTile, .revealedTile").filter((tile) => tile.parentElement!.closest(".revealedTile") === null && tile.style.left === px(left) && tile.style.top === px(top));
+  };
+  const places = phone.portrait ? REVEALED_POS[seat].map(centerPoint) : Array.from({ length: 7 }, (_, nth) => placeInRow(HAND_ROWS[seat], nth));
+  const lie = places.map((place) => at(place).map(sort).join(" and ")).filter(Boolean);
+  return phone.portrait ? [...lie, parts(".mpmTileCount")[BOTS.indexOf(seat)]!.textContent!] : lie;
+}
+/** The same as it has to be: first what Lightning turned up, then what the Eye has open, then the backs. */
+function handHeld(seat: BotSeat): readonly string[] {
+  const of = (tiles: readonly RevealedTile[] = []) => tiles.filter((one) => one.seat === seat && holds(seat, one.tile));
+  const [struck, seen] = [of(atTable.now!.table.lightning?.revealed), of(eye().eyeTiles)];
+  const open = [...struck.map(() => "struck"), ...seen.map(() => "eyed")];
+  const { length } = botAt(seat).hand;
+  return phone.portrait ? [...open, String(length)] : [...open, ...Array.from({ length: length - open.length }, () => "back")];
+}
+
+describe.each(EVERYWHERE)("a tile opened %s, on %s,", (_where, _screen, bossMatch, portrait) => {
+  beforeEach(() => {
+    phone.portrait = portrait;
+    // What the table shows is what the game holds: no strike is in the air.
+    wantMotion(false);
+  });
+
+  it.each(BOTS)("lies face up beside the avatar of the bot at %s, and is one of those it still has", async (seat) => {
+    render(game({ hasEye: true, bossMatch }));
+    await playUntil(mayPress);
+    expect([handAt(seat), eyed()]).toEqual([portrait ? ["7"] : Array.from({ length: 7 }, () => "back"), []]);
+    press(seat, 3);
+    await wordsCome();
+    const [{ tile }] = eye().eyeTiles as readonly [RevealedTile];
+    const said = `${botAt(seat).name} has ${tileLabel(tile)}`;
+    expect(eyed().map((one) => [one.getAttribute("aria-label"), one.querySelectorAll(".pip").length])).toEqual([[said, tile.side1 + tile.side2]]);
+    expect(handAt(seat)).toEqual(portrait ? ["eyed", "7"] : ["eyed", ...Array.from({ length: 6 }, () => "back")]);
+    expect(news()).toBe(said);
+  });
+
+  it("stays there until the bot plays it, and in every round there is another", async () => {
+    render(game({ hasEye: true, bossMatch, ownsLightning: true }));
+    /** By rounds: how often the opened tile was seen in the hand, and how often its bot had played it. */
+    const seen = { 1: [0, 0], 2: [0, 0] } as Record<number, [number, number]>;
+    let tile: DominoTile | undefined;
+    await playUntil(isOver, () => {
+      const { currentRound, phase } = atTable.now!.table.game;
+      if (mayPress()) {
+        expect(eyed()).toEqual([]);
+        press(2, currentRound);
+        tile = eye().eyeTiles![0]!.tile;
+      }
+      for (const seat of BOTS) expect([seat, handAt(seat)]).toEqual([seat, handHeld(seat)]);
+      if (tile !== undefined && phase === "playing") seen[currentRound]![holds(2, tile) ? 0 : 1] += 1;
+    });
+    expect(Object.values(seen).flat().every((times) => times > 0)).toBe(true);
+  }, 30_000);
+});
+
+describe("the page of a game with the Eye", () => {
+  const FROM_THE_EYE: PublicLoadout = { crest: { code: "3-7-12-4-11-2-v1", setting: crestSetting(crystalBonus("reward.eye.crystal")!.level) } };
+  const worn = (page: ReturnType<typeof game>) => <LoadoutContext value={FROM_THE_EYE}>{page}</LoadoutContext>;
+  beforeEach(() => void vi.spyOn(soundEffects, "loadSound").mockImplementation(() => undefined));
+
+  it("asks for what the Eye is seen and heard with as it begins; without the Eye it asks for nothing and holds nothing of it, whatever the player's team has", async () => {
+    /** The parts of the page as the game begins, beside its table. */
+    const begins = (hasEye: boolean) => {
+      vi.spyOn(Math, "random").mockImplementation(mulberry32(20261230));
+      vi.mocked(soundEffects.loadSound).mockClear();
+      render(worn(game({ hasEye })));
+      return parts(".gameShell > *").length;
+    };
+    const withEye = begins(true);
+    expect(soundEffects.loadSound).toHaveBeenCalledWith("crystalEye");
+    cleanup();
+    // One part reads out what is opened, and the other sets it in motion.
+    expect(begins(false)).toBe(withEye - 2);
+    await playUntil(() => atTable.now!.table.game.completedTricks.length === 2, () => expect(document.body.innerHTML).not.toMatch(/eye/iu));
+    expect(soundEffects.loadSound).not.toHaveBeenCalledWith("crystalEye");
+  });
+
+  it.each(SCREENS)("asks for the bid over the middle of the table on %s, where no tile of a bot lies under the window; without the Eye it is asked where it was", async (_screen, portrait) => {
+    phone.portrait = portrait;
+    const placeOf = async (hasEye: boolean) => {
+      render(game({ hasEye }));
+      await playUntil(() => parts(".bidDialog").length > 0);
+      const { left, top } = parts(".bidDialog")[0]!.parentElement!.style;
+      const middle = (side: "left" | "top", part: number, whole: number) => {
+        const { style } = parts(".fixedStage, .mpmStage")[0]!;
+        return Number.parseFloat(style[side]) + part * whole * Number(/scale\(([\d.]+)\)/u.exec(style.transform)![1]);
+      };
+      const { table } = MP_MOBILE_POS;
+      const due = portrait ? [middle("left", table.cx, 1080), middle("top", table.cy, 2340)] : [middle("left", 673, 1), middle("top", 545, 1)];
+      cleanup();
+      vi.spyOn(Math, "random").mockImplementation(mulberry32(20261230));
+      return { at: [left, top].map((px) => (px === "" ? null : Math.round(Number.parseFloat(px)))), due: due.map(Math.round) };
+    };
+    const { at, due } = await placeOf(true);
+    expect(at).toEqual(due);
+    expect((await placeOf(false)).at).toEqual([null, null]);
+  });
+
+  it("shows the tile on the other table too as a phone is turned", async () => {
+    const page = render(game({ hasEye: true }));
+    await playUntil(mayPress);
+    press(1, 0);
+    await wordsCome();
+    for (const portrait of [true, false]) {
+      phone.portrait = portrait;
+      page.rerender(game({ hasEye: true }));
+      expect(handAt(1)[0]).toBe("eyed");
+      expect(eyed()).toHaveLength(1);
+    }
+  });
+});
+
+describe("the moments of the Eye in a game against the computer", () => {
+  const heard: string[] = [];
+  beforeEach(() => {
+    heard.length = 0;
+    wantMotion(true);
+    stubPen();
+    letMove();
+    vi.spyOn(soundEffects, "play").mockImplementation((name) => void heard.push(name));
+  });
+  const eyes = () => heard.filter((name) => name === "crystalEye").length;
+  /** The eyes that open, those that close over a tile, and the tiles that fly to the trick. */
+  const lights = () => [parts("[data-opens]").length, parts(".eyeScene .eyeSignFlash").length, parts(".eyeFlight").length];
+
+  interface Played {
+    readonly round: number;
+    readonly seat: BotSeat;
+    readonly tile: DominoTile;
+    readonly isSlammed: boolean;
+  }
+  interface Known {
+    readonly played: readonly Played[];
+    /** By rounds: what Lightning turns up. */
+    readonly struck: ReadonlyMap<number, RevealedTile>;
+  }
+  let gone: Known | undefined;
+  /** Every tile the bosses play in a game with these tiles, which is the same each time: one game tells it for all the tests. */
+  async function known(): Promise<Known> {
+    if (gone !== undefined) return gone;
+    wantMotion(false);
+    render(game({ hasEye: true, ownsLightning: true, bossMatch: { kind: "obsidian" } }));
+    const played = new Map<string, Played>();
+    const struck = new Map<number, RevealedTile>();
+    await playUntil(isOver, () => {
+      const { game: now, lightning } = atTable.now!.table;
+      const last = now.currentTrick.at(-1);
+      const round = now.currentRound;
+      if (last !== undefined && last.playerIndex !== 0) {
+        const isSlammed = spPlay(now, [undefined, ...BOSS_LOOKS], BOSS_SLAMS_FROM)?.moment != null;
+        played.set(`${round} ${tileKey(last.tile)}`, { round, seat: last.playerIndex as BotSeat, tile: last.tile, isSlammed });
+      }
+      for (const one of lightning?.revealed ?? []) struck.set(round, one);
+    });
+    cleanup();
+    vi.spyOn(Math, "random").mockImplementation(mulberry32(20261230));
+    wantMotion(true);
+    return (gone = { played: [...played.values()], struck });
+  }
+  /** The game again, up to where the first tile of `round` may be opened, and that very one is. */
+  async function opensIt(round: number, seat: BotSeat, tile: DominoTile, ownsLightning = false) {
+    render(game({ hasEye: true, ownsLightning, bossMatch: { kind: "obsidian" } }));
+    await playUntil(() => atTable.now!.table.game.currentRound === round && mayPress());
+    heard.length = 0;
+    press(seat, backOf(seat, tile));
+    expect(eye().eyeTiles).toEqual([{ seat, tile }]);
+  }
+
+  it("the eye of light comes over the tile, with one sound, and closes as the tile flies to the trick; one that is slammed is the slam's", async () => {
+    const { played } = await known();
+    for (const isSlammed of [false, true]) {
+      const { round, seat, tile } = played.find((one) => one.isSlammed === isSlammed)!;
+      await opensIt(round, seat, tile);
+      expect([lights(), eyes()]).toEqual([[1, 0, 0], 1]);
+      let last = lights();
+      await playUntil(() => !holds(seat, tile), () => void (last = lights()));
+      expect([isSlammed, last.slice(1), lights().slice(1), eyes()]).toEqual([isSlammed, [0, 0], [1, isSlammed ? 0 : 1], 1]);
+      cleanup();
+      vi.spyOn(Math, "random").mockImplementation(mulberry32(20261230));
+    }
+  }, 60_000);
+
+  it.each(SCREENS)("on %s it lies behind the tile that Lightning has turned up beside the same avatar", async (_screen, portrait) => {
+    const { played, struck } = await known();
+    const [round, { seat, tile }] = [...struck][0]!;
+    phone.portrait = portrait;
+    wantMotion(false);
+    // Of the others in that hand the one that is played last.
+    const other = played.filter((one) => one.round === round && one.seat === seat && !tileEquals(one.tile, tile)).at(-1)!;
+    await opensIt(round, seat as BotSeat, other.tile, true);
+    await playUntil(() => atTable.now!.table.lightning!.revealed.length > 0);
+    expect(handAt(seat as BotSeat).slice(0, 2)).toEqual(["struck", "eyed"]);
+    expect(handAt(seat as BotSeat)).toEqual(handHeld(seat as BotSeat));
+  }, 60_000);
+
+  it("a tile that Lightning turns up is the Eye's until the strike has landed", async () => {
+    const { struck } = await known();
+    const [round, { seat, tile }] = [...struck][0]!;
+    await opensIt(round, seat as BotSeat, tile, true);
+    const isStruck = () => atTable.now!.table.lightning!.revealed.length > 0;
+    await playUntil(isStruck);
+    expect(eye().eyeTiles).toBeUndefined();
+    expect(parts(".revealedTile").map(({ dataset }) => dataset.eyed)).toEqual([`${seat}:${tileKey(tile)}`]);
+    await playUntil(() => eyed().length === 0);
+    expect(parts(".revealedTile").map(({ dataset }) => dataset.revealed)).toEqual([tileKey(tile)]);
+    expect(lights()[1]).toBe(1);
+  }, 60_000);
 });

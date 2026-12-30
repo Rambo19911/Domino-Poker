@@ -4,6 +4,7 @@ import { calculateRoundScore, tileKey } from "@domino-poker/core";
 import type { DominoTile, GameState } from "@domino-poker/core";
 import type { PublicLoadout } from "@domino-poker/shared";
 
+import { eyedAt, NO_SHOWN_EYE, type ShownEye } from "../lib/eye/useShownEye";
 import type { AppStrings } from "../lib/i18n";
 import type { SeatFaces, SeatLooks } from "../lib/seatLooks";
 import { bidWonColor } from "../lib/mp/bidWon";
@@ -21,6 +22,7 @@ import { openTilesOf, type ShownLightning } from "../lib/slam/useLanding";
 import { FrozenDeal } from "./crystal/FrozenDeal";
 import { DominoTileView } from "./DominoTileView";
 import { ExitIcon } from "./GameDialogs";
+import { EyedTilesOnPhone } from "./mp/EyeTiles";
 import { ChargeMark, OpenTilesOnPhone, ownTile } from "./mp/LightningTiles";
 import { MobileRoundCount } from "./MobileRoundCount";
 import { BotMark } from "./cup/BotMark";
@@ -45,6 +47,7 @@ export function SpMobileTable({
   labels: t,
   gameState,
   lightning,
+  eye = NO_SHOWN_EYE,
   faces,
   humanTitle,
   looks,
@@ -62,6 +65,8 @@ export function SpMobileTable({
   readonly labels: AppStrings;
   readonly gameState: GameState;
   readonly lightning: ShownLightning;
+  /** What the player has open in the hands of the bots. */
+  readonly eye?: ShownEye;
   readonly faces: SeatFaces;
   readonly humanTitle: string | null;
   readonly looks: SeatLooks;
@@ -147,6 +152,7 @@ export function SpMobileTable({
             player={player}
             seatIndex={index as VisualSeat}
             open={openTilesOf(lightning, index)}
+            eye={eye}
             isActive={gameState.currentPlayerIndex === index}
             isDealer={gameState.dealerIndex === index}
             avatarUrl={faces[index] ?? null}
@@ -209,6 +215,7 @@ function SpmSeat({
   player,
   seatIndex,
   open,
+  eye,
   isActive,
   isDealer,
   avatarUrl,
@@ -219,6 +226,7 @@ function SpmSeat({
   readonly player: SpPlayer;
   readonly seatIndex: VisualSeat;
   readonly open: readonly DominoTile[];
+  readonly eye: ShownEye;
   readonly isActive: boolean;
   readonly isDealer: boolean;
   readonly avatarUrl: string | null;
@@ -273,7 +281,12 @@ function SpmSeat({
         </div>
       ) : null}
 
-      {seatIndex === 0 ? null : <OpenTilesOnPhone labels={t} name={player.name} seat={seatIndex} tiles={open} look={loadout} />}
+      {seatIndex === 0 ? null : (
+        <>
+          <OpenTilesOnPhone labels={t} name={player.name} seat={seatIndex} tiles={open} look={loadout} />
+          <EyedTilesOnPhone name={player.name} seat={seatIndex} tiles={eyedAt(eye, seatIndex)} from={open.length} say={eye.say} look={loadout} />
+        </>
+      )}
     </>
   );
 }

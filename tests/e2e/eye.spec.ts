@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 import { dealt, MATE, OPENER, OWNER, played, STRANGER, threeOpen, untilTurnOf } from "../../apps/web/test/eye/games";
 import { CUP_RUN, CUP_RUN_NOTE } from "./cup-mocks";
-import { openCup, openRoom, type Looks } from "./eye-tables";
+import { openBots, openCup, openRoom, playsUntil, pressBack, startBots, type Looks } from "./eye-tables";
 import { test } from "./strong-computer";
 
 // A tile opened with Crystal Eye as a browser draws it: that it has a place on every screen, and that its light comes and
@@ -27,7 +27,7 @@ const lieBadly = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].filter((one) => one.checkVisibility());
     const tiles = all(".eyedTile:not(.eyedOwn)");
-    const others = all(".hiddenTile, .revealedTile, .humanTileButton, .mpmHandTile, .playerProfileWrap, .mpmProfileWrap, .mpmBadge, .statsLine, .mpmSummary, .infoPanel").filter((one) => one.closest(".eyedTile") === null || tiles.includes(one));
+    const others = all(".hiddenTile, .revealedTile, .humanTileButton, .mpmHandTile, .playerProfileWrap, .mpmProfileWrap, .mpmBadge, .statsLine, .mpmSummary, .infoPanel, .bidDialog").filter((one) => one.closest(".eyedTile") === null || tiles.includes(one));
     const name = (one: HTMLElement) => one.dataset.eyed ?? one.className;
     return tiles.flatMap((tile) => {
       const at = tile.getBoundingClientRect();
@@ -39,6 +39,8 @@ const lieBadly = (page: Page): Promise<string[]> =>
       return [...(isOff ? [`${name(tile)} is not on the screen`] : []), ...over.map((other) => `${name(tile)} lies over ${name(other)}`)];
     });
   });
+
+const moves = (page: Page) => page.addInitScript(() => void ((window as { __atmosphere?: string }).__atmosphere = "on"));
 
 const start = untilTurnOf(OPENER, dealt());
 
@@ -58,7 +60,7 @@ for (const { where, open, isRun } of TABLES) {
     }
 
     test("the eye of light opens over the tile and is gone, and closes over it as it is played", async ({ page }) => {
-      await page.addInitScript(() => void ((window as { __atmosphere?: string }).__atmosphere = "on"));
+      await moves(page);
       const lights = page.locator(".eyeOfLight");
       const [before, after] = played(start);
 
@@ -83,3 +85,38 @@ for (const { where, open, isRun } of TABLES) {
     });
   });
 }
+
+for (const [where, at] of [["against bots", "plain"], ["at the Boss Arena", "arena"]] as const) {
+  for (const { width, height } of SIZES) {
+    test(`${where} an opened tile has room beside each of them, also while the bid is asked for: ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openBots(page, at);
+      for (const seat of [1, 2, 3] as const) {
+        // Loaded again, the page deals anew.
+        if (seat > 1) await page.reload();
+        await startBots(page, at);
+        await expect(page.locator(".eyedTile")).toHaveCount(0);
+        await pressBack(page, { seat, back: 2 });
+        await expect(page.locator(".eyedTile .eyedFace")).toHaveCount(1);
+        expect([seat, await lieBadly(page)]).toEqual([seat, []]);
+      }
+    });
+  }
+}
+
+test("against bots the eye of light opens over the tile and is gone, and closes over it as the bot plays it", async ({ page }) => {
+  test.setTimeout(150_000);
+  await moves(page);
+  await openBots(page, "plain");
+  await startBots(page, "plain");
+  const lights = page.locator(".eyeOfLight");
+  const scene = page.locator(".eyeScene");
+  await expect.poll(() => page.evaluate(() => performance.getEntriesByName(`${location.origin}/assets/teams/eye/eye.webp`).length)).toBeGreaterThan(0);
+  await pressBack(page, { seat: 1, back: 2 });
+  await expect(lights).toHaveCount(1);
+  await expect(lights).toHaveCount(0);
+  await expect(page.locator(".eyedFace .dominoTile")).toBeVisible();
+  await expect(page.locator(".eyedBack .hiddenTile")).toBeHidden();
+  await playsUntil(page, async () => (await scene.count()) > 0);
+  await expect(page.locator(".eyeScene, .eyedTile")).toHaveCount(0);
+});

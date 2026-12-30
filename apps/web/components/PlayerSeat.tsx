@@ -4,6 +4,7 @@ import { tileKey } from "@domino-poker/core";
 import type { DominoTile, GameState, Player } from "@domino-poker/core";
 import type { PublicLoadout } from "@domino-poker/shared";
 import type { CSSProperties } from "react";
+import { eyeAt, NO_SHOWN_EYE, type ShownEye } from "../lib/eye/useShownEye";
 import type { AppStrings } from "../lib/i18n";
 import { openTilesOf, type ShownLightning } from "../lib/slam/useLanding";
 import { FrozenDeal } from "./crystal/FrozenDeal";
@@ -42,6 +43,7 @@ export function PlayerSeat({
   humanTitle = null,
   loadout,
   lightning,
+  eye = NO_SHOWN_EYE,
   isWinnerGlow,
   labels,
   onTileClick,
@@ -62,6 +64,8 @@ export function PlayerSeat({
   /** What the player in this seat wears. */
   readonly loadout?: PublicLoadout | undefined;
   readonly lightning: ShownLightning;
+  /** What the player has open in the hand of a bot. A bot has no Eye: in the player's own hand there is nothing to show. */
+  readonly eye?: ShownEye;
   readonly isWinnerGlow: boolean;
   readonly labels: AppStrings;
   readonly onTileClick?: (tile: DominoTile) => void;
@@ -109,6 +113,7 @@ export function PlayerSeat({
       avatarUrl={avatarUrl}
       loadout={loadout}
       lightning={lightning}
+      eye={eye}
       isWinnerGlow={isWinnerGlow}
       labels={labels}
       player={player}
@@ -122,6 +127,7 @@ function AiSeat({
   avatarUrl,
   loadout,
   lightning,
+  eye,
   isWinnerGlow,
   labels,
   player,
@@ -131,6 +137,7 @@ function AiSeat({
   readonly avatarUrl: string | null;
   readonly loadout: PublicLoadout | undefined;
   readonly lightning: ShownLightning;
+  readonly eye: ShownEye;
   readonly isWinnerGlow: boolean;
   readonly labels: AppStrings;
   readonly player: Player;
@@ -158,7 +165,7 @@ function AiSeat({
         isDealer={gameState.dealerIndex === seatIndex}
         style={statsStyle}
       />
-      <OtherHand labels={labels} name={player.name} seat={seatIndex} count={player.hand.length} open={openTilesOf(lightning, seatIndex)} look={loadout} isTurn={gameState.currentPlayerIndex === seatIndex} />
+      <OtherHand labels={labels} name={player.name} seat={seatIndex} count={player.hand.length} open={openTilesOf(lightning, seatIndex)} {...eyeAt(eye, seatIndex)} look={loadout} isTurn={gameState.currentPlayerIndex === seatIndex} />
     </>
   );
 }

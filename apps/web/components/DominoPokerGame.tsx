@@ -43,6 +43,8 @@ import {
 import { InfoPanel } from "./InfoPanel";
 import { LiveFaces } from "./live/LiveFaces";
 import { EndWindow, VictoryFirst } from "./mp/EndWindow";
+import { EyeEffect } from "./mp/EyeEffect";
+import { EyeNews } from "./mp/EyeTiles";
 import { LightningNews } from "./mp/LightningTiles";
 import { PlayerSeat } from "./PlayerSeat";
 import { Atmosphere } from "./season/Atmosphere";
@@ -52,9 +54,11 @@ import { SlamEffect } from "./SlamEffect";
 import { SpMobileTable } from "./SpMobileTable";
 import { TableControls } from "./ui/TableControls";
 import { botsOpening } from "../lib/entrance/opening";
+import { useShownEye } from "../lib/eye/useShownEye";
 import type { AppStrings } from "../lib/i18n";
 import { frameTop } from "../lib/appFrame";
-import { useIsPhonePortrait } from "../lib/mobileStage";
+import { useIsPhonePortrait, useMobileStageLayout } from "../lib/mobileStage";
+import { desktopTablePlace, phoneTablePlace } from "../lib/mp/tablePlace";
 import { spMoment } from "../lib/audio/tableMoment";
 import { useCueSounds } from "../lib/audio/useTableSounds";
 import { spPlay } from "../lib/slam/tablePlay";
@@ -151,7 +155,7 @@ export function DominoPokerGame({
   const behaviors = bossMatch === undefined ? undefined : bossBehaviors(bossMatch);
   const humanPlayerName = humanProfile.displayName.trim() || labels.you;
   const powers: SpPowers = { lightning: ownsLightning, eye: hasEye };
-  const { table, setTable, setGameState } = useSpTable(() => startSpTable({ numberOfRounds, playerName: humanPlayerName }, powers, botNames));
+  const { table, setTable, setGameState, eye: ownView } = useSpTable(() => startSpTable({ numberOfRounds, playerName: humanPlayerName }, powers, botNames));
   const { game: gameState, hasJustStruck } = table;
   useCountedGame("poker", "the only one", gameState.phase === "gameEnd");
   const endedReview = useSpReview(table, isAuthed, getToken);
@@ -239,6 +243,7 @@ export function DominoPokerGame({
 
   // Mobilais (portrēta telefons) renderē atsevišķu SpMobileTable izkārtojumu (kā MP).
   const isPhonePortrait = useIsPhonePortrait();
+  const phoneLayout = useMobileStageLayout();
   const isViewerTurn =
     gameState.phase === "playing" && !!currentPlayer && !currentPlayer.isAI && !isProcessingTrick;
   const validTileKeySet = useMemo<ReadonlySet<string>>(
@@ -327,7 +332,11 @@ export function DominoPokerGame({
   const winner = spWinner(gameState, faces, looks);
   const emblem = tableEmblem(LOGO_SRC, looks[0]);
   const victory = useVictory(moment, looks.map((look) => look?.victory), winner, useCueSounds(audio, moment, looks, emblem.item));
-  const { down, play, lightning, onCue } = useLanding(moment, winnerFirst(spPlay(gameState, looks, isBossGame ? BOSS_SLAMS_FROM : undefined)), victory.onCue, spLightning(table));
+  const frame = spLightning(table);
+  const { down, play, lightning, onCue } = useLanding(moment, winnerFirst(spPlay(gameState, looks, isBossGame ? BOSS_SLAMS_FROM : undefined)), victory.onCue, frame);
+  // The table knows by itself whether its game has the Eye: what the player wears would only tell of their team.
+  const eye = useShownEye({ eye: ownView, me: HUMAN_SEAT, revealed: frame.revealed, shown: lightning.revealed, looks: [], localeCode: labels.localeCode });
+  const nameOf = (seat: number): string | null => (seat === HUMAN_SEAT ? null : (gameState.players[seat]?.name ?? null));
 
   const scheduleCompleteTrick = useCallback(() => {
     if (completionTimerRef.current !== null) return;
@@ -578,6 +587,7 @@ export function DominoPokerGame({
           labels={labels}
           gameState={gameState}
           lightning={lightning}
+          eye={eye}
           faces={faces}
           humanTitle={humanProfile.title}
           looks={looks}
@@ -612,6 +622,7 @@ export function DominoPokerGame({
             player={gameState.players[1]}
             seatIndex={1}
             lightning={lightning}
+            eye={eye}
             avatarUrl={faces[1]}
             loadout={looks[1]}
             isWinnerGlow={showWinnerGlow && lastTrickWinner === 1}
@@ -622,6 +633,7 @@ export function DominoPokerGame({
             player={gameState.players[2]}
             seatIndex={2}
             lightning={lightning}
+            eye={eye}
             avatarUrl={faces[2]}
             loadout={looks[2]}
             isWinnerGlow={showWinnerGlow && lastTrickWinner === 2}
@@ -632,6 +644,7 @@ export function DominoPokerGame({
             player={gameState.players[3]}
             seatIndex={3}
             lightning={lightning}
+            eye={eye}
             avatarUrl={faces[3]}
             loadout={looks[3]}
             isWinnerGlow={showWinnerGlow && lastTrickWinner === 3}
@@ -666,10 +679,12 @@ export function DominoPokerGame({
         </div>
       </div>
       )}
-      </TileDown>
 
-      <LightningNews labels={labels} revealed={lightning.revealed} nameOf={(seat) => (seat === HUMAN_SEAT ? null : (gameState.players[seat]?.name ?? null))} />
+      <LightningNews labels={labels} revealed={lightning.revealed} nameOf={nameOf} />
+      {eye.mayCome ? <EyeNews eye={eye} nameOf={nameOf} /> : null}
       <SlamEffect moment={moment} play={play} live roundWindow onCue={onCue} />
+      {eye.mayCome ? <EyeEffect eye={eye} moment={moment} lightning={{ ...lightning, newest: frame.newest }} live /> : null}
+      </TileDown>
       <Entrances opening={botsOpening(lookSeed, gameState, looks[0], isPhonePortrait)} seats={isPhonePortrait ? [0, 1, 2, 3] : [1, 2, 3, 0]} />
 
       {!isPhonePortrait ? (
@@ -685,7 +700,8 @@ export function DominoPokerGame({
       ) : null}
 
       <Presence open={gameState.phase === "bidding" && !!currentPlayer && !currentPlayer.isAI}>
-        <BidDialog labels={labels} onBid={makeHumanBid} />
+        {/* In the middle of the window it would lie over tiles of the bots, and one of them may be open before the bid. */}
+        <BidDialog labels={labels} place={eye.mayCome ? (isPhonePortrait ? phoneTablePlace(phoneLayout) : desktopTablePlace(stageLayout)) : undefined} onBid={makeHumanBid} />
       </Presence>
 
       <Presence open={showRulesDialog}>
