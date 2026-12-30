@@ -43,7 +43,8 @@ const FRAMES: ReadonlyMap<string, FrameArt> = new Map([
   ["frame.botanical", { hole: 0.691, ring: "#34d399" }],
   ["frame.solar-eclipse", { hole: 0.523, ring: "#fbbf24" }],
   ["frame.amber-oak", { hole: 0.609, ring: "#d97706" }],
-  ["frame.open-house", { hole: 0.586, ring: "#e0a93f" }]
+  ["frame.open-house", { hole: 0.586, ring: "#e0a93f" }],
+  ["frame.living", { hole: 0.548, ring: "#c084fc" }]
 ]);
 
 /** One flat colour for each tile back, for tiles too small to show the pattern. */
@@ -76,6 +77,11 @@ export const isFrozenCrest = (id: string | undefined): boolean => id === FROZEN_
 /** What the crystal of a team opens for the names: a plate as long as the name on it, so its picture is a sheet of pieces as well (`lib/crystal/crystalPlate.ts`). */
 const CRYSTAL_PLATE = "reward.plate.crystal";
 export const CRYSTAL_PLATE_SHEET = `${ROOT}/nameplate/crystal-nameplate.webp`;
+
+/** What the crystal of a team opens for the avatars: a frame that lives. It has a picture as every frame, and these are the pieces it is alive with (`lib/crystal/livingFrame.ts`): only who meets one loads either. */
+const LIVING_FRAME = "reward.frame.living" as const;
+export const LIVING_FRAME_PIECES = `${ROOT}/frame/living-pieces.webp`;
+export const isLivingFrame = (id: string | undefined): id is typeof LIVING_FRAME => id === LIVING_FRAME;
 
 /** What the crystal of a team opens for the middle of a table: a crest that stands in light, over a foot out of the pieces of one sheet (`lib/crystal/crestHologram.ts`). */
 const CREST_HOLOGRAM = "reward.emblem.crest-hologram";
@@ -191,11 +197,9 @@ const BONUSES = "/assets/teams/bonus";
 
 /**
  * What the crystal of a team opens and the game does not draw yet: a still picture stands for it where it is shown by
- * itself. Whoever draws a look takes its line out, and from then on it is shown as all of its kind are.
+ * itself. It draws all of them by now.
  */
-const STILLS: ReadonlyMap<string, string> = new Map([
-  ["reward.frame.living", `${BONUSES}/B03-living-frame.avif`]
-]);
+const STILLS: ReadonlyMap<string, string> = new Map();
 
 /** The still picture of an item that the game does not draw; `undefined` for all others. It is no `artPath`: that one is worn, lies on tables and is loaded ahead. */
 export function stillOf(id: string): string | undefined {
@@ -321,8 +325,8 @@ export function framePath(id: string, width: number): string | undefined {
   return width >= 200 ? large : large?.replace(/\.webp$/, "-192.webp");
 }
 
-/** Every frame as a table's avatar on a computer or a phone wears it. */
-export const SMALL_FRAME_PATHS: readonly string[] = [...FRAMES.keys()].flatMap((id) => framePath(id, 0) ?? []);
+/** Every frame that others may be met in at any time, as a table's avatar on a computer or a phone wears it. */
+export const SMALL_FRAME_PATHS: readonly string[] = [...FRAMES.keys()].filter((id) => id !== withoutReward(LIVING_FRAME)).flatMap((id) => framePath(id, 0) ?? []);
 
 export function backColor(id: string): string | undefined {
   return isFrozenCrest(id) ? FROZEN_CREST_COLOR : BACK_COLORS.get(withoutReward(id));

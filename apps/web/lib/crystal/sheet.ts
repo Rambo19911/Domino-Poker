@@ -45,3 +45,18 @@ export function pieceStyle({ src, size, unit }: Sheet, [x, y, width, height, lef
     backgroundSize: `${at(size[0])} ${at(size[1])}`
   };
 }
+
+/** The same in parts of a box that is `side` pixels wide and high, however large that is drawn. */
+export function partStyle({ src, size: [across, down], unit }: Sheet, [x, y, width, height, left, top]: Piece, side: number): CSSProperties {
+  const part = (length: number, whole: number): string => `${((100 * length) / whole).toFixed(3)}%`;
+  const box = side * unit;
+  return {
+    left: part(left, box),
+    top: part(top, box),
+    width: part(width, box),
+    height: part(height, box),
+    backgroundImage: `url(${src})`,
+    backgroundPosition: `${part(x, across - width)} ${part(y, down - height)}`,
+    backgroundSize: `${part(across, width)} ${part(down, height)}`
+  };
+}

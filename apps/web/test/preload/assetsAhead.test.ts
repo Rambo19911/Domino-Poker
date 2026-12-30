@@ -87,6 +87,14 @@ describe("what is loaded ahead", () => {
     expect([partsIn("mat.crystal"), partsIn(undefined)]).toEqual([[], []]);
   });
 
+  it("brings Living Frame for who wears it, as the lobby and the tables draw it, and for nobody else", () => {
+    const partsIn = (frame: string | undefined, more: Partial<Viewer> = {}) => assetsAhead({ ...GUEST, worn: frame === undefined ? {} : { frame }, ...more }).filter((path) => path.includes("/frame/living"));
+    expect(partsIn("reward.frame.living").sort()).toEqual(["-192", "-pieces", ""].map((part) => `/assets/shop/frame/living${part}.webp`));
+    // It stands still for who wants less motion.
+    expect(partsIn("reward.frame.living", { moves: false })).toEqual(["/assets/shop/frame/living.webp", "/assets/shop/frame/living-192.webp"]);
+    expect([partsIn("frame.open-house"), partsIn(undefined)]).toEqual([[], []]);
+  });
+
   it("has no still picture of what a team's crystal opens, not even for who wears it all: the lobby shows none of them", () => {
     const worn = Object.fromEntries(CRYSTAL_BONUSES.flatMap(({ kind, id }) => (loadoutPlace(kind) === undefined ? [] : [[loadoutPlace(kind), id]])));
     expect(Object.keys(worn)).toHaveLength(9);

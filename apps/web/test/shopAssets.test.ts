@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { CRYSTAL_BONUSES, getWearable, REWARDS, STORE_CATALOG, SUPPORT_HUMAN_ITEM_ID, type StoreItemKind } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { artPath, artPathsOf, backArt, backColor, cardPicture, clubScenePath, frameArt, LIVING_PICTURES, lookName, picturePath, stickerPath, stickersOf, stillOf, themeArt } from "../lib/store/shopArt";
+import { artPath, artPathsOf, backArt, backColor, cardPicture, clubScenePath, frameArt, framePath, LIVING_PICTURES, lookName, picturePath, SMALL_FRAME_PATHS, stickerPath, stickersOf, stillOf, themeArt } from "../lib/store/shopArt";
 
 const stickerPaths = (pack: string): readonly string[] => stickersOf(pack).map(stickerPath);
 
@@ -91,6 +91,10 @@ const FILES: readonly ShopFile[] = [
   { file: "frame/amber-oak-192.webp", maxKB: 16, size: [192, 192], alpha: true },
   { file: "frame/open-house.webp", maxKB: 60, size: [512, 512], alpha: true },
   { file: "frame/open-house-192.webp", maxKB: 16, size: [192, 192], alpha: true },
+  { file: "frame/living.webp", maxKB: 60, size: [512, 512], alpha: true },
+  { file: "frame/living-192.webp", maxKB: 16, size: [192, 192], alpha: true },
+  // Its ring, its crystals, dark and lit, and its splinters: only who meets it, or looks at it in the store, loads them.
+  { file: "frame/living-pieces.webp", maxKB: 104, size: [884, 529], alpha: true },
   { file: "title/the-host.webp", maxKB: 16, size: [256, 256], alpha: true },
   { file: "emblem/classic-master.webp", maxKB: 75, size: [512, 512], alpha: true },
   { file: "emblem/compass.webp", maxKB: 75, size: [512, 512], alpha: true },
@@ -384,6 +388,14 @@ describe("shop art", () => {
     expect(isPublicFile(picturePath(worn))).toBe(true);
   });
 
+  it("shows Living Frame by its own picture among the frames, loads neither that nor its pieces ahead for everybody", () => {
+    const worn = "reward.frame.living";
+    expect([stillOf(worn), artPath(worn), picturePath(worn), cardPicture("avatar_frame", getWearable(worn) ?? null)]).toEqual([undefined, "/assets/shop/frame/living.webp", "/assets/shop/frame/living.webp", { src: "/assets/shop/frame/living.webp" }]);
+    expect([framePath(worn, 164), framePath(worn, 328)]).toEqual(["/assets/shop/frame/living-192.webp", "/assets/shop/frame/living.webp"]);
+    expect(SMALL_FRAME_PATHS.filter((path) => path.includes("living"))).toEqual([]);
+    expect(SMALL_FRAME_PATHS).toHaveLength(18);
+  });
+
   it("shows Grand Entrance by its gate as it stands open, and loads its pieces ahead for nobody but who wears it", () => {
     const worn = "reward.entrance.grand";
     expect([artPath(worn), picturePath(worn), cardPicture("entrance", getWearable(worn) ?? null)]).toEqual(["/assets/shop/entrance/grand-entrance.webp", "/assets/shop/entrance/grand-entrance-open.webp", { src: "/assets/shop/entrance/grand-entrance-open.webp" }]);
@@ -422,18 +434,8 @@ describe("shop art", () => {
     expect(artPathsOf("mat").filter((path) => /living-crystal-/u.test(path))).toEqual([]);
   });
 
-  it("has a still picture for all that the crystal of a team opens and the game does not draw yet, small enough to come as it is asked for, and none for anything else", () => {
-    const drawn = ["reward.back.frozen-crest", "reward.plate.crystal", "reward.emblem.crest-hologram", "reward.slam.crystal", "reward.entrance.grand", "reward.mat.living-crystal", "reward.victory.crystal", "reward.theme.crystal-cave", "reward.eye.crystal"];
-    const toCome = CRYSTAL_BONUSES.filter(({ id }) => !drawn.includes(id));
-    for (const { id } of toCome) {
-      const still = stillOf(id);
-      expect(isPublicFile(still), id).toBe(true);
-      expect(statSync(`${PUBLIC_DIR}${still}`).size, id).toBeLessThanOrEqual(40 * 1024);
-      // Whoever asks what to load ahead or to lay on a table asks this, and it is none of that.
-      expect(artPath(id), id).toBeUndefined();
-    }
-    expect(new Set(toCome.map(({ id }) => stillOf(id))).size).toBe(toCome.length);
-    for (const { id } of [...STORE_CATALOG, ...REWARDS.filter((reward) => !toCome.some((bonus) => bonus.id === reward.id))]) expect(stillOf(id), id).toBeUndefined();
+  it("draws itself all that the crystal of a team opens: no still picture stands for any of it, nor for anything else", () => {
+    for (const { id } of [...CRYSTAL_BONUSES, ...STORE_CATALOG, ...REWARDS]) expect(stillOf(id), id).toBeUndefined();
   });
 
   it("has no path for an item without a picture or an unknown id", () => {
@@ -502,13 +504,15 @@ describe("shop art", () => {
   });
 
   it("knows the opening and the ring colour of every frame", () => {
-    for (const id of [...catalogIds("avatar_frame"), "reward.frame.open-house"]) {
+    for (const id of [...catalogIds("avatar_frame"), "reward.frame.open-house", "reward.frame.living"]) {
       const art = frameArt(id);
       expect(art?.hole, id).toBeGreaterThan(0.5);
       expect(art?.hole, id).toBeLessThan(0.75);
       expect(art?.ring, id).toMatch(/^#[0-9a-f]{6}$/);
     }
     expect(frameArt("frame.solar-eclipse")).toEqual({ hole: 0.523, ring: "#fbbf24" });
+    // Its crystals reach further than those of any other: its opening is small.
+    expect(frameArt("reward.frame.living")?.hole).toBe(0.548);
     expect(frameArt("back.amber-oak")).toBeUndefined();
   });
 

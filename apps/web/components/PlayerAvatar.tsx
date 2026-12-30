@@ -4,9 +4,10 @@ import type { CSSProperties, ReactNode } from "react";
 import { sizedAvatar } from "../lib/auth/avatarUrl";
 import { shownTitle } from "../lib/auth/titleLabel";
 import { MP_MOBILE_SIZE } from "../lib/mp/mobileLayout";
-import { frameArt, framePath, titleLook, type FrameArt } from "../lib/store/shopArt";
+import { frameArt, framePath, isLivingFrame, titleLook, type FrameArt } from "../lib/store/shopArt";
 import { AvatarRankBadge } from "./AvatarRankBadge";
 import { CrystalPlate, OnCrystalPlate, type AtTable } from "./crystal/CrystalPlate";
+import { LivingFrame } from "./crystal/LivingFrame";
 import { FacePicture } from "./live/LiveFaces";
 import { drawnPlate, isCrystalPlate } from "./PlayerName";
 import { OpenPlayer, type PlayerOpener } from "./profile/OpenPlayer";
@@ -127,25 +128,17 @@ export function PlayerAvatar(props: PlayerAvatarProps) {
       className={classes(wrap, props.wrapClass, framed && "avatarFramed", plated && "avatarPlated")}
       style={framed ? { ...style, ...openingOf(frame, size, frameSize) } : style}
     >
-      <div
-        className={classes(circle, src !== null && "hasAvatar", isTurn && "active", isDealer && "dealer", isWinner && "winnerGlow", isAway && "disconnected", framed && "framedCircle")}
-        style={frame === undefined || framed ? undefined : ringOf(frame, size)}
-        aria-label={props.label}
-        aria-hidden={place === "waitingRoom" || undefined}
-      >
-        {src === null ? props.instead : <FacePicture className={picture} src={src} shownPx={size} />}
-        {framed || plated ? null : caption}
-      </div>
-      {framed ? (
-        <img
-          className={classes("frameImg", isDealer && "dealer", isTurn && "turn", isWinner && "winner", isAway && "disconnected")}
-          src={framePath(frame.id, frameSize)}
-          // A dense screen has more pixels than the table's measures say.
-          srcSet={`${framePath(frame.id, 2 * frameSize)} 2x`}
-          alt=""
-          aria-hidden="true"
-        />
-      ) : null}
+      <Framed id={framed ? frame.id : undefined} width={frameSize} signs={classes("frameImg", isDealer && "dealer", isTurn && "turn", isWinner && "winner", isAway && "disconnected")} isTurn={isTurn} tricks={props.tricks}>
+        <div
+          className={classes(circle, src !== null && "hasAvatar", isTurn && "active", isDealer && "dealer", isWinner && "winnerGlow", isAway && "disconnected", framed && "framedCircle")}
+          style={frame === undefined || framed ? undefined : ringOf(frame, size)}
+          aria-label={props.label}
+          aria-hidden={place === "waitingRoom" || undefined}
+        >
+          {src === null ? props.instead : <FacePicture className={picture} src={src} shownPx={size} />}
+          {framed || plated ? null : caption}
+        </div>
+      </Framed>
       {framed || plated ? <div className="nameLayer">{caption}</div> : null}
       <AvatarRankBadge badge={props.rankBadge} />
       {hasCrest && <SeatCrest look={loadout} />}
@@ -153,6 +146,22 @@ export function PlayerAvatar(props: PlayerAvatarProps) {
       {opener}
     </div>
   );
+}
+
+/** The circle with the frame round it that is worn, if one is. `signs`: the classes of its picture. */
+function Framed({ id, width, signs, isTurn = false, tricks, children }: {
+  readonly id: string | undefined;
+  readonly width: number;
+  readonly signs: string;
+  readonly isTurn: boolean | undefined;
+  readonly tricks: number | undefined;
+  readonly children: ReactNode;
+}) {
+  const isLiving = isLivingFrame(id);
+  const className = isLiving ? `${signs} ofCrystal` : signs;
+  // A dense screen has more pixels than the table's measures say.
+  const picture = id === undefined ? null : <img className={className} src={framePath(id, width)} srcSet={`${framePath(id, 2 * width)} 2x`} alt="" aria-hidden="true" />;
+  return isLiving ? <LivingFrame className={className} still={picture} isTurn={isTurn} tricks={tricks}>{children}</LivingFrame> : <>{children}{picture}</>;
 }
 
 /** A long list's pictures load as they come near the screen. */

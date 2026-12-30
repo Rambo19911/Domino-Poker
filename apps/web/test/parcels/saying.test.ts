@@ -54,7 +54,7 @@ describe("what a parcel of the server says", () => {
 
   it("is of a thing that a team's crystal opened its name, its picture, the level, and while they are in which team it is theirs", () => {
     expect(sayingOf(parcel({ of: "crystalBack", team: "Night Owls", level: 23 }, "reward.frame.living"))!("en")).toEqual({
-      item: { name: "Living Frame", picture: "/assets/teams/bonus/B03-living-frame.avif" },
+      item: { name: "Living Frame", picture: "/assets/shop/frame/living.webp" },
       why: "Your crystal reached level 23",
       note: "Yours while you are in Night Owls"
     });
