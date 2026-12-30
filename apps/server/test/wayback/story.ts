@@ -20,8 +20,8 @@ export interface Story {
   readonly tell: (live: Server, rows: Rows) => AsyncGenerator<void, void, Server>;
   /**
    * The new release ends its first turn with a part of the game switched off, and this story switches it on again in the
-   * second. The switch is one for all: so it is told last in the first of them and first in the second, and no other story
-   * meets it. Under the live release between the two none may need that part.
+   * second. The switch is one for all: so it is told last in the first of them and first in the second, and only another
+   * one like it meets it. Under the live release between the two none may need that part, but in `withAllOn`.
    */
   readonly leavesOff?: boolean;
 }

@@ -4,7 +4,7 @@ import { expect } from "vitest";
 import { DAY_MS, purse } from "../friends.js";
 import type { Account, Server } from "../server.js";
 import { story } from "../story.js";
-import { booksOf, chatOf, daysGoBy, expectCoinsToAddUp, foundTeam, mine, newPress, playGame, prepare, press, requestCoins, seenBy, type Team } from "../teams.js";
+import { booksOf, chatOf, daysGoBy, expectCoinsToAddUp, foundTeam, mine, newPress, playGame, prepare, press, refusalsOf, requestCoins, seenBy, type Team } from "../teams.js";
 
 const { requestDays, disbandDays } = TEAM_CONFIG;
 const FIRST = 3;
@@ -39,12 +39,8 @@ export default story("days that go by under the live release: what fell due is c
   const before = await pursesOf(liveAgain);
 
   const nextAgain = yield;
-  const refusals = async (who: Account): Promise<readonly string[]> => {
-    const team = await mine(nextAgain, who);
-    return team.role === "none" ? team.refusedBy.map(({ name }) => name) : [];
-  };
   // The applications are the last that is looked after in a round.
-  const endOfRound = (applicant: Account) => expect.poll(() => refusals(applicant), { message: `who did not let ${applicant.name} in`, timeout: 100_000 }).toEqual([stays.name]);
+  const endOfRound = (applicant: Account) => expect.poll(() => refusalsOf(nextAgain, applicant), { message: `who did not let ${applicant.name} in`, timeout: 100_000 }).toEqual([stays.name]);
   const share = 33_333;
   const shared = [
     ["deposit", 100_001],

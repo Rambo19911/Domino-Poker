@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { TEAM_CONFIG, TEAM_PRICE, type KeptChat, type MyTeam, type TeamHistory } from "@domino-poker/shared";
+import { crystalIncome, TEAM_CONFIG, TEAM_PRICE, type KeptChat, type MyTeam, type SwitchKey, type TeamHistory } from "@domino-poker/shared";
 import { expect } from "vitest";
 
 import { adminOf, idOf } from "./admin.js";
@@ -59,6 +59,24 @@ export async function foundTeam(server: Server, rows: Rows, [name, tag]: Signs, 
 export const letIn = async (server: Server, leader: Account, team: Team, applicant: Account): Promise<unknown> =>
   press(server, leader, team, "applications/answer", { player: await keyOf(server, leader, applicant), accept: true });
 
+/**
+ * What is done in teams while the live release is back. Another story may have switched them or their crystal off until the new
+ * one comes again (`leavesOff`): for this alone all is on that the release knows a switch for.
+ */
+export async function withAllOn(server: Server, rows: Rows, deeds: () => Promise<unknown>): Promise<void> {
+  const { off } = await server.send<{ off: readonly SwitchKey[] }>({}, "/switches");
+  const admin = await adminOf(server, rows);
+  for (const key of off) await admin.turn(key, true);
+  await deeds();
+  for (const key of off) await admin.turn(key, false);
+}
+
+/** Which teams have not let the account in, as it reads it once. */
+export async function refusalsOf(server: Server, who: Account): Promise<readonly string[]> {
+  const team = await mine(server, who);
+  return team.role === "none" ? team.refusedBy.map(({ name }) => name) : [];
+}
+
 /** A member asks for coins of the bank. Answers the id of the request. */
 export const requestCoins = async (server: Server, who: Account, team: Team, amount: number, reason = "for a frame"): Promise<string> =>
   (await press<{ requestId: string }>(server, who, team, "request", { ...newPress(), amount, reason })).requestId;
@@ -113,35 +131,109 @@ export async function expectCoinsToAddUp(rows: Rows): Promise<void> {
         ON p.user_id = b.member_id AND p.ref = b.ref AND p.reason = 'team_' || b.reason
      WHERE b.delta IS DISTINCT FROM -p.delta`);
   expect(halves, "coins that are in the books of a purse or of a bank alone").toEqual([]);
+  await expectCrystalsToAddUp(rows);
+}
+
+/** What went into a crystal, what it has paid into its bank, and what it has given back. */
+async function expectCrystalsToAddUp(rows: Rows): Promise<void> {
+  const crystals = await rows(`
+    SELECT t.name, t.invested, COALESCE((SELECT SUM(amount) FROM crystal_investments WHERE team_id = t.id), 0) AS given FROM teams t
+     WHERE t.invested <> COALESCE((SELECT SUM(amount) FROM crystal_investments WHERE team_id = t.id), 0)`);
+  expect(crystals, "crystals that do not hold what was given to them").toEqual([]);
+  // The ref of a purse's row begins with the team. An account that is gone has left the crystal's side alone.
+  const givers = await rows(`
+    SELECT * FROM (SELECT team_id, user_id, COUNT(*) AS times, SUM(amount) AS given FROM crystal_investments WHERE user_id IS NOT NULL GROUP BY team_id, user_id) c
+      FULL JOIN (SELECT split_part(ref, ':', 1) AS team_id, user_id, COUNT(*) AS times, -SUM(delta) AS paid FROM coin_ledger WHERE reason = 'crystal_invest' GROUP BY 1, 2) p
+        USING (team_id, user_id, times)
+     WHERE given IS DISTINCT FROM paid`);
+  expect(givers, "coins that are in the books of a purse or of a crystal alone").toEqual([]);
+
+  const days = await rows(`
+    SELECT d.team_id, d.day, d.income, l.times, l.coins FROM (SELECT * FROM team_days WHERE income > 0) d
+      FULL JOIN (SELECT team_id, ref, COUNT(*) AS times, SUM(delta) AS coins FROM team_ledger WHERE reason = 'income' GROUP BY team_id, ref) l
+        ON l.team_id = d.team_id AND l.ref = d.day
+     WHERE d.income IS DISTINCT FROM l.coins OR l.times <> 1`);
+  expect(days, "days that are not in the books of the bank once, with what they brought").toEqual([]);
+  for (const { level, active, income } of await rows<{ level: number; active: number; income: number }>("SELECT DISTINCT level, active, income::integer FROM team_days WHERE income IS NOT NULL")) {
+    expect(income, `a day at level ${level} on which ${active} played`).toBe(crystalIncome(level, active));
+  }
+
+  const opened = await rows(`
+    SELECT p.ref, p.coins, l.delta FROM (SELECT * FROM parcels WHERE opened_at IS NOT NULL AND coins > 0) p
+      FULL JOIN (SELECT * FROM coin_ledger WHERE reason IN ('crystal_back', 'invite_bonus')) l ON l.user_id = p.user_id AND l.ref = p.ref AND l.reason = p.reason
+     WHERE p.coins IS DISTINCT FROM l.delta`);
+  expect(opened, "boxes that were opened and not paid, or paid and not opened").toEqual([]);
+  // Of who is in the team it is known to the coin how much of theirs has come back. Whoever is out of it has had no more than that.
+  const back = await rows(`
+    SELECT m.user_id, m.back_until, COALESCE(b.coins, 0) AS back FROM team_members m
+      LEFT JOIN LATERAL (SELECT SUM(coins) AS coins FROM parcels WHERE user_id = m.user_id AND reason = 'crystal_back' AND split_part(ref, ':', 1) = m.team_id AND created_at >= m.joined_at) b ON TRUE
+     WHERE m.back_until <> COALESCE(b.coins, 0) * 10
+        OR m.back_until > COALESCE((SELECT SUM(amount) FROM crystal_investments WHERE team_id = m.team_id AND user_id = m.user_id AND created_at >= m.joined_at), 0)`);
+  expect(back, "members whose boxes are not a tenth of what they gave").toEqual([]);
+  const tooMuch = await rows(`
+    SELECT * FROM (SELECT user_id, split_part(ref, ':', 1) AS team_id, SUM(coins) AS back FROM parcels WHERE reason = 'crystal_back' GROUP BY 1, 2) b
+     WHERE back * 10 > COALESCE((SELECT SUM(amount) FROM crystal_investments WHERE user_id = b.user_id AND team_id = b.team_id), 0)`);
+  expect(tooMuch, "boxes with more than a tenth of what was given").toEqual([]);
 }
 
 type Moments = readonly (readonly [table: string, whose: string, moments: readonly string[]])[];
 /** Every moment that is written down of a team, and of a person: in which table, which column says whose it is, and in which columns it stands. */
 const OF_TEAMS: Moments = [
-  ["teams", "id", ["created_at", "disbands_at", "payouts_from"]],
+  ["teams", "id", ["created_at", "disbands_at", "payouts_from", "closed_at", "leader_mail_for"]],
   ["team_members", "team_id", ["joined_at"]],
   ["team_applications", "team_id", ["created_at", "refused_at"]],
   ["team_requests", "team_id", ["created_at", "decided_at"]],
   ["team_ledger", "team_id", ["created_at"]],
-  ["team_messages", "team_id", ["created_at"]]
+  ["team_messages", "team_id", ["created_at"]],
+  ["crystal_investments", "team_id", ["created_at"]]
 ];
 const OF_PEOPLE: Moments = [
   ["users", "id", ["created_at", "last_seen_at"]],
   ["team_departures", "user_id", ["left_at"]],
+  ["crystal_keepers", "user_id", ["created_at"]],
+  ["parcels", "user_id", ["created_at", "opened_at"]],
   ["player_game_results", "user_id", ["completed_at"]]
 ];
 
-/** So many days go by for these teams and these people: all that was, was so much earlier. */
+/** Every day that is written down of a team. The books of its bank name the day they were paid for by the crystal. */
+const DAYS_OF_TEAMS: readonly (readonly [table: string, whose: string, day: string, which?: string])[] = [
+  ["teams", "id", "closed_through"],
+  ["team_days", "team_id", "day"],
+  ["team_members", "team_id", "shown_day"],
+  ["team_ledger", "team_id", "ref", "AND reason = 'income'"]
+];
+
+/** So many days go by for these teams and these people: all that was, was so much earlier. In one step, for the server goes on meanwhile. */
 export async function daysGoBy(rows: Rows, days: number, teams: readonly Team[], people: readonly Account[]): Promise<void> {
+  await rows("BEGIN");
+  try {
+    await putBack(rows, days, teams, people);
+    await rows("COMMIT");
+  } catch (error) {
+    await rows("ROLLBACK");
+    throw error;
+  }
+}
+
+/** The teams first, as the server does: whatever it is doing with one of them is done before, or waits. */
+async function putBack(rows: Rows, days: number, teams: readonly Team[], people: readonly Account[]): Promise<void> {
   const [teamIds, userIds] = [teams.map(({ id }) => id), await Promise.all(people.map((who) => idOf(rows, who)))];
   for (const [tables, ids] of [[OF_TEAMS, teamIds], [OF_PEOPLE, userIds]] as const) {
     for (const [table, whose, moments] of tables) {
       await rows(`UPDATE ${table} SET ${moments.map((moment) => `${moment} = ${moment} - $2`).join(", ")} WHERE ${whose} = ANY ($1)`, [ids, days * DAY_MS]);
     }
   }
-  for (const [table, whose, day] of [["teams", "id", "closed_through"], ["team_days", "team_id", "day"]] as const) {
-    await rows(`UPDATE ${table} SET ${day} = to_char(to_date(${day}, 'YYYYMMDD') - $2::integer, 'YYYYMMDD') WHERE ${whose} = ANY ($1)`, [teamIds, days]);
+  for (const [table, whose, day, which = ""] of DAYS_OF_TEAMS) {
+    // By way of what is no day: the day before is often still there.
+    await rows(`UPDATE ${table} SET ${day} = 'to ' || to_char(to_date(${day}, 'YYYYMMDD') - $2::integer, 'YYYYMMDD') WHERE ${whose} = ANY ($1) ${which}`, [teamIds, days]);
+    await rows(`UPDATE ${table} SET ${day} = substr(${day}, 4) WHERE ${whose} = ANY ($1) ${which}`, [teamIds]);
   }
+}
+
+/** So many days go by, and on each of them, today first, every one of `players` finishes a game. */
+export async function daysOfPlay(rows: Rows, days: number, team: Team, people: readonly Account[], players: readonly Account[]): Promise<void> {
+  for (const who of players) await haveFinished(rows, who, Array.from({ length: days }, (_, n) => ({ mode: "sp", difficulty: "medium", daysAgo: -n })));
+  await daysGoBy(rows, days, [team], people);
 }
 
 /** A game against bots from its start to its end, ten minutes later. Answers what is in the purse then. */

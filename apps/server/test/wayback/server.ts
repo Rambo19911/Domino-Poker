@@ -40,8 +40,8 @@ export interface Server {
   errors(): string;
   /** As an update stops it: it returns what it holds and writes down what it knows. */
   stop(): Promise<void>;
-  /** Stops it and starts the same release once more. What it has said before is kept. */
-  restart(): Promise<void>;
+  /** Stops it and starts the same release once more. What it has said before is kept. `at`: the moment its clock shows then, if not that of now. */
+  restart(at?: number): Promise<void>;
 }
 
 /** Twice as long as the updater waits for a release to be up. A busy computer makes a server slow, not this slow. */
@@ -59,10 +59,10 @@ const LIVE_SITE = { NODE_ENV: "production", NODE_NO_WARNINGS: "1", SERVER_HOST: 
 const PANEL = { ADMIN_PASSWORD_HASH: "of no password", ADMIN_EMAIL: "admin@example.test", RESEND_API_KEY: "of no account", EMAIL_FROM: "game@example.test" };
 
 /** Resolves when it answers. An error names the release and ends with what its server said last. */
-export async function startServer(release: Release, databaseUrl: string, hangsMs = HANGS_MS): Promise<Server> {
+export async function startServer(release: Release, databaseUrl: string, hangsMs = HANGS_MS, at?: number): Promise<Server> {
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
-  const run = launch(release, { SERVER_PORT: String(port), DATABASE_URL: databaseUrl });
+  const run = launch(release, { SERVER_PORT: String(port), DATABASE_URL: databaseUrl, ...(at === undefined ? {} : { WAY_BACK_AHEAD_MS: String(at - Date.now()) }) });
   const failed = async (what: string): Promise<Error> => {
     run.child.kill("SIGKILL");
     await run.end;
@@ -71,7 +71,7 @@ export async function startServer(release: Release, databaseUrl: string, hangsMs
 
   const problem = await problemOf(run, origin, hangsMs);
   // Another program took the port meanwhile. That says nothing of the release.
-  if (problem !== undefined && run.log.includes("EADDRINUSE")) return startServer(release, databaseUrl, hangsMs);
+  if (problem !== undefined && run.log.includes("EADDRINUSE")) return startServer(release, databaseUrl, hangsMs, at);
   if (problem !== undefined) throw await failed(`did not start: ${problem}`);
 
   const server: Server = {
@@ -85,10 +85,10 @@ export async function startServer(release: Release, databaseUrl: string, hangsMs
       await Promise.race([run.end, sleep(hangsMs, undefined, { ref: false })]);
       if (run.ended === undefined) throw await failed(`did not stop in ${hangsMs / 1_000} s`);
     },
-    restart: async () => {
+    restart: async (next) => {
       const { stop, log, errors, restart } = server;
       await stop();
-      const again = await startServer(release, databaseUrl, hangsMs);
+      const again = await startServer(release, databaseUrl, hangsMs, next);
       Object.assign(server, again, { restart, log: () => log() + again.log(), errors: () => errors() + again.errors() });
     }
   };

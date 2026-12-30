@@ -103,6 +103,17 @@ describe.concurrent("a server of a release", () => {
     expect(pids.filter(isRunning)).toEqual([]);
   });
 
+  it("lives at the moment it is told to when it is started again, and at that of now after that", async () => {
+    const at = Date.UTC(2027, 0, 1);
+    const server = await start(`console.log([Date.now(), +new Date(), +new Date(5)].join()); ${ANSWERS} ${STOPS}`);
+    await server.restart(at);
+    await server.restart();
+    await server.stop();
+    const [first, second, third] = [...server.log().matchAll(/^(\d+),(\d+),5$/gmu)].map(([, now, date]) => [Number(now) - Date.now(), Number(date) - Number(now), Number(now) - at]);
+    for (const [ahead, apart] of [first!, third!]) expect([Math.abs(ahead!) < 60_000, apart! < 1_000]).toEqual([true, true]);
+    expect([second![2]! >= 0 && second![2]! < 60_000, second![1]! < 1_000]).toEqual([true, true]);
+  });
+
   it("writes no mail to anybody", async () => {
     const server = await start(`${ANSWERS} ${STOPS} fetch("https://nowhere.invalid/emails", { method: "POST" }).then(({ ok }) => console.log("taken: " + ok));`);
     await server.stop();

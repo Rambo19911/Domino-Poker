@@ -19,6 +19,8 @@ export interface Admin {
 const SESSION = "way-back";
 const SIGNED_IN = { cookie: `admin_session=${SESSION}; admin_csrf=${SESSION}`, "x-csrf-token": SESSION };
 const HOUR_MS = 3_600_000;
+/** The panel takes no more coins in one step. */
+const AT_ONCE = 100_000_000;
 const reason = "The way back";
 
 /** To sign in, the admin needs a number out of a mail. Here the session is written down as the server does it then. */
@@ -29,7 +31,9 @@ export async function adminOf(server: Server, rows: Rows): Promise<Admin> {
   );
   const about = async (who: Account): Promise<string> => `/admin/players/${await idOf(rows, who)}`;
   return {
-    pay: async (who, coins) => void (await server.send(SIGNED_IN, `${await about(who)}/coins`, { delta: coins, reason })),
+    pay: async (who, coins) => {
+      for (let left = coins; left > 0; left -= AT_ONCE) await server.send(SIGNED_IN, `${await about(who)}/coins`, { delta: Math.min(left, AT_ONCE), reason });
+    },
     deleteAccount: async (who) => void (await server.send(SIGNED_IN, await about(who), undefined, "DELETE")),
     ban: async (who) => void (await server.send(SIGNED_IN, `${await about(who)}/ban`, { reason, kind: "permanent" })),
     turn: async (key, on) => void (await server.send(SIGNED_IN, "/admin/switches", { key, on, reason })),

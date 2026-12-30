@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import type { FoundPlayer, FriendDeedDone, FriendLists, OpenedParcel, Parcel, Parcels } from "@domino-poker/shared";
 import { expect } from "vitest";
 
@@ -41,16 +43,17 @@ interface FinishedGame {
   /** `mp`: at a table of the server. */
   readonly mode: "mp" | "sp";
   readonly difficulty: "medium" | null;
+  /** Less than 0: it is yet to come, and `daysGoBy` brings it. */
   readonly daysAgo: number;
 }
 
-/** All the games an account has finished, as the live release writes them down. Once for each account. */
+/** Games an account has finished, as the live release writes them down. */
 export async function haveFinished(rows: Rows, who: Account, games: readonly FinishedGame[]): Promise<void> {
-  for (const [n, { mode, difficulty, daysAgo }] of games.entries()) {
+  for (const { mode, difficulty, daysAgo } of games) {
     await rows(
       `INSERT INTO player_game_results (id, user_id, mode, difficulty, placement, round_count, bid_met, bid_exceeded, bid_missed, completed_at, duration_ms)
        SELECT $1, id, $2, $3, 1, 7, 7, 0, 0, $4, 600000 FROM users WHERE username = $5`,
-      [`${who.name}-${n}`, mode, difficulty, Date.now() - daysAgo * DAY_MS, who.name]
+      [randomUUID(), mode, difficulty, Date.now() - daysAgo * DAY_MS, who.name]
     );
   }
 }
