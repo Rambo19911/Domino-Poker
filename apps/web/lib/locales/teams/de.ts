@@ -375,7 +375,7 @@ export const de = {
   rulesCrystalDays: "Eine Stufe braucht außerdem Tage mit einem Spiel: Tage, an denen mindestens ein Mitglied ein Spiel beendet hat, gezählt seit der Erstellung des Teams. Keine Stufe braucht mehr als {days} Tage. Du kannst investieren, während noch Tage fehlen: Die Stufe kommt dann von selbst.",
   rulesBack: "Auf den Stufen {levels} bekommt jedes Mitglied ein Zehntel von dem zurück, was es seit der letzten dieser Stufen oder seit dem Beitritt investiert hat. Der Betrag wartet als Geschenk in der Lobby. Wer das Team vor einer solchen Stufe verlässt, verliert dieses Zehntel.",
   rulesTrophies: "Auf Stufe {first} bekommt jedes Mitglied, das seit dem Beitritt mindestens {least} Münzen investiert hat, die Trophäe {emerald}; auf Stufe {second} bei mindestens {more} Münzen die Trophäe {sapphire}. Die Trophäen behält man, auch nach dem Verlassen des Teams.",
-  rulesCrest: "An jedem Tisch steht das Wappen deines Teams neben deinem Avatar. Auf den Stufen {levels} des Kristalls bekommt es eine prächtigere Fassung, die alle sehen.",
+  rulesCrest: "An jedem Tisch sitzt das Wappen deines Teams am Rand deines Avatars. Auf den Stufen {levels} des Kristalls bekommt es eine prächtigere Fassung, die alle sehen.",
   rulesBonusesTitle: "Boni",
   rulesBonuses: "Jede Stufe von {first} bis {last} schaltet einen Bonus für alle Mitglieder frei, auch für neue. Du behältst die Boni, solange du im Team bist.",
   rulesEye: "Mit {bonus} kannst du einmal pro Runde, wenn du dran bist, einen Stein eines beliebigen Gegners aufdecken. Du und deine Teammitglieder am Tisch sehen ihn. Der Besitzer sieht, welcher Stein aufgedeckt wurde, die anderen sehen nur, dass einer aufgedeckt wurde, und niemand erfährt, von wem. Es funktioniert in {game}.",

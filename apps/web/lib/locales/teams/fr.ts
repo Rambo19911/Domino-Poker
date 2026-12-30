@@ -375,7 +375,7 @@ export const fr = {
   rulesCrystalDays: "Un niveau nécessite aussi des jours avec partie : des jours où au moins un membre a terminé une partie, comptés depuis la création de l'équipe. Aucun niveau n'en nécessite plus de {days}. Vous pouvez investir même s'il manque des jours : le niveau se débloque ensuite tout seul.",
   rulesBack: "Aux niveaux {levels}, chaque membre récupère un dixième de ce qu'il a investi depuis le palier précédent, ou depuis son arrivée. Cette somme l'attend en cadeau dans le salon. Quiconque quitte l'équipe avant l'un de ces paliers perd ce dixième.",
   rulesTrophies: "Au niveau {first}, chaque membre ayant investi au moins {least} pièces depuis son arrivée reçoit le trophée {emerald}, et au niveau {second}, le trophée {sapphire} à partir de {more}. Les trophées restent acquis, même si l'on quitte l'équipe.",
-  rulesCrest: "À chaque table, le blason de votre équipe s'affiche à côté de votre avatar. Aux niveaux {levels} du cristal, il gagne une monture plus riche, visible par tous.",
+  rulesCrest: "À chaque table, le blason de votre équipe s'affiche sur le bord de votre avatar. Aux niveaux {levels} du cristal, il gagne une monture plus riche, visible par tous.",
   rulesBonusesTitle: "Bonus",
   rulesBonuses: "Chaque niveau de {first} à {last} débloque un bonus pour tous les membres, y compris les nouveaux. Vous conservez les bonus tant que vous faites partie de l'équipe.",
   rulesEye: "Avec {bonus}, vous pouvez révéler une tuile de n'importe quel adversaire une fois par manche, quand c'est votre tour. Vous et les membres de votre équipe à la table la voyez. Son propriétaire voit quelle tuile a été révélée, les autres voient seulement qu'une tuile l'a été, et personne ne sait par qui. Fonctionne dans {game}.",

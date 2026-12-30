@@ -1,6 +1,6 @@
 import { TRUMPS } from "@domino-poker/core";
 import { FIVES_CONFIG } from "@domino-poker/core/classic";
-import { FRIENDS_CONFIG, INVITE_COINS, PYRAMID_CLEAR_COINS, TEAM_CONFIG, TEAM_PRICE, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
+import { CRYSTAL_BACK, CRYSTAL_LEVELS, FRIENDS_CONFIG, INVITE_COINS, PYRAMID_CLEAR_COINS, TEAM_CONFIG, TEAM_PRICE, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PUBLIC_DOCUMENTS } from "../lib/publicDocuments";
@@ -18,7 +18,7 @@ import { getPublicChrome } from "../lib/publicNav";
 import { SCREENSHOT_FILES, SCREENSHOT_WIDTHS } from "../lib/publicScreenshots";
 import { PUBLIC_PAGES } from "../lib/publicPages";
 import { GITHUB_REPO_URL, INDEXED_LOCALES } from "../lib/site";
-import { formatNumber } from "../lib/text/format";
+import { formatList, formatNumber } from "../lib/text/format";
 
 /** Visas satura virknes vienā plūsmā — ērti kopīgām pārbaudēm. */
 function allStrings(locale: (typeof INDEXED_LOCALES)[number]): string[] {
@@ -425,8 +425,8 @@ describe("Friends on the public pages", () => {
 
 describe("Teams on the public pages", () => {
   const said = {
-    en: { after: "Friends", members: "10 players", bank: "bank", stays: "stays with the team", ends: "ends after 7 days", online: "Multiplayer", card: "with their team, trophies", account: "be in a team", crest: "crest of their team", later: /crystal|bonus|level|league|rating|letter|soon/iu },
-    lv: { after: "Draugi", members: "10 spēlētāji", bank: "bank", stays: "paliek komandai", ends: "pēc 7 dienām", online: "Daudzspēlētāju režīms", card: "komandu, trofejām", account: "būtu komandā", crest: "komandas ģerboni", later: /kristāl|bonus|līmen|līg[aāu]|reiting|vēstul|drīzumā/iu }
+    en: { after: "Friends", members: "10 players", bank: "bank", stays: "stays with the team", ends: "ends after 7 days", online: "Multiplayer", card: "with their team, trophies", account: "be in a team", crest: "crest of their team", crystal: "crystal", stay: "What is invested stays in the crystal", atTables: "at every table", later: /bonus|league|rating|letter|soon/iu },
+    lv: { after: "Draugi", members: "10 spēlētāji", bank: "bank", stays: "paliek komandai", ends: "pēc 7 dienām", online: "Daudzspēlētāju režīms", card: "komandu, trofejām", account: "būtu komandā", crest: "komandas ģerboni", crystal: "kristāl", stay: "Ieguldītais paliek kristālā", atTables: "pie katra galda", later: /bonus|līg[aāu]|reiting|vēstul|drīzumā/iu }
   };
 
   it("are told of in both languages, after Friends: how many are in one, what it costs, how one gets in, and whose the coins of the bank are", () => {
@@ -443,6 +443,16 @@ describe("Teams on the public pages", () => {
       for (const words of [members, bank]) expect(fact, locale).toContain(words);
       // What this release does not have is not told.
       expect(`${home} ${fact}`, locale).not.toMatch(later);
+    }
+  });
+
+  it("have a crystal: how far it grows, what it pays at most, that what is invested stays in it, what comes back, and where the crest is seen", () => {
+    const most = Math.max(...CRYSTAL_LEVELS.map(({ income }) => income));
+    for (const locale of INDEXED_LOCALES) {
+      const { crystal, stay, atTables } = said[locale];
+      const home = getHome(locale).sections.find(({ heading }) => heading === "Teams")!.paragraphs.at(-1)!;
+      for (const words of [crystal, `${CRYSTAL_LEVELS.length}`, formatNumber(locale, most), stay, formatList(locale, CRYSTAL_BACK.levels.map(String), "conjunction"), `${CRYSTAL_BACK.percent}%`, atTables]) expect(home, locale).toContain(words);
+      expect(getAbout(locale).facts.find(({ label }) => label === "Teams")?.value, locale).toContain(crystal);
     }
   });
 

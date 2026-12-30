@@ -70,7 +70,7 @@ const CRYSTAL = [
   "rulesCrystal", "rulesCrystalPays", "rulesCrystalCounts", "rulesCrystalDays", "rulesBack", "rulesTrophies", "rulesCrest", "rulesLevelTable", "rulesTableCosts", "rulesTableDays", "rulesTablePays",
   "rulesWhoTitle", "rulesLeaveCrystal", "rulesLeaveRemoved", "rulesLeaveLast", "rulesDisband"
 ] as const satisfies readonly TeamKey[];
-const CRYSTAL_NEWS = ["invested", "levelReached", "levelPays"] as const satisfies readonly NewsKey[];
+const CRYSTAL_NEWS = ["invested", "eventLevel", "nextPays", "levelPays"] as const satisfies readonly NewsKey[];
 /** The word for a bonus in all languages, and the hole for the name of one; no Latvian crest (ģerbonis). */
 const BONUS = /(?<!ģer)b[oó]+n[iu]|бон[уі]|privalum/iu;
 /** So many signs have room in the two lines of a notice, beside the crest. */
@@ -162,9 +162,10 @@ describe.each(CODES)("the words of teams: %s", (code) => {
   it("tells of the crystal in the same words in the chat and in the notice over the game", () => {
     const notice = teamNewsMessagesOf(code);
     const calmly = (text: string): string => text.replace(/[¡!]/gu, "").trim();
-    expect([notice.invested, notice.levelReached, notice.levelPays]).toEqual([messages.eventInvested, calmly(messages.eventLevel), messages.levelPays]);
-    const longest = teamNewsTexts(code)("levelPays", { level: CRYSTAL_LEVELS.length, now: 1_000_000, before: 1_000_000 });
-    expect([...longest].length, longest).toBeLessThanOrEqual(LONGEST_NOTICE);
+    expect([notice.invested, notice.eventLevel, notice.nextPays, notice.levelPays]).toEqual([messages.eventInvested, calmly(messages.eventLevel), messages.nextPays, messages.levelPays]);
+    const t = teamNewsTexts(code);
+    const longest = [t("levelPays", { level: CRYSTAL_LEVELS.length, now: 1_000_000, before: 1_000_000 }), t("nextPays", { next: 1, coins: CRYSTAL_LEVELS[0]!.income })];
+    for (const text of longest) expect([...text].length, text).toBeLessThanOrEqual(LONGEST_NOTICE);
   });
 
   it("speaks of no bonus where it speaks of the crystal alone", () => {

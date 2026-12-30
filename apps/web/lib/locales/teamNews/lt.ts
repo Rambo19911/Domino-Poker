@@ -41,7 +41,8 @@ export const lt = {
   deposited: "{name} įnešė {coins} į iždą",
   gave: "{by} skyrė {coins} nariui {name}",
   invested: "{name} investavo {coins} į kristalą",
-  levelReached: "Kristalas pasiekė {level} lygį",
+  eventLevel: "Kristalas pasiekė {level} lygį",
+  nextPays: "{next} lygis į iždą išmoka iki {coins} per dieną",
   levelPays: "{level} lygis: iki {now} per dieną, buvo {before}",
   disbanding: {
     one: "„{team}“ užsidarys po {count} dienos",

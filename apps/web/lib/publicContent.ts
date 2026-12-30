@@ -33,12 +33,12 @@
 // nozīmē, ka diviem pretiniekiem tā nav” — patiesībā garantē tikai vienu).
 
 import { FIVES_CONFIG } from "@domino-poker/core/classic";
-import { FRIENDS_CONFIG, INVITE_COINS, PYRAMID_CLEAR_COINS, TEAM_CONFIG, TEAM_PRICE, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
+import { CRYSTAL_BACK, CRYSTAL_LEVELS, FRIENDS_CONFIG, INVITE_COINS, PYRAMID_CLEAR_COINS, TEAM_CONFIG, TEAM_PRICE, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
 
 import { BUILD_PARTS } from "./publicPages";
 import { SCREENSHOT_FILES, type PublicImage } from "./publicScreenshots";
 import { GITHUB_REPO_URL, type BuildParts, type IndexedLocale } from "./site";
-import { formatNumber } from "./text/format";
+import { formatList, formatNumber } from "./text/format";
 
 /** What tells of a part of the game a build may be without: such a build does not say it. */
 interface OfPart {
@@ -362,6 +362,13 @@ const STRATEGY: Record<IndexedLocale, StrategyContent> = {
 /** What the day's pyramid pays, as the language writes a number. */
 const coins = (locale: IndexedLocale): string => formatNumber(locale, PYRAMID_CLEAR_COINS);
 
+const incomes = CRYSTAL_LEVELS.map(({ income }) => income);
+const most = Math.max(...incomes);
+/** The crystal of a team: how many levels it has, what it pays at most for a day at the first of them and at all, and from which level on that is. */
+const CRYSTAL = { levels: incomes.length, first: incomes[0]!, most, mostFrom: incomes.indexOf(most) + 1 };
+/** The levels at which it gives its members coins back. */
+const backLevels = (locale: IndexedLocale): string => formatList(locale, CRYSTAL_BACK.levels.map(String), "conjunction");
+
 /** The Domino Tree as it is planted, and fully grown. */
 const [PLANTED, GROWN] = [TREE_STEPS[0]!, TREE_STEPS.at(-1)!];
 
@@ -394,7 +401,7 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       },
       {
         label: "Teams",
-        value: `Up to ${TEAM_CONFIG.maxMembers} players with a crest, a shared bank of coins and a chat of their own`
+        value: `Up to ${TEAM_CONFIG.maxMembers} players with a crest, a shared bank of coins, a crystal that pays into it, and a chat of their own`
       },
       {
         label: "Daily puzzle",
@@ -421,7 +428,7 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       }
     ],
     coinsNote:
-      `Gold coins are a virtual in-game currency. They are earned by playing, for example ${coins("en")} for clearing the day's Daily Pyramid, and by free spins of the Daily Wheel: a finished game, won or lost, gives an account one, up to ${WHEEL_SPINS_A_DAY} a day, and a spin can never be bought. They also come for inviting a friend, as gifts to open in the lobby: ${formatNumber("en", INVITE_COINS.joined)} for a friend who creates an account by your link, and once that friend has finished ${inviteGames} games on ${inviteDaysPlayed} different days, at least one of them online, ${formatNumber("en", INVITE_COINS.played)} more for the friend and ${formatNumber("en", INVITE_COINS.inviter)} for you. They are spent inside the game: in the Store on the look of your tiles, avatar, profile card and table, on sounds, stickers and gifts for other players, on optional coin-entry rooms, on tickets for games against the bosses, and on the prizes of the Weekly Challenge. They also plant the Domino Tree: once, for ${formatNumber("en", PLANTED.price)} coins, and from then on it gives a fruit with ${formatNumber("en", PLANTED.fruit)} coins for each day with a finished game. More played days and more coins let it grow, up to ${formatNumber("en", GROWN.fruit)} coins a day on its last step, which needs ${formatNumber("en", GROWN.days)} played days. A day without a game takes nothing away, and a tree is never sold back. Creating a team costs ${formatNumber("en", TEAM_PRICE)} coins. Members can put coins into the bank of their team, and its leader gives them out to the members; what you put into the bank stays with the team, even if you leave it. Two things in the Store do more than change looks. The Sage suggests a move a few times per round, also in multiplayer rooms, where the whole table sees how many hints a player has used; its higher levels explain your finished games. The slam Lightning turns one random tile of an opponent face up for the whole table, once per game. Coins cannot be bought, cannot be paid out, and have no real-world value.`
+      `Gold coins are a virtual in-game currency. They are earned by playing, for example ${coins("en")} for clearing the day's Daily Pyramid, and by free spins of the Daily Wheel: a finished game, won or lost, gives an account one, up to ${WHEEL_SPINS_A_DAY} a day, and a spin can never be bought. They also come for inviting a friend, as gifts to open in the lobby: ${formatNumber("en", INVITE_COINS.joined)} for a friend who creates an account by your link, and once that friend has finished ${inviteGames} games on ${inviteDaysPlayed} different days, at least one of them online, ${formatNumber("en", INVITE_COINS.played)} more for the friend and ${formatNumber("en", INVITE_COINS.inviter)} for you. They are spent inside the game: in the Store on the look of your tiles, avatar, profile card and table, on sounds, stickers and gifts for other players, on optional coin-entry rooms, on tickets for games against the bosses, and on the prizes of the Weekly Challenge. They also plant the Domino Tree: once, for ${formatNumber("en", PLANTED.price)} coins, and from then on it gives a fruit with ${formatNumber("en", PLANTED.fruit)} coins for each day with a finished game. More played days and more coins let it grow, up to ${formatNumber("en", GROWN.fruit)} coins a day on its last step, which needs ${formatNumber("en", GROWN.days)} played days. A day without a game takes nothing away, and a tree is never sold back. Creating a team costs ${formatNumber("en", TEAM_PRICE)} coins. Members can put coins into the bank of their team, and its leader gives them out to the members; what you put into the bank stays with the team, even if you leave it. They can also invest coins in the crystal of their team, which grows up to level ${CRYSTAL.levels}. For each day on which a member finished a game, it pays coins into the bank, more with every member who played: at most ${formatNumber("en", CRYSTAL.first)} a day at level 1, and at most ${formatNumber("en", CRYSTAL.most)} from level ${CRYSTAL.mostFrom} on. At the levels ${backLevels("en")} each member gets back ${CRYSTAL_BACK.percent}% of what they invested since the last of these levels, as a gift. What is invested stays in the crystal, even if the member leaves the team. Two things in the Store do more than change looks. The Sage suggests a move a few times per round, also in multiplayer rooms, where the whole table sees how many hints a player has used; its higher levels explain your finished games. The slam Lightning turns one random tile of an opponent face up for the whole table, once per game. Coins cannot be bought, cannot be paid out, and have no real-world value.`
   },
   lv: {
     intro:
@@ -448,7 +455,7 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       },
       {
         label: "Teams",
-        value: `Līdz ${TEAM_CONFIG.maxMembers} spēlētājiem ar ģerboni, kopīgu monētu banku un savu čatu`
+        value: `Līdz ${TEAM_CONFIG.maxMembers} spēlētājiem ar ģerboni, kopīgu monētu banku, kristālu, kas tai izmaksā monētas, un savu čatu`
       },
       {
         label: "Dienas mīkla",
@@ -475,7 +482,7 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       }
     ],
     coinsNote:
-      `Zelta monētas ir virtuāla spēles valūta. Tās nopelna spēlējot, piemēram, ${coins("lv")} par dienas piramīdas atrisināšanu spēlē Daily Pyramid, un ar bezmaksas rata griezieniem: par pabeigtu spēli, uzvarētu vai zaudētu, konts saņem vienu griezienu, līdz ${WHEEL_SPINS_A_DAY} dienā, un griezienu nekad nevar nopirkt. Tās var iegūt arī par drauga uzaicināšanu — kā dāvanas, kas jāatver lobijā: ${formatNumber("lv", INVITE_COINS.joined)} draugam, kas ar tavu saiti izveido kontu, un, kad draugs ${inviteDaysPlayed} dažādās dienās pabeidz ${inviteGames} spēles, no kurām vismaz viena ir tiešsaistē, vēl ${formatNumber("lv", INVITE_COINS.played)} draugam un ${formatNumber("lv", INVITE_COINS.inviter)} tev. Monētas tērē spēles iekšienē: veikalā kauliņu, avatāra, profila kartes un galda izskatam, skaņām, uzlīmēm un dāvanām citiem spēlētājiem, neobligātajām istabām ar monētu dalības maksu, biļetēm uz spēlēm pret bosiem un Nedēļas izaicinājuma balvām. Par monētām var arī iestādīt Domino koku: vienreiz, par ${formatNumber("lv", PLANTED.price)} monētām, un pēc tam tas par katru dienu ar pabeigtu spēli dod augli ar ${formatNumber("lv", PLANTED.fruit)} monētām. Vairāk spēles dienu un vairāk monētu ļauj tam augt, līdz pat ${formatNumber("lv", GROWN.fruit)} monētām dienā pēdējā posmā, kam vajag ${formatNumber("lv", GROWN.days)} spēles dienu. Diena bez spēles neko neatņem, un koku nekad nevar pārdot atpakaļ. Komandas izveide maksā ${formatNumber("lv", TEAM_PRICE)} monētu. Dalībnieki var iemaksāt monētas savas komandas bankā, un līderis tās izsniedz dalībniekiem; tas, ko iemaksā bankā, paliek komandai, pat ja to pamet. Divas lietas veikalā maina ne tikai izskatu. The Sage dažas reizes raundā iesaka gājienu, arī istabās ar citiem spēlētājiem, un tur viss galds redz, cik padomu spēlētājs izmantojis; tā augstākie līmeņi izskaidro tavas pabeigtās spēles. Sitiens Lightning reizi spēlē atver visam galdam vienu nejaušu pretinieka kauliņu. Monētas nevar nopirkt, nevar izmaksāt, un tām nav reālas naudas vērtības.`
+      `Zelta monētas ir virtuāla spēles valūta. Tās nopelna spēlējot, piemēram, ${coins("lv")} par dienas piramīdas atrisināšanu spēlē Daily Pyramid, un ar bezmaksas rata griezieniem: par pabeigtu spēli, uzvarētu vai zaudētu, konts saņem vienu griezienu, līdz ${WHEEL_SPINS_A_DAY} dienā, un griezienu nekad nevar nopirkt. Tās var iegūt arī par drauga uzaicināšanu — kā dāvanas, kas jāatver lobijā: ${formatNumber("lv", INVITE_COINS.joined)} draugam, kas ar tavu saiti izveido kontu, un, kad draugs ${inviteDaysPlayed} dažādās dienās pabeidz ${inviteGames} spēles, no kurām vismaz viena ir tiešsaistē, vēl ${formatNumber("lv", INVITE_COINS.played)} draugam un ${formatNumber("lv", INVITE_COINS.inviter)} tev. Monētas tērē spēles iekšienē: veikalā kauliņu, avatāra, profila kartes un galda izskatam, skaņām, uzlīmēm un dāvanām citiem spēlētājiem, neobligātajām istabām ar monētu dalības maksu, biļetēm uz spēlēm pret bosiem un Nedēļas izaicinājuma balvām. Par monētām var arī iestādīt Domino koku: vienreiz, par ${formatNumber("lv", PLANTED.price)} monētām, un pēc tam tas par katru dienu ar pabeigtu spēli dod augli ar ${formatNumber("lv", PLANTED.fruit)} monētām. Vairāk spēles dienu un vairāk monētu ļauj tam augt, līdz pat ${formatNumber("lv", GROWN.fruit)} monētām dienā pēdējā posmā, kam vajag ${formatNumber("lv", GROWN.days)} spēles dienu. Diena bez spēles neko neatņem, un koku nekad nevar pārdot atpakaļ. Komandas izveide maksā ${formatNumber("lv", TEAM_PRICE)} monētu. Dalībnieki var iemaksāt monētas savas komandas bankā, un līderis tās izsniedz dalībniekiem; tas, ko iemaksā bankā, paliek komandai, pat ja to pamet. Viņi var arī ieguldīt monētas savas komandas kristālā, kas aug līdz ${CRYSTAL.levels}. līmenim. Par katru dienu, kurā kāds dalībnieks pabeidza spēli, kristāls izmaksā monētas bankai, un ar katru spēlējušo dalībnieku summa ir lielāka: ne vairāk kā ${formatNumber("lv", CRYSTAL.first)} dienā 1. līmenī un ne vairāk kā ${formatNumber("lv", CRYSTAL.most)}, sākot no ${CRYSTAL.mostFrom}. līmeņa. Līmeņos ${backLevels("lv")} katrs dalībnieks kā dāvanu saņem atpakaļ ${CRYSTAL_BACK.percent}% no tā, ko ieguldījis kopš iepriekšējā šāda līmeņa. Ieguldītais paliek kristālā, pat ja dalībnieks pamet komandu. Divas lietas veikalā maina ne tikai izskatu. The Sage dažas reizes raundā iesaka gājienu, arī istabās ar citiem spēlētājiem, un tur viss galds redz, cik padomu spēlētājs izmantojis; tā augstākie līmeņi izskaidro tavas pabeigtās spēles. Sitiens Lightning reizi spēlē atver visam galdam vienu nejaušu pretinieka kauliņu. Monētas nevar nopirkt, nevar izmaksāt, un tām nav reālas naudas vērtības.`
   }
 };
 
@@ -521,7 +528,8 @@ const HOME: Record<IndexedLocale, HomeContent> = {
         paragraphs: [
           `Up to ${TEAM_CONFIG.maxMembers} players can form a team with a name, a crest, a bank and a chat of their own. Apply to one from the list, or come by the link of its leader, who decides who joins. An application nobody answers ends after ${TEAM_CONFIG.requestDays} days. You need an account, and you can be in one team at a time.`,
           `You can also create a team of your own for ${formatNumber("en", TEAM_PRICE)} coins. You choose its name and put its crest together from a shield, a pattern, a figure, two colours and a frame.`,
-          "Members put coins into the bank, and the leader gives them out, for example for the entry fee of a room. The whole team sees every movement, and what you put in stays with the team. The rules are on the page about Teams."
+          "Members put coins into the bank, and the leader gives them out, for example for the entry fee of a room. The whole team sees every movement, and what you put in stays with the team.",
+          `In the hall of the team stands its crystal. Members invest coins in it, it grows up to level ${CRYSTAL.levels}, and it pays coins into the bank for each day on which they play, up to ${formatNumber("en", CRYSTAL.most)} a day. What is invested stays in the crystal. At the levels ${backLevels("en")} each member gets back ${CRYSTAL_BACK.percent}% of what they invested since the last of these levels, as a gift, and the crest gets a richer setting. The crest is seen on the edge of a member's avatar at every table. The rules are on the page about Teams.`
         ]
       },
       {
@@ -611,7 +619,8 @@ const HOME: Record<IndexedLocale, HomeContent> = {
         paragraphs: [
           `Komandā var apvienoties līdz ${TEAM_CONFIG.maxMembers} spēlētājiem, un tai ir savs nosaukums, ģerbonis, banka un čats. Piesakies komandai no saraksta vai ar tās līdera saiti — līderis izlemj, kas pievienojas. Ja uz pieteikumu neviens neatbild, tas beidzas pēc ${TEAM_CONFIG.requestDays} dienām. Tev vajadzīgs konts, un vienlaikus vari būt tikai vienā komandā.`,
           `Vari arī izveidot savu komandu par ${formatNumber("lv", TEAM_PRICE)} monētām. Tu izvēlies tās nosaukumu un saliec ģerboni no vairoga, raksta, figūras, divām krāsām un rāmja.`,
-          "Dalībnieki iemaksā monētas bankā, un līderis tās izsniedz, piemēram, istabas dalības maksai. Visa komanda redz katru darījumu, un tas, ko iemaksā, paliek komandai. Noteikumi ir lapā par Teams."
+          "Dalībnieki iemaksā monētas bankā, un līderis tās izsniedz, piemēram, istabas dalības maksai. Visa komanda redz katru darījumu, un tas, ko iemaksā, paliek komandai.",
+          `Komandas zālē stāv tās kristāls. Dalībnieki tajā iegulda monētas, tas aug līdz ${CRYSTAL.levels}. līmenim, un par katru dienu, kurā viņi spēlē, tas izmaksā monētas bankai — līdz ${formatNumber("lv", CRYSTAL.most)} dienā. Ieguldītais paliek kristālā. Līmeņos ${backLevels("lv")} katrs dalībnieks kā dāvanu saņem atpakaļ ${CRYSTAL_BACK.percent}% no tā, ko ieguldījis kopš iepriekšējā šāda līmeņa, un ģerbonis iegūst greznāku ietvaru. Ģerbonis ir redzams dalībnieka avatara malā pie katra galda. Noteikumi ir lapā par Teams.`
         ]
       },
       {

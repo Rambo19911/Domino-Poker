@@ -384,7 +384,7 @@ export const sk = {
   rulesCrystalDays: "Úroveň potrebuje aj dni s hrou: dni, v ktorých aspoň jeden člen dokončil hru, počítané od založenia tímu. Žiadna úroveň ich nepotrebuje viac než {days}. Investovať môžete aj vtedy, keď dni ešte chýbajú: úroveň sa potom odomkne sama.",
   rulesBack: "Na úrovniach {levels} dostane každý člen späť desatinu z toho, čo investoval od predošlej z týchto úrovní alebo od vstupu do tímu. Čaká v predsieni ako darček. Kto odíde pred takouto úrovňou, o túto desatinu príde.",
   rulesTrophies: "Na úrovni {first} dostane každý člen, ktorý od vstupu do tímu investoval aspoň {least} mincí, trofej {emerald}; na úrovni {second} trofej {sapphire} za aspoň {more}. Trofeje mu zostanú aj po odchode.",
-  rulesCrest: "Pri každom stole je vedľa vášho avatara tímový erb. Na úrovniach kryštálu {levels} získa bohatšie zdobenie, ktoré vidia všetci.",
+  rulesCrest: "Pri každom stole je na okraji vášho avatara tímový erb. Na úrovniach kryštálu {levels} získa bohatšie zdobenie, ktoré vidia všetci.",
   rulesBonusesTitle: "Bonusy",
   rulesBonuses: "Každá úroveň od {first} do {last} odomkne jeden bonus pre všetkých členov, aj pre nových. Bonusy máte dovtedy, kým ste v tíme.",
   rulesEye: "S bonusom {bonus} môžete raz za kolo, keď ste na ťahu, odkryť jeden kameň ktoréhokoľvek súpera. Vidíte ho vy aj členovia vášho tímu pri stole. Majiteľ vidí, ktorý kameň bol odkrytý, ostatní vidia iba to, že sa nejaký odkryl, a nikto sa nedozvie, kto ho odkryl. Funguje v hre {game}.",

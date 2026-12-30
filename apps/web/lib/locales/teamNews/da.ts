@@ -37,7 +37,8 @@ export const da = {
   deposited: "{name} indbetalte {coins} til kassen",
   gave: "{by} gav {coins} til {name}",
   invested: "{name} investerede {coins} i krystallen",
-  levelReached: "Krystallen nåede niveau {level}",
+  eventLevel: "Krystallen nåede niveau {level}",
+  nextPays: "Niveau {next} giver kassen op til {coins} om dagen",
   levelPays: "Niveau {level}: op til {now} pr. dag, før {before}",
   disbanding: {
     one: "{team} lukker om {count} dag",

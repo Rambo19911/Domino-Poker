@@ -37,7 +37,8 @@ export const fi = {
   deposited: "{name} talletti kassaan {coins}",
   gave: "{by} antoi {coins} pelaajalle {name}",
   invested: "{name} sijoitti kristalliin {coins}",
-  levelReached: "Kristalli nousi tasolle {level}",
+  eventLevel: "Kristalli nousi tasolle {level}",
+  nextPays: "Taso {next} tuottaa kassaan enintään {coins} päivässä",
   levelPays: "Taso {level}: enintään {now}/pv, aiemmin {before}",
   disbanding: {
     one: "{team} sulkeutuu {count} päivän kuluttua",

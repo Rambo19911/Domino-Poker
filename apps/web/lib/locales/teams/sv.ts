@@ -375,7 +375,7 @@ export const sv = {
   rulesCrystalDays: "En nivå kräver också dagar med spel: dagar då minst en medlem slutfört ett parti, räknat sedan laget skapades. Ingen nivå kräver fler än {days}. Du kan investera även om dagar saknas: då kommer nivån av sig själv.",
   rulesBack: "På nivåerna {levels} får varje medlem tillbaka en tiondel av det hen investerat sedan den förra av dessa nivåer, eller sedan hen gick med. Den väntar i lobbyn som en gåva. Den som lämnar laget före en sådan nivå förlorar den här tiondelen.",
   rulesTrophies: "På nivå {first} får varje medlem trofén {emerald} om hen har investerat minst {least} mynt sedan hen gick med, och på nivå {second} trofén {sapphire} vid minst {more}. Du behåller troféerna, även om du lämnar laget.",
-  rulesCrest: "Vid varje bord syns ditt lags vapensköld bredvid din avatar. När kristallen når nivåerna {levels} får vapenskölden en rikare infattning, som alla ser.",
+  rulesCrest: "Vid varje bord sitter ditt lags vapensköld på kanten av din avatar. När kristallen når nivåerna {levels} får vapenskölden en rikare infattning, som alla ser.",
   rulesBonusesTitle: "Bonusar",
   rulesBonuses: "Varje nivå från {first} till {last} låser upp en bonus för alla medlemmar, även nya. Du har bonusarna så länge du är med i laget.",
   rulesEye: "Med {bonus} kan du avslöja en bricka hos valfri motståndare en gång per rond, när det är din tur. Du och dina lagmedlemmar vid bordet ser den. Ägaren ser vilken bricka som avslöjades, de andra ser bara att en bricka avslöjades, och ingen får veta av vem. Det fungerar i {game}.",

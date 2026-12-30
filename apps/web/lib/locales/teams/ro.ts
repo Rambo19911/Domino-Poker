@@ -384,7 +384,7 @@ export const ro = {
   rulesCrystalDays: "Un nivel are nevoie și de zile cu o partidă: zile în care cel puțin un membru a terminat o partidă, numărate de la crearea echipei. Niciun nivel nu are nevoie de mai mult de {days} de zile. Poți investi chiar dacă mai lipsesc zile: nivelul vine apoi de la sine.",
   rulesBack: "La nivelurile {levels}, fiecare membru primește înapoi o zecime din ce a investit de la precedentul dintre aceste niveluri sau de când a intrat în echipă. Aceasta așteaptă în lobby drept cadou. Cine părăsește echipa înainte de un astfel de nivel pierde această zecime.",
   rulesTrophies: "La nivelul {first}, fiecare membru care a investit cel puțin {least} de monede de când a intrat în echipă primește trofeul {emerald}, iar la nivelul {second}, trofeul {sapphire} pentru cel puțin {more}. Trofeele rămân, chiar și după ce părăsești echipa.",
-  rulesCrest: "La fiecare masă, blazonul echipei tale apare lângă avatarul tău. La nivelurile {levels} ale cristalului, primește o montură mai bogată, pe care o vede toată lumea.",
+  rulesCrest: "La fiecare masă, blazonul echipei tale se află pe marginea avatarului tău. La nivelurile {levels} ale cristalului, primește o montură mai bogată, pe care o vede toată lumea.",
   rulesBonusesTitle: "Bonusuri",
   rulesBonuses: "Fiecare nivel de la {first} la {last} deblochează un bonus pentru toți membrii, inclusiv pentru cei noi. Ai bonusurile cât timp ești în echipă.",
   rulesEye: "Cu {bonus} poți dezvălui o piesă a oricărui adversar o dată pe rundă, când este rândul tău. Tu și membrii echipei tale de la masă o vedeți. Posesorul vede ce piesă a fost dezvăluită, ceilalți văd doar că una a fost dezvăluită, iar nimeni nu află de către cine. Funcționează în {game}.",

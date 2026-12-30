@@ -384,7 +384,7 @@ export const lv = {
   rulesCrystalDays: "Līmenim vajag arī dienas ar spēli: dienas, kurās vismaz viens dalībnieks pabeidza spēli, skaitot no komandas izveides. Nevienam līmenim nevajag vairāk par {days} dienām. Vari ieguldīt arī tad, ja dienu vēl trūkst: līmenis pēc tam paaugstināsies pats.",
   rulesBack: "Līmeņos {levels} katrs dalībnieks saņem atpakaļ desmito daļu no tā, ko ieguldījis kopš iepriekšējā šāda līmeņa vai kopš pievienošanās. Tā gaida lobijā kā dāvana. Kas pamet komandu pirms šāda līmeņa, zaudē šo desmito daļu.",
   rulesTrophies: "{first}. līmenī katrs dalībnieks, kurš kopš pievienošanās ieguldījis vismaz {least} monētu, saņem trofeju {emerald}, bet {second}. līmenī — trofeju {sapphire}, ja ieguldīts vismaz {more}. Trofejas paliek arī pēc komandas pamešanas.",
-  rulesCrest: "Pie katra galda blakus tavam avataram ir tavas komandas ģerbonis. Kristāla līmeņos {levels} tas iegūst greznāku ietvaru, ko redz visi.",
+  rulesCrest: "Pie katra galda uz tava avatara malas ir tavas komandas ģerbonis. Kristāla līmeņos {levels} tas iegūst greznāku ietvaru, ko redz visi.",
   rulesBonusesTitle: "Bonusi",
   rulesBonuses: "Katrs līmenis no {first}. līdz {last}. atver vienu bonusu visiem dalībniekiem, arī jaunajiem. Bonusi tev pieder tik ilgi, kamēr esi komandā.",
   rulesEye: "Ar {bonus} tu reizi raundā sava gājiena laikā vari atklāt vienu jebkura pretinieka kauliņu. To redzi tu un tavas komandas dalībnieki pie galda. Īpašnieks redz, kurš kauliņš tika atklāts, pārējie redz tikai to, ka viens kauliņš tika atklāts, un neviens neuzzina, kurš to izdarīja. Darbojas spēlē {game}.",

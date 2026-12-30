@@ -1,6 +1,7 @@
 import type { PublicKey, social } from "@domino-poker/shared";
 
 import type { Locale } from "../i18n";
+import { levelWords } from "../teams/newLevel";
 import type { TeamNewsTexts } from "../teams/newsTexts";
 import { formatNumber } from "../text/format";
 import type { Part, Sentence } from "./NoticeQueue";
@@ -60,7 +61,7 @@ const LINES: { readonly [K in Kind]: (line: Line<K>, me: PublicKey) => Say | nul
   gaveEach: ({ amount }) => received(amount),
   declined: () => aboutMe("declined"),
   invested: ({ player, amount }) => aboutCoins("invested", amount, player.name),
-  level: ({ level }) => ({ t }) => [t("levelReached", { level })],
+  level: ({ level }) => ({ t }) => [levelWords(t, level)],
   disband: ({ at, closesAt }) => ({ t, team }) => sentence(t("disbanding", { team: NAME, count: Math.round((closesAt - at) / DAY_MS) }), team),
   kept: () => aboutTeam("disbandingOff"),
   created: untold,

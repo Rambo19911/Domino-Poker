@@ -393,7 +393,7 @@ export const pl = {
   rulesCrystalDays: "Poziom wymaga też dni z grą: dni, w których co najmniej jeden członek ukończył grę, liczonych od utworzenia drużyny. Żaden poziom nie wymaga więcej niż {days} dni. Możesz inwestować, nawet gdy brakuje dni — poziom odblokuje się wtedy sam.",
   rulesBack: "Na poziomach {levels} każdy członek odzyskuje jedną dziesiątą wkładu wniesionego od poprzedniego z tych poziomów lub od dołączenia. Zwrot czeka w lobby jako prezent. Kto odejdzie przed takim poziomem, traci tę jedną dziesiątą.",
   rulesTrophies: "Na poziomie {first} każdy członek, który od dołączenia zainwestował co najmniej {least} monet, otrzymuje trofeum {emerald}, a na poziomie {second} — trofeum {sapphire} za zainwestowanie co najmniej {more} monet. Trofea zostają nawet po odejściu.",
-  rulesCrest: "Przy każdym stole obok Twojego awatara widnieje herb drużyny. Na poziomach {levels} kryształu zyskuje bogatszą oprawę, którą widzą wszyscy.",
+  rulesCrest: "Przy każdym stole na krawędzi Twojego awatara widnieje herb drużyny. Na poziomach {levels} kryształu zyskuje bogatszą oprawę, którą widzą wszyscy.",
   rulesBonusesTitle: "Bonusy",
   rulesBonuses: "Każdy poziom od {first} do {last} odblokowuje jeden bonus dla wszystkich członków, również nowych. Masz te bonusy, dopóki należysz do drużyny.",
   rulesEye: "Dzięki {bonus} możesz raz na rundę, w swojej turze, odkryć jedną kostkę dowolnego rywala. Zobaczycie ją Ty i członkowie Twojej drużyny przy stole. Właściciel widzi, która kostka została odkryta, pozostali widzą tylko, że jakaś została odkryta, a nikt nie wie, przez kogo. Działa w {game}.",

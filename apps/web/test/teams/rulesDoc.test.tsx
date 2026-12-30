@@ -96,7 +96,7 @@ describe("the rules of the crystal", () => {
       "A level also needs days with a game: days on which at least one member finished a game, counted since the team was created. No level needs more than 90. You can invest while days are missing: the level then comes by itself.",
       "At the levels 5, 10, 15 and 20 each member gets back a tenth of what they invested since the last of these levels, or since joining. It waits in the lobby as a gift. Whoever leaves before such a level loses this tenth.",
       "At level 10 each member who has invested at least 960,000 coins since joining gets the trophy Emerald Keeper, at level 20 the trophy Sapphire Keeper for at least 3,970,000. The trophies stay, even after leaving.",
-      "At every table the crest of your team stands beside your avatar. At the levels 5, 10, 15 and 20 of the crystal it gets a richer setting, which everybody sees."
+      "At every table the crest of your team is on the edge of your avatar. At the levels 5, 10, 15 and 20 of the crystal it gets a richer setting, which everybody sees."
     ]);
     // "A tenth" is written out in every language.
     expect(CRYSTAL_BACK.percent).toBe(10);

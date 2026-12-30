@@ -375,7 +375,7 @@ export const pt = {
   rulesCrystalDays: "Um nível também precisa de dias com partida: dias em que pelo menos um membro tenha terminado uma partida, contados desde a criação da equipa. Nenhum nível precisa de mais de {days}. Podes investir enquanto faltam dias: depois, o nível sobe sozinho.",
   rulesBack: "Nos níveis {levels}, cada membro recebe de volta um décimo do que investiu desde o anterior, ou desde que entrou. Fica à espera no saguão como presente. Quem sair antes de um desses níveis perde esse décimo.",
   rulesTrophies: "No nível {first}, cada membro que tenha investido pelo menos {least} moedas desde que entrou recebe o troféu {emerald}; no nível {second}, o troféu {sapphire} a partir de {more}. Os troféus mantêm-se, mesmo depois de sair.",
-  rulesCrest: "Em cada mesa, o brasão da tua equipa aparece ao lado do teu avatar. Nos níveis {levels} do cristal, ganha um engaste mais rico, que todos veem.",
+  rulesCrest: "Em cada mesa, o brasão da tua equipa fica no rebordo do teu avatar. Nos níveis {levels} do cristal, ganha um engaste mais rico, que todos veem.",
   rulesBonusesTitle: "Bónus",
   rulesBonuses: "Cada nível do {first} ao {last} desbloqueia um bónus para todos os membros, incluindo os novos. Tens os bónus enquanto estiveres na equipa.",
   rulesEye: "Com {bonus}, podes revelar uma peça de qualquer adversário uma vez por ronda, na tua vez. Tu e os membros da tua equipa na mesa veem-na. O dono vê qual foi a peça revelada, os outros veem apenas que uma peça foi revelada, e ninguém sabe por quem. Funciona no {game}.",

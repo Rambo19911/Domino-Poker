@@ -374,7 +374,7 @@ export const en = {
   rulesCrystalDays: "A level also needs days with a game: days on which at least one member finished a game, counted since the team was created. No level needs more than {days}. You can invest while days are missing: the level then comes by itself.",
   rulesBack: "At the levels {levels} each member gets back a tenth of what they invested since the last of these levels, or since joining. It waits in the lobby as a gift. Whoever leaves before such a level loses this tenth.",
   rulesTrophies: "At level {first} each member who has invested at least {least} coins since joining gets the trophy {emerald}, at level {second} the trophy {sapphire} for at least {more}. The trophies stay, even after leaving.",
-  rulesCrest: "At every table the crest of your team stands beside your avatar. At the levels {levels} of the crystal it gets a richer setting, which everybody sees.",
+  rulesCrest: "At every table the crest of your team is on the edge of your avatar. At the levels {levels} of the crystal it gets a richer setting, which everybody sees.",
   rulesBonusesTitle: "Bonuses",
   rulesBonuses: "Each level from {first} to {last} opens one bonus for all members, also for new ones. You have the bonuses as long as you are in the team.",
   rulesEye: "With {bonus} you can open one tile of any opponent once a round, when it is your turn. You and the members of your team at the table see it. The owner sees which tile was opened, the others see only that one was opened, and nobody is told by whom. It works in {game}.",

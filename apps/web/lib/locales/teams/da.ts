@@ -375,7 +375,7 @@ export const da = {
   rulesCrystalDays: "Et niveau kræver også dage med spil: dage, hvor mindst ét medlem har gennemført et spil, regnet fra holdets oprettelse. Intet niveau kræver flere end {days}. Du kan investere, mens der mangler dage: niveauet kommer så af sig selv.",
   rulesBack: "Ved niveau {levels} får hvert medlem en tiendedel tilbage af det, vedkommende har investeret siden det forrige af disse niveauer eller siden optagelsen. Det venter i lobbyen som en gave. Den, der forlader holdet før et sådant niveau, mister denne tiendedel.",
   rulesTrophies: "Ved niveau {first} får hvert medlem, der har investeret mindst {least} mønter siden optagelsen, trofæet {emerald}, og ved niveau {second} trofæet {sapphire} for mindst {more}. Man beholder trofæerne, også hvis man forlader holdet.",
-  rulesCrest: "Dit holds våbenskjold vises ved siden af din avatar ved hvert bord. Ved krystallens niveau {levels} får det en rigere indfatning, som alle kan se.",
+  rulesCrest: "Dit holds våbenskjold sidder på kanten af din avatar ved hvert bord. Ved krystallens niveau {levels} får det en rigere indfatning, som alle kan se.",
   rulesBonusesTitle: "Bonusser",
   rulesBonuses: "Hvert niveau fra {first} til {last} åbner én bonus for alle medlemmer, også nye. Du har bonusserne, så længe du er på holdet.",
   rulesEye: "Med {bonus} kan du afsløre én brik hos en valgfri modstander én gang pr. runde, når det er din tur. Du og medlemmerne af dit hold ved bordet ser den. Ejeren ser, hvilken brik der blev afsløret, de andre ser kun, at en brik blev afsløret, og ingen får at vide af hvem. Det virker i {game}.",

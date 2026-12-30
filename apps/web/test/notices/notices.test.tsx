@@ -9,6 +9,8 @@ import { noticesShown } from "../../lib/notices/shown";
 import { SocialLineProvider } from "../../lib/social/SocialLineProvider";
 // The words come with the first notice, and the first test would not wait for the file to be read.
 import "../../lib/teams/newsTexts";
+import { levelWords } from "../../lib/teams/newLevel";
+import { teamTexts } from "../../lib/teams/texts";
 import { StubSocket, stubSockets } from "../live/stubSocket";
 import { keyOf } from "../publicKey";
 import { asMember, NOW, outside, person } from "../teams/answers";
@@ -317,7 +319,9 @@ describe("the words", () => {
     ["the team is disbanded", line({ kind: "disband", player: named("Ann"), closesAt: NOW + 7 * 86_400_000 }), "Owls closes in 7 days"],
     ["it is not after all", line({ kind: "kept", player: named("Ann"), saved: true }), "Owls stays"],
     ["somebody has invested", line({ kind: "invested", player: named("Ann"), amount: 900 }), "Ann invested 900 in the crystal"],
-    ["the crystal has grown", line({ kind: "level", level: 4 }), "The crystal reached level 4"]
+    ["the crystal has its first level", line({ kind: "level", level: 1 }), "Level 1 pays the bank up to 10,000 a day"],
+    ["the crystal has grown, and pays more", line({ kind: "level", level: 4 }), "Level 4: up to 70,000 a day, before 45,000"],
+    ["the crystal has grown, and pays no more than before", line({ kind: "level", level: 21 }), "The crystal reached level 21"]
   ])("when %s", async (_what, news, words) => {
     await open();
     await tell(news);
@@ -355,6 +359,19 @@ describe("the words", () => {
     expect(said() !== "2 new in Teams").toBe(isOwn);
     itsTimeIsOver();
     expect(said()).toBe(isOwn ? "Cid wrote in Teams" : undefined);
+  });
+
+  it("are of a new level the same as in the chat of the team, in every language", async () => {
+    for (const { code } of locales) {
+      await open({ locale: code });
+      for (const level of [1, 8]) {
+        await tell(line({ kind: "level", level }));
+        expect(said(), code).toBe(levelWords(teamTexts(code), level));
+        itsTimeIsOver();
+      }
+      cleanup();
+      token = `token ${(pages += 1)}`;
+    }
   });
 
   it("are there in every language, with the name and the coins in them", async () => {

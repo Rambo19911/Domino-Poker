@@ -45,7 +45,8 @@ export const be = {
   deposited: "{name} уносіць {coins} у касу",
   gave: "{by} выдае {coins} гульцу {name}",
   invested: "{name} укладае {coins} у крышталь",
-  levelReached: "Крышталь дасягнуў узроўню {level}",
+  eventLevel: "Крышталь дасягнуў узроўню {level}",
+  nextPays: "Узровень {next} прыносіць у касу да {coins} за дзень",
   levelPays: "Узровень {level}: да {now} за дзень, было {before}",
   disbanding: {
     one: "{team} закрыецца праз {count} дзень",

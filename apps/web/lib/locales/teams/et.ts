@@ -375,7 +375,7 @@ export const et = {
   rulesCrystalDays: "Tase vajab ka mängupäevi: päevi alates tiimi loomisest, mil vähemalt üks liige lõpetas mängu. Ükski tase ei vaja rohkem kui {days} päeva. Investeerida saab ka siis, kui päevi on veel puudu: tase tuleb siis ise.",
   rulesBack: "Tasemetel {levels} saab iga liige tagasi kümnendiku sellest, mille ta on investeerinud pärast eelmist sellist taset või alates liitumisest. See ootab ooteruumis kingitusena. Kes enne sellist taset lahkub, jääb sellest kümnendikust ilma.",
   rulesTrophies: "{first}. tasemel saab iga liige, kes on alates liitumisest investeerinud vähemalt {least} münti, trofee {emerald} ja {second}. tasemel vähemalt {more} mündi eest trofee {sapphire}. Trofeed jäävad alles ka pärast lahkumist.",
-  rulesCrest: "Igas lauas on sinu avatari kõrval tiimi vapp. Kristalli tasemetel {levels} saab see rikkalikuma raamistuse, mida näevad kõik.",
+  rulesCrest: "Igas lauas on sinu avatari serval tiimi vapp. Kristalli tasemetel {levels} saab see rikkalikuma raamistuse, mida näevad kõik.",
   rulesBonusesTitle: "Boonused",
   rulesBonuses: "Iga tase alates {first}. tasemest kuni {last}. tasemeni avab ühe boonuse kõigile liikmetele, sealhulgas uutele. Boonused on sinu omad seni, kuni oled tiimis.",
   rulesEye: "Boonusega {bonus} saad kord voorus oma käigul avada mis tahes vastase ühe kivi. Seda näete sina ja sinu tiimikaaslased samas lauas. Omanik näeb, milline kivi avati, teised näevad vaid, et üks kivi avati, ning kellelegi ei öelda, kes selle avas. See toimib mängus {game}.",

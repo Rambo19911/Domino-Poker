@@ -37,7 +37,8 @@ export const sv = {
   deposited: "{name} satte in {coins} i kassan",
   gave: "{by} gav {coins} till {name}",
   invested: "{name} investerade {coins} i kristallen",
-  levelReached: "Kristallen nådde nivå {level}",
+  eventLevel: "Kristallen nådde nivå {level}",
+  nextPays: "Nivå {next} ger kassan upp till {coins} per dag",
   levelPays: "Nivå {level}: högst {now} per dag, förut {before}",
   disbanding: {
     one: "{team} stängs om {count} dag",

@@ -41,7 +41,8 @@ export const ro = {
   deposited: "{name} a depus {coins} în vistierie",
   gave: "{by} i-a oferit {coins} jucătorului {name}",
   invested: "{name} a investit {coins} în cristal",
-  levelReached: "Cristalul a ajuns la nivelul {level}",
+  eventLevel: "Cristalul a ajuns la nivelul {level}",
+  nextPays: "Nivelul {next} plătește în vistierie până la {coins} pe zi",
   levelPays: "Nivel {level}: până la {now}/zi, anterior {before}",
   disbanding: {
     one: "{team} se închide peste {count} zi",

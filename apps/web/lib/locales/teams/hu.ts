@@ -375,7 +375,7 @@ export const hu = {
   rulesCrystalDays: "Egy szinthez játéknapokra is szükség van: olyan napokra, amikor legalább egy tag befejezett egy játszmát, a csapat létrehozása óta számolva. Egyetlen szinthez sem kell több mint {days}. Akkor is befektethetsz, ha még hiányoznak napok: a szint majd magától meglesz.",
   rulesBack: "A következő szinteken ({levels}) minden tag visszakapja az előző ilyen szint vagy a csatlakozása óta befektetett összeg tizedét. Ajándékként vár az előcsarnokban. Aki egy ilyen szint előtt kilép, elveszíti ezt a tizedet.",
   rulesTrophies: "A {first}. szinten minden tag, aki a csatlakozása óta legalább {least} érmét befektetett, megkapja az {emerald} trófeát, a {second}. szinten pedig legalább {more} érme után a {sapphire} trófeát. A trófeák kilépés után is megmaradnak.",
-  rulesCrest: "Minden asztalnál az avatarod mellett jelenik meg a csapatod címere. A következő kristályszinteken ({levels}) egyre gazdagabb foglalatot kap, amelyet mindenki lát.",
+  rulesCrest: "Minden asztalnál az avatarod szélén jelenik meg a csapatod címere. A következő kristályszinteken ({levels}) egyre gazdagabb foglalatot kap, amelyet mindenki lát.",
   rulesBonusesTitle: "Bónuszok",
   rulesBonuses: "A {first}. szinttől a {last}. szintig minden szint egy bónuszt old fel az összes tagnak, az újaknak is. A bónuszokat addig használhatod, amíg a csapat tagja vagy.",
   rulesEye: "A {bonus} segítségével körönként egyszer, amikor te jössz, felfedheted bármelyik ellenfél egy kövét. Te és az asztalnál ülő csapattársaid látjátok. A tulajdonosa látja, melyik követ fedték fel, a többiek csak azt, hogy egy követ felfedtek, de senki nem tudja meg, ki volt az. A {game} játékban működik.",

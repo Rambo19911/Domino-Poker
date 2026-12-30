@@ -41,7 +41,8 @@ export const sk = {
   deposited: "{name} vkladá {coins} do pokladnice",
   gave: "{by} vypláca {coins} hráčovi {name}",
   invested: "{name} investuje {coins} do kryštálu",
-  levelReached: "Kryštál dosiahol úroveň {level}",
+  eventLevel: "Kryštál dosiahol úroveň {level}",
+  nextPays: "Úroveň {next} vypláca do pokladnice až {coins} denne",
   levelPays: "Úroveň {level}: až {now} denne, predtým {before}",
   disbanding: {
     one: "Tím {team} zanikne o {count} deň",

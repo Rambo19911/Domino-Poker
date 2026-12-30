@@ -1,5 +1,5 @@
 import { dayDeal } from "@domino-poker/core/pyramid";
-import { crestCode, CREST_SIZES, parseCrest, seasonAt, TEAM_PRICE, TREE_STEPS, TROPHY_IDS, type DailyRewards, type FriendLists, type InvitedFriends, type KeptChat, type PyramidDay, type social } from "@domino-poker/shared";
+import { crestCode, crestSetting, CREST_SIZES, crystalLevel, parseCrest, seasonAt, TEAM_PRICE, TREE_STEPS, TROPHY_IDS, type DailyRewards, type FriendLists, type InvitedFriends, type KeptChat, type MyTeam, type PyramidDay, type social } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
 
@@ -10,6 +10,7 @@ import { playedFrames } from "../../apps/web/test/cup/played";
 import { viewOf } from "../../apps/web/test/cup/views";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { asLeader, outside } from "../../apps/web/test/teams/answers";
+import { costOf } from "../../apps/web/test/teams/crystals";
 import { drawCrest } from "../../apps/server/src/teams/crestImage";
 import { CLASSIC_RUN } from "./classic-run";
 import { CUP_RUN, mockCup, mockLive, PLAYER, START, STATES, WEDNESDAY } from "./cup-mocks";
@@ -59,17 +60,20 @@ const BALANCE = 250_000;
 const WINTER = Date.UTC(2026, 11, 23, 9);
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", "content-type": "application/json" };
 
-/** What the server says of the player, who leads a team, at these paths; `more` is said besides. */
+/** What the server says of the player, who leads a team and has its crest on their picture, at these paths; `more` is said besides. */
 function answers(more: Readonly<Record<string, unknown>> = {}): Readonly<Record<string, unknown>> {
   const { id: season, endsAt: seasonEndsAt } = seasonAt(WINTER);
   return {
     "/auth/me": { user: PLAYER, stats: { wins: 34, losses: 51, gamesPlayed: 85 }, rankBadge: null, balance: BALANCE },
     "/store/owned": { owned: [], season, seasonEndsAt, serverNow: WINTER },
-    "/store/loadout": { loadout: {}, public: {}, saved: true },
+    "/store/loadout": worn(),
     "/teams/mine": TEAM,
     ...more
   };
 }
+
+/** What the player wears, with the crest and what the crystal of the team has earned it. */
+const worn = (loadout: Readonly<Record<string, string>> = {}) => ({ loadout, public: { ...loadout, crest: { code: TEAM.crest!, setting: crestSetting(TEAM.level) } }, saved: true });
 
 /** Answers at the given paths, and draws every crest as the server does; any other is left to the mock that lies under this one. */
 async function serve(page: Page, said: Readonly<Record<string, unknown>>): Promise<void> {
@@ -105,7 +109,7 @@ async function lobby(page: Page, size: { readonly width: number; readonly height
   await page.setViewportSize(size);
   await mockCup(page, who === "guest" ? { view: { guest: true } } : STATES.notRegistered);
   // Of the Store nothing is said: a red dot would lie on its button.
-  if (who === "player") await serve(page, { "/auth/me": answers()["/auth/me"], "/teams/mine": TEAM });
+  if (who === "player") await serve(page, { "/auth/me": answers()["/auth/me"], "/store/loadout": worn(), "/teams/mine": TEAM });
   await page.goto("/");
   await page.locator("[data-cup-branch]:visible").waitFor();
 }
@@ -296,41 +300,50 @@ test("the Domino Tree: its third step, with three fruits to collect", async ({ p
   await page.screenshot({ path: `${dir}/domino-tree.png` });
 });
 
-/** A team by an invented name, led by the player: who is in it, their face, what they wear, and how many hours ago they were here; 0: they are here now. */
+/**
+ * A team by an invented name, led by the player: who is in it, their face, what they have put into the crystal, how many hours
+ * ago they were here (0: they are here now), and what they wear. Whoever was here today has played.
+ */
 const OWLS = ([
-  ["Marta", 1, 0, { frame: "frame.gold-casino", title: "title.cool-head" }],
-  ["Ilze", 17, 0, {}],
-  ["Aleks77", 7, 0, { plate: "plate.gold" }],
-  ["Nora", 32, 0, {}],
-  ["Tuisku", 35, 0, { frame: "frame.royal-velvet" }],
-  ["Marcin", 12, 0.5, {}],
-  ["Bram", 34, 2, {}],
-  ["Lina", 36, 26, {}],
-  ["Viktor", 14, 50, {}]
-] as const).map(([name, face, hoursAway, loadout], nth) => ({
+  ["Marta", 1, 8_100_000, 0, { frame: "frame.gold-casino", title: "title.cool-head" }],
+  ["Ilze", 17, 9_400_000, 0, {}],
+  ["Aleks77", 7, 6_350_000, 0, { plate: "plate.gold" }],
+  ["Nora", 32, 5_200_000, 0, {}],
+  ["Tuisku", 35, 4_400_000, 0, { frame: "frame.royal-velvet" }],
+  ["Marcin", 12, 3_600_000, 0.5, {}],
+  ["Bram", 34, 2_900_000, 2, {}],
+  ["Lina", 36, 2_050_000, 26, {}],
+  ["Viktor", 14, 1_500_000, 50, {}],
+  ["Kestrel", 11, 700_000, 29, {}]
+] as const).map(([name, face, invested, hoursAway, loadout], nth) => ({
   player: { u: nth === 0 ? PLAYER.publicKey : keyOf(name), name, avatar: avatarOf(face) },
   loadout,
   isLeader: nth === 0,
+  invested,
+  playedToday: hoursAway < 24,
   presence: hoursAway === 0 ? ({ online: true } as const) : { online: false as const, seenAt: WEDNESDAY - hoursAway * 3_600_000 },
   canLead: nth !== 0,
   removal: nth === 0 ? null : { share: 0 }
 }));
 const owl = (name: string): social.Person => OWLS.find(({ player }) => player.name === name)!.player;
 const ASKED = { requestId: "request-2", player: owl("Tuisku"), amount: 500_000, reason: "Same room as Nora" };
+/** Its crystal after seven weeks. Every coin in it is of who is in the team. */
+const CRYSTAL = { invested: OWLS.reduce((sum, { invested }) => sum + invested, 0), playedDays: 52 };
+const LEVEL = crystalLevel(CRYSTAL.invested, CRYSTAL.playedDays);
 const TEAM = asLeader({
   name: "Night Owls",
   tag: "OWL",
   crest: crestCode({ shield: "heater", pattern: "rays", figure: "owl", ground: "emerald", accent: "gold", frame: "gold" }),
+  level: LEVEL,
+  crystal: { ...CRYSTAL, isOpen: true, knownLevel: LEVEL, paid: null },
   bank: 6_240_000,
   members: OWLS,
   requests: [{ ...ASKED, at: WEDNESDAY - 6 * 60_000 }],
-  applicants: [{ u: keyOf("Kestrel"), name: "Kestrel", avatar: avatarOf(11) }],
+  applicants: [],
   nextLeader: owl("Ilze")
 });
 /** What was written and done today, each so many minutes ago. */
 const TALK: readonly (readonly [minutes: number, line: object])[] = [
-  [212, { kind: "joined", player: owl("Bram") }],
-  [208, { kind: "text", author: owl("Ilze"), text: "Welcome, Bram!" }],
   [96, { kind: "deposit", player: owl("Aleks77"), amount: 750_000 }],
   [58, { kind: "text", author: owl("Ilze"), text: "Who plays tonight?" }],
   [55, { kind: "text", author: owl("Aleks77"), text: "Me. The room opens at 20:00, two seats are free." }],
@@ -338,6 +351,8 @@ const TALK: readonly (readonly [minutes: number, line: object])[] = [
   [23, { kind: "request", player: owl("Nora"), requestId: "request-1", amount: 500_000, reason: "Room at 20:00" }],
   [21, { kind: "granted", player: owl("Nora"), by: owl("Marta"), amount: 500_000 }],
   [19, { kind: "text", author: owl("Nora"), text: "Thank you! I will bring it back with a win." }],
+  [14, { kind: "invested", player: owl("Ilze"), amount: 1_200_000 }],
+  [12, { kind: "text", author: owl("Bram"), text: "Only 8.8M to level 8!" }],
   [6, { kind: "request", ...ASKED }],
   [2, { kind: "text", author: owl("Marta"), text: "One moment. Good luck tonight, Owls!" }]
 ];
@@ -351,23 +366,23 @@ const CHAT: KeptChat = {
   readSeq: TALK.length
 };
 
-/** The hall of the team, with its crest as the server draws it. */
-async function openTeams(page: Page): Promise<void> {
-  await page.setViewportSize(WIDE);
+/** The hall of the team, with its crystal on the marble. `more`: what the server says besides, or says otherwise. */
+async function openHall(page: Page, size: { readonly width: number; readonly height: number }, more: Readonly<Record<string, unknown>> = {}): Promise<void> {
+  await page.setViewportSize(size);
   await mockCup(page, STATES.notRegistered);
   const online = OWLS.filter(({ player, presence }) => presence.online && player.u !== PLAYER.publicKey).map(({ player: { u } }) => ({ u, friend: false, online: true as const, place: u === keyOf("Ilze") ? ({ kind: "poker", state: "playing" } as const) : null }));
   await mockSocial(page, { online });
-  await serve(page, answers({ "/teams/chat": CHAT, "/teams/chat/read": { readSeq: CHAT.readSeq }, "/switches": { off: [] } }));
+  await serve(page, answers({ "/teams/chat": CHAT, "/teams/chat/read": { readSeq: CHAT.readSeq }, "/switches": { off: [] }, ...more }));
   await page.goto("/#teams");
   await expect(page.locator(".teamsLayer h2")).toHaveText(TEAM.name);
   await expect(page.locator(".tmChat [data-seq]")).toHaveCount(CHAT.lines.length);
-  await expect(page.locator(".tmArt > img")).toHaveJSProperty("naturalWidth", CREST_SIZES.at(-1));
+  for (const picture of [".tmCrystal > img", ".tmHeadCrest img"]) await expect(page.locator(picture).first()).not.toHaveJSProperty("naturalWidth", 0);
   // The way out has the focus as the screen opens, and shows it.
   await page.locator(".tmCorner button").last().blur();
 }
 
-test("Teams: the screen of a team, with its bank, its people and its chat", async ({ page }) => {
-  await openTeams(page);
+test("Teams: the screen of a team, with its bank, its people, its crystal and its chat", async ({ page }) => {
+  await openHall(page, WIDE);
   await settle(page);
   await page.screenshot({ path: `${dir}/teams.png` });
 });
@@ -439,7 +454,7 @@ async function inSeason(page: Page, season: "winter" | "spring" | "summer" | "au
     localStorage.setItem("domino-poker-auth-token", "public-shots");
   }, season);
   await mockCup(page, STATES.notRegistered);
-  await serve(page, answers({ "/store/loadout": { loadout: { theme }, public: {}, saved: true }, "/profile/me": { publicStats: true, showcase: null, earned: [theme] } }));
+  await serve(page, answers({ "/store/loadout": worn({ theme }), "/profile/me": { publicStats: true, showcase: null, earned: [theme] } }));
   await page.goto("/");
   await page.locator("[data-cup-branch]:visible").waitFor();
   await expect(page.locator("html")).toHaveAttribute("data-theme", season);
@@ -449,59 +464,68 @@ test.describe("with motion", () => {
   test.use({ contextOptions: { reducedMotion: "no-preference" } });
   test.beforeEach(({ page }) => page.addInitScript(() => Object.defineProperty(navigator, "hardwareConcurrency", { get: () => 8 })));
 
-  /** The hall's middle is so far left of the page's: a page twice as much wider has it in the middle of the picture. */
-  const ASIDE = 14;
+  test.describe("near", () => {
+    test.use({ deviceScaleFactor: 1.25 });
 
-  for (const { name, size, after } of [
-    // The crest is on the marble, and so is the name.
-    { name: "teams-founding", size: WIDE, after: 3_200 },
-    // No name yet: the picture is shown beside a link in every language. The light of the crest runs over the walls.
-    { name: "teams-share", size: { width: SHARE.width + 2 * ASIDE, height: SHARE.height }, after: 2_900 }
-  ] as const)
-    test(`Teams: the moment a team is founded (${name})`, async ({ page }) => {
-      const isShared = name === "teams-share";
-      await page.setViewportSize(size);
-      await mockCup(page, STATES.notRegistered);
-      await mockSocial(page);
-      const { name: called, tag, crest, teamId } = TEAM;
-      const said: Record<string, unknown> = answers({
-        "/auth/me": { user: PLAYER, stats: { wins: 34, losses: 51, gamesPlayed: 85 }, rankBadge: null, balance: TEAM_PRICE + BALANCE },
-        "/teams/mine": outside(),
-        "/teams/list": { teams: [], isAnyTeam: false, joinAnotherFrom: null },
-        "/teams/free": { name: "free", tag: "free" },
-        "/switches": { off: [] }
-      });
-      await serve(page, said);
-      await page.route("**/teams/create", (route) => {
-        said["/teams/mine"] = TEAM;
-        return route.fulfill({ headers: CORS, body: route.request().method() === "OPTIONS" ? "" : JSON.stringify({ teamId, balance: BALANCE, isNew: true }) });
-      });
-      // The scene is played on a computer without a graphics card too: the page's clock waits for it.
-      await page.addInitScript((draft) => {
-        sessionStorage.setItem("domino-poker-draft:new-team", draft);
-        // Half a snowflake at the edge would look like a fault.
-        localStorage.setItem("domino-poker-seasons", "off");
-        const get = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, kind: string, how?: object) => RenderingContext | null;
-        HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, how?: object) {
-          return get.call(this, kind, kind === "webgl2" ? { ...how, failIfMajorPerformanceCaveat: false } : how);
-        } as typeof HTMLCanvasElement.prototype.getContext;
-      }, JSON.stringify({ text: JSON.stringify({ name: called, tag, crest }), sent: null }));
-      await page.goto("/#teams");
-      const [making, asking] = [page.locator(".tmNew"), page.getByRole("dialog").locator(".tmGo .uiButton")];
-      await pressUntil(page.locator(".tmFounding > .uiButton"), making);
-      await expect(page.locator(".tmStage .tmCrestArt > canvas[data-state=comes]")).toHaveCount(1);
-      await pressUntil(making.locator("footer .tmMain"), asking);
-      // The scene is made ready behind the window that asks.
-      await page.waitForTimeout(5_000);
-      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);
-      await asking.click();
-      await expect(making).toHaveAttribute("data-scene", "pays");
-      await page.clock.runFor(after);
-      // The way out and the frame are no part of what is shown beside a link.
-      if (isShared) await page.addStyleTag({ content: ".tmCorner, .cupPanel::before, .cupPanel::after { visibility: hidden }" });
-      await page.waitForTimeout(700);
-      await page.screenshot({ path: `${dir}/${name}.png`, clip: { x: 0, y: 0, ...(isShared ? SHARE : size) } });
+    // Shown beside a link, small and in every language: the crystal alone, without a word. The light of its growth lies over the hall.
+    test("Teams: the crystal has grown to its tenth level (teams-share)", async ({ page }) => {
+      const level = 10;
+      // Without the season's snow: half a flake at the edge would look like a fault.
+      await page.addInitScript(() => localStorage.setItem("domino-poker-seasons", "off"));
+      const grown: MyTeam = { ...TEAM, level, crystal: { invested: costOf(level), playedDays: 90, isOpen: true, knownLevel: level - 1, paid: null } };
+      await openHall(page, SHARE, { "/teams/mine": grown, "/teams/seen": { read: true }, "/parcels": { parcels: [] } });
+      await page.addStyleTag({ content: ".tmHead, .tmCorner, .tmTeam, .tmChat, .tmFoot, .cupPanel::before, .cupPanel::after { visibility: hidden }" });
+      // They are said once the film is calm.
+      await expect(page.locator(".tmGrown > p")).toHaveCount(1, { timeout: 20_000 });
+      await page.waitForTimeout(500);
+      const { x, width } = (await page.locator(".tmCrystal").boundingBox())!;
+      const clip = { width: SHARE.width / 1.25, height: SHARE.height / 1.25 };
+      await page.screenshot({ path: `${dir}/teams-share.png`, clip: { x: x + width / 2 - clip.width / 2, y: 74, ...clip } });
     });
+  });
+
+  // The crest is on the marble, and so is the name.
+  test("Teams: the moment a team is founded (teams-founding)", async ({ page }) => {
+    await page.setViewportSize(WIDE);
+    await mockCup(page, STATES.notRegistered);
+    await mockSocial(page);
+    const { name: called, tag, crest, teamId } = TEAM;
+    const said: Record<string, unknown> = answers({
+      "/auth/me": { user: PLAYER, stats: { wins: 34, losses: 51, gamesPlayed: 85 }, rankBadge: null, balance: TEAM_PRICE + BALANCE },
+      "/teams/mine": outside(),
+      "/teams/list": { teams: [], isAnyTeam: false, joinAnotherFrom: null },
+      "/teams/free": { name: "free", tag: "free" },
+      "/switches": { off: [] }
+    });
+    await serve(page, said);
+    await page.route("**/teams/create", (route) => {
+      said["/teams/mine"] = { ...TEAM, level: 0, crystal: { invested: 0, playedDays: 0, isOpen: true, knownLevel: 0, paid: null }, members: OWLS.slice(0, 1), requests: [], nextLeader: null } satisfies MyTeam;
+      return route.fulfill({ headers: CORS, body: route.request().method() === "OPTIONS" ? "" : JSON.stringify({ teamId, balance: BALANCE, isNew: true }) });
+    });
+    // The scene is played on a computer without a graphics card too: the page's clock waits for it.
+    await page.addInitScript((draft) => {
+      sessionStorage.setItem("domino-poker-draft:new-team", draft);
+      // Half a snowflake at the edge would look like a fault.
+      localStorage.setItem("domino-poker-seasons", "off");
+      const get = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, kind: string, how?: object) => RenderingContext | null;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, how?: object) {
+        return get.call(this, kind, kind === "webgl2" ? { ...how, failIfMajorPerformanceCaveat: false } : how);
+      } as typeof HTMLCanvasElement.prototype.getContext;
+    }, JSON.stringify({ text: JSON.stringify({ name: called, tag, crest }), sent: null }));
+    await page.goto("/#teams");
+    const [making, asking] = [page.locator(".tmNew"), page.getByRole("dialog").locator(".tmGo .uiButton")];
+    await pressUntil(page.locator(".tmFounding > .uiButton"), making);
+    await expect(page.locator(".tmStage .tmCrestArt > canvas[data-state=comes]")).toHaveCount(1);
+    await pressUntil(making.locator("footer .tmMain"), asking);
+    // The scene is made ready behind the window that asks.
+    await page.waitForTimeout(5_000);
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);
+    await asking.click();
+    await expect(making).toHaveAttribute("data-scene", "pays");
+    await page.clock.runFor(3_200);
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `${dir}/teams-founding.png` });
+  });
 
   test("README: the lobby in winter, where snow falls", async ({ page }) => {
     await inSeason(page, "winter", WIDE);
@@ -544,7 +568,7 @@ test("README: the Store's other tabs, each with something chosen in it", async (
 /** What the profile of a player who has the advisor's fourth level is answered: their statistics, and a finished game. */
 const PLAYED = {
   "/store/owned": { owned: ["bot.sage.apprentice", "bot.sage.tactician", "bot.sage.the-sage", "bot.sage.match-analyst"] },
-  "/store/loadout": { loadout: { material: "mat.jade" }, public: { material: "mat.jade" }, saved: true },
+  "/store/loadout": worn({ material: "mat.jade" }),
   "/stats": {
     bidAccuracy: { met: 312, exceeded: 141, missed: 114 },
     spByDifficulty: { medium: { p1: 14, p2: 9, p3: 6, p4: 3 }, hard: { p1: 9, p2: 11, p3: 8, p4: 5 }, epic: { p1: 3, p2: 5, p3: 6, p4: 6 } },
@@ -769,7 +793,7 @@ test.describe("windows, twice as sharp", () => {
     const loadout = { frame: "frame.royal-velvet", title: "title.trump-hunter", plate: "plate.gold", banner: "banner.highroller" };
     await serve(page, answers({
       "/store/owned": { owned: Object.values(loadout) },
-      "/store/loadout": { loadout, public: loadout, saved: true },
+      "/store/loadout": worn(loadout),
       "/friends": { friends: [], asked: [], asking: [], blocked: [], code: "K7QM2X" },
       "/profile/me": { publicStats: true, showcase: null, earned: TROPHY_IDS },
       [`/profile/${PLAYER.publicKey}`]: { username: PLAYER.username, avatar: PLAYER.avatar, loadout, trophies: TROPHY_IDS, patron: true, team: { name: TEAM.name, tag: TEAM.tag, crest: TEAM.crest }, stats: { wins: 1128, winRate: 0.4136, games: 2727, classicWins: 27 } }

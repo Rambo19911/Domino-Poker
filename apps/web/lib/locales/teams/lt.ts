@@ -384,7 +384,7 @@ export const lt = {
   rulesCrystalDays: "Lygiui taip pat reikia žaidimo dienų: dienų, kuriomis bent vienas narys užbaigė partiją, skaičiuojant nuo komandos sukūrimo. Nė vienam lygiui nereikia daugiau nei {days}. Investuoti galite ir trūkstant dienų: tada lygis pakils savaime.",
   rulesBack: "Pasiekus {levels} lygius, kiekvienas narys atgauna dešimtadalį to, ką investavo nuo ankstesnio tokio lygio arba nuo prisijungimo. Ši dalis laukia vestibiulyje kaip dovana. Kas palieka komandą nepasiekus tokio lygio, šio dešimtadalio netenka.",
   rulesTrophies: "{first} lygyje kiekvienas narys, nuo prisijungimo investavęs bent {least} monetų, gauna trofėjų „{emerald}“, o {second} lygyje — trofėjų „{sapphire}“, jei investavo bent {more}. Trofėjai lieka net ir palikus komandą.",
-  rulesCrest: "Prie kiekvieno stalo šalia jūsų avataro matomas komandos herbas. Pasiekus {levels} kristalo lygius, herbas įgauna puošnesnį įrėminimą, kurį mato visi.",
+  rulesCrest: "Prie kiekvieno stalo ant jūsų avataro krašto matomas komandos herbas. Pasiekus {levels} kristalo lygius, herbas įgauna puošnesnį įrėminimą, kurį mato visi.",
   rulesBonusesTitle: "Privalumai",
   rulesBonuses: "Kiekvienas lygis nuo {first} iki {last} atrakina po vieną privalumą visiems nariams — taip pat ir naujiems. Privalumus turite tol, kol esate komandoje.",
   rulesEye: "Su {bonus} kartą per raundą, kai jūsų ėjimas, galite atversti vieną bet kurio varžovo kauliuką. Jį matote jūs ir prie stalo sėdintys jūsų komandos nariai. Savininkas mato, kuris kauliukas buvo atverstas, kiti mato tik tai, kad vienas buvo atverstas, o kas tai padarė — niekam nepranešama. Tai veikia {game} žaidime.",

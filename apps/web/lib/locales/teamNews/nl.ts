@@ -37,7 +37,8 @@ export const nl = {
   deposited: "{name} stort {coins} in de kas",
   gave: "{by} heeft {coins} aan {name} gegeven",
   invested: "{name} heeft {coins} in het kristal geïnvesteerd",
-  levelReached: "Het kristal heeft level {level} bereikt",
+  eventLevel: "Het kristal heeft level {level} bereikt",
+  nextPays: "Level {next} keert tot {coins} per dag uit aan de kas",
   levelPays: "Level {level}: tot {now} per dag, was {before}",
   disbanding: {
     one: "{team} sluit over {count} dag",

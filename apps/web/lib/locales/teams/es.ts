@@ -375,7 +375,7 @@ export const es = {
   rulesCrystalDays: "Un nivel también necesita días con partida: días en los que al menos un miembro haya terminado una partida, contados desde que se creó el equipo. Ningún nivel necesita más de {days}. Puedes invertir aunque falten días: entonces el nivel llega solo.",
   rulesBack: "En los niveles {levels}, cada miembro recupera una décima parte de lo que haya invertido desde el anterior de estos niveles o desde que se unió. La encontrará como regalo en la sala de espera. Quien salga antes de uno de esos niveles pierde esta décima parte.",
   rulesTrophies: "En el nivel {first}, cada miembro que haya invertido al menos {least} monedas desde que se unió recibe el trofeo {emerald}; en el nivel {second}, el trofeo {sapphire} si ha invertido al menos {more}. Conservas los trofeos incluso si sales del equipo.",
-  rulesCrest: "En cada mesa, el escudo de tu equipo aparece junto a tu avatar. En los niveles {levels} del cristal recibe un engaste más lujoso, que todos ven.",
+  rulesCrest: "En cada mesa, el escudo de tu equipo aparece en el borde de tu avatar. En los niveles {levels} del cristal recibe un engaste más lujoso, que todos ven.",
   rulesBonusesTitle: "Bonus",
   rulesBonuses: "Cada nivel del {first} al {last} desbloquea un bonus para todos los miembros, incluidos los nuevos. Conservas los bonus mientras estés en el equipo.",
   rulesEye: "Con {bonus} puedes destapar una ficha de cualquier rival una vez por ronda, cuando sea tu turno. Es visible para ti y para los miembros de tu equipo en la mesa. Su dueño ve qué ficha se destapó; los demás solo ven que se destapó una, y nadie sabe quién lo hizo. Funciona en {game}.",

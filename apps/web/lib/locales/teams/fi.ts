@@ -375,7 +375,7 @@ export const fi = {
   rulesCrystalDays: "Taso vaatii myös pelipäiviä: päiviä, joina vähintään yksi jäsen on pelannut pelin loppuun, joukkueen luomisesta alkaen laskettuna. Mikään taso ei vaadi enempää kuin {days} pelipäivää. Voit sijoittaa, vaikka päiviä vielä puuttuisi: taso nousee silloin itsestään.",
   rulesBack: "Tasoilla {levels} jokainen jäsen saa takaisin kymmenesosan siitä, mitä hän on sijoittanut edellisen tällaisen tason tai liittymisensä jälkeen. Se odottaa aulassa lahjana. Jäsen, joka lähtee ennen tällaista tasoa, menettää tämän kymmenesosan.",
   rulesTrophies: "Tasolla {first} jokainen liittymisensä jälkeen vähintään {least} kolikkoa sijoittanut jäsen saa pokaalin {emerald}, ja tasolla {second} vähintään {more} kolikkoa sijoittanut saa pokaalin {sapphire}. Pokaalit säilyvät, vaikka lähtisit joukkueesta.",
-  rulesCrest: "Jokaisessa pöydässä joukkueesi vaakuna näkyy avatarisi vieressä. Kristallin tasoilla {levels} se saa näyttävämmän kehystyksen, jonka kaikki näkevät.",
+  rulesCrest: "Jokaisessa pöydässä joukkueesi vaakuna on avatarisi reunalla. Kristallin tasoilla {levels} se saa näyttävämmän kehystyksen, jonka kaikki näkevät.",
   rulesBonusesTitle: "Bonukset",
   rulesBonuses: "Jokainen taso välillä {first}–{last} avaa yhden bonuksen kaikille jäsenille, myös uusille. Bonukset pysyvät käytössäsi niin kauan kuin olet joukkueessa.",
   rulesEye: "Bonuksella {bonus} voit omalla vuorollasi avata yhden laatan keneltä tahansa vastustajalta kerran kierroksessa. Sinä ja samassa pöydässä olevat joukkueesi jäsenet näette sen. Laatan omistaja näkee, mikä laatta avattiin, muut näkevät vain, että jokin laatta avattiin, eikä kenellekään kerrota, kuka sen avasi. Se toimii pelissä {game}.",

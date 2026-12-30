@@ -6,7 +6,6 @@ export const hu = {
   description: "Hogyan működnek a csapatok a {site}ben, egy ingyenes online böngészős dominójátékban: csapat létrehozása, közös kassza, fejlődő kristály és bónuszok.",
   descriptionFirst: "Hogyan működnek a csapatok a {site}ben, egy ingyenes online böngészős dominójátékban: csapat létrehozása, címer, közös kassza és csapatcsevegés.",
   lead: "A {site}ben legfeljebb {members} játékos alkothat csapatot. Közös érmekasszájuk és kristályuk van, amely fejlődik és mindannyiuknak bónuszokat old fel.",
-  leadFirst: "A {site}ben legfeljebb {members} játékos alkothat csapatot címerrel, közös érmekasszával és saját csevegéssel.",
   leadCrystal: "A {site}ben legfeljebb {members} játékos alkothat csapatot. Közös érmekasszájuk és kristályuk van, amely fejlődik és érméket fizet a kasszába.",
   contents: "Tartalom",
   coins: "Az érmék játékpénzek. Nem vásárolhatók meg, nem adhatók el, és a játékon kívül nincs értékük.",
@@ -14,11 +13,9 @@ export const hu = {
   footer: "A Teams a {site} része, amely egy ingyenes, nyílt forráskódú böngészős játék.",
   crestImageAlt: "Tíz dominókő félkörben egy csapat címere körül: arany bagoly zöld pajzson.",
   bankImageAlt: "Nyitott széf tele aranyérmékkel, és további érmék szétszóródva egy fekete márványasztalon.",
+  crystalImageAlt: "Nagy lila kristály aranykoronával, körülötte kisebb kék és zöld kristályokkal, fekete márványtalapzaton.",
   shareImageAlt: "Nagy kristály márványtalapzaton a csapat címerével, körülötte a bónuszok kis képeivel.",
-  shareImageAltFirst: "Egy csapat címere: arany bagoly pajzson, fekete márványtalapzaton zöld oszlopok között.",
-  shareImageAltCrystal: "Nagy kristály márványtalapzaton a csapat címerével.",
+  shareImageAltCrystal: "Nagy zöld kristály, benne egy dominókővel, fekete márványból és aranyból készült talapzaton, oszlopok között.",
   tableImageAlt: "A Teams képernyője: bal oldalon a kassza, a kérelmek és a tagok, középen a kristály, jobb oldalon pedig a csapatcsevegés.",
-  tableImageAltFirst: "A Teams képernyője: bal oldalon a kassza, a kérelmek és a tagok, középen a csapat címere, jobb oldalon pedig a csapatcsevegés.",
-  tableImageCaption: "A Teams képernyője: kassza és tagok, a kristály és a csevegés.",
-  tableImageCaptionFirst: "A Teams képernyője: kassza és tagok, a címer és a csevegés."
+  tableImageCaption: "A Teams képernyője: kassza és tagok, a kristály és a csevegés."
 } as const satisfies TeamsPageMessages;

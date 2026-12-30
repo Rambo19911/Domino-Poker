@@ -1,4 +1,4 @@
-import { FRIENDS_CONFIG, INVITE_COINS, TEAM_PRICE } from "@domino-poker/shared";
+import { CRYSTAL_BACK, CRYSTAL_LEVELS, FRIENDS_CONFIG, INVITE_COINS, TEAM_PRICE } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { getAppStrings, locales } from "../lib/i18n";
@@ -8,7 +8,8 @@ import { getMpRulesDoc } from "../lib/mpRulesContent";
 import { getAbout } from "../lib/publicContent";
 import { getSpRulesSections } from "../lib/rulesContent";
 import { INDEXED_LOCALES } from "../lib/site";
-import { formatNumber } from "../lib/text/format";
+import { teamMessagesOf } from "../lib/teams/texts";
+import { formatList, formatNumber } from "../lib/text/format";
 
 /** Saplacina MP noteikumu dokumentu vienā teksta virknē (sekciju + bloku meklēšanai). */
 function flattenMpRules(localeCode: string): string {
@@ -83,6 +84,39 @@ describe("Gold-coin rules content (Phase 5)", () => {
     const coins = getSpRulesSections(labels).find(({ title }) => title === labels.rulesCoinsTitle)?.body;
     expect(coins).toContain(labels.rulesCoinsTeam);
     expect(labels.rulesCoinsTeam).toContain(formatNumber(code, TEAM_PRICE));
+  });
+
+  it.each(locales.map(({ code }) => code))("the main rules tell of the crystal of a team, and leave its numbers to the rules of Teams: %s", (code) => {
+    const { rulesCoinsTeam } = getAppStrings(code);
+    // By its first letters: a language can bend its end.
+    expect(rulesCoinsTeam.toLowerCase()).toContain(teamMessagesOf(code).tabCrystal.slice(0, 5).toLowerCase());
+    expect(rulesCoinsTeam).toContain("Teams");
+    expect(rulesCoinsTeam.replace(formatNumber(code, TEAM_PRICE), "")).not.toMatch(/[\p{N}{}]/u);
+  });
+
+  it("the main rules say what the crystal pays and gives back, and that what is invested stays in it", () => {
+    expect(en.rulesCoinsTeam).toMatch(/pays into the bank for each day.*gets a tenth of their own investment back as a gift.*What you invest stays in the crystal, even if you leave/u);
+    expect(lv.rulesCoinsTeam).toMatch(/dienu.*desmito daļu.*paliek kristālā, pat ja/u);
+    // The word is in the texts.
+    expect(CRYSTAL_BACK.percent).toBe(10);
+  });
+
+  it("the public words about gold coins say what the crystal of a team pays and gives back, by the shared amounts, and that what is invested stays in it", () => {
+    const incomes = CRYSTAL_LEVELS.map(({ income }) => income);
+    const most = Math.max(...incomes);
+    const [last, from] = [incomes.length, incomes.indexOf(most) + 1];
+    const says = {
+      en: [`grows up to level ${last}.`, `at most ${formatNumber("en", incomes[0]!)} a day at level 1, and at most ${formatNumber("en", most)} from level ${from} on.`],
+      lv: [`aug līdz ${last}. līmenim.`, `ne vairāk kā ${formatNumber("lv", incomes[0]!)} dienā 1. līmenī un ne vairāk kā ${formatNumber("lv", most)}, sākot no ${from}. līmeņa.`]
+    };
+    const stays = { en: "What is invested stays in the crystal", lv: "Ieguldītais paliek kristālā" };
+    for (const locale of INDEXED_LOCALES) {
+      const { coinsNote } = getAbout(locale);
+      for (const words of says[locale]) expect(coinsNote, locale).toContain(words);
+      expect(coinsNote, locale).toContain(`${CRYSTAL_BACK.percent}%`);
+      expect(coinsNote, locale).toContain(formatList(locale, CRYSTAL_BACK.levels.map(String), "conjunction"));
+      expect(coinsNote, locale).toContain(stays[locale]);
+    }
   });
 
   it("the public words about gold coins say what creating a team costs, and that coins in its bank stay with the team", () => {

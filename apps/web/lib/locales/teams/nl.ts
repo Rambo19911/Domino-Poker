@@ -375,7 +375,7 @@ export const nl = {
   rulesCrystalDays: "Een level heeft ook dagen met een potje nodig: dagen waarop minstens één lid een potje heeft uitgespeeld, geteld sinds het team is opgericht. Geen enkel level heeft er meer dan {days} nodig. Je kunt al investeren terwijl er nog dagen ontbreken: het level komt dan vanzelf.",
   rulesBack: "Op de levels {levels} krijg je een tiende terug van wat je hebt geïnvesteerd sinds het vorige van deze levels, of sinds je lid werd. Dat wacht als cadeau in de lobby. Als je vóór zo'n level vertrekt, raak je dit tiende kwijt.",
   rulesTrophies: "Op level {first} krijg je de trofee {emerald} als je minstens {least} munten hebt geïnvesteerd sinds je lid werd, en op level {second} de trofee {sapphire} bij minstens {more}. De trofeeën houd je, ook als je het team verlaat.",
-  rulesCrest: "Aan elke tafel staat het wapenschild van je team naast je avatar. Op de levels {levels} van het kristal krijgt het een rijkere omlijsting, die iedereen ziet.",
+  rulesCrest: "Aan elke tafel staat het wapenschild van je team op de rand van je avatar. Op de levels {levels} van het kristal krijgt het een rijkere omlijsting, die iedereen ziet.",
   rulesBonusesTitle: "Bonussen",
   rulesBonuses: "Elk level van {first} tot en met {last} ontgrendelt één bonus voor alle leden, ook voor nieuwe. Je hebt de bonussen zolang je in het team zit.",
   rulesEye: "Met {bonus} kun je één keer per ronde, als jij aan de beurt bent, een steen van een tegenstander onthullen. Jij en je teamleden aan tafel zien hem. De eigenaar ziet welke steen is onthuld, de anderen zien alleen dat er een is onthuld, en niemand krijgt te zien door wie. Dit werkt in {game}.",

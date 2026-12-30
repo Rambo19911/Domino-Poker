@@ -375,7 +375,7 @@ export const it = {
   rulesCrystalDays: "Un livello richiede anche giorni di gioco: giorni in cui almeno un membro ha completato una partita, contati dalla creazione della squadra. Nessun livello ne richiede più di {days}. Puoi investire anche se mancano ancora dei giorni: poi il livello si sbloccherà da solo.",
   rulesBack: "Ai livelli {levels} ogni membro recupera un decimo di ciò che ha investito dal precedente di questi livelli o da quando è entrato. Lo trova nella lobby come regalo. Chi lascia la squadra prima di uno di questi livelli perde questo decimo.",
   rulesTrophies: "Al livello {first} ogni membro che ha investito almeno {least} monete da quando è entrato riceve il trofeo {emerald}, al livello {second} il trofeo {sapphire} con almeno {more}. I trofei restano al giocatore anche se lascia la squadra.",
-  rulesCrest: "A ogni tavolo lo stemma della tua squadra è accanto al tuo avatar. Ai livelli {levels} del cristallo ottiene una montatura più ricca, visibile a tutti.",
+  rulesCrest: "A ogni tavolo lo stemma della tua squadra è sul bordo del tuo avatar. Ai livelli {levels} del cristallo ottiene una montatura più ricca, visibile a tutti.",
   rulesBonusesTitle: "Bonus",
   rulesBonuses: "Ogni livello dal {first} al {last} sblocca un bonus per tutti i membri, compresi i nuovi arrivati. Hai i bonus finché fai parte della squadra.",
   rulesEye: "Con {bonus} puoi scoprire una tessera di qualsiasi avversario una volta a mano, quando tocca a te. La vedete tu e i membri della tua squadra al tavolo. Il proprietario vede quale tessera è stata scoperta, gli altri vedono solo che ne è stata scoperta una e nessuno sa da chi. Funziona in {game}.",

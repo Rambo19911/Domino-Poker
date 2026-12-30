@@ -1,7 +1,8 @@
 import { CRYSTAL_BACK, CRYSTAL_LEVELS, KEEPER_TROPHIES, parcelThing, type Parcel, type ParcelKind } from "@domino-poker/shared";
 
 import type { CrystalSound } from "../audio/effectFiles";
-import type { TeamTexts } from "./texts";
+import type { TeamsMessages } from "../locales/teams/types";
+import type { Translate } from "../text/translate";
 
 /** What is known of the growth of a crystal to another level before anything of it is shown. */
 
@@ -30,10 +31,13 @@ export function soundOf(level: number): CrystalSound {
   return level < 20 ? "crystal12" : "crystal22";
 }
 
+/** The texts of Teams, and the few that are there without its screens. */
+type LevelTexts = Translate<Pick<TeamsMessages, "eventLevel" | "nextPays" | "levelPays">>;
+
 const paysAt = (level: number): number => CRYSTAL_LEVELS[level - 1]?.income ?? 0;
 
-/** What a new level brings the bank. `from`: what it is compared with, the one before it unless another is said. */
-export function levelWords(t: TeamTexts, level: number, from = level - 1): string {
+/** What a new level brings the bank, the same in the hall, in the chat and in the notices. `from`: what it is compared with, the one before it unless another is said. */
+export function levelWords(t: LevelTexts, level: number, from = level - 1): string {
   const [now, before] = [paysAt(level), paysAt(from)];
   if (now === before) return t("eventLevel", { level });
   return before === 0 ? t("nextPays", { next: level, coins: now }) : t("levelPays", { level, now, before });

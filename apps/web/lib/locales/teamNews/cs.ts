@@ -41,7 +41,8 @@ export const cs = {
   deposited: "{name} vkládá {coins} do pokladny",
   gave: "{by} vyplácí {coins} hráči {name}",
   invested: "{name} investuje {coins} do krystalu",
-  levelReached: "Krystal dosáhl úrovně {level}",
+  eventLevel: "Krystal dosáhl úrovně {level}",
+  nextPays: "Úroveň {next} vyplácí do pokladny až {coins} denně",
   levelPays: "Úroveň {level}: až {now} denně, dříve {before}",
   disbanding: {
     one: "Tým {team} zanikne za {count} den",
