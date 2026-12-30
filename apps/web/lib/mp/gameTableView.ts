@@ -2,6 +2,7 @@ import { canPlayTile, getStandings, isTrump, tileKey, trumpPriority } from "@dom
 import type { DominoTile, GameState, Player, RevealedTile } from "@domino-poker/core";
 import { publicLoadoutSchema, seatGiftSchema, type PublicKey, type PublicLoadout, type RankBadgeId, type RoomSeatView, type RoomView, type SeatGift, type TitleId } from "@domino-poker/shared";
 
+import { eyeOf, type EyeView } from "../eye/view";
 import type { VictoryWinner } from "../victory/winner";
 import type { GameSnapshot } from "./clientView";
 
@@ -126,6 +127,8 @@ export interface MpGameTableView {
   readonly revealed?: readonly RevealedTile[] | undefined;
   /** The viewer's own charged tile (Lightning). */
   readonly chargedTile?: DominoTile | undefined;
+  /** What this page is told of Crystal Eye; missing for nothing. */
+  readonly eye?: EyeView | undefined;
   /** Who is shown as the match ends, where the table's own server says it (a cup's); null: nobody. Missing: who sits in `winnerSeatIndex`. */
   readonly victor?: VictoryWinner | null;
 }
@@ -287,7 +290,8 @@ export function toGameTableView(
     standingsSeatOrder,
     pot: room?.pot ?? 0,
     revealed: snapshot.revealed,
-    chargedTile: snapshot.chargedTile
+    chargedTile: snapshot.chargedTile,
+    eye: eyeOf(snapshot)
   };
 }
 

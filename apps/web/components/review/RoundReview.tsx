@@ -321,6 +321,7 @@ function Other({ one, name, labels, text, locale }: Texts & { readonly one: Othe
       ))}
       {one.opened.map((tile) => (
         <Revealed key={tileKey(tile)} tile={tile}>
+          <i className="eyeSign" data-on="open" aria-hidden="true" />
           <EyeSeen name={name} tile={tile} locale={locale} />
         </Revealed>
       ))}

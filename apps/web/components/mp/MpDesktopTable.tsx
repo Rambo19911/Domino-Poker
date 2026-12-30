@@ -11,6 +11,7 @@ import { titleLabel } from "../../lib/auth/titleLabel";
 import { playerLoadout, type MpGameTableView, type MpTableSeat, type MpTrickPlay, type VisualSeat } from "../../lib/mp/gameTableView";
 import { chestForPot } from "../../lib/mp/potChest";
 import type { StageContainLayout } from "../../lib/mp/desktopStage";
+import { eyeAt, type ShownEye } from "../../lib/eye/useShownEye";
 import { DESKTOP_BUBBLES } from "../../lib/reactions/bubblePlaces";
 import { DESKTOP_BUTTON } from "../../lib/reactions/buttonPlaces";
 import { DESKTOP_GIFTS } from "../../lib/reactions/giftPlaces";
@@ -35,6 +36,7 @@ import { playerAt } from "../../lib/mp/tablePlayers";
 import { usePlayerOpener } from "../profile/PlayerWindows";
 import { formatTemplate, seatLabel } from "../../lib/mp/seatLabel";
 import { AutoPlayMark } from "./AutoPlayMark";
+import { OwnEyed } from "./EyeTiles";
 import { ChargeMark, ownTile } from "./LightningTiles";
 import { HAND_SIZE, OtherHand } from "./OtherHand";
 import { SageMark } from "./SageMark";
@@ -78,6 +80,7 @@ export function MpDesktopTable({
   labels: t,
   table,
   lightning,
+  eye,
   stageLayout,
   trick,
   frozen,
@@ -104,6 +107,7 @@ export function MpDesktopTable({
   readonly labels: AppStrings;
   readonly table: MpGameTableView;
   readonly lightning: ShownLightning;
+  readonly eye: ShownEye;
   readonly stageLayout: StageContainLayout;
   readonly trick: readonly MpTrickPlay[];
   readonly frozen: boolean;
@@ -155,6 +159,7 @@ export function MpDesktopTable({
               labels={t}
               seat={seat}
               lightning={lightning}
+              eye={eye}
               activeSeatIndex={activeSeatIndex}
               viewerHand={table.viewerHand}
               isViewerTurn={isViewerTurn}
@@ -269,6 +274,7 @@ function MpSeat({
   labels: t,
   seat,
   lightning,
+  eye,
   activeSeatIndex,
   viewerHand,
   isViewerTurn,
@@ -285,6 +291,7 @@ function MpSeat({
   readonly labels: AppStrings;
   readonly seat: MpTableSeat;
   readonly lightning: ShownLightning;
+  readonly eye: ShownEye;
   readonly activeSeatIndex: number | undefined;
   readonly viewerHand: readonly DominoTile[];
   readonly isViewerTurn: boolean;
@@ -346,7 +353,7 @@ function MpSeat({
             const key = tileKey(tile);
             const isValid = isViewerTurn && validTileKeys.has(key);
             const isRecommended = isViewerTurn && key === recommendedTileKey;
-            const { isCharged, button } = ownTile({ labels: t, tile, lightning });
+            const { isCharged, eyed, button } = ownTile({ labels: t, tile, lightning, eye });
             return (
               <button
                 className={`humanTileButton ${isValid ? "valid" : ""} ${isRecommended ? "recommended" : ""}`}
@@ -362,6 +369,7 @@ function MpSeat({
               >
                 <DominoTileView tile={tile} isPlayable={isValid} isWaiting={!isViewerTurn} isPicked={isRecommended} look={seat.loadout} />
                 {isCharged ? <ChargeMark /> : null}
+                {eyed === undefined ? null : <OwnEyed one={eyed} isCharged={isCharged} />}
                 {isRecommended && recommendedDeclaredNumber !== undefined ? (
                   <span className="hintDeclare" aria-hidden="true">
                     {recommendedDeclaredNumber}
@@ -378,6 +386,7 @@ function MpSeat({
           seat={seat.visualSeat}
           count={seat.handCount}
           open={openTilesOf(lightning, seat.gameSeatIndex)}
+          {...eyeAt(eye, seat.gameSeatIndex)}
           look={seat.loadout}
           isTurn={isActive}
         />

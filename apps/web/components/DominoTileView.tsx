@@ -37,12 +37,21 @@ export function DominoTileView({
   };
   return (
     <span className={`dominoTile ${marks.map((mark) => STANDARD_CLASS[mark]).join("")}`} {...layers}>
-      <span className="tileHalf">{renderPips(tile.side1)}</span>
-      <span className="tileDivider" />
-      <span className="tileHalf">{renderPips(tile.side2)}</span>
+      <TilePips tile={tile} />
       {/* No two of the eight trumps have as many pips: each twinkles in its own time. */}
       {spark ? <span className="trumpSpark" aria-hidden="true" style={{ animationDelay: `${(tile.side1 + tile.side2) * -0.37}s` }} /> : null}
     </span>
+  );
+}
+
+/** What is on the face of any tile, whatever it is made of. */
+export function TilePips({ tile }: { readonly tile: DominoTile }) {
+  return (
+    <>
+      <span className="tileHalf">{renderPips(tile.side1)}</span>
+      <span className="tileDivider" />
+      <span className="tileHalf">{renderPips(tile.side2)}</span>
+    </>
   );
 }
 

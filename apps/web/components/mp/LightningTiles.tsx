@@ -5,6 +5,7 @@ import type { PublicLoadout } from "@domino-poker/shared";
 import { useState, type CSSProperties, type ReactNode } from "react";
 
 import type { AppStrings } from "../../lib/i18n";
+import { NO_SHOWN_EYE, ownEyed, wordsOf, type ShownEye } from "../../lib/eye/useShownEye";
 import type { VisualSeat } from "../../lib/mp/gameTableView";
 import { centerPoint, REVEALED_POS } from "../../lib/mp/mobileLayout";
 import { formatTemplate } from "../../lib/mp/seatLabel";
@@ -63,9 +64,11 @@ export function OpenTilesOnPhone({ labels, name, seat, tiles, look }: {
   ));
 }
 
-/** What a tile in the viewer's own hand says of Lightning. */
-export function ownTile({ labels, tile, lightning }: { readonly labels: Pick<AppStrings, "localeCode" | "playTile">; readonly tile: DominoTile; readonly lightning: ShownLightning }) {
-  return markedTile({ localeCode: labels.localeCode, name: formatTemplate(labels.playTile, { tile: tileLabel(tile) }), tile, lightning });
+/** What a tile in the viewer's own hand says of Lightning and of Crystal Eye. */
+export function ownTile({ labels, tile, lightning, eye = NO_SHOWN_EYE }: { readonly labels: Pick<AppStrings, "localeCode" | "playTile">; readonly tile: DominoTile; readonly lightning: ShownLightning; readonly eye?: ShownEye }) {
+  const eyed = ownEyed(eye, tile);
+  const words = [formatTemplate(labels.playTile, { tile: tileLabel(tile) }), ...(eyed !== undefined && eye.say !== null ? [wordsOf(eye.say, eyed, null)] : [])];
+  return { eyed, ...markedTile({ localeCode: labels.localeCode, name: words.join(", "), tile, lightning }) };
 }
 
 /** The same for a tile whose button already has a `name`. */

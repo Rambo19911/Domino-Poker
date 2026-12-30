@@ -10,6 +10,7 @@ import type { MpHint } from "../../lib/mp/useMpHint";
 import type { MoveIntent } from "../../lib/mp/MultiplayerClient";
 import { roomMoment } from "../../lib/audio/tableMoment";
 import { useCueSounds } from "../../lib/audio/useTableSounds";
+import { useShownEye } from "../../lib/eye/useShownEye";
 import { roomLightning } from "../../lib/slam/strike";
 import { roomPlay } from "../../lib/slam/tablePlay";
 import { TileDown, useLanding } from "../../lib/slam/useLanding";
@@ -20,6 +21,8 @@ import { BidDialog, NumberDialog } from "../GameDialogs";
 import { SlamEffect } from "../SlamEffect";
 import { Presence } from "../usePresence";
 import { VictoryFirst } from "./EndWindow";
+import { EyeEffect } from "./EyeEffect";
+import { EyeNews } from "./EyeTiles";
 import { LightningNews } from "./LightningTiles";
 import { MpMobileTable } from "./MpMobileTable";
 import { MpDesktopTable } from "./MpDesktopTable";
@@ -99,7 +102,9 @@ export function MpPlayStage({
   const looks = table.seats.map(({ loadout }) => loadout);
   const winner = roomWinner(table, t);
   const victory = useVictory(showsWinner ? moment : null, looks.map((look) => look?.victory), winner, useCueSounds(audio, moment, looks, emblem.item));
-  const { down, play, lightning, onCue } = useLanding(moment, showsWinner ? winnerFirst(roomPlay(table)) : roomPlay(table), victory.onCue, roomLightning(table));
+  const frame = roomLightning(table);
+  const { down, play, lightning, onCue } = useLanding(moment, showsWinner ? winnerFirst(roomPlay(table)) : roomPlay(table), victory.onCue, frame);
+  const eye = useShownEye({ eye: table.eye, me: table.viewerSeat?.gameSeatIndex, revealed: table.revealed, shown: lightning.revealed, looks, localeCode: t.localeCode });
   const nameOf = (seatIndex: number): string | null => {
     const seat = table.seats.find(({ gameSeatIndex }) => gameSeatIndex === seatIndex);
     return seat === undefined || seat.isViewer ? null : seatLabel(seat.displayId, seat.isAI, seatIndex, t);
@@ -156,6 +161,7 @@ export function MpPlayStage({
           labels={t}
           table={table}
           lightning={lightning}
+          eye={eye}
           trick={displayTrick}
           frozen={frozen}
           activeSeatIndex={activeSeatIndex}
@@ -178,6 +184,7 @@ export function MpPlayStage({
           labels={t}
           table={table}
           lightning={lightning}
+          eye={eye}
           stageLayout={stageLayout}
           trick={displayTrick}
           frozen={frozen}
@@ -198,7 +205,9 @@ export function MpPlayStage({
       )}
 
       <LightningNews labels={t} revealed={lightning.revealed} nameOf={nameOf} />
+      <EyeNews eye={eye} nameOf={nameOf} />
       <SlamEffect moment={moment} play={play} live={live} onCue={onCue} />
+      <EyeEffect eye={eye} moment={moment} lightning={{ ...lightning, newest: frame.newest }} live={live} />
 
       <Presence open={table.turnAction === "bid" && interactive}>
         <BidDialog

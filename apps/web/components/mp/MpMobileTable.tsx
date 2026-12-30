@@ -21,6 +21,7 @@ import { useMobileStageLayout } from "../../lib/mobileStage";
 import { PHONE_BUBBLES } from "../../lib/reactions/bubblePlaces";
 import { PHONE_BUTTON } from "../../lib/reactions/buttonPlaces";
 import { PHONE_GIFTS } from "../../lib/reactions/giftPlaces";
+import { eyedAt, type ShownEye } from "../../lib/eye/useShownEye";
 import { openTilesOf, type ShownLightning } from "../../lib/slam/useLanding";
 import { EmblemPicture } from "../../lib/store/EmblemPicture";
 import type { TableEmblem } from "../../lib/store/tableEmblem";
@@ -39,6 +40,7 @@ import { GiftIcons } from "../reactions/GiftIcons";
 import { ReactionBubbles } from "../reactions/ReactionBubbles";
 import { ReactionButton } from "../reactions/ReactionButton";
 import { AutoPlayMark } from "./AutoPlayMark";
+import { EyedTilesOnPhone, OwnEyed } from "./EyeTiles";
 import { ChargeMark, OpenTilesOnPhone, ownTile } from "./LightningTiles";
 import { SageMark } from "./SageMark";
 
@@ -51,6 +53,7 @@ export function MpMobileTable({
   labels: t,
   table,
   lightning,
+  eye,
   trick,
   frozen,
   activeSeatIndex,
@@ -75,6 +78,7 @@ export function MpMobileTable({
   readonly labels: AppStrings;
   readonly table: MpGameTableView;
   readonly lightning: ShownLightning;
+  readonly eye: ShownEye;
   readonly trick: readonly MpTrickPlay[];
   readonly frozen: boolean;
   readonly activeSeatIndex: number | undefined;
@@ -160,6 +164,7 @@ export function MpMobileTable({
           labels={t}
           seat={seat}
           open={openTilesOf(lightning, seat.gameSeatIndex)}
+          eye={eye}
           activeSeatIndex={activeSeatIndex}
           remainingSeconds={remainingSeconds}
         />
@@ -172,7 +177,7 @@ export function MpMobileTable({
         const key = tileKey(tile);
         const isValid = isViewerTurn && validTileKeys.has(key);
         const isRecommended = isViewerTurn && key === recommendedTileKey;
-        const { isCharged, button } = ownTile({ labels: t, tile, lightning });
+        const { isCharged, eyed, button } = ownTile({ labels: t, tile, lightning, eye });
         return (
           <button
             className={`mpmTile mpmHandTile ${isValid ? "valid" : ""} ${isRecommended ? "recommended" : ""}`}
@@ -185,6 +190,7 @@ export function MpMobileTable({
           >
             <DominoTileView tile={tile} isPlayable={isValid} isWaiting={!isViewerTurn} isPicked={isRecommended} look={table.viewerSeat?.loadout} />
             {isCharged ? <ChargeMark /> : null}
+            {eyed === undefined ? null : <OwnEyed one={eyed} isCharged={isCharged} />}
             {isRecommended && recommendedDeclaredNumber !== undefined ? (
               <span className="mpmHintDeclare" aria-hidden="true">
                 {recommendedDeclaredNumber}
@@ -237,12 +243,14 @@ function MpmSeat({
   labels: t,
   seat,
   open,
+  eye,
   activeSeatIndex,
   remainingSeconds
 }: {
   readonly labels: AppStrings;
   readonly seat: MpTableSeat;
   readonly open: readonly DominoTile[];
+  readonly eye: ShownEye;
   readonly activeSeatIndex: number | undefined;
   readonly remainingSeconds: number | undefined;
 }) {
@@ -309,7 +317,12 @@ function MpmSeat({
         </div>
       ) : null}
 
-      {seat.isViewer ? null : <OpenTilesOnPhone labels={t} name={label} seat={seat.visualSeat} tiles={open} look={seat.loadout} />}
+      {seat.isViewer ? null : (
+        <>
+          <OpenTilesOnPhone labels={t} name={label} seat={seat.visualSeat} tiles={open} look={seat.loadout} />
+          <EyedTilesOnPhone name={label} seat={seat.visualSeat} tiles={eyedAt(eye, seat.gameSeatIndex)} from={open.length} say={eye.say} look={seat.loadout} />
+        </>
+      )}
 
       {showTimer ? (
         <div

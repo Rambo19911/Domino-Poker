@@ -14,6 +14,21 @@ export const forever = (element: Element, frames: Keyframe[], duration: number, 
 /** Motion that is seen once. */
 export const once = (element: Element, frames: Keyframe[], duration: number, more: KeyframeAnimationOptions = {}): Animation | undefined => element.animate?.(frames, { duration, ...more });
 
+/** Plays from `at` on for `ms`: before that the first frame holds, and after it the last one. */
+export const plays = (element: Element, frames: Keyframe[], at: number, ms: number, more: KeyframeAnimationOptions = {}): Animation | undefined => once(element, frames, ms, { delay: at, fill: "both", ...more });
+
+export type TimedFrame = Keyframe & { readonly at: number };
+
+/**
+ * The same with a time for each frame. What moves twice, as a door that opens and shuts, is written so: two motions of one
+ * property on one element are not given to the graphics card.
+ */
+export function timed(element: Element, frames: readonly TimedFrame[]): Animation | undefined {
+  const from = frames[0]!.at;
+  const ms = frames.at(-1)!.at - from;
+  return plays(element, frames.map(({ at, ...frame }) => ({ ...frame, offset: (at - from) / ms })), from, ms);
+}
+
 /** The element is there for one motion only, and goes with it, also when it is called off. */
 export function goesWith(element: Element, motion: Animation | undefined): void {
   const go = (): void => element.remove();

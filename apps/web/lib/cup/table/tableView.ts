@@ -1,5 +1,6 @@
 import type { cup } from "@domino-poker/shared";
 
+import { eyeOf } from "../../eye/view";
 import { toVisualSeat, viewerValidTileKeys, type MpGameTableView, type MpTableSeat, type MpTrickPlay, type MpTurnAction } from "../../mp/gameTableView";
 
 import type { TableMessage } from "./tableState";
@@ -128,6 +129,7 @@ export function cupTableView(message: TableMessage, input: CupTableViewInput): M
     standingsSeatOrder: [],
     pot: 0,
     revealed: game.revealed,
-    chargedTile: you?.chargedTile
+    chargedTile: you?.chargedTile,
+    eye: eyeOf({ ...you, eyed: game.eyed })
   };
 }

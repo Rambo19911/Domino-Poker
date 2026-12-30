@@ -1,4 +1,4 @@
-import { forever, goesWith, once, quiet, seed } from "../crystal/motion";
+import { forever, goesWith, once, plays, quiet, seed, timed } from "../crystal/motion";
 import { pieceOf } from "../crystal/sheet";
 import { gateParts, type GateParts, type Wing } from "./gateParts";
 import { CHUNKS, GRAINS } from "./gatePieces";
@@ -24,21 +24,6 @@ const SPECKS = { computer: 110, phone: 64 } as const;
 
 /** When a stone of the arch begins to come: from both feet up to the key, the right side a moment later. */
 const stoneAt = (nth: number): number => AT.stones + (nth % 4) * 62 + (nth > 3 ? 24 : 0);
-
-/** Plays from `at` on for `ms`: before that the first frame holds, and after it the last one. */
-const plays = (element: Element, frames: Keyframe[], at: number, ms: number, more: KeyframeAnimationOptions = {}): Animation | undefined => once(element, frames, ms, { delay: at, fill: "both", ...more });
-
-type TimedFrame = Keyframe & { readonly at: number };
-
-/**
- * The same with a time for each frame. What moves twice, as a door that opens and shuts, is written so: two motions of one
- * property on one element are not given to the graphics card.
- */
-function timed(element: Element, frames: readonly TimedFrame[]): Animation | undefined {
-  const from = frames[0]!.at;
-  const ms = frames.at(-1)!.at - from;
-  return plays(element, frames.map(({ at, ...frame }) => ({ ...frame, offset: (at - from) / ms })), from, ms);
-}
 
 const SOFT = "cubic-bezier(.2,.8,.3,1)";
 

@@ -25,12 +25,12 @@ interface Stone {
 
 const stoneOf = (spots: readonly Spot[]): Stone => ({ pieces: piecesOf(spots.length), start: spots[0] });
 
-/** The same stone with as many pieces as the hand has tiles now; another one if it has grown. */
-function useStone(spots: readonly Spot[]): Stone {
+/** The same stone with as many pieces as the hand has tiles now; another one if it has grown. `gone`: the piece that leaves next, from the left end, where the table tells which. */
+function useStone(spots: readonly Spot[], gone: number | undefined): Stone {
   const [stone, setStone] = useState(() => stoneOf(spots));
   if (spots.length === stone.pieces.length) return stone;
   // While the hand is drawn, not after it: a tile that is gone must not be seen for one picture more.
-  const next = spots.length > stone.pieces.length ? stoneOf(spots) : { ...stone, pieces: piecesLeft(stone.pieces, spots.length) };
+  const next = spots.length > stone.pieces.length ? stoneOf(spots) : { ...stone, pieces: piecesLeft(stone.pieces, spots.length, gone) };
   setStone(next);
   return next;
 }
@@ -39,16 +39,18 @@ function useStone(spots: readonly Spot[]): Stone {
  * The hand of a player who wears Frozen Crest, and is not the viewer. Its tiles are the pieces of one stone: one light goes
  * over all of them, and when a tile leaves, the others close into one again.
  */
-export function FrozenHand({ spots: anyhow, turn, crest, isTurn }: {
+export function FrozenHand({ spots: anyhow, turn, crest, isTurn, gone }: {
   /** Where its tiles lie, in any order. */
   readonly spots: readonly Spot[];
   readonly turn: Turn;
   readonly crest: string | undefined;
   /** Its player is to play. */
   readonly isTurn: boolean;
+  /** Which of its tiles has left the hand, from the stone's left end, where everybody sees which: an eye was on it. */
+  readonly gone?: number | undefined;
 }) {
   const spots = fromLeft(turn, anyhow);
-  const { pieces, start } = useStone(spots);
+  const { pieces, start } = useStone(spots, gone);
   const from = start === undefined ? 0 : along(turn, start);
   const root = useRef<HTMLSpanElement>(null);
   const isFrosted = useFrost();

@@ -67,6 +67,8 @@ export interface SeatFrameInput {
   readonly events?: cup.TableEvent[];
   readonly hand?: readonly { readonly side1: number; readonly side2: number }[];
   readonly seat?: 0 | 1 | 2 | 3;
+  /** What else only the seat itself is told. */
+  readonly you?: Partial<cup.SeatTableMessage["view"]["you"]>;
 }
 
 function viewOf(input: SeatFrameInput) {
@@ -87,7 +89,7 @@ export function seatFrame(input: SeatFrameInput = {}): cup.SeatTableMessage {
     serverNow: input.serverNow ?? 1_000_000,
     events: input.events ?? [],
     ...(input.result !== undefined ? { result: input.result } : {}),
-    view: { ...viewOf(input), you: { seat: input.seat ?? 0, hand: input.hand ?? HAND } }
+    view: { ...viewOf(input), you: { ...input.you, seat: input.seat ?? 0, hand: input.hand ?? HAND } }
   };
   return checked(message) as cup.SeatTableMessage;
 }

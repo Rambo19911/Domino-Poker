@@ -362,6 +362,9 @@ describe("a tile opened with Crystal Eye", () => {
   /** What a screen reader says beside each tile that lies open. */
   const told = () => [...document.querySelectorAll(".reviewRevealed > .srOnly")].map(({ textContent }) => textContent);
 
+  /** What is said beside each tile that bears the sign of the Eye. */
+  const withSign = () => [...document.querySelectorAll(".reviewRevealed:has(.eyeSign) > .srOnly")].map(({ textContent }) => textContent);
+
   it("that made another tile the best is told in one line, also of a good choice", async () => {
     const { review, index } = eyed();
     const { legal, played, trick } = review.decisions[index]!;
@@ -390,6 +393,7 @@ describe("a tile opened with Crystal Eye", () => {
     const { trick } = review.decisions[index]!;
     await openAt(review, trick, []);
     expect(told().sort()).toEqual(["5-6, seen by everyone", "Janis has 6-6"]);
+    expect(withSign()).toEqual(["Janis has 6-6"]);
     cleanup();
     const { review: before, index: same } = eyed(false);
     await openAt(before, before.decisions[same]!.trick, []);

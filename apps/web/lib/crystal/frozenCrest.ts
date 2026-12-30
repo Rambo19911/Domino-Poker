@@ -46,12 +46,10 @@ export function piecesOf(count: number): readonly number[] {
 
 /**
  * The pieces once the hand holds `count` tiles. The table never says which tile was played, and its picture must not say it
- * either: the piece that goes is a throw of dice, for one's own page alone.
+ * either: the piece that goes is a throw of dice, for one's own page alone. `gone`: unless everybody sees which it is.
  */
-export function piecesLeft(pieces: readonly number[], count: number): readonly number[] {
-  if (count >= pieces.length) return pieces;
-  const gone = Math.floor(Math.random() * pieces.length);
-  return piecesLeft(pieces.filter((_, nth) => nth !== gone), count);
+export function piecesLeft(pieces: readonly number[], count: number, gone = Math.floor(Math.random() * pieces.length)): readonly number[] {
+  return count >= pieces.length ? pieces : piecesLeft(pieces.filter((_, nth) => nth !== gone), count);
 }
 
 /** How a hand lies on the table: upright, or on its side, with the stone's left end up (90) or down (-90). */

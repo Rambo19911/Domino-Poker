@@ -9,6 +9,7 @@ import { MpMobileTable } from "../../../components/mp/MpMobileTable";
 import { SlamEffect } from "../../../components/SlamEffect";
 import { roomMoment } from "../../../lib/audio/tableMoment";
 import { getAppStrings, type Locale } from "../../../lib/i18n";
+import { NO_SHOWN_EYE } from "../../../lib/eye/useShownEye";
 import { useIsPhonePortrait } from "../../../lib/mobileStage";
 import { useStageContainLayout } from "../../../lib/mp/desktopStage";
 import type { MpGameTableView, MpTableSeat, MpTrickPlay, VisualSeat } from "../../../lib/mp/gameTableView";
@@ -170,7 +171,8 @@ export function SlamTable({ locale }: { readonly locale: Locale }) {
     preGameSeconds: undefined,
     errorToast: null,
     onTileClick: noop,
-    emblem: tableEmblem(LOGO_SRC)
+    emblem: tableEmblem(LOGO_SRC),
+    eye: NO_SHOWN_EYE
   };
 
   return (
