@@ -776,7 +776,7 @@ export class CoreMessageRouter implements MessageRouter {
       return;
     }
     // Pieņemts: gājiena eventi + tālāka cilpa (botu darbības/nākamais turns) → piegāde.
-    const advanceEvents = this.rooms.advanceGame(roomId);
+    const advanceEvents = this.rooms.advanceGame(roomId, result.events);
     this.deliverGameUpdate(ctx, roomId, [...result.events, ...advanceEvents]);
   }
 

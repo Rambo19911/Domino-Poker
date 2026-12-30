@@ -37,7 +37,7 @@ export interface StepResult {
   readonly events: readonly SequencedRoomEvent[];
   readonly status:
     | "bot-turn-started" // bota turns atvērts (rāda izgaismojumu, tad domā)
-    | "bot-acted" // bots nolika/nosolīja (rāda kauliņu/solījumu)
+    | "bot-acted" // a seat laid a tile or bid, a bot's or (`seatActed`) a person's
     | "round-advanced" // pārgāja uz nākamo raundu
     | "awaiting-human" // cilvēka turns atvērts — apstājamies, 10s sākas TAGAD
     | "game-over"; // spēle beigusies
@@ -151,7 +151,7 @@ export class GameDirector {
 
     // Botu turns: deterministiska auto-darbība.
     const events = this.autoPlayBot(activeTurn.playerId, activeTurn.turnId, phase);
-    return { events, status: "bot-acted", trickComplete: hasTrickComplete(events) };
+    return seatActed(events);
   }
 
   /** A seat the director does not play: a person's, unless `playsFor` says otherwise. */
@@ -208,6 +208,14 @@ export class GameDirector {
     }
     return result.events;
   }
+}
+
+/**
+ * What a seat did, as a step of the table. Whoever paces a table hands on in this shape also what the director
+ * did not do itself: a person's bid or tile, and what the engine did for them when their clock ran out.
+ */
+export function seatActed(events: readonly SequencedRoomEvent[]): StepResult {
+  return { events, status: "bot-acted", trickComplete: hasTrickComplete(events) };
 }
 
 /** Vai eventu kopā ir `TRICK_COMPLETED` (klients tad rāda pabeigto triku ar pauzi). */

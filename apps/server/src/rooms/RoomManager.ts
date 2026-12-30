@@ -25,7 +25,7 @@ import {
   type Seat,
   type SeatEntry
 } from "./LobbyManager.js";
-import { GameDirector, type StepResult } from "./GameDirector.js";
+import { GameDirector, seatActed, type StepResult } from "./GameDirector.js";
 import { LobbyError } from "./lobbyErrors.js";
 import { nextStepDelay, pacingDelayAfter } from "./pacing.js";
 import { seatKeptUntil, type Presence } from "./seatKeptUntil.js";
@@ -854,7 +854,7 @@ export class RoomManager {
     // Aizsardzība: ja istaba starplaikā iznīcināta (piem. pēdējais cilvēks pameta),
     // novēlots turn-timeout nedrīkst avarēt serveri.
     if (!this.directors.has(roomId)) return;
-    const advanceEvents = this.advanceGame(roomId);
+    const advanceEvents = this.advanceGame(roomId, timeoutEvents);
     if (timeoutEvents.length > 0 || advanceEvents.length > 0) {
       this.gameUpdateSink?.(roomId, [...timeoutEvents, ...advanceEvents]);
     }
@@ -869,8 +869,10 @@ export class RoomManager {
    *
    * While the countdown runs nothing moves, whoever asks: the players were promised `startsAt`, and the countdown's own
    * timer goes on from there.
+   *
+   * `after`: what a person's seat has just done, if the game goes on from that. The table rests after it as after a bot's.
    */
-  advanceGame(roomId: string): readonly SequencedRoomEvent[] {
+  advanceGame(roomId: string, after: readonly SequencedRoomEvent[] = []): readonly SequencedRoomEvent[] {
     const director = this.directors.get(roomId);
     if (!director) {
       throw new LobbyError("ROOM_NOT_FOUND", `Room ${roomId} has no active game.`);
@@ -879,7 +881,7 @@ export class RoomManager {
     if (this.botPaceMs <= 0) {
       return director.advance().events;
     }
-    this.beginPacedAdvance(roomId);
+    this.beginPacedAdvance(roomId, after);
     return [];
   }
 
@@ -889,7 +891,7 @@ export class RoomManager {
    * sink, līdz sasniegts cilvēka turns vai gameEnd. Pirmo soli ieplāno ar aizturi,
    * lai cilvēka gājiens paspēj parādīties pirms pirmā bota.
    */
-  private beginPacedAdvance(roomId: string): void {
+  private beginPacedAdvance(roomId: string, after: readonly SequencedRoomEvent[]): void {
     this.pacingTimers.get(roomId)?.cancel();
     const timer = this.pacingTimers.get(roomId) ?? this.createTurnScheduler();
     this.pacingTimers.set(roomId, timer);
@@ -922,7 +924,7 @@ export class RoomManager {
       timer.schedule(now + nextStepDelay(delayMs, { turn: engine.getGameState().currentTurn, struckAt: engine.struckAt }, now), runStep);
     };
 
-    runStepAfter(this.botPaceMs);
+    runStepAfter(this.pacingDelayFor(seatActed(after)));
   }
 
   /** Aizture pirms NĀKAMĀ soļa pēc dotā soļa veida. */

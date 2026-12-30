@@ -396,8 +396,34 @@ const isZeroSixLedAsSix = (value: unknown): value is object => {
   return requiredNumber === 6 && leadTile !== undefined && tileKey(leadTile) === "0-6";
 };
 
+/**
+ * Up to 10.2 a room went on 800 ms after a trick whose last tile a person laid, as if it had ended none; now it rests the
+ * 1700 ms that it rests after a bot's. The four of `playRoom` are all people, so every moment that came after a trick was
+ * 900 ms earlier for each trick before it. Nothing else about it was different.
+ */
+function asBeforePause(sent: readonly Sent[]): (payload: string) => string {
+  const endedAt = new Map<number, number>();
+  for (const { payload } of sent) {
+    const event = JSON.parse(payload) as ServerEvent;
+    if (event.type === "GAME_EVENT" && event.event.type === "TRICK_COMPLETED" && !endedAt.has(event.seq)) endedAt.set(event.seq, event.serverNow);
+  }
+  const CLOCK_START = 1_000_000;
+  /** Moments still to come, by how long before them they were set: a turn's end, and when an idle room goes. */
+  const ahead: Readonly<Record<string, number>> = { deadlineAt: 10_000, expiresAt: 3_600_000 };
+  const before = (moment: number): number => moment - 900 * [...endedAt.values()].filter((end) => end < moment).length;
+  return (payload) =>
+    JSON.stringify(
+      JSON.parse(payload, (key, value: unknown) => {
+        if (typeof value !== "number" || value < CLOCK_START) return value;
+        const setBefore = ahead[key] ?? 0;
+        return before(value - setBefore) + setBefore;
+      })
+    );
+}
+
 /** Everything that was sent, but the frames with an id made up anew every time: the server's for a connection, the test's for a request. */
 export function fingerprint(game: WholeGame): string {
+  const beforePause = asBeforePause(game.sent);
   const said = game.sent.filter(({ payload }) => !/^\{"type":"(WELCOME|CUP_TABLE_REPLY)"/u.test(payload));
-  return `${said.length} ${createHash("sha256").update(said.map(({ seat, payload }) => `${seat}${asBeforeKeys(asBeforeSix(payload))}`).join("\n")).digest("hex").slice(0, 16)}`;
+  return `${said.length} ${createHash("sha256").update(said.map(({ seat, payload }) => `${seat}${asBeforeKeys(asBeforeSix(beforePause(payload)))}`).join("\n")).digest("hex").slice(0, 16)}`;
 }
