@@ -20,6 +20,7 @@ import {
 } from "./authApi";
 import { retryUnanswered } from "./retryUnanswered";
 import { AUTH_TOKEN_STORAGE_KEY } from "./tokenKey";
+import { usePurse, type TellPurse } from "./usePurse";
 
 export { AUTH_TOKEN_STORAGE_KEY };
 /** Nobody has ever had an account in this browser: whoever logs out leaves an empty text. */
@@ -37,7 +38,7 @@ export interface UseAuthUser {
   readonly stats: UserStats | null;
   /** Globālā ranga badge (Leaderboard fāze) main-lobby profilam; `null`, ja ārpus top-rangiem. */
   readonly rankBadge: RankBadgeId | null;
-  /** Zelta monētu bilance (Fāze 1); `null`, ja anonīms vai vēl neielādēta. */
+  /** Zelta monētu bilance (Fāze 1), as it is to be seen: without a prize that is still being shown; `null`, ja anonīms vai vēl neielādēta. */
   readonly balance: number | null;
   /**
    * Konta serverī saglabātā spēles valoda; `null`, ja anonīms vai vēl neielādēta.
@@ -56,7 +57,7 @@ export interface UseAuthUser {
   /** Pārlādē profilu + statistiku no `/auth/me` (piem. atgriežoties lobby pēc spēles). */
   refresh(): void;
   /** Atjauno bilanci lokāli (piem. pēc veikala pirkuma; serveris jau autoritatīvi debetēja). */
-  applyBalance(next: number): void;
+  readonly applyBalance: TellPurse;
   /** Saglabā spēles valodu serverī (tikai autentificēts; anonīmam no-op). Optimistisks. */
   setLanguage(next: GameLanguage): void;
   /** Stabils tokena lasītājs WS HELLO vajadzībām (lasa pašreizējo vērtību). */
@@ -75,7 +76,7 @@ export function useAuthUser(): UseAuthUser {
   // getToken lasa ref, lai WS slānis vienmēr redz jaunāko tokenu bez re-render.
   const [stats, setStats] = useState<UserStats | null>(null);
   const [rankBadge, setRankBadge] = useState<RankBadgeId | null>(null);
-  const [balance, setBalance] = useState<number | null>(null);
+  const [balance, setBalance] = usePurse();
   const [language, setLanguageState] = useState<GameLanguage | null>(null);
   const tokenRef = useRef<string | null>(null);
   // Palielinās ar katru lietotāja valodas maiņu; novecojusi `/auth/me` atbilde
@@ -103,7 +104,7 @@ export function useAuthUser(): UseAuthUser {
     setBalance(null);
     setLanguageState(null);
     setStatus("anonymous");
-  }, [applyToken]);
+  }, [applyToken, setBalance]);
 
   // Privāts: ielādē profilu/statistiku/rangu no `/auth/me`.
   //  - `applyLanguage`: vai pielietot servera valodu (true: mount/login = sesijas
@@ -142,7 +143,7 @@ export function useAuthUser(): UseAuthUser {
         setStatus("anonymous");
       }
     },
-    [clearAuth]
+    [clearAuth, setBalance]
   );
 
   // Mount: hidratē no glabātā tokena (sesijas iegūšana → pielieto servera valodu).
@@ -194,7 +195,7 @@ export function useAuthUser(): UseAuthUser {
       }
       return result;
     },
-    [applyToken]
+    [applyToken, setBalance]
   );
 
   const login = useCallback(
@@ -272,10 +273,13 @@ export function useAuthUser(): UseAuthUser {
 
   const getToken = useCallback((): string | undefined => tokenRef.current ?? undefined, []);
 
-  const applyBalance = useCallback((next: number): void => {
-    balanceWriteSeq.current += 1;
-    setBalance(next);
-  }, []);
+  const applyBalance = useCallback<TellPurse>(
+    (next, prize) => {
+      balanceWriteSeq.current += 1;
+      return setBalance(next, prize);
+    },
+    [setBalance]
+  );
 
   return {
     status,

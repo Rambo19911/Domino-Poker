@@ -12,6 +12,7 @@ import { intlLocale } from "../../lib/text/translate";
 import { DEFAULT_THEME, showTheme, THEME_STORAGE_KEY } from "../../lib/theme";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { PUBLIC_KEY } from "../publicKey";
+import { purseOf } from "../purse";
 
 // The goods of the seasons in the store's window. The server here sells by its own clock,
 // which is not the one of the computer the store is open on.
@@ -54,7 +55,8 @@ let shown: UsePlayerStore;
 const serverNow = (): number => Date.now() + ahead;
 
 function Store({ guest = false, locale = "en" }: { readonly guest?: boolean; readonly locale?: Locale }) {
-  const [balance, applyBalance] = useState(coins);
+  const [balance, setBalance] = useState(coins);
+  const [applyBalance] = useState(() => purseOf(setBalance));
   const store = usePlayerStore({ status: guest ? "anonymous" : "authenticated", user: guest ? null : user, getToken, applyBalance });
   shown = store;
   return (

@@ -19,6 +19,7 @@ import { SwitchesContext } from "../../lib/switches/useSwitches";
 import { setUniformTiles } from "../../lib/uniformTiles";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { PUBLIC_KEY } from "../publicKey";
+import { purseOf } from "../purse";
 
 interface Setup {
   readonly items?: readonly StoreItem[];
@@ -51,10 +52,12 @@ let phone: boolean;
 
 function Store({ items, balance = coins, locale = "en", initialTab, avatar = user.avatar }: Setup) {
   const [now, setNow] = useState(balance);
-  const applyBalance = useState(() => (next: number) => {
-    balanceChange(next);
-    setNow(next);
-  })[0];
+  const [applyBalance] = useState(() =>
+    purseOf((next) => {
+      balanceChange(next);
+      setNow(next);
+    })
+  );
   const signedIn = now !== null;
   const store = usePlayerStore({ status: signedIn ? "authenticated" : "anonymous", user: signedIn ? user : null, getToken, applyBalance });
   return (

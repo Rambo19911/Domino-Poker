@@ -16,6 +16,7 @@ import { saveGame, savedGames, type SavedGame } from "../../lib/pyramid/saved";
 import { dayGame, type PyramidGame } from "../../lib/pyramid/useDayGame";
 import { deliveryKey, usePyramidDay, type PyramidResults } from "../../lib/pyramid/usePyramidDay";
 import { keyOf } from "../publicKey";
+import { purseOf } from "../purse";
 import { quietAudio } from "./audio";
 
 vi.mock("../../lib/pyramid/api", () => ({ apiPyramidDay: vi.fn(), apiOpenPyramid: vi.fn(), apiFinishPyramid: vi.fn() }));
@@ -257,7 +258,7 @@ describe("opening the day's pyramid", () => {
   });
 
   const today = (status: "authenticated" | "anonymous") => {
-    const auth = { status, user: { id: "marta" } as UseAuthUser["user"], getToken: () => "token-m", applyBalance: () => undefined };
+    const auth = { status, user: { id: "marta" } as UseAuthUser["user"], getToken: () => "token-m", applyBalance: purseOf() };
     return renderHook(() => usePyramidDay(auth, true, true)).result;
   };
   const open = (hook: { readonly current: ReturnType<typeof usePyramidDay> }) => act(() => hook.current.open());

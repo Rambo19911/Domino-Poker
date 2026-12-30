@@ -9,6 +9,7 @@ import { LiveTreeTab, TreeFoot, TreeTab } from "../../components/daily/TreeTab";
 import { useDailyRewards } from "../../lib/daily/useDailyRewards";
 import { en } from "../../lib/locales/en";
 import type { TreePhase } from "../../lib/tree/treeView";
+import { purseOf } from "../purse";
 
 const HOUR_MS = 3_600_000;
 
@@ -241,7 +242,7 @@ describe("the tree at play", () => {
             setView(after);
             return { ok: true, data: { balance: 0, tree: after } };
           }}
-          onBalanceChange={setCoins}
+          onBalanceChange={purseOf(setCoins)}
         />
       );
     }

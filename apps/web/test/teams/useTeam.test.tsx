@@ -10,6 +10,7 @@ import type { Body, Deed, Outcome } from "../../lib/teams/teamsApi";
 import { useTeam } from "../../lib/teams/useTeam";
 import { StubSocket, stubSockets } from "../live/stubSocket";
 import { keyOf } from "../publicKey";
+import { purseOf } from "../purse";
 import { asLeader, asMember, inDays, NOW, outside, person, toJoin, wants } from "./answers";
 import { server, startServer } from "./server";
 
@@ -38,7 +39,7 @@ function openPage(first: Who, code: string | null = null) {
   const run = (tests += 1);
   const tokenOf = (who: Who) => (who ? `token of ${who} ${run}` : undefined);
   let current: Who = first;
-  const [applyBalance, refresh] = [vi.fn<(next: number) => void>(), vi.fn<() => void>()];
+  const [applyBalance, refresh] = [vi.fn(purseOf()), vi.fn<() => void>()];
   // As the account's own: the same function whoever plays.
   const getToken = (): string | undefined => tokenOf(current);
   const authOf = (who: Who) => ({

@@ -10,6 +10,7 @@ import { soundEffects } from "../../lib/audio/soundEffects";
 import type { SpinReply } from "../../lib/daily/rewardsApi";
 import { useDailyRewards } from "../../lib/daily/useDailyRewards";
 import { en } from "../../lib/locales/en";
+import { writtenPurse } from "../purse";
 import { holdClock, wantMotion } from "../slam/table";
 
 const TODAY = "20261224";
@@ -45,8 +46,9 @@ function Held({ start, spin, ...rest }: { readonly start: WheelView } & Omit<Com
 }
 
 function renderTab(start: WheelView, spin: (ref: string) => Promise<SpinReply> = vi.fn()) {
-  const props = { onPlay: vi.fn(), onBalanceChange: vi.fn() };
-  return { ...props, spin, ...render(<Held start={start} spin={spin} {...props} />) };
+  const { shown, tell } = writtenPurse();
+  const onPlay = vi.fn();
+  return { onPlay, shown, spin, ...render(<Held start={start} spin={spin} onPlay={onPlay} onBalanceChange={tell} />) };
 }
 
 const press = (name: string): void => void fireEvent.click(screen.getByRole("button", { name }));
@@ -81,7 +83,7 @@ afterEach(() => {
 describe("a spin of the wheel", () => {
   it("is asked for by its name, and shows what the server drew under the pointer, the marks and the new balance", async () => {
     const spin = vi.fn().mockResolvedValue({ kind: "spun", answer: answer(`wheel:${TODAY}:1`, [{ sector: 5 }, { sector: 6 }], 6_500, wheel(2, 1)) });
-    const { container, onBalanceChange } = renderTab(wheel(2, 0), spin);
+    const { container, shown } = renderTab(wheel(2, 0), spin);
     expect(status()).toBe("2 spins ready");
     expect(isLit(container)).toBe(false);
     expect(screen.getByRole("img", { name: "Spins today: 2 ready, 0 used, 3 at most" })).toBeTruthy();
@@ -92,7 +94,7 @@ describe("a spin of the wheel", () => {
     expect(underPointer(container)).toEqual(["6,000"]);
     expect(isLit(container)).toBe(true);
     expect(screen.getByRole("img", { name: "Spins today: 1 ready, 1 used, 3 at most" })).toBeTruthy();
-    expect(onBalanceChange.mock.calls).toEqual([[56_500]]);
+    expect(shown).toEqual([50_000, 56_500]);
     expect(audio.play).toHaveBeenCalledWith("uiClick");
 
     press("Spin");
@@ -115,10 +117,10 @@ describe("a spin of the wheel", () => {
 
   it("says that the server did not answer, pays nothing, and can be tried again", async () => {
     const spin = vi.fn().mockResolvedValue({ kind: "failed" });
-    const { onBalanceChange } = renderTab(wheel(2, 0), spin);
+    const { shown } = renderTab(wheel(2, 0), spin);
     press("Spin");
     await waitFor(() => expect(status()).toBe("Could not spin right now. Try again."));
-    expect(onBalanceChange).not.toHaveBeenCalled();
+    expect(shown).toEqual([]);
     press("Spin");
     await waitFor(() => expect(spin.mock.calls).toEqual([[`wheel:${TODAY}:1`], [`wheel:${TODAY}:1`]]));
   });
@@ -183,7 +185,7 @@ describe("a wheel that turns", () => {
   });
 
   it("turns with its rim to the field that was drawn, while the pegs push the pointer and are heard", async () => {
-    const { container, onBalanceChange } = renderTab(wheel(2, 0), spun(wheel(2, 1), 6_000, { sector: 6 }));
+    const { container, shown } = renderTab(wheel(2, 0), spun(wheel(2, 1), 6_000, { sector: 6 }));
     wait(3_000);
     await pressSpin();
     expect(status()).toBe("1 spin ready");
@@ -207,13 +209,13 @@ describe("a wheel that turns", () => {
     // About 40 pegs pass in the first second.
     expect(ticks()).toBeGreaterThan(12);
     expect(ticks()).toBeLessThan(25);
-    expect(onBalanceChange).not.toHaveBeenCalled();
+    expect(shown).toEqual([50_000]);
 
     wait(3_600);
     expect(status()).toBe("+6,000");
     expect(underPointer(container)).toEqual(["6,000"]);
     expect(container.querySelector<HTMLElement>(".wheelPointer")!.style.transform).toBe("");
-    expect(onBalanceChange).toHaveBeenCalledTimes(1);
+    expect(shown).toEqual([50_000, 56_000]);
   });
 
   it("opens the ring over the disc at 0-0 and turns it, while the rim stays where it stood", async () => {
@@ -272,7 +274,7 @@ describe("a wheel that turns", () => {
   });
 
   it("turns the ring at once in a golden spin, and is skipped to its result", async () => {
-    const { container, onBalanceChange } = renderTab(wheel(3, 1, GOLDEN), spun(wheel(3, 1, { goldenDays: 0 }), 20_000, { ring: 4 }));
+    const { container, shown } = renderTab(wheel(3, 1, GOLDEN), spun(wheel(3, 1, { goldenDays: 0 }), 20_000, { ring: 4 }));
     await pressSpin("Golden spin");
     expect(container.querySelectorAll(".wheelPrize")).toHaveLength(8);
     expect(moving.map(({ part }) => part)).toEqual(["ring"]);
@@ -280,7 +282,7 @@ describe("a wheel that turns", () => {
     press("Skip");
     expect(status()).toBe("+20,000");
     expect(underPointer(container)).toEqual(["20,000"]);
-    expect(onBalanceChange).toHaveBeenCalledTimes(1);
+    expect(shown).toEqual([50_000, 70_000]);
   });
 });
 

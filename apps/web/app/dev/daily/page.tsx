@@ -152,7 +152,7 @@ function Window({ moment, treeMoment, tab, look, locale }: { readonly moment: Mo
   };
 
   const shown = { locale, wheel, look };
-  const body = moment.phase ? <WheelMoment {...shown} phase={moment.phase} asking={false} onPress={noop} /> : <WheelTab {...shown} audio={silent} spin={spin} onPlay={noop} onBalanceChange={noop} />;
+  const body = moment.phase ? <WheelMoment {...shown} phase={moment.phase} asking={false} onPress={noop} /> : <WheelTab {...shown} audio={silent} spin={spin} onPlay={noop} onBalanceChange={() => noop} />;
   return (
     <DailyWindow
       audio={silent}

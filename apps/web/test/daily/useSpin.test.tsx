@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { soundEffects } from "../../lib/audio/soundEffects";
 import type { SpinReply } from "../../lib/daily/rewardsApi";
 import { useSpin } from "../../lib/daily/useSpin";
+import { writtenPurse } from "../purse";
 import { holdClock, wantMotion } from "../slam/table";
 
 const REF = "wheel:20261224:1";
@@ -19,7 +20,7 @@ const spun = (...stops: readonly WheelStop[]): { readonly kind: "spun"; readonly
 
 const loadPlace = vi.spyOn(soundEffects, "loadPlace");
 const play = vi.spyOn(soundEffects, "play");
-const onBalanceChange = vi.fn<(balance: number) => void>();
+const { shown, tell } = writtenPurse();
 const heard = () => play.mock.calls.map(([name]) => name);
 const PAID = ["wheelPrize", "coinClaim"];
 
@@ -27,7 +28,7 @@ const PAID = ["wheelPrize", "coinClaim"];
 function start() {
   let answer: (reply: SpinReply) => void = () => undefined;
   const spin = vi.fn((_ref: string) => new Promise<SpinReply>((resolve) => (answer = resolve)));
-  const { result, unmount } = renderHook(() => useSpin({ spin, onBalanceChange }), { wrapper: StrictMode });
+  const { result, unmount } = renderHook(() => useSpin({ spin, onBalanceChange: tell }), { wrapper: StrictMode });
   act(() => void result.current.start(REF));
   return { result, unmount, spin, phase: () => result.current.now.phase, answers: (reply: SpinReply) => act(async () => answer(reply)) };
 }
@@ -43,7 +44,7 @@ beforeEach(() => {
   wantMotion(true);
   loadPlace.mockReset();
   play.mockReset();
-  onBalanceChange.mockReset();
+  shown.length = 0;
 });
 afterEach(() => {
   // Whatever happened, nothing waits any more.
@@ -55,7 +56,7 @@ afterEach(() => {
 });
 
 describe("a spin", () => {
-  it("asks the server first, turns when the answer is there, and pays when the wheel stands", async () => {
+  it("asks the server first, turns when the answer is there, and shows the prize in the purse when the wheel stands", async () => {
     const { result, spin, phase, answers } = start();
     expect(loadPlace).toHaveBeenCalledWith("daily");
     expect(spin.mock.calls).toEqual([[REF]]);
@@ -69,13 +70,13 @@ describe("a spin", () => {
     expect(result.current.now.turn!.ms).toBe(4_600);
     wait(4_599);
     expect(phase()).toEqual({ kind: "turning" });
-    expect(onBalanceChange).not.toHaveBeenCalled();
+    expect(shown).toEqual([64_000]);
     expect(heard()).toEqual([]);
 
     wait(1);
     expect(phase()).toEqual({ kind: "paid", spin: { ref: REF, stops: [{ sector: 6 }], coins: 6_000 } });
     expect(result.current.now.turn).toBeUndefined();
-    expect(onBalanceChange.mock.calls).toEqual([[70_000]]);
+    expect(shown).toEqual([64_000, 70_000]);
     expect(heard()).toEqual(PAID);
   });
 
@@ -90,7 +91,7 @@ describe("a spin", () => {
     expect(seen).toEqual(["turning", "respin", "turning", "turning", "ringOpens", "ringOpens"]);
     expect(result.current.now.turn!.ring).toBe(true);
     expect(heard()).toEqual(["wheelPrize", "wheelRing"]);
-    expect(onBalanceChange).not.toHaveBeenCalled();
+    expect(shown).toEqual([49_500]);
     wait(4_200);
     expect(phase()).toMatchObject({ kind: "paid", spin: { coins: 20_500 } });
     expect(heard()).toEqual(["wheelPrize", "wheelRing", ...PAID]);
@@ -116,10 +117,10 @@ describe("a spin", () => {
     act(() => result.current.skip());
     expect(phase()).toMatchObject({ kind: "paid", spin: { coins: 20_500 } });
     expect(result.current.now.angles).not.toEqual(end);
-    expect(onBalanceChange).toHaveBeenCalledTimes(1);
+    expect(shown).toEqual([49_500, 70_000]);
     expect(heard()).toEqual(PAID);
     act(() => result.current.skip());
-    expect(onBalanceChange).toHaveBeenCalledTimes(1);
+    expect(shown).toHaveLength(2);
   });
 
   it("turns nothing where less motion is wanted: the result is there at once, with its sounds", async () => {
@@ -128,7 +129,7 @@ describe("a spin", () => {
     await answers(spun({ sector: 5 }, { sector: 6 }));
     expect(phase()).toMatchObject({ kind: "paid", spin: { coins: 6_500 } });
     expect(result.current.now.turn).toBeUndefined();
-    expect(onBalanceChange).toHaveBeenCalledTimes(1);
+    expect(shown).toEqual([63_500, 70_000]);
     expect(heard()).toEqual(PAID);
   });
 
@@ -138,13 +139,13 @@ describe("a spin", () => {
     wait(1_000);
     hide(true);
     expect(phase().kind).toBe("paid");
-    expect(onBalanceChange).toHaveBeenCalledTimes(1);
+    expect(shown).toEqual([64_000, 70_000]);
     unmount();
 
     const again = start();
     await again.answers(spun({ sector: 6 }));
     expect(again.phase().kind).toBe("paid");
-    expect(onBalanceChange).toHaveBeenCalledTimes(2);
+    expect(shown).toEqual([64_000, 70_000, 64_000, 70_000]);
     hide(false);
     wait(10_000);
     expect(heard()).toEqual([]);
@@ -155,9 +156,9 @@ describe("a spin", () => {
     await answers(spun({ sector: 0 }, { ring: 4 }));
     wait(1_000);
     unmount();
-    expect(onBalanceChange.mock.calls).toEqual([[70_000]]);
+    expect(shown).toEqual([50_000, 70_000]);
     wait(20_000);
-    expect(onBalanceChange).toHaveBeenCalledTimes(1);
+    expect(shown).toHaveLength(2);
     expect(heard()).toEqual([]);
   });
 
@@ -165,7 +166,7 @@ describe("a spin", () => {
     const { unmount, answers } = start();
     unmount();
     await answers(spun({ sector: 6 }));
-    expect(onBalanceChange.mock.calls).toEqual([[70_000]]);
+    expect(shown).toEqual([70_000]);
     expect(heard()).toEqual([]);
   });
 
@@ -177,7 +178,7 @@ describe("a spin", () => {
     await answers({ kind: "gone", wheel: VIEW });
     expect(phase()).toEqual({ kind: "still" });
     expect(result.current.asking).toBe(false);
-    expect(onBalanceChange).not.toHaveBeenCalled();
+    expect(shown).toEqual([]);
     expect(heard()).toEqual([]);
   });
 });

@@ -8,6 +8,7 @@ import { useAccountTheme } from "../../lib/shell/useAccountTheme";
 import { usePlayerStore } from "../../lib/store/usePlayerStore";
 import { THEME_STORAGE_KEY, tryTheme } from "../../lib/theme";
 import { PUBLIC_KEY } from "../publicKey";
+import { purseOf } from "../purse";
 
 /** The server's side of an account. */
 interface Account {
@@ -39,7 +40,7 @@ async function answer(url: string, init: RequestInit): Promise<Response> {
 }
 
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
-const applyBalance = (): void => undefined;
+const applyBalance = purseOf();
 const tokenOf: Record<string, () => string> = { u1: () => "u1", u2: () => "u2" };
 
 interface Session {

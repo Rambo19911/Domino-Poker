@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { soundEffects } from "../audio/soundEffects";
 import type { AuthResult } from "../auth/authApi";
+import type { TellPurse } from "../auth/usePurse";
 import { lessMotion } from "../effects/motion";
 import type { TreePhase } from "./treeView";
 
@@ -43,7 +44,7 @@ export function useTreeActions({
   readonly tree: TreeView;
   readonly collectFruit: () => Promise<AuthResult<TreeCollectAnswer>>;
   readonly growTree: (step: number) => Promise<AuthResult<TreeGrowAnswer>>;
-  readonly onBalanceChange: (balance: number) => void;
+  readonly onBalanceChange: TellPurse;
 }) {
   const [{ held, ...now }, setNow] = useState<Moment>(STILL);
   const isAsking = useRef(false);
@@ -68,16 +69,14 @@ export function useTreeActions({
     const answer = await ask(collectFruit(), "still");
     if (answer === null) return;
     const coins = answer.paid.reduce((sum, fruit) => sum + fruit.coins, 0);
-    if (coins === 0) {
-      setNow(STILL);
-      onBalanceChange(answer.balance);
-      return;
-    }
+    // Told now, while it is the server's latest word: of coins that come while the fruit falls this sum does not know.
+    const showPaid = onBalanceChange(answer.balance, coins);
+    if (coins === 0) return setNow(STILL);
 
     const land = (): void => {
       window.clearTimeout(timer);
       falling.current = null;
-      onBalanceChange(answer.balance);
+      showPaid();
       if (!isHere.current) return;
       setNow({ ...STILL, paid: coins });
       playIfSeen("coinClaim");

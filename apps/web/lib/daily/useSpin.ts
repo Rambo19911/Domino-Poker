@@ -2,6 +2,7 @@ import type { WheelSpinAnswer } from "@domino-poker/shared";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { soundEffects } from "../audio/soundEffects";
+import type { TellPurse } from "../auth/usePurse";
 import { lessMotion } from "../effects/motion";
 import type { SpinReply } from "./rewardsApi";
 import { angleAt, AT_REST, heardPegs, pointerPush, spinSteps, type SpinStep, type WheelAngles, type WheelTurn } from "./wheelMotion";
@@ -15,7 +16,7 @@ export interface WheelNow {
   readonly turn?: WheelTurn | undefined;
 }
 
-/** A spin that is shown. Its coins are paid already, and the lobby is told of them in either way it ends. */
+/** A spin that is shown. Its coins are paid already, and the lobby shows them in either way it ends. */
 interface Showing {
   /** Goes to the result. */
   readonly finish: (heard: boolean) => void;
@@ -45,7 +46,7 @@ export function useSpin({
   onBalanceChange
 }: {
   readonly spin: (ref: string) => Promise<SpinReply>;
-  readonly onBalanceChange: (balance: number) => void;
+  readonly onBalanceChange: TellPurse;
 }) {
   const [now, setNow] = useState<WheelNow>({ phase: { kind: "still" }, angles: AT_REST });
   const [asking, setAsking] = useState(false);
@@ -53,11 +54,13 @@ export function useSpin({
 
   const show = ({ spin: drawn, balance }: WheelSpinAnswer): void => {
     const steps = spinSteps(drawn.stops, now.angles, Math.random);
+    // Told now, while it is the server's latest word: of coins that come while the wheel turns this sum does not know.
+    const showPrize = onBalanceChange(balance, drawn.coins);
     let stop = (): void => undefined;
     const leave = (): void => {
       stop();
       showing.current = null;
-      onBalanceChange(balance);
+      showPrize();
     };
     const finish = (heard: boolean): void => {
       leave();

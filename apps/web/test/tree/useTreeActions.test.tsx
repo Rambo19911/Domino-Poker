@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { soundEffects } from "../../lib/audio/soundEffects";
 import type { AuthResult } from "../../lib/auth/authApi";
 import { useTreeActions, type TreePress } from "../../lib/tree/useTreeActions";
+import { writtenPurse } from "../purse";
 import { holdClock, wantMotion } from "../slam/table";
 
 const FRUIT = [
@@ -24,7 +25,7 @@ const STILL = { phase: "still", asking: false, motion: null, paid: null };
 
 const loadPlace = vi.spyOn(soundEffects, "loadPlace");
 const play = vi.spyOn(soundEffects, "play");
-const onBalanceChange = vi.fn<(balance: number) => void>();
+const { shown, tell } = writtenPurse();
 const heard = () => play.mock.calls.map(([name]) => name);
 
 /** The hook, and a server that answers when the test lets it; the page knows the answer's tree at once. */
@@ -34,7 +35,7 @@ function open() {
   let isOpen = true;
   const collectFruit = vi.fn(asked);
   const growTree = vi.fn((_step: number) => asked());
-  const { result, rerender, unmount } = renderHook(({ tree }) => useTreeActions({ tree, collectFruit, growTree, onBalanceChange }), { initialProps: { tree: BEFORE }, wrapper: StrictMode });
+  const { result, rerender, unmount } = renderHook(({ tree }) => useTreeActions({ tree, collectFruit, growTree, onBalanceChange: tell }), { initialProps: { tree: BEFORE }, wrapper: StrictMode });
   return {
     collectFruit,
     growTree,
@@ -60,7 +61,7 @@ beforeEach(() => {
   wantMotion(true);
   loadPlace.mockReset();
   play.mockReset();
-  onBalanceChange.mockReset();
+  shown.length = 0;
 });
 afterEach(() => {
   // Whatever happened, nothing waits any more.
@@ -87,7 +88,7 @@ describe("collecting", () => {
     expect(collectFruit).toHaveBeenCalledTimes(2);
   });
 
-  it("lets the fruit fall one after another, and pays when the last one is down", async () => {
+  it("lets the fruit fall one after another, and shows the coins in the purse when the last one is down", async () => {
     const { press, now, tree, answers } = open();
     expect(loadPlace).toHaveBeenCalledWith("daily");
     press("collect");
@@ -98,13 +99,13 @@ describe("collecting", () => {
     expect(heard()).toEqual(["fruitPick"]);
     wait(619);
     expect(now().motion).toBe("falls");
-    expect(onBalanceChange).not.toHaveBeenCalled();
+    expect(shown).toEqual([812_450]);
 
     wait(1);
     expect(now()).toMatchObject({ ...STILL, paid: 7_000 });
     expect(tree()).toEqual(PICKED);
     press("ask");
-    expect(onBalanceChange.mock.calls).toEqual([[819_450]]);
+    expect(shown).toEqual([812_450, 819_450]);
     expect(heard()).toEqual(["fruitPick", "coinClaim"]);
   });
 
@@ -116,7 +117,7 @@ describe("collecting", () => {
     expect(now()).toMatchObject({ ...STILL, paid: 7_000 });
     wait(5_000);
     expect(collectFruit).toHaveBeenCalledTimes(1);
-    expect(onBalanceChange).toHaveBeenCalledTimes(1);
+    expect(shown).toEqual([812_450, 819_450]);
     expect(heard()).toEqual(["fruitPick", "coinClaim"]);
   });
 
@@ -127,7 +128,7 @@ describe("collecting", () => {
     press("ask");
     expect(now()).toMatchObject({ ...STILL, phase: "asked" });
     expect(tree()).toEqual(PICKED);
-    expect(onBalanceChange).toHaveBeenCalledTimes(1);
+    expect(shown).toEqual([812_450, 819_450]);
   });
 
   it("moves nothing where less motion is wanted: the coins are there at once", async () => {
@@ -136,7 +137,7 @@ describe("collecting", () => {
     press("collect");
     await answers(COLLECTED);
     expect(now()).toMatchObject({ ...STILL, paid: 7_000 });
-    expect(onBalanceChange).toHaveBeenCalledTimes(1);
+    expect(shown).toEqual([812_450, 819_450]);
     expect(heard()).toEqual(["fruitPick", "coinClaim"]);
   });
 
@@ -146,7 +147,7 @@ describe("collecting", () => {
     await answers({ ok: true, data: { paid: [], balance: 819_450, tree: PICKED } });
     expect(now()).toMatchObject(STILL);
     expect(tree()).toEqual(PICKED);
-    expect(onBalanceChange.mock.calls).toEqual([[819_450]]);
+    expect(shown).toEqual([819_450]);
     expect(heard()).toEqual([]);
   });
 
@@ -169,13 +170,13 @@ describe("collecting", () => {
     first.press("collect");
     await first.answers(COLLECTED);
     first.close();
-    expect(onBalanceChange.mock.calls).toEqual([[819_450]]);
+    expect(shown).toEqual([812_450, 819_450]);
 
     const second = open();
     second.press("collect");
     second.close();
     await second.answers(COLLECTED);
-    expect(onBalanceChange).toHaveBeenCalledTimes(2);
+    expect(shown.slice(2)).toEqual([819_450]);
     expect(heard()).toEqual(["fruitPick"]);
   });
 });
@@ -200,7 +201,7 @@ describe("growing", () => {
     await answers(BOUGHT);
     expect(now()).toMatchObject({ ...STILL, motion: "rises" });
     expect(tree()).toEqual(GROWN);
-    expect(onBalanceChange.mock.calls).toEqual([[112_450]]);
+    expect(shown).toEqual([112_450]);
     expect(heard()).toEqual(["treeGrow"]);
   });
 
@@ -214,7 +215,7 @@ describe("growing", () => {
     press("grow");
     close();
     await answers(BOUGHT);
-    expect(onBalanceChange).toHaveBeenCalledTimes(2);
+    expect(shown).toEqual([112_450, 112_450]);
     expect(heard()).toEqual([]);
   });
 });
@@ -225,7 +226,7 @@ it.each(["collect", "grow"] as const)("says that it could not be done when the s
   await answers(REFUSED);
   expect(now()).toMatchObject({ ...STILL, phase: "failed" });
   expect(tree()).toEqual(BEFORE);
-  expect(onBalanceChange).not.toHaveBeenCalled();
+  expect(shown).toEqual([]);
   expect(heard()).toEqual([]);
   press("ask");
   expect(now().phase).toBe("asked");

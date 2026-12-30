@@ -2,6 +2,7 @@
 
 import { GOLDEN_EVERY, WHEEL_SPINS_A_DAY, type WheelView } from "@domino-poker/shared";
 
+import type { TellPurse } from "../../lib/auth/usePurse";
 import type { SpinReply } from "../../lib/daily/rewardsApi";
 import { dailyTexts } from "../../lib/daily/texts";
 import { useSpin } from "../../lib/daily/useSpin";
@@ -49,7 +50,7 @@ export function WheelTab({
   readonly spin: (ref: string) => Promise<SpinReply>;
   /** Leads to the games. */
   readonly onPlay: () => void;
-  readonly onBalanceChange: (balance: number) => void;
+  readonly onBalanceChange: TellPurse;
 }) {
   const { now, asking, start, skip } = useSpin({ spin, onBalanceChange });
 
