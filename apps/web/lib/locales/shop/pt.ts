@@ -415,5 +415,7 @@ export const pt = {
   sectionEye: "Crystal Eye",
   aboutEye: "Uma vez por ronda, na tua vez, revelas uma peça oculta de outro jogador. A tua equipa na mesa também a vê. Só no Domino Poker.",
   bonusLevel: "Nível {level}",
-  bonusOf: "Nível {level} do cristal da equipa"
+  bonusOf: "Nível {level} do cristal da equipa",
+
+  trophyLeagueChampion: "Atinge o nível máximo da liga"
 } as const satisfies ShopMessages;

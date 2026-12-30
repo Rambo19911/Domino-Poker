@@ -415,5 +415,7 @@ export const es = {
   sectionEye: "Crystal Eye",
   aboutEye: "Una vez por ronda, en tu turno, destapas una ficha oculta de otro jugador. Tu equipo en la mesa también la ve. Solo en Domino Poker.",
   bonusLevel: "Nivel {level}",
-  bonusOf: "Nivel {level} del cristal del equipo"
+  bonusOf: "Nivel {level} del cristal del equipo",
+
+  trophyLeagueChampion: "Alcanza el nivel máximo de la liga"
 } as const satisfies ShopMessages;

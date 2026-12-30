@@ -415,5 +415,7 @@ export const hu = {
   sectionEye: "Crystal Eye",
   aboutEye: "Körönként egyszer, amikor te jössz, felfedheted egy másik játékos egyik rejtett kövét. Az asztalnál ülő csapatod is látja. Csak Domino Pokerben.",
   bonusLevel: "{level}. szint",
-  bonusOf: "A csapat kristályának {level}. szintje"
+  bonusOf: "A csapat kristályának {level}. szintje",
+
+  trophyLeagueChampion: "Érd el a liga legmagasabb szintjét"
 } as const satisfies ShopMessages;

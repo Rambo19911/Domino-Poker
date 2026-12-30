@@ -415,5 +415,7 @@ export const no = {
   sectionEye: "Crystal Eye",
   aboutEye: "Én gang hver runde, når det er din tur, avslører du én skjult brikke hos en annen spiller. Laget ditt ved bordet ser den også. Bare i Domino Poker.",
   bonusLevel: "Nivå {level}",
-  bonusOf: "Nivå {level} på lagets krystall"
+  bonusOf: "Nivå {level} på lagets krystall",
+
+  trophyLeagueChampion: "Nå høyeste nivå i ligaen"
 } as const satisfies ShopMessages;

@@ -415,5 +415,7 @@ export const it = {
   sectionEye: "Crystal Eye",
   aboutEye: "Una volta per mano, nel tuo turno, scopri una tessera coperta di un altro giocatore. La vede anche la tua squadra al tavolo. Solo in Domino Poker.",
   bonusLevel: "Livello {level}",
-  bonusOf: "Livello {level} del cristallo della squadra"
+  bonusOf: "Livello {level} del cristallo della squadra",
+
+  trophyLeagueChampion: "Raggiungi il livello massimo della lega"
 } as const satisfies ShopMessages;

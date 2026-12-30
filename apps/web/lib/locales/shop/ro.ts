@@ -415,5 +415,7 @@ export const ro = {
   sectionEye: "Crystal Eye",
   aboutEye: "O dată pe rundă, când este rândul tău, dezvălui o piesă ascunsă a altui jucător. O vede și echipa ta de la masă. Doar în Domino Poker.",
   bonusLevel: "Nivel {level}",
-  bonusOf: "Nivelul {level} al cristalului echipei"
+  bonusOf: "Nivelul {level} al cristalului echipei",
+
+  trophyLeagueChampion: "Atinge nivelul maxim al ligii"
 } as const satisfies ShopMessages;

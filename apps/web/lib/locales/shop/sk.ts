@@ -415,5 +415,7 @@ export const sk = {
   sectionEye: "Crystal Eye",
   aboutEye: "Raz za kolo, keď ste na ťahu, odkryjete jeden zakrytý kameň iného hráča. Vidí ho aj váš tím pri stole. Len v hre Domino Poker.",
   bonusLevel: "Úroveň {level}",
-  bonusOf: "Úroveň {level} tímového kryštálu"
+  bonusOf: "Úroveň {level} tímového kryštálu",
+
+  trophyLeagueChampion: "Dosiahni najvyššiu úroveň v lige"
 } as const satisfies ShopMessages;

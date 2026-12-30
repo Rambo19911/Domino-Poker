@@ -414,5 +414,7 @@ export const en = {
   sectionEye: "Crystal Eye",
   aboutEye: "Once each round, in your turn, you open one hidden tile of another player. Your team at the table sees it too. Domino Poker only.",
   bonusLevel: "Level {level}",
-  bonusOf: "Level {level} of the team's crystal"
+  bonusOf: "Level {level} of the team's crystal",
+
+  trophyLeagueChampion: "Reach the highest level of the league"
 } as const;

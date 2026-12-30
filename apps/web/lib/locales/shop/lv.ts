@@ -415,5 +415,7 @@ export const lv = {
   sectionEye: "Crystal Eye",
   aboutEye: "Reizi raundā sava gājiena laikā tu atklāj vienu slēptu cita spēlētāja kauliņu. To redz arī tava komanda pie galda. Tikai spēlē Domino Poker.",
   bonusLevel: "{level}. līmenis",
-  bonusOf: "Komandas kristāla {level}. līmenis"
+  bonusOf: "Komandas kristāla {level}. līmenis",
+
+  trophyLeagueChampion: "Sasniedz līgas augstāko līmeni"
 } as const satisfies ShopMessages;

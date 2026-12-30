@@ -415,5 +415,7 @@ export const nl = {
   sectionEye: "Crystal Eye",
   aboutEye: "Eén keer per ronde, tijdens jouw beurt, onthul je één verborgen steen van een andere speler. Je team aan tafel ziet hem ook. Alleen in Domino Poker.",
   bonusLevel: "Level {level}",
-  bonusOf: "Level {level} van het teamkristal"
+  bonusOf: "Level {level} van het teamkristal",
+
+  trophyLeagueChampion: "Bereik het hoogste level van de competitie"
 } as const satisfies ShopMessages;

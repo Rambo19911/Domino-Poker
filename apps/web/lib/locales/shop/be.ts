@@ -415,5 +415,7 @@ export const be = {
   sectionEye: "Crystal Eye",
   aboutEye: "Раз за раўнд, у свой ход, вы адкрываеце адну закрытую костку іншага гульца. Ваша каманда за сталом таксама яе бачыць. Толькі ў Domino Poker.",
   bonusLevel: "Узровень {level}",
-  bonusOf: "Узровень {level} крышталя каманды"
+  bonusOf: "Узровень {level} крышталя каманды",
+
+  trophyLeagueChampion: "Дасягні максімальнага ўзроўню ў лізе"
 } as const satisfies ShopMessages;

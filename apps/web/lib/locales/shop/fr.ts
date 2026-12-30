@@ -415,5 +415,7 @@ export const fr = {
   sectionEye: "Crystal Eye",
   aboutEye: "Une fois par manche, à votre tour, vous révélez une tuile cachée d'un autre joueur. Votre équipe à la table la voit aussi. Domino Poker uniquement.",
   bonusLevel: "Niveau {level}",
-  bonusOf: "Niveau {level} du cristal de l'équipe"
+  bonusOf: "Niveau {level} du cristal de l'équipe",
+
+  trophyLeagueChampion: "Atteignez le niveau maximal de la ligue"
 } as const satisfies ShopMessages;

@@ -415,5 +415,7 @@ export const fi = {
   sectionEye: "Crystal Eye",
   aboutEye: "Kerran kierroksessa vuorollasi avaat yhden piilossa olevan laatan toiselta pelaajalta. Myös pöydässä oleva joukkueesi näkee sen. Vain Domino Pokerissa.",
   bonusLevel: "Taso {level}",
-  bonusOf: "Joukkueen kristallin taso {level}"
+  bonusOf: "Joukkueen kristallin taso {level}",
+
+  trophyLeagueChampion: "Saavuta liigan korkein taso"
 } as const satisfies ShopMessages;

@@ -415,5 +415,7 @@ export const pl = {
   sectionEye: "Crystal Eye",
   aboutEye: "Raz na rundę, w swoim ruchu, odkrywasz jedną zakrytą kostkę innego gracza. Widzi ją też Twoja drużyna przy stole. Tylko w Domino Poker.",
   bonusLevel: "Poziom {level}",
-  bonusOf: "Poziom {level} kryształu drużyny"
+  bonusOf: "Poziom {level} kryształu drużyny",
+
+  trophyLeagueChampion: "Osiągnij najwyższy poziom w lidze"
 } as const satisfies ShopMessages;

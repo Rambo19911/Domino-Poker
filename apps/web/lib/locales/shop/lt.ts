@@ -415,5 +415,7 @@ export const lt = {
   sectionEye: "Crystal Eye",
   aboutEye: "Kartą per raundą, per savo ėjimą, gali atversti vieną paslėptą kito žaidėjo kauliuką. Jį mato ir tavo komanda prie stalo. Tik Domino Poker žaidime.",
   bonusLevel: "{level} lygis",
-  bonusOf: "Komandos kristalo {level} lygis"
+  bonusOf: "Komandos kristalo {level} lygis",
+
+  trophyLeagueChampion: "Pasiek aukščiausią lygos lygį"
 } as const satisfies ShopMessages;

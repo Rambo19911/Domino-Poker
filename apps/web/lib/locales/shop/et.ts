@@ -415,5 +415,7 @@ export const et = {
   sectionEye: "Crystal Eye",
   aboutEye: "Kord igas voorus saad oma käigu ajal avada teise mängija ühe peidetud kivi. Seda näeb ka sinu tiim lauas. Ainult Domino Pokeris.",
   bonusLevel: "Tase {level}",
-  bonusOf: "Tiimi kristalli {level}. tase"
+  bonusOf: "Tiimi kristalli {level}. tase",
+
+  trophyLeagueChampion: "Jõua liigas kõrgeimale tasemele"
 } as const satisfies ShopMessages;

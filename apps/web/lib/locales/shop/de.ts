@@ -415,5 +415,7 @@ export const de = {
   sectionEye: "Crystal Eye",
   aboutEye: "Einmal pro Runde deckst du in deinem Zug einen verdeckten Stein eines anderen Spielers auf. Dein Team am Tisch sieht ihn auch. Nur in Domino Poker.",
   bonusLevel: "Stufe {level}",
-  bonusOf: "Stufe {level} des Teamkristalls"
+  bonusOf: "Stufe {level} des Teamkristalls",
+
+  trophyLeagueChampion: "Erreiche die höchste Stufe der Liga"
 } as const satisfies ShopMessages;
