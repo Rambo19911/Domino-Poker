@@ -3,8 +3,9 @@
 import type { DominoTile } from "@domino-poker/core";
 import type { CSSProperties } from "react";
 
-import { backArt } from "../lib/store/shopArt";
+import { backArt, isFrozenCrest } from "../lib/store/shopArt";
 import { useTileLook, type TileChoice, type TileMark } from "../lib/tileLook";
+import { FrozenTile } from "./crystal/FrozenTile";
 
 /** The standard tile shows its state with its whole face. */
 const STANDARD_CLASS: Readonly<Record<TileMark, string>> = { trump: "trumpTile", ace: "aceTile", off: "disabledTile", wait: "disabledTile", pick: "" };
@@ -48,16 +49,23 @@ export function DominoTileView({
 /**
  * A tile face down. `back`: the back its player wears, one for all their tiles. It is
  * never chosen by the tile, which it would give away. Without one, the standard back.
+ * Only Frozen Crest shows the `crest` of its player's team (`useWornCrest`), and a `piece`
+ * of its stone, by where the tile lies; a whole hand of it is a `FrozenHand`.
  */
 export function HiddenTile({
   orientation,
   back,
+  crest,
+  piece,
   style
 }: {
   readonly orientation: "horizontal" | "vertical";
   readonly back?: string | undefined;
+  readonly crest?: string | undefined;
+  readonly piece?: number;
   readonly style?: CSSProperties;
 }) {
+  if (isFrozenCrest(back)) return <FrozenTile turn={orientation === "vertical" ? 0 : 90} piece={piece} crest={crest} style={style} />;
   const shape = `hiddenTile ${orientation === "vertical" ? "hiddenVertical" : "hiddenHorizontal"}`;
   const art = backArt(back);
   if (art !== undefined) {

@@ -12,7 +12,7 @@ import { StoreDialog } from "../../components/StoreDialog";
 import { getAppStrings, type Locale } from "../../lib/i18n";
 import { EarnedTitleContext, LoadoutContext, NOTHING_WORN } from "../../lib/store/LoadoutContext";
 import { LOGO_SRC } from "../../lib/site";
-import { themeArt } from "../../lib/store/shopArt";
+import { stillOf, themeArt } from "../../lib/store/shopArt";
 import type { ShopTabId } from "../../lib/store/shopTabs";
 import { usePlayerStore } from "../../lib/store/usePlayerStore";
 import { SwitchesContext } from "../../lib/switches/useSwitches";
@@ -305,6 +305,8 @@ describe("what the crystal of a team opens", () => {
     ["Table", "Entrances"], ["Tiles", "Materials"], ["Table", "Victories"], ["Table", "Themes"], ["Table", "Crystal Eye"]
   ] as const;
   const ALL = CRYSTAL_BONUSES.map((bonus, nth) => ({ ...bonus, tab: PLACES[nth]![0], section: PLACES[nth]![1] }));
+  /** Those that the game draws by now are shown as all of their kind are, by a picture of the Store. */
+  const [DRAWN, STILL] = [ALL.filter(({ id }) => stillOf(id) === undefined), ALL.filter(({ id }) => stillOf(id) !== undefined)];
   const [FRAME, SLAM, ENTRANCE, EYE] = [ALL[2]!, ALL[4]!, ALL[5]!, ALL[9]!];
   const open = async ({ tab, section, name }: (typeof ALL)[number]): Promise<void> => {
     await click(screen.getByRole("tab", { name: tab }));
@@ -322,18 +324,19 @@ describe("what the crystal of a team opens", () => {
     await store(setup);
     for (const bonus of ALL) {
       await open(bonus);
-      const still = expect.stringMatching(new RegExp(`^/assets/teams/bonus/B${String(bonus.level - 20).padStart(2, "0")}-[a-z-]+\\.avif$`, "u"));
+      const isDrawn = DRAWN.includes(bonus);
+      const picture = expect.stringMatching(isDrawn ? /^\/assets\/shop\/[a-z-]+\/[a-z-]+\.webp$/u : new RegExp(`^/assets/teams/bonus/B${String(bonus.level - 20).padStart(2, "0")}-[a-z-]+\\.avif$`, "u"));
       expect(card(bonus.name).textContent, bonus.name).toBe(`${bonus.name}LockedLevel ${bonus.level}`);
-      expect([...card(bonus.name).querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual([still]);
-      expect([...panel().querySelectorAll(".shopPreview img")].map((img) => img.getAttribute("src"))).toEqual([still]);
+      expect([...card(bonus.name).querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual([picture]);
+      if (!isDrawn) expect([...panel().querySelectorAll(".shopPreview img")].map((img) => img.getAttribute("src"))).toEqual([picture]);
       expect(offer(), bonus.name).toEqual({ lines: [`Level ${bonus.level} of the team's crystal`], buttons: ["Locked (off)"] });
       expect(prices(), bonus.name).toBe(0);
     }
   });
 
-  it("is seen whole: its place on the shelf is as high as it is, and in the panel it is not in the frame of what the game draws", async () => {
+  it("is seen whole while it is a still picture: its place on the shelf is as high as it is, and in the panel it is not in the frame of what the game draws", async () => {
     await store();
-    for (const bonus of ALL) {
+    for (const bonus of STILL) {
       await open(bonus);
       const still = card(bonus.name).querySelector("img")!;
       expect([still.parentElement!.style.minHeight, still.style.objectFit, panel().querySelector<HTMLElement>(".shopPreview")!.dataset.kind], bonus.name).toEqual(["min-content", "contain", undefined]);

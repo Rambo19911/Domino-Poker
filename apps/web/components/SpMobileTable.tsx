@@ -18,6 +18,7 @@ import {
 import { formatTemplate } from "../lib/mp/seatLabel";
 import { useMobileStageLayout } from "../lib/mobileStage";
 import { openTilesOf, type ShownLightning } from "../lib/slam/useLanding";
+import { FrozenDeal } from "./crystal/FrozenDeal";
 import { DominoTileView } from "./DominoTileView";
 import { ExitIcon } from "./GameDialogs";
 import { ChargeMark, OpenTilesOnPhone, ownTile } from "./mp/LightningTiles";
@@ -154,6 +155,7 @@ export function SpMobileTable({
           />
         ))}
 
+        <FrozenDeal look={looks[0]} count={viewerHand.length} />
         {viewerHand.map((tile, index) => {
           const pos = MP_MOBILE_POS.hand[index];
           if (!pos) return null;

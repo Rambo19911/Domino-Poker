@@ -1,5 +1,6 @@
 import type { Hand, Tile } from "@domino-poker/core/classic";
 import { tileEquals, type DominoTile } from "@domino-poker/core";
+import type { PublicLoadout } from "@domino-poker/shared";
 
 import type { Onward, Person, Verdict } from "../../lib/classic/scene";
 import type { VerdictWords } from "../../lib/classic/tableWords";
@@ -7,7 +8,7 @@ import type { TablePlaces } from "../../lib/classic/tableLayout";
 import type { ClassicTexts } from "../../lib/classic/texts";
 import type { Locale } from "../../lib/i18n";
 import type { ShownLightning } from "../../lib/slam/useLanding";
-import type { TileChoice } from "../../lib/tileLook";
+import { FrozenDeal } from "../crystal/FrozenDeal";
 import { ChargeMark, markedTile } from "../mp/LightningTiles";
 import { box, HeldTiles } from "./ClassicSeats";
 import { ClassicTile } from "./ClassicTile";
@@ -20,7 +21,7 @@ export function sortedHand(hand: Hand): Tile[] {
 /**
  * The player's tiles. On the player's turn the tiles that fit an end are lit and the
  * others dimmed; a tile picked to choose its end is lifted. `look`: what the player
- * chose their tiles to be made of.
+ * wears.
  */
 export function ClassicHand({
   hand,
@@ -40,7 +41,7 @@ export function ClassicHand({
   readonly myTurn: boolean;
   readonly picked: Tile | null;
   readonly lightning: ShownLightning;
-  readonly look: TileChoice | undefined;
+  readonly look: PublicLoadout | undefined;
   readonly onTap: (tile: Tile) => void;
   readonly t: ClassicTexts;
   readonly locale: Locale;
@@ -50,6 +51,7 @@ export function ClassicHand({
   const left = cx - (tiles.length * tile + (tiles.length - 1) * gap) / 2;
   return (
     <div className="classicHand" role="group">
+      <FrozenDeal look={look} count={tiles.length} />
       {tiles.map((one, i) => {
         const can = playable.some((p) => tileEquals(p, one));
         const lifted = picked !== null && tileEquals(picked, one);
@@ -83,6 +85,7 @@ export function HandBacks(held: {
   readonly places: TablePlaces;
   readonly phone: boolean;
   readonly locale: Locale;
+  readonly isTurn?: boolean;
 }) {
   return (
     <div className="classicHand">

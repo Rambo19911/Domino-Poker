@@ -20,6 +20,7 @@ import type { TableEmblem } from "../../lib/store/tableEmblem";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { CoinGif } from "../CoinGif";
 import { PatronBadge } from "../cup/PatronBadge";
+import { FrozenDeal } from "../crystal/FrozenDeal";
 import { DominoTileView } from "../DominoTileView";
 import { FlockText } from "../FlockText";
 import { BotMark } from "../cup/BotMark";
@@ -339,6 +340,7 @@ function MpSeat({
               <span className="hintCount">{hintsRemaining}</span>
             </button>
           ) : null}
+          <FrozenDeal look={seat.loadout} count={viewerHand.length} />
           {viewerHand.map((tile, index) => {
             // Derīgs = skatītāja kārta + noteikumi atļauj (tikai attēlošanai; serveris validē).
             const key = tileKey(tile);
@@ -377,6 +379,7 @@ function MpSeat({
           count={seat.handCount}
           open={openTilesOf(lightning, seat.gameSeatIndex)}
           look={seat.loadout}
+          isTurn={isActive}
         />
       )}
     </>

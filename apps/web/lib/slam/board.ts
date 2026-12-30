@@ -526,7 +526,7 @@ function tileAt(element: HTMLElement, place: Place, takes: number, more: Partial
 }
 
 /** The tile is in its place now: what the table lets it come in with is over. */
-function arrive(tile: HTMLElement, stage: HTMLElement): void {
+export function arrive(tile: HTMLElement, stage: HTMLElement): void {
   for (let element: HTMLElement | null = tile; element !== null && element !== stage; element = element.parentElement) {
     for (const animation of element.getAnimations?.() ?? []) {
       if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();

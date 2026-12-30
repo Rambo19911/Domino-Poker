@@ -1,10 +1,10 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { CRYSTAL_BONUSES, REWARDS, STORE_CATALOG, SUPPORT_HUMAN_ITEM_ID, type StoreItemKind } from "@domino-poker/shared";
+import { CRYSTAL_BONUSES, getWearable, REWARDS, STORE_CATALOG, SUPPORT_HUMAN_ITEM_ID, type StoreItemKind } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { artPath, backColor, clubScenePath, frameArt, lookName, stickerPath, stickersOf, stillOf, themeArt } from "../lib/store/shopArt";
+import { artPath, artPathsOf, backArt, backColor, cardPicture, clubScenePath, frameArt, lookName, picturePath, stickerPath, stickersOf, stillOf, themeArt } from "../lib/store/shopArt";
 
 const stickerPaths = (pack: string): readonly string[] => stickersOf(pack).map(stickerPath);
 
@@ -38,6 +38,9 @@ const FILES: readonly ShopFile[] = [
   { file: "back/golden-sunburst.svg", maxKB: 4, size: [80, 144] },
   { file: "back/amber-oak.svg", maxKB: 4, size: [80, 144] },
   { file: "back/master-vault.svg", maxKB: 4, size: [80, 144] },
+  // One stone for a whole hand, in pieces: only who meets it at a table loads it.
+  { file: "back/frozen-crest.webp", maxKB: 280, size: [1454, 1027], alpha: true },
+  { file: "back/frozen-crest-tile.webp", maxKB: 20, size: [205, 365], alpha: true },
   { file: "vault/silver.svg", maxKB: 3, size: [80, 144] },
   { file: "vault/gold.svg", maxKB: 3, size: [80, 144] },
   { file: "vault/relic.svg", maxKB: 3, size: [80, 144] },
@@ -330,16 +333,25 @@ describe("shop art", () => {
     expect(shown.filter((id) => !isPublicFile(stillOf(id) ?? artPath(id)))).toEqual([]);
   });
 
-  it("has a still picture for all that the crystal of a team opens, small enough to come as it is asked for, and none for anything else", () => {
-    for (const { id } of CRYSTAL_BONUSES) {
+  it("shows Frozen Crest by one tile of its stone where it stands by itself, and loads the stone ahead for nobody but who wears it", () => {
+    const worn = "reward.back.frozen-crest";
+    expect([artPath(worn), picturePath(worn), cardPicture("tile_back", getWearable(worn) ?? null)]).toEqual(["/assets/shop/back/frozen-crest.webp", "/assets/shop/back/frozen-crest-tile.webp", { src: "/assets/shop/back/frozen-crest-tile.webp" }]);
+    expect(backArt(worn)).toEqual({ src: artPath(worn), color: expect.stringMatching(/^#[0-9a-f]{6}$/) });
+    expect(artPathsOf("back").filter((path) => path.includes("frozen"))).toEqual([]);
+    expect(isPublicFile(picturePath(worn))).toBe(true);
+  });
+
+  it("has a still picture for all that the crystal of a team opens and the game does not draw yet, small enough to come as it is asked for, and none for anything else", () => {
+    const toCome = CRYSTAL_BONUSES.filter(({ id }) => id !== "reward.back.frozen-crest");
+    for (const { id } of toCome) {
       const still = stillOf(id);
       expect(isPublicFile(still), id).toBe(true);
       expect(statSync(`${PUBLIC_DIR}${still}`).size, id).toBeLessThanOrEqual(40 * 1024);
       // Whoever asks what to load ahead or to lay on a table asks this, and it is none of that.
       expect(artPath(id), id).toBeUndefined();
     }
-    expect(new Set(CRYSTAL_BONUSES.map(({ id }) => stillOf(id))).size).toBe(CRYSTAL_BONUSES.length);
-    for (const { id } of [...STORE_CATALOG, ...REWARDS.filter((reward) => !CRYSTAL_BONUSES.some((bonus) => bonus.id === reward.id))]) expect(stillOf(id), id).toBeUndefined();
+    expect(new Set(toCome.map(({ id }) => stillOf(id))).size).toBe(toCome.length);
+    for (const { id } of [...STORE_CATALOG, ...REWARDS.filter((reward) => !toCome.some((bonus) => bonus.id === reward.id))]) expect(stillOf(id), id).toBeUndefined();
   });
 
   it("has no path for an item without a picture or an unknown id", () => {

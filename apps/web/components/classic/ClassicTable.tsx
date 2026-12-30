@@ -428,7 +428,7 @@ function BottomHand({
     hand,
     lightning
   } = scene;
-  if (typeof bottom === "number") return <HandBacks count={bottom} opened={openTilesOf(lightning, 0)} person={person} places={at} phone={phone} locale={locale} />;
+  if (typeof bottom === "number") return <HandBacks count={bottom} opened={openTilesOf(lightning, 0)} person={person} places={at} phone={phone} locale={locale} isTurn={scene.view.turn === 0} />;
   const tiles = (
     <ClassicHand hand={bottom} places={at} playable={hand.playable} myTurn={hand.myTurn} picked={hand.picked} lightning={lightning} look={person.loadout} onTap={onTap} t={t} locale={locale} />
   );

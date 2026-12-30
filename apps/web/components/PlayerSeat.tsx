@@ -6,6 +6,7 @@ import type { PublicLoadout } from "@domino-poker/shared";
 import type { CSSProperties } from "react";
 import type { AppStrings } from "../lib/i18n";
 import { openTilesOf, type ShownLightning } from "../lib/slam/useLanding";
+import { FrozenDeal } from "./crystal/FrozenDeal";
 import { DominoTileView } from "./DominoTileView";
 import { ChargeMark, ownTile } from "./mp/LightningTiles";
 import { OtherHand } from "./mp/OtherHand";
@@ -157,7 +158,7 @@ function AiSeat({
         isDealer={gameState.dealerIndex === seatIndex}
         style={statsStyle}
       />
-      <OtherHand labels={labels} name={player.name} seat={seatIndex} count={player.hand.length} open={openTilesOf(lightning, seatIndex)} look={loadout} />
+      <OtherHand labels={labels} name={player.name} seat={seatIndex} count={player.hand.length} open={openTilesOf(lightning, seatIndex)} look={loadout} isTurn={gameState.currentPlayerIndex === seatIndex} />
     </>
   );
 }
@@ -229,6 +230,7 @@ function HumanSeat({
         style={{ left: seatLayout.player0StatsLeft, top: seatLayout.player0StatsTop }}
       />
       {isActive && gameState.phase === "playing" ? <YourTurnIndicator labels={labels} /> : null}
+      <FrozenDeal look={loadout} count={player.hand.length} />
       {player.hand.map((tile, index) => {
         const key = tileKey(tile);
         const isValid = validTileKeys.includes(key);

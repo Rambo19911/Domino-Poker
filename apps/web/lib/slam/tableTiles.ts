@@ -24,6 +24,9 @@ export function tableTiles(root: ParentNode): TableTiles | null {
   return stage === null ? null : tilesOn(stage);
 }
 
+/** The stage that a part of a table lies on. */
+export const stageOf = (part: Element): HTMLElement | null => part.closest<HTMLElement>(`.fixedStage, ${PHONE}`);
+
 export function tilesOn(stage: HTMLElement): TableTiles {
   const all = (selector: string): HTMLElement[] => [...stage.querySelectorAll<HTMLElement>(selector)];
   return {

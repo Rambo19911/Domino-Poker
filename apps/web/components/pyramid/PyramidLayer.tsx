@@ -5,6 +5,7 @@ import { PYRAMID_CLEAR_COINS, type PublicKey, type PyramidDay } from "@domino-po
 import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import type { ArenaViewer } from "../../lib/boss/bossArena";
+import { piecesOf } from "../../lib/crystal/frozenCrest";
 import { cupTexts } from "../../lib/cup/texts";
 import type { Locale } from "../../lib/i18n";
 import { PYRAMID_EMBLEM_SRC } from "../../lib/pyramid/brand";
@@ -13,6 +14,7 @@ import { clockText as gameClock } from "../../lib/pyramid/hint";
 import { pyramidTexts, type PyramidTexts } from "../../lib/pyramid/texts";
 import type { PyramidToday } from "../../lib/pyramid/usePyramidDay";
 import { useLoadout } from "../../lib/store/LoadoutContext";
+import { useWornCrest } from "../../lib/teams/useWornCrest";
 import { layerOrigin, useLayerEscape, useTopBarReserve } from "../boss/arenaLayer";
 import { clockText, Countdown } from "../Countdown";
 import type { ArenaOrigin } from "../cup/CupArena";
@@ -176,13 +178,14 @@ const ROWS = [1, 2, 3, 4, 5, 6, 7] as const;
 
 /** The day's tiles before they may be seen, with the back the player wears. */
 function FaceDown() {
-  const { back } = useLoadout();
+  const worn = useLoadout();
+  const crest = useWornCrest(worn)?.code;
   return (
     <div className="pyrFaceDown" aria-hidden="true">
       {ROWS.map((count) => (
         <div key={count}>
-          {Array.from({ length: count }, (_, nth) => (
-            <HiddenTile key={nth} orientation="horizontal" back={back} />
+          {piecesOf(count).map((piece) => (
+            <HiddenTile key={piece} orientation="horizontal" back={worn.back} crest={crest} piece={piece} />
           ))}
         </div>
       ))}

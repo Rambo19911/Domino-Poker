@@ -25,6 +25,7 @@ import { openTilesOf, type ShownLightning } from "../../lib/slam/useLanding";
 import { EmblemPicture } from "../../lib/store/EmblemPicture";
 import type { TableEmblem } from "../../lib/store/tableEmblem";
 import { PatronBadge } from "../cup/PatronBadge";
+import { FrozenDeal } from "../crystal/FrozenDeal";
 import { DominoTileView } from "../DominoTileView";
 import { FlockText } from "../FlockText";
 import { ExitIcon } from "../GameDialogs";
@@ -164,6 +165,7 @@ export function MpMobileTable({
         />
       ))}
 
+      <FrozenDeal look={table.viewerSeat?.loadout} count={viewerHand.length} />
       {viewerHand.map((tile, index) => {
         const pos = MP_MOBILE_POS.hand[index];
         if (!pos) return null;

@@ -7,12 +7,15 @@ import type { Person, SeatLook, ShownHand, Verdict } from "../../lib/classic/sce
 import { heldRects, stackRects, type Rect, type Stack, type TablePlaces } from "../../lib/classic/tableLayout";
 import type { ClassicTexts } from "../../lib/classic/texts";
 import type { Locale } from "../../lib/i18n";
-import { backArt } from "../../lib/store/shopArt";
+import { backArt, isFrozenCrest } from "../../lib/store/shopArt";
+import { useWornCrest } from "../../lib/teams/useWornCrest";
 import type { TileChoice } from "../../lib/tileLook";
 import { BotMark } from "../cup/BotMark";
+import { FrozenHand } from "../crystal/FrozenHand";
 import { HiddenTile } from "../DominoTileView";
 import { AutoPlayMark } from "../mp/AutoPlayMark";
 import { TurnedUp } from "../mp/LightningTiles";
+import { TURNS } from "../mp/OtherHand";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { usePlayerOpener } from "../profile/PlayerWindows";
 import { ClassicTile } from "./ClassicTile";
@@ -136,14 +139,14 @@ export function OpenTiles({ hand, stack, look }: { readonly hand: Hand; readonly
  * A tile face down, in the back its player wears: Domino Poker's tile on a computer,
  * on a phone a small one that has only the colour of the back.
  */
-export function ClassicBack({ back, place, phone }: { readonly back: string | undefined; readonly place: Rect; readonly phone: boolean }) {
+export function ClassicBack({ back, crest, place, phone }: { readonly back: string | undefined; readonly crest?: string | undefined; readonly place: Rect; readonly phone: boolean }) {
   const art = backArt(back);
   if (phone) {
     return <span className={`classicBack${art === undefined ? "" : " worn"}`} style={{ ...box(place), backgroundColor: art?.color }} />;
   }
   // A picture has one shape: its tile keeps that also where the place is taller.
   const { left, top, ...size } = box(place);
-  return <HiddenTile orientation={place.w > place.h ? "horizontal" : "vertical"} back={back} style={{ left, top, ...(art === undefined ? size : {}) }} />;
+  return <HiddenTile orientation={place.w > place.h ? "horizontal" : "vertical"} back={back} crest={crest} style={{ left, top, ...(art === undefined ? size : {}) }} />;
 }
 
 /** How many tiles a hand shown on the table holds. */
@@ -152,7 +155,7 @@ export function countOf(hand: ShownHand): number {
 }
 
 /** The hand of a player who is not the viewer: how many tiles it has, and those that Lightning opened. Nothing drawn here tells which tiles the others are. */
-export function HeldTiles({ seat, count, opened, person, places, phone, locale }: {
+export function HeldTiles({ seat, count, opened, person, places, phone, locale, isTurn = false }: {
   readonly seat: Seat;
   readonly count: number;
   readonly opened: readonly DominoTile[];
@@ -160,17 +163,21 @@ export function HeldTiles({ seat, count, opened, person, places, phone, locale }
   readonly places: TablePlaces;
   readonly phone: boolean;
   readonly locale: Locale;
+  readonly isTurn?: boolean;
 }) {
   const at = heldRects(places, seat, count, opened.length);
   const back = person.loadout?.back;
+  const crest = useWornCrest(person.loadout)?.code;
   return (
     <>
       {at.open.map((r, nth) => (
         <OpenClassicTile key={tileKey(opened[nth]!)} tile={opened[nth]!} person={person} place={r} phone={phone} locale={locale} />
       ))}
-      {at.backs.map((r, nth) => (
-        <ClassicBack key={nth} back={back} place={r} phone={phone} />
-      ))}
+      {!phone && isFrozenCrest(back) ? (
+        <FrozenHand spots={at.backs.map(({ x, y }) => ({ left: x, top: y }))} turn={TURNS[seat]} crest={crest} isTurn={isTurn} />
+      ) : (
+        at.backs.map((r, nth) => <ClassicBack key={nth} back={back} place={r} phone={phone} />)
+      )}
     </>
   );
 }
@@ -183,7 +190,7 @@ function OpenClassicTile({ tile, person, place, phone, locale }: { readonly tile
   const back = phone ? { x: 0, y: 0, w: short, h: long } : { x: (short - BACK_WIDTH) / 2, y: 0, w: BACK_WIDTH, h: long };
   return (
     <TurnedUp labels={{ localeCode: locale }} name={person.name} tile={tile} lying={place.w > place.h} className="classicTurned" style={{ ...box(place), fontSize: short }}>
-      <ClassicBack back={person.loadout?.back} place={back} phone={phone} />
+      <ClassicBack back={person.loadout?.back} crest={useWornCrest(person.loadout)?.code} place={back} phone={phone} />
       <ClassicTile first={tile.side1} second={tile.side2} look={person.loadout} />
     </TurnedUp>
   );
@@ -221,7 +228,7 @@ export function OtherSeat({
   return (
     <div className="classicSeat" data-seat={seat}>
       <Profile look={look} at={seat} place={place.profile} phone={phone} active={active} chip={chip} count={phone && !faceUp ? countOf(hand) : null} />
-      {faceUp ? <OpenTiles hand={hand} stack={place.open} look={look.person.loadout} /> : <HeldTiles seat={seat} count={countOf(hand)} opened={opened} person={look.person} places={places} phone={phone} locale={locale} />}
+      {faceUp ? <OpenTiles hand={hand} stack={place.open} look={look.person.loadout} /> : <HeldTiles seat={seat} count={countOf(hand)} opened={opened} person={look.person} places={places} phone={phone} locale={locale} isTurn={active} />}
     </div>
   );
 }

@@ -492,3 +492,204 @@
   transform: rotate(90deg);
 }
 
+
+/* ---- Frozen Crest: a hand is one stone (components/crystal/, lib/crystal/). A length here is in pixels of a tile 80 wide; what is drawn smaller as a whole sets --piece-px. ---- */
+
+.frozenHand,
+.frozenAir {
+  display: contents;
+}
+
+.frozenHand,
+.frozenDeal {
+  pointer-events: none;
+}
+
+/* Of the light and the rime nothing may be moved by the effects of a table: they look for the tiles alone. */
+.frozenSlab,
+.frozenSlab > i,
+.frozenAlong,
+.frozenPlace,
+.frozenRime,
+.frozenRime span,
+.frozenRime i,
+.frozenGap,
+.frozenDeal,
+.frozenDealt,
+.frozenFlying,
+.frozenBreaks,
+.crystalSplinter {
+  position: absolute;
+}
+
+/* Always standing: a tile that lies is turned, as the hand it is in. */
+.frozenSlab {
+  top: calc(50% - 72 * var(--piece-px, 1px));
+  left: calc(50% - 40 * var(--piece-px, 1px));
+  width: calc(80 * var(--piece-px, 1px));
+  height: calc(144 * var(--piece-px, 1px));
+}
+
+/* There a tile is one em wide. */
+.pyrFaceDown .frozenTile {
+  --piece-px: 0.0125em;
+}
+
+.frozenTile .frozenSlab[data-turn="90"] {
+  rotate: 90deg;
+}
+
+.frozenTile .frozenSlab[data-turn="-90"] {
+  rotate: -90deg;
+}
+
+.frozenSlab > i,
+.frozenRime i,
+.crystalSplinter {
+  background-repeat: no-repeat;
+}
+
+/* Its light: seen while its player has the turn, and in the light that goes over the hand. */
+.frozenCore {
+  opacity: 0;
+}
+
+.frozenHand[data-lit] > .frozenTile .frozenCore {
+  opacity: 0.5;
+}
+
+/* Upright in every hand. */
+.frozenCrest {
+  top: calc(39.1 * var(--piece-px, 1px));
+  left: calc(8 * var(--piece-px, 1px));
+  width: calc(64 * var(--piece-px, 1px));
+  height: calc(64 * var(--piece-px, 1px));
+  background-size: contain;
+  filter: drop-shadow(0 1px 3px rgb(var(--shadow-rgb) / 0.95));
+}
+
+.frozenSlab[data-turn="90"] > .frozenCrest {
+  rotate: -90deg;
+}
+
+.frozenSlab[data-turn="-90"] > .frozenCrest {
+  rotate: 90deg;
+}
+
+/* On a hand that lies the crystals would come from its side, and bite into it: there it stands before them. */
+.frozenSlab[data-turn] > .frozenCrest {
+  z-index: 1;
+}
+
+/* What lies along the stone, from its left end. */
+.frozenAlong {
+  width: 0;
+  height: 0;
+}
+
+.frozenAlong[data-turn="90"] {
+  rotate: 90deg;
+  transform-origin: 0 0;
+}
+
+.frozenAlong[data-turn="-90"] {
+  rotate: -90deg;
+  transform-origin: 0 0;
+}
+
+.frozenPlace {
+  top: 0;
+  width: 80px;
+  height: 144px;
+}
+
+/* A window of light, and in it the lit stone, which goes the other way and so stands still. */
+.frozenLight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 300px;
+  height: 144px;
+  overflow: hidden;
+  opacity: 0;
+  mask-image: linear-gradient(100deg, transparent 8%, #000 46%, #000 54%, transparent 92%);
+}
+
+.frozenLit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 620px;
+  height: 144px;
+}
+
+.frozenLit .frozenCore {
+  opacity: 1;
+}
+
+.frozenLit .frozenCrest {
+  filter: brightness(1.35) saturate(1.1);
+}
+
+.frozenLit .frozenFront {
+  filter: brightness(1.7);
+}
+
+/* The tiles are thrown about by a slam: the light would stay where they lay. */
+.frozenHand:has(> .frozenTile[style*="will-change"]) .frozenLight {
+  visibility: hidden;
+}
+
+.frozenRime {
+  top: 0;
+  width: 80px;
+  height: 144px;
+  overflow: hidden;
+  border-radius: 9px;
+}
+
+.frozenRime span {
+  inset: 0;
+}
+
+.frozenRimeHalf + .frozenRimeHalf {
+  rotate: 180deg;
+}
+
+.frozenRimeGrows {
+  transform-origin: 50% 0;
+}
+
+.frozenGap {
+  top: -3px;
+  left: -22px;
+  width: 44px;
+  height: 150px;
+  background: radial-gradient(50% 50% at 50% 50%, #fff 0, #e7a6ff 18%, rgb(150 50 255 / 0.75) 40%, transparent 72%);
+}
+
+.frozenFlying {
+  z-index: 5;
+  width: 80px;
+  height: 144px;
+}
+
+.frozenBreaks {
+  z-index: 6;
+  width: 0;
+  height: 0;
+}
+
+/* Over the hand it lies on, a phone's too (`.mpmTile`). */
+.frozenDeal {
+  z-index: 6;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+.frozenDealt {
+  width: 80px;
+  height: 144px;
+}

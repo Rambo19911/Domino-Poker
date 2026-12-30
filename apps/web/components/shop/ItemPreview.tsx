@@ -3,11 +3,13 @@ import type { ComponentType } from "react";
 
 import type { Locale } from "../../lib/i18n";
 import { shownTitle } from "../../lib/auth/titleLabel";
+import { piecesOf } from "../../lib/crystal/frozenCrest";
 import { LOGO_SRC } from "../../lib/site";
 import { EmblemPicture } from "../../lib/store/EmblemPicture";
 import { useEarnedTitle, useLoadout } from "../../lib/store/LoadoutContext";
 import { artPath, isDrawn, picturePath, sageLoopPath, scrimStyle, themeArt } from "../../lib/store/shopArt";
 import { tableEmblem } from "../../lib/store/tableEmblem";
+import { useWornCrest } from "../../lib/teams/useWornCrest";
 import { MotionOfLook } from "../background/BackgroundMotion";
 import { DominoTileView, HiddenTile } from "../DominoTileView";
 import { LivePicture } from "../live/LivePicture";
@@ -81,9 +83,10 @@ function BannerPreview({ item, player }: PreviewProps) {
 /** The player's place at a computer's table, as the others see it: tiles face down beside the avatar, in the frame worn now. */
 function BackPreview({ item, player }: PreviewProps) {
   const worn = useLoadout();
+  const crest = useWornCrest(worn)?.code;
   return (
     <div className="shopSeat">
-      {[0, 1].map((tile) => <HiddenTile key={tile} orientation="vertical" back={item?.id} />)}
+      {piecesOf(2).map((piece) => <HiddenTile key={piece} orientation="vertical" back={item?.id} crest={crest} piece={piece} />)}
       <PlayerAvatar place="table" src={player.avatarSrc} loadout={worn} name={player.name} />
     </div>
   );

@@ -52,7 +52,7 @@ describe("what a parcel of the server says", () => {
     for (const { id, kind } of REWARDS.filter(({ id }) => id.startsWith("reward.title.") && !/lord|host/u.test(id))) expect(notes[id], `${id} ${kind}`).toBe("New title. Won in the Boss Arena");
   });
 
-  it("is of a thing that a team's crystal opened its name, its still picture, the level, and while they are in which team it is theirs", () => {
+  it("is of a thing that a team's crystal opened its name, its picture, the level, and while they are in which team it is theirs", () => {
     expect(sayingOf(parcel({ of: "crystalBack", team: "Night Owls", level: 23 }, "reward.frame.living"))!("en")).toEqual({
       item: { name: "Living Frame", picture: "/assets/teams/bonus/B03-living-frame.avif" },
       why: "Your crystal reached level 23",
@@ -61,7 +61,7 @@ describe("what a parcel of the server says", () => {
     for (const { code: locale } of locales) {
       for (const { id, name, level } of CRYSTAL_BONUSES) {
         const { item, why, note } = sayingOf(parcel({ of: "crystalBack", team: LONGEST, level }, id))!(locale);
-        expect(item).toEqual({ name, picture: expect.stringMatching(/^\/assets\/teams\/bonus\/B\d\d-[a-z-]+\.avif$/u) });
+        expect(item).toEqual({ name, picture: expect.stringMatching(/^\/assets\/(?:teams\/bonus\/B\d\d-[a-z-]+\.avif|shop\/[a-z-]+\/[a-z-]+\.webp)$/u) });
         expect(why, locale).toContain(String(level));
         expect(note, locale).toContain(LONGEST);
         expect(`${why} ${note}`, locale).not.toMatch(/[{}]|undefined/u);

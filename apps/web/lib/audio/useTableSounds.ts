@@ -4,6 +4,7 @@ import type { PublicLoadout } from "@domino-poker/shared";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 import { effectsAllowed } from "../effects/motion";
+import { tellDeal } from "../slam/dealt";
 import type { SlamCue } from "../slam/player";
 import { useUniformTiles } from "../uniformTiles";
 import type { AudioSettings } from "../useAudioSettings";
@@ -93,10 +94,13 @@ function useIsOpening(moment: TableMoment | null): boolean {
   return isOpening.current;
 }
 
-/** They come with a picture that moves, and so not for who wants less motion. */
+/** They come with a picture that moves, and so not for who wants less motion. What is drawn over a deal begins with its sound. */
 function playBonus({ cue, heard, tone }: SlamCue, { looks, emblem, isOpening, isUniform }: BonusTable): void {
   if (!heard || !effectsAllowed()) return;
-  if (cue === "deal") for (const sound of dealSounds(looks, emblem, isOpening)) soundEffects.play(sound);
+  if (cue === "deal") {
+    tellDeal();
+    for (const sound of dealSounds(looks, emblem, isOpening)) soundEffects.play(sound);
+  }
   if (tone !== undefined && !isUniform) soundEffects.play("livingCrystal", { rate: tone });
 }
 

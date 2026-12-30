@@ -67,6 +67,12 @@ const BACK_COLORS: ReadonlyMap<string, string> = new Map([
   ["back.master-vault", "#2ee6b6"]
 ]);
 
+/** What the crystal of a team opens for the backs of the tiles: one stone for the whole hand, so its picture is a sheet of pieces (`lib/crystal/frozenCrest.ts`). */
+const FROZEN_CREST = "reward.back.frozen-crest";
+export const FROZEN_CREST_SHEET = `${ROOT}/back/frozen-crest.webp`;
+const FROZEN_CREST_COLOR = "#7a35d8";
+export const isFrozenCrest = (id: string | undefined): boolean => id === FROZEN_CREST;
+
 /** What a sound pack is made to sound like: tiles of a material (its item in the store), or chips. */
 const SOUND_ARTS: ReadonlyMap<string, SoundArt> = new Map([
   ["sound.wood", { material: "mat.walnut" }],
@@ -135,7 +141,7 @@ export function lookName(kind: StoreItemKind, id: string | undefined): string | 
 
 /** The picture of an item, or `undefined` for one that has none. Sticker packs: `stickersOf`. */
 export function artPath(id: string): string | undefined {
-  return ART_PATHS.get(withoutReward(id));
+  return isFrozenCrest(id) ? FROZEN_CREST_SHEET : ART_PATHS.get(withoutReward(id));
 }
 
 const BONUSES = "/assets/teams/bonus";
@@ -145,7 +151,6 @@ const BONUSES = "/assets/teams/bonus";
  * itself. Whoever draws a look takes its line out, and from then on it is shown as all of its kind are.
  */
 const STILLS: ReadonlyMap<string, string> = new Map([
-  ["reward.back.frozen-crest", `${BONUSES}/B01-frozen-crest.avif`],
   ["reward.plate.crystal", `${BONUSES}/B02-crystal-nameplate.avif`],
   ["reward.frame.living", `${BONUSES}/B03-living-frame.avif`],
   ["reward.emblem.crest-hologram", `${BONUSES}/B04-crest-hologram.avif`],
@@ -165,9 +170,12 @@ export function stillOf(id: string): string | undefined {
 /** The game draws the item itself, as it draws every standard look (null). */
 export const isDrawn = (item: StoreItem | null): boolean => item === null || stillOf(item.id) === undefined;
 
+/** One tile of the stone: its sheet is no picture to look at, and only who wears it needs it. */
+const FROZEN_CREST_TILE = `${ROOT}/back/frozen-crest-tile.webp`;
+
 /** What an item is shown by where it stands by itself: in the store, and in its box. */
 export function picturePath(id: string): string | undefined {
-  return stillOf(id) ?? artPath(id);
+  return isFrozenCrest(id) ? FROZEN_CREST_TILE : (stillOf(id) ?? artPath(id));
 }
 
 /** A title with a sign of its own, as the stylesheet knows its look (`data-title`); `undefined` for one that is plain words. */
@@ -266,7 +274,7 @@ export function framePath(id: string, width: number): string | undefined {
 export const SMALL_FRAME_PATHS: readonly string[] = [...FRAMES.keys()].flatMap((id) => framePath(id, 0) ?? []);
 
 export function backColor(id: string): string | undefined {
-  return BACK_COLORS.get(withoutReward(id));
+  return isFrozenCrest(id) ? FROZEN_CREST_COLOR : BACK_COLORS.get(withoutReward(id));
 }
 
 export interface BackArt {

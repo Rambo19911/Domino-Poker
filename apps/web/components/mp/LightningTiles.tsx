@@ -11,6 +11,7 @@ import { formatTemplate } from "../../lib/mp/seatLabel";
 import { has } from "../../lib/slam/strike";
 import type { ShownLightning } from "../../lib/slam/useLanding";
 import { lightningTexts } from "../../lib/store/texts";
+import { useWornCrest } from "../../lib/teams/useWornCrest";
 import { DominoTileView, HiddenTile } from "../DominoTileView";
 
 /**
@@ -43,7 +44,7 @@ export function TurnedUp({ labels, name, tile, lying = false, className = "", st
 export function OpenTile({ look, ...shown }: OpenTileProps & { readonly look: PublicLoadout | undefined }) {
   return (
     <TurnedUp {...shown}>
-      <HiddenTile orientation="vertical" back={look?.back} />
+      <HiddenTile orientation="vertical" back={look?.back} crest={useWornCrest(look)?.code} />
       <DominoTileView tile={shown.tile} look={look} />
     </TurnedUp>
   );
