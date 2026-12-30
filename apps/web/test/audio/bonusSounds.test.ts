@@ -135,6 +135,10 @@ describe("the ceiling for the sounds of the bonuses", () => {
     expect(await loudnesses(["frozenCrest", "crestHologram", "slamBreath", "slamStrike", "livingCrystal", "crystalVictoryFrost", "crystalVictory", "crystalEye"], 10)).toEqual(Array.from({ length: 8 }, () => 1));
   });
 
+  it("leaves the glass of a tile as it is, 10 dB under its knock: four who wear Living Crystal would not hear the fourth", async () => {
+    expect(await loudnesses(["livingCrystal", "livingCrystal", "livingCrystal", "livingCrystal"], 900)).toEqual([1, 1, 1, 1]);
+  });
+
   it("holds for no other sound of the game", async () => {
     expect(await loudnesses(["tilePlaced", "tilePlaced", "tilePlaced", "trickComplete", "trickComplete"], 300)).toEqual([1, 1, 1, 1, 1]);
   });

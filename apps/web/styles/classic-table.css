@@ -59,6 +59,10 @@
   background-size: auto, auto, auto, 2.375em;
 }
 
+.classicTile:where([data-mat="living-crystal"]) {
+  background-size: auto, 2.375em;
+}
+
 .classicTile:where([data-mat="gold"]) {
   background-size: auto;
 }

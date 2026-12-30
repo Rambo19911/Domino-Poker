@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { getFullSet, type DominoTile } from "@domino-poker/core";
-import { STORE_CATALOG } from "@domino-poker/shared";
+import { REWARDS, STORE_CATALOG } from "@domino-poker/shared";
 import { cleanup, render } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,7 +12,8 @@ import { DominoTileView } from "../components/DominoTileView";
 import { artPath } from "../lib/store/shopArt";
 import { tileLook } from "../lib/tileLook";
 
-const MATERIALS = STORE_CATALOG.filter(({ kind }) => kind === "tile_material").map(({ id }) => id);
+const MATERIALS = [...STORE_CATALOG, ...REWARDS].filter(({ kind }) => kind === "tile_material").map(({ id }) => id);
+const nameOf = (id: string): string => id.replace(/^(?:reward\.)?mat\./u, "");
 const JADE = { material: "mat.jade" };
 const PLAIN: DominoTile = { side1: 2, side2: 5 };
 const TRUMP: DominoTile = { side1: 1, side2: 6 };
@@ -40,8 +41,8 @@ describe("the look of a tile", () => {
   });
 
   it("is of the material its player chose", () => {
-    expect(MATERIALS).toHaveLength(6);
-    for (const id of MATERIALS) expect(tileLook(PLAIN, "open", { material: id }).material?.name).toBe(id.replace("mat.", ""));
+    expect(MATERIALS).toHaveLength(7);
+    for (const id of MATERIALS) expect(tileLook(PLAIN, "open", { material: id }).material?.name).toBe(nameOf(id));
   });
 
   it.each([undefined, {}, { material: undefined }, { material: "mat.of-tomorrow" }, { material: "back.obsidian-hex" }, { material: "jade" }])(
@@ -101,7 +102,7 @@ describe("the stylesheet of a Classic tile", () => {
   const layers = (value: string) => value.replace(/\([^()]*(\([^()]*\)[^()]*)*\)/g, "").split(",").length;
 
   it.each(MATERIALS)("gives the picture, the face's last layer, the size of the tile: %s", (id) => {
-    const name = id.replace("mat.", "");
+    const name = nameOf(id);
     const face = read("tokens").match(new RegExp(`\\[data-mat="${name}"\\] \\{[^}]*--m-face:([^;]*);`))![1]!;
     const sizes = [...read("classic-table").matchAll(/^\.classicTile:where\(([^)]*)\) \{\s*background-size: ([^;]*);/gm)];
     const size = (sizes.find(([, which]) => which!.includes(`"${name}"`)) ?? sizes.find(([, which]) => which === "[data-mat]"))![2]!;
@@ -134,10 +135,10 @@ describe("a tile on the page", () => {
     expect(tile.querySelectorAll(".pip")).toHaveLength(7);
   });
 
-  it("the stylesheet has every material the store sells, with its picture", () => {
+  it("the stylesheet has every material there is, with its picture", () => {
     const css = readFileSync(join(import.meta.dirname, "../styles/tokens.css"), "utf8");
     for (const id of MATERIALS) {
-      const rule = css.match(new RegExp(`\\[data-mat="${id.replace("mat.", "")}"\\] \\{([^}]*--m-face[^}]*)\\}`))?.[1];
+      const rule = css.match(new RegExp(`\\[data-mat="${nameOf(id)}"\\] \\{([^}]*--m-face[^}]*)\\}`))?.[1];
       expect(rule, id).toBeDefined();
       const picture = artPath(id);
       if (picture === undefined) expect(rule, id).not.toContain("url(");

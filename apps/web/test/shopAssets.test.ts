@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { CRYSTAL_BONUSES, getWearable, REWARDS, STORE_CATALOG, SUPPORT_HUMAN_ITEM_ID, type StoreItemKind } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { artPath, artPathsOf, backArt, backColor, cardPicture, clubScenePath, frameArt, lookName, picturePath, stickerPath, stickersOf, stillOf, themeArt } from "../lib/store/shopArt";
+import { artPath, artPathsOf, backArt, backColor, cardPicture, clubScenePath, frameArt, LIVING_PICTURES, lookName, picturePath, stickerPath, stickersOf, stillOf, themeArt } from "../lib/store/shopArt";
 
 const stickerPaths = (pack: string): readonly string[] => stickersOf(pack).map(stickerPath);
 
@@ -242,7 +242,15 @@ const FILES: readonly ShopFile[] = [
   { file: "material/obsidian.webp", maxKB: 50, size: [512, 512] },
   { file: "material/jade.webp", maxKB: 50, size: [512, 512] },
   { file: "material/marble.webp", maxKB: 50, size: [512, 512] },
-  { file: "material/crystal.webp", maxKB: 50, size: [512, 512] }
+  { file: "material/crystal.webp", maxKB: 50, size: [512, 512] },
+  { file: "material/living-crystal.webp", maxKB: 16, size: [512, 512] },
+  // The light and the stone of a tile that is alive: all of it to 170 KB.
+  { file: "material/living-crystal-far.webp", maxKB: 37, size: [384, 384], alpha: true },
+  { file: "material/living-crystal-veil.webp", maxKB: 16, size: [320, 320], alpha: true },
+  { file: "material/living-crystal-near.webp", maxKB: 64, size: [400, 400], alpha: true },
+  { file: "material/living-crystal-gather.webp", maxKB: 22, size: [256, 256], alpha: true },
+  { file: "material/living-crystal-glass.webp", maxKB: 26, size: [512, 512], alpha: true },
+  { file: "material/living-crystal-face.webp", maxKB: 5, size: [228, 420], alpha: true }
 ];
 
 interface ImageHeader {
@@ -400,8 +408,16 @@ describe("shop art", () => {
     expect(artPathsOf("victory").filter((path) => path.includes("crystal-victory"))).toEqual([]);
   });
 
+  it("shows Living Crystal by its tile where it stands by itself, and loads what lives in it ahead with nothing of its kind", () => {
+    const worn = "reward.mat.living-crystal";
+    expect([stillOf(worn), artPath(worn), picturePath(worn)]).toEqual([undefined, "/assets/shop/material/living-crystal.webp", "/assets/teams/bonus/B07-living-crystal.avif"]);
+    expect(isPublicFile(picturePath(worn))).toBe(true);
+    expect(Object.values(LIVING_PICTURES).filter((path) => !isPublicFile(path))).toEqual([]);
+    expect(artPathsOf("mat").filter((path) => /living-crystal-/u.test(path))).toEqual([]);
+  });
+
   it("has a still picture for all that the crystal of a team opens and the game does not draw yet, small enough to come as it is asked for, and none for anything else", () => {
-    const drawn = ["reward.back.frozen-crest", "reward.plate.crystal", "reward.emblem.crest-hologram", "reward.slam.crystal", "reward.entrance.grand", "reward.victory.crystal", "reward.theme.crystal-cave"];
+    const drawn = ["reward.back.frozen-crest", "reward.plate.crystal", "reward.emblem.crest-hologram", "reward.slam.crystal", "reward.entrance.grand", "reward.mat.living-crystal", "reward.victory.crystal", "reward.theme.crystal-cave"];
     const toCome = CRYSTAL_BONUSES.filter(({ id }) => !drawn.includes(id));
     for (const { id } of toCome) {
       const still = stillOf(id);

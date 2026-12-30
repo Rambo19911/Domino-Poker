@@ -9,7 +9,7 @@ export function VaultTile({ tile, vault, lit = false }: { readonly tile: DominoT
   const { material } = useLoadout();
   return (
     <span className="vaultTile">
-      <DominoTileView tile={tile} look={{ material, vault, onShow: true }} />
+      <DominoTileView tile={tile} isStill look={{ material, vault, onShow: true }} />
       {/* A new one for each level: its light passes once. */}
       {lit ? <span key={vaultLevel(vault, tile)} className="vaultShine" /> : null}
     </span>

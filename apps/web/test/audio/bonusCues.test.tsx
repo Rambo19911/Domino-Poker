@@ -7,6 +7,7 @@ import { soundEffects } from "../../lib/audio/soundEffects";
 import type { TableMoment } from "../../lib/audio/tableMoment";
 import { useCueSounds } from "../../lib/audio/useTableSounds";
 import { onOpening } from "../../lib/slam/dealt";
+import { LIVING_PICTURES } from "../../lib/store/shopArt";
 import type { SlamCue } from "../../lib/slam/player";
 import { setUniformTiles } from "../../lib/uniformTiles";
 import { wantMotion } from "../slam/table";
@@ -81,6 +82,15 @@ describe("the sounds of the bonuses worn at a table", () => {
     expect(loaded).toEqual([]);
     show(dealt, [undefined, { entrance: "reward.entrance.grand" }]);
     expect(loaded).toEqual(["grandEntrance"]);
+  });
+
+  it("bring the light of the tiles with them where somebody has Living Crystal, before the first of them is played", () => {
+    const asked: string[] = [];
+    vi.stubGlobal("Image", class { set src(address: string) { asked.push(address); } decode = async () => undefined; });
+    const { show } = table([{ material: "mat.crystal" }, undefined]);
+    expect(asked).toEqual([]);
+    show(dealt, [{ material: "mat.crystal" }, { material: "reward.mat.living-crystal" }]);
+    expect([asked, loaded]).toEqual([Object.values(LIVING_PICTURES), ["livingCrystal"]]);
   });
 });
 

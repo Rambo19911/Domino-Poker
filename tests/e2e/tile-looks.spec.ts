@@ -9,6 +9,7 @@ import { fullLine } from "../../apps/web/test/classic/lines";
 import { eventFrame, human, listFrame, playingTable, roomFrame, stateFrame } from "../../apps/web/test/classic/rooms/frames";
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { serverPort } from "./ports";
+import { difference, type Lab, leastContrast, measure, type Measured, painted } from "./tile-contrast";
 
 // What a tile is made of never hides what the game says of it. Measured in the picture the
 // browser draws, on the page that shows every material in every state
@@ -21,12 +22,10 @@ import { serverPort } from "./ports";
 
 const isTold = process.env.TILE_NUMBERS !== undefined;
 
-const MATERIALS = ["Walnut", "Obsidian", "Jade", "Marble", "Crystal", "Forged Gold"] as const;
+const MATERIALS = ["Walnut", "Obsidian", "Jade", "Marble", "Crystal", "Forged Gold", "Living Crystal"] as const;
+const idOf = (look: (typeof MATERIALS)[number]): string => ({ "Forged Gold": "mat.gold", "Living Crystal": "reward.mat.living-crystal" })[look as string] ?? `mat.${look.toLowerCase()}`;
 const THEMES = ["default", "twilight", "rain", "pop-out", "confetti", "bubbles", "luminous"] as const;
 const ROOMS = ["sp", "mp"] as const;
-
-/** Text a player reads; a hand that waits is a little quieter; a tile that may not be played is only counted, like a drawing. */
-const leastContrast = (name: string): number => (name.endsWith("off") ? 3 : name.endsWith("wait") ? 4 : 4.5);
 
 // As sharp as a phone's screen: a pip there is 4 px wide, and its edge would be all that is measured.
 // The page comes whole from the server; without its scripts nothing is drawn over it and nothing puts back what a test changes.
@@ -35,98 +34,6 @@ test.use({ deviceScaleFactor: 3, javaScriptEnabled: false });
 async function open(page: Page, theme: string = "default", room: string = "sp", game: string = "poker", show: string = "looks"): Promise<void> {
   await page.goto(`/dev/tile-looks?theme=${theme}&room=${room}&game=${game}&show=${show}`);
   await painted(page);
-}
-
-/** The tiles' pictures are there and drawn. A part that was put aside asks for its own again when it is shown. */
-async function painted(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    const layers = [...document.querySelectorAll("[data-mat], [data-vault]")].flatMap((tile) => [getComputedStyle(tile), getComputedStyle(tile, "::before")]);
-    const pictures = layers.flatMap(({ backgroundImage }) => [...backgroundImage.matchAll(/url\("([^"]+)"\)/g)].map(([, src]) => src!));
-    await Promise.all([...new Set(pictures)].map((src) => Object.assign(new Image(), { src }).decode()));
-  });
-}
-
-interface Measured {
-  /** Where the tile is on the page: its material, size and state. */
-  readonly name: string;
-  /** The pip that is the hardest to see, against the place beside it that is the most like it. */
-  readonly contrast: number;
-  /** The middle colours of the pips, the edge and the face, in CIE Lab. */
-  readonly pip: Lab;
-  readonly edge: Lab;
-  readonly face: Lab;
-  /** A trump's or an ace's line inside the edge, against the face beside it: half of the line is better seen than this. */
-  readonly line: number;
-}
-type Lab = readonly [number, number, number];
-
-const difference = (a: Lab, b: Lab): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-
-/** Measures the tiles of the looks chosen, Domino Poker's or Classic's, in one screenshot of the page. */
-async function measure(page: Page, looks: string, kind: ".dominoTile" | ".classicTile" = ".dominoTile"): Promise<Measured[]> {
-  const tiles = page.locator(`${looks} [data-state] ${kind}`);
-  // A picture of the whole page takes a computer without a graphics card many seconds: what is not measured is put aside.
-  await tiles.evaluateAll((all) => {
-    for (const part of document.querySelectorAll<HTMLElement>("[data-look], [data-size], [data-state]")) part.hidden = !all.some((tile) => part.contains(tile));
-    document.head.insertAdjacentHTML("beforeend", "<style>[hidden] { display: none !important }</style>");
-  });
-  await painted(page);
-  const picture = (await page.screenshot({ animations: "disabled", fullPage: true })).toString("base64");
-  return tiles.evaluateAll(async (tiles, data) => {
-    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const context = canvas.getContext("2d", { willReadFrequently: true })!;
-    context.drawImage(bitmap, 0, 0);
-    const linear = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
-    const mean = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
-    type Pixel = readonly [number, number, number];
-    const light = ([r, g, b]: Pixel) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    const lab = (found: readonly Pixel[]): [number, number, number] => {
-      const [r, g, b] = [0, 1, 2].map((channel) => mean(found.map((pixel) => pixel[channel]!))) as [number, number, number];
-      const root = (value: number) => (value > 0.008856 ? Math.cbrt(value) : 7.787 * value + 16 / 116);
-      const [x, y, z] = [(0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505, light([r, g, b]), (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089].map(root) as [number, number, number];
-      return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
-    };
-    return tiles.map((tile) => {
-      const box = tile.getBoundingClientRect();
-      const [left, top] = [Math.floor((box.left + scrollX) * devicePixelRatio), Math.floor((box.top + scrollY) * devicePixelRatio)];
-      const [width, height] = [Math.ceil(box.width * devicePixelRatio), Math.ceil(box.height * devicePixelRatio)];
-      const { data: bytes } = context.getImageData(left, top, width, height);
-      const pixel = (x: number, y: number) => [0, 1, 2].map((channel) => linear(bytes[(y * width + x) * 4 + channel]! / 255)) as unknown as Pixel;
-      const pips = [...tile.querySelectorAll(".pip, .classicHalf i.on")].map((pip) => {
-        const at = pip.getBoundingClientRect();
-        const r = (at.width / 2) * devicePixelRatio;
-        return { x: (at.left + scrollX) * devicePixelRatio - left + r, y: (at.top + scrollY) * devicePixelRatio - top + r, r };
-      });
-      type Pip = (typeof pips)[number];
-      const away = (pip: Pip, x: number, y: number) => Math.hypot(x + 0.5 - pip.x, y + 0.5 - pip.y) / pip.r;
-      /** Every pixel from `from` to `to` radii away from the pip's middle, but not of another pip. */
-      const around = (pip: Pip, from: number, to: number): Pixel[] => {
-        const found: Pixel[] = [];
-        for (let y = Math.floor(pip.y - to * pip.r); y <= pip.y + to * pip.r; y++)
-          for (let x = Math.floor(pip.x - to * pip.r); x <= pip.x + to * pip.r; x++)
-            if (away(pip, x, y) >= from && away(pip, x, y) <= to && !pips.some((other) => other !== pip && away(other, x, y) < 1.6)) found.push(pixel(x, y));
-        return found;
-      };
-      const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-      const contrasts = pips.map((pip) => {
-        const own = mean(around(pip, 0, 0.5).map(light));
-        return Math.min(...around(pip, 1.6, 2.4).map((face) => contrast(own, light(face))));
-      });
-      const middle = Math.round(height / 4);
-      const across = (from: number) => Math.floor((from * box.width * devicePixelRatio) / 80);
-      const line = Array.from({ length: middle }, (_, at) => contrast(light(pixel(across(4), middle + at)), light(pixel(across(6.5), middle + at)))).sort((a, b) => a - b);
-      const place = (name: string) => tile.closest<HTMLElement>(`[data-${name}]`)?.dataset[name] ?? "";
-      return {
-        name: `${place("look")}, ${place("size")}, ${place("state")}`,
-        contrast: Math.min(...contrasts),
-        pip: lab(pips.flatMap((pip) => around(pip, 0, 0.5))),
-        edge: lab(Array.from({ length: middle }, (_, at) => pixel(across(1), middle + at))),
-        face: lab(pips.flatMap((pip) => around(pip, 1.6, 2.4))),
-        line: line[Math.floor(line.length / 2)]!
-      };
-    });
-  }, picture);
 }
 
 for (const look of MATERIALS) {
@@ -170,7 +77,7 @@ for (const look of MATERIALS) {
           sheet.append(copy);
         }
       document.querySelector("main")!.replaceChildren(sheet);
-    }, { look, shifts: getFullSet().map((tile) => tileLook(tile, "open", { material: `mat.${look === "Forged Gold" ? "gold" : look.toLowerCase()}` }).material!.shift) });
+    }, { look, shifts: getFullSet().map((tile) => tileLook(tile, "open", { material: idOf(look) }).material!.shift) });
     const measured = await measure(page, `[data-look="every ${look}"]`);
     expect(measured).toHaveLength(4 * 28);
     for (const state of ["plain", "ace", "off", "wait"]) {
@@ -218,7 +125,7 @@ for (const game of ["poker", "classic"] as const)
     test.setTimeout(120_000);
     const measured = await measureEngraved(page, game);
     const of = (material: string, engraving: string, size: string, state: string) => measured.find(({ name }) => name === `${material}, ${engraving}, ${size}, ${state}`);
-    expect(measured).toHaveLength(game === "poker" ? 3 * 12 + 7 * 3 * 4 * 4 : 3 * 20 + 7 * 3 * 4 * 3);
+    expect(measured).toHaveLength(game === "poker" ? 3 * 12 + 8 * 3 * 4 * 4 : 3 * 20 + 8 * 3 * 4 * 3);
     for (const { name, contrast } of measured) {
       const [material, , size, state] = name.split(", ") as [string, string, string, string];
       // On the standard tile, and where a pip is under 3 px, it is not all as clear without one either: an engraving takes nothing from it.

@@ -3,6 +3,7 @@
 import type { CSSProperties } from "react";
 
 import { useTileFace, type TileChoice, type TileMaterial, type TileState } from "../../lib/tileLook";
+import { LivingStone } from "../crystal/LivingStone";
 
 /** Which of a half's nine places hold a pip, for 0–6: the same faces as Domino Poker's tiles. */
 const FACES: readonly (readonly number[])[] = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
@@ -34,6 +35,7 @@ function partStyle({ x, y }: TileMaterial["part"]): CSSProperties {
  * opened hands' (no trump or ace colours: Classic has none). `look`: what the player
  * whose tile it is chose for it; `state` is drawn by the tile itself only on a
  * material or under an engraving: the standard one leaves it to what it lies in.
+ * `isAlive`: the light in a tile of Living Crystal moves; not where many lie.
  */
 export function ClassicTile({
   first,
@@ -42,6 +44,7 @@ export function ClassicTile({
   size,
   look,
   state = "open",
+  isAlive = false,
   className,
   style
 }: {
@@ -51,6 +54,7 @@ export function ClassicTile({
   readonly size?: number;
   readonly look?: TileChoice | undefined;
   readonly state?: TileState;
+  readonly isAlive?: boolean;
   readonly className?: string;
   readonly style?: CSSProperties;
 }) {
@@ -64,6 +68,7 @@ export function ClassicTile({
       {...(vault > 0 && { "data-vault": vault })}
       {...((material !== undefined || vault > 0) && { "data-st": state })}
     >
+      <LivingStone of={material} isAlive={isAlive} />
       <TileHalf pips={first} lying={lying} />
       <span className="classicDivider" />
       <TileHalf pips={second} lying={lying} />

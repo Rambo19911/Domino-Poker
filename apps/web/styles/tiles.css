@@ -693,3 +693,197 @@
   width: 80px;
   height: 144px;
 }
+
+/* ---- Living Crystal: light drifts in black stone (components/crystal/LivingStone.tsx, lib/crystal/livingCrystal.ts). A
+   length here is in pixels of a tile 80 wide, as of Frozen Crest. ---- */
+
+.dominoTile:where([data-mat="living-crystal"]) {
+  position: relative;
+  isolation: isolate;
+}
+
+.classicTile:where([data-mat="living-crystal"]) {
+  --piece-px: 0.0125em;
+  isolation: isolate;
+}
+
+/* Under what is engraved on the tile. It covers the tile's own picture. */
+.livingInside {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  overflow: hidden;
+  border-radius: calc(var(--radius-sm) - 2px);
+  background: var(--living-ground);
+  pointer-events: none;
+}
+
+.classicTile > .livingInside {
+  --rim: max(1px, 0.04em);
+  border-radius: calc(0.13em - var(--rim));
+}
+
+/* The stone of a tile that lies is turned with it. */
+.classicTile.lying > .livingInside {
+  inset: auto;
+  top: -0.5em;
+  left: 0.5em;
+  width: calc(1em - 2 * var(--rim));
+  height: calc(2em - 2 * var(--rim));
+  rotate: 90deg;
+}
+
+.livingInside[data-goes] {
+  opacity: 0;
+  transition: opacity 0.6s ease-in;
+}
+
+.livingInside :is(span, i) {
+  position: absolute;
+  display: block;
+}
+
+.livingSmoke,
+.livingGlass,
+.livingInside .livingFace {
+  inset: 0;
+}
+
+.livingSmoke {
+  transition: opacity 0.35s ease-out;
+}
+
+.livingCloud {
+  top: calc(50% - 142 * var(--piece-px, 1px));
+  left: calc(50% - 142 * var(--piece-px, 1px));
+  width: calc(284 * var(--piece-px, 1px));
+  height: calc(284 * var(--piece-px, 1px));
+  background-size: 100%;
+}
+
+/* Its clefts are others in each tile, as the part of the picture is on every material; the cut goes round each. */
+.livingClefts {
+  inset: 0;
+  opacity: 0.5;
+  background-position: var(--m-x, 0) var(--m-y, 0);
+  background-size: calc(190 * var(--piece-px, 1px));
+}
+
+.livingFace {
+  background-size: 100% 100%;
+}
+
+.livingGlass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--living-gleam);
+}
+
+/* The light that runs together, about the point where it does. */
+.livingPull,
+.livingBurst {
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+
+.livingPull {
+  transition:
+    opacity 0.3s ease-out,
+    transform 0.16s ease-out;
+}
+
+.livingGather {
+  top: calc(-60 * var(--piece-px, 1px));
+  left: calc(-60 * var(--piece-px, 1px));
+  width: calc(120 * var(--piece-px, 1px));
+  height: calc(120 * var(--piece-px, 1px));
+  background-size: 100%;
+}
+
+.livingInside[data-near] > .livingPull {
+  opacity: 0.94;
+}
+
+.livingInside[data-near] > .livingSmoke {
+  opacity: 0.55;
+}
+
+[data-mat="living-crystal"] .pip {
+  width: 9px;
+  height: 9px;
+  margin: -0.9px;
+}
+
+[data-mat="living-crystal"] :is(.pip, .classicHalf i) {
+  background: var(--living-pip);
+  box-shadow:
+    0 0 0 calc(1 * var(--piece-px, 1px)) var(--living-setting),
+    0 0 calc(3 * var(--piece-px, 1px)) calc(2.5 * var(--piece-px, 1px)) rgb(var(--living-shade-rgb) / 0.85);
+}
+
+[data-mat="living-crystal"] > :is(.tileDivider, .classicDivider) {
+  background: linear-gradient(90deg, var(--living-line));
+  box-shadow: 0 0 0 calc(1 * var(--piece-px, 1px)) var(--living-setting);
+}
+
+/* Classic's goes from edge to edge: only its long sides are set. */
+.classicTile[data-mat="living-crystal"] > .classicDivider {
+  box-shadow:
+    0 calc(-1 * var(--piece-px)) var(--living-setting),
+    0 var(--piece-px) var(--living-setting);
+}
+
+.classicTile.lying[data-mat="living-crystal"] > .classicDivider {
+  background: linear-gradient(var(--living-line));
+  box-shadow:
+    calc(-1 * var(--piece-px)) 0 var(--living-setting),
+    var(--piece-px) 0 var(--living-setting);
+}
+
+/* The halves of the tile once more over themselves, lit up. */
+.livingFlare {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: inherit;
+  padding: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.livingFlare > :is(.tileDivider, .classicDivider) {
+  visibility: hidden;
+}
+
+/* The glow round a pip is deep in colour, and no lighter than the clouds may be: it is counted through its own flare too. */
+[data-mat="living-crystal"] .livingFlare :is(.pip, .classicHalf i) {
+  background: var(--living-lit);
+  box-shadow:
+    0 0 0 calc(1.6 * var(--piece-px, 1px)) var(--living-setting),
+    0 0 calc(5 * var(--piece-px, 1px)) calc(3 * var(--piece-px, 1px)) rgb(var(--living-ember-rgb) / 0.42),
+    0 0 calc(13 * var(--piece-px, 1px)) calc(7 * var(--piece-px, 1px)) rgb(var(--living-glow-rgb) / 0.7);
+}
+
+/* The line that marks a trump or an ace has a dark bed: it is seen on the light too. */
+.dominoTile[data-mat="living-crystal"]:is([data-st~="trump"], [data-st~="ace"]) .livingGlass {
+  box-shadow:
+    inset 0 0 0 4.5px rgb(var(--living-shade-rgb) / 0.72),
+    inset 0 0 3px 5px rgb(var(--living-shade-rgb) / 0.35);
+}
+
+/* What may not be played has gone out: the light says which tiles are alive. While others play it is only lower. */
+[data-mat="living-crystal"][data-st~="wait"] {
+  filter: none;
+}
+
+[data-mat="living-crystal"][data-st~="wait"] .livingSmoke {
+  opacity: 0.62;
+}
+
+[data-mat="living-crystal"][data-st~="off"] :is(.livingSmoke, .livingPull) {
+  opacity: 0;
+}

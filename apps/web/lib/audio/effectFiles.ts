@@ -88,8 +88,9 @@ const STANDARD: EffectFiles = {
 const LOUDNESS: Readonly<Record<string, number>> = { "/assets/sounds/round_win.mp3": 0.26 };
 export const loudnessOf = (path: string): number => LOUDNESS[path] ?? 1;
 
-/** The gates of several players open one after another, the viewer's own last: that one must not be the softest (`playGate`). */
-const CROWDING: ReadonlySet<EffectName> = new Set(Object.values(BONUS_SOUNDS).flat().filter((name) => name !== "grandEntrance"));
+/** The gates of several players open one after another, the viewer's own last: that one must not be the softest (`playGate`). The glass of a tile is quiet as it is: the fourth in a trick would not be heard any more. */
+const NEVER_CROWD: ReadonlySet<EffectName> = new Set(["grandEntrance", "livingCrystal"]);
+const CROWDING: ReadonlySet<EffectName> = new Set(Object.values(BONUS_SOUNDS).flat().filter((name) => !NEVER_CROWD.has(name)));
 /** Heard more softly the sooner it follows itself at a table: several players of one team must not become noise. */
 export const isCrowding = (name: EffectName): boolean => CROWDING.has(name);
 

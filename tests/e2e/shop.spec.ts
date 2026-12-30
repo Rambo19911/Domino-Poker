@@ -506,10 +506,10 @@ test.describe("a material", () => {
         const account = newAccount();
         const dialog = await openStore(page, size, { language, account });
         await pickTab(dialog, language === "lv" ? "Materiāli" : "Materials");
-        await expect(dialog.locator(".shopCardArt > .dominoTile")).toHaveCount(7);
+        await expect(dialog.locator(".shopCardArt > .dominoTile")).toHaveCount(8);
         await expect(dialog.locator(".shopCardWord")).toHaveCount(0);
         await shoot(page, `materials-${language}`, size);
-        for (const [name, material] of [["Walnut", "walnut"], ["Marble", "marble"], ["Forged Gold", "gold"]] as const) {
+        for (const [name, material] of [["Walnut", "walnut"], ["Living Crystal", "living-crystal"], ["Marble", "marble"], ["Forged Gold", "gold"]] as const) {
           await card(dialog, name).click();
           const drawn = await panel(dialog).locator(".shopPreview").evaluate((element) => {
             const whole = element.getBoundingClientRect();

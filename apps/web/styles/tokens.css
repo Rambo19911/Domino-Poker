@@ -676,6 +676,24 @@
   --m-hi: #fff;
 }
 
+/* What a team's crystal opens (tiles.css): the picture is of the light as it stands. Its pips and its middle line are inlays of
+   light gold, each in a dark setting, so that no light touches them. */
+[data-mat="living-crystal"] {
+  --living-gleam: linear-gradient(128deg, #0000 34%, #cdb2ff1c 45%, #cdb2ff08 50%, #0000 58%);
+  --m-face: var(--living-gleam), url("/assets/shop/material/living-crystal.webp") var(--m-x, 0) var(--m-y, 0) / 190px;
+  --m-edge: #e2b75f;
+  --m-pip: #ffe9b0;
+  --m-hi: #0000;
+  --living-ground: #06020d;
+  --living-setting: #0b0414;
+  --living-shade-rgb: 8 2 16;
+  --living-pip: radial-gradient(circle at 36% 30%, #fffbe8, #ffe9ab 45%, #f3c869 82%, #d8a244);
+  --living-line: #c99643, #ffe9b0 30%, #ffe9b0 70%, #c99643;
+  --living-lit: #fffdf4;
+  --living-ember-rgb: 255 128 36;
+  --living-glow-rgb: 140 30 255;
+}
+
 /* On the two light ones the theme's accent would not be seen: theirs is the same colour, dark. */
 [data-mat="marble"],
 [data-mat="gold"] {

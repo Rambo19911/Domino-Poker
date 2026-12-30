@@ -1,7 +1,7 @@
 import { isAce, isTrump, normalizeTile, type DominoTile } from "@domino-poker/core";
 import { trumpsSparkle, vaultLevel, type VaultLevel } from "@domino-poker/shared";
 
-import { lookName, stillOf } from "./store/shopArt";
+import { isLivingCrystal, lookName, stillOf } from "./store/shopArt";
 import { useUniformTiles } from "./uniformTiles";
 
 /** `off`: it may not be played in this turn. `wait`: it is another player's turn. `pick`: the one that stands out from the hand. */
@@ -39,6 +39,8 @@ export interface TileMaterial {
   readonly part: Place;
   /** The same for a tile of Domino Poker's size: where the picture lies under it, in pixels. */
   readonly shift: Place;
+  /** Light lives in it, another in each of the 28: which of them it is. Missing: the material is a picture. */
+  readonly light?: number;
 }
 
 interface Place {
@@ -73,8 +75,9 @@ function tileFace(tile: DominoTile, choice: TileChoice | undefined): TileFace {
 function tileMaterial(tile: DominoTile, choice: TileChoice | undefined): TileMaterial | undefined {
   const name = materialName(choice?.material);
   if (name === undefined) return undefined;
-  const part = partOf(tile);
-  return { name, part, shift: { x: -Math.round(part.x * ROOM.x), y: -Math.round(part.y * ROOM.y) } };
+  const nth = numberOf(tile);
+  const part = partOf(nth);
+  return { name, part, shift: { x: -Math.round(part.x * ROOM.x), y: -Math.round(part.y * ROOM.y) }, ...(isLivingCrystal(choice?.material) && { light: nth }) };
 }
 
 function marksOf(tile: DominoTile, state: TileState): readonly TileMark[] {
@@ -91,13 +94,15 @@ function materialName(id: string | undefined): string | undefined {
 /** How far the picture (190 px, see `tokens.css`) can move under a tile (76 × 140 inside its edge) and still cover it. */
 const ROOM = { x: 110, y: 46 } as const;
 
+/** Which of the 28 tiles it is, from 0, whichever way round it is held. */
+function numberOf(tile: DominoTile): number {
+  const { side1: low, side2: high } = normalizeTile(tile);
+  return (high * (high + 1)) / 2 + low;
+}
+
 /**
  * Each of the 28 tiles shows its own part of the picture, or a hand would look like one tile
  * printed seven times. The two steps are those of the plane's golden ratio: they spread any
  * number of points evenly.
  */
-function partOf(tile: DominoTile): Place {
-  const { side1: low, side2: high } = normalizeTile(tile);
-  const place = (high * (high + 1)) / 2 + low;
-  return { x: (place * 0.7549) % 1, y: (place * 0.5698) % 1 };
-}
+const partOf = (nth: number): Place => ({ x: (nth * 0.7549) % 1, y: (nth * 0.5698) % 1 });

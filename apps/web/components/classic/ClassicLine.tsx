@@ -39,6 +39,7 @@ export function LaidTiles({
           second={spot.second}
           lying={spot.lying}
           look={spot.seat === undefined ? undefined : seats[spot.seat].person.loadout}
+          isAlive={i === last}
           style={corner(spot, tile)}
         />
       ))}

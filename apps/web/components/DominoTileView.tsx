@@ -6,6 +6,7 @@ import type { CSSProperties } from "react";
 import { backArt, isFrozenCrest } from "../lib/store/shopArt";
 import { useTileLook, type TileChoice, type TileMark } from "../lib/tileLook";
 import { FrozenTile } from "./crystal/FrozenTile";
+import { LivingStone } from "./crystal/LivingStone";
 
 /** The standard tile shows its state with its whole face. */
 const STANDARD_CLASS: Readonly<Record<TileMark, string>> = { trump: "trumpTile", ace: "aceTile", off: "disabledTile", wait: "disabledTile", pick: "" };
@@ -15,6 +16,7 @@ export function DominoTileView({
   isPlayable = true,
   isWaiting = false,
   isPicked = false,
+  isStill = false,
   look
 }: {
   readonly tile: DominoTile;
@@ -23,6 +25,8 @@ export function DominoTileView({
   readonly isWaiting?: boolean;
   /** The tile that stands out from the hand. Drawn by the tile itself only on a material: the standard one leaves it to what it lies in. */
   readonly isPicked?: boolean;
+  /** One of many, or a small one among words: the light in a tile of Living Crystal stands. */
+  readonly isStill?: boolean;
   /** What the player whose tile it is chose for it. */
   readonly look?: TileChoice | undefined;
 }) {
@@ -37,6 +41,7 @@ export function DominoTileView({
   };
   return (
     <span className={`dominoTile ${marks.map((mark) => STANDARD_CLASS[mark]).join("")}`} {...layers}>
+      <LivingStone of={material} isAlive={!isStill} />
       <TilePips tile={tile} />
       {/* No two of the eight trumps have as many pips: each twinkles in its own time. */}
       {spark ? <span className="trumpSpark" aria-hidden="true" style={{ animationDelay: `${(tile.side1 + tile.side2) * -0.37}s` }} /> : null}

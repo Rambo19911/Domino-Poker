@@ -68,7 +68,7 @@ export function ClassicHand({
             disabled={!can}
             onClick={() => onTap(one)}
           >
-            <ClassicTile first={one.side1} second={one.side2} look={look} state={!myTurn ? "wait" : !can ? "off" : lifted ? "pick" : "open"} />
+            <ClassicTile first={one.side1} second={one.side2} look={look} isAlive state={!myTurn ? "wait" : !can ? "off" : lifted ? "pick" : "open"} />
             {isCharged ? <ChargeMark /> : null}
           </button>
         );

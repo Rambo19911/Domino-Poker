@@ -81,6 +81,12 @@ describe("what is loaded ahead", () => {
     expect([partsIn("emblem.owl"), partsIn(undefined), partsIn("reward.emblem.crest-hologram", {}), partsIn("reward.emblem.crest-hologram", { crest: { ...crest, code: "x" } })]).toEqual([[], [], [], []]);
   });
 
+  it("brings the light of Living Crystal for who wears it, and for nobody else", () => {
+    const partsIn = (material: string | undefined) => assetsAhead({ ...GUEST, worn: material === undefined ? {} : { material } }).filter((path) => path.includes("living-crystal"));
+    expect(partsIn("reward.mat.living-crystal")).toEqual(["", "-far", "-veil", "-near", "-gather", "-glass", "-face"].map((part) => `/assets/shop/material/living-crystal${part}.webp`));
+    expect([partsIn("mat.crystal"), partsIn(undefined)]).toEqual([[], []]);
+  });
+
   it("has no still picture of what a team's crystal opens, not even for who wears it all: the lobby shows none of them", () => {
     const worn = Object.fromEntries(CRYSTAL_BONUSES.flatMap(({ kind, id }) => (loadoutPlace(kind) === undefined ? [] : [[loadoutPlace(kind), id]])));
     expect(Object.keys(worn)).toHaveLength(9);

@@ -3,6 +3,7 @@
 import type { PublicLoadout } from "@domino-poker/shared";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
+import { askForLight } from "../crystal/livingCrystal";
 import { effectsAllowed } from "../effects/motion";
 import { tellDeal, tellOpening } from "../slam/dealt";
 import { slamFx } from "../slam/effects";
@@ -71,12 +72,13 @@ interface BonusTable {
   readonly isUniform: boolean;
 }
 
-/** Loads the sounds of the bonuses worn at a table and the pictures of its slams, and gives what plays those that come with a deal or a tile. */
+/** Loads the sounds of the bonuses worn at a table and the pictures of its slams and its living tiles, and gives what plays those that come with a deal or a tile. */
 function useBonusSounds(moment: TableMoment | null, looks: Looks, emblem: string | undefined): (cue: SlamCue) => void {
   const worn = itemsOf(looks).join();
   useEffect(() => {
     const items = worn.split(",");
     for (const sound of bonusSounds(items)) soundEffects.loadSound(sound);
+    askForLight(items);
     if (tableEffects.on() && effectsAllowed()) for (const item of items) void slamFx(item)?.load?.();
   }, [worn]);
 

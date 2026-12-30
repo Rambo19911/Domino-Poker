@@ -12,7 +12,7 @@ import { WHEEL_PICTURES } from "../daily/wheelArt";
 import { badgeAssetPath } from "../leaderboard/badgeAsset";
 import { POT_CHEST_TIERS } from "../mp/potChest";
 import { PARCEL_PICTURES } from "../parcels/parcelFiles";
-import { artPath, artPathsOf, cardPicture, clubScenePath, COIN_PICTURE, isCrestHologram, sageLoopPath, SMALL_FRAME_PATHS, stickerPath, tabArtPath, themeArt } from "../store/shopArt";
+import { artPath, artPathsOf, cardPicture, clubScenePath, COIN_PICTURE, isCrestHologram, isLivingCrystal, LIVING_PICTURES, sageLoopPath, SMALL_FRAME_PATHS, stickerPath, tabArtPath, themeArt } from "../store/shopArt";
 import { onShow, SHOP_ITEMS, SHOP_TABS } from "../store/shopTabs";
 import { RING, ringAhead, type RingBonus } from "../teams/bonuses";
 import { SAFE } from "../teams/brand";
@@ -71,6 +71,9 @@ const capsOf = (drawn: readonly string[]): readonly string[] =>
 /** The hologram of a team's crest is made of its parts, as the table opens. */
 const crestInLight = ({ medallion, crest }: PublicLoadout): readonly string[] => (isCrestHologram(medallion) && crest !== undefined ? wornCrestParts(crest.code) : []);
 
+/** The light in the player's own tiles: they lie in every hand. */
+const tilesInLight = ({ material }: PublicLoadout): readonly string[] => (isLivingCrystal(material) ? Object.values(LIVING_PICTURES) : []);
+
 const parcelsOf = (hasAccount: boolean, files: EffectFiles): readonly string[] =>
   hasAccount ? [...PARCEL_PICTURES, ...PLACE_SOUNDS.parcel.flatMap((name) => files[name])] : [];
 
@@ -128,6 +131,7 @@ export function assetsAhead({ hasAccount, worn, sound, season, drawn, moves, isP
     ...capsOf(drawn),
     ...wornPictures,
     ...crestInLight(worn),
+    ...tilesInLight(worn),
     ...AVATAR_IDS.map(avatarFilePath),
     ...SMALL_FRAME_PATHS,
     ...artPathsOf("back"),

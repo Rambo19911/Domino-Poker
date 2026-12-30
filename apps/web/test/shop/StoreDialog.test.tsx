@@ -307,8 +307,8 @@ describe("what the crystal of a team opens", () => {
   const ALL = CRYSTAL_BONUSES.map((bonus, nth) => ({ ...bonus, tab: PLACES[nth]![0], section: PLACES[nth]![1] }));
   /** Those that the game draws by now are shown as all of their kind are, by a picture of the Store. */
   const [DRAWN, STILL] = [ALL.filter(({ id }) => stillOf(id) === undefined), ALL.filter(({ id }) => stillOf(id) !== undefined)];
-  const [PLATE, FRAME, ENTRANCE, EYE] = [ALL[1]!, ALL[2]!, ALL[5]!, ALL[9]!];
-  /** A nameplate is shown with the player's own name on it, all others by a picture. */
+  const [PLATE, FRAME, ENTRANCE, TILES, EYE] = [ALL[1]!, ALL[2]!, ALL[5]!, ALL[6]!, ALL[9]!];
+  /** A nameplate is shown with the player's own name on it, a material by a tile of it, all others by a picture. */
   const shownBy = (bonus: (typeof ALL)[number], name = user.username): string => (bonus === PLATE ? name : "");
   const open = async ({ tab, section, name }: (typeof ALL)[number]): Promise<void> => {
     await click(screen.getByRole("tab", { name: tab }));
@@ -329,7 +329,8 @@ describe("what the crystal of a team opens", () => {
       const isDrawn = DRAWN.includes(bonus);
       const picture = expect.stringMatching(isDrawn ? /^\/assets\/(?:shop\/[a-z-]+\/[a-z-]+\.webp|teams\/bonus\/B04-crest-hologram\.avif|seasons\/crystal-cave\/look-cup\.avif\?v=1)$/u : new RegExp(`^/assets/teams/bonus/B${String(bonus.level - 20).padStart(2, "0")}-[a-z-]+\\.avif$`, "u"));
       expect(card(bonus.name).textContent, bonus.name).toBe(`${shownBy(bonus, setup.balance === null ? "You" : undefined)}${bonus.name}LockedLevel ${bonus.level}`);
-      expect([...card(bonus.name).querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(bonus === PLATE ? [] : [picture]);
+      expect([...card(bonus.name).querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(bonus === PLATE || bonus === TILES ? [] : [picture]);
+      expect(card(bonus.name).querySelector('[data-mat="living-crystal"]') !== null, bonus.name).toBe(bonus === TILES);
       if (!isDrawn) expect([...panel().querySelectorAll(".shopPreview img")].map((img) => img.getAttribute("src"))).toEqual([picture]);
       expect(offer(), bonus.name).toEqual({ lines: [`Level ${bonus.level} of the team's crystal`], buttons: ["Locked (off)"] });
       expect(prices(), bonus.name).toBe(0);

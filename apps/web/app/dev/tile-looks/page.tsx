@@ -1,5 +1,5 @@
 import type { DominoTile } from "@domino-poker/core";
-import { STORE_CATALOG } from "@domino-poker/shared";
+import { REWARDS, STORE_CATALOG } from "@domino-poker/shared";
 import { notFound } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
 
@@ -17,10 +17,10 @@ import styles from "./tile-looks.module.css";
 // `?show=engravings` shows what the vault engraves on them: all of it on the standard tile,
 // and on each material a short row.
 
-/** One of the store's, and first the tile nobody has chosen anything for. */
+/** The store's and those that are won, and first the tile nobody has chosen anything for. */
 const LOOKS: readonly { readonly name: string; readonly look: TileChoice }[] = [
   { name: "Standard", look: {} },
-  ...STORE_CATALOG.filter(({ kind }) => kind === "tile_material").map(({ id, name }) => ({ name, look: { material: id } }))
+  ...[...STORE_CATALOG, ...REWARDS].filter(({ kind }) => kind === "tile_material").map(({ id, name }) => ({ name, look: { material: id } }))
 ];
 
 const ENGRAVINGS = ["silver", "gold", "relic"].map((name, at) => ({ name, vault: String(at + 1).repeat(28) }));
@@ -98,7 +98,7 @@ function ClassicMaterial({ name, look }: { readonly name: string; readonly look:
           {CLASSIC_HAND.map(({ name: shown, place, state }) => (
             <span key={shown} className={styles.place} data-state={shown} style={{ width: size, height: 2 * size }}>
               <span className={`classicHandTile ${place}`} style={{ fontSize: size }}>
-                <ClassicTile first={5} second={3} look={look} state={state} />
+                <ClassicTile first={5} second={3} look={look} isAlive state={state} />
               </span>
             </span>
           ))}
@@ -108,7 +108,7 @@ function ClassicMaterial({ name, look }: { readonly name: string; readonly look:
         <div key={size} className={styles.states} data-size={`line ${size}`}>
           {CLASSIC_LINE.map(({ name: shown, tile, lying, place }) => (
             <span key={shown} className={styles.place} data-state={shown} style={{ width: lying ? 2 * size : size, height: 2 * size }}>
-              <ClassicTile className={place} first={tile.side1} second={tile.side2} lying={lying} size={size} look={look} />
+              <ClassicTile className={place} first={tile.side1} second={tile.side2} lying={lying} size={size} look={look} isAlive={shown === "last"} />
             </span>
           ))}
         </div>

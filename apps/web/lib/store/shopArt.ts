@@ -93,6 +93,22 @@ export const CRYSTAL_STONES_SHEET = `${ROOT}/slam/crystal-stones.webp`;
 export const CRYSTAL_VICTORY_SHEET = `${ROOT}/victory/crystal-victory.webp`;
 export const CRYSTAL_ICE_PICTURES = [`${ROOT}/victory/crystal-victory-ice.avif`, `${ROOT}/victory/crystal-victory-broken.avif`] as const;
 
+/** What the crystal of a team opens for the faces of the tiles: black stone with light in it. A tile lies still with one picture, as of every material; these are for one that is alive (`lib/crystal/livingCrystal.ts`), and only who meets one loads them. */
+const LIVING_CRYSTAL = "reward.mat.living-crystal";
+const livingPicture = (part: string): string => `${ROOT}/material/living-crystal-${part}.webp`;
+export const LIVING_PICTURES = {
+  /** Its three clouds, the one between the two lights dark. */
+  far: livingPicture("far"),
+  veil: livingPicture("veil"),
+  near: livingPicture("near"),
+  /** The light as it runs together. */
+  gather: livingPicture("gather"),
+  /** What stands still over them: the clefts of the stone, and its polished cut. */
+  glass: livingPicture("glass"),
+  face: livingPicture("face")
+} as const;
+export const isLivingCrystal = (id: string | undefined): boolean => id === LIVING_CRYSTAL;
+
 /** What a sound pack is made to sound like: tiles of a material (its item in the store), or chips. */
 const SOUND_ARTS: ReadonlyMap<string, SoundArt> = new Map([
   ["sound.wood", { material: "mat.walnut" }],
@@ -118,7 +134,7 @@ const PICTURES: readonly { idPrefix: string; folder: string; names: readonly str
     "cosmic-club", "art-deco", "highroller", "aurora", "crystal-palace", "vault", "sanctuary", "eclipse",
     "amber-oak"
   ] },
-  { idPrefix: "mat", folder: "material", names: ["walnut", "obsidian", "jade", "marble", "crystal"] },
+  { idPrefix: "mat", folder: "material", names: ["walnut", "obsidian", "jade", "marble", "crystal", "living-crystal"] },
   { idPrefix: "gift", folder: "gift", names: [
     "espresso", "clover", "horseshoe", "rose", "bell", "truffles", "sundae", "cigar", "dice", "whiskey",
     "champagne", "mushroom", "watch", "one-one", "sapphire", "crown"
@@ -179,7 +195,6 @@ const BONUSES = "/assets/teams/bonus";
  */
 const STILLS: ReadonlyMap<string, string> = new Map([
   ["reward.frame.living", `${BONUSES}/B03-living-frame.avif`],
-  ["reward.mat.living-crystal", `${BONUSES}/B07-living-crystal.avif`],
   ["reward.eye.crystal", `${BONUSES}/B10-crystal-eye.avif`]
 ]);
 
@@ -193,14 +208,16 @@ export const isDrawn = (item: StoreItem | null): boolean => item === null || sti
 
 /**
  * Those that are not shown by themselves as they are on their card. Four are drawn out of a sheet: one tile of the stone, a
- * plate for its box, where nobody's name is on it, the hologram with a crest in it, and the gate as it stands open. Crystal
- * Cave is shown by views of the game, which would lie in the box with a frame round them.
+ * plate for its box, where nobody's name is on it, the hologram with a crest in it, and the gate as it stands open. Of Living
+ * Crystal it is a tile, and not the stone all are cut from. Crystal Cave is shown by views of the game, which would lie in the
+ * box with a frame round them.
  */
 const ALONE: ReadonlyMap<string, string> = new Map([
   [FROZEN_CREST, `${ROOT}/back/frozen-crest-tile.webp`],
   [CRYSTAL_PLATE, `${BONUSES}/B02-crystal-nameplate.avif`],
   [CREST_HOLOGRAM, `${BONUSES}/B04-crest-hologram.avif`],
   [GRAND_ENTRANCE, `${ROOT}/entrance/grand-entrance-open.webp`],
+  [LIVING_CRYSTAL, `${BONUSES}/B07-living-crystal.avif`],
   ["reward.theme.crystal-cave", `${BONUSES}/B09-crystal-cave.avif`]
 ]);
 

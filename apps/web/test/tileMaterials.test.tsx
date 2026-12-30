@@ -21,12 +21,6 @@ vi.mock("../lib/mobileStage", async (original) => ({
   ...(await original<typeof import("../lib/mobileStage")>()),
   useIsPhonePortrait: () => phone.portrait
 }));
-/** As when the game draws everything: no still picture stands for anything. */
-const all = vi.hoisted(() => ({ drawn: false }));
-vi.mock("../lib/store/shopArt", async (original) => {
-  const art = await original<typeof import("../lib/store/shopArt")>();
-  return { ...art, stillOf: (id: string) => (all.drawn ? undefined : art.stillOf(id)) };
-});
 vi.mock("../lib/bot/botBridge", () => ({
   decideBid: async () => 1,
   decideMove: async (state: GameState, seat: number) => safetyMove(state.players[seat]!, state),
@@ -56,7 +50,6 @@ afterEach(() => {
   localStorage.clear();
   act(() => void window.dispatchEvent(new StorageEvent("storage", { key: null })));
   phone.portrait = false;
-  all.drawn = false;
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -103,11 +96,13 @@ describe.each(DEVICES)("at a table with others, on %s", (_, portrait) => {
     expect(made(HAND)).toEqual(Array.from({ length: 7 }, () => STANDARD));
   });
 
-  it("a material that nobody can buy is a tile's as the store's are, once the game draws it", () => {
-    all.drawn = true;
+  it("a material that nobody can buy is a tile's as the store's are, and light lives in its tiles alone, other in each", () => {
     render(table({ looks: [{ material: "reward.mat.living-crystal" }, { material: "mat.crystal" }, { material: "reward.mat.of-tomorrow" }, { material: "reward.plate.crystal" }] }));
     expect(made(TRICK)).toEqual([STANDARD, STANDARD, "living-crystal", "crystal"]);
     expect(made(HAND)).toEqual(Array.from({ length: 7 }, () => "living-crystal"));
+    const lights = tiles(`${TRICK}, ${HAND}`).map((tile) => [...tile.querySelectorAll<HTMLElement>(".livingCloud")].map(({ style }) => style.transform).join());
+    expect(lights.filter((light) => light !== "")).toHaveLength(8);
+    expect(new Set(lights).size).toBe(9);
   });
 
   it("the hand waits for its turn in what it is made of, and on it a tile that may not be played goes grey", () => {

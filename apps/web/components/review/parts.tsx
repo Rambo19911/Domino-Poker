@@ -44,7 +44,7 @@ export function Tile({ move, mayPlay = true }: { readonly move: ReviewMove; read
   return (
     <span className="reviewTile">
       <span aria-hidden="true">
-        <DominoTileView tile={move.tile} isPlayable={mayPlay} look={look} />
+        <DominoTileView tile={move.tile} isPlayable={mayPlay} isStill look={look} />
       </span>
       {called === null ? null : (
         <b className="reviewCalled" aria-hidden="true">
@@ -68,7 +68,7 @@ function InlineTile({ move }: { readonly move: ReviewMove }) {
   return (
     <>
       <span className="reviewInline" aria-hidden="true">
-        <DominoTileView tile={move.tile} look={look} />
+        <DominoTileView tile={move.tile} isStill look={look} />
       </span>
       {called === null ? null : <span aria-hidden="true"> ({called})</span>}
       <span className="srOnly">{nameOf(move)}</span>
