@@ -106,6 +106,57 @@ describe("the Classic side of the app's connection", () => {
     expect(sent(socket)).toEqual([{ type: "CLASSIC_LEAVE", roomId: "room-1" }]);
   });
 
+  describe("a room left while the socket is lost", () => {
+    /** Seated in room-1, in its match unless told otherwise; the socket drops, the player leaves, and a new socket comes. */
+    function leftOffline(inMatch = true) {
+      const { fake, live, sent } = world();
+      const first = fake.last().up();
+      first.emit(roomFrame(inMatch ? { state: "PLAYING" } : {}, 1));
+      if (inMatch) first.emit(stateFrame(playingTable(), 1));
+      first.handlers.onClose(1006);
+      live.leave("room-1");
+      expect(sent(first)).toEqual([]);
+      fake.runTimers();
+      const second = fake.last().up();
+      const state = () => live.getSnapshot().state;
+      return { fake, sent, second, state };
+    }
+
+    it("is left on the next socket, once, and never comes back to the screen", () => {
+      const { fake, sent, second, state } = leftOffline();
+      expect(sent(second)).toEqual([{ type: "CLASSIC_LEAVE", roomId: "room-1", pressedIn: "room-1:m1" }]);
+      // The server shows a seated person their room before it hears of the leave.
+      second.emit(roomFrame({ state: "PLAYING" }, 1));
+      expect(state().room).toBeNull();
+      second.emit(roomFrame({ state: "PLAYING" }, null));
+      expect(state()).toMatchObject({ room: null, left: null, notice: null });
+      second.handlers.onClose(1006);
+      fake.runTimers();
+      expect(sent(fake.last().up())).toEqual([]);
+    });
+
+    it("says that no match was on when it was left before one", () => {
+      const { sent, second } = leftOffline(false);
+      expect(sent(second)).toEqual([{ type: "CLASSIC_LEAVE", roomId: "room-1", pressedIn: null }]);
+    });
+
+    it.each(["not_seated", "room_not_found", "wrong_state"] as const)("tells the player nothing when there was no seat to leave any more (%s)", (code) => {
+      const { second, state } = leftOffline();
+      second.emit(errorFrame(code, "room-1"));
+      expect(state()).toMatchObject({ room: null, left: null, notice: null });
+    });
+
+    it("is shown again when the server keeps the seat: the player can play on or leave", () => {
+      const { sent, second, state } = leftOffline();
+      second.emit(roomFrame({ state: "PLAYING" }, 1));
+      second.emit(errorFrame("wrong_state", "room-1"));
+      second.emit(roomFrame({ state: "PLAYING" }, 1));
+      second.emit(stateFrame(playingTable(), 1));
+      expect(state()).toMatchObject({ room: { you: 1, table: { you: 1 } }, notice: null });
+      expect(sent(second)).toHaveLength(1);
+    });
+  });
+
   it("stops watching a room: the lobby shows again", () => {
     const { fake, live, sent } = world();
     const socket = fake.last().up();

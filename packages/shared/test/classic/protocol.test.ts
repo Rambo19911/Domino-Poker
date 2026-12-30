@@ -116,6 +116,10 @@ describe("the Classic protocol: what a client may send", () => {
       expect(accepts({ type, roomId }), type).toBe(true);
       expect(accepts({ type }), type).toBe(false);
     }
+    // A leave said late names the match it was pressed in, or says that there was none.
+    expect(parse({ type: "CLASSIC_LEAVE", roomId, pressedIn: "room-1:m2" }).data).toHaveProperty("pressedIn", "room-1:m2");
+    expect(parse({ type: "CLASSIC_LEAVE", roomId, pressedIn: null }).data).toHaveProperty("pressedIn", null);
+    expect(accepts({ type: "CLASSIC_LEAVE", roomId, pressedIn: 2 })).toBe(false);
     for (const type of ["CLASSIC_SIT", "CLASSIC_ADD_BOT", "CLASSIC_REMOVE_BOT"]) {
       for (const seat of [0, 1, 2, 3]) {
         expect(accepts({ type, roomId, seat }), `${type} ${seat}`).toBe(true);

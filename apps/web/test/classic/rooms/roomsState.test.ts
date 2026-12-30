@@ -105,10 +105,10 @@ describe("leaving a room", () => {
   it("goes back to the lobby at once and drops what the server still says about the room with the client seated", () => {
     const leaving = run(frame(roomFrame({}, 1)), { type: "leave" });
     expect(leaving.room).toBeNull();
-    expect(leaving.left).toBe(ROOM);
+    expect(leaving.left).toEqual({ roomId: ROOM, matchId: null });
     const late = from(leaving, frame(roomFrame({ state: "COUNTDOWN" }, 1)));
     expect(late.room).toBeNull();
-    expect(late.left).toBe(ROOM);
+    expect(late.left).toEqual(leaving.left);
   });
 
   it("forgets the room it left once the server shows it without the client, or closed", () => {

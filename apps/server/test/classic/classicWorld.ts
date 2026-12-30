@@ -228,8 +228,9 @@ export class Client implements GatewayConnection {
     this.say({ type: "CLASSIC_SIT", roomId, seat });
   }
 
-  leave(roomId: string): void {
-    this.say({ type: "CLASSIC_LEAVE", roomId });
+  /** `pressedIn`: said late, of a "Leave" pressed while the link was lost, in this match or (`null`) before one. */
+  leave(roomId: string, pressedIn?: string | null): void {
+    this.say({ type: "CLASSIC_LEAVE", roomId, pressedIn });
   }
 
   view(roomId: string): void {

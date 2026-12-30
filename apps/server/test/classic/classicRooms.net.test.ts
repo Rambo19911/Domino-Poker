@@ -484,6 +484,142 @@ describe("the order of things in one instant", () => {
   });
 });
 
+describe("a Leave pressed while the link was lost, and said once it is back", () => {
+  /** ann's room with ben, cid and dan in it, everyone's fee held, its countdown not over yet. */
+  async function countingDown() {
+    const world = new ClassicWorld();
+    const people = await world.connectAll(["ann", "ben", "cid", "dan"]);
+    const roomId = await world.roomOf(people[0]!, FEE);
+    people.slice(1).forEach((client, at) => client.sit(roomId, (at + 1) as 1 | 2 | 3));
+    await world.settle();
+    return { world, roomId, ann: people[0]!, dan: people[3]! };
+  }
+
+  async function playing() {
+    const table = await countingDown();
+    await table.world.advance(10_000);
+    return { ...table, matchId: `${table.roomId}:m1` };
+  }
+
+  /** The match ends with dan first. What each was paid, and that no coin was made or lost. */
+  async function endWithDanFirst(world: ClassicWorld, roomId: string, matchId: string) {
+    world.rooms.matchEnded(roomId, matchId, [3, 0, 1, 2]);
+    await world.settle();
+    expect(world.memory.balanced()).toEqual({ fees: 4 * FEE, out: 4 * FEE });
+    return ["ann", "ben", "cid", "dan"].map((userId) => world.memory.balance(userId) - START_COINS);
+  }
+
+  it("in the match it was pressed in is a leave like any other: the fee stays in the pot, once, and a bot plays on", async () => {
+    const { world, roomId, matchId, ann, dan } = await playing();
+    dan.drop();
+    await world.settle();
+    expect(ann.room()!.room.seats[3]).toMatchObject({ kind: "human", away: true });
+
+    const back = await world.connect("dan", { inPlaceOf: dan });
+    back.leave(roomId, matchId);
+    back.leave(roomId, matchId);
+    await world.settle();
+
+    expect(ann.room()!.room.seats[3]).toMatchObject({ kind: "leaverBot" });
+    expect(back.room()!.you).toBeNull();
+    expect(back.errors()).toEqual(["not_seated"]);
+    expect(world.memory.forfeited).toEqual([`${roomId}:e3:s3`]);
+    expect(await endWithDanFirst(world, roomId, matchId)).toEqual([180, 20, -FEE, -FEE]);
+  });
+
+  it("is taken too when the server had not noticed yet that the link was lost", async () => {
+    const { world, roomId, matchId, ann, dan } = await playing();
+    const back = await world.connect("dan", { inPlaceOf: dan });
+    back.leave(roomId, matchId);
+    await world.settle();
+    expect(ann.room()!.room.seats[3]).toMatchObject({ kind: "leaverBot" });
+  });
+
+  it("before a match gives the fee back once, whether or not the server had freed the seat by itself", async () => {
+    for (const noticed of [true, false]) {
+      const { world, roomId, ann, dan } = await countingDown();
+      if (noticed) dan.drop();
+      await world.settle();
+      const back = await world.connect("dan", { inPlaceOf: dan });
+      back.leave(roomId, null);
+      await world.settle();
+      expect(ann.room()!.room, `noticed: ${noticed}`).toMatchObject({ state: "WAITING", seats: [{}, {}, {}, { kind: "free" }] });
+      expect(world.memory.balance("dan")).toBe(START_COINS);
+      expect(world.memory.count("classic_refund")).toBe(1);
+    }
+  });
+
+  it("by the owner within their 10 s closes the room, and everyone has their fee back", async () => {
+    const { world, roomId, ann, dan } = await countingDown();
+    ann.drop();
+    await world.settle();
+    await world.advance(3_000);
+    const back = await world.connect("ann", { inPlaceOf: ann });
+    back.leave(roomId, null);
+    await world.settle();
+    for (const client of [back, dan]) expect(client.closures()).toEqual([{ type: "CLASSIC_ROOM_CLOSED", roomId, reason: "owner_left" }]);
+    for (const userId of ["ann", "ben", "cid", "dan"]) expect(world.memory.balance(userId), userId).toBe(START_COINS);
+  });
+
+  it("does not cost the fee of a match that began after it was pressed: the seat is kept and shown", async () => {
+    const { world, roomId, ann, dan } = await countingDown();
+    await world.advance(5_000);
+    // The owner is away for less than their 10 s, and the countdown ends meanwhile.
+    ann.drop();
+    await world.settle();
+    await world.advance(5_000);
+    const back = await world.connect("ann", { inPlaceOf: ann });
+    back.leave(roomId, null);
+    await world.settle();
+
+    expect(back.classic().slice(-2)).toMatchObject([{ type: "CLASSIC_ERROR", code: "wrong_state", roomId }, { type: "CLASSIC_ROOM", you: 0, room: { state: "PLAYING" } }]);
+    expect(dan.room()!.room.seats[0]).toMatchObject({ kind: "human", away: false });
+    expect(world.memory.forfeited).toEqual([]);
+    expect(await endWithDanFirst(world, roomId, `${roomId}:m1`)).toEqual([20, -FEE, -FEE, 180]);
+  });
+
+  it("does not take the seat from the same person who plays on another device, and that device hears nothing of it", async () => {
+    const { world, roomId, matchId, ann, dan } = await playing();
+    dan.drop();
+    await world.settle();
+    const laptop = await world.connect("dan");
+    await world.settle();
+    const heard = laptop.classic().length;
+    const phone = await world.connect("dan", { inPlaceOf: dan });
+    phone.leave(roomId, matchId);
+    await world.settle();
+
+    expect(phone.classic().slice(-2)).toMatchObject([{ type: "CLASSIC_ERROR", code: "wrong_state", roomId }, { type: "CLASSIC_ROOM", you: 3 }]);
+    expect(laptop.classic()).toHaveLength(heard);
+    expect(ann.room()!.room.seats[3]).toMatchObject({ kind: "human", away: false });
+    expect(await endWithDanFirst(world, roomId, matchId)).toEqual([20, -FEE, -FEE, 180]);
+
+    // Pressed there with the link open, it leaves for both.
+    phone.leave(roomId);
+    await world.settle();
+    expect(laptop.room()!.you).toBeNull();
+  });
+
+  it("whose link goes again before the room gets to it changes nothing: the page says it anew", async () => {
+    const { world, roomId, matchId, ann, dan } = await playing();
+    dan.drop();
+    const back = await world.connect("dan", { inPlaceOf: dan });
+    back.leave(roomId, matchId);
+    back.drop();
+    await world.settle();
+    expect(ann.room()!.room.seats[3]).toMatchObject({ kind: "human", away: true });
+    expect(world.logged.filter((line) => line.includes("failed"))).toEqual([]);
+  });
+
+  it("of a room that is gone is refused, as any command about one", async () => {
+    const world = new ClassicWorld();
+    const ann = await world.connect("ann");
+    ann.leave("no-such-room", null);
+    await world.settle();
+    expect(ann.classic()).toEqual([{ type: "CLASSIC_ERROR", code: "room_not_found", roomId: "no-such-room" }]);
+  });
+});
+
 describe("what people wear", () => {
   const STEEL: PublicLoadout = { frame: "frame.brushed-steel" };
   const GOLD: PublicLoadout = { frame: "frame.gold-casino" };

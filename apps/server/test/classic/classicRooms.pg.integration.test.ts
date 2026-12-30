@@ -72,6 +72,45 @@ describeIfPostgres("Classic rooms on the real ledger (PostgreSQL)", () => {
     expect(await reconcileAfterRestart()).toEqual({ refunded: 0, dropped: 0, abandoned: 0, paid: 0 });
   });
 
+  it("a Leave pressed while the link was lost and said after it: one refund before the match, one fee left in the pot during it, the books balance", async () => {
+    book = await openBook("classic_rooms_pg_late_leave", PEOPLE);
+    const world = new ClassicWorld({ money: book.money });
+    const [ann, ben, cid, dan, eve] = await world.connectAll(PEOPLE);
+    const roomId = await world.roomOf(ann!, FEE);
+    ben!.sit(roomId, 1);
+    cid!.sit(roomId, 2);
+    dan!.sit(roomId, 3);
+    await world.settle();
+
+    // dan's seat is freed and paid back as the link goes; eve takes it, and the match begins.
+    dan!.drop();
+    await world.settle();
+    const danBack = await world.connect("dan", { inPlaceOf: dan! });
+    danBack.leave(roomId, null);
+    await world.settle();
+    eve!.sit(roomId, 3);
+    await world.settle();
+    await world.advance(10_000);
+    expect(ann!.room()!.room).toMatchObject({ state: "PLAYING", pot: 4 * FEE });
+
+    const matchId = `${roomId}:m1`;
+    eve!.drop();
+    await world.settle();
+    const eveBack = await world.connect("eve", { inPlaceOf: eve! });
+    eveBack.leave(roomId, matchId);
+    eveBack.leave(roomId, matchId);
+    await world.settle();
+    world.rooms.matchEnded(roomId, matchId, [3, 0, 1, 2]);
+    await world.settle();
+
+    expect(await balanceOf(book, "dan")).toBe(START_COINS);
+    expect(await balanceOf(book, "eve")).toBe(START_COINS - FEE);
+    expect(await balanceOf(book, "ann")).toBe(START_COINS - FEE + 280);
+    expect(await balanceOf(book, "ben")).toBe(START_COINS - FEE + 120);
+    expect(await balancedBooks(book, roomId)).toEqual({ fees: 5 * FEE, out: 5 * FEE });
+    expect(await reconcileAfterRestart()).toEqual({ refunded: 0, dropped: 0, abandoned: 0, paid: 0 });
+  });
+
   it("a restart in the middle of a match: the bank comes back, the leaver's fee burns, the books balance", async () => {
     book = await openBook("classic_rooms_pg_crash", PEOPLE);
     const world = new ClassicWorld({ money: book.money });

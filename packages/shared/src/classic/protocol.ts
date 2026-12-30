@@ -76,7 +76,12 @@ export const classicClientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("CLASSIC_VIEW"), ...inRoom }),
   z.object({ type: z.literal("CLASSIC_UNVIEW") }),
   z.object({ type: z.literal("CLASSIC_SIT"), ...inRoom, seat }),
-  z.object({ type: z.literal("CLASSIC_LEAVE"), ...inRoom }),
+  /**
+   * `pressedIn` is there when "Leave" was pressed while the link was lost and is said once it is back: the match the
+   * page showed then, `null` for none. Such a leave is refused with `wrong_state`, and the room sent anew, when it would
+   * cost the fee of another match, or take the seat from its person who is there from another device.
+   */
+  z.object({ type: z.literal("CLASSIC_LEAVE"), ...inRoom, pressedIn: z.string().nullable().optional() }),
   z.object({ type: z.literal("CLASSIC_ADD_BOT"), ...inRoom, seat }),
   z.object({ type: z.literal("CLASSIC_REMOVE_BOT"), ...inRoom, seat }),
   /** `turnId` is the turn the client saw open. In a Classic room `up` and `down` are ends no tile fits. */

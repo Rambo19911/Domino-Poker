@@ -79,7 +79,7 @@ export function classicGateway(rooms: ClassicRooms, deps: ClassicGatewayDeps): G
     CLASSIC_VIEW: (link, message) => rooms.view(link, message.roomId),
     CLASSIC_UNVIEW: (link) => rooms.unview(link),
     CLASSIC_SIT: (link, message) => rooms.command(link, message.roomId, { type: "SIT", seat: message.seat }),
-    CLASSIC_LEAVE: (link, message) => rooms.command(link, message.roomId, { type: "LEAVE" }),
+    CLASSIC_LEAVE: (link, { roomId, pressedIn }) => (pressedIn === undefined ? rooms.command(link, roomId, { type: "LEAVE" }) : rooms.leaveLate(link, roomId, pressedIn)),
     CLASSIC_ADD_BOT: (link, message) => rooms.command(link, message.roomId, { type: "ADD_BOT", seat: message.seat }),
     CLASSIC_REMOVE_BOT: (link, message) => rooms.command(link, message.roomId, { type: "REMOVE_BOT", seat: message.seat }),
     CLASSIC_PLAY_AGAIN: (link, message) => rooms.command(link, message.roomId, { type: "PLAY_AGAIN" }),

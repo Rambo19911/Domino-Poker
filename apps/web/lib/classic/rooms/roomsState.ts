@@ -15,7 +15,9 @@ import { stillHeld } from "../../slam/strike";
  *   sat down, or back after a reconnect), or when the client asked to see it.
  * - Leaving takes the screen back to the lobby at once. Until the server shows
  *   the room without the client, a frame that still seats the client there is
- *   late, and is dropped, so a room left never comes back by itself.
+ *   late, and is dropped, so a room left never comes back by itself. If the
+ *   link is lost before that, the leave is said again on the next one
+ *   (`ClassicLive`), and the room comes back only if the server refuses it.
  * - Every table frame is the whole table, so nothing is rebuilt from events.
  *   The events only tell what to show of the moment: the passes, one after
  *   another from when the server sent them, and the tile just played, lit
@@ -61,6 +63,12 @@ export interface HeldRoom {
 /** A request whose answer the screen waits for. */
 export type Asked = { readonly kind: "create" } | { readonly kind: "sit"; readonly roomId: string; readonly seat: Seat };
 
+/** A room the client left, and the match it showed then, its last one included; `null`: none. */
+export interface LeftRoom {
+  readonly roomId: string;
+  readonly matchId: string | null;
+}
+
 /** What the screen tells: why a room it showed is gone, or why a request was refused. */
 export type Notice =
   | { readonly kind: "closed"; readonly reason: classic.ClassicCloseReason; readonly at: number }
@@ -73,7 +81,7 @@ export interface RoomsState {
   /** A room asked to be seen and not sent yet. */
   readonly opening: string | null;
   /** A room the client left that may still be sent with the client in it. */
-  readonly left: string | null;
+  readonly left: LeftRoom | null;
   readonly asked: Asked | null;
   readonly notice: Notice | null;
 }
@@ -100,6 +108,9 @@ export const opensRooms = ({ list }: RoomsState, game: Rules): boolean => game =
 
 /** The chat lines a room keeps: as many as the server's history holds. */
 export const CHAT_LINES = 30;
+
+/** Refusals of a leave: there was no seat to leave, or the server shows the room that is kept. Neither is told. */
+const LEAVE_REFUSALS: ReadonlySet<classic.ClassicErrorCode> = new Set(["not_seated", "room_not_found", "wrong_state"]);
 
 /** Refusals of a move: the move may be sent again. */
 const MOVE_REFUSALS: ReadonlySet<classic.ClassicErrorCode> = new Set(["not_your_turn", "stale_turn", "illegal_play", "not_playing"]);
@@ -154,9 +165,9 @@ function onPlayer(room: HeldRoom, action: Extract<RoomsAction, { type: "pick" | 
   }
 }
 
-/** The room the client holds a seat in, if the room shown is one. */
-function seatedIn(room: HeldRoom | null): string | null {
-  return room === null || room.you === null ? null : room.view.id;
+/** The room shown, as one the client leaves, if the client holds a seat in it. */
+function seatedIn(room: HeldRoom | null): LeftRoom | null {
+  return room === null || room.you === null ? null : { roomId: room.view.id, matchId: room.table?.view.matchId ?? null };
 }
 
 function withRoom(state: RoomsState, change: (room: HeldRoom) => HeldRoom): RoomsState {
@@ -204,7 +215,7 @@ function openingAfter(opening: string | null, roomId: string): string | null {
 
 function onRoom(state: RoomsState, message: Extract<classic.ClassicServerMessage, { type: "CLASSIC_ROOM" }>, now: number): RoomsState {
   const { room: view, you } = message;
-  if (view.id === state.left) {
+  if (view.id === state.left?.roomId) {
     return leftRoomShown(state, you);
   }
   const shown = shownRoom(state, view.id);
@@ -231,7 +242,7 @@ function freshRoom(view: RoomView, you: Seat | null, offset: number): HeldRoom {
 
 /** A room whose last game is over tells nothing more: its result said who won and when the room closes. */
 function onClosed(state: RoomsState, { roomId, reason, gameOver }: Extract<classic.ClassicServerMessage, { type: "CLASSIC_ROOM_CLOSED" }>, now: number): RoomsState {
-  if (roomId === state.left) {
+  if (roomId === state.left?.roomId) {
     return { ...state, left: null };
   }
   if (roomId !== state.room?.view.id && roomId !== state.opening) {
@@ -242,8 +253,10 @@ function onClosed(state: RoomsState, { roomId, reason, gameOver }: Extract<class
 }
 
 function onError(state: RoomsState, code: classic.ClassicErrorCode, roomId: string | undefined, now: number): RoomsState {
+  const isOfLeft = roomId !== undefined && roomId === state.left?.roomId;
+  const left = isOfLeft ? null : state.left;
+  if (isOfLeft && LEAVE_REFUSALS.has(code)) return { ...state, left };
   const notice: Notice = { kind: "refused", code, at: now };
-  const left = roomId !== undefined && roomId === state.left ? null : state.left;
   const opening = roomId !== undefined && roomId === state.opening && state.room?.view.id !== roomId ? null : state.opening;
   return { ...state, left, opening, room: roomAfterError(state.room, code, roomId), asked: null, notice };
 }

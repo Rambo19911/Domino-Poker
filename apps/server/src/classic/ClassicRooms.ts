@@ -279,6 +279,31 @@ export class ClassicRooms {
     cell.enqueue((room) => this.decideCommand(cell, room, this.audience.find(link) ?? person, command));
   }
 
+  /**
+   * A "Leave" pressed while the link was lost, in the match `pressedIn` or before one. If it does not hold any more, the
+   * connection alone is told, and shown the room its person still sits in.
+   */
+  leaveLate(link: ExtensionLink, roomId: string, pressedIn: string | null): void {
+    const cell = this.cellFor(link, roomId);
+    if (cell === undefined) {
+      link.send(frame({ type: "CLASSIC_ERROR", code: "room_not_found", roomId }));
+      return;
+    }
+    cell.enqueue((room) => {
+      const person = this.audience.find(link);
+      if (person === undefined) {
+        // The link is lost again: the page says it anew on the next one.
+        return undefined;
+      }
+      if (this.lateLeaveHolds(link, person, room, pressedIn)) {
+        return this.decideCommand(cell, room, person, { type: "LEAVE" });
+      }
+      link.send(frame({ type: "CLASSIC_ERROR", code: "wrong_state", roomId }));
+      this.show(link, cell);
+      return undefined;
+    });
+  }
+
   /** A seated person's move. Its answer is the table it changed, or a refusal. */
   play(link: ExtensionLink, roomId: string, move: SeatMove): void {
     const person = this.audience.personAt(link);
@@ -445,6 +470,12 @@ export class ClassicRooms {
     this.index.sync(room, step.room);
     const ended = event.type === "MATCH_ENDED" && room.state === "PLAYING" && step.room.state !== "PLAYING" ? event.matchId : undefined;
     return { next: step.room, actions: planEffects(step.effects, ended, (matchId) => cell.matchEntries.get(matchId) ?? []) };
+  }
+
+  /** It costs no fee but that of the match it was pressed in, and its person is not there from another device, where they may have played on. */
+  private lateLeaveHolds(link: ExtensionLink, { player }: Person, room: Room, pressedIn: string | null): boolean {
+    const isElsewhere = this.linksTo(player.id, room).some(({ clientId }) => clientId !== link.clientId);
+    return !isElsewhere && (room.state !== "PLAYING" || matchIdOf(room.id, room.matches) === pressedIn);
   }
 
   private whyNotCommand(person: Person, room: Room, command: Command): classic.ClassicErrorCode | undefined {

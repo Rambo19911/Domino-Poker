@@ -10,7 +10,8 @@ import { EMPTY_ROOMS, reduceRooms, type RoomsAction, type RoomsState } from "./r
  * The side of Classic Domino and All Fives of the app's one connection (design 05, "Saskarne"):
  * it checks every Classic frame where it comes in, holds the open rooms'
  * state (`reduceRooms`), sends what the player does, and after a socket comes
- * back asks again for what it followed: the list, the room it shows. A seated
+ * back says again that a room was left, if the server has not answered that, and
+ * asks again for what it followed: the list, the room it shows. A seated
  * player's room the server sends by itself, but only while there is one: asked
  * for, a room that did not live through a crash is said to be gone.
  */
@@ -164,8 +165,9 @@ export class ClassicLive {
       this.giving = false;
       return;
     }
+    const { room, opening, left } = this.snapshot.state;
+    if (left !== null) this.send({ type: "CLASSIC_LEAVE", roomId: left.roomId, pressedIn: left.matchId });
     if (this.listing) this.send({ type: "CLASSIC_LIST_SUBSCRIBE" });
-    const { room, opening } = this.snapshot.state;
     const viewed = room?.view.id ?? opening;
     if (viewed !== null) this.send({ type: "CLASSIC_VIEW", roomId: viewed });
   }
