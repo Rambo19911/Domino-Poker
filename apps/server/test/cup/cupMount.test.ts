@@ -38,7 +38,7 @@ describe("CUP_MODE without PostgreSQL", () => {
   let auth: AuthService;
   let wallet: WalletService;
   const clock = (): number => 100_000;
-  const common = { clock, webOrigins: [], dev: true, trustProxy: false, createScheduler: () => noopTurnTimerScheduler, pace: PACE };
+  const common = { clock, webOrigins: [], dev: true, trustProxy: false, createScheduler: () => noopTurnTimerScheduler, pace: PACE, eyeOwners: undefined };
 
   beforeEach(() => {
     storage = new SqliteStorage({ filename: ":memory:" });
@@ -154,6 +154,7 @@ describe("CUP_MODE on: the cup's tables", () => {
           trustProxy: false,
           createScheduler: clock.createScheduler,
           pace,
+          eyeOwners: undefined,
           ...(chatFilter !== undefined ? { chatFilter } : {}),
           startLoop: () => ({ kick: () => undefined, stop: () => Promise.resolve() })
         });
@@ -275,7 +276,8 @@ describeIfPostgres("CUP_MODE on PostgreSQL", () => {
     dev: true,
     trustProxy: false,
     createScheduler: () => noopTurnTimerScheduler,
-    pace: PACE
+    pace: PACE,
+    eyeOwners: undefined
   });
 
   it("off: no cup row is created, whatever is asked of the server", async () => {

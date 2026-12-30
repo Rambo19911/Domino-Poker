@@ -86,7 +86,7 @@ export interface MountCupOptions {
   /** Who plays with Lightning; without it nobody does. */
   readonly lightningOwners?: LightningOwners | undefined;
   /** The same for Crystal Eye. */
-  readonly eyeOwners?: EyeOwners | undefined;
+  readonly eyeOwners: EyeOwners | undefined;
   /** Where gifts are paid for, one for every game of the server; without it nobody has coins for one. */
   readonly gifts?: GiftTill | undefined;
   /** The loop that calls `wake`; a test gives its own to call it by hand. */
@@ -174,7 +174,7 @@ export interface CupParts {
   /** Who plays with Lightning; without it nobody does. */
   readonly lightningOwners?: LightningOwners | undefined;
   /** The same for Crystal Eye. */
-  readonly eyeOwners?: EyeOwners | undefined;
+  readonly eyeOwners: EyeOwners | undefined;
   /** Where the conductor's lines go; the console unless a test keeps them. */
   readonly log?: (line: string) => void;
   /** Keeps the last lines for the admin page: the conductor's, and whatever else the caller adds. A new one if left out. */

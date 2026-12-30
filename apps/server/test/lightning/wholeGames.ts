@@ -68,20 +68,21 @@ function truthOf(hands: Truth["hands"], lightning: MultiplayerGameState["lightni
 
 const dominoPokerTruth = (state: MultiplayerGameState): Truth => truthOf(state.coreState.players.map((player) => player.hand), state.lightning);
 
-const seatOf = (userId: string | undefined): Seat | null => {
+/** The seat of one of the four accounts; nobody else has one. */
+export const seatOf = (userId: string | undefined): Seat | null => {
   const at = FOUR.findIndex((name) => name === userId);
   return at < 0 ? null : (at as Seat);
 };
 
 type Connection = GatewayConnection & { readonly userId: string | undefined; readonly frames: string[] };
 
-/** Every frame of every connection opened from now on, told as it is sent. */
-function overhear(gateway: WebSocketGateway, onFrame: (seat: Seat | null, payload: string) => void): void {
+/** Every frame of every connection opened from now on, told as it is sent, with the account it is sent to; a guest has none. */
+export function overhear(gateway: WebSocketGateway, onFrame: (userId: string | undefined, payload: string) => void): void {
   const open = gateway.open.bind(gateway);
   gateway.open = (connection) => {
     const { frames, userId } = connection as Connection;
     frames.push = (...payloads) => {
-      payloads.forEach((payload) => onFrame(seatOf(userId), payload));
+      payloads.forEach((payload) => onFrame(userId, payload));
       return Array.prototype.push.apply(frames, payloads);
     };
     open(connection);
@@ -105,7 +106,7 @@ export interface GameOptions {
 
 export const ROOM_SEED = "5f0c2a9be71d4836a4c1d29e60b7f358";
 
-class Player implements GatewayConnection {
+export class Player implements GatewayConnection {
   readonly frames: string[] = [];
 
   constructor(
@@ -143,7 +144,7 @@ export class RoomWorld {
   private requests = 0;
   private made = 0;
 
-  constructor(options: GameOptions & { readonly preGameDelayMs?: number; readonly mayStartGame?: () => boolean } = {}) {
+  constructor(options: GameOptions & { readonly preGameDelayMs?: number; readonly mayStartGame?: () => boolean; readonly seed?: string } = {}) {
     const clock = this.clock.now;
     const displayIds = new DisplayIdRegistry();
     this.rooms = new RoomManager({
@@ -151,7 +152,7 @@ export class RoomWorld {
       displayIds,
       createRoomId: () => (this.roomId = `room-${(this.made += 1)}`),
       createRoomCode: () => `CODE${this.made}`,
-      createSeed: () => ROOM_SEED,
+      createSeed: () => options.seed ?? ROOM_SEED,
       createTurnScheduler: this.clock.createScheduler,
       preGameDelayMs: options.preGameDelayMs ?? 10_000,
       botPaceMs: 800,
@@ -258,11 +259,11 @@ export async function playRoom(options: GameOptions = {}): Promise<WholeGame & {
     events.forEach(({ seq }) => then.set(seq, dominoPokerTruth(world.state()!)));
     return record(...events);
   };
-  overhear(world.gateway, (seat, payload) => {
+  overhear(world.gateway, (userId, payload) => {
     const event = JSON.parse(payload) as ServerEvent;
     const state = world.state();
     const now = state === undefined ? NOTHING : dominoPokerTruth(state);
-    sent.push({ seat, payload, truth: event.type === "GAME_EVENT" ? then.get(event.seq)! : now });
+    sent.push({ seat: seatOf(userId), payload, truth: event.type === "GAME_EVENT" ? then.get(event.seq)! : now });
   });
 
   const [ann, ben, cid, dan] = [await world.connect("ann"), await world.connect("ben"), await world.connect("cid"), await world.connect("dan")];
@@ -310,7 +311,7 @@ export async function playClassicRoom(options: GameOptions = {}): Promise<WholeG
     const state = game();
     return state?.phase.kind === "playing" ? truthOf(state.phase.hands, state.lightning) : NOTHING;
   };
-  overhear(world.gateway, (seat, payload) => sent.push({ seat, payload, truth: truth() }));
+  overhear(world.gateway, (userId, payload) => sent.push({ seat: seatOf(userId), payload, truth: truth() }));
 
   const [ann, ben, cid, dan, eve] = (await world.connectAll([...FOUR, "eve"])) as [ClassicClient, ClassicClient, ClassicClient, ClassicClient, ClassicClient];
   const guest = await world.connect(undefined);
@@ -338,19 +339,24 @@ type ClassicClient = Awaited<ReturnType<ClassicWorld["connect"]>>;
 export const CUP_STAGE = 2;
 export const CUP_TABLE = 7;
 
+/** The game of the one table that is open, as the server has it. */
+export function gameAtTable(world: NetWorld): MultiplayerGameState | undefined {
+  const { tables } = world.tables as unknown as { readonly tables: ReadonlyMap<string, { readonly host: { readonly engine: { getGameState(): MultiplayerGameState } } }> };
+  return [...tables.values()][0]?.host.engine.getGameState();
+}
+
 /** Four accounts and a watcher; the fourth never moves, and the second drops in the match and comes back. */
 export async function playCupTable(options: { readonly lightningSeats?: readonly Seat[] } = {}): Promise<WholeGame & { readonly world: NetWorld }> {
   const world = new NetWorld();
   const sent: Sent[] = [];
   const truth = (): Truth => {
-    const { tables } = world.tables as unknown as { readonly tables: ReadonlyMap<string, { readonly host: { readonly engine: { getGameState(): MultiplayerGameState } } }> };
-    const live = [...tables.values()][0];
-    if (live === undefined) return NOTHING;
-    const now = dominoPokerTruth(live.host.engine.getGameState());
+    const game = gameAtTable(world);
+    if (game === undefined) return NOTHING;
+    const now = dominoPokerTruth(game);
     // Round 1 is dealt before the start, and until then not even the owner may know what of theirs is charged.
     return world.clock.now() < world.inputs[0]!.startsAt ? { ...now, charged: [] } : now;
   };
-  overhear(world.gateway, (seat, payload) => sent.push({ seat, payload, truth: truth() }));
+  overhear(world.gateway, (userId, payload) => sent.push({ seat: seatOf(userId), payload, truth: truth() }));
 
   const clients = await world.connectAll(FOUR);
   const eve = await world.connect("eve");
