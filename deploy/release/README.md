@@ -46,12 +46,15 @@ The scripts read the server's address from the environment or from
 
 1. **`deploy.sh`** checks the server's `.env`, the disk, git and the release notes, and only
    then raises `VERSION` and the cache name in `apps/web/public/sw.js`. What goes to the server is
-   exactly what is committed afterwards: it is packed from git's index, not from the
-   directory. So uncommitted changes stop it.
+   exactly what is committed afterwards: the release is put together in a worktree of its own
+   (`.git/deploy`, taken away at the end) and packed from that one's index. Uncommitted changes
+   stop it at the start. Once the build runs, you can go on working in the folder: nothing of that
+   gets into the release or is undone, but a commit made before the build has ended stops the
+   deployment.
 2. **`build-release.sh`** builds in `releases/<v>.tmp` and renames it when all is done. When
    `package-lock.json` did not change, the packages are hard links to those of the running
    release. A failed build leaves nothing behind but the `.tmp` directory, which the next
-   deployment deletes; the local files are restored and no version is used up.
+   deployment deletes; the local files were never changed and no version is used up.
 3. **`updater enqueue`** writes `update/pending.json`. One release waits at a time: a newer
    one takes its place.
 4. **The game server** decides when: nobody plays, or 04:00, or an emergency.
@@ -125,6 +128,9 @@ After step 7, only `--rollback` goes back.
 |---|---|
 | `deploy.sh`: "there are uncommitted changes" | Commit them, or keep them out of the way. Files git ignores do not count, and are not deployed. |
 | `deploy.sh`: "already runs" or "already waits" | The local `VERSION` is behind the server's: pull. |
+| `deploy.sh`: "HEAD moved during the build" | Somebody committed in the folder meanwhile. Their commit is untouched and nothing was released: deploy again. |
+| `deploy.sh`: "the release cannot be committed here" | Mostly a file of the release itself (`VERSION`, `sw.js`, a waiting note) was changed in the folder during the build. The change is untouched and nothing was released: commit it and deploy again. |
+| `deploy.sh`: "another deployment is running from this folder" | Wait until it ends. One that was killed does not count. |
 | `deploy.sh`: "is built and committed, but the push failed" | Push by hand, then run the `updater enqueue` command it prints. Do not deploy again: that would build one more version. |
 | `deploy.sh`: "another build is running" | A build whose connection broke may still run on the server. Wait until it ends. |
 | `deploy.sh` ends with `failed` | The release did not come up and the one before runs again. `updater status` gives the reason, `journalctl -u domino-poker` the server's own words. |

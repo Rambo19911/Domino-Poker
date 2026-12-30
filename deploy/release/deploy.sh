@@ -13,7 +13,9 @@ set -euo pipefail
 updater=/opt/domino-poker/updater/updater
 notes_script=scripts/release-notes.ts
 start="" # the commit this deployment began from
-staged=0 # 1: the index holds the release
+# Others go on working in this folder while the server builds, so the release is put together
+# in $workshop/release, a worktree that is this deployment's alone.
+workshop=""
 # Not needed on the server.
 left_out=(':(exclude)Screenshots' ':(exclude)deploy/docker*' ':(exclude)deploy/Dockerfile.web'
   ':(exclude)deploy/Caddyfile.docker' ':(exclude)deploy/DOCKER.md' ':(exclude)scripts/cup' ':(exclude)scripts/vps')
@@ -49,7 +51,7 @@ next_version() {
 }
 
 deploy() {
-  local emergency="$1" notes="$2" version branch ws_url
+  local emergency="$1" notes="$2" version branch ws_url commit
   version="$(next_version)"
   branch="${DEPLOY_BRANCH:-$(git rev-parse --abbrev-ref HEAD)}"
   start="$(git rev-parse HEAD)"
@@ -63,27 +65,36 @@ deploy() {
   release_notes "$notes" check
 
   say "[2/5] Version $version (local files only)"
-  trap restore EXIT
-  printf '%s\n' "$version" >VERSION
+  open_workshop
+  printf '%s\n' "$version" >"$workshop/release/VERSION"
   # The service worker's cache name: a new one makes every browser fetch the new files.
-  sed -i -E "s/domino-poker-v[0-9.]+/domino-poker-v$version/" apps/web/public/sw.js
-  grep -q "domino-poker-v$version\"" apps/web/public/sw.js || die "the cache name in apps/web/public/sw.js did not change"
-  release_notes "$notes" fold "$version"
-  # Everything was committed before, so what is new now is this script's own work. From here
-  # the index holds the release: it is what goes to the server and what is committed.
-  git add --all
-  staged=1
+  sed -i -E "s/domino-poker-v[0-9.]+/domino-poker-v$version/" "$workshop/release/apps/web/public/sw.js"
+  grep -q "domino-poker-v$version\"" "$workshop/release/apps/web/public/sw.js" || die "the cache name in apps/web/public/sw.js did not change"
+  (cd "$workshop/release" && release_notes "$notes" fold "$version")
+  # From here the worktree's index holds the release: it is what goes to the server and what
+  # is committed.
+  git -C "$workshop/release" add --all
 
   say "[3/5] Build on the server (the site keeps running)"
-  on_server "bash -s -- prepare $version" <"$release_dir/build-release.sh"
-  packed "$(git write-tree)" -- . "${left_out[@]}" | on_server "tar xzf - --no-same-owner -C /opt/domino-poker/releases/$version.tmp"
-  on_server "bash -s -- build $version $ws_url" <"$release_dir/build-release.sh"
+  on_server "bash -s -- prepare $version" <"$workshop/release/deploy/release/build-release.sh"
+  packed "$(git -C "$workshop/release" write-tree)" -- . "${left_out[@]}" | on_server "tar xzf - --no-same-owner -C /opt/domino-poker/releases/$version.tmp"
+  on_server "bash -s -- build $version $ws_url" <"$workshop/release/deploy/release/build-release.sh"
 
   say "[4/5] Commit and push to $branch"
   [ "$(git rev-parse HEAD)" = "$start" ] || die "HEAD moved during the build"
-  git commit --quiet --message "chore: release $version"
+  git -C "$workshop/release" commit --quiet --message "chore: release $version"
+  commit="$(git -C "$workshop/release" rev-parse HEAD)"
+  # Brings the release's own files here and touches no other; if one of them was changed
+  # meanwhile, it does nothing. Cut short here, nobody can say whether the commit is made.
+  trap close_workshop EXIT
+  git merge --quiet --ff-only "$commit" || {
+    trap give_up EXIT
+    die "the release cannot be committed here, the reason is above.
+If one of its files was changed during the build, commit that change and deploy again"
+  }
+  close_workshop
   trap - EXIT
-  git push --quiet origin "HEAD:refs/heads/$branch" || die "$version is built and committed, but the push failed.
+  git push --quiet origin "$commit:refs/heads/$branch" || die "$version is built and committed, but the push failed.
 Push it by hand, then run on the server: $updater enqueue $version $emergency"
 
   say "[5/5] Queue"
@@ -102,21 +113,39 @@ release_notes() {
   shift
   if [ "$wanted" -eq 0 ]; then
     say "  release notes: skipped (--no-notes)"
-  elif [ ! -f "$notes_script" ]; then
+  elif [ ! -f "$repo_dir/$notes_script" ]; then
     say "  release notes: skipped, $notes_script does not exist yet"
   else
-    node "$notes_script" "$@" || die "release notes: '$notes_script $*' failed"
+    node "$repo_dir/$notes_script" "$@" || die "release notes: '$notes_script $*' failed"
   fi
 }
 
-# Until the commit, a failure leaves the repository as it was: no version is used up.
-restore() {
+# It lies inside .git, where nobody works, and also says that a deployment runs from here. One
+# that was killed leaves it behind; the next takes it away.
+open_workshop() {
+  local owner
+  workshop="$(git rev-parse --absolute-git-dir)/deploy"
+  owner="$(cat "$workshop/pid" 2>/dev/null || true)"
+  if grep -qs 'deploy\.sh' "/proc/${owner:-none}/cmdline"; then die "another deployment is running from this folder"; fi
+  trap give_up EXIT
+  close_workshop
+  mkdir "$workshop"
+  echo $$ >"$workshop/pid"
+  git worktree add --quiet --detach "$workshop/release" "$start"
+}
+
+# Also when only a part of it is there. What cannot be deleted now must not stop a release.
+close_workshop() {
+  rm -rf "$workshop" || true
+  git worktree remove --force --force "$workshop/release" 2>/dev/null || true
+}
+
+# Until the commit, nothing has changed here: a failure uses up no version.
+give_up() {
   local code=$?
   trap - EXIT
-  # Not after the index was filled: others may have put new files here during the build.
-  if [ "$staged" -eq 0 ]; then git add --all; fi
-  git diff --cached --name-only --no-renames -z "$start" |
-    git restore --source="$start" --staged --worktree --pathspec-from-file=- --pathspec-file-nul
+  trap '' INT TERM HUP # a second Ctrl+C does not cut this short
+  close_workshop
   printf 'The local files are as before; the version was not used up.\n' >&2
   exit "$code"
 }
