@@ -119,7 +119,9 @@ export function ClassicTable({
   const [bots] = useState(() => (rules === "fives" || tutorialUsed() ? classicBotLooks(match.settings.seed, match.settings.level) : PLAIN_BOTS));
   const played = spScene(match, me, bots);
   const moment = classicMoment(played, { result: standings !== null, countdown: null, fromStart: true });
-  const victory = useVictory(moment, played.seats.map(({ person }) => person.loadout?.victory), useCueSounds(audio, moment));
+  const looks = played.seats.map(({ person }) => person.loadout);
+  const emblem = tableEmblem(table.mark, me.loadout);
+  const victory = useVictory(moment, looks.map((look) => look?.victory), classicWinner(played, standings), useCueSounds(audio, moment, looks, emblem.item));
   const landing = useLanding(moment, winnerFirst(classicPlay(played)), victory.onCue, classicLightning(played));
   // Before the pause of the next bot begins, which waits for it.
   useLayoutEffect(() => onDown?.(landing.down), [onDown, landing.down]);
@@ -173,7 +175,7 @@ export function ClassicTable({
           t={t}
           locale={locale}
           phone={viewport.phone}
-          emblem={tableEmblem(table.mark, me.loadout)}
+          emblem={emblem}
           tutorial={tutorial}
           onTap={(tile) => act({ type: "tap", tile })}
           onEnd={(end) => act({ type: "end", end })}

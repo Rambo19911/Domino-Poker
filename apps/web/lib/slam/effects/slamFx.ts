@@ -1,3 +1,4 @@
+import type { BonusSound } from "../../audio/effectFiles";
 import type { Point } from "../geometry";
 import type { Make, Mark, Particle } from "../particles";
 
@@ -12,6 +13,18 @@ export interface SlamFx {
   /** What comes before the strike, from `BEFORE_MS` into the throw. */
   readonly before?: (stage: SlamStage) => void;
   readonly strike: (stage: SlamStage) => void;
+  /** Missing: it is heard as the table's own knock of a tile. */
+  readonly sounds?: SlamSounds;
+}
+
+/** What is heard of an effect that has sounds of its own. They go out with its picture. */
+export interface SlamSounds {
+  /** With what comes before the strike. */
+  readonly before?: BonusSound;
+  /** With the strike, in place of the table's knock. */
+  readonly strike: BonusSound;
+  /** So much of the strike's is heard, in milliseconds, where what comes after its height is not seen: with less motion. */
+  readonly shortMs: number;
 }
 
 export interface Light {

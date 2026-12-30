@@ -44,7 +44,9 @@ export type SlamCommand<Play> =
   /** Every tile of the table drops a little, and is back. */
   | { readonly do: "fall" }
   /** Its moment has come: exactly once for each event, and in their order. `heard`: with its sound; what was missed has none. */
-  | { readonly do: "cue"; readonly cue: "landed" | TableCue; readonly heard: boolean };
+  | { readonly do: "cue"; readonly cue: TableCue; readonly heard: boolean }
+  /** The same for each tile, `play`, as it lies in its place. */
+  | { readonly do: "cue"; readonly cue: "landed"; readonly play: Play; readonly heard: boolean };
 
 export interface SlamState<Play> {
   /** The tile that has not struck yet. */
@@ -60,11 +62,11 @@ interface Coming<Play> {
   /** Null until the tile is in its place. */
   readonly strikeAt: number | null;
   /** What waits for the strike. */
-  readonly held: readonly Held[];
+  readonly held: readonly Held<Play>[];
 }
 
 /** Plain tiles wait for a slam in the air too: they are told of behind it. */
-type Held = TableEvent | { readonly type: "plain" };
+type Held<Play> = TableEvent | { readonly type: "plain"; readonly play: Play };
 
 interface Step<Play> {
   readonly state: SlamState<Play>;
@@ -93,9 +95,9 @@ export function conduct<Play>(state: SlamState<Play>, event: SlamEvent<Play>, no
     case "play": {
       const isPlain = event.flight === null;
       // The next tile never waits, and only another slam takes over from one that goes on.
-      if (isPlain && coming !== null && coming.flight !== null) return hold(state, coming, { type: "plain" });
+      if (isPlain && coming !== null && coming.flight !== null) return hold(state, coming, { type: "plain", play: event.play });
       const commands = [...(isPlain ? [] : [CLEAR]), ...landed(coming, heard)];
-      if (!heard) return { state, commands: [...commands, { do: "cue", cue: "landed", heard }] };
+      if (!heard) return { state, commands: [...commands, { do: "cue", cue: "landed", play: event.play, heard }] };
       return { state: { ...state, coming: { play: event.play, flight: event.flight, since: now, strikeAt: null, held: [] } }, commands };
     }
     case "placed":
@@ -118,7 +120,7 @@ export function conduct<Play>(state: SlamState<Play>, event: SlamEvent<Play>, no
   }
 }
 
-function hold<Play>(state: SlamState<Play>, coming: Coming<Play>, event: Held): Step<Play> {
+function hold<Play>(state: SlamState<Play>, coming: Coming<Play>, event: Held<Play>): Step<Play> {
   return { state: { ...state, coming: { ...coming, held: [...coming.held, event] } }, commands: [] };
 }
 
@@ -144,12 +146,12 @@ function struck<Play>(state: SlamState<Play>, coming: Coming<Play>): Step<Play> 
 /** The tile lies in its place, and what waited for it goes on. */
 function landed<Play>(coming: Coming<Play> | null, heard: boolean): readonly SlamCommand<Play>[] {
   if (coming === null) return [];
-  return [{ do: "cue", cue: "landed", heard }, ...coming.held.flatMap((event) => released<Play>(event, heard))];
+  return [{ do: "cue", cue: "landed", play: coming.play, heard }, ...coming.held.flatMap((event) => released(event, heard))];
 }
 
 /** A window that opens has no effect going on behind it. */
-function released<Play>(event: Held, heard: boolean): readonly SlamCommand<Play>[] {
-  if (event.type === "plain") return [{ do: "cue", cue: "landed", heard }];
+function released<Play>(event: Held<Play>, heard: boolean): readonly SlamCommand<Play>[] {
+  if (event.type === "plain") return [{ do: "cue", cue: "landed", play: event.play, heard }];
   const { type: cue, noWindow = cue === "trickEnd" } = event;
   return [...(noWindow ? [] : [CLEAR]), { do: "cue", cue, heard }];
 }

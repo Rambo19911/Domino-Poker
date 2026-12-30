@@ -96,7 +96,9 @@ export function MpPlayStage({
 
   // A finished trick is known as the table starts to hold it, its winner lit, not once it is let go.
   const moment = roomMoment(table);
-  const victory = useVictory(showsWinner ? moment : null, table.seats.map(({ loadout }) => loadout?.victory), useCueSounds(audio));
+  const looks = table.seats.map(({ loadout }) => loadout);
+  const winner = roomWinner(table, t);
+  const victory = useVictory(showsWinner ? moment : null, looks.map((look) => look?.victory), winner, useCueSounds(audio, moment, looks, emblem.item));
   const { down, play, lightning, onCue } = useLanding(moment, showsWinner ? winnerFirst(roomPlay(table)) : roomPlay(table), victory.onCue, roomLightning(table));
   const nameOf = (seatIndex: number): string | null => {
     const seat = table.seats.find(({ gameSeatIndex }) => gameSeatIndex === seatIndex);
@@ -223,7 +225,7 @@ export function MpPlayStage({
         />
       </Presence>
 
-      {showsWinner ? <VictoryFirst victory={victory} winner={roomWinner(table, t)} labels={t}>{children}</VictoryFirst> : children}
+      {showsWinner ? <VictoryFirst victory={victory} winner={winner} labels={t}>{children}</VictoryFirst> : children}
     </TileDown>
   );
 }

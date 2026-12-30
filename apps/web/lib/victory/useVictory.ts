@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { TableMoment } from "../audio/tableMoment";
+import { effectsAllowed } from "../effects/motion";
 import { HOLD_AT_MOST_MS } from "../slam/conductor";
 import type { SlamCue, TablePlay } from "../slam/player";
 import { tableEvents } from "../slam/tableEvents";
 import { tableEffects } from "../tableEffects";
 import { victoryFx } from "./effects";
+import { fxOf, type VictoryWinner } from "./winner";
 
 /** The match's last tile, its slam and its trick are looked at for this long before the winner is shown: the sound of the trick has died away then. */
 const LAST_TILE_MS = 1_050;
@@ -37,9 +39,10 @@ export const winnerFirst = (play: TablePlay | null): TablePlay | null => play &&
  * When a table shows the winner of its match: once, as the match ends before the
  * viewer's eyes. Not to who loads the page again, was away or lost the link, and not where the
  * effects are off: they have the result at once. `moment`: what the table shows; null: this table shows no winner.
- * `worn`: what its players wear, so that the pictures are there in time.
+ * `worn`: what its players wear, so that the pictures are there in time. `winner`: whom the table then shows; the table's own
+ * sound is not heard over a victory that has another.
  */
-export function useVictory(moment: TableMoment | null, worn: readonly (string | undefined)[], onCue: (cue: SlamCue) => void): Victory {
+export function useVictory(moment: TableMoment | null, worn: readonly (string | undefined)[], winner: VictoryWinner | null, onCue: (cue: SlamCue) => void): Victory {
   const [seen, setSeen] = useState<Seen>({ moment, stage: "none" });
   // While the table is drawn, not after it: the result must not be seen for one picture.
   const now = moment === null ? seen : after(seen, moment);
@@ -48,6 +51,8 @@ export function useVictory(moment: TableMoment | null, worn: readonly (string | 
 
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const landedAt = useRef(-Infinity);
+  const latest = useRef(winner);
+  latest.current = winner;
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const wanted = [...new Set(worn)].join();
@@ -73,8 +78,9 @@ export function useVictory(moment: TableMoment | null, worn: readonly (string | 
       if (cue.cue !== "win" || isOff) return onCue(cue);
       const tell = (): void => {
         const isSeen = cue.heard && !document.hidden;
-        onCue({ ...cue, heard: isSeen });
-        turnTo(isSeen && tableEffects.on() ? "shown" : "none");
+        const isShown = isSeen && tableEffects.on();
+        onCue({ ...cue, heard: isSeen, own: soundsItself(latest.current) });
+        turnTo(isShown ? "shown" : "none");
       };
       const wait = cue.heard && tableEffects.on() ? landedAt.current + LAST_TILE_MS - performance.now() : 0;
       clearTimeout(timer.current);
@@ -85,6 +91,9 @@ export function useVictory(moment: TableMoment | null, worn: readonly (string | 
   );
   return { stage: now.stage, end, onCue: hear };
 }
+
+/** Not where no victory is shown, and the still picture, for who wants less motion, has no sound. */
+const soundsItself = (winner: VictoryWinner | null): boolean => winner !== null && tableEffects.on() && effectsAllowed() && fxOf(winner).sounds !== undefined;
 
 /** What is seen once the table shows `moment`; the same thing when that is known. */
 function after(seen: Seen, moment: TableMoment): Seen {

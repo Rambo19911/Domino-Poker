@@ -1,7 +1,7 @@
 import { effectsAllowed } from "../effects/motion";
 import { screenShake, tableEffects } from "../tableEffects";
 import { Ceilings } from "./ceilings";
-import { conduct, dueAt, plainSince, START, type SlamCommand, type SlamEvent, type SlamState } from "./conductor";
+import { conduct, dueAt, plainSince, START, type SlamCommand, type SlamEvent, type SlamState, type TableCue } from "./conductor";
 import { slamFx } from "./effects";
 import { Fall } from "./fall";
 import type { SlamMoment } from "./moment";
@@ -20,6 +20,8 @@ export interface TablePlay {
   readonly nth: number;
   /** How many tiles lie there with it; missing: it is the last of them. */
   readonly of?: number;
+  /** How fast the glass over its knock is played (`toneOf`); missing: the tile has none. */
+  readonly tone?: number | undefined;
   /** The tile that this one turns up (`tileKey`): it struck with Lightning. */
   readonly hit?: string | undefined;
   /** The table shows the winner before the result, and the effect of the last tile goes on until then. */
@@ -31,7 +33,18 @@ export interface SlamPlay extends TablePlay {
   readonly from: Place | null;
 }
 
-export type SlamCue = Extract<SlamCommand<SlamPlay>, { do: "cue" }>;
+/** What the table is told, as each thing that happened is due on the screen. */
+export interface SlamCue {
+  readonly do: "cue";
+  readonly cue: "landed" | TableCue;
+  /** With its sound; what was missed has none. */
+  readonly heard: boolean;
+  /** What is seen of it has a sound of its own, which is heard already: the table's own is not. */
+  readonly own?: boolean;
+  /** A glass is heard over the knock of this tile: how fast it is played. */
+  readonly tone?: number | undefined;
+}
+type Cue = Extract<SlamCommand<SlamPlay>, { do: "cue" }>;
 
 /** The longest step a slow picture takes: the effect then goes slower, and does not jump. */
 const LONGEST_FRAME_MS = 50;
@@ -48,6 +61,8 @@ export class SlamPlayer {
   private fall: Fall | null = null;
   private thrownAt = 0;
   private winnerFirst = false;
+  /** The slam that has just struck, and is seen: until its tile is told to have landed. */
+  private struck: SlamInput["slam"] = null;
   private readonly ceilings = new Ceilings();
   private frame: number | null = null;
   private lastFrame = 0;
@@ -86,10 +101,17 @@ export class SlamPlayer {
     const { state, commands } = conduct(this.state, told, performance.now());
     this.state = state;
     for (const command of commands) {
-      if (command.do === "cue") this.onCue(command);
+      if (command.do === "cue") this.tell(command);
       else this.safely(() => this.draw(command));
     }
     this.wake();
+  }
+
+  private tell(command: Cue): void {
+    if (command.cue !== "landed") return this.onCue(command);
+    const { struck } = this;
+    this.struck = null;
+    this.onCue({ do: "cue", cue: "landed", heard: command.heard, own: struck?.fx.sounds !== undefined, tone: struck === null ? command.play.tone : undefined });
   }
 
   /** An effect that fails ends there, and the game goes on: what waits for its tile is still told. */
@@ -117,7 +139,13 @@ export class SlamPlayer {
     this.wake();
   }
 
-  private draw(command: Exclude<SlamCommand<SlamPlay>, SlamCue>): void {
+  private strike(show: SlamShow, play: SlamPlay): void {
+    show.strike(performance.now());
+    this.struck = slamOf(play);
+    show.draw();
+  }
+
+  private draw(command: Exclude<SlamCommand<SlamPlay>, Cue>): void {
     switch (command.do) {
       case "throw":
         this.show = this.showOf(command.play);
@@ -126,8 +154,7 @@ export class SlamPlayer {
         break;
       case "strike":
         this.show ??= this.showOf(command.play);
-        this.show?.strike(performance.now());
-        this.show?.draw();
+        if (this.show !== null) this.strike(this.show, command.play);
         break;
       case "knock":
         if (this.show?.isSlam === true) break;

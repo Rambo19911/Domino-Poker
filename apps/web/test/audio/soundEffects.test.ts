@@ -8,7 +8,7 @@ import { effectFiles, type EffectName } from "../../lib/audio/effectFiles";
 import { LATE_MS, SoundEffects } from "../../lib/audio/soundEffects";
 import { playSample } from "../../lib/audio/packSample";
 import { SoundQueue } from "../../lib/audio/soundQueue";
-import { browserAudio } from "./browserAudio";
+import { browser, names, settled } from "./browserAudio";
 
 const TABLE: readonly EffectName[] = ["deal", "tilePlaced", "trickComplete", "roundWin", "matchWin"];
 const OTHERS: readonly EffectName[] = ["bidClick", "uiClick", "coinClaim"];
@@ -48,30 +48,6 @@ describe("the file of each sound", () => {
     expect(paths.filter((path) => !existsSync(fileURLToPath(new URL(`../../public${path}`, import.meta.url))))).toEqual([]);
   });
 });
-
-/** The page's sounds in a browser whose files are only their paths. */
-function browser() {
-  const { context, ...audio } = browserAudio();
-  const asked: string[] = [];
-  const missing = new Set<string>();
-  const clock = { now: 0 };
-  const openContext = vi.fn(() => context);
-  const effects = new SoundEffects({
-    openContext,
-    fetchFile: async (path) => {
-      asked.push(path);
-      if (missing.has(path)) throw new Error(`no ${path}`);
-      return path as unknown as ArrayBuffer;
-    },
-    now: () => clock.now
-  });
-  effects.configure({ muted: false, volume: 0.7, pack: undefined });
-  return { ...audio, effects, asked, missing, clock, openContext };
-}
-
-/** Everything already on its way has come. */
-const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
-const names = (paths: readonly string[]) => paths.map((path) => path.split("/").at(-1));
 
 describe("the page's sound effects", () => {
   let page = browser();

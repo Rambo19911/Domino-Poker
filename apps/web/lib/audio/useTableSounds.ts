@@ -1,9 +1,13 @@
 "use client";
 
+import type { PublicLoadout } from "@domino-poker/shared";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
+import { effectsAllowed } from "../effects/motion";
 import type { SlamCue } from "../slam/player";
+import { useUniformTiles } from "../uniformTiles";
 import type { AudioSettings } from "../useAudioSettings";
+import { bonusSounds, dealSounds } from "./bonusSounds";
 import { soundEffects } from "./soundEffects";
 import { SoundQueue } from "./soundQueue";
 import type { TableMoment } from "./tableMoment";
@@ -27,23 +31,73 @@ export function useCountdownSound(moment: TableMoment | null, audio: Pick<AudioS
 /**
  * The sounds of a table that has effects: each is due when `SlamEffect` cues it, so a
  * tile is heard as it hits the table. What is not to be heard it says itself.
- * `moment`: what the table shows; an All Fives table gives it, so that the points of a tile are heard with it.
+ * `moment`: what the table shows; with All Fives the points of a tile are heard with it. `looks`: what its players
+ * wear, and `emblem` the item in its middle: the bonuses of a team's crystal are heard by all.
  */
-export function useCueSounds(audio: Pick<AudioSettings, "play">, moment: TableMoment | null = null): (cue: SlamCue) => void {
+export function useCueSounds(audio: Pick<AudioSettings, "play">, moment: TableMoment | null = null, looks: Looks = [], emblem?: string): (cue: SlamCue) => void {
   const queue = useSoundQueue();
   const inAir = useScoresInAir(moment);
+  const playBonus = useBonusSounds(moment, looks, emblem);
   const hasPoints = moment?.points !== undefined;
   useEffect(() => {
     if (hasPoints) soundEffects.loadPlace("fives");
   }, [hasPoints]);
 
   return useCallback(
-    ({ cue, heard }) => {
-      const score = cue === "landed" ? inAir.current.shift() : null;
-      if (heard) queue.add(score ? [CUE_SOUND[cue], score] : [CUE_SOUND[cue]], (sound) => audio.play(sound));
+    (cue) => {
+      const usual = CUE_SOUND[cue.cue];
+      const score = cue.cue === "landed" ? inAir.current.shift() : null;
+      if (cue.heard) {
+        // Also where an effect has a sound of its own in place of the usual one: what follows it keeps its time.
+        queue.add(score ? [usual, score] : [usual], (sound) => {
+          if (sound !== usual || cue.own !== true) audio.play(sound);
+        });
+      }
+      playBonus(cue);
     },
-    [queue, inAir, audio]
+    [queue, inAir, audio, playBonus]
   );
+}
+
+type Looks = readonly (PublicLoadout | undefined)[];
+
+/** What the bonuses of a table are heard by. */
+interface BonusTable {
+  readonly looks: Looks;
+  readonly emblem: string | undefined;
+  /** Nothing was played at it yet. */
+  readonly isOpening: boolean;
+  /** Every tile is drawn alike, whatever its player wears. */
+  readonly isUniform: boolean;
+}
+
+/** Loads the sounds of the bonuses worn at a table, and gives what plays those that come with a deal or a tile. */
+function useBonusSounds(moment: TableMoment | null, looks: Looks, emblem: string | undefined): (cue: SlamCue) => void {
+  const worn = itemsOf(looks).join();
+  useEffect(() => {
+    for (const sound of bonusSounds(worn.split(","))) soundEffects.loadSound(sound);
+  }, [worn]);
+
+  const now: BonusTable = { looks, emblem, isOpening: useIsOpening(moment), isUniform: useUniformTiles() };
+  const table = useRef(now);
+  table.current = now;
+  return useCallback((cue) => playBonus(cue, table.current), []);
+}
+
+const itemsOf = (looks: Looks): readonly string[] => [...new Set(looks.flatMap((look) => Object.values(look ?? {})))].filter((item) => typeof item === "string");
+
+/** Until the first tile or round of a table that has been seen. While the table is drawn, not after it: a deal is told of before any effect runs. */
+function useIsOpening(moment: TableMoment | null): boolean {
+  const isOpening = useRef(true);
+  if (moment !== null && (moment.round > 1 || moment.tiles > 0)) isOpening.current = false;
+  return isOpening.current;
+}
+
+/** They come with a picture that moves, and so not for who wants less motion. */
+function playBonus({ cue, heard, tone }: SlamCue, { looks, emblem, isOpening, isUniform }: BonusTable): void {
+  if (!heard || !effectsAllowed()) return;
+  if (cue === "deal") for (const sound of dealSounds(looks, emblem, isOpening)) soundEffects.play(sound);
+  if (tone !== undefined && !isUniform) soundEffects.play("livingCrystal", { rate: tone });
 }
 
 /** What the points of each tile that has not hit the table yet will sound like, the first played first; `null` for a tile without any. */

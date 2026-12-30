@@ -63,8 +63,8 @@ afterEach(() => {
 
 describe("tableEmblem", () => {
   it("is the emblem the host wears, a cup's reward too", () => {
-    expect(tableEmblem("/mark.webp", OWL)).toEqual({ src: OWL_SRC, worn: true });
-    expect(tableEmblem("/mark.webp", { medallion: "reward.emblem.club-patron" })).toEqual({ src: "/assets/shop/emblem/club-patron.webp", worn: true });
+    expect(tableEmblem("/mark.webp", OWL)).toEqual({ src: OWL_SRC, worn: true, item: OWL.medallion });
+    expect(tableEmblem("/mark.webp", { medallion: "reward.emblem.club-patron" })).toEqual({ src: "/assets/shop/emblem/club-patron.webp", worn: true, item: "reward.emblem.club-patron" });
   });
 
   it.each<[string, PublicLoadout | undefined]>([

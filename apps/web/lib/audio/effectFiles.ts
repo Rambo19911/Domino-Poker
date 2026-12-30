@@ -20,7 +20,19 @@ export type SoundPlace = keyof typeof PLACE_SOUNDS;
 /** The crystal of a team grows to a level. Each is loaded alone, as that level comes near. Whose it is: `soundOf` in `lib/teams/newLevel.ts`. */
 export type CrystalSound = `crystal${1 | 5 | 10 | 11 | 12 | 15 | 20 | 21 | 22}`;
 
-export type EffectName = TableSound | (typeof COMMON_SOUNDS)[number] | (typeof PLACE_SOUNDS)[SoundPlace][number] | CrystalSound;
+/** What is heard of a bonus of a team's crystal, by its item. Loaded with a table at which somebody wears it, and nowhere else ahead. The other bonuses are there all the time, and silent. */
+export const BONUS_SOUNDS = {
+  "reward.back.frozen-crest": ["frozenCrest"],
+  "reward.emblem.crest-hologram": ["crestHologram"],
+  "reward.slam.crystal": ["slamBreath", "slamStrike"],
+  "reward.entrance.grand": ["grandEntrance"],
+  "reward.mat.living-crystal": ["livingCrystal"],
+  "reward.victory.crystal": ["crystalVictoryFrost", "crystalVictory"],
+  "reward.eye.crystal": ["crystalEye"]
+} as const;
+export type BonusSound = (typeof BONUS_SOUNDS)[keyof typeof BONUS_SOUNDS][number];
+
+export type EffectName = TableSound | (typeof COMMON_SOUNDS)[number] | (typeof PLACE_SOUNDS)[SoundPlace][number] | CrystalSound | BonusSound;
 
 /** Each sound's files; one with several plays them by turns. */
 export type EffectFiles = Readonly<Record<EffectName, readonly string[]>>;
@@ -60,8 +72,26 @@ const STANDARD: EffectFiles = {
   crystal15: ["/assets/sounds/crystal_level_15.mp3"],
   crystal20: ["/assets/sounds/crystal_level_20.mp3"],
   crystal21: ["/assets/sounds/crystal_level_21.mp3"],
-  crystal22: ["/assets/sounds/crystal_level_22.mp3"]
+  crystal22: ["/assets/sounds/crystal_level_22.mp3"],
+  frozenCrest: ["/assets/sounds/bonus/frozen-crest.mp3"],
+  crestHologram: ["/assets/sounds/bonus/crest-hologram.mp3"],
+  slamBreath: ["/assets/sounds/bonus/slam-breath.mp3"],
+  slamStrike: ["/assets/sounds/bonus/slam-strike.mp3"],
+  grandEntrance: ["/assets/sounds/bonus/grand-entrance.mp3"],
+  livingCrystal: ["/assets/sounds/bonus/living-crystal.mp3"],
+  crystalVictoryFrost: ["/assets/sounds/bonus/crystal-victory-frost.mp3"],
+  crystalVictory: ["/assets/sounds/bonus/crystal-victory.mp3"],
+  crystalEye: ["/assets/sounds/bonus/crystal-eye.mp3"]
 };
+
+/** The standard file of a win is 12 dB louder than those of the packs. It is played as loud as theirs, or it would outdo the victory of a team's crystal too. Every other file is as loud as it should be. */
+const LOUDNESS: Readonly<Record<string, number>> = { "/assets/sounds/round_win.mp3": 0.26 };
+export const loudnessOf = (path: string): number => LOUDNESS[path] ?? 1;
+
+/** The gates of several players open one after another, the viewer's own last: that one must not be the softest (`playGate`). */
+const CROWDING: ReadonlySet<EffectName> = new Set(Object.values(BONUS_SOUNDS).flat().filter((name) => name !== "grandEntrance"));
+/** Heard more softly the sooner it follows itself at a table: several players of one team must not become noise. */
+export const isCrowding = (name: EffectName): boolean => CROWDING.has(name);
 
 /** The files of a sound pack, by its item in the store; the standard ones for none, or one this version does not know. */
 export function effectFiles(pack: string | undefined): EffectFiles {

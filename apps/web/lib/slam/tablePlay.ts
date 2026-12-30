@@ -1,6 +1,8 @@
 import { completeTrick, type DominoTile, type GameState } from "@domino-poker/core";
 import type { Seat, Tile } from "@domino-poker/core/classic";
+import type { PublicLoadout } from "@domino-poker/shared";
 
+import { toneOf } from "../audio/bonusSounds";
 import { playerLoadout, type MpGameTableView, type MpTrickPlay } from "../mp/gameTableView";
 import type { TableScene } from "../classic/scene";
 import { isFives, type FivesScene } from "../fives/scene";
@@ -18,7 +20,7 @@ export function spPlay(game: GameState, looks: SeatLooks, botsSlamFrom = 0): Tab
   const play = playOf(
     game.currentTrick.map(({ tile }) => tile),
     { seats: counted.players.map(({ bid, tricksWon }) => ({ bid, taken: tricksWon })), taker },
-    looks[seat]?.slam
+    looks[seat]
   );
   const isTooSoft = seat !== HUMAN_SEAT && (play?.moment?.power ?? 0) < botsSlamFrom;
   return play !== null && isTooSoft ? { ...play, moment: null } : play;
@@ -33,7 +35,7 @@ export function roomPlay(table: MpGameTableView): TablePlay | null {
   return playOf(
     trick.map(({ tile }) => tile),
     { seats, taker: whole ? (table.lastTrickWinnerSeatIndex ?? null) : null },
-    newest === undefined ? undefined : playerLoadout(table, newest)?.slam
+    newest === undefined ? undefined : playerLoadout(table, newest)
   );
 }
 
@@ -46,8 +48,10 @@ export function classicPlay(scene: TableScene | FivesScene): TablePlay | null {
   const newest = newestLaid(scene);
   if (newest === null) return null;
   const { tile, seat, nth, of } = newest;
+  const look = seat === undefined ? undefined : seats[seat].person.loadout;
   return {
-    effect: seat === undefined ? undefined : seats[seat].person.loadout?.slam,
+    effect: look?.slam,
+    tone: toneOf(tile, look?.material),
     moment: classicSlam({ double: tile.side1 === tile.side2, passes: view.passing !== null, wins: verdict?.kind === "out" || verdict?.kind === "target" }),
     nth,
     of
@@ -75,7 +79,8 @@ export function newestLaid(scene: TableScene | FivesScene): LaidNewest | null {
   return newest === null || tile === undefined ? null : { tile: { side1: tile.left, side2: tile.right }, seat: tile.seat, nth: newest + 1, of: line.length };
 }
 
-function playOf(tiles: readonly DominoTile[], table: Omit<PokerTable, "trick">, effect: string | undefined): TablePlay | null {
+/** `look`: of who has put the last of `tiles` down. */
+function playOf(tiles: readonly DominoTile[], table: Omit<PokerTable, "trick">, look: PublicLoadout | undefined): TablePlay | null {
   const tile = tiles.at(-1);
-  return tile === undefined ? null : { effect, moment: slamMoment(tile, { ...table, trick: tiles.slice(0, -1) }), nth: tiles.length };
+  return tile === undefined ? null : { effect: look?.slam, tone: toneOf(tile, look?.material), moment: slamMoment(tile, { ...table, trick: tiles.slice(0, -1) }), nth: tiles.length };
 }

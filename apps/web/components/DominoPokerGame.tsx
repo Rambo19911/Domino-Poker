@@ -324,7 +324,9 @@ export function DominoPokerGame({
   const clearBurstTimer = useCallback(() => clearTimer(burstTimerRef), []);
 
   const moment = spMoment(gameState, { summary: showRoundSummary, winner: showGameEnd });
-  const victory = useVictory(moment, looks.map((look) => look?.victory), useCueSounds(audio));
+  const winner = spWinner(gameState, faces, looks);
+  const emblem = tableEmblem(LOGO_SRC, looks[0]);
+  const victory = useVictory(moment, looks.map((look) => look?.victory), winner, useCueSounds(audio, moment, looks, emblem.item));
   const { down, play, lightning, onCue } = useLanding(moment, winnerFirst(spPlay(gameState, looks, isBossGame ? BOSS_SLAMS_FROM : undefined)), victory.onCue, spLightning(table));
 
   const scheduleCompleteTrick = useCallback(() => {
@@ -721,7 +723,7 @@ export function DominoPokerGame({
         />
       </Presence>
 
-      <VictoryFirst victory={victory} winner={spWinner(gameState, faces, looks)} labels={labels}>
+      <VictoryFirst victory={victory} winner={winner} labels={labels}>
         <EndWindow open={showGameEnd && gameState.phase === "gameEnd"}>
           <GameEndDialog
             gameState={gameState}

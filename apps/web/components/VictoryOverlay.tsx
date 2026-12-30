@@ -36,11 +36,19 @@ export function VictoryScene({ fx, title, winner, titleId, nameId }: SceneProps)
   const avatar = useRef<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const flash = useRef<HTMLDivElement | null>(null);
+  const playing = useRef<VictoryShow | null>(null);
+  const isLeaving = useContext(PresenceContext) === "closing";
+
+  // Passed over: what is still to be heard of it is not, though its picture takes a moment to go.
+  useEffect(() => {
+    if (isLeaving) playing.current?.hush();
+  }, [isLeaving]);
 
   useLayoutEffect(() => {
     if (scene.current === null || avatar.current === null || canvas.current === null || flash.current === null) return undefined;
     const screen = { scene: scene.current, avatar: avatar.current, canvas: canvas.current, pen: canvas.current.getContext("2d"), flash: flash.current };
     const show = new VictoryShow(screen, fx, !screenShake.on());
+    playing.current = show;
     if (effectsAllowed()) show.play();
     else void show.still();
     const fit = (): void => show.fit();

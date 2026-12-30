@@ -121,7 +121,8 @@ export function ClassicRoomTable({
   // The passes come with the tile, and between two ticks of the page's clock the table does not show them yet.
   const known = sceneOf(room, screen, room.table === null ? now : knownAt(room.table, now), words);
   const moment = momentOf(room, known, screen, now);
-  const victory = useVictory(moment, room.view.seats.map((seat) => ("loadout" in seat ? seat.loadout?.victory : undefined)), useCueSounds(audio, moment));
+  const looks = room.view.seats.map((seat) => ("loadout" in seat ? seat.loadout : undefined));
+  const victory = useVictory(moment, looks.map((look) => look?.victory), classicWinner(known, roomPlaces(room)), useCueSounds(audio, moment, looks, roomEmblem(room).item));
   const landing = useLanding(moment, known && winnerFirst(classicPlay(known)), victory.onCue, known === null ? undefined : classicLightning(known));
   const scene = played && landedScene(played, landing);
   const phone = viewport.phone;

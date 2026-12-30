@@ -6,6 +6,7 @@ import { Flash, SEEN } from "./flash";
 import type { SlamMoment } from "./moment";
 import type { Make, Particle, Pen, Random } from "./particles";
 import type { Point } from "./geometry";
+import { SlamSound } from "./sound";
 import type { Place, TableTiles } from "./tableTiles";
 import { flightOf, glide, thrown, type Start } from "./throw";
 
@@ -57,6 +58,8 @@ export class SlamShow {
   /** Its clock runs from the strike, or from what comes before it, and stops for an instant as the tile hits. */
   private readonly air: Air;
   private readonly flash: Flash;
+  /** Null: it is heard as the table's knock. */
+  private readonly sound: SlamSound | null;
   /** The time of the world. */
   private now = 0;
   private stopped = 0;
@@ -82,6 +85,8 @@ export class SlamShow {
     const { canvas, flash } = screen;
     this.air = new Air(random);
     this.flash = new Flash(flash, ceilings);
+    const sounds = input.slam?.fx.sounds;
+    this.sound = sounds === undefined ? null : new SlamSound(sounds);
     canvas.dataset.on = flash.dataset.on = "";
     this.bounds = canvas.getBoundingClientRect();
     this.density = Math.min(1.5, window.devicePixelRatio || 1);
@@ -108,6 +113,7 @@ export class SlamShow {
     this.flown = at;
     if (!this.begun && at >= BEFORE_MS && slam.fx.before !== undefined) {
       this.begun = true;
+      this.sound?.before();
       slam.fx.before(this.stage(slam));
     }
     this.hold(slam);
@@ -132,6 +138,7 @@ export class SlamShow {
   burnOut(): boolean {
     if (this.input.slam === null || this.input.calm || !this.board.letGo()) return false;
     this.left = BURN_OUT_MS;
+    this.sound?.end();
     this.air.callOff();
     this.darkens = 0;
     this.draw();
@@ -146,9 +153,14 @@ export class SlamShow {
       if (!calm) this.scatter(KNOCK.dust, (make) => make.dust({ density: KNOCK.density, life: KNOCK.life }));
       return;
     }
+    this.light(slam.fx.light);
+    if (!calm) this.hit(slam);
+    // Last: one that cannot be drawn is heard as the table's knock.
+    this.sound?.strike(calm);
+  }
+
+  private hit(slam: NonNullable<SlamInput["slam"]>): void {
     const { fx, moment } = slam;
-    this.light(fx.light);
-    if (calm) return;
     this.board.land();
     this.stopped = fx.stop ?? 28 + 46 * moment.power;
     // What was still to come before the strike comes no more.
@@ -213,6 +225,8 @@ export class SlamShow {
 
   /** Ends it as it would have ended: every tile in its place, and nothing over the table. */
   end(): void {
+    // Longer than it is seen it is only heard where nothing took it away.
+    if (!this.over) this.sound?.end();
     const { canvas, flash } = this.screen;
     this.board.putBack();
     // Gives the picture's memory back too.

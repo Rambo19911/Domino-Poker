@@ -1,8 +1,10 @@
+import { PICTURE_FADE_MS, soundEffects } from "../audio/soundEffects";
 import { Air } from "../slam/air";
 import { Ceilings } from "../slam/ceilings";
 import { Flash } from "../slam/flash";
 import type { Pen, Random } from "../slam/particles";
 import { PHONE_SHARE, STEP_MS } from "../slam/show";
+import { hushSlam } from "../slam/sound";
 import { isSteady, pushCamera, steady, stepCamera, viewOf } from "../slam/springs";
 import type { VictoryFx, VictoryStage } from "./effects/victoryFx";
 
@@ -31,6 +33,8 @@ export class VictoryShow {
   private readonly flash: Flash;
   private readonly ceilings = new Ceilings();
   private readonly camera = steady();
+  /** Ends what is heard of it. */
+  private readonly quiet = new AbortController();
   private frame: number | null = null;
   private lastFrame = 0;
   /** The time of the world since it began. */
@@ -71,6 +75,7 @@ export class VictoryShow {
 
   play(): void {
     void this.fx.load?.();
+    this.sound();
     this.lastFrame = performance.now();
     this.frame = requestAnimationFrame(this.onFrame);
   }
@@ -94,7 +99,30 @@ export class VictoryShow {
     this.flash.fade(ms);
   }
 
+  /** It is not heard any more, whatever is still seen of it. */
+  hush(): void {
+    this.quiet.abort();
+  }
+
   end(): void {
+    this.hush();
+    this.clear();
+  }
+
+  private sound(): void {
+    const { sounds } = this.fx;
+    if (sounds === undefined) return;
+    hushSlam();
+    const { signal } = this.quiet;
+    for (const { name, at } of sounds) soundEffects.play(name, { after: at, signal, fade: PICTURE_FADE_MS });
+    // Its picture stands still in a hidden page, and the sound would run on without it.
+    const look = (): void => {
+      if (document.hidden) this.hush();
+    };
+    document.addEventListener("visibilitychange", look, { signal });
+  }
+
+  private clear(): void {
     this.ended = true;
     if (this.frame !== null) cancelAnimationFrame(this.frame);
     this.frame = null;
@@ -112,7 +140,7 @@ export class VictoryShow {
     this.paint();
     this.flash.draw();
     this.shake();
-    if (this.air.isEmpty && this.flash.isOver && isSteady(this.camera)) this.end();
+    if (this.air.isEmpty && this.flash.isOver && isSteady(this.camera)) this.clear();
     else this.frame = requestAnimationFrame(this.onFrame);
   };
 

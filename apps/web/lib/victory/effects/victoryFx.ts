@@ -1,3 +1,4 @@
+import type { BonusSound } from "../../audio/effectFiles";
 import type { Light } from "../../slam/effects/slamFx";
 import type { Make, Mark, Particle } from "../../slam/particles";
 
@@ -17,6 +18,8 @@ export interface VictoryFx {
   /** Gets the pictures it is drawn with. */
   readonly load?: () => Promise<void>;
   readonly begin: (stage: VictoryStage) => void;
+  /** Heard in place of the table's sound for a winner, each `at` milliseconds after the effect begins. Missing: the table's is heard. The still picture has none. */
+  readonly sounds?: readonly { readonly name: BonusSound; readonly at: number }[];
 }
 
 /** What an effect has to do with. Sizes are in 1/176 of the avatar's width, from its middle. */

@@ -95,6 +95,19 @@ describe("the order of a table's effects", () => {
     expect(at(seen, "landed")).toEqual([HOLD_AT_MOST_MS, HOLD_AT_MOST_MS]);
   });
 
+  it("says which tile has landed, whatever else comes down with it", () => {
+    let state = START as ReturnType<typeof conduct<string>>["state"];
+    const tiles = (now: number, ...events: SlamEvent<string>[]) =>
+      events.flatMap((event) => {
+        const step = conduct(state, event, now);
+        state = step.state;
+        return step.commands.flatMap((command) => (command.do === "cue" && command.cue === "landed" ? [command.play] : []));
+      });
+    expect(tiles(0, play("6-6"), { type: "placed" }, plain("6-5"), { type: "trickEnd" }, plain("3-2"))).toEqual([]);
+    expect(tiles(FLIGHT, { type: "tick" })).toEqual(["6-6", "6-5", "3-2"]);
+    expect(tiles(1_000, { type: "away" }, play("4-4"), plain("2-1"))).toEqual(["4-4", "2-1"]);
+  });
+
   it("strikes once for two slams 50 ms apart, and sounds each of them once", () => {
     const { send, seen, run } = table();
     send(0, play("6-6"), { type: "placed" });

@@ -7,6 +7,7 @@ import type { AppStrings } from "../i18n";
 import type { MpGameTableView } from "../mp/gameTableView";
 import { seatLabel } from "../mp/seatLabel";
 import type { SeatFaces, SeatLooks } from "../seatLooks";
+import { victoryFx } from "./effects";
 import type { VictoryFx } from "./effects/victoryFx";
 
 /** Who has won a match, as every table shows them. */
@@ -25,6 +26,9 @@ export interface Honour {
   /** What the one who has it is called. */
   readonly title: string;
 }
+
+/** The effect a winner is shown in. */
+export const fxOf = ({ honour, loadout }: Pick<VictoryWinner, "honour" | "loadout">): VictoryFx => honour?.fx ?? victoryFx(loadout?.victory);
 
 /** A person always has a picture: a guest the one every guest has. */
 const faceOf = (src: string | null, isBot: boolean): string | null => src ?? (isBot ? null : avatarUrl(DEFAULT_AVATAR_ID));
