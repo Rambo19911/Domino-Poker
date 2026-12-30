@@ -132,6 +132,8 @@ export class GameController {
     // un Auto Spin pie `insufficient` apstājas, tāpēc cilpas nav).
 
     this.inFlight = true;
+    // The refusal of the spin before is over: if this one is refused for the same reason, that is told anew.
+    this.store.patch({ error: null });
     // Neatrisināts id no iepriekšējās tīkla kļūmes tiek LIETOTS ATKĀRTOTI: tā likme,
     // iespējams, jau ir noņemta, un jauns id nozīmētu otru likmi par to pašu klikšķi.
     const spinId = this.unresolvedSpinId ?? this.createSpinId();
