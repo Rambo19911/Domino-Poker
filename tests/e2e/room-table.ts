@@ -103,7 +103,8 @@ export async function openRoomTable(page: Page, moment: RoomMoment, slams: reado
   let room = roomOf(seats);
   await page.addInitScript(() => sessionStorage.setItem("domino-poker-screen", "mp-lobby"));
   await page.route(
-    (url) => Number(url.port) === serverPort,
+    // The pictures of crests come from whoever serves them, before the table opens or later.
+    (url) => Number(url.port) === serverPort && !url.pathname.startsWith("/teams/crest/"),
     (route) => {
       const answer = answers[new URL(route.request().url()).pathname];
       return route.fulfill({ status: answer === undefined ? 404 : 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type" }, body: JSON.stringify(answer ?? {}) });

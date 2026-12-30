@@ -173,7 +173,7 @@ function withoutReward(id: string): string {
 /**
  * What an item is called by the stylesheet (`data-plate`, `data-mat`, `data-title`): `plate.gold` is `gold`, and a
  * reward is called as an item of its kind. `undefined` for none, for an item of another kind and for one this version
- * does not know. The game may not draw it yet: whoever wears it on the page asks `stillOf` first.
+ * does not know.
  */
 export function lookName(kind: StoreItemKind, id: string | undefined): string | undefined {
   if (id === undefined || getWearable(id)?.kind !== kind) return undefined;
@@ -196,20 +196,6 @@ export function artPath(id: string): string | undefined {
 const BONUSES = "/assets/teams/bonus";
 
 /**
- * What the crystal of a team opens and the game does not draw yet: a still picture stands for it where it is shown by
- * itself. It draws all of them by now.
- */
-const STILLS: ReadonlyMap<string, string> = new Map();
-
-/** The still picture of an item that the game does not draw; `undefined` for all others. It is no `artPath`: that one is worn, lies on tables and is loaded ahead. */
-export function stillOf(id: string): string | undefined {
-  return STILLS.get(id);
-}
-
-/** The game draws the item itself, as it draws every standard look (null). */
-export const isDrawn = (item: StoreItem | null): boolean => item === null || stillOf(item.id) === undefined;
-
-/**
  * Those that are not shown by themselves as they are on their card. Four are drawn out of a sheet: one tile of the stone, a
  * plate for its box, where nobody's name is on it, the hologram with a crest in it, and the gate as it stands open. Of Living
  * Crystal it is a tile, and not the stone all are cut from. Crystal Cave is shown by views of the game, which would lie in the
@@ -227,7 +213,7 @@ const ALONE: ReadonlyMap<string, string> = new Map([
 
 /** What an item is shown by where it stands by itself: in the store, and in its box. */
 export function picturePath(id: string): string | undefined {
-  return ALONE.get(id) ?? stillOf(id) ?? artPath(id);
+  return ALONE.get(id) ?? artPath(id);
 }
 
 /** A title with a sign of its own, as the stylesheet knows its look (`data-title`); `undefined` for one that is plain words. */
@@ -287,7 +273,7 @@ export function themeArt(id: string | undefined): { readonly lobby: Picture; rea
 
 /** The picture on an item's card, or on the card of the standard look; `undefined` where there is none, or the game draws the item itself. */
 export function cardPicture(kind: StoreItemKind, item: StoreItem | null): Picture | undefined {
-  if (kind === "theme" && isDrawn(item)) return themeArt(item?.id).lobby;
+  if (kind === "theme") return themeArt(item?.id).lobby;
   if (kind === "medallion" && item === null) return { src: LOGO_SRC };
   // The player's own name stands on it.
   if (kind === "nameplate") return undefined;

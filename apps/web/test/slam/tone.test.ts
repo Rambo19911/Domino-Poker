@@ -1,5 +1,5 @@
 import { createNewGame, type GameState } from "@domino-poker/core";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { toneOf } from "../../lib/audio/bonusSounds";
 import { spStep, type SpAction } from "../../lib/classic/spMatch";
@@ -11,8 +11,6 @@ import { blocking, tile } from "../classic/fixtures";
 import { seatFrame, seatsOf } from "../cup/table/messages";
 
 /** The glass of the newest tile at each kind of table: that of the player who has put it down, and nobody else's. */
-
-vi.mock("../../lib/store/shopArt", async (original) => ({ ...(await original<typeof import("../../lib/store/shopArt")>()), stillOf: () => undefined }));
 
 const LIVING = { material: "reward.mat.living-crystal" };
 const GOLD = { material: "mat.forged-gold" };

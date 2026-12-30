@@ -39,11 +39,6 @@ import { stubPen, wantMotion } from "../slam/table";
 /** That each of the five tables tells its sounds what its players wear, what lies in its middle and who has won. */
 
 const HOLOGRAM = "reward.emblem.crest-hologram";
-/** What there is of the bonuses before the game draws them, drawn. */
-vi.mock("../../lib/store/shopArt", async (original) => {
-  const real = await original<typeof import("../../lib/store/shopArt")>();
-  return { ...real, stillOf: () => undefined, artPath: (id: string) => (id === "reward.emblem.crest-hologram" ? "/hologram.webp" : real.artPath(id)) };
-});
 /** Whoever wins is shown with sounds of their own. */
 vi.mock("../../lib/victory/effects", async (original) => {
   const { victoryFx } = await original<typeof import("../../lib/victory/effects")>();

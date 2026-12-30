@@ -14,8 +14,6 @@ import { wantMotion } from "../slam/table";
 
 /** What a table sounds as its effects tell it of what happens, with the bonuses its players wear, and what it loads for them. */
 
-vi.mock("../../lib/store/shopArt", async (original) => ({ ...(await original<typeof import("../../lib/store/shopArt")>()), stillOf: () => undefined }));
-
 const FROST: PublicLoadout = { back: "reward.back.frozen-crest" };
 const HOLOGRAM = "reward.emblem.crest-hologram";
 const dealt: TableMoment = { round: 1, tiles: 0, tricks: 0, over: null, countdown: null, fromStart: true };

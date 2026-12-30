@@ -378,10 +378,10 @@ it("a Weekly Cup's table opens its window behind the winner", async () => {
 });
 
 describe("Domino Poker against the computer", () => {
-  /** A match of one round, played until its winner is shown. */
-  async function playToTheEnd() {
+  /** A match played until its winner is shown. `look`: is told of the table four times a second. */
+  async function playToTheEnd(numberOfRounds = 1, look = noop) {
     vi.spyOn(Math, "random").mockImplementation(mulberry32(20261218));
-    render(<DominoPokerGame audio={audio} difficulty="medium" bossMatch={{ kind: "weekly" }} humanProfile={{ avatarUrl: null, displayName: "Marta", title: null }} labels={t} numberOfRounds={1} spAward={150} onExitToLobby={noop} />);
+    render(<DominoPokerGame audio={audio} difficulty="medium" bossMatch={{ kind: "weekly" }} humanProfile={{ avatarUrl: null, displayName: "Marta", title: null }} labels={t} numberOfRounds={numberOfRounds} spAward={150} onExitToLobby={noop} />);
     const choose = (selector: string): boolean => {
       const button = [...document.querySelectorAll<HTMLButtonElement>(selector)].find((one) => !one.disabled && one.closest("[inert]") === null);
       if (button !== undefined) act(() => button.click());
@@ -390,8 +390,24 @@ describe("Domino Poker against the computer", () => {
     for (let ms = 0; ms < 200_000 && shown() === null; ms += 250) {
       void (choose(".bidDialog .bidButton") || choose(".numberDialog .numberChoices button") || choose(".humanTileButton, .mpmHandTile") || choose(".summaryDialog .primaryButton"));
       await wait(250);
+      look();
     }
   }
+
+  it.each([["on a computer", false], ["on an upright phone", true]])("shows the winner over the last trick, which has not left the table since: %s", async (_, isPhone) => {
+    phone.portrait = isPhone;
+    /** How many tiles lay on the table as each window with a round's points was there. */
+    const underSummary: number[] = [];
+    let last: readonly Element[] = [];
+    const trick = () => [...document.querySelectorAll(isPhone ? ".mpmTrickTile" : ".playedTileWithLabel")];
+    await playToTheEnd(2, () => {
+      if (document.querySelector(".summaryDialog") !== null) underSummary.push(trick().length);
+      else if (trick().length === 4) last = trick();
+    });
+    expect([[...new Set(underSummary)], shown() !== null]).toEqual([[0, 4], true]);
+    expect(last).toHaveLength(4);
+    for (const [nth, tile] of trick().entries()) expect(tile).toBe(last[nth]);
+  });
 
   it("shows the one that the result calls the winner, a boss in its own effect", async () => {
     await playToTheEnd();

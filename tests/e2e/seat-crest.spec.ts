@@ -273,8 +273,9 @@ async function openWith(page: Page, { open, settings, crests }: Kind, size: Size
   await page.setViewportSize(size);
   await signIn(page);
   const people = { looks: looksOf(settings, dress), names: dress === "worn" ? NAMES : LONG_NAMES };
-  const table = await open(page, people);
+  // Before the table opens: a crest asked for earlier would be missing.
   const asked = await serveCrests(page);
+  const table = await open(page, people);
   await expect(page.locator(CRESTS)).toHaveCount(crests, { timeout: 20_000 });
   return { people, asked, table };
 }

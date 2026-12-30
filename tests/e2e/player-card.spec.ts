@@ -24,6 +24,8 @@ const KEY = "0123456789abcdef0123456789abcdef";
 /** Of the account's own link. */
 const CODE = "K7QM2X";
 const LONG = "Long_Name_Of_20_Char";
+/** As wide as a name can be. */
+const WIDE = "W".repeat(20);
 const TEAM: TeamOnCard = { name: "Night Owls", tag: "OWL", crest: "1-11-1-1-2-1-v1" };
 /** As wide as the name of a team and its tag can be. */
 const WIDE_TEAM: TeamOnCard = { ...TEAM, name: "WWWWWWWWW WWWWWWWWWW", tag: "WWWW" };
@@ -406,6 +408,22 @@ for (const size of [...SIZES, { width: 1366, height: 650 }, { width: 360, height
         await page.unrouteAll();
       }
     });
+
+for (const size of SIZES)
+  test(`the widest name ends inside the card, with a team and without, whatever plate it is on (${size.width}x${size.height})`, async ({ page }) => {
+    for (const team of [TEAM, undefined])
+      for (const plate of [undefined, "plate.aurora", "reward.plate.crystal"]) {
+        const card = await openCard(page, size, { ...FULL, username: WIDE, team, loadout: { ...WORN, ...(plate === undefined ? { plate: "" } : { plate }) } });
+        const [name, badge, whole] = await Promise.all([card.locator(".cardName"), card.getByRole("img", { name: "Patron" }), card].map(boxOf));
+        const which = `${plate ?? "no plate"}, ${team ? "a team" : "no team"}`;
+        // The crystal plate ends in a point that reaches out so far beside the name.
+        const point = plate === "reward.plate.crystal" ? 0.95 * (await card.locator(".cardName").evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize))) : 0;
+        await shoot(page, `wide-${plate ?? "bare"}-${team ? "team" : "alone"}`, size);
+        expect(name!.right + point, which).toBeLessThanOrEqual(badge!.x);
+        expect(badge!.right, which).toBeLessThanOrEqual(whole!.right - 10);
+        await page.unrouteAll();
+      }
+  });
 
 const LOOKS = ["", ...THEME_SLUGS, ...SCENE_LOOKS];
 

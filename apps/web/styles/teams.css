@@ -2318,15 +2318,15 @@
   mask-composite: intersect;
 }
 
+/* It lies on black, and not on what is behind it: as long as the stand has not come, the colour over nothing would be seen by
+   itself, a bright block under the words. */
 .tmHall::after {
   position: absolute;
   inset: 0;
-  background: var(--primary);
-  /* Only where the stand is there already: over nothing the colour itself would be seen, a bright block under the words. */
-  -webkit-mask: url("/assets/decor/base/stand-lacquer.avif") center / 100% 100%, var(--tm-hall) center / 100% 100%;
-  mask: url("/assets/decor/base/stand-lacquer.avif") center / 100% 100%, var(--tm-hall) center / 100% 100%;
-  mask-composite: intersect;
-  mix-blend-mode: hue;
+  background: linear-gradient(var(--primary) 0 0), var(--tm-hall) center / 100% 100% #000;
+  background-blend-mode: hue, normal;
+  -webkit-mask: url("/assets/decor/base/stand-lacquer.avif") center / 100% 100%;
+  mask: url("/assets/decor/base/stand-lacquer.avif") center / 100% 100%;
   content: var(--hall-lacquer);
 }
 

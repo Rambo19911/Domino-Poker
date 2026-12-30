@@ -9,13 +9,7 @@ import { browser, names, settled } from "./browserAudio";
 
 /** What the bonuses of a team's crystal add to the sounds of the page: how each is played, how several of them stay bearable, and which a table needs. */
 
-/** The bonuses the game does not draw yet; the tests draw them all. */
-const stills = vi.hoisted(() => new Set<string>());
-vi.mock("../../lib/store/shopArt", async (original) => ({ ...(await original<typeof import("../../lib/store/shopArt")>()), stillOf: (id: string) => (stills.has(id) ? "still.avif" : undefined) }));
-
 const [FROST, HOLOGRAM, SLAM, LIVING, VICTORY] = ["reward.back.frozen-crest", "reward.emblem.crest-hologram", "reward.slam.crystal", "reward.mat.living-crystal", "reward.victory.crystal"] as const;
-
-beforeEach(() => stills.clear());
 
 describe("the page's sound effects, for a sound that belongs to a picture", () => {
   let page = browser();
@@ -203,11 +197,6 @@ describe("the sounds a table needs", () => {
     expect(bonusSounds([VICTORY])).toEqual(["crystalVictoryFrost", "crystalVictory"]);
   });
 
-  it("are none for a bonus the game does not draw yet", () => {
-    stills.add(SLAM);
-    expect(bonusSounds([SLAM, FROST])).toEqual(["frozenCrest"]);
-  });
-
   it("belong to bonuses that there are; the nameplate, the frame and the Cave have none", () => {
     const silent = CRYSTAL_BONUSES.filter(({ id }) => !(id in BONUS_SOUNDS)).map(({ name }) => name);
     expect(silent).toEqual(["Crystal Nameplate", "Living Frame", "Crystal Cave"]);
@@ -228,11 +217,6 @@ describe("what the bonuses add to a deal", () => {
     expect(openingSounds(HOLOGRAM)).toEqual(["crestHologram"]);
     expect([openingSounds(undefined), openingSounds("emblem.owl")], "a table with another emblem").toEqual([[], []]);
   });
-
-  it("is nothing for bonuses the game does not draw yet", () => {
-    for (const id of [FROST, HOLOGRAM]) stills.add(id);
-    expect([dealSounds([{ back: FROST }]), openingSounds(HOLOGRAM)]).toEqual([[], []]);
-  });
 });
 
 describe("the glass of a tile of Living Crystal", () => {
@@ -244,9 +228,7 @@ describe("the glass of a tile of Living Crystal", () => {
     expect([toneOf(tile(0, 0), LIVING), toneOf(tile(1, 2), LIVING), toneOf(tile(6, 0), LIVING)]).toEqual([0.6674, 1, 2]);
   });
 
-  it("is not there for any other tile, and not before the game draws the material", () => {
+  it("is not there for any other tile", () => {
     expect([toneOf(tile(1, 2), undefined), toneOf(tile(1, 2), "mat.forged-gold")]).toEqual([undefined, undefined]);
-    stills.add(LIVING);
-    expect(toneOf(tile(1, 2), LIVING)).toBeUndefined();
   });
 });

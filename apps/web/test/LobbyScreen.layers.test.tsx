@@ -270,6 +270,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   playWeeklyBoss.mockReset();
   weeklyClaimable = false;
@@ -646,6 +647,8 @@ describe("the lobby around its layers", () => {
   });
 
   it("has the tree beside the wheel once the server tells of it, and with only fruit waiting the button pulses and the window opens on it", async () => {
+    // On a busy computer a second goes by before the window opens.
+    vi.useFakeTimers({ toFake: ["Date"] });
     rewards = dayWith();
     const view = render(<Lobby />);
     await settle();

@@ -12,7 +12,7 @@ import { StoreDialog } from "../../components/StoreDialog";
 import { getAppStrings, type Locale } from "../../lib/i18n";
 import { EarnedTitleContext, LoadoutContext, NOTHING_WORN } from "../../lib/store/LoadoutContext";
 import { LOGO_SRC } from "../../lib/site";
-import { stillOf, themeArt } from "../../lib/store/shopArt";
+import { themeArt } from "../../lib/store/shopArt";
 import type { ShopTabId } from "../../lib/store/shopTabs";
 import { usePlayerStore } from "../../lib/store/usePlayerStore";
 import { SwitchesContext } from "../../lib/switches/useSwitches";
@@ -305,8 +305,6 @@ describe("what the crystal of a team opens", () => {
     ["Table", "Entrances"], ["Tiles", "Materials"], ["Table", "Victories"], ["Table", "Themes"], ["Table", "Crystal Eye"]
   ] as const;
   const ALL = CRYSTAL_BONUSES.map((bonus, nth) => ({ ...bonus, tab: PLACES[nth]![0], section: PLACES[nth]![1] }));
-  /** Those that the game draws by now are shown as all of their kind are, by a picture of the Store. */
-  const [DRAWN, STILL] = [ALL.filter(({ id }) => stillOf(id) === undefined), ALL.filter(({ id }) => stillOf(id) !== undefined)];
   const [PLATE, FRAME, ENTRANCE, TILES, EYE] = [ALL[1]!, ALL[2]!, ALL[5]!, ALL[6]!, ALL[9]!];
   /** A nameplate is shown with the player's own name on it, a material by a tile of it, all others by a picture. */
   const shownBy = (bonus: (typeof ALL)[number], name = user.username): string => (bonus === PLATE ? name : "");
@@ -326,26 +324,13 @@ describe("what the crystal of a team opens", () => {
     await store(setup);
     for (const bonus of ALL) {
       await open(bonus);
-      const isDrawn = DRAWN.includes(bonus);
-      const picture = expect.stringMatching(isDrawn ? /^\/assets\/(?:shop\/[a-z-]+\/[a-z-]+\.webp|teams\/bonus\/(?:B04-crest-hologram|B10-crystal-eye)\.avif|seasons\/crystal-cave\/look-cup\.avif\?v=1)$/u : new RegExp(`^/assets/teams/bonus/B${String(bonus.level - 20).padStart(2, "0")}-[a-z-]+\\.avif$`, "u"));
+      const picture = expect.stringMatching(/^\/assets\/(?:shop\/[a-z-]+\/[a-z-]+\.webp|teams\/bonus\/(?:B04-crest-hologram|B10-crystal-eye)\.avif|seasons\/crystal-cave\/look-cup\.avif\?v=1)$/u);
       expect(card(bonus.name).textContent, bonus.name).toBe(`${shownBy(bonus, setup.balance === null ? "You" : undefined)}${bonus.name}LockedLevel ${bonus.level}`);
       expect([...card(bonus.name).querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(bonus === PLATE || bonus === TILES ? [] : [picture]);
       expect(card(bonus.name).querySelector('[data-mat="living-crystal"]') !== null, bonus.name).toBe(bonus === TILES);
-      if (!isDrawn) expect([...panel().querySelectorAll(".shopPreview img")].map((img) => img.getAttribute("src"))).toEqual([picture]);
       expect(offer(), bonus.name).toEqual({ lines: [`Level ${bonus.level} of the team's crystal`], buttons: ["Locked (off)"] });
       expect(prices(), bonus.name).toBe(0);
     }
-  });
-
-  it("is seen whole while it is a still picture: its place on the shelf is as high as it is, and in the panel it is not in the frame of what the game draws", async () => {
-    await store();
-    for (const bonus of STILL) {
-      await open(bonus);
-      const still = card(bonus.name).querySelector("img")!;
-      expect([still.parentElement!.style.minHeight, still.style.objectFit, panel().querySelector<HTMLElement>(".shopPreview")!.dataset.kind], bonus.name).toEqual(["min-content", "contain", undefined]);
-    }
-    await open({ ...ALL[8]!, name: "Twilight" });
-    expect([card("Twilight").querySelector("img")!.style.objectFit, panel().querySelector<HTMLElement>(".shopPreview")!.dataset.kind]).toEqual(["", "theme"]);
   });
 
   it("is among the player's own once it is open: put on with its button, and taken off with the standard look", async () => {
@@ -389,14 +374,14 @@ describe("what the crystal of a team opens", () => {
     });
   });
 
-  it("offers to play again only what is played: not a still picture of it", async () => {
+  it("offers to play again what is played, and the frame, which answers a turn and a trick", async () => {
     await item("Table", "Slams", "Phoenix Flame", { items: STORE_CATALOG });
     expect(panel().querySelector(".shopSample")).not.toBeNull();
     cleanup();
     await store();
     for (const bonus of ALL) {
       await open(bonus);
-      const isPlayed = DRAWN.includes(bonus) && ["slam_fx", "victory_fx", "entrance", "eye"].includes(bonus.kind);
+      const isPlayed = ["slam_fx", "victory_fx", "entrance", "eye", "avatar_frame"].includes(bonus.kind);
       expect(panel().querySelector(".shopSample") !== null, bonus.name).toBe(isPlayed);
     }
   });

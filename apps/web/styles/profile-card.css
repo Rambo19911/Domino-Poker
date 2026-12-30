@@ -91,8 +91,10 @@
   box-shadow: 0 0 0 4px var(--window, #0b1210);
 }
 
+/* A long name ends in "…" before the tree and the card's edge. */
 .cardWords {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 3px;
   justify-items: start;
   min-width: 0;
@@ -104,6 +106,11 @@
   gap: 8px;
   align-items: center;
   max-width: 100%;
+}
+
+/* That plate ends in a point beside the name, and the patron's sign stands beside the point. */
+.cardNameLine:has(> [data-plate="crystal"]) {
+  gap: 20px;
 }
 
 .cardName {
@@ -140,11 +147,6 @@
   width: auto;
   height: calc(var(--card-tree) * var(--grown));
   margin-left: auto;
-}
-
-/* A long name ends in "…" before the tree. */
-.cardWords:has(+ .cardTree) {
-  grid-template-columns: minmax(0, 1fr);
 }
 
 /* The team is a third line beside the avatar: with it the words begin right under the banner. */

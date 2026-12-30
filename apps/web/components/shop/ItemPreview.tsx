@@ -1,4 +1,4 @@
-import { loadoutPlace, type StoreItem, type StoreItemKind } from "@domino-poker/shared";
+import type { StoreItem, StoreItemKind } from "@domino-poker/shared";
 import type { ComponentType } from "react";
 
 import type { Locale } from "../../lib/i18n";
@@ -7,7 +7,7 @@ import { piecesOf } from "../../lib/crystal/frozenCrest";
 import { LOGO_SRC } from "../../lib/site";
 import { EmblemPicture } from "../../lib/store/EmblemPicture";
 import { useEarnedTitle, useLoadout } from "../../lib/store/LoadoutContext";
-import { artPath, isDrawn, picturePath, sageLoopPath, scrimStyle, themeArt } from "../../lib/store/shopArt";
+import { artPath, picturePath, sageLoopPath, scrimStyle, themeArt } from "../../lib/store/shopArt";
 import { tableEmblem } from "../../lib/store/tableEmblem";
 import { useWornCrest } from "../../lib/teams/useWornCrest";
 import { MotionOfLook } from "../background/BackgroundMotion";
@@ -17,6 +17,7 @@ import { PlayerAvatar } from "../PlayerAvatar";
 import { CardHead } from "../profile/CardHead";
 import { EntrancePreview } from "./EntrancePreview";
 import { EyePreview } from "./EyePreview";
+import { FramePreview, LookPreview } from "./LookPreview";
 import { SlamPreview } from "./SlamPreview";
 import { SoundArt } from "./SoundArt";
 import { StickersPreview } from "./StickersPreview";
@@ -39,9 +40,9 @@ export interface PreviewProps {
   readonly locale: Locale;
 }
 
-/** How each kind of item looks on the player. A kind that is not here is shown by its picture, and so is what the game does not draw yet. */
+/** How each kind of item looks on the player. A kind that is not here is shown by its picture. */
 const PREVIEWS: Partial<Record<StoreItemKind, ComponentType<PreviewProps>>> = {
-  avatar_frame: LookPreview,
+  avatar_frame: FramePreview,
   title: LookPreview,
   nameplate: LookPreview,
   banner: BannerPreview,
@@ -59,22 +60,12 @@ const PREVIEWS: Partial<Record<StoreItemKind, ComponentType<PreviewProps>>> = {
 };
 
 export function ItemPreview(shown: PreviewProps) {
-  // A still picture has neither the preview nor the place of its kind.
-  const kind = isDrawn(shown.item) ? shown.kind : undefined;
-  const Preview = (kind && PREVIEWS[kind]) ?? PictureAlone;
+  const Preview = PREVIEWS[shown.kind] ?? PictureAlone;
   return (
-    <div className="shopPreview" data-kind={kind}>
+    <div className="shopPreview" data-kind={shown.kind}>
       <Preview {...shown} />
     </div>
   );
-}
-
-/** The player as at a table, in all they wear now but for the item in its place; the standard look leaves that empty. */
-function LookPreview({ kind, item, player }: PreviewProps) {
-  const worn = useLoadout();
-  const place = loadoutPlace(kind);
-  const look = place === undefined ? worn : { ...worn, [place]: item?.id };
-  return <PlayerAvatar place="shop" src={player.avatarSrc} loadout={look} name={player.name} title={useEarnedTitle()} />;
 }
 
 /** The top of the player's own card, made small, with all they wear now. */

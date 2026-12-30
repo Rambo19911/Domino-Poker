@@ -1,14 +1,10 @@
 // @vitest-environment happy-dom
-import { CRYSTAL_BONUSES, loadoutPlace, STORE_CATALOG, type PublicLoadout } from "@domino-poker/shared";
+import { STORE_CATALOG, type PublicLoadout } from "@domino-poker/shared";
 import { cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { ClassicTile } from "../../components/classic/ClassicTile";
-import { DominoTileView, HiddenTile } from "../../components/DominoTileView";
 import { PlayerAvatar } from "../../components/PlayerAvatar";
 import { plateOf, PlayerName } from "../../components/PlayerName";
-import { stillOf } from "../../lib/store/shopArt";
-import { tableEmblem } from "../../lib/store/tableEmblem";
 import { htmlOf } from "../teams/drawn";
 
 const CRYSTAL = "reward.plate.crystal";
@@ -36,19 +32,7 @@ describe("what a player wears that nobody can buy", () => {
     name: htmlOf(<PlayerName variant="full" loadout={look}>Marta</PlayerName>),
     row: htmlOf(<PlayerName variant="compact" loadout={look}>Marta</PlayerName>),
     atTable: htmlOf(<PlayerAvatar place="table" src="/a.webp" name="Marta" title="Rookie" loadout={look} />),
-    onPhone: htmlOf(<PlayerAvatar place="phoneTable" src="/a.webp" name="Marta" title="Rookie" loadout={look} />),
-    tile: htmlOf(<DominoTileView tile={{ side1: 1, side2: 1 }} look={look} />),
-    classicTile: htmlOf(<ClassicTile first={1} second={1} look={look} />),
-    back: htmlOf(<HiddenTile orientation="vertical" back={look.back} />),
-    emblem: tableEmblem("/mark.svg", look)
-  });
-
-  it("looks like the standard at a table and in a list as long as only a still picture stands for it", () => {
-    const standard = seen({});
-    for (const { id, kind } of CRYSTAL_BONUSES) {
-      const place = loadoutPlace(kind);
-      if (place !== undefined && stillOf(id) !== undefined) expect(seen({ [place]: id }), id).toEqual(standard);
-    }
+    onPhone: htmlOf(<PlayerAvatar place="phoneTable" src="/a.webp" name="Marta" title="Rookie" loadout={look} />)
   });
 
   it("has its nameplate behind the name, and its stripe in a list", () => {

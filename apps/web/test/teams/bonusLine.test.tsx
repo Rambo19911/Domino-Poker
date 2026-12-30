@@ -139,6 +139,16 @@ describe("its film", () => {
     expect(films(24)).toEqual([poster]);
   });
 
+  it("shows by a sign on its picture that it can be played, until it is", async () => {
+    await openAt(24, [reached(24)]);
+    const signs = (): number => button(24, "Crest Hologram").querySelectorAll("svg").length;
+    expect(signs()).toBe(1);
+    await pressFilm(24);
+    expect(signs()).toBe(0);
+    await later(6_200);
+    expect(signs()).toBe(1);
+  });
+
   it("ends with a second press, and begins anew with a third", async () => {
     await openAt(24, [reached(24)]);
     await pressFilm(24);
@@ -194,7 +204,7 @@ describe("its film", () => {
   ])("does not play %s: there its picture is no button", async (_where, given) => {
     given();
     await openAt(24, [reached(24)]);
-    expect([films(24), buttons(24)]).toEqual([[bonusAt(24)!.film.poster], [shop("equip")]]);
+    expect([films(24), buttons(24), row(24).querySelectorAll(".talkOpened svg").length]).toEqual([[bonusAt(24)!.film.poster], [shop("equip")], 0]);
   });
 });
 

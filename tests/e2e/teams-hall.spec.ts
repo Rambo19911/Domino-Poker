@@ -123,7 +123,8 @@ test.describe("the hall of Teams", () => {
 
   test("has no bright block under the words while the marble of a store theme is still on its way", async ({ page }) => {
     let held = 0;
-    await page.route("**/assets/decor/base/stand.avif", () => void (held += 1));
+    // Only the picture that is seen, and not one that cuts something out by its shape: a browser asks for these one by one.
+    await page.route("**/assets/decor/base/stand.avif", (route) => ((held += 1) === 1 ? undefined : route.continue()));
     const colour = page.waitForResponse("**/assets/decor/base/stand-lacquer.avif");
     await open(page, LAPTOP, team(asMember()));
     await wear(page, "confetti");

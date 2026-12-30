@@ -3,7 +3,7 @@ import { mulberry32 } from "@domino-poker/engine";
 import { describe, expect, it, vi } from "vitest";
 
 import { safetyMove } from "../../lib/bot/liveness";
-import { named, spLightning, startSpTable, stepSpTable, type SpTable } from "../../lib/sp/spTable";
+import { named, spLightning, startSpTable, stepSpTable, trickOnTable, type SpTable } from "../../lib/sp/spTable";
 
 /** A game against the computer with Lightning beside it: the game is played as ever, and the rule is the core's. */
 
@@ -27,6 +27,14 @@ function* played(table: SpTable): Generator<SpTable> {
 }
 
 describe("a game against the computer", () => {
+  it("has the trick that is played on its table, and once the match is played the last one", () => {
+    const moments = [...played(start(1, false))].map(({ game }) => game);
+    const isPlayed = ({ currentRound, completedTricks }: GameState): boolean => currentRound === 2 && completedTricks.length === 7;
+    const lastFull = moments.filter(({ currentTrick }) => currentTrick.length === 4).at(-1)!.currentTrick;
+    expect(moments.filter(isPlayed).length).toBeGreaterThan(0);
+    for (const game of moments) expect(trickOnTable(game)).toEqual(isPlayed(game) ? lastFull : game.currentTrick);
+  });
+
   it("has one charge a game for the player who owns Lightning, always on a tile they hold", () => {
     for (const seed of [1, 2, 3, 4, 5, 6]) {
       const moments = [...played(start(seed, true))];

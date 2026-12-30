@@ -1,22 +1,21 @@
 import type { DominoTile } from "@domino-poker/core";
 import type { PublicLoadout } from "@domino-poker/shared";
 
-import { stillOf } from "../store/shopArt";
 import { BONUS_SOUNDS, type BonusSound } from "./effectFiles";
 import { PICTURE_FADE_MS, soundEffects } from "./soundEffects";
 
 /**
- * When the bonuses of a team's crystal are heard at a table. One that the game does not draw yet is silent as well. The
- * slam and the victory sound with their pictures (`SlamFx`, `VictoryFx`), and so are not here.
+ * When the bonuses of a team's crystal are heard at a table. The slam and the victory sound with their pictures (`SlamFx`,
+ * `VictoryFx`), and so are not here.
  */
 
 type Bonus = keyof typeof BONUS_SOUNDS;
 
-const isWorn = (item: string | undefined, bonus: Bonus): boolean => item === bonus && stillOf(bonus) === undefined;
+const isWorn = (item: string | undefined, bonus: Bonus): boolean => item === bonus;
 
 /** The sounds that a table needs at hand. `worn`: the items its players wear. */
 export function bonusSounds(worn: readonly string[]): readonly BonusSound[] {
-  return Object.entries(BONUS_SOUNDS).flatMap(([bonus, sounds]) => (worn.includes(bonus) && stillOf(bonus) === undefined ? sounds : []));
+  return Object.entries(BONUS_SOUNDS).flatMap(([bonus, sounds]) => (worn.includes(bonus) ? sounds : []));
 }
 
 /** What is heard over a deal: frost over the backs, once however many wear it. */

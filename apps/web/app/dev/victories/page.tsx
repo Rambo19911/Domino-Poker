@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 
 import { isLocale } from "../../../lib/i18n";
 import { isThemeId } from "../../../lib/theme";
+import { InWindow } from "../InWindow";
 import { VictoryTable } from "./VictoryTable";
 
 // The end of a match in a multiplayer room, played at a click: to judge the winner's picture by eye, and for
@@ -16,7 +17,9 @@ export default async function VictoriesPage({ searchParams }: { readonly searchP
   const { effect, frame, plate, crest, name = "Aleks77", bot, final, theme, lang = "en" } = await searchParams;
   return (
     <div data-theme={isThemeId(theme) ? theme : undefined}>
-      <VictoryTable locale={isLocale(lang) ? lang : "en"} name={name} isBot={bot !== undefined} finalPlace={final === undefined ? null : Number(final)} look={{ victory: effect, frame, plate, ...(crest === undefined ? {} : { crest: { code: crest, setting: 20 } }) }} />
+      <InWindow>
+        <VictoryTable locale={isLocale(lang) ? lang : "en"} name={name} isBot={bot !== undefined} finalPlace={final === undefined ? null : Number(final)} look={{ victory: effect, frame, plate, ...(crest === undefined ? {} : { crest: { code: crest, setting: 20 } }) }} />
+      </InWindow>
     </div>
   );
 }

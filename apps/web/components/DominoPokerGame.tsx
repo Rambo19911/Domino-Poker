@@ -69,7 +69,7 @@ import { spPlay } from "../lib/slam/tablePlay";
 import { TileDown, useLanding } from "../lib/slam/useLanding";
 import { useVictory, winnerFirst } from "../lib/victory/useVictory";
 import { spWinner } from "../lib/victory/winner";
-import { HUMAN_SEAT, spLightning, startSpTable, tilesInView, type SeatNames, type SpPowers } from "../lib/sp/spTable";
+import { HUMAN_SEAT, spLightning, startSpTable, tilesInView, trickOnTable, type SeatNames, type SpPowers } from "../lib/sp/spTable";
 import { useSpTable } from "../lib/sp/useSpTable";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { LOGO_SRC } from "../lib/site";
@@ -803,11 +803,12 @@ function GameTable({
   readonly emblem: TableEmblem;
   readonly labels: AppStrings;
 }) {
+  const trick = trickOnTable(gameState);
   return (
     <section className="table" aria-label={labels.currentTrickLabel}>
       <EmblemPicture className="tableLogo" emblem={emblem} round={spRoundSeen(gameState)} />
       <div className="tableContent">
-        {gameState.currentTrick.length === 0 ? (
+        {trick.length === 0 ? (
           gameState.leadTile && gameState.phase === "playing" ? (
             <TrickInfo gameState={gameState} labels={labels} />
           ) : null
@@ -815,7 +816,7 @@ function GameTable({
           <>
             {gameState.leadTile ? <TrickInfo gameState={gameState} labels={labels} /> : null}
             <div className="playedWrap">
-              {gameState.currentTrick.map((play) => {
+              {trick.map((play) => {
                 const player = gameState.players[play.playerIndex];
                 return (
                   <PlayedTileWithLabel

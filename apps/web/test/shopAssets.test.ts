@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { CRYSTAL_BONUSES, getWearable, REWARDS, STORE_CATALOG, SUPPORT_HUMAN_ITEM_ID, type StoreItemKind } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
-import { artPath, artPathsOf, backArt, backColor, cardPicture, clubScenePath, frameArt, framePath, LIVING_PICTURES, lookName, picturePath, SMALL_FRAME_PATHS, stickerPath, stickersOf, stillOf, themeArt } from "../lib/store/shopArt";
+import { artPath, artPathsOf, backArt, backColor, cardPicture, clubScenePath, frameArt, framePath, LIVING_PICTURES, lookName, picturePath, SMALL_FRAME_PATHS, stickerPath, stickersOf, themeArt } from "../lib/store/shopArt";
 
 const stickerPaths = (pack: string): readonly string[] => stickersOf(pack).map(stickerPath);
 
@@ -370,7 +370,7 @@ describe("shop art", () => {
   it("has a file for every reward that is shown as a picture", () => {
     const shown = REWARDS.filter(({ kind }) => KINDS_WITH_PICTURE.includes(kind)).map(({ id }) => id);
     expect(shown.length).toBeGreaterThan(0);
-    expect(shown.filter((id) => !isPublicFile(stillOf(id) ?? artPath(id)))).toEqual([]);
+    expect(shown.filter((id) => !isPublicFile(artPath(id)))).toEqual([]);
   });
 
   it("shows Frozen Crest by one tile of its stone where it stands by itself, and loads the stone ahead for nobody but who wears it", () => {
@@ -390,7 +390,7 @@ describe("shop art", () => {
 
   it("shows Living Frame by its own picture among the frames, loads neither that nor its pieces ahead for everybody", () => {
     const worn = "reward.frame.living";
-    expect([stillOf(worn), artPath(worn), picturePath(worn), cardPicture("avatar_frame", getWearable(worn) ?? null)]).toEqual([undefined, "/assets/shop/frame/living.webp", "/assets/shop/frame/living.webp", { src: "/assets/shop/frame/living.webp" }]);
+    expect([artPath(worn), picturePath(worn), cardPicture("avatar_frame", getWearable(worn) ?? null)]).toEqual(["/assets/shop/frame/living.webp", "/assets/shop/frame/living.webp", { src: "/assets/shop/frame/living.webp" }]);
     expect([framePath(worn, 164), framePath(worn, 328)]).toEqual(["/assets/shop/frame/living-192.webp", "/assets/shop/frame/living.webp"]);
     expect(SMALL_FRAME_PATHS.filter((path) => path.includes("living"))).toEqual([]);
     expect(SMALL_FRAME_PATHS).toHaveLength(18);
@@ -409,7 +409,7 @@ describe("shop art", () => {
 
   it("shows Crystal Slam by its own picture among the slams, and its stones nowhere by themselves", () => {
     const worn = "reward.slam.crystal";
-    expect([stillOf(worn), artPath(worn), picturePath(worn), cardPicture("slam_fx", getWearable(worn) ?? null)]).toEqual([undefined, "/assets/shop/slam/crystal.webp", "/assets/shop/slam/crystal.webp", { src: "/assets/shop/slam/crystal.webp" }]);
+    expect([artPath(worn), picturePath(worn), cardPicture("slam_fx", getWearable(worn) ?? null)]).toEqual(["/assets/shop/slam/crystal.webp", "/assets/shop/slam/crystal.webp", { src: "/assets/shop/slam/crystal.webp" }]);
     expect(artPathsOf("slam").filter((path) => path.includes("stones"))).toEqual([]);
   });
 
@@ -422,20 +422,16 @@ describe("shop art", () => {
 
   it("shows Crystal Victory by its own picture among the victories, and its ice nowhere by itself", () => {
     const worn = "reward.victory.crystal";
-    expect([stillOf(worn), artPath(worn), picturePath(worn), cardPicture("victory_fx", getWearable(worn) ?? null)]).toEqual([undefined, "/assets/shop/victory/crystal.webp", "/assets/shop/victory/crystal.webp", { src: "/assets/shop/victory/crystal.webp" }]);
+    expect([artPath(worn), picturePath(worn), cardPicture("victory_fx", getWearable(worn) ?? null)]).toEqual(["/assets/shop/victory/crystal.webp", "/assets/shop/victory/crystal.webp", { src: "/assets/shop/victory/crystal.webp" }]);
     expect(artPathsOf("victory").filter((path) => path.includes("crystal-victory"))).toEqual([]);
   });
 
   it("shows Living Crystal by its tile where it stands by itself, and loads what lives in it ahead with nothing of its kind", () => {
     const worn = "reward.mat.living-crystal";
-    expect([stillOf(worn), artPath(worn), picturePath(worn)]).toEqual([undefined, "/assets/shop/material/living-crystal.webp", "/assets/teams/bonus/B07-living-crystal.avif"]);
+    expect([artPath(worn), picturePath(worn)]).toEqual(["/assets/shop/material/living-crystal.webp", "/assets/teams/bonus/B07-living-crystal.avif"]);
     expect(isPublicFile(picturePath(worn))).toBe(true);
     expect(Object.values(LIVING_PICTURES).filter((path) => !isPublicFile(path))).toEqual([]);
     expect(artPathsOf("mat").filter((path) => /living-crystal-/u.test(path))).toEqual([]);
-  });
-
-  it("draws itself all that the crystal of a team opens: no still picture stands for any of it, nor for anything else", () => {
-    for (const { id } of [...CRYSTAL_BONUSES, ...STORE_CATALOG, ...REWARDS]) expect(stillOf(id), id).toBeUndefined();
   });
 
   it("has no path for an item without a picture or an unknown id", () => {

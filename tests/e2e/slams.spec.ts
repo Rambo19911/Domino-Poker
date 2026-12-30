@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { pressUntil } from "./press-until";
 import { test } from "./strong-computer";
 
 // What a slammed tile does to a real table, on the page that has one to slam tiles on
@@ -78,6 +79,21 @@ for (const size of SIZES) {
     await expect(page.locator(".slamCanvas")).toBeHidden();
   });
 }
+
+for (const address of ["/dev/slams", "/dev/slams?game=classic", "/dev/victories?plate=plate.gold"])
+  test(`the builders' page ${address} comes to life without an error in the console`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("console", (message) => void (message.type() === "error" && errors.push(message.text())));
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto(address);
+    // It answers a press: React has looked through what the server sent.
+    if (address.includes("victories")) await pressUntil(page.getByRole("button", { name: "End the match" }), page.getByRole("button", { name: "Before the last tile" }));
+    else await expect(async () => {
+      await page.getByLabel("Effect").selectOption("Phoenix Flame");
+      await expect(page.getByLabel("Effect")).toHaveValue("Phoenix Flame", { timeout: 500 });
+    }).toPass();
+    expect(errors).toEqual([]);
+  });
 
 /** How much is drawn over the face of the `nth` tile of the trick, and right beside it. */
 const lights = (page: Page, nth: number) =>

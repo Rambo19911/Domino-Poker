@@ -9,7 +9,7 @@ import { AvatarRankBadge } from "./AvatarRankBadge";
 import { CrystalPlate, OnCrystalPlate, type AtTable } from "./crystal/CrystalPlate";
 import { LivingFrame } from "./crystal/LivingFrame";
 import { FacePicture } from "./live/LiveFaces";
-import { drawnPlate, isCrystalPlate } from "./PlayerName";
+import { isCrystalPlate, plateOf } from "./PlayerName";
 import { OpenPlayer, type PlayerOpener } from "./profile/OpenPlayer";
 import { SeatCrest } from "./teams/SeatCrest";
 
@@ -119,7 +119,7 @@ export function PlayerAvatar(props: PlayerAvatarProps) {
     return opener === null ? image : <div className="opensPlayer">{image}{opener}</div>;
   }
   const framed = frame !== undefined && size >= SMALLEST_PICTURED;
-  const plate = drawnPlate(loadout);
+  const plate = plateOf(loadout);
   const title = shownTitle(loadout, props.title);
   const plated = plate !== undefined && (words === "name" || (words === "title" && Boolean(title)));
   const caption = words && <Caption {...props} title={title} words={words} worn={frame !== undefined || plated} framed={framed} plate={plate} />;

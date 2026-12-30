@@ -1,10 +1,10 @@
 import type { SeasonSet, StoreItem, StoreItemKind } from "@domino-poker/shared";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
 import type { ItemState } from "../../lib/store/itemState";
 import { useEarnedTitle } from "../../lib/store/LoadoutContext";
-import { cardPicture, COIN_PICTURE, isDrawn, scrimStyle } from "../../lib/store/shopArt";
+import { cardPicture, COIN_PICTURE, scrimStyle } from "../../lib/store/shopArt";
 import { seasonTexts, shopTexts } from "../../lib/store/texts";
 import { formatNumber } from "../../lib/text/format";
 import { DominoTileView, HiddenTile } from "../DominoTileView";
@@ -41,7 +41,7 @@ export function ShopCard({ labels: t, locale, kind, item, state, part, player, p
   return (
     <li>
       <button type="button" className="shopCard" data-kind={kind} data-state={state.kind} aria-pressed={picked} onClick={onPick}>
-        <span className="shopCardArt" style={isDrawn(item) ? scrimStyle(picture) : STILL_PLACE}>
+        <span className="shopCardArt" style={scrimStyle(picture)}>
           {cardDrawing(kind, item) ?? <CardFace kind={kind} item={item} name={name} player={player} src={picture?.src} />}
           {state.kind === "worn" ? <Mark path={CHECK} /> : null}
           {state.kind === "locked" ? <Mark path={LOCK} /> : null}
@@ -69,14 +69,10 @@ export function ShopCard({ labels: t, locale, kind, item, state, part, player, p
   );
 }
 
-/** A still picture of what the game does not draw is seen whole, and its place grows where the others of its kind are only as high as a word. */
-const WHOLE: CSSProperties = { objectFit: "contain" };
-const STILL_PLACE: CSSProperties = { minHeight: "min-content" };
-
 /** The picture of what is not drawn piece by piece; without one, its word. */
 function CardFace({ src, ...word }: Parameters<typeof CardWord>[0] & { readonly src: string | undefined }) {
   if (src === undefined) return <CardWord {...word} />;
-  return <img src={src} style={isDrawn(word.item) ? undefined : WHOLE} alt="" loading="lazy" draggable={false} />;
+  return <img src={src} alt="" loading="lazy" draggable={false} />;
 }
 
 /** What it takes to have the item: coins, or a level of the crystal of the player's team. */
@@ -92,7 +88,6 @@ function Needed({ locale, item, state }: { readonly locale: Locale; readonly ite
 
 /** What is drawn by the game and not from a picture: a tile of each material, one with the standard back, a card's standard ground, what a sound pack sounds like, and the stickers of a pack. */
 function cardDrawing(kind: StoreItemKind, item: StoreItem | null): ReactNode {
-  if (!isDrawn(item)) return undefined;
   if (kind === "tile_material") return <DominoTileView tile={{ side1: 6, side2: 3 }} look={{ material: item?.id, onShow: true }} />;
   if (kind === "sound_pack") return <SoundArt item={item} />;
   if (kind === "sticker_pack") return <PackOfStickers item={item} />;

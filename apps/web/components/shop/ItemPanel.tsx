@@ -3,11 +3,11 @@
 import type { StoreItem, StoreItemKind } from "@domino-poker/shared";
 import { useState } from "react";
 
-import { isDrawn } from "../../lib/store/shopArt";
 import { aboutOf } from "../../lib/store/shopTabs";
 import { shopTexts } from "../../lib/store/texts";
 import { ItemOffer, type ItemOfferProps } from "./ItemOffer";
 import { ItemPreview, type ShopPlayer } from "./ItemPreview";
+import { FrameAgain } from "./LookPreview";
 import { PackSample, type SampleSound } from "./PackSample";
 import { standardName } from "./ShopCard";
 import { ReviewSample } from "./ReviewSample";
@@ -34,6 +34,7 @@ export function ItemPanel({ player, sound, nameId, ...offer }: ItemPanelProps) {
       <p className="shopItemAbout">{about === undefined ? "" : text(about)}</p>
       {kind === "sound_pack" ? <PackSample item={item} sound={sound} text={text} /> : null}
       {isPlayed(kind, item) ? <SlamAgain onPlay={() => setAgain(again + 1)} text={text} /> : null}
+      {kind === "avatar_frame" ? <FrameAgain id={item?.id} onPlay={() => setAgain(again + 1)} text={text} /> : null}
       {kind === "sticker_pack" ? <StickersAgain onPlay={() => setAgain(again + 1)} text={text} /> : null}
       {item?.id === "bot.sage.match-analyst" ? <ReviewSample locale={locale} /> : null}
       <ItemOffer {...offer} />
@@ -43,4 +44,4 @@ export function ItemPanel({ player, sound, nameId, ...offer }: ItemPanelProps) {
 
 const PLAYED: readonly StoreItemKind[] = ["slam_fx", "victory_fx", "entrance", "eye"];
 /** Its preview is an effect that is over after a moment. Without a gate a player simply sits at the table. */
-const isPlayed = (kind: StoreItemKind, item: StoreItem | null): boolean => PLAYED.includes(kind) && isDrawn(item) && !(kind === "entrance" && item === null);
+const isPlayed = (kind: StoreItemKind, item: StoreItem | null): boolean => PLAYED.includes(kind) && !(kind === "entrance" && item === null);

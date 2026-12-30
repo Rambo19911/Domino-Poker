@@ -99,6 +99,12 @@ function stepLightning(lightning: LightningState, before: GameState, after: Game
   return strike(lightning, { round: after.currentRound, seat: play.playerIndex, tile: play.tile }, handsOf(after));
 }
 
+/** The tiles in the middle of the table. The last trick of a match stays there: no other comes that needs its place, and the winner is shown over it. */
+export function trickOnTable({ currentTrick, completedTricks, currentRound, totalRounds }: GameState): readonly PlayedTile[] {
+  const isMatchPlayed = completedTricks.length === 7 && currentRound >= totalRounds;
+  return (isMatchPlayed && completedTricks.at(-1)) || currentTrick;
+}
+
 export function spLightning({ game, lightning }: Pick<SpTable, "game" | "lightning">): LightningFrame {
   const newest = (game.currentTrick.length > 0 ? game.currentTrick : game.completedTricks.at(-1))?.at(-1);
   return {

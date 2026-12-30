@@ -22,6 +22,7 @@ import { useWearing } from "../../lib/teams/wardrobe";
 import { formatNumber } from "../../lib/text/format";
 import { CoinIcon } from "../CoinIcon";
 import { OpenPlayer } from "../profile/OpenPlayer";
+import { PlayIcon } from "../shop/PlayIcon";
 import { TalkFeed, type Speaker, type TalkView } from "../social/TalkFeed";
 import { Button } from "../ui/Button";
 import { BonusFilm, bonusFilmsPlay, WearIt } from "./BonusRing";
@@ -151,6 +152,7 @@ function Opened({ seq, opened }: { readonly seq: number; readonly opened: RingBo
       {bonusFilmsPlay() ? (
         <button type="button" aria-label={bonus.name} aria-pressed={plays} title={bonus.name} onClick={pressed(() => chatFilm.play(plays ? null : seq))}>
           {picture}
+          {plays ? null : <PlayIcon />}
         </button>
       ) : (
         picture

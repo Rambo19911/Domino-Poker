@@ -20,6 +20,7 @@ import {
 import { formatTemplate } from "../lib/mp/seatLabel";
 import { useMobileStageLayout } from "../lib/mobileStage";
 import { openTilesOf, type ShownLightning } from "../lib/slam/useLanding";
+import { trickOnTable } from "../lib/sp/spTable";
 import { FrozenDeal } from "./crystal/FrozenDeal";
 import { DominoTileView } from "./DominoTileView";
 import { ExitIcon } from "./GameDialogs";
@@ -141,7 +142,7 @@ export function SpMobileTable({
           </div>
         ) : null}
 
-        {gameState.currentTrick.map((play) => {
+        {trickOnTable(gameState).map((play) => {
           const slot = TRICK_SLOT_BY_VISUAL_SEAT[play.playerIndex as VisualSeat];
           return (
             <div

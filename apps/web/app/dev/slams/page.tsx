@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 
 import { isLocale } from "../../../lib/i18n";
 import { isThemeId } from "../../../lib/theme";
+import { InWindow } from "../InWindow";
 import { ClassicSlamTable } from "./ClassicSlamTable";
 import { SlamTable } from "./SlamTable";
 
@@ -17,13 +18,15 @@ export default async function SlamsPage({ searchParams }: { readonly searchParam
   const locale = isLocale(lang) ? lang : "en";
   return (
     <div data-theme={isThemeId(theme) ? theme : undefined}>
-      {game === "classic" ? (
-        <ClassicSlamTable locale={locale} room={room === "mp" ? "mp" : "sp"} />
-      ) : (
-        <main className={`gameShell ${room === "mp" ? "mpRoomBg" : "spRoomBg"}`}>
-          <SlamTable locale={locale} />
-        </main>
-      )}
+      <InWindow>
+        {game === "classic" ? (
+          <ClassicSlamTable locale={locale} room={room === "mp" ? "mp" : "sp"} />
+        ) : (
+          <main className={`gameShell ${room === "mp" ? "mpRoomBg" : "spRoomBg"}`}>
+            <SlamTable locale={locale} />
+          </main>
+        )}
+      </InWindow>
     </div>
   );
 }

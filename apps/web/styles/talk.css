@@ -228,6 +228,7 @@
 }
 
 .talkOpened > button {
+  position: relative;
   padding: 0;
   border: 0;
   border-radius: var(--radius-lg);
@@ -242,6 +243,16 @@
 
 .talkOpened > button > .tmBonusFilm {
   width: 100%;
+}
+
+/* In a corner that no film's picture reaches. */
+.talkOpened > button > .shopPlayIcon {
+  position: absolute;
+  right: 4px;
+  bottom: 10px;
+  width: 20px;
+  height: 20px;
+  color: var(--text-primary);
 }
 
 .talkOpened > b {

@@ -1,7 +1,7 @@
 import { isAce, isTrump, normalizeTile, type DominoTile } from "@domino-poker/core";
 import { trumpsSparkle, vaultLevel, type VaultLevel } from "@domino-poker/shared";
 
-import { isLivingCrystal, lookName, stillOf } from "./store/shopArt";
+import { isLivingCrystal, lookName } from "./store/shopArt";
 import { useUniformTiles } from "./uniformTiles";
 
 /** `off`: it may not be played in this turn. `wait`: it is another player's turn. `pick`: the one that stands out from the hand. */
@@ -73,7 +73,7 @@ function tileFace(tile: DominoTile, choice: TileChoice | undefined): TileFace {
 }
 
 function tileMaterial(tile: DominoTile, choice: TileChoice | undefined): TileMaterial | undefined {
-  const name = materialName(choice?.material);
+  const name = lookName("tile_material", choice?.material);
   if (name === undefined) return undefined;
   const nth = numberOf(tile);
   const part = partOf(nth);
@@ -84,11 +84,6 @@ function marksOf(tile: DominoTile, state: TileState): readonly TileMark[] {
   if (state === "off" || state === "wait") return [state];
   const rank: readonly TileMark[] = isTrump(tile) ? ["trump"] : isAce(tile) ? ["ace"] : [];
   return state === "pick" ? [...rank, "pick"] : rank;
-}
-
-/** `undefined` for an item that is no material, for one this version does not know, and for one the game does not draw yet. */
-function materialName(id: string | undefined): string | undefined {
-  return id === undefined || stillOf(id) !== undefined ? undefined : lookName("tile_material", id);
 }
 
 /** How far the picture (190 px, see `tokens.css`) can move under a tile (76 × 140 inside its edge) and still cover it. */

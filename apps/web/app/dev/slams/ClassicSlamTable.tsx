@@ -1,7 +1,7 @@
 "use client";
 
 import type { Pip, PlacedTile, Tile } from "@domino-poker/core/classic";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { TableContent, TableShell, useTablePlaces } from "../../../components/classic/ClassicTable";
 import { SlamEffect } from "../../../components/SlamEffect";
@@ -97,19 +97,13 @@ function sceneOf(effect: Effect, kind: Kind, count: number, end: "left" | "right
   };
 }
 
-/** Classic Domino's own table, with a tile to slam at either end of a short or a whole line. It is laid out by the window, so it comes once there is one. */
-export function ClassicSlamTable(shown: TableProps) {
-  const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(true), []);
-  return open ? <Table {...shown} /> : null;
-}
-
 interface TableProps {
   readonly locale: Locale;
   readonly room: "sp" | "mp";
 }
 
-function Table({ locale, room }: TableProps) {
+/** Classic Domino's own table, with a tile to slam at either end of a short or a whole line. */
+export function ClassicSlamTable({ locale, room }: TableProps) {
   const { viewport, at } = useTablePlaces();
   const t = classicTexts(locale);
   const [effect, setEffect] = useState<Effect>("Emerald Wave");

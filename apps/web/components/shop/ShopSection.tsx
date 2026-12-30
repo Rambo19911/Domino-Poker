@@ -94,9 +94,9 @@ export function ShopSection({ ref, kind, items, phone, pickedId, onPick, onPutAw
 const shownOf = (cards: readonly ShownItem[], pickedId: string | undefined, phone: boolean): ShownItem | undefined =>
   cards.find(({ id }) => id === pickedId) ?? (phone ? undefined : cards.find(({ item }) => item !== null));
 
-/** The names on plates are words, though a plate that the game does not draw yet is a picture among them. */
+/** The names on plates are words. */
 const hasPictures = (kind: StoreItemKind, items: readonly StoreItem[]): boolean =>
-  kind === "sound_pack" || kind === "sticker_pack" || (kind !== "nameplate" && items.some((item) => cardPicture(kind, item) !== undefined));
+  kind === "sound_pack" || kind === "sticker_pack" || items.some((item) => cardPicture(kind, item) !== undefined);
 
 /** The other two kinds are one thing each, and have no shelf of their own. */
 const isSold = (kind: StoreItemKind): kind is SoldKind => kind !== "entrance" && kind !== "eye";
