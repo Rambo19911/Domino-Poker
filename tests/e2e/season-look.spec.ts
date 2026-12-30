@@ -249,8 +249,9 @@ for (const season of SEASON_LOOKS) {
       await mockUpdate(page, { place: "mp-room", signedIn: true, language: "lv" });
       await openAt(page, "mp-room");
       await wear(page, season);
-      const words = await readings(page, page.locator(".mpWaitingTop *, .mpWaitingActions .uiButton"));
-      expect(words.length).toBeGreaterThan(8);
+      // While the look is still being painted no words are found: it is asked again.
+      let words: Awaited<ReturnType<typeof readings>> = [];
+      await expect.poll(async () => (words = await readings(page, page.locator(".mpWaitingTop *, .mpWaitingActions .uiButton"))).length, { timeout: 20_000 }).toBeGreaterThan(8);
       expect(words.filter(({ contrast }) => contrast < 4.5)).toEqual([]);
     });
 

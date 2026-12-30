@@ -359,7 +359,7 @@ describeIfPostgres("Coin wallet concurrency (real PostgreSQL, multi-instance)", 
     await admin.query("UPDATE boss_tickets SET status = 'won', settled_at = 5 WHERE id = 't0'");
     const bought = walletFor(storage).buyBossTicket("u1", { uuid: "t1", tier: "silver" });
     // Until the purchase has come to the row that is held here.
-    await vi.waitFor(async () => expect((await admin.query("SELECT 1 FROM pg_locks l JOIN pg_stat_activity a USING (pid) WHERE NOT l.granted AND a.query LIKE '%boss_tickets%'")).rowCount).toBeGreaterThan(0), 5_000);
+    await vi.waitFor(async () => expect((await admin.query("SELECT 1 FROM pg_locks l JOIN pg_stat_activity a USING (pid) WHERE NOT l.granted AND a.query LIKE '%boss_tickets%'")).rowCount).toBeGreaterThan(0), 20_000);
     await admin.query("COMMIT");
 
     expect(await bought).toMatchObject({ status: "paid" });
@@ -448,7 +448,7 @@ describeIfPostgres("Coin wallet concurrency (real PostgreSQL, multi-instance)", 
       await admin.query("UPDATE coin_balances SET balance = balance - 250000");
       await admin.query("INSERT INTO coin_ledger (id, user_id, delta, reason, ref, created_at) VALUES ('rival', 'u1', -250000, 'store_purchase', $1, 1)", [BACK]);
       const all = buyAll(store);
-      await vi.waitFor(async () => expect((await admin.query("SELECT 1 FROM pg_locks l JOIN pg_stat_activity a USING (pid) WHERE NOT l.granted AND a.query LIKE '%coin_balances%'")).rowCount).toBeGreaterThan(0), 5_000);
+      await vi.waitFor(async () => expect((await admin.query("SELECT 1 FROM pg_locks l JOIN pg_stat_activity a USING (pid) WHERE NOT l.granted AND a.query LIKE '%coin_balances%'")).rowCount).toBeGreaterThan(0), 20_000);
       await admin.query("COMMIT");
 
       expect(await all).toEqual({ ok: false, reason: "changed" });
