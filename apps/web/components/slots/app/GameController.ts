@@ -62,8 +62,6 @@ export class GameController {
   private readonly spin: SpinRequest;
   private readonly createSpinId: () => string;
   private readonly onBalanceChange: ((balance: number) => void) | undefined;
-  /** Sargs pret dubultu izsaukumu, kamēr servera pieprasījums vēl lido. */
-  private inFlight = false;
   private disposed = false;
 
   constructor(deps: GameControllerDeps) {
@@ -121,7 +119,7 @@ export class GameController {
   async requestSpin(): Promise<boolean> {
     // Pirmais sargs ir `disposed`, ne fāze: Auto Spin dialogam ir 150 ms aizture, un
     // bez šī lietotājs, kas aizver dialogu tās laikā, joprojām noliktu ĪSTU likmi.
-    if (this.disposed || this.inFlight || this.state.phase !== 'IDLE') return false;
+    if (this.disposed || this.state.phase !== 'IDLE') return false;
     const lineBet = this.state.lineBet;
     // Pietiekamību izlemj TIKAI serveris (D1). Agrāk šeit bija lokāla ātrā pārbaude,
     // bet tā radīja strupceļu: ja lokālā bilance bija novecojusi UZ LEJU, pieprasījums
@@ -131,9 +129,9 @@ export class GameController {
     // Cena: viens HTTP izsaukums arī tad, kad monētu tiešām nepietiek (rate limit 600/h,
     // un Auto Spin pie `insufficient` apstājas, tāpēc cilpas nav).
 
-    this.inFlight = true;
+    // Until the answer is there nothing else can be begun or chosen: no second spin, no auto spins, no rules, no other bet.
     // The refusal of the spin before is over: if this one is refused for the same reason, that is told anew.
-    this.store.patch({ error: null });
+    this.store.patch({ phase: 'REQUESTING', error: null });
     // Neatrisināts id no iepriekšējās tīkla kļūmes tiek LIETOTS ATKĀRTOTI: tā likme,
     // iespējams, jau ir noņemta, un jauns id nozīmētu otru likmi par to pašu klikšķi.
     const spinId = this.unresolvedSpinId ?? this.createSpinId();
@@ -187,12 +185,11 @@ export class GameController {
       console.error('Slot spin request failed', error);
       if (!this.disposed) this.fail({ reason: 'failed' });
       return false;
-    } finally {
-      this.inFlight = false;
     }
   }
 
   private fail(failure: SpinFailure): void {
+    this.store.patch({ phase: 'IDLE' });
     this.stopAutoSpin();
     // Serveris kļūdas atbildē var atsūtīt autoritatīvo bilanci (402). Pieņemam to arī
     // kļūmes ceļā — citādi HUD un lobijs paliktu ar novecojušu skaitli tieši tajā
@@ -241,7 +238,7 @@ export class GameController {
   // --- Bet controls: IDLE only, never during Auto Spin (plan section 10.6) ---
 
   private canChangeBet(): boolean {
-    return this.state.phase === 'IDLE' && this.state.autoSpin === null && !this.inFlight;
+    return this.state.phase === 'IDLE' && this.state.autoSpin === null;
   }
 
   private setLineBet(lineBet: LineBet): void {

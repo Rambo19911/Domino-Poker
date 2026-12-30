@@ -1,56 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { GameController, createInitialState, type SpinFailure, type SpinResponse } from "../../components/slots/app/GameController";
-import { GameStore } from "../../components/slots/app/GameStore";
-import { AccessibilityBridge } from "../../components/slots/ui/AccessibilityBridge";
-
-/** The game with its buttons and its message, without the drawing. Each spin waits for `answer`. */
-function openGame() {
-  const host = document.createElement("div");
-  document.body.append(host);
-  const store = new GameStore(createInitialState());
-  const waiting: ((response: SpinResponse) => void)[] = [];
-  let ids = 0;
-  const controller = new GameController({
-    store,
-    createSpinId: () => `spin-${++ids}`,
-    spin: () => new Promise((resolve) => waiting.push(resolve))
-  });
-  const nothing = (): void => undefined;
-  const bridge = new AccessibilityBridge(host, {
-    onRules: nothing,
-    onBetMinus: nothing,
-    onBetPlus: nothing,
-    onMaxBet: nothing,
-    onSpin: () => void controller.requestSpin(),
-    onAuto: nothing
-  });
-  store.subscribe((state) => bridge.update(state));
-  controller.boot(1_000_000);
-
-  const slot = host.querySelector(".toast-slot")!;
-  // A screen reader reads what is put into the region, also when it is the words that stood there.
-  const heard: string[] = [];
-  new MutationObserver((changes) => {
-    for (const { addedNodes } of changes) for (const node of addedNodes) heard.push(node.textContent ?? "");
-  }).observe(slot, { childList: true });
-  return {
-    controller,
-    store,
-    heard,
-    /** The message that is seen now. */
-    message: () => (slot.classList.contains("toast-visible") ? slot.textContent : null),
-    press: () => host.querySelector<HTMLButtonElement>('button[aria-label="Spin"]')!.click(),
-    /** Answers the spin that is on its way; a lost connection is asked a second time by the game itself. */
-    answer: async (response: SpinResponse) => {
-      do {
-        waiting.shift()!(response);
-        await vi.advanceTimersByTimeAsync(0);
-      } while (waiting.length > 0);
-    }
-  };
-}
+import type { SpinFailure, SpinResponse } from "../../components/slots/app/GameController";
+import { openGame } from "./openGame";
 
 const LOST = "CONNECTION PROBLEM — SPIN NOT PLACED";
 const refusedFor = (reason: SpinFailure["reason"]): SpinResponse => ({ ok: false, reason });

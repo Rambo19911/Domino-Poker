@@ -8,7 +8,7 @@ import {
   type Texture,
   type Ticker,
 } from 'pixi.js';
-import { totalBetOf, type GameState } from '../app/gameState';
+import { isSpinOn, totalBetOf, type GameState } from '../app/gameState';
 import { getAssetDefinition, type AssetId, type Rect } from '../config/assetManifest';
 import { COLORS, HUD_HIT_AREAS, HUD_TEXTS } from '../config/layout';
 import { SLOT_MATH_CONFIG } from '@domino-poker/core/slots';
@@ -285,7 +285,7 @@ export class Hud {
     this.buttons.minus.setEnabled(idle && noAuto && state.lineBet > steps[0]!);
     this.buttons.plus.setEnabled(idle && noAuto && state.lineBet < maxBet!);
     this.buttons.maxBet.setEnabled(idle && noAuto && state.lineBet < maxBet!);
-    this.buttons.spin.setEnabled(idle);
+    this.buttons.spin.setEnabled(isSpinOn(state));
 
     const autoActive = state.autoSpin !== null;
     if (autoActive !== this.autoActive) {

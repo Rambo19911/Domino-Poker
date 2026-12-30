@@ -1,6 +1,6 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 import { DESIGN_SIZE, getAssetDefinition, type AssetId, type Rect } from "../../apps/web/components/slots/config/assetManifest";
-import { HUD_TEXTS, JACKPOT_VALUE_TEXT } from "../../apps/web/components/slots/config/layout";
+import { HUD_HIT_AREAS, HUD_TEXTS, JACKPOT_VALUE_TEXT } from "../../apps/web/components/slots/config/layout";
 import { newcomer } from "./newcomer";
 import { serverOrigin } from "./ports";
 import { samePicture } from "./same-picture";
@@ -287,6 +287,54 @@ test("each drawn button does its work when the mouse presses its picture", async
   const asked = page.waitForRequest((request) => request.url().includes("/slots/spin") && request.method() === "POST", { timeout: 10_000 });
   await press("A006");
   expect((await asked).postDataJSON()).toMatchObject({ lineBet: 200 });
+});
+
+test("auto spins cannot be picked while a spin waits for its answer, and a refused spin is asked for again with Enter", async ({ page }) => {
+  test.setTimeout(120_000);
+  const asked: Route[] = [];
+  await page.route("**/slots/spin", (route) => void asked.push(route));
+  /** The nth spin that was asked for gets its answer, or loses it. */
+  const answer = async (nth: number, how: "abort" | "continue") => {
+    await expect.poll(() => asked.length, { timeout: 30_000 }).toBe(nth);
+    await asked[nth - 1]![how]();
+  };
+  await signIn(page);
+  await page.goto("/");
+  await page.locator(".lobbySlotsButton").click();
+  const spin = page.getByRole("button", { name: "Spin", exact: true });
+  await expect(spin).toBeEnabled({ timeout: 90_000 });
+  const auto = page.getByRole("button", { name: "Auto spin", exact: true });
+  const numbers = page.getByRole("dialog", { name: /^Auto spins$/iu });
+  const pressDrawnAuto = async () => {
+    const { x, y, width, height } = await onPage(page, HUD_HIT_AREAS.auto);
+    await page.mouse.click(x + width / 2, y + height / 2);
+  };
+
+  await spin.press("Enter");
+  await expect.poll(() => asked.length).toBe(1);
+  for (const name of ["Auto spin", "Game rules and paytable", "Maximum bet"]) await expect(page.getByRole("button", { name, exact: true })).toBeDisabled();
+
+  // The line is lost, for the game's own second try as well. Enter still belongs to Spin: nothing is focused anew here.
+  await answer(1, "abort");
+  await answer(2, "abort");
+  await expect(auto).toBeEnabled();
+  await expect(spin).toBeFocused();
+  // The game takes no second press within 250 ms of the first.
+  const askAgain = async () => {
+    await page.keyboard.press("Enter");
+    return asked.length;
+  };
+  await expect.poll(askAgain).toBe(3);
+
+  await pressDrawnAuto();
+  await expect(numbers).toBeHidden();
+  await answer(3, "continue");
+  await expect(auto).toBeEnabled({ timeout: 30_000 });
+  await pressDrawnAuto();
+  await expect(numbers).toBeVisible();
+  await page.getByRole("button", { name: "25 auto spins" }).click();
+  await answer(4, "continue");
+  await answer(5, "continue");
 });
 
 test("the numbers are still there after the graphics card was gone for a moment", async ({ page }) => {

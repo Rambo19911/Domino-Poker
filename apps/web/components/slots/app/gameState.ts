@@ -7,6 +7,8 @@ export type GamePhase =
   | 'BOOT'
   | 'LOADING'
   | 'IDLE'
+  /** A spin is sent, and the server has not answered yet. */
+  | 'REQUESTING'
   | 'SPINNING'
   | 'SETTLING'
   | 'PRESENTING_WIN'
@@ -33,6 +35,14 @@ export interface GameState {
   readonly autoSpin: AutoSpinState | null;
   readonly pendingSpin: SpinResult | null;
   readonly error: SpinError | null;
+}
+
+/**
+ * The Spin button stays on while a spin waits for its answer, though a press then does nothing: switched off, it would
+ * lose the keyboard's focus, and a refused spin could not be asked for again with Enter.
+ */
+export function isSpinOn({ phase }: GameState): boolean {
+  return phase === 'IDLE' || phase === 'REQUESTING';
 }
 
 export function totalBetOf(lineBet: LineBet): Coins {
