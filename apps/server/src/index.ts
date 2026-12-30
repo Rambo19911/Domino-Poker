@@ -53,6 +53,7 @@ import { createStoreHandler } from "./http/storeRoutes.js";
 import { createHealthHttpServer } from "./httpServer.js";
 import { DisplayIdRegistry } from "./identity/DisplayIdRegistry.js";
 import { LeaderboardService } from "./leaderboard/LeaderboardService.js";
+import { mountLeague, serverClock } from "./league/mountLeague.js";
 import { CoreMessageRouter } from "./net/messageRouter.js";
 import { PostgresEventBus } from "./net/PostgresEventBus.js";
 import { WebSocketGateway } from "./net/WebSocketGateway.js";
@@ -127,7 +128,7 @@ import { WalletService } from "./wallet/WalletService.js";
 import { isEntryHoldStore } from "./storage/EntryHoldStore.js";
 
 const config = loadServerConfig();
-const clock: () => number = () => Date.now();
+const clock = serverClock(config.nodeEnv, process.env.TEST_CLOCK_OFFSET_MS);
 
 // Fāze 10/12.3: persistence aiz StoragePort (SQLite lokāli, PostgreSQL pēc URL).
 // Koordinators ir fire-and-forget — DB kļūda nedrīkst aizkavēt vai salauzt spēles plūsmu.
@@ -801,6 +802,17 @@ if (classicModule) {
   gateway.attach(classicModule.extension);
 }
 
+// The weekly league. Without PostgreSQL this is `undefined`. Its games are not counted for an update: they are saved, and go on after it.
+const leagueModule = mountLeague({
+  databaseUrl: config.databaseUrl,
+  clock,
+  createScheduler: () => new SystemTurnTimerScheduler({ clock }),
+  pace: { botPaceMs: config.botPaceMs, trickPauseMs: config.trickPauseMs }
+});
+if (leagueModule) {
+  gateway.attach(leagueModule.extension);
+}
+
 // What's new: the notes of this release, and which releases players have had.
 const releaseNotes = mountReleaseNotes({
   storage,
@@ -1337,6 +1349,7 @@ async function shutdown(signal: string): Promise<void> {
     classic: classicModule,
     cup: cupModule,
     teams,
+    league: leagueModule,
     // The payment under way is made and told while the sockets are still open.
     social: { stop: async () => void (await Promise.all([hub?.stop(), calls?.stop(), inviteBonuses?.stop()])) },
     closeSockets: (limitMs) => {

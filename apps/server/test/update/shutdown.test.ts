@@ -41,6 +41,7 @@ function partsOf(more: Partial<ServerParts>): { readonly parts: ServerParts; rea
       cup: { stop: doing("cup") },
       social: { stop: doing("social") },
       teams: { stop: doing("teams") },
+      league: { stop: doing("league") },
       closeSockets: doing("sockets"),
       closeHttp: doing("http"),
       closeStores: doing("stores"),
@@ -56,20 +57,20 @@ describe("the order the server stops in", () => {
     await stopServer(parts);
     const steps = did.filter((step) => !step.startsWith("[shutdown]"));
     expect(steps.slice(0, 2)).toEqual(["stop taking", "compute"]);
-    expect(steps.slice(2, 8).sort()).toEqual(["classic", "cup", "settled", "social", "teams", "updates"]);
-    expect(steps.slice(8)).toEqual(["tell ann ROOM_LEFT", "sockets", "http", "stores"]);
+    expect(steps.slice(2, 9).sort()).toEqual(["classic", "cup", "league", "settled", "social", "teams", "updates"]);
+    expect(steps.slice(9)).toEqual(["tell ann ROOM_LEFT", "sockets", "http", "stores"]);
   });
 
   it("what fails does not keep the rest from being done", async () => {
     const fail = async (): Promise<never> => Promise.reject(new Error("no database"));
-    const { parts, did } = partsOf({ settled: fail, compute: { stop: fail }, updates: { stop: fail }, classic: { stop: fail }, cup: { stop: fail }, social: { stop: fail }, teams: { stop: fail }, closeSockets: fail, closeHttp: fail });
+    const { parts, did } = partsOf({ settled: fail, compute: { stop: fail }, updates: { stop: fail }, classic: { stop: fail }, cup: { stop: fail }, social: { stop: fail }, teams: { stop: fail }, league: { stop: fail }, closeSockets: fail, closeHttp: fail });
     await stopServer(parts);
     expect(did.at(-1)).toBe("stores");
-    expect(did.filter((line) => line.endsWith("failed: no database"))).toHaveLength(9);
+    expect(did.filter((line) => line.endsWith("failed: no database"))).toHaveLength(10);
   });
 
-  it("a server without a process that computes, Classic, a cup, a social line, teams, coins or leases stops without a complaint", async () => {
-    const { parts, did } = partsOf({ compute: undefined, classic: undefined, cup: undefined, social: undefined, teams: undefined, rooms: { cancelAllRooms: () => [{ roomId: "r", clientIds: [], refunds: [] }] } });
+  it("a server without a process that computes, Classic, a cup, a social line, teams, a league, coins or leases stops without a complaint", async () => {
+    const { parts, did } = partsOf({ compute: undefined, classic: undefined, cup: undefined, social: undefined, teams: undefined, league: undefined, rooms: { cancelAllRooms: () => [{ roomId: "r", clientIds: [], refunds: [] }] } });
     await stopServer(parts);
     expect(did.filter((line) => line.startsWith("[shutdown]"))).toEqual(["[shutdown] 1 rooms cancelled, 0 fees returned"]);
   });
@@ -92,12 +93,12 @@ describe("the order the server stops in", () => {
   it("is over well before systemd would kill the process, though nothing ever finishes", async () => {
     vi.useFakeTimers();
     const hang = (): Promise<void> => new Promise(() => undefined);
-    const { parts, did } = partsOf({ settled: hang, compute: { stop: hang }, updates: { stop: hang }, classic: { stop: hang }, cup: { stop: hang }, social: { stop: hang }, teams: { stop: hang }, closeSockets: hang, closeHttp: hang, closeStores: hang });
+    const { parts, did } = partsOf({ settled: hang, compute: { stop: hang }, updates: { stop: hang }, classic: { stop: hang }, cup: { stop: hang }, social: { stop: hang }, teams: { stop: hang }, league: { stop: hang }, closeSockets: hang, closeHttp: hang, closeStores: hang });
     let over = false;
     void stopServer(parts).then(() => (over = true));
 
     await vi.advanceTimersByTimeAsync(SHUTDOWN_LIMITS_MS.games);
-    expect(did.filter((line) => line.includes("not done in"))).toHaveLength(7);
+    expect(did.filter((line) => line.includes("not done in"))).toHaveLength(8);
     await vi.advanceTimersByTimeAsync(20_000 - SHUTDOWN_LIMITS_MS.games);
 
     expect(over).toBe(true);

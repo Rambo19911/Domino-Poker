@@ -5,3 +5,4 @@ export * from "./seed.js";
 export * from "./groups.js";
 export * from "./closing.js";
 export * from "./rating.js";
+export * from "./protocol.js";

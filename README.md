@@ -465,6 +465,7 @@ local play; the rest switches on optional features.
 | `TRUST_PROXY` | no | `false` | Trust `X-Forwarded-For`; turn on only behind a proxy |
 | `TURN_DURATION_MS` | no | `10000` | Multiplayer turn timer |
 | `PRE_GAME_DELAY_MS`, `BOT_PACE_MS`, `TRICK_PAUSE_MS`, `ABANDON_GRACE_MS` | no | `10000`, `800`, `1700`, `60000` | Table pacing |
+| `TEST_CLOCK_OFFSET_MS` | no | `0` | Moves the server's clock by so many milliseconds, for trying what depends on the day; ignored in production |
 | `LEADERBOARD_SIZE`, `LEADERBOARD_MIN_GAMES`, `LEADERBOARD_REFRESH_MS` | no | `100`, `10`, `30000` | Leaderboard size, entry threshold, refresh |
 | `PG_POOL_MAX`, `PG_POOL_IDLE_TIMEOUT_MS`, `PG_POOL_CONNECTION_TIMEOUT_MS`, `ROOM_LEASE_TTL_MS` | PostgreSQL only | `10`, `10000`, `0`, `30000` | Pool limits and room ownership leases |
 | `CUP_MODE` | no | `off` | Weekly Challenge on the server (`on` needs PostgreSQL) |

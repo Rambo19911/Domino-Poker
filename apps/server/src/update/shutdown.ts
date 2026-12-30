@@ -45,6 +45,8 @@ export interface ServerParts {
   readonly social?: { stop(): Promise<void> } | undefined;
   /** The books of the teams: what is left of them waits for the next start. */
   readonly teams?: { stop(): Promise<void> } | undefined;
+  /** The tables of the weekly league: each move is saved already, and the games wait for the next start. */
+  readonly league?: { stop(): Promise<void> } | undefined;
   /** Closes every socket, and resolves when they are closed or cut off after `limitMs`. */
   readonly closeSockets: (limitMs: number) => Promise<void>;
   readonly closeHttp: () => Promise<void>;
@@ -64,7 +66,8 @@ export async function stopServer(parts: ServerParts): Promise<void> {
     within("classic", games, async () => parts.classic?.stop()),
     within("cup", games, async () => parts.cup?.stop()),
     within("social", games, async () => parts.social?.stop()),
-    within("teams", games, async () => parts.teams?.stop())
+    within("teams", games, async () => parts.teams?.stop()),
+    within("league", games, async () => parts.league?.stop())
   ]);
   for (const { roomId, clientIds } of cancelled) {
     for (const clientId of clientIds) {

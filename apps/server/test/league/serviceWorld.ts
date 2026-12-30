@@ -73,14 +73,19 @@ export class ServiceWorld {
 
   constructor(
     store: ServiceStore = new StoreInMemory(),
-    readonly clock = new FakeClock(on(0))
+    readonly clock = new FakeClock(on(0)),
+    /** Is told what the devices are told, after `told`. */
+    tell: (userId: string, standing: LeagueStanding) => void = () => undefined
   ) {
     this.service = new LeagueService({
       store: this.watched(store),
       clock: this.now,
       createScheduler: this.clock.createScheduler,
       pace: PACE,
-      tell: (userId, standing) => this.told.push({ userId, standing }),
+      tell: (userId, standing) => {
+        this.told.push({ userId, standing });
+        tell(userId, standing);
+      },
       log: (line) => this.logs.push(line)
     });
   }
