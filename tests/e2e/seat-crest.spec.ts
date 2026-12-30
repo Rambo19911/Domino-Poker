@@ -339,8 +339,8 @@ test("who is out of the team loses the crest at once, whatever else they wear; a
   room.seat([marta!, { ...janis, loadout: without }, { ...aleks, loadout: { ...aleks!.loadout, crest: { code: CODES[2], setting: 20 } } }, cids!]);
   await expect(page.locator(CRESTS)).toHaveCount(3);
   await expect.poll(async () => (await crestsOf(page)).flatMap(({ pictures }) => pictures.filter((name) => name.includes("setting")))).toEqual([expect.stringContaining("setting-20"), expect.stringContaining("setting-20")]);
-  // One picture for each crest, and the smallest the server has.
-  expect([...asked].sort()).toEqual(SHOWN.map((code) => `/teams/crest/${code}?s=96`).sort());
+  // One picture for each crest, and the smallest the server has. A page with `page.route` keeps nothing in its cache: a picture shown twice may be asked for twice.
+  expect([...new Set(asked)].sort()).toEqual(SHOWN.map((code) => `/teams/crest/${code}?s=96`).sort());
 });
 
 test("a server that knows nothing of crests: nothing is drawn and nothing asked for", async ({ page }) => {
