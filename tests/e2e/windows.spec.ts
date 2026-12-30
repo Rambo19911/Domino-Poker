@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { dayDeal } from "@domino-poker/core/pyramid";
-import { PYRAMID_CLEAR_COINS, pyramidDealText, SEASON_LOOKS, type cup, type DailyRewards, type FriendLists, type InvitedFriends, type MyTeam, type PublicKey, type PyramidDay, type PyramidFinished, type social, type TreeView, type update, type WheelView } from "@domino-poker/shared";
+import { PYRAMID_CLEAR_COINS, pyramidDealText, type cup, type DailyRewards, type FriendLists, type InvitedFriends, type MyTeam, type PublicKey, type PyramidDay, type PyramidFinished, type social, type TreeView, type update, type WheelView } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 
 import { friendTexts } from "../../apps/web/lib/friends/texts";
 import { teamTexts } from "../../apps/web/lib/teams/texts";
 import type { Locale } from "../../apps/web/lib/i18n";
+import { SCENE_LOOKS } from "../../apps/web/lib/theme";
 import { DEFAULT_GLASS_SETTINGS, GLASS_CHANGE_EVENT, GLASS_PRESET_IDS, GLASS_SETTINGS_KEY, glassCss, withPreset, type GlassPresetId, type GlassSettings } from "../../apps/web/lib/glass/settings";
 import { THEME_SLUGS } from "../../packages/shared/src/store-catalog";
 import { exampleReview } from "../../apps/web/lib/review/exampleReview";
@@ -22,6 +23,7 @@ import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE, mockCup, mockLive, START, STATES } from "./cup-mocks";
 import { openDomino } from "./full-tables";
 import { friendsOf } from "./lobby-parts";
+import { andPicturesCome } from "./pictures-come";
 import { serverPort } from "./ports";
 import { bestLine, dealOn, play } from "./pyramid-run";
 import { readings } from "./readable";
@@ -35,7 +37,8 @@ import { MP_BEFORE_START, MP_ROOM, mockUpdate, openAt, PAGE_VERSION } from "./up
 // full of white tiles. Its frame (`window-frame.css`) lies over it and covers no word and no button.
 //
 // WINDOW_SHOTS_DIR names a folder to also write pictures to, of each window where it really
-// stands, off and on; WINDOW_SIZES (`1366x768,390x844`) and WINDOW_LANGUAGES what they are of.
+// stands, off and on; WINDOW_SIZES (`1366x768,390x844`) and WINDOW_LANGUAGES what they are of. WINDOW_LOOK names one look
+// that all is read and drawn in, with every glass, and nothing in the others.
 
 const shots = process.env.WINDOW_SHOTS_DIR;
 const SIZES = (process.env.WINDOW_SIZES ?? "1366x768,390x844").split(",").map((size) => {
@@ -59,9 +62,23 @@ const TILES = `url("data:image/svg+xml,${encodeURIComponent(
 
 const EVERY_THEME = ["", ...THEME_SLUGS];
 /** What a season leaves on a window hangs down behind its title, whatever its glass: each window is read once with it. */
-const IN_SEASON = SEASON_LOOKS.map((look) => [look, "off"] as const);
+const IN_SEASON = SCENE_LOOKS.map((look) => [look, "off"] as const);
 
 type Glass = GlassPresetId | "off";
+const EVERY_GLASS: readonly Glass[] = ["off", ...GLASS_PRESET_IDS];
+const ONLY_LOOK = process.env.WINDOW_LOOK;
+/** The looks that a window is read in, each with its glass. */
+const wornIn = (themes: readonly string[]): readonly (readonly [theme: string, glass: Glass])[] => {
+  const each = (all: readonly string[]) => all.flatMap((theme) => EVERY_GLASS.map((glass) => [theme, glass] as const));
+  return ONLY_LOOK === undefined ? [...each(themes), ...IN_SEASON] : each([ONLY_LOOK]);
+};
+
+/**
+ * What is read in a window. A card or a button filled with a colour of its own (`data-own`) is read, or not, whatever window it is in; what is dimmed on
+ * purpose or read by itself stands apart. Crystal Cave has its own colours for the boxes too, so there they are read as well, but for two icons: one with
+ * a disc of its own, which goes away with it as it is measured, and the golden coin on a golden button, beside its number.
+ */
+const partsRead = (theme: string): string => `*:not([data-apart], [data-apart] *, ${theme === "crystal-cave" ? "svg[data-own], .tmCoins *" : "[data-own], [data-own] *"})`;
 
 /** What the settings' own switch and styles do, without the settings' window in the way. */
 async function setGlass(page: Page, glass: Glass, own: Partial<GlassSettings> = {}): Promise<void> {
@@ -81,15 +98,12 @@ async function setGlass(page: Page, glass: Glass, own: Partial<GlassSettings> = 
   await page.waitForTimeout(80);
 }
 
-/** Draws the page in a theme, and gives the browser time to paint what a season leaves on a window: it does that a few frames after the window itself. */
-async function wearLook(page: Page, theme: string): Promise<void> {
-  const isCapped = await page.evaluate(async (id) => {
-    document.documentElement.dataset.theme = id;
-    const cap = /url\("(.+)"\)/u.exec(getComputedStyle(document.documentElement).getPropertyValue("--cap-image"))?.[1];
-    if (cap !== undefined) await Object.assign(new Image(), { src: cap }).decode();
-    return cap !== undefined;
-  }, theme);
-  if (isCapped) await page.waitForTimeout(300);
+/** Draws the page in a theme, with what a season leaves on a window, and in a glass. */
+async function wearLook(page: Page, theme: string, glass: Glass = "off"): Promise<void> {
+  await andPicturesCome(page, async () => {
+    await page.evaluate((id) => void (document.documentElement.dataset.theme = id), theme);
+    await setGlass(page, glass);
+  });
 }
 
 /** Lays the white tiles right behind the window, under the shade a dialog has over the page. */
@@ -184,8 +198,8 @@ function lookAt(page: Page, size: Size, language: string): Look {
     await page.addStyleTag({ content: "nextjs-portal { display: none }" });
     if (shots !== undefined) {
       for (const glass of ["off", DEFAULT_GLASS_SETTINGS.preset as GlassPresetId] as const) {
-        await setGlass(page, glass);
-        await page.screenshot({ path: `${shots}/${name}-${language}-${size.width}-${glass === "off" ? "off" : "on"}.png` });
+        await wearLook(page, ONLY_LOOK ?? "", glass);
+        await page.screenshot({ path: `${shots}/${name}-${language}-${size.width}-${glass === "off" ? "off" : "on"}.png`, caret: "initial" });
       }
     }
     if ((await window.getAttribute("role")) === "dialog") {
@@ -197,7 +211,6 @@ function lookAt(page: Page, size: Size, language: string): Look {
       }
     }
     await overTiles(window);
-    // A card or a button filled with a colour of its own is read, or not, whatever window it is in; what is dimmed is dimmed on purpose.
     await window.evaluate((element) => {
       const pen = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
       for (const part of element.querySelectorAll<HTMLElement>("*")) {
@@ -205,20 +218,20 @@ function lookAt(page: Page, size: Size, language: string): Look {
         pen.clearRect(0, 0, 1, 1);
         pen.fillStyle = backgroundColor;
         pen.fillRect(0, 0, 1, 1);
-        if (pen.getImageData(0, 0, 1, 1).data[3] === 255 || Number(opacity) < 1) part.dataset.own = "";
+        if (pen.getImageData(0, 0, 1, 1).data[3] === 255) part.dataset.own = "";
+        if (Number(opacity) < 1) part.dataset.apart = "";
       }
     });
     expect((await window.boundingBox())!.y, `${name}: its top is on the screen`).toBeGreaterThanOrEqual(0);
     const inWindow = await window.evaluate((element) => element.parentElement!.closest(".glass") !== null && element.closest("dialog") === null);
-    for (const [theme, glass] of [...themes.flatMap((theme) => (["off", ...GLASS_PRESET_IDS] as const).map((glass) => [theme, glass] as const)), ...IN_SEASON]) {
-      await wearLook(page, theme);
-      await setGlass(page, glass);
+    for (const [theme, glass] of wornIn(themes)) {
+      await wearLook(page, theme, glass);
       const surface = await window.evaluate((element) => {
         const { backdropFilter, backgroundColor } = getComputedStyle(element);
         return { blurs: backdropFilter !== "none", solid: !/\/ 0?\.\d|rgba/u.test(backgroundColor) };
       });
       expect(surface, `${name}, glass ${glass}`).toEqual({ blurs: glass !== "off" && !inWindow, solid: glass === "off" || inWindow });
-      for (const { words, contrast, easy } of await readings(page, window.locator("*:not([data-own], [data-own] *)").or(window))) {
+      for (const { words, contrast, easy } of await readings(page, window.locator(partsRead(theme)).or(window))) {
         if (!/[\p{L}\p{N}]/u.test(words)) continue;
         const what = `${name}${theme && `, ${theme}`}, glass ${glass}: ${contrast.toFixed(2)} "${words}"`;
         const kind = `${glass}, ${easy ? "easy" : "normal"}`;
@@ -315,7 +328,7 @@ async function escape(page: Page, window: Locator): Promise<void> {
 async function lookAtSend(page: Page, look: Look, chat: string): Promise<void> {
   const send = page.locator(`${chat} .mpChatSend`);
   await expect(send).toBeDisabled();
-  for (const theme of [...EVERY_THEME, ...SEASON_LOOKS]) {
+  for (const theme of [...EVERY_THEME, ...SCENE_LOOKS]) {
     await wearLook(page, theme);
     for (const { words, contrast } of await readings(page, send, true)) if (contrast < LEAST.normal) look.unread.push(`${chat}, ${theme}, nothing to send: ${contrast.toFixed(2)} "${words}"`);
   }
@@ -473,14 +486,14 @@ const SCENES: Readonly<Record<string, Scene>> = {
     // Two pictures of the page are compared: the wheel's own must not come in between them.
     await expect.poll(() => tasks.locator(".sceneStage img").evaluateAll((all) => all.every((one) => (one as HTMLImageElement).complete && (one as HTMLImageElement).naturalWidth > 0))).toBe(true);
     for (const { words, contrast } of await readings(page, fields)) expect.soft(contrast, `the wheel's "${words}"`).toBeGreaterThanOrEqual(3);
-    await fields.evaluateAll((all) => all.forEach((words) => (words.dataset.own = "")));
+    await fields.evaluateAll((all) => all.forEach((words) => (words.dataset.apart = "")));
     await look("wheel", tasks);
     answers["/daily/rewards"] = spins({ goldenDays: 7, goldenReady: 1, next: "wheel:gold:1" });
     await escape(page, tasks);
     await open(bar.locator(".lobbyDailyButton"), tasks);
     await expect(tasks.locator(".sceneStage[data-ring]")).toBeVisible();
     // The ring is a picture of its own: its words lie on its paint in any window.
-    await tasks.locator(".sceneStage[data-ring] .prizeWords").evaluateAll((all) => all.forEach((words) => (words.dataset.own = "")));
+    await tasks.locator(".sceneStage[data-ring] .prizeWords").evaluateAll((all) => all.forEach((words) => (words.dataset.apart = "")));
     await look("wheel-golden", tasks);
     answers["/daily/rewards"] = { ...spins({ used: 3, next: null }), tree: TREE };
     await escape(page, tasks);
@@ -492,7 +505,6 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await tasks.locator(".treeWay > button").click();
     await look("tree-ask", tasks);
     await tasks.getByRole("tab").first().click();
-    await look("tasks", tasks);
     await look("tasks", tasks);
     await tasks.locator(".dailyInfoButton").first().click();
     await look("tasks-help", tasks.locator(".dailyTooltip").first());

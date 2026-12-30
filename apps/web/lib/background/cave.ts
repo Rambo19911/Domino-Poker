@@ -27,7 +27,7 @@ export interface Timed {
   readonly waits?: number;
 }
 
-type Point = readonly [x: number, y: number];
+export type Point = readonly [x: number, y: number];
 export type Box = readonly [x: number, y: number, wide: number, high: number];
 
 /** A picture, and the light in it. Places in it are told from its own left upper corner. */

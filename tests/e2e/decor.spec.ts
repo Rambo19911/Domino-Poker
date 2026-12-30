@@ -1,9 +1,10 @@
-import { DAILY_TASKS, SEASON_LOOKS, type BossTicketsAnswer, type PyramidDay, type RoomSummary } from "@domino-poker/shared";
+import { DAILY_TASKS, type BossTicketsAnswer, type PyramidDay, type RoomSummary } from "@domino-poker/shared";
 import { expect, test, type Page } from "@playwright/test";
 
 import { BOSSES } from "../../apps/web/lib/boss/bosses";
 import type { DailyTasksView } from "../../apps/web/lib/daily/dailyApi";
 import type { Box } from "../../apps/web/lib/decor/places";
+import { SCENE_LOOKS } from "../../apps/web/lib/theme";
 import { weeklyTasks } from "../../apps/web/test/boss/weeklyTasks";
 import { bot, free, human, listFrame, summary } from "../../apps/web/test/classic/rooms/frames";
 import { keyOf } from "../../apps/web/test/publicKey";
@@ -46,7 +47,7 @@ test.describe("the open rooms of Classic Domino", () => {
     test(`the words on the table are read well at ${size.width}x${size.height}`, async ({ page }) => {
       await open(page, size, 0, "it");
       // A season has a table of its own, and may have snow under the words.
-      for (const look of ["base", ...SEASON_LOOKS]) {
+      for (const look of ["base", ...SCENE_LOOKS]) {
         await page.evaluate((id) => (id === "base" ? delete document.documentElement.dataset.theme : (document.documentElement.dataset.theme = id)), look);
         await expect(page.locator(`${at("classicList")}[data-look="${look}"] .decorPicture[data-ready]`)).not.toHaveCount(0);
         await expect(page.locator(`${at("classicList")} .decorPicture:not([data-ready])`)).toHaveCount(0);
@@ -216,16 +217,16 @@ test.describe("the multiplayer lobby", () => {
         return Math.min(...read.map(({ contrast }) => contrast));
       };
       const standard = await worst("");
-      for (const season of SEASON_LOOKS) expect(await worst(season), season).toBeGreaterThanOrEqual(standard);
+      for (const season of SCENE_LOOKS) expect(await worst(season), season).toBeGreaterThanOrEqual(standard);
     });
 
-  // The scene of a season is behind them, such as the wisteria and the cherry of spring, as light as the words. A phone has the rooms alone, and two buttons.
+  // The scene of a season is behind them, such as the wisteria and the cherry of spring, as light as the words. A phone has the rooms alone, and two buttons; a room in play steps back there.
   for (const [size, parts, count] of [
     [OWNERS, ":is(.mpLobbyTitle, .mpLobbyActionRow > *, .mpColumnHead *, .mpColumnBody *)", 25],
     [LAPTOP, ":is(.mpLobbyTitle, .mpLobbyActionRow > *, .mpColumnHead *, .mpColumnBody *)", 25],
-    [PHONE, ".mplActions > button", 2]
+    [PHONE, ":is(.mplActions > button, .mplRow:not(.isLocked) *)", 8]
   ] as const)
-    for (const season of SEASON_LOOKS)
+    for (const season of SCENE_LOOKS)
       test(`the words of the multiplayer lobby are read over the scene of ${season} (${size.width}x${size.height})`, async ({ page }) => {
         await open(page, { size, language: "lv" }, [2, 1]);
         await wear(page, season);

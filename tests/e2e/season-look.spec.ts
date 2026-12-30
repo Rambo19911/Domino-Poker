@@ -1,9 +1,10 @@
 import { dayDeal } from "@domino-poker/core/pyramid";
-import { DAILY_TASKS, ownedWithRewards, pyramidDealText, type RoomSummary, SEASON_LOOKS, SEASON_SETS, type SeasonId } from "@domino-poker/shared";
+import { DAILY_TASKS, ownedWithRewards, pyramidDealText, type RoomSummary, SEASON_SETS } from "@domino-poker/shared";
 import { expect, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
 
-import { type Box } from "../../apps/web/lib/decor/places";
+import { type Box, cornersOf } from "../../apps/web/lib/decor/places";
+import { SCENE_LOOKS, type SceneLook } from "../../apps/web/lib/theme";
 import { weeklyTasks } from "../../apps/web/test/boss/weeklyTasks";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { LAPTOP, type Line, linesIn, OWNERS, openFrom, PHONE, playServer, SMALL, type Size, wear } from "./decor-parts";
@@ -21,8 +22,8 @@ test.use({ contextOptions: { reducedMotion: "no-preference" } });
 
 const CHRISTMAS = Date.UTC(2026, 11, 25, 12);
 const LOOK = "reward.theme.winter";
-/** Who has a season's whole collection, and wears its look. */
-const wearing = (season: SeasonId) => ({ owned: SEASON_SETS[season], worn: { theme: `reward.theme.${season}` } });
+/** Who has a season's whole collection, or a team whose crystal has opened Crystal Cave, and wears that look. */
+const wearing = (look: SceneLook) => ({ owned: look === "crystal-cave" ? [`reward.theme.${look}`] : SEASON_SETS[look], worn: { theme: `reward.theme.${look}` } });
 
 /** All that the page has asked for of what belongs to winter, without its snow, which falls for everybody. */
 function wintersOwn(page: Page): readonly string[] {
@@ -82,7 +83,7 @@ const linesOver = (page: Page, place: string, lines: readonly Line[]): Promise<r
 const isUnread = ({ contrast, easy }: Reading): boolean => contrast < (easy ? 3 : 4.5);
 
 /** The window of daily rewards in a season, on the tree, with nothing done yet today, and grown to its size: the part of it that scrolls. */
-async function openTree(page: Page, season: SeasonId, { size, language = "en" }: { readonly size: Size; readonly language?: string }): Promise<Locator> {
+async function openTree(page: Page, season: SceneLook, { size, language = "en" }: { readonly size: Size; readonly language?: string }): Promise<Locator> {
   const day = { serverDay: "20261225", secondsUntilReset: 30_000 };
   await visit(page, { size, language, ...wearing(season) });
   const rewards = { ...day, wheel: { day: day.serverDay, earned: 0, used: 0, next: null, goldenDays: 2, goldenReady: 0 }, tree: { step: 1, playedDays: 90, waiting: [], playedToday: true } };
@@ -175,9 +176,21 @@ test("the pictures of winter come when it is tried on, not before, and it goes a
   await expect(page.locator('.decor:not([data-look="base"])')).toHaveCount(0);
 });
 
-for (const season of SEASON_LOOKS) {
+// Near the eye it has crystals of its own in the lower corners, in the place of what a season has there, and the lobby's words may lie over them.
+for (const size of [OWNERS, LAPTOP, SMALL, PHONE])
+  test(`the words of the lobby are read over the stone of Crystal Cave (${size.width}x${size.height})`, async ({ page }) => {
+    await visit(page, { size, language: "lv", ...wearing("crystal-cave") });
+    const stone = page.locator('.lobbyShell > .backgroundMotion[data-look="crystal-cave"] img');
+    await expect.poll(() => stone.evaluateAll((all) => all.length > 0 && all.every((one) => (one as HTMLImageElement).complete && (one as HTMLImageElement).naturalWidth > 0))).toBe(true);
+    const words = await readings(page, page.locator(".lobbyShell > :not(.backgroundMotion) *"));
+    expect(words.length).toBeGreaterThan(12);
+    expect(words.filter(isUnread)).toEqual([]);
+  });
+
+for (const season of SCENE_LOOKS) {
   for (const size of [OWNERS, LAPTOP, SMALL]) {
-    test(`${season} lies in both lower corners of the lobby, and under no word and no button (${size.width}x${size.height})`, async ({ page }) => {
+    // Crystal Cave has crystals of its own there.
+    if (cornersOf("lobby", season).length > 0) test(`${season} lies in both lower corners of the lobby, and under no word and no button (${size.width}x${size.height})`, async ({ page }) => {
       await visit(page, { size, ...wearing(season) });
       await expect(page.locator(`.decor[data-place="lobby"] > ${SEEN}`)).toHaveCount(2);
       await expect(page.locator(".lobbySlotsButton")).toBeVisible();

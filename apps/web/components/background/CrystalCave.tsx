@@ -1,6 +1,6 @@
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 
-import { CAVE, cavePicture, type Boat, type Box, type Core, type Drop, type Float, type Glint, type Layer, type Light, type Mote, type Stone, type Timed, type Water } from "../../lib/background/cave";
+import { CAVE, cavePicture, type Boat, type Box, type Core, type Drop, type Float, type Glint, type Layer, type Light, type Mote, type Point, type Stone, type Timed, type Water } from "../../lib/background/cave";
 import { matching } from "../../lib/matching";
 import type { OnScreen } from "./parts";
 
@@ -49,7 +49,7 @@ function Thing({ is, style, children }: { readonly is?: string | undefined; read
   return <i className={is === undefined ? "backgroundPiece" : `backgroundPiece ${is}`} style={style as CSSProperties}>{children}</i>;
 }
 
-function Photo({ picture, bright }: { readonly picture: string; readonly bright?: number }) {
+function Photo({ picture, bright }: { readonly picture: string; readonly bright?: number | undefined }) {
   return <img src={cavePicture(picture)} alt="" draggable={false} style={bright === undefined ? undefined : { filter: `brightness(${bright})` }} />;
 }
 
@@ -79,14 +79,33 @@ interface OfPicture {
   readonly high: number;
 }
 
+/**
+ * The piece `seen` of a picture, in a thing that moves; `from`: where in the picture that thing begins. What moves is a layer of the
+ * graphics card as large as it is, so it holds no more than is ever looked at.
+ */
+function MovingPiece({ picture, wide, high, bright, seen: [x, y, across, down], from: [left, top] = [0, 0], style }: OfPicture & { readonly bright?: number; readonly seen: Box; readonly from?: Point; readonly style: object }) {
+  return (
+    <Thing is="cavePiece" style={{ ...placed([x - left, y - top, across, down]), ...style }}>
+      <Thing style={placed([-x, -y, wide, high])}>
+        <Photo picture={picture} bright={bright} />
+      </Thing>
+    </Thing>
+  );
+}
+
+/** All of a picture that a light comes by on its way. */
+function along(way: Light["way"], reach: number, wide: number, high: number): Box {
+  const [across, down] = [way.map(([x]) => x), way.map(([, y]) => y)];
+  const [left, top] = [Math.max(0, Math.min(...across) - reach), Math.max(0, Math.min(...down) - reach)];
+  return [left, top, Math.min(wide, Math.max(...across) + reach) - left, Math.min(high, Math.max(...down) + reach) - top];
+}
+
 /** The hole goes from place to place, and the picture in it goes back by as much: so it lies still over the one below. */
 function WanderingLight({ picture, wide, high, way, reach, bright, ...time }: Light & OfPicture) {
   const places = Object.fromEntries(way.flatMap(([x, y], nth) => [[`--x${nth}`, x - reach], [`--y${nth}`, y - reach]]));
   return (
     <Thing is="caveHole caveWay" style={{ ...placed([0, 0, 2 * reach, 2 * reach]), ...places, ...goes("caveGoes", time) }}>
-      <Thing style={{ ...placed([0, 0, wide, high]), ...goes("caveGoesBack", time) }}>
-        <Photo picture={picture} bright={bright} />
-      </Thing>
+      <MovingPiece picture={picture} wide={wide} high={high} bright={bright} seen={along(way, reach, wide, high)} style={goes("caveGoesBack", time)} />
     </Thing>
   );
 }
@@ -102,11 +121,10 @@ function BreathingLight({ picture, wide, high, at: [x, y], reach, bright, from =
 }
 
 function Ripples({ picture, whole: [, , wide, high], at, by, strength, ...time }: Water & { readonly picture: string; readonly whole: Box }) {
+  const [x, y, across, down] = at;
   return (
     <Thing is="caveWater" style={{ ...placed(at), opacity: strength }}>
-      <Thing style={{ ...placed([-at[0], -at[1], wide, high]), "--by": by, ...goes("caveSlides", time) }}>
-        <Photo picture={picture} />
-      </Thing>
+      <MovingPiece picture={picture} wide={wide} high={high} seen={[x - by, y, across + 2 * by, down]} from={[x, y]} style={{ "--by": by, ...goes("caveSlides", time) }} />
     </Thing>
   );
 }

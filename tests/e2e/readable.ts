@@ -1,5 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { andPicturesCome } from "./pictures-come";
+
 // How well words can be read where they stand: the contrast of each with what is really
 // drawn behind it, taken from a picture of the page without them.
 //
@@ -41,17 +43,28 @@ export async function readings(page: Page, parts: Locator, evenOff = false): Pro
         [left, top, right, bottom] = [Math.max(left, edge.left), Math.max(top, edge.top), Math.min(right, edge.right), Math.min(bottom, edge.bottom)];
       }
       if (right - left < 2 || bottom - top < 2) return [];
+      part.setAttribute("data-words", "shown");
       return [{ words: icon ? `icon ${part.parentElement!.className || part.parentElement!.tagName}` : own.map((node) => node.textContent!.trim()).join(" ").slice(0, 60), easy: icon || color === second || parseFloat(fontSize) >= (Number(fontWeight) >= 700 ? 18.66 : 24), x: left, y: top, width: right - left, height: bottom - top, color, opacity }];
     });
   }, evenOff);
-  const shoot = async (): Promise<string> => (await page.screenshot({ animations: "disabled" })).toString("base64");
+  // One style for all readings of a page: with each change of its styles it may ask for its pictures anew. It speaks only of the words that are marked, so
+  // what the page is made of stays as it was. Their colour stays too, as a halo may be made of it.
+  if ((await page.locator("style[data-hides-words]").count()) === 0) {
+    await andPicturesCome(page, () =>
+      page.evaluate(() => {
+        const style = document.head.appendChild(document.createElement("style"));
+        style.dataset.hidesWords = "";
+        style.textContent = "[data-words=hidden] { -webkit-text-fill-color: transparent !important; transition: none !important } svg[data-words=hidden] { visibility: hidden !important }";
+      })
+    );
+  }
+  // `caret`: to hide it Playwright writes a style of its own into the page.
+  const shoot = async (): Promise<string> => (await page.screenshot({ animations: "disabled", caret: "initial" })).toString("base64");
+  const marked = page.locator("[data-words]");
   const shown = await shoot();
-  // A style of its own rather than a class: what the page is made of stays as it was. The colour stays too, as a halo may be made of it.
-  await parts.evaluateAll((all) => all.forEach((part) => part.setAttribute("data-unread", "")));
-  const hidden = await page.addStyleTag({ content: "[data-unread] { -webkit-text-fill-color: transparent !important; transition: none !important } svg[data-unread] { visibility: hidden !important }" });
+  await marked.evaluateAll((all) => all.forEach((part) => part.setAttribute("data-words", "hidden")));
   const bare = await shoot();
-  await hidden.evaluate((style) => (style as HTMLElement).remove());
-  await parts.evaluateAll((all) => all.forEach((part) => part.removeAttribute("data-unread")));
+  await marked.evaluateAll((all) => all.forEach((part) => part.removeAttribute("data-words")));
 
   return page.evaluate(
     async ([all, ...pictures]) => {

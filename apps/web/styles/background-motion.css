@@ -127,6 +127,10 @@
   transform: translate(calc(var(--x0) * var(--unit)), calc(var(--y0) * var(--unit)));
 }
 
+.cavePiece {
+  overflow: hidden;
+}
+
 .caveWay > .backgroundPiece {
   transform: translate(calc(var(--x0) * -1 * var(--unit)), calc(var(--y0) * -1 * var(--unit)));
 }

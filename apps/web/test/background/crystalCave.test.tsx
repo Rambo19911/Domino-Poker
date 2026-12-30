@@ -67,15 +67,38 @@ describe.each(SCREENS.flatMap((screen) => WAYS.map((way) => [screen, way] as con
     expect(holes.length).toBeGreaterThan(0);
     for (const hole of holes) {
       const back = hole.firstElementChild as HTMLElement;
+      const whole = back.querySelector("img")!.parentElement!;
       const stone = hole.parentElement!.closest<HTMLElement>("i");
       // On the far picture it is that one, by the very address the stylesheet has: so it comes once.
       const [below, size] = stone === null ? [backgrounds(screen)[WAYS.indexOf(way)], way === "wide" ? [1920, 1080] : [1080, 1920]] : [pictures(stone)[0], told(stone, "wide", "high")];
       expect(pictures(back)).toEqual([below]);
-      expect(told(back, "wide", "high")).toEqual(size);
+      expect(told(whole, "wide", "high")).toEqual(size);
       expect(back.querySelector("img")!.style.filter).toMatch(/^brightness\([12](?:\.\d+)?\)$/u);
       const [name, takes, waits] = roundOf(hole);
-      if (name === "caveGoes") expect(roundOf(back)).toEqual(["caveGoesBack", takes, waits]);
+      if (name === "caveGoes") {
+        expect(roundOf(back)).toEqual(["caveGoesBack", takes, waits]);
+        expect(["x", "y"].map((side) => told(whole, side)[0]! + told(back, side)[0]!)).toEqual([0, 0]);
+      }
       else expect([name, ...told(back, "x", "y").map(Math.abs)]).toEqual(["caveBreathes", ...told(hole, "x", "y").map(Math.abs)]);
+    }
+  });
+
+  it("moves no more of a picture than is ever seen of it: what moves is a layer of the graphics card, as large as it is", () => {
+    open();
+    for (const back of things().filter((thing) => ["caveGoesBack", "caveSlides"].includes(roundOf(thing)[0]))) {
+      const hole = back.parentElement!;
+      const [x, y, wide, high] = told(back, "x", "y", "wide", "high") as [number, number, number, number];
+      const [across, down] = told(hole, "wide", "high") as [number, number];
+      if (roundOf(back)[0] === "caveSlides") {
+        const [by] = told(back, "by") as [number];
+        expect([x, y, wide, high]).toEqual([-by, 0, across + 2 * by, down]);
+      } else {
+        const [places, whole] = [told(hole, "x0", "x1", "x2", "x3"), told(back.querySelector("img")!.parentElement!, "wide", "high") as [number, number]];
+        const [left, right] = [Math.min(...places), Math.max(...places) + across];
+        expect([x, x + wide]).toEqual([Math.max(0, left), Math.min(whole[0], right)]);
+        const [upper, lower] = [Math.min(...told(hole, "y0", "y1", "y2", "y3")), Math.max(...told(hole, "y0", "y1", "y2", "y3")) + down];
+        expect([y, y + high]).toEqual([Math.max(0, upper), Math.min(whole[1], lower)]);
+      }
     }
   });
 
