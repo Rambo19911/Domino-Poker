@@ -9,7 +9,7 @@ describe("DisplayIdRegistry", () => {
   it("assigns ids in the #????? (5-digit) format", () => {
     const registry = new DisplayIdRegistry();
     const displayId = registry.assign("player-1");
-    expect(displayId).toMatch(DISPLAY_ID_PATTERN);
+    expect(displayId).toMatch(/^#\d{5}$/);
   });
 
   it("is stable within a session (same playerId → same displayId)", () => {
@@ -39,7 +39,7 @@ describe("DisplayIdRegistry", () => {
     // Daudz spēlētāju → birthday-paradox sadursmes izpilda pārģenerēšanas ceļu.
     for (let index = 0; index < 1_000; index += 1) {
       const displayId = registry.assign(`player-${index}`);
-      expect(displayId).toMatch(DISPLAY_ID_PATTERN);
+      expect(displayId, "a short one, for there are plenty").toMatch(/^#\d{5}$/);
       expect(assigned.has(displayId)).toBe(false);
       assigned.add(displayId);
     }
@@ -69,6 +69,15 @@ describe("DisplayIdRegistry", () => {
     expect(registry.size()).toBe(2);
     registry.release("guest");
     expect(registry.assign("guest")).toBe(former);
+  });
+
+  it("gives a longer number when all the short ones are taken, to each their own", () => {
+    const registry = new DisplayIdRegistry();
+    for (let nth = 0; nth < 100_000; nth += 1) registry.tell(`player-${nth}`, `#${String(nth).padStart(5, "0")}`);
+    const given = Array.from({ length: 1_000 }, (_unused, nth) => registry.assign(`later-${nth}`));
+    expect(given.filter((displayId) => !/^#\d{6}$/.test(displayId))).toEqual([]);
+    expect(new Set(given).size).toBe(1_000);
+    expect(new Set(given.map((displayId) => displayId[1])).size, "every first digit there is").toBe(10);
   });
 
   it("reports get/has correctly", () => {

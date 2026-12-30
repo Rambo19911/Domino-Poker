@@ -247,6 +247,27 @@ describeIfPostgres("runMigrations on PostgreSQL", () => {
     expect(await rows("SELECT * FROM match_eyes")).toEqual([{ match_id: "m2", round: 1, seat: 0, target_seat: 2, side1: 3, side2: 6, event_seq: "1766300000000" }]);
   });
 
+  it("0047 counts the sessions there are from the update on; the release before goes on writing and reading them", async () => {
+    const id = "0047_session_use";
+    // As the release before begins a session, and as it asks for one.
+    const begin = (player: string, at: number) =>
+      schema.sql.query(`INSERT INTO player_sessions (player_id, reconnect_token, display_id, created_at, updated_at) VALUES ($1, 't', '#' || $1, $2, $2)`, [player, at]);
+    const lastUsed = async (): Promise<number[]> => (await schema.sql.query("SELECT updated_at FROM player_sessions ORDER BY player_id")).rows.map((row) => Number(row.updated_at));
+    await runMigrations(pool(), { migrations: MIGRATIONS.filter((migration) => migration.id < id) });
+    await begin("a", 1);
+    const before = Date.now();
+    expect(await runMigrations(pool(), { migrations: MIGRATIONS.filter((migration) => migration.id <= id) })).toEqual([id]);
+    const [updated] = await lastUsed();
+    expect(Math.abs(updated! - before)).toBeLessThan(60_000);
+
+    await begin("b", before + 3_600_000);
+    await schema.sql.query(MIGRATIONS.find((migration) => migration.id === id)!.up);
+    expect((await lastUsed())[1]).toBe(before + 3_600_000);
+    expect((await schema.sql.query("SELECT player_id, reconnect_token, display_id, created_at FROM player_sessions WHERE player_id = 'a'")).rows).toEqual([
+      { player_id: "a", reconnect_token: "t", display_id: "#a", created_at: "1" }
+    ]);
+  });
+
   it("a step put in before ones a database already has is applied there, and those are not run again", async () => {
     // Parts are written side by side, so a lower number can come later than a higher one.
     const late = "0037_visit_counts";

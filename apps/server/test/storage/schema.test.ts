@@ -48,7 +48,8 @@ const EXPECTED_IDS = [
   "0043_cup_seat_away",
   "0044_team_crests",
   "0045_crystal_back",
-  "0046_crystal_eye"
+  "0046_crystal_eye",
+  "0047_session_use"
 ];
 
 const SHARED_TABLES = [

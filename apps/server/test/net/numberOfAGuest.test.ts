@@ -1,7 +1,7 @@
 import type { RoomView } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { deriveDisplayIdCandidate } from "../../src/identity/DisplayIdRegistry.js";
+import { displayIdCandidates } from "../../src/identity/DisplayIdRegistry.js";
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
 import type { MatchStartedRecord } from "../../src/storage/StoragePort.js";
 import { createTestSchema, postgresUrl } from "../cup/pgSchema.js";
@@ -14,7 +14,7 @@ function twoWithOneNumber(): readonly [string, string] {
   const seen = new Map<string, string>();
   for (let nth = 0; ; nth += 1) {
     const id = `guest-${nth}`;
-    const number = deriveDisplayIdCandidate(id, 0);
+    const number = displayIdCandidates(id)[0]!;
     const before = seen.get(number);
     if (before !== undefined) return [before, id];
     seen.set(number, id);

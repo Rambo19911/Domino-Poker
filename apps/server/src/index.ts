@@ -1240,6 +1240,9 @@ if (isAuthStore(storage)) {
         console.error("[admin] expired session/code cleanup failed:", error);
       });
     }
+    void gateway.endUnusedSessions().catch((error: unknown) => {
+      console.error("[sessions] ending the unused sessions failed:", error);
+    });
   };
   sweepExpiredAuthTokens();
   authTokenCleanupTimer = setInterval(sweepExpiredAuthTokens, AUTH_TOKEN_CLEANUP_INTERVAL_MS);

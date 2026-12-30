@@ -158,7 +158,6 @@ import { openPool } from "./pgPool.js";
 import { isActiveBan } from "./schema.js";
 import type { RoomLeaseRecord, RoomLeaseRequest, RoomLeaseStore } from "./RoomLeaseStore.js";
 import type {
-  CreateDurableSessionResult,
   DurableSessionRecord,
   DurableSessionStore,
   NewDurableSessionRecord
@@ -492,35 +491,50 @@ export class PostgresStorage
     };
   }
 
-  async createSessionIfAbsent(
-    record: NewDurableSessionRecord
-  ): Promise<CreateDurableSessionResult> {
-    try {
-      const result = await this.pool.query<Pick<PlayerSessionRow, "player_id">>(
-        `INSERT INTO player_sessions
-           (player_id, reconnect_token, display_id, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (player_id) DO NOTHING
-         RETURNING player_id`,
-        [
-          record.playerId,
-          record.reconnectToken,
-          record.displayId,
-          record.createdAt,
-          record.updatedAt
-        ]
-      );
-      return result.rows.length > 0 ? "created" : "player_exists";
-    } catch (error) {
-      if (isUniqueViolation(error)) {
-        return "display_id_taken";
-      }
-      throw error;
-    }
+  async createSessionIfAbsent(record: NewDurableSessionRecord): Promise<string | undefined> {
+    const result = await this.pool.query<Pick<PlayerSessionRow, "display_id">>(
+      `INSERT INTO player_sessions
+         (player_id, reconnect_token, display_id, created_at, updated_at)
+       SELECT $1, $2, number, $4::bigint, $5::bigint
+         FROM unnest($3::text[]) WITH ORDINALITY AS asked (number, nth)
+        WHERE NOT EXISTS (SELECT 1 FROM player_sessions WHERE display_id = number)
+        ORDER BY nth
+        LIMIT 1
+       ON CONFLICT DO NOTHING
+       RETURNING display_id`,
+      [
+        record.playerId,
+        record.reconnectToken,
+        record.displayIds,
+        record.createdAt,
+        record.updatedAt
+      ]
+    );
+    return result.rows[0]?.display_id;
   }
 
   async deleteSession(playerId: string): Promise<void> {
     await this.pool.query(`DELETE FROM player_sessions WHERE player_id = $1`, [playerId]);
+  }
+
+  async noteSessionsUsed(playerIds: readonly string[], now: number): Promise<number> {
+    const result = await this.pool.query(
+      `UPDATE player_sessions SET updated_at = GREATEST(updated_at, $2) WHERE player_id = ANY($1::text[])`,
+      [playerIds, now]
+    );
+    return result.rowCount ?? 0;
+  }
+
+  async deleteSessionsUnusedSince(lastUsed: number, limit: number): Promise<number> {
+    // Locked first: one that is noted as used just now stays, and what another server is deleting is left to it.
+    const result = await this.pool.query(
+      `DELETE FROM player_sessions
+        WHERE player_id = ANY (ARRAY(
+          SELECT player_id FROM player_sessions WHERE updated_at <= $1 ORDER BY updated_at LIMIT $2 FOR UPDATE SKIP LOCKED
+        ))`,
+      [lastUsed, limit]
+    );
+    return result.rowCount ?? 0;
   }
 
   async acquireRoomLease(request: RoomLeaseRequest): Promise<RoomLeaseRecord | undefined> {

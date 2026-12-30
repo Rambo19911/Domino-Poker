@@ -273,26 +273,23 @@ describeIfPostgres("PostgresStorage integration", () => {
       storage.createSessionIfAbsent({
         playerId: "client-A",
         reconnectToken: "token-1",
-        displayId: "#12345",
+        displayIds: ["#12345", "#54321"],
         createdAt: 1000,
         updatedAt: 1000
       })
-    ).resolves.toBe("created");
+    ).resolves.toBe("#12345");
     await expect(storage.getSession("client-A")).resolves.toEqual({
       playerId: "client-A",
       reconnectToken: "token-1",
       displayId: "#12345",
       updatedAt: 1000
     });
-    await expect(
-      storage.createSessionIfAbsent({
-        playerId: "client-B",
-        reconnectToken: "token-2",
-        displayId: "#12345",
-        createdAt: 1000,
-        updatedAt: 1000
-      })
-    ).resolves.toBe("display_id_taken");
+    const others = { reconnectToken: "token-2", displayIds: ["#12345", "#12345", "#777777", "#54321"], createdAt: 1000, updatedAt: 1000 };
+    // The first that is free, and one for each when several ask for the same at once: whoever comes too late has nothing yet.
+    const given = await Promise.all(["client-B", "client-C", "client-D"].map((playerId) => storage.createSessionIfAbsent({ ...others, playerId })));
+    expect(given.filter((displayId) => displayId === "#777777")).toHaveLength(1);
+    await expect(storage.createSessionIfAbsent({ ...others, playerId: "client-A" })).resolves.toBeUndefined();
+    await expect(storage.getSession("client-A")).resolves.toMatchObject({ reconnectToken: "token-1", displayId: "#12345" });
 
     await storage.deleteSession("client-A");
     await expect(storage.getSession("client-A")).resolves.toBeUndefined();

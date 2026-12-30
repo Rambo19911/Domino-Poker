@@ -1,9 +1,12 @@
 import { createSeededRng } from "@domino-poker/core/multiplayer";
 
-/** Publiskā `displayId` forma: `#` + 5 cipari (piem. `#04217`). */
-export const DISPLAY_ID_PATTERN = /^#\d{5}$/;
+/** Publiskā `displayId` forma: `#` + 5 cipari (piem. `#04217`), more when those are crowded. */
+export const DISPLAY_ID_PATTERN = /^#\d{5,}$/;
 
-const DISPLAY_ID_SPACE = 100_000; // 00000..99999
+/** How many digits a number can have. Of the shortest there are 100 000, of the longest a thousand million. */
+const LENGTHS = [5, 6, 7, 8, 9] as const;
+/** So many numbers of one length are tried before one with a digit more. */
+const TRIES_OF_A_LENGTH = 5;
 
 /**
  * Piešķir un uztur publiskos `displayId` (`#?????`) spēlētājiem un botiem.
@@ -78,25 +81,20 @@ export class DisplayIdRegistry {
   }
 
   private deriveUnique(playerId: string): string {
-    for (let salt = 0; salt < DISPLAY_ID_SPACE; salt += 1) {
-      const candidate = deriveDisplayIdCandidate(playerId, salt);
-      if (!this.holders.has(candidate)) {
-        return candidate;
-      }
+    const free = displayIdCandidates(playerId).find((candidate) => !this.holders.has(candidate));
+    if (free === undefined) {
+      throw new Error("DisplayIdRegistry exhausted the available displayId space.");
     }
-    throw new Error("DisplayIdRegistry exhausted the available displayId space.");
+    return free;
   }
 }
 
-function deriveNumber(playerId: string, salt: number): number {
-  const rng = createSeededRng(`displayId:${playerId}:${salt}`);
-  return Math.floor(rng() * DISPLAY_ID_SPACE);
-}
-
-export function deriveDisplayIdCandidate(playerId: string, salt: number): string {
-  return formatDisplayId(deriveNumber(playerId, salt));
-}
-
-function formatDisplayId(value: number): string {
-  return `#${String(value).padStart(5, "0")}`;
+/** The numbers to try for this player, in this order: they get longer, so one is free however many the others have. */
+export function displayIdCandidates(playerId: string): readonly string[] {
+  return LENGTHS.flatMap((digits, longer) =>
+    Array.from({ length: TRIES_OF_A_LENGTH }, (_unused, nth) => {
+      const rng = createSeededRng(`displayId:${playerId}:${longer * TRIES_OF_A_LENGTH + nth}`);
+      return `#${String(Math.floor(rng() * 10 ** digits)).padStart(digits, "0")}`;
+    })
+  );
 }

@@ -59,7 +59,6 @@ export { SqliteStorage } from "./SqliteStorage.js";
 export { MatchPersistence } from "./MatchPersistence.js";
 export type { MatchPersistenceOptions } from "./MatchPersistence.js";
 export type {
-  CreateDurableSessionResult,
   DurableSessionRecord,
   DurableSessionStore,
   NewDurableSessionRecord

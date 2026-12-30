@@ -1664,6 +1664,15 @@ function crystalEyeSchema(t: DialectTypes, dialect: SchemaDialect): string {
 }
 
 /**
+ * 0047: `player_sessions.updated_at` says from now on when a session was last used, and one unused for thirty days ends
+ * (`SessionManager.endUnused`). Until now it only said when the session began, so those there are count from this update on.
+ * A release before this one writes the column as a session begins and never reads it. With SQLite there is no such table.
+ */
+function sessionUseSchema(dialect: SchemaDialect): string {
+  return dialect === "pg" ? `UPDATE player_sessions SET updated_at = GREATEST(updated_at, (EXTRACT(EPOCH FROM now()) * 1000)::bigint);` : "";
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1734,6 +1743,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0043_cup_seat_away", up: cupSeatAwaySchema(dialect) },
     { id: "0044_team_crests", up: teamCrestsSchema(t) },
     { id: "0045_crystal_back", up: crystalBackSchema(t, dialect) },
-    { id: "0046_crystal_eye", up: crystalEyeSchema(t, dialect) }
+    { id: "0046_crystal_eye", up: crystalEyeSchema(t, dialect) },
+    { id: "0047_session_use", up: sessionUseSchema(dialect) }
   ];
 }

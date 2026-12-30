@@ -1,6 +1,6 @@
 import type { PublicKey, PublicLoadout, TitleId } from "@domino-poker/shared";
 
-import { deriveDisplayIdCandidate, type DisplayIdRegistry } from "../identity/DisplayIdRegistry.js";
+import { displayIdCandidates, type DisplayIdRegistry } from "../identity/DisplayIdRegistry.js";
 import type { DurableSessionStore } from "./DurableSessionStore.js";
 
 /**
@@ -68,6 +68,17 @@ export interface SessionManagerOptions {
 }
 
 export type MaybePromise<T> = T | Promise<T>;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A session in the table that nobody has used for so long ends, and its number is free. No room, cup or game lasts nearly as long. */
+const UNUSED_ENDS_MS = 30 * DAY_MS;
+
+/** That a session is in use is written down again once the last note is so old: one write a day, not one for each connection. */
+const NOTE_HOLDS_MS = DAY_MS;
+
+/** So many ended sessions are deleted at once. */
+const ENDED_AT_ONCE = 1_000;
 
 /**
  * Durable sesiju pārvaldnieks (Fāze 9.1). Atšķirībā no agrākā `SessionRegistry`,
@@ -173,10 +184,16 @@ export class SessionManager {
       throw new Error("Durable session store is not configured.");
     }
 
+    const now = this.clock();
     const existing = await this.durableStore.getSession(playerId);
     if (existing !== undefined) {
       if (providedToken !== existing.reconnectToken) {
         return { ok: false, reason: "token_mismatch" };
+      }
+      const isThere = now - existing.updatedAt < NOTE_HOLDS_MS || (await this.durableStore.noteSessionsUsed([playerId], now)) > 0;
+      if (!isThere) {
+        // It ended in this very moment, unused for so long: they begin a new one.
+        return this.registerDurable(connectionId, playerId, providedToken);
       }
       const bound = this.bindActiveConnection(connectionId, playerId, existing);
       return {
@@ -187,35 +204,24 @@ export class SessionManager {
       };
     }
 
-    const now = this.clock();
     const reconnectToken = this.createReconnectToken();
-    for (let salt = 0; salt < 100_000; salt += 1) {
-      const displayId = deriveDisplayIdCandidate(playerId, salt);
-      const result = await this.durableStore.createSessionIfAbsent({
-        playerId,
-        reconnectToken,
-        displayId,
-        createdAt: now,
-        updatedAt: now
-      });
-      if (result === "display_id_taken") {
-        continue;
-      }
-      if (result === "player_exists") {
-        return this.registerDurable(connectionId, playerId, providedToken);
-      }
-      const bound = this.bindActiveConnection(connectionId, playerId, {
-        reconnectToken,
-        displayId
-      });
-      return {
-        ok: true,
-        identity: bound.identity,
-        isReconnect: false,
-        replacedConnectionId: bound.replacedConnectionId
-      };
+    const displayId = await this.durableStore.createSessionIfAbsent({
+      playerId,
+      reconnectToken,
+      displayIds: displayIdCandidates(playerId),
+      createdAt: now,
+      updatedAt: now
+    });
+    if (displayId === undefined) {
+      return this.registerDurable(connectionId, playerId, providedToken);
     }
-    throw new Error("SessionManager exhausted the available displayId space.");
+    const bound = this.bindActiveConnection(connectionId, playerId, { reconnectToken, displayId });
+    return {
+      ok: true,
+      identity: bound.identity,
+      isReconnect: false,
+      replacedConnectionId: bound.replacedConnectionId
+    };
   }
 
   private bindActiveConnection(
@@ -356,6 +362,21 @@ export class SessionManager {
     this.displayIds.release(key);
     this.publicProfiles.delete(key);
     return this.durableStore?.deleteSession(key);
+  }
+
+  /**
+   * Ends the sessions in the table that nobody has used for `UNUSED_ENDS_MS`; whoever comes back later gets a new number and
+   * token. Those of the players connected here are noted as used first, so that no server ends them; if that fails, none ends.
+   * In memory they are until the server's end.
+   */
+  async endUnused(): Promise<void> {
+    if (this.durableStore === undefined) return;
+    const now = this.clock();
+    await this.durableStore.noteSessionsUsed([...this.activeByPlayer.keys()], now);
+    let ended: number;
+    do {
+      ended = await this.durableStore.deleteSessionsUnusedSince(now - UNUSED_ENDS_MS, ENDED_AT_ONCE);
+    } while (ended === ENDED_AT_ONCE);
   }
 
   /** Unikālu tiešsaistes (ar aktīvu socket) spēlētāju skaits. */

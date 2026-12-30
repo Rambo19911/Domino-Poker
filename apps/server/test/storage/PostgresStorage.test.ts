@@ -300,17 +300,17 @@ describe("PostgresStorage", () => {
   it("creates, reads, and deletes durable player sessions", async () => {
     const pool = new RecordingPool();
     const storage = await PostgresStorage.fromPool(pool);
-    pool.rowQueue.push([{ player_id: "client-A" }]);
+    pool.rowQueue.push([{ display_id: "#12345" }]);
 
     await expect(
       storage.createSessionIfAbsent({
         playerId: "client-A",
         reconnectToken: "token-1",
-        displayId: "#12345",
+        displayIds: ["#12345"],
         createdAt: 1000,
         updatedAt: 1000
       })
-    ).resolves.toBe("created");
+    ).resolves.toBe("#12345");
 
     pool.rowQueue.push([
       {

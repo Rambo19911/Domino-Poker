@@ -368,6 +368,11 @@ export class WebSocketGateway implements GatewayHub {
     }
   }
 
+  /** Ends the sessions nobody has used for a long time (`SessionManager.endUnused`), those of the players connected here never. */
+  endUnusedSessions(): Promise<void> {
+    return this.sessions.endUnused();
+  }
+
   /**
    * Vienots savienojuma noārdīšanas ceļš (transporta close VAI heartbeat).
    * `closeSocket` true → arī slēdz socketu (heartbeat gadījumā); transporta close
