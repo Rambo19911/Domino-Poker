@@ -1574,6 +1574,21 @@ describe("the cup's tables", () => {
     expect(reloadGate.isOpen()).toBe(true);
   });
 
+  it("has the coins that are paid while the table is shown in the purse, and asks for it when the line was lost meanwhile", async () => {
+    fake.table = { kind: "table", shown: "seat" };
+    await mount(SIGNED_IN);
+    const line = StubSocket.last.up();
+    const opens = () => act(() => line.emit({ type: "SOCIAL_STATE", now: 1, online: [], unread: {} }));
+    opens();
+    fake.refresh.mockClear();
+    act(() => line.emit({ type: "SOCIAL_COINS", balance: 220_000, by: "cup" }));
+    expect(shown().dataset.screen).toBe("cup-table");
+    expect(fake.applyBalance.mock.calls).toEqual([[220_000]]);
+    expect(fake.refresh).not.toHaveBeenCalled();
+    opens();
+    expect(fake.refresh).toHaveBeenCalledOnce();
+  });
+
   it("leaves an arena already open as it is when the table goes", async () => {
     window.history.replaceState(null, "", "/#cup");
     fake.table = { kind: "table", shown: "watch" };

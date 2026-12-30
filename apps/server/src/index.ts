@@ -755,7 +755,12 @@ const cupModule = mountCup({
   loadoutOf: (link) => gateway.getSeatProfile(link.clientId)?.loadout,
   listLooks: loadouts?.listLooks,
   lightningOwners: whoOwnsLightning,
-  eyeOwners: whoHasTheEye
+  eyeOwners: whoHasTheEye,
+  // On both lines, as the coins of a team (`mountTeams`).
+  onBalance: (userId, balance) => {
+    gateway.sendToAccount(userId, { type: "WALLET_UPDATED", balance });
+    hub?.toUser(userId, { type: "SOCIAL_COINS", balance, by: "cup" });
+  }
 });
 // The cup's tables and live topics reach their players through the gateway, which knows them only as an extension.
 if (cupModule) {

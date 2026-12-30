@@ -51,7 +51,7 @@ import { SocialLineProvider } from "../lib/social/SocialLineProvider";
 import type { Switches } from "../lib/switches/SwitchBoard";
 import { SwitchesProvider } from "../lib/switches/SwitchesProvider";
 import { useSwitches } from "../lib/switches/useSwitches";
-import { useTeamAhead } from "../lib/teams/ownTeam";
+import { usePurseNews, useTeamAhead } from "../lib/teams/ownTeam";
 import { useTeamsAddress, type TeamsAddress } from "../lib/teams/teamLink";
 import { EarnedTitleContext, LoadoutContext, NOTHING_WORN } from "../lib/store/LoadoutContext";
 import { CoinsContext } from "../lib/store/CoinsContext";
@@ -189,6 +189,7 @@ function AppScreens({ auth, onTheWay }: { readonly auth: UseAuthUser; readonly o
       refreshAuth();
     }
   }, [screen, refreshAuth]);
+  usePurseNews(auth);
 
   const shown = shownScreen(reset.token, screen, cupStack.atCupTable, classic.shown);
 

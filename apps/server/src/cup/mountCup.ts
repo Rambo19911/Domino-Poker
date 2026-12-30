@@ -89,6 +89,7 @@ export interface MountCupOptions {
   readonly eyeOwners: EyeOwners | undefined;
   /** Where gifts are paid for, one for every game of the server; without it nobody has coins for one. */
   readonly gifts?: GiftTill | undefined;
+  readonly onBalance: CupParts["onBalance"];
   /** The loop that calls `wake`; a test gives its own to call it by hand. */
   readonly startLoop?: typeof startWakeLoop;
   /** What calls the live topics' `tick` every `TICK_MS`, and how it stops; a test gives its own to tick them by hand. */
@@ -135,6 +136,7 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
     startLoop: options.startLoop ?? startWakeLoop,
     lightningOwners: options.lightningOwners,
     eyeOwners: options.eyeOwners,
+    onBalance: options.onBalance,
     journal
   });
   const live = new CupLive({ store, rows: store.live, balance: (userId) => wallet.getBalance(userId), tables, listLooks: options.listLooks, clock: options.clock });
@@ -175,10 +177,29 @@ export interface CupParts {
   readonly lightningOwners?: LightningOwners | undefined;
   /** The same for Crystal Eye. */
   readonly eyeOwners: EyeOwners | undefined;
+  /** The cup has given an account coins, a prize or its own back, and they are written: what it has now. Nobody waits for it, and it may not throw. */
+  readonly onBalance: (userId: string, balance: number) => void;
   /** Where the conductor's lines go; the console unless a test keeps them. */
   readonly log?: (line: string) => void;
   /** Keeps the last lines for the admin page: the conductor's, and whatever else the caller adds. A new one if left out. */
   readonly journal?: CupJournal;
+}
+
+/** The wallet, for all of the cup: whatever it gives an account, by whichever part, the account is told. */
+function tellingMoney(money: CupParts["money"], onBalance: CupParts["onBalance"]): CupParts["money"] {
+  const told = async (userId: string, given: Promise<number>): Promise<number> => {
+    const balance = await given;
+    onBalance(userId, balance);
+    return balance;
+  };
+  return {
+    getBalance: (userId) => money.getBalance(userId),
+    debitCupEntry: (userId, ref, fee) => money.debitCupEntry(userId, ref, fee),
+    debitCupDonation: (userId, ref, amount) => money.debitCupDonation(userId, ref, amount),
+    refundCupEntry: (userId, ref, amount) => told(userId, money.refundCupEntry(userId, ref, amount)),
+    refundCupDonation: (userId, ref, amount) => told(userId, money.refundCupDonation(userId, ref, amount)),
+    creditCupPrize: (userId, ref, amount) => told(userId, money.creditCupPrize(userId, ref, amount))
+  };
 }
 
 /**
@@ -199,7 +220,8 @@ export function assembleCup(parts: CupParts): {
    */
   stop(): Promise<void>;
 } {
-  const service = new CupService({ store: parts.store, money: parts.money, clock: parts.clock });
+  const money = tellingMoney(parts.money, parts.onBalance);
+  const service = new CupService({ store: parts.store, money, clock: parts.clock });
   const held: { loop?: WakeLoop } = {};
   const journal = parts.journal ?? new CupJournal(parts.clock);
   const say = parts.log ?? ((line: string) => console.error(line));
@@ -209,7 +231,7 @@ export function assembleCup(parts: CupParts): {
   };
   const conductor = new CupConductor({
     store: parts.store.play,
-    money: parts.money,
+    money,
     tables: parts.tables,
     clock: parts.clock,
     createScheduler: parts.createScheduler,

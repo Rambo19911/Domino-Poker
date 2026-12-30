@@ -411,8 +411,12 @@ describe("the way to one's team in the lobby", () => {
     const beats = moves.filter(({ element }) => element.matches(".lobbyProfileBalance"));
     expect([beats.length, Math.round(beats[0]!.delay / 20)]).toEqual([1, Math.round(lands / 20)]);
     endFlights();
-    // Fewer than before is no gift: the server has only put the number right.
+    // What the cup pays is none of the team's.
     moves.length = 0;
+    tell({ type: "SOCIAL_COINS", balance: 1_025_000, by: "cup" });
+    expect(moves).toEqual([]);
+    await until(() => expect(purse()).toBe("1,025,000"));
+    // Fewer than before is no gift: the server has only put the number right.
     tell({ type: "SOCIAL_COINS", balance: 5_000 });
     expect(moves).toEqual([]);
     act(() => void fireEvent.click(crests()[0]!));

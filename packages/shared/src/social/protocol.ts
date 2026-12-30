@@ -77,8 +77,11 @@ export const serverMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("SOCIAL_CALL"), player: personSchema, code: z.string().min(1), over: z.boolean().catch(false) }),
   /** A parcel waits; which, the page asks. */
   z.object({ type: z.literal("SOCIAL_PARCEL") }),
-  /** What the account has in its purse now, for somebody else has put coins there: a page at no table hears of them only here. */
-  z.object({ type: z.literal("SOCIAL_COINS"), balance: z.number().int().nonnegative() }),
+  /**
+   * What the account has in its purse now, for somebody else has put coins there: a page at no table hears of them only here.
+   * `by`: who has, if it is not the player's team.
+   */
+  z.object({ type: z.literal("SOCIAL_COINS"), balance: z.number().int().nonnegative(), by: z.enum(["cup", "unknown"]).optional().catch("unknown") }),
 
   /** What was said in the team or has happened in it, to all who are in it. Who was removed is told that as the last. */
   z.object({ type: z.literal("SOCIAL_TEAM_LINE"), line: teamLineSchema, notice, unread: teamUnread }),

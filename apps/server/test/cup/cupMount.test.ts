@@ -38,7 +38,7 @@ describe("CUP_MODE without PostgreSQL", () => {
   let auth: AuthService;
   let wallet: WalletService;
   const clock = (): number => 100_000;
-  const common = { clock, webOrigins: [], dev: true, trustProxy: false, createScheduler: () => noopTurnTimerScheduler, pace: PACE, eyeOwners: undefined };
+  const common = { clock, webOrigins: [], dev: true, trustProxy: false, createScheduler: () => noopTurnTimerScheduler, pace: PACE, eyeOwners: undefined, onBalance: () => undefined };
 
   beforeEach(() => {
     storage = new SqliteStorage({ filename: ":memory:" });
@@ -155,6 +155,7 @@ describe("CUP_MODE on: the cup's tables", () => {
           createScheduler: clock.createScheduler,
           pace,
           eyeOwners: undefined,
+          onBalance: () => undefined,
           ...(chatFilter !== undefined ? { chatFilter } : {}),
           startLoop: () => ({ kick: () => undefined, stop: () => Promise.resolve() })
         });
@@ -277,7 +278,8 @@ describeIfPostgres("CUP_MODE on PostgreSQL", () => {
     trustProxy: false,
     createScheduler: () => noopTurnTimerScheduler,
     pace: PACE,
-    eyeOwners: undefined
+    eyeOwners: undefined,
+    onBalance: () => undefined
   });
 
   it("off: no cup row is created, whatever is asked of the server", async () => {
@@ -462,6 +464,36 @@ describeIfPostgres("CUP_MODE on PostgreSQL", () => {
       expect(live.find((frame) => frame.topic === "stage:0")?.data).toMatchObject({ tables: [{ st: "wait" }, { st: "wait" }, { st: "wait" }] });
     } finally {
       await close(server);
+      await module.stop();
+    }
+  });
+
+  it("on: the player of a cup that is called off is told what they have now that the fee is back", async () => {
+    const before = await world.instance();
+    await before.wake();
+    await world.addUser("alone", FEE + 700);
+    expect(await before.register("alone", CUP_ID)).toMatchObject({ ok: true });
+    world.clock.now = START;
+    const [told, wakes]: [unknown[], (() => Promise<void>)[]] = [[], []];
+    const module = mountCup({
+      ...options("on"),
+      onBalance: (...now) => void told.push(now),
+      startLoop: (wake) => {
+        wakes.push(wake);
+        return { kick: () => undefined, stop: () => Promise.resolve() };
+      }
+    });
+    if (module === undefined) throw new Error("the module was not mounted");
+    const said = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      // It is called off in one pass, and the fee goes back in the next.
+      await wakes[0]?.();
+      expect(told).toEqual([]);
+      await wakes[0]?.();
+      expect(told).toEqual([["alone", FEE + 700]]);
+      expect(await world.balance("alone")).toBe(FEE + 700);
+    } finally {
+      said.mockRestore();
       await module.stop();
     }
   });

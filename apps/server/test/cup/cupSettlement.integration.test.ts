@@ -164,6 +164,24 @@ describeIfPostgres("Weekly Cup: a cup's money is settled once (real PostgreSQL)"
     }
   });
 
+  it("each finalist is told what they have now, as soon as their own prize is in the ledger, and nobody else is", async () => {
+    const finalists = await world.finishedCup(9, 2);
+    await world.wallet.adminAdjust(finalists[0]!, "earned-elsewhere", 700);
+    let down = true;
+    world.moneyFault = (method, userId) => method === "creditCupPrize" && userId === finalists[1] && down;
+
+    await wake();
+
+    const [first, second, third, fourth] = finalists.map((userId, index) => [userId, PRIZES[index]! + (index === 0 ? 700 : 0)]);
+    expect(world.told).toEqual([first, third, fourth]);
+
+    down = false;
+    await wake();
+    await wake();
+
+    expect(world.told).toEqual([first, third, fourth, second]);
+  });
+
   it("refunds the ledger refuses are tried again by the next turn, each failure kind said once, and nobody gets a fee back twice", async () => {
     const { present } = await world.cancelledCup(8, 2);
     let down = true;

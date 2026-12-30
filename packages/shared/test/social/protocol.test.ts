@@ -85,6 +85,7 @@ const MESSAGES: readonly social.ServerMessage[] = [
   { type: "SOCIAL_PARCEL" },
   { type: "SOCIAL_COINS", balance: 1_005_000 },
   { type: "SOCIAL_COINS", balance: 0 },
+  { type: "SOCIAL_COINS", balance: 220_000, by: "cup" },
   ...LINES.map((line) => ({ type: "SOCIAL_TEAM_LINE" as const, line, notice: true, unread })),
   { type: "SOCIAL_TEAM_REQUEST", requestId: "r1", state: "approved", granted: 900_000, notice: false, unread },
   { type: "SOCIAL_TEAM_REQUEST", requestId: "r1", state: "declined", answer: "Next week", notice: false },
@@ -165,6 +166,10 @@ describe("a server that is newer than the page", () => {
     const table = { kind: "poker", state: "waiting", taken: 1, seats: 4 };
     expect(readPlace({ ...table, join: { ticket: "x" } })).toEqual({ ...table, join: null });
     expect(readPlace(table)).toEqual({ ...table, join: null });
+  });
+
+  it("coins of somebody the page does not know are in the purse all the same, and are not the team's", () => {
+    expect(read({ type: "SOCIAL_COINS", balance: 5, by: "uncle" })).toEqual({ type: "SOCIAL_COINS", balance: 5, by: "unknown" });
   });
 
   it("a team that changed in a way the page does not know has changed all the same", () => {

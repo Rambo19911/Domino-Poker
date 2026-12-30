@@ -36,12 +36,8 @@ function isCrestNews(message: social.ServerMessage): boolean {
 
 type Purse = Pick<UseAuthUser, "balance" | "applyBalance" | "refresh">;
 
-/**
- * The team of whoever plays, for the lobby; once for the whole screen. What the team gives them is in their purse there at
- * once. `isScreenOpen`: the screen of Teams lies over it, and asks for both.
- */
-export function useOwnTeam(auth: Pick<UseAuthUser, "status" | "getToken"> & Purse, isScreenOpen: boolean): TeamOnCrest {
-  usePurseNews(auth);
+/** The team of whoever plays, for the lobby; once for the whole screen. `isScreenOpen`: the screen of Teams lies over it, and asks for it. */
+export function useOwnTeam(auth: Pick<UseAuthUser, "status" | "getToken">, isScreenOpen: boolean): TeamOnCrest {
   const { isSettled, isOn } = useSwitches();
   const token = tokenOf(auth);
   const { hasFailed } = useLatestAnswer(mine, isSettled && isOn("teams") && !isScreenOpen ? token : null, isCrestNews);
@@ -77,14 +73,17 @@ function crestIn(said: MyTeam | null): string | null | undefined {
   return said.role === "none" ? null : said.crest;
 }
 
-/** Coins come without a press of the player's: the server says how many there are now. */
-function usePurseNews({ balance, applyBalance, refresh }: Purse): void {
+/**
+ * Coins come without a press of the player's: the server says how many there are now. Once for the whole page, for they come
+ * at a table too, and who goes back to the lobby from one of the cup's does not ask again.
+ */
+export function usePurseNews({ balance, applyBalance, refresh }: Purse): void {
   // At the line's first word the page has just asked by itself. A line that is back has missed what was told meanwhile.
   const wasOpen = useSocial((now) => now !== null);
   useSocialNews((message) => {
     if (message.type === "SOCIAL_COINS") {
       applyBalance(message.balance);
-      if (balance !== null) intoPurse(message.balance - balance);
+      if (balance !== null && message.by === undefined) intoPurse(message.balance - balance);
     }
     if (message.type === "SOCIAL_STATE" && wasOpen) refresh();
   });

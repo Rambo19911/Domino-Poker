@@ -115,6 +115,8 @@ export const databaseFault = (): Error =>
 export class PlayWorld {
   /** The conductor's log lines, in order. */
   readonly lines: string[] = [];
+  /** Who was told what they have now, in order. */
+  readonly told: (readonly [userId: string, balance: number])[] = [];
   /** What every table was opened with and how, in order; `from`: the checkpoint a table was rebuilt from. */
   readonly opened: { readonly input: CupTableInput; readonly opening: CupTableOpening | undefined; readonly at: number; readonly from?: unknown }[] = [];
   /** The tables that were closed, in order. */
@@ -372,6 +374,7 @@ export class PlayWorld {
       createScheduler: net.clock.createScheduler,
       lightningOwners: this.options.lightningOwners,
       eyeOwners: this.options.eyeOwners,
+      onBalance: (userId, balance) => void this.told.push([userId, balance]),
       // A dead process says nothing.
       log: (line) => {
         if (!this.dead) this.lines.push(line);

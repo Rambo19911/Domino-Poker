@@ -145,6 +145,16 @@ describeIfPostgres("Weekly Cup: the settlement of a cup with donations (real Pos
     expect(seen).toEqual([...Array.from({ length: 5 }, () => "cancelled true"), ...Array.from({ length: 11 }, () => "cancelled false"), "refunded false"]);
   }, 60_000);
 
+  it("a cancelled cup tells everybody who gets a fee or a donation back what they have now", async () => {
+    const givers = await donate(2);
+    const { present, absent } = await world.cancelledCup(8, 2);
+    expect(world.told).toEqual([]);
+
+    await wake();
+
+    expect(world.told).toEqual([...givers.map((giver, index) => [giver, GIVEN[index]]), ...[...present, ...absent].map((player) => [player, FEE])]);
+  });
+
   it("two servers that cancel and settle one cup at the same time: every fee and donation goes back once", async () => {
     const givers = await donate(5);
     await world.cancelledCup(8, 2);
