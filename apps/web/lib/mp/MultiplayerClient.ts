@@ -14,6 +14,7 @@ import {
   type ServerEvent
 } from "@domino-poker/shared";
 
+import { newUuid } from "../newUuid";
 import { giftRefusal, isReactionRefusal, type ReactionNews } from "../reactions/news";
 import {
   initialClientView,
@@ -251,7 +252,6 @@ export class MultiplayerClient {
   private pongTimer: TimerHandle | undefined;
   private handshakeTimer: TimerHandle | undefined;
   private stopWatchingConnectivity: (() => void) | undefined;
-  private requestSeq = 0;
   private socketGeneration = 0;
   private snapshotRequest: SnapshotRequest | undefined;
   /** A gift of the player's is on its way, and not answered yet. */
@@ -716,9 +716,9 @@ export class MultiplayerClient {
     return undefined;
   }
 
+  /** Never one used before: the server knows the ids of the whole match, also those from before a reload of the page. */
   private nextRequestId(): string {
-    this.requestSeq += 1;
-    return `req-${this.requestSeq}`;
+    return newUuid();
   }
 }
 

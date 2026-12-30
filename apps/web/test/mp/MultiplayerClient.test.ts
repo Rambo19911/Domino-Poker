@@ -1,4 +1,4 @@
-import type { ServerEvent } from "@domino-poker/shared";
+import { clientMessageSchema, type ServerEvent } from "@domino-poker/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ClientView } from "../../lib/mp/clientView";
@@ -451,6 +451,32 @@ describe("MultiplayerClient hint requests (B daļa)", () => {
     });
 
     expect(received.map((event) => event.type)).toEqual(["HINT_GRANTED", "HINT_DENIED"]);
+  });
+});
+
+describe("MultiplayerClient in a match that the player began with an earlier one", () => {
+  /** What a player sends in a turn: the frames that carry a request id. */
+  const pressesOfANewClient = (): ParsedMessage[] => {
+    const { client, sockets } = buildHarness();
+    client.connect();
+    sockets[0]!.open();
+    welcomeEmit(sockets[0]!);
+    sockets[0]!.emit({ type: "ROOM_JOINED", room: roomView("room-1") });
+    sockets[0]!.emit(turnStarted(2, "turn-7"));
+    client.submitBid(2);
+    client.submitMove({ tile: { side1: 6, side2: 5 } });
+    client.requestHint();
+    client.sendChat("good luck");
+    return sockets[0]!.sent.filter((message) => "requestId" in message);
+  };
+
+  it("sends no press under a request id used before the page was loaded again or the session taken back", () => {
+    // The server keeps the ids for the whole match: one that it knows is the same press sent again, and is not carried out.
+    const sent = [...pressesOfANewClient(), ...pressesOfANewClient()];
+
+    expect(sent.map(({ type }) => type)).toEqual([...Array(2)].flatMap(() => ["SUBMIT_BID", "SUBMIT_MOVE", "REQUEST_HINT", "SEND_CHAT"]));
+    expect(sent.filter((message) => !clientMessageSchema.safeParse(message).success)).toEqual([]);
+    expect(new Set(sent.map(({ requestId }) => requestId)).size).toBe(sent.length);
   });
 });
 
