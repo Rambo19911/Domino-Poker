@@ -13,9 +13,11 @@ import { mulberry32 } from "@domino-poker/engine";
 import { DominoPokerGame } from "../components/DominoPokerGame";
 import { bossNames } from "../lib/boss/bosses";
 import { safetyMove } from "../lib/bot/liveness";
-import { getAppStrings } from "../lib/i18n";
+import { getAppStrings, type Locale } from "../lib/i18n";
 import type { SpGameResult } from "../lib/sp/spReward";
+import { LoadoutContext } from "../lib/store/LoadoutContext";
 import type { AudioSettings } from "../lib/useAudioSettings";
+import { keyOf } from "./publicKey";
 import { readSpReviews } from "./review/keptReviews";
 
 const BOT_BID = 1;
@@ -200,5 +202,102 @@ describe("DominoPokerGame single-player loop", () => {
     expect(review.decisions.every(({ bids }) => bids[0] === HUMAN_BID && bids[1] === BOT_BID)).toBe(true);
     const ranking = [...document.querySelectorAll(".finalScores dt")].map((row) => row.textContent);
     expect(placement).toBe(ranking.indexOf("Tester") + 1);
+  });
+});
+
+/** Who sits at the player's seat, as far as the page knows it: a page that got no answer yet has a guest there. */
+interface Who {
+  readonly name: string;
+  readonly isKnown: boolean;
+  readonly locale?: Locale;
+}
+const NOBODY_YET: Who = { name: "", isKnown: false };
+const MARTA: Who = { name: "Marta", isKnown: true };
+
+describe("the server says in the middle of a game who the player is", () => {
+  const BOSS_TICKET = { bossMatch: { kind: "obsidian" }, exitWarning: "The ticket is lost." } as const;
+  const LOOK = { frame: "frame.gold-casino", medallion: "emblem.owl", material: "mat.marble" };
+  const onGameEnd = vi.fn<(result: SpGameResult) => void>();
+  const game = ({ name, isKnown, locale = "en" }: Who, more: object = {}) => (
+    <LoadoutContext.Provider value={isKnown ? LOOK : {}}>
+      <DominoPokerGame audio={audio} difficulty="medium" humanProfile={{ avatarUrl: isKnown ? "/me.svg" : null, displayName: name, title: isKnown ? "King" : null }} isAuthed={isKnown} getToken={getToken} ownsLightning={isKnown} hasEye={isKnown} labels={getAppStrings(locale)} numberOfRounds={2} onGameEnd={onGameEnd} onExitToLobby={vi.fn()} {...more} />
+    </LoadoutContext.Provider>
+  );
+  const getToken = () => "token-1";
+  const texts = (selector: string) => [...document.querySelectorAll(selector)].map(({ textContent }) => textContent);
+  /** All that would be lost with a game: the round, the tricks, the bids, the points and the hand. */
+  const played = () => ({
+    round: texts(".roundTitle")[0]?.match(/\d+\/\d+/u)?.[0],
+    points: texts(".tricksBidCell, .scoreCell"),
+    hand: [...document.querySelectorAll(".humanTileButton")].map((tile) => tile.getAttribute("aria-label")?.replace(/[^\d-]/gu, ""))
+  });
+  const names = () => texts(".scorePlayerName");
+  const answer = async (view: ReturnType<typeof render>, who: Who, more?: object) => {
+    view.rerender(game(who, more));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+  };
+  const inRoundTwo = async () => {
+    const seen = { bids: 0, tiles: 0, rounds: 0 };
+    await playUntil(() => seen.rounds === 1 && seen.tiles >= 9 && clickable(".humanTileButton") !== null, seen);
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    onGameEnd.mockClear();
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url.endsWith("/auth/me") ? { user: { publicKey: keyOf("marta") } } : { owned: ["bot.sage.apprentice"] })));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ["is recognised", NOBODY_YET, MARTA, "Marta"],
+    ["is signed out", MARTA, NOBODY_YET, "You"]
+  ])("the game of a player who %s goes on under the other name, with its rounds, bids, points and tiles, and ends once", async (_, before, after, name) => {
+    const view = render(game(before));
+    await inRoundTwo();
+    const table = played();
+    expect(table).toMatchObject({ round: "2/2", hand: { length: 5 } });
+    const bots = names().slice(1);
+
+    await answer(view, after);
+    expect(names()).toEqual([name, ...bots]);
+    expect(played()).toEqual(table);
+
+    await playUntil(() => texts(".finalScores dt").length > 0, { bids: 0, tiles: 0, rounds: 0 });
+    expect(texts(".finalScores dt")).toContain(name);
+    expect(onGameEnd).toHaveBeenCalledTimes(1);
+    expect(onGameEnd.mock.calls[0]![0].rounds).toHaveLength(2);
+  });
+
+  it("the game of a player who is recognised takes their look and their Sage, and no Lightning or Crystal Eye it did not begin with", async () => {
+    const view = render(game(NOBODY_YET));
+    await inRoundTwo();
+    expect(clickable(".hintButton")).toBeNull();
+    await answer(view, MARTA);
+    expect(document.querySelector('.playerProfileWrap img[src*="frame/gold-casino"]')).not.toBeNull();
+    expect(document.querySelector('.tableLogo[src*="owl"]')).not.toBeNull();
+    expect(document.querySelectorAll('.humanTileButton [data-mat="marble"]').length).toBeGreaterThan(0);
+    expect(clickable(".hintButton")?.textContent).toBe("1");
+    expect(document.querySelectorAll(".eyeButton, .chargeMark")).toHaveLength(0);
+  });
+
+  it("a game on a ticket goes on when the account's language comes, and its bosses are called by their names in it", async () => {
+    const view = render(game(MARTA, BOSS_TICKET));
+    await inRoundTwo();
+    const table = played();
+    expect(names()).toEqual(["Marta", ...bossNames("en")]);
+    await answer(view, { ...MARTA, locale: "lv" }, BOSS_TICKET);
+    expect(names()).toEqual(["Marta", ...bossNames("lv")]);
+    expect(played()).toEqual(table);
+  });
+
+  it("the result of a finished game stays, told once and kept once for its review", async () => {
+    const view = render(game(NOBODY_YET));
+    await playUntil(() => texts(".finalScores dt").length > 0, { bids: 0, tiles: 0, rounds: 0 });
+    const scores = texts(".finalScores dd");
+    await answer(view, MARTA);
+    expect(texts(".finalScores dt")).toContain("Marta");
+    expect(texts(".finalScores dd")).toEqual(scores);
+    expect(onGameEnd).toHaveBeenCalledTimes(1);
+    expect([readSpReviews(), readSpReviews(keyOf("marta"))].map(({ length }) => length)).toEqual([1, 0]);
   });
 });

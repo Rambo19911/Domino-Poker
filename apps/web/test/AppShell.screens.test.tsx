@@ -1868,6 +1868,32 @@ describe("the single-player reward", () => {
     expect(errors).toEqual([]);
   });
 
+  it.each([
+    ["is still asking", "loading"],
+    ["got no answer", "anonymous"]
+  ] as const)("counts a game begun while the page %s who the player is once, for the account whose token it had", async (_, status) => {
+    const view = await mount({ ...GUEST, status, token: "token-1" });
+    await press("play");
+    expect((await screen.findByTestId("screen")).dataset.player).toBe("You");
+    await view.become(SIGNED_IN);
+    expect(shown().dataset).toMatchObject({ screen: "game", player: "Marta" });
+    await press("finish first");
+    await press("finish first");
+    expect(fake.spStart).toHaveBeenCalledTimes(1);
+    expect(fake.spComplete.mock.calls).toEqual([["token-1", expect.objectContaining({ gameToken: "game-1" })]]);
+  });
+
+  it("records nothing for a player who is signed out in the middle of a game", async () => {
+    const view = await mount(SIGNED_IN);
+    await press("play");
+    await screen.findByTestId("screen");
+    await view.become(GUEST);
+    expect(shown().dataset).toMatchObject({ screen: "game", player: "You" });
+    await press("finish first");
+    expect(fake.spComplete).not.toHaveBeenCalled();
+    expect(shown().dataset.award).toBe("null");
+  });
+
   it("clears the last game's coins when a new game starts", async () => {
     await mount(SIGNED_IN);
     await press("play");

@@ -3,7 +3,7 @@ import { mulberry32 } from "@domino-poker/engine";
 import { describe, expect, it, vi } from "vitest";
 
 import { safetyMove } from "../../lib/bot/liveness";
-import { spLightning, startSpTable, stepSpTable, type SpTable } from "../../lib/sp/spTable";
+import { named, spLightning, startSpTable, stepSpTable, type SpTable } from "../../lib/sp/spTable";
 
 /** A game against the computer with Lightning beside it: the game is played as ever, and the rule is the core's. */
 
@@ -114,4 +114,12 @@ describe("a game against the computer", () => {
     const table = start(1, true);
     expect(stepSpTable(table, table.game)).toBe(table);
   });
+});
+
+it("a name that comes is the player's, and changes nothing else of the game: a bot that is thinking stays the very same", () => {
+  const { game } = start(1, false);
+  const told = named(game, ["Zane"]);
+  expect(told).toEqual({ ...game, players: [{ ...game.players[0], name: "Zane" }, ...game.players.slice(1)] });
+  expect(told.players.slice(1).every((bot, at) => bot === game.players[at + 1])).toBe(true);
+  expect(named(game, ["Zane", "A", "W", "R"]).players.map(({ name }) => name)).toEqual(["Zane", "A", "W", "R"]);
 });

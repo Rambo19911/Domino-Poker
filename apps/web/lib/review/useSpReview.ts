@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { getStandings, type GameState } from "@domino-poker/core";
+import { getStandings } from "@domino-poker/core";
 
 import { apiMe } from "../auth/authApi";
 import { HUMAN_SEAT, type SpTable } from "../sp/spTable";
@@ -11,15 +11,16 @@ import { keepSpReview, type SpReview } from "./spReviews";
  * the result; `null` before that. A game that is left is not kept.
  */
 export function useSpReview(table: SpTable, isAuthed: boolean, getToken: (() => string | undefined) | undefined): SpReview | null {
-  const kept = useRef<GameState | null>(null);
+  const isKept = useRef(false);
   const [ended, setEnded] = useState<SpReview | null>(null);
   useEffect(() => {
     if (table.game.phase !== "gameEnd") {
       setEnded(null);
       return;
     }
-    if (kept.current === table.game) return;
-    kept.current = table.game;
+    // The table is another one when the player's name comes after the end.
+    if (isKept.current) return;
+    isKept.current = true;
     const game = finishedGame(table);
     setEnded(game);
     if (!isAuthed) return keepSpReview(game);

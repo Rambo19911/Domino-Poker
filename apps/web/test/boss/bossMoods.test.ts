@@ -6,7 +6,7 @@ import { startSpTable } from "../../lib/sp/spTable";
 
 /** What the three bosses' faces show at each moment of a round, by what everyone at the table sees. */
 
-const start = (): GameState => startSpTable({ numberOfRounds: 2, playerName: "Me" }, { lightning: false, eye: false }, ["A", "W", "R"]).game;
+const start = (): GameState => startSpTable({ numberOfRounds: 2, playerName: "Me" }, { lightning: false, eye: false }).game;
 const tile = (side1: number, side2: number): DominoTile => ({ side1, side2 }) as DominoTile;
 
 /** A trick in full, seat 0 being the player: each seat's tile, in the order they came. */

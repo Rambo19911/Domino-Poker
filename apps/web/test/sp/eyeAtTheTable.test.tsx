@@ -30,7 +30,7 @@ import { letMove, moveNothing } from "../teams/moving";
 const atTable = vi.hoisted(() => ({ now: undefined as SpTableInPlay | undefined }));
 vi.mock("../../lib/sp/useSpTable", async (original) => {
   const real = await original<typeof import("../../lib/sp/useSpTable")>();
-  return { ...real, useSpTable: (first: Parameters<typeof real.useSpTable>[0]) => (atTable.now = real.useSpTable(first)) };
+  return { ...real, useSpTable: (...asked: Parameters<typeof real.useSpTable>) => (atTable.now = real.useSpTable(...asked)) };
 });
 // The effects draw from the same chance as the deal, now more and now less: each round is dealt by its number here.
 vi.mock("@domino-poker/core", async (original) => {

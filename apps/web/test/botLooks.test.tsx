@@ -143,12 +143,10 @@ it("on a computer each bot's tiles lie under the one back it chose, and no two b
   expect(new Set(byBot.flatMap((one) => [...one])).size).toBe(3);
 });
 
-it("a game dealt anew for a player whose name has just come has bots of its own", () => {
+it("the bots stay who they are as the player's name comes", () => {
   const { rerender } = render(game("hard", ""));
-  const seen = new Set([JSON.stringify(BOTS.map(wornBy))]);
-  for (let at = 0; at < 20; at += 1) {
-    rerender(game("hard", `Name ${at}`));
-    seen.add(JSON.stringify(BOTS.map(wornBy)));
-  }
-  expect(seen.size).toBeGreaterThan(5);
+  const looks = BOTS.map(wornBy);
+  rerender(game("hard", "Marta"));
+  expect(wornBy("Marta")).toBeDefined();
+  expect(BOTS.map(wornBy)).toEqual(looks);
 });

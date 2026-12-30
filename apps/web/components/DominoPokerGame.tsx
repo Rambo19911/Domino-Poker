@@ -69,7 +69,7 @@ import { spPlay } from "../lib/slam/tablePlay";
 import { TileDown, useLanding } from "../lib/slam/useLanding";
 import { useVictory, winnerFirst } from "../lib/victory/useVictory";
 import { spWinner } from "../lib/victory/winner";
-import { HUMAN_SEAT, spLightning, startSpTable, tilesInView, type SpPowers } from "../lib/sp/spTable";
+import { HUMAN_SEAT, spLightning, startSpTable, tilesInView, type SeatNames, type SpPowers } from "../lib/sp/spTable";
 import { useSpTable } from "../lib/sp/useSpTable";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { LOGO_SRC } from "../lib/site";
@@ -149,18 +149,18 @@ export function DominoPokerGame({
 }) {
   const humanLoadout = useLoadout();
   useCrestNews();
-  const [lookSeed, setLookSeed] = useState(newLookSeed);
+  const [lookSeed] = useState(newLookSeed);
   const isBossGame = bossMatch !== undefined;
   const looks = useMemo<SeatLooks>(
     () => [humanLoadout, ...(isBossGame ? BOSS_LOOKS : pokerBotLooks(lookSeed, difficulty))],
     [humanLoadout, isBossGame, lookSeed, difficulty]
   );
   const faces: SeatFaces = [humanProfile.avatarUrl, ...(isBossGame ? BOSS_FACES : NO_FACES)];
-  const botNames = useMemo(() => (isBossGame ? bossNames(labels.localeCode) : undefined), [isBossGame, labels.localeCode]);
   const behaviors = bossMatch === undefined ? undefined : bossBehaviors(bossMatch);
   const humanPlayerName = humanProfile.displayName.trim() || labels.you;
+  const names = useMemo<SeatNames>(() => [humanPlayerName, ...(isBossGame ? bossNames(labels.localeCode) : [])], [humanPlayerName, isBossGame, labels.localeCode]);
   const powers: SpPowers = { lightning: ownsLightning, eye: hasEye };
-  const { table, setTable, setGameState, eye: ownView, openEye } = useSpTable(() => startSpTable({ numberOfRounds, playerName: humanPlayerName }, powers, botNames));
+  const { table, setGameState, eye: ownView, openEye } = useSpTable(() => startSpTable({ numberOfRounds }, powers), names);
   const { game: gameState, hasJustStruck } = table;
   useCountedGame("poker", "the only one", gameState.phase === "gameEnd");
   const endedReview = useSpReview(table, isAuthed, getToken);
@@ -188,15 +188,12 @@ export function DominoPokerGame({
   // efekta atkārtotu palaišanu. Svaigs katrai spēlei (komponente remontē uz "game").
   const roundResultsRef = useRef(new Map<number, { bid: number; tricksWon: number }>());
   const gameStateRef = useRef(gameState);
-  const didInitializeGameRef = useRef(false);
   // Grūtību lasām async AI efektā caur ref, lai (a) tā nav efekta atkarība un (b) iespējama
   // izmaiņa nesatricina jau-darbā esošu bota lēmumu. UI to maina tikai lobby, ne spēles laikā.
   const difficultyRef = useRef(difficulty);
   // Per-seat botu uzvedības (speciālā istaba) — lasām async AI efektā caur ref, kā grūtību.
   // Parastā spēlē `undefined` → boti uzvedas kā šobrīd (inclusion). Nemainās spēles laikā.
   const behaviorsRef = useRef(behaviors);
-  const powersRef = useRef(powers);
-  powersRef.current = powers;
   const tableRef = useRef(table);
   tableRef.current = table;
   const stageLayout = useStageContainLayout();
@@ -227,16 +224,6 @@ export function DominoPokerGame({
   useEffect(() => {
     behaviorsRef.current = behaviors;
   }, [behaviors]);
-
-  useEffect(() => {
-    if (!didInitializeGameRef.current) {
-      didInitializeGameRef.current = true;
-      return;
-    }
-
-    setTable(startSpTable({ numberOfRounds, playerName: humanPlayerName }, powersRef.current, botNames));
-    setLookSeed(newLookSeed());
-  }, [humanPlayerName, numberOfRounds, botNames, setTable]);
 
   const currentPlayer = gameState.players[gameState.currentPlayerIndex];
   const validHumanTiles = useMemo(() => {
