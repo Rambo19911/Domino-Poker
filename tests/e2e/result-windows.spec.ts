@@ -7,6 +7,7 @@ import { playedFrames } from "../../apps/web/test/cup/played";
 import { seatFrame, seatsOf } from "../../apps/web/test/cup/table/messages";
 import { viewOf } from "../../apps/web/test/cup/views";
 import { keyOf } from "../../apps/web/test/publicKey";
+import { startBossRound } from "./boss-round";
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE, mockCup, PLAYER, STATES } from "./cup-mocks";
 import { serverPort } from "./ports";
@@ -79,10 +80,7 @@ test("single player: a round's result and the game's", async ({ page }) => {
     }
   );
   await page.goto("/#boss-arena");
-  await expect(async () => {
-    await page.locator(".bossChallenge button").first().click({ timeout: 1_000 });
-    await expect(page.locator(".gameShell")).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 60_000 });
+  await startBossRound(page);
   const window = page.locator(".summaryDialog");
   const question = page.locator(".bidDialog .bidButton:enabled, .numberDialog .numberChoices button:enabled").first();
   const mine = page.locator(".humanTileButton.valid, .mpmHandTile.valid").first();

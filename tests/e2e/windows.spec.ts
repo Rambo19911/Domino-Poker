@@ -19,6 +19,7 @@ import { patronsOf, viewOf } from "../../apps/web/test/cup/views";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { asLeader, asMember, outside, person, toJoin, wants } from "../../apps/web/test/teams/answers";
 import { grown } from "../../apps/web/test/teams/crystals";
+import { startBossRound } from "./boss-round";
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE, mockCup, mockLive, START, STATES } from "./cup-mocks";
 import { openDomino } from "./full-tables";
@@ -998,7 +999,7 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await signIn(page);
     await serve(page, { ...accountAnswers(look.language), "/weekly/tasks": weeklyTasks({ boss30: { exactRounds: 1 } }) });
     await page.goto("/#boss-arena");
-    await open(page.locator(".bossChallenge button").first(), page.locator(".gameShell"));
+    await startBossRound(page);
     const bid = page.locator(".bidDialog");
     await look("bid", bid);
     // The rest of the round by the first answer there is.

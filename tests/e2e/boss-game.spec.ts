@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { weeklyTasks } from "../../apps/web/test/boss/weeklyTasks";
 import { shopMessagesOf } from "../../apps/web/lib/store/texts";
 import { locales, type Locale } from "../../apps/web/lib/i18n";
+import { startBossRound } from "./boss-round";
 import { serverPort } from "./ports";
 
 // A game against the bosses at the real table, with the real bots: each boss has its face and
@@ -49,11 +50,7 @@ async function openArena(page: Page, size: Size, language: Locale = "en", userna
 }
 
 async function startGame(page: Page): Promise<void> {
-  // A busy development server shows the page a while before its buttons work.
-  await expect(async () => {
-    await arena(page).locator(".bossChallenge button").first().click({ timeout: 1_000 });
-    await expect(page.locator(".gameShell")).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 30_000 });
+  await startBossRound(page);
   await expect(page.locator(".playerProfileWrap, .mpmProfileWrap")).toHaveCount(4);
   await page.evaluate(() => Promise.all([...document.images].map((image) => image.decode().catch(() => undefined))));
 }
