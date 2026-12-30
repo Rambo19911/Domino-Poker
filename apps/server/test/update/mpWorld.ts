@@ -59,13 +59,14 @@ export interface MpWorldOptions {
 
 export class MpWorld {
   readonly timer = new FakeClock(1_000);
+  readonly displayIds = new DisplayIdRegistry();
   readonly rooms: RoomManager;
   readonly router: CoreMessageRouter;
   readonly gateway: WebSocketGateway;
 
   constructor(options: MpWorldOptions = {}) {
     const clock = this.timer.now;
-    const displayIds = new DisplayIdRegistry();
+    const { displayIds } = this;
     this.rooms = new RoomManager({ clock, displayIds, createTurnScheduler: this.timer.createScheduler, abandonGraceMs: 60_000, ...options.rooms });
     this.router = new CoreMessageRouter({ rooms: this.rooms, chat: new LobbyChat({ clock }), ...options.router });
     this.gateway = new WebSocketGateway({

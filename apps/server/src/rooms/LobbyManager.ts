@@ -207,11 +207,10 @@ export class LobbyManager {
     if (room.seats.some((seat) => seat.playerId === id)) {
       throw new LobbyError("ALREADY_IN_ROOM", `Player ${id} is already in room ${roomId}.`);
     }
-    const { index, playerId: bot } = seatFor(room, requestedSeatIndex);
+    const { index } = seatFor(room, requestedSeatIndex);
 
     const seatEntry = room.entryFee > 0 ? entry : undefined;
     const person = this.makeSeat(index, id, "human", seatEntry);
-    if (bot !== undefined) this.displayIds.release(bot);
     return this.replaceRoom({
       ...room,
       seats: this.withSeat(room.seats, index, person).map((seat) => this.unlike(person, seat)),
@@ -347,11 +346,7 @@ export class LobbyManager {
 
   /** Iznīcina istabu (pazūd no saraksta); atbrīvo botu displayId. */
   destroyRoom(roomId: string): Room {
-    const room = this.getRoom(roomId);
-    for (const seat of room.seats) {
-      if (seat.kind === "bot" && seat.playerId) this.displayIds.release(seat.playerId);
-    }
-    return this.replaceRoom({ ...room, status: "DESTROYED", hostPlayerId: undefined });
+    return this.replaceRoom({ ...this.getRoom(roomId), status: "DESTROYED", hostPlayerId: undefined });
   }
 
   /**
@@ -415,7 +410,11 @@ export class LobbyManager {
     return seats.map((current) => (current.index === index ? seat : current));
   }
 
+  /** Every change of a room comes here, its end too: whichever way a bot went, the number of its seat is free again. */
   private replaceRoom(room: Room): Room {
+    for (const seat of room.seats) {
+      if (seat.kind !== "bot" || room.status === "DESTROYED") this.displayIds.release(botId(room, seat));
+    }
     this.rooms.set(room.id, room);
     return room;
   }
