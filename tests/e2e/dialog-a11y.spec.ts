@@ -581,9 +581,10 @@ test.describe("dialog accessibility", () => {
     await page.goto("/#league");
     const league = page.getByRole("dialog", { name: "Weekly League" });
     await expectModalDialog(league);
-    const close = league.getByRole("button", { name: "Close" });
-    await expect(close).toBeFocused();
+    await expect(league.getByRole("button", { name: "How the league works" })).toBeFocused();
     await expect(league.getByRole("row")).toHaveCount(27);
+    await page.keyboard.press("Tab");
+    await expect(league.getByRole("button", { name: "Close" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(league.getByRole("button", { name: "Play today's 7 rounds" })).toBeFocused();
     await page.keyboard.press("Tab");
@@ -599,6 +600,29 @@ test.describe("dialog accessibility", () => {
     await expect(first).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(league).toHaveCount(0);
+  });
+
+  test("the rules of the league are read to their end with the keyboard alone, and Escape leads back to the question mark", async ({ page }) => {
+    await playServer(page, { size: LAPTOP }, () => [], { "/league/me": myLeague(), "/league/group": groupOf(23) });
+    await page.goto("/#league");
+    const league = page.getByRole("dialog", { name: "Weekly League" });
+    const way = league.getByRole("button", { name: "How the league works" });
+    await expect(way).toBeFocused();
+    await page.keyboard.press("Enter");
+    const rules = page.getByRole("dialog", { name: "How the league works" });
+    await expectModalDialog(rules);
+    await expect(rules.getByRole("button", { name: "Close" })).toBeFocused();
+    const last = rules.getByRole("paragraph").last();
+    await expect(last).not.toBeInViewport();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("End");
+    await expect(last).toBeInViewport({ ratio: 0.99 });
+    await page.keyboard.press("Tab");
+    await expect(rules.getByRole("button", { name: "Close" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(rules).toHaveCount(0);
+    await expect(way).toBeFocused();
+    await expect(league).toBeVisible();
   });
 
   test("every bid is read in every theme, the chosen one and the bold seven with its bonus too", async ({ page }) => {

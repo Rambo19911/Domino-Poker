@@ -5,6 +5,7 @@ import { PYRAMID_CLEAR_COINS, pyramidDealText, type cup, type DailyRewards, type
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 
 import { friendTexts } from "../../apps/web/lib/friends/texts";
+import { leagueTexts } from "../../apps/web/lib/league/texts";
 import { teamTexts } from "../../apps/web/lib/teams/texts";
 import type { Locale } from "../../apps/web/lib/i18n";
 import { SCENE_LOOKS } from "../../apps/web/lib/theme";
@@ -125,7 +126,7 @@ async function overTiles(window: Locator): Promise<void> {
 /** Small menus, a phone's sheets and the windows that are a phone's whole screen: no frame. */
 const isFrameless = (name: string, { width, height }: Size): boolean =>
   /^(?:bid|reactions|lobby-chat|classic-chat|cup-chat|cup-grid-table|friends-more)$/u.test(name) ||
-  (width <= 480 && /^(?:vault|store|friends(?:-nobody|-called|-invited.*)?$|league)/u.test(name)) ||
+  (width <= 480 && /^(?:vault|store|friends(?:-nobody|-called|-invited.*)?$|league(?!-rules))/u.test(name)) ||
   (Math.min(width, height) <= 480 && name === "review") ||
   (width <= 768 && width < height && name.startsWith("gifts"));
 
@@ -762,6 +763,18 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await show("league-alone", newcomer({ standing: { place: 1, people: 1 } }), groupOf(1));
     await show("league-not-begun", myLeague({ standing: null, points: 0, days: daysOf([]) }), NOT_DRAWN);
     await show("league-not-loaded");
+  },
+
+  "the rules of the league": async (page, look) => {
+    await signIn(page);
+    await mockSocial(page);
+    await serve(page, { ...accountAnswers(look.language), "/league/me": myLeague(), "/league/group": groupOf(23) });
+    await page.goto("/#league");
+    const rules = await open(page.getByRole("button", { name: leagueTexts(look.language as Locale)("rules"), exact: true }), page.locator(".rulesDialog"));
+    await look("league-rules", rules, EVERY_THEME);
+    await rules.locator(".rulesContent").evaluate((all) => all.scrollTo(0, all.scrollHeight));
+    await expect(rules.getByRole("paragraph").last()).toBeInViewport({ ratio: 0.99 });
+    await look("league-rules-end", rules, EVERY_THEME);
   },
 
   "a friend who calls": async (page, look) => {

@@ -5,6 +5,8 @@ import type { league } from "@domino-poker/shared";
 
 import { LeagueLayer } from "../../components/league/LeagueLayer";
 import { getAppStrings } from "../../lib/i18n";
+import { leagueRules } from "../../lib/league/rulesDoc";
+import { leagueTexts } from "../../lib/league/texts";
 import { LiveConnectionProvider } from "../../lib/live/LiveConnection";
 import { SwitchBoard } from "../../lib/switches/SwitchBoard";
 import { SwitchesContext } from "../../lib/switches/useSwitches";
@@ -298,4 +300,37 @@ it("is left by its cross and by Escape", async () => {
   fireEvent.click(screen.getByRole("button", { name: labels.close }));
   fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
   expect(onClose).toHaveBeenCalledTimes(2);
+});
+
+describe("the rules behind the question mark", () => {
+  const rulesOf = (): HTMLElement | null => screen.queryByRole("dialog", { name: "How the league works" });
+
+  it("are read whole, and closed alone by the cross and by Escape, each with a click", async () => {
+    const window = await open();
+    const way = within(window).getByRole("button", { name: "How the league works" });
+    expect(way.nextElementSibling, "left of the cross").toBe(within(window).getByRole("button", { name: "Close" }));
+    const closings = [
+      (rules: HTMLElement) => fireEvent.click(within(rules).getByRole("button", { name: "Close" })),
+      () => fireEvent.keyDown(document.activeElement!, { key: "Escape" })
+    ];
+    for (const close of closings) {
+      play.mockClear();
+      fireEvent.click(way);
+      const rules = rulesOf()!;
+      const said = leagueRules(leagueTexts("en"), "en").flatMap(({ title, blocks }) => [title, ...blocks.flatMap((block) => (block.kind === "text" ? [block.text] : block.items))]);
+      expect([...rules.querySelectorAll("h3, p, li")].map(({ textContent }) => textContent)).toEqual(said);
+      close(rules);
+      await settle(1_000);
+      expect(rulesOf()).toBeNull();
+      expect(play.mock.calls).toEqual([["uiClick"], ["uiClick"]]);
+    }
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("are there also when the league itself could not be loaded", async () => {
+    me = null;
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "How the league works" }));
+    expect(rulesOf()).toBeTruthy();
+  });
 });

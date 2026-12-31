@@ -1,7 +1,7 @@
 "use client";
 
 import { league } from "@domino-poker/shared";
-import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 
 import { ordinal } from "../../lib/cup/ordinal";
 import type { AppStrings, Locale } from "../../lib/i18n";
@@ -19,12 +19,14 @@ import { clockText, Countdown } from "../Countdown";
 import { Dialog } from "../Dialog";
 import { DominoTileView } from "../DominoTileView";
 import { PlayerWindows } from "../profile/PlayerWindows";
+import { HelpIcon } from "../RulesDialog";
 import { Button } from "../ui/Button";
 import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
 import { Presence } from "../usePresence";
 import { Sum } from "./DayResult";
 import { LeagueGroup } from "./LeagueGroup";
+import { LeagueRulesDialog } from "./LeagueRulesDialog";
 import { WeekEnd } from "./WeekEnd";
 
 const { LEAGUE_CONFIG, LEAGUE_LEVELS } = league;
@@ -54,12 +56,12 @@ export function LeagueLayer({ token, audio, labels, locale, onPlay, onClose }: L
       <Presence open={ended !== null}>
         {ended && <WeekEnd ended={ended} token={token} playClick={playClick} labels={labels} locale={locale} t={t} onDone={press(onDone)} />}
       </Presence>
-      {ended === null ? <League now={now} isAsked={isAsked} press={press} labels={labels} locale={locale} t={t} onPlay={onPlay} onClose={onClose} /> : null}
+      {ended === null ? <League now={now} isAsked={isAsked} press={press} audio={audio} labels={labels} locale={locale} t={t} onPlay={onPlay} onClose={onClose} /> : null}
     </PlayerWindows>
   );
 }
 
-interface LeagueProps extends Pick<LeagueLayerProps, "labels" | "locale" | "onPlay" | "onClose"> {
+interface LeagueProps extends Pick<LeagueLayerProps, "audio" | "labels" | "locale" | "onPlay" | "onClose"> {
   readonly now: LeagueNow;
   /** The end of the last week may have to be shown first. */
   readonly isAsked: boolean;
@@ -68,33 +70,42 @@ interface LeagueProps extends Pick<LeagueLayerProps, "labels" | "locale" | "onPl
   readonly t: LeagueTexts;
 }
 
-function League({ now, isAsked, press, labels, locale, t, onPlay, onClose }: LeagueProps) {
+function League({ now, isAsked, press, audio, labels, locale, t, onPlay, onClose }: LeagueProps) {
+  const [isRulesOpen, setIsRulesOpen] = useState(false);
   const { me } = now;
   const week = me?.status === "open" && !isAsked ? me : null;
   return (
-    <Dialog ariaLabelledBy="league-title" className="leagueDialog" onEscape={press(onClose)}>
-      <header className="lgHead">
-        <h2 id="league-title">{t("title")}</h2>
-        {week === null ? null : <p>{timed(t("endsIn"), week.weekEndsAt, now.now, locale)}</p>}
-        <IconButton label={labels.close} onClick={press(onClose)}>
-          <CloseIcon />
-        </IconButton>
-      </header>
-      {week === null ? (
-        <Unknown now={now} t={t} retry={<Button variant="secondary" onClick={press(now.refresh)}>{labels.leaderboardRetry}</Button>} />
-      ) : (
-        <div className="lgPane">
-          <Standing week={week} locale={locale} t={t} />
-          <Stairs level={week.level} t={t} />
-          <section className="lgBand">
-            <Points week={week} locale={locale} t={t} />
-            <Days week={week} locale={locale} t={t} />
-            <Today week={week} now={now.now} labels={labels} locale={locale} t={t} onPlay={onPlay === undefined ? undefined : press(onPlay)} />
-          </section>
-          <LeagueGroup rows={now.group?.rows ?? null} labels={labels} locale={locale} t={t} />
-        </div>
-      )}
-    </Dialog>
+    <>
+      <Dialog ariaLabelledBy="league-title" className="leagueDialog" onEscape={press(onClose)}>
+        <header className="lgHead">
+          <h2 id="league-title">{t("title")}</h2>
+          {week === null ? null : <p>{timed(t("endsIn"), week.weekEndsAt, now.now, locale)}</p>}
+          <IconButton label={t("rules")} onClick={press(() => setIsRulesOpen(true))}>
+            <HelpIcon />
+          </IconButton>
+          <IconButton label={labels.close} onClick={press(onClose)}>
+            <CloseIcon />
+          </IconButton>
+        </header>
+        {week === null ? (
+          <Unknown now={now} t={t} retry={<Button variant="secondary" onClick={press(now.refresh)}>{labels.leaderboardRetry}</Button>} />
+        ) : (
+          <div className="lgPane">
+            <Standing week={week} locale={locale} t={t} />
+            <Stairs level={week.level} t={t} />
+            <section className="lgBand">
+              <Points week={week} locale={locale} t={t} />
+              <Days week={week} locale={locale} t={t} />
+              <Today week={week} now={now.now} labels={labels} locale={locale} t={t} onPlay={onPlay === undefined ? undefined : press(onPlay)} />
+            </section>
+            <LeagueGroup rows={now.group?.rows ?? null} labels={labels} locale={locale} t={t} />
+          </div>
+        )}
+      </Dialog>
+      <Presence open={isRulesOpen}>
+        <LeagueRulesDialog audio={audio} labels={labels} locale={locale} t={t} onClose={() => setIsRulesOpen(false)} />
+      </Presence>
+    </>
   );
 }
 
