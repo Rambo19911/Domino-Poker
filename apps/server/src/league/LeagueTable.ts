@@ -1,17 +1,12 @@
-import type { MultiplayerCommand, MultiplayerGameState, PlayerSnapshot } from "@domino-poker/core/multiplayer";
+import type { MultiplayerGameState, PlayerSnapshot } from "@domino-poker/core/multiplayer";
 
-import { GameDirector, seatActed, type StepResult } from "../rooms/GameDirector.js";
+import { seatActed, type GameDirector, type StepResult } from "../rooms/GameDirector.js";
 import { nextStepDelay, pacingDelayAfter, type Pace } from "../rooms/pacing.js";
-import { RoomEngine } from "../rooms/RoomEngine.js";
-import { lightningSeed } from "../store/lightning.js";
-import { eyeSeed } from "../teams/eyeTeams.js";
-import { noopTurnTimerScheduler, type Clock, type TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
-import { actionOf, hintsIn, hintWord, wordOf, wordOfPress, type TableAction } from "./actions.js";
-import { gameOf, type LeagueDay, type LeagueRun, type LeagueStore, type RunProgress } from "./LeagueStore.js";
-
-/** Longer than what is left of any day, and a game ends with its day: no turn runs out. */
-const NO_CLOCK_MS = 86_400_000;
-const PERSON = 0;
+import type { RoomEngine } from "../rooms/RoomEngine.js";
+import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
+import { hintsIn, hintWord, wordOf, wordOfPress, type TableAction } from "./actions.js";
+import type { LeagueDay, LeagueRun, LeagueStore, RunProgress } from "./LeagueStore.js";
+import { commandFor, PERSON, playSaved } from "./savedGame.js";
 
 /** What the person may see. It holds no account and no group, and no deadline: a move has no clock. */
 export type LeagueTableView = Omit<PlayerSnapshot, "deadlineAt"> & {
@@ -67,10 +62,8 @@ export type OpenRun = Exclude<LeagueRun, { readonly state: "expired" }>;
  * The table of a day's game: the person in seat 0 and three of the server's bots, by the rules of the rooms.
  *
  * What anybody does at it is saved first, then shown. So the person never sees an answer of the bots that a crash could take
- * back, which would be a second try, and never loses a move they saw. What is saved are the actions of all four seats. A
- * table is made by playing them again, the bots' too: a release that changes the bots does not change a game that has begun.
- *
- * Lightning and Crystal Eye draw from the day's seed: the same back tells everybody of the group the same tile.
+ * back, which would be a second try, and never loses a move they saw. What is saved are the actions of all four seats, and a
+ * table is made by playing them again (`playSaved`).
  */
 export class LeagueTable {
   private readonly engine: RoomEngine;
@@ -89,21 +82,7 @@ export class LeagueTable {
     day: LeagueDay,
     private readonly deps: LeagueTableDeps
   ) {
-    const game = gameOf(day);
-    this.gameId = game.gameId;
-    this.engine = new RoomEngine({ clock: deps.clock, scheduler: noopTurnTimerScheduler });
-    this.director = new GameDirector({ engine: this.engine, gameId: this.gameId });
-    this.engine.dispatch({
-      type: "CREATE_GAME",
-      ...game,
-      requestId: "create",
-      turnDurationMs: NO_CLOCK_MS,
-      ...(run.lightning ? { lightning: { seed: lightningSeed(day.seed), seats: [PERSON] } } : {}),
-      ...(run.eye ? { eye: { seed: eyeSeed(day.seed), teams: [0, null, null, null] } } : {})
-    });
-    run.actions.forEach((word, index) => {
-      if (!this.playAgain(word, index)) throw new Error(`Action ${index + 1} of a run of ${run.day} does not fit its game.`);
-    });
+    ({ gameId: this.gameId, engine: this.engine, director: this.director } = playSaved(run, day, { clock: deps.clock }));
     this.progress = { actions: run.actions, hints: run.hints };
     this.rev = run.rev;
     // A turn that has its hint was open. It is again at once, or the first view would not show that it has.
@@ -141,7 +120,7 @@ export class LeagueTable {
 
   /** Why the game does not take it, if it does not. */
   private async act({ requestId, turnId, ...action }: PersonsTurn & TableAction): Promise<string | undefined> {
-    const { accepted, idempotentReplay, events, errors } = this.engine.dispatch(this.gameCommand(this.shown.viewerPlayerId, { requestId: `person:${requestId}`, turnId }, action));
+    const { accepted, idempotentReplay, events, errors } = this.engine.dispatch(commandFor(this.gameId, this.shown.viewerPlayerId, { requestId: `person:${requestId}`, turnId }, action));
     if (!accepted) return errors[0]!.code;
     if (idempotentReplay) return undefined;
     await this.guarded(() => (action.type === "eye" ? this.keepInTurn({ actions: [...this.progress.actions, wordOfPress(action)] }) : this.follow(seatActed(events))));
@@ -163,16 +142,6 @@ export class LeagueTable {
   /** Whether the person is to play a tile the Sage has been asked about. */
   private isHinted(game: MultiplayerGameState): boolean {
     return game.coreState.currentPlayerIndex === PERSON && this.progress.hints.includes(hintOf(game));
-  }
-
-  /** A seat does what is saved of it. The bots are not asked again. */
-  private playAgain(word: string, index: number): boolean {
-    while (this.engine.getGameState().currentTurn === undefined) {
-      if (this.director.step().status === "game-over") return false;
-    }
-    const { playerId, turnId } = this.engine.getGameState().currentTurn!;
-    // Not named after the turn: a press and the bid after it have the same.
-    return this.engine.dispatch(this.gameCommand(playerId, { requestId: `saved:${index}`, turnId }, actionOf(word))).accepted;
   }
 
   private goOnAfter(delayMs: number): void {
@@ -242,18 +211,6 @@ export class LeagueTable {
     const { deadlineAt: _deadlineAt, ...view } = this.engine.getSnapshotForPlayer(game.players[PERSON]!.playerId);
     const hintsUsed = hintsIn(this.progress.hints, view.currentRound);
     return { ...view, ...(hintsUsed > 0 ? { hintsUsed } : {}), ...(this.isHinted(game) ? { isHinted: true } : {}) };
-  }
-
-  private gameCommand(playerId: string, turn: PersonsTurn, action: TableAction): MultiplayerCommand {
-    const base = { ...turn, gameId: this.gameId, playerId, now: 0 };
-    switch (action.type) {
-      case "bid":
-        return { ...base, type: "SUBMIT_BID", bid: action.bid };
-      case "move":
-        return { ...base, type: "SUBMIT_MOVE", tile: action.tile, declaredNumber: action.declaredNumber };
-      case "eye":
-        return { ...base, type: "OPEN_EYE", target: action.seat, back: action.back };
-    }
   }
 }
 

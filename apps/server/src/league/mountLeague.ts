@@ -13,6 +13,7 @@ import { LeagueGateway } from "./leagueGateway.js";
 import { LeagueKeeper } from "./LeagueKeeper.js";
 import type { LeagueStore } from "./LeagueStore.js";
 import { LeaguePages } from "./LeaguePages.js";
+import { LeagueReviews } from "./LeagueReviews.js";
 import { LeagueService, type LeagueHelp } from "./LeagueService.js";
 import { PostgresLeagueStore } from "./PostgresLeagueStore.js";
 import { RatingRecorder } from "./RatingRecorder.js";
@@ -23,6 +24,8 @@ export interface LeagueModule extends Pick<LeagueStore, "bestLevelOf"> {
   readonly extension: GatewayExtension;
   /** What `/league` answers. */
   readonly pages: LeaguePages;
+  /** The finished games, to look back at. */
+  readonly reviews: LeagueReviews;
   /** Who has their game of the day open and not over: for the places of friends. Nobody while the league is switched off. */
   readonly playing: () => readonly PublicKey[];
   /** The games of the strong bots that wait for the process that computes. */
@@ -98,6 +101,7 @@ export function mountLeague({
   return {
     extension,
     pages: new LeaguePages({ store, ratings, listLooks, isOn, clock }),
+    reviews: new LeagueReviews({ store, clock }),
     playing: () => (isOn() ? extension.playing() : []),
     bots: keeper,
     bestLevelOf: (userId) => store.bestLevelOf(userId),

@@ -94,6 +94,32 @@ export type ReviewSummary = z.infer<typeof reviewSummarySchema>;
 /** `GET /review/recent`: the player's own games, the latest first. */
 export const recentReviewsSchema = z.strictObject({ games: z.array(reviewSummarySchema) });
 
+/** `yyyymmdd` in UTC, as the league names its days. */
+const LEAGUE_DAY = /^\d{8}$/u;
+
+/**
+ * A finished game of the weekly league in the same list. It has no place, for only its points count. Everybody of a group
+ * plays the same tiles, so it can be looked at, `GET /review/league/<day>`, once its day is over for all of them.
+ */
+export const leagueReviewSummarySchema = z.strictObject({
+  day: z.string().regex(LEAGUE_DAY),
+  /** ms */
+  finishedAt: z.int().nonnegative(),
+  rounds: z.int().positive(),
+  /** Those of the game, not of the day. */
+  points: z.int(),
+  /** By the clock of the server. */
+  isDayOver: z.boolean()
+});
+
+export type LeagueReviewSummary = z.infer<typeof leagueReviewSummarySchema>;
+
+/**
+ * `GET /review/recent?league=1`: those of the league too, the latest first. A page that does not ask for them never gets
+ * them, for an older one refuses a list with anything it does not know; a server that does not know the question leaves them out.
+ */
+export const recentReviewsWithLeagueSchema = recentReviewsSchema.extend({ league: z.array(leagueReviewSummarySchema).default([]) });
+
 /** How many of the latest games are listed, and how many a browser keeps. */
 export const RECENT_REVIEWS = 5;
 

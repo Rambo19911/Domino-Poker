@@ -2,13 +2,14 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { parseLightningSetup } from "@domino-poker/core";
 import { parseEyeSetup, replaySteps, type MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { matchReviewSchema, RECENT_REVIEWS, reviewDecisions, reviewRounds, type KeptEye, type KeptOpening, type MatchReview, type ReviewSummary } from "@domino-poker/shared";
+import { RECENT_REVIEWS, type KeptEye, type KeptOpening, type MatchReview, type ReviewSummary } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { failureKind } from "../cup/failureKind.js";
 import type { ReviewMatchRecord, ReviewStore } from "../storage/ReviewStore.js";
 import { lightningSeed } from "../store/lightning.js";
 import { eyeSeed } from "../teams/eyeTeams.js";
+import { matchReviewOf } from "./matchReviewOf.js";
 
 export interface ReviewServiceOptions {
   readonly store: ReviewStore;
@@ -106,15 +107,8 @@ const isWhole = (events: readonly MultiplayerEvent[]): boolean =>
 
 function reviewOf(matchId: string, match: ReviewMatchRecord, seats: readonly StoredSeat[], own: StoredSeat, events: readonly MultiplayerEvent[], opened: readonly KeptOpening[]): MatchReview {
   const steps = replaySteps(events, match.seed, match.rounds, lightningOf(match));
-  const eye = eyeOf(match, opened);
-  return matchReviewSchema.parse({
-    matchId,
-    rounds: match.rounds,
-    seat: own.seatIndex,
-    names: [0, 1, 2, 3].map((index) => nameOf(seats.find(({ seatIndex }) => seatIndex === index))),
-    decisions: reviewDecisions(steps, own.corePlayerId, eye),
-    playedRounds: reviewRounds(steps, own.corePlayerId, eye)
-  });
+  const names = [0, 1, 2, 3].map((index) => nameOf(seats.find(({ seatIndex }) => seatIndex === index)));
+  return matchReviewOf(steps, own, eyeOf(match, opened), { matchId, rounds: match.rounds, names });
 }
 
 function lightningOf({ seed, lightningSeats }: ReviewMatchRecord) {

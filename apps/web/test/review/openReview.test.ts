@@ -66,6 +66,32 @@ describe("opening a finished game", () => {
   });
 });
 
+describe("a game of the weekly league", () => {
+  const ofDay = (day: string, finishedAt: number) => ({ day, finishedAt, rounds: 7, points: 40, isDayOver: true });
+
+  it("has a name of its own for each account of the browser, or one would be shown what was found in the other's", async () => {
+    server["/review/recent"] = { games: [], league: [ofDay("20261230", 5)] };
+    server["/review/league/20261230"] = { ...review, matchId: "league:20261230" };
+    const names = await Promise.all(
+      ["key-1", "key-2"].map(async (account) => {
+        const { games } = await recentGames(account, () => "token-1");
+        const opened = await openReview(games[0]!.source, viewer(OWNER));
+        return [games[0]!.source.matchId, opened.kind === "game" && opened.review.matchId];
+      })
+    );
+    expect(names.map(([listed, opened]) => listed === opened)).toEqual([true, true]);
+    expect(names[0]).not.toEqual(names[1]);
+  });
+
+  it("stands among the others by when it ended, five in all, and is missing where the server knows no league", async () => {
+    server["/review/recent"] = { games: [1, 3, 5].map((finishedAt) => ({ matchId: `m${finishedAt}`, finishedAt, rounds: 1, placement: 2 })), league: [ofDay("20261230", 6), ofDay("20261229", 4), ofDay("20261228", 2)] };
+    const listed = async () => (await recentGames("key-1", () => "token-1")).games.map(({ finishedAt }) => finishedAt);
+    expect(await listed()).toEqual([6, 5, 4, 3, 2]);
+    server["/review/recent"] = { games: [] };
+    expect(await recentGames("key-1", () => "token-1")).toEqual({ games: [], complete: true });
+  });
+});
+
 describe("the recent games", () => {
   const played = (matchId: string, finishedAt: number) => ({ matchId, finishedAt, rounds: 1, placement: 2 });
 

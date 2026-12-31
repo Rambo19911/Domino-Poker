@@ -88,13 +88,11 @@ export function ReviewWindow({ source, played, owned, getToken, labels, onClose 
 /** Which of all the player's games it is, as far as it is known. The example is none of them. */
 function gameFacts({ source, played, opened, labels, text, locale }: Pick<ReviewWindowProps, "source" | "played"> & Texts & { readonly opened: OpenedReview | null }): readonly string[] {
   if (opened === null || opened.kind === "example") return [];
-  return [
-    source.from === "server" ? labels.modeMultiplayer : text("reviewAgainst"),
-    ...(played?.isLast === true ? [text("reviewLast")] : []),
-    ...(played === undefined ? [] : [whenPlayed(played.finishedAt, locale, text)]),
-    ...(opened.kind === "game" ? [`${labels.roundCount}: ${opened.review.rounds}`] : []),
-    ...(played === undefined ? [] : [text("reviewPlace", { place: played.placement })])
-  ];
+  const name = source.from === "server" ? labels.modeMultiplayer : text("reviewAgainst");
+  const rounds = opened.kind === "game" ? [`${labels.roundCount}: ${opened.review.rounds}`] : [];
+  if (played === undefined) return [name, ...rounds];
+  const known = [...(played.isLast ? [text("reviewLast")] : []), whenPlayed(played.finishedAt, locale, text), ...rounds];
+  return "ofLeague" in played ? [played.ofLeague.name, ...known, played.ofLeague.points] : [name, ...known, text("reviewPlace", { place: played.placement })];
 }
 
 function useOpened(source: ReviewSource, { owned, getToken }: ReviewViewer): { readonly opened: OpenedReview | null; readonly again: () => void } {

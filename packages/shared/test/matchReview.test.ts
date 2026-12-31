@@ -2,7 +2,7 @@ import { tileKey, type DominoTile } from "@domino-poker/core";
 import { applyCommand, autoMove, createPlayerSnapshot, createSeededRng, legalBids, legalMoves, replaySteps, type EyeSetup, type MultiplayerCommand, type MultiplayerEvent, type MultiplayerGameState } from "@domino-poker/core/multiplayer";
 import { describe, expect, it } from "vitest";
 
-import { matchReviewSchema, reviewDecisions, reviewRounds, reviewSummarySchema, type KeptOpening, type MatchReview, type ReviewDecision, type ReviewRound } from "../src/index.js";
+import { matchReviewSchema, recentReviewsSchema, recentReviewsWithLeagueSchema, reviewDecisions, reviewRounds, reviewSummarySchema, type KeptOpening, type MatchReview, type ReviewDecision, type ReviewRound } from "../src/index.js";
 
 const SEATS = [0, 1, 2, 3] as const;
 const LEAVER = 2;
@@ -289,5 +289,27 @@ describe("the review of a game", () => {
     const summary = { matchId: "m", finishedAt: 5, rounds: 7, placement: 2 };
     expect(reviewSummarySchema.parse(summary)).toEqual(summary);
     expect([{ ...summary, userId: "u1" }, { ...summary, placement: 5 }, { ...summary, placement: 0 }].map((one) => reviewSummarySchema.safeParse(one).success)).toEqual([false, false, false]);
+  });
+});
+
+describe("the list of the latest games with those of the league", () => {
+  const room = { matchId: "m1", finishedAt: 1, rounds: 7, placement: 4 };
+  const ofLeague = { day: "20261230", finishedAt: 2, rounds: 7, points: -12, isDayOver: true };
+
+  it("holds them apart, with their points; a page from before the league refuses such a list, so it is sent only to who asks", () => {
+    const list = { games: [room], league: [ofLeague] };
+    expect(recentReviewsWithLeagueSchema.parse(list)).toEqual(list);
+    expect(recentReviewsSchema.safeParse(list).success).toBe(false);
+    expect(recentReviewsSchema.safeParse({ games: [ofLeague] }).success).toBe(false);
+  });
+
+  it("is read from a server that does not know the question", () => {
+    expect(recentReviewsWithLeagueSchema.parse({ games: [room] })).toEqual({ games: [room], league: [] });
+  });
+
+  it("lets nothing else of such a game through", () => {
+    for (const more of [{ dealers: [0] }, { seed: "s" }, { placement: 1 }, { day: "2026-12-30" }, { day: "202612301" }]) {
+      expect(recentReviewsWithLeagueSchema.safeParse({ games: [], league: [{ ...ofLeague, ...more }] }).success, JSON.stringify(more)).toBe(false);
+    }
   });
 });

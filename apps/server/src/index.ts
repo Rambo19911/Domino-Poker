@@ -1155,6 +1155,7 @@ const server = createHealthHttpServer({
           createReviewHandler({
             auth: authService,
             reviews,
+            league: leagueModule?.reviews,
             webOrigins: config.webOrigins,
             clock,
             dev: config.nodeEnv !== "production",

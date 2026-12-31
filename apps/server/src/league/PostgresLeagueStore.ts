@@ -22,11 +22,13 @@ import {
   type GroupMember,
   type Joining,
   type EndedWeek,
+  type FinishedLeagueRun,
   type LeagueCareer,
   type LeagueDay,
   type LeagueGroup,
   type LeagueRun,
   type LeagueStore,
+  type PastGame,
   type PlayerRecord,
   type RunSave,
   type RunStart
@@ -96,6 +98,9 @@ const runRow = z
     })
   );
 
+const finishedRunRow = z
+  .object({ day: z.string(), points: integer, finished_at: integer })
+  .transform((row): Pick<FinishedLeagueRun, "day" | "points" | "finishedAt"> => ({ day: row.day, points: row.points, finishedAt: row.finished_at }));
 const dayBotsRow = z.object({ day: z.string(), bots: dayBots }).transform((row): readonly [string, DayBots] => [row.day, row.bots]);
 const levels = z.array(z.number().int());
 const botDayRow = z
@@ -197,6 +202,11 @@ export class PostgresLeagueStore implements LeagueStore {
       league.daySeed(groupSeed, day),
       JSON.stringify(league.dayDealers(groupSeed, day))
     ]);
+    return this.madeDay(groupId, day);
+  }
+
+  /** The game of the group on a day that is there already. */
+  private async madeDay(groupId: string, day: string): Promise<LeagueDay> {
     const [made] = await read(this.pool, dayRow, `SELECT seed, dealers FROM league_days WHERE group_id = $1 AND day = $2`, [groupId, day]);
     return { groupId, day, ...made! };
   }
@@ -227,6 +237,17 @@ export class PostgresLeagueStore implements LeagueStore {
       [userId, day, rev, JSON.stringify(actions), JSON.stringify(hints), end === undefined ? "playing" : "finished", end?.points, end?.at]
     );
     return saved.rowCount === 1;
+  }
+
+  finishedRuns(userId: string, limit: number): Promise<readonly Pick<FinishedLeagueRun, "day" | "points" | "finishedAt">[]> {
+    return read(this.pool, finishedRunRow, `SELECT day, points, finished_at FROM league_runs WHERE user_id = $1 AND state = 'finished' ORDER BY day DESC LIMIT $2`, [userId, limit]);
+  }
+
+  async pastGame(userId: string, day: string, now: number): Promise<PastGame | undefined> {
+    // Asked before anything is read: no tile of a day that is not over leaves the store for this.
+    if (day >= league.dayOf(now)) return undefined;
+    const run = await this.runOn(userId, day);
+    return run?.state === "finished" ? { run, game: await this.madeDay(run.groupId, day) } : undefined;
   }
 
   async expireRuns(now: number): Promise<void> {

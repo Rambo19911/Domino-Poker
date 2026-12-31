@@ -1,14 +1,18 @@
-import type { ReviewSummary } from "@domino-poker/shared";
-
 import type { Locale } from "../i18n";
 import type { ShopTexts } from "../store/texts";
 import { intlLocale } from "../text/translate";
 
 /** What is known of a finished game of the player's beside its moves. */
-export interface PlayedGame extends Pick<ReviewSummary, "finishedAt" | "placement"> {
+export type PlayedGame = {
+  /** ms */
+  readonly finishedAt: number;
   /** No later one was played, as far as anybody here can tell. */
   readonly isLast: boolean;
-}
+} & (
+  | { /** 1 to 4. */ readonly placement: number }
+  /** A game of the league has no place. Its words come with the list it is opened from: not every page has them. */
+  | { readonly ofLeague: { readonly name: string; readonly points: string } }
+);
 
 /** When a game ended, on the player's own clock: today, yesterday, or the day, with the year where it is another. */
 export function whenPlayed(instant: number, locale: Locale, text: ShopTexts, now = Date.now()): string {

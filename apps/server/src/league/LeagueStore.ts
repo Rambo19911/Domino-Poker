@@ -10,8 +10,9 @@ import type { RatedGame } from "../storage/OutcomeRecorder.js";
  * moment is given as `now`, always the one of the request, so that a day and its week never disagree.
  *
  * Secrets: the seed of a group tells its tiles of all seven days and never leaves the store. That of
- * a day and its dealers go only to the table and to the bots that play it. The bots' results tell how
- * good the tiles are, so nobody sees those of today before the own game is over.
+ * a day and its dealers go only to the table and to the bots that play it, and to the review of a game
+ * once the day is over (`pastGame`). The bots' results tell how good the tiles are, so nobody sees those
+ * of today before the own game is over.
  */
 
 /** Somebody's place in a week: with whom, and the level they are on for all of it. */
@@ -80,6 +81,14 @@ export type LeagueRun = RunStart &
     | { readonly state: "expired" }
     | { readonly state: "finished"; readonly points: number; readonly finishedAt: number }
   );
+
+export type FinishedLeagueRun = Extract<LeagueRun, { readonly state: "finished" }>;
+
+/** A finished game of a day that is over, with all that it takes to play it again. */
+export interface PastGame {
+  readonly run: FinishedLeagueRun;
+  readonly game: LeagueDay;
+}
 
 export interface RunSave extends RunProgress {
   readonly userId: string;
@@ -176,6 +185,10 @@ export interface LeagueStore {
    * After an error nobody knows whether it was written: the run is opened again.
    */
   saveRun(save: RunSave): Promise<boolean>;
+  /** The finished games of the account, that of today too: the latest first, and nothing of how they went but the points. */
+  finishedRuns(userId: string, limit: number): Promise<readonly Pick<FinishedLeagueRun, "day" | "points" | "finishedAt">[]>;
+  /** The account's finished game of a day. `undefined` also while that day is not over at `now`: until then others may still play its tiles. */
+  pastGame(userId: string, day: string, now: number): Promise<PastGame | undefined>;
   /** Ends the games of the days before today that were not finished. */
   expireRuns(now: number): Promise<void>;
   /** Adds results. One that is there stays, and with that of `server` the day is complete: what a day has once counted never changes. */

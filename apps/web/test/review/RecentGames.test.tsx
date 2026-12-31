@@ -17,18 +17,23 @@ const OWNER = ["bot.sage.match-analyst"];
 const openAdvisor = vi.fn();
 
 let recent: unknown;
+let leagueReview: MatchReview | null;
+/** Each address without its question, and the questions of the list. */
 let asked: string[];
+let questions: string[];
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: at(23) });
   localStorage.clear();
   openAdvisor.mockReset();
-  asked = [];
+  [asked, questions, leagueReview] = [[], [], null];
   recent = { games: [played("m9", 20, 1, 7), played("m1", 10, 4, 50)] };
   vi.stubGlobal("Worker", class { postMessage = (): void => undefined; terminate = (): void => undefined; });
   vi.stubGlobal("fetch", async (url: string) => {
-    const { pathname } = new URL(url);
+    const { pathname, search } = new URL(url);
     asked.push(pathname);
-    const answer = pathname === "/review/recent" ? recent : pathname === "/review/m1" ? review : null;
+    if (search !== "") questions.push(search);
+    const answers: Readonly<Record<string, unknown>> = { "/review/recent": recent, "/review/m1": review, "/review/league/20261222": leagueReview };
+    const answer = answers[pathname] ?? null;
     return answer === null ? Response.json({ error: "no" }, { status: 500 }) : Response.json(answer);
   });
 });
@@ -66,6 +71,45 @@ describe("the last games in the profile", () => {
     expect(asked.slice(0, 2)).toEqual(["/review/recent", "/review/m1"]);
     expect(document.querySelectorAll(".reviewDialog")).toHaveLength(1);
     expect(document.querySelector(".reviewGame")?.textContent).toMatch(/^Domino Poker · Multiplayer · 10 Dec, 20:05 · Rounds: \d+ · Place: 4 of 4$/u);
+  });
+
+  const ofLeague = (day: number, points: number, isDayOver: boolean) => ({ day: `202612${day}`, finishedAt: at(day), rounds: 7, points, isDayOver });
+
+  it("have those of the weekly league among them, with points and no place; that of today opens when its day is over", async () => {
+    recent = { games: [played("m9", 20, 1, 7)], league: [ofLeague(23, 140, false), ofLeague(22, -1, true)] };
+    await show(OWNER);
+    expect(questions).toEqual(["?league=1"]);
+    const [today, yesterday, room] = await screen.findAllByRole("listitem");
+    expect(today!.textContent).toBe("Weekly LeagueToday, 20:05 · 140 pointsTomorrow");
+    expect(within(today!).queryByRole("button")).toBeNull();
+    expect(yesterday!.textContent).toBe("Weekly LeagueYesterday, 20:05 · -1 pointReview");
+    expect(room!.textContent).toMatch(/^1stMultiplayer/u);
+  });
+
+  it("leave out those of the league when its words do not come, with a way to ask again", async () => {
+    recent = { games: [played("m9", 20, 1, 7)], league: [ofLeague(22, 77, true)] };
+    vi.doMock("../../lib/league/texts", () => ({
+      get leagueTexts(): never {
+        throw new Error("no connection");
+      }
+    }));
+    await show(OWNER);
+    const again = await screen.findByRole("button", { name: "Try again" });
+    expect(rows()).toHaveLength(1);
+    vi.doUnmock("../../lib/league/texts");
+    act(() => void fireEvent.click(again));
+    expect((await screen.findAllByRole("listitem")).map((row) => row.textContent)[0]).toContain("Weekly League");
+  });
+
+  it("open a game of the league under its own name", async () => {
+    recent = { games: [], league: [ofLeague(22, 77, true)] };
+    leagueReview = { ...review, matchId: "league:20261222" };
+    await show(OWNER);
+    const button = await screen.findByRole("button", { name: "Review" });
+    act(() => void fireEvent.click(button));
+    await settle();
+    expect(asked).toContain("/review/league/20261222");
+    expect(document.querySelector(".reviewGame")?.textContent).toMatch(/^Domino Poker · Weekly League · Last game · Yesterday, 20:05 · Rounds: \d+ · 77 points$/u);
   });
 
   it("are called the last game only where it is known that there is no later one", async () => {
