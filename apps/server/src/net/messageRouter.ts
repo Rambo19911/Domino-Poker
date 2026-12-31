@@ -687,10 +687,10 @@ export class CoreMessageRouter implements MessageRouter {
     ctx: RouteContext,
     message: Extract<PostHandshakeMessage, { type: "SUBMIT_BID" }>
   ): MaybePromise<void> {
-    return this.handleSubmit(ctx, message.roomId, message.requestId, (corePlayerId) => ({
+    return this.handleSubmit(ctx, message.roomId, message.requestId, (corePlayerId, requestId) => ({
       type: "SUBMIT_BID",
       gameId: message.roomId,
-      requestId: message.requestId,
+      requestId,
       playerId: corePlayerId,
       turnId: message.turnId,
       now: 0,
@@ -702,10 +702,10 @@ export class CoreMessageRouter implements MessageRouter {
     ctx: RouteContext,
     message: Extract<PostHandshakeMessage, { type: "SUBMIT_MOVE" }>
   ): MaybePromise<void> {
-    return this.handleSubmit(ctx, message.roomId, message.requestId, (corePlayerId) => ({
+    return this.handleSubmit(ctx, message.roomId, message.requestId, (corePlayerId, requestId) => ({
       type: "SUBMIT_MOVE",
       gameId: message.roomId,
-      requestId: message.requestId,
+      requestId,
       playerId: corePlayerId,
       turnId: message.turnId,
       now: 0,
@@ -721,10 +721,10 @@ export class CoreMessageRouter implements MessageRouter {
     ctx: RouteContext,
     message: Extract<PostHandshakeMessage, { type: "OPEN_EYE" }>
   ): MaybePromise<void> {
-    return this.handleSubmit(ctx, message.roomId, message.requestId, (corePlayerId) => ({
+    return this.handleSubmit(ctx, message.roomId, message.requestId, (corePlayerId, requestId) => ({
       type: "OPEN_EYE",
       gameId: message.roomId,
-      requestId: message.requestId,
+      requestId,
       playerId: corePlayerId,
       turnId: message.turnId,
       now: 0,
@@ -738,12 +738,14 @@ export class CoreMessageRouter implements MessageRouter {
    * Zod (gateway) → roomId pieder spēlētājam (transports) → core (kārta, turnId,
    * deadline, requestId idempotence, legalitāte) caur `RoomEngine.dispatch`.
    * Klients NEKAD nesūta playerId — to autoritatīvi nosaka identitāte/sēdvieta.
+   * In the game a page's request is called `user:<its id>`, as at a table of the cup: no command of the
+   * server's own begins so, and the two can never meet. The page is answered with the id it sent.
    */
   private handleSubmit(
     ctx: RouteContext,
     roomId: string,
     requestId: string,
-    buildCommand: (corePlayerId: string) => Parameters<RoomManager["routeMessageToRoomEngine"]>[1]
+    buildCommand: (corePlayerId: string, requestId: string) => Parameters<RoomManager["routeMessageToRoomEngine"]>[1]
   ): MaybePromise<void> {
     return this.guard(
       ctx,
@@ -751,7 +753,7 @@ export class CoreMessageRouter implements MessageRouter {
         this.requireMembership(ctx, roomId);
         return this.withOwnedRoom(ctx, roomId, () => {
           const corePlayerId = this.rooms.corePlayerIdForClient(roomId, ctx.identity.playerId);
-          const result = this.rooms.routeMessageToRoomEngine(roomId, buildCommand(corePlayerId));
+          const result = this.rooms.routeMessageToRoomEngine(roomId, buildCommand(corePlayerId, `user:${requestId}`));
           this.completeSubmit(ctx, roomId, requestId, result);
         });
       },

@@ -152,4 +152,38 @@ describe("Exit / forfeit during a game (LEAVE_ROOM while IN_GAME)", () => {
     expect(host.lastTyped("ERROR")).toBeDefined();
     expect(rooms.roomOf("host")).toBeUndefined();
   });
+
+  // The server names its own commands too ("forfeit:<client id>"), and a page can know these names before they are used.
+  it.each<[string, (host: FakeConnection) => string, (gateway: WebSocketGateway, host: FakeConnection) => void, string, object]>([
+    ["leaves", () => "forfeit:host", (gateway, host) => send(gateway, host, { type: "LEAVE_ROOM" }), "PLAYER_LEFT", { status: "bot" }],
+    [
+      "loses the connection",
+      (host) => `disconnect:${host.lastTyped("WELCOME")!.sessionId}`,
+      (gateway, host) => gateway.close(host),
+      "PLAYER_DISCONNECTED",
+      { connectionState: "disconnected" }
+    ]
+  ])("tells the table that somebody %s, whatever they called their requests before", (_what, nameOf, go, told, seat) => {
+    const { gateway } = buildHarness();
+    const host = connect(gateway, "c1", "host");
+    send(gateway, host, { type: "CREATE_ROOM" });
+    const guest = connect(gateway, "c2", "guest");
+    send(gateway, guest, { type: "JOIN_ROOM", roomId: "room-1", seatIndex: 1 });
+    send(gateway, host, { type: "FILL_SEATS_WITH_BOTS" });
+    send(gateway, host, { type: "START_GAME" });
+    // Whoever bids first: the turn comes to the host once the guest has bid, or is the host's at once.
+    const bid = (conn: FakeConnection, index: number, requestId: string): void => {
+      const { currentPlayerIndex, turnId } = conn.lastTyped("STATE_SNAPSHOT")!.snapshot;
+      if (currentPlayerIndex === index) send(gateway, conn, { type: "SUBMIT_BID", requestId, roomId: "room-1", turnId, bid: 1 });
+    };
+    bid(guest, 1, "q1");
+    bid(host, 0, nameOf(host));
+    expect(guest.typed("GAME_EVENT").some(({ event }) => event.type === "BID_ACCEPTED" && event.playerId === "1")).toBe(true);
+    guest.sent.length = 0;
+
+    go(gateway, host);
+
+    expect(guest.gameEventTypes()).toContain(told);
+    expect(guest.lastTyped("STATE_SNAPSHOT")?.snapshot.players[0]).toMatchObject(seat);
+  });
 });

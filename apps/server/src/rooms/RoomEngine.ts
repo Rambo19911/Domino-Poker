@@ -416,7 +416,10 @@ export class RoomEngine {
     }
   }
 
-  /** Idempotence pēc `requestId` tikai spēlētāju komandām (ne servera iekšējām). */
+  /**
+   * Idempotence pēc `requestId` komandām, kurām ir spēlētājs, arī servera paša (`forfeit:…`, `dir-<n>:…`).
+   * Whoever hands on a person's request puts a word of its own before the id, or it could take the name of a server's command.
+   */
   private idempotencyKey(command: MultiplayerCommand): string | undefined {
     if ("playerId" in command && typeof command.playerId === "string") {
       return `${command.playerId}:${command.requestId}`;
