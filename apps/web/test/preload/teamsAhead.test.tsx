@@ -90,7 +90,7 @@ describe("what is loaded ahead for Teams", () => {
     expect(ofTeams(assetsAhead(NEWCOMER))).toEqual([HALL[0]]);
     const films = filmsAhead(NEWCOMER);
     expect(films).toEqual(SCENES.map(({ film }) => film));
-    expect(films.map(size), "the lightest first").toEqual(films.map(size).sort((a, b) => a - b));
+    expect(Math.min(...films.map(size)), "the first is the lightest of all").toBe(size(films[0]!));
     const still: Viewer = { ...NEWCOMER, moves: false, films: false };
     expect(ofTeams(assetsAhead(still))).toEqual([HALL[0], ...SCENES.map(({ poster }) => poster)]);
     expect(filmsAhead(still)).toEqual([]);

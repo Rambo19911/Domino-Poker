@@ -38,7 +38,7 @@ export const de = {
   back: "Zurück",
   logIn: "Melde dich an, um Rätsel zu lösen",
   alreadyAnswered: "Du hast dieses Rätsel bereits beantwortet.",
-  failed: "Deine Antwort wurde nicht gespeichert. Versuche es erneut.",
+  failed: "Deine Antwort ist nicht angekommen. Versuche es erneut.",
   loadFailed: "Die Rätsel konnten nicht geladen werden.",
   counting: "Die letzte Woche wird ausgewertet.",
   paused: "Die Rangliste ist pausiert.",

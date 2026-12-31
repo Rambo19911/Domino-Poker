@@ -424,5 +424,5 @@ export const pl = {
   rulesDisband: "Tylko kapitan może rozwiązać drużynę. Zostaje zamknięta po {days} dniach: wtedy każdy członek otrzymuje równą część skarbca, resztka monet przepada, a kryształ znika.",
   rulesDisbandUntil: "Do tego czasu wszystko działa jak zwykle, a kapitan może cofnąć tę decyzję.",
   rulesDisbandSave: "Każdy inny członek może uratować drużynę: wtedy odchodzi tylko ten, kto zdecydował o jej rozwiązaniu. Do dnia, w którym drużyna zostałaby zamknięta, kapitan nie może wypłacać monet.",
-  rulesRating: "Rating drużyny to średnia ratingów członków, którzy byli w drużynie w poniedziałek o {clock} UTC. Przy równym wyniku wyżej jest drużyna z wyższym poziomem kryształu. W rankingu widoczne są drużyny z co najmniej {members} członkami. Drużyna, w której nikogo nie było od {days} dni, jest pomijana."
+  rulesRating: "Rating drużyny to średnia ratingów członków, którzy byli w drużynie w poniedziałek o {clock} UTC. Przy równym wyniku wyżej jest drużyna z wyższym poziomem kryształu. W rankingu widoczne są drużyny z co najmniej {members} członkami. Drużyna, w której nikogo nie było od {days} dni, jest pomijana. Pierwsze trzy drużyny poniedziałkowego rankingu mają przez ten tydzień wieniec laurowy wokół herbu."
 } as const satisfies TeamsMessages;

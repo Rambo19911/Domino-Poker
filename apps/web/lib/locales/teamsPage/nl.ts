@@ -12,6 +12,7 @@ export const nl = {
   bankImageAlt: "Een open kluis vol goudmunten, met nog meer munten verspreid over een tafel van zwart marmer.",
   crystalImageAlt: "Een groot violet kristal met een gouden kroon, en kleinere blauwe en groene kristallen eromheen, op een sokkel van zwart marmer.",
   bonusesImageAlt: "Een dominosteen op een ronde tafel van zwart marmer: violette, blauwe en groene kristallen spatten eromheen uiteen.",
+  rankImageAlt: "Een podium van zwart marmer met de wapenschilden van drie teams: een gouden uil op de hoogste trede onder een boog van tien dominostenen, links een leeuw en rechts een draak.",
   shareImageAlt: "Een groot violet kristal met een gouden kroon op een sokkel van zwart marmer, en eromheen kleine afbeeldingen van zijn tien bonussen.",
   tableImageAlt: "Het Teams-scherm: links de kas, verzoeken en leden, in het midden het kristal met zijn tien bonussen en rechts de teamchat.",
   tableImageCaption: "Het Teams-scherm: kas en leden, het kristal en de chat."

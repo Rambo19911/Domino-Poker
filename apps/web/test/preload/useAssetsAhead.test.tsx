@@ -130,7 +130,7 @@ describe("loading ahead", () => {
 
 describe("Teams ahead", () => {
   const SEVEN = { level: 7, known: 7, isNextNear: false };
-  /** Of the presentation alone: its last film is one of the ring too. */
+  /** Of the presentation alone: one of its films is of the ring too. */
   const films = (): readonly string[] => asked().filter((path) => path.includes("/film/") && path.endsWith(".avif"));
   const posters = (): readonly string[] => asked().filter((path) => path.includes("/film/") && !path.endsWith(".avif"));
   /** The pictures of crystals, by their names. */
@@ -142,8 +142,8 @@ describe("Teams ahead", () => {
     await rest();
     document.head.innerHTML = "";
     expect(asked()).toContain("/assets/teams/hall/spring.avif");
-    expect(films()).toHaveLength(3);
-    expect(asked().slice(-4)).toEqual([...films(), FILMS.bonuses.film]);
+    expect(films()).toHaveLength(4);
+    expect(asked().slice(-5)).toEqual(Object.values(FILMS).map(({ film }) => film));
     expect([posters(), crystals()]).toEqual([[], []]);
     expect(code.teams).toHaveBeenCalledOnce();
   });
@@ -184,14 +184,14 @@ describe("Teams ahead", () => {
     expect(asked()).toEqual([]);
     page.rerender({ inLobby: true, store: GUEST, team: null });
     await rest();
-    expect(films()).toHaveLength(3);
+    expect(films()).toHaveLength(4);
   });
 
   it("with less motion brings the last pictures of the films and no film", async () => {
     media(isAboutMotion);
     open(true, GUEST, null);
     await rest();
-    expect([films().length, posters().length]).toEqual([0, 3]);
+    expect([films().length, posters().length]).toEqual([0, 4]);
   });
 
   it("brings a phone nothing of it, not the code either", async () => {

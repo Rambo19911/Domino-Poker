@@ -39,7 +39,7 @@ export const ro = {
   back: "Înapoi",
   logIn: "Autentifică-te pentru a rezolva enigme",
   alreadyAnswered: "Ai răspuns deja la această enigmă.",
-  failed: "Răspunsul tău nu a fost salvat. Încearcă din nou.",
+  failed: "Răspunsul tău nu a putut fi trimis. Încearcă din nou.",
   loadFailed: "Enigmele nu au putut fi încărcate.",
   counting: "Se calculează rezultatele săptămânii trecute.",
   paused: "Clasamentul este în pauză.",

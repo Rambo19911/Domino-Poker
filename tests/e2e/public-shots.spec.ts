@@ -1,5 +1,5 @@
 import { dayDeal } from "@domino-poker/core/pyramid";
-import { crestCode, crestSetting, CREST_SIZES, CRYSTAL_LEVELS, crystalLevel, league, parseCrest, seasonAt, TEAM_PRICE, TREE_STEPS, TROPHY_IDS, type DailyRewards, type FriendLists, type InvitedFriends, type KeptChat, type MyTeam, type PublicLoadout, type PyramidDay, type ServerEvent, type social } from "@domino-poker/shared";
+import { ANALYST_CONFIG, crestCode, crestSetting, CREST_SIZES, CRYSTAL_LEVELS, crystalLevel, league, parseCrest, seasonAt, TEAM_PRICE, TREE_STEPS, TROPHY_IDS, type AnalystWeek, type CrestDesign, type DailyRewards, type FriendLists, type InvitedFriends, type KeptChat, type MyTeam, type PublicLoadout, type PyramidDay, type ServerEvent, type social, type TeamTable } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
 
@@ -12,6 +12,7 @@ import { viewOf } from "../../apps/web/test/cup/views";
 import { tableFrame, view as leagueView } from "../../apps/web/test/league/leagueServer";
 import { dealt, NAMES as FOUR, OPENER, opens, playsAny, roomSnapshot, type Game } from "../../apps/web/test/eye/games";
 import { keyOf } from "../../apps/web/test/publicKey";
+import { PuzzleServer } from "../../apps/web/test/puzzles/puzzleServer";
 import { asLeader, outside } from "../../apps/web/test/teams/answers";
 import { costOf } from "../../apps/web/test/teams/crystals";
 import { drawCrest } from "../../apps/server/src/teams/crestImage";
@@ -273,6 +274,23 @@ for (const { name, size, best } of [
   });
 }
 
+/** Answers for the puzzles of the day: small ones made for the tests, never one that a player will get. */
+async function servePuzzles(page: Page): Promise<void> {
+  const server = new PuzzleServer(() => WEDNESDAY);
+  server.before = { answered: 87, right: 61, bestRun: 3 };
+  server.others = { answered: 41, right: 17 };
+  await page.route(
+    (url) => Number(url.port) === serverPort && url.pathname.startsWith("/daily/puzzles"),
+    (route) => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") return route.fulfill({ headers: CORS, body: "" });
+      const { pathname, search } = new URL(request.url());
+      const { status, body } = server.reply(request.method(), pathname + search, request.postDataJSON())!;
+      return route.fulfill({ status, headers: CORS, body: JSON.stringify(body) });
+    }
+  );
+}
+
 /** The window behind the calendar, on a day when three games gave three spins and the tree's last three fruits wait. */
 async function openDailyRewards(page: Page): Promise<void> {
   await page.setViewportSize(WIDE);
@@ -289,6 +307,7 @@ async function openDailyRewards(page: Page): Promise<void> {
     }
   };
   await serve(page, answers({ "/daily/rewards": rewards }));
+  await servePuzzles(page);
   await page.goto("/");
   await page.locator(".lobbyDailyButton[data-claimable]").click();
 }
@@ -307,6 +326,15 @@ test("the Domino Tree: its third step, with three fruits to collect", async ({ p
   await expect(page.locator(".treeFruit")).toHaveCount(3);
   await settle(page);
   await page.screenshot({ path: `${dir}/domino-tree.png` });
+});
+
+test("README: a puzzle of the day, answered: what each tile would have brought, and why (daily-puzzles)", async ({ page }) => {
+  await openDailyRewards(page);
+  await page.getByRole("tab", { name: "Puzzles" }).click();
+  await page.locator(".pzBody[aria-label='1-1']").click();
+  await expect(page.locator(".dailyWindow").getByText("found it")).toBeVisible();
+  await settle(page);
+  await page.screenshot({ path: `${dir}/daily-puzzles.png` });
 });
 
 /**
@@ -974,6 +1002,32 @@ const LEAGUE_CARD: league.LeaguePlayerCard = {
 /** The best of the site, by invented names: what each has won and lost, and the badge that gives. */
 const RANKED = [["ShadowFox", 12, 2], ["LunaVega", 14, 3], ["MaxThunder", 16, 4], ["DariusElm", 12, 3], ["PixelMaya", 14, 4], ["NoraKvist", 9, 3], ["OttoBrandt", 7, 3], ["KiraNovak", 9, 4], ["LeoFalcone", 11, 5], ["ZaraHolt", 13, 6], ["RhysMorgan", 11, 6], ["EvaCastellano", 9, 5]] as const;
 
+/** The week of the Analyst, by the same names and the player's: how many rounds of each were judged, and the points lost in one. */
+const JUDGED = ([["LunaVega", 5, 112, 3.4], ["NoraKvist", 13, 84, 3.9], ["OttoBrandt", 7, 147, 4.2], ["Marta", 1, 63, 4.6], ["ShadowFox", 2, 98, 5.1], ["KiraNovak", 9, 56, 5.5], ["PixelMaya", 10, 77, 6.2], ["RhysMorgan", 12, 42, 6.8], ["ZaraHolt", 14, 91, 7.3], ["LeoFalcone", 4, 38, 8.1]] as const).map(([username, face, rounds, score], nth) => ({ place: nth + 1, publicKey: username === PLAYER.username ? PLAYER.publicKey : keyOf(username), username, avatar: avatarOf(face), rounds, score }));
+const ANALYST_WEEK: AnalystWeek = {
+  ...{ shown: "this", week: league.weekOf(WEDNESDAY), endsAt: Date.UTC(2026, 11, 21), serverNow: WEDNESDAY, isFinal: false, isPaused: false, leastRounds: ANALYST_CONFIG.leastRounds },
+  top: JUDGED,
+  winners: [JUDGED[1]!, JUDGED[4]!, JUDGED[0]!].map((row, nth) => ({ ...row, place: nth + 1 })),
+  me: { status: "listed", row: JUDGED.find(({ publicKey }) => publicKey === PLAYER.publicKey)! }
+};
+
+/** The teams by invented names, the player's among them: the parts of each crest, the level, the members, the rating, and the place of Monday. */
+const RATED = ([
+  ["Iron Lions", "IRON", ["round", "chevron", "lion", "sapphire", "silver", "silver"], 27, 10, 1_242, 1],
+  [TEAM.name, TEAM.tag, TEAM.crest, TEAM.level, TEAM.members.length, 1_231, 3],
+  ["Red Dragons", "RED", ["kite", "stripes", "dragon", "ruby", "gold", "copper"], 24, 9, 1_226, 2],
+  ["Night Wolves", "WOLF", ["hexagon", "bend", "wolf", "midnight", "silver", "obsidian"], 19, 10, 1_187, 4],
+  ["Phoenix Rising", "PHX", ["french", "rays", "phoenix", "copper", "gold", "gold"], 16, 7, 1_164, 6],
+  ["Clover Club", "LUCK", ["spanish", "quarterly", "clover", "emerald", "ivory", "malachite"], 14, 8, 1_139, 5],
+  ["Deep Blue", "DEEP", ["banner", "per-fess", "shark", "turquoise", "midnight", "silver"], 11, 6, 1_102, 7],
+  ["Seven Ravens", "RVN", ["heater", "per-pale", "raven", "amethyst", "black", "gold"], 9, 5, 1_078, null],
+  ["Lightning Six", "SIX", ["lozenge", "cross", "lightning", "black", "gold", "copper"], 6, 4, 1_021, 8]
+] as const).map(([name, tag, crest, level, members, rating, rank]) => ({ teamId: tag === TEAM.tag ? TEAM.teamId : `team-${tag}`, name, tag, crest: typeof crest === "string" ? crest : crestOf(crest!), level, members, rating, rank }));
+function crestOf([shield, pattern, figure, ground, accent, frame]: readonly [CrestDesign["shield"], CrestDesign["pattern"], CrestDesign["figure"], CrestDesign["ground"], CrestDesign["accent"], CrestDesign["frame"]]): string {
+  return crestCode({ shield, pattern, figure, ground, accent, frame });
+}
+const TEAM_TABLE: TeamTable = { teams: RATED, own: { ...RATED[1]!, place: 2 } };
+
 test.describe("windows, twice as sharp", () => {
   test.use({ deviceScaleFactor: 2 });
 
@@ -985,10 +1039,25 @@ test.describe("windows, twice as sharp", () => {
     await page.screenshot({ path: `${dir}/${name}.png`, clip: { x: x - 6, y: y - 6, width: width + 12, height: height + 12 } });
   }
 
+  test("README: the leaderboard's tabs Analyst and Teams (leaderboard-analyst, leaderboard-teams)", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockCup(page, STATES.notRegistered);
+    await serve(page, answers({ "/auth/leaderboard": { entries: [], me: { status: "unranked", gamesPlayed: 0 }, minGames: 10 }, "/review/week": ANALYST_WEEK, "/teams/table": TEAM_TABLE }));
+    await page.goto("/");
+    await page.locator(".lobbyLeaderboardButton").click();
+    const window = page.locator(".leaderboardDialog");
+    for (const [tab, name, rows] of [["Analyst", "leaderboard-analyst", JUDGED.length], ["Teams", "leaderboard-teams", RATED.length]] as const) {
+      await window.getByRole("tab", { name: tab, exact: true }).click();
+      await expect(window.locator(".leaderboardTable .leaderboardRow:not(.leaderboardHead)")).toHaveCount(rows);
+      await settle(page);
+      await windowOf(page, ".leaderboardDialog", name);
+    }
+  });
+
   test("README: the leaderboard, the settings and the rules", async ({ page }) => {
     const entries = RANKED.map(([username, wins, losses], nth) => ({ rank: nth + 1, publicKey: keyOf(username), username, avatar: avatarOf(nth + 1), wins, losses, gamesPlayed: wins + losses, winRate: wins / (wins + losses), language: "en" }));
     await mockCup(page, STATES.guest);
-    await serve(page, { "/auth/leaderboard": { entries, me: { status: "anonymous" }, minGames: 10 } });
+    await serve(page, { "/auth/leaderboard": { entries, me: { status: "anonymous" }, minGames: 10 }, "/review/week": { ...ANALYST_WEEK, me: null }, "/teams/table": { ...TEAM_TABLE, own: null } });
     // The settings are seen as far as the switch for the notices of a team.
     for (const [button, part, name, height] of [[".lobbyLeaderboardButton", ".leaderboardDialog", "leaderboard", 800], [".lobbySettingsButton", ".settingsDialog", "settings", 836], [".lobbyHelpButton", ".rulesDialog", "rules-singleplayer", 800]] as const) {
       await page.setViewportSize({ width: 1280, height });

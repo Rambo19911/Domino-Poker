@@ -415,5 +415,5 @@ export const ro = {
   rulesDisband: "Doar căpitanul poate desființa echipa. Se închide după {days} zile: atunci fiecare membru primește o parte egală din vistierie, puținele monede rămase dispar, iar cristalul se pierde.",
   rulesDisbandUntil: "Până atunci totul funcționează normal, iar căpitanul poate anula decizia.",
   rulesDisbandSave: "Orice alt membru poate salva echipa: atunci pleacă doar cel care a desființat-o. Până în ziua în care echipa s-ar fi închis, căpitanul nu poate face plăți din vistierie.",
-  rulesRating: "Ratingul unei echipe este media ratingurilor membrilor care erau în echipă luni la {clock} UTC. Între două echipe la egalitate, cea cu nivelul mai mare al cristalului se clasează prima. Clasamentul afișează echipele cu cel puțin {members} membri. O echipă în care nimeni nu a mai intrat de {days} zile este exclusă."
+  rulesRating: "Ratingul unei echipe este media ratingurilor membrilor care erau în echipă luni la {clock} UTC. Între două echipe la egalitate, cea cu nivelul mai mare al cristalului se clasează prima. Clasamentul afișează echipele cu cel puțin {members} membri. O echipă în care nimeni nu a mai intrat de {days} zile este exclusă. Primele trei echipe din clasamentul de luni poartă o cunună de lauri pe blazon în acea săptămână."
 } as const satisfies TeamsMessages;

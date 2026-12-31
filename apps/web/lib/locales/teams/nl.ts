@@ -406,5 +406,5 @@ export const nl = {
   rulesDisband: "Alleen de aanvoerder kan het team opheffen. Het sluit na {days} dagen: dan krijgt elk lid een gelijk deel van de kas, verdwijnen de paar overgebleven munten en is het kristal weg.",
   rulesDisbandUntil: "Tot die tijd werkt alles zoals gewoonlijk en kan de aanvoerder de opheffing intrekken.",
   rulesDisbandSave: "Elk ander lid kan het team redden: dan vertrekt alleen degene die het heeft opgeheven. Tot de dag waarop het team zou zijn gesloten, kan de aanvoerder geen munten uitkeren.",
-  rulesRating: "De rating van een team is het gemiddelde van de ratings van de leden die op maandag om {clock} UTC in het team zaten. Bij een gelijke stand staat het team met het hogere kristallevel hoger. De ranglijst toont teams met minstens {members} leden. Een team waarvan al {days} dagen niemand hier is geweest, wordt weggelaten."
+  rulesRating: "De rating van een team is het gemiddelde van de ratings van de leden die op maandag om {clock} UTC in het team zaten. Bij een gelijke stand staat het team met het hogere kristallevel hoger. De ranglijst toont teams met minstens {members} leden. Een team waarvan al {days} dagen niemand hier is geweest, wordt weggelaten. De drie teams die op maandag bovenaan staan, dragen die week een lauwerkrans om hun wapenschild."
 } as const satisfies TeamsMessages;

@@ -38,7 +38,7 @@ export const hu = {
   back: "Vissza",
   logIn: "Jelentkezz be a fejtörők megoldásához",
   alreadyAnswered: "Erre a fejtörőre már válaszoltál.",
-  failed: "Nem sikerült elmenteni a válaszod. Próbáld újra.",
+  failed: "A válaszod nem érkezett meg. Próbáld újra.",
   loadFailed: "Nem sikerült betölteni a fejtörőket.",
   counting: "Az előző hét kiértékelése folyamatban.",
   paused: "A rangsorolás szünetel.",

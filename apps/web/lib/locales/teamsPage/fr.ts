@@ -12,6 +12,7 @@ export const fr = {
   bankImageAlt: "Un coffre-fort ouvert rempli de pièces d'or, et d'autres répandues sur une table en marbre noir.",
   crystalImageAlt: "Un grand cristal violet avec une couronne dorée, entouré de plus petits cristaux bleus et verts, sur un socle en marbre noir.",
   bonusesImageAlt: "Un domino sur une table ronde en marbre noir : des cristaux violets, bleus et verts jaillissent tout autour.",
+  rankImageAlt: "Un podium en marbre noir avec les blasons de trois équipes : un hibou doré sur la plus haute marche sous une arche de dix dominos, un lion à gauche et un dragon à droite.",
   shareImageAlt: "Un grand cristal violet avec une couronne dorée sur un socle en marbre noir, entouré de petites images de ses dix bonus.",
   tableImageAlt: "L'écran Teams : la caisse, les demandes et les membres à gauche, le cristal avec ses dix bonus au centre et le chat de l'équipe à droite.",
   tableImageCaption: "L'écran Teams : la caisse et les membres, le cristal et le chat."

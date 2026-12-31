@@ -38,7 +38,7 @@ export const fi = {
   back: "Takaisin",
   logIn: "Kirjaudu sisään ratkaistaksesi pulmia",
   alreadyAnswered: "Olet jo vastannut tähän pulmaan.",
-  failed: "Vastaustasi ei tallennettu. Yritä uudelleen.",
+  failed: "Vastauksesi ei mennyt perille. Yritä uudelleen.",
   loadFailed: "Pulmia ei voitu ladata.",
   counting: "Viime viikon tuloksia lasketaan.",
   paused: "Sijoituslista on tauolla.",

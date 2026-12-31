@@ -1,6 +1,6 @@
 import { TRUMPS } from "@domino-poker/core";
 import { FIVES_CONFIG } from "@domino-poker/core/classic";
-import { CRYSTAL_BACK, CRYSTAL_BONUSES, CRYSTAL_LEVELS, FRIENDS_CONFIG, INVITE_COINS, league, PYRAMID_CLEAR_COINS, TEAM_CONFIG, TEAM_PRICE, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
+import { ANALYST_CONFIG, CRYSTAL_BACK, CRYSTAL_BONUSES, CRYSTAL_LEVELS, FRIENDS_CONFIG, INVITE_COINS, league, PUZZLE_COINS, PUZZLE_CONFIG, PYRAMID_CLEAR_COINS, TEAM_CONFIG, TEAM_PRICE, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PUBLIC_DOCUMENTS } from "../lib/publicDocuments";
@@ -525,6 +525,39 @@ describe("The weekly league on the public pages", () => {
       expect(getHome(locale).sections[2]?.paragraphs.at(-1), locale).toContain(card);
       expect(getHowToPlay(locale).steps[0]?.body, locale).toContain(howTo);
       expect(getScreenshots(locale).find(({ slug }) => slug === SCREENSHOT_FILES.lobby.slug)?.alt, locale).toContain(sign);
+    }
+  });
+});
+
+describe("The puzzles and the leaderboard on the public pages", () => {
+  const said = {
+    en: { daily: "Daily Rewards", board: "Leaderboard", after: "Weekly League", fact: "Daily puzzles", tab: "Puzzles", same: "the same for everybody", alike: "right or wrong", practice: "practise", laurel: "laurel", soon: /letter|soon/iu },
+    lv: { daily: "Ikdienas balvas", board: "Tops", after: "Nedēļas līga", fact: "Dienas mīklas", tab: "Mīklas", same: "visiem vienād", alike: "pareizas vai nepareizas", practice: "trenēties", laurel: "lauru", soon: /vēstul|drīzumā/iu }
+  };
+
+  it("tell of the puzzles of the day: where they are, what they pay, the practice after them and the title", () => {
+    expect(PUZZLE_CONFIG.aDay).toBe(3);
+    for (const locale of INDEXED_LOCALES) {
+      const { daily, fact, tab, same, alike, practice, soon } = said[locale];
+      const home = getHome(locale).sections.find(({ heading }) => heading === daily)!.paragraphs.join(" ");
+      for (const words of [tab, same, alike, practice, formatNumber(locale, PUZZLE_COINS), `${PUZZLE_CONFIG.titleAt} `, "The Solver"]) expect(home, locale).toContain(words);
+      expect(home, locale).not.toMatch(soon);
+      expect(getAbout(locale).facts.map(({ label }) => label), locale).toContain(fact);
+    }
+  });
+
+  it("tell of the three tables, after the league: what the Analyst counts and how many rounds a place needs, and which teams wear a laurel", () => {
+    for (const locale of INDEXED_LOCALES) {
+      const { board, after, laurel, soon } = said[locale];
+      const { sections } = getHome(locale);
+      const headings = sections.map(({ heading }) => heading);
+      expect(headings.indexOf(board), locale).toBe(headings.indexOf(after) + 1);
+      const home = sections.find(({ heading }) => heading === board)!.paragraphs;
+      expect(home, locale).toHaveLength(3);
+      for (const words of ["Analyst", "Match Analyst", "Domino Poker", `${ANALYST_CONFIG.leastRounds} `]) expect(home[1], locale).toContain(words);
+      for (const words of ["Teams", `${TEAM_CONFIG.rankedMembers} `, laurel]) expect(home[2], locale).toContain(words);
+      expect(home.join(" "), locale).not.toMatch(soon);
+      expect(getAbout(locale).facts.map(({ label }) => label), locale).toContain(board);
     }
   });
 });

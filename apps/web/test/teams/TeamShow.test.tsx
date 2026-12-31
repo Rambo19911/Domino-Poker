@@ -10,7 +10,7 @@ import { after, endWorld, later, missing, pictures, picturesCome, startWorld, wo
 /** The presentation for who is in no team: scenes that go round, words that go with the pictures, and what is there where nothing may move. */
 
 const t = teamTexts("en");
-const [crest, bank, crystal, bonuses] = SCENES as readonly [Scene, Scene, Scene, Scene];
+const [crest, bank, crystal, bonuses, rank] = SCENES as readonly [Scene, Scene, Scene, Scene, Scene];
 const SCENE = 3_900;
 const LEAVES = 420;
 const play = vi.fn();
@@ -50,13 +50,14 @@ afterEach(() => {
   endWorld();
 });
 
-it("tells of what the game has: the crest, the bank, the crystal and what it opens, and nothing else", () => {
+it("tells of what the game has: the crest, the bank, the crystal, what it opens and the ranking, and nothing else", () => {
   const words = teamMessagesOf("en");
   expect(SCENES.map((scene) => scene.words(t))).toEqual([
     [words.showCrest, words.showCrestMore],
     [words.showBank, words.showBankMore],
     [words.showCrystal, words.showCrystalMore],
-    [words.showBonuses, "The crystal opens one with each level from 21 on."]
+    [words.showBonuses, "The crystal opens one with each level from 21 on."],
+    [words.showRank, words.showBonusesMore]
   ]);
   // The film is the one that a member sees of Crystal Slam.
   expect([bonuses.film, bonuses.poster]).toEqual(["/assets/teams/films/B25-crystal-slam.avif", "/assets/teams/films/B25-crystal-slam-poster.webp"]);
@@ -67,9 +68,10 @@ describe("its scenes", () => {
     [2, ["Ten players,", "One bank"]],
     [3, ["Ten players,", "One bank", "A crystal that pays"]],
     [4, ["Ten players,", "One bank", "A crystal that pays", "Bonuses nobody"]],
-    [5, ["Ten players,", "One bank", "A crystal that pays", "Bonuses nobody", "fifth"]]
+    [5, ["Ten players,", "One bank", "A crystal that pays", "Bonuses nobody", "Above"]],
+    [6, ["Ten players,", "One bank", "A crystal that pays", "Bonuses nobody", "Above", "sixth"]]
   ])("go round, %i of them, and each has a bar", async (count, names) => {
-    show([...SCENES, another("fifth", "whip")].slice(0, count));
+    show([...SCENES, another("sixth", "depth")].slice(0, count));
     expect(await goRound(count + 1)).toEqual([...names, names[0]]);
     expect(bars()).toHaveLength(count);
   });
@@ -90,10 +92,13 @@ describe("its scenes", () => {
     expect([lines(), on()!.querySelector(".tmSceneMore")!.textContent]).toEqual([["Bonuses nobody", "can buy"], "The crystal opens one with each level from 21 on."]);
     await later(SCENE);
     await picturesCome();
+    expect([lines(), on()!.querySelector(".tmSceneMore")!.textContent]).toEqual([["Above", "all teams"], t("showBonusesMore")]);
+    await later(SCENE);
+    await picturesCome();
     expect(lines()).toEqual(["Ten players,", "one crest"]);
-    expect(world.made).toEqual(["blob:1", "blob:2", "blob:3", "blob:4", "blob:5"]);
+    expect(world.made).toEqual(["blob:1", "blob:2", "blob:3", "blob:4", "blob:5", "blob:6"]);
     // Each file came once, while the scene before it was seen.
-    expect(world.asked).toEqual([crest.film, bank.film, crystal.film, bonuses.film]);
+    expect(world.asked).toEqual([crest.film, bank.film, crystal.film, bonuses.film, rank.film]);
   });
 
   it.each([
@@ -105,7 +110,7 @@ describe("its scenes", () => {
     expect(document.querySelector<HTMLElement>(".tmShow")!.style.getPropertyValue("--longest")).toBe(String(signs));
   });
 
-  it("change sides, and come and go each in a way of its own", async () => {
+  it("change sides, and none comes as the one before it", async () => {
     show();
     await picturesCome();
     const first = on()!;
@@ -126,6 +131,8 @@ describe("its scenes", () => {
     await later(SCENE);
     await picturesCome();
     expect([on()!.dataset.side, on()!.dataset.way]).toEqual(["left", "rise"]);
+    const ways = SCENES.map(({ way }) => way);
+    expect(ways.filter((way, nth) => way === ways[(nth + 1) % ways.length]), "round and round").toEqual([]);
   });
 
   it("wait for the next one where they are: nothing is ever empty", async () => {
@@ -205,7 +212,27 @@ describe("the number beside a scene", () => {
     expect(tally()).toBe(String(CRYSTAL_BONUSES.length));
   });
 
-  it.each([[0, "10 / 10"], [1, "25,000,000"], [2, "Level 30"], [3, "10"]])("is at its end at once where nothing moves (scene %i)", async (nth, seen) => {
+  it("goes with the team that climbs, from the twelfth place to the first", async () => {
+    show([rank]);
+    await picturesCome();
+    await later(300);
+    expect(tally()).toBe("# 12");
+    await later(1_800);
+    expect(tally()).toBe("# 1");
+    // It begins to climb when the step does, half-way it is seventh, and first only when it is on top.
+    expect([350, 1_200, 2_040, 2_050].map((ms) => rank.tally.at(ms))).toEqual([12, 7, 2, 1]);
+  });
+
+  it("is at the first place before the words say so, and what they mean is there while the team climbs", async () => {
+    show([rank]);
+    await picturesCome();
+    const comesAt = (part: string) => [...on()!.querySelectorAll<HTMLElement>(part)].map((one) => parseInt(one.style.getPropertyValue("--at"), 10));
+    expect(Math.min(...comesAt(".tmSceneLines i"))).toBeGreaterThanOrEqual(2_050);
+    expect(Math.max(...comesAt(".tmSceneLines i"))).toBeLessThan(2_600);
+    expect(comesAt(".tmSceneMore")[0]).toBeLessThan(1_300);
+  });
+
+  it.each([[0, "10 / 10"], [1, "25,000,000"], [2, "Level 30"], [3, "10"], [4, "# 1"]])("is at its end at once where nothing moves (scene %i)", async (nth, seen) => {
     world.lessMotion = true;
     show([SCENES[nth]!]);
     await picturesCome();
@@ -217,7 +244,7 @@ describe("a bar", () => {
   it("brings its scene at once, with the click of a button, and the round goes on from there", async () => {
     show();
     await picturesCome();
-    expect([bars().map((bar) => bar.getAttribute("aria-label")), current()]).toEqual([["Ten players, one crest", "One bank for all", "A crystal that pays every day", "Bonuses nobody can buy"], [0]]);
+    expect([bars().map((bar) => bar.getAttribute("aria-label")), current()]).toEqual([["Ten players, one crest", "One bank for all", "A crystal that pays every day", "Bonuses nobody can buy", "Above all teams"], [0]]);
     await later(1_000);
     fireEvent.click(bars()[1]!);
     await picturesCome();
@@ -229,6 +256,9 @@ describe("a bar", () => {
     await later(SCENE);
     await picturesCome();
     expect([lines()[0], current()]).toEqual(["Bonuses nobody", [3]]);
+    await later(SCENE);
+    await picturesCome();
+    expect([lines()[0], current()]).toEqual(["Above", [4]]);
     await later(SCENE);
     await picturesCome();
     expect([lines()[0], current()]).toEqual(["Ten players,", [0]]);
@@ -312,7 +342,7 @@ describe("where no film can be shown", () => {
   ])("the last pictures stand there with their words, one after another (%s), and no film is asked for", async (_, given) => {
     given();
     show();
-    expect(await goRound(5)).toEqual(["Ten players,", "One bank", "A crystal that pays", "Bonuses nobody", "Ten players,"]);
+    expect(await goRound(6)).toEqual(["Ten players,", "One bank", "A crystal that pays", "Bonuses nobody", "Above", "Ten players,"]);
     expect([world.asked, world.made]).toEqual([[], []]);
     expect(pictures(), "the next one waits until its picture is there").toEqual([crest.poster, bank.poster]);
     expect(on()!.dataset.moves, "nothing flies").toBeUndefined();

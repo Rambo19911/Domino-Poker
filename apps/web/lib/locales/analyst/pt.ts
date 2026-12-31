@@ -38,7 +38,7 @@ export const pt = {
   back: "Voltar",
   logIn: "Inicia sessão para resolver enigmas",
   alreadyAnswered: "Já respondeste a este enigma.",
-  failed: "A tua resposta não foi guardada. Tenta outra vez.",
+  failed: "A tua resposta não foi recebida. Tenta novamente.",
   loadFailed: "Não foi possível carregar os enigmas.",
   counting: "A semana passada está a ser contabilizada.",
   paused: "A classificação está em pausa.",

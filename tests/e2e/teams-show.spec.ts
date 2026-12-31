@@ -15,12 +15,12 @@ const FULL_HD = { width: 1920, height: 1080 };
 const SMALL_PHONE = { width: 360, height: 640 };
 const t = teamTexts("en");
 const CODES = locales.map(({ code }) => code as Locale);
-const linesOf = (code: Locale): readonly string[] => (["showCrest", "showBank", "showCrystal", "showBonuses"] as const).flatMap((key) => teamMessagesOf(code)[key].split("|"));
+const linesOf = (code: Locale): readonly string[] => (["showCrest", "showBank", "showCrystal", "showBonuses", "showRank"] as const).flatMap((key) => teamMessagesOf(code)[key].split("|"));
 /** The three languages with the longest lines. */
 const LONGEST = [...CODES].sort((a, b) => Math.max(...linesOf(b).map((line) => line.length)) - Math.max(...linesOf(a).map((line) => line.length))).slice(0, 3);
 
-/** How each scene comes, by which it is told from the others. */
-const WAYS = ["fall", "depth", "whip", "rise"] as const;
+/** How each scene comes, by which it is told from the one before it. */
+const WAYS = ["fall", "depth", "whip", "rise", "whip"] as const;
 
 /** The films the page has asked for. */
 async function open(page: Page, { moves = false, ...visitor }: Visitor & { readonly moves?: boolean }): Promise<{ readonly films: readonly string[] }> {
@@ -109,7 +109,7 @@ test.describe("with less motion", () => {
   for (const size of [LAPTOP, PHONE])
     test(`the last pictures stand there with their words, one after another, and no film is asked for (${size.width}x${size.height})`, async ({ page }) => {
       const { films } = await open(page, { size, moves: true });
-      for (const lines of [t("showCrest"), t("showBank"), t("showCrystal"), t("showBonuses"), t("showCrest")]) {
+      for (const lines of [t("showCrest"), t("showBank"), t("showCrystal"), t("showBonuses"), t("showRank"), t("showCrest")]) {
         await expect(on(page).locator(".tmSceneLines")).toHaveText(lines.replace("|", " "), { timeout: 10_000 });
         await expect(picture(page)).toHaveAttribute("src", /-poster\.webp$/u);
       }
@@ -131,7 +131,7 @@ test.describe("with motion", () => {
     await open(page, { size: LAPTOP, moves: true });
     const moved = page.evaluate(async () => {
       const found = new Set<string>();
-      const until = performance.now() + 17_000;
+      const until = performance.now() + 21_000;
       while (performance.now() < until) {
         for (const animation of document.querySelector(".tmPresents")!.getAnimations({ subtree: true })) {
           const frames = (animation.effect as KeyframeEffect).getKeyframes();
@@ -141,7 +141,7 @@ test.describe("with motion", () => {
       }
       return [...found].sort();
     });
-    for (const [way, sum] of [["fall", "10 / 10"], ["depth", "25,000,000"], ["whip", "Level 30"], ["rise", "10"], ["fall", "10 / 10"]] as const) {
+    for (const [way, sum] of [["fall", "10 / 10"], ["depth", "25,000,000"], ["whip", "Level 30"], ["rise", "10"], ["whip", "# 1"], ["fall", "10 / 10"]] as const) {
       await expect(on(page)).toHaveAttribute("data-way", way, { timeout: 10_000 });
       await expect(picture(page)).toHaveAttribute("src", /^blob:/u);
       await expect(on(page).locator(".tmTally")).toHaveText(sum, { timeout: 3_800 });
@@ -171,7 +171,7 @@ test.describe("with motion", () => {
     test(`the last pictures and the words are there when the films ${how}`, async ({ page }) => {
       await page.route(/\/teams\/films?\/.*\.avif$/u, (route) => (answer === null ? undefined : route.fulfill(answer)));
       await open(page, { size: LAPTOP, moves: true });
-      for (const [way, lines] of [["fall", t("showCrest")], ["depth", t("showBank")], ["whip", t("showCrystal")], ["rise", t("showBonuses")], ["fall", t("showCrest")]] as const) {
+      for (const [way, lines] of [["fall", t("showCrest")], ["depth", t("showBank")], ["whip", t("showCrystal")], ["rise", t("showBonuses")], ["whip", t("showRank")], ["fall", t("showCrest")]] as const) {
         await expect(on(page)).toHaveAttribute("data-way", way, { timeout: 10_000 });
         await expect(on(page).locator(".tmSceneLines")).toBeVisible();
         await expect(on(page).locator(".tmSceneLines")).toHaveText(lines.replace("|", " "));

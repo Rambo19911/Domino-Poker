@@ -28,15 +28,20 @@ export interface Scene {
    * at its edges. `middle`: where the middle of its things is, in hundredths of its own width.
    */
   readonly place: { readonly left: number; readonly wide: number; readonly middle: number };
-  /** How it comes and goes, each in a way of its own. */
+  /** How it comes and goes: never as the scene before or after it. */
   readonly way: "fall" | "depth" | "whip" | "rise";
   /** The large words, the white line and the gold one parted by "|", and under them what they mean. */
   readonly words: (t: TeamTexts) => readonly [lines: string, more: string];
   readonly tally: Tally;
+  /** When the first of the large words comes down, if later than in other scenes: until then the film does not show what they say. */
+  readonly wordsFrom?: number;
 }
 
 /** How much of the way from one moment to the other has passed. */
 const passed = (ms: number, from: number, to: number): number => Math.max(0, Math.min(1, (ms - from) / (to - from)));
+
+/** The team stands on the highest step of the podium, so many ms after the first picture. */
+const ON_TOP = 2_050;
 
 /** What is told, in this order. A scene promises only what the game has. */
 export const SCENES: readonly Scene[] = [
@@ -71,6 +76,15 @@ export const SCENES: readonly Scene[] = [
     words: (t) => [t("showBonuses"), t("showWornMore", { first: FIRST_BONUS_LEVEL })],
     // The tile strikes at the first of these moments, and at the second all crystals stand.
     tally: { at: (ms) => Math.round(CRYSTAL_BONUSES.length * passed(ms, 1_030, 1_900)) }
+  },
+  {
+    ...FILMS.rank,
+    place: { left: 23.5, wide: 96, middle: 50 },
+    way: "whip",
+    words: (t) => [t("showRank"), t("showBonusesMore")],
+    // From the first of these moments to the second the team climbs to the highest step.
+    tally: { at: (ms) => 12 - Math.floor(11 * passed(ms, 350, ON_TOP)), before: () => "# " },
+    wordsFrom: ON_TOP
   }
 ];
 
@@ -231,8 +245,8 @@ const MORE_FROM = 760;
 const WORD_FALLS = 185;
 
 /** The words of each line, and when each comes down. */
-function timed(title: string): readonly (readonly { readonly word: string; readonly ms: number }[])[] {
-  let ms = WORDS_FROM;
+function timed(title: string, from = WORDS_FROM): readonly (readonly { readonly word: string; readonly ms: number }[])[] {
+  let ms = from;
   return title.split("|").map((line, row) =>
     line.split(" ").map((word) => {
       const at = ms + SECOND_LINE * row;
@@ -261,7 +275,7 @@ function SceneView({ showing, scene, t, locale, onBegin, onEnd, onLeft }: SceneV
   }, [stage]);
 
   const [title, more] = scene.words(t);
-  const lines = timed(title);
+  const lines = timed(title, scene.wordsFrom);
   const falls = lines.flat();
   const knocks = falls.map(({ ms }) => `tmKnock 200ms linear ${ms + WORD_FALLS}ms`).join();
   return (

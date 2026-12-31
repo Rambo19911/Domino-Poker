@@ -38,7 +38,7 @@ export const et = {
   back: "Tagasi",
   logIn: "Logi sisse, et mõistatusi lahendada",
   alreadyAnswered: "Oled sellele mõistatusele juba vastanud.",
-  failed: "Sinu vastust ei salvestatud. Proovi uuesti.",
+  failed: "Sinu vastus ei jõudnud kohale. Proovi uuesti.",
   loadFailed: "Mõistatusi ei õnnestunud laadida.",
   counting: "Eelmise nädala tulemusi arvutatakse.",
   paused: "Pingerida on peatatud.",

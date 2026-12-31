@@ -99,6 +99,16 @@ describe("the rules of Teams", () => {
     }
   });
 
+  it("say last what the laurel on a crest means, by the word the frame of a crest has for it", () => {
+    expect(read("en")).toMatch(/is left out\. The first three teams of Monday wear a laurel on their crest for that week\.$/u);
+    for (const { code } of locales) {
+      const rating = linesOf(rulesOf(code).find(({ id }) => id === "rating")!).at(-1)!;
+      expect(rating.split(/(?<=[.!?]) (?=\p{Lu})/u), code).toHaveLength(5);
+      // By its first letters: a language can bend its end.
+      expect(rating.toLowerCase(), code).toContain(teamMessagesOf(code).frameLaurel.slice(0, 3).toLowerCase());
+    }
+  });
+
   it("name the button for asking by the word that stands on it", () => {
     for (const { code } of locales) expect(teamMessagesOf(code).rulesRequests, code).toContain(teamMessagesOf(code).request);
   });

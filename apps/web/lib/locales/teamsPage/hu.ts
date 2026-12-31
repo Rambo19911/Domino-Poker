@@ -12,6 +12,7 @@ export const hu = {
   bankImageAlt: "Nyitott széf tele aranyérmékkel, és további érmék szétszóródva egy fekete márványasztalon.",
   crystalImageAlt: "Nagy lila kristály aranykoronával, körülötte kisebb kék és zöld kristályokkal, fekete márványtalapzaton.",
   bonusesImageAlt: "Dominókő egy kerek fekete márványasztalon: lila, kék és zöld kristályok robbannak szét körülötte.",
+  rankImageAlt: "Fekete márványdobogó három csapat címerével: a legfelső fokon arany bagoly tíz dominókőből álló ív alatt, balra oroszlán, jobbra pedig sárkány.",
   shareImageAlt: "Nagy lila kristály aranykoronával fekete márványtalapzaton, körülötte a tíz bónuszának kis képeivel.",
   tableImageAlt: "A Teams képernyője: bal oldalon a kassza, a kérelmek és a tagok, középen a kristály a tíz bónuszával, jobb oldalon pedig a csapatcsevegés.",
   tableImageCaption: "A Teams képernyője: kassza és tagok, a kristály és a csevegés."

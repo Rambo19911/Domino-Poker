@@ -406,5 +406,5 @@ export const hu = {
   rulesDisband: "Csak a kapitány oszlathatja fel a csapatot. A csapat {days} nap után bezár: ekkor minden tag ugyanakkora részt kap a kasszából, a megmaradó néhány érme megsemmisül, és a kristály elvész.",
   rulesDisbandUntil: "Addig minden a szokásos módon működik, és a kapitány vissza is vonhatja.",
   rulesDisbandSave: "Bármelyik másik tag megmentheti a csapatot: ekkor csak az lép ki, aki feloszlatta. Addig a napig, amikor a csapat bezárt volna, a kapitány nem adhat ki érméket.",
-  rulesRating: "A csapat értékszáma a tagjai értékszámának átlaga, azok alapján, akik hétfőn UTC szerint {clock}-kor a csapatban voltak. Két azonos értékszámú csapat közül a magasabb kristályszintű kerül előrébb. A ranglista a legalább {members} tagú csapatokat mutatja. Azok a csapatok, amelyekből {days} napja senki nem járt itt, nem szerepelnek rajta."
+  rulesRating: "A csapat értékszáma a tagjai értékszámának átlaga, azok alapján, akik hétfőn UTC szerint {clock}-kor a csapatban voltak. Két azonos értékszámú csapat közül a magasabb kristályszintű kerül előrébb. A ranglista a legalább {members} tagú csapatokat mutatja. Azok a csapatok, amelyekből {days} napja senki nem járt itt, nem szerepelnek rajta. A hétfői első három helyezett csapat azon a héten babérkoszorút visel a címerén."
 } as const satisfies TeamsMessages;

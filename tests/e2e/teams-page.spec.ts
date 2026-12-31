@@ -27,10 +27,10 @@ test.describe("the public page about Teams", () => {
     await expect(levels.getByRole("columnheader")).toHaveText(["Level", "Costs", "Days with a game", "Pays a day, at most"]);
     await expect(levels.getByRole("rowheader")).toHaveCount(TEAM_NUMBERS.crystal.levels.length);
     await expect(levels.getByRole("row").nth(1).locator("th, td")).toHaveText(["1", "1,000,000", "0", "10,000"]);
-    await expect(main.locator(".publicScene h2")).toHaveText(["Ten players, one crest", "One bank for all", "A crystal that pays every day", "Bonuses nobody can buy"]);
+    await expect(main.locator(".publicScene h2")).toHaveText(["Ten players, one crest", "One bank for all", "A crystal that pays every day", "Bonuses nobody can buy", "Above all teams"]);
     await expect(main.locator(".publicPlayCta a")).toHaveText("Open Teams");
     await expect(main.locator(".publicPlayCta a")).toHaveAttribute("href", "/#teams");
-    await seePictures(page, 5);
+    await seePictures(page, 6);
   });
 
   test("its contents lead to each section, and its language menu to the same page in another language", async ({ page }) => {
@@ -62,7 +62,7 @@ test.describe("the public page about Teams", () => {
         if (viewport.width <= 640) expect(words!.y, path).toBeGreaterThanOrEqual(picture!.y + picture!.height);
         else expect(words!.x + words!.width, path).toBeLessThanOrEqual(picture!.x);
       }
-      await seePictures(page, 5);
+      await seePictures(page, 6);
     });
   }
 });

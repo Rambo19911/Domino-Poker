@@ -57,7 +57,8 @@ function scenesOf(t: TeamTexts, page: TeamsPageTexts): readonly PageScene[] {
     scene(picture("crest", page("crestImageAlt")), t("showCrest"), t("showCrestMore")),
     scene(picture("bank", page("bankImageAlt")), t("showBank"), t("showBankMore")),
     scene(picture("crystal", page("crystalImageAlt")), t("showCrystal"), t("showCrystalMore")),
-    scene(picture("bonuses", page("bonusesImageAlt")), t("showBonuses"), t("showWornMore", { first: FIRST_BONUS_LEVEL }))
+    scene(picture("bonuses", page("bonusesImageAlt")), t("showBonuses"), t("showWornMore", { first: FIRST_BONUS_LEVEL })),
+    scene(picture("rank", page("rankImageAlt")), t("showRank"), t("showBonusesMore"))
   ];
 }
 

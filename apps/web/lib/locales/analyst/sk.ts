@@ -39,7 +39,7 @@ export const sk = {
   back: "Späť",
   logIn: "Prihláste sa a riešte hádanky",
   alreadyAnswered: "Na túto hádanku ste už odpovedali.",
-  failed: "Vaša odpoveď sa neuložila. Skúste to znova.",
+  failed: "Vašu odpoveď sa nepodarilo odoslať. Skúste to znova.",
   loadFailed: "Hádanky sa nepodarilo načítať.",
   counting: "Vyhodnocuje sa minulý týždeň.",
   paused: "Rebríček je pozastavený.",

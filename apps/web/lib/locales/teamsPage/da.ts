@@ -12,6 +12,7 @@ export const da = {
   bankImageAlt: "Et åbent pengeskab fuldt af guldmønter, med endnu flere spredt ud over et bord af sort marmor.",
   crystalImageAlt: "En stor violet krystal med en gylden krone og mindre blå og grønne krystaller omkring sig på en sokkel af sort marmor.",
   bonusesImageAlt: "En dominobrik på et rundt bord af sort marmor: violette, blå og grønne krystaller skyder ud omkring den.",
+  rankImageAlt: "Et podium af sort marmor med tre holds våbenskjolde: en gylden ugle på det øverste trin under en bue af ti dominobrikker, en løve til venstre og en drage til højre.",
   shareImageAlt: "En stor violet krystal med en gylden krone på en sokkel af sort marmor, og omkring den små billeder af dens ti bonusser.",
   tableImageAlt: "Teams-skærmen: kassen, anmodninger og medlemmer til venstre, krystallen med dens ti bonusser i midten og holdchatten til højre.",
   tableImageCaption: "Teams-skærmen: kasse og medlemmer, krystallen og chatten."

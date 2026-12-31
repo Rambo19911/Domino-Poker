@@ -415,5 +415,5 @@ export const lt = {
   rulesDisband: "Išformuoti komandą gali tik kapitonas. Ji užsidaro po {days} dienų: tada kiekvienas narys gauna vienodą iždo dalį, kelios likusios monetos pradingsta, o kristalo nelieka.",
   rulesDisbandUntil: "Iki tol viskas veikia kaip įprasta, o kapitonas gali sprendimą atšaukti.",
   rulesDisbandSave: "Bet kuris kitas narys gali išsaugoti komandą: tada išeina tik tas, kuris ją išformavo. Iki dienos, kai komanda būtų užsidariusi, kapitonas negali skirti monetų.",
-  rulesRating: "Komandos reitingas yra jos narių reitingų vidurkis, skaičiuojamas pagal tuos, kurie komandoje buvo pirmadienį {clock} UTC. Jei dviejų komandų reitingas vienodas, aukščiau rikiuojama ta, kurios kristalo lygis aukštesnis. Lyderių lentelėje rodomos komandos, turinčios bent {members} narius. Komanda, kurioje niekas nesilankė {days} dienų, nerodoma."
+  rulesRating: "Komandos reitingas yra jos narių reitingų vidurkis, skaičiuojamas pagal tuos, kurie komandoje buvo pirmadienį {clock} UTC. Jei dviejų komandų reitingas vienodas, aukščiau rikiuojama ta, kurios kristalo lygis aukštesnis. Lyderių lentelėje rodomos komandos, turinčios bent {members} narius. Komanda, kurioje niekas nesilankė {days} dienų, nerodoma. Pirmadienį pirmąsias tris vietas užėmusių komandų herbus tą savaitę puošia laurų vainikas."
 } as const satisfies TeamsMessages;

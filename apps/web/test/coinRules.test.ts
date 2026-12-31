@@ -1,6 +1,7 @@
-import { CRYSTAL_BACK, CRYSTAL_LEVELS, FRIENDS_CONFIG, INVITE_COINS, league, leagueReward, TEAM_PRICE } from "@domino-poker/shared";
+import { CRYSTAL_BACK, CRYSTAL_LEVELS, FRIENDS_CONFIG, INVITE_COINS, league, leagueReward, PUZZLE_COINS, PUZZLE_CONFIG, TEAM_PRICE } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
+import { dailyTexts } from "../lib/daily/texts";
 import { friendTexts } from "../lib/friends/texts";
 import { getAppStrings, locales } from "../lib/i18n";
 import { leagueTexts } from "../lib/league/texts";
@@ -94,6 +95,21 @@ describe("Gold-coin rules content (Phase 5)", () => {
     }
   });
 
+  it.each(locales.map(({ code }) => code))("the main rules say where the puzzles of the day are, and what all of them bring together: %s", (code) => {
+    const labels = getAppStrings(code);
+    const coins = getSpRulesSections(labels).find(({ title }) => title === labels.rulesCoinsTitle)?.body;
+    expect(coins).toContain(labels.rulesCoinsPuzzles);
+    expect(labels.rulesCoinsPuzzles).toMatch(new RegExp(`(?<!\\d)${formatNumber(code, PUZZLE_COINS).replace(".", "\\.")}(?!\\d)`, "u"));
+    // Without their last letters: a language can bend their ends.
+    for (const name of [dailyTexts(code)("dailyTitle"), dailyTexts(code)("dailyTabPuzzles")]) expect(labels.rulesCoinsPuzzles.toLowerCase()).toContain(name.slice(0, 4).toLowerCase());
+  });
+
+  it("the main rules say that the puzzles pay for right and wrong answers alike, once all are given, and that practice pays nothing", () => {
+    expect(en.rulesCoinsPuzzles).toMatch(/three puzzles.*all three are answered.*right or wrong\. Practice brings no coins\./u);
+    // The word is in the texts.
+    expect(PUZZLE_CONFIG.aDay).toBe(3);
+  });
+
   it("the coins for a friend come as gifts, and are there once a gift is opened", () => {
     expect(en.rulesCoinsInvite).toMatch(/gift.*open/iu);
     expect(lv.rulesCoinsInvite).toMatch(/dāvan.*atver/iu);
@@ -167,6 +183,14 @@ describe("Gold-coin rules content (Phase 5)", () => {
     }
     expect(getAbout("en").coinsNotes.join(" ")).toContain("5,000 (2-2), 10,000 (6-6)");
     expect(getAbout("lv").coinsNotes.join(" ")).toContain("un 50\u00a0000 (0-0)");
+  });
+
+  it("the public words about gold coins say what the puzzles of a day pay together, right or wrong, and that practice pays nothing", () => {
+    const says = { en: ["three puzzles of a day", "right or wrong", "Practice pays nothing"], lv: ["Dienas trīs mīklas", "pareizas vai nepareizas", "Par treniņu"] };
+    for (const locale of INDEXED_LOCALES) {
+      const coinsNote = getAbout(locale).coinsNotes[0];
+      for (const words of [...says[locale], formatNumber(locale, PUZZLE_COINS)]) expect(coinsNote, locale).toContain(words);
+    }
   });
 
   it("the public words about gold coins say what creating a team costs, and that coins in its bank stay with the team", () => {

@@ -11,6 +11,7 @@ export const en = {
   bankImageAlt: "An open safe full of gold coins, with more of them spilled on a table of black marble.",
   crystalImageAlt: "A large violet crystal with a golden crown, and smaller blue and green ones round it, on a stand of black marble.",
   bonusesImageAlt: "A domino tile on a round table of black marble: violet, blue and green crystals burst out round it.",
+  rankImageAlt: "A podium of black marble with the crests of three teams: a golden owl on the highest step under an arch of ten domino tiles, a lion on the left and a dragon on the right.",
   shareImageAlt: "A large violet crystal with a golden crown on a stand of black marble, and round it small pictures of its ten bonuses.",
   tableImageAlt: "The Teams screen: the bank, requests and members on the left, the crystal with its ten bonuses in the middle and the team chat on the right.",
   tableImageCaption: "The Teams screen: bank and members, the crystal, and the chat."

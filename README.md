@@ -12,7 +12,7 @@ with **Classic Domino**, the traditional block game, and **All Fives** in the sa
 Take on a strong AI offline, jump into real-time tables with up to four players, or enter the
 **Weekly Challenge**, a live knockout tournament every Saturday. Play a short game a day in the **Weekly League**, with
 the same tiles as everyone in your group. Clear the **Daily Pyramid**, a
-puzzle that is the same for everyone and new every day, turn the **Daily Wheel** for free
+puzzle that is the same for everyone and new every day, find the best tile in the three **puzzles of the day**, turn the **Daily Wheel** for free
 after a finished game, and grow a **Domino Tree** that gives coins on the days you play. Earn gold coins, share a bank,
 a crest and a growing crystal with a **team** of up to ten, climb a global leaderboard, unlock animated themes, and play in your own language — all in a fast,
 installable web app that works on desktop and mobile. One tap on the lobby wheel switches the
@@ -76,12 +76,15 @@ but the bidding, scoring, and special-tile rules here are their own thing.
 - 🔺 **The Daily Pyramid.** A puzzle for one player: take away pairs of free tiles that make 12
   until all 28 are gone. Everyone gets the same deal each day, every deal can be cleared, and the
   best of the day are on one list. Practise on as many new pyramids as you like, also as a guest.
+- 🧩 **Three puzzles a day.** A position from a game: choose the tile to play, and see what each tile would have brought, and why. They are
+  the same for everyone, and all three pay 1,000 coins, right or wrong. Then practise on others for as long as you like.
 - 💡 **An advisor that grows with you.** The Sage, the store's move advisor, comes in five levels.
   The first three give one, two or three hints per round, in single-player and multiplayer; in a
   multiplayer room a small light bulb by your avatar shows the whole table how many you have used.
   The Sage advises what brings the most points, not only what lands your bid. **Match Analyst** judges every bid and every tile of a
   finished game: how many points you lost and where, what was better and why, and which mistakes
-  repeat over your last games. A game of the Weekly League opens there once its day is over. **Grandmaster Lab** shows your bids, your win rate week by week and your results
+  repeat over your last games. In the last two rounds of a game it judges by the final place, not by the points. A multiplayer game that the server has already looked at opens at once,
+  and so does one of the Weekly League once its day is over. **Grandmaster Lab** shows your bids, your win rate week by week and your results
   against every bot.
 - 🎰 **Domino Slots.** A 5×3 slot machine with 11 paylines and domino symbols, played with
   the same gold coins. Every spin is decided on the server.
@@ -108,8 +111,8 @@ but the bidding, scoring, and special-tile rules here are their own thing.
 - 💬 **Reactions and gifts.** At every online table you can send an emoji or a sticker, or give a
   player one of sixteen gifts, from an espresso to a crown. Hide them all, or mute one player.
 - 🏆 **Profiles, leaderboard & stats.** Pick an avatar, earn a title, and track your lifetime
-  record. A tap on any player's picture opens their card with their team, their level in the Weekly League, their rating and up to twelve trophies. A global leaderboard ranks the best players, and a personal statistics panel breaks
-  down your bidding accuracy and finishing positions. Of multiplayer, both count only games of four registered players.
+  record. A tap on any player's picture opens their card with their team, their level in the Weekly League, their rating and up to twelve trophies. The [leaderboard](#the-leaderboard) ranks players by their wins, players by how few points they lose through mistakes, and teams. A personal statistics panel breaks
+  down your bidding accuracy and finishing positions. Of multiplayer, the statistics and the table of wins count only games of four registered players.
 - 🗣️ **Play in 21 languages.** A new player is met in the browser's language; the full UI is localized, and every chat, in the lobby, at
   the tables and in a team, can be **translated live** so players understand each other.
 - 📰 **What's new.** The scroll in the lobby's top bar lists the versions with their dates;
@@ -196,6 +199,7 @@ shown what a team is, or the one a leader's link leads to.
   against bots and in the Boss Arena. Once each round, in your own turn, you open one hidden tile of any other player. You and
   the members of your team at the table see it until it is played. Its owner sees which tile was opened, and everybody
   else only that one was.
+- **The ranking.** The [leaderboard](#the-leaderboard) has a tab for teams. The first three of Monday wear a laurel on their crest for that week.
 - **Requests.** Ask for coins and say what for. The leader gives them, gives less or declines; a request without
   an answer ends after 7 days.
 - **The chat** also tells what has happened in the team. A short notice over any screen brings the news;
@@ -346,12 +350,12 @@ shows.
 ### The Daily Wheel
 
 The calendar button in the lobby opens **Daily Rewards**: the wheel, the [Domino Tree](#the-domino-tree),
-and the daily and weekly tasks.
+the [puzzles of the day](#the-puzzles-of-the-day) and the daily and weekly tasks.
 It is for registered accounts.
 
 - **A spin for a game.** Finish a game of Domino Poker, Classic Domino or All Fives, the day's
   pyramid, the day's game of the Weekly League or a Weekly Challenge table, and you get a free spin, win or lose. The first three games of a day count.
-  Slots and practice pyramids do not, nor does an online room you left before its end.
+  Slots, puzzles and practice pyramids do not, nor does an online room you left before its end.
 - **The prizes.** All 12 fields have the same chance. Ten pay from 1,000 to 6,000 coins, the arrows pay
   500 and spin again, and 0-0 opens the inner ring, where eight equal fields pay 5,000 to 50,000.
   On average a spin pays 3,325 coins.
@@ -382,6 +386,33 @@ The tree has its own tab in **Daily Rewards**, also for registered accounts only
   sold back or undone, and the game says so before you pay.
 - **On your player card.** The tree stands beside your name, for everyone who opens the card.
 
+### The puzzles of the day
+
+They have their own tab in **Daily Rewards**, also for registered accounts only.
+
+- **Three a day**, new at 00:00 UTC and the same for everyone. Each is a position from a game with one best tile, by the points that it brings on average.
+- **The answer** comes at once: what each tile would have brought, why yours was worse, and how many players found the best one. The first answer
+  counts.
+- **1,000 coins** once all three are answered, right or wrong. A day that has passed cannot be answered any more.
+- **The Solver** is a title that coins can't buy: it comes with 100 right answers. The tab counts them, and your best run of days with all
+  three right.
+- **Practice** opens after the third: one puzzle after another, without coins, and it does not count.
+
+### The leaderboard
+
+It has three tabs, for guests too.
+
+- **Players** are ranked by the share of multiplayer games they have won, from 10 games up.
+- **Analyst** ranks players by how few points they lose in a round, this week and last week. Match Analyst reviews every game of Domino Poker in
+  the online rooms and in the Weekly League, whether you own it or not.
+  - A place needs 35 rounds in the week. A round counts if you played it from the bid to the last tile; what you lost in one that you left counts all the same.
+  - What the clock played for you counts too. In the last two rounds of a game the final place counts before the points, but not in the league.
+  - With few rounds your number stands closer to the average of all players.
+  - The week begins on Monday at 00:00 UTC, and its table is final on the Tuesday after. The first three have gold, silver and bronze.
+  - Games against bots alone, the Weekly Challenge, Classic Domino and All Fives do not count.
+- **Teams** with at least 3 members are ranked by the average [rating](#the-weekly-league) of those who were in the team on Monday. Of two equal
+  teams the one with the higher crystal stands first. A team in which nobody has been for 10 days is left out.
+
 ### Gold coins, paid rooms & the store
 
 Play is anonymous and free by default. Registered accounts get an **optional gold-coin
@@ -393,7 +424,7 @@ economy** on top, kept fully **server-authoritative** so it can't be cheated:
   prize pot is split **70/30** between the top two registered human finishers (bots and
   players who forfeit are excluded; a lone human takes the whole pot).
 - **[The Daily Pyramid](#the-daily-pyramid), [the Daily Wheel](#the-daily-wheel),
-  [the Domino Tree](#the-domino-tree), [the Weekly League](#the-weekly-league) and [inviting friends](#friends)**: as told above.
+  [the Domino Tree](#the-domino-tree), [the puzzles of the day](#the-puzzles-of-the-day), [the Weekly League](#the-weekly-league) and [inviting friends](#friends)**: as told above.
 - **[Teams](#teams)**: 10,000,000 coins to create one. What a member puts into its bank or its crystal belongs to the
   team; the crystal pays coins into the bank, and at four of its levels gives each member back a tenth of their own.
 - **Daily and weekly tasks**: win single-player games at a set difficulty and length, or
@@ -459,8 +490,9 @@ Click a picture to see it in full size.
 | **Daily Pyramid** | <a href="Screenshots/daily-pyramid.png"><img src="Screenshots/daily-pyramid.png" alt="Daily Pyramid table: 28 tiles in seven rows, two empty pockets, and the best of the day" title="Daily Pyramid table: 28 tiles in seven rows, two empty pockets, and the best of the day" width="150"></a> |
 | **Daily Wheel** | <a href="Screenshots/daily-wheel.png"><img src="Screenshots/daily-wheel.png" alt="Daily Wheel in the Daily Rewards window: two spins ready, the prizes and the chances of each" title="Daily Wheel in the Daily Rewards window: two spins ready, the prizes and the chances of each" width="150"></a> |
 | **Domino Tree** | <a href="Screenshots/domino-tree.png"><img src="Screenshots/domino-tree.png" alt="Domino Tree in the Daily Rewards window: a Coin Tree with three fruits to collect, and the five steps with their prices" title="Domino Tree in the Daily Rewards window: a Coin Tree with three fruits to collect, and the five steps with their prices" width="150"></a> |
+| **Puzzles of the day** | <a href="Screenshots/daily-puzzles.png"><img src="Screenshots/daily-puzzles.png" alt="A puzzle of the day, answered: a column over each tile as high as the points it brings, the best tile lit, and why the chosen one was worse" title="A puzzle of the day, answered: a column over each tile as high as the points it brings, the best tile lit, and why the chosen one was worse" width="150"></a> |
 | **The four seasons** | <a href="Screenshots/season-winter-lobby.png"><img src="Screenshots/season-winter-lobby.png" alt="Main menu in the winter look: a frozen lake at night, snowy pines and falling snow" title="Main menu in the winter look: a frozen lake at night, snowy pines and falling snow" width="150"></a> <a href="Screenshots/season-spring-table.png"><img src="Screenshots/season-spring-table.png" alt="Single-player table in the spring look: cherry blossom and petals on dark wood" title="Single-player table in the spring look: cherry blossom and petals on dark wood" width="150"></a> <a href="Screenshots/season-summer-table.png"><img src="Screenshots/season-summer-table.png" alt="Single-player table in the summer look: ferns, daisies and ears of wheat on green planks" title="Single-player table in the summer look: ferns, daisies and ears of wheat on green planks" width="150"></a> <a href="Screenshots/season-autumn-table.png"><img src="Screenshots/season-autumn-table.png" alt="Single-player table in the autumn look: red leaves, acorns and berries on brown wood" title="Single-player table in the autumn look: red leaves, acorns and berries on brown wood" width="150"></a> |
-| **Profile, store and rules** | <a href="Screenshots/profile-avatars.png"><img src="Screenshots/profile-avatars.png" alt="Player profile with avatar picker" title="Player profile with avatar picker" width="84"></a> <a href="Screenshots/player-card.png"><img src="Screenshots/player-card.png" alt="Player card: banner, frame, title, team, twelve trophies, results, level in the league and rating, and the button that shares the player's link" title="Player card: banner, frame, title, team, twelve trophies, results, level in the league and rating, and the button that shares the player's link" width="84"></a> <a href="Screenshots/match-analyst.png"><img src="Screenshots/match-analyst.png" alt="Match Analyst: points lost in a finished game, round by round, with the costliest moment" title="Match Analyst" width="84"></a> <a href="Screenshots/leaderboard.png"><img src="Screenshots/leaderboard.png" alt="Global leaderboard ranked by win rate" title="Global leaderboard ranked by win rate" width="84"></a> <a href="Screenshots/statistics.png"><img src="Screenshots/statistics.png" alt="Personal statistics: bid accuracy and placement" title="Personal statistics: bid accuracy and placement" width="84"></a> <a href="Screenshots/store-themes.png"><img src="Screenshots/store-themes.png" alt="In-game store, Table tab: animated themes to unlock for coins, and the chosen one previewed" title="In-game store, Table tab: animated themes to unlock for coins, and the chosen one previewed" width="150"></a> <a href="Screenshots/store-tiles.png"><img src="Screenshots/store-tiles.png" alt="In-game store, Tiles tab: the Vault, materials from walnut to forged gold, and tile backs" title="In-game store, Tiles tab: the Vault, materials from walnut to forged gold, and tile backs" width="150"></a> <a href="Screenshots/store-frames.png"><img src="Screenshots/store-frames.png" alt="In-game store, Identity tab: avatar frames, with the chosen one shown on the player's own picture" title="In-game store, Identity tab: avatar frames, with the chosen one shown on the player's own picture" width="150"></a> <a href="Screenshots/store-club.png"><img src="Screenshots/store-club.png" alt="In-game store, Club tab: the winter collection" title="In-game store, Club tab: the winter collection" width="150"></a> <a href="Screenshots/settings.png"><img src="Screenshots/settings.png" alt="Settings: difficulty, audio, what is shown at the table, and the notices about teams" title="Settings: difficulty, audio, what is shown at the table, and the notices about teams" width="84"></a> <a href="Screenshots/rules-multiplayer.png"><img src="Screenshots/rules-multiplayer.png" alt="Multiplayer game rules dialog" title="Multiplayer game rules dialog" width="84"></a> <a href="Screenshots/rules-singleplayer.png"><img src="Screenshots/rules-singleplayer.png" alt="Single-player quick rules reference" title="Single-player quick rules reference" width="84"></a> |
+| **Profile, store and rules** | <a href="Screenshots/profile-avatars.png"><img src="Screenshots/profile-avatars.png" alt="Player profile with avatar picker" title="Player profile with avatar picker" width="84"></a> <a href="Screenshots/player-card.png"><img src="Screenshots/player-card.png" alt="Player card: banner, frame, title, team, twelve trophies, results, level in the league and rating, and the button that shares the player's link" title="Player card: banner, frame, title, team, twelve trophies, results, level in the league and rating, and the button that shares the player's link" width="84"></a> <a href="Screenshots/match-analyst.png"><img src="Screenshots/match-analyst.png" alt="Match Analyst: points lost in a finished game, round by round, with the costliest moment" title="Match Analyst" width="84"></a> <a href="Screenshots/leaderboard.png"><img src="Screenshots/leaderboard.png" alt="Global leaderboard ranked by win rate" title="Global leaderboard ranked by win rate" width="84"></a> <a href="Screenshots/leaderboard-analyst.png"><img src="Screenshots/leaderboard-analyst.png" alt="Leaderboard, tab Analyst: the week's players by the points they lose in a round, with the three winners of last week" title="Leaderboard, tab Analyst: the week's players by the points they lose in a round, with the three winners of last week" width="84"></a> <a href="Screenshots/leaderboard-teams.png"><img src="Screenshots/leaderboard-teams.png" alt="Leaderboard, tab Teams: teams by rating, with a laurel on the crests of the first three of Monday" title="Leaderboard, tab Teams: teams by rating, with a laurel on the crests of the first three of Monday" width="84"></a> <a href="Screenshots/statistics.png"><img src="Screenshots/statistics.png" alt="Personal statistics: bid accuracy and placement" title="Personal statistics: bid accuracy and placement" width="84"></a> <a href="Screenshots/store-themes.png"><img src="Screenshots/store-themes.png" alt="In-game store, Table tab: animated themes to unlock for coins, and the chosen one previewed" title="In-game store, Table tab: animated themes to unlock for coins, and the chosen one previewed" width="150"></a> <a href="Screenshots/store-tiles.png"><img src="Screenshots/store-tiles.png" alt="In-game store, Tiles tab: the Vault, materials from walnut to forged gold, and tile backs" title="In-game store, Tiles tab: the Vault, materials from walnut to forged gold, and tile backs" width="150"></a> <a href="Screenshots/store-frames.png"><img src="Screenshots/store-frames.png" alt="In-game store, Identity tab: avatar frames, with the chosen one shown on the player's own picture" title="In-game store, Identity tab: avatar frames, with the chosen one shown on the player's own picture" width="150"></a> <a href="Screenshots/store-club.png"><img src="Screenshots/store-club.png" alt="In-game store, Club tab: the winter collection" title="In-game store, Club tab: the winter collection" width="150"></a> <a href="Screenshots/settings.png"><img src="Screenshots/settings.png" alt="Settings: difficulty, audio, what is shown at the table, and the notices about teams" title="Settings: difficulty, audio, what is shown at the table, and the notices about teams" width="84"></a> <a href="Screenshots/rules-multiplayer.png"><img src="Screenshots/rules-multiplayer.png" alt="Multiplayer game rules dialog" title="Multiplayer game rules dialog" width="84"></a> <a href="Screenshots/rules-singleplayer.png"><img src="Screenshots/rules-singleplayer.png" alt="Single-player quick rules reference" title="Single-player quick rules reference" width="84"></a> |
 
 ## Requirements
 
@@ -649,6 +681,7 @@ npm run test:slow --workspace packages/core # Slow seeded samples kept out of `n
 npm run update:vps     # Prove releases and the updater on a fake VPS in Docker (-- full or -- players for the real game)
 node scripts/release-notes.ts check # Every waiting release note is readable, and none is missing
 node scripts/postgres-log.mjs <container> # What PostgreSQL complained of while tests ran on it, without what they provoke on purpose
+node scripts/puzzles.mjs --count=10 --out=.cache/puzzles.jsonl # Make puzzles from rounds that bots play (after building the packages)
 node scripts/public-images.mjs take # Take the pictures of README and the public pages anew (needs Docker and a built server)
 ```
 
@@ -702,7 +735,7 @@ npm run test:postgres --workspace apps/server
 The tests create and drop their own schemas inside that database and verify PostgreSQL storage
 round-trips, atomic coin/player-stat increments, durable reconnect sessions, room ownership
 leases, and the PostgreSQL LISTEN/NOTIFY-backed fanout bus used between server instances. They also cover
-the parts with tables of their own: friends, teams, gifts, daily rewards, the store, profiles, game reviews, visits, moderation,
+the parts with tables of their own: friends, teams, gifts, daily rewards, puzzles, the store, profiles, game reviews, visits, moderation,
 the Weekly League, the Weekly Challenge and the rooms of Classic Domino.
 Without `TEST_POSTGRES_DATABASE_URL`, the integration specs are skipped by the normal suite.
 
@@ -729,10 +762,10 @@ a fresh lockfile-based state.
 ```text
 apps/web         Next.js web app: single-player game, multiplayer lobby/table UI, auth/profile,
                  coins, store, friends, teams, Weekly League, Weekly Challenge, Classic Domino, All Fives, Daily Pyramid,
-                 Daily Wheel, Domino Tree, 21-language UI, PWA
+                 Daily Wheel, Domino Tree, puzzles of the day, 21-language UI, PWA
 apps/server      Authoritative server (gateway, rooms, timers, storage, chat, auth, wallet,
                  stats, friends, teams, daily/weekly tasks, store, boss tickets, slots, Weekly League, Weekly Challenge,
-                 Classic Domino, All Fives, Daily Pyramid, Daily Wheel, Domino Tree)
+                 Classic Domino, All Fives, Daily Pyramid, Daily Wheel, Domino Tree, puzzles of the day)
 apps/admin       Separate internal "Game Manager" portal (players, moderation, analytics, updates)
 packages/core    Pure TypeScript rules, scoring, state, AI — incl. the `multiplayer/` zone,
                  the `slots/` math, Classic Domino's and All Fives' rules and bots (`classic/`) and the
@@ -740,12 +773,12 @@ packages/core    Pure TypeScript rules, scoring, state, AI — incl. the `multip
 packages/shared  Protocol contracts + single-source economy constants — one source of truth
 packages/ai_bot  Single-player ISMCTS search bot; `engine` + `ai` consumed by apps/web
                  (standalone repo: github.com/Rambo19911/Domino_Poker_MAX_BOT)
-packages/analyst The Match Analyst's engine and the levels of the bots; runs in the browser and in Node
+packages/analyst The Match Analyst's engine, the maker of puzzles and the levels of the bots; runs in the browser and in Node
 tools/simulators Headless full-game simulator (determinism + invariant stress tests) and the weeks of the league
 tools/load-test  Local WebSocket load generator (npm run load:local)
 tools/updater    Puts a waiting release on, checks it and takes it back if it does not start
 changes          Release notes that wait for the next version, and how to write one
-scripts          Helper scripts (Docker test stack, fake VPS, release notes, PostgreSQL tests, SEO check, public pictures)
+scripts          Helper scripts (Docker test stack, fake VPS, release notes, PostgreSQL tests, SEO check, public pictures, puzzles)
 tests/e2e        Playwright end-to-end tests (npm run test:web)
 deploy           Release scripts and deployment examples (systemd, Caddy or nginx, Docker, backups)
 docs             Rules, scoring examples and strategy notes
@@ -869,7 +902,7 @@ Several files that affect how the game runs on the server are intentionally giti
 **Working:** single-player vs. the ISMCTS bot (3 difficulties); multiplayer lobby, rooms,
 bot-fill, real-time play, server turn timers + timeout auto-play, reconnect; lobby and table chat with
 live translation; SQLite/PostgreSQL persistence; a local load test; optional accounts with
-profiles, avatars, stats, and a global leaderboard; the gold-coin economy (welcome bonus,
+profiles, avatars, stats, and a global leaderboard with tabs for Match Analyst and for teams; the gold-coin economy (welcome bonus,
 single-player rewards, paid multiplayer rooms with 70/30 pot split); an in-game store with
 tile materials, engravings and backs, avatar frames, titles, nameplates, banners, emblems, slams,
 victory animations, sound packs, stickers, six animated themes and the advisor in five levels; daily and weekly tasks; in-game hints; Domino Slots; deep
@@ -896,6 +929,9 @@ spin for every seventh day with one, and the daily and weekly tasks in the same 
 
 **Domino Tree**: planted and grown in five steps for coins, a fruit with coins
 for every day with a finished game, and its place on the player card.
+
+**Puzzles of the day**: three a day, the same for everyone, coins for answering them, practice
+without coins, and the title The Solver for 100 right answers.
 
 **All Fives**: matches against the three bots, open rooms with entry fees, its
 own leaderboard and statistics, first-match hints and a public rules page in 21 languages.
@@ -960,4 +996,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: 58eac5c3 -->
+<!-- readme-sync: ea89725c -->

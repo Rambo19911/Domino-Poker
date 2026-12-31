@@ -38,7 +38,7 @@ export const fr = {
   back: "Retour",
   logIn: "Connectez-vous pour résoudre des énigmes",
   alreadyAnswered: "Vous avez déjà répondu à cette énigme.",
-  failed: "Votre réponse n'a pas été enregistrée. Réessayez.",
+  failed: "Votre réponse n'a pas été reçue. Réessayez.",
   loadFailed: "Impossible de charger les énigmes.",
   counting: "Décompte de la semaine dernière en cours.",
   paused: "Le classement est en pause.",

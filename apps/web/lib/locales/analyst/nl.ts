@@ -38,7 +38,7 @@ export const nl = {
   back: "Terug",
   logIn: "Log in om puzzels op te lossen",
   alreadyAnswered: "Je hebt deze puzzel al beantwoord.",
-  failed: "Je antwoord is niet opgeslagen. Probeer het opnieuw.",
+  failed: "Je antwoord is niet aangekomen. Probeer het opnieuw.",
   loadFailed: "De puzzels konden niet worden geladen.",
   counting: "De punten van vorige week worden geteld.",
   paused: "De ranglijst is gepauzeerd.",

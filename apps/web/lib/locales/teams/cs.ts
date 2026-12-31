@@ -415,5 +415,5 @@ export const cs = {
   rulesDisband: "Tým může rozpustit jen kapitán. Zanikne po {days} dnech: pak každý člen dostane stejný podíl z pokladny, drobný zbytek mincí propadne a krystal zanikne.",
   rulesDisbandUntil: "Do té doby vše funguje jako obvykle a kapitán může rozhodnutí odvolat.",
   rulesDisbandSave: "Kterýkoli jiný člen může tým zachránit: pak odejde jen ten, kdo ho rozpouštěl. Do dne, kdy by tým zanikl, nemůže kapitán vyplácet mince.",
-  rulesRating: "Rating týmu je průměrem ratingů členů, kteří byli v týmu v pondělí v {clock} UTC. Při shodném ratingu je výše tým s vyšší úrovní krystalu. Žebříček zobrazuje týmy s alespoň {members} členy. Tým, ve kterém {days} dní nikdo nebyl, se v něm nezobrazuje."
+  rulesRating: "Rating týmu je průměrem ratingů členů, kteří byli v týmu v pondělí v {clock} UTC. Při shodném ratingu je výše tým s vyšší úrovní krystalu. Žebříček zobrazuje týmy s alespoň {members} členy. Tým, ve kterém {days} dní nikdo nebyl, se v něm nezobrazuje. První tři týmy pondělního žebříčku mají ten týden na erbu vavřínový věnec."
 } as const satisfies TeamsMessages;

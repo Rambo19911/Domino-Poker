@@ -12,6 +12,7 @@ export const lv = {
   bankImageAlt: "Atvērts seifs, pilns ar zelta monētām, un tās izbirušas arī uz melna marmora galda.",
   crystalImageAlt: "Liels violets kristāls ar zelta kroni un mazāki zili un zaļi kristāli tam apkārt uz melna marmora pamatnes.",
   bonusesImageAlt: "Domino kauliņš uz apaļa melna marmora galda, un ap to izšaujas violeti, zili un zaļi kristāli.",
+  rankImageAlt: "Melna marmora pjedestāls ar trīs komandu ģerboņiem: zelta pūce uz augstākā pakāpiena zem desmit domino kauliņu arkas, lauva kreisajā pusē un pūķis labajā pusē.",
   shareImageAlt: "Liels violets kristāls ar zelta kroni uz melna marmora pjedestāla, un tam apkārt — mazi tā desmit bonusu attēli.",
   tableImageAlt: "Teams ekrāns: banka, lūgumi un dalībnieki kreisajā pusē, kristāls ar desmit bonusiem vidū un komandas čats labajā pusē.",
   tableImageCaption: "Teams ekrāns: banka un dalībnieki, kristāls un čats."

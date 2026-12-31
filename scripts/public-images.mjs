@@ -114,7 +114,7 @@ const README_NAMES = {
 const README_OWN = [
   ...["season-winter-lobby", "season-spring-table", "season-summer-table", "season-autumn-table"],
   ...["weekly-challenge-lobby", "weekly-challenge-arena", "weekly-challenge-bracket", "weekly-challenge-table", "weekly-challenge-final"],
-  ...["league", "league-table", "classic-lobby", "multiplayer-lobby", "leaderboard", "settings", "rules-singleplayer", "rules-multiplayer", "friends", "teams", "teams-founding", "player-card", "crystal-cave-table", "crystal-cave-lobby"],
+  ...["league", "league-table", "classic-lobby", "multiplayer-lobby", "leaderboard", "leaderboard-analyst", "leaderboard-teams", "daily-puzzles", "settings", "rules-singleplayer", "rules-multiplayer", "friends", "teams", "teams-founding", "player-card", "crystal-cave-table", "crystal-cave-lobby"],
   ...["store-tiles", "store-frames", "store-themes", "profile-avatars", "statistics", "match-analyst"]
 ];
 
@@ -142,7 +142,8 @@ const SCENES = [
   { from: "film/V01-crest-poster.webp", to: "crest.webp" },
   { from: "film/V02-safe-poster.webp", to: "bank.webp" },
   { from: "film/V03-crystal-poster.webp", to: "crystal.webp" },
-  { from: "films/B25-crystal-slam-poster.webp", to: "bonuses.webp" }
+  { from: "films/B25-crystal-slam-poster.webp", to: "bonuses.webp" },
+  { from: "film/V04-podium-poster.webp", to: "rank.webp" }
 ];
 /** Twice as large as the page shows them (`apps/web/lib/teams/rulesPage.ts` says it too, and a test holds the files against that). */
 const SCENE = { width: 880, height: 600 };

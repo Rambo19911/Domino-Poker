@@ -415,5 +415,5 @@ export const lv = {
   rulesDisband: "Tikai līderis var izformēt komandu. Tā tiek slēgta pēc {days} dienām: tad katrs dalībnieks saņem vienādu daļu no bankas, dažas pāri palikušās monētas sadeg un kristāls pazūd.",
   rulesDisbandUntil: "Līdz tam viss darbojas kā parasti, un līderis lēmumu var atsaukt.",
   rulesDisbandSave: "Jebkurš cits dalībnieks var glābt komandu: tad aiziet tikai tas, kurš to izformēja. Līdz dienai, kad komanda būtu tikusi slēgta, līderis nevar izsniegt monētas.",
-  rulesRating: "Komandas reitings ir tās dalībnieku reitingu vidējais rādītājs, rēķinot no tiem, kuri komandā bija pirmdien plkst. {clock} UTC. Starp divām vienādām komandām augstāk ir tā, kurai augstāks kristāla līmenis. Topā redzamas komandas ar vismaz {members} dalībniekiem. Komanda, kurā neviens nav bijis {days} dienas, netiek iekļauta."
+  rulesRating: "Komandas reitings ir tās dalībnieku reitingu vidējais rādītājs, rēķinot no tiem, kuri komandā bija pirmdien plkst. {clock} UTC. Starp divām vienādām komandām augstāk ir tā, kurai augstāks kristāla līmenis. Topā redzamas komandas ar vismaz {members} dalībniekiem. Komanda, kurā neviens nav bijis {days} dienas, netiek iekļauta. Pirmdienas topa pirmajām trim komandām to nedēļu ap ģerboni ir lauru vainags."
 } as const satisfies TeamsMessages;

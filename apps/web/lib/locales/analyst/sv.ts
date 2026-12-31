@@ -38,7 +38,7 @@ export const sv = {
   back: "Tillbaka",
   logIn: "Logga in för att lösa kluringar",
   alreadyAnswered: "Du har redan svarat på den här kluringen.",
-  failed: "Ditt svar sparades inte. Försök igen.",
+  failed: "Ditt svar kom inte fram. Försök igen.",
   loadFailed: "Kluringarna kunde inte laddas.",
   counting: "Förra veckan räknas samman.",
   paused: "Rankningen är pausad.",

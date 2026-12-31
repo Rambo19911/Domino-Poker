@@ -12,6 +12,7 @@ export const pl = {
   bankImageAlt: "Otwarty sejf pełen złotych monet, a kolejne są rozsypane na stole z czarnego marmuru.",
   crystalImageAlt: "Duży fioletowy kryształ ze złotą koroną, otoczony mniejszymi niebieskimi i zielonymi kryształami, na postumencie z czarnego marmuru.",
   bonusesImageAlt: "Kostka domina na okrągłym stole z czarnego marmuru: wokół niej rozpryskują się fioletowe, niebieskie i zielone kryształy.",
+  rankImageAlt: "Podium z czarnego marmuru z herbami trzech drużyn: złota sowa na najwyższym stopniu pod łukiem z dziesięciu kostek domina, lew po lewej i smok po prawej.",
   shareImageAlt: "Duży fioletowy kryształ ze złotą koroną na postumencie z czarnego marmuru, a wokół niego małe obrazki dziesięciu bonusów.",
   tableImageAlt: "Ekran Teams: skarbiec, prośby i członkowie po lewej, kryształ z dziesięcioma bonusami pośrodku oraz czat drużyny po prawej.",
   tableImageCaption: "Ekran Teams: skarbiec i członkowie, kryształ oraz czat."

@@ -116,7 +116,7 @@ const hasGrown = ({ level, known }: TeamAhead): boolean => known < level;
 export const filmsAhead = (viewer: Viewer): readonly string[] => [...climbOf(viewer), ...filmsOfTeams(viewer)];
 
 /**
- * Of Teams: the films of the presentation, the lightest first; or the crystal as it has grown since they saw
+ * Of Teams: the films of the presentation in the order they are shown in; or the crystal as it has grown since they saw
  * it, as it moves, and then as it grows to its next level. After it comes the ring round it: whoever looks at a film before that asks for it then.
  */
 function filmsOfTeams({ hasTeams, team, moves, films }: OfTeams): readonly string[] {

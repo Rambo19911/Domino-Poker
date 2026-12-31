@@ -12,6 +12,7 @@ export const ro = {
   bankImageAlt: "Un seif deschis, plin de monede de aur, cu altele vărsate pe o masă din marmură neagră.",
   crystalImageAlt: "Un cristal violet mare cu o coroană aurie, înconjurat de cristale mai mici, albastre și verzi, pe un soclu din marmură neagră.",
   bonusesImageAlt: "O piesă de domino pe o masă rotundă din marmură neagră: în jurul ei țâșnesc cristale violete, albastre și verzi.",
+  rankImageAlt: "Un podium din marmură neagră cu blazoanele a trei echipe: o bufniță aurie pe cea mai înaltă treaptă sub o arcadă din zece piese de domino, un leu în stânga și un dragon în dreapta.",
   shareImageAlt: "Un cristal violet mare cu o coroană aurie pe un soclu din marmură neagră, iar în jurul lui, imagini mici cu cele zece bonusuri ale sale.",
   tableImageAlt: "Ecranul Teams: vistieria, cererile și membrii în stânga, cristalul cu cele zece bonusuri ale sale la mijloc și chatul echipei în dreapta.",
   tableImageCaption: "Ecranul Teams: vistieria și membrii, cristalul și chatul."

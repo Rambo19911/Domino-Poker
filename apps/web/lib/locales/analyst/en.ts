@@ -37,7 +37,7 @@ export const en = {
   back: "Back",
   logIn: "Log in to solve puzzles",
   alreadyAnswered: "You have already answered this puzzle.",
-  failed: "Your answer was not saved. Try again.",
+  failed: "Your answer did not arrive. Try again.",
   loadFailed: "The puzzles could not be loaded.",
   counting: "Last week is being counted.",
   paused: "The ranking is paused.",

@@ -405,5 +405,5 @@ export const en = {
   rulesDisband: "Only the leader can disband the team. It closes after {days} days: then each member gets the same share of the bank, the few coins left over are burned, and the crystal is gone.",
   rulesDisbandUntil: "Until then everything works as usual, and the leader can take it back.",
   rulesDisbandSave: "Any other member can save the team: then only the one who disbanded it leaves. Until the day on which the team would have closed, the leader cannot give out coins.",
-  rulesRating: "The rating of a team is the average of its members' ratings, taken from those who were in the team on Monday at {clock} UTC. Of two equal teams, the one with the higher crystal level comes first. The leaderboard shows teams with at least {members} members. A team in which nobody has been here for {days} days is left out."
+  rulesRating: "The rating of a team is the average of its members' ratings, taken from those who were in the team on Monday at {clock} UTC. Of two equal teams, the one with the higher crystal level comes first. The leaderboard shows teams with at least {members} members. A team in which nobody has been here for {days} days is left out. The first three teams of Monday wear a laurel on their crest for that week."
 } as const;

@@ -38,7 +38,7 @@ export const es = {
   back: "Atrás",
   logIn: "Inicia sesión para resolver acertijos",
   alreadyAnswered: "Ya has respondido a este acertijo.",
-  failed: "No se guardó tu respuesta. Inténtalo de nuevo.",
+  failed: "Tu respuesta no llegó. Inténtalo de nuevo.",
   loadFailed: "No se pudieron cargar los acertijos.",
   counting: "Se están calculando los resultados de la semana pasada.",
   paused: "La clasificación está en pausa.",

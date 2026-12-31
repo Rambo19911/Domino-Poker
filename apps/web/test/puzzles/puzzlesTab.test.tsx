@@ -416,7 +416,7 @@ describe("practice", () => {
     await begin();
     isCut = true;
     await choose("2-2");
-    expect([told(), daily().getByRole("alert").textContent]).toEqual(["What to play?", "Your answer was not saved. Try again."]);
+    expect([told(), daily().getByRole("alert").textContent]).toEqual(["What to play?", "Your answer did not arrive. Try again."]);
     isCut = false;
     let answers = (): void => undefined;
     holds = new Promise((resolve) => (answers = resolve));
@@ -539,11 +539,11 @@ describe("while the answer rises", () => {
 });
 
 describe("an answer that goes wrong", () => {
-  it("is said to be not saved, and the question can be answered again", async () => {
+  it("is said to have not arrived, and the question can be answered again", async () => {
     await openPuzzles();
     vi.mocked(fetch).mockImplementationOnce(async () => Response.json({ error: "rate_limited" }, { status: 429 }));
     await choose("1-1");
-    expect([told(), daily().getByRole("alert").textContent]).toEqual(["What to play?", "Your answer was not saved. Try again."]);
+    expect([told(), daily().getByRole("alert").textContent]).toEqual(["What to play?", "Your answer did not arrive. Try again."]);
     let answers = (): void => undefined;
     holds = new Promise((resolve) => (answers = resolve));
     await choose("0-1");

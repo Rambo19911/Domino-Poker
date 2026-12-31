@@ -40,7 +40,7 @@ export const pl = {
   back: "Wstecz",
   logIn: "Zaloguj się, aby rozwiązywać zagadki",
   alreadyAnswered: "Masz już za sobą tę zagadkę.",
-  failed: "Twoja odpowiedź nie została zapisana. Spróbuj ponownie.",
+  failed: "Odpowiedź nie dotarła. Spróbuj ponownie.",
   loadFailed: "Nie udało się wczytać zagadek.",
   counting: "Trwa podliczanie poprzedniego tygodnia.",
   paused: "Ranking jest wstrzymany.",

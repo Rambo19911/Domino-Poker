@@ -38,7 +38,7 @@ export const it = {
   back: "Indietro",
   logIn: "Accedi per risolvere gli enigmi",
   alreadyAnswered: "Hai già risposto a questo enigma.",
-  failed: "La tua risposta non è stata salvata. Riprova.",
+  failed: "Impossibile inviare la risposta. Riprova.",
   loadFailed: "Impossibile caricare gli enigmi.",
   counting: "Conteggio della settimana scorsa in corso.",
   paused: "La classifica è in pausa.",

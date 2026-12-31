@@ -39,7 +39,7 @@ export const lt = {
   back: "Atgal",
   logIn: "Prisijunkite, kad spręstumėte galvosūkius",
   alreadyAnswered: "Šį galvosūkį jau sprendėte.",
-  failed: "Jūsų atsakymas neišsaugotas. Bandykite dar kartą.",
+  failed: "Nepavyko išsiųsti atsakymo. Bandykite dar kartą.",
   loadFailed: "Nepavyko įkelti galvosūkių.",
   counting: "Skaičiuojami praėjusios savaitės rezultatai.",
   paused: "Reitingas laikinai sustabdytas.",

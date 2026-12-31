@@ -38,7 +38,7 @@ export const da = {
   back: "Tilbage",
   logIn: "Log ind for at løse gåder",
   alreadyAnswered: "Du har allerede besvaret denne gåde.",
-  failed: "Dit svar blev ikke gemt. Prøv igen.",
+  failed: "Dit svar nåede ikke frem. Prøv igen.",
   loadFailed: "Gåderne kunne ikke indlæses.",
   counting: "Sidste uge gøres op.",
   paused: "Ranglisten er sat på pause.",

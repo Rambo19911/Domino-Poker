@@ -39,7 +39,7 @@ export const cs = {
   back: "Zpět",
   logIn: "Přihlaste se pro řešení úloh",
   alreadyAnswered: "Tuto úlohu už máte zodpovězenou.",
-  failed: "Vaše odpověď se neuložila. Zkuste to znovu.",
+  failed: "Vaše odpověď nedorazila. Zkuste to znovu.",
   loadFailed: "Úlohy se nepodařilo načíst.",
   counting: "Minulý týden se vyhodnocuje.",
   paused: "Žebříček je pozastaven.",

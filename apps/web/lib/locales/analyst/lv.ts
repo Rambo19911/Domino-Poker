@@ -39,7 +39,7 @@ export const lv = {
   back: "Atpakaļ",
   logIn: "Ielogojies, lai risinātu mīklas",
   alreadyAnswered: "Uz šo mīklu jau ir atbildēts.",
-  failed: "Tava atbilde netika saglabāta. Mēģini vēlreiz.",
+  failed: "Tava atbilde netika saņemta. Mēģini vēlreiz.",
   loadFailed: "Neizdevās ielādēt mīklas.",
   counting: "Tiek skaitīti pagājušās nedēļas punkti.",
   paused: "Reitings ir apturēts.",

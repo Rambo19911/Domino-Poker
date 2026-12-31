@@ -406,5 +406,5 @@ export const da = {
   rulesDisband: "Kun kaptajnen kan opløse holdet. Det lukker efter {days} dage: så får hvert medlem en lige stor andel af kassen, de få overskydende mønter forsvinder, og krystallen er væk.",
   rulesDisbandUntil: "Indtil da fungerer alt som normalt, og kaptajnen kan fortryde det.",
   rulesDisbandSave: "Ethvert andet medlem kan redde holdet: så er det kun den, der opløste det, der forlader holdet. Indtil den dag, hvor holdet ville være lukket, kan kaptajnen ikke udbetale mønter.",
-  rulesRating: "Et holds rating er gennemsnittet af medlemmernes rating, beregnet ud fra dem, der var på holdet mandag kl. {clock} UTC. Hvis to hold står lige, kommer det med det højeste krystalniveau først. Resultattavlen viser hold med mindst {members} medlemmer. Et hold, hvor ingen har været her i {days} dage, udelades."
+  rulesRating: "Et holds rating er gennemsnittet af medlemmernes rating, beregnet ud fra dem, der var på holdet mandag kl. {clock} UTC. Hvis to hold står lige, kommer det med det højeste krystalniveau først. Resultattavlen viser hold med mindst {members} medlemmer. Et hold, hvor ingen har været her i {days} dage, udelades. Mandagens tre øverste hold bærer en laurbærkrans om deres våbenskjold i den uge."
 } as const satisfies TeamsMessages;

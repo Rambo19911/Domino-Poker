@@ -38,7 +38,7 @@ export const no = {
   back: "Tilbake",
   logIn: "Logg inn for å løse nøtter",
   alreadyAnswered: "Du har allerede svart på denne nøtten.",
-  failed: "Svaret ditt ble ikke lagret. Prøv igjen.",
+  failed: "Svaret ditt kom ikke frem. Prøv igjen.",
   loadFailed: "Kunne ikke laste inn nøttene.",
   counting: "Forrige uke telles opp.",
   paused: "Rangeringen er satt på pause.",

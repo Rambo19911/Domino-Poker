@@ -406,5 +406,5 @@ export const no = {
   rulesDisband: "Bare kapteinen kan oppløse laget. Det legges ned etter {days} dager: da får hvert medlem lik andel av kassen, de få myntene som blir til overs, forsvinner, og krystallen er borte.",
   rulesDisbandUntil: "Frem til da fungerer alt som vanlig, og kapteinen kan trekke det tilbake.",
   rulesDisbandSave: "Ethvert annet medlem kan redde laget: da er det bare den som oppløste det, som forlater laget. Frem til dagen laget ville blitt lagt ned, kan ikke kapteinen gi ut mynter.",
-  rulesRating: "Ratingen til et lag er gjennomsnittet av ratingen til medlemmene, beregnet ut fra dem som var i laget mandag kl. {clock} UTC. Av to lag med lik rating kommer det med høyest krystallnivå først. Resultattavlen viser lag med minst {members} medlemmer. Et lag der ingen har vært her på {days} dager, tas ikke med."
+  rulesRating: "Ratingen til et lag er gjennomsnittet av ratingen til medlemmene, beregnet ut fra dem som var i laget mandag kl. {clock} UTC. Av to lag med lik rating kommer det med høyest krystallnivå først. Resultattavlen viser lag med minst {members} medlemmer. Et lag der ingen har vært her på {days} dager, tas ikke med. Mandagens tre beste lag har en laurbærkrans på våpenskjoldet sitt den uken."
 } as const satisfies TeamsMessages;

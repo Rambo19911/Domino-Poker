@@ -12,6 +12,7 @@ export const sk = {
   bankImageAlt: "Otvorený trezor plný zlatých mincí, ďalšie sú rozsypané na stole z čierneho mramoru.",
   crystalImageAlt: "Veľký fialový kryštál so zlatou korunou, obklopený menšími modrými a zelenými kryštálmi, na podstavci z čierneho mramoru.",
   bonusesImageAlt: "Dominový kameň na okrúhlom stole z čierneho mramoru: okolo neho vytryskujú fialové, modré a zelené kryštály.",
+  rankImageAlt: "Pódium z čierneho mramoru s erbmi troch tímov: zlatá sova na najvyššom stupni pod oblúkom z desiatich dominových kameňov, vľavo lev a vpravo drak.",
   shareImageAlt: "Veľký fialový kryštál so zlatou korunou na podstavci z čierneho mramoru a okolo neho malé obrázky jeho desiatich bonusov.",
   tableImageAlt: "Obrazovka Teams: vľavo pokladnica, žiadosti a členovia, v strede kryštál s jeho desiatimi bonusmi a vpravo tímový chat.",
   tableImageCaption: "Obrazovka Teams: pokladnica a členovia, kryštál a chat."

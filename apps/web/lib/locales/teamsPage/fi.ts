@@ -12,6 +12,7 @@ export const fi = {
   bankImageAlt: "Avoin kassakaappi on täynnä kultakolikoita, ja niitä on levinnyt myös mustalle marmoripöydälle.",
   crystalImageAlt: "Suuri violetti kristalli, jossa on kultainen kruunu, ja sen ympärillä pienempiä sinisiä ja vihreitä kristalleja mustalla marmorijalustalla.",
   bonusesImageAlt: "Dominolaatta pyöreällä mustalla marmoripöydällä: sen ympäriltä purskahtaa esiin violetteja, sinisiä ja vihreitä kristalleja.",
+  rankImageAlt: "Mustasta marmorista tehty palkintokoroke, jolla on kolmen joukkueen vaakunat: korkeimmalla portaalla kultainen pöllö kymmenen dominolaatan kaaren alla, vasemmalla leijona ja oikealla lohikäärme.",
   shareImageAlt: "Mustalla marmorijalustalla on suuri violetti kristalli, jossa on kultainen kruunu, ja sen ympärillä pieniä kuvia kristallin kymmenestä bonuksesta.",
   tableImageAlt: "Teams-näkymä: vasemmalla kassa, pyynnöt ja jäsenet, keskellä kristalli ja sen kymmenen bonusta sekä oikealla joukkueen keskustelu.",
   tableImageCaption: "Teams-näkymä: kassa ja jäsenet, kristalli sekä keskustelu."

@@ -12,6 +12,7 @@ export const et = {
   bankImageAlt: "Avatud seif täis kuldmünte, lisaks mustast marmorist lauale valgunud mündid.",
   crystalImageAlt: "Suur kuldse krooniga violetne kristall ja selle ümber väiksemad sinised ja rohelised kristallid mustast marmorist alusel.",
   bonusesImageAlt: "Doominokivi ümmargusel mustast marmorist laual: selle ümber paiskuvad välja violetsed, sinised ja rohelised kristallid.",
+  rankImageAlt: "Mustast marmorist poodium kolme tiimi vappidega: kuldne öökull kõrgeimal astmel kümnest doominokivist kaare all, vasakul lõvi ja paremal lohe.",
   shareImageAlt: "Suur kuldse krooniga violetne kristall mustast marmorist alusel ja selle ümber väikesed pildid kristalli kümnest boonusest.",
   tableImageAlt: "Teamsi ekraan: vasakul kassa, taotlused ja liikmed, keskel kristall koos oma kümne boonusega ja paremal tiimi vestlus.",
   tableImageCaption: "Teamsi ekraan: kassa ja liikmed, kristall ning vestlus."

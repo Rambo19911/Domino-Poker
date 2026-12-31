@@ -33,7 +33,7 @@
 // nozīmē, ka diviem pretiniekiem tā nav” — patiesībā garantē tikai vienu).
 
 import { FIVES_CONFIG } from "@domino-poker/core/classic";
-import { CRYSTAL_BACK, CRYSTAL_BONUSES, CRYSTAL_LEVELS, FIRST_BONUS_LEVEL, FRIENDS_CONFIG, INVITE_COINS, league, leagueReward, PYRAMID_CLEAR_COINS, TEAM_CONFIG, TEAM_PRICE, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
+import { ANALYST_CONFIG, CRYSTAL_BACK, CRYSTAL_BONUSES, CRYSTAL_LEVELS, FIRST_BONUS_LEVEL, FRIENDS_CONFIG, INVITE_COINS, league, leagueReward, PUZZLE_COINS, PUZZLE_CONFIG, PYRAMID_CLEAR_COINS, TEAM_CONFIG, TEAM_PRICE, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
 
 import { BUILD_PARTS } from "./publicPages";
 import { SCREENSHOT_FILES, type PublicImage } from "./publicScreenshots";
@@ -420,8 +420,12 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
         value: "The Weekly League: one short game a day, the same tiles for the whole group, ten levels, and a prize in coins at the end of the week"
       },
       {
-        label: "Daily puzzle",
-        value: "Daily Pyramid, the same deal for everyone, new every day"
+        label: "Daily puzzles",
+        value: "Daily Pyramid, the same deal for everyone, and three positions from the game, each with one best tile; new every day"
+      },
+      {
+        label: "Leaderboard",
+        value: "Players by win rate, players by how few points they lose in a round, and teams by the rating of their members"
       },
       {
         part: "cup",
@@ -444,7 +448,7 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       }
     ],
     coinsNotes: [
-      `Gold coins are a virtual in-game currency. They are earned by playing, for example ${coins("en")} for clearing the day's Daily Pyramid, and by free spins of the Daily Wheel: a finished game, won or lost, gives an account one, up to ${WHEEL_SPINS_A_DAY} a day, and a spin can never be bought. They also come for inviting a friend, as gifts to open in the lobby: ${formatNumber("en", INVITE_COINS.joined)} for a friend who creates an account by your link, and once that friend has finished ${inviteGames} games on ${inviteDaysPlayed} different days, at least one of them online or in the Weekly League, ${formatNumber("en", INVITE_COINS.played)} more for the friend and ${formatNumber("en", INVITE_COINS.inviter)} for you.`,
+      `Gold coins are a virtual in-game currency. They are earned by playing, for example ${coins("en")} for clearing the day's Daily Pyramid, and by free spins of the Daily Wheel: a finished game, won or lost, gives an account one, up to ${WHEEL_SPINS_A_DAY} a day, and a spin can never be bought. They also come for inviting a friend, as gifts to open in the lobby: ${formatNumber("en", INVITE_COINS.joined)} for a friend who creates an account by your link, and once that friend has finished ${inviteGames} games on ${inviteDaysPlayed} different days, at least one of them online or in the Weekly League, ${formatNumber("en", INVITE_COINS.played)} more for the friend and ${formatNumber("en", INVITE_COINS.inviter)} for you. The three puzzles of a day pay ${formatNumber("en", PUZZLE_COINS)} coins together, once all three are answered, whether the answers are right or wrong. Practice pays nothing.`,
       `The Weekly League pays a prize for the level a player was on, at the end of each week, as a gift to open in the lobby. The whole prize, from the lowest level to the highest: ${leaguePrizes("en")}. Finished games on ${LEAGUE_CONFIG.prizeDays} days bring the whole prize, and each of them an equal part of it.`,
       `They are spent inside the game: in the Store on the look of your tiles, avatar, profile card and table, on sounds, stickers and gifts for other players, on optional coin-entry rooms, on tickets for games against the bosses, and on the prizes of the Weekly Challenge. They also plant the Domino Tree: once, for ${formatNumber("en", PLANTED.price)} coins, and from then on it gives a fruit with ${formatNumber("en", PLANTED.fruit)} coins for each day with a finished game. More played days and more coins let it grow, up to ${formatNumber("en", GROWN.fruit)} coins a day on its last step, which needs ${formatNumber("en", GROWN.days)} played days. A day without a game takes nothing away, and a tree is never sold back.`,
       `Creating a team costs ${formatNumber("en", TEAM_PRICE)} coins. Members can put coins into the bank of their team, and its leader gives them out to the members; what you put into the bank stays with the team, even if you leave it. They can also invest coins in the crystal of their team, which grows up to level ${CRYSTAL.levels}. For each day on which a member finished a game, it pays coins into the bank, more with every member who played: at most ${formatNumber("en", CRYSTAL.first)} a day at level 1, and at most ${formatNumber("en", CRYSTAL.most)} from level ${CRYSTAL.mostFrom} on. From level ${FIRST_BONUS_LEVEL} on each level opens a bonus for all members that is not sold in the Store. At the levels ${backLevels("en")} each member gets back ${CRYSTAL_BACK.percent}% of what they invested since the last of these levels, as a gift. What is invested stays in the crystal, even if the member leaves the team.`,
@@ -483,8 +487,12 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
         value: "Nedēļas līga — viena īsa spēle dienā, vienādi kauliņi visai grupai, desmit līmeņi un balva monētās nedēļas beigās"
       },
       {
-        label: "Dienas mīkla",
-        value: "Daily Pyramid — visiem vienādi izdalīti kauliņi, katru dienu no jauna"
+        label: "Dienas mīklas",
+        value: "Daily Pyramid, kur kauliņi visiem izdalīti vienādi, un trīs pozīcijas no spēles, katrā viens labākais kauliņš; katru dienu no jauna"
+      },
+      {
+        label: "Tops",
+        value: "Spēlētāji pēc uzvaru īpatsvara, spēlētāji pēc tā, cik maz punktu viņi zaudē raundā, un komandas pēc to dalībnieku reitinga"
       },
       {
         part: "cup",
@@ -507,7 +515,7 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       }
     ],
     coinsNotes: [
-      `Zelta monētas ir virtuāla spēles valūta. Tās nopelna spēlējot, piemēram, ${coins("lv")} par dienas piramīdas atrisināšanu spēlē Daily Pyramid, un ar bezmaksas rata griezieniem: par pabeigtu spēli, uzvarētu vai zaudētu, konts saņem vienu griezienu, līdz ${WHEEL_SPINS_A_DAY} dienā, un griezienu nekad nevar nopirkt. Tās var iegūt arī par drauga uzaicināšanu — kā dāvanas, kas jāatver lobijā: ${formatNumber("lv", INVITE_COINS.joined)} draugam, kas ar tavu saiti izveido kontu, un, kad draugs ${inviteDaysPlayed} dažādās dienās pabeidz ${inviteGames} spēles, no kurām vismaz viena ir tiešsaistē vai Nedēļas līgā, vēl ${formatNumber("lv", INVITE_COINS.played)} draugam un ${formatNumber("lv", INVITE_COINS.inviter)} tev.`,
+      `Zelta monētas ir virtuāla spēles valūta. Tās nopelna spēlējot, piemēram, ${coins("lv")} par dienas piramīdas atrisināšanu spēlē Daily Pyramid, un ar bezmaksas rata griezieniem: par pabeigtu spēli, uzvarētu vai zaudētu, konts saņem vienu griezienu, līdz ${WHEEL_SPINS_A_DAY} dienā, un griezienu nekad nevar nopirkt. Tās var iegūt arī par drauga uzaicināšanu — kā dāvanas, kas jāatver lobijā: ${formatNumber("lv", INVITE_COINS.joined)} draugam, kas ar tavu saiti izveido kontu, un, kad draugs ${inviteDaysPlayed} dažādās dienās pabeidz ${inviteGames} spēles, no kurām vismaz viena ir tiešsaistē vai Nedēļas līgā, vēl ${formatNumber("lv", INVITE_COINS.played)} draugam un ${formatNumber("lv", INVITE_COINS.inviter)} tev. Dienas trīs mīklas kopā dod ${formatNumber("lv", PUZZLE_COINS)} monētu, tiklīdz atbildēts uz visām trim, neatkarīgi no tā, vai atbildes ir pareizas vai nepareizas. Par treniņu monētas nedod.`,
       `Nedēļas līga katras nedēļas beigās piešķir balvu par līmeni, kurā spēlētājs bija; tā ir dāvana, kas jāatver lobijā. Visa balva no zemākā līmeņa līdz augstākajam: ${leaguePrizes("lv")} monētu. Visu balvu dod ${LEAGUE_CONFIG.prizeDays} dienas ar pabeigtu spēli, katra diena — vienādu daļu.`,
       `Monētas tērē spēles iekšienē: veikalā kauliņu, avatāra, profila kartes un galda izskatam, skaņām, uzlīmēm un dāvanām citiem spēlētājiem, neobligātajām istabām ar monētu dalības maksu, biļetēm uz spēlēm pret bosiem un Nedēļas izaicinājuma balvām. Par monētām var arī iestādīt Domino koku: vienreiz, par ${formatNumber("lv", PLANTED.price)} monētām, un pēc tam tas par katru dienu ar pabeigtu spēli dod augli ar ${formatNumber("lv", PLANTED.fruit)} monētām. Vairāk spēles dienu un vairāk monētu ļauj tam augt, līdz pat ${formatNumber("lv", GROWN.fruit)} monētām dienā pēdējā posmā, kam vajag ${formatNumber("lv", GROWN.days)} spēles dienu. Diena bez spēles neko neatņem, un koku nekad nevar pārdot atpakaļ.`,
       `Komandas izveide maksā ${formatNumber("lv", TEAM_PRICE)} monētu. Dalībnieki var iemaksāt monētas savas komandas bankā, un līderis tās izsniedz dalībniekiem; tas, ko iemaksā bankā, paliek komandai, pat ja to pamet. Viņi var arī ieguldīt monētas savas komandas kristālā, kas aug līdz ${CRYSTAL.levels}. līmenim. Par katru dienu, kurā kāds dalībnieks pabeidza spēli, kristāls izmaksā monētas bankai, un ar katru spēlējušo dalībnieku summa ir lielāka: ne vairāk kā ${formatNumber("lv", CRYSTAL.first)} dienā 1. līmenī un ne vairāk kā ${formatNumber("lv", CRYSTAL.most)}, sākot no ${CRYSTAL.mostFrom}. līmeņa. Sākot no ${FIRST_BONUS_LEVEL}. līmeņa, katrs līmenis atver bonusu visiem dalībniekiem, un to veikalā nepārdod. Līmeņos ${backLevels("lv")} katrs dalībnieks kā dāvanu saņem atpakaļ ${CRYSTAL_BACK.percent}% no tā, ko ieguldījis kopš iepriekšējā šāda līmeņa. Ieguldītais paliek kristālā, pat ja dalībnieks pamet komandu.`,
@@ -573,6 +581,14 @@ const HOME: Record<IndexedLocale, HomeContent> = {
         ]
       },
       {
+        heading: "Leaderboard",
+        paragraphs: [
+          "Players are ranked by the share of online games they win. Only games of four registered players count.",
+          `The tab Analyst ranks players by how few points they lose in a round. Match Analyst reviews every game of Domino Poker in the online rooms and in the Weekly League, and a bid or a tile that was not the best costs points. A place needs ${ANALYST_CONFIG.leastRounds} rounds in the week. Whoever has Match Analyst from the Store sees the review of such a game at once when the server is done with it.`,
+          `The tab Teams ranks teams with at least ${TEAM_CONFIG.rankedMembers} members by the average rating of their members. The first three teams of Monday wear a laurel on their crest for that week.`
+        ]
+      },
+      {
         heading: "Daily Pyramid",
         paragraphs: [
           "A puzzle for one player: take away pairs of free tiles that make 12 until the pyramid is gone. Everyone gets the same deal each day, and every deal can be cleared.",
@@ -584,6 +600,7 @@ const HOME: Record<IndexedLocale, HomeContent> = {
         paragraphs: [
           `Finish a game, win or lose, and your account gets a free spin of the Daily Wheel, up to ${WHEEL_SPINS_A_DAY} a day. Every prize is gold coins, the chances are shown beside the wheel, and a spin can never be bought.`,
           `Plant the Domino Tree once, for ${formatNumber("en", PLANTED.price)} coins, and each day you finish a game it grows a fruit with coins. A day without a game takes nothing away, and everyone sees your tree on your player card.`,
+          `The tab Puzzles brings three positions from the game every day, the same for everybody. You choose the tile to play and see what each tile would have brought, and why. All three answered pay ${formatNumber("en", PUZZLE_COINS)} coins, whether the answers are right or wrong. After them you can practise on other puzzles for as long as you like, without coins. ${PUZZLE_CONFIG.titleAt} right answers to the daily puzzles earn the title The Solver.`,
           "The daily and weekly tasks are in the same window, and they pay gold coins too."
         ]
       },
@@ -674,6 +691,14 @@ const HOME: Record<IndexedLocale, HomeContent> = {
         ]
       },
       {
+        heading: "Tops",
+        paragraphs: [
+          "Spēlētājus sarindo pēc uzvarēto tiešsaistes spēļu īpatsvara. Skaitās tikai spēles ar četriem reģistrētiem spēlētājiem.",
+          `Cilnē Analyst spēlētājus sarindo pēc tā, cik maz punktu viņi zaudē raundā. Match Analyst izvērtē katru Domino Poker spēli tiešsaistes istabās un Nedēļas līgā, un solījums vai kauliņš, kas nebija labākais, maksā punktus. Vietai nepieciešami ${ANALYST_CONFIG.leastRounds} raundi nedēļā. Kam ir Match Analyst no veikala, tas šādas spēles izvērtējumu redz uzreiz, tiklīdz serveris to pabeidzis.`,
+          `Cilnē Teams komandas ar vismaz ${TEAM_CONFIG.rankedMembers} dalībniekiem sarindo pēc to dalībnieku vidējā reitinga. Pirmdienas topa pirmajām trim komandām to nedēļu ap ģerboni ir lauru vainags.`
+        ]
+      },
+      {
         heading: "Daily Pyramid",
         paragraphs: [
           "Mīkla vienam spēlētājam: noņem pa diviem brīviem kauliņiem, kas kopā dod 12, līdz piramīda ir tukša. Katru dienu visiem kauliņi ir izdalīti vienādi, un katru piramīdu var atrisināt.",
@@ -685,6 +710,7 @@ const HOME: Record<IndexedLocale, HomeContent> = {
         paragraphs: [
           `Pabeidz spēli, uzvarot vai zaudējot, un tavs konts saņem bezmaksas rata griezienu, līdz ${WHEEL_SPINS_A_DAY} dienā. Visas balvas ir zelta monētas, iespējas ir redzamas blakus ratam, un griezienu nekad nevar nopirkt.`,
           `Iestādi Domino koku vienreiz, par ${formatNumber("lv", PLANTED.price)} monētām, un katru dienu, kad pabeidz spēli, tajā izaug auglis ar monētām. Diena bez spēles neko neatņem, un tavu koku visi redz tavā spēlētāja kartītē.`,
+          `Cilnē Mīklas katru dienu parādās trīs pozīcijas no spēles, visiem vienādas. Tu izvēlies, kuru kauliņu likt, un redzi, ko katrs kauliņš būtu devis un kāpēc. Atbildot uz visām trim, saņem ${formatNumber("lv", PUZZLE_COINS)} monētu neatkarīgi no tā, vai atbildes ir pareizas vai nepareizas. Pēc tam vari trenēties ar citām mīklām, cik vien gribi, bez monētām. Par ${PUZZLE_CONFIG.titleAt} pareizām atbildēm uz dienas mīklām piešķir titulu The Solver.`,
           "Tajā pašā logā ir dienas un nedēļas uzdevumi, un arī tie dod zelta monētas."
         ]
       },

@@ -12,6 +12,7 @@ export const sv = {
   bankImageAlt: "Ett öppet kassaskåp fullt av guldmynt, med fler mynt utspridda på ett bord av svart marmor.",
   crystalImageAlt: "En stor violett kristall med en gyllene krona och mindre blå och gröna kristaller runt omkring, på en sockel av svart marmor.",
   bonusesImageAlt: "En dominobricka på ett runt bord av svart marmor: violetta, blå och gröna kristaller skjuter ut runt den.",
+  rankImageAlt: "Ett podium av svart marmor med tre lags vapensköldar: en gyllene uggla på det högsta steget under en båge av tio dominobrickor, ett lejon till vänster och en drake till höger.",
   shareImageAlt: "En stor violett kristall med en gyllene krona på en sockel av svart marmor, och runt den små bilder av dess tio bonusar.",
   tableImageAlt: "Teams-skärmen: kassan, förfrågningar och medlemmar till vänster, kristallen med sina tio bonusar i mitten och lagchatten till höger.",
   tableImageCaption: "Teams-skärmen: kassa och medlemmar, kristallen och chatten."

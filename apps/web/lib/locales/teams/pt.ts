@@ -406,5 +406,5 @@ export const pt = {
   rulesDisband: "Só o capitão pode dissolver a equipa. Fecha ao fim de {days} dias: nessa altura, cada membro recebe a mesma parte do cofre, as poucas moedas que sobrarem desaparecem e o cristal perde-se.",
   rulesDisbandUntil: "Até lá, tudo funciona normalmente e o capitão pode voltar atrás.",
   rulesDisbandSave: "Qualquer outro membro pode salvar a equipa: nesse caso, só sai quem a dissolveu. Até ao dia em que a equipa teria fechado, o capitão não pode distribuir moedas.",
-  rulesRating: "A pontuação de uma equipa é a média das pontuações dos membros que estavam na equipa na segunda-feira às {clock} UTC. Entre duas equipas empatadas, fica à frente a que tiver o nível de cristal mais alto. A classificação mostra equipas com pelo menos {members} membros. Uma equipa em que ninguém aparece há {days} dias fica de fora."
+  rulesRating: "A pontuação de uma equipa é a média das pontuações dos membros que estavam na equipa na segunda-feira às {clock} UTC. Entre duas equipas empatadas, fica à frente a que tiver o nível de cristal mais alto. A classificação mostra equipas com pelo menos {members} membros. Uma equipa em que ninguém aparece há {days} dias fica de fora. As três primeiras equipas da classificação de segunda-feira exibem uma coroa de louros no brasão durante essa semana."
 } as const satisfies TeamsMessages;

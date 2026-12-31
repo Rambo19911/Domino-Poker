@@ -406,5 +406,5 @@ export const sv = {
   rulesDisband: "Bara lagledaren kan upplösa laget. Det stängs efter {days} dagar: då får varje medlem lika stor andel av kassan, de få mynt som blir över försvinner och kristallen är borta.",
   rulesDisbandUntil: "Fram till dess fungerar allt som vanligt, och lagledaren kan ångra beslutet.",
   rulesDisbandSave: "Vilken annan medlem som helst kan rädda laget: då är det bara den som upplöste det som lämnar laget. Fram till den dag då laget skulle ha stängts kan lagledaren inte dela ut mynt.",
-  rulesRating: "Ett lags rating är genomsnittet av medlemmarnas rating, hämtad från dem som var med i laget på måndagen kl. {clock} UTC. Av två lag med samma rating kommer det med högre kristallnivå först. Topplistan visar lag med minst {members} medlemmar. Ett lag där ingen har varit här på {days} dagar tas inte med."
+  rulesRating: "Ett lags rating är genomsnittet av medlemmarnas rating, hämtad från dem som var med i laget på måndagen kl. {clock} UTC. Av två lag med samma rating kommer det med högre kristallnivå först. Topplistan visar lag med minst {members} medlemmar. Ett lag där ingen har varit här på {days} dagar tas inte med. Måndagens tre främsta lag bär en lagerkrans på sin vapensköld under den veckan."
 } as const satisfies TeamsMessages;

@@ -406,5 +406,5 @@ export const et = {
   rulesDisband: "Ainult kapten saab tiimi laiali saata. See suletakse {days} päeva pärast: siis saab iga liige kassast võrdse osa, ülejäänud üksikud mündid hävivad ja kristall kaob.",
   rulesDisbandUntil: "Seni toimib kõik tavapäraselt ja kapten saab otsuse tagasi võtta.",
   rulesDisbandSave: "Ükskõik milline teine liige saab tiimi päästa: siis lahkub ainult see, kes tiimi laiali saatis. Kuni päevani, mil tiim oleks suletud, ei saa kapten münte välja jagada.",
-  rulesRating: "Tiimi reiting on nende liikmete keskmine reiting, kes olid tiimis esmaspäeval kell {clock} UTC. Kahest võrdsest tiimist jääb ettepoole kõrgema kristallitasemega tiim. Edetabelis kuvatakse vähemalt {members} liikmega tiimid. Tiim, kus keegi pole {days} päeva käinud, jäetakse välja."
+  rulesRating: "Tiimi reiting on nende liikmete keskmine reiting, kes olid tiimis esmaspäeval kell {clock} UTC. Kahest võrdsest tiimist jääb ettepoole kõrgema kristallitasemega tiim. Edetabelis kuvatakse vähemalt {members} liikmega tiimid. Tiim, kus keegi pole {days} päeva käinud, jäetakse välja. Esmaspäevase edetabeli kolme esimese tiimi vapil on sel nädalal loorberipärg."
 } as const satisfies TeamsMessages;

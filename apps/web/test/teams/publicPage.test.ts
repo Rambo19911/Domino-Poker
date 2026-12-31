@@ -61,14 +61,15 @@ describe("the public page about Teams", () => {
   it("says in English, under one h1, what a team is, what it gives, that its coins are play money, and the rules", async () => {
     const markup = await page("en");
     expect(tags(markup, "h1")).toEqual(["Teams"]);
-    expect(headings(markup)).toEqual(["Ten players, one crest", "One bank for all", "A crystal that pays every day", "Bonuses nobody can buy", "Contents", "The team", "Joining", "Bank", "Requests", "Crystal", "What each level costs and pays", "Bonuses", "Crystal Eye", "Who can deposit and invest", "Leader", "Leaving", "Disbanding", "Rating"]);
-    const [, lead, crest, bank, crystal, bonuses, coins] = tags(mainOf(markup), "p");
-    expect([lead, crest, bank, crystal, bonuses, coins]).toEqual([
+    expect(headings(markup)).toEqual(["Ten players, one crest", "One bank for all", "A crystal that pays every day", "Bonuses nobody can buy", "Above all teams", "Contents", "The team", "Joining", "Bank", "Requests", "Crystal", "What each level costs and pays", "Bonuses", "Crystal Eye", "Who can deposit and invest", "Leader", "Leaving", "Disbanding", "Rating"]);
+    const [, lead, crest, bank, crystal, bonuses, rank, coins] = tags(mainOf(markup), "p");
+    expect([lead, crest, bank, crystal, bonuses, rank, coins]).toEqual([
       "In Domino Poker up to 10 players can form a team. They share a bank of coins and a crystal that grows and opens bonuses for all of them.",
       "Found your own team or join one.",
       "Anyone can put coins in.",
       "Grow it together.",
       "The crystal opens one with each level from 21 on.",
+      "Climb past the other teams together.",
       "The coins are play money. They cannot be bought or sold and have no value outside the game."
     ]);
     // The lead says it by the configuration, the titles in words.
@@ -120,11 +121,12 @@ describe("the public page about Teams", () => {
       const t = teamTexts(locale);
       const { scenes } = teamsPage(locale);
       expect(scenes.map(({ title, more }) => [title.join("|"), more]), locale).toEqual(SCENES.map(({ words }) => words(t)));
-      const { crestImageAlt, bankImageAlt, crystalImageAlt, bonusesImageAlt } = teamsPageMessagesOf(locale);
+      const { crestImageAlt, bankImageAlt, crystalImageAlt, bonusesImageAlt, rankImageAlt } = teamsPageMessagesOf(locale);
       const shown = [...mainOf(await page(locale)).matchAll(/<img\s[^>]*src="\/assets[^>]*>/gu)].map(([tag]) => unescape(/ alt="([^"]*)"/u.exec(tag)?.[1] ?? ""));
-      expect(shown, locale).toEqual([crestImageAlt, bankImageAlt, crystalImageAlt, bonusesImageAlt]);
+      expect(shown, locale).toEqual([crestImageAlt, bankImageAlt, crystalImageAlt, bonusesImageAlt, rankImageAlt]);
     }
     const markup = mainOf(await page("en"));
+    expect(teamsPage("en").scenes.map(({ picture }) => /page\/(\w+)\.webp$/u.exec(picture.src)?.[1])).toEqual(["crest", "bank", "crystal", "bonuses", "rank"]);
     for (const { picture } of teamsPage("en").scenes) {
       expect(markup).toContain(`<img src="${picture.src}" width="${picture.width}" height="${picture.height}"`);
       const bytes = readFileSync(new URL(`../../public${picture.src}`, import.meta.url));
