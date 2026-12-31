@@ -1,0 +1,51 @@
+import type { LettersMessages } from "./types";
+
+export const da = {
+  tab: "Beskeder",
+  requests: "Anmodninger",
+  allLetters: "Alle beskeder",
+  empty: "Ingen beskeder endnu",
+  startWith: "Skriv til {name}",
+  message: "Besked",
+  write: "Skriv en besked",
+  youWrote: "Dig: {text}",
+  newLetters: "Nye",
+  newBelow: {
+    one: "{count} ny",
+    other: "{count} nye"
+  },
+  tabNew: {
+    one: "Beskeder, {count} ny",
+    other: "Beskeder, {count} nye"
+  },
+  noAccount: "Tidligere spiller",
+  accept: "Accepter",
+  decline: "Afvis",
+  firstAccept: "{name} vil gerne skrive til dig",
+  waits: "{name} har ikke accepteret endnu",
+  whoMayWrite: "Hvem må skrive til mig",
+  everybody: "Alle",
+  friends: "Venner",
+  nobody: "Ingen",
+  more: "{name}: mere",
+  block: "Bloker",
+  unblock: "Fjern blokering",
+  report: "Anmeld",
+  reportAsk: "Anmeld {name}?",
+  reportMeans: "Administratoren læser de seneste {count} beskeder i denne samtale.",
+  reportWhy: "Hvad skete der",
+  reported: "Anmeldelse sendt.",
+  alreadyReported: "Du har allerede anmeldt denne samtale.",
+  closed: "{name} modtager ikke beskeder.",
+  notAllowed: "Du kan kun skrive til {name} efter et spil sammen.",
+  enoughNew: "Du kan ikke sende flere anmodninger i dag. Prøv igen i morgen.",
+  tooFast: "For mange forsøg. Vent et øjeblik.",
+  notSent: "Ikke sendt. Prøv igen.",
+  failed: "Det lykkedes ikke. Prøv igen.",
+  loadFailed: "Dine beskeder kunne ikke indlæses.",
+  noConnection: "Ingen forbindelse. Prøv igen om et øjeblik.",
+  rulesWho: "Venner, medlemmer af dit hold og spillere, du har siddet ved et bord med inden for de seneste {hours} timer, kan skrive til dig, og du kan skrive til dem. Den første besked til en spiller, der hverken er en ven eller på dit hold, er en anmodning: den næste kan sendes, når den er accepteret. En spiller kan sende op til {max} anmodninger om dagen. Du vælger, hvem der må skrive til dig: alle disse spillere, kun venner eller ingen.",
+  rulesKept: "Beskeder slettes efter {days} dage. Administratoren læser kun beskeder, når en af parterne anmelder samtalen, og da kun de seneste {count}.",
+  rulesTranslate: "Når du trykker på ikonet ved siden af en besked, sendes teksten til Google og kommer tilbage på dit sprog.",
+  metToday: "Ved dit bord i dag"
+} as const satisfies LettersMessages;

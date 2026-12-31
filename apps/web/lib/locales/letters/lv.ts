@@ -1,0 +1,53 @@
+import type { LettersMessages } from "./types";
+
+export const lv = {
+  tab: "Vēstules",
+  requests: "Lūgumi",
+  allLetters: "Visas vēstules",
+  empty: "Vēstuļu vēl nav",
+  startWith: "Rakstīt spēlētājam {name}",
+  message: "Rakstīt",
+  write: "Uzraksti vēstuli",
+  youWrote: "Tu: {text}",
+  newLetters: "Jaunas vēstules",
+  newBelow: {
+    zero: "{count} jaunu vēstuļu",
+    one: "{count} jauna vēstule",
+    other: "{count} jaunas vēstules"
+  },
+  tabNew: {
+    zero: "Vēstules, {count} jaunu",
+    one: "Vēstules, {count} jauna",
+    other: "Vēstules, {count} jaunas"
+  },
+  noAccount: "Bijušais spēlētājs",
+  accept: "Pieņemt",
+  decline: "Noraidīt",
+  firstAccept: "{name} vēlas tev rakstīt",
+  waits: "{name}: lūgums vēl nav pieņemts",
+  whoMayWrite: "Kas drīkst man rakstīt",
+  everybody: "Visi",
+  friends: "Draugi",
+  nobody: "Neviens",
+  more: "{name}: vairāk",
+  block: "Bloķēt",
+  unblock: "Atbloķēt",
+  report: "Ziņot",
+  reportAsk: "Ziņot par spēlētāju {name}?",
+  reportMeans: "Administrators izlasīs šīs sarakstes pēdējās {count} vēstules.",
+  reportWhy: "Kas notika",
+  reported: "Ziņojums nosūtīts.",
+  alreadyReported: "Tu jau ziņoji par šo saraksti.",
+  closed: "{name} nepieņem vēstules.",
+  notAllowed: "Spēlētājam {name} vari rakstīt tikai pēc kopīgas spēles.",
+  enoughNew: "Šodien vairs nevari sūtīt lūgumus. Mēģini vēlreiz rīt.",
+  tooFast: "Pārāk daudz mēģinājumu. Uzgaidi brīdi.",
+  notSent: "Nav nosūtīta. Mēģini vēlreiz.",
+  failed: "Neizdevās. Mēģini vēlreiz.",
+  loadFailed: "Neizdevās ielādēt tavas vēstules.",
+  noConnection: "Nav savienojuma. Pēc brīža mēģini vēlreiz.",
+  rulesWho: "Draugi, tavas komandas dalībnieki un spēlētāji, ar kuriem pēdējās {hours} stundās sēdēji pie viena galda, var rakstīt tev, un tu vari rakstīt viņiem. Pirmā vēstule spēlētājam, kurš nav ne draugs, ne tavā komandā, ir lūgums: nākamo vēstuli var nosūtīt, kad tas ir pieņemts. Spēlētājs var nosūtīt līdz {max} lūgumiem dienā. Tu izvēlies, kas tev drīkst rakstīt: visi šie spēlētāji, tikai draugi vai neviens.",
+  rulesKept: "Vēstules tiek dzēstas pēc {days} dienām. Administrators lasa vēstules tikai tad, kad viens no abiem ziņo par saraksti, un tad tikai tās pēdējās {count}.",
+  rulesTranslate: "Kad nospied ikonu pie vēstules, tās teksts tiek nosūtīts uz Google un atgriežas tavā valodā.",
+  metToday: "Šodien pie tava galda"
+} as const satisfies LettersMessages;

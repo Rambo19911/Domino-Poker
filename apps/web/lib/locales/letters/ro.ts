@@ -1,0 +1,53 @@
+import type { LettersMessages } from "./types";
+
+export const ro = {
+  tab: "Mesaje",
+  requests: "Cereri",
+  allLetters: "Toate mesajele",
+  empty: "Încă niciun mesaj",
+  startWith: "Scrie jucătorului {name}",
+  message: "Mesaj",
+  write: "Scrie un mesaj",
+  youWrote: "Tu: {text}",
+  newLetters: "Noi",
+  newBelow: {
+    one: "{count} nou",
+    few: "{count} noi",
+    other: "{count} noi"
+  },
+  tabNew: {
+    one: "Mesaje, {count} nou",
+    few: "Mesaje, {count} noi",
+    other: "Mesaje, {count} noi"
+  },
+  noAccount: "Fost jucător",
+  accept: "Acceptă",
+  decline: "Refuză",
+  firstAccept: "{name} vrea să-ți scrie",
+  waits: "{name} nu a acceptat încă",
+  whoMayWrite: "Cine îmi poate scrie",
+  everybody: "Toți",
+  friends: "Prieteni",
+  nobody: "Nimeni",
+  more: "{name}: mai multe",
+  block: "Blochează",
+  unblock: "Deblochează",
+  report: "Raportează",
+  reportAsk: "Raportezi jucătorul {name}?",
+  reportMeans: "Administratorul va citi ultimele {count} de mesaje din această conversație.",
+  reportWhy: "Ce s-a întâmplat",
+  reported: "Raportare trimisă.",
+  alreadyReported: "Ai raportat deja această conversație.",
+  closed: "{name} nu primește mesaje.",
+  notAllowed: "Îi poți scrie jucătorului {name} doar după o partidă împreună.",
+  enoughNew: "Nu mai poți trimite cereri azi. Încearcă din nou mâine.",
+  tooFast: "Prea multe încercări. Așteaptă o clipă.",
+  notSent: "Netrimis. Încearcă din nou.",
+  failed: "Nu a funcționat. Încearcă din nou.",
+  loadFailed: "Mesajele tale nu au putut fi încărcate.",
+  noConnection: "Fără conexiune. Încearcă din nou peste o clipă.",
+  rulesWho: "Prietenii, membrii echipei tale și jucătorii cu care ai jucat la aceeași masă în ultimele {hours} de ore îți pot scrie, iar tu le poți scrie lor. Primul mesaj către un jucător care nu îți este prieten și nu face parte din echipa ta este o cerere: următorul poate fi trimis după ce aceasta este acceptată. Un jucător poate trimite până la {max} cereri pe zi. Tu alegi cine îți poate scrie: toți acești jucători, doar prietenii sau nimeni.",
+  rulesKept: "Mesajele sunt șterse după {days} de zile. Administratorul citește mesajele doar când unul dintre cei doi raportează conversația, și atunci doar ultimele {count}.",
+  rulesTranslate: "Când apeși pictograma de lângă un mesaj, textul acestuia este trimis la Google și revine în limba ta.",
+  metToday: "La masa ta azi"
+} as const satisfies LettersMessages;

@@ -1,0 +1,51 @@
+import type { LettersMessages } from "./types";
+
+export const it = {
+  tab: "Messaggi",
+  requests: "Richieste",
+  allLetters: "Tutti i messaggi",
+  empty: "Ancora nessun messaggio",
+  startWith: "Scrivi a {name}",
+  message: "Messaggio",
+  write: "Scrivi un messaggio",
+  youWrote: "Tu: {text}",
+  newLetters: "Nuovi",
+  newBelow: {
+    one: "{count} nuovo",
+    other: "{count} nuovi"
+  },
+  tabNew: {
+    one: "Messaggi, {count} nuovo",
+    other: "Messaggi, {count} nuovi"
+  },
+  noAccount: "Ex giocatore",
+  accept: "Accetta",
+  decline: "Rifiuta",
+  firstAccept: "{name} vuole scriverti",
+  waits: "{name} non ha ancora accettato",
+  whoMayWrite: "Chi può scrivermi",
+  everybody: "Tutti",
+  friends: "Amici",
+  nobody: "Nessuno",
+  more: "{name}: altro",
+  block: "Blocca",
+  unblock: "Sblocca",
+  report: "Segnala",
+  reportAsk: "Segnalare {name}?",
+  reportMeans: "L'amministratore leggerà gli ultimi {count} messaggi di questa conversazione.",
+  reportWhy: "Cosa è successo",
+  reported: "Segnalazione inviata.",
+  alreadyReported: "Hai già segnalato questa conversazione.",
+  closed: "{name} non riceve messaggi.",
+  notAllowed: "Puoi scrivere a {name} solo dopo una partita insieme.",
+  enoughNew: "Oggi non puoi inviare altre richieste. Riprova domani.",
+  tooFast: "Troppi tentativi. Aspetta un momento.",
+  notSent: "Non inviato. Riprova.",
+  failed: "Qualcosa non ha funzionato. Riprova.",
+  loadFailed: "Impossibile caricare i tuoi messaggi.",
+  noConnection: "Nessuna connessione. Riprova tra un momento.",
+  rulesWho: "Gli amici, i membri della tua squadra e i giocatori con cui hai giocato allo stesso tavolo nelle ultime {hours} ore possono scriverti, e tu puoi scrivere a loro. Il primo messaggio a un giocatore che non è tra i tuoi amici né nella tua squadra è una richiesta: il successivo può essere inviato quando viene accettata. Un giocatore può inviare fino a {max} richieste al giorno. Scegli tu chi può scriverti: tutti questi giocatori, solo gli amici o nessuno.",
+  rulesKept: "I messaggi vengono eliminati dopo {days} giorni. L'amministratore legge i messaggi solo quando uno dei due segnala la conversazione, e in quel caso solo gli ultimi {count}.",
+  rulesTranslate: "Quando premi l'icona accanto a un messaggio, il suo testo viene inviato a Google e torna nella tua lingua.",
+  metToday: "Al tuo tavolo oggi"
+} as const satisfies LettersMessages;

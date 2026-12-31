@@ -1,0 +1,51 @@
+import type { LettersMessages } from "./types";
+
+export const no = {
+  tab: "Meldinger",
+  requests: "Forespørsler",
+  allLetters: "Alle meldinger",
+  empty: "Ingen meldinger ennå",
+  startWith: "Skriv til {name}",
+  message: "Melding",
+  write: "Skriv en melding",
+  youWrote: "Du: {text}",
+  newLetters: "Nye",
+  newBelow: {
+    one: "{count} ny",
+    other: "{count} nye"
+  },
+  tabNew: {
+    one: "Meldinger, {count} ny",
+    other: "Meldinger, {count} nye"
+  },
+  noAccount: "Tidligere spiller",
+  accept: "Godta",
+  decline: "Avslå",
+  firstAccept: "{name} vil skrive til deg",
+  waits: "{name} har ikke godtatt ennå",
+  whoMayWrite: "Hvem kan skrive til meg",
+  everybody: "Alle",
+  friends: "Venner",
+  nobody: "Ingen",
+  more: "{name}: mer",
+  block: "Blokker",
+  unblock: "Avblokker",
+  report: "Rapporter",
+  reportAsk: "Rapportere {name}?",
+  reportMeans: "Administratoren vil lese de siste {count} meldingene i denne samtalen.",
+  reportWhy: "Hva skjedde",
+  reported: "Rapport sendt.",
+  alreadyReported: "Du har allerede rapportert denne samtalen.",
+  closed: "{name} tar ikke imot meldinger.",
+  notAllowed: "Du kan bare skrive til {name} etter et parti sammen.",
+  enoughNew: "Du kan ikke sende flere forespørsler i dag. Prøv igjen i morgen.",
+  tooFast: "For mange forsøk. Vent et øyeblikk.",
+  notSent: "Ikke sendt. Prøv igjen.",
+  failed: "Det gikk ikke. Prøv igjen.",
+  loadFailed: "Kunne ikke laste inn meldingene dine.",
+  noConnection: "Ingen tilkobling. Prøv igjen om et øyeblikk.",
+  rulesWho: "Venner, medlemmer av laget ditt og spillere du har sittet sammen med ved et bord i løpet av de siste {hours} timene, kan skrive til deg, og du kan skrive til dem. Den første meldingen til en spiller som verken er venn med deg eller på laget ditt, er en forespørsel: Den neste kan sendes når forespørselen er godtatt. En spiller kan sende opptil {max} forespørsler om dagen. Du velger hvem som kan skrive til deg: alle disse spillerne, bare venner eller ingen.",
+  rulesKept: "Meldinger slettes etter {days} dager. Administratoren leser meldinger bare når en av de to rapporterer samtalen, og da bare de siste {count}.",
+  rulesTranslate: "Når du trykker på ikonet ved siden av en melding, sendes teksten til Google og kommer tilbake på språket ditt.",
+  metToday: "Ved bordet ditt i dag"
+} as const satisfies LettersMessages;

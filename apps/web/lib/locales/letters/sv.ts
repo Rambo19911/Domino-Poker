@@ -1,0 +1,51 @@
+import type { LettersMessages } from "./types";
+
+export const sv = {
+  tab: "Meddelanden",
+  requests: "Förfrågningar",
+  allLetters: "Alla meddelanden",
+  empty: "Inga meddelanden än",
+  startWith: "Skriv till {name}",
+  message: "Meddelande",
+  write: "Skriv ett meddelande",
+  youWrote: "Du: {text}",
+  newLetters: "Nytt",
+  newBelow: {
+    one: "{count} nytt",
+    other: "{count} nya"
+  },
+  tabNew: {
+    one: "Meddelanden, {count} nytt",
+    other: "Meddelanden, {count} nya"
+  },
+  noAccount: "Tidigare spelare",
+  accept: "Acceptera",
+  decline: "Avböj",
+  firstAccept: "{name} vill skriva till dig",
+  waits: "{name} har inte accepterat än",
+  whoMayWrite: "Vem får skriva till mig",
+  everybody: "Alla",
+  friends: "Vänner",
+  nobody: "Ingen",
+  more: "{name}: mer",
+  block: "Blockera",
+  unblock: "Avblockera",
+  report: "Anmäl",
+  reportAsk: "Anmäla {name}?",
+  reportMeans: "Administratören kommer att läsa de senaste {count} meddelandena i den här konversationen.",
+  reportWhy: "Vad hände",
+  reported: "Anmälan skickad.",
+  alreadyReported: "Du har redan anmält den här konversationen.",
+  closed: "{name} tar inte emot meddelanden.",
+  notAllowed: "Du kan skriva till {name} först efter ett parti tillsammans.",
+  enoughNew: "Du kan inte skicka fler förfrågningar idag. Försök igen imorgon.",
+  tooFast: "För många försök. Vänta en stund.",
+  notSent: "Skickades inte. Försök igen.",
+  failed: "Det gick inte. Försök igen.",
+  loadFailed: "Dina meddelanden kunde inte laddas.",
+  noConnection: "Ingen anslutning. Försök igen om en stund.",
+  rulesWho: "Vänner, medlemmar i ditt lag och spelare du har suttit vid samma bord med de senaste {hours} timmarna kan skriva till dig, och du kan skriva till dem. Det första meddelandet till en spelare som varken är en vän eller med i ditt lag är en förfrågan: nästa meddelande kan skickas när den har accepterats. En spelare kan skicka upp till {max} förfrågningar per dag. Du väljer vem som får skriva till dig: alla dessa spelare, endast vänner eller ingen.",
+  rulesKept: "Meddelanden rensas efter {days} dagar. Administratören läser meddelanden endast när någon av de två anmäler konversationen, och då bara de senaste {count}.",
+  rulesTranslate: "När du trycker på ikonen bredvid ett meddelande skickas texten till Google och kommer tillbaka på ditt språk.",
+  metToday: "Vid ditt bord idag"
+} as const satisfies LettersMessages;

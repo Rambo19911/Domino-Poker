@@ -1,0 +1,51 @@
+import type { LettersMessages } from "./types";
+
+export const nl = {
+  tab: "Berichten",
+  requests: "Verzoeken",
+  allLetters: "Alle berichten",
+  empty: "Nog geen berichten",
+  startWith: "Schrijf naar {name}",
+  message: "Bericht",
+  write: "Schrijf een bericht",
+  youWrote: "Jij: {text}",
+  newLetters: "Nieuw",
+  newBelow: {
+    one: "{count} nieuw",
+    other: "{count} nieuw"
+  },
+  tabNew: {
+    one: "Berichten, {count} nieuw",
+    other: "Berichten, {count} nieuw"
+  },
+  noAccount: "Oud-speler",
+  accept: "Accepteren",
+  decline: "Afwijzen",
+  firstAccept: "{name} wil je berichten sturen",
+  waits: "{name} heeft je verzoek nog niet geaccepteerd",
+  whoMayWrite: "Wie mag mij berichten sturen",
+  everybody: "Iedereen",
+  friends: "Vrienden",
+  nobody: "Niemand",
+  more: "{name}: meer",
+  block: "Blokkeren",
+  unblock: "Deblokkeren",
+  report: "Melden",
+  reportAsk: "{name} melden?",
+  reportMeans: "De beheerder leest de laatste {count} berichten van dit gesprek.",
+  reportWhy: "Wat is er gebeurd",
+  reported: "Melding verstuurd.",
+  alreadyReported: "Je hebt dit gesprek al gemeld.",
+  closed: "{name} ontvangt geen berichten.",
+  notAllowed: "Je kunt {name} pas een bericht sturen na een potje samen.",
+  enoughNew: "Je kunt vandaag geen verzoeken meer versturen. Probeer het morgen opnieuw.",
+  tooFast: "Te veel pogingen. Wacht even.",
+  notSent: "Niet verstuurd. Probeer het opnieuw.",
+  failed: "Dat is niet gelukt. Probeer het opnieuw.",
+  loadFailed: "Je berichten konden niet worden geladen.",
+  noConnection: "Geen verbinding. Probeer het zo opnieuw.",
+  rulesWho: "Vrienden, leden van je team en spelers met wie je de afgelopen {hours} uur aan een tafel hebt gezeten, kunnen jou berichten sturen en jij kunt berichten naar hen sturen. Het eerste bericht aan een speler die geen vriend is en niet in je team zit, is een verzoek: het volgende bericht kan worden verstuurd zodra het verzoek is geaccepteerd. Een speler kan maximaal {max} verzoeken per dag versturen. Je kiest zelf wie jou berichten mag sturen: al deze spelers, alleen vrienden of niemand.",
+  rulesKept: "Berichten worden na {days} dagen gewist. De beheerder leest berichten alleen wanneer een van beiden het gesprek meldt, en dan alleen de laatste {count}.",
+  rulesTranslate: "Wanneer je op het pictogram naast een bericht drukt, wordt de tekst naar Google gestuurd en komt deze terug in jouw taal.",
+  metToday: "Vandaag aan je tafel"
+} as const satisfies LettersMessages;

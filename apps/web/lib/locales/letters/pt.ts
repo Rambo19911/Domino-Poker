@@ -1,0 +1,51 @@
+import type { LettersMessages } from "./types";
+
+export const pt = {
+  tab: "Mensagens",
+  requests: "Pedidos",
+  allLetters: "Todas as mensagens",
+  empty: "Ainda não há mensagens",
+  startWith: "Escrever a {name}",
+  message: "Mensagem",
+  write: "Escreve uma mensagem",
+  youWrote: "Tu: {text}",
+  newLetters: "Novas",
+  newBelow: {
+    one: "{count} nova",
+    other: "{count} novas"
+  },
+  tabNew: {
+    one: "Mensagens, {count} nova",
+    other: "Mensagens, {count} novas"
+  },
+  noAccount: "Ex-jogador",
+  accept: "Aceitar",
+  decline: "Recusar",
+  firstAccept: "{name} quer escrever-te",
+  waits: "{name} ainda não aceitou",
+  whoMayWrite: "Quem me pode escrever",
+  everybody: "Todos",
+  friends: "Amigos",
+  nobody: "Ninguém",
+  more: "{name}: mais",
+  block: "Bloquear",
+  unblock: "Desbloquear",
+  report: "Denunciar",
+  reportAsk: "Denunciar {name}?",
+  reportMeans: "O administrador lerá as últimas {count} mensagens desta conversa.",
+  reportWhy: "O que aconteceu",
+  reported: "Denúncia enviada.",
+  alreadyReported: "Já denunciaste esta conversa.",
+  closed: "{name} não está a receber mensagens.",
+  notAllowed: "Só podes escrever a {name} depois de uma partida juntos.",
+  enoughNew: "Não podes enviar mais pedidos hoje. Tenta outra vez amanhã.",
+  tooFast: "Demasiadas tentativas. Espera um momento.",
+  notSent: "Não enviada. Tenta outra vez.",
+  failed: "Não funcionou. Tenta outra vez.",
+  loadFailed: "Não foi possível carregar as tuas mensagens.",
+  noConnection: "Sem ligação. Tenta outra vez daqui a pouco.",
+  rulesWho: "Amigos, membros da tua equipa e jogadores com quem partilhaste mesa nas últimas {hours} horas podem escrever-te, e tu podes escrever-lhes. A primeira mensagem para um jogador que não seja teu amigo nem da tua equipa é um pedido: a seguinte pode ser enviada quando o pedido for aceite. Um jogador pode enviar até {max} pedidos por dia. Tu escolhes quem te pode escrever: todos estes jogadores, apenas amigos ou ninguém.",
+  rulesKept: "As mensagens são apagadas ao fim de {days} dias. O administrador só lê mensagens quando um dos dois denuncia a conversa e, nesse caso, apenas as últimas {count}.",
+  rulesTranslate: "Quando carregas no ícone ao lado de uma mensagem, o texto é enviado para a Google e volta na tua língua.",
+  metToday: "Na tua mesa hoje"
+} as const satisfies LettersMessages;

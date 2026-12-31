@@ -1,0 +1,51 @@
+import type { LettersMessages } from "./types";
+
+export const de = {
+  tab: "Nachrichten",
+  requests: "Anfragen",
+  allLetters: "Alle Nachrichten",
+  empty: "Noch keine Nachrichten",
+  startWith: "{name} schreiben",
+  message: "Nachricht",
+  write: "Nachricht schreiben",
+  youWrote: "Du: {text}",
+  newLetters: "Neu",
+  newBelow: {
+    one: "{count} neu",
+    other: "{count} neu"
+  },
+  tabNew: {
+    one: "Nachrichten, {count} neu",
+    other: "Nachrichten, {count} neu"
+  },
+  noAccount: "Ehemaliger Spieler",
+  accept: "Annehmen",
+  decline: "Ablehnen",
+  firstAccept: "{name} möchte dir schreiben",
+  waits: "{name} hat die Anfrage noch nicht angenommen",
+  whoMayWrite: "Wer mir schreiben darf",
+  everybody: "Alle",
+  friends: "Freunde",
+  nobody: "Niemand",
+  more: "{name}: mehr",
+  block: "Blockieren",
+  unblock: "Entblocken",
+  report: "Melden",
+  reportAsk: "{name} melden?",
+  reportMeans: "Die Administration liest die letzten {count} Nachrichten dieser Unterhaltung.",
+  reportWhy: "Was ist passiert",
+  reported: "Meldung gesendet.",
+  alreadyReported: "Du hast diese Unterhaltung bereits gemeldet.",
+  closed: "{name} empfängt keine Nachrichten.",
+  notAllowed: "Du kannst {name} erst nach einem gemeinsamen Spiel schreiben.",
+  enoughNew: "Du kannst heute keine Anfragen mehr senden. Versuche es morgen erneut.",
+  tooFast: "Zu viele Versuche. Warte einen Moment.",
+  notSent: "Nicht gesendet. Versuche es erneut.",
+  failed: "Das hat nicht geklappt. Versuche es erneut.",
+  loadFailed: "Deine Nachrichten konnten nicht geladen werden.",
+  noConnection: "Keine Verbindung. Versuche es gleich erneut.",
+  rulesWho: "Freunde, Mitglieder deines Teams und Spieler, mit denen du in den letzten {hours} Stunden an einem Tisch gesessen hast, können dir schreiben, und du kannst ihnen schreiben. Die erste Nachricht an einen Spieler, der weder mit dir befreundet noch in deinem Team ist, ist eine Anfrage: Sobald sie angenommen wurde, kann die nächste Nachricht gesendet werden. Ein Spieler kann bis zu {max} Anfragen pro Tag senden. Du bestimmst, wer dir schreiben darf: alle diese Spieler, nur Freunde oder niemand.",
+  rulesKept: "Nachrichten werden nach {days} Tagen gelöscht. Die Administration liest Nachrichten nur, wenn eine der beiden Personen die Unterhaltung meldet, und dann nur die letzten {count}.",
+  rulesTranslate: "Wenn du auf das Symbol neben einer Nachricht drückst, wird ihr Text an Google gesendet und kommt in deiner Sprache zurück.",
+  metToday: "Heute an deinem Tisch"
+} as const satisfies LettersMessages;

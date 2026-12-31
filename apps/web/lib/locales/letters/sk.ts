@@ -1,0 +1,53 @@
+import type { LettersMessages } from "./types";
+
+export const sk = {
+  tab: "Správy",
+  requests: "Žiadosti",
+  allLetters: "Všetky správy",
+  empty: "Zatiaľ žiadne správy",
+  startWith: "Napísať hráčovi {name}",
+  message: "Napísať správu",
+  write: "Napíšte správu",
+  youWrote: "Vy: {text}",
+  newLetters: "Nové",
+  newBelow: {
+    one: "{count} nová",
+    few: "{count} nové",
+    other: "{count} nových"
+  },
+  tabNew: {
+    one: "Správy, {count} nová",
+    few: "Správy, {count} nové",
+    other: "Správy, {count} nových"
+  },
+  noAccount: "Bývalý hráč",
+  accept: "Prijať",
+  decline: "Odmietnuť",
+  firstAccept: "{name} vám chce napísať",
+  waits: "Čaká sa, kým {name} prijme žiadosť",
+  whoMayWrite: "Kto mi môže písať",
+  everybody: "Všetci",
+  friends: "Priatelia",
+  nobody: "Nikto",
+  more: "{name}: viac",
+  block: "Zablokovať",
+  unblock: "Odblokovať",
+  report: "Nahlásiť",
+  reportAsk: "Nahlásiť hráča {name}?",
+  reportMeans: "Správca si prečíta posledných {count} správ z tejto konverzácie.",
+  reportWhy: "Čo sa stalo",
+  reported: "Nahlásenie bolo odoslané.",
+  alreadyReported: "Túto konverzáciu ste už nahlásili.",
+  closed: "{name} neprijíma správy.",
+  notAllowed: "Hráčovi {name} môžete napísať až po spoločnej hre.",
+  enoughNew: "Dnes už nemôžete odoslať ďalšie žiadosti. Skúste to znova zajtra.",
+  tooFast: "Príliš veľa pokusov. Chvíľu počkajte.",
+  notSent: "Neodoslané. Skúste to znova.",
+  failed: "Nepodarilo sa to. Skúste to znova.",
+  loadFailed: "Správy sa nepodarilo načítať.",
+  noConnection: "Žiadne pripojenie. Skúste to o chvíľu znova.",
+  rulesWho: "Priatelia, členovia vášho tímu a hráči, s ktorými ste za posledných {hours} hodín sedeli pri stole, vám môžu písať a vy môžete písať im. Prvá správa hráčovi, ktorý nie je vaším priateľom ani členom vášho tímu, je žiadosť: ďalšiu možno odoslať až po jej prijatí. Hráč môže odoslať najviac {max} žiadostí denne. Vy si vyberáte, kto vám môže písať: všetci títo hráči, len priatelia alebo nikto.",
+  rulesKept: "Správy sa po {days} dňoch vymažú. Správca číta správy len vtedy, keď jeden z dvojice konverzáciu nahlási, a aj vtedy len posledných {count} správ z nej.",
+  rulesTranslate: "Keď stlačíte ikonu pri správe, jej text sa odošle do služby Google a vráti sa vo vašom jazyku.",
+  metToday: "Dnes pri vašom stole"
+} as const satisfies LettersMessages;

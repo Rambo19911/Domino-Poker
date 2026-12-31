@@ -1,0 +1,51 @@
+import type { LettersMessages } from "./types";
+
+export const hu = {
+  tab: "Üzenetek",
+  requests: "Kérelmek",
+  allLetters: "Összes üzenet",
+  empty: "Még nincsenek üzenetek",
+  startWith: "Üzenet írása: {name}",
+  message: "Üzenet",
+  write: "Írj üzenetet",
+  youWrote: "Te: {text}",
+  newLetters: "Új",
+  newBelow: {
+    one: "{count} új",
+    other: "{count} új"
+  },
+  tabNew: {
+    one: "Üzenetek, {count} új",
+    other: "Üzenetek, {count} új"
+  },
+  noAccount: "Korábbi játékos",
+  accept: "Elfogadás",
+  decline: "Elutasítás",
+  firstAccept: "{name} írni szeretne neked",
+  waits: "{name} még nem fogadta el",
+  whoMayWrite: "Ki írhat nekem",
+  everybody: "Mindenki",
+  friends: "Barátok",
+  nobody: "Senki",
+  more: "{name}: további lehetőségek",
+  block: "Letiltás",
+  unblock: "Feloldás",
+  report: "Jelentés",
+  reportAsk: "Jelented ezt a játékost: {name}?",
+  reportMeans: "Az adminisztrátor elolvassa a beszélgetés utolsó {count} üzenetét.",
+  reportWhy: "Mi történt",
+  reported: "Jelentés elküldve.",
+  alreadyReported: "Ezt a beszélgetést már jelentetted.",
+  closed: "{name} nem fogad üzeneteket.",
+  notAllowed: "Csak közös játszma után írhatsz ennek a játékosnak: {name}.",
+  enoughNew: "Ma már nem küldhetsz több kérelmet. Próbáld újra holnap.",
+  tooFast: "Túl sok próbálkozás. Várj egy kicsit.",
+  notSent: "Nem sikerült elküldeni. Próbáld újra.",
+  failed: "Ez most nem sikerült. Próbáld újra.",
+  loadFailed: "Nem sikerült betölteni az üzeneteidet.",
+  noConnection: "Nincs kapcsolat. Próbáld újra egy pillanat múlva.",
+  rulesWho: "A barátaid, a csapatod tagjai és azok a játékosok, akikkel az elmúlt {hours} órában egy asztalnál ültél, írhatnak neked, és te is írhatsz nekik. Ha olyan játékosnak írsz, aki nem a barátod és nincs a csapatodban, az első üzenet kérelem: a következőt akkor küldheted el, ha elfogadta. Egy játékos naponta legfeljebb {max} kérelmet küldhet. Te döntöd el, ki írhat neked: a felsorolt játékosok mindegyike, csak a barátaid vagy senki.",
+  rulesKept: "Az üzenetek {days} nap után törlődnek. Az adminisztrátor csak akkor olvas üzeneteket, ha a két játékos egyike jelenti a beszélgetést, és akkor is csak az utolsó {count} üzenetet.",
+  rulesTranslate: "Ha megnyomod az üzenet melletti ikont, az üzenet szövege a Google-hoz kerül, és a te nyelveden érkezik vissza.",
+  metToday: "Ma az asztalodnál"
+} as const satisfies LettersMessages;

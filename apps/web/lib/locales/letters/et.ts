@@ -1,0 +1,51 @@
+import type { LettersMessages } from "./types";
+
+export const et = {
+  tab: "Sõnumid",
+  requests: "Taotlused",
+  allLetters: "Kõik sõnumid",
+  empty: "Sõnumeid veel pole",
+  startWith: "Kirjuta mängijale {name}",
+  message: "Saada sõnum",
+  write: "Kirjuta sõnum",
+  youWrote: "Sina: {text}",
+  newLetters: "Uued",
+  newBelow: {
+    one: "{count} uus",
+    other: "{count} uut"
+  },
+  tabNew: {
+    one: "Sõnumid, {count} uus",
+    other: "Sõnumid, {count} uut"
+  },
+  noAccount: "Endine mängija",
+  accept: "Võta vastu",
+  decline: "Keeldu",
+  firstAccept: "{name} soovib sulle kirjutada",
+  waits: "{name} pole taotlust veel vastu võtnud",
+  whoMayWrite: "Kes võib mulle kirjutada",
+  everybody: "Kõik",
+  friends: "Sõbrad",
+  nobody: "Mitte keegi",
+  more: "{name}: rohkem",
+  block: "Blokeeri",
+  unblock: "Eemalda blokeering",
+  report: "Teata",
+  reportAsk: "Kas teatada mängijast {name}?",
+  reportMeans: "Administraator loeb läbi selle vestluse viimased {count} sõnumit.",
+  reportWhy: "Mis juhtus",
+  reported: "Teade saadetud.",
+  alreadyReported: "Oled sellest vestlusest juba teatanud.",
+  closed: "{name} ei võta sõnumeid vastu.",
+  notAllowed: "Saad mängijale {name} kirjutada alles pärast ühist mängu.",
+  enoughNew: "Sa ei saa täna rohkem taotlusi saata. Proovi homme uuesti.",
+  tooFast: "Liiga palju katseid. Oota hetk.",
+  notSent: "Saatmata. Proovi uuesti.",
+  failed: "See ei õnnestunud. Proovi uuesti.",
+  loadFailed: "Sõnumeid ei õnnestunud laadida.",
+  noConnection: "Ühendus puudub. Proovi hetke pärast uuesti.",
+  rulesWho: "Sõbrad, sinu tiimi liikmed ja mängijad, kellega oled viimase {hours} tunni jooksul ühes lauas istunud, saavad sulle kirjutada ja sina saad neile kirjutada. Esimene sõnum mängijale, kes ei ole sõber ega sinu tiimis, on taotlus: järgmise sõnumi saab saata siis, kui see on vastu võetud. Mängija saab saata kuni {max} taotlust päevas. Sina valid, kes võib sulle kirjutada: kõik need mängijad, ainult sõbrad või mitte keegi.",
+  rulesKept: "Sõnumid kustutatakse {days} päeva pärast. Administraator loeb sõnumeid ainult siis, kui üks kahest mängijast teatab vestlusest, ja ka siis ainult selle viimast {count} sõnumit.",
+  rulesTranslate: "Kui vajutad sõnumi kõrval olevale ikoonile, saadetakse selle tekst Google'ile ja see tuleb tagasi sinu keeles.",
+  metToday: "Täna sinu lauas"
+} as const satisfies LettersMessages;

@@ -1,0 +1,53 @@
+import type { LettersMessages } from "./types";
+
+export const lt = {
+  tab: "Žinutės",
+  requests: "Prašymai",
+  allLetters: "Visos žinutės",
+  empty: "Žinučių dar nėra",
+  startWith: "Rašyti žaidėjui {name}",
+  message: "Parašyti",
+  write: "Parašykite žinutę",
+  youWrote: "Jūs: {text}",
+  newLetters: "Naujos",
+  newBelow: {
+    one: "{count} nauja",
+    few: "{count} naujos",
+    other: "{count} naujų"
+  },
+  tabNew: {
+    one: "Žinutės, {count} nauja",
+    few: "Žinutės, {count} naujos",
+    other: "Žinutės, {count} naujų"
+  },
+  noAccount: "Buvęs žaidėjas",
+  accept: "Priimti",
+  decline: "Atmesti",
+  firstAccept: "{name} nori jums rašyti",
+  waits: "{name} dar nepriėmė prašymo",
+  whoMayWrite: "Kas gali man rašyti",
+  everybody: "Visi",
+  friends: "Draugai",
+  nobody: "Niekas",
+  more: "{name}: daugiau",
+  block: "Užblokuoti",
+  unblock: "Atblokuoti",
+  report: "Pranešti",
+  reportAsk: "Pranešti apie žaidėją {name}?",
+  reportMeans: "Administratorius perskaitys paskutines {count} šio pokalbio žinučių.",
+  reportWhy: "Kas nutiko",
+  reported: "Pranešimas išsiųstas.",
+  alreadyReported: "Apie šį pokalbį jau pranešėte.",
+  closed: "{name} nepriima žinučių.",
+  notAllowed: "Žaidėjui {name} galite rašyti tik po bendro žaidimo.",
+  enoughNew: "Šiandien daugiau prašymų siųsti negalite. Bandykite dar kartą rytoj.",
+  tooFast: "Per daug bandymų. Truputį palaukite.",
+  notSent: "Neišsiųsta. Bandykite dar kartą.",
+  failed: "Nepavyko. Bandykite dar kartą.",
+  loadFailed: "Nepavyko įkelti jūsų žinučių.",
+  noConnection: "Nėra ryšio. Netrukus bandykite dar kartą.",
+  rulesWho: "Draugai, jūsų komandos nariai ir žaidėjai, su kuriais per pastarąsias {hours} valandas sėdėjote prie vieno stalo, gali rašyti jums, o jūs galite rašyti jiems. Pirmoji žinutė žaidėjui, kuris nėra nei draugas, nei jūsų komandos narys, yra prašymas: kitą žinutę galima siųsti, kai jis bus priimtas. Žaidėjas per dieną gali išsiųsti iki {max} prašymų. Jūs pasirenkate, kas gali jums rašyti: visi šie žaidėjai, tik draugai arba niekas.",
+  rulesKept: "Žinutės ištrinamos po {days} dienų. Administratorius skaito žinutes tik tada, kai vienas iš dviejų žaidėjų praneša apie pokalbį, ir tik paskutines {count} to pokalbio žinučių.",
+  rulesTranslate: "Kai paspaudžiate piktogramą šalia žinutės, jos tekstas nusiunčiamas „Google“ ir grįžta jūsų kalba.",
+  metToday: "Šiandien prie jūsų stalo"
+} as const satisfies LettersMessages;

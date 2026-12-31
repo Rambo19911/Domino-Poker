@@ -1,0 +1,51 @@
+import type { LettersMessages } from "./types";
+
+export const fi = {
+  tab: "Viestit",
+  requests: "Pyynnöt",
+  allLetters: "Kaikki viestit",
+  empty: "Ei vielä viestejä",
+  startWith: "Kirjoita pelaajalle {name}",
+  message: "Lähetä viesti",
+  write: "Kirjoita viesti",
+  youWrote: "Sinä: {text}",
+  newLetters: "Uudet",
+  newBelow: {
+    one: "{count} uusi",
+    other: "{count} uutta"
+  },
+  tabNew: {
+    one: "Viestit, {count} uusi",
+    other: "Viestit, {count} uutta"
+  },
+  noAccount: "Entinen pelaaja",
+  accept: "Hyväksy",
+  decline: "Hylkää",
+  firstAccept: "{name} haluaa kirjoittaa sinulle",
+  waits: "{name} ei ole vielä hyväksynyt pyyntöä",
+  whoMayWrite: "Kuka saa kirjoittaa minulle",
+  everybody: "Kaikki",
+  friends: "Kaverit",
+  nobody: "Ei kukaan",
+  more: "{name}: lisää",
+  block: "Estä",
+  unblock: "Poista esto",
+  report: "Ilmianna",
+  reportAsk: "Ilmiannetaanko {name}?",
+  reportMeans: "Ylläpitäjä lukee tämän keskustelun viimeiset {count} viestiä.",
+  reportWhy: "Mitä tapahtui",
+  reported: "Ilmianto lähetetty.",
+  alreadyReported: "Olet jo ilmiantanut tämän keskustelun.",
+  closed: "{name} ei ota vastaan viestejä.",
+  notAllowed: "Voit kirjoittaa pelaajalle {name} vasta yhteisen pelin jälkeen.",
+  enoughNew: "Et voi lähettää tänään enempää pyyntöjä. Yritä huomenna uudelleen.",
+  tooFast: "Liian monta yritystä. Odota hetki.",
+  notSent: "Ei lähetetty. Yritä uudelleen.",
+  failed: "Ei onnistunut. Yritä uudelleen.",
+  loadFailed: "Viestejäsi ei voitu ladata.",
+  noConnection: "Ei yhteyttä. Yritä hetken kuluttua uudelleen.",
+  rulesWho: "Kaverit, joukkueesi jäsenet ja pelaajat, joiden kanssa olet pelannut samassa pöydässä viimeisen {hours} tunnin aikana, voivat kirjoittaa sinulle, ja sinä voit kirjoittaa heille. Ensimmäinen viesti pelaajalle, joka ei ole kaverisi eikä kuulu joukkueeseesi, on pyyntö: seuraavan viestin voi lähettää, kun pyyntö on hyväksytty. Pelaaja voi lähettää enintään {max} pyyntöä päivässä. Valitset itse, kuka saa kirjoittaa sinulle: kaikki nämä pelaajat, vain kaverit tai ei kukaan.",
+  rulesKept: "Viestit poistetaan {days} päivän kuluttua. Ylläpitäjä lukee viestejä vain, jos jompikumpi ilmiantaa keskustelun, ja silloinkin vain sen viimeiset {count} viestiä.",
+  rulesTranslate: "Kun painat viestin vieressä olevaa kuvaketta, sen teksti lähetetään Googlelle ja se palaa omalla kielelläsi.",
+  metToday: "Samassa pöydässä tänään"
+} as const satisfies LettersMessages;

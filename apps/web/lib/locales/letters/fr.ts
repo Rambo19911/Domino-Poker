@@ -1,0 +1,51 @@
+import type { LettersMessages } from "./types";
+
+export const fr = {
+  tab: "Messages",
+  requests: "Demandes",
+  allLetters: "Tous les messages",
+  empty: "Aucun message pour l'instant",
+  startWith: "Écrire à {name}",
+  message: "Message",
+  write: "Écrivez un message",
+  youWrote: "Vous : {text}",
+  newLetters: "Nouveaux",
+  newBelow: {
+    one: "{count} nouveau",
+    other: "{count} nouveaux"
+  },
+  tabNew: {
+    one: "Messages, {count} nouveau",
+    other: "Messages, {count} nouveaux"
+  },
+  noAccount: "Ancien joueur",
+  accept: "Accepter",
+  decline: "Refuser",
+  firstAccept: "{name} veut vous écrire",
+  waits: "{name} n'a pas encore accepté",
+  whoMayWrite: "Qui peut m'écrire",
+  everybody: "Tous",
+  friends: "Amis",
+  nobody: "Personne",
+  more: "{name} : plus d'options",
+  block: "Bloquer",
+  unblock: "Débloquer",
+  report: "Signaler",
+  reportAsk: "Signaler {name} ?",
+  reportMeans: "L'administrateur lira les {count} derniers messages de cette conversation.",
+  reportWhy: "Ce qui s'est passé",
+  reported: "Signalement envoyé.",
+  alreadyReported: "Vous avez déjà signalé cette conversation.",
+  closed: "{name} n'accepte pas de messages.",
+  notAllowed: "Vous ne pouvez écrire à {name} qu'après une partie ensemble.",
+  enoughNew: "Vous ne pouvez plus envoyer de demandes aujourd'hui. Réessayez demain.",
+  tooFast: "Trop d'essais. Patientez un instant.",
+  notSent: "Non envoyé. Réessayez.",
+  failed: "Cela n'a pas fonctionné. Réessayez.",
+  loadFailed: "Impossible de charger vos messages.",
+  noConnection: "Pas de connexion. Réessayez dans un instant.",
+  rulesWho: "Vos amis, les membres de votre équipe et les joueurs avec qui vous avez joué à la même table au cours des {hours} dernières heures peuvent vous écrire, et vous pouvez leur écrire. Le premier message envoyé à un joueur qui n'est ni dans vos amis ni dans votre équipe est une demande : le suivant peut être envoyé une fois celle-ci acceptée. Un joueur peut envoyer jusqu'à {max} demandes par jour. Vous choisissez qui peut vous écrire : tous ces joueurs, uniquement vos amis ou personne.",
+  rulesKept: "Les messages sont effacés au bout de {days} jours. L'administrateur ne lit les messages que lorsque l'un des deux joueurs signale la conversation, et uniquement les {count} derniers.",
+  rulesTranslate: "Lorsque vous appuyez sur l'icône à côté d'un message, son texte est envoyé à Google et revient dans votre langue.",
+  metToday: "À votre table aujourd'hui"
+} as const satisfies LettersMessages;

@@ -1,0 +1,53 @@
+import type { LettersMessages } from "./types";
+
+export const cs = {
+  tab: "Zprávy",
+  requests: "Žádosti",
+  allLetters: "Všechny zprávy",
+  empty: "Zatím žádné zprávy",
+  startWith: "Napsat hráči {name}",
+  message: "Napsat zprávu",
+  write: "Napište zprávu",
+  youWrote: "Vy: {text}",
+  newLetters: "Nové",
+  newBelow: {
+    one: "{count} nová",
+    few: "{count} nové",
+    other: "{count} nových"
+  },
+  tabNew: {
+    one: "Zprávy, {count} nová",
+    few: "Zprávy, {count} nové",
+    other: "Zprávy, {count} nových"
+  },
+  noAccount: "Bývalý hráč",
+  accept: "Přijmout",
+  decline: "Odmítnout",
+  firstAccept: "{name} vám chce napsat",
+  waits: "Čeká se, až {name} žádost přijme",
+  whoMayWrite: "Kdo mi může psát",
+  everybody: "Všichni",
+  friends: "Přátelé",
+  nobody: "Nikdo",
+  more: "{name}: více",
+  block: "Zablokovat",
+  unblock: "Odblokovat",
+  report: "Nahlásit",
+  reportAsk: "Nahlásit hráče {name}?",
+  reportMeans: "Administrátor si přečte posledních {count} zpráv z této konverzace.",
+  reportWhy: "Co se stalo",
+  reported: "Nahlášení odesláno.",
+  alreadyReported: "Tuto konverzaci už máte nahlášenou.",
+  closed: "{name} nepřijímá zprávy.",
+  notAllowed: "Hráči {name} můžete napsat až po společné hře.",
+  enoughNew: "Dnes už nemůžete poslat další žádosti. Zkuste to znovu zítra.",
+  tooFast: "Příliš mnoho pokusů. Chvíli počkejte.",
+  notSent: "Neodesláno. Zkuste to znovu.",
+  failed: "To se nepovedlo. Zkuste to znovu.",
+  loadFailed: "Zprávy se nepodařilo načíst.",
+  noConnection: "Bez připojení. Zkuste to za chvíli znovu.",
+  rulesWho: "Přátelé, členové vašeho týmu a hráči, kteří s vámi v posledních {hours} hodinách seděli u jednoho stolu, vám mohou psát a vy můžete psát jim. První zpráva hráči, který není váš přítel ani člen vašeho týmu, je žádost: další zprávu lze poslat až po jejím přijetí. Hráč může poslat až {max} žádostí denně. Vyberete si, kdo vám může psát: všichni tito hráči, jen přátelé, nebo nikdo.",
+  rulesKept: "Zprávy se po {days} dnech mažou. Administrátor čte zprávy jen tehdy, když konverzaci nahlásí jeden z obou hráčů, a i tehdy jen posledních {count}.",
+  rulesTranslate: "Když stisknete ikonu vedle zprávy, její text se odešle společnosti Google a vrátí se ve vašem jazyce.",
+  metToday: "Dnes u vašeho stolu"
+} as const satisfies LettersMessages;
