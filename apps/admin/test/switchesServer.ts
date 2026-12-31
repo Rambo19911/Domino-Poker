@@ -2,7 +2,7 @@ import { vi } from "vitest";
 
 // Not from the package: the panel is also built, with its tests, where that is not built.
 import { SWITCHES } from "../../../packages/shared/src/switches";
-import type { GameSwitch } from "../lib/api";
+import type { GameSwitch, SwitchesView } from "../lib/api";
 
 /**
  * What becomes of a request. `lost`: the server never had it. `done but not told`: it had, and its answer is lost on the
@@ -16,6 +16,7 @@ const NOW = Date.UTC(2026, 11, 28, 10, 0, 0);
 export class SwitchesServer {
   switches: readonly GameSwitch[] = Object.entries(SWITCHES).map(([key, whenOff]) => ({ key, whenOff, on: true, lastChange: null }));
   busy = { connections: 12, queue: 3, load: 0.374 };
+  puzzleStock: SwitchesView["puzzleStock"] = { until: "20271231", daysLeft: 368 };
   /** What the panel has sent to be done, in its order. */
   readonly sent: { readonly key: string; readonly on: boolean; readonly reason: string }[] = [];
   /** Of the next requests; those after them are answered. */
@@ -61,7 +62,7 @@ export class SwitchesServer {
       this.turn(change.key, change.on, change.reason);
     }
     if (fate === "done but not told") throw new TypeError("Failed to fetch");
-    const response = Response.json({ switches: this.switches, ...this.busy });
+    const response = Response.json({ switches: this.switches, ...this.busy, puzzleStock: this.puzzleStock });
     if (fate === "late") await new Promise<void>((come) => this.held.push(come));
     return response;
   }

@@ -5,10 +5,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createAdminHandler, type AdminRoutesOptions } from "../../src/admin/adminRoutes.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
+import { PuzzleStore } from "../../src/storage/PuzzleStore.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { SwitchStore } from "../../src/storage/SwitchStore.js";
 import { createSwitchesHandler } from "../../src/switches/switchRoutes.js";
 import { SwitchService } from "../../src/switches/SwitchService.js";
+import { somePuzzle } from "../puzzles/somePuzzle.js";
 
 /** The switches over HTTP: what every page asks, and what the admin reads and turns. */
 
@@ -33,7 +35,7 @@ beforeEach(async () => {
     apiHandlers: [
       createSwitchesHandler({ ...routes, off: () => service.off() }),
       // Only what these paths need: the rest of the panel has tests of its own.
-      createAdminHandler({ ...routes, adminAuth, switches: { service, busy: () => ({ connections: 7, queue: 0, load: 0.25 }) } } as unknown as AdminRoutesOptions),
+      createAdminHandler({ ...routes, adminAuth, switches: { service, busy: () => ({ connections: 7, queue: 0, load: 0.25 }), puzzles: new PuzzleStore(storage) } } as unknown as AdminRoutesOptions),
       async (request) => (passedOn.push(request.url), false)
     ]
   });
@@ -85,12 +87,20 @@ describe("/admin/switches", () => {
     switches: SWITCH_KEYS.map((key) => ({ key, whenOff: SWITCHES[key], on: true, lastChange: null, ...(key === "social" && social) })),
     connections: 7,
     queue: 0,
-    load: 0.25
+    load: 0.25,
+    puzzleStock: { until: null, daysLeft: 0 }
   });
 
   it("shows every switch and how busy the server is", async () => {
     // Reading changes nothing, so it needs no CSRF token.
     expect(await answerOf(await ask("/admin/switches", { headers: { cookie: ADMIN.cookie } }))).toEqual([200, state({ on: true, lastChange: null })]);
+  });
+
+  it("says until which day there are new puzzles", async () => {
+    // NOW is 15 January 2027.
+    await new PuzzleStore(storage).add([1, 2, 3, 4, 5, 6, 7].map((n) => ({ puzzle: somePuzzle(n), practice: false })), 1, NOW);
+    const answer = await ask("/admin/switches", { headers: { cookie: ADMIN.cookie } });
+    expect(await answer.json()).toMatchObject({ puzzleStock: { until: "20270116", daysLeft: 1 } });
   });
 
   it("turns a switch and answers with the new state; the audit log has who, what and why", async () => {

@@ -32,6 +32,14 @@ export interface PuzzleTotals extends PuzzleTally {
   readonly bestRun: number;
 }
 
+/** How long the days have new puzzles. */
+export interface PuzzleStock {
+  /** The last day with three new ones, past or to come. `null`: no day has had any, and none will. */
+  readonly until: string | null;
+  /** From today to that day; 0 also when it is over. */
+  readonly daysLeft: number;
+}
+
 /**
  * The puzzles, the three of each day and what everybody has answered (migration 0052). Days are named as `utcDayKey` does.
  *
@@ -55,6 +63,11 @@ export class PuzzleStore {
    */
   day(day: string): Promise<readonly Puzzle[]> {
     return this.db.runScript(drawn(day));
+  }
+
+  /** Until when the stock lasts, if somebody comes every day from today on. */
+  lasts(today: string): Promise<PuzzleStock> {
+    return this.db.runScript(lasts(today));
   }
 
   /** What the account has chosen on a day, by `nth`. */
@@ -138,12 +151,12 @@ function* drawn(day: string): Script<readonly Puzzle[]> {
   return yield* shownOn(day);
 }
 
+/** Those no day has taken yet. */
+const FRESH = `FROM puzzles p WHERE practice = 0 AND NOT EXISTS (SELECT 1 FROM puzzle_days d WHERE d.puzzle_id = p.id)`;
+
 /** The puzzles that the next day to be drawn takes. */
 function* nextDay(): Script<readonly string[]> {
-  const fresh = yield* rowsOf(idRow, {
-    sql: `SELECT id FROM puzzles p WHERE practice = 0 AND NOT EXISTS (SELECT 1 FROM puzzle_days d WHERE d.puzzle_id = p.id) ORDER BY place, id LIMIT ${PUZZLE_CONFIG.aDay}`,
-    values: []
-  });
+  const fresh = yield* rowsOf(idRow, { sql: `SELECT id ${FRESH} ORDER BY place, id LIMIT ${PUZZLE_CONFIG.aDay}`, values: [] });
   if (fresh.length === PUZZLE_CONFIG.aDay) return fresh;
   // A day that has come again since is not the oldest any more.
   return yield* rowsOf(idRow, {
@@ -152,6 +165,21 @@ function* nextDay(): Script<readonly string[]> {
            ORDER BY nth`,
     values: []
   });
+}
+
+function* lasts(today: string): Script<PuzzleStock> {
+  const [fresh] = yield* rowsOf(z.object({ left: integer }), { sql: `SELECT COUNT(*) AS left ${FRESH}`, values: [] });
+  const days = Math.floor(fresh!.left / PUZZLE_CONFIG.aDay);
+  if (days > 0) {
+    // A day that is drawn keeps what it has, also when new ones have come since.
+    const daysLeft = (yield* shownOn(today)).length > 0 ? days : days - 1;
+    return { until: utcDayKey(dayStartOf(today) + daysLeft * DAY_MS), daysLeft };
+  }
+  const [last] = yield* rowsOf(z.object({ until: z.string().nullable() }), {
+    sql: `SELECT MAX(first.day) AS until FROM (SELECT MIN(day) AS day FROM puzzle_days GROUP BY puzzle_id) first`,
+    values: []
+  });
+  return { until: last!.until, daysLeft: 0 };
 }
 
 function* choicesOf(userId: string, day: string): Script<ReadonlyMap<number, number>> {

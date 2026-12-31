@@ -15,6 +15,7 @@ Run them from the repository root, in Git Bash.
 | `bash deploy/release/deploy.sh --no-notes` | The same, on purpose without release notes. |
 | `bash deploy/release/deploy.sh --rollback` | Queues the release that ran before, as an emergency. Builds nothing and changes nothing in git. |
 | `bash deploy/release/setup-remote.sh` | Installs or updates the server's side: units, updater, permissions. Can be run at any time. |
+| `bash deploy/release/import-puzzles.sh <file>.stock.jsonl` | Brings new puzzles of the day to the server; no release is needed. Refuses until the version of this folder runs there. The same file twice adds nothing. How the file is made: the heads of `scripts/puzzles.mjs` and `apps/server/src/puzzles/arrangePuzzles.ts`. It never gets into git: the answers are in it. |
 | `npm run update:vps` | Proves all of this on a fake VPS in Docker (about three minutes). `npm run update:vps -- full` uses the real game and real builds; `npm run update:vps -- players` updates it under real browsers at tables for coins, pictures in `.cache/vps-shots` (each about ten minutes). |
 
 On the server, as root:

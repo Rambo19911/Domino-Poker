@@ -14,7 +14,9 @@ import { RateLimiter } from "../http/rateLimiter.js";
 import type { LeaderboardService } from "../leaderboard/LeaderboardService.js";
 import { inOneSpelling } from "../net/ipAddress.js";
 import type { ReleaseHistoryEntry } from "../releaseNotes/ReleaseNotes.js";
+import type { PuzzleStore } from "../storage/PuzzleStore.js";
 import type { SwitchService } from "../switches/SwitchService.js";
+import { utcDayKey } from "../time/utcDay.js";
 import { adminUpdateSchema, type UpdateAdminView } from "../update/updateAdminView.js";
 import type { UpdateService } from "../update/UpdateService.js";
 import type { AdminAnalyticsService, CoinFlowDays } from "./AdminAnalyticsService.js";
@@ -179,6 +181,8 @@ export interface AdminSwitches {
     /** Of the processor, over the last minute: 1 is as much as it can do. Always 0 on Windows, which does not count it. */
     readonly load: number;
   };
+  /** Beside the switch of the puzzles stands how long the stock lasts. */
+  readonly puzzles: Pick<PuzzleStore, "lasts">;
 }
 
 /** Spēlētāju saraksta/login lapas drošie izmēri. */
@@ -1201,12 +1205,13 @@ const switchChangeSchema = z.strictObject({ key: z.enum(SWITCH_KEYS), on: z.bool
 /** GET /admin/switches: every switch, and how busy the server is. */
 async function handleSwitchesView(request: IncomingMessage, response: ServerResponse, options: AdminRoutesOptions, switches: AdminSwitches): Promise<void> {
   if (await requireAdmin(request, response, options, { requireCsrf: false })) {
-    writeSwitches(response, switches);
+    await writeSwitches(response, options, switches);
   }
 }
 
-function writeSwitches(response: ServerResponse, { service, busy }: AdminSwitches): void {
-  writeJson(response, 200, { switches: service.view(), ...busy() });
+async function writeSwitches(response: ServerResponse, { clock }: AdminRoutesOptions, { service, busy, puzzles }: AdminSwitches): Promise<void> {
+  const puzzleStock = await puzzles.lasts(utcDayKey(clock()));
+  writeJson(response, 200, { switches: service.view(), ...busy(), puzzleStock });
 }
 
 /** POST /admin/switches: turns one of them, on or off, and answers with the page's new state. */
@@ -1223,7 +1228,7 @@ async function handleSwitchChange(request: IncomingMessage, response: ServerResp
   }
   // It writes the audit entry itself, in one step with the change.
   await switches.service.set(change.key, change.on, change.reason, { ip: session.ip });
-  writeSwitches(response, switches);
+  await writeSwitches(response, options, switches);
 }
 
 type CupAction = "resume" | "cancel" | "retry-settlement";

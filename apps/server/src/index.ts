@@ -218,6 +218,7 @@ const onUsernameChanged = (userId: string): void => {
   gatewayHolder.current?.refreshUserSessions(userId);
   gatewayHolder.social?.refreshUserSessions(userId);
 };
+const puzzles = new PuzzleStore(storage);
 // Admin audita serviss (pārcelts augšup — vajadzīgs banService konstruēšanai).
 const adminAudit = isAdminStore(storage) ? new AdminAuditService(storage, clock) : undefined;
 // Bani (Fāze 3.1, D1). Pieejams admin+auth-spējīgai glabātuvei ar adminAudit. `onUserBanned`
@@ -290,7 +291,7 @@ const deeds = {
   referrals: new ReferralStore(storage),
   teams: new TeamFacts({ db: storage, clock }),
   league: { bestLevelOf: async (userId: string): Promise<number> => (await leagueModule?.bestLevelOf(userId)) ?? 0 },
-  puzzles: new PuzzleStore(storage)
+  puzzles
 };
 // Every change of a look shows at the tables where the player sits, without a new connection.
 const showLook = async (userId: string): Promise<void> => gatewayHolder.current?.refreshLoadout(userId);
@@ -941,7 +942,8 @@ const server = createHealthHttpServer({
             updates: { service: updates, history: async () => releaseNotes?.history() ?? [] },
             switches: {
               service: switches,
-              busy: () => ({ connections: social.connections(), queue: judge?.waiting() ?? 0, load: loadavg()[0]! / availableParallelism() })
+              busy: () => ({ connections: social.connections(), queue: judge?.waiting() ?? 0, load: loadavg()[0]! / availableParallelism() }),
+              puzzles
             },
             webOrigins: config.admin.webOrigins,
             clock,
@@ -1038,7 +1040,7 @@ const server = createHealthHttpServer({
       ? [
           createPuzzleHandler({
             auth: authService,
-            service: new PuzzleService({ store: deeds.puzzles, clock, onTitle: (userId) => void parcels?.look(userId) }),
+            service: new PuzzleService({ store: puzzles, clock, onTitle: (userId) => void parcels?.look(userId) }),
             isOn: () => switches.isOn("puzzles"),
             webOrigins: config.webOrigins,
             clock,

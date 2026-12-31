@@ -475,6 +475,8 @@ export interface SwitchesView {
   readonly queue: number;
   /** Of the processor, over the last minute: 1 is as much as it can do. `null`: not known. */
   readonly load: number | null;
+  /** How long the days have new puzzles. `until`: `yyyymmdd`; `null`: there was never one. `daysLeft`: 0 also when that day is over. */
+  readonly puzzleStock: { readonly until: string | null; readonly daysLeft: number };
 }
 
 export const apiSwitches = (): Promise<Answer<SwitchesView>> => askSwitches("GET");

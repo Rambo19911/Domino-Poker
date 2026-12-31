@@ -1,7 +1,7 @@
 import { differenceThatLasts, lookAtMoves, type Outlook } from "@domino-poker/ai";
 import { autoChooser, createSeededRng, playToEnd, type Chooser } from "@domino-poker/core/multiplayer";
 import { sameMove } from "@domino-poker/engine";
-import { reviewDecision, type ReviewDecision } from "@domino-poker/shared";
+import { PUZZLE_CONFIG, reviewDecision, type ReviewDecision } from "@domino-poker/shared";
 
 import { botChooser } from "./bots.ts";
 import { rounded, type MoveProspect } from "./gameAnalysis.ts";
@@ -12,15 +12,6 @@ import { trickTaker } from "./rounds.ts";
 
 /** Finds puzzles in rounds that bots play. Heavy: only a script, a process that computes and the tests take it in. */
 
-/** In points: what was played was a mistake as large as this, */
-const LEAST_LOSS = 8;
-/**
- * and the best move is better than every other by so much, both in the player's own points and beside the others'. A review
- * goes by the second alone. A puzzle shows one number for each tile, and the best one has to be the highest.
- */
-const LEAST_LEAD = 2;
-/** Computations that have to agree, each with a chance of its own. */
-const COMPUTATIONS = 3;
 /** What costs less than this at a first look is not looked at again. */
 const LOOKS_LIKE_A_MISTAKE = 6;
 
@@ -94,7 +85,7 @@ export function puzzleFrom(position: Position, played: ReviewDecision["played"])
 
   const found: Outlook[][] = [];
   const bests = new Set<number | null>();
-  while (found.length < COMPUTATIONS) {
+  while (found.length < PUZZLE_CONFIG.searches) {
     found.push(compared(position, `${id}:${found.length}`, EFFORT));
     // What they come to together is what the player is shown, so that has to be as clear.
     for (const one of [found.at(-1)!, averageOf(found)]) bests.add(clearBest(one.map((outlook) => moveProspect(outlook, SEAT)), mistake));
@@ -107,12 +98,16 @@ export function puzzleFrom(position: Position, played: ReviewDecision["played"])
   return { id, decision: position, options: outlooks.map((outlook) => moveProspect(outlook, SEAT)), best, reasons };
 }
 
-/** The best of the moves, where it leads by enough and `mistake` was one; else `null`. */
+/**
+ * The best of the moves, where it leads by enough and `mistake` was one; else `null`. It leads both in the player's own points
+ * and beside the others'. A review goes by the second alone. A puzzle shows one number for each tile, and the best one has to
+ * be the highest.
+ */
 function clearBest(options: readonly MoveProspect[], mistake: number): number | null {
   const best = [...options.keys()].reduce((one, other) => (options[other]!.ahead > options[one]!.ahead ? other : one));
   const lost = (move: number, by: "ahead" | "points"): number => rounded(options[best]![by] - options[move]![by], 10);
-  const leads = options.every((_one, move) => move === best || Math.min(lost(move, "ahead"), lost(move, "points")) >= LEAST_LEAD);
-  return leads && lost(mistake, "ahead") >= LEAST_LOSS ? best : null;
+  const leads = options.every((_one, move) => move === best || Math.min(lost(move, "ahead"), lost(move, "points")) >= PUZZLE_CONFIG.leastLead);
+  return leads && lost(mistake, "ahead") >= PUZZLE_CONFIG.leastLoss ? best : null;
 }
 
 /** What each of the moves brings, all of them looked at equally hard. */

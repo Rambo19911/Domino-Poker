@@ -16,13 +16,28 @@ export function summaryOf(switches: readonly GameSwitch[], isNow: boolean): stri
 
 export const loadText = (load: number | null): string => (load === null ? "not known here" : `${Math.round(load * 100)}%`);
 
-const LOAD_BESIDE: Readonly<Record<string, (view: SwitchesView) => string>> = {
-  social: ({ connections }) => `Connections: ${connections}`,
-  analyst: ({ queue }) => `Queue: ${queue}`
+export interface Beside {
+  readonly text: string;
+  /** Somebody has to do something about it. */
+  readonly isHot: boolean;
+}
+
+const BESIDE: Readonly<Record<string, (view: SwitchesView) => Beside>> = {
+  social: ({ connections }) => ({ text: `Connections: ${connections}`, isHot: false }),
+  analyst: ({ queue }) => ({ text: `Queue: ${queue}`, isHot: false }),
+  puzzles: ({ puzzleStock }) => stockOf(puzzleStock)
 };
 
-/** How busy the server is with this part; `null` where nothing is counted. */
-export const besideOf = ({ key }: GameSwitch, view: SwitchesView): string | null => LOAD_BESIDE[key]?.(view) ?? null;
+/** New puzzles take hours to make, so it is told long before the last day. */
+const DAYS_TO_MAKE_NEW_ONES = 60;
+
+function stockOf({ until, daysLeft }: SwitchesView["puzzleStock"]): Beside {
+  const text = until === null ? "No puzzles yet" : `New ones until ${until.replace(/^(\d{4})(\d{2})(\d{2})$/u, "$1-$2-$3")}`;
+  return { text, isHot: daysLeft <= DAYS_TO_MAKE_NEW_ONES };
+}
+
+/** What the server has to do for this part, or has left for it; `null` where nothing is counted. */
+export const besideOf = ({ key }: GameSwitch, view: SwitchesView): Beside | null => BESIDE[key]?.(view) ?? null;
 
 const sinceText = ({ lastChange }: GameSwitch): string => (lastChange === null ? "" : ` since ${utc(lastChange.changedAt)} UTC: “${lastChange.reason}”`);
 

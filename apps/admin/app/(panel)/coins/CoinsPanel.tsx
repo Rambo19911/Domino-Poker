@@ -13,7 +13,8 @@ const REASON_TEXT: Readonly<Record<string, string>> = {
   team_share: "Teams: share of a bank",
   team_burned: "Teams: burned with a bank",
   team_income: "Teams: paid by a crystal",
-  league_reward: "League: prize of a week"
+  league_reward: "League: prize of a week",
+  puzzle_reward: "Puzzles: all three of a day answered"
 };
 
 /**

@@ -8638,6 +8638,31 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect([await shownOn(7), await shownOn(8)]).toEqual([[7, 8, 9], [1, 2, 3]]);
       });
 
+      it("says until which day there are three new ones, today's among them, whether or not today was drawn", async () => {
+        await puzzles.add([...stock(50, 9, true), ...stock(1, 11)], 1, 1);
+        expect(await puzzles.lasts(TODAY)).toEqual({ until: dayOf(2), daysLeft: 2 });
+        await puzzles.day(TODAY);
+        expect(await puzzles.lasts(TODAY)).toEqual({ until: dayOf(2), daysLeft: 2 });
+        // Nobody came for two days, and those days have taken nothing.
+        expect(await puzzles.lasts(dayOf(3))).toEqual({ until: dayOf(4), daysLeft: 1 });
+        await puzzles.day(dayOf(3));
+        await puzzles.day(dayOf(4));
+        expect(await puzzles.lasts(dayOf(4))).toEqual({ until: dayOf(4), daysLeft: 0 });
+      });
+
+      it("one that has run out says which day was the last with new ones, until more are brought", async () => {
+        expect(await puzzles.lasts(TODAY)).toEqual({ until: null, daysLeft: 0 });
+        await puzzles.add(stock(1, 2), 1, 1);
+        expect(await puzzles.lasts(TODAY)).toEqual({ until: null, daysLeft: 0 });
+        await puzzles.add(stock(3, 4), 1, 1);
+        for (const days of [0, 1, 2, 3]) await puzzles.day(dayOf(days));
+        expect(await puzzles.lasts(dayOf(3))).toEqual({ until: dayOf(1), daysLeft: 0 });
+        expect(await puzzles.lasts(dayOf(9))).toEqual({ until: dayOf(1), daysLeft: 0 });
+        // Today shows old ones already: the new ones begin tomorrow.
+        await puzzles.add(stock(7, 3), 1, 1);
+        expect(await puzzles.lasts(dayOf(3))).toEqual({ until: dayOf(4), daysLeft: 1 });
+      });
+
       it("a puzzle that comes again is answered and paid anew", async () => {
         await puzzles.add(stock(1, 3), 1, 1);
         await solve("ann", 0, 0);

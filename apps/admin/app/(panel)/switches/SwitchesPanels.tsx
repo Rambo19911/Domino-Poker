@@ -5,7 +5,7 @@ import { ConfirmDialog } from "../ConfirmDialog";
 import { PageHead } from "../PageHead";
 import { StackTable } from "../StackTable";
 import type { SwitchesState, SwitchSession } from "./switchSession";
-import { besideOf, loadText, nameOf, planOf, reasonProblem, summaryOf, usedSince } from "./switchText";
+import { besideOf, loadText, nameOf, planOf, reasonProblem, summaryOf, usedSince, type Beside } from "./switchText";
 
 /** The switches page: what it knows, drawn. Nothing here holds state or fetches. */
 
@@ -56,11 +56,11 @@ function Known({ view, isNow, onAsk }: { readonly view: SwitchesView; readonly i
   );
 }
 
-function Part({ name, beside }: { readonly name: string; readonly beside: string | null }) {
+function Part({ name, beside }: { readonly name: string; readonly beside: Beside | null }) {
   return (
     <div>
       <strong>{name}</strong>
-      {beside === null ? null : <div className="muted">{beside}</div>}
+      {beside === null ? null : <div className={beside.isHot ? "muted hot" : "muted"}>{beside.text}</div>}
     </div>
   );
 }

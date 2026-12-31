@@ -171,6 +171,10 @@ h1 {
   color: var(--muted);
 }
 
+.muted.hot {
+  color: var(--danger);
+}
+
 label {
   display: block;
   font-size: 13px;

@@ -347,3 +347,27 @@ describe("the load of the processor", () => {
     vi.unstubAllEnvs();
   });
 });
+
+describe("the stock of puzzles", () => {
+  const shown = async (until: string | null, daysLeft: number): Promise<[string, boolean]> => {
+    server.puzzleStock = { until, daysLeft };
+    await open();
+    const beside = screen.getByRole("cell", { name: /^Puzzles/u }).querySelector("strong + div")!;
+    cleanup();
+    return [beside.textContent!, beside.classList.contains("hot")];
+  };
+
+  it("says beside its switch until which day it lasts, in red from 60 days before", async () => {
+    expect([await shown("20271231", 61), await shown("20271231", 60)]).toEqual([["New ones until 2027-12-31", false], ["New ones until 2027-12-31", true]]);
+  });
+
+  it("stays red once it is over, and when there was never one", async () => {
+    expect([await shown("20271231", 0), await shown(null, 0)]).toEqual([["New ones until 2027-12-31", true], ["No puzzles yet", true]]);
+  });
+
+  it("and no other part stands in red for it", async () => {
+    server.puzzleStock = { until: null, daysLeft: 0 };
+    await open();
+    expect(document.querySelectorAll("td .hot")).toHaveLength(1);
+  });
+});
