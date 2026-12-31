@@ -31,13 +31,13 @@ test("a browser in a language the game does not speak is met in English", async 
 test("the reader of a Latvian page plays in Latvian, and a language picked before stays", async ({ browser }) => {
   const page = await newcomer(browser, "de-DE");
   await page.goto("/lv/rules");
-  await page.locator(".publicPlayNow a").click();
+  await page.locator('.publicPlayNow a[href="/"]').click();
   await expect(page).toHaveURL(/\/$/u);
   await spoken(page).toHaveAttribute("lang", "lv");
 
   await page.evaluate(() => localStorage.setItem("domino-poker-locale", "fi"));
   await page.goto("/lv/rules");
-  await page.locator(".publicPlayNow a").click();
+  await page.locator('.publicPlayNow a[href="/"]').click();
   await spoken(page).toHaveAttribute("lang", "fi");
   await page.context().close();
 });

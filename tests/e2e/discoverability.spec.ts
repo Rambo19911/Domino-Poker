@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { PUBLIC_DOCUMENTS } from "../../apps/web/lib/publicDocuments";
 import { PUBLIC_PAGES } from "../../apps/web/lib/publicPages";
 import { shellLanguages, shellNav } from "../../apps/web/lib/publicShell";
-import { PUBLIC_ROUTES, SITE_URL } from "../../apps/web/lib/site";
+import { PUBLIC_ROUTES, SITE_URL, YOUTUBE_VIDEO_URL } from "../../apps/web/lib/site";
 import { expectLocalPath, getLocal } from "./local-http";
 
 // Atrodamības svīta ar IZSLĒGTU JavaScript (plāna 12.1).
@@ -197,10 +197,30 @@ test.describe("publiskās lapas bez JavaScript", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const doc of PUBLIC_DOCUMENTS) {
       await page.goto(doc.path);
-      const play = page.locator(".publicPlayNow a");
+      const play = page.locator(".publicPlayNow a").first();
       await expect(play, doc.path).toHaveText(doc.play.label);
       await expect(play, doc.path).toHaveAttribute("href", doc.play.href);
       await expect(play, doc.path).toBeInViewport({ ratio: 1 });
+    }
+  });
+
+  test("the overview has the game's video beside the way into the game, and no other page has it", async ({ page }) => {
+    test.slow();
+    for (const doc of PUBLIC_DOCUMENTS) {
+      await page.goto(doc.path);
+      const video = page.locator(".publicPlayNow").getByRole("link", { name: "YouTube" });
+      await expect(video, doc.path).toHaveCount(doc.page === "home" ? 1 : 0);
+      if (doc.page !== "home") continue;
+      await expect(video).toHaveAttribute("href", YOUTUBE_VIDEO_URL);
+      for (const width of [1366, 390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        const [play, watch] = await Promise.all([page.locator(".publicPlayNow a").first(), video].map(async (link) => (await link.boundingBox())!));
+        // Side by side, or one under the other where there is no room; never one over the other or cut off.
+        expect(watch!.x >= play!.x + play!.width || watch!.y >= play!.y + play!.height, `${doc.path} at ${width}`).toBe(true);
+        expect(watch!.x + watch!.width, `${doc.path} at ${width}`).toBeLessThanOrEqual(width);
+        if (width === 1366) expect(watch!.y).toBe(play!.y);
+        expect(watch!.height).toBe(play!.height);
+      }
     }
   });
 

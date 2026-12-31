@@ -159,7 +159,7 @@ describe("site konfigurācija", () => {
 
   it("ārējās adreses ir oficiālās un HTTPS", () => {
     expect(GITHUB_REPO_URL).toBe("https://github.com/Rambo19911/Domino-Poker");
-    expect(YOUTUBE_VIDEO_URL).toBe("https://youtu.be/QoCuoa6lhTo");
+    expect(YOUTUBE_VIDEO_URL).toBe("https://youtu.be/Qiqj2t-PROk");
     for (const url of [GITHUB_REPO_URL, YOUTUBE_VIDEO_URL]) {
       expect(new URL(url).protocol).toBe("https:");
       expect(url.endsWith("/")).toBe(false);

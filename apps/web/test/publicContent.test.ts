@@ -40,6 +40,7 @@ function allStrings(locale: (typeof INDEXED_LOCALES)[number]): string[] {
     ...about.facts.flatMap((fact) => [fact.label, fact.value]),
     home.intro,
     home.galleryHeading,
+    home.watchVideo,
     ...home.sections.flatMap((section) => [section.heading, ...section.paragraphs]),
     ...getScreenshots(locale).flatMap((image) => [image.alt, image.caption]),
     chrome.navLabel,

@@ -82,8 +82,8 @@ export function gameStructuredData(locale: IndexedLocale): GameStructuredData {
     // 1. `aggregateRating`/`review` — bez īstām, lietotājam redzamām atsauksmēm tie būtu
     //    izdomāti dati. Sekas: Google `SoftwareApplication` rich result prasības nav
     //    pilnībā izpildītas. Tas ir pieņemts; vērtējumu izdomāt NEDRĪKST (plāna 10.1).
-    // 2. `subjectOf` ar YouTube video — video ir patiess, bet pašlaik nav saistīts ne no
-    //    vienas redzamas lapas. Pievieno TIKAI kopā ar redzamu saiti šajā pašā lapā.
+    // 2. `subjectOf` ar YouTube video — pārskata lapā uz to ved poga, bet pats video tajā nav
+    //    skatāms. Pievieno TIKAI kopā ar video, ko var noskatīties šajā pašā lapā.
     // 3. `inLanguage` ar 21 `GAME_LANGUAGES` valodu — patiess par spēli, bet publiskajās
     //    lapās nekur nav redzams. Pievieno TIKAI tad, kad lapa to arī parāda; `["en","lv"]`
     //    nav aizvietotājs, jo tas jauktu lapas valodas ar spēles valodām.

@@ -3,6 +3,7 @@ import { PublicFigure } from "../../../components/public/PublicFigure";
 import { PublicPageShell } from "../../../components/public/PublicPageShell";
 import { gameStructuredData } from "../../../lib/gameStructuredData";
 import { getHome, getScreenshots } from "../../../lib/publicContent";
+import { YOUTUBE_VIDEO_URL } from "../../../lib/site";
 import { publicMetadataOf, publicStaticParams, resolvePublicPage } from "../../../lib/publicPage";
 
 // Metadati ir Server Component robežā un lasa to pašu kontrakta dokumentu, ko lapa,
@@ -23,7 +24,7 @@ export default async function PublicHomePage({
   const screenshots = getScreenshots(locale);
 
   return (
-    <PublicPageShell doc={doc}>
+    <PublicPageShell doc={doc} video={{ href: YOUTUBE_VIDEO_URL, label: home.watchVideo }}>
       {/* Spēles entītija. Tikai šeit: abas valodu versijas apraksta VIENU spēli ar kopīgu
           `@id`, un atkārtošana pārējās lapās to tikai dublētu. */}
       <JsonLd data={gameStructuredData(locale)} />

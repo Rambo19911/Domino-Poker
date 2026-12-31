@@ -73,6 +73,8 @@ export interface HomeContent {
   readonly intro: string;
   readonly sections: readonly ContentSection[];
   readonly galleryHeading: string;
+  /** The link to the game's video, beside the way into the game. */
+  readonly watchVideo: string;
 }
 
 /** The home page's screenshots, in the order it shows them. */
@@ -502,6 +504,7 @@ const HOME: Record<IndexedLocale, HomeContent> = {
     intro:
       "Domino Poker is a trick-taking card-style game played with dominoes. Four players bid how many tricks they will win, then try to hit that bid exactly. It runs in the browser and costs nothing.",
     galleryHeading: "What the game looks like",
+    watchVideo: "Watch on YouTube",
     sections: [
       {
         heading: "How a round works",
@@ -594,6 +597,7 @@ const HOME: Record<IndexedLocale, HomeContent> = {
     intro:
       "Domino Poker ir stiķu spēle, ko spēlē ar domino kauliņiem. Četri spēlētāji piesaka, cik stiķus paņems, un tad cenšas savu solījumu izpildīt precīzi. Tā darbojas pārlūkā un neko nemaksā.",
     galleryHeading: "Kā spēle izskatās",
+    watchVideo: "Skatīties YouTube",
     sections: [
       {
         heading: "Kā norit raunds",

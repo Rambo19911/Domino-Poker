@@ -178,7 +178,7 @@ export const OG_IMAGE = {
 // šīs spēles entītijas profils. YouTube ir spēles video, nevis profils — JSON-LD
 // tas pieder pie `subjectOf`, ne `sameAs`.
 export const GITHUB_REPO_URL = "https://github.com/Rambo19911/Domino-Poker";
-export const YOUTUBE_VIDEO_URL = "https://youtu.be/QoCuoa6lhTo";
+export const YOUTUBE_VIDEO_URL = "https://youtu.be/Qiqj2t-PROk";
 
 /**
  * Spēles emblēma (lobijs, galda ūdenszīme). WebP 881×881, ~84 KB — viena vieta visām

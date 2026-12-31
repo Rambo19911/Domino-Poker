@@ -21,9 +21,12 @@ import { VisitCounter } from "../VisitCounter";
  */
 export function PublicPageShell({
   doc,
+  video,
   children
 }: {
   readonly doc: PublicDocument;
+  /** The game's video, for the page that shows it beside the way into the game. */
+  readonly video?: { readonly href: string; readonly label: string };
   readonly children: ReactNode;
 }) {
   // Viss ap lapas saturu nāk no VIENA dokumenta: navigācija, valodu saites, virsraksts,
@@ -78,6 +81,11 @@ export function PublicPageShell({
         {/* A reader who came to play does not have to read to the end first. */}
         <p className="publicPlayNow">
           <a href={doc.play.href}>{doc.play.label}</a>
+          {video && (
+            <a className="publicVideo" href={video.href}>
+              {video.label}
+            </a>
+          )}
         </p>
         {children}
         <p className="publicPlayCta">

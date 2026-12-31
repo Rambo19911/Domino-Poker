@@ -108,7 +108,7 @@ describe("spēles strukturētie dati", () => {
 
   it("nesatur laukus, kuriem lapā nav redzama seguma", () => {
     // Kritērijs: patiess UN redzamajā saturā atbalstīts. `inLanguage` (21 spēles valoda)
-    // un `subjectOf` (YouTube video) ir patiesi, bet publiskajā lapā nekur neparādās,
+    // lapā nekur neparādās, un `subjectOf` (YouTube video) tajā ir tikai saite, nevis video,
     // tāpēc tie ir apzināti izlaisti. Šis tests notur to lēmumu: pievienot drīkst tikai
     // kopā ar redzamu segumu tajā pašā lapā.
     for (const data of BOTH) {
