@@ -3,7 +3,7 @@ import type { LoadoutChoice } from "@domino-poker/shared";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AuthStatus } from "../../lib/auth/useAuthUser";
+import { AUTH_TOKEN_STORAGE_KEY, type AuthStatus } from "../../lib/auth/useAuthUser";
 import { useAccountTheme } from "../../lib/shell/useAccountTheme";
 import { usePlayerStore } from "../../lib/store/usePlayerStore";
 import { THEME_STORAGE_KEY, tryTheme } from "../../lib/theme";
@@ -309,6 +309,15 @@ describe("the theme of nobody", () => {
     await become(GUEST);
     await become(signedIn("u1"));
     expect(look()).toBe("rain");
+  });
+
+  it("leaves the look of whoever has signed in meanwhile in another tab to the next load", async () => {
+    accounts.u1 = { owned: ["theme.bubbles"], worn: { theme: "theme.bubbles" }, saved: true };
+    const { become } = await page();
+    localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, "u2");
+    localStorage.setItem(THEME_STORAGE_KEY, "rain");
+    await become(GUEST);
+    expect([look(), kept()]).toEqual(["default", "rain"]);
   });
 
   it("is not touched before it is known who is here", async () => {

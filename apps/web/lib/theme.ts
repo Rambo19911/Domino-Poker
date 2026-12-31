@@ -66,14 +66,18 @@ let worn: ThemeId | undefined;
 /** What is tried on over it; the page is drawn in this as long as there is one. */
 let tried: ThemeId | null = null;
 
-/** Draws the page in a theme and keeps it in this browser, for the next load to begin with. */
-export function showTheme(id: ThemeId): void {
+/** Draws the page in a theme and, unless told not to, keeps it in this browser for the next load to begin with. */
+export function showTheme(id: ThemeId, isKept = true): void {
   worn = id;
+  if (isKept) keepTheme(id);
+  if (tried !== null || drawnTheme() === id) return;
+  applyTheme(id);
+}
+
+function keepTheme(id: ThemeId): void {
   // Noklusējumam atslēgu DZĒŠAM (nav atslēgas = noklusējums).
   if (id === DEFAULT_THEME) removeLocalStorage(THEME_STORAGE_KEY);
   else writeLocalStorage(THEME_STORAGE_KEY, id);
-  if (tried !== null || drawnTheme() === id) return;
-  applyTheme(id);
 }
 
 /**

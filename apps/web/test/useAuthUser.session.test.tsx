@@ -11,7 +11,7 @@ import { PUBLIC_KEY } from "./publicKey";
 // update, the network is lost, the page is loaded again under the request) must not sign
 // the player out: only the server's own "no" does that.
 
-vi.mock("../lib/auth/authApi", () => ({ apiMe: vi.fn() }));
+vi.mock("../lib/auth/authApi", () => ({ apiMe: vi.fn(), apiLogin: vi.fn(), apiLogout: vi.fn() }));
 const mockedMe = vi.mocked(authApi.apiMe);
 
 const known = {
@@ -97,5 +97,57 @@ describe("the sign-in of a page that comes", () => {
     await act(async () => void window.dispatchEvent(new Event("online")));
     await pass(3 * ASK_AGAIN_MS);
     expect(mockedMe).not.toHaveBeenCalled();
+  });
+});
+
+describe("a tab whose session has ended, beside one where somebody has signed in since", () => {
+  const tab = () => renderHook(() => useAuthUser()).result;
+  type Tab = ReturnType<typeof tab>;
+  const shows = ({ current }: Tab) => [current.status, current.user?.username, current.token];
+
+  /** Two tabs of Rihards; in the second they log out, and `next` signs in. */
+  const twoTabs = async (next: string) => {
+    const nameOf = new Map([["tok", "Rihards"]]);
+    mockedMe.mockImplementation(async (token) => {
+      const username = nameOf.get(token);
+      return username === undefined ? failed(401) : { ok: true, data: { ...known.data, user: { ...known.data.user, id: username, username } } };
+    });
+    vi.mocked(authApi.apiLogout).mockImplementation(async (token) => void nameOf.delete(token));
+    vi.mocked(authApi.apiLogin).mockImplementation(async ({ username }) => {
+      nameOf.set("new", username);
+      return { ok: true, data: { token: "new", user: { ...known.data.user, id: username, username } } };
+    });
+    const [old, used] = [tab(), tab()];
+    await pass(0);
+    await act(async () => void (await used.current.logout()));
+    await act(async () => void (await used.current.login({ username: next, password: "p" })));
+    expect([shows(old), shows(used), stored()]).toEqual([["authenticated", "Rihards", "tok"], ["authenticated", next, "new"], "new"]);
+    return { old, used };
+  };
+
+  it.each(["Anna", "Rihards"])("becomes a guest's when the server refuses it, and %s stays signed in", async (next) => {
+    const { old, used } = await twoTabs(next);
+    act(() => old.current.refresh());
+    await pass(0);
+    const loadedAgain = tab();
+    await pass(0);
+    expect([shows(old), shows(used), shows(loadedAgain)]).toEqual([["anonymous", undefined, null], ["authenticated", next, "new"], ["authenticated", next, "new"]]);
+  });
+
+  it("logs out itself alone", async () => {
+    const { old } = await twoTabs("Anna");
+    await act(async () => void (await old.current.logout()));
+    expect([shows(old), stored()]).toEqual([["anonymous", undefined, null], "new"]);
+  });
+
+  it("ends for both when it is the session they share", async () => {
+    const { old, used } = await twoTabs("Anna");
+    const third = tab();
+    await pass(0);
+    await act(async () => void (await third.current.logout()));
+    act(() => used.current.refresh());
+    await pass(0);
+    expect([shows(third), shows(used), stored()]).toEqual([["anonymous", undefined, null], ["anonymous", undefined, null], ""]);
+    expect(old.current.status).toBe("authenticated");
   });
 });

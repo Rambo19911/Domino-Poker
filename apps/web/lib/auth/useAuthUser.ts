@@ -1,7 +1,7 @@
 import { STARTING_COINS, type GameLanguage, type RankBadgeId } from "@domino-poker/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { readLocalStorage, writeLocalStorage } from "../safeStorage";
+import { readLocalStorage } from "../safeStorage";
 import {
   apiLogin,
   apiLogout,
@@ -19,7 +19,7 @@ import {
   type UserStats
 } from "./authApi";
 import { retryUnanswered } from "./retryUnanswered";
-import { AUTH_TOKEN_STORAGE_KEY } from "./tokenKey";
+import { AUTH_TOKEN_STORAGE_KEY, forgetToken, storedToken, storeToken } from "./tokenKey";
 import { usePurse, type TellPurse } from "./usePurse";
 
 export { AUTH_TOKEN_STORAGE_KEY };
@@ -89,22 +89,24 @@ export function useAuthUser(): UseAuthUser {
   // svaigākajam norēķinam. Tokena pārbaude to nesedz — tokens abos gadījumos ir tas pats.
   const balanceWriteSeq = useRef(0);
 
-  const applyToken = useCallback((next: string | null): void => {
+  const applyToken = useCallback((next: string): void => {
     tokenRef.current = next;
     setToken(next);
-    writeLocalStorage(AUTH_TOKEN_STORAGE_KEY, next ?? "");
+    storeToken(next);
   }, []);
 
   // Atiestata uz anonīmu (logout / nederīgs tokens). Nesauc `apiLogout` — to dara `logout`.
   const clearAuth = useCallback((): void => {
-    applyToken(null);
+    if (tokenRef.current !== null) forgetToken(tokenRef.current);
+    tokenRef.current = null;
+    setToken(null);
     setUser(null);
     setStats(null);
     setRankBadge(null);
     setBalance(null);
     setLanguageState(null);
     setStatus("anonymous");
-  }, [applyToken, setBalance]);
+  }, [setBalance]);
 
   // Privāts: ielādē profilu/statistiku/rangu no `/auth/me`.
   //  - `applyLanguage`: vai pielietot servera valodu (true: mount/login = sesijas
@@ -148,8 +150,8 @@ export function useAuthUser(): UseAuthUser {
 
   // Mount: hidratē no glabātā tokena (sesijas iegūšana → pielieto servera valodu).
   useEffect(() => {
-    const stored = readLocalStorage(AUTH_TOKEN_STORAGE_KEY);
-    if (stored === null || stored.trim() === "") {
+    const stored = storedToken();
+    if (stored === null) {
       setStatus("anonymous");
       return;
     }
