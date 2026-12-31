@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { cup } from "@domino-poker/shared";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -127,6 +127,42 @@ describe("the cup table screen", () => {
     const button = screen.getByRole("button", { name: "Chat" });
     expect(button.textContent).toBe("2");
     expect(button.hasAttribute("data-unread")).toBe(true);
+  });
+
+  describe("the phone's open chat", () => {
+    const sheet = () => screen.queryByRole("dialog", { name: "Table chat" });
+    const toggle = () => screen.getByRole("button", { name: "Chat" });
+    const turnOf = (player: number, turnId: string, phase: "bidding" | "playing" = "playing", v = 10): TableAction =>
+      frame(seatFrame({ v, game: { phase, currentPlayerIndex: player, turnId } }));
+    const opened = (...actions: TableAction[]) => {
+      phone.portrait = true;
+      const view = render(tableOf(run(...actions), null));
+      fireEvent.click(toggle());
+      expect(sheet()).not.toBeNull();
+      return view;
+    };
+
+    it.each([
+      ["to bid", turnOf(0, "t-2", "bidding", 11)],
+      ["to play", turnOf(0, "t-2", "playing", 11)],
+      ["to see how the match has ended", frame(seatFrame({ v: 11, result: RESULT, moment: { kind: "over" } }))]
+    ])("closes when the player is asked %s, and counts what comes after that as unread", (_, asked) => {
+      const line = frame(chatLine("c1", 990_000, "Good luck!"));
+      const view = opened(turnOf(2, "t-1"), line);
+      view.rerender(tableOf(run(turnOf(2, "t-1"), line, asked), null));
+      expect(sheet()).toBeNull();
+      expect(toggle().textContent).toBe("");
+      view.rerender(tableOf(run(turnOf(2, "t-1"), line, asked, frame(chatLine("c2", 995_000, "Have fun"))), null));
+      expect(toggle().textContent).toBe("1");
+    });
+
+    it("stays while the others play and when a round ends, and in the turn it was opened in", () => {
+      const view = opened(turnOf(0, "t-1"));
+      for (const next of [turnOf(1, "t-2"), frame(seatFrame({ moment: { kind: "round_result", round: 1, until: 1_030_000 }, game: { phase: "roundEnd" } }))]) {
+        view.rerender(tableOf(run(next), null));
+        expect(sheet()).not.toBeNull();
+      }
+    });
   });
 
   it("shows the tournament's emblem in the table's centre, not the game's logo, on a desktop and on a phone", () => {

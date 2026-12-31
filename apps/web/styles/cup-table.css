@@ -334,10 +334,12 @@
   }
 }
 
+/* Over the table, in the layer of the windows: one that the player opens comes after it on the page, and so lies over it.
+   What the game asks closes it (`lib/profile/useGivingWay.ts`). */
 .cupTableChatSheet {
   position: fixed;
   inset: auto 0 0;
-  z-index: var(--z-sheet);
+  z-index: var(--z-overlay);
   display: flex;
   flex-direction: column;
   height: min(70dvh, 560px);

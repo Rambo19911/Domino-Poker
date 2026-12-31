@@ -260,3 +260,29 @@ test("the three dots of the chat's sign move while a line waits unread, and rest
   await expect(chat).not.toHaveAttribute("data-unread");
   expect(await lifted()).toEqual([0, 0, 0]);
 });
+
+/** The tables with a chat at which leaving asks first. */
+const ASKING = ["a table of the Weekly Challenge", "a room of Classic Domino", "a room of All Fives"];
+
+for (const name of ASKING) {
+  const { open, missing } = TABLES[name]!;
+  test(`${name}: on a phone the question of the way out lies over the open chat`, async ({ page }) => {
+    test.skip(Boolean(missing), missing || undefined);
+    await page.setViewportSize(PHONE);
+    await open(page);
+    const chat = page.locator(".cupTableChatSheet");
+    await page.locator(".cupTableChatToggle, .classicChatToggle").click();
+    await chat.locator(".mpChatInput").fill("well pl");
+
+    await page.locator(".mpmLeaveButton").click();
+    const question = page.locator(".alertDialog");
+    const answers = question.locator(".dialogActions button");
+    await expect(answers).toHaveCount(2);
+    await picture(page, `${name.replaceAll(" ", "-")}-leave-over-chat`);
+    // A press meets the button itself, not what lies over it.
+    for (const answer of await answers.all()) await answer.click({ trial: true, timeout: 5_000 });
+    await answers.first().click();
+    await expect(question).toHaveCount(0);
+    await expect(chat.locator(".mpChatInput")).toHaveValue("well pl");
+  });
+}

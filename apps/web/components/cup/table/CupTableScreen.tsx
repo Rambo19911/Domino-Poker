@@ -19,6 +19,7 @@ import type { UseCup } from "../../../lib/cup/useCup";
 import { cupOpening } from "../../../lib/entrance/opening";
 import type { AppStrings, Locale } from "../../../lib/i18n";
 import { clockOf, playOf, reactionSeats } from "../../../lib/mp/tablePlayers";
+import { useGivingWay } from "../../../lib/profile/useGivingWay";
 import { useIsPhonePortrait } from "../../../lib/mobileStage";
 import { TileDown } from "../../../lib/slam/useLanding";
 import { tableEmblem } from "../../../lib/store/tableEmblem";
@@ -152,6 +153,8 @@ function ShownTable({
   };
 
   const clock = clockOf(table, labels);
+  const play = { ...playOf(table), over: screen.ending !== null };
+  useGivingWay(phone && chatOpen, play, () => showChat(false));
 
   const outcome = screen.ending?.kind === "result" && model !== null ? outcomeOf(screen.ending.result, held, model, live, viewerId) : null;
   const prizes = model === null ? null : prizesOf(model);
@@ -258,7 +261,7 @@ function ShownTable({
         <PlayerWindows
           labels={labels}
           playClick={() => audio.play("uiClick")}
-          table={{ play: { ...playOf(table), over: screen.ending !== null }, clock }}
+          table={{ play, clock }}
         >
           <MpPlayStage
             // Another table is not the next moment of this one.

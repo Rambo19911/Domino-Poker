@@ -20,6 +20,7 @@ import { fivesTexts } from "../../../lib/fives/texts";
 import { reachedWords } from "../../../lib/fives/words";
 import type { AppStrings, Locale } from "../../../lib/i18n";
 import type { LinkState } from "../../../lib/live/sharedConnection";
+import { useGivingWay } from "../../../lib/profile/useGivingWay";
 import { CLASSIC_BUBBLES, classicPhoneBubbles, fivesPhoneBubbles, type BubblePlaces } from "../../../lib/reactions/bubblePlaces";
 import { classicPhoneButton, DESKTOP_BUTTON } from "../../../lib/reactions/buttonPlaces";
 import { classicPhoneGifts, DESKTOP_GIFTS } from "../../../lib/reactions/giftPlaces";
@@ -138,6 +139,8 @@ export function ClassicRoomTable({
   const reactions = useMemo(() => live.reactions(room.view.id), [live, room.view.id]);
   const seated = played && seatsOnly(played);
   const turnClock = clockOf(room, seated);
+  const play = playOf(room, seated, now);
+  useGivingWay(phone && chatOpen, play, () => setChatOpen(false));
 
   const leaveNow = () => {
     setLeaving(false);
@@ -152,7 +155,7 @@ export function ClassicRoomTable({
 
   return (
     <TableReactions labels={labels} room={room.view.id} on={room.view.state === "PLAYING"} seats={reactionSeats(room, seated)} line={reactions} clock={turnClock}>
-      <PlayerWindows labels={labels} playClick={() => audio.play("uiClick")} table={{ play: playOf(room, seated, now), clock: turnClock }}>
+      <PlayerWindows labels={labels} playClick={() => audio.play("uiClick")} table={{ play, clock: turnClock }}>
         <TableShell
           viewport={viewport}
           at={at}

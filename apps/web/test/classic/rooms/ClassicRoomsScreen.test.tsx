@@ -900,6 +900,33 @@ describe("the table's chat", () => {
     emit(errorFrame("chat_rate_limited", "room-1"));
     expect(screen.getByRole("alert").textContent).toBe("Too many messages. Wait a moment.");
   });
+
+  it("closes on a phone when the player's turn comes and when the match ends, and keeps what was being written", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    vi.stubGlobal("innerWidth", 390);
+    vi.stubGlobal("innerHeight", 844);
+    const { emit } = mount();
+    const seats = [human("Anna"), human("Ben"), bot, bot] as const;
+    const sheet = () => screen.queryByRole("dialog", { name: "Table chat" });
+    const line = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Table chat" });
+    emit(roomFrame({ state: "PLAYING", seats: [...seats] }, 0));
+    emit(stateFrame(playingTable({ turnId: 4 }, { turn: 1 })));
+    click("Open the table chat");
+    act(() => fireEvent.change(line(), { target: { value: "well pl" } }));
+    emit(stateFrame(playingTable({ turnId: 5 }, { turn: 2 })));
+    expect(sheet()).not.toBeNull();
+    emit(stateFrame(playingTable({ turnId: 6 })));
+    expect(sheet()).toBeNull();
+    // Opened again in that same turn it stays, with the words that were there.
+    click("Open the table chat");
+    expect(line().value).toBe("well pl");
+    emit(stateFrame(playingTable({ turnId: 7 }, { turn: 1 })));
+    expect(sheet()).not.toBeNull();
+    emit(roomFrame({ state: "RESULT", seats: [...seats] }, 0));
+    emit(stateFrame(matchOverTable()));
+    pass(10_000);
+    expect(sheet()).toBeNull();
+  });
 });
 
 describe("on the way to a friend's room", () => {
