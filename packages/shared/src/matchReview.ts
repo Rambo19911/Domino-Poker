@@ -4,7 +4,7 @@
  */
 import type { EyedTile, EyeState, GameState, PlayedTile, RevealedTile } from "@domino-poker/core";
 import type { Seat } from "@domino-poker/core/classic";
-import { legalMoves, tilesSeenBy, type MultiplayerLegalMove, type ReplayStep } from "@domino-poker/core/multiplayer";
+import { legalMoves, tilesSeenBy, type MultiplayerEvent, type MultiplayerLegalMove, type ReplayStep } from "@domino-poker/core/multiplayer";
 import { z } from "zod";
 
 const seatSchema = z.int().min(0).max(3);
@@ -48,7 +48,7 @@ const eyeTileSchema = z.strictObject({
 
 const roundSchema = z.strictObject({
   round: z.int().positive(),
-  /** False: the clock or a bot made the bid. */
+  /** False: the clock or a bot made the bid. With `clockToo` one of the clock's counts as the player's. */
   ownBid: z.boolean(),
   /** Every tile of the round in the order played, each four a trick. Fewer than 28 where the end was not written down. */
   plays: z.array(moveSchema.extend({ seat: seatSchema })).min(1).max(28),
@@ -68,7 +68,7 @@ export const matchReviewSchema = z.strictObject({
   seat: seatSchema,
   /** By seat, as they were at the table. `null`: a bot of a multiplayer table, which has no name of its own. */
   names: eachSeat(z.string().nullable()),
-  /** The player's own, in order. What the clock or a bot played for them is not here. */
+  /** The player's own, in order. What the clock or a bot played for them is not here; with `clockToo` what the clock did is. */
   decisions: z.array(decisionSchema),
   /** The rounds that ended while the player was there, and the one they left if they had chosen a tile in it. Missing where nobody wrote down who made the bids. */
   playedRounds: z.array(roundSchema).optional()
@@ -164,14 +164,57 @@ function untilLeft(steps: readonly ReplayStep[], playerId: string): readonly Rep
   return left === -1 ? steps : steps.slice(0, left);
 }
 
-/** The tiles the player chose themselves in a replayed game: not what the clock played for them, nor the bot after they left. */
-export function reviewDecisions(steps: readonly ReplayStep[], playerId: string, eye?: KeptEye): ReviewDecision[] {
+export interface ReviewOptions {
+  /**
+   * What the clock chose when the player's time ran out is taken for their own choice, as a ranking does, or waiting would
+   * pay. Never what the autopilot chose, which has the seat once the clock has run out too often, nor a bot. A page's own
+   * review is made without it: there such a choice is not the player's, and not among their faults.
+   */
+  readonly clockToo?: boolean;
+}
+
+/** Events that give the player's seat to the autopilot, or back. Their own bid or tile takes it back too. */
+const TO_AUTOPILOT: Partial<Record<MultiplayerEvent["type"], boolean>> = { AUTO_PLAY_ENABLED: true, AUTO_PLAY_DISABLED: false, PLAYER_RESUMED: false };
+
+type EventOfPlayer = Extract<MultiplayerEvent, { readonly playerId: string }>;
+type ChoiceEvent = Extract<MultiplayerEvent, { readonly type: "BID_ACCEPTED" | "MOVE_ACCEPTED" }>;
+const isChoice = (event: MultiplayerEvent): event is ChoiceEvent => event.type === "BID_ACCEPTED" || event.type === "MOVE_ACCEPTED";
+
+/** What happened to the player's seat, each with its step. */
+const eventsOf = (there: readonly ReplayStep[], playerId: string): { readonly event: EventOfPlayer; readonly index: number }[] =>
+  there.flatMap(({ event }, index) => (event !== undefined && "playerId" in event && event.playerId === playerId ? [{ event, index }] : []));
+
+/** Who made each bid and chose each tile of the player's seat, by step. */
+function choosersIn(there: readonly ReplayStep[], playerId: string): ReadonlyMap<number, "player" | "clock" | "autopilot"> {
+  const choosers = new Map<number, "player" | "clock" | "autopilot">();
+  let isOnAutopilot = false;
+  let missed: { readonly turnId: string; readonly by: "clock" | "autopilot" } | undefined;
+  for (const { event, index } of eventsOf(there, playerId)) {
+    isOnAutopilot = TO_AUTOPILOT[event.type] ?? isOnAutopilot;
+    // The turn that hands the seat over ran out while it was still the player's: the autopilot is told of after it.
+    if (event.type === "TURN_TIMEOUT") missed = { turnId: event.turnId, by: isOnAutopilot ? "autopilot" : "clock" };
+    if (isChoice(event)) {
+      const by = event.turnId === missed?.turnId ? missed.by : "player";
+      if (by === "player") isOnAutopilot = false;
+      choosers.set(index, by);
+    }
+  }
+  return choosers;
+}
+
+/** Which steps are a bid or a tile that counts as the player's choice. */
+function choicesIn(there: readonly ReplayStep[], playerId: string, { clockToo = false }: ReviewOptions): ReadonlySet<number> {
+  const counting = clockToo ? ["player", "clock"] : ["player"];
+  return new Set([...choosersIn(there, playerId)].flatMap(([index, by]) => (counting.includes(by) ? [index] : [])));
+}
+
+/** The tiles the player chose themselves in a replayed game: not what the clock played for them, unless it is asked for, nor the bot after they left. */
+export function reviewDecisions(steps: readonly ReplayStep[], playerId: string, eye?: KeptEye, options: ReviewOptions = {}): ReviewDecision[] {
   const decisions: ReviewDecision[] = [];
-  let missedTurn: string | undefined;
-  for (const [index, { event }] of untilLeft(steps, playerId).entries()) {
-    if (event === undefined) continue;
-    if (event.type === "TURN_TIMEOUT") missedTurn = event.turnId;
-    if (event.type === "MOVE_ACCEPTED" && event.playerId === playerId && event.turnId !== missedTurn) {
+  const there = untilLeft(steps, playerId);
+  const choices = choicesIn(there, playerId, options);
+  for (const [index, { event }] of there.entries()) {
+    if (event?.type === "MOVE_ACCEPTED" && choices.has(index)) {
       const before = steps[index - 1]!;
       const seen = seenByTeam(before, playerId, eye, ({ afterEvent }) => afterEvent < index);
       decisions.push(reviewDecision(before.state, [...before.revealed, ...seen], event));
@@ -196,20 +239,19 @@ export function reviewEyeTile({ players, completedTricks, currentTrick }: GameSt
 }
 
 /** The rounds of a replayed game that ended before the player left it, and of the one they left as much as they played: up to the last tile they chose. */
-export function reviewRounds(steps: readonly ReplayStep[], playerId: string, eye?: KeptEye): ReviewRound[] {
+export function reviewRounds(steps: readonly ReplayStep[], playerId: string, eye?: KeptEye, options: ReviewOptions = {}): ReviewRound[] {
   const rounds: ReviewRound[] = [];
   const there = untilLeft(steps, playerId);
+  const choices = choicesIn(there, playerId, options);
   const seen = there.flatMap((step, index) => firstSeen(step, playerId, eye, index));
   const eyeTilesOf = (round: number): ReviewEyeTile[] => seen.filter((one) => one.round === round).map(({ eyeTile }) => eyeTile);
-  let missedTurn: string | undefined;
   let ownBid = false;
-  for (const { event, state } of there) {
-    if (event?.type === "TURN_TIMEOUT") missedTurn = event.turnId;
-    if (event?.type === "BID_ACCEPTED" && event.playerId === playerId) ownBid = event.turnId !== missedTurn;
+  for (const [index, { event, state }] of there.entries()) {
+    if (event?.type === "BID_ACCEPTED" && event.playerId === playerId) ownBid = choices.has(index);
     const over = reviewRound(state, ownBid, eyeTilesOf(state.currentRound));
     if (over !== undefined && over.round > rounds.length) rounds.push(over);
   }
-  const last = reviewDecisions(there, playerId).at(-1);
+  const last = reviewDecisions(there, playerId, undefined, options).at(-1);
   if (last !== undefined && last.round > rounds.length) {
     const seat = there[0]!.state.players.findIndex(({ id }) => id === playerId);
     rounds.push(roundOf(last.round, ownBid, [...last.table, { seat, ...last.played }], eyeTilesOf(last.round)));

@@ -1,42 +1,18 @@
-import { applyCommand, autoBid, autoMove, replaySteps, type MultiplayerCommand, type MultiplayerEvent, type MultiplayerGameState } from "@domino-poker/core/multiplayer";
-import { reviewDecisions, reviewRounds, type MatchReview } from "@domino-poker/shared";
+import type { MatchReview } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { analyseGame, choicesOf } from "../src/gameAnalysis.ts";
 import { tricksOf, verdictOf } from "../src/gameView.ts";
 import { judgeBid } from "../src/reviewEngine.ts";
-
-const ROUNDS = 2;
-const LEAVER = "1";
+import { playedInRoom } from "./roomGame.ts";
 
 /** What a player reads of a game that they left after three tricks of round `leaves`. `isLate`: in that round the clock bid for them. */
-function leftIn(leaves: number, isLate = false): MatchReview {
-  const base = { gameId: "game", requestId: "r", now: 0 };
-  const events: MultiplayerEvent[] = [];
-  const send = (from: MultiplayerGameState | undefined, command: MultiplayerCommand): MultiplayerGameState => {
-    const { nextState, errors, events: told } = applyCommand(from, command);
-    if (nextState === undefined || errors.length > 0) throw new Error(JSON.stringify(errors));
-    events.push(...told);
-    return nextState;
-  };
-  let state = send(undefined, { ...base, type: "CREATE_GAME", seed: "leaver", numberOfRounds: ROUNDS, humanSeatIndices: [0, 1] });
-  for (let turn = 1; state.coreState.phase !== "gameEnd"; turn += 1) {
-    const { phase, currentRound, completedTricks } = state.coreState;
-    if (phase === "roundEnd") {
-      state = send(state, { ...base, type: "START_NEXT_ROUND" });
-      continue;
-    }
-    if (currentRound === leaves && completedTricks.length === 3 && state.players[0]!.status !== "bot") state = send(state, { ...base, type: "PLAYER_FORFEIT", playerId: LEAVER });
-    const turnId = `turn-${turn}`;
-    state = send(state, { ...base, type: "START_TURN", turnId });
-    const { playerId, deadlineAt } = state.currentTurn!;
-    if (phase === "playing") state = send(state, { ...base, type: "SUBMIT_MOVE", turnId, ...autoMove(state, playerId)! });
-    else if (isLate && currentRound === leaves && playerId === LEAVER) state = send(state, { ...base, type: "TURN_TIMEOUT", turnId, now: deadlineAt + 1 });
-    else state = send(state, { ...base, type: "SUBMIT_BID", playerId, turnId, bid: autoBid(state, playerId)!.bid });
-  }
-  const steps = replaySteps(events, "leaver", ROUNDS);
-  return { matchId: "game", rounds: ROUNDS, seat: 0, names: ["Marta", "Janis", null, null], decisions: reviewDecisions(steps, LEAVER), playedRounds: reviewRounds(steps, LEAVER) };
-}
+const leftIn = (leaves: number, isLate = false): MatchReview =>
+  playedInRoom(({ coreState: { phase, currentRound, completedTricks } }) => {
+    if (currentRound !== leaves) return "plays";
+    if (completedTricks.length === 3) return "leaves";
+    return isLate && phase === "bidding" ? "nothing" : "plays";
+  })();
 
 /** The whole game with its bids judged, and the round that was left. */
 const judged = (review: MatchReview, round: number) => {

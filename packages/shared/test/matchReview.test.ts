@@ -19,8 +19,9 @@ const TWO_TEAMS: EyeSetup["teams"] = [0, 1, 0, 1];
 /**
  * A whole game with moves picked at random, some left to the clock; seat 2 may leave it half way, after `stays` turns. `own`: what each player chose to play.
  * `teams`: who has Crystal Eye, and presses it at some moment of most rounds. The rest of the game is the same whoever has it.
+ * `lateness`: how often the clock runs out. Who lets it run out again and again has the autopilot in their seat, until they are back.
  */
-function play(index: number, rounds: number, teams?: EyeSetup["teams"], stays = 20) {
+function play(index: number, rounds: number, teams?: EyeSetup["teams"], stays = 20, lateness = 0.2) {
   const base = { gameId: "game-1", requestId: "r" };
   const seed = `${SEED}-${index}`;
   const lightning = index % 2 === 0 ? { seed: `${seed}:lightning`, seats: SEATS } : undefined;
@@ -28,6 +29,8 @@ function play(index: number, rounds: number, teams?: EyeSetup["teams"], stays = 
   const own: Moment[][] = [[], [], [], []];
   /** By seat and round: whether the player made the bid. */
   const ownBids: boolean[][] = [[], [], [], []];
+  /** The same with what the clock chose for them. What the autopilot chose is only counted. */
+  const counted: { readonly moves: Moment[]; readonly bids: boolean[]; byAutopilot: number }[] = SEATS.map(() => ({ moves: [], bids: [], byAutopilot: 0 }));
   const send = (from: MultiplayerGameState | undefined, command: MultiplayerCommand): MultiplayerGameState => {
     const result = applyCommand(from, command);
     if (result.nextState === undefined || result.errors.length > 0) throw new Error(JSON.stringify(result.errors));
@@ -37,6 +40,7 @@ function play(index: number, rounds: number, teams?: EyeSetup["teams"], stays = 
   const rng = createSeededRng(`moves-${index}`);
   const pick = <T>(from: readonly T[]): T => from[Math.floor(rng() * from.length)]!;
   const pressing = createSeededRng(`presses-${index}`);
+  const returning = createSeededRng(`returns-${index}`);
   const opened: KeptOpening[] = [];
   /** By seat: each tile of another that the player's own view came to hold, and when. */
   const shown: Shown[][] = [[], [], [], []];
@@ -66,10 +70,17 @@ function play(index: number, rounds: number, teams?: EyeSetup["teams"], stays = 
     if (index % 3 === 0 && turn > stays && playerId === String(LEAVER + 1) && state.players[LEAVER]!.status !== "bot") {
       state = send(state, { ...base, type: "PLAYER_FORFEIT", playerId });
     }
-    const left = state.players.find((player) => player.playerId === playerId)!.status === "bot";
+    const { status, autoPlayEnabled } = state.players.find((player) => player.playerId === playerId)!;
+    const left = status === "bot";
+    // They come back, or take the seat back, and may let the clock run out all the same.
+    const isBack = !left && autoPlayEnabled && returning() < 0.4;
+    if (isBack) state = send(state, { ...base, type: returning() < 0.5 ? "PLAYER_RESUME" : "DISABLE_AUTO_PLAY", playerId });
     if (teams && !left && pressing() < 0.3) state = press(state, playerId, turnId);
-    const isLate = !left && rng() < 0.2;
+    const isLate = !left && rng() < lateness;
     if (phase === "bidding") ownBids[Number(playerId) - 1]!.push(!left && !isLate);
+    const before = state;
+    const isByAutopilot = isLate && autoPlayEnabled && !isBack;
+    const counts = !left && !isByAutopilot;
     if (isLate) state = send(state, { ...base, type: "TURN_TIMEOUT", turnId, now: deadlineAt + 1 });
     else if (phase === "bidding") state = send(state, { ...base, type: "SUBMIT_BID", playerId, turnId, now: 0, bid: pick(legalBids(state, playerId)) });
     else {
@@ -77,8 +88,17 @@ function play(index: number, rounds: number, teams?: EyeSetup["teams"], stays = 
       if (!left) own[Number(playerId) - 1]!.push({ before: state, move });
       state = send(state, { ...base, type: "SUBMIT_MOVE", playerId, turnId, now: 0, tile: move.tile, declaredNumber: move.declaredNumber });
     }
+    const count = counted[Number(playerId) - 1]!;
+    if (isByAutopilot) count.byAutopilot += 1;
+    if (phase === "bidding") count.bids.push(counts);
+    else if (counts) count.moves.push({ before, move: lastMove(events) });
   }
-  return { steps: replaySteps(events, seed, rounds, lightning), own, ownBids, seed, opened, shown };
+  return { steps: replaySteps(events, seed, rounds, lightning), own, ownBids, counted, seed, opened, shown };
+}
+
+function lastMove(events: readonly MultiplayerEvent[]): Moment["move"] {
+  const { tile, declaredNumber } = events.flatMap((event) => (event.type === "MOVE_ACCEPTED" ? [event] : [])).at(-1)!;
+  return { tile, ...(declaredNumber === undefined ? {} : { declaredNumber }) };
 }
 
 interface Shown {
@@ -207,6 +227,46 @@ describe("the rounds of a finished game", () => {
     }
     expect(made.byPlayer).toBeGreaterThan(10);
     expect(made.byClock).toBeGreaterThan(2);
+  }, 20_000);
+});
+
+describe("a finished game with what the clock chose for the player", () => {
+  const CLOCK_TOO = { clockToo: true };
+
+  it("has those bids and tiles beside the player's own, and never one of the autopilot or of a bot", () => {
+    const told = { own: 0, all: 0, byAutopilot: 0 };
+    for (let index = 0; index < 60; index += 1) {
+      const { steps, own, counted } = play(index, 1 + (index % 3), undefined, 40, 0.5);
+      for (const seat of SEATS) {
+        const { moves, bids, byAutopilot } = counted[seat]!;
+        const decisions = reviewDecisions(steps, String(seat + 1), undefined, CLOCK_TOO);
+        expect(decisions.map(({ round, trick, hand, played }) => ({ round, trick, hand, played }))).toEqual(
+          moves.map(({ before: { coreState }, move }) => ({ round: coreState.currentRound, trick: coreState.completedTricks.length + 1, hand: coreState.players[seat]!.hand, played: move }))
+        );
+        const rounds = reviewRounds(steps, String(seat + 1), undefined, CLOCK_TOO);
+        expect(rounds.map(({ ownBid }) => ownBid)).toEqual(bids.slice(0, rounds.length));
+        matchReviewSchema.parse({ ...REVIEW, rounds: 3, decisions, playedRounds: rounds });
+        told.own += own[seat]!.length;
+        told.all += decisions.length;
+        told.byAutopilot += byAutopilot;
+      }
+    }
+    expect(told.all - told.own).toBeGreaterThan(500);
+    expect(told.byAutopilot).toBeGreaterThan(100);
+  }, 20_000);
+
+  it("tells of the round the player left up to the last tile that they or the clock chose", () => {
+    let byClock = 0;
+    for (let index = 0; index < 90; index += 3) {
+      const { steps } = play(index, 3, undefined, [20, 40, 60][(index / 3) % 3]);
+      const last = reviewDecisions(steps, String(LEAVER + 1), undefined, CLOCK_TOO).at(-1)!;
+      const round = reviewRounds(steps, String(LEAVER + 1), undefined, CLOCK_TOO).find((one) => one.round === last.round)!;
+      if (round.plays.length === 28) continue;
+      expect(round.plays).toEqual([...last.table, { seat: LEAVER, ...last.played }]);
+      const own = reviewDecisions(steps, String(LEAVER + 1)).at(-1);
+      if (own?.round !== last.round || own.trick !== last.trick) byClock += 1;
+    }
+    expect(byClock).toBeGreaterThan(2);
   }, 20_000);
 });
 
