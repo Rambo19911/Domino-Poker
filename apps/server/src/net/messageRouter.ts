@@ -645,6 +645,8 @@ export class CoreMessageRouter implements MessageRouter {
   private startGame(ctx: RouteContext, { lightning, eye }: Owners): void {
     const { room, startsAt, startsNow } = this.rooms.startGame(ctx.identity.playerId, lightning, eye);
     this.limitSeatsOfTheGone(ctx.hub, room.id);
+    // Whoever went while the start waited for the database left a room that still waited: nobody has asked this of the match yet.
+    this.maybeScheduleAbandonForRoom(ctx.hub, room.id);
     this.reactions.set(room.id, new TableReactions(async (userId) => this.wallet?.listOwnedItems(userId) ?? []));
     this.gifts.set(room.id, new TableGifts(this.giftTill, room.id, ctx.serverNow));
     this.pushRoomView(ctx.hub, room.id);

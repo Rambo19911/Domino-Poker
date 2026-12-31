@@ -1,5 +1,5 @@
 import { STARTING_COINS } from "@domino-poker/shared";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
@@ -40,11 +40,14 @@ describe.each([
     let roomId: string;
     let ann: MpClient;
     let ben: MpClient;
+    /** What the start of a match waits for: who owns Lightning is asked first. */
+    let owners: Promise<ReadonlySet<string>>;
 
     beforeEach(async () => {
       ({ storage, drop } = await open());
       const wallet = new WalletService({ coins: storage, entryHolds: storage, clock: () => world.timer.now() });
       payouts = new MatchPayoutService({ wallet });
+      owners = Promise.resolve(new Set());
       // As `index.ts` puts them together, as far as the pot goes.
       world = new MpWorld({
         rooms: {
@@ -53,7 +56,7 @@ describe.each([
           onPlayerForfeited: (id, seat) => payouts.playerForfeited(id, seat),
           onRoomAbandoned: (id) => payouts.matchAbandoned(id)
         },
-        router: { wallet }
+        router: { wallet, lightningOwners: () => owners }
       });
       for (const id of ["ann", "ben"]) {
         await storage.createUser({ id, username: id, usernameNorm: id, passwordHash: "x", avatar: "avatar-01", createdAt: 1, updatedAt: 1 });
@@ -134,6 +137,24 @@ describe.each([
       expect(await won()).toEqual({ ann: -FEE, ben: -FEE });
       await serverStartsAnew();
       expect(await won()).toEqual({ ann: -FEE, ben: -FEE });
+    });
+
+    it("both go as the next match begins: it ends after the minute, each fee is spent once and nobody has the pot", async () => {
+      for (const player of [ann, ben]) await player.ask({ type: "LEAVE_ROOM" }, "ROOM_LEFT");
+      expect(await won()).toEqual({ ann: -FEE, ben: -FEE });
+      let answer = (): void => undefined;
+      owners = new Promise((resolve) => (answer = () => resolve(new Set())));
+      roomId = await world.room([ann, ben], FEE);
+      ann.say({ type: "START_GAME" });
+      [ann, ben].forEach(goes);
+      answer();
+      await vi.waitFor(() => expect(world.rooms.getRoomView(roomId).status).toBe("IN_GAME"));
+      world.timer.advance(GRACE_MS);
+      expect(world.rooms.isOpen(roomId)).toBe(false);
+
+      expect(await won()).toEqual({ ann: -2 * FEE, ben: -2 * FEE });
+      await serverStartsAnew();
+      expect(await won()).toEqual({ ann: -2 * FEE, ben: -2 * FEE });
     });
 
     it.each([

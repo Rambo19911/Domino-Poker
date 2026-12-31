@@ -285,6 +285,64 @@ describe("a match", () => {
   });
 });
 
+describe("a match that begins as the connection goes: its start was still asking the database", () => {
+  /** The database answers what the start of the match has asked. */
+  let answer: () => void;
+  let roomId: string;
+  const now = (): string => seated(world.rooms.getRoomView(roomId));
+
+  /** `people` sit in ann's room, she presses Start, and `gone` lose their lines before the match has begun. */
+  async function goAsItStarts(people: readonly MpClient[], gone: readonly MpClient[]): Promise<void> {
+    roomId = await world.room(people);
+    ann.say({ type: "START_GAME" });
+    gone.forEach(breaksOff);
+    expect(world.rooms.getRoomView(roomId).status).toBe("WAITING");
+    answer();
+    await vi.waitFor(() => expect(world.rooms.getRoomView(roomId).status).toBe("IN_GAME"));
+  }
+
+  describe.each([
+    { pace: "at once", preGameDelayMs: 0 },
+    { pace: "after its countdown", preGameDelayMs: 10_000 }
+  ])("and opens its first turn $pace", ({ preGameDelayMs }) => {
+    beforeEach(() => open({ rooms: { preGameDelayMs }, router: { lightningOwners: () => new Promise((resolve) => (answer = () => resolve(new Set()))) } }));
+
+    it.each([
+      { who: "ann, who plays with bots", people: () => [ann] },
+      { who: "ann and ben", people: () => [ann, ben] }
+    ])("nobody is there any more: it ends after the minute, as when they go a moment later: $who", async ({ people }) => {
+      await goAsItStarts(people(), people());
+      world.timer.advance(GRACE_MS - 1);
+      expect(listed()).toEqual([4]);
+      world.timer.advance(1);
+      expect(listed()).toEqual([]);
+      // Whoever comes later is in the lobby, and can open a room.
+      await (await world.comesBack("ann", ann)).ask({ type: "CREATE_ROOM" }, "ROOM_CREATED");
+    });
+
+    it("whoever is back within the minute finds the match and their seat, and it goes on", async () => {
+      await goAsItStarts([ann, ben], [ann, ben]);
+      world.timer.advance(GRACE_MS - 1);
+      const back = await world.comesBack("ann", ann);
+      expect(back.last("STATE_SNAPSHOT")).toMatchObject({ roomId });
+      world.timer.advance(1);
+      expect(now()).toBe("ann* bot bot bot");
+      world.timer.advance(GRACE_MS);
+      expect(now()).toBe("ann* bot bot bot");
+    });
+
+    it("only the host is gone: ben plays on, and a bot has her seat after the minute", async () => {
+      await goAsItStarts([ann, ben], [ann]);
+      world.timer.advance(GRACE_MS - 1);
+      expect(now()).toBe("ann* ben bot bot");
+      world.timer.advance(1);
+      expect(now()).toBe("bot ben* bot bot");
+      world.timer.advance(GRACE_MS);
+      expect(now()).toBe("bot ben* bot bot");
+    });
+  });
+});
+
 describe("an account that is signed out everywhere while it sits in a room that waits", () => {
   it.each([
     { why: "banned", comesBack: ["ben has it back"] },
