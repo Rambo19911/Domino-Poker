@@ -7,8 +7,9 @@ import type { WalletService } from "../wallet/WalletService.js";
 /**
  * How the server stops, for an update or for any other reason (07-contract.md,
  * "Server shutdown"). First the process that computes is ended: systemd tells it of the stop
- * in the same moment, and from then on its end is nobody's fault. The order of the rest is
- * what keeps the money right:
+ * in the same moment, and from then on its end is nobody's fault. What it was at is asked of
+ * the databases of the cup and the league, so these two close after it. The order of the rest
+ * is what keeps the money right:
  *
  *   1. every multiplayer room ends in memory, timers first, in one go: from
  *      there on no game writes anything;
@@ -25,7 +26,7 @@ import type { WalletService } from "../wallet/WalletService.js";
  */
 
 /** Together under systemd's `TimeoutStopSec` (30 s), so it never has to kill the process. */
-export const SHUTDOWN_LIMITS_MS = { games: 12_000, sockets: 2_000, http: 1_000, stores: 3_000 } as const;
+export const SHUTDOWN_LIMITS_MS = { compute: 2_000, games: 12_000, sockets: 2_000, http: 1_000, stores: 3_000 } as const;
 
 export interface ServerParts {
   /** Whatever could start something new, stopped at once: listening, sweeps, renewals. */
@@ -56,18 +57,23 @@ export interface ServerParts {
 
 export async function stopServer(parts: ServerParts): Promise<void> {
   const within = (name: string, limitMs: number, step: () => Promise<unknown>): Promise<void> => bounded(name, limitMs, step, parts.log);
-  const { games, sockets, http, stores } = SHUTDOWN_LIMITS_MS;
+  const { compute, games, sockets, http, stores } = SHUTDOWN_LIMITS_MS;
   parts.stopTaking();
   const cancelled = parts.rooms.cancelAllRooms();
+  const nothingIsComputed = within("compute", compute, async () => parts.compute?.stop());
+  const afterIt = async (part: { stop(): Promise<void> } | undefined): Promise<void> => {
+    await nothingIsComputed;
+    await part?.stop();
+  };
   await Promise.all([
-    within("compute", games, async () => parts.compute?.stop()),
+    nothingIsComputed,
     within("update service", games, () => parts.updates.stop()),
     within("refunds", games, () => returnFees(parts, cancelled)),
     within("classic", games, async () => parts.classic?.stop()),
-    within("cup", games, async () => parts.cup?.stop()),
+    within("cup", games, () => afterIt(parts.cup)),
     within("social", games, async () => parts.social?.stop()),
     within("teams", games, async () => parts.teams?.stop()),
-    within("league", games, async () => parts.league?.stop())
+    within("league", games, () => afterIt(parts.league))
   ]);
   for (const { roomId, clientIds } of cancelled) {
     for (const clientId of clientIds) {

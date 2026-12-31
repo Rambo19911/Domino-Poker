@@ -267,7 +267,7 @@ describe("what a page of the league is answered", () => {
 
     const { length } = other.frames();
     const again = await ask({ type: "eye", seat: 2, back: 0 });
-    expect(page.last()).toEqual({ type: "LEAGUE_ERROR", requestId: again, code: "refused" });
+    expect(page.last()).toEqual({ type: "LEAGUE_ERROR", requestId: again, code: "eye_used" });
     expect(other.frames()).toHaveLength(length);
     await page.takeTurn(() => world.server.quiet());
     const late = page.act({ type: "hint" }, turnId);
@@ -277,6 +277,19 @@ describe("what a page of the league is answered", () => {
     const second = await ask({ type: "hint" });
     expect(page.last()).toEqual({ type: "LEAGUE_ERROR", requestId: second, code: "refused" });
     expect(page.view().isHinted).toBeUndefined();
+  });
+
+  it("a press that opens nothing is told why: there is no such back, or no Eye", async () => {
+    const world = new NetWorld();
+    world.server.withEye.add(ANN);
+    for (const [who, code] of [[ANN, "eye_no_such_back"], [BOB, "eye_not_owned"]] as const) {
+      const page = await world.seated(who);
+      // Nobody has seven tiles any more.
+      await world.play(page, (view) => isPersonsTurn(view) && view.completedTricks.length === 1);
+      const requestId = page.act({ type: "eye", seat: 2, back: 6 });
+      await world.server.quiet();
+      expect(page.last()).toEqual({ type: "LEAGUE_ERROR", requestId, code });
+    }
   });
 
   it("a hint is unavailable while nobody can say what the account has bought, and none is used", async () => {

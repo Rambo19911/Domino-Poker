@@ -1,5 +1,5 @@
 /**
- * What the league tells a page over HTTP, all with a bearer token. The day's game itself goes over the games' socket
+ * What the league tells a page over HTTP, all with a bearer token but for a player's card, which a guest may ask for too. The day's game itself goes over the games' socket
  * (`protocol.ts`); after each `LEAGUE_OVER` the page reads the first two again.
  *
  *   GET  /league/me             `myLeagueSchema`       the own level, week and day

@@ -1,3 +1,5 @@
+import { league } from "@domino-poker/shared";
+
 export const DAY_MS = 86_400_000;
 
 /** Where the UTC day of this moment begins (ms). */
@@ -6,12 +8,7 @@ export function utcDayStart(ms: number): number {
 }
 
 /** The UTC day of this moment as `yyyymmdd`. Ledger refs are made of it, so it never changes its form. */
-export function utcDayKey(ms: number): string {
-  const d = new Date(utcDayStart(ms));
-  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
-  const dd = String(d.getUTCDate()).padStart(2, "0");
-  return `${d.getUTCFullYear()}${mm}${dd}`;
-}
+export const utcDayKey: (ms: number) => string = league.dayOf;
 
 /** Where the day of a key of `utcDayKey` begins (ms). */
 export function dayStartOf(key: string): number {

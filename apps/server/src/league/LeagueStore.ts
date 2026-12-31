@@ -156,7 +156,7 @@ export interface LeagueCareer {
 export interface PlayerRecord {
   /** `null`: it has never played. */
   readonly league: { readonly level: number; readonly bestLevel: number } | null;
-  /** The latest first, as many as the line of a rating shows. None when the account keeps its statistics to itself and another one asks. */
+  /** The latest first, as many as the line of a rating shows. None when the account keeps its statistics to itself and somebody else asks. */
   readonly ratings: readonly league.RatingWeek[];
 }
 
@@ -205,8 +205,8 @@ export interface LeagueStore {
   bestLevelOf(userId: string): Promise<number>;
   /** The account has seen this closed week and all before it. A week that is not closed changes nothing, nor does one before the last it has seen. */
   sawWeek(userId: string, week: string): Promise<void>;
-  /** `undefined`: no account has this key. */
-  playerOf(key: PublicKey, askedBy: string): Promise<PlayerRecord | undefined>;
+  /** `undefined`: no account has this key. `askedBy`: `undefined` for a guest. */
+  playerOf(key: PublicKey, askedBy: string | undefined): Promise<PlayerRecord | undefined>;
   /**
    * Moves the ratings of who played in the game: once, however often and by whatever server it is told. When its week is closed by
    * then, it counts in the open one. Accounts that are deleted are left out, and the others are compared without them.

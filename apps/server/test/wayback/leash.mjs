@@ -3,7 +3,9 @@ import process from "node:process";
 // Loaded into each server before its own code. A server is told to stop as the live site's is, with SIGTERM: on Windows
 // one process cannot send that to another. And it ends with whoever started it, even one that was killed: then nobody
 // is left who could stop it.
-process.on("message", () => process.emit("SIGTERM", "SIGTERM"));
+process.on("message", (word) => {
+  if (word === "stop") process.emit("SIGTERM", "SIGTERM");
+});
 process.on("disconnect", () => process.exit(1));
 
 // A story can have a server live at another moment than now: just after midnight. Its clock is so much ahead, or behind.

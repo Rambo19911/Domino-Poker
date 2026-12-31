@@ -159,7 +159,7 @@ import {
   type WeekResultsRow
 } from "./PlayerStatsStore.js";
 import { runMigrations } from "./migrations.js";
-import { openPool } from "./pgPool.js";
+import { inTransaction, openPool, runSteps } from "./pgPool.js";
 import { isActiveBan } from "./schema.js";
 import type { RoomLeaseRecord, RoomLeaseRequest, RoomLeaseStore } from "./RoomLeaseStore.js";
 import type {
@@ -1155,7 +1155,7 @@ export class PostgresStorage
   }
 
   async runScript<T>(script: Script<T>, keep: (answer: T) => boolean): Promise<T> {
-    return this.inTransaction((client) => runSteps(client, checked(script, keep)), keep);
+    return this.inTransaction((client) => runSteps(checked(script, keep), (step) => takeStep(client, step)), keep);
   }
 
   private inTransaction<T>(run: (client: PgPoolClient) => Promise<T>, keep?: (result: T) => boolean): Promise<T> {
@@ -2801,29 +2801,6 @@ async function holdWallet(client: PgPoolClient, userId: string, now: number): Pr
   return held.rows[0] ? Number(held.rows[0].balance) : 0;
 }
 
-/** One step of a script in its transaction. */
-async function runSteps<T>(client: PgPoolClient, steps: Script<T>): Promise<T> {
-  let step = steps.next();
-  while (!step.done) step = steps.next(await takeStep(client, step.value));
-  return step.value;
-}
-
-/** `run` in one transaction. An error, or a result `keep` says no to, takes back all it did. */
-export async function inTransaction<T>(pool: Pick<PgPool, "connect">, run: (client: PgPoolClient) => Promise<T>, keep: (result: T) => boolean = () => true): Promise<T> {
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    const result = await run(client);
-    await client.query(keep(result) ? "COMMIT" : "ROLLBACK");
-    return result;
-  } catch (error) {
-    await client.query("ROLLBACK").catch(() => undefined);
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
 /**
  * Gives the account another password and takes all its sessions away. In two statements, not in one: the first waits for a
  * session being written with the old password (`createAuthToken`), and only a statement that begins after that sees it.
@@ -2840,7 +2817,7 @@ async function deleteIn(client: PgPoolClient, userId: string, farewell: Farewell
   if (holdsAccount(cups.rows.map((row) => row.state))) return deletion("in_cup");
   // Then its team, the wallet and the account, in the order the ledger takes the last two: a donation's coins under way are taken
   // before this looks, and none are taken after it. A donation being opened waits for the account too (`openDonation`).
-  const changed = await runSteps(client, leaveForGood(userId, farewell));
+  const changed = await runSteps(leaveForGood(userId, farewell), (step) => takeStep(client, step));
   if (changed === "moved") return deletion("moved");
   if (((await client.query(accountDonationsSql("$1"), [userId])).rowCount ?? 0) > 0) return deletion("in_cup");
   // Two who blocked each other share these rows, and the deletion of an account takes its own ones first: two deleted

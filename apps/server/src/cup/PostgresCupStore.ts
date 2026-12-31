@@ -2,7 +2,7 @@ import { cup } from "@domino-poker/shared";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
-import { openPool } from "../storage/pgPool.js";
+import { inTransaction, openPool } from "../storage/pgPool.js";
 import { readKeyedRows } from "../storage/publicKey.js";
 import { readFields } from "./cupFields.js";
 import { DONATION_REF_SQL, ENTRY_REF_SQL } from "./cupLedger.js";
@@ -377,21 +377,12 @@ export class PostgresCupStore implements CupStore {
     states: readonly cup.CupState[],
     write: (client: PoolClient) => Promise<WriteResult>
   ): Promise<WriteResult> {
-    const client = await this.pool.connect();
-    try {
-      await client.query("BEGIN");
+    return inTransaction(this.pool, async (client) => {
       const locked = await client.query(`SELECT 1 FROM cups WHERE id = $1 AND state = ANY($2) FOR SHARE`, [
         cupId,
         states
       ]);
-      const result = locked.rowCount === 1 ? await write(client) : "cup_state";
-      await client.query("COMMIT");
-      return result;
-    } catch (error) {
-      await client.query("ROLLBACK").catch(() => undefined);
-      throw error;
-    } finally {
-      client.release();
-    }
+      return locked.rowCount === 1 ? write(client) : "cup_state";
+    });
   }
 }

@@ -57,6 +57,8 @@ export interface MountLeagueOptions {
   readonly listLooks?: ListLooks | undefined;
   /** Whether the league is switched on now; without it, it always is. While it is off no game begins. Weeks are closed and prizes laid ready all the same. */
   readonly isOn?: (() => boolean) | undefined;
+  /** The account has finished a game of the league just now. It may be told of one game more than once. */
+  readonly gameEnded?: ((userId: string) => void) | undefined;
   /** The prize of a week waits for the account as a parcel; without it, its pages find that when they next ask. */
   readonly prizeCame?: ((userId: string) => void) | undefined;
 }
@@ -73,11 +75,16 @@ export function mountLeague({
   listOwnedItems = async () => [],
   listLooks = async () => new Map(),
   isOn = () => true,
+  gameEnded = () => undefined,
   prizeCame = () => undefined
 }: MountLeagueOptions): LeagueModule | undefined {
   if (!isPostgresDatabaseUrl(databaseUrl)) return undefined;
   const store = PostgresLeagueStore.open(databaseUrl);
-  const tell: LeagueGateway["tell"] = (userId, standing) => extension.tell(userId, standing);
+  const tell: LeagueGateway["tell"] = (userId, standing) => {
+    extension.tell(userId, standing);
+    // Without points the day was over first.
+    if (standing.status === "over" && standing.points !== undefined) gameEnded(userId);
+  };
   const service = new LeagueService({
     store,
     clock,

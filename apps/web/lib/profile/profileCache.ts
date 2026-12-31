@@ -3,7 +3,7 @@ import type { league, PublicKey, PublicProfile } from "@domino-poker/shared";
 /** All that is known of a player for their card. */
 export interface KnownCard {
   readonly profile: PublicProfile;
-  /** Undefined: it did not come, or a guest asks. */
+  /** Undefined: it did not come. */
   readonly league: league.LeaguePlayerCard | undefined;
 }
 

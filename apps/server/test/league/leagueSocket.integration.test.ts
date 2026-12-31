@@ -52,6 +52,7 @@ let mounted: LeagueModule;
 let url: string;
 let stop: () => Promise<void>;
 const botsWait = vi.fn();
+const gameEnded = vi.fn();
 
 async function connect(account: string, client: string, capabilities?: readonly string[]): Promise<LeaguePage> {
   const socket = new WebSocket(url);
@@ -75,6 +76,7 @@ describeIfPostgres("the league over a real socket (real PostgreSQL)", () => {
       createScheduler,
       pace: { botPaceMs: 800, trickPauseMs: 1_700 },
       botsWait,
+      gameEnded,
       // Ann has all that helps in a game, and Bob nothing.
       lightningOwners: async () => new Set(["ann"]),
       eyeOwners: async () => new Map([["ann", "her team"]]),
@@ -109,12 +111,16 @@ describeIfPostgres("the league over a real socket (real PostgreSQL)", () => {
 
     while (page.last()!.type !== "LEAGUE_OVER") {
       const { length } = page.frames();
+      expect(gameEnded).not.toHaveBeenCalled();
       const help = isPersonsTurn(page.view()) ? helpIn(page.view()) : undefined;
-      if (help !== undefined) page.act(help);
+      const asked = help && page.act(help);
       if (help === undefined && isPersonsTurn(page.view())) await page.takeTurn(until);
       else await until(() => page.frames().length > length);
+      // A help that is refused would be asked for without an end.
+      expect(page.errors().filter(({ requestId }) => requestId === asked)).toEqual([]);
     }
     await until(() => second.last()?.type === "LEAGUE_OVER");
+    expect(gameEnded.mock.calls).toEqual([["ann"]]);
 
     const [run] = await world.rows("SELECT state, points, actions, hints FROM league_runs");
     expect(run).toMatchObject({ state: "finished" });

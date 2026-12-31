@@ -16,6 +16,9 @@ export interface Release {
   readonly name: string;
   /** Where it is built. */
   readonly directory: string;
+  /** What is loaded into its server before its own code, after the leash, by its address; and settings of its own. */
+  readonly preload?: string;
+  readonly settings?: Readonly<Record<string, string>>;
 }
 
 export interface Account {
@@ -41,6 +44,8 @@ export interface Server {
   log(): string;
   /** What of it were errors. The Weekly Challenge tells its good news in the same place: that is left out. */
   errors(): string;
+  /** A word to what was loaded into it before its own code (`Release.preload`). */
+  tell(message: object): void;
   /** As an update stops it: it returns what it holds and writes down what it knows. */
   stop(): Promise<void>;
   /** Stops it and starts the same release once more. What it has said before is kept. `at`: the moment its clock shows then, if not that of now. */
@@ -81,6 +86,7 @@ export async function startServer(release: Release, databaseUrl: string, hangsMs
     ...player(origin),
     log: () => run.log,
     errors: () => run.errors.split(/(?<=\n)/u).filter((line) => !isCupNews(line)).join(""),
+    tell: (message) => void run.child.send(message),
     stop: async () => {
       if (run.ended !== undefined) throw await failed(`did not go on: ${run.ended}`);
       // One that has just ended by itself hears nothing any more.
@@ -112,9 +118,10 @@ interface Run {
 
 function launch(release: Release, settings: Readonly<Record<string, string>>): Run {
   const own = Object.fromEntries(Object.entries(process.env).filter(([name]) => OF_THIS_COMPUTER.includes(name.toUpperCase())));
-  const child = spawn(process.execPath, ["--import", LEASH, join(release.directory, "apps/server/dist/index.js")], {
+  const before = [LEASH, ...(release.preload === undefined ? [] : [release.preload])].flatMap((script) => ["--import", script]);
+  const child = spawn(process.execPath, [...before, join(release.directory, "apps/server/dist/index.js")], {
     cwd: HERE,
-    env: { ...own, ...LIVE_SITE, ...PANEL, ...settings },
+    env: { ...own, ...LIVE_SITE, ...PANEL, ...release.settings, ...settings },
     stdio: ["ignore", "pipe", "pipe", "ipc"]
   });
   // Not "exit": what it said last is read by then.

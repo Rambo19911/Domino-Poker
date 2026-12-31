@@ -290,6 +290,9 @@ describe("a press with Crystal Eye", () => {
     expect(game.get()).toMatchObject({ pressing: null, eyeRefusal: { code: "NOT_YOUR_TURN" }, refusal: null });
     game.openEye({ seat: 2, back: 4 });
     expect(game.get().eyeRefusal).toBeNull();
+    // As a room says it, so the table has words for it.
+    refuseLast(last(), "eye_used");
+    expect(game.get().eyeRefusal).toEqual({ code: "eye_used" });
     game.bid(2);
     expect(last().leagueSent().at(-1)).toMatchObject({ type: "LEAGUE_BID", turnId: "turn-1" });
     expect(game.openEye({ seat: 1, back: 0 })).toBe(false);

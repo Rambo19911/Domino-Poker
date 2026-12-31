@@ -1,4 +1,5 @@
 import { TREE_FRUITS_KEPT, TREE_STEPS, type TreeStep } from "./economy.js";
+import { dayOf } from "./league/calendar.js";
 
 /** An account's tree as the page shows it. */
 export interface TreeView {
@@ -47,7 +48,7 @@ export function treeView({ playedDays, steps, collected, now }: TreeRecord): Tre
   const waiting = playedDays
     .slice(-TREE_FRUITS_KEPT)
     // A fruit is worth the step the tree had at the end of its day.
-    .map((day) => ({ day, step: steps.filter((boughtAt) => utcDay(boughtAt) <= day).length }))
+    .map((day) => ({ day, step: steps.filter((boughtAt) => dayOf(boughtAt) <= day).length }))
     .filter(({ day, step }) => step > 0 && !collected.includes(day))
     .map(({ day, step }) => ({ day, coins: stepOf(step).fruit }));
   return {
@@ -55,7 +56,7 @@ export function treeView({ playedDays, steps, collected, now }: TreeRecord): Tre
     step: steps.length as TreeView["step"],
     playedDays: playedDays.length,
     waiting,
-    playedToday: playedDays.includes(utcDay(now))
+    playedToday: playedDays.includes(dayOf(now))
   };
 }
 
@@ -63,9 +64,4 @@ function stepOf(step: number): TreeStep {
   const found = TREE_STEPS[step - 1];
   if (found === undefined) throw new RangeError("The tree has no such step.");
   return found;
-}
-
-/** `yyyymmdd`, so that a later day is also the greater text. */
-function utcDay(ms: number): string {
-  return new Date(ms).toISOString().slice(0, 10).replaceAll("-", "");
 }

@@ -36,7 +36,7 @@ describeIfPostgres("the league over HTTP (real PostgreSQL)", () => {
     const ratings = new RatingRecorder({ store: world.stores[0], clock: () => now });
     const pages = new LeaguePages({ store: world.stores[0], ratings, listLooks: async () => looks, isOn: () => isOn, clock: () => now });
     const auth = { resolveToken: async (token: string) => ({ id: token }) as never };
-    server = createHealthHttpServer({ apiHandlers: [createLeagueHandler({ auth, pages, webOrigins: [], clock: () => now, dev: false })] });
+    server = createHealthHttpServer({ apiHandlers: [createLeagueHandler({ auth, pages, webOrigins: [], clock: () => now, dev: false, trustProxy: false })] });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   });
   afterAll(async () => {

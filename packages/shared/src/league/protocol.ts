@@ -11,6 +11,7 @@ import type { PlayerSnapshot } from "@domino-poker/core/multiplayer";
 import { z } from "zod";
 
 import { openEyeSchema, requestHintSchema, submitBidSchema, submitMoveSchema, tileSchema } from "../clientMessages.js";
+import { eyeErrorCodes } from "../errors.js";
 
 /** What a page names in HELLO `capabilities` to be sent these messages. */
 export const LEAGUE_CAPABILITY = "league1";
@@ -115,8 +116,10 @@ export const leagueErrorCodes = [
   "unavailable",
   /** What was asked is for a turn that is over, or is not the person's. */
   "stale_turn",
-  /** The rules do not take it: a bid or a move, a press without the Eye or a second one, a hint more than the account has. */
+  /** The rules do not take it: a bid or a move, a hint more than the account has. */
   "refused",
+  /** A press that opened nothing, with its reason. */
+  ...eyeErrorCodes,
   /** There is no table any more, or it is being opened again. `LEAGUE_OPEN` shows whether what was asked has counted. */
   "closed"
 ] as const;

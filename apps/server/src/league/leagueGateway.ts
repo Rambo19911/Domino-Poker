@@ -5,6 +5,7 @@ import { CUP_SLOW_CLIENT_BYTES } from "../cup/CupTables.js";
 import { failureKind } from "../cup/failureKind.js";
 import type { ExtensionLink, GatewayExtension } from "../net/GatewayExtension.js";
 import { createTokenBucket, takeToken, type TokenBucket } from "../net/tokenBucket.js";
+import { eyeRefusal } from "../teams/eyeTeams.js";
 import { DAY_MS, dayStartOf } from "../time/utcDay.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 import type { LeagueAction, LeagueService } from "./LeagueService.js";
@@ -199,5 +200,5 @@ const STALE = ["turn_not_started", "turn_id_mismatch", "wrong_player"];
 function codeOf(outcome: LeagueTableOutcome): league.LeagueErrorCode | undefined {
   if (outcome.ok) return undefined;
   if (outcome.reason === "closed") return "closed";
-  return STALE.includes(outcome.code) ? "stale_turn" : "refused";
+  return STALE.includes(outcome.code) ? "stale_turn" : (eyeRefusal(outcome.code) ?? "refused");
 }

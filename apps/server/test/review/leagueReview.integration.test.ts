@@ -68,7 +68,7 @@ describeIfPostgres("a league game and its review, by the clock of the server (re
     mounted = mountLeague({ databaseUrl: world.url, clock: time.now, createScheduler: time.createScheduler, pace: PACE, botsWait: () => undefined })!;
     const common = { auth, webOrigins: [], clock: time.now, dev: false };
     const reviews = new ReviewService({ store: world.storage, waitMs: 0, log: () => undefined });
-    site = await serve([createLeagueHandler({ ...common, pages: mounted.pages }), createReviewHandler({ ...common, reviews, league: mounted.reviews, trustProxy: true })]);
+    site = await serve([createLeagueHandler({ ...common, pages: mounted.pages, trustProxy: true }), createReviewHandler({ ...common, reviews, league: mounted.reviews, trustProxy: true })]);
   });
   afterAll(async () => {
     site.close();

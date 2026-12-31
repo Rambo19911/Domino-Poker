@@ -7,7 +7,7 @@ import type { LeagueStanding } from "../../src/league/LeagueTables.js";
 import { lightningOwners } from "../../src/store/lightning.js";
 import { FakeClock } from "../cup/fakeClock.js";
 import { on } from "./leagueWorld.js";
-import { actFor, DAY, isPersonsTurn, PACE, RunInMemory, type PersonsHelp } from "./tableWorld.js";
+import { actFor, DAY, isPersonsTurn, isTaken, PACE, RunInMemory, type PersonsHelp } from "./tableWorld.js";
 
 export type ServiceStore = LeagueServiceDeps["store"];
 export type StoreCall = keyof ServiceStore;
@@ -144,10 +144,10 @@ export class ServiceWorld {
   }
 
   /** The person's bid or move, or what comes before it. */
-  act(userId: string, view: LeagueTableView): Promise<LeagueTableOutcome> {
+  async act(userId: string, view: LeagueTableView): Promise<LeagueTableOutcome> {
     const say = (action: LeagueAction): Promise<LeagueTableOutcome> => this.service.command(userId, { requestId: `r${(this.requests += 1)}`, turnId: view.turnId!, ...action });
     const help = this.help(view);
-    return help === undefined ? actFor(view, say) : say(help);
+    return help === undefined ? actFor(view, say) : isTaken(await say(help));
   }
 
   private boughtBy(userId: string): readonly string[] {

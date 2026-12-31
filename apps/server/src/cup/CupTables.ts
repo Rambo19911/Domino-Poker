@@ -19,6 +19,7 @@ import { noGiftTill, type GiftTill } from "../reactions/GiftTill.js";
 import { TableGifts, type GiftVerdict } from "../reactions/TableGifts.js";
 import { TableReactions, type ReactionVerdict } from "../reactions/TableReactions.js";
 import type { Pace } from "../rooms/pacing.js";
+import { eyeRefusal } from "../teams/eyeTeams.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import {
   CupTableHost,
@@ -165,14 +166,8 @@ function codeOf(refusal: Refusal): CupTableErrorCode | EyeErrorCode {
     case "turn_id_mismatch":
     case "ACTION_TOO_LATE":
       return "CUP_TABLE_TURN_PASSED";
-    case "no_eye":
-      return "eye_not_owned";
-    case "used":
-      return "eye_used";
-    case "no_such_back":
-      return "eye_no_such_back";
     default:
-      return "CUP_TABLE_MOVE_REJECTED";
+      return eyeRefusal(refusal.code) ?? "CUP_TABLE_MOVE_REJECTED";
   }
 }
 

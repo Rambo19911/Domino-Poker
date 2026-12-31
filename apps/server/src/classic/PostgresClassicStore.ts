@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { integer, publicKeyColumn } from "../cup/cupRows.js";
 import { CONNECT_TIMEOUT_MS, QUERY_TIMEOUT_MS } from "../cup/PostgresCupStore.js";
-import { openPool } from "../storage/pgPool.js";
+import { inTransaction, openPool } from "../storage/pgPool.js";
 import { readKeyedRows } from "../storage/publicKey.js";
 import type { ListLooks } from "../store/LoadoutService.js";
 import { statsOf } from "./classicRecord.js";
@@ -119,7 +119,7 @@ export class PostgresClassicStore implements ClassicStore, ClassicStandings {
   }
 
   async beginMatch(match: MatchBegin, now: number): Promise<void> {
-    await this.inTransaction(async (client) => {
+    await inTransaction(this.pool, async (client) => {
       await client.query(
         `INSERT INTO classic_matches (id, room_id, seed, target, fee, pot, started_at, rules) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING`,
         [match.matchId, match.roomId, match.seed, match.target, match.fee, match.pot, now, match.rules]
@@ -133,7 +133,7 @@ export class PostgresClassicStore implements ClassicStore, ClassicStandings {
   }
 
   async settleMatch(settlement: MatchSettlement, now: number): Promise<void> {
-    await this.inTransaction(async (client) => {
+    await inTransaction(this.pool, async (client) => {
       await moveHolds(client, settlement.paid, "paid", settlement.matchId, now);
       await moveHolds(client, settlement.forfeited, "forfeited", settlement.matchId, now);
       const ended = await client.query<{ rules: string }>(
@@ -153,7 +153,7 @@ export class PostgresClassicStore implements ClassicStore, ClassicStandings {
   }
 
   async cancelMatch(cancel: MatchCancel, now: number): Promise<void> {
-    await this.inTransaction(async (client) => {
+    await inTransaction(this.pool, async (client) => {
       await moveHolds(client, cancel.forfeited, "forfeited", cancel.matchId, now);
       await client.query(`UPDATE classic_matches SET ended_at = $2, ended_normally = 0, burned = $3 WHERE id = $1 AND ended_at IS NULL`, [cancel.matchId, now, cancel.burned]);
     });
@@ -201,20 +201,6 @@ export class PostgresClassicStore implements ClassicStore, ClassicStandings {
     const result = await this.pool.query(statsSql(rules), [userId]);
     const [raw] = result.rows;
     return raw === undefined ? undefined : statsOfRow(statsRow.parse(raw));
-  }
-
-  private async inTransaction(work: (client: PoolClient) => Promise<void>): Promise<void> {
-    const client = await this.pool.connect();
-    try {
-      await client.query("BEGIN");
-      await work(client);
-      await client.query("COMMIT");
-    } catch (error) {
-      await client.query("ROLLBACK").catch(() => undefined);
-      throw error;
-    } finally {
-      client.release();
-    }
   }
 }
 

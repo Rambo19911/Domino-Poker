@@ -12,6 +12,8 @@ export const MONDAY = Date.UTC(2027, 0, 11);
 export const WEEK = "20270111";
 /** Some moment of a day of the first week, 0 for its Monday; 7 is the Monday after it. */
 export const on = (day: number): number => MONDAY + day * DAY_MS + 3_600_000;
+/** To the hour, by the same days. */
+export const momentOf = (day: number, hour: number): number => MONDAY + (day * 24 + hour) * 3_600_000;
 export const dayName = (day: number): string => league.dayOf(on(day));
 
 export type Row = Readonly<Record<string, unknown>>;

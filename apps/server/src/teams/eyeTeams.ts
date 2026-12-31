@@ -1,6 +1,6 @@
 import { SEATS, type Seat } from "@domino-poker/core/classic";
 import type { EyeSetup } from "@domino-poker/core/multiplayer";
-import { crystalBonus } from "@domino-poker/shared";
+import { crystalBonus, type EyeErrorCode } from "@domino-poker/shared";
 
 import { failureKind } from "../cup/failureKind.js";
 import type { SeatedAccounts } from "../store/lightning.js";
@@ -13,6 +13,11 @@ import type { TeamFacts } from "./TeamFacts.js";
  */
 
 const EYE_LEVEL = crystalBonus("reward.eye.crystal")!.level;
+
+/** Why the game opened nothing, as every page is told it: by the game's own word for it. */
+const REFUSALS: Readonly<Record<string, EyeErrorCode>> = { no_eye: "eye_not_owned", used: "eye_used", no_such_back: "eye_no_such_back" };
+/** `undefined`: it was refused for something else than the Eye. */
+export const eyeRefusal = (code: string): EyeErrorCode | undefined => REFUSALS[code];
 
 /** With which team each of these accounts has the Eye; who has none is missing. It always answers: if it cannot be read, nobody has it. */
 export type EyeOwners = (userIds: readonly string[]) => Promise<ReadonlyMap<string, string>>;

@@ -37,8 +37,8 @@ export class LeaguePages {
     return groupTable(userId, now, group, looks);
   }
 
-  /** `undefined`: nobody has this key. */
-  async player(userId: string, key: PublicKey): Promise<league.LeaguePlayerCard | undefined> {
+  /** `undefined`: nobody has this key. `userId`: who asks, if it is an account. */
+  async player(userId: string | undefined, key: PublicKey): Promise<league.LeaguePlayerCard | undefined> {
     const player = await this.deps.store.playerOf(key, userId);
     return player && playerCard(player, this.deps.clock());
   }

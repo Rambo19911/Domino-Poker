@@ -81,15 +81,19 @@ describe("the league on a player's card", () => {
     expect(screen.getByText("7. līmenis")).toBeTruthy();
   });
 
-  it("stands without it when that question is not answered, and for a guest, who may not ask", async () => {
+  it("stands without it when that question is not answered", async () => {
     inLeague().league = null;
     expect((await open()).textContent).toContain("1,128");
     expect(place()).toBeNull();
-    cleanup();
+  });
+
+  it("is there for a guest too, who asks as a guest", async () => {
     inLeague();
     act(() => viewer.is(null));
-    expect((await open()).textContent).toContain("1,128");
-    expect(place()).toBeNull();
+    await open();
+    expect(place()!.textContent).toContain("Level 7Best 9");
+    const [[, init]] = askedForLeague() as [[string, RequestInit]];
+    expect(new Headers(init.headers).has("authorization")).toBe(false);
   });
 
   it.each([true, false])("while the league is switched off is not asked for, and not shown (the own card: %s)", async (own) => {

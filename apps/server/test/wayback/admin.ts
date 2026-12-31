@@ -23,11 +23,11 @@ const HOUR_MS = 3_600_000;
 const AT_ONCE = 100_000_000;
 const reason = "The way back";
 
-/** To sign in, the admin needs a number out of a mail. Here the session is written down as the server does it then. */
-export async function adminOf(server: Server, rows: Rows): Promise<Admin> {
+/** To sign in, the admin needs a number out of a mail. Here the session is written down as the server does it then. `now`: what its clock says. */
+export async function adminOf(server: Server, rows: Rows, now = Date.now()): Promise<Admin> {
   await rows(
     "INSERT INTO admin_sessions (token_hash, created_at, last_used_at, expires_at) VALUES ($1, $2, $2, $3) ON CONFLICT DO NOTHING",
-    [createHash("sha256").update(SESSION).digest("hex"), Date.now(), Date.now() + HOUR_MS]
+    [createHash("sha256").update(SESSION).digest("hex"), now, now + HOUR_MS]
   );
   const about = async (who: Account): Promise<string> => `/admin/players/${await idOf(rows, who)}`;
   return {

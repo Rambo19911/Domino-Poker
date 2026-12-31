@@ -165,11 +165,8 @@ export function createPlayerCard(key: PublicKey, token: string | undefined): Pla
   };
 }
 
-/** Asked for by the account that looks; a guest may not. */
-async function leagueOf(key: PublicKey, ownToken: string | undefined): Promise<KnownCard["league"]> {
-  const token = ownToken ?? viewer.get()?.token;
-  return token === undefined ? undefined : fetchLeagueOf(key, token);
-}
+/** Asked for by the account that looks, if there is one: who keeps their rating to themselves sees it. */
+const leagueOf = (key: PublicKey, ownToken: string | undefined): Promise<KnownCard["league"]> => fetchLeagueOf(key, ownToken ?? viewer.get()?.token);
 
 /** The rating is told by games, as the other numbers are. */
 const leagueView = (told: KnownCard["league"], arePublic: boolean): Pick<CardView, "standing" | "rating"> => ({ standing: told?.league ?? null, rating: (arePublic && told?.rating) || null });

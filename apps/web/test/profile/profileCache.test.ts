@@ -20,7 +20,8 @@ const open = async (token?: string) => {
   await card.load();
   return { card, first };
 };
-const asked = (): number => vi.mocked(fetch).mock.calls.length;
+/** For the card itself; its league is asked for beside it. */
+const asked = (): number => vi.mocked(fetch).mock.calls.filter(([address]) => String(address).includes(`/profile/${PUBLIC_KEY}`)).length;
 
 describe("a card opened again", () => {
   it("within a minute is there at once and does not ask the server; after it, it is asked for", async () => {

@@ -80,6 +80,12 @@ export function helpIn({ phase, currentRound, completedTricks, ownEye, isHinted,
   return isTrickOfAHint && isHinted !== true && hintsUsed < HINTS ? { type: "hint" } : undefined;
 }
 
+/** A help that is refused leaves the view as it was, and would be asked for without an end. */
+export function isTaken(outcome: LeagueTableOutcome): LeagueTableOutcome {
+  if (!outcome.ok && outcome.reason === "refused") throw new Error(`the help is refused: ${outcome.code}`);
+  return outcome;
+}
+
 /** What the person does in their turn. */
 export async function actFor({ hand, phase }: LeagueTableView, say: (action: PersonsAction) => Promise<LeagueTableOutcome>): Promise<LeagueTableOutcome> {
   if (phase === "bidding") return say({ type: "bid", bid: BID });
@@ -163,9 +169,9 @@ export class TableWorld {
   }
 
   /** The person's bid or move, or what comes before it. */
-  act(): Promise<LeagueTableOutcome> {
+  async act(): Promise<LeagueTableOutcome> {
     const help = this.help(this.view);
-    return help === undefined ? actFor(this.view, (action) => this.say(action)) : this.say(help);
+    return help === undefined ? actFor(this.view, (action) => this.say(action)) : isTaken(await this.say(help));
   }
 
   say(action: PersonsAction): Promise<LeagueTableOutcome> {

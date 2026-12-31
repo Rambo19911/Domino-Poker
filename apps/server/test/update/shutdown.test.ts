@@ -81,6 +81,24 @@ describe("the order the server stops in", () => {
     expect(did.filter((step) => step === "saved" || step === "stores")).toEqual(["saved", "stores"]);
   });
 
+  it("the cup and the league close their database only when nothing is worked out for them any more, and nobody else waits for that", async () => {
+    const { parts, did } = partsOf({ compute: { stop: () => new Promise((resolve) => setTimeout(() => resolve(void did.push("saved")), 20)) } });
+    await stopServer(parts);
+    const at = (step: string): number => did.indexOf(step);
+    for (const step of ["cup", "league"]) expect(at(step), step).toBeGreaterThan(at("saved"));
+    for (const step of ["settled", "classic", "teams", "social"]) expect(at(step), step).toBeLessThan(at("saved"));
+  });
+
+  it("a process that computes and does not end keeps the cup and the league waiting for two seconds, and no longer", async () => {
+    vi.useFakeTimers();
+    const { parts, did } = partsOf({ compute: { stop: () => new Promise(() => undefined) } });
+    const stopped = stopServer(parts);
+    await vi.advanceTimersByTimeAsync(2_000);
+    await stopped;
+    expect(did).toEqual(expect.arrayContaining(["cup", "league"]));
+    expect(did.filter((line) => line.includes("not done in"))).toEqual(["[shutdown] compute: not done in 2000 ms, going on"]);
+  });
+
   it("sockets cut off at their limit are not reported as left behind", async () => {
     vi.useFakeTimers();
     const { parts, did } = partsOf({ closeSockets: (limitMs) => new Promise((resolve) => setTimeout(resolve, limitMs + 50)) });

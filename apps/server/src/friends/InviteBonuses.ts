@@ -28,7 +28,7 @@ const PAGE = 100;
  * Lays the coins for invited friends ready to be opened, in the background: no game and no page waits for it.
  *
  * What is owed stands in the database alone, so a server that stops anywhere on the way has forgotten nothing, and two
- * servers may look at the same. An invited friend is looked at right after a game online, as they come and as they go,
+ * servers may look at the same. An invited friend is looked at right after a game online or in the league, as they come and as they go,
  * and in every round while they are online, for most kinds of game do not say that they are over. All other open
  * invitations take turns, a hundred in a round: the server may have stopped between the game and the parcel, or a ban
  * may have ended, and the friend may never come back.

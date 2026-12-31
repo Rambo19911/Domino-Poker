@@ -827,6 +827,7 @@ const leagueModule = mountLeague({
   listOwnedItems: wallet ? (userId) => wallet.listOwnedItems(userId) : undefined,
   listLooks: loadouts?.listLooks,
   isOn: () => switches.isOn("league"),
+  gameEnded: (userId) => inviteBonuses?.look(userId),
   prizeCame: (userId) => hub?.toUser(userId, { type: "SOCIAL_PARCEL" })
 });
 if (leagueModule) {
@@ -1147,7 +1148,8 @@ const server = createHealthHttpServer({
             pages: leagueModule.pages,
             webOrigins: config.webOrigins,
             clock,
-            dev: config.nodeEnv !== "production"
+            dev: config.nodeEnv !== "production",
+            trustProxy: config.trustProxy
           })
         ]
       : []),

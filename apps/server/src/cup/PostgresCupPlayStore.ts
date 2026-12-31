@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
 import { patronBadgeSql } from "../storage/PatronStore.js";
+import { inTransaction } from "../storage/pgPool.js";
 import {
   CupInvariantError,
   type ClaimedTable,
@@ -234,7 +235,7 @@ export class PostgresCupPlayStore implements CupPlayStore {
 
   start(input: { readonly cupId: string; readonly rev: number; readonly decide: (facts: StartFacts) => cup.StartDecision }): Promise<cup.StartDecision | undefined> {
     const { cupId } = input;
-    return this.transaction(async (client) => {
+    return inTransaction(this.pool, async (client) => {
       const guard = await client.query(`UPDATE cups SET rev = rev + 1 WHERE id = $1 AND state = 'check_in' AND rev = $2 RETURNING seed`, [
         cupId,
         input.rev
@@ -296,7 +297,7 @@ export class PostgresCupPlayStore implements CupPlayStore {
     readonly decide: (facts: StageEndFacts) => cup.StageEndDecision;
   }): Promise<cup.StageEndDecision | undefined> {
     const { cupId, stage } = input;
-    return this.transaction(async (client) => {
+    return inTransaction(this.pool, async (client) => {
       const guard = await client.query(
         `UPDATE cups SET rev = rev + 1
           WHERE id = $1 AND rev = $2 AND stage_idx = $3
@@ -374,7 +375,7 @@ export class PostgresCupPlayStore implements CupPlayStore {
     readonly decide: (facts: cup.SettlementFacts) => cup.Settlement;
   }): Promise<cup.Settlement | undefined> {
     const { cupId } = input;
-    return this.transaction(async (client) => {
+    return inTransaction(this.pool, async (client) => {
       // The cup's row is held to the end: of two that settle at once the second waits here, and then finds the cup moved on.
       const held = await client.query(`SELECT state, entry_fee, guarantee FROM cups WHERE id = $1 AND rev = $2 AND state IN ('finished', 'cancelled') FOR UPDATE`, [
         cupId,
@@ -540,21 +541,6 @@ export class PostgresCupPlayStore implements CupPlayStore {
     );
     const { playing_seated: playingSeated, advanced, ...counts } = stageCountsRow.parse(counted.rows[0]);
     fits(cupId, stage, { kind: "stage", ...counts, playingSeated, ...(stage.index > 0 ? { advanced } : {}) });
-  }
-
-  private async transaction<T>(run: (client: PoolClient) => Promise<T>): Promise<T> {
-    const client = await this.pool.connect();
-    try {
-      await client.query("BEGIN");
-      const result = await run(client);
-      await client.query("COMMIT");
-      return result;
-    } catch (error) {
-      await client.query("ROLLBACK").catch(() => undefined);
-      throw error;
-    } finally {
-      client.release();
-    }
   }
 }
 

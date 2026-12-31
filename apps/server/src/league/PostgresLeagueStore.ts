@@ -8,10 +8,9 @@ import { avatarOf, integer, personColumns } from "../cup/cupRows.js";
 import { CONNECT_TIMEOUT_MS, QUERY_TIMEOUT_MS } from "../cup/PostgresCupStore.js";
 import type { RatedGame } from "../storage/OutcomeRecorder.js";
 import { layCoins } from "../storage/ParcelStore.js";
-import { openPool } from "../storage/pgPool.js";
-import { inTransaction } from "../storage/PostgresStorage.js";
+import { inTransaction, openPool, runSteps } from "../storage/pgPool.js";
 import { readKeyedRows } from "../storage/publicKey.js";
-import { statementSql, type Script } from "../storage/script.js";
+import { statementSql, type Step } from "../storage/script.js";
 import {
   dayScore,
   type BotDay,
@@ -344,7 +343,7 @@ export class PostgresLeagueStore implements LeagueStore {
     );
   }
 
-  async playerOf(key: PublicKey, askedBy: string): Promise<PlayerRecord | undefined> {
+  async playerOf(key: PublicKey, askedBy: string | undefined): Promise<PlayerRecord | undefined> {
     const [player] = await read(
       this.pool,
       playerRow,
@@ -358,7 +357,7 @@ export class PostgresLeagueStore implements LeagueStore {
       `SELECT user_id, week, before, online, league FROM rating_weeks
         WHERE user_id = $1 AND (user_id = $3 OR NOT EXISTS (SELECT 1 FROM user_profile p WHERE p.user_id = $1 AND NOT p.public_stats))
         ORDER BY week DESC LIMIT $2`,
-      [player.userId, league.RATING_LINE_WEEKS, askedBy]
+      [player.userId, league.RATING_LINE_WEEKS, askedBy ?? null]
     );
     return { league: player.league, ratings };
   }
@@ -694,7 +693,7 @@ async function paySome(client: Db, now: number): Promise<readonly string[]> {
   );
   if (prizes.length === 0) return [];
   for (const { week, user_id: userId, level, days, reward: coins } of prizes) {
-    await runScript(client, layCoins({ userId, ref: `league:${week}`, coins, reason: "league_reward", why: { of: "leagueWeek", week, level, days } }, now));
+    await runSteps(layCoins({ userId, ref: `league:${week}`, coins, reason: "league_reward", why: { of: "leagueWeek", week, level, days } }, now), (step) => takeStep(client, step));
   }
   await client.query(`UPDATE league_entries e SET paid_at = $1 FROM UNNEST($2::text[], $3::text[]) AS p (week, user_id) WHERE e.week = p.week AND e.user_id = p.user_id`, [
     now,
@@ -704,12 +703,8 @@ async function paySome(client: Db, now: number): Promise<readonly string[]> {
   return prizes.map(({ user_id: userId }) => userId);
 }
 
-/** A script in the caller's transaction. One that moves coins is for the storage, which keeps the purses. */
-async function runScript<T>(client: Db, script: Script<T>): Promise<T> {
-  let step = script.next();
-  while (!step.done) {
-    if (!("sql" in step.value)) throw new Error("The league moves no coins by itself.");
-    step = script.next((await client.query(statementSql(step.value, "$"), step.value.values)).rows);
-  }
-  return step.value;
+/** One step of a script in the caller's transaction. One that moves coins is for the storage, which keeps the purses. */
+async function takeStep(client: Db, step: Step): Promise<unknown> {
+  if (!("sql" in step)) throw new Error("The league moves no coins by itself.");
+  return (await client.query(statementSql(step, "$"), step.values)).rows;
 }

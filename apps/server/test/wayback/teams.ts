@@ -160,7 +160,7 @@ async function expectCrystalsToAddUp(rows: Rows): Promise<void> {
 
   const opened = await rows(`
     SELECT p.ref, p.coins, l.delta FROM (SELECT * FROM parcels WHERE opened_at IS NOT NULL AND coins > 0) p
-      FULL JOIN (SELECT * FROM coin_ledger WHERE reason IN ('crystal_back', 'invite_bonus')) l ON l.user_id = p.user_id AND l.ref = p.ref AND l.reason = p.reason
+      FULL JOIN (SELECT * FROM coin_ledger WHERE reason IN ('crystal_back', 'invite_bonus', 'league_reward')) l ON l.user_id = p.user_id AND l.ref = p.ref AND l.reason = p.reason
      WHERE p.coins IS DISTINCT FROM l.delta`);
   expect(opened, "boxes that were opened and not paid, or paid and not opened").toEqual([]);
   // Of who is in the team it is known to the coin how much of theirs has come back. Whoever is out of it has had no more than that.

@@ -26,7 +26,7 @@ export interface ProfileServer {
   /** What the card says when nothing of it is hidden or chosen. */
   profile: PublicProfile;
   own: OwnProfile;
-  /** What it tells an account of them and the league; `null`: that question has no answer. */
+  /** What it tells of them and the league; `null`: that question has no answer. */
   league: league.LeaguePlayerCard | null;
   /** Every choice the server was told, in order. */
   readonly saves: ProfileChoice[];
@@ -75,8 +75,7 @@ export function profileServer(profile: PublicProfile = FULL, own: Partial<OwnPro
       if (server.read === "nonsense") return Response.json({ username: 7 });
       if (server.read !== "answers") return Response.json({ error: "x" }, { status: server.read });
       if (path === "/profile/me") return signedIn ? Response.json(server.own) : Response.json({ error: "unauthorized" }, { status: 401 });
-      // Any account may ask, and nobody else.
-      if (path === `/league/player/${PUBLIC_KEY}` && server.league !== null) return new Headers(init.headers).has("authorization") ? Response.json(server.league) : Response.json({ error: "unauthorized" }, { status: 401 });
+      if (path === `/league/player/${PUBLIC_KEY}` && server.league !== null) return Response.json(server.league);
       if (path === `/profile/${PUBLIC_KEY}`) return Response.json(seen());
       return Response.json({ error: "not_found" }, { status: 404 });
     })
