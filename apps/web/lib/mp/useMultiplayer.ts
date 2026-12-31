@@ -39,7 +39,7 @@ export interface MultiplayerActions {
   readonly openEye: (press: EyePress) => string | undefined;
   readonly listRooms: () => void;
   /** B daļa: pieprasa "supportHuman" padomu; atgriež `requestId` (vai `undefined` bez turna). */
-  readonly requestHint: () => string | undefined;
+  readonly requestHint: (again?: string) => string | undefined;
 }
 
 /** B daļa: "supportHuman" padoma atbildes apstrādātājs (`undefined` = noņem). */
@@ -148,7 +148,7 @@ export function useMultiplayer(options: UseMultiplayerOptions = {}): Multiplayer
       submitMove: (move) => clientRef.current?.game()?.submitMove(move),
       openEye: (press) => clientRef.current?.game()?.openEye(press),
       listRooms: () => clientRef.current?.game()?.listRooms(),
-      requestHint: () => clientRef.current?.game()?.requestHint()
+      requestHint: (again) => clientRef.current?.game()?.requestHint(again)
     }),
     []
   );

@@ -16,13 +16,15 @@ const snapshot = {} as GameSnapshot;
 
 function setup(overrides: Partial<UseMpHintParams> = {}) {
   let handler: ((event: HintGrantedEvent | HintDeniedEvent) => void) | undefined;
-  const requestHint = vi.fn<() => string | undefined>(() => "req-1");
+  const requestHint = vi.fn<UseMpHintParams["requestHint"]>((again) => again ?? "req-1");
   const base: UseMpHintParams = {
     snapshot,
     turnId: "t1",
+    line: "line-1",
     currentRound: 1,
     isViewerMoveTurn: true,
     hintsPerRound: 3,
+    hintsUsed: undefined,
     requestHint,
     registerHintResponse: (h) => {
       handler = h;
@@ -219,5 +221,102 @@ describe("a tile that is opened with Crystal Eye in the same turn", () => {
     await advised(at);
     expect(vi.mocked(computeMpHint).mock.calls).toEqual([[opened]]);
     expect(shown(at)).toEqual(["1-2", 0, false]);
+  });
+});
+
+describe("a hint asked for as the line drops", () => {
+  const button = ({ result: { current } }: ReturnType<typeof setup>) => ({ left: current.hintsRemaining, enabled: current.hintEnabled, spins: current.hintComputing });
+  const lit = ({ result }: ReturnType<typeof setup>) => result.current.recommendedTileKey;
+
+  it("that could not be sent costs nothing, and the button can be pressed at once", () => {
+    const at = setup();
+    at.requestHint.mockReturnValueOnce(undefined);
+    act(() => at.result.current.useHint());
+    expect(button(at)).toEqual({ left: 3, enabled: true, spins: false });
+    act(() => at.result.current.useHint());
+    expect(at.requestHint).toHaveBeenCalledTimes(2);
+  });
+
+  it("whose answer is lost with the line is asked for again in that turn under its name, also when it was the only one of the round", async () => {
+    const at = setup({ hintsPerRound: 1 });
+    act(() => at.result.current.useHint());
+    expect(button(at)).toEqual({ left: 1, enabled: false, spins: true });
+
+    const back = { ...at.base, hintsPerRound: 1, hintsUsed: 1, line: "line-2" };
+    at.rerender(back);
+    expect(button(at)).toEqual({ left: 0, enabled: true, spins: false });
+    act(() => {
+      at.result.current.useHint();
+      at.result.current.useHint();
+    });
+    expect(at.requestHint.mock.calls).toEqual([[undefined], ["req-1"]]);
+    at.emit(granted("req-1", 0));
+    await waitFor(() => expect(lit(at)).toBe("1-2"));
+    expect(button(at)).toEqual({ left: 0, enabled: false, spins: false });
+  });
+
+  it("does not take the hints of the later turns: the button is alive there and says what the server has counted", () => {
+    const at = setup();
+    act(() => at.result.current.useHint());
+    at.rerender({ ...at.base, line: "line-2", hintsUsed: 1, turnId: "t2" });
+    expect(button(at)).toEqual({ left: 2, enabled: true, spins: false });
+    at.requestHint.mockReturnValueOnce("req-2");
+    act(() => at.result.current.useHint());
+    expect(at.requestHint).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it("shows nothing in a later turn, however late its answer comes, and does not stop what is asked there", async () => {
+    const at = setup();
+    act(() => at.result.current.useHint());
+    at.rerender({ ...at.base, turnId: "t2" });
+    at.emit(granted("req-1", 2));
+    expect(computeMpHint).not.toHaveBeenCalled();
+    expect(lit(at)).toBeNull();
+
+    at.requestHint.mockReturnValueOnce("req-2");
+    act(() => at.result.current.useHint());
+    at.emit(granted("req-1", 2));
+    expect(button(at).spins).toBe(true);
+    at.emit(granted("req-2", 1));
+    await waitFor(() => expect(lit(at)).toBe("1-2"));
+    expect(button(at)).toEqual({ left: 1, enabled: true, spins: false });
+  });
+
+  it("does not stop the next turn's when the Sage is still thinking about the last one", async () => {
+    let answers: (move: Awaited<ReturnType<typeof computeMpHint>>) => void = () => undefined;
+    vi.mocked(computeMpHint).mockReturnValueOnce(new Promise((resolve) => void (answers = resolve)));
+    const at = setup();
+    act(() => at.result.current.useHint());
+    at.emit(granted("req-1", 2));
+    at.rerender({ ...at.base, turnId: "t2" });
+    expect(button(at)).toEqual({ left: 2, enabled: true, spins: false });
+    at.requestHint.mockReturnValueOnce("req-2");
+    act(() => at.result.current.useHint());
+    await act(async () => answers({ tile: { side1: 5, side2: 5 }, declaredNumber: undefined }));
+    expect([lit(at), button(at).spins]).toEqual([null, true]);
+  });
+
+  it("is nothing in another round or game, though a turn there has the same name", async () => {
+    let answers: (move: Awaited<ReturnType<typeof computeMpHint>>) => void = () => undefined;
+    vi.mocked(computeMpHint).mockReturnValueOnce(new Promise((resolve) => void (answers = resolve)));
+    const at = setup();
+    act(() => at.result.current.useHint());
+    at.emit(granted("req-1", 2));
+    at.rerender({ ...at.base, currentRound: 2 });
+    expect(button(at)).toEqual({ left: 3, enabled: true, spins: false });
+    await act(async () => answers({ tile: { side1: 5, side2: 5 }, declaredNumber: undefined }));
+    expect(lit(at)).toBeNull();
+  });
+
+  it("is asked for again before the free one that a tile opened in that turn gives", async () => {
+    const at = setup();
+    act(() => at.result.current.useHint());
+    at.emit(granted("req-1", 2));
+    await waitFor(() => expect(lit(at)).toBe("1-2"));
+    at.requestHint.mockReturnValueOnce("req-2");
+    act(() => at.result.current.useHint());
+    at.rerender({ ...at.base, line: "line-2", hintsUsed: 2, snapshot: { eyeTiles: [{ seat: 1, tile: { side1: 6, side2: 5 } }] } as unknown as GameSnapshot });
+    act(() => at.result.current.useHint());
+    expect(at.requestHint).toHaveBeenLastCalledWith("req-2");
   });
 });

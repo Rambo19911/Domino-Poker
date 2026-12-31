@@ -204,6 +204,19 @@ describe("the hints a player used this round, as the whole table sees them", () 
     expect(back.hintsSeen()).toEqual([1, undefined, undefined, undefined]);
   });
 
+  it("counts one that was asked again on the next line, under its name, once", async () => {
+    const table = buildTable();
+    const { host } = await table.start();
+    await table.askHint(host, "h1");
+    table.gateway.close(host);
+
+    const back = await table.connect("c3", "host", "token");
+    await vi.waitFor(() => expect(back.ownsTurn("playing")).toBe(true));
+    await table.askHint(back, "h1");
+    expect(back.typed("HINT_GRANTED")).toMatchObject([{ requestId: "h1", hintsRemaining: 2 }]);
+    expect(back.hintsSeen()).toEqual([1, undefined, undefined, undefined]);
+  });
+
   it("is not in the lobby's list of rooms", async () => {
     const table = buildTable();
     const { host } = await table.start();

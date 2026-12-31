@@ -158,9 +158,11 @@ export function MultiplayerLobby({
   const hint = useMpHint({
     snapshot: view.game.snapshot,
     turnId: view.game.turnId,
+    line: view.identity?.sessionId,
     currentRound: view.game.snapshot?.currentRound,
     isViewerMoveTurn: gameTable?.turnAction === "move",
     hintsPerRound: hints,
+    hintsUsed: gameTable?.viewerSeat?.hintsUsed,
     requestHint: actions.requestHint,
     registerHintResponse
   });

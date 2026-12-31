@@ -416,14 +416,15 @@ export class MultiplayerClient {
    * vārti; atbilde atnāk kā `HINT_GRANTED`/`HINT_DENIED` caur `onHintResponse`. Atgriež
    * `requestId` (vai `undefined`, ja nav aktīva turna), lai izsaucējs var korelēt atbildi un
    * ignorēt novecojušu (D11/D9). No-op, ja nav istabas/turna.
+   * Undefined as well when it could not go. `again`: the name of a request whose answer was lost with the line; the server
+   * counts it once.
    */
-  requestHint(): string | undefined {
+  requestHint(again?: string): string | undefined {
     const roomId = this.view.room?.id;
     const turnId = this.view.game.turnId;
     if (roomId === undefined || turnId === undefined) return undefined;
-    const requestId = this.nextRequestId();
-    this.send({ type: "REQUEST_HINT", requestId, roomId, turnId });
-    return requestId;
+    const requestId = again ?? this.nextRequestId();
+    return this.sendWelcomed({ type: "REQUEST_HINT", requestId, roomId, turnId }) ? requestId : undefined;
   }
 
   /** Sends a cup frame. False when it could not go: the socket is not open, or the server has not welcomed it yet. */
@@ -453,7 +454,7 @@ export class MultiplayerClient {
     return gone;
   }
 
-  private sendWelcomed(frame: CupClientFrame | classic.ClassicClientMessage | league.ClientMessage | Extract<ClientMessage, { type: "SEND_CHAT" | "SEND_REACTION" | "SEND_GIFT" | "OPEN_EYE" }>): boolean {
+  private sendWelcomed(frame: CupClientFrame | classic.ClassicClientMessage | league.ClientMessage | Extract<ClientMessage, { type: "SEND_CHAT" | "SEND_REACTION" | "SEND_GIFT" | "OPEN_EYE" | "REQUEST_HINT" }>): boolean {
     if (!this.socket || !this.socketOpen || !this.welcomed) return false;
     this.socket.send(JSON.stringify(frame));
     return true;

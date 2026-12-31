@@ -447,6 +447,26 @@ describe("MultiplayerClient hint requests (B daļa)", () => {
     expect(sockets[0]!.sentTypes()).not.toContain("REQUEST_HINT");
   });
 
+  it("gives no name for a request that could not go: while the line is away, and before the server has welcomed the page again", () => {
+    const { client, sockets, runTimers } = buildHarness();
+    client.connect();
+    sockets[0]!.open();
+    welcomeEmit(sockets[0]!);
+    sockets[0]!.emit({ type: "ROOM_JOINED", room: roomView("room-1") });
+    sockets[0]!.emit(turnStarted(2, "turn-7"));
+    const first = client.requestHint();
+
+    sockets[0]!.serverClose();
+    expect(client.requestHint(first)).toBeUndefined();
+    runTimers();
+    sockets[1]!.open();
+    expect(client.requestHint(first)).toBeUndefined();
+    welcomeEmit(sockets[1]!);
+    // Asked again under its name: the server counts it once.
+    expect(client.requestHint(first)).toBe(first);
+    expect(sockets.flatMap(({ sent }) => sent).filter(({ type }) => type === "REQUEST_HINT").map(({ requestId }) => requestId)).toEqual([first, first]);
+  });
+
   it("forwards HINT_GRANTED / HINT_DENIED to onHintResponse", () => {
     const received: Array<{ readonly type: string }> = [];
     const { client, sockets } = buildHarness({ onHintResponse: (event) => received.push(event) });
