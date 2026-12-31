@@ -141,21 +141,21 @@ describe("the members of a team", () => {
   });
 
   it("who are at a table are shown with the game they play, and in a private room only as online", async () => {
-    await openAs(forMember([ANN, mate("Ben", "here"), mate("Cid", "here"), mate("Dan", "here")]), { isOnLine: true });
+    await openAs(forMember([ANN, mate("Ben", "here"), mate("Cid", "here"), mate("Dan", "here"), mate("Eve", "here")]), { isOnLine: true });
     const at = (name: string, place: social.Place) => ({ u: keyOf(name), friend: false, online: true, place });
     act(() => void StubSocket.last.up());
     act(() =>
       StubSocket.last.emit({
         type: "SOCIAL_STATE",
         now: 1,
-        online: [at("Ann", { kind: "classic", state: "playing" } as social.Place), at("Cid", { kind: "private" }), at("Dan", { kind: "cup" })],
+        online: [at("Ann", { kind: "classic", state: "playing" } as social.Place), at("Cid", { kind: "private" }), at("Dan", { kind: "cup" }), at("Eve", { kind: "league" })],
         unread: { letters: 0, requests: 0, team: 0, teamRequests: 0, friends: 0 }
       })
     );
     await settle();
     const seen = (name: string) => row(name).querySelector(".tmSeen > .onlineSign")!;
-    expect(["Ann", "Ben", "Cid", "Dan"].map((name) => seen(name).textContent)).toEqual(["Classic Domino", "", "", cupTexts("en")("title")]);
-    expect(["Ann", "Ben", "Cid"].map((name) => seen(name).getAttribute("aria-label"))).toEqual(["Classic Domino, playing", "online", "In a private room"]);
+    expect(["Ann", "Ben", "Cid", "Dan", "Eve"].map((name) => seen(name).textContent)).toEqual(["Classic Domino", "", "", cupTexts("en")("title"), "Weekly League"]);
+    expect(["Ann", "Ben", "Cid", "Eve"].map((name) => seen(name).getAttribute("aria-label"))).toEqual(["Classic Domino, playing", "online", "In a private room", "Weekly League, playing"]);
   });
 });
 

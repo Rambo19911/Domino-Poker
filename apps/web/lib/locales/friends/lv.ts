@@ -55,6 +55,7 @@ export const lv = {
   offline: "Bezsaistē",
   waitingAt: "{game}, {taken} no {seats}",
   playing: "{game}, spēlē",
+  league: "Nedēļas līga",
   inPrivateRoom: "Privātā istabā",
   callFriend: "Pasaukt",
   called: "Gaida atbildi",

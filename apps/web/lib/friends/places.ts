@@ -13,17 +13,23 @@ import type { FriendTexts } from "./texts";
 export type OnlineNow = ReturnType<SocialState["online"]["get"]> | null;
 
 /**
- * What stands under somebody's name: where they are. The names of the games are the same in every language. Null: at no table, and
+ * What stands under somebody's name: where they are. Null: at no table, and
  * whether they are here at all is told by the dot. `gameAlone`: of a table that waits, not how many are at it.
  */
 export function whereWords(who: OnlineNow, words: FriendTexts, locale: Locale, gameAlone = false): string | null {
   const place = who?.place ?? null;
   if (place === null) return null;
   if (place.kind === "private") return words("inPrivateRoom");
-  if (place.kind === "cup") return words("playing", { game: cupTexts(locale)("title") });
-  const game = GAME_BRANDS[place.kind].name;
-  if (place.state === "playing") return words("playing", { game });
+  const game = gameAt(place, words, locale);
+  if (!("state" in place) || place.state === "playing") return words("playing", { game });
   return gameAlone ? game : words("waitingAt", { game, taken: place.taken, seats: place.seats });
+}
+
+/** The name of the game somebody is at. Of a private room it is not told. */
+export function gameAt(place: Exclude<social.Place, { readonly kind: "private" }>, words: FriendTexts, locale: Locale): string {
+  if (place.kind === "cup") return cupTexts(locale)("title");
+  if (place.kind === "league") return words("league");
+  return GAME_BRANDS[place.kind].name;
 }
 
 /** The table Join leads to: only where the server says that there is a seat, and in a game this build has. */

@@ -57,6 +57,7 @@ export const uk = {
   offline: "Офлайн",
   waitingAt: "{game}, {taken} із {seats}",
   playing: "{game}, грає",
+  league: "Тижнева ліга",
   inPrivateRoom: "У приватній кімнаті",
   callFriend: "Покликати",
   called: "Покликано",

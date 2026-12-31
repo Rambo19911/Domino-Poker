@@ -53,6 +53,7 @@ export const sv = {
   offline: "Offline",
   waitingAt: "{game}, {taken} av {seats}",
   playing: "{game}, spelar",
+  league: "Veckoligan",
   inPrivateRoom: "I ett privat rum",
   callFriend: "Bjud in",
   called: "Inbjuden",

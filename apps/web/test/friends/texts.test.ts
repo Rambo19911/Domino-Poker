@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { friendMessagesOf, friendTexts } from "../../lib/friends/texts";
 import { locales, type Locale } from "../../lib/i18n";
+import { leagueMessagesOf } from "../../lib/league/texts";
 import { en } from "../../lib/locales/friends/en";
 import { intlTags, type Message, type TextParams } from "../../lib/text/translate";
 
@@ -70,6 +71,10 @@ describe.each(CODES)("the words of friends and links: %s", (code) => {
       expect(text, key).not.toMatch(/[{}]/u);
       if (holesOf(formsOf(en[key])[0]!).includes("{name}")) expect(text, key).toContain(NAME);
     }
+  });
+
+  it("calls the league as the league does", () => {
+    expect(messages.league).toBe(leagueMessagesOf(code).title);
   });
 
   it("keeps its buttons short", () => {

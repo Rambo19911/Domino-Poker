@@ -53,6 +53,7 @@ export const pt = {
   offline: "Offline",
   waitingAt: "{game}, {taken} de {seats}",
   playing: "{game}, a jogar",
+  league: "Liga semanal",
   inPrivateRoom: "Numa sala privada",
   callFriend: "Chamar",
   called: "Convite enviado",

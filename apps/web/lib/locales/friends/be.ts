@@ -57,6 +57,7 @@ export const be = {
   offline: "Афлайн",
   waitingAt: "{game}, {taken} з {seats}",
   playing: "{game}, гуляе",
+  league: "Тыднёвая ліга",
   inPrivateRoom: "У прыватным пакоі",
   callFriend: "Паклікаць",
   called: "Вы паклікалі",

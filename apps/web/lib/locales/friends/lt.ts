@@ -55,6 +55,7 @@ export const lt = {
   offline: "Ne tinkle",
   waitingAt: "{game}, {taken} iš {seats}",
   playing: "{game}, žaidžia",
+  league: "Savaitės lyga",
   inPrivateRoom: "Privačiame kambaryje",
   callFriend: "Pakviesti",
   called: "Pakvietėte",

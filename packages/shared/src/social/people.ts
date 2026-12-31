@@ -21,7 +21,9 @@ const placeSchema = z.union([
   }),
   z.object({ kind: z.enum(["poker", "classic", "fives"]), state: z.literal("playing") }),
   z.object({ kind: z.literal("private") }),
-  z.object({ kind: z.literal("cup") })
+  z.object({ kind: z.literal("cup") }),
+  /** Their own game of the day in the weekly league: nobody can sit down there. */
+  z.object({ kind: z.literal("league") })
 ]);
 export type Place = z.infer<typeof placeSchema>;
 

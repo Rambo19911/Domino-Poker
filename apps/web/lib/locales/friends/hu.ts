@@ -53,6 +53,7 @@ export const hu = {
   offline: "Offline",
   waitingAt: "{game}, {taken}/{seats}",
   playing: "{game}, játszik",
+  league: "Heti liga",
   inPrivateRoom: "Privát szobában",
   callFriend: "Meghívás",
   called: "Meghívva",

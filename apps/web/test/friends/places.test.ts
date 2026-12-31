@@ -43,6 +43,8 @@ describe("where a friend is", () => {
     expect(says(waiting("fives"))).toBe("All Fives, 2 of 4");
     expect(says({ kind: "classic", state: "playing" })).toBe("Classic Domino, playing");
     expect(says({ kind: "cup" })).toBe("Weekly Challenge, playing");
+    expect(says({ kind: "league" })).toBe("Weekly League, playing");
+    expect(says({ kind: "league" }, "lv")).toBe("Nedēļas līga, spēlē");
     expect(says({ kind: "classic", state: "playing" }, "lv")).toContain("Classic Domino");
     expect(says({ kind: "private" }, "lv")).toBe(friendTexts("lv")("inPrivateRoom"));
   });
@@ -58,7 +60,7 @@ describe("the table Join leads to", () => {
   });
 
   it("is there only where the server says so", () => {
-    for (const place of [null, waiting("poker", null), { kind: "poker", state: "playing" }, { kind: "cup" }] as const) expect(tableAt(at(place))).toBeNull();
+    for (const place of [null, waiting("poker", null), { kind: "poker", state: "playing" }, { kind: "cup" }, { kind: "league" }] as const) expect(tableAt(at(place))).toBeNull();
     expect(tableAt(null)).toBeNull();
   });
 

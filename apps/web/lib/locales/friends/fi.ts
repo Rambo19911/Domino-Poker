@@ -53,6 +53,7 @@ export const fi = {
   offline: "Poissa verkosta",
   waitingAt: "{game}, {taken}/{seats}",
   playing: "{game}, pelaamassa",
+  league: "Viikkoliiga",
   inPrivateRoom: "Yksityisessä huoneessa",
   callFriend: "Kutsu",
   called: "Kutsuttu",

@@ -53,6 +53,7 @@ export const et = {
   offline: "Võrgust väljas",
   waitingAt: "{game}, {taken}/{seats}",
   playing: "{game}, mängib",
+  league: "Nädala liiga",
   inPrivateRoom: "Privaattoas",
   callFriend: "Kutsu",
   called: "Kutsutud",

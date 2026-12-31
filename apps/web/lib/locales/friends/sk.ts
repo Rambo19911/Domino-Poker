@@ -55,6 +55,7 @@ export const sk = {
   offline: "Offline",
   waitingAt: "{game}, {taken} zo {seats}",
   playing: "{game}, hrá",
+  league: "Týždenná liga",
   inPrivateRoom: "V súkromnej miestnosti",
   callFriend: "Pozvať",
   called: "Pozvanie odoslané",

@@ -14,6 +14,8 @@ export interface PlaceSources {
   readonly sessions: Pick<WebSocketGateway, "getSeatProfile" | "isOnline">;
   readonly classic?: Pick<ClassicRooms, "open"> | undefined;
   readonly cup?: Pick<CupTables, "playing"> | undefined;
+  /** Who has their game of the day open and not over. */
+  readonly league?: { readonly playing: () => readonly PublicKey[] } | undefined;
   /** Not while an update comes: then no table leads to a game, and nobody is called to one. */
   readonly mayStartGame: () => boolean;
 }
@@ -65,6 +67,8 @@ export function placesOf(sources: PlaceSources): ReadonlyMap<PublicKey, social.P
     const shown = shownOf(table, mayJoin);
     table.who.forEach((who) => sits(who, shown));
   }
+  // The last: this game waits for its one player, and a match with others does not.
+  sources.league?.playing().forEach((who) => sits(who, { place: { kind: "league" }, weight: WEIGHT.plays }));
   return new Map([...best].map(([who, { place }]) => [who, place]));
 }
 

@@ -55,6 +55,7 @@ export const ro = {
   offline: "Offline",
   waitingAt: "{game}, {taken} din {seats}",
   playing: "{game}, joacă",
+  league: "Liga săptămânală",
   inPrivateRoom: "Într-o cameră privată",
   callFriend: "Cheamă",
   called: "Ai chemat",

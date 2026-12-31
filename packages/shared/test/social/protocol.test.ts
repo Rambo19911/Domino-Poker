@@ -75,6 +75,7 @@ const MESSAGES: readonly social.ServerMessage[] = [
       { u: ANN, friend: true, online: true, place: { kind: "fives", state: "playing" } },
       { u: ANN, friend: true, online: true, place: { kind: "private" } },
       { u: ANN, friend: true, online: true, place: { kind: "cup" } },
+      { u: ANN, friend: true, online: true, place: { kind: "league" } },
       { u: ANN, friend: true, online: false, seenAt: null },
       { u: BOB, friend: false, online: false, seenAt: 7 }
     ]
@@ -158,7 +159,7 @@ describe("a server that is newer than the page", () => {
     expect(read({ type: "SOCIAL_TEAM_READ", seq })).toBeNull();
   });
 
-  it.each([{ kind: "league" }, { kind: "chess", state: "waiting", taken: 1, seats: 2, join: null }, { kind: "poker", state: "dealing" }, { kind: "poker" }, "poker", undefined])("at a place such as %j a friend is just online", (place) => {
+  it.each([{ kind: "arena" }, { kind: "chess", state: "waiting", taken: 1, seats: 2, join: null }, { kind: "poker", state: "dealing" }, { kind: "poker" }, "poker", undefined])("at a place such as %j a friend is just online", (place) => {
     expect(readPlace(place)).toBeNull();
   });
 

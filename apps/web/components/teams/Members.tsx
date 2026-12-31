@@ -4,9 +4,7 @@ import { TEAM_CONFIG } from "@domino-poker/shared";
 import { useId, type ReactNode } from "react";
 
 import { avatarUrl } from "../../lib/auth/avatarUrl";
-import { GAME_BRANDS } from "../../lib/classic/brand";
-import { cupTexts } from "../../lib/cup/texts";
-import { whereWords, type OnlineNow } from "../../lib/friends/places";
+import { gameAt, whereWords, type OnlineNow } from "../../lib/friends/places";
 import type { FriendTexts } from "../../lib/friends/texts";
 import { useFriendWords } from "../../lib/friends/useFriendWords";
 import { MenuInListContext, useSteadyHand, useSteadyOrder } from "../../lib/friends/useSteadyOrder";
@@ -162,7 +160,7 @@ function useSeenWords({ player, seen }: Mate, t: TeamTexts, locale: Locale): See
   const away = (tone: SeenWords["tone"], when: string, short = when): SeenWords => ({ tone, short, said: t("awayFor", { when }) });
   switch (seen.when) {
     case "online":
-      return { tone: "here", short: gameOf(now, locale), said: placeOf(now, words, locale) ?? t("online") };
+      return { tone: "here", short: gameOf(now, words, locale), said: placeOf(now, words, locale) ?? t("online") };
     case "today":
       return away("fine", t("today"));
     case "days":
@@ -175,11 +173,10 @@ function useSeenWords({ player, seen }: Mate, t: TeamTexts, locale: Locale): See
 /** Where they are, in full; null: at no table, or not known yet, or those words have not come. */
 const placeOf = (now: OnlineNow, words: FriendTexts | null, locale: Locale): string | null => (now === null || words === null ? null : whereWords(now, words, locale));
 
-/** The game somebody is at a table of; null: at none, or at one that is nobody's business. */
-function gameOf(now: OnlineNow, locale: Locale): string | null {
+/** The game somebody is at a table of; null: at none, or at one that is nobody's business, or the words have not come. */
+function gameOf(now: OnlineNow, words: FriendTexts | null, locale: Locale): string | null {
   const place = now?.place ?? null;
-  if (place === null || place.kind === "private") return null;
-  return place.kind === "cup" ? cupTexts(locale)("title") : GAME_BRANDS[place.kind].name;
+  return place === null || place.kind === "private" || words === null ? null : gameAt(place, words, locale);
 }
 
 const freeIn = ({ members }: InTeam): number => Math.max(0, TEAM_CONFIG.maxMembers - members.length);

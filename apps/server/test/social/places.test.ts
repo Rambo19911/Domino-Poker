@@ -417,6 +417,35 @@ describe("a friend at a table of the cup", () => {
   });
 });
 
+describe("a friend at the weekly league", () => {
+  /** `ann` looks; whoever is in `playing` has a game of the league open. */
+  async function atLeague(others: Partial<PlaceSources> = {}) {
+    const playing = new Set<Name>();
+    const line = new Line({ ...others, league: { playing: () => [...playing].map(publicKeyOf) } });
+    const ann = await line.come("ann");
+    await line.come("ben");
+    return { line, ann, playing };
+  }
+
+  it("is told while the game is open, without a way in", async () => {
+    const { line, ann, playing } = await atLeague();
+    expect(await line.after(ann, () => playing.add("ben"))).toEqual(["ben: league"]);
+    expect(ann.place()).toEqual({ kind: "league" });
+    expect(await line.after(ann, () => playing.delete("ben"))).toEqual(["ben: online"]);
+  });
+
+  it("counts before a room that waits, and after a match with others", async () => {
+    const world = new MpWorld();
+    const { line, ann, playing } = await atLeague({ poker: world.rooms, sessions: world.gateway });
+    const ben = await world.connect("ben");
+    await ben.ask({ type: "CREATE_ROOM" }, "ROOM_CREATED");
+    expect(await line.after(ann, () => undefined)).toEqual(["ben: poker 1 of 4, join"]);
+    expect(await line.after(ann, () => playing.add("ben"))).toEqual(["ben: league"]);
+    await ben.ask({ type: "FILL_SEATS_WITH_BOTS" }, "ROOM_JOINED");
+    expect(await line.after(ann, () => ben.ask({ type: "START_GAME" }, "STATE_SNAPSHOT"))).toEqual(["ben: poker plays"]);
+  });
+});
+
 describe("what goes over the line", () => {
   it("one message for all who have moved, to every page of a reader, and none when nobody has", async () => {
     const { world, line, ann, ben } = await multiplayer();
