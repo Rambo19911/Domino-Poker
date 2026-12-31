@@ -434,6 +434,11 @@ describe("a connection of the extension that ends", () => {
     const closed = await connect(net, "c1", { userId: "ann", capabilities: ["notes1"] });
     const silent = await connect(net, "c2", { userId: "ben", capabilities: ["notes1"] });
     const plain = await connect(net, "c3", { userId: "cid" });
+    const outdated = await connect(net, "c4", { userId: "dan", capabilities: ["notes1"] });
+
+    net.gateway.message(outdated, hello("client-of-c4", { protocolVersion: "2" }));
+    net.gateway.close(outdated);
+    expect(extension.calls.splice(2)).toEqual(["connected c4", "disconnected c4"]);
 
     net.gateway.close(closed);
     net.gateway.close(closed);

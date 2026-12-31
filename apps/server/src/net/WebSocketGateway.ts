@@ -385,6 +385,7 @@ export class WebSocketGateway implements GatewayHub {
    * Vienots savienojuma noārdīšanas ceļš (transporta close VAI heartbeat).
    * `closeSocket` true → arī slēdz socketu (heartbeat gadījumā); transporta close
    * to nedara, jo socket jau ir slēgts. Idempotents pret jau noārdītu savienojumu.
+   * Whatever ends one connection goes through here: `disconnected` means that its player has been taken off too.
    */
   private teardown(
     ctx: ConnectionContext,
@@ -539,8 +540,7 @@ export class WebSocketGateway implements GatewayHub {
           `Server speaks protocol version ${PROTOCOL_VERSION}; client sent ${message.protocolVersion}.`
         )
       );
-      ctx.state = "disconnected";
-      ctx.conn.close(GATEWAY_CLOSE.protocolMismatch, "protocol version mismatch");
+      this.teardown(ctx, { closeSocket: true, code: GATEWAY_CLOSE.protocolMismatch, reason: "protocol version mismatch" });
       return;
     }
 
@@ -607,8 +607,7 @@ export class WebSocketGateway implements GatewayHub {
       return;
     }
     ctx.conn.send(errorEvent("FORBIDDEN", "This account is banned."));
-    ctx.state = "disconnected";
-    ctx.conn.close(GATEWAY_CLOSE.sessionRejected, "banned");
+    this.teardown(ctx, { closeSocket: true, code: GATEWAY_CLOSE.sessionRejected, reason: "banned" });
     if (result.ok) {
       this.cleanupAbortedHandshake(ctx, result);
     }
@@ -716,8 +715,7 @@ export class WebSocketGateway implements GatewayHub {
     if (!result.ok) {
       // reconnectToken nesakrīt ar zināmo clientId → noraidām (neuzdodas par citu).
       ctx.conn.send(errorEvent("FORBIDDEN", "Reconnect token does not match this client."));
-      ctx.state = "disconnected";
-      ctx.conn.close(GATEWAY_CLOSE.sessionRejected, "session token mismatch");
+      this.teardown(ctx, { closeSocket: true, code: GATEWAY_CLOSE.sessionRejected, reason: "session token mismatch" });
       return;
     }
 

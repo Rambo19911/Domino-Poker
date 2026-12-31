@@ -1,7 +1,7 @@
 import type { RoomView } from "@domino-poker/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MpWorld, type MpClient, type MpWorldOptions } from "../update/mpWorld.js";
+import { MpClient, MpWorld, type MpWorldOptions } from "../update/mpWorld.js";
 
 const MINUTE_MS = 60_000;
 /** What a match gives somebody whose connection is lost (`ABANDON_GRACE_MS`), and a room in which others wait for them. */
@@ -282,6 +282,47 @@ describe("a match", () => {
     await world.comesBack("ann", ann);
     world.timer.advance(MINUTE_MS);
     expect(now()).toBe("ann* ben bot bot");
+  });
+});
+
+describe("a connection that says HELLO again, with another version", () => {
+  const HELLO = { type: "HELLO", clientBuild: "t", clientId: "ben" } as const;
+  const online = (): number => watcher.last("LOBBY_STATE")!.onlineCount;
+
+  beforeEach(() => open());
+
+  it("is told so and closed, and its player is gone like anybody whose connection is lost: not online, and their seat a bot's after the minute", async () => {
+    const roomId = await world.match([ann, ben]);
+    const now = (): string => seated(world.rooms.getRoomView(roomId));
+    expect(online()).toBe(3);
+
+    ben.say({ ...HELLO, protocolVersion: "2" });
+    expect([ben.sent.at(-1), ben.closedWith]).toMatchObject([{ type: "ERROR", code: "PROTOCOL_VERSION_MISMATCH" }, 4001]);
+    expect([online(), world.gateway.onlineCount()]).toEqual([2, 2]);
+
+    world.timer.advance(GRACE_MS - 1);
+    expect(now()).toBe("ann* ben bot bot");
+    world.timer.advance(1);
+    expect(now()).toBe("ann* bot bot bot");
+  });
+
+  it("does not take the player off who is back over a new one before the old socket has closed", async () => {
+    const roomId = await world.match([ann, ben]);
+    ben.say({ ...HELLO, protocolVersion: "2" });
+    await world.comesBack("ben", ben);
+    world.gateway.close(ben);
+
+    world.timer.advance(2 * GRACE_MS);
+    expect([online(), seated(world.rooms.getRoomView(roomId))]).toEqual([3, "ann* ben bot bot"]);
+  });
+
+  it("while its first is still being answered: nobody comes online", async () => {
+    const page = new MpClient("conn-cid", world.gateway);
+    world.gateway.open(page);
+    page.say({ ...HELLO, clientId: "cid", authToken: "cid", protocolVersion: "1" });
+    page.say({ ...HELLO, clientId: "cid", protocolVersion: "2" });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect([page.all("WELCOME"), page.closedWith, world.gateway.onlineCount()]).toEqual([[], 4001, 3]);
   });
 });
 
