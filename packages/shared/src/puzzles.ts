@@ -12,7 +12,7 @@ export const PUZZLE_CONFIG = {
   searches: 3,
   /** ... and that move is so many points better than the second best. */
   leastLead: 2,
-  /** So many right answers bring a title. */
+  /** So many right answers to puzzles of the days bring a title. */
   titleAt: 100
 } as const;
 
@@ -27,6 +27,14 @@ interface PuzzleParts {
   readonly best: z.ZodType;
   readonly reasons: z.ZodType;
 }
+
+const count = z.int().nonnegative();
+/** So many answers, and so many of them right. */
+const tally = z.object({ answered: count, right: count });
+export type PuzzleTally = z.infer<typeof tally>;
+/** `bestRun`: the most days in a row with every puzzle right. */
+const totals = tally.extend({ bestRun: count });
+export type PuzzleTotals = z.infer<typeof totals>;
 
 /**
  * The puzzles of the day, for accounts alone. All with a bearer token.
@@ -51,18 +59,23 @@ export const puzzleDaySchema = <Parts extends PuzzleParts>({ id, decision, optio
       z.object({
         id,
         decision,
-        /** `null` until the player has chosen. `choice`: the place of their move among the `legal` ones; it is right when it is `best`. */
-        answer: z.object({ choice: z.int().nonnegative(), options, best, reasons }).nullable()
+        /**
+         * `null` until the player has chosen. `choice`: the place of their move among the `legal` ones; it is right when it is `best`.
+         * `found`: of all who have answered it, the player too.
+         */
+        answer: z.object({ choice: count, options, best, reasons, found: tally }).nullable()
       })
-    )
+    ),
+    /** What the account has answered on all its days. */
+    totals
   });
 
 /** The day of the puzzle that was answered, and what this answer has paid: the coins come with the last one, once. `balance`: what is in the purse now. */
 export const puzzleAnsweredSchema = <Parts extends PuzzleParts>(parts: Parts) =>
-  z.object({ day: puzzleDaySchema(parts), coins: z.int().nonnegative(), balance: z.int() });
+  z.object({ day: puzzleDaySchema(parts), coins: count, balance: z.int() });
 
 /** `nth`: 1 for the first puzzle of the day. Sent again, also with another `choice`, the first answer holds. */
-export const answerPuzzleSchema = z.strictObject({ day, nth: z.int().min(1).max(PUZZLE_CONFIG.aDay), choice: z.int().nonnegative() });
+export const answerPuzzleSchema = z.strictObject({ day, nth: z.int().min(1).max(PUZZLE_CONFIG.aDay), choice: count });
 export type AnswerPuzzle = z.infer<typeof answerPuzzleSchema>;
 
 /**

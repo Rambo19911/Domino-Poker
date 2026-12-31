@@ -424,5 +424,7 @@ export const nl = {
 
   trophyLeagueChampion: "Bereik het hoogste level van de competitie",
 
-  fromLeagueTop: "Bereik het hoogste level van de competitie"
+  fromLeagueTop: "Bereik het hoogste level van de competitie",
+
+  titlePuzzles: "Beantwoord {right} puzzels goed"
 } as const satisfies ShopMessages;

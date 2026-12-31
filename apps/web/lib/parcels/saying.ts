@@ -1,4 +1,4 @@
-import { league, parcelThing, type Parcel, type ParcelThing, type ParcelWhy, type ThingKind, type TrophyId } from "@domino-poker/shared";
+import { league, parcelThing, PUZZLE_CONFIG, type Parcel, type ParcelThing, type ParcelWhy, type ThingKind, type TrophyId } from "@domino-poker/shared";
 
 import type { ParcelReward } from "../../components/parcels/ParcelWords";
 import { friendTexts, type FriendTexts } from "../friends/texts";
@@ -40,6 +40,7 @@ const EARNED_BY: Readonly<Record<string, (locale: Locale) => string>> = {
   "reward.title.lord-of-doubles": (locale) => shopTexts(locale)("vaultDoubles"),
   "reward.emblem.club-patron": (locale) => trophyCondition(locale, "trophy.club-patron"),
   "reward.title.grand-champion": (locale) => shopTexts(locale)("fromLeagueTop"),
+  "reward.title.the-solver": (locale) => shopTexts(locale)("titlePuzzles", { right: PUZZLE_CONFIG.titleAt }),
   "reward.emblem.domino-league": (locale) => shopTexts(locale)("fromLeagueTop")
 };
 const howEarned = ({ id, kind }: ParcelThing, locale: Locale): string =>

@@ -423,5 +423,7 @@ export const en = {
 
   trophyLeagueChampion: "Reach the highest level of the league",
 
-  fromLeagueTop: "Reach the highest level of the league"
+  fromLeagueTop: "Reach the highest level of the league",
+
+  titlePuzzles: "Answer {right} puzzles right"
 } as const;

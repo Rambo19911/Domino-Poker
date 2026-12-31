@@ -277,6 +277,43 @@ describe("a day of three puzzles", () => {
   });
 });
 
+describe("what counts", () => {
+  const lines = () => [".pzFound", ".pzCounts"].map((name) => document.querySelector(`.pzSide ${name}`)?.textContent ?? null);
+
+  it("has no empty line on the first day, and begins with the first answer", async () => {
+    await openPuzzles();
+    expect(lines()).toEqual([null, null]);
+    await choose("1-1");
+    // Nobody else has answered it yet: a share of one says nothing.
+    expect(lines()).toEqual([null, "Right: 0 of 1"]);
+    await press(next());
+    expect(lines()).toEqual([null, "Right: 0 of 1"]);
+  });
+
+  it("is said under the day's marks, with the best run, and grows with each answer until the day is done", async () => {
+    server.before = { answered: 177, right: 130, bestRun: 4 };
+    server.others = { answered: 7, right: 4 };
+    await openPuzzles();
+    expect(lines()).toEqual([null, "Right: 130 of 177Best run: 4 days with all three right"]);
+    await choose("0-1");
+    expect(lines()).toEqual(["63% found it", "Right: 131 of 178Best run: 4 days with all three right"]);
+    await press(next());
+    expect(lines(), "of the next puzzle nothing is told before it is answered").toEqual([null, "Right: 131 of 178Best run: 4 days with all three right"]);
+    await choose("2-4");
+    expect(lines()[0]).toBe("50% found it");
+    await press(next());
+    await choose("2-4", "4");
+    await press(daily().getByRole("button", { name: "Continue" }));
+    expect(lines()).toEqual([null, "Right: 132 of 180Best run: 4 days with all three right"]);
+  });
+
+  it("has the first day with all three right as a run", async () => {
+    server.choices.set(1, 2).set(2, 0).set(3, 1);
+    await openPuzzles();
+    expect(lines()).toEqual([null, "Right: 3 of 3Best run: 1 day with all three right"]);
+  });
+});
+
 describe("while the answer rises", () => {
   beforeEach(() => {
     isLess = false;
@@ -291,6 +328,17 @@ describe("while the answer rises", () => {
     // It makes room, it rises, and the purse counts up: each begins once the one before is drawn.
     for (const step of [500, 1_400, 1_000]) await pass(step);
     expect([marks(), purse()]).toEqual(["3 of 3 answered: Right, Right, Right", 101_000]);
+  });
+
+  it("nor do the numbers that count, nor how many found it", async () => {
+    server.others = { answered: 3, right: 1 };
+    const words = () => document.querySelector(".pzSide")!.textContent;
+    await openPuzzles();
+    await choose("2-4", "4");
+    expect(words()).toContain("Right: 2 of 2");
+    expect(words()).not.toMatch(/found it|Best run/u);
+    for (const step of [500, 1_400]) await pass(step);
+    expect(words()).toMatch(/50% found it.*Right: 3 of 3Best run: 1 day/u);
   });
 
   it("nor do the words of an answer that was given before", async () => {

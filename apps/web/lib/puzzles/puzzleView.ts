@@ -1,6 +1,6 @@
 import type { Position, Puzzle } from "@domino-poker/analyst/puzzleShape";
 import { tileEquals, tileKey, type DominoTile } from "@domino-poker/core";
-import type { MatchReview } from "@domino-poker/shared";
+import type { MatchReview, PuzzleTally } from "@domino-poker/shared";
 
 import type { Locale } from "../i18n";
 import type { MoveAnalysis, ReviewMove } from "../review/gameAnalysis";
@@ -14,9 +14,14 @@ export interface PuzzleAnswer extends Pick<Puzzle, "options" | "best" | "reasons
   readonly choice: number;
 }
 
+export interface DayAnswer extends PuzzleAnswer {
+  /** Of all who have answered it, the player too. */
+  readonly found: PuzzleTally;
+}
+
 /** One puzzle as the server tells it (`puzzleDaySchema`): without its solution until the player has chosen. */
 export interface DayPuzzle extends Pick<Puzzle, "id" | "decision"> {
-  readonly answer: PuzzleAnswer | null;
+  readonly answer: DayAnswer | null;
 }
 
 /** Where the player sits. The seats go on to the left. */

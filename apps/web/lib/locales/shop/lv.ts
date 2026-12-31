@@ -424,5 +424,7 @@ export const lv = {
 
   trophyLeagueChampion: "Sasniedz līgas augstāko līmeni",
 
-  fromLeagueTop: "Sasniedz līgas augstāko līmeni"
+  fromLeagueTop: "Sasniedz līgas augstāko līmeni",
+
+  titlePuzzles: "Atbildi pareizi uz {right} mīklām"
 } as const satisfies ShopMessages;

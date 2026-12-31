@@ -424,5 +424,7 @@ export const fi = {
 
   trophyLeagueChampion: "Saavuta liigan korkein taso",
 
-  fromLeagueTop: "Saavuta liigan korkein taso"
+  fromLeagueTop: "Saavuta liigan korkein taso",
+
+  titlePuzzles: "Vastaa {right} pulmaan oikein"
 } as const satisfies ShopMessages;

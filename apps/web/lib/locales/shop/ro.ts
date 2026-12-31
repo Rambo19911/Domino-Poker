@@ -424,5 +424,7 @@ export const ro = {
 
   trophyLeagueChampion: "Atinge nivelul maxim al ligii",
 
-  fromLeagueTop: "Atinge nivelul maxim al ligii"
+  fromLeagueTop: "Atinge nivelul maxim al ligii",
+
+  titlePuzzles: "Răspunde corect la {right} de enigme"
 } as const satisfies ShopMessages;

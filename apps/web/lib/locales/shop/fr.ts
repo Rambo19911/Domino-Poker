@@ -424,5 +424,7 @@ export const fr = {
 
   trophyLeagueChampion: "Atteignez le niveau maximal de la ligue",
 
-  fromLeagueTop: "Atteignez le niveau maximal de la ligue"
+  fromLeagueTop: "Atteignez le niveau maximal de la ligue",
+
+  titlePuzzles: "Répondez correctement à {right} énigmes"
 } as const satisfies ShopMessages;

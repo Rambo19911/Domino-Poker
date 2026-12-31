@@ -424,5 +424,7 @@ export const sk = {
 
   trophyLeagueChampion: "Dosiahni najvyššiu úroveň v lige",
 
-  fromLeagueTop: "Dosiahni najvyššiu úroveň v lige"
+  fromLeagueTop: "Dosiahni najvyššiu úroveň v lige",
+
+  titlePuzzles: "Odpovedz správne na {right} hádaniek"
 } as const satisfies ShopMessages;

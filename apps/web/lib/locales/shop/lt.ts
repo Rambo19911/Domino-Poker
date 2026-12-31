@@ -424,5 +424,7 @@ export const lt = {
 
   trophyLeagueChampion: "Pasiek aukščiausią lygos lygį",
 
-  fromLeagueTop: "Pasiek aukščiausią lygos lygį"
+  fromLeagueTop: "Pasiek aukščiausią lygos lygį",
+
+  titlePuzzles: "Teisingai išspręsk {right} galvosūkių"
 } as const satisfies ShopMessages;

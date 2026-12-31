@@ -130,6 +130,21 @@ describe("what the top of the league gives", () => {
   });
 });
 
+describe("what puzzles bring that were answered right", () => {
+  const TITLE = "reward.title.the-solver";
+  const at = (puzzlesRight: number): readonly string[] => ownedWithRewards([], { ...NO_FACTS, puzzlesRight });
+
+  it("is a title with the hundredth, not one sooner, and it stays with more", () => {
+    expect([0, 99, 100, 101, 1_100].map(at)).toEqual([[], [], [TITLE], [TITLE], [TITLE]]);
+  });
+
+  it("is worn in the place of a title, by who has it and by nobody else", () => {
+    expect(getWearable(TITLE)).toMatchObject({ kind: "title", name: "The Solver" });
+    expect(checkLoadout({ title: TITLE }, at(100))).toEqual({ ok: true, loadout: { title: TITLE } });
+    expect(checkLoadout({ title: TITLE }, at(99))).toEqual({ ok: false, error: "not_owned" });
+  });
+});
+
 describe("the look of a season", () => {
   const SEASONS: readonly SeasonId[] = ["winter", "spring", "summer", "autumn"];
   const looksOf = (bought: readonly string[], ready?: readonly SeasonId[]): string[] =>

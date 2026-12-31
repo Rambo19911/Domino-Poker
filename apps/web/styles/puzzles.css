@@ -463,6 +463,13 @@
   color: var(--text-primary);
 }
 
+/* What has come together on all the days, one line under the other. */
+.pzCounts {
+  display: grid;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* --- Its tab --- */
 
 /* Something waits on it (daily.css). */
@@ -507,6 +514,11 @@
     gap: 8px;
     align-self: start;
     min-height: 224px;
+  }
+
+  /* While an answer stands its words need the room. */
+  .pzSide:has(> .dailyMainButton) > :is(.pzFound, .pzCounts) {
+    display: none;
   }
 
   /* On the shortest phones the words are longer than the screen: the way on stays in sight. */
@@ -572,6 +584,8 @@
     min-height: 140px;
   }
 
+  /* What counts is seen on the finished day. */
+  .pzSide:not(:has(> [data-prize])) > .pzCounts,
   .pzSide:has(> .dailyMainButton) > :is(.pzDay, .pzPaid) {
     display: none;
   }

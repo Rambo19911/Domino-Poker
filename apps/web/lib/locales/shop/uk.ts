@@ -424,5 +424,7 @@ export const uk = {
 
   trophyLeagueChampion: "Досягни найвищого рівня ліги",
 
-  fromLeagueTop: "Досягни найвищого рівня ліги"
+  fromLeagueTop: "Досягни найвищого рівня ліги",
+
+  titlePuzzles: "Розв'яжи {right} задач правильно"
 } as const satisfies ShopMessages;

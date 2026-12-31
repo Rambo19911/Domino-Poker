@@ -37,7 +37,7 @@ describe("the puzzles of the day over HTTP", () => {
     auth = new AuthService({ store: storage, clock });
     server = createHealthHttpServer({
       apiHandlers: [
-        createPuzzleHandler({ auth, service: new PuzzleService({ store: puzzles, clock }), isOn: () => isOn, webOrigins: [ORIGIN], clock, dev: false }),
+        createPuzzleHandler({ auth, service: new PuzzleService({ store: puzzles, clock, onTitle: () => undefined }), isOn: () => isOn, webOrigins: [ORIGIN], clock, dev: false }),
         async (request) => (passedOn.push(request.url), false)
       ]
     });
@@ -75,15 +75,17 @@ describe("the puzzles of the day over HTTP", () => {
   const answer = (nth: number, choice = BEST, day = DAY) => ask("POST", "/answer", { body: { day, nth, choice } });
   const refused = (status: number, error: string) => expect.objectContaining({ status, body: { error } });
   const asked = (n: number) => ({ id: somePuzzle(n).id, decision: somePuzzle(n).decision, answer: null });
-  const told = (n: number, choice: number) => {
+  /** `right`: how many of those who have answered it found the best move. */
+  const told = (n: number, choice: number, found = { answered: 1, right: choice === BEST ? 1 : 0 }) => {
     const { options, best, reasons } = somePuzzle(n);
-    return { ...asked(n), answer: { choice, options, best, reasons } };
+    return { ...asked(n), answer: { choice, options, best, reasons, found } };
   };
+  const NOTHING = { answered: 0, right: 0, bestRun: 0 };
 
   it("a puzzle that is not answered tells nothing of its solution, and one that is tells all of its own", async () => {
     await fill();
     const before = await look();
-    expect(before.day).toEqual({ day: DAY, serverNow: NOON, endsAt: MIDNIGHT, puzzles: [asked(1), asked(2), asked(3)] });
+    expect(before.day).toEqual({ day: DAY, serverNow: NOON, endsAt: MIDNIGHT, puzzles: [asked(1), asked(2), asked(3)], totals: NOTHING });
     for (const key of SOLUTION) expect(before.text, key).not.toContain(`"${key}"`);
 
     const first = await answer(2, 0);
@@ -100,12 +102,28 @@ describe("the puzzles of the day over HTTP", () => {
     await look();
     await answer(1, 0);
     await answer(3, 0);
-    const day = { day: DAY, serverNow: NOON, endsAt: MIDNIGHT, puzzles: [told(1, 0), told(2, 2), told(3, 0)] };
+    const day = { day: DAY, serverNow: NOON, endsAt: MIDNIGHT, puzzles: [told(1, 0), told(2, 2), told(3, 0)], totals: { answered: 3, right: 0, bestRun: 0 } };
     expect(await answer(2, 2)).toMatchObject({ status: 200, body: { day, coins: 1_000, balance: 1_000 } });
     now = MIDNIGHT + 1;
     // The answer was lost, and is asked for again after midnight.
     expect(await answer(2, 1)).toMatchObject({ status: 200, body: { day: { ...day, serverNow: now }, coins: 0, balance: 1_000 } });
     expect((await look()).day.puzzles).toEqual([asked(4), asked(5), asked(6)]);
+  });
+
+  it("counts what the account has got right, and says of each puzzle it has answered how many found the best move", async () => {
+    await fill();
+    const bob = await register("Bob");
+    const byBob = (nth: number, choice: number) => ask("POST", "/answer", { token: bob.token, body: { day: DAY, nth, choice } });
+    await look();
+    await byBob(1, BEST);
+    await byBob(2, BEST);
+    await answer(1, BEST);
+    await answer(2, 0);
+    // Of the third, which Ann has not answered, nothing is told.
+    const day = { puzzles: [told(1, BEST, { answered: 2, right: 2 }), told(2, 0, { answered: 2, right: 1 }), asked(3)], totals: { answered: 2, right: 1, bestRun: 0 } };
+    expect((await look()).day).toMatchObject(day);
+    expect(await byBob(3, BEST)).toMatchObject({ body: { day: { totals: { answered: 3, right: 3, bestRun: 1 } } } });
+    expect((await look()).day).toMatchObject(day);
   });
 
   it("without puzzles the day is empty, and nothing can be answered", async () => {

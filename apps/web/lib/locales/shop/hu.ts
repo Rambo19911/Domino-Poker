@@ -424,5 +424,7 @@ export const hu = {
 
   trophyLeagueChampion: "Érd el a liga legmagasabb szintjét",
 
-  fromLeagueTop: "Érd el a liga legmagasabb szintjét"
+  fromLeagueTop: "Érd el a liga legmagasabb szintjét",
+
+  titlePuzzles: "Válaszolj helyesen {right} fejtörőre"
 } as const satisfies ShopMessages;

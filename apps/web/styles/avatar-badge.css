@@ -506,6 +506,10 @@
   --title-sign: url("/assets/shop/title/grand-champion.webp");
 }
 
+[data-title="the-solver"] {
+  --title-sign: url("/assets/shop/title/the-solver.webp");
+}
+
 .titleLook {
   --title-plain: #f8d57c;
   --title-metal: linear-gradient(#fff1c0 14%, var(--title-plain) 46%, #ebb650 58%, #ffdf8e 88%);
@@ -568,6 +572,10 @@
 
 .mpmProfileTitle:has(> [data-title="grand-champion"]) {
   font-size: 22px;
+}
+
+.mpmProfileTitle:has(> [data-title="the-solver"]) {
+  font-size: 26px;
 }
 
 /* As a long one there (mp-mobile-table.css). */

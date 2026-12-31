@@ -424,5 +424,7 @@ export const et = {
 
   trophyLeagueChampion: "Jõua liigas kõrgeimale tasemele",
 
-  fromLeagueTop: "Jõua liigas kõrgeimale tasemele"
+  fromLeagueTop: "Jõua liigas kõrgeimale tasemele",
+
+  titlePuzzles: "Vasta {right} mõistatusele õigesti"
 } as const satisfies ShopMessages;

@@ -1,5 +1,5 @@
 import { puzzleSchema } from "@domino-poker/analyst/puzzleShape";
-import { answerPuzzleSchema, PUZZLE_COINS, puzzleAnsweredSchema, puzzleDaySchema } from "@domino-poker/shared";
+import { answerPuzzleSchema, PUZZLE_COINS, puzzleAnsweredSchema, puzzleDaySchema, type PuzzleTally, type PuzzleTotals } from "@domino-poker/shared";
 
 import { answered, PUZZLES, type Known } from "./puzzles";
 
@@ -19,6 +19,10 @@ export class PuzzleServer {
   stock: readonly Known[] = [PUZZLES.follow, PUZZLES.two, PUZZLES.twice];
   coins = 100_000;
   isOn = true;
+  /** What the account has answered on the days before. */
+  before: PuzzleTotals = { answered: 0, right: 0, bestRun: 0 };
+  /** Those who have answered each of today's puzzles, but for the account. */
+  others: PuzzleTally = { answered: 0, right: 0 };
   /** By the place of the puzzle: 1 for the first. */
   readonly choices = new Map<number, number>();
   /** All that was asked for, such as `GET /daily/puzzles`. */
@@ -46,9 +50,16 @@ export class PuzzleServer {
     const begins = now - (now % DAY_MS);
     const puzzles = this.stock.map((known, n) => {
       const choice = this.choices.get(n + 1);
-      return choice === undefined ? known.question : answered(known, choice);
+      return choice === undefined ? known.question : answered(known, choice, this.others);
     });
-    return daySchema.parse({ day: new Date(begins).toISOString().slice(0, 10).replaceAll("-", ""), serverNow: now, endsAt: begins + DAY_MS, puzzles });
+    return daySchema.parse({ day: new Date(begins).toISOString().slice(0, 10).replaceAll("-", ""), serverNow: now, endsAt: begins + DAY_MS, puzzles, totals: this.totals() });
+  }
+
+  /** Yesterday not all were right: a run begins today. */
+  private totals(): PuzzleTotals {
+    const { answered: earlier, right, bestRun } = this.before;
+    const found = this.stock.filter(({ solution }, n) => this.choices.get(n + 1) === solution.best).length;
+    return { answered: earlier + this.choices.size, right: right + found, bestRun: Math.max(bestRun, found > 0 && found === this.stock.length ? 1 : 0) };
   }
 
   private answer({ day, nth, choice }: ReturnType<typeof answerPuzzleSchema.parse>): Reply {

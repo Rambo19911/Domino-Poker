@@ -6,6 +6,7 @@
 import { BOSS_TITLES } from "./bossTickets.js";
 import { FRIENDS_CONFIG } from "./friends.js";
 import { LEAGUE_LEVELS } from "./league/config.js";
+import { PUZZLE_CONFIG } from "./puzzles.js";
 import { seasonSet } from "./seasonSets.js";
 import { getStoreItem, type SeasonId, type StoreItem } from "./store-catalog.js";
 import { FIRST_BONUS_LEVEL } from "./teams/crystal.js";
@@ -22,10 +23,12 @@ export interface RewardFacts {
   readonly teamLevel: number;
   /** The highest level of the league they have ever been on, wherever they are now; 0: they have never played in it. */
   readonly leagueBest: number;
+  /** Puzzles of the days whose best move they have found. Practice does not count. */
+  readonly puzzlesRight: number;
 }
 
 /** Of who has done nothing yet, and where nobody knows what was done. */
-export const NO_FACTS: RewardFacts = { bossPoints: 0, clubPatron: false, friendsPlayed: 0, teamLevel: 0, leagueBest: 0 };
+export const NO_FACTS: RewardFacts = { bossPoints: 0, clubPatron: false, friendsPlayed: 0, teamLevel: 0, leagueBest: 0, puzzlesRight: 0 };
 
 /** Whether they have ever been on the highest level of the league. */
 export const reachedLeagueTop = ({ leagueBest }: Pick<RewardFacts, "leagueBest">): boolean => leagueBest >= LEAGUE_LEVELS.length;
@@ -92,6 +95,7 @@ export const REWARDS: readonly Reward[] = [
   { id: "reward.frame.open-house", kind: "avatar_frame", name: "Open House", price: 0, earned: (_owned, { friendsPlayed }) => friendsPlayed >= FRIENDS_CONFIG.hostSteps.frame },
   { id: "reward.title.grand-champion", kind: "title", name: "Grand Champion", price: 0, earned: (_owned, facts) => reachedLeagueTop(facts) },
   { id: "reward.emblem.domino-league", kind: "medallion", name: "Domino League", price: 0, earned: (_owned, facts) => reachedLeagueTop(facts) },
+  { id: "reward.title.the-solver", kind: "title", name: "The Solver", price: 0, earned: (_owned, { puzzlesRight }) => puzzlesRight >= PUZZLE_CONFIG.titleAt },
   seasonLook("winter", "Winter"),
   seasonLook("spring", "Spring"),
   seasonLook("summer", "Summer"),

@@ -1,4 +1,4 @@
-import type { AnswerPuzzle } from "@domino-poker/shared";
+import type { AnswerPuzzle, PuzzleTotals } from "@domino-poker/shared";
 
 import { jsonInit, requestJson, type AuthResult } from "../auth/authApi";
 import { inTime } from "../daily/inTime";
@@ -12,6 +12,8 @@ export interface PuzzleDay {
   readonly endsAt: number;
   /** None: the server has no puzzles. */
   readonly puzzles: readonly DayPuzzle[];
+  /** What the account has answered on all its days. */
+  readonly totals: PuzzleTotals;
 }
 
 /** `puzzleAnsweredSchema` of `@domino-poker/shared`. */

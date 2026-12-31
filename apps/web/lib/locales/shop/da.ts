@@ -424,5 +424,7 @@ export const da = {
 
   trophyLeagueChampion: "Nå ligaens højeste niveau",
 
-  fromLeagueTop: "Nå ligaens højeste niveau"
+  fromLeagueTop: "Nå ligaens højeste niveau",
+
+  titlePuzzles: "Svar rigtigt på {right} gåder"
 } as const satisfies ShopMessages;

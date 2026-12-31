@@ -304,13 +304,13 @@ for (const size of [...SIZES, NARROW])
       return { title: card.locator(".cardTitle"), places: await page.locator(".lobbyProfile :is(.lobbyProfileName, .lobbyProfileTitle, .coinBalance), .cardNameLine, .cardTitle, .cardTrophies").evaluateAll((all) => all.map((part) => [part.className, part.getBoundingClientRect().y, part.getBoundingClientRect().height])) };
     };
     const { places } = await lookedAt();
-    for (const [look, name] of [["the-host", "The Host"], ["grand-champion", "Grand Champion"]] as const) {
+    for (const [look, name] of [["the-host", "The Host"], ["grand-champion", "Grand Champion"], ["the-solver", "The Solver"]] as const) {
       account.loadout = { ...WORN, title: `reward.title.${look}` };
       const worn = await lookedAt();
       expect(worn.places, name).toEqual(places);
       await expect(worn.title).toHaveText(name);
-      // The narrowest phone ends the longer one in "…".
-      const isWhole = size.width >= 360 || look === "the-host";
+      // The narrowest phone ends the longest one in "…".
+      const isWhole = size.width >= 360 || look !== "grand-champion";
       expect(await worn.title.evaluate((element) => element.scrollWidth <= element.clientWidth || getComputedStyle(element).overflow === "visible"), name).toBe(isWhole);
       const [words, tree] = [(await (isWhole ? worn.title.locator(".titleLook") : worn.title).boundingBox())!, (await page.locator(".cardTree").boundingBox())!];
       expect(words.x + words.width, name).toBeLessThan(tree.x);
@@ -321,7 +321,7 @@ for (const size of [...SIZES, NARROW])
 for (const size of [SIZES[1], SIZES[2]])
   test(`a title with a look of its own is read whole at the table, in a circle, over a nameplate and over a frame (${size.width}x${size.height})`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
-    for (const [title, name] of [["reward.title.the-host", "The Host"], ["reward.title.grand-champion", "Grand Champion"]] as const) {
+    for (const [title, name] of [["reward.title.the-host", "The Host"], ["reward.title.grand-champion", "Grand Champion"], ["reward.title.the-solver", "The Solver"]] as const) {
       const people = [{}, { plate: "plate.gold" }, { frame: "frame.gold-casino" }, {}].map((worn) => ({ loadout: { ...worn, title } }));
       await openRoomTable(page, { done: 3, hand: [[5, 3]], trick: [], turn: 0 }, [], {}, people);
       const words = page.locator(".titleLook");

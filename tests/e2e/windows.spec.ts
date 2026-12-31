@@ -572,7 +572,7 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await signIn(page);
     const known = [PUZZLES.follow, PUZZLES.two, PUZZLES.twice];
     const answers = accountAnswers(look.language);
-    const dayAfter = (choices: readonly number[]) => ({ day: "20261223", serverNow: 0, endsAt: 3_661_000, puzzles: known.map((one, nth) => (choices[nth] === undefined ? one.question : answered(one, choices[nth]))) });
+    const dayAfter = (choices: readonly number[]) => ({ day: "20261223", serverNow: 0, endsAt: 3_661_000, puzzles: known.map((one, nth) => (choices[nth] === undefined ? one.question : answered(one, choices[nth], { answered: 7, right: 4 }))), totals: { answered: 177 + choices.length, right: 131, bestRun: 4 } });
     const dayIs = (...choices: readonly number[]): void => void Object.assign(answers, { "/daily/puzzles": dayAfter(choices), "/daily/rewards": { ...spins({ used: 3, next: null }), tree: { ...TREE, waiting: [] } } });
     dayIs();
     await serve(page, answers);

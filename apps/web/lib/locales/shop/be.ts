@@ -424,5 +424,7 @@ export const be = {
 
   trophyLeagueChampion: "Дасягні максімальнага ўзроўню ў лізе",
 
-  fromLeagueTop: "Дасягні максімальнага ўзроўню ў лізе"
+  fromLeagueTop: "Дасягні максімальнага ўзроўню ў лізе",
+
+  titlePuzzles: "Правільна рашы {right} задач"
 } as const satisfies ShopMessages;

@@ -1,6 +1,6 @@
 "use client";
 
-import { PUZZLE_COINS, PUZZLE_CONFIG } from "@domino-poker/shared";
+import { PUZZLE_COINS, PUZZLE_CONFIG, type PuzzleTotals } from "@domino-poker/shared";
 import { useEffect, useState } from "react";
 
 import { analystTexts } from "../../lib/analyst/texts";
@@ -11,6 +11,7 @@ import { isRight, type DayPuzzle } from "../../lib/puzzles/puzzleView";
 import { useAnswering } from "../../lib/puzzles/useAnswering";
 import { COIN_PICTURE } from "../../lib/store/shopArt";
 import { countdownClock, formatInstant, formatNumber } from "../../lib/text/format";
+import { intlLocale } from "../../lib/text/translate";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { Countdown } from "../Countdown";
 import { RulesFrame } from "../RulesDialog";
@@ -25,17 +26,16 @@ interface Own {
 }
 
 /** The three puzzles of a day in the window of daily rewards: one after the other, and then what has become of them. */
-export function PuzzlesTab({ audio, labels, locale, puzzles, answer, onBalanceChange, onRules }: Own & {
+export function PuzzlesTab({ audio, labels, locale, puzzles, totals, answer, onBalanceChange, onRules }: Own & {
   readonly puzzles: readonly DayPuzzle[];
+  readonly totals: PuzzleTotals;
   /** Asks the server; `nth`: 1 for the first. `null`: it did not answer. */
   readonly answer: (nth: number, choice: number) => Promise<PuzzleAnswered | null>;
   readonly onBalanceChange: TellPurse;
   readonly onRules: () => void;
 }) {
   const next = puzzles.findIndex((puzzle) => puzzle.answer === null);
-  /** The one that was chosen in here: it stays until the player goes on. */
-  const [held, setHeld] = useState<number | null>(null);
-  const at = held ?? next;
+  const { at, before, hold, letGo } = useHeld(next, totals);
   const { sent, hasFailed, choose, onTold } = useAnswering(answer, onBalanceChange);
   const line = { count: puzzles.length, locale, onRules };
   const puzzle = puzzles[at];
@@ -43,6 +43,7 @@ export function PuzzlesTab({ audio, labels, locale, puzzles, answer, onBalanceCh
     return (
       <DoneDay puzzles={puzzles} locale={locale}>
         <DayLine {...line} results={resultsOf(puzzles)} />
+        <Counts totals={totals} locale={locale} />
       </DoneDay>
     );
   }
@@ -53,12 +54,12 @@ export function PuzzlesTab({ audio, labels, locale, puzzles, answer, onBalanceCh
       locale={locale}
       onChoose={(choice) => {
         audio.play("uiClick");
-        setHeld(at);
+        hold();
         return choose(at + 1, choice);
       }}
       onNext={() => {
         audio.play("uiClick");
-        setHeld(null);
+        letGo();
       }}
       isLast={next === -1}
     >
@@ -66,7 +67,9 @@ export function PuzzlesTab({ audio, labels, locale, puzzles, answer, onBalanceCh
         const results = resultsOf(puzzles.filter((_, nth) => isTold || nth !== at));
         return (
           <>
+            {isTold ? <FoundBy answer={puzzle.answer} locale={locale} /> : null}
             <DayLine {...line} results={results} />
+            <Counts totals={isTold ? totals : before} locale={locale} />
             {results.length === puzzles.length ? <p className="pzPaid">{analystTexts(locale)("paid", { coins: formatNumber(locale, PUZZLE_COINS) })}</p> : null}
             <Note puzzle={puzzle} sent={isTold ? sent : null} hasFailed={hasFailed} locale={locale} />
             {isTold ? <Told onTold={onTold} /> : null}
@@ -77,7 +80,34 @@ export function PuzzlesTab({ audio, labels, locale, puzzles, answer, onBalanceCh
   );
 }
 
+/** The puzzle that was chosen in here stays until the player goes on. `at`: which one is on the stage; `before`: what counted before it was answered. */
+function useHeld(next: number, totals: PuzzleTotals) {
+  const [held, setHeld] = useState<{ readonly at: number; readonly before: PuzzleTotals } | null>(null);
+  const { at, before } = held ?? { at: next, before: totals };
+  return { at, before, hold: () => setHeld({ at, before: totals }), letGo: () => setHeld(null) };
+}
+
 const resultsOf = (puzzles: readonly DayPuzzle[]): readonly boolean[] => puzzles.flatMap(({ answer }) => (answer === null ? [] : [isRight(answer)]));
+
+/** How many found the best move. While the player is the only one who has answered, there is nothing to say. */
+function FoundBy({ answer, locale }: { readonly answer: DayPuzzle["answer"]; readonly locale: Locale }) {
+  if (answer === null || answer.found.answered <= 1) return null;
+  const { answered, right } = answer.found;
+  const share = new Intl.NumberFormat(intlLocale(locale), { style: "percent" }).format(right / answered);
+  return <p className="pzFound">{analystTexts(locale)("foundIt", { share })}</p>;
+}
+
+/** What the player has got right on all days, and the best run of them. Of a run that has ended nothing is said. */
+function Counts({ totals: { answered, right, bestRun }, locale }: { readonly totals: PuzzleTotals; readonly locale: Locale }) {
+  const text = analystTexts(locale);
+  if (answered === 0) return null;
+  return (
+    <div className="pzCounts">
+      <p>{text("rightOf", { right: formatNumber(locale, right), all: formatNumber(locale, answered) })}</p>
+      {bestRun > 0 ? <p>{text("bestRun", { count: bestRun })}</p> : null}
+    </div>
+  );
+}
 
 /** The answer is seen on the stage. */
 function Told({ onTold }: { readonly onTold: () => void }) {

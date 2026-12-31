@@ -45,7 +45,7 @@ describe("the player's tiles", () => {
 describe("the puzzles of the tests", () => {
   it.each(Object.entries(PUZZLES))("%s is one the server could send", (_name, known) => {
     const parts = puzzleDaySchema(puzzleSchema.shape);
-    const day = { day: "20261231", serverNow: 1, endsAt: 2, puzzles: [known.question, answered(known, 0)] };
+    const day = { day: "20261231", serverNow: 1, endsAt: 2, puzzles: [known.question, answered(known, 0)], totals: { answered: 1, right: 0, bestRun: 0 } };
     expect(parts.parse(day)).toEqual(day);
     const { question, solution } = known;
     expect(puzzleSchema.safeParse({ id: question.id, decision: question.decision, ...solution }).error).toBeUndefined();

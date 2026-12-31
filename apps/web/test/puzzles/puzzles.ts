@@ -1,4 +1,5 @@
 import type { DominoTile } from "@domino-poker/core";
+import type { PuzzleTally } from "@domino-poker/shared";
 
 import type { DayPuzzle, PuzzleAnswer } from "../../lib/puzzles/puzzleView";
 
@@ -37,8 +38,13 @@ function known(id: string, { hand, table = [], bids, taken, options }: { readonl
   };
 }
 
-/** The puzzle as the server gives it once the player has chosen. */
-export const answered = ({ question, solution }: Known, choice: number): DayPuzzle => ({ ...question, answer: { choice, ...solution } });
+const NOBODY: PuzzleTally = { answered: 0, right: 0 };
+
+/** The puzzle as the server gives it once the player has chosen. `others`: those who have answered it too. */
+export const answered = ({ question, solution }: Known, choice: number, others = NOBODY): DayPuzzle => ({
+  ...question,
+  answer: { choice, ...solution, found: { answered: others.answered + 1, right: others.right + (choice === solution.best ? 1 : 0) } }
+});
 
 const spares = (seat: number, needed: number): Reason => ({ kind: "opponentHelped", seat, needed, withTrick: false, makes: 0.6, bestMakes: 0.35 });
 const needed: Reason = { kind: "neededTrickMissed", needed: 2, holds: 0.8 };

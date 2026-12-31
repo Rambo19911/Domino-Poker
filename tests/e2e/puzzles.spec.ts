@@ -58,18 +58,26 @@ for (const { what, viewport, hasTouch } of [
 
     test("a day: three are answered, 1,000 coins come once, and the finished day is there again after the page was loaded anew", async ({ page }) => {
       const server = new PuzzleServer();
+      server.before = { answered: 177, right: 130, bestRun: 4 };
+      server.others = { answered: 7, right: 4 };
       await visit(page, server);
       await open(page);
       const window = daily(page);
+      const [counts, found] = [window.locator(".pzCounts"), window.getByText("found it")];
       const tile = (name: string) => window.getByRole("group", { name: "What to play?" }).getByRole("button", { name, exact: true });
       const next = window.getByRole("button", { name: "Next puzzle" });
       /** So long the stage is in its place: nothing around it moves when the answer comes. */
       const stage = async () => (await window.locator(".pzScene").boundingBox())!;
 
       const asked = await stage();
+      await expect(counts).toHaveText("Right: 130 of 177Best run: 4 days with all three right");
       await tile("1-1").click();
       await expect(told(page)).toHaveText("There was a better one");
       expect(await stage()).toEqual(asked);
+      // A phone needs the room for the answer.
+      await expect(found).toBeVisible({ visible: !hasTouch });
+      await expect(counts).toBeVisible({ visible: !hasTouch });
+      await expect(found).toHaveText("50% found it");
       await next.click();
       await tile("4-5").click();
       await expect(told(page)).toHaveText("The best choice");
@@ -82,6 +90,8 @@ for (const { what, viewport, hasTouch } of [
       await window.getByRole("button", { name: "Continue" }).click();
       await expect(told(page)).toContainText("+1,000");
       await expect(window.getByRole("img", { name: "3 of 3 answered: Wrong, Right, Right" })).toBeVisible();
+      await expect(counts).toHaveText("Right: 132 of 180Best run: 4 days with all three right");
+      await expect(counts).toBeVisible();
       await expect(window.locator(".dailyFoot")).toContainText("New puzzles in");
       await expect(page.locator(".lobbyDailyButton"), "nothing waits any more").not.toHaveAttribute("data-claimable");
 

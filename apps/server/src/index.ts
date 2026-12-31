@@ -283,12 +283,14 @@ const wallet = isCoinStore(storage) && isBossTicketStore(storage)
 // Where gifts are paid for. One for the whole server: an account gives once in ten seconds, whatever it plays.
 const gifts = wallet ? new GiftTill(wallet) : undefined;
 // Who gave to a cup that was played, and how many friends came by a player's link and play: the store and the looks ask
-// for what that earns, the card for its trophies. And what the crystal of the team they are in opens for them, and how high they have been in the league.
+// for what that earns, the card for its trophies. And what the crystal of the team they are in opens for them, how high they have been in the league,
+// and how many puzzles they have got right.
 const deeds = {
   patrons: isPatronStore(storage) ? storage : undefined,
   referrals: new ReferralStore(storage),
   teams: new TeamFacts({ db: storage, clock }),
-  league: { bestLevelOf: async (userId: string): Promise<number> => (await leagueModule?.bestLevelOf(userId)) ?? 0 }
+  league: { bestLevelOf: async (userId: string): Promise<number> => (await leagueModule?.bestLevelOf(userId)) ?? 0 },
+  puzzles: new PuzzleStore(storage)
 };
 // Every change of a look shows at the tables where the player sits, without a new connection.
 const showLook = async (userId: string): Promise<void> => gatewayHolder.current?.refreshLoadout(userId);
@@ -1036,7 +1038,7 @@ const server = createHealthHttpServer({
       ? [
           createPuzzleHandler({
             auth: authService,
-            service: new PuzzleService({ store: new PuzzleStore(storage), clock }),
+            service: new PuzzleService({ store: deeds.puzzles, clock, onTitle: (userId) => void parcels?.look(userId) }),
             isOn: () => switches.isOn("puzzles"),
             webOrigins: config.webOrigins,
             clock,

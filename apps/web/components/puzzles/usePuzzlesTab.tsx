@@ -59,7 +59,7 @@ export function usePuzzlesTab({ status, getToken, applyBalance, refresh: refresh
       {
         id: "puzzles",
         waits: day.puzzles.some((puzzle) => puzzle.answer === null),
-        body: <code.PuzzlesTab key={day.day} {...own} puzzles={day.puzzles} answer={send} onBalanceChange={applyBalance} onRules={showRules(true)} />,
+        body: <code.PuzzlesTab key={day.day} {...own} puzzles={day.puzzles} totals={day.totals} answer={send} onBalanceChange={applyBalance} onRules={showRules(true)} />,
         foot: <code.PuzzlesFoot locale={own.locale} endsAt={endsAt} />,
         over: isRulesOpen ? <code.PuzzleRulesDialog {...own} onClose={() => setIsRulesOpen(false)} /> : null
       }

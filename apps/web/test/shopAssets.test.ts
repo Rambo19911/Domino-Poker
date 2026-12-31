@@ -97,6 +97,7 @@ const FILES: readonly ShopFile[] = [
   { file: "frame/living-pieces.webp", maxKB: 104, size: [884, 529], alpha: true },
   { file: "title/the-host.webp", maxKB: 16, size: [256, 256], alpha: true },
   { file: "title/grand-champion.webp", maxKB: 16, size: [256, 256], alpha: true },
+  { file: "title/the-solver.webp", maxKB: 16, size: [256, 256], alpha: true },
   { file: "emblem/classic-master.webp", maxKB: 75, size: [512, 512], alpha: true },
   { file: "emblem/compass.webp", maxKB: 75, size: [512, 512], alpha: true },
   { file: "emblem/constellation.webp", maxKB: 75, size: [512, 512], alpha: true },
@@ -456,10 +457,18 @@ describe("shop art", () => {
     ["reward.frame.open-house", "/assets/shop/frame/open-house.webp"],
     ["reward.title.the-host", "/assets/shop/title/the-host.webp"],
     ["reward.title.grand-champion", "/assets/shop/title/grand-champion.webp"],
+    ["reward.title.the-solver", "/assets/shop/title/the-solver.webp"],
     ["reward.emblem.domino-league", "/assets/shop/emblem/domino-league.webp"],
     ["trophy.league-champion", "/assets/shop/trophy/league-champion.webp"]
   ])("shows %s with %s", (id, path) => {
     expect(artPath(id)).toBe(path);
+  });
+
+  it("has a sign in the stylesheet for every title with a picture", () => {
+    const css = readFileSync("styles/avatar-badge.css", "utf8").replaceAll("\r\n", "\n");
+    const titles = artPathsOf("title");
+    expect(titles).toHaveLength(3);
+    for (const path of titles) expect(css, path).toContain(`[data-title="${path.split("/").at(-1)!.replace(".webp", "")}"] {\n  --title-sign: url("${path}");`);
   });
 
   it("calls every reward as an item of its kind would be called", () => {

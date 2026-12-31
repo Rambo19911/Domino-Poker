@@ -147,6 +147,7 @@ const NUMBERS: Readonly<Record<string, Readonly<Record<string, readonly number[]
   "shop.ticketSilverAbout": { rounds: [BOSS_TICKET_ROUNDS] },
   "shop.ticketObsidianAbout": { rounds: [BOSS_TICKET_ROUNDS], points: [BOSS_TICKETS.obsidian.points] },
   "shop.bossPointsWon": { count: [BOSS_TICKETS.obsidian.points] },
+  "shop.titlePuzzles": { right: [PUZZLE_CONFIG.titleAt] },
   "shop.trophyClubHost": { friends: [hostSteps.trophy] },
   "shop.trophyCrystalKeeper": { coins: Object.values(KEEPER_TROPHIES).map(keeperCoins) },
   "teams.membersOf": { max: [maxMembers] },

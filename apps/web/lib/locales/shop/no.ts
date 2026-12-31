@@ -424,5 +424,7 @@ export const no = {
 
   trophyLeagueChampion: "Nå høyeste nivå i ligaen",
 
-  fromLeagueTop: "Nå høyeste nivå i ligaen"
+  fromLeagueTop: "Nå høyeste nivå i ligaen",
+
+  titlePuzzles: "Svar riktig på {right} nøtter"
 } as const satisfies ShopMessages;

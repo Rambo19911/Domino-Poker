@@ -151,7 +151,7 @@ const PICTURES: readonly { idPrefix: string; folder: string; names: readonly str
     "cup-champion", "vault-master", "boss-slayer", "club-patron", "classic-champion", "win-streak",
     "high-roller", "winter-crown", "club-host", "team-founder", "emerald-keeper", "sapphire-keeper", "league-champion"
   ] },
-  { idPrefix: "title", folder: "title", names: ["the-host", "grand-champion"] },
+  { idPrefix: "title", folder: "title", names: ["the-host", "grand-champion", "the-solver"] },
   { idPrefix: "boss", folder: "boss", names: ["architect", "warden", "raider"] },
   { idPrefix: "ticket", folder: "ticket", names: ["silver", "obsidian"] },
   { idPrefix: "bot.sage", folder: "sage", names: ["apprentice", "tactician", "the-sage", "match-analyst", "grandmaster-lab"] }
