@@ -249,7 +249,9 @@ describe.each([
       expect(world.gateway.onlineCount()).toBe(3);
     });
 
-    it.runIf(name !== "sessions in memory").each<Question>(["account", "ban"])(
+    // A session in memory is known at once.
+    if (name === "sessions in memory") return;
+    it.each<Question>(["account", "ban"])(
       "the page closes before its session is known, then the database fails to tell of the %s: nobody is online, and the browser comes again",
       async (question) => {
         answers.held.add("session").add(question);

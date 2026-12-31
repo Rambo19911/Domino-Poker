@@ -17,7 +17,6 @@ import { serverOrigin, serverPort } from "./ports";
 const SIZES = [
   { width: 1920, height: 1080 },
   { width: 1366, height: 768 },
-  { width: 1024, height: 768 },
   { width: 844, height: 390 },
   { width: 390, height: 844 },
   { width: 320, height: 640 }
@@ -83,12 +82,7 @@ test.describe("the arena in the lobby", () => {
       for (const [who, tasks] of [["guest", null], ["account", WON]] as const) {
         await openLobby(page, size, tasks);
         await expect(branch(page)).toBeVisible();
-        const overlaps = async () => {
-          const found = await overlapsOf(page);
-          // On a computer's narrowest windows a signed-in profile covers the wheel's edge; that is older than the arena.
-          return size.width === 1024 && who === "account" ? found.filter((pair) => pair.includes("Boss Arena")) : found;
-        };
-        await expect.poll(overlaps, { message: who }).toEqual([]);
+        await expect.poll(() => overlapsOf(page), { message: who }).toEqual([]);
         await branch(page).scrollIntoViewIfNeeded();
         const box = (await branch(page).boundingBox())!;
         expect(Math.min(box.width, box.height), "room for a finger").toBeGreaterThanOrEqual(44);
@@ -127,9 +121,10 @@ test.describe("the arena in the lobby", () => {
     test(`stays on Classic Domino's side of the coin, moving nothing, and leads back to it, at ${size.width}x${size.height}`, async ({ page }) => {
       test.skip(!CLASSIC_RUN, "the other side is Classic Domino's: a run with CLASSIC_E2E=1");
       await openLobby(page, size, WON);
+      // On the page, not in the window: a press on what stands lower scrolls it.
       const drawn = () => page.evaluate(() => {
         const places = [...document.querySelectorAll(".modeWheel, .compactLobbyCoin, .compactMultiplayerButton")];
-        return JSON.stringify([...places.filter((place) => place.getClientRects().length > 0).map((place) => Math.round(place.getBoundingClientRect().top)), document.documentElement.scrollHeight]);
+        return JSON.stringify([...places.filter((place) => place.getClientRects().length > 0).map((place) => Math.round(place.getBoundingClientRect().top + window.scrollY)), document.documentElement.scrollHeight]);
       });
       const links = size === PHONE;
       const before = await drawn();

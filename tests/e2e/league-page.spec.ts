@@ -48,6 +48,8 @@ test.describe("the public page about the weekly league", () => {
 // A row of the menu more is a row of the page less, on every page. Windows takes 15 pixels of the window for its scroll bar.
 for (const width of [1366, 1920]) {
   test(`the brand, the menu and the languages stand in one row at ${width}, in every language, whichever page is open`, async ({ page }) => {
+    // Some fifty pages one after another, and beside other tests a second each.
+    test.setTimeout(120_000);
     await page.setViewportSize({ width: width - 15, height: 768 });
     const rows: Record<string, number> = {};
     for (const { path } of PUBLIC_DOCUMENTS) {
