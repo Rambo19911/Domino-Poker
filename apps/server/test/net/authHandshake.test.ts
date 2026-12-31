@@ -7,47 +7,9 @@ import type { GatewayConnection } from "../../src/net/GatewayConnection.js";
 import { CoreMessageRouter } from "../../src/net/messageRouter.js";
 import { WebSocketGateway, type AuthResolver } from "../../src/net/WebSocketGateway.js";
 import { RoomManager } from "../../src/rooms/RoomManager.js";
-import type {
-  DurableSessionRecord,
-  DurableSessionStore,
-  NewDurableSessionRecord
-} from "../../src/sessions/DurableSessionStore.js";
+import type { DurableSessionStore } from "../../src/sessions/DurableSessionStore.js";
 import { publicKeyOf } from "../cup/keys.js";
-
-class FakeDurableSessionStore implements DurableSessionStore {
-  readonly sessions = new Map<string, DurableSessionRecord>();
-  readonly displayIds = new Set<string>();
-
-  async getSession(playerId: string): Promise<DurableSessionRecord | undefined> {
-    return this.sessions.get(playerId);
-  }
-
-  async createSessionIfAbsent({ displayIds, ...record }: NewDurableSessionRecord): Promise<string | undefined> {
-    const displayId = displayIds.find((number) => !this.displayIds.has(number));
-    if (displayId === undefined || this.sessions.has(record.playerId)) return undefined;
-    this.sessions.set(record.playerId, { ...record, displayId });
-    this.displayIds.add(displayId);
-    return displayId;
-  }
-
-  async deleteSession(playerId: string): Promise<void> {
-    const record = this.sessions.get(playerId);
-    if (record) this.displayIds.delete(record.displayId);
-    this.sessions.delete(playerId);
-  }
-
-  async noteSessionsUsed(playerIds: readonly string[], now: number): Promise<number> {
-    const there = playerIds.flatMap((playerId) => this.sessions.get(playerId) ?? []);
-    for (const record of there) this.sessions.set(record.playerId, { ...record, updatedAt: now });
-    return there.length;
-  }
-
-  async deleteSessionsUnusedSince(lastUsed: number, limit: number): Promise<number> {
-    const unused = [...this.sessions.values()].filter(({ updatedAt }) => updatedAt <= lastUsed).slice(0, limit);
-    for (const { playerId } of unused) await this.deleteSession(playerId);
-    return unused.length;
-  }
-}
+import { FakeDurableSessionStore } from "../sessions/fakeSessionTable.js";
 
 const FIXED_NOW = 1000;
 
@@ -207,10 +169,10 @@ describe("WebSocketGateway optional auth handshake", () => {
     const conn = new FakeConnection("c1");
     gateway.open(conn);
 
-    gateway.message(conn, hello()); // durable registerAsync → async
+    gateway.message(conn, hello()); // durable sesija → async
     gateway.close(conn); // socket aizveras pirms reģistrācija pabeidzas
-    // Iztukšojam async ķēdi: getSession → createSessionIfAbsent → bind → completeHello
-    // → cleanupAbortedHandshake → release → deleteSession.
+    // Iztukšojam async ķēdi: getSession → createSessionIfAbsent → completeHello
+    // → releaseUntold → release → deleteSession.
     for (let i = 0; i < 20; i += 1) {
       await Promise.resolve();
     }
@@ -220,10 +182,9 @@ describe("WebSocketGateway optional auth handshake", () => {
     expect(gateway.isOnline("client-A")).toBe(false);
   });
 
-  it("does not orphan the replaced connection when a superseding HELLO dies mid-async", async () => {
-    // A pabeidz HELLO (online). B (tas pats clientId, derīgs token) sāk async auth un
-    // jau ir aizstājis A SessionManager pusē; tad B aizveras. Vecais A nedrīkst palikt
-    // dzīvs-bet-neaktīvs orfans — to vajag noārdīt.
+  it("leaves the open connection the player's own when a HELLO that would replace it dies mid-async", async () => {
+    // A pabeidz HELLO (online). B (tas pats clientId, derīgs token) sāk async auth un aizveras.
+    // Vecais A nedrīkst palikt dzīvs-bet-neaktīvs orfans: it was never replaced, and is online as before.
     let resolveAuthLate: ((info: undefined) => void) | undefined;
     const slowAuth: AuthResolver = () =>
       new Promise<undefined>((resolve) => {
@@ -245,8 +206,10 @@ describe("WebSocketGateway optional auth handshake", () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    expect(connA.isClosed).toBe(true); // vecais savienojums noārdīts, ne orfans
-    expect(gateway.onlineCount()).toBe(0);
+    expect(connA.isClosed).toBe(false);
+    expect(gateway.onlineCount()).toBe(1);
+    expect(gateway.isOnline("client-A")).toBe(true);
+    gateway.close(connA);
     expect(gateway.isOnline("client-A")).toBe(false);
   });
 });

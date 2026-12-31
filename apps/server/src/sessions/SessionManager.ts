@@ -45,19 +45,27 @@ export interface SessionIdentity {
   readonly publicKey?: PublicKey;
 }
 
+/** The session of a client that says HELLO. Nobody is online by it: that begins with `bind`. */
+export interface OpenedSession {
+  readonly ok: true;
+  readonly playerId: string;
+  readonly reconnectToken: string;
+  readonly displayId: string;
+  /** Whether it was there before. One made for this HELLO is known to nobody until its WELCOME. */
+  readonly isReconnect: boolean;
+}
+
 /**
- * `register` rezultāts. `token_mismatch` → savienojums uzdodas par esošu
+ * `open` rezultāts. `token_mismatch` → savienojums uzdodas par esošu
  * `clientId`, bet `reconnectToken` nesakrīt (vai nav padots) → noraidām.
  */
-export type RegisterResult =
-  | {
-      readonly ok: true;
-      readonly identity: SessionIdentity;
-      readonly isReconnect: boolean;
-      /** Iepriekšējais aktīvais savienojums šim `clientId` (jāaizver — viens socket). */
-      readonly replacedConnectionId: string | undefined;
-    }
-  | { readonly ok: false; readonly reason: "token_mismatch" };
+export type OpenResult = OpenedSession | { readonly ok: false; readonly reason: "token_mismatch" };
+
+export interface BoundConnection {
+  readonly identity: SessionIdentity;
+  /** Iepriekšējais aktīvais savienojums šim `clientId` (jāaizver — viens socket). */
+  readonly replacedConnectionId: string | undefined;
+}
 
 export interface SessionManagerOptions {
   readonly displayIds: DisplayIdRegistry;
@@ -118,94 +126,48 @@ export class SessionManager {
   }
 
   /**
-   * Piesaista identitāti savienojumam (HELLO). Jauns `clientId` → svaiga sesija
-   * ar jaunu `reconnectToken`. Zināms `clientId` → jāsakrīt token (citādi noraida).
-   * Ja `clientId` jau bija aktīvs citā savienojumā, tas tiek aizstāts.
+   * Finds the client's session, or makes one (HELLO). Zināms `clientId` → jāsakrīt token (citādi noraida).
+   * Nothing is said of who is online, so whoever does not come in after all has nothing to take back but a session
+   * made for them (`release`).
    */
-  register(connectionId: string, clientId: string, providedToken?: string): RegisterResult {
+  open(clientId: string, providedToken?: string): MaybePromise<OpenResult> {
     const playerId = clientId.trim();
     if (playerId === "") {
-      throw new Error("SessionManager.register requires a non-empty clientId.");
+      throw new Error("SessionManager.open requires a non-empty clientId.");
     }
-
-    return this.registerLocal(connectionId, playerId, providedToken);
+    return this.durableStore === undefined
+      ? this.openLocal(playerId, providedToken)
+      : this.openDurable(this.durableStore, playerId, providedToken);
   }
 
-  registerAsync(
-    connectionId: string,
-    clientId: string,
-    providedToken?: string
-  ): MaybePromise<RegisterResult> {
-    const playerId = clientId.trim();
-    if (playerId === "") {
-      throw new Error("SessionManager.register requires a non-empty clientId.");
-    }
-    if (this.durableStore !== undefined) {
-      return this.registerDurable(connectionId, playerId, providedToken);
-    }
-    return this.registerLocal(connectionId, playerId, providedToken);
-  }
-
-  private registerLocal(connectionId: string, playerId: string, providedToken?: string): RegisterResult {
+  private openLocal(playerId: string, providedToken?: string): OpenResult {
     const existingToken = this.tokens.get(playerId);
-    let reconnectToken: string;
-    let isReconnect: boolean;
-    if (existingToken !== undefined) {
-      if (providedToken !== existingToken) {
-        return { ok: false, reason: "token_mismatch" };
-      }
-      reconnectToken = existingToken;
-      isReconnect = true;
-    } else {
-      reconnectToken = this.createReconnectToken();
-      this.tokens.set(playerId, reconnectToken);
-      isReconnect = false;
+    if (existingToken !== undefined && providedToken !== existingToken) {
+      return { ok: false, reason: "token_mismatch" };
     }
-
-    const bound = this.bindActiveConnection(connectionId, playerId, {
-      reconnectToken,
-      displayId: this.displayIds.assign(playerId)
-    });
-
-    return {
-      ok: true,
-      identity: bound.identity,
-      isReconnect,
-      replacedConnectionId: bound.replacedConnectionId
-    };
+    const reconnectToken = existingToken ?? this.createReconnectToken();
+    this.tokens.set(playerId, reconnectToken);
+    return { ok: true, playerId, reconnectToken, displayId: this.displayIds.assign(playerId), isReconnect: existingToken !== undefined };
   }
 
-  private async registerDurable(
-    connectionId: string,
-    playerId: string,
-    providedToken?: string
-  ): Promise<RegisterResult> {
-    if (this.durableStore === undefined) {
-      throw new Error("Durable session store is not configured.");
-    }
-
+  private async openDurable(durableStore: DurableSessionStore, playerId: string, providedToken?: string): Promise<OpenResult> {
     const now = this.clock();
-    const existing = await this.durableStore.getSession(playerId);
+    const existing = await durableStore.getSession(playerId);
     if (existing !== undefined) {
-      if (providedToken !== existing.reconnectToken) {
+      const { reconnectToken, displayId } = existing;
+      if (providedToken !== reconnectToken) {
         return { ok: false, reason: "token_mismatch" };
       }
-      const isThere = now - existing.updatedAt < NOTE_HOLDS_MS || (await this.durableStore.noteSessionsUsed([playerId], now)) > 0;
+      const isThere = now - existing.updatedAt < NOTE_HOLDS_MS || (await durableStore.noteSessionsUsed([playerId], now)) > 0;
       if (!isThere) {
         // It ended in this very moment, unused for so long: they begin a new one.
-        return this.registerDurable(connectionId, playerId, providedToken);
+        return this.openDurable(durableStore, playerId, providedToken);
       }
-      const bound = this.bindActiveConnection(connectionId, playerId, existing);
-      return {
-        ok: true,
-        identity: bound.identity,
-        isReconnect: true,
-        replacedConnectionId: bound.replacedConnectionId
-      };
+      return { ok: true, playerId, reconnectToken, displayId, isReconnect: true };
     }
 
     const reconnectToken = this.createReconnectToken();
-    const displayId = await this.durableStore.createSessionIfAbsent({
+    const displayId = await durableStore.createSessionIfAbsent({
       playerId,
       reconnectToken,
       displayIds: displayIdCandidates(playerId),
@@ -213,28 +175,22 @@ export class SessionManager {
       updatedAt: now
     });
     if (displayId === undefined) {
-      return this.registerDurable(connectionId, playerId, providedToken);
+      return this.openDurable(durableStore, playerId, providedToken);
     }
-    const bound = this.bindActiveConnection(connectionId, playerId, { reconnectToken, displayId });
-    return {
-      ok: true,
-      identity: bound.identity,
-      isReconnect: false,
-      replacedConnectionId: bound.replacedConnectionId
-    };
+    return { ok: true, playerId, reconnectToken, displayId, isReconnect: false };
   }
 
-  private bindActiveConnection(
-    connectionId: string,
-    playerId: string,
-    session: { readonly reconnectToken: string; readonly displayId: string }
-  ): { readonly identity: SessionIdentity; readonly replacedConnectionId: string | undefined } {
+  /**
+   * From here on the player is online, over this connection, until `unregister`. Ja `clientId` jau bija aktīvs
+   * citā savienojumā, tas tiek aizstāts.
+   */
+  bind(connectionId: string, { playerId, displayId, reconnectToken }: OpenedSession): BoundConnection {
     const identity: SessionIdentity = {
       connectionId,
       sessionId: this.createSessionId(),
       playerId,
-      displayId: session.displayId,
-      reconnectToken: session.reconnectToken
+      displayId,
+      reconnectToken
     };
 
     const previous = this.activeByPlayer.get(playerId);
@@ -245,7 +201,7 @@ export class SessionManager {
     this.byConnection.set(connectionId, identity);
     this.activeByPlayer.set(playerId, connectionId);
     // Whoever gave the number, this is the one the page is told: the player sits under it too.
-    this.displayIds.tell(playerId, session.displayId);
+    this.displayIds.tell(playerId, displayId);
     return { identity, replacedConnectionId };
   }
 
@@ -269,6 +225,11 @@ export class SessionManager {
     return this.activeByPlayer.has(playerId.trim());
   }
 
+  /** The connection the player is online over. */
+  activeConnection(playerId: string): string | undefined {
+    return this.activeByPlayer.get(playerId.trim());
+  }
+
   /** Aktīvā savienojuma autentificētais `userId` šim `clientId` (vai `undefined`). */
   getUserId(playerId: string): string | undefined {
     const connectionId = this.activeByPlayer.get(playerId.trim());
@@ -280,8 +241,8 @@ export class SessionManager {
 
   /**
    * Piesaista autentificēto `userId` KONKRĒTAM savienojuma identitātei (HELLO laikā,
-   * pēc auth atrisināšanas). Bez tā `getUserId` atgrieztu `undefined`, jo `bind*`
-   * izveido identitāti PIRMS auth (statistikas attiecināšana + seat ranga badge to lasa).
+   * pēc auth atrisināšanas). Bez tā `getUserId` atgrieztu `undefined`, jo `bind`
+   * izveido identitāti bez konta (statistikas attiecināšana + seat ranga badge to lasa).
    * Validē pēc `connectionId` (NE tikai `playerId`), lai async/supersede sacensībā
    * neierakstītu novecojuša HELLO userId citā aktīvā savienojumā.
    */

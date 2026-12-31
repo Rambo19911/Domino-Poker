@@ -5,7 +5,7 @@ import { LobbyChat } from "../../src/chat/LobbyChat.js";
 import { DisplayIdRegistry } from "../../src/identity/DisplayIdRegistry.js";
 import type { GatewayConnection } from "../../src/net/GatewayConnection.js";
 import { CoreMessageRouter, type CoreMessageRouterOptions } from "../../src/net/messageRouter.js";
-import { WebSocketGateway } from "../../src/net/WebSocketGateway.js";
+import { WebSocketGateway, type WebSocketGatewayOptions } from "../../src/net/WebSocketGateway.js";
 import { RoomManager, type RoomManagerOptions } from "../../src/rooms/RoomManager.js";
 import type { DurableSessionStore } from "../../src/sessions/DurableSessionStore.js";
 import { FakeClock } from "../cup/fakeClock.js";
@@ -55,6 +55,7 @@ export interface MpWorldOptions {
   readonly router?: Partial<CoreMessageRouterOptions>;
   /** The table of sessions that the servers of one database share. Without it they are in memory, as with SQLite. */
   readonly sessions?: DurableSessionStore | undefined;
+  readonly gateway?: Partial<WebSocketGatewayOptions>;
 }
 
 export class MpWorld {
@@ -74,7 +75,8 @@ export class MpWorld {
       displayIds,
       router: this.router,
       ...(options.sessions ? { durableSessionStore: options.sessions } : {}),
-      resolveAuth: async (token) => ({ userId: token, publicKey: publicKeyOf(token), username: token, avatar: "avatar-01", title: "student" })
+      resolveAuth: async (token) => ({ userId: token, publicKey: publicKeyOf(token), username: token, avatar: "avatar-01", title: "student" }),
+      ...options.gateway
     });
     this.rooms.setUserIdResolver((clientId) => this.gateway.getUserId(clientId));
     this.rooms.setSeatProfileResolver((clientId) => this.gateway.getSeatProfile(clientId));

@@ -1,48 +1,20 @@
 import { describe, expect, it } from "vitest";
 
 import { DisplayIdRegistry } from "../../src/identity/DisplayIdRegistry.js";
-import type {
-  DurableSessionRecord,
-  DurableSessionStore,
-  NewDurableSessionRecord
-} from "../../src/sessions/DurableSessionStore.js";
 import { SessionManager } from "../../src/sessions/SessionManager.js";
+import { FakeDurableSessionStore } from "./fakeSessionTable.js";
 
-class FakeDurableSessionStore implements DurableSessionStore {
-  readonly sessions = new Map<string, DurableSessionRecord>();
-  readonly displayIds = new Set<string>();
+/** A connection says HELLO and is let in. */
+async function comes(sessions: SessionManager, connectionId: string, clientId: string, token?: string) {
+  const opened = await sessions.open(clientId, token);
+  return opened.ok ? { ...opened, ...sessions.bind(connectionId, opened) } : opened;
+}
 
-  async getSession(playerId: string): Promise<DurableSessionRecord | undefined> {
-    return this.sessions.get(playerId);
-  }
-
-  async createSessionIfAbsent({ displayIds, ...record }: NewDurableSessionRecord): Promise<string | undefined> {
-    const displayId = displayIds.find((number) => !this.displayIds.has(number));
-    if (displayId === undefined || this.sessions.has(record.playerId)) return undefined;
-    this.sessions.set(record.playerId, { ...record, displayId });
-    this.displayIds.add(displayId);
-    return displayId;
-  }
-
-  async deleteSession(playerId: string): Promise<void> {
-    const record = this.sessions.get(playerId);
-    if (record) {
-      this.displayIds.delete(record.displayId);
-    }
-    this.sessions.delete(playerId);
-  }
-
-  async noteSessionsUsed(playerIds: readonly string[], now: number): Promise<number> {
-    const there = playerIds.flatMap((playerId) => this.sessions.get(playerId) ?? []);
-    for (const record of there) this.sessions.set(record.playerId, { ...record, updatedAt: now });
-    return there.length;
-  }
-
-  async deleteSessionsUnusedSince(lastUsed: number, limit: number): Promise<number> {
-    const unused = [...this.sessions.values()].filter(({ updatedAt }) => updatedAt <= lastUsed).slice(0, limit);
-    for (const { playerId } of unused) await this.deleteSession(playerId);
-    return unused.length;
-  }
+/** The same with the sessions in memory, where nobody waits. */
+function comesNow(sessions: SessionManager, connectionId: string, clientId: string, token?: string) {
+  const opened = sessions.open(clientId, token);
+  if (opened instanceof Promise) throw new Error("this manager asks a table");
+  return opened.ok ? { ...opened, ...sessions.bind(connectionId, opened) } : opened;
 }
 
 function buildManager() {
@@ -58,7 +30,7 @@ function buildManager() {
 describe("SessionManager (9.1)", () => {
   it("registers a fresh client with a new token and stable displayId", () => {
     const sessions = buildManager();
-    const result = sessions.register("conn-1", "client-A");
+    const result = comesNow(sessions, "conn-1", "client-A");
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -72,7 +44,7 @@ describe("SessionManager (9.1)", () => {
 
   it("attaches an authenticated userId so getUserId resolves it (stats + rank badge)", () => {
     const sessions = buildManager();
-    const result = sessions.register("conn-1", "client-A");
+    const result = comesNow(sessions, "conn-1", "client-A");
     expect(result.ok).toBe(true);
     // Identity is bound PRE-auth, so getUserId is undefined until HELLO attaches it.
     expect(sessions.getUserId("client-A")).toBeUndefined();
@@ -82,20 +54,20 @@ describe("SessionManager (9.1)", () => {
 
   it("attachUserId on an unknown connection is a no-op (no stale write)", () => {
     const sessions = buildManager();
-    sessions.register("conn-1", "client-A");
+    comesNow(sessions, "conn-1", "client-A");
     sessions.attachUserId("conn-unknown", "user-X");
     expect(sessions.getUserId("client-A")).toBeUndefined();
   });
 
   it("treats a reconnect with the matching token as the same session (stable token + displayId)", () => {
     const sessions = buildManager();
-    const first = sessions.register("conn-1", "client-A");
+    const first = comesNow(sessions, "conn-1", "client-A");
     if (!first.ok) throw new Error("expected ok");
     const displayId = first.identity.displayId;
 
     // Atvienojas, tad reconnect ar to pašu token.
     sessions.unregister("conn-1");
-    const again = sessions.register("conn-2", "client-A", "token-1");
+    const again = comesNow(sessions, "conn-2", "client-A", "token-1");
 
     expect(again.ok).toBe(true);
     if (!again.ok) return;
@@ -107,10 +79,10 @@ describe("SessionManager (9.1)", () => {
 
   it("rejects a reconnect whose token does not match the known clientId", () => {
     const sessions = buildManager();
-    sessions.register("conn-1", "client-A"); // token-1
+    comesNow(sessions, "conn-1", "client-A"); // token-1
     sessions.unregister("conn-1");
 
-    const forged = sessions.register("conn-2", "client-A", "token-WRONG");
+    const forged = comesNow(sessions, "conn-2", "client-A", "token-WRONG");
     expect(forged.ok).toBe(false);
     if (forged.ok) return;
     expect(forged.reason).toBe("token_mismatch");
@@ -118,17 +90,17 @@ describe("SessionManager (9.1)", () => {
 
   it("rejects a known clientId that provides no token", () => {
     const sessions = buildManager();
-    sessions.register("conn-1", "client-A");
+    comesNow(sessions, "conn-1", "client-A");
     sessions.unregister("conn-1");
 
-    const noToken = sessions.register("conn-2", "client-A");
+    const noToken = comesNow(sessions, "conn-2", "client-A");
     expect(noToken.ok).toBe(false);
   });
 
   it("enforces a single active socket — a new connection replaces the old", () => {
     const sessions = buildManager();
-    sessions.register("conn-1", "client-A"); // token-1
-    const second = sessions.register("conn-2", "client-A", "token-1");
+    comesNow(sessions, "conn-1", "client-A"); // token-1
+    const second = comesNow(sessions, "conn-2", "client-A", "token-1");
 
     expect(second.ok).toBe(true);
     if (!second.ok) return;
@@ -140,13 +112,13 @@ describe("SessionManager (9.1)", () => {
 
   it("keeps the durable token after disconnect but drops it on release", () => {
     const sessions = buildManager();
-    sessions.register("conn-1", "client-A"); // token-1
+    comesNow(sessions, "conn-1", "client-A"); // token-1
     sessions.unregister("conn-1");
     expect(sessions.onlineCount()).toBe(0);
 
     // Pēc release tas pats clientId saņem svaigu sesiju (jaunu token).
     sessions.release("client-A");
-    const fresh = sessions.register("conn-2", "client-A");
+    const fresh = comesNow(sessions, "conn-2", "client-A");
     expect(fresh.ok).toBe(true);
     if (!fresh.ok) return;
     expect(fresh.isReconnect).toBe(false);
@@ -155,16 +127,16 @@ describe("SessionManager (9.1)", () => {
 
   it("unregistering a replaced (old) connection is a no-op", () => {
     const sessions = buildManager();
-    sessions.register("conn-1", "client-A");
-    sessions.register("conn-2", "client-A", "token-1"); // replaces conn-1
+    comesNow(sessions, "conn-1", "client-A");
+    comesNow(sessions, "conn-2", "client-A", "token-1"); // replaces conn-1
     expect(sessions.unregister("conn-1")).toBeUndefined(); // jau aizstāts
     expect(sessions.isActiveConnection("conn-2")).toBe(true); // jaunais paliek aktīvs
   });
 
   it("tracks ownership and online count across players", () => {
     const sessions = buildManager();
-    sessions.register("conn-1", "client-A");
-    sessions.register("conn-2", "client-B");
+    comesNow(sessions, "conn-1", "client-A");
+    comesNow(sessions, "conn-2", "client-B");
     expect(sessions.onlineCount()).toBe(2);
     expect(sessions.ownsPlayer("conn-1", "client-A")).toBe(true);
     expect(sessions.ownsPlayer("conn-1", "client-B")).toBe(false);
@@ -184,7 +156,7 @@ describe("SessionManager (9.1)", () => {
       createReconnectToken: () => "token-1",
       clock: () => 1000
     });
-    const created = await first.registerAsync("conn-1", "client-A");
+    const created = await comes(first, "conn-1", "client-A");
     expect(created.ok).toBe(true);
     if (!created.ok) return;
 
@@ -195,7 +167,7 @@ describe("SessionManager (9.1)", () => {
       createReconnectToken: () => "token-ignored",
       clock: () => 2000
     });
-    const restored = await second.registerAsync("conn-2", "client-A", "token-1");
+    const restored = await comes(second, "conn-2", "client-A", "token-1");
 
     expect(restored.ok).toBe(true);
     if (!restored.ok) return;
@@ -210,13 +182,13 @@ describe("SessionManager (9.1)", () => {
   ])("with the numbers in $where, that of somebody who is gone is held here: $kept", async ({ durableStore, kept }) => {
     const displayIds = new DisplayIdRegistry();
     const sessions = new SessionManager({ displayIds, ...(durableStore ? { durableStore } : {}) });
-    const here = await sessions.registerAsync("conn-1", "client-A");
+    const here = await comes(sessions, "conn-1", "client-A");
     if (!here.ok) throw new Error("expected ok");
     expect(displayIds.get("client-A")).toBe(here.identity.displayId);
 
     sessions.unregister("conn-1");
     expect(displayIds.has("client-A")).toBe(kept);
-    const back = await sessions.registerAsync("conn-2", "client-A", here.identity.reconnectToken);
+    const back = await comes(sessions, "conn-2", "client-A", here.identity.reconnectToken);
     expect(back.ok && back.identity.displayId).toBe(here.identity.displayId);
     expect(displayIds.get("client-A")).toBe(here.identity.displayId);
   });
@@ -230,7 +202,7 @@ describe("SessionManager (9.1)", () => {
       createReconnectToken: () => "token-1",
       clock: () => 1000
     });
-    await first.registerAsync("conn-1", "client-A");
+    await comes(first, "conn-1", "client-A");
 
     const second = new SessionManager({
       displayIds: new DisplayIdRegistry(),
@@ -240,7 +212,7 @@ describe("SessionManager (9.1)", () => {
       clock: () => 2000
     });
 
-    await expect(second.registerAsync("conn-2", "client-A", "wrong")).resolves.toEqual({
+    await expect(comes(second, "conn-2", "client-A", "wrong")).resolves.toEqual({
       ok: false,
       reason: "token_mismatch"
     });
@@ -256,7 +228,7 @@ describe("SessionManager (9.1)", () => {
       clock: () => 1000
     });
 
-    await sessions.registerAsync("conn-1", "client-A");
+    await comes(sessions, "conn-1", "client-A");
     await sessions.release("client-A");
 
     expect(await store.getSession("client-A")).toBeUndefined();

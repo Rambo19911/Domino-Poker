@@ -23,19 +23,22 @@ import type { DurableSessionStore } from "../sessions/DurableSessionStore.js";
 import {
   SessionManager,
   type MaybePromise,
-  type RegisterResult,
+  type OpenResult,
   type SeatProfile,
   type SessionIdentity
 } from "../sessions/SessionManager.js";
 
 interface ConnectionContext {
   readonly conn: GatewayConnection;
+  /** The connections in the order they were opened. */
+  readonly nth: number;
   state: ConnectionState;
+  /** There from WELCOME on, and so long is the player online over this connection: both begin in `completeHello`. */
   identity: SessionIdentity | undefined;
   /** Pēdējā ienākošā kadra servera laiks (heartbeat liveness pārbaudei). */
   lastSeenAt: number;
-  /** HELLO tiek apstrādāts (async auth/reģistrācija) — otrs HELLO tikmēr tiek noraidīts. */
-  helloInFlight: boolean;
+  /** The client whose HELLO is being answered (async auth/sesija) — otrs HELLO tikmēr tiek noraidīts. */
+  greeting: string | undefined;
   /** Accounts whose sessions have ended since the HELLO, and why: what it was let in with may have been one of them. */
   readonly endedMeanwhile: Map<string, SessionsEnd>;
   /** Ienākošo kadru budžets šim savienojumam. */
@@ -155,6 +158,7 @@ export class WebSocketGateway implements GatewayHub {
   private readonly loadoutReads = new Map<string, symbol>();
   private readonly messageBudget: MessageBudget;
   private readonly extensions: GatewayExtension[] = [];
+  private opened = 0;
   /** The server stops: no connection is served any more. */
   private closing = false;
 
@@ -203,10 +207,11 @@ export class WebSocketGateway implements GatewayHub {
     }
     this.contexts.set(conn.id, {
       conn,
+      nth: (this.opened += 1),
       state: "connected",
       identity: undefined,
       lastSeenAt: this.clock(),
-      helloInFlight: false,
+      greeting: undefined,
       endedMeanwhile: new Map(),
       budget: createTokenBucket(this.messageBudget.burst, this.clock()),
       rejectedInARow: 0,
@@ -372,9 +377,11 @@ export class WebSocketGateway implements GatewayHub {
    * atstājis sistēmu. Aizsargāts ar `hasActiveConnection`, lai NEKAD neatbrīvotu
    * tiešsaistes spēlētāja identitāti (token paliek reconnect grace vajadzībām).
    * Idempotents. Risina `tokens`/displayId neierobežotu augšanu (M3).
+   * Whoever is just coming back is about to be told that very session, and keeps it too.
    */
   releaseSession(playerId: string): MaybePromise<void> {
-    if (!this.sessions.hasActiveConnection(playerId)) {
+    const isComing = [...this.contexts.values()].some(({ greeting }) => greeting === playerId);
+    if (!isComing && !this.sessions.hasActiveConnection(playerId)) {
       return this.sessions.release(playerId);
     }
   }
@@ -547,79 +554,94 @@ export class WebSocketGateway implements GatewayHub {
       return;
     }
 
-    // Viens handshake uz savienojumu: gan pabeigts, gan vēl procesā esošs (async auth/
-    // reģistrācija). Citādi vairāki HELLO pirms pirmā WELCOME katrs reģistrētu savu sesiju,
-    // un aizvēršana notīrītu tikai pēdējo — pārējās paliktu "online" bez socketa.
-    if (ctx.identity || ctx.helloInFlight) {
+    // Viens handshake uz savienojumu: gan pabeigts, gan vēl procesā esošs (async auth/sesija).
+    if (ctx.identity || ctx.greeting !== undefined) {
       ctx.conn.send(
         errorEvent("INVALID_MESSAGE", "Handshake already completed for this connection.")
       );
       return;
     }
-    ctx.helloInFlight = true;
     ctx.capabilities = message.capabilities ?? [];
 
-    // Opcionālā autentifikācija: atrisinām paralēli sesijas reģistrācijai. Nederīgs/
+    // Opcionālā autentifikācija: atrisinām paralēli sesijai. Nederīgs/
     // iztrūkstošs tokens → `undefined` → anonīms (NEKAD nebloķē spēli).
     const { resolveAuth } = this;
     const { authToken } = message;
     const signIn = authToken === undefined || resolveAuth === undefined ? undefined : () => resolveAuth(authToken);
-    const auth = signIn?.();
-    const register = this.sessions.registerAsync(
-      ctx.conn.id,
-      message.clientId,
-      message.reconnectToken
-    );
-    if (isPromiseLike(auth) || isPromiseLike(register)) {
-      return Promise.all([Promise.resolve(auth), Promise.resolve(register)]).then(
-        async ([resolvedAuth, resolvedRegister]) => {
-          // D1(c): banots autentificēts handshake → HARD reject (NE klusais anonīms downgrade).
-          // Viena DB pārbaude uz handshake; tieši pirms WELCOME.
-          if (
-            resolvedAuth &&
-            this.isUserBanned !== undefined &&
-            (await this.isUserBanned(resolvedAuth.userId))
-          ) {
-            this.rejectHandshake(ctx, resolvedRegister, errorEvent("FORBIDDEN", "This account is banned."), "banned");
-            return;
-          }
-          // The sessions of the account ended meanwhile: asked again, for this one may be newer than that. Nothing is
-          // awaited between the last look here and `completeHello`; from there on `disconnectUser` finds the connection.
-          let account = resolvedAuth;
-          for (let why = endOf(ctx, account); why !== undefined; why = endOf(ctx, account)) {
-            account = await signIn?.();
-            if (account === undefined) {
-              this.rejectHandshake(ctx, resolvedRegister, SESSIONS_ENDED[why], why);
-              return;
-            }
-          }
-          this.completeHello(ctx, resolvedRegister, account);
-        }
-      ).finally(() => {
-        ctx.helloInFlight = false;
-      });
+    const session = this.sessions.open(message.clientId, message.reconnectToken);
+    if (signIn === undefined && !isPromiseLike(session)) {
+      this.completeHello(ctx, session, undefined);
+      return;
     }
-    this.completeHello(ctx, register, undefined);
-    ctx.helloInFlight = false;
+    ctx.greeting = message.clientId.trim();
+    return this.answerHello(ctx, session, signIn).finally(() => {
+      ctx.greeting = undefined;
+    });
   }
 
   /**
-   * Noraida autentificētu handshake, kura konts ir banots (D1(c)) vai kura sesijas ir beigušās: nosūta `told`,
-   * aizver socketu un atritina jau izveidoto sesijas reģistrāciju (lai nepaliek zombie sesija). Ja savienojums
-   * jau aizvērās async pārbaudes laikā, tikai iztīra reģistrāciju.
+   * Answers a HELLO that has to ask first. Until `completeHello` the player is not online by it, so however it ends,
+   * refused, failed or with its page gone, there is one thing to undo: a session made for it, whose token nobody was
+   * told. Left there, it would shut the same browser out.
    */
-  private rejectHandshake(ctx: ConnectionContext, result: RegisterResult, told: ServerEvent, reason: string): void {
-    if (this.contexts.get(ctx.conn.id) !== ctx || ctx.state !== "connected") {
-      if (result.ok) {
-        this.cleanupAbortedHandshake(ctx, result);
+  private async answerHello(ctx: ConnectionContext, opening: MaybePromise<OpenResult>, signIn: (() => ReturnType<AuthResolver>) | undefined): Promise<void> {
+    try {
+      const [account, session] = await Promise.all([signIn?.(), opening]);
+      await this.admit(ctx, session, account, signIn);
+    } finally {
+      if (ctx.identity === undefined) {
+        await this.releaseUntold(opening);
       }
+    }
+  }
+
+  private async admit(
+    ctx: ConnectionContext,
+    session: OpenResult,
+    found: ResolvedAuthInfo | undefined,
+    signIn: (() => ReturnType<AuthResolver>) | undefined
+  ): Promise<void> {
+    // D1(c): banots autentificēts handshake → HARD reject (NE klusais anonīms downgrade).
+    // Viena DB pārbaude uz handshake; tieši pirms WELCOME.
+    if (found && this.isUserBanned !== undefined && (await this.isUserBanned(found.userId))) {
+      this.rejectHandshake(ctx, errorEvent("FORBIDDEN", "This account is banned."), "banned");
+      return;
+    }
+    // The sessions of the account ended meanwhile: asked again, for this one may be newer than that. Nothing is
+    // awaited between the last look here and `completeHello`; from there on `disconnectUser` finds the connection.
+    let account = found;
+    for (let why = endOf(ctx, account); why !== undefined; why = endOf(ctx, account)) {
+      account = await signIn?.();
+      if (account === undefined) {
+        this.rejectHandshake(ctx, SESSIONS_ENDED[why], why);
+        return;
+      }
+    }
+    this.completeHello(ctx, session, account);
+  }
+
+  /** Takes back a session that was made for a HELLO which did not end in WELCOME. Never rejects. */
+  private async releaseUntold(opening: MaybePromise<OpenResult>): Promise<void> {
+    try {
+      const session = await opening;
+      if (session.ok && !session.isReconnect) {
+        await this.sessions.release(session.playerId);
+      }
+    } catch (error) {
+      console.error("[sessions] failed to release the session of an unanswered HELLO:", error);
+    }
+  }
+
+  /**
+   * Noraida autentificētu handshake, kura konts ir banots (D1(c)) vai kura sesijas ir beigušās: nosūta `told`
+   * un aizver socketu. Ja savienojums jau aizvērās async pārbaudes laikā, nedara neko.
+   */
+  private rejectHandshake(ctx: ConnectionContext, told: ServerEvent, reason: string): void {
+    if (ctx.state !== "connected") {
       return;
     }
     ctx.conn.send(told);
     this.teardown(ctx, { closeSocket: true, code: GATEWAY_CLOSE.sessionRejected, reason });
-    if (result.ok) {
-      this.cleanupAbortedHandshake(ctx, result);
-    }
   }
 
   /**
@@ -640,7 +662,7 @@ export class WebSocketGateway implements GatewayHub {
           reason: why,
           suppressDisconnectedIdentity: why !== "passwordReset"
         });
-      } else if (ctx.helloInFlight) {
+      } else if (ctx.greeting !== undefined) {
         ctx.endedMeanwhile.set(userId, why);
       }
     }
@@ -707,35 +729,38 @@ export class WebSocketGateway implements GatewayHub {
     }
   }
 
+  /** The one place where a player comes online: what begins here, `teardown` ends. */
   private completeHello(
     ctx: ConnectionContext,
-    result: RegisterResult,
+    session: OpenResult,
     auth: ResolvedAuthInfo | undefined
   ): void {
-    // Savienojums varēja aizvērties async auth/register laikā (close → teardown).
-    // Tad konteksts vairs nav reģistrēts (vai ir `disconnected`) — neturpinām handshake
-    // uz mirušu socketu, citādi rastos "zombie" sesija (lobby dalībnieks / aktīvs
-    // SessionManager savienojums bez dzīva socketa). Pilnībā atritinām async reģistrāciju.
-    if (this.contexts.get(ctx.conn.id) !== ctx || ctx.state !== "connected") {
-      if (result.ok) {
-        this.cleanupAbortedHandshake(ctx, result);
-      }
+    // Savienojums varēja aizvērties, kamēr HELLO gaidīja atbildi: neturpinām handshake uz mirušu socketu.
+    if (ctx.state !== "connected") {
       return;
     }
 
-    if (!result.ok) {
+    if (!session.ok) {
       // reconnectToken nesakrīt ar zināmo clientId → noraidām (neuzdodas par citu).
       ctx.conn.send(errorEvent("FORBIDDEN", "Reconnect token does not match this client."));
       this.teardown(ctx, { closeSocket: true, code: GATEWAY_CLOSE.sessionRejected, reason: "session token mismatch" });
       return;
     }
 
+    const active = this.contexts.get(this.sessions.activeConnection(session.playerId) ?? "");
+    if (active !== undefined && active.nth > ctx.nth) {
+      // Its answer took so long that the player has come over a newer one, which stays.
+      this.teardown(ctx, { closeSocket: true, code: GATEWAY_CLOSE.superseded, reason: "superseded by a newer connection" });
+      return;
+    }
+
+    const bound = this.sessions.bind(ctx.conn.id, session);
     // Ielogotam: pārrakstām publisko displayId ar username un piesaistām userId
     // (citi spēlētāji redz lietotājvārdu; statistika attiecināma — Fāze 3).
     // Anonīmam viss paliek kā šodien (displayId = `#?????`).
     const identity: SessionIdentity = auth
-      ? { ...result.identity, displayId: auth.username, userId: auth.userId, publicKey: auth.publicKey }
-      : result.identity;
+      ? { ...bound.identity, displayId: auth.username, userId: auth.userId, publicKey: auth.publicKey }
+      : bound.identity;
     ctx.identity = identity;
     // Fāze 4: kešo publisko profilu (username/avatar/tituls) seat attēlošanai citiem;
     // pārdzīvo atvienojumu līdz `release` (atvienota spēlētāja sēdvieta saglabā profilu).
@@ -773,7 +798,7 @@ export class WebSocketGateway implements GatewayHub {
         : {})
     });
     // Jauns lobby dalībnieks: čata vēsture + onlineCount push pārējiem.
-    if (result.isReconnect || result.replacedConnectionId !== undefined) {
+    if (session.isReconnect || bound.replacedConnectionId !== undefined) {
       this.publishFanout({ kind: "supersede", playerId: identity.playerId });
     }
     this.handleRouterResult(
@@ -785,8 +810,8 @@ export class WebSocketGateway implements GatewayHub {
     this.handOver(ctx, identity);
 
     // Viens aktīvs socket: aizveram veco savienojumu, ja šis clientId jau bija tiešsaistē.
-    if (result.replacedConnectionId !== undefined) {
-      const replaced = this.contexts.get(result.replacedConnectionId);
+    if (bound.replacedConnectionId !== undefined) {
+      const replaced = this.contexts.get(bound.replacedConnectionId);
       if (replaced) {
         this.teardown(replaced, {
           closeSocket: true,
@@ -842,44 +867,6 @@ export class WebSocketGateway implements GatewayHub {
     };
     ctx.handovers.push({ extension, link });
     extension.connected(link);
-  }
-
-  /**
-   * Atritina to, ko async HELLO reģistrācija paguva izdarīt, kad socket aizvērās
-   * pirms `completeHello`. Trīs daļas, lai nepaliek ne zombie sesija, ne noplūdis
-   * durable token, ne orfans aizstātais savienojums:
-   *  1) noņem (async) reģistrēto savienojumu no aktīvajiem;
-   *  2) ja sesija bija SVAIGA (ne reconnect), atbrīvo tās durable token/displayId —
-   *     citādi tas pats `clientId` nākotnē saņemtu `token_mismatch` (lockout);
-   *  3) ja HELLO aizstāja esošu savienojumu, noārda to (bind to jau izņēma no
-   *     SessionManager, bet tā socket var būt vēl dzīvs).
-   */
-  private cleanupAbortedHandshake(
-    ctx: ConnectionContext,
-    result: Extract<RegisterResult, { readonly ok: true }>
-  ): void {
-    this.sessions.unregister(ctx.conn.id);
-    if (!result.isReconnect) {
-      const released = this.sessions.release(result.identity.playerId);
-      if (isPromiseLike(released)) {
-        void released.catch((error: unknown) => {
-          console.error(
-            `[sessions] failed to release aborted session for ${result.identity.playerId}:`,
-            error
-          );
-        });
-      }
-    }
-    if (result.replacedConnectionId !== undefined) {
-      const replaced = this.contexts.get(result.replacedConnectionId);
-      if (replaced) {
-        this.teardown(replaced, {
-          closeSocket: true,
-          code: GATEWAY_CLOSE.superseded,
-          reason: "superseded by a newer connection"
-        });
-      }
-    }
   }
 
   private handleRouterResult(conn: GatewayConnection, result: void | Promise<void>): void {
