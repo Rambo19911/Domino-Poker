@@ -2128,7 +2128,7 @@ export class PostgresStorage
 
   async listBans(limit: number, offset: number): Promise<readonly BanListEntry[]> {
     const result = await this.pool.query<BanRow>(
-      `SELECT b.*, u.username FROM (${BAN_SELECT}) b LEFT JOIN users u ON u.id = b.user_id ORDER BY b.created_at DESC LIMIT $1 OFFSET $2`,
+      `SELECT b.*, u.username FROM (${BAN_SELECT}) b LEFT JOIN users u ON u.id = b.user_id ORDER BY b.created_at DESC, b.id DESC LIMIT $1 OFFSET $2`,
       [limit, offset]
     );
     return result.rows.map(rowToBan);

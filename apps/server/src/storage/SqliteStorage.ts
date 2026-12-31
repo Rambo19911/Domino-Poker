@@ -2058,7 +2058,7 @@ export class SqliteStorage
 
   async listBans(limit: number, offset: number): Promise<readonly BanListEntry[]> {
     const rows = this.db
-      .prepare(`SELECT b.*, u.username FROM (${BAN_SELECT}) b LEFT JOIN users u ON u.id = b.user_id ORDER BY b.created_at DESC LIMIT ? OFFSET ?`)
+      .prepare(`SELECT b.*, u.username FROM (${BAN_SELECT}) b LEFT JOIN users u ON u.id = b.user_id ORDER BY b.created_at DESC, b.id DESC LIMIT ? OFFSET ?`)
       .all(limit, offset) as unknown as BanRow[];
     return rows.map(rowToBan);
   }

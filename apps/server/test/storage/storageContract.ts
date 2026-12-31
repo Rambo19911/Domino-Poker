@@ -2781,6 +2781,13 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(bans.map((b) => b.username), "an address has no name").toEqual([undefined, player!.username]);
       });
 
+      it("gives each ban on exactly one page, also when all were made at the same moment", async () => {
+        const ids = ["b3", "b1", "b5", "b2", "b4"];
+        for (const id of ids) await storage.createBan(banRecord({ id, userId: undefined, ip: `10.0.0.${id.slice(1)}`, createdAt: 1000 }));
+        const pages = [await storage.listBans(2, 0), await storage.listBans(2, 2), await storage.listBans(2, 4)];
+        expect(pages.map((page) => page.map(({ id }) => id))).toEqual([["b5", "b4"], ["b3", "b2"], ["b1"]]);
+      });
+
       it("deletes all of a user's auth tokens (ban → forced HTTP logout)", async () => {
         await storage.createAuthToken({
           tokenHash: hex("a"), userId: "user-1", createdAt: 1, lastUsedAt: 1, expiresAt: 9_000_000

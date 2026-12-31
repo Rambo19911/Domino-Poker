@@ -5,22 +5,49 @@ import { useCallback, useEffect, useState } from "react";
 import { apiBanIp, apiListBans, apiRevokeBan, type Ban, type BanKind } from "@/lib/api";
 
 import { PageHead } from "../PageHead";
+import { Pager } from "../Pager";
 import { BansTable } from "./BansTable";
+
+/** The most the server gives at once. */
+const PAGE_SIZE = 100;
+
+/** One page of the list, and the moment it was asked for, against which a ban has expired or not. */
+interface Listed {
+  readonly bans: readonly Ban[];
+  readonly page: number;
+  readonly hasNext: boolean;
+  readonly at: number;
+}
 
 /**
  * Bans (Phase 3.1): active + historical (newest first) with a revoke action, plus an IP-ban
  * form. Account bans are created from a player's page.
  */
 export default function BansPage() {
-  /** The list and the moment it was asked for, against which a ban has expired or not. */
-  const [listed, setListed] = useState<{ readonly bans: readonly Ban[]; readonly at: number } | null>(null);
-  const reload = useCallback(async () => setListed({ bans: await apiListBans(100, 0), at: Date.now() }), []);
-  useEffect(() => void reload(), [reload]);
+  const [listed, setListed] = useState<Listed | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const load = useCallback(async (asked: number) => {
+    setLoading(true);
+    try {
+      let page = asked;
+      let bans = await apiListBans(PAGE_SIZE, page * PAGE_SIZE);
+      // Nothing there: the last full page had no next one, or accounts were deleted together with their bans.
+      while (bans.length === 0 && page > 0) {
+        page -= 1;
+        bans = await apiListBans(PAGE_SIZE, page * PAGE_SIZE);
+      }
+      setListed({ bans, page, hasNext: page === asked && bans.length === PAGE_SIZE, at: Date.now() });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  useEffect(() => void load(0), [load]);
 
   return (
     <>
       <PageHead title="Bans" />
-      <IpBanPanel onChanged={reload} />
+      <IpBanPanel onChanged={() => load(0)} />
       <div className="panel">
         <h2>All bans</h2>
         {listed === null ? (
@@ -28,9 +55,10 @@ export default function BansPage() {
         ) : listed.bans.length === 0 ? (
           <p className="muted">No bans recorded.</p>
         ) : (
-          <BansTable bans={listed.bans} now={listed.at} onRevoke={(id) => void apiRevokeBan(id).then(reload)} />
+          <BansTable bans={listed.bans} now={listed.at} onRevoke={(id) => void apiRevokeBan(id).then(() => load(listed.page))} />
         )}
       </div>
+      {listed === null ? null : <Pager page={listed.page} hasNext={listed.hasNext} busy={loading} onPage={(page) => void load(page)} />}
     </>
   );
 }
