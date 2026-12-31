@@ -221,7 +221,7 @@ describe("what a connection that watches is never sent, through whole matches", 
     const [ann, ben] = first as [Client, Client, Client, Client];
     const [eve] = await world.connectAll(["eve"]);
     const short = world.open({ rounds: 1 });
-    const heat = world.open({ tableNo: 8, people: ["eve", null, "fay", null], startsIn: 30_000 });
+    const heat = world.open({ tableNo: 8, people: ["eve", null, "fay", null], startsIn: 60_000 });
 
     // While her own match is on, Ann is refused; when it is over she watches the heat from its countdown to its end.
     expect(ann.watch(heat)).toMatchObject({ ok: false });

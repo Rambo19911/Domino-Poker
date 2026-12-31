@@ -1,7 +1,7 @@
 import { createEye, type EyeSetup, type MultiplayerCommand, type MultiplayerGameState, type PlayerSnapshot } from "@domino-poker/core/multiplayer";
 import { cup, type PublicLoadout } from "@domino-poker/shared";
 
-import { GameDirector } from "../rooms/GameDirector.js";
+import { GameDirector, seatActed } from "../rooms/GameDirector.js";
 import { nextStepDelay, pacingDelayAfter, type Pace } from "../rooms/pacing.js";
 import { RoomEngine, type SequencedRoomEvent } from "../rooms/RoomEngine.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
@@ -336,7 +336,7 @@ export class CupTableHost {
     }
     this.seats = withSeat(this.seats, { ...seat, control: cup.controlAfter(seat.control, "commanded") });
     this.publish(result.events);
-    this.stepAfter(this.pace.botPaceMs);
+    this.stepAfter(pacingDelayAfter(seatActed(result.events), this.pace));
     return OK;
   }
 
@@ -593,7 +593,7 @@ export class CupTableHost {
       }
     }
     this.publish(events);
-    this.stepAfter(this.pace.botPaceMs);
+    this.stepAfter(pacingDelayAfter(seatActed(events), this.pace));
   }
 
   private endRound(): void {

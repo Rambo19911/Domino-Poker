@@ -2,6 +2,7 @@ import { makeAIBid } from "@domino-poker/core";
 import { cup } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
+import { FakeClock } from "./fakeClock.js";
 import { publicKeyOf } from "./keys.js";
 import {
   act,
@@ -375,5 +376,119 @@ describe("the tempo of moves the server makes", () => {
     world.clock.advance(1);
 
     expect(typesOf(world, from)).toEqual(["TURN_STARTED"]);
+  });
+});
+
+describe("how long the table rests after what a seat did", () => {
+  /** What a seat did: who made the move, whether it ended a trick, and how long it was until the table's next step. */
+  interface Deed {
+    readonly by: "person" | "clock" | "bot";
+    readonly what: "bid" | "tile" | "last tile";
+    readonly rest: number;
+    readonly shows: cup.TableMoment["kind"];
+  }
+
+  /** A table that writes down every step it tells. */
+  function watched(people: readonly (string | null)[]): { readonly world: World; readonly deeds: () => readonly Deed[] } {
+    const clock = new FakeClock();
+    const steps: { readonly at: number; readonly events: readonly GameEvent[]; readonly shows: Deed["shows"] }[] = [];
+    const world = openTable({
+      clock,
+      people,
+      atUpdate: (table, { events }) => steps.push({ at: clock.now(), events: events.map(({ event }) => event), shows: table.publicView().moment.kind })
+    });
+    const deeds = (): readonly Deed[] =>
+      steps.slice(0, -1).flatMap(({ at, events }, nth): readonly Deed[] => {
+        const deed = events.find((event) => event.type === "BID_ACCEPTED" || event.type === "MOVE_ACCEPTED");
+        if (deed === undefined) return [];
+        const types = events.map(({ type }) => type);
+        const next = steps[nth + 1]!;
+        return [
+          {
+            by: types.includes("TURN_TIMEOUT") ? "clock" : people[Number(deed.playerId) - 1] === null ? "bot" : "person",
+            what: deed.type === "BID_ACCEPTED" ? "bid" : types.includes("TRICK_COMPLETED") ? "last tile" : "tile",
+            rest: next.at - at,
+            shows: next.shows
+          }
+        ];
+      });
+    return { world, deeds };
+  }
+
+  /** Two people who move at once, one the clock moves for in every turn (a paused table hands nobody to the autopilot), and a bot. */
+  function ofEveryKind(): readonly Deed[] {
+    const { world, deeds } = watched(["ann", "ben", "cid", null]);
+    world.table.pause(true);
+    playWith(world, ["ann", "ben"], () => world.table.state() === "complete");
+    return deeds();
+  }
+
+  const different = <T>(values: readonly T[]): readonly T[] => [...new Set(values)].sort();
+
+  it("a finished trick stays as long whoever laid its last tile: a person, the clock for them, or a bot", () => {
+    const deeds = ofEveryKind();
+
+    const rests = (by: Deed["by"]) => different(deeds.filter((deed) => deed.by === by && deed.what === "last tile").map(({ rest }) => rest));
+    expect({ person: rests("person"), clock: rests("clock"), bot: rests("bot") }).toEqual({
+      person: [PACE.trickPauseMs],
+      clock: [PACE.trickPauseMs],
+      bot: [PACE.trickPauseMs]
+    });
+  });
+
+  it("at a table of four people so do the last tricks of a round and of the match", () => {
+    const { world, deeds } = watched(FOUR);
+    playWith(world, FOUR, () => world.table.state() === "complete");
+
+    const lastTiles = deeds().filter(({ what }) => what === "last tile");
+    expect(lastTiles).toHaveLength(3 * 7);
+    expect(different(lastTiles.map(({ shows }) => shows))).toEqual(["over", "play", "round_result"]);
+    expect(different(lastTiles.map(({ rest }) => rest))).toEqual([PACE.trickPauseMs]);
+  });
+
+  it("a bid, and a tile that ends no trick, get no longer a rest than before", () => {
+    const others = ofEveryKind().filter(({ what }) => what !== "last tile");
+
+    expect(different(others.map(({ by, what }) => `${by}: ${what}`))).toEqual(["bot: bid", "bot: tile", "clock: bid", "clock: tile", "person: bid", "person: tile"]);
+    expect(different(others.map(({ rest }) => rest))).toEqual([PACE.botPaceMs]);
+  });
+
+  /** A table of four people where `userId` has just laid the last tile of a trick, and the request it was laid with. */
+  function trickJustEnded(): { readonly world: World; readonly userId: string; readonly again: () => unknown; readonly endedAt: number } {
+    const { world } = watched(FOUR);
+    playWith(world, FOUR, () => world.table.publicView().game.currentTrick.length === 3 && turnOf(world) !== undefined);
+    const { seat, turnId } = turnOf(world)!;
+    const userId = userAt(world, seat)!;
+    for (const [nth, tile] of world.table.seatView(userId)!.you.hand.entries()) {
+      const again = () => world.table.command(userId, { type: "move", requestId: `last-${nth}`, turnId, tile });
+      if (again().ok) return { world, userId, again, endedAt: world.clock.now() };
+    }
+    throw new Error(`${userId} holds no tile the table accepts.`);
+  }
+
+  it("nothing said in the middle of the rest begins it anew: the same request once more, a seat that is taken back, a connection that comes", () => {
+    const { world, userId, again, endedAt } = trickJustEnded();
+
+    world.clock.advance(1_000);
+    expect(again()).toEqual({ ok: true });
+    world.table.resumeControl(userId);
+    world.table.setPresence(userId, "online");
+    world.clock.runUntil(() => turnOf(world) !== undefined);
+
+    expect(world.clock.now() - endedAt).toBe(PACE.trickPauseMs);
+  });
+
+  it("the table says when its rest ends, and a rest whose timer was lost ends once", () => {
+    const { world, endedAt } = trickJustEnded();
+    expect(world.table.waitingFor()).toEqual({ kind: "server_move", at: endedAt + PACE.trickPauseMs });
+
+    world.clock.loseTimers();
+    world.table.nudge();
+
+    const turn = turnOf(world);
+    expect(turn).toBeDefined();
+    expect(world.clock.pendingTimers()).toBe(1);
+    world.clock.advance(MOVE_CLOCK);
+    expect(turnOf(world)).toEqual(turn);
   });
 });

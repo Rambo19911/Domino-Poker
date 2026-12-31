@@ -411,8 +411,8 @@ describe("between rounds: a round's result stays on show before the next deal", 
 
     expect(pauses).toEqual([1, 2]);
     expect(momentOf(world)).toEqual({ kind: "over" });
-    // A person played the last tile: the table closes the round one server pace later, and that is all.
-    expect(world.clock.now() - lastTrickAt).toBe(PACE.botPaceMs);
+    // The last trick stays on the table as long as any other, and that is all.
+    expect(world.clock.now() - lastTrickAt).toBe(PACE.trickPauseMs);
   });
 
   it("disposed of during the pause, it deals nothing more and shows the moment it was stopped in", () => {

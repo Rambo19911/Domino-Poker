@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { tileKey, type DominoTile } from "@domino-poker/core";
 import { CLASSIC_CONFIG, type ClassicState, type Seat } from "@domino-poker/core/classic";
 import { autoBid, autoMove, type MultiplayerGameState } from "@domino-poker/core/multiplayer";
-import type { ServerEvent } from "@domino-poker/shared";
+import { cup, type ServerEvent } from "@domino-poker/shared";
 import { expect } from "vitest";
 
 import { LobbyChat } from "../../src/chat/LobbyChat.js";
@@ -18,7 +18,7 @@ import type { LightningOwners } from "../../src/store/lightning.js";
 import type { EyeOwners } from "../../src/teams/eyeTeams.js";
 import { ClassicWorld, firstLegal } from "../classic/classicWorld.js";
 import { FakeClock } from "../cup/fakeClock.js";
-import { isOver, NetWorld } from "../cup/netWorld.js";
+import { isOver, NetWorld, type TableMessage } from "../cup/netWorld.js";
 import { FOUR, hex, SEED } from "../cup/tableWorld.js";
 import { publicKeyOf } from "../cup/keys.js";
 
@@ -397,28 +397,43 @@ const isZeroSixLedAsSix = (value: unknown): value is object => {
 };
 
 /**
- * Up to 10.2 a room went on 800 ms after a trick whose last tile a person laid, as if it had ended none; now it rests the
- * 1700 ms that it rests after a bot's. The four of `playRoom` are all people, so every moment that came after a trick was
- * 900 ms earlier for each trick before it. Nothing else about it was different.
+ * Up to 10.2 a room and a table of the cup went on 800 ms after a trick whose last tile a person laid, or the clock for
+ * them, as if it had ended none; now they rest the 1700 ms that they rest after the server's own. So every moment that came
+ * after such a trick was 900 ms earlier for each one before it. Nothing else about it was different.
  */
 function asBeforePause(sent: readonly Sent[]): (payload: string) => string {
+  /** By number: whoever comes back to a room is sent an event again, at a later moment. */
   const endedAt = new Map<number, number>();
   for (const { payload } of sent) {
-    const event = JSON.parse(payload) as ServerEvent;
-    if (event.type === "GAME_EVENT" && event.event.type === "TRICK_COMPLETED" && !endedAt.has(event.seq)) endedAt.set(event.seq, event.serverNow);
+    const message = JSON.parse(payload) as ServerEvent | TableMessage;
+    if (!personEndedTrick(message)) continue;
+    const number = message.type === "GAME_EVENT" ? message.seq : message.v;
+    if (!endedAt.has(number)) endedAt.set(number, message.serverNow);
   }
   const CLOCK_START = 1_000_000;
-  /** Moments still to come, by how long before them they were set: a turn's end, and when an idle room goes. */
-  const ahead: Readonly<Record<string, number>> = { deadlineAt: 10_000, expiresAt: 3_600_000 };
+  const { moveClockMs, dealPauseMs, roundPauseMs } = cup.CUP_CONFIG;
+  /** Moments still to come, by how long before them they were set: a turn's end, when an idle room goes, and what a table of the cup shows. */
+  const inRoom: Readonly<Record<string, number>> = { deadlineAt: 10_000, expiresAt: 3_600_000 };
+  const inCup: Readonly<Record<string, number>> = { deadlineAt: moveClockMs, dealing: dealPauseMs, round_result: roundPauseMs };
   const before = (moment: number): number => moment - 900 * [...endedAt.values()].filter((end) => end < moment).length;
-  return (payload) =>
-    JSON.stringify(
-      JSON.parse(payload, (key, value: unknown) => {
+  return (payload) => {
+    const ahead = payload.startsWith('{"type":"CUP_') ? inCup : inRoom;
+    return JSON.stringify(
+      JSON.parse(payload, function (this: { readonly kind?: string }, key, value: unknown) {
         if (typeof value !== "number" || value < CLOCK_START) return value;
-        const setBefore = ahead[key] ?? 0;
+        const setBefore = ahead[key === "until" ? this.kind! : key] ?? 0;
         return before(value - setBefore) + setBefore;
       })
     );
+  };
+}
+
+/** Whether a trick ended with it that the server did not end by itself. The four of `playRoom` are all people; at a table of the cup the autopilot plays for the fourth in the end. */
+function personEndedTrick(message: ServerEvent | TableMessage): message is Extract<ServerEvent, { type: "GAME_EVENT" }> | TableMessage {
+  if (message.type === "GAME_EVENT") return message.event.type === "TRICK_COMPLETED";
+  if (message.type !== "CUP_TABLE" || !message.events.some(({ type }) => type === "trick")) return false;
+  const mover = message.view.seats[message.events.find(({ type }) => type === "move")!.seat]!;
+  return message.events.some(({ type }) => type === "timeout") || (mover.kind === "user" && mover.control === "player");
 }
 
 /** Everything that was sent, but the frames with an id made up anew every time: the server's for a connection, the test's for a request. */
