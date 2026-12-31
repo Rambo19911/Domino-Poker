@@ -147,7 +147,7 @@ describe("the table a player is on the way to", () => {
 describe("the way from the lobby to the table", () => {
   const cupOf = (code: string, phase = "running") => ({ status: "ready", stale: null, cup: { player: { code }, phase } }) as unknown as CupData;
   const NO_CUP: CupData = { status: "absent" };
-  const way = (more: Partial<Parameters<typeof wayToTable>[0]>) => wayToTable({ game: "poker", screen: "lobby", isSeatedInRooms: false, account: "authenticated", cup: NO_CUP, ...more });
+  const way = (more: Partial<Parameters<typeof wayToTable>[0]>) => wayToTable({ game: "poker", screen: "lobby", isSeatedInRooms: false, account: "authenticated", cup: NO_CUP, ownMatch: "none", ...more });
 
   it("is open for a guest at once: a guest has no seat in the cup", () => {
     expect(way({ account: "anonymous", cup: { status: "loading" } })).toBe("go");
@@ -161,10 +161,20 @@ describe("the way from the lobby to the table", () => {
   });
 
   it("ends at the table the player plays at in the cup, and not at a check-in", () => {
-    for (const code of ["playing", "awaiting_table", "finalist"]) expect(way({ cup: cupOf(code) }), code).toBe("other");
+    for (const code of ["playing", "awaiting_table"]) expect(way({ cup: cupOf(code), ownMatch: "playing" }), code).toBe("other");
     expect(way({ screen: "cup-table", cup: { status: "loading" } })).toBe("other");
     for (const code of ["checked_in", "registered", "eliminated"]) expect(way({ cup: cupOf(code) }), code).toBe("go");
     expect(way({ cup: cupOf("finalist", "finished") })).toBe("go");
+  });
+
+  it("is open to who has played their match of the cup, though its stage goes on, in every game", () => {
+    for (const game of ["poker", "classic", "fives"] as const)
+      for (const code of ["playing", "awaiting_table", "finalist"]) expect(way({ game, cup: cupOf(code), ownMatch: "none" }), `${game} ${code}`).toBe("go");
+  });
+
+  it("waits until the server has told whether the match of who is in the cup is still played", () => {
+    expect(way({ cup: cupOf("playing"), ownMatch: "unknown" })).toBe("wait");
+    for (const code of ["checked_in", "eliminated"]) expect(way({ cup: cupOf(code), ownMatch: "unknown" }), code).toBe("go");
   });
 
   it("waits for what the rooms of Classic Domino say of a seat the device remembers", () => {
@@ -175,7 +185,7 @@ describe("the way from the lobby to the table", () => {
   it("is the same to a table of Classic Domino or All Fives, whose rooms know a seat there from another one", () => {
     for (const game of ["classic", "fives"] as const) {
       expect(way({ game }), game).toBe("go");
-      expect(way({ game, cup: cupOf("playing") }), game).toBe("other");
+      expect(way({ game, cup: cupOf("playing"), ownMatch: "playing" }), game).toBe("other");
       expect(way({ game, screen: "classic-rooms", isSeatedInRooms: true }), game).toBe("wait");
     }
   });

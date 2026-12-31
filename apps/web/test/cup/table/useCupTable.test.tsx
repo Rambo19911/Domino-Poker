@@ -11,7 +11,7 @@ import type { UseCup } from "../../../lib/cup/useCup";
 import type { LinkState } from "../../../lib/live/sharedConnection";
 import type { ReactionNews } from "../../../lib/reactions/news";
 import afterCup from "../live/frames-after-cup.json";
-import { KEY, OTHER_KEY, reply, seatFrame } from "./messages";
+import { closedFrame, KEY, NEXT_KEY, OTHER_KEY, reply, RESULT, seatFrame } from "./messages";
 
 // The hook as the arena uses it, over a socket that records what is sent: the
 // server forgets a watch when the socket drops, and must be told when it ends.
@@ -32,10 +32,10 @@ function socket() {
     return () => void listeners.delete(listener);
   };
   const state = summaryHeld();
-  const cupApi = (link: LinkState): UseCup => {
+  const cupApi = (link: LinkState, isTold = false): UseCup => {
     const live: CupLiveApi = {
       link,
-      state,
+      state: isTold ? { ...state, me: { v: 1, data: {} as cup.MeTopic } } : state,
       stage: null,
       showStage: vi.fn(),
       players: vi.fn(),
@@ -74,6 +74,48 @@ describe("watching a table over the app's socket", () => {
     act(() => hook.result.current.leave());
     expect(sent.map((m) => m.type)).toEqual(["CUP_TABLE_WATCH", "CUP_TABLE_UNWATCH"]);
     expect(hook.result.current.screen.kind).toBe("none");
+  });
+});
+
+describe("whether the account's own match is played now", () => {
+  const start = () => {
+    const { emit, cupApi } = socket();
+    const hook = renderHook(({ api }) => useCupTable(api, "u-1", () => {}), { initialProps: { api: cupApi("open") } });
+    return { emit, become: (link: LinkState, isTold: boolean) => hook.rerender({ api: cupApi(link, isTold) }), leave: () => act(() => hook.result.current.leave()), match: () => hook.result.current.ownMatch };
+  };
+
+  it("is so from the countdown on, also for who has left the table to the autopilot, until its result, and again at the next table", () => {
+    const { emit, leave, match } = start();
+    emit(seatFrame({ v: 10, moment: { kind: "countdown", startsAt: 2_000_000 } }));
+    expect(match()).toBe("playing");
+    leave();
+    expect(match()).toBe("playing");
+    emit(seatFrame({ v: 11, result: RESULT, moment: { kind: "over" } }));
+    expect(match()).toBe("none");
+    emit(seatFrame({ key: NEXT_KEY, v: 1, moment: { kind: "countdown", startsAt: 3_000_000 } }));
+    expect(match()).toBe("playing");
+  });
+
+  it("stays so while the server restarts in the middle of it", () => {
+    const { emit, match } = start();
+    emit(seatFrame({ v: 10 }));
+    emit(closedFrame(KEY, 11));
+    expect(match()).toBe("playing");
+  });
+
+  it("is not known before the server has told: it sends the table first, and what it knows of the account after it", () => {
+    const { become, match } = start();
+    expect(match()).toBe("unknown");
+    become("open", true);
+    expect(match()).toBe("none");
+  });
+
+  it("is not waited for on a line that is not tried again", () => {
+    const { become, match } = start();
+    become("lost", false);
+    expect(match()).toBe("unknown");
+    become("stopped", false);
+    expect(match()).toBe("none");
   });
 });
 

@@ -59,7 +59,7 @@ function tableOf(state: TableState, reactions: ReactionLine | null = null) {
   const api: CupTableApi = {
     state,
     screen: tableScreen(state, { cancelled: null, seatedAt: KEY }, 5_000),
-    canGo: false,
+    ownMatch: "playing", canGo: false,
     notice: null,
     reactions,
     link: "open",

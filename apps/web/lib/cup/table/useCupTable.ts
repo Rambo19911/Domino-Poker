@@ -10,7 +10,7 @@ import type { EyePress } from "../../sp/spTable";
 import type { UseCup } from "../useCup";
 
 import { cupReactions } from "./cupReactions";
-import { arenaNotice, canGoToTable, cancelledCup, chatTable, tableScreen, type TableFacts, type TableScreen } from "./tableScreen";
+import { arenaNotice, canGoToTable, cancelledCup, chatTable, ownMatch, tableScreen, type OwnMatch, type TableFacts, type TableScreen } from "./tableScreen";
 import { EMPTY_TABLES, reduceTables, type TableNotice, type TableState } from "./tableState";
 
 /**
@@ -22,6 +22,7 @@ import { EMPTY_TABLES, reduceTables, type TableNotice, type TableState } from ".
 export interface CupTableApi {
   readonly state: TableState;
   readonly screen: TableScreen;
+  readonly ownMatch: OwnMatch;
   /** "Go to my table" is offered. */
   readonly canGo: boolean;
   /** What the arena tells as the screen comes back to it. */
@@ -140,6 +141,8 @@ export function useCupTable(cupApi: UseCup, identity: string | null, playHere: (
   return {
     state,
     screen,
+    // The server sends the table as the line opens, before it answers what the page asks of the account. A line that is stopped tells nothing more.
+    ownMatch: ownMatch(state, (live?.state.me ?? null) !== null || link === "stopped"),
     canGo: canGoToTable(state),
     notice,
     link,

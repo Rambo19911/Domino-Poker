@@ -169,6 +169,19 @@ export function chatTable(state: TableState): cup.TableKey | null {
   return own === null ? null : { cupId: own.message.view.cupId, stage: own.message.view.stage, tableNo: own.message.view.tableNo };
 }
 
+/** Whether the account plays a match of the cup now, itself or its autopilot; `unknown` until the server has told. */
+export type OwnMatch = "playing" | "none" | "unknown";
+
+/**
+ * The server's own rule (`CupTables.isPlaying`): a seat at a table without a result. A table stays live after its match,
+ * until its stage is over. One that closed without a result comes again: the server restarts.
+ * `isTold`: whoever has a table has been sent it by now.
+ */
+export function ownMatch({ seat }: TableState, isTold: boolean): OwnMatch {
+  if (seat === null) return isTold ? "none" : "unknown";
+  return seat.message.result === undefined ? "playing" : "none";
+}
+
 /** "Go to my table": the account's table is live here, not over, and not on the screen already. */
 export function canGoToTable(state: TableState): boolean {
   const seat = state.seat;

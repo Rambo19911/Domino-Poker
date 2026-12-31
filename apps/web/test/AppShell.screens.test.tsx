@@ -38,7 +38,7 @@ const fake = vi.hoisted(() => ({
   /** The same functions at every render, as the real hook's are. */
   applyBalance: vi.fn(),
   getToken: (): string | undefined => fake.auth.token ?? undefined,
-  table: { kind: "none", shown: null as "seat" | "watch" | null },
+  table: { kind: "none", shown: null as "seat" | "watch" | null, ownMatch: "none" },
   /** Who the cup's tables were last told is playing. */
   tableIdentity: undefined as string | null | undefined,
   spStart: vi.fn(),
@@ -194,7 +194,7 @@ vi.mock("../lib/cup/useCup", async (original) => {
 vi.mock("../lib/cup/table/useCupTable", () => ({
   useCupTable: (_cup: unknown, identity: string | null) => {
     fake.tableIdentity = identity;
-    return { screen: { kind: fake.table.kind }, state: { shown: fake.table.shown } };
+    return { screen: { kind: fake.table.kind }, state: { shown: fake.table.shown }, ownMatch: fake.table.ownMatch };
   }
 }));
 vi.mock("../lib/boss/ticketApi", () => ({ apiBossTickets: fake.tickets, apiStartBossTicket: fake.startTicket, apiFinishBossTicket: fake.finishTicket }));
@@ -406,6 +406,8 @@ const SIGNED_IN: FakeAuth = {
   language: null,
   token: "token-1"
 };
+/** The player is in the cup, whose stage is played. */
+const IN_THE_CUP = { status: "ready", stale: null, cup: { player: { code: "playing" }, phase: "running" } };
 const GUEST: FakeAuth = { status: "anonymous", user: null, stats: null, language: null, token: null };
 
 function shown(): HTMLElement {
@@ -463,7 +465,7 @@ beforeEach(() => {
   window.sessionStorage.clear();
   window.history.replaceState(null, "", "/");
   delete document.documentElement.dataset.theme;
-  fake.table = { kind: "none", shown: null };
+  fake.table = { kind: "none", shown: null, ownMatch: "none" };
   fake.spStart.mockResolvedValue({ ok: true, data: { gameToken: "game-1" } });
   fake.spComplete.mockResolvedValue({ ok: true, data: { coinsAwarded: 50 } });
   fake.tickets.mockResolvedValue({ ok: false, status: 404, error: "not_found" });
@@ -1457,12 +1459,33 @@ describe("a friend's link to a table", () => {
 
   it("leaves a player at their table of the cup, and says so", async () => {
     window.history.replaceState(null, "", LINK);
-    fake.table = { kind: "table", shown: "seat" };
+    fake.table = { kind: "table", shown: "seat", ownMatch: "playing" };
     await mount(SIGNED_IN);
     expect(shown().dataset.screen).toBe("cup-table");
     fireEvent.click(await screen.findByRole("button", { name: TOLD }));
     await waitFor(() => expect(screen.queryByRole("button", { name: TOLD })).toBeNull());
     expect(shown().dataset.screen).toBe("cup-table");
+  });
+
+  it("leaves a player who has left their match of the cup to the autopilot in the lobby, and says so", async () => {
+    window.history.replaceState(null, "", LINK);
+    fake.cup = IN_THE_CUP;
+    fake.table.ownMatch = "playing";
+    await mount(SIGNED_IN);
+    expect(await screen.findByRole("button", { name: TOLD })).toBeTruthy();
+    expect(shown().dataset.screen).toBe("lobby");
+  });
+
+  it("goes on for a player whose match of the cup is over, while its stage is still played", async () => {
+    window.history.replaceState(null, "", LINK);
+    fake.cup = IN_THE_CUP;
+    fake.table.ownMatch = "unknown";
+    const view = await mount(SIGNED_IN);
+    expect(shown().dataset.screen).toBe("lobby");
+    fake.table.ownMatch = "none";
+    await view.become(SIGNED_IN);
+    expect(shown().dataset).toMatchObject({ screen: "mp-lobby", invite: TABLE });
+    expect(screen.queryByRole("button", { name: TOLD })).toBeNull();
   });
 
   it("leaves a player at a table of Classic Domino, and goes on when the server knows of no seat there", async () => {
@@ -1513,14 +1536,18 @@ describe("a friend's table, from the lobby", () => {
     }
   });
 
-  it("is not offered to who has a table in the cup", async () => {
+  it("is not offered to who plays a match of the cup, and is once that match is over", async () => {
     await mount(SIGNED_IN);
     expect(screen.queryByRole("button", { name: "join poker" })).toBeTruthy();
     cleanup();
-    fake.cup = { status: "ready", stale: null, cup: { player: { code: "awaiting_table" }, phase: "running" } };
-    await mount(SIGNED_IN);
+    fake.cup = IN_THE_CUP;
+    fake.table.ownMatch = "playing";
+    const view = await mount(SIGNED_IN);
     expect(shown().dataset.screen).toBe("lobby");
     expect(screen.queryByRole("button", { name: "join poker" })).toBeNull();
+    fake.table.ownMatch = "none";
+    await view.become(SIGNED_IN);
+    expect(screen.queryByRole("button", { name: "join poker" })).toBeTruthy();
   });
 });
 
@@ -1620,7 +1647,7 @@ describe("a friend calls the player to their table", () => {
       ["classic-rooms", async () => (await press("classic rooms"), press("sit down"))],
       ["cup-table", async () => undefined]
     ] as const) {
-      if (there === "cup-table") fake.table = { kind: "table", shown: "seat" };
+      if (there === "cup-table") fake.table = { kind: "table", shown: "seat", ownMatch: "playing" };
       await mount(SIGNED_IN);
       await begin();
       expect(shown().dataset.screen).toBe(there);
@@ -1685,7 +1712,8 @@ describe("the way from the league's window to its table", () => {
   });
 
   it("is not there for who is called to their table in the cup", async () => {
-    fake.cup = { status: "ready", stale: null, cup: { player: { code: "awaiting_table" }, phase: "running" } };
+    fake.cup = IN_THE_CUP;
+    fake.table.ownMatch = "playing";
     await atWindow();
     expect(screen.queryByRole("button", { name: "play league" })).toBeNull();
   });
@@ -1775,7 +1803,7 @@ describe("the league's table", () => {
     window.localStorage.clear();
 
     await loadedThere();
-    fake.table = { kind: "table", shown: "seat" };
+    fake.table = { kind: "table", shown: "seat", ownMatch: "playing" };
     await act(async () => fake.cupFrame(seatFrame()));
     await settle();
     expect(shown().dataset.screen).toBe("cup-table");
@@ -1785,14 +1813,14 @@ describe("the league's table", () => {
 
 describe("the cup's tables", () => {
   it("shows the player's cup table over the lobby, then lands back in the cup's arena", async () => {
-    fake.table = { kind: "table", shown: "seat" };
+    fake.table = { kind: "table", shown: "seat", ownMatch: "playing" };
     const view = await mount(SIGNED_IN);
     expect(shown().dataset.screen).toBe("cup-table");
     // The table's messages know a player by the public key, so the screen is told that one.
     expect(shown().dataset.viewer).toBe(PUBLIC_KEY);
     expect(reloadGate.isOpen()).toBe(false);
     expect(window.location.hash).toBe("");
-    fake.table = { kind: "none", shown: null };
+    fake.table = { kind: "none", shown: null, ownMatch: "none" };
     await view.become(SIGNED_IN);
     expect(shown().dataset.screen).toBe("lobby");
     expect(shown().dataset.arena).toBe("open");
@@ -1800,8 +1828,34 @@ describe("the cup's tables", () => {
     expect(reloadGate.isOpen()).toBe(true);
   });
 
+  it("calls the player from the rooms of any game to their next match", async () => {
+    fake.classic = true;
+    for (const rooms of ["multiplayer", "classic rooms"]) {
+      fake.cup = IN_THE_CUP;
+      const view = await mount(SIGNED_IN);
+      await press(rooms);
+      expect(shown().dataset.screen, rooms).not.toBe("lobby");
+      fake.table = { kind: "table", shown: "seat", ownMatch: "playing" };
+      await view.become(SIGNED_IN);
+      expect(shown().dataset.screen, rooms).toBe("cup-table");
+      cleanup();
+      fake.table = { kind: "none", shown: null, ownMatch: "none" };
+      window.sessionStorage.clear();
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("lets a player who has left their match to the autopilot be in the multiplayer rooms", async () => {
+    fake.cup = IN_THE_CUP;
+    fake.table.ownMatch = "playing";
+    const view = await mount(SIGNED_IN);
+    await press("multiplayer");
+    await view.become(SIGNED_IN);
+    expect(shown().dataset.screen).toBe("mp-lobby");
+  });
+
   it("has the coins that are paid while the table is shown in the purse, and asks for it when the line was lost meanwhile", async () => {
-    fake.table = { kind: "table", shown: "seat" };
+    fake.table = { kind: "table", shown: "seat", ownMatch: "playing" };
     await mount(SIGNED_IN);
     const line = StubSocket.last.up();
     const opens = () => act(() => line.emit({ type: "SOCIAL_STATE", now: 1, online: [], unread: {} }));
@@ -1817,10 +1871,10 @@ describe("the cup's tables", () => {
 
   it("leaves an arena already open as it is when the table goes", async () => {
     window.history.replaceState(null, "", "/#cup");
-    fake.table = { kind: "table", shown: "watch" };
+    fake.table = { kind: "table", shown: "watch", ownMatch: "none" };
     const view = await mount(SIGNED_IN);
     const entries = window.history.length;
-    fake.table = { kind: "none", shown: null };
+    fake.table = { kind: "none", shown: null, ownMatch: "none" };
     await view.become(SIGNED_IN);
     expect(shown().dataset.arena).toBe("open");
     expect(window.history.length).toBe(entries);

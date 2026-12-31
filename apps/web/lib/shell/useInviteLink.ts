@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { AuthStatus } from "../auth/useAuthUser";
 import type { LobbyGame } from "../classic/lobbyGame";
+import type { OwnMatch } from "../cup/table/tableScreen";
 import { inPlay, type CupData } from "../cup/useCup";
 import { keepLink } from "../friends/inviter";
 import { readSessionStorage, writeSessionStorage } from "../safeStorage";
@@ -121,13 +122,17 @@ export interface WhereNow {
   readonly isSeatedInRooms: boolean;
   readonly account: AuthStatus;
   readonly cup: CupData;
+  /** Of the cup: it ends before the stage that `cup` tells of. */
+  readonly ownMatch: OwnMatch;
 }
+
+const WAY_BY_MATCH = { playing: "other", none: "go", unknown: "wait" } as const;
 
 /**
  * How a player on the way to a table of the `game` gets to the screen of that game, which does the rest. `other`: they
  * play at another table, which is shown and not left behind.
  */
-export function wayToTable({ game, account, cup, ...now }: WhereNow & { readonly game: LobbyGame }): "wait" | "go" | "other" {
+export function wayToTable({ game, account, cup, ownMatch, ...now }: WhereNow & { readonly game: LobbyGame }): "wait" | "go" | "other" {
   const { screen } = now;
   // On the way to a room of theirs the rooms tell of the other one by themselves.
   if (screen === "cup-table" || (game === "poker" && isAtRoomsTable(now))) return "other";
@@ -135,7 +140,7 @@ export function wayToTable({ game, account, cup, ...now }: WhereNow & { readonly
   // Only an account can have a seat in the cup.
   if (account === "anonymous") return "go";
   if (cup.status === "loading") return "wait";
-  return isAtCupTable(cup) ? "other" : "go";
+  return isDrawn(cup) ? WAY_BY_MATCH[ownMatch] : "go";
 }
 
 const isAtRoomsTable = ({ screen, isSeatedInRooms }: Pick<WhereNow, "screen" | "isSeatedInRooms">): boolean => screen === "classic-rooms" && isSeatedInRooms;
@@ -168,6 +173,6 @@ export function useWayToTable({ table, end }: InviteLink, where: Omit<WhereNow, 
 }
 
 /** Who has only checked in may still play elsewhere until the cup begins. */
-function isAtCupTable(cup: CupData): boolean {
+function isDrawn(cup: CupData): boolean {
   return inPlay(cup) && cup.status === "ready" && cup.cup.player.code !== "checked_in";
 }

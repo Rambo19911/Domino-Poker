@@ -61,7 +61,7 @@ function table(state: TableState, { balance = 50_000 as number | null, signedIn 
   const api: CupTableApi = {
     state,
     screen: tableScreen(state, { cancelled: null, seatedAt: watched ? null : KEY }, 5_000),
-    canGo: false, notice: null, reactions: line, link: "open",
+    ownMatch: "playing", canGo: false, notice: null, reactions: line, link: "open",
     open: noop, leave: noop, watch: noop, bid: noop, move: noop, openEye: () => false, resume: noop, chat: noop, draft: noop, playHere: noop
   };
   return (

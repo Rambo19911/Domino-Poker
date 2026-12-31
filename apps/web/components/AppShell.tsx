@@ -292,6 +292,15 @@ function AppScreens({ auth, onTheWay }: { readonly auth: UseAuthUser; readonly o
     setScreen("lobby");
   };
 
+  // The match of the cup is shown over the lobby and the other games' rooms by itself; the multiplayer rooms are left for it.
+  const { state: cupTables, ownMatch } = cupStack.cupTable;
+  const isCalledToCup = screen === "mp-lobby" && cupTables.shown === "seat" && ownMatch === "playing";
+  const answerCup = useRef(leaveMultiplayer);
+  answerCup.current = leaveMultiplayer;
+  useEffect(() => {
+    if (isCalledToCup) answerCup.current();
+  }, [isCalledToCup]);
+
   /** To the screen where the tables of a game are. */
   const openRooms = (game: LobbyGame): void => (game === "poker" ? enterMultiplayer() : classic.lobby?.onOpenRooms(game));
 
@@ -316,7 +325,7 @@ function AppScreens({ auth, onTheWay }: { readonly auth: UseAuthUser; readonly o
   }, [leagueKept]);
 
   // Who comes to a friend's table goes on to the screen of its game by themselves, unless they play somewhere already.
-  const { isAtOther, canAsk, onRoomsSeat } = useWayToTable(invite, { screen: shown.kind, account: auth.status, cup: cupStack.cup.data }, openRooms);
+  const { isAtOther, canAsk, onRoomsSeat } = useWayToTable(invite, { screen: shown.kind, account: auth.status, cup: cupStack.cup.data, ownMatch }, openRooms);
   const { onSeated: tellSeat } = classic;
   const onClassicSeat = useCallback<typeof tellSeat>(
     (seated, rules) => {
