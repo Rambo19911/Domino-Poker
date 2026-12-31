@@ -785,7 +785,7 @@ const classicModule = mountClassic({
   chatFilter: filterChatText,
   said,
   // J19 (07, "Vienlaicīgums"): Classic only asks; MP and the cup are not changed.
-  busyElsewhere: (person) => rooms.roomOf(person.clientId) !== undefined || (person.userId !== undefined && cupModule?.tables.isSeated(person.userId) === true),
+  busyElsewhere: (person) => rooms.roomOf(person.clientId) !== undefined || (person.userId !== undefined && cupModule?.tables.isPlaying(person.userId) === true),
   mayStartGame: () => updates.mayStartGame(),
   matchChanged: () => updates.nudge(),
   profileOf: (link) => {

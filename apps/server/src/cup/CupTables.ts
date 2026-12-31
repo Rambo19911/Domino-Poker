@@ -284,9 +284,10 @@ export class CupTables implements GatewayExtension {
     return this.tableOf.size;
   }
 
-  /** Whether the account has a seat at a live table: it plays in the cup now (Classic's J19 asks this). */
-  isSeated(userId: string): boolean {
-    return this.tableOf.has(userId);
+  /** Whether the account has a seat in a match that is not over: it plays in the cup now, itself or its autopilot (Classic's J19 asks this). */
+  isPlaying(userId: string): boolean {
+    const table = this.tableOf.get(userId);
+    return table !== undefined && table.host.result() === undefined;
   }
 
   /** Who has a seat in a match that is not over, connected or not. A table stays live after its match, until the stage is over. */

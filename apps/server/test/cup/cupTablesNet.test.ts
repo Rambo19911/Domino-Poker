@@ -885,16 +885,48 @@ describe("the conductor's side", () => {
 });
 
 describe("whether an account plays at a cup table (J19: Classic asks before it seats anyone)", () => {
-  it("is yes from the moment its table opens until the table is gone, and no for anyone else", () => {
+  it("is yes from the moment its table opens, already in the countdown, until the table is gone, and no for anyone else", () => {
     const world = new NetWorld();
-    expect(world.tables.isSeated("ann")).toBe(false);
+    expect(world.tables.isPlaying("ann")).toBe(false);
 
-    const key = world.open({ people: ["ann", "ben", null, null] });
+    const key = world.open({ people: ["ann", "ben", null, null], startsIn: 60_000 });
 
-    expect(world.tables.isSeated("ann")).toBe(true);
-    expect(world.tables.isSeated("ben")).toBe(true);
-    expect(world.tables.isSeated("cid")).toBe(false);
+    expect(world.tables.isPlaying("ann")).toBe(true);
+    expect(world.tables.isPlaying("ben")).toBe(true);
+    expect(world.tables.isPlaying("cid")).toBe(false);
     world.tables.dispose(key);
-    expect(world.tables.isSeated("ann")).toBe(false);
+    expect(world.tables.isPlaying("ann")).toBe(false);
+  });
+
+  it("is no once the match is over, though the table stays live until its stage is over, and yes again at the next stage's", async () => {
+    const world = new NetWorld();
+    const clients = await world.connectAll(FOUR);
+    const done = world.open();
+    world.open({ people: ["eve", "fay", null, null], tableNo: 2, startsIn: 60 * 60_000 });
+
+    // Only Ann plays: the autopilot has the seats of the others, and they still play in the cup.
+    world.play([clients[0]!], () => world.sink.checkpoints.length > 0);
+    expect(FOUR.map((userId) => world.tables.isPlaying(userId))).toEqual([true, true, true, true]);
+    world.play(clients, () => isOver(clients[0]!));
+
+    expect(world.tables.publicViews(done.cupId)).toHaveLength(2);
+    expect(FOUR.map((userId) => world.tables.isPlaying(userId))).toEqual([false, false, false, false]);
+    expect(world.tables.isPlaying("eve")).toBe(true);
+
+    world.tables.dispose(done);
+    world.open({ people: ["ann", "gus", "hal", "ian"], stage: 1, startsIn: 60_000 });
+    expect(world.tables.isPlaying("ann")).toBe(true);
+  });
+
+  it("is yes at a table rebuilt after a restart, for whoever the autopilot plays too", async () => {
+    const world = new NetWorld();
+    const [ann] = await world.connectAll(FOUR);
+    const key = world.open();
+    world.play([ann!], () => world.sink.checkpoints.length > 0);
+    world.tables.dispose(key);
+
+    world.restore(world.sink.checkpoints[0]!, { dealAttempt: 1 });
+
+    expect(FOUR.map((userId) => world.tables.isPlaying(userId))).toEqual([true, true, true, true]);
   });
 });

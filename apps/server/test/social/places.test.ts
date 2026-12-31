@@ -413,7 +413,7 @@ describe("a friend at a table of the cup", () => {
     const ben = await world.connect("ben");
     expect(await line.after(ann, () => world.clock.advance(60_000))).toEqual([]);
     expect(await line.after(ann, () => world.play([ben], () => isOver(ben)))).toEqual(["ben: online"]);
-    expect(world.tables.isSeated("ben")).toBe(true);
+    expect(world.tables.size).toBe(1);
   });
 });
 
