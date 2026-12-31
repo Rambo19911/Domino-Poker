@@ -8063,11 +8063,15 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         const got = await storage.getAdminSession(tokenHash);
         expect(got).toMatchObject({ tokenHash, expiresAt: 1000, ip: "1.2.3.4", userAgent: "UA", revokedAt: undefined });
 
-        await storage.touchAdminSession(tokenHash, 500, 2000);
+        expect(await storage.touchAdminSession(tokenHash, 500, 2000)).toBe(true);
         expect((await storage.getAdminSession(tokenHash))?.expiresAt).toBe(2000);
 
+        // One that has ended is not prolonged: run out, signed out, or not there at all.
+        expect(await storage.touchAdminSession(tokenHash, 2000, 9000)).toBe(false);
         await storage.revokeAdminSession(tokenHash, 600);
-        expect((await storage.getAdminSession(tokenHash))?.revokedAt).toBe(600);
+        expect(await storage.touchAdminSession(tokenHash, 700, 9000)).toBe(false);
+        expect(await storage.touchAdminSession(hex("z"), 700, 9000)).toBe(false);
+        expect(await storage.getAdminSession(tokenHash)).toMatchObject({ lastUsedAt: 500, expiresAt: 2000, revokedAt: 600 });
 
         expect(await storage.getAdminSession(hex("z"))).toBeUndefined();
       });

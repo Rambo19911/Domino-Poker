@@ -30,6 +30,7 @@ import {
   ADMIN_CSRF_COOKIE,
   ADMIN_CSRF_HEADER,
   ADMIN_SESSION_COOKIE,
+  ADMIN_UNATTENDED_HEADER,
   parseCookies,
   serializeCookie
 } from "./cookies.js";
@@ -464,16 +465,7 @@ async function handleVerify(
   }
   response.setHeader("Set-Cookie", [
     serializeCookie(ADMIN_CHALLENGE_COOKIE, "", { maxAgeMs: 0, httpOnly: true, secure: secureCookies }),
-    serializeCookie(ADMIN_SESSION_COOKIE, issued.token, {
-      maxAgeMs: COOKIE_MAX_AGE_MS,
-      httpOnly: true,
-      secure: secureCookies
-    }),
-    serializeCookie(ADMIN_CSRF_COOKIE, issued.csrf, {
-      maxAgeMs: COOKIE_MAX_AGE_MS,
-      httpOnly: false,
-      secure: secureCookies
-    })
+    ...sessionCookies(issued.token, issued.csrf, COOKIE_MAX_AGE_MS, secureCookies)
   ]);
   await options.audit.record({
     action: "admin.login",
@@ -483,6 +475,17 @@ async function handleVerify(
   // CSRF tokenu atdodam arī ķermenī, lai SPA to var glabāt atmiņā (papildus sīkdatnei).
   writeJson(response, 200, { ok: true, csrf: issued.csrf });
 }
+
+/** The two cookies of a session: they begin, are prolonged and end together. */
+function sessionCookies(token: string, csrf: string, maxAgeMs: number, secure: boolean): string[] {
+  return [
+    serializeCookie(ADMIN_SESSION_COOKIE, token, { maxAgeMs, httpOnly: true, secure }),
+    serializeCookie(ADMIN_CSRF_COOKIE, csrf, { maxAgeMs, httpOnly: false, secure })
+  ];
+}
+
+/** The answers under way that prolong the cookies, each with its session's token. */
+const prolonging = new Map<ServerResponse, string>();
 
 async function handleLogout(
   request: IncomingMessage,
@@ -495,11 +498,12 @@ async function handleLogout(
     return;
   }
   await options.adminAuth.logout(session.token);
+  // An answer still being made would bring the cookies back after this one.
+  for (const [late, token] of prolonging) {
+    if (token === session.token && !late.headersSent) late.removeHeader("Set-Cookie");
+  }
   // Dzēš sīkdatnes (Max-Age 0).
-  response.setHeader("Set-Cookie", [
-    serializeCookie(ADMIN_SESSION_COOKIE, "", { maxAgeMs: 0, httpOnly: true, secure: secureCookies }),
-    serializeCookie(ADMIN_CSRF_COOKIE, "", { maxAgeMs: 0, httpOnly: false, secure: secureCookies })
-  ]);
+  response.setHeader("Set-Cookie", sessionCookies("", "", 0, secureCookies));
   await options.audit.record({ action: "admin.logout", summary: "Admin signed out", ip: session.ip });
   writeJson(response, 200, { ok: true });
 }
@@ -1324,7 +1328,8 @@ function writeCupRefusal(response: ServerResponse, error: string): void {
 
 /** What tells who is the admin. */
 export interface AdminGuard {
-  readonly adminAuth: Pick<AdminAuthService, "resolveSession">;
+  readonly adminAuth: Pick<AdminAuthService, "resolveSession" | "prolongSession">;
+  readonly dev: boolean;
 }
 
 /** Resolved admin sesija guard izsaukumam (raw tokens + konteksts audit ierakstiem). */
@@ -1336,7 +1341,8 @@ interface ResolvedAdmin {
 /**
  * Autoritatīvais admin guard. Atrisina sesijas sīkdatni; mutējošiem pieprasījumiem arī
  * pārbauda CSRF (double-submit: `X-CSRF-Token` header == CSRF sīkdatne). Pie neveiksmes
- * raksta 401/403 un atgriež `undefined`.
+ * raksta 401/403 un atgriež `undefined`. A request that is let in is a use of the session:
+ * when that prolongs it, the answer prolongs the browser's cookies too.
  */
 export async function requireAdmin(
   request: IncomingMessage,
@@ -1355,10 +1361,10 @@ export async function requireAdmin(
     writeJson(response, 401, { error: "unauthorized" });
     return undefined;
   }
+  const cookieToken = cookies.get(ADMIN_CSRF_COOKIE);
   if (opts.requireCsrf) {
     const headerValue = request.headers[ADMIN_CSRF_HEADER];
     const headerToken = typeof headerValue === "string" ? headerValue : undefined;
-    const cookieToken = cookies.get(ADMIN_CSRF_COOKIE);
     if (
       headerToken === undefined ||
       cookieToken === undefined ||
@@ -1368,6 +1374,12 @@ export async function requireAdmin(
       writeJson(response, 403, { error: "csrf_failed" });
       return undefined;
     }
+  }
+  const isUse = request.headers[ADMIN_UNATTENDED_HEADER] === undefined;
+  if (isUse && (await options.adminAuth.prolongSession(session)) && cookieToken !== undefined) {
+    response.setHeader("Set-Cookie", sessionCookies(token, cookieToken, COOKIE_MAX_AGE_MS, !options.dev));
+    prolonging.set(response, token);
+    response.once("close", () => prolonging.delete(response));
   }
   return { token, ip: session.ip };
 }
@@ -1385,7 +1397,7 @@ export function applyAdminCors(
     response.setHeader("Vary", "Origin");
     response.setHeader("Access-Control-Allow-Credentials", "true");
     response.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
-    response.setHeader("Access-Control-Allow-Headers", "content-type, x-csrf-token");
+    response.setHeader("Access-Control-Allow-Headers", `content-type, ${ADMIN_CSRF_HEADER}, ${ADMIN_UNATTENDED_HEADER}`);
     response.setHeader("Access-Control-Max-Age", "86400");
   }
 }

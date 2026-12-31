@@ -1953,11 +1953,13 @@ export class PostgresStorage
     return row ? rowToAdminSession(row) : undefined;
   }
 
-  async touchAdminSession(tokenHash: string, lastUsedAt: number, expiresAt: number): Promise<void> {
-    await this.pool.query(
-      `UPDATE admin_sessions SET last_used_at = $2, expires_at = $3 WHERE token_hash = $1`,
+  async touchAdminSession(tokenHash: string, lastUsedAt: number, expiresAt: number): Promise<boolean> {
+    const touched = await this.pool.query(
+      `UPDATE admin_sessions SET last_used_at = $2, expires_at = $3
+        WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > $2`,
       [tokenHash, lastUsedAt, expiresAt]
     );
+    return touched.rowCount === 1;
   }
 
   async revokeAdminSession(tokenHash: string, revokedAt: number): Promise<void> {

@@ -245,7 +245,8 @@ export interface AdminStore {
   createAdminSession(record: AdminSessionRecord): Promise<void>;
   /** Sesijas ieraksts pēc token haša (NEfiltrē derīgumu — to pārbauda izsaukuma vieta). */
   getAdminSession(tokenHash: string): Promise<AdminSessionRecord | undefined>;
-  touchAdminSession(tokenHash: string, lastUsedAt: number, expiresAt: number): Promise<void>;
+  /** Prolongs a session that is still valid at `lastUsedAt`. `false`: it has ended, and stays so. */
+  touchAdminSession(tokenHash: string, lastUsedAt: number, expiresAt: number): Promise<boolean>;
   revokeAdminSession(tokenHash: string, revokedAt: number): Promise<void>;
   deleteExpiredAdminSessions(now: number): Promise<void>;
   // --- Admin 2FA OTP kodi ---

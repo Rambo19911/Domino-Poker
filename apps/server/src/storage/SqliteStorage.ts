@@ -1888,12 +1888,14 @@ export class SqliteStorage
     return row ? rowToAdminSession(row) : undefined;
   }
 
-  async touchAdminSession(tokenHash: string, lastUsedAt: number, expiresAt: number): Promise<void> {
-    this.db
+  async touchAdminSession(tokenHash: string, lastUsedAt: number, expiresAt: number): Promise<boolean> {
+    const touched = this.db
       .prepare(
-        `UPDATE admin_sessions SET last_used_at = ?, expires_at = ? WHERE token_hash = ?`
+        `UPDATE admin_sessions SET last_used_at = ?, expires_at = ?
+          WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > ?`
       )
-      .run(lastUsedAt, expiresAt, tokenHash);
+      .run(lastUsedAt, expiresAt, tokenHash, lastUsedAt);
+    return Number(touched.changes) === 1;
   }
 
   async revokeAdminSession(tokenHash: string, revokedAt: number): Promise<void> {

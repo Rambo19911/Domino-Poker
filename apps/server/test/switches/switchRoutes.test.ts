@@ -28,7 +28,7 @@ beforeEach(async () => {
   await service.start();
   passedOn = [];
   const routes = { webOrigins: [ORIGIN], clock: () => NOW, dev: false, trustProxy: true };
-  const adminAuth = { resolveSession: async (token: string) => (token === "the-admin" ? { ip: "10.0.0.9" } : undefined) };
+  const adminAuth = { resolveSession: async (token: string) => (token === "the-admin" ? { ip: "10.0.0.9" } : undefined), prolongSession: async () => false };
   server = createHealthHttpServer({
     apiHandlers: [
       createSwitchesHandler({ ...routes, off: () => service.off() }),

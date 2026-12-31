@@ -13,7 +13,7 @@ import { AdminAnalyticsService } from "../../src/admin/AdminAnalyticsService.js"
 import { AdminPlayerGovernanceService } from "../../src/admin/AdminPlayerGovernanceService.js";
 import { BanService } from "../../src/admin/BanService.js";
 import { ChatModerationService } from "../../src/admin/ChatModerationService.js";
-import { createAdminHandler } from "../../src/admin/adminRoutes.js";
+import { createAdminHandler, type AdminRoutesOptions } from "../../src/admin/adminRoutes.js";
 import { AuthService } from "../../src/auth/AuthService.js";
 import type { EmailLocale, EmailSender } from "../../src/auth/EmailSender.js";
 import { hashPassword } from "../../src/auth/passwords.js";
@@ -53,6 +53,7 @@ describe("admin HTTP routes (integration)", () => {
   let email: CapturingEmailSender;
   let server: ReturnType<typeof createHealthHttpServer>;
   let base: string;
+  let adminOptions: AdminRoutesOptions;
   let nowMs: number;
   let bannedDisconnects: string[];
   let announcements: string[];
@@ -82,49 +83,54 @@ describe("admin HTTP routes (integration)", () => {
       emailSender: email,
       appBaseUrl: "https://example.com"
     });
-    server = createHealthHttpServer({
-      apiHandlers: [
-        createAdminHandler({
-          adminAuth,
-          audit,
-          players: new AdminPlayerService(storage, wallet),
-          playerWrites: new AdminPlayerWriteService(storage, wallet, authService, audit, () => nowMs, (userId) =>
-            renameSignals.push(userId)
-          ),
-          bans: new BanService({
-            store: storage,
-            audit,
-            clock: () => nowMs,
-            emailSender: email,
-            onUserBanned: (userId) => bannedDisconnects.push(userId)
-          }),
-          chatModeration: (chatMod = new ChatModerationService(storage, audit, () => nowMs)),
-          onAnnounce: (text: string) => {
-            announcements.push(text);
-            return text.trim() !== "";
-          },
-          analytics: new AdminAnalyticsService(storage, () => nowMs, {
-            resolve: (ip) => (ip === undefined ? "Unknown" : "LV")
-          }),
-          governance: new AdminPlayerGovernanceService(storage, wallet, audit, () => nowMs),
-          invitations: new AdminInvitationsService({ db: storage, games: storage, clock: () => nowMs }),
-          leaderboardConfig: { minGames: 5, size: 10 },
-          updates: sleepingUpdates,
-          webOrigins: [ORIGIN],
-          clock: () => nowMs,
-          dev: true,
-          trustProxy: true
-        })
-      ]
-    });
-    await new Promise<void>((resolve) => server.listen(0, resolve));
-    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    adminOptions = {
+      adminAuth,
+      audit,
+      players: new AdminPlayerService(storage, wallet),
+      playerWrites: new AdminPlayerWriteService(storage, wallet, authService, audit, () => nowMs, (userId) =>
+        renameSignals.push(userId)
+      ),
+      bans: new BanService({
+        store: storage,
+        audit,
+        clock: () => nowMs,
+        emailSender: email,
+        onUserBanned: (userId) => bannedDisconnects.push(userId)
+      }),
+      chatModeration: (chatMod = new ChatModerationService(storage, audit, () => nowMs)),
+      onAnnounce: (text: string) => {
+        announcements.push(text);
+        return text.trim() !== "";
+      },
+      analytics: new AdminAnalyticsService(storage, () => nowMs, {
+        resolve: (ip) => (ip === undefined ? "Unknown" : "LV")
+      }),
+      governance: new AdminPlayerGovernanceService(storage, wallet, audit, () => nowMs),
+      invitations: new AdminInvitationsService({ db: storage, games: storage, clock: () => nowMs }),
+      leaderboardConfig: { minGames: 5, size: 10 },
+      updates: sleepingUpdates,
+      webOrigins: [ORIGIN],
+      clock: () => nowMs,
+      dev: true,
+      trustProxy: true
+    };
+    await open(adminOptions);
   });
 
-  afterEach(async () => {
+  async function open(options: AdminRoutesOptions): Promise<void> {
+    server = createHealthHttpServer({ apiHandlers: [createAdminHandler(options)] });
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  }
+
+  async function close(): Promise<void> {
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve()))
     );
+  }
+
+  afterEach(async () => {
+    await close();
     await storage.close();
   });
 
@@ -822,6 +828,132 @@ describe("admin HTTP routes (integration)", () => {
     const step = await passwordStep(PASSWORD, from("198.51.100.4"));
     const verify = await post("/admin/verify", { code: email.lastCode }, step);
     expect(verify.status).toBe(200);
+  });
+
+  describe("a sign-in is valid for 8 hours and is prolonged by use", () => {
+    const HOUR = 60 * 60 * 1000;
+    let signedInAt: number;
+    /** What the browser holds, each with its end. */
+    let jar: Map<string, { readonly value: string; readonly ends: number }>;
+
+    const session = (headers: Record<string, string> = {}): Promise<Response> => ask("/admin/session", { headers });
+    const at = (hours: number): void => void (nowMs = signedInAt + hours * HOUR);
+    const cookies = (): string => [...jar].filter(([, { ends }]) => ends > nowMs).map(([name, { value }]) => `${name}=${value}`).join("; ");
+
+    function keep(setCookies: readonly string[]): void {
+      for (const line of setCookies) {
+        const [, name, value, seconds] = /^([^=]+)=([^;]*);.*Max-Age=(\d+)/u.exec(line)!;
+        jar.set(name!, { value: value!, ends: nowMs + Number(seconds) * 1000 });
+      }
+    }
+
+    /** A browser's request: with the cookies that have not ended, and it keeps those that come back. */
+    async function ask(path: string, init: { method?: string; headers?: Record<string, string> } = {}): Promise<Response> {
+      const answer = await fetch(`${base}${path}`, { ...init, headers: { cookie: cookies(), ...init.headers } });
+      keep(answer.headers.getSetCookie());
+      return answer;
+    }
+
+    /** The cookies of the session as the sign-in sets them. */
+    async function signInHere(): Promise<readonly string[]> {
+      const step = await passwordStep();
+      const verify = await post("/admin/verify", { code: email.lastCode }, step);
+      signedInAt = nowMs;
+      jar = new Map();
+      const set = verify.headers.getSetCookie();
+      keep(set);
+      return set.filter((line) => !line.startsWith("admin_challenge="));
+    }
+
+    const signOut = (): Promise<Response> => ask("/admin/logout", { method: "POST", headers: { "x-csrf-token": jar.get("admin_csrf")!.value } });
+
+    it("whoever works stays signed in, and may still change things; left unused for 8 hours it is over", async () => {
+      await signInHere();
+      for (const hours of [1, 3, 5, 7.9, 8.1, 12, 15.9, 19]) {
+        at(hours);
+        expect([hours, (await session()).status]).toEqual([hours, 200]);
+      }
+      const word = await ask("/admin/chat/blocked-words/none", { method: "DELETE", headers: { "x-csrf-token": jar.get("admin_csrf")!.value } });
+      expect(word.status).toBe(200);
+      at(19 + 8);
+      expect(cookies()).toBe("");
+      expect((await session()).status).toBe(401);
+    });
+
+    it.each([true, false])("the prolonged cookies are those of the sign-in, in all they say (dev: %s)", async (dev) => {
+      await close();
+      await open({ ...adminOptions, dev });
+      const first = await signInHere();
+      expect(first.map((line) => line.endsWith("; Secure"))).toEqual([!dev, !dev]);
+      at(3.9);
+      expect((await session()).headers.getSetCookie()).toEqual([]);
+      at(4.1);
+      expect((await session()).headers.getSetCookie()).toEqual(first);
+      expect((await session()).headers.getSetCookie()).toEqual([]);
+    });
+
+    it("what the page asks by itself while nobody is at it keeps nobody signed in", async () => {
+      await signInHere();
+      for (const hours of [4.1, 6, 7.9]) {
+        at(hours);
+        const answer = await session({ "x-unattended": "1" });
+        expect([answer.status, answer.headers.getSetCookie()]).toEqual([200, []]);
+      }
+      const held = cookies();
+      at(8);
+      expect((await session({ cookie: held })).status).toBe(401);
+    });
+
+    it("an answer that refuses prolongs nothing", async () => {
+      await signInHere();
+      const held = cookies();
+      at(7.9);
+      const forged = await ask("/admin/chat/announce", { method: "POST" });
+      expect([forged.status, forged.headers.getSetCookie()]).toEqual([403, []]);
+      at(8);
+      const late = await session({ cookie: held });
+      expect([late.status, late.headers.getSetCookie()]).toEqual([401, []]);
+    });
+
+    it("a sign-out empties the cookies, and the ended session gets no others", async () => {
+      await signInHere();
+      const held = cookies();
+      at(5);
+      expect((await signOut()).status).toBe(200);
+      expect(cookies()).toBe("");
+      const after = await session({ cookie: held });
+      expect([after.status, after.headers.getSetCookie()]).toEqual([401, []]);
+    });
+
+    it("an answer that comes after the sign-out does not bring the cookies back", async () => {
+      await signInHere();
+      at(5);
+      let answerNow = (): void => undefined;
+      const held = new Promise<void>((resolve) => (answerNow = resolve));
+      const list = vi.spyOn(adminOptions.audit, "list").mockImplementation(async () => {
+        await held;
+        return [];
+      });
+      const slow = ask("/admin/audit");
+      await vi.waitFor(() => expect(list).toHaveBeenCalled());
+      expect((await signOut()).status).toBe(200);
+      answerNow();
+      expect((await slow).status).toBe(200);
+      expect(cookies()).toBe("");
+    });
+
+    it("a session that ends while its request is looked at gets no cookies", async () => {
+      await signInHere();
+      at(5);
+      const read = storage.getAdminSession.bind(storage);
+      vi.spyOn(storage, "getAdminSession").mockImplementationOnce(async (tokenHash) => {
+        const record = await read(tokenHash);
+        await storage.revokeAdminSession(tokenHash, nowMs);
+        return record;
+      });
+      expect((await session()).headers.getSetCookie()).toEqual([]);
+      expect((await session()).status).toBe(401);
+    });
   });
 
   describe("the 2FA code is bound to the password step (D10)", () => {

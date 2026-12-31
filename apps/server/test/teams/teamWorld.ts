@@ -195,7 +195,7 @@ function teamWorld(open: () => Promise<{ readonly storage: SqliteStorage | Postg
     const profiles = new ProfileService({ store: storage, wallet, loadouts, ...deeds, areTeamsOn: () => turned.isOn });
     store = new StoreService(wallet, deeds);
     parcels = new ParcelService({ db: storage, profiles, ...deeds, onOpened: () => undefined, onLaid: () => undefined, clock: clock.now, log });
-    const adminAuth = { resolveSession: async (token: string) => (token === "signed-in" ? { tokenHash: "", createdAt: 1, lastUsedAt: 1, expiresAt: 1, ip: ADMIN_IP } : undefined) };
+    const adminAuth = { resolveSession: async (token: string) => (token === "signed-in" ? { tokenHash: "", createdAt: 1, lastUsedAt: 1, expiresAt: 1, ip: ADMIN_IP } : undefined), prolongSession: async () => false };
     server = createHealthHttpServer({
       apiHandlers: [
         createAdminTeamHandler({ adminAuth, house, webOrigins: [ADMIN_ORIGIN], dev: false }),

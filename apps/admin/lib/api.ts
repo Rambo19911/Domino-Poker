@@ -52,6 +52,22 @@ function readCsrf(): string | undefined {
   return undefined;
 }
 
+/**
+ * Some pages ask again by a timer, and that is no use of the panel: it would keep an empty desk signed in for ever. So a
+ * request says when nobody has been at the page for this long, and the server does not prolong the sign-in for it.
+ * Longer than any page waits between two questions.
+ */
+const USED_WITHIN_MS = 60_000;
+const UNATTENDED_HEADER = "X-Unattended";
+
+/** Opening the page is the first use. */
+let usedAt = Date.now();
+if (typeof window !== "undefined") {
+  for (const sign of ["pointerdown", "keydown", "wheel"]) {
+    window.addEventListener(sign, () => void (usedAt = Date.now()), { capture: true, passive: true });
+  }
+}
+
 async function request(
   path: string,
   method: "GET" | "POST" | "PATCH" | "DELETE",
@@ -59,6 +75,9 @@ async function request(
   signal?: AbortSignal
 ): Promise<Response> {
   const headers: Record<string, string> = {};
+  if (Date.now() - usedAt > USED_WITHIN_MS) {
+    headers[UNATTENDED_HEADER] = "1";
+  }
   if (body !== undefined) {
     headers["content-type"] = "application/json";
   }

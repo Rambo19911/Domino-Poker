@@ -160,24 +160,25 @@ export class AdminAuthService {
     return { token, csrf, expiresAt };
   }
 
-  /**
-   * Atrisina sesijas tokenu → derīga sesija vai `undefined` (nederīgs/beidzies/atsaukts).
-   * Sliding expiry: pagarina tikai pēc pusperioda (netērē rakstus katrā pieprasījumā).
-   */
+  /** Atrisina sesijas tokenu → derīga sesija vai `undefined` (nederīgs/beidzies/atsaukts). */
   async resolveSession(token: string): Promise<AdminSessionRecord | undefined> {
-    const tokenHash = hashSecret(token);
-    const record = await this.store.getAdminSession(tokenHash);
-    if (!record) {
+    const record = await this.store.getAdminSession(hashSecret(token));
+    if (!record || record.revokedAt !== undefined || record.expiresAt <= this.clock()) {
       return undefined;
-    }
-    const now = this.clock();
-    if (record.revokedAt !== undefined || record.expiresAt <= now) {
-      return undefined;
-    }
-    if (record.expiresAt - now < this.sessionTtlMs / 2) {
-      await this.store.touchAdminSession(tokenHash, now, now + this.sessionTtlMs);
     }
     return record;
+  }
+
+  /**
+   * Sliding expiry: pagarina tikai pēc pusperioda (netērē rakstus katrā pieprasījumā).
+   * `true`: it was prolonged now, so the browser's cookies have to be as well.
+   */
+  async prolongSession(session: AdminSessionRecord): Promise<boolean> {
+    const now = this.clock();
+    if (session.expiresAt - now >= this.sessionTtlMs / 2) {
+      return false;
+    }
+    return this.store.touchAdminSession(session.tokenHash, now, now + this.sessionTtlMs);
   }
 
   /** Atsauc sesiju (logout). Idempotents. */

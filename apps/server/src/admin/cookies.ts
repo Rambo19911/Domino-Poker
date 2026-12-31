@@ -14,6 +14,8 @@ export const ADMIN_CSRF_COOKIE = "admin_csrf";
 export const ADMIN_CHALLENGE_COOKIE = "admin_challenge";
 /** CSRF headeris, ko klients sūta mutējošos pieprasījumos. */
 export const ADMIN_CSRF_HEADER = "x-csrf-token";
+/** On what the panel's page asks by itself while nobody is at it (`apps/admin/lib/api.ts`): it is no use of the session. */
+export const ADMIN_UNATTENDED_HEADER = "x-unattended";
 
 /** Parsē `Cookie` headeri vārds→vērtība kartē (tikai pirmā vērtība uz vārdu). */
 export function parseCookies(request: IncomingMessage): Map<string, string> {
