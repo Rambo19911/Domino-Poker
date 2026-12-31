@@ -706,7 +706,7 @@ function playedFor({ sp, bossTickets, shellLocale: { labels, locale } }: ScreenP
     outcome: <TicketOutcome result={bossTickets.result} labels={labels} locale={locale} />,
     exitWarning: ticketWarning(ticket, locale),
     onGameEnd: ({ placement }) => {
-      if (placement === 1 || placement === 2 || placement === 3 || placement === 4) bossTickets.finish(ticket.id, placement);
+      if (placement === 1 || placement === 2 || placement === 3 || placement === 4) bossTickets.finish(ticket, placement);
     }
   };
 }

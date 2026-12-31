@@ -311,6 +311,7 @@ describe("a start", () => {
 
 describe("a result", () => {
   const ID = "11111111-1111-4111-8111-111111111111";
+  const GAME = { id: ID, owner: "u1" };
   const played = async () => {
     openTicket(1);
     return readyPage();
@@ -318,7 +319,7 @@ describe("a result", () => {
 
   it("of a won game brings the point, the first title and the trophy", async () => {
     const store = await played();
-    store.finish(ID, 1);
+    store.finish(GAME, 1);
     expect(store.get().result).toEqual({ kind: "sending" });
     await vi.runAllTimersAsync();
     expect(store.get()).toMatchObject({ pending: false, result: { kind: "won", awarded: 1, points: 1, trophy: true }, list: { open: null, points: 1 } });
@@ -327,14 +328,14 @@ describe("a result", () => {
   it("names no trophy as new to a player who has it", async () => {
     server.trophies = ["trophy.boss-slayer"];
     const store = await played();
-    store.finish(ID, 1);
+    store.finish(GAME, 1);
     await vi.runAllTimersAsync();
     expect(store.get().result).toMatchObject({ kind: "won", trophy: false });
   });
 
   it("of any other place is known at once, and settles the ticket", async () => {
     const store = await played();
-    store.finish(ID, 3);
+    store.finish(GAME, 3);
     expect(store.get().result).toEqual({ kind: "noPoints" });
     await vi.runAllTimersAsync();
     expect(store.get()).toMatchObject({ pending: false, list: { open: null, points: 0 } });
@@ -343,7 +344,7 @@ describe("a result", () => {
   it("waits out a lost network, however long, and is counted once", async () => {
     const store = await played();
     losses.set("/sp/boss-ticket/finish", [...Array<Loss>(9).fill("request"), "answer"]);
-    store.finish(ID, 1);
+    store.finish(GAME, 1);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(store.get()).toMatchObject({ pending: true, result: { kind: "sending" } });
     await vi.advanceTimersByTimeAsync(600_000);
@@ -354,7 +355,7 @@ describe("a result", () => {
   it("goes at once when the connection is back", async () => {
     const store = await played();
     losses.set("/sp/boss-ticket/finish", Array<Loss>(6).fill("request"));
-    store.finish(ID, 1);
+    store.finish(GAME, 1);
     await vi.advanceTimersByTimeAsync(35_000);
     losses.clear();
     store.wake();
@@ -366,7 +367,7 @@ describe("a result", () => {
     openTicket(2);
     const store = await readyPage();
     losses.set("/sp/boss-ticket/finish", ["request", "request"]);
-    store.finish(ID, 1);
+    store.finish(GAME, 1);
     await vi.advanceTimersByTimeAsync(0);
     const next = await readyPage();
     expect(next.get().pending).toBe(true);
@@ -384,7 +385,7 @@ describe("a result", () => {
     const store = await played();
     for (const refusal of [{ status: 500, body: {} }, { status: 404, body: { error: "not_found" } }, { status: 429, body: { error: "rate_limited" } }]) {
       refusals.set("/sp/boss-ticket/finish", refusal);
-      store.finish(ID, 1);
+      store.finish(GAME, 1);
       await vi.advanceTimersByTimeAsync(5_000);
       expect(store.get().pending, `${refusal.status}`).toBe(true);
     }
@@ -396,7 +397,7 @@ describe("a result", () => {
   it("of a ticket that ended in another window says that this game did not count", async () => {
     const store = await played();
     server.settled.set(ID, "lost");
-    store.finish(ID, 1);
+    store.finish(GAME, 1);
     await vi.runAllTimersAsync();
     expect(store.get().result).toEqual({ kind: "notCounted" });
   });
@@ -404,7 +405,7 @@ describe("a result", () => {
   it("belongs to its account: another one that signs in here does not send it", async () => {
     const store = await played();
     losses.set("/sp/boss-ticket/finish", ["request"]);
-    store.finish(ID, 1);
+    store.finish(GAME, 1);
     await vi.advanceTimersByTimeAsync(0);
     stop?.();
     calls.length = 0;
@@ -413,5 +414,34 @@ describe("a result", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(other.get().pending).toBe(false);
     expect(sent("finish")).toBe(0);
+  });
+
+  describe("that a version up to 10.2 left without its owner", () => {
+    const leave = (ticketId: string) => window.localStorage.setItem("domino-poker-boss-result:undefined", JSON.stringify({ ticketId, placement: 1 }));
+
+    it("is sent once by the account whose open ticket it is of", async () => {
+      openTicket(1);
+      leave(ID);
+      const store = await readyPage();
+      expect(store.get().pending).toBe(true);
+      await vi.runAllTimersAsync();
+      expect(store.get()).toMatchObject({ pending: false, result: { kind: "won" }, list: { open: null, points: 1 } });
+      await (await readyPage()).load();
+      expect(window.localStorage).toHaveLength(0);
+      expect(sent("finish")).toBe(1);
+    });
+
+    it("is not touched by an account with another ticket: its owner may still come", async () => {
+      openTicket(1);
+      leave("22222222-2222-4222-8222-222222222222");
+      const store = await readyPage();
+      await vi.runAllTimersAsync();
+      expect(store.get().pending).toBe(false);
+      expect(sent("finish")).toBe(0);
+      server.open = { id: "22222222-2222-4222-8222-222222222222", tier: "silver", starts: 1 };
+      await readyPage();
+      await vi.runAllTimersAsync();
+      expect(server.points).toBe(1);
+    });
   });
 });

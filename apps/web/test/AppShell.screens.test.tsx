@@ -769,6 +769,47 @@ describe("a game on a boss ticket", () => {
     expect(shown().dataset).toMatchObject({ screen: "game", rounds: "7" });
     expect(shown().dataset.bossMatch).toBeUndefined();
   });
+
+  describe("whose player is signed out in the middle", () => {
+    const AGAIN: FakeAuth = { ...SIGNED_IN, token: "token-2" };
+    const OTHER: FakeAuth = { ...SIGNED_IN, user: { ...SIGNED_IN.user!, id: "u2", username: "Oskar" }, token: "other" };
+    const result = (placement: number) => [["token-2", { ticketId: ID, placement }]];
+    const wonAs = async (atTheEnd: FakeAuth) => {
+      const page = await inArena();
+      await press("ticket game");
+      await page.become(atTheEnd);
+      await press("finish first");
+      expect(fake.finishTicket).not.toHaveBeenCalled();
+      expect(screen.queryByText("+5 boss points")).toBeNull();
+      return page;
+    };
+
+    it("brings its points once they have signed in again on the same page", async () => {
+      const page = await wonAs(GUEST);
+      await page.become(AGAIN);
+      expect(fake.finishTicket.mock.calls).toEqual(result(1));
+      expect(screen.getByText("+5 boss points")).toBeTruthy();
+      await page.become(GUEST);
+      await page.become(AGAIN);
+      expect(fake.finishTicket).toHaveBeenCalledTimes(1);
+    });
+
+    it("brings them after the page was loaded anew too, and to nobody else who signs in before", async () => {
+      (await wonAs(GUEST)).unmount();
+      const page = await mount(OTHER);
+      await press("boss arena");
+      expect(fake.finishTicket).not.toHaveBeenCalled();
+      page.unmount();
+      await mount(AGAIN);
+      expect(fake.finishTicket.mock.calls).toEqual(result(1));
+    });
+
+    it("keeps its result for them also when another account is signed in as it ends", async () => {
+      const page = await wonAs(OTHER);
+      await page.become(AGAIN);
+      expect(fake.finishTicket.mock.calls).toEqual(result(1));
+    });
+  });
 });
 
 describe("Teams over the lobby", () => {

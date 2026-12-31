@@ -23,7 +23,8 @@ export interface TicketStore {
   readonly buy: (tier: BossTicketTier) => Promise<boolean>;
   /** `prepare` brings what the game needs before a start is used up; `begin` shows the game, and says whether it could. */
   readonly start: (prepare: () => Promise<unknown>, begin: (ticket: StartedTicket) => boolean) => Promise<void>;
-  readonly finish: (ticketId: string, placement: BossGamePlacement) => void;
+  /** Keeps the result for the ticket's owner, and sends it if this is their store; if not, theirs does. */
+  readonly finish: (ticket: Pick<StartedTicket, "id" | "owner">, placement: BossGamePlacement) => void;
   /** Sends a result that waits, now: the connection may be back. */
   readonly wake: () => void;
   /** Sends the result an earlier page left behind. The function it answers with stops the sending. */
@@ -67,12 +68,18 @@ export interface TicketStoreState {
 /** A ticket whose game begins. */
 export interface StartedTicket {
   readonly id: string;
+  /** The account that paid for it: the result is theirs, whoever is signed in when the game ends. */
+  readonly owner: string;
   readonly tier: BossTicketTier;
   /** Left, this game cannot be started again. */
   readonly lastStart: boolean;
 }
 
 type PendingResult = z.infer<typeof finishBossTicketSchema>;
+
+const keyOf = (owner: string): string => `domino-poker-boss-result:${owner}`;
+/** Where versions up to 10.2 left the result of a player who was signed out during the game. */
+const OWNERLESS_KEY = "domino-poker-boss-result:undefined";
 
 const PROBLEMS: Readonly<Record<string, TicketProblem>> = { insufficient_coins: "short", ticket_open: "alreadyOpen", unauthorized: "signedOut", rate_limited: "limited" };
 
@@ -99,7 +106,6 @@ export function createTicketStore({ getToken, userId, onBalance, refreshBalance 
   /** A start that may have been counted while its game never came. `starts`: how many there were before it. */
   let unplayed: Pick<OpenTicket, "id" | "starts"> | null = null;
 
-  const keptAs = `domino-poker-boss-result:${userId}`;
   let pending: PendingResult | null = null;
   let delivering = false;
   let stopped = true;
@@ -182,7 +188,7 @@ export function createTicketStore({ getToken, userId, onBalance, refreshBalance 
 
   const settle = (answer: BossTicketFinishedAnswer | null, { placement, ticketId }: PendingResult, trophy: boolean): void => {
     pending = null;
-    removeLocalStorage(keptAs);
+    if (userId !== undefined) removeLocalStorage(keyOf(userId));
     changes += 1;
     const { list } = state;
     const settled = answer !== null && list.kind === "ready" ? { list: { ...list, open: list.open?.id === ticketId ? null : list.open, points: answer.points } } : {};
@@ -222,8 +228,22 @@ export function createTicketStore({ getToken, userId, onBalance, refreshBalance 
 
   /** A result an earlier page left, or another window has now. */
   const sendKept = (): void => {
-    const kept = pending ?? keptResult(keptAs);
+    const kept = pending ?? (userId === undefined ? null : keptResult(keyOf(userId)));
     if (kept !== null) send(kept);
+  };
+
+  const finish: TicketStore["finish"] = ({ id: ticketId, owner }, placement) => {
+    const result = { ticketId, placement };
+    writeLocalStorage(keyOf(owner), JSON.stringify(result));
+    if (owner === userId) send(result);
+  };
+
+  /** A result without an owner is this account's if it is of its open ticket. */
+  const claimOwnerless = (): void => {
+    const result = keptResult(OWNERLESS_KEY);
+    if (result === null || userId === undefined || state.list.kind !== "ready" || state.list.open?.id !== result.ticketId) return;
+    finish({ id: result.ticketId, owner: userId }, result.placement);
+    removeLocalStorage(OWNERLESS_KEY);
   };
 
   return {
@@ -236,6 +256,7 @@ export function createTicketStore({ getToken, userId, onBalance, refreshBalance 
       set({ problem: null });
       if (pending === null) sendKept();
       await read();
+      if (pending === null) claimOwnerless();
     },
     buy: async (tier) => {
       if (token === undefined || free() === null) return false;
@@ -246,7 +267,7 @@ export function createTicketStore({ getToken, userId, onBalance, refreshBalance 
     },
     start: async (prepare, begin) => {
       const open = free()?.open ?? null;
-      if (token === undefined || open === null) return;
+      if (token === undefined || userId === undefined || open === null) return;
       set({ busy: "start", problem: null, result: null });
       const counted = await prepare().then(() => countStart(token, open), (): TicketProblem => "noAnswer");
       if (typeof counted === "string") {
@@ -254,16 +275,12 @@ export function createTicketStore({ getToken, userId, onBalance, refreshBalance 
         return;
       }
       const { id, tier, starts } = counted;
-      const began = begin({ id, tier, lastStart: starts >= BOSS_TICKET_STARTS });
+      const began = begin({ id, owner: userId, tier, lastStart: starts >= BOSS_TICKET_STARTS });
       unplayed = began ? null : { id, starts: open.starts };
       setOpen({ id, tier, starts: began ? starts : open.starts });
       set({ busy: null });
     },
-    finish: (ticketId, placement) => {
-      const result = { ticketId, placement };
-      writeLocalStorage(keptAs, JSON.stringify(result));
-      send(result);
-    },
+    finish,
     wake: () => wake(),
     run: () => {
       stopped = false;
