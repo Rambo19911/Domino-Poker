@@ -7,6 +7,8 @@ export const RELEASES_KEPT = 3;
 
 export interface Seen {
   switching: Switching | null;
+  /** The release that runs. */
+  current: string | null;
   pending: Pending | null;
   decision: Decision | null;
   command: Command | null;
@@ -20,14 +22,18 @@ export type Action =
   | { kind: "nothing" }
   | { kind: "resume"; switching: Switching }
   | { kind: "command"; command: Command }
+  | { kind: "drop"; pending: Pending }
   | { kind: "switch"; pending: Pending };
 
-export function nextAction({ switching, pending, decision, command, lastCommandId, refusals }: Seen): Action {
+export function nextAction({ switching, current, pending, decision, command, lastCommandId, refusals }: Seen): Action {
   if (switching !== null) {
     return { kind: "resume", switching };
   }
   if (command !== null && command.id !== lastCommandId) {
     return { kind: "command", command };
+  }
+  if (pending !== null && pending.version === current) {
+    return { kind: "drop", pending };
   }
   if (pending !== null && (isReady(decision, pending) || refusals >= REFUSALS_TO_SWITCH)) {
     return { kind: "switch", pending };

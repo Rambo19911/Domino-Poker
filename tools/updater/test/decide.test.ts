@@ -18,6 +18,7 @@ const decided = (phase: Phase, pendingId = "p1"): Decision => ({
 });
 const seen = (part: Partial<Seen>): Seen => ({
   switching: null,
+  current: null,
   pending: null,
   decision: null,
   command: null,
@@ -52,6 +53,14 @@ describe("nextAction", () => {
     const ready = { pending, decision: decided("ready"), command };
     expect(nextAction(seen(ready))).toEqual({ kind: "command", command });
     expect(nextAction(seen({ ...ready, lastCommandId: "c1" }))).toEqual({ kind: "switch", pending });
+  });
+
+  it("takes out a release that runs already, whatever else would switch to it", () => {
+    const left = { pending, current: "8.4", decision: decided("ready"), refusals: 9 };
+    expect(nextAction(seen(left))).toEqual({ kind: "drop", pending });
+    expect(nextAction(seen({ ...left, command }))).toEqual({ kind: "command", command });
+    expect(nextAction(seen({ ...left, switching }))).toEqual({ kind: "resume", switching });
+    expect(nextAction(seen({ ...left, current: "8.3" }))).toEqual({ kind: "switch", pending });
   });
 
   it("finishes an interrupted switch before anything else", () => {

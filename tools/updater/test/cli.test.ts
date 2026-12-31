@@ -16,6 +16,21 @@ it("puts a release in", () => {
   expect(run("enqueue", "8.4", "--emergency")).toBe("8.4 waits as an emergency (id id-2)");
 });
 
+it("says that a release runs already, and what no longer waits because of it", () => {
+  expect(run("enqueue", "8.3")).toBe("8.3 already runs, nothing was queued");
+  run("enqueue", "8.4");
+  expect(run("enqueue", "8.3")).toBe("8.3 already runs, nothing was queued; 8.4 no longer waits");
+  expect(run("status")).toContain("waiting: nothing");
+});
+
+it("says that a release is being put on already", () => {
+  run("enqueue", "8.4");
+  world.files.write("switching", { id: "id-1", from: "8.3", to: "8.4", stage: "forward", reason: null });
+  expect(run("enqueue", "8.4")).toBe("8.4 is being put on already, nothing was queued");
+  world.files.write("result", { version: "8.3", outcome: "applied", at: 0, reason: null, commandId: null, previousVersion: "8.4" });
+  expect(run("rollback")).toBe("8.4 is being put on already, nothing was queued");
+});
+
 it("cancels, and says when there is nothing to cancel", () => {
   run("enqueue", "8.4");
   expect(run("cancel")).toBe("8.4 no longer waits");

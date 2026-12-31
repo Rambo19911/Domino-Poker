@@ -56,7 +56,7 @@ The scripts read the server's address from the environment or from
    release. A failed build leaves nothing behind but the `.tmp` directory, which the next
    deployment deletes; the local files were never changed and no version is used up.
 3. **`updater enqueue`** writes `update/pending.json`. One release waits at a time: a newer
-   one takes its place.
+   one takes its place. The version that runs never waits: named again, it empties the queue.
 4. **The game server** decides when: nobody plays, or 04:00, or an emergency.
 5. **The updater** (`domino-updater.service`, code in `tools/updater`) flips `current`,
    restarts the three services and waits up to 60 seconds until `/health`,
@@ -132,6 +132,7 @@ After step 7, only `--rollback` goes back.
 | `deploy.sh`: "the release cannot be committed here" | Mostly a file of the release itself (`VERSION`, `sw.js`, a waiting note) was changed in the folder during the build. The change is untouched and nothing was released: commit it and deploy again. |
 | `deploy.sh`: "another deployment is running from this folder" | Wait until it ends. One that was killed does not count. |
 | `deploy.sh`: "is built and committed, but the push failed" | Push by hand, then run the `updater enqueue` command it prints. Do not deploy again: that would build one more version. |
+| `updater enqueue` or `rollback`: "already runs" or "is being put on already", "nothing was queued" | The version is in its place or on its way there, for example because the command was given twice. Nothing to do; `updater status` shows it. If its services do not answer, restart them with `systemctl`. |
 | `deploy.sh`: "another build is running" | A build whose connection broke may still run on the server. Wait until it ends. |
 | `deploy.sh` ends with `failed` | The release did not come up and the one before runs again. `updater status` gives the reason, `journalctl -u domino-poker` the server's own words. |
 | The release waits and nothing happens | `updater status` shows the server's phase. `quiet`: somebody plays. `blocked`: a Weekly Cup. `stalled`: the updater did not come in time; look at `systemctl status domino-updater`, then queue the release again. `nothing yet`: the server does not read `update/`; is `UPDATE_DIR` in `.env`, and was the server restarted since? |

@@ -45,6 +45,7 @@ export class Updater {
     const pending = this.store.readPending();
     const action = nextAction({
       switching,
+      current: this.releases.current(),
       pending,
       decision: this.store.readDecision(),
       command: this.store.readCommand(),
@@ -57,6 +58,9 @@ export class Updater {
         return this.switchOver(action.switching);
       case "command":
         return this.carryOut(action.command);
+      case "drop":
+        this.host.log(`${action.pending.version} runs already and no longer waits`);
+        return this.store.removePending(action.pending.id);
       case "switch":
         return this.begin(action.pending);
       case "nothing":

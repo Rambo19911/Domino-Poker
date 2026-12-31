@@ -1,9 +1,8 @@
 /** The command line, without the machine: arguments in, one text out. */
 import { cancel, enqueue, rollback } from "./queue.ts";
-import type { Clock } from "./queue.ts";
+import type { Clock, Queued } from "./queue.ts";
 import type { Releases } from "./releases.ts";
 import { isVersion } from "./shapes.ts";
-import type { Pending } from "./shapes.ts";
 import type { Store } from "./store.ts";
 
 const USAGE = `Usage: updater enqueue <version> [--emergency]
@@ -25,7 +24,7 @@ const alone = (run: (target: Target) => string): Run => (rest, target) => (rest.
 const COMMANDS = new Map<string | undefined, Run>([
   ["enqueue", put],
   ["cancel", alone(takeOut)],
-  ["rollback", alone(({ store, releases, clock }) => waits(rollback(store, releases, clock)))],
+  ["rollback", alone(({ store, releases, clock }) => told(store, rollback(store, releases, clock)))],
   ["status", alone(status)]
 ]);
 
@@ -42,7 +41,7 @@ function put([version, ...flags]: string[], { store, releases, clock }: Target):
   if (!isVersion(version) || (flags.length > 0 && !emergency)) {
     return null;
   }
-  return waits(enqueue(store, releases, clock, { version, emergency }));
+  return told(store, enqueue(store, releases, clock, { version, emergency }));
 }
 
 function takeOut({ store }: Target): string {
@@ -50,8 +49,16 @@ function takeOut({ store }: Target): string {
   return cancelled === null ? "nothing was waiting" : `${cancelled.version} no longer waits`;
 }
 
-const waits = (pending: Pending): string =>
-  `${pending.version} waits${pending.emergency ? " as an emergency" : ""} (id ${pending.id})`;
+function told(store: Store, queued: Queued): string {
+  if (queued.pending !== null) {
+    const { version, emergency, id } = queued.pending;
+    return `${version} waits${emergency ? " as an emergency" : ""} (id ${id})`;
+  }
+  const { version, dropped } = queued;
+  const state = store.readSwitching() === null ? "already runs" : "is being put on already";
+  return `${version} ${state}, nothing was queued${dropped === null ? "" : `; ${dropped.version} no longer waits`}`;
+}
+
 const when = (time: number): string => new Date(time).toISOString();
 
 function status({ store, releases }: Target): string {

@@ -223,6 +223,124 @@ describe("the queue", () => {
   });
 });
 
+// Nobody would ever take it out: the game server does not decide about the version it runs itself.
+describe("the release that runs", () => {
+  const DAY = 24 * 60 * 60_000;
+  const putOn = async (version: string, emergency = false) => {
+    put(version, emergency);
+    world.decide("ready");
+    await world.run(1);
+    expect(world.running).toBe(version);
+  };
+  /** What an updater from before could leave in the queue. */
+  const leftBehind = (version: string) =>
+    world.files.write("pending", { id: "old", version, emergency: true, builtAt: 1, firstPendingAt: 1 });
+
+  beforeEach(() => {
+    world.onDisk.push("8.5");
+  });
+
+  it("does not wait when it is put in again, and the next release begins a wait of its own", async () => {
+    await putOn("8.4", true);
+    put("8.4", true);
+    expect(world.files.readPending()).toBeNull();
+    world.time += 2 * DAY;
+    put("8.5");
+    expect(world.files.readPending()).toMatchObject({ version: "8.5", emergency: false, firstPendingAt: world.time });
+  });
+
+  it("is taken out of a queue that already holds it, without a restart, also when the server is down", async () => {
+    for (const running of ["8.3", null]) {
+      leftBehind("8.3");
+      world.running = running;
+      await world.run(5);
+      expect(world.files.readPending()).toBeNull();
+      expect(world.restarts).toBe(0);
+      expect(result()).toBeNull();
+    }
+  });
+
+  it("hands nothing on when a new release comes before the updater's turn", () => {
+    leftBehind("8.3");
+    put("8.4");
+    expect(world.files.readPending()).toMatchObject({ version: "8.4", emergency: false, firstPendingAt: world.time });
+  });
+
+  it("takes the place of a newer one that waits: nothing waits any more", async () => {
+    put("8.4");
+    put("8.3");
+    expect(world.files.readPending()).toBeNull();
+    world.decides = "ready";
+    await world.run(3);
+    expect(world).toMatchObject({ running: "8.3", restarts: 0 });
+  });
+
+  describe("while it is being put on", () => {
+    /** Does `meanwhile` as the services restart for the first time. */
+    const switchTo = async (version: string, meanwhile: () => void) => {
+      const { restartServices } = world.host;
+      world.host.restartServices = async () => {
+        world.host.restartServices = restartServices;
+        meanwhile();
+        await restartServices();
+      };
+      put(version, true);
+      world.decide("ready");
+      await world.run(1);
+    };
+
+    it("is not put in a second time", async () => {
+      await switchTo("8.4", () => void put("8.4", true));
+      expect(result()).toMatchObject({ version: "8.4", outcome: "applied" });
+      expect(world.files.readPending()).toBeNull();
+    });
+
+    it("hands nothing on to a release that comes meanwhile", async () => {
+      const since = world.time;
+      world.time += DAY;
+      await switchTo("8.4", () => void put("8.5"));
+      expect(world.files.readPending()).toMatchObject({ version: "8.5", emergency: false, firstPendingAt: since + DAY });
+    });
+
+    it("may be put in again once it is being taken back", async () => {
+      world.broken.add("8.4");
+      const { restartServices } = world.host;
+      await switchTo("8.4", () => {
+        world.host.restartServices = async () => {
+          put("8.4");
+          await restartServices();
+        };
+      });
+      expect(result()).toMatchObject({ version: "8.4", outcome: "failed" });
+      expect(world.files.readPending()).toMatchObject({ version: "8.4" });
+    });
+
+    it("leaves the release before in the queue only until that one runs again by itself", async () => {
+      world.broken.add("8.4");
+      await switchTo("8.4", () => void put("8.3"));
+      expect(world).toMatchObject({ running: "8.3", restarts: 2 });
+      await world.run(1);
+      expect(world.files.readPending()).toBeNull();
+      expect(world.restarts).toBe(2);
+      expect(result()).toMatchObject({ version: "8.4", outcome: "failed" });
+    });
+  });
+
+  it("does not stand in the way of a rollback, time after time", async () => {
+    for (let round = 0; round < 2; round += 1) {
+      await putOn("8.4");
+      rollback(world.files, world.releases, world.host);
+      rollback(world.files, world.releases, world.host);
+      expect(world.files.readPending()).toMatchObject({ version: "8.3", emergency: true });
+      world.decide("ready");
+      await world.run(1);
+      expect(world.running).toBe("8.3");
+      expect(world.files.readPending()).toBeNull();
+    }
+    expect(world.restarts).toBe(4);
+  });
+});
+
 describe("an admin's command", () => {
   const command = (id: string, kind: "cancel" | "rollback") => world.files.write("command", { id, kind, at: world.time });
 
