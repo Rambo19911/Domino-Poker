@@ -20,7 +20,8 @@ const CONDITIONS: Readonly<Record<TrophyId, keyof ShopMessages>> = {
   "trophy.club-host": "trophyClubHost",
   "trophy.team-founder": "trophyTeamFounder",
   "trophy.emerald-keeper": "trophyCrystalKeeper",
-  "trophy.sapphire-keeper": "trophyCrystalKeeper"
+  "trophy.sapphire-keeper": "trophyCrystalKeeper",
+  "trophy.league-champion": "trophyLeagueChampion"
 };
 
 /** What the crystal of a team asks for one of its two trophies. */

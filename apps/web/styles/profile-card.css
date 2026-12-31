@@ -865,6 +865,7 @@ button.cardTrophy:focus-visible {
 
   .cardTrophies.cardTrophyChoice {
     grid-template-columns: minmax(0, 1fr);
+    padding-block: 6px;
   }
 
   .cardTrophyChoice .cardTrophy {
@@ -991,6 +992,22 @@ button.cardTrophy:focus-visible {
 
   .cardStats dd {
     font-size: 17px;
+  }
+}
+
+/* The narrow phones: the longest title with a look of its own is as wide as the room beside a tree without its sign, and on
+   the narrowest it ends in "…", as every long title does. */
+@media (max-width: 379px) {
+  .cardWords:has(+ .cardTree) .titleLook::before {
+    display: none;
+  }
+
+  .cardWords:has(+ .cardTree) .cardTitle:has(> .titleLook) {
+    overflow: hidden;
+  }
+
+  .cardWords:has(+ .cardTree) .titleLook {
+    display: inline;
   }
 }
 

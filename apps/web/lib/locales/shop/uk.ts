@@ -418,5 +418,7 @@ export const uk = {
   bonusLevel: "Рівень {level}",
   bonusOf: "Рівень {level} кристала команди",
 
-  trophyLeagueChampion: "Досягни найвищого рівня ліги"
+  trophyLeagueChampion: "Досягни найвищого рівня ліги",
+
+  fromLeagueTop: "Досягни найвищого рівня ліги"
 } as const satisfies ShopMessages;

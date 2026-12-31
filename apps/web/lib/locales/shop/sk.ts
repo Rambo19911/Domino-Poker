@@ -418,5 +418,7 @@ export const sk = {
   bonusLevel: "Úroveň {level}",
   bonusOf: "Úroveň {level} tímového kryštálu",
 
-  trophyLeagueChampion: "Dosiahni najvyššiu úroveň v lige"
+  trophyLeagueChampion: "Dosiahni najvyššiu úroveň v lige",
+
+  fromLeagueTop: "Dosiahni najvyššiu úroveň v lige"
 } as const satisfies ShopMessages;

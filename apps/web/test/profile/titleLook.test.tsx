@@ -38,6 +38,11 @@ describe("a title with a look of its own", () => {
     expect(looks(seat(place, { ...HOST, frame: "reward.frame.open-house", plate: "plate.gold" }))).toEqual([["the-host", "The Host"]]);
   });
 
+  it("has the one of its own name: the title of the league's top is no Host", () => {
+    const top: PublicLoadout = { title: "reward.title.grand-champion" };
+    expect([looks(seat("table", top)), looks(card(top)), looks(inStore(top.title!))]).toEqual(Array(3).fill([["grand-champion", "Grand Champion"]]));
+  });
+
   it("has it on the player's card", () => {
     const words = card(HOST).querySelector(".cardTitle")!;
     expect([words.textContent, looks(words.parentElement!)]).toEqual(["The Host", [["the-host", "The Host"]]]);

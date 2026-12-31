@@ -186,7 +186,8 @@ describe("the player's own card", () => {
       "Club HostInvite 25 friends who play",
       "Team FounderCreate a team",
       "Emerald KeeperInvest 960,000 coins in the crystal of your team before it reaches level 10",
-      "Sapphire KeeperInvest 3,970,000 coins in the crystal of your team before it reaches level 20"
+      "Sapphire KeeperInvest 3,970,000 coins in the crystal of your team before it reaches level 20",
+      "League ChampionReach the highest level of the league"
     ]);
     expect(pressed()).toEqual(["Win Streak"]);
   });

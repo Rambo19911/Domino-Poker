@@ -1,5 +1,6 @@
 import { ownedWithRewards, type RewardFacts } from "@domino-poker/shared";
 
+import type { LeagueStore } from "../league/LeagueStore.js";
 import type { PatronStore } from "../storage/PatronStore.js";
 import type { ReferralStore } from "../storage/ReferralStore.js";
 import type { TeamFacts } from "../teams/TeamFacts.js";
@@ -14,17 +15,22 @@ export interface DeedSources {
   readonly referrals?: Pick<ReferralStore, "friendsPlayed"> | undefined;
   /** What the team they are in now gives. */
   readonly teams?: Pick<TeamFacts, "factsOf"> | undefined;
+  /** How high they have been in the league. */
+  readonly league?: Pick<LeagueStore, "bestLevelOf"> | undefined;
 }
 
+const levelOf = async (teams: DeedSources["teams"], userId: string): Promise<number> => (await teams?.factsOf(userId))?.level ?? 0;
+
 /** What a player has done, or is in, that earns rewards and trophies: one question for each deed, however many of them follow from it. */
-export async function deedsOf({ wallet, patrons, referrals, teams }: DeedSources, userId: string): Promise<RewardFacts> {
-  const [bossPoints, clubPatron, friendsPlayed, team] = await Promise.all([
+export async function deedsOf({ wallet, patrons, referrals, teams, league }: DeedSources, userId: string): Promise<RewardFacts> {
+  const [bossPoints, clubPatron, friendsPlayed, teamLevel, leagueBest] = await Promise.all([
     wallet.bossPoints(userId),
     patrons?.isClubPatron(userId) ?? false,
     referrals?.friendsPlayed(userId) ?? 0,
-    teams?.factsOf(userId)
+    levelOf(teams, userId),
+    league?.bestLevelOf(userId) ?? 0
   ]);
-  return { bossPoints, clubPatron, friendsPlayed, teamLevel: team?.level ?? 0 };
+  return { bossPoints, clubPatron, friendsPlayed, teamLevel, leagueBest };
 }
 
 /** Everything a player owns: what they bought, and the rewards that this and what they have done earn them. */

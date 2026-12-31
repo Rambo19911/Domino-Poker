@@ -134,7 +134,7 @@ export interface SoundArt {
 const PICTURES: readonly { idPrefix: string; folder: string; names: readonly string[] }[] = [
   { idPrefix: "emblem", folder: "emblem", names: [
     "classic-master", "compass", "constellation", "double-six", "owl", "black-diamond", "molten-one",
-    "vip-seal", "golden-crown", "phoenix", "snowflake", "spring", "summer", "amber-oak", "club-patron"
+    "vip-seal", "golden-crown", "phoenix", "snowflake", "spring", "summer", "amber-oak", "club-patron", "domino-league"
   ] },
   { idPrefix: "banner", folder: "banner", names: [
     "cosmic-club", "art-deco", "highroller", "aurora", "crystal-palace", "vault", "sanctuary", "eclipse",
@@ -149,9 +149,9 @@ const PICTURES: readonly { idPrefix: string; folder: string; names: readonly str
   { idPrefix: "victory", folder: "victory", names: ["coin-rain", "fireworks", "crystal"] },
   { idPrefix: "trophy", folder: "trophy", names: [
     "cup-champion", "vault-master", "boss-slayer", "club-patron", "classic-champion", "win-streak",
-    "high-roller", "winter-crown", "club-host", "team-founder", "emerald-keeper", "sapphire-keeper"
+    "high-roller", "winter-crown", "club-host", "team-founder", "emerald-keeper", "sapphire-keeper", "league-champion"
   ] },
-  { idPrefix: "title", folder: "title", names: ["the-host"] },
+  { idPrefix: "title", folder: "title", names: ["the-host", "grand-champion"] },
   { idPrefix: "boss", folder: "boss", names: ["architect", "warden", "raider"] },
   { idPrefix: "ticket", folder: "ticket", names: ["silver", "obsidian"] },
   { idPrefix: "bot.sage", folder: "sage", names: ["apprentice", "tactician", "the-sage", "match-analyst", "grandmaster-lab"] }

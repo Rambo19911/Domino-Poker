@@ -418,5 +418,7 @@ export const no = {
   bonusLevel: "Nivå {level}",
   bonusOf: "Nivå {level} på lagets krystall",
 
-  trophyLeagueChampion: "Nå høyeste nivå i ligaen"
+  trophyLeagueChampion: "Nå høyeste nivå i ligaen",
+
+  fromLeagueTop: "Nå høyeste nivå i ligaen"
 } as const satisfies ShopMessages;

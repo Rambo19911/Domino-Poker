@@ -418,5 +418,7 @@ export const hu = {
   bonusLevel: "{level}. szint",
   bonusOf: "A csapat kristályának {level}. szintje",
 
-  trophyLeagueChampion: "Érd el a liga legmagasabb szintjét"
+  trophyLeagueChampion: "Érd el a liga legmagasabb szintjét",
+
+  fromLeagueTop: "Érd el a liga legmagasabb szintjét"
 } as const satisfies ShopMessages;

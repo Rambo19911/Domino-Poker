@@ -418,5 +418,7 @@ export const lt = {
   bonusLevel: "{level} lygis",
   bonusOf: "Komandos kristalo {level} lygis",
 
-  trophyLeagueChampion: "Pasiek aukščiausią lygos lygį"
+  trophyLeagueChampion: "Pasiek aukščiausią lygos lygį",
+
+  fromLeagueTop: "Pasiek aukščiausią lygos lygį"
 } as const satisfies ShopMessages;

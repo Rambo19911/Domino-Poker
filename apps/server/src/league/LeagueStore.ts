@@ -188,6 +188,8 @@ export interface LeagueStore {
   groupOf(userId: string, now: number): Promise<LeagueGroup | undefined>;
   /** `counting`: as for `join`. Who has never played stands on the first level. */
   careerOf(userId: string, now: number): Promise<LeagueCareer | "counting">;
+  /** The highest level the account has ever been on, wherever it is now; 0: it has never played. */
+  bestLevelOf(userId: string): Promise<number>;
   /** The account has seen this closed week and all before it. A week that is not closed changes nothing, nor does one before the last it has seen. */
   sawWeek(userId: string, week: string): Promise<void>;
   /** `undefined`: no account has this key. */

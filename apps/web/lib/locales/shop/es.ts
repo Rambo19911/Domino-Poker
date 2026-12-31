@@ -418,5 +418,7 @@ export const es = {
   bonusLevel: "Nivel {level}",
   bonusOf: "Nivel {level} del cristal del equipo",
 
-  trophyLeagueChampion: "Alcanza el nivel máximo de la liga"
+  trophyLeagueChampion: "Alcanza el nivel máximo de la liga",
+
+  fromLeagueTop: "Alcanza el nivel máximo de la liga"
 } as const satisfies ShopMessages;

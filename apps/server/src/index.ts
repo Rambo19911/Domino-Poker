@@ -277,8 +277,13 @@ const wallet = isCoinStore(storage) && isBossTicketStore(storage)
 // Where gifts are paid for. One for the whole server: an account gives once in ten seconds, whatever it plays.
 const gifts = wallet ? new GiftTill(wallet) : undefined;
 // Who gave to a cup that was played, and how many friends came by a player's link and play: the store and the looks ask
-// for what that earns, the card for its trophies. And what the crystal of the team they are in opens for them.
-const deeds = { patrons: isPatronStore(storage) ? storage : undefined, referrals: new ReferralStore(storage), teams: new TeamFacts({ db: storage, clock }) };
+// for what that earns, the card for its trophies. And what the crystal of the team they are in opens for them, and how high they have been in the league.
+const deeds = {
+  patrons: isPatronStore(storage) ? storage : undefined,
+  referrals: new ReferralStore(storage),
+  teams: new TeamFacts({ db: storage, clock }),
+  league: { bestLevelOf: async (userId: string): Promise<number> => (await leagueModule?.bestLevelOf(userId)) ?? 0 }
+};
 // Every change of a look shows at the tables where the player sits, without a new connection.
 const showLook = async (userId: string): Promise<void> => gatewayHolder.current?.refreshLoadout(userId);
 // The crest of the team each player is in. Teams starts it, and tells it of every change; without Teams nobody has one.

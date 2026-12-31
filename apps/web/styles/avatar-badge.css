@@ -500,14 +500,20 @@
    a line with one is as high as any other. */
 [data-title="the-host"] {
   --title-sign: url("/assets/shop/title/the-host.webp");
-  --title-plain: #f8d57c;
-  --title-metal: linear-gradient(#fff1c0 14%, var(--title-plain) 46%, #ebb650 58%, #ffdf8e 88%);
+}
+
+[data-title="grand-champion"] {
+  --title-sign: url("/assets/shop/title/grand-champion.webp");
 }
 
 .titleLook {
+  --title-plain: #f8d57c;
+  --title-metal: linear-gradient(#fff1c0 14%, var(--title-plain) 46%, #ebb650 58%, #ffdf8e 88%);
+
   display: inline-block;
   color: var(--title-plain);
   font-weight: 700;
+  white-space: nowrap;
   /* A shadow of letters is drawn over their metal, not under it: the dark halo that words have in a window of Glass
      would cover it. */
   text-shadow: none;
@@ -540,14 +546,49 @@
   content: "";
 }
 
-/* It is short enough never to be cut off, and its sign stands out of the line. */
+/* Its sign stands out of the line, so the line can not cut off words that are too long: each has to fit its places. */
 :is(.cardTitle, .profileTitle, .shopCardWord):has(> .titleLook) {
   overflow: visible;
 }
 
 /* On a phone's avatar there is room for the words alone. */
-:is(.mpmProfile, .classicPhone) .titleLook::before {
+:is(.mpmProfile, .mpmProfileWrap, .classicPhone) .titleLook::before {
   display: none;
+}
+
+/* The longest one, where it stands low in the circle of an avatar, and over a frame or a nameplate of a phone. */
+.playerProfile .titleLook[data-title="grand-champion"] {
+  font-size: 0.92em;
+  letter-spacing: 0;
+}
+
+.playerProfile .titleLook[data-title="grand-champion"]::before {
+  display: none;
+}
+
+.mpmProfileTitle:has(> [data-title="grand-champion"]) {
+  font-size: 22px;
+}
+
+/* As a long one there (mp-mobile-table.css). */
+.mpmProfile > .mpmProfileTitle:has(> [data-title="grand-champion"]) {
+  padding: 8px 0 32px;
+}
+
+/* Beside the number of tiles there is no room for all of it: it ends in "…", as the long ones of the store. */
+.classicPhone .profileTitle:has(> [data-title="grand-champion"]) {
+  overflow: hidden;
+}
+
+.classicPhone .titleLook[data-title="grand-champion"] {
+  display: inline;
+}
+
+/* The store of a phone has three titles in a row. */
+@media (max-width: 480px) {
+  .shopCardWord > [data-title="grand-champion"]::before {
+    display: none;
+  }
 }
 
 /* In a list a nameplate is a stripe before the name, in the gap that is there already:

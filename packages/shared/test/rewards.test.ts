@@ -10,6 +10,7 @@ import {
   FRIENDS_CONFIG,
   getStoreItem,
   getWearable,
+  league,
   loadoutPlace,
   NO_FACTS,
   ownedWithRewards,
@@ -103,6 +104,29 @@ describe("what invited friends bring who play", () => {
     expect([TITLE, FRAME].map(getWearable)).toMatchObject([{ kind: "title", name: "The Host" }, { kind: "avatar_frame", name: "Open House" }]);
     expect(checkLoadout({ title: TITLE, frame: FRAME }, at(10))).toEqual({ ok: true, loadout: { title: TITLE, frame: FRAME } });
     expect(checkLoadout({ title: TITLE, frame: FRAME }, at(9))).toEqual({ ok: false, error: "not_owned" });
+  });
+});
+
+describe("what the top of the league gives", () => {
+  const TITLE = "reward.title.grand-champion";
+  const EMBLEM = "reward.emblem.domino-league";
+  const at = (leagueBest: number): readonly string[] => ownedWithRewards([], { ...NO_FACTS, leagueBest });
+
+  it("is a title and an emblem for who has been on the highest level, and nothing one level below it", () => {
+    expect(league.LEAGUE_LEVELS.at(-1)!.tile).toBe("0-0");
+    expect([0, 1, 9, 10].map(at)).toEqual([[], [], [], [TITLE, EMBLEM]]);
+  });
+
+  it("is brought by nothing that is bought or done elsewhere", () => {
+    const all = ownedWithRewards(STORE_CATALOG.map(({ id }) => id), { ...NO_FACTS, bossPoints: 1_000, friendsPlayed: 1_000, clubPatron: true, teamLevel: 30 });
+    expect([TITLE, EMBLEM].filter((id) => all.includes(id))).toEqual([]);
+  });
+
+  it("is worn in the places of a title and of an emblem, by who has it and by nobody else", () => {
+    expect([TITLE, EMBLEM].map(getWearable)).toMatchObject([{ kind: "title", name: "Grand Champion" }, { kind: "medallion", name: "Domino League" }]);
+    const look = { title: TITLE, medallion: EMBLEM };
+    expect(checkLoadout(look, at(10))).toEqual({ ok: true, loadout: look });
+    expect(checkLoadout(look, at(9))).toEqual({ ok: false, error: "not_owned" });
   });
 });
 

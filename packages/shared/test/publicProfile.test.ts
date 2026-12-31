@@ -46,14 +46,15 @@ describe("a player's public profile", () => {
 });
 
 describe("the trophies", () => {
-  it("are eleven with that of the 25th invited friend, and say how many friends that takes", () => {
-    expect(TROPHIES.filter((trophy) => !("hidden" in trophy))).toHaveLength(11);
+  it("are twelve with that of the 25th invited friend, and say how many friends that takes", () => {
+    expect(TROPHIES.filter((trophy) => !("hidden" in trophy))).toHaveLength(12);
     expect(FRIENDS_CONFIG.hostSteps.trophy).toBe(25);
     expect(TROPHIES.find(({ id }) => id === "trophy.club-host")).toEqual({ id: "trophy.club-host", name: "Club Host", condition: "Invite 25 friends who play" });
   });
 
-  it("have those of a team after all the others that can be earned, and say what the crystal's take", () => {
-    expect(TROPHY_IDS.slice(-3)).toEqual(["trophy.team-founder", "trophy.emerald-keeper", "trophy.sapphire-keeper"]);
+  it("have those of a team and that of the league after all the others that can be earned, and say what they take", () => {
+    expect(TROPHY_IDS.slice(-4)).toEqual(["trophy.team-founder", "trophy.emerald-keeper", "trophy.sapphire-keeper", "trophy.league-champion"]);
+    expect(TROPHIES.find(({ id }) => id === "trophy.league-champion")).toEqual({ id: "trophy.league-champion", name: "League Champion", condition: "Reach the highest level of the league" });
     expect(TROPHIES.find(({ id }) => id === "trophy.team-founder")).toEqual({ id: "trophy.team-founder", name: "Team Founder", condition: "Create a team" });
     for (const [id, name, level, coins] of [["trophy.emerald-keeper", "Emerald Keeper", 10, "960,000"], ["trophy.sapphire-keeper", "Sapphire Keeper", 20, "3,970,000"]] as const) {
       expect(TROPHIES.find((one) => one.id === id)).toEqual({ id, name, condition: `Invest ${coins} coins in the crystal of your team before it reaches level ${level}` });

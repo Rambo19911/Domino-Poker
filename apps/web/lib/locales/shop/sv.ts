@@ -418,5 +418,7 @@ export const sv = {
   bonusLevel: "Nivå {level}",
   bonusOf: "Nivå {level} på lagets kristall",
 
-  trophyLeagueChampion: "Nå ligans högsta nivå"
+  trophyLeagueChampion: "Nå ligans högsta nivå",
+
+  fromLeagueTop: "Nå ligans högsta nivå"
 } as const satisfies ShopMessages;

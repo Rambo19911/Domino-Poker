@@ -6,7 +6,7 @@ import { deedsOf } from "../../src/store/ownedBy.js";
 describe("what a player has done", () => {
   const wallet = { bossPoints: async () => 0 };
 
-  it("is nothing where nobody can say: a server without cups, invitations and teams", async () => {
+  it("is nothing where nobody can say: a server without cups, invitations, teams and a league", async () => {
     expect(await deedsOf({ wallet }, "ann")).toEqual(NO_FACTS);
   });
 
@@ -14,8 +14,8 @@ describe("what a player has done", () => {
     const asked: string[] = [];
     const say = <T,>(answer: T) => async (userId: string) => (asked.push(userId), answer);
     const patrons = { isClubPatron: say(true) } as unknown as Parameters<typeof deedsOf>[0]["patrons"];
-    expect(await deedsOf({ wallet: { bossPoints: say(7) }, patrons, referrals: { friendsPlayed: say(12) }, teams: { factsOf: say({ team: "Night Owls", level: 23 }) } }, "ann")).toEqual({ bossPoints: 7, clubPatron: true, friendsPlayed: 12, teamLevel: 23 });
-    expect(asked).toEqual(["ann", "ann", "ann", "ann"]);
+    expect(await deedsOf({ wallet: { bossPoints: say(7) }, patrons, referrals: { friendsPlayed: say(12) }, teams: { factsOf: say({ team: "Night Owls", level: 23 }) }, league: { bestLevelOf: say(9) } }, "ann")).toEqual({ bossPoints: 7, clubPatron: true, friendsPlayed: 12, teamLevel: 23, leagueBest: 9 });
+    expect(asked).toEqual(["ann", "ann", "ann", "ann", "ann"]);
   });
 
   it("is no level of a crystal for who is in no team", async () => {

@@ -7,6 +7,7 @@ import { SCENE_LOOKS } from "../../apps/web/lib/theme";
 import { THEME_SLUGS } from "../../packages/shared/src/store-catalog";
 import { serverPort } from "./ports";
 import { readings } from "./readable";
+import { openRoomTable } from "./room-table";
 
 // The player's own card, opened from the profile: its measures, that everything on it is
 // seen and nothing is cut off from a big screen to the narrowest phone, in two languages,
@@ -303,13 +304,48 @@ for (const size of [...SIZES, NARROW])
       return { title: card.locator(".cardTitle"), places: await page.locator(".lobbyProfile :is(.lobbyProfileName, .lobbyProfileTitle, .coinBalance), .cardNameLine, .cardTitle, .cardTrophies").evaluateAll((all) => all.map((part) => [part.className, part.getBoundingClientRect().y, part.getBoundingClientRect().height])) };
     };
     const { places } = await lookedAt();
-    account.loadout = { ...WORN, title: "reward.title.the-host" };
-    const host = await lookedAt();
-    expect(host.places).toEqual(places);
-    await expect(host.title).toHaveText("The Host");
-    const [words, tree] = [(await host.title.locator(".titleLook").boundingBox())!, (await page.locator(".cardTree").boundingBox())!];
-    expect(words.x + words.width).toBeLessThan(tree.x);
-    await shoot(page, "host", size);
+    for (const [look, name] of [["the-host", "The Host"], ["grand-champion", "Grand Champion"]] as const) {
+      account.loadout = { ...WORN, title: `reward.title.${look}` };
+      const worn = await lookedAt();
+      expect(worn.places, name).toEqual(places);
+      await expect(worn.title).toHaveText(name);
+      // The narrowest phone ends the longer one in "…".
+      const isWhole = size.width >= 360 || look === "the-host";
+      expect(await worn.title.evaluate((element) => element.scrollWidth <= element.clientWidth || getComputedStyle(element).overflow === "visible"), name).toBe(isWhole);
+      const [words, tree] = [(await (isWhole ? worn.title.locator(".titleLook") : worn.title).boundingBox())!, (await page.locator(".cardTree").boundingBox())!];
+      expect(words.x + words.width, name).toBeLessThan(tree.x);
+      await shoot(page, look, size);
+    }
+  });
+
+for (const size of [SIZES[1], SIZES[2]])
+  test(`a title with a look of its own is read whole at the table, in a circle, over a nameplate and over a frame (${size.width}x${size.height})`, async ({ page }) => {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    for (const [title, name] of [["reward.title.the-host", "The Host"], ["reward.title.grand-champion", "Grand Champion"]] as const) {
+      const people = [{}, { plate: "plate.gold" }, { frame: "frame.gold-casino" }, {}].map((worn) => ({ loadout: { ...worn, title } }));
+      await openRoomTable(page, { done: 3, hand: [[5, 3]], trick: [], turn: 0 }, [], {}, people);
+      const words = page.locator(".titleLook");
+      await expect(words).toHaveText(Array(4).fill(name), { timeout: 15_000 });
+      const cut = await words.evaluateAll((all) =>
+        all.flatMap((element, seat) => {
+          const letters = document.createRange();
+          letters.selectNodeContents(element);
+          const { left, right, bottom } = letters.getBoundingClientRect();
+          const line = element.parentElement!;
+          if (getComputedStyle(line).overflow !== "visible" && line.scrollWidth > line.clientWidth) return [`seat ${seat}: the line is too short`];
+          const circle = element.closest(".playerProfile, .mpmProfile")?.getBoundingClientRect();
+          if (circle === undefined) return [];
+          // The lowest letters are where the circle is narrowest.
+          const [radius, down] = [circle.width / 2, bottom - circle.top - circle.height / 2];
+          const half = Math.sqrt(Math.max(0, radius ** 2 - down ** 2));
+          const middle = circle.left + radius;
+          return left >= middle - half && right <= middle + half ? [] : [`seat ${seat}: ${Math.round(right - left)} px of words in ${Math.round(2 * half)} px of the circle`];
+        })
+      );
+      expect.soft(cut, name).toEqual([]);
+      await shoot(page, `seats-${title.split(".").at(-1)}`, size);
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+    }
   });
 
 /**

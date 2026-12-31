@@ -418,5 +418,7 @@ export const lv = {
   bonusLevel: "{level}. līmenis",
   bonusOf: "Komandas kristāla {level}. līmenis",
 
-  trophyLeagueChampion: "Sasniedz līgas augstāko līmeni"
+  trophyLeagueChampion: "Sasniedz līgas augstāko līmeni",
+
+  fromLeagueTop: "Sasniedz līgas augstāko līmeni"
 } as const satisfies ShopMessages;

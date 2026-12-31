@@ -48,11 +48,14 @@ describe("what a parcel of the server says", () => {
     expect(notes).toMatchObject({
       "reward.title.lord-of-doubles": "New title. Doubles in Gold",
       "reward.emblem.club-patron": "New table emblem. Support a Weekly Challenge as a patron",
+      "reward.title.grand-champion": "New title. Reach the highest level of the league",
+      "reward.emblem.domino-league": "New table emblem. Reach the highest level of the league",
+      "trophy.league-champion": "New trophy. Reach the highest level of the league",
       "trophy.win-streak": "New trophy. Win 5 rated multiplayer games in a row",
       "trophy.emerald-keeper": "New trophy. Invest 960,000 coins in the crystal of your team before it reaches level 10",
       "trophy.sapphire-keeper": "New trophy. Invest 3,970,000 coins in the crystal of your team before it reaches level 20"
     });
-    for (const { id, kind } of REWARDS.filter(({ id }) => id.startsWith("reward.title.") && !/lord|host/u.test(id))) expect(notes[id], `${id} ${kind}`).toBe("New title. Won in the Boss Arena");
+    for (const { id, kind } of REWARDS.filter(({ id }) => id.startsWith("reward.title.") && !/lord|host|champion/u.test(id))) expect(notes[id], `${id} ${kind}`).toBe("New title. Won in the Boss Arena");
   });
 
   it("is of a thing that a team's crystal opened its name, its picture, the level, and while they are in which team it is theirs", () => {

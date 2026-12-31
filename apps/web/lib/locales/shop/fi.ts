@@ -418,5 +418,7 @@ export const fi = {
   bonusLevel: "Taso {level}",
   bonusOf: "Joukkueen kristallin taso {level}",
 
-  trophyLeagueChampion: "Saavuta liigan korkein taso"
+  trophyLeagueChampion: "Saavuta liigan korkein taso",
+
+  fromLeagueTop: "Saavuta liigan korkein taso"
 } as const satisfies ShopMessages;

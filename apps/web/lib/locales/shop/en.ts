@@ -417,5 +417,7 @@ export const en = {
   bonusLevel: "Level {level}",
   bonusOf: "Level {level} of the team's crystal",
 
-  trophyLeagueChampion: "Reach the highest level of the league"
+  trophyLeagueChampion: "Reach the highest level of the league",
+
+  fromLeagueTop: "Reach the highest level of the league"
 } as const;

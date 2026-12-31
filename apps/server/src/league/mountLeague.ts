@@ -11,13 +11,14 @@ import { NO_TEAMS } from "../teams/eyeTeams.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import { LeagueGateway } from "./leagueGateway.js";
 import { LeagueKeeper } from "./LeagueKeeper.js";
+import type { LeagueStore } from "./LeagueStore.js";
 import { LeaguePages } from "./LeaguePages.js";
 import { LeagueService, type LeagueHelp } from "./LeagueService.js";
 import { PostgresLeagueStore } from "./PostgresLeagueStore.js";
 import { RatingRecorder } from "./RatingRecorder.js";
 import { WeekCloser } from "./WeekCloser.js";
 
-export interface LeagueModule {
+export interface LeagueModule extends Pick<LeagueStore, "bestLevelOf"> {
   /** What the gateway attaches: the tables of the league behind the capability `league1`. */
   readonly extension: GatewayExtension;
   /** What `/league` answers. */
@@ -99,6 +100,7 @@ export function mountLeague({
     pages: new LeaguePages({ store, ratings, listLooks, isOn, clock }),
     playing: () => (isOn() ? extension.playing() : []),
     bots: keeper,
+    bestLevelOf: (userId) => store.bestLevelOf(userId),
     rated: (game) => ratings.record(game),
     switched: () => closer.switched(),
     stop: async () => {

@@ -418,5 +418,7 @@ export const et = {
   bonusLevel: "Tase {level}",
   bonusOf: "Tiimi kristalli {level}. tase",
 
-  trophyLeagueChampion: "Jõua liigas kõrgeimale tasemele"
+  trophyLeagueChampion: "Jõua liigas kõrgeimale tasemele",
+
+  fromLeagueTop: "Jõua liigas kõrgeimale tasemele"
 } as const satisfies ShopMessages;

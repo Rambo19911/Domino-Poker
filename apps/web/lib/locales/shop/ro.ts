@@ -418,5 +418,7 @@ export const ro = {
   bonusLevel: "Nivel {level}",
   bonusOf: "Nivelul {level} al cristalului echipei",
 
-  trophyLeagueChampion: "Atinge nivelul maxim al ligii"
+  trophyLeagueChampion: "Atinge nivelul maxim al ligii",
+
+  fromLeagueTop: "Atinge nivelul maxim al ligii"
 } as const satisfies ShopMessages;

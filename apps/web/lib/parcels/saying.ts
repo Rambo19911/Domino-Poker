@@ -38,7 +38,9 @@ const NEW: Readonly<Partial<Record<ThingKind, keyof ParcelsMessages>>> = { title
 /** How a thing was earned, where neither its name nor its reason says it. A trophy says it itself. */
 const EARNED_BY: Readonly<Record<string, (locale: Locale) => string>> = {
   "reward.title.lord-of-doubles": (locale) => shopTexts(locale)("vaultDoubles"),
-  "reward.emblem.club-patron": (locale) => trophyCondition(locale, "trophy.club-patron")
+  "reward.emblem.club-patron": (locale) => trophyCondition(locale, "trophy.club-patron"),
+  "reward.title.grand-champion": (locale) => shopTexts(locale)("fromLeagueTop"),
+  "reward.emblem.domino-league": (locale) => shopTexts(locale)("fromLeagueTop")
 };
 const howEarned = ({ id, kind }: ParcelThing, locale: Locale): string =>
   kind === "trophy" ? trophyCondition(locale, id as TrophyId) : (EARNED_BY[id]?.(locale) ?? parcelTexts(locale)("bossTask"));

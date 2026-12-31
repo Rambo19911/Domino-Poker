@@ -54,6 +54,11 @@ describe("trophies", () => {
     expect(earned({ keptLevels: [10, 20] })).toEqual(["trophy.emerald-keeper", "trophy.sapphire-keeper"]);
   });
 
+  it("who has been on the highest level of the league has its champion's, and nobody one level below it", () => {
+    expect(earned({ leagueBest: 9 })).toEqual([]);
+    expect(earned({ leagueBest: 10 })).toEqual(["trophy.league-champion"]);
+  });
+
   it("the vault counts when its last tile is a relic", () => {
     expect(earned({ bought: RELIC_VAULT })).toContain("trophy.vault-master");
     expect(earned({ bought: RELIC_VAULT.slice(0, -1) })).not.toContain("trophy.vault-master");

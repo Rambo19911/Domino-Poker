@@ -122,6 +122,7 @@ const ratingRow = z
   .object({ user_id: z.string(), week: z.string(), before: integer, online: integer, league: integer })
   .transform((row): league.RatingWeek => ({ userId: row.user_id, week: row.week, before: row.before, online: row.online, league: row.league }));
 const careerRow = z.object({ level: integer, best_level: integer, away: integer, shown_week: z.string().nullable() });
+const bestRow = careerRow.pick({ best_level: true });
 const weekRow = z.object({ week: z.string() }).transform((row) => row.week);
 const countingRow = z.object({ is_counting: z.boolean() });
 const endedRow = z
@@ -307,6 +308,11 @@ export class PostgresLeagueStore implements LeagueStore {
     const last = await lastWeekOf(this.pool, userId);
     const missed = last === null ? [] : await read(this.pool, weekRow, `SELECT week FROM league_weeks WHERE state = 'closed' AND absent_fall = 1 AND week > $1 ORDER BY week`, [last.week]);
     return { level: player.level, bestLevel: player.best_level, away: player.away, shownWeek: player.shown_week, last, missed };
+  }
+
+  async bestLevelOf(userId: string): Promise<number> {
+    const [player] = await read(this.pool, bestRow, `SELECT best_level FROM league_players WHERE user_id = $1`, [userId]);
+    return player?.best_level ?? 0;
   }
 
   async sawWeek(userId: string, week: string): Promise<void> {

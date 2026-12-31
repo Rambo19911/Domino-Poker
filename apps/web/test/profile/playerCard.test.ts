@@ -140,7 +140,7 @@ describe("the player's own card", () => {
 
   it("has room for every trophy there is to earn", async () => {
     profileServer({ ...FULL, trophies: [...TROPHY_IDS] });
-    expect(shown(await opened(theirs())).trophies).toHaveLength(11);
+    expect(shown(await opened(theirs())).trophies).toHaveLength(12);
     expect(SHOWCASE_SIZE, "with fewer, a full card needs a way to say so").toBe(TROPHY_IDS.length);
   });
 

@@ -38,6 +38,7 @@ export const TROPHIES = [
   { id: "trophy.team-founder", name: "Team Founder", condition: "Create a team" },
   { id: "trophy.emerald-keeper", name: "Emerald Keeper", condition: keeperCondition("trophy.emerald-keeper") },
   { id: "trophy.sapphire-keeper", name: "Sapphire Keeper", condition: keeperCondition("trophy.sapphire-keeper") },
+  { id: "trophy.league-champion", name: "League Champion", condition: "Reach the highest level of the league" },
   { id: "trophy.winter-crown", name: "Winter Crown", condition: "Collect all four winter items", hidden: true }
 ] as const satisfies readonly Trophy[];
 

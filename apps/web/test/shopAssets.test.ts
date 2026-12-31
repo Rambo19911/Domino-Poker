@@ -96,6 +96,7 @@ const FILES: readonly ShopFile[] = [
   // Its ring, its crystals, dark and lit, and its splinters: only who meets it, or looks at it in the store, loads them.
   { file: "frame/living-pieces.webp", maxKB: 104, size: [884, 529], alpha: true },
   { file: "title/the-host.webp", maxKB: 16, size: [256, 256], alpha: true },
+  { file: "title/grand-champion.webp", maxKB: 16, size: [256, 256], alpha: true },
   { file: "emblem/classic-master.webp", maxKB: 75, size: [512, 512], alpha: true },
   { file: "emblem/compass.webp", maxKB: 75, size: [512, 512], alpha: true },
   { file: "emblem/constellation.webp", maxKB: 75, size: [512, 512], alpha: true },
@@ -111,6 +112,7 @@ const FILES: readonly ShopFile[] = [
   { file: "emblem/summer.webp", maxKB: 75, size: [512, 512], alpha: true },
   { file: "emblem/amber-oak.webp", maxKB: 75, size: [512, 512], alpha: true },
   { file: "emblem/club-patron.webp", maxKB: 75, size: [512, 512], alpha: true },
+  { file: "emblem/domino-league.webp", maxKB: 75, size: [512, 512], alpha: true },
   { file: "banner/cosmic-club.webp", maxKB: 30, size: [800, 200], alpha: false },
   { file: "banner/art-deco.webp", maxKB: 30, size: [800, 200], alpha: false },
   { file: "banner/highroller.webp", maxKB: 30, size: [800, 200], alpha: false },
@@ -165,6 +167,7 @@ const FILES: readonly ShopFile[] = [
   { file: "trophy/team-founder.webp", maxKB: 40, size: [384, 384], alpha: true },
   { file: "trophy/emerald-keeper.webp", maxKB: 40, size: [384, 384], alpha: true },
   { file: "trophy/sapphire-keeper.webp", maxKB: 40, size: [384, 384], alpha: true },
+  { file: "trophy/league-champion.webp", maxKB: 40, size: [384, 384], alpha: true },
   { file: "sage/apprentice.webp", maxKB: 90, size: [600, 800], alpha: false },
   { file: "sage/tactician.webp", maxKB: 90, size: [600, 800], alpha: false },
   { file: "sage/the-sage.webp", maxKB: 90, size: [600, 800], alpha: false },
@@ -451,7 +454,10 @@ describe("shop art", () => {
     ["reward.back.master-vault", "/assets/shop/back/master-vault.svg"],
     ["reward.emblem.club-patron", "/assets/shop/emblem/club-patron.webp"],
     ["reward.frame.open-house", "/assets/shop/frame/open-house.webp"],
-    ["reward.title.the-host", "/assets/shop/title/the-host.webp"]
+    ["reward.title.the-host", "/assets/shop/title/the-host.webp"],
+    ["reward.title.grand-champion", "/assets/shop/title/grand-champion.webp"],
+    ["reward.emblem.domino-league", "/assets/shop/emblem/domino-league.webp"],
+    ["trophy.league-champion", "/assets/shop/trophy/league-champion.webp"]
   ])("shows %s with %s", (id, path) => {
     expect(artPath(id)).toBe(path);
   });

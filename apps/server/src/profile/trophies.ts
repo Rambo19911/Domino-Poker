@@ -1,4 +1,4 @@
-import { FRIENDS_CONFIG, getStoreItem, KEEPER_TROPHIES, ownedWithGrants, TROPHY_IDS, vaultLevels, vaultSetDone, WEEKLY_TASKS, type RewardFacts, type TrophyId, type WeeklyTask } from "@domino-poker/shared";
+import { FRIENDS_CONFIG, getStoreItem, KEEPER_TROPHIES, ownedWithGrants, reachedLeagueTop, TROPHY_IDS, vaultLevels, vaultSetDone, WEEKLY_TASKS, type RewardFacts, type TrophyId, type WeeklyTask } from "@domino-poker/shared";
 
 import type { ProfileRecord } from "../storage/ProfileStore.js";
 
@@ -33,7 +33,8 @@ const EARNED: Readonly<Record<TrophyId, (facts: TrophyFacts) => boolean>> = {
   "trophy.club-host": ({ friendsPlayed }) => friendsPlayed >= FRIENDS_CONFIG.hostSteps.trophy,
   "trophy.team-founder": ({ hasFoundedTeam }) => hasFoundedTeam,
   "trophy.emerald-keeper": keeps("trophy.emerald-keeper"),
-  "trophy.sapphire-keeper": keeps("trophy.sapphire-keeper")
+  "trophy.sapphire-keeper": keeps("trophy.sapphire-keeper"),
+  "trophy.league-champion": reachedLeagueTop
 };
 
 /** The trophies these facts earn, in the order they are shown. */
