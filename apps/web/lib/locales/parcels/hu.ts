@@ -14,5 +14,7 @@ export const hu = {
   invitedBy: "{name} hívott meg",
   fiveGames: "Lejátszottad az első öt játszmádat",
   crystalLevel: "A kristályotok {level}. szintre lépett",
-  whileMember: "A tiéd, amíg a(z) {team} tagja vagy"
+  whileMember: "A tiéd, amíg a(z) {team} tagja vagy",
+
+  leagueWeek: "Heti liga, {level}. szint: {days} napból {done}"
 } as const satisfies ParcelsMessages;

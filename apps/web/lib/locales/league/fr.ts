@@ -104,5 +104,8 @@ export const fr = {
   rulesHelp: "{sage}, {lightning} et {eye} fonctionnent comme dans les autres parties.",
   rulesRating: "Tout le monde commence avec une cote de {start}. Elle monte lorsque vous faites mieux que prévu face aux autres personnes de votre groupe, ou à une table en ligne de {game} sans bots, et elle baisse lorsque vous faites moins bien. Elle varie au maximum de {limit} en une semaine. Si vous quittez une partie en ligne, cela compte comme la dernière place.",
 
-  bestOfWeek: "Meilleurs de la semaine"
+  bestOfWeek: "Meilleurs de la semaine",
+  groupWaits: "Le groupe est tiré au sort lors de la première partie de la semaine.",
+  bestLevel: "Votre meilleur niveau : {level}",
+  prizeWaits: "Le gain vous attend en cadeau dans le salon."
 } as const satisfies LeagueMessages;

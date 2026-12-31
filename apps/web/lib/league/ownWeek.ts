@@ -67,8 +67,16 @@ export function daysShown({ days, bestWeek }: Pick<OwnWeek, "days" | "bestWeek">
 
 /** The name of a day, which is told as `yyyymmdd` in UTC: its letter over a narrow column, or the whole word. */
 export function weekdayOf(locale: Locale, day: string, style: "narrow" | "long"): string {
-  const at = Date.UTC(Number(day.slice(0, 4)), Number(day.slice(4, 6)) - 1, Number(day.slice(6)));
-  return new Intl.DateTimeFormat(intlLocale(locale), { weekday: style, timeZone: "UTC" }).format(at);
+  return new Intl.DateTimeFormat(intlLocale(locale), { weekday: style, timeZone: "UTC" }).format(momentOf(day));
+}
+
+const momentOf = (day: string): number => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(4, 6)) - 1, Number(day.slice(6)));
+const TO_SUNDAY_MS = 6 * 86_400_000;
+
+/** From when to when a week was, which is named by its Monday: "21 – 27 Dec". */
+export function weekDates(locale: Locale, week: string): string {
+  const monday = momentOf(week);
+  return new Intl.DateTimeFormat(intlLocale(locale), { day: "numeric", month: "short", timeZone: "UTC" }).formatRange(monday, monday + TO_SUNDAY_MS);
 }
 
 /** Points that are added or taken off: "+41", "−12". */

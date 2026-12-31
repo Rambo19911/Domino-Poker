@@ -104,5 +104,8 @@ export const hu = {
   rulesHelp: "{sage}, {lightning} és {eye} ugyanúgy működik, mint a többi játékban.",
   rulesRating: "Mindenki {start} értékszámmal indul. Akkor nő, ha a vártnál jobban teljesítesz a csoportod többi játékosa ellen, vagy egy gépek nélküli online {game} asztalnál, és akkor csökken, ha rosszabbul. Egy hét alatt legfeljebb {limit}-nel változik. Ha kilépsz egy online játszmából, az utolsó helynek számít.",
 
-  bestOfWeek: "A hét legjobbjai"
+  bestOfWeek: "A hét legjobbjai",
+  groupWaits: "A csoportot a hét első játszmájánál sorsoljuk ki.",
+  bestLevel: "Legjobb szinted: {level}",
+  prizeWaits: "A nyeremény ajándékként vár az előcsarnokban."
 } as const satisfies LeagueMessages;

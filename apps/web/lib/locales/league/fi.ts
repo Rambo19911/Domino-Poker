@@ -104,5 +104,8 @@ export const fi = {
   rulesHelp: "{sage}, {lightning} ja {eye} toimivat kuten muissa peleissä.",
   rulesRating: "Jokainen aloittaa luokituksesta {start}. Se nousee, kun pärjäät odotettua paremmin ryhmäsi muita ihmispelaajia vastaan tai {game} -verkkopöydässä ilman botteja, ja laskee, kun pärjäät heikommin. Muutos on viikossa enintään {limit}. Jos poistut verkkopelistä, se lasketaan viimeiseksi sijaksi.",
 
-  bestOfWeek: "Viikon parhaat"
+  bestOfWeek: "Viikon parhaat",
+  groupWaits: "Ryhmä arvotaan viikon ensimmäisessä pelissä.",
+  bestLevel: "Paras tasosi: {level}",
+  prizeWaits: "Palkinto on aulassa lahjana."
 } as const satisfies LeagueMessages;

@@ -14,5 +14,7 @@ export const cs = {
   invitedBy: "Pozvání od hráče {name}",
   fiveGames: "Máte za sebou prvních pět her",
   crystalLevel: "Váš krystal dosáhl úrovně {level}",
-  whileMember: "Patří vám, dokud jste v týmu {team}"
+  whileMember: "Patří vám, dokud jste v týmu {team}",
+
+  leagueWeek: "Týdenní liga, úroveň {level}: {done} z {days} dní"
 } as const satisfies ParcelsMessages;

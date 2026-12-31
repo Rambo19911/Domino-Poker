@@ -109,5 +109,8 @@ export const cs = {
   rulesHelp: "{sage}, {lightning} a {eye} fungují stejně jako v ostatních hrách.",
   rulesRating: "Každý začíná s ratingem {start}. Rating stoupá, když si proti ostatním lidem ve své skupině nebo u online stolu hry {game} bez botů vedete lépe, než se očekávalo, a klesá, když si vedete hůře. Za týden se změní nejvýše o {limit}. Pokud opustíte online hru, počítá se to jako poslední místo.",
 
-  bestOfWeek: "Nejlepší tento týden"
+  bestOfWeek: "Nejlepší tento týden",
+  groupWaits: "Skupina se vylosuje při první hře v týdnu.",
+  bestLevel: "Vaše nejvyšší úroveň: {level}",
+  prizeWaits: "Výhra je v předsíni jako dárek."
 } as const satisfies LeagueMessages;

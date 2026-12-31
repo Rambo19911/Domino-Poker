@@ -9,25 +9,35 @@ import { formatNumber } from "../../lib/text/format";
 import { Dialog } from "../Dialog";
 import { PlayerName } from "../PlayerName";
 import { WinnerGif } from "../WinnerGif";
+import { DayResult } from "./DayResult";
 
 export interface LeagueEndProps {
   /** Null: the last trick has just been played, and the server has not said yet that the day counts. */
   readonly over: LeagueState["over"];
+  /** The day of the game. */
+  readonly day: string;
   /** The table under the window; null: the page has come after the end. */
   readonly table: MpGameTableView | null;
+  /** Whose day it was. */
+  readonly token: string | null;
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly t: LeagueTexts;
   readonly onClose: () => void;
 }
 
-/** How the day's game ended: the places of the four, or a word why there are none. */
-export function LeagueEnd({ over, table, labels, locale, t, onClose }: LeagueEndProps) {
+/** How the day's game ended: the places of the four, or a word why there are none, and what it has brought to the week. */
+export function LeagueEnd({ over, day, table, token, labels, locale, t, onClose }: LeagueEndProps) {
   const isPlayedOut = table?.phase === "gameEnd";
+  // Without points the day was over before the game.
+  const hasCounted = isPlayedOut || over?.points !== undefined;
   return (
-    <Dialog ariaLabelledBy="league-end-title" className={`alertDialog ${isPlayedOut ? "summaryDialog" : ""}`} onEscape={onClose}>
+    <Dialog ariaLabelledBy="league-end-title" className={`alertDialog leagueEnd ${isPlayedOut ? "summaryDialog" : ""}`} onEscape={onClose}>
       <h2 id="league-end-title">{isPlayedOut ? labels.gameOver : t("title")}</h2>
-      {isPlayedOut ? <Places table={table} labels={labels} locale={locale} /> : <Said points={over?.points} t={t} />}
+      <div className="leagueEndParts">
+        {isPlayedOut ? <Places table={table} labels={labels} locale={locale} /> : <p>{t(hasCounted ? "alreadyPlayed" : "dayOver")}</p>}
+        {hasCounted ? <DayResult day={day} token={token} labels={labels} locale={locale} t={t} /> : null}
+      </div>
       <div className="dialogActions">
         <button className="primaryButton" type="button" onClick={onClose}>
           {labels.ok}
@@ -37,22 +47,11 @@ export function LeagueEnd({ over, table, labels, locale, t, onClose }: LeagueEnd
   );
 }
 
-/** Without points the day was over before the game. */
-function Said({ points, t }: { readonly points: number | undefined; readonly t: LeagueTexts }) {
-  if (points === undefined) return <p>{t("dayOver")}</p>;
-  return (
-    <>
-      <p>{t("alreadyPlayed")}</p>
-      <p className="leaguePoints">{t("todayResult", { points: t("points", { count: points }) })}</p>
-    </>
-  );
-}
-
 function Places({ table: { seats, standingsSeatOrder }, labels, locale }: { readonly table: MpGameTableView; readonly labels: AppStrings; readonly locale: Locale }) {
   const nameOf = (seat: MpTableSeat): string => seatLabel(seat.displayId, seat.isAI, seat.gameSeatIndex, labels);
   const ranked = standingsSeatOrder.flatMap((index) => seats.filter(({ gameSeatIndex }) => gameSeatIndex === index));
   return (
-    <>
+    <div>
       <div className="winnerBanner">
         {labels.winner}: {ranked.slice(0, 1).map(nameOf)}
       </div>
@@ -67,6 +66,6 @@ function Places({ table: { seats, standingsSeatOrder }, labels, locale }: { read
           </div>
         ))}
       </dl>
-    </>
+    </div>
   );
 }

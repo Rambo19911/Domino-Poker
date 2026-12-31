@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { LatestAnswer, useLatestAnswer } from "../friends/latestAnswer";
 import { useLiveConnection } from "../live/LiveConnection";
+import type { SharedConnection } from "../live/sharedConnection";
 import { jitteredDelay } from "../mp/MultiplayerClient";
 
 /** `ahead`: by so many milliseconds the server's clock was before this page's when the answer came. */
@@ -35,8 +36,8 @@ export interface LeagueNow {
 
 /**
  * The player's week and their group, for the league's window and its table: asked for as the reader comes, and again when
- * the server says on the games' line that the day is over, when an answer says that something is still counted, when the
- * day ends, and when the league is switched on or off.
+ * the server says on the games' line that the day is over, when that line is back after a break, when an answer says that
+ * something is still counted or does not come, when the day ends, and when the league is switched on or off.
  */
 export function useLeague(token: string | null): LeagueNow {
   const mine = useLatestAnswer(myLeague, token, isSwitched);
@@ -47,12 +48,26 @@ export function useLeague(token: string | null): LeagueNow {
   useEffect(() => connection?.onLeagueFrame((frame) => {
     if (league.serverMessageSchema.safeParse(frame).data?.type === "LEAGUE_OVER") refresh();
   }), [connection, refresh]);
+  useAfterBreak(connection, refresh);
 
   const me = mine.said;
   const ahead = me?.ahead ?? 0;
   const now = useCallback(() => Date.now() + ahead, [ahead]);
-  useAskAgain(me, refresh);
+  useAskAgain(me, mine.hasFailed || ours.hasFailed, refresh);
   return { me, group: ours.said, hasFailed: mine.hasFailed, now, refresh };
+}
+
+/** What was told while the line was broken nobody has heard. */
+function useAfterBreak(connection: SharedConnection | null, refresh: () => void): void {
+  useEffect(() => {
+    let isBroken = false;
+    return connection?.onLink((link) => {
+      if (link === "lost") isBroken = true;
+      if (link !== "open" || !isBroken) return;
+      isBroken = false;
+      refresh();
+    });
+  }, [connection, refresh]);
 }
 
 const isSwitched = ({ type }: { readonly type: string }): boolean => type === "SOCIAL_SWITCHES";
@@ -64,16 +79,17 @@ const useBoth = (one: () => void, other: () => void): (() => void) =>
   }, [one, other]);
 
 /** Asks when what is known is no longer so, as often as that is needed. */
-function useAskAgain(me: MyLeagueNow | null, refresh: () => void): void {
+function useAskAgain(me: MyLeagueNow | null, hasFailed: boolean, refresh: () => void): void {
   const [times, setTimes] = useState(0);
   useEffect(() => {
-    if (me === null) return undefined;
+    const holds = hasFailed ? 0 : me && holdsFor(me);
+    if (holds === null) return undefined;
     const timer = setTimeout(() => {
       refresh();
       setTimes(times + 1);
-    }, holdsFor(me) + jitteredDelay(ASK_AGAIN_MS, Math.random()));
+    }, holds + jitteredDelay(ASK_AGAIN_MS, Math.random()));
     return () => clearTimeout(timer);
-  }, [me, times, refresh]);
+  }, [me, hasFailed, times, refresh]);
 }
 
 /** For so long nothing of it changes by itself. */

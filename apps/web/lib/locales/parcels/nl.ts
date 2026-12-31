@@ -14,5 +14,7 @@ export const nl = {
   invitedBy: "{name} heeft je uitgenodigd",
   fiveGames: "Je hebt je eerste vijf potjes gespeeld",
   crystalLevel: "Jullie kristal heeft level {level} bereikt",
-  whileMember: "Van jou zolang je bij {team} zit"
+  whileMember: "Van jou zolang je bij {team} zit",
+
+  leagueWeek: "Weekcompetitie, level {level}: {done} van de {days} dagen"
 } as const satisfies ParcelsMessages;

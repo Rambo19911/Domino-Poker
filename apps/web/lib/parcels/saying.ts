@@ -1,9 +1,10 @@
-import { parcelThing, type Parcel, type ParcelThing, type ParcelWhy, type ThingKind, type TrophyId } from "@domino-poker/shared";
+import { league, parcelThing, type Parcel, type ParcelThing, type ParcelWhy, type ThingKind, type TrophyId } from "@domino-poker/shared";
 
 import type { ParcelReward } from "../../components/parcels/ParcelWords";
 import { friendTexts, type FriendTexts } from "../friends/texts";
 import type { Locale } from "../i18n";
 import type { ParcelsMessages } from "../locales/parcels/types";
+import { weekDates } from "../league/ownWeek";
 import { trophyCondition } from "../profile/trophyTexts";
 import { picturePath } from "../store/shopArt";
 import { shopTexts } from "../store/texts";
@@ -26,7 +27,9 @@ const WORDS: { readonly [Of in Exclude<ParcelWhy["of"], "newThing">]: (why: Extr
   fiveGames: (_why, { parcels }) => parcels("fiveGames"),
   bonusCame: ({ name }, { friends }) => friends("bonusCame", { name }),
   friendsPlay: ({ count }, { friends }) => friends("rewardCame", { count }),
-  crystalBack: ({ level }, { parcels }) => parcels("crystalLevel", { level })
+  crystalBack: ({ level }, { parcels }) => parcels("crystalLevel", { level }),
+  // More days than the prize asks for bring no more.
+  leagueWeek: ({ level, days }, { parcels }) => parcels("leagueWeek", { level, done: Math.min(days, league.LEAGUE_CONFIG.prizeDays), days: league.LEAGUE_CONFIG.prizeDays })
 };
 
 /** What a thing is, where nothing else is said of it. Without a word here it is one of those that say which team's crystal opened them. */
@@ -46,12 +49,16 @@ const reasonIn = (why: Exclude<ParcelWhy, { readonly of: "newThing" }>, tongue: 
 /** What came and what for, in a language. */
 export type Saying = (locale: Locale) => ParcelReward;
 
+/** What else there is to say of coins: whose crystal it was, for they may be in another team by now, and which week, for the prizes of two may wait. */
+function noteOf(why: ParcelWhy, locale: Locale): { readonly note?: string } {
+  if (why.of === "crystalBack") return { note: why.team };
+  return why.of === "leagueWeek" ? { note: weekDates(locale, why.week) } : {};
+}
+
 /** Undefined for a thing this page does not know or has no words for: it waits for a newer one. */
 export function sayingOf({ coins, item, why }: Parcel): Saying | undefined {
   const tongueOf = (locale: Locale): Tongue => ({ parcels: parcelTexts(locale), friends: friendTexts(locale) });
-  // Whose crystal it was: they may be in another team by now.
-  const whose = why.of === "crystalBack" ? { note: why.team } : {};
-  if (item === null) return why.of === "newThing" ? undefined : (locale) => ({ coins, why: reasonIn(why, tongueOf(locale)), ...whose });
+  if (item === null) return why.of === "newThing" ? undefined : (locale) => ({ coins, why: reasonIn(why, tongueOf(locale)), ...noteOf(why, locale) });
   const thing = parcelThing(item);
   if (thing === undefined) return undefined;
   const picture = picturePath(item);

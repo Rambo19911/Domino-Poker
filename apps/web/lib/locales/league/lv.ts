@@ -109,5 +109,8 @@ export const lv = {
   rulesHelp: "{sage}, {lightning} un {eye} darbojas tāpat kā citās spēlēs.",
   rulesRating: "Visi sāk ar reitingu {start}. Tas ceļas, ja pret citiem spēlētājiem savā grupā vai pie tiešsaistes {game} galda bez botiem tev veicas labāk, nekā gaidīts, un krītas, ja sliktāk. Nedēļā tas mainās ne vairāk kā par {limit}. Ja pamet tiešsaistes spēli, tā skaitās kā pēdējā vieta.",
 
-  bestOfWeek: "Nedēļas labākie"
+  bestOfWeek: "Nedēļas labākie",
+  groupWaits: "Grupu izlozē līdz ar nedēļas pirmo spēli.",
+  bestLevel: "Tavs labākais līmenis: {level}",
+  prizeWaits: "Balva ir lobijā kā dāvana."
 } as const satisfies LeagueMessages;

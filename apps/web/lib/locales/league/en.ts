@@ -103,5 +103,8 @@ export const en = {
   rulesHelp: "{sage}, {lightning} and {eye} work as in other games.",
   rulesRating: "Everybody starts with a rating of {start}. It goes up when you do better than expected against the other people in your group, or at an online table of {game} without bots, and down when you do worse. It moves by at most {limit} in a week. If you leave an online game, it counts as last place.",
 
-  bestOfWeek: "Best of the week"
+  bestOfWeek: "Best of the week",
+  groupWaits: "The group is drawn with the first game of the week.",
+  bestLevel: "Your best level: {level}",
+  prizeWaits: "The prize is in the lobby as a gift."
 } as const;

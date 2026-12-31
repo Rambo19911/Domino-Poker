@@ -14,5 +14,7 @@ export const ro = {
   invitedBy: "{name} te-a invitat",
   fiveGames: "Ai jucat primele tale cinci partide",
   crystalLevel: "Cristalul vostru a ajuns la nivelul {level}",
-  whileMember: "Îți aparține cât timp ești în {team}"
+  whileMember: "Îți aparține cât timp ești în {team}",
+
+  leagueWeek: "Liga săptămânală, nivelul {level}: {done} din {days} zile"
 } as const satisfies ParcelsMessages;

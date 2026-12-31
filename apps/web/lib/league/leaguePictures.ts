@@ -18,11 +18,16 @@ export function climbTo(level: number): string {
   return `${FOLDER}/${MELTED[level] ?? `L${level + 9}-${tileOf(level - 1)}-to-${tileOf(level)}`}.avif`;
 }
 
+/** How long that takes, in milliseconds. */
+export const climbLasts = (level: number): number => (MELTED[level] === undefined ? 1_500 : 2_500);
+
 const two = (nr: number): string => String(nr).padStart(2, "0");
 const tileOf = (level: number): string => LEAGUE_LEVELS[level - 1]!.tile;
 
 /** The league's own mark, half clear. */
 export const LEAGUE_EMBLEM = `${FOLDER}/L22-league.webp`;
+/** Leaves of gold for who has won the group: a clear round of 0.63 of its half-width, whose middle is at 0.466 of the height. */
+export const LAUREL = `${FOLDER}/L24-laurel.avif`;
 /** The three places of the best of a group, with nobody on them. */
 export const PEDESTAL = `${FOLDER}/L20-pedestal.avif`;
 /** A column of the stairs, longer than the highest of them. Its strip of glass is clear and has the colour of what lies under it. */

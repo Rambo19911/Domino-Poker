@@ -48,6 +48,8 @@ class Server {
 }
 
 const boxes = () => world.rows("SELECT user_id, ref, kind, coins::int AS coins FROM parcels WHERE reason = 'league_reward' ORDER BY user_id, ref");
+/** What each says as it opens. */
+const reasons = async () => Object.fromEntries((await world.rows("SELECT user_id, params::json AS why FROM parcels WHERE reason = 'league_reward'")).map((row) => [row.user_id, row.why]));
 const paidInto = async () => (await world.rows("SELECT user_id, ref, delta FROM coin_ledger WHERE reason = 'league_reward' ORDER BY user_id, ref")).map((row) => [row.user_id, row.ref, row.delta]);
 const unpaid = async () => (await world.rows("SELECT COUNT(*)::int AS n FROM league_entries WHERE reward > 0 AND paid_at IS NULL"))[0]!.n;
 const levels = async () => Object.fromEntries((await world.rows("SELECT user_id, level FROM league_players")).map((row) => [row.user_id, row.level]));
@@ -140,6 +142,19 @@ describeIfPostgres("the end of a week at a server (real PostgreSQL)", () => {
       await new Server(world.stores[0], MONDAY).closer.round();
       expect(await paidInto()).toEqual(PAID);
       expect(await Promise.all(BOXES.map(({ user_id: userId }) => openAll(userId)))).toEqual([0, 0, 0]);
+    });
+
+    it("says of which week it is, with the level of that week and the days that were finished: all of them, though five bring the whole prize", async () => {
+      await playWeek();
+      await new Server(world.stores[0], MONDAY).closer.round();
+      expect(await levels()).toMatchObject({ ann: 4, cid: 5 });
+      expect(await reasons()).toEqual({
+        ann: { of: "leagueWeek", week: WEEK, level: 3, days: 6 },
+        bob: { of: "leagueWeek", week: WEEK, level: 3, days: 1 },
+        cid: { of: "leagueWeek", week: WEEK, level: 6, days: 2 }
+      });
+      const [laid] = await new ParcelStore(world.storage).waiting("ann", [], 1);
+      expect(laid).toMatchObject({ coins: 15_000, why: { of: "leagueWeek", week: WEEK, days: 6 } });
     });
 
     it("a server that dies after any statement on the way leaves nothing unpaid and nothing paid twice", async () => {

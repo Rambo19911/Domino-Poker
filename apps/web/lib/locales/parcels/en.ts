@@ -13,5 +13,7 @@ export const en = {
   invitedBy: "{name} invited you",
   fiveGames: "You have played your first five games",
   crystalLevel: "Your crystal reached level {level}",
-  whileMember: "Yours while you are in {team}"
+  whileMember: "Yours while you are in {team}",
+
+  leagueWeek: "Weekly League, level {level}: {done} of {days} days"
 } as const;

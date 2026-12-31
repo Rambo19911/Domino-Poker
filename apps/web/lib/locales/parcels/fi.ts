@@ -14,5 +14,7 @@ export const fi = {
   invitedBy: "{name} kutsui sinut",
   fiveGames: "Olet pelannut ensimmäiset viisi peliäsi",
   crystalLevel: "Kristallinne nousi tasolle {level}",
-  whileMember: "Sinun niin kauan kuin olet joukkueessa {team}"
+  whileMember: "Sinun niin kauan kuin olet joukkueessa {team}",
+
+  leagueWeek: "Viikkoliiga, taso {level}: {done}/{days} päivää"
 } as const satisfies ParcelsMessages;

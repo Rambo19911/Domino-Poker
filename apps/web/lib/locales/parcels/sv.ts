@@ -14,5 +14,7 @@ export const sv = {
   invitedBy: "{name} bjöd in dig",
   fiveGames: "Du har spelat dina fem första partier",
   crystalLevel: "Er kristall nådde nivå {level}",
-  whileMember: "Tillhör dig så länge du är med i {team}"
+  whileMember: "Tillhör dig så länge du är med i {team}",
+
+  leagueWeek: "Veckoligan, nivå {level}: {done} av {days} dagar"
 } as const satisfies ParcelsMessages;

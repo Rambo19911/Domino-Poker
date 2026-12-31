@@ -104,5 +104,8 @@ export const nl = {
   rulesHelp: "{sage}, {lightning} en {eye} werken net als in andere potjes.",
   rulesRating: "Iedereen begint met een rating van {start}. Deze stijgt als je het beter doet dan verwacht tegen de andere mensen in je groep, of aan een online tafel van {game} zonder bots, en daalt als je het slechter doet. De rating verandert met hoogstens {limit} per week. Als je een online potje verlaat, telt dat als de laatste plaats.",
 
-  bestOfWeek: "De besten van de week"
+  bestOfWeek: "De besten van de week",
+  groupWaits: "De groep wordt geloot bij het eerste potje van de week.",
+  bestLevel: "Je hoogste level: {level}",
+  prizeWaits: "De prijs staat als cadeau in de lobby."
 } as const satisfies LeagueMessages;

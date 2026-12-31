@@ -1,12 +1,14 @@
-import type { league } from "@domino-poker/shared";
-import { expect, test, type Page } from "@playwright/test";
+import type { league, Parcel } from "@domino-poker/shared";
+import { expect, type Page } from "@playwright/test";
 
 import { locales, type Locale } from "../../apps/web/lib/i18n";
 import { leagueTexts } from "../../apps/web/lib/league/texts";
 import { daysOf, groupOf, myLeague, newcomer, NOT_DRAWN, personRow, todayCounted, type Open } from "../../apps/web/test/league/answers";
 import { keyOf } from "../../apps/web/test/publicKey";
+import { endOf, HALF_A_DAY, TODAY } from "../../apps/web/test/league/leagueServer";
 import { serverPort } from "./ports";
 import { mockSocial } from "./social-mocks";
+import { test } from "./strong-computer";
 
 // The league's window as it stands in a browser: whatever the language and the size of the screen, no word lies on another
 // and none is cut off.
@@ -26,14 +28,25 @@ const LONG: Said = [myLeague({ points: 1_203, bestWeek: 1_212, standing: { place
 const OVER: Said = [myLeague({ points: 482, days: daysOf([118, 131, 96], todayCounted(137)) }), groupOf(23, { isOver: true })];
 
 /** The page of an account whose league the server tells so, by a clock that is right. */
-async function open(page: Page, [me, group]: Said, language: Locale = "en"): Promise<void> {
+async function open(page: Page, said: Said, language: Locale = "en"): Promise<void> {
+  await answer(page, said, language);
+  await page.goto("/#league");
+  await page.reload();
+  await expect(page.locator(".lgStairs")).toBeVisible({ timeout: 60_000 });
+}
+
+/** The server remembers which week was seen. */
+async function answer(page: Page, [me, group]: Said, language: Locale, parcels: readonly Parcel[] = []): Promise<void> {
   const late = Date.now() - me.serverNow;
+  let closed = me.closed;
   const answers: Readonly<Record<string, unknown>> = {
     "/auth/me": { user: { id: "league-e2e", publicKey: keyOf("league-e2e"), username: "Marta", avatar: "avatar-01" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 5_000, language },
     "/store/owned": { owned: [] },
     "/store/loadout": { loadout: {}, public: {}, saved: true },
     "/league/me": { ...me, serverNow: me.serverNow + late, dayEndsAt: me.dayEndsAt + late, weekEndsAt: me.weekEndsAt + late },
-    "/league/group": group
+    "/league/group": group,
+    "/league/seen": { read: true },
+    "/parcels": { parcels }
   };
   await page.addInitScript((locale) => {
     localStorage.setItem("domino-poker-auth-token", "e2e");
@@ -43,18 +56,17 @@ async function open(page: Page, [me, group]: Said, language: Locale = "en"): Pro
   await page.route(
     (url) => Number(url.port) === serverPort,
     (route) => {
-      const answer = answers[new URL(route.request().url()).pathname];
-      return route.fulfill({ status: answer === undefined ? 404 : 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type" }, body: JSON.stringify(answer ?? {}) });
+      const [path, isPost] = [new URL(route.request().url()).pathname, route.request().method() === "POST"];
+      if (path === "/league/seen" && isPost) closed = null;
+      const said = path === "/league/me" ? { ...(answers[path] as Open), closed } : answers[path];
+      return route.fulfill({ status: said === undefined ? 404 : 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type" }, body: JSON.stringify(said ?? {}) });
     }
   );
-  await page.goto("/#league");
-  await page.reload();
-  await expect(page.locator(".lgStairs")).toBeVisible({ timeout: 60_000 });
 }
 
 /** Words that lie on others, are cut off, or stand outside of the window. */
-const faults = (page: Page): Promise<string[]> =>
-  page.locator(".leagueDialog").evaluate((window) => {
+const faults = (page: Page, dialog = ".leagueDialog"): Promise<string[]> =>
+  page.locator(dialog).evaluate((window) => {
     const words: { readonly text: string; readonly box: DOMRect }[] = [];
     const found: string[] = [];
     const rim = window.getBoundingClientRect();
@@ -69,7 +81,7 @@ const faults = (page: Page): Promise<string[]> =>
     const texts = document.createTreeWalker(window, NodeFilter.SHOW_TEXT);
     for (let node = texts.nextNode(); node !== null; node = texts.nextNode()) {
       const [part, text] = [node.parentElement!, node.textContent!.trim()];
-      if (text === "") continue;
+      if (text === "" || part.closest(".srOnly") !== null) continue;
       const range = document.createRange();
       range.selectNodeContents(node);
       for (const whole of range.getClientRects()) {
@@ -163,4 +175,143 @@ test("Play leads to the table, and the browser's Back from there to the window",
   await page.keyboard.press("Escape");
   await expect(window).toHaveCount(0);
   await expect.poll(() => new URL(page.url()).hash).toBe("");
+});
+
+/** In a window that is there to be read at one look: nothing of it needs to be scrolled to either. */
+async function allInSight(page: Page, dialog: string): Promise<string[]> {
+  const hidden = await page.locator(dialog).evaluate((window) => window.scrollHeight - window.clientHeight);
+  return [...(hidden > 0 ? [`${hidden} px are out of sight`] : []), ...(await faults(page, dialog))];
+}
+
+// ---- how the week has ended ----
+
+type Closed = NonNullable<Open["closed"]>;
+const LAST_WEEK = "20261221";
+const RESULT: NonNullable<Closed["result"]> = {
+  week: LAST_WEEK, level: 9, newLevel: 10, outcome: "up", place: 1, people: 25, hasWon: true, points: 1_203, isBest: true,
+  prize: { done: 5, days: 5, earned: 100_000, whole: 100_000 }, topWeeks: 12, rating: { now: 1_012, change: 12 }
+};
+const PRIZE: Parcel = { ref: "p", kind: "egg", coins: 100_000, item: null, why: { of: "leagueWeek", week: LAST_WEEK, level: 9, days: 7 } };
+/** The weeks with the most to say, each of its kind. */
+const WEEKS = {
+  up: [10, { week: LAST_WEEK, result: RESULT, away: null }],
+  heldBack: [7, { week: LAST_WEEK, result: { ...RESULT, level: 7, newLevel: 7, outcome: "heldBack", place: 6, hasWon: false }, away: null }],
+  down: [6, { week: LAST_WEEK, result: { ...RESULT, level: 7, newLevel: 6, outcome: "down", place: 21, hasWon: false, isBest: false, topWeeks: 0 }, away: null }],
+  away: [6, { week: "20270118", result: { ...RESULT, level: 7, newLevel: 8 }, away: { weeks: 12, from: 8, to: 6 } }]
+} as const satisfies Readonly<Record<string, readonly [number, Closed]>>;
+const weekEnd = (page: Page) => page.locator(".weekEnd");
+
+async function openAfter(page: Page, week: keyof typeof WEEKS, language: Locale = "en"): Promise<void> {
+  const [level, closed] = WEEKS[week];
+  await answer(page, [myLeague({ level, bestLevel: Math.max(8, level), closed }), groupOf(23)], language, [PRIZE]);
+  // A page that is loaded twice may have shown it the first time.
+  await page.goto("about:blank");
+  await page.goto("/#league");
+  await expect(weekEnd(page)).toBeVisible({ timeout: 60_000 });
+}
+
+for (const size of [COMPUTER, NARROW]) {
+  test(`every word of a week that has ended is in sight in every language at ${size.width} px`, async ({ page }) => {
+    test.setTimeout(400_000);
+    await page.setViewportSize(size);
+    await mockSocial(page);
+    const found: string[] = [];
+    for (const { code } of locales) {
+      for (const week of ["up", "heldBack", "down", "away"] as const) {
+        await openAfter(page, week, code);
+        await expect(weekEnd(page).locator(".wePrize small")).toBeVisible();
+        found.push(...(await allInSight(page, ".weekEnd")).map((fault) => `${code}, ${week}: ${fault}`));
+      }
+    }
+    expect(found).toEqual([]);
+  });
+}
+
+test("the end of a week is shown once, and the league is behind it", async ({ page }) => {
+  await page.setViewportSize(COMPUTER);
+  await openAfter(page, "down");
+  await expect(page.locator(".leagueDialog")).toHaveCount(0);
+  await expect(async () => {
+    await weekEnd(page).getByRole("button", { name: "Continue" }).click({ timeout: 1_000 });
+    await expect(weekEnd(page)).toHaveCount(0, { timeout: 2_000 });
+  }).toPass();
+  await expect(page.locator(".leagueDialog .lgStairs")).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".lgStairs")).toBeVisible({ timeout: 60_000 });
+  await expect(weekEnd(page)).toHaveCount(0);
+});
+
+// ---- the result of the day ----
+
+/** The page at the end of today's game, whose points are counted. */
+async function openDayEnd(page: Page, language: Locale = "en"): Promise<void> {
+  await answer(page, [myLeague({ points: 464, days: daysOf([118, 131, 96], todayCounted(119)) }), groupOf(23, { isOver: true })], language);
+  await page.goto("/");
+  await page.evaluate((endsAt) => sessionStorage.setItem("domino-poker-screen", `league-table ${endsAt}`), Date.now() + HALF_A_DAY);
+  await page.reload();
+  await expect(page.locator(".lgResult")).toBeVisible({ timeout: 60_000 });
+}
+
+/** The league's line, at a game that is over. */
+const endTheGame = (page: Page): Promise<void> =>
+  page.routeWebSocket(
+    (url) => Number(url.port) === serverPort && url.pathname === "/ws",
+    (ws) => {
+      const send = (message: object): void => ws.send(JSON.stringify(message));
+      ws.onMessage((data) => {
+        const { type, clientTime } = JSON.parse(String(data)) as { readonly type: string; readonly clientTime?: number };
+        if (type === "HELLO") send({ type: "WELCOME", sessionId: "e2e", playerId: "e2e", displayId: "#1", reconnectToken: "e2e", serverNow: Date.now() });
+        if (type === "PING") send({ type: "PONG", clientTime, serverNow: Date.now() });
+        if (type !== "LEAGUE_OPEN") return;
+        send({ type: "LEAGUE_TABLE", day: TODAY, serverNow: Date.now(), dayEndsAt: Date.now() + HALF_A_DAY, view: endOf(41) });
+        send({ type: "LEAGUE_OVER", day: TODAY, points: 41 });
+      });
+    }
+  );
+
+for (const size of [COMPUTER, NARROW]) {
+  test(`every word of the day's result is in sight in every language at ${size.width} px`, async ({ page }) => {
+    test.setTimeout(400_000);
+    await page.setViewportSize(size);
+    await mockSocial(page);
+    await endTheGame(page);
+    const found: string[] = [];
+    for (const { code } of locales) {
+      await openDayEnd(page, code);
+      await expect(page.locator(".lgNear [aria-current]")).toBeVisible();
+      found.push(...(await allInSight(page, ".leagueEnd")).map((fault) => `${code}: ${fault}`));
+    }
+    expect(found).toEqual([]);
+  });
+}
+
+test.describe("where things may move", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
+  test("the medal of the new level comes out of the old one and stays where it was, and then the words come", async ({ page }) => {
+    await page.setViewportSize(COMPUTER);
+    await openAfter(page, "up");
+    const medal = weekEnd(page).locator('[data-at="own"] .weMedal');
+    await expect(weekEnd(page).locator(".liveFilm")).toBeVisible();
+    const before = await medal.boundingBox();
+    await expect(weekEnd(page).getByRole("button", { name: "Continue" })).toBeHidden();
+    await expect(weekEnd(page).getByRole("heading", { name: "You go up to level 10" })).toBeVisible({ timeout: 10_000 });
+    expect(await medal.boundingBox()).toEqual(before);
+    await expect(weekEnd(page).locator(".liveFilm")).toHaveCount(0);
+  });
+
+  test("the own row goes to its new place, and stands there", async ({ page }) => {
+    await page.setViewportSize(COMPUTER);
+    await mockSocial(page);
+    await endTheGame(page);
+    await openDayEnd(page);
+    const own = page.locator(".lgNear [aria-current]");
+    await expect(page.locator(".lgNear [data-moves] [aria-current]")).toHaveCount(1);
+    const top = async (): Promise<number> => (await own.boundingBox())!.y;
+    const first = await top();
+    await expect(page.locator(".lgResult b")).toHaveText("119");
+    await expect.poll(async () => first - (await top())).toBeGreaterThan(60);
+    await expect.poll(() => own.evaluate((row) => row.getAnimations({ subtree: true }).filter(({ playState }) => playState === "running").length)).toBe(0);
+    expect(await faults(page, ".leagueEnd")).toEqual([]);
+  });
 });

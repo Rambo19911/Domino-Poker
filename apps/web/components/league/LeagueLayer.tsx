@@ -6,9 +6,10 @@ import { useMemo, type CSSProperties, type ReactNode } from "react";
 import { ordinal } from "../../lib/cup/ordinal";
 import type { AppStrings, Locale } from "../../lib/i18n";
 import { COLUMN, LEAGUE_EMBLEM } from "../../lib/league/leaguePictures";
-import { daysShown, gaugeOf, goalOf, signed, weekdayOf, type DayShown, type Goal, type LeagueDay, type OwnWeek } from "../../lib/league/ownWeek";
+import { daysShown, gaugeOf, goalOf, weekdayOf, type DayShown, type Goal, type LeagueDay, type OwnWeek } from "../../lib/league/ownWeek";
 import { leagueTexts, type LeagueTexts } from "../../lib/league/texts";
 import { useLeague, type LeagueNow } from "../../lib/league/useLeague";
+import { useWeekEnd } from "../../lib/league/useWeekEnd";
 import { useSwitches } from "../../lib/switches/useSwitches";
 import { withNodes } from "../../lib/teams/withNodes";
 import { formatNumber } from "../../lib/text/format";
@@ -21,7 +22,10 @@ import { PlayerWindows } from "../profile/PlayerWindows";
 import { Button } from "../ui/Button";
 import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
-import { botName, LeagueGroup } from "./LeagueGroup";
+import { Presence } from "../usePresence";
+import { Sum } from "./DayResult";
+import { LeagueGroup } from "./LeagueGroup";
+import { WeekEnd } from "./WeekEnd";
 
 const { LEAGUE_CONFIG, LEAGUE_LEVELS } = league;
 
@@ -35,43 +39,62 @@ export interface LeagueLayerProps {
   readonly onClose: () => void;
 }
 
-/** The weekly league: the ten levels as stairs, the player's week under them, and their group beside it. */
+/** The weekly league: the ten levels as stairs, the player's week under them, and their group beside it. How the last week ended comes first, once. */
 export function LeagueLayer({ token, audio, labels, locale, onPlay, onClose }: LeagueLayerProps) {
   const t = useMemo(() => leagueTexts(locale), [locale]);
   const now = useLeague(token);
-  const { me } = now;
+  const { shown: ended, isAsked, onDone } = useWeekEnd(now, token);
   const playClick = (): void => audio.play("uiClick");
   const press = (go: () => void) => (): void => {
     playClick();
     go();
   };
-  const week = me?.status === "open" ? me : null;
   return (
     <PlayerWindows labels={labels} playClick={playClick} inPlace>
-      <Dialog ariaLabelledBy="league-title" className="leagueDialog" onEscape={press(onClose)}>
-        <header className="lgHead">
-          <h2 id="league-title">{t("title")}</h2>
-          {week === null ? null : <p>{timed(t("endsIn"), week.weekEndsAt, now.now, locale)}</p>}
-          <IconButton label={labels.close} onClick={press(onClose)}>
-            <CloseIcon />
-          </IconButton>
-        </header>
-        {week === null ? (
-          <Unknown now={now} t={t} retry={<Button variant="secondary" onClick={press(now.refresh)}>{labels.leaderboardRetry}</Button>} />
-        ) : (
-          <div className="lgPane">
-            <Standing week={week} locale={locale} t={t} />
-            <Stairs level={week.level} t={t} />
-            <section className="lgBand">
-              <Points week={week} locale={locale} t={t} />
-              <Days week={week} locale={locale} t={t} />
-              <Today week={week} now={now.now} labels={labels} locale={locale} t={t} onPlay={onPlay === undefined ? undefined : press(onPlay)} />
-            </section>
-            <LeagueGroup rows={now.group?.rows ?? null} labels={labels} locale={locale} t={t} />
-          </div>
-        )}
-      </Dialog>
+      <Presence open={ended !== null}>
+        {ended && <WeekEnd ended={ended} token={token} playClick={playClick} labels={labels} locale={locale} t={t} onDone={press(onDone)} />}
+      </Presence>
+      {ended === null ? <League now={now} isAsked={isAsked} press={press} labels={labels} locale={locale} t={t} onPlay={onPlay} onClose={onClose} /> : null}
     </PlayerWindows>
+  );
+}
+
+interface LeagueProps extends Pick<LeagueLayerProps, "labels" | "locale" | "onPlay" | "onClose"> {
+  readonly now: LeagueNow;
+  /** The end of the last week may have to be shown first. */
+  readonly isAsked: boolean;
+  /** With the sound of a press. */
+  readonly press: (go: () => void) => () => void;
+  readonly t: LeagueTexts;
+}
+
+function League({ now, isAsked, press, labels, locale, t, onPlay, onClose }: LeagueProps) {
+  const { me } = now;
+  const week = me?.status === "open" && !isAsked ? me : null;
+  return (
+    <Dialog ariaLabelledBy="league-title" className="leagueDialog" onEscape={press(onClose)}>
+      <header className="lgHead">
+        <h2 id="league-title">{t("title")}</h2>
+        {week === null ? null : <p>{timed(t("endsIn"), week.weekEndsAt, now.now, locale)}</p>}
+        <IconButton label={labels.close} onClick={press(onClose)}>
+          <CloseIcon />
+        </IconButton>
+      </header>
+      {week === null ? (
+        <Unknown now={now} t={t} retry={<Button variant="secondary" onClick={press(now.refresh)}>{labels.leaderboardRetry}</Button>} />
+      ) : (
+        <div className="lgPane">
+          <Standing week={week} locale={locale} t={t} />
+          <Stairs level={week.level} t={t} />
+          <section className="lgBand">
+            <Points week={week} locale={locale} t={t} />
+            <Days week={week} locale={locale} t={t} />
+            <Today week={week} now={now.now} labels={labels} locale={locale} t={t} onPlay={onPlay === undefined ? undefined : press(onPlay)} />
+          </section>
+          <LeagueGroup rows={now.group?.rows ?? null} labels={labels} locale={locale} t={t} />
+        </div>
+      )}
+    </Dialog>
   );
 }
 
@@ -247,10 +270,4 @@ function Today({ week, now, labels, locale, t, onPlay }: TodayProps) {
 function whyNot({ state }: LeagueDay, isOn: boolean, isFree: boolean): "leagueOff" | "otherTable" | null {
   if (state === "off" || (state === "open" && !isOn)) return "leagueOff";
   return isFree ? null : "otherTable";
-}
-
-/** How the points of the day came. Nothing of it where the server's own bot stood in for the club bot. */
-function Sum({ day: { sum }, labels, locale, t }: { readonly day: Extract<LeagueDay, { readonly state: "counted" }>; readonly labels: AppStrings; readonly locale: Locale; readonly t: LeagueTexts }) {
-  if (sum === null) return null;
-  return <p className="lgSum">{t("howCounted", { base: sum.base, mine: signed(locale, sum.mine), bot: botName(sum.bot, labels), club: signed(locale, -sum.club) })}</p>;
 }

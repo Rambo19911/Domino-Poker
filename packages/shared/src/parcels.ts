@@ -47,6 +47,8 @@ export const parcelWhySchema = z.discriminatedUnion("of", [
   z.object({ of: z.literal("friendsPlay"), count: z.int().positive() }),
   /** Of the crystal of the player's team, for a level it has reached: a part of their own coins, as both were then, or what the level opens. */
   z.object({ of: z.literal("crystalBack"), team: z.string(), level: z.int().positive() }),
+  /** Of a week of the league, named by its Monday (`yyyymmdd`): the prize of the level of that week, for so many finished days, of which some may be more than the prize asks for. */
+  z.object({ of: z.literal("leagueWeek"), week: z.string().regex(/^\d{8}$/u), level: z.int().positive(), days: z.int().positive() }),
   /** A thing whose name and kind say enough. */
   z.object({ of: z.literal("newThing") })
 ]);

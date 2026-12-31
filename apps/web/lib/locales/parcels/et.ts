@@ -14,5 +14,7 @@ export const et = {
   invitedBy: "{name} kutsus sind",
   fiveGames: "Oled mänginud oma esimesed viis mängu",
   crystalLevel: "Teie kristall jõudis {level}. tasemele",
-  whileMember: "Sinu oma, kuni oled tiimis {team}"
+  whileMember: "Sinu oma, kuni oled tiimis {team}",
+
+  leagueWeek: "Nädala liiga, {level}. tase: {days} päevast {done}"
 } as const satisfies ParcelsMessages;

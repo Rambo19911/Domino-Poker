@@ -14,5 +14,7 @@ export const be = {
   invitedBy: "Запрашэнне ад {name}",
   fiveGames: "Вы згулялі першыя пяць партый",
   crystalLevel: "Ваш крышталь дасягнуў узроўню {level}",
-  whileMember: "Застаецца з вамі, пакуль вы ў {team}"
+  whileMember: "Застаецца з вамі, пакуль вы ў {team}",
+
+  leagueWeek: "Тыднёвая ліга, узровень {level}: {done} з {days} дзён"
 } as const satisfies ParcelsMessages;

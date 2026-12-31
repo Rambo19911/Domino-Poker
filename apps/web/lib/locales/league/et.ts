@@ -104,5 +104,8 @@ export const et = {
   rulesHelp: "{sage}, {lightning} ja {eye} toimivad nagu teistes mängudes.",
   rulesRating: "Kõik alustavad reitinguga {start}. See tõuseb, kui esined oodatust paremini oma grupi teiste inimeste vastu või mängu {game} botideta võrgulauas, ja langeb, kui esined halvemini. Nädalas muutub see kõige rohkem {limit} võrra. Kui lahkud võrgumängust, läheb see kirja viimase kohana.",
 
-  bestOfWeek: "Nädala parimad"
+  bestOfWeek: "Nädala parimad",
+  groupWaits: "Grupp loositakse nädala esimese mängu alguses.",
+  bestLevel: "Sinu parim tase: {level}",
+  prizeWaits: "Auhind ootab ooteruumis kingitusena."
 } as const satisfies LeagueMessages;

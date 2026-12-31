@@ -114,5 +114,8 @@ export const pl = {
   rulesHelp: "{sage}, {lightning} i {eye} działają tak samo jak w innych grach.",
   rulesRating: "Każdy zaczyna z ratingiem {start}. Rating rośnie, gdy wypadasz lepiej, niż oczekiwano, na tle innych osób w Twojej grupie lub przy stole online w {game} bez botów, a spada, gdy wypadasz gorzej. W tygodniu zmienia się najwyżej o {limit}. Jeśli opuścisz grę online, liczy się to jako ostatnie miejsce.",
 
-  bestOfWeek: "Najlepsi w tym tygodniu"
+  bestOfWeek: "Najlepsi w tym tygodniu",
+  groupWaits: "Grupa jest losowana przy pierwszej grze w tygodniu.",
+  bestLevel: "Twój najwyższy poziom: {level}",
+  prizeWaits: "Nagroda czeka w lobby jako prezent."
 } as const satisfies LeagueMessages;

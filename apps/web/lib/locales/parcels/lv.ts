@@ -14,5 +14,7 @@ export const lv = {
   invitedBy: "{name} tevi uzaicināja",
   fiveGames: "Tu nospēlēji pirmās piecas spēles",
   crystalLevel: "Jūsu kristāls sasniedza {level}. līmeni",
-  whileMember: "Pieder tev, kamēr esi komandā {team}"
+  whileMember: "Pieder tev, kamēr esi komandā {team}",
+
+  leagueWeek: "Nedēļas līga, {level}. līmenis: {done} no {days} dienām"
 } as const satisfies ParcelsMessages;

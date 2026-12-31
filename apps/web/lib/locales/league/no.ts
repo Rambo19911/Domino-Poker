@@ -104,5 +104,8 @@ export const no = {
   rulesHelp: "{sage}, {lightning} og {eye} fungerer som i andre partier.",
   rulesRating: "Alle starter med en rating på {start}. Den går opp når du gjør det bedre enn forventet mot de andre i gruppen din, eller ved et bord på nett i {game} uten boter, og ned når du gjør det dårligere. Den endrer seg med høyst {limit} i løpet av en uke. Hvis du forlater et parti på nett, teller det som sisteplass.",
 
-  bestOfWeek: "Ukens beste"
+  bestOfWeek: "Ukens beste",
+  groupWaits: "Gruppen trekkes ved ukens første parti.",
+  bestLevel: "Ditt beste nivå: {level}",
+  prizeWaits: "Premien ligger i lobbyen som en gave."
 } as const satisfies LeagueMessages;

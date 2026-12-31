@@ -10,6 +10,7 @@ import { LiveConnectionProvider } from "../../lib/live/LiveConnection";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { fakeConnection, type FakeSocket } from "../live/fakeServer";
 import { keyOf } from "../publicKey";
+import { daysOf, groupOf, myLeague, todayCounted } from "./answers";
 import { endOf, HALF_A_DAY, refuseLast, SERVER_NOON, tableFrame, TODAY, type View } from "./leagueServer";
 
 const fake = vi.hoisted(() => ({
@@ -25,6 +26,8 @@ vi.mock("../../lib/mobileStage", async (original) => ({
 vi.mock("../../lib/store/storeApi", () => ({ apiFetchOwned: async () => ({ ok: true, data: { owned: fake.owned } }) }));
 vi.mock("../../lib/mp/botView", () => ({ computeMpHint: fake.sage }));
 
+/** What the server says of the player's week and group; null: it does not answer. */
+let said: { readonly me: league.MyLeague; readonly group: league.LeagueGroupTable } | null;
 const audio = { play: vi.fn() } as unknown as AudioSettings;
 const en = getAppStrings("en");
 const MARTA = {
@@ -63,10 +66,13 @@ const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("butto
 beforeEach(() => {
   fake.isPhone = false;
   fake.owned = [];
+  said = null;
+  vi.stubGlobal("fetch", async (address: string) => {
+    const answer = { "/league/me": said?.me, "/league/group": said?.group }[new URL(address).pathname];
+    return answer === undefined ? Response.json({ error: "not_found" }, { status: 404 }) : Response.json(answer);
+  });
   fake.sage.mockReset().mockResolvedValue({ tile: HAND[1], declaredNumber: 5 });
   onLeave.mockReset();
-  // What goes on around the table is asked for, and is not what these tests are about.
-  vi.stubGlobal("fetch", async () => Response.json({ error: "not_found" }, { status: 404 }));
 });
 afterEach(() => {
   cleanup();
@@ -270,18 +276,35 @@ describe("the end at the league's table", () => {
   });
 
   it("is told to a page that is loaded again after it", async () => {
+    said = { me: myLeague({ points: 482, days: daysOf([118, 131, 96], todayCounted(137)) }), group: groupOf(23, { isOver: true }) };
     await atTable(over(41));
     const end = screen.getByRole("dialog", { name: "Weekly League" });
     expect(end.textContent).toContain("You have already played today.");
-    expect(end.textContent).toContain("41 points today");
+    // Those of the day, and not of the game alone.
+    await waitFor(() => expect(end.querySelector(".lgResult")!.textContent).toBe("137 today"));
+    expect(within(end).getByRole("table", { name: "Your group" })).toBeTruthy();
     press("OK");
     expect(onLeave).toHaveBeenCalledOnce();
+  });
+
+  it("tells what the day has brought once the server knows it, and does not leave the table before the player does", async () => {
+    said = { me: myLeague({ days: daysOf([118, 131, 96], { day: TODAY, state: "counting", mine: 41 }) }), group: groupOf(23) };
+    const { tell, last } = await atTable({ type: "LEAGUE_TABLE", day: TODAY, serverNow: SERVER_NOON, dayEndsAt: SERVER_NOON + HALF_A_DAY, view: endOf(41) });
+    await tell(over(41));
+    const end = await screen.findByRole("dialog", { name: "Game Over" });
+    await waitFor(() => expect(within(end).getByRole("status").textContent).toBe("Counting the points"));
+    said = { me: myLeague({ points: 482, days: daysOf([118, 131, 96], todayCounted(137)) }), group: groupOf(23, { isOver: true }) };
+    await tell(over(41));
+    await waitFor(() => expect(end.querySelector(".lgResult")!.textContent).toBe("137 today"), { timeout: 3_000 });
+    expect(within(within(end).getByRole("table", { name: "Your group" })).queryAllByRole("button"), "nobody's window opens out of it").toEqual([]);
+    expect(last().leagueSent().map(({ type }) => type)).toEqual(["LEAGUE_OPEN"]);
   });
 
   it.each([["over the table", true], ["without one", false]])("says %s that the day was over first", async (_how, hasTable) => {
     const { tell } = await atTable(hasTable ? tableFrame(toPlay()) : undefined);
     await tell(over());
     expect(screen.getByRole("dialog").textContent).toContain("The day is over. The unfinished game gives no points.");
+    expect(document.querySelector(".lgDay")).toBeNull();
   });
 });
 
@@ -310,6 +333,10 @@ describe("the line of the league's table", () => {
     expect(screen.getByRole("status").textContent).toContain(en.mpConnConnecting);
     await refuse(last(), "counting");
     expect(screen.getByRole("status").textContent).toContain("Last week is being counted.");
+    cleanup();
+    const off = await atTable();
+    await refuse(off.last(), "switched_off");
+    expect(screen.getByRole("status").textContent).toContain("No new league games for now.");
     cleanup();
     const again = await atTable();
     await refuse(again.last(), "unavailable");

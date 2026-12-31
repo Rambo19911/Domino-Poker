@@ -109,5 +109,8 @@ export const ro = {
   rulesHelp: "{sage}, {lightning} și {eye} funcționează ca în alte partide.",
   rulesRating: "Fiecare începe cu un rating de {start}. Crește când obții un rezultat mai bun decât era de așteptat față de ceilalți din grupa ta sau la o masă online de {game} fără boți și scade când rezultatul este mai slab. Se modifică cu cel mult {limit} într-o săptămână. Dacă părăsești o partidă online, aceasta contează ca ultimul loc.",
 
-  bestOfWeek: "Topul săptămânii"
+  bestOfWeek: "Topul săptămânii",
+  groupWaits: "Grupa este trasă la sorți la prima partidă a săptămânii.",
+  bestLevel: "Nivelul tău maxim: {level}",
+  prizeWaits: "Premiul este în lobby drept cadou."
 } as const satisfies LeagueMessages;

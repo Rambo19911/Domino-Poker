@@ -14,5 +14,7 @@ export const pt = {
   invitedBy: "{name} convidou-te",
   fiveGames: "Jogaste as tuas primeiras cinco partidas",
   crystalLevel: "O vosso cristal chegou ao nível {level}",
-  whileMember: "Fica contigo enquanto estiveres na equipa {team}"
+  whileMember: "Fica contigo enquanto estiveres na equipa {team}",
+
+  leagueWeek: "Liga semanal, nível {level}: {done} de {days} dias"
 } as const satisfies ParcelsMessages;

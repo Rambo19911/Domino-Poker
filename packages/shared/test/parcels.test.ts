@@ -27,4 +27,10 @@ describe("what lies in a box", () => {
     const parcel = { ref: "r", kind: "egg", coins: 0, item: "reward.frame.living", why: { of: "crystalBack", team: "Night Owls", level: 23 } };
     expect(parcelsSchema.parse({ parcels: [parcel] }).parcels).toEqual([parcel]);
   });
+
+  it("is told of the league with the week, its level and the finished days, and with none of them it is left out", () => {
+    const parcel = { ref: "league:20261221", kind: "club", coins: 28_000, item: null, why: { of: "leagueWeek", week: "20261221", level: 7, days: 4 } };
+    const without = Object.keys(parcel.why).map((field) => ({ ...parcel, why: { ...parcel.why, [field]: undefined } }));
+    expect(parcelsSchema.parse({ parcels: [parcel, ...without, { ...parcel, why: { ...parcel.why, days: 0 } }] }).parcels).toEqual([parcel]);
+  });
 });

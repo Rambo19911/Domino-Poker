@@ -37,24 +37,39 @@ export function LeagueGroup({ rows, ...ways }: LeagueGroupProps) {
   }, [isThere]);
   if (rows === null) return <section className="lgGroup" aria-busy="true" />;
   if (!isThere) return <Nobody t={t} />;
-  // In a group of several levels those who go up are not always the first ones.
-  const lastUp = rows.filter((row) => row.kind === "person" && row.goesUp).at(-1);
+  const lastUp = lastUpOf(rows);
   return (
     <section className="lgGroup" role="table" aria-label={t("group")}>
-      <div className="lgRow lgRowHead" role="row">
-        <span role="columnheader" aria-label="#">#</span>
-        <span role="columnheader">{t("group")}</span>
-        <span role="columnheader">{t("today")}</span>
-        <span role="columnheader">{t("week")}</span>
-      </div>
+      <GroupHead t={t} />
       <div ref={list} className="lgRows" role="rowgroup">
-        {rows.map((row) => {
-          const cut = row === lastUp ? t("bestGoUp") : undefined;
-          return row.kind === "bot" ? <BotRow key={row.bot} row={row} {...ways} /> : <PersonRow key={row.player.u} row={row} cut={cut} {...ways} />;
-        })}
+        {rows.map((row) => (
+          <GroupRow key={keyOf(row)} row={row} isLastUp={row === lastUp} {...ways} />
+        ))}
       </div>
     </section>
   );
+}
+
+/** In a group of several levels those who go up are not always the first ones. */
+export const lastUpOf = (rows: readonly league.LeagueRow[]): league.LeagueRow | undefined => rows.filter((row) => row.kind === "person" && row.goesUp).at(-1);
+
+export function GroupHead({ t }: Pick<Ways, "t">) {
+  return (
+    <div className="lgRow lgRowHead" role="row">
+      <span role="columnheader" aria-label="#">#</span>
+      <span role="columnheader">{t("group")}</span>
+      <span role="columnheader">{t("today")}</span>
+      <span role="columnheader">{t("week")}</span>
+    </div>
+  );
+}
+
+export const keyOf = (row: league.LeagueRow): string => (row.kind === "bot" ? row.bot : row.player.u);
+
+/** `isLastUp`: the gold line is under it. */
+export function GroupRow({ row, isLastUp, ...ways }: Ways & { readonly row: league.LeagueRow; readonly isLastUp: boolean }) {
+  if (row.kind === "bot") return <BotRow row={row} {...ways} />;
+  return <PersonRow row={row} cut={isLastUp ? ways.t("bestGoUp") : undefined} {...ways} />;
 }
 
 /** The group is drawn with the first game of the week: until then its places wait. */
@@ -63,6 +78,7 @@ function Nobody({ t }: Pick<Ways, "t">) {
     <section className="lgGroup lgNobody" aria-label={t("group")}>
       <h3>{t("group")}</h3>
       <img src={PEDESTAL} alt="" draggable={false} />
+      <p>{t("groupWaits")}</p>
     </section>
   );
 }

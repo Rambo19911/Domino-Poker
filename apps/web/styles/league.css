@@ -10,10 +10,91 @@
   flex: 0 1 auto;
 }
 
-.leaguePoints {
-  color: var(--primary);
-  font-size: 20px;
-  font-weight: 700;
+/* The end of the day's game (components/league/LeagueEnd.tsx): the four of the table, and beside them what the day has
+   brought and the own row on its way to its new place in the group. */
+.leagueEndParts {
+  display: grid;
+  gap: 16px 28px;
+}
+
+.leagueEnd :is(.lgDay, .lgDay p) {
+  margin: 0;
+  text-align: center;
+}
+
+.lgDay .lgResult {
+  color: var(--coin);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lgDay .lgResult b {
+  font-size: 56px;
+}
+
+.leagueEnd .lgDay .lgSum {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.lgNear {
+  --row: 40px;
+  margin-top: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+.lgWay {
+  height: var(--row);
+}
+
+.lgWay .lgRow {
+  height: 100%;
+}
+
+/* When the points have been counted. */
+.lgWay[data-moves] {
+  animation: lgWay 320ms var(--ease-standard) var(--count-ms) backwards;
+}
+
+/* The own row goes over the others. */
+.lgWay:has([aria-current]) {
+  position: relative;
+  z-index: 1;
+}
+
+/* Its number is that of the new place: it comes with it. */
+.lgWay[data-moves] .lgRow > :first-child {
+  animation: lgPlace 160ms linear calc(var(--count-ms) + 320ms) backwards;
+}
+
+@keyframes lgWay {
+  from {
+    transform: translateY(calc(var(--from) * var(--row)));
+  }
+}
+
+@keyframes lgPlace {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (min-width: 900px) and (min-height: 481px) {
+  .summaryDialog.leagueEnd {
+    width: min(960px, 100%);
+  }
+
+  /* As high as it will be, so that nothing moves when the points come. */
+  .summaryDialog > .leagueEndParts {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    min-height: 340px;
+  }
+
+  .summaryDialog .lgDay {
+    align-self: center;
+  }
 }
 
 /* The league's window (components/league/LeagueLayer.tsx). The ten levels are stairs that go up under the player's own
@@ -541,6 +622,14 @@
   width: 100%;
 }
 
+.lgNobody p {
+  padding: 0 28px;
+  color: var(--text-secondary);
+  font-size: 15px;
+  text-align: center;
+  text-wrap: balance;
+}
+
 .lgUnknown {
   display: grid;
   flex: 1;
@@ -626,24 +715,260 @@
   }
 }
 
+/* How the last week ended (components/league/WeekEnd.tsx): the medal of the level on its column, the levels below and above
+   beside it, and the words under them. The light and the gold dust are only for who goes up. */
+.weekEnd {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 100vw - 40px);
+  height: min(700px, 100dvh - var(--app-top) - 40px);
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  color: var(--text-primary);
+}
+
+.weScene {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  mask: linear-gradient(#000 82%, transparent);
+  container-type: size;
+}
+
+.weRays {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  width: 190cqmax;
+  aspect-ratio: 1;
+  background:
+    radial-gradient(closest-side, rgb(var(--coin-rgb) / 0.55), rgb(var(--primary-rgb) / 0.2) 38%, transparent 70%),
+    repeating-conic-gradient(from 4deg, rgb(var(--coin-rgb) / 0.14) 0 5deg, transparent 5deg 15deg);
+  mask: radial-gradient(closest-side, #000 20%, transparent 92%);
+  transform: translate(-50%, -50%);
+}
+
+/* What the new level brings comes with it, and the light grows. */
+.weScene[data-up] :is(.weRays, i, .weColumn:not([data-at="own"])) {
+  opacity: 0;
+  transition: opacity 500ms linear;
+}
+
+.weScene[data-up] .weRays {
+  opacity: 0.35;
+}
+
+.weScene[data-up][data-told] :is(.weRays, .weColumn:not([data-at="own"])) {
+  opacity: 1;
+}
+
+.weScene[data-up][data-told] i {
+  opacity: var(--glow);
+}
+
+.weColumn {
+  --glass: color-mix(in srgb, var(--primary) 42%, #000);
+  --beside: 45cqh;
+  --high: 24cqh;
+  --wide: 26cqh;
+  --medal: 27cqh;
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: var(--wide);
+  height: var(--high);
+  background:
+    var(--column) top / 100% auto no-repeat,
+    linear-gradient(var(--glass), var(--glass)) 50% calc(0.42 * var(--wide)) / 13% 100% no-repeat;
+  transform: translateX(-50%);
+}
+
+.weColumn[data-at="below"] {
+  left: calc(50% - var(--beside));
+  filter: brightness(0.8);
+}
+
+.weColumn[data-at="own"] {
+  --high: 33cqh;
+  --wide: 32cqh;
+  --medal: 56cqh;
+}
+
+.weColumn[data-at="above"] {
+  --high: 47cqh;
+  left: calc(50% + var(--beside));
+  filter: brightness(0.45) saturate(0.7);
+}
+
+.weMedal {
+  position: absolute;
+  bottom: calc(100% - 1.2cqh);
+  left: 50%;
+  width: var(--medal);
+  height: var(--medal);
+  transform: translateX(-50%);
+}
+
+.weMedal > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* A level that is only told comes with the words. */
+.weScene:not([data-up]) .weMedal {
+  animation: weComes 200ms linear backwards;
+}
+
+@keyframes weComes {
+  from {
+    opacity: 0;
+  }
+}
+
+.weScene i {
+  position: absolute;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--coin) 45%, #fff);
+  box-shadow: 0 0 8px 1px rgb(var(--coin-rgb) / 0.9);
+}
+
+.weWords {
+  display: grid;
+  flex: none;
+  gap: 8px;
+  justify-items: center;
+  padding: 2px 28px 26px;
+  text-align: center;
+}
+
+.weWords[aria-hidden="true"] {
+  visibility: hidden;
+}
+
+/* It lies over the place of the words. */
+.weSkip {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  height: 0;
+  justify-items: center;
+}
+
+.weSkip .uiButton {
+  min-width: 160px;
+}
+
+.weWords :is(h2, p, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-wrap: balance;
+}
+
+.weWords h2 {
+  font-size: 32px;
+  line-height: 1.2;
+}
+
+.weWords :is(p, ul) {
+  color: var(--text-secondary);
+  font-size: 16px;
+}
+
+.weWords p b {
+  color: var(--text-primary);
+}
+
+.weWords > .uiButton {
+  min-width: 220px;
+  margin-top: 6px;
+  font-size: 16px;
+}
+
+.weWon {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.weWon p {
+  text-align: left;
+}
+
+.weWon p b {
+  font-size: 20px;
+}
+
+/* The place stands in the clear round of the leaves. */
+.weWon > span {
+  position: relative;
+  flex: none;
+  width: 84px;
+  height: 84px;
+  background: center / contain no-repeat;
+}
+
+.weWon > span b {
+  position: absolute;
+  top: 46.6%;
+  left: 50%;
+  color: var(--coin);
+  font-size: 22px;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+}
+
+.weFacts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 22px;
+}
+
+.wePrize {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.wePrize canvas {
+  flex: none;
+  width: 92px;
+  height: 84px;
+}
+
+.wePrize .lgCoins {
+  display: inline-flex;
+  font-size: 24px;
+  vertical-align: middle;
+}
+
+.wePrize small {
+  display: block;
+  font-size: 14px;
+}
+
 /* A phone: the whole screen, one thing under the other. */
 @media (orientation: portrait) and (max-width: 768px) {
-  .modalBackdrop:has(> .modalScale > .leagueDialog) {
+  .modalBackdrop:has(> .modalScale > :is(.leagueDialog, .weekEnd)) {
     padding: 0;
   }
 
   /* While a season is worn, a window leaves room for its cap (dialogs.css): what fills the screen has none. */
-  :root[data-theme] .modalBackdrop:has(> .modalScale > .leagueDialog) {
+  :root[data-theme] .modalBackdrop:has(> .modalScale > :is(.leagueDialog, .weekEnd)) {
     --room-above: 0px;
     --room-below: 0px;
     --window-side: 0px;
   }
 
-  .modalScale:has(> .leagueDialog) {
+  .modalScale:has(> :is(.leagueDialog, .weekEnd)) {
     display: contents;
   }
 
-  .leagueDialog {
+  :is(.leagueDialog, .weekEnd) {
     --side: 16px;
     width: 100vw;
     height: calc(100dvh - var(--app-top));
@@ -651,7 +976,7 @@
   }
 
   /* The whole screen: no edge, and so no corners on it. */
-  .leagueDialog.glass {
+  :is(.leagueDialog, .weekEnd).glass {
     --frame-lines: none;
     border: 0;
     border-radius: 0;
@@ -743,5 +1068,20 @@
 
   .lgNobody {
     padding-bottom: 24px;
+  }
+
+  .weColumn {
+    --beside: 38cqw;
+    --wide: 23cqw;
+    --medal: 22cqw;
+  }
+
+  .weColumn[data-at="own"] {
+    --wide: 33cqw;
+    --medal: 53cqw;
+  }
+
+  .weWords {
+    padding: 2px 16px 32px;
   }
 }

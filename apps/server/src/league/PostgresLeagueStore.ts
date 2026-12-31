@@ -1,6 +1,6 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 
-import { league, type ParcelWhy, type PublicKey } from "@domino-poker/shared";
+import { league, type PublicKey } from "@domino-poker/shared";
 import type { Pool } from "pg";
 import { z } from "zod";
 
@@ -654,22 +654,20 @@ const UNCOUNTED_SQL = `
 
 /** So many prizes are laid ready in one transaction. */
 const PRIZES_AT_ONCE = 100;
-/** The page has no words for a prize of the league yet, and leaves such a parcel out: it waits on until it has them. */
-const PRIZE_WHY: ParcelWhy = { of: "newThing" };
-const prizeRow = z.object({ week: z.string(), user_id: z.string(), reward: integer });
+const prizeRow = z.object({ week: z.string(), user_id: z.string(), level: integer, days: integer, reward: integer });
 
 /** The accounts are held first, in their order, as everywhere. Another server at the same prizes waits at the first parcel, and then finds all of them laid. */
 async function paySome(client: Db, now: number): Promise<readonly string[]> {
   const prizes = await read(
     client,
     prizeRow,
-    `SELECT e.week, e.user_id, e.reward FROM league_entries e JOIN users u ON u.id = e.user_id
+    `SELECT e.week, e.user_id, e.level, e.days, e.reward FROM league_entries e JOIN users u ON u.id = e.user_id
       WHERE e.reward > 0 AND e.paid_at IS NULL ORDER BY e.user_id, e.week LIMIT $1 FOR KEY SHARE OF u`,
     [PRIZES_AT_ONCE]
   );
   if (prizes.length === 0) return [];
-  for (const { week, user_id: userId, reward: coins } of prizes) {
-    await runScript(client, layCoins({ userId, ref: `league:${week}`, coins, reason: "league_reward", why: PRIZE_WHY }, now));
+  for (const { week, user_id: userId, level, days, reward: coins } of prizes) {
+    await runScript(client, layCoins({ userId, ref: `league:${week}`, coins, reason: "league_reward", why: { of: "leagueWeek", week, level, days } }, now));
   }
   await client.query(`UPDATE league_entries e SET paid_at = $1 FROM UNNEST($2::text[], $3::text[]) AS p (week, user_id) WHERE e.week = p.week AND e.user_id = p.user_id`, [
     now,

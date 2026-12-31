@@ -207,6 +207,7 @@ describe("the group", () => {
     expect(screen.queryAllByRole("row")).toEqual([]);
     expect(document.querySelector(".lgStanding")!.textContent).toBe("Level 7");
     expect(document.querySelector(".lgNobody img")).not.toBeNull();
+    expect(document.querySelector(".lgNobody")!.textContent).toContain("The group is drawn with the first game of the week.");
   });
 
   it("shows after the own game what everybody has had today, and how the own points came", async () => {

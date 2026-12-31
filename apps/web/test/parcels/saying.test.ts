@@ -13,7 +13,8 @@ const REASONS: { readonly [Of in Exclude<ParcelWhy["of"], "newThing">]: Extract<
   fiveGames: { of: "fiveGames" },
   bonusCame: { of: "bonusCame", name: LONGEST },
   friendsPlay: { of: "friendsPlay", count: 11 },
-  crystalBack: { of: "crystalBack", team: LONGEST, level: 11 }
+  crystalBack: { of: "crystalBack", team: LONGEST, level: 11 },
+  leagueWeek: { of: "leagueWeek", week: "20261221", level: 11, days: 7 }
 };
 const IN_BOXES = [...REWARDS.map(({ id }) => id), ...TROPHY_IDS].filter((id) => parcelThing(id) !== undefined);
 /** Those whose name and kind say enough. */
@@ -27,8 +28,10 @@ describe("what a parcel of the server says", () => {
       { coins: 10_000, why: "You have played your first five games" },
       { coins: 10_000, why: `${LONGEST} plays thanks to you` },
       { coins: 10_000, why: "11 friends play thanks to you" },
-      { coins: 10_000, why: "Your crystal reached level 11", note: LONGEST }
+      { coins: 10_000, why: "Your crystal reached level 11", note: LONGEST },
+      { coins: 10_000, why: "Weekly League, level 11: 5 of 5 days", note: expect.stringMatching(/^21\s–\s27 Dec$/u) }
     ]);
+    expect(sayingOf(parcel({ of: "leagueWeek", week: "20261221", level: 7, days: 4 }))!("en").why).toBe("Weekly League, level 7: 4 of 5 days");
   });
 
   it("is of a thing its name, its picture and how it was earned", () => {
@@ -78,7 +81,8 @@ describe("what a parcel of the server says", () => {
         if ("name" in why) expect(words, locale).toContain(LONGEST);
         if ("count" in why || "level" in why) expect(words, locale).toContain("11");
         // They may have left that team since, and be in another.
-        expect(note, `${locale} ${why.of}`).toBe("team" in why ? why.team : undefined);
+        if ("week" in why) expect(note, locale).toMatch(/21.*27/u);
+        else expect(note, `${locale} ${why.of}`).toBe("team" in why ? why.team : undefined);
       }
       for (const id of THINGS) {
         const { item, why, note } = sayingOf(parcel({ of: "newThing" }, id))!(locale);

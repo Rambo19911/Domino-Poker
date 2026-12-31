@@ -78,7 +78,7 @@ export function LeagueTableScreen({ auth, ...screen }: LeagueTableScreenProps) {
         <BeforeTable {...screen} t={t} onLeave={leave} />
       )}
       <Presence open={state.over !== null && table === null}>
-        {state.over && <LeagueEnd over={state.over} table={null} labels={labels} locale={locale} t={t} onClose={leave} />}
+        {state.over && <LeagueEnd over={state.over} day={state.over.day} table={null} token={auth.token} labels={labels} locale={locale} t={t} onClose={leave} />}
       </Presence>
     </main>
   );
@@ -87,11 +87,11 @@ export function LeagueTableScreen({ auth, ...screen }: LeagueTableScreenProps) {
 interface TableProps extends Screen {
   readonly t: LeagueTexts;
   readonly me: LeaguePerson;
+  readonly token: string | null;
   readonly held: LeagueTable;
   readonly table: MpGameTableView;
   /** How many hints of the Sage the player has in a round. */
   readonly hints: number;
-  readonly token: string | null;
 }
 
 function Table({ seat, audio, labels, locale, t, me, held, table, hints, token, onLeave }: TableProps) {
@@ -139,7 +139,7 @@ function Table({ seat, audio, labels, locale, t, me, held, table, hints, token, 
             onShowExit={isOver ? onLeave : () => show("leave")}
           >
             <EndWindow open={isOver}>
-              <LeagueEnd over={over} table={table} labels={labels} locale={locale} t={t} onClose={onLeave} />
+              <LeagueEnd over={over} day={held.day} table={table} token={token} labels={labels} locale={locale} t={t} onClose={onLeave} />
             </EndWindow>
           </MpPlayStage>
         </PlayerWindows>
@@ -235,10 +235,12 @@ function BeforeTable({ seat: { state, game }, labels, t, onLeave }: Screen & { r
   );
 }
 
+const WHY_NONE: Readonly<Partial<Record<NonNullable<LeagueState["problem"]>, "counting" | "leagueOff">>> = { counting: "counting", switched_off: "leagueOff" };
+
 function waitingWords({ link, problem }: LeagueState, labels: AppStrings, t: LeagueTexts): ReactNode {
   if (link === "lost") return labels.mpConnReconnecting;
   if (problem === null) return labels.mpConnConnecting;
-  return t(problem === "counting" ? "counting" : "loadFailed");
+  return t(WHY_NONE[problem] ?? "loadFailed");
 }
 
 /** Every day of the league ends at this hour. */
