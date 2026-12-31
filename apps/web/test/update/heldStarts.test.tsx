@@ -66,6 +66,12 @@ function mount(screenOf: "mp" | "classic", startsHeld: boolean) {
 const button = (name: string) => screen.getByRole("button", { name });
 const listed = (room: Frame): Frame => ({ type: "LOBBY_STATE", rooms: [{ ...(room.room as object), seatsFilled: 4, seatsTotal: 4 }], onlineCount: 1 });
 
+/** The host of a full room looks at the list of rooms, where their own has Start as well. */
+function lookAtTheList(game: ReturnType<typeof mount>): void {
+  game.emit(waiting, listed(waiting));
+  fireEvent.click(button(labels.mpBackToLobby));
+}
+
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
 });
@@ -89,7 +95,7 @@ describe("a multiplayer room while starts are held", () => {
 
   it("explains a start from the list instead of sending it", () => {
     const game = mount("mp", true);
-    game.emit(listed(waiting));
+    lookAtTheList(game);
     fireEvent.click(button("Start"));
     expect(screen.getByRole("alert").textContent).toBe(LATER);
     expect(game.sent("START_GAME")).toHaveLength(0);
@@ -99,7 +105,7 @@ describe("a multiplayer room while starts are held", () => {
     vi.useFakeTimers();
     try {
       const game = mount("mp", true);
-      game.emit(listed(waiting));
+      lookAtTheList(game);
       fireEvent.click(button("Start"));
       act(() => vi.advanceTimersByTime(5_000));
       expect(screen.queryByRole("alert")).not.toBeNull();
@@ -112,7 +118,7 @@ describe("a multiplayer room while starts are held", () => {
 
   it("asks the server about an update when a start is refused, and then explains it in the player's language", () => {
     const game = mount("mp", false);
-    game.emit(listed(waiting));
+    lookAtTheList(game);
     fireEvent.click(button("Start"));
     expect(game.checkNow).not.toHaveBeenCalled();
     game.emit({ type: "ERROR", code: "FORBIDDEN", message: "An update is coming. New games start after it." });
