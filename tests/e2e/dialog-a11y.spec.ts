@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { teamTexts } from "../../apps/web/lib/teams/texts";
 import { THEME_IDS } from "../../apps/web/lib/theme";
+import { groupOf, myLeague } from "../../apps/web/test/league/answers";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { asLeader, asMember, outside, person, toJoin, wants } from "../../apps/web/test/teams/answers";
 import { grown, matesOf } from "../../apps/web/test/teams/crystals";
@@ -573,6 +574,31 @@ test.describe("dialog accessibility", () => {
     await expect(rules).toHaveCount(0);
     await expect(way).toBeFocused();
     await expect(page.locator(".teamsLayer")).toBeVisible();
+  });
+
+  test("the league's window is a dialog that the keyboard goes round in, and somebody's card leads back to their row", async ({ page }) => {
+    await playServer(page, { size: LAPTOP }, () => [], { "/league/me": myLeague(), "/league/group": groupOf(23) });
+    await page.goto("/#league");
+    const league = page.getByRole("dialog", { name: "Weekly League" });
+    await expectModalDialog(league);
+    const close = league.getByRole("button", { name: "Close" });
+    await expect(close).toBeFocused();
+    await expect(league.getByRole("row")).toHaveCount(27);
+    await page.keyboard.press("Tab");
+    await expect(league.getByRole("button", { name: "Play today's 7 rounds" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    // The rows over the own one: the list comes to whom the keyboard is at.
+    const first = league.getByRole("row", { name: "NoraBlanc" }).first().getByRole("button");
+    await expect(first).toBeFocused();
+    await expect(first).toBeInViewport({ ratio: 0.99 });
+    await page.keyboard.press("Enter");
+    await expect(league).toHaveCount(0);
+    await expect(page.locator(".playerCardDialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expectModalDialog(league);
+    await expect(first).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(league).toHaveCount(0);
   });
 
   test("every bid is read in every theme, the chosen one and the bold seven with its bonus too", async ({ page }) => {

@@ -10,6 +10,7 @@ import { BOSS_MOODS } from "../boss/bossMoods";
 import { BOSS_FACES, BOSSES } from "../boss/bosses";
 import { WHEEL_PICTURES } from "../daily/wheelArt";
 import { badgeAssetPath } from "../leaderboard/badgeAsset";
+import { climbTo, LEVELS, medalOf, WINDOW_PICTURES } from "../league/leaguePictures";
 import { POT_CHEST_TIERS } from "../mp/potChest";
 import { PARCEL_PICTURES } from "../parcels/parcelFiles";
 import { artPath, artPathsOf, cardPicture, clubScenePath, COIN_PICTURE, framePath, isCrestHologram, isLivingCrystal, isLivingFrame, LIVING_FRAME_PIECES, LIVING_PICTURES, sageLoopPath, SMALL_FRAME_PATHS, stickerPath, tabArtPath, themeArt } from "../store/shopArt";
@@ -32,6 +33,10 @@ export interface Viewer {
   readonly hasTeams: boolean;
   /** Their team; undefined: they are in none. */
   readonly team: TeamAhead | undefined;
+  /** The league comes ahead: they have an account, and it is switched on. */
+  readonly hasLeague: boolean;
+  /** Their level in it; undefined: not known. */
+  readonly leagueLevel: number | undefined;
   /** What the stylesheet draws the hall of Teams with (`hallPictures`). */
   readonly hall: readonly string[];
   /** What the player wears; a guest wears nothing. */
@@ -91,14 +96,29 @@ function teamsOf({ hasTeams, team, hall, moves, films }: OfTeams): readonly stri
   return [...hall, ...(films ? [] : FILMS_OF_TEAMS.map(({ poster }) => poster))];
 }
 
+/** What its window shows, and the sign of every level. */
+const LEAGUE_PICTURES: readonly string[] = [...WINDOW_PICTURES, ...LEVELS.map((level) => medalOf(level, "small"))];
+
+const leagueOf = (hasLeague: boolean): readonly string[] => (hasLeague ? LEAGUE_PICTURES : []);
+
+/** The medal of the player's level, and how it turns into the next one. */
+function climbOf({ hasLeague, leagueLevel: level, moves }: Pick<Viewer, "hasLeague" | "leagueLevel" | "moves">): readonly string[] {
+  if (!hasLeague || level === undefined) return [];
+  if (level === LEVELS.length) return [medalOf(level)];
+  return [medalOf(level), medalOf(level + 1), ...(moves ? [climbTo(level + 1)] : [])];
+}
+
 /** Its growth is shown to them the next time they look at it. */
 const hasGrown = ({ level, known }: TeamAhead): boolean => known < level;
 
+/** What is large: it comes after all the rest. */
+export const filmsAhead = (viewer: Viewer): readonly string[] => [...climbOf(viewer), ...filmsOfTeams(viewer)];
+
 /**
- * What is large: it comes after all the rest. The films of the presentation, the lightest first; or the crystal as it has grown since they saw
+ * Of Teams: the films of the presentation, the lightest first; or the crystal as it has grown since they saw
  * it, as it moves, and then as it grows to its next level. After it comes the ring round it: whoever looks at a film before that asks for it then.
  */
-export function filmsAhead({ hasTeams, team, moves, films }: OfTeams): readonly string[] {
+function filmsOfTeams({ hasTeams, team, moves, films }: OfTeams): readonly string[] {
   if (!hasTeams) return [];
   if (team === undefined) return films ? FILMS_OF_TEAMS.map(({ film }) => film) : [];
   return moves ? [...new Set(largeOf(team, films))] : [];
@@ -123,7 +143,7 @@ const nextOf = (level: number): readonly string[] => [crystalPictures(level + 1)
  * (2 MB, and it plays while it loads), the other themes' backgrounds (seen only by who puts
  * one on) and what only a cup's final shows.
  */
-export function assetsAhead({ hasAccount, worn, sound, season, drawn, moves, isPhone, ...viewer }: Viewer): readonly string[] {
+export function assetsAhead({ hasAccount, hasLeague, worn, sound, season, drawn, moves, isPhone, ...viewer }: Viewer): readonly string[] {
   const wornPictures = Object.values(worn).flatMap((id) => (typeof id === "string" ? (artPath(id) ?? []) : []));
   const onSale = onShow(SHOP_ITEMS, { season, owned: null, pickedId: undefined });
   const badges = Array.from({ length: RANKED_BADGE_LIMIT }, (_, place) => rankToBadge(place + 1)).flatMap((badge) => (badge === null ? [] : badgeAssetPath(badge)));
@@ -149,6 +169,7 @@ export function assetsAhead({ hasAccount, worn, sound, season, drawn, moves, isP
     // A reward that waits in the lobby: any of the wrappings, and all of its sounds.
     ...parcelsOf(hasAccount, files),
     ...teamsOf({ ...viewer, moves }),
+    ...leagueOf(hasLeague),
     // The player's card and the leaderboard.
     ...TROPHY_IDS.flatMap((id) => artPath(id) ?? []),
     ...badges,

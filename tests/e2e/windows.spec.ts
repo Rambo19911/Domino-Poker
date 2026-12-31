@@ -16,6 +16,7 @@ import { chatFrame, closedFrame, human, matchOverTable, playingTable, roomFrame,
 import { chatHistory, RESULT, seatFrame, seatsOf, type SeatFrameInput } from "../../apps/web/test/cup/table/messages";
 import { playedFrames } from "../../apps/web/test/cup/played";
 import { patronsOf, viewOf } from "../../apps/web/test/cup/views";
+import { daysOf, groupOf, myLeague, newcomer, NOT_DRAWN, todayCounted } from "../../apps/web/test/league/answers";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { asLeader, asMember, outside, person, toJoin, wants } from "../../apps/web/test/teams/answers";
 import { grown } from "../../apps/web/test/teams/crystals";
@@ -124,7 +125,7 @@ async function overTiles(window: Locator): Promise<void> {
 /** Small menus, a phone's sheets and the windows that are a phone's whole screen: no frame. */
 const isFrameless = (name: string, { width, height }: Size): boolean =>
   /^(?:bid|reactions|lobby-chat|classic-chat|cup-chat|cup-grid-table|friends-more)$/u.test(name) ||
-  (width <= 480 && /^(?:vault|store|friends(?:-nobody|-called|-invited.*)?$)/u.test(name)) ||
+  (width <= 480 && /^(?:vault|store|friends(?:-nobody|-called|-invited.*)?$|league)/u.test(name)) ||
   (Math.min(width, height) <= 480 && name === "review") ||
   (width <= 768 && width < height && name.startsWith("gifts"));
 
@@ -739,6 +740,28 @@ const SCENES: Readonly<Record<string, Scene>> = {
     answers["/teams/mine"] = { ...mine, closes: { ...closes, by: mate }, may: { ...mine.may, disband: false, takeBack: false, save: true } };
     await page.reload();
     await look("team-save", await open(page.locator(".tmEnds button"), window), EVERY_THEME);
+  },
+
+  "the weekly league": async (page, look) => {
+    await signIn(page);
+    await mockSocial(page);
+    const answers: Record<string, unknown> = accountAnswers(look.language);
+    await serve(page, answers);
+    const window = page.locator(".leagueDialog");
+    const show = async (name: string, me?: unknown, group?: unknown): Promise<void> => {
+      Object.assign(answers, { "/league/me": me, "/league/group": group });
+      await page.goto("/#league");
+      await page.reload();
+      await expect(window.locator(me === undefined ? "[role=alert]" : group === NOT_DRAWN ? ".lgNobody" : ".lgRows")).toBeVisible({ timeout: 40_000 });
+      // On a phone all of it scrolls: at the end no row is cut by the edge of the screen, where the glass is light.
+      if (look.phone) await window.locator(".lgPane").evaluateAll((panes) => panes.forEach((pane) => pane.scrollTo({ top: pane.scrollHeight, behavior: "instant" })));
+      await look(name, window, EVERY_THEME);
+    };
+    await show("league", myLeague({ points: 912, bestWeek: 1_012 }), groupOf(23));
+    await show("league-day-over", myLeague({ points: 482, days: daysOf([118, null, 96], todayCounted(137)) }), groupOf(23, { isOver: true }));
+    await show("league-alone", newcomer({ standing: { place: 1, people: 1 } }), groupOf(1));
+    await show("league-not-begun", myLeague({ standing: null, points: 0, days: daysOf([]) }), NOT_DRAWN);
+    await show("league-not-loaded");
   },
 
   "a friend who calls": async (page, look) => {

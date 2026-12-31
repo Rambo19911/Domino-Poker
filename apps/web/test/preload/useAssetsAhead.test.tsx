@@ -10,9 +10,9 @@ import { FILMS } from "../../lib/teams/films";
 
 const MB = 1024 * 1024;
 const GUEST: Pick<UsePlayerStore, "worn" | "season" | "status"> = { status: "ready", worn: null, season: undefined };
-const code = { game: vi.fn(async () => undefined), teams: vi.fn(async () => undefined) };
+const code = { game: vi.fn(async () => undefined), teams: vi.fn(async () => undefined), league: vi.fn(async () => undefined) };
 /** Their team; `null`: they are in none; `undefined`: Teams is switched off, or nobody knows yet. */
-type Team = Parameters<typeof useAssetsAhead>[1];
+type Team = Parameters<typeof useAssetsAhead>[1]["team"];
 /** Every file is this large. */
 let size = 1;
 const asked = (): string[] => vi.mocked(fetch).mock.calls.map(([path]) => String(path));
@@ -21,8 +21,9 @@ interface Page {
   readonly inLobby: boolean;
   readonly store: typeof GUEST;
   readonly team?: Team;
+  readonly league?: number | null;
 }
-const open = (inLobby = true, store = GUEST, team?: Team) => renderHook((props: Page) => useAssetsAhead(props.store, props.team, props.inLobby, code), { initialProps: { inLobby, store, team } as Page });
+const open = (inLobby = true, store = GUEST, team?: Team) => renderHook((props: Page) => useAssetsAhead(props.store, { team: props.team, league: props.league }, props.inLobby, code), { initialProps: { inLobby, store, team } as Page });
 const network = (connection: object | undefined) => vi.stubGlobal("navigator", { connection });
 const media = (matches: (query: string) => boolean) => vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: matches(query) }) as MediaQueryList);
 const isAboutMotion = (query: string): boolean => query.includes("reduced-motion");
@@ -33,6 +34,7 @@ beforeEach(() => {
   size = 1;
   code.game.mockClear();
   code.teams.mockClear();
+  code.league.mockClear();
   phone(false);
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, blob: async () => ({ size }) })));
 });

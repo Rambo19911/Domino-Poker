@@ -30,6 +30,8 @@ import { startLiquidGlass } from "../lib/glass/liquidGlass";
 import { hasEyeNow } from "../lib/sp/eyeOwner";
 import type { OtherTable } from "../lib/league/gameState";
 import { isTableKept, keptTable } from "../lib/league/keptTable";
+import { useLeagueAddress, type LeagueAddress } from "../lib/league/useLeagueAddress";
+import { useLeagueAhead } from "../lib/league/useLeagueAhead";
 import { useLeagueGame, type LeagueSeat } from "../lib/league/useLeagueGame";
 import { apiSpStart } from "../lib/sp/spReward";
 import type { LobbyGame } from "../lib/classic/lobbyGame";
@@ -94,7 +96,7 @@ const ClassicRoomsScreen = dynamic(
 // The weekly league's table comes when it is gone to: its words, in every language, are its own.
 const LeagueTableScreen = dynamic(() => import("./league/LeagueTableScreen").then((module) => module.LeagueTableScreen), { ssr: false });
 
-const CODE_AHEAD: CodeAhead = { game: loadGame, teams: () => Promise.all([import("./teams/TeamsLayer"), import("../lib/teams/newsTexts")]) };
+const CODE_AHEAD: CodeAhead = { game: loadGame, teams: () => Promise.all([import("./teams/TeamsLayer"), import("../lib/teams/newsTexts")]), league: () => import("./league/LeagueLayer") };
 
 /** The screens the player moves between. */
 type AppScreen = "lobby" | "game" | "mp-lobby" | "league-table" | Shown<"pyramid">;
@@ -202,7 +204,7 @@ function AppScreens({ auth, onTheWay }: { readonly auth: UseAuthUser; readonly o
   const shown = shownScreen(reset.token, screen, cupStack.atCupTable, classic.shown);
 
   useScreenColours();
-  useAssetsAhead(store, useTeamAhead(auth), shown.kind === "lobby", CODE_AHEAD);
+  useAssetsAhead(store, { team: useTeamAhead(auth), league: useLeagueAhead(auth) }, shown.kind === "lobby", CODE_AHEAD);
   useOwnCardAhead(auth, store.worn?.public, shown.kind === "lobby");
 
   const atLobby = shown.kind === "lobby";
@@ -293,8 +295,14 @@ function AppScreens({ auth, onTheWay }: { readonly auth: UseAuthUser; readonly o
   /** To the screen where the tables of a game are. */
   const openRooms = (game: LobbyGame): void => (game === "poker" ? enterMultiplayer() : classic.lobby?.onOpenRooms(game));
 
+  const leagueWindow = useLeagueAddress(() => leaveLeague(null));
+  const enterLeague = (): void => {
+    leagueWindow.enterGame();
+    setScreen("league-table");
+  };
   /** The league's game waits, so its table is left for any other. */
   const leaveLeague = (to: OtherTable | null): void => {
+    leagueWindow.leaveGame();
     writeSessionStorage(screenStorageKey, "lobby");
     setScreen("lobby");
     // The cup shows the table of its player over the lobby by itself.
@@ -370,6 +378,8 @@ function AppScreens({ auth, onTheWay }: { readonly auth: UseAuthUser; readonly o
     onPracticeNext: () => setScreen((now) => (typeof now === "string" ? now : { ...now, game: { kind: "practice", level: "normal" } })),
     onExitPyramid: exitPyramid,
     league,
+    leagueWindow,
+    onEnterLeague: enterLeague,
     onExitLeague: exitLeague,
     onStartMultiplayer: () => {
       audio.play("uiClick");
@@ -472,6 +482,9 @@ interface ScreenProps {
   readonly onExitPyramid: () => void;
   /** The player at the league's table. */
   readonly league: LeagueSeat;
+  /** Whether the league's window is open over the lobby. */
+  readonly leagueWindow: LeagueAddress;
+  readonly onEnterLeague: () => void;
   readonly onExitLeague: () => void;
   readonly onStartMultiplayer: () => void;
   readonly onExitMultiplayer: () => void;
@@ -537,7 +550,6 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
     />
   ),
   game: (_screen, app) => singlePlayerGame(app),
-  // Only a page that is loaded again comes here as yet.
   "league-table": (_screen, app) => (
     <LeagueTableScreen seat={app.league} auth={app.auth} audio={app.audio} labels={app.shellLocale.labels} locale={app.shellLocale.locale} onLeave={app.onExitLeague} />
   ),
@@ -617,6 +629,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       bossTickets={app.bossTickets}
       pyramid={{ open: app.pyramidLayer.open, onOpen: app.pyramidLayer.enter, onClose: app.pyramidLayer.leave, day: app.pyramidDay, onPlay: app.onPlayPyramid, onPractice: app.onPracticePyramid }}
       teams={{ open: app.teamsLayer.open, invite: app.teamsLayer.invite, onOpen: app.teamsLayer.enter, onClose: app.teamsLayer.leave }}
+      league={{ open: app.leagueWindow.open, onClose: app.leagueWindow.leave, onPlay: app.canAsk ? app.onEnterLeague : undefined }}
       classic={app.classic.lobby}
       tasksRefreshSignal={app.sp.tasksRefreshSignal}
       selectedRoundCount={app.rounds}

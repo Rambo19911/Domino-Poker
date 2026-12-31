@@ -46,6 +46,7 @@ import { PlayerWindows } from "./profile/PlayerWindows";
 import { Decor } from "./decor/Decor";
 import { BackgroundMotion } from "./background/BackgroundMotion";
 import { Atmosphere } from "./season/Atmosphere";
+import { useLazyLeagueLayer } from "./league/LazyLeagueLayer";
 import { useLazyTeamsLayer } from "./teams/LazyTeamsLayer";
 import { LobbyCrest } from "./teams/LobbyCrest";
 import { Presence } from "./usePresence";
@@ -59,6 +60,7 @@ import { GuestAsksContext, useFirstAsk, type GuestAsks } from "../lib/friends/gu
 import type { FriendTexts } from "../lib/friends/texts";
 import { NO_LINK, type FriendLink } from "../lib/friends/useFriendLink";
 import { useFriendWords } from "../lib/friends/useFriendWords";
+import { useGuestAtLeague } from "../lib/league/useGuestAtLeague";
 import { useSocial } from "../lib/social/useSocial";
 import { useOwnTeam } from "../lib/teams/ownTeam";
 import { avatarUrl } from "../lib/auth/avatarUrl";
@@ -133,6 +135,13 @@ interface LobbyTeams extends LayerWays {
 
 const NO_TEAMS: LobbyTeams = { open: false, invite: null, onOpen: () => undefined, onClose: () => undefined };
 
+/** The league's window over the lobby. */
+interface LobbyLeague extends Omit<LayerWays, "onOpen"> {
+  /** Goes to the day's game; undefined: the player has another table to be at. */
+  readonly onPlay: (() => void) | undefined;
+}
+const NO_LEAGUE: LobbyLeague = { open: false, onClose: () => undefined, onPlay: undefined };
+
 /** The Daily Pyramid in the lobby. Without the two actions its buttons can not be pressed. */
 interface LobbyPyramid extends PyramidActions, LayerWays {
   readonly day: PyramidToday;
@@ -141,7 +150,8 @@ interface LobbyPyramid extends PyramidActions, LayerWays {
 /**
  * The dialogs the lobby opens over itself, one at a time. The layers of the cup, the
  * Boss Arena, the Daily Pyramid and Teams are not among them: they follow the address
- * (`useCupArena`, `useLayerAddress`), and a dialog can lie over them.
+ * (`useCupArena`, `useLayerAddress`), and a dialog can lie over them. The league's window
+ * is a dialog that follows the address too.
  */
 type LobbyDialog = "settings" | "rules" | "leaderboard" | "tasks" | "store" | "slots" | "auth" | "news" | "friends";
 
@@ -164,6 +174,7 @@ export function LobbyScreen({
   bossTickets,
   pyramid,
   teams = NO_TEAMS,
+  league = NO_LEAGUE,
   classic,
   tasksRefreshSignal,
   selectedRoundCount,
@@ -195,6 +206,7 @@ export function LobbyScreen({
   /** Nothing of the Daily Pyramid is drawn without it. */
   readonly pyramid?: LobbyPyramid;
   readonly teams?: LobbyTeams;
+  readonly league?: LobbyLeague;
   /** Classic Domino in the lobby. `null` without its switch: nothing of it is drawn or asked for. */
   readonly classic: LobbyClassic | null;
   /** Palielinās pēc katras SP spēles pabeigšanas → dienas + nedēļas uzdevumu progress atsvaidzinās. */
@@ -290,6 +302,7 @@ export function LobbyScreen({
   };
   const guestAsks: GuestAsks | null = auth.status === "anonymous" ? { ask: (ask, reason) => signInFirst.ask({ to: "friends", ask }, linkReason ?? reason), isCardKept: false } : null;
   const openNews = () => openDialog("news");
+  const { leagueWindow, leagueGuest } = useLeagueWindow(league, auth, dialog === null, { audio, labels: t, locale }, (reason) => signInFirst.ask(null, linkReason ?? reason));
 
   const cupLayer = useCupLayer(cup, cupArena, locale, audio);
   const bosses = useMemo(() => bossArenaView(arenaViewer(auth.status), weekly.state), [auth.status, weekly.state]);
@@ -335,7 +348,7 @@ export function LobbyScreen({
   const draw = ({ face, coin, branches: gameBranches, rules, leaderboard, setup, moreStatistics }: LobbyParts) => {
     // What grows out of the wheel, drawn alike by the desktop wheel and the compact panel.
     const branches: readonly LobbyBranch[] = [...pyramidBranches(pyramid, pyramidLayer, locale), ...cupBranches(cupLayer, cup.serverNow, locale), ...gameBranches];
-    const isCalm = dialog === null && setup === undefined;
+    const isCalm = dialog === null && setup === undefined && leagueWindow === null;
     const noDialog = isCalm && friendLink.word === null;
     const friends = { labels: t, locale, isKnown: auth.status !== "loading", onOpen: openFriends };
     const crest = { own: ownTeam, locale, onOpen: openTeams };
@@ -416,6 +429,8 @@ export function LobbyScreen({
         <Presence open={dialog === "friends" && isAuthed}>
           <FriendsWindow audio={audio} labels={t} locale={locale} token={auth.getToken() ?? null} ownAvatar={cupViewer(auth)?.avatarSrc ?? null} askedBefore={firstAnswer} onJoin={onJoin} onClose={closeDialog("friends")} />
         </Presence>
+
+        <Presence open={leagueWindow !== null}>{leagueWindow}</Presence>
 
         <Presence open={setup !== undefined}>
           {setup}
@@ -558,10 +573,15 @@ export function LobbyScreen({
             moreStatistics={moreStatistics}
             playClick={() => audio.play("uiClick")}
             {...signInFirst.forWindow}
+            onSignedIn={() => {
+              leagueGuest.signedIn();
+              signInFirst.forWindow.onSignedIn();
+            }}
             reason={signInFirst.forWindow.reason ?? linkReason}
             onClose={() => {
               signInFirst.closed();
               closeDialog("auth")();
+              leagueGuest.closed();
             }}
           />
         </Presence>
@@ -891,6 +911,17 @@ function pyramidBranches(pyramid: LobbyPyramid | undefined, layer: WheelLayer, l
       render: (place) => <PyramidBranch place={place} standing={standing} locale={locale} onOpen={layer.enter} />
     }
   ];
+}
+
+/**
+ * The league's window follows the address, under any other dialog. Only an account has one: a guest there is asked to
+ * register first, by `ask` with the reason, and then it is there by itself.
+ */
+function useLeagueWindow({ open, onPlay, onClose }: LobbyLeague, { status, getToken }: Pick<UseAuthUser, "status" | "getToken">, isFree: boolean, own: { readonly audio: AudioSettings; readonly labels: AppStrings; readonly locale: Locale }, ask: (reason: string) => void) {
+  const reason = useFriendWords(open, own.locale)?.("reasonLeague");
+  const leagueGuest = useGuestAtLeague({ isThere: open && status === "anonymous", reason, ask, onLeave: onClose });
+  const Layer = useLazyLeagueLayer(open && status === "authenticated" && isFree, onClose);
+  return { leagueGuest, leagueWindow: Layer === null ? null : <Layer {...own} token={getToken() ?? null} onPlay={onPlay} onClose={onClose} /> };
 }
 
 /**

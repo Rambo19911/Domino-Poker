@@ -18,7 +18,7 @@ import { server, startServer } from "../teams/server";
 /** What the screen of Teams needs is there before it is opened. */
 
 const HALL = ["/assets/teams/hall/winter.avif", "/assets/decor/base/stand-lacquer.avif"];
-const NEWCOMER: Viewer = { hasAccount: true, hasTeams: true, team: undefined, hall: HALL, moves: true, films: true, isPhone: false, worn: {}, sound: undefined, season: undefined, drawn: [] };
+const NEWCOMER: Viewer = { hasAccount: true, hasTeams: true, team: undefined, hasLeague: false, leagueLevel: undefined, hall: HALL, moves: true, films: true, isPhone: false, worn: {}, sound: undefined, season: undefined, drawn: [] };
 const memberAt = (level: number, isNextNear = false, known = level): Viewer => ({ ...NEWCOMER, team: { level, known, isNextNear } });
 const MEMBER = memberAt(7);
 const ofTeams = (paths: readonly string[]): readonly string[] => paths.filter((path) => path.includes("/teams/"));
@@ -104,7 +104,7 @@ describe("what is loaded ahead for Teams", () => {
   it("fits with all the rest into what a computer loads, whatever the season and whoever they are", () => {
     const weights = (["winter", "spring", "summer", "autumn"] as const).flatMap((season) =>
       [NEWCOMER, ...CRYSTAL_LEVELS.map((_, level) => memberAt(level, true, 0)), memberAt(CRYSTAL_LEVELS.length, false, 0)].map((who) => {
-        const viewer: Viewer = { ...who, season, sound: "sound.wood", hall: [`/assets/teams/hall/${season}.avif`], drawn: ["sp-room", "mp-room"].map((room) => `/assets/seasons/${season}/${room}.avif`) };
+        const viewer: Viewer = { ...who, hasLeague: true, leagueLevel: 3, season, sound: "sound.wood", hall: [`/assets/teams/hall/${season}.avif`], drawn: ["sp-room", "mp-room"].map((room) => `/assets/seasons/${season}/${room}.avif`) };
         return [...assetsAhead(viewer), ...filmsAhead(viewer)].reduce((sum, path) => sum + size(path), 0);
       })
     );

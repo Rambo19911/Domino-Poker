@@ -34,10 +34,15 @@ const createAhead = () => createFetchAhead(fetchFromBrowser, isPhone() ? PHONE_B
 /** The player's team; `null`: they are in none; `undefined`: nobody knows yet, or Teams is switched off (`useTeamAhead`). */
 type OwnTeam = TeamAhead | null | undefined;
 
-const viewerOf = (worn: UsePlayerStore["worn"], season: SeasonId | undefined, team: OwnTeam): Viewer => ({
+/** The player's level in the league; `null`: not known yet; `undefined`: they have no league (`useLeagueAhead`). */
+type OwnLevel = number | null | undefined;
+
+const viewerOf = (worn: UsePlayerStore["worn"], season: SeasonId | undefined, team: OwnTeam, league: OwnLevel): Viewer => ({
   hasAccount: isSignedIn(),
   hasTeams: team !== undefined && !isPhoneEitherWay(),
   team: team ?? undefined,
+  hasLeague: league !== undefined,
+  leagueLevel: league ?? undefined,
   hall: hallPictures(),
   worn: worn?.public ?? NOTHING_WORN,
   sound: worn?.loadout.sound,
@@ -54,13 +59,17 @@ export interface CodeAhead {
   readonly game: () => Promise<unknown>;
   /** The screen of Teams, and the words that tell of news from the team. */
   readonly teams: () => Promise<unknown>;
+  /** The league's window. */
+  readonly league: () => Promise<unknown>;
 }
+
+const codeFor = ({ hasTeams, hasLeague }: Viewer, { game, teams, league }: CodeAhead) => [game, ...(hasTeams ? [teams] : []), ...(hasLeague ? [league] : [])];
 
 /**
  * Loads what the player will see and hear next while the lobby is at rest; stops when a game
- * begins, and goes on after it. With another team, or another level of its crystal, it begins anew, and asks for what is new.
+ * begins, and goes on after it. With another team, or another level of its crystal or in the league, it begins anew, and asks for what is new.
  */
-export function useAssetsAhead({ worn, season, status }: Pick<UsePlayerStore, "worn" | "season" | "status">, team: OwnTeam, inLobby: boolean, code: CodeAhead): void {
+export function useAssetsAhead({ worn, season, status }: Pick<UsePlayerStore, "worn" | "season" | "status">, { team, league }: { readonly team: OwnTeam; readonly league: OwnLevel }, inLobby: boolean, code: CodeAhead): void {
   const ahead = useRef<ReturnType<typeof createAhead> | null>(null);
   const known = status !== "loading";
   const seasonId = season?.id;
@@ -73,9 +82,9 @@ export function useAssetsAhead({ worn, season, status }: Pick<UsePlayerStore, "w
       cancel = whenIdle(() => {
         if (networkIsScarce()) return;
         ahead.current ??= createAhead();
-        const viewer = viewerOf(worn, seasonId, team);
+        const viewer = viewerOf(worn, seasonId, team, league);
         stop = ahead.current.start(assetsAhead(viewer), filmsAhead(viewer));
-        for (const load of viewer.hasTeams ? [code.game, code.teams] : [code.game]) void load().catch(() => undefined);
+        for (const load of codeFor(viewer, code)) void load().catch(() => undefined);
       }, SETTLE_MS);
     };
     // Nothing competes with the first show.
@@ -86,5 +95,5 @@ export function useAssetsAhead({ worn, season, status }: Pick<UsePlayerStore, "w
       cancel?.();
       stop?.();
     };
-  }, [inLobby, known, worn, seasonId, team, code]);
+  }, [inLobby, known, worn, seasonId, team, league, code]);
 }

@@ -23,3 +23,733 @@
   font-size: 20px;
   font-weight: 700;
 }
+
+/* The league's window (components/league/LeagueLayer.tsx). The ten levels are stairs that go up under the player's own
+   words, the week lies under them, and the group stands beside both. Only the list of the group scrolls; on a phone the
+   window is the whole screen, one thing under the other, and scrolls as a whole. */
+.leagueDialog {
+  --side: 26px;
+  --group: 400px;
+  display: flex;
+  flex-direction: column;
+  width: min(1200px, 100vw - 40px);
+  height: min(900px, 100dvh - var(--app-top) - 40px);
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  color: var(--text-primary);
+}
+
+.leagueDialog :is(h2, h3, p, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lgHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px 10px var(--side);
+}
+
+.lgHead h2 {
+  margin-right: auto;
+  color: var(--primary);
+  font-size: 22px;
+}
+
+.lgHead p {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.lgHead .uiIconButton {
+  width: 40px;
+  height: 40px;
+  color: var(--text-primary);
+}
+
+/* A clock does not move the words beside it. */
+.leagueDialog :is(.lgHead p, .lgNext, .lgRow, .lgGauge, .lgDays, .lgResult) {
+  font-variant-numeric: tabular-nums;
+}
+
+.leagueDialog :is(.lgHead p, .lgNext) b {
+  color: var(--text-primary);
+}
+
+.lgPane {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) var(--group);
+  min-height: 0;
+}
+
+/* The stairs leave the upper left free. */
+.lgStanding {
+  position: absolute;
+  z-index: 1;
+  top: 18px;
+  left: var(--side);
+}
+
+.lgStanding h3 {
+  font-size: 46px;
+  line-height: 1.1;
+}
+
+.lgStanding p {
+  color: var(--text-secondary);
+  font-size: 19px;
+}
+
+.lgStanding b {
+  color: var(--text-primary);
+  font-size: 30px;
+}
+
+.lgStairs {
+  --edge: 18px;
+  --foot: 20px;
+  --wide: calc((100cqw - 2 * var(--edge)) / 10);
+  --step: 6.1cqh;
+  --tile: min(0.66 * var(--wide), 9.4cqh);
+  position: relative;
+  display: grid;
+  grid-area: 1 / 1;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  align-items: end;
+  overflow: hidden;
+  container-type: size;
+}
+
+.leagueDialog .lgStairs {
+  padding: 0 var(--edge);
+}
+
+/* The light behind the player's own step. */
+.lgStairs::before {
+  position: absolute;
+  bottom: calc(12cqh + var(--own) * var(--step) - 28cqh);
+  left: calc(var(--edge) + (var(--own) + 0.5) * var(--wide));
+  width: 74cqh;
+  height: 84cqh;
+  background: radial-gradient(closest-side, rgb(var(--primary-rgb) / 0.5), rgb(var(--primary-rgb) / 0.14) 50%, transparent);
+  content: "";
+  transform: translateX(-50%);
+}
+
+.lgStairs li {
+  position: relative;
+  height: calc(12cqh + var(--n) * var(--step));
+}
+
+/* The strip of glass in the picture is clear: it has the colour of the player's look. There is a shade where the number
+   of the level is read. */
+.lgColumn {
+  --glass: color-mix(in srgb, var(--primary) 42%, #000);
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(calc(0.4 * var(--wide)) calc(1.5 * var(--foot)) at 50% calc(100% - var(--foot)), rgb(var(--shadow-rgb) / 0.92) 62%, transparent),
+    var(--column) top / 100% auto no-repeat,
+    linear-gradient(var(--glass), var(--glass)) 50% calc(0.42 * var(--wide)) / 13% 100% no-repeat;
+}
+
+/* A trump and an ace are clear in part, as in the hand: on a white tile. */
+.lgTile {
+  position: absolute;
+  bottom: calc(100% - 1px);
+  left: 50%;
+  width: 80px;
+  height: 144px;
+  border-radius: var(--radius-sm);
+  background: var(--domino-surface);
+  scale: tan(atan2(var(--tile), 80px));
+  transform-origin: bottom;
+  translate: -50%;
+}
+
+.lgStairs [data-is="own"] .lgTile {
+  --tile: min(0.92 * var(--wide), 13.3cqh);
+
+  box-shadow: 0 0 34px 6px rgb(var(--primary-rgb) / 0.75);
+}
+
+.lgStairs [data-is="above"] :is(.lgTile, .lgColumn) {
+  filter: brightness(0.6) saturate(0.85);
+}
+
+.lgStairs [data-is="own"] .lgColumn {
+  filter: brightness(1.4);
+}
+
+.lgStairs li > b {
+  position: absolute;
+  right: 0;
+  bottom: 8px;
+  left: 0;
+  color: var(--coin);
+  font-size: 17px;
+  text-align: center;
+  text-shadow: 0 0 6px #000, 0 0 3px #000;
+}
+
+.lgBand {
+  display: grid;
+  grid-area: 2 / 1;
+  grid-template-columns: minmax(0, 1fr) 224px auto;
+  align-items: center;
+  gap: 24px;
+  padding: 16px var(--side) 22px;
+  border-top: 1px solid rgb(var(--text-primary-rgb) / 0.1);
+  background: linear-gradient(rgb(var(--shadow-rgb) / 0.28), transparent);
+}
+
+.lgPoints {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.lgPoints b {
+  color: var(--primary);
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+.lgGoal {
+  margin-bottom: 9px;
+  font-size: 14px;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.lgGoal p + p {
+  color: var(--text-secondary);
+}
+
+.lgTrack {
+  position: relative;
+  height: 12px;
+  border-radius: 99px;
+  background: rgb(var(--shadow-rgb) / 0.5);
+  box-shadow: inset 0 1px 3px rgb(var(--shadow-rgb) / 0.6);
+}
+
+.lgFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  justify-content: flex-end;
+  overflow: hidden;
+  border-radius: 99px;
+  background: linear-gradient(color-mix(in srgb, var(--primary) 72%, #fff), var(--primary) 45%, color-mix(in srgb, var(--primary) 62%, #000));
+}
+
+/* What today has added. */
+.lgFill i {
+  background: linear-gradient(color-mix(in srgb, var(--coin) 60%, #fff), var(--coin) 45%, color-mix(in srgb, var(--coin) 65%, #000));
+}
+
+.lgMark {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--text-primary);
+  box-shadow: 0 0 0 2px rgb(var(--shadow-rgb) / 0.45);
+}
+
+.lgMark[data-up] {
+  background: var(--coin);
+}
+
+/* The words of the first mark end at it, and those of the second at the end of the bar: they never meet. */
+.lgMarks {
+  position: relative;
+  height: 18px;
+  margin-top: 7px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.lgMarks span {
+  position: absolute;
+  right: 0;
+  white-space: nowrap;
+}
+
+.lgMarks b {
+  color: var(--text-primary);
+}
+
+.lgMarks [data-up] b {
+  color: var(--coin);
+}
+
+.lgDays ol {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+}
+
+.lgDays li {
+  display: grid;
+  gap: 2px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.lgDays li b {
+  font-size: 15px;
+}
+
+.lgDays [data-is="points"] b {
+  color: var(--text-primary);
+}
+
+.lgDays [aria-current] span {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.lgDays [aria-current][data-is="points"] b {
+  color: var(--coin);
+}
+
+.lgPrize {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.leagueDialog .lgPrize {
+  margin-top: 10px;
+}
+
+.lgCoins {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--coin);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.lgCoins img {
+  width: 24px;
+  height: 24px;
+}
+
+/* As wide as the button's words need in the player's language; a sentence takes that width. */
+.lgToday {
+  display: grid;
+  gap: 8px;
+  min-width: 208px;
+  text-align: center;
+}
+
+.lgToday > p {
+  width: 0;
+  min-width: 100%;
+  font-size: 14px;
+  text-wrap: balance;
+}
+
+.lgToday .uiButton {
+  min-height: 52px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.lgToday > .lgNext {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.lgToday > .lgResult {
+  color: var(--coin);
+  font-size: 16px;
+}
+
+.lgToday:has(> .lgResult) {
+  gap: 3px;
+}
+
+.lgResult b {
+  font-size: 44px;
+  line-height: 1;
+}
+
+.lgGroup {
+  position: relative;
+  display: flex;
+  grid-area: 1 / 2 / 3 / 3;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid rgb(var(--text-primary-rgb) / 0.1);
+}
+
+.lgRow {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 52px 52px;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 22px 0 12px;
+  font-size: 15px;
+}
+
+.lgRow > :first-child {
+  color: var(--text-secondary);
+}
+
+.lgRow > :not(.lgWho, :nth-child(2)) {
+  text-align: right;
+}
+
+.lgRow > b {
+  font-size: 16px;
+}
+
+/* The words over the two columns of numbers are longer than any number in some languages. */
+.lgRowHead {
+  grid-template-columns: 28px minmax(0, 1fr) auto minmax(52px, auto);
+  gap: 8px 14px;
+  min-height: 30px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+/* What lies under the foot's fade is not in sight for the keyboard. It ends over the corner of the window's frame. */
+.lgRows {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-bottom: 25px;
+  padding-bottom: 18px;
+  overflow: hidden auto;
+  mask: linear-gradient(#000 calc(100% - 36px), transparent);
+  overscroll-behavior: contain;
+  scroll-padding: 4px 0 36px;
+}
+
+.lgRow[aria-current] {
+  background: linear-gradient(90deg, rgb(var(--primary-rgb) / 0.26), rgb(var(--primary-rgb) / 0.08));
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.lgRow[aria-current] > :first-child {
+  color: var(--text-primary);
+}
+
+.lgRow[data-bot] {
+  color: var(--text-secondary);
+}
+
+.lgRow[data-bot] > b {
+  font-weight: 500;
+}
+
+.lgWho {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.lgWho > :first-child {
+  flex: none;
+}
+
+.lgWho .cupSeatBot {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+}
+
+.lgWho .cupSeatBot svg {
+  width: 26px;
+  height: 26px;
+}
+
+.lgName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lgName small {
+  margin-left: 3px;
+  font-size: 13px;
+}
+
+/* The whole row is the button that shows who it is. */
+.lgWho > .openPlayer {
+  --open-ring: 2px;
+  --open-out: -2px;
+
+  border-radius: 0;
+}
+
+@media (hover: hover) {
+  .lgWho > .openPlayer:hover {
+    background: rgb(var(--primary-rgb) / 0.07);
+  }
+}
+
+/* Under the last who goes up. */
+.lgCut {
+  position: absolute;
+  right: 22px;
+  bottom: 0;
+  left: 12px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--coin) 12% 88%, transparent);
+}
+
+/* A tile face down, as large as a number. */
+.lgBack {
+  display: inline-block;
+  width: 13px;
+  height: 24px;
+  border: 1px solid rgb(var(--text-primary-rgb) / 0.75);
+  border-radius: 3px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--tile-back) 70%, #fff), var(--tile-back) 45%, color-mix(in srgb, var(--tile-back) 60%, #000));
+  vertical-align: middle;
+}
+
+/* The group is not drawn yet: its places wait. */
+.lgNobody {
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.lgNobody h3 {
+  color: var(--text-secondary);
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.lgNobody img {
+  width: 100%;
+}
+
+.lgUnknown {
+  display: grid;
+  flex: 1;
+  gap: 18px;
+  align-content: center;
+  justify-items: center;
+  padding: 0 24px 40px;
+  font-size: 18px;
+  text-align: center;
+}
+
+.lgUnknown img {
+  width: min(300px, 60%);
+}
+
+@media (min-width: 1600px) and (min-height: 900px) {
+  .leagueDialog {
+    --group: 460px;
+    width: 1440px;
+  }
+
+  .lgHead p {
+    font-size: 16px;
+  }
+
+  .lgStanding h3 {
+    font-size: 60px;
+  }
+
+  .lgStanding p {
+    font-size: 21px;
+  }
+
+  .lgBand {
+    grid-template-columns: minmax(0, 1fr) 280px auto;
+    gap: 40px;
+  }
+
+  .lgPoints,
+  .lgGoal,
+  .lgPrize {
+    font-size: 16px;
+  }
+
+  .lgPoints b {
+    font-size: 32px;
+  }
+
+  .lgTrack {
+    height: 15px;
+  }
+
+  .lgMarks {
+    font-size: 14px;
+  }
+
+  .lgDays li {
+    font-size: 14px;
+  }
+
+  .lgDays li b {
+    font-size: 17px;
+  }
+
+  .lgToday {
+    min-width: 250px;
+  }
+
+  .lgRow {
+    grid-template-columns: 30px minmax(0, 1fr) 68px 68px;
+    min-height: 45px;
+    font-size: 17px;
+  }
+
+  .lgRow > b {
+    font-size: 18px;
+  }
+
+  .lgRowHead {
+    grid-template-columns: 30px minmax(0, 1fr) auto minmax(60px, auto);
+    min-height: 34px;
+    font-size: 13px;
+  }
+}
+
+/* A phone: the whole screen, one thing under the other. */
+@media (orientation: portrait) and (max-width: 768px) {
+  .modalBackdrop:has(> .modalScale > .leagueDialog) {
+    padding: 0;
+  }
+
+  /* While a season is worn, a window leaves room for its cap (dialogs.css): what fills the screen has none. */
+  :root[data-theme] .modalBackdrop:has(> .modalScale > .leagueDialog) {
+    --room-above: 0px;
+    --room-below: 0px;
+    --window-side: 0px;
+  }
+
+  .modalScale:has(> .leagueDialog) {
+    display: contents;
+  }
+
+  .leagueDialog {
+    --side: 16px;
+    width: 100vw;
+    height: calc(100dvh - var(--app-top));
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+
+  /* The whole screen: no edge, and so no corners on it. */
+  .leagueDialog.glass {
+    --frame-lines: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .lgHead {
+    gap: 8px;
+    padding: 10px 10px 8px var(--side);
+  }
+
+  .lgHead h2 {
+    font-size: 19px;
+  }
+
+  .lgHead p {
+    font-size: 13px;
+    text-align: right;
+  }
+
+  .lgPane {
+    display: block;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+  }
+
+  .lgStanding {
+    top: 6px;
+  }
+
+  .lgStanding h3 {
+    font-size: 30px;
+  }
+
+  .lgStanding p {
+    font-size: 15px;
+  }
+
+  .lgStanding b {
+    font-size: 21px;
+  }
+
+  .lgStairs {
+    --edge: 8px;
+    --foot: 13px;
+    height: 262px;
+  }
+
+  .lgStairs li > b {
+    bottom: 4px;
+    font-size: 12px;
+  }
+
+  .lgBand {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 12px var(--side) 16px;
+  }
+
+  .lgToday {
+    order: -1;
+  }
+
+  .lgGroup {
+    border-left: 0;
+  }
+
+  .lgRow {
+    grid-template-columns: 22px minmax(0, 1fr) 44px 44px;
+    gap: 6px;
+    padding: 0 var(--side) 0 6px;
+  }
+
+  .lgRowHead {
+    grid-template-columns: 22px minmax(0, 1fr) auto minmax(44px, auto);
+    gap: 6px 10px;
+  }
+
+  .lgRows {
+    margin-bottom: 0;
+    overflow: visible;
+    mask: none;
+  }
+
+  .lgCut {
+    right: var(--side);
+    left: 6px;
+  }
+
+  .lgNobody {
+    padding-bottom: 24px;
+  }
+}

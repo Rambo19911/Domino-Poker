@@ -246,6 +246,7 @@ vi.mock("../components/LobbyScreen", () => ({
     const auth = props.auth as { register: (input: unknown) => Promise<unknown> };
     const classic = props.classic as LobbyClassic | null;
     const pyramid = props.pyramid as { open: boolean; onOpen: () => void; onClose: () => void; onPlay: () => Promise<void>; onPractice: (level: string) => void; day: { data: { status: string }; refresh: () => Promise<void> } };
+    const league = props.league as { open: boolean; onPlay: (() => void) | undefined };
     const teams = props.teams as { open: boolean; invite: string | null; onOpen: () => void; onClose: () => void };
     return (
       <div
@@ -253,6 +254,7 @@ vi.mock("../components/LobbyScreen", () => ({
         data-screen="lobby"
         data-teams={teams.open ? "open" : "closed"}
         data-team-link={String(teams.invite)}
+        data-league={league.open ? "open" : "closed"}
         data-locale={String(props.locale)}
         data-lang-label={(props.labels as { localeCode: string }).localeCode}
         data-difficulty={String(props.difficulty)}
@@ -289,6 +291,7 @@ vi.mock("../components/LobbyScreen", () => ({
         <button type="button" onClick={bossArena.enter}>boss arena</button>
         <button type="button" onClick={pyramid.onOpen}>pyramid</button>
         <button type="button" onClick={pyramid.onClose}>close pyramid</button>
+        {league.onPlay === undefined ? null : <button type="button" onClick={league.onPlay}>play league</button>}
         <button type="button" onClick={teams.onOpen}>teams</button>
         <button type="button" onClick={teams.onClose}>close teams</button>
         <button type="button" onClick={() => void pyramid.onPlay().catch(fake.playFailed)}>play pyramid</button>
@@ -1605,6 +1608,45 @@ describe("a friend calls the player to their table", () => {
     expect(notice()?.getAttribute("data-place")).toBe("lobby");
     await press("play");
     await waitFor(() => expect(notice()).toBeNull());
+  });
+});
+
+describe("the way from the league's window to its table", () => {
+  const atWindow = async () => {
+    window.history.replaceState(null, "", "/#league");
+    await mount(SIGNED_IN);
+    expect(shown().dataset).toMatchObject({ screen: "lobby", league: "open" });
+  };
+
+  it("leads back to the window when the table is left", async () => {
+    await atWindow();
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => undefined);
+    onTestFinished(() => back.mockRestore());
+    await press("play league");
+    expect((await screen.findByTestId("screen")).dataset.screen).toBe("league-table");
+    expect(window.history.state).toMatchObject({ leagueGame: true });
+    expect(fake.holds).toEqual(["league"]);
+    await press("leave league");
+    expect(shown().dataset).toMatchObject({ screen: "lobby", league: "open" });
+    expect(back, "its entry in the history goes with it").toHaveBeenCalledOnce();
+  });
+
+  it("leads back to it by the browser's own Back too: the game waits", async () => {
+    await atWindow();
+    await press("play league");
+    await screen.findByTestId("screen");
+    await act(async () => {
+      window.history.replaceState(null, "", "/#league");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(shown().dataset).toMatchObject({ screen: "lobby", league: "open" });
+    expect(fake.holds).toEqual([]);
+  });
+
+  it("is not there for who is called to their table in the cup", async () => {
+    fake.cup = { status: "ready", stale: null, cup: { player: { code: "awaiting_table" }, phase: "running" } };
+    await atWindow();
+    expect(screen.queryByRole("button", { name: "play league" })).toBeNull();
   });
 });
 

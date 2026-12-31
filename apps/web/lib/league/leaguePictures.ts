@@ -1,0 +1,31 @@
+import { league } from "@domino-poker/shared";
+
+const FOLDER = "/assets/league";
+const { LEAGUE_LEVELS } = league;
+/** The numbers of the levels, the lowest first. */
+export const LEVELS: readonly number[] = LEAGUE_LEVELS.map((_, nth) => nth + 1);
+
+/** Every level has a medal with its tile, the sign of that level everywhere but on the stairs. `small`: 192 px wide, for a row or a button. */
+export function medalOf(level: number, size: "large" | "small" = "large"): string {
+  return `${FOLDER}/L${two(level)}-${tileOf(level)}${size === "small" ? "-192" : ""}.avif`;
+}
+
+/** The levels on which the metal of the medals changes: it melts there, and nothing turns over. */
+const MELTED: Readonly<Record<number, string>> = { 4: "L31-to-silver", 7: "L32-to-gold", 10: "L33-to-onyx" };
+
+/** How the medal of the level below turns into that of this one; from the second on. */
+export function climbTo(level: number): string {
+  return `${FOLDER}/${MELTED[level] ?? `L${level + 9}-${tileOf(level - 1)}-to-${tileOf(level)}`}.avif`;
+}
+
+const two = (nr: number): string => String(nr).padStart(2, "0");
+const tileOf = (level: number): string => LEAGUE_LEVELS[level - 1]!.tile;
+
+/** The league's own mark, half clear. */
+export const LEAGUE_EMBLEM = `${FOLDER}/L22-league.webp`;
+/** The three places of the best of a group, with nobody on them. */
+export const PEDESTAL = `${FOLDER}/L20-pedestal.avif`;
+/** A column of the stairs, longer than the highest of them. Its strip of glass is clear and has the colour of what lies under it. */
+export const COLUMN = `${FOLDER}/stairs-column.avif`;
+/** What the window shows at once, whatever the player's level. */
+export const WINDOW_PICTURES: readonly string[] = [COLUMN, PEDESTAL, LEAGUE_EMBLEM];

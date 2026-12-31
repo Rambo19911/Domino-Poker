@@ -19,6 +19,7 @@ import { useBossArena } from "../lib/boss/useBossArena";
 import { PYRAMID_HASH, PYRAMID_MARKS } from "../lib/pyramid/brand";
 import type { PyramidToday } from "../lib/pyramid/usePyramidDay";
 import { takeAfterAuth } from "../lib/auth/afterAuth";
+import { LEAGUE_HASH, LEAGUE_MARKS } from "../lib/league/brand";
 import { useLayerAddress } from "../lib/shell/useLayerAddress";
 import { SocialLineProvider } from "../lib/social/SocialLineProvider";
 import { useTeamsAddress } from "../lib/teams/teamLink";
@@ -27,6 +28,7 @@ import { viewOf, type ViewInput } from "./cup/views";
 import { StubSocket, stubSockets } from "./live/stubSocket";
 import { keyOf } from "./publicKey";
 import { ACCEPTED } from "./auth/authDialogProps";
+import { groupOf, myLeague } from "./league/answers";
 import { asMember, toJoin } from "./teams/answers";
 
 /**
@@ -53,7 +55,8 @@ const LAYERS = {
   cup: ".cupArena:not(.bossArena, .pyramidLayer, .teamsLayer)",
   boss: ".bossArena",
   pyramid: ".pyramidLayer",
-  teams: ".teamsLayer"
+  teams: ".teamsLayer",
+  league: ".leagueDialog"
 } as const;
 type Layer = keyof typeof LAYERS;
 
@@ -145,6 +148,7 @@ interface Setup {
 const TODAY: PyramidToday = { data: { status: "loading" }, serverNow: () => NOW, refresh: async () => undefined };
 
 const playWeeklyBoss = vi.fn();
+const playLeague = vi.fn();
 /** Whether the server says a weekly reward waits to be claimed. */
 let weeklyClaimable = false;
 /** Whether that reward is a boss's. */
@@ -163,6 +167,7 @@ function Lobby({ status = "authenticated", withUser = true, cup = null, pyramid 
   const cupArena = useCupArena();
   const layer = useLayerAddress(PYRAMID_HASH, PYRAMID_MARKS);
   const teams = useTeamsAddress();
+  const league = useLayerAddress(LEAGUE_HASH, LEAGUE_MARKS);
   const auth = authOf(status, withUser);
   const enterCup = cupArena.enter;
   useEffect(() => {
@@ -182,6 +187,7 @@ function Lobby({ status = "authenticated", withUser = true, cup = null, pyramid 
       bossTickets={bossTickets()}
       {...(pyramid ? { pyramid: { open: layer.open, onOpen: layer.enter, onClose: layer.leave, day: TODAY } } : {})}
       teams={{ open: teams.open, invite: teams.invite, onOpen: teams.enter, onClose: teams.leave }}
+      league={{ open: league.open, onClose: league.leave, onPlay: playLeague }}
       onPlayBossTicket={() => undefined}
       cupTable={null}
       classic={null}
@@ -258,6 +264,8 @@ beforeEach(() => {
       }
       if (newestNotes !== null && url.includes("/update/seen")) return Promise.resolve(Response.json({ version: "8.4" }));
       if (rewards !== null && url.endsWith("/daily/rewards")) return Promise.resolve(Response.json(rewards));
+      if (url.endsWith("/league/me")) return Promise.resolve(Response.json(myLeague()));
+      if (url.endsWith("/league/group")) return Promise.resolve(Response.json(groupOf(23)));
       if (url.endsWith("/teams/mine")) return Promise.resolve(Response.json(asMember()));
       if (url.endsWith("/teams/by-invite/K7QM2X")) return Promise.resolve(Response.json({ team: toJoin("Foxes") }));
       if (url.endsWith("/daily/tree/grow")) return Promise.resolve(Response.json({ error: "insufficient_coins" }, { status: 409 }));
@@ -273,6 +281,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   playWeeklyBoss.mockReset();
+  playLeague.mockReset();
   weeklyClaimable = false;
   bossClaimable = false;
   newestNotes = null;
@@ -1042,5 +1051,57 @@ describe("the crest of one's team and the layer of Teams", () => {
     expect(window.location.hash).toBe("#team=K7QM2X");
     click(within(layer()!).getByRole("button", { name: t.close }));
     expect(window.location.hash).toBe("");
+  });
+});
+
+describe("the league's window", () => {
+  beforeAll(() => import("../components/league/LeagueLayer"), 60_000);
+  const comes = (): Promise<void> =>
+    vi.waitFor(async () => {
+      await settle();
+      expect(shownLayers()).toContain("league");
+    });
+  const asked = (): Promise<void> => vi.waitFor(() => expect(shownLayers()).toEqual(["auth"]));
+  beforeEach(() => window.history.replaceState(null, "", "/#league"));
+
+  it("opens by its address, as every dialog in front of the install offer, and closes with it", async () => {
+    render(<Lobby />);
+    await comes();
+    expect(shownLayers()).toEqual(["league"]);
+    expect(screen.queryByRole("region", { name: t.installPromptTitle })).toBeNull();
+    await vi.waitFor(() => expect(screen.getByText("Level 7")).toBeTruthy());
+    click(screen.getByRole("button", { name: "Play today's 7 rounds" }));
+    expect(playLeague).toHaveBeenCalledOnce();
+    // A press on somebody's row shows who they are in its place, and it is there again after that.
+    click(screen.getByRole("button", { name: /DoubleBlank/u }));
+    expect(shownLayers()).toEqual([]);
+    escape();
+    expect(shownLayers()).toEqual(["league"]);
+    escape();
+    expect(shownLayers()).toEqual([]);
+    expect(window.location.hash).toBe("");
+    expect(screen.queryByRole("region", { name: t.installPromptTitle })).not.toBeNull();
+  });
+
+  it("asks a guest to register first, and is not there without an account", async () => {
+    render(<Lobby status="anonymous" />);
+    await asked();
+    expect(document.querySelector(LAYERS.auth)!.textContent).toContain(friendTexts("en")("reasonLeague"));
+    expect(screen.getByRole("tab", { name: t.register }).getAttribute("aria-selected")).toBe("true");
+    escape();
+    expect(shownLayers()).toEqual([]);
+    expect(window.location.hash).toBe("");
+  });
+
+  it("is open for who has registered on the way to it", async () => {
+    register.mockResolvedValue(ACCEPTED);
+    const view = render(<Lobby status="anonymous" />);
+    await asked();
+    fireEvent.submit(document.querySelector(`${LAYERS.auth} form`)!);
+    await settle();
+    expect(shownLayers()).toEqual([]);
+    view.rerender(<Lobby />);
+    await comes();
+    expect(shownLayers()).toEqual(["league"]);
   });
 });
