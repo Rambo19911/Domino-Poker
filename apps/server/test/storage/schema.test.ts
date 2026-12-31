@@ -52,7 +52,8 @@ const EXPECTED_IDS = [
   "0047_session_use",
   "0048_rated_bids",
   "0049_league",
-  "0050_match_verdicts"
+  "0050_match_verdicts",
+  "0053_letters"
 ];
 
 const SHARED_TABLES = [
@@ -126,7 +127,11 @@ const SHARED_TABLES = [
   "league_players",
   "rating_weeks",
   "rating_games",
-  "match_verdicts"
+  "match_verdicts",
+  "letter_threads",
+  "letters",
+  "table_meetings",
+  "letter_reports"
 ];
 
 const PG_ONLY_TABLES = ["player_sessions", "room_leases", "server_event_fanout"];

@@ -356,15 +356,55 @@ describeIfPostgres("runMigrations on PostgreSQL", () => {
     expect(JSON.stringify(rows)).toContain("match_verdicts_pkey");
   });
 
-  it("a step put in before ones a database already has is applied there, and those are not run again", async () => {
-    // Parts are written side by side, so a lower number can come later than a higher one.
-    const late = "0037_visit_counts";
+  it("0053 lets everybody write to the accounts there are; the release before goes on saving profiles and deletes an account with letters; run again it keeps what was written since", async () => {
+    const id = "0053_letters";
+    const rows = async (sql: string): Promise<unknown[]> => (await schema.sql.query(sql)).rows;
+    // As the release before saves a profile: it does not know the column.
+    const save = (user: string) =>
+      schema.sql.query(`INSERT INTO user_profile (user_id, public_stats, showcase) VALUES ('${user}', false, '[]') ON CONFLICT (user_id) DO UPDATE SET public_stats = excluded.public_stats, showcase = excluded.showcase`);
+    const profile = (user_id: string, letters_from: string) => ({ user_id, public_stats: false, showcase: "[]", letters_from });
+    await runMigrations(pool(), { migrations: MIGRATIONS.filter((migration) => migration.id < id) });
+    await schema.sql.query(`INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at) SELECT u, u, u, 'h', 'avatar-01', 1, 1 FROM UNNEST(ARRAY['ann', 'bob', 'cat']) AS u`);
+    await save("ann");
+
+    expect(await runMigrations(pool(), { migrations: MIGRATIONS.filter((migration) => migration.id <= id) })).toEqual([id]);
+    await save("bob");
+    expect(await rows("SELECT * FROM user_profile ORDER BY user_id")).toEqual([profile("ann", "all"), profile("bob", "all")]);
+
+    await schema.sql.query("UPDATE user_profile SET letters_from = 'none' WHERE user_id = 'bob'");
+    await save("bob");
+    const at = "1766300000000";
+    await schema.sql.query(`INSERT INTO letter_threads (id, low_id, high_id, started_by, state, last_seq, last_at, created_at) VALUES ('t', 'ann', 'bob', 'bob', 'open', 1, ${at}, ${at}), ('u', 'bob', 'cat', 'cat', 'request', 1, ${at}, ${at})`);
+    await schema.sql.query(`INSERT INTO letters (thread_id, seq, author_id, text, sent_id, created_at) VALUES ('t', 1, 'bob', 'Hello', 's', ${at}), ('u', 1, 'cat', 'Hi', 's', ${at})`);
+    await schema.sql.query(`INSERT INTO table_meetings (user_id, other_id, met_at) VALUES ('ann', 'bob', ${at}), ('bob', 'cat', ${at})`);
+    await schema.sql.query(`INSERT INTO letter_reports (id, reporter_id, reported_id, reason, copy, created_at) VALUES ('r', 'ann', 'bob', 'rude', '[{"text":"Hello"}]', ${at})`);
+    const all = async () => [await rows("SELECT * FROM letter_threads ORDER BY id"), await rows("SELECT * FROM letters ORDER BY thread_id"), await rows("SELECT * FROM table_meetings ORDER BY user_id"), await rows("SELECT * FROM letter_reports"), await rows("SELECT * FROM user_profile ORDER BY user_id")];
+    const before = await all();
+    expect(before[4]).toEqual([profile("ann", "all"), profile("bob", "none")]);
+    await schema.sql.query(MIGRATIONS.find((migration) => migration.id === id)!.up);
+    expect(await all()).toEqual(before);
+
+    // It knows none of these tables.
+    await schema.sql.query("DELETE FROM users WHERE id = 'ann'");
+    expect([await rows("SELECT id FROM letter_threads"), await rows("SELECT text FROM letters"), await rows("SELECT user_id, other_id FROM table_meetings"), await rows("SELECT * FROM letter_reports")]).toEqual([
+      [{ id: "u" }],
+      [{ text: "Hi" }],
+      [{ user_id: "bob", other_id: "cat" }],
+      [{ id: "r", reporter_id: null, reported_id: "bob", reason: "rude", note: null, copy: [{ text: "Hello" }], created_at: at, closed_at: null }]
+    ]);
+  });
+
+  // Parts are written side by side, so a lower number can come later than a higher one.
+  it.each([
+    ["0037_visit_counts", "visit_counts", ["friendships", "user_blocks"]],
+    ["0050_match_verdicts", "match_verdicts", ["letter_threads", "letters"]]
+  ])("%s put in before ones a database already has is applied there, and those are not run again", async (late, table, later) => {
     await runMigrations(pool(), { migrations: MIGRATIONS.filter((migration) => migration.id !== late) });
     expect(await recorded()).not.toContain(late);
-    expect(await tables()).toEqual(expect.arrayContaining(["friendships", "user_blocks"]));
+    expect(await tables()).toEqual(expect.arrayContaining(later));
 
     expect(await runMigrations(pool())).toEqual([late]);
     expect(await recorded()).toEqual(MIGRATIONS.map((migration) => migration.id).sort());
-    expect(await tables()).toContain("visit_counts");
+    expect(await tables()).toContain(table);
   });
 });

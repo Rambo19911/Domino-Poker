@@ -1859,6 +1859,80 @@ function matchVerdictsSchema(t: DialectTypes): string {
 }
 
 /**
+ * 0053: letters between two accounts (`LetterStore`).
+ *
+ * `letter_threads`: the talk of two accounts, one row for a pair, whoever began it, in the order `pairOf` puts them: no CHECK of
+ * it, for each database compares text in its own way. `state`: `request`, a stranger's first letter that waits for an answer;
+ * `declined`, the answer was no, which the one who began is never told. `low_read`, `high_read`: up to which letter each has
+ * read. `letters`: its letters, numbered from 1 in each talk; `sent_id` is made by the page, so one press is one letter.
+ *
+ * `table_meetings`: `user_id` sat at a table with `other_id`, last at `met_at`. `letter_reports`: what somebody told the house
+ * of a talk. `copy` holds its last letters, for the letters themselves go, and the accounts too: the report stays without them.
+ * `user_profile.letters_from`: who may write to the account: `all` who are allowed to, `friends` or `none`.
+ *
+ * Everything but a report goes with either account. Only adds.
+ */
+function lettersSchema(t: DialectTypes, dialect: SchemaDialect): string {
+  return `
+  ${addColumn(dialect, "user_profile", "letters_from TEXT NOT NULL DEFAULT 'all'")}
+
+  CREATE TABLE IF NOT EXISTS letter_threads (
+    id         TEXT PRIMARY KEY,
+    low_id     TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    high_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    started_by TEXT NOT NULL,
+    state      TEXT NOT NULL CHECK (state IN ('request', 'open', 'declined')),
+    last_seq   INTEGER NOT NULL DEFAULT 0,
+    low_read   INTEGER NOT NULL DEFAULT 0,
+    high_read  INTEGER NOT NULL DEFAULT 0,
+    last_at    ${t.bigint} NOT NULL,
+    created_at ${t.bigint} NOT NULL,
+    UNIQUE (low_id, high_id),
+    CHECK (low_id <> high_id),
+    CHECK (started_by IN (low_id, high_id))
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_letter_threads_high ON letter_threads (high_id);
+
+  CREATE TABLE IF NOT EXISTS letters (
+    thread_id  TEXT NOT NULL REFERENCES letter_threads (id) ON DELETE CASCADE,
+    seq        INTEGER NOT NULL,
+    author_id  TEXT NOT NULL,
+    text       TEXT NOT NULL,
+    sent_id    TEXT NOT NULL,
+    created_at ${t.bigint} NOT NULL,
+    PRIMARY KEY (thread_id, seq),
+    UNIQUE (thread_id, author_id, sent_id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_letters_created ON letters (created_at);
+
+  CREATE TABLE IF NOT EXISTS table_meetings (
+    user_id  TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    other_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    met_at   ${t.bigint} NOT NULL,
+    PRIMARY KEY (user_id, other_id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_table_meetings_other ON table_meetings (other_id);
+
+  CREATE TABLE IF NOT EXISTS letter_reports (
+    id          TEXT PRIMARY KEY,
+    reporter_id TEXT REFERENCES users (id) ON DELETE SET NULL,
+    reported_id TEXT REFERENCES users (id) ON DELETE SET NULL,
+    reason      TEXT NOT NULL,
+    note        TEXT,
+    copy        ${t.json} NOT NULL,
+    created_at  ${t.bigint} NOT NULL,
+    closed_at   ${t.bigint}
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_letter_reports_reporter ON letter_reports (reporter_id);
+  CREATE INDEX IF NOT EXISTS idx_letter_reports_reported ON letter_reports (reported_id);
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1933,6 +2007,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0047_session_use", up: sessionUseSchema(dialect) },
     { id: "0048_rated_bids", up: ratedBidsSchema(dialect) },
     { id: "0049_league", up: leagueSchema(t) },
-    { id: "0050_match_verdicts", up: matchVerdictsSchema(t) }
+    { id: "0050_match_verdicts", up: matchVerdictsSchema(t) },
+    { id: "0053_letters", up: lettersSchema(t, dialect) }
   ];
 }

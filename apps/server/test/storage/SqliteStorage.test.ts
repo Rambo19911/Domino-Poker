@@ -4,9 +4,10 @@ import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
 import type { ChatMessage } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { LetterStore } from "../../src/storage/LetterStore.js";
 import { statementSql } from "../../src/storage/script.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
-import { nextUnjudged } from "../../src/storage/VerdictStore.js";
+import { nextUnjudged, VerdictStore } from "../../src/storage/VerdictStore.js";
 import type { MatchStartedRecord } from "../../src/storage/StoragePort.js";
 
 function makeMatch(overrides: Partial<MatchStartedRecord> = {}): MatchStartedRecord {
@@ -319,13 +320,32 @@ describe("SqliteStorage schema version tracking", () => {
       "0047_session_use",
       "0048_rated_bids",
       "0049_league",
-      "0050_match_verdicts"
+      "0050_match_verdicts",
+      "0053_letters"
     ]);
 
     // Reopen: nepiemēro neko atkārtoti (joprojām tieši tās pašas rindas).
     const second = new SqliteStorage({ filename: tmpFile });
     await second.close();
-    expect(recordedMigrations()).toHaveLength(50);
+    expect(recordedMigrations()).toHaveLength(51);
+  });
+
+  it("applies a step that is missing before ones a file already has, and keeps what was written with those", async () => {
+    const accounts = ["ann", "bob"].map((id) => ({ id, username: id, usernameNorm: id, passwordHash: "x", avatar: "default", createdAt: 1, updatedAt: 1 }));
+    const first = new SqliteStorage({ filename: tmpFile });
+    for (const account of accounts) await first.createUser(account);
+    await new LetterStore(first).write({ from: "ann", to: "bob", as: "open", sentId: "1", text: "Hello" }, 1);
+    await first.close();
+    // As if this release had come before the one with the lower number.
+    const db = new DatabaseSync(tmpFile);
+    db.exec(`DROP TABLE match_verdicts; DROP INDEX idx_pgr_mp_ended; DELETE FROM schema_migrations WHERE id = '0050_match_verdicts'`);
+    db.close();
+
+    const second = new SqliteStorage({ filename: tmpFile });
+    expect(await new VerdictStore(second).weekTotals("20270118")).toEqual([]);
+    expect(await new LetterStore(second).list("bob", 1)).toMatchObject([{ state: "open", last: { text: "Hello" } }]);
+    await second.close();
+    expect(recordedMigrations()).toHaveLength(51);
   });
 
   it("finds the game that waits for the Analyst by an index, not among all that were ever finished", async () => {
@@ -350,6 +370,6 @@ describe("SqliteStorage schema version tracking", () => {
     const second = new SqliteStorage({ filename: tmpFile });
     expect(await second.getLoadout("u1")).toEqual({ frame: "frame.gold-casino" });
     await second.close();
-    expect(recordedMigrations()).toHaveLength(50);
+    expect(recordedMigrations()).toHaveLength(51);
   });
 });

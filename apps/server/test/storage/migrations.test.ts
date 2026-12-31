@@ -85,6 +85,14 @@ describe("runMigrations", () => {
     expect(pool.upQueries()).toEqual(["CREATE TABLE IF NOT EXISTS b (id TEXT)"]);
   });
 
+  it("applies a step that is missing before one that is recorded, and that one not again", async () => {
+    const pool = new FakeMigrationPool();
+    pool.applied.add("0002_b");
+
+    expect(await runMigrations(pool, { migrations: fixtures, now: () => 1000 })).toEqual(["0001_a"]);
+    expect(pool.upQueries()).toEqual(["CREATE TABLE IF NOT EXISTS a (id TEXT)"]);
+  });
+
   it("is idempotent: a second run applies nothing", async () => {
     const pool = new FakeMigrationPool();
 

@@ -16,6 +16,7 @@ import type { BossTicketPurchase, BossTicketStore } from "../../src/storage/Boss
 import type { EntryHoldStore } from "../../src/storage/EntryHoldStore.js";
 import { isFinishedGamesStore, type FinishedGamesStore } from "../../src/storage/finishedGames.js";
 import { askToBeFriends, FriendStore, type FriendPerson } from "../../src/storage/FriendStore.js";
+import { LetterStore, type NewLetter, type Written } from "../../src/storage/LetterStore.js";
 import type { LoadoutStore } from "../../src/storage/LoadoutStore.js";
 import { OutcomeRecorder } from "../../src/storage/OutcomeRecorder.js";
 import { ParcelStore } from "../../src/storage/ParcelStore.js";
@@ -8298,6 +8299,270 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           expect(ended.filter(({ status }) => status === "rejected")).toEqual([]);
         }
         expect(await query("SELECT user_id FROM match_verdicts")).toEqual([]);
+      });
+    });
+
+    describe("letters between two accounts", () => {
+      const DAY = 24 * 60 * 60_000;
+      const NOW = 1_800_000_000_000;
+      let letters: LetterStore;
+
+      const join = (id: string) => storage.createUser(makeUser({ id, username: id.toUpperCase(), usernameNorm: id }));
+
+      beforeEach(async () => {
+        letters = new LetterStore(storage);
+        for (const id of ["ann", "bob", "cat"]) await join(id);
+      });
+
+      /** Between friends and team mates; a stranger's is written with `ask`. */
+      const write = (from: string, to: string, text: string, { at = NOW, sentId = text, as = "open" }: Partial<Pick<NewLetter, "as" | "sentId">> & { readonly at?: number } = {}) =>
+        letters.write({ from, to, as, sentId, text }, at);
+      const ask = (from: string, to: string, text: string, at = NOW) => write(from, to, text, { at, as: "request" });
+      const written = async (answer: ReturnType<typeof write>): Promise<Written> => {
+        const letter = await answer;
+        if (typeof letter === "string") throw new Error(`It was not written: ${letter}`);
+        return letter;
+      };
+      /** The talk of two who may write to each other, with these letters in it, by turns. */
+      const talk = async (one: string, other: string, texts: readonly string[], at = NOW) => {
+        let threadId = "";
+        for (const [n, text] of texts.entries()) ({ id: threadId } = (await written(n % 2 === 0 ? write(one, other, text, { at }) : write(other, one, text, { at }))).thread);
+        return threadId;
+      };
+      const read = async (userId: string, threadId: string, { before = null as number | null, limit = 100, at = NOW } = {}) =>
+        (await letters.read({ userId, threadId }, { before, limit }, at))?.map(({ seq, mine, text }) => `${seq} ${mine ? "me" : "them"}: ${text}`);
+      /** The list of an account, as "with whom, state, unread". */
+      const list = async (userId: string, at = NOW) => (await letters.list(userId, at)).map((row) => `${row.with.name} ${row.state} ${row.unread}`);
+      const block = (userId: string, blockedId: string) => query(`INSERT INTO user_blocks (user_id, blocked_id, created_at) VALUES ('${userId}', '${blockedId}', 1)`);
+      const rowsIn = async (table: string) => (await query(`SELECT 1 AS row FROM ${table}`)).length;
+
+      it("two strangers who write their first letter at the same moment have one talk with both letters in it, and it is open", async () => {
+        // Opens the database's connections first: calls that wait for one of their own come one after another.
+        await Promise.all(Array.from({ length: 8 }, () => letters.list("ann", NOW)));
+        for (let round = 0; round < 10; round += 1) {
+          const [one, other] = [`one-${round}`, `other-${round}`];
+          for (const id of [one, other]) await join(id);
+          const both = await Promise.all([written(ask(one, other, "From one")), written(ask(other, one, "From the other"))]);
+
+          expect(both.map(({ letter }) => letter.seq).sort()).toEqual([1, 2]);
+          expect(both.map(({ isNew }) => isNew)).toEqual([true, true]);
+          const [threadId] = new Set(both.map(({ thread }) => thread.id));
+          expect((await read(one, threadId!))!.map((line) => line.slice(2)).sort()).toEqual(["me: From one", "them: From the other"]);
+          expect([await list(one), await list(other)]).toEqual([[`${other.toUpperCase()} open 1`], [`${one.toUpperCase()} open 1`]]);
+        }
+        expect([await rowsIn("letter_threads"), await rowsIn("letters")]).toEqual([10, 20]);
+      });
+
+      it("a letter is told to each of the two as they see it, and names people as others are told of them", async () => {
+        await storage.setUserAvatar({ userId: "bob", contentType: "image/webp", bytes: new Uint8Array([1]), updatedAt: 7000 });
+        const [ann, bob] = [(await storage.getUserById("ann"))!, (await storage.getUserById("bob"))!];
+        const first = await written(ask("bob", "ann", "Good game", NOW));
+        const id = first.thread.id;
+        const last = { at: NOW, mine: true, text: "Good game" };
+        expect(first).toEqual({
+          isNew: true,
+          letter: { seq: 1, ...last },
+          thread: { id, with: { u: ann.publicKey, name: "ANN", avatar: ann.avatar }, state: "waits", last, unread: 0, readSeq: 0 },
+          other: { userId: "ann", thread: { id, with: { u: bob.publicKey, name: "BOB", avatar: `custom:${bob.publicKey}:7000` }, state: "asks", last: { ...last, mine: false }, unread: 1, readSeq: 0 } }
+        });
+        expect([await letters.list("bob", NOW), await letters.list("ann", NOW), await list("cat")]).toEqual([[first.thread], [first.other.thread], []]);
+      });
+
+      it("a stranger's second letter waits for the answer, also one of two at the same moment; the first one sent again is not a second", async () => {
+        const answers = await Promise.all(["one", "two", "three"].map((text) => ask("ann", "bob", text)));
+        expect(answers.filter((answer) => answer === "waits")).toHaveLength(2);
+        const { letter } = answers.find((answer) => typeof answer === "object") as Written;
+        expect(await ask("ann", "bob", "Hello?")).toBe("waits");
+        expect(await ask("ann", "bob", letter.text, NOW + 1)).toMatchObject({ isNew: false, letter, thread: { state: "waits" } });
+        expect([await list("bob"), await rowsIn("letters")]).toEqual([["ANN asks 1"], 1]);
+        // Another stranger is another talk.
+        expect(await ask("ann", "cat", "Hello")).toMatchObject({ isNew: true, letter: { seq: 1 } });
+      });
+
+      it("who may write without asking opens the talk with it, also one that waited or was declined", async () => {
+        expect(await write("ann", "bob", "Hello")).toMatchObject({ thread: { state: "open" }, other: { thread: { state: "open" } } });
+        for (const declined of [false, true]) {
+          const { thread } = await written(ask("cat", declined ? "ann" : "bob", "Hello"));
+          const to = declined ? "ann" : "bob";
+          if (declined) await letters.answer({ userId: to, threadId: thread.id }, false, NOW);
+          // They have become friends meanwhile.
+          expect(await write("cat", to, "Hello, friend")).toMatchObject({ letter: { seq: 2 }, thread: { state: "open" }, other: { thread: { state: "open", unread: 2 } } });
+        }
+      });
+
+      it("yes opens a talk for both, and only the one who was asked can say it", async () => {
+        const { thread } = await written(ask("ann", "bob", "Hello"));
+        const threadId = thread.id;
+        // The one who asks learns nothing by it, and an outsider not even that there is a talk.
+        expect(await letters.answer({ userId: "ann", threadId }, true, NOW)).toMatchObject({ isNew: false, thread: { state: "waits" } });
+        for (const accept of [true, false]) expect(await letters.answer({ userId: "cat", threadId }, accept, NOW)).toBeUndefined();
+        expect(await letters.answer({ userId: "bob", threadId: "no talk" }, true, NOW)).toBeUndefined();
+
+        const twice = await Promise.all([1, 2].map(() => letters.answer({ userId: "bob", threadId }, true, NOW)));
+        for (const answer of twice) expect(answer).toMatchObject({ thread: { state: "open", unread: 1 }, other: { userId: "ann", thread: { state: "open", unread: 0 } } });
+        expect(twice.map((answer) => answer!.isNew).sort()).toEqual([false, true]);
+        // An open talk cannot be declined any more.
+        expect(await letters.answer({ userId: "bob", threadId }, false, NOW)).toMatchObject({ isNew: false, thread: { state: "open" } });
+        expect(await ask("ann", "bob", "And how are you?")).toMatchObject({ isNew: true, letter: { seq: 2 } });
+      });
+
+      it("no takes the talk off the list of who said it; who had asked goes on reading that it waits", async () => {
+        const { thread } = await written(ask("ann", "bob", "Hello"));
+        const reader = { userId: "bob", threadId: thread.id };
+        const before = await letters.list("ann", NOW);
+        expect(await letters.answer(reader, false, NOW)).toMatchObject({ isNew: true, thread: { state: "gone", unread: 0 }, other: { userId: "ann", thread } });
+        expect([await list("bob"), await letters.list("ann", NOW), await ask("ann", "bob", "Hello?")]).toEqual([[], before, "waits"]);
+        // A yes from another device comes too late.
+        expect(await letters.answer(reader, true, NOW)).toMatchObject({ isNew: false, thread: { state: "gone" } });
+        // But whoever said no may still write themself.
+        expect(await ask("bob", "ann", "Sorry, hello")).toMatchObject({ letter: { seq: 2 }, thread: { state: "open" }, other: { thread: { state: "open" } } });
+        expect([await list("ann"), await list("bob")]).toEqual([["BOB open 1"], ["ANN open 1"]]);
+      });
+
+      it("somebody blocked is on the list no more; they themselves see no difference", async () => {
+        const threadId = await talk("ann", "bob", ["Hello", "Hi", "Bye"]);
+        await ask("cat", "bob", "Hello");
+        const [ann, cat] = [await letters.list("ann", NOW), await letters.list("cat", NOW)];
+        for (const id of ["ann", "cat"]) await block("bob", id);
+        expect([await list("bob"), await letters.list("ann", NOW), await letters.list("cat", NOW)]).toEqual([[], ann, cat]);
+        expect(await letters.readUpTo({ userId: "bob", threadId }, 1, NOW)).toMatchObject({ thread: { state: "gone", unread: 0 } });
+        await query("DELETE FROM user_blocks");
+        expect((await list("bob")).sort()).toEqual(["ANN open 1", "CAT asks 1"]);
+      });
+
+      it("a letter sent again, or many times at once, is one; the other's under the same id is another", async () => {
+        const answers = await Promise.all([1, 2, 3, 4].map(() => written(write("ann", "bob", "Hello", { sentId: "one" }))));
+        const letter = { seq: 1, at: NOW, mine: true, text: "Hello" };
+        expect(answers.map((answer) => answer.letter)).toEqual([letter, letter, letter, letter]);
+        expect(answers.filter(({ isNew }) => isNew)).toHaveLength(1);
+        // The answer was lost: what was written first stays.
+        expect(await write("ann", "bob", "Something else", { sentId: "one", at: NOW + 1 })).toMatchObject({ isNew: false, letter });
+        expect(await write("bob", "ann", "Hello too", { sentId: "one" })).toMatchObject({ isNew: true, letter: { seq: 2 } });
+        expect(await write("ann", "cat", "Hello, Cat", { sentId: "one" })).toMatchObject({ isNew: true, letter: { seq: 1 } });
+        expect(await rowsIn("letters")).toBe(3);
+      });
+
+      it("letters are read by pages from the newest back, and only by the two", async () => {
+        const threadId = await talk("ann", "bob", ["a", "b", "c", "d", "e"]);
+        const other = await talk("ann", "cat", ["not Bob's"]);
+        expect(await read("bob", threadId, { limit: 2 })).toEqual(["4 me: d", "5 them: e"]);
+        expect(await read("bob", threadId, { limit: 2, before: 4 })).toEqual(["2 me: b", "3 them: c"]);
+        expect(await read("ann", threadId, { limit: 2, before: 2 })).toEqual(["1 me: a"]);
+        expect(await read("ann", threadId, { before: 1 })).toEqual([]);
+        expect([await read("cat", threadId), await read("bob", other), await read("nobody", threadId), await read("ann", "no talk")]).toEqual([undefined, undefined, undefined, undefined]);
+      });
+
+      it("reading goes forward only, no further than the last letter, and for one of the two alone", async () => {
+        const threadId = await talk("ann", "bob", ["a", "b", "c", "d", "e"]);
+        const readUpTo = async (userId: string, seq: number) => {
+          const answer = await letters.readUpTo({ userId, threadId }, seq, NOW);
+          return answer && [answer.isNew, answer.thread.readSeq, answer.thread.unread];
+        };
+        expect([await list("ann"), await list("bob")]).toEqual([["BOB open 2"], ["ANN open 3"]]);
+        expect([await readUpTo("bob", 3), await readUpTo("bob", 3), await readUpTo("bob", 1), await readUpTo("bob", 6)]).toEqual([[true, 3, 1], [false, 3, 1], [false, 3, 1], [false, 3, 1]]);
+        expect([await list("ann"), await readUpTo("ann", 2), await readUpTo("ann", 1), await readUpTo("bob", 3)]).toEqual([["BOB open 2"], [true, 2, 1], [false, 2, 1], [false, 3, 1]]);
+        expect(await readUpTo("ann", 4)).toEqual([true, 4, 0]);
+        expect([await readUpTo("bob", 5), await readUpTo("cat", 5)]).toEqual([[true, 5, 0], undefined]);
+        // What one writes oneself is no news.
+        await write("bob", "ann", "f");
+        expect([await list("ann"), await list("bob")]).toEqual([["BOB open 1"], ["ANN open 0"]]);
+      });
+
+      it("the talk with the latest letter comes first", async () => {
+        await write("ann", "bob", "1", { at: NOW });
+        await write("cat", "ann", "2", { at: NOW + 1 });
+        expect(await list("ann", NOW + 1)).toEqual(["CAT open 1", "BOB open 0"]);
+        await write("bob", "ann", "3", { at: NOW + 2 });
+        expect((await letters.list("ann", NOW + 2)).map((row) => row.last)).toEqual([{ at: NOW + 2, mine: false, text: "3" }, { at: NOW + 1, mine: false, text: "2" }]);
+      });
+
+      it("no letter is read after 90 days, and a talk without one begins anew, with what was answered in it", async () => {
+        const [old, end] = [NOW + 10 * DAY, NOW + 100 * DAY];
+        const threadId = await talk("ann", "bob", ["Long ago"], old);
+        await write("ann", "bob", "A moment later", { at: old + 1 });
+        const { thread } = await written(ask("cat", "ann", "Hello", old));
+        await letters.answer({ userId: "ann", threadId: thread.id }, false, old);
+
+        expect([await read("bob", threadId, { at: end - 1 }), await list("bob", end - 1), await list("cat", end - 1)]).toEqual([["1 them: Long ago", "2 them: A moment later"], ["ANN open 2"], ["ANN waits 0"]]);
+        expect([await read("bob", threadId, { at: end }), await list("bob", end), await list("cat", end)]).toEqual([["2 them: A moment later"], ["ANN open 1"], []]);
+        const reader = { userId: "cat", threadId: thread.id };
+        expect([await letters.read(reader, { before: null, limit: 9 }, end), await letters.readUpTo(reader, 1, end), await letters.answer(reader, true, end)]).toEqual([undefined, undefined, undefined]);
+
+        expect(await ask("cat", "ann", "Hello again", end - 1)).toBe("waits");
+        expect(await ask("cat", "ann", "Hello again", end)).toMatchObject({ isNew: true, letter: { seq: 1 }, thread: { state: "waits" }, other: { thread: { state: "asks" } } });
+        expect(await write("bob", "ann", "Still here", { at: end })).toMatchObject({ letter: { seq: 3 }, thread: { id: threadId } });
+      });
+
+      it("nobody writes to themself, or to and from an account that is gone", async () => {
+        expect([await write("ann", "ann", "Hello"), await write("ann", "nobody", "Hello"), await write("nobody", "ann", "Hello")]).toEqual(["yourself", "gone", "gone"]);
+        expect([await rowsIn("letter_threads"), await rowsIn("letters")]).toEqual([0, 0]);
+      });
+
+      it("the tables themselves take no talk that means nothing", async () => {
+        const thread = (values: string) => query(`INSERT INTO letter_threads (id, low_id, high_id, started_by, state, last_at, created_at) VALUES ('t', ${values}, 1, 1)`);
+        await expect(thread("'ann', 'ann', 'ann', 'open'")).rejects.toThrow();
+        await expect(thread("'ann', 'bob', 'cat', 'open'")).rejects.toThrow();
+        await expect(thread("'ann', 'bob', 'ann', 'blocked'")).rejects.toThrow();
+        expect(await rowsIn("letter_threads")).toBe(0);
+      });
+
+      const meet = (one: string, other: string) => query(`INSERT INTO table_meetings (user_id, other_id, met_at) VALUES ('${one}', '${other}', ${NOW}), ('${other}', '${one}', ${NOW})`);
+      const reportEachOther = (one: string, other: string) =>
+        query(`INSERT INTO letter_reports (id, reporter_id, reported_id, reason, copy, created_at) VALUES ('${one}-${other}', '${one}', '${other}', 'rude', '[]', ${NOW}), ('${other}-${one}', '${other}', '${one}', 'rude', '[]', ${NOW})`);
+
+      it("an account that is deleted takes its talks with it, for both, and its meetings; a report stays without its name", async () => {
+        await talk("ann", "bob", ["Hello", "Hi"]);
+        await talk("cat", "ann", ["Hello"]);
+        await talk("bob", "cat", ["Ours stays"]);
+        for (const share of [meet, reportEachOther]) {
+          await share("ann", "bob");
+          await share("bob", "cat");
+        }
+        expect(await storage.hardDeleteUser("ann")).toBe("deleted");
+        expect([await list("bob"), await list("cat")]).toEqual([["CAT open 0"], ["BOB open 1"]]);
+        expect(await query("SELECT text FROM letters")).toEqual([{ text: "Ours stays" }]);
+        expect(await query("SELECT user_id, other_id FROM table_meetings ORDER BY user_id")).toEqual([{ user_id: "bob", other_id: "cat" }, { user_id: "cat", other_id: "bob" }]);
+        expect(await query("SELECT id, reporter_id, reported_id FROM letter_reports ORDER BY id")).toEqual([
+          { id: "ann-bob", reporter_id: null, reported_id: "bob" },
+          { id: "bob-ann", reporter_id: "bob", reported_id: null },
+          { id: "bob-cat", reporter_id: "bob", reported_id: "cat" },
+          { id: "cat-bob", reporter_id: "cat", reported_id: "bob" }
+        ]);
+      });
+
+      it("letters and the deletion of an account at once end with neither the account nor a word of its talks, and each is answered", async () => {
+        for (let round = 0; round < 10; round += 1) {
+          const dan = `dan-${round}`;
+          await join(dan);
+          const { thread } = await written(ask("ann", dan, "Hello"));
+          const reader = { userId: dan, threadId: thread.id };
+          const deeds = [
+            write(dan, "ann", "Hi"),
+            write("bob", dan, "Hello"),
+            write(dan, "bob", "Hello, Bob"),
+            letters.answer(reader, true, NOW),
+            letters.readUpTo(reader, 1, NOW),
+            letters.read(reader, { before: null, limit: 9 }, NOW)
+          ];
+          const [deleted, ...ended] = await Promise.allSettled([storage.hardDeleteUser(dan), ...deeds]);
+          expect(deleted).toEqual({ status: "fulfilled", value: "deleted" });
+          expect(ended.filter(({ status }) => status === "rejected")).toEqual([]);
+          expect([await rowsIn("letter_threads"), await rowsIn("letters")]).toEqual([0, 0]);
+        }
+      });
+
+      it("two who met, or reported each other, can be deleted at once", async () => {
+        // Each by itself: what comes first makes the two wait for each other, and hides what the second does.
+        for (const [kind, share] of [["met", meet], ["reported", reportEachOther]] as const) {
+          for (let round = 0; round < 20; round += 1) {
+            const pair = [`dan-${kind}-${round}`, `eve-${kind}-${round}`] as const;
+            for (const id of pair) await join(id);
+            await share(...pair);
+            expect(await Promise.all(pair.map((id) => storage.hardDeleteUser(id))), kind).toEqual(["deleted", "deleted"]);
+          }
+        }
+        expect(await rowsIn("table_meetings")).toBe(0);
+        expect(await query("SELECT id FROM letter_reports WHERE reporter_id IS NOT NULL OR reported_id IS NOT NULL")).toEqual([]);
       });
     });
 
