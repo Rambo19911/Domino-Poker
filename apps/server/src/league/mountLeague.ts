@@ -1,3 +1,4 @@
+import type { JobQueue } from "../compute/jobs.js";
 import type { GatewayExtension } from "../net/GatewayExtension.js";
 import type { Pace } from "../rooms/pacing.js";
 import { isPostgresDatabaseUrl } from "../storage/index.js";
@@ -5,12 +6,15 @@ import { NO_OWNERS } from "../store/lightning.js";
 import { NO_TEAMS } from "../teams/eyeTeams.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import { LeagueGateway } from "./leagueGateway.js";
+import { LeagueKeeper } from "./LeagueKeeper.js";
 import { LeagueService, type LeagueHelp } from "./LeagueService.js";
 import { PostgresLeagueStore } from "./PostgresLeagueStore.js";
 
 export interface LeagueModule {
   /** What the gateway attaches: the tables of the league behind the capability `league1`. */
   readonly extension: GatewayExtension;
+  /** The games of the strong bots that wait for the process that computes. */
+  readonly bots: JobQueue<"strongBot">;
   /** Ends when nothing is read or written any more. The games wait as they are saved. */
   stop(): Promise<void>;
 }
@@ -22,6 +26,8 @@ export interface MountLeagueOptions {
   readonly createScheduler: () => TurnTimerScheduler;
   /** The tempo of the bots: the rooms' own. */
   readonly pace: Pace;
+  /** Called when `bots` may have something new. */
+  readonly botsWait: () => void;
   /** Who plays with Lightning; without it nobody does. */
   readonly lightningOwners?: LeagueHelp["lightningOwners"] | undefined;
   /** The same for Crystal Eye. */
@@ -36,12 +42,14 @@ export function mountLeague({
   clock,
   createScheduler,
   pace,
+  botsWait,
   lightningOwners = async () => NO_OWNERS,
   eyeOwners = async () => NO_TEAMS,
   listOwnedItems = async () => []
 }: MountLeagueOptions): LeagueModule | undefined {
   if (!isPostgresDatabaseUrl(databaseUrl)) return undefined;
   const store = PostgresLeagueStore.open(databaseUrl);
+  const tell: LeagueGateway["tell"] = (userId, standing) => extension.tell(userId, standing);
   const service = new LeagueService({
     store,
     clock,
@@ -50,11 +58,14 @@ export function mountLeague({
     lightningOwners,
     eyeOwners,
     listOwnedItems,
-    tell: (userId, standing) => extension.tell(userId, standing)
+    dayOpened: botsWait,
+    tell
   });
   const extension: LeagueGateway = new LeagueGateway({ service, clock });
+  service.start();
   return {
     extension,
+    bots: new LeagueKeeper({ store, tell }),
     stop: async () => {
       await service.stop();
       await store.close();

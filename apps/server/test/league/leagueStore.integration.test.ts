@@ -239,6 +239,61 @@ describeIfPostgres("the store of the league (real PostgreSQL)", () => {
     });
   });
 
+  describeIfPostgres("the days that wait for their bots", () => {
+    /** The levels 9 and 10 have a group of their own. */
+    const twoGroups = (): Promise<unknown> =>
+      world.rows(`INSERT INTO league_weeks (week, state, bands) VALUES ('${WEEK}', 'open', $1)`, [JSON.stringify([{ from: 1, to: 8, expected: 0 }, { from: 9, to: 10, expected: 60 }])]);
+    const waiting = async (): Promise<unknown> => (await store.daysWithoutBots()).map(({ day, bots, levels, finishedLevels }) => [day, bots, [...levels].sort(), [...finishedLevels].sort()]);
+
+    it("are those a bot has yet to play, the latest first, with the levels of the group and of who has finished", async () => {
+      await world.players({ ann: 1, bob: 1, cid: 4, far: 9 });
+      await twoGroups();
+      await world.placeOf("far", on(0));
+      const { groupId } = await world.start("ann", 0);
+      for (const day of [0, 1, 2]) await world.play("bob", day, 40);
+      await world.play("cid", 1, 40);
+      await world.start("cid", 2);
+      await store.saveBots(groupId, dayName(0), { medium: 1, hard: 2 });
+      await store.saveBots(groupId, dayName(1), { server: 3 });
+      expect(await waiting()).toEqual([
+        [dayName(2), {}, [1, 4], [1]],
+        [dayName(0), { medium: 1, hard: 2 }, [1, 4], [1]]
+      ]);
+
+      const [today] = await store.daysWithoutBots();
+      expect(today).toMatchObject(await store.openDay(groupId, dayName(2)));
+      await store.saveBots(groupId, dayName(0), { epic: 0 });
+      expect(await waiting()).toHaveLength(1);
+    });
+
+    it("are none of a week that is closed", async () => {
+      await world.accounts(["ann"]);
+      const { groupId } = await world.start("ann", 0);
+      expect(await waiting()).toEqual([[dayName(0), {}, [1], []]]);
+      expect(await store.closeWeek(on(7))).toMatchObject({ status: "closed" });
+      expect(await waiting()).toEqual([]);
+      expect(await store.finishedOn(groupId, dayName(0))).toEqual([]);
+    });
+
+    it("tell who has finished: of this group and this day alone, with what the bots had", async () => {
+      await world.players({ ann: 1, bob: 3, far: 9 });
+      await twoGroups();
+      await world.play("ann", 0, 7);
+      await world.play("bob", 0, -5);
+      await world.play("far", 0, 50);
+      await world.play("ann", 1, 9);
+      await world.start("bob", 1);
+      const { groupId } = await world.placeOf("ann", on(0));
+      expect(await store.finishedOn(groupId, dayName(0))).toEqual([
+        { userId: "ann", level: 1, points: 7, bots: {} },
+        { userId: "bob", level: 3, points: -5, bots: {} }
+      ]);
+      await store.saveBots(groupId, dayName(0), { medium: 60 });
+      expect((await store.finishedOn(groupId, dayName(0))).map(({ bots }) => bots)).toEqual([{ medium: 60 }, { medium: 60 }]);
+      expect(await store.finishedOn(groupId, dayName(1))).toEqual([{ userId: "ann", level: 1, points: 9, bots: {} }]);
+    });
+  });
+
   describeIfPostgres("a group as one of its people sees it", () => {
     let heard: ReturnType<typeof overheard>;
     let pages: PostgresLeagueStore;

@@ -1,5 +1,4 @@
 import type { MultiplayerCommand, MultiplayerGameState, PlayerSnapshot } from "@domino-poker/core/multiplayer";
-import { league } from "@domino-poker/shared";
 
 import { GameDirector, seatActed, type StepResult } from "../rooms/GameDirector.js";
 import { nextStepDelay, pacingDelayAfter, type Pace } from "../rooms/pacing.js";
@@ -8,7 +7,7 @@ import { lightningSeed } from "../store/lightning.js";
 import { eyeSeed } from "../teams/eyeTeams.js";
 import { noopTurnTimerScheduler, type Clock, type TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import { actionOf, hintsIn, hintWord, wordOf, wordOfPress, type TableAction } from "./actions.js";
-import type { LeagueDay, LeagueRun, LeagueStore, RunProgress } from "./LeagueStore.js";
+import { gameOf, type LeagueDay, type LeagueRun, type LeagueStore, type RunProgress } from "./LeagueStore.js";
 
 /** Longer than what is left of any day, and a game ends with its day: no turn runs out. */
 const NO_CLOCK_MS = 86_400_000;
@@ -90,16 +89,14 @@ export class LeagueTable {
     day: LeagueDay,
     private readonly deps: LeagueTableDeps
   ) {
-    this.gameId = `league:${run.day}`;
+    const game = gameOf(day);
+    this.gameId = game.gameId;
     this.engine = new RoomEngine({ clock: deps.clock, scheduler: noopTurnTimerScheduler });
     this.director = new GameDirector({ engine: this.engine, gameId: this.gameId });
     this.engine.dispatch({
       type: "CREATE_GAME",
-      gameId: this.gameId,
+      ...game,
       requestId: "create",
-      seed: day.seed,
-      dealers: day.dealers,
-      numberOfRounds: league.LEAGUE_CONFIG.rounds,
       turnDurationMs: NO_CLOCK_MS,
       ...(run.lightning ? { lightning: { seed: lightningSeed(day.seed), seats: [PERSON] } } : {}),
       ...(run.eye ? { eye: { seed: eyeSeed(day.seed), teams: [0, null, null, null] } } : {})

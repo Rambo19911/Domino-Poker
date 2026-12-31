@@ -11,8 +11,10 @@ import { inTransaction } from "../storage/PostgresStorage.js";
 import { readKeyedRows } from "../storage/publicKey.js";
 import {
   dayScore,
+  type BotDay,
   type Closing,
   type DayBots,
+  type FinishedRun,
   type GroupMember,
   type Joining,
   type LeagueDay,
@@ -58,7 +60,8 @@ const levelRow = z.object({ level: integer });
 const openWeekRow = z.object({ bands: bandList });
 const openGroupRow = z.object({ id: z.string(), nr: integer, people: integer });
 const groupRow = z.object({ seed: seed.transform((hex) => Buffer.from(hex, "hex")) });
-const dayRow = z.object({ seed, dealers: json(z.array(z.number().int().min(0).max(3))) });
+const dealers = json(z.array(z.number().int().min(0).max(3)));
+const dayRow = z.object({ seed, dealers });
 
 const runRow = z
   .object({ user_id: z.string(), day: z.string(), group_id: z.string(), lightning: flag, eye: flag, actions: words, hints: words, rev: integer, started_at: integer })
@@ -85,6 +88,13 @@ const runRow = z
   );
 
 const dayBotsRow = z.object({ day: z.string(), bots: dayBots }).transform((row): readonly [string, DayBots] => [row.day, row.bots]);
+const levels = z.array(z.number().int());
+const botDayRow = z
+  .object({ group_id: z.string(), day: z.string(), seed, dealers, bots: dayBots.nullable(), levels, finished_levels: levels })
+  .transform((row): BotDay => ({ groupId: row.group_id, day: row.day, seed: row.seed, dealers: row.dealers, bots: row.bots ?? {}, levels: row.levels, finishedLevels: row.finished_levels }));
+const finishedRow = z
+  .object({ user_id: z.string(), level: integer, points: integer, bots: dayBots.nullable() })
+  .transform((row): FinishedRun => ({ userId: row.user_id, level: row.level, points: row.points, bots: row.bots ?? {} }));
 const memberRow = z
   .object({ ...personColumns, username: z.string(), level: integer, days: z.record(z.string(), z.number().int()).nullable() })
   .transform((row): GroupMember => ({ userId: row.user_id, publicKey: row.public_key, name: row.username, avatar: avatarOf(row), level: row.level, days: new Map(Object.entries(row.days ?? {})) }));
@@ -161,6 +171,35 @@ export class PostgresLeagueStore implements LeagueStore {
       `UPDATE league_days SET bots = ($3::jsonb || COALESCE(bots, '{}')::jsonb)::text
         WHERE group_id = $1 AND day = $2 AND NOT COALESCE(bots::jsonb ? 'server', FALSE)`,
       [groupId, day, JSON.stringify(results)]
+    );
+  }
+
+  daysWithoutBots(): Promise<readonly BotDay[]> {
+    return read(
+      this.pool,
+      botDayRow,
+      `SELECT d.group_id, d.day, d.seed, d.dealers, d.bots,
+              ARRAY(SELECT DISTINCT e.level FROM league_entries e WHERE e.group_id = d.group_id) AS levels,
+              ARRAY(SELECT DISTINCT e.level FROM league_runs r JOIN league_entries e ON e.user_id = r.user_id AND e.group_id = r.group_id
+                     WHERE r.group_id = d.group_id AND r.day = d.day AND r.state = 'finished') AS finished_levels
+         FROM league_weeks w JOIN league_groups g ON g.week = w.week JOIN league_days d ON d.group_id = g.id
+        WHERE w.state = 'open' AND NOT COALESCE(d.bots::jsonb ? 'server' OR d.bots::jsonb ?& $1::text[], FALSE)
+        ORDER BY d.day DESC, d.group_id`,
+      [league.MARKED_BOTS]
+    );
+  }
+
+  finishedOn(groupId: string, day: string): Promise<readonly FinishedRun[]> {
+    return read(
+      this.pool,
+      finishedRow,
+      `SELECT e.user_id, e.level, r.points, d.bots
+         FROM league_runs r
+         JOIN league_entries e ON e.user_id = r.user_id AND e.group_id = r.group_id
+         JOIN league_days d ON d.group_id = r.group_id AND d.day = r.day
+        WHERE r.group_id = $1 AND r.day = $2 AND r.state = 'finished'
+        ORDER BY e.user_id`,
+      [groupId, day]
     );
   }
 

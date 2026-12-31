@@ -808,6 +808,7 @@ const leagueModule = mountLeague({
   clock,
   createScheduler: () => new SystemTurnTimerScheduler({ clock }),
   pace: { botPaceMs: config.botPaceMs, trickPauseMs: config.trickPauseMs },
+  botsWait: () => compute.nudge(),
   lightningOwners: whoOwnsLightning,
   eyeOwners: whoHasTheEye,
   listOwnedItems: wallet ? (userId) => wallet.listOwnedItems(userId) : undefined
@@ -845,8 +846,8 @@ const updates = new UpdateService({
 });
 await updates.start();
 
-// What takes seconds to work out. Its process is there only while a job waits, and no queue is in use yet.
-const compute = new ComputeRunner({ queues: [], start: startComputeProcess, log: (line) => console.error(line) });
+// What takes seconds to work out: the strong bots of the league. Its process is there only while a job waits.
+const compute = new ComputeRunner({ queues: leagueModule ? [leagueModule.bots] : [], start: startComputeProcess, log: (line) => console.error(line) });
 compute.start();
 
 const server = createHealthHttpServer({

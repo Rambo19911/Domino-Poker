@@ -223,6 +223,22 @@ describe("midnight, 00:00 UTC", () => {
     expect(world.told.slice(length).filter(({ standing }) => standing.status === "over")).toHaveLength(1);
   });
 
+  it("ends what runs on a server on which nobody opens a game, at its start and at each midnight", async () => {
+    const { store, world } = worldWith();
+    const day = (n: number): Promise<unknown> => store.openRun({ userId: ANN, day: dayName(n), groupId: DAY.groupId, lightning: false, eye: false, startedAt: on(n) });
+    await day(-1);
+    await day(0);
+    world.service.start();
+    await world.quiet();
+    expect([store.run(ANN, dayName(-1))!.state, store.run(ANN, TODAY)!.state]).toEqual(["expired", "playing"]);
+    await world.pass(MIDNIGHT - world.now());
+    expect(store.run(ANN, TODAY)!.state).toBe("expired");
+    await day(1);
+    await world.pass(86_400_000);
+    expect(store.run(ANN, TOMORROW)!.state).toBe("expired");
+    expect(world.clock.pendingTimers()).toBe(1);
+  });
+
   it("counts by the clock, also when its timer is late", async () => {
     const { store, world } = worldWith();
     await world.play(ANN, isPersonsTurn);

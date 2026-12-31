@@ -7,7 +7,7 @@ import { PACE } from "./tableWorld.js";
 it("on SQLite there is no league, and nothing waits for midnight", () => {
   const clock = new FakeClock();
   const createScheduler = vi.fn(clock.createScheduler);
-  expect(mountLeague({ databaseUrl: "./data/dev.sqlite", clock: clock.now, createScheduler, pace: PACE })).toBeUndefined();
+  expect(mountLeague({ databaseUrl: "./data/dev.sqlite", clock: clock.now, createScheduler, pace: PACE, botsWait: () => undefined })).toBeUndefined();
   expect(createScheduler).not.toHaveBeenCalled();
 });
 

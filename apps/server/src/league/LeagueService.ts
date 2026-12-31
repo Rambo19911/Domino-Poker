@@ -28,6 +28,8 @@ export interface LeagueHelp {
 
 export interface LeagueServiceDeps extends LeagueHelp, Pick<LeagueTablesDeps, "clock" | "createScheduler" | "pace" | "tell"> {
   readonly store: Pick<LeagueStore, "join" | "openDay" | "openRun" | "saveRun" | "expireRuns" | "groupOf">;
+  /** A day of a group is there, perhaps a new one: its bots may be waited for. */
+  readonly dayOpened: () => void;
   readonly log?: (line: string) => void;
 }
 
@@ -43,7 +45,7 @@ export class LeagueService {
   private readonly openings = new Map<string, Promise<LeagueOpening | undefined>>();
   private readonly timer: TurnTimerScheduler;
   private readonly log: (line: string) => void;
-  /** The end of the day the tables are of. The first opening finds it past, and so ends what an earlier process left. */
+  /** The end of the day the tables are of. */
   private midnight = 0;
   /** The runs that midnight has ended and nobody has been told of. */
   private readonly ended: RunStart[] = [];
@@ -67,6 +69,11 @@ export class LeagueService {
         if (clock() < this.midnight) await this.enter(userId);
       }
     });
+  }
+
+  /** Ends what an earlier process left, and from now on every day at its midnight, whether anybody opens a game or not. */
+  start(): void {
+    this.beginDay();
   }
 
   /** The game of today: a new one, or the one that has begun. Rejects when the database is away. */
@@ -123,6 +130,7 @@ export class LeagueService {
     if (joining.status !== "in") return joining;
     const { groupId } = joining;
     const game = await store.openDay(groupId, day);
+    this.deps.dayOpened();
     const [lightning, eye] = await Promise.all([lightningOwners([userId]), eyeOwners([userId])]);
     const run = await store.openRun({ userId, day, groupId, lightning: lightning.has(userId), eye: eye.has(userId), startedAt: now });
     if (this.isStopped) throw stopped();

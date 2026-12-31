@@ -129,6 +129,8 @@ export const serverMessageSchema = z.discriminatedUnion("type", [
   /**
    * The game of `day` is over; without `points` the day was over first, and it counts 0. That of yesterday may come when
    * the game of today is open already.
+   *
+   * It comes once more when what the day brings was not known yet and now is: each time the page reads the day again.
    */
   z.object({ type: z.literal("LEAGUE_OVER"), day, points: whole.optional() }),
   /** To the page that asked, and no other. `requestId` is there when the request had one that could be read. */

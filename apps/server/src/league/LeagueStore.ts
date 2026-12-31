@@ -1,3 +1,4 @@
+import type { GameToPlay } from "@domino-poker/core/multiplayer";
 import { league, type PublicKey } from "@domino-poker/shared";
 
 /**
@@ -30,6 +31,22 @@ export interface LeagueDay {
   readonly seed: string;
   /** The seat that deals, for each round. */
   readonly dealers: readonly number[];
+}
+
+/** A day that lacks a result of its bots. */
+export interface BotDay extends LeagueDay {
+  readonly bots: DayBots;
+  /** The levels in the group, and those of who has finished the game of this day: by these its bots are waited for. */
+  readonly levels: readonly number[];
+  readonly finishedLevels: readonly number[];
+}
+
+/** Somebody who has finished the game of a day, and what its bots had by then. */
+export interface FinishedRun {
+  readonly userId: string;
+  readonly level: number;
+  readonly points: number;
+  readonly bots: DayBots;
 }
 
 /** A game as it begins. */
@@ -114,15 +131,32 @@ export interface LeagueStore {
   expireRuns(now: number): Promise<void>;
   /** Adds results. One that is there stays, and with that of `server` the day is complete: what a day has once counted never changes. */
   saveBots(groupId: string, day: string, results: DayBots): Promise<void>;
+  /** The days of the weeks that are not closed for which a bot has yet to play, the latest first. Without those of `server`: they are complete. */
+  daysWithoutBots(): Promise<readonly BotDay[]>;
+  /** Who of the group has finished the game of the day. */
+  finishedOn(groupId: string, day: string): Promise<readonly FinishedRun[]>;
   /** The group of the account in the week of `now`; `undefined` when it has no place yet. */
   groupOf(userId: string, now: number): Promise<LeagueGroup | undefined>;
   /** Closes the oldest week that is over: all of it, or nothing. Called again until it says `nothing`. */
   closeWeek(now: number): Promise<Closing>;
 }
 
+/** The bot whose points the day of somebody on this level is measured by; `undefined` while the result of the club bot is missing. */
+export function measuredBy(bots: DayBots | undefined, level: number): league.ClubBot | "server" | undefined {
+  const club = league.clubBotOf(level);
+  if (bots?.[club] !== undefined) return club;
+  return bots?.server === undefined ? undefined : "server";
+}
+
 /** What a game brings to the week of somebody on this level; `undefined` while the result of the club bot is missing. */
 export function dayScore(own: number, bots: DayBots | undefined, level: number): number | undefined {
-  const club = bots?.[league.clubBotOf(level)];
-  if (club !== undefined) return league.dayPoints(own, club, league.LEAGUE_CONFIG.base);
-  return bots?.server === undefined ? undefined : league.dayPoints(own, bots.server, league.LEAGUE_CONFIG.serverBotBase);
+  const bot = measuredBy(bots, level);
+  if (bot === undefined) return undefined;
+  const { base, serverBotBase } = league.LEAGUE_CONFIG;
+  return league.dayPoints(own, bots![bot]!, bot === "server" ? serverBotBase : base);
+}
+
+/** The game that is played on a day: the same tiles and dealers for the people of the group and for its bots. */
+export function gameOf({ day, seed, dealers }: LeagueDay): GameToPlay {
+  return { gameId: `league:${day}`, seed, dealers, numberOfRounds: league.LEAGUE_CONFIG.rounds };
 }

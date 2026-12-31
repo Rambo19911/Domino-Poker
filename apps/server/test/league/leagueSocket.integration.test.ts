@@ -51,6 +51,7 @@ let world: LeagueWorld;
 let mounted: LeagueModule;
 let url: string;
 let stop: () => Promise<void>;
+const botsWait = vi.fn();
 
 async function connect(account: string, client: string, capabilities?: readonly string[]): Promise<LeaguePage> {
   const socket = new WebSocket(url);
@@ -73,6 +74,7 @@ describeIfPostgres("the league over a real socket (real PostgreSQL)", () => {
       clock,
       createScheduler,
       pace: { botPaceMs: 800, trickPauseMs: 1_700 },
+      botsWait,
       // Ann has all that helps in a game, and Bob nothing.
       lightningOwners: async () => new Set(["ann"]),
       eyeOwners: async () => new Map([["ann", "her team"]]),
@@ -100,6 +102,7 @@ describeIfPostgres("the league over a real socket (real PostgreSQL)", () => {
     const old = await connect("ann", "an old page", ["cup1"]);
     for (const device of [page, second, old]) device.open();
     await until(() => page.frames().length > 0 && second.frames().length > 0);
+    expect(botsWait).toHaveBeenCalled();
     // The bots' results are there from the start, and are no number the game could show by itself.
     const bots = { medium: 70_001, hard: 70_002, epic: 70_003, server: 70_004 };
     await world.botsPlay(bots);
@@ -154,6 +157,14 @@ describeIfPostgres("the league over a real socket (real PostgreSQL)", () => {
     }
     expect(hiddenTiles).toBeGreaterThan(10_000);
     expect(openTiles).toBeGreaterThan(100);
+
+    // Had the club bot not been ready, both would have been told once more as it was, and still no result of a bot.
+    await world.rows("UPDATE league_days SET bots = NULL");
+    const job = await mounted.bots.next(new Set());
+    const heardBefore = [page, second].map((device) => device.frames().length);
+    await mounted.bots.save(job!.id, bots.medium);
+    await until(() => [page, second].every((device, n) => device.frames().length > heardBefore[n]!));
+    for (const [n, device] of [page, second].entries()) expect(device.frames().slice(heardBefore[n])).toEqual([{ type: "LEAGUE_OVER", day: dayName(0), points: run!.points }]);
   });
 
   it("stopped in the middle of a game it writes nothing more and closes its connections, and the game waits", async () => {
