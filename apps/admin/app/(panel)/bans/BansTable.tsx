@@ -12,7 +12,7 @@ function statusOf({ revokedAt, expiresAt }: Ban, now: number): BanStatus {
 }
 
 /** Every ban, the newest first; only one that still holds can be revoked. */
-export function BansTable({ bans, now, onRevoke }: { readonly bans: readonly Ban[]; readonly now: number; readonly onRevoke: (id: string) => void }) {
+export function BansTable({ bans, now, isBusy = false, onRevoke }: { readonly bans: readonly Ban[]; readonly now: number; readonly isBusy?: boolean; readonly onRevoke: (id: string) => void }) {
   return (
     <StackTable
       columns={[
@@ -25,7 +25,7 @@ export function BansTable({ bans, now, onRevoke }: { readonly bans: readonly Ban
           label: "End it",
           cell: (ban) =>
             statusOf(ban, now) === "active" ? (
-              <button type="button" className="secondary" onClick={() => onRevoke(ban.id)}>
+              <button type="button" className="secondary" disabled={isBusy} onClick={() => onRevoke(ban.id)}>
                 Revoke
               </button>
             ) : null

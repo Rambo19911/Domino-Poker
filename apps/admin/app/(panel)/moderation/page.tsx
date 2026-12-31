@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import type { Known } from "@/lib/answer";
+import { notDone, OPEN_AGAIN, type Known } from "@/lib/answer";
 import {
   apiAddBlockedWord,
   apiAnnounce,
@@ -10,14 +10,11 @@ import {
   apiRemoveBlockedWord
 } from "@/lib/api";
 import { useAnswer } from "@/lib/useAnswer";
+import { usePress } from "@/lib/usePress";
 
 import { Answered } from "../Answered";
 import { PageHead } from "../PageHead";
-
-type Status =
-  | { kind: "idle" | "busy" }
-  | { kind: "ok"; msg: string }
-  | { kind: "err"; msg: string };
+import { StatusLine } from "../StatusLine";
 
 /**
  * Chat moderation (Phase 3.2). Admin-editable blocked-word list (server
@@ -43,28 +40,24 @@ function BlockedWordsPanel({
   onChanged: () => Promise<void>;
 }) {
   const [word, setWord] = useState("");
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const { status, press, complain } = usePress();
 
   async function add(): Promise<void> {
     if (word.trim() === "") {
-      setStatus({ kind: "err", msg: "Enter a word." });
+      complain("Enter a word.");
       return;
     }
-    setStatus({ kind: "busy" });
-    const res = await apiAddBlockedWord(word.trim());
-    if (res.ok) {
-      setStatus({ kind: "ok", msg: "Word blocked." });
-      setWord("");
-      await onChanged();
-    } else {
-      setStatus({ kind: "err", msg: `Failed: ${res.error}` });
-    }
+    await press(() => apiAddBlockedWord(word.trim()), {
+      onDone: () => {
+        setWord("");
+        return "Word blocked.";
+      },
+      whyNot: notDone(OPEN_AGAIN),
+      reload: onChanged
+    });
   }
 
-  async function remove(w: string): Promise<void> {
-    await apiRemoveBlockedWord(w);
-    await onChanged();
-  }
+  const remove = (w: string): Promise<void> => press(() => apiRemoveBlockedWord(w), { onDone: () => "Word unblocked.", whyNot: notDone(OPEN_AGAIN), reload: onChanged });
 
   return (
     <div className="panel">
@@ -79,7 +72,7 @@ function BlockedWordsPanel({
             if (e.key === "Enter") void add();
           }}
         />
-        <button type="button" onClick={() => void add()} disabled={status.kind === "busy"}>
+        <button type="button" onClick={() => void add()} disabled={status === "busy"}>
           Block
         </button>
       </div>
@@ -92,7 +85,7 @@ function BlockedWordsPanel({
               {words.map((w) => (
                 <li key={w} className="chip">
                   <code>{w}</code>
-                  <button type="button" className="chipx" aria-label={`remove ${w}`} onClick={() => void remove(w)}>
+                  <button type="button" className="chipx" aria-label={`remove ${w}`} disabled={status === "busy"} onClick={() => void remove(w)}>
                     ×
                   </button>
                 </li>
@@ -101,29 +94,27 @@ function BlockedWordsPanel({
           )
         }
       </Answered>
-      {status.kind === "ok" ? <p className="ok">{status.msg}</p> : null}
-      {status.kind === "err" ? <p className="error">{status.msg}</p> : null}
+      <StatusLine status={status} />
     </div>
   );
 }
 
 function AnnouncePanel() {
   const [text, setText] = useState("");
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const { status, press, complain } = usePress();
 
   async function send(): Promise<void> {
     if (text.trim() === "") {
-      setStatus({ kind: "err", msg: "Enter a message." });
+      complain("Enter a message.");
       return;
     }
-    setStatus({ kind: "busy" });
-    const res = await apiAnnounce(text.trim());
-    if (res.ok) {
-      setStatus({ kind: "ok", msg: "Announcement sent." });
-      setText("");
-    } else {
-      setStatus({ kind: "err", msg: `Failed: ${res.error}` });
-    }
+    await press(() => apiAnnounce(text.trim()), {
+      onDone: () => {
+        setText("");
+        return "Announcement sent.";
+      },
+      whyNot: notDone("Open Audit to see.")
+    });
   }
 
   return (
@@ -134,11 +125,10 @@ function AnnouncePanel() {
         Message
         <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} />
       </label>
-      <button type="button" onClick={() => void send()} disabled={status.kind === "busy"}>
+      <button type="button" onClick={() => void send()} disabled={status === "busy"}>
         Send announcement
       </button>
-      {status.kind === "ok" ? <p className="ok">{status.msg}</p> : null}
-      {status.kind === "err" ? <p className="error">{status.msg}</p> : null}
+      <StatusLine status={status} />
     </div>
   );
 }

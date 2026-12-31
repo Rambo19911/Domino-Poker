@@ -39,3 +39,24 @@ export function whyText(why: NoAnswer, refusalText = (code: string): string => `
       return refusalText(why.error);
   }
 }
+
+const failed = (code: string): string => `Failed: ${code}`;
+
+/**
+ * Why a press did not do its work. Without an answer it may have done it: `look` says where the admin sees that.
+ */
+export const notDone =
+  (look: string, refusalText = failed) =>
+  (why: NoAnswer): string => {
+    switch (why.kind) {
+      case "away":
+        return `The server did not answer, so it is not known whether this was done. ${look}`;
+      case "signed_out":
+        return "You are signed out. Sign in and try again.";
+      case "refused":
+        return refusalText(why.error);
+    }
+  };
+
+/** For what the page itself shows. */
+export const OPEN_AGAIN = "Open the page again to see.";

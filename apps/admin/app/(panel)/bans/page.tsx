@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { learn, NOTHING_KNOWN, type Known } from "@/lib/answer";
-import { apiBanIp, apiListBans, apiRevokeBan, type Ban, type BanKind } from "@/lib/api";
+import { learn, notDone, NOTHING_KNOWN, OPEN_AGAIN, type Known } from "@/lib/answer";
+import { apiBanIp, apiListBans, apiRevokeBan, type Ban, type BanInput, type BanKind } from "@/lib/api";
+import { usePress } from "@/lib/usePress";
 
 import { Answered } from "../Answered";
 import { PageHead } from "../PageHead";
 import { Pager } from "../Pager";
+import { StatusLine } from "../StatusLine";
 import { BansTable } from "./BansTable";
 
 /** The most the server gives at once. */
@@ -28,6 +30,7 @@ export default function BansPage() {
   const [page, setPage] = useState(0);
   const [listed, setListed] = useState<Known<Listed>>(NOTHING_KNOWN);
   const [loading, setLoading] = useState(false);
+  const { status, press } = usePress();
 
   const load = useCallback(async (asked: number) => {
     setLoading(true);
@@ -44,6 +47,7 @@ export default function BansPage() {
     setLoading(false);
   }, []);
   useEffect(() => void load(0), [load]);
+  const revoke = (id: string): Promise<void> => press(() => apiRevokeBan(id), { onDone: () => "Ban revoked.", whyNot: notDone(OPEN_AGAIN), reload: () => load(page) });
 
   return (
     <>
@@ -51,8 +55,9 @@ export default function BansPage() {
       <IpBanPanel onChanged={() => load(0)} />
       <div className="panel">
         <h2>All bans</h2>
+        <StatusLine status={status} />
         <Answered known={listed}>
-          {({ bans, at }) => (bans.length === 0 ? <p className="muted">No bans recorded.</p> : <BansTable bans={bans} now={at} onRevoke={(id) => void apiRevokeBan(id).then(() => load(page))} />)}
+          {({ bans, at }) => (bans.length === 0 ? <p className="muted">No bans recorded.</p> : <BansTable bans={bans} now={at} isBusy={status === "busy"} onRevoke={(id) => void revoke(id)} />)}
         </Answered>
       </div>
       <Pager page={page} hasNext={listed.view?.hasNext === true} busy={loading} onPage={(next) => void load(next)} />
@@ -66,41 +71,28 @@ function IpBanPanel({ onChanged }: { onChanged: () => Promise<void> }) {
   const [reason, setReason] = useState("");
   const [kind, setKind] = useState<BanKind>("permanent");
   const [days, setDays] = useState("7");
-  const [status, setStatus] = useState<
-    { kind: "idle" | "busy" } | { kind: "ok"; msg: string } | { kind: "err"; msg: string }
-  >({ kind: "idle" });
+  const { status, press, complain } = usePress();
 
   async function ban(): Promise<void> {
     if (ip.trim() === "" || reason.trim() === "") {
-      setStatus({ kind: "err", msg: "IP and reason are required." });
+      complain("IP and reason are required.");
       return;
     }
-    const input: { ip: string; reason: string; kind: BanKind; durationDays?: number } = {
-      ip: ip.trim(),
-      reason: reason.trim(),
-      kind
-    };
-    if (kind === "temporary") {
-      const d = Number(days);
-      if (!Number.isInteger(d) || d < 1) {
-        setStatus({ kind: "err", msg: "Duration (days) must be a positive integer." });
-        return;
-      }
-      input.durationDays = d;
+    const d = Number(days);
+    if (kind === "temporary" && (!Number.isInteger(d) || d < 1)) {
+      complain("Duration (days) must be a positive integer.");
+      return;
     }
-    setStatus({ kind: "busy" });
-    const res = await apiBanIp(input);
-    if (res.ok) {
-      setStatus({ kind: "ok", msg: "IP banned." });
-      setIp("");
-      setReason("");
-      await onChanged();
-    } else {
-      setStatus({
-        kind: "err",
-        msg: res.error === "already_banned" ? "IP is already banned." : `Failed: ${res.error}`
-      });
-    }
+    const input: BanInput = { reason: reason.trim(), kind, ...(kind === "temporary" ? { durationDays: d } : {}) };
+    await press(() => apiBanIp({ ip: ip.trim(), ...input }), {
+      onDone: () => {
+        setIp("");
+        setReason("");
+        return "IP banned.";
+      },
+      whyNot: notDone(OPEN_AGAIN, (code) => (code === "already_banned" ? "IP is already banned." : `Failed: ${code}`)),
+      reload: onChanged
+    });
   }
 
   return (
@@ -129,12 +121,10 @@ function IpBanPanel({ onChanged }: { onChanged: () => Promise<void> }) {
           </label>
         ) : null}
       </div>
-      <button type="button" className="danger" onClick={() => void ban()} disabled={status.kind === "busy"}>
+      <button type="button" className="danger" onClick={() => void ban()} disabled={status === "busy"}>
         Ban IP
       </button>
-      {status.kind === "busy" ? <p className="muted">Working…</p> : null}
-      {status.kind === "ok" ? <p className="ok">{status.msg}</p> : null}
-      {status.kind === "err" ? <p className="error">{status.msg}</p> : null}
+      <StatusLine status={status} />
     </div>
   );
 }

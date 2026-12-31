@@ -1,25 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
-import { whyText } from "@/lib/answer";
-import { apiAdjustCoins, apiBanPlayer, apiCorrectStats, apiDeletePlayer, apiExportPlayer, apiForceResetPassword, apiSendResetEmail, apiUpdateAccount, type BanKind } from "@/lib/api";
+import { notDone, OPEN_AGAIN, whyText } from "@/lib/answer";
+import { apiAdjustCoins, apiBanPlayer, apiCorrectStats, apiDeletePlayer, apiExportPlayer, apiForceResetPassword, apiSendResetEmail, apiUpdateAccount, type BanInput, type BanKind } from "@/lib/api";
 import { deleteErrorText } from "@/lib/cup";
 import { downloadText } from "@/lib/download";
+import { usePress } from "@/lib/usePress";
 
-/** Inline status line under each management form (idle / busy / success / error). */
-type Status =
-  | { kind: "idle" }
-  | { kind: "busy" }
-  | { kind: "ok"; msg: string }
-  | { kind: "err"; msg: string };
-
-function StatusLine({ status }: { status: Status }) {
-  if (status.kind === "idle") return null;
-  if (status.kind === "busy") return <p className="muted">Working…</p>;
-  return <p className={status.kind === "ok" ? "ok" : "error"}>{status.msg}</p>;
-}
+import { StatusLine } from "../../StatusLine";
 
 /** Phase 2.1 — edit display name / email / avatar. Only changed fields are sent. */
 export function EditAccountForm({
@@ -38,7 +28,7 @@ export function EditAccountForm({
   const [name, setName] = useState(username);
   const [mail, setMail] = useState(email);
   const [av, setAv] = useState(avatar);
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const { status, press, complain } = usePress();
 
   async function save(): Promise<void> {
     const patch: { displayName?: string; email?: string; avatar?: string } = {};
@@ -46,17 +36,10 @@ export function EditAccountForm({
     if (mail !== email) patch.email = mail;
     if (av !== avatar) patch.avatar = av;
     if (Object.keys(patch).length === 0) {
-      setStatus({ kind: "err", msg: "No changes." });
+      complain("No changes.");
       return;
     }
-    setStatus({ kind: "busy" });
-    const res = await apiUpdateAccount(id, patch);
-    if (res.ok) {
-      setStatus({ kind: "ok", msg: "Account updated." });
-      await onChanged();
-    } else {
-      setStatus({ kind: "err", msg: `Failed: ${res.error}` });
-    }
+    await press(() => apiUpdateAccount(id, patch), { onDone: () => "Account updated.", whyNot: notDone(OPEN_AGAIN), reload: onChanged });
   }
 
   return (
@@ -76,7 +59,7 @@ export function EditAccountForm({
           <input value={av} onChange={(e) => setAv(e.target.value)} />
         </label>
       </div>
-      <button type="button" onClick={() => void save()} disabled={status.kind === "busy"}>
+      <button type="button" onClick={() => void save()} disabled={status === "busy"}>
         Save changes
       </button>
       <StatusLine status={status} />
@@ -99,28 +82,27 @@ export function CorrectStatsForm({
   const [w, setW] = useState(String(wins));
   const [l, setL] = useState(String(losses));
   const [reason, setReason] = useState("");
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const { status, press, complain } = usePress();
 
   async function save(): Promise<void> {
     const wn = Number(w);
     const ln = Number(l);
     if (!Number.isInteger(wn) || !Number.isInteger(ln) || wn < 0 || ln < 0) {
-      setStatus({ kind: "err", msg: "Wins/losses must be non-negative integers." });
+      complain("Wins/losses must be non-negative integers.");
       return;
     }
     if (reason.trim() === "") {
-      setStatus({ kind: "err", msg: "Reason is required." });
+      complain("Reason is required.");
       return;
     }
-    setStatus({ kind: "busy" });
-    const res = await apiCorrectStats(id, { wins: wn, losses: ln, reason: reason.trim() });
-    if (res.ok) {
-      setStatus({ kind: "ok", msg: "Stats corrected." });
-      setReason("");
-      await onChanged();
-    } else {
-      setStatus({ kind: "err", msg: `Failed: ${res.error}` });
-    }
+    await press(() => apiCorrectStats(id, { wins: wn, losses: ln, reason: reason.trim() }), {
+      onDone: () => {
+        setReason("");
+        return "Stats corrected.";
+      },
+      whyNot: notDone(OPEN_AGAIN),
+      reload: onChanged
+    });
   }
 
   return (
@@ -141,7 +123,7 @@ export function CorrectStatsForm({
           <input value={reason} onChange={(e) => setReason(e.target.value)} />
         </label>
       </div>
-      <button type="button" onClick={() => void save()} disabled={status.kind === "busy"}>
+      <button type="button" onClick={() => void save()} disabled={status === "busy"}>
         Save stats
       </button>
       <StatusLine status={status} />
@@ -161,38 +143,36 @@ export function AdjustCoinsForm({
 }) {
   const [delta, setDelta] = useState("");
   const [reason, setReason] = useState("");
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  /** The idempotency key of each amount that is not known to be done: pressed again it is the same adjustment. Once it is done, the next is a new one. */
+  const undecided = useRef(new Map<number, string>());
+  const { status, press, complain } = usePress();
 
   async function apply(): Promise<void> {
     const d = Number(delta);
     if (!Number.isInteger(d) || d === 0) {
-      setStatus({ kind: "err", msg: "Delta must be a non-zero integer." });
+      complain("Delta must be a non-zero integer.");
       return;
     }
     if (reason.trim() === "") {
-      setStatus({ kind: "err", msg: "Reason is required." });
+      complain("Reason is required.");
       return;
     }
-    setStatus({ kind: "busy" });
-    // Fresh idempotency key per intended adjustment (retry-safe double-submit guard).
-    const adjustmentId = crypto.randomUUID();
-    const res = await apiAdjustCoins(id, { delta: d, reason: reason.trim(), adjustmentId });
-    if (res.ok) {
-      setStatus({
-        kind: "ok",
-        msg: res.applied
-          ? `New balance: ${res.balance.toLocaleString("en-US")}`
-          : `No change (already applied). Balance: ${res.balance.toLocaleString("en-US")}`
-      });
-      setDelta("");
-      setReason("");
-      await onChanged();
-    } else {
-      setStatus({
-        kind: "err",
-        msg: res.error === "insufficient_balance" ? "Would make balance negative." : `Failed: ${res.error}`
-      });
-    }
+    const adjustmentId = undecided.current.get(d) ?? crypto.randomUUID();
+    undecided.current.set(d, adjustmentId);
+    const adjust = async () => {
+      const answer = await apiAdjustCoins(id, { delta: d, reason: reason.trim(), adjustmentId });
+      if (answer.kind === "view") undecided.current.delete(d);
+      return answer;
+    };
+    await press(adjust, {
+      onDone: ({ applied, balance: now }) => {
+        setDelta("");
+        setReason("");
+        return `${applied ? "New balance" : "No change (already applied). Balance"}: ${now.toLocaleString("en-US")}`;
+      },
+      whyNot: notDone("The same amount applied again counts once.", (code) => (code === "insufficient_balance" ? "Would make balance negative." : `Failed: ${code}`)),
+      reload: onChanged
+    });
   }
 
   return (
@@ -209,7 +189,7 @@ export function AdjustCoinsForm({
           <input value={reason} onChange={(e) => setReason(e.target.value)} />
         </label>
       </div>
-      <button type="button" onClick={() => void apply()} disabled={status.kind === "busy"}>
+      <button type="button" onClick={() => void apply()} disabled={status === "busy"}>
         Apply adjustment
       </button>
       <StatusLine status={status} />
@@ -219,20 +199,13 @@ export function AdjustCoinsForm({
 
 /** Phase 2.1 — password reset: soft (email link) or hard (revoke sessions + email). */
 export function ResetPasswordForm({ id, hasEmail }: { id: string; hasEmail: boolean }) {
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const { status, press } = usePress();
 
-  async function run(kind: "soft" | "hard"): Promise<void> {
-    setStatus({ kind: "busy" });
-    const res = kind === "soft" ? await apiSendResetEmail(id) : await apiForceResetPassword(id);
-    if (res.ok) {
-      setStatus({
-        kind: "ok",
-        msg: kind === "soft" ? "Reset email sent." : "Sessions revoked + reset email sent."
-      });
-    } else {
-      setStatus({ kind: "err", msg: `Failed: ${res.error}` });
-    }
-  }
+  const run = (kind: "soft" | "hard"): Promise<void> =>
+    press(() => (kind === "soft" ? apiSendResetEmail(id) : apiForceResetPassword(id)), {
+      onDone: () => (kind === "soft" ? "Reset email sent." : "Sessions revoked + reset email sent."),
+      whyNot: notDone("Open Audit to see.")
+    });
 
   return (
     <section>
@@ -245,7 +218,7 @@ export function ResetPasswordForm({ id, hasEmail }: { id: string; hasEmail: bool
           type="button"
           className="secondary"
           onClick={() => void run("soft")}
-          disabled={!hasEmail || status.kind === "busy"}
+          disabled={!hasEmail || status === "busy"}
         >
           Send reset email
         </button>
@@ -253,7 +226,7 @@ export function ResetPasswordForm({ id, hasEmail }: { id: string; hasEmail: bool
           type="button"
           className="danger"
           onClick={() => void run("hard")}
-          disabled={!hasEmail || status.kind === "busy"}
+          disabled={!hasEmail || status === "busy"}
         >
           Force reset (revoke sessions)
         </button>
@@ -268,36 +241,26 @@ export function BanPlayerForm({ id }: { id: string }) {
   const [reason, setReason] = useState("");
   const [kind, setKind] = useState<BanKind>("permanent");
   const [days, setDays] = useState("7");
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const { status, press, complain } = usePress();
 
   async function ban(): Promise<void> {
     if (reason.trim() === "") {
-      setStatus({ kind: "err", msg: "Reason is required." });
+      complain("Reason is required.");
       return;
     }
-    const input: { reason: string; kind: BanKind; durationDays?: number } = {
-      reason: reason.trim(),
-      kind
-    };
-    if (kind === "temporary") {
-      const d = Number(days);
-      if (!Number.isInteger(d) || d < 1) {
-        setStatus({ kind: "err", msg: "Duration (days) must be a positive integer." });
-        return;
-      }
-      input.durationDays = d;
+    const d = Number(days);
+    if (kind === "temporary" && (!Number.isInteger(d) || d < 1)) {
+      complain("Duration (days) must be a positive integer.");
+      return;
     }
-    setStatus({ kind: "busy" });
-    const res = await apiBanPlayer(id, input);
-    if (res.ok) {
-      setStatus({ kind: "ok", msg: "Account banned (sessions revoked)." });
-      setReason("");
-    } else {
-      setStatus({
-        kind: "err",
-        msg: res.error === "already_banned" ? "Account is already banned." : `Failed: ${res.error}`
-      });
-    }
+    const input: BanInput = { reason: reason.trim(), kind, ...(kind === "temporary" ? { durationDays: d } : {}) };
+    await press(() => apiBanPlayer(id, input), {
+      onDone: () => {
+        setReason("");
+        return "Account banned (sessions revoked).";
+      },
+      whyNot: notDone("Open Bans to see.", (code) => (code === "already_banned" ? "Account is already banned." : `Failed: ${code}`))
+    });
   }
 
   return (
@@ -323,7 +286,7 @@ export function BanPlayerForm({ id }: { id: string }) {
           </label>
         ) : null}
       </div>
-      <button type="button" className="danger" onClick={() => void ban()} disabled={status.kind === "busy"}>
+      <button type="button" className="danger" onClick={() => void ban()} disabled={status === "busy"}>
         Ban account
       </button>
       <StatusLine status={status} />
@@ -332,34 +295,35 @@ export function BanPlayerForm({ id }: { id: string }) {
 }
 
 /** Phase 4B.2 — export full data + irreversible hard-delete (confirm by typing the username). */
-export function DangerZoneForm({ id, username }: { id: string; username: string }) {
+export function DangerZoneForm({ id, username, onChanged }: { id: string; username: string; onChanged: () => Promise<void> }) {
   const router = useRouter();
   const [confirm, setConfirm] = useState("");
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const { status, press, complain } = usePress();
 
-  async function exportData(): Promise<void> {
-    setStatus({ kind: "busy" });
-    const answer = await apiExportPlayer(id);
-    if (answer.kind !== "view") {
-      setStatus({ kind: "err", msg: `Export failed. ${whyText(answer)}` });
-      return;
-    }
-    downloadText(`player-${id}.json`, JSON.stringify(answer.view, null, 2), "application/json");
-    setStatus({ kind: "ok", msg: "Export downloaded." });
-  }
+  const exportData = (): Promise<void> =>
+    press(() => apiExportPlayer(id), {
+      onDone: (data) => {
+        downloadText(`player-${id}.json`, JSON.stringify(data, null, 2), "application/json");
+        return "Export downloaded.";
+      },
+      whyNot: (why) => `Export failed. ${whyText(why)}`
+    });
 
   async function remove(): Promise<void> {
     if (confirm !== username) {
-      setStatus({ kind: "err", msg: `Type "${username}" to confirm deletion.` });
+      complain(`Type "${username}" to confirm deletion.`);
       return;
     }
-    setStatus({ kind: "busy" });
-    const res = await apiDeletePlayer(id);
-    if (res.ok) {
-      router.replace("/players");
-    } else {
-      setStatus({ kind: "err", msg: deleteErrorText(res.error) });
-    }
+    let isGone = false;
+    await press(() => apiDeletePlayer(id), {
+      onDone: () => {
+        isGone = true;
+        router.replace("/players");
+        return "Account deleted.";
+      },
+      whyNot: notDone(OPEN_AGAIN, deleteErrorText),
+      reload: async () => (isGone ? undefined : onChanged())
+    });
   }
 
   return (
@@ -370,7 +334,7 @@ export function DangerZoneForm({ id, username }: { id: string; username: string 
         anonymizes this player in match replays; a full snapshot is saved to the audit log first.
       </p>
       <div className="btnRow">
-        <button type="button" className="secondary" onClick={() => void exportData()} disabled={status.kind === "busy"}>
+        <button type="button" className="secondary" onClick={() => void exportData()} disabled={status === "busy"}>
           Export data
         </button>
       </div>
@@ -382,7 +346,7 @@ export function DangerZoneForm({ id, username }: { id: string; username: string 
         type="button"
         className="danger"
         onClick={() => void remove()}
-        disabled={status.kind === "busy" || confirm !== username}
+        disabled={status === "busy" || confirm !== username}
       >
         Permanently delete account
       </button>

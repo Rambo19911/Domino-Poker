@@ -1,7 +1,10 @@
 import { useState } from "react";
 
-import { apiChangeTeam, type AdminTeam, type Answer, type TeamChange } from "@/lib/api";
+import { notDone, OPEN_AGAIN } from "@/lib/answer";
+import { apiChangeTeam, type AdminTeam, type TeamChange } from "@/lib/api";
+import { usePress } from "@/lib/usePress";
 
+import { StatusLine } from "../../StatusLine";
 import { reasonProblem } from "../../switches/switchText";
 import { refusalText } from "../teamText";
 
@@ -12,31 +15,27 @@ interface Typed {
   readonly isPlain: boolean;
   readonly reason: string;
 }
-type Status = { readonly isDone: boolean; readonly text: string } | "busy" | null;
-
-function StatusLine({ status }: { readonly status: Status }) {
-  if (status === null) return null;
-  return status === "busy" ? <p className="muted">Working…</p> : <p className={status.isDone ? "ok" : "error"}>{status.text}</p>;
-}
 
 const NOTHING: Typed = { isPlain: false, reason: "" };
 
 /** Another name, tag or crest for a team that has one that may not stay. */
 export function NameTab({ team, onChanged }: { readonly team: AdminTeam; readonly onChanged: () => Promise<void> }) {
   const [typed, setTyped] = useState(NOTHING);
-  const [status, setStatus] = useState<Status>(null);
+  const { status, press, complain } = usePress();
   if (team.closedAt !== null) return <p className="muted">The team is closed: nothing can be changed any more.</p>;
 
   const type = (more: Partial<Typed>): void => setTyped({ ...typed, ...more });
   const save = async (): Promise<void> => {
     const change = changeOf(typed, team);
-    if (typeof change === "string") return setStatus({ isDone: false, text: change });
-    setStatus("busy");
-    const answer = await apiChangeTeam(team.id, change);
-    if (answer.kind !== "view") return setStatus({ isDone: false, text: failureText(answer) });
-    await onChanged();
-    setTyped(NOTHING);
-    setStatus({ isDone: true, text: answer.view.isNew ? "Changed. The whole team sees it now." : "The team was so already: nothing is changed." });
+    if (typeof change === "string") return complain(change);
+    await press(() => apiChangeTeam(team.id, change), {
+      onDone: ({ isNew }) => {
+        setTyped(NOTHING);
+        return isNew ? "Changed. The whole team sees it now." : "The team was so already: nothing is changed.";
+      },
+      whyNot: notDone(OPEN_AGAIN, refusalText),
+      reload: onChanged
+    });
   };
 
   return (
@@ -86,9 +85,4 @@ function changeOf({ name, tag, isPlain, reason }: Typed, team: AdminTeam): TeamC
   if (Object.keys(change).length === 0) return "Nothing is changed yet.";
   if (reason.trim() === "") return "A reason is needed.";
   return reasonProblem(reason) ?? { ...change, reason: reason.trim() };
-}
-
-function failureText(answer: Exclude<Answer<unknown>, { readonly kind: "view" }>): string {
-  if (answer.kind === "refused") return refusalText(answer.error);
-  return answer.kind === "signed_out" ? "You are signed out. Sign in and try again." : "The server did not answer, so it is not known whether this was done. Open the page again to see.";
 }

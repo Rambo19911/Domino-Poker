@@ -46,7 +46,7 @@ function Player({ id, overview, onChanged }: { readonly id: string; readonly ove
               { key: "ban", label: "Ban", content: <BanPlayerForm id={id} /> },
               { key: "invitations", label: "Invitations", content: <InvitationsTab {...invitations} /> },
               { key: "logins", label: "Logins", content: <LoginHistory id={id} /> },
-              { key: "delete", label: "Export, delete", content: <DangerZoneForm id={id} username={username} /> }
+              { key: "delete", label: "Export, delete", content: <DangerZoneForm id={id} username={username} onChanged={onChanged} /> }
             ]}
           />
         </div>

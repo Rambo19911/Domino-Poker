@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 
+import { notDone } from "@/lib/answer";
 import { apiCup, apiCupAction } from "@/lib/api";
 import { actionDoneText, actionPlan, actionReachedItsEnd, refusalText, type ActionPlan, type CupAction } from "@/lib/cup";
 import { useKnown } from "@/lib/useAnswer";
+import { usePress } from "@/lib/usePress";
 
 import { Answered } from "../Answered";
 import { ConfirmDialog } from "../ConfirmDialog";
@@ -29,8 +31,7 @@ export default function CupPage() {
   const [known, load] = useKnown("", apiCup);
   const [pending, setPending] = useState<Pending | null>(null);
   const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const { status, press, clear } = usePress();
   const [done, setDone] = useState<CupNotice | null>(null);
 
   useEffect(() => void load(), [load]);
@@ -50,7 +51,7 @@ export default function CupPage() {
     }
     setPending({ cupId, plan: actionPlan(cup, action) });
     setNote("");
-    setActionError(null);
+    clear();
     setDone(null);
   }
 
@@ -58,18 +59,17 @@ export default function CupPage() {
     if (pending === null) {
       return;
     }
-    setBusy(true);
     const { cupId, plan } = pending;
-    const answer = await apiCupAction(cupId, plan.action, plan.needsNote ? note.trim() : undefined);
-    setBusy(false);
-    if (!answer.ok) {
-      setActionError(refusalText(answer.error));
-      await load();
-      return;
-    }
-    setPending(null);
-    setDone({ cupId, ok: actionReachedItsEnd(answer.result), text: actionDoneText(plan.action, answer.result) });
-    await load();
+    await press(() => apiCupAction(cupId, plan.action, plan.needsNote ? note.trim() : undefined), {
+      onDone: (result) => {
+        const text = actionDoneText(plan.action, result);
+        setPending(null);
+        setDone({ cupId, ok: actionReachedItsEnd(result), text });
+        return text;
+      },
+      whyNot: notDone("Go back to see.", refusalText),
+      reload: load
+    });
   }
 
   return (
@@ -83,8 +83,8 @@ export default function CupPage() {
           plan={pending.plan}
           note={note}
           onNote={setNote}
-          busy={busy}
-          error={actionError}
+          busy={status === "busy"}
+          error={status === null || status === "busy" ? null : status.text}
           onConfirm={() => void confirm()}
           onClose={() => setPending(null)}
         />

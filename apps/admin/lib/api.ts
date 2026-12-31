@@ -72,7 +72,7 @@ async function request(
   path: string,
   method: "GET" | "POST" | "PATCH" | "DELETE",
   body?: unknown,
-  signal?: AbortSignal
+  waitMs = ONCE_MS
 ): Promise<Response> {
   const headers: Record<string, string> = {};
   if (Date.now() - usedAt > USED_WITHIN_MS) {
@@ -92,7 +92,7 @@ async function request(
     credentials: "include",
     headers,
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-    ...(signal !== undefined ? { signal } : {})
+    signal: AbortSignal.timeout(waitMs)
   });
 }
 
@@ -132,9 +132,10 @@ export async function apiSession(): Promise<"signed_in" | "signed_out" | "away">
   return kind === "view" ? "signed_in" : kind === "away" ? "away" : "signed_out";
 }
 
-/** Atsauc sesiju (logout). */
-export async function apiLogout(): Promise<void> {
-  await request("/admin/logout", "POST", {});
+/** Atsauc sesiju (logout). A session that is over already is what was asked for. */
+export async function apiLogout(): Promise<Answer<unknown>> {
+  const answer = await press("/admin/logout", "POST", {});
+  return answer.kind === "signed_out" ? { kind: "view", view: null } : answer;
 }
 
 export interface AuditEntry {
@@ -205,9 +206,6 @@ export const apiPlayerInvitations = (id: string, limit: number, offset: number):
 
 // --- Phase 2: player write operations ---
 
-/** Vienots mutācijas rezultāts ar servera `error` kodu UI ziņojumiem. */
-export type MutationResult = { readonly ok: true } | { readonly ok: false; readonly error: string };
-
 /** Izvelk servera `error` lauku (vai HTTP statusu) neveiksmes ziņojumam. */
 async function readError(res: Response): Promise<string> {
   try {
@@ -219,51 +217,20 @@ async function readError(res: Response): Promise<string> {
 }
 
 /** Konta rediģēšana (Fāze 2.1): dotie lauki tiek mainīti; pārējie saglabājas. */
-export async function apiUpdateAccount(
-  id: string,
-  patch: { displayName?: string; email?: string; avatar?: string }
-): Promise<MutationResult> {
-  const res = await request(`/admin/players/${encodeURIComponent(id)}`, "PATCH", patch);
-  return res.ok ? { ok: true } : { ok: false, error: await readError(res) };
-}
+export const apiUpdateAccount = (id: string, patch: { displayName?: string; email?: string; avatar?: string }): Promise<Answer<unknown>> => press(playerPath(id), "PATCH", patch);
 
 /** Statistikas korekcija (Fāze 2.2): SET wins/losses ar obligātu iemeslu. */
-export async function apiCorrectStats(
-  id: string,
-  input: { wins: number; losses: number; reason: string }
-): Promise<MutationResult> {
-  const res = await request(`/admin/players/${encodeURIComponent(id)}/stats`, "PATCH", input);
-  return res.ok ? { ok: true } : { ok: false, error: await readError(res) };
-}
+export const apiCorrectStats = (id: string, input: { wins: number; losses: number; reason: string }): Promise<Answer<unknown>> => press(`${playerPath(id)}/stats`, "PATCH", input);
 
 /** Valūtas korekcija (Fāze 2.3): delta (+/−) ar obligātu iemeslu + idempotences atslēga. */
-export async function apiAdjustCoins(
-  id: string,
-  input: { delta: number; reason: string; adjustmentId: string }
-): Promise<{ ok: true; balance: number; applied: boolean } | { ok: false; error: string }> {
-  const res = await request(`/admin/players/${encodeURIComponent(id)}/coins`, "POST", input);
-  if (!res.ok) {
-    return { ok: false, error: await readError(res) };
-  }
-  const body = (await res.json()) as { balance: number; applied: boolean };
-  return { ok: true, balance: body.balance, applied: body.applied };
-}
+export const apiAdjustCoins = (id: string, input: { delta: number; reason: string; adjustmentId: string }): Promise<Answer<{ readonly balance: number; readonly applied: boolean }>> =>
+  press(`${playerPath(id)}/coins`, "POST", input);
 
 /** Mīkstais paroles reset (Fāze 2.1): nosūta reset e-pastu lietotājam. */
-export async function apiSendResetEmail(id: string, locale = "en"): Promise<MutationResult> {
-  const res = await request(`/admin/players/${encodeURIComponent(id)}/send-reset-email`, "POST", {
-    locale
-  });
-  return res.ok ? { ok: true } : { ok: false, error: await readError(res) };
-}
+export const apiSendResetEmail = (id: string, locale = "en"): Promise<Answer<unknown>> => press(`${playerPath(id)}/send-reset-email`, "POST", { locale });
 
 /** Cietais paroles reset (Fāze 2.1): anulē paroli + atsauc sesijas + reset e-pasts. */
-export async function apiForceResetPassword(id: string, locale = "en"): Promise<MutationResult> {
-  const res = await request(`/admin/players/${encodeURIComponent(id)}/reset-password`, "POST", {
-    locale
-  });
-  return res.ok ? { ok: true } : { ok: false, error: await readError(res) };
-}
+export const apiForceResetPassword = (id: string, locale = "en"): Promise<Answer<unknown>> => press(`${playerPath(id)}/reset-password`, "POST", { locale });
 
 // --- Phase 3.1: bans ---
 
@@ -283,34 +250,23 @@ export interface Ban {
   readonly createdBy: string;
 }
 
-/** Konta bans (Fāze 3.1): atsauc sesijas + atvieno WS + e-pasts. */
-export async function apiBanPlayer(
-  id: string,
-  input: { reason: string; kind: BanKind; durationDays?: number }
-): Promise<MutationResult> {
-  const res = await request(`/admin/players/${encodeURIComponent(id)}/ban`, "POST", input);
-  return res.ok ? { ok: true } : { ok: false, error: await readError(res) };
+export interface BanInput {
+  readonly reason: string;
+  readonly kind: BanKind;
+  readonly durationDays?: number;
 }
 
+/** Konta bans (Fāze 3.1): atsauc sesijas + atvieno WS + e-pasts. */
+export const apiBanPlayer = (id: string, input: BanInput): Promise<Answer<unknown>> => press(`${playerPath(id)}/ban`, "POST", input);
+
 /** IP bans (Fāze 3.1): bloķē jaunus login + WS no šī IP. */
-export async function apiBanIp(input: {
-  ip: string;
-  reason: string;
-  kind: BanKind;
-  durationDays?: number;
-}): Promise<MutationResult> {
-  const res = await request("/admin/bans/ip", "POST", input);
-  return res.ok ? { ok: true } : { ok: false, error: await readError(res) };
-}
+export const apiBanIp = (input: BanInput & { readonly ip: string }): Promise<Answer<unknown>> => press("/admin/bans/ip", "POST", input);
 
 /** Banu saraksts (aktīvie + vēsture, jaunākie pirmie). */
 export const apiListBans = (limit: number, offset: number): Promise<Answer<{ readonly bans: readonly Ban[] }>> => askOnce(`/admin/bans?${pageOf(limit, offset)}`);
 
 /** Atsauc banu pēc id. */
-export async function apiRevokeBan(banId: string): Promise<MutationResult> {
-  const res = await request(`/admin/bans/${encodeURIComponent(banId)}/revoke`, "POST", {});
-  return res.ok ? { ok: true } : { ok: false, error: await readError(res) };
-}
+export const apiRevokeBan = (banId: string): Promise<Answer<unknown>> => press(`/admin/bans/${encodeURIComponent(banId)}/revoke`, "POST", {});
 
 // --- Phase 3.2: chat moderation ---
 
@@ -318,22 +274,13 @@ export async function apiRevokeBan(banId: string): Promise<MutationResult> {
 export const apiListBlockedWords = (): Promise<Answer<{ readonly words: readonly string[] }>> => askOnce("/admin/chat/blocked-words");
 
 /** Pievieno bloķēto vārdu. */
-export async function apiAddBlockedWord(word: string): Promise<MutationResult> {
-  const res = await request("/admin/chat/blocked-words", "POST", { word });
-  return res.ok ? { ok: true } : { ok: false, error: await readError(res) };
-}
+export const apiAddBlockedWord = (word: string): Promise<Answer<unknown>> => press("/admin/chat/blocked-words", "POST", { word });
 
 /** Noņem bloķēto vārdu. */
-export async function apiRemoveBlockedWord(word: string): Promise<MutationResult> {
-  const res = await request(`/admin/chat/blocked-words/${encodeURIComponent(word)}`, "DELETE");
-  return res.ok ? { ok: true } : { ok: false, error: await readError(res) };
-}
+export const apiRemoveBlockedWord = (word: string): Promise<Answer<unknown>> => press(`/admin/chat/blocked-words/${encodeURIComponent(word)}`, "DELETE");
 
 /** Admin paziņojums čatā no "Admin". */
-export async function apiAnnounce(text: string): Promise<MutationResult> {
-  const res = await request("/admin/chat/announce", "POST", { text });
-  return res.ok ? { ok: true } : { ok: false, error: await readError(res) };
-}
+export const apiAnnounce = (text: string): Promise<Answer<unknown>> => press("/admin/chat/announce", "POST", { text });
 
 // --- Phase 4A: analytics ---
 
@@ -448,10 +395,7 @@ export const apiAnalyticsLeaderboard = (): Promise<Answer<LeaderboardView>> => a
 export const apiExportPlayer = (id: string): Promise<Answer<unknown>> => askOnce(`${playerPath(id)}/export`);
 
 /** Hard-delete spēlētāju (neatgriezeniski). */
-export async function apiDeletePlayer(id: string): Promise<MutationResult> {
-  const res = await request(`/admin/players/${encodeURIComponent(id)}`, "DELETE");
-  return res.ok ? { ok: true } : { ok: false, error: await readError(res) };
-}
+export const apiDeletePlayer = (id: string): Promise<Answer<unknown>> => press(playerPath(id), "DELETE");
 
 // --- Weekly Cup (slice 6) ---
 
@@ -459,47 +403,49 @@ export async function apiDeletePlayer(id: string): Promise<MutationResult> {
 export const apiCup = (): Promise<Answer<AdminCupOverview>> => ask("/admin/cup", "GET");
 
 /** One of the cup's three actions. The server decides whether it applies; a refusal comes back as its code. */
-export async function apiCupAction(
-  cupId: string,
-  action: CupAction,
-  note?: string
-): Promise<{ readonly ok: true; readonly result: ActionResult } | { readonly ok: false; readonly error: string }> {
-  const res = await request(`/admin/cup/${encodeURIComponent(cupId)}/${action}`, "POST", note === undefined ? {} : { note });
-  return res.ok ? { ok: true, result: (await res.json()) as ActionResult } : { ok: false, error: await readError(res) };
-}
+export const apiCupAction = (cupId: string, action: CupAction, note?: string): Promise<Answer<ActionResult>> =>
+  press(`/admin/cup/${encodeURIComponent(cupId)}/${action}`, "POST", note === undefined ? {} : { note });
 
 // --- Questions ---
 
-/** What comes of a question: the data, or why there is none. A page cannot take the one for the other. */
+/** What comes of a question or a press: the data, or why there is none. A page cannot take the one for the other. */
 export type Answer<View> =
   | { readonly kind: "view"; readonly view: View }
-  /** Nobody there, or not able to answer. */
+  /** Nobody there, or not able to answer. What was pressed may be done all the same. */
   | { readonly kind: "away" }
   | { readonly kind: "signed_out" }
   | { readonly kind: "refused"; readonly error: string };
 
 /** A server that is being restarted may take a connection and never answer on it. */
 const ANSWER_MS = 10_000;
-/** While it is restarted the proxy holds a request for up to 30 s, and then it is answered: a page that asks only once waits for that. */
+/** While it is restarted the proxy holds a request for up to 30 s, and then it is answered: a page that asks only once waits for that, and a press too, for it may still be done until then. */
 const ONCE_MS = 40_000;
+
+/** The one refusal the server gives as a 502: the mail did not go out, and nothing is changed. */
+const MAIL_NOT_SENT = "email_failed";
 
 const readJson = (res: Response): Promise<unknown> => res.json();
 
 /** Never rejects: a server that cannot be reached is an answer every page expects. */
-async function ask<View>(path: string, method: "GET" | "POST" | "PATCH", body?: unknown, waitMs = ANSWER_MS, read = readJson): Promise<Answer<View>> {
+async function ask<View>(path: string, method: "GET" | "POST" | "PATCH" | "DELETE", body?: unknown, waitMs = ANSWER_MS, read = readJson): Promise<Answer<View>> {
   try {
-    const res = await request(path, method, body, AbortSignal.timeout(waitMs));
+    const res = await request(path, method, body, waitMs);
     const kind = answerKind(res.status);
     if (kind === "view") {
       return { kind, view: (await read(res)) as View };
     }
-    return kind === "refused" ? { kind, error: await readError(res) } : { kind };
+    if (kind === "signed_out") {
+      return { kind };
+    }
+    const error = await readError(res);
+    return kind === "refused" || error === MAIL_NOT_SENT ? { kind: "refused", error } : { kind };
   } catch {
     return { kind: "away" };
   }
 }
 
 const askOnce = <View>(path: string, read = readJson): Promise<Answer<View>> => ask(path, "GET", undefined, ONCE_MS, read);
+const press = <View>(path: string, method: "POST" | "PATCH" | "DELETE", body?: unknown): Promise<Answer<View>> => ask(path, method, body, ONCE_MS);
 const pageOf = (limit: number, offset: number): string => new URLSearchParams({ limit: String(limit), offset: String(offset) }).toString();
 const playerPath = (id: string): string => `/admin/players/${encodeURIComponent(id)}`;
 
