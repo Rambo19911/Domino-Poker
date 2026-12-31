@@ -42,9 +42,10 @@ const PUBLIC_PAGES = publicPages({
   cup: buildSwitch(process.env.NEXT_PUBLIC_CUP_MODE)
 });
 
-/** The pages about a part of the game, by the name the report gives each. Teams and the Daily Pyramid are in every build. */
+/** The pages about a part of the game, by the name the report gives each. Teams, the weekly league and the Daily Pyramid are in every build. */
 const PART_PAGES = [
   { page: "teams", name: "Teams lapa" },
+  { page: "league", name: "Nedēļas līgas lapa" },
   { page: "dailyPyramid", name: "Daily Pyramid lapa" },
   { page: "classicRules", name: "Classic Domino noteikumi" },
   { page: "fivesRules", name: "All Fives noteikumi" },

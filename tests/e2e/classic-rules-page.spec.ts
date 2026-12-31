@@ -59,9 +59,9 @@ test.describe("with Classic Domino on", () => {
     await menu.locator('a[hreflang="uk"]').click();
     await expect(page).toHaveURL(/\/uk\/classic-domino-rules$/u);
     expect(await page.locator("html").getAttribute("lang")).toBe("uk");
-    // Ukrainian has no page of the site's section: those about Teams and the Daily Pyramid are beside this
+    // Ukrainian has no page of the site's section: those about Teams, the league and the Daily Pyramid are beside this
     // one, and All Fives' and the Weekly Cup's in a build that has them.
-    await expect(page.locator(".publicNav a")).toHaveCount(3 + Number(FIVES_RUN) + Number(CUP_RUN));
+    await expect(page.locator(".publicNav a")).toHaveCount(4 + Number(FIVES_RUN) + Number(CUP_RUN));
   });
 
   for (const viewport of [

@@ -26,8 +26,8 @@ describe("the rules of the league", () => {
       ["week", "The week", "text"],
       ["game", "The day's game", 2],
       ["points", "Points", "text"],
-      ["levels", "Up and down", "text"],
-      ["group", "The group", "text"],
+      ["levels", "Up and down", 4],
+      ["group", "The group", 5],
       ["prize", "The prize", "text"],
       ["help", "Help", "text"],
       ["rating", "Rating", "text"]

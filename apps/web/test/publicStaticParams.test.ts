@@ -6,6 +6,7 @@ import * as classicRules from "../app/(public)/[locale]/classic-domino-rules/pag
 import * as dailyPyramid from "../app/(public)/[locale]/daily-pyramid/page";
 import * as howToPlay from "../app/(public)/[locale]/how-to-play/page";
 import * as publicLayout from "../app/(public)/[locale]/layout";
+import * as league from "../app/(public)/[locale]/league/page";
 import * as home from "../app/(public)/[locale]/page";
 import * as rules from "../app/(public)/[locale]/rules/page";
 import * as strategy from "../app/(public)/[locale]/strategy/page";
@@ -23,7 +24,7 @@ import { LANGUAGES } from "./publicPageKit";
 
 type RouteModule = { readonly generateStaticParams?: () => readonly { readonly locale: string }[] };
 
-const ROUTES: Readonly<Record<PublicPage, RouteModule>> = { home, rules, howToPlay, strategy, about, teams, dailyPyramid, classicRules, fivesRules, weeklyCup };
+const ROUTES: Readonly<Record<PublicPage, RouteModule>> = { home, rules, howToPlay, strategy, about, teams, league, dailyPyramid, classicRules, fivesRules, weeklyCup };
 
 const localesOf = (page: PublicPage): string[] =>
   PUBLIC_DOCUMENTS.filter((doc) => doc.page === page).map((doc) => doc.locale);
@@ -53,16 +54,16 @@ describe("the addresses a public page is prerendered at", () => {
     expect(ROUTES.weeklyCup.generateStaticParams?.()).toEqual([]);
   });
 
-  it("are, for the pages about Teams and the Daily Pyramid, the game's 21 languages in every build there is", () => {
+  it("are, for the pages about Teams, the weekly league and the Daily Pyramid, the game's 21 languages in every build there is", () => {
     const everyLanguage = LANGUAGES.map((locale) => ({ locale }));
     for (const classic of [false, true]) {
       for (const fives of [false, true]) {
         for (const cup of [false, true]) {
-          for (const page of ["teams", "dailyPyramid"] as const) expect(publicStaticParams(page, buildPublicDocuments(publicPages({ classic, fives, cup }))), `${page}: classic ${classic}, fives ${fives}, cup ${cup}`).toEqual(everyLanguage);
+          for (const page of ["teams", "league", "dailyPyramid"] as const) expect(publicStaticParams(page, buildPublicDocuments(publicPages({ classic, fives, cup }))), `${page}: classic ${classic}, fives ${fives}, cup ${cup}`).toEqual(everyLanguage);
         }
       }
     }
-    for (const { generateStaticParams } of [teams, dailyPyramid]) expect(generateStaticParams()).toEqual(everyLanguage);
+    for (const { generateStaticParams } of [teams, league, dailyPyramid]) expect(generateStaticParams()).toEqual(everyLanguage);
   });
 
   it("are not widened by the layout, which only refuses every other address", () => {

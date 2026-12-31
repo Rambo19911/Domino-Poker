@@ -16,7 +16,7 @@ export interface PublicChrome {
    * not load Classic's texts; a test holds the two equal. `fivesRules` is the same of
    * All Fives. `weeklyCup` is the cup's
    * name as people read it (the cup's `title`), written here once more for the same
-   * reason and held equal by a test. `teams` and `dailyPyramid` are names, the same in every language.
+   * reason and held equal by a test, and `league` the weekly league's. `teams` and `dailyPyramid` are names, the same in every language.
    */
   readonly nav: Readonly<Record<PublicPage, string>>;
   readonly playCta: string;
@@ -39,6 +39,7 @@ const CHROME: Record<IndexedLocale, PublicChrome> = {
       strategy: "Strategy",
       about: "About",
       teams: "Teams",
+      league: "Weekly League",
       dailyPyramid: "Daily Pyramid",
       classicRules: "Classic Domino rules",
       fivesRules: "All Fives rules",
@@ -61,6 +62,7 @@ const CHROME: Record<IndexedLocale, PublicChrome> = {
       strategy: "Stratēģija",
       about: "Par spēli",
       teams: "Teams",
+      league: "Nedēļas līga",
       dailyPyramid: "Daily Pyramid",
       classicRules: "Classic Domino noteikumi",
       fivesRules: "All Fives noteikumi",

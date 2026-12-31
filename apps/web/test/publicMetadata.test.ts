@@ -5,6 +5,7 @@ import { generateMetadata as fivesRulesMetadata } from "../app/(public)/[locale]
 import { generateMetadata as classicRulesMetadata } from "../app/(public)/[locale]/classic-domino-rules/page";
 import { generateMetadata as dailyPyramidMetadata } from "../app/(public)/[locale]/daily-pyramid/page";
 import { generateMetadata as howToPlayMetadata } from "../app/(public)/[locale]/how-to-play/page";
+import { generateMetadata as leagueMetadata } from "../app/(public)/[locale]/league/page";
 import { generateMetadata as homeMetadata } from "../app/(public)/[locale]/page";
 import { generateMetadata as rulesMetadata } from "../app/(public)/[locale]/rules/page";
 import { generateMetadata as strategyMetadata } from "../app/(public)/[locale]/strategy/page";
@@ -158,6 +159,7 @@ const ROUTE_METADATA: Readonly<
   strategy: strategyMetadata,
   about: aboutMetadata,
   teams: teamsMetadata,
+  league: leagueMetadata,
   dailyPyramid: dailyPyramidMetadata,
   // Classic Domino's rules page: in a build with Classic on (`classicRulesPublicPage.test.ts`).
   classicRules: classicRulesMetadata,

@@ -8,6 +8,7 @@ import * as route from "../../app/(public)/[locale]/teams/page";
 import sitemap from "../../app/sitemap";
 import { SCENES } from "../../components/teams/TeamShow";
 import { getAppStrings, locales } from "../../lib/i18n";
+import { leagueTexts } from "../../lib/league/texts";
 import { getPublicChrome } from "../../lib/publicNav";
 import { TEAMS_HASH, TEAMS_NAME } from "../../lib/teams/brand";
 import { teamsPageMessagesOf } from "../../lib/teams/pageTexts";
@@ -164,9 +165,9 @@ describe("the public page about Teams", () => {
     }
   });
 
-  it("is named by the game's own name in the navigation of every language, before the pages of the games", async () => {
+  it("is named by the game's own name in the navigation of every language, before the pages of the league and the games", async () => {
     const own = (locale: string) => ({ href: `/${locale}/teams`, hreflang: null, text: TEAMS_NAME });
-    for (const locale of LANGUAGES) expect(navOf(await page(locale)).slice(-2), locale).toEqual([own(locale), { href: `/${locale}/daily-pyramid`, hreflang: null, text: "Daily Pyramid" }]);
+    for (const locale of LANGUAGES) expect(navOf(await page(locale)).slice(-3), locale).toEqual([own(locale), { href: `/${locale}/league`, hreflang: null, text: leagueTexts(locale)("title") }, { href: `/${locale}/daily-pyramid`, hreflang: null, text: "Daily Pyramid" }]);
     for (const locale of ["en", "lv"] as const) {
       expect(getPublicChrome(locale).nav.teams, locale).toBe(TEAMS_NAME);
       expect(navOf(await html(home.default, locale)), locale).toContainEqual(own(locale));
@@ -176,7 +177,8 @@ describe("the public page about Teams", () => {
   it("says nothing of what a team does not have yet", async () => {
     const all = async (locale: string): Promise<string> => {
       const { title, description } = await route.generateMetadata(params(locale));
-      return [JSON.stringify(title), description, await page(locale)].join("\n").toLowerCase();
+      // The navigation over it names the page of the league.
+      return [JSON.stringify(title), description, mainOf(await page(locale))].join("\n").toLowerCase();
     };
     expect(await all("en")).not.toMatch(/league|rating|soon/u);
   });

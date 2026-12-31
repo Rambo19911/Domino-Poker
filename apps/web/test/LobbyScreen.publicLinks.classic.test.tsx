@@ -18,6 +18,7 @@ describe("the lobby's links to the public pages, in a build with Classic Domino"
       { href: "/en/strategy", text: "Strategy", lang: "en" },
       { href: "/en/about", text: "About", lang: "en" },
       { href: "/en/teams", text: "Teams", lang: "en" },
+      { href: "/en/league", text: "Weekly League", lang: "en" },
       { href: "/en/daily-pyramid", text: "Daily Pyramid", lang: "en" },
       { href: "/en/classic-domino-rules", text: "Classic Domino rules", lang: "en" }
     ]);
@@ -34,6 +35,7 @@ describe("the lobby's links to the public pages, in a build with Classic Domino"
       "/en/strategy",
       "/en/about",
       "/en/teams",
+      "/en/league",
       "/en/daily-pyramid",
       "/en/classic-domino-rules"
     ]);

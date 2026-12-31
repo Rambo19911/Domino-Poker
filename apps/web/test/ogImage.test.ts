@@ -44,8 +44,8 @@ function jpegSize(bytes: Buffer): { width: number; height: number } {
 }
 
 describe("kopīgošanas attēli", () => {
-  it("the site declares the game's own image, one for each game beside it, one for Teams, and one for each kind of link between players", () => {
-    expect(Object.keys(SHARING_IMAGES)).toEqual(["poker", "classic", "cup", "pyramid", "fives", "teams", "table", "friend"]);
+  it("the site declares the game's own image, one for each game beside it, one for Teams, one for the weekly league, and one for each kind of link between players", () => {
+    expect(Object.keys(SHARING_IMAGES)).toEqual(["poker", "classic", "cup", "pyramid", "fives", "teams", "league", "table", "friend"]);
     expect(new Set(IMAGES.map(([, image]) => image.path)).size).toBe(IMAGES.length);
   });
 
@@ -104,7 +104,7 @@ describe("publisko lapu og:image", () => {
   });
 
   it("a page about Domino Poker shares the game's image, described in the page's language", () => {
-    const section = EVERY_DOCUMENT.filter((doc) => doc.page !== "classicRules" && doc.page !== "fivesRules" && doc.page !== "weeklyCup" && doc.page !== "teams" && doc.page !== "dailyPyramid");
+    const section = EVERY_DOCUMENT.filter((doc) => doc.page !== "classicRules" && doc.page !== "fivesRules" && doc.page !== "weeklyCup" && doc.page !== "teams" && doc.page !== "league" && doc.page !== "dailyPyramid");
     expect(section).toHaveLength(10);
     for (const doc of section) {
       expect(doc.image.path).toBe(SHARING_IMAGES.poker.path);
@@ -153,6 +153,13 @@ describe("publisko lapu og:image", () => {
     const pages = EVERY_DOCUMENT.filter((doc) => doc.page === "teams");
     expect(pages).toHaveLength(21);
     for (const doc of pages) expect(doc.image.path, doc.locale).toBe("/images/teams-open-graph.jpg");
+    expect(new Set(pages.map((doc) => doc.image.alt)).size).toBe(pages.length);
+  });
+
+  it("the page about the weekly league shares its stairs of levels, described in each of its languages in that language's own words", () => {
+    const pages = EVERY_DOCUMENT.filter((doc) => doc.page === "league");
+    expect(pages).toHaveLength(21);
+    for (const doc of pages) expect(doc.image.path, doc.locale).toBe("/images/league-open-graph.jpg");
     expect(new Set(pages.map((doc) => doc.image.alt)).size).toBe(pages.length);
   });
 

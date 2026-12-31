@@ -49,6 +49,7 @@ const DIMENSIONS: Readonly<Record<VisitDimension, { readonly button: string; rea
       strategy: "Strategy",
       about: "About",
       teams: "Teams",
+      league: "Weekly League",
       dailyPyramid: "Daily Pyramid",
       classicRules: "Classic Domino rules",
       fivesRules: "All Fives rules",

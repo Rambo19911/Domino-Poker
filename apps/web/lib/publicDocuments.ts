@@ -12,6 +12,7 @@ import { cupRulesContent } from "./cup/rulesPage";
 import { fivesRulesContent } from "./fives/rulesPage";
 import { GAME_ENTITY_ID } from "./gameStructuredData";
 import { locales, type Locale } from "./i18n";
+import { leaguePageContent } from "./league/rulesPage";
 import { getPublicChrome } from "./publicNav";
 import { PUBLIC_PAGES } from "./publicPages";
 import { pyramidRulesContent } from "./pyramid/rulesPage";
@@ -182,6 +183,7 @@ const WRITTEN: Record<PublicPage, (locale: Locale) => PageContent | undefined> =
   strategy: sectionContent("strategy"),
   about: sectionContent("about"),
   teams: teamsPageContent,
+  league: leaguePageContent,
   dailyPyramid: pyramidRulesContent,
   classicRules: classicRulesContent,
   fivesRules: fivesRulesContent,

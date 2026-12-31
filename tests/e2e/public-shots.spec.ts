@@ -1,5 +1,5 @@
 import { dayDeal } from "@domino-poker/core/pyramid";
-import { crestCode, crestSetting, CREST_SIZES, CRYSTAL_LEVELS, crystalLevel, parseCrest, seasonAt, TEAM_PRICE, TREE_STEPS, TROPHY_IDS, type DailyRewards, type FriendLists, type InvitedFriends, type KeptChat, type MyTeam, type PublicLoadout, type PyramidDay, type ServerEvent, type social } from "@domino-poker/shared";
+import { crestCode, crestSetting, CREST_SIZES, CRYSTAL_LEVELS, crystalLevel, league, parseCrest, seasonAt, TEAM_PRICE, TREE_STEPS, TROPHY_IDS, type DailyRewards, type FriendLists, type InvitedFriends, type KeptChat, type MyTeam, type PublicLoadout, type PyramidDay, type ServerEvent, type social } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
 
@@ -103,7 +103,8 @@ test.beforeEach(async ({ page }) => {
 /** Lets the page's entrance animations and lazy pictures finish before the shot. */
 async function settle(page: Page): Promise<void> {
   await page.clock.runFor(2_000);
-  await page.evaluate(() => Promise.all([...document.images].map((image) => image.decode().catch(() => undefined))));
+  // A picture further down in a list has not been asked for, and never comes.
+  await page.evaluate(() => Promise.all([...document.images].filter(({ loading, complete }) => complete || loading !== "lazy").map((image) => image.decode().catch(() => undefined))));
   await page.waitForTimeout(600);
 }
 
@@ -390,6 +391,90 @@ test("Teams: the screen of a team, with its bank, its people, its crystal and it
   await page.screenshot({ path: `${dir}/teams.png`, caret: "initial" });
 });
 
+const LEVEL_IN_LEAGUE = 7;
+/** The last afternoon of a week, before the player's own game of the day: whoever has played it shows a turned tile. */
+const SUNDAY = Date.UTC(2026, 11, 20, 14, 20);
+/** The player's days up to Saturday: the points of the game, and those of the club bot. */
+const DAYS = ([[62, 49], [31, 40], [74, 46], [51, 47], [66, 44], [38, 41]] as const).map(([mine, club]) => ({ mine, club, points: league.LEAGUE_CONFIG.base + mine - club }));
+/** The player's group by invented names, the most points up to Saturday first: their face, and what they wear. */
+const GROUP = ([
+  ["Kestrel", 11, 1_012, { frame: "frame.royal-velvet", plate: "plate.gold" }],
+  ["Sofia R", 21, 968, { plate: "reward.plate.crystal" }],
+  ["Aleks77", 7, 951, { plate: "plate.gold" }],
+  ["Tuisku", 35, 926, { frame: "frame.royal-velvet" }],
+  ["Ozols", 4, 903, {}],
+  ["Nora", 32, 881, { plate: "reward.plate.crystal" }],
+  ["Marta", 1, DAYS.reduce((sum, { points }) => sum + points, 0), { frame: "reward.frame.living", plate: "reward.plate.crystal" }],
+  ["Bram", 34, 822, {}],
+  ["Ilze", 17, 806, { frame: "reward.frame.living" }],
+  ["Marcin", 12, 779, {}],
+  ["Viktor", 14, 741, {}],
+  ["Lina", 36, 728, { plate: "plate.gold" }],
+  ["Nadia", 9, 704, {}],
+  ["Janis", 5, 687, {}],
+  ["Siv", 23, 661, {}],
+  ["Mateo", 26, 634, {}],
+  ["Petra", 19, 602, {}],
+  ["Anouk", 28, 571, {}],
+  ["Emil", 15, 538, {}],
+  ["Runa", 30, 467, {}],
+  ["Tomas", 8, 402, {}],
+  ["Alise", 24, 289, {}],
+  ["Henrik", 6, 141, {}]
+] as const);
+
+/** What the server says of the league to the player, as `leagueView` puts it together. */
+function leagueAnswers(): Readonly<Record<string, unknown>> {
+  const { up, down } = league.LEAGUE_LEVELS[LEVEL_IN_LEAGUE - 1]!;
+  const [today, week] = [league.dayOf(SUNDAY), league.weekOf(SUNDAY)];
+  const [monday, midnight] = [Date.UTC(2026, 11, 14), Date.UTC(2026, 11, 21)];
+  const place = GROUP.findIndex(([name]) => name === PLAYER.username) + 1;
+  const points = GROUP[place - 1]![2];
+  const goal = (at: number) => ({ at, missing: Math.max(0, at - points) });
+  const { base, prizeDays, bestUp } = league.LEAGUE_CONFIG;
+  const me: league.MyLeague = {
+    ...{ status: "open", serverNow: SUNDAY, week, weekEndsAt: midnight, today, dayEndsAt: midnight, level: LEVEL_IN_LEAGUE, bestLevel: LEVEL_IN_LEAGUE, points, bestWeek: 842 },
+    standing: { place, people: GROUP.length },
+    up: { ...goal(up!), isLimited: league.isLimited(GROUP.length) },
+    stay: goal(down!),
+    days: [
+      ...DAYS.map(({ mine, club, points: counted }, nth) => ({ day: league.dayOf(monday + nth * 86_400_000), state: "counted" as const, points: counted, sum: { base, mine, bot: league.clubBotOf(LEVEL_IN_LEAGUE), club } })),
+      { day: today, state: "open" }
+    ],
+    prize: { done: prizeDays, days: prizeDays, earned: league.rewardOf(LEVEL_IN_LEAGUE, prizeDays), whole: league.rewardOf(LEVEL_IN_LEAGUE, prizeDays) },
+    closed: null
+  };
+  const people = GROUP.map(([name, face, sum, loadout], nth): league.LeagueRow => ({
+    ...{ kind: "person", player: { u: name === PLAYER.username ? PLAYER.publicKey : keyOf(name), name, avatar: avatarOf(face) }, loadout, level: LEVEL_IN_LEAGUE, place: nth + 1, isMe: name === PLAYER.username },
+    goesUp: nth < bestUp && sum >= up!,
+    today: { state: name === PLAYER.username || nth % 4 === 3 ? "notPlayed" : "hidden" },
+    points: sum
+  }));
+  // Who is measured by Epic has as many points as a day starts from, on every day, where Epic itself is the one measured.
+  const bots = ([["epic", base * DAYS.length], ["hard", 716], ["medium", 583]] as const).map(([bot, sum]): league.LeagueRow => ({ kind: "bot", bot, today: { state: "hidden" }, points: sum }));
+  const group: league.LeagueGroupTable = { week, today, rows: [...people, ...bots].sort((one, other) => other.points - one.points) };
+  return { "/league/me": me, "/league/group": group, "/switches": { off: [] } };
+}
+
+/** The league's window, as `#league` opens it. */
+async function openLeague(page: Page, size: { readonly width: number; readonly height: number }): Promise<void> {
+  await page.setViewportSize(size);
+  await mockCup(page, STATES.notRegistered);
+  await mockSocial(page);
+  await serve(page, answers(leagueAnswers()));
+  await page.goto("/#league");
+  await expect(page.locator(".lgRows > .lgRow")).toHaveCount(GROUP.length + 3);
+  await expect(page.locator(".lgRow[aria-current] img").first()).not.toHaveJSProperty("naturalWidth", 0);
+  // The button that has the focus as the window opens shows it.
+  await page.locator(".lgHead button").first().blur();
+}
+
+test("the weekly league: its window on a Sunday, with the levels, the week and the group (league)", async ({ page }) => {
+  await openLeague(page, WIDE);
+  await settle(page);
+  await page.screenshot({ path: `${dir}/league.png`, caret: "initial" });
+});
+
 test("the Weekly Cup: its lobby as a guest finds it", async ({ page }) => {
   // Two columns wide: the sharing image has the cup's emblem beside them (`CUP_ARENA` in the script).
   await lobby(page, { width: 860, height: SHARE.height }, "guest");
@@ -485,6 +570,22 @@ test.describe("with motion", () => {
       const { x, width } = (await page.locator(".tmCrystal").boundingBox())!;
       const clip = { width: SHARE.width / 1.25, height: SHARE.height / 1.25 };
       await page.screenshot({ path: `${dir}/teams-share.png`, clip: { x: x + width / 2 - clip.width / 2, y: 74, ...clip } });
+    });
+  });
+
+  test.describe("nearer", () => {
+    test.use({ deviceScaleFactor: 2 });
+
+    // Shown beside a link, small and in every language: the stairs of the levels alone, without a word.
+    test("the weekly league: the stairs of its levels, with the light on the player's own (league-share)", async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem("domino-poker-seasons", "off"));
+      // So wide and so high that the stairs fill the picture, with a little air over the highest tile.
+      await openLeague(page, { width: 1240, height: 717 });
+      await page.addStyleTag({ content: ".lgStanding { visibility: hidden }" });
+      await settle(page);
+      const { x, y, width, height } = (await page.locator(".lgStairs").boundingBox())!;
+      const high = (width * SHARE.height) / SHARE.width;
+      await page.screenshot({ path: `${dir}/league-share.png`, caret: "initial", clip: { x, y: y + height - high, width, height: high } });
     });
   });
 

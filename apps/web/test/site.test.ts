@@ -29,6 +29,7 @@ const EXPECTED_ROUTES = [
   "/en/strategy",
   "/en/about",
   "/en/teams",
+  "/en/league",
   "/en/daily-pyramid",
   "/lv",
   "/lv/rules",
@@ -36,6 +37,7 @@ const EXPECTED_ROUTES = [
   "/lv/strategy",
   "/lv/about",
   "/lv/teams",
+  "/lv/league",
   "/lv/daily-pyramid"
 ];
 
@@ -86,7 +88,7 @@ describe("site konfigurācija", () => {
   });
 
   it("a page about a part of the game is a page of the build only with that part on, after the site's own", () => {
-    const site = ["home", "rules", "howToPlay", "strategy", "about", "teams", "dailyPyramid"];
+    const site = ["home", "rules", "howToPlay", "strategy", "about", "teams", "league", "dailyPyramid"];
     expect(publicPages({ classic: false, fives: false, cup: false })).toEqual(site);
     expect(publicPages({ classic: true, fives: false, cup: false })).toEqual([...site, "classicRules"]);
     expect(publicPages({ classic: false, fives: false, cup: true })).toEqual([...site, "weeklyCup"]);
@@ -97,9 +99,9 @@ describe("site konfigurācija", () => {
     expect(PUBLIC_PAGES).toEqual(site);
   });
 
-  it("the page about Teams is a page of every build, at one address in each of the game's 21 languages", () => {
-    for (const classic of [false, true]) for (const cup of [false, true]) expect(publicPages({ classic, fives: classic, cup })).toContain("teams");
-    expect(PUBLIC_DOCUMENTS.filter(({ page }) => page === "teams").map(({ path }) => path)).toEqual(LANGUAGES.map((code) => `/${code}/teams`));
+  it.each(["teams", "league"] as const)("the page about %s is a page of every build, at one address in each of the game's 21 languages", (about) => {
+    for (const classic of [false, true]) for (const cup of [false, true]) expect(publicPages({ classic, fives: classic, cup })).toContain(about);
+    expect(PUBLIC_DOCUMENTS.filter(({ page }) => page === about).map(({ path }) => path)).toEqual(LANGUAGES.map((code) => `/${code}/${about}`));
   });
 
   it("the page of All Fives' rules is a page of the build only with both Classic Domino and All Fives on, after Classic's", () => {

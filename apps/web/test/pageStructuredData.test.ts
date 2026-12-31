@@ -10,7 +10,7 @@ import { publicPageMetadata, publicPageStructuredData } from "../lib/publicPage"
 // nāk no viena `doc.url` —, un šie testi to arī pierāda.
 
 /** Their pages are about something the site describes no entity of. */
-const WITHOUT_ENTITY: readonly string[] = ["teams", "dailyPyramid"];
+const WITHOUT_ENTITY: readonly string[] = ["teams", "league", "dailyPyramid"];
 
 describe("lapas strukturētie dati", () => {
   it("url sakrīt ar TĀS PAŠAS lapas canonical", () => {

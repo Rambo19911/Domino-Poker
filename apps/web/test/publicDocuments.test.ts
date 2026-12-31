@@ -11,6 +11,7 @@ import {
   type PublicDocument
 } from "../lib/publicDocuments";
 import type { Locale } from "../lib/i18n";
+import { leagueTexts } from "../lib/league/texts";
 import { PUBLIC_PAGES } from "../lib/publicPages";
 import { INDEXED_LOCALES, OG_IMAGE, SHARING_IMAGES, publicPages, type IndexedLocale, type PageImage, type PublicPage } from "../lib/site";
 
@@ -63,8 +64,8 @@ describe("publisko dokumentu kontrakts", () => {
   });
 
   it("aptver visu lapu x valodu reizinājumu", () => {
-    // Of this build's pages those about Teams and the Daily Pyramid are written in every language of the game.
-    expect(PUBLIC_DOCUMENTS).toHaveLength((PUBLIC_PAGES.length - 2) * INDEXED_LOCALES.length + 2 * locales.length);
+    // Of this build's pages those about Teams, the weekly league and the Daily Pyramid are written in every language of the game.
+    expect(PUBLIC_DOCUMENTS).toHaveLength((PUBLIC_PAGES.length - 3) * INDEXED_LOCALES.length + 3 * locales.length);
     for (const locale of INDEXED_LOCALES) {
       for (const page of PUBLIC_PAGES) {
         expect(findPublicDocument(locale, page)).toBeDefined();
@@ -127,7 +128,7 @@ describe("kontrakta validators krīt pie bojāta reģistra", () => {
 
   it("neatbalstīta valoda", () => {
     const broken = clone();
-    // The site's section is not written in German, though the game and the pages about Teams and the Daily Pyramid are.
+    // The site's section is not written in German, though the game and the pages about Teams, the league and the Daily Pyramid are.
     broken.push({ ...at(broken, 0), locale: "de" });
     expect(validatePublicDocuments(broken)).toContain("neatbalstīta valoda: de");
   });
@@ -179,20 +180,21 @@ describe("the registry of a build with Classic Domino", () => {
     expect(validatePublicDocuments(WITH_CLASSIC, ALL_PAGES)).toEqual([]);
     expect(WITH_CLASSIC.filter((doc) => doc.page !== "classicRules")).toEqual(buildPublicDocuments(publicPages({ classic: false, fives: false, cup: false })));
     expect(buildPublicDocuments(publicPages({ classic: false, fives: false, cup: false }))).toEqual(PUBLIC_DOCUMENTS);
-    expect(WITH_CLASSIC.slice(0, 8).map((doc) => `${doc.locale}:${doc.page}`)).toEqual([
+    expect(WITH_CLASSIC.slice(0, 9).map((doc) => `${doc.locale}:${doc.page}`)).toEqual([
       "en:home",
       "en:rules",
       "en:howToPlay",
       "en:strategy",
       "en:about",
       "en:teams",
+      "en:league",
       "en:dailyPyramid",
       "en:classicRules"
     ]);
   });
 
-  it("writes each page in its own languages: the section in the indexed two, those about Teams and the Daily Pyramid and the rules page in all of the game's", () => {
-    for (const page of publicPages({ classic: false, fives: false, cup: false })) expect(writtenIn(page), page).toEqual(page === "teams" || page === "dailyPyramid" ? GAME_LANGUAGES : [...INDEXED_LOCALES]);
+  it("writes each page in its own languages: the section in the indexed two, those about Teams, the league and the Daily Pyramid and the rules page in all of the game's", () => {
+    for (const page of publicPages({ classic: false, fives: false, cup: false })) expect(writtenIn(page), page).toEqual(page === "teams" || page === "league" || page === "dailyPyramid" ? GAME_LANGUAGES : [...INDEXED_LOCALES]);
     expect(writtenIn("classicRules")).toEqual(GAME_LANGUAGES);
     expect(GAME_LANGUAGES).toHaveLength(21);
     expect(WITH_CLASSIC.filter((doc) => doc.page === "classicRules").map((doc) => doc.locale)).toEqual(GAME_LANGUAGES);
@@ -222,7 +224,7 @@ describe("the registry of a build with Classic Domino", () => {
 
 describe("what a document says beyond its head", () => {
   it("a page of the section plays Domino Poker, is about its entity and describes the site's sharing image", () => {
-    for (const doc of PUBLIC_DOCUMENTS.filter((candidate) => candidate.page !== "teams" && candidate.page !== "dailyPyramid")) {
+    for (const doc of PUBLIC_DOCUMENTS.filter((candidate) => candidate.page !== "teams" && candidate.page !== "league" && candidate.page !== "dailyPyramid")) {
       expect(doc.play.href).toBe("/");
       expect(doc.play.label).toBe(doc.locale === "lv" ? "Spēlēt Domino Poker" : "Play Domino Poker");
       expect(doc.footerNote).toContain("Domino Poker");
@@ -240,6 +242,20 @@ describe("what a document says beyond its head", () => {
       expect(doc.footerNote, doc.locale).toContain("Teams");
       expect(doc.footerNote, doc.locale).toContain("Domino Poker");
       expect(doc.image, doc.locale).toMatchObject(SHARING_IMAGES.teams);
+      expect("subject" in doc, doc.locale).toBe(false);
+    }
+  });
+
+  it("the page about the weekly league opens the league, is named as its window is, and is about no entity the site describes", () => {
+    const own = PUBLIC_DOCUMENTS.filter((candidate) => candidate.page === "league");
+    expect(own).toHaveLength(21);
+    for (const doc of own) {
+      const name = leagueTexts(doc.locale)("title");
+      expect(doc.heading, doc.locale).toBe(name);
+      expect(doc.play.href, doc.locale).toBe("/#league");
+      expect(doc.footerNote, doc.locale).toContain(name);
+      expect(doc.footerNote, doc.locale).toContain("Domino Poker");
+      expect(doc.image, doc.locale).toMatchObject(SHARING_IMAGES.league);
       expect("subject" in doc, doc.locale).toBe(false);
     }
   });

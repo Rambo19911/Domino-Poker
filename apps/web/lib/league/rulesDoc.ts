@@ -36,9 +36,20 @@ export function leagueRules(t: LeagueTexts, locale: Locale, numbers: LeagueRuleN
     ruleSection(
       "levels",
       t("rulesLevelsTitle"),
-      t("rulesLevels", { levels: levels.length, lowest: tileOf(1), highest: tileOf(levels.length), safe: levels.filter(({ down }) => down === null).length, most: absenceFalls })
+      t("rulesLevels", { levels: levels.length, lowest: tileOf(1), highest: tileOf(levels.length) }),
+      t("rulesLevelsMove", { safe: levels.filter(({ down }) => down === null).length }),
+      t("rulesLevelsAway", { most: absenceFalls }),
+      t("rulesLevelsNeed")
     ),
-    ruleSection("group", t("rulesGroupTitle"), t("rulesGroup", { size: groupSize, many: limitedFrom, best: bestUp })),
+    ruleSection(
+      "group",
+      t("rulesGroupTitle"),
+      t("rulesGroup", { size: groupSize }),
+      t("rulesGroupBest", { many: limitedFrom, best: bestUp }),
+      t("rulesGroupShared"),
+      t("rulesGroupHidden"),
+      t("rulesGroupBots")
+    ),
     ruleSection("prize", t("rulesPrizeTitle"), t("rulesPrize", { days: prizeDays })),
     ruleSection("help", t("rulesHelpTitle"), t("rulesHelp", HELP)),
     ruleSection("rating", t("rating"), t("rulesRating", { start: rating.start, limit: rating.weekLimit, game: SITE_NAME }))

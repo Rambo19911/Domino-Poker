@@ -89,6 +89,7 @@ const SCREENSHOTS = [
   { from: "store-season.png", slug: "domino-poker-store-season" },
   { from: "table-gifts.png", slug: "domino-poker-table-gifts" },
   { from: "teams.png", slug: "teams" },
+  { from: "league.png", slug: "league" },
   { from: "classic-table.png", slug: "classic-domino-table" },
   { from: "pyramid-table.png", slug: "daily-pyramid-table" },
   { from: "fives-table.png", slug: "all-fives-table" }
@@ -121,13 +122,14 @@ const README_OWN = [
 const OVER_TABLE = { size: 320, left: 848, top: 294 };
 /** Clear of the pyramid's bottom row too, which is wider than any other table's middle. */
 const BY_PYRAMID = { size: 290, left: 873, top: 320 };
-/** The sharing images that are one picture: a table of a game with its emblem over it, and the crystal of a team, as it is, with its ten bonuses in the light of its last level. */
+/** The sharing images that are one picture: a table of a game with its emblem over it, the crystal of a team, as it is, with its ten bonuses in the light of its last level, and the stairs of the league's levels, as they are. */
 const SHARED = [
   { from: "trick-share.png", emblem: "domino_poker_logo.webp", to: "domino-poker-open-graph.jpg" },
   { from: "classic-table-share.png", emblem: "classic-domino.webp", to: "classic-domino-open-graph.jpg" },
   { from: "pyramid-table-share.png", emblem: "daily-pyramid.webp", to: "daily-pyramid-open-graph.jpg", over: BY_PYRAMID },
   { from: "fives-table-share.png", emblem: "all-fives.webp", to: "all-fives-open-graph.jpg" },
-  { from: "teams-share.png", to: "teams-open-graph.jpg" }
+  { from: "teams-share.png", to: "teams-open-graph.jpg" },
+  { from: "league-share.png", to: "league-open-graph.jpg" }
 ];
 /**
  * The cup's sharing image: its lobby two columns wide, and the emblem beside it on the

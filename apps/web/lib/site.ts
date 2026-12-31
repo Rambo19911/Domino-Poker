@@ -47,8 +47,8 @@ export function publicLocaleFor(uiLocale: string): IndexedLocale {
 // `classicRules` is Classic Domino's rules page (J24), `fivesRules` All Fives' and
 // `weeklyCup` the page about the Weekly Cup. Unlike the site's two-language section about Domino Poker
 // (`SectionPage`), each is written in every language of the game and is live only in a
-// build that has the parts of the game it needs (`publicPages`). `teams` and `dailyPyramid`, the
-// pages about Teams and the Daily Pyramid, are in every language too, and every build has them.
+// build that has the parts of the game it needs (`publicPages`). `teams`, `league` and `dailyPyramid`, the
+// pages about Teams, the weekly league and the Daily Pyramid, are in every language too, and every build has them.
 // Which languages a page is written in is said where its content is
 // (`publicDocuments.ts`), not here: an address has the same shape in any language, and
 // no slug is translated.
@@ -59,6 +59,7 @@ export const PAGE_SLUGS = {
   strategy: "strategy",
   about: "about",
   teams: "teams",
+  league: "league",
   dailyPyramid: "daily-pyramid",
   classicRules: "classic-domino-rules",
   fivesRules: "all-fives-rules",
@@ -152,6 +153,7 @@ export const SHARING_IMAGES = {
   pyramid: { path: "/images/daily-pyramid-open-graph.jpg", width: 1200, height: 630 },
   fives: { path: "/images/all-fives-open-graph.jpg", width: 1200, height: 630 },
   teams: { path: "/images/teams-open-graph.jpg", width: 1200, height: 630 },
+  league: { path: "/images/league-open-graph.jpg", width: 1200, height: 630 },
   // What a messenger shows of a link between players (`app/(link)/`): a free seat, and an open door.
   table: { path: "/images/links/S01-room.jpg", width: 1200, height: 630 },
   friend: { path: "/images/links/S02-personal.jpg", width: 1200, height: 630 }
