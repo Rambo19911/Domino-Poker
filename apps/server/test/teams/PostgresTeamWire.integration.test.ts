@@ -6,6 +6,8 @@ import type { Happened } from "../../src/teams/TeamNews.js";
 import { createTestSchema, describeIfPostgres, type TestSchema } from "../cup/pgSchema.js";
 
 describeIfPostgres("the way between servers on one PostgreSQL", () => {
+  /** Of the connections on which these two listen, as the database lists them: others of the same database listen too. */
+  const ITS_NAME = `team wire ${process.pid}`;
   let schema: TestSchema;
   let storages: PostgresStorage[];
   let wires: PostgresTeamWire[];
@@ -18,7 +20,9 @@ describeIfPostgres("the way between servers on one PostgreSQL", () => {
     schema = await createTestSchema("team_wire");
     storages = [await PostgresStorage.open(schema.url), await PostgresStorage.open(schema.url)];
     [heard, lost, logged] = [[[], []], [0, 0], []];
-    wires = storages.map((db) => new PostgresTeamWire({ connectionString: schema.url, db, log: (line) => logged.push(line) }));
+    const url = new URL(schema.url);
+    url.searchParams.set("application_name", ITS_NAME);
+    wires = storages.map((db) => new PostgresTeamWire({ connectionString: url.toString(), db, log: (line) => logged.push(line) }));
     wires.forEach((wire, n) => wire.start((what) => heard[n]!.push(what), () => (lost[n]! += 1)));
     await expect.poll(() => lost, { timeout: 10_000 }).toEqual([1, 1]);
   });
@@ -30,7 +34,7 @@ describeIfPostgres("the way between servers on one PostgreSQL", () => {
   // Suites of other files use the same database, and so the same channel.
   const mine = (what: readonly Happened[]): readonly Happened[] => what.filter(({ teamId }) => teamId?.startsWith(schema.url) === true);
   const team = (name: string): string => `${schema.url} ${name}`;
-  const listeners = `SELECT pid FROM pg_stat_activity WHERE query LIKE 'LISTEN domino_poker_teams%' AND datname = current_database()`;
+  const listeners = async (): Promise<readonly { readonly pid: number }[]> => (await schema.sql.query("SELECT pid FROM pg_stat_activity WHERE application_name = $1", [ITS_NAME])).rows;
 
   it("tells the other server and not the one that sends, in order, and leaves nothing in the database", async () => {
     const sent: Happened[] = Array.from({ length: 20 }, (_, n) => ({ teamId: team(`${n}`), moved: ["ann"], ended: ["r1"], applicant: "cid", outside: ["dan"] }));
@@ -44,8 +48,9 @@ describeIfPostgres("the way between servers on one PostgreSQL", () => {
 
   /** Breaks the connections on which the two listen. */
   const cut = async (): Promise<void> => {
-    const { rows } = await schema.sql.query<{ pid: number }>(listeners);
-    for (const { pid } of rows) await schema.sql.query("SELECT pg_terminate_backend($1)", [pid]);
+    const own = await listeners();
+    expect(own).toHaveLength(2);
+    for (const { pid } of own) await schema.sql.query("SELECT pg_terminate_backend($1)", [pid]);
   };
 
   it("the end comes also while the connection is broken, and it is not made again after it", async () => {
@@ -54,7 +59,7 @@ describeIfPostgres("the way between servers on one PostgreSQL", () => {
     await Promise.all(wires.map((wire) => wire.stop()));
     // It would have been made again after a second.
     await new Promise((resolve) => setTimeout(resolve, 1_500));
-    expect([lost, (await schema.sql.query(listeners)).rows]).toEqual([[1, 1], []]);
+    expect([lost, await listeners()]).toEqual([[1, 1], []]);
   });
 
   it("is there again when the connection broke, and says that something may be lost", async () => {

@@ -4,6 +4,7 @@ import process from "node:process";
 import { clearImmediate, setImmediate } from "node:timers";
 import { URL } from "node:url";
 
+import { WebSocketGateway } from "../../dist/net/WebSocketGateway.js";
 import { SystemTurnTimerScheduler } from "../../dist/timers/SystemTurnTimerScheduler.js";
 
 // Loaded into the built server before its own code: whole weeks of the league go by in it while it lives.
@@ -59,6 +60,9 @@ SystemTurnTimerScheduler.prototype.schedule = function (fireAt, run) {
   if (fireAt - now() < SHORT_MS) soon(this, fireAt, run);
   else far.set(this, { fireAt, run });
 };
+
+// A page that has said nothing for a minute of this clock is not gone: that minute was a moment.
+WebSocketGateway.prototype.sweepHeartbeats = () => undefined;
 
 process.on("message", (word) => {
   if (typeof word === "object" && "moment" in word) goTo(word.moment);
