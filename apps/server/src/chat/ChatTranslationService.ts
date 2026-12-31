@@ -46,7 +46,7 @@ export class ChatTranslationService {
   private readonly cacheMaxEntries: number;
   private readonly cache = new Map<string, TranslateTextOutput>();
   private readonly perClientDailyCharLimit: number;
-  private readonly perClientDaily = new Map<string, number>();
+  private perClientDaily = new Map<string, number>();
   private daily: UsageWindow;
   private monthly: UsageWindow;
 
@@ -109,17 +109,17 @@ export class ChatTranslationService {
     if (!this.canSpend(charCount) || overClientShare) {
       return undefined;
     }
-    const { daily, monthly } = this;
+    const { daily, monthly, perClientDaily } = this;
     daily.used += charCount;
     monthly.used += charCount;
     if (clientKey !== undefined) {
-      this.perClientDaily.set(clientKey, clientUsed + charCount);
+      perClientDaily.set(clientKey, clientUsed + charCount);
     }
     return () => {
       daily.used -= charCount;
       monthly.used -= charCount;
       if (clientKey !== undefined) {
-        this.perClientDaily.set(clientKey, (this.perClientDaily.get(clientKey) ?? charCount) - charCount);
+        perClientDaily.set(clientKey, (perClientDaily.get(clientKey) ?? charCount) - charCount);
       }
     };
   }
@@ -129,7 +129,8 @@ export class ChatTranslationService {
     const nextDay = dayKey(now);
     if (this.daily.resetKey !== nextDay) {
       this.daily = { used: 0, resetKey: nextDay };
-      this.perClientDaily.clear();
+      // A new one, not the old one emptied: what still waits gives its characters back to the old day.
+      this.perClientDaily = new Map();
     }
     const nextMonth = monthKey(now);
     if (this.monthly.resetKey !== nextMonth) {

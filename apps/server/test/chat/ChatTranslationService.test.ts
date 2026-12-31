@@ -102,4 +102,22 @@ describe("ChatTranslationService", () => {
     expect(await ask("abcd")).toMatchObject({ ok: true });
     expect(await ask("e")).toEqual({ ok: false, error: "quota_exceeded" });
   });
+
+  it.each(["before", "after"])("a translation of last month that fails %s the first question of the new day leaves an address its share, and no more", async (when) => {
+    let now = Date.UTC(2026, 0, 31, 23, 59, 59);
+    let failLate = (): void => undefined;
+    const late = new Promise<never>((_, reject) => { failLate = () => reject(new Error("not there")); });
+    const translateText = vi.fn<TextTranslator["translateText"]>().mockReturnValueOnce(late).mockImplementation(async ({ text }) => ({ translatedText: text }));
+    const service = new ChatTranslationService({ translator: { translateText }, clock: () => now, dailyCharLimit: 100, monthlyCharLimit: 100, cacheMaxEntries: 10, perClientDailyCharLimit: 4 });
+    const ask = (text: string) => service.translate({ text, targetLanguage: "lv" }, "203.0.113.9");
+    const lateAnswer = expect(ask("abcd")).rejects.toThrow("not there");
+    const fail = async (): Promise<void> => { failLate(); await lateAnswer; };
+
+    now += 2_000;
+    if (when === "before") await fail();
+    expect(await ask("e")).toMatchObject({ ok: true });
+    if (when === "after") await fail();
+    expect(await ask("fgh")).toMatchObject({ ok: true });
+    expect(await ask("i")).toEqual({ ok: false, error: "quota_exceeded" });
+  });
 });
