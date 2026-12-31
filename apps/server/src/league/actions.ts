@@ -27,6 +27,15 @@ export function wordOf(events: readonly MultiplayerEvent[]): string | undefined 
 /** The word for a press. No event tells of one, for events go to every seat. */
 export const wordOfPress = ({ seat, back }: EyePress): string => `e${seat}${back}`;
 
+/** In a round each of the four seats bids once and plays its seven tiles. */
+const WORDS_IN_A_ROUND = 4 * (1 + 7);
+
+/** The round in which a game with these words goes on: after the last move of one it is the next. A press takes no turn. */
+export function roundOf(words: readonly string[]): number {
+  const turns = words.filter((word) => !word.startsWith("e")).length;
+  return 1 + Math.floor(turns / WORDS_IN_A_ROUND);
+}
+
 export function actionOf(word: string): TableAction {
   const { bid, side1, side2, declared, seat, back } = WORD.exec(word)?.groups ?? {};
   if (bid !== undefined) return { type: "bid", bid: Number(bid) };

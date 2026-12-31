@@ -1,12 +1,16 @@
+import type { PublicKey } from "@domino-poker/shared";
+
 import type { JobQueue } from "../compute/jobs.js";
 import type { GatewayExtension } from "../net/GatewayExtension.js";
 import type { Pace } from "../rooms/pacing.js";
 import { isPostgresDatabaseUrl } from "../storage/index.js";
 import { NO_OWNERS } from "../store/lightning.js";
+import type { ListLooks } from "../store/LoadoutService.js";
 import { NO_TEAMS } from "../teams/eyeTeams.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import { LeagueGateway } from "./leagueGateway.js";
 import { LeagueKeeper } from "./LeagueKeeper.js";
+import { LeaguePages } from "./LeaguePages.js";
 import { LeagueService, type LeagueHelp } from "./LeagueService.js";
 import { PostgresLeagueStore } from "./PostgresLeagueStore.js";
 import { WeekCloser } from "./WeekCloser.js";
@@ -14,6 +18,10 @@ import { WeekCloser } from "./WeekCloser.js";
 export interface LeagueModule {
   /** What the gateway attaches: the tables of the league behind the capability `league1`. */
   readonly extension: GatewayExtension;
+  /** What `/league` answers. */
+  readonly pages: LeaguePages;
+  /** Who has their game of the day open and not over: for the places of friends. Nobody while the league is switched off. */
+  readonly playing: () => readonly PublicKey[];
   /** The games of the strong bots that wait for the process that computes. */
   readonly bots: JobQueue<"strongBot">;
   /** The switch of the league was turned: nobody falls for a week in which it was off, however short. */
@@ -37,7 +45,9 @@ export interface MountLeagueOptions {
   readonly eyeOwners?: LeagueHelp["eyeOwners"] | undefined;
   /** What an account has bought; without it nobody has a hint of the Sage. */
   readonly listOwnedItems?: LeagueHelp["listOwnedItems"] | undefined;
-  /** Whether the league is switched on now; without it, it always is. Weeks are closed and prizes laid ready all the same. */
+  /** What the people of a group wear; without it no row says. */
+  readonly listLooks?: ListLooks | undefined;
+  /** Whether the league is switched on now; without it, it always is. While it is off no game begins. Weeks are closed and prizes laid ready all the same. */
   readonly isOn?: (() => boolean) | undefined;
   /** The prize of a week waits for the account as a parcel; without it, its pages find that when they next ask. */
   readonly prizeCame?: ((userId: string) => void) | undefined;
@@ -53,6 +63,7 @@ export function mountLeague({
   lightningOwners = async () => NO_OWNERS,
   eyeOwners = async () => NO_TEAMS,
   listOwnedItems = async () => [],
+  listLooks = async () => new Map(),
   isOn = () => true,
   prizeCame = () => undefined
 }: MountLeagueOptions): LeagueModule | undefined {
@@ -67,6 +78,7 @@ export function mountLeague({
     lightningOwners,
     eyeOwners,
     listOwnedItems,
+    isOn,
     dayOpened: botsWait,
     dayBegan: () => closer.dayBegan(),
     tell
@@ -78,6 +90,8 @@ export function mountLeague({
   closer.start();
   return {
     extension,
+    pages: new LeaguePages({ store, listLooks, isOn, clock }),
+    playing: () => (isOn() ? extension.playing() : []),
     bots: keeper,
     switched: () => closer.switched(),
     stop: async () => {

@@ -98,6 +98,8 @@ export interface GroupMember {
   readonly level: number;
   /** The points of the finished games, by day. Those of today are the own ones only, until the own game is over. */
   readonly days: ReadonlyMap<string, number>;
+  /** They have finished the game of today. How it went, `days` tells, once it may. */
+  readonly hasPlayedToday: boolean;
 }
 
 /** A group as one of its people may see it. */
@@ -105,6 +107,46 @@ export interface LeagueGroup {
   readonly members: readonly GroupMember[];
   /** By day: only what is known by now, and nothing of today before the own game is over. */
   readonly bots: ReadonlyMap<string, DayBots>;
+}
+
+/** A closed week that an account had begun, as the closing wrote it. */
+export interface EndedWeek {
+  readonly week: string;
+  readonly level: number;
+  readonly newLevel: number;
+  readonly days: number;
+  readonly points: number;
+  readonly place: number;
+  /** In the own group; without accounts that are deleted. */
+  readonly people: number;
+  /** The most points of an earlier week; `null`: there was none. */
+  readonly bestBefore: number | null;
+  /** How many weeks of the account have ended on the highest level. */
+  readonly topWeeks: number;
+  /** `null`: nothing could move the rating in it. */
+  readonly rating: league.RatingWeek | null;
+}
+
+/** How an account stands, apart from the week that is open. */
+export interface LeagueCareer {
+  readonly level: number;
+  readonly bestLevel: number;
+  /** Weeks in a row without a finished game, as in `LeagueStanding`. */
+  readonly away: number;
+  /** The last closed week that a page of the account has shown. */
+  readonly shownWeek: string | null;
+  /** The last closed week that it had begun; `null`: there is none. */
+  readonly last: EndedWeek | null;
+  /** The closed weeks after `last`, the first first. Without those that could not be played. */
+  readonly missed: readonly string[];
+}
+
+/** What others may know of an account. */
+export interface PlayerRecord {
+  /** `null`: it has never played. */
+  readonly league: { readonly level: number; readonly bestLevel: number } | null;
+  /** The latest first, as many as the line of a rating shows. */
+  readonly ratings: readonly league.RatingWeek[];
 }
 
 export type Closing =
@@ -122,6 +164,8 @@ export interface LeagueStore {
   openDay(groupId: string, day: string): Promise<LeagueDay>;
   /** The game of the account on this day: the one that is there, whatever `start` says, or a new one. */
   openRun(start: RunStart): Promise<LeagueRun>;
+  /** The same, but begins none. */
+  runOn(userId: string, day: string): Promise<LeagueRun | undefined>;
   /**
    * False when the run is no longer the one of `rev`, or is over: then nothing is written, and the caller's table is not the true one.
    * After an error nobody knows whether it was written: the run is opened again.
@@ -137,6 +181,12 @@ export interface LeagueStore {
   finishedOn(groupId: string, day: string): Promise<readonly FinishedRun[]>;
   /** The group of the account in the week of `now`; `undefined` when it has no place yet. */
   groupOf(userId: string, now: number): Promise<LeagueGroup | undefined>;
+  /** `counting`: as for `join`. Who has never played stands on the first level. */
+  careerOf(userId: string, now: number): Promise<LeagueCareer | "counting">;
+  /** The account has seen this closed week and all before it. A week that is not closed changes nothing, nor does one before the last it has seen. */
+  sawWeek(userId: string, week: string): Promise<void>;
+  /** `undefined`: no account has this key. */
+  playerOf(key: PublicKey): Promise<PlayerRecord | undefined>;
   /** The league was off from `from` to `to`, or for a part of it: the open weeks of this time could not be played, and nobody falls for them. */
   markOff(from: number, to: number): Promise<void>;
   /** Closes the oldest week that is over: all of it, or nothing. Called again until it says `nothing`. */

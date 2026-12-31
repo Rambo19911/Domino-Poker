@@ -1,4 +1,4 @@
-import { league, maxIdentifierLength } from "@domino-poker/shared";
+import { league, maxIdentifierLength, type PublicKey } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { CUP_SLOW_CLIENT_BYTES } from "../cup/CupTables.js";
@@ -52,7 +52,7 @@ interface Devices {
 }
 
 export interface LeagueGatewayDeps {
-  readonly service: Pick<LeagueService, "open" | "command" | "leave">;
+  readonly service: Pick<LeagueService, "open" | "command" | "leave" | "isPlaying">;
   readonly clock: Clock;
   readonly log?: (line: string) => void;
 }
@@ -83,6 +83,14 @@ export class LeagueGateway implements GatewayExtension {
     const payload = this.payloadOf(standing);
     // One that is closed for being too slow leaves the set on the way, which a set allows.
     devices.links.forEach((link) => link.send(payload));
+  }
+
+  /** Who has a game open that is not over, as others are told of them. */
+  playing(): readonly PublicKey[] {
+    return [...this.accounts].flatMap(([userId, { links }]) => {
+      const [device] = links;
+      return this.deps.service.isPlaying(userId) ? (device?.publicKey ?? []) : [];
+    });
   }
 
   /** Nothing is sent before the page asks: most pages with a connection never look at the league. */
@@ -141,7 +149,7 @@ export class LeagueGateway implements GatewayExtension {
         if (!this.accounts.has(userId)) this.deps.service.leave(userId);
         return undefined;
       }
-      if (!("day" in opening)) return opening.status === "gone" ? "sign_in" : "counting";
+      if (!("day" in opening)) return opening.status === "gone" ? "sign_in" : opening.status;
       // What the page was told meanwhile may be newer than this answer, and must not be covered by it.
       if (news === devices.news) {
         link.send(this.payloadOf(opening));

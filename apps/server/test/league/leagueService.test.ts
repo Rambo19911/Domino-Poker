@@ -37,6 +37,48 @@ const holding = (world: ServiceWorld, held: StoreCall): (() => void) => {
 const aRound = ({ currentRound, completedTricks }: LeagueTableView): boolean => currentRound === 3 && completedTricks.length === 4;
 const views = (standings: readonly LeagueStanding[]): number => standings.filter(({ status }) => status === "playing").length;
 
+describe("while the league is switched off", () => {
+  it("no game begins and nothing is written, one that has begun goes on to its end, also after a restart, and is read as over", async () => {
+    const { store, world } = worldWith();
+    await world.play(ANN, aRound);
+    world.isOn = false;
+    const { calls } = world;
+    calls.length = 0;
+    expect(await world.open(BOB)).toEqual({ status: "switched_off" });
+    expect(calls).toEqual(["runOn"]);
+    expect(store.run(BOB, TODAY)).toBeUndefined();
+
+    await world.service.stop();
+    const next = new ServiceWorld(store);
+    next.isOn = false;
+    expect(await next.open(ANN)).toMatchObject({ status: "playing", day: TODAY, view: { currentRound: 3 } });
+    await next.play(ANN);
+    const { points } = store.run(ANN, TODAY) as { readonly points?: number };
+    expect(points).toEqual(expect.any(Number));
+    expect(next.toldTo(ANN).at(-1)).toEqual({ status: "over", day: TODAY, points });
+    expect(await next.open(ANN)).toEqual({ status: "over", day: TODAY, points });
+
+    // The game of yesterday opens none of today.
+    await next.pass(MIDNIGHT - next.clock.now() + 1);
+    expect(await next.open(ANN)).toEqual({ status: "switched_off" });
+    next.isOn = true;
+    expect(await next.open(ANN)).toMatchObject({ status: "playing", day: TOMORROW });
+  });
+
+  it("a table that is lost is opened again", async () => {
+    const { store, world } = worldWith();
+    await world.play(ANN, isPersonsTurn);
+    world.isOn = false;
+    const run = store.runs.get(`${ANN}/${TODAY}`)!;
+    // Another server has gone on with it.
+    run.run = { ...run.run, rev: run.run.rev + 1 };
+    await world.act(ANN, await world.view(ANN));
+    await world.quiet();
+    expect(world.toldTo(ANN).at(-1)).toMatchObject({ status: "playing", day: TODAY });
+    expect(await world.open(ANN)).toMatchObject({ status: "playing", day: TODAY });
+  });
+});
+
 describe("one attempt a day", () => {
   it("opened twice at once is one run and one table, also when the second answer of the database is late", async () => {
     class SlowForTheSecond extends StoreInMemory {

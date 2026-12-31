@@ -160,6 +160,7 @@ export class NetWorld {
   readonly logs: string[] = [];
   readonly server: ServiceWorld;
   readonly gateway: WebSocketGateway;
+  readonly extension: LeagueGateway;
   private devices = 0;
 
   constructor(
@@ -168,6 +169,7 @@ export class NetWorld {
   ) {
     this.server = new ServiceWorld(store, clock, (userId, standing) => extension.tell(userId, standing));
     const extension: LeagueGateway = new LeagueGateway({ service: this.server.service, clock: clock.now, log: (line) => this.logs.push(line) });
+    this.extension = extension;
     this.gateway = gatewayWith(extension, clock.now);
   }
 

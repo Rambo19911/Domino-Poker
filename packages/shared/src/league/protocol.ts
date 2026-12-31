@@ -109,6 +109,8 @@ export const leagueErrorCodes = [
   "rate_limited",
   /** The week before is not closed yet, and nothing has begun. Nobody tells the page when it is: it asks again after a while. */
   "counting",
+  /** The league is switched off, and the account has not begun the game of today. One that has begun it goes on. */
+  "switched_off",
   /** The database does not answer. The page asks again after a while. */
   "unavailable",
   /** What was asked is for a turn that is over, or is not the person's. */

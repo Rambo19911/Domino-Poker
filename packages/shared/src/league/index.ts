@@ -6,3 +6,4 @@ export * from "./groups.js";
 export * from "./closing.js";
 export * from "./rating.js";
 export * from "./protocol.js";
+export * from "./answers.js";

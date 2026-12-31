@@ -1,0 +1,102 @@
+import type { AddressInfo } from "node:net";
+
+import type { league } from "@domino-poker/shared";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { createHealthHttpServer } from "../../src/httpServer.js";
+import { createLeagueHandler, type LeagueRoutesOptions } from "../../src/league/leagueRoutes.js";
+import { publicKeyOf } from "../cup/keys.js";
+
+/** Who may ask, how often, and what an answer that went wrong tells. What the answers say, `leagueRoutes.integration.test.ts` proves. */
+
+const ORIGIN = "http://localhost:3000";
+const HOUR = 3_600_000;
+const ROUTES = ["GET me", "GET group", `GET player/${publicKeyOf("bob")}`, "POST seen"] as const;
+const GROUP: league.LeagueGroupTable = { week: "20270111", today: "20270112", rows: [{ kind: "bot", bot: "medium", today: { state: "hidden" }, points: 0 }] };
+
+let now: number;
+let pages: { [K in keyof LeagueRoutesOptions["pages"]]: ReturnType<typeof vi.fn<LeagueRoutesOptions["pages"][K]>> };
+/** The paths that were left to the handlers after it. */
+let passedOn: (string | undefined)[];
+let server: ReturnType<typeof createHealthHttpServer>;
+
+beforeEach(async () => {
+  now = 1_800_000_000_000;
+  passedOn = [];
+  pages = {
+    mine: vi.fn(async () => ({ status: "counting" as const })),
+    group: vi.fn(async () => GROUP),
+    player: vi.fn(async () => ({ league: null, rating: null })),
+    saw: vi.fn(async () => undefined)
+  };
+  const auth = { resolveToken: async (token: string) => (token === "stale" ? undefined : ({ id: `id of ${token}` } as never)) };
+  server = createHealthHttpServer({ apiHandlers: [createLeagueHandler({ auth, pages, webOrigins: [ORIGIN], clock: () => now, dev: false }), async ({ url }) => (passedOn.push(url), false)] });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  server.close();
+});
+
+const send = (route: string, who: string | undefined, body: string = JSON.stringify({ week: "20270104" })): Promise<Response> => {
+  const [method, path] = route.split(" ") as [string, string];
+  return fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/league/${path}`, {
+    method,
+    headers: { origin: ORIGIN, ...(who === undefined ? {} : { authorization: `Bearer ${who}` }) },
+    ...(method === "POST" ? { body } : {})
+  });
+};
+const asked = (): number => Object.values(pages).reduce((sum, page) => sum + page.mock.calls.length, 0);
+const answer = async (response: Response): Promise<unknown> => [response.status, await response.json()];
+
+it.each(ROUTES)("%s: only for who is signed in, and each is asked about their own account", async (route) => {
+  for (const guest of [undefined, "stale"]) expect(await answer(await send(route, guest))).toEqual([401, { error: "unauthorized" }]);
+  expect(asked()).toBe(0);
+  const response = await send(route, "ann");
+  expect([response.status, response.headers.get("access-control-allow-origin"), response.headers.get("cache-control")]).toEqual([200, ORIGIN, "no-store"]);
+  expect(asked()).toBe(1);
+});
+
+it("the account is that of the token, and a week that is none is not taken", async () => {
+  await send("GET me", "ann");
+  await send("GET group", "bob");
+  expect(await answer(await send("POST seen", "eve"))).toEqual([200, { read: true }]);
+  expect([pages.mine.mock.calls, pages.group.mock.calls, pages.saw.mock.calls]).toEqual([[["id of ann"]], [["id of bob"]], [["id of eve", "20270104"]]]);
+
+  for (const body of ["", "{", "{}", '{"week":20270104}', '{"week":"2027-01-04"}', '{"week":"20270104","user":"ann"}']) {
+    expect(await answer(await send("POST seen", "eve", body)), body).toEqual([400, { error: "invalid_input" }]);
+  }
+  expect(pages.saw).toHaveBeenCalledTimes(1);
+});
+
+it("a field that the answer does not name stays on the server, wherever it stands", async () => {
+  const [row] = GROUP.rows;
+  pages.group.mockResolvedValue({ ...GROUP, seed: "5eed", rows: [{ ...row!, userId: "id of bob", today: { state: "hidden", points: 71 } }] } as never);
+  expect(await (await send("GET group", "ann")).json()).toEqual(GROUP);
+});
+
+it("what is not there is not found, and other paths are left to others", async () => {
+  for (const route of ["GET seen", "POST me", "GET week", "GET player", "POST player/x", "GET player/x"]) expect(await answer(await send(route, "ann")), route).toEqual([404, { error: "not_found" }]);
+  expect(await answer(await send(`GET ../leagues`, "ann"))).toEqual([404, { error: "Not found" }]);
+  pages.player.mockResolvedValue(undefined);
+  expect(await answer(await send(ROUTES[2], "ann"))).toEqual([404, { error: "not_found" }]);
+  expect((await send("OPTIONS me", undefined)).status).toBe(204);
+  expect(passedOn).toEqual(["/leagues"]);
+});
+
+it("one account has 1200 requests in an hour, and takes none from another", async () => {
+  for (let nr = 0; nr < 1_200; nr += 1) await (await send(ROUTES[nr % 2]!, "ann")).arrayBuffer();
+  expect(asked()).toBe(1_200);
+  expect(await answer(await send("GET me", "ann"))).toEqual([429, { error: "rate_limited" }]);
+  expect((await send("GET me", "bob")).status).toBe(200);
+  now += HOUR;
+  expect((await send("GET me", "ann")).status).toBe(200);
+});
+
+it("a database that fails is told neither to the page nor in the log by its words: they quote accounts", async () => {
+  const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  pages.mine.mockRejectedValue(Object.assign(new Error("row of id of ann"), { code: "ECONNREFUSED" }));
+  expect(await answer(await send("GET me", "ann"))).toEqual([500, { error: "internal_error" }]);
+  expect(logged.mock.calls).toEqual([[expect.stringMatching(/^\[league\] route failed: .*ECONNREFUSED/u)]]);
+  expect(JSON.stringify(logged.mock.calls)).not.toContain("ann");
+});

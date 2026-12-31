@@ -11,8 +11,10 @@ import { LeagueTables, waitAfter, type LeagueStanding, type LeagueTablesDeps } f
 
 const DAY_MS = 86_400_000;
 
+/** `switched_off`: the league is, and the account has not begun the game of today. */
+type Unopened = Exclude<Joining, { readonly status: "in" }> | { readonly status: "switched_off" };
 /** `counting`: the week before is not closed yet. Nothing has begun, and the page asks again. `gone`: the account is deleted. */
-export type LeagueOpening = LeagueStanding | Exclude<Joining, { readonly status: "in" }>;
+export type LeagueOpening = LeagueStanding | Unopened;
 
 /** What an account may do in its turn. How many hints it has, the server knows. */
 export type LeagueAction = TableAction | { readonly type: "hint" };
@@ -27,7 +29,9 @@ export interface LeagueHelp {
 }
 
 export interface LeagueServiceDeps extends LeagueHelp, Pick<LeagueTablesDeps, "clock" | "createScheduler" | "pace" | "tell"> {
-  readonly store: Pick<LeagueStore, "join" | "openDay" | "openRun" | "saveRun" | "expireRuns" | "groupOf">;
+  readonly store: Pick<LeagueStore, "join" | "openDay" | "openRun" | "runOn" | "saveRun" | "expireRuns" | "groupOf">;
+  /** Whether the league is switched on now: while it is off no game begins, and one that has begun goes on. */
+  readonly isOn: () => boolean;
   /** A day of a group is there, perhaps a new one: its bots may be waited for. */
   readonly dayOpened: () => void;
   /** The day before is over, and no game of it can change any more. */
@@ -101,6 +105,11 @@ export class LeagueService {
     return this.tables.command(userId, { ...command, perRound });
   }
 
+  /** Whether the account has a game here that is not over. */
+  isPlaying(userId: string): boolean {
+    return this.tables.has(userId);
+  }
+
   /** The account has no device here any more. Its game waits as it is saved. */
   leave(userId: string): void {
     this.tables.close(userId);
@@ -128,9 +137,9 @@ export class LeagueService {
     const { clock, store, tell, lightningOwners, eyeOwners } = this.deps;
     const now = clock();
     const day = league.dayOf(now);
-    const joining = await store.join(userId, now);
-    if (joining.status !== "in") return joining;
-    const { groupId } = joining;
+    const place = await this.placeOf(userId, now);
+    if (place.status !== "in") return place;
+    const { groupId } = place;
     const game = await store.openDay(groupId, day);
     this.deps.dayOpened();
     const [lightning, eye] = await Promise.all([lightningOwners([userId]), eyeOwners([userId])]);
@@ -141,6 +150,14 @@ export class LeagueService {
     const standing = this.seat(run, game);
     if (wasOpen) tell(userId, standing);
     return standing;
+  }
+
+  /** With whom the account plays today. While the league is off nobody is given a place, and only who has begun today's game has one. */
+  private async placeOf(userId: string, now: number): Promise<{ readonly status: "in"; readonly groupId: string } | Unopened> {
+    const { store, isOn } = this.deps;
+    if (isOn()) return store.join(userId, now);
+    const run = await store.runOn(userId, league.dayOf(now));
+    return run === undefined ? { status: "switched_off" } : { status: "in", groupId: run.groupId };
   }
 
   private seat(run: LeagueRun, game: LeagueDay): LeagueStanding {

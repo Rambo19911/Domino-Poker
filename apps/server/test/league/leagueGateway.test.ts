@@ -5,6 +5,7 @@ import type { LeagueStanding } from "../../src/league/LeagueTables.js";
 import type { LeagueTableView } from "../../src/league/LeagueTable.js";
 import { GATEWAY_CLOSE } from "../../src/net/gatewayEvents.js";
 import type { ExtensionLink } from "../../src/net/GatewayExtension.js";
+import { publicKeyOf } from "../cup/keys.js";
 import { dayName, on } from "./leagueWorld.js";
 import { NetWorld } from "./netWorld.js";
 import { BID, DAY, isPersonsTurn, type PersonsHelp } from "./tableWorld.js";
@@ -132,7 +133,7 @@ describe("who is told of a game of the league", () => {
     const standing = (eventSeq: number): LeagueStanding => ({ status: "playing", day: TODAY, view: { eventSeq } as LeagueTableView });
     const answers: ((standing: LeagueStanding) => void)[] = [];
     const open = (): Promise<LeagueStanding> => new Promise((resolve) => answers.push(resolve));
-    const gateway = new LeagueGateway({ service: { open, command: vi.fn(), leave: vi.fn() }, clock: () => on(0) });
+    const gateway = new LeagueGateway({ service: { open, command: vi.fn(), leave: vi.fn(), isPlaying: () => true }, clock: () => on(0) });
     const seen: number[] = [];
     const send = (payload: string): void => void seen.push(JSON.parse(payload).view.eventSeq);
     const link: ExtensionLink = { connectionId: "c", clientId: "c", userId: ANN, publicKey: undefined, displayId: "Ann", send };
@@ -173,6 +174,18 @@ describe("what a page of the league is answered", () => {
     const over = { type: "LEAGUE_OVER", day: TODAY, points: run.points };
     expect(page.last()).toEqual(over);
     expect((await world.seated(ANN)).frames()).toEqual([over]);
+  });
+
+  it("while the league is switched off a page is told so, and one at its table goes on", async () => {
+    const world = new NetWorld();
+    const seated = await world.seated("ann");
+    const page = await world.page("bob");
+    world.server.isOn = false;
+    const requestId = page.open();
+    await world.server.quiet();
+    expect(page.frames()).toEqual([{ type: "LEAGUE_ERROR", requestId, code: "switched_off" }]);
+    await world.play(seated);
+    expect(seated.last()).toMatchObject({ type: "LEAGUE_OVER", points: expect.any(Number) });
   });
 
   it("a guest and an account that is gone have to sign in", async () => {
@@ -392,5 +405,22 @@ describe("how often an account may ask", () => {
     for (let n = 0; n < 25; n += 1) pages[0].act({ type: "bid", bid: BID }, "turn-1");
     await world.server.quiet();
     expect(limited()).toBe(16);
+  });
+});
+
+describe("who is at a game of the league, for the places of friends", () => {
+  it("is each account once from its opening to the end of the game, for as long as a device is at the table", async () => {
+    const world = new NetWorld();
+    await world.page(ANN);
+    expect(world.extension.playing()).toEqual([]);
+    const pages = [await world.seated(ANN), await world.seated(ANN)] as const;
+    const bob = await world.seated(BOB);
+    expect(world.extension.playing()).toEqual([ANN, BOB].map(publicKeyOf));
+    bob.gone();
+    pages[0].say({ type: "LEAGUE_LEAVE" });
+    expect(world.extension.playing()).toEqual([publicKeyOf(ANN)]);
+    await world.play(pages[1]);
+    // The page still shows the end of it.
+    expect(world.extension.playing()).toEqual([]);
   });
 });

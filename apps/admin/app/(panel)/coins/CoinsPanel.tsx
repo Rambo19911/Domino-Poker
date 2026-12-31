@@ -3,7 +3,7 @@ import { amount } from "@/lib/format";
 
 const DAY_CHOICES: readonly CoinFlowDays[] = [7, 30];
 
-/** The lines of the teams. Any other reason is shown as it is written in the ledger. */
+/** The lines of the teams and the league. Any other reason is shown as it is written in the ledger. */
 const REASON_TEXT: Readonly<Record<string, string>> = {
   team_create: "Teams: price of founding",
   team_deposit: "Teams: put into a bank",
@@ -12,7 +12,8 @@ const REASON_TEXT: Readonly<Record<string, string>> = {
   team_grant: "Teams: given from a bank",
   team_share: "Teams: share of a bank",
   team_burned: "Teams: burned with a bank",
-  team_income: "Teams: paid by a crystal"
+  team_income: "Teams: paid by a crystal",
+  league_reward: "League: prize of a week"
 };
 
 /**

@@ -1,6 +1,6 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 
-import { league, type ParcelWhy } from "@domino-poker/shared";
+import { league, type ParcelWhy, type PublicKey } from "@domino-poker/shared";
 import type { Pool } from "pg";
 import { z } from "zod";
 
@@ -19,10 +19,13 @@ import {
   type FinishedRun,
   type GroupMember,
   type Joining,
+  type EndedWeek,
+  type LeagueCareer,
   type LeagueDay,
   type LeagueGroup,
   type LeagueRun,
   type LeagueStore,
+  type PlayerRecord,
   type RunSave,
   type RunStart
 } from "./LeagueStore.js";
@@ -98,8 +101,55 @@ const finishedRow = z
   .object({ user_id: z.string(), level: integer, points: integer, bots: dayBots.nullable() })
   .transform((row): FinishedRun => ({ userId: row.user_id, level: row.level, points: row.points, bots: row.bots ?? {} }));
 const memberRow = z
-  .object({ ...personColumns, username: z.string(), level: integer, days: z.record(z.string(), z.number().int()).nullable() })
-  .transform((row): GroupMember => ({ userId: row.user_id, publicKey: row.public_key, name: row.username, avatar: avatarOf(row), level: row.level, days: new Map(Object.entries(row.days ?? {})) }));
+  .object({ ...personColumns, username: z.string(), level: integer, days: z.record(z.string(), z.number().int()).nullable(), has_played_today: z.boolean() })
+  .transform(
+    (row): GroupMember => ({
+      userId: row.user_id,
+      publicKey: row.public_key,
+      name: row.username,
+      avatar: avatarOf(row),
+      level: row.level,
+      days: new Map(Object.entries(row.days ?? {})),
+      hasPlayedToday: row.has_played_today
+    })
+  );
+
+const ratingRow = z
+  .object({ user_id: z.string(), week: z.string(), before: integer, online: integer, league: integer })
+  .transform((row): league.RatingWeek => ({ userId: row.user_id, week: row.week, before: row.before, online: row.online, league: row.league }));
+const careerRow = z.object({ level: integer, best_level: integer, away: integer, shown_week: z.string().nullable() });
+const weekRow = z.object({ week: z.string() }).transform((row) => row.week);
+const countingRow = z.object({ is_counting: z.boolean() });
+const endedRow = z
+  .object({
+    week: z.string(),
+    level: integer,
+    new_level: integer,
+    days: integer,
+    points: integer,
+    place: integer,
+    people: integer,
+    best_before: integer.nullable(),
+    top_weeks: integer,
+    rating: ratingRow.nullable()
+  })
+  .transform(
+    (row): EndedWeek => ({
+      week: row.week,
+      level: row.level,
+      newLevel: row.new_level,
+      days: row.days,
+      points: row.points,
+      place: row.place,
+      people: row.people,
+      bestBefore: row.best_before,
+      topWeeks: row.top_weeks,
+      rating: row.rating
+    })
+  );
+const playerRow = z
+  .object({ user_id: z.string(), level: integer.nullable(), best_level: integer.nullable() })
+  .transform(({ user_id: userId, level, best_level: bestLevel }) => ({ userId, league: level === null || bestLevel === null ? null : { level, bestLevel } }));
 
 /** The account's entry in the week, and whether its own game of today is over. `$1` account, `$2` week, `$3` today. */
 const ME_SQL = `
@@ -146,13 +196,17 @@ export class PostgresLeagueStore implements LeagueStore {
        ON CONFLICT (user_id, day) DO NOTHING`,
       [start.userId, start.day, start.groupId, Number(start.lightning), Number(start.eye), start.startedAt]
     );
+    return (await this.runOn(start.userId, start.day))!;
+  }
+
+  async runOn(userId: string, day: string): Promise<LeagueRun | undefined> {
     const [run] = await read(
       this.pool,
       runRow,
       `SELECT user_id, day, group_id, state, lightning, eye, actions, hints, rev, started_at, finished_at, points FROM league_runs WHERE user_id = $1 AND day = $2`,
-      [start.userId, start.day]
+      [userId, day]
     );
-    return run!;
+    return run;
   }
 
   async saveRun({ userId, day, rev, actions, hints, end }: RunSave): Promise<boolean> {
@@ -212,7 +266,8 @@ export class PostgresLeagueStore implements LeagueStore {
       `${ME_SQL}
        SELECT e.user_id, u.public_key, u.username, u.avatar, u.updated_at AS avatar_version, e.level,
               (SELECT json_object_agg(r.day, r.points) FROM league_runs r
-                WHERE r.user_id = e.user_id AND r.group_id = e.group_id AND r.state = 'finished' AND (r.day < $3 OR me.is_over)) AS days
+                WHERE r.user_id = e.user_id AND r.group_id = e.group_id AND r.state = 'finished' AND (r.day < $3 OR me.is_over)) AS days,
+              EXISTS (SELECT 1 FROM league_runs t WHERE t.user_id = e.user_id AND t.day = $3 AND t.state = 'finished') AS has_played_today
          FROM me JOIN league_entries e ON e.group_id = me.group_id JOIN users u ON u.id = e.user_id
         ORDER BY e.joined_at, e.user_id`,
       who
@@ -228,6 +283,45 @@ export class PostgresLeagueStore implements LeagueStore {
     return { members: members.map((row) => memberRow.parse(row)), bots: new Map(bots) };
   }
 
+  async careerOf(userId: string, now: number): Promise<LeagueCareer | "counting"> {
+    // Asked first: what is read after it is what the closing has left behind.
+    const [state] = await read(
+      this.pool,
+      countingRow,
+      `SELECT EXISTS (SELECT 1 FROM league_weeks) AND NOT EXISTS (SELECT 1 FROM league_weeks WHERE week = $1 AND state = 'open') AS is_counting`,
+      [league.weekOf(now)]
+    );
+    if (state!.is_counting) return "counting";
+    const [player] = await read(this.pool, careerRow, `SELECT level, best_level, away, shown_week FROM league_players WHERE user_id = $1`, [userId]);
+    if (player === undefined) return { level: 1, bestLevel: 1, away: 0, shownWeek: null, last: null, missed: [] };
+    const last = await lastWeekOf(this.pool, userId);
+    const missed = last === null ? [] : await read(this.pool, weekRow, `SELECT week FROM league_weeks WHERE state = 'closed' AND absent_fall = 1 AND week > $1 ORDER BY week`, [last.week]);
+    return { level: player.level, bestLevel: player.best_level, away: player.away, shownWeek: player.shown_week, last, missed };
+  }
+
+  async sawWeek(userId: string, week: string): Promise<void> {
+    await this.pool.query(
+      `UPDATE league_players SET shown_week = $2
+        WHERE user_id = $1 AND COALESCE(shown_week, '') < $2 AND EXISTS (SELECT 1 FROM league_weeks WHERE week = $2 AND state = 'closed')`,
+      [userId, week]
+    );
+  }
+
+  async playerOf(key: PublicKey): Promise<PlayerRecord | undefined> {
+    const [player] = await read(
+      this.pool,
+      playerRow,
+      `SELECT u.id AS user_id, p.level, p.best_level FROM users u LEFT JOIN league_players p ON p.user_id = u.id WHERE u.public_key = $1`,
+      [key]
+    );
+    if (player === undefined) return undefined;
+    const ratings = await read(this.pool, ratingRow, `SELECT user_id, week, before, online, league FROM rating_weeks WHERE user_id = $1 ORDER BY week DESC LIMIT $2`, [
+      player.userId,
+      league.RATING_LINE_WEEKS
+    ]);
+    return { league: player.league, ratings };
+  }
+
   async markOff(from: number, to: number): Promise<void> {
     await this.pool.query(`UPDATE league_weeks SET absent_fall = 0 WHERE state = 'open' AND absent_fall = 1 AND week BETWEEN $1 AND $2`, [league.weekOf(from), league.weekOf(to)]);
   }
@@ -239,6 +333,24 @@ export class PostgresLeagueStore implements LeagueStore {
   payPrizes(now: number): Promise<readonly string[]> {
     return inTransaction(this.pool, (client) => paySome(client, now));
   }
+}
+
+/** The last closed week that the account had begun: only the closing writes `new_level`. */
+async function lastWeekOf(db: Db, userId: string): Promise<EndedWeek | null> {
+  const [last] = await read(
+    db,
+    endedRow,
+    `SELECT e.week, e.level, e.new_level, e.days, e.points, e.place,
+            (SELECT COUNT(*) FROM league_entries m WHERE m.group_id = e.group_id) AS people,
+            (SELECT MAX(o.points) FROM league_entries o WHERE o.user_id = e.user_id AND o.week < e.week) AS best_before,
+            (SELECT COUNT(*) FROM league_entries o WHERE o.user_id = e.user_id AND o.new_level = $2) AS top_weeks,
+            (SELECT row_to_json(r) FROM rating_weeks r WHERE r.user_id = e.user_id AND r.week = e.week) AS rating
+       FROM league_entries e
+      WHERE e.user_id = $1 AND e.new_level IS NOT NULL
+      ORDER BY e.week DESC LIMIT 1`,
+    [userId, league.LEAGUE_LEVELS.length]
+  );
+  return last ?? null;
 }
 
 async function placeOf(db: Db, week: string, userId: string): Promise<Joining | undefined> {
@@ -320,9 +432,6 @@ const standingRow = z
 const playedRow = z
   .object({ user_id: z.string(), level: integer, group_id: z.string(), day: z.string(), points: integer, bots: dayBots.nullable() })
   .transform((row) => ({ userId: row.user_id, groupId: row.group_id, day: row.day, score: dayScore(row.points, row.bots ?? undefined, row.level) }));
-const ratingRow = z
-  .object({ user_id: z.string(), week: z.string(), before: integer, online: integer, league: integer })
-  .transform((row): league.RatingWeek => ({ userId: row.user_id, week: row.week, before: row.before, online: row.online, league: row.league }));
 
 type Standing = z.output<typeof standingRow>;
 /** A finished game of the week. Without a `score` it waits for its club bot. */

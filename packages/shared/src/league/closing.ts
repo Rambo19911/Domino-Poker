@@ -97,14 +97,27 @@ function groupsOf(entrants: readonly Entrant[]): ReadonlyMap<string, readonly En
   return groups;
 }
 
-/** Who of a group goes up. In a large one only the best of those with enough points for their own level. */
-function risingOf(group: readonly Entrant[]): string[] {
-  const enough = group.filter(({ level, entry }) => entry.points >= (LEAGUE_LEVELS[level - 1]!.up ?? Infinity));
-  const best = group.length < LEAGUE_CONFIG.limitedFrom ? Infinity : LEAGUE_CONFIG.bestUp;
+/** Somebody among the people of a group. */
+type Ranked = Pick<Entrant, "userId" | "level"> & { readonly entry: Pick<LeagueEntry, "points"> };
+
+/** Who of a group goes up with these points. In a large one only the best of those with enough points for their own level. */
+export function risingOf(group: readonly Ranked[]): string[] {
+  const enough = group.filter(({ level, entry }) => hasEnough(level, entry.points));
+  const best = isLimited(group.length) ? LEAGUE_CONFIG.bestUp : Infinity;
   return enough.filter(({ entry }) => placeOf(entry.points, enough) <= best).map(({ userId }) => userId);
 }
 
-function placeOf(points: number, among: readonly Entrant[]): number {
+export function hasEnough(level: number, points: number): boolean {
+  return points >= (LEAGUE_LEVELS[level - 1]!.up ?? Infinity);
+}
+
+/** Whether only the best of a group with so many people go up. */
+export function isLimited(people: number): boolean {
+  return people >= LEAGUE_CONFIG.limitedFrom;
+}
+
+/** Equal points share a place. */
+export function placeOf(points: number, among: readonly Pick<Ranked, "entry">[]): number {
   return 1 + among.filter(({ entry }) => entry.points > points).length;
 }
 
@@ -119,8 +132,15 @@ function standingAfter(player: LeaguePlayer, rises: boolean, playable: boolean):
   };
 }
 
+/** Where somebody stands after so many weeks in a row without a game. Those that could not be played are not among them: they change nothing. */
+export function afterAbsence(standing: LeagueStanding, weeks: number): LeagueStanding {
+  let now = standing;
+  for (let week = 0; week < weeks; week += 1) now = standingAfter({ ...now, entry: null }, false, true);
+  return now;
+}
+
 /** The part of the prize of a level for so many finished days. */
-function rewardOf(level: number, days: number): number {
+export function rewardOf(level: number, days: number): number {
   return (leagueReward(level) * Math.min(days, LEAGUE_CONFIG.prizeDays)) / LEAGUE_CONFIG.prizeDays;
 }
 

@@ -53,6 +53,7 @@ import { createStoreHandler } from "./http/storeRoutes.js";
 import { createHealthHttpServer } from "./httpServer.js";
 import { DisplayIdRegistry } from "./identity/DisplayIdRegistry.js";
 import { LeaderboardService } from "./leaderboard/LeaderboardService.js";
+import { createLeagueHandler } from "./league/leagueRoutes.js";
 import { mountLeague, serverClock } from "./league/mountLeague.js";
 import { CoreMessageRouter } from "./net/messageRouter.js";
 import { PostgresEventBus } from "./net/PostgresEventBus.js";
@@ -102,7 +103,7 @@ import { TreeService } from "./daily/TreeService.js";
 import { WeeklyTaskService } from "./weekly/WeeklyTaskService.js";
 import { PlayerStatsService } from "./stats/PlayerStatsService.js";
 import { PostgresStorage } from "./storage/PostgresStorage.js";
-import { FriendStore, openStorage, SwitchStore, TeamChatStore, type StoragePort } from "./storage/index.js";
+import { FriendStore, isPostgresDatabaseUrl, openStorage, SwitchStore, TeamChatStore, type StoragePort } from "./storage/index.js";
 import type { ScriptRunner } from "./storage/script.js";
 import { SystemTurnTimerScheduler } from "./timers/SystemTurnTimerScheduler.js";
 import { lightningOwners } from "./store/lightning.js";
@@ -137,7 +138,11 @@ const persistence = new MatchPersistence({ storage, clock });
 // Which parts of the game the admin has switched off. Known before anything is served.
 const switches = new SwitchService({
   store: new SwitchStore(storage),
-  missing: config.translation.enabled ? [] : ["privateTranslate"],
+  missing: [
+    ...(config.translation.enabled ? [] : ["privateTranslate" as const]),
+    // The league has its tables in PostgreSQL alone.
+    ...(isPostgresDatabaseUrl(config.databaseUrl) ? [] : ["league" as const])
+  ],
   clock,
   log: (line) => console.error(line)
 });
@@ -605,7 +610,7 @@ const hub: SocialHub | undefined = lastSeen
       },
       // Asked only while somebody is online: by then every game below is there.
       placesOf: () =>
-        placesOf({ poker: rooms, sessions: gateway, classic: classicModule?.rooms, cup: cupModule?.tables, mayStartGame: () => updates.mayStartGame() }),
+        placesOf({ poker: rooms, sessions: gateway, classic: classicModule?.rooms, cup: cupModule?.tables, league: leagueModule, mayStartGame: () => updates.mayStartGame() }),
       lastSeen,
       clock,
       createScheduler: () => new SystemTurnTimerScheduler({ clock }),
@@ -811,10 +816,14 @@ const leagueModule = mountLeague({
   botsWait: () => compute.nudge(),
   lightningOwners: whoOwnsLightning,
   eyeOwners: whoHasTheEye,
-  listOwnedItems: wallet ? (userId) => wallet.listOwnedItems(userId) : undefined
+  listOwnedItems: wallet ? (userId) => wallet.listOwnedItems(userId) : undefined,
+  listLooks: loadouts?.listLooks,
+  isOn: () => switches.isOn("league"),
+  prizeCame: (userId) => hub?.toUser(userId, { type: "SOCIAL_PARCEL" })
 });
 if (leagueModule) {
   gateway.attach(leagueModule.extension);
+  switches.onChange(() => leagueModule.switched());
 }
 
 // What's new: the notes of this release, and which releases players have had.
@@ -1119,6 +1128,17 @@ const server = createHealthHttpServer({
             webOrigins: config.webOrigins,
             clock,
             trustProxy: config.trustProxy,
+            dev: config.nodeEnv !== "production"
+          })
+        ]
+      : []),
+    ...(authService && leagueModule
+      ? [
+          createLeagueHandler({
+            auth: authService,
+            pages: leagueModule.pages,
+            webOrigins: config.webOrigins,
+            clock,
             dev: config.nodeEnv !== "production"
           })
         ]

@@ -36,6 +36,10 @@ export class StoreInMemory implements ServiceStore {
     return this.runs.get(key)!.run;
   }
 
+  async runOn(userId: string, day: string): Promise<LeagueRun | undefined> {
+    return this.run(userId, day);
+  }
+
   async saveRun(save: RunSave): Promise<boolean> {
     return this.runs.get(`${save.userId}/${save.day}`)!.saveRun(save);
   }
@@ -51,7 +55,7 @@ export class StoreInMemory implements ServiceStore {
     const ids = new Set([...this.runs.values()].map(({ run }) => run.userId));
     const daysOf = (id: string): [string, number][] => [...this.runs.values()].flatMap(({ run }) => (run.userId === id && run.state === "finished" ? [[run.day, run.points]] : []));
     return {
-      members: [...ids].map((id) => ({ userId: id, publicKey: id as never, name: id, avatar: "avatar-01", level: 1, days: new Map(daysOf(id)) })),
+      members: [...ids].map((id) => ({ userId: id, publicKey: id as never, name: id, avatar: "avatar-01", level: 1, days: new Map(daysOf(id)), hasPlayedToday: false })),
       bots: new Map()
     };
   }
@@ -69,6 +73,8 @@ export class ServiceWorld {
   help: (view: LeagueTableView) => PersonsHelp | undefined = () => undefined;
   /** Runs before each call of the store: what it throws or waits for, the call throws or waits for. */
   before: (call: StoreCall) => Promise<void> | void = () => undefined;
+  /** The switch of the league. */
+  isOn = true;
   /** How late the timers are. */
   lateMs = 0;
   readonly service: LeagueService;
@@ -90,6 +96,7 @@ export class ServiceWorld {
       clock: this.now,
       createScheduler: this.clock.createScheduler,
       pace: PACE,
+      isOn: () => this.isOn,
       lightningOwners: lightningOwners(async (userId) => this.boughtBy(userId)),
       eyeOwners: async (userIds) => new Map(userIds.filter((userId) => this.withEye.has(userId)).map((userId) => [userId, "a-team"])),
       listOwnedItems: async (userId) => this.boughtBy(userId),
@@ -179,6 +186,7 @@ export class ServiceWorld {
       join: watch("join", (...args) => store.join(...args)),
       openDay: watch("openDay", (...args) => store.openDay(...args)),
       openRun: watch("openRun", (...args) => store.openRun(...args)),
+      runOn: watch("runOn", (...args) => store.runOn(...args)),
       saveRun: watch("saveRun", (...args) => store.saveRun(...args)),
       expireRuns: watch("expireRuns", (...args) => store.expireRuns(...args)),
       groupOf: watch("groupOf", (...args) => store.groupOf(...args))
