@@ -32,7 +32,7 @@ export interface GameView {
   readonly seq: number;
   /** Pēdējā `TURN_STARTED` turnId (UI to sūta atpakaļ `SUBMIT_BID`/`SUBMIT_MOVE`). */
   readonly turnId: string | undefined;
-  /** Pirms-spēles atskaites beigas (servera laiks); `undefined`, kad solījumi sākušies. */
+  /** Pirms-spēles atskaites beigas (šīs ierīces pulkstenis, sk. `deviceClock.ts`); `undefined`, kad solījumi sākušies. */
   readonly startsAt: number | undefined;
 }
 

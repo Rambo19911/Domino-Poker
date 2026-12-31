@@ -27,6 +27,7 @@ import {
   type GameSnapshot,
   type RoomLost
 } from "./clientView";
+import { aheadAfter, onDeviceClock } from "./deviceClock";
 import { isClosed, isToLookAgain } from "./watchedRoom";
 
 type TimerHandle = ReturnType<typeof setTimeout>;
@@ -267,6 +268,8 @@ export class MultiplayerClient {
   private giving = false;
   /** Why the room will be gone, if it is: the socket was closed, for a restart or with the session, and the room has not been heard of since. */
   private lostBy: RoomLost["cause"] = "gone";
+  /** The server's clock minus this device's; undefined: the server has not told its time yet. */
+  private ahead: number | undefined;
 
   constructor(options: MultiplayerClientOptions) {
     this.options = options;
@@ -539,7 +542,8 @@ export class MultiplayerClient {
       }
       return;
     }
-    this.applyEvent(parsed.event);
+    this.ahead = aheadAfter(this.ahead, parsed.event, this.now());
+    this.applyEvent(onDeviceClock(parsed.event, this.ahead ?? 0));
   }
 
   private applyEvent(event: ServerEvent): void {

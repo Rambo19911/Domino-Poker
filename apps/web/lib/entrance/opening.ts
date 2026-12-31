@@ -51,7 +51,7 @@ const hasEntrance = (loadout: PublicLoadout | undefined): loadout is PublicLoado
 const comersOf = ({ seats }: Pick<MpGameTableView, "seats">): readonly Comer[] =>
   seats.flatMap(({ visualSeat, displayId, isViewer, isAI, loadout }) => (!isAI && hasEntrance(loadout) ? [{ seat: visualSeat, who: displayId ?? "", isOwn: isViewer, look: loadout }] : []));
 
-/** A room of Domino Poker. The server tells of the countdown once, as it begins: a page loaded again hears nothing of it. */
+/** A room of Domino Poker, whose instants are on this device's clock already (`mp/deviceClock.ts`). The server tells of the countdown once, as it begins: a page loaded again hears nothing of it. */
 export function roomOpening(room: string, table: Pick<MpGameTableView, "seats" | "preGameStartsAt">): Opening | null {
   if (table.preGameStartsAt === undefined) return null;
   return { table: room, countdown: { startsAt: table.preGameStartsAt, offset: 0, lasts: ROOM_COUNTDOWN_MS, isToldLate: false }, comers: comersOf(table) };

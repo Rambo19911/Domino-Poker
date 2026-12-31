@@ -58,9 +58,9 @@ export function countdown(world: Pick<UpdateWorld, "clockAheadMs">, now: number,
 const mpFrames = JSON.parse(readFileSync(new URL("../../apps/web/test/mp/live/table.json", import.meta.url), "utf8")) as Frame[];
 /** The multiplayer room of `mp-room` and `mp-table`. */
 export const MP_ROOM = (mpFrames[1]!.room as { id: string }).id;
-/** A long turn, so nobody's clock runs out while a picture is taken. */
+/** A long turn from now on, so nobody's clock runs out while a picture is taken. */
 const mpTable = mpFrames.map((frame) =>
-  frame.type === "STATE_SNAPSHOT" ? { ...frame, snapshot: { ...(frame.snapshot as object), deadlineAt: Date.now() + 3_600_000 } } : frame
+  frame.type === "STATE_SNAPSHOT" ? { ...frame, serverNow: Date.now(), snapshot: { ...(frame.snapshot as object), deadlineAt: Date.now() + 3_600_000 } } : frame
 );
 /** The same table before its first turn, as it counts down to it. */
 export const MP_BEFORE_START: readonly Frame[] = [

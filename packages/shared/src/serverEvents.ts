@@ -85,7 +85,7 @@ export interface LobbyStateEvent {
  * Pirms-spēles atskaite: pēc `START_GAME` serveris atver galdu, bet pirmais
  * solījumu turns sākas tikai `startsAt` (servera laika autoritāte). Tas dod
  * lēnākiem klientiem laiku ielādēt galdu, pirms sākas solījumi. `serverNow`
- * ļauj klientam saskaņot pulksteni (Fāze 9); pagaidām atskaiti rāda lokāli.
+ * ļauj klientam pārcelt `startsAt` uz savu pulksteni.
  */
 export interface GameStartingEvent {
   readonly type: "GAME_STARTING";
