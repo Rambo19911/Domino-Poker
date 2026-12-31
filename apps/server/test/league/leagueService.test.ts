@@ -239,6 +239,23 @@ describe("midnight, 00:00 UTC", () => {
     expect(world.clock.pendingTimers()).toBe(1);
   });
 
+  it("says that a day has begun once the games before it are ended, at its start and at each midnight, and not before", async () => {
+    const store = new StoreInMemory();
+    const ended: (string | undefined)[] = [];
+    const world = new ServiceWorld(store, new FakeClock(on(0)), undefined, undefined, () => ended.push(store.run(ANN, TODAY)?.state));
+    world.service.start();
+    await world.quiet();
+    await world.play(ANN, isPersonsTurn);
+    expect(ended).toEqual([undefined]);
+    let isAway = true;
+    world.before = (call) => (call === "expireRuns" && isAway ? away() : undefined);
+    await world.pass(MIDNIGHT - world.now());
+    expect(ended).toHaveLength(1);
+    isAway = false;
+    await world.pass(60_000);
+    expect(ended).toEqual([undefined, "expired"]);
+  });
+
   it("counts by the clock, also when its timer is late", async () => {
     const { store, world } = worldWith();
     await world.play(ANN, isPersonsTurn);

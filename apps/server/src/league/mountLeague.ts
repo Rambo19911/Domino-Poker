@@ -9,12 +9,15 @@ import { LeagueGateway } from "./leagueGateway.js";
 import { LeagueKeeper } from "./LeagueKeeper.js";
 import { LeagueService, type LeagueHelp } from "./LeagueService.js";
 import { PostgresLeagueStore } from "./PostgresLeagueStore.js";
+import { WeekCloser } from "./WeekCloser.js";
 
 export interface LeagueModule {
   /** What the gateway attaches: the tables of the league behind the capability `league1`. */
   readonly extension: GatewayExtension;
   /** The games of the strong bots that wait for the process that computes. */
   readonly bots: JobQueue<"strongBot">;
+  /** The switch of the league was turned: nobody falls for a week in which it was off, however short. */
+  switched(): void;
   /** Ends when nothing is read or written any more. The games wait as they are saved. */
   stop(): Promise<void>;
 }
@@ -34,6 +37,10 @@ export interface MountLeagueOptions {
   readonly eyeOwners?: LeagueHelp["eyeOwners"] | undefined;
   /** What an account has bought; without it nobody has a hint of the Sage. */
   readonly listOwnedItems?: LeagueHelp["listOwnedItems"] | undefined;
+  /** Whether the league is switched on now; without it, it always is. Weeks are closed and prizes laid ready all the same. */
+  readonly isOn?: (() => boolean) | undefined;
+  /** The prize of a week waits for the account as a parcel; without it, its pages find that when they next ask. */
+  readonly prizeCame?: ((userId: string) => void) | undefined;
 }
 
 /** The weekly league of this process. It has no SQLite store: without PostgreSQL there is none, and nothing is built. */
@@ -45,7 +52,9 @@ export function mountLeague({
   botsWait,
   lightningOwners = async () => NO_OWNERS,
   eyeOwners = async () => NO_TEAMS,
-  listOwnedItems = async () => []
+  listOwnedItems = async () => [],
+  isOn = () => true,
+  prizeCame = () => undefined
 }: MountLeagueOptions): LeagueModule | undefined {
   if (!isPostgresDatabaseUrl(databaseUrl)) return undefined;
   const store = PostgresLeagueStore.open(databaseUrl);
@@ -59,15 +68,20 @@ export function mountLeague({
     eyeOwners,
     listOwnedItems,
     dayOpened: botsWait,
+    dayBegan: () => closer.dayBegan(),
     tell
   });
+  const keeper = new LeagueKeeper({ store, tell });
+  const closer = new WeekCloser({ store, standIn: (day) => keeper.standIn(day), isOn, prizeCame, clock });
   const extension: LeagueGateway = new LeagueGateway({ service, clock });
   service.start();
+  closer.start();
   return {
     extension,
-    bots: new LeagueKeeper({ store, tell }),
+    bots: keeper,
+    switched: () => closer.switched(),
     stop: async () => {
-      await service.stop();
+      await Promise.all([service.stop(), closer.stop()]);
       await store.close();
     }
   };

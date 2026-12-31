@@ -30,6 +30,8 @@ export interface LeagueServiceDeps extends LeagueHelp, Pick<LeagueTablesDeps, "c
   readonly store: Pick<LeagueStore, "join" | "openDay" | "openRun" | "saveRun" | "expireRuns" | "groupOf">;
   /** A day of a group is there, perhaps a new one: its bots may be waited for. */
   readonly dayOpened: () => void;
+  /** The day before is over, and no game of it can change any more. */
+  readonly dayBegan: () => void;
   readonly log?: (line: string) => void;
 }
 
@@ -161,6 +163,7 @@ export class LeagueService {
     const runs = [...this.ended];
     try {
       await store.expireRuns(clock());
+      this.deps.dayBegan();
       for (const { userId, day, startedAt } of runs) {
         const group = await store.groupOf(userId, startedAt);
         if (this.isStopped) return;

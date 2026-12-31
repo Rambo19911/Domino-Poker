@@ -19,7 +19,9 @@ export const PARCEL_REASONS = [
   // `<invited>:played`, the invited account's id: the friend and the inviter each have their own row of the second.
   "invite_bonus",
   // A tenth of what a member has put into the crystal of their team, back at some of its levels: `ref` = `<teamId>:<level>`.
-  "crystal_back"
+  "crystal_back",
+  // The prize of a week in the weekly league: `ref` = `league:<week>`, one for each account and week.
+  "league_reward"
 ] as const;
 export type ParcelReason = (typeof PARCEL_REASONS)[number];
 

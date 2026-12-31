@@ -137,8 +137,15 @@ export interface LeagueStore {
   finishedOn(groupId: string, day: string): Promise<readonly FinishedRun[]>;
   /** The group of the account in the week of `now`; `undefined` when it has no place yet. */
   groupOf(userId: string, now: number): Promise<LeagueGroup | undefined>;
+  /** The league was off from `from` to `to`, or for a part of it: the open weeks of this time could not be played, and nobody falls for them. */
+  markOff(from: number, to: number): Promise<void>;
   /** Closes the oldest week that is over: all of it, or nothing. Called again until it says `nothing`. */
   closeWeek(now: number): Promise<Closing>;
+  /**
+   * Lays prizes of closed weeks ready to be opened, each once, and says whose. So many at a time that nobody waits for
+   * it: called again until it names nobody. A purse gets the coins with the opening, and by nothing else.
+   */
+  payPrizes(now: number): Promise<readonly string[]>;
 }
 
 /** The bot whose points the day of somebody on this level is measured by; `undefined` while the result of the club bot is missing. */

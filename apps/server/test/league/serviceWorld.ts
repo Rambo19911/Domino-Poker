@@ -82,7 +82,8 @@ export class ServiceWorld {
     readonly clock = new FakeClock(on(0)),
     /** Is told what the devices are told, after `told`. */
     tell: (userId: string, standing: LeagueStanding) => void = () => undefined,
-    dayOpened: () => void = () => undefined
+    dayOpened: () => void = () => undefined,
+    dayBegan: () => void = () => undefined
   ) {
     this.service = new LeagueService({
       store: this.watched(store),
@@ -97,6 +98,7 @@ export class ServiceWorld {
         tell(userId, standing);
       },
       dayOpened,
+      dayBegan,
       log: (line) => this.logs.push(line)
     });
   }

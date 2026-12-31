@@ -33,13 +33,13 @@ interface BotGame extends Result {
  */
 export class LeagueKeeper implements JobQueue<"strongBot"> {
   readonly kind = "strongBot";
-  /** Saved, but those who wait for it are not told yet. */
-  private untold: Result | undefined;
+  /** Saved, but those who wait for them are not told yet. */
+  private readonly untold = new Set<Result>();
 
   constructor(private readonly deps: LeagueKeeperDeps) {}
 
   async next(setAside: ReadonlySet<string>): Promise<{ readonly id: string; readonly given: Jobs["strongBot"]["given"] } | undefined> {
-    await this.tellResult();
+    await this.tellResults();
     const days = await this.deps.store.daysWithoutBots();
     const [first] = days
       .flatMap((day) => missingIn(day).map((bot) => ({ id: idOf({ ...day, bot }), day, bot })))
@@ -53,27 +53,32 @@ export class LeagueKeeper implements JobQueue<"strongBot"> {
     await this.keep(gameWith(id), points);
   }
 
-  /** The day is complete with this, also when the bot was one that nobody is measured by. */
   async giveUp(id: string): Promise<void> {
-    const { groupId, day } = gameWith(id);
+    await this.standIn(gameWith(id));
+  }
+
+  /** The server's own bot plays the day. It is complete with this, also when the bot that is missing was one that nobody is measured by. */
+  async standIn({ groupId, day }: Pick<LeagueDay, "groupId" | "day">): Promise<void> {
     const points = await playedByServer(await this.deps.store.openDay(groupId, day));
     await this.keep({ groupId, day, bot: "server" }, points);
   }
 
   private async keep(result: Result, points: number): Promise<void> {
     await this.deps.store.saveBots(result.groupId, result.day, { [result.bot]: points });
-    this.untold = result;
-    await this.tellResult();
+    this.untold.add(result);
+    await this.tellResults();
   }
 
   /** Read after the result was saved: whoever finishes later finds it by themselves. What can not be read now is told before the next job. */
-  private async tellResult(): Promise<void> {
-    if (this.untold === undefined) return;
-    const { groupId, day, bot } = this.untold;
-    const finished = await this.deps.store.finishedOn(groupId, day);
-    this.untold = undefined;
-    for (const { userId, level, points, bots } of finished) {
-      if (measuredBy(bots, level) === bot) this.deps.tell(userId, { status: "over", day, points });
+  private async tellResults(): Promise<void> {
+    for (const result of this.untold) {
+      const { groupId, day, bot } = result;
+      const finished = await this.deps.store.finishedOn(groupId, day);
+      // The end of a week and the games of the bots go on side by side: the other one may have told it meanwhile.
+      if (!this.untold.delete(result)) continue;
+      for (const { userId, level, points, bots } of finished) {
+        if (measuredBy(bots, level) === bot) this.deps.tell(userId, { status: "over", day, points });
+      }
     }
   }
 }

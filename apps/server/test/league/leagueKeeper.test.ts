@@ -21,6 +21,8 @@ class Days {
   readonly told: { readonly userId: string; readonly standing: LeagueStanding }[] = [];
   /** So often it can not be read who has finished. */
   away = 0;
+  /** What whoever asks who has finished waits for. */
+  held: Promise<void> | undefined;
   readonly keeper: LeagueKeeper;
 
   constructor(readonly people: Readonly<Record<string, Person>>) {
@@ -35,6 +37,7 @@ class Days {
           .filter(([, bots]) => bots.server === undefined && Object.keys(bots).length < 3)
           .map(([day, bots]): BotDay => ({ ...DAY, day, bots, levels: Object.values(people).map(({ level }) => level), finishedLevels: this.finished(day).map(({ level }) => level) })),
       finishedOn: async (_groupId, day) => {
+        await this.held;
         if (this.away > 0) throw new Error(`the database is away, ${(this.away -= 1)} more`);
         return this.finished(day);
       }
@@ -89,6 +92,29 @@ describe("the bots of a group's days", () => {
     expect(days.bots.get(TODAY)).toEqual({ medium: 60, server: FIRST_SEAT_BY_SERVER });
     // The day is complete.
     expect((await days.keeper.next(new Set()))!.given.game.gameId).toContain(YESTERDAY);
+  });
+
+  it("of two that are played side by side each is told, and told once", async () => {
+    const days = new Days({ ann: { level: 1, points: { [YESTERDAY]: 30, [TODAY]: 20 } } });
+    const job = await days.keeper.next(new Set());
+    await Promise.all([days.keeper.save(job!.id, 60), days.keeper.standIn({ groupId: DAY.groupId, day: YESTERDAY }), days.keeper.next(new Set())]);
+    expect(days.told).toHaveLength(2);
+    expect(days.told).toEqual(expect.arrayContaining([over("ann", TODAY, 20), over("ann", YESTERDAY, 30)]));
+    expect(days.bots.get(YESTERDAY)).toEqual({ server: FIRST_SEAT_BY_SERVER });
+  });
+
+  it("who is being told as the next game is asked for is not told twice", async () => {
+    const days = new Days({ ann: { level: 1, points: { [TODAY]: 20 } } });
+    const job = await days.keeper.next(new Set());
+    let go = (): void => undefined;
+    days.held = new Promise((resolve) => (go = resolve));
+    const both = [days.keeper.save(job!.id, 60)];
+    await new Promise((resolve) => setImmediate(resolve));
+    both.push(days.keeper.next(new Set()).then(() => undefined));
+    await new Promise((resolve) => setImmediate(resolve));
+    go();
+    await Promise.all(both);
+    expect(days.told).toEqual([over("ann", TODAY, 20)]);
   });
 
   it("who could not be told when the result was saved is told before the next game is given", async () => {

@@ -1,14 +1,16 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 
-import { league } from "@domino-poker/shared";
+import { league, type ParcelWhy } from "@domino-poker/shared";
 import type { Pool } from "pg";
 import { z } from "zod";
 
 import { avatarOf, integer, personColumns } from "../cup/cupRows.js";
 import { CONNECT_TIMEOUT_MS, QUERY_TIMEOUT_MS } from "../cup/PostgresCupStore.js";
+import { layCoins } from "../storage/ParcelStore.js";
 import { openPool } from "../storage/pgPool.js";
 import { inTransaction } from "../storage/PostgresStorage.js";
 import { readKeyedRows } from "../storage/publicKey.js";
+import { statementSql, type Script } from "../storage/script.js";
 import {
   dayScore,
   type BotDay,
@@ -226,8 +228,16 @@ export class PostgresLeagueStore implements LeagueStore {
     return { members: members.map((row) => memberRow.parse(row)), bots: new Map(bots) };
   }
 
+  async markOff(from: number, to: number): Promise<void> {
+    await this.pool.query(`UPDATE league_weeks SET absent_fall = 0 WHERE state = 'open' AND absent_fall = 1 AND week BETWEEN $1 AND $2`, [league.weekOf(from), league.weekOf(to)]);
+  }
+
   closeWeek(now: number): Promise<Closing> {
     return inTransaction(this.pool, (client) => closeOldest(client, now));
+  }
+
+  payPrizes(now: number): Promise<readonly string[]> {
+    return inTransaction(this.pool, (client) => paySome(client, now));
   }
 }
 
@@ -336,8 +346,8 @@ async function closeOldest(client: Db, now: number): Promise<Closing> {
   const counted = played.filter(isCounted);
   if (counted.length < played.length) return { status: "waits", days: daysOf(played.filter((run) => !isCounted(run))) };
 
-  // On a later day than its own Monday the server was away, and may have been away in the week too.
-  const playable = wasOn && league.dayOf(now) === next;
+  // On a later day than its own Monday the server was away, and may have been away in the week too. Where nobody has finished a game, perhaps nobody could.
+  const playable = wasOn && league.dayOf(now) === next && counted.length > 0;
   const players = playersOf(await standingsIn(client, week), counted);
   const closed = league.closeWeek({ players, playable, bands });
   await writeEntries(client, week, players, closed.entries);
@@ -446,4 +456,41 @@ async function writeRatings(client: Db, ratings: readonly league.RatingWeek[]): 
       ratings.map((rating) => rating.league)
     ]
   );
+}
+
+/** So many prizes are laid ready in one transaction. */
+const PRIZES_AT_ONCE = 100;
+/** The page has no words for a prize of the league yet, and leaves such a parcel out: it waits on until it has them. */
+const PRIZE_WHY: ParcelWhy = { of: "newThing" };
+const prizeRow = z.object({ week: z.string(), user_id: z.string(), reward: integer });
+
+/** The accounts are held first, in their order, as everywhere. Another server at the same prizes waits at the first parcel, and then finds all of them laid. */
+async function paySome(client: Db, now: number): Promise<readonly string[]> {
+  const prizes = await read(
+    client,
+    prizeRow,
+    `SELECT e.week, e.user_id, e.reward FROM league_entries e JOIN users u ON u.id = e.user_id
+      WHERE e.reward > 0 AND e.paid_at IS NULL ORDER BY e.user_id, e.week LIMIT $1 FOR KEY SHARE OF u`,
+    [PRIZES_AT_ONCE]
+  );
+  if (prizes.length === 0) return [];
+  for (const { week, user_id: userId, reward: coins } of prizes) {
+    await runScript(client, layCoins({ userId, ref: `league:${week}`, coins, reason: "league_reward", why: PRIZE_WHY }, now));
+  }
+  await client.query(`UPDATE league_entries e SET paid_at = $1 FROM UNNEST($2::text[], $3::text[]) AS p (week, user_id) WHERE e.week = p.week AND e.user_id = p.user_id`, [
+    now,
+    prizes.map(({ week }) => week),
+    prizes.map(({ user_id: userId }) => userId)
+  ]);
+  return prizes.map(({ user_id: userId }) => userId);
+}
+
+/** A script in the caller's transaction. One that moves coins is for the storage, which keeps the purses. */
+async function runScript<T>(client: Db, script: Script<T>): Promise<T> {
+  let step = script.next();
+  while (!step.done) {
+    if (!("sql" in step.value)) throw new Error("The league moves no coins by itself.");
+    step = script.next((await client.query(statementSql(step.value, "$"), step.value.values)).rows);
+  }
+  return step.value;
 }
