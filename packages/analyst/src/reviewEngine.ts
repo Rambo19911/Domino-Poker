@@ -38,7 +38,8 @@ const USUAL_WORTH = [5.5, 6.6, 6.5, 7.5];
  */
 export function judgeBid(review: MatchReview, round: number, depth: Depth, effort = EFFORT): BidAnalysis {
   const facts = roundsOf(review).find((one) => one.round === round)!;
-  const { bid, ownBid } = facts;
+  const { bid } = facts;
+  const ownBid = facts.bidBy === "player";
   const seat = clampSeat(review.seat);
   const view = bidViewOf(facts, seat);
   const opened = justOpened(review, { kind: "bid", round });

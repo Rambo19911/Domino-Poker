@@ -38,7 +38,7 @@ describe("the rounds of a game", () => {
   it("tell neither the end nor whose bid it was where that was not written down", () => {
     const { playedRounds, ...older } = review;
     expect(playedRounds).toBeDefined();
-    expect(roundsOf(older)[0]).toMatchObject({ round: 1, ownBid: false, end: null });
+    expect(roundsOf(older)[0]).toMatchObject({ round: 1, bidBy: "unknown", end: null });
   });
 });
 

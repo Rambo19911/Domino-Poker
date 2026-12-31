@@ -48,9 +48,9 @@ export interface BidAnalysis {
    * changed nothing, where there were none, and in a first look.
    */
   readonly withoutEye?: number;
-  /** How much more `best` brings. 0 when the clock or a bot made the bid. */
+  /** How much more `best` brings. 0 where the bid is not judged. */
   readonly loss: number;
-  /** `null`: the clock or a bot made the bid. */
+  /** `null`: not judged, for it is not known to be the player's own. The round's `bidBy` tells why. */
   readonly grade: Grade | null;
   readonly reasons: readonly BidReason[];
   /** What the tiles were worth: `ahead` with the best bid, and with the usual hand in the same place in the bidding. */

@@ -48,7 +48,7 @@ const PLACES = 8;
 const placeOf = ({ decisions }: MatchReview, choice: Choice): number => (choice.kind === "bid" ? 0 : decisions[choice.index]!.trick);
 
 function ownChoices(review: MatchReview, round: number): Choice[] {
-  const madeBid = roundsOf(review).some((one) => one.round === round && one.ownBid);
+  const madeBid = roundsOf(review).some((one) => one.round === round && one.bidBy === "player");
   return choicesOf(review).filter((choice) => (choice.kind === "bid" ? choice.round === round && madeBid : review.decisions[choice.index]!.round === round));
 }
 

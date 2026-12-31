@@ -70,7 +70,7 @@ export const matchReviewSchema = z.strictObject({
   names: eachSeat(z.string().nullable()),
   /** The player's own, in order. What the clock or a bot played for them is not here. */
   decisions: z.array(decisionSchema),
-  /** The rounds that ended while the player was there. */
+  /** The rounds that ended while the player was there, and the one they left if they had chosen a tile in it. Missing where nobody wrote down who made the bids. */
   playedRounds: z.array(roundSchema).optional()
 });
 
@@ -158,8 +158,10 @@ export function reviewDecisions(steps: readonly ReplayStep[], playerId: string, 
 export function reviewRound({ completedTricks, currentRound }: GameState, ownBid: boolean, eyeTiles: readonly ReviewEyeTile[] = []): ReviewRound | undefined {
   if (completedTricks.length < 7) return undefined;
   const plays = completedTricks.flat().map((play) => ({ seat: play.playerIndex, ...moveOf(play) }));
-  return { round: currentRound, ownBid, plays, ...(eyeTiles.length === 0 ? {} : { eyeTiles: [...eyeTiles] }) };
+  return roundOf(currentRound, ownBid, plays, eyeTiles);
 }
+
+const roundOf = (round: number, ownBid: boolean, plays: ReviewRound["plays"], eyeTiles: readonly ReviewEyeTile[]): ReviewRound => ({ round, ownBid, plays, ...(eyeTiles.length === 0 ? {} : { eyeTiles: [...eyeTiles] }) });
 
 /** A tile that is opened for the player in `game` with Crystal Eye, as the round keeps it. */
 export function reviewEyeTile({ players, completedTricks, currentTrick }: GameState, playerId: string, { seat, tile }: RevealedTile): ReviewEyeTile {
@@ -167,17 +169,24 @@ export function reviewEyeTile({ players, completedTricks, currentTrick }: GameSt
   return { seat, tile, after: hasBid ? 4 * completedTricks.length + currentTrick.length : null };
 }
 
-/** The rounds of a replayed game that ended before the player left it. */
+/** The rounds of a replayed game that ended before the player left it, and of the one they left as much as they played: up to the last tile they chose. */
 export function reviewRounds(steps: readonly ReplayStep[], playerId: string, eye?: KeptEye): ReviewRound[] {
   const rounds: ReviewRound[] = [];
-  const seen = steps.flatMap((step, index) => firstSeen(step, playerId, eye, index));
+  const there = untilLeft(steps, playerId);
+  const seen = there.flatMap((step, index) => firstSeen(step, playerId, eye, index));
+  const eyeTilesOf = (round: number): ReviewEyeTile[] => seen.filter((one) => one.round === round).map(({ eyeTile }) => eyeTile);
   let missedTurn: string | undefined;
   let ownBid = false;
-  for (const { event, state } of untilLeft(steps, playerId)) {
+  for (const { event, state } of there) {
     if (event?.type === "TURN_TIMEOUT") missedTurn = event.turnId;
     if (event?.type === "BID_ACCEPTED" && event.playerId === playerId) ownBid = event.turnId !== missedTurn;
-    const over = reviewRound(state, ownBid, seen.filter(({ round }) => round === state.currentRound).map(({ eyeTile }) => eyeTile));
+    const over = reviewRound(state, ownBid, eyeTilesOf(state.currentRound));
     if (over !== undefined && over.round > rounds.length) rounds.push(over);
+  }
+  const last = reviewDecisions(there, playerId).at(-1);
+  if (last !== undefined && last.round > rounds.length) {
+    const seat = there[0]!.state.players.findIndex(({ id }) => id === playerId);
+    rounds.push(roundOf(last.round, ownBid, [...last.table, { seat, ...last.played }], eyeTilesOf(last.round)));
   }
   return rounds;
 }

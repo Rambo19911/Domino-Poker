@@ -283,9 +283,18 @@ describe("a round", () => {
   });
 
   it("does not blame the player for a bid of the clock", async () => {
-    await openRound(gameOf(), foundBid(1, 0, { ...USUAL, bid: 3, best: 1, grade: null }));
+    const review = gameOf();
+    const playedRounds = review.playedRounds!.map((one) => ({ ...one, ownBid: one.round !== 1 }));
+    await openRound({ ...review, playedRounds }, foundBid(1, 0, { ...USUAL, bid: 3, best: 1, grade: null }));
     expect(panel()).toContain("The clock or a bot made this bid, so it is not judged.");
     expect(panel()).not.toMatch(/Mistake|points more/u);
+  });
+
+  it("does not say that the clock made a bid of which nobody wrote down who made it", async () => {
+    const { playedRounds: _none, ...older } = gameOf();
+    await openRound(older, foundBid(1, 0, { ...USUAL, bid: 3, best: 1, grade: null }));
+    expect(panel()).toContain("This game was saved before bids were judged, so only the tiles are.");
+    expect(panel()).not.toMatch(/clock or a bot|Mistake|points more/u);
   });
 
   it("goes from one trick to the next with the arrow keys", async () => {

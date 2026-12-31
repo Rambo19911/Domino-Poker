@@ -4,6 +4,9 @@ import type { MatchReview, ReviewDecision, ReviewRound } from "@domino-poker/sha
 
 import { buildTrick } from "./playerView.ts";
 
+/** `unknown`: nobody wrote it down. */
+export type BidBy = "player" | "clockOrBot" | "unknown";
+
 /** One round of a finished game, put together from the player's moves in it and from how it ended. */
 export interface RoundFacts {
   readonly round: number;
@@ -13,8 +16,8 @@ export interface RoundFacts {
   readonly lead: number;
   readonly bids: ReviewDecision["bids"];
   readonly bid: number;
-  /** False too where nobody wrote down who made it. */
-  readonly ownBid: boolean;
+  /** Who made that bid. */
+  readonly bidBy: BidBy;
   /** How it ended; `null`: that was not written down. */
   readonly end: { readonly taken: number; readonly points: number } | null;
 }
@@ -32,11 +35,16 @@ export function roundsOf({ rounds, seat, decisions, playedRounds = [] }: MatchRe
         lead: first.table[0]?.seat ?? seat,
         bids: first.bids,
         bid: first.bids[seat]!,
-        ownBid: whole?.ownBid ?? false,
+        bidBy: bidByOf(whole),
         end: whole === undefined ? null : endOf(whole, first.bids[seat]!, seat)
       }
     ];
   });
+}
+
+function bidByOf(whole: ReviewRound | undefined): BidBy {
+  if (whole === undefined) return "unknown";
+  return whole.ownBid ? "player" : "clockOrBot";
 }
 
 function endOf({ plays }: ReviewRound, bid: number, seat: number): RoundFacts["end"] {

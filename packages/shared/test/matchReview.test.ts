@@ -17,10 +17,10 @@ interface Moment {
 const TWO_TEAMS: EyeSetup["teams"] = [0, 1, 0, 1];
 
 /**
- * A whole game with moves picked at random, some left to the clock; seat 2 may leave it half way. `own`: what each player chose to play.
+ * A whole game with moves picked at random, some left to the clock; seat 2 may leave it half way, after `stays` turns. `own`: what each player chose to play.
  * `teams`: who has Crystal Eye, and presses it at some moment of most rounds. The rest of the game is the same whoever has it.
  */
-function play(index: number, rounds: number, teams?: EyeSetup["teams"]) {
+function play(index: number, rounds: number, teams?: EyeSetup["teams"], stays = 20) {
   const base = { gameId: "game-1", requestId: "r" };
   const seed = `${SEED}-${index}`;
   const lightning = index % 2 === 0 ? { seed: `${seed}:lightning`, seats: SEATS } : undefined;
@@ -49,7 +49,7 @@ function play(index: number, rounds: number, teams?: EyeSetup["teams"]) {
       const [before, after] = [from, nextState].map((one) => createPlayerSnapshot(one, String(seat + 1)).eyeTiles ?? []) as [Shown["tiles"], Shown["tiles"]];
       const { players, completedTricks, currentTrick, currentRound } = from.coreState;
       const tiles = after.filter(({ tile }) => !before.some((one) => tileKey(one.tile) === tileKey(tile)));
-      if (tiles.length > 0) shown[seat]!.push({ round: currentRound, tiles, after: players[seat]!.bid < 0 ? null : 4 * completedTricks.length + currentTrick.length });
+      if (tiles.length > 0 && from.players[seat]!.status !== "bot") shown[seat]!.push({ round: currentRound, tiles, after: players[seat]!.bid < 0 ? null : 4 * completedTricks.length + currentTrick.length });
     }
     return nextState;
   };
@@ -63,7 +63,7 @@ function play(index: number, rounds: number, teams?: EyeSetup["teams"]) {
     state = send(state, { ...base, type: "START_TURN", turnId, now: 0 });
     const { playerId, deadlineAt, phase } = state.currentTurn!;
     // They leave in their own turn: the bot makes that very move.
-    if (index % 3 === 0 && turn > 20 && playerId === String(LEAVER + 1) && state.players[LEAVER]!.status !== "bot") {
+    if (index % 3 === 0 && turn > stays && playerId === String(LEAVER + 1) && state.players[LEAVER]!.status !== "bot") {
       state = send(state, { ...base, type: "PLAYER_FORFEIT", playerId });
     }
     const left = state.players.find((player) => player.playerId === playerId)!.status === "bot";
@@ -172,7 +172,7 @@ describe("the rounds of a finished game", () => {
       const { steps, ownBids } = play(index, count);
       const left = steps.find(({ event }) => event?.type === "PLAYER_LEFT")?.state.currentRound;
       for (const seat of SEATS) {
-        const rounds = reviewRounds(steps, String(seat + 1));
+        const rounds = reviewRounds(steps, String(seat + 1)).filter(({ plays }) => plays.length === 28);
         expect(rounds.map(({ round }) => round)).toEqual(Array.from({ length: seat === LEAVER && left !== undefined ? left - 1 : count }, (_none, nth) => nth + 1));
         expect(rounds.map(({ ownBid }) => ownBid)).toEqual(ownBids[seat]!.slice(0, rounds.length));
         late += rounds.filter(({ ownBid }) => !ownBid).length;
@@ -186,6 +186,27 @@ describe("the rounds of a finished game", () => {
       }
     }
     expect(late).toBeGreaterThan(10);
+  }, 20_000);
+
+  it("tell of the round the player left who made the bid too, and its tiles up to the last one they chose", () => {
+    const made = { byPlayer: 0, byClock: 0 };
+    for (let index = 0; index < 90; index += 3) {
+      const { steps, own, ownBids } = play(index, 3, undefined, [20, 40, 60][(index / 3) % 3]);
+      const left = steps.find(({ event }) => event?.type === "PLAYER_LEFT")!.state.currentRound;
+      const last = reviewDecisions(steps, String(LEAVER + 1)).at(-1)!;
+      const played = reviewRounds(steps, String(LEAVER + 1));
+      if (!own[LEAVER]!.some(({ before }) => before.coreState.currentRound === left)) {
+        expect(played.map(({ round }) => round)).not.toContain(left);
+        continue;
+      }
+      const ownBid = ownBids[LEAVER]![left - 1]!;
+      expect(played).toHaveLength(left);
+      expect(played.at(-1)).toEqual({ round: left, ownBid, plays: [...last.table, { seat: LEAVER, ...last.played }] });
+      made[ownBid ? "byPlayer" : "byClock"] += 1;
+      matchReviewSchema.parse({ ...REVIEW, playedRounds: played });
+    }
+    expect(made.byPlayer).toBeGreaterThan(10);
+    expect(made.byClock).toBeGreaterThan(2);
   }, 20_000);
 });
 

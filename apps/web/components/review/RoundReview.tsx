@@ -162,6 +162,9 @@ interface PanelProps extends Texts {
   readonly isDeciding: boolean;
 }
 
+/** Why a bid is not judged. */
+const NOT_JUDGED = { clockOrBot: "reviewBidNotYours", unknown: "reviewBidsUnknown" } as const satisfies Record<Exclude<RoundAnalysis["bidBy"], "player">, string>;
+
 function BidPanel({ review, round, names, isDeciding, ...texts }: PanelProps) {
   const { text, locale } = texts;
   const { bidding } = round;
@@ -169,7 +172,7 @@ function BidPanel({ review, round, names, isDeciding, ...texts }: PanelProps) {
     <>
       <div className="reviewWords">
         <Judged title={text("reviewBidTab")} found={bidding} isDeciding={isDeciding} review={review} words={bidding === null ? [] : bidWords(bidding, locale)} {...texts}>
-          {bidding === null ? null : bidding.grade === null ? text("reviewBidNotYours") : isFault(bidding.grade) ? text("reviewBidMore", { best: bidding.best, points: lossOf(bidding) }) : text("reviewBidRight", { bid: bidding.bid })}
+          {bidding === null ? null : round.bidBy !== "player" ? text(NOT_JUDGED[round.bidBy]) : isFault(bidding.grade) ? text("reviewBidMore", { best: bidding.best, points: lossOf(bidding) }) : text("reviewBidRight", { bid: bidding.bid })}
         </Judged>
         <section className="reviewOrder">
           <h4>{text("reviewOrder")}</h4>
