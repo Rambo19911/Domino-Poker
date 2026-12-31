@@ -77,6 +77,8 @@ export const sk = {
   mpBot: "Počítač",
   mpSeatEmpty: "Voľné miesto",
   mpChooseSeat: "Vyberte miesto",
+  mpSeatTaken: "Niekto to miesto obsadil skôr.",
+  mpRoomNotNow: "Teraz to v miestnosti nejde.",
   mpFillBots: "Doplniť počítačmi",
   mpStartRoom: "Spustiť",
   mpLeaveRoom: "Odísť",

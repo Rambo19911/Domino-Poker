@@ -77,6 +77,8 @@ export const fi = {
   mpBot: "Tekoäly",
   mpSeatEmpty: "Vapaa paikka",
   mpChooseSeat: "Valitse paikka",
+  mpSeatTaken: "Joku otti paikan ensin.",
+  mpRoomNotNow: "Sitä ei voi nyt tehdä huoneessa.",
   mpFillBots: "Täytä boteilla",
   mpStartRoom: "Aloita",
   mpLeaveRoom: "Poistu",

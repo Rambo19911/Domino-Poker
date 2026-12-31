@@ -18,7 +18,7 @@ export function useHeldNote(): string | null {
  * Starting a multiplayer game while an update may hold starts. A start the
  * client knows to be held is explained, not sent. The server says FORBIDDEN to
  * one it holds, and to a room asked for as it stops: the client then asks about
- * an update at once, and explains it in place of the server's own English words.
+ * an update at once, and explains it in place of the general words.
  */
 export function useHeldStart(lastError: ClientError | undefined, lobbyError: string | null) {
   const { checkNow } = useUpdateState();
@@ -37,7 +37,7 @@ export function useHeldStart(lastError: ClientError | undefined, lobbyError: str
 
   const explained = noted > 0 || (forbidden && lobbyError !== null);
   return {
-    /** What the lobby says of the latest refusal: the server's words, or the update's. */
+    /** What the lobby says of the latest refusal: its own words, or the update's. */
     lobbyError: explained ? (heldNote ?? lobbyError) : lobbyError,
     /** Why a room's Start is kept back now; `null` when it is not. */
     heldNote,

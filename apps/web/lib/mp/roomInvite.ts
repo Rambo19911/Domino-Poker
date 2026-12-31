@@ -42,7 +42,7 @@ const say = (what: InviteWord): InviteStep => ({ kind: "say", what });
 const WAIT: InviteStep = { kind: "wait" };
 const ASK: InviteStep = { kind: "ask" };
 
-/** What a refusal means here; the server's own words, which are English, are not shown. Any other error is no answer to the invitation. */
+/** What a refusal means here, on the way to a table: the windows of the invitation have words of their own. Any other error is no answer to the invitation. */
 const REFUSALS: ReadonlyMap<string, InviteStep> = new Map([
   ["ROOM_FULL", say("full")],
   ["GAME_ALREADY_STARTED", say("begun")],

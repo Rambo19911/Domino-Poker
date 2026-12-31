@@ -77,6 +77,8 @@ export const de = {
   mpBot: "KI",
   mpSeatEmpty: "Freier Platz",
   mpChooseSeat: "Platz wählen",
+  mpSeatTaken: "Jemand war schneller und hat den Platz genommen.",
+  mpRoomNotNow: "Das geht im Raum gerade nicht.",
   mpFillBots: "Mit Bots auffüllen",
   mpStartRoom: "Starten",
   mpLeaveRoom: "Verlassen",

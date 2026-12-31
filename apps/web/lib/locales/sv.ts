@@ -77,6 +77,8 @@ export const sv = {
   mpBot: "AI",
   mpSeatEmpty: "Ledig plats",
   mpChooseSeat: "Välj plats",
+  mpSeatTaken: "Någon tog platsen före dig.",
+  mpRoomNotNow: "Det går inte i rummet just nu.",
   mpFillBots: "Fyll med bottar",
   mpStartRoom: "Starta",
   mpLeaveRoom: "Lämna",

@@ -137,7 +137,7 @@ describe("a multiplayer room while starts are held", () => {
     const game = mount("mp", true);
     game.emit({ type: "ERROR", code: "ROOM_FULL", message: "Room is full." });
     expect(game.checkNow).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert").textContent).toBe("Room is full.");
+    expect(screen.getByRole("alert").textContent).toBe("Someone took that seat first.");
   });
 });
 

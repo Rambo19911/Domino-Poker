@@ -77,6 +77,8 @@ export const lt = {
   mpBot: "DI",
   mpSeatEmpty: "Laisva vieta",
   mpChooseSeat: "Pasirinkti vietą",
+  mpSeatTaken: "Kažkas tą vietą užėmė pirmas.",
+  mpRoomNotNow: "Kambaryje to dabar padaryti negalima.",
   mpFillBots: "Užpildyti botais",
   mpStartRoom: "Pradėti",
   mpLeaveRoom: "Išeiti",

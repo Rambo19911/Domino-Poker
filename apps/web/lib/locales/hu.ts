@@ -77,6 +77,8 @@ export const hu = {
   mpBot: "Gép",
   mpSeatEmpty: "Szabad hely",
   mpChooseSeat: "Válassz helyet",
+  mpSeatTaken: "Valaki előbb foglalta el azt a helyet.",
+  mpRoomNotNow: "Ez most nem tehető meg a szobában.",
   mpFillBots: "Gépekkel feltöltés",
   mpStartRoom: "Indítás",
   mpLeaveRoom: "Kilépés",

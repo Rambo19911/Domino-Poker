@@ -276,7 +276,7 @@ describe("reduceServerEvent (8.2)", () => {
       message: "too fast",
       requestId: "r9"
     });
-    expect(view.lastError).toEqual({ code: "RATE_LIMITED", message: "too fast", requestId: "r9" });
+    expect(view.lastError).toEqual({ code: "RATE_LIMITED", requestId: "r9" });
   });
 
   it("ROOM_LEFT clears a stale lastError (no sticky error leaking into the lobby)", () => {

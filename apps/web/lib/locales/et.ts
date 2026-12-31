@@ -77,6 +77,8 @@ export const et = {
   mpBot: "TI",
   mpSeatEmpty: "Vaba koht",
   mpChooseSeat: "Vali koht",
+  mpSeatTaken: "Keegi võttis selle koha enne.",
+  mpRoomNotNow: "Seda ei saa toas praegu teha.",
   mpFillBots: "Täida botidega",
   mpStartRoom: "Alusta",
   mpLeaveRoom: "Lahku",

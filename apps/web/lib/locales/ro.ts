@@ -77,6 +77,8 @@ export const ro = {
   mpBot: "AI",
   mpSeatEmpty: "Loc liber",
   mpChooseSeat: "Alege locul",
+  mpSeatTaken: "Altcineva a luat primul acel loc.",
+  mpRoomNotNow: "Acum nu se poate face asta în cameră.",
   mpFillBots: "Completează cu boți",
   mpStartRoom: "Începe",
   mpLeaveRoom: "Părăsește",

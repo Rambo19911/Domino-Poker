@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { cupTexts } from "../lib/cup/texts";
 import type { AppStrings } from "../lib/i18n";
-import { isSeated, type ClientView, type RoomLost } from "../lib/mp/clientView";
+import { isSeated, type RoomLost } from "../lib/mp/clientView";
 import { toGameTableView } from "../lib/mp/gameTableView";
 import { useRulesWindow } from "../lib/mp/newcomer";
 import { isTable, useRoomInvite } from "../lib/mp/roomInvite";
@@ -67,11 +67,11 @@ export function MultiplayerLobby({
   readonly authToken?: string | null;
   readonly getAuthToken?: () => string | undefined;
 }) {
-  const { view: told, actions, registerHintResponse, reactions } = useMultiplayer({
+  const { view, actions, registerHintResponse, reactions } = useMultiplayer({
     authToken: authToken ?? null,
     ...(getAuthToken ? { getAuthToken } : {})
   });
-  const view = useOwnWords(told);
+  const { locale } = useUpdateState();
   const isPhonePortrait = useIsPhonePortrait();
   // B daļa: cik padomu raundā dod nopirktais līmenis (bez tā pogas nav; serveris tik un tā vārtē).
   const owned = useOwned(authToken, getAuthToken);
@@ -111,7 +111,7 @@ export function MultiplayerLobby({
   // Izgaistošās (transient) lobby kļūdas — sk. useLobbyTransientErrors.
   const { isAtTable, what, lastError } = useRoomInvite(invite, view, actions.comeTo);
   const rules = useRulesWindow(view, isAtTable, hasPlayed);
-  const transient = useLobbyTransientErrors(lastError, t);
+  const transient = useLobbyTransientErrors(lastError, locale);
   const { chatError } = transient;
   const { lobbyError, heldNote, start } = useHeldStart(lastError, transient.lobbyError);
 
@@ -394,15 +394,6 @@ function LinkAtRest({ link, isAtRest, labels, playClick, signIn }: { readonly li
       <Presence open={isAsking}>{signIn(() => setIsAsking(false), "register")}</Presence>
     </>
   );
-}
-
-/** That the session has ended is told in the player's language, and not in the server's English. */
-function useOwnWords(view: ClientView): ClientView {
-  const { locale } = useUpdateState();
-  const { lastError } = view;
-  // The same object as long as it is the same error: a new one would be shown anew.
-  const said = useMemo(() => (lastError?.code === "SESSION_ENDED" ? { ...lastError, message: cupTexts(locale)("failSignedOut") } : lastError), [lastError, locale]);
-  return useMemo(() => (said === view.lastError ? view : { ...view, lastError: said }), [view, said]);
 }
 
 const LOST_WORDS = { update: { true: "cancelledRefund", false: "cancelled" }, gone: { true: "roomGone", false: "roomGone" } } as const;

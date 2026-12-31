@@ -2,21 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import type { ClientView } from "./clientView";
-
 const ERROR_TOAST_MS = 2400;
+
+interface Told {
+  readonly message: string;
+}
 
 /**
  * Servera noraidīts gājiens/solījums → īslaicīgs toasts (lokālais state nemainās).
- * `lastError` salīdzina pēc OBJEKTA ATSAUCES (nevis ziņas/koda), lai katrs jauns
+ * `message` ir spēlētāja valodā. `lastError` salīdzina pēc OBJEKTA ATSAUCES (nevis ziņas/koda), lai katrs jauns
  * ERROR pārstartē taimeri, bet atkārtots render ar to pašu kļūdu neuzbāž toastu.
  *
  * Uzvedība identiska iepriekšējam inline efektam `MpGameTable`; cleanup notīra
  * taimeri unmount laikā.
  */
-export function useTurnErrorToast(lastError: ClientView["lastError"]): string | null {
+export function useTurnErrorToast(lastError: Told | undefined): string | null {
   const [errorToast, setErrorToast] = useState<string | null>(null);
-  const lastErrorRef = useRef<ClientView["lastError"]>(undefined);
+  const lastErrorRef = useRef<Told | undefined>(undefined);
   const errorTimerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {

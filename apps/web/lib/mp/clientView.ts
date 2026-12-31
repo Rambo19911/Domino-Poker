@@ -36,9 +36,9 @@ export interface GameView {
   readonly startsAt: number | undefined;
 }
 
+/** What the server refused. Its own sentence is English and stays out of the view: the words are the page's (`refusalWords`). */
 export interface ClientError {
   readonly code: string;
-  readonly message: string;
   readonly requestId?: string;
 }
 
@@ -221,7 +221,6 @@ function identityFrom(event: WelcomeEvent): ClientIdentity {
 function errorFrom(event: Extract<ServerEvent, { type: "ERROR" }>): ClientError {
   return {
     code: event.code,
-    message: event.message,
     ...(event.requestId !== undefined ? { requestId: event.requestId } : {})
   };
 }

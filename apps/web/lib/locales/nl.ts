@@ -77,6 +77,8 @@ export const nl = {
   mpBot: "AI",
   mpSeatEmpty: "Vrije plaats",
   mpChooseSeat: "Kies plaats",
+  mpSeatTaken: "Iemand was je voor en nam die plaats.",
+  mpRoomNotNow: "Dat kan nu niet in de kamer.",
   mpFillBots: "Vul met bots",
   mpStartRoom: "Starten",
   mpLeaveRoom: "Verlaten",

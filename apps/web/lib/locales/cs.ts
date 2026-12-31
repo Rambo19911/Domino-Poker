@@ -77,6 +77,8 @@ export const cs = {
   mpBot: "AI",
   mpSeatEmpty: "Volné místo",
   mpChooseSeat: "Vyberte místo",
+  mpSeatTaken: "Někdo to místo obsadil dřív.",
+  mpRoomNotNow: "Teď to v místnosti nejde.",
   mpFillBots: "Doplnit boty",
   mpStartRoom: "Spustit",
   mpLeaveRoom: "Opustit",

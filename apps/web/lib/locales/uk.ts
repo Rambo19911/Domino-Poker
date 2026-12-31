@@ -77,6 +77,8 @@ export const uk = {
   mpBot: "ШІ",
   mpSeatEmpty: "Вільне місце",
   mpChooseSeat: "Вибрати місце",
+  mpSeatTaken: "Хтось зайняв це місце раніше.",
+  mpRoomNotNow: "Зараз у кімнаті це неможливо.",
   mpFillBots: "Заповнити ботами",
   mpStartRoom: "Почати",
   mpLeaveRoom: "Покинути",

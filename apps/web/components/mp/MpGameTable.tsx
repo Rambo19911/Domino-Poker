@@ -1,16 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import type { AppStrings } from "../../lib/i18n";
 import { roomOpening } from "../../lib/entrance/opening";
 import { useRoomEye } from "../../lib/eye/useRoomEye";
-import type { ClientView } from "../../lib/mp/clientView";
+import type { ClientError, ClientView } from "../../lib/mp/clientView";
 import { hostLoadout, seatedLoadouts, type MpGameTableView, type MpTableSeat } from "../../lib/mp/gameTableView";
+import { refusalWords } from "../../lib/mp/refusalWords";
 import type { MpHint } from "../../lib/mp/useMpHint";
 import type { MoveIntent } from "../../lib/mp/MultiplayerClient";
 import type { EyePress } from "../../lib/sp/spTable";
 import type { AudioSettings } from "../../lib/useAudioSettings";
+import { useUpdateState } from "../../lib/update/UpdateContext";
 import { useCountedGame } from "../../lib/visits/useCountedGame";
 import { BackgroundMotion } from "../background/BackgroundMotion";
 import { CoinGif } from "../CoinGif";
@@ -40,6 +42,12 @@ import { useSteadyEmblem } from "../../lib/store/useSteadyEmblem";
 import { numberFor } from "../../lib/text/numberFor";
 
 const noEye = (): undefined => undefined;
+
+/** The same object as long as it is the same refusal: a new one would be shown anew. */
+function useInWords(refused: ClientError | undefined): { readonly message: string } | undefined {
+  const { locale } = useUpdateState();
+  return useMemo(() => refused && { message: refusalWords(refused.code, locale) }, [refused, locale]);
+}
 
 export function MpGameTable({
   audio,
@@ -84,7 +92,7 @@ export function MpGameTable({
   const [showExitDialog, setShowExitDialog] = useState(false);
   // Servera noraidīts gājiens/solījums → īslaicīgs toasts (state nemainās lokāli).
   const eye = useRoomEye(view.lastError, onOpenEye);
-  const errorToast = useTurnErrorToast(eye.otherError);
+  const errorToast = useTurnErrorToast(useInWords(eye.otherError));
 
   // Skaņa + dialoga atvēršana dalīta starp mobile (onLeave) un desktop vadīklām.
   const openRules = () => {

@@ -81,6 +81,8 @@ export const lv = {
   mpBot: "AI",
   mpSeatEmpty: "Brīva vieta",
   mpChooseSeat: "Izvēlēties vietu",
+  mpSeatTaken: "Kāds šo vietu ieņēma pirmais.",
+  mpRoomNotNow: "To istabā pašlaik nevar izdarīt.",
   mpFillBots: "Aizpildīt ar AI",
   mpStartRoom: "Sākt",
   mpLeaveRoom: "Pamest",

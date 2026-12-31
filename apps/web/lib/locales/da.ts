@@ -77,6 +77,8 @@ export const da = {
   mpBot: "AI",
   mpSeatEmpty: "Ledig plads",
   mpChooseSeat: "Vælg plads",
+  mpSeatTaken: "Der var én, der tog pladsen før dig.",
+  mpRoomNotNow: "Det kan ikke lade sig gøre i rummet lige nu.",
   mpFillBots: "Fyld med bots",
   mpStartRoom: "Start",
   mpLeaveRoom: "Forlad",

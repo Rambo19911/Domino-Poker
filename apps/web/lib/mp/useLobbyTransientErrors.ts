@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 
-import type { AppStrings } from "../i18n";
+import { getAppStrings, type Locale } from "../i18n";
 import type { ClientError } from "./clientView";
+import { refusalWords } from "./refusalWords";
 
 export interface LobbyTransientErrors {
   /** Izgaistoša čata kļūda (rate-limit/nederīga ziņa) — TIKAI čata konteinerā (4 s). */
@@ -19,14 +20,9 @@ export interface LobbyTransientErrors {
  *   - Pārējās → augšējā lobby josla (6 s).
  * `lastError` atsauce mainās uz katru jaunu ERROR → efekts pārstartē taimeri.
  * Kad `lastError` tiek notīrīts (piem. ROOM_LEFT), abas joslas nodziest uzreiz.
- *
- * Uzvedība ir identiska iepriekšējam inline efektam `MultiplayerLobby` (pretējais
- * grozs NETIEK tīrīts uz jaunu kļūdu; cleanup notīra tikai šī tipa taimeri).
+ * Pretējais grozs NETIEK tīrīts uz jaunu kļūdu; cleanup notīra tikai šī tipa taimeri.
  */
-export function useLobbyTransientErrors(
-  lastError: ClientError | undefined,
-  t: AppStrings
-): LobbyTransientErrors {
+export function useLobbyTransientErrors(lastError: ClientError | undefined, locale: Locale): LobbyTransientErrors {
   const [chatError, setChatError] = useState<string | null>(null);
   const [lobbyError, setLobbyError] = useState<string | null>(null);
 
@@ -36,28 +32,27 @@ export function useLobbyTransientErrors(
       setLobbyError(null);
       return;
     }
-    const chatText = chatErrorText(lastError.code, t);
+    const chatText = chatErrorText(lastError, locale);
     if (chatText !== undefined) {
       setChatError(chatText);
       const timeout = window.setTimeout(() => setChatError(null), 4000);
       return () => window.clearTimeout(timeout);
     }
-    setLobbyError(lastError.message);
+    setLobbyError(refusalWords(lastError.code, locale));
     const timeout = window.setTimeout(() => setLobbyError(null), 6000);
     return () => window.clearTimeout(timeout);
-  }, [lastError, t]);
+  }, [lastError, locale]);
 
   return { chatError, lobbyError };
 }
 
 /**
- * Lokalizēts čata kļūdas teksts pēc servera koda, vai `undefined`, ja kļūda nav
- * čata kļūda (tad to rāda vispārējā augšējā joslā). Čata kļūdas (rate-limit /
- * nederīga ziņa) tiek rādītas izgaistoši TIKAI čata konteinerā. Eksportēts unit
- * testēšanai (izšķir, vai kļūda iet čata vai lobby grozā).
+ * Why a line of the chat was not taken; undefined: what was refused is no line of the chat. Of all that the lobby sends
+ * only such a line has a name (`requestId`), and its refusal bears it: haste with rooms has the same code, without one.
  */
-export function chatErrorText(code: string, t: AppStrings): string | undefined {
-  if (code === "RATE_LIMITED") return t.mpChatRateLimited;
-  if (code === "INVALID_MESSAGE") return t.mpChatInvalid;
+export function chatErrorText({ code, requestId }: ClientError, locale: Locale): string | undefined {
+  if (requestId === undefined) return undefined;
+  if (code === "RATE_LIMITED") return getAppStrings(locale).mpChatRateLimited;
+  if (code === "INVALID_MESSAGE") return getAppStrings(locale).mpChatInvalid;
   return undefined;
 }

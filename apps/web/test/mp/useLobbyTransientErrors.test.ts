@@ -1,25 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import type { AppStrings } from "../../lib/i18n";
+import { getAppStrings } from "../../lib/i18n";
 import { chatErrorText } from "../../lib/mp/useLobbyTransientErrors";
 
 // chatErrorText izšķir, vai servera kļūda iet izgaistošajā ČATA grozā (4 s) vai
-// vispārējā LOBBY grozā (6 s). Tikai šīs divas izšķiršanas vērtības tiek lasītas.
-const t = {
-  mpChatRateLimited: "chat-rate-limited",
-  mpChatInvalid: "chat-invalid"
-} as unknown as AppStrings;
+// vispārējā LOBBY grozā (6 s).
+const t = getAppStrings("en");
 
 describe("chatErrorText (lobby transient error classification)", () => {
-  it("routes chat-class codes to the chat bucket", () => {
-    expect(chatErrorText("RATE_LIMITED", t)).toBe("chat-rate-limited");
-    expect(chatErrorText("INVALID_MESSAGE", t)).toBe("chat-invalid");
+  it("routes the refusal of a chat line, which bears its name, to the chat bucket", () => {
+    expect(chatErrorText({ code: "RATE_LIMITED", requestId: "line-1" }, "en")).toBe(t.mpChatRateLimited);
+    expect(chatErrorText({ code: "INVALID_MESSAGE", requestId: "line-1" }, "en")).toBe(t.mpChatInvalid);
   });
 
-  it("routes all other codes to the lobby bucket (undefined)", () => {
-    expect(chatErrorText("ROOM_FULL", t)).toBeUndefined();
-    expect(chatErrorText("NOT_YOUR_TURN", t)).toBeUndefined();
-    expect(chatErrorText("FORBIDDEN", t)).toBeUndefined();
-    expect(chatErrorText("", t)).toBeUndefined();
+  it("routes everything else to the lobby bucket (undefined), the same codes without a name too", () => {
+    for (const code of ["RATE_LIMITED", "INVALID_MESSAGE", "ROOM_FULL", "FORBIDDEN", ""]) expect(chatErrorText({ code }, "en"), code).toBeUndefined();
+    expect(chatErrorText({ code: "NOT_YOUR_TURN", requestId: "bid-1" }, "en")).toBeUndefined();
   });
 });

@@ -77,6 +77,8 @@ export const en = {
   mpBot: "AI",
   mpSeatEmpty: "Open seat",
   mpChooseSeat: "Choose seat",
+  mpSeatTaken: "Someone took that seat first.",
+  mpRoomNotNow: "That cannot be done in the room right now.",
   mpFillBots: "Fill bots",
   mpStartRoom: "Start",
   mpLeaveRoom: "Leave",

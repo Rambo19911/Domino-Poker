@@ -50,7 +50,7 @@ it("tells a refusal of the Eye in the player's own words, and never in the serve
   const view = render(room());
   await wait();
   await presses();
-  const first: ClientError = { code: "eye_no_such_back", message: "No such back", requestId: "req-1" };
+  const first: ClientError = { code: "eye_no_such_back", requestId: "req-1" };
   view.rerender(room(first));
   expect([toasts(), canPress()]).toEqual([["This tile can no longer be opened."], true]);
   await wait(6_000);
@@ -58,7 +58,7 @@ it("tells a refusal of the Eye in the player's own words, and never in the serve
 
   await presses();
   expect([openEye.mock.calls.length, toasts(), canPress()]).toEqual([2, [], false]);
-  view.rerender(room({ code: "eye_not_owned", message: "You do not have the Eye", requestId: "req-2" }));
+  view.rerender(room({ code: "eye_not_owned", requestId: "req-2" }));
   expect([toasts(), canPress()]).toEqual([[], true]);
 });
 
@@ -67,8 +67,8 @@ it("tells every other refusal as ever, and the Eye waits on for its own answer",
   const view = render(room());
   await wait();
   await presses();
-  view.rerender(room({ code: "MOVE_REJECTED", message: "Not this tile", requestId: "req-9" }));
-  expect([toasts(), canPress()]).toEqual([["Not this tile"], false]);
+  view.rerender(room({ code: "MOVE_REJECTED", requestId: "req-9" }));
+  expect([toasts(), canPress()]).toEqual([["The move didn't go through. Try again."], false]);
 });
 
 it("a press that could not go is let go of at once", async () => {
