@@ -180,6 +180,7 @@ export interface PlayerOverview {
     readonly avatar: string;
     readonly createdAt: number;
     readonly updatedAt: number;
+    readonly lastLoginAt?: number;
   };
   readonly balance: number;
   readonly stats: { readonly wins: number; readonly losses: number; readonly gamesPlayed: number } | null;

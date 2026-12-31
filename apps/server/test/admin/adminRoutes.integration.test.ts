@@ -307,6 +307,23 @@ describe("admin HTTP routes (integration)", () => {
     expect(missing.status).toBe(404);
   });
 
+  it("gives one last login on a player's page and in the list, however many failed attempts came after it", async () => {
+    await seedPlayer(storage, { id: "p-1", username: "Alice", lastLoginAt: 500 });
+    await seedPlayer(storage, { id: "p-2", username: "Never" });
+    const failed = { source: "password", success: false } as const;
+    for (let i = 0; i < 12; i++) await storage.appendLoginAttempt({ ...failed, id: `wrong-${i}`, userId: "p-1", usernameTried: "Alice", createdAt: 600 + i });
+    await storage.appendLoginAttempt({ ...failed, id: "wrong-never", userId: "p-2", usernameTried: "Never", createdAt: 700 });
+    const { cookieHeader } = await signIn();
+    const ask = async (path: string): Promise<unknown> => (await fetch(`${base}/admin/players${path}`, { headers: { cookie: cookieHeader } })).json();
+
+    const { players } = (await ask("")) as { players: { id: string; lastLoginAt?: number }[] };
+    expect(players.map(({ id, lastLoginAt }) => [id, lastLoginAt])).toEqual([["p-1", 500], ["p-2", undefined]]);
+    for (const { id, lastLoginAt } of players) {
+      const { account } = (await ask(`/${id}`)) as { account: { id: string; lastLoginAt?: number } };
+      expect([account.id, account.lastLoginAt]).toEqual([id, lastLoginAt]);
+    }
+  });
+
   it("returns paginated player login history", async () => {
     await seedPlayer(storage, { id: "p-1", username: "Alice" });
     await storage.appendLoginAttempt({

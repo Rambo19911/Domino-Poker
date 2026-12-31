@@ -53,6 +53,9 @@ import {
   coinFlowsSql,
   rowToAllCoins,
   dailyLoginsSql,
+  lastLoginOf,
+  type LastLoginRow,
+  lastLoginSql,
   type CoinFlow,
   type BanListEntry,
   type BanRecord,
@@ -1810,8 +1813,7 @@ export class SqliteStorage
     // (NElietot `last_login_at IS NULL` — PG nepieņem aliasu izteiksmes iekšienē; SQLite gan.)
     const base =
       `SELECT u.id, u.username, u.email, u.avatar, u.created_at,
-              (SELECT MAX(la.created_at) FROM login_attempts la
-                WHERE la.user_id = u.id AND la.success = 1) AS last_login_at
+              (${lastLoginSql("u.id")}) AS last_login_at
          FROM users u`;
     const order = `ORDER BY last_login_at DESC NULLS LAST, u.created_at DESC`;
     const trimmed = query?.trim();
@@ -1831,6 +1833,11 @@ export class SqliteStorage
         .all(trimmed, like, like, lim, off) as unknown as AdminPlayerSearchRow[];
     }
     return rows.map(rowToAdminPlayer);
+  }
+
+  async getPlayerLastLogin(userId: string): Promise<number | undefined> {
+    const row = this.db.prepare(lastLoginSql("?")).get(userId) as unknown as LastLoginRow;
+    return lastLoginOf(row);
   }
 
   async getPlayerLoginHistory(
@@ -2586,13 +2593,12 @@ function rowToBan(row: BanRow): BanListEntry {
   };
 }
 
-interface AdminPlayerSearchRow {
+interface AdminPlayerSearchRow extends LastLoginRow {
   readonly id: string;
   readonly username: string;
   readonly email: string | null;
   readonly avatar: string;
   readonly created_at: number | bigint;
-  readonly last_login_at: number | bigint | null;
 }
 
 function rowToAdminPlayer(row: AdminPlayerSearchRow): AdminPlayerRow {
@@ -2602,7 +2608,7 @@ function rowToAdminPlayer(row: AdminPlayerSearchRow): AdminPlayerRow {
     email: row.email ?? undefined,
     avatar: row.avatar,
     createdAt: Number(row.created_at),
-    lastLoginAt: row.last_login_at === null ? undefined : Number(row.last_login_at)
+    lastLoginAt: lastLoginOf(row)
   };
 }
 

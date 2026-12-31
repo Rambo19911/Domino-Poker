@@ -76,6 +76,17 @@ export const dailyLoginsSql = (since: "$1" | "?"): string =>
   `SELECT created_at / 86400000 AS day, COUNT(*) AS c FROM login_attempts
     WHERE success = 1 AND source <> '${"register" satisfies LoginSource}' AND created_at >= ${since} GROUP BY day ORDER BY day ASC`;
 
+/** SQL of a player's last successful login, the same in both dialects: `last_login_at`, null if there was none. Of whom: a parameter, or the row of `users` it stands in. */
+export const lastLoginSql = (userId: "$1" | "?" | "u.id"): string =>
+  `SELECT MAX(la.created_at) AS last_login_at FROM login_attempts la WHERE la.user_id = ${userId} AND la.success = 1`;
+
+export interface LastLoginRow {
+  readonly last_login_at: number | bigint | string | null;
+}
+
+/** PostgreSQL gives the time as text. */
+export const lastLoginOf = ({ last_login_at: at }: LastLoginRow): number | undefined => (at === null ? undefined : Number(at));
+
 /** Spēlētāja login mēģinājums (veiksme + neveiksme). `userId` NULL nezināmam lietotājam. */
 export interface LoginAttemptRecord {
   readonly id: string;
@@ -237,6 +248,8 @@ export interface AdminStore {
    * tad pēc izveides laika. `query` `undefined`/tukšs → visi (saraksta noklusējums). Lapošana.
    */
   searchPlayers(query: string | undefined, limit: number, offset: number): Promise<readonly AdminPlayerRow[]>;
+  /** When the player last signed in, as `searchPlayers` gives it (ms); `undefined`: never. */
+  getPlayerLastLogin(userId: string): Promise<number | undefined>;
   /** Spēlētāja login mēģinājumu vēsture (jaunākie pirmie), ar lapošanu. */
   getPlayerLoginHistory(userId: string, limit: number, offset: number): Promise<readonly LoginAttemptView[]>;
   /** Login mēģinājumu kopskaiti spēlētājam (kopā + neveiksmes). */

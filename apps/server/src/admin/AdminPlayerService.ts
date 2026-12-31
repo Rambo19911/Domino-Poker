@@ -26,6 +26,8 @@ export interface AdminPlayerAccount {
   readonly avatar: string;
   readonly createdAt: number;
   readonly updatedAt: number;
+  /** The last successful login (ms), the same as in the list of players; `undefined`: never. */
+  readonly lastLoginAt?: number | undefined;
 }
 
 /** Pilns spēlētāja profila pārskats (Fāze 1.2). */
@@ -70,9 +72,10 @@ export class AdminPlayerService {
     if (!user) {
       return undefined;
     }
-    const [balance, stats, counts, recent] = await Promise.all([
+    const [balance, stats, lastLoginAt, counts, recent] = await Promise.all([
       this.wallet.getBalance(userId),
       this.store.getUserStats(userId),
+      this.store.getPlayerLastLogin(userId),
       this.store.countPlayerLoginAttempts(userId),
       this.store.getPlayerLoginHistory(userId, OVERVIEW_LOGIN_LIMIT, 0)
     ]);
@@ -83,7 +86,8 @@ export class AdminPlayerService {
         email: user.email,
         avatar: user.avatar,
         createdAt: user.createdAt,
-        updatedAt: user.updatedAt
+        updatedAt: user.updatedAt,
+        lastLoginAt
       },
       balance,
       stats: stats

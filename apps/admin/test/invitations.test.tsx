@@ -25,14 +25,17 @@ const withFriends = (friends: Partial<PlayerInvitations["friends"]>, ...invited:
 let answer: (offset: number) => PlayerInvitations | null;
 let asked: string[];
 let team: object | null;
+let lastLoginAt: number | undefined;
 beforeEach(() => {
   answer = () => NOBODY;
   team = null;
+  lastLoginAt = undefined;
   asked = [];
-  const overview = { account: { id: "u/ann", username: "Ann", avatar: "avatar-01", createdAt: CAME, updatedAt: CAME }, balance: 5_000, stats: null, logins: { total: 0, failed: 0, recent: [] } };
+  const account = { id: "u/ann", username: "Ann", avatar: "avatar-01", createdAt: CAME, updatedAt: CAME };
+  const wrong = Array.from({ length: 10 }, (_, i) => ({ id: `wrong-${i}`, source: "password", success: false, createdAt: CAME + HOUR + i }));
   vi.stubGlobal("fetch", async (address: string) => {
     const url = new URL(address, "http://localhost");
-    if (url.pathname === "/admin/players/u%2Fann") return Response.json(overview);
+    if (url.pathname === "/admin/players/u%2Fann") return Response.json({ account: { ...account, lastLoginAt }, balance: 5_000, stats: null, logins: { total: 11, failed: 10, recent: wrong } });
     if (url.pathname === "/admin/players/u%2Fann/logins") return Response.json({ total: 0, failed: 0, entries: [] });
     if (url.pathname === "/admin/players/u%2Fann/team") return Response.json({ team });
     if (url.pathname !== "/admin/players/u%2Fann/invitations") throw new Error(`not asked for by this page: ${address}`);
@@ -60,6 +63,19 @@ const card = (label: string): string => {
 const openTab = (): boolean => fireEvent.click(screen.getByRole("tab", { name: "Invitations" }));
 const tab = (): HTMLElement => document.getElementById("part-invitations")!;
 const rows = (): string[][] => [...tab().querySelectorAll("tbody tr")].map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent!));
+
+describe("a player's last login", () => {
+  it("stands on the card also when the last ten attempts failed", async () => {
+    lastLoginAt = CAME;
+    await open();
+    expect(card("Last login")).toBe("2026-12-28 10:00:00");
+  });
+
+  it("is a dash for a player who never signed in", async () => {
+    await open();
+    expect(card("Last login")).toBe("—");
+  });
+});
 
 describe("a player's team", () => {
   it("stands on the card with the way to it", async () => {

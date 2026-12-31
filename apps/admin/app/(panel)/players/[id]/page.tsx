@@ -55,8 +55,7 @@ function Player({ id, overview, onChanged }: { readonly id: string; readonly ove
   );
 }
 
-function AccountCard({ overview: { account, balance, stats, logins }, invitations }: { readonly overview: PlayerOverview; readonly invitations: InvitationsSeen }) {
-  const lastLogin = logins.recent.find(({ success }) => success);
+function AccountCard({ overview: { account, balance, stats }, invitations }: { readonly overview: PlayerOverview; readonly invitations: InvitationsSeen }) {
   return (
     <section className="panel">
       <img className="avatarImg" src={adminAvatarUrl(account.avatar, account.id)} alt="" />
@@ -68,7 +67,7 @@ function AccountCard({ overview: { account, balance, stats, logins }, invitation
         <dt>Email</dt>
         <dd>{account.email ?? "—"}</dd>
         <dt>Last login</dt>
-        <dd>{lastLogin === undefined ? "—" : utc(lastLogin.createdAt)}</dd>
+        <dd>{account.lastLoginAt === undefined ? "—" : utc(account.lastLoginAt)}</dd>
         <dt>Registered</dt>
         <dd>{utc(account.createdAt)}</dd>
         <TeamFact playerId={account.id} />

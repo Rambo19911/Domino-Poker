@@ -8259,6 +8259,9 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(all.find((p) => p.id === "u-bob")?.lastLoginAt).toBe(300);
         expect(all.find((p) => p.id === "u-carol")?.lastLoginAt).toBeUndefined();
 
+        // Of one player the same time as in the list.
+        for (const { id, lastLoginAt } of all) expect(await storage.getPlayerLastLogin(id)).toBe(lastLoginAt);
+
         // Search by exact id.
         expect((await storage.searchPlayers("u-carol", 10, 0)).map((p) => p.id)).toEqual(["u-carol"]);
         // Search by display name (case-insensitive substring).
