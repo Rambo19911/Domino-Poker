@@ -1,7 +1,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { RECENT_REVIEWS, recentReviewsSchema, recentReviewsWithLeagueSchema } from "@domino-poker/shared";
+import { analystWeekSchema, RECENT_REVIEWS, recentReviewsSchema, recentReviewsWithLeagueSchema, type AnalystWeekShown } from "@domino-poker/shared";
 
+import type { AnalystWeekService } from "../analyst/AnalystWeekService.js";
 import type { AuthService } from "../auth/AuthService.js";
 import { applyCors, bearerToken, clientIp, writeJson } from "../http/httpUtils.js";
 import { RateLimiter } from "../http/rateLimiter.js";
@@ -13,16 +14,20 @@ import type { ReviewService } from "./ReviewService.js";
  * `GET /review/<match>`: a finished multiplayer game as the signed-in player lived it.
  * `GET /review/recent`: the latest of their finished games; with `?league=1` those of the weekly league too.
  * `GET /review/league/<day>`: their finished game of the league of that day, once the day is over.
+ * `GET /review/week`: the Analyst's ranking of a week (`analystWeekSchema`), for everybody; with `?of=this` or `?of=last` of that one.
  * (Behind a proxy `/review/*` must reach this server, or both are 404.)
  */
 const PREFIX = "/review/";
 const LEAGUE_GAME = /^league\/(\d{8})$/u;
+/** `of` of the week. Any other word is as none: the server chooses. */
+const weekSchema = analystWeekSchema.shape.shown.optional().catch(undefined);
 const REQUESTS = 120;
 const WINDOW_MS = 15 * 60 * 1000;
 
 export interface ReviewRoutesOptions {
   readonly auth: Pick<AuthService, "resolveToken">;
   readonly reviews: Pick<ReviewService, "review" | "recent">;
+  readonly ranking: Pick<AnalystWeekService, "week">;
   /** Missing where there is no league. */
   readonly league?: Pick<LeagueReviews, "review" | "recent"> | undefined;
   readonly webOrigins: readonly string[];
@@ -54,7 +59,7 @@ export function createReviewHandler(options: ReviewRoutesOptions): ApiHandler {
       return true;
     }
     try {
-      await answer({ address: path.slice(PREFIX.length), asksLeague: searchParams.get("league") === "1" }, request, response, options);
+      await answer({ address: path.slice(PREFIX.length), asksLeague: searchParams.get("league") === "1", week: weekSchema.parse(searchParams.get("of")) }, request, response, options);
     } catch (error) {
       console.error("[review] route error:", error);
       if (!response.headersSent) {
@@ -69,11 +74,18 @@ interface Asked {
   readonly address: string;
   /** Whether the page knows the games of the league. */
   readonly asksLeague: boolean;
+  /** Which week of the ranking, if the page says so. */
+  readonly week: AnalystWeekShown | undefined;
 }
 
 async function answer(asked: Asked, request: IncomingMessage, response: ServerResponse, options: ReviewRoutesOptions): Promise<void> {
   const token = bearerToken(request);
   const user = token === undefined ? undefined : await options.auth.resolveToken(token);
+  // Before who has no account is turned away, and before the games: none is called so.
+  if (asked.address === "week") {
+    writeJson(response, 200, await options.ranking.week(user?.id, asked.week));
+    return;
+  }
   if (user === undefined) {
     writeJson(response, 401, { error: "unauthorized" });
     return;

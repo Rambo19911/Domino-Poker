@@ -3,12 +3,15 @@ import type { AddressInfo } from "node:net";
 import { league, type MatchReview } from "@domino-poker/shared";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { AnalystWeekService } from "../../src/analyst/AnalystWeekService.js";
 import { createHealthHttpServer, type ApiHandler } from "../../src/httpServer.js";
 import { createLeagueHandler } from "../../src/league/leagueRoutes.js";
 import { mountLeague, type LeagueModule } from "../../src/league/mountLeague.js";
 import { createReviewHandler } from "../../src/review/reviewRoutes.js";
 import { ReviewService } from "../../src/review/ReviewService.js";
+import type { PostgresStorage } from "../../src/storage/PostgresStorage.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
+import { VerdictStore } from "../../src/storage/VerdictStore.js";
 import { FakeClock } from "../cup/fakeClock.js";
 import { describeIfPostgres } from "../cup/pgSchema.js";
 import { dayName, LeagueWorld, on } from "../league/leagueWorld.js";
@@ -40,6 +43,7 @@ async function serve(apiHandlers: readonly ApiHandler[]): Promise<{ readonly ask
   return { ask, close: () => void server.close() };
 }
 
+const rankingIn = (storage: PostgresStorage | SqliteStorage, clock: () => number) => new AnalystWeekService({ store: new VerdictStore(storage), db: storage, size: 100, isOn: () => true, clock });
 const NOT_FOUND = { status: 404, text: '{"error":"not_found"}' };
 const reviewOf = (day: number): string => `/review/league/${dayName(day)}`;
 
@@ -68,7 +72,7 @@ describeIfPostgres("a league game and its review, by the clock of the server (re
     mounted = mountLeague({ databaseUrl: world.url, clock: time.now, createScheduler: time.createScheduler, pace: PACE, botsWait: () => undefined })!;
     const common = { auth, webOrigins: [], clock: time.now, dev: false };
     const reviews = new ReviewService({ store: world.storage, waitMs: 0, log: () => undefined });
-    site = await serve([createLeagueHandler({ ...common, pages: mounted.pages, trustProxy: true }), createReviewHandler({ ...common, reviews, league: mounted.reviews, trustProxy: true })]);
+    site = await serve([createLeagueHandler({ ...common, pages: mounted.pages, trustProxy: true }), createReviewHandler({ ...common, reviews, ranking: rankingIn(world.storage, time.now), league: mounted.reviews, trustProxy: true })]);
   });
   afterAll(async () => {
     site.close();
@@ -81,7 +85,7 @@ describeIfPostgres("a league game and its review, by the clock of the server (re
     const keys = (await world.rows("SELECT public_key FROM users")).map(({ public_key: key }) => `/league/player/${String(key)}`);
     const day = dayName(TODAY);
     const guesses = [day, `league:${day}`, `league/${day}`, `league/${day}/`, `league/${day}?league=1`, `league%2F${day}`, "league", "league/", "league/today"];
-    const addresses = ["/league/me", "/league/group", ...keys, "/review/recent", "/review/recent?league=1", ...guesses.map((guess) => `/review/${guess}`)];
+    const addresses = ["/league/me", "/league/group", ...keys, "/review/recent", "/review/recent?league=1", "/review/week?of=this", "/review/week?of=last", ...guesses.map((guess) => `/review/${guess}`)];
     return Promise.all(addresses.map((address) => site.ask(who, address)));
   };
 
@@ -136,7 +140,7 @@ describe("a server without the league (SQLite)", () => {
   it("has no game of it, whatever is asked", async () => {
     const storage = new SqliteStorage({ filename: ":memory:" });
     const reviews = new ReviewService({ store: storage, waitMs: 0, log: () => undefined });
-    const site = await serve([createReviewHandler({ auth, reviews, league: undefined, webOrigins: [], clock: () => MIDNIGHT, dev: false, trustProxy: true })]);
+    const site = await serve([createReviewHandler({ auth, reviews, ranking: rankingIn(storage, () => MIDNIGHT), league: undefined, webOrigins: [], clock: () => MIDNIGHT, dev: false, trustProxy: true })]);
     expect(await site.ask("ann", "/review/recent?league=1")).toEqual({ status: 200, text: '{"games":[],"league":[]}' });
     expect(await site.ask("ann", "/review/recent")).toEqual({ status: 200, text: '{"games":[]}' });
     expect(await site.ask("ann", `/review/league/${league.dayOf(on(0))}`)).toEqual(NOT_FOUND);

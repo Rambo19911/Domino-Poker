@@ -94,7 +94,7 @@ describe("the numbers that are not coins", () => {
   });
 
   it("of the Analyst's week and of the puzzles", () => {
-    expect(ANALYST_CONFIG).toEqual({ leastRounds: 35, pullRounds: 20 });
+    expect(ANALYST_CONFIG).toEqual({ leastRounds: 35, pullRounds: 20, meanRounds: 200, firstMean: 8, openFrom: 3, winners: 3 });
     expect(PUZZLE_CONFIG).toEqual({ aDay: 3, leastLoss: 8, searches: 3, leastLead: 2, titleAt: 100 });
   });
 });

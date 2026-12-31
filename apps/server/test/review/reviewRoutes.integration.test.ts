@@ -1,17 +1,21 @@
 import type { AddressInfo } from "node:net";
 
-import { matchReviewSchema, recentReviewsSchema } from "@domino-poker/shared";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { analystWeekSchema, matchReviewSchema, recentReviewsSchema } from "@domino-poker/shared";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AnalystWeekService } from "../../src/analyst/AnalystWeekService.js";
 import { AuthService } from "../../src/auth/AuthService.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
 import { createReviewHandler } from "../../src/review/reviewRoutes.js";
 import { ReviewService } from "../../src/review/ReviewService.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
+import { VerdictStore } from "../../src/storage/VerdictStore.js";
+import { expectNoAccountIds } from "../noAccountIds.js";
 import { persist, playGame, type PlayedGame } from "./reviewGame.js";
 
 const START = 1_766_400_000_000;
 const WINDOW_MS = 15 * 60 * 1000;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 interface Player {
   readonly id: string;
@@ -29,6 +33,7 @@ describe("Review HTTP routes (integration)", () => {
   let auth: AuthService;
   let server: ReturnType<typeof createHealthHttpServer>;
   let base: string;
+  let reviews: ReviewService;
   let marta: Player;
   let stranger: Player;
 
@@ -37,9 +42,10 @@ describe("Review HTTP routes (integration)", () => {
     const clock = () => now;
     storage = new SqliteStorage({ filename: ":memory:" });
     auth = new AuthService({ store: storage, clock });
-    const reviews = new ReviewService({ store: storage, waitMs: 50, log: () => undefined });
+    reviews = new ReviewService({ store: storage, waitMs: 50, log: () => undefined });
+    const ranking = new AnalystWeekService({ store: new VerdictStore(storage), db: storage, size: 100, isOn: () => true, clock });
     server = createHealthHttpServer({
-      apiHandlers: [createReviewHandler({ auth, reviews, webOrigins: ["https://play.example"], clock, dev: false, trustProxy: true })]
+      apiHandlers: [createReviewHandler({ auth, reviews, ranking, webOrigins: ["https://play.example"], clock, dev: false, trustProxy: true })]
     });
     await new Promise<void>((resolve) => server.listen(0, resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -120,6 +126,49 @@ describe("Review HTTP routes (integration)", () => {
     expect(games.map(({ matchId }) => matchId)).toEqual(["f", "e", "d", "c", "b"]);
     expect(games[0]).toEqual({ matchId: "f", finishedAt: 5_000, rounds: 1, placement: 3 });
     expect(JSON.parse((await ask("recent", stranger)).body)).toEqual({ games: [] });
+  });
+
+  /** The Analyst has looked over a game of theirs that ended so many weeks ago. */
+  const judged = (player: Player, rounds: number, weeksAgo = 0): Promise<void> => {
+    const finishedAt = now - weeksAgo * WEEK_MS;
+    return new VerdictStore(storage).saveVerdict({ matchId: `judged-${finishedAt}`, userId: player.id, finishedAt, leagueDay: null }, 1, { rounds, lost: rounds * 5, findings: {} }, finishedAt);
+  };
+  const week = async (address: string, player?: Player) => {
+    const { status, headers, body } = await ask(address, player);
+    expect([status, headers["cache-control"]]).toEqual([200, "no-store"]);
+    return analystWeekSchema.parse(JSON.parse(body));
+  };
+
+  it("shows the week's ranking to everybody, a guest and one whose session is over too", async () => {
+    await judged(marta, 35);
+    await judged(stranger, 34);
+    const top = [{ place: 1, username: "Marta", rounds: 35 }];
+    expect(await week("week")).toMatchObject({ shown: "this", top, me: null });
+    expect(await week("week", { id: marta.id, token: "gone" })).toMatchObject({ top, me: null });
+    expect(await week("week", marta)).toMatchObject({ top, me: { status: "listed", row: { place: 1 } } });
+    expect(await week("week", stranger)).toMatchObject({ top, me: { status: "short", rounds: 34 } });
+    const sent = await Promise.all([undefined, marta, stranger].map(async (who) => ({ what: `the week to ${who?.id}`, text: (await ask("week", who)).body })));
+    expectNoAccountIds(sent, [marta.id, stranger.id]);
+  });
+
+  it("shows this week and the last, as asked, and chooses itself when it is not", async () => {
+    await judged(marta, 40, 1);
+    await judged(stranger, 40);
+    const shown = async (address: string) => {
+      const { shown: which, top } = await week(address);
+      return [which, ...top.map(({ username }) => username)];
+    };
+    expect(await shown("week?of=this")).toEqual(["this", "Peteris"]);
+    expect(await shown("week?of=last")).toEqual(["last", "Marta"]);
+    for (const address of ["week", "week?of=", "week?of=2020"]) expect(await shown(address), address).toEqual(["last", "Marta"]);
+  });
+
+  it("never takes the week for a game, whoever asks", async () => {
+    save("week");
+    const review = vi.spyOn(reviews, "review");
+    for (const who of [undefined, marta, stranger]) for (const address of ["week", "week?of=last"]) expect((await ask(address, who)).body).not.toContain("decisions");
+    expect(review).not.toHaveBeenCalled();
+    expect(await ask("week", marta, { method: "POST" })).toMatchObject({ status: 404 });
   });
 
   it("only reads", async () => {

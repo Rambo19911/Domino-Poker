@@ -20,6 +20,7 @@ import { createAdminTeamHandler } from "./admin/adminTeamRoutes.js";
 import { AuthService, type BanInfo } from "./auth/AuthService.js";
 import { isAuthStore } from "./auth/AuthStore.js";
 import { createEmailSender } from "./auth/EmailSender.js";
+import { AnalystWeekService } from "./analyst/AnalystWeekService.js";
 import { GameJudge } from "./analyst/GameJudge.js";
 import { ChatTranslationService } from "./chat/ChatTranslationService.js";
 import { GoogleCloudTranslator } from "./chat/GoogleCloudTranslator.js";
@@ -1160,6 +1161,7 @@ const server = createHealthHttpServer({
           createReviewHandler({
             auth: authService,
             reviews,
+            ranking: new AnalystWeekService({ store: new VerdictStore(storage), db: storage, listLooks: loadouts?.listLooks, size: config.leaderboardSize, isOn: () => switches.isOn("analyst"), clock }),
             league: leagueModule?.reviews,
             webOrigins: config.webOrigins,
             clock,
