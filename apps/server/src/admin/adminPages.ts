@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { z } from "zod";
 
 import { failureKind } from "../cup/failureKind.js";
+import { accepted, refused, type Answer } from "../http/accountFrame.js";
 import { writeJson } from "../http/httpUtils.js";
 import { readJsonBody } from "../http/readJsonBody.js";
 import { applyAdminCors, clampInt, MAX_ADMIN_BODY_BYTES, requireAdmin, type AdminGuard, type AdminHandler } from "./adminRoutes.js";
@@ -19,7 +20,6 @@ export interface Asked {
   /** Where the admin sits. */
   readonly ip: string | undefined;
 }
-export type Answer = readonly [status: number, body: object];
 
 export interface AdminRoute {
   readonly method: "GET" | "PATCH" | "POST";
@@ -27,7 +27,6 @@ export interface AdminRoute {
   readonly answer: (asked: Asked) => Promise<Answer>;
 }
 
-export const refused = (status: number, error: string): Answer => [status, { error }];
 export const orNotFound = (body: object | undefined): Answer => (body === undefined ? refused(404, "not_found") : [200, body]);
 
 export const pageOf = (search: URLSearchParams) => ({ limit: clampInt(search.get("limit"), 25, 1, 100), offset: clampInt(search.get("offset"), 0, 0, Number.MAX_SAFE_INTEGER) });
@@ -36,8 +35,7 @@ export const pageOf = (search: URLSearchParams) => ({ limit: clampInt(search.get
 export async function posted<Body>(request: IncomingMessage, schema: z.ZodType<Body>, answer: (body: Body) => Promise<Answer>): Promise<Answer> {
   const read = await readJsonBody(request, MAX_ADMIN_BODY_BYTES);
   if (!read.ok) return refused(read.status, "invalid_input");
-  const body = schema.safeParse(read.value);
-  return body.success ? answer(body.data) : refused(400, "invalid_input");
+  return accepted(schema, read.value, answer);
 }
 
 /**

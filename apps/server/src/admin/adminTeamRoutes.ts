@@ -2,8 +2,9 @@ import type { IncomingMessage } from "node:http";
 
 import { z } from "zod";
 
+import { refused, type Answer } from "../http/accountFrame.js";
 import type { TeamHouse } from "../teams/TeamHouse.js";
-import { adminPages, orNotFound, pageOf, posted, refused, type AdminPagesOptions, type AdminRoute, type Answer } from "./adminPages.js";
+import { adminPages, orNotFound, pageOf, posted, type AdminPagesOptions, type AdminRoute } from "./adminPages.js";
 import { writtenByAdmin, type AdminHandler } from "./adminRoutes.js";
 
 /** Teams for the admin's panel. All of a team can be looked at but its members' words; only its name, tag and crest can be changed. */
