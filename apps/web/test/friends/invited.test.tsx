@@ -25,17 +25,17 @@ describe("each invited friend", () => {
   it("has three marks: five games in one evening leave two of them open", async () => {
     server.invited = invitedOf([came("Joao", inviteGames, 1, false)]);
     await open();
-    expect(said()).toEqual([["Joao", "5 of 5 games Done", "1 of 3 days", "Online game"]]);
+    expect(said()).toEqual([["Joao", "5 of 5 games Done", "1 of 3 days", "Online or league"]]);
   });
 
   it("stands with those who still play first, then who waits for a free place, then who has done all", async () => {
     const done = [inviteGames, inviteDaysPlayed, true] as const;
     server.invited = invitedOf([came("Paid", ...done, "paid"), came("Waits", ...done, "waits"), came("New", 0, 0, false), came("Half", 3, 2, true)], 12);
     await open();
-    const full = ["5 of 5 games Done", "3 of 3 days Done", "Online game Done"];
+    const full = ["5 of 5 games Done", "3 of 3 days Done", "Online or league Done"];
     expect(said()).toEqual([
-      ["New", "0 of 5 games", "0 of 3 days", "Online game"],
-      ["Half", "3 of 5 games", "2 of 3 days", "Online game Done"],
+      ["New", "0 of 5 games", "0 of 3 days", "Online or league"],
+      ["Half", "3 of 5 games", "2 of 3 days", "Online or league Done"],
       ["Waits", ...full, "Your bonus waits its turn"],
       ["Paid", ...full]
     ]);
@@ -154,7 +154,7 @@ describe("who came by a link", () => {
   it("sees their own three marks and the coins until they have played enough; then it goes, and the gift says the rest", async () => {
     server.invited = invitedOf([], 0, { games: inviteGames, days: 1, online: false });
     await open();
-    expect(own()!.textContent).toBe("Play, and 10,000 coins are yours5 of 5 games Done1 of 3 daysOnline game");
+    expect(own()!.textContent).toBe("Play, and 10,000 coins are yours5 of 5 games Done1 of 3 daysOnline or league");
     server.invited = invitedOf([]);
     tell({ type: "SOCIAL_PARCEL" });
     await settle();
@@ -165,7 +165,7 @@ describe("who came by a link", () => {
     server.invited = invitedOf([came("Joao", 3, 1, false)], 0, { games: 1, days: 1, online: true });
     await open();
     expect(own()!.textContent).toContain("1 of 5 games");
-    expect(said()).toEqual([["Joao", "3 of 5 games", "1 of 3 days", "Online game"]]);
+    expect(said()).toEqual([["Joao", "3 of 5 games", "1 of 3 days", "Online or league"]]);
   });
 
   it("is not told of anything to do when nobody invited them", async () => {
@@ -200,7 +200,7 @@ describe("when it is asked for", () => {
     cleanup();
     server.invited = null;
     await open();
-    expect(said()).toEqual([["Joao", "3 of 5 games", "1 of 3 days", "Online game"]]);
+    expect(said()).toEqual([["Joao", "3 of 5 games", "1 of 3 days", "Online or league"]]);
   });
 
   it("without an answer the link and the friends are there all the same, and nothing is said that is not known", async () => {
@@ -227,7 +227,7 @@ describe("while no coins are given for it", () => {
     server.invited = invitedOf([came("Waits", inviteGames, inviteDaysPlayed, true, "waits"), came("Joao", 3, 1, false)], 1, { games: 2, days: 1, online: false });
     await open();
     expect([own(), document.querySelector(".ownLinkCoins")]).toEqual([null, null]);
-    expect(said()).toEqual([["Joao", "3 of 5 games", "1 of 3 days", "Online game"], ["Waits", "5 of 5 games Done", "3 of 3 days Done", "Online game Done"]]);
+    expect(said()).toEqual([["Joao", "3 of 5 games", "1 of 3 days", "Online or league"], ["Waits", "5 of 5 games Done", "3 of 3 days Done", "Online or league Done"]]);
     expect(next()).toBe("The Host1 of 3 friends who play");
     fireEvent.click(screen.getByRole("button", { name: "How friends work" }));
     await settle();

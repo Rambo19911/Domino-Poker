@@ -51,7 +51,6 @@ export const hu = {
   wentUp: "Feljutsz a(z) {level}. szintre",
   stayed: "Maradsz a(z) {level}. szinten",
   wentDown: "Most a(z) {level}. szinten vagy",
-  highest: "Legmagasabb szint",
   firstTop: "League Champion vagy",
   topWeeks: {
     one: "{count} hét a csúcson",
@@ -63,7 +62,6 @@ export const hu = {
     one: "{count} hét kihagyás: {from}. szintről {to}. szintre. Legjobb szinted: {best}.",
     other: "{count} hét kihagyás: {from}. szintről {to}. szintre. Legjobb szinted: {best}."
   },
-  yourPrize: "Nyereményed: {coins}",
   noPrize: "Nincs nyeremény: nem fejeztél be játszmát",
   prizeForDays: "{done}/{days} nap: {coins}",
   skip: "Kihagyás",
@@ -82,7 +80,7 @@ export const hu = {
   failed: "Ez most nem sikerült. Próbáld újra.",
   loadFailed: "Nem sikerült betölteni a ligát.",
   noConnection: "Nincs kapcsolat.",
-  analysisTomorrow: "Holnap",
+  analysisAt: "{clock}-kor nyílik",
   best: "Legjobb: {level}",
   rating: "Értékszám",
   ratingLine: "Értékszám az elmúlt hetekben: {from} értékről {to} értékre",

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { cleanup, render } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { act, cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CoinBalance } from "../components/CoinBalance";
 import { LobbyProfile } from "../components/auth/LobbyProfile";
@@ -22,6 +22,19 @@ describe("CoinBalance", () => {
       "Gold balance: 5000"
     );
   });
+});
+
+it("counts up from what was there, and never from less: a frame can be older than the change", () => {
+  let draw: FrameRequestCallback = () => undefined;
+  vi.stubGlobal("requestAnimationFrame", (next: FrameRequestCallback) => ((draw = next), 1));
+  const purse = (value: number) => <CoinBalance value={value} label="Gold balance" localeCode="en" />;
+  const { container, rerender } = render(purse(5_000));
+  rerender(purse(10_000));
+  act(() => draw(performance.now() - 12));
+  expect(container.querySelector(".coinBalanceValue")?.textContent).toBe("5,000");
+  act(() => draw(performance.now() + 600));
+  expect(container.querySelector(".coinBalanceValue")?.textContent).toBe("10,000");
+  vi.unstubAllGlobals();
 });
 
 describe("LobbyProfile gold balance", () => {

@@ -52,6 +52,8 @@ export class Mover {
   /** `motion`: of the stage's whole plane, with this element on it. */
   move(motion: Motion): void {
     const { x, y } = apply(motion, this.origin);
+    // For the styles: a rule that looks into `style` for it is asked again with every change of any style on the page.
+    this.element.dataset.thrown = "";
     this.set("will-change", "transform");
     this.set("translate", `${round(x - this.origin.x)}px ${round(y - this.origin.y)}px`);
     this.set("rotate", `${round(motion.turn)}deg`);
@@ -71,6 +73,7 @@ export class Mover {
       else this.element.style.setProperty(property, value);
     }
     this.before.clear();
+    delete this.element.dataset.thrown;
     if (!this.hadStyle && this.element.getAttribute("style") === "") this.element.removeAttribute("style");
   }
 }

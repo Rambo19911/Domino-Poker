@@ -54,7 +54,6 @@ export const ro = {
   wentUp: "Urci la nivelul {level}",
   stayed: "Rămâi la nivelul {level}",
   wentDown: "Acum ești la nivelul {level}",
-  highest: "Nivel maxim",
   firstTop: "Ești League Champion",
   topWeeks: {
     one: "{count} săptămână în vârf",
@@ -68,7 +67,6 @@ export const ro = {
     few: "Pauză de {count} săptămâni: de la nivelul {from} la {to}. Maximul tău: {best}.",
     other: "Pauză de {count} de săptămâni: de la nivelul {from} la {to}. Maximul tău: {best}."
   },
-  yourPrize: "Premiul tău: {coins}",
   noPrize: "Fără premiu: nicio partidă terminată",
   prizeForDays: "{done} din {days} zile: {coins}",
   skip: "Omite",
@@ -87,7 +85,7 @@ export const ro = {
   failed: "Nu a funcționat. Încearcă din nou.",
   loadFailed: "Liga nu a putut fi încărcată.",
   noConnection: "Fără conexiune.",
-  analysisTomorrow: "Mâine",
+  analysisAt: "Acces de la {clock}",
   best: "Maxim {level}",
   rating: "Rating",
   ratingLine: "Ratingul din ultimele săptămâni: de la {from} la {to}",

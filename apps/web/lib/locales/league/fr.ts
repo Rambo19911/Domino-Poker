@@ -51,7 +51,6 @@ export const fr = {
   wentUp: "Vous montez au niveau {level}",
   stayed: "Vous restez au niveau {level}",
   wentDown: "Vous êtes maintenant au niveau {level}",
-  highest: "Niveau maximal",
   firstTop: "Vous êtes League Champion",
   topWeeks: {
     one: "{count} semaine au sommet",
@@ -63,7 +62,6 @@ export const fr = {
     one: "Absence de {count} semaine : du niveau {from} au niveau {to}. Votre record : {best}.",
     other: "Absence de {count} semaines : du niveau {from} au niveau {to}. Votre record : {best}."
   },
-  yourPrize: "Votre gain : {coins}",
   noPrize: "Aucun gain : aucune partie terminée",
   prizeForDays: "Jours ({done} sur {days}) : {coins}",
   skip: "Passer",
@@ -82,7 +80,7 @@ export const fr = {
   failed: "Cela n'a pas fonctionné. Réessayez.",
   loadFailed: "Impossible de charger la ligue.",
   noConnection: "Pas de connexion.",
-  analysisTomorrow: "Demain",
+  analysisAt: "S'ouvre à {clock}",
   best: "Record {level}",
   rating: "Cote",
   ratingLine: "Cote des dernières semaines : de {from} à {to}",

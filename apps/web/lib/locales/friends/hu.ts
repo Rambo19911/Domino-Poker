@@ -75,7 +75,7 @@ export const hu = {
   friendGets: "Barátodnak {coins}",
   gamesDone: "{done}/{games} játszma",
   daysDone: "{done}/{days} nap",
-  onlineDone: "Online játszma",
+  onlineDone: "Online vagy liga",
   bonusWaits: "A bónuszod a sorára vár",
   untilReward: "{have}/{need} játszó barát",
   rewardCame: {

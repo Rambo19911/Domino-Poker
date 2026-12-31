@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import { STORE_CATALOG } from "@domino-poker/shared";
+import { crystalBonus, REWARDS, STORE_CATALOG } from "@domino-poker/shared";
 import { expect, type Browser, type Page } from "@playwright/test";
 import { Client } from "pg";
 import { test } from "./strong-computer";
@@ -17,7 +17,11 @@ import { NAMES, openRoomTable } from "./room-table";
 const shots = process.env.EMBLEM_SHOTS_DIR;
 const COMPUTER = { width: 1366, height: 768 };
 const PHONE = { width: 390, height: 844 };
-const EMBLEMS = STORE_CATALOG.filter((item) => item.kind === "medallion" && item.hidden !== true);
+/** Those that are sold, and those that are earned; the one that a crystal opens is the team's own crest, and has tests of its own. */
+const EMBLEMS = [
+  ...STORE_CATALOG.filter(({ kind, hidden }) => kind === "medallion" && hidden !== true),
+  ...REWARDS.filter(({ kind, id }) => kind === "medallion" && crystalBonus(id) === undefined)
+];
 
 const MIDDLE = ".tableLogo, .mpmTableLogo, .classicEmblem";
 /** This picture alone is there: none is still fading into it. */
@@ -68,7 +72,7 @@ for (const [name, size] of Object.entries({ computer: COMPUTER, phone: PHONE }))
     expect(own).toBeGreaterThan(0);
     for (const { id } of EMBLEMS) {
       wear(id);
-      await middle(page, id.replace("emblem.", ""));
+      await middle(page, id.replace(/^(?:reward\.)?emblem\./u, ""));
       const worn = await stain(page);
       if (shots !== undefined) console.log(name, id, worn.toFixed(1), "own mark", own.toFixed(1));
       // A hundredth to spare: without a graphics card edges are smoothed a hair differently.

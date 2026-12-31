@@ -51,7 +51,6 @@ export const fi = {
   wentUp: "Nouset tasolle {level}",
   stayed: "Pysyt tasolla {level}",
   wentDown: "Olet nyt tasolla {level}",
-  highest: "Korkein taso",
   firstTop: "Olet League Champion",
   topWeeks: {
     one: "{count} viikko huipulla",
@@ -63,7 +62,6 @@ export const fi = {
     one: "Poissa {count} viikon: tasolta {from} tasolle {to}. Paras tasosi: {best}.",
     other: "Poissa {count} viikkoa: tasolta {from} tasolle {to}. Paras tasosi: {best}."
   },
-  yourPrize: "Palkintosi: {coins}",
   noPrize: "Ei palkintoa: ei loppuun pelattuja pelejä",
   prizeForDays: "{done}/{days} päivää: {coins}",
   skip: "Ohita",
@@ -82,7 +80,7 @@ export const fi = {
   failed: "Ei onnistunut. Yritä uudelleen.",
   loadFailed: "Liigaa ei voitu ladata.",
   noConnection: "Ei yhteyttä.",
-  analysisTomorrow: "Huomenna",
+  analysisAt: "Avautuu klo {clock}",
   best: "Paras {level}",
   rating: "Luokitus",
   ratingLine: "Luokitus viime viikkoina: arvosta {from} arvoon {to}",

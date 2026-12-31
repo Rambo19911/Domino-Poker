@@ -79,7 +79,7 @@ export const be = {
   friendGets: "Сябру {coins}",
   gamesDone: "{done} з {games} партый",
   daysDone: "{done} з {days} дзён",
-  onlineDone: "Партыя анлайн",
+  onlineDone: "Анлайн або ліга",
   bonusWaits: "Ваш бонус чакае сваёй чаргі",
   untilReward: "{have} з {need} сяброў, якія гуляюць",
   rewardCame: {

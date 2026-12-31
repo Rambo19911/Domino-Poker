@@ -77,7 +77,7 @@ export const sk = {
   friendGets: "Váš priateľ {coins}",
   gamesDone: "{done} z {games} hier",
   daysDone: "{done} z {days} dní",
-  onlineDone: "Online hra",
+  onlineDone: "Online alebo liga",
   bonusWaits: "Váš bonus čaká na rad",
   untilReward: "{have} z {need} hrajúcich priateľov",
   rewardCame: {

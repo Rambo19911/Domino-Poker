@@ -54,7 +54,6 @@ export const cs = {
   wentUp: "Postupujete na úroveň {level}",
   stayed: "Zůstáváte na úrovni {level}",
   wentDown: "Nyní jste na úrovni {level}",
-  highest: "Nejvyšší úroveň",
   firstTop: "Jste League Champion",
   topWeeks: {
     one: "{count} týden na vrcholu",
@@ -68,7 +67,6 @@ export const cs = {
     few: "{count} týdny bez hry: z úrovně {from} na {to}. Vaše maximum: {best}.",
     other: "{count} týdnů bez hry: z úrovně {from} na {to}. Vaše maximum: {best}."
   },
-  yourPrize: "Vaše výhra: {coins}",
   noPrize: "Bez výhry: žádná dokončená hra",
   prizeForDays: "{done} z {days} dní: {coins}",
   skip: "Přeskočit",
@@ -87,7 +85,7 @@ export const cs = {
   failed: "To se nepovedlo. Zkuste to znovu.",
   loadFailed: "Ligu se nepodařilo načíst.",
   noConnection: "Bez připojení.",
-  analysisTomorrow: "Zítra",
+  analysisAt: "Dostupné od {clock}",
   best: "Maximum {level}",
   rating: "Rating",
   ratingLine: "Rating za poslední týdny: od {from} do {to}",

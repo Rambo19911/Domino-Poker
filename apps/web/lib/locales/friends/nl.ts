@@ -75,7 +75,7 @@ export const nl = {
   friendGets: "Je vriend {coins}",
   gamesDone: "{done} van {games} potjes",
   daysDone: "{done} van {days} dagen",
-  onlineDone: "Online potje",
+  onlineDone: "Online/competitie",
   bonusWaits: "Je bonus wacht op zijn beurt",
   untilReward: "{have} van {need} vrienden die spelen",
   rewardCame: {

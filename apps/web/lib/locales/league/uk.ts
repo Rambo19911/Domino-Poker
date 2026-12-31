@@ -57,7 +57,6 @@ export const uk = {
   wentUp: "Ви піднімаєтеся на рівень {level}",
   stayed: "Ви залишаєтеся на рівні {level}",
   wentDown: "Тепер ви на рівні {level}",
-  highest: "Найвищий рівень",
   firstTop: "Ви — League Champion",
   topWeeks: {
     one: "{count} тиждень на вершині",
@@ -73,7 +72,6 @@ export const uk = {
     many: "Без гри {count} тижнів: з рівня {from} на {to}. Ваш найвищий: {best}.",
     other: "Без гри {count} тижнів: з рівня {from} на {to}. Ваш найвищий: {best}."
   },
-  yourPrize: "Ваш приз: {coins}",
   noPrize: "Без призу: жодної завершеної партії",
   prizeForDays: "{done} із {days} днів: {coins}",
   skip: "Пропустити",
@@ -92,7 +90,7 @@ export const uk = {
   failed: "Не вдалося. Спробуйте ще раз.",
   loadFailed: "Не вдалося завантажити лігу.",
   noConnection: "Немає з'єднання.",
-  analysisTomorrow: "Завтра",
+  analysisAt: "Доступно з {clock}",
   best: "Найвищий {level}",
   rating: "Рейтинг",
   ratingLine: "Рейтинг за останні тижні: від {from} до {to}",

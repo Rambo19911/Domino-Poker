@@ -75,12 +75,14 @@ describe("the last games in the profile", () => {
 
   const ofLeague = (day: number, points: number, isDayOver: boolean) => ({ day: `202612${day}`, finishedAt: at(day), rounds: 7, points, isDayOver });
 
-  it("have those of the weekly league among them, with points and no place; that of today opens when its day is over", async () => {
+  it("have those of the weekly league among them, with points and no place; that of today opens when its day is over, at the hour of whoever looks", async () => {
+    // Where the league's day ends in the afternoon, and is the same day still.
+    vi.stubEnv("TZ", "America/Los_Angeles");
     recent = { games: [played("m9", 20, 1, 7)], league: [ofLeague(23, 140, false), ofLeague(22, -1, true)] };
     await show(OWNER);
     expect(questions).toEqual(["?league=1"]);
     const [today, yesterday, room] = await screen.findAllByRole("listitem");
-    expect(today!.textContent).toBe("Weekly LeagueToday, 20:05 · 140 pointsTomorrow");
+    expect(today!.textContent).toBe("Weekly LeagueToday, 20:05 · 140 pointsOpens at 16:00");
     expect(within(today!).queryByRole("button")).toBeNull();
     expect(yesterday!.textContent).toBe("Weekly LeagueYesterday, 20:05 · -1 pointReview");
     expect(room!.textContent).toMatch(/^1stMultiplayer/u);

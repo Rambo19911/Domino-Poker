@@ -8,12 +8,12 @@ const rounded = (gauge: ReturnType<typeof gaugeOf>) => Object.fromEntries(Object
 
 describe("the bar of the week", () => {
   it("has the points to go up near its end, and what today has added to the rest", () => {
-    expect(rounded(gaugeOf(myLeague()))).toEqual({ points: 35, today: 0, stay: 65, up: 90 });
-    expect(rounded(gaugeOf(myLeague({ points: 482, days: daysOf([118, 131, 96], todayCounted(137)) })))).toEqual({ points: 48, today: 14, stay: 65, up: 90 });
+    expect(rounded(gaugeOf(myLeague()))).toEqual({ points: 35, today: 0, stay: 65, up: 90, afterUp: 0 });
+    expect(rounded(gaugeOf(myLeague({ points: 482, days: daysOf([118, 131, 96], todayCounted(137)) })))).toEqual({ points: 48, today: 14, stay: 65, up: 90, afterUp: 0 });
   });
 
   it("is never longer than itself: with more points than are asked for the marks move", () => {
-    expect(rounded(gaugeOf(myLeague({ points: 1_800 })))).toEqual({ points: 100, today: 0, stay: 36, up: 50 });
+    expect(rounded(gaugeOf(myLeague({ points: 1_800 })))).toEqual({ points: 100, today: 0, stay: 36, up: 50, afterUp: 40 });
   });
 
   it("has one mark on the lowest and the highest level", () => {

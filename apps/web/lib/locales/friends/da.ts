@@ -75,7 +75,7 @@ export const da = {
   friendGets: "Din ven får {coins}",
   gamesDone: "{done} af {games} spil",
   daysDone: "{done} af {days} dage",
-  onlineDone: "Onlinespil",
+  onlineDone: "Online eller liga",
   bonusWaits: "Din bonus venter på tur",
   untilReward: "{have} af {need} venner, der spiller",
   rewardCame: {

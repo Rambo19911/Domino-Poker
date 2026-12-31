@@ -74,7 +74,7 @@ export const en = {
   friendGets: "Your friend {coins}",
   gamesDone: "{done} of {games} games",
   daysDone: "{done} of {days} days",
-  onlineDone: "Online game",
+  onlineDone: "Online or league",
   bonusWaits: "Your bonus waits its turn",
   untilReward: "{have} of {need} friends who play",
   rewardCame: {

@@ -51,7 +51,6 @@ export const nl = {
   wentUp: "Je gaat omhoog naar level {level}",
   stayed: "Je blijft op level {level}",
   wentDown: "Je staat nu op level {level}",
-  highest: "Hoogste level",
   firstTop: "Je bent League Champion",
   topWeeks: {
     one: "{count} week aan de top",
@@ -63,7 +62,6 @@ export const nl = {
     one: "{count} week afwezig: van level {from} naar {to}. Je hoogste: {best}.",
     other: "{count} weken afwezig: van level {from} naar {to}. Je hoogste: {best}."
   },
-  yourPrize: "Je prijs: {coins}",
   noPrize: "Geen prijs: geen potje uitgespeeld",
   prizeForDays: "{done} van {days} dagen: {coins}",
   skip: "Overslaan",
@@ -82,7 +80,7 @@ export const nl = {
   failed: "Dat is niet gelukt. Probeer het opnieuw.",
   loadFailed: "De competitie kon niet worden geladen.",
   noConnection: "Geen verbinding.",
-  analysisTomorrow: "Morgen",
+  analysisAt: "Opent om {clock}",
   best: "Hoogste {level}",
   rating: "Rating",
   ratingLine: "Rating van de afgelopen weken: van {from} naar {to}",

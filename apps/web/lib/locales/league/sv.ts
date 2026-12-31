@@ -51,7 +51,6 @@ export const sv = {
   wentUp: "Du går upp till nivå {level}",
   stayed: "Du stannar kvar på nivå {level}",
   wentDown: "Du är nu på nivå {level}",
-  highest: "Högsta nivå",
   firstTop: "Du är League Champion",
   topWeeks: {
     one: "{count} vecka i toppen",
@@ -63,7 +62,6 @@ export const sv = {
     one: "Borta i {count} vecka: från nivå {from} till {to}. Din högsta nivå: {best}.",
     other: "Borta i {count} veckor: från nivå {from} till {to}. Din högsta nivå: {best}."
   },
-  yourPrize: "Din vinst: {coins}",
   noPrize: "Ingen vinst: inget parti slutfört",
   prizeForDays: "{done} av {days} dagar: {coins}",
   skip: "Hoppa över",
@@ -82,7 +80,7 @@ export const sv = {
   failed: "Det gick inte. Försök igen.",
   loadFailed: "Ligan kunde inte laddas.",
   noConnection: "Ingen anslutning.",
-  analysisTomorrow: "Imorgon",
+  analysisAt: "Öppnar kl. {clock}",
   best: "Högsta: {level}",
   rating: "Rating",
   ratingLine: "Rating under de senaste veckorna: från {from} till {to}",

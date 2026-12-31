@@ -176,7 +176,7 @@ function Stairs({ level, t }: { readonly level: number; readonly t: LeagueTexts 
 
 /** The week's points on the way to the two numbers that count, and what there is to do with them. */
 function Points({ week, locale, t }: PartProps) {
-  const { points, today, stay, up } = gaugeOf(week);
+  const { points, today, stay, up, afterUp } = gaugeOf(week);
   return (
     <div className="lgGauge">
       <p className="lgPoints">{big(t("points", { count: week.points }), formatNumber(locale, week.points))}</p>
@@ -190,7 +190,7 @@ function Points({ week, locale, t }: PartProps) {
       </div>
       <div className="lgMarks">
         {stay === null ? null : <span style={{ right: `${100 - stay}%` }}><b>{formatNumber(locale, week.stay!.at)}</b> {t("markStay")}</span>}
-        {up === null ? null : <span data-up=""><b>{formatNumber(locale, week.up!.at)}</b> {t("markUp")}</span>}
+        {up === null ? null : <div data-up="" style={{ "--before": `${stay ?? 0}%`, "--after": `${afterUp}%` } as CSSProperties}><span><b>{formatNumber(locale, week.up!.at)}</b> {t("markUp")}</span></div>}
       </div>
     </div>
   );

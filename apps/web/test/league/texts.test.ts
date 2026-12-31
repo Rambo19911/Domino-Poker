@@ -26,7 +26,7 @@ const LONGEST = {
 } as const satisfies Partial<Record<Key, number>>;
 
 /** What the league calls as the teams do. */
-const SAME = { level: "level", highest: "highestLevel", rating: "rating", stay: "stay", failed: "failed" } as const satisfies Partial<Record<Key, string>>;
+const SAME = { level: "level", rating: "rating", stay: "stay", failed: "failed" } as const satisfies Partial<Record<Key, string>>;
 
 /** The largest numbers and the longest words a text is ever given. */
 const LARGEST: TextParams = {

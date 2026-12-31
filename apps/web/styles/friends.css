@@ -556,7 +556,7 @@
 
 .inviteMarks {
   flex-wrap: wrap;
-  gap: 2px 10px;
+  gap: 2px 8px;
   margin: 0;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
@@ -565,7 +565,7 @@
 }
 
 .inviteMarks > span {
-  gap: 4px;
+  gap: 3px;
   color: var(--text-primary);
 }
 
@@ -666,9 +666,9 @@
   line-height: 19px;
 }
 
-/* The longest language has 8 px to spare beside it. */
+/* So near that the longest language stands in one line. */
 .invitedRows .inviteMarks {
-  gap: 2px 8px;
+  gap: 2px 5px;
 }
 
 /* What so many friends bring. Its place is kept while it is not known how many there are. */

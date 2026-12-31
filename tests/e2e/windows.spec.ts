@@ -18,6 +18,7 @@ import { chatHistory, RESULT, seatFrame, seatsOf, type SeatFrameInput } from "..
 import { playedFrames } from "../../apps/web/test/cup/played";
 import { patronsOf, viewOf } from "../../apps/web/test/cup/views";
 import { daysOf, groupOf, myLeague, newcomer, NOT_DRAWN, todayCounted } from "../../apps/web/test/league/answers";
+import { endOf, TODAY } from "../../apps/web/test/league/leagueServer";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { asLeader, asMember, outside, person, toJoin, wants } from "../../apps/web/test/teams/answers";
 import { grown } from "../../apps/web/test/teams/crystals";
@@ -310,6 +311,23 @@ const spins = (wheel: Partial<WheelView>): DailyRewards => ({
 
 /** A tree in the middle of its way, with fruit from before and after it grew. */
 const TREE: TreeView = { step: 2, playedDays: 23, waiting: [{ day: "20261221", coins: 1_000 }, { day: "20261222", coins: 3_000 }, { day: "20261223", coins: 3_000 }], playedToday: true };
+
+/** The league's line, at a game that is over. */
+const endLeagueGame = (page: Page): Promise<void> =>
+  page.routeWebSocket(
+    (url) => Number(url.port) === serverPort && url.pathname === "/ws",
+    (ws) => {
+      const send = (message: object): void => ws.send(JSON.stringify(message));
+      ws.onMessage((data) => {
+        const { type, clientTime } = JSON.parse(String(data)) as { readonly type: string; readonly clientTime?: number };
+        if (type === "HELLO") send({ type: "WELCOME", sessionId: "e2e", playerId: "e2e", displayId: "#1", reconnectToken: "e2e", serverNow: Date.now() });
+        if (type === "PING") send({ type: "PONG", clientTime, serverNow: Date.now() });
+        if (type !== "LEAGUE_OPEN") return;
+        send({ type: "LEAGUE_TABLE", day: TODAY, serverNow: Date.now(), dayEndsAt: Date.now() + 43_200_000, view: endOf(41) });
+        send({ type: "LEAGUE_OVER", day: TODAY, points: 41 });
+      });
+    }
+  );
 
 const signIn = (page: Page) => page.addInitScript(() => localStorage.setItem("domino-poker-auth-token", "windows-e2e-token"));
 /** A busy development server shows the page a while before its buttons work. */
@@ -763,6 +781,35 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await show("league-alone", newcomer({ standing: { place: 1, people: 1 } }), groupOf(1));
     await show("league-not-begun", myLeague({ standing: null, points: 0, days: daysOf([]) }), NOT_DRAWN);
     await show("league-not-loaded");
+  },
+
+  "how a day and a week of the league ended": async (page, look) => {
+    await signIn(page);
+    await mockSocial(page);
+    const answers: Record<string, unknown> = { ...accountAnswers(look.language), "/league/me": myLeague({ points: 464, days: daysOf([118, 131, 96], todayCounted(119)) }), "/league/group": groupOf(6, { isOver: true }) };
+    await serve(page, answers);
+    await page.goto("/");
+    // A page that was at the table, and finds its game over.
+    await page.evaluate((endsAt) => sessionStorage.setItem("domino-poker-screen", `league-table ${endsAt}`), Date.now() + 43_200_000);
+    await endLeagueGame(page);
+    await page.reload();
+    await expect(page.locator(".lgNear .lgCut")).toBeVisible({ timeout: 40_000 });
+    await look("day-result", page.locator(".leagueEnd"), EVERY_THEME);
+
+    const result = { week: "20261221", level: 7, newLevel: 8, outcome: "up", place: 1, people: 25, hasWon: true, points: 1_203, isBest: true, prize: { done: 5, days: 5, earned: 35_000, whole: 35_000 }, topWeeks: 0, rating: { now: 1_012, change: 12 } } as const;
+    answers["/parcels"] = { parcels: [{ ref: "p", kind: "egg", coins: 35_000, item: null, why: { of: "leagueWeek", week: result.week, level: 7, days: 7 } }] };
+    await page.evaluate(() => sessionStorage.clear());
+    const week = page.locator(".weekEnd");
+    for (const [name, me] of [
+      ["up", myLeague({ level: 8, closed: { week: result.week, result, away: null } })],
+      ["down", myLeague({ level: 6, closed: { week: result.week, result: { ...result, newLevel: 6, outcome: "down", place: 21, hasWon: false, isBest: false }, away: null } })]
+    ] as const) {
+      answers["/league/me"] = me;
+      await page.goto("about:blank");
+      await page.goto("/#league");
+      await expect(week.locator(".wePrize small")).toBeVisible({ timeout: 40_000 });
+      await look(`league-week-${name}`, week, EVERY_THEME);
+    }
   },
 
   "the rules of the league": async (page, look) => {

@@ -75,7 +75,7 @@ export const sv = {
   friendGets: "Din vän {coins}",
   gamesDone: "{done} av {games} partier",
   daysDone: "{done} av {days} dagar",
-  onlineDone: "Parti online",
+  onlineDone: "Online eller i ligan",
   bonusWaits: "Din bonus väntar på sin tur",
   untilReward: "{have} av {need} vänner som spelar",
   rewardCame: {

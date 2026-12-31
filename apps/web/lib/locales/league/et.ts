@@ -51,7 +51,6 @@ export const et = {
   wentUp: "Tõused {level}. tasemele",
   stayed: "Jääd {level}. tasemele",
   wentDown: "Oled nüüd {level}. tasemel",
-  highest: "Kõrgeim tase",
   firstTop: "Sa oled League Champion",
   topWeeks: {
     one: "{count} nädal tipus",
@@ -63,7 +62,6 @@ export const et = {
     one: "{count} nädal eemal: {from}. tasemelt {to}. tasemele. Sinu parim: {best}.",
     other: "{count} nädalat eemal: {from}. tasemelt {to}. tasemele. Sinu parim: {best}."
   },
-  yourPrize: "Sinu auhind: {coins}",
   noPrize: "Auhinda pole: ühtegi mängu ei lõpetatud",
   prizeForDays: "Päevi {done}/{days}: {coins}",
   skip: "Jäta vahele",
@@ -82,7 +80,7 @@ export const et = {
   failed: "See ei õnnestunud. Proovi uuesti.",
   loadFailed: "Liigat ei õnnestunud laadida.",
   noConnection: "Ühendus puudub.",
-  analysisTomorrow: "Homme",
+  analysisAt: "Avaneb kell {clock}",
   best: "Parim {level}",
   rating: "Reiting",
   ratingLine: "Viimaste nädalate reiting: {from} kuni {to}",

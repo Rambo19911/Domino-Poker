@@ -62,6 +62,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   for (const spy of [play, onPlay, onClose]) spy.mockReset();
 });
 
@@ -162,6 +163,20 @@ describe("the goal of the week", () => {
   });
 });
 
+it("the words under the mark to go up go with it, when there are more points than it asks for", async () => {
+  const apart = (): number => {
+    const [mark, words] = [".lgMark[data-up]", ".lgMarks [data-up]"].map((part) => document.querySelector<HTMLElement>(part)!);
+    return 100 - parseFloat(words!.style.getPropertyValue("--after")) - parseFloat(mark!.style.left);
+  };
+  await open();
+  const usual = apart();
+  cleanup();
+  me = newcomer({ points: 600 });
+  await open();
+  expect(parseFloat(document.querySelector<HTMLElement>(".lgMark[data-up]")!.style.left)).toBe(25);
+  expect(apart()).toBeCloseTo(usual, 5);
+});
+
 describe("the stairs", () => {
   it("have the ten levels with their tiles, and the own one is lit", async () => {
     await open();
@@ -260,6 +275,22 @@ describe("the two answers", () => {
     const before = asked.length;
     await settle(60_000);
     expect(asked).toHaveLength(before);
+  });
+
+  it("are asked for again when the player comes back to the page: the day may have been played on another device", async () => {
+    await open();
+    const look = async (state: DocumentVisibilityState): Promise<void> => {
+      vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+      act(() => void document.dispatchEvent(new Event("visibilitychange")));
+      await settle();
+    };
+    me = myLeague({ points: 482, days: daysOf([118, 131, 96], todayCounted(137)) });
+    asked = [];
+    await look("hidden");
+    expect(asked).toEqual([]);
+    await look("visible");
+    expect(asked).toEqual(["/league/me", "/league/group"]);
+    expect(document.querySelector(".lgToday")!.textContent).toContain("137 today");
   });
 
   it("are asked for again while the week before is still counted", async () => {

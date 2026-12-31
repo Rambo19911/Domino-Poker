@@ -1,7 +1,9 @@
 import { CRYSTAL_BACK, CRYSTAL_LEVELS, FRIENDS_CONFIG, INVITE_COINS, league, leagueReward, TEAM_PRICE } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
+import { friendTexts } from "../lib/friends/texts";
 import { getAppStrings, locales } from "../lib/i18n";
+import { leagueTexts } from "../lib/league/texts";
 import { en } from "../lib/locales/en";
 import { lv } from "../lib/locales/lv";
 import { getMpRulesDoc } from "../lib/mpRulesContent";
@@ -77,6 +79,19 @@ describe("Gold-coin rules content (Phase 5)", () => {
 
   it.each(locales.map(({ code }) => code))("a game of the league counts for that as one online does: %s", (code) => {
     expect(getAppStrings(code).rulesCoinsInvite).toMatch(LEAGUE);
+    expect(friendTexts(code)("onlineDone"), "in the list of what a friend has yet to do").toMatch(LEAGUE);
+  });
+
+  it.each(locales.map(({ code }) => code))("the main rules say what the league pays, from its lowest level to its highest, and for how many days: %s", (code) => {
+    const labels = getAppStrings(code);
+    const coins = getSpRulesSections(labels).find(({ title }) => title === labels.rulesCoinsTitle)?.body;
+    expect(coins).toContain(labels.rulesCoinsLeague);
+    // Without its last letters: a language can bend its end.
+    expect(labels.rulesCoinsLeague.toLowerCase()).toContain(leagueTexts(code)("title").slice(0, -2).toLowerCase());
+    const [lowest, highest] = [leagueReward(1), leagueReward(league.LEAGUE_LEVELS.length)];
+    for (const number of [lowest, highest, league.LEAGUE_CONFIG.prizeDays]) {
+      expect(labels.rulesCoinsLeague).toMatch(new RegExp(`(?<!\\d)${formatNumber(code, number).replace(".", "\\.")}(?!\\d)`, "u"));
+    }
   });
 
   it("the coins for a friend come as gifts, and are there once a gift is opened", () => {

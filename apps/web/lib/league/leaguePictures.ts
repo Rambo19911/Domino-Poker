@@ -45,3 +45,5 @@ export const TOP_FILM = `${FOLDER}/L27-first-top.avif`;
 export const TOP_STAND = `${FOLDER}/L26-first-top-stand.avif`;
 export const TOP_TROPHY = `${FOLDER}/S07-league-champion.avif`;
 export const TOP_PIECES = `${FOLDER}/L25-first-top.webp`;
+/** All of it but for the picture of the emblem it gives; the largest last. */
+export const TOP_PICTURES: readonly string[] = [TOP_STAND, TOP_TROPHY, TOP_PIECES, TOP_FILM];

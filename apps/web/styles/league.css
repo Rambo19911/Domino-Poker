@@ -40,6 +40,8 @@
 
 .lgNear {
   --row: 40px;
+  /* On a phone a row takes it from its window, and this one is in another. */
+  --side: 8px;
   margin-top: 12px;
   font-variant-numeric: tabular-nums;
   text-align: left;
@@ -341,7 +343,8 @@
   background: var(--coin);
 }
 
-/* The words of the first mark end at it, and those of the second at the end of the bar: they never meet. */
+/* The words of the first mark end at it, and those of the second a tenth of the bar after theirs: nearer to the end of the bar where they
+   would meet the first ones, as with many more points than are asked for. */
 .lgMarks {
   position: relative;
   height: 18px;
@@ -351,10 +354,27 @@
   line-height: 18px;
 }
 
-.lgMarks span {
+.lgMarks > * {
   position: absolute;
   right: 0;
   white-space: nowrap;
+}
+
+.lgMarks > [data-up] {
+  left: 0;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.lgMarks > [data-up]::before {
+  flex: none;
+  width: calc(var(--before) + 8px);
+  content: "";
+}
+
+.lgMarks > [data-up]::after {
+  flex: 0 1 var(--after);
+  content: "";
 }
 
 .lgMarks b {

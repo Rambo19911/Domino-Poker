@@ -50,7 +50,6 @@ export const en = {
   wentUp: "You go up to level {level}",
   stayed: "You stay on level {level}",
   wentDown: "You are now on level {level}",
-  highest: "Highest level",
   firstTop: "You are a League Champion",
   topWeeks: {
     one: "{count} week at the top",
@@ -62,7 +61,6 @@ export const en = {
     one: "Away for {count} week: from level {from} to {to}. Your best: {best}.",
     other: "Away for {count} weeks: from level {from} to {to}. Your best: {best}."
   },
-  yourPrize: "Your prize: {coins}",
   noPrize: "No prize: no game finished",
   prizeForDays: "{done} of {days} days: {coins}",
   skip: "Skip",
@@ -81,7 +79,7 @@ export const en = {
   failed: "That did not work. Try again.",
   loadFailed: "The league could not be loaded.",
   noConnection: "No connection.",
-  analysisTomorrow: "Tomorrow",
+  analysisAt: "Opens at {clock}",
   best: "Best {level}",
   rating: "Rating",
   ratingLine: "Rating over the last weeks: from {from} to {to}",

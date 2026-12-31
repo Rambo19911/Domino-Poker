@@ -51,7 +51,6 @@ export const da = {
   wentUp: "Du rykker op til niveau {level}",
   stayed: "Du bliver på niveau {level}",
   wentDown: "Du er nu på niveau {level}",
-  highest: "Højeste niveau",
   firstTop: "Du er League Champion",
   topWeeks: {
     one: "{count} uge i toppen",
@@ -63,7 +62,6 @@ export const da = {
     one: "Væk i {count} uge: fra niveau {from} til {to}. Dit bedste: {best}.",
     other: "Væk i {count} uger: fra niveau {from} til {to}. Dit bedste: {best}."
   },
-  yourPrize: "Din præmie: {coins}",
   noPrize: "Ingen præmie: intet spil gennemført",
   prizeForDays: "{done} af {days} dage: {coins}",
   skip: "Spring over",
@@ -82,7 +80,7 @@ export const da = {
   failed: "Det lykkedes ikke. Prøv igen.",
   loadFailed: "Ligaen kunne ikke indlæses.",
   noConnection: "Ingen forbindelse.",
-  analysisTomorrow: "I morgen",
+  analysisAt: "Åbner kl. {clock}",
   best: "Bedst: {level}",
   rating: "Rating",
   ratingLine: "Rating over de seneste uger: fra {from} til {to}",

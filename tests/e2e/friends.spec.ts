@@ -192,11 +192,11 @@ test.describe("by the own link", () => {
     const { code } = await asked<{ code: string }>(anna.token, "/friends");
     const ben = await account("ben");
     await asked(ben.token, "/friends/claim", { code });
-    await expect(invited(annas)).toContainText([new RegExp(`${ben.name}.*0 of 5 games.*0 of 3 days.*Online game`, "su")]);
+    await expect(invited(annas)).toContainText([new RegExp(`${ben.name}.*0 of 5 games.*0 of 3 days.*Online or league`, "su")]);
 
     const bens = await visit(browser, ben, { size: PHONE });
     await openFriends(bens);
-    await expect(friendsWindow(bens)).toContainText(/Play, and\s*10,000\s*coins are yours\s*0 of 5 games\s*0 of 3 days\s*Online game/u);
+    await expect(friendsWindow(bens)).toContainText(/Play, and\s*10,000\s*coins are yours\s*0 of 5 games\s*0 of 3 days\s*Online or league/u);
     await expect(invited(bens)).toHaveCount(0);
 
     await invited(annas).getByRole("button", { name: `Profile of ${ben.name}` }).press("Enter");

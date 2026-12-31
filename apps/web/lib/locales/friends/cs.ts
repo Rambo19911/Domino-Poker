@@ -77,7 +77,7 @@ export const cs = {
   friendGets: "Váš přítel {coins}",
   gamesDone: "{done} z {games} her",
   daysDone: "{done} ze {days} dní",
-  onlineDone: "Online hra",
+  onlineDone: "Online nebo liga",
   bonusWaits: "Váš bonus čeká, až přijde na řadu",
   untilReward: "Přátelé, kteří hrají: {have} / {need}",
   rewardCame: {

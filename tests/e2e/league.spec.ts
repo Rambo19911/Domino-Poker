@@ -111,7 +111,7 @@ const faults = (page: Page, dialog = ".leagueDialog"): Promise<string[]> =>
       }
     }
     for (const part of window.querySelectorAll<HTMLElement>(".lgName, .lgHead h2, .uiButton, .lgBand p, .lgRowHead > *")) if (part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).display !== "inline") found.push(`cut off: ${part.textContent}`);
-    const [stay, up] = [...window.querySelectorAll(".lgMarks > span")].map((mark) => mark.getBoundingClientRect());
+    const [stay, up] = [...window.querySelectorAll(".lgMarks > span, .lgMarks > [data-up] > span")].map((mark) => mark.getBoundingClientRect());
     if (stay !== undefined && up !== undefined && up.left - stay.right < 6) found.push("the two marks read as one");
     for (const part of [window, ...window.querySelectorAll(".lgPane, .lgRows")]) if (part.scrollWidth > part.clientWidth) found.push(`${part.className} is too wide`);
     return found;
@@ -319,8 +319,8 @@ test("what the first time on 0-0 brings is opened and put on there, and then the
 // ---- the result of the day ----
 
 /** The page at the end of today's game, whose points are counted. */
-async function openDayEnd(page: Page, language: Locale = "en"): Promise<void> {
-  await answer(page, [myLeague({ points: 464, days: daysOf([118, 131, 96], todayCounted(119)) }), groupOf(23, { isOver: true })], language);
+async function openDayEnd(page: Page, language: Locale = "en", people = 23): Promise<void> {
+  await answer(page, [myLeague({ points: 464, days: daysOf([118, 131, 96], todayCounted(119)) }), groupOf(people, { isOver: true })], language);
   await page.goto("/");
   await page.evaluate((endsAt) => sessionStorage.setItem("domino-poker-screen", `league-table ${endsAt}`), Date.now() + HALF_A_DAY);
   await page.reload();
@@ -357,6 +357,25 @@ for (const size of [COMPUTER, NARROW]) {
       found.push(...(await allInSight(page, ".leagueEnd")).map((fault) => `${code}: ${fault}`));
     }
     expect(found).toEqual([]);
+  });
+}
+
+for (const size of [COMPUTER, PHONE]) {
+  test(`in the day's result the gold line lies under the last who goes up, and no number touches the row's edge, at ${size.width} px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await mockSocial(page);
+    await endTheGame(page);
+    await openDayEnd(page, "en", 6);
+    const row = page.locator(".lgNear .lgRow").filter({ has: page.locator(".lgCut") });
+    await expect(row.getByRole("cell").first(), "five of the six go up").toHaveText("5");
+    const [whole, line] = [(await row.boundingBox())!, (await row.locator(".lgCut").boundingBox())!];
+    expect(line.width).toBeGreaterThan(whole.width * 0.8);
+    const free = await page.locator(".lgNear [aria-current]").evaluate((own) => {
+      const words = document.createRange();
+      words.selectNodeContents(own.querySelector("[role=cell]:last-of-type")!);
+      return own.getBoundingClientRect().right - words.getBoundingClientRect().right;
+    });
+    expect(free).toBeGreaterThanOrEqual(6);
   });
 }
 

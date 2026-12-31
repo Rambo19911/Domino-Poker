@@ -51,7 +51,6 @@ export const it = {
   wentUp: "Sali al livello {level}",
   stayed: "Resti al livello {level}",
   wentDown: "Ora sei al livello {level}",
-  highest: "Livello massimo",
   firstTop: "Sei League Champion",
   topWeeks: {
     one: "{count} settimana in vetta",
@@ -63,7 +62,6 @@ export const it = {
     one: "Assente per {count} settimana: dal livello {from} al livello {to}. Miglior livello: {best}.",
     other: "Assente per {count} settimane: dal livello {from} al livello {to}. Miglior livello: {best}."
   },
-  yourPrize: "Il tuo premio: {coins}",
   noPrize: "Nessun premio: nessuna partita completata",
   prizeForDays: "Giorni ({done} su {days}): {coins}",
   skip: "Salta",
@@ -82,7 +80,7 @@ export const it = {
   failed: "Qualcosa non ha funzionato. Riprova.",
   loadFailed: "Impossibile caricare la lega.",
   noConnection: "Nessuna connessione.",
-  analysisTomorrow: "Domani",
+  analysisAt: "Dalle ore {clock}",
   best: "Max {level}",
   rating: "Punteggio",
   ratingLine: "Punteggio nelle ultime settimane: da {from} a {to}",

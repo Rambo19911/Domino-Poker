@@ -57,7 +57,6 @@ export const pl = {
   wentUp: "Awansujesz na poziom {level}",
   stayed: "Zostajesz na poziomie {level}",
   wentDown: "Jesteś teraz na poziomie {level}",
-  highest: "Najwyższy poziom",
   firstTop: "Masz tytuł League Champion",
   topWeeks: {
     one: "{count} tydzień na szczycie",
@@ -73,7 +72,6 @@ export const pl = {
     many: "Nieobecność: {count} tygodni — z poziomu {from} na {to}. Twój najwyższy: {best}.",
     other: "Nieobecność: {count} tygodni — z poziomu {from} na {to}. Twój najwyższy: {best}."
   },
-  yourPrize: "Twoja nagroda: {coins}",
   noPrize: "Brak nagrody: nie ukończono żadnej gry",
   prizeForDays: "{done} z {days} dni: {coins}",
   skip: "Pomiń",
@@ -92,7 +90,7 @@ export const pl = {
   failed: "Nie udało się. Spróbuj ponownie.",
   loadFailed: "Nie udało się wczytać ligi.",
   noConnection: "Brak połączenia.",
-  analysisTomorrow: "Jutro",
+  analysisAt: "Analiza od {clock}",
   best: "Najwyższy {level}",
   rating: "Rating",
   ratingLine: "Rating w ostatnich tygodniach: od {from} do {to}",

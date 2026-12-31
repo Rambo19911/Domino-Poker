@@ -77,7 +77,7 @@ export const ro = {
   friendGets: "Prietenul tău {coins}",
   gamesDone: "{done} din {games} partide",
   daysDone: "{done} din {days} zile",
-  onlineDone: "Partidă online",
+  onlineDone: "Online sau în ligă",
   bonusWaits: "Bonusul tău își așteaptă rândul",
   untilReward: "Prieteni care joacă: {have} din {need}",
   rewardCame: {

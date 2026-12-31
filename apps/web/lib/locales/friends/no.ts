@@ -75,7 +75,7 @@ export const no = {
   friendGets: "Vennen din {coins}",
   gamesDone: "{done} av {games} partier",
   daysDone: "{done} av {days} dager",
-  onlineDone: "Parti på nett",
+  onlineDone: "På nett eller i liga",
   bonusWaits: "Bonusen din venter på tur",
   untilReward: "{have} av {need} venner som spiller",
   rewardCame: {

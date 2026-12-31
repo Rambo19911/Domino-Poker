@@ -54,7 +54,6 @@ export const lv = {
   wentUp: "Tu kāp uz {level}. līmeni",
   stayed: "Tu paliec {level}. līmenī",
   wentDown: "Tagad tu esi {level}. līmenī",
-  highest: "Augstākais līmenis",
   firstTop: "Tu esi League Champion",
   topWeeks: {
     zero: "{count} nedēļu virsotnē",
@@ -68,7 +67,6 @@ export const lv = {
     one: "{count} nedēļa bez spēles: no {from}. uz {to}. līmeni. Tavs labākais: {best}.",
     other: "{count} nedēļas bez spēles: no {from}. uz {to}. līmeni. Tavs labākais: {best}."
   },
-  yourPrize: "Tava balva: {coins}",
   noPrize: "Balvas nav: nav pabeigta neviena spēle",
   prizeForDays: "{done} no {days} dienām: {coins}",
   skip: "Izlaist",
@@ -87,7 +85,7 @@ export const lv = {
   failed: "Neizdevās. Mēģini vēlreiz.",
   loadFailed: "Neizdevās ielādēt līgu.",
   noConnection: "Nav savienojuma.",
-  analysisTomorrow: "Rīt",
+  analysisAt: "Pieejams no {clock}",
   best: "Labākais: {level}",
   rating: "Reitings",
   ratingLine: "Pēdējo nedēļu reitings: no {from} līdz {to}",

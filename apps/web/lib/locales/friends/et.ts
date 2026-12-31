@@ -75,7 +75,7 @@ export const et = {
   friendGets: "Sõbrale {coins}",
   gamesDone: "Mänge: {done}/{games}",
   daysDone: "Päevi: {done}/{days}",
-  onlineDone: "Võrgumäng",
+  onlineDone: "Võrgus või liigas",
   bonusWaits: "Sinu boonus ootab oma järge",
   untilReward: "Mängivaid sõpru: {have}/{need}",
   rewardCame: {

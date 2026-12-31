@@ -75,7 +75,7 @@ export const pt = {
   friendGets: "O teu amigo {coins}",
   gamesDone: "{done} de {games} partidas",
   daysDone: "{done} de {days} dias",
-  onlineDone: "Partida online",
+  onlineDone: "Online ou liga",
   bonusWaits: "O teu bónus aguarda a sua vez",
   untilReward: "{have} de {need} amigos que jogam",
   rewardCame: {

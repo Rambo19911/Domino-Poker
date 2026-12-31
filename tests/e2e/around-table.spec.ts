@@ -4,15 +4,19 @@ import { expect, test, type Locator, type Page, type WebSocketRoute } from "@pla
 import { cupTexts } from "../../apps/web/lib/cup/texts";
 import { locales } from "../../apps/web/lib/i18n";
 import { leagueTexts } from "../../apps/web/lib/league/texts";
+import { SCENE_LOOKS } from "../../apps/web/lib/theme";
 import { playedFrames } from "../../apps/web/test/cup/played";
 import { chatLine, seatFrame, seatsOf } from "../../apps/web/test/cup/table/messages";
 import { viewOf } from "../../apps/web/test/cup/views";
 import { groupOf, myLeague } from "../../apps/web/test/league/answers";
 import { endOf, tableFrame } from "../../apps/web/test/league/leagueServer";
 import { keyOf } from "../../apps/web/test/publicKey";
+import { THEME_SLUGS } from "../../packages/shared/src/store-catalog";
 import { CUP_RUN, CUP_RUN_NOTE, mockCup, PLAYER, STATES } from "./cup-mocks";
 import { coveredBy } from "./full-tables";
+import { andPicturesCome } from "./pictures-come";
 import { serverPort } from "./ports";
+import { readings } from "./readable";
 
 // What goes on around the table: the panel under the table of points, at the table of the weekly league and at one of
 // the Weekly Challenge. The server is the test.
@@ -183,6 +187,20 @@ test("in every language the words of the panel stand whole in their rows", async
     await say(code, t("ttRoundOf", { round: 7, rounds: 7 }), "", [t("tbFilterLive"), t("tbFilterDone"), t("arWaiting")]);
   }
   expect(cut).toEqual([]);
+});
+
+test("in every look the words of the panel, and what is said of the days of others, can be read", async ({ page }) => {
+  test.setTimeout(240_000);
+  await openLeague(page, COMPUTERS[0], groupOf(23));
+  await expect(countsIn(page)).toHaveCount(2);
+  const unread: string[] = [];
+  for (const look of ["", ...THEME_SLUGS, ...SCENE_LOOKS]) {
+    await andPicturesCome(page, () => page.evaluate((id) => void (document.documentElement.dataset.theme = id), look));
+    const read = await readings(page, panelOf(page).locator("*"));
+    expect(read.length, look).toBeGreaterThan(8);
+    unread.push(...read.filter(({ words, contrast }) => /[\p{L}\p{N}]/u.test(words) && contrast < 4.5).map(({ words, contrast }) => `${look}: ${contrast.toFixed(2)} "${words}"`));
+  }
+  expect(unread).toEqual([]);
 });
 
 test("on a phone there is no panel: the round and the points stay at the top", async ({ page }) => {

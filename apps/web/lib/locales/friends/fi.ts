@@ -75,7 +75,7 @@ export const fi = {
   friendGets: "Kaverisi {coins}",
   gamesDone: "{done}/{games} peliä",
   daysDone: "{done}/{days} päivää",
-  onlineDone: "Verkkopeli",
+  onlineDone: "Verkossa tai liigassa",
   bonusWaits: "Bonuksesi odottaa vuoroaan",
   untilReward: "{have}/{need} pelaavaa kaveria",
   rewardCame: {

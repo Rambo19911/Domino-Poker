@@ -77,7 +77,7 @@ export const lv = {
   friendGets: "Draugam {coins}",
   gamesDone: "{done} no {games} spēlēm",
   daysDone: "{done} no {days} dienām",
-  onlineDone: "Spēle tiešsaistē",
+  onlineDone: "Tiešsaistē vai līgā",
   bonusWaits: "Tavs bonuss gaida savu kārtu",
   untilReward: "{have} no {need} draugiem, kas spēlē",
   rewardCame: {

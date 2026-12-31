@@ -77,7 +77,7 @@ export const lt = {
   friendGets: "Draugui {coins}",
   gamesDone: "{done} iš {games} partijų",
   daysDone: "{done} iš {days} dienų",
-  onlineDone: "Partija internetu",
+  onlineDone: "Internetu arba lygoje",
   bonusWaits: "Jūsų premija laukia savo eilės",
   untilReward: "{have} iš {need} žaidžiančių draugų",
   rewardCame: {

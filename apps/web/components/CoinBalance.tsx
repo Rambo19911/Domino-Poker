@@ -31,7 +31,8 @@ function useCountUp(target: number): number {
     }
     const start = performance.now();
     const tick = (now: number): void => {
-      const p = Math.min(1, (now - start) / COUNT_UP_MS);
+      // The frame may have begun before the change: then nothing has passed yet.
+      const p = Math.min(1, Math.max(0, now - start) / COUNT_UP_MS);
       const eased = 1 - Math.pow(1 - p, 3); // ease-out
       const next = Math.round(from + (target - from) * eased);
       displayRef.current = next;

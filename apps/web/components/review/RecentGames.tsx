@@ -5,11 +5,13 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { isLocale, type AppStrings, type Locale } from "../../lib/i18n";
 import { LEAGUE_EMBLEM } from "../../lib/league/leaguePictures";
+import { dayEndOf } from "../../lib/league/ownWeek";
 import type { LeagueTexts } from "../../lib/league/texts";
 import { isOfLeague, recentGames, type RecentGame } from "../../lib/review/openReview";
 import { whenPlayed, type PlayedGame } from "../../lib/review/playedGame";
 import { SITE_NAME } from "../../lib/site";
 import { shopTexts, type ShopTexts } from "../../lib/store/texts";
+import { formatInstant } from "../../lib/text/format";
 import { Button } from "../ui/Button";
 import { ReviewButton } from "./ReviewButton";
 
@@ -84,7 +86,7 @@ function Games({ labels: t, account, owned, getToken, locale, text }: Omit<Recen
       {games.length === 0 ? null : (
         <ul className="recentList">
           {games.map((game, nth) => {
-            const { mark, name, facts, played, opens } = rowOf(game, complete && nth === 0, t, words);
+            const { mark, name, facts, played, opens } = rowOf(game, complete && nth === 0, t, words, locale);
             return (
               <li key={game.source.matchId}>
                 {mark}
@@ -120,7 +122,7 @@ interface Row {
   readonly opens?: string;
 }
 
-function rowOf(game: RecentGame, isLast: boolean, t: AppStrings, words: LeagueTexts | null): Row {
+function rowOf(game: RecentGame, isLast: boolean, t: AppStrings, words: LeagueTexts | null, locale: Locale): Row {
   if (!isOfLeague(game)) {
     return {
       mark: <b>{placeName(t, game.placement)}</b>,
@@ -135,7 +137,7 @@ function rowOf(game: RecentGame, isLast: boolean, t: AppStrings, words: LeagueTe
     name,
     facts: points,
     played: { finishedAt: game.finishedAt, isLast, ofLeague: { name, points } },
-    ...(game.isDayOver ? {} : { opens: words!("analysisTomorrow") })
+    ...(game.isDayOver ? {} : { opens: words!("analysisAt", { clock: formatInstant(locale, dayEndOf(game.source.day), "time") }) })
   };
 }
 

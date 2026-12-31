@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AuthStatus } from "../../lib/auth/useAuthUser";
-import { climbTo, COLUMN, LEAGUE_EMBLEM, medalOf, PEDESTAL } from "../../lib/league/leaguePictures";
+import { climbTo, COLUMN, LEAGUE_EMBLEM, medalOf, PEDESTAL, TOP_FILM, TOP_PIECES, TOP_STAND, TOP_TROPHY } from "../../lib/league/leaguePictures";
 import { myLeague as myOwn } from "../../lib/league/useLeague";
 import { useLeagueAhead } from "../../lib/league/useLeagueAhead";
 import { assetsAhead, filmsAhead, type Viewer } from "../../lib/preload/assetsAhead";
@@ -78,9 +78,14 @@ describe("in the lobby", () => {
 });
 
 describe("whose league comes ahead", () => {
+  let loaded: string[];
   const levelOf = async ({ status = "authenticated", off = [] as readonly string[], isAsked = true, me = myLeague() as league.MyLeague } = {}) => {
     const token = `token ${(visits += 1)}`;
-    vi.stubGlobal("fetch", async () => Response.json(me));
+    loaded = [];
+    vi.stubGlobal("fetch", async (path: string) => {
+      loaded.push(path);
+      return Response.json(me);
+    });
     if (isAsked) await myOwn.ask(token);
     const board = new SwitchBoard(async () => off);
     await board.ask();
@@ -99,5 +104,14 @@ describe("whose league comes ahead", () => {
     expect(await levelOf({ me: { status: "counting" } })).toBeNull();
     expect(await levelOf({ status: "anonymous" })).toBeUndefined();
     expect(await levelOf({ off: ["league"] })).toBeUndefined();
+  });
+
+  it("brings the scene of the first time on the highest level as soon as it is known that it will be shown, and at no other time", async () => {
+    const result = { week: "20261221", level: 9, newLevel: 10, outcome: "up", place: 1, people: 9, hasWon: true, points: 1_088, isBest: true, prize: { done: 5, days: 5, earned: 45_000, whole: 45_000 }, rating: null } as const;
+    const endedOnTop = (topWeeks: number) => myLeague({ level: 10, closed: { week: result.week, result: { ...result, topWeeks }, away: null } });
+    await levelOf({ me: endedOnTop(1) });
+    expect(ofLeague(loaded)).toEqual([TOP_STAND, TOP_TROPHY, TOP_PIECES, TOP_FILM]);
+    await levelOf({ me: endedOnTop(2) });
+    expect(ofLeague(loaded)).toEqual([]);
   });
 });

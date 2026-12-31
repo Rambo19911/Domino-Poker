@@ -54,7 +54,6 @@ export const lt = {
   wentUp: "Pakylate į {level} lygį",
   stayed: "Liekate {level} lygyje",
   wentDown: "Dabar esate {level} lygyje",
-  highest: "Aukščiausias lygis",
   firstTop: "Jūs esate „League Champion“",
   topWeeks: {
     one: "{count} savaitė viršūnėje",
@@ -68,7 +67,6 @@ export const lt = {
     few: "Nebuvote {count} savaites: iš {from} į {to} lygį. Jūsų geriausias: {best}.",
     other: "Nebuvote {count} savaičių: iš {from} į {to} lygį. Jūsų geriausias: {best}."
   },
-  yourPrize: "Jūsų prizas: {coins}",
   noPrize: "Prizo nėra: neužbaigta nė viena partija",
   prizeForDays: "{done} iš {days} dienų: {coins}",
   skip: "Praleisti",
@@ -87,7 +85,7 @@ export const lt = {
   failed: "Nepavyko. Bandykite dar kartą.",
   loadFailed: "Nepavyko įkelti lygos.",
   noConnection: "Nėra ryšio.",
-  analysisTomorrow: "Rytoj",
+  analysisAt: "Atidaroma {clock}",
   best: "Geriausias: {level}",
   rating: "Reitingas",
   ratingLine: "Reitingas per pastarąsias savaites: nuo {from} iki {to}",

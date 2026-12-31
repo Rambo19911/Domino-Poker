@@ -79,7 +79,7 @@ export const pl = {
   friendGets: "Twój znajomy {coins}",
   gamesDone: "{done} z {games} gier",
   daysDone: "{done} z {days} dni",
-  onlineDone: "Gra online",
+  onlineDone: "Online lub liga",
   bonusWaits: "Twój bonus czeka na swoją kolej",
   untilReward: "{have} z {need} grających znajomych",
   rewardCame: {

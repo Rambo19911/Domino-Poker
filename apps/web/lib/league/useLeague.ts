@@ -37,7 +37,8 @@ export interface LeagueNow {
 /**
  * The player's week and their group, for the league's window and its table: asked for as the reader comes, and again when
  * the server says on the games' line that the day is over, when that line is back after a break, when an answer says that
- * something is still counted or does not come, when the day ends, and when the league is switched on or off.
+ * something is still counted or does not come, when the day ends, when the player comes back to the page, and when the
+ * league is switched on or off.
  */
 export function useLeague(token: string | null): LeagueNow {
   const mine = useLatestAnswer(myLeague, token, isSwitched);
@@ -49,6 +50,7 @@ export function useLeague(token: string | null): LeagueNow {
     if (league.serverMessageSchema.safeParse(frame).data?.type === "LEAGUE_OVER") refresh();
   }), [connection, refresh]);
   useAfterBreak(connection, refresh);
+  useBackAtPage(refresh);
 
   const me = mine.said;
   const ahead = me?.ahead ?? 0;
@@ -68,6 +70,17 @@ function useAfterBreak(connection: SharedConnection | null, refresh: () => void)
       refresh();
     });
   }, [connection, refresh]);
+}
+
+/** The day may have been played on another device meanwhile: only the pages at its table are told of that. */
+function useBackAtPage(refresh: () => void): void {
+  useEffect(() => {
+    const look = (): void => {
+      if (document.visibilityState !== "hidden") refresh();
+    };
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, [refresh]);
 }
 
 const isSwitched = ({ type }: { readonly type: string }): boolean => type === "SOCIAL_SWITCHES";

@@ -32,12 +32,13 @@ function bestOf({ points, bestWeek }: Pick<OwnWeek, "points" | "bestWeek">): Goa
   return points > bestWeek ? { is: "beaten" } : { is: "toBeat", points: bestWeek };
 }
 
-/** The bar of the week's points, in parts of a hundred. `today`: what the day has added to them. */
+/** The bar of the week's points, in parts of a hundred. `today`: what the day has added to them. `afterUp`: from where the words of `up` end to the end of the bar. */
 export interface Gauge {
   readonly points: number;
   readonly today: number;
   readonly stay: number | null;
   readonly up: number | null;
+  readonly afterUp: number;
 }
 
 /** So much of the bar is taken by what the level asks for; the rest shows that there is more. */
@@ -47,7 +48,7 @@ export function gaugeOf({ points, up, stay, days, today }: Pick<OwnWeek, "points
   const whole = Math.max((up ?? stay)!.at / ASKED_PART, points);
   const at = (value: number): number => (100 * value) / whole;
   const day = days.find((one) => one.day === today);
-  return { points: at(points), today: day?.state === "counted" ? at(day.points) : 0, stay: stay && at(stay.at), up: up && at(up.at) };
+  return { points: at(points), today: day?.state === "counted" ? at(day.points) : 0, stay: stay && at(stay.at), up: up && at(up.at), afterUp: up === null ? 0 : 100 * ASKED_PART - at(up.at) };
 }
 
 /**
@@ -71,7 +72,11 @@ export function weekdayOf(locale: Locale, day: string, style: "narrow" | "long")
 }
 
 const momentOf = (day: string): number => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(4, 6)) - 1, Number(day.slice(6)));
-const TO_SUNDAY_MS = 6 * 86_400_000;
+const DAY_MS = 86_400_000;
+const TO_SUNDAY_MS = 6 * DAY_MS;
+
+/** When a day of the league is over for everybody. */
+export const dayEndOf = (day: string): number => momentOf(day) + DAY_MS;
 
 /** From when to when a week was, which is named by its Monday: "21 – 27 Dec". */
 export function weekDates(locale: Locale, week: string): string {
