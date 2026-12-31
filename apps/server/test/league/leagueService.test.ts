@@ -476,6 +476,55 @@ describe("a table that is lost", () => {
   });
 });
 
+describe("what helps in a game", () => {
+  const APPRENTICE = "bot.sage.apprentice";
+  const TACTICIAN = "bot.sage.tactician";
+  const toPlay = (view: LeagueTableView): boolean => isPersonsTurn(view) && view.phase === "playing";
+  const askSage = (world: ServiceWorld, { turnId }: LeagueTableView): ReturnType<ServiceWorld["act"]> => world.service.command(ANN, { type: "hint", requestId: "h", turnId: turnId! });
+
+  it("is what the account has as its game begins, and stays with it to the end", async () => {
+    const { store, world } = worldWith();
+    world.bought.set(ANN, ["slam.lightning"]);
+    world.withEye.add(BOB);
+    await world.open(ANN);
+    await world.open(BOB);
+    expect([store.run(ANN, TODAY), store.run(BOB, TODAY)]).toMatchObject([
+      { lightning: true, eye: false },
+      { lightning: false, eye: true }
+    ]);
+
+    world.withEye.clear();
+    world.withEye.add(ANN);
+    for (const account of [ANN, BOB]) world.service.leave(account);
+    expect((await world.view(ANN)).ownEye).toBeUndefined();
+    expect((await world.view(BOB)).ownEye).toBe("waiting");
+  });
+
+  it("the Sage gives as many hints a round as its level, also when that was bought in the middle of the round", async () => {
+    const { store, world } = worldWith();
+    await world.play(ANN, toPlay);
+    expect(await askSage(world, await world.view(ANN))).toMatchObject({ ok: false, reason: "refused" });
+
+    world.bought.set(ANN, [APPRENTICE]);
+    expect(await askSage(world, await world.view(ANN))).toEqual({ ok: true });
+    expect(await world.view(ANN)).toMatchObject({ hintsUsed: 1, isHinted: true });
+    await world.act(ANN, await world.view(ANN));
+    await world.play(ANN, toPlay);
+    expect(await askSage(world, await world.view(ANN))).toMatchObject({ ok: false, reason: "refused" });
+
+    world.bought.set(ANN, [APPRENTICE, TACTICIAN]);
+    expect(await askSage(world, await world.view(ANN))).toEqual({ ok: true });
+    expect(store.run(ANN, TODAY)!.hints).toEqual(["r1t1", "r1t2"]);
+  });
+
+  it("without a table there is no hint, and nothing is written", async () => {
+    const { store, world } = worldWith();
+    world.bought.set(ANN, [APPRENTICE]);
+    expect(await world.service.command(ANN, { type: "hint", requestId: "h", turnId: "turn-1" })).toEqual({ ok: false, reason: "closed" });
+    expect(store.runs.size).toBe(0);
+  });
+});
+
 describe("the league stops", () => {
   it("once the save under way has ended, tells nothing more, and opens nothing more", async () => {
     const { store, world } = worldWith();
@@ -483,6 +532,7 @@ describe("the league stops", () => {
     const view = await world.view(ANN);
     const go = holding(world, "saveRun");
     const answer = world.act(ANN, view);
+    await soon();
     const { length } = world.told;
     let hasStopped = false;
     const stopping = world.service.stop().then(() => (hasStopped = true));

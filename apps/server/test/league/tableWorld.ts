@@ -1,3 +1,4 @@
+import type { EyePress } from "../../src/league/actions.js";
 import type { LeagueDay, LeagueRun, RunSave } from "../../src/league/LeagueStore.js";
 import { LeagueTable, type LeagueTableCommand, type LeagueTableOutcome, type LeagueTableView, type OpenRun } from "../../src/league/LeagueTable.js";
 import { FakeClock } from "../cup/fakeClock.js";
@@ -7,6 +8,10 @@ type Tile = LeagueTableView["hand"][number];
 /** The bot in seat 1 bids first in round 1, and the person last. */
 export const DAY: LeagueDay = { groupId: "the-group", day: "20270111", seed: "5eed".repeat(16), dealers: [0, 1, 2, 3, 0, 1, 2] };
 export const NEW_RUN: OpenRun = { userId: "the-account", day: DAY.day, groupId: DAY.groupId, lightning: false, eye: false, startedAt: 1, actions: [], hints: ["kept"], rev: 0, state: "playing" };
+/** The same for somebody who has all that helps in a game. */
+export const HELPED_RUN: OpenRun = { ...NEW_RUN, lightning: true, eye: true, hints: [] };
+/** What the last level of the Sage that brings hints gives in a round. */
+export const HINTS = 3;
 export const PACE = { botPaceMs: 800, trickPauseMs: 2_000, roundPauseMs: 8_000 };
 
 /** Where the runs are: the real store, or the one below. */
@@ -61,7 +66,19 @@ const declarations = ({ side1, side2 }: Tile): readonly (number | undefined)[] =
 
 export const isPersonsTurn = ({ turnId, currentPlayerIndex }: LeagueTableView): boolean => turnId !== undefined && currentPlayerIndex === 0;
 
-export type PersonsAction = Pick<Extract<LeagueTableCommand, { type: "bid" }>, "type" | "bid"> | Pick<Extract<LeagueTableCommand, { type: "move" }>, "type" | "tile" | "declaredNumber">;
+export type PersonsAction =
+  | Pick<Extract<LeagueTableCommand, { type: "bid" }>, "type" | "bid">
+  | Pick<Extract<LeagueTableCommand, { type: "move" }>, "type" | "tile" | "declaredNumber">
+  | PersonsHelp;
+export type PersonsHelp = EyePress | { readonly type: "hint" };
+
+/** The help the person takes in this turn, always the same way: the Eye before the bid or in the fourth trick, a hint in the first tricks but one. */
+export function helpIn({ phase, currentRound, completedTricks, ownEye, isHinted, hintsUsed = 0 }: LeagueTableView): PersonsHelp | undefined {
+  const isRoundOfTheEye = currentRound % 2 === 1 || completedTricks.length === 3;
+  if (ownEye === "ready" && isRoundOfTheEye) return { type: "eye", seat: ([1, 2, 3] as const)[currentRound % 3]!, back: currentRound % 4 };
+  const isTrickOfAHint = phase === "playing" && completedTricks.length % 2 === 0;
+  return isTrickOfAHint && isHinted !== true && hintsUsed < HINTS ? { type: "hint" } : undefined;
+}
 
 /** What the person does in their turn. */
 export async function actFor({ hand, phase }: LeagueTableView, say: (action: PersonsAction) => Promise<LeagueTableOutcome>): Promise<LeagueTableOutcome> {
@@ -89,7 +106,9 @@ export class TableWorld {
 
   constructor(
     readonly keeper: RunKeeper = new RunInMemory(),
-    private readonly day = DAY
+    private readonly day = DAY,
+    /** What the person does before the bid or the move of a turn. */
+    private readonly help: (view: LeagueTableView) => PersonsHelp | undefined = () => undefined
   ) {}
 
   get table(): LeagueTable {
@@ -143,13 +162,15 @@ export class TableWorld {
     while (this.saving > 0);
   }
 
-  /** The person's bid or move. */
+  /** The person's bid or move, or what comes before it. */
   act(): Promise<LeagueTableOutcome> {
-    return actFor(this.view, (action) => this.say(action));
+    const help = this.help(this.view);
+    return help === undefined ? actFor(this.view, (action) => this.say(action)) : this.say(help);
   }
 
   say(action: PersonsAction): Promise<LeagueTableOutcome> {
-    return this.table.command({ requestId: `r${(this.requests += 1)}`, turnId: this.view.turnId!, ...action });
+    const turn = { requestId: `r${(this.requests += 1)}`, turnId: this.view.turnId! };
+    return this.table.command(action.type === "hint" ? { ...turn, ...action, perRound: HINTS } : { ...turn, ...action });
   }
 
   private see(view: LeagueTableView, saved: LeagueRun): void {
@@ -173,3 +194,6 @@ export class TableWorld {
 export function actionsIn({ currentRound, players, completedTricks, currentTrick }: LeagueTableView): number {
   return (currentRound - 1) * 32 + players.filter(({ bid }) => bid >= 0).length + completedTricks.length * 4 + currentTrick.length;
 }
+
+/** The bids and moves among what a run keeps. */
+export const movesOf = (actions: readonly string[]): readonly string[] => actions.filter((word) => !word.startsWith("e"));

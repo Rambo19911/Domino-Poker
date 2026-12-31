@@ -7,15 +7,16 @@ import type { ExtensionLink, GatewayExtension } from "../net/GatewayExtension.js
 import { createTokenBucket, takeToken, type TokenBucket } from "../net/tokenBucket.js";
 import { DAY_MS, dayStartOf } from "../time/utcDay.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
-import type { LeagueService } from "./LeagueService.js";
+import type { LeagueAction, LeagueService } from "./LeagueService.js";
 import type { LeagueTableOutcome } from "./LeagueTable.js";
 import type { LeagueStanding } from "./LeagueTables.js";
 
 /**
  * What an account may send in all, whatever the number of its devices. The numbers are the rooms': a message is as one of
- * a connection there, and an opening, which asks the database, is as the making of a room.
+ * a connection there, and an opening, which asks the database, is as the making of a room. A hint, which asks it too, is as
+ * one there.
  */
-const LIMITS = { message: { burst: 60, refillMs: 50 }, opening: { burst: 5, refillMs: 5_000 } } as const;
+const LIMITS = { message: { burst: 60, refillMs: 50 }, opening: { burst: 5, refillMs: 5_000 }, hint: { burst: 5, refillMs: 2_000 } } as const;
 type Limit = keyof typeof LIMITS;
 
 class AccountLimits {
@@ -31,10 +32,11 @@ class AccountLimits {
 
   /** Forgets those who may send as much as somebody new, and only those: to connect again gives nobody more. */
   private begin(userId: string, now: number): Record<Limit, TokenBucket> {
-    for (const [id, { message, opening }] of this.accounts) {
-      if (isFull(message, "message", now) && isFull(opening, "opening", now)) this.accounts.delete(id);
+    for (const [id, { message, opening, hint }] of this.accounts) {
+      if (isFull(message, "message", now) && isFull(opening, "opening", now) && isFull(hint, "hint", now)) this.accounts.delete(id);
     }
-    const own = { message: createTokenBucket(LIMITS.message.burst, now), opening: createTokenBucket(LIMITS.opening.burst, now) };
+    const full = (limit: Limit): TokenBucket => createTokenBucket(LIMITS[limit].burst, now);
+    const own = { message: full("message"), opening: full("opening"), hint: full("hint") };
     this.accounts.set(userId, own);
     return own;
   }
@@ -113,23 +115,17 @@ export class LeagueGateway implements GatewayExtension {
   }
 
   private async act(link: ExtensionLink, userId: string, request: league.ClientMessage): Promise<league.LeagueErrorCode | undefined> {
-    const { service } = this.deps;
-    /** Two devices may give the same name to different requests, and the table would take the second for a copy. */
-    const ofDevice = (requestId: string): string => `${link.clientId}:${requestId}`;
     switch (request.type) {
       case "LEAGUE_OPEN":
         return this.limits.allows(userId, "opening") ? this.open(link, userId) : "rate_limited";
       case "LEAGUE_LEAVE":
         return this.leave(link, userId);
-      case "LEAGUE_BID": {
-        const { requestId, turnId, bid } = request;
-        return codeOf(await service.command(userId, { type: "bid", requestId: ofDevice(requestId), turnId, bid }));
-      }
-      case "LEAGUE_MOVE": {
-        const { requestId, turnId, move } = request;
-        return codeOf(await service.command(userId, { type: "move", requestId: ofDevice(requestId), turnId, tile: move.tile, declaredNumber: move.declaredNumber }));
-      }
+      case "LEAGUE_HINT":
+        if (!this.limits.allows(userId, "hint")) return "rate_limited";
     }
+    // Two devices may give the same name to different requests, and the table would take the second for a copy.
+    const turn = { requestId: `${link.clientId}:${request.requestId}`, turnId: request.turnId };
+    return codeOf(await this.deps.service.command(userId, { ...turn, ...actionIn(request) }));
   }
 
   /** The device is at the table from now on, also when it has to ask again. */
@@ -172,6 +168,22 @@ export class LeagueGateway implements GatewayExtension {
 const named = z.object({ requestId: z.string().max(maxIdentifierLength).optional().catch(undefined) });
 
 const frameOf = (message: league.ServerMessage): string => JSON.stringify(message);
+
+/** What a page asks for in its turn. */
+type TurnRequest = Exclude<league.ClientMessage, { readonly type: "LEAGUE_OPEN" | "LEAGUE_LEAVE" }>;
+
+function actionIn(request: TurnRequest): LeagueAction {
+  switch (request.type) {
+    case "LEAGUE_BID":
+      return { type: "bid", bid: request.bid };
+    case "LEAGUE_MOVE":
+      return { type: "move", ...request.move };
+    case "LEAGUE_OPEN_EYE":
+      return { type: "eye", seat: request.seat, back: request.back };
+    case "LEAGUE_HINT":
+      return { type: "hint" };
+  }
+}
 
 /** The game's own words for a turn that is not the one the page saw, or not the person's. */
 const STALE = ["turn_not_started", "turn_id_mismatch", "wrong_player"];

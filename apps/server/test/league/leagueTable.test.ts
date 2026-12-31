@@ -1,14 +1,27 @@
 import { autoChooser, legalMoves, playToEnd } from "@domino-poker/core/multiplayer";
+import { LIGHTNING_SHOWN_MS } from "@domino-poker/shared";
 import { describe, expect, it, vi } from "vitest";
 
 import { LeagueTable, type OpenRun } from "../../src/league/LeagueTable.js";
+import { RoomEngine } from "../../src/rooms/RoomEngine.js";
 import { noopTurnTimerScheduler } from "../../src/timers/TurnTimerScheduler.js";
 import { namesIn } from "../cup/secrecy.js";
-import { actionsIn, BID, DAY, isPersonsTurn, NEW_RUN, PACE, RunInMemory, TableWorld, type Trouble } from "./tableWorld.js";
+import { actionsIn, BID, DAY, HELPED_RUN, helpIn, HINTS, isPersonsTurn, movesOf, NEW_RUN, PACE, RunInMemory, TableWorld, type Trouble } from "./tableWorld.js";
 
 vi.setConfig({ testTimeout: 60_000 });
 
 const ACTIONS = 7 * (4 + 28);
+/** What `helpIn` takes in a whole game. */
+const PRESSES = 7;
+const ALL_HINTS = 7 * HINTS;
+
+/** A page of somebody without help, and of one with all of it. */
+const alone = (run: OpenRun = NEW_RUN): TableWorld => new TableWorld(new RunInMemory(run));
+const helped = (keeper = new RunInMemory(HELPED_RUN)): TableWorld => new TableWorld(keeper, DAY, helpIn);
+const PEOPLE = [
+  ["without help", alone, ACTIONS],
+  ["with all the help there is", helped, ACTIONS + PRESSES + ALL_HINTS]
+] as const;
 
 /** The same table made anew from what is saved, in a process that knows nothing else. */
 const rebuilt = (run: OpenRun, day = DAY): LeagueTable =>
@@ -21,17 +34,17 @@ const played = async (world: TableWorld, done?: Parameters<TableWorld["play"]>[0
 };
 
 describe("a table of the league after a crash", () => {
-  it("at every single action shows what it showed before", async () => {
-    const { seen } = await played(new TableWorld());
+  it.each(PEOPLE)("at every single action shows what it showed before: %s", async (_who, sitDown, actions) => {
+    const { seen } = await played(sitDown());
     const afterAnAction = seen.filter(({ saved }, n) => n > 0 && saved.rev > seen[n - 1]!.saved.rev);
 
-    expect(afterAnAction).toHaveLength(ACTIONS);
+    expect(afterAnAction).toHaveLength(actions);
     for (const { view, saved } of afterAnAction) expect(rebuilt(saved as OpenRun).view()).toStrictEqual(view);
   });
 
-  it("at every new view goes on as if nothing had happened", async () => {
-    const undisturbed = await played(new TableWorld());
-    const world = new TableWorld();
+  it.each(PEOPLE)("at every new view goes on as if nothing had happened: %s", async (_who, sitDown) => {
+    const undisturbed = await played(sitDown());
+    const world = sitDown();
     await world.reopen();
     while (world.view.phase !== "gameEnd") {
       const { length } = world.story();
@@ -69,6 +82,116 @@ describe("a table of the league after a crash", () => {
     expect(() => rebuilt({ ...run, actions: ["b9"] })).toThrow("no action");
     expect(() => rebuilt(run, { ...DAY, seed: "another" })).toThrow("does not fit");
     expect(() => rebuilt(run, { ...DAY, dealers: [1, 2, 3, 0, 1, 2, 3] })).toThrow("does not fit");
+  });
+});
+
+describe("the help the person has bought", () => {
+  /** The person's turn to lead or follow in the first trick. */
+  const atOwnMove = async (keeper = new RunInMemory(HELPED_RUN)): Promise<TableWorld> => played(new TableWorld(keeper), ({ view }) => isPersonsTurn(view) && view.phase === "playing");
+
+  it("a hint used is still used after the table was made anew", async () => {
+    const world = await atOwnMove();
+    expect(await world.say({ type: "hint" })).toEqual({ ok: true });
+    expect(world.view).toMatchObject({ hintsUsed: 1, isHinted: true });
+
+    const { view } = world;
+    await world.reopen();
+    expect(world.view).toStrictEqual(view);
+    // And with no hint more in the round, whichever table is asked.
+    await world.act();
+    await world.play(({ view: next }) => isPersonsTurn(next));
+    const turn = { requestId: "one more", turnId: world.view.turnId! };
+    expect(await world.table.command({ ...turn, type: "hint", perRound: 1 })).toEqual({ ok: false, reason: "refused", code: "no_hint_left" });
+    expect(world.view).toMatchObject({ hintsUsed: 1 });
+    expect(world.view.isHinted).toBeUndefined();
+  });
+
+  it("a turn has one hint, however often it is asked for", async () => {
+    const keeper = new RunInMemory(HELPED_RUN);
+    const world = await atOwnMove(keeper);
+    const { length } = keeper.saves;
+    await Promise.all([world.say({ type: "hint" }), world.say({ type: "hint" })]);
+    await world.reopen();
+    expect(await world.say({ type: "hint" })).toEqual({ ok: true });
+    expect(world.view.hintsUsed).toBe(1);
+    expect(keeper.saves).toHaveLength(length + 1);
+  });
+
+  it("there is no hint for a bid, nor in a turn that is not open or not the person's", async () => {
+    const keeper = new RunInMemory(HELPED_RUN);
+    const world = await played(new TableWorld(keeper), ({ view }) => isPersonsTurn(view));
+    expect(world.view.phase).toBe("bidding");
+    expect(await world.say({ type: "hint" })).toEqual({ ok: false, reason: "refused", code: "action_not_allowed" });
+    const stale = { ok: false, reason: "refused", code: "turn_id_mismatch" };
+    expect(await world.table.command({ type: "hint", requestId: "r", turnId: "turn-1", perRound: HINTS })).toEqual(stale);
+    await world.play(({ view }) => view.phase === "playing" && view.turnId !== undefined && !isPersonsTurn(view));
+    expect(await world.say({ type: "hint" })).toEqual(stale);
+    expect(keeper.run.hints).toEqual([]);
+  });
+
+  it("a press shows the tile in the same turn, and one is all there is in a round", async () => {
+    const keeper = new RunInMemory(HELPED_RUN);
+    const world = await atOwnMove(keeper);
+    const { turnId } = world.view;
+    const press = { type: "eye", requestId: "press", turnId: turnId!, seat: 2, back: 0 } as const;
+    expect(await Promise.all([world.table.command(press), world.table.command(press)])).toEqual([{ ok: true }, { ok: true }]);
+
+    const { view } = world;
+    expect(view).toMatchObject({ turnId, ownEye: "spent", eyed: [0, 0, 1, 0], eyeTiles: [{ seat: 2 }] });
+    expect(keeper.run.actions.filter((word) => word.startsWith("e"))).toEqual(["e20"]);
+    expect(world.clock.pendingTimers()).toBe(0);
+    await world.reopen();
+    expect(world.view).toStrictEqual(view);
+    expect(world.clock.pendingTimers()).toBe(0);
+    expect(await world.say({ type: "eye", seat: 1, back: 0 })).toEqual({ ok: false, reason: "refused", code: "used" });
+    expect(await world.act()).toEqual({ ok: true });
+  });
+
+  it("who began without the Eye or Lightning has none", async () => {
+    const world = await played(alone());
+    const words = world.seen.flatMap(({ view }) => Object.keys(view));
+    for (const field of ["ownEye", "eyeTiles", "eyed", "chargedTile", "revealed", "hintsUsed", "isHinted"]) expect(words).not.toContain(field);
+    const turn = await played(alone(), ({ view }) => isPersonsTurn(view));
+    expect(await turn.say({ type: "eye", seat: 1, back: 0 })).toEqual({ ok: false, reason: "refused", code: "no_eye" });
+  });
+
+  it("the same back tells everybody of the group the same tile, and on another day another", async () => {
+    const opened = async (run: OpenRun, day = DAY): Promise<readonly string[]> => {
+      const names: string[] = [];
+      for (const back of [0, 1, 2, 3, 4, 5, 6]) {
+        const world = await new TableWorld(new RunInMemory({ ...run, actions: ["b1", "b1", "b1"] }), day).reopen();
+        await world.tick();
+        await world.say({ type: "eye", seat: 3, back });
+        names.push(...namesIn(world.view.eyeTiles));
+      }
+      expect(new Set(names).size).toBe(7);
+      return names;
+    };
+    const mine = await opened({ ...HELPED_RUN, lightning: false });
+    // Games that have begun lie in the database: another order in a new release would change what was seen in them.
+    expect(mine).toEqual(["1-2", "0-2", "0-0", "5-5", "6-6", "0-1", "0-3"]);
+    expect(await opened({ ...HELPED_RUN, userId: "a mate of the group" })).toEqual(mine);
+    expect(await opened(HELPED_RUN, { ...DAY, seed: "0dd5".repeat(16) })).not.toEqual(mine);
+  });
+
+  it("which tile is charged follows from the day, so a new release changes no game that has begun", async () => {
+    const { seen } = await played(helped());
+    const { view } = seen.find((one) => one.view.chargedTile !== undefined)!;
+    expect([view.currentRound, ...namesIn(view.chargedTile)]).toEqual([1, "2-6"]);
+  });
+
+  it("a tile that Lightning turned up is shown before a bot moves", async () => {
+    const world = helped();
+    await world.reopen();
+    const waits: number[] = [];
+    let struckAt: number | undefined;
+    await world.play(({ view, clock, seen }) => {
+      const before = seen.at(-2)?.view;
+      if (view.revealed !== undefined && before?.revealed === undefined && before !== view) struckAt ??= clock.now();
+      else if (struckAt !== undefined && waits.length === 0 && view.currentTrick.length + view.completedTricks.length > before!.currentTrick.length + before!.completedTricks.length) waits.push(clock.now() - struckAt);
+      return waits.length > 0;
+    });
+    expect(waits).toEqual([LIGHTNING_SHOWN_MS]);
   });
 });
 
@@ -129,13 +252,39 @@ describe("a table of the league saves before it shows", () => {
     expect(world.view.players[1]!.bid).toBeGreaterThanOrEqual(0);
   });
 
+  it("what is asked while a hint or a press is being saved", async () => {
+    const keeper = new Slow({ ...HELPED_RUN, actions: ["b1", "b1", "b1", "b1"] });
+    const world = await new TableWorld(keeper).reopen();
+    await world.tick();
+    const view = world.view;
+    expect(view.phase).toBe("playing");
+    const done = [world.say({ type: "hint" }), world.say({ type: "eye", seat: 1, back: 0 }), world.say({ type: "move", tile: view.hand[0]!, declaredNumber: view.hand[0]!.side1 })];
+    const shown: unknown[] = [];
+    for (let n = 0; n < done.length; n += 1) {
+      await nextLoop();
+      expect(keeper.saves).toHaveLength(n + 1);
+      const { hintsUsed = 0, eyeTiles = [], hand } = world.view;
+      shown.push([hintsUsed, eyeTiles.length, hand.length]);
+      keeper.answer!();
+    }
+    expect(await Promise.all(done)).toEqual([{ ok: true }, { ok: true }, { ok: true }]);
+    expect(shown).toEqual([
+      [0, 0, 7],
+      [1, 0, 7],
+      [1, 1, 7]
+    ]);
+    expect(world.view.hand).toHaveLength(6);
+    expect(world.losses).toEqual([]);
+  });
+
   it("and shows nothing any more when it is closed in the middle of a save", async () => {
     const keeper = new Slow();
     const world = await atOwnBid(keeper);
     const { length } = world.seen;
     const answer = world.say({ type: "bid", bid: BID });
-    world.table.dispose();
     await nextLoop();
+    expect(keeper.saves).toHaveLength(1);
+    world.table.dispose();
     keeper.answer!();
 
     expect(await answer).toEqual({ ok: false, reason: "closed" });
@@ -146,9 +295,39 @@ describe("a table of the league saves before it shows", () => {
     expect(keeper.saves).toHaveLength(1);
   });
 
+  it("nor a hint", async () => {
+    const keeper = new Slow({ ...HELPED_RUN, actions: ["b1", "b1", "b1", "b1"] });
+    const world = await new TableWorld(keeper).reopen();
+    await world.tick();
+    const { length } = world.seen;
+    const answer = world.say({ type: "hint" });
+    await nextLoop();
+    expect(keeper.saves).toHaveLength(1);
+    world.table.dispose();
+    keeper.answer!();
+    expect(await answer).toEqual({ ok: false, reason: "closed" });
+    expect(world.seen).toHaveLength(length);
+  });
+
+  it("and goes on after a request the game broke off at", async () => {
+    const world = await atOwnBid(new RunInMemory());
+    const dispatch = vi.spyOn(RoomEngine.prototype, "dispatch").mockImplementationOnce(() => {
+      throw new Error("broken off");
+    });
+    const broken = world.say({ type: "bid", bid: BID });
+    const next = world.say({ type: "bid", bid: BID });
+    await expect(broken).rejects.toThrow("broken off");
+    expect(await next).toEqual({ ok: true });
+    dispatch.mockRestore();
+  });
+
   it("and tells of no loss when it was closed before the save failed", async () => {
-    const world = await atOwnBid(new RunInMemory(NEW_RUN, () => "not written"));
+    const keeper = new RunInMemory(NEW_RUN, () => "not written");
+    const world = await atOwnBid(keeper);
     const answer = world.say({ type: "bid", bid: BID });
+    // The save has begun and nobody has heard yet how it went.
+    await Promise.resolve();
+    expect(keeper.saves).toHaveLength(1);
     world.table.dispose();
     expect(await answer).toEqual({ ok: false, reason: "closed" });
     expect(world.losses).toEqual([]);
@@ -225,15 +404,21 @@ describe("a whole game at a table of the league", () => {
     expect(keeper.saves).toHaveLength(ACTIONS);
   });
 
-  it("with a store that fails now and then, shows no move that is not saved, and loses none", async () => {
-    const undisturbed = await played(new TableWorld());
+  it.each<[string, typeof helped, OpenRun]>([
+    ["", (keeper) => new TableWorld(keeper), NEW_RUN],
+    [", nor a press or a hint", helped, HELPED_RUN]
+  ])("with a store that fails now and then, shows no move that is not saved, and loses none%s", async (_what, sitDown, run) => {
+    const undisturbed = await played(sitDown(new RunInMemory(run)));
     // Every third save goes wrong, each time in the next of the three ways.
     const troubles: readonly Trouble[] = ["not written", "not answered", "overtaken"];
-    const keeper = new RunInMemory(NEW_RUN, (nr) => (nr % 3 === 0 ? troubles[(nr / 3) % 3] : undefined));
-    const world = await played(new TableWorld(keeper));
+    const keeper = new RunInMemory(run, (nr) => (nr % 3 === 0 ? troubles[(nr / 3) % 3] : undefined));
+    const world = await played(sitDown(keeper));
 
     expect(world.losses.length).toBeGreaterThan(75);
-    for (const { view, saved } of world.seen) expect(saved.actions).toHaveLength(actionsIn(view));
+    for (const { view, saved } of world.seen) {
+      expect(movesOf(saved.actions)).toHaveLength(actionsIn(view));
+      expect(saved.hints.filter((word) => word.startsWith(`r${view.currentRound}t`))).toHaveLength(view.hintsUsed ?? 0);
+    }
     expect(world.story()).toEqual(undisturbed.story());
     expect(keeper.run).toMatchObject({ state: "finished", points: undisturbed.view.players[0]!.totalScore });
   });

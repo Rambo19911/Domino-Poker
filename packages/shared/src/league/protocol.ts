@@ -5,12 +5,12 @@
  * A page is at the table of its account from `LEAGUE_OPEN` to `LEAGUE_LEAVE` or the end of its connection, together with
  * all other devices of the account that are. Each of them is told every change as the whole view, so nothing has to be
  * asked for again: after a break the page opens once more. What a page asks for shows in such a message, or it is
- * answered with `LEAGUE_ERROR`; a copy of a bid or a move that has counted already is not answered.
+ * answered with `LEAGUE_ERROR`; a copy of what has counted already is not answered.
  */
 import type { PlayerSnapshot } from "@domino-poker/core/multiplayer";
 import { z } from "zod";
 
-import { submitBidSchema, submitMoveSchema, tileSchema } from "../clientMessages.js";
+import { openEyeSchema, requestHintSchema, submitBidSchema, submitMoveSchema, tileSchema } from "../clientMessages.js";
 
 /** What a page names in HELLO `capabilities` to be sent these messages. */
 export const LEAGUE_CAPABILITY = "league1";
@@ -27,9 +27,13 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("LEAGUE_OPEN"), requestId }),
   /** The page looks at the table no more. The game waits. */
   z.object({ type: z.literal("LEAGUE_LEAVE") }),
-  /** A bid and a move are those of the rooms, but name no table: an account has one. `turnId` is the turn the page saw. */
+  /** These four are those of the rooms, but name no table: an account has one. `turnId` is the turn the page saw. */
   submitBidSchema.omit({ roomId: true }).extend({ type: z.literal("LEAGUE_BID") }),
-  submitMoveSchema.omit({ roomId: true }).extend({ type: z.literal("LEAGUE_MOVE") })
+  submitMoveSchema.omit({ roomId: true }).extend({ type: z.literal("LEAGUE_MOVE") }),
+  /** A press with Crystal Eye in the own turn, which goes on. The next table has the tile in `eyeTiles`. */
+  openEyeSchema.omit({ roomId: true }).extend({ type: z.literal("LEAGUE_OPEN_EYE") }),
+  /** Asks the Sage about the tile to play. When the next table says `isHinted`, the page works the tile out by itself. */
+  requestHintSchema.omit({ roomId: true }).extend({ type: z.literal("LEAGUE_HINT") })
 ]);
 
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
@@ -38,11 +42,13 @@ export type ClientMessage = z.infer<typeof clientMessageSchema>;
 
 const whole = z.number().int();
 const pip = tileSchema.shape.side1;
+const tilesOfSeats = z.array(z.object({ seat: openEyeSchema.shape.seat, tile: tileSchema })).readonly();
 const tricks = z.array(z.object({ tile: tileSchema, playerIndex: whole, declaredNumber: pip.optional() })).readonly();
 
 /**
  * The table as the person sees it, always in seat 0: `PlayerSnapshot` of the game says what each field is. A move has no
- * clock, so there is no deadline. The names of the seats are the table's own; the page puts those people read.
+ * clock, so there is no deadline. The names of the seats are the table's own; the page puts those people read. `ownEyed`
+ * is not here: nobody else at the table has Crystal Eye.
  */
 const view = z.object({
   gameId: z.string(),
@@ -82,7 +88,17 @@ const view = z.object({
     .readonly(),
   eventSeq: whole,
   turnId: z.string().optional(),
-  hand: z.array(tileSchema).readonly()
+  hand: z.array(tileSchema).readonly(),
+  revealed: tilesOfSeats.optional(),
+  chargedTile: tileSchema.optional(),
+  eyed: z.tuple([whole, whole, whole, whole]).readonly().optional(),
+  eyeTiles: tilesOfSeats.optional(),
+  /** Missing for who began the game without the Eye. */
+  ownEye: z.enum(["waiting", "ready", "spent"]).optional(),
+  /** How many hints of the Sage were used in this round; missing for none. How many there are in all, `hintsPerRound` tells. */
+  hintsUsed: whole.optional(),
+  /** The turn that is open has its hint: the page may show it again, after a reload or a press too, and it costs no other. */
+  isHinted: z.literal(true).optional()
 }) satisfies z.ZodType<Omit<PlayerSnapshot, "deadlineAt">>;
 
 export const leagueErrorCodes = [
@@ -95,11 +111,11 @@ export const leagueErrorCodes = [
   "counting",
   /** The database does not answer. The page asks again after a while. */
   "unavailable",
-  /** The bid or move was for a turn that is over, or is not the person's. */
+  /** What was asked is for a turn that is over, or is not the person's. */
   "stale_turn",
-  /** The rules do not take the bid or move. */
+  /** The rules do not take it: a bid or a move, a press without the Eye or a second one, a hint more than the account has. */
   "refused",
-  /** There is no table any more, or it is being opened again. `LEAGUE_OPEN` shows whether the bid or move has counted. */
+  /** There is no table any more, or it is being opened again. `LEAGUE_OPEN` shows whether what was asked has counted. */
   "closed"
 ] as const;
 export type LeagueErrorCode = (typeof leagueErrorCodes)[number];

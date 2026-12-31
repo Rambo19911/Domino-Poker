@@ -807,7 +807,10 @@ const leagueModule = mountLeague({
   databaseUrl: config.databaseUrl,
   clock,
   createScheduler: () => new SystemTurnTimerScheduler({ clock }),
-  pace: { botPaceMs: config.botPaceMs, trickPauseMs: config.trickPauseMs }
+  pace: { botPaceMs: config.botPaceMs, trickPauseMs: config.trickPauseMs },
+  lightningOwners: whoOwnsLightning,
+  eyeOwners: whoHasTheEye,
+  listOwnedItems: wallet ? (userId) => wallet.listOwnedItems(userId) : undefined
 });
 if (leagueModule) {
   gateway.attach(leagueModule.extension);

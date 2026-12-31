@@ -1,12 +1,13 @@
 import { league } from "@domino-poker/shared";
 
-import { LeagueService, type LeagueOpening, type LeagueServiceDeps } from "../../src/league/LeagueService.js";
+import { LeagueService, type LeagueAction, type LeagueOpening, type LeagueServiceDeps } from "../../src/league/LeagueService.js";
 import type { Joining, LeagueDay, LeagueGroup, LeagueRun, RunSave, RunStart } from "../../src/league/LeagueStore.js";
 import type { LeagueTableOutcome, LeagueTableView } from "../../src/league/LeagueTable.js";
 import type { LeagueStanding } from "../../src/league/LeagueTables.js";
+import { lightningOwners } from "../../src/store/lightning.js";
 import { FakeClock } from "../cup/fakeClock.js";
 import { on } from "./leagueWorld.js";
-import { actFor, DAY, isPersonsTurn, PACE, RunInMemory } from "./tableWorld.js";
+import { actFor, DAY, isPersonsTurn, PACE, RunInMemory, type PersonsHelp } from "./tableWorld.js";
 
 export type ServiceStore = LeagueServiceDeps["store"];
 export type StoreCall = keyof ServiceStore;
@@ -61,6 +62,11 @@ export class ServiceWorld {
   readonly told: { readonly userId: string; readonly standing: LeagueStanding }[] = [];
   readonly logs: string[] = [];
   readonly calls: StoreCall[] = [];
+  /** What each account has bought, by account; and who is in a team that has Crystal Eye. */
+  readonly bought = new Map<string, readonly string[]>();
+  readonly withEye = new Set<string>();
+  /** What the person does before the bid or the move of a turn. */
+  help: (view: LeagueTableView) => PersonsHelp | undefined = () => undefined;
   /** Runs before each call of the store: what it throws or waits for, the call throws or waits for. */
   before: (call: StoreCall) => Promise<void> | void = () => undefined;
   /** How late the timers are. */
@@ -82,6 +88,9 @@ export class ServiceWorld {
       clock: this.now,
       createScheduler: this.clock.createScheduler,
       pace: PACE,
+      lightningOwners: lightningOwners(async (userId) => this.boughtBy(userId)),
+      eyeOwners: async (userIds) => new Map(userIds.filter((userId) => this.withEye.has(userId)).map((userId) => [userId, "a-team"])),
+      listOwnedItems: async (userId) => this.boughtBy(userId),
       tell: (userId, standing) => {
         this.told.push({ userId, standing });
         tell(userId, standing);
@@ -123,9 +132,15 @@ export class ServiceWorld {
     await this.pass(this.clock.nextFireAt()! - this.clock.now());
   }
 
-  /** The person's bid or move. */
+  /** The person's bid or move, or what comes before it. */
   act(userId: string, view: LeagueTableView): Promise<LeagueTableOutcome> {
-    return actFor(view, (action) => this.service.command(userId, { requestId: `r${(this.requests += 1)}`, turnId: view.turnId!, ...action }));
+    const say = (action: LeagueAction): Promise<LeagueTableOutcome> => this.service.command(userId, { requestId: `r${(this.requests += 1)}`, turnId: view.turnId!, ...action });
+    const help = this.help(view);
+    return help === undefined ? actFor(view, say) : say(help);
+  }
+
+  private boughtBy(userId: string): readonly string[] {
+    return this.bought.get(userId) ?? [];
   }
 
   /** The account plays until `done`, or until it has no table any more. */

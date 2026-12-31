@@ -1,9 +1,11 @@
 import type { GatewayExtension } from "../net/GatewayExtension.js";
 import type { Pace } from "../rooms/pacing.js";
 import { isPostgresDatabaseUrl } from "../storage/index.js";
+import { NO_OWNERS } from "../store/lightning.js";
+import { NO_TEAMS } from "../teams/eyeTeams.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import { LeagueGateway } from "./leagueGateway.js";
-import { LeagueService } from "./LeagueService.js";
+import { LeagueService, type LeagueHelp } from "./LeagueService.js";
 import { PostgresLeagueStore } from "./PostgresLeagueStore.js";
 
 export interface LeagueModule {
@@ -20,13 +22,36 @@ export interface MountLeagueOptions {
   readonly createScheduler: () => TurnTimerScheduler;
   /** The tempo of the bots: the rooms' own. */
   readonly pace: Pace;
+  /** Who plays with Lightning; without it nobody does. */
+  readonly lightningOwners?: LeagueHelp["lightningOwners"] | undefined;
+  /** The same for Crystal Eye. */
+  readonly eyeOwners?: LeagueHelp["eyeOwners"] | undefined;
+  /** What an account has bought; without it nobody has a hint of the Sage. */
+  readonly listOwnedItems?: LeagueHelp["listOwnedItems"] | undefined;
 }
 
 /** The weekly league of this process. It has no SQLite store: without PostgreSQL there is none, and nothing is built. */
-export function mountLeague({ databaseUrl, clock, createScheduler, pace }: MountLeagueOptions): LeagueModule | undefined {
+export function mountLeague({
+  databaseUrl,
+  clock,
+  createScheduler,
+  pace,
+  lightningOwners = async () => NO_OWNERS,
+  eyeOwners = async () => NO_TEAMS,
+  listOwnedItems = async () => []
+}: MountLeagueOptions): LeagueModule | undefined {
   if (!isPostgresDatabaseUrl(databaseUrl)) return undefined;
   const store = PostgresLeagueStore.open(databaseUrl);
-  const service = new LeagueService({ store, clock, createScheduler, pace, tell: (userId, standing) => extension.tell(userId, standing) });
+  const service = new LeagueService({
+    store,
+    clock,
+    createScheduler,
+    pace,
+    lightningOwners,
+    eyeOwners,
+    listOwnedItems,
+    tell: (userId, standing) => extension.tell(userId, standing)
+  });
   const extension: LeagueGateway = new LeagueGateway({ service, clock });
   return {
     extension,

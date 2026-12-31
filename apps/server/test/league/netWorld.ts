@@ -102,7 +102,9 @@ export class LeaguePage {
   act(action: PersonsAction, turnId = this.view().turnId!): string {
     const requestId = `act-${(this.requests += 1)}`;
     if (action.type === "bid") this.say({ type: "LEAGUE_BID", requestId, turnId, bid: action.bid });
-    else this.say({ type: "LEAGUE_MOVE", requestId, turnId, move: { tile: action.tile, declaredNumber: action.declaredNumber } });
+    else if (action.type === "move") this.say({ type: "LEAGUE_MOVE", requestId, turnId, move: { tile: action.tile, declaredNumber: action.declaredNumber } });
+    else if (action.type === "eye") this.say({ type: "LEAGUE_OPEN_EYE", requestId, turnId, seat: action.seat, back: action.back });
+    else this.say({ type: "LEAGUE_HINT", requestId, turnId });
     return requestId;
   }
 

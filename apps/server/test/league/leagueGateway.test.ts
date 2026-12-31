@@ -7,7 +7,7 @@ import { GATEWAY_CLOSE } from "../../src/net/gatewayEvents.js";
 import type { ExtensionLink } from "../../src/net/GatewayExtension.js";
 import { dayName, on } from "./leagueWorld.js";
 import { NetWorld } from "./netWorld.js";
-import { BID, DAY, isPersonsTurn } from "./tableWorld.js";
+import { BID, DAY, isPersonsTurn, type PersonsHelp } from "./tableWorld.js";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -231,6 +231,55 @@ describe("what a page of the league is answered", () => {
     expect(world.store.run(ANN, TODAY)!.rev).toBe(rev);
   });
 
+  it("a hint and a press show in the next table on every device, and what there is no more of is refused to who asked", async () => {
+    const world = new NetWorld();
+    world.server.bought.set(ANN, ["bot.sage.apprentice"]);
+    world.server.withEye.add(ANN);
+    const [page, other] = [await world.seated(ANN), await world.seated(ANN)];
+    await world.play(page, (view) => isPersonsTurn(view) && view.phase === "playing");
+    const { turnId } = page.view();
+    expect(page.view().ownEye).toBe("ready");
+    const ask = async (action: PersonsHelp): Promise<string> => {
+      const requestId = page.act(action);
+      await world.server.quiet();
+      return requestId;
+    };
+
+    await ask({ type: "hint" });
+    expect(other.view()).toMatchObject({ turnId, hintsUsed: 1, isHinted: true });
+    await ask({ type: "eye", seat: 2, back: 6 });
+    expect(other.view()).toMatchObject({ turnId, hintsUsed: 1, isHinted: true, ownEye: "spent", eyeTiles: [{ seat: 2 }] });
+    expect(other.last()).toEqual(page.last());
+    expect(world.store.run(ANN, TODAY)).toMatchObject({ actions: expect.arrayContaining(["e26"]), hints: ["r1t1"] });
+
+    const { length } = other.frames();
+    const again = await ask({ type: "eye", seat: 2, back: 0 });
+    expect(page.last()).toEqual({ type: "LEAGUE_ERROR", requestId: again, code: "refused" });
+    expect(other.frames()).toHaveLength(length);
+    await page.takeTurn(() => world.server.quiet());
+    const late = page.act({ type: "hint" }, turnId);
+    await world.server.quiet();
+    expect(page.last()).toEqual({ type: "LEAGUE_ERROR", requestId: late, code: "stale_turn" });
+    await world.play(page, isPersonsTurn);
+    const second = await ask({ type: "hint" });
+    expect(page.last()).toEqual({ type: "LEAGUE_ERROR", requestId: second, code: "refused" });
+    expect(page.view().isHinted).toBeUndefined();
+  });
+
+  it("a hint is unavailable while nobody can say what the account has bought, and none is used", async () => {
+    const world = new NetWorld();
+    const page = await world.seated(ANN);
+    await world.play(page, (view) => isPersonsTurn(view) && view.phase === "playing");
+    vi.spyOn(world.server.bought, "get").mockImplementation(() => {
+      throw new Error(`could not read ${ANN}`);
+    });
+    const requestId = page.act({ type: "hint" });
+    await world.server.quiet();
+    expect(page.last()).toEqual({ type: "LEAGUE_ERROR", requestId, code: "unavailable" });
+    expect(world.logs).toEqual(["[league] LEAGUE_HINT failed (Error)"]);
+    expect(world.store.run(ANN, TODAY)!.hints).toEqual([]);
+  });
+
   it("a bid in the turn of a bot is as late as one for a turn that is over", async () => {
     const world = new NetWorld();
     const page = await world.seated(ANN);
@@ -267,7 +316,10 @@ describe("what a page of the league is answered", () => {
       { type: "LEAGUE_OPEN", requestId: "r".repeat(129) },
       { type: "LEAGUE_NOTHING", requestId },
       { type: "LEAGUE_BID", requestId, turnId: "turn-1", bid: 8 },
-      { type: "LEAGUE_MOVE", requestId, turnId: "turn-1", move: { tile: { side1: 7, side2: 0 } } }
+      { type: "LEAGUE_MOVE", requestId, turnId: "turn-1", move: { tile: { side1: 7, side2: 0 } } },
+      { type: "LEAGUE_OPEN_EYE", requestId, turnId: "turn-1", seat: 4, back: 0 },
+      { type: "LEAGUE_OPEN_EYE", requestId, turnId: "turn-1", seat: 1, back: 7 },
+      { type: "LEAGUE_HINT", requestId }
     ];
     for (const message of nonsense) page.say(message);
     await world.server.quiet();
@@ -300,6 +352,26 @@ describe("how often an account may ask", () => {
     await world.server.quiet();
     expect(codesOf(again)).toEqual(["rate_limited", "rate_limited"]);
     expect(again.tables().length).toBeGreaterThan(0);
+  });
+
+  it("five hints at once, then one in two seconds, on all its devices together", async () => {
+    const world = new NetWorld();
+    const pages = [await world.page(ANN), await world.page(ANN)] as const;
+    const limited = (): number => pages.flatMap((page) => page.errors()).filter(({ code }) => code === "rate_limited").length;
+    for (let n = 0; n < 3; n += 1) for (const page of pages) page.act({ type: "hint" }, "turn-1");
+    await world.server.quiet();
+    expect(limited()).toBe(1);
+
+    // All else the account sends is full again by then: somebody who comes does not make the server forget the hints.
+    await world.server.pass(1_999);
+    (await world.page(BOB)).act({ type: "hint" }, "turn-1");
+    pages[0].act({ type: "hint" }, "turn-1");
+    await world.server.quiet();
+    expect(limited()).toBe(2);
+    await world.server.pass(1);
+    pages[1].act({ type: "hint" }, "turn-1");
+    await world.server.quiet();
+    expect(limited()).toBe(2);
   });
 
   it("sixty messages at once, then twenty in a second, on all its devices together", async () => {

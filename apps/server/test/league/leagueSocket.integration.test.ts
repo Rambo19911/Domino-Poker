@@ -12,7 +12,7 @@ import { describeIfPostgres } from "../cup/pgSchema.js";
 import { namesIn } from "../cup/secrecy.js";
 import { dayName, LeagueWorld, on } from "./leagueWorld.js";
 import { gatewayWith, LeaguePage } from "./netWorld.js";
-import { actionsIn, isPersonsTurn } from "./tableWorld.js";
+import { actionsIn, helpIn, isPersonsTurn, movesOf } from "./tableWorld.js";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 
@@ -68,7 +68,16 @@ describeIfPostgres("the league over a real socket (real PostgreSQL)", () => {
     await world.accounts(["ann", "bob"]);
     const databaseUrl = new URL(world.url);
     databaseUrl.searchParams.set("application_name", OWN_NAME);
-    mounted = mountLeague({ databaseUrl: String(databaseUrl), clock, createScheduler, pace: { botPaceMs: 800, trickPauseMs: 1_700 } })!;
+    mounted = mountLeague({
+      databaseUrl: String(databaseUrl),
+      clock,
+      createScheduler,
+      pace: { botPaceMs: 800, trickPauseMs: 1_700 },
+      // Ann has all that helps in a game, and Bob nothing.
+      lightningOwners: async () => new Set(["ann"]),
+      eyeOwners: async () => new Map([["ann", "her team"]]),
+      listOwnedItems: async (userId) => (userId === "ann" ? ["bot.sage.the-sage"] : [])
+    })!;
     const gateway = gatewayWith(mounted.extension, () => Date.now());
     const server = createHealthHttpServer();
     const sockets = attachWebSocketGateway(server, gateway);
@@ -97,12 +106,14 @@ describeIfPostgres("the league over a real socket (real PostgreSQL)", () => {
 
     while (page.last()!.type !== "LEAGUE_OVER") {
       const { length } = page.frames();
-      if (isPersonsTurn(page.view())) await page.takeTurn(until);
+      const help = isPersonsTurn(page.view()) ? helpIn(page.view()) : undefined;
+      if (help !== undefined) page.act(help);
+      if (help === undefined && isPersonsTurn(page.view())) await page.takeTurn(until);
       else await until(() => page.frames().length > length);
     }
     await until(() => second.last()?.type === "LEAGUE_OVER");
 
-    const [run] = await world.rows("SELECT state, points, actions FROM league_runs");
+    const [run] = await world.rows("SELECT state, points, actions, hints FROM league_runs");
     expect(run).toMatchObject({ state: "finished" });
     expect(page.last()).toEqual({ type: "LEAGUE_OVER", day: dayName(0), points: run!.points });
     expect(old.frames()).toEqual([]);
@@ -114,15 +125,27 @@ describeIfPostgres("the league over a real socket (real PostgreSQL)", () => {
 
     const [group] = await world.rows("SELECT g.id, g.seed AS week_seed, d.seed, d.dealers, d.bots FROM league_groups g JOIN league_days d ON d.group_id = g.id");
     expect(JSON.parse(String(group!.bots))).toEqual(bots);
-    const secrets = [group!.id, group!.week_seed, group!.seed, group!.dealers, ...Object.values(bots), "ann"].map(String);
-    const actions = JSON.parse(String(run!.actions)) as string[];
+    const secrets = [group!.id, group!.week_seed, group!.seed, group!.dealers, "ann"].map(String);
+    // As whole numbers: the clock in a frame may hold the same digits by chance.
+    const results = new RegExp(`(?<!\\d)(?:${Object.values(bots).join("|")})(?!\\d)`, "u");
+    expect(JSON.stringify({ bots })).toMatch(results);
+    const words = JSON.parse(String(run!.actions)) as string[];
+    const actions = movesOf(words);
     expect(actions).toHaveLength(7 * 32);
+    // One press and three hints a round.
+    expect(words).toHaveLength(7 * 33);
+    expect(JSON.parse(String(run!.hints))).toHaveLength(7 * 3);
     let hiddenTiles = 0;
+    let openTiles = 0;
     for (const device of [page, second]) {
-      for (const text of device.heard.filter((frame) => frame.includes(league.LEAGUE_MESSAGE_PREFIX))) for (const secret of secrets) expect(text).not.toContain(secret);
+      for (const text of device.heard.filter((frame) => frame.includes(league.LEAGUE_MESSAGE_PREFIX))) {
+        for (const secret of secrets) expect(text).not.toContain(secret);
+        expect(text).not.toMatch(results);
+      }
       for (const { view } of device.tables()) {
-        // What is still played in this round and is not in the own hand lies in the hands of the others.
-        const own = namesIn(view.hand);
+        // What is still played in this round, and is neither in the own hand nor open, lies hidden in the hands of the others.
+        const own = namesIn([view.hand, view.eyeTiles, view.revealed]);
+        openTiles += namesIn(view.eyeTiles).length;
         const toCome = actions.slice(actionsIn(view), view.currentRound * 32).filter((word) => word.startsWith("m"));
         const hidden = toCome.map((word) => [word[1], word[2]].sort().join("-")).filter((name) => !own.includes(name));
         expect(namesIn(view).filter((name) => hidden.includes(name))).toEqual([]);
@@ -130,6 +153,7 @@ describeIfPostgres("the league over a real socket (real PostgreSQL)", () => {
       }
     }
     expect(hiddenTiles).toBeGreaterThan(10_000);
+    expect(openTiles).toBeGreaterThan(100);
   });
 
   it("stopped in the middle of a game it writes nothing more and closes its connections, and the game waits", async () => {

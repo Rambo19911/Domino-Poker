@@ -1,9 +1,12 @@
-import { league } from "@domino-poker/shared";
+import { hintsPerRound, league } from "@domino-poker/shared";
 
 import { failureKind } from "../cup/failureKind.js";
+import type { LightningOwners } from "../store/lightning.js";
+import type { EyeOwners } from "../teams/eyeTeams.js";
 import type { TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
+import type { TableAction } from "./actions.js";
 import type { Joining, LeagueDay, LeagueRun, LeagueStore, RunStart } from "./LeagueStore.js";
-import type { LeagueTableCommand, LeagueTableOutcome } from "./LeagueTable.js";
+import type { LeagueTableOutcome, PersonsTurn } from "./LeagueTable.js";
 import { LeagueTables, waitAfter, type LeagueStanding, type LeagueTablesDeps } from "./LeagueTables.js";
 
 const DAY_MS = 86_400_000;
@@ -11,7 +14,19 @@ const DAY_MS = 86_400_000;
 /** `counting`: the week before is not closed yet. Nothing has begun, and the page asks again. `gone`: the account is deleted. */
 export type LeagueOpening = LeagueStanding | Exclude<Joining, { readonly status: "in" }>;
 
-export interface LeagueServiceDeps extends Pick<LeagueTablesDeps, "clock" | "createScheduler" | "pace" | "tell"> {
+/** What an account may do in its turn. How many hints it has, the server knows. */
+export type LeagueAction = TableAction | { readonly type: "hint" };
+export type LeagueCommand = PersonsTurn & LeagueAction;
+
+/** Who has what helps in a game, asked as every other kind of table asks it. */
+export interface LeagueHelp {
+  readonly lightningOwners: LightningOwners;
+  readonly eyeOwners: EyeOwners;
+  /** What the account has bought: the levels of the Sage are among it. */
+  readonly listOwnedItems: (userId: string) => Promise<readonly string[]>;
+}
+
+export interface LeagueServiceDeps extends LeagueHelp, Pick<LeagueTablesDeps, "clock" | "createScheduler" | "pace" | "tell"> {
   readonly store: Pick<LeagueStore, "join" | "openDay" | "openRun" | "saveRun" | "expireRuns" | "groupOf">;
   readonly log?: (line: string) => void;
 }
@@ -66,9 +81,15 @@ export class LeagueService {
     return opening;
   }
 
-  /** `closed`: the table is being opened again, or there is none. What the account is told next, or `open`, says whether it counted. */
-  command(userId: string, command: LeagueTableCommand): Promise<LeagueTableOutcome> {
-    return this.tables.command(userId, command);
+  /**
+   * `closed`: the table is being opened again, or there is none. What the account is told next, or `open`, says whether it counted.
+   * Rejects when it can not be read how many hints the account has.
+   */
+  async command(userId: string, command: LeagueCommand): Promise<LeagueTableOutcome> {
+    if (command.type !== "hint") return this.tables.command(userId, command);
+    // Asked each time: a level bought in the middle of a game gives its hint at once.
+    const perRound = hintsPerRound(await this.deps.listOwnedItems(userId));
+    return this.tables.command(userId, { ...command, perRound });
   }
 
   /** The account has no device here any more. Its game waits as it is saved. */
@@ -95,14 +116,15 @@ export class LeagueService {
 
   /** Nothing when the day was over before the run was read. */
   private async read(userId: string): Promise<LeagueOpening | undefined> {
-    const { clock, store, tell } = this.deps;
+    const { clock, store, tell, lightningOwners, eyeOwners } = this.deps;
     const now = clock();
     const day = league.dayOf(now);
     const joining = await store.join(userId, now);
     if (joining.status !== "in") return joining;
     const { groupId } = joining;
     const game = await store.openDay(groupId, day);
-    const run = await store.openRun({ userId, day, groupId, lightning: false, eye: false, startedAt: now });
+    const [lightning, eye] = await Promise.all([lightningOwners([userId]), eyeOwners([userId])]);
+    const run = await store.openRun({ userId, day, groupId, lightning: lightning.has(userId), eye: eye.has(userId), startedAt: now });
     if (this.isStopped) throw stopped();
     if (league.dayOf(clock()) !== day) return undefined;
     const wasOpen = this.tables.has(userId);
