@@ -8,6 +8,7 @@ import {
 } from "../../components/slots/app/GameController";
 import { GameStore } from "../../components/slots/app/GameStore";
 import { totalBetOf } from "../../components/slots/app/gameState";
+import { purseOf } from "../purse";
 
 /**
  * T7.8 — `GameController` dzīves cikls ap AIZVĒRŠANU un ap NORAIDĪTU griezienu.
@@ -26,7 +27,7 @@ function harness(spin: (spinId: string, lineBet: number) => Promise<SpinResponse
   const controller = new GameController({
     store,
     createSpinId: () => "spin-1",
-    onBalanceChange: (balance) => published.push(balance),
+    onBalanceChange: purseOf((balance) => published.push(balance)),
     spin: (spinId, lineBet) => {
       spinCalls.push(spinId);
       return spin(spinId, lineBet);

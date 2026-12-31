@@ -40,6 +40,22 @@ it("holds back no more than a sum has brought", () => {
   expect(seen()).toBe(1_100);
 });
 
+it("holds a loss back as well, and never more of it than the sum has lost", () => {
+  const { tell, seen } = open();
+  const show = tell(900, -100);
+  expect(seen()).toBe(1_000);
+  tell(1_600);
+  expect(seen()).toBe(1_700);
+  show();
+  expect(seen()).toBe(1_600);
+  // It was in the purse already.
+  tell(1_600, -100);
+  expect(seen()).toBe(1_600);
+  // Others of the account's coins are gone too, and nobody has told the purse of them.
+  tell(1_300, -100);
+  expect(seen()).toBe(1_400);
+});
+
 it("never shows less than nothing: the coins were spent on another device before the prize was seen", () => {
   const { tell, seen } = open();
   const show = tell(1_500, 500);

@@ -11,21 +11,8 @@ export type SlotsButton = "Spin" | "Auto spin" | "Stop auto spin" | "Game rules 
 export const REELS_MS = 1_400;
 export const WIN_MS = 600;
 
-/**
- * Domino Slots with its buttons, its window of auto spins and its message, put together as `GameApp` does it, without the
- * drawing. Each spin waits for `answer`, unless `spin` answers it.
- */
-export function openGame(spin?: SpinRequest) {
-  const host = document.createElement("div");
-  document.body.append(host);
-  const store = new GameStore(createInitialState());
-  const waiting: ((response: SpinResponse) => void)[] = [];
-  let ids = 0;
-  const controller = new GameController({
-    store,
-    createSpinId: () => `spin-${++ids}`,
-    spin: spin ?? (() => new Promise((resolve) => waiting.push(resolve)))
-  });
+/** Joins the game of `store` and `controller` with its buttons and windows, as `GameApp` does it; the reels only take their time. */
+export function withoutDrawing(host: HTMLElement, store: GameStore, controller: GameController): void {
   const nothing = (): void => undefined;
   const bridge = new AccessibilityBridge(host, {
     onRules: () => void controller.openRules(),
@@ -51,6 +38,24 @@ export function openGame(spin?: SpinRequest) {
     setTimeout(() => controller.onReelsStopped(), REELS_MS);
     setTimeout(() => controller.onPresentationComplete(), REELS_MS + WIN_MS);
   });
+}
+
+/**
+ * Domino Slots with its buttons, its window of auto spins and its message, put together as `GameApp` does it, without the
+ * drawing. Each spin waits for `answer`, unless `spin` answers it.
+ */
+export function openGame(spin?: SpinRequest) {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const store = new GameStore(createInitialState());
+  const waiting: ((response: SpinResponse) => void)[] = [];
+  let ids = 0;
+  const controller = new GameController({
+    store,
+    createSpinId: () => `spin-${++ids}`,
+    spin: spin ?? (() => new Promise((resolve) => waiting.push(resolve)))
+  });
+  withoutDrawing(host, store, controller);
   controller.boot(1_000_000);
 
   const slot = host.querySelector(".toast-slot")!;

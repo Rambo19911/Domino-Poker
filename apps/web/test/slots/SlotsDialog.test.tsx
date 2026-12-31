@@ -3,8 +3,10 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SlotsGameProps } from "../../components/slots/SlotsGame";
+import type { TellPurse } from "../../lib/auth/usePurse";
 import type { AppStrings } from "../../lib/i18n";
 import type { AudioSettings } from "../../lib/useAudioSettings";
+import { writtenPurse } from "../purse";
 
 /**
  * T7.8 — `SlotsDialog` dzīves cikls. Pixi netiek montēts: šie testi pārbauda tieši to
@@ -44,7 +46,7 @@ function renderDialog(
   overrides: {
     balance?: number | null;
     getToken?: () => string | undefined;
-    onBalanceChange?: (next: number) => void;
+    onBalanceChange?: TellPurse;
     onClose?: () => void;
     status?: "open" | "closing";
   } = {}
@@ -52,7 +54,7 @@ function renderDialog(
   const {
     balance = 5_000,
     getToken = () => "token-a",
-    onBalanceChange = vi.fn(),
+    onBalanceChange = vi.fn<TellPurse>(() => () => undefined),
     onClose = vi.fn(),
     status = "open"
   } = overrides;
@@ -150,11 +152,25 @@ describe("SlotsDialog (T7.8)", () => {
   });
 
   it("sūta bilanci, kad sesija sakrīt un jaunākas spēles nav (Fāzes 5 prasība)", () => {
-    const { onBalanceChange } = renderDialog();
+    const { shown, tell } = writtenPurse();
+    renderDialog({ onBalanceChange: tell });
 
     mounted[0]?.onBalanceChange(4_200);
 
-    expect(onBalanceChange).toHaveBeenCalledWith(4_200);
+    expect(shown).toEqual([4_200]);
+  });
+
+  it("lets a win be seen that was held back, also when the session has changed since: nothing stays held back in the purse", () => {
+    let token = "token-a";
+    const { shown, tell } = writtenPurse();
+    renderDialog({ getToken: () => token, onBalanceChange: tell });
+
+    const show = mounted[0]!.onBalanceChange(4_200, 200);
+    expect(shown).toEqual([4_000]);
+    token = "token-b";
+    show();
+
+    expect(shown).toEqual([4_000, 4_200]);
   });
 
   it("skaņu lasa no globālajiem iestatījumiem, nevis no savas pogas", () => {

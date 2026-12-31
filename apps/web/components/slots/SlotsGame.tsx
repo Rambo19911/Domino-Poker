@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 
 import type { LineBet } from "@domino-poker/core/slots";
 
+import type { TellPurse } from "../../lib/auth/usePurse";
 import { apiSlotSpin } from "../../lib/slots/slotsApi";
 import { GameApp } from "./app/GameApp";
 import { GameController, type SpinResponse } from "./app/GameController";
@@ -22,8 +23,8 @@ export interface SlotsGameProps {
   readonly getToken: () => string | null;
   /** Konta bilance, ar ko sākt; serveris paliek autoritāte. */
   readonly initialBalance: number;
-  /** Autoritatīvā bilance uz augšu lobijam pēc katra norēķina. */
-  readonly onBalanceChange: (balance: number) => void;
+  /** Autoritatīvā bilance uz augšu lobijam, tiklīdz serveris to pasaka. */
+  readonly onBalanceChange: TellPurse;
   /** Globālie skaņas iestatījumi (mute/skaļums) no `useAudioSettings`. */
   readonly getSoundSettings: () => SoundSettings;
 }
@@ -61,7 +62,7 @@ export default function SlotsGame({
     const controller = new GameController({
       store,
       createSpinId: () => crypto.randomUUID(),
-      onBalanceChange: (balance) => latest.current.onBalanceChange(balance),
+      onBalanceChange: (balance, prize) => latest.current.onBalanceChange(balance, prize),
       spin: async (spinId, lineBet): Promise<SpinResponse> => {
         const token = latest.current.getToken();
         if (token === null) return { ok: false, reason: "unauthorized" };

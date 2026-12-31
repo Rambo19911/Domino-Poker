@@ -1,6 +1,7 @@
 import { SLOT_MATH_CONFIG } from '@domino-poker/core/slots';
 import type { LineBet } from '@domino-poker/core/slots';
 import type { SpinResult } from '@domino-poker/core/slots';
+import type { TellPurse } from '../../../lib/auth/usePurse';
 import { AUTO_SPIN_OPTIONS } from '../config/presentation';
 import { canChangeBet, totalBetOf, type GameState, type SpinError } from './gameState';
 import type { GameStore } from './GameStore';
@@ -32,8 +33,8 @@ export interface GameControllerDeps {
   readonly spin: SpinRequest;
   /** UUID ģenerators (injicējams testiem). */
   readonly createSpinId: () => string;
-  /** Autoritatīvā bilance uz augšu lobijam; izsaukts tikai pēc norēķina. */
-  readonly onBalanceChange?: (balance: number) => void;
+  /** The page's purse: it is told every sum of the server's as it comes, and what a spin has changed is seen there when its reels stand. */
+  readonly onBalanceChange?: TellPurse;
 }
 
 const FAILURE_ERRORS: Readonly<Record<SpinFailure['reason'], SpinError>> = {
@@ -70,7 +71,7 @@ export class GameController {
   private readonly store: GameStore;
   private readonly spin: SpinRequest;
   private readonly createSpinId: () => string;
-  private readonly onBalanceChange: ((balance: number) => void) | undefined;
+  private readonly onBalanceChange: TellPurse | undefined;
   private disposed = false;
 
   constructor(deps: GameControllerDeps) {
@@ -85,20 +86,17 @@ export class GameController {
   }
 
   /**
-   * Pārtrauc vēl neatbildētu griezienu efektus un IZSKALO neizpausto bilanci: ja
+   * Pārtrauc vēl neatbildētu griezienu efektus un parāda makā iesākto griezienu: ja
    * lietotājs aizver spēli, kamēr ruļļi vēl griežas, `onReelsStopped` nekad nenostrādās,
    * bet nauda serverī jau ir kustējusies.
    */
   dispose(): void {
     this.disposed = true;
-    if (this.unpublishedBalance !== null) {
-      this.onBalanceChange?.(this.unpublishedBalance);
-      this.unpublishedBalance = null;
-    }
+    this.showInPurse();
   }
 
-  /** Servera bilance, ko lobijs vēl nav redzējis (grieziens norēķināts, ruļļi griežas). */
-  private unpublishedBalance: number | null = null;
+  /** Lets the purse show what the spin has changed whose reels still turn. */
+  private showInPurse: () => void = () => undefined;
 
   /** Sāk sesiju ar konta bilanci; režģis paliek tukšs, līdz pirmajam griezienam. */
   boot(balance: number): void {
@@ -169,9 +167,9 @@ export class GameController {
         this.onBalanceChange?.(balance);
         return false;
       }
-      // Lobijs to uzzinās norēķinā (vai `dispose`, ja spēle aizveras agrāk) — tagad
-      // nē, citādi bilances lēciens atklātu laimestu pirms ruļļi apstājas.
-      this.unpublishedBalance = balance;
+      // Told now, while it is the server's latest word: of coins that come while the reels turn this sum does not know.
+      // What the spin has won or lost is seen only when they stand (or at `dispose`): the purse would give it away.
+      this.showInPurse = this.onBalanceChange?.(balance, payout - Number(result.totalBet)) ?? this.showInPurse;
       const autoSpin = this.state.autoSpin;
       this.store.patch({
         phase: 'SPINNING',
@@ -218,10 +216,7 @@ export class GameController {
       lastWin: pendingSpin.totalWin,
       pendingSpin: null,
     });
-    // Lobijs uzzina bilanci tikai tagad: agrāk tas nodotu laimestu, pirms ruļļi apstājas.
-    const published = this.unpublishedBalance ?? Number(finalBalance);
-    this.unpublishedBalance = null;
-    this.onBalanceChange?.(published);
+    this.showInPurse();
   }
 
   /** Win presentation finished: back to IDLE, then continue Auto Spin if due. */

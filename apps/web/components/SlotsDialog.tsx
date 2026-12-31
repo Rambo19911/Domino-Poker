@@ -9,6 +9,7 @@ import type { SoundSettings } from "./slots/audio/SoundPlayer";
 import { CloseIcon } from "./ui/CloseIcon";
 import { IconButton } from "./ui/IconButton";
 import { ReliefIcon } from "./ui/ReliefIcon";
+import type { TellPurse } from "../lib/auth/usePurse";
 import type { AppStrings } from "../lib/i18n";
 import type { AudioSettings } from "../lib/useAudioSettings";
 
@@ -60,7 +61,7 @@ export function SlotsDialog({
   readonly getToken: () => string | undefined;
   /** Autoritatīvā konta bilance; `null` = vēl nav ielādēta. */
   readonly balance: number | null;
-  readonly onBalanceChange: (next: number) => void;
+  readonly onBalanceChange: TellPurse;
   readonly onClose: () => void;
 }) {
   const closeRequestedRef = useRef(false);
@@ -172,7 +173,7 @@ function LiveSlotsGame({
   /** Neapvalkots tokena lasītājs sesijas salīdzinājumam (`getToken` aizveras pie close). */
   readonly currentToken: () => string | undefined;
   readonly initialBalance: number;
-  readonly onBalanceChange: (next: number) => void;
+  readonly onBalanceChange: TellPurse;
   readonly getSoundSettings: () => SoundSettings;
 }) {
   // Zīmogs tiek uzlikts KOMITĒŠANAS brīdī, ne renderā. `useState` inicializators te
@@ -185,13 +186,12 @@ function LiveSlotsGame({
     stampRef.current = { token: currentToken(), seq: ++liveGameSeq };
   }, [currentToken]);
 
-  const publishBalance = useCallback(
-    (next: number) => {
+  const publishBalance = useCallback<TellPurse>(
+    (next, prize) => {
       const stamp = stampRef.current;
       // Pirms komitēšanas neviens grieziens nav iespējams (tas prasa lietotāja darbību).
-      if (stamp === null || stamp.seq !== liveGameSeq) return;
-      if (currentToken() !== stamp.token) return;
-      onBalanceChange(next);
+      if (stamp === null || stamp.seq !== liveGameSeq || currentToken() !== stamp.token) return () => undefined;
+      return onBalanceChange(next, prize);
     },
     [currentToken, onBalanceChange]
   );
