@@ -1,28 +1,24 @@
 // Dev tool — seeds a SEPARATE demo SQLite DB with fake leaderboard players for
-// manual/visual QA of the LeaderboardDialog. NOT used by build/test/CI; never run
+// manual/visual QA of the LeaderboardDialog. NOT used by build or deploy (its own test:
+// apps/server/test/leaderboard/seedLeaderboardDemo.test.ts); never run
 // against the real data/dev.sqlite. Deterministic (fixed timestamps + index-based
 // stats), so re-running yields the same board.
 //
 // Usage:
-//   npm run build --workspace @domino-poker/server          # build dist (schema + passwords)
+//   npm run build --workspace @domino-poker/server          # build dist (storage + passwords)
 //   node scripts/seed-leaderboard-demo.mjs                   # -> ./data/seed-demo.sqlite (110 players + Demo/demopass123)
 //   DATABASE_URL=./data/seed-demo.sqlite LEADERBOARD_REFRESH_MS=0 SERVER_PORT=4000 \
 //     node apps/server/dist/index.js                         # serve the demo board on :4000
 //
 // The demo DB lives under ./data (gitignored); delete data/seed-demo.sqlite* to reset.
-import { DatabaseSync } from "node:sqlite";
-
+// The server's own storage makes the tables and writes the accounts, so the server starts on
+// what stands here. A file on which it ends with "duplicate column name" is from an older
+// version of this script: delete it once.
 import { hashPassword } from "../apps/server/dist/auth/passwords.js";
-import { buildMigrations } from "../apps/server/dist/storage/schema.js";
+import { SqliteStorage } from "../apps/server/dist/storage/SqliteStorage.js";
 
 const DB_PATH = "./data/seed-demo.sqlite";
-const db = new DatabaseSync(DB_PATH);
-db.exec("PRAGMA journal_mode = WAL;");
-db.exec("PRAGMA foreign_keys = ON;");
-db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, applied_at INTEGER NOT NULL);`);
-for (const migration of buildMigrations("sqlite")) {
-  db.exec(migration.up);
-}
+const storage = new SqliteStorage({ filename: DB_PATH });
 
 const NAMES = [
   "Rihards", "Anna", "Jānis", "Elīna", "Mārtiņš", "Laura", "Kārlis", "Sofija",
@@ -30,18 +26,17 @@ const NAMES = [
   "SuperLongDominoChampion2026", "X", "GandrīzNeuzvaramaisSpēlētājs", "Mia"
 ];
 
-const insUser = db.prepare(
-  `INSERT INTO users (id, username, username_norm, email, email_norm, password_hash, avatar, created_at, updated_at)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-);
-const insStats = db.prepare(
-  `INSERT INTO user_stats (user_id, games_played, wins, losses, updated_at) VALUES (?, ?, ?, ?, ?)`
-);
-const insPref = db.prepare(
-  `INSERT INTO user_preferences (user_id, language, updated_at) VALUES (?, ?, ?)`
-);
+/** Writes one player; one that is already there gets its name, picture, games and language back. */
+async function seedPlayer(id, username, passwordHash, avatar, games, wins, language) {
+  const profile = { username, usernameNorm: username.toLowerCase(), avatar, updatedAt: 1000 };
+  const created = await storage.createUser({ id, ...profile, passwordHash, createdAt: 1000 });
+  if (created === "conflict" && (await storage.updateUserProfile(id, profile)) !== "updated") {
+    throw new Error(`The name ${username} belongs to another account: delete ${DB_PATH}* and run this again.`);
+  }
+  await storage.adminSetUserStats(id, { gamesPlayed: games, wins, losses: games - wins }, 1000);
+  await storage.setUserLanguage(id, language, 1000);
+}
 
-db.exec("BEGIN");
 const COUNT = 110;
 for (let i = 0; i < COUNT; i += 1) {
   const id = `seed-${String(i).padStart(3, "0")}`;
@@ -51,23 +46,14 @@ for (let i = 0; i < COUNT; i += 1) {
   const games = 10 + ((i * 7) % 40) + (i % 3 === 0 ? 60 : 0); // some 70..109 games (3-digit too)
   const rate = Math.max(0.02, Math.min(0.99, 0.96 - i * 0.008));
   const wins = Math.round(games * rate);
-  const losses = games - wins;
   const lang = i % 3 === 0 ? "lv" : "en";
-  insUser.run(id, username, username.toLowerCase(), null, null, "scrypt$16384$8$1$AA==$AA==", avatar, 1000, 1000);
-  insStats.run(id, games, wins, losses, 1000);
-  insPref.run(id, lang, 1000);
+  await seedPlayer(id, username, "scrypt$16384$8$1$AA==$AA==", avatar, games, wins, lang);
 }
-db.exec("COMMIT");
 
 // A real login-able demo account placed OUTSIDE top 100 (low win rate) so you can
 // log in and see the "your position" bottom panel. Username: Demo / Password: demopass123
-const demoHash = await hashPassword("demopass123");
-db.exec("BEGIN");
-insUser.run("demo-account", "Demo", "demo", null, null, demoHash, "avatar-05", 1000, 1000);
-insStats.run("demo-account", 20, 2, 18, 1000); // 10% win rate -> ranks below top 100
-insPref.run("demo-account", "en", 1000);
-db.exec("COMMIT");
+// 2 of 20 games won (10%) -> ranks below top 100.
+await seedPlayer("demo-account", "Demo", await hashPassword("demopass123"), "avatar-05", 20, 2, "en");
 
-const total = db.prepare("SELECT COUNT(*) AS c FROM user_stats").get();
-console.log(`Seeded ${total.c} players into ${DB_PATH} (incl. login-able Demo / demopass123)`);
-db.close();
+await storage.close();
+console.log(`Seeded ${COUNT + 1} players into ${DB_PATH} (incl. login-able Demo / demopass123)`);
