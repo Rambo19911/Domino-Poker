@@ -4,7 +4,9 @@ import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
 import type { ChatMessage } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { statementSql } from "../../src/storage/script.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
+import { nextUnjudged } from "../../src/storage/VerdictStore.js";
 import type { MatchStartedRecord } from "../../src/storage/StoragePort.js";
 
 function makeMatch(overrides: Partial<MatchStartedRecord> = {}): MatchStartedRecord {
@@ -316,13 +318,24 @@ describe("SqliteStorage schema version tracking", () => {
       "0046_crystal_eye",
       "0047_session_use",
       "0048_rated_bids",
-      "0049_league"
+      "0049_league",
+      "0050_match_verdicts"
     ]);
 
     // Reopen: nepiemēro neko atkārtoti (joprojām tieši tās pašas rindas).
     const second = new SqliteStorage({ filename: tmpFile });
     await second.close();
-    expect(recordedMigrations()).toHaveLength(49);
+    expect(recordedMigrations()).toHaveLength(50);
+  });
+
+  it("finds the game that waits for the Analyst by an index, not among all that were ever finished", async () => {
+    await new SqliteStorage({ filename: tmpFile }).close();
+    const db = new DatabaseSync(tmpFile);
+    const { values, ...statement } = nextUnjudged(Date.UTC(2027, 0, 20), 1);
+    const plan = db.prepare(`EXPLAIN QUERY PLAN ${statementSql({ ...statement, values }, "?")}`).all(...values).map((row) => String(row.detail));
+    db.close();
+    expect(plan).toContainEqual(expect.stringMatching(/^SEARCH r USING INDEX idx_pgr_mp_ended /u));
+    expect(plan).toContainEqual(expect.stringMatching(/^SEARCH league_runs USING INDEX idx_league_runs_state /u));
   });
 
   it("keeps the stored looks when their migration runs a second time", async () => {
@@ -337,6 +350,6 @@ describe("SqliteStorage schema version tracking", () => {
     const second = new SqliteStorage({ filename: tmpFile });
     expect(await second.getLoadout("u1")).toEqual({ frame: "frame.gold-casino" });
     await second.close();
-    expect(recordedMigrations()).toHaveLength(49);
+    expect(recordedMigrations()).toHaveLength(50);
   });
 });

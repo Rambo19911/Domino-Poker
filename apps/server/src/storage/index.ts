@@ -25,6 +25,8 @@ export { isGranted, lastSight, TeamStore } from "./TeamStore.js";
 export type { Answer, Applications, CoinRequest, Decline, Deposit, Deposited, DepositRefusal, Done, Founded, FoundRefusal, Gift, GiftRefusal, Grant, Granted, GrantRefusal, HandOver, HandOverRefusal, Invested, InvestRefusal, JoinRefusal, Left, LeaveRefusal, ListedTeam, Movement, NewTeam, Presence, Removal, Removed, RemoveRefusal, Requested, RequestRefusal, WalletFull } from "./TeamStore.js";
 export { SwitchStore } from "./SwitchStore.js";
 export type { SwitchChange } from "./SwitchStore.js";
+export { VerdictStore } from "./VerdictStore.js";
+export type { SavedVerdict, UnjudgedGame, Verdict, WeekTotal } from "./VerdictStore.js";
 export { isFinishedGamesStore } from "./finishedGames.js";
 export type { FinishedGamesStore } from "./finishedGames.js";
 export { isCoinStore } from "./CoinStore.js";

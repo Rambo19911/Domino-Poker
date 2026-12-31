@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { Seat } from "@domino-poker/core/classic";
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { CRYSTAL_LEVELS, CRYSTAL_PRICE, crystalIncome, crystalLevel, FRIENDS_CONFIG, INVITE_COINS, inviteCodeSchema, parseClientMessage, parsePublicKey, TEAM_CONFIG, TEAM_PRICE, WALLET_LIMIT, type ChatMessage, type KeptOpening, type social } from "@domino-poker/shared";
+import { CRYSTAL_LEVELS, CRYSTAL_PRICE, crystalIncome, crystalLevel, FRIENDS_CONFIG, INVITE_COINS, inviteCodeSchema, league, parseClientMessage, parsePublicKey, TEAM_CONFIG, TEAM_PRICE, WALLET_LIMIT, type ChatMessage, type KeptOpening, type social } from "@domino-poker/shared";
 import { z } from "zod";
 
 import type { AdminStore } from "../../src/admin/AdminStore.js";
@@ -34,6 +34,7 @@ import type { MatchStartedRecord, StoragePort } from "../../src/storage/StorageP
 import { SwitchStore, type SwitchChange } from "../../src/storage/SwitchStore.js";
 import { TeamChatStore } from "../../src/storage/TeamChatStore.js";
 import { lastSight, TeamStore, type AccountDeletion, type Founded, type Left, type NewTeam, type Presence } from "../../src/storage/TeamStore.js";
+import { VerdictStore, type UnjudgedGame, type Verdict } from "../../src/storage/VerdictStore.js";
 import { isWheelStore, type DrawnWheelSpin, type WheelStore } from "../../src/storage/WheelStore.js";
 import type { CrestStore } from "../../src/teams/crestImage.js";
 import { AWAY_MS } from "../../src/teams/nextLeader.js";
@@ -8032,6 +8033,271 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
 
         for (const table of own) expect(await query(`SELECT user_id FROM ${table}`), table).toEqual([{ user_id: "bob" }]);
         for (const table of ["league_weeks", "league_groups", "league_days"] as const) expect(await query(`SELECT 1 AS one FROM ${table}`), table).toHaveLength(1);
+      });
+    });
+
+    describe("what the Analyst found in the finished games", () => {
+      const MINUTE = 60_000;
+      const DAY = 24 * 60 * MINUTE;
+      /** A Monday, 00:00 UTC. */
+      const MONDAY = Date.UTC(2027, 0, 18);
+      const SUNDAY = MONDAY - DAY;
+      const WEDNESDAY = MONDAY + 2 * DAY + 5 * MINUTE;
+      const NEXT_YEAR = MONDAY + 365 * DAY;
+      const ENGINE = 2;
+      const FOUND: Verdict = { rounds: 7, lost: 31, findings: { bids: [{ round: 1, loss: 6.4 }], moves: [] } };
+      let verdicts: VerdictStore;
+
+      beforeEach(async () => {
+        verdicts = new VerdictStore(storage);
+        for (const id of ["ann", "bob"]) await storage.createUser(makeUser({ id, username: id, usernameNorm: id }));
+      });
+
+      /** A game in a room as the server leaves it at its end. `isWritten`: its last move is in the database too. */
+      const room = async (matchId: string, at: number, { userId = "ann", roundCount = 7, isWritten = true, ...more }: Partial<GameResultRecord> & { readonly isWritten?: boolean } = {}) => {
+        await storage.saveMatchStarted(makeMatch({ matchId, numberOfRounds: roundCount }));
+        if (isWritten) await storage.saveMatchFinished({ matchId, finishedAt: at });
+        await storage.recordGameResult({ id: `mp:${matchId}:${userId}`, userId, mode: "mp", placement: 1, roundCount, bidMet: roundCount, bidExceeded: 0, bidMissed: 0, completedAt: at, ...more });
+      };
+      /** The account's game of the league on the day of `at`, begun at that moment. */
+      const leagueGame = async (at: number, state: "playing" | "finished" | "expired" = "finished", endedAt = at + 10 * MINUTE, userId = "ann") => {
+        const [day, week] = [league.dayOf(at), league.weekOf(at)];
+        await query(`INSERT INTO league_weeks (week, state, bands) VALUES ('${week}', 'open', '[]') ON CONFLICT DO NOTHING`);
+        await query(`INSERT INTO league_groups (id, week, band, nr, seed) VALUES ('g-${week}', '${week}', 0, 0, 's') ON CONFLICT DO NOTHING`);
+        await query(`INSERT INTO league_days (group_id, day, seed, dealers) VALUES ('g-${week}', '${day}', 's', '[]') ON CONFLICT DO NOTHING`);
+        const [finishedAt, points] = state === "finished" ? [endedAt, 40] : ["NULL", "NULL"];
+        await query(
+          `INSERT INTO league_runs (user_id, day, group_id, state, actions, hints, started_at, finished_at, points)
+           VALUES ('${userId}', '${day}', 'g-${week}', '${state}', '[]', '[]', ${at}, ${finishedAt}, ${points})`
+        );
+      };
+      const next = (now: number, engine = ENGINE) => verdicts.nextUnjudged(now, engine);
+      /** All that wait, in the order they are given out: each is judged so that the one after it comes. */
+      const queue = async (now: number, engine = ENGINE) => {
+        const order: string[] = [];
+        for (let game = await next(now, engine); game !== undefined; game = await next(now, engine)) {
+          expect(order.length, "the queue ends").toBeLessThan(20);
+          order.push(game.matchId);
+          await verdicts.saveVerdict(game, engine, FOUND, now);
+        }
+        return order;
+      };
+      const game = (matchId: string, finishedAt = WEDNESDAY, userId = "ann"): UnjudgedGame => ({ matchId, userId, finishedAt, leagueDay: null });
+
+      it("a finished online game is next, and once its verdict is saved it is not", async () => {
+        await room("m", WEDNESDAY);
+        const waiting = await next(WEDNESDAY + 1);
+        expect(waiting).toEqual(game("m"));
+        expect(await verdicts.countUnjudged(WEDNESDAY + 1, ENGINE)).toBe(1);
+
+        await verdicts.saveVerdict(waiting!, ENGINE, FOUND, WEDNESDAY + 2);
+        expect([await next(WEDNESDAY + 3), await verdicts.countUnjudged(WEDNESDAY + 3, ENGINE)]).toEqual([undefined, 0]);
+        expect(await verdicts.findVerdict("m", "ann")).toEqual({ engine: ENGINE, state: "done", attempts: 1, ...FOUND });
+      });
+
+      it("each player of a game waits for a verdict of their own", async () => {
+        await room("m", WEDNESDAY);
+        await room("m", WEDNESDAY, { userId: "bob" });
+        expect(await verdicts.countUnjudged(WEDNESDAY, ENGINE)).toBe(2);
+        await verdicts.saveVerdict(game("m"), ENGINE, FOUND, WEDNESDAY);
+        expect(await next(WEDNESDAY)).toEqual(game("m", WEDNESDAY, "bob"));
+        expect(await verdicts.findVerdict("m", "bob")).toBeUndefined();
+      });
+
+      it("only the games of the rooms wait: none against bots, none of Classic Domino, All Fives or the Weekly Challenge", async () => {
+        await room("alone", WEDNESDAY, { id: "sp:alone:ann", mode: "sp", difficulty: "hard", durationMs: 400_000 });
+        for (const rules of ["classic", "fives"]) {
+          await query(`INSERT INTO classic_matches (id, room_id, seed, target, fee, pot, started_at, ended_at, ended_normally, rules) VALUES ('${rules}', 'r', 's', 100, 0, 0, 0, ${WEDNESDAY}, 1, '${rules}')`);
+          await query(`INSERT INTO classic_results (match_id, seat, player, user_id, place, points, rounds_won, outcome) VALUES ('${rules}', 0, 'human', 'ann', 1, 0, 0, 'finished')`);
+        }
+        await query(`INSERT INTO cups (id, game, local_start, tz, starts_at, state, entry_fee, guarantee, seed, seed_commit) VALUES ('c', 'poker', 'x', 'UTC', 1, 'finished', 1, 0, 's', 'c')`);
+        await query(`INSERT INTO cup_entries (cup_id, user_id, attempt, state) VALUES ('c', 'ann', 1, 'finalist')`);
+        await query(`INSERT INTO cup_stages (cup_id, idx, rule, players, tables, rounds, state) VALUES ('c', 0, 'final', 4, 1, 7, 'running')`);
+        await query(`INSERT INTO cup_tables (cup_id, stage_idx, table_no, state, completed_at) VALUES ('c', 0, 1, 'complete', ${WEDNESDAY})`);
+        await query(`INSERT INTO cup_seats (cup_id, stage_idx, table_no, seat, user_id, place) VALUES ('c', 0, 1, 0, 'ann', 1)`);
+        expect([await storage.countFinishedGames("ann", 0, NEXT_YEAR), await next(WEDNESDAY)]).toEqual([4, undefined]);
+      });
+
+      it("a game whose end is not written yet waits until it is: before that nobody can read it", async () => {
+        await room("m", WEDNESDAY, { isWritten: false });
+        expect([await next(WEDNESDAY), await verdicts.countUnjudged(WEDNESDAY, ENGINE)]).toEqual([undefined, 0]);
+        await storage.saveMatchFinished({ matchId: "m", finishedAt: WEDNESDAY });
+        expect(await next(WEDNESDAY)).toEqual(game("m"));
+      });
+
+      it("a game the seat's bot ended for its person waits too: leaving a game takes no lost points away", async () => {
+        await room("m", WEDNESDAY, { away: 1 });
+        expect(await next(WEDNESDAY)).toEqual(game("m"));
+      });
+
+      it("a game of the league waits only once its day is over: Sunday's is next on Monday 00:01", async () => {
+        await leagueGame(SUNDAY + 20 * 60 * MINUTE);
+        expect([await next(MONDAY - 1), await verdicts.countUnjudged(MONDAY - 1, ENGINE)]).toEqual([undefined, 0]);
+        const sunday = await next(MONDAY + MINUTE);
+        expect(sunday).toEqual({ matchId: "league:20270117", userId: "ann", finishedAt: SUNDAY + 20 * 60 * MINUTE + 10 * MINUTE, leagueDay: "20270117" });
+
+        await verdicts.saveVerdict(sunday!, ENGINE, FOUND, MONDAY + 2 * MINUTE);
+        expect(await next(MONDAY + 3 * MINUTE)).toBeUndefined();
+        expect(await verdicts.weekTotals("20270111")).toEqual([{ userId: "ann", rounds: 7, lost: 31 }]);
+      });
+
+      it("a game of the league whose last tile fell after midnight belongs to its own day and week", async () => {
+        const evening = MONDAY - 5 * MINUTE;
+        await leagueGame(evening, "finished", MONDAY + 2 * MINUTE);
+        const late = await next(MONDAY + 3 * MINUTE);
+        expect(late).toEqual({ matchId: "league:20270117", userId: "ann", finishedAt: evening, leagueDay: "20270117" });
+        await verdicts.saveVerdict(late!, ENGINE, FOUND, MONDAY + 4 * MINUTE);
+        expect([await verdicts.weekTotals("20270111"), await verdicts.weekTotals("20270118")]).toEqual([[{ userId: "ann", rounds: 7, lost: 31 }], []]);
+      });
+
+      it("a game of the league that ran out or is still played never waits", async () => {
+        await leagueGame(MONDAY + MINUTE, "expired");
+        await leagueGame(MONDAY + DAY + MINUTE, "playing");
+        expect(await next(WEDNESDAY)).toBeUndefined();
+      });
+
+      it("the games of last week wait until Tuesday 00:00, and those of the week before last never do", async () => {
+        const lastMonday = MONDAY - 7 * DAY;
+        await room("older", lastMonday - 1);
+        await leagueGame(lastMonday - 60 * MINUTE);
+        await room("first", lastMonday);
+        await leagueGame(lastMonday);
+        const count = (now: number) => verdicts.countUnjudged(now, ENGINE);
+        expect([await count(MONDAY - 1), await count(MONDAY), await count(MONDAY + DAY - 1), await count(MONDAY + DAY)]).toEqual([2, 2, 2, 0]);
+        expect(await next(MONDAY + DAY)).toBeUndefined();
+        expect((await queue(MONDAY + DAY - 1)).sort()).toEqual(["first", "league:20270111"]);
+      });
+
+      it("a game of Monday waits all its week and the whole Monday after it", async () => {
+        await room("m", MONDAY);
+        const count = (now: number) => verdicts.countUnjudged(now, ENGINE);
+        expect([await count(MONDAY), await count(MONDAY + DAY), await count(MONDAY + 8 * DAY - 1), await count(MONDAY + 8 * DAY)]).toEqual([1, 1, 1, 0]);
+      });
+
+      it("on Monday last week comes first, then the fewest rounds, then the oldest", async () => {
+        await room("new-short", MONDAY + 1, { roundCount: 3 });
+        await room("long", SUNDAY + 1, { roundCount: 20 });
+        await room("late", SUNDAY + 3 * DAY / 4);
+        await room("early", SUNDAY + 2);
+        await leagueGame(SUNDAY + DAY / 2);
+        await room("short", SUNDAY + 5, { roundCount: 3 });
+        await room("new-early", MONDAY);
+        expect(await queue(MONDAY + MINUTE)).toEqual(["short", "early", "league:20270117", "late", "long", "new-short", "new-early"]);
+      });
+
+      it("in the running week the fewest rounds come first, then the oldest", async () => {
+        await room("long", MONDAY + 1, { roundCount: 20 });
+        await room("late", WEDNESDAY - 1);
+        await leagueGame(MONDAY + DAY);
+        await room("early", MONDAY + 2);
+        expect(await queue(WEDNESDAY)).toEqual(["early", "league:20270119", "late", "long"]);
+      });
+
+      it("a verdict of an older engine counts as none, but its numbers stay in the week until the new one is saved", async () => {
+        await room("m", WEDNESDAY);
+        await verdicts.saveVerdict(game("m"), 1, FOUND, WEDNESDAY);
+        const totals = () => verdicts.weekTotals("20270118");
+        expect([await next(WEDNESDAY, 1), await next(WEDNESDAY, 2)]).toEqual([undefined, game("m")]);
+        expect(await totals()).toEqual([{ userId: "ann", rounds: 7, lost: 31 }]);
+
+        // The new engine fails first: the numbers stay, and what the old one found is not shown as the new one's.
+        await verdicts.saveVerdict(game("m"), 2, null, WEDNESDAY + 1);
+        expect(await totals()).toEqual([{ userId: "ann", rounds: 7, lost: 31 }]);
+        expect(await verdicts.findVerdict("m", "ann")).toEqual({ engine: 2, state: "failed", attempts: 1, rounds: 7, lost: 31, findings: null });
+
+        await verdicts.saveVerdict(game("m"), 2, { rounds: 6, lost: 12, findings: { bids: [], moves: [] } }, WEDNESDAY + 2);
+        expect(await totals()).toEqual([{ userId: "ann", rounds: 6, lost: 12 }]);
+        expect(await verdicts.findVerdict("m", "ann")).toEqual({ engine: 2, state: "done", attempts: 2, rounds: 6, lost: 12, findings: { bids: [], moves: [] } });
+      });
+
+      it("a release taken back to an older engine neither asks for what a newer one has judged nor writes over it", async () => {
+        await room("m", WEDNESDAY);
+        await verdicts.saveVerdict(game("m"), 2, FOUND, WEDNESDAY);
+        expect([await next(WEDNESDAY, 1), await verdicts.countUnjudged(WEDNESDAY, 1)]).toEqual([undefined, 0]);
+        for (const verdict of [null, { rounds: 1, lost: 1, findings: {} }]) await verdicts.saveVerdict(game("m"), 1, verdict, WEDNESDAY + 1);
+        expect(await verdicts.findVerdict("m", "ann")).toMatchObject({ engine: 2, state: "done", attempts: 1, ...FOUND });
+
+        await verdicts.saveVerdict(game("broken"), 2, null, WEDNESDAY);
+        await verdicts.saveVerdict(game("broken"), 1, FOUND, WEDNESDAY + 1);
+        expect(await verdicts.findVerdict("broken", "ann")).toMatchObject({ engine: 2, state: "failed" });
+      });
+
+      it("a game that cannot be judged is tried three times by each engine, and says nothing of its player", async () => {
+        await room("m", WEDNESDAY);
+        for (const attempts of [1, 2, 3]) {
+          expect(await next(WEDNESDAY), `before attempt ${attempts}`).toEqual(game("m"));
+          await verdicts.saveVerdict(game("m"), ENGINE, null, WEDNESDAY + attempts);
+          expect(await verdicts.findVerdict("m", "ann")).toEqual({ engine: ENGINE, state: "failed", attempts, rounds: 0, lost: 0, findings: null });
+        }
+        expect([await next(WEDNESDAY), await verdicts.countUnjudged(WEDNESDAY, ENGINE)]).toEqual([undefined, 0]);
+        expect(await verdicts.weekTotals("20270118")).toEqual([]);
+
+        expect(await next(WEDNESDAY, ENGINE + 1)).toEqual(game("m"));
+        await verdicts.saveVerdict(game("m"), ENGINE + 1, null, WEDNESDAY + 9);
+        expect(await verdicts.findVerdict("m", "ann")).toMatchObject({ engine: ENGINE + 1, attempts: 1 });
+      });
+
+      it("a verdict that is saved a second time changes nothing, nor does a failure after it", async () => {
+        await verdicts.saveVerdict(game("m"), ENGINE, FOUND, WEDNESDAY);
+        const saved = await query("SELECT * FROM match_verdicts");
+        expect(saved).toHaveLength(1);
+        for (const verdict of [FOUND, { ...FOUND, lost: 1 }, null]) await verdicts.saveVerdict(game("m"), ENGINE, verdict, WEDNESDAY + 1);
+        expect(await query("SELECT * FROM match_verdicts")).toEqual(saved);
+      });
+
+      it("refuses points or rounds below none", async () => {
+        for (const wrong of [{ lost: -1 }, { rounds: -1 }]) await expect(verdicts.saveVerdict(game("m"), ENGINE, { ...FOUND, ...wrong }, WEDNESDAY)).rejects.toThrow(/check constraint/iu);
+      });
+
+      it("adds up the rounds and lost points of each account in a week, by when the game was finished", async () => {
+        const save = (matchId: string, at: number, rounds: number, lost: number, userId = "ann") => verdicts.saveVerdict(game(matchId, at, userId), ENGINE, { rounds, lost, findings: {} }, NEXT_YEAR);
+        await save("a", MONDAY, 7, 20);
+        await save("b", MONDAY + 7 * DAY - 1, 20, 101);
+        await save("b", MONDAY + 7 * DAY - 1, 20, 90, "bob");
+        await save("before", MONDAY - 1, 3, 9);
+        await save("after", MONDAY + 7 * DAY, 3, 8);
+        await verdicts.saveVerdict(game("c"), ENGINE, null, NEXT_YEAR);
+        const totals = await verdicts.weekTotals("20270118");
+        expect([...totals].sort((one, other) => (one.userId < other.userId ? -1 : 1))).toEqual([
+          { userId: "ann", rounds: 27, lost: 121 },
+          { userId: "bob", rounds: 20, lost: 90 }
+        ]);
+        expect([await verdicts.weekTotals("20270111"), await verdicts.weekTotals("20270125"), await verdicts.weekTotals("20270201")]).toEqual([
+          [{ userId: "ann", rounds: 3, lost: 9 }],
+          [{ userId: "ann", rounds: 3, lost: 8 }],
+          []
+        ]);
+      });
+
+      it("forgets the findings of the games that ended before a day, and keeps their numbers", async () => {
+        await room("old", WEDNESDAY - 1);
+        await room("new", WEDNESDAY);
+        await queue(WEDNESDAY);
+        for (let time = 0; time < 2; time += 1) await verdicts.forgetFindings(WEDNESDAY);
+        expect(await verdicts.findVerdict("old", "ann")).toEqual({ engine: ENGINE, state: "done", attempts: 1, rounds: 7, lost: 31, findings: null });
+        expect(await verdicts.findVerdict("new", "ann")).toMatchObject(FOUND);
+        expect(await verdicts.weekTotals("20270118")).toEqual([{ userId: "ann", rounds: 14, lost: 62 }]);
+        expect(await next(WEDNESDAY)).toBeUndefined();
+      });
+
+      it("go with an account that is deleted, and a verdict that comes after it is dropped", async () => {
+        await room("m", WEDNESDAY);
+        for (const userId of ["ann", "bob"]) await verdicts.saveVerdict(game("m", WEDNESDAY, userId), ENGINE, FOUND, WEDNESDAY);
+        expect(await storage.hardDeleteUser("ann")).toBe("deleted");
+        await verdicts.saveVerdict(game("later"), ENGINE, FOUND, WEDNESDAY);
+        expect(await query("SELECT match_id, user_id FROM match_verdicts")).toEqual([{ match_id: "m", user_id: "bob" }]);
+        expect(await verdicts.findVerdict("m", "ann")).toBeUndefined();
+      });
+
+      it("is saved at once with the deletion of the account, and nothing of it stays", async () => {
+        for (let round = 0; round < 10; round += 1) {
+          const userId = `guest-${round}`;
+          await storage.createUser(makeUser({ id: userId, username: userId, usernameNorm: userId }));
+          const saves = ["a", "b", "c"].map((matchId) => verdicts.saveVerdict(game(matchId, WEDNESDAY, userId), ENGINE, FOUND, WEDNESDAY));
+          const ended = await Promise.allSettled([...saves, storage.hardDeleteUser(userId)]);
+          expect(ended.filter(({ status }) => status === "rejected")).toEqual([]);
+        }
+        expect(await query("SELECT user_id FROM match_verdicts")).toEqual([]);
       });
     });
 

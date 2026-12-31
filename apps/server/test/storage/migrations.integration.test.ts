@@ -3,6 +3,8 @@ import { Pool } from "pg";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
 import { MIGRATIONS, runMigrations, type MigratablePool, type Migration } from "../../src/storage/migrations.js";
+import { statementSql } from "../../src/storage/script.js";
+import { nextUnjudged } from "../../src/storage/VerdictStore.js";
 import { createTestSchema, describeIfPostgres, type TestSchema } from "../cup/pgSchema.js";
 
 /** What a process that dies or fails half way, or two processes that start at once, leave behind. */
@@ -288,6 +290,70 @@ describeIfPostgres("runMigrations on PostgreSQL", () => {
     // As the release before does it: it knows none of these tables.
     await schema.sql.query("DELETE FROM users WHERE id = 'ann'");
     expect(await rows("SELECT user_id FROM league_players")).toEqual([{ user_id: "bob" }]);
+  });
+
+  it("0050 says nothing of the games there are; the release before goes on writing results and deletes an account with verdicts; run again it keeps what was written since", async () => {
+    const id = "0050_match_verdicts";
+    const rows = async (sql: string): Promise<unknown[]> => (await schema.sql.query(sql)).rows;
+    // As the release before writes a result.
+    const play = (match: string) =>
+      schema.sql.query(`INSERT INTO player_game_results (id, user_id, mode, placement, round_count, bid_met, bid_exceeded, bid_missed, completed_at) VALUES ('mp:${match}:ann', 'ann', 'mp', 1, 7, 7, 0, 0, 1766300000000)`);
+    const judge = (user: string) =>
+      schema.sql.query(`INSERT INTO match_verdicts (match_id, user_id, week, finished_at, engine, state, attempts, rounds, lost, findings, made_at) VALUES ('m', '${user}', '20251215', 1766300000000, 1, 'done', 1, 7, 12, '{"bids":[]}', 1766300000000)`);
+    await runMigrations(pool(), { migrations: MIGRATIONS.filter((migration) => migration.id < id) });
+    await schema.sql.query(`INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at) SELECT u, u, u, 'h', 'avatar-01', 1, 1 FROM UNNEST(ARRAY['ann', 'bob']) AS u`);
+    await play("m");
+    const results = await rows("SELECT * FROM player_game_results");
+
+    expect(await runMigrations(pool(), { migrations: MIGRATIONS.filter((migration) => migration.id <= id) })).toEqual([id]);
+    expect([await rows("SELECT * FROM player_game_results"), await rows("SELECT * FROM match_verdicts")]).toEqual([results, []]);
+    await play("later");
+
+    for (const user of ["ann", "bob"]) await judge(user);
+    const verdicts = await rows("SELECT * FROM match_verdicts ORDER BY user_id");
+    expect(verdicts[0]).toEqual({ match_id: "m", user_id: "ann", week: "20251215", finished_at: "1766300000000", engine: 1, state: "done", attempts: 1, rounds: 7, lost: 12, findings: { bids: [] }, made_at: "1766300000000" });
+    await schema.sql.query(MIGRATIONS.find((migration) => migration.id === id)!.up);
+    expect(await rows("SELECT * FROM match_verdicts ORDER BY user_id")).toEqual(verdicts);
+
+    await schema.sql.query("DELETE FROM users WHERE id = 'ann'");
+    expect(await rows("SELECT user_id FROM match_verdicts")).toEqual([{ user_id: "bob" }]);
+  });
+
+  it("0050 finds the game that waits by an index, among all that were ever finished", async () => {
+    // Noon of a Wednesday. 200 accounts, with 200 games in rooms and 100 in the league each, all judged but the latest.
+    const now = Date.UTC(2027, 0, 20, 12);
+    await runMigrations(pool());
+    await schema.sql.query(`INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at) SELECT 'u' || n, 'u' || n, 'u' || n, 'h', 'avatar-01', 1, 1 FROM generate_series(1, 200) n`);
+    await schema.sql.query(`INSERT INTO matches (match_id, seed, number_of_rounds, players_json, started_at, finished_at) SELECT 'm' || n, 's', 7, '[]', 1, 2 FROM generate_series(1, 40000) n`);
+    await schema.sql.query(
+      `INSERT INTO player_game_results (id, user_id, mode, placement, round_count, bid_met, bid_exceeded, bid_missed, completed_at)
+       SELECT 'mp:m' || n || ':u' || (n % 200 + 1), 'u' || (n % 200 + 1), 'mp', 1, 7, 7, 0, 0, ${now} - n::bigint * 1200000 FROM generate_series(1, 40000) n`
+    );
+    await schema.sql.query(`INSERT INTO league_weeks (week, state, bands) VALUES ('w', 'open', '[]')`);
+    await schema.sql.query(`INSERT INTO league_groups (id, week, band, nr, seed) VALUES ('g', 'w', 0, 0, 's')`);
+    const day = `to_char(timestamp '2027-01-20' - d * interval '1 day', 'YYYYMMDD')`;
+    await schema.sql.query(`INSERT INTO league_days (group_id, day, seed, dealers) SELECT 'g', ${day}, 's', '[]' FROM generate_series(1, 100) d`);
+    await schema.sql.query(
+      `INSERT INTO league_runs (user_id, day, group_id, state, actions, hints, started_at, finished_at, points)
+       SELECT 'u' || u, ${day}, 'g', 'finished', '[]', '[]', ${now} - d * 86400000::bigint, ${now} - d * 86400000::bigint, 1 FROM generate_series(1, 200) u, generate_series(1, 100) d`
+    );
+    await schema.sql.query(
+      `INSERT INTO match_verdicts (match_id, user_id, week, finished_at, engine, state, attempts, rounds, lost, made_at)
+       SELECT 'm' || n, 'u' || (n % 200 + 1), 'w', 1, 1, 'done', 1, 7, 1, 1 FROM generate_series(2, 40000) n
+       UNION ALL SELECT 'league:' || day, user_id, 'w', 1, 1, 'done', 1, 7, 1, 1 FROM league_runs`
+    );
+    await schema.sql.query("ANALYZE");
+
+    const statement = nextUnjudged(now, 1);
+    const ask = async (before = ""): Promise<unknown[]> => (await schema.sql.query(before + statementSql(statement, "$"), [...statement.values])).rows;
+    expect(await ask()).toEqual([{ match_id: "m1", user_id: "u2", finished_at: String(now - 1_200_000), league_day: null }]);
+    const plan = JSON.stringify(await ask("EXPLAIN "));
+    expect(plan).toContain("idx_pgr_mp_ended");
+    expect(plan).toContain("idx_league_runs_state");
+    expect(plan).not.toMatch(/Seq Scan on (?:player_game_results|league_runs)/u);
+    // The deletion of an account looks for its rows like this.
+    const { rows } = await schema.sql.query("EXPLAIN SELECT 1 FROM match_verdicts WHERE user_id = 'u7'");
+    expect(JSON.stringify(rows)).toContain("match_verdicts_pkey");
   });
 
   it("a step put in before ones a database already has is applied there, and those are not run again", async () => {

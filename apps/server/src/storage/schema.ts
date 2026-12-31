@@ -1826,6 +1826,39 @@ function leagueSchema(t: DialectTypes): string {
 }
 
 /**
+ * 0050: what the Analyst found in a finished game, one row for each player of it (`VerdictStore`). A game that waits for it has
+ * no row, so nothing is lost between the end of a game and a queue: not in a crash, and not while the release before runs again.
+ *
+ * `match_id`: of a room its match, of the league `league:<day>`. `week`: by the name of `weekOf`, the one the game was finished in.
+ * `engine`: the version of the engine that looked last, `attempts` how often it did. `rounds` and `lost` count for the week also
+ * while a newer engine has only failed. `findings` is empty after a failure, and once the game is old.
+ * `idx_pgr_mp_ended` finds the games of a week among all there ever were. The account leads the key, so that its deletion finds its rows.
+ *
+ * Goes with its account. Only adds.
+ */
+function matchVerdictsSchema(t: DialectTypes): string {
+  return `
+  CREATE TABLE IF NOT EXISTS match_verdicts (
+    match_id    TEXT NOT NULL,
+    user_id     TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    week        TEXT NOT NULL,
+    finished_at ${t.bigint} NOT NULL,
+    engine      INTEGER NOT NULL,
+    state       TEXT NOT NULL,
+    attempts    INTEGER NOT NULL,
+    rounds      INTEGER NOT NULL CHECK (rounds >= 0),
+    lost        INTEGER NOT NULL CHECK (lost >= 0),
+    findings    ${t.json},
+    made_at     ${t.bigint} NOT NULL,
+    PRIMARY KEY (user_id, match_id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_match_verdicts_week ON match_verdicts (week, user_id);
+  CREATE INDEX IF NOT EXISTS idx_pgr_mp_ended ON player_game_results (completed_at) WHERE mode = 'mp';
+`;
+}
+
+/**
  * Renderē sakārtoto migrāciju sarakstu dotajam dialektam. ID un secība ir
  * STABILA un identiska abiem dialektiem (versionēšanas paritāte); atšķiras tikai
  * kolonnu tipi un PG-only tabulu klātbūtne (tikai 0001).
@@ -1899,6 +1932,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0046_crystal_eye", up: crystalEyeSchema(t, dialect) },
     { id: "0047_session_use", up: sessionUseSchema(dialect) },
     { id: "0048_rated_bids", up: ratedBidsSchema(dialect) },
-    { id: "0049_league", up: leagueSchema(t) }
+    { id: "0049_league", up: leagueSchema(t) },
+    { id: "0050_match_verdicts", up: matchVerdictsSchema(t) }
   ];
 }
