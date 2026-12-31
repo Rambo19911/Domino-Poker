@@ -1,8 +1,9 @@
 "use client";
 
 import type { PublicKey } from "@domino-poker/shared";
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 
+import { useSwitches } from "../switches/useSwitches";
 import { createPlayerCard, ownPlayerCard, type PlayerCard, type PlayerCardState } from "./playerCard";
 
 export type UsePlayerCard = Pick<PlayerCard, "load" | "toggleTrophy" | "showStats"> & { readonly state: PlayerCardState };
@@ -11,6 +12,8 @@ export type UsePlayerCard = Pick<PlayerCard, "load" | "toggleTrophy" | "showStat
 export function usePlayerCard(key: PublicKey, ownToken: string | undefined): UsePlayerCard {
   const card = useMemo(() => (ownToken === undefined ? createPlayerCard(key, undefined) : ownPlayerCard(key, ownToken)), [key, ownToken]);
   const state = useSyncExternalStore(card.subscribe, card.get, card.get);
-  useEffect(() => void card.load(), [card]);
-  return { state, load: card.load, toggleTrophy: card.toggleTrophy, showStats: card.showStats };
+  const hasLeague = useSwitches().isOn("league");
+  const load = useCallback(() => card.load(hasLeague), [card, hasLeague]);
+  useEffect(() => void load(), [load]);
+  return { state, load, toggleTrophy: card.toggleTrophy, showStats: card.showStats };
 }

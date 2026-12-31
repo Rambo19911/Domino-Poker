@@ -1,6 +1,8 @@
-import { TROPHY_IDS, type TeamOnCard } from "@domino-poker/shared";
+import { TROPHY_IDS, type league, type TeamOnCard } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { DEFAULT_GLASS_SETTINGS, glassCss, withPreset } from "../../apps/web/lib/glass/settings";
+import { locales } from "../../apps/web/lib/i18n";
+import { leagueTexts } from "../../apps/web/lib/league/texts";
 import { SCENE_LOOKS } from "../../apps/web/lib/theme";
 import { THEME_SLUGS } from "../../packages/shared/src/store-catalog";
 import { serverPort } from "./ports";
@@ -54,17 +56,27 @@ interface Account {
   /** The step of the Domino Tree. */
   readonly tree?: number;
   readonly team?: TeamOnCard | undefined;
+  /** What every account is told of the player and the league. */
+  readonly league?: league.LeaguePlayerCard;
   readonly stats: { readonly wins: number; readonly winRate: number; readonly games: number; readonly classicWins: number };
   /** The card's answer is an error. */
   broken: boolean;
 }
 
+const MONDAY = Date.UTC(2026, 9, 12);
+/** The rating after each week; null: a week in which nothing moved it. */
+const weeksOf = (ratings: readonly (number | null)[]) => ratings.flatMap((rating, nr) => (rating === null ? [] : [{ week: new Date(MONDAY + nr * 7 * 86_400_000).toISOString().slice(0, 10).replaceAll("-", ""), rating }]));
+const inLeague = (ratings: readonly (number | null)[], level = 7, bestLevel = 9): league.LeaguePlayerCard => ({ league: { level, bestLevel }, rating: { now: ratings.at(-1)!, weeks: weeksOf(ratings) } });
+const TWELVE = [1012, 1030, 1024, 1051, 1078, 1070, 1102, 1131, 1124, 1156, 1168, 1184];
+/** The rating's line in each of its forms. */
+const LINES = { twelve: TWELVE, one: [1016], hole: [1012, 1030, 1024, null, null, 1070, null, 1131, 1124, 1156, 1168, 1184], falling: [1184, 1150, 1149, 1120] };
+
 const EMPTY: Account = { username: "Jana", loadout: {}, publicStats: true, showcase: null, earned: [], stats: { wins: 0, winRate: 0, games: 0, classicWins: 0 }, broken: false };
-const FULL: Account = { ...EMPTY, username: "Marta", loadout: WORN, earned: TROPHY_IDS, patron: true, team: TEAM, stats: { wins: 1128, winRate: 0.4136, games: 2727, classicWins: 27 } };
+const FULL: Account = { ...EMPTY, username: "Marta", loadout: WORN, earned: TROPHY_IDS, patron: true, team: TEAM, league: inLeague(TWELVE, 10, 10), stats: { wins: 1128, winRate: 0.4136, games: 2727, classicWins: 27 } };
 const SOME = TROPHY_IDS.filter((_, at) => at < 2);
 
 function answerOf(asked: string, account: Account, language: string): unknown {
-  const { username, loadout, publicStats, showcase, earned, stats, patron, tree, team } = account;
+  const { username, loadout, publicStats, showcase, earned, stats, patron, tree, team, league } = account;
   switch (asked) {
     case "/auth/me":
       return { user: { id: "card-e2e", publicKey: KEY, username, avatar: "avatar-02" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 500, language };
@@ -78,6 +90,8 @@ function answerOf(asked: string, account: Account, language: string): unknown {
       return account.broken ? undefined : { publicStats, showcase, earned };
     case `/profile/${KEY}`:
       return account.broken ? undefined : { username, avatar: "avatar-02", loadout, trophies: showcase ?? earned, ...(patron ? { patron } : {}), ...(tree ? { tree } : {}), ...(team ? { team } : {}), ...(publicStats ? { stats } : {}) };
+    case `/league/player/${KEY}`:
+      return league ?? { league: null, rating: null };
     default:
       return undefined;
   }
@@ -114,7 +128,8 @@ async function openCard(page: Page, size: { readonly width: number; readonly hei
   await shoot(page, `profile-${language}`, size);
   await opener.click();
   const card = page.locator(".playerCardDialog");
-  await expect(card.locator(account.broken ? ".cardFailed" : ".cardHead")).toBeVisible();
+  // While it loads a head stands there too, and is drawn anew with the answer.
+  await expect(card.locator(account.broken ? ".cardFailed" : ".playerCard[aria-busy='false'] .cardHead")).toBeVisible();
   await card.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
   await card.locator("img").evaluateAll((images) => Promise.all(images.map((image) => (image as HTMLImageElement).decode())));
   return card;
@@ -153,6 +168,7 @@ for (const size of SIZES) {
       expect(box.y).toBeGreaterThanOrEqual(0);
       expect(box.y + box.height).toBeLessThanOrEqual(size.height);
       await expect(card.getByRole("listitem")).toHaveCount(TROPHY_IDS.length);
+      await expect(card.locator(".cardLeague")).toBeVisible({ visible: size.width > 359 });
       expect(await cutOff(card)).toEqual([]);
       const scroller = card.locator(".playerCard");
       expect(await scroller.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
@@ -425,10 +441,80 @@ for (const size of SIZES)
       }
   });
 
+/** The narrowest phone goes without the league: all that is under it would be out of sight. */
+const NARROWEST = 359;
+const LOW = { width: 1366, height: 650 } as const;
+
+for (const size of [...SIZES, LOW, NARROW])
+  test(`the league stands with the numbers, whole and over nothing, with a line of any form, in every language (${size.width}x${size.height})`, async ({ page }) => {
+    for (const [form, ratings] of Object.entries(LINES)) {
+      await page.unrouteAll();
+      const card = await openCard(page, size, { ...FULL, tree: 5, league: inLeague(ratings) });
+      const place = card.getByRole("group", { name: "Weekly League" });
+      if (size.width <= NARROWEST) return expect(place).toHaveCount(0);
+      await expect(place).toContainText("Level 7");
+      await expect(place).toContainText("Best 9");
+      await shoot(page, `league-${form}`, { width: size === LOW ? 650 : size.width });
+      const parts = [".cardMedal", ".cardLevel b span", ".cardLevel small", ".cardRating p", ".cardLine"].map((part) => place.locator(part));
+      const [medal, level, best, rating, line] = (await Promise.all(parts.map(boxOf))) as [Box, Box, Box, Box, Box];
+      const [numbers, whole, foot] = await Promise.all([card.locator(".cardStats"), card, card.locator(".cardSwitch")].map(boxOf)) as [Box, Box, Box];
+      // One beside the other, and the line wide enough to be one.
+      expect(level.x, form).toBeGreaterThanOrEqual(medal.right - 1);
+      expect(rating.x, form).toBeGreaterThan(Math.max(level.right, best.right));
+      expect(line.x, form).toBeGreaterThanOrEqual(rating.right);
+      expect(line.right - line.x, form).toBeGreaterThan(size.width <= 480 ? 60 : 90);
+      expect(line.right, form).toBeLessThanOrEqual(whole.right - 10);
+      for (const part of [medal, level, best, rating, line]) {
+        expect(part.y >= numbers.bottom - 20 || part.x >= numbers.right, `${form}: on the numbers`).toBe(true);
+        expect(part.bottom, form).toBeLessThanOrEqual(foot.y);
+      }
+      expect(await cutOff(card), form).toEqual([]);
+    }
+    const card = page.locator(".playerCardDialog");
+    for (const { code } of locales) {
+      const words = leagueTexts(code);
+      const [widest, ...rest] = [words("level", { level: 10 }), words("best", { level: 10 }), words("rating")];
+      const room = await card.evaluate((element, texts) => {
+        [".cardLevel b span", ".cardLevel small", ".cardRating small"].forEach((part, nth) => (element.querySelector(part)!.textContent = texts[nth]!));
+        const [medal, level, ribbon, best, rating, line] = [".cardMedal", ".cardLevel b span", ".cardLevel b", ".cardLevel small", ".cardRating p", ".cardLine"].map((part) => element.querySelector(part)!.getBoundingClientRect());
+        // The flat part of the ribbon ends 0.137 of its width before its end; the words have 4 px before them.
+        return { beforeTheWords: level!.left + 4 - medal!.right, afterThem: ribbon!.right - 0.137 * ribbon!.width - level!.right, beforeTheRating: rating!.left - Math.max(ribbon!.right, best!.right), line: line!.width };
+      }, [widest!, ...rest]);
+      expect.soft(room.beforeTheWords, `${code}: under the medal`).toBeGreaterThanOrEqual(0);
+      expect.soft(room.afterThem, `${code}: past the ribbon`).toBeGreaterThanOrEqual(0);
+      expect.soft(room.beforeTheRating, code).toBeGreaterThanOrEqual(6);
+      expect.soft(room.line, code).toBeGreaterThan(50);
+    }
+  });
+
+for (const size of [SIZES[1], SIZES[2], LOW])
+  test(`what the server does not tell of the league has no place on the card (${size.width}x${size.height})`, async ({ page }) => {
+    const { league: known, ...others } = FULL;
+    const width = size === LOW ? 650 : size.width;
+    const middle = ({ x, right }: Box): number => (x + right) / 2;
+    const without = await openCard(page, size, others);
+    await expect(without.locator(".cardStats")).toBeVisible();
+    await expect(without.locator(".cardLeague")).toHaveCount(0);
+    await shoot(page, "league-none", { width });
+    await page.unrouteAll();
+
+    // Their numbers are private: the level alone. Never in the league, but at online tables: the rating alone.
+    const alone = await openCard(page, size, { ...FULL, publicStats: false });
+    await expect(alone.locator(".cardLeague > *")).toHaveCount(1);
+    await expect(alone.locator(".cardLeague")).toHaveText("Level 10Best 10");
+    if (size !== LOW) expect(middle(await boxOf(alone.locator(".cardLevel")))).toBeCloseTo(middle(await boxOf(alone)), 0);
+    await shoot(page, "league-private", { width });
+    await page.unrouteAll();
+    const rated = await openCard(page, size, { ...FULL, league: { ...known!, league: null } });
+    await expect(rated.locator(".cardLeague > *")).toHaveCount(1);
+    expect((await rated.locator(".cardLine").boundingBox())!.width).toBeGreaterThan(80);
+    await shoot(page, "league-rating-alone", { width });
+  });
+
 const LOOKS = ["", ...THEME_SLUGS, ...SCENE_LOOKS];
 
 for (const size of [SIZES[1], SIZES[2]])
-  test(`the team is read in every look, with Glass off and on (${size.width}x${size.height})`, async ({ page }) => {
+  test(`the team and the league are read in every look, with Glass off and on (${size.width}x${size.height})`, async ({ page }) => {
     test.setTimeout(120_000);
     const card = await openCard(page, size, { ...FULL, tree: 5 });
     const [off, on] = [DEFAULT_GLASS_SETTINGS, { ...withPreset(DEFAULT_GLASS_SETTINGS, "clear"), enabled: true, quality: "full" as const }].map(glassCss) as [ReturnType<typeof glassCss>, ReturnType<typeof glassCss>];
@@ -442,8 +528,9 @@ for (const size of [SIZES[1], SIZES[2]])
           if (theme === "") delete root.dataset.theme;
           else root.dataset.theme = theme;
         }, [look, css] as const);
-        const read = await readings(page, card.locator(".cardTeam :is(b, small)"));
-        expect(read.map(({ words }) => words)).toEqual(["Night Owls", expect.stringContaining("OWL")]);
+        const read = await readings(page, card.locator(".cardTeam :is(b, small), .cardLeague :is(b, b span, small)"));
+        expect(read.map(({ words }) => words)).toEqual(["Night Owls", expect.stringContaining("OWL"), "Level 10", "Best 10", "1,184", "Rating"]);
+        await shoot(page, `look-${look || "standard"}-glass-${glass}`, size);
         for (const { words, contrast } of read) expect.soft(contrast, `${look || "standard"}, glass ${glass}: ${words}`).toBeGreaterThan(4.5);
       }
   });

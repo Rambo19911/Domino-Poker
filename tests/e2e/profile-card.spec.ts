@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import { TEAM_PRICE, TROPHY_IDS, type FriendLists } from "@domino-poker/shared";
+import { league, TEAM_PRICE, TROPHY_IDS, type FriendLists } from "@domino-poker/shared";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { Client } from "pg";
 
@@ -218,6 +218,10 @@ test.describe("what a player can do about another one", () => {
   /** As long as a name can be. */
   const NAME = "Wolfgang_Mammutbaum1";
   const CARD = { username: NAME, avatar: "avatar-03", loadout: { plate: "plate.gold" }, trophies: ["trophy.cup-champion", "trophy.win-streak"], stats: { wins: 341, winRate: 0.594, games: 574, classicWins: 41 } };
+  const IN_LEAGUE = {
+    league: { level: 10, bestLevel: 10 },
+    rating: { now: 1184, weeks: [["20261116", 1102], ["20261123", 1131], ["20261130", 1124], ["20261214", 1168], ["20261221", 1184]].map(([week, rating]) => ({ week, rating })) }
+  };
   /** As wide as the name of a team and its tag can be. */
   const TEAM = { name: "WWWWWWWWW WWWWWWWWWW", tag: "WWWW", crest: "1-11-1-1-2-1-v1" };
   const NOBODY: FriendLists = { friends: [], asked: [], asking: [], blocked: [], code: "K7QM2X" };
@@ -228,6 +232,7 @@ test.describe("what a player can do about another one", () => {
     "/auth/me": { user: { id: "x", publicKey: ME, username: "Marta", avatar: "avatar-05" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 500, language },
     "/profile/me": { publicStats: true, showcase: null, earned: [] },
     [`/profile/${LUNA}`]: CARD,
+    [`/league/player/${LUNA}`]: IN_LEAGUE,
     "/auth/leaderboard": { entries: [listed(NAME, LUNA, 1), listed("Marta", ME, 2)], me: { status: "ranked", entry: listed("Marta", ME, 2) }, minGames: 10 }
   });
 
@@ -269,6 +274,7 @@ test.describe("what a player can do about another one", () => {
     await page.getByRole("button", { name: "Profile of Janis", exact: true }).click();
     await expect(windowOf(page).locator(".cardTrophy img")).toHaveCount(TROPHY_IDS.length);
     await expect(windowOf(page).getByRole("group", { name: "Teams" })).toContainText(TEAM.name);
+    await expect(windowOf(page).getByRole("group", { name: "Weekly League" })).toContainText("1,184");
     for (const name of ["Send a gift", "Mute", "Add friend"]) await expect(windowOf(page).getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
     expect(await windowOf(page).locator(".playerCard").evaluate((card) => card.scrollHeight - card.clientHeight)).toBeLessThanOrEqual(0);
     const [crown, close] = [(await windowOf(page).locator(".cardTree").boundingBox())!, (await windowOf(page).getByRole("button", { name: "Close" }).boundingBox())!];
@@ -395,6 +401,48 @@ test.describe("what a player can do about another one", () => {
       });
 });
 
+test.describe("the result of an online game", () => {
+  const LAST: RoomMoment = { done: 6, trick: [[6, 6], [6, 4], [6, 3], [6, 2]], hand: [], taker: 2 };
+  const result = (page: Page): Locator => page.locator(".summaryDialog");
+
+  async function finish(page: Page, size: Size, rating: { readonly now: number; readonly change: number } | null): Promise<void> {
+    await page.setViewportSize(size);
+    await page.addInitScript(() => localStorage.setItem("domino-poker-auth-token", "card-e2e-token"));
+    const me = { user: { id: "x", publicKey: "f".repeat(32), username: "Marta", avatar: "avatar-05" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 500, language: "en" };
+    const table = await openRoomTable(page, LAST, [], { "/auth/me": me, "/league/rating": { rating } });
+    table.show({ ...LAST, ended: true });
+    await expect(async () => {
+      await page.locator(".victorySkip").click({ timeout: 250, force: true }).catch(() => undefined);
+      await expect(result(page)).toBeVisible({ timeout: 250 });
+    }).toPass({ timeout: 20_000 });
+  }
+
+  for (const size of [...SIZES, { width: 1366, height: 650 }])
+    test(`says in one line how it has moved the rating, over the way out, in every look (${size.width}x${size.height})`, async ({ page }) => {
+      await finish(page, size, { now: 1191, change: 7 });
+      const line = result(page).getByText("Rating 1,191 (+7)", { exact: true });
+      const out = result(page).getByRole("button", { name: "OK", exact: true });
+      await expect(line).toBeInViewport({ ratio: 0.99 });
+      await expect(out).toBeInViewport({ ratio: 0.99 });
+      const [words, scores, button] = [(await line.boundingBox())!, (await result(page).locator(".finalScores").boundingBox())!, (await out.boundingBox())!];
+      expect(words.y).toBeGreaterThanOrEqual(scores.y + scores.height);
+      expect(words.y + words.height).toBeLessThanOrEqual(button.y);
+      expect(await line.evaluate((element) => element.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(element).fontSize)), "one line").toBeLessThan(2);
+      for (const look of ["", "winter", "confetti", "crystal-cave"]) {
+        await page.evaluate((theme) => void (theme === "" ? delete document.documentElement.dataset.theme : (document.documentElement.dataset.theme = theme)), look);
+        await shoot(page, `rating-${look || "standard"}-${size.height}`);
+        await expect(out).toBeInViewport({ ratio: 0.99 });
+      }
+    });
+
+  test("has no line for a game that did not count", async ({ page }) => {
+    const asked = page.waitForResponse((response) => new URL(response.url()).pathname === "/league/rating");
+    await finish(page, COMPUTER, null);
+    await asked;
+    await expect(result(page).locator(".ratingMoved")).toHaveCount(0);
+  });
+});
+
 test("against the computer no picture is a button", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Play", exact: true }).click();
@@ -442,6 +490,11 @@ test.describe("on the real server", () => {
     }
     await database.query("INSERT INTO coin_ledger (id, user_id, delta, reason, ref, created_at) VALUES ($1, $2, -1, 'store_purchase', 'frame.gold-casino', 1)", [randomUUID(), marta.id]);
     await database.query("INSERT INTO user_loadout (user_id, loadout, updated_at) VALUES ($1, $2, 1)", [marta.id, JSON.stringify({ frame: "frame.gold-casino" })]);
+    // Both are in the league, on a level from which nobody goes down, and are rated: a week, a pause of two, and this week.
+    for (const { id } of [marta, ben]) {
+      await database.query("INSERT INTO league_players (user_id, level, best_level, updated_at) VALUES ($1, 2, 5, 1)", [id]);
+      for (const [ago, before, online] of [[3, 1000, 20_000], [0, 1020, 14_000]] as const) await database.query("INSERT INTO rating_weeks (user_id, week, before, online) VALUES ($1, $2, $3, $4)", [id, league.weekOf(Date.now() - ago * 7 * 86_400_000), before, online]);
+    }
     await database.query("INSERT INTO user_profile (user_id, public_stats) VALUES ($1, false)", [ben.id]);
     await database.query("INSERT INTO coin_balances (user_id, balance, updated_at) VALUES ($1, $2, 1)", [marta.id, TEAM_PRICE]);
     const founded = await fetch(`${serverOrigin}/teams/create`, {
@@ -472,6 +525,15 @@ test.describe("on the real server", () => {
 
   const opener = (page: Page, name: string): Locator => page.getByRole("button", { name: `Profile of ${name}`, exact: true }).filter({ visible: true }).first();
 
+  /** The league on that card: an account reads her level and rating, and of him the level alone. A guest reads neither. */
+  async function seeLeague(page: Page, one: Account): Promise<void> {
+    const place = page.locator(".playerCardDialog").getByRole("group", { name: "Weekly League" });
+    if (await page.evaluate(() => localStorage.getItem("domino-poker-auth-token") === null)) return expect(place).toHaveCount(0);
+    await expect(place).toContainText("Level 2", { timeout: 2_000 });
+    await expect(place).toContainText("Best 5");
+    await expect(place.getByRole("img", { name: "Rating over the last weeks: from 1,020 to 1,034" })).toHaveCount(one === marta ? 1 : 0);
+  }
+
   /** Marta's card with her things, or Ben's without his numbers; closed again. */
   async function seeCard(page: Page, one: Account, shot?: string, from: Locator = opener(page, one.name)): Promise<void> {
     const card = page.locator(".playerCardDialog");
@@ -494,6 +556,7 @@ test.describe("on the real server", () => {
         await expect(card).toContainText("This player keeps their stats private", { timeout: 2_000 });
         await expect(card).not.toContainText("75%", { timeout: 2_000 });
       }
+      await seeLeague(page, one);
     }).toPass({ timeout: 45_000 });
     if (shot !== undefined) await shoot(page, shot);
     await page.keyboard.press("Escape");

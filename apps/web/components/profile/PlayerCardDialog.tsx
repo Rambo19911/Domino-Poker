@@ -25,6 +25,7 @@ import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
 import { useCardActions } from "./CardActions";
 import { CardBanner, CardHead } from "./CardHead";
+import { CardLeague } from "./CardLeague";
 import { CardTeam } from "./CardTeam";
 import { TableClock } from "./TableClock";
 import { TrophyPicker, TrophyShowcase } from "./Trophies";
@@ -55,7 +56,7 @@ export interface PlayerCardDialogProps {
 
 /**
  * A player's card, as anyone sees it: the banner, the avatar and the name with all they
- * wear, their team, the trophies and four numbers, and what the two can be to each other. On
+ * wear, their team, the trophies and four numbers, how they stand in the league, and what the two can be to each other. On
  * their own the player also chooses the trophies, and whether others see the numbers.
  */
 export function PlayerCardDialog({ labels: t, locale, playerKey, known, ownToken, inPlace = false, clock, playClick, actions, onClose }: PlayerCardDialogProps) {
@@ -192,7 +193,10 @@ function Face({ labels: t, locale, view, place, problem, onOpen, onShowStats }: 
     <>
       {none ? <p className="cardNote">{text("cardNoTrophies")}</p> : null}
       {none && own === null ? null : <TrophyShowcase locale={locale} trophies={trophies} focusPlace={place} onOpen={own === null ? null : onOpen} />}
-      <Stats labels={t} locale={locale} stats={view.stats} />
+      <div className="cardNumbers">
+        <Stats labels={t} locale={locale} stats={view.stats} />
+        <CardLeague locale={locale} standing={view.standing} rating={view.rating} />
+      </div>
       {problem}
       {own === null ? null : (
         <label className="cardSwitch">

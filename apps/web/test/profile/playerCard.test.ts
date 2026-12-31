@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createPlayerCard, ownPlayerCard, type PlayerCard } from "../../lib/profile/playerCard";
 import { keyOf, PUBLIC_KEY } from "../publicKey";
-import { FULL, profileServer } from "./profileServer";
+import { FULL, IN_LEAGUE, profileServer } from "./profileServer";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -30,7 +30,7 @@ describe("another player's card", () => {
     const card = theirs();
     expect(card.get()).toEqual({ status: "loading" });
     await card.load();
-    expect(card.get()).toEqual({ status: "ready", unsaved: false, card: { username: "Marta", avatar: "avatar-02", loadout: FULL.loadout, trophies: FULL.trophies, stats: FULL.stats, patron: false, own: null } });
+    expect(card.get()).toEqual({ status: "ready", unsaved: false, card: { username: "Marta", avatar: "avatar-02", loadout: FULL.loadout, trophies: FULL.trophies, stats: FULL.stats, patron: false, standing: null, rating: null, own: null } });
   });
 
   it("has the step of the player's tree, also on the player's own card, and none when the server tells none", async () => {
@@ -239,6 +239,18 @@ describe("the player's own card, opened again", () => {
     await opened(again());
     server.read = 500;
     expect(wins(await opened(again()))).toEqual(FULL.stats);
+  });
+
+  it("keeps what it knows of the league when only that question is not answered", async () => {
+    const server = profileServer();
+    server.league = IN_LEAGUE;
+    await opened(again());
+    server.league = null;
+    const card = await opened(again());
+    expect(card.get()).toMatchObject({ card: { standing: IN_LEAGUE.league, rating: IN_LEAGUE.rating } });
+    server.league = { league: { level: 8, bestLevel: 9 }, rating: null };
+    await card.load();
+    expect(card.get()).toMatchObject({ card: { standing: { level: 8, bestLevel: 9 }, rating: null } });
   });
 
   it("shows nothing of the account that was signed in before", async () => {

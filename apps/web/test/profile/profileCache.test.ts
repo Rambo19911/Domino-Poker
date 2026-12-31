@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createPlayerCard } from "../../lib/profile/playerCard";
-import { keepProfile, keptProfile } from "../../lib/profile/profileCache";
+import { keepProfile, keptProfile, type KnownCard } from "../../lib/profile/profileCache";
 import { keyOf, PUBLIC_KEY } from "../publicKey";
 import { EMPTY, FULL, profileServer } from "./profileServer";
 
@@ -52,8 +52,9 @@ describe("a card opened again", () => {
 
 it("keeps the twenty last cards", () => {
   profileServer();
-  for (let index = 0; index < 21; index += 1) keepProfile(keyOf(`u${index}`), index === 20 ? FULL : EMPTY);
+  const [full, empty] = [FULL, EMPTY].map((profile) => ({ profile, league: undefined })) as [KnownCard, KnownCard];
+  for (let index = 0; index < 21; index += 1) keepProfile(keyOf(`u${index}`), index === 20 ? full : empty);
   expect(keptProfile(keyOf("u0"))).toBeUndefined();
-  expect(keptProfile(keyOf("u1"))).toBe(EMPTY);
-  expect(keptProfile(keyOf("u20"))).toBe(FULL);
+  expect(keptProfile(keyOf("u1"))).toBe(empty);
+  expect(keptProfile(keyOf("u20"))).toBe(full);
 });

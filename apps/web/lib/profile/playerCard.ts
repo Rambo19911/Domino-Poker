@@ -1,7 +1,9 @@
-import type { OwnProfile, ProfileChoice, PublicKey, PublicProfile, TrophyId } from "@domino-poker/shared";
+import type { league, OwnProfile, ProfileChoice, PublicKey, PublicProfile, TrophyId } from "@domino-poker/shared";
 
+import { viewer } from "../friends/viewer";
+import { fetchLeagueOf } from "./leagueApi";
 import { fetchOwnProfile, fetchProfile, saveProfileChoice, type ProfileAnswer } from "./profileApi";
-import { forgetProfile, keepProfile, keptProfile } from "./profileCache";
+import { forgetProfile, keepProfile, keptProfile, type KnownCard } from "./profileCache";
 
 export type ProfileStats = NonNullable<PublicProfile["stats"]>;
 
@@ -11,6 +13,10 @@ export interface CardView extends Pick<PublicProfile, "username" | "avatar" | "l
   readonly trophies: readonly TrophyId[];
   /** `loading`: just made public again, and not known here yet. */
   readonly stats: ProfileStats | "private" | "loading";
+  /** Their level in the league and the highest one; null: they have never played in it, or it is not known. */
+  readonly standing: league.LeaguePlayerCard["league"];
+  /** Null too while the numbers are private, also for its owner: the card is what the others see. */
+  readonly rating: league.LeaguePlayerCard["rating"];
   /** Gave to the cup that is on. */
   readonly patron: boolean;
   /** What only its owner sees; null on another player's card. */
@@ -32,7 +38,8 @@ export type PlayerCardState =
 export interface PlayerCard {
   readonly get: () => PlayerCardState;
   readonly subscribe: (listener: () => void) => () => void;
-  readonly load: () => Promise<void>;
+  /** `hasLeague`: the league is switched on. While it is off nothing is asked of it, for a server without one has no answer. */
+  readonly load: (hasLeague?: boolean) => Promise<void>;
   /** Puts an earned trophy on the card, after the others, or takes it off. */
   readonly toggleTrophy: (id: TrophyId) => void;
   readonly showStats: (shown: boolean) => void;
@@ -63,6 +70,7 @@ export function createPlayerCard(key: PublicKey, token: string | undefined): Pla
 
   /** The server's own answers, and the choice that is not saved yet. */
   let profile: PublicProfile | null = null;
+  let inLeague: KnownCard["league"];
   let confirmed: OwnProfile | null = null;
   let wanted: ProfileChoice | null = null;
   let saving = false;
@@ -72,28 +80,30 @@ export function createPlayerCard(key: PublicKey, token: string | undefined): Pla
 
   const own = (): OwnProfile | null => (confirmed === null || wanted === null ? confirmed : { ...confirmed, ...wanted });
   const show = (unsaved: boolean): void => {
-    if (profile !== null) set({ status: "ready", card: cardOf(profile, own()), unsaved });
+    if (profile !== null) set({ status: "ready", card: cardOf({ profile, league: inLeague }, own()), unsaved });
   };
 
   /** What was refused stays said. */
   const showAsBefore = (): void => show(state.status === "ready" && state.unsaved);
 
   /** A card that is there stays in view meanwhile, and when the question fails. */
-  const read = async (): Promise<void> => {
+  const read = async (hasLeague: boolean): Promise<void> => {
     if (profile !== null) show(false);
     else if (state.status !== "loading") set({ status: "loading" });
-    const ask = async (): Promise<[ProfileAnswer, OwnProfile | null | undefined]> => {
+    // The league is waited for: a row that came late would move all that is under it.
+    const ask = async (): Promise<[ProfileAnswer, OwnProfile | null | undefined, KnownCard["league"]]> => {
       if (token !== undefined) await onItsWay;
       const before = changes;
-      const answers = await Promise.all([fetchProfile(key), token === undefined ? null : fetchOwnProfile(token)]);
+      const answers = await Promise.all([fetchProfile(key), token === undefined ? null : fetchOwnProfile(token), hasLeague ? leagueOf(key, token) : undefined]);
       return before === changes ? answers : ask();
     };
-    const [answer, mine] = await ask();
+    const [answer, mine, told] = await ask();
     if (answer.kind === "missing") profile = null;
     if (answer.kind !== "ready" || mine === undefined) return profile === null ? set({ status: answer.kind === "missing" ? "missing" : "failed" }) : undefined;
     profile = answer.profile;
+    inLeague = told ?? inLeague;
     confirmed = mine;
-    if (token === undefined) keepProfile(key, answer.profile);
+    if (token === undefined) keepProfile(key, { profile, league: inLeague });
     showAsBefore();
   };
 
@@ -138,9 +148,9 @@ export function createPlayerCard(key: PublicKey, token: string | undefined): Pla
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    load: () => {
+    load: (hasLeague = true) => {
       if (kept !== undefined) return Promise.resolve();
-      loading ??= read().finally(() => {
+      loading ??= read(hasLeague).finally(() => {
         loading = null;
       });
       return loading;
@@ -148,15 +158,25 @@ export function createPlayerCard(key: PublicKey, token: string | undefined): Pla
     toggleTrophy: (id) => {
       const now = own();
       if (profile === null || now?.earned.includes(id) !== true) return;
-      const { trophies } = cardOf(profile, now);
+      const { trophies } = cardOf({ profile, league: inLeague }, now);
       choose({ showcase: trophies.includes(id) ? trophies.filter((each) => each !== id) : [...trophies, id] });
     },
     showStats: (publicStats) => choose({ publicStats })
   };
 }
 
-function cardOf({ username, avatar, loadout, tree, team, trophies, stats, patron }: PublicProfile, own: OwnProfile | null): CardView {
-  const person = { username, avatar, loadout, tree, team, patron: patron === true };
+/** Asked for by the account that looks; a guest may not. */
+async function leagueOf(key: PublicKey, ownToken: string | undefined): Promise<KnownCard["league"]> {
+  const token = ownToken ?? viewer.get()?.token;
+  return token === undefined ? undefined : fetchLeagueOf(key, token);
+}
+
+/** The rating is told by games, as the other numbers are. */
+const leagueView = (told: KnownCard["league"], arePublic: boolean): Pick<CardView, "standing" | "rating"> => ({ standing: told?.league ?? null, rating: (arePublic && told?.rating) || null });
+
+function cardOf({ profile, league }: KnownCard, own: OwnProfile | null): CardView {
+  const { username, avatar, loadout, tree, team, trophies, stats, patron } = profile;
+  const person = { username, avatar, loadout, tree, team, patron: patron === true, ...leagueView(league, own?.publicStats ?? stats !== undefined) };
   if (own === null) return { ...person, trophies, stats: stats ?? "private", own };
   const { earned, publicStats, showcase } = own;
   return {

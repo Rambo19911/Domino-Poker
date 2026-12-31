@@ -1,5 +1,6 @@
 "use client";
 
+import type { league } from "@domino-poker/shared";
 import { useMemo, useState } from "react";
 
 import type { AppStrings } from "../../lib/i18n";
@@ -13,6 +14,7 @@ import type { MoveIntent } from "../../lib/mp/MultiplayerClient";
 import type { EyePress } from "../../lib/sp/spTable";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { useUpdateState } from "../../lib/update/UpdateContext";
+import { useRatingMove } from "../../lib/profile/useRatingMove";
 import { useCountedGame } from "../../lib/visits/useCountedGame";
 import { BackgroundMotion } from "../background/BackgroundMotion";
 import { CoinGif } from "../CoinGif";
@@ -32,6 +34,7 @@ import { RulesDialog } from "../RulesDialog";
 import { ConnectionBanner } from "./ConnectionBanner";
 import { EndWindow } from "./EndWindow";
 import { MpPlayStage } from "./MpPlayStage";
+import { RatingMoved } from "./RatingMoved";
 import { seatLabel } from "../../lib/mp/seatLabel";
 import { clockOf, playOf, reactionSeats } from "../../lib/mp/tablePlayers";
 import type { ReactionLine } from "../../lib/reactions/news";
@@ -88,6 +91,7 @@ export function MpGameTable({
   readonly onLeaveFinishedGame: () => void;
 }) {
   useCountedGame("online", room, table.phase === "gameEnd");
+  const ratingMove = useRatingMove(room, table.phase === "gameEnd");
   const [showRulesDialog, setShowRulesDialog] = useState(false);
   const [showExitDialog, setShowExitDialog] = useState(false);
   // Servera noraidīts gājiens/solījums → īslaicīgs toasts (state nemainās lokāli).
@@ -136,6 +140,7 @@ export function MpGameTable({
                 labels={t}
                 table={table}
                 coinsWon={view.coinsWon}
+                ratingMove={ratingMove}
                 review={review}
                 onClose={onLeaveFinishedGame}
               />
@@ -172,6 +177,7 @@ function MpGameEndDialog({
   labels: t,
   table,
   coinsWon,
+  ratingMove,
   review,
   onClose
 }: {
@@ -180,6 +186,7 @@ function MpGameEndDialog({
   readonly table: MpGameTableView;
   /** Fāze 6: skatītāja šajā spēlē nopelnītās monētas (poda izmaksa); rāda "+N", ja > 0. */
   readonly coinsWon: number | undefined;
+  readonly ratingMove: league.RatingMove | null;
   readonly review: ResultReview;
   readonly onClose: () => void;
 }) {
@@ -218,6 +225,7 @@ function MpGameEndDialog({
           </div>
         ))}
       </dl>
+      <RatingMoved labels={t} move={ratingMove} />
       <ResultActions
         audio={audio}
         labels={t}

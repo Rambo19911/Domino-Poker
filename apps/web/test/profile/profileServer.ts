@@ -1,4 +1,4 @@
-import type { OwnProfile, ProfileChoice, PublicProfile, TrophyId } from "@domino-poker/shared";
+import type { league, OwnProfile, ProfileChoice, PublicProfile, TrophyId } from "@domino-poker/shared";
 import { vi } from "vitest";
 
 import { forgetProfile } from "../../lib/profile/profileCache";
@@ -15,11 +15,19 @@ export const FULL: PublicProfile = {
 
 export const EMPTY: PublicProfile = { username: "Jana", avatar: "avatar-03", loadout: {}, trophies: [], stats: { wins: 0, winRate: 0, games: 0, classicWins: 0 } };
 
+/** Three weeks in a row on the way up. */
+export const IN_LEAGUE: league.LeaguePlayerCard = {
+  league: { level: 7, bestLevel: 9 },
+  rating: { now: 1184, weeks: [{ week: "20261207", rating: 1120 }, { week: "20261214", rating: 1151 }, { week: "20261221", rating: 1184 }] }
+};
+
 /** The game server's side of one player's card. */
 export interface ProfileServer {
   /** What the card says when nothing of it is hidden or chosen. */
   profile: PublicProfile;
   own: OwnProfile;
+  /** What it tells an account of them and the league; `null`: that question has no answer. */
+  league: league.LeaguePlayerCard | null;
   /** Every choice the server was told, in order. */
   readonly saves: ProfileChoice[];
   /** What the next requests are answered with instead. */
@@ -38,6 +46,7 @@ export function profileServer(profile: PublicProfile = FULL, own: Partial<OwnPro
   const server: ProfileServer = {
     profile,
     own: { publicStats: true, showcase: null, earned: profile.trophies, ...own },
+    league: { league: null, rating: null },
     saves: [],
     read: "answers",
     save: "answers",
@@ -66,6 +75,8 @@ export function profileServer(profile: PublicProfile = FULL, own: Partial<OwnPro
       if (server.read === "nonsense") return Response.json({ username: 7 });
       if (server.read !== "answers") return Response.json({ error: "x" }, { status: server.read });
       if (path === "/profile/me") return signedIn ? Response.json(server.own) : Response.json({ error: "unauthorized" }, { status: 401 });
+      // Any account may ask, and nobody else.
+      if (path === `/league/player/${PUBLIC_KEY}` && server.league !== null) return new Headers(init.headers).has("authorization") ? Response.json(server.league) : Response.json({ error: "unauthorized" }, { status: 401 });
       if (path === `/profile/${PUBLIC_KEY}`) return Response.json(seen());
       return Response.json({ error: "not_found" }, { status: 404 });
     })
