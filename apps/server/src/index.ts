@@ -769,7 +769,8 @@ const cupModule = mountCup({
   onBalance: (userId, balance) => {
     gateway.sendToAccount(userId, { type: "WALLET_UPDATED", balance });
     hub?.toUser(userId, { type: "SOCIAL_COINS", balance, by: "cup" });
-  }
+  },
+  roundKept: () => compute.nudge()
 });
 // The cup's tables and live topics reach their players through the gateway, which knows them only as an extension.
 if (cupModule) {
@@ -856,8 +857,8 @@ const updates = new UpdateService({
 });
 await updates.start();
 
-// What takes seconds to work out: the strong bots of the league. Its process is there only while a job waits.
-const compute = new ComputeRunner({ queues: leagueModule ? [leagueModule.bots] : [], start: startComputeProcess, log: (line) => console.error(line) });
+// What takes seconds to work out: the strong bots of the league, and after them who plays best in the cup. Its process is there only while a job waits.
+const compute = new ComputeRunner({ queues: [...(leagueModule ? [leagueModule.bots] : []), ...(cupModule ? [cupModule.bestPlay] : [])], start: startComputeProcess, log: (line) => console.error(line) });
 compute.start();
 
 const server = createHealthHttpServer({

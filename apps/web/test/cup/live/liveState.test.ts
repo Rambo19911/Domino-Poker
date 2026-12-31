@@ -40,6 +40,27 @@ function deltaOf(topic: cup.SharedTopic, before: unknown, after: unknown, from: 
   return parsed({ type: "CUP_DELTA", topic, v, from, ops: cup.diff(before, after) });
 }
 
+describe("who plays best", () => {
+  const best = (lost: number): cup.BestPlayer[] => [{ u: "k1" as cup.BestPlayer["u"], n: "Ann", a: "avatar-01", lost }, { u: "k2" as cup.BestPlayer["u"], n: "Ben", a: "avatar-02", patron: true, lost: 1.5 }];
+
+  it("is held with the cup that is played: not there at first, then as it comes, changes and goes", () => {
+    let state = heldAll();
+    expect(state.summary!.data.played).not.toHaveProperty("best");
+    const told = (list: cup.BestPlayer[] | undefined): unknown => {
+      const { v, data } = state.summary!;
+      const { best: _before, ...played } = data.played!;
+      const after = { ...data, played: { ...played, ...(list === undefined ? {} : { best: list }) } };
+      const received = receive(state, deltaOf("summary", data, after, v, v + 1), 2_000);
+      expect(received.resync).toBeNull();
+      state = received.state;
+      return state.summary!.data.played!.best;
+    };
+    expect(told(best(0.4))).toEqual(best(0.4));
+    expect(told(best(0.3))).toEqual(best(0.3));
+    expect(told(undefined)).toBeUndefined();
+  });
+});
+
 describe("reading the cup's live frames", () => {
   it("takes every frame the server sent, and the lists with their rows", () => {
     for (const frame of afterCup) {
@@ -80,6 +101,9 @@ describe("reading the cup's live frames", () => {
       corrupt(afterCup, "CUP_SNAPSHOT", "stage:0", ["data", "tables", 0, "st"], () => "sleeping"),
       corrupt(afterCup, "CUP_SNAPSHOT", "summary", ["data", "played", "stages", 0, "state"], () => "paused"),
       corrupt(afterCup, "CUP_SNAPSHOT", "summary", ["data", "played"], () => ({ cupId: 7 })),
+      corrupt(afterCup, "CUP_SNAPSHOT", "summary", ["data", "played", "best"], () => null),
+      corrupt(afterCup, "CUP_SNAPSHOT", "summary", ["data", "played", "best"], () => [{ u: "k", n: "Ann", a: "avatar-01" }]),
+      corrupt(afterCup, "CUP_SNAPSHOT", "summary", ["data", "played", "best"], () => [{ u: "k", n: 7, a: "avatar-01", lost: 0.4 }]),
       corrupt(heats, "CUP_SNAPSHOT", "me", ["data", "seat", "race"], () => "17"),
       corrupt(afterCup, "CUP_PLAYERS_PAGE", undefined, ["rows", 0, "state"], () => "lost"),
       corrupt(afterCup, "CUP_CHAMPIONS_LIST", undefined, ["rows", 0, "prize"], () => "lots")

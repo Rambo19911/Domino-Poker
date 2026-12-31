@@ -103,6 +103,38 @@ export function judgeMove(review: MatchReview, index: number, depth: Depth, effo
   };
 }
 
+/** How hard two choices are compared: each looked at so many times over, and each time that many rounds are played out for it. */
+export const EFFORT_FOR_TWO = { looks: 4, tile: 1000, bid: 500 };
+
+/** What the player knew as they were to bid, and at one of the decisions. */
+export const viewAtBid = (review: MatchReview, round: number): PlayerView => bidViewOf(roundsOf(review).find((one) => one.round === round)!, clampSeat(review.seat));
+export const viewAtMove = (review: MatchReview, index: number): PlayerView => viewOf(review.decisions[index]!, clampSeat(review.seat));
+
+/** What the player's bid gave away against `other`, in points. 0 too where it is too little to tell from the search's own noise. */
+export function lostToBid(review: MatchReview, round: number, other: number, effort = EFFORT_FOR_TWO): number {
+  const { bid } = roundsOf(review).find((one) => one.round === round)!;
+  const view = viewAtBid(review, round);
+  const revealed = justOpened(review, { kind: "bid", round }).map(toRevealed);
+  return lostBetween(clampSeat(review.seat), 1, effort.looks, (nth) => {
+    const looked = lookAtBids(view, createSeededRng(`${review.matchId}:two:bid:${round}:${nth}`), { playouts: effort.bid, revealed });
+    return [looked[bid]!, looked[other]!];
+  });
+}
+
+/** The same for a tile. */
+export function lostToMove(review: MatchReview, index: number, other: Move, effort = EFFORT_FOR_TWO): number {
+  const decision = review.decisions[index]!;
+  const view = viewAtMove(review, index);
+  const two = { moves: [botMove(decision, decision.played), other], revealed: decision.revealed.map(toRevealed), playouts: effort.tile };
+  return lostBetween(clampSeat(review.seat), differenceThatLasts(view), effort.looks, (nth) => lookAtMoves(view, createSeededRng(`${review.matchId}:two:${index}:${nth}`), two));
+}
+
+/** `look`: at what was chosen, then at the other. */
+function lostBetween(seat: Seat, share: number, count: number, look: (nth: number) => Outlook[]): number {
+  const looks = times(count, look);
+  return lossOf(nearer(averageOf(looks), seat, share), 0, betterThan(0, looks, share));
+}
+
 /**
  * The search is asked once more, without the tiles just opened: only where there are such, and not in a first look. What it
  * would rather have then is told where it is not `best`, and by so much that it is not the search's own noise.

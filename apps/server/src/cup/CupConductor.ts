@@ -84,6 +84,8 @@ export interface CupConductorDeps {
   readonly lightningOwners?: LightningOwners | undefined;
   /** The same for Crystal Eye. */
   readonly eyeOwners?: EyeOwners | undefined;
+  /** A round in which people chose something is over and written down. */
+  readonly roundKept?: (() => void) | undefined;
 }
 
 interface OpenTable {
@@ -121,6 +123,7 @@ export class CupConductor {
   readonly owner: string;
   private readonly lightningOwners: LightningOwners | undefined;
   private readonly eyeOwners: EyeOwners | undefined;
+  private readonly roundKept: () => void;
   private readonly startHint: TurnTimerScheduler;
   private readonly heartbeat: TurnTimerScheduler;
   /** The tables this process hosts, by name. */
@@ -156,6 +159,7 @@ export class CupConductor {
     this.owner = deps.owner ?? randomUUID();
     this.lightningOwners = deps.lightningOwners;
     this.eyeOwners = deps.eyeOwners;
+    this.roundKept = deps.roundKept ?? (() => undefined);
     this.startHint = deps.createScheduler();
     this.heartbeat = deps.createScheduler();
   }
@@ -581,21 +585,23 @@ export class CupConductor {
   private sinkOf(opened: OpenTable): CupTableSink {
     const { key, dealAttempt } = opened;
     return {
-      onCheckpoint: (checkpoint) => {
+      onCheckpoint: (checkpoint, played) => {
         const rounds = checkpoint.rounds.length;
         const json = JSON.stringify(checkpoint);
-        this.write(opened, "checkpoint", () => this.store.saveCheckpoint(key, dealAttempt, rounds, json), () => {
+        this.write(opened, "checkpoint", () => this.store.saveCheckpoint(key, dealAttempt, rounds, json, played), () => {
           opened.savedRounds = rounds;
           this.tables.checkpointSaved(key, rounds);
+          this.roundKept();
         });
       },
-      onResult: (result) => {
+      onResult: (result, played) => {
         // Asked now, not when it is written: a seat can still be taken back while the write waits for its next try.
         const away = this.onAutopilot(key);
         const seats = cup.seatScores(result.ranking).map((seat) => ({ ...seat, away: away.includes(seat.seat) }));
-        const saved = { rounds: result.rounds.length, seats, at: this.clock() };
+        const saved = { rounds: result.rounds.length, seats, at: this.clock(), played };
         this.write(opened, "result", () => this.store.saveResult(key, dealAttempt, saved), () => {
           opened.done = true;
+          this.roundKept();
           // The stage may be over now: the pass that follows finds out.
           this.wakeNow();
         });

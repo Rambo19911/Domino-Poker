@@ -120,6 +120,16 @@ export interface PlayedCup {
   readonly current: number | null;
   /** People still in the cup and not yet out. */
   readonly stillIn: number;
+  /**
+   * Who plays best so far, the best first: by the rounds that are over, and by nothing of a round that still plays. Missing
+   * while nobody has two rounds, after the cup, and from a server of the release before.
+   */
+  readonly best?: readonly BestPlayer[];
+}
+
+export interface BestPlayer extends LivePlayer {
+  /** Points given away with a bid or a tile, on average, to a tenth. */
+  readonly lost: number;
 }
 
 export interface SummaryTopic {

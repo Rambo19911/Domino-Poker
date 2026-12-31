@@ -72,7 +72,7 @@ class Processes {
     }
     return {
       ready: Promise.race([gone, Promise.resolve()]),
-      compute: async (job) => {
+      compute: async (job: Job) => {
         const id = job.given.game.gameId;
         expect(busy, "a job is given while another is worked out").toBe(false);
         busy = true;
@@ -290,6 +290,16 @@ describe("a server that stops", () => {
     await settle();
     expect(processes.given.slice(4)).toEqual([["job"]]);
     expect([...table.results]).toEqual([["job", 3]]);
+  });
+
+  it("in the middle of a job asks no queue anything more: whoever has the jobs may have closed their database", async () => {
+    const table = new Table(["job"]);
+    const runner = serve([table], new Processes(() => "thinks"));
+    await settle();
+    table.broken.next = 1;
+    await runner.stop();
+    expect(said).toEqual([]);
+    expect(table.broken.next).toBe(1);
   });
 
   it("while its process starts or its queue is asked has none left and nothing to say", async () => {

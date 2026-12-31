@@ -139,17 +139,19 @@ describe("the cup's live topics over the socket", () => {
   let rows: Rows;
   let live: CupLive;
   let logged: string[];
+  let best: readonly cup.BestPlayer[] | undefined;
   /** The snapshot queue's next steps, run by the test. */
   let steps: (() => void)[];
 
   beforeEach(() => {
     rows = new Rows();
     logged = [];
+    best = undefined;
     steps = [];
     world = new NetWorld({
       startAt: START + 60_000,
       extension: (tables, clock) => {
-        live = new CupLive({ ...rows.deps(), tables, clock: clock.now, log: (line) => logged.push(line), defer: (step) => steps.push(step) });
+        live = new CupLive({ ...rows.deps(), tables, best: () => best, clock: clock.now, log: (line) => logged.push(line), defer: (step) => steps.push(step) });
         return cupGateway(tables, live);
       }
     });
@@ -213,6 +215,22 @@ describe("the cup's live topics over the socket", () => {
     for (const topic of ["summary", "stage:0", "race"] as const) {
       expect(held(ann, topic)).toEqual(held(late, topic));
     }
+  });
+
+  it("tells everybody who plays best, a change of it alone, and nothing once nobody is told any more", async () => {
+    const [ann, guest] = [await subscribed("ann", ["summary"]), await subscribed(undefined, ["summary"])];
+    const seen = (client: Client): unknown => (held(client, "summary")!.data as cup.SummaryTopic).played!.best;
+    await second();
+    expect(seen(ann)).toBeUndefined();
+    best = [{ u: publicKeyOf("ben"), n: "Name of ben", a: "avatar-03", lost: 0.4 }];
+    await second();
+    expect([seen(ann), seen(guest)]).toEqual([best, best]);
+    best = [{ ...best[0]!, lost: 0.3 }];
+    await second();
+    expect(deltas(ann, "summary").at(-1)!.ops).toEqual([{ p: ["played", "best", 0, "lost"], v: 0.3 }]);
+    best = undefined;
+    await second();
+    expect([seen(ann), seen(guest)]).toEqual([undefined, undefined]);
   });
 
   it("tells everyone what was donated, and only who gave it what they gave", async () => {

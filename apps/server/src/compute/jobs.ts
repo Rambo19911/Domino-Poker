@@ -1,15 +1,27 @@
 import type { BotDifficulty } from "@domino-poker/analyst/difficulty";
+import type { PlayedRound } from "@domino-poker/analyst/playedRound";
 import type { GameToPlay } from "@domino-poker/core/multiplayer";
+import type { cup } from "@domino-poker/shared";
 
 /** What the child process can work out, by its name. What is given and what comes back are plain data: both are sent as JSON. */
 export interface Jobs {
   /** The points that a strong bot in seat 0 has at the end of a game against three bots of the server. */
   readonly strongBot: { readonly given: { readonly level: BotDifficulty; readonly game: GameToPlay }; readonly result: number };
+  /** What each of these people gave away in a round that is over: at most `most` of their choices are looked at, beginning with `from` (`judgeRound`). */
+  readonly playedRound: {
+    readonly given: { readonly id: string; readonly round: PlayedRound; readonly seats: readonly cup.SeatNo[]; readonly most: number; readonly from: number };
+    readonly result: readonly cup.JudgedSeat[];
+  };
 }
 export type JobKind = keyof Jobs;
 
+/** One of a kind; a game of a strong bot where none is named. */
+export interface Job<Kind extends JobKind = "strongBot"> {
+  readonly kind: Kind;
+  readonly given: Jobs[Kind]["given"];
+}
 /** As it is sent to the child process. */
-export type Job = { readonly [Kind in JobKind]: { readonly kind: Kind; readonly given: Jobs[Kind]["given"] } }[JobKind];
+export type AnyJob = { readonly [Kind in JobKind]: Job<Kind> }[JobKind];
 
 /**
  * The jobs of one kind that wait. They stand nowhere but in the database, as what has no result yet, and are looked for

@@ -10,8 +10,10 @@ import type { Pace } from "../rooms/pacing.js";
 import type { LightningOwners } from "../store/lightning.js";
 import type { ListLooks } from "../store/LoadoutService.js";
 import type { EyeOwners } from "../teams/eyeTeams.js";
+import type { AnyJobQueue } from "../compute/jobs.js";
 import type { Clock, TurnTimerScheduler } from "../timers/TurnTimerScheduler.js";
 import type { WalletService } from "../wallet/WalletService.js";
+import { BestPlay } from "./BestPlay.js";
 import { CupAdmin, type CupAdminStore } from "./CupAdmin.js";
 import { CupConductor, type CupConductorDeps } from "./CupConductor.js";
 import { cupGateway } from "./cupGateway.js";
@@ -50,6 +52,8 @@ export interface CupModule {
   readonly extension: GatewayExtension;
   /** The cup as the admin page shows it, and the admin's actions on it. */
   readonly admin: CupAdmin;
+  /** The rounds that wait for the process that computes. */
+  readonly bestPlay: AnyJobQueue;
   /** Whether the account's name may not change now: it is still in a cup that runs (decision 29). */
   nameFrozen(userId: string): Promise<boolean>;
   /** Whether a cup is in check-in or running now. */
@@ -90,6 +94,8 @@ export interface MountCupOptions {
   /** Where gifts are paid for, one for every game of the server; without it nobody has coins for one. */
   readonly gifts?: GiftTill | undefined;
   readonly onBalance: CupParts["onBalance"];
+  /** A round may wait in `bestPlay` now. */
+  readonly roundKept?: CupParts["roundKept"];
   /** The loop that calls `wake`; a test gives its own to call it by hand. */
   readonly startLoop?: typeof startWakeLoop;
   /** What calls the live topics' `tick` every `TICK_MS`, and how it stops; a test gives its own to tick them by hand. */
@@ -137,14 +143,17 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
     lightningOwners: options.lightningOwners,
     eyeOwners: options.eyeOwners,
     onBalance: options.onBalance,
+    roundKept: options.roundKept,
     journal
   });
-  const live = new CupLive({ store, rows: store.live, balance: (userId) => wallet.getBalance(userId), tables, listLooks: options.listLooks, clock: options.clock });
+  const bestPlay = new BestPlay({ store: store.play, clock: options.clock });
+  const live = new CupLive({ store, rows: store.live, balance: (userId) => wallet.getBalance(userId), tables, listLooks: options.listLooks, best: (played) => bestPlay.list(played), clock: options.clock });
   const stopLive = (options.startLive ?? startLiveTicks)(() => live.tick());
   return {
     tables,
     extension: cupGateway(tables, live),
     admin: cup.admin,
+    bestPlay,
     handler: createCupHandler({
       auth,
       service: cup.service,
@@ -179,6 +188,8 @@ export interface CupParts {
   readonly eyeOwners: EyeOwners | undefined;
   /** The cup has given an account coins, a prize or its own back, and they are written: what it has now. Nobody waits for it, and it may not throw. */
   readonly onBalance: (userId: string, balance: number) => void;
+  /** A round in which people chose something is over and written down. */
+  readonly roundKept?: (() => void) | undefined;
   /** Where the conductor's lines go; the console unless a test keeps them. */
   readonly log?: (line: string) => void;
   /** Keeps the last lines for the admin page: the conductor's, and whatever else the caller adds. A new one if left out. */
@@ -238,6 +249,7 @@ export function assembleCup(parts: CupParts): {
     wakeNow: () => held.loop?.kick(),
     lightningOwners: parts.lightningOwners,
     eyeOwners: parts.eyeOwners,
+    roundKept: parts.roundKept,
     log
   });
   const wake = async (): Promise<void> => {

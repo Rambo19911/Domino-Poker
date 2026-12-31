@@ -4,7 +4,7 @@ import { reviewDecision, type MatchReview, type ReviewDecision, type ReviewEyeTi
 import { z } from "zod";
 
 /** In place of a number of plays: the player had yet to bid. */
-const BEFORE_BID = "bid";
+export const BEFORE_BID = "bid";
 /** `when:tile`, one after the other. */
 const seenTilesSchema = (when: string) => z.string().regex(new RegExp(`^${when}:[0-3][0-6]{2}( ${when}:[0-3][0-6]{2})*$`, "u"));
 
@@ -13,7 +13,7 @@ const seenTilesSchema = (when: string) => z.string().regex(new RegExp(`^${when}:
  * the player held and what was played, in order: all else follows from the rules, so it is told
  * again by the function that told it first. In such a game the player chooses every tile they play.
  */
-const roundSchema = z.strictObject({
+export const packedRoundSchema = z.strictObject({
   /** Who led the first trick; the rules tell who led the others. */
   lead: z.int().min(0).max(3),
   /** One digit a seat. */
@@ -35,11 +35,11 @@ export const packedReviewSchema = z.strictObject({
   matchId: z.string(),
   seat: z.int().min(0).max(3),
   names: z.array(z.string().nullable()),
-  rounds: z.array(roundSchema)
+  rounds: z.array(packedRoundSchema)
 });
 
 export type PackedReview = z.infer<typeof packedReviewSchema>;
-type PackedRound = z.infer<typeof roundSchema>;
+type PackedRound = z.infer<typeof packedRoundSchema>;
 type Move = ReviewDecision["played"];
 
 export function packReview({ matchId, seat, names, rounds, decisions, playedRounds = [] }: MatchReview): PackedReview {
@@ -132,5 +132,5 @@ function afterMove(game: GameState, seat: number, { tile, declaredNumber }: Move
 }
 
 const seatAndTile = ({ seat, tile }: ReviewDecision["revealed"][number]): string => `${seat}${digits(tile)}`;
-const digits = ({ side1, side2 }: DominoTile): string => `${side1}${side2}`;
+export const digits = ({ side1, side2 }: DominoTile): string => `${side1}${side2}`;
 const tileOf = (text: string): DominoTile => ({ side1: Number(text[0]), side2: Number(text[1]) });

@@ -1,3 +1,4 @@
+import { ownChoice, playedRound, type OwnChoice, type PlayedRound } from "@domino-poker/analyst/playedRound";
 import { createEye, type EyeSetup, type MultiplayerCommand, type MultiplayerGameState, type PlayerSnapshot } from "@domino-poker/core/multiplayer";
 import { cup, type PublicLoadout } from "@domino-poker/shared";
 
@@ -81,10 +82,11 @@ export interface CupTableListener {
    * `checkpointSaved(checkpoint.rounds.length)`: a table must never be ahead of
    * what a restart could rebuild. It is not dealt sooner than one round pause
    * after the round ended either; whichever comes later decides.
+   * `played`: the round that has just ended, if a person chose anything in it.
    */
-  onCheckpoint(checkpoint: CupTableCheckpoint): void;
-  /** The match is over. Called once. */
-  onResult(result: cup.MatchResult): void;
+  onCheckpoint(checkpoint: CupTableCheckpoint, played: PlayedRound | undefined): void;
+  /** The match is over. Called once. `played`: its last round, as above. */
+  onResult(result: cup.MatchResult, played: PlayedRound | undefined): void;
 }
 
 export interface CupTableDeps {
@@ -173,6 +175,8 @@ export class CupTableHost {
   private seats: cup.Four<cup.SeatAtTable>;
   private rounds: readonly cup.RoundRecord[];
   private phase: Phase;
+  /** What the people have chosen themselves in the round that plays: it leaves the table only with the round's end. */
+  private own: OwnChoice[] = [];
   private turns = 0;
   /** What the pacing timer will do, and when: what the table waits for unless a person's move clock runs. */
   private pending: { readonly kind: cup.TableWait["kind"]; readonly at: number; readonly run: () => void } | undefined;
@@ -323,6 +327,7 @@ export class CupTableHost {
     if ("ok" in seat) {
       return seat;
     }
+    const before = this.engine.getGameState();
     const result = this.engine.dispatch(this.toGameCommand(seat, command));
     if (!result.accepted) {
       return { ok: false, reason: "rejected", code: result.errors[0]?.code ?? "unknown" };
@@ -334,6 +339,7 @@ export class CupTableHost {
       this.viewsChanged();
       return OK;
     }
+    this.own.push(ownChoice(before, seat.seat));
     this.seats = withSeat(this.seats, { ...seat, control: cup.controlAfter(seat.control, "commanded") });
     this.publish(result.events);
     this.stepAfter(pacingDelayAfter(seatActed(result.events), this.pace));
@@ -598,6 +604,8 @@ export class CupTableHost {
 
   private endRound(): void {
     this.rounds = [...this.rounds, this.roundJustPlayed()];
+    const played = playedRound(this.engine.getGameState().coreState, this.own);
+    this.own = [];
     if (this.rounds.length < this.totalRounds) {
       const shownUntil = this.clock() + cup.CUP_CONFIG.roundPauseMs;
       this.phase = { kind: "saving", round: this.rounds.length, shownUntil };
@@ -609,7 +617,7 @@ export class CupTableHost {
         game: this.engine.getGameState()
       });
       // If this throws, the checkpoint was not saved: the table goes on waiting for `checkpointSaved`.
-      this.tell("checkpoint", () => this.listener.onCheckpoint(checkpoint));
+      this.tell("checkpoint", () => this.listener.onCheckpoint(checkpoint, played));
       return;
     }
     // After the last round there is no pause, and this only closes the game: nothing is dealt.
@@ -617,7 +625,7 @@ export class CupTableHost {
     const result = cup.matchResult({ key: this.key, seats: this.seats, masterSeed: this.masterSeed, rounds: this.rounds });
     this.phase = { kind: "over", result };
     this.publish(events);
-    this.tell("result", () => this.listener.onResult(result));
+    this.tell("result", () => this.listener.onResult(result, played));
   }
 
   /** Read from the game at the end of a round, before the next deal resets bids and tricks. */

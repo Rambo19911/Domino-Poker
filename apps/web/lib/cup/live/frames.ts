@@ -107,7 +107,8 @@ function isPlayed(played: unknown): boolean {
     typeof played.state === "string" &&
     isListOf(played.stages, isSummaryStage) &&
     isNullOr(played.current, isNumber) &&
-    isNumber(played.stillIn)
+    isNumber(played.stillIn) &&
+    (played.best === undefined || isListOf(played.best, (player) => isPlayer(player) && isNumber(player.lost)))
   );
 }
 

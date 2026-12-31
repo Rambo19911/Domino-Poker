@@ -12,6 +12,8 @@ import {
   type ReactionId
 } from "@domino-poker/shared";
 
+import type { PlayedRound } from "@domino-poker/analyst/playedRound";
+
 import type { ExtensionLink, GatewayExtension } from "../net/GatewayExtension.js";
 import { noGiftTill, type GiftTill } from "../reactions/GiftTill.js";
 import { TableGifts, type GiftVerdict } from "../reactions/TableGifts.js";
@@ -74,9 +76,9 @@ const VERSIONS_PER_DEAL_ATTEMPT = 2 ** 32;
 /** What the opener of a table is handed. `CupTableListener` says when, and what a throw means. */
 export interface CupTableSink {
   /** A round is over; the next is dealt after `checkpointSaved`. */
-  onCheckpoint(checkpoint: CupTableCheckpoint): void;
+  onCheckpoint(checkpoint: CupTableCheckpoint, played?: PlayedRound): void;
   /** The match is over. Called once. */
-  onResult(result: cup.MatchResult): void;
+  onResult(result: cup.MatchResult, played?: PlayedRound): void;
 }
 
 /** How a table is opened, where that is not the draw's to say. */
@@ -493,8 +495,8 @@ export class CupTables implements GatewayExtension {
             this.tell(listed.table, update);
           }
         },
-        onCheckpoint: (checkpoint) => sink.onCheckpoint(checkpoint),
-        onResult: (result) => sink.onResult(result)
+        onCheckpoint: (checkpoint, played) => sink.onCheckpoint(checkpoint, played),
+        onResult: (result, played) => sink.onResult(result, played)
       },
       onListenerError: (error, during) => this.log(`[cup] table ${name}: ${during} failed (${failureKind(error)})`)
     });

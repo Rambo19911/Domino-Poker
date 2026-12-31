@@ -1,6 +1,6 @@
 import { startWakeLoop, type WakeLoop } from "../cup/wakeLoop.js";
 import type { ComputeProcess } from "./computeProcess.js";
-import type { AnyJobQueue, Job, JobKind, JobQueue, Jobs } from "./jobs.js";
+import type { AnyJob, AnyJobQueue, JobKind, JobQueue, Jobs } from "./jobs.js";
 
 export interface ComputeRunnerOptions {
   /** The jobs of a queue wait until those before it are empty. */
@@ -62,7 +62,7 @@ export class ComputeRunner {
 
   private async workOff(): Promise<void> {
     try {
-      while (await this.doNext());
+      while (!this.stopped && (await this.doNext()));
     } finally {
       this.process?.kill();
       this.process = undefined;
@@ -77,7 +77,7 @@ export class ComputeRunner {
       const job = await queue.next(line.setAside);
       if (this.stopped) return false;
       if (job === undefined) continue;
-      const result = await this.compute(line, job.id, { kind: queue.kind, given: job.given });
+      const result = await this.compute(line, job.id, { kind: queue.kind, given: job.given } as AnyJob);
       if (result !== undefined) await queue.save(job.id, result as Jobs[JobKind]["result"]);
       return true;
     }
@@ -85,7 +85,7 @@ export class ComputeRunner {
   }
 
   /** `undefined`: the process has ended without a result. */
-  private async compute(line: Line, id: string, job: Job): Promise<unknown> {
+  private async compute(line: Line, id: string, job: AnyJob): Promise<unknown> {
     const process = (this.process ??= this.options.start());
     await process.ready.catch((error: unknown) => {
       if (!this.stopped) throw error;

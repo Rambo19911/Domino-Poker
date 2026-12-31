@@ -19,6 +19,7 @@ import { GONE_PLAYER } from "./gone.js";
 import type { Cup, CupState } from "./lifecycle.js";
 import {
   RACE_BELOW_CUT,
+  type BestPlayer,
   type Fate,
   type GoneRaceRow,
   type LivePlayer,
@@ -116,6 +117,8 @@ export interface LiveFacts {
   /** The current cup once drawn, else the last cup that was; none before the first. */
   readonly played: PlayedFacts | undefined;
   readonly live: readonly TableNow[];
+  /** Of the played cup (`bestPlay`); nobody if left out. */
+  readonly best?: readonly BestPlayer[] | undefined;
 }
 
 /** What the rows say of one account, as `GET /cup/current` reads them. */
@@ -146,7 +149,7 @@ const keyOf = (table: { readonly stage: number; readonly tableNo: number }): str
 
 export function liveTopics(facts: LiveFacts): LiveTopics {
   const view = cupView({ cup: facts.current, field: facts.field, patrons: facts.patrons, now: facts.now, last: facts.last });
-  const played = facts.played === undefined ? undefined : new Played(facts.played, facts.live);
+  const played = facts.played === undefined ? undefined : new Played(facts.played, facts.live, facts.best);
   const race = played?.race();
   const racePlaces = new Map(race?.order.map((row, index) => [row.userId, index + 1]));
   return {
@@ -216,7 +219,8 @@ class Played {
 
   constructor(
     private readonly facts: PlayedFacts,
-    live: readonly TableNow[]
+    live: readonly TableNow[],
+    private readonly best: readonly BestPlayer[] = []
   ) {
     this.people = new Map(facts.players.map((player) => [player.userId, player]));
     this.live = new Map(live.map((table) => [keyOf(table), table]));
@@ -234,7 +238,8 @@ class Played {
         tablesDone: tables.filter((table) => table.stage === row.index && table.state === "complete").length
       })),
       current: stages.find((row) => row.state === "running")?.index ?? null,
-      stillIn: players.filter((player) => player.state === "playing").length
+      stillIn: players.filter((player) => player.state === "playing").length,
+      ...(this.best.length > 0 ? { best: this.best } : {})
     };
   }
 
@@ -362,10 +367,14 @@ class Played {
     return this.facts.tables.filter((table) => table.stage === stage);
   }
 
-  private player({ userId, publicKey }: KeyedPlayer): LivePlayer {
-    const fact = this.people.get(userId);
-    return { u: publicKey, n: fact?.name ?? "", a: fact?.avatar ?? "", ...(fact?.patron !== undefined ? { patron: fact.patron } : {}) };
+  private player(person: KeyedPlayer): LivePlayer {
+    return livePlayer(person, this.people.get(person.userId));
   }
+}
+
+/** A person as every list of the cup tells them. */
+export function livePlayer({ publicKey }: Pick<KeyedPlayer, "publicKey">, fact: PlayerFact | undefined): LivePlayer {
+  return { u: publicKey, n: fact?.name ?? "", a: fact?.avatar ?? "", ...(fact?.patron !== undefined ? { patron: fact.patron } : {}) };
 }
 
 /** Where a person goes from a table that is done: as the rows say once the stage is over, else as its rule and the place say. */

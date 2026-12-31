@@ -1,3 +1,4 @@
+import type { PlayedRound } from "@domino-poker/analyst/playedRound";
 import { shuffleMultiplayerDominoSet } from "@domino-poker/core/multiplayer";
 import { cup } from "@domino-poker/shared";
 
@@ -67,6 +68,8 @@ export interface World {
   readonly updates: CupTableUpdate[];
   readonly checkpoints: CupTableCheckpoint[];
   readonly results: cup.MatchResult[];
+  /** Each round that is over, as it was handed out to be kept; `undefined` where nobody chose anything. */
+  readonly played: (PlayedRound | undefined)[];
   /** What the table reported about its listener's failures. */
   readonly listenerErrors: { readonly error: unknown; readonly during: ListenerCall }[];
 }
@@ -111,6 +114,7 @@ function worldAround(
   const updates: CupTableUpdate[] = [];
   const checkpoints: CupTableCheckpoint[] = [];
   const results: cup.MatchResult[] = [];
+  const played: World["played"] = [];
   const listenerErrors: World["listenerErrors"] = [];
   const calls = { update: 0, checkpoint: 0, result: 0 };
   const fail = (during: ListenerCall): void => {
@@ -130,15 +134,17 @@ function worldAround(
         options.atUpdate?.(table, update);
         fail("update");
       },
-      onCheckpoint: (checkpoint) => {
+      onCheckpoint: (checkpoint, round) => {
         checkpoints.push(checkpoint);
+        played.push(round);
         fail("checkpoint");
         if (options.holdCheckpoints !== true) {
           table.checkpointSaved(checkpoint.rounds.length);
         }
       },
-      onResult: (result) => {
+      onResult: (result, round) => {
         results.push(result);
+        played.push(round);
         fail("result");
       }
     },
@@ -153,7 +159,7 @@ function worldAround(
           }
         })
   });
-  return { clock, input, table, updates, checkpoints, results, listenerErrors };
+  return { clock, input, table, updates, checkpoints, results, played, listenerErrors };
 }
 
 export function openTable(options: TableOptions = {}, openedBefore = false): World {

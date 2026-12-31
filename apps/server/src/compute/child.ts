@@ -1,6 +1,6 @@
 import { setImmediate } from "node:timers/promises";
 
-import type { Job } from "./jobs.js";
+import type { AnyJob } from "./jobs.js";
 import { workOut } from "./work.js";
 
 /**
@@ -13,7 +13,7 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) process.on(signal, () => un
 // The server is gone, whatever has ended it.
 process.on("disconnect", () => process.exit());
 
-process.on("message", async (job: Job) => {
+process.on("message", async (job: AnyJob) => {
   // In each pause the end of the server is heard.
   process.send!(await workOut(job, () => setImmediate()));
 });

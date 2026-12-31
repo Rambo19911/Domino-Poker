@@ -2,14 +2,14 @@ import { fork } from "node:child_process";
 import { once } from "node:events";
 import { constants, setPriority } from "node:os";
 
-import type { Job } from "./jobs.js";
+import type { AnyJob } from "./jobs.js";
 
 /** A process that works out one job at a time. */
 export interface ComputeProcess {
   /** Resolves when it can be given a job, and rejects when it ends before that. */
   readonly ready: Promise<unknown>;
   /** The result. Rejects when the process ends without one. */
-  compute(job: Job): Promise<unknown>;
+  compute(job: AnyJob): Promise<unknown>;
   /** Ends it at once, also in the middle of a job. */
   kill(): void;
 }

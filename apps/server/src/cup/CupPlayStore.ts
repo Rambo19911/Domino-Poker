@@ -1,3 +1,4 @@
+import type { PlayedRound } from "@domino-poker/analyst/playedRound";
 import type { EyeSetup } from "@domino-poker/core/multiplayer";
 import type { cup, PublicKey } from "@domino-poker/shared";
 
@@ -196,18 +197,20 @@ export interface CupPlayStore {
    * A table opened with `dealAttempt` has finished `rounds` rounds: its
    * checkpoint and the round it is at, in one write. Safe to repeat. `false`,
    * and nothing written, if the table has been claimed again since, or is complete.
+   * `played`: the last of these rounds, tile by tile, for whoever judges it. It is written with
+   * the checkpoint, so a round that is played no more is always there, and none is that will be dealt anew.
    */
-  saveCheckpoint(key: cup.TableKey, dealAttempt: number, rounds: number, stateJson: string): Promise<boolean>;
+  saveCheckpoint(key: cup.TableKey, dealAttempt: number, rounds: number, stateJson: string, played?: PlayedRound): Promise<boolean>;
 
   /**
    * T4. A table's match is over: its seats' scores and places, who was away at
    * the end, and the table complete. A second call changes nothing and is
    * `true` again; `false`, and nothing written, if the table has been claimed
-   * again since `dealAttempt`.
+   * again since `dealAttempt`. `played`: the last round, as with a checkpoint.
    */
   saveResult(
     key: cup.TableKey,
     dealAttempt: number,
-    result: { readonly rounds: number; readonly seats: readonly PlayedSeat[]; readonly at: number }
+    result: { readonly rounds: number; readonly seats: readonly PlayedSeat[]; readonly at: number; readonly played?: PlayedRound | undefined }
   ): Promise<boolean>;
 }

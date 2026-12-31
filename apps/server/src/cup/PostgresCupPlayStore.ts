@@ -1,3 +1,4 @@
+import { playedRoundSchema, type PlayedRound } from "@domino-poker/analyst/playedRound";
 import { cup, publicAvatarKey } from "@domino-poker/shared";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
@@ -16,6 +17,7 @@ import {
   type TableClaim,
   type TableToOpen
 } from "./CupPlayStore.js";
+import type { KeptRound } from "./BestPlay.js";
 import { CUP_LEDGER_SQL, cupLedgerRow } from "./cupLedger.js";
 import { CUP_COLUMNS, cupRow, integer, publicKeyColumn, settlementDonation } from "./cupRows.js";
 
@@ -59,6 +61,9 @@ const claimedRow = z.object({
   lightning_seats: z.array(seatNo).nullable(),
   eye_teams: z.tuple([eyeTeam, eyeTeam, eyeTeam, eyeTeam]).nullable()
 });
+const keptRoundRow = z
+  .object({ cup_id: z.string(), stage_idx: integer, table_no: integer, round_no: integer, tables: integer, seats: z.array(seatNo) })
+  .transform((row): KeptRound => ({ cupId: row.cup_id, stage: row.stage_idx, tableNo: row.table_no, round: row.round_no, tables: row.tables, seats: row.seats }));
 const writtenRow = z.object({ written: z.boolean() });
 
 const startEntryRow = z
@@ -126,6 +131,21 @@ const settlementRow = z.object({
   delta: integer.nullable(),
   donation: z.unknown()
 });
+
+/**
+ * The rounds of a cup table stand among the moves of the other games (`match_events`), one row for each, under a name of the table's
+ * own. No match of a room has it, so nothing that reads those finds them.
+ */
+const matchOf = ({ cupId, stage, tableNo }: cup.TableKey): string => `cup/${cupId}/${stage}/${tableNo}`;
+/** The same of a row of `cup_tables t`. */
+const MATCH_SQL = "'cup/' || t.cup_id || '/' || t.stage_idx || '/' || t.table_no";
+/** In a write of a table: its round `round`, if the write is made (`fence`) and there is something to keep. Written again it stays as it is. */
+const keepRoundSql = (fence: string, match: string, round: string, played: string): string => `
+       kept AS (
+         INSERT INTO match_events (match_id, seq, event_json)
+         SELECT ${match}::text, ${round}::int, ${played}::jsonb WHERE ${played}::jsonb IS NOT NULL AND EXISTS (SELECT 1 FROM ${fence})
+         ON CONFLICT DO NOTHING)`;
+const jsonOf = (played: PlayedRound | undefined): string | null => (played === undefined ? null : JSON.stringify(played));
 
 const STAGE_COLUMNS = "idx, rule, players, tables, lucky, rounds";
 
@@ -429,7 +449,7 @@ export class PostgresCupPlayStore implements CupPlayStore {
     };
   }
 
-  async saveCheckpoint(key: cup.TableKey, dealAttempt: number, rounds: number, stateJson: string): Promise<boolean> {
+  async saveCheckpoint(key: cup.TableKey, dealAttempt: number, rounds: number, stateJson: string, played?: PlayedRound): Promise<boolean> {
     // The table's row first: it is the fence. A table claimed again since, or complete, takes no checkpoint.
     const result = await this.pool.query(
       `WITH held AS (
@@ -439,9 +459,9 @@ export class PostgresCupPlayStore implements CupPlayStore {
        saved AS (
          INSERT INTO cup_checkpoints (cup_id, stage_idx, table_no, round_no, state_json)
          SELECT $1, $2, $3, $4, $5 WHERE EXISTS (SELECT 1 FROM held)
-         ON CONFLICT (cup_id, stage_idx, table_no) DO UPDATE SET round_no = EXCLUDED.round_no, state_json = EXCLUDED.state_json)
+         ON CONFLICT (cup_id, stage_idx, table_no) DO UPDATE SET round_no = EXCLUDED.round_no, state_json = EXCLUDED.state_json),${keepRoundSql("held", "$7", "$4", "$8")}
        SELECT EXISTS (SELECT 1 FROM held) AS written`,
-      [key.cupId, key.stage, key.tableNo, rounds, stateJson, dealAttempt]
+      [key.cupId, key.stage, key.tableNo, rounds, stateJson, dealAttempt, matchOf(key), jsonOf(played)]
     );
     return writtenRow.parse(result.rows[0]).written;
   }
@@ -449,7 +469,7 @@ export class PostgresCupPlayStore implements CupPlayStore {
   async saveResult(
     key: cup.TableKey,
     dealAttempt: number,
-    result: { readonly rounds: number; readonly seats: readonly PlayedSeat[]; readonly at: number }
+    result: { readonly rounds: number; readonly seats: readonly PlayedSeat[]; readonly at: number; readonly played?: PlayedRound | undefined }
   ): Promise<boolean> {
     const { seats } = result;
     // Written now, or written before by the same attempt: the attempt's result is in either way.
@@ -461,7 +481,7 @@ export class PostgresCupPlayStore implements CupPlayStore {
        scored AS (
          UPDATE cup_seats s SET points = r.points, exact_bids = r.exact_bids, last_round_points = r.last_round_points, place = r.place, away = r.away
            FROM UNNEST($6::int[], $7::int[], $8::int[], $9::int[], $10::int[], $12::int[]) AS r(seat, points, exact_bids, last_round_points, place, away)
-          WHERE s.cup_id = $1 AND s.stage_idx = $2 AND s.table_no = $3 AND s.seat = r.seat AND EXISTS (SELECT 1 FROM done))
+          WHERE s.cup_id = $1 AND s.stage_idx = $2 AND s.table_no = $3 AND s.seat = r.seat AND EXISTS (SELECT 1 FROM done)),${keepRoundSql("done", "$13", "$5", "$14")}
        SELECT EXISTS (SELECT 1 FROM done)
            OR EXISTS (SELECT 1 FROM cup_tables WHERE cup_id = $1 AND stage_idx = $2 AND table_no = $3 AND state = 'complete' AND deal_attempt = $11) AS written`,
       [
@@ -476,10 +496,33 @@ export class PostgresCupPlayStore implements CupPlayStore {
         seats.map((seat) => seat.lastRoundPoints),
         seats.map((seat) => seat.place),
         dealAttempt,
-        seats.map((seat) => (seat.away === true ? 1 : null))
+        seats.map((seat) => (seat.away === true ? 1 : null)),
+        matchOf(key),
+        jsonOf(result.played)
       ]
     );
     return writtenRow.parse(written.rows[0]).written;
+  }
+
+  /** Of the cup that runs: each round of it that was kept and has somebody who is still in the cup, the oldest first. */
+  async keptRounds(): Promise<readonly KeptRound[]> {
+    const result = await this.pool.query(
+      `SELECT * FROM (
+         SELECT t.cup_id, t.stage_idx, t.table_no, e.seq AS round_no, st.tables,
+                ARRAY(SELECT s.seat FROM cup_seats s JOIN cup_entries en ON en.cup_id = s.cup_id AND en.user_id = s.user_id
+                       WHERE s.cup_id = t.cup_id AND s.stage_idx = t.stage_idx AND s.table_no = t.table_no AND en.state = 'playing' ORDER BY s.seat) AS seats
+           FROM cup_tables t
+           JOIN cup_stages st ON st.cup_id = t.cup_id AND st.idx = t.stage_idx
+           JOIN match_events e ON e.match_id = ${MATCH_SQL}
+          WHERE t.cup_id = (SELECT id FROM cups WHERE state = 'running' ORDER BY starts_at DESC, id DESC LIMIT 1)) kept
+        WHERE seats <> '{}' ORDER BY stage_idx, round_no, table_no`
+    );
+    return result.rows.map((row) => keptRoundRow.parse(row));
+  }
+
+  async playedRound(key: KeptRound): Promise<PlayedRound> {
+    const result = await this.pool.query(`SELECT event_json FROM match_events WHERE match_id = $1 AND seq = $2`, [matchOf(key), key.round]);
+    return z.object({ event_json: playedRoundSchema }).parse(result.rows[0]).event_json;
   }
 
   /** The rows of the stage the cup has just come to, counted, must fit that stage. */

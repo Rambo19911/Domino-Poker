@@ -64,6 +64,8 @@ export interface CupLiveDeps {
   readonly tables: { publicViews(cupId: string): readonly { readonly view: cup.PublicTableView; readonly watchers: number }[] };
   /** What the champions wear; without it no row says. */
   readonly listLooks?: ListLooks | undefined;
+  /** Who plays best in the cup that is played; without it nobody is told. */
+  readonly best?: ((played: cup.PlayedFacts) => readonly cup.BestPlayer[] | undefined) | undefined;
   readonly clock: Clock;
   readonly log?: (line: string) => void;
   /** Runs the next step of the snapshot queue; `setImmediate` unless a test steps it. */
@@ -201,7 +203,7 @@ export class CupLive {
     const [field, last, played] = await Promise.all([store.field(current.id), store.lastSettled(), rows.played()]);
     const patrons = field.donated === undefined ? undefined : await store.patrons(current.id, cup.TOP_PATRONS);
     const live = played === undefined ? [] : tables.publicViews(played.cupId).map(({ view, watchers }) => cup.tableNow(view, watchers));
-    const facts: cup.LiveFacts = { now: clock(), current, field, patrons, last, played, live };
+    const facts: cup.LiveFacts = { now: clock(), current, field, patrons, last, played, live, best: played && this.deps.best?.(played) };
     const topics = cup.liveTopics(facts);
     this.lastId = last?.id;
     this.snapshots.clear();
