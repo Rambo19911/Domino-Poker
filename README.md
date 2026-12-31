@@ -396,13 +396,11 @@ Classic Domino or All Fives.
 ## Demo
 
 **▶ Play it live: [domino-poker.com](https://domino-poker.com/)**
-&nbsp;·&nbsp; **▶ Watch the gameplay video: [youtu.be/QoCuoa6lhTo](https://youtu.be/QoCuoa6lhTo)**
+&nbsp;·&nbsp; **▶ Watch the promo video: [youtu.be/Qiqj2t-PROk](https://youtu.be/Qiqj2t-PROk)**
 
-| Main menu | Gameplay video |
+| Main menu | Promo video |
 | --- | --- |
-| <a href="https://domino-poker.com/"><img src="Screenshots/main-menu.png" alt="Domino Poker main menu — play it live at domino-poker.com" width="240"></a> | <a href="https://youtu.be/QoCuoa6lhTo"><img src="https://img.youtube.com/vi/QoCuoa6lhTo/mqdefault.jpg" alt="Watch the Domino Poker gameplay video on YouTube" width="240"></a> |
-
-The video is a quick walkthrough of single-player, multiplayer, and the in-game store.
+| <a href="https://domino-poker.com/"><img src="Screenshots/main-menu.png" alt="Domino Poker main menu — play it live at domino-poker.com" width="240"></a> | <a href="https://youtu.be/Qiqj2t-PROk"><img src="https://img.youtube.com/vi/Qiqj2t-PROk/mqdefault.jpg" alt="Watch the Domino Poker promo video on YouTube" width="240"></a> |
 
 Click a picture to see it in full size.
 
