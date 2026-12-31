@@ -597,6 +597,7 @@ npm run test:postgres:docker # Start disposable Docker PostgreSQL, run Postgres 
 npm run test:way-back  # The live release and this one take turns on one database (needs Docker)
 npm run check:seo-build      # Check the built web app's SEO output (run after building apps/web)
 npm run simulate       # Headless full-game simulations (determinism + invariants)
+npm run simulate:league # Weeks of the league played by bots: levels, prizes and the personal rating
 npm run load:local     # Local load test against a running server (e.g. -- 100)
 npm run bench:bot      # Benchmark the single-player bot
 npm run classic:bots   # Classic Domino bot strength table (-- --games N --hard-games M, or -- --bench)
@@ -695,7 +696,7 @@ packages/shared  Protocol contracts + single-source economy constants — one so
 packages/ai_bot  Single-player ISMCTS search bot; `engine` + `ai` consumed by apps/web
 packages/analyst The Match Analyst's engine and the levels of the bots; runs in the browser and in Node
                  (standalone repo: github.com/Rambo19911/Domino_Poker_MAX_BOT)
-tools/simulators Headless full-game simulator (determinism + invariant stress tests)
+tools/simulators Headless full-game simulator (determinism + invariant stress tests) and the weeks of the league
 tools/load-test  Local WebSocket load generator (npm run load:local)
 tools/updater    Puts a waiting release on, checks it and takes it back if it does not start
 changes          Release notes that wait for the next version, and how to write one

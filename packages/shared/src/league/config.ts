@@ -27,7 +27,11 @@ export const LEAGUE_CONFIG = {
   /** A day's game: its rounds, and the server's bots at the table. */
   rounds: 7,
   bots: 3,
-  /** What a day's points start from: own points are added, those of the club bot are taken off. */
+  /**
+   * What a day's points start from: own points are added, those of the club bot are taken off. With
+   * this one a newcomer comes to some 88 a day against Medium and a strong player to some 135, as
+   * from `serverBotBase` against the server's own bot. It is measured: `npm run simulate:league`.
+   */
   base: 135,
   /** The same for a day on which the server's own, weaker bot had to stand in for the club bot. */
   serverBotBase: 100,
@@ -54,7 +58,8 @@ export const RATING_CONFIG = {
   weekLimit: 40,
   /** What the difference between the result and the expected one is multiplied by: a week of the league, and an online game against each of the others. */
   leagueFactor: 40,
-  gameFactor: 8,
+  /** Measured by `npm run simulate:league`: with 8 who plays 20 games a week stood at `weekLimit` in four weeks of ten, and what they played after it was not seen. */
+  gameFactor: 4,
   /** Who is so far ahead of somebody is expected to win ten times as often. */
   scale: 400
 } as const;

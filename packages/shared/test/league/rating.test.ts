@@ -55,7 +55,7 @@ describe("a week", () => {
   });
 
   it("has one limit for the league and the online games together", () => {
-    const online = games(3, who(1_000), newcomers(3), 1);
+    const online = games(6, who(1_000), newcomers(3), 1);
     expect(ratingOf(online)).toBe(1_036);
     expect(ratingOf(closed([online, who(1_000)], [500, 400])[0]!)).toBe(1_040);
     expect(ratingOf(closed([online, who(1_000)], [400, 500])[0]!)).toBe(1_016);
@@ -95,27 +95,27 @@ describe("a week", () => {
 describe("an online game", () => {
   // The ratings in the order of the places, and where they stand after it.
   it.each([
-    ["four who are equal", [1_000, 1_000, 1_000, 1_000], [1_012, 1_004, 996, 988]],
-    ["1,600 before three newcomers", [1_600, 1_000, 1_000, 1_000], [1_601, 1_008, 1_000, 992]],
-    ["1,600 behind three newcomers", [1_000, 1_000, 1_000, 1_600], [1_016, 1_008, 1_000, 1_577]],
-    ["a newcomer before three of 1,600", [1_000, 1_600, 1_600, 1_600], [1_023, 1_600, 1_592, 1_584]],
-    ["a newcomer behind three of 1,600", [1_600, 1_600, 1_600, 1_000], [1_608, 1_600, 1_592, 999]],
-    ["400 more: ten wins to one are expected", [1_400, 1_000, 1_000, 1_000], [1_402, 1_007, 999, 991]]
+    ["four who are equal", [1_000, 1_000, 1_000, 1_000], [1_006, 1_002, 998, 994]],
+    ["1,600 before three newcomers", [1_600, 1_000, 1_000, 1_000], [1_600, 1_004, 1_000, 996]],
+    ["1,600 behind three newcomers", [1_000, 1_000, 1_000, 1_600], [1_008, 1_004, 1_000, 1_588]],
+    ["a newcomer before three of 1,600", [1_000, 1_600, 1_600, 1_600], [1_012, 1_600, 1_596, 1_592]],
+    ["a newcomer behind three of 1,600", [1_600, 1_600, 1_600, 1_000], [1_604, 1_600, 1_596, 1_000]],
+    ["400 more: ten wins to one are expected", [1_400, 1_000, 1_000, 1_000], [1_401, 1_004, 1_000, 996]]
   ])("%s", (_, before, after) => {
     expect(game(before.map(who)).map(ratingOf)).toEqual(after);
   });
 
   it("is half a win for each of two who share a place", () => {
-    expect(game(newcomers(4), [1, 1, 3, 4]).map(ratingOf)).toEqual([1_008, 1_008, 996, 988]);
+    expect(game(newcomers(4), [1, 1, 3, 4]).map(ratingOf)).toEqual([1_004, 1_004, 998, 994]);
   });
 
   it("puts who leaves behind everybody who stayed, whatever place the bot in the seat reached", () => {
-    expect(game(newcomers(4), [1, null, 2, 4]).map(ratingOf)).toEqual([1_012, 988, 1_004, 996]);
-    expect(game(newcomers(4), [1, null, null, 3]).map(ratingOf)).toEqual([1_012, 992, 992, 1_004]);
+    expect(game(newcomers(4), [1, null, 2, 4]).map(ratingOf)).toEqual([1_006, 994, 1_002, 998]);
+    expect(game(newcomers(4), [1, null, null, 3]).map(ratingOf)).toEqual([1_006, 996, 996, 1_002]);
   });
 
-  it("does not lose what is too little to be seen: ten wins of 0.74 are 7", () => {
-    expect(ratingOf(games(10, who(1_600), newcomers(3), 1))).toBe(1_607);
+  it("does not lose what is too little to be seen: ten wins of 0.37 are 4", () => {
+    expect(ratingOf(games(10, who(1_600), newcomers(3), 1))).toBe(1_604);
   });
 });
 
@@ -171,7 +171,7 @@ describe("a week of the league", () => {
 
 describe("what people win and lose among themselves", () => {
   it("is kept in thousandths of a point", () => {
-    expect(game(newcomers(4)).map(({ online }) => online)).toEqual([12_000, 4_000, -4_000, -12_000]);
+    expect(game(newcomers(4)).map(({ online }) => online)).toEqual([6_000, 2_000, -2_000, -6_000]);
     expect(closed(newcomers(3), [300, 200, 100]).map(({ league: moved }) => moved)).toEqual([20_000, 0, -20_000]);
   });
 

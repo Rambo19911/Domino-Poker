@@ -6,7 +6,8 @@
     "paths": {
       "@domino-poker/core/multiplayer": [
         "../../packages/core/src/multiplayer/index.ts"
-      ]
+      ],
+      "@domino-poker/shared": ["../../packages/shared/src/index.ts"]
     }
   },
   "include": ["src/**/*.ts", "test/**/*.ts"]

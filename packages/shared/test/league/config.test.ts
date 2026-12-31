@@ -54,6 +54,6 @@ describe("the league's other numbers", () => {
   });
 
   it("move a rating that starts at 1,000 by at most 40 a week", () => {
-    expect(RATING_CONFIG).toEqual({ start: 1_000, weekLimit: 40, leagueFactor: 40, gameFactor: 8, scale: 400 });
+    expect(RATING_CONFIG).toEqual({ start: 1_000, weekLimit: 40, leagueFactor: 40, gameFactor: 4, scale: 400 });
   });
 });

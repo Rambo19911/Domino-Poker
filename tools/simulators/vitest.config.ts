@@ -8,6 +8,9 @@ export default defineConfig({
     alias: {
       "@domino-poker/core/multiplayer": fileURLToPath(
         new URL("../../packages/core/src/multiplayer/index.ts", import.meta.url)
+      ),
+      "@domino-poker/shared": fileURLToPath(
+        new URL("../../packages/shared/src/index.ts", import.meta.url)
       )
     }
   }
