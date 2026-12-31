@@ -110,14 +110,14 @@ interface Bidding {
   readonly eyeTiles?: readonly ReviewEyeTile[];
 }
 
-/** The bid of a round in which the player at seat 0 holds `hand`. `lead`: who opens it, and so bids last. */
+/** The bid of the first round of three, in which the player at seat 0 holds `hand`. `lead`: who opens it, and so bids last. */
 function bidOf({ hand, lead, bids, eyeTiles }: Bidding, ownBid = true, depth: "quick" | "deep" = "deep"): BidAnalysis {
   const tiles = hand.split(" ").map((tile) => ({ side1: Number(tile[0]), side2: Number(tile[1]) }));
   // Tiles that others played before the player's first one: only who led matters.
   const spare = ["12", "13", "01", "16"].filter((tile) => !hand.includes(tile)).map((tile) => ({ tile: { side1: Number(tile[0]), side2: Number(tile[1]) } }));
   const table = Array.from({ length: (4 - lead) % 4 }, (_none, nth) => ({ seat: lead + nth, ...spare[nth]! }));
   const first = { round: 1, trick: 1, hand: tiles, table, bids: [...bids] as [number, number, number, number], tricksWon: [0, 0, 0, 0] as [number, number, number, number], revealed: [], legal: [{ tile: tiles[0]! }], played: { tile: tiles[0]! } };
-  const review: MatchReview = { matchId: "bid", rounds: 1, seat: 0, names: ["A", "B", "C", "D"], decisions: [first], playedRounds: [{ round: 1, ownBid, plays: [...table, { seat: 0, tile: tiles[0]! }], ...(eyeTiles ? { eyeTiles: [...eyeTiles] } : {}) }] };
+  const review: MatchReview = { matchId: "bid", rounds: 3, seat: 0, names: ["A", "B", "C", "D"], decisions: [first], playedRounds: [{ round: 1, ownBid, plays: [...table, { seat: 0, tile: tiles[0]! }], ...(eyeTiles ? { eyeTiles: [...eyeTiles] } : {}) }] };
   return judgeBid(review, 1, depth, LIGHT);
 }
 const LEADS = 0;

@@ -1,4 +1,5 @@
 import { roundsOf } from "@domino-poker/analyst/rounds";
+import { standingBefore } from "@domino-poker/analyst/standing";
 import type { MatchReview } from "@domino-poker/shared";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -48,6 +49,16 @@ describe("the review of a league game", () => {
       const rounds = roundsOf(review);
       expect(rounds.map(({ lead }) => lead)).toEqual(game.dealers);
       expect(rounds.reduce((sum, { end }) => sum + end!.points, 0)).toBe(run.points);
+    }
+  });
+
+  it("is judged by its points to the end: the Analyst knows it for a game of the league, and asks for no place", () => {
+    for (const { run, game, ends } of played) {
+      const review = reviewOfRun({ run, game }, "Marta");
+      expect([6, 7].map((round) => standingBefore(review, round))).toEqual([undefined, undefined]);
+      // The very same rounds in a room.
+      const inRoom = standingBefore({ ...review, matchId: "room-1" }, 7);
+      expect(inRoom).toEqual({ totals: ends[5]!.players.map(({ totalScore }) => totalScore), roundsLeft: 0 });
     }
   });
 

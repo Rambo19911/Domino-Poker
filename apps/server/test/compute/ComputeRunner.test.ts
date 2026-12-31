@@ -1,5 +1,7 @@
+import type { MatchReview } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { GameJudge, type GameJudgeDeps } from "../../src/analyst/GameJudge.js";
 import type { ComputeProcess } from "../../src/compute/computeProcess.js";
 import { ComputeRunner, JOB_LIMIT_MS, LOOK_MS } from "../../src/compute/ComputeRunner.js";
 import type { Job, JobQueue } from "../../src/compute/jobs.js";
@@ -187,6 +189,36 @@ describe("a job that ends its process", () => {
     expect([...table.results]).toEqual([["endless", "given up"]]);
     expect(processes.alive).toBe(0);
   });
+});
+
+it("a round of a finished game that does not end is ended after two minutes: a bot of the league may wait behind it", async () => {
+  const verdicts: unknown[] = [];
+  const store: GameJudgeDeps["store"] = {
+    nextUnjudged: async () => (verdicts.length > 0 ? undefined : { matchId: "m", userId: "ann", finishedAt: 0, leagueDay: null }),
+    countUnjudged: async () => 1,
+    saveVerdict: async (_game, _engine, verdict) => void verdicts.push(verdict)
+  };
+  const review: MatchReview = { matchId: "m", rounds: 7, seat: 0, names: [null, null, null, null], decisions: [], playedRounds: [] };
+  const judge = new GameJudge({ store, reviews: { review: async () => review }, isOn: () => true, clock: () => 0, log: () => undefined });
+  const start = (): ComputeProcess => {
+    let end: (error: Error) => void = () => undefined;
+    const gone = new Promise<never>((_, reject) => (end = reject));
+    gone.catch(() => undefined);
+    return { ready: Promise.resolve(), compute: async (job) => (job.kind === "review" ? gone : 3), kill: () => end(new Error("ended with SIGKILL")) };
+  };
+  const bots = new Table([]);
+  const runner = new ComputeRunner({ queues: [bots, judge], start, log: () => undefined });
+  runners.push(runner);
+  runner.start();
+  await settle();
+  bots.ids.push("bot");
+  await vi.advanceTimersByTimeAsync(2 * 60_000 - 1);
+  await settle();
+  expect([verdicts, bots.results.size]).toEqual([[], 0]);
+  await vi.advanceTimersByTimeAsync(1);
+  await settle();
+  expect(verdicts).toEqual([null]);
+  expect([...bots.results]).toEqual([["bot", 3]]);
 });
 
 describe("the work", () => {

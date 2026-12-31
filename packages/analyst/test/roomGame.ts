@@ -8,7 +8,7 @@ const PERSON = "1";
 export type Does = "plays" | "nothing" | "leaves";
 
 /** A game of the rooms in which everybody plays as the bot does, and the person of seat 0 may do otherwise: how they may look back at it. */
-export function playedInRoom(does: (state: MultiplayerGameState) => Does): (options?: ReviewOptions) => MatchReview {
+export function playedInRoom(does: (state: MultiplayerGameState) => Does, rounds = ROUNDS): (options?: ReviewOptions) => MatchReview {
   const base = { gameId: "game", requestId: "r", now: 0 };
   const events: MultiplayerEvent[] = [];
   const send = (from: MultiplayerGameState | undefined, command: MultiplayerCommand): MultiplayerGameState => {
@@ -17,7 +17,7 @@ export function playedInRoom(does: (state: MultiplayerGameState) => Does): (opti
     events.push(...told);
     return nextState;
   };
-  let state = send(undefined, { ...base, type: "CREATE_GAME", seed: "leaver", numberOfRounds: ROUNDS, humanSeatIndices: [0, 1] });
+  let state = send(undefined, { ...base, type: "CREATE_GAME", seed: "leaver", numberOfRounds: rounds, humanSeatIndices: [0, 1] });
   for (let turn = 1; state.coreState.phase !== "gameEnd"; turn += 1) {
     if (state.coreState.phase === "roundEnd") {
       state = send(state, { ...base, type: "START_NEXT_ROUND" });
@@ -32,10 +32,10 @@ export function playedInRoom(does: (state: MultiplayerGameState) => Does): (opti
     else if (phase === "playing") state = send(state, { ...base, type: "SUBMIT_MOVE", turnId, ...autoMove(state, playerId)! });
     else state = send(state, { ...base, type: "SUBMIT_BID", playerId, turnId, bid: autoBid(state, playerId)!.bid });
   }
-  const steps = replaySteps(events, "leaver", ROUNDS);
+  const steps = replaySteps(events, "leaver", rounds);
   return (options) => ({
     matchId: "game",
-    rounds: ROUNDS,
+    rounds,
     seat: 0,
     names: ["Marta", "Janis", null, null],
     decisions: reviewDecisions(steps, PERSON, undefined, options),

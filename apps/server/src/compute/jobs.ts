@@ -34,6 +34,8 @@ export interface JobQueue<Kind extends JobKind> {
   readonly kind: Kind;
   /** So many times a job is given, one right after another, before it is given up. Three where nothing is said. */
   readonly tries?: number | undefined;
+  /** A job that takes longer will not end by itself, and is ended. `JOB_LIMIT_MS` where nothing is said. */
+  readonly limitMs?: number | undefined;
   /** The next one that has no result, but for those of `setAside`. The id stands in the server's log when the job fails. */
   next(setAside: ReadonlySet<string>): Promise<{ readonly id: string; readonly given: Jobs[Kind]["given"] } | undefined>;
   save(id: string, result: Jobs[Kind]["result"]): Promise<void>;

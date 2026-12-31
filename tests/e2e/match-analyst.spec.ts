@@ -208,7 +208,7 @@ for (const size of SIZES) {
       await recent.evaluate((element) => element.scrollIntoView({ block: "center" }));
       await shoot(page, `offer-${language}`, size);
       await recent.locator(".reviewButton").click();
-      await expect(review(page).locator(".reviewLost")).toContainText("93");
+      await expect(review(page).locator(".reviewLost")).toContainText("77");
       await expect(rounds(page)).toHaveCount(7);
       await shoot(page, `example-${language}`, size);
       await expect.poll(() => cutOff(review(page))).toEqual([]);

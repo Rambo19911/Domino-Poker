@@ -504,7 +504,7 @@ describe("the work behind it", () => {
     await open({ from: "table", review: gameOf() }, { owned });
     expect(said()).toContain("This is an example game, not yours. Buy Match Analyst to review your own games.");
     expect(part("The costliest moment")).toContain("Round 5, trick 1");
-    expect(said()).toMatch(/Points lost to the best play.*about 93/u);
+    expect(said()).toMatch(/Points lost to the best play.*about 77/u);
     await wait(60_000);
     expect(worker).not.toHaveBeenCalled();
   });

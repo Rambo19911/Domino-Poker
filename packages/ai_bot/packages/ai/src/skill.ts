@@ -5,7 +5,7 @@
 
 import type { PlayerView, Seat } from "@domino-poker/engine";
 import { score } from "@domino-poker/engine";
-import type { Outlook } from "./analysis.js";
+import type { Outlook, ToldOfBid } from "./analysis.js";
 
 // How often a bid is really made, from how often the playouts made it: a line between their log odds.
 // Who bid 0 or 1 gives the bid up more gladly, for one more trick is worth more to them than the bid.
@@ -18,7 +18,7 @@ const MORE_WITH_0_OR_1 = 0.4;
 const MORE_FOR_OTHERS = 5.5;
 
 // `told`: what the playouts made of the bid.
-export function bidPlayedWell(told: Outlook, bid: number, seat: Seat): Outlook {
+export function bidPlayedWell({ placeWhenMade, ...told }: ToldOfBid, bid: number, seat: Seat): Outlook {
   const line = bid === 0 ? MADE_WITH_0 : bid === 1 ? MADE_WITH_1 : MADE_WITH_MORE;
   const before = told.makes[seat];
   const odds = Math.min(0.995, Math.max(0.002, before));
@@ -28,7 +28,13 @@ export function bidPlayedWell(told: Outlook, bid: number, seat: Seat): Outlook {
   const more = bid < 2 ? MORE_WITH_0_OR_1 : (after - before) * (score(bid, bid) - missed);
   const makes: Outlook["makes"] = [...told.makes];
   makes[seat] = after;
-  return { ...told, points: told.points + more, ahead: told.ahead + more - MORE_FOR_OTHERS, makes };
+  return { ...told, points: told.points + more, ahead: told.ahead + more - MORE_FOR_OTHERS, makes, ...(told.place === undefined ? {} : { place: placePlayedWell(told.place) }) };
+
+  // The place moves as the points do. Who bid 0 or 1 gives the bid up for what is better, so theirs stays.
+  function placePlayedWell(place: number): number {
+    if (bid < 2 || placeWhenMade === undefined || before === 1) return place;
+    return place + ((after - before) * (placeWhenMade - place)) / (1 - before);
+  }
 }
 
 // How much of a difference between two tiles is still there at the end for one who needs tricks for the

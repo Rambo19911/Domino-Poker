@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { REVIEW_ENGINE_VERSION } from "../../lib/review/gameAnalysis";
 import { keepAnalysis, keptAnalysis } from "../../lib/review/keptAnalyses";
 import { foundBid } from "./findings";
 
@@ -25,7 +26,8 @@ describe("the finished analyses that the browser keeps", () => {
     expect((JSON.parse(localStorage.getItem(KEY)!) as { games: unknown[] }).games).toHaveLength(1);
   });
 
-  it.each(["", "{", "null", '{"version":0,"games":[{"matchId":"g","findings":{"bids":[],"moves":[]}}]}', '{"version":1,"games":[{"matchId":"g","findings":{"bids":[],"moves":[]}}]}', '{"version":2,"games":[{"matchId":"g"}]}'])("are none where something else is written: %s", (text) => {
+  // Until 10.3 it was a `version`, which had come to 2 when the engine had yet to: what was found then is another engine's.
+  it.each(["", "{", "null", '{"engine":1,"games":[{"matchId":"g","findings":{"bids":[],"moves":[]}}]}', '{"version":2,"games":[{"matchId":"g","findings":{"bids":[],"moves":[]}}]}', `{"engine":${REVIEW_ENGINE_VERSION},"games":[{"matchId":"g"}]}`])("are none where something else is written: %s", (text) => {
     localStorage.setItem(KEY, text);
     expect(keptAnalysis("g")).toBeNull();
     keepAnalysis("g", findings());

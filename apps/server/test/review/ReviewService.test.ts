@@ -3,6 +3,7 @@ import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { standingBefore } from "@domino-poker/analyst/standing";
 import { createPlayerSnapshot, legalMoves } from "@domino-poker/core/multiplayer";
 import type { MatchReview } from "@domino-poker/shared";
 import { Client } from "pg";
@@ -134,6 +135,17 @@ describe.each([["SQLite", sqlite], ...(postgresUrl ? [["PostgreSQL", postgres] a
     expect(seen.length).toBeGreaterThan(0);
     // `cid` left as the second round began, and `dan` never moved.
     expect(game.chosen.map((moves) => moves.length)).toEqual([21, 21, 7, 0]);
+  });
+
+  it("tells how the game stood before its last rounds, by which they are judged, for everybody who was there", async () => {
+    persist(storage, game);
+    for (const [seat, who] of [[0, "ann"], [1, "ben"]] as const) {
+      const review = (await reviews.review(room(), who))!;
+      for (const round of [2, 3]) {
+        const { players } = game.chosen[seat]!.find(({ coreState }) => coreState.currentRound === round)!.coreState;
+        expect(standingBefore(review, round)).toEqual({ totals: players.map(({ totalScore }) => totalScore), roundsLeft: 3 - round });
+      }
+    }
   });
 
   it("holds no tile the player could not know, no seed, and nothing that tells who anybody is but the names", async () => {

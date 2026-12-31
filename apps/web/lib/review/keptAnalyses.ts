@@ -2,19 +2,17 @@ import { RECENT_REVIEWS } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { readLocalStorage, writeLocalStorage } from "../safeStorage";
-import type { Findings } from "./gameAnalysis";
+import { REVIEW_ENGINE_VERSION, type Findings } from "./gameAnalysis";
 
 /** What was found in the last games looked at to the end, so that opening one again takes no time. */
 const STORAGE_KEY = "domino-poker-analyses";
-
-/** Goes up when the analysis or what is written of it changes: another version's is not read, and the game is looked at again. */
-const VERSION = 2;
 
 /** More than are listed, for games of several accounts may be opened in one browser. */
 const KEPT = 2 * RECENT_REVIEWS;
 
 const keptSchema = z.object({
-  version: z.literal(VERSION),
+  /** Another one's is not read, and the game is looked at again. Until 10.3 a `version` stood here, that counted by itself. */
+  engine: z.literal(REVIEW_ENGINE_VERSION),
   games: z.array(z.object({ matchId: z.string(), findings: z.object({ bids: z.array(z.looseObject({ round: z.number() })), moves: z.array(z.looseObject({ index: z.number() })) }) }))
 });
 
@@ -28,7 +26,7 @@ export const keptAnalysis = (matchId: string): Findings | null => keptGames().fi
 /** Keeps it before the earlier ones. A full storage keeps fewer of them, and none if there is no room for even this one. */
 export function keepAnalysis(matchId: string, findings: Findings): void {
   const games = [{ matchId, findings }, ...keptGames().filter((game) => game.matchId !== matchId)].slice(0, KEPT);
-  while (games.length > 0 && !writeLocalStorage(STORAGE_KEY, JSON.stringify({ version: VERSION, games }))) games.pop();
+  while (games.length > 0 && !writeLocalStorage(STORAGE_KEY, JSON.stringify({ engine: REVIEW_ENGINE_VERSION, games }))) games.pop();
 }
 
 function keptGames(): readonly KeptGame[] {

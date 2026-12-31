@@ -12,7 +12,7 @@ export interface ComputeRunnerOptions {
 
 /** So often it is looked whether something waits, beside each time somebody says so. */
 export const LOOK_MS = 60_000;
-/** A job that takes longer will not end by itself. */
+/** A job that takes longer will not end by itself, where its queue does not say. */
 export const JOB_LIMIT_MS = 20 * 60_000;
 /** So many times is a job given before it is given up, where its queue does not say. */
 const TRIES = 3;
@@ -106,7 +106,7 @@ export class ComputeRunner {
 
   /** `undefined`: the process has ended without a result. */
   private async compute(process: ComputeProcess, line: Line, id: string, job: AnyJob): Promise<unknown> {
-    const limit = setTimeout(() => process.kill(), JOB_LIMIT_MS);
+    const limit = setTimeout(() => process.kill(), line.queue.limitMs ?? JOB_LIMIT_MS);
     try {
       return await process.compute(job);
     } catch (error) {

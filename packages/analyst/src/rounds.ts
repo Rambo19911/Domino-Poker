@@ -2,7 +2,7 @@ import type { DominoTile } from "@domino-poker/core";
 import { score, trickWinner } from "@domino-poker/engine";
 import type { MatchReview, ReviewDecision, ReviewRound } from "@domino-poker/shared";
 
-import { buildTrick } from "./playerView.ts";
+import { buildTrick, clampSeat } from "./playerView.ts";
 
 /** `unknown`: nobody wrote it down. */
 export type BidBy = "player" | "clockOrBot" | "unknown";
@@ -48,10 +48,16 @@ function bidByOf(whole: ReviewRound | undefined): BidBy {
 }
 
 function endOf({ plays }: ReviewRound, bid: number, seat: number): RoundFacts["end"] {
+  const taken = tricksTaken(plays)?.[seat];
+  return taken === undefined ? null : { taken, points: score(bid, taken) };
+}
+
+/** How many tricks each took, by seat; `null`: the round is not there to its end. */
+export function tricksTaken(plays: ReviewRound["plays"]): ReviewDecision["tricksWon"] | null {
   if (plays.length < 28) return null;
-  const tricks = Array.from({ length: 7 }, (_none, nth) => plays.slice(nth * 4, nth * 4 + 4));
-  const taken = tricks.filter((trick) => trickTaker(trick) === seat).length;
-  return { taken, points: score(bid, taken) };
+  const taken: ReviewDecision["tricksWon"] = [0, 0, 0, 0];
+  for (let trick = 0; trick < 28; trick += 4) taken[clampSeat(trickTaker(plays.slice(trick, trick + 4)))] += 1;
+  return taken;
 }
 
 /** Who took a whole trick. */

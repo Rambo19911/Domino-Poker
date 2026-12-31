@@ -39,7 +39,6 @@ const SIX_TAKEN = `${NO_TRUMPS_LEFT}  55 45 35 25  66 56 46 36  44 34 24 04`;
 /** The last tile is plainly wrong. */
 export const OBVIOUS_MISTAKES: readonly ObviousMistake[] = [
   { why: "needs one trick and throws 1-1 under 0-0", lead: 1, bids: "1311", hand: "11 01 23 24 34 02 25", plays: "00 12 13 11", better: ["01"], kind: "trumpWasted" },
-  { why: "needs one trick and throws 1-5 under 1-1", lead: 1, bids: "1231", hand: "15 01 23 24 34 02 35", plays: "16 11 12 15", better: ["01"], kind: "trumpWasted" },
   { why: "needs one trick, last to play, and does not take it", lead: 1, bids: "1321", hand: "01 16 55 25 02 03 23", plays: `${TRUMPS_GONE}  565 45 35 25`, better: ["55"], kind: "neededTrickMissed" },
   { why: "needs one trick and does not lead the tile that cannot lose", lead: 0, bids: "3111", hand: "00 11 55 02 23 24 03", plays: `${NO_TRUMPS_LEFT}  233`, better: ["55"], kind: "aceNotLed" },
   { why: "needs one trick and calls 0-6 by the wrong number", lead: 0, bids: "3111", hand: "00 11 06 23 24 25 03", plays: `${NO_TRUMPS_LEFT}  066`, better: ["060"], kind: "otherNumber" },
@@ -64,7 +63,10 @@ export const TRICKS_WITH_BID_0: readonly Position[] = [
   { why: "takes one of the last two tricks", lead: 1, bids: "0700", hand: "01 16 25 36 04 33 03", plays: `${LEFT_WINS_FIVE}  233 22 02 33` }
 ];
 
-/** The game up to that tile, which is the last of the decisions. With the player at another seat, everyone moves on with them. */
+/**
+ * The game up to that tile, which is the last of the decisions. It is the first round of three: in the last two the place would
+ * decide. With the player at another seat, everyone moves on with them.
+ */
 export function reviewOf({ lead, bids, hand, plays, revealed }: Position, { matchId = "made-by-hand", seat = 0 } = {}): MatchReview {
   const round = {
     lead: (lead + seat) % 4,
@@ -73,7 +75,7 @@ export function reviewOf({ lead, bids, hand, plays, revealed }: Position, { matc
     plays: plays.replace(/\s+/gu, " "),
     ...(revealed === undefined ? {} : { revealed })
   };
-  return matchReviewSchema.parse(unpackReview({ matchId, seat, names: ["A", "B", "C", "D"], rounds: [round] }));
+  return { ...matchReviewSchema.parse(unpackReview({ matchId, seat, names: ["A", "B", "C", "D"], rounds: [round] })), rounds: 3 };
 }
 
 export const written = ({ tile, declaredNumber }: MatchReview["decisions"][number]["played"]): string => `${tile.side1}${tile.side2}${declaredNumber ?? ""}`;

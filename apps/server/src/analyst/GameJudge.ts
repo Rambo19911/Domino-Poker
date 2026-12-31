@@ -1,4 +1,4 @@
-import type { Findings } from "@domino-poker/analyst/gameAnalysis";
+import { REVIEW_ENGINE_VERSION, type Findings } from "@domino-poker/analyst/gameAnalysis";
 import { lostIn } from "@domino-poker/analyst/lostIn";
 import { roundsOf } from "@domino-poker/analyst/rounds";
 import type { MatchReview } from "@domino-poker/shared";
@@ -10,8 +10,7 @@ import type { ReviewService } from "../review/ReviewService.js";
 import type { UnjudgedGame, VerdictStore } from "../storage/VerdictStore.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 
-/** Goes up when the Analyst comes to other findings than before: the games of the week are judged anew then. */
-export const ENGINE = 1;
+export const ENGINE = REVIEW_ENGINE_VERSION;
 
 /** So long after a failure no game is begun: the store gives the same one again, and what was in its way may be gone by then. */
 export const REST_MS = 60_000;
@@ -46,6 +45,8 @@ export class GameJudge implements JobQueue<"review"> {
   readonly kind = "review";
   /** The store counts the failures of a game, and gives it again until there were too many. */
   readonly tries = 1;
+  /** A round takes some ten seconds. One that hangs may not hold up who waits for a bot of the league. */
+  readonly limitMs = 2 * 60_000;
   private current: GameUnderWay | undefined;
   private restsUntil = -Infinity;
   private counted = 0;

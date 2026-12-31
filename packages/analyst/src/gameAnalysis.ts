@@ -11,6 +11,12 @@ import { bidsKnown, roundsOf, type RoundFacts } from "./rounds.ts";
  * somebody's bid is worth more than its own points.
  */
 
+/**
+ * Goes up when the search comes to other findings than before, or what is written of them changes: the server judges the games
+ * of the week anew then, and what a browser has kept is not read.
+ */
+export const REVIEW_ENGINE_VERSION = 2;
+
 export type ReviewMove = ReviewDecision["played"];
 
 /** `best`: nothing was better, or by too little to tell; `good`: hardly anything lost. */

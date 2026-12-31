@@ -9,6 +9,7 @@ import { gradeOf, justOpened, rounded, type BidAnalysis, type Depth, type MoveAn
 import { tricksOf } from "./gameView.ts";
 import { bidReasons, moveReasons } from "./reasons.ts";
 import { biddingPlace, bidsKnown, roundsOf, type RoundFacts } from "./rounds.ts";
+import { standingBefore } from "./standing.ts";
 
 /** The search over a finished game's bids and tiles. Heavy: only the review's workers and the tests take it in. */
 
@@ -28,13 +29,16 @@ export const EFFORT = {
 
 /** By less than this, in points, no choice is told to be better than another. */
 const LEAST_LOSS = 1;
+/** The same of the mean place, 1 to 4, in the last two rounds. */
+const LEAST_PLACE = 0.03;
 
 /** What the best bid of a hand comes to on average, beside the others, by the player's place in the bidding: of 900 deals, give or take 0.6. */
 const USUAL_WORTH = [5.5, 6.6, 6.5, 7.5];
 
 /**
- * Looks at the bid of one round. The chance here and below comes from the game's id and the place in it
- * alone, so a game always ends with the same verdict, whichever worker looked and when.
+ * Looks at the bid of one round. The chance here and below comes from the game's id, the round and the trick
+ * alone, so a game always ends with the same verdict, whichever worker looked and when, and whether or not
+ * what the clock chose is among the decisions.
  */
 export function judgeBid(review: MatchReview, round: number, depth: Depth, effort = EFFORT): BidAnalysis {
   const facts = roundsOf(review).find((one) => one.round === round)!;
@@ -43,9 +47,10 @@ export function judgeBid(review: MatchReview, round: number, depth: Depth, effor
   const seat = clampSeat(review.seat);
   const view = bidViewOf(facts, seat);
   const opened = justOpened(review, { kind: "bid", round });
+  const standing = standingBefore(review, round);
   const looksKnowing = (tiles: readonly KnownTile[]): Outlook[][] => {
     const revealed = tiles.map(toRevealed);
-    const look = (nth: number, playouts: number): Outlook[] => lookAtBids(view, createSeededRng(`${review.matchId}:bid:${round}:${nth}`), { playouts, revealed });
+    const look = (nth: number, playouts: number): Outlook[] => lookAtBids(view, createSeededRng(`${review.matchId}:bid:${round}:${nth}`), { playouts, revealed, standing });
     return depth === "quick" ? [look(0, effort.quick)] : times(effort.looks, (nth) => look(nth + 1, effort.bid));
   };
 
@@ -64,7 +69,7 @@ export function judgeBid(review: MatchReview, round: number, depth: Depth, effor
     loss,
     grade: ownBid ? gradeOf(loss) : null,
     reasons: loss > 0 ? bidReasons(view, [bid, better], [bids[bid]!, bids[better]!]) : [],
-    hand: { worth: rounded(bids[best]!.ahead, 10), usual: USUAL_WORTH[biddingPlace(facts, seat) - 1]! }
+    hand: { worth: rounded(Math.max(...bids.map(({ ahead }) => ahead)), 10), usual: USUAL_WORTH[biddingPlace(facts, seat) - 1]! }
   };
 }
 
@@ -76,11 +81,12 @@ export function judgeMove(review: MatchReview, index: number, depth: Depth, effo
   const moves = decision.legal.map((move) => botMove(decision, move));
   const played = moves.findIndex((move) => sameMove(move, botMove(decision, decision.played)));
   const share = differenceThatLasts(view);
+  const standing = standingBefore(review, decision.round);
   /** The best move for who knows these tiles, which is `held` unless another is better by enough to tell. */
   const compareKnowing = (tiles: readonly KnownTile[], held: number) => {
     const revealed = tiles.map(toRevealed);
     const look = (nth: number, playouts: number, chosen: readonly number[]): Outlook[] =>
-      lookAtMoves(view, createSeededRng(`${review.matchId}:${index}:${nth}`), { playouts, revealed, moves: chosen.map((one) => moves[one]!) });
+      lookAtMoves(view, createSeededRng(`${review.matchId}:${decision.round}:${decision.trick}:${nth}`), { playouts, revealed, standing, moves: chosen.map((one) => moves[one]!) });
     const first = look(0, effort.quick, [...moves.keys()]);
     const { chosen, looks } = depth === "quick" ? { chosen: [...moves.keys()], looks: [first] } : compareDeeply(first, held, effort, look);
     return { first, chosen, looks, best: chosen[betterThan(chosen.indexOf(held), looks, share)]! };
@@ -150,26 +156,43 @@ function withoutEye(best: number, isAsked: boolean, bestWithout: () => number): 
 /** Which of the moves are compared deeply, and what each of the looks at them found. */
 function compareDeeply(first: readonly Outlook[], played: number, { looks: count, tile, contenders }: typeof EFFORT, look: (nth: number, playouts: number, chosen: readonly number[]) => Outlook[]) {
   const deeply = (chosen: readonly number[]): Outlook[][] => times(count, (nth) => look(nth + 1, tile, chosen));
-  const others = [...first.keys()].filter((one) => one !== played).sort((one, other) => first[other]!.ahead - first[one]!.ahead);
+  const others = [...first.keys()].filter((one) => one !== played).sort((one, other) => leadOf(first[other]!, first[one]!));
   const chosen = [played, ...others.slice(0, contenders)];
   const looks = deeply(chosen);
   const compared = averageOf(looks);
   // One that looked good at first, but not good enough, may still be better than what is left of the best.
-  const late = others.slice(contenders).filter((one) => first[one]!.ahead > compared[bestOf(compared)]!.ahead);
+  const late = others.slice(contenders).filter((one) => leadOf(first[one]!, compared[bestOf(compared)]!) > 0);
   if (late.length === 0) return { chosen, looks };
   const added = deeply(late);
   return { chosen: [...chosen, ...late], looks: looks.map((one, nth) => [...one, ...added[nth]!]) };
 }
 
-const bestOf = (outlooks: readonly Outlook[]): number => outlooks.reduce((best, one, nth) => (one.ahead > outlooks[best]!.ahead ? nth : best), 0);
+/** Above 0: `one` is better than `other`. The place goes before the points where it is known, which it is of all or of none. */
+const leadOf = (one: Outlook, other: Outlook): number => placeGained(one, other) || one.ahead - other.ahead;
+const placeGained = (one: Outlook, other: Outlook): number => (other.place ?? 0) - (one.place ?? 0);
 
-/** The best of what was compared, where it is better than `chosen` by enough to tell from the search's own noise; else `chosen` itself. */
+/** Of those that come to the same place as the best, the one with the most points. */
+function bestOf(outlooks: readonly Outlook[]): number {
+  const placeOf = (nth: number): number => outlooks[nth]!.place ?? 1;
+  const first = Math.min(...[...outlooks.keys()].map(placeOf));
+  return [...outlooks.keys()].filter((nth) => placeOf(nth) < first + LEAST_PLACE).reduce((best, nth) => (outlooks[nth]!.ahead > outlooks[best]!.ahead ? nth : best));
+}
+
+/**
+ * The best of what was compared, where it is better than `chosen` by enough to tell from the search's own noise; else `chosen`
+ * itself. Where the place is known it is the best for the place, and has to be better in points too: who gave up points for the
+ * place lost none by it, and what is lost is told in points.
+ */
 function betterThan(chosen: number, looks: readonly (readonly Outlook[])[], share = 1): number {
   const best = bestOf(averageOf(looks));
-  const gains = looks.map((look) => look[best]!.ahead - look[chosen]!.ahead);
-  const gain = mean(gains);
-  const error = Math.sqrt(gains.reduce((sum, one) => sum + (one - gain) ** 2, 0) / Math.max(1, gains.length - 1) / gains.length);
-  return gain * share >= LEAST_LOSS && gain > 2 * error ? best : chosen;
+  const isClear = (least: number, gained: (one: Outlook, other: Outlook) => number): boolean => {
+    const gains = looks.map((look) => gained(look[best]!, look[chosen]!));
+    const gain = mean(gains);
+    const error = Math.sqrt(gains.reduce((sum, one) => sum + (one - gain) ** 2, 0) / Math.max(1, gains.length - 1) / gains.length);
+    return gain * share >= least && gain > 2 * error;
+  };
+  const isBetter = isClear(LEAST_LOSS, (one, other) => one.ahead - other.ahead) && (looks[0]![best]!.place === undefined || isClear(LEAST_PLACE, placeGained));
+  return isBetter ? best : chosen;
 }
 
 /** The same choices with only this `share` of the differences between them. */
@@ -198,7 +221,8 @@ export function averageOf(looks: readonly (readonly Outlook[])[]): Outlook[] {
       ahead: mean(same.map(({ ahead }) => ahead)),
       makes: bySeat(({ makes }) => makes),
       winner: bySeat(({ winner }) => winner),
-      holds: same[0]!.holds.map((_hold, tile) => mean(same.map(({ holds }) => holds[tile]!)))
+      holds: same[0]!.holds.map((_hold, tile) => mean(same.map(({ holds }) => holds[tile]!))),
+      ...(same[0]!.place === undefined ? {} : { place: mean(same.map(({ place }) => place!)) })
     };
   });
 }
