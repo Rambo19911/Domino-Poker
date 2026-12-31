@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Seat } from "@domino-poker/core/classic";
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
@@ -8772,10 +8772,11 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
       const list = async (userId: string, at = NOW) => (await letters.list(userId, at)).map((row) => `${row.with.name} ${row.state} ${row.unread}`);
       const block = (userId: string, blockedId: string) => query(`INSERT INTO user_blocks (user_id, blocked_id, created_at) VALUES ('${userId}', '${blockedId}', 1)`);
       const rowsIn = async (table: string) => (await query(`SELECT 1 AS row FROM ${table}`)).length;
+      /** Opens the database's connections: calls that wait for one of their own come one after another. */
+      const warmUp = () => Promise.all(Array.from({ length: 8 }, () => letters.list("ann", NOW)));
 
       it("two strangers who write their first letter at the same moment have one talk with both letters in it, and it is open", async () => {
-        // Opens the database's connections first: calls that wait for one of their own come one after another.
-        await Promise.all(Array.from({ length: 8 }, () => letters.list("ann", NOW)));
+        await warmUp();
         for (let round = 0; round < 10; round += 1) {
           const [one, other] = [`one-${round}`, `other-${round}`];
           for (const id of [one, other]) await join(id);
@@ -8943,7 +8944,205 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await rowsIn("letter_threads")).toBe(0);
       });
 
-      const meet = (one: string, other: string) => query(`INSERT INTO table_meetings (user_id, other_id, met_at) VALUES ('${one}', '${other}', ${NOW}), ('${other}', '${one}', ${NOW})`);
+      /** What somebody told the house of a talk, as it is kept. */
+      const reports = async () =>
+        ((await query("SELECT reporter_id, reported_id, reason, note, copy, created_at, closed_at FROM letter_reports ORDER BY created_at, reporter_id")) as { readonly copy: unknown; readonly created_at: unknown }[]).map((row) => ({
+          ...row,
+          copy: typeof row.copy === "string" ? JSON.parse(row.copy) : row.copy,
+          created_at: Number(row.created_at)
+        }));
+      const report = (userId: string, threadId: string, { reason = "rude", note = null as string | null, at = NOW } = {}) => letters.report({ userId, threadId }, { reason, note }, at);
+
+      it("a report holds the last letters of the talk with who wrote them, also after they were cleared", async () => {
+        const threadId = await talk("ann", "bob", Array.from({ length: 23 }, (_, n) => `letter ${n + 1}`));
+        expect(await report("bob", threadId, { note: "Every day" })).toBe("reported");
+        await letters.clearLetters(NOW + 90 * DAY);
+
+        expect([await rowsIn("letters"), await rowsIn("letter_threads")]).toEqual([0, 0]);
+        const copied = Array.from({ length: 20 }, (_, n) => ({ by: n % 2 === 0 ? "reporter" : "reported", at: NOW, text: `letter ${n + 4}` }));
+        expect(await reports()).toEqual([
+          { reporter_id: "bob", reported_id: "ann", reason: "rude", note: "Every day", copy: { names: { reporter: "BOB", reported: "ANN" }, letters: copied }, created_at: NOW, closed_at: null }
+        ]);
+      });
+
+      it("only the two of a talk report it, each once until that report is closed, and only letters that can still be read are copied", async () => {
+        const threadId = await talk("ann", "bob", ["Long ago"]);
+        const later = NOW + 90 * DAY;
+        await write("bob", "ann", "Hello again", { at: later - 1 });
+        const at = later;
+        expect([await report("cat", threadId, { at }), await report("ann", "no talk", { at })]).toEqual([undefined, undefined]);
+        await warmUp();
+        expect((await Promise.all([1, 2, 3].map(() => report("ann", threadId, { at })))).sort()).toEqual(["already", "already", "reported"]);
+        // A block does not take the talk out of the reach of a report, and the other one reports for themself.
+        await block("bob", "ann");
+        expect(await report("bob", threadId, { at: at + 1 })).toBe("reported");
+        expect((await reports()).map(({ copy }) => copy.letters)).toEqual([[{ by: "reported", at: later - 1, text: "Hello again" }], [{ by: "reporter", at: later - 1, text: "Hello again" }]]);
+
+        await query(`UPDATE letter_reports SET closed_at = ${at + 2} WHERE reporter_id = 'ann'`);
+        expect([await report("ann", threadId, { at: at + 3 }), await report("ann", threadId, { at: at + 3 }), await report("bob", threadId, { at: at + 3 })]).toEqual(["reported", "already", "already"]);
+        expect(await report("ann", threadId, { at: later - 1 + 90 * DAY })).toBeUndefined();
+        expect(await rowsIn("letter_reports")).toBe(3);
+      });
+
+      const met = async (userId: string, at = NOW) => (await letters.metToday(userId, at)).map(({ name }) => name);
+
+      it("everybody at a table has met everybody else there for 24 hours after they last sat together", async () => {
+        const bob = (await storage.getUserById("bob"))!;
+        await letters.meet(["ann", "bob"], NOW);
+        expect(await letters.metToday("ann", NOW)).toEqual([{ userId: "bob", publicKey: bob.publicKey, name: "BOB", avatar: bob.avatar }]);
+        // Somebody whose account is gone by now does not stand in the way of the others.
+        await letters.meet(["cat", "ann", "nobody", "bob"], NOW + 1000);
+        await letters.meet(["cat", "ann"], NOW + 2000);
+        // The end of a match that is told late takes nothing back.
+        await letters.meet(["ann", "cat"], NOW);
+        expect([await met("ann", NOW + 2000), await met("bob", NOW + 2000), await met("cat", NOW + 2000)]).toEqual([["CAT", "BOB"], ["ANN", "CAT"], ["ANN", "BOB"]]);
+        expect([await met("ann", NOW + 1000 + DAY - 1), await met("ann", NOW + 1000 + DAY), await met("ann", NOW + 2000 + DAY)]).toEqual([["CAT", "BOB"], ["CAT"], []]);
+        for (const alone of [[], ["ann"], ["ann", "ann"]]) await letters.meet(alone, NOW + 3000);
+        expect(await rowsIn("table_meetings")).toBe(6);
+      });
+
+      it("whom one has blocked is not among those one met; they themselves see no difference", async () => {
+        await letters.meet(["ann", "bob", "cat"], NOW);
+        await block("ann", "bob");
+        expect([await met("ann"), await met("bob")]).toEqual([["CAT"], ["ANN", "CAT"]]);
+      });
+
+      it("everybody may write to an account until it chooses otherwise, and the choice changes nothing else of its profile", async () => {
+        expect([await letters.lettersFrom("ann"), await letters.lettersFrom("nobody")]).toEqual(["all", undefined]);
+        const before = await storage.getProfileOf("ann");
+        expect(await letters.setLettersFrom("ann", "friends")).toBe(true);
+        expect([await letters.lettersFrom("ann"), await letters.lettersFrom("bob"), await storage.getProfileOf("ann")]).toEqual(["friends", "all", before]);
+
+        await storage.putProfileChoice("ann", { publicStats: false, showcase: [] });
+        expect(await letters.lettersFrom("ann")).toBe("friends");
+        const chosen = await storage.getProfileOf("ann");
+        expect(await letters.setLettersFrom("ann", "none")).toBe(true);
+        expect([await letters.lettersFrom("ann"), await storage.getProfileOf("ann")]).toEqual(["none", chosen]);
+        expect(await letters.setLettersFrom("nobody", "none")).toBe(false);
+      });
+
+      describe("what stands between two accounts", () => {
+        const strangers = { blocked: false, lettersFrom: "all", friends: false, sameTeam: false, metToday: false, talk: null };
+        const between = (from = "ann", to = "bob", at = NOW) => letters.between(from, to, at);
+        /** As it is asked by each of the two. */
+        const both = async () => [await between("ann", "bob"), await between("bob", "ann")];
+
+        it("strangers have nothing, and of an account that is gone there is nothing to say", async () => {
+          expect(await both()).toEqual([strangers, strangers]);
+          expect([await between("ann", "nobody"), await between("nobody", "ann")]).toEqual([undefined, undefined]);
+        });
+
+        it("a block of either is one, and nobody else's is", async () => {
+          await block("bob", "cat");
+          await block("cat", "ann");
+          expect(await both()).toEqual([strangers, strangers]);
+          await block("bob", "ann");
+          expect(await both()).toEqual(Array(2).fill({ ...strangers, blocked: true }));
+        });
+
+        it("the choice is that of the one who is written to", async () => {
+          await letters.setLettersFrom("bob", "none");
+          await letters.setLettersFrom("cat", "friends");
+          expect(await both()).toEqual([{ ...strangers, lettersFrom: "none" }, strangers]);
+        });
+
+        it("who has only asked is no friend yet", async () => {
+          const friends = new FriendStore(storage);
+          await friends.ask("bob", "ann", NOW);
+          await friends.ask("ann", "cat", NOW);
+          await friends.answer("cat", "ann", true, NOW);
+          expect(await both()).toEqual([strangers, strangers]);
+          await friends.answer("ann", "bob", true, NOW);
+          expect(await both()).toEqual(Array(2).fill({ ...strangers, friends: true }));
+        });
+
+        it("two in one team are team mates, two in different ones are not", async () => {
+          const team = (id: string) =>
+            query(`INSERT INTO teams (id, name, name_key, tag, tag_key, crest, leader_id, invite_code, created_at, closed_through) VALUES ('${id}', '${id}', '${id}', '${id}', '${id}', '{}', 'ann', '${id}', 1, '20270101')`);
+          for (const id of ["one", "two"]) await team(id);
+          await query(`INSERT INTO team_members (user_id, team_id, joined_at) VALUES ('ann', 'one', 1), ('bob', 'two', 1), ('cat', 'one', 1)`);
+          expect(await both()).toEqual([strangers, strangers]);
+          await query(`UPDATE team_members SET team_id = 'one' WHERE user_id = 'bob'`);
+          expect(await both()).toEqual(Array(2).fill({ ...strangers, sameTeam: true }));
+        });
+
+        it("a table counts for 24 hours", async () => {
+          await letters.meet(["ann", "cat"], NOW);
+          expect(await between()).toEqual(strangers);
+          await letters.meet(["ann", "bob"], NOW);
+          expect(await both()).toEqual(Array(2).fill({ ...strangers, metToday: true }));
+          expect([await between("ann", "bob", NOW + DAY - 1), await between("ann", "bob", NOW + DAY)]).toEqual([{ ...strangers, metToday: true }, strangers]);
+        });
+
+        it("their talk is told as it is, also when it is off the list of one of them, until its letters are too old", async () => {
+          await ask("ann", "cat", "Not Bob's");
+          const { thread } = await written(ask("bob", "ann", "Hello"));
+          const asTold = (state: string) => [false, true].map((startedByMe) => ({ ...strangers, talk: { id: thread.id, state, startedByMe } }));
+          expect(await both()).toEqual(asTold("request"));
+          await letters.answer({ userId: "ann", threadId: thread.id }, false, NOW);
+          expect([await list("ann"), await both()]).toEqual([["CAT waits 0"], asTold("declined")]);
+          await write("ann", "bob", "Hello after all");
+          expect(await both()).toEqual(asTold("open"));
+          expect([await between("ann", "bob", NOW + 90 * DAY - 1), await between("ann", "bob", NOW + 90 * DAY)]).toEqual([asTold("open")[0], strangers]);
+        });
+      });
+
+      it("what is too old is cleared away: letters with the talks they leave empty, meetings, and reports by the day they were closed", async () => {
+        const end = NOW + 90 * DAY;
+        const goesOn = await talk("ann", "bob", ["Old", "Old too"]);
+        await write("ann", "bob", "Younger", { at: NOW + 1 });
+        await ask("cat", "ann", "Over");
+        await write("bob", "cat", "Young", { at: NOW + 1 });
+        for (const at of [NOW, NOW + 1]) await letters.meet(at === NOW ? ["ann", "bob"] : ["bob", "cat"], at);
+        const closed = (id: string, closedAt: number | null) =>
+          query(`INSERT INTO letter_reports (id, reporter_id, reported_id, reason, copy, created_at, closed_at) VALUES ('${id}', 'ann', 'bob', 'rude', '{}', 1, ${closedAt})`);
+        await closed("closed long ago", NOW);
+        await closed("closed later", NOW + 1);
+        await closed("open", null);
+        const kept = async () => [await query("SELECT text FROM letters ORDER BY text"), await rowsIn("letter_threads"), await rowsIn("table_meetings"), await query("SELECT id FROM letter_reports ORDER BY id")];
+        const all = await kept();
+
+        const clear = async (day: number) => {
+          await letters.clearLetters(NOW + 90 * DAY + day);
+          await letters.clearMeetings(NOW + DAY + day);
+          await letters.clearReports(NOW + 90 * DAY + day);
+        };
+        await clear(-1);
+        expect(await kept()).toEqual(all);
+        // A second time, as after a crash or from another server, there is nothing left to do.
+        for (let time = 0; time < 2; time += 1) {
+          await clear(0);
+          expect(await kept()).toEqual([[{ text: "Young" }, { text: "Younger" }], 2, 2, [{ id: "closed later" }, { id: "open" }]]);
+        }
+        expect([(await list("bob", end)).sort(), await read("bob", goesOn, { at: end })]).toEqual([["ANN open 1", "CAT open 0"], ["3 them: Younger"]]);
+        expect(await write("bob", "ann", "Still here", { at: end })).toMatchObject({ letter: { seq: 4 }, thread: { id: goesOn } });
+      });
+
+      it("nobody's letter waits for the end of a clean-up", async () => {
+        const numbers = (last: number) => `WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${last})`;
+        await query(`${numbers(200)} INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at) SELECT 'old-' || i, 'old-' || i, 'old-' || i, 'h', 'avatar-01', 1, 1 FROM n`);
+        await query(`${numbers(200)} INSERT INTO letter_threads (id, low_id, high_id, started_by, state, last_seq, last_at, created_at) SELECT 'old-' || i, 'ann', 'old-' || i, 'ann', 'open', 50, ${NOW}, ${NOW} FROM n`);
+        await query(`${numbers(10_000)} INSERT INTO letters (thread_id, seq, author_id, text, sent_id, created_at) SELECT 'old-' || (i % 200 + 1), i / 200 + 1, 'ann', 'Old', 's' || i, ${NOW} FROM n`);
+        await query(`${numbers(200)} INSERT INTO table_meetings (user_id, other_id, met_at) SELECT 'old-' || a.i, 'old-' || b.i, ${NOW} FROM n a, n b WHERE a.i <> b.i AND b.i <= 50`);
+        const end = NOW + 90 * DAY;
+
+        for (const [clear, table] of [[letters.clearLetters, "letters"], [letters.clearMeetings, "table_meetings"]] as const) {
+          let isOver = false;
+          const clearing = clear.call(letters, end).then(() => void (isOver = true));
+          let meanwhile = 0;
+          while (!isOver) {
+            await written(write("ann", "bob", `${table} ${meanwhile}`, { at: end }));
+            meanwhile += 1;
+            // As a request comes to the server: not before it has nothing else to do.
+            await new Promise((resolve) => setImmediate(resolve));
+          }
+          await clearing;
+          expect(meanwhile, table).toBeGreaterThan(5);
+          expect(await rowsIn(`${table} ${table === "letters" ? `WHERE created_at < ${end}` : ""}`)).toBe(0);
+        }
+      });
+
+      const meet = (one: string, other: string) => letters.meet([one, other], NOW);
       const reportEachOther = (one: string, other: string) =>
         query(`INSERT INTO letter_reports (id, reporter_id, reported_id, reason, copy, created_at) VALUES ('${one}-${other}', '${one}', '${other}', 'rude', '[]', ${NOW}), ('${other}-${one}', '${other}', '${one}', 'rude', '[]', ${NOW})`);
 
@@ -8979,12 +9178,85 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
             write(dan, "bob", "Hello, Bob"),
             letters.answer(reader, true, NOW),
             letters.readUpTo(reader, 1, NOW),
-            letters.read(reader, { before: null, limit: 9 }, NOW)
+            letters.read(reader, { before: null, limit: 9 }, NOW),
+            report("ann", thread.id),
+            letters.report(reader, { reason: "rude", note: null }, NOW),
+            letters.meet(["cat", dan, "ann"], NOW),
+            letters.setLettersFrom(dan, "none"),
+            letters.between("ann", dan, NOW)
           ];
           const [deleted, ...ended] = await Promise.allSettled([storage.hardDeleteUser(dan), ...deeds]);
           expect(deleted).toEqual({ status: "fulfilled", value: "deleted" });
           expect(ended.filter(({ status }) => status === "rejected")).toEqual([]);
           expect([await rowsIn("letter_threads"), await rowsIn("letters")]).toEqual([0, 0]);
+          expect(await query(`SELECT 1 FROM table_meetings WHERE user_id = '${dan}' OR other_id = '${dan}'`)).toEqual([]);
+          await query("DELETE FROM letter_reports");
+        }
+      });
+
+      it("clean-ups, tables that sit down and the deletion of accounts at once are all done, and take nothing that is young", async () => {
+        const old = Array.from({ length: 80 }, (_, n) => `old-${n}`);
+        for (const id of old) await join(id);
+        await warmUp();
+        const end = NOW + 90 * DAY;
+        for (let round = 0; round < 12; round += 1) {
+          const leaving = [0, 1, 2, 3].map((n) => `dan-${round}-${n}`);
+          for (const id of leaving) await join(id);
+          // Neither as they lie in the table nor by their age do they stand in the order of their ids.
+          const pairs = leaving.flatMap((dan, d) => old.map((id, n) => ({ dan, id, key: `${(n * 37 + d * 11) % 80}-${d}`, age: (n * 23 + d * 7) % 80 }))).sort((one, other) => one.age - other.age);
+          const values = (row: (one: (typeof pairs)[number]) => string) => pairs.map(row).join(", ");
+          await query(`INSERT INTO letter_threads (id, low_id, high_id, started_by, state, last_seq, last_at, created_at) VALUES ${values(({ dan, id, key }) => `('${key}', '${dan}', '${id}', '${dan}', 'open', 2, ${NOW}, 1)`)}`);
+          for (const seq of [1, 2]) await query(`INSERT INTO letters (thread_id, seq, author_id, text, sent_id, created_at) VALUES ${values(({ dan, key, age }) => `('${key}', ${seq}, '${dan}', 'Old', '${seq}', ${NOW - age})`)}`);
+          await query(`INSERT INTO table_meetings (user_id, other_id, met_at) VALUES ${values(({ dan, id, age }) => `('${id}', '${dan}', ${NOW - age}), ('${dan}', '${id}', ${NOW - age})`)}`);
+          await query(`INSERT INTO letter_reports (id, reporter_id, reported_id, reason, copy, created_at, closed_at) VALUES ${values(({ dan, id, key }) => `('${key}', '${dan}', '${id}', 'rude', '{}', 1, ${NOW})`)}`);
+
+          // The twenty sat at a table long ago as well, the round before.
+          await query(`UPDATE table_meetings SET met_at = ${NOW - 1000} WHERE met_at > ${NOW}`);
+
+          // The deletion of an account comes to these rows after some others: a clean-up that begins at once is over by then.
+          const later = () => new Promise((resolve) => setTimeout(resolve, 2 * round));
+          const ended = await Promise.allSettled([
+            ...leaving.map((id) => storage.hardDeleteUser(id)),
+            later().then(() => letters.clearLetters(end)),
+            later().then(() => letters.clearMeetings(NOW + DAY)),
+            later().then(() => letters.clearReports(end)),
+            later().then(() => letters.meet(old.slice(0, 20), NOW + 1)),
+            letters.meet([...leaving, ...old.slice(0, 20)], NOW + 1),
+            letters.meet([...old.slice(0, 20), ...leaving].reverse(), NOW + 1)
+          ]);
+          expect(ended.filter(({ status }) => status === "rejected")).toEqual([]);
+          expect([await rowsIn("letter_threads"), await rowsIn("letters")]).toEqual([0, 0]);
+          // The twenty have met each other a moment ago; whom they had met before is gone with the account.
+          expect([await rowsIn("table_meetings"), await rowsIn(`table_meetings WHERE met_at <= ${NOW}`)]).toEqual([380, 0]);
+          expect(await rowsIn("letter_reports")).toBe(0);
+        }
+      }, 60_000);
+
+      // SQLite has one writer: nobody waits for a row there.
+      it.skipIf(label.startsWith("Sqlite"))("two who sit down again while a clean-up waits for their old meeting have met", async () => {
+        await letters.meet(["ann", "bob", "cat"], NOW);
+        await query("BEGIN");
+        await query(`UPDATE table_meetings SET met_at = ${NOW + DAY} WHERE user_id IN ('ann', 'bob') AND other_id IN ('ann', 'bob')`);
+        const clearing = letters.clearMeetings(NOW + DAY);
+        await vi.waitFor(async () => {
+          // Within a transaction the list would stay as it was first read.
+          await query("SELECT pg_stat_clear_snapshot()");
+          expect(await query("SELECT 1 FROM pg_stat_activity WHERE pg_backend_pid() = ANY (pg_blocking_pids(pid))")).toHaveLength(1);
+        }, 20_000);
+        await query("COMMIT");
+        await clearing;
+        expect([await met("ann", NOW + DAY), await met("bob", NOW + DAY), await rowsIn("table_meetings")]).toEqual([["BOB"], ["ANN"], 2]);
+      });
+
+      it("a report of somebody who is just being deleted is made or finds no talk", async () => {
+        for (let round = 0; round < 12; round += 1) {
+          const dan = `dan-${round}`;
+          await join(dan);
+          const threadId = await talk(dan, "ann", ["Hello"]);
+          const made = Array.from({ length: 6 }, (_, n) => new Promise((resolve) => setTimeout(resolve, round + n)).then(() => report("ann", threadId)));
+          const [deleted, ...answers] = await Promise.all([storage.hardDeleteUser(dan), ...made]);
+          expect(deleted).toBe("deleted");
+          for (const answer of answers) expect(["reported", "already", undefined]).toContain(answer);
         }
       });
 

@@ -2822,9 +2822,10 @@ async function deleteIn(client: PgPoolClient, userId: string, farewell: Farewell
   if (((await client.query(accountDonationsSql("$1"), [userId])).rowCount ?? 0) > 0) return deletion("in_cup");
   // Two who blocked, met or reported each other share these rows, and the deletion of an account takes its own ones first: two
   // deleted at once would each hold what the other needs. In one order the later one waits. Friends share one row, and so do two
-  // who write to each other, so they do anyway.
+  // who write to each other, so they do anyway. But a clean-up holds many talks, meetings or reports at a time, in this order too.
   await client.query(`SELECT 1 FROM user_blocks WHERE user_id = $1 OR blocked_id = $1 ORDER BY user_id, blocked_id FOR UPDATE`, [userId]);
   await client.query(`SELECT 1 FROM table_meetings WHERE user_id = $1 OR other_id = $1 ORDER BY user_id, other_id FOR UPDATE`, [userId]);
+  await client.query(`SELECT 1 FROM letter_threads WHERE low_id = $1 OR high_id = $1 ORDER BY id FOR UPDATE`, [userId]);
   await client.query(`SELECT 1 FROM letter_reports WHERE reporter_id = $1 OR reported_id = $1 ORDER BY id FOR UPDATE`, [userId]);
   await client.query(`UPDATE cup_donations SET display_name = $2 WHERE user_id = $1`, [userId, FORMER_PLAYER]);
   // PIRMS dzēšanas anonimizē piesaistītās login_attempts rindas (FK SET NULL anulē tikai

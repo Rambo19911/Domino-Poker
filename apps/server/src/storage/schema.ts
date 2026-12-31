@@ -1944,6 +1944,7 @@ function puzzlesSchema(t: DialectTypes): string {
  *
  * `table_meetings`: `user_id` sat at a table with `other_id`, last at `met_at`. `letter_reports`: what somebody told the house
  * of a talk. `copy` holds its last letters, for the letters themselves go, and the accounts too: the report stays without them.
+ * One account has one open report of another (`closed_at` is null).
  * `user_profile.letters_from`: who may write to the account: `all` who are allowed to, `friends` or `none`.
  *
  * Everything but a report goes with either account. Only adds.
@@ -1991,6 +1992,7 @@ function lettersSchema(t: DialectTypes, dialect: SchemaDialect): string {
   );
 
   CREATE INDEX IF NOT EXISTS idx_table_meetings_other ON table_meetings (other_id);
+  CREATE INDEX IF NOT EXISTS idx_table_meetings_met ON table_meetings (met_at);
 
   CREATE TABLE IF NOT EXISTS letter_reports (
     id          TEXT PRIMARY KEY,
@@ -2003,6 +2005,7 @@ function lettersSchema(t: DialectTypes, dialect: SchemaDialect): string {
     closed_at   ${t.bigint}
   );
 
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_letter_reports_open ON letter_reports (reporter_id, reported_id) WHERE closed_at IS NULL;
   CREATE INDEX IF NOT EXISTS idx_letter_reports_reporter ON letter_reports (reporter_id);
   CREATE INDEX IF NOT EXISTS idx_letter_reports_reported ON letter_reports (reported_id);
 `;

@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
+import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { LETTERS_CONFIG, type social } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { avatarOf, integer, personColumns } from "../cup/cupRows.js";
 import { DAY_MS } from "../time/utcDay.js";
-import { PERSON_COLUMNS } from "./ReferralStore.js";
+import { pairOf, type FriendPerson } from "./FriendStore.js";
+import { person, PERSON_COLUMNS } from "./ReferralStore.js";
 import { holdAccounts, rowsOf, type Script, type ScriptRunner } from "./script.js";
 
 /** What one account writes to another. */
@@ -61,14 +63,46 @@ export interface Answered {
   readonly other: OtherSide;
 }
 
+/** Who may write to an account: everybody who is allowed to, its friends alone, or nobody. */
+const LETTERS_FROM = ["all", "friends", "none"] as const;
+export type LettersFrom = (typeof LETTERS_FROM)[number];
+
+/** All that decides whether an account may write to another. For the server alone: it tells of blocks and refusals. */
+export interface Between {
+  /** Either has blocked the other. */
+  readonly blocked: boolean;
+  /** The choice of the one who is written to. */
+  readonly lettersFrom: LettersFrom;
+  readonly friends: boolean;
+  readonly sameTeam: boolean;
+  /** At one table, within `meetingHours`. */
+  readonly metToday: boolean;
+  /** Also one that is off the list of either. */
+  readonly talk: { readonly id: string; readonly state: TalkState; readonly startedByMe: boolean } | null;
+}
+
+export interface NewReport {
+  readonly reason: string;
+  /** In the reporter's own words. */
+  readonly note: string | null;
+}
+
+/** `letter_reports.copy`: what the house reads of a talk, in the order it was written. */
+export interface ReportCopy {
+  readonly names: { readonly reporter: string; readonly reported: string };
+  readonly letters: readonly { readonly by: "reporter" | "reported"; readonly at: number; readonly text: string }[];
+}
+
 /**
  * Letters between two accounts (migration 0053). Two have one talk, whoever wrote first, and each has a row of it of their own:
  * whoever was declined or blocked goes on reading `waits`, or finds the talk as it was.
  *
- * Whether somebody may write to somebody is not asked here, only what the talk itself says. Only its two people read it: to
- * everybody else, and once its last letter is too old, it is not there (`undefined`).
+ * Whether somebody may write to somebody is not decided here (`between` tells all it takes), only what the talk itself says.
+ * Only its two people read it: to everybody else, and once its last letter is too old, it is not there (`undefined`).
  *
  * Whoever writes holds the talk's row, so its letters have the order in which they were written, whichever server wrote them.
+ *
+ * What is too old is cleared away in portions, each a transaction of its own, so that nobody's letter waits for the end of it.
  *
  * What somebody has written is in no error of this class, but it may be in one of the database: only its kind goes into a log.
  */
@@ -104,13 +138,68 @@ export class LetterStore {
   answer(reader: TalkReader, accept: boolean, now: number): Promise<Answered | undefined> {
     return this.db.runScript(answer(reader, accept, now));
   }
+
+  /** `undefined`: one of the two accounts is not there. */
+  async between(from: string, to: string, now: number): Promise<Between | undefined> {
+    const [between] = await this.db.runScript(rowsOf(betweenRow, { sql: BETWEEN_SQL, values: [from, to, ...pairOf(from, to), metSince(now), keptSince(now)] }));
+    return between;
+  }
+
+  /** The account's own choice; `undefined` when it is not there. */
+  async lettersFrom(userId: string): Promise<LettersFrom | undefined> {
+    const sql = `SELECT ${LETTERS_FROM_SQL} FROM users u LEFT JOIN user_profile p ON p.user_id = u.id WHERE u.id = @1`;
+    const [choice] = await this.db.runScript(rowsOf(z.object(lettersFromColumn), { sql, values: [userId] }));
+    return choice?.letters_from;
+  }
+
+  /** False: the account is not there. */
+  setLettersFrom(userId: string, from: LettersFrom): Promise<boolean> {
+    return this.db.runScript(setLettersFrom(userId, from));
+  }
+
+  /** The accounts sit at one table now. To be told again when they get up: the hours run from then. */
+  async meet(userIds: readonly string[], now: number): Promise<void> {
+    if (userIds.length > 1) await this.db.runScript(meet(userIds, now));
+  }
+
+  /** Whom the account sat with within `meetingHours`, the last one first, without those it has blocked. */
+  metToday(userId: string, now: number): Promise<readonly FriendPerson[]> {
+    return this.db.runScript(rowsOf(person, { sql: MET_SQL, values: [userId, metSince(now)] }));
+  }
+
+  /** Copies the talk's last letters for the house. `already`: the reporter's report of the other one is still open. */
+  report(reporter: TalkReader, report: NewReport, now: number): Promise<"reported" | "already" | undefined> {
+    return this.db.runScript(reportTalk(reporter, report, now));
+  }
+
+  /** The letters that nobody can read any more, and the talks that have no other. */
+  clearLetters(now: number): Promise<void> {
+    return this.inPortions(() => clearLetters(keptSince(now)));
+  }
+
+  clearMeetings(now: number): Promise<void> {
+    return this.inPortions(() => clearMeetings(metSince(now)));
+  }
+
+  /** Those that were closed long ago. An open one stays. */
+  clearReports(now: number): Promise<void> {
+    return this.inPortions(() => clearReports(now - LETTERS_CONFIG.reportKeptDays * DAY_MS));
+  }
+
+  private async inPortions(clear: () => Script<boolean>): Promise<void> {
+    // SQLite does it all in this process: without the pause nothing else would be answered before the last portion.
+    while (await this.db.runScript(clear())) await nextTurn();
+  }
 }
+
+/** Rows that a clean-up takes at a time. */
+const PORTION = 500;
 
 /** A letter that is not younger is too old. */
 const keptSince = (now: number): number => now - LETTERS_CONFIG.keptDays * DAY_MS;
 
-/** The one order the two accounts of a talk are written in, whoever of them writes. */
-const pairOf = (one: string, other: string): readonly [string, string] => (one < other ? [one, other] : [other, one]);
+/** A table that is not younger does not count any more. */
+const metSince = (now: number): number => now - (LETTERS_CONFIG.meetingHours * DAY_MS) / 24;
 
 function* write({ from, to, as, sentId, text }: NewLetter, now: number): Script<Written | "gone" | "waits"> {
   if ((yield* holdAccounts([from, to])).size < 2) return "gone";
@@ -128,7 +217,9 @@ function* write({ from, to, as, sentId, text }: NewLetter, now: number): Script<
   return { isNew, letter, ...(yield* bothSides(reader, now))! };
 }
 
-const talkRow = z.object({ id: z.string(), state: z.enum(["request", "open", "declined"]), started_by: z.string(), last_seq: integer });
+const talkState = z.enum(["request", "open", "declined"]);
+type TalkState = z.infer<typeof talkState>;
+const talkRow = z.object({ id: z.string(), state: talkState, started_by: z.string(), last_seq: integer });
 
 /**
  * The talk of the two, begun if there is none: nobody else writes into it or answers it before the end of the transaction.
@@ -166,7 +257,7 @@ function* read(reader: TalkReader, { before, limit }: Page, now: number): Script
 }
 
 function* readUpTo(reader: TalkReader, seq: number, now: number): Script<ReadLetters | undefined> {
-  const moved = yield* rowsOf(z.object({ id: z.string() }), {
+  const moved = yield* rowsOf(idRow, {
     sql: `UPDATE letter_threads
              SET low_read = CASE WHEN low_id = @2 THEN @3 ELSE low_read END, high_read = CASE WHEN high_id = @2 THEN @3 ELSE high_read END
            WHERE id = @1 AND last_seq >= @3 AND ((low_id = @2 AND low_read < @3) OR (high_id = @2 AND high_read < @3)) RETURNING id`,
@@ -177,7 +268,7 @@ function* readUpTo(reader: TalkReader, seq: number, now: number): Script<ReadLet
 }
 
 function* answer(reader: TalkReader, accept: boolean, now: number): Script<Answered | undefined> {
-  const answered = yield* rowsOf(z.object({ id: z.string() }), {
+  const answered = yield* rowsOf(idRow, {
     sql: `UPDATE letter_threads SET state = @3
            WHERE id = @1 AND state = 'request' AND started_by <> @2 AND (low_id = @2 OR high_id = @2) RETURNING id`,
     values: [reader.threadId, reader.userId, accept ? "open" : "declined"]
@@ -185,6 +276,97 @@ function* answer(reader: TalkReader, accept: boolean, now: number): Script<Answe
   const sides = yield* bothSides(reader, now);
   return sides && { isNew: answered.length > 0, ...sides };
 }
+
+function* setLettersFrom(userId: string, from: LettersFrom): Script<boolean> {
+  if ((yield* holdAccounts([userId])).size === 0) return false;
+  yield { sql: `INSERT INTO user_profile (user_id, letters_from) VALUES (@1, @2) ON CONFLICT (user_id) DO UPDATE SET letters_from = excluded.letters_from`, values: [userId, from] };
+  return true;
+}
+
+/** Each with each other one, for both. The database puts them in its own order, in which the deletion of an account and a clean-up hold them too. */
+function* meet(userIds: readonly string[], now: number): Script<void> {
+  yield* holdAccounts(userIds);
+  const these = numbered(userIds, 2);
+  yield {
+    sql: `INSERT INTO table_meetings (user_id, other_id, met_at)
+          SELECT a.id, b.id, CAST(@1 AS BIGINT) FROM users a JOIN users b ON b.id <> a.id WHERE a.id IN (${these}) AND b.id IN (${these}) ORDER BY a.id, b.id
+          ON CONFLICT (user_id, other_id) DO UPDATE SET met_at = excluded.met_at WHERE table_meetings.met_at < excluded.met_at`,
+    values: [now, ...userIds]
+  };
+}
+
+function* reportTalk(reporter: TalkReader, { reason, note }: NewReport, now: number): Script<"reported" | "already" | undefined> {
+  const side = yield* sideOf(reporter, now);
+  if (side === undefined) return undefined;
+  const names = yield* holdAccounts([reporter.userId, side.otherId]);
+  // Read only now: an account that was deleted before it could be held has taken the talk with it.
+  const letters = yield* read(reporter, { before: null, limit: LETTERS_CONFIG.reportedLetters }, now);
+  if (letters === undefined) return undefined;
+  const copy: ReportCopy = {
+    names: { reporter: names.get(reporter.userId)!, reported: names.get(side.otherId)! },
+    letters: letters.map(({ mine, at, text }) => ({ by: mine ? "reporter" : "reported", at, text }))
+  };
+  const made = yield* rowsOf(idRow, {
+    sql: `INSERT INTO letter_reports (id, reporter_id, reported_id, reason, note, copy, created_at) VALUES (@1, @2, @3, @4, @5, @6, @7)
+          ON CONFLICT (reporter_id, reported_id) WHERE closed_at IS NULL DO NOTHING RETURNING id`,
+    values: [randomUUID(), reporter.userId, side.otherId, reason, note, JSON.stringify(copy), now]
+  });
+  return made.length > 0 ? "reported" : "already";
+}
+
+/*
+ * One portion of a clean-up each; false: nothing was left. The rows are held first, in the order in which the deletion of an
+ * account holds them: whoever deletes rows as they are found can hold one that the other waits for, and wait for one of theirs.
+ */
+
+/** Holds the talks and not the letters: whoever deletes a talk holds it before its letters. */
+function* clearLetters(until: number): Script<boolean> {
+  const letters = yield* rowsOf(z.object({ thread_id: z.string(), seq: integer }), {
+    sql: `SELECT thread_id, seq FROM letters WHERE created_at <= @1 ORDER BY created_at LIMIT @2`,
+    values: [until, PORTION]
+  });
+  if (letters.length === 0) return false;
+  const talks = [...new Set(letters.map((letter) => letter.thread_id))];
+  yield { sql: `SELECT id FROM letter_threads WHERE id IN (${numbered(talks, 1)}) ORDER BY id`, values: talks, lock: "FOR UPDATE" };
+  yield {
+    sql: `DELETE FROM letters WHERE (thread_id, seq) IN (VALUES ${letters.map((_, n) => `(@${2 * n + 1}, CAST(@${2 * n + 2} AS INTEGER))`).join(", ")})`,
+    values: letters.flatMap((letter) => [letter.thread_id, letter.seq])
+  };
+  yield {
+    sql: `DELETE FROM letter_threads WHERE id IN (${numbered(talks, 1)}) AND NOT EXISTS (SELECT 1 FROM letters l WHERE l.thread_id = letter_threads.id)`,
+    values: talks
+  };
+  return true;
+}
+
+function* clearMeetings(until: number): Script<boolean> {
+  const meetings = yield* rowsOf(z.object({ user_id: z.string(), other_id: z.string() }), {
+    // The hour is asked twice: two of them may have sat down together again while this waited for their row.
+    sql: `SELECT user_id, other_id FROM table_meetings
+           WHERE met_at <= @1 AND (user_id, other_id) IN (SELECT user_id, other_id FROM table_meetings WHERE met_at <= @1 ORDER BY met_at LIMIT @2)
+           ORDER BY user_id, other_id`,
+    values: [until, PORTION],
+    lock: "FOR UPDATE"
+  });
+  if (meetings.length === 0) return false;
+  yield {
+    sql: `DELETE FROM table_meetings WHERE (user_id, other_id) IN (VALUES ${meetings.map((_, n) => `(@${2 * n + 1}, @${2 * n + 2})`).join(", ")})`,
+    values: meetings.flatMap((met) => [met.user_id, met.other_id])
+  };
+  return true;
+}
+
+function* clearReports(until: number): Script<boolean> {
+  const reports = yield* rowsOf(idRow, { sql: `SELECT id FROM letter_reports WHERE closed_at <= @1 ORDER BY id LIMIT @2`, values: [until, PORTION], lock: "FOR UPDATE" });
+  if (reports.length === 0) return false;
+  yield { sql: `DELETE FROM letter_reports WHERE id IN (${numbered(reports, 1)})`, values: reports.map(({ id }) => id) };
+  return true;
+}
+
+const idRow = z.object({ id: z.string() });
+
+/** The parameters of a list, the first of them with the number `first`. */
+const numbered = (list: readonly unknown[], first: number): string => list.map((_, n) => `@${first + n}`).join(", ");
 
 /** The talk as the reader sees it, and as the other one does. */
 function* bothSides(reader: TalkReader, now: number): Script<{ readonly thread: social.ThreadRow; readonly other: OtherSide } | undefined> {
@@ -218,6 +400,29 @@ const SIDES_SQL = `
     JOIN letters l ON l.thread_id = t.id AND l.seq = t.last_seq
    WHERE t.last_at > @2`;
 
+/** `p`: the row of an account in `user_profile`. One that never chose anything there has none. */
+const LETTERS_FROM_SQL = "COALESCE(p.letters_from, 'all') AS letters_from";
+const lettersFromColumn = { letters_from: z.enum(LETTERS_FROM) };
+
+/** What @1 needs to write to @2. @3, @4: the two as `pairOf` puts them; @5: `metSince`; @6: `keptSince`. */
+const BETWEEN_SQL = `
+  SELECT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.user_id = @1 AND b.blocked_id = @2) OR (b.user_id = @2 AND b.blocked_id = @1)) AS blocked,
+         ${LETTERS_FROM_SQL},
+         EXISTS (SELECT 1 FROM friendships f WHERE f.user_a = @3 AND f.user_b = @4 AND f.state = 'friends') AS friends,
+         EXISTS (SELECT 1 FROM team_members m JOIN team_members n ON n.team_id = m.team_id WHERE m.user_id = @1 AND n.user_id = @2) AS same_team,
+         EXISTS (SELECT 1 FROM table_meetings m WHERE m.user_id = @1 AND m.other_id = @2 AND m.met_at > @5) AS met_today,
+         t.id AS talk_id, t.state, t.started_by = @1 AS started_by_me
+    FROM users me
+    JOIN users u ON u.id = @2
+    LEFT JOIN user_profile p ON p.user_id = u.id
+    LEFT JOIN letter_threads t ON t.low_id = @3 AND t.high_id = @4 AND t.last_at > @6
+   WHERE me.id = @1`;
+
+const MET_SQL = `
+  SELECT ${PERSON_COLUMNS} FROM table_meetings m JOIN users u ON u.id = m.other_id
+   WHERE m.user_id = @1 AND m.met_at > @2 AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.user_id = @1 AND b.blocked_id = u.id)
+   ORDER BY m.met_at DESC, u.id`;
+
 /** SQLite has no truth values: there it is 0 or 1. */
 const flag = z.union([z.boolean(), z.number()]).transform(Boolean);
 const letterColumns = { created_at: integer, mine: flag, text: z.string() };
@@ -243,5 +448,18 @@ const sideRow = z
         unread: row.state === "gone" ? 0 : row.unread,
         readSeq: row.read_seq
       }
+    })
+  );
+
+const betweenRow = z
+  .object({ blocked: flag, ...lettersFromColumn, friends: flag, same_team: flag, met_today: flag, talk_id: z.string().nullable(), state: talkState.nullable(), started_by_me: flag.nullable() })
+  .transform(
+    ({ talk_id: id, state, started_by_me: startedByMe, ...row }): Between => ({
+      blocked: row.blocked,
+      lettersFrom: row.letters_from,
+      friends: row.friends,
+      sameTeam: row.same_team,
+      metToday: row.met_today,
+      talk: id === null || state === null || startedByMe === null ? null : { id, state, startedByMe }
     })
   );

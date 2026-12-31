@@ -96,8 +96,8 @@ export class FriendStore {
 
 const said = <Answer extends string>(answer: Answer, news: FriendNews | null = null): FriendDeed<Answer> => ({ answer, news });
 
-/** The one order the two accounts of a pair are written in, whoever of them asks. */
-const pairOf = (one: string, other: string): readonly [string, string] => (one < other ? [one, other] : [other, one]);
+/** The one order in which two accounts share a row, of a friendship or of a talk, whoever of them began it. */
+export const pairOf = (one: string, other: string): readonly [string, string] => (one < other ? [one, other] : [other, one]);
 
 const pairRow = z.object({ state: z.enum(["asked", "friends"]), asked_by: z.string() });
 
