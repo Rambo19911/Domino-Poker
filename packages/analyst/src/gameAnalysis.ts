@@ -103,8 +103,11 @@ export type MoveReason =
   | { readonly kind: "extraTrickTaken"; readonly holds: number }
   /** The bid was made already, and `tile` could have been got rid of without a trick. */
   | { readonly kind: "dangerousTileKept"; readonly tile: DominoTile }
-  /** It helps `seat` to make its bid, for which it needed `needed` more. `withTrick`: by giving them this very trick. */
-  | { readonly kind: "opponentHelped"; readonly seat: number; readonly needed: number; readonly withTrick: boolean }
+  /**
+   * `seat` needed `needed` more, and makes its bid this often after the tile (0 to 1), and so often after the best one.
+   * `withTrick`: by being given this very trick, which it did take.
+   */
+  | { readonly kind: "opponentHelped"; readonly seat: number; readonly needed: number; readonly withTrick: boolean; readonly makes: number; readonly bestMakes: number }
   /** Led, though this many unseen tiles take it, and only `better` of them the best one. */
   | { readonly kind: "easyToBeat"; readonly beaters: number; readonly better: number }
   /** The tile takes this trick, but is worth more later in the round. */

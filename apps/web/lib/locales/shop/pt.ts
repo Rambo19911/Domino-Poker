@@ -336,7 +336,7 @@ export const pt = {
   reviewExtraTrick: "Já tinhas todas as vazas que apostaste. {played} ganha uma a mais em cerca de {often} das vezes.",
   reviewDangerKept: "Já tinhas todas as vazas que apostaste. Este era um momento seguro para te livrares de {tile}.",
   reviewGaveTrick: "A tua peça deu a vaza a {name}, que ainda precisava de mais {needed}.",
-  reviewHelped: "A tua peça ajudou {name} a cumprir a aposta.",
+  reviewHelped: "Após {played}, {name} cumpre a aposta em cerca de {made} das vezes; após {best}, em cerca de {makes}.",
   reviewEasyToBeat: "Peças ainda em jogo que batem {played}: {beaters}. Peças que batem {best}: {better}.",
   reviewTooEarly: "{tile} rende-te mais numa vaza seguinte do que nesta.",
   reviewMoreOften: "Com {best} cumpres a tua aposta em cerca de {makes} das vezes; com {played}, em cerca de {made}.",

@@ -336,7 +336,7 @@ export const da = {
   reviewExtraTrick: "Du havde allerede alle de stik, du meldte. {played} tager ét for meget ca. {often} af gangene.",
   reviewDangerKept: "Du havde allerede alle de stik, du meldte. Her kunne du trygt slippe af med {tile}.",
   reviewGaveTrick: "Din brik gav stikket til {name}, som stadig manglede {needed} stik.",
-  reviewHelped: "Din brik hjalp {name} med at ramme meldingen.",
+  reviewHelped: "Efter {played} rammer {name} sin melding ca. {made} af gangene, efter {best} ca. {makes}.",
   reviewEasyToBeat: "Brikker i spil, der stikker {played}: {beaters}. Brikker, der stikker {best}: {better}.",
   reviewTooEarly: "{tile} giver dig mere i et senere stik end i dette.",
   reviewMoreOften: "Med {best} rammer du din melding ca. {makes} af gangene, med {played} ca. {made}.",

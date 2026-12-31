@@ -335,7 +335,7 @@ export const en = {
   reviewExtraTrick: "You already had all the tricks you bid. {played} takes one too many about {often} of the time.",
   reviewDangerKept: "You already had all the tricks you bid. This was a safe moment to get rid of {tile}.",
   reviewGaveTrick: "Your tile gave the trick to {name}, who still needed {needed} more.",
-  reviewHelped: "Your tile helped {name} to make the bid.",
+  reviewHelped: "After {played} {name} makes the bid about {made} of the time, after {best} about {makes}.",
   reviewEasyToBeat: "Tiles still out that beat {played}: {beaters}. Tiles that beat {best}: {better}.",
   reviewTooEarly: "{tile} brings you more in a later trick than in this one.",
   reviewMoreOften: "With {best} you make your bid about {makes} of the time, with {played} about {made}.",

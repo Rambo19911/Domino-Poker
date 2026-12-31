@@ -6,6 +6,7 @@ import type { MatchReview, ReviewDecision } from "@domino-poker/shared";
 
 import { assemblePlayerView, clampSeat, toBotMove, toTileIndex } from "./playerView.ts";
 import { gradeOf, justOpened, rounded, type BidAnalysis, type Depth, type MoveAnalysis, type Prospect } from "./gameAnalysis.ts";
+import { tricksOf } from "./gameView.ts";
 import { bidReasons, moveReasons } from "./reasons.ts";
 import { biddingPlace, bidsKnown, roundsOf, type RoundFacts } from "./rounds.ts";
 
@@ -90,6 +91,7 @@ export function judgeMove(review: MatchReview, index: number, depth: Depth, effo
   const loss = lossOf(outlooks, played, best);
   const opened = justOpened(review, { kind: "move", index });
   const knownBefore = decision.revealed.filter(({ tile }) => !opened.some((one) => tileEquals(one.tile, tile)));
+  const taker = tricksOf(review, { round: decision.round, moves: [] })[decision.trick - 1]!.winner;
   return {
     index,
     depth,
@@ -99,7 +101,7 @@ export function judgeMove(review: MatchReview, index: number, depth: Depth, effo
     ...withoutEye(best, depth === "deep" && opened.length > 0, () => compareKnowing(knownBefore, best).best),
     loss,
     grade: gradeOf(loss),
-    reasons: loss > 0 ? moveReasons(view, [moves[played]!, moves[best]!], [outlooks[played]!, outlooks[best]!]) : []
+    reasons: loss > 0 ? moveReasons(view, taker, [moves[played]!, moves[best]!], [outlooks[played]!, outlooks[best]!]) : []
   };
 }
 

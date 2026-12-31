@@ -336,7 +336,7 @@ export const et = {
   reviewExtraTrick: "Sul olid juba kõik pakutud tihid käes. {played} võtab liigse tihi umbes {often} juhtudest.",
   reviewDangerKept: "Sul olid juba kõik pakutud tihid käes. See oli turvaline hetk kivist {tile} lahti saada.",
   reviewGaveTrick: "Sinu kivi andis tihi mängijale {name}, kes vajas veel {needed} tihi.",
-  reviewHelped: "Sinu kivi aitas mängijal {name} pakkumise täita.",
+  reviewHelped: "Pärast kivi {played} täidab {name} pakkumise umbes {made} juhtudest, pärast kivi {best} umbes {makes}.",
   reviewEasyToBeat: "Mängus on veel kive, mis löövad {played} üle: {beaters}. Kive, mis löövad {best} üle: {better}.",
   reviewTooEarly: "{tile} toob sulle hilisemas tihis rohkem kui selles.",
   reviewMoreOften: "Kiviga {best} täidad pakkumise umbes {makes} juhtudest, kiviga {played} umbes {made}.",

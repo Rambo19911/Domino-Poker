@@ -336,7 +336,7 @@ export const ro = {
   reviewExtraTrick: "Aveai deja toate levatele licitate. {played} ia una în plus în aprox. {often} din cazuri.",
   reviewDangerKept: "Aveai deja toate levatele licitate. Acesta era un moment sigur să scapi de {tile}.",
   reviewGaveTrick: "Piesa ta i-a dat levata lui {name}, care avea nevoie de încă {needed}.",
-  reviewHelped: "Cu ajutorul piesei tale, {name} și-a îndeplinit anunțul.",
+  reviewHelped: "După {played}, {name} își face anunțul în aprox. {made} din cazuri, iar după {best} în aprox. {makes}.",
   reviewEasyToBeat: "Piese rămase în joc care bat {played}: {beaters}. Piese care bat {best}: {better}.",
   reviewTooEarly: "{tile} îți aduce mai mult într-o levată ulterioară decât în aceasta.",
   reviewMoreOften: "Cu {best} îți faci anunțul în aprox. {makes} din cazuri, iar cu {played} în aprox. {made}.",

@@ -336,7 +336,7 @@ export const it = {
   reviewExtraTrick: "Avevi già tutte le prese dichiarate. {played} ne vince una di troppo circa il {often} delle volte.",
   reviewDangerKept: "Avevi già tutte le prese dichiarate. Era un momento sicuro per liberarti di {tile}.",
   reviewGaveTrick: "La tua tessera ha dato la presa a {name}, che doveva farne ancora {needed}.",
-  reviewHelped: "La tua tessera ha aiutato {name} a rispettare la dichiarazione.",
+  reviewHelped: "Dopo {played}, {name} rispetta la dichiarazione circa il {made} delle volte, dopo {best} circa il {makes}.",
   reviewEasyToBeat: "Tessere ancora in gioco che battono {played}: {beaters}. Tessere che battono {best}: {better}.",
   reviewTooEarly: "{tile} ti rende di più in una presa successiva che in questa.",
   reviewMoreOften: "Con {best} rispetti la dichiarazione circa il {makes} delle volte, con {played} circa il {made}.",

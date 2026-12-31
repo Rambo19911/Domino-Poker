@@ -73,7 +73,7 @@ describe("the analysis of a game", () => {
 
 describe("habits", () => {
   const wasted = { kind: "aceNotLed", ace: { side1: 5, side2: 5 }, holds: 0.8 } as const;
-  const helped = { kind: "opponentHelped", seat: 1, needed: 1, withTrick: true } as const;
+  const helped = { kind: "opponentHelped", seat: 1, needed: 1, withTrick: true, makes: 0.6, bestMakes: 0.4 } as const;
   const moves = [foundMove(review, open[0]!, { before: 0.4, after: 0.6, why: [wasted] }), foundMove(review, open[1]!, { before: 0.2, after: 0.6, why: [wasted, helped] })];
 
   it("are the reasons that come more than once, the costliest first, in one game", () => {

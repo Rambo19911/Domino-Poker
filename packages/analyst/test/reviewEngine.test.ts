@@ -2,6 +2,7 @@ import type { MatchReview, ReviewEyeTile } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import type { BidAnalysis, MoveAnalysis } from "../src/gameAnalysis.ts";
+import { tricksOf } from "../src/gameView.ts";
 import { EFFORT, judgeBid, judgeMove } from "../src/reviewEngine.ts";
 import { OBVIOUS_MISTAKES, reviewOf, TRICKS_WITH_BID_0, written, type Position } from "./obviousMistakes.ts";
 
@@ -79,7 +80,22 @@ describe("the other players", () => {
 
   it("a trick given to the one who needed exactly it is told of, with who it was", () => {
     const found = lastMove(reviewOf(twoLeft("7600", "233 22 02 03")));
-    expect(found.reasons).toContainEqual(expect.objectContaining({ kind: "opponentHelped", seat: 1, needed: 1 }));
+    expect(found.reasons).toContainEqual(expect.objectContaining({ kind: "opponentHelped", seat: 1, needed: 1, withTrick: true }));
+  });
+
+  /** Whole rounds, and the choice to look at: the tile gives the trick to `helped` more often, and this time `took` has it. */
+  it.each([
+    { why: "seat 3", index: 4, helped: 1, took: 3, lead: 3, bids: "3201", hand: "14 66 00 01 02 03 04", plays: "11 00 15 26  14 16 22 12  444 34 13 04  055 01 45 25  020 46 23 06  355 03 56 24  555 33 36 66" },
+    { why: "seat 1", index: 5, helped: 2, took: 1, lead: 2, bids: "1220", hand: "56 66 00 01 02 03 22", plays: "11 46 00 14  01 15 13 55  16 12 36 66  233 04 34 03  355 56 25 05  022 24 06 33  266 44 45 22" },
+    { why: "the player themselves", index: 3, helped: 1, took: 0, lead: 0, bids: "3100", hand: "24 12 13 14 15 00 01", plays: "00 11 66 16  01 02 46 26  15 03 55 35  242 04 36 23  12 05 33 22  13 06 45 25  14 56 44 34" }
+  ])("a trick that went to $why is not told to have been given to the one it helps the most", ({ index, helped, took, ...round }) => {
+    const review = reviewOf(round);
+    const { trick } = review.decisions[index]!;
+    expect(tricksOf(review, { round: 1, moves: [] })[trick - 1]!.winner).toBe(took);
+    const told = judgeMove(review, index, "deep", LIGHT).reasons.find(({ kind }) => kind === "opponentHelped");
+    expect(told).toMatchObject({ seat: helped, withTrick: false });
+    const { makes, bestMakes } = told as { readonly makes: number; readonly bestMakes: number };
+    expect(makes).toBeGreaterThan(bestMakes + 0.1);
   });
 
   it("leaving them with one too many is no mistake", () => {

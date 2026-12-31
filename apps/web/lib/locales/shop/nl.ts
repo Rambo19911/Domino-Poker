@@ -336,7 +336,7 @@ export const nl = {
   reviewExtraTrick: "Je had al alle slagen die je bood. {played} haalt er in ongeveer {often} van de gevallen één te veel.",
   reviewDangerKept: "Je had al alle slagen die je bood. Dit was een veilig moment om {tile} kwijt te raken.",
   reviewGaveTrick: "Met je steen gaf je de slag aan {name}, die er nog {needed} nodig had.",
-  reviewHelped: "Met je steen hielp je {name} het bod te halen.",
+  reviewHelped: "Na {played} haalt {name} het bod in ongeveer {made} van de gevallen, na {best} in ongeveer {makes}.",
   reviewEasyToBeat: "Resterende stenen die {played} verslaan: {beaters}. Stenen die {best} verslaan: {better}.",
   reviewTooEarly: "{tile} levert je in een latere slag meer op dan in deze.",
   reviewMoreOften: "Met {best} haal je je bod in ongeveer {makes} van de gevallen, met {played} in ongeveer {made}.",

@@ -336,7 +336,7 @@ export const no = {
   reviewExtraTrick: "Du hadde allerede alle stikkene du meldte. {played} tar ett for mye rundt {often} av gangene.",
   reviewDangerKept: "Du hadde allerede alle stikkene du meldte. Her kunne du trygt bli kvitt {tile}.",
   reviewGaveTrick: "Brikken din ga stikket til {name}, som fortsatt trengte {needed} til.",
-  reviewHelped: "Brikken din hjalp {name} med å treffe meldingen.",
+  reviewHelped: "Etter {played} treffer {name} meldingen rundt {made} av gangene, etter {best} rundt {makes}.",
   reviewEasyToBeat: "Brikker som fortsatt er ute og slår {played}: {beaters}. Brikker som slår {best}: {better}.",
   reviewTooEarly: "{tile} gir deg mer i et senere stikk enn i dette.",
   reviewMoreOften: "Med {best} treffer du meldingen rundt {makes} av gangene, med {played} rundt {made}.",

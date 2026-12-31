@@ -336,7 +336,7 @@ export const cs = {
   reviewExtraTrick: "Všechny vsazené zdvihy už jste měli. {played} získá jeden navíc asi v {often} případů.",
   reviewDangerKept: "Všechny vsazené zdvihy už jste měli. Teď byla bezpečná chvíle zbavit se kamene {tile}.",
   reviewGaveTrick: "Váš kámen přihrál zdvih hráči {name}, který potřeboval ještě {needed}.",
-  reviewHelped: "Váš kámen pomohl hráči {name} splnit závazek.",
+  reviewHelped: "Po {played} splní {name} závazek asi v {made} případů, po {best} asi v {makes}.",
   reviewEasyToBeat: "Zbývající kameny, které přebijí {played}: {beaters}. Kameny, které přebijí {best}: {better}.",
   reviewTooEarly: "{tile} vám přinese více v pozdějším zdvihu než v tomto.",
   reviewMoreOften: "S {best} splníte závazek asi v {makes} případů, s {played} asi v {made}.",

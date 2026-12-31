@@ -37,8 +37,8 @@ describe("why a tile was worse", () => {
     [{ kind: "neededTrickMissed", needed: 2, holds: 0.7 }, /needed 2 more.*70%/u],
     [{ kind: "extraTrickTaken", holds: 0.6 }, /all the tricks you bid.*60%/u],
     [{ kind: "dangerousTileKept", tile: tile(4, 4) }, /4-4/u],
-    [{ kind: "opponentHelped", seat: 1, needed: 2, withTrick: true }, /Marta.*2/u],
-    [{ kind: "opponentHelped", seat: 2, needed: 0, withTrick: false }, /Janis/u],
+    [{ kind: "opponentHelped", seat: 1, needed: 2, withTrick: true, makes: 0.6, bestMakes: 0.4 }, /gave the trick to Marta.*2/u],
+    [{ kind: "opponentHelped", seat: 2, needed: 0, withTrick: false, makes: 0.6, bestMakes: 0.4 }, /Janis makes the bid about 60% of the time.*about 40%/u],
     [{ kind: "easyToBeat", beaters: 7, better: 2 }, /7.*2/u],
     [{ kind: "spentTooEarly", tile: tile(6, 6) }, /6-6/u]
   ])("%j", (reason, sentence) => {

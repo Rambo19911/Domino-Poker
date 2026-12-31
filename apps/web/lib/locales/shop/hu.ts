@@ -336,7 +336,7 @@ export const hu = {
   reviewExtraTrick: "Már megvolt minden bemondott ütésed. {played} az esetek kb. {often}-ában egy felesleges ütést visz el.",
   reviewDangerKept: "Már megvolt minden bemondott ütésed. Itt biztonságosan megszabadulhattál volna ettől a kőtől: {tile}.",
   reviewGaveTrick: "A köved miatt {name} vitte el az ütést, akinek még {needed} ütés kellett.",
-  reviewHelped: "A köved segített, hogy {name} teljesítse a bemondását.",
+  reviewHelped: "Ha {played} követ játszol ki, {name} az esetek kb. {made}-ában teljesíti a bemondását, ha pedig {best} követ, kb. {makes}-ában.",
   reviewEasyToBeat: "Még kinn lévő kövek, amelyek ütik: {played} esetén {beaters}, {best} esetén {better}.",
   reviewTooEarly: "{tile} egy későbbi ütésben többet hoz neked, mint ebben.",
   reviewMoreOften: "{best} kijátszásával az esetek kb. {makes}-ában teljesíted a bemondásod, {played} kijátszásával kb. {made}-ában.",

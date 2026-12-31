@@ -141,7 +141,7 @@ describe("the verdict of a game", () => {
     const [first] = choicesIn(review, 1) as [number];
     const { round, trick } = review.decisions[first]!;
     await open({ from: "table", review });
-    answerAll(review, slip(review, first, 20, { reasons: [{ kind: "opponentHelped", seat: 1, needed: 2, withTrick: true }] }), foundBid(2, 6, USUAL));
+    answerAll(review, slip(review, first, 20, { reasons: [{ kind: "opponentHelped", seat: 1, needed: 2, withTrick: true, makes: 0.6, bestMakes: 0.4 }] }), foundBid(2, 6, USUAL));
     expect(part("The costliest moment")).toContain(`Round ${round}, trick ${trick}`);
     expect(part("The costliest moment")).toMatch(/You played.*Better.*about 20 points lost.*gave the trick to Janis, who still needed 2 more/u);
     press("See the round");

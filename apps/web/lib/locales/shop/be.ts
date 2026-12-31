@@ -336,7 +336,7 @@ export const be = {
   reviewExtraTrick: "Вы ўжо набралі ўсе заяўленыя ўзяткі. {played} бярэ лішнюю прыкладна ў {often} выпадкаў.",
   reviewDangerKept: "Вы ўжо набралі ўсе заяўленыя ўзяткі. Гэта быў бяспечны момант, каб скінуць {tile}.",
   reviewGaveTrick: "Ваша костка аддала ўзятку гульцу {name}, якому трэба было ўзяць яшчэ {needed}.",
-  reviewHelped: "Ваша костка дапамагла гульцу {name} выканаць заяўку.",
+  reviewHelped: "Пасля {played} {name} выконвае заяўку прыкладна ў {made} выпадкаў, а пасля {best} — прыкладна ў {makes}.",
   reviewEasyToBeat: "Костак у гульні, што б'юць {played}: {beaters}. Костак, што б'юць {best}: {better}.",
   reviewTooEarly: "{tile} прынясе вам больш карысці ў пазнейшай узятцы, чым у гэтай.",
   reviewMoreOften: "З {best} вы выконваеце заяўку прыкладна ў {makes} выпадкаў, а з {played} — прыкладна ў {made}.",

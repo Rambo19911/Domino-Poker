@@ -336,7 +336,7 @@ export const uk = {
   reviewExtraTrick: "Ви вже взяли всі заявлені взятки. {played} бере зайву приблизно у {often} випадків.",
   reviewDangerKept: "Ви вже взяли всі заявлені взятки. Це був безпечний момент скинути {tile}.",
   reviewGaveTrick: "Ваша кістка віддала взятку гравцю {name}, якому бракувало ще {needed}.",
-  reviewHelped: "Ваша кістка допомогла гравцю {name} виконати заявку.",
+  reviewHelped: "Після {played} {name} виконує заявку приблизно у {made} випадків, а після {best} — приблизно у {makes}.",
   reviewEasyToBeat: "Кісток у грі, що б'ють {played}: {beaters}. Кісток, що б'ють {best}: {better}.",
   reviewTooEarly: "{tile} приносить вам більше в пізнішій взятці, ніж у цій.",
   reviewMoreOften: "Із {best} ви виконуєте заявку приблизно у {makes} випадків, а з {played} — приблизно у {made}.",

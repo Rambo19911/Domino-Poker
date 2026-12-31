@@ -336,7 +336,7 @@ export const fi = {
   reviewExtraTrick: "Sinulla oli jo kaikki huutamasi tikit. {played} vie yhden liikaa noin {often} kerroista.",
   reviewDangerKept: "Sinulla oli jo kaikki huutamasi tikit. Tässä oli turvallista päästä eroon laatasta {tile}.",
   reviewGaveTrick: "Laattasi antoi tikin pelaajalle {name}, jolta puuttui vielä {needed}.",
-  reviewHelped: "Laattasi auttoi pelaajaa {name} osumaan huutoonsa.",
+  reviewHelped: "Laatan {played} jälkeen {name} osuu huutoonsa noin {made} kerroista, laatan {best} jälkeen noin {makes}.",
   reviewEasyToBeat: "Jäljellä olevia laattoja, jotka lyövät laatan {played}: {beaters}. Laatan {best} lyöviä: {better}.",
   reviewTooEarly: "{tile} tuo sinulle enemmän myöhemmässä tikissä kuin tässä.",
   reviewMoreOften: "Laatalla {best} osut huutoosi noin {makes} kerroista, laatalla {played} noin {made}.",

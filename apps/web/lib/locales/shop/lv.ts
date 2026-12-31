@@ -336,7 +336,7 @@ export const lv = {
   reviewExtraTrick: "Tev jau bija visi solītie stiķi. {played} paņem vienu par daudz aptuveni {often} gadījumu.",
   reviewDangerKept: "Tev jau bija visi solītie stiķi. Šis bija drošs brīdis tikt vaļā no {tile}.",
   reviewGaveTrick: "Tavs kauliņš atdeva stiķi spēlētājam {name}, kuram vajadzēja vēl {needed}.",
-  reviewHelped: "Tavs kauliņš palīdzēja spēlētājam {name} izpildīt solījumu.",
+  reviewHelped: "Pēc {played} {name} izpilda solījumu aptuveni {made} gadījumu, pēc {best} — aptuveni {makes}.",
   reviewEasyToBeat: "Kauliņi, kas vēl var nosist {played}: {beaters}. Kauliņi, kas var nosist {best}: {better}.",
   reviewTooEarly: "{tile} vēlākā stiķī dod vairāk nekā šajā.",
   reviewMoreOften: "Ar {best} tu izpildi solījumu aptuveni {makes} gadījumu, bet ar {played} — aptuveni {made}.",

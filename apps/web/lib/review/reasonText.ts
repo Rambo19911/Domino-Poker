@@ -66,7 +66,9 @@ function ofMove(reason: MoveReason, { played, best }: { readonly played: ReviewM
     case "dangerousTileKept":
       return { key: "reviewDangerKept", values: { tile: { tile: reason.tile } } };
     case "opponentHelped":
-      return reason.withTrick ? { key: "reviewGaveTrick", values: { name: names[reason.seat]!, needed: reason.needed } } : { key: "reviewHelped", values: { name: names[reason.seat]! } };
+      return reason.withTrick
+        ? { key: "reviewGaveTrick", values: { name: names[reason.seat]!, needed: reason.needed } }
+        : { key: "reviewHelped", values: { name: names[reason.seat]!, played, made: often(reason.makes), best, makes: often(reason.bestMakes) } };
     case "easyToBeat":
       return { key: "reviewEasyToBeat", values: { played, beaters: reason.beaters, best, better: reason.better } };
     case "spentTooEarly":

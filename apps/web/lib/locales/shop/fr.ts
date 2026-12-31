@@ -336,7 +336,7 @@ export const fr = {
   reviewExtraTrick: "Vous aviez déjà tous les plis annoncés. {played} en prend un de trop dans environ {often} des cas.",
   reviewDangerKept: "Vous aviez déjà tous les plis annoncés. C'était un moment sans risque pour vous débarrasser de {tile}.",
   reviewGaveTrick: "Votre tuile a donné le pli à {name}, qui devait encore en remporter {needed}.",
-  reviewHelped: "Votre tuile a aidé {name} à réussir son annonce.",
+  reviewHelped: "Après {played}, {name} réussit son annonce dans environ {made} des cas, contre environ {makes} après {best}.",
   reviewEasyToBeat: "Tuiles encore en jeu qui battent {played} : {beaters}. Tuiles qui battent {best} : {better}.",
   reviewTooEarly: "{tile} vous rapporte plus dans un pli suivant que dans celui-ci.",
   reviewMoreOften: "Avec {best}, vous réussissez votre annonce dans environ {makes} des cas, contre environ {made} avec {played}.",

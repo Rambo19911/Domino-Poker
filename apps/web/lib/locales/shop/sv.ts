@@ -336,7 +336,7 @@ export const sv = {
   reviewExtraTrick: "Du hade redan alla stick du budade. {played} tar ett stick för mycket i ungefär {often} av fallen.",
   reviewDangerKept: "Du hade redan alla stick du budade. Det här var ett säkert läge att bli av med {tile}.",
   reviewGaveTrick: "Din bricka gav sticket till {name}, som fortfarande behövde {needed} till.",
-  reviewHelped: "Din bricka hjälpte {name} att klara budet.",
+  reviewHelped: "Efter {played} klarar {name} sitt bud i ungefär {made} av fallen, efter {best} i ungefär {makes}.",
   reviewEasyToBeat: "Brickor kvar ute som slår {played}: {beaters}. Brickor som slår {best}: {better}.",
   reviewTooEarly: "{tile} ger dig mer i ett senare stick än i det här.",
   reviewMoreOften: "Med {best} klarar du ditt bud i ungefär {makes} av fallen, med {played} i ungefär {made}.",

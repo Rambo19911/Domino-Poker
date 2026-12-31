@@ -336,7 +336,7 @@ export const de = {
   reviewExtraTrick: "Du hattest bereits alle angesagten Stiche. {played} macht in etwa {often} der Fälle einen Stich zu viel.",
   reviewDangerKept: "Du hattest bereits alle angesagten Stiche. Das war ein sicherer Moment, um {tile} loszuwerden.",
   reviewGaveTrick: "Mit deinem Stein ging der Stich an {name} (brauchte noch {needed}).",
-  reviewHelped: "Dein Stein half {name}, die Ansage zu erfüllen.",
+  reviewHelped: "Nach {played} erfüllt {name} die eigene Ansage in etwa {made} der Fälle, nach {best} in etwa {makes}.",
   reviewEasyToBeat: "Noch ungespielte Steine, die {played} schlagen: {beaters}. Steine, die {best} schlagen: {better}.",
   reviewTooEarly: "{tile} bringt dir in einem späteren Stich mehr als in diesem.",
   reviewMoreOften: "Mit {best} erfüllst du deine Ansage in etwa {makes} der Fälle, mit {played} in etwa {made}.",

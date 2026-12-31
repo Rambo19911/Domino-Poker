@@ -336,7 +336,7 @@ export const sk = {
   reviewExtraTrick: "Mali ste už všetky vyhlásené zdvihy. {played} berie jeden navyše asi v {often} prípadov.",
   reviewDangerKept: "Mali ste už všetky vyhlásené zdvihy. Toto bola bezpečná chvíľa zbaviť sa kameňa {tile}.",
   reviewGaveTrick: "Váš kameň prihral zdvih hráčovi {name}, ktorý potreboval ešte {needed}.",
-  reviewHelped: "Váš kameň pomohol hráčovi {name} splniť záväzok.",
+  reviewHelped: "Po {played} splní {name} záväzok asi v {made} prípadov, po {best} asi v {makes}.",
   reviewEasyToBeat: "Kamene v hre, ktoré prebijú {played}: {beaters}. Kamene, ktoré prebijú {best}: {better}.",
   reviewTooEarly: "{tile} vám v neskoršom zdvihu prinesie viac než v tomto.",
   reviewMoreOften: "S {best} splníte záväzok asi v {makes} prípadov, s {played} asi v {made}.",

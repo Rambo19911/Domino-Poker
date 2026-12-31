@@ -336,7 +336,7 @@ export const es = {
   reviewExtraTrick: "Ya tenías todas las bazas que anunciaste. {played} se lleva una de más en torno al {often} de las veces.",
   reviewDangerKept: "Ya tenías todas las bazas que anunciaste. Era un momento seguro para deshacerte de {tile}.",
   reviewGaveTrick: "Tu ficha le dio la baza a {name}, que aún necesitaba {needed} más.",
-  reviewHelped: "Tu ficha ayudó a {name} a cumplir su anuncio.",
+  reviewHelped: "Tras {played}, {name} cumple su anuncio en torno al {made} de las veces; tras {best}, en torno al {makes}.",
   reviewEasyToBeat: "Fichas por salir que superan a {played}: {beaters}. Fichas que superan a {best}: {better}.",
   reviewTooEarly: "{tile} te aporta más en una baza posterior que en esta.",
   reviewMoreOften: "Con {best} cumples tu anuncio en torno al {makes} de las veces; con {played}, en torno al {made}.",

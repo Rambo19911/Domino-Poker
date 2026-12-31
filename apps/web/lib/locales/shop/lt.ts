@@ -336,7 +336,7 @@ export const lt = {
   reviewExtraTrick: "Jau turėjote visus deklaruotus kirčius. {played} paima perteklinį kirtį apie {often} atvejų.",
   reviewDangerKept: "Jau turėjote visus deklaruotus kirčius. Tai buvo saugus momentas atsikratyti {tile}.",
   reviewGaveTrick: "Jūsų kauliukas atidavė kirtį žaidėjui {name}, kuriam dar trūko {needed}.",
-  reviewHelped: "Jūsų kauliukas padėjo žaidėjui {name} įvykdyti deklaraciją.",
+  reviewHelped: "Po {played} {name} deklaraciją įvykdo apie {made} atvejų, o po {best} — apie {makes}.",
   reviewEasyToBeat: "Dar likę kauliukai, galintys nukirsti {played}: {beaters}. Galintys nukirsti {best}: {better}.",
   reviewTooEarly: "{tile} vėlesniame kirtyje jums duoda daugiau nei šiame.",
   reviewMoreOften: "Su {best} deklaraciją įvykdote apie {makes} atvejų, o su {played} — apie {made}.",

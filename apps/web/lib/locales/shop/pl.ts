@@ -336,7 +336,7 @@ export const pl = {
   reviewExtraTrick: "Wszystkie zadeklarowane lewy były już na koncie. {played} bierze o jedną za dużo w ok. {often} przypadków.",
   reviewDangerKept: "Wszystkie zadeklarowane lewy były już na koncie. To był bezpieczny moment, żeby pozbyć się kostki {tile}.",
   reviewGaveTrick: "Twoja kostka oddała lewę graczowi {name}, któremu brakowało jeszcze {needed}.",
-  reviewHelped: "Twoja kostka pomogła graczowi {name} dotrzymać deklaracji.",
+  reviewHelped: "Po {played} {name} dotrzymuje deklaracji w ok. {made} przypadków, a po {best} w ok. {makes}.",
   reviewEasyToBeat: "Kostki wciąż w grze, które biją {played}: {beaters}. Kostki, które biją {best}: {better}.",
   reviewTooEarly: "{tile} daje Ci więcej w późniejszej lewie niż w tej.",
   reviewMoreOften: "Z {best} dotrzymujesz deklaracji w ok. {makes} przypadków, a z {played} w ok. {made}.",
