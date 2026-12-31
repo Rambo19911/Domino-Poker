@@ -1,7 +1,9 @@
 import { hasMatchReview, matchReviewSchema, RECENT_REVIEWS, recentReviewsWithLeagueSchema, type LeagueReviewSummary, type MatchReview, type ReviewSummary } from "@domino-poker/shared";
 
 import { jsonInit, requestJson } from "../auth/authApi";
+import { inTime } from "../daily/inTime";
 import { apiFetchOwned } from "../store/storeApi";
+import { keepServersAnalysis } from "./keptAnalyses";
 import { listSpReviews, readSpReview } from "./spReviews";
 
 /** Where a finished game to look at is. `example`: no game of the player's, only the one that shows what a review is. */
@@ -60,7 +62,10 @@ async function ownedNow(token: string | undefined): Promise<readonly string[] | 
 }
 
 async function fetchReview(address: string, { matchId }: Pick<LeagueSource, "matchId">, token: string | undefined): Promise<OpenedReview> {
-  const answer = await requestJson<unknown>(`/review/${address}`, jsonInit("GET", undefined, token));
+  const ask = jsonInit("GET", undefined, token);
+  // The game waits for what the server found in it, for otherwise the page would begin to look for itself.
+  const [answer, found] = await Promise.all([requestJson<unknown>(`/review/${address}`, ask), requestJson<unknown>(`/review/${address}/findings`, inTime(ask))]);
+  if (found.ok) keepServersAnalysis(matchId, found.data);
   if (!answer.ok) return { kind: answer.status === 404 ? "gone" : "failed" };
   const review = matchReviewSchema.safeParse(answer.data);
   return review.success ? { kind: "game", review: { ...review.data, matchId } } : { kind: "failed" };

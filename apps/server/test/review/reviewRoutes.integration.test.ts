@@ -1,11 +1,14 @@
 import type { AddressInfo } from "node:net";
 
+import { choicesOf, REVIEW_ENGINE_VERSION, type Findings } from "@domino-poker/analyst/gameAnalysis";
+import { EFFORT, judgeBid, judgeMove } from "@domino-poker/analyst/reviewEngine";
 import { analystWeekSchema, matchReviewSchema, recentReviewsSchema } from "@domino-poker/shared";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AnalystWeekService } from "../../src/analyst/AnalystWeekService.js";
 import { AuthService } from "../../src/auth/AuthService.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
+import { FindingsService } from "../../src/review/FindingsService.js";
 import { createReviewHandler } from "../../src/review/reviewRoutes.js";
 import { ReviewService } from "../../src/review/ReviewService.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
@@ -36,16 +39,20 @@ describe("Review HTTP routes (integration)", () => {
   let reviews: ReviewService;
   let marta: Player;
   let stranger: Player;
+  /** Who bought what. */
+  let bought: Map<string, readonly string[]>;
 
   beforeEach(async () => {
     now = START;
+    bought = new Map();
     const clock = () => now;
     storage = new SqliteStorage({ filename: ":memory:" });
     auth = new AuthService({ store: storage, clock });
     reviews = new ReviewService({ store: storage, waitMs: 50, log: () => undefined });
     const ranking = new AnalystWeekService({ store: new VerdictStore(storage), db: storage, size: 100, isOn: () => true, clock });
+    const findings = new FindingsService({ verdicts: new VerdictStore(storage), reviews, listOwned: async (userId) => bought.get(userId) ?? [] });
     server = createHealthHttpServer({
-      apiHandlers: [createReviewHandler({ auth, reviews, ranking, webOrigins: ["https://play.example"], clock, dev: false, trustProxy: true })]
+      apiHandlers: [createReviewHandler({ auth, reviews, ranking, findings, webOrigins: ["https://play.example"], clock, dev: false, trustProxy: true })]
     });
     await new Promise<void>((resolve) => server.listen(0, resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -64,9 +71,9 @@ describe("Review HTTP routes (integration)", () => {
     return { id: made.user.id, token: made.token };
   }
 
-  /** The game under another id, with Marta in the seat of `ann`; `events` fewer than all: it is still on. */
-  function save(matchId: string, events = played.events): void {
-    const players = played.match.players.map((seat) => (seat.userId === "ann" ? { ...seat, userId: marta.id } : seat));
+  /** The game under another id, with Marta in the seat of `ann`, or of somebody else; `events` fewer than all: it is still on. */
+  function save(matchId: string, events = played.events, from = "ann"): void {
+    const players = played.match.players.map((seat) => (seat.userId === from ? { ...seat, userId: marta.id } : seat));
     persist(storage, { match: { ...played.match, matchId, players }, events: events.map(({ seq, event }) => ({ seq, event: { ...event, gameId: matchId } })) });
   }
 
@@ -169,6 +176,70 @@ describe("Review HTTP routes (integration)", () => {
     for (const who of [undefined, marta, stranger]) for (const address of ["week", "week?of=last"]) expect((await ask(address, who)).body).not.toContain("decisions");
     expect(review).not.toHaveBeenCalled();
     expect(await ask("week", marta, { method: "POST" })).toMatchObject({ status: 404 });
+  });
+
+  describe("what the server found", () => {
+    const ANALYST = ["bot.sage.match-analyst"];
+    const NOTHING = { status: 404, body: '{"error":"not_found"}' };
+    /** The real engine, that hardly thinks. */
+    const HASTY = { ...EFFORT, quick: 20, looks: 2, tile: 20, bid: 20 } as unknown as typeof EFFORT;
+    /** Marta's game is looked over, and the verdict kept under this id. */
+    async function judge(matchId: string, engine = REVIEW_ENGINE_VERSION, game = "game-a"): Promise<Findings> {
+      const review = (await reviews.review(game, marta.id, { clockToo: true }))!;
+      const choices = choicesOf(review);
+      const found = {
+        bids: choices.flatMap((one) => (one.kind === "bid" ? [judgeBid(review, one.round, "deep", HASTY)] : [])),
+        moves: choices.flatMap((one) => (one.kind === "move" ? [judgeMove(review, one.index, "deep", HASTY)] : []))
+      };
+      await new VerdictStore(storage).saveVerdict({ matchId, userId: marta.id, finishedAt: now, leagueDay: null }, engine, { rounds: 1, lost: 6, findings: found }, now);
+      return found;
+    }
+
+    it("is there at once for who has Match Analyst, with the engine that found it", async () => {
+      save("game-a");
+      bought.set(marta.id, ANALYST);
+      const found = await judge("game-a");
+      const { status, headers, body } = await ask("game-a/findings", marta);
+      expect([status, headers["cache-control"]]).toEqual([200, "no-store"]);
+      expect(JSON.parse(body)).toEqual({ engine: REVIEW_ENGINE_VERSION, findings: found });
+      expectNoAccountIds([{ what: "the findings", text: body }], [marta.id, stranger.id]);
+    });
+
+    it("holds nothing that the clock chose for them", async () => {
+      save("by-clock", played.events, "dan");
+      bought.set(marta.id, ANALYST);
+      expect((await judge("by-clock", REVIEW_ENGINE_VERSION, "by-clock")).bids).toHaveLength(1);
+      expect(JSON.parse((await ask("by-clock/findings", marta)).body)).toEqual({ engine: REVIEW_ENGINE_VERSION, findings: { bids: [], moves: [] } });
+    });
+
+    it("is refused to who has not bought it, for their own game too, and tells them of no game", async () => {
+      save("game-a");
+      await judge("game-a");
+      bought.set(marta.id, ["bot.sage.the-sage"]);
+      const refused = await ask("game-a/findings", marta);
+      expect(refused).toMatchObject({ status: 403, body: '{"error":"not_owned"}' });
+      expect(await ask("no-such-game/findings", marta)).toEqual(refused);
+      expect((await ask("game-a", marta)).status).toBe(200);
+      expect((await ask("game-a/findings")).status).toBe(401);
+    });
+
+    it("is nothing for a game that waits, one that an earlier engine judged, one that could not be judged and another's", async () => {
+      for (const { id } of [marta, stranger]) bought.set(id, ANALYST);
+      for (const matchId of ["game-a", "waits", "earlier", "failed"]) save(matchId);
+      await judge("game-a");
+      await judge("earlier", REVIEW_ENGINE_VERSION - 1);
+      await new VerdictStore(storage).saveVerdict({ matchId: "failed", userId: marta.id, finishedAt: now, leagueDay: null }, REVIEW_ENGINE_VERSION, null, now);
+      for (const address of ["waits/findings", "earlier/findings", "failed/findings", "no-such-game/findings", "/findings", "game-a/findings/"]) expect(await ask(address, marta), address).toMatchObject(NOTHING);
+      expect(await ask("game-a/findings", stranger)).toMatchObject(NOTHING);
+    });
+
+    it("is given of a game of the league by its day", async () => {
+      save("game-a");
+      bought.set(marta.id, ANALYST);
+      const found = await judge("league:20251221");
+      expect(JSON.parse((await ask("league/20251221/findings", marta)).body)).toEqual({ engine: REVIEW_ENGINE_VERSION, findings: found });
+      expect(await ask("league/20251220/findings", marta)).toMatchObject(NOTHING);
+    });
   });
 
   it("only reads", async () => {

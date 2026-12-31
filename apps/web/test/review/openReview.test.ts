@@ -2,8 +2,11 @@
 import type { MatchReview } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { REVIEW_ENGINE_VERSION } from "../../lib/review/gameAnalysis";
+import { keepAnalysis, keptAnalysis } from "../../lib/review/keptAnalyses";
 import { openReview, recentGames, type ReviewViewer } from "../../lib/review/openReview";
 import { keepSpReview } from "../../lib/review/spReviews";
+import { foundBid } from "./findings";
 import { playBoth } from "./randomGames";
 
 const { single, rounds } = playBoth(0);
@@ -63,6 +66,57 @@ describe("opening a finished game", () => {
     expect(await openReview({ from: "server", matchId: "m1" }, viewer(OWNER))).toEqual({ kind: "failed" });
     server["/review/m1"] = { ...review, seat: 9 };
     expect(await openReview({ from: "server", matchId: "m1" }, viewer(OWNER))).toEqual({ kind: "failed" });
+  });
+});
+
+describe("what the server found in a game", () => {
+  const found = (loss: number) => ({ bids: [foundBid(1, loss)], moves: [] });
+  let nth = 0;
+  /** A game of its own each time: what the server said is known for as long as the page is open. */
+  const played = (): string => {
+    const matchId = `judged-${(nth += 1)}`;
+    server[`/review/${matchId}`] = { ...review, matchId };
+    return matchId;
+  };
+
+  it("is known as the game opens, and goes before what this browser found itself", async () => {
+    const matchId = played();
+    keepAnalysis(matchId, found(1));
+    server[`/review/${matchId}/findings`] = { engine: REVIEW_ENGINE_VERSION, findings: found(2) };
+    expect((await openReview({ from: "server", matchId }, viewer(OWNER))).kind).toBe("game");
+    expect(keptAnalysis(matchId)).toEqual(found(2));
+    // It outlives the page: the server forgets what it found after a month.
+    const { games } = JSON.parse(localStorage.getItem("domino-poker-analyses")!) as { games: unknown[] };
+    expect(games).toEqual([{ matchId, findings: found(2) }]);
+  });
+
+  it("is known by the name that a game of the league has in this browser", async () => {
+    server["/review/league/20261230"] = { ...review, matchId: "league:20261230" };
+    server["/review/league/20261230/findings"] = { engine: REVIEW_ENGINE_VERSION, findings: found(3) };
+    await openReview({ from: "league", matchId: "league:20261230:key-7", day: "20261230" }, viewer(OWNER));
+    expect(keptAnalysis("league:20261230:key-7")).toEqual(found(3));
+    expect(keptAnalysis("league:20261230")).toBeNull();
+  });
+
+  it("is known also where the browser's storage takes nothing", async () => {
+    const matchId = played();
+    server[`/review/${matchId}/findings`] = { engine: REVIEW_ENGINE_VERSION, findings: found(4) };
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => { throw new DOMException("full", "QuotaExceededError"); } });
+    await openReview({ from: "server", matchId }, viewer(OWNER));
+    expect(keptAnalysis(matchId)).toEqual(found(4));
+  });
+
+  it.each([
+    ["it waits", 404],
+    ["it is not theirs to see", 403],
+    ["the server fails", 500],
+    ["another engine found it", { engine: REVIEW_ENGINE_VERSION - 1, findings: found(5) }],
+    ["it makes no sense", { engine: REVIEW_ENGINE_VERSION, findings: {} }]
+  ])("is nothing where %s: the game opens all the same", async (_what, answer) => {
+    const matchId = played();
+    server[`/review/${matchId}/findings`] = answer;
+    expect((await openReview({ from: "server", matchId }, viewer(OWNER))).kind).toBe("game");
+    expect(keptAnalysis(matchId)).toBeNull();
   });
 });
 

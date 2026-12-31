@@ -68,6 +68,7 @@ import { ProfileService } from "./profile/ProfileService.js";
 import { PuzzleService } from "./puzzles/PuzzleService.js";
 import { createPuzzleHandler } from "./puzzles/puzzleRoutes.js";
 import { PyramidService } from "./pyramid/PyramidService.js";
+import { FindingsService } from "./review/FindingsService.js";
 import { createReviewHandler } from "./review/reviewRoutes.js";
 import { ReviewService } from "./review/ReviewService.js";
 import { withSeatNames } from "./review/seatNames.js";
@@ -1176,6 +1177,7 @@ const server = createHealthHttpServer({
             auth: authService,
             reviews,
             ranking: new AnalystWeekService({ store: new VerdictStore(storage), db: storage, listLooks: loadouts?.listLooks, size: config.leaderboardSize, isOn: () => switches.isOn("analyst"), clock }),
+            findings: store && new FindingsService({ verdicts: new VerdictStore(storage), reviews, listOwned: (userId) => store.listOwned(userId) }),
             league: leagueModule?.reviews,
             webOrigins: config.webOrigins,
             clock,

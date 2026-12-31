@@ -9,7 +9,7 @@ import { ReviewButton } from "../../components/review/ReviewButton";
 import { getAppStrings, type Locale } from "../../lib/i18n";
 import type { ReviewSource } from "../../lib/review/openReview";
 import type { PlayedGame } from "../../lib/review/playedGame";
-import { choicesOf, type BidAnalysis, type MoveAnalysis } from "../../lib/review/gameAnalysis";
+import { choicesOf, REVIEW_ENGINE_VERSION, type BidAnalysis, type Findings, type MoveAnalysis } from "../../lib/review/gameAnalysis";
 import { keepAnalysis } from "../../lib/review/keptAnalyses";
 import { keepSpReview, readSpReview } from "../../lib/review/spReviews";
 import type { ReviewAnswer, ReviewAsk } from "../../lib/review/reviewRun";
@@ -498,6 +498,31 @@ describe("which game it is", () => {
 });
 
 describe("the work behind it", () => {
+  const slips = (review: MatchReview): Findings => ({
+    bids: choicesOf(review).flatMap((one) => (one.kind === "bid" ? [foundBid(one.round, one.round === 2 ? 6 : 0, USUAL)] : [])),
+    moves: choicesOf(review).flatMap((one) => (one.kind === "move" ? [foundMove(review, one.index)] : []))
+  });
+  const servedWith = (review: MatchReview, found: object) => async (url: string) => (new URL(url).pathname.endsWith("/findings") ? Response.json(found) : served(url, review));
+
+  // A phone is asked first before so long a game.
+  it.each([["a computer", false], ["a phone", true]])("does not begin where the server has done it: the verdict is there as the game opens, on %s", async (_what, isPhone) => {
+    const review = gameOf({ rounds: 50 });
+    phone = isPhone;
+    vi.stubGlobal("fetch", servedWith(review, { engine: REVIEW_ENGINE_VERSION, findings: slips(review) }));
+    await open({ from: "server", matchId: review.matchId });
+    expect(HeldWorker.all).toEqual([]);
+    expect(document.querySelector(".reviewWork")).toBeNull();
+    expect(said()).toMatch(/Points lost to the best play.*about 6/u);
+  });
+
+  it("is the browser's where another version of the engine did it", async () => {
+    const review = gameOf();
+    vi.stubGlobal("fetch", servedWith(review, { engine: REVIEW_ENGINE_VERSION - 1, findings: slips(review) }));
+    await open({ from: "server", matchId: review.matchId });
+    expect(running()).toHaveLength(1);
+    expect(said()).toContain("Looking at your game");
+  });
+
   it.each([[[]], [["bot.supportHuman"]], [["bot.sage.apprentice", "bot.sage.tactician", "bot.sage.the-sage"]]])("never begins for who has not bought it: %j", async (owned) => {
     const worker = vi.fn();
     vi.stubGlobal("Worker", worker);

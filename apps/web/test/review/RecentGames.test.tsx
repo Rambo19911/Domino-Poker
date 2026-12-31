@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RecentGames } from "../../components/review/RecentGames";
 import { getAppStrings } from "../../lib/i18n";
+// The list asks for it as it is shown. Here already, it does not depend on how busy the computer is.
+import "../../lib/league/texts";
 import { keepSpReview } from "../../lib/review/spReviews";
 import { keyOf } from "../publicKey";
 import { playBoth } from "./randomGames";
