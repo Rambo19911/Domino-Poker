@@ -428,5 +428,8 @@ export const fi = {
   ttChatBusy: "Keskustelu on ruuhkautunut. Yritä hetken päästä uudelleen.",
   ttChatNotAtTable: "Et ole enää tässä pöydässä.",
   ttChatOffline: "Ei yhteyttä, joten viestiä ei lähetetty.",
-  ttNameFrozen: "Nimeäsi ei voi muuttaa, kun pelaat haasteessa."
+  ttNameFrozen: "Nimeäsi ei voi muuttaa, kun pelaat haasteessa.",
+
+  arWaiting: "Odottaa",
+  arBest: "Parhaiten pelaavat"
 } as const satisfies CupMessages;

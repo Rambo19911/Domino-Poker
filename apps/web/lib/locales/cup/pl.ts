@@ -478,5 +478,8 @@ export const pl = {
   ttChatBusy: "Czat jest przeciążony. Spróbuj za chwilę.",
   ttChatNotAtTable: "Nie siedzisz już przy tym stole.",
   ttChatOffline: "Brak połączenia, więc wiadomość nie została wysłana.",
-  ttNameFrozen: "Nie możesz zmienić nazwy, dopóki grasz w wyzwaniu."
+  ttNameFrozen: "Nie możesz zmienić nazwy, dopóki grasz w wyzwaniu.",
+
+  arWaiting: "Oczekujące",
+  arBest: "Najlepsza gra"
 } as const satisfies CupMessages;

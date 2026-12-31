@@ -26,6 +26,7 @@ import { useSteadyEmblem } from "../../lib/store/useSteadyEmblem";
 import { formatInstant, formatNumber } from "../../lib/text/format";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { useCountedGame } from "../../lib/visits/useCountedGame";
+import { AroundLeague } from "../around/AroundLeague";
 import { BackgroundMotion } from "../background/BackgroundMotion";
 import { Decor } from "../decor/Decor";
 import { Dialog } from "../Dialog";
@@ -72,7 +73,7 @@ export function LeagueTableScreen({ auth, ...screen }: LeagueTableScreenProps) {
       <Atmosphere place="table" />
       {state.table !== null && table !== null ? (
         // The game of another day is not the next moment of this one.
-        <Table key={state.table.day} {...screen} t={t} me={me} held={state.table} table={table} hints={hintsPerRound(owned ?? [])} onLeave={leave} />
+        <Table key={state.table.day} {...screen} t={t} me={me} held={state.table} table={table} hints={hintsPerRound(owned ?? [])} token={auth.token} onLeave={leave} />
       ) : (
         <BeforeTable {...screen} t={t} onLeave={leave} />
       )}
@@ -90,9 +91,10 @@ interface TableProps extends Screen {
   readonly table: MpGameTableView;
   /** How many hints of the Sage the player has in a round. */
   readonly hints: number;
+  readonly token: string | null;
 }
 
-function Table({ seat, audio, labels, locale, t, me, held, table, hints, onLeave }: TableProps) {
+function Table({ seat, audio, labels, locale, t, me, held, table, hints, token, onLeave }: TableProps) {
   const { state, game } = seat;
   const { link, over } = state;
   const isOver = isEnded(state, table);
@@ -128,6 +130,7 @@ function Table({ seat, audio, labels, locale, t, me, held, table, hints, onLeave
             emblem={emblem}
             showsWinner
             stageOverlay={<OverTable table={table} isPhone={isPhone} t={t} locale={locale} isElsewhere={link === "stopped" && !isOver} onPlayHere={() => game?.playHere()} />}
+            infoPanelBelow={isPhone ? undefined : <AroundLeague token={token} table={table} locale={locale} t={t} />}
             onSubmitBid={(bid) => game?.bid(bid)}
             onSubmitMove={(move) => game?.move(move)}
             onOpenEye={(press) => game?.openEye(press) ?? false}
@@ -184,12 +187,14 @@ function OverTable({ table, isPhone, isElsewhere, t, locale, onPlayHere }: Pick<
   const down = useContext(TileDown);
   return (
     <div className="cupTableLayer" data-phone={isPhone || undefined}>
-      <div className="cupTableTop leagueTop">
-        <span className="cupTablePill">{t("roundOf", { round, rounds })}</span>
-        <span className="cupTablePill">
-          {t("pointsToday")} <b>{formatNumber(locale, viewerSeat?.totalScore ?? 0)}</b>
-        </span>
-      </div>
+      {isPhone ? (
+        <div className="cupTableTop leagueTop">
+          <span className="cupTablePill">{t("roundOf", { round, rounds })}</span>
+          <span className="cupTablePill">
+            {t("pointsToday")} <b>{formatNumber(locale, viewerSeat?.totalScore ?? 0)}</b>
+          </span>
+        </div>
+      ) : null}
       {isElsewhere ? (
         <div className="cupTableBanners">
           <div className="cupTableBanner glass" role="status">

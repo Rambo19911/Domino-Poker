@@ -445,5 +445,8 @@ export const en = {
   ttChatBusy: "The chat is busy. Try again in a moment.",
   ttChatNotAtTable: "You're no longer at this table.",
   ttChatOffline: "Not connected, so the message wasn't sent.",
-  ttNameFrozen: "Your name can't change while you're playing in the challenge."
+  ttNameFrozen: "Your name can't change while you're playing in the challenge.",
+
+  arWaiting: "Waiting",
+  arBest: "Best play"
 } as const;

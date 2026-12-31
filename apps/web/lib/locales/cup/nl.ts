@@ -428,5 +428,8 @@ export const nl = {
   ttChatBusy: "De chat is druk. Probeer het zo opnieuw.",
   ttChatNotAtTable: "Je zit niet meer aan deze tafel.",
   ttChatOffline: "Geen verbinding, dus het bericht is niet verstuurd.",
-  ttNameFrozen: "Je naam kan niet veranderen zolang je in de uitdaging speelt."
+  ttNameFrozen: "Je naam kan niet veranderen zolang je in de uitdaging speelt.",
+
+  arWaiting: "Wachtend",
+  arBest: "Beste spel"
 } as const satisfies CupMessages;

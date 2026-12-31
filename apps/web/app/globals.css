@@ -64,6 +64,8 @@
 @import "../styles/cup-table.css";
 /* What the weekly league's table has over the multiplayer table. */
 @import "../styles/league.css";
+/* What goes on around both of them: a panel under the table of points. */
+@import "../styles/around.css";
 /* Classic Domino's table (only reachable with NEXT_PUBLIC_CLASSIC_MODE=on). */
 @import "../styles/classic-table.css";
 /* All Fives on the same table: what its ends count. */

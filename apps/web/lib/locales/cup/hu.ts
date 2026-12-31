@@ -428,5 +428,8 @@ export const hu = {
   ttChatBusy: "A csevegés túlterhelt. Próbáld újra egy kicsit később.",
   ttChatNotAtTable: "Már nem ülsz ennél az asztalnál.",
   ttChatOffline: "Nincs kapcsolat, ezért az üzenet nem ment el.",
-  ttNameFrozen: "Amíg a kihívásban játszol, a neved nem változtatható meg."
+  ttNameFrozen: "Amíg a kihívásban játszol, a neved nem változtatható meg.",
+
+  arWaiting: "Várakozik",
+  arBest: "Legjobb játék"
 } as const satisfies CupMessages;

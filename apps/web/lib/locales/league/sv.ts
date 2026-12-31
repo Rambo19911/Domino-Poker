@@ -102,5 +102,7 @@ export const sv = {
   rulesPrize: "Vid veckans slut får du mynt för nivån du spelade på: en lika stor del av vinsten för varje dagsparti du slutförde, och hela vinsten för {days} dagar. De väntar i lobbyn som en gåva.",
   rulesHelpTitle: "Hjälp",
   rulesHelp: "{sage}, {lightning} och {eye} fungerar som i andra partier.",
-  rulesRating: "Alla börjar med {start} i rating. Den går upp när du gör bättre ifrån dig än förväntat mot de andra personerna i din grupp, eller vid ett onlinebord i {game} utan bottar, och ner när det går sämre. Den ändras med högst {limit} under en vecka. Om du lämnar ett onlineparti räknas det som sista plats."
+  rulesRating: "Alla börjar med {start} i rating. Den går upp när du gör bättre ifrån dig än förväntat mot de andra personerna i din grupp, eller vid ett onlinebord i {game} utan bottar, och ner när det går sämre. Den ändras med högst {limit} under en vecka. Om du lämnar ett onlineparti räknas det som sista plats.",
+
+  bestOfWeek: "Veckans bästa"
 } as const satisfies LeagueMessages;

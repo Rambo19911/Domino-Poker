@@ -465,5 +465,8 @@ export const cs = {
   ttChatBusy: "Chat je přetížený. Zkuste to za chvíli znovu.",
   ttChatNotAtTable: "U tohoto stolu už nejste.",
   ttChatOffline: "Nejste připojeni, takže zpráva nebyla odeslána.",
-  ttNameFrozen: "Jméno nelze změnit, dokud hrajete ve výzvě."
+  ttNameFrozen: "Jméno nelze změnit, dokud hrajete ve výzvě.",
+
+  arWaiting: "Čekající",
+  arBest: "Nejlepší hra"
 } as const satisfies CupMessages;

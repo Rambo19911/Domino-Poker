@@ -428,5 +428,8 @@ export const et = {
   ttChatBusy: "Vestlus on hõivatud. Proovi kohe uuesti.",
   ttChatNotAtTable: "Sa ei ole enam selles lauas.",
   ttChatOffline: "Ühendus puudub, seega sõnumit ei saadetud.",
-  ttNameFrozen: "Väljakutses mängimise ajal ei saa sa oma nime muuta."
+  ttNameFrozen: "Väljakutses mängimise ajal ei saa sa oma nime muuta.",
+
+  arWaiting: "Ootel",
+  arBest: "Parim mäng"
 } as const satisfies CupMessages;

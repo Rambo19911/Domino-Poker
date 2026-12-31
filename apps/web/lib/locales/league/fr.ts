@@ -102,5 +102,7 @@ export const fr = {
   rulesPrize: "À la fin de la semaine, vous recevez des pièces correspondant au niveau auquel vous avez joué : une part égale du gain pour chaque partie du jour terminée, et la totalité du gain pour {days} jours. Elles vous attendent en cadeau dans le salon.",
   rulesHelpTitle: "Aide",
   rulesHelp: "{sage}, {lightning} et {eye} fonctionnent comme dans les autres parties.",
-  rulesRating: "Tout le monde commence avec une cote de {start}. Elle monte lorsque vous faites mieux que prévu face aux autres personnes de votre groupe, ou à une table en ligne de {game} sans bots, et elle baisse lorsque vous faites moins bien. Elle varie au maximum de {limit} en une semaine. Si vous quittez une partie en ligne, cela compte comme la dernière place."
+  rulesRating: "Tout le monde commence avec une cote de {start}. Elle monte lorsque vous faites mieux que prévu face aux autres personnes de votre groupe, ou à une table en ligne de {game} sans bots, et elle baisse lorsque vous faites moins bien. Elle varie au maximum de {limit} en une semaine. Si vous quittez une partie en ligne, cela compte comme la dernière place.",
+
+  bestOfWeek: "Meilleurs de la semaine"
 } as const satisfies LeagueMessages;

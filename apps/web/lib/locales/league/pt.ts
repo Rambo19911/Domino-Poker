@@ -102,5 +102,7 @@ export const pt = {
   rulesPrize: "No fim da semana recebes moedas pelo nível em que jogaste: uma parte igual do prémio por cada partida do dia que terminaste e todo o prémio por {days} dias. Ficam à espera no saguão como presente.",
   rulesHelpTitle: "Ajuda",
   rulesHelp: "{sage}, {lightning} e {eye} funcionam como noutras partidas.",
-  rulesRating: "Todos começam com uma pontuação de {start}. Sobe quando te sais melhor do que o esperado contra os outros jogadores do teu grupo, ou numa mesa online de {game} sem bots, e desce quando te sais pior. Varia no máximo {limit} numa semana. Se saíres de uma partida online, conta como último lugar."
+  rulesRating: "Todos começam com uma pontuação de {start}. Sobe quando te sais melhor do que o esperado contra os outros jogadores do teu grupo, ou numa mesa online de {game} sem bots, e desce quando te sais pior. Varia no máximo {limit} numa semana. Se saíres de uma partida online, conta como último lugar.",
+
+  bestOfWeek: "Melhores da semana"
 } as const satisfies LeagueMessages;

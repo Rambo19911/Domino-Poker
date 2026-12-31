@@ -428,5 +428,8 @@ export const de = {
   ttChatBusy: "Der Chat ist gerade ausgelastet. Versuche es gleich noch einmal.",
   ttChatNotAtTable: "Du bist nicht mehr an diesem Tisch.",
   ttChatOffline: "Keine Verbindung, die Nachricht wurde nicht gesendet.",
-  ttNameFrozen: "Dein Name kann nicht geändert werden, solange du in der Challenge spielst."
+  ttNameFrozen: "Dein Name kann nicht geändert werden, solange du in der Challenge spielst.",
+
+  arWaiting: "Wartend",
+  arBest: "Beste Spielleistung"
 } as const satisfies CupMessages;

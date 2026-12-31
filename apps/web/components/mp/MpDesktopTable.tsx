@@ -179,7 +179,7 @@ export function MpDesktopTable({
             <MpInfoPanel labels={t} table={table} activeSeatIndex={activeSeatIndex} />
           ) : (
             <div className="mpInfoColumn">
-              <MpInfoPanel labels={t} table={table} activeSeatIndex={activeSeatIndex} />
+              <MpInfoPanel labels={t} table={table} activeSeatIndex={activeSeatIndex} isRoundBelow />
               {infoPanelBelow}
             </div>
           )}
@@ -447,21 +447,23 @@ function MpYourTurnIndicator({ labels: t }: { readonly labels: AppStrings }) {
 function MpInfoPanel({
   labels: t,
   table,
-  activeSeatIndex
+  activeSeatIndex,
+  isRoundBelow = false
 }: {
   readonly labels: AppStrings;
   readonly table: MpGameTableView;
   readonly activeSeatIndex: number | undefined;
+  /** The panel under this one says the round: this one begins with the tricks. */
+  readonly isRoundBelow?: boolean;
 }) {
+  const tricks = `${table.completedTrickCount} ${t.tricksLabel} / ${HAND_SIZE}`;
   // Sēdvietas info panelī rāda spēles secībā (gameSeatIndex), nevis vizuāli pagrieztas.
   const ordered = [...table.seats].sort((a, b) => a.gameSeatIndex - b.gameSeatIndex);
   return (
     <aside className="infoPanel" data-frame="corners" aria-label={t.gameStatus}>
       <div className="infoPanelHeader">
-        <div className="roundTitle">{t.roundLabel} {table.currentRound}/{table.totalRounds}</div>
-        {table.phase === "playing" ? (
-          <div className="trickCount">{table.completedTrickCount} {t.tricksLabel} / {HAND_SIZE}</div>
-        ) : null}
+        <div className="roundTitle">{isRoundBelow ? tricks : `${t.roundLabel} ${table.currentRound}/${table.totalRounds}`}</div>
+        {table.phase === "playing" && !isRoundBelow ? <div className="trickCount">{tricks}</div> : null}
       </div>
       <div className="infoDivider" />
       <div className="scoreRows">

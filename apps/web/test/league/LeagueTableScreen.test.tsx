@@ -65,8 +65,13 @@ beforeEach(() => {
   fake.owned = [];
   fake.sage.mockReset().mockResolvedValue({ tile: HAND[1], declaredNumber: 5 });
   onLeave.mockReset();
+  // What goes on around the table is asked for, and is not what these tests are about.
+  vi.stubGlobal("fetch", async () => Response.json({ error: "not_found" }, { status: 404 }));
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("the league's table", () => {
   it.each([["a computer", false], ["a phone", true]])("is the multiplayer table on %s: the round, the points of the day, and no clock, no chat and no gifts", async (_where, isPhone) => {
@@ -77,6 +82,10 @@ describe("the league's table", () => {
     expect(container.querySelectorAll(isPhone ? ".mpmHandTile" : ".humanTileButton")).toHaveLength(3);
     expect(screen.getByText("Round 3 of 7")).toBeTruthy();
     expect(screen.getByText("Points today").textContent).toBe("Points today 41");
+    // On a computer both stand in the panel under the table of points, and nothing at the top; on a phone the other way round.
+    const words = screen.getByText("Round 3 of 7");
+    expect([words.closest(".leagueTop") !== null, words.closest(".mpInfoColumn .aroundPanel") !== null]).toEqual([isPhone, !isPhone]);
+    expect(container.querySelectorAll(".aroundPanel, .leagueTop")).toHaveLength(1);
     expect(container.querySelector(".mpmCountdown, .mpSeatTimer, [role=timer]")).toBeNull();
     expect(container.querySelector("[class*=hat]:not([class*=what])")).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();

@@ -461,5 +461,8 @@ export const lv = {
   ttChatBusy: "Čats ir pārslogots. Mēģini vēlreiz pēc mirkļa.",
   ttChatNotAtTable: "Tu vairs neesi pie šī galda.",
   ttChatOffline: "Nav savienojuma, tāpēc ziņa netika nosūtīta.",
-  ttNameFrozen: "Kamēr spēlē izaicinājumā, vārdu mainīt nevar."
+  ttNameFrozen: "Kamēr spēlē izaicinājumā, vārdu mainīt nevar.",
+
+  arWaiting: "Gaida",
+  arBest: "Labākā spēle"
 } as const satisfies CupMessages;

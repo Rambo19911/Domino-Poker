@@ -26,6 +26,7 @@ import { tableEmblem } from "../../../lib/store/tableEmblem";
 import { tableEffects } from "../../../lib/tableEffects";
 import type { AudioSettings } from "../../../lib/useAudioSettings";
 import { loadLaurel } from "../../../lib/victory/effects/laurelArt";
+import { AroundCup } from "../../around/AroundCup";
 import { BackgroundMotion } from "../../background/BackgroundMotion";
 import { Decor } from "../../decor/Decor";
 import { Dialog } from "../../Dialog";
@@ -89,7 +90,7 @@ export function CupTableScreen({
       </main>
     );
   }
-  return <ShownTable api={api} cupApi={cupApi} screen={screen} t={t} f={f} audio={audio} labels={labels} viewerId={viewerId} />;
+  return <ShownTable api={api} cupApi={cupApi} screen={screen} t={t} f={f} locale={locale} audio={audio} labels={labels} viewerId={viewerId} />;
 }
 
 function ShownTable({
@@ -98,6 +99,7 @@ function ShownTable({
   screen,
   t,
   f,
+  locale,
   audio,
   labels,
   viewerId
@@ -107,6 +109,7 @@ function ShownTable({
   readonly screen: Shown;
   readonly t: CupTexts;
   readonly f: CupFormat;
+  readonly locale: Locale;
   readonly audio: AudioSettings;
   readonly labels: AppStrings;
   readonly viewerId: string | null;
@@ -191,9 +194,11 @@ function ShownTable({
         ) : (
           <span className="cupTablePill">{shownName}</span>
         )}
-        <span className="cupTablePill" data-kind="round">
-          {t("ttRoundOf", { round: view.game.currentRound, rounds: view.game.totalRounds })}
-        </span>
+        {phone ? (
+          <span className="cupTablePill" data-kind="round">
+            {t("ttRoundOf", { round: view.game.currentRound, rounds: view.game.totalRounds })}
+          </span>
+        ) : null}
         {screen.recovered !== null ? (
           <span className="cupTablePill" data-kind="recovered" role="status">
             {t("ttRecovered", { round: screen.recovered })}
@@ -274,7 +279,14 @@ function ShownTable({
             stageOverlay={overlay}
             reactionSide="right"
             showsWinner
-            infoPanelBelow={phone ? undefined : <div className="cupTableChatDock" data-frame="corners">{chat}</div>}
+            infoPanelBelow={
+              phone ? undefined : (
+                <>
+                  <AroundCup live={live?.state ?? null} at={view} round={view.game.currentRound} rounds={view.game.totalRounds} isTurn={table.isViewerTurn} locale={locale} t={t} />
+                  <div className="cupTableChatDock" data-frame="corners">{chat}</div>
+                </>
+              )
+            }
             emblem={CUP_EMBLEM}
             onSubmitBid={api.bid}
             onSubmitMove={api.move}

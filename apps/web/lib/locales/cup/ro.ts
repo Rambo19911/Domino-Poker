@@ -465,5 +465,8 @@ export const ro = {
   ttChatBusy: "Chatul este aglomerat. Încearcă din nou într-o clipă.",
   ttChatNotAtTable: "Nu mai ești la această masă.",
   ttChatOffline: "Nu ești conectat, așa că mesajul nu a fost trimis.",
-  ttNameFrozen: "Numele nu se poate schimba cât timp joci în provocare."
+  ttNameFrozen: "Numele nu se poate schimba cât timp joci în provocare.",
+
+  arWaiting: "Așteaptă",
+  arBest: "Cel mai bun joc"
 } as const satisfies CupMessages;

@@ -107,5 +107,7 @@ export const lv = {
   rulesPrize: "Nedēļas beigās tu saņem monētas par līmeni, kurā spēlēji: vienādu balvas daļu par katru pabeigtu dienas spēli un visu balvu par {days} dienām. Monētas gaida lobijā kā dāvana.",
   rulesHelpTitle: "Palīgi",
   rulesHelp: "{sage}, {lightning} un {eye} darbojas tāpat kā citās spēlēs.",
-  rulesRating: "Visi sāk ar reitingu {start}. Tas ceļas, ja pret citiem spēlētājiem savā grupā vai pie tiešsaistes {game} galda bez botiem tev veicas labāk, nekā gaidīts, un krītas, ja sliktāk. Nedēļā tas mainās ne vairāk kā par {limit}. Ja pamet tiešsaistes spēli, tā skaitās kā pēdējā vieta."
+  rulesRating: "Visi sāk ar reitingu {start}. Tas ceļas, ja pret citiem spēlētājiem savā grupā vai pie tiešsaistes {game} galda bez botiem tev veicas labāk, nekā gaidīts, un krītas, ja sliktāk. Nedēļā tas mainās ne vairāk kā par {limit}. Ja pamet tiešsaistes spēli, tā skaitās kā pēdējā vieta.",
+
+  bestOfWeek: "Nedēļas labākie"
 } as const satisfies LeagueMessages;

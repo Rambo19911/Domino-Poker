@@ -102,5 +102,7 @@ export const de = {
   rulesPrize: "Am Ende der Woche bekommst du Münzen für die Stufe, auf der du gespielt hast: einen gleich großen Anteil des Preises für jedes beendete Tagesspiel und den vollen Preis für {days} Tage. Sie warten als Geschenk in der Lobby.",
   rulesHelpTitle: "Hilfe",
   rulesHelp: "{sage}, {lightning} und {eye} funktionieren wie in anderen Spielen.",
-  rulesRating: "Alle starten mit einer Wertung von {start}. Sie steigt, wenn du gegen die anderen in deiner Gruppe oder an einem Online-Tisch von {game} ohne Bots besser abschneidest als erwartet, und sinkt, wenn du schlechter abschneidest. Sie ändert sich um höchstens {limit} pro Woche. Wenn du ein Online-Spiel verlässt, zählt das als letzter Platz."
+  rulesRating: "Alle starten mit einer Wertung von {start}. Sie steigt, wenn du gegen die anderen in deiner Gruppe oder an einem Online-Tisch von {game} ohne Bots besser abschneidest als erwartet, und sinkt, wenn du schlechter abschneidest. Sie ändert sich um höchstens {limit} pro Woche. Wenn du ein Online-Spiel verlässt, zählt das als letzter Platz.",
+
+  bestOfWeek: "Die Besten der Woche"
 } as const satisfies LeagueMessages;

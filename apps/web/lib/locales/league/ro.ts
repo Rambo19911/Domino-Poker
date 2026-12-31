@@ -107,5 +107,7 @@ export const ro = {
   rulesPrize: "La sfârșitul săptămânii primești monede pentru nivelul la care ai jucat: o parte egală din premiu pentru fiecare partidă zilnică terminată și premiul întreg pentru {days} zile. Monedele așteaptă în lobby drept cadou.",
   rulesHelpTitle: "Ajutor",
   rulesHelp: "{sage}, {lightning} și {eye} funcționează ca în alte partide.",
-  rulesRating: "Fiecare începe cu un rating de {start}. Crește când obții un rezultat mai bun decât era de așteptat față de ceilalți din grupa ta sau la o masă online de {game} fără boți și scade când rezultatul este mai slab. Se modifică cu cel mult {limit} într-o săptămână. Dacă părăsești o partidă online, aceasta contează ca ultimul loc."
+  rulesRating: "Fiecare începe cu un rating de {start}. Crește când obții un rezultat mai bun decât era de așteptat față de ceilalți din grupa ta sau la o masă online de {game} fără boți și scade când rezultatul este mai slab. Se modifică cu cel mult {limit} într-o săptămână. Dacă părăsești o partidă online, aceasta contează ca ultimul loc.",
+
+  bestOfWeek: "Topul săptămânii"
 } as const satisfies LeagueMessages;

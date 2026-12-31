@@ -107,5 +107,7 @@ export const sk = {
   rulesPrize: "Na konci týždňa dostanete mince za úroveň, na ktorej ste hrali: rovnaký diel výhry za každú dokončenú dennú hru a celú výhru za {days} dní. Čakajú v predsieni ako darček.",
   rulesHelpTitle: "Pomoc",
   rulesHelp: "{sage}, {lightning} a {eye} fungujú rovnako ako v ostatných hrách.",
-  rulesRating: "Každý začína s hodnotením {start}. Stúpa, keď proti ostatným ľuďom vo vašej skupine alebo pri online stole hry {game} bez počítačov obstojíte lepšie, než sa očakávalo, a klesá, keď obstojíte horšie. Za týždeň sa zmení najviac o {limit}. Ak opustíte online hru, počíta sa to ako posledné miesto."
+  rulesRating: "Každý začína s hodnotením {start}. Stúpa, keď proti ostatným ľuďom vo vašej skupine alebo pri online stole hry {game} bez počítačov obstojíte lepšie, než sa očakávalo, a klesá, keď obstojíte horšie. Za týždeň sa zmení najviac o {limit}. Ak opustíte online hru, počíta sa to ako posledné miesto.",
+
+  bestOfWeek: "Najlepší hráči týždňa"
 } as const satisfies LeagueMessages;

@@ -107,5 +107,7 @@ export const lt = {
   rulesPrize: "Savaitės pabaigoje gaunate monetų už lygį, kuriame žaidėte: po lygią prizo dalį už kiekvieną užbaigtą dienos partiją ir visą prizą už {days} dienas. Monetos laukia vestibiulyje kaip dovana.",
   rulesHelpTitle: "Pagalba",
   rulesHelp: "{sage}, {lightning} ir {eye} veikia taip pat kaip ir kituose žaidimuose.",
-  rulesRating: "Visi pradeda nuo {start} reitingo. Jis kyla, kai pasirodote geriau nei tikėtasi prieš kitus žmones savo grupėje arba prie internetinio {game} stalo be botų, ir krenta, kai pasirodote prasčiau. Per savaitę jis pakinta ne daugiau kaip {limit}. Jei išeinate iš internetinės partijos, tai skaičiuojama kaip paskutinė vieta."
+  rulesRating: "Visi pradeda nuo {start} reitingo. Jis kyla, kai pasirodote geriau nei tikėtasi prieš kitus žmones savo grupėje arba prie internetinio {game} stalo be botų, ir krenta, kai pasirodote prasčiau. Per savaitę jis pakinta ne daugiau kaip {limit}. Jei išeinate iš internetinės partijos, tai skaičiuojama kaip paskutinė vieta.",
+
+  bestOfWeek: "Savaitės geriausieji"
 } as const satisfies LeagueMessages;

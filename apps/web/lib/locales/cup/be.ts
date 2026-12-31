@@ -478,5 +478,8 @@ export const be = {
   ttChatBusy: "Чат перагружаны. Паспрабуйце зноў праз імгненне.",
   ttChatNotAtTable: "Вы ўжо не за гэтым сталом.",
   ttChatOffline: "Няма сувязі, таму паведамленне не адпраўлена.",
-  ttNameFrozen: "Пакуль вы гуляеце ў выкліку, імя змяніць нельга."
+  ttNameFrozen: "Пакуль вы гуляеце ў выкліку, імя змяніць нельга.",
+
+  arWaiting: "Чакаюць",
+  arBest: "Найлепшая гульня"
 } as const satisfies CupMessages;

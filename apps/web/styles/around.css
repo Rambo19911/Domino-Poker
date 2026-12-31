@@ -1,0 +1,143 @@
+/* What goes on around the table (components/around/AroundPanel.tsx): under the table of points, of its ground, width and
+   edge (.infoPanel), in stage pixels. Only on a computer. Three shades of the look's own colour; nothing here moves. */
+.aroundPanel {
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+.aroundPanel :is(h3, ul, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aroundPanel :is(.aroundBeside, .aroundCounts, .aroundPoints) {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.aroundBeside b {
+  margin-left: 4px;
+  color: var(--primary);
+  font-size: 20px;
+}
+
+/* What a mark, a part of the bar and a sign are drawn with. */
+.aroundPanel [data-shade="full"] {
+  --shade: var(--primary);
+}
+
+.aroundPanel [data-shade="half"] {
+  --shade: color-mix(in srgb, var(--primary) 62%, var(--overlay));
+}
+
+.aroundPanel :is([data-shade="empty"], .aroundLength) {
+  --shade: rgb(var(--text-primary-rgb) / 0.16);
+}
+
+/* The rounds: now, played, to come. */
+.aroundRounds {
+  display: flex;
+  gap: 4px;
+  margin-top: 12px;
+}
+
+.aroundRounds i {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--shade);
+}
+
+.aroundPart {
+  margin-top: 16px;
+}
+
+.aroundPart h3 {
+  margin-bottom: 8px;
+  font-size: 15px;
+  font-weight: 400;
+}
+
+/* How far the others are: one bar, and what each part of it is. */
+.aroundBar {
+  display: flex;
+  gap: 2px;
+}
+
+.aroundBar i {
+  flex: 1 1 0;
+  min-width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--shade);
+}
+
+.aroundPanel .aroundCounts {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.aroundCounts b {
+  color: var(--text-primary);
+  font-size: 18px;
+}
+
+.aroundSign {
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  color: var(--shade);
+}
+
+.aroundSign[data-shade="empty"] {
+  color: inherit;
+}
+
+/* Three names, each with a fine bar. */
+.aroundBest {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.aroundBest li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 6px 8px;
+  align-items: center;
+}
+
+.aroundName {
+  grid-column: 2 / -1;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aroundLength {
+  grid-column: 1 / 3;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--shade);
+}
+
+.aroundLength:last-child {
+  grid-column: 1 / -1;
+}
+
+.aroundLength i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+}
+
+.aroundPoints {
+  font-size: 14px;
+}

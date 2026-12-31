@@ -428,5 +428,8 @@ export const no = {
   ttChatBusy: "Chatten er overbelastet. Prøv igjen om et øyeblikk.",
   ttChatNotAtTable: "Du sitter ikke lenger ved dette bordet.",
   ttChatOffline: "Ingen tilkobling, så meldingen ble ikke sendt.",
-  ttNameFrozen: "Navnet ditt kan ikke endres mens du spiller i utfordringen."
+  ttNameFrozen: "Navnet ditt kan ikke endres mens du spiller i utfordringen.",
+
+  arWaiting: "Venter",
+  arBest: "Best spill"
 } as const satisfies CupMessages;

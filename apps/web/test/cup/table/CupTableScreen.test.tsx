@@ -83,11 +83,25 @@ describe("the cup table screen", () => {
   it("puts the chat under the score panel on a desktop, and in a sheet of its own on a phone", () => {
     const desktop = draw(run(frame(seatFrame())));
     expect(desktop.querySelector(".mpInfoColumn .cupTableChatDock .cupTableChat")).not.toBeNull();
+    expect([...desktop.querySelector(".mpInfoColumn")!.children].map((part) => part.className)).toEqual(["infoPanel", "infoPanel aroundPanel", "cupTableChatDock"]);
     cleanup();
     phone.portrait = true;
     const onPhone = draw(run(frame(seatFrame())));
     expect(onPhone.querySelector(".cupTableChatDock")).toBeNull();
     expect(onPhone.querySelector(".cupTableChatToggle")).not.toBeNull();
+  });
+
+  it("says the round in the panel under the score panel on a desktop, and at the top on a phone", () => {
+    const where = (drawn: HTMLElement) => [".cupTableTop", ".aroundPanel"].map((part) => drawn.querySelector(part)?.textContent?.includes("Round 1 of 7") ?? false);
+    expect(where(draw(run(frame(seatFrame()))))).toEqual([false, true]);
+    cleanup();
+    phone.portrait = true;
+    expect(where(draw(run(frame(seatFrame()))))).toEqual([true, false]);
+  });
+
+  it("says the round once on a desktop: the score panel above begins with the tricks", () => {
+    const [scores] = draw(run(frame(seatFrame()))).querySelectorAll(".mpInfoColumn .roundTitle");
+    expect(scores!.textContent).toBe("0 tricks / 7");
   });
 
   it.each([

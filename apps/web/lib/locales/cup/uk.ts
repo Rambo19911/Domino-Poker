@@ -478,5 +478,8 @@ export const uk = {
   ttChatBusy: "Чат перевантажений. Спробуйте ще раз за мить.",
   ttChatNotAtTable: "Ви вже не за цим столом.",
   ttChatOffline: "Немає зв'язку, тож повідомлення не надіслано.",
-  ttNameFrozen: "Поки ви граєте у виклику, ім'я змінити не можна."
+  ttNameFrozen: "Поки ви граєте у виклику, ім'я змінити не можна.",
+
+  arWaiting: "Чекають",
+  arBest: "Найкраща гра"
 } as const satisfies CupMessages;

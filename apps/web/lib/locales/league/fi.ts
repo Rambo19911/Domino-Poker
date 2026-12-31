@@ -102,5 +102,7 @@ export const fi = {
   rulesPrize: "Viikon lopussa saat kolikoita pelaamasi tason mukaan: yhtä suuren osan palkinnosta jokaisesta loppuun pelaamastasi päivän pelistä ja koko palkinnon {days} päivästä. Ne odottavat aulassa lahjana.",
   rulesHelpTitle: "Apuvälineet",
   rulesHelp: "{sage}, {lightning} ja {eye} toimivat kuten muissa peleissä.",
-  rulesRating: "Jokainen aloittaa luokituksesta {start}. Se nousee, kun pärjäät odotettua paremmin ryhmäsi muita ihmispelaajia vastaan tai {game} -verkkopöydässä ilman botteja, ja laskee, kun pärjäät heikommin. Muutos on viikossa enintään {limit}. Jos poistut verkkopelistä, se lasketaan viimeiseksi sijaksi."
+  rulesRating: "Jokainen aloittaa luokituksesta {start}. Se nousee, kun pärjäät odotettua paremmin ryhmäsi muita ihmispelaajia vastaan tai {game} -verkkopöydässä ilman botteja, ja laskee, kun pärjäät heikommin. Muutos on viikossa enintään {limit}. Jos poistut verkkopelistä, se lasketaan viimeiseksi sijaksi.",
+
+  bestOfWeek: "Viikon parhaat"
 } as const satisfies LeagueMessages;

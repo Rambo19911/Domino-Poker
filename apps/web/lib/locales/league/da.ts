@@ -102,5 +102,7 @@ export const da = {
   rulesPrize: "Ved ugens slutning får du mønter for det niveau, du spillede på: en lige stor del af præmien for hver dags spil, du gennemførte, og hele præmien for {days} dage. De venter i lobbyen som en gave.",
   rulesHelpTitle: "Hjælp",
   rulesHelp: "{sage}, {lightning} og {eye} fungerer som i andre spil.",
-  rulesRating: "Alle starter med en rating på {start}. Den stiger, når du klarer dig bedre end forventet mod de andre personer i din gruppe eller ved et onlinebord i {game} uden bots, og falder, når du klarer dig dårligere. Den ændrer sig højst med {limit} på en uge. Hvis du forlader et onlinespil, tæller det som sidstepladsen."
+  rulesRating: "Alle starter med en rating på {start}. Den stiger, når du klarer dig bedre end forventet mod de andre personer i din gruppe eller ved et onlinebord i {game} uden bots, og falder, når du klarer dig dårligere. Den ændrer sig højst med {limit} på en uge. Hvis du forlader et onlinespil, tæller det som sidstepladsen.",
+
+  bestOfWeek: "Ugens bedste"
 } as const satisfies LeagueMessages;

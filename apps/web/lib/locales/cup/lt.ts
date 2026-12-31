@@ -465,5 +465,8 @@ export const lt = {
   ttChatBusy: "Pokalbis perkrautas. Netrukus bandykite dar kartą.",
   ttChatNotAtTable: "Jūs nebesate prie šio stalo.",
   ttChatOffline: "Nėra ryšio, todėl žinutė neišsiųsta.",
-  ttNameFrozen: "Kol žaidžiate iššūkyje, vardo pakeisti negalima."
+  ttNameFrozen: "Kol žaidžiate iššūkyje, vardo pakeisti negalima.",
+
+  arWaiting: "Laukia",
+  arBest: "Geriausiai žaidžia"
 } as const satisfies CupMessages;

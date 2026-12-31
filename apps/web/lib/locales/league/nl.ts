@@ -102,5 +102,7 @@ export const nl = {
   rulesPrize: "Aan het einde van de week krijg je munten voor het level waarop je hebt gespeeld: een gelijk deel van de prijs voor elk potje van de dag dat je hebt uitgespeeld, en de hele prijs bij {days} dagen. Ze wachten als cadeau in de lobby.",
   rulesHelpTitle: "Hulp",
   rulesHelp: "{sage}, {lightning} en {eye} werken net als in andere potjes.",
-  rulesRating: "Iedereen begint met een rating van {start}. Deze stijgt als je het beter doet dan verwacht tegen de andere mensen in je groep, of aan een online tafel van {game} zonder bots, en daalt als je het slechter doet. De rating verandert met hoogstens {limit} per week. Als je een online potje verlaat, telt dat als de laatste plaats."
+  rulesRating: "Iedereen begint met een rating van {start}. Deze stijgt als je het beter doet dan verwacht tegen de andere mensen in je groep, of aan een online tafel van {game} zonder bots, en daalt als je het slechter doet. De rating verandert met hoogstens {limit} per week. Als je een online potje verlaat, telt dat als de laatste plaats.",
+
+  bestOfWeek: "De besten van de week"
 } as const satisfies LeagueMessages;

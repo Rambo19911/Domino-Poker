@@ -428,5 +428,8 @@ export const es = {
   ttChatBusy: "El chat está saturado. Inténtalo de nuevo en un momento.",
   ttChatNotAtTable: "Ya no estás en esta mesa.",
   ttChatOffline: "Sin conexión, así que el mensaje no se envió.",
-  ttNameFrozen: "Tu nombre no puede cambiar mientras juegas el desafío."
+  ttNameFrozen: "Tu nombre no puede cambiar mientras juegas el desafío.",
+
+  arWaiting: "Esperando",
+  arBest: "Mejor juego"
 } as const satisfies CupMessages;

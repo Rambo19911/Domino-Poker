@@ -101,5 +101,7 @@ export const en = {
   rulesPrize: "At the end of the week you get coins for the level you played on: an equal part of the prize for each day's game you finished, and the whole prize for {days} days. They wait in the lobby as a gift.",
   rulesHelpTitle: "Help",
   rulesHelp: "{sage}, {lightning} and {eye} work as in other games.",
-  rulesRating: "Everybody starts with a rating of {start}. It goes up when you do better than expected against the other people in your group, or at an online table of {game} without bots, and down when you do worse. It moves by at most {limit} in a week. If you leave an online game, it counts as last place."
+  rulesRating: "Everybody starts with a rating of {start}. It goes up when you do better than expected against the other people in your group, or at an online table of {game} without bots, and down when you do worse. It moves by at most {limit} in a week. If you leave an online game, it counts as last place.",
+
+  bestOfWeek: "Best of the week"
 } as const;

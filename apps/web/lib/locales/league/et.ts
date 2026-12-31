@@ -102,5 +102,7 @@ export const et = {
   rulesPrize: "Nädala lõpus saad münte selle taseme eest, millel mängisid: võrdse osa auhinnast iga lõpetatud päevamängu eest ja kogu auhinna {days} päeva eest. Need ootavad ooteruumis kingitusena.",
   rulesHelpTitle: "Abi",
   rulesHelp: "{sage}, {lightning} ja {eye} toimivad nagu teistes mängudes.",
-  rulesRating: "Kõik alustavad reitinguga {start}. See tõuseb, kui esined oodatust paremini oma grupi teiste inimeste vastu või mängu {game} botideta võrgulauas, ja langeb, kui esined halvemini. Nädalas muutub see kõige rohkem {limit} võrra. Kui lahkud võrgumängust, läheb see kirja viimase kohana."
+  rulesRating: "Kõik alustavad reitinguga {start}. See tõuseb, kui esined oodatust paremini oma grupi teiste inimeste vastu või mängu {game} botideta võrgulauas, ja langeb, kui esined halvemini. Nädalas muutub see kõige rohkem {limit} võrra. Kui lahkud võrgumängust, läheb see kirja viimase kohana.",
+
+  bestOfWeek: "Nädala parimad"
 } as const satisfies LeagueMessages;

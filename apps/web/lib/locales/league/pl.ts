@@ -112,5 +112,7 @@ export const pl = {
   rulesPrize: "Na koniec tygodnia otrzymujesz monety za swój poziom z tego tygodnia: równą część nagrody za każdą ukończoną codzienną grę, a pełną nagrodę za {days} dni. Czekają w lobby jako prezent.",
   rulesHelpTitle: "Pomoc",
   rulesHelp: "{sage}, {lightning} i {eye} działają tak samo jak w innych grach.",
-  rulesRating: "Każdy zaczyna z ratingiem {start}. Rating rośnie, gdy wypadasz lepiej, niż oczekiwano, na tle innych osób w Twojej grupie lub przy stole online w {game} bez botów, a spada, gdy wypadasz gorzej. W tygodniu zmienia się najwyżej o {limit}. Jeśli opuścisz grę online, liczy się to jako ostatnie miejsce."
+  rulesRating: "Każdy zaczyna z ratingiem {start}. Rating rośnie, gdy wypadasz lepiej, niż oczekiwano, na tle innych osób w Twojej grupie lub przy stole online w {game} bez botów, a spada, gdy wypadasz gorzej. W tygodniu zmienia się najwyżej o {limit}. Jeśli opuścisz grę online, liczy się to jako ostatnie miejsce.",
+
+  bestOfWeek: "Najlepsi w tym tygodniu"
 } as const satisfies LeagueMessages;

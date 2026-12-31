@@ -102,5 +102,7 @@ export const hu = {
   rulesPrize: "A hét végén érméket kapsz azért a szintért, amelyen játszottál: minden befejezett napi játszmáért a nyeremény egyenlő részét, {days} napért pedig a teljes nyereményt. Ajándékként várnak az előcsarnokban.",
   rulesHelpTitle: "Segítség",
   rulesHelp: "{sage}, {lightning} és {eye} ugyanúgy működik, mint a többi játékban.",
-  rulesRating: "Mindenki {start} értékszámmal indul. Akkor nő, ha a vártnál jobban teljesítesz a csoportod többi játékosa ellen, vagy egy gépek nélküli online {game} asztalnál, és akkor csökken, ha rosszabbul. Egy hét alatt legfeljebb {limit}-nel változik. Ha kilépsz egy online játszmából, az utolsó helynek számít."
+  rulesRating: "Mindenki {start} értékszámmal indul. Akkor nő, ha a vártnál jobban teljesítesz a csoportod többi játékosa ellen, vagy egy gépek nélküli online {game} asztalnál, és akkor csökken, ha rosszabbul. Egy hét alatt legfeljebb {limit}-nel változik. Ha kilépsz egy online játszmából, az utolsó helynek számít.",
+
+  bestOfWeek: "A hét legjobbjai"
 } as const satisfies LeagueMessages;

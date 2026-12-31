@@ -4,9 +4,8 @@ import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import { LeagueTable, type LeagueTableView, type OpenRun } from "../../apps/server/src/league/LeagueTable";
 import type { RunSave } from "../../apps/server/src/league/LeagueStore";
 import { actFor, DAY, HELPED_RUN, HINTS, isPersonsTurn, NEW_RUN } from "../../apps/server/test/league/tableWorld";
-import { leagueTexts } from "../../apps/web/lib/league/texts";
-import { locales } from "../../apps/web/lib/i18n";
 import { keyOf } from "../../apps/web/test/publicKey";
+import { coveredBy } from "./full-tables";
 import { serverPort } from "./ports";
 import { mockSocial } from "./social-mocks";
 
@@ -154,7 +153,8 @@ async function openPage(page: Page, server: LeagueServer, size: { readonly width
   await sitDown(page);
 }
 
-const top = (page: Page) => page.locator(".leagueTop");
+/** Where the round stands: on a computer in the panel under the table of points, on a phone at the top. */
+const top = (page: Page) => page.locator(".aroundPanel, .leagueTop");
 const tile = (page: Page) => page.locator(".humanTileButton.valid, .mpmHandTile.valid").first();
 const numbers = (page: Page) => page.locator(".numberDialog .numberChoices button:enabled").first();
 
@@ -248,17 +248,7 @@ test("a friend's call and the player's reactions lie over the table and cover no
     await expect(notice).toBeVisible({ timeout: 1_500 });
   }).toPass();
   await notice.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((motion) => motion.finished)));
-  const pills = top(page).locator(".cupTablePill");
-  const covered: string[] = [];
-  for (const { code } of locales) {
-    const words = leagueTexts(code);
-    await pills.nth(0).evaluate((pill, text) => (pill.textContent = text), words("roundOf", { round: 3, rounds: 7 }));
-    await pills.nth(1).evaluate((pill, text) => (pill.firstChild!.textContent = text), words("pointsToday"));
-    const [call, first, second] = await Promise.all([notice, pills.nth(0), pills.nth(1)].map(async (one) => (await one.boundingBox())!));
-    const isCut = await pills.evaluateAll((all) => all.some((pill) => pill.scrollWidth > pill.clientWidth));
-    if (isCut || first!.x + first!.width > second!.x || second!.x + second!.width > call!.x) covered.push(`${code}: ${Math.round(second!.x + second!.width)} of ${call!.x}${isCut ? ", cut" : ""}`);
-  }
-  expect(covered).toEqual([]);
+  expect(await coveredBy(notice)).toEqual([]);
 
   await page.getByRole("button", { name: "Decline Luna" }).click();
   await expect(notice).toHaveCount(0);

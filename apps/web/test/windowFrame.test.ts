@@ -57,6 +57,7 @@ const told = ({ file, selector }: { readonly file: string; readonly selector: st
 /** The panels that stay on the screen, by the file that draws them, each by its first class. No single run of a browser opens them all. */
 const STAYING: Readonly<Record<string, readonly string[]>> = {
   "InfoPanel.tsx": ["infoPanel"],
+  "around/AroundPanel.tsx": ["infoPanel"],
   "boss/BossTickets.tsx": ["bossChallenge", "bossPoints"],
   "classic/ClassicPanel.tsx": ["classicPanel"],
   "classic/FivesPanel.tsx": ["classicPanel"],
