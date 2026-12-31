@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
-import { LETTERS_CONFIG, type social } from "@domino-poker/shared";
+import { LETTERS_CONFIG, LETTERS_FROM, type LettersFrom, type Reported, type social } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { avatarOf, integer, personColumns } from "../cup/cupRows.js";
@@ -63,9 +63,7 @@ export interface Answered {
   readonly other: OtherSide;
 }
 
-/** Who may write to an account: everybody who is allowed to, its friends alone, or nobody. */
-const LETTERS_FROM = ["all", "friends", "none"] as const;
-export type LettersFrom = (typeof LETTERS_FROM)[number];
+export type { LettersFrom };
 
 /** All that decides whether an account may write to another. For the server alone: it tells of blocks and refusals. */
 export interface Between {
@@ -82,15 +80,48 @@ export interface Between {
 }
 
 export interface NewReport {
-  readonly reason: string;
   /** In the reporter's own words. */
-  readonly note: string | null;
+  readonly reason: string;
 }
 
 /** `letter_reports.copy`: what the house reads of a talk, in the order it was written. */
 export interface ReportCopy {
   readonly names: { readonly reporter: string; readonly reported: string };
   readonly letters: readonly { readonly by: "reporter" | "reported"; readonly at: number; readonly text: string }[];
+}
+
+/** One of the two of a report. `id`: null once the account is gone; then the name is the one it had when the report was made. */
+interface ReportPerson {
+  readonly id: string | null;
+  readonly name: string;
+}
+
+export interface ReportRow {
+  readonly id: string;
+  readonly reporter: ReportPerson;
+  readonly reported: ReportPerson;
+  readonly reason: string;
+  readonly at: number;
+  /** Null: it is open. */
+  readonly closedAt: number | null;
+}
+
+/** A report with the letters that were copied for it. */
+export type Report = ReportRow & Pick<ReportCopy, "letters">;
+
+/** What the administrator does with a report, and what they say to it: for the audit log. */
+export interface ClosingReport {
+  readonly reportId: string;
+  readonly reason: string;
+  readonly ip?: string | undefined;
+}
+
+/** What there is of an account's letters, in numbers alone. */
+export interface LetterSums {
+  readonly talks: number;
+  readonly written: number;
+  readonly reportsMade: number;
+  readonly reportsOfIt: number;
 }
 
 /**
@@ -122,6 +153,12 @@ export class LetterStore {
   async list(userId: string, now: number): Promise<readonly social.ThreadRow[]> {
     const sides = await this.db.runScript(sidesOf(userId, now));
     return sides.map(({ thread }) => thread).filter(({ state }) => state !== "gone");
+  }
+
+  /** The talk of the two as the account sees it, also when it is off its list. */
+  async talkOf(userId: string, other: string, now: number): Promise<social.ThreadRow | undefined> {
+    const [side] = await this.db.runScript(rowsOf(sideRow, { sql: `${SIDES_SQL} AND t.other_id = @3`, values: [userId, keptSince(now), other] }));
+    return side?.thread;
   }
 
   /** In the order of their numbers. */
@@ -168,8 +205,30 @@ export class LetterStore {
   }
 
   /** Copies the talk's last letters for the house. `already`: the reporter's report of the other one is still open. */
-  report(reporter: TalkReader, report: NewReport, now: number): Promise<"reported" | "already" | undefined> {
+  report(reporter: TalkReader, report: NewReport, now: number): Promise<Reported["answer"] | undefined> {
     return this.db.runScript(reportTalk(reporter, report, now));
+  }
+
+  /** For the house: the reports that are open, or those that are closed, the newest first. */
+  async listReports({ isClosed, limit, offset }: { readonly isClosed: boolean; readonly limit: number; readonly offset: number }): Promise<readonly ReportRow[]> {
+    const where = `r.closed_at IS ${isClosed ? "NOT " : ""}NULL ORDER BY r.created_at DESC, r.id LIMIT @1 OFFSET @2`;
+    const reports = await this.db.runScript(rowsOf(reportRow, { sql: `${REPORTS_SQL} WHERE ${where}`, values: [limit, offset] }));
+    return reports.map(({ letters: _letters, ...row }) => row);
+  }
+
+  /** How many are open. */
+  async openReports(): Promise<number> {
+    const [open] = await this.db.runScript(rowsOf(z.object({ open: integer }), { sql: `SELECT COUNT(*) AS open FROM letter_reports WHERE closed_at IS NULL`, values: [] }));
+    return open!.open;
+  }
+
+  async findReport(id: string): Promise<Report | undefined> {
+    return (await this.db.runScript(rowsOf(reportRow, { sql: `${REPORTS_SQL} WHERE r.id = @1`, values: [id] })))[0];
+  }
+
+  /** With its entry in the audit log. `isNew` false: it was closed before. `undefined`: there is no such report. */
+  closeReport(closing: ClosingReport, now: number): Promise<{ readonly isNew: boolean } | undefined> {
+    return this.db.runScript(closeReport(closing, now));
   }
 
   /** The letters that nobody can read any more, and the talks that have no other. */
@@ -295,7 +354,7 @@ function* meet(userIds: readonly string[], now: number): Script<void> {
   };
 }
 
-function* reportTalk(reporter: TalkReader, { reason, note }: NewReport, now: number): Script<"reported" | "already" | undefined> {
+function* reportTalk(reporter: TalkReader, { reason }: NewReport, now: number): Script<Reported["answer"] | undefined> {
   const side = yield* sideOf(reporter, now);
   if (side === undefined) return undefined;
   const names = yield* holdAccounts([reporter.userId, side.otherId]);
@@ -307,11 +366,31 @@ function* reportTalk(reporter: TalkReader, { reason, note }: NewReport, now: num
     letters: letters.map(({ mine, at, text }) => ({ by: mine ? "reporter" : "reported", at, text }))
   };
   const made = yield* rowsOf(idRow, {
-    sql: `INSERT INTO letter_reports (id, reporter_id, reported_id, reason, note, copy, created_at) VALUES (@1, @2, @3, @4, @5, @6, @7)
+    sql: `INSERT INTO letter_reports (id, reporter_id, reported_id, reason, copy, created_at) VALUES (@1, @2, @3, @4, @5, @6)
           ON CONFLICT (reporter_id, reported_id) WHERE closed_at IS NULL DO NOTHING RETURNING id`,
-    values: [randomUUID(), reporter.userId, side.otherId, reason, note, JSON.stringify(copy), now]
+    values: [randomUUID(), reporter.userId, side.otherId, reason, JSON.stringify(copy), now]
   });
   return made.length > 0 ? "reported" : "already";
+}
+
+function* closeReport({ reportId, reason, ip }: ClosingReport, now: number): Script<{ readonly isNew: boolean } | undefined> {
+  const closed = yield* rowsOf(idRow, { sql: `UPDATE letter_reports SET closed_at = @2 WHERE id = @1 AND closed_at IS NULL RETURNING id`, values: [reportId, now] });
+  const [report] = yield* rowsOf(reportRow, { sql: `${REPORTS_SQL} WHERE r.id = @1`, values: [reportId] });
+  if (report === undefined) return undefined;
+  const isNew = closed.length > 0;
+  if (isNew) {
+    yield {
+      sql: `INSERT INTO admin_audit_log (id, action, target_type, target_id, summary, diff_json, ip, created_at) VALUES (@1, 'letter_report.close', 'letter_report', @2, @3, @4, @5, @6)`,
+      values: [randomUUID(), reportId, `Closed ${report.reporter.name}'s report of ${report.reported.name}: ${reason}`, JSON.stringify({ reason }), ip ?? null, now]
+    };
+  }
+  return { isNew };
+}
+
+/** For the export of an account, which is kept for ever: nothing that anybody wrote. */
+export async function letterSums(db: ScriptRunner, userId: string): Promise<LetterSums> {
+  const [sums] = await db.runScript(rowsOf(sumsRow, { sql: SUMS_SQL, values: [userId] }), () => true);
+  return sums!;
 }
 
 /*
@@ -427,6 +506,49 @@ const MET_SQL = `
 const flag = z.union([z.boolean(), z.number()]).transform(Boolean);
 const letterColumns = { created_at: integer, mine: flag, text: z.string() };
 const letterRow = z.object({ seq: integer, ...letterColumns }).transform(({ created_at, ...letter }): social.Letter => ({ ...letter, at: created_at }));
+
+const REPORTS_SQL = `
+  SELECT r.id, r.reason, r.copy, r.created_at, r.closed_at, r.reporter_id, r.reported_id, a.username AS reporter, b.username AS reported
+    FROM letter_reports r LEFT JOIN users a ON a.id = r.reporter_id LEFT JOIN users b ON b.id = r.reported_id`;
+
+const copyOfTalk: z.ZodType<ReportCopy> = z.object({
+  names: z.object({ reporter: z.string(), reported: z.string() }),
+  letters: z.array(z.object({ by: z.enum(["reporter", "reported"]), at: z.number(), text: z.string() }))
+});
+
+const reportRow = z
+  .object({
+    id: z.string(),
+    reason: z.string(),
+    /** SQLite keeps it as a text. */
+    copy: z.preprocess((copy): unknown => (typeof copy === "string" ? JSON.parse(copy) : copy), copyOfTalk),
+    created_at: integer,
+    closed_at: integer.nullable(),
+    reporter_id: z.string().nullable(),
+    reported_id: z.string().nullable(),
+    reporter: z.string().nullable(),
+    reported: z.string().nullable()
+  })
+  .transform(
+    ({ copy: { names, letters }, ...row }): Report => ({
+      id: row.id,
+      reporter: { id: row.reporter_id, name: row.reporter ?? names.reporter },
+      reported: { id: row.reported_id, name: row.reported ?? names.reported },
+      reason: row.reason,
+      at: row.created_at,
+      closedAt: row.closed_at,
+      letters
+    })
+  );
+
+const SUMS_SQL = `
+  SELECT (SELECT COUNT(*) FROM letter_threads WHERE low_id = @1 OR high_id = @1) AS talks,
+         (SELECT COUNT(*) FROM letters l JOIN letter_threads t ON t.id = l.thread_id WHERE (t.low_id = @1 OR t.high_id = @1) AND l.author_id = @1) AS written,
+         (SELECT COUNT(*) FROM letter_reports WHERE reporter_id = @1) AS made,
+         (SELECT COUNT(*) FROM letter_reports WHERE reported_id = @1) AS of_it`;
+const sumsRow = z
+  .object({ talks: integer, written: integer, made: integer, of_it: integer })
+  .transform(({ talks, written, made, of_it }): LetterSums => ({ talks, written, reportsMade: made, reportsOfIt: of_it }));
 
 /** A talk as one of its two people sees it. */
 interface Side {

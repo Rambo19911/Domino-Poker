@@ -40,6 +40,8 @@ export interface FriendServiceOptions {
   readonly isBonusOn: () => boolean;
   /** The coins for coming by a link were laid ready just now. */
   readonly onLaid: (bonuses: readonly InviteBonus[]) => void;
+  /** The first account has blocked the other one just now, or has taken it back. Nobody waits for what is done then, and it may not throw. */
+  readonly onBlock: (blocker: string, other: string) => void;
   readonly clock: () => number;
   readonly log: (line: string) => void;
 }
@@ -134,6 +136,7 @@ export class FriendService {
     if (other === undefined) return "gone";
     const { answer, news } = await deed(other.userId, this.options.clock());
     if (isDone(answer)) this.changed(me, other, news !== null);
+    if (answer === "blocked" || answer === "unblocked") this.options.onBlock(me.userId, other.userId);
     return answer;
   }
 

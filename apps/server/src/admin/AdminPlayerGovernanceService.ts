@@ -1,4 +1,5 @@
 import type { AuthStore } from "../auth/AuthStore.js";
+import { letterSums, type LetterSums } from "../storage/LetterStore.js";
 import type { GameStatsAggregateRow, PlayerStatsStore } from "../storage/PlayerStatsStore.js";
 import type { ScriptRunner } from "../storage/script.js";
 import type { StoragePort, UserStatsRecord } from "../storage/StoragePort.js";
@@ -47,6 +48,8 @@ export interface AdminPlayerExport {
   readonly bans: readonly BanRecord[];
   /** Its teams, and what it moved in each: never anything somebody wrote there. */
   readonly teams: readonly TeamSums[];
+  /** Numbers alone: the export is kept in the audit log for ever, and nobody's words may be. */
+  readonly letters: LetterSums;
 }
 
 /** `in_cup`: the account plays in a Weekly Cup that is not settled yet, or a cup holds its donation (`AuthStore.hardDeleteUser`); nothing was changed. */
@@ -84,7 +87,7 @@ export class AdminPlayerGovernanceService {
     if (!user) {
       return undefined;
     }
-    const [balance, stats, language, avatar, logins, ledger, gameResults, bans, teams] = await Promise.all([
+    const [balance, stats, language, avatar, logins, ledger, gameResults, bans, teams, letters] = await Promise.all([
       this.wallet.getBalance(userId),
       this.store.getUserStats(userId),
       this.store.getUserLanguage(userId),
@@ -93,7 +96,8 @@ export class AdminPlayerGovernanceService {
       this.store.exportUserLedger(userId),
       this.store.getPlayerGameStats(userId),
       this.store.exportUserBans(userId),
-      teamSums(this.store, userId)
+      teamSums(this.store, userId),
+      letterSums(this.store, userId)
     ]);
     return {
       // Allowlist: NEKAD passwordHash / passwordReset / tokenu hash.
@@ -113,7 +117,8 @@ export class AdminPlayerGovernanceService {
       ledger,
       gameResults,
       bans,
-      teams
+      teams,
+      letters
     };
   }
 

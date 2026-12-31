@@ -1943,7 +1943,7 @@ function puzzlesSchema(t: DialectTypes): string {
  * read. `letters`: its letters, numbered from 1 in each talk; `sent_id` is made by the page, so one press is one letter.
  *
  * `table_meetings`: `user_id` sat at a table with `other_id`, last at `met_at`. `letter_reports`: what somebody told the house
- * of a talk. `copy` holds its last letters, for the letters themselves go, and the accounts too: the report stays without them.
+ * of a talk, `reason` in their own words. `copy` holds its last letters, for the letters themselves go, and the accounts too: the report stays without them.
  * One account has one open report of another (`closed_at` is null).
  * `user_profile.letters_from`: who may write to the account: `all` who are allowed to, `friends` or `none`.
  *
@@ -1999,7 +1999,6 @@ function lettersSchema(t: DialectTypes, dialect: SchemaDialect): string {
     reporter_id TEXT REFERENCES users (id) ON DELETE SET NULL,
     reported_id TEXT REFERENCES users (id) ON DELETE SET NULL,
     reason      TEXT NOT NULL,
-    note        TEXT,
     copy        ${t.json} NOT NULL,
     created_at  ${t.bigint} NOT NULL,
     closed_at   ${t.bigint}

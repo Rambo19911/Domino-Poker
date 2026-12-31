@@ -7,6 +7,7 @@ import {
   lettersFromSchema,
   publicKeySchema,
   readLettersSchema,
+  reportLetterSchema,
   sendLetterSchema,
   translateLetterSchema,
   type LetterRefusal
@@ -42,6 +43,7 @@ const HOUR_MS = 60 * 60_000;
 const OFTEN = 1_200;
 /** Saying that letters were seen: once in two seconds, all the time. */
 const MARKS = 1_800;
+/** Choosing who may write, and reports. */
 const CHOICES = 60;
 
 interface Reply {
@@ -95,6 +97,7 @@ function routesOf({ service, translation, clock }: LetterRoutesOptions): Readonl
     ["POST /letters/read", posted(new RateLimiter(MARKS, HOUR_MS, clock), readLettersSchema, async (userId, { threadId, seq }) => replyTo(await service.readUpTo({ userId, threadId }, seq)))],
     ["POST /letters/answer", posted(new RateLimiter(OFTEN, HOUR_MS, clock), answerLetterSchema, async (userId, { threadId, accept }) => replyTo(await service.answer({ userId, threadId }, accept)))],
     ["POST /letters/settings", posted(new RateLimiter(CHOICES, HOUR_MS, clock), lettersFromSchema, async (me, { from }) => replyTo(await service.choose(me, from)))],
+    ["POST /letters/report", posted(new RateLimiter(CHOICES, HOUR_MS, clock), reportLetterSchema, async (userId, { threadId, reason }) => replyTo(await service.report({ userId, threadId }, reason)))],
     [
       "POST /letters/translate",
       posted(NO_LIMIT, translateLetterSchema, async (userId, { threadId, seq, targetLanguage }) => {

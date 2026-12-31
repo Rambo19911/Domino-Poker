@@ -16,6 +16,8 @@ export const LETTERS_CONFIG = {
   pageLetters: 50,
   /** A report copies the last letters of the talk, and the copy is kept for so long after the report is closed. */
   reportedLetters: 20,
+  /** Characters of what the player says about it. */
+  reasonLength: 200,
   reportKeptDays: 90
 } as const;
 
@@ -30,6 +32,7 @@ export const LETTERS_CONFIG = {
  *   POST /letters/answer      `answerLetterSchema`     `threadSchema`; the yes or no to a stranger's first letter
  *   POST /letters/settings    `lettersFromSchema`      `lettersFromSchema`
  *   POST /letters/translate   `translateLetterSchema`  as `/teams/chat/translate`; refused with words of its own
+ *   POST /letters/report      `reportLetterSchema`     `reportedSchema`; for the administrator, and the other one hears nothing
  *
  * What is refused comes as `{ error }`: 409 with one of `LETTER_REFUSALS`, 404 `not_found` for a player or a talk that is
  * not there for whoever asks, 503 `switched_off`, 429 `rate_limited`, 401 `unauthorized`, 400 `invalid_input`.
@@ -64,15 +67,18 @@ export type Talk = z.infer<typeof talkSchema>;
 export const threadSchema = z.object({ thread: threadRowSchema });
 export const sentLetterSchema = threadSchema.extend({ letter: letterSchema });
 
+/** What a player has typed. Counted as a player counts characters; the sign "\0" can not be stored. */
+const typed = (length: number) =>
+  z
+    .string()
+    .trim()
+    .refine((text) => text !== "" && [...text].length <= length && !text.includes("\0"));
+
 export const sendLetterSchema = z.strictObject({
   to: publicKeySchema,
   /** Made by the page for one press of the button, and sent again with it when no answer came: one press is one letter. */
   pressId: z.uuid().toLowerCase(),
-  /** Counted as a player counts characters; the sign "\0" can not be stored. */
-  text: z
-    .string()
-    .trim()
-    .refine((text) => text !== "" && [...text].length <= LETTERS_CONFIG.letterLength && !text.includes("\0"))
+  text: typed(LETTERS_CONFIG.letterLength)
 });
 
 const inTalk = z.strictObject({ threadId: z.string().regex(/^[\w-]{1,64}$/u) });
@@ -83,3 +89,8 @@ export const readLettersSchema = inTalk.extend({ seq: letterNumberSchema });
 export const answerLetterSchema = inTalk.extend({ accept: z.boolean() });
 /** A letter by its number, never by its words. `targetLanguage`: that of the page. */
 export const translateLetterSchema = readLettersSchema.extend({ targetLanguage: z.string() });
+/** `reason`: what happened, in the player's own words. No filter masks them, and the administrator alone reads them. */
+export const reportLetterSchema = inTalk.extend({ reason: typed(LETTERS_CONFIG.reasonLength) });
+/** `already`: the player's report of the same person is still open. */
+export const reportedSchema = z.object({ answer: z.enum(["reported", "already"]) });
+export type Reported = z.infer<typeof reportedSchema>;

@@ -16,7 +16,7 @@ import type { BossTicketPurchase, BossTicketStore } from "../../src/storage/Boss
 import type { EntryHoldStore } from "../../src/storage/EntryHoldStore.js";
 import { isFinishedGamesStore, type FinishedGamesStore } from "../../src/storage/finishedGames.js";
 import { askToBeFriends, FriendStore, type FriendPerson } from "../../src/storage/FriendStore.js";
-import { LetterStore, type NewLetter, type Written } from "../../src/storage/LetterStore.js";
+import { letterSums, LetterStore, type NewLetter, type Written } from "../../src/storage/LetterStore.js";
 import type { LoadoutStore } from "../../src/storage/LoadoutStore.js";
 import { OutcomeRecorder } from "../../src/storage/OutcomeRecorder.js";
 import { ParcelStore } from "../../src/storage/ParcelStore.js";
@@ -8971,22 +8971,22 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
 
       /** What somebody told the house of a talk, as it is kept. */
       const reports = async () =>
-        ((await query("SELECT reporter_id, reported_id, reason, note, copy, created_at, closed_at FROM letter_reports ORDER BY created_at, reporter_id")) as { readonly copy: unknown; readonly created_at: unknown }[]).map((row) => ({
+        ((await query("SELECT reporter_id, reported_id, reason, copy, created_at, closed_at FROM letter_reports ORDER BY created_at, reporter_id")) as { readonly copy: unknown; readonly created_at: unknown }[]).map((row) => ({
           ...row,
           copy: typeof row.copy === "string" ? JSON.parse(row.copy) : row.copy,
           created_at: Number(row.created_at)
         }));
-      const report = (userId: string, threadId: string, { reason = "rude", note = null as string | null, at = NOW } = {}) => letters.report({ userId, threadId }, { reason, note }, at);
+      const report = (userId: string, threadId: string, { reason = "rude", at = NOW } = {}) => letters.report({ userId, threadId }, { reason }, at);
 
       it("a report holds the last letters of the talk with who wrote them, also after they were cleared", async () => {
         const threadId = await talk("ann", "bob", Array.from({ length: 23 }, (_, n) => `letter ${n + 1}`));
-        expect(await report("bob", threadId, { note: "Every day" })).toBe("reported");
+        expect(await report("bob", threadId, { reason: "Every day" })).toBe("reported");
         await letters.clearLetters(NOW + 90 * DAY);
 
         expect([await rowsIn("letters"), await rowsIn("letter_threads")]).toEqual([0, 0]);
         const copied = Array.from({ length: 20 }, (_, n) => ({ by: n % 2 === 0 ? "reporter" : "reported", at: NOW, text: `letter ${n + 4}` }));
         expect(await reports()).toEqual([
-          { reporter_id: "bob", reported_id: "ann", reason: "rude", note: "Every day", copy: { names: { reporter: "BOB", reported: "ANN" }, letters: copied }, created_at: NOW, closed_at: null }
+          { reporter_id: "bob", reported_id: "ann", reason: "Every day", copy: { names: { reporter: "BOB", reported: "ANN" }, letters: copied }, created_at: NOW, closed_at: null }
         ]);
       });
 
@@ -9003,7 +9003,8 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await report("bob", threadId, { at: at + 1 })).toBe("reported");
         expect((await reports()).map(({ copy }) => copy.letters)).toEqual([[{ by: "reported", at: later - 1, text: "Hello again" }], [{ by: "reporter", at: later - 1, text: "Hello again" }]]);
 
-        await query(`UPDATE letter_reports SET closed_at = ${at + 2} WHERE reporter_id = 'ann'`);
+        const [annsReport] = await query("SELECT id FROM letter_reports WHERE reporter_id = 'ann'") as { readonly id: string }[];
+        expect(await letters.closeReport({ reportId: annsReport!.id, reason: "seen" }, at + 2)).toEqual({ isNew: true });
         expect([await report("ann", threadId, { at: at + 3 }), await report("ann", threadId, { at: at + 3 }), await report("bob", threadId, { at: at + 3 })]).toEqual(["reported", "already", "already"]);
         expect(await report("ann", threadId, { at: later - 1 + 90 * DAY })).toBeUndefined();
         expect(await rowsIn("letter_reports")).toBe(3);
@@ -9112,6 +9113,62 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         });
       });
 
+      const ID = expect.any(String) as string;
+      const page = (isClosed = false, limit = 9, offset = 0) => letters.listReports({ isClosed, limit, offset });
+
+      it("the house lists the open reports and the closed ones, the newest first and in pages, and only one that is looked at has letters", async () => {
+        const [withBob, withCat] = [await talk("ann", "bob", ["Hello", "Go away"]), await talk("cat", "ann", ["Hi"])];
+        await report("ann", withBob, { reason: "He is rude" });
+        await report("ann", withCat, { at: NOW + 1 });
+        const bobs = { id: ID, reporter: { id: "ann", name: "ANN" }, reported: { id: "bob", name: "BOB" }, reason: "He is rude", at: NOW, closedAt: null };
+        const all = await page();
+        expect(all).toEqual([{ ...bobs, reported: { id: "cat", name: "CAT" }, reason: "rude", at: NOW + 1 }, bobs]);
+        expect([await page(false, 1), await page(false, 1, 1), await page(true), await letters.openReports()]).toEqual([all.slice(0, 1), all.slice(1), [], 2]);
+        const { id } = all[1]!;
+        expect(await letters.findReport(id)).toEqual({ ...bobs, letters: [{ by: "reporter", at: NOW, text: "Hello" }, { by: "reported", at: NOW, text: "Go away" }] });
+
+        expect(await letters.closeReport({ reportId: id, reason: "seen" }, NOW + 2)).toEqual({ isNew: true });
+        expect([await page(), await page(true), await letters.openReports()]).toEqual([all.slice(0, 1), [{ ...bobs, closedAt: NOW + 2 }], 1]);
+        expect(await letters.findReport("nothing")).toBeUndefined();
+      });
+
+      it("a report names people as they are called now, and one whose account is gone as they were called then", async () => {
+        await report("ann", await talk("ann", "bob", ["Hello"]));
+        await query("UPDATE users SET username = 'Annie' WHERE id = 'ann'");
+        await storage.hardDeleteUser("bob");
+        const { id } = (await page())[0]!;
+        for (const one of [(await page())[0], await letters.findReport(id)]) expect(one).toMatchObject({ reporter: { id: "ann", name: "Annie" }, reported: { id: null, name: "BOB" } });
+      });
+
+      it("a report is closed once, also by two at the same moment, with one entry in the audit log and no word of the letters or of the player in it", async () => {
+        await report("ann", await talk("ann", "bob", ["My secret"]), { reason: "His secret" });
+        const { id } = (await page())[0]!;
+        const close = (reason: string, at: number) => letters.closeReport({ reportId: id, reason, ip: "10.0.0.9" }, at);
+        await warmUp();
+        expect((await Promise.all([close("Warned", NOW + 1), close("Warned", NOW + 1)])).map((one) => one?.isNew).sort()).toEqual([false, true]);
+        expect(await close("Banned", NOW + 2)).toEqual({ isNew: false });
+        expect([(await page(true))[0]!.closedAt, await letters.closeReport({ reportId: "nothing", reason: "Warned" }, NOW)]).toEqual([NOW + 1, undefined]);
+        const log = await query("SELECT action, target_type, target_id, summary, ip FROM admin_audit_log");
+        expect(log).toEqual([{ action: "letter_report.close", target_type: "letter_report", target_id: id, summary: "Closed ANN's report of BOB: Warned", ip: "10.0.0.9" }]);
+        expect(JSON.stringify(await query("SELECT * FROM admin_audit_log"))).not.toContain("secret");
+      });
+
+      it("the sums of an account are numbers of its talks, its own letters, and reports by it and of it", async () => {
+        const none = { talks: 0, written: 0, reportsMade: 0, reportsOfIt: 0 };
+        expect(await letterSums(storage, "ann")).toEqual(none);
+        const threadId = await talk("ann", "bob", ["1", "2", "3"]);
+        await talk("cat", "ann", ["Hi"]);
+        for (const [n, who] of ["ann", "bob", "ann"].entries()) {
+          await report(who, threadId, { at: NOW + n });
+          if (n === 0) await letters.closeReport({ reportId: (await page())[0]!.id, reason: "seen" }, NOW);
+        }
+        expect([await letterSums(storage, "ann"), await letterSums(storage, "bob"), await letterSums(storage, "cat")]).toEqual([
+          { talks: 2, written: 2, reportsMade: 2, reportsOfIt: 1 },
+          { talks: 1, written: 1, reportsMade: 1, reportsOfIt: 2 },
+          { ...none, talks: 1, written: 1 }
+        ]);
+      });
+
       it("what is too old is cleared away: letters with the talks they leave empty, meetings, and reports by the day they were closed", async () => {
         const end = NOW + 90 * DAY;
         const goesOn = await talk("ann", "bob", ["Old", "Old too"]);
@@ -9205,7 +9262,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
             letters.readUpTo(reader, 1, NOW),
             letters.read(reader, { before: null, limit: 9 }, NOW),
             report("ann", thread.id),
-            letters.report(reader, { reason: "rude", note: null }, NOW),
+            letters.report(reader, { reason: "rude" }, NOW),
             letters.meet(["cat", dan, "ann"], NOW),
             letters.setLettersFrom(dan, "none"),
             letters.between("ann", dan, NOW)

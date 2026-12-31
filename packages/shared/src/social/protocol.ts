@@ -52,6 +52,10 @@ const unreadSchema = z.object({
 const teamUnread = z.object({ team: waiting, teamRequests: waiting }).optional().catch(undefined);
 export type TeamUnread = NonNullable<z.infer<typeof teamUnread>>;
 
+/** The same of their letters: those not read yet, and strangers' first letters that wait for a yes. */
+const lettersUnread = z.object({ letters: waiting, requests: waiting }).optional().catch(undefined);
+export type LettersUnread = NonNullable<z.infer<typeof lettersUnread>>;
+
 const aboutRequest = { type: z.literal("SOCIAL_TEAM_REQUEST"), requestId: z.string(), notice, unread: teamUnread };
 
 export const serverMessageSchema = z.discriminatedUnion("type", [
@@ -109,9 +113,9 @@ export const serverMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("SOCIAL_TEAM_READ"), seq: readUpTo, unread: teamUnread }),
 
   /** Both hear of a letter, the one who wrote it on every device. */
-  z.object({ type: z.literal("SOCIAL_LETTER"), letter: letterSchema, thread: threadRowSchema, notice }),
-  /** A talk was accepted, declined, blocked or read. */
-  z.object({ type: z.literal("SOCIAL_THREAD"), thread: threadRowSchema }),
+  z.object({ type: z.literal("SOCIAL_LETTER"), letter: letterSchema, thread: threadRowSchema, notice, unread: lettersUnread }),
+  /** A talk was accepted, declined or read, or the reader has blocked the other one or has taken that back. */
+  z.object({ type: z.literal("SOCIAL_THREAD"), thread: threadRowSchema, unread: lettersUnread }),
 
   /** Every part that is off now. */
   z.object({ type: z.literal("SOCIAL_SWITCHES"), off: readable(z.string()) })
@@ -132,6 +136,8 @@ export function unreadAfter(unread: Unread, message: ServerMessage): Unread {
     case "SOCIAL_TEAM_REQUEST":
     case "SOCIAL_TEAM_CHANGED":
     case "SOCIAL_TEAM_READ":
+    case "SOCIAL_LETTER":
+    case "SOCIAL_THREAD":
       return { ...unread, ...message.unread };
     default:
       return unread;

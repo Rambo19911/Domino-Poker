@@ -8,7 +8,7 @@ const MINUTE = 60_000;
 
 /** A message in a few words, with `!` where it is a notice, and then the numbers it brings: lines that are new, and requests that wait. */
 function inShort(message: social.ServerMessage): string {
-  const numbers = "unread" in message && message.unread !== undefined ? ` ${message.unread.team}/${message.unread.teamRequests}` : "";
+  const numbers = "unread" in message && message.unread !== undefined && "team" in message.unread ? ` ${message.unread.team}/${message.unread.teamRequests}` : "";
   const mark = "notice" in message && message.notice ? "!" : "";
   switch (message.type) {
     case "SOCIAL_STATE":

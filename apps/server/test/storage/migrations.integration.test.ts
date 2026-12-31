@@ -447,7 +447,7 @@ describeIfPostgres("runMigrations on PostgreSQL", () => {
       [{ id: "u" }],
       [{ text: "Hi" }],
       [{ user_id: "bob", other_id: "cat" }],
-      [{ id: "r", reporter_id: null, reported_id: "bob", reason: "rude", note: null, copy: [{ text: "Hello" }], created_at: at, closed_at: null }]
+      [{ id: "r", reporter_id: null, reported_id: "bob", reason: "rude", copy: [{ text: "Hello" }], created_at: at, closed_at: null }]
     ]);
   });
 

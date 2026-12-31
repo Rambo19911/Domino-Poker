@@ -1,8 +1,8 @@
-import { LETTERS_CONFIG, type LetterRefusal, type Letters, type LettersFrom, type MayWrite, type PublicKey, type social, type Talk } from "@domino-poker/shared";
+import { LETTERS_CONFIG, type LetterRefusal, type Letters, type LettersFrom, type MayWrite, type PublicKey, type Reported, type social, type Talk } from "@domino-poker/shared";
 
 import type { ChatModerationService } from "../admin/ChatModerationService.js";
 import { failureKind } from "../cup/failureKind.js";
-import type { LettersUnread, SocialHub } from "../social/SocialHub.js";
+import type { SocialHub } from "../social/SocialHub.js";
 import type { LetterStore, NewLetter, TalkReader, Written } from "../storage/LetterStore.js";
 import type { ProfileStore } from "../storage/ProfileStore.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
@@ -10,11 +10,11 @@ import { FirstLetters } from "./FirstLetters.js";
 import { mayWrite } from "./mayWrite.js";
 
 export interface LetterServiceOptions {
-  readonly store: Pick<LetterStore, "between" | "write" | "list" | "read" | "readUpTo" | "answer" | "lettersFrom" | "setLettersFrom">;
+  readonly store: Pick<LetterStore, "between" | "write" | "list" | "talkOf" | "read" | "readUpTo" | "answer" | "report" | "lettersFrom" | "setLettersFrom">;
   readonly accounts: Pick<ProfileStore, "getProfileByKey">;
   /** The words the chats mask. */
   readonly words: Pick<ChatModerationService, "filter">;
-  readonly hub: Pick<SocialHub, "isOnline" | "tellOfLetters">;
+  readonly hub: Pick<SocialHub, "isOnline" | "toUser">;
   readonly clock: Clock;
   readonly log: (line: string) => void;
 }
@@ -57,7 +57,7 @@ export class LetterService {
   }
 
   /** What waits for an account (`SocialHubOptions.lettersWait`). */
-  async waits(userId: string): Promise<LettersUnread> {
+  async waits(userId: string): Promise<social.LettersUnread> {
     return unreadIn(await this.options.store.list(userId, this.options.clock()));
   }
 
@@ -106,9 +106,23 @@ export class LetterService {
     return answered && { thread: answered.thread };
   }
 
+  /** The player tells the administrator of a talk. The other one does not hear of it. `undefined`: they have no such talk. */
+  async report(reader: TalkReader, reason: string): Promise<Reported | undefined> {
+    const answer = await this.options.store.report(reader, { reason }, this.options.clock());
+    return answer && { answer };
+  }
+
   /** Who may write to the player from now on. */
   async choose(me: string, from: LettersFrom): Promise<{ readonly from: LettersFrom } | "gone"> {
     return (await this.options.store.setLettersFrom(me, from)) ? { from } : "gone";
+  }
+
+  /** The player has blocked the other one, or has taken it back: the talk of the two leaves the player's list, or is on it again. The other one hears nothing. */
+  blockChanged(me: string, other: string): void {
+    this.inTurn(async () => {
+      const talk = await this.options.store.talkOf(me, other, this.options.clock());
+      if (talk !== undefined) await this.say(me, talk);
+    });
   }
 
   /** The words of a letter, if the reader is one of its two. */
@@ -138,29 +152,34 @@ export class LetterService {
     }
   }
 
-  /** Nobody waits for the telling. One after another, for what is told last has to be the newest. */
   private tell(reader: string, thread: social.ThreadRow, news?: Letter & { readonly notice: boolean }): void {
+    this.inTurn(() => this.say(reader, thread, news));
+  }
+
+  /** Nobody waits for the telling. One after another, for what is told last has to be the newest. */
+  private inTurn(telling: () => Promise<void>): void {
     this.told = this.told
-      .then(() => this.say(reader, thread, news))
+      .then(telling)
       .catch((error: unknown) => this.options.log(`[letters] somebody was not told of a letter (${failureKind(error)})`));
   }
 
   /** What `reader` is told is read from their own list, with the number of all that waits there. */
-  private async say(reader: string, { id, ...before }: social.ThreadRow, news: (Letter & { readonly notice: boolean }) | undefined): Promise<void> {
+  private async say(reader: string, { id, ...before }: social.ThreadRow, news?: Letter & { readonly notice: boolean }): Promise<void> {
     const { hub, store, clock } = this.options;
     if (!hub.isOnline(reader)) return;
     const rows = await store.list(reader, clock());
     const thread = rows.find((row) => row.id === id);
-    if (news === undefined) hub.tellOfLetters(reader, { type: "SOCIAL_THREAD", thread: thread ?? { ...before, id, state: "gone", unread: 0 } }, unreadIn(rows));
+    const unread = unreadIn(rows);
+    if (news === undefined) hub.toUser(reader, { type: "SOCIAL_THREAD", thread: thread ?? { ...before, id, state: "gone", unread: 0 }, unread });
     // Off the list: they have just blocked its writer.
-    else if (thread !== undefined) hub.tellOfLetters(reader, { type: "SOCIAL_LETTER", ...news, thread }, unreadIn(rows));
+    else if (thread !== undefined) hub.toUser(reader, { type: "SOCIAL_LETTER", ...news, thread, unread });
   }
 }
 
 const asks = ({ state }: social.ThreadRow): boolean => state === "asks";
 
 /** A stranger's first letter is a request until it is answered, whether it was read or not. */
-const unreadIn = (rows: readonly social.ThreadRow[]): LettersUnread => ({
+const unreadIn = (rows: readonly social.ThreadRow[]): social.LettersUnread => ({
   letters: rows.filter((row) => !asks(row)).reduce((sum, { unread }) => sum + unread, 0),
   requests: rows.filter(asks).length
 });

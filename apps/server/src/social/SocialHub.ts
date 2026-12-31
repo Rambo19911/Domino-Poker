@@ -18,9 +18,6 @@ export interface Ties {
 /** Everybody who may see an account, and whom it may see, by the account's id; without itself. */
 export type Circle = ReadonlyMap<string, Ties>;
 
-/** Letters that were not read yet, and strangers' first letters that wait for an answer. */
-export type LettersUnread = Pick<social.Unread, "letters" | "requests">;
-
 export interface SocialHubOptions {
   /** Asked once when an account comes and once for each `circleChanged`, one account at a time. */
   readonly circleOf: (userId: string) => Promise<Circle>;
@@ -28,8 +25,8 @@ export interface SocialHubOptions {
   readonly asksFor?: ((userId: string) => Promise<number>) | undefined;
   /** What waits for the account in its team. As `asksFor`: every change after that has to come with a message of the team. */
   readonly teamWaits?: ((userId: string) => Promise<social.TeamUnread | undefined>) | undefined;
-  /** What waits for the account of its letters. Every change after that has to come by `tellOfLetters`. */
-  readonly lettersWait?: ((userId: string) => Promise<LettersUnread | undefined>) | undefined;
+  /** What waits for the account of its letters. As `asksFor`: every change after that has to come with a message about letters. */
+  readonly lettersWait?: ((userId: string) => Promise<social.LettersUnread | undefined>) | undefined;
   /** Where everybody sits who sits at a table, by the public key. Asked now and then while anybody is online; without it nobody sits. */
   readonly placesOf?: (() => ReadonlyMap<PublicKey, social.Place>) | undefined;
   /** An account has come, or has gone. Nobody waits for what is done then, and it may not throw. */
@@ -51,13 +48,6 @@ const PLACES_EVERY_MS = 2_000;
 
 const NOTHING_WAITS: social.Unread = { letters: 0, requests: 0, team: 0, teamRequests: 0, friends: 0 };
 
-type LetterNews = Extract<social.ServerMessage, { type: "SOCIAL_LETTER" | "SOCIAL_THREAD" }>;
-/** `waits`: what waits of the letters after it, which the message itself does not say. */
-interface News {
-  readonly message: social.ServerMessage;
-  readonly waits?: LettersUnread | undefined;
-}
-
 /** An account that is online. */
 interface Present {
   readonly userId: string;
@@ -76,7 +66,7 @@ interface Present {
   /** What waits for it, as its pages were told last: a page that comes later is told the same. */
   unread: social.Unread;
   /** News that wait until the circle is known, for the first message says who of it is online. `undefined`: it is known. */
-  held: News[] | undefined;
+  held: social.ServerMessage[] | undefined;
   /** The database failed to give its circle, and is left alone with it until then. */
   askAgainAt: number;
   readonly patience: TurnTimerScheduler;
@@ -146,12 +136,12 @@ export class SocialHub implements SocialListener {
 
   /** To every page of the account; nobody is told later what they missed. */
   toUser(userId: string, message: social.ServerMessage): void {
-    this.tellUser(userId, { message });
-  }
-
-  /** As `toUser`, with what waits of the letters from now on: a page that comes later is told that. */
-  tellOfLetters(userId: string, message: LetterNews, waits: LettersUnread): void {
-    this.tellUser(userId, { message, waits });
+    const one = this.present.get(userId);
+    if (one?.held !== undefined) {
+      one.held.push(message);
+    } else if (one !== undefined) {
+      send(one, message);
+    }
   }
 
   toUsers(userIds: Iterable<string>, message: social.ServerMessage): void {
@@ -176,7 +166,7 @@ export class SocialHub implements SocialListener {
   /** `off`: every part of the game that is off now. To everybody at once, for the line itself may be closed next. */
   switched(off: readonly string[]): void {
     for (const one of this.present.values()) {
-      send(one, { message: { type: "SOCIAL_SWITCHES", off } });
+      send(one, { type: "SOCIAL_SWITCHES", off });
     }
   }
 
@@ -191,15 +181,6 @@ export class SocialHub implements SocialListener {
     }
     this.present.clear();
     await Promise.all([written, this.reading.stop(), this.visits.stop(), this.places.stop()]);
-  }
-
-  private tellUser(userId: string, news: News): void {
-    const one = this.present.get(userId);
-    if (one?.held !== undefined) {
-      one.held.push(news);
-    } else if (one !== undefined) {
-      send(one, news);
-    }
   }
 
   private come({ userId, publicKey }: SocialLink): Present {
@@ -309,7 +290,7 @@ export class SocialHub implements SocialListener {
     }
     const { held } = one;
     one.held = undefined;
-    [{ message: this.stateOf(one) }, ...held].forEach((news) => send(one, news));
+    [this.stateOf(one), ...held].forEach((message) => send(one, message));
   }
 
   private stateOf(one: Present): social.ServerMessage {
@@ -394,13 +375,13 @@ const isSame = (one: Ties | undefined, other: Ties): boolean => one?.friend === 
 /** Who has not had the first message yet reads it all there. */
 function tell(one: Present, changes: readonly social.PersonState[]): void {
   if (one.held === undefined && changes.length > 0) {
-    send(one, { message: { type: "SOCIAL_PRESENCE", changes } });
+    send(one, { type: "SOCIAL_PRESENCE", changes });
   }
 }
 
 /** A page that has fallen too far behind leaves `links` before its `send` returns; a set can be gone over all the same. */
-function send(one: Present, { message, waits }: News): void {
-  one.unread = { ...social.unreadAfter(one.unread, message), ...waits };
+function send(one: Present, message: social.ServerMessage): void {
+  one.unread = social.unreadAfter(one.unread, message);
   for (const link of one.links) {
     link.send(message);
   }

@@ -79,6 +79,8 @@ describe.each([
     let isBonusOn: boolean;
     /** For whom something was said to wait, and how much. */
     let laid: string[];
+    /** Whose block of whom was said to be new, or over. */
+    let blocks: string[];
     /** What happens to the next reading of somebody's lists before its answer is given, once. */
     let beforeLists: (() => Promise<void>) | undefined;
     let logged: string[];
@@ -91,7 +93,7 @@ describe.each([
       clock = new FakeClock(NOW);
       isBonusOn = true;
       beforeLists = undefined;
-      [logged, sent, laid] = [[], [], []];
+      [logged, sent, laid, blocks] = [[], [], [], []];
       names.clear();
       const log = (line: string): void => void logged.push(line);
       const friends = new FriendStore(storage);
@@ -125,7 +127,7 @@ describe.each([
         mayStartGame: () => true,
         clock: clock.now
       });
-      const service = new FriendService({ db, accounts: storage, games: storage, hub, calls, isBonusOn: () => isBonusOn, onLaid: (bonuses) => bonuses.forEach(({ userId, coins }) => laid.push(`${userId.replace("account-", "")} ${coins}`)), clock: clock.now, log });
+      const service = new FriendService({ db, accounts: storage, games: storage, hub, calls, isBonusOn: () => isBonusOn, onLaid: (bonuses) => bonuses.forEach(({ userId, coins }) => laid.push(`${userId.replace("account-", "")} ${coins}`)), onBlock: (...who) => blocks.push(who.join(" ").replaceAll("account-", "")), clock: clock.now, log });
       const auth = {
         resolveToken: async (token: string) => {
           const user = await storage.getUserById(idOf(token));
@@ -323,6 +325,14 @@ describe.each([
         const [bens, anns] = await newsOf(ben, ann);
         expect([bens!.filter((news) => news.includes("asked")), bens!.at(-1), anns]).toEqual([["ann asked, 1 ask"], "ann gone, 0 ask", ["ben gone, 0 ask"]]);
       });
+    });
+
+    it("a block and its end are passed on, whoever the two were to each other, and nothing else is", async () => {
+      await befriend("ann", "ben");
+      expect([await deed("ann", "unblock", "ben"), await deed("ann", "remove", "ben")]).toEqual(["409 gone", "removed"]);
+      expect(blocks).toEqual([]);
+      expect([await deed("ann", "block", "ben"), await deed("ann", "ask", "ben"), await deed("ann", "unblock", "ben"), await deed("ann", "unblock", "ben")]).toEqual(["blocked", "409 you_blocked", "unblocked", "409 gone"]);
+      expect(blocks).toEqual(["ann ben", "ann ben"]);
     });
 
     describe("somebody who has blocked me", () => {

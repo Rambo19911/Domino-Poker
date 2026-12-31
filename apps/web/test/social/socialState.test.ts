@@ -21,6 +21,13 @@ describe("the numbers beside the signs", () => {
     expect(numbersAfter(first, { type: "SOCIAL_TEAM_READ", seq: 8, unread }, { type: "SOCIAL_FRIEND", kind: "asked", player: ann, waiting: 6 })).toEqual({ ...expected, friends: 6 });
   });
 
+  it("those of letters are what the last letter or the last news of a talk says", () => {
+    const thread: social.ThreadRow = { id: "t", with: ann, state: "open", last: { at: 1, mine: false, text: "Hello" }, unread: 9, readSeq: 0 };
+    const letter: social.ServerMessage = { type: "SOCIAL_LETTER", letter: { seq: 1, at: 1, mine: false, text: "Hello" }, thread, notice: true, unread: { letters: 9, requests: 2 } };
+    expect(numbersAfter(first, letter)).toEqual({ ...first.unread, letters: 9 });
+    expect(numbersAfter(first, letter, { type: "SOCIAL_THREAD", thread, unread: { letters: 0, requests: 1 } })).toEqual({ ...first.unread, letters: 0, requests: 1 });
+  });
+
   it("stay as they were when a server does not say them, and are not known before its first word", () => {
     expect(numbersAfter(first, { type: "SOCIAL_TEAM_READ", seq: 8 })).toEqual(first.unread);
     expect(numbersAfter({ type: "SOCIAL_TEAM_READ", seq: 8, unread: { team: 0, teamRequests: 0 } })).toBeUndefined();

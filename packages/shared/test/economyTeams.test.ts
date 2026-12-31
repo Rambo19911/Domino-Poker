@@ -90,6 +90,7 @@ describe("the numbers that are not coins", () => {
       strangersADay: 10,
       pageLetters: 50,
       reportedLetters: 20,
+      reasonLength: 200,
       reportKeptDays: 90
     });
   });

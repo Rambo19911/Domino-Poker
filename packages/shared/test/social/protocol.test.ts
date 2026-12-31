@@ -248,8 +248,19 @@ describe("the numbers of what waits", () => {
     }
   });
 
+  it("those of letters come with each letter and with every news of a talk, and stay where a server does not say them", () => {
+    const waits = { letters: 4, requests: 0 };
+    for (const type of ["SOCIAL_LETTER", "SOCIAL_THREAD"]) {
+      expect(about(type).length).toBeGreaterThan(0);
+      for (const news of about(type)) {
+        expect(after(read({ ...news, unread: waits })!), type).toEqual({ ...before, ...waits });
+        for (const unsaid of [undefined, 4]) expect(after(read({ ...news, unread: unsaid })!), type).toEqual(before);
+      }
+    }
+  });
+
   it("nothing else changes them", () => {
-    for (const type of ["SOCIAL_PRESENCE", "SOCIAL_CALL", "SOCIAL_PARCEL", "SOCIAL_COINS", "SOCIAL_LETTER", "SOCIAL_THREAD", "SOCIAL_SWITCHES"]) expect(after(about(type)[0]!), type).toEqual(before);
+    for (const type of ["SOCIAL_PRESENCE", "SOCIAL_CALL", "SOCIAL_PARCEL", "SOCIAL_COINS", "SOCIAL_SWITCHES"]) expect(after(about(type)[0]!), type).toEqual(before);
   });
 });
 

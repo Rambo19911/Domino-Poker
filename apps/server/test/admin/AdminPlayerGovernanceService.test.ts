@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AdminAuditService } from "../../src/admin/AdminAuditService.js";
 import { AdminPlayerGovernanceService } from "../../src/admin/AdminPlayerGovernanceService.js";
 import { FriendStore } from "../../src/storage/FriendStore.js";
+import { LetterStore } from "../../src/storage/LetterStore.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { TeamChatStore } from "../../src/storage/TeamChatStore.js";
 import { TeamStore, type Farewell } from "../../src/storage/TeamStore.js";
@@ -207,6 +208,27 @@ describe("AdminPlayerGovernanceService", () => {
       expect(await new AdminPlayerGovernanceService(storage, wallet, audit, () => now).deletePlayer("bob", {})).toBe("deleted");
       expect(await storage.getUserById("bob")).toBeUndefined();
     });
+  });
+
+  it("the export has numbers of the letters and of the reports, and not a word anybody wrote; the backup of a deletion holds the same", async () => {
+    await storage.createUser({ id: "bob", username: "Bob", usernameNorm: "bob", passwordHash: SECRET_HASH, avatar: "avatar-01", createdAt: 1, updatedAt: 1 });
+    const letters = new LetterStore(storage);
+    let threadId = "";
+    for (const [n, [from, to]] of ([["u-1", "bob"], ["bob", "u-1"], ["u-1", "bob"]] as const).entries()) {
+      const written = await letters.write({ from, to, as: "open", sentId: `${n}`, text: `secret words ${n}` }, now);
+      if (typeof written === "string") throw new Error(written);
+      threadId = written.thread.id;
+    }
+    await letters.report({ userId: "u-1", threadId }, { reason: "secret reason" }, now);
+    const svc = new AdminPlayerGovernanceService(storage, wallet, audit, () => now);
+    const sums = { talks: 1, written: 2, reportsMade: 1, reportsOfIt: 0 };
+    const data = await svc.exportPlayer("u-1");
+    expect(data!.letters).toEqual(sums);
+    expect((await svc.exportPlayer("bob"))!.letters).toEqual({ ...sums, written: 1, reportsMade: 0, reportsOfIt: 1 });
+    expect(await svc.deletePlayer("u-1", {})).toBe("deleted");
+    const [backup] = (await storage.listAdminAudit(1, 0)).map(({ diff }) => diff as { snapshot: { letters: unknown } });
+    expect(backup!.snapshot.letters).toEqual(sums);
+    expect(JSON.stringify([data, backup])).not.toContain("secret");
   });
 
   it("aborts the delete (user survives) if the audit snapshot write fails", async () => {

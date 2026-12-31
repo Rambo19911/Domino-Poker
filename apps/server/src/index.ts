@@ -16,6 +16,7 @@ import { BanService } from "./admin/BanService.js";
 import { ChatModerationService } from "./admin/ChatModerationService.js";
 import { isAdminStore, type BanRecord } from "./admin/AdminStore.js";
 import { createAdminHandler } from "./admin/adminRoutes.js";
+import { createAdminLetterHandler } from "./admin/adminLetterRoutes.js";
 import { createAdminTeamHandler } from "./admin/adminTeamRoutes.js";
 import { AuthService, type BanInfo } from "./auth/AuthService.js";
 import { isAuthStore } from "./auth/AuthStore.js";
@@ -914,8 +915,9 @@ const server = createHealthHttpServer({
           })
         ]
       : []),
-    // Teams in the admin's panel: before the rest of it, which claims everything under /admin/.
+    // Teams and reported letters in the admin's panel: before the rest of it, which claims everything under /admin/.
     ...(adminAuth && teams ? [createAdminTeamHandler({ adminAuth, house: teams.house, webOrigins: config.admin.webOrigins, dev: config.nodeEnv !== "production" })] : []),
+    ...(adminAuth && adminAudit ? [createAdminLetterHandler({ adminAuth, letters: letterStore, audit: adminAudit, clock, webOrigins: config.admin.webOrigins, dev: config.nodeEnv !== "production" })] : []),
     // Admin panelis (`/admin/*`) — tikai ja admin iespējots (parole + e-pasts + admin-store).
     ...(adminAuth &&
     adminAudit &&
@@ -1127,6 +1129,9 @@ const server = createHealthHttpServer({
               calls,
               isBonusOn: () => switches.isOn("inviteBonus"),
               onLaid: (bonuses) => inviteBonuses?.laid(bonuses),
+              onBlock: (blocker, other) => {
+                if (switches.isOn("letters")) letters?.blockChanged(blocker, other);
+              },
               clock,
               log: (line) => console.error(line)
             }),

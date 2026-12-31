@@ -1,12 +1,14 @@
 import type { AddressInfo } from "node:net";
 
-import { LETTERS_CONFIG, lettersSchema, sentLetterSchema, talkSchema, threadSchema, type LettersFrom, type PublicKey, type social } from "@domino-poker/shared";
+import { LETTERS_CONFIG, lettersSchema, reportedSchema, sentLetterSchema, talkSchema, threadSchema, type LettersFrom, type PublicKey, type social } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { ChatTranslationService } from "../../src/chat/ChatTranslationService.js";
 import { createChatTranslateHandler } from "../../src/chat/chatTranslateRoutes.js";
 import { PrivateTranslation } from "../../src/chat/privateTranslate.js";
 import { SaidTexts } from "../../src/chat/SaidTexts.js";
+import { FriendService } from "../../src/friends/FriendService.js";
+import { createFriendHandler } from "../../src/friends/friendRoutes.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
 import { createLetterHandler } from "../../src/letters/letterRoutes.js";
 import { LetterService } from "../../src/letters/LetterService.js";
@@ -29,7 +31,7 @@ const NOW = 1_800_000_000_000;
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-const { strangersADay, letterLength, pageLetters } = LETTERS_CONFIG;
+const { strangersADay, letterLength, pageLetters, reasonLength } = LETTERS_CONFIG;
 const NOBODY = "0123456789abcdef0123456789abcdef";
 
 const PEOPLE = ["ann", "ben", "cid"] as const;
@@ -111,6 +113,10 @@ describe.each([
           return user && { id: user.id, publicKey: user.publicKey, username: user.username, avatar: user.avatar, avatarVersion: user.updatedAt };
         }
       };
+      const friendService = new FriendService({
+        db: storage, accounts: storage, games: storage, hub, calls: { call: () => "offline" }, isBonusOn: () => false, onLaid: () => undefined,
+        onBlock: (blocker, other) => service.blockChanged(blocker, other), clock: clock.now, log
+      });
       const translation = new ChatTranslationService({
         translator: {
           translateText: async ({ text, targetLanguage }) => {
@@ -124,6 +130,7 @@ describe.each([
       server = createHealthHttpServer({
         apiHandlers: [
           createChatTranslateHandler({ translation, rateLimitPerMinute: 100, isChatText: (text) => said.has(text), trustProxy: true, ...common }),
+          createFriendHandler({ auth, service: friendService, trustProxy: true, ...common }),
           createLetterHandler({ auth, service, translation: new PrivateTranslation({ service: translation, isOn: () => true, maxKept: 100, log }), isOn: () => isOn, ...common })
         ]
       });
@@ -193,6 +200,8 @@ describe.each([
     /** A page of the account on the social line. */
     const come = async (who: Name) => {
       const heard: social.ServerMessage[] = [];
+      /** What waits, as each message about letters says it. */
+      const told: unknown[] = [];
       const link: SocialLink = {
         id: `page ${heard.length}`,
         userId: idOf(who),
@@ -200,13 +209,14 @@ describe.each([
         name: who,
         send: (message) => {
           heard.push(message);
+          if (message.type === "SOCIAL_LETTER" || message.type === "SOCIAL_THREAD") told.push(message.unread);
           sent.push({ what: `${message.type} to ${who}`, text: JSON.stringify(message) });
         }
       };
       hub.connected(link);
       await expect.poll(() => heard.length).toBeGreaterThan(0);
       const state = heard.shift() as Extract<social.ServerMessage, { type: "SOCIAL_STATE" }>;
-      return { heard, waiting: { letters: state.unread.letters, requests: state.unread.requests } };
+      return { heard, told, waiting: { letters: state.unread.letters, requests: state.unread.requests } };
     };
     type Page = Awaited<ReturnType<typeof come>>;
     const inWords = (message: social.ServerMessage): string => {
@@ -368,6 +378,33 @@ describe.each([
         expect((await lists("ben")).threads).toEqual([]);
       });
 
+      it("a block takes the talk off every page of who gave it, with what waited in it, and a block taken back brings it again; the other one hears nothing", async () => {
+        await met(...PEOPLE);
+        const toBen = await talkOf("ann", "ben", "Hello");
+        await answer("ben", toBen, true);
+        await talkOf("cid", "ben", "May I?");
+        const [ann, ben, bensPhone, cid] = [await come("ann"), await come("ben"), await come("ben"), await come("cid")];
+        const press = async (deed: "block" | "unblock", other: Name) => expect((await request("ben", "POST", `/friends/${deed}`, { player: await keyOf(other) }))[0]).toBe(200);
+        const talks = async () => (await newsOf(ann, ben, bensPhone, cid)).map((news) => news.filter((one) => one.startsWith("talk")));
+
+        await press("block", "ann");
+        await press("block", "cid");
+        const gone = ["talk; ann gone 0: them, Hello", "talk; cid gone 0: them, May I?"];
+        expect(await talks()).toEqual([[], gone, gone, []]);
+        await press("unblock", "ann");
+        await press("unblock", "cid");
+        const back = ["talk; ann open 1: them, Hello", "talk; cid asks 1: them, May I?"];
+        expect(await talks()).toEqual([[], back, back, []]);
+        const [both, noAnn, none] = [{ letters: 1, requests: 1 }, { letters: 0, requests: 1 }, { letters: 0, requests: 0 }];
+        expect([ben.waiting, ben.told, (await come("ben")).waiting]).toEqual([both, [noAnn, none, { letters: 1, requests: 0 }, both], both]);
+      });
+
+      it("a block between two without a talk is no news of letters", async () => {
+        const ben = await come("ben");
+        await request("ben", "POST", "/friends/block", { player: await keyOf("ann") });
+        expect([(await newsOf(ben)).flat().filter((one) => one.startsWith("talk")), ben.told]).toEqual([[], []]);
+      });
+
       it("a letter that comes just as its writer is blocked shows no notice of itself", async () => {
         await befriend("ann", "ben");
         const [ann, ben] = [await come("ann"), await come("ben")];
@@ -437,6 +474,8 @@ describe.each([
         await answer("ben", (await talk("ben", "cid")).thread!.id, false);
         await newsOf(ben);
         expect((await come("ben")).waiting).toEqual({ letters: 1, requests: 0 });
+        // A page that was there all the time was told the same.
+        expect(ben.told).toEqual([{ letters: 2, requests: 1 }, { letters: 1, requests: 1 }, { letters: 1, requests: 0 }]);
         expect((await come("ann")).waiting).toEqual({ letters: 0, requests: 0 });
       });
 
@@ -507,8 +546,43 @@ describe.each([
       });
     });
 
+    describe("a report", () => {
+      const report = (who: Name, threadId: string, reason: unknown = "He is rude") => asked(reportedSchema, who, "POST", "/letters/report", { threadId, reason });
+      const kept = async () => (await store.listReports({ isClosed: false, limit: 9, offset: 0 })).map(({ reporter, reported, reason }) => `${reporter.name} of ${reported.name}: ${reason}`);
+
+      it("is made by one of the two alone: to an outsider the talk is not there", async () => {
+        await befriend("ann", "ben");
+        const threadId = await talkOf("ann", "ben", "Hello");
+        expect([await report("cid", threadId), await report("ben", "no-such-talk")]).toEqual(["404 not_found", "404 not_found"]);
+        expect(await kept()).toEqual([]);
+        expect([await report("ann", threadId), await report("ben", threadId)]).toEqual([{ answer: "reported" }, { answer: "reported" }]);
+      });
+
+      it("goes to the administrator once until it is closed, in the player's own words, and the other one hears nothing", async () => {
+        await befriend("ann", "ben");
+        const threadId = await talkOf("ann", "ben", "Hello");
+        const [ann, ben] = [await come("ann"), await come("ben")];
+        const before = [await lists("ann"), await talk("ann", "ben")];
+        // Not masked: whoever quotes a bad word has to be understood.
+        expect(await report("ben", threadId, "  A bad word, every day ")).toEqual({ answer: "reported" });
+        expect(await report("ben", threadId, "Once more")).toEqual({ answer: "already" });
+        expect(await kept()).toEqual(["ben of ann: A bad word, every day"]);
+        expect(await newsOf(ann, ben)).toEqual([[], []]);
+        expect([await lists("ann"), await talk("ann", "ben")]).toEqual(before);
+      });
+
+      it("says something, in up to 200 characters as a player counts them", async () => {
+        await befriend("ann", "ben");
+        const threadId = await talkOf("ann", "ben", "Hello");
+        const longest = "\u{1F600}".repeat(reasonLength);
+        for (const reason of [`${longest}a`, "", "  ", "a\0b", 1, null]) expect(await report("ben", threadId, reason)).toBe("400 invalid_input");
+        expect(await report("ben", threadId, longest)).toEqual({ answer: "reported" });
+        expect(reasonLength).toBe(200);
+      });
+    });
+
     describe("who may not, and what goes wrong", () => {
-      const POSTS = ["send", "read", "answer", "settings", "translate"];
+      const POSTS = ["send", "read", "answer", "settings", "translate", "report"];
 
       it("a guest and an unknown token are let into nothing", async () => {
         for (const who of [null, "nobody"]) {
@@ -532,6 +606,7 @@ describe.each([
         expect([await send("ann", "ben", "Hello"), await read("ben", threadId, 1)]).toEqual(["503 switched_off", "503 switched_off"]);
         for (const path of ["/letters", `/letters/with/${await keyOf("ben")}`]) expect(await request("ann", "GET", path)).toEqual([503, { error: "switched_off" }]);
         expect(await request("ben", "POST", "/letters/translate", { threadId, seq: 1, targetLanguage: "lv" })).toEqual([503, { error: "switched_off" }]);
+        expect(await request("ben", "POST", "/letters/report", { threadId, reason: "He is rude" })).toEqual([503, { error: "switched_off" }]);
         isOn = true;
         expect((await lists("ben")).threads).toEqual(["ann open 1: them, Hello"]);
       });
