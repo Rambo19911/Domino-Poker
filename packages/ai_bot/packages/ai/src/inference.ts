@@ -86,17 +86,8 @@ function applyTrickObservations(constraints: Constraints, trick: PlayEvent[]): v
     const event = trick[index] as PlayEvent;
     const playedTrumpRank = TRUMP_RANK[event.move.tile] as number;
 
-    if (leadIsTrump) {
-      if (playedTrumpRank === -1) {
-        constraints.possible[event.seat] &= ~TRUMP_MASK;
-      } else if (playedTrumpRank < maxTrumpRank) {
-        constraints.possible[event.seat] &= ~(TRUMP_STRONGER_THAN[maxTrumpRank] as number);
-      }
-
-      if (playedTrumpRank > maxTrumpRank) {
-        maxTrumpRank = playedTrumpRank;
-      }
-    } else {
+    let owesTrump = leadIsTrump;
+    if (!leadIsTrump) {
       const calledPip = lead.move.calledPip;
       if (calledPip < 0 || calledPip > 6) {
         throw new Error(`Non-trump lead must have called pip 0..6: ${calledPip}`);
@@ -105,10 +96,22 @@ function applyTrickObservations(constraints: Constraints, trick: PlayEvent[]): v
       const followedSuit = ((SUIT_MASK[calledPip] as number) & tileBit(event.move.tile)) !== 0;
       if (!followedSuit) {
         constraints.possible[event.seat] &= ~(SUIT_MASK[calledPip] as number);
-        if (playedTrumpRank === -1) {
-          constraints.possible[event.seat] &= ~TRUMP_MASK;
-        }
+        owesTrump = true;
       }
+    }
+
+    // Whoever holds a trump has to play one here, and whoever holds one above the highest on the
+    // table has to play such a one.
+    if (owesTrump) {
+      if (playedTrumpRank === -1) {
+        constraints.possible[event.seat] &= ~TRUMP_MASK;
+      } else if (playedTrumpRank < maxTrumpRank) {
+        constraints.possible[event.seat] &= ~(TRUMP_STRONGER_THAN[maxTrumpRank] as number);
+      }
+    }
+
+    if (playedTrumpRank > maxTrumpRank) {
+      maxTrumpRank = playedTrumpRank;
     }
 
     applyPlayedTile(constraints, event.move.tile);
