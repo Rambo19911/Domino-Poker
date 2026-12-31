@@ -204,7 +204,7 @@ describe("multiplayer rooms as the server stops", () => {
     expect(world.rooms.cancelAllRooms()).toEqual([]);
     expect(world.rooms.playingHumans()).toBe(0);
     expect(await ann.ask({ type: "CREATE_ROOM" }, "ERROR")).toMatchObject({ code: "FORBIDDEN", message: "The server is restarting." });
-    expect((await ann.ask({ type: "JOIN_ROOM", roomId: waiting, seatIndex: 1 }, "ERROR")).code).toBe("FORBIDDEN");
+    expect((await ann.ask({ type: "JOIN_ROOM", roomId: waiting, seatIndex: 1 }, "ERROR")).code).toBe("ROOM_NOT_FOUND");
   });
 
   it("tell their people why, in a way that clients of today read", async () => {

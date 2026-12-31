@@ -296,6 +296,14 @@
   gap: 10px;
 }
 
+/* What the room has to say stands under its seats, in the free place beside the buttons: nothing moves for it. */
+.mpRoomNote {
+  flex: 1 1 200px;
+  align-self: center;
+  color: var(--danger-text-coral);
+  font-size: 14px;
+}
+
 /* In every look but the standard one it lies on a scene of any colour, where red on a breath of red is lost. */
 :where([data-theme]) .mpWaitingActions .uiButton[data-variant="danger"] {
   background: color-mix(in srgb, var(--danger) 18%, var(--overlay));

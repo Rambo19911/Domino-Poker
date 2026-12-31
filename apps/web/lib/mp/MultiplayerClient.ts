@@ -27,6 +27,7 @@ import {
   type GameSnapshot,
   type RoomLost
 } from "./clientView";
+import { isClosed, isToLookAgain } from "./watchedRoom";
 
 type TimerHandle = ReturnType<typeof setTimeout>;
 
@@ -260,6 +261,8 @@ export class MultiplayerClient {
   private stopWatchingConnectivity: (() => void) | undefined;
   private socketGeneration = 0;
   private snapshotRequest: SnapshotRequest | undefined;
+  /** The room that is only looked at and was asked for again; undefined: the answer is there. */
+  private lookingAgainAt: string | undefined;
   /** A gift of the player's is on its way, and not answered yet. */
   private giving = false;
   /** Why the room will be gone, if it is: the socket was closed, for a restart or with the session, and the room has not been heard of since. */
@@ -558,6 +561,7 @@ export class MultiplayerClient {
       return;
     }
     this.trackSnapshotRecovery(event);
+    if (this.isLateLook(event)) return;
 
     if (event.type === "ERROR" && event.code === "SESSION_ENDED" && this.view.room !== undefined) {
       this.lostBy = "signedOut";
@@ -568,6 +572,9 @@ export class MultiplayerClient {
     }
 
     this.view = reduceServerEvent(this.view, event);
+
+    if (isToLookAgain(this.view, event)) this.lookAgain();
+    if (isClosed(this.view, event)) this.view = { ...this.view, room: undefined };
 
     // Padoma atbildes ir pārejošas (reducer tās ignorē) — nododam padoma slānim atsevišķi.
     if (event.type === "HINT_GRANTED" || event.type === "HINT_DENIED") {
@@ -589,6 +596,24 @@ export class MultiplayerClient {
     }
 
     this.options.onView(this.view);
+  }
+
+  /** Asks for the room that is only looked at once more: once, until the answer. A private one is given only by its code. */
+  private lookAgain(): void {
+    const { room } = this.view;
+    if (room === undefined || room.id === this.lookingAgainAt) return;
+    this.lookingAgainAt = room.id;
+    this.send(room.isPrivate ? { type: "VIEW_ROOM", code: room.code } : { type: "VIEW_ROOM", roomId: room.id });
+  }
+
+  /** Takes note of the answer to `lookAgain`. True: the player has left that room meanwhile, and it must not open again. */
+  private isLateLook(event: ServerEvent): boolean {
+    const asked = this.lookingAgainAt;
+    // Too many codes: the next list asks again. A room that is gone is never asked for again.
+    const isRefused = event.type === "ERROR" && event.code === "RATE_LIMITED";
+    const isAnswered = event.type === "ROOM_VIEW" && event.room.id === asked;
+    if (isRefused || isAnswered) this.lookingAgainAt = undefined;
+    return isAnswered && this.view.room?.id !== asked;
   }
 
   private ownSeat(): number | undefined {
@@ -631,6 +656,7 @@ export class MultiplayerClient {
     this.socketOpen = false;
     this.socket = undefined;
     this.snapshotRequest = undefined;
+    this.lookingAgainAt = undefined;
     this.giving = false;
     this.stopPing();
     this.handshakeTimer = this.cancelTimer(this.handshakeTimer);

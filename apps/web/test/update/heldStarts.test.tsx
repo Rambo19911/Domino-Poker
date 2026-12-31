@@ -127,6 +127,15 @@ describe("a multiplayer room while starts are held", () => {
     expect(screen.getByRole("alert").textContent).toBe(LATER);
   });
 
+  it("explains a start refused in the open room once, beside the button", () => {
+    const game = mount("mp", false);
+    game.emit(waiting);
+    fireEvent.click(button("Start"));
+    game.emit({ type: "ERROR", code: "FORBIDDEN", message: "An update is coming. New games start after it." });
+    game.hold(true);
+    expect(screen.getAllByText(LATER)).toHaveLength(1);
+  });
+
   it("explains a room refused in the moment the server stops", () => {
     const game = mount("mp", true);
     game.emit({ type: "ERROR", code: "FORBIDDEN", message: "The server is restarting." });

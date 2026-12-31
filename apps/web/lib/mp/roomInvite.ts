@@ -63,8 +63,9 @@ export function inviteStep({ table, view, asked, refusal = "" }: InviteSight): I
 const roomOnTheWay = (table: Table, room: RoomView | undefined): RoomView | undefined => (room !== undefined && isTable(table, room) ? room : undefined);
 
 function afterAsking(room: RoomView | undefined, refusal: string, balance: number | undefined): InviteStep {
-  // Only a table with a fee is seen before the player sits: it was one seat that somebody else took, not the last.
-  if (room !== undefined && refusal === "ROOM_FULL") return ASK;
+  // Only a table with a fee is seen before the player sits: it was one seat that somebody else took, and maybe not the
+  // last. The lobby says so, and the table is shown as it is now (`watchedRoom`).
+  if (room !== undefined && refusal === "ROOM_FULL") return beforePaying(room, balance);
   return REFUSALS.get(refusal) ?? (room === undefined ? WAIT : beforePaying(room, balance));
 }
 
@@ -110,7 +111,7 @@ interface Question {
 const answerTo = (question: Question | null, error: ClientError | undefined): ClientError | undefined =>
   question !== null && error !== undefined && error !== question.before && REFUSALS.has(error.code) ? error : undefined;
 
-/** The latest error, unless it is or was an answer to the invitation: that one is told by the invitation's own words. */
+/** The latest error, unless it is or was an answer that the invitation tells in its own words. */
 function useOtherError(lastError: ClientError | undefined, answer: ClientError | undefined): ClientError | undefined {
   const [answered, setAnswered] = useState<ClientError>();
   useEffect(() => {
@@ -144,7 +145,7 @@ function useStep(table: Table | null, view: ClientView, ask: (table: Table) => v
   const asked = question?.table === table ? question : null;
   const answer = answerTo(asked, lastError);
   const step = inviteStep({ table, view, asked: asked !== null, refusal: answer?.code });
-  const otherError = useOtherError(lastError, answer);
+  const otherError = useOtherError(lastError, step.kind === "choose" ? undefined : answer);
   const isOver = table === null || view.connection !== "connected";
 
   // An answer is lost with its connection: over the next one the server is asked again.

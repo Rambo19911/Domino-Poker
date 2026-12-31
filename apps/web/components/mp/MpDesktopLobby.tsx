@@ -56,6 +56,7 @@ export function MpDesktopLobby({
   isConnected,
   nowMs,
   lobbyError,
+  isPhone = false,
   heldNote,
   chatError,
   lastErrorRequestId,
@@ -94,7 +95,10 @@ export function MpDesktopLobby({
   readonly hasHiddenRoom: boolean;
   readonly isConnected: boolean;
   readonly nowMs: number;
+  /** The line of the list of rooms, or of the open room. */
   readonly lobbyError: string | null;
+  /** A phone shows this open room too, and has a place of its own for the line. */
+  readonly isPhone?: boolean;
   /** Why no game starts now, beside the room's Start; `null` when one can. */
   readonly heldNote: string | null;
   readonly chatError: string | null;
@@ -173,6 +177,8 @@ export function MpDesktopLobby({
           onLeave={onLeave}
           onStart={onStart}
           heldNote={heldNote}
+          note={lobbyError}
+          isPhone={isPhone}
           onRequestDeleteRoom={onRequestDeleteRoom}
         />
       ) : (
@@ -328,6 +334,8 @@ function WaitingRoom({
   onLeave,
   onStart,
   heldNote,
+  note,
+  isPhone,
   onRequestDeleteRoom
 }: {
   readonly isConnected: boolean;
@@ -342,6 +350,9 @@ function WaitingRoom({
   readonly onLeave: () => void;
   readonly onStart: () => void;
   readonly heldNote: string | null;
+  /** What was refused here, or why nobody can sit down any more. */
+  readonly note: string | null;
+  readonly isPhone: boolean;
   readonly onRequestDeleteRoom: () => void;
 }) {
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied">("idle");
@@ -424,6 +435,9 @@ function WaitingRoom({
       </div>
 
       <div className="mpWaitingActions">
+        {note === null ? null : (
+          <div className={isPhone ? "mplErrorToast" : "mpRoomNote"} role="alert" key={note}>{note}</div>
+        )}
         <Button variant="secondary" onClick={onFillBots} disabled={!canFillBots}>
           {t.mpFillBots}
         </Button>

@@ -71,7 +71,8 @@ describe("who comes to a table by its code, or to a friend's by its id", () => {
     ["finds the game with a fee begun, a guest too", { room: paid({ status: "IN_GAME" }, ["Host", "bot", "bot", "bot"]) }, say("begun")],
     ["is shown a table with a fee whose game is over", { room: paid({ status: "FINISHED" }), wallet: purse(FEE) }, say("gone")],
     ["is shown a table with a fee that is closed, a guest too", { room: paid({ status: "DESTROYED" }) }, say("gone")],
-    ["pressed a seat somebody else has just taken: looks at the table again", { room: paid(), wallet: purse(FEE), refusal: "ROOM_FULL" }, { kind: "ask" }],
+    ["pressed a seat somebody else has just taken: may press another", { room: paid(), wallet: purse(FEE), refusal: "ROOM_FULL" }, { kind: "choose" }],
+    ["pressed the last seat as somebody else took it", { room: paid({}, ["Host", "Ann", "Ben", "Eve"]), wallet: purse(FEE), refusal: "ROOM_FULL" }, say("full")],
     ["pressed a seat as the game began", { room: paid(), wallet: purse(FEE), refusal: "GAME_ALREADY_STARTED" }, say("begun")],
     ["is shown a table that was looked at before", { room: room(HOST_ALONE, OTHER) }, { kind: "wait" }]
   ];

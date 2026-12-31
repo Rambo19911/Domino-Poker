@@ -165,6 +165,19 @@ describe("Lobby message routing (6.5)", () => {
     expect(host.lastTyped("LOBBY_STATE")?.rooms[0]?.seatsFilled).toBe(1);
   });
 
+  it("VIEW_ROOM by id refuses a room its host has closed, as by its code", () => {
+    const { gateway } = buildHarness();
+    const host = connect(gateway, "c1", "host");
+    send(gateway, host, { type: "CREATE_ROOM" });
+    const guest = connect(gateway, "c2", "guest");
+    send(gateway, host, { type: "DELETE_ROOM" });
+
+    send(gateway, guest, { type: "VIEW_ROOM", roomId: "room-1" });
+
+    expect(guest.typed("ERROR").map(({ code }) => code)).toEqual(["ROOM_NOT_FOUND"]);
+    expect(guest.typed("ROOM_VIEW")).toEqual([]);
+  });
+
   it("JOIN_ROOM by code seats a player without exposing the code in room summaries", () => {
     const { gateway } = buildHarness();
     const host = connect(gateway, "c1", "host");

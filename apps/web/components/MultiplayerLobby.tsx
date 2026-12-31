@@ -12,6 +12,7 @@ import { isTable, useRoomInvite } from "../lib/mp/roomInvite";
 import { useLobbyTransientErrors } from "../lib/mp/useLobbyTransientErrors";
 import { useMpHint } from "../lib/mp/useMpHint";
 import { useMultiplayer } from "../lib/mp/useMultiplayer";
+import { isWatching } from "../lib/mp/watchedRoom";
 import { GuestAsksContext, useFirstAsk, type GuestAsks } from "../lib/friends/guestAsks";
 import { NO_LINK, type FriendLink } from "../lib/friends/useFriendLink";
 import type { InviteLink, Table } from "../lib/shell/useInviteLink";
@@ -114,6 +115,10 @@ export function MultiplayerLobby({
   const transient = useLobbyTransientErrors(lastError, locale);
   const { chatError } = transient;
   const { lobbyError, heldNote, start } = useHeldStart(lastError, transient.lobbyError);
+
+  /** What stands in the open room: why something was refused (an update that holds its Start has a line there), or that its game is on without the player. */
+  const isBegun = isWatching(view) && activeRoom?.status === "IN_GAME" && what === null;
+  const roomNote = (lobbyError === heldNote ? null : lobbyError) ?? (isBegun ? t.mpPublicRoomsHint : null);
 
   /** From a table the player only looked at, and does not sit at, to the open rooms. */
   const leaveSight = () => {
@@ -267,7 +272,8 @@ export function MultiplayerLobby({
               hasHiddenRoom={hasHiddenRoom}
               isConnected={view.connection === "connected"}
               nowMs={nowMs}
-              lobbyError={lobbyError}
+              lobbyError={currentRoom ? roomNote : lobbyError}
+              isPhone={isPhonePortrait}
               heldNote={heldNote}
               chatError={chatError}
               lastErrorRequestId={view.lastError?.requestId}

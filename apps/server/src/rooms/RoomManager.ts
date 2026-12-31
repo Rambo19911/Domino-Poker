@@ -26,7 +26,7 @@ import {
   type SeatEntry
 } from "./LobbyManager.js";
 import { GameDirector, seatActed, type StepResult } from "./GameDirector.js";
-import { LobbyError } from "./lobbyErrors.js";
+import { LobbyError, roomGone } from "./lobbyErrors.js";
 import { nextStepDelay, pacingDelayAfter } from "./pacing.js";
 import { seatKeptUntil, type Presence } from "./seatKeptUntil.js";
 import {
@@ -1095,6 +1095,8 @@ export class RoomManager {
     if (room.visibility === "private") {
       throw new LobbyError("FORBIDDEN", `Private room ${roomId} can only be joined with its code.`);
     }
+    // One that is over is kept for a while, and is nobody's to see: by its code it is not found either.
+    if (room.status === "FINISHED" || room.status === "DESTROYED") throw roomGone();
     return room;
   }
 

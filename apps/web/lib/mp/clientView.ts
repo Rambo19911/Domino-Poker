@@ -107,6 +107,13 @@ export function isSeated(view: Pick<ClientView, "room" | "identity">): boolean {
   return own !== undefined && (view.room?.seats.some((seat) => seat.kind === "human" && seat.displayId === own) ?? false);
 }
 
+/** The view with the room as it is now. What was refused before the player came to it, or got a seat in it, is over. */
+function inRoom(view: ClientView, room: RoomView): ClientView {
+  const next = { ...view, room, roomLost: undefined };
+  const isThere = view.room?.id === room.id && isSeated(view) === isSeated(next);
+  return isThere ? next : { ...next, lastError: undefined };
+}
+
 /** The view back in the lobby, its room lost to its player. */
 export function withoutRoom(view: ClientView, cause: RoomLost["cause"]): ClientView {
   return { ...view, room: undefined, game: initialClientView.game, lastError: undefined, coinsWon: undefined, roomLost: { cause, paid: (view.room?.entryFee ?? 0) > 0 } };
@@ -138,13 +145,15 @@ export function reduceServerEvent(view: ClientView, event: ServerEvent): ClientV
     case "ROOM_CREATED":
     case "ROOM_JOINED":
     case "ROOM_VIEW":
-      return { ...view, room: event.room, roomLost: undefined };
+      return inRoom(view, event.room);
     case "ROOM_LEFT": {
       if (event.reason !== undefined && view.room?.id === event.roomId) return withoutRoom(view, event.reason);
       // Atgriežoties lobby, notīrām jebkuru gaistošu spēles kļūdu (citādi tā paliktu
       // "iestrēgusi" lobby — piem. "does not own current turn" pēc spēles beigām).
       const room = view.room?.id === event.roomId ? undefined : view.room;
-      return { ...view, room, lastError: undefined, coinsWon: undefined };
+      // The game goes with its room: another one that is looked at while it plays has none to show.
+      const game = view.room === room ? view.game : initialClientView.game;
+      return { ...view, room, game, lastError: undefined, coinsWon: undefined };
     }
     case "GAME_STARTING":
       // Pirms-spēles atskaite: galds jau redzams, solījumi sāksies `startsAt`.

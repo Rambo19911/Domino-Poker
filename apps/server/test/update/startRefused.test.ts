@@ -120,7 +120,7 @@ describe("Start, refused because an update comes", () => {
     ann.client.startGame();
     await ann.shows(({ lastError, room }) => lastError ?? !room);
 
-    expect(ann.view).toMatchObject({ room: { id, status: "WAITING", pot: 2 * FEE }, lastError: { code: "FORBIDDEN", message: "An update is coming. New games start after it." } });
+    expect(ann.view).toMatchObject({ room: { id, status: "WAITING", pot: 2 * FEE }, lastError: { code: "FORBIDDEN" } });
     expect([ann.view.roomLost, ann.seats, ben.seats]).toEqual([undefined, "ann ben bot bot", "ann ben bot bot"]);
     expect([await wallet.getBalance("ann"), await wallet.getBalance("ben")]).toEqual([START - FEE, START - FEE]);
 

@@ -293,10 +293,32 @@ describe("a table with an entry fee", () => {
     game.welcome(FEE);
     game.emit(looked(["Host", "", "", ""]));
     game.emit(error("ROOM_FULL"));
-    expect(game.asked()).toEqual([COME, COME]);
+    expect(game.asked()).toEqual([COME, { type: "VIEW_ROOM", code: CODE }]);
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toBe("Someone took that seat first.");
     game.emit(looked(["Host", "Ann", "Ben", "Eve"]));
     expect(await windowText()).toContain("This table is full.");
+    // Told once: the window has the last word.
+    expect(document.body.textContent).not.toContain("Someone took that seat first.");
+  });
+
+  it("that is closed while the player looks at it is told of by the invitation alone", async () => {
+    const game = mount();
+    game.welcome(FEE);
+    game.emit(looked(["Host", "", "", ""]), { type: "LOBBY_STATE", rooms: [], onlineCount: 2 });
+    expect(game.asked()).toEqual([COME, { type: "VIEW_ROOM", code: CODE }]);
+    game.emit(error("ROOM_NOT_FOUND"));
+    expect(await windowText()).toContain(game.words("tableGone"));
+    expect([...document.querySelectorAll('[role="alert"]')]).toHaveLength(1);
+    expect(document.querySelector(".mpWaitingRoom")).toBeNull();
+  });
+
+  it("whose game begins while the player looks at it is told of by the invitation alone", async () => {
+    const game = mount();
+    game.welcome(FEE);
+    game.emit(looked(["Host", "", "", ""]), looked(["Host", "bot", "bot", "bot"], { status: "IN_GAME" }));
+    expect(await windowText()).toContain(game.words("tableBegun"));
+    expect([...document.querySelectorAll('[role="alert"]')]).toHaveLength(1);
   });
 
   it("is too dear for who has fewer coins: they read both numbers, and there are free tables among the open rooms", async () => {
