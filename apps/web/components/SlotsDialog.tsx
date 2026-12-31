@@ -59,7 +59,7 @@ export function SlotsDialog({
   readonly audio: AudioSettings;
   readonly labels: AppStrings;
   readonly getToken: () => string | undefined;
-  /** Autoritatīvā konta bilance; `null` = vēl nav ielādēta. */
+  /** Autoritatīvā konta bilance pilnā apmērā (`wholeBalance`); `null` = vēl nav ielādēta. */
   readonly balance: number | null;
   readonly onBalanceChange: TellPurse;
   readonly onClose: () => void;
@@ -130,7 +130,7 @@ export function SlotsDialog({
         <LiveSlotsGame
           getToken={() => (canWager() ? getToken() ?? null : null)}
           currentToken={getToken}
-          initialBalance={balance}
+          balance={balance}
           onBalanceChange={onBalanceChange}
           getSoundSettings={() => ({ muted: audio.isMuted, volume: audio.effectsVolume })}
         />
@@ -165,14 +165,14 @@ let liveGameSeq = 0;
 function LiveSlotsGame({
   getToken,
   currentToken,
-  initialBalance,
+  balance,
   onBalanceChange,
   getSoundSettings
 }: {
   readonly getToken: () => string | null;
   /** Neapvalkots tokena lasītājs sesijas salīdzinājumam (`getToken` aizveras pie close). */
   readonly currentToken: () => string | undefined;
-  readonly initialBalance: number;
+  readonly balance: number;
   readonly onBalanceChange: TellPurse;
   readonly getSoundSettings: () => SoundSettings;
 }) {
@@ -199,7 +199,7 @@ function LiveSlotsGame({
   return (
     <SlotsGameLoader
       getToken={getToken}
-      initialBalance={initialBalance}
+      balance={balance}
       onBalanceChange={publishBalance}
       getSoundSettings={getSoundSettings}
     />

@@ -95,7 +95,7 @@ describe("SlotsDialog (T7.8)", () => {
     renderDialog({ balance: 5_000 });
 
     expect(screen.getByTestId("slots-game")).toBeTruthy();
-    expect(mounted[0]?.initialBalance).toBe(5_000);
+    expect(mounted[0]?.balance).toBe(5_000);
   });
 
   it("atmontē spēli UZREIZ izejas fāzē, nevis gaida 200 ms animāciju", () => {

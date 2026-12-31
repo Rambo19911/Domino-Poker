@@ -40,6 +40,8 @@ export interface UseAuthUser {
   readonly rankBadge: RankBadgeId | null;
   /** Zelta monētu bilance (Fāze 1), as it is to be seen: without a prize that is still being shown; `null`, ja anonīms vai vēl neielādēta. */
   readonly balance: number | null;
+  /** The same with that prize in it: for the slots, which keep the win of their own spin back themselves. */
+  readonly wholeBalance: number | null;
   /**
    * Konta serverī saglabātā spēles valoda; `null`, ja anonīms vai vēl neielādēta.
    * Atjaunojas TIKAI sesijas iegūšanas brīžos (mount-ar-tokenu, login) un caur
@@ -76,7 +78,7 @@ export function useAuthUser(): UseAuthUser {
   // getToken lasa ref, lai WS slānis vienmēr redz jaunāko tokenu bez re-render.
   const [stats, setStats] = useState<UserStats | null>(null);
   const [rankBadge, setRankBadge] = useState<RankBadgeId | null>(null);
-  const [balance, setBalance] = usePurse();
+  const [balance, setBalance, wholeBalance] = usePurse();
   const [language, setLanguageState] = useState<GameLanguage | null>(null);
   const tokenRef = useRef<string | null>(null);
   // Palielinās ar katru lietotāja valodas maiņu; novecojusi `/auth/me` atbilde
@@ -289,6 +291,7 @@ export function useAuthUser(): UseAuthUser {
     stats,
     rankBadge,
     balance,
+    wholeBalance,
     language,
     token,
     register,

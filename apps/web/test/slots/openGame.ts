@@ -56,7 +56,8 @@ export function openGame(spin?: SpinRequest) {
     spin: spin ?? (() => new Promise((resolve) => waiting.push(resolve)))
   });
   withoutDrawing(host, store, controller);
-  controller.boot(1_000_000);
+  controller.purseHas(1_000_000);
+  controller.boot();
 
   const slot = host.querySelector(".toast-slot")!;
   // A screen reader reads what is put into the region, also when it is the words that stood there.

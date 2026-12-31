@@ -98,11 +98,26 @@ export class GameController {
   /** Lets the purse show what the spin has changed whose reels still turn. */
   private showInPurse: () => void = () => undefined;
 
-  /** Sāk sesiju ar konta bilanci; režģis paliek tukšs, līdz pirmajam griezienam. */
-  boot(balance: number): void {
+  /** The account's coins by the server's latest word, whoever has asked for it: the slots are not alone in changing them. */
+  private sum = 0n;
+
+  /** The page's purse has another sum: a spin's, a gift's, a prize's, the team's. Also before `boot`. */
+  purseHas(sum: number): void {
+    this.sum = BigInt(sum);
+    this.showSum();
+  }
+
+  /** Shows the sum, without the win of the spin whose reels still turn. */
+  private showSum(): void {
+    const { phase, pendingSpin } = this.state;
+    // The spin that waits for its answer may be in the sum already, and would be told by it.
+    if (phase !== 'REQUESTING') this.store.patch({ balance: this.sum - (pendingSpin?.totalWin ?? 0n) });
+  }
+
+  /** Sāk sesiju; režģis paliek tukšs, līdz pirmajam griezienam. */
+  boot(): void {
     this.store.patch({
       phase: 'IDLE',
-      balance: BigInt(balance),
       lineBet: SLOT_MATH_CONFIG.defaultLineBet as LineBet,
       lastWin: 0n,
       autoSpin: null,
@@ -171,6 +186,7 @@ export class GameController {
       // What the spin has won or lost is seen only when they stand (or at `dispose`): the purse would give it away.
       this.showInPurse = this.onBalanceChange?.(balance, payout - Number(result.totalBet)) ?? this.showInPurse;
       const autoSpin = this.state.autoSpin;
+      this.sum = BigInt(balance);
       this.store.patch({
         phase: 'SPINNING',
         // Serveris atdod GALA bilanci; grieziena laikā rāda stāvokli pēc likmes.
@@ -198,9 +214,10 @@ export class GameController {
     // kļūmes ceļā — citādi HUD un lobijs paliktu ar novecojušu skaitli tieši tajā
     // brīdī, kad lietotājam ir vissvarīgāk redzēt patieso summu.
     if (failure.balance !== undefined) {
-      this.store.patch({ balance: BigInt(failure.balance) });
+      this.sum = BigInt(failure.balance);
       this.onBalanceChange?.(failure.balance);
     }
+    this.showSum();
     this.store.patch({ error: FAILURE_ERRORS[failure.reason] });
   }
 

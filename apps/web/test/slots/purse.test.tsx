@@ -11,15 +11,18 @@ import { stubPen } from "../slam/table";
 import { outside } from "../teams/answers";
 import { REELS_MS, WIN_MS, withoutDrawing } from "./openGame";
 
-/** The purse in the lobby while the reels of Domino Slots turn, in the whole game but for the drawing of the slots. */
+/** The purse in the lobby and the balance in Domino Slots beside each other, in the whole game but for the drawing of the slots. */
 
 let game: GameAppOptions;
+/** The pictures of the slots come when this does. */
+let pictures: Promise<void>;
 vi.mock("../../components/slots/app/GameApp", () => ({
   GameApp: {
     start: async (options: GameAppOptions) => {
       game = options;
+      await pictures;
       withoutDrawing(options.host, options.store, options.controller);
-      options.controller.boot(options.initialBalance);
+      options.controller.boot();
       return { destroy: () => undefined };
     }
   }
@@ -35,6 +38,8 @@ const account = { coins: START, spins: new Map<string, number>() };
 let wins: number[] = [];
 /** The answers to spins do not arrive. */
 let isLost = false;
+/** The answers to spins arrive when this does. */
+let slowLine: Promise<void>;
 
 /** Plays a spin once, and answers as often as it is asked: with the coins there are by then. */
 function spin({ spinId, lineBet }: { readonly spinId: string; readonly lineBet: number }): object {
@@ -57,6 +62,7 @@ async function serve(url: string, init?: RequestInit): Promise<Response> {
       return Response.json(outside());
     case "/slots/spin": {
       const answer = spin(JSON.parse(String(init!.body)));
+      await slowLine;
       if (isLost) throw new TypeError("cut off");
       return Response.json(answer);
     }
@@ -69,7 +75,7 @@ const pass = (ms: number): Promise<void> => act(async () => void (await vi.advan
 /** What the purse in the lobby says. */
 const purse = (): number => Number(document.querySelector(".lobbyProfileBalance")!.getAttribute("aria-label")!.replace(/\D/gu, ""));
 /** What the slots show themselves. */
-const onScreen = (): number => Number(game.store.getState().balance);
+const onScreen = (): number => Number(document.querySelector(".slotsDialog")!.textContent!.match(/Balance: ([\d,]+) coins/u)![1]!.replaceAll(",", ""));
 const press = async (element: Element | null): Promise<void> => {
   fireEvent.click(element!);
   await pass(10);
@@ -89,17 +95,27 @@ function gift(): void {
   act(() => line().emit({ type: "SOCIAL_COINS", balance: account.coins }));
 }
 
+const isReady = (): boolean => document.querySelector('.slotsDialog button[aria-label="Spin"]') !== null;
+
 async function open(): Promise<void> {
+  await openLobby();
+  await openSlots();
+}
+
+async function openLobby(): Promise<void> {
   render(<AppShell />);
   await pass(200);
   act(() => void line().up());
   lineOpens();
   await pass(100);
+}
+
+async function openSlots(isThere = isReady): Promise<void> {
   await press(document.querySelector(".lobbySlotsButton"));
   // The game comes as a file of its own.
   await vi.waitFor(async () => {
     await pass(10);
-    expect(document.querySelector('.slotsDialog button[aria-label="Spin"]')).not.toBeNull();
+    expect(isThere()).toBe(true);
   }, 20_000);
 }
 
@@ -109,6 +125,8 @@ beforeEach(() => {
   Object.assign(account, { coins: START, spins: new Map() });
   wins = [];
   isLost = false;
+  slowLine = Promise.resolve();
+  pictures = Promise.resolve();
   stubPen();
   stubSockets();
   localStorage.clear();
@@ -138,11 +156,28 @@ describe.each([
     await pressSpin();
     expect([purse(), onScreen()]).toEqual([START, START - BET]);
     gift();
-    expect([purse(), onScreen()]).toEqual([START + GIFT, START - BET]);
+    expect([purse(), onScreen()]).toEqual([START + GIFT, START + GIFT - BET]);
     await pass(REELS_MS);
-    expect([purse(), onScreen()]).toEqual([account.coins, START - BET + win]);
+    expect([purse(), onScreen()]).toEqual([account.coins, account.coins]);
     await pass(WIN_MS);
-    expect(purse()).toBe(START + GIFT - BET + win);
+    expect([purse(), onScreen()]).toEqual([START + GIFT - BET + win, START + GIFT - BET + win]);
+  });
+
+  it("does not tell its end in the slots when a gift comes before its answer: that sum has the spin in it already", async () => {
+    wins = [win];
+    await open();
+    let cutOff!: (why: Error) => void;
+    slowLine = new Promise((_, reject) => (cutOff = reject));
+    await pressSpin();
+    gift();
+    expect([game.store.getState().phase, onScreen()]).toEqual(["REQUESTING", START]);
+    // The game asks a second time by itself.
+    slowLine = Promise.resolve();
+    cutOff(new TypeError("cut off"));
+    await pass(10);
+    expect([game.store.getState().phase, onScreen()]).toEqual(["SPINNING", START + GIFT - BET]);
+    await pass(REELS_MS);
+    expect(onScreen()).toBe(START + GIFT - BET + win);
   });
 
   it("is in the purse with the gift as soon as the slots are left", async () => {
@@ -161,18 +196,18 @@ describe.each([
     await open();
     isLost = true;
     await pressSpin();
-    expect(purse()).toBe(START);
+    expect([purse(), onScreen()]).toEqual([START, START]);
     // The line comes back, and the page asks for the account.
     isLost = false;
     lineOpens();
     await pass(100);
     expect(purse()).toBe(account.coins);
     await pressSpin();
-    expect([game.store.getState().phase, purse()]).toEqual(["SPINNING", account.coins]);
+    expect([game.store.getState().phase, purse(), onScreen()]).toEqual(["SPINNING", account.coins, START - BET]);
     gift();
-    expect(purse()).toBe(account.coins);
+    expect([purse(), onScreen()]).toEqual([account.coins, START + GIFT - BET]);
     await pass(REELS_MS + WIN_MS);
-    expect([account.spins.size, purse()]).toEqual([1, START + GIFT - BET + win]);
+    expect([account.spins.size, purse(), onScreen()]).toEqual([1, account.coins, START + GIFT - BET + win]);
   });
 });
 
@@ -184,12 +219,41 @@ it("tells of each of the auto spins when its own reels stand, with a gift in eve
   await pass(150);
   for (let nth = 1; nth <= 10; nth += 1) {
     expect([account.spins.size, game.store.getState().phase]).toEqual([nth, "SPINNING"]);
-    const before = purse();
+    const before = [purse(), onScreen()];
     gift();
-    expect(purse()).toBe(before + GIFT);
+    expect([purse(), onScreen()]).toEqual(before.map((coins) => coins + GIFT));
     await pass(REELS_MS);
-    expect(purse()).toBe(account.coins);
+    expect([purse(), onScreen()]).toEqual([account.coins, account.coins]);
     await pass(WIN_MS);
   }
   expect([account.spins.size, purse()]).toEqual([10, account.coins]);
+});
+
+it("shows a gift in the slots at once, also one that came while their pictures were loading", async () => {
+  await openLobby();
+  let come!: () => void;
+  pictures = new Promise((resolve) => (come = resolve));
+  const last = game;
+  await openSlots(() => game !== last);
+  gift();
+  come();
+  await pass(10);
+  expect([isReady(), onScreen()]).toEqual([true, START + GIFT]);
+  gift();
+  expect([purse(), onScreen()]).toEqual([START + 2 * GIFT, START + 2 * GIFT]);
+});
+
+it.each([
+  { what: "go on with the coins of a gift, though without them there were too few", isGiven: true, played: 10 },
+  { what: "stop when there are too few coins for the next one", isGiven: false, played: 1 }
+])("auto spins $what", async ({ isGiven, played }) => {
+  account.coins = BET + 80;
+  await open();
+  await press(document.querySelector('.slotsDialog button[aria-label="Auto spin"]'));
+  await press(document.querySelector('.slotsDialog button[aria-label="10 auto spins"]'));
+  await pass(150);
+  if (isGiven) gift();
+  await pass(12 * (REELS_MS + WIN_MS + 50));
+  const left = BET + 80 + (isGiven ? GIFT : 0) - played * BET;
+  expect([account.spins.size, purse(), onScreen()]).toEqual([played, left, left]);
 });

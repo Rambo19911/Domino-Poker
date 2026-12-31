@@ -24,8 +24,6 @@ export interface GameAppOptions {
   readonly host: HTMLElement;
   readonly store: GameStore;
   readonly controller: GameController;
-  /** Konta bilance, ar ko sākt sesiju (serveris paliek autoritāte). */
-  readonly initialBalance: number;
   /** Globālie skaņas iestatījumi; lasīti pie katras atskaņošanas. */
   readonly getSoundSettings?: () => SoundSettings;
   /** Atceļ startēšanu, ja komponente tika noņemta, kamēr assets vēl ielādējās. */
@@ -109,7 +107,7 @@ export class GameApp {
     options: GameAppOptions,
     disposers: (() => void)[]
   ): Promise<GameApp | null> {
-    const { host, store, controller, initialBalance } = options;
+    const { host, store, controller } = options;
     const cancelled = options.isCancelled ?? ((): boolean => false);
     const abort = (): null => {
       for (const dispose of [...disposers].reverse()) dispose();
@@ -320,7 +318,7 @@ export class GameApp {
     });
     disposers.push(unsubscribe);
 
-    controller.boot(initialBalance);
+    controller.boot();
     scene.update(store.getState());
     bridge.update(store.getState());
 

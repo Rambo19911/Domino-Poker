@@ -34,7 +34,8 @@ function harness(spin: (spinId: string, lineBet: number) => Promise<SpinResponse
     }
   });
   // `boot` ieliek IDLE fāzi; bez tā `requestSpin` atteiktos jau uz fāzes sarga.
-  controller.boot(1_000_000);
+  controller.purseHas(1_000_000);
+  controller.boot();
   return { store, controller, published, spinCalls };
 }
 

@@ -128,6 +128,14 @@ describe("a spin of Domino Slots whose answer never came", () => {
     expect(game.shown).toEqual([{ spin: 1_100n, screen: 1_100n }]);
   });
 
+  it("leaves the coins as the spin before has left them", async () => {
+    const game = open("answered", "never arrives", "never arrives");
+    await game.pressSpin();
+    await game.pressSpin();
+    expect(game.message()).toBe(NOT_CONFIRMED);
+    expect(game.store.getState().balance).toBe(BigInt(START + 440));
+  });
+
   it("is the first of the auto spins that are picked next: as many are shown as were picked", async () => {
     const game = open("answer lost", "never arrives");
     await game.pressSpin();

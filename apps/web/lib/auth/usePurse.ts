@@ -17,8 +17,8 @@ interface Purse {
 
 const seenOf = ({ sum, unseen }: Purse): number | null => (sum === null ? null : Math.max(0, unseen.reduce((left, { coins }) => left - coins, sum)));
 
-/** The player's coins as the page shows them. */
-export function usePurse(): readonly [seen: number | null, tell: TellPurse<number | null>] {
+/** The player's coins as the page shows them. `sum` is all of them, also what is not to be seen yet. */
+export function usePurse(): readonly [seen: number | null, tell: TellPurse<number | null>, sum: number | null] {
   const [purse, setPurse] = useState<Purse>({ sum: null, unseen: [] });
   const tell = useCallback<TellPurse<number | null>>((sum, prize = 0) => {
     const until = {};
@@ -30,5 +30,5 @@ export function usePurse(): readonly [seen: number | null, tell: TellPurse<numbe
     });
     return () => setPurse((now) => ({ ...now, unseen: now.unseen.filter((one) => one.until !== until) }));
   }, []);
-  return [seenOf(purse), tell];
+  return [seenOf(purse), tell, purse.sum];
 }

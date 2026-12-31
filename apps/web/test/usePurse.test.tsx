@@ -14,15 +14,16 @@ function open() {
     return () => act(show);
   };
   const seen = (): number | null => result.current[0];
+  const sum = (): number | null => result.current[2];
   tell(1_000);
-  return { tell, seen };
+  return { tell, seen, sum };
 }
 
 it("shows the newest sum without the prizes that are not to be seen yet, and each of them in its own time", () => {
-  const { tell, seen } = open();
+  const { tell, seen, sum } = open();
   const showFirst = tell(1_500, 500);
   const showSecond = tell(1_530, 30);
-  expect(seen()).toBe(1_000);
+  expect([seen(), sum()]).toEqual([1_000, 1_530]);
   tell(1_730);
   expect(seen()).toBe(1_200);
   showFirst();

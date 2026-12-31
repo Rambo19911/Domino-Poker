@@ -2,4 +2,4 @@
 type: fix
 audience: players
 ---
-Coins received while the reels of Domino Slots turn stay in the balance shown in the lobby.
+Coins received while Domino Slots is open are shown there and in the lobby at once, and auto spins go on with them.

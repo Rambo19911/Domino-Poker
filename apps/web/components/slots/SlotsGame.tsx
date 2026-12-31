@@ -21,8 +21,8 @@ import "./styles/dialogs.css";
 export interface SlotsGameProps {
   /** Bearer tokens; `null` nozīmē, ka sesija ir beigusies. */
   readonly getToken: () => string | null;
-  /** Konta bilance, ar ko sākt; serveris paliek autoritāte. */
-  readonly initialBalance: number;
+  /** Konta bilance pilnā apmērā (`wholeBalance`), tiklīdz tā mainās; serveris paliek autoritāte. */
+  readonly balance: number;
   /** Autoritatīvā bilance uz augšu lobijam, tiklīdz serveris to pasaka. */
   readonly onBalanceChange: TellPurse;
   /** Globālie skaņas iestatījumi (mute/skaļums) no `useAudioSettings`. */
@@ -41,11 +41,12 @@ export interface SlotsGameProps {
  */
 export default function SlotsGame({
   getToken,
-  initialBalance,
+  balance,
   onBalanceChange,
   getSoundSettings
 }: SlotsGameProps): React.JSX.Element {
   const hostRef = useRef<HTMLDivElement | null>(null);
+  const controllerRef = useRef<GameController | null>(null);
   // Callback-i tiek lasīti caur ref, lai efekts nepārstartētu spēli, kad vecāks
   // pārrenderējas — Pixi restarts nozīmētu visu bilžu ielādi no jauna.
   const latest = useRef({ getToken, onBalanceChange, getSoundSettings });
@@ -80,12 +81,12 @@ export default function SlotsGame({
         return { ok: false, ...spinFailureOf(result) };
       }
     });
+    controllerRef.current = controller;
 
     void GameApp.start({
       host,
       store,
       controller,
-      initialBalance,
       getSoundSettings: () => latest.current.getSoundSettings(),
       isCancelled: () => cancelled
     })
@@ -109,11 +110,11 @@ export default function SlotsGame({
       // par tiem nezina; teardown pēc `destroy()` atstāj tīru konteineru.
       host.replaceChildren();
     };
-    // `initialBalance` apzināti NAV atkarībās: tā ir tikai sēkla. Pārstartēšana
-    // nozīmētu visu bilžu ielādi no jauna. Dialogs ir modāls, tāpēc, kamēr spēle
-    // ir atvērta, konta bilanci maina TIKAI pati spēle — sinhronizācija nav vajadzīga.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Coins come from elsewhere too while the slots are open (a gift, a prize, the team). After the effect above: the controller
+  // is there, and hears the first sum before the pictures are loaded.
+  useEffect(() => controllerRef.current?.purseHas(balance), [balance]);
 
   return <div ref={hostRef} className="slotsGameRoot" />;
 }

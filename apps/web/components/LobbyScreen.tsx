@@ -112,6 +112,7 @@ type LobbyAuth = Pick<
   | "stats"
   | "rankBadge"
   | "balance"
+  | "wholeBalance"
   | "register"
   | "login"
   | "logout"
@@ -509,7 +510,7 @@ export function LobbyScreen({
             audio={audio}
             labels={t}
             getToken={auth.getToken}
-            balance={auth.balance}
+            balance={auth.wholeBalance}
             onBalanceChange={auth.applyBalance}
             onClose={closeDialog("slots")}
           />
