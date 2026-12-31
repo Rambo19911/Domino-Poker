@@ -57,6 +57,8 @@ import { DisplayIdRegistry } from "./identity/DisplayIdRegistry.js";
 import { LeaderboardService } from "./leaderboard/LeaderboardService.js";
 import { createLeagueHandler } from "./league/leagueRoutes.js";
 import { mountLeague, serverClock } from "./league/mountLeague.js";
+import { createLetterHandler } from "./letters/letterRoutes.js";
+import { LetterService } from "./letters/LetterService.js";
 import { meetings } from "./letters/meetings.js";
 import { CoreMessageRouter } from "./net/messageRouter.js";
 import { PostgresEventBus } from "./net/PostgresEventBus.js";
@@ -384,8 +386,9 @@ const adminGovernance =
 const playerStats = isPlayerStatsStore(storage)
   ? new PlayerStatsService({ store: storage })
   : undefined;
+const letterStore = new LetterStore(storage);
 // Who sat at a table with whom: whoever did may write to the other for a while. Every game with others at the table tells it.
-const satTogether = meetings({ store: new LetterStore(storage), isOn: () => switches.isOn("letters"), clock, log: (line) => console.error(line) });
+const satTogether = meetings({ store: letterStore, isOn: () => switches.isOn("letters"), clock, log: (line) => console.error(line) });
 // MP servera-autoritatīvais bid-accuracy reģistrētājs (brālis OutcomeRecorder; istabas
 // īpašnieka dzīves cikla āķos). Uzkrāj no ROUND_RESULT.playerResults, persistē pie GAME_OVER.
 const mpStats = isPlayerStatsStore(storage)
@@ -622,6 +625,7 @@ const hub: SocialHub | undefined = lastSeen
       circleOf: async (userId) => circleOf(...(await Promise.all([friends.friendsOf(userId), teams?.service.matesOf(userId) ?? []]))),
       asksFor: async (userId) => (await friends.list(userId)).asking.length,
       teamWaits: async (userId) => teams?.waits(userId),
+      lettersWait: async (userId) => letters?.waits(userId),
       onVisit: (userId) => {
         inviteBonuses?.look(userId);
         teams?.visited(userId);
@@ -696,6 +700,11 @@ const teams: TeamsModule | undefined =
         clock,
         log: (line) => console.error(line)
       })
+    : undefined;
+// Letters between two players.
+const letters: LetterService | undefined =
+  hub && chatModeration && isProfileStore(storage)
+    ? new LetterService({ store: letterStore, accounts: storage, words: chatModeration, hub, clock, log: (line) => console.error(line) })
     : undefined;
 switches.onChange((off) => {
   // What was owed while the bonus was off is laid ready now; still off, it does nothing.
@@ -1164,6 +1173,19 @@ const server = createHealthHttpServer({
             webOrigins: config.webOrigins,
             clock,
             trustProxy: config.trustProxy,
+            dev: config.nodeEnv !== "production"
+          })
+        ]
+      : []),
+    ...(authService && letters
+      ? [
+          createLetterHandler({
+            auth: authService,
+            service: letters,
+            translation: privateTranslation,
+            isOn: () => switches.isOn("letters"),
+            webOrigins: config.webOrigins,
+            clock,
             dev: config.nodeEnv !== "production"
           })
         ]

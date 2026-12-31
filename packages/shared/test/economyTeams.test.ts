@@ -88,6 +88,7 @@ describe("the numbers that are not coins", () => {
       keptDays: 90,
       meetingHours: 24,
       strangersADay: 10,
+      pageLetters: 50,
       reportedLetters: 20,
       reportKeptDays: 90
     });
