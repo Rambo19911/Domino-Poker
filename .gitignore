@@ -42,7 +42,7 @@ logs/
 .codex/
 .agent/
 .playwright-mcp/
-proofs/
+/proofs/
 
 # tools/ — lokāli vienreizēji darbarīki netiek publicēti;
 # izsekotie workspace (simulators, load-test) paliek izsekoti.
@@ -98,3 +98,6 @@ deploy/docker.seed.json
 
 # unclebob crapper/dryer/mutator output
 .metrics/
+
+# Promo video workspace (Remotion project, copied materials, renders)
+/Video/
