@@ -25,7 +25,7 @@ describe("the finished analyses that the browser keeps", () => {
     expect((JSON.parse(localStorage.getItem(KEY)!) as { games: unknown[] }).games).toHaveLength(1);
   });
 
-  it.each(["", "{", "null", '{"version":0,"games":[{"matchId":"g","findings":{"bids":[],"moves":[]}}]}', '{"version":1,"games":[{"matchId":"g"}]}'])("are none where something else is written: %s", (text) => {
+  it.each(["", "{", "null", '{"version":0,"games":[{"matchId":"g","findings":{"bids":[],"moves":[]}}]}', '{"version":1,"games":[{"matchId":"g","findings":{"bids":[],"moves":[]}}]}', '{"version":2,"games":[{"matchId":"g"}]}'])("are none where something else is written: %s", (text) => {
     localStorage.setItem(KEY, text);
     expect(keptAnalysis("g")).toBeNull();
     keepAnalysis("g", findings());

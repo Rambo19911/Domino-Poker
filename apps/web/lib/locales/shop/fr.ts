@@ -321,6 +321,7 @@ export const fr = {
   reviewBidsLater: "annonce après vous",
   reviewLeads: "à l'entame du premier pli",
   reviewAnyTrick: "Vous aviez annoncé {bid} et en étiez à {taken}. Chaque pli supplémentaire valait 5 points.",
+  reviewWorthless: "Vous aviez annoncé {bid} et en étiez à {taken}. Les plis supplémentaires ne valaient aucun point.",
   reviewTookIt: "Pli remporté par : {name}",
   reviewHandNumbers: "Vos tuiles : points moyens et chances de réussir votre annonce",
   reviewOtherNumber: "{best} était la bonne tuile, mais en demandant le {better}, pas le {number}.",

@@ -1,6 +1,7 @@
 import { isAce, isTrump, tileEquals, type DominoTile } from "@domino-poker/core";
 import type { MatchReview, ReviewDecision, ReviewRound } from "@domino-poker/shared";
 
+import { aimOf, type Aim } from "./aim.ts";
 import { eyeTilesOf, type BidAnalysis, type Choice, type GameAnalysis, type Grade, type MoveAnalysis, type ReviewMove, type RoundAnalysis } from "./gameAnalysis.ts";
 import { biddingPlace, trickTaker } from "./rounds.ts";
 
@@ -133,15 +134,16 @@ export interface BidView {
   readonly taken: number;
 }
 
-/** What the player was after: `needs` tricks for the bid; `none`, for the bid was made; `any`, for the bid was 0, passed, or out of reach. */
-export type Aim = "needs" | "none" | "any";
+/** What is said of the player's aim: `any` trick was worth 5 to them, whatever the reason. */
+const AIM_SHOWN = { needs: "needs", made: "none", bidZero: "any", bidPassed: "any", bidLost: "any", worthless: "worthless" } as const satisfies Record<Aim, string>;
+export type ShownAim = (typeof AIM_SHOWN)[Aim];
 
 /** The table at the moment of one choice, as the player saw it. */
 export interface TableView {
   /** What the trick asked for; `null`: the player was the one to lead it. */
   readonly asked: "trump" | number | null;
   readonly own: BidView;
-  readonly aim: Aim;
+  readonly aim: ShownAim;
   /** From the player's left on. */
   readonly others: readonly OtherView[];
 }
@@ -163,18 +165,13 @@ export function tableOf(review: MatchReview, index: number): TableView {
   return {
     asked: askedBy(table[table.length - (table.length % 4)]),
     own,
-    aim: aimOf(own, 8 - trick),
+    aim: AIM_SHOWN[aimOf(own, 8 - trick)],
     others: [1, 2, 3].map((after) => {
       const one = (seat + after) % 4;
       const known = revealed.filter((tile) => tile.seat === one).map(({ tile }) => tile);
       return { seat: one, bid: bids[one]!, taken: tricksWon[one]!, revealed: known.filter((tile) => !isOpened(tile)), opened: known.filter(isOpened) };
     })
   };
-}
-
-function aimOf({ bid, taken }: BidView, tricksLeft: number): Aim {
-  if (bid === 0 || taken > bid || bid - taken > tricksLeft) return "any";
-  return taken === bid ? "none" : "needs";
 }
 
 function askedBy(lead: ReviewMove | undefined): TableView["asked"] {

@@ -321,6 +321,7 @@ export const et = {
   reviewBidsLater: "pakub pärast sind",
   reviewLeads: "esimese tihi alustaja",
   reviewAnyTrick: "Pakkusid {bid} ja sul oli {taken}. Iga järgmine tihi oli väärt 5 punkti.",
+  reviewWorthless: "Pakkusid {bid} ja sul oli {taken}. Järgmised tihid ei andnud punkte.",
   reviewTookIt: "Tihi võitja: {name}",
   reviewHandNumbers: "Sinu kivid: keskmised punktid ja kui sageli täidad pakkumise",
   reviewOtherNumber: "{best} oli õige kivi, aga nimetada tulnuks {better}, mitte {number}.",

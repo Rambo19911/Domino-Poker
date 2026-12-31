@@ -321,6 +321,7 @@ export const it = {
   reviewBidsLater: "dichiara dopo di te",
   reviewLeads: "di mano alla prima presa",
   reviewAnyTrick: "Avevi dichiarato {bid} e ne avevi {taken}. Ogni presa in più valeva 5 punti.",
+  reviewWorthless: "Avevi dichiarato {bid} e ne avevi {taken}. Le altre prese non valevano punti.",
   reviewTookIt: "Vince la presa: {name}",
   reviewHandNumbers: "Le tue tessere: punti medi e quanto spesso rispetti la dichiarazione",
   reviewOtherNumber: "{best} era la tessera giusta, ma chiamando {better}, non {number}.",

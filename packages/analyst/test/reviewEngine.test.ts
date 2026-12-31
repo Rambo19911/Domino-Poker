@@ -34,19 +34,30 @@ describe("an obvious mistake", () => {
 });
 
 describe("a trick with nothing to lose", () => {
+  /** The last to play. 5-5 takes the trick for certain; two tricks were played and lost before it. */
+  const leavesTheTrick = (bids: string): Position => ({ why: "5-5 would take the trick", lead: 1, bids, hand: "01 16 55 25 02 03 23", plays: "00 12 13 01  11 14 15 16  565 45 35 25" });
+
   it.each(TRICKS_WITH_BID_0)("is no mistake to take with a bid of 0: $why", (position) => {
     expect(lastMove(reviewOf(position)).grade).toMatch(/best|good/u);
   });
 
   it.each([
     { because: "bidZero", bids: "0222" },
-    { because: "bidLost", bids: "7222" }
+    { because: "bidLost", bids: "6222" }
   ])("is a mistake to leave: $because", ({ because: why, bids }) => {
-    // The last to play. 5-5 takes the trick for certain; two tricks were played and lost before it.
-    const found = lastMove(reviewOf({ why: "", lead: 1, bids, hand: "01 16 55 25 02 03 23", plays: "00 12 13 01  11 14 15 16  565 45 35 25" }));
-    if (why === "bidLost") return expect(found.options[found.played]!.points).toBe(-50);
+    const found = lastMove(reviewOf(leavesTheTrick(bids)));
     expect(found.reasons).toContainEqual({ kind: "freeTrickMissed", because: why, holds: 1 });
     expect(found.loss).toBeGreaterThan(3);
+  });
+
+  it.each<Position>([
+    leavesTheTrick("7222"),
+    { why: "2-2 would hold, and is not led", lead: 0, bids: "7200", hand: "06 14 16 11 13 23 22", plays: "060 03 02 15  44 14 04 34  16 00 35 24  01 45 33 11  13 12 46 25  232" },
+    { why: "a lead that is easy to beat", lead: 0, bids: "7111", hand: "15 16 36 35 13 34 14", plays: "15 11 00 33  22 44 16 02  366" }
+  ])("is worth nothing to who lost a bid of 7, so no tile is wrong for the trick it takes or leaves: $why", (position) => {
+    const found = lastMove(reviewOf(position));
+    expect(found.options.map(({ points }) => points)).toEqual(found.options.map(() => -50));
+    expect(found.reasons.filter(({ kind }) => kind !== "opponentHelped")).toEqual([]);
   });
 
   it("but not for its own sake: once the bid is passed, a double that will hold later may be kept", () => {

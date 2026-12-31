@@ -321,6 +321,7 @@ export const es = {
   reviewBidsLater: "anuncia después de ti",
   reviewLeads: "abre la primera baza",
   reviewAnyTrick: "Anunciaste {bid} y llevabas {taken}. Cada baza adicional valía 5 puntos.",
+  reviewWorthless: "Anunciaste {bid} y llevabas {taken}. Las bazas adicionales no valían puntos.",
   reviewTookIt: "Baza ganada por: {name}",
   reviewHandNumbers: "Tus fichas: puntos medios y con qué frecuencia cumples tu anuncio",
   reviewOtherNumber: "{best} era la ficha correcta, pero nombrando el {better}, no el {number}.",

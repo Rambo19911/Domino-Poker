@@ -8,7 +8,7 @@ import type { Findings } from "./gameAnalysis";
 const STORAGE_KEY = "domino-poker-analyses";
 
 /** Goes up when the analysis or what is written of it changes: another version's is not read, and the game is looked at again. */
-const VERSION = 1;
+const VERSION = 2;
 
 /** More than are listed, for games of several accounts may be opened in one browser. */
 const KEPT = 2 * RECENT_REVIEWS;

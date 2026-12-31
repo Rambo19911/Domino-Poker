@@ -2,6 +2,7 @@ import type { Outlook } from "@domino-poker/ai";
 import type { DominoTile } from "@domino-poker/core";
 import { ACE_MASK, ALL_TILES_MASK, getTile, maskToTiles, PIP_RANK, popcount, SUIT_MASK, tileBit, TRUMP_MASK, TRUMP_RANK, TRUMP_STRONGER_THAN, type Move, type PlayerView } from "@domino-poker/engine";
 
+import { aimOf, type Aim } from "./aim.ts";
 import type { BidReason, MoveReason } from "./gameAnalysis.ts";
 
 /** Why a choice was worse than the best one, as far as the search's numbers bear it out. */
@@ -30,16 +31,17 @@ interface Compared {
 
 export function moveReasons(view: PlayerView, [played, best]: readonly [Move, Move], [bad, good]: readonly [Outlook, Outlook]): MoveReason[] {
   const takes = bad.winner[view.seat];
-  const compared: Compared = { view, aim: aimOf(view), played, best, takes, more: good.winner[view.seat] - takes };
+  const compared: Compared = { view, aim: aimOf({ bid: view.bids[view.seat], taken: view.taken[view.seat] }, 7 - Math.floor(view.history.length / 4)), played, best, takes, more: good.winner[view.seat] - takes };
   const tile = ofTheTile(compared);
   // That a double was not led says already which trick was missed.
   const trick = tile?.kind === "aceNotLed" ? null : ofTheTrick(compared);
   return [tile, trick, opponentHelped(view, bad, good)].flatMap((reason) => reason ?? []).slice(0, MOST_REASONS);
 }
 
-/** What was wrong with the tile itself. */
+/** What was wrong with the tile itself. Where no trick is worth anything to the player, no tile is better at taking one. */
 function ofTheTile({ view, aim, played, best, takes, more }: Compared): MoveReason | null {
   if (played.tile === best.tile) return { kind: "otherNumber", number: played.calledPip, better: best.calledPip };
+  if (aim === "worthless") return null;
   const isLead = view.trick.isEmpty;
   const isWasted = isTrump(played) && strength(best) < strength(played) && Math.abs(more) < SAME_TRICK;
   if (isWasted && (aim === "needs" || !isLead)) return { kind: "trumpWasted", trump: tileOf(played), lower: tileOf(best), took: takes > 0.5 };
@@ -55,6 +57,7 @@ function ofTheLead(view: PlayerView, played: Move, best: Move, takes: number, mo
 
 /** What was wrong with taking this trick, or with leaving it. */
 function ofTheTrick({ view, aim, played, best, takes, more }: Compared): MoveReason | null {
+  if (aim === "worthless") return null;
   if (aim === "made") {
     if (-more >= OTHER_TRICK) return { kind: "extraTrickTaken", holds: takes };
     const isGoneFree = Math.abs(more) < SAME_TRICK && takes < 0.5 && danger(best) > danger(played);
@@ -65,17 +68,6 @@ function ofTheTrick({ view, aim, played, best, takes, more }: Compared): MoveRea
     return aim === "needs" ? { kind: "neededTrickMissed", needed: view.bids[view.seat] - view.taken[view.seat], holds } : { kind: "freeTrickMissed", because: aim, holds };
   }
   return -more >= OTHER_TRICK && played.tile !== best.tile ? { kind: "spentTooEarly", tile: tileOf(played) } : null;
-}
-
-type Aim = "needs" | "made" | "bidZero" | "bidPassed" | "bidLost";
-
-/** What the player is after: tricks for the bid, none, or any there is, and why. */
-function aimOf({ seat, bids, taken, history }: PlayerView): Aim {
-  const needed = bids[seat] - taken[seat];
-  if (bids[seat] === 0) return "bidZero";
-  if (needed < 0) return "bidPassed";
-  if (needed > 7 - Math.floor(history.length / 4)) return "bidLost";
-  return needed === 0 ? "made" : "needs";
 }
 
 /** The one the move helps the most to make their bid, among those who still can use it. */

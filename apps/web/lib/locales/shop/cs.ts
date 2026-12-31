@@ -321,6 +321,7 @@ export const cs = {
   reviewBidsLater: "sází po vás",
   reviewLeads: "vynáší první zdvih",
   reviewAnyTrick: "Vsadili jste {bid} a měli {taken}. Každý další zdvih měl hodnotu 5 bodů.",
+  reviewWorthless: "Vsadili jste {bid} a měli {taken}. Další zdvihy neměly žádnou bodovou hodnotu.",
   reviewTookIt: "Vítěz zdvihu: {name}",
   reviewHandNumbers: "Vaše kameny: průměr bodů a jak často splníte závazek",
   reviewOtherNumber: "{best} byl správný kámen, ale s ohlášeným číslem {better}, ne {number}.",

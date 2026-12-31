@@ -321,6 +321,7 @@ export const uk = {
   reviewBidsLater: "заявляє після вас",
   reviewLeads: "перший хід у раунді",
   reviewAnyTrick: "Ви заявили {bid}, а мали {taken}. Кожна наступна взятка коштувала 5 очок.",
+  reviewWorthless: "Ви заявили {bid}, а мали {taken}. Наступні взятки не приносили очок.",
   reviewTookIt: "Хто взяв взятку: {name}",
   reviewHandNumbers: "Ваші кістки: середні очки та як часто виконується заявка",
   reviewOtherNumber: "{best} — правильна кістка, але називати треба було {better}, а не {number}.",

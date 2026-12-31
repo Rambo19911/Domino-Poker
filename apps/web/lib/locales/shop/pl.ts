@@ -321,6 +321,7 @@ export const pl = {
   reviewBidsLater: "licytuje po Tobie",
   reviewLeads: "wyjście w pierwszej lewie",
   reviewAnyTrick: "Twoja deklaracja to {bid}, a wzięte lewy: {taken}. Każda kolejna lewa była warta 5 punktów.",
+  reviewWorthless: "Twoja deklaracja to {bid}, a wzięte lewy: {taken}. Kolejne lewy nie dawały punktów.",
   reviewTookIt: "Lewę bierze: {name}",
   reviewHandNumbers: "Twoje kostki: średnia punktów i jak często dotrzymujesz deklaracji",
   reviewOtherNumber: "{best} to była właściwa kostka, ale ze wskazaniem na {better}, a nie {number}.",

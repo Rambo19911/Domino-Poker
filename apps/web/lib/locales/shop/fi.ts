@@ -321,6 +321,7 @@ export const fi = {
   reviewBidsLater: "huutaa sinun jälkeesi",
   reviewLeads: "ensimmäisen tikin aloittaja",
   reviewAnyTrick: "Huusit {bid} ja sinulla oli {taken}. Jokainen seuraava tikki oli 5 pisteen arvoinen.",
+  reviewWorthless: "Huusit {bid} ja sinulla oli {taken}. Seuraavista tikeistä ei saanut pisteitä.",
   reviewTookIt: "Tikin vei: {name}",
   reviewHandNumbers: "Laattasi: keskimääräiset pisteet ja kuinka usein osut huutoosi",
   reviewOtherNumber: "{best} oli oikea laatta, mutta numerolla {better}, ei numerolla {number}.",

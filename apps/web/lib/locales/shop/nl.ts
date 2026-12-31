@@ -321,6 +321,7 @@ export const nl = {
   reviewBidsLater: "biedt na jou",
   reviewLeads: "begint de eerste slag",
   reviewAnyTrick: "Je bood {bid} en had er {taken}. Elke volgende slag was 5 punten waard.",
+  reviewWorthless: "Je bood {bid} en had er {taken}. De volgende slagen leverden geen punten op.",
   reviewTookIt: "Winnaar van de slag: {name}",
   reviewHandNumbers: "Je stenen: gemiddelde punten en hoe vaak je je bod haalt",
   reviewOtherNumber: "{best} was de juiste steen, maar met {better} als getal, niet {number}.",

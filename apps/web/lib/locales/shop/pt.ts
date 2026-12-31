@@ -321,6 +321,7 @@ export const pt = {
   reviewBidsLater: "aposta depois de ti",
   reviewLeads: "sai na primeira vaza",
   reviewAnyTrick: "Apostaste {bid} e já tinhas {taken}. Cada vaza adicional valia 5 pontos.",
+  reviewWorthless: "Apostaste {bid} e tinhas {taken}. As vazas adicionais não valiam pontos.",
   reviewTookIt: "Quem ganhou a vaza: {name}",
   reviewHandNumbers: "As tuas peças: pontos em média e com que frequência cumpres a aposta",
   reviewOtherNumber: "{best} era a peça certa, mas jogada pelo {better} e não pelo {number}.",

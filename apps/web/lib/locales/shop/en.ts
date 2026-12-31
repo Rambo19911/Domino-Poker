@@ -320,6 +320,7 @@ export const en = {
   reviewBidsLater: "bids after you",
   reviewLeads: "leads the first trick",
   reviewAnyTrick: "You bid {bid} and had {taken}. Every further trick was worth 5 points.",
+  reviewWorthless: "You bid {bid} and had {taken}. Further tricks were worth no points.",
   reviewTookIt: "Trick taken by: {name}",
   reviewHandNumbers: "Your tiles: average points, and how often you make your bid",
   reviewOtherNumber: "{best} was the right tile, but called by {better}, not by {number}.",

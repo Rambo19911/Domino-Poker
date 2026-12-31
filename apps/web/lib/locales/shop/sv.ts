@@ -321,6 +321,7 @@ export const sv = {
   reviewBidsLater: "budar efter dig",
   reviewLeads: "spelar ut första sticket",
   reviewAnyTrick: "Du budade {bid} och hade {taken}. Varje ytterligare stick var värt 5 poäng.",
+  reviewWorthless: "Du budade {bid} och hade {taken}. Ytterligare stick var inte värda några poäng.",
   reviewTookIt: "Tog sticket: {name}",
   reviewHandNumbers: "Dina brickor: snittpoäng och hur ofta du klarar ditt bud",
   reviewOtherNumber: "{best} var rätt bricka, men med siffran {better}, inte {number}.",

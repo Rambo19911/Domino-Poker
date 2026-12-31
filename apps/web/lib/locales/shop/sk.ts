@@ -321,6 +321,7 @@ export const sk = {
   reviewBidsLater: "hlási po vás",
   reviewLeads: "vynáša prvý zdvih",
   reviewAnyTrick: "Vyhlásili ste {bid} a mali {taken}. Každý ďalší zdvih mal hodnotu 5 bodov.",
+  reviewWorthless: "Vyhlásili ste {bid} a mali {taken}. Ďalšie zdvihy nemali žiadnu bodovú hodnotu.",
   reviewTookIt: "Zdvih berie: {name}",
   reviewHandNumbers: "Vaše kamene: priemerný počet bodov a ako často splníte záväzok",
   reviewOtherNumber: "{best} bol správny kameň, ale zahlásený ako {better}, nie ako {number}.",

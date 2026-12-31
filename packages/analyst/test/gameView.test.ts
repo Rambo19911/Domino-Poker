@@ -139,13 +139,14 @@ describe("the table as the player saw it", () => {
     expect(tableOf(...last(OBVIOUS_MISTAKES.find((one) => one.why.startsWith(why))!)).aim).toBe(aim);
   });
 
-  it("knows that a bid that is passed or can no longer be made asks for every trick there is", () => {
+  it("knows that a bid that is passed or can no longer be made asks for every trick there is, but for a lost bid of 7", () => {
     const [review, index] = last(TRICK);
     const at = (bid: number, taken: number) => {
       const one = review.decisions[index]!;
       return tableOf({ ...review, decisions: [{ ...one, bids: [bid, 2, 2, 3], tricksWon: [taken, 0, 0, 0], trick: 5 }] }, 0).aim;
     };
     expect([at(1, 2), at(5, 1), at(4, 1), at(2, 2)]).toEqual(["any", "any", "needs", "none"]);
+    expect([at(7, 4), at(7, 3)]).toEqual(["needs", "worthless"]);
   });
 
   it("lays a number of each kind under every tile that may be played, and none under the others", () => {

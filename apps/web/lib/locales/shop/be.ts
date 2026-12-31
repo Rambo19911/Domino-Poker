@@ -321,6 +321,7 @@ export const be = {
   reviewBidsLater: "заяўляе пасля вас",
   reviewLeads: "першы ход",
   reviewAnyTrick: "Вы заявілі {bid} і ўжо мелі {taken}. Кожная наступная ўзятка давала 5 ачкоў.",
+  reviewWorthless: "Вы заявілі {bid} і ўжо мелі {taken}. Наступныя ўзяткі не давалі ачкоў.",
   reviewTookIt: "Хто ўзяў узятку: {name}",
   reviewHandNumbers: "Вашы косткі: сярэднія ачкі і як часта выконваецца заяўка",
   reviewOtherNumber: "{best} — правільная костка, але называць трэба было {better}, а не {number}.",

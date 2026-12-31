@@ -95,7 +95,7 @@ export type MoveReason =
   | { readonly kind: "aceNotLed"; readonly ace: DominoTile; readonly holds: number }
   /** `ace` was led, though it goes round only this often. */
   | { readonly kind: "aceLedInVain"; readonly ace: DominoTile; readonly holds: number }
-  /** A trick worth 5 was left lying: there was no bid to spoil any more, or it was 0. */
+  /** A trick worth 5 was left lying: there was no bid to spoil any more, or it was 0. Never of a lost bid of 7. */
   | { readonly kind: "freeTrickMissed"; readonly because: "bidZero" | "bidPassed" | "bidLost"; readonly holds: number }
   /** A trick the bid still needed was left lying. `needed`: how many were missing. */
   | { readonly kind: "neededTrickMissed"; readonly needed: number; readonly holds: number }

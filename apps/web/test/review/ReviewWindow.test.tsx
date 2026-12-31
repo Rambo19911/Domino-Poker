@@ -316,6 +316,20 @@ describe("a round", () => {
     expect(document.querySelector('.reviewHand .reviewSign[data-grade="best"]')!.textContent).toBe("✓");
   });
 
+  it("says what a further trick was worth: nothing once a bid of 7 is lost", async () => {
+    const lost = (bid: number) => {
+      const review = gameOf();
+      return { ...review, decisions: review.decisions.map((one) => ({ ...one, bids: [bid, 2, 2, 2] as typeof one.bids, tricksWon: [0, one.trick - 1, 0, 0] as typeof one.tricksWon })) };
+    };
+    await openRound(lost(7));
+    act(() => tabs()[2]!.click());
+    expect(panel()).toContain("You bid 7 and had 0. Further tricks were worth no points.");
+    cleanup();
+    await openRound(lost(6));
+    act(() => tabs()[3]!.click());
+    expect(panel()).toContain("You bid 6 and had 0. Every further trick was worth 5 points.");
+  });
+
   it("does not call a good choice a mistake", async () => {
     const review = gameOf();
     const [first] = choicesIn(review, 1) as [number];

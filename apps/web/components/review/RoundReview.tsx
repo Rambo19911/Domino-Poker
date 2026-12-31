@@ -269,10 +269,12 @@ function EyeChanged({ words: { key, values }, locale }: { readonly words: EyeWor
   ) : null;
 }
 
+const AIM_TEXT = { needs: "reviewNeeds", none: "reviewNoMore", any: "reviewAnyTrick", worthless: "reviewWorthless" } as const;
+
 /** What the player had bid and taken, and so what they were after. */
 function OwnBid({ table: { own, aim }, text }: Pick<Texts, "text"> & { readonly table: TableView }) {
   const { bid, taken } = own;
-  return <p className="reviewOwn">{aim === "needs" ? text("reviewNeeds", { bid, taken, left: bid - taken }) : text(aim === "none" ? "reviewNoMore" : "reviewAnyTrick", { bid, taken })}</p>;
+  return <p className="reviewOwn">{text(AIM_TEXT[aim], { bid, taken, left: bid - taken })}</p>;
 }
 
 /**

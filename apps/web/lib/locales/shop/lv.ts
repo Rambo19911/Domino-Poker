@@ -321,6 +321,7 @@ export const lv = {
   reviewBidsLater: "sola pēc tevis",
   reviewLeads: "sāk pirmo stiķi",
   reviewAnyTrick: "Tu solīji {bid} un tev jau bija {taken}. Katrs nākamais stiķis bija vērts 5 punktus.",
+  reviewWorthless: "Tu solīji {bid} un tev jau bija {taken}. Nākamie stiķi vairs nedeva punktus.",
   reviewTookIt: "Stiķi paņēma: {name}",
   reviewHandNumbers: "Tavi kauliņi: vidējie punkti un cik bieži izpildi solījumu",
   reviewOtherNumber: "{best} bija īstais kauliņš, bet to vajadzēja pieteikt kā {better}, nevis {number}.",

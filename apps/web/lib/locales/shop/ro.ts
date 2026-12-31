@@ -321,6 +321,7 @@ export const ro = {
   reviewBidsLater: "licitează după tine",
   reviewLeads: "deschide prima levată",
   reviewAnyTrick: "Ai licitat {bid} și aveai {taken}. Fiecare levată în plus valora 5 puncte.",
+  reviewWorthless: "Ai licitat {bid} și aveai {taken}. Următoarele levate nu valorau niciun punct.",
   reviewTookIt: "Levată luată de: {name}",
   reviewHandNumbers: "Piesele tale: punctajul mediu și cât de des îți faci anunțul",
   reviewOtherNumber: "{best} era piesa potrivită, dar jucată pe {better}, nu pe {number}.",

@@ -321,6 +321,7 @@ export const lt = {
   reviewBidsLater: "deklaruoja po jūsų",
   reviewLeads: "pirmasis ėjimas",
   reviewAnyTrick: "Deklaravote {bid}, o jau turėjote {taken}. Kiekvienas kitas kirtis buvo vertas 5 taškų.",
+  reviewWorthless: "Deklaravote {bid}, o jau turėjote {taken}. Tolesni kirčiai taškų nedavė.",
   reviewTookIt: "Kirtį paėmė: {name}",
   reviewHandNumbers: "Jūsų kauliukai: taškų vidurkis ir kaip dažnai įvykdote deklaraciją",
   reviewOtherNumber: "{best} buvo tinkamas kauliukas, bet reikėjo nurodyti {better}, o ne {number}.",

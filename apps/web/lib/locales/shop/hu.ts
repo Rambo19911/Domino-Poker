@@ -321,6 +321,7 @@ export const hu = {
   reviewBidsLater: "utánad mond be",
   reviewLeads: "az első ütés indítója",
   reviewAnyTrick: "{bid} ütést mondtál be, és {taken} ütésed volt. Minden további ütés 5 pontot ért.",
+  reviewWorthless: "{bid} ütést mondtál be, és {taken} ütésed volt. A további ütések nem értek pontot.",
   reviewTookIt: "Az ütést elvitte: {name}",
   reviewHandNumbers: "A köveid: átlagos pontszám és a bemondás teljesülési aránya",
   reviewOtherNumber: "{best} volt a jó kő, csak számként {better} kellett volna, nem {number}.",

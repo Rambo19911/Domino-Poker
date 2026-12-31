@@ -321,6 +321,7 @@ export const da = {
   reviewBidsLater: "melder efter dig",
   reviewLeads: "spiller første stik ud",
   reviewAnyTrick: "Du meldte {bid} og havde {taken}. Hvert yderligere stik var 5 point værd.",
+  reviewWorthless: "Du meldte {bid} og havde {taken}. Yderligere stik gav ingen point.",
   reviewTookIt: "Stik taget af: {name}",
   reviewHandNumbers: "Dine brikker: point i snit, og hvor ofte du rammer din melding",
   reviewOtherNumber: "{best} var den rigtige brik, men spillet som {better}, ikke {number}.",

@@ -321,6 +321,7 @@ export const de = {
   reviewBidsLater: "sagt nach dir an",
   reviewLeads: "Eröffnung des ersten Stichs",
   reviewAnyTrick: "Du hast {bid} angesagt und hattest {taken}. Jeder weitere Stich war 5 Punkte wert.",
+  reviewWorthless: "Du hast {bid} angesagt und hattest {taken}. Weitere Stiche brachten keine Punkte.",
   reviewTookIt: "Stich gewonnen: {name}",
   reviewHandNumbers: "Deine Steine: Punkteschnitt und wie oft du deine Ansage erfüllst",
   reviewOtherNumber: "{best} war der richtige Stein, aber mit der Zahl {better}, nicht {number}.",
