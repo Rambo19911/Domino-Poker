@@ -20,6 +20,8 @@ if not defined DOMINO_WAIT_SECONDS set "DOMINO_WAIT_SECONDS=90"
 
 rem Serveris lasa HTTP_PORT no vides; jaunie cmd logi manto so vidi.
 set "HTTP_PORT=%DOMINO_SERVER_PORT%"
+rem The web client looks for the server on port 4000 of the host its page was opened at; anywhere else it has to be told.
+if not "%DOMINO_SERVER_PORT%"=="4000" if not defined NEXT_PUBLIC_MP_WS_URL set "NEXT_PUBLIC_MP_WS_URL=ws://%DOMINO_HOST%:%DOMINO_SERVER_PORT%/ws"
 set "GAME_URL=http://%DOMINO_HOST%:%DOMINO_PORT%"
 set "SERVER_URL=http://%DOMINO_SERVER_HOST%:%DOMINO_SERVER_PORT%/health"
 set "ADMIN_URL=http://%DOMINO_ADMIN_HOST%:%DOMINO_ADMIN_PORT%"
