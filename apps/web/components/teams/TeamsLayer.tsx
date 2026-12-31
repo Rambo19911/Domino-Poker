@@ -41,6 +41,7 @@ import { Contributions } from "./Contributions";
 import { Crystal } from "./Crystal";
 import { Ends } from "./DisbandDialog";
 import { NameOnMarble, StandingCrest } from "./Founding";
+import { HonouredCrest } from "./CrestPicture";
 import { Crest } from "./LobbyCrest";
 import { Members } from "./Members";
 import { Hall, NewTeam, NoTeam, type NewTeamProps, type NoTeamProps } from "./NoTeam";
@@ -301,7 +302,7 @@ function Room({ isFounded, ...room }: RoomProps) {
     <>
       <header className="cupHead tmHead" data-tabs={isPhone || undefined} data-founded={isFounded || undefined}>
         <span className="tmHeadCrest">
-          <Crest code={state.crest} width={HEAD_CREST_WIDTH} />
+          <HonouredCrest code={state.crest} width={HEAD_CREST_WIDTH} rank={state.rank} />
         </span>
         <div className="tmTitle">
           <h2 id={TITLE_ID} tabIndex={-1}>

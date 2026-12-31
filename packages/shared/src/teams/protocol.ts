@@ -11,9 +11,9 @@ import { parseCrest } from "./crest.js";
 
 /**
  * `/teams`: what an account does in its team, and to be in one, and what it reads of teams. All with a bearer token, which
- * alone says who asks; only a leader's link and the picture of a crest are open to a guest too. `teamId` is the team the page
- * showed when the button was pressed: a press that comes late does nothing to another one. Other people are named by their
- * public key.
+ * alone says who asks; only a leader's link, the table and the picture of a crest are open to a guest too. `teamId` is the
+ * team the page showed when the button was pressed: a press that comes late does nothing to another one. Other people are
+ * named by their public key.
  *
  *   GET  /teams/mine                                           `myTeamSchema`; all the page of Teams opens with
  *   GET  /teams/history?before=<at>                            `teamHistorySchema`; without `before` the newest rows
@@ -222,11 +222,18 @@ export type TeamBehindLink = z.infer<typeof teamBehindLinkSchema>;
 /** The place a team had in the table on Monday, from 1: it lasts for the week. `null`: it was not in it. */
 const mondaysRank = z.int().positive().nullable();
 
+/** A row of the table. `members`: those of now. */
+const ratedTeamSchema = teamFaceSchema.extend({ members: memberCount, rating: z.int(), rank: mondaysRank });
+
 /**
  * The best teams, the first first: those that had `rankedMembers` at least on Monday 00:00 UTC, and in which somebody was here
  * lately. `rating`: the average of the personal ratings of who was in it then, as they are now.
  */
-export const teamTableSchema = z.object({ teams: z.array(teamFaceSchema.extend({ members: memberCount, rating: z.int(), rank: mondaysRank })) });
+export const teamTableSchema = z.object({
+  teams: z.array(ratedTeamSchema),
+  /** The team of who reads, wherever it stands. `place`: its place now, from 1; that and `rating` are `null` for a team that is not in the table. */
+  own: ratedTeamSchema.extend({ rating: z.int().nullable(), place: z.int().positive().nullable() }).nullable()
+});
 export type TeamTable = z.infer<typeof teamTableSchema>;
 
 /** Whether a team could be founded with it now, or the word with which founding would refuse it. What was not asked is not answered. */

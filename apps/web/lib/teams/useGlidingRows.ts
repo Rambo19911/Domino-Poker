@@ -7,7 +7,7 @@ import type { InList } from "./contributions";
 import { heart } from "./useFlights";
 
 /** From where it stood to where it stands. One that has to give way is hardly seen as the other passes: their words would lie on each other. */
-const wayFrom = (above: number): Keyframe[] => [{ transform: `translateY(${above}px)` }, ...(above < 0 ? [{ opacity: 0.15, offset: 0.5 }] : []), { transform: "none" }];
+export const wayFrom = (above: number): Keyframe[] => [{ transform: `translateY(${above}px)` }, ...(above < 0 ? [{ opacity: 0.15, offset: 0.5 }] : []), { transform: "none" }];
 
 /**
  * For the list of who has put how much into the crystal, whose rows are as high as each other: a row that has come to another

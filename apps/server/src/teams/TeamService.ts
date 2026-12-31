@@ -35,6 +35,7 @@ import {
   type LeaveRefusal,
   type NewTeam,
   type Presence,
+  type RatedTeam,
   type Removal,
   type Removed,
   type RemoveRefusal,
@@ -99,10 +100,13 @@ export interface TeamServiceOptions {
 
 /** Rows of the books on one page. */
 const HISTORY_PAGE = 30;
+/** How old the table of the teams may be. */
+const TABLE_KEPT_MS = 60_000;
 
 /** What the players of teams do and read. Who may do it, and what becomes of the coins, is `TeamStore`'s. */
 export class TeamService {
   private readonly teams: TeamStore;
+  private kept: { readonly at: number; readonly teams: Promise<readonly RatedTeam[]> } | undefined;
 
   /** To be called before anybody can come: whoever comes is written down as seen, and hides when anybody was seen before the server started. */
   static async start(options: TeamServiceOptions): Promise<TeamService> {
@@ -144,8 +148,21 @@ export class TeamService {
     return { team: toStranger(team, userId === undefined ? null : waitAfter(await this.teams.departureOf(userId), now)) };
   }
 
-  async table(): Promise<TeamTable> {
-    return toTable(await this.teams.weekTable(TEAM_CONFIG.listedTeams, this.options.clock()));
+  /** `userId`: `undefined` is a guest. */
+  async table(userId: string | undefined): Promise<TeamTable> {
+    const now = this.options.clock();
+    return toTable(await this.ranked(now), TEAM_CONFIG.listedTeams, userId === undefined ? undefined : await this.teams.ownTeam(userId, now));
+  }
+
+  /** Every team in the table. It is made in one go and kept for a minute, for everybody who asks. */
+  private ranked(now: number): Promise<readonly RatedTeam[]> {
+    if (this.kept !== undefined && now - this.kept.at < TABLE_KEPT_MS) return this.kept.teams;
+    const made = { at: now, teams: this.teams.weekTable(Number.POSITIVE_INFINITY, now) };
+    this.kept = made;
+    made.teams.catch(() => {
+      if (this.kept === made) this.kept = undefined;
+    });
+    return made.teams;
   }
 
   /** The books of the bank of the team the account is in, the newest page first. `before`: the `next` of the page before. */

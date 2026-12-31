@@ -75,8 +75,8 @@ const OFTEN = 1_200;
 const MARKS = 1_800;
 /** Reading, counted apart: whoever has read too much can still answer those who ask. */
 const READS = 1_200;
-/** Of one address in a minute: guests who open a leader's link. */
-const LINKS = 10;
+/** Of one address in a minute: guests who open a leader's link, and, counted apart, those who look at the table. */
+const GUESTS = 10;
 
 interface Reply {
   readonly status: number;
@@ -144,14 +144,16 @@ async function booksOf(service: TeamService, me: string, before: string | null):
 }
 
 const LINK = "/teams/by-invite/";
+const TABLE = "/teams/table";
 
 interface Limits {
   readonly reading: RateLimiter;
-  /** Counts by the address. */
+  /** They count by the address. */
   readonly links: RateLimiter;
+  readonly tables: RateLimiter;
 }
 
-function routesOf(options: TeamRoutesOptions, { reading }: Limits): ReadonlyMap<string, Route> {
+function routesOf(options: TeamRoutesOptions, { reading }: Pick<Limits, "reading">): ReadonlyMap<string, Route> {
   const { service, chat, accounts, clock } = options;
   const [applying, told, often] = [new RateLimiter(APPLICATIONS, HOUR_MS, clock), new RateLimiter(TOLD, HOUR_MS, clock), new RateLimiter(OFTEN, HOUR_MS, clock)];
   const toRead = (run: (me: string, asked: URLSearchParams) => Promise<Reply>): Route => ({ limiter: reading, run: (me, _request, asked) => run(me, asked) });
@@ -161,7 +163,6 @@ function routesOf(options: TeamRoutesOptions, { reading }: Limits): ReadonlyMap<
   return new Map<string, Route>([
     ["GET /teams/mine", toRead(async (me) => ok(await service.mine(me)))],
     ["GET /teams/list", toRead(async (me) => ok(await service.list(me)))],
-    ["GET /teams/table", toRead(async () => ok(await service.table()))],
     ["GET /teams/free", toRead(async (_me, asked) => ok(await service.free(asked.get("name"), asked.get("tag"))))],
     ["GET /teams/history", toRead((me, asked) => booksOf(service, me, asked.get("before")))],
     ["GET /teams/chat", toRead((me) => chatOf(chat, me))],
@@ -230,16 +231,28 @@ async function forAccount(request: IncomingMessage, { pathname, searchParams }: 
   return wanted.limiter.check(me) ? wanted.run(me, request, searchParams) : refused(429, "rate_limited");
 }
 
-/** Whose link it is, for guests too: they are asked to register with the name of the team. */
-async function behindLink(request: IncomingMessage, code: string, options: TeamRoutesOptions, { reading, links }: Limits): Promise<Reply> {
+/** What guests read too. */
+interface OpenRoute {
+  readonly guests: RateLimiter;
+  readonly read: (me: string | undefined) => Promise<Shown>;
+}
+
+function openRouteOf(request: IncomingMessage, { pathname }: URL, { service }: TeamRoutesOptions, { links, tables }: Limits): OpenRoute | undefined {
+  if (request.method !== "GET") return undefined;
+  if (pathname === TABLE) return { guests: tables, read: (me) => service.table(me) };
+  // They are asked to register with the name of the team whose link it is.
+  return pathname.startsWith(LINK) ? { guests: links, read: (me) => service.behindLink(pathname.slice(LINK.length), me) } : undefined;
+}
+
+async function forEverybody(request: IncomingMessage, { guests, read }: OpenRoute, options: TeamRoutesOptions, { reading }: Limits): Promise<Reply> {
   if (!options.isOn()) return replyTo("switched_off");
   const me = await accountOf(request, options);
-  const isInTime = me === undefined ? links.check(clientIp(request, options.trustProxy ?? false)) : reading.check(me);
-  return isInTime ? ok(await options.service.behindLink(code, me)) : refused(429, "rate_limited");
+  const isInTime = me === undefined ? guests.check(clientIp(request, options.trustProxy ?? false)) : reading.check(me);
+  return isInTime ? ok(await read(me)) : refused(429, "rate_limited");
 }
 
 export function createTeamHandler(options: TeamRoutesOptions): ApiHandler {
-  const limits: Limits = { reading: new RateLimiter(READS, HOUR_MS, options.clock), links: new RateLimiter(LINKS, MINUTE_MS, options.clock) };
+  const limits: Limits = { reading: new RateLimiter(READS, HOUR_MS, options.clock), links: new RateLimiter(GUESTS, MINUTE_MS, options.clock), tables: new RateLimiter(GUESTS, MINUTE_MS, options.clock) };
   const routes = routesOf(options, limits);
 
   return async (request, response) => {
@@ -252,8 +265,8 @@ export function createTeamHandler(options: TeamRoutesOptions): ApiHandler {
       return true;
     }
     try {
-      const isLink = request.method === "GET" && url.pathname.startsWith(LINK);
-      const { status, body } = await (isLink ? behindLink(request, url.pathname.slice(LINK.length), options, limits) : forAccount(request, url, options, routes));
+      const open = openRouteOf(request, url, options, limits);
+      const { status, body } = await (open === undefined ? forAccount(request, url, options, routes) : forEverybody(request, open, options, limits));
       writeJson(response, status, body);
     } catch (error) {
       // Never the error itself: a database error quotes the row, and the row has the accounts' ids.

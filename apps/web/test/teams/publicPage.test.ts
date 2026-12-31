@@ -61,7 +61,7 @@ describe("the public page about Teams", () => {
   it("says in English, under one h1, what a team is, what it gives, that its coins are play money, and the rules", async () => {
     const markup = await page("en");
     expect(tags(markup, "h1")).toEqual(["Teams"]);
-    expect(headings(markup)).toEqual(["Ten players, one crest", "One bank for all", "A crystal that pays every day", "Bonuses nobody can buy", "Contents", "The team", "Joining", "Bank", "Requests", "Crystal", "What each level costs and pays", "Bonuses", "Crystal Eye", "Who can deposit and invest", "Leader", "Leaving", "Disbanding"]);
+    expect(headings(markup)).toEqual(["Ten players, one crest", "One bank for all", "A crystal that pays every day", "Bonuses nobody can buy", "Contents", "The team", "Joining", "Bank", "Requests", "Crystal", "What each level costs and pays", "Bonuses", "Crystal Eye", "Who can deposit and invest", "Leader", "Leaving", "Disbanding", "Rating"]);
     const [, lead, crest, bank, crystal, bonuses, coins] = tags(mainOf(markup), "p");
     expect([lead, crest, bank, crystal, bonuses, coins]).toEqual([
       "In Domino Poker up to 10 players can form a team. They share a bank of coins and a crystal that grows and opens bonuses for all of them.",
@@ -179,7 +179,7 @@ describe("the public page about Teams", () => {
       const { title, description } = await route.generateMetadata(params(locale));
       return [JSON.stringify(title), description, mainOf(await page(locale))].join("\n").toLowerCase();
     };
-    expect(await all("en")).not.toMatch(/rating|soon/u);
+    expect(await all("en")).not.toMatch(/soon/u);
   });
 
   it("leaves no English in another language's page", async () => {
@@ -188,8 +188,8 @@ describe("the public page about Teams", () => {
     const shared = new Set<string>(["Domino Poker", TEAMS_NAME, "Daily Pyramid", "Crystal Eye", ...locales.map((entry) => names[entry.labelKey])]);
     for (const locale of LANGUAGES.filter((code) => code !== "en")) {
       const same = textsIn(await page(locale)).filter((text) => english.has(text) && !shared.has(text) && /\p{L}/u.test(text));
-      // A bank is a bank in more languages than one, and a level is one in Dutch.
-      const alike = ["Bank", "Level", ...CRYSTAL_BONUSES.map(({ name, level }) => `${name}, level ${level}`)];
+      // A bank is a bank in more languages than one, a level is one in Dutch, and a rating in Polish.
+      const alike = ["Bank", "Level", "Rating", ...CRYSTAL_BONUSES.map(({ name, level }) => `${name}, level ${level}`)];
       expect(same.filter((text) => !alike.includes(text)), locale).toEqual([]);
     }
   });

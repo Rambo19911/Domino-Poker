@@ -122,9 +122,18 @@ export const toStranger = ({ teamId, name, tag, crest, level, members, isAwake, 
   applyFrom: wait === null || wait.butFor === teamId ? null : wait.until
 });
 
-export const toTable = (teams: readonly RatedTeam[]): TeamTable => ({
-  teams: teams.map(({ teamId, name, tag, crest, level, members, rating, rank }) => ({ teamId, name, tag, crest, level, members, rating, rank }))
-});
+const toRow = ({ teamId, name, tag, crest, level, members, rating, rank }: RatedTeam): TeamTable["teams"][number] => ({ teamId, name, tag, crest, level, members, rating, rank });
+
+/** `ranked`: all that are in the table, in their order; `size` of them are its rows. `own`: the team of who reads. */
+export function toTable(ranked: readonly RatedTeam[], size: number, own: OwnTeam | undefined): TeamTable {
+  return { teams: ranked.slice(0, size).map(toRow), own: own === undefined ? null : ownRow(ranked, own) };
+}
+
+function ownRow(ranked: readonly RatedTeam[], { teamId, name, tag, crest, level, members }: OwnTeam): TeamTable["own"] {
+  const above = ranked.findIndex((team) => team.teamId === teamId);
+  if (above < 0) return { teamId, name, tag, crest, level, members: members.length, rating: null, rank: null, place: null };
+  return { ...toRow(ranked[above]!), place: above + 1 };
+}
 
 /** A page of so many rows at most. `rows` has one more if there are older ones. */
 export function toPage(rows: readonly Movement[], size: number): TeamHistory {

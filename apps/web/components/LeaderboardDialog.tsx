@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { rankToBadge, type LeaderboardEntry, type LeaderboardResponse } from "@domino-poker/shared";
 
@@ -12,6 +12,8 @@ import { defaultLocale, isLocale, type AppStrings, type Locale } from "../lib/i1
 import { accountOf } from "../lib/profile/player";
 import { badgeAssetPath } from "../lib/leaderboard/badgeAsset";
 import { listedLook } from "../lib/store/listedLook";
+import { TEAMS_NAME } from "../lib/teams/brand";
+import { useTeamTable, type TeamTableView } from "../lib/teams/useTeamTable";
 import type { AudioSettings } from "../lib/useAudioSettings";
 import { AnalystRulesDialog } from "./analyst/AnalystRulesDialog";
 import { AnalystWeek } from "./analyst/AnalystWeek";
@@ -22,7 +24,8 @@ import { PlayerWindows, usePlayerOpener } from "./profile/PlayerWindows";
 import { CloseIcon } from "./ui/CloseIcon";
 import { IconButton } from "./ui/IconButton";
 import { ReliefIcon } from "./ui/ReliefIcon";
-import { panelId, tabId, Tabs } from "./ui/Tabs";
+import { panelId, tabId, Tabs, type TabItem } from "./ui/Tabs";
+import { useLazyLayer } from "./useLazyLayer";
 import { Presence } from "./usePresence";
 
 type LoadState =
@@ -48,12 +51,59 @@ function useLeaderboard(getToken: () => string | undefined): { readonly state: L
   return { state, retry: () => setReloadKey((key) => key + 1) };
 }
 
+/** "?" info pats pazūd pēc 5s (atkārtots klikšķis atiestata taimeri; manuāla aizvēršana to notīra). */
+function useInfo() {
+  const [infoOpen, setInfoOpen] = useState(false);
+  useEffect(() => {
+    if (!infoOpen) {
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setInfoOpen(false), 5000);
+    return () => window.clearTimeout(timer);
+  }, [infoOpen]);
+  return [infoOpen, setInfoOpen] as const;
+}
+
 const localeOf = ({ localeCode }: AppStrings): Locale => (isLocale(localeCode) ? localeCode : defaultLocale);
 
 const TABS = "leaderboard";
-type Board = "players" | "analyst";
+type Board = "players" | "analyst" | "teams";
 /** What a button does, with its sound. */
 type Press = <Args extends readonly unknown[]>(act: (...args: Args) => void) => (...args: Args) => void;
+
+const loadStandings = () => import("./teams/TeamStandings");
+type Standings = Awaited<ReturnType<typeof loadStandings>>;
+
+/** The table of the teams, and the code that shows it: that comes once its tab is open. */
+interface TeamsView extends TeamTableView {
+  readonly code: Standings | null;
+  readonly hasFailed: boolean;
+}
+
+function useTeams(getToken: () => string | undefined, isOpen: boolean): TeamsView {
+  const { said, retry } = useTeamTable(getToken);
+  const [hasNoCode, setHasNoCode] = useState(false);
+  const code = useLazyLayer(loadStandings, isOpen && !hasNoCode, useCallback(() => setHasNoCode(true), []));
+  return {
+    said,
+    code,
+    hasFailed: said.status === "failed" || hasNoCode,
+    retry: () => {
+      setHasNoCode(false);
+      if (said.status === "failed") retry();
+    }
+  };
+}
+
+/** The tables there are to choose from; `undefined` while the words of the tabs are on their way. Without those words there is one table. */
+function tabsOf({ words, isMissing }: AnalystWeekView, teams: TeamsView): readonly TabItem<Board>[] | undefined {
+  if (words === undefined) return isMissing ? [] : undefined;
+  return [
+    { id: "players", label: words("tabPlayers") },
+    ...(isMissing ? [] : [{ id: "analyst", label: words("tabAnalyst") } as const]),
+    ...(teams.said.status === "none" ? [] : [{ id: "teams", label: TEAMS_NAME } as const])
+  ];
+}
 
 /**
  * Globālais tops (Leaderboard fāze). Ielādē `GET /auth/leaderboard` uz atvēršanos
@@ -72,33 +122,27 @@ export function LeaderboardDialog({
   readonly onClose: () => void;
 }) {
   const { state, retry } = useLeaderboard(getToken);
-  const [infoOpen, setInfoOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useInfo();
   const [rulesOpen, setRulesOpen] = useState(false);
   const locale = localeOf(t);
   const analyst = useAnalystWeek(getToken, locale);
   const { words } = analyst;
   const [tab, setTab] = useState<Board>("players");
-  const board = analyst.isMissing ? "players" : tab;
-
-  // "?" info pats pazūd pēc 5s (atkārtots klikšķis atiestata taimeri; manuāla aizvēršana to notīra).
-  useEffect(() => {
-    if (!infoOpen) {
-      return undefined;
-    }
-    const timer = window.setTimeout(() => setInfoOpen(false), 5000);
-    return () => window.clearTimeout(timer);
-  }, [infoOpen]);
+  const teams = useTeams(getToken, tab === "teams");
+  const tabs = tabsOf(analyst, teams);
+  const board = tabs?.find(({ id }) => id === tab)?.id ?? "players";
 
   const press: Press = (act) => (...args) => {
     audio.play("uiClick");
     act(...args);
   };
   const handleClose = press(onClose);
-  // The Analyst's rules are a window of their own; what there is to say of the players is a line that goes by itself.
-  const isAnalyst = board === "analyst" && words !== undefined;
-  const question = isAnalyst
-    ? { "aria-label": words("rules"), onClick: press(() => setRulesOpen(true)) }
-    : { "aria-label": t.leaderboardInfoLabel, "aria-expanded": infoOpen, onClick: press(() => setInfoOpen((open) => !open)) };
+  // The rules of the others are a window of their own; what there is to say of the players is a line that goes by itself.
+  const ruled = nameOfRules(board, words, teams.code, locale);
+  const question =
+    ruled === undefined
+      ? { "aria-label": t.leaderboardInfoLabel, "aria-expanded": infoOpen, onClick: press(() => setInfoOpen((open) => !open)) }
+      : { "aria-label": ruled, onClick: press(() => setRulesOpen(true)) };
 
   return (
     <>
@@ -121,29 +165,46 @@ export function LeaderboardDialog({
             </IconButton>
           </div>
 
-          <Boards words={analyst.isMissing ? null : words} label={t.leaderboard} selected={board} onSelect={press(setTab)}>
-            {isAnalyst ? (
-              <AnalystBoard view={analyst} words={words} labels={t} locale={locale} press={press} />
-            ) : (
-              <PlayersBoard state={state} hasInfo={infoOpen} labels={t} onRetry={press(retry)} />
-            )}
+          <Boards tabs={tabs} label={t.leaderboard} selected={board} onSelect={press(setTab)}>
+            {board === "players" ? <PlayersBoard state={state} hasInfo={infoOpen} labels={t} onRetry={press(retry)} /> : null}
+            {board === "analyst" ? <AnalystBoard view={analyst} labels={t} locale={locale} press={press} /> : null}
+            {board === "teams" ? <TeamsBoard view={teams} isGuest={getToken() === undefined} labels={t} locale={locale} press={press} /> : null}
           </Boards>
         </Dialog>
       </PlayerWindows>
-      <Presence open={rulesOpen && words !== undefined}>
-        {words === undefined ? null : <AnalystRulesDialog audio={audio} labels={t} locale={locale} t={words} onClose={() => setRulesOpen(false)} />}
+      <Presence open={rulesOpen}>
+        <BoardRules board={board} words={words} code={teams.code} audio={audio} labels={t} locale={locale} onClose={() => setRulesOpen(false)} />
       </Presence>
     </>
   );
 }
 
+/** What the question mark over a table leads to; `undefined`: to no window, or its words are still on their way. */
+function nameOfRules(board: Board, words: AnalystTexts | undefined, code: Standings | null, locale: Locale): string | undefined {
+  if (board === "analyst") return words?.("rules");
+  return board === "teams" ? code?.ratingName(locale) : undefined;
+}
+
+function BoardRules({ board, words, code, ...window }: {
+  readonly board: Board;
+  readonly words: AnalystTexts | undefined;
+  readonly code: Standings | null;
+  readonly audio: AudioSettings;
+  readonly labels: AppStrings;
+  readonly locale: Locale;
+  readonly onClose: () => void;
+}) {
+  if (board === "analyst" && words !== undefined) return <AnalystRulesDialog {...window} t={words} />;
+  return board === "teams" && code !== null ? <code.RatingRulesDialog {...window} /> : null;
+}
+
 /**
- * One of the leaderboard's tables under the tabs. `words`: `undefined` while they are on their way, and the row of tabs has its place
- * already; `null` without the Analyst's table: then there is nothing to choose from. As with Classic Domino's two games, the
- * place of the table never gets lower than it was at a turn, or the window would shrink and take the tabs away from under the finger.
+ * One of the leaderboard's tables under the tabs. `tabs`: `undefined` while they are on their way, and the row of tabs has its place
+ * already; with one table there is nothing to choose from. As with Classic Domino's two games, the place of the table never
+ * gets lower than it was at a turn, or the window would shrink and take the tabs away from under the finger.
  */
-function Boards({ words, label, selected, onSelect, children }: {
-  readonly words: AnalystTexts | null | undefined;
+function Boards({ tabs, label, selected, onSelect, children }: {
+  readonly tabs: readonly TabItem<Board>[] | undefined;
   readonly label: string;
   readonly selected: Board;
   readonly onSelect: (board: Board) => void;
@@ -151,8 +212,7 @@ function Boards({ words, label, selected, onSelect, children }: {
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState<number>();
-  if (words === null) return children;
-  if (words === undefined) {
+  if (tabs === undefined) {
     return (
       <>
         <div className="uiTabs leaderboardTabs" aria-busy="true" />
@@ -160,13 +220,14 @@ function Boards({ words, label, selected, onSelect, children }: {
       </>
     );
   }
+  if (tabs.length < 2) return children;
   return (
     <>
       <Tabs
         base={TABS}
         className="standingsSwitch leaderboardTabs"
         label={label}
-        tabs={[{ id: "players", label: words("tabPlayers") }, { id: "analyst", label: words("tabAnalyst") }]}
+        tabs={tabs}
         selected={selected}
         onSelect={(next) => {
           setHeight(panel.current?.offsetHeight);
@@ -194,19 +255,29 @@ function PlayersBoard({ state, hasInfo, labels: t, onRetry }: { readonly state: 
   );
 }
 
-function AnalystBoard({ view: { said, show, retry }, words, labels, locale, press }: {
+function AnalystBoard({ view: { said, words, show, retry }, labels, locale, press }: {
   readonly view: AnalystWeekView;
-  readonly words: AnalystTexts;
   readonly labels: AppStrings;
   readonly locale: Locale;
   readonly press: Press;
 }) {
-  if (said.status !== "ready") return <BoardWait hasFailed={said.status === "failed"} labels={labels} onRetry={press(retry)} />;
+  if (said.status !== "ready" || words === undefined) return <BoardWait hasFailed={said.status === "failed"} labels={labels} onRetry={press(retry)} />;
   return <AnalystWeek week={said.week} now={said.now} show={press(show)} t={words} labels={labels} locale={locale} />;
 }
 
+function TeamsBoard({ view: { said, code, hasFailed, retry }, isGuest, press, ...ways }: {
+  readonly view: TeamsView;
+  readonly isGuest: boolean;
+  readonly labels: AppStrings;
+  readonly locale: Locale;
+  readonly press: Press;
+}) {
+  if (said.status !== "ready" || code === null) return <BoardWait hasFailed={hasFailed} labels={ways.labels} onRetry={press(retry)} />;
+  return <code.TeamStandings table={said.table} isGuest={isGuest} {...ways} />;
+}
+
 /** While a table is on its way, or did not come: then it can be asked for again. */
-function BoardWait({ hasFailed, labels: t, onRetry }: { readonly hasFailed: boolean; readonly labels: AppStrings; readonly onRetry: () => void }) {
+export function BoardWait({ hasFailed, labels: t, onRetry }: { readonly hasFailed: boolean; readonly labels: AppStrings; readonly onRetry: () => void }) {
   if (!hasFailed) return <p className="leaderboardStatus">{t.leaderboardLoading}</p>;
   return (
     <div className="leaderboardStatus">

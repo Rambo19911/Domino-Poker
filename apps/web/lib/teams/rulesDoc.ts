@@ -18,7 +18,7 @@ interface Keeper {
 }
 
 /** The numbers the rules speak of. */
-export interface TeamRuleNumbers extends Readonly<Record<"price" | "maxMembers" | "requestDays" | "trustDays" | "trustGames" | "awayDays" | "rejoinDays" | "disbandDays", number>> {
+export interface TeamRuleNumbers extends Readonly<Record<"price" | "maxMembers" | "requestDays" | "trustDays" | "trustGames" | "awayDays" | "rejoinDays" | "disbandDays" | "rankedMembers", number>> {
   readonly crystal: {
     /** From the first to the last. */
     readonly levels: readonly CrystalLevel[];
@@ -88,9 +88,14 @@ export function teamRules(t: TeamTexts, locale: Locale, numbers: TeamRuleNumbers
     ruleSection("who", t("rulesWhoTitle"), t("rulesWho", { days: trustDays, games: trustGames })),
     ruleSection("leader", t("leader"), t("rulesLeader", { days: awayDays })),
     ruleSection("leave", t("rulesLeaveTitle"), t("rulesLeave"), t("rulesLeaveWait", { days: rejoinDays }), t("rulesLeaveNoWait"), t("rulesLeaveRemoved"), t("rulesLeaveLast")),
-    ruleSection("disband", t("rulesDisbandTitle"), t("rulesDisband", { days: disbandDays }), t("rulesDisbandUntil"), t("rulesDisbandSave"))
+    ruleSection("disband", t("rulesDisbandTitle"), t("rulesDisband", { days: disbandDays }), t("rulesDisbandUntil"), t("rulesDisbandSave")),
+    ruleSection("rating", t("rating"), rulesOfRating(t, numbers))
   ];
 }
+
+/** How the table of the teams is made, here and behind the question mark of that table. */
+export const rulesOfRating = (t: TeamTexts, { rankedMembers, awayDays }: Pick<TeamRuleNumbers, "rankedMembers" | "awayDays"> = TEAM_NUMBERS): string =>
+  t("rulesRating", { clock: DAY_ENDS, members: rankedMembers, days: awayDays });
 
 /** The days of the game are those of UTC. */
 const DAY_ENDS = "00:00";

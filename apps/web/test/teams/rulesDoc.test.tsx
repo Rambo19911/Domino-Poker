@@ -30,9 +30,6 @@ const tableIn = (locale: Locale): LevelTable => rulesOf(locale).find(isLevelTabl
 /** Every number in the order it is read, however the language parts its thousands. */
 const numbersIn = (text: string): number[] => (text.replace(/(\d)[.,\s](?=\d{3}(?!\d))/gu, "$1").match(/\d+/gu) ?? []).map(Number);
 
-/** What the rules say once more is there: the ratings. */
-const LATER = ["rulesRating"];
-
 /** The first and the last level that opens something, and then the level of each bonus. */
 const BONUS_LEVELS = [21, 30, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30];
 
@@ -51,29 +48,30 @@ describe("the rules of Teams", () => {
       ["who", "Who can deposit and invest", "text"],
       ["leader", "Leader", "text"],
       ["leave", "Leaving", 5],
-      ["disband", "Disbanding", 3]
+      ["disband", "Disbanding", 3],
+      ["rating", "Rating", "text"]
     ]);
   });
 
-  it("have each text there is about them, once, but for those of what is still to come", () => {
+  it("have each text there is about them, once", () => {
     const messages = teamMessagesOf("en");
-    const now = Object.keys(messages).filter((key) => /^rules[A-Z]/u.test(key) && !LATER.includes(key));
+    const now = Object.keys(messages).filter((key) => /^rules[A-Z]/u.test(key));
     const template = teamRules(((key: string) => String(messages[key as keyof typeof messages])) as unknown as ReturnType<typeof teamTexts>, "en");
     const said = template.flatMap((section) => (isLevelTable(section) ? linesOf({ ...section, rows: [] }) : isBonusList(section) ? [section.title, section.intro, ...section.bonuses.map(({ says }) => says)] : linesOf(section)));
-    // Bank, Requests, Crystal and Leader are called as everywhere in Teams, and a level as in the presentation. The Eye has its name.
-    expect([...said].sort()).toEqual([...[...now, "bank", "requests", "tabCrystal", "showCrystalLevel", "leader"].map((key) => messages[key as keyof typeof messages]), "Crystal Eye"].sort());
-    expect(read("en")).not.toMatch(/rating|soon/iu);
+    // Bank, Requests, Crystal, Leader and Rating are called as everywhere in Teams, and a level as in the presentation. The Eye has its name.
+    expect([...said].sort()).toEqual([...[...now, "bank", "requests", "tabCrystal", "showCrystalLevel", "leader", "rating"].map((key) => messages[key as keyof typeof messages]), "Crystal Eye"].sort());
+    expect(read("en")).not.toMatch(/soon/iu);
   });
 
   it("say the numbers Teams is played by", () => {
-    const { maxMembers, requestDays, trustDays, trustGames, awayDays, rejoinDays, disbandDays } = TEAM_CONFIG;
+    const { maxMembers, requestDays, trustDays, trustGames, awayDays, rejoinDays, disbandDays, rankedMembers } = TEAM_CONFIG;
     const crystal = [30, 0, 0, 46, 6, 10, 20, 90, 5, 10, 15, 20, 10, 960_000, 20, 3_970_000, 5, 10, 15, 20];
-    expect(numbersIn(read("en"))).toEqual([maxMembers, TEAM_PRICE, requestDays, requestDays, ...crystal, ...BONUS_LEVELS, trustDays, trustGames, awayDays, rejoinDays, disbandDays]);
+    expect(numbersIn(read("en"))).toEqual([maxMembers, TEAM_PRICE, requestDays, requestDays, ...crystal, ...BONUS_LEVELS, trustDays, trustGames, awayDays, rejoinDays, disbandDays, 0, 0, rankedMembers, awayDays]);
     expect(read("en")).toContain("Creating one costs 10,000,000 coins.");
   });
 
   it("take them from the configuration: another price and other days are other words, in every language", () => {
-    const others = { maxMembers: 11, price: 12_345_678, requestDays: 13, trustDays: 14, trustGames: 15, awayDays: 16, rejoinDays: 17, disbandDays: 18 };
+    const others = { maxMembers: 11, price: 12_345_678, requestDays: 13, trustDays: 14, trustGames: 15, awayDays: 16, rejoinDays: 17, disbandDays: 18, rankedMembers: 19 };
     const crystal: TeamRuleNumbers["crystal"] = {
       levels: [{ price: 100, income: 1_000, days: 21 }, { price: 200, income: 2_000, days: 22 }, { price: 300, income: 2_000, days: 22 }],
       share: { base: 23, each: 24 },
@@ -84,7 +82,7 @@ describe("the rules of Teams", () => {
     expect(read("en", { ...others, crystal })).toContain("Creating one costs 12,345,678 coins.");
     for (const { code } of locales) {
       expect(read(code, { ...others, crystal }), code).not.toMatch(/[{}]/u);
-      expect(numbersIn(read(code, { ...others, crystal })).sort((a, b) => a - b), code).toEqual([...Object.values(others), others.requestDays, ...said, ...BONUS_LEVELS].sort((a, b) => a - b));
+      expect(numbersIn(read(code, { ...others, crystal })).sort((a, b) => a - b), code).toEqual([...Object.values(others), others.requestDays, 0, 0, others.awayDays, ...said, ...BONUS_LEVELS].sort((a, b) => a - b));
     }
   });
 

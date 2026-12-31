@@ -163,6 +163,7 @@ describe("the tab Analyst", () => {
     const asked: string[] = [];
     vi.stubGlobal("fetch", async (address: string) => {
       const { pathname, search, searchParams } = new URL(address);
+      if (pathname !== "/review/week") return new Response("{}", { status: 404 });
       asked.push(pathname + search);
       const answer = answers[(searchParams.get("of") as "this" | "last" | null) ?? "own"]!;
       return "status" in answer ? new Response("{}", { status: answer.status }) : Response.json(answer);

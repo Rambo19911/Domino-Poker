@@ -7,6 +7,7 @@ import { expect, test, type Locator, type Page, type WebSocketRoute } from "@pla
 import { analystTexts } from "../../apps/web/lib/analyst/texts";
 import { friendTexts } from "../../apps/web/lib/friends/texts";
 import { leagueTexts } from "../../apps/web/lib/league/texts";
+import { TEAMS_NAME } from "../../apps/web/lib/teams/brand";
 import { teamTexts } from "../../apps/web/lib/teams/texts";
 import type { Locale } from "../../apps/web/lib/i18n";
 import { SCENE_LOOKS } from "../../apps/web/lib/theme";
@@ -24,6 +25,7 @@ import { endOf, TODAY } from "../../apps/web/test/league/leagueServer";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { asLeader, asMember, outside, person, toJoin, wants } from "../../apps/web/test/teams/answers";
 import { grown } from "../../apps/web/test/teams/crystals";
+import { tableOf, teamsOf } from "../../apps/web/test/teams/table";
 import { startBossRound } from "./boss-round";
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE, mockCup, mockLive, START, STATES } from "./cup-mocks";
@@ -816,6 +818,34 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await expect(window).toContainText(words("paused"));
     await look("analyst-nobody", window);
     await look("analyst-rules", await open(window.getByRole("button", { name: words("rules"), exact: true }), page.locator(".rulesDialog")));
+  },
+
+  "the table of the teams": async (page, look) => {
+    await signIn(page);
+    // So few rows that none is cut by the foot of the list.
+    const teams = teamsOf(4).map((team, nth) => (nth === 1 ? { ...team, ...WIDEST } : team));
+    const own = { ...teamsOf(5)[4]!, ...WIDEST, place: 1_140 };
+    const answers: Record<string, unknown> = { ...accountAnswers(look.language), "/teams/table": tableOf(teams, own) };
+    await serve(page, answers);
+    const words = teamTexts(look.language as Locale);
+    const openTable = async (): Promise<Locator> => {
+      await page.goto("/");
+      const window = await open(page.locator(".lobbyLeaderboardButton"), page.locator(".leaderboardDialog"));
+      await window.getByRole("tab", { name: TEAMS_NAME }).click();
+      await expect(window.locator(".teamStandings")).toBeVisible();
+      return window;
+    };
+    const below = await openTable();
+    // No crest comes here: the sign of Teams stands for each, with a laurel and without.
+    for (const row of await below.locator("[data-team]").all()) expect((await row.locator(".reliefIcon").boundingBox())?.height).toBeGreaterThan(30);
+    await look("teams-table", below, EVERY_THEME);
+    answers["/teams/table"] = tableOf(teams, { ...teams[1]!, place: 2 });
+    const window = await openTable();
+    await expect(window.locator("[aria-current]")).toBeVisible();
+    await look("teams-table-own", window, EVERY_THEME);
+    await look("teams-table-rules", await open(window.getByRole("button", { name: words("rating"), exact: true }), page.locator(".rulesDialog")));
+    answers["/teams/table"] = tableOf([]);
+    await look("teams-table-nobody", await openTable());
   },
 
   "how a day and a week of the league ended": async (page, look) => {

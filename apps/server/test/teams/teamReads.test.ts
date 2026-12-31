@@ -37,7 +37,10 @@ describeTeamsOverHttp("what one can read in Teams", (world) => {
   };
   const mine = <Role extends MyTeam = MyTeam>(who: Name) => read(who, "mine", myTeamSchema) as Promise<Role>;
   const list = (who: Name) => read(who, "list", teamListSchema);
-  const table = async (who: Name) => (await read(who, "table", teamTableSchema)).teams;
+  const standings = (who: Name | null, from?: string) => read(who, "table", teamTableSchema, from);
+  const table = async (who: Name) => (await standings(who)).teams;
+  /** What the table keeps is made anew. */
+  const tableIsOld = () => pass(60_000);
   const history = (who: Name, before?: number) => read(who, `history${before === undefined ? "" : `?before=${before}`}`, teamHistorySchema);
   const free = (query: string, who = "ben") => read(who, `free?${query}`, freeNameSchema);
   const behindLink = (who: Name | null, code: string, from?: string) => read(who, `by-invite/${code}`, teamBehindLinkSchema, from);
@@ -576,10 +579,37 @@ describeTeamsOverHttp("what one can read in Teams", (world) => {
       expect(await table("cid")).toEqual([]);
       // The server starts for the first time with a table of the week.
       await round();
+      tableIsOld();
       const row = (teamId: string, name: string, level: number, members: number, rating: number, rank: number) => ({ teamId, name: `Team of ${name}`, tag: name.toUpperCase(), crest: CREST, level, members, rating, rank });
       expect(await table("cid")).toEqual([row(low, "low", 1, rankedMembers, 1_100, 1), row(high, "high", 9, maxMembers, 1_000, 2)]);
       const placeOf = async (who: Name) => (await mine<Leader | Mate>(who)).rank;
       expect([await placeOf("low"), await placeOf("low-2"), await placeOf("high-1"), await placeOf("few"), await placeOf("gone")]).toEqual([1, 1, 2, null, null]);
+
+      // Who reads is told of their own team: its place now, or that it has none.
+      const ownOf = async (who: Name | null) => (await standings(who)).own;
+      expect(await ownOf("low-2")).toEqual({ ...row(low, "low", 1, rankedMembers, 1_100, 1), place: 1 });
+      expect(await ownOf("high")).toEqual({ ...row(high, "high", 9, maxMembers, 1_000, 2), place: 2 });
+      expect(await ownOf("few-1")).toEqual({ teamId: expect.any(String), name: "Team of few", tag: "FEW", crest: CREST, level: 30, members: rankedMembers - 1, rating: null, rank: null, place: null });
+      expect([await ownOf("cid"), await ownOf(null)]).toEqual([null, null]);
+      expect((await standings(null)).teams).toEqual(await table("cid"));
+    });
+
+    it("the table is made once in a minute for everybody, and one that failed is made again", async () => {
+      await join("cid");
+      const teamId = await annsTeam();
+      await put(teamId, "dan");
+      await sql(`UPDATE users SET last_seen_at = ${NOW}`);
+      await round();
+      turned.broken = /team_weeks/u;
+      expect(await standings("cid")).toBe("500 internal_error");
+      turned.broken = undefined;
+      const levels = async () => (await table("cid")).map(({ level }) => level);
+      expect(await levels()).toEqual([0]);
+      await sql(`UPDATE teams SET level = 4`);
+      pass(59_999);
+      expect(await levels()).toEqual([0]);
+      pass(1);
+      expect(await levels()).toEqual([4]);
     });
 
     it("list and table end somewhere", async () => {
@@ -591,6 +621,10 @@ describeTeamsOverHttp("what one can read in Teams", (world) => {
       await sql(`UPDATE users SET last_seen_at = ${NOW}`);
       await round();
       expect([(await list("cid")).teams.length, (await table("cid")).length]).toEqual([listedTeams, listedTeams]);
+      // A team below the last row is told its place.
+      const shown = new Set((await table("cid")).map(({ teamId }) => teamId));
+      const below = Array.from({ length: many }, (_, n) => n).find((n) => !shown.has(`t${n}`))!;
+      expect((await standings(`p${below}-0`)).own).toMatchObject({ teamId: `t${below}`, place: many, rating: 1_000 });
     });
   });
 
@@ -619,12 +653,13 @@ describeTeamsOverHttp("what one can read in Teams", (world) => {
   describe("who asks, and how often", () => {
     const PATHS = ["mine", "history", "list", "table", "free?name=Foxes"];
 
-    it("only an account is answered, but for a leader's link; and nobody while Teams is switched off", async () => {
+    it("only an account is answered, but for a leader's link and the table; and nobody while Teams is switched off", async () => {
       await annsTeam();
       const code = await codeOf("ann");
-      for (const path of PATHS) for (const who of [null, "nobody"]) expect([path, (await send(who, "GET", `/teams/${path}`)).status]).toEqual([path, 401]);
+      for (const path of PATHS.filter((one) => one !== "table")) for (const who of [null, "nobody"]) expect([path, (await send(who, "GET", `/teams/${path}`)).status]).toEqual([path, 401]);
       // A page whose log-in is over asks as a guest does.
       expect(await behindLink("nobody", code)).toEqual(await behindLink(null, code));
+      expect([await standings("nobody"), await standings(null)]).toEqual([{ teams: [], own: null }, { teams: [], own: null }]);
       turned.isOn = false;
       for (const path of [...PATHS, `by-invite/${code}`]) for (const who of ["ann", null]) expect([path, await read(who, path, myTeamSchema)]).toEqual([path, "503 switched_off"]);
       expect(await press("ann", "seen", { ended: 1 })).toBe("503 switched_off");
@@ -637,6 +672,10 @@ describeTeamsOverHttp("what one can read in Teams", (world) => {
       for (let n = 0; n < 10; n += 1) expect(await behindLink(null, code)).toMatchObject(isThere);
       expect([await behindLink(null, code), await behindLink("nobody", code)]).toEqual(["429 rate_limited", "429 rate_limited"]);
       expect([await behindLink(null, code, "203.0.113.2"), await behindLink("cid", code)]).toMatchObject([isThere, isThere]);
+      // The table is counted apart: who has looked at links still sees it.
+      const nobodys = { teams: [], own: null };
+      for (let n = 0; n < 10; n += 1) expect(await standings(null)).toEqual(nobodys);
+      expect([await standings(null), await standings(null, "203.0.113.2"), await standings("cid")]).toEqual(["429 rate_limited", nobodys, nobodys]);
       pass(60_000);
       expect(await behindLink(null, code)).toMatchObject(isThere);
       // A link is only read.
@@ -660,10 +699,10 @@ describeTeamsOverHttp("what one can read in Teams", (world) => {
       expect((await send(who, "GET", `/teams/${path}`)).status).toBe(200);
       return [path, turned.asked.length];
     };
-    const all = async () => [
+    const all = async () => (tableIsOld(), [
       await questions("cid", "mine"), await questions("cid", "list"), await questions("cid", "table"), await questions("cid", "free?name=Foxes&tag=FOX"),
       await questions("cid", `by-invite/${await codeOf("ann")}`), await questions("ann", "mine"), await questions("ben", "mine"), await questions("ann", "history")
-    ];
+    ]);
     const teamId = await annsTeam();
     await seen("ann", NOW);
     await sql(`INSERT INTO team_ledger (id, team_id, delta, balance, reason, ref, member_id, by_id, created_at) VALUES ('first', @1, 1, 1, 'deposit', 'ref', @2, @2, 1)`, teamId, idOf("ben"));
@@ -690,11 +729,12 @@ describeTeamsOverHttp("what one can read in Teams", (world) => {
     await sql(`UPDATE users SET last_seen_at = ${NOW}`);
     await weekBegins();
     await andItsMembers();
+    tableIsOld();
     expect(await table("cid")).toHaveLength(10);
     const [cids, lists] = [await mine<Outsider>("cid"), await list("cid")];
     expect([cids.applied.length, lists.teams.length, (await mine<Mate>("ben")).requests.length, (await mine<Leader>("ann")).members.length]).toEqual([10, 10, 7, 9]);
     expect(await all()).toEqual(before);
-    expect(Object.fromEntries(before)).toMatchObject({ list: 2, table: 3, history: 2 });
+    expect(Object.fromEntries(before)).toMatchObject({ list: 2, table: 4, history: 2 });
   });
 });
 

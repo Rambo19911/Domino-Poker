@@ -1,11 +1,14 @@
 "use client";
 
-import type { CrestDesign } from "@domino-poker/shared";
+import { smallCrest, type CrestDesign } from "@domino-poker/shared";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { effectsAllowed } from "../../lib/effects/motion";
+import { LAUREL } from "../../lib/league/leaguePictures";
 import { paint } from "../../lib/teams/crestDrawing";
+import { LAUREL_AROUND_CREST } from "../../lib/teams/crestUrl";
 import { useDrawnCrest } from "../../lib/teams/useDrawnCrest";
+import { Crest } from "./LobbyCrest";
 
 export interface CrestPictureProps {
   readonly design: CrestDesign;
@@ -17,6 +20,23 @@ export const CrestPicture = ({ design }: CrestPictureProps) => (
     <Whole design={design} />
   </span>
 );
+
+/** So many of the first teams of Monday wear a laurel on their crest for the week. */
+const HONOURED = 3;
+
+/**
+ * The picture of a team's crest, shown `width` pixels of the page wide. `rank`: the team's place in the table on Monday; missing
+ * from a server that is older than this. A crest in a laurel of its own gives that up for this one.
+ */
+export function HonouredCrest({ code, width, rank }: { readonly code: string; readonly width: number; readonly rank: number | null | undefined }) {
+  if (rank === undefined || rank === null || rank > HONOURED) return <Crest code={code} width={width} />;
+  return (
+    <span className="honouredCrest">
+      <img style={LAUREL_AROUND_CREST} src={LAUREL} alt="" draggable={false} />
+      <Crest code={smallCrest(code)} width={width} />
+    </span>
+  );
+}
 
 /** The last crest stays under the new one until that is there. */
 function Whole({ design }: CrestPictureProps) {

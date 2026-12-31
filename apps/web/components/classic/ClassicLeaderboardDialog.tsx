@@ -13,7 +13,7 @@ import type { AppStrings, Locale } from "../../lib/i18n";
 import { accountOf } from "../../lib/profile/player";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { TitledDialog } from "../TitledDialog";
-import { TrophyIcon } from "../LeaderboardDialog";
+import { BoardWait, TrophyIcon } from "../LeaderboardDialog";
 import { PlayerAvatar } from "../PlayerAvatar";
 import { PlayerName } from "../PlayerName";
 import { PlayerWindows, usePlayerOpener } from "../profile/PlayerWindows";
@@ -110,7 +110,7 @@ export function ClassicLeaderboardDialog({
           {FIVES_ON ? <p className="leaderboardRule">{view.rule}</p> : null}
           {ready === null ? (
             <BoardWait
-              failed={board.status === "error"}
+              hasFailed={board.status === "error"}
               labels={t}
               onRetry={() => {
                 audio.play("uiClick");
@@ -123,19 +123,6 @@ export function ClassicLeaderboardDialog({
         </GameStandings>
       </TitledDialog>
     </PlayerWindows>
-  );
-}
-
-/** While the table is on its way, or did not come: then it can be asked for again. */
-function BoardWait({ failed, labels: t, onRetry }: { readonly failed: boolean; readonly labels: AppStrings; readonly onRetry: () => void }) {
-  if (!failed) return <p className="leaderboardStatus">{t.leaderboardLoading}</p>;
-  return (
-    <div className="leaderboardStatus">
-      <p>{t.leaderboardError}</p>
-      <button className="leaderboardRetry" type="button" onClick={onRetry}>
-        {t.leaderboardRetry}
-      </button>
-    </div>
   );
 }
 

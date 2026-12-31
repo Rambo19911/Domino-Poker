@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getAppStrings } from "../../lib/i18n";
+import { LAUREL } from "../../lib/league/leaguePictures";
 import { SwitchBoard } from "../../lib/switches/SwitchBoard";
 import { teamTexts } from "../../lib/teams/texts";
 import { isSoldTheme, THEME_IDS } from "../../lib/theme";
@@ -52,6 +53,13 @@ describe("the layer of Teams for who is in a team", () => {
     expect(crests()).toEqual([expect.stringMatching(/\/teams\/crest\/3-7-12-4-11-2-v1\?s=256$/u), expect.stringMatching(/\/teams\/crest\/3-7-12-4-11-2-v1\?s=1024$/u)]);
     expect(parts()).toEqual(["Bank", "Requests", "Members", "Team chat"]);
     expect(screen.queryByRole("tablist")).toBeNull();
+  });
+
+  it.each([[1, true], [3, true], [4, false], [null, false], [undefined, false]])("puts a laurel on the crest in the head for a week after a Monday on place %s: %s", async (rank, isHonoured) => {
+    server.mine = asMember({ rank });
+    await open();
+    expect(crests().filter((src) => src === LAUREL)).toHaveLength(isHonoured ? 1 : 0);
+    expect(crests().filter((src) => src?.includes("/teams/crest/"))).toHaveLength(2);
   });
 
   it("puts the sign of Teams where a crest does not come", async () => {

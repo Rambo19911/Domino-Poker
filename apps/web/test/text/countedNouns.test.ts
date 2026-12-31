@@ -14,7 +14,10 @@ import {
   keeperCoins,
   KEEPER_TROPHIES,
   league,
+  LETTERS_CONFIG,
   MAX_HINTS_PER_ROUND,
+  PUZZLE_COINS,
+  PUZZLE_CONFIG,
   PYRAMID_CLEAR_COINS,
   TEAM_CONFIG,
   TEAM_PRICE,
@@ -92,14 +95,18 @@ const SAME_WORD: readonly string[] = [
   // "Players: 5", or a short sign ("5 pkt").
   ...["cup.tbStagePlan {players}", "cup.plCount {field}", "cup.ovStageProgress {tables}", "shop.bossPointsMany {count}", "shop.reviewLong {rounds}"],
   ...["reviewClean", "reviewTilesWeak", "reviewTilesStrong", "reviewTimes", "reviewCost", "reviewBidMore", "reviewBidLine"].map((key) => `shop.${key} {points}`),
-  // "1 of 3 days", "up to 4 letters", "against 3 bots", "invite 3 friends", "a game of 30 rounds": the case is the sentence's, not the number's.
+  // "1 of 3 days", "up to 4 letters", "against 3 bots", "invite 3 friends", "a game of 30 rounds", "up to 10 requests a day", "nobody has 35 rounds": the case is the sentence's, not the number's.
   ...["friends.gamesDone {games}", "friends.daysDone {days}", "friends.untilReward {need}", "friends.rulesInviteEarned {title}", "shop.fromFriends {friends}"],
-  ...["teams.lettersFromTo {max}", "league.rulesGame {bots}", "shop.arenaFinish {rounds}"]
+  ...["teams.lettersFromTo {max}", "league.rulesGame {bots}", "shop.arenaFinish {rounds}", "letters.rulesWho {max}"],
+  ...["roundsOf", "tableEmpty", "rulesPlace"].map((key) => `analyst.${key} {need}`)
 ];
 
 const NUMBERS: Readonly<Record<string, Readonly<Record<string, readonly number[]>>>> = {
   "main.leaderboardNotRankedInfo": { min: [RANKED_GAMES] },
   "main.leaderboardMinGamesInfo": { min: [RANKED_GAMES] },
+  "analyst.forAll": { coins: [PUZZLE_COINS] },
+  "analyst.paid": { coins: [PUZZLE_COINS] },
+  "analyst.rulesPuzzles": { count: [PUZZLE_CONFIG.aDay], coins: [PUZZLE_COINS] },
   "classic.targetHint": { target: TARGETS },
   "classicTutorial.clock": { seconds: [CLASSIC_CONFIG.turnMs / 1000] },
   "daily.weeklyGoalWinEpic": { rounds: WEEKLY_TASKS.flatMap((task) => ("variant" in task || !("exactRounds" in task) ? [] : [task.exactRounds])) },
@@ -125,6 +132,9 @@ const NUMBERS: Readonly<Record<string, Readonly<Record<string, readonly number[]
   "league.rulesGroup": { size: [LEAGUE_CONFIG.groupSize] },
   "league.rulesPrize": { days: [LEAGUE_CONFIG.prizeDays] },
   "leaguePage.lead": { rounds: [LEAGUE_CONFIG.rounds] },
+  "letters.reportMeans": { count: [LETTERS_CONFIG.reportedLetters] },
+  "letters.rulesWho": { hours: [LETTERS_CONFIG.meetingHours] },
+  "letters.rulesKept": { days: [LETTERS_CONFIG.keptDays] },
   "parcels.leagueWeek": { days: [LEAGUE_CONFIG.prizeDays] },
   "pyramid.todayAbout": { tiles: [COVERS.length] },
   "pyramid.coinsLine": { coins: [PYRAMID_CLEAR_COINS] },

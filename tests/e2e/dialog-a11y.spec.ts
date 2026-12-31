@@ -8,6 +8,7 @@ import { groupOf, myLeague } from "../../apps/web/test/league/answers";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { asLeader, asMember, outside, person, toJoin, wants } from "../../apps/web/test/teams/answers";
 import { grown, matesOf } from "../../apps/web/test/teams/crystals";
+import { tableOf, teamsOf } from "../../apps/web/test/teams/table";
 import { LAPTOP, playServer } from "./decor-parts";
 import { friendsOf } from "./lobby-parts";
 import { newcomer } from "./newcomer";
@@ -627,10 +628,10 @@ test.describe("dialog accessibility", () => {
   });
 
   for (const size of [{ width: 375, height: 812 }, { width: 1920, height: 1080 }]) {
-    test(`the leaderboard's tabs are changed with the arrow keys, the own row stays in sight, and the Analyst's rules lead back to the question mark (${size.width} px)`, async ({ page }) => {
+    test(`the leaderboard's tabs are changed with the arrow keys, the own row stays in sight, and the rules lead back to the question mark (${size.width} px)`, async ({ page }) => {
       const top = rowsOf(100);
       const players = { entries: top.slice(0, 5).map(({ place, publicKey, username, avatar }) => ({ rank: place, publicKey, username, avatar, wins: 40, losses: 10, gamesPlayed: 50, winRate: 0.8, language: "en" })), me: { status: "anonymous" }, minGames: 10 };
-      await playServer(page, { size }, () => [], { "/auth/leaderboard": players, "/review/week": thisWeek({ top, winners: top.slice(0, 3), me: { status: "listed", row: top[59]! } }) });
+      await playServer(page, { size }, () => [], { "/auth/leaderboard": players, "/review/week": thisWeek({ top, winners: top.slice(0, 3), me: { status: "listed", row: top[59]! } }), "/teams/table": tableOf(teamsOf(50), { ...teamsOf(50)[29]!, place: 30 }) });
       await page.goto("/");
       const leaderboard = page.getByRole("dialog", { name: "Leaderboard" });
       await pressUntil(page.locator(".lobbyLeaderboardButton"), leaderboard);
@@ -640,24 +641,37 @@ test.describe("dialog accessibility", () => {
       await first.focus();
       await page.keyboard.press("ArrowRight");
       await expect(analyst).toBeFocused();
-      const table = leaderboard.getByRole("table", { name: "This week" });
-      await expect(table.getByRole("row")).toHaveCount(101);
-      const own = table.getByRole("row", { name: "Player60" });
-      for (const place of [0, 0.6, 1]) {
-        await table.evaluate((list, part) => list.scrollTo(0, part * list.scrollHeight), place);
-        await expect(own).toBeInViewport({ ratio: 0.99 });
-      }
-      await expect(leaderboard).toBeInViewport({ ratio: 0.99 });
+      const staysInSight = async (table: Locator, rows: number, own: string): Promise<void> => {
+        await expect(table.getByRole("row")).toHaveCount(rows + 1);
+        for (const place of [0, 0.6, 1]) {
+          await table.evaluate((list, part) => list.scrollTo(0, part * list.scrollHeight), place);
+          await expect(table.getByRole("row", { name: own })).toBeInViewport({ ratio: 0.99 });
+        }
+        await expect(leaderboard).toBeInViewport({ ratio: 0.99 });
+      };
+      const leadBack = async (name: string): Promise<void> => {
+        const question = leaderboard.getByRole("button", { name });
+        await question.focus();
+        await page.keyboard.press("Enter");
+        const rules = page.getByRole("dialog", { name });
+        await expectModalDialog(rules);
+        await page.keyboard.press("Escape");
+        await expect(rules).toHaveCount(0);
+        await expect(question).toBeFocused();
+      };
+      await staysInSight(leaderboard.getByRole("table", { name: "This week" }), 100, "Player60");
+      await leadBack("Rules");
 
-      const question = leaderboard.getByRole("button", { name: "Rules" });
-      await question.focus();
-      await page.keyboard.press("Enter");
-      const rules = page.getByRole("dialog", { name: "Rules" });
-      await expectModalDialog(rules);
-      await page.keyboard.press("Escape");
-      await expect(rules).toHaveCount(0);
-      await expect(question).toBeFocused();
       await analyst.focus();
+      await page.keyboard.press("ArrowRight");
+      const teams = leaderboard.getByRole("tab", { name: "Teams" });
+      await expect(teams).toBeFocused();
+      await staysInSight(leaderboard.getByRole("table", { name: "Teams" }), 50, "Team 30");
+      await leadBack("Rating");
+
+      await teams.focus();
+      await page.keyboard.press("ArrowLeft");
+      await expect(analyst).toBeFocused();
       await page.keyboard.press("ArrowLeft");
       await expect(first).toBeFocused();
       await expect(leaderboard.getByRole("columnheader", { name: "Win %" })).toBeVisible();
