@@ -135,6 +135,8 @@ function dealUnconstrained(tiles: number[], hands: SeatTuple<number>, remaining:
   }
 }
 
+// Each tile goes to a random seat that may hold it and has room (AI_BOTU_PLANS 4.2). So once a hand is constrained, not every
+// possible deal is equally likely. Accepted: dealing them evenly foretold real play no better over 7056 tiles.
 function assignConstrained(
   index: number,
   tiles: number[],

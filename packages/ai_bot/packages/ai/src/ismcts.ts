@@ -60,7 +60,7 @@ export type ChooseMoveOptions = {
   // M7 can calibrate it against the tournament without editing the source.
   explorationC?: number;
   // Optional per-seat opponent profiles (M6). When given, determinizations are Bayes-weighted by
-  // how plausibly each already-bid opponent would have made its bid (4.2B); otherwise uniform.
+  // how plausibly each already-bid opponent would have made its bid (4.2B); otherwise as `sampleDeal` gives them.
   profiles?: SeatTuple<OpponentProfile>;
   // Optional determinizer override (M7 ceiling measurement / tests). Replaces the view-derived
   // sampler entirely - e.g. a cheating oracle that returns the true hands. Production never sets
@@ -175,7 +175,7 @@ function resolveRewardFn(reward: RewardFn | undefined, rewardKind: RewardKind | 
   return (state, out) => computeReward(state, out, kind);
 }
 
-// Build the determinization strategy for a fixed position. Without profiles it is the uniform
+// Build the determinization strategy for a fixed position. Without profiles it is the plain
 // constraint-directed sampler (M4/M5 behaviour, identical RNG use); with profiles and at least
 // one opponent that has already bid, it is the Bayes-weighted sampler (4.2B/C).
 function buildDeterminizer(view: PlayerView, constraints: Constraints, profiles?: SeatTuple<OpponentProfile>): Determinizer {
