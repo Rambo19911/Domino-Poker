@@ -8,6 +8,7 @@ import { integer } from "../cup/cupRows.js";
 import { AWAY_MS, canLead, nextLeader, type TeamMate } from "../teams/nextLeader.js";
 import { bookRow, closeDays, playersOn } from "../teams/teamBook.js";
 import type { CheckedName } from "../teams/teamName.js";
+import { hasWeekBegun, keepTeam, keepTeamsOfNow, ranksOnMonday, ratingsNow, weekShown } from "../teams/teamWeek.js";
 import { DAY_MS, utcDayKey, utcDayStart } from "../time/utcDay.js";
 import type { FriendPerson } from "./FriendStore.js";
 import { layCoins } from "./ParcelStore.js";
@@ -301,6 +302,13 @@ export interface ListedTeam {
   readonly isAwake: boolean;
   /** Who answers an application, and when they were last here, if that is known. Null: the account is gone. */
   readonly leader: { readonly name: string; readonly lastSeenAt: number | null } | null;
+}
+
+/** A team in the table of the week. */
+export interface RatedTeam extends ListedTeam {
+  readonly rating: number;
+  /** Its place on Monday. Null: it slept then. */
+  readonly rank: number | null;
 }
 
 /** Somebody in the team of who reads. */
@@ -700,9 +708,19 @@ export class TeamStore {
     return (await this.teamsWhere({ sql: `SELECT id FROM teams WHERE closed_at IS NULL LIMIT 1`, values: [] })).length > 0;
   }
 
-  /** The best teams: with `rankedMembers` at least, and somebody there. In the order of `toJoin`. */
-  ranked(limit: number, now: number): Promise<readonly ListedTeam[]> {
-    return this.db.runScript(ranked(limit, now));
+  /** The table of the week (`teams/teamWeek.ts`), without who sleeps now: the highest rating first, equal ones in the order of `toJoin`. */
+  weekTable(limit: number, now: number): Promise<readonly RatedTeam[]> {
+    return this.db.runScript(weekTable(limit, now));
+  }
+
+  /** The place the team had in the table on Monday. Null: it was not in it. */
+  async rankOf(teamId: string, now: number): Promise<number | null> {
+    return (await this.db.runScript(ranksOnMonday(now))).get(teamId) ?? null;
+  }
+
+  /** Gives the week of `now` the teams of this moment, if it has none. */
+  keepTeamsOfNow(now: number): Promise<void> {
+    return this.db.runScript(keepTeamsOfNow(now));
   }
 
   /** The teams one can join: with a free place, and somebody there. The highest level first, then the most members, then the oldest. */
@@ -1772,12 +1790,19 @@ const listedSql = (which: string, having = ""): string => `
    GROUP BY t.id ${having}
    ORDER BY t.level DESC, COUNT(*) DESC, t.created_at, t.id`;
 
-/** The first of the teams that are awake and have so many members. */
-const awakeTeams = (members: `${"<" | ">="} @2`, count: number, limit: number, now: number): Script<readonly ListedTeam[]> =>
-  rowsOf(listedRow, { sql: `${listedSql("", `HAVING COUNT(*) ${members} AND ${IS_AWAKE}`)} LIMIT @3`, values: [awakeSince(now), count, limit] });
+const toJoin = (limit: number, now: number): Script<readonly ListedTeam[]> =>
+  rowsOf(listedRow, { sql: `${listedSql("", `HAVING COUNT(*) < @2 AND ${IS_AWAKE}`)} LIMIT @3`, values: [awakeSince(now), TEAM_CONFIG.maxMembers, limit] });
 
-const toJoin = (limit: number, now: number): Script<readonly ListedTeam[]> => awakeTeams("< @2", TEAM_CONFIG.maxMembers, limit, now);
-const ranked = (limit: number, now: number): Script<readonly ListedTeam[]> => awakeTeams(">= @2", TEAM_CONFIG.rankedMembers, limit, now);
+function* weekTable(limit: number, now: number): Script<readonly RatedTeam[]> {
+  const [ratings, ranks] = [yield* ratingsNow(now), yield* ranksOnMonday(now)];
+  const awake = yield* rowsOf(listedRow, { sql: listedSql("WHERE t.id IN (SELECT team_id FROM team_weeks WHERE week = @2)", `HAVING ${IS_AWAKE}`), values: [awakeSince(now), weekShown(now)] });
+  const teams = awake.flatMap((team) => {
+    const rating = ratings.get(team.teamId);
+    return rating === undefined ? [] : [{ ...team, rating, rank: ranks.get(team.teamId) ?? null }];
+  });
+  // Equal ones stay in the order they were read in.
+  return teams.sort((one, other) => other.rating - one.rating).slice(0, limit);
+}
 
 const heldRow = bookRow.extend({ name: z.string(), leader_id: z.string(), bank: integer, back_level: integer, disbands_at: integer.nullable(), disbands_by: z.string().nullable(), payouts_from: integer.nullable() });
 type HeldTeam = z.output<typeof heldRow>;
@@ -1800,12 +1825,16 @@ function* holdTeamToday(teamId: string, presence: Presence, now: number): Script
 
 /**
  * Closes the books of every day that is over for a team that is held, pays into its bank what they bring, and says in its chat
- * which levels have come with them; the members of now are given back what those bring. Answers the team as it is then: what was
- * in the bank before is not to be shared any more.
+ * which levels have come with them; the members of now are given back what those bring. The first time in a week they are the
+ * ones the team counts with in its table. Answers the team as it is then: what was in the bank before is not to be shared any more.
  * A new line pushes old ones out, and whose they are is held for that: so whoever needs purses holds them before.
  */
 function* toToday(teamId: string, team: HeldTeam, { isCrystalOn }: Presence, now: number): Script<HeldTeam> {
   const crystal = yield* closeDays(teamId, team, now);
+  if (hasWeekBegun(team.closed_through, now)) {
+    yield* holdMembers(teamId, now);
+    yield* keepTeam(teamId, now);
+  }
   const income = isCrystalOn?.() ? yield* payDays(teamId, now) : 0;
   yield* writeLevels(teamId, team.level, crystal.level, now);
   const today = { ...team, ...crystal, bank: team.bank + income };

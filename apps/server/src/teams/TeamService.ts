@@ -124,7 +124,8 @@ export class TeamService {
     const trust = await this.trustOf(userId);
     const depositNeeds = trust === "gone" || isTrusted(trust) ? null : trust;
     const looks = await looksOf(this.options.db, team.teamId, now);
-    return toMember(team, userId, { now, absentSince: absentSince(now, this.startedAt), arePayoutsOn: arePayoutsOn(), isCrystalOn: isCrystalOn(), depositNeeds, looks });
+    const rank = await this.teams.rankOf(team.teamId, now);
+    return toMember(team, userId, { rank, now, absentSince: absentSince(now, this.startedAt), arePayoutsOn: arePayoutsOn(), isCrystalOn: isCrystalOn(), depositNeeds, looks });
   }
 
   /** The teams one can join. */
@@ -144,7 +145,7 @@ export class TeamService {
   }
 
   async table(): Promise<TeamTable> {
-    return toTable(await this.teams.ranked(TEAM_CONFIG.listedTeams, this.options.clock()));
+    return toTable(await this.teams.weekTable(TEAM_CONFIG.listedTeams, this.options.clock()));
   }
 
   /** The books of the bank of the team the account is in, the newest page first. `before`: the `next` of the page before. */

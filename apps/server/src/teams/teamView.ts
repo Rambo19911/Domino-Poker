@@ -1,7 +1,7 @@
 import { CRYSTAL_PRICE, type MyTeam, type TeamHistory, type TeamTable, type TeamToJoin } from "@domino-poker/shared";
 
 import type { FriendPerson } from "../storage/FriendStore.js";
-import { shareOf, type Applications, type Departed, type ListedTeam, type Movement, type OwnMate, type OwnTeam, type Wait } from "../storage/TeamStore.js";
+import { shareOf, type Applications, type Departed, type ListedTeam, type Movement, type OwnMate, type OwnTeam, type RatedTeam, type Wait } from "../storage/TeamStore.js";
 import type { MatesLooks } from "./matesLooks.js";
 import { canLead, nextLeader } from "./nextLeader.js";
 
@@ -17,8 +17,10 @@ type Person = InTeam["members"][number]["player"];
 
 const publicly = ({ publicKey, name, avatar }: FriendPerson): Person => ({ u: publicKey, name, avatar });
 
-/** What decides, besides the team itself, what its members may do now. */
+/** What is told of a team besides what it is itself, or decides what its members may do now. */
 export interface Circumstances {
+  /** Its place in the table on Monday (`TeamStore.rankOf`). */
+  readonly rank: number | null;
   readonly now: number;
   /** Who was last seen then or before is away (`nextLeader`). */
   readonly absentSince: number;
@@ -32,7 +34,7 @@ export interface Circumstances {
 
 /** A team for `me`, one of its members. */
 export function toMember(team: OwnTeam, me: string, around: Circumstances): InTeam {
-  const { now, isCrystalOn, depositNeeds } = around;
+  const { rank, now, isCrystalOn, depositNeeds } = around;
   const { teamId, name, tag, crest, level, bank, crystal, members, disbandsAt, disbandsBy } = team;
   const playerOf = (userId: string | null): Person | null => {
     const mate = members.find((one) => one.userId === userId);
@@ -44,6 +46,7 @@ export function toMember(team: OwnTeam, me: string, around: Circumstances): InTe
     tag,
     crest,
     level,
+    rank,
     bank,
     crystal: { ...crystal, isOpen: isCrystalOn && crystal.invested < CRYSTAL_PRICE },
     requests: team.requests.flatMap(({ requestId, userId, amount, reason, at }) => {
@@ -119,8 +122,8 @@ export const toStranger = ({ teamId, name, tag, crest, level, members, isAwake, 
   applyFrom: wait === null || wait.butFor === teamId ? null : wait.until
 });
 
-export const toTable = (teams: readonly ListedTeam[]): TeamTable => ({
-  teams: teams.map(({ teamId, name, tag, crest, level, members }) => ({ teamId, name, tag, crest, level, members }))
+export const toTable = (teams: readonly RatedTeam[]): TeamTable => ({
+  teams: teams.map(({ teamId, name, tag, crest, level, members, rating, rank }) => ({ teamId, name, tag, crest, level, members, rating, rank }))
 });
 
 /** A page of so many rows at most. `rows` has one more if there are older ones. */

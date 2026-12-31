@@ -5853,6 +5853,185 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect([await open(MONDAY), await teams.openTeams()]).toEqual([[owls], [owls]]);
       });
 
+      describe("the week of the table", () => {
+        const MINUTE = 60_000;
+        const [NEXT_SUNDAY, NEXT_MONDAY] = [MONDAY + 6 * DAY, MONDAY + 7 * DAY];
+        const allAwake = (at: number) => query(`UPDATE users SET last_seen_at = ${at}`);
+        /** What an account has of its personal rating at the end of a week. */
+        const rate = (userId: string, rating: number, week = "20270104") => query(`INSERT INTO rating_weeks (user_id, week, before, online, league) VALUES ('${userId}', '${week}', ${rating}, 0, 0)`);
+        /** A team of so many with the personal ratings given; `null`: they have none. The first leads it. */
+        const rated = async (leader: string, ratings: readonly (number | null)[]): Promise<string> => {
+          await join(leader);
+          const teamId = await teamOf(leader);
+          await fill(teamId, ratings.length - 1);
+          for (const [n, rating] of ratings.entries()) if (rating !== null) await rate(n === 0 ? leader : `${teamId}-${n - 1}`, rating);
+          await allAwake(MONDAY - HOUR);
+          return teamId;
+        };
+        /** What the loop does in its first round of a day. */
+        const closeAll = async (at: number) => {
+          for (const teamId of await teams.withOpenDays(at)) await teams.closeDays(teamId, at);
+        };
+        /** The table as "leader rating, rank". */
+        const table = async (at: number) => (await teams.weekTable(50, at)).map(({ name, rating, rank }) => `${name.slice(3)} ${rating}, ${rank}`);
+
+        it("has the average of the personal ratings of who was in the team on Monday 00:00: removing a weak member on Sunday changes nothing", async () => {
+          const owls = await rated("lead", [1_100, null, 900, 1_202]);
+          await rated("other", [1_060, 1_060, 1_060]);
+          await closeAll(MONDAY);
+          await allAwake(NEXT_SUNDAY);
+          const before = await table(NEXT_SUNDAY);
+          expect(before).toEqual(["other 1060, 1", "lead 1051, 2"]);
+          expect(await remove(owls, `${owls}-1`, NEXT_SUNDAY, "lead")).toMatchObject({ share: 0 });
+          expect(await table(NEXT_SUNDAY + 1)).toEqual(before);
+          await closeAll(NEXT_MONDAY);
+          expect(await table(NEXT_MONDAY + HOUR)).toEqual(["lead 1101, 1", "other 1060, 2"]);
+        });
+
+        it.each([["on Wednesday", 2 * DAY], ["a moment after Monday began", 1]])("a team founded %s is in it from the next Monday on", async (_when, after) => {
+          await rated("lead", [null, null, null]);
+          await closeAll(MONDAY);
+          await join("late");
+          const answer = await teams.found({ founderId: "late", pressId: "press", name: called("Of late"), tag: called("late"), crest: "3-7-12-4-11-2-v1" }, MONDAY + after);
+          const { teamId } = answer as Founded;
+          await fill(teamId, 3);
+          await query(`UPDATE teams SET level = 5 WHERE id = '${teamId}'`);
+          for (let day = 1; day < 7; day += 1) await closeAll(MONDAY + day * DAY);
+          await teams.keepTeamsOfNow(NEXT_SUNDAY);
+          await allAwake(NEXT_SUNDAY);
+          expect([await table(NEXT_SUNDAY), await teams.rankOf(teamId, NEXT_SUNDAY)]).toEqual([["lead 1000, 1"], null]);
+          await closeAll(NEXT_MONDAY);
+          expect([await table(NEXT_MONDAY + HOUR), await teams.rankOf(teamId, NEXT_MONDAY + HOUR)]).toEqual([["late 1000, 1", "lead 1000, 2"], 1]);
+        });
+
+        it("goes by the ratings of now, and the rank by those of Monday, whatever the week brings", async () => {
+          const [owls, foxes, bears] = [await rated("owls", [1_050, 1_050, 1_050]), await rated("foxes", [1_000, 1_000, 1_000]), await rated("bears", [null, null, null])];
+          await query(`UPDATE teams SET level = 3 WHERE id = '${foxes}'`);
+          // What the running week has brought by its end counts on Monday too, but never more than 40 points.
+          await rate("bears", 1_000, "20270111");
+          await query("UPDATE rating_weeks SET league = -90000 WHERE user_id = 'bears' AND week = '20270111'");
+          await closeAll(MONDAY);
+          await allAwake(MONDAY + DAY);
+          const ranks = async (at: number) => [await teams.rankOf(owls, at), await teams.rankOf(foxes, at), await teams.rankOf(bears, at)];
+          expect([await table(MONDAY + DAY), await ranks(MONDAY + DAY)]).toEqual([["owls 1050, 1", "foxes 1000, 2", "bears 987, 3"], [1, 2, 3]]);
+
+          await query(`INSERT INTO rating_weeks (user_id, week, before, online, league) SELECT user_id, '20270118', 1000, 39000, 0 FROM team_members WHERE team_id = '${bears}'`);
+          await query(`UPDATE teams SET level = 9 WHERE id = '${bears}'`);
+          expect([await table(MONDAY + 2 * DAY), await ranks(MONDAY + 2 * DAY)]).toEqual([["owls 1050, 1", "bears 1039, 3", "foxes 1000, 2"], [1, 2, 3]]);
+        });
+
+        it("of equal ones the higher level comes first, then the one with more members, then the older; the rank keeps to the level and the members of Monday", async () => {
+          for (const [n, [leader, level, count]] of ([["many", 2, 4], ["young", 2, 3], ["old", 2, 3], ["older", 2, 3], ["oldest", 2, 3], ["high", 3, 3]] as const).entries()) {
+            const teamId = await rated(leader, Array.from({ length: count }, () => null));
+            await query(`UPDATE teams SET level = ${level}, created_at = ${NOW - n} WHERE id = '${teamId}'`);
+          }
+          await closeAll(MONDAY);
+          await allAwake(MONDAY + DAY);
+          expect(await table(MONDAY + DAY)).toEqual(["high 1000, 1", "many 1000, 2", "oldest 1000, 3", "older 1000, 4", "old 1000, 5", "young 1000, 6"]);
+          await query("UPDATE teams SET level = 8 WHERE name = 'Of young'");
+          expect(await table(MONDAY + DAY)).toEqual(["young 1000, 6", "high 1000, 1", "many 1000, 2", "oldest 1000, 3", "older 1000, 4", "old 1000, 5"]);
+          expect((await teams.weekTable(2, MONDAY + DAY)).map(({ name }) => name)).toEqual(["Of young", "Of high"]);
+        });
+
+        it("two in a team are too few on Monday, also when a third comes on Tuesday; a team with three stays in it when one leaves", async () => {
+          const [two, three] = [await rated("two", [null, null]), await rated("three", [null, null, null])];
+          await closeAll(MONDAY);
+          await put(two, "cat", MONDAY + DAY);
+          expect(await teams.leave(`${three}-0`, three, MONDAY + DAY)).toEqual({ closed: false });
+          await allAwake(MONDAY + 2 * DAY);
+          expect([await table(MONDAY + 2 * DAY), await teams.rankOf(two, MONDAY + 2 * DAY)]).toEqual([["three 1000, 1"], null]);
+          await closeAll(NEXT_MONDAY);
+          expect(await table(NEXT_MONDAY + HOUR)).toEqual(["two 1000, 1"]);
+        });
+
+        it("a team that sleeps is not in it; the one that slept on Monday has no rank when it wakes, and takes nobody's", async () => {
+          const [sleeper, tired] = [await rated("sleeper", [1_300, 1_300, 1_300]), await rated("tired", [1_200, 1_200, 1_200])];
+          await rated("awake", [null, null, null]);
+          await allAwake(MONDAY - TEAM_CONFIG.awayDays * DAY);
+          await seen(`${tired}-1`, MONDAY - TEAM_CONFIG.awayDays * DAY + 1);
+          await seen("awake", MONDAY - 1);
+          await closeAll(MONDAY);
+          const wednesday = MONDAY + 2 * DAY;
+          expect([await table(wednesday), await teams.rankOf(tired, wednesday)]).toEqual([["awake 1000, 2"], 1]);
+          await seen("sleeper", wednesday);
+          expect([await table(wednesday), await teams.rankOf(sleeper, wednesday)]).toEqual([["sleeper 1300, null", "awake 1000, 2"], null]);
+        });
+
+        it("whoever comes or goes in the first moments of Monday comes or goes after it, whether the loop was there or not", async () => {
+          const [owls, foxes] = [await rated("lead", [null, 700, null]), await rated("other", [null, null, null])];
+          await join("comes");
+          await rate("comes", 1_900);
+          await joinBy(owls, "comes", MONDAY, "lead");
+          await deleteAccount(`${foxes}-0`, MONDAY + 1);
+          expect(await teams.leave(`${owls}-0`, owls, MONDAY + 2)).toEqual({ closed: false });
+          await closeAll(MONDAY + 2 * MINUTE);
+          await allAwake(MONDAY + HOUR);
+          // Of an account that is deleted nothing stays, and with two a team is too small.
+          expect(await table(MONDAY + HOUR)).toEqual(["lead 900, 1"]);
+          expect(await query(`SELECT user_id FROM team_week_members WHERE team_id = '${foxes}' ORDER BY user_id`)).toEqual([{ user_id: `${foxes}-1` }, { user_id: "other" }].sort((one, two) => (one.user_id < two.user_id ? -1 : 1)));
+        });
+
+        it("a team that closes is out of it, and the others keep their rank", async () => {
+          const teamId = await rated("first", [1_100, 1_100, 1_100]);
+          await rated("second", [null, null, null]);
+          await closeAll(MONDAY);
+          await allAwake(MONDAY + DAY);
+          for (const userId of [`${teamId}-0`, `${teamId}-1`, "first"]) await teams.leave(userId, teamId, MONDAY + DAY);
+          expect(await table(MONDAY + DAY)).toEqual(["second 1000, 2"]);
+        });
+
+        it("the week before stands until its last results are counted, ten minutes after its end", async () => {
+          await rated("lead", [null, null, null]);
+          await teams.keepTeamsOfNow(SUNDAY);
+          const late = await rated("late", [1_100, 1_100, 1_100]);
+          await closeAll(MONDAY);
+          await allAwake(MONDAY);
+          const at = MONDAY + 10 * MINUTE;
+          expect([await table(at - 1), await teams.rankOf(late, at - 1)]).toEqual([["lead 1000, 1"], null]);
+          expect([await table(at), await teams.rankOf(late, at)]).toEqual([["late 1100, 1", "lead 1000, 2"], 1]);
+        });
+
+        it("a week that has no teams takes those of the moment, once; one that has them takes none", async () => {
+          const teamId = await rated("lead", [null, 700, null]);
+          await allAwake(NOW);
+          expect(await table(NOW)).toEqual([]);
+          await Promise.all([NOW, NOW].map((at) => teams.keepTeamsOfNow(at)));
+          expect(await table(NOW)).toEqual(["lead 900, 1"]);
+          await rated("late", [null, null, null]);
+          await put(teamId, "cat", NOW);
+          await teams.keepTeamsOfNow(NOW + 1);
+          await allAwake(NOW);
+          expect(await table(NOW)).toEqual(["lead 900, 1"]);
+          // It does not stand in the way of the Monday that comes.
+          await closeAll(MONDAY);
+          expect(await table(MONDAY + HOUR)).toEqual(["late 1000, 1", "lead 925, 2"]);
+        });
+
+        it("a team that a week has already is not written into it a second time, with whoever came since", async () => {
+          const teamId = await rated("lead", [null, 700, null]);
+          // The books of Sunday could not be closed when the teams of the moment were taken.
+          await teams.keepTeamsOfNow(MONDAY + HOUR);
+          await put(teamId, "cat", MONDAY + HOUR);
+          await closeAll(MONDAY + 2 * HOUR);
+          await allAwake(MONDAY + 2 * HOUR);
+          expect(await table(MONDAY + 2 * HOUR)).toEqual(["lead 900, 1"]);
+        });
+
+        it("begun by many at once, with members who go and accounts that are deleted: everybody of Monday once, and nobody waits in a circle", async () => {
+          for (let round = 0; round < 10; round += 1) {
+            const at = MONDAY + round * 7 * DAY;
+            const [one, other] = [await rated(`one-${round}`, [null, null, null, null]), await rated(`other-${round}`, [null, null, null, null, null])];
+            await openLines();
+            const begin = () => (round % 2 === 0 ? teams.keepTeamsOfNow(at + 1) : closeAll(at + 1));
+            const answers = await Promise.allSettled([deleteWithoutTeam(`${other}-3`), begin(), deleteAccount(`${one}-0`, at + 1), begin(), deleteAccount(`${other}-1`, at + 1), teams.leave(`${one}-1`, one, at + 1), deleteAccount(`other-${round}`, at + 1), begin()]);
+            expect(rejected(answers)).toEqual([]);
+            const week = utcDayKey(at);
+            const kept = (await query(`SELECT user_id FROM team_week_members WHERE week = '${week}' AND team_id IN ('${one}', '${other}') ORDER BY user_id`)) as readonly { user_id: string }[];
+            expect(kept.map(({ user_id }) => user_id).sort()).toEqual([`${one}-1`, `${one}-2`, `${other}-0`, `${other}-2`, `one-${round}`].sort());
+          }
+        });
+      });
+
       describe("the crystal", () => {
         const invest = (userId: string, teamId: string, amount: number, pressId = `${userId}+${amount}`, at = NOW + 3, store = teams) => store.invest({ userId, teamId, pressId, amount }, at);
         /** What the crystal of a team holds, and its level. Every coin in it is on a row of who gave it. */
@@ -8236,6 +8415,22 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await next(WEDNESDAY, ENGINE + 1)).toEqual(game("m"));
         await verdicts.saveVerdict(game("m"), ENGINE + 1, null, WEDNESDAY + 9);
         expect(await verdicts.findVerdict("m", "ann")).toMatchObject({ engine: ENGINE + 1, attempts: 1 });
+      });
+
+      it("a game that has failed waits behind those that were tried less often, but last week's still comes before this one's", async () => {
+        await room("broken", SUNDAY + 1, { roundCount: 3 });
+        await room("older", SUNDAY + 2, { roundCount: 20 });
+        await room("new", MONDAY, { roundCount: 3 });
+        // What an engine before this one could not do says nothing of this one.
+        for (const at of [1, 2]) await verdicts.saveVerdict(game("older", SUNDAY + 2), ENGINE - 1, null, MONDAY + at);
+        const order: string[] = [];
+        for (let time = 0; time < 6; time += 1) {
+          const waiting = (await next(MONDAY + MINUTE))!;
+          order.push(waiting.matchId);
+          await verdicts.saveVerdict(waiting, ENGINE, waiting.matchId === "new" ? FOUND : null, MONDAY + MINUTE);
+        }
+        expect(order).toEqual(["broken", "older", "broken", "older", "broken", "older"]);
+        expect(await queue(MONDAY + MINUTE)).toEqual(["new"]);
       });
 
       it("a verdict that is saved a second time changes nothing, nor does a failure after it", async () => {

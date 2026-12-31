@@ -136,6 +136,8 @@ interface RoundsOptions extends Pick<TeamServiceOptions, "arePayoutsOn" | "isCry
  */
 class Rounds {
   private isStopped = false;
+  /** The running week has its teams. Only a start can find one without: each Monday they are written down as its first books are closed. */
+  private hasWeek = false;
   private readonly leaders: OnceADay;
   private readonly oldLines: OnceADay;
   private readonly oldFindings: OnceADay;
@@ -157,6 +159,10 @@ class Rounds {
     await this.each("closing the books of a day", () => store.withOpenDays(settled()), async (teamId) => {
       const { isNew, income } = await store.closeDays(teamId, settled());
       if (isNew || income > 0) tell({ teamId, isPaid: income > 0 });
+    });
+    await this.each("giving the week its teams", async () => (this.hasWeek ? [] : [settled()]), async (at) => {
+      await store.keepTeamsOfNow(at);
+      this.hasWeek = true;
     });
     await this.each("closing disbanded teams", () => store.dueToClose(clock()), (teamId) => this.closeDisbanded(teamId));
     await this.each("ending old requests", () => store.withOverdueRequests(clock()), async (teamId) => {

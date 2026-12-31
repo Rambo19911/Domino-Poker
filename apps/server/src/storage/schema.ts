@@ -1859,6 +1859,37 @@ function matchVerdictsSchema(t: DialectTypes): string {
 }
 
 /**
+ * 0051: the table of the teams, by weeks (`teams/teamWeek.ts`), named as `weekOf` does.
+ *
+ * `team_weeks`: a team that was there on Monday 00:00 UTC, with the level its crystal had; `is_awake` is 0 if it slept: its place
+ * in the table of that Monday lasts for the week, whatever becomes of either. `team_week_members`: who was in it then. An account is in
+ * one team a week, and goes out of all weeks when it is deleted.
+ *
+ * Only adds.
+ */
+function teamWeeksSchema(): string {
+  return `
+  CREATE TABLE IF NOT EXISTS team_weeks (
+    team_id  TEXT NOT NULL REFERENCES teams (id),
+    week     TEXT NOT NULL,
+    level    INTEGER NOT NULL,
+    is_awake INTEGER NOT NULL CHECK (is_awake IN (0, 1)),
+    PRIMARY KEY (week, team_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS team_week_members (
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    week    TEXT NOT NULL,
+    team_id TEXT NOT NULL,
+    PRIMARY KEY (user_id, week),
+    FOREIGN KEY (week, team_id) REFERENCES team_weeks (week, team_id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_team_week_members_team ON team_week_members (week, team_id);
+`;
+}
+
+/**
  * 0053: letters between two accounts (`LetterStore`).
  *
  * `letter_threads`: the talk of two accounts, one row for a pair, whoever began it, in the order `pairOf` puts them: no CHECK of
@@ -2008,6 +2039,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0048_rated_bids", up: ratedBidsSchema(dialect) },
     { id: "0049_league", up: leagueSchema(t) },
     { id: "0050_match_verdicts", up: matchVerdictsSchema(t) },
+    { id: "0051_team_weeks", up: teamWeeksSchema() },
     { id: "0053_letters", up: lettersSchema(t, dialect) }
   ];
 }

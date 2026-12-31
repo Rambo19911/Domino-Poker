@@ -356,6 +356,32 @@ describeIfPostgres("runMigrations on PostgreSQL", () => {
     expect(JSON.stringify(rows)).toContain("match_verdicts_pkey");
   });
 
+  it("0051 writes down no team by itself; the release before goes on with the days of teams and deletes accounts and teams; run again it keeps what was written since", async () => {
+    const id = "0051_team_weeks";
+    const rows = async (sql: string): Promise<unknown[]> => (await schema.sql.query(sql)).rows;
+    await runMigrations(pool(), { migrations: MIGRATIONS.filter((migration) => migration.id < id) });
+    await schema.sql.query(`INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at) SELECT u, u, u, 'h', 'avatar-01', 1, 1 FROM UNNEST(ARRAY['ann', 'bob']) AS u`);
+    await schema.sql.query(`INSERT INTO teams (id, name, name_key, tag, tag_key, crest, leader_id, invite_code, level, closed_through, created_at) VALUES ('t', 'Owls', 'owls', 'OWL', 'owl', 'c', 'ann', 'i', 3, '20270110', 1)`);
+    await schema.sql.query(`INSERT INTO team_members (user_id, team_id, joined_at) VALUES ('ann', 't', 1), ('bob', 't', 2)`);
+
+    expect(await runMigrations(pool(), { migrations: MIGRATIONS.filter((migration) => migration.id <= id) })).toEqual([id]);
+    const kept = async () => [await rows("SELECT * FROM team_weeks"), await rows("SELECT * FROM team_week_members ORDER BY user_id")];
+    expect(await kept()).toEqual([[], []]);
+    await schema.sql.query(`INSERT INTO team_weeks (team_id, week, level, is_awake) VALUES ('t', '20270111', 3, 1)`);
+    const member = (user_id: string) => ({ user_id, week: "20270111", team_id: "t" });
+    await schema.sql.query(`INSERT INTO team_week_members (user_id, week, team_id) VALUES ('ann', '20270111', 't'), ('bob', '20270111', 't')`);
+    await expect(schema.sql.query(`INSERT INTO team_week_members (user_id, week, team_id) VALUES ('ann', '20270111', 't')`)).rejects.toThrow(/duplicate key/u);
+    await schema.sql.query(MIGRATIONS.find((migration) => migration.id === id)!.up);
+    expect(await kept()).toEqual([[{ team_id: "t", week: "20270111", level: 3, is_awake: 1 }], [member("ann"), member("bob")]]);
+
+    // It knows none of these tables.
+    await schema.sql.query("UPDATE teams SET closed_through = '20270117' WHERE id = 't'");
+    await schema.sql.query("DELETE FROM users WHERE id = 'ann'");
+    await schema.sql.query("DELETE FROM team_members WHERE team_id = 't'");
+    await schema.sql.query("UPDATE teams SET closed_at = 5 WHERE id = 't'");
+    expect((await kept())[1]).toEqual([member("bob")]);
+  });
+
   it("0053 lets everybody write to the accounts there are; the release before goes on saving profiles and deletes an account with letters; run again it keeps what was written since", async () => {
     const id = "0053_letters";
     const rows = async (sql: string): Promise<unknown[]> => (await schema.sql.query(sql)).rows;
@@ -397,7 +423,8 @@ describeIfPostgres("runMigrations on PostgreSQL", () => {
   // Parts are written side by side, so a lower number can come later than a higher one.
   it.each([
     ["0037_visit_counts", "visit_counts", ["friendships", "user_blocks"]],
-    ["0050_match_verdicts", "match_verdicts", ["letter_threads", "letters"]]
+    ["0050_match_verdicts", "match_verdicts", ["letter_threads", "letters"]],
+    ["0051_team_weeks", "team_week_members", ["letter_threads", "letters"]]
   ])("%s put in before ones a database already has is applied there, and those are not run again", async (late, table, later) => {
     await runMigrations(pool(), { migrations: MIGRATIONS.filter((migration) => migration.id !== late) });
     expect(await recorded()).not.toContain(late);

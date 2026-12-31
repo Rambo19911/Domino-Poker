@@ -219,8 +219,14 @@ export type TeamList = z.infer<typeof teamListSchema>;
 export const teamBehindLinkSchema = z.object({ team: teamToJoinSchema.nullable() });
 export type TeamBehindLink = z.infer<typeof teamBehindLinkSchema>;
 
-/** The best teams, the first first: those with `rankedMembers` at least in which somebody was here lately. */
-export const teamTableSchema = z.object({ teams: z.array(teamFaceSchema.extend({ members: memberCount })) });
+/** The place a team had in the table on Monday, from 1: it lasts for the week. `null`: it was not in it. */
+const mondaysRank = z.int().positive().nullable();
+
+/**
+ * The best teams, the first first: those that had `rankedMembers` at least on Monday 00:00 UTC, and in which somebody was here
+ * lately. `rating`: the average of the personal ratings of who was in it then, as they are now.
+ */
+export const teamTableSchema = z.object({ teams: z.array(teamFaceSchema.extend({ members: memberCount, rating: z.int(), rank: mondaysRank })) });
 export type TeamTable = z.infer<typeof teamTableSchema>;
 
 /** Whether a team could be founded with it now, or the word with which founding would refuse it. What was not asked is not answered. */
@@ -266,6 +272,8 @@ const teamMateSchema = z.object({
 
 /** What all of a team see of it. */
 const ownTeamSchema = teamFaceSchema.extend({
+  /** Missing: the server is older than this. */
+  rank: mondaysRank.optional(),
   bank: z.int().nonnegative(),
   /** Missing: the server is older than this. */
   crystal: z

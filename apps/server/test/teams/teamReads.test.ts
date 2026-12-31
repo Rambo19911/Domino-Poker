@@ -151,7 +151,7 @@ describeTeamsOverHttp("what one can read in Teams", (world) => {
 
       const [ann, ben, cid, dan] = [await face("ann"), await face("ben"), await face("cid"), await face("dan")];
       const all = {
-        teamId, name: "Night Owls", tag: "OWL", crest: CREST, level: 0, bank: BANK, crystal: NO_CRYSTAL, closes: null, payoutsFrom: null, depositNeeds: NEEDS,
+        teamId, name: "Night Owls", tag: "OWL", crest: CREST, level: 0, rank: null, bank: BANK, crystal: NO_CRYSTAL, closes: null, payoutsFrom: null, depositNeeds: NEEDS,
         requests: [{ requestId, player: ben, amount: 100, reason: "The cup", at: NOW + 1 }]
       };
       const [annsRow, bensRow] = [
@@ -559,7 +559,7 @@ describeTeamsOverHttp("what one can read in Teams", (world) => {
       expect(await behindLink("cid", code)).toEqual({ team: null });
     });
 
-    it("the table has teams with enough members in which somebody was here lately, the highest level first", async () => {
+    it("the table has teams with enough members in which somebody was here lately, the highest rating first; of its own team each member reads the place", async () => {
       const teamOf = async (name: string, level: number, count: number): Promise<string> => {
         await join(name);
         const teamId = await found(name, `Team of ${name}`, name);
@@ -571,9 +571,15 @@ describeTeamsOverHttp("what one can read in Teams", (world) => {
       const [low, high] = [await teamOf("low", 1, rankedMembers), await teamOf("high", 9, maxMembers)];
       await teamOf("few", 30, rankedMembers - 1);
       await teamOf("gone", 20, rankedMembers);
-      await seen("gone", NOW - awayDays * DAY);
-      const row = (teamId: string, name: string, level: number, members: number) => ({ teamId, name: `Team of ${name}`, tag: name.toUpperCase(), crest: CREST, level, members });
-      expect(await table("cid")).toEqual([row(high, "high", 9, maxMembers), row(low, "low", 1, rankedMembers)]);
+      await seen("gone", NOW - awayDays * DAY - HOUR);
+      await sql(`INSERT INTO rating_weeks (user_id, week, before, online, league) VALUES (@1, '20270104', 1300, 0, 0)`, idOf("low-1"));
+      expect(await table("cid")).toEqual([]);
+      // The server starts for the first time with a table of the week.
+      await round();
+      const row = (teamId: string, name: string, level: number, members: number, rating: number, rank: number) => ({ teamId, name: `Team of ${name}`, tag: name.toUpperCase(), crest: CREST, level, members, rating, rank });
+      expect(await table("cid")).toEqual([row(low, "low", 1, rankedMembers, 1_100, 1), row(high, "high", 9, maxMembers, 1_000, 2)]);
+      const placeOf = async (who: Name) => (await mine<Leader | Mate>(who)).rank;
+      expect([await placeOf("low"), await placeOf("low-2"), await placeOf("high-1"), await placeOf("few"), await placeOf("gone")]).toEqual([1, 1, 2, null, null]);
     });
 
     it("list and table end somewhere", async () => {
@@ -583,6 +589,7 @@ describeTeamsOverHttp("what one can read in Teams", (world) => {
         for (let m = 0; m < rankedMembers; m += 1) await put(`t${n}`, `p${n}-${m}`);
       }
       await sql(`UPDATE users SET last_seen_at = ${NOW}`);
+      await round();
       expect([(await list("cid")).teams.length, (await table("cid")).length]).toEqual([listedTeams, listedTeams]);
     });
   });
@@ -660,6 +667,10 @@ describeTeamsOverHttp("what one can read in Teams", (world) => {
     const teamId = await annsTeam();
     await seen("ann", NOW);
     await sql(`INSERT INTO team_ledger (id, team_id, delta, balance, reason, ref, member_id, by_id, created_at) VALUES ('first', @1, 1, 1, 'deposit', 'ref', @2, @2, 1)`, teamId, idOf("ben"));
+    const weekBegins = () => sql(`INSERT INTO team_weeks (team_id, week, level, is_awake) SELECT id, '20270111', 0, 1 FROM teams WHERE true ON CONFLICT DO NOTHING`);
+    const andItsMembers = () => sql(`INSERT INTO team_week_members (user_id, week, team_id) SELECT user_id, '20270111', team_id FROM team_members WHERE true ON CONFLICT DO NOTHING`);
+    await weekBegins();
+    await andItsMembers();
     const before = await all();
 
     const teams = [teamId];
@@ -677,10 +688,13 @@ describeTeamsOverHttp("what one can read in Teams", (world) => {
     }
     for (let m = 2; m < 9; m += 1) await wear(`m0-${m}`, { frame: "frame.brushed-steel" });
     await sql(`UPDATE users SET last_seen_at = ${NOW}`);
+    await weekBegins();
+    await andItsMembers();
+    expect(await table("cid")).toHaveLength(10);
     const [cids, lists] = [await mine<Outsider>("cid"), await list("cid")];
     expect([cids.applied.length, lists.teams.length, (await mine<Mate>("ben")).requests.length, (await mine<Leader>("ann")).members.length]).toEqual([10, 10, 7, 9]);
     expect(await all()).toEqual(before);
-    expect(Object.fromEntries(before)).toMatchObject({ list: 2, table: 1, history: 2 });
+    expect(Object.fromEntries(before)).toMatchObject({ list: 2, table: 3, history: 2 });
   });
 });
 

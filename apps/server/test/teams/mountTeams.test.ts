@@ -447,6 +447,52 @@ describe("the loop of Teams", () => {
     });
   });
 
+  describe("the week of the table of teams", () => {
+    /** Friday, 2027-01-01, is in the week of the 28th. */
+    const [WEEK, NEXT_WEEK, MONDAY] = ["20261228", "20270104", MIDNIGHT + 3 * DAY];
+    const kept = () => (rows("SELECT week, user_id FROM team_week_members ORDER BY week, user_id") as readonly { week: string; user_id: string }[]).map(({ week, user_id }) => `${week} ${user_id}`);
+
+    it("gets the teams there are when a server starts that finds none in it, and no other until Monday", async () => {
+      await start();
+      await found("ann");
+      expect(kept()).toEqual([]);
+      await start();
+      expect(kept()).toEqual([`${WEEK} ann`]);
+      await found("bob");
+      await roundAt(now + DAY);
+      await start();
+      expect(kept()).toEqual([`${WEEK} ann`]);
+      await roundAt(MONDAY + 2 * MINUTE - 1);
+      expect(kept()).toEqual([`${WEEK} ann`]);
+      await roundAt(MONDAY + 2 * MINUTE);
+      await roundAt(now + DAY);
+      expect([kept(), log]).toEqual([[`${WEEK} ann`, `${NEXT_WEEK} ann`, `${NEXT_WEEK} bob`], []]);
+    });
+
+    it("gets them in the next round when that failed, and once for all: a later round looks no more", async () => {
+      await start();
+      await found("ann");
+      rows("CREATE TRIGGER broken BEFORE INSERT ON team_week_members BEGIN SELECT RAISE(ABORT, 'secret words'); END");
+      await start();
+      expect([kept(), rows("SELECT * FROM team_weeks"), log]).toEqual([[], [], ["[teams] giving the week its teams failed (1 x, Error ERR_SQLITE_ERROR), and is tried again in the next round"]]);
+      rows("DROP TRIGGER broken");
+      await roundAt(now + MINUTE);
+      expect(kept()).toEqual([`${WEEK} ann`]);
+      rows("DELETE FROM team_week_members");
+      rows("DELETE FROM team_weeks");
+      await roundAt(now + MINUTE);
+      expect(kept()).toEqual([]);
+    });
+
+    it("is there after a server that stood still over Monday, with who was in the teams then", async () => {
+      await start();
+      put(await found("ann"), "cat");
+      now = MONDAY + 9 * HOUR;
+      await start();
+      expect(kept()).toEqual([`${NEXT_WEEK} ann`, `${NEXT_WEEK} cat`]);
+    });
+  });
+
   describe("what the Match Analyst found long ago", () => {
     const keep = (matchId: string, finishedAt: number) =>
       new VerdictStore(storage).saveVerdict({ matchId, userId: "ann", finishedAt, leagueDay: null }, 1, { rounds: 7, lost: 20, findings: { bids: [], moves: [] } }, finishedAt);

@@ -197,23 +197,26 @@ describe.each([
       expect(given).toEqual(["ann 1", "strongBot", "ann 2"]);
     });
 
-    it("tries a game that ends the process again after a minute, three times in all, and goes on to the next", async () => {
+    it("tries a game that ends the process three times in all, never within a minute, and the one that was not tried yet comes before it", async () => {
       await finished("ann");
       await finished("ben", NOW + 1);
       fate = (seat, round) => (seat === 0 && round === 2 ? "dies" : "answers");
       const { nudge } = await serve();
-      for (const attempts of [1, 2, 3]) {
-        await until(async () => (await verdictOf("ann"))?.attempts === attempts);
+      const [anns, bens] = [["ann 1", "ann 2"], ["ben 1", "ben 2"]];
+      const expected = [anns, [...anns, ...bens, ...anns], [...anns, ...bens, ...anns, ...anns]];
+      for (const [n, soFar] of expected.entries()) {
+        await until(async () => (await verdictOf("ann"))?.attempts === n + 1);
         now += REST_MS - 1;
         nudge();
         await aWhile();
-        expect(given).toHaveLength(2 * attempts);
+        expect(given).toEqual(soFar);
         now += 1;
         nudge();
       }
-      await until(async () => (await verdictOf("ben")) !== undefined);
+      await aWhile();
+      expect(given).toEqual(expected.at(-1));
+      expect(await verdictOf("ben")).toMatchObject({ state: "done", attempts: 1 });
       expect(await verdictOf("ann")).toMatchObject({ state: "failed", attempts: 3, rounds: 0, lost: 0, findings: null });
-      expect(given.slice(6)).toEqual(["ben 1", "ben 2"]);
       expect(logged).toEqual(Array(3).fill(`[compute] review ${matchId()}/0/2: no result, 1 of 1 (ended with SIGKILL)`));
     });
 

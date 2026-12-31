@@ -116,12 +116,16 @@ function unjudged(now: number, engine: number): { readonly sql: string; readonly
   };
 }
 
-/** Last week first, for it leaves the queue on Tuesday; then what is quickly done, then who has waited longest. */
+/**
+ * Last week first, for it leaves the queue on Tuesday; then what was tried least often, for one that can not be judged holds
+ * up all others with each attempt; then what is quickly done, then who has waited longest.
+ */
 export function nextUnjudged(now: number, engine: number): Statement {
   const { sql, values } = unjudged(now, engine);
   return {
     sql: `SELECT g.match_id, g.user_id, g.finished_at, g.league_day ${sql}
- ORDER BY CASE WHEN g.finished_at < @5 THEN 0 ELSE 1 END, g.rounds, g.finished_at, g.match_id, g.user_id LIMIT 1`,
+ ORDER BY CASE WHEN g.finished_at < @5 THEN 0 ELSE 1 END,
+          COALESCE((SELECT v.attempts FROM match_verdicts v WHERE v.match_id = g.match_id AND v.user_id = g.user_id AND v.engine = @4), 0), g.rounds, g.finished_at, g.match_id, g.user_id LIMIT 1`,
     values: [...values, dayStartOf(league.weekOf(now))]
   };
 }
