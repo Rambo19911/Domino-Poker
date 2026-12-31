@@ -177,6 +177,7 @@ import {
   type WeekResultsRow
 } from "./PlayerStatsStore.js";
 import { buildMigrations, isActiveBan } from "./schema.js";
+import { inOneSpelling } from "../net/ipAddress.js";
 import type { CrestPictures, CrestStore, FoundCrest } from "../teams/crestImage.js";
 
 export interface SqliteStorageOptions {
@@ -2087,10 +2088,10 @@ export class SqliteStorage
   }
 
   async findActiveIpBan(ip: string, now: number): Promise<BanRecord | undefined> {
-    const row = this.db
-      .prepare(`${BAN_SELECT} WHERE ip = ? AND ${BAN_ACTIVE_CLAUSE} ORDER BY created_at DESC LIMIT 1`)
-      .get(ip, now) as BanRow | undefined;
-    return row ? rowToBan(row) : undefined;
+    const rows = this.db
+      .prepare(`${BAN_SELECT} WHERE ip IS NOT NULL AND ${BAN_ACTIVE_CLAUSE} ORDER BY created_at DESC`)
+      .all(now) as unknown as BanRow[];
+    return rows.map(rowToBan).find((ban) => ban.ip === ip);
   }
 
   async addBlockedWord(word: string, now: number): Promise<void> {
@@ -2573,7 +2574,8 @@ function rowToBan(row: BanRow): BanListEntry {
     id: row.id,
     userId: row.user_id ?? undefined,
     username: row.username ?? undefined,
-    ip: row.ip ?? undefined,
+    // Earlier releases kept it as it was typed.
+    ip: row.ip === null ? undefined : inOneSpelling(row.ip),
     reason: row.reason,
     kind: row.kind as BanRecord["kind"],
     durationLabel: row.duration_label,

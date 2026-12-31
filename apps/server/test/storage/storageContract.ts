@@ -2753,6 +2753,25 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect(await storage.findActiveIpBan("1.2.3.4", 5000)).toBeUndefined();
       });
 
+      it("finds, lists and lifts a ban kept in another spelling, as earlier releases wrote it", async () => {
+        await storage.createBan(banRecord({ id: "ban-long", userId: undefined, ip: "2001:0DB8:0:0:0:0:0:AB" }));
+        await storage.createBan(banRecord({ id: "ban-mapped", userId: undefined, ip: "::ffff:9.9.9.9" }));
+        expect(await storage.findActiveIpBan("2001:db8::ab", 5000)).toMatchObject({ id: "ban-long", ip: "2001:db8::ab" });
+        expect(await storage.findActiveIpBan("9.9.9.9", 5000)).toMatchObject({ id: "ban-mapped", ip: "9.9.9.9" });
+        expect(await storage.findActiveIpBan("2001:db8::ac", 5000)).toBeUndefined();
+        expect((await storage.listBans(10, 0)).map(({ ip }) => ip).sort()).toEqual(["2001:db8::ab", "9.9.9.9"]);
+
+        expect(await storage.revokeBan("ban-long", 6000)).toBe(true);
+        expect(await storage.findActiveIpBan("2001:db8::ab", 7000)).toBeUndefined();
+      });
+
+      it("finds the newest of two bans of one address, and never one that has ended", async () => {
+        await storage.createBan(banRecord({ id: "older", userId: undefined, ip: "2001:db8::ab", createdAt: 1000 }));
+        await storage.createBan(banRecord({ id: "newer", userId: undefined, ip: "2001:DB8::AB", createdAt: 2000, kind: "temporary", expiresAt: 5000 }));
+        expect(await storage.findActiveIpBan("2001:db8::ab", 4999)).toMatchObject({ id: "newer" });
+        expect(await storage.findActiveIpBan("2001:db8::ab", 5001)).toMatchObject({ id: "older" });
+      });
+
       it("lists bans newest-first incl. revoked", async () => {
         await storage.createBan(banRecord({ id: "b1", createdAt: 1000 }));
         await storage.createBan(banRecord({ id: "b2", createdAt: 3000, userId: undefined, ip: "8.8.8.8" }));

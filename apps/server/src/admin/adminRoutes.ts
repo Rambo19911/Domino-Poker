@@ -12,6 +12,7 @@ import { clientIp, isAllowedOrigin, writeJson } from "../http/httpUtils.js";
 import { readJsonBody } from "../http/readJsonBody.js";
 import { RateLimiter } from "../http/rateLimiter.js";
 import type { LeaderboardService } from "../leaderboard/LeaderboardService.js";
+import { inOneSpelling } from "../net/ipAddress.js";
 import type { ReleaseHistoryEntry } from "../releaseNotes/ReleaseNotes.js";
 import type { SwitchService } from "../switches/SwitchService.js";
 import { adminUpdateSchema, type UpdateAdminView } from "../update/updateAdminView.js";
@@ -114,7 +115,8 @@ const banSchema = banFields.refine((v) => v.kind === "permanent" || v.durationDa
 const ipBanSchema = banFields
   // Validē IP FORMĀTU (NE tikai garumu) — citādi nederīgs IP tiktu saglabāts, bet `clientIp()`
   // salīdzināšana login/WS to nekad netrāpītu (kluss no-op bans). `isIP` → 0 nederīgam.
-  .extend({ ip: z.string().trim().refine((v) => isIP(v) !== 0) })
+  // An IPv6 address typed in another spelling would be missed just as silently: it is kept in the one of `clientIp()`.
+  .extend({ ip: z.string().trim().refine((v) => isIP(v) !== 0).transform(inOneSpelling) })
   .refine((v) => v.kind === "permanent" || v.durationDays !== undefined);
 
 /** Fāze 3.2 — čata moderācija (bloķētais vārds + admin paziņojums). */

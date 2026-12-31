@@ -64,7 +64,7 @@ export interface SocketOptions {
 }
 
 function isLoopback(ip: string): boolean {
-  return ip === "::1" || ip.startsWith("127.") || ip.startsWith("::ffff:127.");
+  return ip === "::1" || ip.startsWith("127.");
 }
 
 /**

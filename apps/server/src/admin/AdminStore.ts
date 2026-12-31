@@ -277,7 +277,7 @@ export interface AdminStore {
   revokeBan(id: string, now: number): Promise<boolean>;
   /** Aktīvs konta bans (`revoked_at IS NULL AND (permanent OR expires_at>now)`) vai `undefined`. */
   findActiveUserBan(userId: string, now: number): Promise<BanRecord | undefined>;
-  /** Aktīvs IP bans vai `undefined`. */
+  /** Aktīvs IP bans vai `undefined`. `ip` in its one spelling (`inOneSpelling`); the ban may be kept in any. */
   findActiveIpBan(ip: string, now: number): Promise<BanRecord | undefined>;
   // --- Čata moderācija (Fāze 3.2) ---
   /** Pievieno bloķēto vārdu (NORMALIZĒTS lowercase PK; idempotents). */

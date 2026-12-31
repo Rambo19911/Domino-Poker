@@ -1,5 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+import { inOneSpelling } from "../net/ipAddress.js";
+
 /**
  * Koplietojami HTTP maršrutu helperi (raw `node:http`, bez Express). Lieto gan
  * `authRoutes` (`/auth/*`), gan `spRewardRoutes` (`/sp/*`), lai loģika nedublējas.
@@ -19,16 +21,16 @@ export function bearerToken(request: IncomingMessage): string | undefined {
  * Klienta IP rate-limit atslēgai. `X-Forwarded-For` pirmais hops tiek lietots TIKAI
  * tad, ja `trustProxy` ir ieslēgts (serveris aiz uzticama reverse proxy, piem. Caddy/
  * Nginx); citādi headeris ir falsificējams un rate-limit būtu apejams, tāpēc lietojam
- * `socket.remoteAddress` (tiešā savienojuma adrese).
+ * `socket.remoteAddress` (tiešā savienojuma adrese). In its one spelling, as bans are kept.
  */
 export function clientIp(request: IncomingMessage, trustProxy: boolean): string {
   if (trustProxy) {
     const forwarded = request.headers["x-forwarded-for"];
     if (typeof forwarded === "string" && forwarded.length > 0) {
-      return forwarded.split(",")[0]!.trim();
+      return inOneSpelling(forwarded.split(",")[0]!.trim());
     }
   }
-  return request.socket.remoteAddress ?? "unknown";
+  return inOneSpelling(request.socket.remoteAddress ?? "unknown");
 }
 
 /** JSON atbilde ar fiksētu Content-Type + `no-store` (auth/sp atbildes nekešo). */

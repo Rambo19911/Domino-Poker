@@ -1,6 +1,7 @@
 import type { AddressInfo } from "node:net";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { WebSocket } from "ws";
 
 import { STARTING_COINS } from "@domino-poker/shared";
 
@@ -17,7 +18,9 @@ import { createAdminHandler, type AdminRoutesOptions } from "../../src/admin/adm
 import { AuthService } from "../../src/auth/AuthService.js";
 import type { EmailLocale, EmailSender } from "../../src/auth/EmailSender.js";
 import { hashPassword } from "../../src/auth/passwords.js";
+import { createAuthHandler } from "../../src/http/authRoutes.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
+import { attachSockets } from "../../src/net/wsTransport.js";
 import { ReferralStore } from "../../src/storage/ReferralStore.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
@@ -620,6 +623,65 @@ describe("admin HTTP routes (integration)", () => {
       auth
     );
     expect(good.status).toBe(200);
+  });
+
+  it.each([
+    ["2001:db8::ab", ["2001:DB8::AB", "2001:0db8:0000:0000:0000:0000:0000:00ab", "2001:db8:0:0:0:0:0:ab", "2001:db8::ab"]],
+    ["203.0.113.7", ["::ffff:203.0.113.7", "::FFFF:cb00:7107", "203.0.113.7"]]
+  ])("3.1 a ban of %s stops its visitor, however the two were spelt, and lifting it lets them in", async (address, spellings) => {
+    await close();
+    const players = new AuthService({ store: storage, clock: () => nowMs, emailSender: email, appBaseUrl: "https://example.com" });
+    const isIpBanned = async (ip: string) => (await adminOptions.bans.isIpBanned(ip)) !== undefined;
+    server = createHealthHttpServer({
+      apiHandlers: [
+        createAdminHandler(adminOptions),
+        createAuthHandler({
+          auth: players,
+          webOrigins: [ORIGIN],
+          clock: () => nowMs,
+          dev: true,
+          trustProxy: true,
+          isIpBanned: async (ip) => ((await isIpBanned(ip)) ? { reason: "abuse", durationLabel: "Permanent" } : undefined)
+        })
+      ]
+    });
+    const endpoint = { open: () => undefined, message: () => undefined, close: () => undefined };
+    attachSockets(server, new Map([["/ws", { endpoint, maxConnectionsPerIp: 100 }]]), { trustProxy: true, isIpBanned });
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    await players.register({ username: "Visitor", email: "visitor@example.com", password: PASSWORD });
+
+    const signInFrom = async (ip: string): Promise<number> => {
+      nowMs += 60_000; // so that the limit of sign-ins has no say
+      return (await post("/auth/login", { username: "Visitor", password: PASSWORD }, { "x-forwarded-for": ip })).status;
+    };
+    const socketFrom = (ip: string): Promise<"let in" | "refused"> =>
+      new Promise((resolve) => {
+        const client = new WebSocket(`${base.replace("http", "ws")}/ws`, { headers: { "x-forwarded-for": ip } });
+        client.once("open", () => (client.terminate(), resolve("let in")));
+        client.on("error", () => resolve("refused"));
+      });
+    const auth = await signIn();
+    const activeBans = async (): Promise<Array<{ id: string; ip: string }>> => {
+      const { bans } = (await (await fetch(`${base}/admin/bans`, { headers: { cookie: auth.cookieHeader } })).json()) as {
+        bans: Array<{ id: string; ip: string; revokedAt?: number }>;
+      };
+      return bans.filter((ban) => ban.revokedAt === undefined);
+    };
+
+    for (const typed of spellings) {
+      const ban = (ip: string) => mutate("/admin/bans/ip", "POST", { ip, reason: "abuse", kind: "permanent" }, auth);
+      expect((await ban(typed)).status).toBe(200);
+      for (const arriving of spellings) {
+        expect([typed, arriving, await signInFrom(arriving), await socketFrom(arriving)]).toEqual([typed, arriving, 403, "refused"]);
+        expect((await ban(arriving)).status, "the address is banned already").toBe(409);
+      }
+      const active = await activeBans();
+      expect(active.map(({ ip }) => ip)).toEqual([address]);
+
+      expect((await mutate(`/admin/bans/${active[0]!.id}/revoke`, "POST", {}, auth)).status).toBe(200);
+      expect([typed, await signInFrom(address), await socketFrom(address)]).toEqual([typed, 200, "let in"]);
+    }
   });
 
   it("3.1 guards ban routes without a session (401)", async () => {

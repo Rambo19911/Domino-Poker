@@ -185,6 +185,7 @@ import type {
   UserRecord
 } from "../auth/AuthStore.js";
 import { accountCupsSql, accountDonationsSql, FORMER_PLAYER, holdsAccount, seenSql } from "../auth/AuthStore.js";
+import { inOneSpelling } from "../net/ipAddress.js";
 import type { CrestPictures, CrestStore, FoundCrest } from "../teams/crestImage.js";
 
 /** Viena (rezervēta) pool klienta savienojuma apakškopa transakcijām (`pg` `PoolClient`). */
@@ -2158,10 +2159,10 @@ export class PostgresStorage
 
   async findActiveIpBan(ip: string, now: number): Promise<BanRecord | undefined> {
     const result = await this.pool.query<BanRow>(
-      `${BAN_SELECT} WHERE ip = $1 AND ${isActiveBan("$2")} ORDER BY created_at DESC LIMIT 1`,
-      [ip, now]
+      `${BAN_SELECT} WHERE ip IS NOT NULL AND ${isActiveBan("$1")} ORDER BY created_at DESC`,
+      [now]
     );
-    return result.rows[0] ? rowToBan(result.rows[0]) : undefined;
+    return result.rows.map(rowToBan).find((ban) => ban.ip === ip);
   }
 
   async addBlockedWord(word: string, now: number): Promise<void> {
@@ -2681,7 +2682,8 @@ function rowToBan(row: BanRow): BanListEntry {
     id: row.id,
     userId: row.user_id ?? undefined,
     username: row.username ?? undefined,
-    ip: row.ip ?? undefined,
+    // Earlier releases kept it as it was typed.
+    ip: row.ip === null ? undefined : inOneSpelling(row.ip),
     reason: row.reason,
     kind: row.kind as BanRecord["kind"],
     durationLabel: row.duration_label,
