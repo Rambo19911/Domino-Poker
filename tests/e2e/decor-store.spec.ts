@@ -46,6 +46,9 @@ async function goTo(store: Locator, kind: Kind): Promise<void> {
 
 const boxesOf = (page: Page, parts: string): Promise<readonly Box[]> => page.locator(parts).evaluateAll((all) => all.map((element) => element.getBoundingClientRect().toJSON() as Box));
 
+/** This shelf ends so near to where its object begins that the font decides: there is room in Roboto (phones, GitHub), and none in Segoe UI. */
+const BY_FONT: Kind = "theme";
+
 /** The shelves with an object under their goods: all but the full ones, and those of so low a window. */
 const WITH_OBJECT = [
   [OWNERS, ["tile_material", "title", "nameplate", "banner", "slam_fx", "victory_fx", "sound_pack", "sticker_pack", "bot_assistant"]],
@@ -75,7 +78,7 @@ for (const [size, withObject] of WITH_OBJECT)
         }
         await expectBehind(page, STORE, ...HELPERS);
       }
-      expect(found).toEqual(withObject);
+      expect(found.filter((kind) => kind !== BY_FONT)).toEqual(withObject);
     });
 
 for (const size of [{ width: 1120, height: 700 }, { width: 1280, height: 607 }])
