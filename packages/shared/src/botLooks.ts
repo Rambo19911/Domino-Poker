@@ -36,7 +36,7 @@ const PRICES: Readonly<Record<BotLookTier, Readonly<Record<BotPlace, Prices>>>> 
   }
 };
 
-/** At a game's table, and at a room's with one person in it. */
+/** At a game's table, and at a room's with one person in it: the seats 1 to 3. */
 const BOTS = 3;
 
 /** Only what anyone can buy on any day: a bot does not show off what a player cannot have. */
@@ -48,8 +48,10 @@ function itemsAt(place: BotPlace, [from, to]: Prices): readonly string[] {
 
 /**
  * `seed`: the room's or the game's id. The bots of one table take turns in one shuffled list,
- * so no two of three wear the same: where the list is too short for them, some have the
- * standard look. The look has a chance of its own (`:look`) from a generator that deals no
+ * so no two wear the same: where the list is too short for them, some have the standard look.
+ * A bot in a room's first seat, which a person has left, comes last: a list that is just enough
+ * for the other three has nothing for it, whoever sits there, so no look changes when one of them
+ * leaves too. The look has a chance of its own (`:look`) from a generator that deals no
  * tiles, so it tells nothing of the hands.
  */
 export function botLoadout(seed: string, seat: number, tier: BotLookTier): PublicLoadout {
@@ -59,6 +61,7 @@ export function botLoadout(seed: string, seat: number, tier: BotLookTier): Publi
     const shuffled = [...items, ...Array.from({ length: BOTS - items.length }, () => undefined)]
       .map((id) => ({ id, at: chance() }))
       .sort((a, b) => a.at - b.at);
+    if (seat === 0 && shuffled.length === BOTS) return undefined;
     return shuffled[seat % shuffled.length]?.id;
   };
   return { back: pick("back"), material: pick("material"), frame: pick("frame"), title: pick("title"), plate: pick("plate") };

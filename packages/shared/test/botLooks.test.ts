@@ -59,10 +59,14 @@ it("is the same for the same table and seat, however often it is asked, and anot
   expect(new Set(looks).size).toBeGreaterThan(40);
 });
 
-it("at a room's table, where a bot can take any seat, four bots have four backs, frames and titles", () => {
+it.each(TIERS)("at a room's table, where a bot can take any seat, no two of four wear the same, and as many as can wear something (%s)", (tier) => {
   for (const seed of seeds) {
-    const four = ([0, 1, 2, 3] as const).map((seat) => botLoadout(seed, seat, "middle"));
-    for (const place of ["back", "frame", "title"] as const) expect(new Set(four.map((look) => look[place])).size, `${seed} ${place}`).toBe(4);
+    const four = ([0, 1, 2, 3] as const).map((seat) => botLoadout(seed, seat, tier));
+    for (const place of PLACES) {
+      const worn = four.map((look) => look[place]).filter((id) => id !== undefined);
+      expect(new Set(worn).size, `${seed} ${place}`).toBe(worn.length);
+      expect(worn, `${seed} ${place}`).toHaveLength(Math.min(4, onSale(tier, place).length));
+    }
   }
 });
 

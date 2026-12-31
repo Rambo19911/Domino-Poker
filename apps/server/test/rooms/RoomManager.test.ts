@@ -394,6 +394,23 @@ describe("RoomManager: what the bots of a room wear (getRoomView)", () => {
     manager.forfeitInGame("guest");
     expect(manager.getRoomView(room.id).seats[1]).toMatchObject(dressed(room.id, 1));
   });
+
+  it("dresses no two bots in the same thing when the host leaves a match, and the two that were there keep what they wear", () => {
+    const { manager } = createManager();
+    for (let table = 1; table <= 20; table += 1) {
+      const room = manager.createRoom(`host-${table}`);
+      manager.joinRoom(`guest-${table}`, { roomId: room.id, seatIndex: 1 });
+      manager.fillSeatsWithBots(`host-${table}`);
+      manager.startGame(`host-${table}`);
+      const before = manager.getRoomView(room.id).seats;
+      manager.forfeitInGame(`host-${table}`);
+      const after = manager.getRoomView(room.id).seats;
+      expect(after.map((seat) => seat.kind)).toEqual(["bot", "human", "bot", "bot"]);
+      expect(after.slice(2)).toEqual(before.slice(2));
+      const worn = after.flatMap((seat) => Object.values(seat.loadout ?? {})).filter((id) => id !== undefined);
+      expect(new Set(worn).size, `${room.id}: ${worn.join(", ")}`).toBe(worn.length);
+    }
+  });
 });
 
 describe("RoomManager seat rank badge (getRoomView)", () => {
