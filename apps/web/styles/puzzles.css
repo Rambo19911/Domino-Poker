@@ -1,0 +1,466 @@
+/* A daily puzzle in the window of daily rewards. The window, the column of words, the main button and the last line are
+   those of the wheel and the tree (daily.css, daily-wheel.css), the tiles are the game's own (tiles.css). Where everything
+   stands on the stage is said in lib/puzzles/layout.ts. */
+
+.scenePane.pzPane {
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 280px);
+  gap: 28px;
+  padding-top: 14px;
+}
+
+.pzScene {
+  position: relative;
+  justify-self: center;
+  width: min(100%, (var(--scene) - 8px) * 720 / 548);
+  aspect-ratio: tan(atan2(var(--stage-w), var(--stage-h)));
+  container-type: inline-size;
+}
+
+/* Made to fit as a whole. */
+.pzStage {
+  --stage-scale: tan(atan2(100cqw, var(--stage-w)));
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--stage-w);
+  height: var(--stage-h);
+  transform: scale(var(--stage-scale));
+  transform-origin: 0 0;
+  isolation: isolate;
+  user-select: none;
+}
+
+.pzDrawn {
+  position: relative;
+  display: block;
+  isolation: isolate;
+}
+
+.pzDrawn > img {
+  display: block;
+  width: 100%;
+}
+
+.pzGround {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+}
+
+/* --- A tile --- */
+
+.pzBody {
+  /* What is engraved on it is drawn by its size on the screen (tiles.css). */
+  --tile-scale: calc(var(--body-scale) * var(--stage-scale));
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  width: 80px;
+  height: 144px;
+  padding: 0;
+  border: 0;
+  background: none;
+  transform-origin: 50% 100%;
+  transition:
+    transform 420ms cubic-bezier(0.3, 0.75, 0.3, 1),
+    opacity 260ms ease;
+  pointer-events: none;
+}
+
+/* A tile and what it stands on go up as one body. */
+.pzBody[data-rises],
+.pzColumn {
+  transition: transform var(--rise) cubic-bezier(0.35, 0.55, 0.45, 1);
+}
+
+.pzBody[aria-disabled="false"] {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* Under a tile that may not be played, and is half clear, lies the colour of the look, as at the tables. */
+.pzTile {
+  position: relative;
+  display: block;
+  width: 80px;
+  height: 144px;
+  border-radius: var(--radius-sm);
+  background: var(--felt);
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+
+/* The face of a trump and of an ace lets through what is under it: here that is light, or they are lost on the wall. */
+.pzTile:has(> :is(.trumpTile, .aceTile)),
+.pzSide .reviewInline > :is(.trumpTile, .aceTile) {
+  background-color: var(--white);
+}
+
+.pzShadow {
+  position: absolute;
+  bottom: -5px;
+  left: -4%;
+  width: 108%;
+  height: 13px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--shadow-rgb) / 0.8), transparent);
+}
+
+/* The light round a tile, and the shade over it: both are drawn all the time, and only come and go. */
+.pzTile::before,
+.pzTile::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+  opacity: 0;
+  transition: opacity 420ms ease;
+  pointer-events: none;
+}
+
+.pzTile::before {
+  box-shadow: 0 0 12px 1px rgb(var(--primary-rgb) / 0.45);
+}
+
+.pzTile::after {
+  background: rgb(var(--shadow-rgb) / 0.16);
+}
+
+.pzBody[data-state="open"] .pzTile::before,
+.pzBody[data-state="lit"] .pzTile::before,
+.pzBody[data-state="calm"] .pzTile::after {
+  opacity: 1;
+}
+
+.pzBody[data-state="open"][aria-disabled] .dominoTile:not([data-mat]) {
+  border-color: rgb(var(--primary-rgb) / 0.9);
+}
+
+.pzBody[data-state="lit"] .pzTile::before {
+  box-shadow:
+    0 0 0 2px var(--coin),
+    0 0 26px 4px rgb(var(--coin-rgb) / 0.55);
+}
+
+.pzBody[data-picked] .pzTile,
+.pzBody:focus-visible .pzTile {
+  transform: translateY(-12px);
+}
+
+@media (hover: hover) {
+  .pzBody[aria-disabled="false"]:hover .pzTile {
+    transform: translateY(-9px);
+  }
+}
+
+.pzBody:focus-visible {
+  outline: none;
+}
+
+.pzBody:focus-visible .pzTile {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+
+/* The number it was led by: also on a small tile large enough to be read. */
+.pzCalled {
+  position: absolute;
+  bottom: -14px;
+  left: 50%;
+  min-width: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--domino-pips);
+  border-radius: var(--radius-pill);
+  background: var(--domino-surface);
+  color: var(--domino-pips);
+  font-size: max(22px, 13px / var(--body-scale));
+  line-height: 1.35;
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+/* --- The trick --- */
+
+.pzPlace {
+  position: absolute;
+  border: 2px dashed rgb(var(--text-primary-rgb) / 0.28);
+  border-radius: var(--radius-sm);
+  transition: opacity 260ms ease;
+}
+
+.pzPlace[data-own] {
+  border-color: rgb(var(--coin-rgb) / 0.75);
+  background: rgb(var(--shadow-rgb) / 0.2);
+}
+
+.pzStage .pzName {
+  position: absolute;
+  margin: 0;
+  padding-top: 8px;
+  color: rgb(var(--text-primary-rgb) / 0.88);
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgb(var(--shadow-rgb) / 0.8);
+  transform: translateX(-50%);
+  transition: opacity 220ms ease;
+}
+
+.pzName b {
+  display: block;
+  color: var(--text-primary);
+  font-size: 15px;
+}
+
+/* As wide as its place, and no wider. */
+.pzBid {
+  display: block;
+  width: 88px;
+  white-space: normal;
+}
+
+.pzPlace[data-gone],
+.pzName[data-gone] {
+  opacity: 0;
+}
+
+/* --- The columns --- */
+
+.pzWell {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  overflow: hidden;
+  border-radius: 0 0 50% 50% / 0 0 var(--foot) var(--foot);
+  pointer-events: none;
+}
+
+.pzColumn {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+}
+
+/* The picture is painted for this light: without it the numbers are harder to read. */
+.pzColumn > .pzDrawn {
+  filter: brightness(1.18);
+}
+
+.pzTold {
+  position: absolute;
+  top: calc(var(--col) * 0.5);
+  left: 0;
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+  width: 100%;
+  padding-top: 6px;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.pzColumn b {
+  font-size: max(15px, var(--col) * 0.32);
+  line-height: 1;
+}
+
+.pzColumn[data-best] b {
+  color: var(--coin);
+  font-size: max(17px, var(--col) * 0.45);
+}
+
+.pzLight {
+  position: absolute;
+  z-index: 1;
+  aspect-ratio: 1;
+  background: radial-gradient(closest-side, rgb(var(--coin-rgb) / 0.34), rgb(var(--coin-rgb) / 0.1) 45%, transparent);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: pzComes 520ms ease both;
+}
+
+@keyframes pzComes {
+  from {
+    opacity: 0;
+  }
+}
+
+.pzMark {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 12.5px;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.pzSign {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  fill: var(--danger-text-coral);
+  stroke: rgb(var(--shadow-rgb) / 0.85);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pzSign[data-right] {
+  fill: var(--coin);
+}
+
+.pzSign > circle {
+  stroke: none;
+}
+
+.pzSign > path {
+  fill: none;
+}
+
+/* Which number leads. */
+.pzNumbers {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  gap: 10px;
+  transform: translateX(-50%);
+  animation: pzComes 160ms ease both;
+}
+
+.pzNumbers button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 6px 16px rgb(var(--shadow-rgb) / 0.6);
+  color: var(--on-primary);
+  font-size: 21px;
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.pzNumbers button:focus-visible {
+  outline: 3px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+/* --- The words --- */
+
+/* As high as the longest of them, so that the stage stands still when the answer comes. */
+.pzSide {
+  min-height: 316px;
+}
+
+.pzSide .sideResult {
+  min-height: 0;
+  margin-bottom: 4px;
+}
+
+.pzSide .sideResult[data-right] {
+  color: var(--primary);
+}
+
+.pzSide .dailyMainButton {
+  margin-top: auto;
+}
+
+.pzFacts {
+  margin: 0;
+}
+
+.pzFacts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 11px 0;
+}
+
+.pzFacts > div + div {
+  border-top: 1px solid rgb(var(--border-rgb) / 0.6);
+}
+
+.pzFacts dt {
+  color: var(--text-secondary);
+  font-size: 15px;
+}
+
+.pzFacts dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 20px;
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.dailySide .pzReason {
+  color: rgb(var(--text-primary-rgb) / 0.9);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+@media (max-width: 900px) {
+  .scenePane.pzPane {
+    grid-template-columns: 100%;
+    gap: 10px;
+    padding-top: 8px;
+  }
+
+  /* As high as the words leave it, so that all of the puzzle is seen without scrolling. */
+  .pzScene {
+    width: min(100%, 420px, max(236px, (100dvh - 392px) * 366 / 499));
+  }
+
+  .pzSide {
+    gap: 8px;
+    align-self: start;
+    min-height: 224px;
+  }
+
+  /* On the shortest phones the words are longer than the screen: the way on stays in sight. */
+  .pzSide .dailyMainButton {
+    position: sticky;
+    z-index: 1;
+    bottom: 0;
+  }
+
+  .pzFacts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 22px;
+    justify-content: center;
+  }
+
+  .pzFacts > div {
+    gap: 7px;
+    padding: 0;
+  }
+
+  .pzFacts > div + div {
+    border: 0;
+  }
+
+  .pzFacts dt {
+    font-size: 14px;
+  }
+
+  .pzFacts dd {
+    font-size: 17px;
+  }
+
+  .dailySide .pzReason {
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .pzStage .pzName {
+    font-size: 12.5px;
+  }
+
+  .pzName b {
+    font-size: 12.5px;
+  }
+}
