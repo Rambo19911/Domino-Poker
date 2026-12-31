@@ -759,6 +759,141 @@ describe("what people wear", () => {
   });
 });
 
+describe.each(["classic", "fives"] as const)("a person who takes another name and picture (%s)", (rules) => {
+  const NEW = { name: "ann the second", avatar: "avatar-07", publicKey: publicKeyOf("ann") };
+
+  function renaming() {
+    const usernames = new Map<string, string>();
+    const avatars = new Map<string, string>();
+    const world = new ClassicWorld({ usernames, avatars, fives: true });
+    /** As after a rename by themselves or by an admin: the server closes the account's connections. */
+    const rename = (): void => {
+      usernames.set("ann", NEW.name);
+      avatars.set("ann", NEW.avatar);
+      world.gateway.refreshUserSessions("ann");
+    };
+    const back = async (page: Client): Promise<Client> => {
+      const again = await world.connect("ann", { inPlaceOf: page, fives: true });
+      await world.settle();
+      return again;
+    };
+    const people = (): Promise<Client[]> => world.connectAll(["ann", "ben", "cid", "dan", "eve"], { fives: true });
+    return { world, rename, back, people };
+  }
+
+  /** The match of `owner` and the three others is on, `eve` views it and has the list of rooms open. */
+  async function matchOf(world: ClassicWorld, [owner, ...others]: readonly Client[], eve: Client): Promise<string> {
+    const roomId = await world.roomOf(owner!, FEE, 100, rules);
+    others.forEach((client, at) => client.sit(roomId, (at + 1) as 1 | 2 | 3));
+    eve.view(roomId);
+    eve.say({ type: "CLASSIC_LIST_SUBSCRIBE" });
+    await world.settle();
+    await world.advance(10_000);
+    expect(eve.room()!.room.state).toBe("PLAYING");
+    return roomId;
+  }
+
+  it("is seen with them in the room that waits and in the list, as its owner too", async () => {
+    const { world, rename, back, people } = renaming();
+    const [ann, ben, , , eve] = await people();
+    const roomId = await world.roomOf(ann!, 0, 100, rules);
+    ben!.sit(roomId, 1);
+    eve!.view(roomId);
+    eve!.say({ type: "CLASSIC_LIST_SUBSCRIBE" });
+    await world.settle();
+
+    rename();
+    const annAgain = await back(ann!);
+    await world.advance(LIST_COALESCE_MS);
+
+    for (const client of [annAgain, ben!, eve!]) expect(client.room()!.room.seats[0]).toMatchObject({ ...NEW, away: false });
+    expect(eve!.lists().at(-1)!.rooms).toMatchObject([{ owner: NEW, seats: [NEW, { name: "ben" }, {}, {}] }]);
+  });
+
+  it("is seen with them in a match that goes on, at its end and in the next one, and is paid as before", async () => {
+    const { world, rename, back, people } = renaming();
+    const [ann, ben, cid, dan, eve] = await people();
+    // Ann sits at another's table: what is hers there is her seat alone.
+    const roomId = await matchOf(world, [ben!, ann!, cid!, dan!], eve!);
+    const before = eve!.room()!.room;
+    const wakesAt = world.clock.nextFireAt();
+
+    rename();
+    const annAgain = await back(ann!);
+
+    for (const client of [annAgain, ben!, eve!]) expect(client.room()!.room).toEqual({ ...before, seats: [before.seats[0], { ...before.seats[1], ...NEW }, before.seats[2], before.seats[3]] });
+    expect(world.clock.nextFireAt()).toBe(wakesAt);
+    await world.advance(LIST_COALESCE_MS);
+    expect(eve!.lists().at(-1)!.rooms[0]!.seats[1]).toMatchObject(NEW);
+
+    world.rooms.matchEnded(roomId, world.matches.started[0]!.matchId, [1, 0, 2, 3]);
+    await world.settle();
+    expect(eve!.room()!.room).toMatchObject({ state: "RESULT", seats: [{ name: "ben" }, NEW, {}, {}] });
+    expect(world.memory.settled[0]!.payouts[0]).toMatchObject({ userId: "ann" });
+    ben!.say({ type: "CLASSIC_PLAY_AGAIN", roomId });
+    await world.settle();
+    expect(eve!.room()!.room).toMatchObject({ state: "REMATCH", seats: [{ name: "ben" }, NEW, {}, {}] });
+  });
+
+  it("is named so in the list also as the owner of a match they have left", async () => {
+    const { world, rename, back, people } = renaming();
+    const [ann, ben, cid, dan, eve] = await people();
+    const roomId = await matchOf(world, [ann!, ben!, cid!, dan!], eve!);
+    ann!.leave(roomId);
+    await world.settle();
+    // The list that tells of their leaving is sent: the new name has to ask for one of its own.
+    await world.advance(LIST_COALESCE_MS);
+
+    rename();
+    await back(ann!);
+    await world.advance(LIST_COALESCE_MS);
+
+    expect(eve!.lists().at(-1)!.rooms).toMatchObject([{ owner: NEW, seats: [{ kind: "leaverBot" }, {}, {}, {}] }]);
+  });
+
+  it("is seated with them when the request for the seat was sent under the old name", async () => {
+    const { world, rename, back, people } = renaming();
+    const [ann, ben, cid] = await people();
+    const roomId = await world.roomOf(ben!, FEE, 100, rules);
+    cid!.sit(roomId, 2);
+    await world.settle();
+    // The room is busy paying cid back while ann asks for a seat.
+    let paid: () => void = () => undefined;
+    world.memory.refund = () => new Promise<void>((resolve) => (paid = resolve));
+    cid!.leave(roomId);
+    ann!.sit(roomId, 1);
+    await new Promise((resolve) => setImmediate(resolve));
+    rename();
+    const returning = back(ann!);
+    await new Promise((resolve) => setImmediate(resolve));
+    paid();
+    await returning;
+
+    expect(ben!.room()!.room.seats[1]).toMatchObject(NEW);
+  });
+});
+
+it("another look does not bring back the picture a person had when their older page was opened", async () => {
+  const avatars = new Map([["ann", "avatar-01"]]);
+  let worn: PublicLoadout = {};
+  const world = new ClassicWorld({ avatars, looks: async () => worn });
+  const [ann, ben] = await world.connectAll(["ann", "ben"]);
+  const roomId = await world.roomOf(ann!, 0);
+  ben!.view(roomId);
+  avatars.set("ann", "avatar-07");
+  // A new picture closes no connection: the older page stays open beside the one that knows it.
+  const newer = await world.connect("ann");
+  await world.settle();
+  expect(ben!.room()!.room.seats[0]).toMatchObject({ avatar: "avatar-07" });
+  newer.drop();
+
+  worn = { frame: "frame.gold-casino" };
+  await world.gateway.refreshLoadout("ann");
+  await world.settle();
+
+  expect(ben!.room()!.room.seats[0]).toMatchObject({ avatar: "avatar-07", loadout: worn });
+});
+
 describe("the room list", () => {
   it("is sent whole on subscribing, then at most once per 200 ms after changes, and not after unsubscribing", async () => {
     const world = new ClassicWorld();

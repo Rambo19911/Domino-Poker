@@ -76,6 +76,12 @@ export class ClassicAudience {
     return this.persons.get(link);
   }
 
+  /** Who asked something a while ago, as they are now: on that connection, or, once it is gone, on the one they opened last. */
+  latest(link: ExtensionLink, asked: Person): Person {
+    const now = this.find(link) ?? this.linksOf(asked.player.id).map((other) => this.personAt(other)).at(-1);
+    return now ?? asked;
+  }
+
   linksOf(playerId: PlayerId): readonly ExtensionLink[] {
     return [...(this.byPlayer.get(playerId) ?? [])];
   }

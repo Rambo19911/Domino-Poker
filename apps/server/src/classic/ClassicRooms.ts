@@ -17,7 +17,7 @@ import type { ClassicMatches, SeatMove, TableHost } from "./classicMatches.js";
 import type { ClassicMoney } from "./classicMoney.js";
 import { planEffects, type Action } from "./classicPlan.js";
 import { tableFrame } from "./classicTableView.js";
-import { listOrder, roomSummary, roomView, seatOfPlayer, type LiveRoom, type Profiles } from "./classicView.js";
+import { listOrder, roomSummary, roomView, seatOfPlayer, type LiveRoom, type Profile, type Profiles } from "./classicView.js";
 import type { MatchCancel, MatchSettlement } from "./ClassicStore.js";
 import type { CloseReason, PlayerId, Room, Rules, Seat, Seats } from "./room.js";
 import { holders, RoomCell, RoomIndex, type Turn } from "./roomCell.js";
@@ -186,17 +186,15 @@ export class ClassicRooms {
     if (cell !== undefined) {
       this.show(link, cell);
       cell.enqueue((room) => this.decide(cell, room, { type: "RECONNECT", playerId: person.player.id }));
-      this.showLook(cell, person);
     }
+    // The gateway has just read who they are: the name, the picture and the clothes are taken over together.
+    this.showAnew(person.player.id, person.profile);
   }
 
-  /** What the connection's person is shown as changed. */
+  /** What the connection's person wears changed. The rest of their profile is as old as the connection, and another one may be newer. */
   profileChanged(link: ExtensionLink, person: Person): void {
     this.audience.join(link, person);
-    const cell = this.seatedCell(link, person.player.id);
-    if (cell !== undefined) {
-      this.showLook(cell, person);
-    }
+    this.showAnew(person.player.id, { loadout: person.profile.loadout });
   }
 
   /**
@@ -275,8 +273,8 @@ export class ClassicRooms {
       link.send(frame({ type: "CLASSIC_ERROR", code: "room_not_found", roomId }));
       return;
     }
-    // By its turn in the queue the person may be shown as something newer: what they wear is read after they connect.
-    cell.enqueue((room) => this.decideCommand(cell, room, this.audience.find(link) ?? person, command));
+    // By its turn in the queue the person may be shown as something newer: what they wear is read after they connect, and a new name comes with a new connection.
+    cell.enqueue((room) => this.decideCommand(cell, room, this.audience.latest(link, person), command));
   }
 
   /**
@@ -583,27 +581,37 @@ export class ClassicRooms {
   }
 
   /**
-   * The room shows a seated person in what they wear now, and everyone there
-   * is sent it if it is another look. Nothing the room decides by changes, nor
-   * the list, which carries no looks. A look not read yet is not "wears
+   * Every room that shows the person, at a seat or as its owner who has left
+   * it, shows them as they are now, and everyone there is sent it if that is
+   * something else. Nothing the room decides by changes. The list is due for a
+   * name or a picture; it carries no looks. A look not read yet is not "wears
    * nothing": the one shown stays.
    */
-  private showLook(cell: RoomCell, person: Person): void {
-    const { loadout } = person.profile;
-    if (loadout === undefined) {
+  private showAnew(playerId: PlayerId, newer: Partial<Profile>): void {
+    for (const cell of this.cells.values()) {
+      if (cell.profiles.has(playerId)) {
+        cell.enqueue((room) => (this.takeOver(cell, room, playerId, newer), undefined));
+      }
+    }
+  }
+
+  private takeOver(cell: RoomCell, room: Room, playerId: PlayerId, newer: Partial<Profile>): void {
+    const shown = cell.profiles.get(playerId);
+    if (shown === undefined || (room.owner !== playerId && !holders(room).includes(playerId))) {
       return;
     }
-    const playerId = person.player.id;
-    cell.enqueue((room) => {
-      const shown = cell.profiles.get(playerId);
-      if (shown !== undefined && !isDeepStrictEqual(shown.loadout ?? {}, loadout)) {
-        cell.profiles.set(playerId, { ...shown, loadout });
-        for (const link of this.hearers(cell, room)) {
-          this.sendRoom(link, cell);
-        }
-      }
-      return undefined;
-    });
+    const next: Profile = { ...shown, ...newer, loadout: newer.loadout ?? shown.loadout };
+    const isListedAnew = next.name !== shown.name || next.avatar !== shown.avatar;
+    if (!isListedAnew && isDeepStrictEqual(next.loadout ?? {}, shown.loadout ?? {})) {
+      return;
+    }
+    cell.profiles.set(playerId, next);
+    for (const link of this.hearers(cell, room)) {
+      this.sendRoom(link, cell);
+    }
+    if (isListedAnew) {
+      this.listChanged(room);
+    }
   }
 
   private announceClosed(cell: RoomCell, prev: Room, reason: CloseReason): void {
