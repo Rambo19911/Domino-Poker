@@ -1,11 +1,11 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { reconcileClassic } from "../../src/classic/classicReconcile.js";
 import { LoadoutService } from "../../src/store/LoadoutService.js";
 import { PURCHASE_REASON } from "../../src/wallet/WalletService.js";
 import { describeIfPostgres } from "../cup/pgSchema.js";
 import { ClassicWorld } from "./classicWorld.js";
-import { balanceOf, balancedBooks, holdStates, openBook, START_COINS, type Book } from "./pgBook.js";
+import { balanceOf, balancedBooks, holdStates, matchRow, openBook, START_COINS, type Book } from "./pgBook.js";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
@@ -109,6 +109,53 @@ describeIfPostgres("Classic rooms on the real ledger (PostgreSQL)", () => {
     expect(await balanceOf(book, "ben")).toBe(START_COINS - FEE + 120);
     expect(await balancedBooks(book, roomId)).toEqual({ fees: 5 * FEE, out: 5 * FEE });
     expect(await reconcileAfterRestart()).toEqual({ refunded: 0, dropped: 0, abandoned: 0, paid: 0 });
+  });
+
+  describe.each(["classic", "fives"] as const)("an account deleted while its match is played (%s)", (rules) => {
+    /** ann and ben play two bots for a pot of 200; ann's account is deleted, by this server or by another one that has no line to her. */
+    async function annIsDeleted(byThisServer: boolean) {
+      book = await openBook("classic_rooms_pg_gone", PEOPLE);
+      const world = new ClassicWorld({ money: book.money, fives: true });
+      const [ann, ben] = await world.connectAll(["ann", "ben"], { fives: true });
+      const roomId = await world.roomOf(ann!, FEE, 100, rules);
+      ben!.sit(roomId, 1);
+      for (const seat of [2, 3]) ann!.say({ type: "CLASSIC_ADD_BOT", roomId, seat });
+      await world.settle();
+      await world.advance(10_000);
+      expect(ben!.room()!.room).toMatchObject({ state: "PLAYING", pot: 2 * FEE });
+
+      expect(await book.storage.hardDeleteUser("ann")).toBe("deleted");
+      if (byThisServer) world.gateway.disconnectUser("ann", "deleted");
+      return { world, roomId, ben: ben! };
+    }
+
+    it.each([
+      { who: "this server", byThisServer: true },
+      { who: "another server", byThisServer: false }
+    ])("by $who: the pot goes to the winner who still has an account, who is shown it, and the match is paid out", async ({ byThisServer }) => {
+      const { world, roomId, ben } = await annIsDeleted(byThisServer);
+
+      world.rooms.matchEnded(roomId, `${roomId}:m1`, [1, 0, 2, 3]);
+      await world.settle();
+
+      expect(await balanceOf(book, "ben")).toBe(START_COINS + FEE);
+      expect(ben.room()!.room.payout).toEqual({ shares: [0, 2 * FEE, 0, 0], burned: 0 });
+      expect(await matchRow(book, `${roomId}:m1`)).toMatchObject({ ended: true, ended_normally: 1, paid_out: 1 });
+      expect(book.logged).toEqual([]);
+      expect(await reconcileAfterRestart()).toEqual({ refunded: 0, dropped: 0, abandoned: 0, paid: 0 });
+      expect(await balanceOf(book, "ben")).toBe(START_COINS + FEE);
+    });
+
+    it("a Leave pressed while it is asked who still has an account costs the winner nothing", async () => {
+      const { world, roomId, ben } = await annIsDeleted(false);
+
+      world.rooms.matchEnded(roomId, `${roomId}:m1`, [1, 0, 2, 3]);
+      await new Promise((resolve) => setImmediate(resolve));
+      ben.leave(roomId);
+      await world.settle();
+
+      expect(await balanceOf(book, "ben")).toBe(START_COINS + FEE);
+    });
   });
 
   it("a restart in the middle of a match: the bank comes back, the leaver's fee burns, the books balance", async () => {

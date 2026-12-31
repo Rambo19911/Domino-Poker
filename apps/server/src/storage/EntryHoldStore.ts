@@ -1,5 +1,5 @@
 import type { ApplyLedgerResult, LedgerEntryInput } from "./CoinStore.js";
-import type { Script } from "./script.js";
+import { holdPursesThere, type Script } from "./script.js";
 
 /**
  * Turēto MP dalības maksu (escrow) glabātuve — noturīgs ieraksts par KATRU iemaksu,
@@ -70,13 +70,8 @@ export interface EntryHoldStore {
 
 /** `settleRoomHolds` of both storages. */
 export function* settleRoom(roomId: string, people: readonly string[], sharesOf: SharesOf): Script<readonly PaidShare[]> {
-  // The purses first, in the one order everybody takes them in, and then the holds, as the deletion of an account does:
-  // one under way is waited for, and none begins before the end. Whoever paid has a purse, and it goes with the account.
-  const there = new Set<string>();
-  for (const userId of [...people].sort()) {
-    const purse = yield { sql: `SELECT user_id FROM coin_balances WHERE user_id = @1`, values: [userId], lock: "FOR UPDATE" };
-    if ((purse as readonly unknown[]).length > 0) there.add(userId);
-  }
+  // The purses first, and then the holds, as the deletion of an account does.
+  const there = yield* holdPursesThere(people);
   yield { sql: `DELETE FROM mp_entry_holds WHERE room_id = @1`, values: [roomId] };
 
   const shares = sharesOf(people.filter((userId) => there.has(userId)));

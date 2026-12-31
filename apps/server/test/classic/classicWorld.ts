@@ -105,6 +105,10 @@ export class MemoryMoney implements ClassicMoney {
     this.forfeited.push(entryId);
   }
 
+  async deleted(): Promise<readonly string[]> {
+    return [];
+  }
+
   async settle(settlement: MatchSettlement): Promise<void> {
     this.settled.push(settlement);
     for (const payout of settlement.payouts) {

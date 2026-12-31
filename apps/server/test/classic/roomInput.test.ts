@@ -45,7 +45,7 @@ describe("parseRoomEvent", () => {
       { type: "RECONNECT", playerId: "u-1" },
       { type: "ENTRY_SETTLED", entryId: "r-1:e0:s0", ok: false },
       { type: "TIMER" },
-      { type: "MATCH_ENDED", matchId: "r-1:m1", standings: [3, 1, 0, 2] },
+      { type: "MATCH_ENDED", matchId: "r-1:m1", standings: [3, 1, 0, 2], deleted: ["u-1"] },
       { type: "CLOSE", reason: "maintenance" },
       { type: "CLOSE", reason: "admin" }
     ];
@@ -59,8 +59,8 @@ describe("parseRoomEvent", () => {
     ["a seat that is not whole", { type: "COMMAND", player: OWNER, command: { type: "SIT", seat: 0.5 } }],
     ["an unknown command", { type: "COMMAND", player: OWNER, command: { type: "START" } }],
     ["an unknown event", { type: "PASS" }],
-    ["standings with a seat twice", { type: "MATCH_ENDED", matchId: "m", standings: [0, 0, 1, 2] }],
-    ["standings with three seats", { type: "MATCH_ENDED", matchId: "m", standings: [0, 1, 2] }],
+    ["standings with a seat twice", { type: "MATCH_ENDED", matchId: "m", standings: [0, 0, 1, 2], deleted: [] }],
+    ["standings with three seats", { type: "MATCH_ENDED", matchId: "m", standings: [0, 1, 2], deleted: [] }],
     ["a close for a reason only the room may have", { type: "CLOSE", reason: "owner_left" }],
     ["an empty entry id", { type: "ENTRY_SETTLED", entryId: "", ok: true }],
     ["no event at all", null]

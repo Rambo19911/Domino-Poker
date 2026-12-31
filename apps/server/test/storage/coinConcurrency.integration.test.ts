@@ -311,6 +311,32 @@ describeIfPostgres("Coin wallet concurrency (real PostgreSQL, multi-instance)", 
       failures.mockRestore();
     });
 
+    it("in Classic Domino too: who is still there, and a prize, wait for the deletion, and nobody is paid in its place", async () => {
+      const wallet = walletFor(await openInstance());
+      for (const id of PEOPLE) await seedUser(await openInstance(), id);
+
+      const [there, gone, paid] = await whileDeleted(() =>
+        Promise.all([wallet.stillThere(PEOPLE), wallet.payClassicPrize("u1", "room:m1:0", 2_100), wallet.payClassicPrize("u2", "room:m1:1", 900)])
+      );
+
+      expect([[...there], gone, paid]).toEqual([["u2", "u3"], undefined, 5_900]);
+      expect((await admin.query("SELECT user_id FROM coin_ledger WHERE reason = 'classic_payout'")).rows).toEqual([{ user_id: "u2" }]);
+    });
+
+    it("a prize in Classic Domino asked for by two servers as its winner is deleted: at most once, and nothing fails", async () => {
+      const [a, b] = [await openInstance(), await openInstance()];
+      for (let round = 0; round < 10; round += 1) {
+        await seedUser(a, "u1");
+        const pay = (storage: PostgresStorage) => walletFor(storage).payClassicPrize("u1", "room:m1:0", 2_100);
+
+        const [deleted, ...paid] = await Promise.all([b.hardDeleteUser("u1"), pay(a), pay(b), pay(a)]);
+
+        expect(deleted).toBe("deleted");
+        expect(paid.every((balance) => balance === undefined || balance === 7_100)).toBe(true);
+        expect((await admin.query("SELECT 1 FROM users")).rowCount).toBe(0);
+      }
+    });
+
     it("whichever comes first, on two servers: the deletion succeeds and the whole pot is paid", async () => {
       const [a, b] = [await openInstance(), await openInstance()];
       for (let round = 0; round < 10; round += 1) {

@@ -118,6 +118,10 @@ const knowsFives = (link: ExtensionLink): boolean => link.capabilities?.includes
 /** The one rule of who may be told of a room: a Classic one everybody, an All Fives one only a page that knows the game. */
 const mayHear = (link: ExtensionLink, { rules }: Pick<Room, "rules">): boolean => rules === "classic" || knowsFives(link);
 
+/** The accounts that play for the room's pot: each has paid a fee into it. */
+const accountsAtStake = (room: Room): readonly PlayerId[] =>
+  room.state === "PLAYING" && room.pot > 0 ? room.seats.flatMap((seat) => (seat.kind === "human" && seat.player.registered ? [seat.player.id] : [])) : [];
+
 const frame = (message: classic.ClassicServerMessage): string => JSON.stringify(message);
 
 /** The cup chat's refusals as Classic says them. */
@@ -394,10 +398,12 @@ export class ClassicRooms {
   /** The table's match is over: `standings[0]` is 1st (R12). */
   matchEnded(roomId: string, matchId: string, standings: readonly Seat[]): void {
     const cell = this.cells.get(roomId);
-    const parsed = parseRoomEvent({ type: "MATCH_ENDED", matchId, standings });
-    if (cell !== undefined && parsed.ok) {
-      cell.enqueue((room) => this.decide(cell, room, parsed.value));
-    }
+    cell?.enqueue(async (room) => {
+      // Asked as the match's end is decided: an account can be deleted by another server, which has no line to its person here.
+      const deleted = await this.deps.money.deleted(accountsAtStake(room));
+      const parsed = parseRoomEvent({ type: "MATCH_ENDED", matchId, standings, deleted });
+      return parsed.ok ? this.decide(cell, room, parsed.value) : undefined;
+    });
   }
 
   /** An admin (K11) or a deploy (K10) closes the room with a full refund. */

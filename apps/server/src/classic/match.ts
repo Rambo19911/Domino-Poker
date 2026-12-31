@@ -2,13 +2,15 @@ import { matchIdOf, payoutRef } from "./classicLedger.js";
 import { decidePayout } from "./payout.js";
 import type { CloseReason, CountdownRoom, HumanSeat, LastResultRoom, LastResultSeat, MatchPayout, MatchSeat, PlayerId, PlayingRoom, ReadySeat, RematchRoom, ResultRoom, ResultSeat, Room, Seat, Seats } from "./room.js";
 import { ROOM_TIMES } from "./roomConfig.js";
-import type { Effect, MatchPlayer, Step } from "./roomEvents.js";
+import type { Effect, MatchPlayer, RoomEvent, Step } from "./roomEvents.js";
 import { base, closedRoom, findSeat, mapSeats, refuse, same, SEATS, step, withSeat } from "./roomParts.js";
 
 /**
  * A room while its match is played (`PLAYING`) and how a match begins and ends.
  * The pot is fixed when the match starts: every held fee, and nothing else.
  */
+
+type MatchEnd = Extract<RoomEvent, { readonly type: "MATCH_ENDED" }>;
 
 /** The countdown or the rematch is over: the held fees become the pot, no coins move (07, "Viens modelis"). */
 export function startMatch(room: CountdownRoom | RematchRoom, seats: Seats<ReadySeat>, before: readonly Effect[]): Step<Room> {
@@ -71,22 +73,23 @@ export function setConnected(room: PlayingRoom, playerId: PlayerId, connected: b
  * absent lose their seats; or, when the owner left the match (J14), in the
  * room's last result.
  */
-export function endMatch(room: PlayingRoom, matchId: string, standings: readonly Seat[], now: number): Step<Room> {
+export function endMatch(room: PlayingRoom, end: MatchEnd, now: number): Step<Room> {
+  const { matchId } = end;
   if (matchId !== currentMatch(room)) {
     return same(room);
   }
-  const money = settle(room, matchId, standings);
+  const money = settle(room, end);
   const owner = humanOf(room, room.owner);
   return step(owner === undefined ? lastResultOf(room, money.payout, now) : result(room, owner.seat, money.payout, now), money.effects);
 }
 
-/** Eligible: a registered human who did not leave and is connected at the end (07, J15). */
-function isEligible(seat: MatchSeat): seat is HumanSeat {
-  return seat.kind === "human" && seat.connected && seat.player.registered;
+/** Eligible: a registered human who did not leave, is connected at the end (07, J15) and still has an account. */
+function isEligible(seat: MatchSeat, deleted: readonly PlayerId[]): seat is HumanSeat {
+  return seat.kind === "human" && seat.connected && seat.player.registered && !deleted.includes(seat.player.id);
 }
 
 /** The pot's end, decided once: the effects that pay it, and the same shares seat by seat for the room to show. */
-function settle(room: PlayingRoom, matchId: string, standings: readonly Seat[]): { readonly effects: readonly Effect[]; readonly payout: MatchPayout | null } {
+function settle(room: PlayingRoom, { matchId, standings, deleted }: MatchEnd): { readonly effects: readonly Effect[]; readonly payout: MatchPayout | null } {
   if (room.pot === 0) {
     return { effects: [], payout: null };
   }
@@ -94,7 +97,7 @@ function settle(room: PlayingRoom, matchId: string, standings: readonly Seat[]):
   const banked: readonly Effect[] = entryIds.length > 0 ? [{ kind: "settleBank", matchId, entryIds }] : [];
   const eligible = standings.flatMap((at, place) => {
     const seat = room.seats[at];
-    return isEligible(seat) ? [{ place, who: { at, userId: seat.player.id } }] : [];
+    return isEligible(seat, deleted) ? [{ place, who: { at, userId: seat.player.id } }] : [];
   });
   const { shares, burned } = decidePayout(room.pot, eligible);
   const paid = shares.map(({ who, amount }): Effect => ({ kind: "payout", matchId, ref: payoutRef(matchId, who.at), userId: who.userId, amount }));

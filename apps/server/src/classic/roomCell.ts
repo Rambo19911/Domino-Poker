@@ -64,11 +64,11 @@ export class RoomCell {
     return this.#tail;
   }
 
-  /** Queues a change. Tasks run one at a time, in the order they were queued. */
-  enqueue(decide: (room: Room) => Turn | undefined): void {
+  /** Queues a change. Tasks run one at a time, in the order they were queued; one that has to ask first is waited for. */
+  enqueue(decide: (room: Room) => Turn | undefined | Promise<Turn | undefined>): void {
     this.#tail = this.#tail.then(async () => {
       const prev = this.#room;
-      const turn = decide(prev);
+      const turn = await decide(prev);
       if (turn === undefined) {
         return;
       }

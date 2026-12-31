@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { EntryFee } from "../../src/classic/ClassicStore.js";
 import { reconcileClassic, type ReconcileReport } from "../../src/classic/classicReconcile.js";
@@ -109,6 +109,52 @@ describeIfPostgres("the reconcile loop after a restart (PostgreSQL)", () => {
     expect(await matchRow(book, MATCH)).toEqual({ ended_normally: 1, burned: 0, paid_out: 1, ended: true });
     expect(await balancedBooks(book, ROOM)).toEqual({ fees: 600, out: 600 });
     expect(await reconcile()).toEqual(nothing);
+  });
+
+  describe("RESULT with the first winner's account deleted before they were paid", () => {
+    it.each([
+      { what: "the server stopped before any prize: the second has theirs", secondPaid: false },
+      { what: "it hangs like that since an earlier release, the second paid already: nobody is paid twice", secondPaid: true }
+    ])("$what, and the match comes to its end", async ({ secondPaid }) => {
+      book = await openBook("classic_rec_winner_gone", ["ann", "ben", "cid"]);
+      const planned = settlement(await playing());
+      await book.store.settleMatch(planned, book.now);
+      if (secondPaid) await book.wallet.payClassicPrize("ben", `${MATCH}:1`, 180);
+      expect(await book.storage.hardDeleteUser("ann")).toBe("deleted");
+
+      expect(await reconcile()).toEqual({ ...nothing, paid: 1 });
+
+      expect(await balanceOf(book, "ben")).toBe(START_COINS - FEE + 180);
+      expect(await balanceOf(book, "cid")).toBe(START_COINS - FEE);
+      expect(await matchRow(book, MATCH)).toMatchObject({ paid_out: 1 });
+      expect(book.logged.filter((line) => line.includes("failed"))).toEqual([]);
+      expect(await reconcile()).toEqual(nothing);
+      expect(await balanceOf(book, "ben")).toBe(START_COINS - FEE + 180);
+    });
+
+    it("both winners deleted: nothing is left to pay, and the match comes to its end", async () => {
+      book = await openBook("classic_rec_winners_gone", ["ann", "ben", "cid"]);
+      await book.store.settleMatch(settlement(await playing()), book.now);
+      for (const id of ["ann", "ben"]) await book.storage.hardDeleteUser(id);
+
+      expect(await reconcile()).toEqual({ ...nothing, paid: 1 });
+      expect(await reconcile()).toEqual(nothing);
+    });
+  });
+
+  it("a prize that fails does not hold up the other winner's, and is paid on the next pass", async () => {
+    book = await openBook("classic_rec_prize_retry", ["ann", "ben", "cid"]);
+    await book.store.settleMatch(settlement(await playing()), book.now);
+    vi.spyOn(book.wallet, "payClassicPrize").mockRejectedValueOnce(new Error("down"));
+
+    expect(await reconcile()).toEqual(nothing);
+    expect(await balanceOf(book, "ann")).toBe(START_COINS - FEE);
+    expect(await balanceOf(book, "ben")).toBe(START_COINS - FEE + 180);
+
+    expect(await reconcile()).toEqual({ ...nothing, paid: 1 });
+    expect(await balanceOf(book, "ann")).toBe(START_COINS - FEE + 420);
+    expect(await balanceOf(book, "ben")).toBe(START_COINS - FEE + 180);
+    expect(await balancedBooks(book, ROOM)).toEqual({ fees: 600, out: 600 });
   });
 
   it("REMATCH: the new fees come back, the last match's stay settled", async () => {

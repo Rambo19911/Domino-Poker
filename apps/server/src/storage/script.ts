@@ -51,6 +51,20 @@ export function* holdWallets(userIds: readonly string[], now: number): Script<Re
 }
 
 /**
+ * Those who still have an account, of people who have all paid for something: whoever paid has a purse, and it goes with the
+ * account. The purses are held to the end of the transaction, in the one order everybody takes them in and as the deletion of
+ * an account takes them: one under way is waited for, and none begins before the end.
+ */
+export function* holdPursesThere(userIds: readonly string[]): Script<ReadonlySet<string>> {
+  const there = new Set<string>();
+  for (const userId of [...userIds].sort()) {
+    const purse = yield { sql: `SELECT user_id FROM coin_balances WHERE user_id = @1`, values: [userId], lock: "FOR UPDATE" };
+    if ((purse as readonly unknown[]).length > 0) there.add(userId);
+  }
+  return there;
+}
+
+/**
  * Those of the accounts that are there, with their names. None of them is deleted before the end of the transaction.
  * Before any other row of theirs is changed: their deletion takes the account first.
  */

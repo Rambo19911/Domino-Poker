@@ -1,7 +1,7 @@
 import { failureKind } from "../cup/failureKind.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
-import type { ClassicWallet } from "./classicMoney.js";
-import type { ClassicStore, OpenHold } from "./ClassicStore.js";
+import { payPrizes, type ClassicWallet } from "./classicMoney.js";
+import type { ClassicStore, OpenHold, PlannedPayout } from "./ClassicStore.js";
 
 /**
  * The reconcile loop (design 07, "Turēšana", "Avārija katrā stāvoklī"): what
@@ -11,7 +11,7 @@ import type { ClassicStore, OpenHold } from "./ClassicStore.js";
  *   - a held or banked fee comes back (`classic_refund`, ref = its entryId);
  *   - a pending fee comes back if the ledger took it, else its row goes;
  *   - a match with no end ended abnormally; what its leavers forfeited burns;
- *   - a match whose prizes were decided pays the ones not yet in the ledger.
+ *   - a match whose prizes were decided pays the ones not yet in the ledger; the prize of a deleted account is nobody's.
  *
  * Only a room that `ClassicRooms` no longer has is touched; a room is dropped
  * only after every money step of its last change is done. A forfeited fee is
@@ -92,19 +92,17 @@ async function settleHold(deps: ReconcileDeps, hold: OpenHold): Promise<"refunde
   });
 }
 
-async function payAll(deps: ReconcileDeps, matchId: string, payouts: readonly { readonly ref: string; readonly userId: string; readonly amount: number }[]): Promise<boolean> {
-  const done = await attemptTo(deps, `payout ${matchId}`, async () => {
-    for (const payout of payouts) {
-      await deps.wallet.payClassicPrize(payout.userId, payout.ref, payout.amount);
-    }
-    await deps.store.payoutsDone(matchId);
+async function payAll(deps: ReconcileDeps, matchId: string, payouts: readonly PlannedPayout[]): Promise<boolean> {
+  const paid =
+    (await payPrizes(deps.wallet, payouts, (what, pay) => attempt(deps, what, pay))) &&
+    (await attempt(deps, `payout ${matchId}`, () => deps.store.payoutsDone(matchId)));
+  if (paid) {
     deps.log(`[classic] reconcile paid ${matchId}`);
-    return "paid";
-  });
-  return done === "paid";
+  }
+  return paid;
 }
 
-async function attempt(deps: ReconcileDeps, what: string, work: () => Promise<void>): Promise<boolean> {
+async function attempt(deps: ReconcileDeps, what: string, work: () => Promise<unknown>): Promise<boolean> {
   return (await attemptTo(deps, what, async () => (await work(), "done"))) === "done";
 }
 

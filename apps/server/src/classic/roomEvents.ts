@@ -22,8 +22,8 @@ export type RoomEvent =
   | { readonly type: "ENTRY_SETTLED"; readonly entryId: string; readonly ok: boolean }
   /** A deadline may have come. Which one is the room's to know, so a stale timer is harmless. */
   | { readonly type: "TIMER" }
-  /** The table's last round is over. `standings[0]` is 1st place (R12). */
-  | { readonly type: "MATCH_ENDED"; readonly matchId: string; readonly standings: readonly Seat[] }
+  /** The table's last round is over. `standings[0]` is 1st place (R12). `deleted`: who of the seated has no account any more. */
+  | { readonly type: "MATCH_ENDED"; readonly matchId: string; readonly standings: readonly Seat[]; readonly deleted: readonly PlayerId[] }
   /** A deploy (J22, K10) or an admin (J25, K11) closes the room with a full refund. */
   | { readonly type: "CLOSE"; readonly reason: Extract<CloseReason, "maintenance" | "admin"> };
 

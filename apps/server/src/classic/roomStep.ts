@@ -63,7 +63,7 @@ function onEvent(room: Room, event: RoomEvent, now: number): Step<Room> {
     case "TIMER":
       return onTimer(room, now);
     case "MATCH_ENDED":
-      return room.state === "PLAYING" ? endMatch(room, event.matchId, event.standings, now) : same(room);
+      return room.state === "PLAYING" ? endMatch(room, event, now) : same(room);
     case "CLOSE":
       return close(room, event.reason);
   }

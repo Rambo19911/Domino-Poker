@@ -48,7 +48,7 @@ const roomEvent: z.ZodType<RoomEvent> = z.discriminatedUnion("type", [
   z.object({ type: z.literal("RECONNECT"), playerId: id }),
   z.object({ type: z.literal("ENTRY_SETTLED"), entryId: id, ok: z.boolean() }),
   z.object({ type: z.literal("TIMER") }),
-  z.object({ type: z.literal("MATCH_ENDED"), matchId: id, standings }),
+  z.object({ type: z.literal("MATCH_ENDED"), matchId: id, standings, deleted: z.array(id) }),
   z.object({ type: z.literal("CLOSE"), reason: z.enum(["maintenance", "admin"]) })
 ]);
 

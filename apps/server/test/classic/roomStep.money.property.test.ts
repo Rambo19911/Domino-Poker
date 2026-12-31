@@ -209,7 +209,7 @@ function randomEvent(rng: () => number, room: Room, book: Book): RoomEvent {
     const [entryId, debit] = pick(settledOnce);
     return { type: "ENTRY_SETTLED", entryId, ok: debit.status === "ok" };
   }
-  if (room.state === "PLAYING" && roll < 0.6) return { type: "MATCH_ENDED", matchId: rng() < 0.9 ? (book.current ?? "") : `${ROOM_ID}:m0`, standings: permutation(rng) };
+  if (room.state === "PLAYING" && roll < 0.6) return { type: "MATCH_ENDED", matchId: rng() < 0.9 ? (book.current ?? "") : `${ROOM_ID}:m0`, standings: permutation(rng), deleted: PLAYERS.filter(() => rng() < 0.1).map(({ id }) => id) };
   if (room.state === "RESULT" && roll < 0.6) return { type: "COMMAND", player: OWNER, command: { type: "PLAY_AGAIN" } };
   if (roll < 0.6) return { type: "COMMAND", player, command: { type: "SIT", seat } };
   if (roll < 0.68) return { type: "COMMAND", player: OWNER, command: { type: "ADD_BOT", seat } };

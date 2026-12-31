@@ -5,6 +5,7 @@ import { BOSS_TICKETS, bossPoints, STARTING_COINS, type BossTicketTier, type Sol
 import type { BossTicketStore, BuyBossTicketResult } from "../storage/BossTicketStore.js";
 import type { ApplyLedgerResult, ApplyLedgersResult, CoinStore, LedgerEntryInput, Spend, SpendResult } from "../storage/CoinStore.js";
 import type { EntryHoldStore, PaidShare } from "../storage/EntryHoldStore.js";
+import { holdPursesThere, type Script, type ScriptRunner } from "../storage/script.js";
 import type { SlotSpinRecord, SlotStore } from "../storage/SlotStore.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 
@@ -33,7 +34,7 @@ export const PURCHASE_REASON: Readonly<Record<SoldKind, PurchaseReason>> = {
 };
 const OWNERSHIP_REASONS: readonly PurchaseReason[] = [...new Set(Object.values(PURCHASE_REASON))];
 
-type CreditReason = "cup_donation_refund" | "classic_refund" | "classic_payout" | "tree_fruit";
+type CreditReason = "cup_donation_refund" | "classic_refund" | "tree_fruit";
 
 const TREE_STEP_REF = "tree:step:";
 const TREE_FRUIT_REF = "tree:";
@@ -51,8 +52,8 @@ export interface PotShare {
 }
 
 export interface WalletServiceOptions {
-  /** One storage for both: a boss ticket is written in the transaction that takes its coins. */
-  readonly coins: CoinStore & BossTicketStore;
+  /** One storage for all: a boss ticket is written in the transaction that takes its coins. */
+  readonly coins: CoinStore & BossTicketStore & ScriptRunner;
   readonly clock: Clock;
   /** Ledger rindas id ģenerators (injicējams testiem); noklusējums `randomUUID`. */
   readonly createId?: () => string;
@@ -84,7 +85,7 @@ export interface WalletServiceOptions {
 type DebitResult = { ok: true; balance: number } | { ok: false; reason: "insufficient" };
 
 export class WalletService {
-  private readonly coins: CoinStore & BossTicketStore;
+  private readonly coins: CoinStore & BossTicketStore & ScriptRunner;
   private readonly slots: SlotStore | undefined;
   private readonly entryHolds: EntryHoldStore | undefined;
   private readonly clock: Clock;
@@ -287,9 +288,14 @@ export class WalletService {
     return this.creditOnce(userId, "classic_refund", entryId, fee);
   }
 
-  /** Pays a Classic prize (`ref` = `<matchId>:<seat>`), once. Returns the balance afterwards. */
-  async payClassicPrize(userId: string, ref: string, amount: number): Promise<number> {
-    return this.creditOnce(userId, "classic_payout", ref, amount);
+  /** Pays a Classic prize (`ref` = `<matchId>:<seat>`), once. Returns the balance afterwards; `undefined`: the account has been deleted, and nobody is paid. */
+  async payClassicPrize(userId: string, ref: string, amount: number): Promise<number | undefined> {
+    return this.coins.runScript(payIfThere({ id: this.createId(), userId, delta: amount, reason: "classic_payout", ref, now: this.clock() }), () => true);
+  }
+
+  /** Those of `people` who still have an account. All of them have paid a fee. A deletion under way is waited for. */
+  async stillThere(people: readonly string[]): Promise<ReadonlySet<string>> {
+    return this.coins.runScript(holdPursesThere(people), () => true);
   }
 
   /** Takes the price of a step (1-5) of the account's Domino Tree, once, and only if the balance covers it. */
@@ -645,4 +651,11 @@ export class WalletService {
       return { awarded: applied ? grantable : 0, balance };
     });
   }
+}
+
+/** One credit of an account that has paid before, if the account is still there; the balance after it. */
+function* payIfThere(credit: LedgerEntryInput): Script<number | undefined> {
+  if (!(yield* holdPursesThere([credit.userId])).has(credit.userId)) return undefined;
+  const paid = (yield { ledger: credit }) as ApplyLedgerResult;
+  return paid.ok ? paid.balance : undefined;
 }

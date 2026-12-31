@@ -195,6 +195,14 @@ describe("PLAYING × the match ends", () => {
     ]);
   });
 
+  it("an account deleted by the end has no share: the next two divide the pot, and a lone one behind a bot is paid by place", () => {
+    const four = Scene.playing().end([0, 1, 2, 3], MATCH, [OWNER.id]);
+    expect(four.effects.filter(({ kind }) => kind === "payout" || kind === "burn")).toEqual([payout(1, ANNA.id, 140), payout(2, BEN.id, 60)]);
+
+    const two = Scene.waiting().seat(ANNA, 1).addBot(2).addBot(3).after(10_000).timer().end([2, 0, 1, 3], MATCH, [OWNER.id]);
+    expect(two.effects.filter(({ kind }) => kind === "payout" || kind === "burn")).toEqual([{ kind: "burn", matchId: MATCH, amount: 100 }]);
+  });
+
   it("K4: everyone away at the end: bots finished, the pot burns, the result stands", () => {
     const scene = Scene.playing().disconnect(OWNER).disconnect(ANNA).disconnect(BEN).disconnect(CARL);
     const all = entries(scene);

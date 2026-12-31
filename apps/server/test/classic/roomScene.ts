@@ -140,8 +140,8 @@ export class Scene {
     return this.step({ type: "TIMER" });
   }
 
-  end(standings: readonly Seat[], matchId = this.matchId()): this {
-    return this.step({ type: "MATCH_ENDED", matchId, standings });
+  end(standings: readonly Seat[], matchId = this.matchId(), deleted: readonly string[] = []): this {
+    return this.step({ type: "MATCH_ENDED", matchId, standings, deleted });
   }
 
   close(reason: Extract<CloseReason, "maintenance" | "admin">): this {

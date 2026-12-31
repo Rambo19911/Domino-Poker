@@ -1,6 +1,6 @@
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 import type { WalletService } from "../wallet/WalletService.js";
-import type { ClassicStore, EntryFee, MatchBegin, MatchCancel, MatchSettlement } from "./ClassicStore.js";
+import type { ClassicStore, EntryFee, MatchBegin, MatchCancel, MatchSettlement, PlannedPayout } from "./ClassicStore.js";
 import { failureKind } from "../cup/failureKind.js";
 
 /**
@@ -23,13 +23,31 @@ export interface ClassicMoney {
   /** The match's row, and its fees banked. */
   begin(match: MatchBegin): Promise<void>;
   forfeit(matchId: string, entryId: string): Promise<void>;
+  /** Those of `people`, who have all paid a fee, whose account has been deleted: the pot is not theirs any more. */
+  deleted(people: readonly string[]): Promise<readonly string[]>;
   /** The match ended: its fees settled and its prizes paid. */
   settle(settlement: MatchSettlement): Promise<void>;
   /** The match was cancelled: what its leavers forfeited burns. The others' refunds are separate. */
   cancel(cancel: MatchCancel): Promise<void>;
 }
 
-export type ClassicWallet = Pick<WalletService, "debitClassicEntry" | "refundClassicEntry" | "payClassicPrize">;
+export type ClassicWallet = Pick<WalletService, "debitClassicEntry" | "refundClassicEntry" | "payClassicPrize" | "stillThere">;
+
+/**
+ * Pays a match's prizes, each on its own: one that fails holds up no other. `true`: none is left to pay. The prize of a winner
+ * whose account was deleted after the match was decided went with the account.
+ */
+export async function payPrizes(
+  wallet: Pick<ClassicWallet, "payClassicPrize">,
+  prizes: readonly PlannedPayout[],
+  attempt: (what: string, pay: () => Promise<unknown>) => Promise<boolean>
+): Promise<boolean> {
+  let all = true;
+  for (const { ref, userId, amount } of prizes) {
+    all = (await attempt(`payout ${ref}`, () => wallet.payClassicPrize(userId, ref, amount))) && all;
+  }
+  return all;
+}
 
 export interface LedgerMoneyDeps {
   readonly store: ClassicStore;
@@ -73,17 +91,23 @@ export class LedgerMoney implements ClassicMoney {
     await this.attempt(`forfeit ${entryId}`, () => this.deps.store.holdForfeited(matchId, entryId, this.deps.clock()));
   }
 
+  async deleted(people: readonly string[]): Promise<readonly string[]> {
+    if (people.length === 0) {
+      return [];
+    }
+    // Not known: everybody counts as there. A prize whose winner is not is then paid to nobody.
+    let there: ReadonlySet<string> = new Set(people);
+    await this.attempt("who is there", async () => (there = await this.deps.wallet.stillThere(people)));
+    return people.filter((userId) => !there.has(userId));
+  }
+
   async settle(settlement: MatchSettlement): Promise<void> {
     const { store, wallet } = this.deps;
     // No prize moves unless the fees it is paid from are written as paid: else a restart would return them too.
     if (!(await this.attempt(`settle ${settlement.matchId}`, () => store.settleMatch(settlement, this.deps.clock())))) {
       return;
     }
-    let all = true;
-    for (const payout of settlement.payouts) {
-      all = (await this.attempt(`payout ${payout.ref}`, () => wallet.payClassicPrize(payout.userId, payout.ref, payout.amount))) && all;
-    }
-    if (all) {
+    if (await payPrizes(wallet, settlement.payouts, (what, pay) => this.attempt(what, pay))) {
       await this.attempt(`payout ${settlement.matchId}`, () => store.payoutsDone(settlement.matchId));
     }
   }

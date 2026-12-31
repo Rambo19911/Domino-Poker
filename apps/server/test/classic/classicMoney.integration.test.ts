@@ -92,6 +92,7 @@ describeIfPostgres("Classic money on the real ledger (PostgreSQL)", () => {
       store: book.store,
       wallet: {
         debitClassicEntry: (...args) => wallet.debitClassicEntry(...args),
+        stillThere: (people) => wallet.stillThere(people),
         refundClassicEntry: (...args) => wallet.refundClassicEntry(...args),
         payClassicPrize: (userId, ref, amount) => (userId === "ann" ? Promise.reject(new Error("connection lost")) : wallet.payClassicPrize(userId, ref, amount))
       },
@@ -119,6 +120,16 @@ describeIfPostgres("Classic money on the real ledger (PostgreSQL)", () => {
     expect(await balanceOf(book, "ben")).toBe(START_COINS - FEE + 180);
     expect(await matchRow(book, matchId)).toMatchObject({ paid_out: 1 });
     expect(await balancedBooks(book, ROOM)).toEqual({ fees: 600, out: 600 });
+  });
+
+  it("says whose account has been deleted, and while that can not be read counts everybody as there", async () => {
+    book = await openBook("classic_money_deleted", ["ann", "ben"]);
+    for (const one of [fee("ann", 0, 0), fee("ben", 1, 1)]) await book.money.debit(one);
+    await book.storage.hardDeleteUser("ann");
+
+    expect(await book.money.deleted(["ben", "ann"])).toEqual(["ann"]);
+    vi.spyOn(book.wallet, "stillThere").mockRejectedValueOnce(new Error("down"));
+    expect(await book.money.deleted(["ben", "ann"])).toEqual([]);
   });
 
   it("a settlement that cannot be written pays nobody: the bank stays open for the reconcile loop to return", async () => {

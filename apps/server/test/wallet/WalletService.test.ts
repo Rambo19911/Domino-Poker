@@ -374,6 +374,22 @@ describe("WalletService", () => {
       expect(await storage.listLedgerRefs("u1", "classic_refund")).toEqual([ENTRY]);
       expect(await storage.listLedgerRefs("u1", "classic_payout")).toEqual(["room-1:m1:0"]);
     });
+
+    it("pays the prize of a deleted account to nobody, and knows who is still there", async () => {
+      await storage.createUser(user("u2"));
+      for (const id of ["u1", "u2"]) {
+        await wallet.grantSignupBonus(id);
+        await wallet.debitClassicEntry(id, `room-1:e0:${id}`, 300);
+      }
+      expect([...(await wallet.stillThere(["u2", "u1"]))].sort()).toEqual(["u1", "u2"]);
+
+      await storage.hardDeleteUser("u1");
+
+      expect([...(await wallet.stillThere(["u2", "u1"]))]).toEqual(["u2"]);
+      expect(await wallet.payClassicPrize("u1", "room-1:m1:0", 840)).toBeUndefined();
+      expect(await wallet.payClassicPrize("u2", "room-1:m1:1", 360)).toBe(5060);
+      expect(await storage.getBalance("u1")).toBe(0);
+    });
   });
 
   describe("the Domino Tree", () => {
