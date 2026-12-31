@@ -53,6 +53,17 @@ describe("the throwaway database of the tests", () => {
     expect([said, containers()]).toEqual(["the work failed\n", ""]);
   });
 
+  it("tells of what no test sees: a transaction that was left open", async () => {
+    const client = new Client({ connectionString: await takeDatabases(`await new Promise((done) => process.once("message", done));`) });
+    await client.connect();
+    for (const step of ["BEGIN", "BEGIN"]) await client.query(step);
+    await client.end();
+    run.send("done");
+    await once(run, "close");
+    expect(said).toContain("1 x WARNING: there is already a transaction in progress");
+    expect(containers()).toBe("");
+  });
+
   it("that Docker does not give is told at once, in Docker's words", async () => {
     take("", { POSTGRES_DOCKER_IMAGE: "Not An Image" });
     await once(run, "close");

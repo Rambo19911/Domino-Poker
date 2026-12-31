@@ -648,6 +648,7 @@ npm run classic:bots   # Classic Domino bot strength table (-- --games N --hard-
 npm run test:slow --workspace packages/core # Slow seeded samples kept out of `npm run test` (Classic hard bot)
 npm run update:vps     # Prove releases and the updater on a fake VPS in Docker (-- full or -- players for the real game)
 node scripts/release-notes.ts check # Every waiting release note is readable, and none is missing
+node scripts/postgres-log.mjs <container> # What PostgreSQL complained of while tests ran on it, without what they provoke on purpose
 node scripts/public-images.mjs take # Take the pictures of README and the public pages anew (needs Docker and a built server)
 ```
 
@@ -959,4 +960,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: 02319203 -->
+<!-- readme-sync: ce9f9ddf -->

@@ -49,6 +49,9 @@ jobs:
         env:
           TEST_POSTGRES_DATABASE_URL: postgres://postgres:postgres@localhost:5432/domino_test
 
+      # What a green test does not see: a transaction left open, an error the server swallowed.
+      - run: node scripts/postgres-log.mjs ${{ job.services.postgres.id }} ci
+
       # Web production build: noķer Next build kļūdas un lietotājam redzamās regresijas,
       # ko vitest neaptver. @domino-poker/shared+core jau uzbūvēti augstāk.
       - run: npm run build --workspace apps/web

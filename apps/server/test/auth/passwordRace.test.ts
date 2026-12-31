@@ -109,7 +109,6 @@ describeIfPostgres("a new password and a session written in the same moment, on 
   });
 
   afterEach(async () => {
-    await schema.sql.query("ROLLBACK");
     await storage.close();
     await schema.drop();
   });
@@ -117,6 +116,17 @@ describeIfPostgres("a new password and a session written in the same moment, on 
   const session = (tokenHash: string) => ({ tokenHash, userId: olive.id, createdAt: 1, lastUsedAt: 1, expiresAt: 9_000_000 });
   const checkedPassword = async () => (await storage.getUserById(olive.id))!.passwordHash;
   const sessions = async () => (await schema.sql.query("SELECT token_hash FROM auth_tokens")).rows;
+
+  /** Somebody else has written this and has not finished; after `deeds` it is taken back. */
+  const whileHeld = async (sql: string, values: readonly unknown[], deeds: () => Promise<unknown>): Promise<void> => {
+    await schema.sql.query("BEGIN");
+    try {
+      await schema.sql.query(sql, [...values]);
+      await deeds();
+    } finally {
+      await schema.sql.query("ROLLBACK");
+    }
+  };
 
   /** So many statements of the storage wait for another one. */
   const waiting = (count: number) =>
@@ -136,13 +146,14 @@ describeIfPostgres("a new password and a session written in the same moment, on 
     const password = await checkedPassword();
     await storage.createAuthToken(session("older"), password);
     // The new password takes this session away last, and has to wait here.
-    await schema.sql.query("BEGIN");
-    await schema.sql.query("SELECT 1 FROM auth_tokens WHERE token_hash = 'older' FOR UPDATE");
-    const changed = deed();
-    await waiting(1);
-    const written = storage.createAuthToken(session("late"), password);
-    await Promise.race([written, waiting(2)]);
-    await schema.sql.query("COMMIT");
+    let changed: Promise<unknown> | undefined;
+    let written: Promise<boolean> | undefined;
+    await whileHeld("SELECT 1 FROM auth_tokens WHERE token_hash = 'older' FOR UPDATE", [], async () => {
+      changed = deed();
+      await waiting(1);
+      written = storage.createAuthToken(session("late"), password);
+      await Promise.race([written, waiting(2)]);
+    });
 
     expect(await written).toBe(false);
     await changed;
@@ -152,13 +163,14 @@ describeIfPostgres("a new password and a session written in the same moment, on 
   it.each(NEW_PASSWORDS)("the session is written but not finished: the new one of $who waits for it, and takes it away", async ({ deed }) => {
     const password = await checkedPassword();
     // Somebody writes the same row and takes it back: until then the session has to wait.
-    await schema.sql.query("BEGIN");
-    await schema.sql.query("INSERT INTO auth_tokens (token_hash, user_id, created_at, last_used_at, expires_at) VALUES ('early', $1, 1, 1, 1)", [olive.id]);
-    const written = storage.createAuthToken(session("early"), password);
-    await waiting(1);
-    const changed = deed();
-    await Promise.race([changed, waiting(2)]);
-    await schema.sql.query("ROLLBACK");
+    let changed: Promise<unknown> | undefined;
+    let written: Promise<boolean> | undefined;
+    await whileHeld("INSERT INTO auth_tokens (token_hash, user_id, created_at, last_used_at, expires_at) VALUES ('early', $1, 1, 1, 1)", [olive.id], async () => {
+      written = storage.createAuthToken(session("early"), password);
+      await waiting(1);
+      changed = deed();
+      await Promise.race([changed, waiting(2)]);
+    });
 
     expect(await written).toBe(true);
     await changed;

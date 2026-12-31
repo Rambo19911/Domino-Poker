@@ -1,6 +1,7 @@
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 
 import { Client, type QueryResultRow } from "pg";
 
@@ -14,6 +15,8 @@ export interface Database {
 
 const IMAGE = process.env.POSTGRES_DOCKER_IMAGE ?? "postgres:17-alpine";
 const HANGS_MS = 180_000;
+/** What the database said that no test sees. */
+const LOG = fileURLToPath(new URL("../../../../scripts/postgres-log.mjs", import.meta.url));
 
 /**
  * An empty PostgreSQL in a container that is gone with this process, however that ends: it runs until the pipe to it is
@@ -46,8 +49,10 @@ export async function startDatabase(): Promise<Database> {
         rows: async (sql, values = []) => (await client.query(sql, [...values])).rows,
         stop: async () => {
           await client.end();
+          const log = spawnSync(process.execPath, [LOG, container, "way-back"], { encoding: "utf8" });
           docker.stdin.end();
           await end;
+          if (log.status !== 0) throw new Error(`${log.stdout}${log.stderr}`);
         }
       };
     }

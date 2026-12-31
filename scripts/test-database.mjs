@@ -2,6 +2,8 @@
 import { spawn, spawnSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { lookAtLog } from "./postgres-log.mjs";
+
 const image = process.env.POSTGRES_DOCKER_IMAGE ?? "postgres:17-alpine";
 
 /** Runs docker to its end and returns what it printed; throws with its own words when it fails. */
@@ -15,6 +17,7 @@ function docker(...args) {
 /**
  * Calls `work` with a function that gives a database's address by its name; the server is gone afterwards, also when
  * this process is cut off: it runs until the pipe to it is closed, and a process that is killed closes its pipes too.
+ * What the server said that no test expects is an error, for a test does not see it (`postgres-log.mjs`).
  */
 export async function withDatabases(names, work) {
   const container = `domino-poker-postgres-test-${process.pid}`;
@@ -23,7 +26,10 @@ export async function withDatabases(names, work) {
     await untilReady(container, server);
     for (const name of names) docker("exec", container, "psql", "-U", "postgres", "-qc", `create database ${name}`);
     const port = docker("port", container, "5432/tcp").split(":").at(-1);
-    return await work((name) => `postgres://postgres:postgres@127.0.0.1:${port}/${name}`);
+    const result = await work((name) => `postgres://postgres:postgres@127.0.0.1:${port}/${name}`);
+    const unexpected = lookAtLog(container, "last-run");
+    if (unexpected !== "") throw new Error(unexpected);
+    return result;
   } finally {
     server.pipe.end();
     await server.end;

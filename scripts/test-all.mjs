@@ -114,7 +114,12 @@ if (!existsSync(process.env.PW_CHROMIUM_PATH ?? chromium.executablePath())) {
 rmSync(output, { recursive: true, force: true });
 mkdirSync(output, { recursive: true });
 await step("build", "npm run build:server && npm run build --workspace tools/load-test");
-if (failed.length === 0) await withDatabases(["domino_test", "domino_e2e"], everything);
+if (failed.length === 0) {
+  await withDatabases(["domino_test", "domino_e2e"], everything).catch((error) => {
+    failed.push("database");
+    console.log(error.message);
+  });
+}
 
 const never = neverExecuted();
 const reasonFor = (test) => Object.entries(NOT_HERE).find(([part]) => test.includes(part))?.[1];
