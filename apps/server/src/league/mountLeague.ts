@@ -4,6 +4,7 @@ import type { JobQueue } from "../compute/jobs.js";
 import type { GatewayExtension } from "../net/GatewayExtension.js";
 import type { Pace } from "../rooms/pacing.js";
 import { isPostgresDatabaseUrl } from "../storage/index.js";
+import type { RatedGame } from "../storage/OutcomeRecorder.js";
 import { NO_OWNERS } from "../store/lightning.js";
 import type { ListLooks } from "../store/LoadoutService.js";
 import { NO_TEAMS } from "../teams/eyeTeams.js";
@@ -13,6 +14,7 @@ import { LeagueKeeper } from "./LeagueKeeper.js";
 import { LeaguePages } from "./LeaguePages.js";
 import { LeagueService, type LeagueHelp } from "./LeagueService.js";
 import { PostgresLeagueStore } from "./PostgresLeagueStore.js";
+import { RatingRecorder } from "./RatingRecorder.js";
 import { WeekCloser } from "./WeekCloser.js";
 
 export interface LeagueModule {
@@ -24,6 +26,8 @@ export interface LeagueModule {
   readonly playing: () => readonly PublicKey[];
   /** The games of the strong bots that wait for the process that computes. */
   readonly bots: JobQueue<"strongBot">;
+  /** A game in a room of Domino Poker that counts has ended: it moves the ratings, also while the league is switched off. */
+  rated(game: RatedGame): void;
   /** The switch of the league was turned: nobody falls for a week in which it was off, however short. */
   switched(): void;
   /** Ends when nothing is read or written any more. The games wait as they are saved. */
@@ -85,17 +89,20 @@ export function mountLeague({
   });
   const keeper = new LeagueKeeper({ store, tell });
   const closer = new WeekCloser({ store, standIn: (day) => keeper.standIn(day), isOn, prizeCame, clock });
+  const ratings = new RatingRecorder({ store, clock });
   const extension: LeagueGateway = new LeagueGateway({ service, clock });
   service.start();
   closer.start();
+  ratings.start();
   return {
     extension,
-    pages: new LeaguePages({ store, listLooks, isOn, clock }),
+    pages: new LeaguePages({ store, ratings, listLooks, isOn, clock }),
     playing: () => (isOn() ? extension.playing() : []),
     bots: keeper,
+    rated: (game) => ratings.record(game),
     switched: () => closer.switched(),
     stop: async () => {
-      await Promise.all([service.stop(), closer.stop()]);
+      await Promise.all([service.stop(), closer.stop(), ratings.stop()]);
       await store.close();
     }
   };

@@ -26,6 +26,14 @@ interface MatchOutcomeState {
   readonly decided: Map<string, MatchOutcome>;
 }
 
+/** A match that counts and has a result: who sat at it as it began, and how they stand at its end. */
+export interface RatedGame {
+  readonly matchId: string;
+  readonly endedAt: number;
+  /** `place`: from 1; `null`: they have left the match, whatever the bot in their seat has reached. */
+  readonly seats: readonly { readonly userId: string; readonly place: number | null }[];
+}
+
 export interface OutcomeRecorderOptions {
   readonly storage: Pick<StoragePort, "recordUserMatchOutcome">;
   readonly clock: Clock;
@@ -36,6 +44,8 @@ export interface OutcomeRecorderOptions {
    * NEizsaukts pie idempotenta re-ieraksta (jau bija) — kešs nav jāinvalidē veltīgi.
    */
   readonly onStatsChanged?: () => void;
+  /** Called once for each match that counts, as it ends with a result. */
+  readonly onRatedGame?: ((game: RatedGame) => void) | undefined;
 }
 
 /** Whether a match counts for wins, losses and the statistics: four different registered people have its four seats as it starts. */
@@ -52,11 +62,21 @@ export function isRatedMatch(players: readonly MatchSeatRecord[]): boolean {
   );
 }
 
+/** The places at the end. Until then only those who have left are decided. */
+function seatsAtEnd({ roster, decided }: MatchOutcomeState, standings: readonly string[]): RatedGame["seats"] {
+  return roster.flatMap(({ userId, corePlayerId }) => {
+    if (userId === undefined) return [];
+    const rank = standings.indexOf(corePlayerId);
+    return [{ userId, place: rank < 0 || decided.has(userId) ? null : rank + 1 }];
+  });
+}
+
 export class OutcomeRecorder {
   private readonly storage: Pick<StoragePort, "recordUserMatchOutcome">;
   private readonly clock: Clock;
   private readonly onError: (context: string, error: unknown) => void;
   private readonly onStatsChanged: () => void;
+  private readonly onRatedGame: ((game: RatedGame) => void) | undefined;
   private readonly matches = new Map<string, MatchOutcomeState>();
 
   constructor(options: OutcomeRecorderOptions) {
@@ -68,6 +88,7 @@ export class OutcomeRecorder {
         console.error(`[outcomes] ${context}:`, error);
       });
     this.onStatsChanged = options.onStatsChanged ?? (() => {});
+    this.onRatedGame = options.onRatedGame;
   }
 
   /** Partija sākta: kešo START roster un aprēķina, vai spēle ir skaitāma. */
@@ -105,13 +126,11 @@ export class OutcomeRecorder {
     const state = this.matches.get(matchId);
     if (!state) return;
     if (state.eligible) {
-      const rankByCoreId = new Map(standings.map((coreId, index) => [coreId, index] as const));
-      for (const seat of state.roster) {
-        if (seat.userId === undefined) continue;
-        const rank = rankByCoreId.get(seat.corePlayerId);
-        const placement: MatchOutcome = rank !== undefined && rank <= 1 ? "win" : "lose";
-        this.decide(matchId, state, seat.userId, placement);
+      const seats = seatsAtEnd(state, standings);
+      for (const { userId, place } of seats) {
+        this.decide(matchId, state, userId, place !== null && place <= 2 ? "win" : "lose");
       }
+      this.onRatedGame?.({ matchId, endedAt: this.clock(), seats });
     }
     this.matches.delete(matchId);
   }

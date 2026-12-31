@@ -7,6 +7,7 @@ import { createHealthHttpServer } from "../../src/httpServer.js";
 import { LeaguePages } from "../../src/league/LeaguePages.js";
 import { mountLeague } from "../../src/league/mountLeague.js";
 import { createLeagueHandler } from "../../src/league/leagueRoutes.js";
+import { RatingRecorder } from "../../src/league/RatingRecorder.js";
 import type { ExtensionLink } from "../../src/net/GatewayExtension.js";
 import { FakeClock } from "../cup/fakeClock.js";
 import { publicKeyOf } from "../cup/keys.js";
@@ -32,7 +33,8 @@ let sent: string[];
 describeIfPostgres("the league over HTTP (real PostgreSQL)", () => {
   beforeAll(async () => {
     world = await LeagueWorld.open();
-    const pages = new LeaguePages({ store: world.stores[0], listLooks: async () => looks, isOn: () => isOn, clock: () => now });
+    const ratings = new RatingRecorder({ store: world.stores[0], clock: () => now });
+    const pages = new LeaguePages({ store: world.stores[0], ratings, listLooks: async () => looks, isOn: () => isOn, clock: () => now });
     const auth = { resolveToken: async (token: string) => ({ id: token }) as never };
     server = createHealthHttpServer({ apiHandlers: [createLeagueHandler({ auth, pages, webOrigins: [], clock: () => now, dev: false })] });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -398,6 +400,20 @@ describeIfPostgres("the league over HTTP (real PostgreSQL)", () => {
     await mounted.stop();
   });
 
+  it("a game tells who played in it what it has moved, and somebody else the same as one that never was", async () => {
+    const four = ["id-ann", "id-bob", "id-eve", "id-zed"];
+    await accounts([...four, "id-new"]);
+    const [match, unknown] = ["5c9f1f8e-0f0e-4c57-9d0f-6f1f4c0a7b11", "0d1f3c52-7a6b-4c1d-8e2f-9a0b1c2d3e4f"];
+    await world.stores[0].countGame({ matchId: match, endedAt: now, seats: four.map((userId, nr) => ({ userId, place: nr + 1 })) });
+
+    const moved = async (who: string, id: string) => (await read(league.gameRatingSchema, who, `rating?match=${id}`)).rating;
+    expect(await moved("id-ann", match)).toEqual({ now: 1_006, change: 6 });
+    expect(await moved("id-zed", match)).toEqual({ now: 994, change: -6 });
+    expect(await ask("id-new", `rating?match=${match}`)).toEqual(await ask("id-new", `rating?match=${unknown}`));
+    expect(await moved("id-new", match)).toBeNull();
+    expect(await card("id-new", "id-ann")).toEqual({ league: null, rating: { now: 1_006, weeks: [{ week: WEEK, rating: 1_006 }] } });
+  });
+
   describeIfPostgres("what everybody may know of a player", () => {
     it("the level, the best one, and the rating with its line of twelve weeks", async () => {
       await players({ "id-ann": 3, "id-bob": 1 });
@@ -412,6 +428,18 @@ describeIfPostgres("the league over HTTP (real PostgreSQL)", () => {
       });
       expect(await card("id-bob", "id-bob")).toEqual({ league: { level: 1, bestLevel: 1 }, rating: null });
       expect(await card("id-bob", "id-new")).toEqual({ league: null, rating: null });
+    });
+
+    it("the rating of who keeps their statistics private is told to nobody but themselves; their level stays", async () => {
+      await players({ "id-ann": 3, "id-bob": 1 });
+      await world.rows("INSERT INTO rating_weeks (user_id, week, before, online, league) VALUES ('id-ann', $1, 1000, 4000, 0), ('id-bob', $1, 1000, -4000, 0)", [WEEK]);
+      const [level, rating] = [{ level: 3, bestLevel: 3 }, { now: 1_004, weeks: [{ week: WEEK, rating: 1_004 }] }];
+      for (const publicStats of [true, false, true]) {
+        await world.storage.putProfileChoice("id-ann", { publicStats, showcase: null });
+        expect(await card("id-bob", "id-ann")).toEqual({ league: level, rating: publicStats ? rating : null });
+        expect(await card("id-ann", "id-ann")).toEqual({ league: level, rating });
+        expect(await card("id-ann", "id-bob")).toMatchObject({ rating: { now: 996 } });
+      }
     });
 
     it("a key that nobody has, and what is none, is not found", async () => {

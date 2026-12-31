@@ -4,9 +4,11 @@ import type { ListLooks } from "../store/LoadoutService.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
 import type { LeagueStore } from "./LeagueStore.js";
 import { groupTable, myLeague, playerCard } from "./leagueView.js";
+import type { RatingRecorder } from "./RatingRecorder.js";
 
 export interface LeaguePagesDeps {
   readonly store: Pick<LeagueStore, "careerOf" | "runOn" | "groupOf" | "playerOf" | "sawWeek">;
+  readonly ratings: Pick<RatingRecorder, "after">;
   readonly listLooks: ListLooks;
   /** Whether the league is switched on now. */
   readonly isOn: () => boolean;
@@ -36,9 +38,13 @@ export class LeaguePages {
   }
 
   /** `undefined`: nobody has this key. */
-  async player(key: PublicKey): Promise<league.LeaguePlayerCard | undefined> {
-    const player = await this.deps.store.playerOf(key);
+  async player(userId: string, key: PublicKey): Promise<league.LeaguePlayerCard | undefined> {
+    const player = await this.deps.store.playerOf(key, userId);
     return player && playerCard(player, this.deps.clock());
+  }
+
+  async rating(userId: string, matchId: string): Promise<league.GameRating> {
+    return { rating: (await this.deps.ratings.after(userId, matchId)) ?? null };
   }
 
   /** A page of the account has shown what was new up to this week. One that is not closed is not taken: its end would never be shown. */

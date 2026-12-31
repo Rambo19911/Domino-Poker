@@ -1,7 +1,7 @@
 import type { IncomingMessage } from "node:http";
 
 import { league, parsePublicKey } from "@domino-poker/shared";
-import type { z } from "zod";
+import { z } from "zod";
 
 import type { AuthService } from "../auth/AuthService.js";
 import { failureKind } from "../cup/failureKind.js";
@@ -15,7 +15,7 @@ import type { LeaguePages } from "./LeaguePages.js";
 /** `/league`, as `@domino-poker/shared` describes it (`league/answers.ts`): its bodies, its answers and its refusals. */
 export interface LeagueRoutesOptions {
   readonly auth: Pick<AuthService, "resolveToken">;
-  readonly pages: Pick<LeaguePages, "mine" | "group" | "player" | "saw">;
+  readonly pages: Pick<LeaguePages, "mine" | "group" | "player" | "rating" | "saw">;
   readonly webOrigins: readonly string[];
   readonly clock: Clock;
   readonly dev: boolean;
@@ -36,13 +36,15 @@ const refused = (status: number, error: string): Reply => ({ status, body: { err
 
 type Route = (me: string, request: IncomingMessage) => Promise<Reply>;
 
-function routeOf(method: string | undefined, path: string, pages: LeagueRoutesOptions["pages"]): Route | undefined {
-  if (method === "GET" && path.startsWith(PLAYER)) return () => cardOf(path.slice(PLAYER.length), pages);
+function routeOf(method: string | undefined, { pathname: path, searchParams }: URL, pages: LeagueRoutesOptions["pages"]): Route | undefined {
+  if (method === "GET" && path.startsWith(PLAYER)) return (me) => cardOf(me, path.slice(PLAYER.length), pages);
   switch (`${method} ${path}`) {
     case "GET /league/me":
       return async (me) => ok(league.myLeagueSchema, await pages.mine(me));
     case "GET /league/group":
       return async (me) => ok(league.leagueGroupSchema, await pages.group(me));
+    case "GET /league/rating":
+      return (me) => ratingAfter(me, searchParams.get("match"), pages);
     case "POST /league/seen":
       return (me, request) => saw(me, request, pages);
     default:
@@ -50,9 +52,15 @@ function routeOf(method: string | undefined, path: string, pages: LeagueRoutesOp
   }
 }
 
-async function cardOf(text: string, pages: LeagueRoutesOptions["pages"]): Promise<Reply> {
+/** Every room has a UUID for its id, so what is none names no match, and the database is not asked. */
+async function ratingAfter(me: string, text: string | null, pages: LeagueRoutesOptions["pages"]): Promise<Reply> {
+  const match = z.uuid().safeParse(text);
+  return match.success ? ok(league.gameRatingSchema, await pages.rating(me, match.data)) : refused(400, "invalid_input");
+}
+
+async function cardOf(me: string, text: string, pages: LeagueRoutesOptions["pages"]): Promise<Reply> {
   const key = parsePublicKey(text);
-  const card = key === null ? undefined : await pages.player(key);
+  const card = key === null ? undefined : await pages.player(me, key);
   return card === undefined ? refused(404, "not_found") : ok(league.leaguePlayerSchema, card);
 }
 
@@ -76,8 +84,8 @@ export function createLeagueHandler({ auth, pages, webOrigins, clock, dev }: Lea
   const limiter = new RateLimiter(REQUESTS_PER_HOUR, HOUR_MS, clock);
 
   return async (request, response) => {
-    const path = new URL(request.url ?? "/", "http://localhost").pathname;
-    if (!path.startsWith("/league/")) return false;
+    const url = new URL(request.url ?? "/", "http://localhost");
+    if (!url.pathname.startsWith("/league/")) return false;
     applyCors(request, response, webOrigins, dev);
     if (request.method === "OPTIONS") {
       response.writeHead(204);
@@ -85,7 +93,7 @@ export function createLeagueHandler({ auth, pages, webOrigins, clock, dev }: Lea
       return true;
     }
     try {
-      const { status, body } = await reply(routeOf(request.method, path, pages), request, auth, limiter);
+      const { status, body } = await reply(routeOf(request.method, url, pages), request, auth, limiter);
       writeJson(response, status, body);
     } catch (error) {
       // Never the error itself: a database error quotes the row, and the row has the accounts' ids.

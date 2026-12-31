@@ -167,7 +167,8 @@ const leaderboard = isAuthStore(storage)
 const outcomes = new OutcomeRecorder({
   storage,
   clock,
-  ...(leaderboard ? { onStatsChanged: () => leaderboard.notifyStatsChanged() } : {})
+  ...(leaderboard ? { onStatsChanged: () => leaderboard.notifyStatsChanged() } : {}),
+  onRatedGame: (game) => leagueModule?.rated(game)
 });
 // Opcionālā autentifikācija: gan SqliteStorage, gan PostgresStorage implementē
 // AuthStore, tāpēc abos režīmos pieejama. Anonīmā spēle to neizmanto.

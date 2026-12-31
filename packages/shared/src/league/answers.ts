@@ -4,7 +4,8 @@
  *
  *   GET  /league/me             `myLeagueSchema`       the own level, week and day
  *   GET  /league/group          `leagueGroupSchema`    the own group of this week, from the first game of the week on
- *   GET  /league/player/<key>   `leaguePlayerSchema`   what everybody may know of a player
+ *   GET  /league/player/<key>   `leaguePlayerSchema`   what the asker may know of a player
+ *   GET  /league/rating?match=  `gameRatingSchema`     how a game in a room of Domino Poker has moved the own rating
  *   POST /league/seen           `sawWeekSchema`        `sawAnswerSchema`: the page has shown `closed` of `/league/me`
  *
  * What is refused comes as `{ error }`: 400 `invalid_input`, 401 `unauthorized`, 404 `not_found`, 429 `rate_limited`.
@@ -58,6 +59,10 @@ const prize = z.object({ done: z.int().nonnegative(), days: z.int().min(1), earn
 /** One of the two numbers of a level that count: so many points are needed, and so many of them the player still lacks. */
 const goal = z.object({ at: points, missing: points });
 
+/** The rating after something, and by how much that has moved it: what a player sees, in whole points and within the limit of the week. */
+const ratingMove = z.object({ now: z.int(), change: z.int() });
+export type RatingMove = z.infer<typeof ratingMove>;
+
 /** What a week that is over was for the player. */
 const weekResultSchema = z.object({
   week,
@@ -77,7 +82,7 @@ const weekResultSchema = z.object({
   /** The weeks that the player has ended on the highest level, with this one: 1 is the first time in their life. 0: this one was not such a week. */
   topWeeks: z.int().nonnegative(),
   /** After that week, and what the week has changed. `null`: nothing could. */
-  rating: z.object({ now: z.int(), change: z.int() }).nullable()
+  rating: ratingMove.nullable()
 });
 export type LeagueWeekResult = z.infer<typeof weekResultSchema>;
 
@@ -167,10 +172,17 @@ export const RATING_LINE_WEEKS = 12;
 export const leaguePlayerSchema = z.object({
   /** `null`: they have never played in the league. */
   league: z.object({ level, bestLevel: level }).nullable(),
-  /** `weeks`: the rating after each of the last `RATING_LINE_WEEKS` in which something could move it, the earliest first. `null`: nothing ever has. */
+  /** `weeks`: the rating after each of the last `RATING_LINE_WEEKS` in which something could move it, the earliest first. `null`: nothing ever has, or they keep their statistics to themselves and somebody else asks. */
   rating: z.object({ now: z.int(), weeks: z.array(z.object({ week, rating: z.int() })) }).nullable()
 });
 export type LeaguePlayerCard = z.infer<typeof leaguePlayerSchema>;
+
+/**
+ * `null`: the match has not moved the rating of who asks. It did not count, they did not play in it, there is none, or it ended on a
+ * Monday before the week was closed and counts a little later. Which of these it is, is not said.
+ */
+export const gameRatingSchema = z.object({ rating: ratingMove.nullable() });
+export type GameRating = z.infer<typeof gameRatingSchema>;
 
 /** `week`: that of `closed`. What was closed since then stays to be seen. */
 export const sawWeekSchema = z.strictObject({ week });

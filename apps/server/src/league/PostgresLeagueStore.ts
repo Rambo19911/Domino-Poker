@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { avatarOf, integer, personColumns } from "../cup/cupRows.js";
 import { CONNECT_TIMEOUT_MS, QUERY_TIMEOUT_MS } from "../cup/PostgresCupStore.js";
+import type { RatedGame } from "../storage/OutcomeRecorder.js";
 import { layCoins } from "../storage/ParcelStore.js";
 import { openPool } from "../storage/pgPool.js";
 import { inTransaction } from "../storage/PostgresStorage.js";
@@ -15,6 +16,7 @@ import {
   dayScore,
   type BotDay,
   type Closing,
+  type Counting,
   type DayBots,
   type FinishedRun,
   type GroupMember,
@@ -35,7 +37,9 @@ import {
  *
  * The locks are taken in one order: the week, then accounts ascending, then their rows. Joining and
  * closing hold the week, so the draw of a group sees all who came before, and a closing sees a week
- * nobody can enter any more. The deletion of an account takes the account before its rows as well.
+ * nobody can enter any more. A game in the rooms that moves ratings holds it too: so neither another one
+ * nor a closing reads a rating that is about to change. The deletion of an account takes the account
+ * before its rows as well.
  */
 
 const POOL_SIZE = 4;
@@ -150,6 +154,12 @@ const endedRow = z
 const playerRow = z
   .object({ user_id: z.string(), level: integer.nullable(), best_level: integer.nullable() })
   .transform(({ user_id: userId, level, best_level: bestLevel }) => ({ userId, league: level === null || bestLevel === null ? null : { level, bestLevel } }));
+
+const accountRow = z.object({ id: z.string() }).transform((row) => row.id);
+const moveRow = z.object({ rating_before: integer, rating_after: integer }).transform((row): league.RatingMove => ({ now: row.rating_after, change: row.rating_after - row.rating_before }));
+/** A seat of somebody with an account; without a `place` when that is not in the database. */
+const seatRow = z.object({ userId: z.string(), place: z.number().int().nullable(), hasLeft: z.boolean() });
+const keptGameRow = z.object({ match_id: z.string(), finished_at: integer, seats: z.array(seatRow) });
 
 /** The account's entry in the week, and whether its own game of today is over. `$1` account, `$2` week, `$3` today. */
 const ME_SQL = `
@@ -307,7 +317,7 @@ export class PostgresLeagueStore implements LeagueStore {
     );
   }
 
-  async playerOf(key: PublicKey): Promise<PlayerRecord | undefined> {
+  async playerOf(key: PublicKey, askedBy: string): Promise<PlayerRecord | undefined> {
     const [player] = await read(
       this.pool,
       playerRow,
@@ -315,11 +325,30 @@ export class PostgresLeagueStore implements LeagueStore {
       [key]
     );
     if (player === undefined) return undefined;
-    const ratings = await read(this.pool, ratingRow, `SELECT user_id, week, before, online, league FROM rating_weeks WHERE user_id = $1 ORDER BY week DESC LIMIT $2`, [
-      player.userId,
-      league.RATING_LINE_WEEKS
-    ]);
+    const ratings = await read(
+      this.pool,
+      ratingRow,
+      `SELECT user_id, week, before, online, league FROM rating_weeks
+        WHERE user_id = $1 AND (user_id = $3 OR NOT EXISTS (SELECT 1 FROM user_profile p WHERE p.user_id = $1 AND NOT p.public_stats))
+        ORDER BY week DESC LIMIT $2`,
+      [player.userId, league.RATING_LINE_WEEKS, askedBy]
+    );
     return { league: player.league, ratings };
+  }
+
+  countGame(game: RatedGame): Promise<Counting> {
+    return inTransaction(this.pool, (client) => countIn(client, game));
+  }
+
+  async uncountedGames(from: number, to: number): Promise<readonly RatedGame[]> {
+    const kept = await read(this.pool, keptGameRow, UNCOUNTED_SQL, [from, to]);
+    return kept
+      .filter(({ seats }) => seats.every(({ place, hasLeft }) => hasLeft || place !== null))
+      .map(({ match_id: matchId, finished_at: endedAt, seats }) => ({ matchId, endedAt, seats: seats.map(({ userId, place, hasLeft }) => ({ userId, place: hasLeft ? null : place })) }));
+  }
+
+  async ratingInGame(userId: string, matchId: string): Promise<league.RatingMove | undefined> {
+    return (await read(this.pool, moveRow, `SELECT rating_before, rating_after FROM rating_games WHERE match_id = $1 AND user_id = $2`, [matchId, userId]))[0];
   }
 
   async markOff(from: number, to: number): Promise<void> {
@@ -374,10 +403,7 @@ async function takePlace(client: Db, week: string, userId: string, now: number):
 
 /** Holds the week, and gives its bands; `undefined` when it can not be entered yet. Later weeks are made by the closing of the one before. */
 async function holdWeek(client: Db, week: string): Promise<readonly league.Band[] | undefined> {
-  await client.query(
-    `INSERT INTO league_weeks (week, state, bands) SELECT $1, 'open', $2 WHERE NOT EXISTS (SELECT 1 FROM league_weeks) ON CONFLICT (week) DO NOTHING`,
-    [week, JSON.stringify(league.bandsOf(league.LEAGUE_LEVELS.map(() => 0)))]
-  );
+  await makeFirstWeek(client, week);
   const [held] = await read(
     client,
     openWeekRow,
@@ -385,6 +411,14 @@ async function holdWeek(client: Db, week: string): Promise<readonly league.Band[
     [week]
   );
   return held?.bands;
+}
+
+/** When there is no week at all. */
+async function makeFirstWeek(client: Db, week: string): Promise<void> {
+  await client.query(
+    `INSERT INTO league_weeks (week, state, bands) SELECT $1, 'open', $2 WHERE NOT EXISTS (SELECT 1 FROM league_weeks) ON CONFLICT (week) DO NOTHING`,
+    [week, JSON.stringify(league.bandsOf(league.LEAGUE_LEVELS.map(() => 0)))]
+  );
 }
 
 /** Where the account stands; who has never played begins on level 1. */
@@ -461,7 +495,8 @@ async function closeOldest(client: Db, now: number): Promise<Closing> {
   const closed = league.closeWeek({ players, playable, bands });
   await writeEntries(client, week, players, closed.entries);
   await writeStandings(client, closed.players, now);
-  if (playable) await writeRatings(client, ratingsAfter(week, players, await latestRatings(client, players)));
+  const people = players.filter(({ entry }) => entry !== null).map(({ userId }) => userId);
+  if (playable) await writeRatings(client, ratingsAfter(week, players, await latestRatings(client, people)));
   await client.query(`INSERT INTO league_weeks (week, state, bands) VALUES ($1, 'open', $2) ON CONFLICT (week) DO NOTHING`, [next, JSON.stringify(closed.bands)]);
   await client.query(`UPDATE league_weeks SET state = 'closed', closed_at = $2, absent_fall = $3 WHERE week = $1`, [week, now, Number(playable)]);
   return { status: "closed", week };
@@ -506,12 +541,12 @@ function playersOf(standings: readonly Standing[], played: readonly Counted[]): 
   }));
 }
 
-async function latestRatings(client: Db, players: readonly league.LeaguePlayer[]): Promise<ReadonlyMap<string, league.RatingWeek>> {
+async function latestRatings(client: Db, accounts: readonly string[]): Promise<ReadonlyMap<string, league.RatingWeek>> {
   const latest = await read(
     client,
     ratingRow,
     `SELECT DISTINCT ON (user_id) user_id, week, before, online, league FROM rating_weeks WHERE user_id = ANY($1) ORDER BY user_id, week DESC`,
-    [players.filter(({ entry }) => entry !== null).map(({ userId }) => userId)]
+    [accounts]
   );
   return new Map(latest.map((rating) => [rating.userId, rating]));
 }
@@ -552,11 +587,11 @@ async function writeStandings(client: Db, players: readonly league.LeagueStandin
   );
 }
 
-/** The part of the league is set, not added to. */
+/** Whoever writes holds the week, and has read these rows since. */
 async function writeRatings(client: Db, ratings: readonly league.RatingWeek[]): Promise<void> {
   await client.query(
     `INSERT INTO rating_weeks (user_id, week, before, online, league) SELECT * FROM UNNEST($1::text[], $2::text[], $3::int[], $4::int[], $5::int[])
-     ON CONFLICT (user_id, week) DO UPDATE SET league = EXCLUDED.league`,
+     ON CONFLICT (user_id, week) DO UPDATE SET online = EXCLUDED.online, league = EXCLUDED.league`,
     [
       ratings.map(({ userId }) => userId),
       ratings.map(({ week }) => week),
@@ -566,6 +601,56 @@ async function writeRatings(client: Db, ratings: readonly league.RatingWeek[]): 
     ]
   );
 }
+
+async function countIn(client: Db, { matchId, endedAt, seats }: RatedGame): Promise<Counting> {
+  const ended = league.weekOf(endedAt);
+  await makeFirstWeek(client, ended);
+  // Also none when this has waited for a closing that has just ended: the game will be told again.
+  const [week] = await read(client, weekRow, `SELECT week FROM league_weeks WHERE state = 'open' ORDER BY week LIMIT 1 FOR UPDATE`, []);
+  if (week === undefined || week < ended) return "waits";
+  const before = await client.query(`SELECT 1 FROM rating_games WHERE match_id = $1 LIMIT 1`, [matchId]);
+  if (before.rows.length > 0) return "already";
+  const accounts = new Set(await read(client, accountRow, `SELECT id FROM users WHERE id = ANY($1) ORDER BY id FOR KEY SHARE`, [seats.map(({ userId }) => userId)]));
+  const latest = await latestRatings(client, [...accounts]);
+  const there = seats.filter(({ userId }) => accounts.has(userId)).map(({ userId, place }) => ({ place, rating: league.ratingInWeek(userId, week, latest.get(userId)) }));
+  const after = league.ratingAfterGame(there);
+  await writeRatings(client, after);
+  await client.query(
+    `INSERT INTO rating_games (match_id, user_id, week, delta, rating_before, rating_after)
+     SELECT $1, g.user_id, $2, g.delta, g.rating_before, g.rating_after FROM UNNEST($3::text[], $4::int[], $5::int[], $6::int[]) AS g (user_id, delta, rating_before, rating_after)`,
+    [
+      matchId,
+      week,
+      after.map(({ userId }) => userId),
+      after.map(({ online }, nr) => online - there[nr]!.rating.online),
+      there.map(({ rating }) => league.ratingOf(rating)),
+      after.map((rating) => league.ratingOf(rating))
+    ]
+  );
+  return "counted";
+}
+
+/**
+ * The results as the recorders of the rooms leave them. Only a match that counts has an outcome (`OutcomeRecorder`), so its rule is
+ * not asked again. The seat of a deleted account has no `userId` any more. `$1`, `$2`: from when to when the games ended.
+ */
+const UNCOUNTED_SQL = `
+  SELECT m.match_id, m.finished_at,
+         (SELECT COALESCE(json_agg(json_build_object(
+                   'userId', s ->> 'userId',
+                   'place', r.placement,
+                   'hasLeft', EXISTS (SELECT 1 FROM match_events e
+                                       WHERE e.match_id = m.match_id AND e.event_json ->> 'type' = 'PLAYER_LEFT' AND e.event_json ->> 'playerId' = s ->> 'corePlayerId')
+                 ) ORDER BY s ->> 'seatIndex'), '[]')
+            FROM jsonb_array_elements(m.players_json) s
+            LEFT JOIN player_game_results r ON r.id = 'mp:' || m.match_id || ':' || (s ->> 'userId')
+           WHERE s ? 'userId') AS seats
+    FROM matches m
+   WHERE m.started_at BETWEEN $1 AND $2 AND m.finished_at <= $2
+     AND m.finished_at >= (SELECT EXTRACT(EPOCH FROM TO_DATE(MIN(week), 'YYYYMMDD')) * 1000 FROM league_weeks)
+     AND EXISTS (SELECT 1 FROM match_user_outcomes o WHERE o.match_id = m.match_id)
+     AND NOT EXISTS (SELECT 1 FROM rating_games g WHERE g.match_id = m.match_id)
+   ORDER BY m.finished_at, m.match_id`;
 
 /** So many prizes are laid ready in one transaction. */
 const PRIZES_AT_ONCE = 100;

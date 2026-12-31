@@ -1,6 +1,8 @@
 import type { GameToPlay } from "@domino-poker/core/multiplayer";
 import { league, type PublicKey } from "@domino-poker/shared";
 
+import type { RatedGame } from "../storage/OutcomeRecorder.js";
+
 /**
  * What the database keeps of the weekly league (`PostgresLeagueStore`).
  *
@@ -141,11 +143,11 @@ export interface LeagueCareer {
   readonly missed: readonly string[];
 }
 
-/** What others may know of an account. */
+/** What one account may know of another, or of itself. */
 export interface PlayerRecord {
   /** `null`: it has never played. */
   readonly league: { readonly level: number; readonly bestLevel: number } | null;
-  /** The latest first, as many as the line of a rating shows. */
+  /** The latest first, as many as the line of a rating shows. None when the account keeps its statistics to itself and another one asks. */
   readonly ratings: readonly league.RatingWeek[];
 }
 
@@ -156,6 +158,9 @@ export type Closing =
   | { readonly status: "waits"; readonly days: readonly Pick<LeagueDay, "groupId" | "day">[] }
   /** Levels, places, prizes, ratings and the next week are written. The prizes are not paid yet. */
   | { readonly status: "closed"; readonly week: string };
+
+/** `already`: it had counted before. `waits`: the week it ended in is not open yet, for the one before it is not closed. Nothing was written then. */
+export type Counting = "counted" | "already" | "waits";
 
 export interface LeagueStore {
   /** The place in the week of `now`, given with the first call. The very first one of all makes the week too. */
@@ -186,7 +191,19 @@ export interface LeagueStore {
   /** The account has seen this closed week and all before it. A week that is not closed changes nothing, nor does one before the last it has seen. */
   sawWeek(userId: string, week: string): Promise<void>;
   /** `undefined`: no account has this key. */
-  playerOf(key: PublicKey): Promise<PlayerRecord | undefined>;
+  playerOf(key: PublicKey, askedBy: string): Promise<PlayerRecord | undefined>;
+  /**
+   * Moves the ratings of who played in the game: once, however often and by whatever server it is told. When its week is closed by
+   * then, it counts in the open one. Accounts that are deleted are left out, and the others are compared without them.
+   */
+  countGame(game: RatedGame): Promise<Counting>;
+  /**
+   * The games that ended from `from` to `to` and have not counted, with all their results in the database. None from before the
+   * first week of the league.
+   */
+  uncountedGames(from: number, to: number): Promise<readonly RatedGame[]>;
+  /** What the game has moved for the account; `undefined`: nothing, or there was no such game. */
+  ratingInGame(userId: string, matchId: string): Promise<league.RatingMove | undefined>;
   /** The league was off from `from` to `to`, or for a part of it: the open weeks of this time could not be played, and nobody falls for them. */
   markOff(from: number, to: number): Promise<void>;
   /** Closes the oldest week that is over: all of it, or nothing. Called again until it says `nothing`. */

@@ -11,7 +11,8 @@ import { publicKeyOf } from "../cup/keys.js";
 
 const ORIGIN = "http://localhost:3000";
 const HOUR = 3_600_000;
-const ROUTES = ["GET me", "GET group", `GET player/${publicKeyOf("bob")}`, "POST seen"] as const;
+const MATCH = "5c9f1f8e-0f0e-4c57-9d0f-6f1f4c0a7b11";
+const ROUTES = ["GET me", "GET group", `GET player/${publicKeyOf("bob")}`, "POST seen", `GET rating?match=${MATCH}`] as const;
 const GROUP: league.LeagueGroupTable = { week: "20270111", today: "20270112", rows: [{ kind: "bot", bot: "medium", today: { state: "hidden" }, points: 0 }] };
 
 let now: number;
@@ -27,6 +28,7 @@ beforeEach(async () => {
     mine: vi.fn(async () => ({ status: "counting" as const })),
     group: vi.fn(async () => GROUP),
     player: vi.fn(async () => ({ league: null, rating: null })),
+    rating: vi.fn(async () => ({ rating: null })),
     saw: vi.fn(async () => undefined)
   };
   const auth = { resolveToken: async (token: string) => (token === "stale" ? undefined : ({ id: `id of ${token}` } as never)) };
@@ -67,6 +69,14 @@ it("the account is that of the token, and a week that is none is not taken", asy
     expect(await answer(await send("POST seen", "eve", body)), body).toEqual([400, { error: "invalid_input" }]);
   }
   expect(pages.saw).toHaveBeenCalledTimes(1);
+});
+
+it("a card and a game are asked for in the name of the account, and what can be no game is not looked for", async () => {
+  await send(ROUTES[2], "ann");
+  expect(await answer(await send(ROUTES[4], "ann"))).toEqual([200, { rating: null }]);
+  expect([pages.player.mock.calls, pages.rating.mock.calls]).toEqual([[["id of ann", publicKeyOf("bob")]], [["id of ann", MATCH]]]);
+  for (const query of ["", "?match=", "?match=room-1", `?match=${MATCH}%00`, `?game=${MATCH}`]) expect(await answer(await send(`GET rating${query}`, "ann")), query).toEqual([400, { error: "invalid_input" }]);
+  expect(pages.rating).toHaveBeenCalledTimes(1);
 });
 
 it("a field that the answer does not name stays on the server, wherever it stands", async () => {
