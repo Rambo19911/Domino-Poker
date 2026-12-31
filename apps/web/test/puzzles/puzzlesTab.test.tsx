@@ -37,10 +37,10 @@ const wheel = (): WheelView => ({ day: "20261231", earned: 1, used: spin == null
 const tree: TreeView = { step: 0, playedDays: 0, waiting: [], playedToday: false };
 
 async function serve(url: string, init: RequestInit = {}): Promise<Response> {
-  const { pathname } = new URL(url);
+  const { pathname, search } = new URL(url);
   const { method = "GET", body } = init;
   if (method === "POST" && pathname.startsWith("/daily/puzzles")) await holds;
-  const reply = server.reply(method, pathname, body == null ? undefined : JSON.parse(String(body)));
+  const reply = server.reply(method, pathname + search, body == null ? undefined : JSON.parse(String(body)));
   if (reply !== null) {
     if (isCut) throw new TypeError("cut off");
     return Response.json(reply.body, { status: reply.status });
@@ -270,6 +270,7 @@ describe("a day of three puzzles", () => {
     const rules = screen.getByRole("dialog", { name: "Rules" });
     expect(rules.textContent).toContain("Every day at 00:00 UTC there are 3 new puzzles");
     expect(rules.textContent).toContain("After the last answer 1,000 coins are paid");
+    expect(rules.textContent).toContain("100 right answers to daily puzzles earn the title The Solver. Practice does not count.");
     act(() => void fireEvent.keyDown(document.activeElement!, { key: "Escape" }));
     await pass(300);
     expect(screen.queryByRole("dialog", { name: "Rules" })).toBeNull();
@@ -311,6 +312,162 @@ describe("what counts", () => {
     server.choices.set(1, 2).set(2, 0).set(3, 1);
     await openPuzzles();
     expect(lines()).toEqual([null, "Right: 3 of 3Best run: 1 day with all three right"]);
+  });
+});
+
+describe("practice", () => {
+  const SEVEN = PUZZLES.seven.question.id;
+  const BELOW = PUZZLES.below.question.id;
+  const PLACE = "domino-poker-practised";
+  const button = (name: string) => daily().queryByRole("button", { name });
+  const begin = () => press(button("Practice"));
+  const questions = () => server.asked.filter((asked) => asked.includes("/practice"));
+  const isDone = () => told()?.startsWith("+1,000");
+
+  beforeEach(() => void server.choices.set(1, 2).set(2, 0).set(3, 1));
+
+  it("is offered on the finished day alone, and said to bring no coins", async () => {
+    await openPuzzles();
+    expect([button("Practice") !== null, daily().queryByText("No coins") !== null, questions()]).toEqual([true, true, []]);
+    cleanup();
+    server.choices.delete(3);
+    await openPuzzles();
+    expect(button("Practice")).toBeNull();
+  });
+
+  it("goes on without an end, without the day's marks, what counts and coins, and back to the finished day", async () => {
+    await openPuzzles();
+    await begin();
+    expect([told(), daily().queryByRole("img", { name: /answered/u }), document.querySelector(".pzCounts"), daily().queryByText("No coins") !== null]).toEqual(["What to play?", null, null, true]);
+    await choose("0-1");
+    expect(told()).toBe("There was a better one");
+    expect(document.querySelector(".pzReason")!.textContent).not.toBe("");
+    await press(next());
+    expect(told()).toBe("What to play?");
+    await choose("4-4");
+    expect(told()).toBe("The best choice");
+    await press(next());
+    expect(questions()).toEqual(["GET /daily/puzzles/practice", "POST /daily/puzzles/practice", `GET /daily/puzzles/practice?after=${SEVEN}`, "POST /daily/puzzles/practice", `GET /daily/puzzles/practice?after=${BELOW}`]);
+    await press(button("Back"));
+    expect([isDone(), marks(), document.querySelector(".pzCounts")!.textContent, purse()]).toEqual([true, "3 of 3 answered: Right, Right, Right", "Right: 3 of 3Best run: 1 day with all three right", 100_000]);
+    expect(soundEffects.play).not.toHaveBeenCalledWith("coinClaim");
+  });
+
+  it("does not begin the next visit with the puzzle of the last one, unless it was left without an answer", async () => {
+    await openPuzzles();
+    await begin();
+    await choose("0-1");
+    cleanup();
+    await openPuzzles();
+    await begin();
+    expect(questions().at(-1)).toBe(`GET /daily/puzzles/practice?after=${SEVEN}`);
+    cleanup();
+    await openPuzzles();
+    await begin();
+    expect(questions().at(-1)).toBe(`GET /daily/puzzles/practice?after=${SEVEN}`);
+  });
+
+  it("begins at the first one where the browser has kept something else", async () => {
+    localStorage.setItem(PLACE, "seven");
+    await openPuzzles();
+    await begin();
+    expect([told(), questions()]).toEqual(["What to play?", ["GET /daily/puzzles/practice"]]);
+  });
+
+  it("goes on also where the browser keeps nothing", async () => {
+    await openPuzzles();
+    await begin();
+    await choose("0-1");
+    localStorage.removeItem(PLACE);
+    await press(next());
+    expect(questions().at(-1)).toBe(`GET /daily/puzzles/practice?after=${SEVEN}`);
+  });
+
+  it("at midnight has the puzzle on the stage answered first, and then the new day is there", async () => {
+    await openPuzzles();
+    await begin();
+    server.turnTo([PUZZLES.two, PUZZLES.follow, PUZZLES.twice]);
+    // On another device it has been begun already.
+    server.choices.set(1, 0);
+    await pass(HALF_A_DAY + 100);
+    expect([told(), button("2-2") !== null]).toEqual(["What to play?", true]);
+    await choose("2-2");
+    expect([told(), next()]).toEqual(["The best choice", null]);
+    await press(button("Continue"));
+    expect([told(), marks()]).toEqual(["What to play?", "1 of 3 answered: Right"]);
+  });
+
+  it("goes back to the day when its puzzle is not open any more", async () => {
+    await openPuzzles();
+    await begin();
+    server.practice = [];
+    server.turnTo([PUZZLES.seven, PUZZLES.follow, PUZZLES.twice]);
+    await choose("2-2");
+    await pass(100);
+    expect([told(), marks(), daily().queryByRole("alert")]).toEqual(["What to play?", "0 of 3 answered", null]);
+  });
+
+  it("says when a puzzle or an answer did not come, and can be tried again", async () => {
+    await openPuzzles();
+    isCut = true;
+    await begin();
+    expect([isDone(), daily().getByRole("alert").textContent]).toEqual([true, "The puzzles could not be loaded."]);
+    isCut = false;
+    await begin();
+    isCut = true;
+    await choose("2-2");
+    expect([told(), daily().getByRole("alert").textContent]).toEqual(["What to play?", "Your answer was not saved. Try again."]);
+    isCut = false;
+    let answers = (): void => undefined;
+    holds = new Promise((resolve) => (answers = resolve));
+    await choose("2-2");
+    expect(daily().queryByRole("alert"), "asked again").toBeNull();
+    answers();
+    await pass(10);
+    expect([told(), daily().queryByRole("alert")]).toEqual(["The best choice", null]);
+    isCut = true;
+    await press(next());
+    expect([told(), daily().getByRole("alert").textContent]).toEqual(["The best choice", "The puzzles could not be loaded."]);
+    isCut = false;
+    await press(next());
+    expect([told(), daily().queryByRole("alert")]).toEqual(["What to play?", null]);
+  });
+
+  it("says it too when the server has none for practice", async () => {
+    server.practice = [];
+    await openPuzzles();
+    await begin();
+    expect([isDone(), daily().getByRole("alert").textContent]).toEqual([true, "The puzzles could not be loaded."]);
+  });
+
+  it("goes with the switch, also when only the server's refusal tells of it", async () => {
+    await openPuzzles();
+    await begin();
+    server.isOn = false;
+    await choose("2-2");
+    await pass(100);
+    expect(tabs()).toEqual(["Tasks", "Wheel", "Tree"]);
+  });
+
+  it("does not come back with an answer that was on its way when the player left", async () => {
+    await openPuzzles();
+    await begin();
+    const comes = late("POST");
+    await choose("2-2");
+    await press(button("Back"));
+    comes();
+    await pass(100);
+    expect(isDone()).toBe(true);
+  });
+
+  it("leads the keyboard to its first tile, and back to the finished day", async () => {
+    await openPuzzles();
+    button("Practice")!.focus();
+    await begin();
+    expect(document.activeElement!.getAttribute("aria-label")).toBe("0-1");
+    button("Back")!.focus();
+    await press(button("Back"));
+    expect(document.activeElement!.getAttribute("role")).toBe("status");
   });
 });
 

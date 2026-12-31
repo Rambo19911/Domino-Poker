@@ -35,6 +35,7 @@ export const no = {
   newIn: "Nye nøtter om {time}",
   practice: "Øving",
   practiceNoCoins: "Ingen mynter",
+  back: "Tilbake",
   logIn: "Logg inn for å løse nøtter",
   alreadyAnswered: "Du har allerede svart på denne nøtten.",
   failed: "Svaret ditt ble ikke lagret. Prøv igjen.",
@@ -46,5 +47,6 @@ export const no = {
   rulesPlace: "En plass på tabellen krever {need} runder i løpet av uken. En runde i et fullført parti teller når spilleren er med fra meldingen til siste brikke. Hvis spilleren forlater partiet tidligere, teller likevel poengene som allerede er tapt i runden. Jo færre runder, desto nærmere ligger tallet gjennomsnittet for alle spillere.",
   rulesWeek: "En uke varer fra mandag kl. {clock} UTC til neste mandag. Tabellen for uken er endelig tirsdagen etter.",
   rulesPuzzles: "Hver dag kl. {clock} UTC kommer det {count} nye nøtter, de samme for alle. Det første svaret på en nøtt teller. Etter det siste svaret utbetales {coins} mynter, enten svarene er riktige eller feil.",
-  rulesBest: "Den beste brikken er den som gir flest poeng i gjennomsnitt, sammenlignet med de andre spillerne, når runden spilles videre derfra mange ganger. Øving har andre nøtter og gir ingen mynter."
+  rulesBest: "Den beste brikken er den som gir flest poeng i gjennomsnitt, sammenlignet med de andre spillerne, når runden spilles videre derfra mange ganger. Øving har andre nøtter og gir ingen mynter.",
+  rulesTitle: "{right} riktige svar på daglige nøtter gir tittelen The Solver. Øving teller ikke."
 } as const satisfies AnalystMessages;

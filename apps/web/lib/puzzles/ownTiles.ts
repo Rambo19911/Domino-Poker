@@ -1,7 +1,7 @@
 import { tileEquals, tileKey, type DominoTile } from "@domino-poker/core";
 
 import { columnsOf, onColumn, type Column, type Spot, type Stage } from "./layout";
-import { heldTiles, toldTiles, type DayPuzzle, type HeldTile, type ToldTile } from "./puzzleView";
+import { heldTiles, toldTiles, type AskedPuzzle, type HeldTile, type ToldTile } from "./puzzleView";
 import { RISE_MS, type Phase } from "./usePhase";
 
 /** One of the player's tiles at this moment. */
@@ -18,7 +18,7 @@ export interface OwnTile {
 }
 
 /** In the order of the hand, whatever the moment: a tile that changed its place in the page would jump, and lose the keyboard. */
-export function ownTiles({ decision, answer }: DayPuzzle, phase: Phase, stage: Stage): OwnTile[] {
+export function ownTiles({ decision, answer }: AskedPuzzle, phase: Phase, stage: Stage): OwnTile[] {
   const held = heldTiles(decision);
   const spots = stage.handSpots(held.map(canPlay));
   const asked = held.map((one, nth): OwnTile => ({ key: tileKey(one.tile), ...one, at: spots[nth]!, told: null }));

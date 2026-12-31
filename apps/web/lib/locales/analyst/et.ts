@@ -35,6 +35,7 @@ export const et = {
   newIn: "Uute mõistatusteni {time}",
   practice: "Harjutamine",
   practiceNoCoins: "Ilma müntideta",
+  back: "Tagasi",
   logIn: "Logi sisse, et mõistatusi lahendada",
   alreadyAnswered: "Oled sellele mõistatusele juba vastanud.",
   failed: "Sinu vastust ei salvestatud. Proovi uuesti.",
@@ -46,5 +47,6 @@ export const et = {
   rulesPlace: "Edetabelis koha saamiseks on nädalas vaja {need} ringi. Lõpetatud mängu ring läheb arvesse, kui mängija püsib mängus pakkumisest viimase kivini. Kui mängija lahkub varem, lähevad selles ringis juba kaotatud punktid siiski arvesse. Mida vähem ringe, seda lähemal on näitaja kõigi mängijate keskmisele.",
   rulesWeek: "Nädal kestab esmaspäevast kell {clock} UTC kuni järgmise esmaspäevani. Selle nädala edetabel on lõplik järgneval teisipäeval.",
   rulesPuzzles: "Iga päev kell {clock} UTC ilmub {count} uut mõistatust, mis on kõigile samad. Mõistatuse puhul läheb arvesse esimene vastus. Pärast viimast vastust makstakse {coins} münti olenemata sellest, kas vastused on õiged või valed.",
-  rulesBest: "Parim kivi on see, mis toob teiste mängijatega võrreldes keskmiselt kõige rohkem punkte, kui ringi sealt palju kordi edasi mängitakse. Harjutamises on teised mõistatused ja münte ei anta."
+  rulesBest: "Parim kivi on see, mis toob teiste mängijatega võrreldes keskmiselt kõige rohkem punkte, kui ringi sealt palju kordi edasi mängitakse. Harjutamises on teised mõistatused ja münte ei anta.",
+  rulesTitle: "{right} õiget vastust päevamõistatustele annab tiitli The Solver. Harjutamine arvesse ei lähe."
 } as const satisfies AnalystMessages;

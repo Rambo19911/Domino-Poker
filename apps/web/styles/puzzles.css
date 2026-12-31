@@ -470,6 +470,29 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The way into practice stands at the foot, as the day's own button does. */
+.pzPractice {
+  display: grid;
+  gap: 6px;
+  margin-top: auto;
+  text-align: center;
+}
+
+/* In practice this stands where the day has its marks. */
+.pzDay > p > :is(b, span) {
+  display: block;
+}
+
+.pzDay > p > b {
+  color: var(--text-primary);
+  font-size: 16px;
+}
+
+/* Its word ends where the numbers above it end. */
+.pzDay > .uiButton {
+  margin: 0 calc(-1 * var(--space-4)) 0 auto;
+}
+
 /* --- Its tab --- */
 
 /* Something waits on it (daily.css). */
@@ -497,6 +520,10 @@
 
   .pzPay {
     margin-left: 0;
+  }
+
+  .pzDay > .uiButton {
+    margin: 0;
   }
 
   .scenePane.pzPane {
@@ -584,8 +611,9 @@
     min-height: 140px;
   }
 
-  /* What counts is seen on the finished day. */
-  .pzSide:not(:has(> [data-prize])) > .pzCounts,
+  /* What counts would push the way into practice out of sight. */
+  .pzSide > .pzCounts,
+  .pzPractice > p,
   .pzSide:has(> .dailyMainButton) > :is(.pzDay, .pzPaid) {
     display: none;
   }

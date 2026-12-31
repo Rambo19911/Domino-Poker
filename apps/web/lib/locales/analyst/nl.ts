@@ -35,6 +35,7 @@ export const nl = {
   newIn: "Nieuwe puzzels over {time}",
   practice: "Oefenen",
   practiceNoCoins: "Geen munten",
+  back: "Terug",
   logIn: "Log in om puzzels op te lossen",
   alreadyAnswered: "Je hebt deze puzzel al beantwoord.",
   failed: "Je antwoord is niet opgeslagen. Probeer het opnieuw.",
@@ -46,5 +47,6 @@ export const nl = {
   rulesPlace: "Voor een plaats op de ranglijst zijn {need} rondes in de week nodig. Een ronde van een uitgespeeld potje telt mee als de speler van het bod tot de laatste steen blijft. Als de speler eerder vertrekt, tellen de punten die in die ronde al zijn verloren toch mee. Hoe minder rondes, hoe dichter het getal bij het gemiddelde van alle spelers ligt.",
   rulesWeek: "Een week loopt van maandag {clock} UTC tot de volgende maandag. De ranglijst van die week is op de dinsdag erna definitief.",
   rulesPuzzles: "Elke dag om {clock} UTC zijn er {count} nieuwe puzzels, voor iedereen dezelfde. Het eerste antwoord op een puzzel telt. Na het laatste antwoord worden er {coins} munten uitbetaald, of de antwoorden nu goed of fout zijn.",
-  rulesBest: "De beste steen is de steen die gemiddeld de meeste punten oplevert, vergeleken met de andere spelers, wanneer de ronde vanaf dat punt vele malen wordt uitgespeeld. Oefenen heeft andere puzzels en levert geen munten op."
+  rulesBest: "De beste steen is de steen die gemiddeld de meeste punten oplevert, vergeleken met de andere spelers, wanneer de ronde vanaf dat punt vele malen wordt uitgespeeld. Oefenen heeft andere puzzels en levert geen munten op.",
+  rulesTitle: "{right} goede antwoorden op dagelijkse puzzels leveren de titel The Solver op. Oefenen telt niet mee."
 } as const satisfies AnalystMessages;

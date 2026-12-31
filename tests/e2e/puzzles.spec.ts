@@ -1,6 +1,7 @@
 import type { DailyRewards } from "@domino-poker/shared";
 import { expect, type Page } from "@playwright/test";
 
+import { analystTexts } from "../../apps/web/lib/analyst/texts";
 import { dailyTexts } from "../../apps/web/lib/daily/texts";
 import type { Locale } from "../../apps/web/lib/i18n";
 import { keyOf } from "../../apps/web/test/publicKey";
@@ -31,8 +32,8 @@ async function visit(page: Page, server: PuzzleServer, account: { language: Loca
   await page.route((url) => Number(url.port) === serverPort, async (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
-    const path = new URL(request.url()).pathname;
-    const reply = server.reply(request.method(), path, request.postDataJSON());
+    const { pathname: path, search } = new URL(request.url());
+    const reply = server.reply(request.method(), path + search, request.postDataJSON());
     const body = reply === null ? answers()[path] : reply.body;
     return route.fulfill({ status: reply?.status ?? (body === undefined ? 404 : 200), headers: CORS, json: body ?? { error: "not_found" } });
   });
@@ -101,6 +102,53 @@ for (const { what, viewport, hasTouch } of [
       await expect(purse(page)).toContainText("101,000");
       expect(server.coins).toBe(101_000);
     });
+  });
+}
+
+/** Where the words are longest, and where there is the least room for them. */
+for (const { viewport, language } of [
+  { viewport: { width: 1366, height: 768 }, language: "de" },
+  { viewport: { width: 1920, height: 1080 }, language: "en" },
+  { viewport: { width: 390, height: 844 }, language: "hu" },
+  { viewport: { width: 360, height: 640 }, language: "lt" }
+] as const) {
+  test(`practice at ${viewport.width}x${viewport.height} in ${language}: from the finished day, one after the other, and back`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const server = new PuzzleServer();
+    server.choices.set(1, 2).set(2, 0).set(3, 1);
+    server.before = { answered: 177, right: 130, bestRun: 4 };
+    await visit(page, server, { language });
+    await open(page);
+    const text = analystTexts(language);
+    const window = daily(page);
+    const button = (name: string) => window.getByRole("button", { name, exact: true });
+    const stage = async () => (await window.locator(".pzScene").boundingBox())!;
+    /** Nothing lies over anything else in the words, and nothing is cut off at the side. */
+    const isInOrder = async (): Promise<void> => {
+      const parts = await window.locator(".pzSide > *").evaluateAll((all) => all.map((part) => part.getBoundingClientRect()).filter(({ height }) => height > 0).map(({ top, bottom }) => ({ top, bottom })));
+      for (const [n, { bottom }] of parts.slice(0, -1).entries()) expect(parts[n + 1]!.top, `part ${n + 2} of the words`).toBeGreaterThanOrEqual(bottom - 0.5);
+      expect(await window.locator(".dialogScroll").evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+    };
+
+    await expect(button(text("practice"))).toBeInViewport({ ratio: 1 });
+    await isInOrder();
+    await button(text("practice")).click();
+    await expect(told(page)).toHaveText(text("question"));
+    await expect(window.getByText(text("practiceNoCoins"))).toBeVisible();
+    await expect(window.locator(".spinMarks, .pzCounts")).toHaveCount(0);
+    await isInOrder();
+    const asked = await stage();
+    await window.locator(".pzBody[aria-label='2-2']").click();
+    await expect(button(text("next"))).toBeInViewport({ ratio: 1 });
+    expect(await stage()).toEqual(asked);
+    await button(text("next")).click();
+    await window.locator(".pzBody[aria-label='4-4']").click();
+    await button(text("next")).click();
+    await expect(told(page)).toHaveText(text("question"));
+    await button(text("back")).click();
+    await expect(told(page)).toContainText("+1");
+    await expect(window.locator(".spinMarks")).toBeVisible();
+    expect(server.coins).toBe(100_000);
   });
 }
 

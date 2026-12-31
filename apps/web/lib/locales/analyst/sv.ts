@@ -35,6 +35,7 @@ export const sv = {
   newIn: "Nya kluringar om {time}",
   practice: "Övning",
   practiceNoCoins: "Inga mynt",
+  back: "Tillbaka",
   logIn: "Logga in för att lösa kluringar",
   alreadyAnswered: "Du har redan svarat på den här kluringen.",
   failed: "Ditt svar sparades inte. Försök igen.",
@@ -46,5 +47,6 @@ export const sv = {
   rulesPlace: "En plats i tabellen kräver {need} ronder under veckan. En rond i ett slutfört parti räknas när spelaren stannar kvar från budet till sista brickan. Om spelaren lämnar tidigare räknas ändå de poäng som redan tappats i ronden. Ju färre ronder, desto närmare ligger siffran genomsnittet för alla spelare.",
   rulesWeek: "En vecka löper från måndag kl. {clock} UTC till nästa måndag. Veckans tabell är slutgiltig tisdagen därpå.",
   rulesPuzzles: "Varje dag kl. {clock} UTC kommer {count} nya kluringar, samma för alla. Det första svaret på en kluring räknas. Efter det sista svaret betalas {coins} mynt ut, oavsett om svaren är rätt eller fel.",
-  rulesBest: "Den bästa brickan är den som ger flest poäng i genomsnitt, jämfört med de andra spelarna, när ronden spelas vidare därifrån många gånger. Övning har andra kluringar och ger inga mynt."
+  rulesBest: "Den bästa brickan är den som ger flest poäng i genomsnitt, jämfört med de andra spelarna, när ronden spelas vidare därifrån många gånger. Övning har andra kluringar och ger inga mynt.",
+  rulesTitle: "{right} rätta svar på dagliga kluringar ger titeln The Solver. Övning räknas inte."
 } as const satisfies AnalystMessages;

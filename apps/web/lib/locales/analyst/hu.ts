@@ -35,6 +35,7 @@ export const hu = {
   newIn: "Új fejtörők {time} múlva",
   practice: "Gyakorlás",
   practiceNoCoins: "Nincs érme",
+  back: "Vissza",
   logIn: "Jelentkezz be a fejtörők megoldásához",
   alreadyAnswered: "Erre a fejtörőre már válaszoltál.",
   failed: "Nem sikerült elmenteni a válaszod. Próbáld újra.",
@@ -46,5 +47,6 @@ export const hu = {
   rulesPlace: "A táblázatba kerüléshez heti {need} kör szükséges. Egy befejezett játszma köre akkor számít, ha a játékos a bemondástól az utolsó kőig játékban marad. Ha a játékos korábban kilép, a körben már elveszített pontok akkor is számítanak. Minél kevesebb a kör, annál közelebb van az érték az összes játékos átlagához.",
   rulesWeek: "Egy hét hétfőn UTC szerint {clock}-tól a következő hétfőig tart. A hét táblázata az azt követő kedden válik véglegessé.",
   rulesPuzzles: "Minden nap UTC szerint {clock}-kor {count} új fejtörő jelenik meg, mindenki ugyanazokat kapja. Egy fejtörőnél az első válasz számít. Az utolsó válasz után {coins} érme jár, akár helyesek, akár hibásak a válaszok.",
-  rulesBest: "A legjobb kő az, amely a többi játékoshoz képest átlagosan a legtöbb pontot hozza, ha a kört innen sokszor továbbjátsszák. A Gyakorlásban más fejtörők vannak, és nem jár érme."
+  rulesBest: "A legjobb kő az, amely a többi játékoshoz képest átlagosan a legtöbb pontot hozza, ha a kört innen sokszor továbbjátsszák. A Gyakorlásban más fejtörők vannak, és nem jár érme.",
+  rulesTitle: "A napi fejtörőkre adott {right} helyes válaszért a The Solver cím jár. A Gyakorlás nem számít."
 } as const satisfies AnalystMessages;

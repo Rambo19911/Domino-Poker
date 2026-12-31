@@ -1,11 +1,12 @@
 import { puzzleSchema } from "@domino-poker/analyst/puzzleShape";
-import { answerPuzzleSchema, PUZZLE_COINS, puzzleAnsweredSchema, puzzleDaySchema, type PuzzleTally, type PuzzleTotals } from "@domino-poker/shared";
+import { answerPracticeSchema, answerPuzzleSchema, practicePuzzleSchema, PUZZLE_COINS, puzzleAnsweredSchema, puzzleDaySchema, puzzleIdSchema, type PuzzleTally, type PuzzleTotals } from "@domino-poker/shared";
 
 import { answered, PUZZLES, type Known } from "./puzzles";
 
 const DAY_MS = 86_400_000;
 const daySchema = puzzleDaySchema(puzzleSchema.shape);
 const answeredSchema = puzzleAnsweredSchema(puzzleSchema.shape);
+const practiceSchema = practicePuzzleSchema(puzzleSchema.shape);
 
 interface Reply {
   readonly status: number;
@@ -17,6 +18,8 @@ const refused = (status: number, error: string): Reply => ({ status, body: { err
 export class PuzzleServer {
   /** Those of today, in their order. None: an empty stock. */
   stock: readonly Known[] = [PUZZLES.follow, PUZZLES.two, PUZZLES.twice];
+  /** Those open for practice, in the order of their ids. */
+  practice: readonly Known[] = [PUZZLES.seven, PUZZLES.below];
   coins = 100_000;
   isOn = true;
   /** What the account has answered on the days before. */
@@ -37,12 +40,29 @@ export class PuzzleServer {
     this.choices.clear();
   }
 
-  /** `null`: it is not for the puzzles. */
+  /** `path`: with its question. `null`: it is not for the puzzles. */
   reply(method: string, path: string, body?: unknown): Reply | null {
-    if (path !== "/daily/puzzles" && path !== "/daily/puzzles/answer") return null;
+    const { pathname, searchParams } = new URL(path, "http://localhost");
+    const routes: Readonly<Record<string, () => Reply>> = {
+      "GET /daily/puzzles": () => ({ status: 200, body: this.today() }),
+      "POST /daily/puzzles/answer": () => this.answer(answerPuzzleSchema.parse(body)),
+      "GET /daily/puzzles/practice": () => this.nextToPractise(puzzleIdSchema.nullable().parse(searchParams.get("after"))),
+      "POST /daily/puzzles/practice": () => this.practise(answerPracticeSchema.parse(body))
+    };
+    const route = routes[`${method} ${pathname}`];
+    if (route === undefined) return null;
     this.asked.push(`${method} ${path}`);
-    if (!this.isOn) return refused(503, "switched_off");
-    return method === "GET" ? { status: 200, body: this.today() } : this.answer(answerPuzzleSchema.parse(body));
+    return this.isOn ? route() : refused(503, "switched_off");
+  }
+
+  private nextToPractise(after: string | null): Reply {
+    const next = this.practice.find(({ question }) => question.id > (after ?? "")) ?? this.practice[0];
+    return next === undefined ? refused(409, "no_puzzle") : { status: 200, body: practiceSchema.parse(next.question) };
+  }
+
+  private practise({ id, choice }: ReturnType<typeof answerPracticeSchema.parse>): Reply {
+    const known = this.practice.find(({ question }) => question.id === id);
+    return known === undefined ? refused(409, "no_puzzle") : { status: 200, body: practiceSchema.parse(answered(known, choice)) };
   }
 
   private today() {

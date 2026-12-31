@@ -35,6 +35,7 @@ export const pt = {
   newIn: "Novos enigmas em {time}",
   practice: "Treino",
   practiceNoCoins: "Sem moedas",
+  back: "Voltar",
   logIn: "Inicia sessão para resolver enigmas",
   alreadyAnswered: "Já respondeste a este enigma.",
   failed: "A tua resposta não foi guardada. Tenta outra vez.",
@@ -46,5 +47,6 @@ export const pt = {
   rulesPlace: "Um lugar na tabela exige {need} mãos na semana. Uma mão de uma partida terminada conta quando o jogador permanece desde a aposta até à última peça. Se o jogador sair mais cedo, os pontos já perdidos nessa mão continuam a contar. Quanto menos mãos, mais o valor se aproxima da média de todos os jogadores.",
   rulesWeek: "Uma semana decorre de segunda-feira às {clock} UTC até à segunda-feira seguinte. A respetiva tabela fica definitiva na terça-feira seguinte.",
   rulesPuzzles: "Todos os dias, às {clock} UTC, há {count} novos enigmas, iguais para todos. A primeira resposta a um enigma é a que conta. Após a última resposta, são pagas {coins} moedas, estejam as respostas certas ou erradas.",
-  rulesBest: "A melhor peça é a que dá mais pontos em média, face aos outros jogadores, quando a mão é jogada até ao fim muitas vezes a partir desse ponto. O Treino tem outros enigmas e não dá moedas."
+  rulesBest: "A melhor peça é a que dá mais pontos em média, face aos outros jogadores, quando a mão é jogada até ao fim muitas vezes a partir desse ponto. O Treino tem outros enigmas e não dá moedas.",
+  rulesTitle: "{right} respostas certas nos enigmas diários dão o título The Solver. O Treino não conta."
 } as const satisfies AnalystMessages;

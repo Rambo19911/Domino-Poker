@@ -36,6 +36,7 @@ export const cs = {
   newIn: "Nové úlohy za {time}",
   practice: "Trénink",
   practiceNoCoins: "Bez mincí",
+  back: "Zpět",
   logIn: "Přihlaste se pro řešení úloh",
   alreadyAnswered: "Tuto úlohu už máte zodpovězenou.",
   failed: "Vaše odpověď se neuložila. Zkuste to znovu.",
@@ -47,5 +48,6 @@ export const cs = {
   rulesPlace: "Pro umístění v tabulce je potřeba {need} kol za týden. Kolo dokončené hry se počítá, pokud hráč zůstane od sázky až po poslední kámen. Pokud odejde dříve, body, které v tomto kole už ztratil, se přesto počítají. Čím méně kol, tím je číslo v tabulce blíže průměru všech hráčů.",
   rulesWeek: "Týden trvá od pondělí {clock} UTC do dalšího pondělí. Tabulka za daný týden je konečná následující úterý.",
   rulesPuzzles: "Každý den v {clock} UTC jsou k dispozici {count} nové úlohy, stejné pro všechny. Počítá se první odpověď na úlohu. Po poslední odpovědi je vyplaceno {coins} mincí, ať jsou odpovědi správné, nebo špatné.",
-  rulesBest: "Nejlepší kámen je ten, který ve srovnání s ostatními hráči přináší v průměru nejvíce bodů, když se kolo z této pozice mnohokrát dohraje. Trénink obsahuje jiné úlohy a nepřináší žádné mince."
+  rulesBest: "Nejlepší kámen je ten, který ve srovnání s ostatními hráči přináší v průměru nejvíce bodů, když se kolo z této pozice mnohokrát dohraje. Trénink obsahuje jiné úlohy a nepřináší žádné mince.",
+  rulesTitle: "Za {right} správných odpovědí na denní úlohy získáte titul The Solver. Trénink se nepočítá."
 } as const satisfies AnalystMessages;

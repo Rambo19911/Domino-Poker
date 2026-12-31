@@ -36,6 +36,7 @@ export const ro = {
   newIn: "Enigme noi în {time}",
   practice: "Antrenament",
   practiceNoCoins: "Fără monede",
+  back: "Înapoi",
   logIn: "Autentifică-te pentru a rezolva enigme",
   alreadyAnswered: "Ai răspuns deja la această enigmă.",
   failed: "Răspunsul tău nu a fost salvat. Încearcă din nou.",
@@ -47,5 +48,6 @@ export const ro = {
   rulesPlace: "Pentru un loc în clasament sunt necesare {need} de runde într-o săptămână. O rundă dintr-o partidă terminată contează dacă jucătorul rămâne de la anunț până la ultima piesă. Dacă iese mai devreme, punctele deja pierdute în acea rundă contează în continuare. Cu cât sunt mai puține runde, cu atât valoarea este mai aproape de media tuturor jucătorilor.",
   rulesWeek: "O săptămână durează de luni, {clock} UTC, până lunea următoare. Clasamentul ei devine definitiv marțea de după.",
   rulesPuzzles: "În fiecare zi, la {clock} UTC, apar {count} enigme noi, aceleași pentru toți. Contează primul răspuns la o enigmă. După ultimul răspuns se acordă {coins} de monede, indiferent dacă răspunsurile sunt corecte sau greșite.",
-  rulesBest: "Cea mai bună piesă este cea care aduce cele mai multe puncte în medie, față de ceilalți jucători, când runda este jucată mai departe din acel punct de multe ori. Antrenamentul are alte enigme și nu aduce monede."
+  rulesBest: "Cea mai bună piesă este cea care aduce cele mai multe puncte în medie, față de ceilalți jucători, când runda este jucată mai departe din acel punct de multe ori. Antrenamentul are alte enigme și nu aduce monede.",
+  rulesTitle: "{right} de răspunsuri corecte la enigmele zilnice aduc titlul The Solver. Antrenamentul nu contează."
 } as const satisfies AnalystMessages;

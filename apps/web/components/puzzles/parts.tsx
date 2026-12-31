@@ -3,6 +3,8 @@
 import { tileLabel, type DominoTile } from "@domino-poker/core";
 import { useEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode, type Ref } from "react";
 
+import { analystTexts } from "../../lib/analyst/texts";
+import type { Locale } from "../../lib/i18n";
 import type { TileChoice } from "../../lib/tileLook";
 import { highOf, onPlate, TILE, type Column, type Spot, type Stage } from "../../lib/puzzles/layout";
 import { lacquerOf, pictureOf, type PictureName } from "../../lib/puzzles/pictures";
@@ -114,6 +116,13 @@ export const RightSign = ({ isRight, isLarge = false }: { readonly isRight: bool
     <circle cx="12" cy="12" r="11" />
     <path d={isRight ? "M6.8 12.6l3.5 3.6 7-7.8" : "M8 8l8 8M16 8l-8 8"} />
   </svg>
+);
+
+/** What did not come from the server, or did not reach it. */
+export const Trouble = ({ what, locale }: { readonly what: "failed" | "loadFailed"; readonly locale: Locale }) => (
+  <p className="pzNote" role="alert">
+    {analystTexts(locale)(what)}
+  </p>
 );
 
 interface NumbersProps {

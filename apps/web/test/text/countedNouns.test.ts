@@ -109,6 +109,7 @@ const NUMBERS: Readonly<Record<string, Readonly<Record<string, readonly number[]
   "analyst.forAll": { coins: [PUZZLE_COINS] },
   "analyst.paid": { coins: [PUZZLE_COINS] },
   "analyst.rulesPuzzles": { count: [PUZZLE_CONFIG.aDay], coins: [PUZZLE_COINS] },
+  "analyst.rulesTitle": { right: [PUZZLE_CONFIG.titleAt] },
   "classic.targetHint": { target: TARGETS },
   "classicTutorial.clock": { seconds: [CLASSIC_CONFIG.turnMs / 1000] },
   "daily.weeklyGoalWinEpic": { rounds: WEEKLY_TASKS.flatMap((task) => ("variant" in task || !("exactRounds" in task) ? [] : [task.exactRounds])) },

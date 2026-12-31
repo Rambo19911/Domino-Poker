@@ -35,6 +35,7 @@ export const da = {
   newIn: "Nye gåder om {time}",
   practice: "Træning",
   practiceNoCoins: "Ingen mønter",
+  back: "Tilbage",
   logIn: "Log ind for at løse gåder",
   alreadyAnswered: "Du har allerede besvaret denne gåde.",
   failed: "Dit svar blev ikke gemt. Prøv igen.",
@@ -46,5 +47,6 @@ export const da = {
   rulesPlace: "En plads i tabellen kræver {need} runder i løbet af ugen. En runde i et afsluttet spil tæller, når spilleren bliver i spillet fra meldingen til den sidste brik. Hvis spilleren forlader spillet tidligere, tæller de point, der allerede er tabt i runden, stadig med. Jo færre runder, desto tættere ligger tallet på gennemsnittet for alle spillere.",
   rulesWeek: "En uge løber fra mandag kl. {clock} UTC til næste mandag. Ugens tabel er endelig tirsdagen efter.",
   rulesPuzzles: "Hver dag kl. {clock} UTC kommer der {count} nye gåder, de samme for alle. Det første svar på en gåde tæller. Efter det sidste svar udbetales {coins} mønter, uanset om svarene er rigtige eller forkerte.",
-  rulesBest: "Den bedste brik er den, der giver flest point i gennemsnit sammenlignet med de andre spillere, når runden spilles videre derfra mange gange. Træning har andre gåder og giver ingen mønter."
+  rulesBest: "Den bedste brik er den, der giver flest point i gennemsnit sammenlignet med de andre spillere, når runden spilles videre derfra mange gange. Træning har andre gåder og giver ingen mønter.",
+  rulesTitle: "{right} rigtige svar på daglige gåder giver titlen The Solver. Træning tæller ikke."
 } as const satisfies AnalystMessages;

@@ -9,14 +9,17 @@ import type { AppStrings, Locale } from "../../lib/i18n";
 import type { PuzzleAnswered } from "../../lib/puzzles/puzzlesApi";
 import { isRight, type DayPuzzle } from "../../lib/puzzles/puzzleView";
 import { useAnswering } from "../../lib/puzzles/useAnswering";
+import { usePractice, type Practice } from "../../lib/puzzles/usePractice";
 import { COIN_PICTURE } from "../../lib/store/shopArt";
 import { countdownClock, formatInstant, formatNumber } from "../../lib/text/format";
 import { intlLocale } from "../../lib/text/translate";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { Countdown } from "../Countdown";
 import { RulesFrame } from "../RulesDialog";
+import { Button } from "../ui/Button";
 import { DoneDay } from "./DoneDay";
-import { RightSign } from "./parts";
+import { RightSign, Trouble } from "./parts";
+import { Practising } from "./Practising";
 import { PuzzleStage } from "./PuzzleStage";
 
 interface Own {
@@ -25,15 +28,28 @@ interface Own {
   readonly locale: Locale;
 }
 
-/** The three puzzles of a day in the window of daily rewards: one after the other, and then what has become of them. */
-export function PuzzlesTab({ audio, labels, locale, puzzles, totals, answer, onBalanceChange, onRules }: Own & {
+interface DayProps extends Own {
   readonly puzzles: readonly DayPuzzle[];
   readonly totals: PuzzleTotals;
   /** Asks the server; `nth`: 1 for the first. `null`: it did not answer. */
   readonly answer: (nth: number, choice: number) => Promise<PuzzleAnswered | null>;
   readonly onBalanceChange: TellPurse;
   readonly onRules: () => void;
+}
+
+/** The puzzles in the window of daily rewards: those of the day, and for whoever has answered them practice. A new day waits until the puzzle on the stage is answered. */
+export function PuzzlesTab({ day, getToken, refresh, ...own }: DayProps & {
+  readonly day: string;
+  readonly getToken: () => string | undefined;
+  readonly refresh: () => Promise<void>;
 }) {
+  const practice = usePractice(getToken, refresh);
+  if (practice.puzzle === null) return <Day key={day} {...own} practice={practice} />;
+  return <Practising {...own} practice={practice} puzzle={practice.puzzle} isDayOpen={own.puzzles.some(({ answer }) => answer === null)} />;
+}
+
+/** The three of a day, and then what has become of them. */
+function Day({ audio, labels, locale, puzzles, totals, answer, onBalanceChange, onRules, practice }: DayProps & { readonly practice: Practice }) {
   const next = puzzles.findIndex((puzzle) => puzzle.answer === null);
   const { at, before, hold, letGo } = useHeld(next, totals);
   const { sent, hasFailed, choose, onTold } = useAnswering(answer, onBalanceChange);
@@ -44,6 +60,19 @@ export function PuzzlesTab({ audio, labels, locale, puzzles, totals, answer, onB
       <DoneDay puzzles={puzzles} locale={locale}>
         <DayLine {...line} results={resultsOf(puzzles)} />
         <Counts totals={totals} locale={locale} />
+        {practice.hasFailed ? <Trouble what="loadFailed" locale={locale} /> : null}
+        <div className="pzPractice">
+          <Button
+            className="dailyMainButton"
+            onClick={() => {
+              audio.play("uiClick");
+              void practice.next();
+            }}
+          >
+            {analystTexts(locale)("practice")}
+          </Button>
+          <p>{analystTexts(locale)("practiceNoCoins")}</p>
+        </div>
       </DoneDay>
     );
   }
@@ -118,7 +147,7 @@ function Told({ onTold }: { readonly onTold: () => void }) {
 /** What went otherwise than the player meant. `sent`: what they chose here, once the answer is seen. */
 function Note({ puzzle: { answer }, sent, hasFailed, locale }: { readonly puzzle: DayPuzzle; readonly sent: number | null; readonly hasFailed: boolean; readonly locale: Locale }) {
   const text = analystTexts(locale);
-  if (answer === null) return hasFailed ? <p className="pzNote" role="alert">{text("failed")}</p> : null;
+  if (answer === null) return hasFailed ? <Trouble what="failed" locale={locale} /> : null;
   return sent !== null && sent !== answer.choice ? <p className="pzNote">{text("alreadyAnswered")}</p> : null;
 }
 
@@ -168,6 +197,7 @@ export function PuzzleRulesDialog({ audio, labels, locale, onClose }: Own & { re
       <section className="rulesSection">
         <p>{text("rulesPuzzles", { clock: formatInstant(locale, MIDNIGHT, "time", "UTC"), count: PUZZLE_CONFIG.aDay, coins: formatNumber(locale, PUZZLE_COINS) })}</p>
         <p>{text("rulesBest")}</p>
+        <p>{text("rulesTitle", { right: formatNumber(locale, PUZZLE_CONFIG.titleAt) })}</p>
       </section>
     </RulesFrame>
   );

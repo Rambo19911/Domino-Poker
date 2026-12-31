@@ -36,6 +36,7 @@ export const sk = {
   newIn: "Nové hádanky o {time}",
   practice: "Tréning",
   practiceNoCoins: "Bez mincí",
+  back: "Späť",
   logIn: "Prihláste sa a riešte hádanky",
   alreadyAnswered: "Na túto hádanku ste už odpovedali.",
   failed: "Vaša odpoveď sa neuložila. Skúste to znova.",
@@ -47,5 +48,6 @@ export const sk = {
   rulesPlace: "Na umiestnenie v tabuľke treba {need} kôl za týždeň. Kolo dokončenej hry sa počíta, ak hráč zostane od hlášky po posledný kameň. Ak hráč odíde skôr, body, ktoré v ňom už stratil, sa aj tak počítajú. Čím menej kôl, tým je hodnota v tabuľke bližšie k priemeru všetkých hráčov.",
   rulesWeek: "Týždeň trvá od pondelka {clock} UTC do nasledujúceho pondelka. Tabuľka za daný týždeň sa uzavrie v utorok po jeho skončení.",
   rulesPuzzles: "Každý deň o {clock} UTC pribudnú {count} nové hádanky, rovnaké pre všetkých. Počíta sa prvá odpoveď na hádanku. Po poslednej odpovedi sa vyplatí {coins} mincí bez ohľadu na to, či sú odpovede správne alebo nesprávne.",
-  rulesBest: "Najlepší kameň je ten, ktorý v priemere prináša najviac bodov v porovnaní s ostatnými hráčmi, keď sa kolo z tejto pozície mnohokrát dohrá. Tréning obsahuje iné hádanky a neprináša žiadne mince."
+  rulesBest: "Najlepší kameň je ten, ktorý v priemere prináša najviac bodov v porovnaní s ostatnými hráčmi, keď sa kolo z tejto pozície mnohokrát dohrá. Tréning obsahuje iné hádanky a neprináša žiadne mince.",
+  rulesTitle: "Za {right} správnych odpovedí na denné hádanky získate titul The Solver. Tréning sa nepočíta."
 } as const satisfies AnalystMessages;

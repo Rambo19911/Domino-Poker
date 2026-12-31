@@ -35,6 +35,7 @@ export const fi = {
   newIn: "Uusiin pulmiin: {time}",
   practice: "Harjoittelu",
   practiceNoCoins: "Ei kolikoita",
+  back: "Takaisin",
   logIn: "Kirjaudu sisään ratkaistaksesi pulmia",
   alreadyAnswered: "Olet jo vastannut tähän pulmaan.",
   failed: "Vastaustasi ei tallennettu. Yritä uudelleen.",
@@ -46,5 +47,6 @@ export const fi = {
   rulesPlace: "Paikka taulukossa vaatii {need} kierrosta viikon aikana. Loppuun pelatun pelin kierros lasketaan mukaan, kun pelaaja pysyy mukana huudosta viimeiseen laattaan. Jos pelaaja poistuu aiemmin, kierroksella jo menetetyt pisteet lasketaan silti mukaan. Mitä vähemmän kierroksia, sitä lähempänä luku on kaikkien pelaajien keskiarvoa.",
   rulesWeek: "Viikko kestää maanantaista klo {clock} UTC seuraavaan maanantaihin. Viikon taulukko on lopullinen sitä seuraavana tiistaina.",
   rulesPuzzles: "Joka päivä klo {clock} UTC tulee {count} uutta pulmaa, jotka ovat samat kaikille. Ensimmäinen vastaus pulmaan lasketaan. Viimeisen vastauksen jälkeen maksetaan {coins} kolikkoa, olivatpa vastaukset oikein tai väärin.",
-  rulesBest: "Paras laatta on se, joka tuo keskimäärin eniten pisteitä muihin pelaajiin verrattuna, kun kierros pelataan siitä loppuun monta kertaa. Harjoittelussa on muita pulmia, eikä siitä saa kolikoita."
+  rulesBest: "Paras laatta on se, joka tuo keskimäärin eniten pisteitä muihin pelaajiin verrattuna, kun kierros pelataan siitä loppuun monta kertaa. Harjoittelussa on muita pulmia, eikä siitä saa kolikoita.",
+  rulesTitle: "{right} oikeaa vastausta päivittäisiin pulmiin tuo arvonimen The Solver. Harjoittelua ei lasketa."
 } as const satisfies AnalystMessages;

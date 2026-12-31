@@ -35,6 +35,7 @@ export const it = {
   newIn: "Nuovi enigmi tra {time}",
   practice: "Pratica",
   practiceNoCoins: "Niente monete",
+  back: "Indietro",
   logIn: "Accedi per risolvere gli enigmi",
   alreadyAnswered: "Hai già risposto a questo enigma.",
   failed: "La tua risposta non è stata salvata. Riprova.",
@@ -46,5 +47,6 @@ export const it = {
   rulesPlace: "Un posto in classifica richiede {need} mani nella settimana. Una mano di una partita completata conta se il giocatore resta dalla dichiarazione all'ultima tessera. Se il giocatore esce prima, i punti già persi in quella mano contano comunque. Meno sono le mani, più il valore è vicino alla media di tutti i giocatori.",
   rulesWeek: "Una settimana va da lunedì alle {clock} UTC al lunedì successivo. La classifica diventa definitiva il martedì successivo.",
   rulesPuzzles: "Ogni giorno alle {clock} UTC ci sono {count} nuovi enigmi, uguali per tutti. Per ogni enigma conta la prima risposta. Dopo l'ultima risposta vengono assegnate {coins} monete, che le risposte siano corrette o sbagliate.",
-  rulesBest: "La tessera migliore è quella che dà più punti in media, rispetto agli altri giocatori, quando la mano viene giocata molte volte da quel punto in poi. In Pratica ci sono altri enigmi e non vengono assegnate monete."
+  rulesBest: "La tessera migliore è quella che dà più punti in media, rispetto agli altri giocatori, quando la mano viene giocata molte volte da quel punto in poi. In Pratica ci sono altri enigmi e non vengono assegnate monete.",
+  rulesTitle: "Con {right} risposte corrette agli enigmi giornalieri si ottiene il titolo The Solver. La Pratica non conta."
 } as const satisfies AnalystMessages;

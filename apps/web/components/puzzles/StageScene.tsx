@@ -8,7 +8,7 @@ import type { AppStrings, Locale } from "../../lib/i18n";
 import { useCounted } from "../../lib/league/useCounted";
 import { numbersAt, STAGES, trickSpots, type Stage } from "../../lib/puzzles/layout";
 import { canPlay, ownTiles, type OwnTile } from "../../lib/puzzles/ownTiles";
-import type { DayPuzzle, PlaceView } from "../../lib/puzzles/puzzleView";
+import type { AskedPuzzle, PlaceView } from "../../lib/puzzles/puzzleView";
 import type { Phase } from "../../lib/puzzles/usePhase";
 import { useLoadout } from "../../lib/store/LoadoutContext";
 import { shopTexts, type ShopTexts } from "../../lib/store/texts";
@@ -25,7 +25,7 @@ interface Moment {
 }
 
 interface SceneProps {
-  readonly puzzle: DayPuzzle;
+  readonly puzzle: AskedPuzzle;
   readonly phase: Phase;
   readonly stage: Stage;
   readonly places: readonly PlaceView[];

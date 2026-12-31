@@ -35,6 +35,7 @@ export const es = {
   newIn: "Nuevos acertijos en {time}",
   practice: "Práctica",
   practiceNoCoins: "Sin monedas",
+  back: "Atrás",
   logIn: "Inicia sesión para resolver acertijos",
   alreadyAnswered: "Ya has respondido a este acertijo.",
   failed: "No se guardó tu respuesta. Inténtalo de nuevo.",
@@ -46,5 +47,6 @@ export const es = {
   rulesPlace: "Un puesto en la tabla requiere {need} rondas en la semana. Una ronda de una partida terminada cuenta si el jugador permanece desde el anuncio hasta la última ficha. Si el jugador sale antes, los puntos ya perdidos en esa ronda siguen contando. Cuantas menos rondas, más cerca está la cifra de la media de todos los jugadores.",
   rulesWeek: "Una semana va del lunes a las {clock} UTC al lunes siguiente. Su tabla es definitiva el martes posterior.",
   rulesPuzzles: "Cada día a las {clock} UTC hay {count} acertijos nuevos, los mismos para todos. Cuenta la primera respuesta a cada acertijo. Tras la última respuesta se entregan {coins} monedas, tanto si las respuestas son correctas como si son incorrectas.",
-  rulesBest: "La mejor ficha es la que da más puntos de media, en comparación con los demás jugadores, cuando se juega la ronda hasta el final muchas veces desde ese punto. Práctica tiene otros acertijos y no da monedas."
+  rulesBest: "La mejor ficha es la que da más puntos de media, en comparación con los demás jugadores, cuando se juega la ronda hasta el final muchas veces desde ese punto. Práctica tiene otros acertijos y no da monedas.",
+  rulesTitle: "{right} respuestas correctas en los acertijos diarios otorgan el título The Solver. Práctica no cuenta."
 } as const satisfies AnalystMessages;

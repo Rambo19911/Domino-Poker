@@ -36,6 +36,7 @@ export const lt = {
   newIn: "Nauji galvosūkiai po {time}",
   practice: "Treniruotė",
   practiceNoCoins: "Be monetų",
+  back: "Atgal",
   logIn: "Prisijunkite, kad spręstumėte galvosūkius",
   alreadyAnswered: "Šį galvosūkį jau sprendėte.",
   failed: "Jūsų atsakymas neišsaugotas. Bandykite dar kartą.",
@@ -47,5 +48,6 @@ export const lt = {
   rulesPlace: "Norint patekti į lentelę, per savaitę reikia {need} raundų. Užbaigtos partijos raundas skaičiuojamas, kai žaidėjas lieka žaidime nuo deklaravimo iki paskutinio kauliuko. Jei žaidėjas išeina anksčiau, tame raunde jau prarasti taškai vis tiek skaičiuojami. Kuo mažiau raundų, tuo skaičius lentelėje artimesnis visų žaidėjų vidurkiui.",
   rulesWeek: "Savaitė trunka nuo pirmadienio {clock} UTC iki kito pirmadienio. Jos lentelė tampa galutinė antradienį po savaitės pabaigos.",
   rulesPuzzles: "Kasdien {clock} UTC pasirodo {count} nauji galvosūkiai, vienodi visiems. Skaičiuojamas pirmasis atsakymas į galvosūkį. Po paskutinio atsakymo išmokama {coins} monetų, nesvarbu, ar atsakymai teisingi, ar neteisingi.",
-  rulesBest: "Geriausias kauliukas yra tas, kuris, daug kartų sužaidus raundą nuo tos vietos, vidutiniškai duoda daugiausia taškų, palyginti su kitais žaidėjais. Treniruotėje yra kiti galvosūkiai ir monetos neskiriamos."
+  rulesBest: "Geriausias kauliukas yra tas, kuris, daug kartų sužaidus raundą nuo tos vietos, vidutiniškai duoda daugiausia taškų, palyginti su kitais žaidėjais. Treniruotėje yra kiti galvosūkiai ir monetos neskiriamos.",
+  rulesTitle: "Už {right} teisingų atsakymų į dienos galvosūkius suteikiamas titulas „The Solver“. Treniruotė neskaičiuojama."
 } as const satisfies AnalystMessages;

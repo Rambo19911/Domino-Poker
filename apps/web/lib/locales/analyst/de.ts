@@ -35,6 +35,7 @@ export const de = {
   newIn: "Neue Rätsel in {time}",
   practice: "Üben",
   practiceNoCoins: "Keine Münzen",
+  back: "Zurück",
   logIn: "Melde dich an, um Rätsel zu lösen",
   alreadyAnswered: "Du hast dieses Rätsel bereits beantwortet.",
   failed: "Deine Antwort wurde nicht gespeichert. Versuche es erneut.",
@@ -46,5 +47,6 @@ export const de = {
   rulesPlace: "Ein Platz in der Tabelle erfordert {need} Runden in der Woche. Eine Runde einer beendeten Partie zählt, wenn der Spieler von der Ansage bis zum letzten Stein dabei bleibt. Steigt der Spieler früher aus, zählen die darin bereits verlorenen Punkte trotzdem. Je weniger Runden, desto näher liegt der Wert am Durchschnitt aller Spieler.",
   rulesWeek: "Eine Woche läuft von Montag {clock} UTC bis zum nächsten Montag. Die Tabelle steht am Dienstag darauf endgültig fest.",
   rulesPuzzles: "Jeden Tag um {clock} UTC gibt es {count} neue Rätsel, für alle dieselben. Es zählt die erste Antwort auf ein Rätsel. Nach der letzten Antwort werden {coins} Münzen ausgezahlt, unabhängig davon, ob die Antworten richtig oder falsch sind.",
-  rulesBest: "Der beste Stein ist derjenige, der im Vergleich zu den anderen Spielern im Durchschnitt die meisten Punkte bringt, wenn die Runde ab dieser Stelle viele Male weitergespielt wird. „Üben“ bietet andere Rätsel und bringt keine Münzen."
+  rulesBest: "Der beste Stein ist derjenige, der im Vergleich zu den anderen Spielern im Durchschnitt die meisten Punkte bringt, wenn die Runde ab dieser Stelle viele Male weitergespielt wird. „Üben“ bietet andere Rätsel und bringt keine Münzen.",
+  rulesTitle: "{right} richtige Antworten auf tägliche Rätsel bringen den Titel „The Solver“. „Üben“ zählt nicht."
 } as const satisfies AnalystMessages;

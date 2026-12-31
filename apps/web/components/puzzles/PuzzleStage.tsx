@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } fr
 import { analystTexts, type AnalystTexts } from "../../lib/analyst/texts";
 import type { AppStrings, Locale } from "../../lib/i18n";
 import { STAGES } from "../../lib/puzzles/layout";
-import { isRight, reasonsOf, trickOf, type DayPuzzle, type TrickNow } from "../../lib/puzzles/puzzleView";
+import { isRight, reasonsOf, trickOf, type AskedPuzzle, type TrickNow } from "../../lib/puzzles/puzzleView";
 import { useIsNarrow } from "../../lib/puzzles/useIsNarrow";
 import { usePhase } from "../../lib/puzzles/usePhase";
 import { shopTexts } from "../../lib/store/texts";
@@ -14,7 +14,7 @@ import { Button } from "../ui/Button";
 import { StageScene } from "./StageScene";
 
 interface PuzzleStageProps {
-  readonly puzzle: DayPuzzle;
+  readonly puzzle: AskedPuzzle;
   readonly labels: AppStrings;
   readonly locale: Locale;
   /** Asks the server. The answer comes as `puzzle.answer`; over without one, the player can choose again. */
@@ -22,6 +22,8 @@ interface PuzzleStageProps {
   readonly onNext: () => void;
   /** There is no other puzzle after it. */
   readonly isLast?: boolean;
+  /** The player came to it from another part of the window, and not to the window. */
+  readonly isLedTo?: boolean;
   /** Under the words. `isTold`: the answer is seen, not only known. */
   readonly children?: (isTold: boolean) => ReactNode;
 }
@@ -30,7 +32,7 @@ interface PuzzleStageProps {
 export function PuzzleStage(props: PuzzleStageProps) {
   const { id } = props.puzzle;
   const [first] = useState(id);
-  return <OnePuzzle key={id} isNext={id !== first} {...props} />;
+  return <OnePuzzle key={id} isNext={props.isLedTo === true || id !== first} {...props} />;
 }
 
 function OnePuzzle({ puzzle, labels, locale, onChoose, onNext, isLast = false, children, isNext }: PuzzleStageProps & { readonly isNext: boolean }) {
@@ -78,7 +80,7 @@ function OnePuzzle({ puzzle, labels, locale, onChoose, onNext, isLast = false, c
 }
 
 /** The question, and once it is told whether the answer was right. */
-function Head({ answer, text, locale }: { readonly answer: DayPuzzle["answer"]; readonly text: AnalystTexts; readonly locale: Locale }) {
+function Head({ answer, text, locale }: { readonly answer: AskedPuzzle["answer"]; readonly text: AnalystTexts; readonly locale: Locale }) {
   const right = answer !== null && isRight(answer);
   return (
     <div className="sideResult" data-right={right || undefined} role="status">

@@ -35,6 +35,7 @@ export const fr = {
   newIn: "Nouvelles énigmes dans {time}",
   practice: "Entraînement",
   practiceNoCoins: "Pas de pièces",
+  back: "Retour",
   logIn: "Connectez-vous pour résoudre des énigmes",
   alreadyAnswered: "Vous avez déjà répondu à cette énigme.",
   failed: "Votre réponse n'a pas été enregistrée. Réessayez.",
@@ -46,5 +47,6 @@ export const fr = {
   rulesPlace: "Une place au classement nécessite {need} manches dans la semaine. Une manche d'une partie terminée compte lorsque le joueur reste de l'annonce à la dernière tuile. S'il quitte la partie plus tôt, les points déjà perdus dans cette manche comptent tout de même. Moins il y a de manches, plus le chiffre est proche de la moyenne de tous les joueurs.",
   rulesWeek: "Une semaine s'étend du lundi à {clock} UTC au lundi suivant. Son classement est définitif le mardi qui suit.",
   rulesPuzzles: "Chaque jour à {clock} UTC, il y a {count} nouvelles énigmes, les mêmes pour tous. Seule la première réponse à une énigme compte. Après la dernière réponse, {coins} pièces sont versées, que les réponses soient correctes ou incorrectes.",
-  rulesBest: "La meilleure tuile est celle qui rapporte le plus de points en moyenne, par rapport aux autres joueurs, lorsque la manche est rejouée de nombreuses fois à partir de là. L'Entraînement propose d'autres énigmes et ne rapporte aucune pièce."
+  rulesBest: "La meilleure tuile est celle qui rapporte le plus de points en moyenne, par rapport aux autres joueurs, lorsque la manche est rejouée de nombreuses fois à partir de là. L'Entraînement propose d'autres énigmes et ne rapporte aucune pièce.",
+  rulesTitle: "{right} bonnes réponses aux énigmes quotidiennes confèrent le titre The Solver. L'Entraînement ne compte pas."
 } as const satisfies AnalystMessages;

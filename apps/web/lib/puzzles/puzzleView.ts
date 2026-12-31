@@ -14,13 +14,18 @@ export interface PuzzleAnswer extends Pick<Puzzle, "options" | "best" | "reasons
   readonly choice: number;
 }
 
+/** One puzzle as the server tells it (`practicePuzzleSchema`): without its solution until the player has chosen. */
+export interface AskedPuzzle extends Pick<Puzzle, "id" | "decision"> {
+  readonly answer: PuzzleAnswer | null;
+}
+
 export interface DayAnswer extends PuzzleAnswer {
   /** Of all who have answered it, the player too. */
   readonly found: PuzzleTally;
 }
 
-/** One puzzle as the server tells it (`puzzleDaySchema`): without its solution until the player has chosen. */
-export interface DayPuzzle extends Pick<Puzzle, "id" | "decision"> {
+/** One of the day's three (`puzzleDaySchema`). */
+export interface DayPuzzle extends AskedPuzzle {
   readonly answer: DayAnswer | null;
 }
 

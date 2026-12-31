@@ -37,6 +37,7 @@ export const pl = {
   newIn: "Nowe zagadki za {time}",
   practice: "Trening",
   practiceNoCoins: "Bez monet",
+  back: "Wstecz",
   logIn: "Zaloguj się, aby rozwiązywać zagadki",
   alreadyAnswered: "Masz już za sobą tę zagadkę.",
   failed: "Twoja odpowiedź nie została zapisana. Spróbuj ponownie.",
@@ -48,5 +49,6 @@ export const pl = {
   rulesPlace: "Miejsce w tabeli wymaga {need} rund w tygodniu. Runda ukończonej gry liczy się, gdy gracz pozostaje w grze od deklaracji do ostatniej kostki. Jeśli gracz wyjdzie wcześniej, punkty już stracone w tej rundzie nadal się liczą. Im mniej rund, tym wynik jest bliższy średniej wszystkich graczy.",
   rulesWeek: "Tydzień trwa od {clock} UTC w poniedziałek do następnego poniedziałku. Tabela za dany tydzień staje się ostateczna we wtorek po jego zakończeniu.",
   rulesPuzzles: "Codziennie o {clock} UTC pojawiają się {count} nowe zagadki, takie same dla wszystkich. Liczy się pierwsza odpowiedź na zagadkę. Po ostatniej odpowiedzi wypłaca się {coins} monet, niezależnie od tego, czy odpowiedzi są poprawne, czy błędne.",
-  rulesBest: "Najlepsza kostka to ta, która daje średnio najwięcej punktów w porównaniu z pozostałymi graczami, gdy runda jest wielokrotnie rozgrywana dalej od tego momentu. W Treningu są inne zagadki i nie zdobywa się monet."
+  rulesBest: "Najlepsza kostka to ta, która daje średnio najwięcej punktów w porównaniu z pozostałymi graczami, gdy runda jest wielokrotnie rozgrywana dalej od tego momentu. W Treningu są inne zagadki i nie zdobywa się monet.",
+  rulesTitle: "{right} poprawnych odpowiedzi na codzienne zagadki daje tytuł The Solver. Trening się nie liczy."
 } as const satisfies AnalystMessages;

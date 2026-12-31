@@ -1,6 +1,7 @@
 import type { IncomingMessage } from "node:http";
 
-import { answerPuzzleSchema } from "@domino-poker/shared";
+import { answerPracticeSchema, answerPuzzleSchema, puzzleIdSchema, type PuzzleRefusal } from "@domino-poker/shared";
+import type { z } from "zod";
 
 import type { AuthService } from "../auth/AuthService.js";
 import { failureKind } from "../cup/failureKind.js";
@@ -9,12 +10,12 @@ import { RateLimiter } from "../http/rateLimiter.js";
 import { readJsonBody } from "../http/readJsonBody.js";
 import type { ApiHandler } from "../httpServer.js";
 import type { Clock } from "../timers/TurnTimerScheduler.js";
-import { answeredSchema, daySchema, type PuzzleService } from "./PuzzleService.js";
+import { answeredSchema, daySchema, practiceSchema, type PuzzleService } from "./PuzzleService.js";
 
 /** `/daily/puzzles`, as `@domino-poker/shared` describes it (`puzzles.ts`): its bodies, its answers and its refusals. */
 export interface PuzzleRoutesOptions {
   readonly auth: Pick<AuthService, "resolveToken">;
-  readonly service: Pick<PuzzleService, "today" | "answer">;
+  readonly service: Pick<PuzzleService, "today" | "answer" | "nextToPractise" | "practise">;
   /** Whether the switch of the puzzles is on now. */
   readonly isOn: () => boolean;
   readonly webOrigins: readonly string[];
@@ -38,15 +39,26 @@ type Route = (userId: string, request: IncomingMessage) => Promise<Reply>;
 const routesOf = (service: PuzzleRoutesOptions["service"]): ReadonlyMap<string, Route> =>
   new Map<string, Route>([
     [`GET ${PATH}`, async (userId) => ({ status: 200, body: daySchema.parse(await service.today(userId)) })],
-    [`POST ${PATH}/answer`, (userId, request) => answer(service, userId, request)]
+    [`POST ${PATH}/answer`, async (userId, request) => told(answerPuzzleSchema, await bodyOf(request), (sent) => service.answer(userId, sent), answeredSchema)],
+    [`GET ${PATH}/practice`, (_userId, request) => told(afterSchema, urlOf(request).searchParams.get("after"), (after) => service.nextToPractise(after), practiceSchema)],
+    [`POST ${PATH}/practice`, async (_userId, request) => told(answerPracticeSchema, await bodyOf(request), (sent) => service.practise(sent), practiceSchema)]
   ]);
 
-async function answer(service: PuzzleRoutesOptions["service"], userId: string, request: IncomingMessage): Promise<Reply> {
+const afterSchema = puzzleIdSchema.nullable();
+
+const urlOf = (request: IncomingMessage): URL => new URL(request.url ?? "/", "http://localhost");
+
+async function bodyOf(request: IncomingMessage): Promise<unknown> {
   const read = await readJsonBody(request);
-  const body = answerPuzzleSchema.safeParse(read.ok ? read.value : undefined);
-  if (!body.success) return refused(400, "invalid_input");
-  const answered = await service.answer(userId, body.data);
-  return typeof answered === "string" ? refused(409, answered) : { status: 200, body: answeredSchema.parse(answered) };
+  return read.ok ? read.value : undefined;
+}
+
+/** What the service says to `sent`; only what `answer` names goes out. */
+async function told<Sent>(asked: z.ZodType<Sent>, sent: unknown, say: (sent: Sent) => Promise<object | PuzzleRefusal>, answer: z.ZodType): Promise<Reply> {
+  const read = asked.safeParse(sent);
+  if (!read.success) return refused(400, "invalid_input");
+  const said = await say(read.data);
+  return typeof said === "string" ? refused(409, said) : { status: 200, body: answer.parse(said) };
 }
 
 async function reply(request: IncomingMessage, route: Route | undefined, { auth, isOn }: PuzzleRoutesOptions, limiter: RateLimiter): Promise<Reply> {
@@ -65,7 +77,7 @@ export function createPuzzleHandler(options: PuzzleRoutesOptions): ApiHandler {
   const limiter = new RateLimiter(REQUESTS_PER_HOUR, HOUR_MS, clock);
 
   return async (request, response) => {
-    const path = new URL(request.url ?? "/", "http://localhost").pathname;
+    const path = urlOf(request).pathname;
     if (path !== PATH && !path.startsWith(`${PATH}/`)) return false;
     applyCors(request, response, webOrigins, dev);
     if (request.method === "OPTIONS") {

@@ -1,8 +1,8 @@
-import type { AnswerPuzzle, PuzzleTotals } from "@domino-poker/shared";
+import type { AnswerPractice, AnswerPuzzle, PuzzleTotals } from "@domino-poker/shared";
 
 import { jsonInit, requestJson, type AuthResult } from "../auth/authApi";
 import { inTime } from "../daily/inTime";
-import type { DayPuzzle } from "./puzzleView";
+import type { AskedPuzzle, DayPuzzle } from "./puzzleView";
 
 /** `puzzleDaySchema` of `@domino-poker/shared`. */
 export interface PuzzleDay {
@@ -28,3 +28,10 @@ export const apiPuzzleDay = (token: string): Promise<AuthResult<PuzzleDay>> => r
 /** Asked again for the same puzzle, the server tells its first answer and pays nothing more. */
 export const apiAnswerPuzzle = (token: string, sent: AnswerPuzzle): Promise<AuthResult<PuzzleAnswered>> =>
   requestJson<PuzzleAnswered>("/daily/puzzles/answer", inTime(jsonInit("POST", sent, token)));
+
+/** `after`: the one before it. */
+export const apiNextPractice = (token: string, after: string | null): Promise<AuthResult<AskedPuzzle>> =>
+  requestJson<AskedPuzzle>(`/daily/puzzles/practice${after === null ? "" : `?after=${after}`}`, inTime(jsonInit("GET", undefined, token)));
+
+export const apiAnswerPractice = (token: string, sent: AnswerPractice): Promise<AuthResult<AskedPuzzle>> =>
+  requestJson<AskedPuzzle>("/daily/puzzles/practice", inTime(jsonInit("POST", sent, token)));

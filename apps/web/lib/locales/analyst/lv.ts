@@ -36,6 +36,7 @@ export const lv = {
   newIn: "Jaunas mīklas pēc {time}",
   practice: "Treniņš",
   practiceNoCoins: "Bez monētām",
+  back: "Atpakaļ",
   logIn: "Ielogojies, lai risinātu mīklas",
   alreadyAnswered: "Uz šo mīklu jau ir atbildēts.",
   failed: "Tava atbilde netika saglabāta. Mēģini vēlreiz.",
@@ -47,5 +48,6 @@ export const lv = {
   rulesPlace: "Vietai tabulā nepieciešami {need} raundi nedēļā. Pabeigtas spēles raunds skaitās, ja spēlētājs tajā paliek no solīšanas līdz pēdējam kauliņam. Ja spēlētājs aiziet agrāk, šajā raundā jau zaudētie punkti tik un tā skaitās. Jo mazāk raundu, jo tuvāks šis skaitlis ir visu spēlētāju vidējam rādītājam.",
   rulesWeek: "Nedēļa ilgst no pirmdienas plkst. {clock} UTC līdz nākamajai pirmdienai. Tabula kļūst galīga otrdien pēc nedēļas beigām.",
   rulesPuzzles: "Katru dienu plkst. {clock} UTC parādās {count} jaunas mīklas, visiem vienādas. Skaitās pirmā atbilde uz mīklu. Pēc pēdējās atbildes izmaksā {coins} monētu neatkarīgi no tā, vai atbildes ir pareizas vai nepareizas.",
-  rulesBest: "Labākais kauliņš ir tas, kas vidēji dod visvairāk punktu salīdzinājumā ar pārējiem spēlētājiem, ja raundu no šī brīža daudzas reizes izspēlē tālāk. Treniņā ir citas mīklas, un par tām monētas netiek piešķirtas."
+  rulesBest: "Labākais kauliņš ir tas, kas vidēji dod visvairāk punktu salīdzinājumā ar pārējiem spēlētājiem, ja raundu no šī brīža daudzas reizes izspēlē tālāk. Treniņā ir citas mīklas, un par tām monētas netiek piešķirtas.",
+  rulesTitle: "Par {right} pareizām atbildēm uz dienas mīklām piešķir titulu The Solver. Treniņš neskaitās."
 } as const satisfies AnalystMessages;

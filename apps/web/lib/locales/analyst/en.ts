@@ -34,6 +34,7 @@ export const en = {
   newIn: "New puzzles in {time}",
   practice: "Practice",
   practiceNoCoins: "No coins",
+  back: "Back",
   logIn: "Log in to solve puzzles",
   alreadyAnswered: "You have already answered this puzzle.",
   failed: "Your answer was not saved. Try again.",
@@ -45,5 +46,6 @@ export const en = {
   rulesPlace: "A place in the table needs {need} rounds in the week. A round of a finished game counts when the player stays from the bid to the last tile. If the player leaves earlier, the points already lost in it still count. The fewer rounds, the closer the number is to the average of all players.",
   rulesWeek: "A week runs from Monday {clock} UTC to the next Monday. Its table is final on the Tuesday after.",
   rulesPuzzles: "Every day at {clock} UTC there are {count} new puzzles, the same for everybody. The first answer to a puzzle counts. After the last answer {coins} coins are paid, whether the answers are right or wrong.",
-  rulesBest: "The best tile is the one that brings the most points on average, compared with the other players, when the round is played on from there many times. Practice has other puzzles and brings no coins."
+  rulesBest: "The best tile is the one that brings the most points on average, compared with the other players, when the round is played on from there many times. Practice has other puzzles and brings no coins.",
+  rulesTitle: "{right} right answers to daily puzzles earn the title The Solver. Practice does not count."
 } as const;

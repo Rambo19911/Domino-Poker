@@ -601,6 +601,11 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await come();
     await expect(window.locator(".sideResult[data-prize]")).toBeVisible();
     await look("puzzles-done", window);
+    answers["/daily/puzzles/practice"] = PUZZLES.seven.question;
+    await window.locator(".pzPractice button").click();
+    await window.locator(".pzStage").evaluate((stage) => (stage.dataset.apart = ""));
+    await expect(window.locator(".pzBody[aria-disabled=false]").first()).toBeVisible();
+    await look("puzzle-practice", window, EVERY_THEME);
   },
 
   "the window Friends": async (page, look) => {
