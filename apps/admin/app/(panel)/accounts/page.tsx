@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
+import { isOnItsWay, learn, NOTHING_KNOWN, type Known } from "@/lib/answer";
 import {
   apiActivityCsv,
   apiAnalyticsActivity,
@@ -16,32 +17,42 @@ import {
 } from "@/lib/api";
 import { downloadText } from "@/lib/download";
 import { playerHref } from "@/lib/format";
+import { useAnswer } from "@/lib/useAnswer";
 
+import { Unanswered } from "../Answered";
 import { DayBars } from "../DayBars";
 import { Metric } from "../Metric";
 import { PageHead } from "../PageHead";
 
-interface Seen {
-  readonly overview: AnalyticsOverview | null;
-  readonly activity: readonly ActivityDay[];
-  readonly segments: AnalyticsSegments | null;
-  readonly leaderboard: LeaderboardView | null;
-}
-
-async function look(): Promise<Seen> {
-  const [overview, activity, segments, leaderboard] = await Promise.all([apiAnalyticsOverview(), apiAnalyticsActivity(30), apiAnalyticsSegments(), apiAnalyticsLeaderboard()]);
-  return { overview, activity, segments, leaderboard };
-}
-
 /** Who registered and who comes back (Phase 4A, read-only). Guests have no account: they are in Visits. */
 export default function AccountsPage() {
-  const [seen, setSeen] = useState<Seen | null>(null);
-  useEffect(() => void look().then(setSeen), []);
+  const [overview] = useAnswer("", apiAnalyticsOverview);
+  const [activity] = useAnswer("", () => apiAnalyticsActivity(30));
+  const [segments] = useAnswer("", apiAnalyticsSegments);
+  const [leaderboard] = useAnswer("", apiAnalyticsLeaderboard);
+  const parts = { numbers: overview, "daily activity": activity, segments, leaderboard };
+  const isReady = !Object.values(parts).some(isOnItsWay);
 
   return (
     <>
       <PageHead title="Accounts">“Active” = an account that logged in or was made in the window.</PageHead>
-      {seen === null ? <p className="muted">Loading…</p> : <Accounts {...seen} />}
+      {isReady ? (
+        <>
+          <Unanswered parts={parts} />
+          <div className="metrics">
+            {NUMBERS.map(({ name, label }) => (
+              <Metric key={name} label={label} value={overview.view?.[name] ?? null} />
+            ))}
+          </div>
+          <div className="columns">
+            <ActivityPanel activity={activity.view?.days} />
+            <SegmentsPanel segments={segments.view} />
+            <LeaderboardPanel leaderboard={leaderboard.view} />
+          </div>
+        </>
+      ) : (
+        <p className="muted">Loading…</p>
+      )}
     </>
   );
 }
@@ -56,27 +67,15 @@ const NUMBERS: readonly { readonly name: keyof AnalyticsOverview; readonly label
   { name: "activeBans", label: "Active bans" }
 ];
 
-function Accounts({ overview, activity, segments, leaderboard }: Seen) {
-  return (
-    <>
-      <div className="metrics">
-        {NUMBERS.map(({ name, label }) => (
-          <Metric key={name} label={label} value={overview?.[name] ?? null} />
-        ))}
-      </div>
-      <div className="columns">
-        <ActivityPanel activity={activity} />
-        {segments === null ? null : <SegmentsPanel segments={segments} />}
-        <LeaderboardPanel leaderboard={leaderboard} />
-      </div>
-    </>
-  );
-}
+/** What a panel below says without data: why stands at the top of the page. */
+const UNAVAILABLE = <p className="muted">Unavailable.</p>;
 
-function ActivityPanel({ activity }: { readonly activity: readonly ActivityDay[] }) {
+function ActivityPanel({ activity }: { readonly activity: readonly ActivityDay[] | undefined }) {
+  const [csv, setCsv] = useState<Known<string>>(NOTHING_KNOWN);
   async function download(): Promise<void> {
-    const csv = await apiActivityCsv(30);
-    if (csv !== null) downloadText("activity.csv", csv, "text/csv");
+    const answer = await apiActivityCsv(30);
+    setCsv(learn(NOTHING_KNOWN, answer));
+    if (answer.kind === "view") downloadText("activity.csv", answer.view, "text/csv");
   }
   return (
     <section className="panel">
@@ -86,6 +85,15 @@ function ActivityPanel({ activity }: { readonly activity: readonly ActivityDay[]
           Download CSV
         </button>
       </div>
+      <Unanswered parts={{ file: csv }} />
+      {activity === undefined ? UNAVAILABLE : <Activity activity={activity} />}
+    </section>
+  );
+}
+
+function Activity({ activity }: { readonly activity: readonly ActivityDay[] }) {
+  return (
+    <>
       <DayBars label="Logins" days={activity.map(({ date, logins }) => ({ day: date, value: logins }))} />
       <DayBars label="Registrations" days={activity.map(({ date, registrations }) => ({ day: date, value: registrations }))} />
       <details>
@@ -109,14 +117,22 @@ function ActivityPanel({ activity }: { readonly activity: readonly ActivityDay[]
           </tbody>
         </table>
       </details>
+    </>
+  );
+}
+
+function SegmentsPanel({ segments }: { readonly segments: AnalyticsSegments | undefined }) {
+  return (
+    <section className="panel">
+      <h2>Segments</h2>
+      {segments === undefined ? UNAVAILABLE : <Segments segments={segments} />}
     </section>
   );
 }
 
-function SegmentsPanel({ segments }: { readonly segments: AnalyticsSegments }) {
+function Segments({ segments }: { readonly segments: AnalyticsSegments }) {
   return (
-    <section className="panel">
-      <h2>Segments</h2>
+    <>
       <SegmentList title="New (7d)" rows={segments.newPlayers.map((p) => ({ id: p.id, label: p.username }))} />
       <SegmentList title="Inactive (no login 30d)" rows={segments.inactivePlayers.map((p) => ({ id: p.id, label: p.username }))} />
       <SegmentList
@@ -138,18 +154,18 @@ function SegmentsPanel({ segments }: { readonly segments: AnalyticsSegments }) {
         Country/platform = unique players by successful logins in the last 30 days; a player active from
         multiple countries or devices counts in each.
       </p>
-    </section>
+    </>
   );
 }
 
 const FIRST_PLACES = 10;
 
-function LeaderboardPanel({ leaderboard }: { readonly leaderboard: LeaderboardView | null }) {
+function LeaderboardPanel({ leaderboard }: { readonly leaderboard: LeaderboardView | undefined }) {
   return (
     <section className="panel">
       <h2>Leaderboard</h2>
-      {leaderboard === null ? (
-        <p className="muted">Unavailable.</p>
+      {leaderboard === undefined ? (
+        UNAVAILABLE
       ) : (
         <>
           <p className="muted">{`Read-only. Config: min games ${leaderboard.config.minGames}, size ${leaderboard.config.size}.`}</p>

@@ -158,8 +158,8 @@ describe("a player's invitations", () => {
   it("without an answer nothing is claimed", async () => {
     answer = () => null;
     await open();
-    expect([card("Invited by"), card("Invited")]).toEqual(["—", "—"]);
-    expect(tab().textContent).toBe("Unavailable.");
+    expect([card("Invited by"), card("Invited")]).toEqual(["not known", "not known"]);
+    expect(tab().textContent).toBe("The server does not answer.");
     expect(screen.getByRole("heading", { name: "Ann" })).toBeDefined();
   });
 });

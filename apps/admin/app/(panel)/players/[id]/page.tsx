@@ -2,35 +2,28 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
 
-import { adminAvatarUrl, apiPlayerOverview, apiPlayerTeam, type PlayerOverview, type TeamSign } from "@/lib/api";
+import { shownOf } from "@/lib/answer";
+import { adminAvatarUrl, apiPlayerOverview, apiPlayerTeam, type PlayerOverview } from "@/lib/api";
 import { amount, teamHref, teamTitle, utc } from "@/lib/format";
+import { useAnswer } from "@/lib/useAnswer";
 
+import { AnsweredPage } from "../../Answered";
 import { PageHead } from "../../PageHead";
 import { Tabs } from "../../Tabs";
 import { AdjustCoinsForm, BanPlayerForm, CorrectStatsForm, DangerZoneForm, EditAccountForm, ResetPasswordForm } from "./forms";
-import { InvitationFacts, InvitationsTab, useInvitations, type InvitationsSeen } from "./Invitations";
+import { InvitationFacts, InvitationsTab, NOT_KNOWN, useInvitations, type InvitationsSeen } from "./Invitations";
 import { LoginHistory } from "./LoginHistory";
 
 /** One player: the account at the left, and what can be done with it at the right, one thing at a time. */
 export default function PlayerPage() {
   const { id } = useParams<{ id: string }>();
-  /** `null`: there is no such player. */
-  const [overview, setOverview] = useState<PlayerOverview | null | undefined>(undefined);
-  const reload = useCallback(async () => setOverview((await apiPlayerOverview(id)) ?? null), [id]);
-  useEffect(() => void reload(), [reload]);
-
-  if (overview === undefined) return <p className="muted">Loading…</p>;
-  if (overview === null) {
-    return (
-      <>
-        <PageHead title="Player not found" />
-        <Link href="/players">Back to players</Link>
-      </>
-    );
-  }
-  return <Player key={id} id={id} overview={overview} onChanged={reload} />;
+  const [known, reload] = useAnswer(id, () => apiPlayerOverview(id));
+  return (
+    <AnsweredPage name="Player" list="/players" gone="player_not_found" known={known}>
+      {(overview) => <Player key={id} id={id} overview={overview} onChanged={reload} />}
+    </AnsweredPage>
+  );
 }
 
 function Player({ id, overview, onChanged }: { readonly id: string; readonly overview: PlayerOverview; readonly onChanged: () => Promise<void> }) {
@@ -79,7 +72,7 @@ function AccountCard({ overview: { account, balance, stats, logins }, invitation
         <dt>Registered</dt>
         <dd>{utc(account.createdAt)}</dd>
         <TeamFact playerId={account.id} />
-        <InvitationFacts seen={invitations.seen} />
+        <InvitationFacts known={invitations.known} />
         <dt>ID</dt>
         <dd>
           <code>{account.id}</code>
@@ -91,15 +84,13 @@ function AccountCard({ overview: { account, balance, stats, logins }, invitation
 
 /** Nothing for a player who is in no team. */
 function TeamFact({ playerId }: { readonly playerId: string }) {
-  const [team, setTeam] = useState<TeamSign | null>(null);
-  useEffect(() => void apiPlayerTeam(playerId).then((answer) => setTeam(answer.kind === "view" ? answer.view.team : null)), [playerId]);
-  if (team === null) return null;
+  const [known] = useAnswer(playerId, () => apiPlayerTeam(playerId));
+  const seen = shownOf(known);
+  if (seen === undefined || seen?.team === null) return null;
   return (
     <>
       <dt>Team</dt>
-      <dd>
-        <Link href={teamHref(team.id)}>{teamTitle(team)}</Link>
-      </dd>
+      <dd>{seen === null ? NOT_KNOWN : <Link href={teamHref(seen.team.id)}>{teamTitle(seen.team)}</Link>}</dd>
     </>
   );
 }

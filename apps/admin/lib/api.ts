@@ -151,14 +151,7 @@ export interface AuditEntry {
 }
 
 /** Audit History saraksts (jaunākie pirmie). */
-export async function apiAudit(limit = 50, offset = 0): Promise<readonly AuditEntry[]> {
-  const res = await request(`/admin/audit?limit=${limit}&offset=${offset}`, "GET");
-  if (!res.ok) {
-    return [];
-  }
-  const body = (await res.json()) as { entries?: readonly AuditEntry[] };
-  return body.entries ?? [];
-}
+export const apiAudit = (limit: number, offset: number): Promise<Answer<{ readonly entries: readonly AuditEntry[] }>> => askOnce(`/admin/audit?${pageOf(limit, offset)}`);
 
 export interface PlayerRow {
   readonly id: string;
@@ -199,45 +192,16 @@ export interface LoginHistoryPage {
 }
 
 /** Spēlētāju meklēšana (ID/vārds/e-pasts), kārtots pēc pēdējās pieslēgšanās. */
-export async function apiPlayers(query: string, limit = 25, offset = 0): Promise<readonly PlayerRow[]> {
-  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
-  if (query.trim() !== "") {
-    params.set("q", query.trim());
-  }
-  const res = await request(`/admin/players?${params.toString()}`, "GET");
-  if (!res.ok) {
-    return [];
-  }
-  const body = (await res.json()) as { players?: readonly PlayerRow[] };
-  return body.players ?? [];
-}
+export const apiPlayers = (query: string, limit: number, offset: number): Promise<Answer<{ readonly players: readonly PlayerRow[] }>> =>
+  askOnce(`/admin/players?${pageOf(limit, offset)}${query.trim() === "" ? "" : `&${new URLSearchParams({ q: query.trim() })}`}`);
 
-/** Viena spēlētāja profila pārskats vai `undefined`, ja nav atrasts. */
-export async function apiPlayerOverview(id: string): Promise<PlayerOverview | undefined> {
-  const res = await request(`/admin/players/${encodeURIComponent(id)}`, "GET");
-  if (!res.ok) {
-    return undefined;
-  }
-  return (await res.json()) as PlayerOverview;
-}
+/** Viena spēlētāja profila pārskats; `player_not_found`: there is no such player. */
+export const apiPlayerOverview = (id: string): Promise<Answer<PlayerOverview>> => askOnce(playerPath(id));
 
 /** Spēlētāja login vēstures lapa. */
-export async function apiPlayerLogins(id: string, limit = 25, offset = 0): Promise<LoginHistoryPage> {
-  const res = await request(
-    `/admin/players/${encodeURIComponent(id)}/logins?limit=${limit}&offset=${offset}`,
-    "GET"
-  );
-  if (!res.ok) {
-    return { total: 0, failed: 0, entries: [] };
-  }
-  return (await res.json()) as LoginHistoryPage;
-}
+export const apiPlayerLogins = (id: string, limit: number, offset: number): Promise<Answer<LoginHistoryPage>> => askOnce(`${playerPath(id)}/logins?${pageOf(limit, offset)}`);
 
-/** `null`: the server gave no answer to that. */
-export async function apiPlayerInvitations(id: string, limit: number, offset: number): Promise<PlayerInvitations | null> {
-  const res = await request(`/admin/players/${encodeURIComponent(id)}/invitations?limit=${limit}&offset=${offset}`, "GET").catch(() => null);
-  return res?.ok === true ? ((await res.json()) as PlayerInvitations) : null;
-}
+export const apiPlayerInvitations = (id: string, limit: number, offset: number): Promise<Answer<PlayerInvitations>> => askOnce(`${playerPath(id)}/invitations?${pageOf(limit, offset)}`);
 
 // --- Phase 2: player write operations ---
 
@@ -340,14 +304,7 @@ export async function apiBanIp(input: {
 }
 
 /** Banu saraksts (aktīvie + vēsture, jaunākie pirmie). */
-export async function apiListBans(limit = 50, offset = 0): Promise<readonly Ban[]> {
-  const res = await request(`/admin/bans?limit=${limit}&offset=${offset}`, "GET");
-  if (!res.ok) {
-    return [];
-  }
-  const body = (await res.json()) as { bans?: readonly Ban[] };
-  return body.bans ?? [];
-}
+export const apiListBans = (limit: number, offset: number): Promise<Answer<{ readonly bans: readonly Ban[] }>> => askOnce(`/admin/bans?${pageOf(limit, offset)}`);
 
 /** Atsauc banu pēc id. */
 export async function apiRevokeBan(banId: string): Promise<MutationResult> {
@@ -358,14 +315,7 @@ export async function apiRevokeBan(banId: string): Promise<MutationResult> {
 // --- Phase 3.2: chat moderation ---
 
 /** Bloķēto čata vārdu saraksts (normalizēti). */
-export async function apiListBlockedWords(): Promise<readonly string[]> {
-  const res = await request("/admin/chat/blocked-words", "GET");
-  if (!res.ok) {
-    return [];
-  }
-  const body = (await res.json()) as { words?: readonly string[] };
-  return body.words ?? [];
-}
+export const apiListBlockedWords = (): Promise<Answer<{ readonly words: readonly string[] }>> => askOnce("/admin/chat/blocked-words");
 
 /** Pievieno bloķēto vārdu. */
 export async function apiAddBlockedWord(word: string): Promise<MutationResult> {
@@ -434,24 +384,12 @@ export interface AnalyticsSegments {
   readonly geoTruncated: boolean;
 }
 
-export async function apiAnalyticsOverview(): Promise<AnalyticsOverview | null> {
-  const res = await request("/admin/analytics/overview", "GET");
-  return res.ok ? ((await res.json()) as AnalyticsOverview) : null;
-}
+export const apiAnalyticsOverview = (): Promise<Answer<AnalyticsOverview>> => askOnce("/admin/analytics/overview");
 
-export async function apiAnalyticsActivity(days = 30): Promise<readonly ActivityDay[]> {
-  const res = await request(`/admin/analytics/activity?days=${days}`, "GET");
-  if (!res.ok) {
-    return [];
-  }
-  return ((await res.json()) as { days?: readonly ActivityDay[] }).days ?? [];
-}
+export const apiAnalyticsActivity = (days: number): Promise<Answer<{ readonly days: readonly ActivityDay[] }>> => askOnce(`/admin/analytics/activity?days=${days}`);
 
 /** Aktivitātes CSV (caur credentials request, lai darbotos GAN dev cross-port, GAN prod). */
-export async function apiActivityCsv(days = 30): Promise<string | null> {
-  const res = await request(`/admin/analytics/activity.csv?days=${days}`, "GET");
-  return res.ok ? await res.text() : null;
-}
+export const apiActivityCsv = (days: number): Promise<Answer<string>> => askOnce(`/admin/analytics/activity.csv?days=${days}`, (res) => res.text());
 
 /** The coins one ledger reason brought in and took out, and how many accounts it touched. */
 export interface CoinFlow {
@@ -463,10 +401,7 @@ export interface CoinFlow {
 
 export type CoinFlowDays = 7 | 30;
 
-export async function apiAnalyticsCoins(days: CoinFlowDays): Promise<readonly CoinFlow[] | null> {
-  const res = await request(`/admin/analytics/coins?days=${days}`, "GET");
-  return res.ok ? ((await res.json()) as { rows: readonly CoinFlow[] }).rows : null;
-}
+export const apiAnalyticsCoins = (days: CoinFlowDays): Promise<Answer<{ readonly rows: readonly CoinFlow[] }>> => askOnce(`/admin/analytics/coins?days=${days}`);
 
 /** What the visits can be told apart by. */
 export type VisitDimension = "day" | "source" | "landing" | "country" | "language" | "platform";
@@ -495,33 +430,22 @@ export interface VisitSummary {
 }
 
 /** `without`: a country left out of every number; `""`: none. */
-export async function apiAnalyticsVisits(days: CoinFlowDays, without: string): Promise<VisitSummary | null> {
-  const res = await request(`/admin/analytics/visits?days=${days}&without=${encodeURIComponent(without)}`, "GET");
-  return res.ok ? ((await res.json()) as VisitSummary) : null;
-}
+export const apiAnalyticsVisits = (days: CoinFlowDays, without: string): Promise<Answer<VisitSummary>> =>
+  askOnce(`/admin/analytics/visits?days=${days}&without=${encodeURIComponent(without)}`);
 
-export async function apiAnalyticsSegments(): Promise<AnalyticsSegments | null> {
-  const res = await request("/admin/analytics/segments", "GET");
-  return res.ok ? ((await res.json()) as AnalyticsSegments) : null;
-}
+export const apiAnalyticsSegments = (): Promise<Answer<AnalyticsSegments>> => askOnce("/admin/analytics/segments");
 
 export interface LeaderboardView {
   readonly leaderboard: { readonly entries: ReadonlyArray<{ rank: number; username: string; wins: number; losses: number; winRate: number }> } | null;
   readonly config: { readonly minGames: number; readonly size: number };
 }
 
-export async function apiAnalyticsLeaderboard(): Promise<LeaderboardView | null> {
-  const res = await request("/admin/analytics/leaderboard", "GET");
-  return res.ok ? ((await res.json()) as LeaderboardView) : null;
-}
+export const apiAnalyticsLeaderboard = (): Promise<Answer<LeaderboardView>> => askOnce("/admin/analytics/leaderboard");
 
 // --- Phase 4B: export + delete ---
 
-/** Pilns spēlētāja eksports (JSON objekts) vai `null`. */
-export async function apiExportPlayer(id: string): Promise<unknown | null> {
-  const res = await request(`/admin/players/${encodeURIComponent(id)}/export`, "GET");
-  return res.ok ? await res.json() : null;
-}
+/** Pilns spēlētāja eksports (JSON objekts). */
+export const apiExportPlayer = (id: string): Promise<Answer<unknown>> => askOnce(`${playerPath(id)}/export`);
 
 /** Hard-delete spēlētāju (neatgriezeniski). */
 export async function apiDeletePlayer(id: string): Promise<MutationResult> {
@@ -531,11 +455,8 @@ export async function apiDeletePlayer(id: string): Promise<MutationResult> {
 
 // --- Weekly Cup (slice 6) ---
 
-/** The latest cups, the conductor and the cup log, or the code the server refused with (signed out, cup off). */
-export async function apiCup(): Promise<{ readonly ok: true; readonly overview: AdminCupOverview } | { readonly ok: false; readonly error: string }> {
-  const res = await request("/admin/cup", "GET");
-  return res.ok ? { ok: true, overview: (await res.json()) as AdminCupOverview } : { ok: false, error: await readError(res) };
-}
+/** The latest cups, the conductor and the cup log; `cup_off`: there is none on this server. */
+export const apiCup = (): Promise<Answer<AdminCupOverview>> => ask("/admin/cup", "GET");
 
 /** One of the cup's three actions. The server decides whether it applies; a refusal comes back as its code. */
 export async function apiCupAction(
@@ -547,8 +468,9 @@ export async function apiCupAction(
   return res.ok ? { ok: true, result: (await res.json()) as ActionResult } : { ok: false, error: await readError(res) };
 }
 
-// --- Pages that stay while the server is restarted ---
+// --- Questions ---
 
+/** What comes of a question: the data, or why there is none. A page cannot take the one for the other. */
 export type Answer<View> =
   | { readonly kind: "view"; readonly view: View }
   /** Nobody there, or not able to answer. */
@@ -558,20 +480,28 @@ export type Answer<View> =
 
 /** A server that is being restarted may take a connection and never answer on it. */
 const ANSWER_MS = 10_000;
+/** While it is restarted the proxy holds a request for up to 30 s, and then it is answered: a page that asks only once waits for that. */
+const ONCE_MS = 40_000;
 
-/** Never rejects: a server that cannot be reached is an answer such a page expects. */
-async function ask<View>(path: string, method: "GET" | "POST" | "PATCH", body?: unknown): Promise<Answer<View>> {
+const readJson = (res: Response): Promise<unknown> => res.json();
+
+/** Never rejects: a server that cannot be reached is an answer every page expects. */
+async function ask<View>(path: string, method: "GET" | "POST" | "PATCH", body?: unknown, waitMs = ANSWER_MS, read = readJson): Promise<Answer<View>> {
   try {
-    const res = await request(path, method, body, AbortSignal.timeout(ANSWER_MS));
+    const res = await request(path, method, body, AbortSignal.timeout(waitMs));
     const kind = answerKind(res.status);
     if (kind === "view") {
-      return { kind, view: (await res.json()) as View };
+      return { kind, view: (await read(res)) as View };
     }
     return kind === "refused" ? { kind, error: await readError(res) } : { kind };
   } catch {
     return { kind: "away" };
   }
 }
+
+const askOnce = <View>(path: string, read = readJson): Promise<Answer<View>> => ask(path, "GET", undefined, ONCE_MS, read);
+const pageOf = (limit: number, offset: number): string => new URLSearchParams({ limit: String(limit), offset: String(offset) }).toString();
+const playerPath = (id: string): string => `/admin/players/${encodeURIComponent(id)}`;
 
 // --- Update service (slice U6) ---
 
@@ -690,7 +620,6 @@ export interface TeamChange {
   readonly reason: string;
 }
 
-const pageOf = (limit: number, offset: number): string => new URLSearchParams({ limit: String(limit), offset: String(offset) }).toString();
 const teamPath = (id: string): string => `/admin/teams/${encodeURIComponent(id)}`;
 
 export const apiTeams = (typed: string, limit: number, offset: number): Promise<Answer<{ readonly teams: readonly TeamRow[]; readonly hasMore: boolean }>> =>
@@ -699,7 +628,7 @@ export const apiTeam = (id: string): Promise<Answer<AdminTeam>> => ask(teamPath(
 export const apiTeamHistory = (id: string, limit: number, offset: number): Promise<Answer<{ readonly rows: readonly TeamMovement[]; readonly hasMore: boolean }>> =>
   ask(`${teamPath(id)}/history?${pageOf(limit, offset)}`, "GET");
 export const apiTeamsToMend = (): Promise<Answer<{ readonly teams: readonly TeamSign[] }>> => ask("/admin/teams/to-mend", "GET");
-export const apiPlayerTeam = (playerId: string): Promise<Answer<{ readonly team: TeamSign | null }>> => ask(`/admin/players/${encodeURIComponent(playerId)}/team`, "GET");
+export const apiPlayerTeam = (playerId: string): Promise<Answer<{ readonly team: TeamSign | null }>> => ask(`${playerPath(playerId)}/team`, "GET");
 /** `isNew` false: the team was so already. */
 export const apiChangeTeam = (id: string, change: TeamChange): Promise<Answer<{ readonly isNew: boolean }>> => ask(teamPath(id), "PATCH", change);
 export const adminCrestUrl = (code: string): string => `${API_BASE}/admin/teams/crest/${encodeURIComponent(code)}`;

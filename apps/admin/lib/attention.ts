@@ -11,21 +11,21 @@ export interface Attention {
   readonly alarm: boolean;
 }
 
-/** `null`: the server gave no answer, or the part is off. */
+/** `null`: the part is off, or the server gave no answer; then the page has to say that. */
 export interface AttentionSources {
   readonly update: AdminUpdate | null;
   readonly cup: AdminCupOverview | null;
-  readonly switches: readonly GameSwitch[];
-  readonly suspicious: readonly SuspiciousPlayer[];
+  readonly switches: readonly GameSwitch[] | null;
+  readonly suspicious: readonly SuspiciousPlayer[] | null;
   /** Whose name or tag no team is given today. */
-  readonly teams: readonly TeamSign[];
+  readonly teams: readonly TeamSign[] | null;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The alarms first. */
 export function attentionOf({ update, cup, switches, suspicious, teams }: AttentionSources): readonly Attention[] {
-  const all = [...(update === null ? [] : ofUpdate(update)), ...(cup === null ? [] : ofChallenge(cup)), ...switches.filter(({ on }) => !on).map(ofSwitch), ...suspicious.map(ofPlayer), ...teams.map(ofTeam)];
+  const all = [...(update === null ? [] : ofUpdate(update)), ...(cup === null ? [] : ofChallenge(cup)), ...(switches ?? []).filter(({ on }) => !on).map(ofSwitch), ...(suspicious ?? []).map(ofPlayer), ...(teams ?? []).map(ofTeam)];
   return [...all.filter(({ alarm }) => alarm), ...all.filter(({ alarm }) => !alarm)];
 }
 

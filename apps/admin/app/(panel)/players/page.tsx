@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { learn, NOTHING_KNOWN, type Known } from "@/lib/answer";
 import { apiPlayers, type PlayerRow } from "@/lib/api";
 import { utc } from "@/lib/format";
 
+import { Answered } from "../Answered";
 import { PageHead } from "../PageHead";
 import { Pager } from "../Pager";
 import { PlayerName } from "../PlayerName";
@@ -22,18 +24,16 @@ export default function PlayersPage() {
   // The query that the current results reflect (so paging keeps the active search).
   const [activeQuery, setActiveQuery] = useState("");
   const [page, setPage] = useState(0);
-  const [players, setPlayers] = useState<readonly PlayerRow[] | null>(null);
+  const [known, setKnown] = useState<Known<{ readonly players: readonly PlayerRow[] }>>(NOTHING_KNOWN);
   const [loading, setLoading] = useState(false);
 
   const load = useCallback(async (q: string, p: number) => {
     setLoading(true);
-    try {
-      setPlayers(await apiPlayers(q, PAGE_SIZE, p * PAGE_SIZE));
-      setActiveQuery(q);
-      setPage(p);
-    } finally {
-      setLoading(false);
-    }
+    // Whoever searches wants the answer to that, and never the players of the search before.
+    setKnown(learn(NOTHING_KNOWN, await apiPlayers(q, PAGE_SIZE, p * PAGE_SIZE)));
+    setActiveQuery(q);
+    setPage(p);
+    setLoading(false);
   }, []);
 
   useEffect(() => void load("", 0), [load]);
@@ -55,9 +55,9 @@ export default function PlayersPage() {
       </form>
 
       <div className="panel">
-        {players === null ? <p className="muted">Loading…</p> : players.length === 0 ? <p className="muted">No players found.</p> : <PlayersTable players={players} />}
+        <Answered known={known}>{({ players }) => (players.length === 0 ? <p className="muted">No players found.</p> : <PlayersTable players={players} />)}</Answered>
       </div>
-      <Pager page={page} hasNext={players?.length === PAGE_SIZE} busy={loading} onPage={(next) => void load(activeQuery, next)} />
+      <Pager page={page} hasNext={known.view?.players.length === PAGE_SIZE} busy={loading} onPage={(next) => void load(activeQuery, next)} />
     </>
   );
 }

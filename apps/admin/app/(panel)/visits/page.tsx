@@ -1,32 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { apiAnalyticsVisits, type VisitSummary } from "@/lib/api";
+import { onlyOf, shownOf } from "@/lib/answer";
+import { apiAnalyticsVisits } from "@/lib/api";
+import { useAnswer } from "@/lib/useAnswer";
+
+import { Unanswered } from "../Answered";
 import { PageHead } from "../PageHead";
 import { VisitsPanel, type VisitsChoice } from "./VisitsPanel";
 
 export default function VisitsPage() {
   const [choice, setChoice] = useState<VisitsChoice>({ days: 7, by: "day", without: "" });
-  /** The last answer and what it was asked for: another question shows as loading, never as old numbers. */
-  const [answer, setAnswer] = useState<{ days: number; without: string; summary: VisitSummary | null } | null>(null);
   const { days, without } = choice;
-
-  useEffect(() => {
-    let isCurrent = true;
-    void apiAnalyticsVisits(days, without).then((summary) => {
-      if (isCurrent) setAnswer({ days, without, summary });
-    });
-    return () => {
-      isCurrent = false;
-    };
-  }, [days, without]);
-
-  const isAnswered = answer?.days === days && answer.without === without;
+  const asked = `${days} ${without}`;
+  const [last] = useAnswer(asked, () => apiAnalyticsVisits(days, without));
+  // Another question shows as loading, never as old numbers.
+  const known = onlyOf(last, asked);
   return (
     <>
       <PageHead title="Visits" />
-      <VisitsPanel summary={isAnswered ? answer.summary : undefined} choice={choice} onChoice={setChoice} />
+      <Unanswered parts={{ visits: known }} />
+      <VisitsPanel summary={shownOf(known)} choice={choice} onChoice={setChoice} />
     </>
   );
 }

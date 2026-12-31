@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { whyText } from "@/lib/answer";
 import { apiAdjustCoins, apiBanPlayer, apiCorrectStats, apiDeletePlayer, apiExportPlayer, apiForceResetPassword, apiSendResetEmail, apiUpdateAccount, type BanKind } from "@/lib/api";
 import { deleteErrorText } from "@/lib/cup";
 import { downloadText } from "@/lib/download";
@@ -338,12 +339,12 @@ export function DangerZoneForm({ id, username }: { id: string; username: string 
 
   async function exportData(): Promise<void> {
     setStatus({ kind: "busy" });
-    const data = await apiExportPlayer(id);
-    if (data === null) {
-      setStatus({ kind: "err", msg: "Export failed." });
+    const answer = await apiExportPlayer(id);
+    if (answer.kind !== "view") {
+      setStatus({ kind: "err", msg: `Export failed. ${whyText(answer)}` });
       return;
     }
-    downloadText(`player-${id}.json`, JSON.stringify(data, null, 2), "application/json");
+    downloadText(`player-${id}.json`, JSON.stringify(answer.view, null, 2), "application/json");
     setStatus({ kind: "ok", msg: "Export downloaded." });
   }
 

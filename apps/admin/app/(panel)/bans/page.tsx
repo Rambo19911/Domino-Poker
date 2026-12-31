@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { learn, NOTHING_KNOWN, type Known } from "@/lib/answer";
 import { apiBanIp, apiListBans, apiRevokeBan, type Ban, type BanKind } from "@/lib/api";
 
+import { Answered } from "../Answered";
 import { PageHead } from "../PageHead";
 import { Pager } from "../Pager";
 import { BansTable } from "./BansTable";
@@ -14,7 +16,6 @@ const PAGE_SIZE = 100;
 /** One page of the list, and the moment it was asked for, against which a ban has expired or not. */
 interface Listed {
   readonly bans: readonly Ban[];
-  readonly page: number;
   readonly hasNext: boolean;
   readonly at: number;
 }
@@ -24,23 +25,23 @@ interface Listed {
  * form. Account bans are created from a player's page.
  */
 export default function BansPage() {
-  const [listed, setListed] = useState<Listed | null>(null);
+  const [page, setPage] = useState(0);
+  const [listed, setListed] = useState<Known<Listed>>(NOTHING_KNOWN);
   const [loading, setLoading] = useState(false);
 
   const load = useCallback(async (asked: number) => {
     setLoading(true);
-    try {
-      let page = asked;
-      let bans = await apiListBans(PAGE_SIZE, page * PAGE_SIZE);
-      // Nothing there: the last full page had no next one, or accounts were deleted together with their bans.
-      while (bans.length === 0 && page > 0) {
-        page -= 1;
-        bans = await apiListBans(PAGE_SIZE, page * PAGE_SIZE);
-      }
-      setListed({ bans, page, hasNext: page === asked && bans.length === PAGE_SIZE, at: Date.now() });
-    } finally {
-      setLoading(false);
+    let found = asked;
+    let answer = await apiListBans(PAGE_SIZE, found * PAGE_SIZE);
+    // Nothing there: the last full page had no next one, or accounts were deleted together with their bans.
+    while (answer.kind === "view" && answer.view.bans.length === 0 && found > 0) {
+      found -= 1;
+      answer = await apiListBans(PAGE_SIZE, found * PAGE_SIZE);
     }
+    const said = answer.kind === "view" ? { ...answer, view: { ...answer.view, hasNext: found === asked && answer.view.bans.length === PAGE_SIZE, at: Date.now() } } : answer;
+    setListed((before) => learn(before, said, String(found)));
+    setPage(found);
+    setLoading(false);
   }, []);
   useEffect(() => void load(0), [load]);
 
@@ -50,15 +51,11 @@ export default function BansPage() {
       <IpBanPanel onChanged={() => load(0)} />
       <div className="panel">
         <h2>All bans</h2>
-        {listed === null ? (
-          <p className="muted">Loading…</p>
-        ) : listed.bans.length === 0 ? (
-          <p className="muted">No bans recorded.</p>
-        ) : (
-          <BansTable bans={listed.bans} now={listed.at} onRevoke={(id) => void apiRevokeBan(id).then(() => load(listed.page))} />
-        )}
+        <Answered known={listed}>
+          {({ bans, at }) => (bans.length === 0 ? <p className="muted">No bans recorded.</p> : <BansTable bans={bans} now={at} onRevoke={(id) => void apiRevokeBan(id).then(() => load(page))} />)}
+        </Answered>
       </div>
-      {listed === null ? null : <Pager page={listed.page} hasNext={listed.hasNext} busy={loading} onPage={(page) => void load(page)} />}
+      <Pager page={page} hasNext={listed.view?.hasNext === true} busy={loading} onPage={(next) => void load(next)} />
     </>
   );
 }

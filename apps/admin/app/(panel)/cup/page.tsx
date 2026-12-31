@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { apiCup, apiCupAction } from "@/lib/api";
-import { actionDoneText, actionPlan, actionReachedItsEnd, refusalText, type ActionPlan, type AdminCupOverview, type CupAction } from "@/lib/cup";
+import { actionDoneText, actionPlan, actionReachedItsEnd, refusalText, type ActionPlan, type CupAction } from "@/lib/cup";
+import { useKnown } from "@/lib/useAnswer";
 
+import { Answered } from "../Answered";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { PageHead } from "../PageHead";
 import { CupOverviewView, type CupNotice } from "./CupPanels";
@@ -24,23 +26,12 @@ interface Pending {
  * server decides whether it applies and audits it.
  */
 export default function CupPage() {
-  const [overview, setOverview] = useState<AdminCupOverview | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [known, load] = useKnown("", apiCup);
   const [pending, setPending] = useState<Pending | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [done, setDone] = useState<CupNotice | null>(null);
-
-  const load = useCallback(async () => {
-    const answer = await apiCup();
-    if (answer.ok) {
-      setOverview(answer.overview);
-      setLoadError(null);
-    } else {
-      setLoadError(refusalText(answer.error));
-    }
-  }, []);
 
   useEffect(() => void load(), [load]);
 
@@ -53,7 +44,7 @@ export default function CupPage() {
   }, [pending, load]);
 
   function ask(cupId: string, action: CupAction): void {
-    const cup = overview?.cups.find((row) => row.id === cupId);
+    const cup = known.view?.cups.find((row) => row.id === cupId);
     if (cup === undefined) {
       return;
     }
@@ -84,8 +75,9 @@ export default function CupPage() {
   return (
     <>
       <PageHead title="Weekly Challenge">The latest cups as the server sees them. Refreshes every 5 s.</PageHead>
-      {loadError === null ? null : <p className="error notice">{loadError}</p>}
-      {overview === null ? null : <CupOverviewView overview={overview} notice={done} onAction={(cup, action) => ask(cup.id, action)} />}
+      <Answered known={known} refusalText={refusalText}>
+        {(overview) => <CupOverviewView overview={overview} notice={done} onAction={(cup, action) => ask(cup.id, action)} />}
+      </Answered>
       {pending === null ? null : (
         <ConfirmDialog
           plan={pending.plan}

@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
+import { learn, NOTHING_KNOWN, type Known } from "@/lib/answer";
 import { apiTeams, type TeamRow } from "@/lib/api";
 import { amount, teamHref, teamTitle, utc } from "@/lib/format";
 
+import { Answered } from "../Answered";
 import { PageHead } from "../PageHead";
 import { Pager } from "../Pager";
 import { PlayerName } from "../PlayerName";
@@ -14,24 +16,22 @@ import { TeamState } from "./TeamState";
 
 const PAGE_SIZE = 25;
 
-/** What the server said, with what it was asked. `teams: null`: it gave no answer. */
+/** What the server said, with what it was asked. */
 interface Seen {
   readonly typed: string;
   readonly page: number;
-  readonly teams: readonly TeamRow[] | null;
-  readonly hasMore: boolean;
+  readonly known: Known<{ readonly teams: readonly TeamRow[]; readonly hasMore: boolean }>;
 }
 
 /** All teams, the newest first and the closed ones last. */
 export default function TeamsPage() {
   const [typed, setTyped] = useState("");
-  const [seen, setSeen] = useState<Seen | null>(null);
+  const [seen, setSeen] = useState<Seen>({ typed: "", page: 0, known: NOTHING_KNOWN });
   const [isBusy, setIsBusy] = useState(true);
 
   const load = useCallback(async (words: string, page: number) => {
     setIsBusy(true);
-    const answer = await apiTeams(words, PAGE_SIZE, page * PAGE_SIZE);
-    setSeen({ typed: words, page, ...(answer.kind === "view" ? answer.view : { teams: null, hasMore: false }) });
+    setSeen({ typed: words, page, known: learn(NOTHING_KNOWN, await apiTeams(words, PAGE_SIZE, page * PAGE_SIZE)) });
     setIsBusy(false);
   }, []);
   useEffect(() => void load("", 0), [load]);
@@ -52,16 +52,14 @@ export default function TeamsPage() {
         </button>
       </form>
       <div className="panel">
-        <TeamsTable teams={seen === null ? undefined : seen.teams} />
+        <Answered known={seen.known}>{({ teams }) => <TeamsTable teams={teams} />}</Answered>
       </div>
-      {seen === null ? null : <Pager page={seen.page} hasNext={seen.hasMore} busy={isBusy} onPage={(page) => void load(seen.typed, page)} />}
+      <Pager page={seen.page} hasNext={seen.known.view?.hasMore === true} busy={isBusy} onPage={(page) => void load(seen.typed, page)} />
     </>
   );
 }
 
-function TeamsTable({ teams }: { readonly teams: readonly TeamRow[] | null | undefined }) {
-  if (teams === undefined) return <p className="muted">Loading…</p>;
-  if (teams === null) return <p className="muted">Unavailable.</p>;
+function TeamsTable({ teams }: { readonly teams: readonly TeamRow[] }) {
   if (teams.length === 0) return <p className="muted">No teams found.</p>;
   return (
     <StackTable

@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
 
-import { adminCrestUrl, apiTeam, type AdminTeam, type Answer, type TeamMember } from "@/lib/api";
+import { adminCrestUrl, apiTeam, type AdminTeam, type TeamMember } from "@/lib/api";
 import { amount, teamTitle, utc } from "@/lib/format";
+import { useAnswer } from "@/lib/useAnswer";
 
+import { AnsweredPage } from "../../Answered";
 import { PageHead } from "../../PageHead";
 import { PlayerName } from "../../PlayerName";
 import { StackTable } from "../../StackTable";
@@ -18,18 +18,11 @@ import { NameTab } from "./NameTab";
 /** One team: what it is at the left, and who and what is in it at the right. Only how it is called and looks can be changed. */
 export default function TeamPage() {
   const { id } = useParams<{ id: string }>();
-  const [answer, setAnswer] = useState<Answer<AdminTeam>>();
-  const reload = useCallback(async () => setAnswer(await apiTeam(id)), [id]);
-  useEffect(() => void reload(), [reload]);
-
-  if (answer === undefined) return <p className="muted">Loading…</p>;
-  if (answer.kind === "view") return <Team key={id} team={answer.view} onChanged={reload} />;
+  const [known, reload] = useAnswer(id, () => apiTeam(id));
   return (
-    <>
-      <PageHead title={answer.kind === "refused" ? "Team not found" : "Team"} />
-      {answer.kind === "refused" ? null : <p className="muted">{answer.kind === "away" ? "The server does not answer." : "You are signed out."}</p>}
-      <Link href="/teams">Back to teams</Link>
-    </>
+    <AnsweredPage name="Team" list="/teams" gone="not_found" known={known}>
+      {(team) => <Team key={id} team={team} onChanged={reload} />}
+    </AnsweredPage>
   );
 }
 

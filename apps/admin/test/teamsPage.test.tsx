@@ -94,7 +94,7 @@ describe("the list of teams", () => {
     expect(text()).toContain("No teams found.");
     says["/admin/teams"] = () => null;
     await press("Search");
-    expect(text()).toContain("Unavailable.");
+    expect(text()).toContain("The server does not answer.");
   });
 });
 

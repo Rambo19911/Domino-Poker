@@ -1,14 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 
+import type { Known } from "@/lib/answer";
 import {
   apiAddBlockedWord,
   apiAnnounce,
   apiListBlockedWords,
   apiRemoveBlockedWord
 } from "@/lib/api";
+import { useAnswer } from "@/lib/useAnswer";
 
+import { Answered } from "../Answered";
 import { PageHead } from "../PageHead";
 
 type Status =
@@ -21,24 +24,22 @@ type Status =
  * replaces matches with **** in lobby chat) + an announcement form (posts as "Admin").
  */
 export default function ModerationPage() {
-  const [words, setWords] = useState<readonly string[]>([]);
-  const reload = useCallback(async () => setWords(await apiListBlockedWords()), []);
-  useEffect(() => void reload(), [reload]);
+  const [known, reload] = useAnswer("", apiListBlockedWords);
 
   return (
     <>
       <PageHead title="Chat moderation" />
-      <BlockedWordsPanel words={words} onChanged={reload} />
+      <BlockedWordsPanel known={known} onChanged={reload} />
       <AnnouncePanel />
     </>
   );
 }
 
 function BlockedWordsPanel({
-  words,
+  known,
   onChanged
 }: {
-  words: readonly string[];
+  known: Known<{ readonly words: readonly string[] }>;
   onChanged: () => Promise<void>;
 }) {
   const [word, setWord] = useState("");
@@ -82,20 +83,24 @@ function BlockedWordsPanel({
           Block
         </button>
       </div>
-      {words.length === 0 ? (
-        <p className="muted">No blocked words.</p>
-      ) : (
-        <ul className="chips">
-          {words.map((w) => (
-            <li key={w} className="chip">
-              <code>{w}</code>
-              <button type="button" className="chipx" aria-label={`remove ${w}`} onClick={() => void remove(w)}>
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <Answered known={known}>
+        {({ words }) =>
+          words.length === 0 ? (
+            <p className="muted">No blocked words.</p>
+          ) : (
+            <ul className="chips">
+              {words.map((w) => (
+                <li key={w} className="chip">
+                  <code>{w}</code>
+                  <button type="button" className="chipx" aria-label={`remove ${w}`} onClick={() => void remove(w)}>
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      </Answered>
       {status.kind === "ok" ? <p className="ok">{status.msg}</p> : null}
       {status.kind === "err" ? <p className="error">{status.msg}</p> : null}
     </div>

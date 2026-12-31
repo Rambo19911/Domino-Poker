@@ -1,19 +1,22 @@
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
+import { shownOf, type Known } from "@/lib/answer";
 import { apiPlayerInvitations } from "@/lib/api";
 import { amount, playerHref, utc } from "@/lib/format";
 import { coinsText, howFarText, inviterCoinsText, sharedIpText, type Address, type InvitedFriend, type Inviter, type PlayerInvitations } from "@/lib/invitations";
+import { useAnswer } from "@/lib/useAnswer";
 
+import { Answered } from "../../Answered";
 import { Pager } from "../../Pager";
 import { PlayerName } from "../../PlayerName";
 import { StackTable } from "../../StackTable";
 
 const PAGE_SIZE = 25;
 
-/** What the server said, and the way to turn its page. `undefined`: on its way; `null`: no answer. */
+/** What the server said, and the way to turn its page. */
 export interface InvitationsSeen {
-  readonly seen: PlayerInvitations | null | undefined;
+  readonly known: Known<PlayerInvitations>;
   readonly page: number;
   readonly onPage: (page: number) => void;
 }
@@ -21,21 +24,13 @@ export interface InvitationsSeen {
 /** Asked once for the card and the tab: both tell of the same moment. */
 export function useInvitations(id: string): InvitationsSeen {
   const [page, onPage] = useState(0);
-  const [seen, setSeen] = useState<PlayerInvitations | null>();
-  useEffect(() => {
-    let isCurrent = true;
-    void apiPlayerInvitations(id, PAGE_SIZE, page * PAGE_SIZE).then((answer) => {
-      if (isCurrent) setSeen(answer);
-    });
-    return () => {
-      isCurrent = false;
-    };
-  }, [id, page]);
-  return { seen, page, onPage };
+  const [known] = useAnswer(`${id} ${page}`, () => apiPlayerInvitations(id, PAGE_SIZE, page * PAGE_SIZE));
+  return { known, page, onPage };
 }
 
 /** The two lines of the player's card: what is wrong is seen without opening anything. */
-export function InvitationFacts({ seen }: Pick<InvitationsSeen, "seen">) {
+export function InvitationFacts({ known }: Pick<InvitationsSeen, "known">) {
+  const seen = shownOf(known);
   return (
     <>
       <dt>Invited by</dt>
@@ -46,7 +41,10 @@ export function InvitationFacts({ seen }: Pick<InvitationsSeen, "seen">) {
   );
 }
 
-const absent = (seen: null | undefined): string => (seen === null ? "—" : "…");
+/** On the card, where a dash would be read as none. */
+export const NOT_KNOWN = "not known";
+
+const absent = (seen: null | undefined): string => (seen === null ? NOT_KNOWN : "…");
 
 function InvitedBy({ inviter }: Pick<PlayerInvitations, "inviter">) {
   if (inviter === null) return "nobody";
@@ -78,19 +76,24 @@ function SharedIp({ address }: { readonly address: Address }) {
   return text === null ? null : <div className="flag breaks">{text}</div>;
 }
 
-export function InvitationsTab({ seen, page, onPage }: InvitationsSeen) {
-  if (seen === undefined) return <p className="muted">Loading…</p>;
-  if (seen === null) return <p className="muted">Unavailable.</p>;
-  const { inviter, friends, needed, invited } = seen;
+export function InvitationsTab({ known, page, onPage }: InvitationsSeen) {
   return (
     <section>
+      <Answered known={known}>{(seen) => <Invited {...seen} />}</Answered>
+      <Pager page={page} hasNext={known.view !== undefined && (page + 1) * PAGE_SIZE < known.view.friends.total} onPage={onPage} />
+    </section>
+  );
+}
+
+function Invited({ inviter, friends, needed, invited }: PlayerInvitations) {
+  return (
+    <>
       <h2>Invited by</h2>
       {inviter === null ? <p className="muted">Nobody: the player came without a friend’s link.</p> : <InviterPart inviter={inviter} needed={needed} />}
       <h2>{`Invited friends (${amount(friends.total)})`}</h2>
       {friends.total === 0 ? <p className="muted">None.</p> : <FriendsPart friends={friends} others={inviter === null ? "this player" : "this player, the inviter"} />}
       {invited.length === 0 ? null : <FriendsTable invited={invited} needed={needed} />}
-      <Pager page={page} hasNext={(page + 1) * PAGE_SIZE < friends.total} onPage={onPage} />
-    </section>
+    </>
   );
 }
 
