@@ -16,6 +16,7 @@ import { viewOf } from "../../apps/web/test/cup/views";
 import { CLASSIC_RUN, CLASSIC_RUN_NOTE } from "./classic-run";
 import { CUP_RUN, CUP_RUN_NOTE, mockCup, STATES } from "./cup-mocks";
 import { serverPort } from "./ports";
+import { stopClock } from "./stop-clock";
 
 // Lightning at the tables of both games, in every mode it is played in: the charged tile
 // strikes, an arc goes to a tile of another player, and that tile turns over and stays open.
@@ -56,7 +57,7 @@ test.describe("on the page of the slams, whose clock stands still between the st
     await page.goto(`/dev/slams?room=mp${game === undefined ? "" : `&game=${game}`}`);
     if (game === "classic") await expect(page.locator("main.classicScreen .classicHandTile").first()).toBeVisible();
     else await expect(page.locator(isPhone(size) ? ".mpmHandTile" : ".humanTileButton")).toHaveCount(7);
-    await page.clock.pauseAt(60_000);
+    await stopClock(page);
     for (const [label, value] of [["Effect", effect], ["Tile", tile], ["Turns up", turnsUp], ["Open before", before]] as const) await page.getByLabel(label).selectOption(value);
   }
 

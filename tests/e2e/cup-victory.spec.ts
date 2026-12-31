@@ -12,6 +12,7 @@ import { viewOf } from "../../apps/web/test/cup/views";
 import { CUP_RUN, CUP_RUN_NOTE, mockCup, PLAYER, STATES } from "./cup-mocks";
 import { serverOrigin, serverPort } from "./ports";
 import { takeTheCup } from "./the-cup";
+import { stopClock } from "./stop-clock";
 
 // The end of a match of the Weekly Cup: at any table the winner is shown before the result, and in the final,
 // and only there, in a golden laurel. First its picture, on the page that ends a match at a click
@@ -52,7 +53,7 @@ test.describe("the laurel", () => {
       await page.clock.install({ time: 0 });
       await page.goto(`/dev/victories?final=2&plate=plate.gold&frame=frame.clockwork&lang=lt&name=${"W".repeat(20)}`);
       await expect(page.locator(".humanTileButton, .mpmHandTile").first()).toBeVisible();
-      await page.clock.pauseAt(60_000);
+      await stopClock(page);
       await page.getByRole("button", { name: "End the match" }).click();
       await pass(page, LAST_TILE_MS + 50);
       await expect(page.locator(".victory")).toHaveAttribute("data-effect", "laurel.finalist");

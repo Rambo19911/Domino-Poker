@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { pressUntil } from "./press-until";
 import { test } from "./strong-computer";
+import { stopClock } from "./stop-clock";
 
 // What a slammed tile does to a real table, on the page that has one to slam tiles on
 // (apps/web/app/dev/slams): the table shakes, but nothing a finger or a mouse can press
@@ -24,7 +25,7 @@ async function open(page: Page, size: (typeof SIZES)[number], game: "poker" | "c
   await page.goto(game === "classic" ? "/dev/slams?game=classic" : "/dev/slams");
   if (game === "classic") await expect(page.locator(".classicLineTile")).toHaveCount(8);
   else await expect(page.locator(size.width < 768 ? ".mpmHandTile" : ".humanTileButton")).toHaveCount(7);
-  await page.clock.pauseAt(60_000);
+  await stopClock(page);
 }
 
 /** Lets time pass in small steps: between two of them the page draws what has changed. */

@@ -5,6 +5,7 @@ import { THEME_SLUGS } from "../../packages/shared/src/store-catalog";
 import { SHOWN_MS } from "../../apps/web/lib/victory/effects/victoryFx";
 import { readings } from "./readable";
 import { openRoomTable, type RoomMoment } from "./room-table";
+import { stopClock } from "./stop-clock";
 
 // The winner of a match, shown over a real table before the result, on the page that ends a match at a
 // click (apps/web/app/dev/victories): who it is can be read at every size, a click anywhere is the way out of it,
@@ -35,7 +36,7 @@ async function win(page: Page, size: Size, look: string): Promise<void> {
   await expect(page.locator(".humanTileButton, .mpmHandTile").first()).toBeVisible();
   // A winner whose pictures have not come has the plain light.
   await page.waitForLoadState("networkidle");
-  await page.clock.pauseAt(60_000);
+  await stopClock(page);
   await page.getByRole("button", { name: "End the match" }).click();
   await expect(page.locator(".victory")).toHaveCount(0);
   await pass(page, LAST_TILE_MS + 50);
@@ -94,7 +95,7 @@ test.describe("with motion", () => {
       await expect.poll(isTableDrawn).toBe(false);
       await expect(page.locator(".icyCrest")).toBeVisible();
       await page.getByRole("button", { name: "Skip" }).click();
-      expect(await isTableDrawn()).toBe(true);
+      await expect.poll(isTableDrawn).toBe(true);
       await expect(page.locator(".victory")).toHaveCount(0);
       await expect(page.locator(".summaryDialog")).toBeVisible();
     });
