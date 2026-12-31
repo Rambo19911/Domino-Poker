@@ -5,7 +5,7 @@ import type { Move, PlayerView, Seat, SeatTuple } from "@domino-poker/engine";
 import type { MatchReview, ReviewDecision } from "@domino-poker/shared";
 
 import { assemblePlayerView, clampSeat, toBotMove, toTileIndex } from "./playerView.ts";
-import { gradeOf, justOpened, rounded, type BidAnalysis, type Depth, type MoveAnalysis, type Prospect } from "./gameAnalysis.ts";
+import { gradeOf, justOpened, rounded, type BidAnalysis, type Depth, type MoveAnalysis, type MoveProspect, type Prospect } from "./gameAnalysis.ts";
 import { tricksOf } from "./gameView.ts";
 import { bidReasons, moveReasons } from "./reasons.ts";
 import { biddingPlace, bidsKnown, roundsOf, type RoundFacts } from "./rounds.ts";
@@ -96,7 +96,7 @@ export function judgeMove(review: MatchReview, index: number, depth: Depth, effo
   return {
     index,
     depth,
-    options: outlooks.map((one) => ({ ...prospect(one, seat), takesTrick: rounded(one.winner[seat], 1000) })),
+    options: outlooks.map((one) => moveProspect(one, seat)),
     played,
     best,
     ...withoutEye(best, depth === "deep" && opened.length > 0, () => compareKnowing(knownBefore, best).best),
@@ -173,7 +173,7 @@ function betterThan(chosen: number, looks: readonly (readonly Outlook[])[], shar
 }
 
 /** The same choices with only this `share` of the differences between them. */
-function nearer(outlooks: readonly Outlook[], seat: Seat, share: number): Outlook[] {
+export function nearer(outlooks: readonly Outlook[], seat: Seat, share: number): Outlook[] {
   const towards = (of: (one: Outlook) => number): ((one: Outlook) => number) => {
     const middle = mean(outlooks.map(of));
     return (one) => middle + share * (of(one) - middle);
@@ -186,8 +186,10 @@ const lossOf = (outlooks: readonly Outlook[], chosen: number, best: number): num
 
 const prospect = ({ points, ahead, makes }: Outlook, seat: Seat): Prospect => ({ points: rounded(points, 10), ahead: rounded(ahead, 10), makesBid: rounded(makes[seat], 1000) });
 
+export const moveProspect = (outlook: Outlook, seat: Seat): MoveProspect => ({ ...prospect(outlook, seat), takesTrick: rounded(outlook.winner[seat], 1000) });
+
 /** Several looks at the same choices, as one. */
-function averageOf(looks: readonly (readonly Outlook[])[]): Outlook[] {
+export function averageOf(looks: readonly (readonly Outlook[])[]): Outlook[] {
   return looks[0]!.map((_one, nth) => {
     const same = looks.map((look) => look[nth]!);
     const bySeat = (of: (one: Outlook) => SeatTuple<number>): SeatTuple<number> => [0, 1, 2, 3].map((seat) => mean(same.map((one) => of(one)[seat]!))) as SeatTuple<number>;
@@ -214,7 +216,7 @@ function bidViewOf(facts: RoundFacts, seat: Seat): PlayerView {
 }
 
 /** What the player knew at that decision, but for the tiles of others that they knew. */
-export function viewOf({ hand, bids, tricksWon, table }: ReviewDecision, seat: Seat): PlayerView {
+export function viewOf({ hand, bids, tricksWon, table }: Omit<ReviewDecision, "played">, seat: Seat): PlayerView {
   const plays = table.map(({ seat: playerIndex, ...move }) => ({ playerIndex, ...move }));
   const over = plays.length - (plays.length % 4);
   const completedTricks = Array.from({ length: over / 4 }, (_none, trick) => plays.slice(trick * 4, trick * 4 + 4));
@@ -230,7 +232,7 @@ export function viewOf({ hand, bids, tricksWon, table }: ReviewDecision, seat: S
 
 type KnownTile = ReviewDecision["revealed"][number];
 const toRevealed = ({ seat, tile }: KnownTile): RevealedTile => ({ seat: clampSeat(seat), tile: toTileIndex(tile) });
-const botMove = ({ table }: ReviewDecision, move: ReviewDecision["played"]): Move => toBotMove({ playerIndex: 0, ...move }, table.length % 4 === 0);
+export const botMove = ({ table }: Pick<ReviewDecision, "table">, move: ReviewDecision["played"]): Move => toBotMove({ playerIndex: 0, ...move }, table.length % 4 === 0);
 const sameMove = (one: Move, other: Move): boolean => one.tile === other.tile && one.calledPip === other.calledPip;
 const mean = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
 const times = <T>(count: number, make: (nth: number) => T): T[] => Array.from({ length: count }, (_none, nth) => make(nth));
