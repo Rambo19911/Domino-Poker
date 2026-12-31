@@ -15,6 +15,8 @@ export type ConnectionState = "connected" | "disconnected";
  */
 export interface GatewayConnection<Message = ServerEvent> {
   readonly id: string;
+  /** The address of whoever is at the other end (`clientIp`); missing where it is not known, as on this computer. */
+  readonly address?: string | undefined;
   send(event: Message): void;
   /**
    * Sūta JAU serializētu kadru (broadcast optimizācija): gateway serializē

@@ -58,8 +58,9 @@ export interface OpenedSession {
 /**
  * `open` rezultāts. `token_mismatch` → savienojums uzdodas par esošu
  * `clientId`, bet `reconnectToken` nesakrīt (vai nav padots) → noraidām.
+ * `too_many_new`: there is no session for this client, and none may be made now.
  */
-export type OpenResult = OpenedSession | { readonly ok: false; readonly reason: "token_mismatch" };
+export type OpenResult = OpenedSession | { readonly ok: false; readonly reason: "token_mismatch" | "too_many_new" };
 
 export interface BoundConnection {
   readonly identity: SessionIdentity;
@@ -76,6 +77,11 @@ export interface SessionManagerOptions {
 }
 
 export type MaybePromise<T> = T | Promise<T>;
+
+/** Asked before a session is made, and only then: whoever has one is never asked about. */
+export type MayBegin = () => MaybePromise<boolean>;
+
+const always: MayBegin = () => true;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -130,27 +136,38 @@ export class SessionManager {
    * Nothing is said of who is online, so whoever does not come in after all has nothing to take back but a session
    * made for them (`release`).
    */
-  open(clientId: string, providedToken?: string): MaybePromise<OpenResult> {
+  open(clientId: string, providedToken?: string, mayBegin: MayBegin = always): MaybePromise<OpenResult> {
     const playerId = clientId.trim();
     if (playerId === "") {
       throw new Error("SessionManager.open requires a non-empty clientId.");
     }
     return this.durableStore === undefined
-      ? this.openLocal(playerId, providedToken)
-      : this.openDurable(this.durableStore, playerId, providedToken);
+      ? this.openLocal(playerId, providedToken, mayBegin)
+      : this.openDurable(this.durableStore, playerId, providedToken, mayBegin);
   }
 
-  private openLocal(playerId: string, providedToken?: string): OpenResult {
+  private openLocal(playerId: string, providedToken: string | undefined, mayBegin: MayBegin): MaybePromise<OpenResult> {
     const existingToken = this.tokens.get(playerId);
     if (existingToken !== undefined && providedToken !== existingToken) {
       return { ok: false, reason: "token_mismatch" };
+    }
+    if (existingToken === undefined) {
+      const isAllowed = mayBegin();
+      // Another page of the same client can have made the session meanwhile: looked for once more.
+      if (typeof isAllowed !== "boolean") return isAllowed.then((yes) => this.openLocal(playerId, providedToken, () => yes));
+      if (!isAllowed) return { ok: false, reason: "too_many_new" };
     }
     const reconnectToken = existingToken ?? this.createReconnectToken();
     this.tokens.set(playerId, reconnectToken);
     return { ok: true, playerId, reconnectToken, displayId: this.displayIds.assign(playerId), isReconnect: existingToken !== undefined };
   }
 
-  private async openDurable(durableStore: DurableSessionStore, playerId: string, providedToken?: string): Promise<OpenResult> {
+  private async openDurable(
+    durableStore: DurableSessionStore,
+    playerId: string,
+    providedToken: string | undefined,
+    mayBegin: MayBegin
+  ): Promise<OpenResult> {
     const now = this.clock();
     const existing = await durableStore.getSession(playerId);
     if (existing !== undefined) {
@@ -161,11 +178,14 @@ export class SessionManager {
       const isThere = now - existing.updatedAt < NOTE_HOLDS_MS || (await durableStore.noteSessionsUsed([playerId], now)) > 0;
       if (!isThere) {
         // It ended in this very moment, unused for so long: they begin a new one.
-        return this.openDurable(durableStore, playerId, providedToken);
+        return this.openDurable(durableStore, playerId, providedToken, mayBegin);
       }
       return { ok: true, playerId, reconnectToken, displayId, isReconnect: true };
     }
 
+    if (!(await mayBegin())) {
+      return { ok: false, reason: "too_many_new" };
+    }
     const reconnectToken = this.createReconnectToken();
     const displayId = await durableStore.createSessionIfAbsent({
       playerId,
@@ -175,7 +195,7 @@ export class SessionManager {
       updatedAt: now
     });
     if (displayId === undefined) {
-      return this.openDurable(durableStore, playerId, providedToken);
+      return this.openDurable(durableStore, playerId, providedToken, mayBegin);
     }
     return { ok: true, playerId, reconnectToken, displayId, isReconnect: false };
   }

@@ -32,6 +32,11 @@ const DEFAULT_ABANDON_GRACE_MS = 60_000;
 export const INVITE_GRACE_MS = 10 * 60_000;
 const DEFAULT_LOBBY_STATE_DEBOUNCE_MS = 200;
 const DEFAULT_CHAT_HISTORY_LIMIT = 50;
+/**
+ * An address has at most 20 connections to the games at once (`MAX_CONNECTIONS_PER_IP`), so this is a new guest every two
+ * minutes in each of its places, all hour long: a school where no browser keeps anything stays far below it.
+ */
+const DEFAULT_NEW_GUESTS_PER_HOUR = 600;
 const FREE_TRANSLATE_MONTHLY_CHARS = 500_000;
 const FREE_TRANSLATE_DAILY_CHARS = 16_000;
 const DEFAULT_TRANSLATE_LOCATION = "global";
@@ -102,6 +107,8 @@ export interface ServerConfig {
   lobbyStateDebounceMs: number;
   /** Cik čata ziņas paturēt atmiņā / ielādēt startā (`CHAT_HISTORY_LIMIT`; noklusējums 50; ≥1). */
   chatHistoryLimit: number;
+  /** How many new guests may come from one address in an hour, and how many new sessions one account may have; whoever has a session always may (`NEW_GUESTS_PER_HOUR`; default 600; ≥1). */
+  newGuestsPerHour: number;
   /** MP lobby chat translation config (Google Cloud Translation, server-side). */
   translation: TranslationConfig;
   /** Cik kontu rādīt globālajā topā (`LEADERBOARD_SIZE`; noklusējums 100; ≥1). */
@@ -245,6 +252,11 @@ export function loadServerConfig(
       "CHAT_HISTORY_LIMIT",
       env.CHAT_HISTORY_LIMIT ?? fileEnv.CHAT_HISTORY_LIMIT,
       DEFAULT_CHAT_HISTORY_LIMIT
+    ),
+    newGuestsPerHour: readPositiveInt(
+      "NEW_GUESTS_PER_HOUR",
+      env.NEW_GUESTS_PER_HOUR ?? fileEnv.NEW_GUESTS_PER_HOUR,
+      DEFAULT_NEW_GUESTS_PER_HOUR
     ),
     translation: readTranslationConfig(env, fileEnv),
     leaderboardSize: readPositiveInt(

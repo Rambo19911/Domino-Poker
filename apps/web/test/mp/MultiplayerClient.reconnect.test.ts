@@ -611,6 +611,31 @@ describe("MultiplayerClient stops listening to the browser when it stops for goo
     expect(sockets).toHaveLength(2);
   });
 
+  it("waits up to a minute when it was refused at the door, each time, and goes on once it is let in", () => {
+    const { client, sockets, advance } = buildHarness({ random: () => 0 });
+    client.connect();
+    for (let refusals = 1; refusals <= 3; refusals += 1) {
+      sockets.at(-1)!.open();
+      sockets.at(-1)!.emit({ type: "ERROR", code: "RATE_LIMITED", message: "Too many new guests came from your address." });
+      sockets.at(-1)!.serverClose(4006);
+      expect(client.getView()).toMatchObject({ connection: "reconnecting", lastError: { code: "RATE_LIMITED" } });
+      advance(29_999);
+      expect(sockets).toHaveLength(refusals);
+      advance(1);
+      expect(sockets).toHaveLength(refusals + 1);
+    }
+    sockets.at(-1)!.open();
+    sockets.at(-1)!.welcome();
+    expect(client.getView().connection).toBe("connected");
+  });
+
+  it("comes back at once, as before, when it was let in and then sent too much", () => {
+    const { sockets, advance } = connectedHarness();
+    sockets[0]!.serverClose(4006);
+    advance(FIRST_RECONNECT_DELAY_MS);
+    expect(sockets).toHaveLength(2);
+  });
+
   it("stays closed after a code it was told to stop on, also when the page is seen or online again", () => {
     const { client, sockets, advance, browser, pendingDelays } = connectedHarness({ stopOn: [4004, 4008] });
 

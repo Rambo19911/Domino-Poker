@@ -3,7 +3,7 @@ import type { IncomingMessage } from "node:http";
 import { describe, expect, it } from "vitest";
 
 import { clientIp } from "../../src/http/httpUtils.js";
-import { inOneSpelling } from "../../src/net/ipAddress.js";
+import { inOneSpelling, networkOf } from "../../src/net/ipAddress.js";
 
 describe("the one spelling of an address", () => {
   it.each([
@@ -33,6 +33,21 @@ describe("the one spelling of an address", () => {
 
   it.each(["unknown", "", "Not-An-Address", "1.2.3.4:80", "[::1]"])("leaves %j, which is no address, as it is", (text) => {
     expect(inOneSpelling(text)).toBe(text);
+  });
+});
+
+describe("the network an address belongs to", () => {
+  it.each([
+    ["203.0.113.7", "203.0.113.7"],
+    ["2001:db8:0:1:1:1:1:1", "2001:db8:0:1::/64"],
+    ["2001:db8::ab", "2001:db8:0:0::/64"],
+    ["2001:db8:0:7::", "2001:db8:0:7::/64"],
+    ["1::4:5:6:7:8", "1:0:0:4::/64"],
+    ["::3:4:5:6:7:8", "0:0:3:4::/64"],
+    ["fe80::1%eth0", "fe80:0:0:0::/64"],
+    ["unknown", "unknown"]
+  ])("%s: %s", (address, network) => {
+    expect(networkOf(address)).toBe(network);
   });
 });
 

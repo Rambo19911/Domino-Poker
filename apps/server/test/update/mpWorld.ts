@@ -18,7 +18,8 @@ export class MpClient implements GatewayConnection {
 
   constructor(
     readonly id: string,
-    private readonly gateway: WebSocketGateway
+    private readonly gateway: WebSocketGateway,
+    readonly address?: string
   ) {}
 
   send(event: ServerEvent): void {

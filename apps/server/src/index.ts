@@ -580,6 +580,7 @@ const gateway = new WebSocketGateway({
   clock,
   displayIds,
   router,
+  newGuestsPerHour: config.newGuestsPerHour,
   ...(storage instanceof PostgresStorage ? { durableSessionStore: storage } : {}),
   ...(eventBus ? { eventBus } : {}),
   // Opcionālā autentifikācija: HELLO authToken → lietotājs (username pārraksta displayId).

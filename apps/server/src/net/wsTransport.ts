@@ -169,7 +169,7 @@ export function attachSockets(
       socket.destroy();
       return;
     }
-    const accept = (): void => wss.handleUpgrade(request, socket, head, (ws) => connectTo(path.endpoint, ws));
+    const accept = (): void => wss.handleUpgrade(request, socket, head, (ws) => connectTo(path.endpoint, ws, isLoopback(ip) ? undefined : ip));
     if (isIpBanned === undefined) {
       accept();
       return;
@@ -190,8 +190,8 @@ function startSweeps(sweeps: readonly Sweep[], wss: WebSocketServer): void {
 }
 
 /** Tells the endpoint everything that happens on one socket. */
-function connectTo(endpoint: SocketEndpoint, ws: WebSocket): void {
-  const conn = createConnection(ws);
+function connectTo(endpoint: SocketEndpoint, ws: WebSocket, address: string | undefined): void {
+  const conn = createConnection(ws, address);
   endpoint.open(conn);
   // Viena kadra apstrādes kļūda nedrīkst nogāzt procesu (un līdz ar to visas
   // atmiņā dzīvojošās istabas): to noķer šeit, pie transporta robežas.
@@ -253,11 +253,12 @@ export async function drainWebSockets(wss: WebSocketServer, limitMs: number): Pr
 
 let connectionCounter = 0;
 
-function createConnection(ws: WebSocket): GatewayConnection {
+function createConnection(ws: WebSocket, address: string | undefined): GatewayConnection {
   connectionCounter += 1;
   const id = `conn-${connectionCounter}-${globalThis.crypto.randomUUID()}`;
   return {
     id,
+    address,
     send(event): void {
       if (ws.readyState === ws.OPEN) {
         ws.send(JSON.stringify(event));

@@ -36,6 +36,16 @@ describe("a refusal on a Latvian page", () => {
     expect(told()).toEqual({ rooms: ["Pārāk daudz mēģinājumu. Uzgaidi un mēģini vēlreiz."], chat: [] });
   });
 
+  it("of a new guest from an address that has had too many is told over the rooms, before the page is let in", () => {
+    const page = mountLobby();
+    act(() => page.world.last().handlers.onClose(1006));
+    act(() => page.world.connection.retry());
+    act(() => page.world.last().open());
+    page.emit(refusal("RATE_LIMITED", "Too many new guests came from your address."));
+    act(() => page.world.last().handlers.onClose(4006));
+    expect(told()).toEqual({ rooms: ["Pārāk daudz mēģinājumu. Uzgaidi un mēģini vēlreiz."], chat: [] });
+  });
+
   it("of a line of the chat is told under the chat", () => {
     const page = mountLobby();
     page.emit(LOBBY);

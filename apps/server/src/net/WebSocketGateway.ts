@@ -17,6 +17,7 @@ import type { ConnectionState, GatewayConnection } from "./GatewayConnection.js"
 import type { ExtensionLink, GatewayExtension } from "./GatewayExtension.js";
 import type { GatewayHub } from "./GatewayHub.js";
 import type { MessageRouter } from "./messageRouter.js";
+import { limitNewGuests } from "./newGuests.js";
 import { createTokenBucket, takeToken, type TokenBucket } from "./tokenBucket.js";
 import type { ServerEventBus } from "./ServerEventBus.js";
 import type { DurableSessionStore } from "../sessions/DurableSessionStore.js";
@@ -90,6 +91,21 @@ const SESSIONS_ENDED: Readonly<Record<SessionsEnd, ServerEvent>> = {
   passwordReset: errorEvent("SESSION_ENDED", "Your session has ended. Log in again.")
 };
 
+/** What a page is told whose session was not opened, and how its connection is closed. */
+const NOT_OPENED: Readonly<Record<Extract<OpenResult, { ok: false }>["reason"], { readonly told: ServerEvent; readonly code: number; readonly why: string }>> = {
+  // reconnectToken nesakrīt ar zināmo clientId → noraidām (neuzdodas par citu).
+  token_mismatch: {
+    told: errorEvent("FORBIDDEN", "Reconnect token does not match this client."),
+    code: GATEWAY_CLOSE.sessionRejected,
+    why: "session token mismatch"
+  },
+  too_many_new: {
+    told: errorEvent("RATE_LIMITED", "Too many new guests came from your address."),
+    code: GATEWAY_CLOSE.rateLimited,
+    why: "too many new guests"
+  }
+};
+
 /** Atrisinātā autentifikācija (opcionālais auth slānis); `undefined` = anonīms. */
 export interface ResolvedAuthInfo {
   readonly userId: string;
@@ -128,6 +144,8 @@ export interface WebSocketGatewayOptions {
   readonly resolveLoadout?: (userId: string) => Promise<PublicLoadout>;
   /** Ienākošo kadru budžets uz savienojumu (noklusējums: 60 uzreiz, tad 20/s). */
   readonly messageBudget?: MessageBudget;
+  /** How many new guests may come from one address in an hour, and how many new sessions of one account (`limitNewGuests`). Without it any number. */
+  readonly newGuestsPerHour?: number;
 }
 
 /**
@@ -157,6 +175,7 @@ export class WebSocketGateway implements GatewayHub {
   /** The newest read of each account's look that has not ended yet. */
   private readonly loadoutReads = new Map<string, symbol>();
   private readonly messageBudget: MessageBudget;
+  private readonly mayComeNew: (whose: string | undefined) => boolean;
   private readonly extensions: GatewayExtension[] = [];
   private opened = 0;
   /** The server stops: no connection is served any more. */
@@ -173,6 +192,7 @@ export class WebSocketGateway implements GatewayHub {
     this.isUserBanned = options.isUserBanned;
     this.resolveLoadout = options.resolveLoadout;
     this.messageBudget = options.messageBudget ?? DEFAULT_MESSAGE_BUDGET;
+    this.mayComeNew = options.newGuestsPerHour === undefined ? () => true : limitNewGuests(options.newGuestsPerHour, options.clock);
     this.sessions = new SessionManager({
       displayIds: options.displayIds,
       ...(options.createSessionId ? { createSessionId: options.createSessionId } : {}),
@@ -568,13 +588,14 @@ export class WebSocketGateway implements GatewayHub {
     const { resolveAuth } = this;
     const { authToken } = message;
     const signIn = authToken === undefined || resolveAuth === undefined ? undefined : () => resolveAuth(authToken);
-    const session = this.sessions.open(message.clientId, message.reconnectToken);
-    if (signIn === undefined && !isPromiseLike(session)) {
+    const account = signIn?.();
+    const session = this.sessions.open(message.clientId, message.reconnectToken, () => this.mayBegin(ctx, account));
+    if (account === undefined && !isPromiseLike(session)) {
       this.completeHello(ctx, session, undefined);
       return;
     }
     ctx.greeting = message.clientId.trim();
-    return this.answerHello(ctx, session, signIn).finally(() => {
+    return this.answerHello(ctx, session, account, signIn).finally(() => {
       ctx.greeting = undefined;
     });
   }
@@ -584,15 +605,32 @@ export class WebSocketGateway implements GatewayHub {
    * refused, failed or with its page gone, there is one thing to undo: a session made for it, whose token nobody was
    * told. Left there, it would shut the same browser out.
    */
-  private async answerHello(ctx: ConnectionContext, opening: MaybePromise<OpenResult>, signIn: (() => ReturnType<AuthResolver>) | undefined): Promise<void> {
+  private async answerHello(
+    ctx: ConnectionContext,
+    opening: MaybePromise<OpenResult>,
+    account: ReturnType<AuthResolver> | undefined,
+    signIn: (() => ReturnType<AuthResolver>) | undefined
+  ): Promise<void> {
     try {
-      const [account, session] = await Promise.all([signIn?.(), opening]);
-      await this.admit(ctx, session, account, signIn);
+      const [found, session] = await Promise.all([account, opening]);
+      await this.admit(ctx, session, found, signIn);
     } finally {
       if (ctx.identity === undefined) {
         await this.releaseUntold(opening);
       }
     }
+  }
+
+  /**
+   * Whether a session may be made for whoever has none: as long as not too many were made for their account, or for a guest
+   * from their address. While nobody can say whether the account is there, none is made: that HELLO fails anyway.
+   */
+  private mayBegin({ conn }: ConnectionContext, account: ReturnType<AuthResolver> | undefined): MaybePromise<boolean> {
+    if (account === undefined) return this.mayComeNew(conn.address);
+    return account.then(
+      (found) => this.mayComeNew(found === undefined ? conn.address : `account ${found.userId}`),
+      () => false
+    );
   }
 
   private async admit(
@@ -741,9 +779,9 @@ export class WebSocketGateway implements GatewayHub {
     }
 
     if (!session.ok) {
-      // reconnectToken nesakrīt ar zināmo clientId → noraidām (neuzdodas par citu).
-      ctx.conn.send(errorEvent("FORBIDDEN", "Reconnect token does not match this client."));
-      this.teardown(ctx, { closeSocket: true, code: GATEWAY_CLOSE.sessionRejected, reason: "session token mismatch" });
+      const { told, code, why } = NOT_OPENED[session.reason];
+      ctx.conn.send(told);
+      this.teardown(ctx, { closeSocket: true, code, reason: why });
       return;
     }
 

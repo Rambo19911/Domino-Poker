@@ -48,6 +48,9 @@ export interface ClientSocketHandlers {
 /** Serveris aizvēra šo socketu, jo cits savienojums (cits tabs) pārņēma `clientId`. */
 const CLOSE_SUPERSEDED = 4003;
 
+/** Too much came: of one connection too many frames or, before its WELCOME, of its address too many new guests. */
+const CLOSE_RATE_LIMITED = 4006;
+
 export type ClientSocketFactory = (url: string, handlers: ClientSocketHandlers) => ClientSocket;
 
 /** Pārlūka signāli, pēc kuriem nav jēgas nosēdēt reconnect aizkavi līdz galam. */
@@ -179,6 +182,9 @@ const RECONNECT_JITTER_FLOOR = 0.5;
 
 /** After a restart everybody comes back within these: at once they would all stand at the new server's door. */
 const RESTART_DELAY_MS = { min: 1_000, max: 10_000 };
+
+/** So long at most a guest who was refused at the door waits before they knock again: their address has had too many new ones in the last hour. */
+const REFUSED_DELAY_MS = 60_000;
 
 function restartDelay(random: number): number {
   return RESTART_DELAY_MS.min + (RESTART_DELAY_MS.max - RESTART_DELAY_MS.min) * random;
@@ -677,6 +683,8 @@ export class MultiplayerClient {
       this.lostBy = "update";
       this.options.onServerRestart?.();
       this.reconnectIn(restartDelay(this.random()));
+    } else if (code === CLOSE_RATE_LIMITED && !this.welcomed) {
+      this.reconnectIn(jitteredDelay(REFUSED_DELAY_MS, this.random()));
     } else {
       this.scheduleReconnect();
     }

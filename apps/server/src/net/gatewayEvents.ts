@@ -16,7 +16,7 @@ export const GATEWAY_CLOSE = {
    * profila kešs nes jauno vārdu. Klients šo kodu neapstrādā īpaši → auto-reconnect.
    */
   profileRefresh: 4005,
-  /** Savienojums turpināja sūtīt kadrus krietni virs ziņojumu budžeta. */
+  /** Savienojums turpināja sūtīt kadrus krietni virs ziņojumu budžeta. Before WELCOME: too many new guests came from its address. */
   rateLimited: 4006,
   /**
    * The connection fell too far behind messages it must not miss (see

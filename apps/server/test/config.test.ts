@@ -13,6 +13,7 @@ const opsDefaults = {
   abandonGraceMs: 60_000,
   lobbyStateDebounceMs: 200,
   chatHistoryLimit: 50,
+  newGuestsPerHour: 600,
   leaderboardSize: 100,
   leaderboardMinGames: 10,
   leaderboardRefreshMs: 30_000
@@ -116,7 +117,8 @@ describe("loadServerConfig", () => {
         TRICK_PAUSE_MS: "2500",
         ABANDON_GRACE_MS: "90000",
         LOBBY_STATE_DEBOUNCE_MS: "0",
-        CHAT_HISTORY_LIMIT: "100"
+        CHAT_HISTORY_LIMIT: "100",
+        NEW_GUESTS_PER_HOUR: "5000"
       },
       missingEnvPath
     );
@@ -127,6 +129,11 @@ describe("loadServerConfig", () => {
     expect(config.abandonGraceMs).toBe(90_000);
     expect(config.lobbyStateDebounceMs).toBe(0); // 0 = tūlītējs broadcast
     expect(config.chatHistoryLimit).toBe(100);
+    expect(config.newGuestsPerHour).toBe(5_000);
+  });
+
+  it("rejects a NEW_GUESTS_PER_HOUR that would let no newcomer in", () => {
+    expect(() => loadServerConfig({ NEW_GUESTS_PER_HOUR: "0" }, missingEnvPath)).toThrow("NEW_GUESTS_PER_HOUR must be a positive integer.");
   });
 
   it("rejects a non-positive ROOM_LEASE_TTL_MS (lease would expire instantly)", () => {
