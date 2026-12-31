@@ -23,6 +23,7 @@ import { patronsOf, viewOf } from "../../apps/web/test/cup/views";
 import { daysOf, groupOf, myLeague, newcomer, NOT_DRAWN, todayCounted } from "../../apps/web/test/league/answers";
 import { endOf, TODAY } from "../../apps/web/test/league/leagueServer";
 import { keyOf } from "../../apps/web/test/publicKey";
+import { answered, PUZZLES } from "../../apps/web/test/puzzles/puzzles";
 import { asLeader, asMember, outside, person, toJoin, wants } from "../../apps/web/test/teams/answers";
 import { grown } from "../../apps/web/test/teams/crystals";
 import { tableOf, teamsOf } from "../../apps/web/test/teams/table";
@@ -565,6 +566,41 @@ const SCENES: Readonly<Record<string, Scene>> = {
     const ticket = page.locator(".modalBackdrop .glass");
     await open(page.locator('[data-tier="silver"] button'), ticket);
     await look("boss-ticket", ticket);
+  },
+
+  "the puzzles of the day": async (page, look) => {
+    await signIn(page);
+    const known = [PUZZLES.follow, PUZZLES.two, PUZZLES.twice];
+    const answers = accountAnswers(look.language);
+    const dayAfter = (choices: readonly number[]) => ({ day: "20261223", serverNow: 0, endsAt: 3_661_000, puzzles: known.map((one, nth) => (choices[nth] === undefined ? one.question : answered(one, choices[nth]))) });
+    const dayIs = (...choices: readonly number[]): void => void Object.assign(answers, { "/daily/puzzles": dayAfter(choices), "/daily/rewards": { ...spins({ used: 3, next: null }), tree: { ...TREE, waiting: [] } } });
+    dayIs();
+    await serve(page, answers);
+    const window = page.locator(".dailyWindow");
+    const come = async (): Promise<void> => {
+      await page.goto("/");
+      await open(page.locator(".lobbyDailyButton"), window);
+      await window.locator("#daily-tab-puzzles").click({ timeout: 40_000 });
+      // The names, bids and points lie on the painted stage in any window.
+      await window.locator(".pzStage").evaluate((stage) => (stage.dataset.apart = ""));
+    };
+    await come();
+    await look("puzzle", window, EVERY_THEME);
+    const rules = await open(window.getByRole("button", { name: analystTexts(look.language as Locale)("rules"), exact: true }), page.locator(".rulesDialog"));
+    await look("puzzle-rules", rules);
+    await escape(page, rules);
+    await window.locator(".pzBody[aria-disabled=false]").first().click();
+    await expect(window.getByRole("alert")).toBeVisible();
+    await look("puzzle-not-saved", window);
+    answers["/daily/puzzles/answer"] = { day: dayAfter([0]), coins: 0, balance: 9_000_000 };
+    await window.locator(".pzBody[aria-disabled=false]").first().click();
+    await expect(window.locator(".pzReason")).toBeVisible();
+    await look("puzzle-answered", window, EVERY_THEME);
+    dayIs(2, 1, 1);
+    await page.reload();
+    await come();
+    await expect(window.locator(".sideResult[data-prize]")).toBeVisible();
+    await look("puzzles-done", window);
   },
 
   "the window Friends": async (page, look) => {

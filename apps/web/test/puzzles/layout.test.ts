@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { columnsOf, highOf, numbersAt, onColumn, STAGES, trickSpots, type Spot, type Stage } from "../../lib/puzzles/layout";
+import { columnsOf, doneColumns, highOf, numbersAt, onColumn, onPlate, STAGES, trickSpots, type Spot, type Stage } from "../../lib/puzzles/layout";
 
 const stages = Object.entries(STAGES) as [string, Stage][];
 const COUNTS = [2, 3, 4, 5, 6, 7];
@@ -63,6 +63,14 @@ describe.each(stages)("the %s stage", (_name, stage) => {
     expect(Math.min(...lifts)).toBeGreaterThanOrEqual(low);
     // The best one's tile stays under the trick, which is small by then.
     expect(sides(onColumn(columnsOf(points, stage)[byPoints.at(-1)!]!, true, stage)).top).toBeGreaterThan(stage.told.y);
+  });
+
+  it("have the best tiles of a finished day beside each other, the middle one higher", () => {
+    const columns = doneColumns(3, stage);
+    for (const [one, other] of pairs(columns)) expect(Math.abs(one.x - other.x)).toBeGreaterThan(one.w);
+    expect(columns[1]!.x).toBe(stage.w / 2);
+    expect([columns[1]!.high > columns[0]!.high, columns[2]!.high]).toEqual([true, columns[0]!.high]);
+    for (const { left, right, top } of columns.map((column) => sides({ x: column.x, y: stage.shelf - onPlate(column), w: stage.done.tile }))) expect([left > 0, right < stage.w, top > stage.told.y]).toEqual([true, true, true]);
   });
 
   it("tells how much, not only which is more", () => {

@@ -4,9 +4,9 @@ import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } fr
 
 import { analystTexts, type AnalystTexts } from "../../lib/analyst/texts";
 import type { AppStrings, Locale } from "../../lib/i18n";
-import { matching } from "../../lib/matching";
 import { STAGES } from "../../lib/puzzles/layout";
 import { isRight, reasonsOf, trickOf, type DayPuzzle, type TrickNow } from "../../lib/puzzles/puzzleView";
+import { useIsNarrow } from "../../lib/puzzles/useIsNarrow";
 import { usePhase } from "../../lib/puzzles/usePhase";
 import { shopTexts } from "../../lib/store/texts";
 import { Sentence } from "../review/parts";
@@ -20,12 +20,11 @@ interface PuzzleStageProps {
   /** Asks the server. The answer comes as `puzzle.answer`; over without one, the player can choose again. */
   readonly onChoose: (choice: number) => Promise<void>;
   readonly onNext: () => void;
-  /** Under the words. */
-  readonly children?: ReactNode;
+  /** There is no other puzzle after it. */
+  readonly isLast?: boolean;
+  /** Under the words. `isTold`: the answer is seen, not only known. */
+  readonly children?: (isTold: boolean) => ReactNode;
 }
-
-/** From here the words stand under the scene (daily-wheel.css). */
-const useIsNarrow = matching("(max-width: 900px)");
 
 /** One puzzle in the window of daily rewards: the scene, and the column of words. */
 export function PuzzleStage(props: PuzzleStageProps) {
@@ -34,7 +33,7 @@ export function PuzzleStage(props: PuzzleStageProps) {
   return <OnePuzzle key={id} isNext={id !== first} {...props} />;
 }
 
-function OnePuzzle({ puzzle, labels, locale, onChoose, onNext, children, isNext }: PuzzleStageProps & { readonly isNext: boolean }) {
+function OnePuzzle({ puzzle, labels, locale, onChoose, onNext, isLast = false, children, isNext }: PuzzleStageProps & { readonly isNext: boolean }) {
   const { decision, answer } = puzzle;
   const [chosen, setChosen] = useState<number | null>(null);
   const phase = usePhase(chosen !== null, answer !== null);
@@ -55,9 +54,7 @@ function OnePuzzle({ puzzle, labels, locale, onChoose, onNext, children, isNext 
     <div ref={pane} className="scenePane pzPane">
       <StageScene puzzle={puzzle} phase={phase} stage={stage} places={trick.places} names={names} chosen={chosen} onChoose={choose} labels={labels} locale={locale} text={text} />
       <div className="dailySide pzSide">
-        <div className="sideResult" data-right={(isTold && isRight(answer)) || undefined} role="status">
-          {!isTold ? text("question") : isRight(answer) ? shopTexts(locale)("reviewBest") : text("better")}
-        </div>
+        <Head answer={isTold ? answer : null} text={text} locale={locale} />
         {isTold ? (
           <p id={reason} className="pzReason">
             {reasonsOf(decision, answer, names, locale).map((words, nth) => (
@@ -69,13 +66,23 @@ function OnePuzzle({ puzzle, labels, locale, onChoose, onNext, children, isNext 
         ) : (
           <Facts trick={trick} labels={labels} text={text} />
         )}
-        {children}
+        {children?.(isTold)}
         {isTold ? (
           <Button className="dailyMainButton" aria-describedby={reason} onClick={onNext}>
-            {text("next")}
+            {isLast ? labels.continueGame : text("next")}
           </Button>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/** The question, and once it is told whether the answer was right. */
+function Head({ answer, text, locale }: { readonly answer: DayPuzzle["answer"]; readonly text: AnalystTexts; readonly locale: Locale }) {
+  const right = answer !== null && isRight(answer);
+  return (
+    <div className="sideResult" data-right={right || undefined} role="status">
+      {answer === null ? text("question") : right ? shopTexts(locale)("reviewBest") : text("better")}
     </div>
   );
 }

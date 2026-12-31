@@ -1,7 +1,7 @@
 "use client";
 
 import { tileLabel } from "@domino-poker/core";
-import { useCallback, useRef, useState, type CSSProperties, type MouseEvent, type Ref } from "react";
+import { useCallback, useRef, useState, type MouseEvent, type Ref } from "react";
 
 import type { AnalystTexts } from "../../lib/analyst/texts";
 import type { AppStrings, Locale } from "../../lib/i18n";
@@ -13,7 +13,7 @@ import type { Phase } from "../../lib/puzzles/usePhase";
 import { useLoadout } from "../../lib/store/LoadoutContext";
 import { shopTexts, type ShopTexts } from "../../lib/store/texts";
 import { whole } from "../review/parts";
-import { Drawn, EmptyPlace, Light, Numbers, RightSign, RisingColumn, StandingTile, type TileState } from "./parts";
+import { calledLabel, EmptyPlace, Light, Numbers, RightSign, RisingColumn, StageFrame, StandingTile, type TileState } from "./parts";
 
 interface Moment {
   readonly phase: Phase;
@@ -65,25 +65,22 @@ export function StageScene({ puzzle, phase, stage, places, names, chosen, onChoo
   const asked = tiles.find(({ key }) => key === calling);
   const moment: Moment = { phase, stage, locale, text, review: shopTexts(locale) };
   return (
-    <div className="pzScene" style={{ "--stage-w": `${stage.w}px`, "--stage-h": `${stage.h}px` } as CSSProperties}>
-      <div className="pzStage" role="group" aria-label={text("question")} onClick={pressBeside}>
-        <Drawn className="pzGround" name={stage.picture} />
-        <Trick places={places} names={names} {...moment} />
-        {tiles.map(({ key, told, risesFor }) => (told === null ? null : <TileColumn key={key} told={told} risesFor={risesFor} {...moment} />))}
-        {tiles.map((one) => (
-          <HandTile
-            key={one.key}
-            one={one}
-            ref={one.key === calling ? caller : undefined}
-            isCalling={one.key === calling}
-            isChosen={one.ways.some(({ choice }) => choice === chosen)}
-            onPick={() => pick(one)}
-            {...moment}
-          />
-        ))}
-        {asked === undefined ? null : <Numbers label={labels.chooseNumber} ways={asked.ways} at={numbersAt(asked.at, stage)} onChoose={choose} onClose={putAway} />}
-      </div>
-    </div>
+    <StageFrame stage={stage} label={text("question")} onPress={pressBeside}>
+      <Trick places={places} names={names} {...moment} />
+      {tiles.map(({ key, told, risesFor }) => (told === null ? null : <TileColumn key={key} told={told} risesFor={risesFor} {...moment} />))}
+      {tiles.map((one) => (
+        <HandTile
+          key={one.key}
+          one={one}
+          ref={one.key === calling ? caller : undefined}
+          isCalling={one.key === calling}
+          isChosen={one.ways.some(({ choice }) => choice === chosen)}
+          onPick={() => pick(one)}
+          {...moment}
+        />
+      ))}
+      {asked === undefined ? null : <Numbers label={labels.chooseNumber} ways={asked.ways} at={numbersAt(asked.at, stage)} onChoose={choose} onClose={putAway} />}
+    </StageFrame>
   );
 }
 
@@ -170,6 +167,5 @@ function stateOf(one: OwnTile, phase: Phase): TileState | undefined {
 
 /** All that is seen of a tile and its column, in words. */
 function toldLabel({ tile, number, points, isOwn, isBest }: NonNullable<OwnTile["told"]>, { locale, text, review }: Pick<Moment, "locale" | "text" | "review">): string {
-  const called = number === null ? "" : ` (${number})`;
-  return [`${tileLabel(tile)}${called}: ${whole(points, locale)}`, ...(isOwn ? [text("yours")] : []), ...(isBest ? [review("reviewBest")] : [])].join(", ");
+  return [`${calledLabel(tile, number)}: ${whole(points, locale)}`, ...(isOwn ? [text("yours")] : []), ...(isBest ? [review("reviewBest")] : [])].join(", ");
 }

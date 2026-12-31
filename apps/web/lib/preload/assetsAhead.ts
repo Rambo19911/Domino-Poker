@@ -13,6 +13,7 @@ import { badgeAssetPath } from "../leaderboard/badgeAsset";
 import { climbTo, LEVELS, medalOf, WINDOW_PICTURES } from "../league/leaguePictures";
 import { POT_CHEST_TIERS } from "../mp/potChest";
 import { PARCEL_PICTURES } from "../parcels/parcelFiles";
+import { PUZZLE_PICTURES } from "../puzzles/pictures";
 import { artPath, artPathsOf, cardPicture, clubScenePath, COIN_PICTURE, framePath, isCrestHologram, isLivingCrystal, isLivingFrame, LIVING_FRAME_PIECES, LIVING_PICTURES, sageLoopPath, SMALL_FRAME_PATHS, stickerPath, tabArtPath, themeArt } from "../store/shopArt";
 import { onShow, SHOP_ITEMS, SHOP_TABS } from "../store/shopTabs";
 import { RING, ringAhead, type RingBonus } from "../teams/bonuses";
@@ -27,7 +28,7 @@ import { treePicture } from "../tree/treeArt";
 
 /** Whose browser it is, as far as it decides what they will see next. */
 export interface Viewer {
-  /** Only an account's rewards wait for it, wrapped. */
+  /** Only an account's rewards wait for it, wrapped, and only it has puzzles. */
   readonly hasAccount: boolean;
   /** Teams comes ahead: it is switched on, it is known what team they have, and it is no phone. */
   readonly hasTeams: boolean;
@@ -166,6 +167,7 @@ export function assetsAhead({ hasAccount, hasLeague, worn, sound, season, drawn,
     ...WHEEL_PICTURES,
     // What a tree begins with; its later steps come with the window.
     ...(["acorn", "step-1", "fruit"] as const).map((name) => treePicture(name).src),
+    ...(hasAccount ? PUZZLE_PICTURES : []),
     // A reward that waits in the lobby: any of the wrappings, and all of its sounds.
     ...parcelsOf(hasAccount, files),
     ...teamsOf({ ...viewer, moves }),

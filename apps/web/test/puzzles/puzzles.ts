@@ -2,7 +2,7 @@ import type { DominoTile } from "@domino-poker/core";
 
 import type { DayPuzzle, PuzzleAnswer } from "../../lib/puzzles/puzzleView";
 
-/** Small puzzles of our own, none of those that a player will ever get: for the tests, and for the page `/dev/puzzles`. */
+/** Small puzzles of our own, none of those that a player will ever get: for the tests. */
 
 type Position = DayPuzzle["decision"];
 type Reason = PuzzleAnswer["reasons"][number][number];

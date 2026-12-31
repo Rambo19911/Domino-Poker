@@ -51,6 +51,12 @@ function secondOf({ legal }: Position, { options, best }: PuzzleAnswer): number 
   return others.reduce((one, other) => (options[other]!.ahead > options[one]!.ahead ? other : one));
 }
 
+/** The best tile, and the number it is called by where the tile alone does not say it. */
+export function bestMove({ legal }: Position, { best }: PuzzleAnswer): { readonly tile: DominoTile; readonly number: number | null } {
+  const move = legal[best]!;
+  return { tile: move.tile, number: calledNumber(move) };
+}
+
 /** Of somebody at the table, in the order of play. */
 export interface PlaceView extends BidView {
   readonly seat: number;

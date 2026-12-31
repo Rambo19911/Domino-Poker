@@ -1,24 +1,36 @@
 "use client";
 
-import type { DominoTile } from "@domino-poker/core";
-import { useEffect, useRef, type CSSProperties, type ReactNode, type Ref } from "react";
+import { tileLabel, type DominoTile } from "@domino-poker/core";
+import { useEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode, type Ref } from "react";
 
 import type { TileChoice } from "../../lib/tileLook";
 import { highOf, onPlate, TILE, type Column, type Spot, type Stage } from "../../lib/puzzles/layout";
+import { lacquerOf, pictureOf, type PictureName } from "../../lib/puzzles/pictures";
 import { DominoTileView } from "../DominoTileView";
-
-type PictureName = Stage["picture"] | "column";
 
 /** A picture whose lacquer takes the colour of the look, as that of the decor does (decor.css). */
 export const Drawn = ({ name, className = "" }: { readonly name: PictureName; readonly className?: string }) => (
   <span className={`pzDrawn ${className}`} aria-hidden="true">
-    <img src={`/assets/puzzles/${name}.avif`} alt="" draggable={false} />
-    <i className="decorLacquer" style={{ maskImage: `url("/assets/puzzles/${name}-lacquer.avif")` }} />
+    <img src={pictureOf(name)} alt="" draggable={false} />
+    <i className="decorLacquer" style={{ maskImage: `url("${lacquerOf(name)}")` }} />
   </span>
+);
+
+/** The stage with what stands on it. It is made to fit as a whole. `onPress`: also of what lies beside everything on it. */
+export const StageFrame = ({ stage, label, onPress, children }: { readonly stage: Stage; readonly label?: string; readonly onPress?: (event: MouseEvent) => void; readonly children: ReactNode }) => (
+  <div className="pzScene" style={{ "--stage-w": `${stage.w}px`, "--stage-h": `${stage.h}px` } as CSSProperties}>
+    <div className="pzStage" role="group" aria-label={label} onClick={onPress}>
+      <Drawn className="pzGround" name={stage.picture} />
+      {children}
+    </div>
+  </div>
 );
 
 /** `open`: it can be chosen. `off`: the rules do not allow it. `lit`: it is the best. `calm`: it steps back beside that one. */
 export type TileState = "open" | "off" | "lit" | "calm";
+
+/** A tile in words, with the number it was led by where the tile alone does not say it. */
+export const calledLabel = (tile: DominoTile, number: number | null): string => `${tileLabel(tile)}${number === null ? "" : ` (${number})`}`;
 
 interface StandingTileProps {
   readonly tile: DominoTile;
@@ -97,8 +109,8 @@ export const Light = ({ column, stage: { shelf, answer } }: { readonly column: C
   <i className="pzLight" style={{ left: column.x, top: shelf - onPlate(column) - highOf(answer.w) / 2, width: answer.w * 3.8 }} />
 );
 
-export const RightSign = ({ isRight }: { readonly isRight: boolean }) => (
-  <svg className="pzSign" data-right={isRight || undefined} viewBox="0 0 24 24" aria-hidden="true">
+export const RightSign = ({ isRight, isLarge = false }: { readonly isRight: boolean; readonly isLarge?: boolean }) => (
+  <svg className="pzSign" data-right={isRight || undefined} data-large={isLarge || undefined} viewBox="0 0 24 24" aria-hidden="true">
     <circle cx="12" cy="12" r="11" />
     <path d={isRight ? "M6.8 12.6l3.5 3.6 7-7.8" : "M8 8l8 8M16 8l-8 8"} />
   </svg>

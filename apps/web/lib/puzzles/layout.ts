@@ -34,6 +34,8 @@ export interface Stage {
   readonly trick: Row & { /** So far under its tiles the names and bids of the players reach. */ readonly names: number };
   readonly told: Row;
   readonly answer: { readonly w: number; readonly pitch: number; readonly room: number; readonly low: number; readonly high: number; readonly cap: number };
+  /** Once the day is over: the columns `w` wide and `pitch` apart, the middle ones `rise` higher, each with a tile, and one light behind all. */
+  readonly done: { readonly w: number; readonly pitch: number; readonly high: number; readonly rise: number; readonly tile: number; readonly light: { readonly w: number; readonly over: number } };
   readonly handSpots: (canPlay: readonly boolean[]) => Spot[];
 }
 
@@ -55,6 +57,7 @@ export const STAGES = {
     trick: { y: 250, w: 74, pitch: 92, names: 62 },
     told: { y: 134, w: 32, pitch: 41 },
     answer: { w: 68, pitch: 118, room: 500, low: 104, high: 226, cap: 102 },
+    done: { w: 112, pitch: 150, high: 134, rise: 44, tile: 88, light: { w: 640, over: 236 } },
     handSpots: (canPlay) => canPlay.map((_can, nth) => standing(nth, canPlay.length, WIDE))
   },
   tall: {
@@ -65,6 +68,7 @@ export const STAGES = {
     trick: { y: 205, w: 54, pitch: 64, names: 42 },
     told: { y: 116, w: 28, pitch: 36 },
     answer: { w: 60, pitch: 94, room: 290, low: 92, high: 208, cap: 86 },
+    done: { w: 88, pitch: 96, high: 118, rise: 34, tile: 68, light: { w: 420, over: 200 } },
     handSpots: tallHand
   }
 } as const satisfies Record<string, Stage>;
@@ -112,3 +116,7 @@ export const onPlate = (column: Column): number => column.high - column.w * 0.19
 export function onColumn(column: Column, isRisen: boolean, { shelf, answer }: Stage): Spot {
   return { x: column.x, y: shelf - (isRisen ? onPlate(column) : 0), w: Math.min(answer.w, (column.w + 4) * 0.74) };
 }
+
+/** The best tiles of a day stand beside each other, those between the outer two higher. */
+export const doneColumns = (count: number, { w: whole, done: { w, pitch, high, rise } }: Stage): Column[] =>
+  Array.from({ length: count }, (_none, nth) => ({ x: inRow(nth, count, whole / 2, pitch, whole), w, high: high + (nth > 0 && nth < count - 1 ? rise : 0) }));

@@ -10,10 +10,11 @@ import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
 import { ReliefIcon } from "../ui/ReliefIcon";
 import { panelId, tabId, Tabs } from "../ui/Tabs";
+import { Presence } from "../usePresence";
 
 const TABS_BASE = "daily";
 
-const TAB_LABEL = { tasks: "dailyTabTasks", wheel: "dailyTabWheel", tree: "dailyTabTree" } as const;
+const TAB_LABEL = { tasks: "dailyTabTasks", wheel: "dailyTabWheel", tree: "dailyTabTree", puzzles: "dailyTabPuzzles" } as const;
 
 /** One part of the window. */
 export interface DailyTab {
@@ -23,10 +24,12 @@ export interface DailyTab {
   readonly body: ReactNode;
   /** The window's last line while this part is open. */
   readonly foot?: ReactNode;
+  /** A window over this one. */
+  readonly over?: ReactNode;
 }
 
-/** What is opened first when several parts wait. */
-const OPENING_ORDER: readonly DailyTab["id"][] = ["wheel", "tree", "tasks"];
+/** What is opened first when several parts wait. The puzzles wait every day: what a game has earned comes before them. */
+const OPENING_ORDER: readonly DailyTab["id"][] = ["wheel", "tree", "tasks", "puzzles"];
 
 const firstThatWaits = (tabs: readonly DailyTab[]): DailyTab["id"] | undefined => OPENING_ORDER.find((id) => tabs.some((tab) => tab.id === id && tab.waits));
 
@@ -58,34 +61,37 @@ export function DailyWindow({
   };
 
   return (
-    <Dialog ariaLabelledBy="daily-title" className="alertDialog dailyWindow" onEscape={close}>
-      <div className="dialogScroll">
-        <div className="settingsHeader">
-          <h2 id="daily-title">
-            <DailyTasksIcon /> {t("dailyTitle")}
-          </h2>
-          {alone ? null : (
-            <TabRow
-              locale={locale}
-              tabs={tabs}
-              open={open}
-              onSelect={(id) => {
-                audio.play("uiClick");
-                setOpenId(id);
-              }}
-            />
-          )}
-          <IconButton className="settingsCloseButton" label={labels.close} onClick={close}>
-            <CloseIcon />
-          </IconButton>
-        </div>
+    <>
+      <Dialog ariaLabelledBy="daily-title" className="alertDialog dailyWindow" onEscape={close}>
+        <div className="dialogScroll">
+          <div className="settingsHeader">
+            <h2 id="daily-title">
+              <DailyTasksIcon /> {t("dailyTitle")}
+            </h2>
+            {alone ? null : (
+              <TabRow
+                locale={locale}
+                tabs={tabs}
+                open={open}
+                onSelect={(id) => {
+                  audio.play("uiClick");
+                  setOpenId(id);
+                }}
+              />
+            )}
+            <IconButton className="settingsCloseButton" label={labels.close} onClick={close}>
+              <CloseIcon />
+            </IconButton>
+          </div>
 
-        <div className="dailyPane" {...(alone ? {} : { id: panelId(TABS_BASE, open.id), role: "tabpanel", "aria-labelledby": tabId(TABS_BASE, open.id) })}>
-          {open.body}
+          <div className="dailyPane" {...(alone ? {} : { id: panelId(TABS_BASE, open.id), role: "tabpanel", "aria-labelledby": tabId(TABS_BASE, open.id) })}>
+            {open.body}
+          </div>
+          {open.foot === undefined ? null : <p className="dailyFoot">{open.foot}</p>}
         </div>
-        {open.foot === undefined ? null : <p className="dailyFoot">{open.foot}</p>}
-      </div>
-    </Dialog>
+      </Dialog>
+      <Presence open={Boolean(open.over)}>{open.over}</Presence>
+    </>
   );
 }
 

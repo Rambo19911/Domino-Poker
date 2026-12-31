@@ -27,6 +27,7 @@ import { DailyTasksIcon, DailyWindow, type DailyTab } from "./daily/DailyWindow"
 import { TasksTab } from "./daily/TasksTab";
 import { LiveTreeTab, TreeFoot } from "./daily/TreeTab";
 import { WheelFoot, WheelTab } from "./daily/WheelTab";
+import { usePuzzlesTab } from "./puzzles/usePuzzlesTab";
 import { StoreDialog, StoreIcon } from "./StoreDialog";
 import { SlotsDialog, SlotsIcon, useSlotsAvailable } from "./SlotsDialog";
 import { PublicPageLinks } from "./PublicPageLinks";
@@ -240,8 +241,11 @@ export function LobbyScreen({
       storeDot.seen();
       setStoreTab(tab);
     }
-    // The record of a match against bots may have come after the lobby asked, or the spin was made on another device.
-    if (next === "tasks") void rewards.refresh();
+    // The record of a match against bots may have come after the lobby asked, or the spin was made on another device; so may the puzzles have been answered.
+    if (next === "tasks") {
+      void rewards.refresh();
+      puzzles.refresh();
+    }
     setDialog(next);
   };
   const openDialog = (next: LobbyDialog, tab?: ShopTabId): void => {
@@ -259,6 +263,7 @@ export function LobbyScreen({
   const daily = useDailyTasks(auth.getToken, isAuthed, tasksRefreshSignal);
   const weekly = useWeeklyTasks(auth.getToken, isAuthed, tasksRefreshSignal);
   const rewards = useDailyRewards(auth.getToken, isAuthed, tasksRefreshSignal);
+  const puzzles = usePuzzlesTab(auth, { audio, labels: t, locale });
   // The gift for coming by a link is laid ready with the claim: what waits is asked for after it.
   const waiting = useWaitingRewards(daily, weekly, { isAuthed: isAuthed && !friendLink.isClaiming, balance: auth.balance, applyBalance: auth.applyBalance, refresh: auth.refresh, getToken: auth.getToken, store });
   useTakenElsewhere(() => {
@@ -275,7 +280,8 @@ export function LobbyScreen({
       onPlay: closeDialog("tasks"),
       onBalanceChange: auth.applyBalance
     }),
-    ...treeTabsOf(rewards, auth, audio, locale)
+    ...treeTabsOf(rewards, auth, audio, locale),
+    ...puzzles.tabs
   ];
 
   const openAuth = () => openDialog("auth");
@@ -649,7 +655,7 @@ function LobbyTopBar({
   /** The first two of the buttons: the row is laid out from its other end, so they move none of the others. */
   readonly league: ReactNode;
   readonly friends: ReactNode;
-  /** A spin or fruit waits: the button of the daily rewards pulses. */
+  /** A spin, fruit or a puzzle waits: the button of the daily rewards pulses. */
   readonly rewardWaits: boolean;
   /** Some version brought something the player has not read of: the button has a dot. */
   readonly newsUnread: boolean;

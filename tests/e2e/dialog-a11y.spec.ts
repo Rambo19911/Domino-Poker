@@ -6,6 +6,7 @@ import { THEME_IDS } from "../../apps/web/lib/theme";
 import { rowsOf, thisWeek } from "../../apps/web/test/analyst/week";
 import { groupOf, myLeague } from "../../apps/web/test/league/answers";
 import { keyOf } from "../../apps/web/test/publicKey";
+import { PuzzleServer } from "../../apps/web/test/puzzles/puzzleServer";
 import { asLeader, asMember, outside, person, toJoin, wants } from "../../apps/web/test/teams/answers";
 import { grown, matesOf } from "../../apps/web/test/teams/crystals";
 import { tableOf, teamsOf } from "../../apps/web/test/teams/table";
@@ -272,6 +273,63 @@ test.describe("dialog accessibility", () => {
     await expect(window).toHaveCount(0);
     await expect(create).toBeFocused();
     await expect(name).toHaveValue("Night Owls");
+  });
+
+  test("the puzzles of the day are answered with the keyboard alone, and their rules close before the window does", async ({ page }) => {
+    const server = new PuzzleServer();
+    await playServer(page, { size: LAPTOP }, () => []);
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type" };
+    await page.route((url) => Number(url.port) === serverPort && url.pathname.startsWith("/daily/puzzles"), async (route) => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+      const { status, body } = server.reply(request.method(), new URL(request.url()).pathname, request.postDataJSON())!;
+      return route.fulfill({ status, headers, json: body });
+    });
+    await page.goto("/");
+    const window = page.getByRole("dialog", { name: "Daily Rewards" });
+    await pressUntil(page.locator(".lobbyDailyButton"), window);
+    const tab = window.getByRole("tab", { name: "Puzzles" });
+    await expect(tab).toBeVisible({ timeout: 40_000 });
+    await tab.click();
+    const tile = (name: string): Locator => window.getByRole("group", { name: "What to play?" }).getByRole("button", { name, exact: true });
+    const [rules, close] = [window.getByRole("button", { name: "Rules" }), window.getByRole("button", { name: "Close" })];
+
+    // Only the tiles that may be played are on the way.
+    for (const next of [close, tile("1-1"), tile("0-0"), tile("0-1"), rules]) {
+      await page.keyboard.press("Tab");
+      await expect(next).toBeFocused();
+    }
+    await page.keyboard.press("Enter");
+    const told = page.getByRole("dialog", { name: "Rules" });
+    await expectModalDialog(told);
+    await expect.poll(() => told.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(told).toHaveCount(0);
+    await expect(rules).toBeFocused();
+
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Enter");
+    const next = window.getByRole("button", { name: "Next puzzle" });
+    await expect(next).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(tile("4-5")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(next).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(tile("2-4")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(window.getByRole("button", { name: "2", exact: true })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect(window.getByRole("button", { name: "Continue" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(window.getByRole("status")).toBeFocused();
+    await expect(window.getByRole("status")).toContainText("You received 1,000 coins");
+    await page.keyboard.press("Tab");
+    await expect(rules).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(window).toHaveCount(0);
+    await expect(page.locator(".lobbyDailyButton")).toBeFocused();
   });
 
   test("a leader invites to the team with the keyboard, and comes back to the empty place", async ({ page }) => {
