@@ -20,7 +20,7 @@ import { StoreService } from "../../src/store/StoreService.js";
 import { TeamService } from "../../src/teams/TeamService.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
 import { WeeklyTaskService } from "../../src/weekly/WeeklyTaskService.js";
-import { createTestSchema, describeIfPostgres, postgresUrl, type TestSchema } from "../cup/pgSchema.js";
+import { createTestSchema, describeIfPostgres, postgresUrl, untilSomebodyWaitsFor, type TestSchema } from "../cup/pgSchema.js";
 import { DyingPool } from "../dyingPool.js";
 import { expectNoAccountIds, type SentText } from "../noAccountIds.js";
 
@@ -597,8 +597,7 @@ describeIfPostgres("a box that is opened at a bad moment", () => {
     await schema.sql.query("SELECT 1 FROM users WHERE id = $1 FOR UPDATE", [id]);
     const done = deed();
     done.catch(() => undefined);
-    const waits = `SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database() AND pg_backend_pid() = ANY (pg_blocking_pids(pid))`;
-    await vi.waitFor(async () => expect((await schema.sql.query(waits)).rowCount).toBeGreaterThan(0));
+    await untilSomebodyWaitsFor(schema.sql);
     await schema.sql.query("DELETE FROM users WHERE id = $1", [id]);
     await schema.sql.query("COMMIT");
     return done;

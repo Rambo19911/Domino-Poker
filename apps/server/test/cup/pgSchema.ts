@@ -1,5 +1,5 @@
 import { Client } from "pg";
-import { describe } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 /**
  * A private PostgreSQL schema per test, like the other integration tests of the
@@ -15,6 +15,16 @@ export interface TestSchema {
   /** One connection inside the schema, for the test's own reads and writes. */
   readonly sql: Client;
   drop(): Promise<void>;
+}
+
+/** Resolves when somebody else waits for what `holder` has locked in the transaction it has open. */
+export function untilSomebodyWaitsFor(holder: Client): Promise<void> {
+  return vi.waitFor(async () => {
+    // Within a transaction the list would stay as it was first read.
+    await holder.query("SELECT pg_stat_clear_snapshot()");
+    const { rowCount } = await holder.query("SELECT 1 FROM pg_stat_activity WHERE pg_backend_pid() = ANY (pg_blocking_pids(pid))");
+    expect(rowCount, "nobody waits for the lock").toBeGreaterThan(0);
+  }, 20_000);
 }
 
 let counter = 0;

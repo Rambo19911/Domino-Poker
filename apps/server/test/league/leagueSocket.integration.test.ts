@@ -40,7 +40,10 @@ const createScheduler = (): TurnTimerScheduler => {
   };
   return scheduler;
 };
-const until = (done: () => boolean): Promise<void> => vi.waitFor(() => expect(done()).toBe(true), { timeout: 20_000, interval: 1 });
+/** The page that plays: what it knew last is told when something does not come. */
+let playing: LeaguePage | undefined;
+const until = (done: () => boolean): Promise<void> =>
+  vi.waitFor(() => expect(done(), `after ${playing?.frames().length ?? 0} frames, the last ones: ${JSON.stringify(playing?.frames().slice(-3))}`).toBe(true), { timeout: 20_000, interval: 1 });
 
 /** By this the database knows the connections of the league under test. */
 const OWN_NAME = `league-${process.pid}`;
@@ -100,6 +103,7 @@ describeIfPostgres("the league over a real socket (real PostgreSQL)", () => {
 
   it("a whole game, the same on two devices; no frame holds another's tile, the seed or a bot's result", async () => {
     const page = await connect("ann", "computer");
+    playing = page;
     const second = await connect("ann", "phone");
     const old = await connect("ann", "an old page", ["cup1"]);
     for (const device of [page, second, old]) device.open();
