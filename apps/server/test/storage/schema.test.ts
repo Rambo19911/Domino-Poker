@@ -54,6 +54,7 @@ const EXPECTED_IDS = [
   "0049_league",
   "0050_match_verdicts",
   "0051_team_weeks",
+  "0052_puzzles",
   "0053_letters"
 ];
 
@@ -131,6 +132,9 @@ const SHARED_TABLES = [
   "match_verdicts",
   "team_weeks",
   "team_week_members",
+  "puzzles",
+  "puzzle_days",
+  "puzzle_answers",
   "letter_threads",
   "letters",
   "table_meetings",

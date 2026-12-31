@@ -71,6 +71,8 @@ export type LedgerReason =
   | "store_spend"
   // The Daily Pyramid. `ref` = `pyramid:<yyyymmdd>`, one per account and day.
   | "pyramid_reward"
+  // The puzzles of the day, once all three are answered. `ref` = `puzzle:<yyyymmdd>`, one per account and day.
+  | "puzzle_reward"
   // The Daily Wheel. `ref` = the spin's own, `wheel:<yyyymmdd>:<1-3>` or `wheel:gold:<n>`.
   | "wheel_prize"
   // The Domino Tree has no table: these rows are all that is kept of it. A step's price has
@@ -101,12 +103,13 @@ export type LedgerReason =
  * `store_spend` is left out for the same reason: the ledger alone does not know what a uuid was
  * paid for, so only `CoinStore.spend` and `BossTicketStore.buyBossTicket` write it, with its row of `store_spends`.
  * So is `pyramid_reward`: only `PyramidStore.settlePyramidRun` writes it, with the result it is paid for.
+ * And `puzzle_reward`: only `PuzzleStore.answer` writes it, with the third answer.
  * And `wheel_prize`: only `WheelStore.settleWheelSpin` writes it, with the spin.
  * And `team_create`, `team_deposit`, `team_share`, `team_grant` and `crystal_invest`: only `TeamStore` writes them, with the
  * team, the books of its bank and its crystal.
  * And every `ParcelReason`: only `ParcelStore.open` writes them, with the opening.
  */
-export type LedgerWriteReason = Exclude<LedgerReason, "slot_bet" | "slot_payout" | "store_spend" | "pyramid_reward" | "wheel_prize" | "team_create" | "team_deposit" | "team_share" | "team_grant" | "crystal_invest" | ParcelReason>;
+export type LedgerWriteReason = Exclude<LedgerReason, "slot_bet" | "slot_payout" | "store_spend" | "pyramid_reward" | "puzzle_reward" | "wheel_prize" | "team_create" | "team_deposit" | "team_share" | "team_grant" | "crystal_invest" | ParcelReason>;
 
 /** Viena (idempotenta) naudas kustība, ko piemēro `applyLedger`. */
 export interface LedgerEntryInput {

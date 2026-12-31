@@ -1890,6 +1890,51 @@ function teamWeeksSchema(): string {
 }
 
 /**
+ * 0052: the puzzles of the day (`PuzzleStore`).
+ *
+ * `puzzles`: the stock, as `puzzleSchema` reads each. The days take them by `place`, but none that is only for practice.
+ * `engine`: the version that worked the answer out. `puzzle_days`: the three of each day somebody asked for; once the stock has
+ * run out a puzzle has more than one day. `puzzle_answers`: an account's first answer to each of a day's three; `choice` is the
+ * place of the move among the `legal` ones. They go with their account.
+ *
+ * Only adds.
+ */
+function puzzlesSchema(t: DialectTypes): string {
+  return `
+  CREATE TABLE IF NOT EXISTS puzzles (
+    id       TEXT PRIMARY KEY,
+    engine   INTEGER NOT NULL,
+    puzzle   ${t.json} NOT NULL,
+    practice INTEGER NOT NULL CHECK (practice IN (0, 1)),
+    place    INTEGER NOT NULL,
+    added_at ${t.bigint} NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS puzzle_days (
+    day       TEXT NOT NULL,
+    nth       INTEGER NOT NULL CHECK (nth BETWEEN 1 AND 3),
+    puzzle_id TEXT NOT NULL REFERENCES puzzles (id),
+    PRIMARY KEY (day, nth)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_puzzle_days_puzzle ON puzzle_days (puzzle_id, day);
+
+  CREATE TABLE IF NOT EXISTS puzzle_answers (
+    user_id     TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    day         TEXT NOT NULL,
+    nth         INTEGER NOT NULL,
+    choice      INTEGER NOT NULL CHECK (choice >= 0),
+    is_right    INTEGER NOT NULL CHECK (is_right IN (0, 1)),
+    answered_at ${t.bigint} NOT NULL,
+    PRIMARY KEY (user_id, day, nth),
+    FOREIGN KEY (day, nth) REFERENCES puzzle_days (day, nth)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_puzzle_answers_day ON puzzle_answers (day, nth);
+`;
+}
+
+/**
  * 0053: letters between two accounts (`LetterStore`).
  *
  * `letter_threads`: the talk of two accounts, one row for a pair, whoever began it, in the order `pairOf` puts them: no CHECK of
@@ -2040,6 +2085,7 @@ export function buildMigrations(dialect: SchemaDialect): readonly SchemaMigratio
     { id: "0049_league", up: leagueSchema(t) },
     { id: "0050_match_verdicts", up: matchVerdictsSchema(t) },
     { id: "0051_team_weeks", up: teamWeeksSchema() },
+    { id: "0052_puzzles", up: puzzlesSchema(t) },
     { id: "0053_letters", up: lettersSchema(t, dialect) }
   ];
 }

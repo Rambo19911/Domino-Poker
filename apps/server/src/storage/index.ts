@@ -41,6 +41,7 @@ export type {
   Spend,
   SpendResult
 } from "./CoinStore.js";
+export { PuzzleStore } from "./PuzzleStore.js";
 export { isPyramidStore } from "./PyramidStore.js";
 export type { PyramidDayRecord, PyramidListEntry, PyramidRun, PyramidSettlement, PyramidStore, SettledPyramidRun } from "./PyramidStore.js";
 export { isSoloGameStore } from "./SoloGameStore.js";

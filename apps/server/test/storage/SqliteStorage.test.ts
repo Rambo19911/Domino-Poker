@@ -322,13 +322,14 @@ describe("SqliteStorage schema version tracking", () => {
       "0049_league",
       "0050_match_verdicts",
       "0051_team_weeks",
+      "0052_puzzles",
       "0053_letters"
     ]);
 
     // Reopen: nepiemēro neko atkārtoti (joprojām tieši tās pašas rindas).
     const second = new SqliteStorage({ filename: tmpFile });
     await second.close();
-    expect(recordedMigrations()).toHaveLength(52);
+    expect(recordedMigrations()).toHaveLength(53);
   });
 
   it("applies a step that is missing before ones a file already has, and keeps what was written with those", async () => {
@@ -346,7 +347,7 @@ describe("SqliteStorage schema version tracking", () => {
     expect(await new VerdictStore(second).weekTotals("20270118")).toEqual([]);
     expect(await new LetterStore(second).list("bob", 1)).toMatchObject([{ state: "open", last: { text: "Hello" } }]);
     await second.close();
-    expect(recordedMigrations()).toHaveLength(52);
+    expect(recordedMigrations()).toHaveLength(53);
   });
 
   it("finds the game that waits for the Analyst by an index, not among all that were ever finished", async () => {
@@ -371,6 +372,6 @@ describe("SqliteStorage schema version tracking", () => {
     const second = new SqliteStorage({ filename: tmpFile });
     expect(await second.getLoadout("u1")).toEqual({ frame: "frame.gold-casino" });
     await second.close();
-    expect(recordedMigrations()).toHaveLength(52);
+    expect(recordedMigrations()).toHaveLength(53);
   });
 });

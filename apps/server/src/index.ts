@@ -65,6 +65,8 @@ import { attachSockets, drainWebSockets, gameSockets, MAX_CONNECTIONS_PER_IP } f
 import { createParcelHandler } from "./parcels/parcelRoutes.js";
 import { ParcelService } from "./parcels/ParcelService.js";
 import { ProfileService } from "./profile/ProfileService.js";
+import { PuzzleService } from "./puzzles/PuzzleService.js";
+import { createPuzzleHandler } from "./puzzles/puzzleRoutes.js";
 import { PyramidService } from "./pyramid/PyramidService.js";
 import { createReviewHandler } from "./review/reviewRoutes.js";
 import { ReviewService } from "./review/ReviewService.js";
@@ -105,7 +107,7 @@ import { TreeService } from "./daily/TreeService.js";
 import { WeeklyTaskService } from "./weekly/WeeklyTaskService.js";
 import { PlayerStatsService } from "./stats/PlayerStatsService.js";
 import { PostgresStorage } from "./storage/PostgresStorage.js";
-import { FriendStore, isPostgresDatabaseUrl, openStorage, SwitchStore, TeamChatStore, VerdictStore, type StoragePort } from "./storage/index.js";
+import { FriendStore, isPostgresDatabaseUrl, openStorage, PuzzleStore, SwitchStore, TeamChatStore, VerdictStore, type StoragePort } from "./storage/index.js";
 import type { ScriptRunner } from "./storage/script.js";
 import { SystemTurnTimerScheduler } from "./timers/SystemTurnTimerScheduler.js";
 import { lightningOwners } from "./store/lightning.js";
@@ -877,7 +879,7 @@ const server = createHealthHttpServer({
   // The API modules in precedence order: the first that claims a request answers it. Most own
   // their paths alone, but Classic claims everything under /classic/, so matches against bots,
   // /classic/solo/, stand before it, and the daily tasks claim everything under /daily/, so the
-  // pyramid, /daily/pyramid, and the wheel, /daily/rewards and
+  // pyramid, /daily/pyramid, the puzzles, /daily/puzzles, and the wheel, /daily/rewards and
   // /daily/wheel/spin, stand before them. So do the crests, /teams/crest/, before the teams. A new
   // module adds one entry here.
   apiHandlers: [
@@ -1021,6 +1023,18 @@ const server = createHealthHttpServer({
             clock,
             dev: config.nodeEnv !== "production",
             trustProxy: config.trustProxy
+          })
+        ]
+      : []),
+    ...(authService
+      ? [
+          createPuzzleHandler({
+            auth: authService,
+            service: new PuzzleService({ store: new PuzzleStore(storage), clock }),
+            isOn: () => switches.isOn("puzzles"),
+            webOrigins: config.webOrigins,
+            clock,
+            dev: config.nodeEnv !== "production"
           })
         ]
       : []),

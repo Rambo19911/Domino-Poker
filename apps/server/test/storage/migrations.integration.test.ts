@@ -382,6 +382,37 @@ describeIfPostgres("runMigrations on PostgreSQL", () => {
     expect((await kept())[1]).toEqual([member("bob")]);
   });
 
+  it("0052 begins without a puzzle; the release before goes on paying coins and deletes an account with answers; run again it keeps what was written since", async () => {
+    const id = "0052_puzzles";
+    const rows = async (sql: string): Promise<unknown[]> => (await schema.sql.query(sql)).rows;
+    const all = async () => [await rows("SELECT * FROM puzzles"), await rows("SELECT * FROM puzzle_days"), await rows("SELECT * FROM puzzle_answers ORDER BY user_id")];
+    await runMigrations(pool(), { migrations: MIGRATIONS.filter((migration) => migration.id < id) });
+    await schema.sql.query(`INSERT INTO users (id, username, username_norm, password_hash, avatar, created_at, updated_at) SELECT u, u, u, 'h', 'avatar-01', 1, 1 FROM UNNEST(ARRAY['ann', 'bob']) AS u`);
+
+    expect(await runMigrations(pool(), { migrations: MIGRATIONS.filter((migration) => migration.id <= id) })).toEqual([id]);
+    expect(await all()).toEqual([[], [], []]);
+
+    const at = "1766300000000";
+    await schema.sql.query(`INSERT INTO puzzles (id, engine, puzzle, practice, place, added_at) VALUES ('p', 1, '{"id":"p"}', 0, 1, ${at})`);
+    await schema.sql.query(`INSERT INTO puzzle_days (day, nth, puzzle_id) VALUES ('20270130', 1, 'p')`);
+    const answer = (values: string) => schema.sql.query(`INSERT INTO puzzle_answers (user_id, day, nth, choice, is_right, answered_at) VALUES (${values}, ${at})`);
+    const answered = (user_id: string) => ({ user_id, day: "20270130", nth: 1, choice: 2, is_right: 0, answered_at: at });
+    await answer("'ann', '20270130', 1, 2, 0");
+    await answer("'bob', '20270130', 1, 2, 0");
+    // One answer to each, and only to a puzzle of a day.
+    await expect(answer("'ann', '20270130', 1, 0, 1")).rejects.toThrow(/duplicate key/u);
+    await expect(answer("'ann', '20270130', 2, 0, 1")).rejects.toThrow(/foreign key/u);
+    await expect(schema.sql.query(`INSERT INTO puzzle_days (day, nth, puzzle_id) VALUES ('20270130', 4, 'p')`)).rejects.toThrow(/check constraint/u);
+    const kept = [[{ id: "p", engine: 1, puzzle: { id: "p" }, practice: 0, place: 1, added_at: at }], [{ day: "20270130", nth: 1, puzzle_id: "p" }], [answered("ann"), answered("bob")]];
+    await schema.sql.query(MIGRATIONS.find((migration) => migration.id === id)!.up);
+    expect(await all()).toEqual(kept);
+
+    // It knows none of these tables.
+    await schema.sql.query(`INSERT INTO coin_ledger (id, user_id, delta, reason, ref, created_at) VALUES ('l', 'ann', 5, 'signup', 'ann', 1)`);
+    await schema.sql.query("DELETE FROM users WHERE id = 'ann'");
+    expect(await all()).toEqual([kept[0], kept[1], [answered("bob")]]);
+  });
+
   it("0053 lets everybody write to the accounts there are; the release before goes on saving profiles and deletes an account with letters; run again it keeps what was written since", async () => {
     const id = "0053_letters";
     const rows = async (sql: string): Promise<unknown[]> => (await schema.sql.query(sql)).rows;
@@ -424,7 +455,8 @@ describeIfPostgres("runMigrations on PostgreSQL", () => {
   it.each([
     ["0037_visit_counts", "visit_counts", ["friendships", "user_blocks"]],
     ["0050_match_verdicts", "match_verdicts", ["letter_threads", "letters"]],
-    ["0051_team_weeks", "team_week_members", ["letter_threads", "letters"]]
+    ["0051_team_weeks", "team_week_members", ["letter_threads", "letters"]],
+    ["0052_puzzles", "puzzle_answers", ["letter_threads", "letters"]]
   ])("%s put in before ones a database already has is applied there, and those are not run again", async (late, table, later) => {
     await runMigrations(pool(), { migrations: MIGRATIONS.filter((migration) => migration.id !== late) });
     expect(await recorded()).not.toContain(late);

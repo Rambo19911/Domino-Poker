@@ -23,6 +23,7 @@ import { ParcelStore } from "../../src/storage/ParcelStore.js";
 import type { PatronStore } from "../../src/storage/PatronStore.js";
 import type { ProfileStore } from "../../src/storage/ProfileStore.js";
 import type { GameResultRecord, PlayerStatsStore } from "../../src/storage/PlayerStatsStore.js";
+import { PuzzleStore } from "../../src/storage/PuzzleStore.js";
 import { isPyramidStore, type PyramidDayRecord, type PyramidSettlement, type PyramidStore } from "../../src/storage/PyramidStore.js";
 import { ReferralStore } from "../../src/storage/ReferralStore.js";
 import type { ReleaseNotesStore } from "../../src/storage/ReleaseNotesStore.js";
@@ -40,6 +41,7 @@ import { isWheelStore, type DrawnWheelSpin, type WheelStore } from "../../src/st
 import type { CrestStore } from "../../src/teams/crestImage.js";
 import { AWAY_MS } from "../../src/teams/nextLeader.js";
 import { utcDayKey, utcDayStart } from "../../src/time/utcDay.js";
+import { BEST, somePuzzle } from "../puzzles/somePuzzle.js";
 
 /**
  * Parametrizēta `StoragePort` kontrakt-svīta (Fāze 3, 13. punkts). Vienas un tās
@@ -8494,6 +8496,246 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           expect(ended.filter(({ status }) => status === "rejected")).toEqual([]);
         }
         expect(await query("SELECT user_id FROM match_verdicts")).toEqual([]);
+      });
+    });
+
+    describe("the puzzles of the day", () => {
+      const DAY_MS = 24 * 60 * 60_000;
+      const FIRST = Date.UTC(2027, 0, 30, 12);
+      const REWARD = 1_000;
+      /** Noon of the day so many days after the first. */
+      const at = (days: number) => FIRST + days * DAY_MS;
+      const dayOf = (days: number) => utcDayKey(at(days));
+      const TODAY = dayOf(0);
+      const stock = (from: number, count: number, practice = false) => Array.from({ length: count }, (_, n) => ({ puzzle: somePuzzle(from + n), practice }));
+      const idsOf = (puzzles: readonly { readonly id: string }[]) => puzzles.map(({ id }) => Number.parseInt(id, 16));
+      const shownOn = async (days: number) => idsOf(await puzzles.day(dayOf(days)));
+      const answer = (userId: string, nth: number, { days = 0, choice = BEST, now = at(days) } = {}) => puzzles.answer({ userId, day: dayOf(days), nth, choice }, now);
+      /** All three of a day, so many of them right. */
+      const solve = async (userId: string, days: number, right = 3) => {
+        await puzzles.day(dayOf(days));
+        for (const nth of [1, 2, 3]) await answer(userId, nth, { days, choice: nth <= right ? BEST : 0 });
+      };
+      const ledger = () => query("SELECT user_id, ref, delta FROM coin_ledger WHERE reason = 'puzzle_reward' ORDER BY ref, user_id");
+      const rowsIn = async (table: string) => (await query(`SELECT 1 AS row FROM ${table}`)).length;
+      /** Opens the database's connections first: calls that wait for one of their own come one after another. */
+      const warmUp = () => Promise.all(Array.from({ length: 8 }, () => puzzles.choices("ann", TODAY)));
+      let puzzles: PuzzleStore;
+
+      beforeEach(async () => {
+        puzzles = new PuzzleStore(storage);
+        for (const id of ["ann", "bob"]) await storage.createUser(makeUser({ id, username: id.toUpperCase(), usernameNorm: id }));
+      });
+
+      it("the third answer sent many times at the same moment pays 1,000 once", async () => {
+        await puzzles.add(stock(1, 3), 1, 1);
+        await puzzles.day(TODAY);
+        await storage.applyLedger({ id: "start", userId: "ann", delta: 50, reason: "signup", ref: "ann", now: 1 });
+        await warmUp();
+        expect([await answer("ann", 1), await answer("ann", 2)]).toEqual([{ coins: 0, balance: 50 }, { coins: 0, balance: 50 }]);
+
+        const answers = await Promise.all(Array.from({ length: 8 }, () => answer("ann", 3)));
+
+        expect(answers.filter((one) => typeof one === "object" && one.coins === REWARD)).toHaveLength(1);
+        for (const one of answers) expect(one).toMatchObject({ balance: 50 + REWARD });
+        expect(await ledger()).toEqual([{ user_id: "ann", ref: `puzzle:${TODAY}`, delta: REWARD }]);
+        expect(await storage.getBalance("ann")).toBe(50 + REWARD);
+      });
+
+      it("all three answered at the same moment, in any order, pay once too", async () => {
+        await puzzles.add(stock(1, 3), 1, 1);
+        await puzzles.day(TODAY);
+        await warmUp();
+        const answers = await Promise.all([3, 1, 2].map((nth) => answer("ann", nth)));
+        expect(answers.map((one) => (typeof one === "object" ? one.coins : one)).sort()).toEqual([0, 0, REWARD]);
+        expect(await ledger()).toHaveLength(1);
+      });
+
+      it("right or wrong, all three pay the same, and each day and account by itself", async () => {
+        await puzzles.add(stock(1, 6), 1, 1);
+        await solve("ann", 0, 0);
+        await solve("bob", 0, 3);
+        await solve("ann", 1, 1);
+        expect(await ledger()).toEqual([
+          { user_id: "ann", ref: `puzzle:${TODAY}`, delta: REWARD },
+          { user_id: "bob", ref: `puzzle:${TODAY}`, delta: REWARD },
+          { user_id: "ann", ref: `puzzle:${dayOf(1)}`, delta: REWARD }
+        ]);
+      });
+
+      it("the first answer holds, whatever is sent after it, also when its day is over by then", async () => {
+        await puzzles.add(stock(1, 3), 1, 1);
+        await puzzles.day(TODAY);
+        await answer("ann", 1, { choice: 2 });
+        for (const choice of [BEST, 0, 99]) expect(await answer("ann", 1, { choice })).toEqual({ coins: 0, balance: 0 });
+        expect(await answer("ann", 1, { now: at(1) })).toEqual({ coins: 0, balance: 0 });
+        expect(await puzzles.choices("ann", TODAY)).toEqual(new Map([[1, 2]]));
+        expect(await puzzles.totals("ann")).toEqual({ answered: 1, right: 0, bestRun: 0 });
+      });
+
+      it("each answer is held against its own puzzle, and the last one pays, whichever it is", async () => {
+        await puzzles.add([2, 0, 1].map((best, n) => ({ puzzle: somePuzzle(n + 1, best), practice: false })), 1, 1);
+        await puzzles.day(TODAY);
+        expect(await answer("ann", 3, { choice: 1 })).toEqual({ coins: 0, balance: 0 });
+        expect(await puzzles.totals("ann")).toEqual({ answered: 1, right: 1, bestRun: 0 });
+        expect(await answer("ann", 1, { choice: 0 })).toEqual({ coins: 0, balance: 0 });
+        expect(await puzzles.totals("ann")).toEqual({ answered: 2, right: 1, bestRun: 0 });
+        expect(await answer("ann", 2, { choice: 0 })).toEqual({ coins: REWARD, balance: REWARD });
+        expect(await puzzles.totals("ann")).toEqual({ answered: 3, right: 2, bestRun: 0 });
+      });
+
+      it("only today's puzzles are answered, and only with a move they have", async () => {
+        const midnight = utcDayStart(at(1));
+        expect(await answer("ann", 1)).toBe("no_puzzle");
+        await puzzles.add(stock(1, 6), 1, 1);
+        await puzzles.day(TODAY);
+        expect(await answer("ann", 1, { choice: 3 })).toBe("no_move");
+        expect(await answer("ann", 1, { now: midnight })).toBe("day_over");
+        expect(await answer("ann", 1, { days: 1, now: midnight - 1 })).toBe("day_over");
+        expect(await answer("nobody", 1)).toBe("gone");
+        expect(await rowsIn("puzzle_answers")).toBe(0);
+        expect(await answer("ann", 1, { choice: 2, now: midnight - 1 })).toEqual({ coins: 0, balance: 0 });
+      });
+
+      it("a day has three, the same for everybody, in the order they were added", async () => {
+        await puzzles.add(stock(9, 2), 1, 1);
+        await puzzles.add(stock(1, 5), 1, 1);
+        const [first, again] = [await puzzles.day(TODAY), await puzzles.day(TODAY)];
+        expect(first).toEqual([somePuzzle(9), somePuzzle(10), somePuzzle(1)]);
+        expect(again).toEqual(first);
+        expect([await shownOn(1), await shownOn(0)]).toEqual([[2, 3, 4], [9, 10, 1]]);
+      });
+
+      it("a day asked for many times at the same moment is drawn once, also while the stock grows", async () => {
+        await puzzles.add(stock(100, 3), 1, 1);
+        await puzzles.day(TODAY);
+        await warmUp();
+        for (let days = 1; days <= 10; days += 1) {
+          const [, ...drawn] = await Promise.all([puzzles.add(stock(100 + 3 * days, 3), 1, 1), ...Array.from({ length: 6 }, () => shownOn(days))]);
+          expect(new Set(drawn.map(String)).size, `day ${days}`).toBe(1);
+          expect(await shownOn(days)).toEqual(drawn[0]);
+        }
+        expect(await rowsIn("puzzle_days")).toBe(33);
+      });
+
+      it("a stock that never held three for the days has none to show", async () => {
+        expect(await puzzles.day(TODAY)).toEqual([]);
+        await puzzles.add([...stock(1, 2), ...stock(50, 9, true)], 1, 1);
+        expect(await puzzles.day(TODAY)).toEqual([]);
+        expect(await rowsIn("puzzle_days")).toBe(0);
+        await puzzles.add(stock(3, 1), 1, 1);
+        expect(await shownOn(0)).toEqual([1, 2, 3]);
+      });
+
+      it("one that has run out shows the oldest day again, then the one after it, until new ones come", async () => {
+        await puzzles.add(stock(1, 8), 1, 1);
+        // A day nobody asked for has taken nothing.
+        const days = [0, 1, 3, 4, 5, 6];
+        const shown = [];
+        for (const day of days) shown.push(await shownOn(day));
+        expect(shown).toEqual([[1, 2, 3], [4, 5, 6], [1, 2, 3], [4, 5, 6], [1, 2, 3], [4, 5, 6]]);
+        await puzzles.add(stock(9, 1), 1, 1);
+        expect([await shownOn(7), await shownOn(8)]).toEqual([[7, 8, 9], [1, 2, 3]]);
+      });
+
+      it("a puzzle that comes again is answered and paid anew", async () => {
+        await puzzles.add(stock(1, 3), 1, 1);
+        await solve("ann", 0, 0);
+        await solve("ann", 366, 3);
+        expect(await ledger()).toHaveLength(2);
+        expect(await puzzles.totals("ann")).toEqual({ answered: 6, right: 3, bestRun: 1 });
+        expect(await puzzles.foundBy([somePuzzle(1).id])).toEqual(new Map([[somePuzzle(1).id, { answered: 2, right: 1 }]]));
+      });
+
+      it("the same puzzle added again adds nothing and changes nothing, also from two at the same moment", async () => {
+        expect(await puzzles.add(stock(1, 3), 1, 1)).toBe(3);
+        expect(await puzzles.add([...stock(1, 3, true), ...stock(4, 1)], 2, 2)).toBe(1);
+        await warmUp();
+        const added = await Promise.all([1, 2, 3].map(() => puzzles.add(stock(10, 20), 1, 3)));
+        expect(added.sort((a, b) => a - b)).toEqual([0, 0, 20]);
+        expect(await query("SELECT engine, practice FROM puzzles WHERE place <= 3 ORDER BY place")).toEqual(Array(3).fill({ engine: 1, practice: 0 }));
+        expect(await rowsIn("puzzles")).toBe(24);
+      });
+
+      it("for practice there are those kept for it and those of past days, never one of today, of tomorrow or not shown yet", async () => {
+        await puzzles.add([...stock(20, 2, true).reverse(), ...stock(1, 12)], 1, 1);
+        const practised = async (days: number) => {
+          const ids: number[] = [];
+          for (let after: string | null = null; ids.length < 30; after = somePuzzle(ids.at(-1)!).id) {
+            const next = await puzzles.nextToPractise(after, dayOf(days));
+            if (next === undefined || idsOf([next])[0] === ids[0]) break;
+            ids.push(...idsOf([next]));
+          }
+          return ids;
+        };
+        // On the first day there is no past yet.
+        await puzzles.day(dayOf(0));
+        expect(await practised(0)).toEqual([20, 21]);
+        await puzzles.day(dayOf(1));
+        await puzzles.day(dayOf(2));
+        expect(await practised(2)).toEqual([1, 2, 3, 4, 5, 6, 20, 21]);
+        // Today and tomorrow have none that are new: they are the two oldest days.
+        await puzzles.day(dayOf(3));
+        await puzzles.day(dayOf(4));
+        expect(await practised(4)).toEqual([7, 8, 9, 10, 11, 12, 20, 21]);
+        // After the last one comes the first.
+        expect(await puzzles.nextToPractise(somePuzzle(21).id, dayOf(4))).toEqual(somePuzzle(7));
+
+        const find = async (n: number, days: number) => (await puzzles.findToPractise(somePuzzle(n).id, dayOf(days))) !== undefined;
+        expect(await puzzles.findToPractise(somePuzzle(7).id, dayOf(4))).toEqual(somePuzzle(7));
+        expect([await find(20, 4), await find(1, 4), await find(4, 4), await find(99, 4)]).toEqual([true, false, false, false]);
+      });
+
+      it("one of a day that nobody has asked for yet is not given for practice before it", async () => {
+        await puzzles.add(stock(1, 6), 1, 1);
+        await puzzles.day(dayOf(0));
+        await puzzles.day(dayOf(1));
+        // The third day begins with somebody who practises.
+        expect(await puzzles.nextToPractise(null, dayOf(2))).toBeUndefined();
+        expect(await shownOn(2)).toEqual([1, 2, 3]);
+      });
+
+      it("counts what an account has answered, and its longest run of days with all three right, over the end of a month", async () => {
+        await puzzles.add(stock(1, 30), 1, 1);
+        expect(await puzzles.totals("ann")).toEqual({ answered: 0, right: 0, bestRun: 0 });
+        // The third day has two right, the seventh is left out; the first is January 30.
+        for (const [days, right] of [[0, 3], [1, 3], [2, 2], [3, 3], [4, 3], [5, 3], [7, 3]] as const) await solve("ann", days, right);
+        await solve("bob", 0, 1);
+        expect(await puzzles.totals("ann")).toEqual({ answered: 21, right: 20, bestRun: 3 });
+        expect(await puzzles.totals("bob")).toEqual({ answered: 3, right: 1, bestRun: 0 });
+      });
+
+      it("says of each puzzle how many have answered it and how many found the best move", async () => {
+        await puzzles.add(stock(1, 6), 1, 1);
+        await solve("ann", 0, 2);
+        await solve("bob", 0, 1);
+        const ids = [1, 2, 3, 4].map((n) => somePuzzle(n).id);
+        const found = await puzzles.foundBy(ids);
+        expect(ids.map((id) => found.get(id))).toEqual([{ answered: 2, right: 2 }, { answered: 2, right: 1 }, { answered: 2, right: 0 }, { answered: 0, right: 0 }]);
+        expect(await puzzles.foundBy([])).toEqual(new Map());
+      });
+
+      it("the answers go with an account that is deleted; the days and the others' answers stay", async () => {
+        await puzzles.add(stock(1, 3), 1, 1);
+        for (const id of ["ann", "bob"]) await solve(id, 0);
+        expect(await storage.hardDeleteUser("ann")).toBe("deleted");
+        expect(await query("SELECT user_id, nth FROM puzzle_answers ORDER BY nth")).toEqual([1, 2, 3].map((nth) => ({ user_id: "bob", nth })));
+        expect(await shownOn(0)).toEqual([1, 2, 3]);
+      });
+
+      it("answered at once with the deletion of the account: nobody waits in a circle, and nothing of it stays", async () => {
+        await puzzles.add(stock(1, 3), 1, 1);
+        await puzzles.day(TODAY);
+        await warmUp();
+        for (let round = 0; round < 10; round += 1) {
+          const dan = `dan-${round}`;
+          await storage.createUser(makeUser({ id: dan, username: dan, usernameNorm: dan }));
+          await answer(dan, 1);
+          const [two, three, deleted] = await Promise.all([answer(dan, 2), answer(dan, 3), storage.hardDeleteUser(dan)]);
+          expect(deleted).toBe("deleted");
+          for (const one of [two, three]) expect(one === "gone" || typeof one === "object", String(one)).toBe(true);
+          expect([await rowsIn("puzzle_answers"), await ledger()]).toEqual([0, []]);
+        }
       });
     });
 
