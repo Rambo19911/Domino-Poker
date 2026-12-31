@@ -1,0 +1,25 @@
+/* The weekly league. Its table is the multiplayer table; what lies over it has the places of a cup's table (cup-table.css). */
+
+.leagueTop b {
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* On a computer the middle of the top is where a friend's call stands until it is answered (friends.css). These stand
+   beside it, over the tiles of the player on top, from where those begin. */
+.cupTableLayer:not([data-phone]) .leagueTop {
+  left: 244px;
+  max-width: 496px;
+  transform: none;
+}
+
+/* Two short words: neither takes the room of the other. */
+.cupTableLayer[data-phone] .leagueTop .cupTablePill {
+  flex: 0 1 auto;
+}
+
+.leaguePoints {
+  color: var(--primary);
+  font-size: 20px;
+  font-weight: 700;
+}

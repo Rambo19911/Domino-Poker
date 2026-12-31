@@ -238,6 +238,76 @@ describe("a server that cannot open the game yet", () => {
   });
 });
 
+describe("a question to the Sage", () => {
+  const hints = ({ last }: Page) => last().leagueSent().filter(({ type }) => type === "LEAGUE_HINT");
+  const toPlay = { phase: "playing", turnId: "turn-9" } as const;
+
+  it("goes once until it is answered, and leaves the turn to the player", () => {
+    const page = atTable(tableFrame(toPlay));
+    page.game.hint();
+    page.game.hint();
+    expect(hints(page)).toEqual([{ type: "LEAGUE_HINT", requestId: expect.any(String), turnId: "turn-9" }]);
+    // A table that says nothing of the hint is no answer.
+    page.last().emit(tableFrame(toPlay));
+    expect(page.game.get().hinting).not.toBeNull();
+    page.last().emit(tableFrame({ ...toPlay, isHinted: true, hintsUsed: 1 }));
+    expect(page.game.get()).toMatchObject({ hinting: null, refusal: null });
+    page.game.move({ tile: { side1: 6, side2: 6 } });
+    expect(page.last().leagueSent().at(-1)).toMatchObject({ type: "LEAGUE_MOVE", turnId: "turn-9" });
+  });
+
+  it("is over with its turn and with the line, and says when it was refused", () => {
+    const page = atTable(tableFrame(toPlay));
+    page.game.hint();
+    page.last().emit(tableFrame({ ...toPlay, turnId: "turn-13" }));
+    expect(page.game.get().hinting).toBeNull();
+    page.game.hint();
+    refuseLast(page.last(), "refused");
+    expect(page.game.get()).toMatchObject({ hinting: null, refusal: { code: "refused" } });
+    page.game.hint();
+    expect(page.game.get().refusal).toBeNull();
+    comesBack(page);
+    expect(page.game.get().hinting).toBeNull();
+    page.game.hint();
+    expect(hints(page)).toHaveLength(1);
+  });
+
+  it("is not asked when it is not the player's turn", () => {
+    const page = atTable(tableFrame({ ...toPlay, currentPlayerIndex: 2 }));
+    page.game.hint();
+    expect(hints(page)).toEqual([]);
+  });
+});
+
+describe("a press with Crystal Eye", () => {
+  it("names the back and the turn, which goes on, and is told apart from a move when it is refused", () => {
+    const { game, last } = atTable(tableFrame());
+    expect(game.openEye({ seat: 2, back: 4 })).toBe(true);
+    expect(last().leagueSent().at(-1)).toEqual({ type: "LEAGUE_OPEN_EYE", requestId: expect.any(String), turnId: "turn-1", seat: 2, back: 4 });
+    // Another table of the same turn may come before the answer.
+    last().emit(tableFrame());
+    refuseLast(last(), "stale_turn");
+    expect(game.get()).toMatchObject({ pressing: null, eyeRefusal: { code: "NOT_YOUR_TURN" }, refusal: null });
+    game.openEye({ seat: 2, back: 4 });
+    expect(game.get().eyeRefusal).toBeNull();
+    game.bid(2);
+    expect(last().leagueSent().at(-1)).toMatchObject({ type: "LEAGUE_BID", turnId: "turn-1" });
+    expect(game.openEye({ seat: 1, back: 0 })).toBe(false);
+  });
+
+  it("leaves nothing behind in the next turn, and opens the table again when that was closed under it", () => {
+    const { game, last } = atTable(tableFrame());
+    game.openEye({ seat: 2, back: 4 });
+    refuseLast(last(), "refused");
+    last().emit(tableFrame({ turnId: "turn-5" }));
+    expect(game.get()).toMatchObject({ pressing: null, eyeRefusal: null });
+    game.openEye({ seat: 2, back: 4 });
+    refuseLast(last(), "closed");
+    expect(game.get().eyeRefusal).toBeNull();
+    expect(last().leagueSent().at(-1)?.type).toBe("LEAGUE_OPEN");
+  });
+});
+
 describe("the end of the day", () => {
   it("keeps the last table under its result, and takes no more moves", () => {
     const { game, last } = atTable(tableFrame());

@@ -7,7 +7,7 @@ import { isSeated, type ClientView } from "../mp/clientView";
 export type CallPlace = "lobby" | "rooms" | "table";
 
 /** The screens a call is told over, by what stands there: a table here is one the player sits at alone, against bots. */
-const PLACES: Readonly<Record<string, CallPlace>> = { lobby: "lobby", "mp-lobby": "rooms", "classic-rooms": "rooms", game: "table", classic: "table", pyramid: "table" };
+const PLACES: Readonly<Record<string, CallPlace>> = { lobby: "lobby", "mp-lobby": "rooms", "classic-rooms": "rooms", game: "table", classic: "table", pyramid: "table", "league-table": "table" };
 
 export interface WhereCalled {
   /** The screen the shell shows. */

@@ -361,6 +361,16 @@ vi.mock("../lib/switches/switchesApi", () => ({ fetchSwitchedOff: async () => fa
 vi.mock("../components/cup/table/CupTableScreen", () => ({
   CupTableScreen: (props: Props) => <div data-testid="screen" data-screen="cup-table" data-viewer={String(props.viewerId)} />
 }));
+vi.mock("../components/league/LeagueTableScreen", () => ({
+  LeagueTableScreen: (props: Props) => {
+    const { state, game } = props.seat as LeagueSeat;
+    return (
+      <div data-testid="screen" data-screen="league-table" data-round={String(state.table?.view.currentRound)} data-has-game={String(game !== null)} data-player={String((props.auth as FakeAuth).user?.username)}>
+        <button type="button" onClick={() => call(props, "onLeave")}>leave league</button>
+      </div>
+    );
+  }
+}));
 vi.mock("../components/auth/ResetPasswordScreen", () => ({
   ResetPasswordScreen: (props: Props) => (
     <div data-testid="screen" data-screen="reset" data-token={String(props.token)}>
@@ -377,6 +387,7 @@ import { getAppStrings } from "../lib/i18n";
 import { useEarnedTitle, useLoadout } from "../lib/store/LoadoutContext";
 import type { LobbyClassic } from "../lib/shell/useClassicStack";
 import { useSocial } from "../lib/social/useSocial";
+import type { LeagueSeat } from "../lib/league/useLeagueGame";
 import { roomFrame } from "./classic/rooms/frames";
 import { seatFrame } from "./cup/table/messages";
 import { tableFrame } from "./league/leagueServer";
@@ -1518,6 +1529,17 @@ describe("a friend calls the player to their table", () => {
     await waitFor(() => expect(screen.queryByText(LEAVE)).toBeNull());
   });
 
+  it("over the league's table nobody is asked: its game waits", async () => {
+    window.sessionStorage.setItem("domino-poker-screen", `league-table ${Date.now() + 60_000}`);
+    await mount(SIGNED_IN);
+    expect((await screen.findByTestId("screen")).dataset.screen).toBe("league-table");
+    await called();
+    await press("Accept Anna");
+    expect(screen.queryByText(LEAVE)).toBeNull();
+    expect(shown().dataset).toMatchObject(TO_TABLE);
+    expect(fake.sendLeague.mock.calls.at(-1)).toEqual([{ type: "LEAGUE_LEAVE" }]);
+  });
+
   it("a game that has its result is not lost: nobody is asked", async () => {
     await mount(SIGNED_IN);
     await press("play");
@@ -1598,13 +1620,14 @@ describe("the league's table", () => {
 
   it("is come back to by a page that is loaded again in the middle of a game, as often as it is", async () => {
     await loadedThere();
-    expect(screen.queryByTestId("screen")).toBeNull();
+    expect((await screen.findByTestId("screen")).dataset).toMatchObject({ screen: "league-table", player: "Marta", hasGame: "true" });
     expect(fake.holds).toEqual(["league"]);
     expect(sent()).toEqual(["LEAGUE_OPEN"]);
     expect(reloadGate.isOpen()).toBe(true);
 
     window.sessionStorage.clear();
     await tell({ ...tableFrame({ currentRound: 3 }), serverNow: 1_000, dayEndsAt: 61_000 });
+    expect(shown().dataset.round).toBe("3");
     const kept = window.sessionStorage.getItem(KEPT);
     cleanup();
     expect(fake.holds).toEqual([]);
@@ -1622,12 +1645,23 @@ describe("the league's table", () => {
   it("waits until it is known who the player is, and is left when that is nobody", async () => {
     const page = await loadedThere({ ...SIGNED_IN, status: "loading", token: null });
     expect(fake.holds).toEqual([]);
-    expect(screen.queryByTestId("screen")).toBeNull();
+    expect((await screen.findByTestId("screen")).dataset).toMatchObject({ screen: "league-table", hasGame: "false" });
     await page.become(SIGNED_IN);
     expect(fake.holds).toEqual(["league"]);
 
     await page.become(GUEST);
     expect(shown().dataset.screen).toBe("lobby");
+    expect(fake.holds).toEqual([]);
+    expect(window.sessionStorage.getItem(KEPT)).toBe("lobby");
+  });
+
+  it("is left for the lobby when the player says so, and is not come back to by itself", async () => {
+    await loadedThere();
+    await screen.findByTestId("screen");
+    await tell(tableFrame({ currentRound: 3 }));
+    await press("leave league");
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(sent().at(-1)).toBe("LEAGUE_LEAVE");
     expect(fake.holds).toEqual([]);
     expect(window.sessionStorage.getItem(KEPT)).toBe("lobby");
   });

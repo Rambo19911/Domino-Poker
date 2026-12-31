@@ -4,6 +4,7 @@ import type { LinkState, SharedConnection } from "../live/sharedConnection";
 import { jitteredDelay, type MoveIntent } from "../mp/MultiplayerClient";
 import { newUuid } from "../newUuid";
 import { Kept } from "../social/Kept";
+import type { EyePress } from "../sp/spTable";
 import { NO_GAME, ownTurn, reduceLeague, type LeagueAction, type LeagueState, type OtherTable } from "./gameState";
 import { tableInClassicFrame, tableInCupFrame, tableInView } from "./otherTable";
 
@@ -16,6 +17,11 @@ const WAITS_MS = [3_000, 6_000, 12_000, 30_000];
  * midnight begins the game of the new day, which nobody has asked for.
  */
 const ON_THE_WAY_MS = 2_000;
+
+interface TurnRequest {
+  readonly requestId: string;
+  readonly turnId: string;
+}
 
 /**
  * The player at the league's table, from its making to `leave`. It holds the games' line, asks for the day's game whenever
@@ -56,15 +62,37 @@ export class LeagueGame extends Kept<LeagueState> {
     this.take((turn) => ({ type: "LEAGUE_MOVE", ...turn, move }));
   }
 
+  /** Asks the Sage about the tile to play. The next table says that this turn has its hint. */
+  hint(): void {
+    const turn = this.nextTurn();
+    if (turn === null || this.get().hinting !== null) return;
+    this.connection.sendLeague({ type: "LEAGUE_HINT", ...turn });
+    this.dispatch({ type: "hintAsked", requestId: turn.requestId });
+  }
+
+  /** Opens a back with Crystal Eye. False: it could not go. */
+  openEye({ seat, back }: EyePress): boolean {
+    const turn = this.nextTurn();
+    if (turn === null) return false;
+    this.connection.sendLeague({ type: "LEAGUE_OPEN_EYE", ...turn, seat, back });
+    this.dispatch({ type: "backPressed", requestId: turn.requestId });
+    return true;
+  }
+
   /** Takes the line back from another tab. */
   playHere(): void {
     this.connection.retry();
   }
 
-  private take(make: (turn: { readonly requestId: string; readonly turnId: string }) => league.ClientMessage): void {
+  /** A request for the turn the player may take now; null: there is none. */
+  private nextTurn(): TurnRequest | null {
     const turnId = ownTurn(this.get());
-    if (turnId === null) return;
-    const turn = { requestId: newUuid(), turnId };
+    return turnId === null ? null : { requestId: newUuid(), turnId };
+  }
+
+  private take(make: (turn: TurnRequest) => league.ClientMessage): void {
+    const turn = this.nextTurn();
+    if (turn === null) return;
     this.connection.sendLeague(make(turn));
     this.dispatch({ type: "moved", ...turn });
   }

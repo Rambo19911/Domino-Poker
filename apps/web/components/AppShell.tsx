@@ -30,7 +30,7 @@ import { startLiquidGlass } from "../lib/glass/liquidGlass";
 import { hasEyeNow } from "../lib/sp/eyeOwner";
 import type { OtherTable } from "../lib/league/gameState";
 import { isTableKept, keptTable } from "../lib/league/keptTable";
-import { useLeagueGame } from "../lib/league/useLeagueGame";
+import { useLeagueGame, type LeagueSeat } from "../lib/league/useLeagueGame";
 import { apiSpStart } from "../lib/sp/spReward";
 import type { LobbyGame } from "../lib/classic/lobbyGame";
 import type { AppStrings, Locale } from "../lib/i18n";
@@ -90,6 +90,9 @@ const ClassicRoomsScreen = dynamic(
   () => import("./classic/rooms/ClassicRoomsScreen").then((module) => module.ClassicRoomsScreen),
   { ssr: false }
 );
+
+// The weekly league's table comes when it is gone to: its words, in every language, are its own.
+const LeagueTableScreen = dynamic(() => import("./league/LeagueTableScreen").then((module) => module.LeagueTableScreen), { ssr: false });
 
 const CODE_AHEAD: CodeAhead = { game: loadGame, teams: () => Promise.all([import("./teams/TeamsLayer"), import("../lib/teams/newsTexts")]) };
 
@@ -297,6 +300,7 @@ function AppScreens({ auth, onTheWay }: { readonly auth: UseAuthUser; readonly o
     // The cup shows the table of its player over the lobby by itself.
     if (to !== null && to !== "cup") openRooms(to);
   };
+  const exitLeague = (): void => leaveLeague(null);
   const league = useLeagueGame(screen === "league-table", auth, leaveLeague);
   const leagueKept = keptTable(league.state);
   useEffect(() => {
@@ -315,7 +319,7 @@ function AppScreens({ auth, onTheWay }: { readonly auth: UseAuthUser; readonly o
   );
 
   const goToFriend = (table: Table): void => {
-    const exits: Partial<Record<ScreenKind, () => void>> = { game: exitGame, classic: classic.exit, pyramid: exitPyramid, "classic-rooms": classic.exit };
+    const exits: Partial<Record<ScreenKind, () => void>> = { game: exitGame, classic: classic.exit, pyramid: exitPyramid, "classic-rooms": classic.exit, "league-table": exitLeague };
     exits[shown.kind]?.();
     invite.ask(table);
   };
@@ -365,6 +369,8 @@ function AppScreens({ auth, onTheWay }: { readonly auth: UseAuthUser; readonly o
     onPracticePyramid: (level) => void beginPyramid(async () => ({ kind: "practice", level })),
     onPracticeNext: () => setScreen((now) => (typeof now === "string" ? now : { ...now, game: { kind: "practice", level: "normal" } })),
     onExitPyramid: exitPyramid,
+    league,
+    onExitLeague: exitLeague,
     onStartMultiplayer: () => {
       audio.play("uiClick");
       enterMultiplayer();
@@ -464,6 +470,9 @@ interface ScreenProps {
   /** Practice in place of the day's pyramid, at the table. */
   readonly onPracticeNext: () => void;
   readonly onExitPyramid: () => void;
+  /** The player at the league's table. */
+  readonly league: LeagueSeat;
+  readonly onExitLeague: () => void;
   readonly onStartMultiplayer: () => void;
   readonly onExitMultiplayer: () => void;
   /** From the multiplayer lobby to a game against bots. */
@@ -528,8 +537,10 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
     />
   ),
   game: (_screen, app) => singlePlayerGame(app),
-  // Nothing leads here yet, and nothing is drawn: the page holds the game, and that is all.
-  "league-table": () => null,
+  // Only a page that is loaded again comes here as yet.
+  "league-table": (_screen, app) => (
+    <LeagueTableScreen seat={app.league} auth={app.auth} audio={app.audio} labels={app.shellLocale.labels} locale={app.shellLocale.locale} onLeave={app.onExitLeague} />
+  ),
   "cup-table": (_screen, app) => (
     <CupTableScreen
       api={app.cupStack.cupTable}
