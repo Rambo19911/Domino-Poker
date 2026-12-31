@@ -12,7 +12,8 @@ export function BidChart({ bidding: { options, bid, best, grade }, text, locale 
   const points = options.map((one) => one.points);
   const [top, low] = [Math.max(0, ...points), Math.min(0, ...points)];
   const part = (value: number): string => `${(100 * Math.abs(value)) / (top - low || 1)}%`;
-  const markOf = (one: number) => (one === best ? "best" : one === bid ? (grade ?? "best") : null);
+  // A bid that is not judged leaves none marked: `best` is then no more than the clock's own.
+  const markOf = (one: number) => (grade === null ? null : one === best ? "best" : one === bid ? grade : null);
   return (
     <figure className="reviewChart" style={{ "--above": part(top) } as CSSProperties}>
       <figcaption id={title}>{text("reviewChart")}</figcaption>

@@ -14,6 +14,7 @@ import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { nextIndex, panelId, tabId } from "../ui/Tabs";
 import { BidChart } from "./BidChart";
+import { bidByPlace, tileByPlace } from "./byPlace";
 import { Swap } from "./Overview";
 import { Filled, gradeText, Sentence, Sign, Tile, whole, type Texts } from "./parts";
 
@@ -172,7 +173,7 @@ function BidPanel({ review, round, names, isDeciding, ...texts }: PanelProps) {
     <>
       <div className="reviewWords">
         <Judged title={text("reviewBidTab")} found={bidding} isDeciding={isDeciding} review={review} words={bidding === null ? [] : bidWords(bidding, locale)} {...texts}>
-          {bidding === null ? null : round.bidBy !== "player" ? text(NOT_JUDGED[round.bidBy]) : isFault(bidding.grade) ? text("reviewBidMore", { best: bidding.best, points: lossOf(bidding) }) : text("reviewBidRight", { bid: bidding.bid })}
+          {bidding === null ? null : round.bidBy !== "player" ? text(NOT_JUDGED[round.bidBy]) : <BidVerdict review={review} bidding={bidding} text={text} locale={locale} />}
         </Judged>
         <section className="reviewOrder">
           <h4>{text("reviewOrder")}</h4>
@@ -200,17 +201,31 @@ function BidPanel({ review, round, names, isDeciding, ...texts }: PanelProps) {
   );
 }
 
+/** How the bid stands beside the others of its chart. */
+function BidVerdict({ review, bidding, text, locale }: Pick<PanelProps, "review" | "text" | "locale"> & { readonly bidding: BidAnalysis }) {
+  const byPlace = bidByPlace(review, bidding);
+  if (byPlace !== null) return <Sentence words={byPlace} locale={locale} />;
+  return isFault(bidding.grade) ? text("reviewBidMore", { best: bidding.best, points: lossOf(bidding) }) : text("reviewBidRight", { bid: bidding.bid });
+}
+
+/** Why the tile is not judged, or how it stands beside the others of the hand; `null`: its grade says it all. */
+function tileVerdict(review: MatchReview, own: TrickView["own"], found: MoveAnalysis | null, { text, locale }: Texts): ReactNode {
+  if (own === null) return text("reviewTileNotYours");
+  if (own.isForced) return text("reviewForced");
+  const byPlace = found === null ? null : tileByPlace(review, found);
+  return byPlace === null ? null : <Sentence words={byPlace} locale={locale} />;
+}
+
 function TrickPanel({ review, round, trick, names, isDeciding, ...texts }: PanelProps & { readonly trick: TrickView }) {
   const { text, locale } = texts;
   const { own } = trick;
   const found = own === null ? null : (foundOf(round, { kind: "move", index: own.index }) as MoveAnalysis | null);
   const table = own === null ? null : tableOf(review, own.index);
-  const cannotTell = own === null ? text("reviewTileNotYours") : own.isForced ? text("reviewForced") : null;
   return (
     <>
       <div className="reviewWords">
         <Judged title={text("reviewTrick", { trick: trick.trick })} found={found} isDeciding={isDeciding} review={review} words={found === null ? [] : moveWords(review, found, names, locale)} {...texts}>
-          {cannotTell}
+          {tileVerdict(review, own, found, texts)}
         </Judged>
       </div>
       <div className="reviewBoard">

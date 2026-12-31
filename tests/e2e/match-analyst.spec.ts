@@ -151,6 +151,13 @@ for (const size of SIZES) {
       await steps(page).first().focus();
       await page.keyboard.press("ArrowRight");
       await expect(steps(page).nth(1)).toBeFocused();
+      // In the last round a tile that gave up points for the place says so, and shows the one that brings more.
+      await review(page).locator(".reviewRoundHead > button").click();
+      await rounds(page).nth(6).getByRole("button").click();
+      await steps(page).nth(5).click();
+      await expect(review(page).locator('.reviewJudged .reviewSign[data-grade="best"]')).toHaveCount(1);
+      await expect(review(page).locator(".reviewJudged p .reviewInline")).toHaveCount(1);
+      await look("place");
       await page.keyboard.press("Escape");
       await expect(review(page)).toHaveCount(0);
       // The window it was opened from is there as it was, with the focus where it was.

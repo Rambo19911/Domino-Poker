@@ -95,6 +95,8 @@ const SAME_WORD: readonly string[] = [
   // "Players: 5", or a short sign ("5 pkt").
   ...["cup.tbStagePlan {players}", "cup.plCount {field}", "cup.ovStageProgress {tables}", "shop.bossPointsMany {count}", "shop.reviewLong {rounds}"],
   ...["reviewClean", "reviewTilesWeak", "reviewTilesStrong", "reviewTimes", "reviewCost", "reviewBidMore", "reviewBidLine"].map((key) => `shop.${key} {points}`),
+  // A bid or a tile, and no noun of its own: "a bid of 4 brings more points".
+  ...["reviewBidPlaceRight", "reviewBidPlaceBetter", "reviewTilePlaceRight", "reviewTilePlaceBetter"].map((key) => `shop.${key} {more}`),
   // "1 of 3 days", "up to 4 letters", "against 3 bots", "invite 3 friends", "a game of 30 rounds", "up to 10 requests a day", "nobody has 35 rounds": the case is the sentence's, not the number's.
   ...["friends.gamesDone {games}", "friends.daysDone {days}", "friends.untilReward {need}", "friends.rulesInviteEarned {title}", "shop.fromFriends {friends}"],
   ...["teams.lettersFromTo {max}", "league.rulesGame {bots}", "shop.arenaFinish {rounds}", "letters.rulesWho {max}"],

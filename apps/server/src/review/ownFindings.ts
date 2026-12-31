@@ -28,5 +28,5 @@ export function ownFindings({ own, clockToo }: BothReviews, { bids, moves }: Fin
   };
 }
 
-/** `best` stays: the window marks it among the bids there were, whoever made the one that was played. */
+/** `best` stays as it was found: the window marks none where the bid is not judged. */
 const notJudged = ({ withoutEye: _withoutEye, ...bid }: BidAnalysis): BidAnalysis => ({ ...bid, grade: null, loss: 0, reasons: [] });
