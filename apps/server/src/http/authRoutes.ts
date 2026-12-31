@@ -6,7 +6,8 @@ import { z } from "zod";
 import type { LoginSource } from "../admin/AdminStore.js";
 import { emailField, passwordField, usernameField } from "../auth/authFields.js";
 import { normalizeAvatar } from "../auth/avatarImage.js";
-import type { AuthService, BanInfo } from "../auth/AuthService.js";
+import type { AuthService, BanInfo, LoginInput, LoginResult } from "../auth/AuthService.js";
+import { createUserLock } from "../daily/userLock.js";
 import type { LeaderboardService } from "../leaderboard/LeaderboardService.js";
 import type { WalletService } from "../wallet/WalletService.js";
 import { applyCors, bearerToken, clientIp, writeJson } from "./httpUtils.js";
@@ -133,7 +134,7 @@ export function createAuthHandler(options: AuthRoutesOptions): AuthHandler {
   // nobloķētu svešu kontu tā īpašniekam. Cena: minētājs ar daudzām adresēm saņem 5
   // mēģinājumus uz katru; to ierobežo IP limits un paroles stiprums.
   const loginIpLimiter = new RateLimiter(20, 5 * 60_000, options.clock);
-  const loginUserLimiter = new RateLimiter(5, 15 * 60_000, options.clock);
+  const signIn = limitedSignIn(options.auth, new RateLimiter(5, 15 * 60_000, options.clock));
   const registerLimiter = new RateLimiter(5, 60 * 60_000, options.clock);
   // Paroles atjaunošana: 10/15min uz IP + 3/h uz e-pastu; reset: 10/15min uz IP.
   const forgotIpLimiter = new RateLimiter(10, 15 * 60_000, options.clock);
@@ -181,7 +182,7 @@ export function createAuthHandler(options: AuthRoutesOptions): AuthHandler {
           response,
           options.auth,
           loginIpLimiter,
-          loginUserLimiter,
+          signIn,
           options.trustProxy,
           options.onLoginAttempt,
           options.isIpBanned
@@ -285,12 +286,37 @@ async function handleRegister(
 
 const userAgentOf = ({ headers }: IncomingMessage): string | undefined => headers["user-agent"]?.slice(0, 256);
 
+/** The answer to a name and a password sent from an address; `undefined`: too many wrong ones, so this one was not checked. */
+type SignIn = (credentials: LoginInput, ip: string) => Promise<LoginResult | undefined>;
+
+/**
+ * Passwords for one name from one address are checked one after the other: whoever comes next is asked about the limit
+ * only when the last one is counted. Sent at the same moment they would all be checked before the first is.
+ */
+function limitedSignIn(auth: AuthService, failures: RateLimiter): SignIn {
+  const inTurn = createUserLock();
+  return (credentials, ip) => {
+    const failureKey = `${credentials.username.trim().toLowerCase()}|${ip}`;
+    return inTurn(failureKey, async () => {
+      if (failures.isLimited(failureKey)) return undefined;
+      const result = await auth.login(credentials);
+      // Skaita tikai nepareizas paroles; veiksme (arī banota konta pareiza parole) dzēš skaitītāju.
+      if (!result.ok && result.error !== "banned") {
+        failures.check(failureKey);
+      } else {
+        failures.reset(failureKey);
+      }
+      return result;
+    });
+  };
+}
+
 async function handleLogin(
   request: IncomingMessage,
   response: ServerResponse,
   auth: AuthService,
   ipLimiter: RateLimiter,
-  userLimiter: RateLimiter,
+  signIn: SignIn,
   trustProxy: boolean,
   onLoginAttempt: ((attempt: LoginAttemptInfo) => void) | undefined,
   isIpBanned: IpBanCheck | undefined
@@ -303,17 +329,10 @@ async function handleLogin(
   if (await refusedAsBanned(response, ip, isIpBanned)) return;
   const credentials = await bodyOf(request, response, loginSchema);
   if (credentials === undefined) return;
-  const failureKey = `${credentials.username.trim().toLowerCase()}|${ip}`;
-  if (userLimiter.isLimited(failureKey)) {
+  const result = await signIn(credentials, ip);
+  if (result === undefined) {
     writeJson(response, 429, { error: "rate_limited" });
     return;
-  }
-  const result = await auth.login(credentials);
-  // Skaita tikai nepareizas paroles; veiksme (arī banota konta pareiza parole) dzēš skaitītāju.
-  if (!result.ok && result.error !== "banned") {
-    userLimiter.check(failureKey);
-  } else {
-    userLimiter.reset(failureKey);
   }
   // Login mēģinājuma audits (veiksme + neveiksme); fire-and-forget (sk. LoginAttemptInfo).
   onLoginAttempt?.({
