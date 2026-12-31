@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { teamTexts } from "../../apps/web/lib/teams/texts";
 import { THEME_IDS } from "../../apps/web/lib/theme";
+import { rowsOf, thisWeek } from "../../apps/web/test/analyst/week";
 import { groupOf, myLeague } from "../../apps/web/test/league/answers";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { asLeader, asMember, outside, person, toJoin, wants } from "../../apps/web/test/teams/answers";
@@ -624,6 +625,46 @@ test.describe("dialog accessibility", () => {
     await expect(way).toBeFocused();
     await expect(league).toBeVisible();
   });
+
+  for (const size of [{ width: 375, height: 812 }, { width: 1920, height: 1080 }]) {
+    test(`the leaderboard's tabs are changed with the arrow keys, the own row stays in sight, and the Analyst's rules lead back to the question mark (${size.width} px)`, async ({ page }) => {
+      const top = rowsOf(100);
+      const players = { entries: top.slice(0, 5).map(({ place, publicKey, username, avatar }) => ({ rank: place, publicKey, username, avatar, wins: 40, losses: 10, gamesPlayed: 50, winRate: 0.8, language: "en" })), me: { status: "anonymous" }, minGames: 10 };
+      await playServer(page, { size }, () => [], { "/auth/leaderboard": players, "/review/week": thisWeek({ top, winners: top.slice(0, 3), me: { status: "listed", row: top[59]! } }) });
+      await page.goto("/");
+      const leaderboard = page.getByRole("dialog", { name: "Leaderboard" });
+      await pressUntil(page.locator(".lobbyLeaderboardButton"), leaderboard);
+      await expectModalDialog(leaderboard);
+      const [first, analyst] = [leaderboard.getByRole("tab", { name: "Players" }), leaderboard.getByRole("tab", { name: "Analyst" })];
+      await expect(first).toHaveAttribute("aria-selected", "true");
+      await first.focus();
+      await page.keyboard.press("ArrowRight");
+      await expect(analyst).toBeFocused();
+      const table = leaderboard.getByRole("table", { name: "This week" });
+      await expect(table.getByRole("row")).toHaveCount(101);
+      const own = table.getByRole("row", { name: "Player60" });
+      for (const place of [0, 0.6, 1]) {
+        await table.evaluate((list, part) => list.scrollTo(0, part * list.scrollHeight), place);
+        await expect(own).toBeInViewport({ ratio: 0.99 });
+      }
+      await expect(leaderboard).toBeInViewport({ ratio: 0.99 });
+
+      const question = leaderboard.getByRole("button", { name: "Rules" });
+      await question.focus();
+      await page.keyboard.press("Enter");
+      const rules = page.getByRole("dialog", { name: "Rules" });
+      await expectModalDialog(rules);
+      await page.keyboard.press("Escape");
+      await expect(rules).toHaveCount(0);
+      await expect(question).toBeFocused();
+      await analyst.focus();
+      await page.keyboard.press("ArrowLeft");
+      await expect(first).toBeFocused();
+      await expect(leaderboard.getByRole("columnheader", { name: "Win %" })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(leaderboard).toHaveCount(0);
+    });
+  }
 
   test("every bid is read in every theme, the chosen one and the bold seven with its bonus too", async ({ page }) => {
     test.setTimeout(120_000);

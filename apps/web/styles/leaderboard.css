@@ -42,7 +42,8 @@
 }
 
 /* The switch between Classic Domino's and All Fives' standings, in the leaderboard
-   and in the profile's statistics: two halves of the row, so both names fit a phone. */
+   and in the profile's statistics, and the one between the leaderboard's tables: equal
+   parts of the row, so all names fit a phone. */
 .standingsSwitch .uiTab {
   flex: 1 1 0;
   min-width: 0;
@@ -55,12 +56,21 @@
   gap: 10px;
 }
 
-/* How the rating is counted: under the switch, in the words of a window's head. */
+/* The place of the tabs, also while their words are on the way. */
+.leaderboardTabs {
+  min-height: 44px;
+}
+
+/* What the table is ordered by: under the switch, in the words of a window's head. */
 .leaderboardRule {
   margin: 12px 0 16px;
   color: var(--text-secondary);
   font-size: 14px;
   line-height: 1.45;
+}
+
+.leaderboardRule > p {
+  margin: 0;
 }
 
 .leaderboardStatus {
@@ -228,6 +238,81 @@
   padding: 4px;
 }
 
+/* The Analyst's ranking (components/analyst/AnalystWeek.tsx): place, picture, name, points lost a round, rounds; a medal beside
+   the names of a week that is final. The last two are as wide as their longest heads. */
+.analystWeek {
+  --lb-lost: 5.4rem;
+  --lb-rounds: 5.4rem;
+  --lb-head: 1.9rem;
+}
+
+.analystWeek .leaderboardHead {
+  flex: none;
+  height: var(--lb-head);
+}
+
+.analystWeek .leaderboardTable {
+  --lb-cols: 1.9rem 2rem minmax(0, 1fr) var(--lb-lost) var(--lb-rounds);
+  max-height: min(60vh, 60dvh);
+}
+
+/* With the own place under it. */
+.analystWeek:has(> .leaderboardSelf) .leaderboardTable {
+  max-height: min(45vh, 45dvh);
+}
+
+.analystWeek .leaderboardTable[data-honoured] {
+  --lb-cols: 1.9rem 2rem minmax(0, 1fr) 2.2rem var(--lb-lost) var(--lb-rounds);
+}
+
+/* Its place may be of five digits. */
+.analystWeek .leaderboardSelf .leaderboardSelfTable {
+  --lb-cols: minmax(1.9rem, max-content) 2rem minmax(0, 1fr) var(--lb-lost) var(--lb-rounds);
+  max-height: none;
+}
+
+/* The own row stays in sight at the edge of the list, over the rows that go by under it. */
+.analystWeek .leaderboardTable:not(.leaderboardSelfTable) > .leaderboardRow.self {
+  position: sticky;
+  top: var(--lb-head);
+  bottom: 0;
+  z-index: 1;
+  background: linear-gradient(rgb(var(--primary-rgb) / 0.14), rgb(var(--primary-rgb) / 0.14)), rgb(var(--overlay-rgb) / 0.98);
+}
+
+/* The way to the other week, and beside it the first three of last week. */
+.analystWeeks {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 40px;
+  margin-bottom: 12px;
+}
+
+.analystWeeks > .leaderboardRetry {
+  flex: none;
+  margin: 0;
+}
+
+.analystWinners {
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.analystWinners > li {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 0.85rem;
+}
+
 /* Mobilais: ciešāki atstatumi + mazliet mazāks fonts, lai tabula ietilpst ~320px
    bez horizontālā scroll (nickname ellipsē, skaitļi grupējas cieši). */
 @media (max-width: 480px) {
@@ -264,5 +349,27 @@
   .lbBadgeImg.top1 {
     width: 36px;
     height: 36px;
+  }
+
+  .analystWeek {
+    --lb-lost: 4.8rem;
+    --lb-rounds: 4.8rem;
+  }
+
+  .analystWeek .leaderboardTable {
+    --lb-cols: 1.7rem 1.7rem minmax(0, 1fr) var(--lb-lost) var(--lb-rounds);
+  }
+
+  .analystWeek .leaderboardTable[data-honoured] {
+    --lb-cols: 1.7rem 1.7rem minmax(0, 1fr) 1.9rem var(--lb-lost) var(--lb-rounds);
+  }
+
+  .analystWeeks {
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+
+  .analystWinners {
+    flex-basis: 100%;
   }
 }

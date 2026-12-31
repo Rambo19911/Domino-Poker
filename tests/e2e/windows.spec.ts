@@ -4,6 +4,7 @@ import { dayDeal } from "@domino-poker/core/pyramid";
 import { PYRAMID_CLEAR_COINS, pyramidDealText, type cup, type DailyRewards, type FriendLists, type InvitedFriends, type MyTeam, type PublicKey, type PyramidDay, type PyramidFinished, type social, type TreeView, type update, type WheelView } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 
+import { analystTexts } from "../../apps/web/lib/analyst/texts";
 import { friendTexts } from "../../apps/web/lib/friends/texts";
 import { leagueTexts } from "../../apps/web/lib/league/texts";
 import { teamTexts } from "../../apps/web/lib/teams/texts";
@@ -12,6 +13,7 @@ import { SCENE_LOOKS } from "../../apps/web/lib/theme";
 import { DEFAULT_GLASS_SETTINGS, GLASS_CHANGE_EVENT, GLASS_PRESET_IDS, GLASS_SETTINGS_KEY, glassCss, withPreset, type GlassPresetId, type GlassSettings } from "../../apps/web/lib/glass/settings";
 import { THEME_SLUGS } from "../../packages/shared/src/store-catalog";
 import { exampleReview } from "../../apps/web/lib/review/exampleReview";
+import { lastWeek as analystLastWeek, rowsOf, thisWeek as analystThisWeek } from "../../apps/web/test/analyst/week";
 import { weeklyTasks } from "../../apps/web/test/boss/weeklyTasks";
 import { chatFrame, closedFrame, human, matchOverTable, playingTable, roomFrame, stateFrame } from "../../apps/web/test/classic/rooms/frames";
 import { chatHistory, RESULT, seatFrame, seatsOf, type SeatFrameInput } from "../../apps/web/test/cup/table/messages";
@@ -437,6 +439,24 @@ async function openEndOfTeam(page: Page, look: Look, { closes = null, ...may }: 
   };
 }
 
+/** The league's window, looked at with each answer of the server; without one it did not load. */
+async function openLeague(page: Page, look: Look) {
+  await signIn(page);
+  await mockSocial(page);
+  const answers: Record<string, unknown> = accountAnswers(look.language);
+  await serve(page, answers);
+  const window = page.locator(".leagueDialog");
+  return async (name: string, me?: unknown, group?: unknown): Promise<void> => {
+    Object.assign(answers, { "/league/me": me, "/league/group": group });
+    await page.goto("/#league");
+    await page.reload();
+    await expect(window.locator(me === undefined ? "[role=alert]" : group === NOT_DRAWN ? ".lgNobody" : ".lgRows")).toBeVisible({ timeout: 40_000 });
+    // On a phone all of it scrolls: at the end no row is cut by the edge of the screen, where the glass is light.
+    if (look.phone) await window.locator(".lgPane").evaluateAll((panes) => panes.forEach((pane) => pane.scrollTo({ top: pane.scrollHeight, behavior: "instant" })));
+    await look(name, window, EVERY_THEME);
+  };
+}
+
 const SCENES: Readonly<Record<string, Scene>> = {
   "a guest's lobby": async (page, look) => {
     await page.addInitScript((code) => localStorage.setItem("domino-poker-locale", code), look.language);
@@ -762,25 +782,40 @@ const SCENES: Readonly<Record<string, Scene>> = {
   },
 
   "the weekly league": async (page, look) => {
-    await signIn(page);
-    await mockSocial(page);
-    const answers: Record<string, unknown> = accountAnswers(look.language);
-    await serve(page, answers);
-    const window = page.locator(".leagueDialog");
-    const show = async (name: string, me?: unknown, group?: unknown): Promise<void> => {
-      Object.assign(answers, { "/league/me": me, "/league/group": group });
-      await page.goto("/#league");
-      await page.reload();
-      await expect(window.locator(me === undefined ? "[role=alert]" : group === NOT_DRAWN ? ".lgNobody" : ".lgRows")).toBeVisible({ timeout: 40_000 });
-      // On a phone all of it scrolls: at the end no row is cut by the edge of the screen, where the glass is light.
-      if (look.phone) await window.locator(".lgPane").evaluateAll((panes) => panes.forEach((pane) => pane.scrollTo({ top: pane.scrollHeight, behavior: "instant" })));
-      await look(name, window, EVERY_THEME);
-    };
+    const show = await openLeague(page, look);
     await show("league", myLeague({ points: 912, bestWeek: 1_012 }), groupOf(23));
     await show("league-day-over", myLeague({ points: 482, days: daysOf([118, null, 96], todayCounted(137)) }), groupOf(23, { isOver: true }));
+  },
+
+  "the weekly league with nobody to play with": async (page, look) => {
+    const show = await openLeague(page, look);
     await show("league-alone", newcomer({ standing: { place: 1, people: 1 } }), groupOf(1));
     await show("league-not-begun", myLeague({ standing: null, points: 0, days: daysOf([]) }), NOT_DRAWN);
     await show("league-not-loaded");
+  },
+
+  "the Analyst's ranking": async (page, look) => {
+    await signIn(page);
+    // So few rows that none is cut by the foot of the list.
+    const top = rowsOf(4);
+    const own = { status: "listed", row: { ...top[3]!, publicKey: MARTA as PublicKey } } as const;
+    const answers: Record<string, unknown> = { ...accountAnswers(look.language), "/review/week": analystThisWeek({ top, winners: top.slice(0, 3), me: { status: "listed", row: { ...own.row, place: 1_140 } } }) };
+    await serve(page, answers);
+    await page.goto("/");
+    const words = analystTexts(look.language as Locale);
+    const window = await open(page.locator(".lobbyLeaderboardButton"), page.locator(".leaderboardDialog"));
+    await window.getByRole("tab", { name: words("tabAnalyst") }).click();
+    await expect(window.getByRole("list", { name: words("lastWeek") })).toBeVisible();
+    await look("analyst", window, EVERY_THEME);
+    answers["/review/week"] = analystLastWeek({ top: [...top.slice(0, 3), own.row], me: own });
+    await window.getByRole("button", { name: words("lastWeek") }).click();
+    await expect(window.locator("[aria-current]")).toBeVisible();
+    await look("analyst-last-week", window, EVERY_THEME);
+    answers["/review/week"] = analystThisWeek({ top: [], isPaused: true, me: { status: "short", rounds: 12 } });
+    await window.getByRole("button", { name: words("thisWeek") }).click();
+    await expect(window).toContainText(words("paused"));
+    await look("analyst-nobody", window);
+    await look("analyst-rules", await open(window.getByRole("button", { name: words("rules"), exact: true }), page.locator(".rulesDialog")));
   },
 
   "how a day and a week of the league ended": async (page, look) => {
