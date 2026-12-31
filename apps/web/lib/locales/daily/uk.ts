@@ -6,6 +6,7 @@ export const uk = {
   dailyTabTasks: "Завдання",
   dailyTabWheel: "Колесо",
   dailyTabTree: "Дерево",
+  dailyTabPuzzles: "Задачі",
   dailyWaits: "тут на вас щось чекає",
   wheelReady: {
     one: "{count} оберт готовий",

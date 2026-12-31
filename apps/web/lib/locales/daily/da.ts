@@ -6,6 +6,7 @@ export const da = {
   dailyTabTasks: "Opgaver",
   dailyTabWheel: "Hjul",
   dailyTabTree: "Træ",
+  dailyTabPuzzles: "Gåder",
   dailyWaits: "der venter noget her",
   wheelReady: {
     one: "{count} spin klar",

@@ -6,6 +6,7 @@ export const cs = {
   dailyTabTasks: "Úkoly",
   dailyTabWheel: "Kolo",
   dailyTabTree: "Strom",
+  dailyTabPuzzles: "Úlohy",
   dailyWaits: "něco tu čeká",
   wheelReady: {
     one: "{count} připravené roztočení",

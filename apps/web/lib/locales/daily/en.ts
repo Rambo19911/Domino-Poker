@@ -5,6 +5,7 @@ export const en = {
   dailyTabTasks: "Tasks",
   dailyTabWheel: "Wheel",
   dailyTabTree: "Tree",
+  dailyTabPuzzles: "Puzzles",
   dailyWaits: "something waits here",
   wheelReady: {
     one: "{count} spin ready",

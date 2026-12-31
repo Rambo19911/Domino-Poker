@@ -6,6 +6,7 @@ export const et = {
   dailyTabTasks: "Ülesanded",
   dailyTabWheel: "Ratas",
   dailyTabTree: "Puu",
+  dailyTabPuzzles: "Mõistatused",
   dailyWaits: "siin ootab midagi",
   wheelReady: {
     one: "{count} keerutus valmis",

@@ -6,6 +6,7 @@ export const fi = {
   dailyTabTasks: "Tehtävät",
   dailyTabWheel: "Pyörä",
   dailyTabTree: "Puu",
+  dailyTabPuzzles: "Pulmat",
   dailyWaits: "täällä odottaa jotain",
   wheelReady: {
     one: "{count} pyöräytys valmiina",

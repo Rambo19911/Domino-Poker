@@ -6,6 +6,7 @@ export const sv = {
   dailyTabTasks: "Uppgifter",
   dailyTabWheel: "Hjul",
   dailyTabTree: "Träd",
+  dailyTabPuzzles: "Kluringar",
   dailyWaits: "något väntar här",
   wheelReady: {
     one: "{count} snurr redo",

@@ -6,6 +6,7 @@ export const nl = {
   dailyTabTasks: "Taken",
   dailyTabWheel: "Rad",
   dailyTabTree: "Boom",
+  dailyTabPuzzles: "Puzzels",
   dailyWaits: "er wacht hier iets",
   wheelReady: {
     one: "{count} draai beschikbaar",

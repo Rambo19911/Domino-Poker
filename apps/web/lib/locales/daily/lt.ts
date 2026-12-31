@@ -6,6 +6,7 @@ export const lt = {
   dailyTabTasks: "Užduotys",
   dailyTabWheel: "Ratas",
   dailyTabTree: "Medis",
+  dailyTabPuzzles: "Galvosūkiai",
   dailyWaits: "čia kažkas laukia",
   wheelReady: {
     one: "{count} sukimas paruoštas",

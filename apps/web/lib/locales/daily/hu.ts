@@ -6,6 +6,7 @@ export const hu = {
   dailyTabTasks: "Feladatok",
   dailyTabWheel: "Kerék",
   dailyTabTree: "Fa",
+  dailyTabPuzzles: "Fejtörők",
   dailyWaits: "vár rád valami",
   wheelReady: {
     one: "{count} pörgetés elérhető",

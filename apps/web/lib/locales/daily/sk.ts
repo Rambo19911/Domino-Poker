@@ -6,6 +6,7 @@ export const sk = {
   dailyTabTasks: "Úlohy",
   dailyTabWheel: "Koleso",
   dailyTabTree: "Strom",
+  dailyTabPuzzles: "Hádanky",
   dailyWaits: "niečo tu čaká",
   wheelReady: {
     one: "{count} zatočenie pripravené",

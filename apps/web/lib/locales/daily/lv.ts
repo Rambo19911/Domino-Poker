@@ -6,6 +6,7 @@ export const lv = {
   dailyTabTasks: "Uzdevumi",
   dailyTabWheel: "Rats",
   dailyTabTree: "Koks",
+  dailyTabPuzzles: "Mīklas",
   dailyWaits: "šeit tevi kaut kas gaida",
   wheelReady: {
     zero: "{count} pieejamu griezienu",

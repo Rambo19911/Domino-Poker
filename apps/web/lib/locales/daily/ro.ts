@@ -6,6 +6,7 @@ export const ro = {
   dailyTabTasks: "Sarcini",
   dailyTabWheel: "Roată",
   dailyTabTree: "Copac",
+  dailyTabPuzzles: "Enigme",
   dailyWaits: "te așteaptă ceva aici",
   wheelReady: {
     one: "{count} rotire disponibilă",
