@@ -34,5 +34,17 @@ export const hu = {
   wheelReset: "Új pörgetések {time} múlva",
   wheelLate: "Tegnapi pörgetések: {time} múlva lejárnak",
   wheelMarks: "Mai pörgetések: {ready} elérhető, {used} felhasznált, legfeljebb {spins}",
-  wheelError: "Most nem sikerült a pörgetés. Próbáld újra."
+  wheelError: "Most nem sikerült a pörgetés. Próbáld újra.",
+  dailyGoal: {
+    one: "Nyerj egy {count} fordulós játszmát ({difficulty})",
+    other: "Nyerj egy {count} fordulós játszmát ({difficulty})"
+  },
+  weeklyGoalMp: {
+    one: "Játssz le és fejezz be {count} többjátékos játszmát",
+    other: "Játssz le és fejezz be {count} többjátékos játszmát"
+  },
+  weeklyGoalWinEpic: {
+    one: "Nyerj {count} játszmát {rounds} fordulóval (Epic)",
+    other: "Nyerj {count} játszmát {rounds} fordulóval (Epic)"
+  }
 } as const satisfies DailyMessages;

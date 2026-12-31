@@ -36,5 +36,20 @@ export const ro = {
   wheelReset: "Rotiri noi în {time}",
   wheelLate: "Rotirile de ieri: mai ai {time} să le folosești",
   wheelMarks: "Rotiri azi: disponibile {ready}, folosite {used}, cel mult {spins}",
-  wheelError: "Nu s-a putut porni rotirea acum. Încearcă din nou."
+  wheelError: "Nu s-a putut porni rotirea acum. Încearcă din nou.",
+  dailyGoal: {
+    one: "Câștigă un joc cu {count} rundă pe {difficulty}",
+    few: "Câștigă un joc cu {count} runde pe {difficulty}",
+    other: "Câștigă un joc cu {count} de runde pe {difficulty}"
+  },
+  weeklyGoalMp: {
+    one: "Joacă și termină {count} partidă multiplayer",
+    few: "Joacă și termină {count} partide multiplayer",
+    other: "Joacă și termină {count} de partide multiplayer"
+  },
+  weeklyGoalWinEpic: {
+    one: "Câștigă {count} partidă cu {rounds} de runde pe Epic",
+    few: "Câștigă {count} partide cu {rounds} de runde pe Epic",
+    other: "Câștigă {count} de partide cu {rounds} de runde pe Epic"
+  }
 } as const satisfies DailyMessages;

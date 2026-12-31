@@ -36,5 +36,20 @@ export const sk = {
   wheelReset: "Do nových zatočení: {time}",
   wheelLate: "Včerajšie zatočenia: na využitie máte {time}",
   wheelMarks: "Dnešné zatočenia: pripravené {ready}, využité {used}, najviac {spins}",
-  wheelError: "Teraz sa nepodarilo zatočiť. Skúste to znova."
+  wheelError: "Teraz sa nepodarilo zatočiť. Skúste to znova.",
+  dailyGoal: {
+    one: "Vyhraj hru s {count} kolom ({difficulty})",
+    few: "Vyhraj hru s {count} kolami ({difficulty})",
+    other: "Vyhraj hru s {count} kolami ({difficulty})"
+  },
+  weeklyGoalMp: {
+    one: "Odohraj a dokonči {count} hru pre viac hráčov",
+    few: "Odohraj a dokonči {count} hry pre viac hráčov",
+    other: "Odohraj a dokonči {count} hier pre viac hráčov"
+  },
+  weeklyGoalWinEpic: {
+    one: "Vyhraj {count} hru s {rounds} kolami na úrovni Epic",
+    few: "Vyhraj {count} hry s {rounds} kolami na úrovni Epic",
+    other: "Vyhraj {count} hier s {rounds} kolami na úrovni Epic"
+  }
 } as const satisfies DailyMessages;

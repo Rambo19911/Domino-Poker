@@ -34,5 +34,17 @@ export const fi = {
   wheelReset: "Uusiin pyöräytyksiin: {time}",
   wheelLate: "Eilisen pyöräytykset: käytettävissä vielä {time}",
   wheelMarks: "Pyöräytykset tänään: {ready} valmiina, {used} käytetty, enintään {spins}",
-  wheelError: "Pyöräytys ei onnistunut juuri nyt. Yritä uudelleen."
+  wheelError: "Pyöräytys ei onnistunut juuri nyt. Yritä uudelleen.",
+  dailyGoal: {
+    one: "Voita peli, jossa on {count} kierros ({difficulty})",
+    other: "Voita peli, jossa on {count} kierrosta ({difficulty})"
+  },
+  weeklyGoalMp: {
+    one: "Pelaa ja pelaa loppuun {count} moninpeli",
+    other: "Pelaa ja pelaa loppuun {count} moninpeliä"
+  },
+  weeklyGoalWinEpic: {
+    one: "Voita {count} peli, jossa on {rounds} kierrosta (Epic)",
+    other: "Voita {count} peliä, joissa on {rounds} kierrosta (Epic)"
+  }
 } as const satisfies DailyMessages;

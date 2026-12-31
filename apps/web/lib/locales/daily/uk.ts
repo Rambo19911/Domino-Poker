@@ -38,5 +38,23 @@ export const uk = {
   wheelReset: "Нові оберти через {time}",
   wheelLate: "Учорашні оберти: використайте протягом {time}",
   wheelMarks: "Оберти сьогодні: готово {ready}, використано {used}, максимум {spins}",
-  wheelError: "Зараз не вдалося зробити оберт. Спробуйте ще раз."
+  wheelError: "Зараз не вдалося зробити оберт. Спробуйте ще раз.",
+  dailyGoal: {
+    one: "Виграй партію з {count} раундом ({difficulty})",
+    few: "Виграй партію з {count} раундами ({difficulty})",
+    many: "Виграй партію з {count} раундами ({difficulty})",
+    other: "Виграй партію з {count} раунду ({difficulty})"
+  },
+  weeklyGoalMp: {
+    one: "Зіграй і заверши {count} багатокористувацьку партію",
+    few: "Зіграй і заверши {count} багатокористувацькі партії",
+    many: "Зіграй і заверши {count} багатокористувацьких партій",
+    other: "Зіграй і заверши {count} багатокористувацької партії"
+  },
+  weeklyGoalWinEpic: {
+    one: "Виграй {count} партію з {rounds} раундами на рівні Epic",
+    few: "Виграй {count} партії з {rounds} раундами на рівні Epic",
+    many: "Виграй {count} партій з {rounds} раундами на рівні Epic",
+    other: "Виграй {count} партії з {rounds} раундами на рівні Epic"
+  }
 } as const satisfies DailyMessages;

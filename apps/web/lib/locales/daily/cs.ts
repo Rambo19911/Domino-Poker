@@ -36,5 +36,20 @@ export const cs = {
   wheelReset: "Nová roztočení za {time}",
   wheelLate: "Včerejší roztočení: na využití zbývá {time}",
   wheelMarks: "Dnešní roztočení: připraveno {ready}, využito {used}, nejvýše {spins}",
-  wheelError: "Kolo teď nelze roztočit. Zkuste to znovu."
+  wheelError: "Kolo teď nelze roztočit. Zkuste to znovu.",
+  dailyGoal: {
+    one: "Vyhraj hru s {count} kolem ({difficulty})",
+    few: "Vyhraj hru se {count} koly ({difficulty})",
+    other: "Vyhraj hru s {count} koly ({difficulty})"
+  },
+  weeklyGoalMp: {
+    one: "Odehraj a dokonči {count} hru pro více hráčů",
+    few: "Odehraj a dokonči {count} hry pro více hráčů",
+    other: "Odehraj a dokonči {count} her pro více hráčů"
+  },
+  weeklyGoalWinEpic: {
+    one: "Vyhraj {count} hru s {rounds} koly na úrovni Epic",
+    few: "Vyhraj {count} hry s {rounds} koly na úrovni Epic",
+    other: "Vyhraj {count} her s {rounds} koly na úrovni Epic"
+  }
 } as const satisfies DailyMessages;

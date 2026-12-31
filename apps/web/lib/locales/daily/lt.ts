@@ -36,5 +36,20 @@ export const lt = {
   wheelReset: "Nauji sukimai po {time}",
   wheelLate: "Vakarykščiai sukimai: panaudokite juos per {time}",
   wheelMarks: "Šiandienos sukimai: paruošta {ready}, panaudota {used}, daugiausia {spins}",
-  wheelError: "Dabar nepavyko pasukti. Bandykite dar kartą."
+  wheelError: "Dabar nepavyko pasukti. Bandykite dar kartą.",
+  dailyGoal: {
+    one: "Laimėk partiją su {count} raundu ({difficulty})",
+    few: "Laimėk partiją su {count} raundais ({difficulty})",
+    other: "Laimėk partiją su {count} raundų ({difficulty})"
+  },
+  weeklyGoalMp: {
+    one: "Sužaisk ir užbaik {count} kelių žaidėjų partiją",
+    few: "Sužaisk ir užbaik {count} kelių žaidėjų partijas",
+    other: "Sužaisk ir užbaik {count} kelių žaidėjų partijų"
+  },
+  weeklyGoalWinEpic: {
+    one: "Laimėk {count} partiją su {rounds} raundų (Epic)",
+    few: "Laimėk {count} partijas su {rounds} raundų (Epic)",
+    other: "Laimėk {count} partijų su {rounds} raundų (Epic)"
+  }
 } as const satisfies DailyMessages;

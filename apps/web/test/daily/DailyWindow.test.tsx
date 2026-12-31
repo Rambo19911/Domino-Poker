@@ -12,6 +12,7 @@ import { ARENA_EMBLEM_SRC } from "../../lib/boss/bossArt";
 import { bossArenaView } from "../../lib/boss/bossArena";
 import type { DailyClaimView, DailyTasksView } from "../../lib/daily/dailyApi";
 import type { WeeklyTasksView } from "../../lib/weekly/weeklyApi";
+import { getAppStrings } from "../../lib/i18n";
 import { en } from "../../lib/locales/en";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 
@@ -90,6 +91,28 @@ describe("the tasks on a computer", () => {
     expect(list(en.weeklyTab).getByText("Resets in 4d 01:01:01")).toBeTruthy();
     expect(list(en.weeklyTab).getByText("Boss challenges are in the Boss Arena")).toBeTruthy();
     expect(screen.queryByRole("button", { name: en.weeklyTab })).toBeNull();
+  });
+
+  it.each([
+    ["uk", "Зіграй і заверши 20 багатокористувацьких партій", "Виграй 2 партії з 50 раундами на рівні Epic"],
+    ["be", "Згуляй і завяршы 20 сеткавых партый", "Выйграй 2 партыі з 50 раўндамі на ўзроўні Epic"],
+    ["pl", "Rozegraj i ukończ 20 gier wieloosobowych", "Wygraj 2 gry z 50 rundami na poziomie Epic"],
+    ["cs", "Odehraj a dokonči 20 her pro více hráčů", "Vyhraj 2 hry s 50 koly na úrovni Epic"],
+    ["sk", "Odohraj a dokonči 20 hier pre viac hráčov", "Vyhraj 2 hry s 50 kolami na úrovni Epic"],
+    ["lt", "Sužaisk ir užbaik 20 kelių žaidėjų partijų", "Laimėk 2 partijas su 50 raundų (Epic)"],
+    ["ro", "Joacă și termină 20 de partide multiplayer", "Câștigă 2 partide cu 50 de runde pe Epic"]
+  ] as const)("writes the word for a game as its number needs it: %s", (locale, twenty, two) => {
+    const labels = getAppStrings(locale);
+    renderWindow({ labels, locale });
+    const goals = [...screen.getByRole("region", { name: labels.weeklyTab }).querySelectorAll("h3.dailyCardTitle")].map((goal) => goal.textContent);
+    expect(goals.slice(0, 2)).toEqual([twenty, two]);
+  });
+
+  it("writes the rounds of a daily task as their number needs it", () => {
+    const labels = getAppStrings("ro");
+    renderWindow({ labels, locale: "ro" });
+    const goals = [...screen.getByRole("region", { name: labels.dailyTab }).querySelectorAll("h3.dailyCardTitle")].map((goal) => goal.textContent);
+    expect(goals.map((goal) => /cu (.+) pe/u.exec(goal!)![1])).toEqual(["10 runde", "20 de runde", "30 de runde", "50 de runde"]);
   });
 
   it("collects a reward of either list where it is", async () => {

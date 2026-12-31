@@ -34,5 +34,17 @@ export const fr = {
   wheelReset: "Nouveaux tours dans {time}",
   wheelLate: "Tours d'hier : encore {time} pour les utiliser",
   wheelMarks: "Tours aujourd'hui — disponibles : {ready}, utilisés : {used}, maximum : {spins}",
-  wheelError: "Impossible de tourner la roue pour l'instant. Réessayez."
+  wheelError: "Impossible de tourner la roue pour l'instant. Réessayez.",
+  dailyGoal: {
+    one: "Gagnez une partie de {count} manche en {difficulty}",
+    other: "Gagnez une partie de {count} manches en {difficulty}"
+  },
+  weeklyGoalMp: {
+    one: "Joue et termine {count} partie multijoueur",
+    other: "Joue et termine {count} parties multijoueur"
+  },
+  weeklyGoalWinEpic: {
+    one: "Gagne {count} partie de {rounds} manches en Epic",
+    other: "Gagne {count} parties de {rounds} manches en Epic"
+  }
 } as const satisfies DailyMessages;

@@ -36,5 +36,20 @@ export const lv = {
   wheelReset: "Jauni griezieni pēc {time}",
   wheelLate: "Vakardienas griezieni: izmanto {time} laikā",
   wheelMarks: "Griezieni šodien: pieejami {ready}, izmantoti {used}, ne vairāk kā {spins}",
-  wheelError: "Šobrīd neizdevās iegriezt ratu. Mēģini vēlreiz."
+  wheelError: "Šobrīd neizdevās iegriezt ratu. Mēģini vēlreiz.",
+  dailyGoal: {
+    zero: "Uzvari spēli ar {count} raundiem ({difficulty})",
+    one: "Uzvari spēli ar {count} raundu ({difficulty})",
+    other: "Uzvari spēli ar {count} raundiem ({difficulty})"
+  },
+  weeklyGoalMp: {
+    zero: "Nospēlē un pabeidz {count} daudzspēlētāju spēles",
+    one: "Nospēlē un pabeidz {count} daudzspēlētāju spēli",
+    other: "Nospēlē un pabeidz {count} daudzspēlētāju spēles"
+  },
+  weeklyGoalWinEpic: {
+    zero: "Uzvari {count} spēles ar {rounds} raundiem (Epic)",
+    one: "Uzvari {count} spēli ar {rounds} raundiem (Epic)",
+    other: "Uzvari {count} spēles ar {rounds} raundiem (Epic)"
+  }
 } as const satisfies DailyMessages;

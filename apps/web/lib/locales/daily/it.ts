@@ -34,5 +34,17 @@ export const it = {
   wheelReset: "Nuovi giri tra {time}",
   wheelLate: "Giri di ieri: usali entro {time}",
   wheelMarks: "Giri di oggi: pronti {ready}, usati {used}, al massimo {spins}",
-  wheelError: "Impossibile girare la ruota adesso. Riprova."
+  wheelError: "Impossibile girare la ruota adesso. Riprova.",
+  dailyGoal: {
+    one: "Vinci una partita con {count} round a {difficulty}",
+    other: "Vinci una partita con {count} round a {difficulty}"
+  },
+  weeklyGoalMp: {
+    one: "Gioca e completa {count} partita multigiocatore",
+    other: "Gioca e completa {count} partite multigiocatore"
+  },
+  weeklyGoalWinEpic: {
+    one: "Vinci {count} partita con {rounds} round a Epic",
+    other: "Vinci {count} partite con {rounds} round a Epic"
+  }
 } as const satisfies DailyMessages;

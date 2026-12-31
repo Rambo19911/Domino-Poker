@@ -34,5 +34,17 @@ export const no = {
   wheelReset: "Nye spinn om {time}",
   wheelLate: "Gårsdagens spinn: bruk dem innen {time}",
   wheelMarks: "Spinn i dag: {ready} klare, {used} brukt, maks {spins}",
-  wheelError: "Kunne ikke spinne akkurat nå. Prøv igjen."
+  wheelError: "Kunne ikke spinne akkurat nå. Prøv igjen.",
+  dailyGoal: {
+    one: "Vinn et spill med {count} runde på {difficulty}",
+    other: "Vinn et spill med {count} runder på {difficulty}"
+  },
+  weeklyGoalMp: {
+    one: "Spill og fullfør {count} flerspillerparti",
+    other: "Spill og fullfør {count} flerspillerpartier"
+  },
+  weeklyGoalWinEpic: {
+    one: "Vinn {count} parti med {rounds} runder på Epic",
+    other: "Vinn {count} partier med {rounds} runder på Epic"
+  }
 } as const satisfies DailyMessages;

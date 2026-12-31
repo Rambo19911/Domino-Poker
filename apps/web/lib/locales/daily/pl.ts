@@ -38,5 +38,23 @@ export const pl = {
   wheelReset: "Nowe zakręcenia za {time}",
   wheelLate: "Wczorajsze zakręcenia: wykorzystaj je w ciągu {time}",
   wheelMarks: "Dzisiejsze zakręcenia — gotowe: {ready}, wykorzystane: {used}, maksymalnie: {spins}",
-  wheelError: "Nie udało się teraz zakręcić kołem. Spróbuj ponownie."
+  wheelError: "Nie udało się teraz zakręcić kołem. Spróbuj ponownie.",
+  dailyGoal: {
+    one: "Wygraj grę z {count} rundą ({difficulty})",
+    few: "Wygraj grę z {count} rundami ({difficulty})",
+    many: "Wygraj grę z {count} rundami ({difficulty})",
+    other: "Wygraj grę z {count} rundy ({difficulty})"
+  },
+  weeklyGoalMp: {
+    one: "Rozegraj i ukończ {count} grę wieloosobową",
+    few: "Rozegraj i ukończ {count} gry wieloosobowe",
+    many: "Rozegraj i ukończ {count} gier wieloosobowych",
+    other: "Rozegraj i ukończ {count} gry wieloosobowej"
+  },
+  weeklyGoalWinEpic: {
+    one: "Wygraj {count} grę z {rounds} rundami na poziomie Epic",
+    few: "Wygraj {count} gry z {rounds} rundami na poziomie Epic",
+    many: "Wygraj {count} gier z {rounds} rundami na poziomie Epic",
+    other: "Wygraj {count} gry z {rounds} rundami na poziomie Epic"
+  }
 } as const satisfies DailyMessages;

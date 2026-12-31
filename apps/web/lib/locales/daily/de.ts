@@ -34,5 +34,17 @@ export const de = {
   wheelReset: "Neue Drehs in {time}",
   wheelLate: "Drehs von gestern: noch {time} nutzbar",
   wheelMarks: "Drehs heute: {ready} bereit, {used} verbraucht, maximal {spins}",
-  wheelError: "Drehen gerade nicht möglich. Versuche es erneut."
+  wheelError: "Drehen gerade nicht möglich. Versuche es erneut.",
+  dailyGoal: {
+    one: "Gewinne ein Spiel mit {count} Runde auf {difficulty}",
+    other: "Gewinne ein Spiel mit {count} Runden auf {difficulty}"
+  },
+  weeklyGoalMp: {
+    one: "Spiele und beende {count} Mehrspieler-Partie",
+    other: "Spiele und beende {count} Mehrspieler-Partien"
+  },
+  weeklyGoalWinEpic: {
+    one: "Gewinne {count} Partie mit {rounds} Runden auf Epic",
+    other: "Gewinne {count} Partien mit {rounds} Runden auf Epic"
+  }
 } as const satisfies DailyMessages;

@@ -34,5 +34,17 @@ export const nl = {
   wheelReset: "Nieuwe draaien over {time}",
   wheelLate: "Draaien van gisteren: gebruik ze binnen {time}",
   wheelMarks: "Draaien vandaag: {ready} beschikbaar, {used} gebruikt, maximaal {spins}",
-  wheelError: "Draaien lukt nu niet. Probeer het opnieuw."
+  wheelError: "Draaien lukt nu niet. Probeer het opnieuw.",
+  dailyGoal: {
+    one: "Win een potje met {count} ronde op {difficulty}",
+    other: "Win een potje met {count} rondes op {difficulty}"
+  },
+  weeklyGoalMp: {
+    one: "Speel en voltooi {count} multiplayer-potje",
+    other: "Speel en voltooi {count} multiplayer-potjes"
+  },
+  weeklyGoalWinEpic: {
+    one: "Win {count} potje met {rounds} rondes op Epic",
+    other: "Win {count} potjes met {rounds} rondes op Epic"
+  }
 } as const satisfies DailyMessages;

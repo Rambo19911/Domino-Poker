@@ -5,6 +5,7 @@ import { Fragment, useState, useSyncExternalStore, type ReactNode } from "react"
 import { ARENA_EMBLEM_SRC } from "../../lib/boss/bossArt";
 import { isBossTask, type BossArenaView } from "../../lib/boss/bossArena";
 import type { DailyClaimView, DailyDifficulty, DailyTasksView } from "../../lib/daily/dailyApi";
+import { dailyTexts, type DailyTexts } from "../../lib/daily/texts";
 import type { PlaceName } from "../../lib/decor/places";
 import type { AppStrings, Locale } from "../../lib/i18n";
 import { shopTexts } from "../../lib/store/texts";
@@ -86,12 +87,13 @@ export function TasksTab({ audio, labels: t, locale, state, claim, weeklyState, 
       return send(taskId);
     });
 
+  const goals = dailyTexts(locale);
   const daily: TaskList = {
     id: "daily",
     name: t.dailyTab,
     note: t.dailyTasksSubtitle,
     help: { label: t.dailyInfoLabel, lines: [t.dailyInfoConditions, t.dailyInfoDifficulty, t.dailyInfoSpOnly] },
-    rows: dailyRows(t, state),
+    rows: dailyRows(t, goals, state),
     endsAt: resetAt,
     onClaim: (id) => collect(id, claim)
   };
@@ -100,7 +102,7 @@ export function TasksTab({ audio, labels: t, locale, state, claim, weeklyState, 
     name: t.weeklyTab,
     note: t.weeklyTasksSubtitle,
     help: { label: t.weeklyInfoLabel, lines: [t.weeklyInfoConditions, t.weeklyInfoReset] },
-    rows: weeklyRows(t, weeklyState),
+    rows: weeklyRows(goals, weeklyState),
     endsAt: weeklyResetAt,
     onClaim: (id) => collect(id, weeklyClaim)
   };
@@ -160,11 +162,11 @@ function Coins({ place }: { readonly place: PlaceName }) {
   );
 }
 
-function dailyRows(t: AppStrings, state: DailyTasksView | null): readonly TaskRow[] {
+function dailyRows(t: AppStrings, goals: DailyTexts, state: DailyTasksView | null): readonly TaskRow[] {
   return (state?.tasks ?? []).map((task) => ({
     id: task.id,
     art: TASK_ART[task.id] ?? "win_medium",
-    goal: t.dailyGoal.replace("{count}", String(task.requiredRounds)).replace("{difficulty}", t[DIFFICULTY_LABEL[task.difficulty]]),
+    goal: goals("dailyGoal", { count: task.requiredRounds, difficulty: t[DIFFICULTY_LABEL[task.difficulty]] }),
     progress: task.progress,
     threshold: 1,
     rewardCoins: task.rewardCoins,
@@ -172,13 +174,13 @@ function dailyRows(t: AppStrings, state: DailyTasksView | null): readonly TaskRo
   }));
 }
 
-function weeklyRows(t: AppStrings, state: WeeklyTasksView | null): readonly TaskRow[] {
+function weeklyRows(goals: DailyTexts, state: WeeklyTasksView | null): readonly TaskRow[] {
   return (state?.tasks ?? [])
     .filter((task) => !isBossTask(task))
     .map((task) => ({
       id: task.id,
       art: TASK_ART[task.id] ?? "win_epic_50",
-      goal: weeklyGoal(t, task),
+      goal: weeklyGoal(goals, task),
       progress: task.progress,
       threshold: task.threshold,
       rewardCoins: task.rewardCoins,
@@ -186,9 +188,9 @@ function weeklyRows(t: AppStrings, state: WeeklyTasksView | null): readonly Task
     }));
 }
 
-function weeklyGoal(t: AppStrings, task: WeeklyTaskView): string {
-  if (task.kind === "mp_finish") return t.weeklyGoalMp.replace("{count}", String(task.threshold));
-  return t.weeklyGoalWinEpic.replace("{count}", String(task.threshold)).replace("{rounds}", String(task.exactRounds ?? 0));
+function weeklyGoal(goals: DailyTexts, task: WeeklyTaskView): string {
+  if (task.kind === "mp_finish") return goals("weeklyGoalMp", { count: task.threshold });
+  return goals("weeklyGoalWinEpic", { count: task.threshold, rounds: task.exactRounds ?? 0 });
 }
 
 function statusOf(task: { readonly claimed: boolean; readonly claimable: boolean }, unlocked: boolean): TaskRow["status"] {

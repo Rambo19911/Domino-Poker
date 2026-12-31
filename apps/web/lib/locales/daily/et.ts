@@ -34,5 +34,17 @@ export const et = {
   wheelReset: "Uued keerutused {time} pärast",
   wheelLate: "Eilsed keerutused: kasuta {time} jooksul",
   wheelMarks: "Tänased keerutused: {ready} valmis, {used} kasutatud, kuni {spins}",
-  wheelError: "Praegu ei saanud keerutada. Proovi uuesti."
+  wheelError: "Praegu ei saanud keerutada. Proovi uuesti.",
+  dailyGoal: {
+    one: "Võida mäng {count} vooruga ({difficulty})",
+    other: "Võida mäng {count} vooruga ({difficulty})"
+  },
+  weeklyGoalMp: {
+    one: "Mängi ja lõpeta {count} mitmikmängu partii",
+    other: "Mängi ja lõpeta {count} mitmikmängu partiid"
+  },
+  weeklyGoalWinEpic: {
+    one: "Võida {count} mäng {rounds} vooruga (Epic)",
+    other: "Võida {count} mängu {rounds} vooruga (Epic)"
+  }
 } as const satisfies DailyMessages;

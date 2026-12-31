@@ -33,5 +33,17 @@ export const en = {
   wheelReset: "New spins in {time}",
   wheelLate: "Yesterday's spins: use them in {time}",
   wheelMarks: "Spins today: {ready} ready, {used} used, {spins} at most",
-  wheelError: "Could not spin right now. Try again."
+  wheelError: "Could not spin right now. Try again.",
+  dailyGoal: {
+    one: "Win a game with {count} round on {difficulty}",
+    other: "Win a game with {count} rounds on {difficulty}"
+  },
+  weeklyGoalMp: {
+    one: "Play and finish {count} multiplayer game",
+    other: "Play and finish {count} multiplayer games"
+  },
+  weeklyGoalWinEpic: {
+    one: "Win {count} game with {rounds} rounds on Epic",
+    other: "Win {count} games with {rounds} rounds on Epic"
+  }
 } as const;
