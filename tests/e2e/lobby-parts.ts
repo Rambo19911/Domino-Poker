@@ -1,5 +1,7 @@
+import type { league } from "@domino-poker/shared";
 import type { Locator, Page } from "@playwright/test";
 
+import { groupOf, myLeague } from "../../apps/web/test/league/answers";
 import { asMember } from "../../apps/web/test/teams/answers";
 
 // What the lobby is made of, and which of its parts lie over one another: the owner's
@@ -10,6 +12,8 @@ import { asMember } from "../../apps/web/test/teams/answers";
 /** The lobby's parts, each by what a player would call it. */
 const LOBBY_PARTS: Readonly<Record<string, string>> = {
   "top bar button": ".lobbyTopBar > *",
+  "League beside the coins": ".lobbyLeaguePurse > .lobbyLeagueMedal, .lobbyLeaguePurse > .lobbyLeagueWords > *",
+  "League's words in the bar": ".lobbyLeagueBar > .lobbyLeagueWords > *",
   "Weekly Cup plate": "[data-cup-branch] .cupBranchBg",
   "Weekly Cup timer": "[data-cup-branch] .cupBranchText",
   "Boss Arena plate": ".bossBranchWheel, .lobbyPlate[data-boss-branch] > span:first-child",
@@ -35,8 +39,10 @@ const LOBBY_PARTS: Readonly<Record<string, string>> = {
   "play button": ".compactPlayButton, .compactMultiplayerButton, .playButton",
   "round step": ".roundArcStep"
 };
-/** On the wheel a plate's words are written on the plate itself, and how many friends are online on their button: those two are one part. The crest sits on the profile's picture, and may lie on no word of it. */
+/** On the wheel a plate's words are written on the plate itself, and how many friends are online on their button: those two are one part; so are the league's words and its button. Beside the coins the league lies on the profile, which is a button as wide as the page there, and may lie on no word of it. The crest sits on the profile's picture, and may lie on no word of it. */
 const WRITTEN_ON: Readonly<Record<string, string>> = {
+  "League beside the coins": "profile",
+  "League's words in the bar": "top bar button",
   "Teams crest": "profile",
   "Teams word": "profile",
   "words of the profile": "profile",
@@ -52,6 +58,26 @@ export const friendsOf = (page: Page): Locator => page.locator(":is(.lobbyFriend
 
 /** The way to one's team, once it is there: on the rim of the player's picture, or on a phone a plate. */
 export const crestOf = (page: Page): Locator => page.locator(".lobbyCrest:enabled:visible");
+
+/** The way to the weekly league, once it is there: in the top bar, or on a phone beside the coins. */
+export const leagueOf = (page: Page): Locator => page.locator(".lobbyLeague:enabled:visible");
+
+/** Called before the page is opened: the server says this of the player's week; null: the league is switched off. It is given in the page itself, as a team is below, and the last call counts. */
+export async function giveLeague(page: Page, me: league.MyLeague | null): Promise<void> {
+  await page.addInitScript((answers) => {
+    const ask = window.fetch.bind(window);
+    window.fetch = (address, init) => {
+      const answer = Object.entries(answers).find(([path]) => String(address).endsWith(path))?.[1];
+      return answer === undefined ? ask(address, init) : Promise.resolve(Response.json(answer));
+    };
+  }, me === null ? { "/switches": { off: ["league"] } } : { "/switches": { off: [] }, "/league/me": me, "/league/group": groupOf(23) });
+}
+
+/** The widest that the sign can say in most languages: a place of two digits, and all the days but the first hour. */
+export const wideWeek = (): league.MyLeague => {
+  const week = myLeague({ standing: { place: 25, people: 25 } });
+  return { ...week, weekEndsAt: week.serverNow + 7 * 86_400_000 - 1_800_000 };
+};
 
 /** A square with a shield as wide and as high in it as the widest crest is in its picture. */
 const CREST = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M4 4H96V60Q96 84 50 97Q4 84 4 60Z" fill="#2459bd" stroke="#d9a840" stroke-width="4"/></svg>';

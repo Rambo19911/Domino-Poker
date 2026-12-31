@@ -47,6 +47,7 @@ import { Decor } from "./decor/Decor";
 import { BackgroundMotion } from "./background/BackgroundMotion";
 import { Atmosphere } from "./season/Atmosphere";
 import { useLazyLeagueLayer } from "./league/LazyLeagueLayer";
+import { LeagueSign, useLeagueSign } from "./league/LeagueSign";
 import { useLazyTeamsLayer } from "./teams/LazyTeamsLayer";
 import { LobbyCrest } from "./teams/LobbyCrest";
 import { Presence } from "./usePresence";
@@ -136,7 +137,7 @@ interface LobbyTeams extends LayerWays {
 const NO_TEAMS: LobbyTeams = { open: false, invite: null, onOpen: () => undefined, onClose: () => undefined };
 
 /** The league's window over the lobby. */
-interface LobbyLeague extends Omit<LayerWays, "onOpen"> {
+interface LobbyLeague extends Omit<LayerWays, "onOpen">, Partial<Pick<LayerWays, "onOpen">> {
   /** Goes to the day's game; undefined: the player has another table to be at. */
   readonly onPlay: (() => void) | undefined;
 }
@@ -302,6 +303,7 @@ export function LobbyScreen({
   };
   const guestAsks: GuestAsks | null = auth.status === "anonymous" ? { ask: (ask, reason) => signInFirst.ask({ to: "friends", ask }, linkReason ?? reason), isCardKept: false } : null;
   const openNews = () => openDialog("news");
+  const leagueSign = useLeagueSign(auth, league.open, locale);
   const { leagueWindow, leagueGuest } = useLeagueWindow(league, auth, dialog === null, { audio, labels: t, locale }, (reason) => signInFirst.ask(null, linkReason ?? reason));
 
   const cupLayer = useCupLayer(cup, cupArena, locale, audio);
@@ -352,13 +354,21 @@ export function LobbyScreen({
     const noDialog = isCalm && friendLink.word === null;
     const friends = { labels: t, locale, isKnown: auth.status !== "loading", onOpen: openFriends };
     const crest = { own: ownTeam, locale, onOpen: openTeams };
+    const leagueWay = {
+      sign: leagueSign,
+      locale,
+      onOpen: () => {
+        audio.play("uiClick");
+        league.onOpen?.();
+      }
+    };
     const parcels = { rewards: waiting, locale, localeCode: t.localeCode, covered: !noDialog || layerOpen };
     return (
       <main className="lobbyShell" data-cup-open={layerOpen ? "" : undefined}>
         <BackgroundMotion screen="lobby" />
         <Atmosphere place="lobby" />
         <Decor place="lobby" full={false} />
-        <LobbyTopBar labels={t} locale={locale} isAuthed={isAuthed} parcels={<LobbyParcels place="row" {...parcels} />} friends={<FriendsButton place="bar" {...friends} />} rewardWaits={rewardTabs.some(({ waits }) => waits)} newsUnread={news.unread} storeDot={storeDot.shown} onOpen={openDialog} />
+        <LobbyTopBar labels={t} locale={locale} isAuthed={isAuthed} parcels={<LobbyParcels place="row" {...parcels} />} league={<LeagueSign place="bar" {...leagueWay} />} friends={<FriendsButton place="bar" {...friends} />} rewardWaits={rewardTabs.some(({ waits }) => waits)} newsUnread={news.unread} storeDot={storeDot.shown} onOpen={openDialog} />
 
         <section className="lobbyContent" aria-labelledby="lobby-title" inert={layerOpen}>
           <h1 className="srOnly" id="lobby-title">{t.lobbyTitle}</h1>
@@ -373,6 +383,7 @@ export function LobbyScreen({
           />
           <LobbyCrest place="rim" {...crest} />
           <LobbyParcels place="purse" {...parcels} />
+          {waiting.purse === null ? null : <LeagueSign place="purse" {...leagueWay} />}
           <LobbyWheel
             disabled={false}
             labels={t}
@@ -622,6 +633,7 @@ function LobbyTopBar({
   locale,
   isAuthed,
   parcels,
+  league,
   friends,
   rewardWaits,
   newsUnread,
@@ -633,7 +645,8 @@ function LobbyTopBar({
   readonly isAuthed: boolean;
   /** The rewards that wait, at the row's beginning: they take the room the others leave. */
   readonly parcels: ReactNode;
-  /** The first of the buttons: the row is laid out from its other end, so it moves none of them. */
+  /** The first two of the buttons: the row is laid out from its other end, so they move none of the others. */
+  readonly league: ReactNode;
   readonly friends: ReactNode;
   /** A spin or fruit waits: the button of the daily rewards pulses. */
   readonly rewardWaits: boolean;
@@ -647,6 +660,7 @@ function LobbyTopBar({
   return (
     <header className="lobbyTopBar">
       {parcels}
+      {league}
       {friends}
       {!isAuthed ? (
         <IconButton

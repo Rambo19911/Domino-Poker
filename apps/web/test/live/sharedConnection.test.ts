@@ -80,6 +80,41 @@ describe("one connection for the whole app", () => {
     expect(seen).toEqual(["connecting", "open", "lost", "open"]);
   });
 
+  it("counts as dropped only once it was open, until it is open again or nobody holds it", () => {
+    const { connection, last, runTimers } = harness();
+    const release = connection.hold("cup");
+    expect(connection.isDropped()).toBe(false);
+    last().handlers.onClose(1006);
+    expect([connection.link(), connection.isDropped()]).toEqual(["lost", false]);
+    runTimers();
+    last().up();
+    expect(connection.isDropped()).toBe(false);
+
+    last().handlers.onClose(1006);
+    expect(connection.isDropped()).toBe(true);
+    connection.retry();
+    expect([connection.link(), connection.isDropped()]).toEqual(["connecting", true]);
+    last().up();
+    expect(connection.isDropped()).toBe(false);
+
+    last().handlers.onClose(1006);
+    release();
+    expect(connection.isDropped()).toBe(false);
+    connection.hold("cup");
+    last().handlers.onClose(1006);
+    expect(connection.isDropped()).toBe(false);
+  });
+
+  it("is not dropped while a new socket takes the place of one that was well", () => {
+    const { connection, last } = harness();
+    connection.hold("cup");
+    last().up();
+    connection.setAuthToken("token-2");
+    expect([connection.link(), connection.isDropped()]).toEqual(["connecting", false]);
+    last().handlers.onClose(1006);
+    expect(connection.isDropped()).toBe(true);
+  });
+
   it("hands the cup its frames and never the game", () => {
     const { connection, last } = harness();
     const frames: unknown[] = [];

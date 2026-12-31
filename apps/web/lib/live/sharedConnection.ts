@@ -75,6 +75,9 @@ export class SharedConnection {
   private token: string | null = null;
   private view: ClientView = initialClientView;
   private state: LinkState = "idle";
+  /** Since somebody holds the connection: whether it was ever open, and whether it was lost since then. */
+  private wasOpen = false;
+  private isLost = false;
   private readonly viewListeners = new Set<Listener<ClientView>>();
   private readonly linkListeners = new Set<Listener<LinkState>>();
   private readonly frameListeners = new Set<Listener<unknown>>();
@@ -122,6 +125,9 @@ export class SharedConnection {
   link(): LinkState {
     return this.state;
   }
+
+  /** A line that was open is lost and not back yet: what a player calls reconnecting. The first one still being opened is not. */
+  isDropped = (): boolean => this.isLost;
 
   /** The game's client of the session, while there is one. */
   game(): MultiplayerClient | undefined {
@@ -256,6 +262,12 @@ export class SharedConnection {
   private setLink(state: LinkState): void {
     if (state === this.state) return;
     this.state = state;
+    if (state === "open" || state === "idle") {
+      this.wasOpen = state === "open";
+      this.isLost = false;
+    } else if (state !== "connecting") {
+      this.isLost = this.wasOpen;
+    }
     this.linkListeners.forEach((listener) => listener(state));
   }
 }

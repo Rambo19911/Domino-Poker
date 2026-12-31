@@ -489,7 +489,7 @@ describe("the way to one's friends", () => {
   const tell = (frame: object): void => act(() => void StubSocket.last.emit(frame));
 
   /** The first button of the bar, and a phone's last plate. */
-  const buttons = (): readonly HTMLButtonElement[] => [".lobbyTopBar > button:first-of-type", ".lobbyPlates > button:last-child"].map((selector) => document.querySelector<HTMLButtonElement>(selector)!);
+  const buttons = (): readonly HTMLButtonElement[] => [".lobbyTopBar > .lobbyFriendsButton", ".lobbyPlates > button:last-child"].map((selector) => document.querySelector<HTMLButtonElement>(selector)!);
   /** What each of the two is called, the number on it, and whether it has a dot. */
   const shown = () => buttons().map((button) => [button.getAttribute("aria-label"), button.querySelector(".friendsOnline")?.textContent ?? "no number", button.hasAttribute("data-dot") ? "a dot" : "no dot"]);
   const both = (...said: readonly string[]) => [said, said];

@@ -629,7 +629,7 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
       bossTickets={app.bossTickets}
       pyramid={{ open: app.pyramidLayer.open, onOpen: app.pyramidLayer.enter, onClose: app.pyramidLayer.leave, day: app.pyramidDay, onPlay: app.onPlayPyramid, onPractice: app.onPracticePyramid }}
       teams={{ open: app.teamsLayer.open, invite: app.teamsLayer.invite, onOpen: app.teamsLayer.enter, onClose: app.teamsLayer.leave }}
-      league={{ open: app.leagueWindow.open, onClose: app.leagueWindow.leave, onPlay: app.canAsk ? app.onEnterLeague : undefined }}
+      league={{ open: app.leagueWindow.open, onOpen: app.leagueWindow.enter, onClose: app.leagueWindow.leave, onPlay: app.canAsk ? app.onEnterLeague : undefined }}
       classic={app.classic.lobby}
       tasksRefreshSignal={app.sp.tasksRefreshSignal}
       selectedRoundCount={app.rounds}

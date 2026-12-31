@@ -9,9 +9,10 @@ import { SCENE_LOOKS, THEME_IDS, type SceneLook } from "../../apps/web/lib/theme
 import { weeklyTasks, type TaskChanges } from "../../apps/web/test/boss/weeklyTasks";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { asLeader } from "../../apps/web/test/teams/answers";
+import { coveredBy, NOTHING } from "./covered";
 import { CUP_RUN, mockCup, STATES } from "./cup-mocks";
 import { isOver, LAPTOP, linesIn, OWNERS, PHONE, playServer, SMALL, wear as putOn } from "./decor-parts";
-import { crestOf, friendsOf, giveTeam, overlapsOf } from "./lobby-parts";
+import { crestOf, friendsOf, giveLeague, giveTeam, leagueOf, overlapsOf, wideWeek } from "./lobby-parts";
 import { pressUntil } from "./press-until";
 import { readings } from "./readable";
 import { mockSocial } from "./social-mocks";
@@ -400,8 +401,8 @@ test.describe("Friends in the lobby", () => {
     Array.from({ length: count }, (_, nth) => (isOnline ? { u: keyOf(`friend-${nth}`), friend: true, online: true, place: null } : { u: keyOf(`friend-${nth}`), friend: true, online: false, seenAt: null }));
   const unread = { letters: 0, requests: 0, team: 0, teamRequests: 0, friends: 1 };
   const ASKS = "Friends: somebody wants to be your friend";
-  /** Friends and its sign are among the places, but not the words on it. */
-  const WORDS = ".friendsOnline, .lobbyFriendsPlate > span:last-child";
+  /** Friends and its sign are among the places, but not the words on it; nor the league, which comes in its own time. */
+  const WORDS = ".friendsOnline, .lobbyFriendsPlate > span:last-child, .lobbyLeague, .lobbyLeague *";
 
   for (const [width, height] of lobbySizes)
     test(`with a dot and a number of three digits it lies over nothing at ${width}x${height}, and the page is no higher for it`, async ({ page }) => {
@@ -422,7 +423,7 @@ test.describe("Friends in the lobby", () => {
     });
 
   // Beside a layer's head the narrowest window with the wheel has no room for it: the pyramid's name went out of sight.
-  for (const width of [821, 1024])
+  for (const width of [821, 1024, 1100])
     test(`a layer has its name beside the bar at ${width}x768`, async ({ page }) => {
       await playServer(page, { size: { width, height: 768 } }, () => []);
       await page.goto("/");
@@ -487,6 +488,172 @@ test.describe("Friends in the lobby", () => {
     });
 });
 
+// The way to the weekly league stands first of the top row's buttons, and on a phone to the right of the coins.
+test.describe("the weekly league in the lobby", () => {
+  const LEAGUE = ".lobbyLeague, .lobbyLeague *";
+  const purseRests = (page: Page) => page.locator(".lobbyProfileBalance").evaluate((purse) => Promise.all(purse.getAnimations().map(({ finished }) => finished)));
+  const isAccounts = async (page: Page): Promise<void> => {
+    await expect(page.locator(".lobbyDailyButton")).toBeVisible();
+    await expect(friendsOf(page)).toHaveCount(1);
+    await expect(crestOf(page)).toHaveCount(1);
+    await purseRests(page);
+  };
+  /** An account with so many coins. */
+  const withCoins = (page: Page, balance: number, language = "en") =>
+    page.route("**/auth/me", (route) =>
+      route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type" }, json: { user: { id: "u-marta", publicKey: keyOf("marta"), username: "Marta", avatar: "avatar-02" }, stats: { wins: 214, losses: 187, gamesPlayed: 401 }, rankBadge: null, balance, language } })
+    );
+
+  for (const [width, height] of [...lobbySizes, [821, 768], [960, 768], [1024, 700], [1100, 800]] as const)
+    test(`lies over nothing at ${width}x${height}, and every other part is where it is without the league`, async ({ page }) => {
+      for (const language of [...lobbyLanguages, "de"]) {
+        const where = `${language} ${width}x${height}`;
+        await playServer(page, { size: { width, height }, language }, () => []);
+        await withCoins(page, 1_284_500, language);
+        await giveLeague(page, wideWeek());
+        await page.goto("/");
+        await isAccounts(page);
+        await expect(leagueOf(page), where).toHaveAttribute("data-dot", "true");
+        // In the narrowest windows with the wheel the player's picture lies on that, with the league and without it.
+        await expect.poll(async () => (await overlapsOf(page)).filter((pair) => /League|top bar/u.test(pair)), { message: where }).toEqual([]);
+        const [box, now] = [(await leagueOf(page).boundingBox())!, await placesOf(page, LEAGUE)];
+        expect(box.x, where).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, where).toBeLessThanOrEqual(width);
+        await giveLeague(page, null);
+        await page.reload();
+        await isAccounts(page);
+        await expect(page.locator(".lobbyLeague"), where).toHaveCount(0);
+        expect(now.length).toBeGreaterThan(50);
+        expect(now, where).toEqual(await placesOf(page, LEAGUE));
+      }
+    });
+
+  for (const size of [LAPTOP, SMALL])
+    test(`its place in the bar at ${size.width}x${size.height} is there before the answer, and the gifts stay where they are`, async ({ page }) => {
+      await playServer(page, { size }, () => [], { "/weekly/tasks": weeklyTasks({ boss50: { progress: 1, claimable: true } }), "/switches": { off: [] }, "/league/me": {} });
+      let letIn = (): void => undefined;
+      const isLetIn = new Promise<void>((resolve) => (letIn = resolve));
+      await page.route("**/league/me", async (route) => {
+        await isLetIn;
+        await route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type" }, json: wideWeek() });
+      });
+      await page.goto("/");
+      await isAccounts(page);
+      await expect(page.locator('.parcel[data-state="waiting"]')).toHaveCount(1);
+      await expect(leagueOf(page)).toHaveCount(0);
+      const [before, place] = [await placesOf(page, `${LEAGUE}, .parcel *`), await page.locator(".lobbyLeagueBar").boundingBox()];
+      letIn();
+      await expect(leagueOf(page).locator("b")).toHaveText("25th");
+      expect(await placesOf(page, `${LEAGUE}, .parcel *`)).toEqual(before);
+      expect(await page.locator(".lobbyLeagueBar").boundingBox()).toEqual(place);
+    });
+
+  test("on a phone the words are left out where the window ends before them, and the medal stays", async ({ page }) => {
+    await playServer(page, { size: { width: 320, height: 640 } }, () => []);
+    await giveLeague(page, wideWeek());
+    for (const [coins, isSaid] of [[500, true], [1_234_567_890, false]] as const) {
+      await withCoins(page, coins);
+      await page.goto("/");
+      await isAccounts(page);
+      await expect(leagueOf(page).locator("img")).toBeVisible();
+      const sign = (await leagueOf(page).boundingBox())!;
+      const words = (await leagueOf(page).locator(".lobbyLeagueWords").boundingBox())!;
+      expect(words.y < sign.y + sign.height, `${coins} coins`).toBe(isSaid);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    }
+  });
+
+  test("a press opens the league, and Back closes it", async ({ page }) => {
+    for (const size of [LAPTOP, PHONE]) {
+      await playServer(page, { size }, () => []);
+      await giveLeague(page, wideWeek());
+      await page.goto("/");
+      await pressUntil(leagueOf(page), page.locator(".leagueDialog .lgStairs"));
+      expect(new URL(page.url()).hash).toBe("#league");
+      await page.goBack();
+      await expect(page.locator(".leagueDialog")).toHaveCount(0);
+      await expect(leagueOf(page)).toHaveCount(1);
+    }
+  });
+
+  test("a guest has it in the bar, and is asked to register first", async ({ page }) => {
+    await playServer(page, { size: LAPTOP, guest: true }, () => []);
+    await page.goto("/");
+    await expect(leagueOf(page)).toHaveText("League");
+    await expect.poll(() => overlapsOf(page)).toEqual([]);
+    await pressUntil(leagueOf(page), page.locator(".authDialog"));
+    await expect(page.locator(".authDialog")).toContainText("Create an account to play in the league");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".authDialog")).toHaveCount(0);
+    expect(new URL(page.url()).hash).toBe("");
+  });
+
+  for (const size of [LAPTOP, PHONE])
+    test(`its words are read in every look at ${size.width}x${size.height}`, async ({ page }) => {
+      await playServer(page, { size }, () => []);
+      await giveLeague(page, wideWeek());
+      await page.goto("/");
+      await expect(leagueOf(page)).toHaveCount(1);
+      for (const look of THEME_IDS) {
+        await putOn(page, look);
+        const read = await readings(page, leagueOf(page).locator("b, small"));
+        expect(read, look).toHaveLength(2);
+        expect.soft(read.filter(({ contrast }) => contrast < 3).map(({ words, contrast }) => `${words}: ${contrast.toFixed(2)}`), look).toEqual([]);
+      }
+    });
+
+  for (const [width, height] of [[821, 768], [1024, 768], [1100, 800], [1366, 650], [1366, 768], [1599, 900], [1600, 900], [1920, 1080]] as const)
+    test(`a friend's call gives way to it and to an open layer at ${width}x${height}`, async ({ page }) => {
+      const social = await mockSocial(page);
+      const call = page.locator('.callNotice[data-state="open"]');
+      for (const gifts of [0, 8]) {
+        await playServer(page, { size: { width, height } }, () => [], {
+          "/parcels": { parcels: Array.from({ length: gifts }, (_, nth) => ({ ref: `gift-${nth}`, kind: "club", coins: 25_000, item: null, why: { of: "bonusCame", name: `Friend_${nth}` } })) }
+        });
+        await giveLeague(page, wideWeek());
+        await page.goto("/");
+        await isAccounts(page);
+        await expect(leagueOf(page)).toHaveCount(1);
+        if (gifts > 0) await expect(page.locator('.parcel[data-state="waiting"]').first()).toBeVisible();
+        const sign = await leagueOf(page).boundingBox();
+        social.tell({ type: "SOCIAL_CALL", player: { u: keyOf("Anna"), name: "Anna", avatar: "avatar-01" }, code: "ABCD2345", over: false });
+        await expect(call).toBeVisible();
+        expect(await coveredBy(call), `${gifts} gifts`).toEqual(NOTHING);
+        expect(await leagueOf(page).boundingBox()).toEqual(sign);
+        await pressUntil(page.locator("[data-pyramid-branch]:visible"), page.locator(".cupArena"));
+        await expect.poll(() => coveredBy(call), `${gifts} gifts, over a layer`).toEqual(NOTHING);
+      }
+    });
+
+  // The cup's name, its week and its state stand beside the bar: with less room the state goes into a line of its own.
+  for (const [width, height] of [[821, 768], [1024, 700], [1100, 800], [1101, 800], [1240, 800], [1241, 800], [1366, 768]] as const)
+    test(`the cup's head has the room it needs beside it at ${width}x${height}`, async ({ page }) => {
+      test.skip(!CUP_RUN, "the layer is the Weekly Cup's: a run with CUP_E2E=1");
+      await page.setViewportSize({ width, height });
+      await mockCup(page, { ...STATES.registered, signedIn: true });
+      const headWith = async (me: Parameters<typeof giveLeague>[1]) => {
+        await giveLeague(page, me);
+        await page.goto("/");
+        await isAccounts(page);
+        await expect(leagueOf(page)).toHaveCount(me === null ? 0 : 1);
+        const cup = page.locator("[data-cup-branch]:visible");
+        await pressUntil(cup, page.locator(".cupHead"));
+        const [head, bar] = [(await page.locator(".cupHead").boundingBox())!, page.locator(".lobbyTopBar > button:visible")];
+        const words = await page.locator(".cupHead").evaluate((part) => {
+          const range = document.createRange();
+          range.selectNodeContents(part);
+          // The tabs stand under the bar.
+          return Math.max(...[...range.getClientRects()].filter(({ top }) => top < 68).map(({ right }) => right));
+        });
+        expect(words, "its words end before the bar").toBeLessThanOrEqual(await bar.evaluateAll((all) => Math.min(...all.map((button) => button.getBoundingClientRect().left))));
+        await page.keyboard.press("Escape");
+        await expect(page.locator(".cupHead")).toHaveCount(0);
+        return head.height;
+      };
+      expect(await headWith(wideWeek())).toBe(await headWith(null));
+    });
+});
+
 // The way to one's team sits on the rim of the player's picture, and on a phone first among the small plates. A number and
 // a dot come and go while the player looks, and there may be no room for them but on the crest.
 test.describe("the crest of one's team in the lobby", () => {
@@ -518,6 +685,7 @@ test.describe("the crest of one's team in the lobby", () => {
       await playServer(page, { size: { width, height } }, () => []);
       await page.goto("/");
       await expect(crestOf(page)).toHaveCount(1);
+      await expect(leagueOf(page)).toHaveCount(1);
       await page.locator(".lobbyProfileBalance").evaluate((purse) => Promise.all(purse.getAnimations().map(({ finished }) => finished)));
       // Without the wheel it is in a row, and the other two still stand in its middle: Friends, whose button is in the bar there, has an empty place at the other end.
       const ends = ":is(.lobbyCrest, .lobbyFriendsPlate)";
@@ -645,7 +813,7 @@ test.describe("the rewards that wait in the lobby", () => {
       };
     });
 
-  for (const [width, height, places] of [[1920, 1080, 8], [1366, 768, 8], [1100, 768, 8], [1024, 768, 8], [900, 768, 6], [390, 844, 2]] as const)
+  for (const [width, height, places] of [[1920, 1080, 8], [1366, 768, 8], [1100, 768, 7], [1024, 768, 6], [900, 768, 4], [390, 844, 2]] as const)
     for (const arena of [true, false])
       test(`move nothing and lie on nothing at ${width}x${height}, ${arena ? "with" : "without"} the Boss Arena`, async ({ page }) => {
         // Of the names under the numbers beside a phone's picture, these two are among the longest.
@@ -661,6 +829,7 @@ test.describe("the rewards that wait in the lobby", () => {
             // The account's lobby, once its purse has come in: that slides.
             await expect(page.locator(".lobbyDailyButton"), where).toBeVisible();
             await expect(friendsOf(page), where).toHaveCount(1);
+            await expect(leagueOf(page), where).toHaveCount(1);
             await page.locator(".lobbyProfileBalance").evaluate((purse) => Promise.all(purse.getAnimations().map(({ finished }) => finished)));
             if (!arena) await page.addStyleTag({ content: "[data-boss-branch], .bossBranchArt { display: none !important }" });
             if (many > 0) await expect(page.locator('.parcel[data-state="waiting"]'), where).toHaveCount(shown);

@@ -65,15 +65,16 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--corner-gap);
+  --bar-gap: var(--corner-gap);
+  gap: var(--bar-gap);
   pointer-events: none;
 }
 
-/* A narrow window with the wheel: an account's eight buttons stand closer, for a layer's
+/* A narrow window with the wheel: an account's nine buttons stand closer, for a layer's
    header and its tabs lie beside them. */
 @media (min-width: 821px) and (max-width: 1100px) {
   .lobbyTopBar {
-    gap: 6px;
+    --bar-gap: 6px;
   }
   /* What has no box round it keeps its distance. */
   .lobbyTopBar > .lobbyParcels {
@@ -81,11 +82,19 @@
   }
 }
 
-/* Narrower still, a layer's head has no room beside eight. Friends goes behind its neighbour while a layer is open:
-   the head ends where the bar's first button begins, so it may not simply leave the row. */
+/* A layer's head has no room beside so many: while one is open the league goes behind its neighbour, and in a narrower
+   window Friends too. The head ends where the bar's first button begins, so they may not simply leave the row. */
+@media (min-width: 821px) and (max-width: 1240px) {
+  .lobbyShell[data-cup-open] .lobbyLeagueBar {
+    width: 48px;
+    margin-right: calc(-48px - var(--bar-gap));
+    visibility: hidden;
+  }
+}
+
 @media (min-width: 821px) and (max-width: 960px) {
   .lobbyShell[data-cup-open] .lobbyFriendsButton {
-    margin-right: calc(-48px - 6px);
+    margin-right: calc(-48px - var(--bar-gap));
     visibility: hidden;
   }
 }
@@ -141,8 +150,8 @@
   pointer-events: none;
 }
 
-/* Somebody asks to be a friend. The dot of a plate is every plate's. */
-.lobbyFriendsButton[data-dot]::after {
+/* Somebody asks to be a friend, or the league's game of today is not played. The dot of a plate is every plate's. */
+:is(.lobbyFriendsButton, .lobbyLeague)[data-dot]::after {
   position: absolute;
   top: -4px;
   right: -4px;
@@ -155,7 +164,7 @@
 }
 
 /* It grows once as it comes, and rests; so do the crest's, and the number in its place. */
-:is(.lobbyFriendsButton, .lobbyFriendsPlate, .lobbyCrest)[data-dot]::after,
+:is(.lobbyFriendsButton, .lobbyFriendsPlate, .lobbyCrest, .lobbyLeague)[data-dot]::after,
 .crestCount {
   animation: lobbyDot 200ms var(--ease-standard);
 }
@@ -224,8 +233,8 @@
   cursor: pointer;
 }
 
-/* The name under it lies on the scene, which is light in the look Pop Out: its orange would be lost there. */
-[data-theme="pop-out"] :is(.lobbyPlate > span:last-child, .crestName) {
+/* The name under it lies on the scene, which is light in the look Pop Out: its orange would be lost there. So do the league's words. */
+[data-theme="pop-out"] :is(.lobbyPlate > span:last-child, .crestName, .lobbyLeagueWords > *) {
   color: var(--text-primary);
   text-shadow:
     0 0 2px rgb(var(--shadow-rgb) / 0.9),
@@ -279,10 +288,10 @@
   --size: 42px;
 }
 
-/* A phone's bar is full without it. A low window of a computer has the plates too, and room in the bar: there its plate
+/* A phone's bar is full without them. A low window of a computer has the plates too, and room in the bar: there Friends' plate
    is a place alone, which keeps the others in the middle. */
 @media (max-width: 820px) {
-  .lobbyTopBar > .lobbyFriendsButton {
+  .lobbyTopBar > :is(.lobbyLeagueBar, .lobbyFriendsButton) {
     display: none;
   }
 }

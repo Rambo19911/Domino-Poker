@@ -11,6 +11,7 @@ import type { SeatWords } from "../../../lib/classic/rooms/roomScene";
 import type { ClassicTexts } from "../../../lib/classic/texts";
 import { fivesTexts } from "../../../lib/fives/texts";
 import type { Locale } from "../../../lib/i18n";
+import { useIsLineDropped } from "../../../lib/live/LiveConnection";
 import type { LinkState } from "../../../lib/live/sharedConnection";
 import { BackgroundMotion } from "../../background/BackgroundMotion";
 import { BotMark } from "../../cup/BotMark";
@@ -79,7 +80,7 @@ export function ClassicLobby({
       <div className="classicRoomsPanel">
         <header className="classicRoomsHead">
           <h1 id="classic-rooms-title">{GAME_BRANDS[game].name}</h1>
-          <HeadChips balance={guest ? null : balance} offline={offline} t={t} />
+          <HeadChips balance={guest ? null : balance} t={t} />
           <div className="classicRoomsCreate">
             <Button disabled={guest || offline || !canOpen} onClick={onCreate} aria-describedby={guest ? "classic-guest-note" : undefined}>
               {t("createRoom")}
@@ -119,11 +120,12 @@ export function ClassicLobby({
 }
 
 /** The player's coins as the server has them, and a lost link. */
-function HeadChips({ balance, offline, t }: { readonly balance: number | null; readonly offline: boolean; readonly t: ClassicTexts }) {
+function HeadChips({ balance, t }: { readonly balance: number | null; readonly t: ClassicTexts }) {
+  const isLineDropped = useIsLineDropped();
   return (
     <>
       {balance === null ? null : <span className="classicRoomsChip">{t("balance", { count: balance })}</span>}
-      {offline ? (
+      {isLineDropped ? (
         <span className="classicRoomsChip" data-kind="link" role="status">
           {t("linkLost")}
         </span>

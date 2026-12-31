@@ -109,6 +109,30 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it("says that it reconnects only when a line that was open is lost", () => {
+  const { connection, last, runTimers } = fakeConnection();
+  render(
+    <LiveConnectionProvider connection={connection} token="token-1">
+      <ClassicRoomsScreen game="classic" account={anna} labels={labels} locale="en" audio={audio} onExit={() => undefined} />
+    </LiveConnectionProvider>
+  );
+  const said = () => screen.queryByText("Reconnecting…");
+  const create = () => screen.getByRole<HTMLButtonElement>("button", { name: "Create room" });
+  expect(connection.link()).toBe("connecting");
+  expect(said()).toBeNull();
+  expect(create().disabled).toBe(true);
+  act(() => void last().up());
+  expect(said()).toBeNull();
+  expect(create().disabled).toBe(false);
+
+  act(() => last().handlers.onClose(1006));
+  expect(said()).not.toBeNull();
+  expect(create().disabled).toBe(true);
+  act(runTimers);
+  act(() => void last().up());
+  expect(said()).toBeNull();
+});
+
 describe("the player's seat, as the shell is told of it", () => {
   it("is held from the server's word that they sit, until the room is closed", () => {
     const { emit, seated } = mount();

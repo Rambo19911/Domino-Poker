@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
 
 import type { SharedConnection } from "./sharedConnection";
 
@@ -29,4 +29,13 @@ export function LiveConnectionProvider({
 /** The app's connection, or null outside the provider. */
 export function useLiveConnection(): SharedConnection | null {
   return useContext(LiveConnectionContext);
+}
+
+const never = (): boolean => false;
+
+/** Whether the app's line was open and is lost: only then a screen says that it reconnects. */
+export function useIsLineDropped(): boolean {
+  const connection = useLiveConnection();
+  const subscribe = useCallback((listener: () => void) => connection?.onLink(listener) ?? (() => undefined), [connection]);
+  return useSyncExternalStore(subscribe, connection?.isDropped ?? never, never);
 }

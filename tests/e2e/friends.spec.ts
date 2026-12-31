@@ -12,7 +12,7 @@ import { getAppStrings, locales, type Locale } from "../../apps/web/lib/i18n";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { coveredBy, NOTHING } from "./covered";
 import { FIVES_SERVER, FIVES_SERVER_NOTE, serveFrom, startServer, type Running } from "./fives-run";
-import { friendsOf } from "./lobby-parts";
+import { friendsOf, giveLeague, leagueOf, wideWeek } from "./lobby-parts";
 import { newcomer } from "./newcomer";
 import { serverPort } from "./ports";
 import { pressUntil } from "./press-until";
@@ -370,7 +370,7 @@ test.describe("a call to a table", () => {
     await expect(seats(page).getByText(anna.name)).toBeVisible({ timeout: 30_000 });
   });
 
-  for (const [width, height] of [[1366, 768], [1920, 1080], [390, 844]] as const)
+  for (const [width, height] of [[1100, 800], [1366, 768], [1920, 1080], [390, 844]] as const)
     test(`covers nothing that is pressed at ${width}x${height}, with and without gifts that wait`, async ({ browser }) => {
       const [anna, ben] = await twoFriends();
       const carl = await account("carl");
@@ -380,7 +380,9 @@ test.describe("a call to a table", () => {
         const page = await visit(browser, friend, { size: { width, height } });
         const waiting: Parcels = { parcels: Array.from({ length: gifts }, (_, nth) => ({ ref: `gift-${nth}`, kind: "club", coins: 25_000, item: null, why: { of: "bonusCame", name: `Friend_${nth}` } })) };
         await page.route((url) => Number(url.port) === serverPort && url.pathname === "/parcels", (route) => (route.request().method() === "GET" ? route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: waiting }) : route.fallback()));
+        await giveLeague(page, wideWeek());
         await page.reload();
+        await expect(leagueOf(page)).toHaveCount(1, { timeout: 60_000 });
         // Its line is open: it knows of Anna.
         await expect(friendsOf(page).locator(".friendsOnline")).toBeVisible({ timeout: 60_000 });
         if (gifts > 0) await expect(page.locator('.parcel[data-state="waiting"]').first()).toBeVisible();

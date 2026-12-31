@@ -16,6 +16,7 @@ import type { CupTab } from "../../lib/cup/useCupArena";
 import type { CupTableApi } from "../../lib/cup/table/useCupTable";
 import { noticeText } from "../../lib/cup/table/tableWords";
 import type { Locale } from "../../lib/i18n";
+import { useIsLineDropped } from "../../lib/live/LiveConnection";
 import { useTopBarReserve } from "../boss/arenaLayer";
 import { Button } from "../ui/Button";
 import { panelId, tabId, Tabs } from "../ui/Tabs";
@@ -81,6 +82,7 @@ export function CupArena({
   readonly onOpenStore: () => void;
 }) {
   const { data, pending, serverNow, refresh, send, donate, live } = cup;
+  const isLineDropped = useIsLineDropped();
   const presence = useContext(PresenceContext);
   const t = useMemo(() => cupTexts(locale), [locale]);
   const f = useMemo(() => cupFormat(locale), [locale]);
@@ -195,7 +197,7 @@ export function CupArena({
                 </span>
               ) : null}
               {/* While the link holds, the phase chip already says the cup is live: only its loss is told. */}
-              {live !== null && (live.link === "lost" || live.link === "stopped" || live.link === "connecting") ? (
+              {live !== null && isLineDropped ? (
                 <span className="cupLink" data-link={live.link} role="status">
                   {t("liveOff")}
                 </span>

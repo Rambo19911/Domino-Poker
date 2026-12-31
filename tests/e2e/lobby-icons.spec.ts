@@ -11,7 +11,8 @@ import { mockUpdate, openAt } from "./update-mocks";
 
 test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: "no-preference" }));
 
-const LOBBIES = { main: ".lobbyTopBar button", multiplayer: ":is(.mpLobbyHeaderActions, .mplHeaderButtons) button" } as const;
+/** The league's button has no sign, but a medal. */
+const LOBBIES = { main: ".lobbyTopBar button:has(> .reliefIcon)", multiplayer: ":is(.mpLobbyHeaderActions, .mplHeaderButtons) button" } as const;
 
 /** A lobby of an account, once all the buttons of its bar are there: the later ones move the others along. */
 async function visit(page: Page, lobby: keyof typeof LOBBIES = "main", size: Size = OWNERS): Promise<void> {
@@ -53,9 +54,9 @@ test("the lobby asks for one picture of signs, and for none beside it", async ({
   expect([...new Set(asked.filter((path) => path.startsWith("/assets/icons/")))]).toEqual([SHEET]);
 });
 
-test("the bar draws nothing but that picture", async ({ page }) => {
+test("the bar draws nothing but that picture, and the league's medal", async ({ page }) => {
   await visit(page);
-  expect((await drawnFiles(page, ".lobbyTopBar *")).map((url) => new URL(url).pathname)).toEqual([SHEET]);
+  expect((await drawnFiles(page, ".lobbyTopBar :not(.lobbyLeagueMedal > img)")).map((url) => new URL(url).pathname)).toEqual([SHEET]);
 });
 
 test("no picture in the lobby, the background too, moves inside its own file", async ({ page }) => {
