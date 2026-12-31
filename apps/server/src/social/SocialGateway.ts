@@ -66,6 +66,8 @@ interface Line {
   hasSaidHello: boolean;
   /** Known before the page is let on, so that a ban or a new name in between finds this line too. */
   userId: string | undefined;
+  /** Accounts whose sessions have ended while `userId` was not known yet. */
+  readonly endedMeanwhile: Set<string>;
   /** There from WELCOME on. */
   link: SocialLink | undefined;
 }
@@ -103,6 +105,7 @@ export class SocialGateway implements SocketEndpoint {
       heardAt: now,
       hasSaidHello: false,
       userId: undefined,
+      endedMeanwhile: new Set(),
       link: undefined
     });
   }
@@ -144,6 +147,9 @@ export class SocialGateway implements SocketEndpoint {
 
   /** The account is banned or deleted, or its password was reset. */
   disconnectUser(userId: string): void {
+    for (const line of this.lines.values()) {
+      if (line.hasSaidHello && line.userId === undefined) line.endedMeanwhile.add(userId);
+    }
     this.endAll(social.FINAL_CLOSE_CODES.refused, "no account", (line) => line.userId === userId);
   }
 
@@ -202,6 +208,10 @@ export class SocialGateway implements SocketEndpoint {
 
   private async signIn(line: Line, token: string | undefined): Promise<void> {
     const account = token === undefined ? undefined : await this.options.resolveAuth?.(token);
+    if (account !== undefined && line.endedMeanwhile.delete(account.userId)) {
+      // Asked again: the session may be one of those that ended, or newer than that.
+      return this.signIn(line, token);
+    }
     line.userId = account?.userId;
     if (account === undefined || (await this.options.isUserBanned?.(account.userId)) === true) {
       this.end(line, social.FINAL_CLOSE_CODES.refused, "no account");

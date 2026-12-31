@@ -506,7 +506,7 @@ describe("admin HTTP routes (integration)", () => {
       createdAt: 1,
       lastUsedAt: 1,
       expiresAt: 9_000_000_000
-    });
+    }, "scrypt$test");
     const auth = await signIn();
     const res = await mutate("/admin/players/p-1/reset-password", "POST", {}, auth);
     expect(res.status).toBe(200);
@@ -524,7 +524,7 @@ describe("admin HTTP routes (integration)", () => {
       createdAt: 1,
       lastUsedAt: 1,
       expiresAt: 9_000_000_000
-    });
+    }, "scrypt$test");
     const auth = await signIn();
     email.throwOnReset = true;
     const res = await mutate("/admin/players/p-1/reset-password", "POST", {}, auth);
@@ -545,7 +545,7 @@ describe("admin HTTP routes (integration)", () => {
       createdAt: 1,
       lastUsedAt: 1,
       expiresAt: 9_000_000_000
-    });
+    }, "scrypt$test");
     const auth = await signIn();
     const res = await mutate(
       "/admin/players/p-1/ban",

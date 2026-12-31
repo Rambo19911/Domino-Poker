@@ -212,7 +212,12 @@ export interface AuthStore {
    * Vecā parole pēc tam vairs nestrādā. Reset tokenu/e-pastu pārvalda `AuthService`.
    */
   adminInvalidateCredentials(userId: string, newPasswordHash: string, now: number): Promise<void>;
-  createAuthToken(record: AuthTokenRecord): Promise<void>;
+  /**
+   * Writes a session made with a password: only while `passwordHash`, which that password was checked against, is still
+   * the account's. `false`: it is not, or the account is gone, and nothing is written. One step with that look: a new
+   * password that is set at the same moment either refuses the session or takes it away with the others.
+   */
+  createAuthToken(record: AuthTokenRecord, passwordHash: string): Promise<boolean>;
   getAuthToken(tokenHash: string): Promise<AuthTokenRecord | undefined>;
   touchAuthToken(tokenHash: string, lastUsedAt: number, expiresAt: number): Promise<void>;
   deleteAuthToken(tokenHash: string): Promise<void>;

@@ -210,7 +210,10 @@ export class AuthService {
     if (!user) {
       throw new Error("The account was deleted as it was made.");
     }
-    const token = await this.issueToken(user.id, now);
+    const token = await this.issueToken({ id: user.id, passwordHash: record.passwordHash }, now);
+    if (token === undefined) {
+      throw new Error("The account was deleted or got another password as it was made.");
+    }
     return { ok: true, token, user: toSelfUser(user) };
   }
 
@@ -236,7 +239,11 @@ export class AuthService {
         return { ok: false, error: "banned", userId: user.id, ban };
       }
     }
-    const token = await this.issueToken(user.id, this.clock());
+    const token = await this.issueToken(user, this.clock());
+    if (token === undefined) {
+      // The password was replaced while this one was checked, or the account deleted: asked again of what is true now.
+      return this.login(input);
+    }
     // ATKĀRTOTA bana pārbaude PĒC token izdošanas (Codex): aizver login↔ban sacensību — ja
     // bans persistēja + iztīrīja tokenus STARP pirmo pārbaudi un izdošanu, tikko izdotais tokens
     // pārdzīvotu (resolveToken nepārbauda banu katrā pieprasījumā). Šeit to noķeram un atsaucam.
@@ -500,16 +507,11 @@ export class AuthService {
     return true;
   }
 
-  private async issueToken(userId: string, now: number): Promise<string> {
+  /** A session for whoever knew the password `passwordHash` was made of; `undefined` when it is not the account's any more. */
+  private async issueToken({ id, passwordHash }: Pick<UserRecord, "id" | "passwordHash">, now: number): Promise<string | undefined> {
     const token = randomBytes(TOKEN_BYTES).toString("base64url");
-    await this.store.createAuthToken({
-      tokenHash: hashToken(token),
-      userId,
-      createdAt: now,
-      lastUsedAt: now,
-      expiresAt: now + this.tokenTtlMs
-    });
-    return token;
+    const session = { tokenHash: hashToken(token), userId: id, createdAt: now, lastUsedAt: now, expiresAt: now + this.tokenTtlMs };
+    return (await this.store.createAuthToken(session, passwordHash)) ? token : undefined;
   }
 
   private getDummyHash(): Promise<string> {

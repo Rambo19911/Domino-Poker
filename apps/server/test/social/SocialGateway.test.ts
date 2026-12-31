@@ -391,6 +391,41 @@ describe("an account that is banned or renamed", () => {
   });
 });
 
+describe("an account's sessions end while its token is being looked up", () => {
+  /** A page of Ann's whose token was found good; the answer is on its way until `goOn`. */
+  async function pageAtTheDoor() {
+    const good = new Set([ANN]);
+    let goOn = (): void => undefined;
+    const held = new Promise<void>((resolve) => (goOn = resolve));
+    const { hub, gateway, signIn } = line({
+      resolveAuth: async (token) => {
+        const found = good.has(ANN) ? await resolveAuth!(token) : undefined;
+        await held;
+        return found;
+      }
+    });
+    return { hub, gateway, good, page: await signIn(ANN), goOn: async () => (goOn(), settled()) };
+  }
+
+  it("the page stays out", async () => {
+    const { hub, gateway, good, page, goOn } = await pageAtTheDoor();
+    good.clear();
+    gateway.disconnectUser(ANN);
+    await goOn();
+    expect([page.closedWith, page.sent, hub.heard]).toEqual([4004, [], []]);
+  });
+
+  it.each([
+    ["a session made after that is let in, however late the news comes", ANN],
+    ["nobody else's page hears of it", BOB]
+  ])("%s", async (_, ended) => {
+    const { hub, gateway, page, goOn } = await pageAtTheDoor();
+    gateway.disconnectUser(ended);
+    await goOn();
+    expect([page.closedWith, hub.heard]).toEqual([undefined, ["Ann came"]]);
+  });
+});
+
 describe("the line as a whole", () => {
   it("switched off, it closes with 4008 and lets nobody on until it is on again", async () => {
     let isOn = true;

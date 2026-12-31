@@ -685,13 +685,14 @@ export class SqliteStorage
     }
   }
 
-  async createAuthToken(record: AuthTokenRecord): Promise<void> {
-    this.db
+  async createAuthToken(record: AuthTokenRecord, passwordHash: string): Promise<boolean> {
+    const written = this.db
       .prepare(
         `INSERT INTO auth_tokens (token_hash, user_id, created_at, last_used_at, expires_at)
-         VALUES (?, ?, ?, ?, ?)`
+         SELECT ?, id, ?, ?, ? FROM users WHERE id = ? AND password_hash = ?`
       )
-      .run(record.tokenHash, record.userId, record.createdAt, record.lastUsedAt, record.expiresAt);
+      .run(record.tokenHash, record.createdAt, record.lastUsedAt, record.expiresAt, record.userId, passwordHash);
+    return Number(written.changes) > 0;
   }
 
   async getAuthToken(tokenHash: string): Promise<AuthTokenRecord | undefined> {

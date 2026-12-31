@@ -36,6 +36,8 @@ interface ConnectionContext {
   lastSeenAt: number;
   /** HELLO tiek apstrādāts (async auth/reģistrācija) — otrs HELLO tikmēr tiek noraidīts. */
   helloInFlight: boolean;
+  /** Accounts whose sessions have ended since the HELLO, and why: what it was let in with may have been one of them. */
+  readonly endedMeanwhile: Map<string, SessionsEnd>;
   /** Ienākošo kadru budžets šim savienojumam. */
   readonly budget: TokenBucket;
   /** Pēc kārtas noraidīto kadru skaits (atiestatās, kad kadrs tiek pieņemts). */
@@ -205,6 +207,7 @@ export class WebSocketGateway implements GatewayHub {
       identity: undefined,
       lastSeenAt: this.clock(),
       helloInFlight: false,
+      endedMeanwhile: new Map(),
       budget: createTokenBucket(this.messageBudget.burst, this.clock()),
       rejectedInARow: 0,
       capabilities: [],
@@ -558,10 +561,10 @@ export class WebSocketGateway implements GatewayHub {
 
     // Opcionālā autentifikācija: atrisinām paralēli sesijas reģistrācijai. Nederīgs/
     // iztrūkstošs tokens → `undefined` → anonīms (NEKAD nebloķē spēli).
-    const auth =
-      message.authToken !== undefined && this.resolveAuth !== undefined
-        ? this.resolveAuth(message.authToken)
-        : undefined;
+    const { resolveAuth } = this;
+    const { authToken } = message;
+    const signIn = authToken === undefined || resolveAuth === undefined ? undefined : () => resolveAuth(authToken);
+    const auth = signIn?.();
     const register = this.sessions.registerAsync(
       ctx.conn.id,
       message.clientId,
@@ -571,20 +574,26 @@ export class WebSocketGateway implements GatewayHub {
       return Promise.all([Promise.resolve(auth), Promise.resolve(register)]).then(
         async ([resolvedAuth, resolvedRegister]) => {
           // D1(c): banots autentificēts handshake → HARD reject (NE klusais anonīms downgrade).
-          // Viena DB pārbaude uz handshake; tieši pirms WELCOME. ZINĀMS REZIDUĀLS (Codex,
-          // pieņemts viena-instance riskam): ja bans persistē STARP šo pārbaudi un identitātes
-          // piesaisti, `disconnectUser` var nepamanīt šo savienojumu un WELCOME aiziet. Logs ir
-          // mikrosekundes (viens event-loop); HTTP tokeni jau dzēsti, un jebkurš reconnect tiek
-          // noraidīts. Pilna aizvēršana prasītu in-memory deny-set vai post-attach re-pārbaudi.
+          // Viena DB pārbaude uz handshake; tieši pirms WELCOME.
           if (
             resolvedAuth &&
             this.isUserBanned !== undefined &&
             (await this.isUserBanned(resolvedAuth.userId))
           ) {
-            this.rejectBannedHandshake(ctx, resolvedRegister);
+            this.rejectHandshake(ctx, resolvedRegister, errorEvent("FORBIDDEN", "This account is banned."), "banned");
             return;
           }
-          this.completeHello(ctx, resolvedRegister, resolvedAuth);
+          // The sessions of the account ended meanwhile: asked again, for this one may be newer than that. Nothing is
+          // awaited between the last look here and `completeHello`; from there on `disconnectUser` finds the connection.
+          let account = resolvedAuth;
+          for (let why = endOf(ctx, account); why !== undefined; why = endOf(ctx, account)) {
+            account = await signIn?.();
+            if (account === undefined) {
+              this.rejectHandshake(ctx, resolvedRegister, SESSIONS_ENDED[why], why);
+              return;
+            }
+          }
+          this.completeHello(ctx, resolvedRegister, account);
         }
       ).finally(() => {
         ctx.helloInFlight = false;
@@ -595,19 +604,19 @@ export class WebSocketGateway implements GatewayHub {
   }
 
   /**
-   * Noraida banotu autentificētu handshake (D1(c)): nosūta FORBIDDEN, aizver socketu un
-   * atritina jau izveidoto sesijas reģistrāciju (lai nepaliek zombie sesija). Ja savienojums
+   * Noraida autentificētu handshake, kura konts ir banots (D1(c)) vai kura sesijas ir beigušās: nosūta `told`,
+   * aizver socketu un atritina jau izveidoto sesijas reģistrāciju (lai nepaliek zombie sesija). Ja savienojums
    * jau aizvērās async pārbaudes laikā, tikai iztīra reģistrāciju.
    */
-  private rejectBannedHandshake(ctx: ConnectionContext, result: RegisterResult): void {
+  private rejectHandshake(ctx: ConnectionContext, result: RegisterResult, told: ServerEvent, reason: string): void {
     if (this.contexts.get(ctx.conn.id) !== ctx || ctx.state !== "connected") {
       if (result.ok) {
         this.cleanupAbortedHandshake(ctx, result);
       }
       return;
     }
-    ctx.conn.send(errorEvent("FORBIDDEN", "This account is banned."));
-    this.teardown(ctx, { closeSocket: true, code: GATEWAY_CLOSE.sessionRejected, reason: "banned" });
+    ctx.conn.send(told);
+    this.teardown(ctx, { closeSocket: true, code: GATEWAY_CLOSE.sessionRejected, reason });
     if (result.ok) {
       this.cleanupAbortedHandshake(ctx, result);
     }
@@ -631,6 +640,8 @@ export class WebSocketGateway implements GatewayHub {
           reason: why,
           suppressDisconnectedIdentity: why !== "passwordReset"
         });
+      } else if (ctx.helloInFlight) {
+        ctx.endedMeanwhile.set(userId, why);
       }
     }
     this.router.onAccountEnded(this, players, why === "deleted");
@@ -907,6 +918,14 @@ function parseJson(raw: string): unknown {
 function safeParse(json: unknown): ParseResult {
   const result = parseClientMessage(json);
   return result.success ? { ok: true, message: result.message } : { ok: false };
+}
+
+/** Why the account's sessions have ended since the HELLO, or since this was last asked; `undefined` if they have not. */
+function endOf({ endedMeanwhile }: ConnectionContext, account: ResolvedAuthInfo | undefined): SessionsEnd | undefined {
+  if (account === undefined) return undefined;
+  const why = endedMeanwhile.get(account.userId);
+  endedMeanwhile.delete(account.userId);
+  return why;
 }
 
 /**

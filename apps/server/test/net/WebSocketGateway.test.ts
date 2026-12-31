@@ -574,6 +574,96 @@ describe("WebSocketGateway ban enforcement (Phase 3.1, D1)", () => {
   });
 });
 
+describe("an account's sessions end while a page of it is being let in", () => {
+  const ALICE: ResolvedAuthInfo = { userId: "alice", publicKey: publicKeyOf("alice"), username: "Alice", avatar: "avatar-01", title: titleForWins(0) };
+  const ENDS = [
+    ["passwordReset", { code: "SESSION_ENDED", message: "Your session has ended. Log in again." }],
+    ["banned", { code: "FORBIDDEN", message: "Your account has been banned." }],
+    ["deleted", { code: "FORBIDDEN", message: "Your account has been deleted." }]
+  ] as const;
+
+  /** A page of Alice's that said HELLO with `token`; the database has answered what `heldAt` asks, and the answer is on its way until `goOn`. */
+  async function pageAtTheDoor(token: string, heldAt: "token" | "ban") {
+    const good = new Set([token]);
+    /** What happens while a later answer about the token is on its way. */
+    const later = { deed: (): void => undefined };
+    let goOn = (): void => undefined;
+    let gone = false;
+    const held = new Promise<void>((resolve) => (goOn = resolve)).then(() => void (gone = true));
+    const displayIds = new DisplayIdRegistry();
+    const rooms = new RoomManager({ clock: () => FIXED_NOW, displayIds });
+    const gateway = new WebSocketGateway({
+      clock: () => FIXED_NOW,
+      displayIds,
+      router: new CoreMessageRouter({ rooms, chat: new LobbyChat({ clock: () => FIXED_NOW }) }),
+      resolveAuth: async (asked) => {
+        const found = good.has(asked) ? ALICE : undefined;
+        if (gone) later.deed();
+        if (heldAt === "token") await held;
+        return found;
+      },
+      isUserBanned: async () => {
+        if (heldAt === "ban") await held;
+        return false;
+      }
+    });
+    const open = (id: string, more: Record<string, unknown>): FakeConnection => {
+      const conn = new FakeConnection(id);
+      gateway.open(conn);
+      gateway.message(conn, hello({ clientId: "of-the-page", ...more }));
+      return conn;
+    };
+    const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const page = open("page", { authToken: token });
+    await settled();
+    return { gateway, good, later, page, open, settled, goOn: async () => (goOn(), settled()) };
+  }
+
+  it.each(ENDS.flatMap(([why, told]) => (["token", "ban"] as const).map((heldAt) => ({ why, told, heldAt }))))(
+    "$why, its answer about the $heldAt on the way: the page is told, and stays out",
+    async ({ why, told, heldAt }) => {
+      const { gateway, good, page, open, settled, goOn } = await pageAtTheDoor("old", heldAt);
+      good.clear();
+      gateway.disconnectUser("alice", why);
+      await goOn();
+
+      expect(page.sent).toEqual([{ type: "ERROR", ...told }]);
+      expect(page.closedCode).toBe(4004);
+      expect(gateway.onlineCount()).toBe(0);
+      const guest = open("again", {});
+      await settled();
+      expect(guest.sent.find(({ type }) => type === "WELCOME"), "the same browser comes back as a guest").not.toHaveProperty("username");
+    }
+  );
+
+  it("a page with a session of the new password is let in, however late the news of the reset comes", async () => {
+    const { gateway, page, goOn } = await pageAtTheDoor("new", "token");
+    gateway.disconnectUser("alice", "passwordReset");
+    await goOn();
+    expect(page.sent).toContainEqual(expect.objectContaining({ type: "WELCOME", username: "Alice" }));
+    expect(page.isClosed).toBe(false);
+  });
+
+  it("and stays out if that session ends as well while it is asked for again", async () => {
+    const { gateway, good, later, page, goOn } = await pageAtTheDoor("new", "token");
+    gateway.disconnectUser("alice", "passwordReset");
+    later.deed = () => {
+      good.clear();
+      gateway.disconnectUser("alice", "banned");
+    };
+    await goOn();
+    expect(page.sent).toEqual([{ type: "ERROR", code: "FORBIDDEN", message: "Your account has been banned." }]);
+  });
+
+  it("nobody else's page hears of it", async () => {
+    const { gateway, good, page, goOn } = await pageAtTheDoor("old", "token");
+    good.clear();
+    gateway.disconnectUser("bob", "passwordReset");
+    await goOn();
+    expect(page.sent).toContainEqual(expect.objectContaining({ type: "WELCOME", username: "Alice" }));
+  });
+});
+
 describe("WebSocketGateway profile refresh (unikāli username)", () => {
   const authInfo = (userId: string, username: string): ResolvedAuthInfo => ({
     userId,

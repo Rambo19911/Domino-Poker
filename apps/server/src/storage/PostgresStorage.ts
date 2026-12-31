@@ -832,23 +832,17 @@ export class PostgresStorage
     newPasswordHash: string,
     now: number
   ): Promise<void> {
-    // Atomiski VIENĀ statement (CTE): nomaina paroli UN dzēš visus auth tokenus
-    // (piespiedu izlogošana visur). Implicītā transakcija = abas vai neviena.
-    await this.pool.query(
-      `WITH pw AS (
-         UPDATE users SET password_hash = $2, updated_at = $3 WHERE id = $1 RETURNING id
-       )
-       DELETE FROM auth_tokens WHERE user_id IN (SELECT id FROM pw)`,
-      [userId, newPasswordHash, now]
-    );
+    await this.inTransaction((client) => replacePassword(client, userId, newPasswordHash, now));
   }
 
-  async createAuthToken(record: AuthTokenRecord): Promise<void> {
-    await this.pool.query(
+  async createAuthToken(record: AuthTokenRecord, passwordHash: string): Promise<boolean> {
+    // FOR SHARE waits for a new password under way and then looks at the row again; one that comes later waits for this.
+    const written = await this.pool.query(
       `INSERT INTO auth_tokens (token_hash, user_id, created_at, last_used_at, expires_at)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [record.tokenHash, record.userId, record.createdAt, record.lastUsedAt, record.expiresAt]
+       SELECT $1, id, $3, $4, $5 FROM users WHERE id = $2 AND password_hash = $6 FOR SHARE`,
+      [record.tokenHash, record.userId, record.createdAt, record.lastUsedAt, record.expiresAt, passwordHash]
     );
+    return (written.rowCount ?? 0) > 0;
   }
 
   async getAuthToken(tokenHash: string): Promise<AuthTokenRecord | undefined> {
@@ -918,32 +912,17 @@ export class PostgresStorage
     newPasswordHash: string,
     now: number
   ): Promise<string | undefined> {
-    // Atomiski VIENĀ statement (kā recordUserMatchOutcome): claim tokenu (tikai ja
-    // neizmantots UN nav beidzies), nomaina paroli, atsauc visus auth tokenus un
-    // pārējos reset tokenus. Visi CTE statements darbojas uz vienu snapshot, tāpēc
-    // pārējos reset dzēš ar `token_hash <> $1` (izvairās no UPDATE/DELETE konflikta).
-    const result = await this.pool.query<{ user_id: string }>(
-      `WITH claimed AS (
-         UPDATE password_reset_tokens SET used_at = $3
-           WHERE token_hash = $1 AND used_at IS NULL AND expires_at > $3
-           RETURNING user_id
-       ),
-       pw AS (
-         UPDATE users SET password_hash = $2, updated_at = $3
-           WHERE id IN (SELECT user_id FROM claimed)
-           RETURNING id
-       ),
-       del_auth AS (
-         DELETE FROM auth_tokens WHERE user_id IN (SELECT user_id FROM claimed)
-       ),
-       del_reset AS (
-         DELETE FROM password_reset_tokens
-           WHERE user_id IN (SELECT user_id FROM claimed) AND token_hash <> $1
-       )
-       SELECT user_id FROM claimed`,
-      [tokenHash, newPasswordHash, now]
-    );
-    return result.rows[0]?.user_id;
+    return this.inTransaction(async (client) => {
+      const claimed = await client.query<{ user_id: string }>(
+        `UPDATE password_reset_tokens SET used_at = $2 WHERE token_hash = $1 AND used_at IS NULL AND expires_at > $2 RETURNING user_id`,
+        [tokenHash, now]
+      );
+      const userId = claimed.rows[0]?.user_id;
+      if (userId === undefined) return undefined;
+      await replacePassword(client, userId, newPasswordHash, now);
+      await client.query(`DELETE FROM password_reset_tokens WHERE user_id = $1 AND token_hash <> $2`, [userId, tokenHash]);
+      return userId;
+    });
   }
 
   async deleteExpiredPasswordResetTokens(now: number): Promise<void> {
@@ -2843,6 +2822,15 @@ export async function inTransaction<T>(pool: Pick<PgPool, "connect">, run: (clie
   } finally {
     client.release();
   }
+}
+
+/**
+ * Gives the account another password and takes all its sessions away. In two statements, not in one: the first waits for a
+ * session being written with the old password (`createAuthToken`), and only a statement that begins after that sees it.
+ */
+async function replacePassword(client: PgPoolClient, userId: string, passwordHash: string, now: number): Promise<void> {
+  await client.query(`UPDATE users SET password_hash = $2, updated_at = $3 WHERE id = $1`, [userId, passwordHash, now]);
+  await client.query(`DELETE FROM auth_tokens WHERE user_id = $1`, [userId]);
 }
 
 /** The deletion of an account (`hardDeleteUser`). Whatever `isDeletion` says no to must be rolled back. */

@@ -2689,7 +2689,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
           createdAt: 100,
           lastUsedAt: 100,
           expiresAt: 9_000_000
-        });
+        }, "scrypt$fake");
         await storage.adminInvalidateCredentials("user-1", "scrypt$brand-new", 3000);
         const user = await storage.getUserById("user-1");
         expect(user?.passwordHash).toBe("scrypt$brand-new");
@@ -2791,10 +2791,10 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
       it("deletes all of a user's auth tokens (ban → forced HTTP logout)", async () => {
         await storage.createAuthToken({
           tokenHash: hex("a"), userId: "user-1", createdAt: 1, lastUsedAt: 1, expiresAt: 9_000_000
-        });
+        }, "scrypt$fake");
         await storage.createAuthToken({
           tokenHash: hex("b"), userId: "user-1", createdAt: 1, lastUsedAt: 1, expiresAt: 9_000_000
-        });
+        }, "scrypt$fake");
         await storage.deleteUserAuthTokens("user-1");
         expect(await storage.getAuthToken(hex("a"))).toBeUndefined();
         expect(await storage.getAuthToken(hex("b"))).toBeUndefined();
