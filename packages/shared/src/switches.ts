@@ -11,7 +11,8 @@ export const SWITCHES = {
   privateTranslate: "The sign that translates a message is gone from the chat of a team; the chats of the lobby and of the tables keep theirs",
   crystal: "Nobody can put coins into the crystal of a team, and it pays nothing into the bank; the crystal stays as it is, and what it owes for these days comes when this is on again; a team that is disbanded waits for it",
   crystalEye: "No new game is played with Crystal Eye; a game that has begun with it keeps it to its end",
-  league: "Nobody can begin the day's game of the weekly league; one that has begun can be finished, weeks are still closed and their prizes given, and nobody goes down for a week in which this was off"
+  league: "Nobody can begin the day's game of the weekly league; one that has begun can be finished, weeks are still closed and their prizes given, and nobody goes down for a week in which this was off",
+  analyst: "Nothing changes for them: their own browser looks over their games as always; the games of this week wait for the server's verdict until this is on again"
 } as const;
 
 export type SwitchKey = keyof typeof SWITCHES;

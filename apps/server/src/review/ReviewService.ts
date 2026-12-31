@@ -2,7 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { parseLightningSetup } from "@domino-poker/core";
 import { parseEyeSetup, replaySteps, type MultiplayerEvent } from "@domino-poker/core/multiplayer";
-import { RECENT_REVIEWS, type KeptEye, type KeptOpening, type MatchReview, type ReviewSummary } from "@domino-poker/shared";
+import { RECENT_REVIEWS, type KeptEye, type KeptOpening, type MatchReview, type ReviewOptions, type ReviewSummary } from "@domino-poker/shared";
 import { z } from "zod";
 
 import { failureKind } from "../cup/failureKind.js";
@@ -59,10 +59,10 @@ export class ReviewService {
    * The table hears that the game is over before the database does, and the game may be written by
    * another server. So its own player waits here a little; everyone else is answered at once.
    */
-  async review(matchId: string, userId: string): Promise<MatchReview | undefined> {
+  async review(matchId: string, userId: string, options?: ReviewOptions): Promise<MatchReview | undefined> {
     const until = performance.now() + this.waitMs;
     for (;;) {
-      const found = await this.look(matchId, userId);
+      const found = await this.look(matchId, userId, options);
       if (found !== "on" && found !== "gaps") return found;
       if (performance.now() >= until) {
         if (found === "gaps") this.log(`[review] game ${matchId} is over, but some of its events are missing`);
@@ -73,7 +73,7 @@ export class ReviewService {
   }
 
   /** `on`: not over, as far as the database knows. `gaps`: over, and not all of it is written. */
-  private async look(matchId: string, userId: string): Promise<MatchReview | "on" | "gaps" | undefined> {
+  private async look(matchId: string, userId: string, options: ReviewOptions | undefined): Promise<MatchReview | "on" | "gaps" | undefined> {
     const match = await this.store.getReviewMatch(matchId);
     if (match === undefined) return undefined;
     const seats = this.readable(matchId, () => seatsSchema.parse(fromJson(match.players)));
@@ -84,7 +84,7 @@ export class ReviewService {
     const opened = match.eyeTeams === null ? [] : await this.store.getReviewEyes(matchId);
     return this.readable(matchId, () => {
       const events = stored.map((event) => fromJson(event) as MultiplayerEvent);
-      return isWhole(events) ? reviewOf(matchId, match, seats, own, events, opened) : "gaps";
+      return isWhole(events) ? matchReviewOf(stepsOf(match, events), own, eyeOf(match, opened), { matchId, rounds: match.rounds, names: namesOf(seats) }, options) : "gaps";
     });
   }
 
@@ -105,11 +105,8 @@ const fromJson = (value: unknown): unknown => (typeof value === "string" ? JSON.
 const isWhole = (events: readonly MultiplayerEvent[]): boolean =>
   events.at(-1)?.eventSeq === events.length && events.some(({ type }) => type === "GAME_OVER");
 
-function reviewOf(matchId: string, match: ReviewMatchRecord, seats: readonly StoredSeat[], own: StoredSeat, events: readonly MultiplayerEvent[], opened: readonly KeptOpening[]): MatchReview {
-  const steps = replaySteps(events, match.seed, match.rounds, lightningOf(match));
-  const names = [0, 1, 2, 3].map((index) => nameOf(seats.find(({ seatIndex }) => seatIndex === index)));
-  return matchReviewOf(steps, own, eyeOf(match, opened), { matchId, rounds: match.rounds, names });
-}
+const stepsOf = (match: ReviewMatchRecord, events: readonly MultiplayerEvent[]) => replaySteps(events, match.seed, match.rounds, lightningOf(match));
+const namesOf = (seats: readonly StoredSeat[]) => [0, 1, 2, 3].map((index) => nameOf(seats.find(({ seatIndex }) => seatIndex === index)));
 
 function lightningOf({ seed, lightningSeats }: ReviewMatchRecord) {
   if (lightningSeats === null) return undefined;

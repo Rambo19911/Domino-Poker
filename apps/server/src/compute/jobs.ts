@@ -1,7 +1,8 @@
 import type { BotDifficulty } from "@domino-poker/analyst/difficulty";
+import type { Findings } from "@domino-poker/analyst/gameAnalysis";
 import type { PlayedRound } from "@domino-poker/analyst/playedRound";
 import type { GameToPlay } from "@domino-poker/core/multiplayer";
-import type { cup } from "@domino-poker/shared";
+import type { cup, MatchReview } from "@domino-poker/shared";
 
 /** What the child process can work out, by its name. What is given and what comes back are plain data: both are sent as JSON. */
 export interface Jobs {
@@ -12,6 +13,8 @@ export interface Jobs {
     readonly given: { readonly id: string; readonly round: PlayedRound; readonly seats: readonly cup.SeatNo[]; readonly most: number; readonly from: number };
     readonly result: readonly cup.JudgedSeat[];
   };
+  /** What the Match Analyst finds in one round of a finished game: in the player's bid, and in each tile they had a choice of. */
+  readonly review: { readonly given: { readonly review: MatchReview; readonly round: number }; readonly result: Findings };
 }
 export type JobKind = keyof Jobs;
 
@@ -29,10 +32,12 @@ export type AnyJob = { readonly [Kind in JobKind]: Job<Kind> }[JobKind];
  */
 export interface JobQueue<Kind extends JobKind> {
   readonly kind: Kind;
+  /** So many times a job is given, one right after another, before it is given up. Three where nothing is said. */
+  readonly tries?: number | undefined;
   /** The next one that has no result, but for those of `setAside`. The id stands in the server's log when the job fails. */
   next(setAside: ReadonlySet<string>): Promise<{ readonly id: string; readonly given: Jobs[Kind]["given"] } | undefined>;
   save(id: string, result: Jobs[Kind]["result"]): Promise<void>;
-  /** The job has no result, and is not asked for again before the next start of the server. */
+  /** The job has no result. Its id is among those of `setAside` until the next start of the server. */
   giveUp(id: string): Promise<void>;
 }
 export type AnyJobQueue = { readonly [Kind in JobKind]: JobQueue<Kind> }[JobKind];

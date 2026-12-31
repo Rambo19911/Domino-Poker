@@ -16,7 +16,10 @@ class Table implements JobQueue<"strongBot"> {
   /** A result is written once this is over. */
   writing: Promise<void> = Promise.resolve();
 
-  constructor(readonly ids: string[]) {}
+  constructor(
+    readonly ids: string[],
+    readonly tries?: number
+  ) {}
 
   async next(setAside: ReadonlySet<string>) {
     this.fail("next");
@@ -160,6 +163,15 @@ describe("a job that ends its process", () => {
     expect(tables.map(({ results }) => [...results])).toEqual([[["bad", "given up"]], [["bad", "given up"]]]);
   });
 
+  it("is given up as soon as its queue says, and only that queue's", async () => {
+    const tables = [new Table(["once"], 1), new Table(["bad"])];
+    const processes = new Processes(() => "dies");
+    serve(tables, processes);
+    await settle();
+    expect(processes.given).toEqual([["once"], ["bad"], ["bad"], ["bad"]]);
+    expect(said[0]).toBe("[compute] strongBot once: no result, 1 of 1 (ended with SIGKILL)");
+  });
+
   it("is ended when it takes too long, which counts as well", async () => {
     const table = new Table(["endless"]);
     const processes = new Processes(() => "thinks");
@@ -253,6 +265,19 @@ describe("the work", () => {
     }
     await settle();
     expect([...table.results]).toEqual([["job", 3]]);
+  });
+
+  it.each(["next", "save", "giveUp"] as const)("goes on with the other queues while one fails at `%s`, whichever it is", async (at) => {
+    for (const broken of [0, 1]) {
+      const tables = [new Table(["a", "bb"]), new Table(["ccc", "dddd"])];
+      tables[broken]!.broken[at] = Infinity;
+      if (at === "giveUp") tables[broken]!.ids.unshift("bad");
+      const runner = serve(tables, new Processes((id) => (id === "bad" ? "dies" : "answers")));
+      await settle();
+      expect([tables[1 - broken]!.results.size, tables[broken]!.results.size]).toEqual([2, 0]);
+      expect(said.at(-1)).toMatch(/^\[compute\] strongBot: its queue fails, and is asked again in a minute \(Error\)$/u);
+      await runner.stop();
+    }
   });
 
   it("does not forget to give a job up when the database fails at that", async () => {

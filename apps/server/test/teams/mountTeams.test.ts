@@ -5,6 +5,7 @@ import { startWakeLoop } from "../../src/cup/wakeLoop.js";
 import type { ScriptRunner } from "../../src/storage/script.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
 import type { Founded } from "../../src/storage/TeamStore.js";
+import { VerdictStore } from "../../src/storage/VerdictStore.js";
 import { mountTeams, type MountTeamsOptions, type TeamsModule } from "../../src/teams/mountTeams.js";
 import { WornCrests } from "../../src/teams/WornCrests.js";
 import { querySqlite } from "../storage/querySqlite.js";
@@ -443,6 +444,36 @@ describe("the loop of Teams", () => {
       rows("DROP TRIGGER broken");
       await roundAt(now + MINUTE);
       expect([texts(), log.length]).toEqual([[], 1]);
+    });
+  });
+
+  describe("what the Match Analyst found long ago", () => {
+    const keep = (matchId: string, finishedAt: number) =>
+      new VerdictStore(storage).saveVerdict({ matchId, userId: "ann", finishedAt, leagueDay: null }, 1, { rounds: 7, lost: 20, findings: { bids: [], moves: [] } }, finishedAt);
+    /** The games whose findings are still there. */
+    const kept = () => (rows("SELECT match_id FROM match_verdicts WHERE findings IS NOT NULL ORDER BY match_id") as readonly { match_id: string }[]).map(({ match_id: id }) => id);
+
+    it("is gone 30 days after its game, whatever is switched off, and its numbers stay", async () => {
+      [arePayoutsOn, isCrystalOn] = [false, false];
+      await keep("new", now - 30 * DAY);
+      await keep("old", now - 30 * DAY - 1);
+      await start();
+      expect(kept()).toEqual(["new"]);
+      expect(rows("SELECT SUM(lost) AS lost FROM match_verdicts")).toEqual([{ lost: 40 }]);
+      expect(log).toEqual([]);
+    });
+
+    it("is looked for once a day, and again in the next round when that failed", async () => {
+      await start();
+      await keep("old", now - 31 * DAY);
+      await roundAt(now + MINUTE);
+      expect(kept()).toEqual(["old"]);
+      rows("CREATE TRIGGER broken BEFORE UPDATE ON match_verdicts BEGIN SELECT RAISE(ABORT, 'secret words'); END");
+      await roundAt(MIDNIGHT + DAY);
+      expect([kept(), log]).toEqual([["old"], ["[teams] forgetting old findings of the Analyst failed (1 x, Error ERR_SQLITE_ERROR), and is tried again in the next round"]]);
+      rows("DROP TRIGGER broken");
+      await roundAt(now + MINUTE);
+      expect(kept()).toEqual([]);
     });
   });
 

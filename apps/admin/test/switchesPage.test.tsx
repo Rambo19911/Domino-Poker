@@ -58,14 +58,13 @@ const offElsewhere = (reason = REASON): void => server.turn("social", false, rea
 describe("the switches", () => {
   it("are shown as the server tells them, a part that is added later too", async () => {
     server.add({ key: "partAddedLater", on: true, whenOff: "Its button goes", lastChange: null });
-    server.add({ key: "analyst", on: true, whenOff: "Reviews wait", lastChange: null });
     offElsewhere();
     await open();
     expect(summary()).toBe("Switched off now: Social.");
     expect(row("Social")).toBe("SocialConnections: 12OffNobody sees who is online and no news of friends comes; the friends themselves stay in the list2026-12-28 10:00:01 by adminToo many connectionsSwitch on");
     expect(row("Invite bonus")).toBe("Invite bonusOnWhoever is invited becomes a friend at once; the coins for it come when this is on againneverSwitch off");
     expect(row("Part added later")).toBe("Part added laterOnIts button goesneverSwitch off");
-    expect(row("Analyst")).toBe("AnalystQueue: 3OnReviews waitneverSwitch off");
+    expect(row("Analyst")).toBe("AnalystQueue: 3OnNothing changes for them: their own browser looks over their games as always; the games of this week wait for the server's verdict until this is on againneverSwitch off");
   });
 
   it("pressing Off opens the confirmation, with what players see then, and sends nothing yet", async () => {

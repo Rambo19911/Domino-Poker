@@ -20,6 +20,7 @@ import { createAdminTeamHandler } from "./admin/adminTeamRoutes.js";
 import { AuthService, type BanInfo } from "./auth/AuthService.js";
 import { isAuthStore } from "./auth/AuthStore.js";
 import { createEmailSender } from "./auth/EmailSender.js";
+import { GameJudge } from "./analyst/GameJudge.js";
 import { ChatTranslationService } from "./chat/ChatTranslationService.js";
 import { GoogleCloudTranslator } from "./chat/GoogleCloudTranslator.js";
 import { LobbyChat } from "./chat/LobbyChat.js";
@@ -103,7 +104,7 @@ import { TreeService } from "./daily/TreeService.js";
 import { WeeklyTaskService } from "./weekly/WeeklyTaskService.js";
 import { PlayerStatsService } from "./stats/PlayerStatsService.js";
 import { PostgresStorage } from "./storage/PostgresStorage.js";
-import { FriendStore, isPostgresDatabaseUrl, openStorage, SwitchStore, TeamChatStore, type StoragePort } from "./storage/index.js";
+import { FriendStore, isPostgresDatabaseUrl, openStorage, SwitchStore, TeamChatStore, VerdictStore, type StoragePort } from "./storage/index.js";
 import type { ScriptRunner } from "./storage/script.js";
 import { SystemTurnTimerScheduler } from "./timers/SystemTurnTimerScheduler.js";
 import { lightningOwners } from "./store/lightning.js";
@@ -864,8 +865,10 @@ const updates = new UpdateService({
 });
 await updates.start();
 
-// What takes seconds to work out: the strong bots of the league, and after them who plays best in the cup. Its process is there only while a job waits.
-const compute = new ComputeRunner({ queues: [...(leagueModule ? [leagueModule.bots] : []), ...(cupModule ? [cupModule.bestPlay] : [])], start: startComputeProcess, log: (line) => console.error(line) });
+// The Match Analyst's verdict on each finished game of the rooms and the league.
+const judge = reviews ? new GameJudge({ store: new VerdictStore(storage), reviews, league: leagueModule?.reviews, isOn: () => switches.isOn("analyst"), clock, log: (line) => console.error(line) }) : undefined;
+// What takes seconds to work out: the strong bots of the league, who plays best in the cup, and last the verdicts, for which nobody waits. Its process is there only while a job waits.
+const compute = new ComputeRunner({ queues: [...(leagueModule ? [leagueModule.bots] : []), ...(cupModule ? [cupModule.bestPlay] : []), ...(judge ? [judge] : [])], start: startComputeProcess, log: (line) => console.error(line) });
 compute.start();
 
 const server = createHealthHttpServer({
@@ -927,8 +930,7 @@ const server = createHealthHttpServer({
             updates: { service: updates, history: async () => releaseNotes?.history() ?? [] },
             switches: {
               service: switches,
-              // No review is made on the server yet, so none waits.
-              busy: () => ({ connections: social.connections(), queue: 0, load: loadavg()[0]! / availableParallelism() })
+              busy: () => ({ connections: social.connections(), queue: judge?.waiting() ?? 0, load: loadavg()[0]! / availableParallelism() })
             },
             webOrigins: config.admin.webOrigins,
             clock,

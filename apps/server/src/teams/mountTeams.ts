@@ -5,7 +5,8 @@ import { startWakeLoop } from "../cup/wakeLoop.js";
 import type { SocialHub } from "../social/SocialHub.js";
 import { TeamChatStore } from "../storage/TeamChatStore.js";
 import { lastSight, TeamStore, type Farewell, type Presence } from "../storage/TeamStore.js";
-import { utcDayKey } from "../time/utcDay.js";
+import { VerdictStore } from "../storage/VerdictStore.js";
+import { DAY_MS, utcDayKey } from "../time/utcDay.js";
 import { Crests, drawCrest, type CrestStore } from "./crestImage.js";
 import { LeaderMails, type LeaderMailOptions } from "./leaderMail.js";
 import { absentSince, type ServerStart } from "./nextLeader.js";
@@ -56,6 +57,8 @@ export interface MountTeamsOptions extends Omit<TeamServiceOptions, "crests" | "
 const ROUND_MS = 60_000;
 /** Nobody waits until the result of a game is written: so long after a day it can still come. */
 const RESULTS_LATE_MS = 2 * 60_000;
+/** So long a player can read what the Match Analyst found in a game of theirs. The numbers of the game stay. */
+const FINDINGS_KEPT_MS = 30 * DAY_MS;
 
 /** Teams, as the server runs them. To be called before anybody can come (`TeamService.start`). */
 export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModule> {
@@ -78,6 +81,7 @@ export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModul
   const rounds = new Rounds({
     store,
     chat: lines,
+    verdicts: new VerdictStore(db),
     service,
     mails: options.leaderMail && new LeaderMails({ ...options.leaderMail, store, clock, log }),
     tell,
@@ -115,6 +119,7 @@ export async function mountTeams(options: MountTeamsOptions): Promise<TeamsModul
 interface RoundsOptions extends Pick<TeamServiceOptions, "arePayoutsOn" | "isCrystalOn" | "onBalance" | "tell"> {
   readonly store: TeamStore;
   readonly chat: TeamChatStore;
+  readonly verdicts: Pick<VerdictStore, "forgetFindings">;
   readonly service: Pick<TeamService, "checkLeader">;
   readonly worn: Pick<WornCrests, "missed" | "look">;
   readonly mails: LeaderMails | undefined;
@@ -133,11 +138,13 @@ class Rounds {
   private isStopped = false;
   private readonly leaders: OnceADay;
   private readonly oldLines: OnceADay;
+  private readonly oldFindings: OnceADay;
 
   constructor(private readonly options: RoundsOptions) {
-    const { store, chat, service, clock } = options;
+    const { store, chat, verdicts, service, clock } = options;
     this.leaders = new OnceADay(() => store.openTeams(), (teamId) => service.checkLeader(teamId));
     this.oldLines = new OnceADay(() => chat.withOldLines(clock()), (teamId) => chat.forgetOldLines(teamId, clock()));
+    this.oldFindings = new OnceADay(async () => ["all"], () => verdicts.forgetFindings(clock() - FINDINGS_KEPT_MS));
   }
 
   stop(): void {
@@ -164,6 +171,8 @@ class Rounds {
     const today = utcDayKey(clock());
     await this.each("looking who leads", async () => (isAwayKnown() ? this.leaders.due(today) : []), (teamId) => this.leaders.do(teamId));
     await this.each("forgetting old lines", () => this.oldLines.due(today), (teamId) => this.oldLines.do(teamId));
+    // Not of the teams, but this is the loop that has what is due once a day.
+    await this.each("forgetting old findings of the Analyst", () => this.oldFindings.due(today), (all) => this.oldFindings.do(all));
     await this.each("looking again what crest is worn", async () => worn.missed(), (teamId) => worn.look(teamId));
     // Last, for they wait for another service: all else of this round is done by then.
     if (mails !== undefined && isAwayKnown()) await this.each("looking which leaders are to be written to", () => mails.due(), (teamId) => mails.write(teamId));
@@ -197,23 +206,23 @@ class Rounds {
   }
 }
 
-/** What is done once a day for each of the teams `findAll` finds then. Those whose turn has not come yet, or for which it failed, stay due. */
+/** What is done once a day for each of the teams, or whatever else, that `findAll` finds then. Those whose turn has not come yet, or for which it failed, stay due. */
 class OnceADay {
   private foundOn = "";
   private readonly left = new Set<string>();
 
-  constructor(private readonly findAll: () => Promise<readonly string[]>, private readonly deed: (teamId: string) => Promise<unknown>) {}
+  constructor(private readonly findAll: () => Promise<readonly string[]>, private readonly deed: (one: string) => Promise<unknown>) {}
 
   async due(today: string): Promise<readonly string[]> {
     if (this.foundOn !== today) {
-      (await this.findAll()).forEach((teamId) => this.left.add(teamId));
+      (await this.findAll()).forEach((one) => this.left.add(one));
       this.foundOn = today;
     }
     return [...this.left];
   }
 
-  async do(teamId: string): Promise<void> {
-    await this.deed(teamId);
-    this.left.delete(teamId);
+  async do(one: string): Promise<void> {
+    await this.deed(one);
+    this.left.delete(one);
   }
 }

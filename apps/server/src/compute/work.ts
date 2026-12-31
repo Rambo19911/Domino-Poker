@@ -1,5 +1,7 @@
 import { botChooser } from "@domino-poker/analyst/bots";
+import { choicesOf, type BidAnalysis, type MoveAnalysis } from "@domino-poker/analyst/gameAnalysis";
 import { reviewOfPerson } from "@domino-poker/analyst/playedRound";
+import { judgeBid, judgeMove } from "@domino-poker/analyst/reviewEngine";
 import { roundsOf } from "@domino-poker/analyst/rounds";
 import { judgeRound } from "@domino-poker/analyst/roundVerdict";
 import { autoChooser, playToEnd } from "@domino-poker/core/multiplayer";
@@ -27,5 +29,16 @@ const WORK: { readonly [Kind in JobKind]: (given: Jobs[Kind]["given"], pause: ()
       found.push({ seat, ...verdict, points: roundsOf(review)[0]?.end?.points ?? 0 });
     }
     return found;
+  },
+  async review({ review, round }, pause) {
+    const bids: BidAnalysis[] = [];
+    const moves: MoveAnalysis[] = [];
+    for (const choice of choicesOf(review)) {
+      if ((choice.kind === "bid" ? choice : review.decisions[choice.index]!).round !== round) continue;
+      if (choice.kind === "bid") bids.push(judgeBid(review, round, "deep"));
+      else moves.push(judgeMove(review, choice.index, "deep"));
+      await pause();
+    }
+    return { bids, moves };
   }
 };
