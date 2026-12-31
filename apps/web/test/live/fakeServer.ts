@@ -41,6 +41,11 @@ export class FakeSocket implements ClientSocket {
   cupSent(): { readonly type: string; readonly [key: string]: unknown }[] {
     return this.sent.filter((frame) => frame.type.startsWith("CUP_"));
   }
+
+  /** The same of the league. */
+  leagueSent(): { readonly type: string; readonly [key: string]: unknown }[] {
+    return this.sent.filter((frame) => frame.type.startsWith("LEAGUE_"));
+  }
 }
 
 /** The app's connection with real game clients over fake sockets; timers wait until the test runs them. */
@@ -63,6 +68,7 @@ export function fakeConnection() {
       onView: hooks.onView,
       onCupFrame: hooks.onCupFrame,
       onClassicFrame: hooks.onClassicFrame,
+      onLeagueFrame: hooks.onLeagueFrame,
       onSocialFrame: hooks.onSocialFrame,
       onHintResponse: hooks.onHintResponse,
       onReaction: hooks.onReaction,

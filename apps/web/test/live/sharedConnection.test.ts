@@ -118,6 +118,30 @@ describe("one connection for the whole app", () => {
     expect(last().sent.at(-1)).toEqual({ type: "CLASSIC_LIST_SUBSCRIBE" });
   });
 
+  it("hands the league its frames and nobody else, and sends the league's on the socket of the moment", () => {
+    const { connection, last } = harness();
+    const frames: unknown[] = [];
+    const others: unknown[] = [];
+    const stop = connection.onLeagueFrame((frame) => frames.push(frame));
+    connection.onCupFrame((frame) => others.push(frame));
+    connection.onClassicFrame((frame) => others.push(frame));
+    connection.onSocialFrame((frame) => others.push(frame));
+    expect(connection.sendLeague({ type: "LEAGUE_LEAVE" })).toBe(false);
+    connection.hold("league");
+    last().up();
+    const before = connection.gameView();
+
+    const over = { type: "LEAGUE_OVER", day: "20261231", points: 5 };
+    last().emit(over);
+    expect(connection.sendLeague({ type: "LEAGUE_LEAVE" })).toBe(true);
+    expect(last().sent.at(-1)).toEqual({ type: "LEAGUE_LEAVE" });
+    stop();
+    last().emit(over);
+    expect(frames).toEqual([over]);
+    expect(others).toEqual([]);
+    expect(connection.gameView()).toBe(before);
+  });
+
   it("hands on nothing more from a socket it let go of when the account changed", () => {
     const { connection, sockets } = harness();
     const cupFrames: unknown[] = [];

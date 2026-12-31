@@ -6,7 +6,7 @@ import { browserClient } from "../../lib/live/browserConnection";
 
 import { StubSocket, stubSockets } from "./stubSocket";
 
-const hooks = { onView: () => undefined, onCupFrame: () => undefined, onClassicFrame: () => undefined, onSocialFrame: () => undefined, onHintResponse: () => undefined, onReaction: () => undefined, onServerRestart: () => undefined };
+const hooks = { onView: () => undefined, onCupFrame: () => undefined, onClassicFrame: () => undefined, onLeagueFrame: () => undefined, onSocialFrame: () => undefined, onHintResponse: () => undefined, onReaction: () => undefined, onServerRestart: () => undefined };
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -22,7 +22,7 @@ describe("the browser's game client", () => {
     client.connect();
     StubSocket.last.fire("open");
 
-    expect(StubSocket.last.sent[0]).toMatchObject({ type: "HELLO", authToken: "account-token", reconnectToken: "kept-token" });
+    expect(StubSocket.last.sent[0]).toMatchObject({ type: "HELLO", authToken: "account-token", reconnectToken: "kept-token", capabilities: expect.arrayContaining(["league1"]) });
     StubSocket.last.fire("message", { data: JSON.stringify({ type: "WELCOME", sessionId: "s", playerId: "p", displayId: "#1", reconnectToken: "new-token", serverNow: 1 }) });
     expect(window.localStorage.getItem("domino-poker-reconnect-token")).toBe("new-token");
     client.close();

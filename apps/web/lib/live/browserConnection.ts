@@ -1,4 +1,4 @@
-import { classic, cup } from "@domino-poker/shared";
+import { classic, cup, league } from "@domino-poker/shared";
 
 import { CLASSIC_ON } from "../classic/classicSwitch";
 import { CUP_ON } from "../cup/cupSwitch";
@@ -16,9 +16,10 @@ const RECONNECT_TOKEN_KEY = "domino-poker-reconnect-token";
 
 /**
  * The game client of one session in this browser: the browser's socket, this
- * browser's client id and reconnect token, and the capabilities of the cup, of
- * Classic Domino and of All Fives when the client was built with them on. All are
- * named from the socket's start, so going between their screens never restarts it.
+ * browser's client id and reconnect token, and the capabilities of the league, and
+ * of the cup, of Classic Domino and of All Fives when the client was built with them
+ * on. All are named from the socket's start, so going between their screens never
+ * restarts it.
  */
 export const browserClient: ClientFactory = (hooks, token) =>
   new MultiplayerClient({
@@ -32,6 +33,7 @@ export const browserClient: ClientFactory = (hooks, token) =>
     onReaction: hooks.onReaction,
     onCupFrame: hooks.onCupFrame,
     onClassicFrame: hooks.onClassicFrame,
+    onLeagueFrame: hooks.onLeagueFrame,
     onServerRestart: hooks.onServerRestart,
     ...capabilitiesOf(CUP_ON, CLASSIC_ON, FIVES_ON),
     getReconnectToken: () => readLocalStorage(RECONNECT_TOKEN_KEY) ?? undefined,
@@ -41,10 +43,9 @@ export const browserClient: ClientFactory = (hooks, token) =>
     getAuthToken: () => token ?? undefined
   });
 
-/** What HELLO names: the capabilities of the cup, of Classic and of All Fives, each only when the build has it on; nothing when none is. */
-export function capabilitiesOf(cupOn: boolean, classicOn: boolean, fivesOn: boolean): { readonly capabilities?: readonly string[] } {
-  const named = [...(cupOn ? [cup.CUP_CAPABILITY] : []), ...(classicOn ? [classic.CLASSIC_CAPABILITY] : []), ...(fivesOn ? [classic.FIVES_CAPABILITY] : [])];
-  return named.length === 0 ? {} : { capabilities: named };
+/** What HELLO names: the capability of the league, and those of the cup, of Classic and of All Fives, each only when the build has it on. */
+export function capabilitiesOf(cupOn: boolean, classicOn: boolean, fivesOn: boolean): { readonly capabilities: readonly string[] } {
+  return { capabilities: [...(cupOn ? [cup.CUP_CAPABILITY] : []), ...(classicOn ? [classic.CLASSIC_CAPABILITY] : []), ...(fivesOn ? [classic.FIVES_CAPABILITY] : []), league.LEAGUE_CAPABILITY] };
 }
 
 export function createBrowserConnection(): SharedConnection {

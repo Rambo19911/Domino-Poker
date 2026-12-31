@@ -68,6 +68,12 @@ const fake = vi.hoisted(() => ({
   fives: false,
   /** The connection's link changes. */
   link: (_link: string): void => undefined,
+  /** What the page sends of the league, what it hears on the games' line, and for whom that is held. */
+  sendLeague: vi.fn(),
+  leagueFrame: (_frame: object): void => undefined,
+  classicFrame: (_frame: object): void => undefined,
+  cupFrame: (_frame: object): void => undefined,
+  holds: [] as string[],
   /** The multiplayer room the player is in, as the games' socket tells it. */
   room: undefined as object | undefined,
   wantReload: vi.fn(),
@@ -153,8 +159,26 @@ vi.mock("../lib/live/browserConnection", () => ({
       fake.link = listener;
       return () => undefined;
     },
+    link: () => "open",
+    hold: (holder: string) => {
+      fake.holds.push(holder);
+      return () => void fake.holds.splice(fake.holds.indexOf(holder), 1);
+    },
+    sendLeague: fake.sendLeague,
+    onLeagueFrame: (listener: (frame: object) => void) => {
+      fake.leagueFrame = listener;
+      return () => undefined;
+    },
+    onClassicFrame: (listener: (frame: object) => void) => {
+      fake.classicFrame = listener;
+      return () => undefined;
+    },
+    onCupFrame: (listener: (frame: object) => void) => {
+      fake.cupFrame = listener;
+      return () => undefined;
+    },
     onGameView: () => () => undefined,
-    gameView: () => ({ lastError: { code: "PROTOCOL_VERSION_MISMATCH", message: "" }, room: fake.room, identity: { displayId: "Marta" } })
+    gameView: () => ({ lastError: { code: "PROTOCOL_VERSION_MISMATCH", message: "" }, room: fake.room, game: {}, identity: { displayId: "Marta" } })
   })
 }));
 vi.mock("../lib/cup/useCup", async (original) => {
@@ -353,6 +377,9 @@ import { getAppStrings } from "../lib/i18n";
 import { useEarnedTitle, useLoadout } from "../lib/store/LoadoutContext";
 import type { LobbyClassic } from "../lib/shell/useClassicStack";
 import { useSocial } from "../lib/social/useSocial";
+import { roomFrame } from "./classic/rooms/frames";
+import { seatFrame } from "./cup/table/messages";
+import { tableFrame } from "./league/leagueServer";
 import { StubSocket, stubSockets } from "./live/stubSocket";
 import { PUBLIC_KEY } from "./publicKey";
 
@@ -414,6 +441,8 @@ beforeEach(() => {
   fake.fives = false;
   fake.cup = undefined;
   fake.room = undefined;
+  fake.holds = [];
+  fake.sendLeague.mockReturnValue(true);
   fake.look = {};
   fake.switchedOff = [];
   window.localStorage.clear();
@@ -1554,6 +1583,86 @@ describe("a friend calls the player to their table", () => {
     expect(notice()?.getAttribute("data-place")).toBe("lobby");
     await press("play");
     await waitFor(() => expect(notice()).toBeNull());
+  });
+});
+
+describe("the league's table", () => {
+  const KEPT = "domino-poker-screen";
+  const sent = () => fake.sendLeague.mock.calls.map(([frame]: { type: string }[]) => frame!.type);
+  const tell = (frame: object) => act(async () => fake.leagueFrame(frame));
+  /** The page is loaded in a tab that was at the table, whose game has some time left. */
+  const loadedThere = async (auth: FakeAuth = SIGNED_IN, left = 60_000) => {
+    window.sessionStorage.setItem(KEPT, `league-table ${Date.now() + left}`);
+    return mount(auth);
+  };
+
+  it("is come back to by a page that is loaded again in the middle of a game, as often as it is", async () => {
+    await loadedThere();
+    expect(screen.queryByTestId("screen")).toBeNull();
+    expect(fake.holds).toEqual(["league"]);
+    expect(sent()).toEqual(["LEAGUE_OPEN"]);
+    expect(reloadGate.isOpen()).toBe(true);
+
+    window.sessionStorage.clear();
+    await tell({ ...tableFrame({ currentRound: 3 }), serverNow: 1_000, dayEndsAt: 61_000 });
+    const kept = window.sessionStorage.getItem(KEPT);
+    cleanup();
+    expect(fake.holds).toEqual([]);
+    window.sessionStorage.setItem(KEPT, String(kept));
+    await mount(SIGNED_IN);
+    expect(fake.holds).toEqual(["league"]);
+  });
+
+  it("is not come back to once the day of its game is over, which would begin another", async () => {
+    await loadedThere(SIGNED_IN, -1);
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(sent()).toEqual([]);
+  });
+
+  it("waits until it is known who the player is, and is left when that is nobody", async () => {
+    const page = await loadedThere({ ...SIGNED_IN, status: "loading", token: null });
+    expect(fake.holds).toEqual([]);
+    expect(screen.queryByTestId("screen")).toBeNull();
+    await page.become(SIGNED_IN);
+    expect(fake.holds).toEqual(["league"]);
+
+    await page.become(GUEST);
+    expect(shown().dataset.screen).toBe("lobby");
+    expect(fake.holds).toEqual([]);
+    expect(window.sessionStorage.getItem(KEPT)).toBe("lobby");
+  });
+
+  it("gives way to another table of the player's: a room of Domino Poker, of Classic Domino, a table of the cup", async () => {
+    fake.classic = true;
+    fake.fives = true;
+    fake.room = { status: "WAITING", seats: [{ kind: "human", displayId: "Marta" }] };
+    await loadedThere();
+    expect(shown().dataset.screen).toBe("mp-lobby");
+    expect(sent().at(-1)).toBe("LEAGUE_LEAVE");
+    expect(fake.holds).toEqual([]);
+    expect(window.sessionStorage.getItem(KEPT)).toBe("mp-lobby");
+    cleanup();
+
+    fake.room = undefined;
+    await loadedThere();
+    await act(async () => {
+      fake.leagueFrame(tableFrame());
+      fake.classicFrame(roomFrame({ rules: "fives" }));
+    });
+    await settle();
+    expect(window.sessionStorage.getItem(KEPT)).toBe("lobby");
+    expect(shown().dataset).toMatchObject({ screen: "classic-rooms", game: "fives" });
+    expect(fake.holds).toEqual([]);
+    cleanup();
+    window.history.replaceState(null, "", "/");
+    window.localStorage.clear();
+
+    await loadedThere();
+    fake.table = { kind: "table", shown: "seat" };
+    await act(async () => fake.cupFrame(seatFrame()));
+    await settle();
+    expect(shown().dataset.screen).toBe("cup-table");
+    expect(fake.holds).toEqual([]);
   });
 });
 

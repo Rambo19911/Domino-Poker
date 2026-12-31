@@ -1,6 +1,7 @@
 import {
   classic,
   cup,
+  league,
   parseServerEvent,
   PROTOCOL_VERSION,
   social,
@@ -115,6 +116,8 @@ export interface MultiplayerClientOptions {
   readonly onCupFrame?: (frame: unknown) => void;
   /** Every frame whose type starts with `CLASSIC_`, as JSON, the same way: Classic Domino's reader checks them. */
   readonly onClassicFrame?: (frame: unknown) => void;
+  /** Every frame whose type starts with `LEAGUE_`, as JSON, the same way: the weekly league's reader checks them. */
+  readonly onLeagueFrame?: (frame: unknown) => void;
   /** Every frame whose type starts with `SOCIAL_`, as JSON, the same way: the social line's reader checks them. */
   readonly onSocialFrame?: (frame: unknown) => void;
 }
@@ -126,6 +129,7 @@ export type CupClientFrame = cup.LiveClientMessage | cup.TableClientMessage;
 const EXTENSIONS = [
   [cup.CUP_MESSAGE_PREFIX, "onCupFrame"],
   [classic.CLASSIC_MESSAGE_PREFIX, "onClassicFrame"],
+  [league.LEAGUE_MESSAGE_PREFIX, "onLeagueFrame"],
   [social.SOCIAL_MESSAGE_PREFIX, "onSocialFrame"]
 ] as const;
 
@@ -219,7 +223,7 @@ function goneRoom(event: ServerEvent, request: SnapshotRequest | undefined, view
 }
 
 /** A finished game's room is always gone on the server, and its result stays until the player closes it. */
-function isInGoingRoom(view: ClientView): boolean {
+export function isInGoingRoom(view: ClientView): boolean {
   return isSeated(view) && view.game.snapshot?.phase !== "gameEnd";
 }
 
@@ -432,6 +436,11 @@ export class MultiplayerClient {
     return this.sendWelcomed(frame);
   }
 
+  /** Sends a frame of the weekly league, as `sendCup` does. */
+  sendLeague(frame: league.ClientMessage): boolean {
+    return this.sendWelcomed(frame);
+  }
+
   /** Reacts at the table the player sits at. False when it could not go, as `sendCup`. */
   sendReaction(reactionId: ReactionId): boolean {
     return this.sendWelcomed({ type: "SEND_REACTION", reactionId });
@@ -444,7 +453,7 @@ export class MultiplayerClient {
     return gone;
   }
 
-  private sendWelcomed(frame: CupClientFrame | classic.ClassicClientMessage | Extract<ClientMessage, { type: "SEND_CHAT" | "SEND_REACTION" | "SEND_GIFT" | "OPEN_EYE" }>): boolean {
+  private sendWelcomed(frame: CupClientFrame | classic.ClassicClientMessage | league.ClientMessage | Extract<ClientMessage, { type: "SEND_CHAT" | "SEND_REACTION" | "SEND_GIFT" | "OPEN_EYE" }>): boolean {
     if (!this.socket || !this.socketOpen || !this.welcomed) return false;
     this.socket.send(JSON.stringify(frame));
     return true;
@@ -505,7 +514,7 @@ export class MultiplayerClient {
     } catch {
       return;
     }
-    // The frames of the cup, of Classic and of the social line are not the game's events: they go to their own reader.
+    // The frames of the cup, of Classic, of the league and of the social line are not the game's events: they go to their own reader.
     const extension = extensionOf(json, this.options);
     if (extension !== null) {
       extension(json);

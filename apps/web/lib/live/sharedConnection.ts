@@ -1,4 +1,4 @@
-import type { classic, HintDeniedEvent, HintGrantedEvent, ReactionId } from "@domino-poker/shared";
+import type { classic, HintDeniedEvent, HintGrantedEvent, league, ReactionId } from "@domino-poker/shared";
 
 import { initialClientView, type ClientView } from "../mp/clientView";
 import type { CupClientFrame, MultiplayerClient } from "../mp/MultiplayerClient";
@@ -11,6 +11,7 @@ import type { ReactionNews } from "../reactions/news";
  * - `game`: the multiplayer lobby and its tables, while that screen is shown.
  * - `cup`: the Weekly Cup, while its layer is open or its account is in play.
  * - `classic`: Classic Domino's rooms, while its lobby or a table of it is shown.
+ * - `league`: the weekly league, while its player is at its table (`lib/league/`).
  *
  * and, while somebody is signed in, another one with `social` as its only holder
  * (`lib/social/`). Nothing that happens to that one reaches a game.
@@ -21,10 +22,10 @@ import type { ReactionNews } from "../reactions/news";
  * the game's session end and the next visit begins with a fresh view, as when
  * the game had a socket of its own. A new account starts it afresh as well.
  *
- * Every frame of the cup goes to the cup's listeners, and every frame of
- * Classic to Classic's; the game never sees one.
+ * Every frame of the cup goes to the cup's listeners, every frame of Classic to
+ * Classic's and every frame of the league to the league's; the game never sees one.
  */
-export type ConnectionHolder = "game" | "cup" | "classic" | "social";
+export type ConnectionHolder = "game" | "cup" | "classic" | "league" | "social";
 
 /**
  * What a holder needs to know of the socket.
@@ -42,6 +43,7 @@ export interface ConnectionHooks {
   readonly onView: (view: ClientView) => void;
   readonly onCupFrame: (frame: unknown) => void;
   readonly onClassicFrame: (frame: unknown) => void;
+  readonly onLeagueFrame: (frame: unknown) => void;
   readonly onSocialFrame: (frame: unknown) => void;
   readonly onHintResponse: (event: HintGrantedEvent | HintDeniedEvent) => void;
   readonly onReaction: (news: ReactionNews) => void;
@@ -77,6 +79,7 @@ export class SharedConnection {
   private readonly linkListeners = new Set<Listener<LinkState>>();
   private readonly frameListeners = new Set<Listener<unknown>>();
   private readonly classicListeners = new Set<Listener<unknown>>();
+  private readonly leagueListeners = new Set<Listener<unknown>>();
   private readonly socialListeners = new Set<Listener<unknown>>();
   private readonly hintListeners = new Set<Listener<HintGrantedEvent | HintDeniedEvent>>();
   private readonly reactionListeners = new Set<Listener<ReactionNews>>();
@@ -153,6 +156,14 @@ export class SharedConnection {
     return subscribe(this.classicListeners, listener);
   }
 
+  sendLeague(frame: league.ClientMessage): boolean {
+    return this.client?.sendLeague(frame) ?? false;
+  }
+
+  onLeagueFrame(listener: Listener<unknown>): () => void {
+    return subscribe(this.leagueListeners, listener);
+  }
+
   onSocialFrame(listener: Listener<unknown>): () => void {
     return subscribe(this.socialListeners, listener);
   }
@@ -198,6 +209,7 @@ export class SharedConnection {
         onView: own((view: ClientView) => this.setView(view)),
         onCupFrame: own((frame: unknown) => this.frameListeners.forEach((listener) => listener(frame))),
         onClassicFrame: own((frame: unknown) => this.classicListeners.forEach((listener) => listener(frame))),
+        onLeagueFrame: own((frame: unknown) => this.leagueListeners.forEach((listener) => listener(frame))),
         onSocialFrame: own((frame: unknown) => this.socialListeners.forEach((listener) => listener(frame))),
         onHintResponse: own((event: HintGrantedEvent | HintDeniedEvent) => this.hintListeners.forEach((listener) => listener(event))),
         onReaction: own((news: ReactionNews) => this.reactionListeners.forEach((listener) => listener(news))),

@@ -28,7 +28,11 @@ import { LiveConnectionProvider, useLiveConnection } from "../lib/live/LiveConne
 import { startGlassSettings } from "../lib/glass/settings";
 import { startLiquidGlass } from "../lib/glass/liquidGlass";
 import { hasEyeNow } from "../lib/sp/eyeOwner";
+import type { OtherTable } from "../lib/league/gameState";
+import { isTableKept, keptTable } from "../lib/league/keptTable";
+import { useLeagueGame } from "../lib/league/useLeagueGame";
 import { apiSpStart } from "../lib/sp/spReward";
+import type { LobbyGame } from "../lib/classic/lobbyGame";
 import type { AppStrings, Locale } from "../lib/i18n";
 import { useAccountTheme } from "../lib/shell/useAccountTheme";
 import { useBotDifficulty, type ShellDifficulty } from "../lib/shell/useBotDifficulty";
@@ -90,7 +94,7 @@ const ClassicRoomsScreen = dynamic(
 const CODE_AHEAD: CodeAhead = { game: loadGame, teams: () => Promise.all([import("./teams/TeamsLayer"), import("../lib/teams/newsTexts")]) };
 
 /** The screens the player moves between. */
-type AppScreen = "lobby" | "game" | "mp-lobby" | Shown<"pyramid">;
+type AppScreen = "lobby" | "game" | "mp-lobby" | "league-table" | Shown<"pyramid">;
 
 const defaultRoundCount = 7;
 
@@ -175,10 +179,11 @@ function AppScreens({ auth, onTheWay }: { readonly auth: UseAuthUser; readonly o
 
   // Pēc refresh atgriežamies MP lobby, ja lietotājs tur bija — tad MultiplayerLobby
   // mountējas, MP klients pārsavienojas, un serveris atjauno istabu/spēli (9.2).
+  // To the league's table likewise.
   useEffect(() => {
-    if (readSessionStorage(screenStorageKey) === "mp-lobby") {
-      setScreen("mp-lobby");
-    }
+    const kept = readSessionStorage(screenStorageKey);
+    if (kept === "mp-lobby") setScreen("mp-lobby");
+    else if (isTableKept(kept, Date.now())) setScreen("league-table");
   }, []);
 
   // Fāze 3: atgriežoties galvenajā lobby (piem. pēc MP spēles), pārlādē profila
@@ -282,10 +287,24 @@ function AppScreens({ auth, onTheWay }: { readonly auth: UseAuthUser; readonly o
     setScreen("lobby");
   };
 
+  /** To the screen where the tables of a game are. */
+  const openRooms = (game: LobbyGame): void => (game === "poker" ? enterMultiplayer() : classic.lobby?.onOpenRooms(game));
+
+  /** The league's game waits, so its table is left for any other. */
+  const leaveLeague = (to: OtherTable | null): void => {
+    writeSessionStorage(screenStorageKey, "lobby");
+    setScreen("lobby");
+    // The cup shows the table of its player over the lobby by itself.
+    if (to !== null && to !== "cup") openRooms(to);
+  };
+  const league = useLeagueGame(screen === "league-table", auth, leaveLeague);
+  const leagueKept = keptTable(league.state);
+  useEffect(() => {
+    if (leagueKept !== null) writeSessionStorage(screenStorageKey, leagueKept);
+  }, [leagueKept]);
+
   // Who comes to a friend's table goes on to the screen of its game by themselves, unless they play somewhere already.
-  const { isAtOther, canAsk, onRoomsSeat } = useWayToTable(invite, { screen: shown.kind, account: auth.status, cup: cupStack.cup.data }, (game) =>
-    game === "poker" ? enterMultiplayer() : classic.lobby?.onOpenRooms(game)
-  );
+  const { isAtOther, canAsk, onRoomsSeat } = useWayToTable(invite, { screen: shown.kind, account: auth.status, cup: cupStack.cup.data }, openRooms);
   const { onSeated: tellSeat } = classic;
   const onClassicSeat = useCallback<typeof tellSeat>(
     (seated, rules) => {
@@ -397,9 +416,9 @@ function AppScreens({ auth, onTheWay }: { readonly auth: UseAuthUser; readonly o
 /** The screens that live on the socket: a server with another protocol leaves nothing of them to lose. */
 const ON_THE_SOCKET: ReadonlySet<ScreenKind> = new Set(["mp-lobby", "classic-rooms", "cup-table"]);
 
-/** Whether the page may be loaded again at this screen (see `reloadGate`). */
+/** Whether the page may be loaded again at this screen (see `reloadGate`). The league's server keeps every move, and the page comes back to its table. */
 function reloadPlace(shown: Shown, mismatch: boolean): Place {
-  return shown.kind === "lobby" || isDayGame(shown) || (mismatch && ON_THE_SOCKET.has(shown.kind)) ? "free" : "busy";
+  return shown.kind === "lobby" || shown.kind === "league-table" || isDayGame(shown) || (mismatch && ON_THE_SOCKET.has(shown.kind)) ? "free" : "busy";
 }
 
 /** The day's pyramid, whose every move is saved. Practice, and the day's once more after its result, are kept nowhere. */
@@ -460,6 +479,8 @@ interface ScreenParams {
   readonly reset: { readonly token: string };
   readonly "mp-lobby": object;
   readonly game: object;
+  /** The day's game of the weekly league. */
+  readonly "league-table": object;
   /** A cup table, shown in place of the lobby. */
   readonly "cup-table": object;
   /** A confirmed match of Classic Domino or All Fives against bots at its table, in place of the lobby (see `useClassicStack`). */
@@ -507,6 +528,8 @@ const SCREENS: { readonly [K in ScreenKind]: (screen: Shown<K>, app: ScreenProps
     />
   ),
   game: (_screen, app) => singlePlayerGame(app),
+  // Nothing leads here yet, and nothing is drawn: the page holds the game, and that is all.
+  "league-table": () => null,
   "cup-table": (_screen, app) => (
     <CupTableScreen
       api={app.cupStack.cupTable}
