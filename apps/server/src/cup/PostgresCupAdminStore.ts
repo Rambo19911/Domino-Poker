@@ -59,6 +59,7 @@ export class PostgresCupAdminStore implements CupAdminStore {
         [cupId]
       );
       if (found.rows[0] === undefined) {
+        await client.query("COMMIT");
         return undefined;
       }
       const row = found.rows[0] as unknown;

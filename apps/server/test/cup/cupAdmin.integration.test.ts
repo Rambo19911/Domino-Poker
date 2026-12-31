@@ -193,6 +193,8 @@ describeIfPostgres("Weekly Cup: the admin's view and actions (real PostgreSQL, r
       expect(await act(action, {}, "cup-1999-W01")).toEqual({ status: 404, body: { error: "cup_not_found" } });
     }
     expect(await act("cancel", { note: "test" }, "cup-1999-W01")).toEqual({ status: 404, body: { error: "cup_not_found" } });
+    // A transaction that has read the cups holds them until it ends, and its connection is given to the next who writes.
+    await expect.poll(() => world.rows("SELECT mode FROM pg_locks WHERE relation = 'cups'::regclass"), { message: "transactions left open" }).toEqual([]);
   });
 
   it("never sends a field its schema does not name: an answer with one more is refused whole", async () => {
