@@ -7,6 +7,7 @@ import type { SaidTexts } from "../chat/SaidTexts.js";
 import type { ClassicMode } from "../config.js";
 import { failureKind } from "../cup/failureKind.js";
 import { startWakeLoop } from "../cup/wakeLoop.js";
+import type { SatTogether } from "../letters/meetings.js";
 import type { ExtensionLink, GatewayExtension } from "../net/GatewayExtension.js";
 import type { GiftTill } from "../reactions/GiftTill.js";
 import { isPostgresDatabaseUrl } from "../storage/index.js";
@@ -74,6 +75,8 @@ export interface MountClassicOptions {
   readonly listLooks?: ListLooks | undefined;
   /** Who plays with Lightning; without it nobody does. */
   readonly lightningOwners?: LightningOwners | undefined;
+  /** Told who plays a match, as it starts and at its end; without it nobody is. */
+  readonly satTogether?: SatTogether | undefined;
   /** Where gifts are paid for, one for every game of the server; without it nobody has coins for one. */
   readonly gifts?: GiftTill | undefined;
   /** The routes' CORS origins, as the other routes'. */
@@ -111,6 +114,7 @@ export function mountClassic(options: MountClassicOptions): ClassicModule | unde
     chatFilter: options.chatFilter,
     said: options.said,
     lightningOwners: options.lightningOwners,
+    satTogether: options.satTogether,
     listOwned: (userId) => wallet.listOwnedItems(userId),
     gifts: options.gifts,
     busyElsewhere: options.busyElsewhere,

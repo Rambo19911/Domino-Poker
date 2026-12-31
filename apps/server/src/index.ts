@@ -57,6 +57,7 @@ import { DisplayIdRegistry } from "./identity/DisplayIdRegistry.js";
 import { LeaderboardService } from "./leaderboard/LeaderboardService.js";
 import { createLeagueHandler } from "./league/leagueRoutes.js";
 import { mountLeague, serverClock } from "./league/mountLeague.js";
+import { meetings } from "./letters/meetings.js";
 import { CoreMessageRouter } from "./net/messageRouter.js";
 import { PostgresEventBus } from "./net/PostgresEventBus.js";
 import { WebSocketGateway } from "./net/WebSocketGateway.js";
@@ -108,7 +109,7 @@ import { TreeService } from "./daily/TreeService.js";
 import { WeeklyTaskService } from "./weekly/WeeklyTaskService.js";
 import { PlayerStatsService } from "./stats/PlayerStatsService.js";
 import { PostgresStorage } from "./storage/PostgresStorage.js";
-import { FriendStore, isPostgresDatabaseUrl, openStorage, PuzzleStore, SwitchStore, TeamChatStore, VerdictStore, type StoragePort } from "./storage/index.js";
+import { FriendStore, isPostgresDatabaseUrl, LetterStore, openStorage, PuzzleStore, SwitchStore, TeamChatStore, VerdictStore, type StoragePort } from "./storage/index.js";
 import type { ScriptRunner } from "./storage/script.js";
 import { SystemTurnTimerScheduler } from "./timers/SystemTurnTimerScheduler.js";
 import { lightningOwners } from "./store/lightning.js";
@@ -380,10 +381,12 @@ const adminGovernance =
 const playerStats = isPlayerStatsStore(storage)
   ? new PlayerStatsService({ store: storage })
   : undefined;
+// Who sat at a table with whom: whoever did may write to the other for a while. Every game with others at the table tells it.
+const satTogether = meetings({ store: new LetterStore(storage), isOn: () => switches.isOn("letters"), clock, log: (line) => console.error(line) });
 // MP servera-autoritatīvais bid-accuracy reģistrētājs (brālis OutcomeRecorder; istabas
 // īpašnieka dzīves cikla āķos). Uzkrāj no ROUND_RESULT.playerResults, persistē pie GAME_OVER.
 const mpStats = isPlayerStatsStore(storage)
-  ? new MpStatsRecorder({ store: storage, clock, onRecorded: (userId) => inviteBonuses?.look(userId) })
+  ? new MpStatsRecorder({ store: storage, clock, onRecorded: (userId) => inviteBonuses?.look(userId), satTogether })
   : undefined;
 // Dienas uzdevumi (atvasināts progress no player_game_results + ledger savākšana). Tikai
 // ar maku + stats-store (abi vajadzīgi); reģistrētiem lietotājiem, anonīmiem 401.
@@ -775,6 +778,7 @@ const cupModule = mountCup({
   loadoutOf: (link) => gateway.getSeatProfile(link.clientId)?.loadout,
   listLooks: loadouts?.listLooks,
   lightningOwners: whoOwnsLightning,
+  satTogether,
   eyeOwners: whoHasTheEye,
   // On both lines, as the coins of a team (`mountTeams`).
   onBalance: (userId, balance) => {
@@ -812,6 +816,7 @@ const classicModule = mountClassic({
   },
   listLooks: loadouts?.listLooks,
   lightningOwners: whoOwnsLightning,
+  satTogether,
   webOrigins: config.webOrigins,
   dev: config.nodeEnv !== "production",
   trustProxy: config.trustProxy

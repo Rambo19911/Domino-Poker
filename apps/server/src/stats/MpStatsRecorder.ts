@@ -1,5 +1,6 @@
 import type { MultiplayerEvent } from "@domino-poker/core/multiplayer";
 
+import type { SatTogether } from "../letters/meetings.js";
 import type { SequencedRoomEvent } from "../rooms/RoomEngine.js";
 import { isRatedMatch } from "../storage/OutcomeRecorder.js";
 import type { GameResultRecord, PlayedRound, PlayerStatsStore } from "../storage/PlayerStatsStore.js";
@@ -42,6 +43,8 @@ export interface MpStatsRecorderOptions {
   readonly onError?: (context: string, error: unknown) => void;
   /** A game of this account is in the database now. */
   readonly onRecorded?: ((userId: string) => void) | undefined;
+  /** Told of every table; without it nobody is. */
+  readonly satTogether?: SatTogether | undefined;
 }
 
 export class MpStatsRecorder {
@@ -49,12 +52,14 @@ export class MpStatsRecorder {
   private readonly clock: Clock;
   private readonly onError: (context: string, error: unknown) => void;
   private readonly onRecorded: ((userId: string) => void) | undefined;
+  private readonly satTogether: SatTogether;
   private readonly matches = new Map<string, MpMatchState>();
 
   constructor(options: MpStatsRecorderOptions) {
     this.store = options.store;
     this.clock = options.clock;
     this.onRecorded = options.onRecorded;
+    this.satTogether = options.satTogether ?? (() => undefined);
     this.onError =
       options.onError ??
       ((context, error) => {
@@ -73,6 +78,7 @@ export class MpStatsRecorder {
     // Nav reģistrētu cilvēku → nav ko ierakstīt (anonīmie nesaņem statistiku).
     if (humans.size === 0) return;
     this.matches.set(record.matchId, { humans, isRated: isRatedMatch(record.players), tallies: new Map(), countedRounds: new Set() });
+    this.satTogether([...humans.keys()]);
   }
 
   /**
@@ -115,6 +121,7 @@ export class MpStatsRecorder {
   gameOver(matchId: string, standings: readonly string[], away: readonly string[]): void {
     const state = this.matches.get(matchId);
     if (!state) return;
+    this.satTogether([...state.humans.keys()]);
     const now = this.clock();
     const placementByCoreId = new Map(standings.map((coreId, index) => [coreId, index + 1] as const));
     for (const [userId, corePlayerId] of state.humans) {

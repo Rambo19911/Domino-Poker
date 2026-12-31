@@ -13,7 +13,8 @@ export const SWITCHES = {
   crystalEye: "No new game is played with Crystal Eye; a game that has begun with it keeps it to its end",
   league: "Nobody can begin the day's game of the weekly league; one that has begun can be finished, weeks are still closed and their prizes given, and nobody goes down for a week in which this was off",
   analyst: "Nothing changes for them: their own browser looks over their games as always; the games of this week wait for the server's verdict until this is on again",
-  puzzles: "The tab Puzzles is gone from Daily Rewards, and no puzzle can be answered; what was answered stays, and a day that passes meanwhile is lost"
+  puzzles: "The tab Puzzles is gone from Daily Rewards, and no puzzle can be answered; what was answered stays, and a day that passes meanwhile is lost",
+  letters: "Nobody can write a letter to anybody or read one; what was written stays, and whoever sits at a table with others meanwhile has not met them for it"
 } as const;
 
 export type SwitchKey = keyof typeof SWITCHES;

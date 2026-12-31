@@ -5,6 +5,7 @@ import { classic, type CupTableChatErrorCode, type GiftRequest, type ReactionId 
 import type { SaidTexts } from "../chat/SaidTexts.js";
 import { TableChat } from "../chat/tableChat.js";
 import { failureKind } from "../cup/failureKind.js";
+import type { SatTogether } from "../letters/meetings.js";
 import type { ExtensionLink } from "../net/GatewayExtension.js";
 import { noGiftTill, type GiftTill } from "../reactions/GiftTill.js";
 import { TableGifts, type GiftSender, type GiftVerdict } from "../reactions/TableGifts.js";
@@ -72,6 +73,8 @@ export interface ClassicRoomsDeps {
   readonly said?: SaidTexts | undefined;
   /** Asked as a match starts; without it nobody plays with Lightning. */
   readonly lightningOwners?: LightningOwners | undefined;
+  /** Told who plays a match, as it starts and at its end; without it nobody is. */
+  readonly satTogether?: SatTogether | undefined;
   /** What an account owns, asked as it sends a sticker; without it nobody owns one. */
   readonly listOwned?: ((userId: string) => Promise<readonly string[]>) | undefined;
   /** Where gifts are paid for, one for every game of the server; without it nobody has coins for one. */
@@ -121,6 +124,9 @@ const mayHear = (link: ExtensionLink, { rules }: Pick<Room, "rules">): boolean =
 /** The accounts that play for the room's pot: each has paid a fee into it. */
 const accountsAtStake = (room: Room): readonly PlayerId[] =>
   room.state === "PLAYING" && room.pot > 0 ? room.seats.flatMap((seat) => (seat.kind === "human" && seat.player.registered ? [seat.player.id] : [])) : [];
+
+/** A guest and a bot have none. */
+const accountOf = (player: MatchPlayer): PlayerId | undefined => (player.kind === "human" && player.registered ? player.playerId : undefined);
 
 const frame = (message: classic.ClassicServerMessage): string => JSON.stringify(message);
 
@@ -544,19 +550,20 @@ export class ClassicRooms {
     await this.deps.money.begin({ matchId, roomId: cell.id, rules, seed, target, fee: cell.room.fee, pot: action.pot, entryIds: action.entryIds });
     const lightningSeats = await this.lightningSeatsOf(action.players);
     this.matches.start({ roomId: cell.id, matchId, rules, seed, target, players: action.players, ...(lightningSeats.length > 0 ? { lightningSeats } : {}) });
+    this.deps.satTogether?.(action.players.map(accountOf).filter((userId) => userId !== undefined));
     this.deps.log(`[classic] match ${matchId} started (pot ${action.pot})`);
   }
 
   /** A guest and a bot own nothing: only an account is asked about. */
   private async lightningSeatsOf(players: Seats<MatchPlayer>): Promise<readonly Seat[]> {
     const { lightningOwners } = this.deps;
-    const accounts = players.map((player) => (player.kind === "human" && player.registered ? player.playerId : undefined));
-    return lightningOwners === undefined ? [] : askLightningSeats(accounts, lightningOwners);
+    return lightningOwners === undefined ? [] : askLightningSeats(players.map(accountOf), lightningOwners);
   }
 
   /** The match's end in the books: its money, and with it its record if its table is here (J21: a match that ended normally). */
   private async settle(cell: RoomCell, settlement: MatchSettlement): Promise<void> {
     const record = this.matches.record(settlement.matchId, settlement.payouts);
+    this.deps.satTogether?.(record?.seats.flatMap((seat) => (seat.player === "human" ? [seat.userId] : [])) ?? []);
     await this.deps.money.settle(record === undefined ? settlement : { ...settlement, record });
     cell.matchEntries.delete(settlement.matchId);
     const paid = settlement.payouts.reduce((sum, payout) => sum + payout.amount, 0);

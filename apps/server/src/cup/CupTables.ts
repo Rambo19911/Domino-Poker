@@ -14,6 +14,7 @@ import {
 
 import type { PlayedRound } from "@domino-poker/analyst/playedRound";
 
+import type { SatTogether } from "../letters/meetings.js";
 import type { ExtensionLink, GatewayExtension } from "../net/GatewayExtension.js";
 import { noGiftTill, type GiftTill } from "../reactions/GiftTill.js";
 import { TableGifts, type GiftVerdict } from "../reactions/TableGifts.js";
@@ -110,6 +111,8 @@ export interface CupTablesDeps {
   readonly gifts?: GiftTill | undefined;
   /** What the connection's account wears; `undefined` until it is known. Left out, nobody's look is shown. */
   readonly loadoutOf?: (link: ExtensionLink) => PublicLoadout | undefined;
+  /** Told who has a seat, as a table is opened and at the end of its match. Left out, nobody is. */
+  readonly satTogether?: SatTogether | undefined;
 }
 
 /** Why a request is refused, if it is. */
@@ -248,6 +251,7 @@ export class CupTables implements GatewayExtension {
   private readonly listOwned: (userId: string) => Promise<readonly string[]>;
   private readonly giftTill: GiftTill;
   private readonly loadoutOf: (link: ExtensionLink) => PublicLoadout | undefined;
+  private readonly satTogether: SatTogether;
   private readonly tables = new Map<string, LiveTable>();
   /** The table each seated account sits at: one at most. */
   private readonly tableOf = new Map<string, LiveTable>();
@@ -269,6 +273,7 @@ export class CupTables implements GatewayExtension {
     this.listOwned = deps.listOwned ?? (async () => []);
     this.giftTill = deps.gifts ?? noGiftTill();
     this.loadoutOf = deps.loadoutOf ?? (() => undefined);
+    this.satTogether = deps.satTogether ?? (() => undefined);
   }
 
   /** How many tables are live. */
@@ -491,7 +496,10 @@ export class CupTables implements GatewayExtension {
           }
         },
         onCheckpoint: (checkpoint, played) => sink.onCheckpoint(checkpoint, played),
-        onResult: (result, played) => sink.onResult(result, played)
+        onResult: (result, played) => {
+          this.satTogether(accounts);
+          sink.onResult(result, played);
+        }
       },
       onListenerError: (error, during) => this.log(`[cup] table ${name}: ${during} failed (${failureKind(error)})`)
     });
@@ -548,6 +556,7 @@ export class CupTables implements GatewayExtension {
       this.tableOf.set(userId, table);
     }
     this.sendToAll(table, (userId) => this.tableFrame(table, userId, []));
+    this.satTogether(accounts);
   }
 
   /**

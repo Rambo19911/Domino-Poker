@@ -3,6 +3,7 @@ import { cup as sharedCup, type PublicLoadout } from "@domino-poker/shared";
 import type { AuthService } from "../auth/AuthService.js";
 import type { SaidTexts } from "../chat/SaidTexts.js";
 import type { CupMode } from "../config.js";
+import type { SatTogether } from "../letters/meetings.js";
 import type { ExtensionLink, GatewayExtension } from "../net/GatewayExtension.js";
 import { isPostgresDatabaseUrl } from "../storage/index.js";
 import type { GiftTill } from "../reactions/GiftTill.js";
@@ -91,6 +92,8 @@ export interface MountCupOptions {
   readonly lightningOwners?: LightningOwners | undefined;
   /** The same for Crystal Eye. */
   readonly eyeOwners: EyeOwners | undefined;
+  /** Told who has a seat at a table, as it is opened and at the end of its match; without it nobody is. */
+  readonly satTogether?: SatTogether | undefined;
   /** Where gifts are paid for, one for every game of the server; without it nobody has coins for one. */
   readonly gifts?: GiftTill | undefined;
   readonly onBalance: CupParts["onBalance"];
@@ -131,6 +134,7 @@ export function mountCup(options: MountCupOptions): CupModule | undefined {
     },
     ...(options.chatFilter !== undefined ? { chatFilter: options.chatFilter } : {}),
     said: options.said,
+    satTogether: options.satTogether,
     ...(options.loadoutOf !== undefined ? { loadoutOf: options.loadoutOf } : {})
   });
   const cup = assembleCup({
