@@ -64,6 +64,14 @@ export const FINISHED_GAMES: readonly FinishedGamesPart[] = [
     andAtServer: " AND COALESCE(s.away, 0) = 0"
   },
   {
+    name: "league",
+    atServer: true,
+    // A run belongs to the day it began on, also when its last move is saved in the moment of midnight.
+    sql: (user) => `
+  SELECT 'league:' || day AS game, CASE WHEN finished_at / ${DAY_MS} = started_at / ${DAY_MS} THEN finished_at ELSE started_at END AS at FROM league_runs
+   WHERE user_id = ${user} AND state = 'finished'`
+  },
+  {
     name: "boss",
     atServer: false,
     sql: (user) => `

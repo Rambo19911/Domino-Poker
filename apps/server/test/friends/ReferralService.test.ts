@@ -5,7 +5,9 @@ import { ReferralService } from "../../src/friends/ReferralService.js";
 import { ParcelStore } from "../../src/storage/ParcelStore.js";
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
 import { ReferralStore } from "../../src/storage/ReferralStore.js";
+import type { Script } from "../../src/storage/script.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
+import { utcDayKey } from "../../src/time/utcDay.js";
 import { WalletService } from "../../src/wallet/WalletService.js";
 import { createTestSchema, postgresUrl } from "../cup/pgSchema.js";
 
@@ -68,6 +70,26 @@ describe.each([
         await storage.recordGameResult({ id: `g${(games += 1)}`, userId: "bob", mode, placement: 4, roundCount: 7, bidMet: 7, bidExceeded: 0, bidMissed: 0, completedAt: now, ...how });
       }
     };
+    /** bob's run of the weekly league on this day. */
+    const league = async (day: number, state: "finished" | "expired") => {
+      now = REGISTERED + day * DAY;
+      const [ended, points] = state === "finished" ? [now, 40] : [null, null];
+      const statements = [
+        { sql: `INSERT INTO league_weeks (week, state, bands) VALUES ('w', 'open', '[]') ON CONFLICT DO NOTHING`, values: [] },
+        { sql: `INSERT INTO league_groups (id, week, band, nr, seed) VALUES ('g', 'w', 0, 0, 's') ON CONFLICT DO NOTHING`, values: [] },
+        { sql: `INSERT INTO league_days (group_id, day, seed, dealers) VALUES ('g', @1, 's', '[]')`, values: [utcDayKey(now)] },
+        {
+          sql: `INSERT INTO league_runs (user_id, day, group_id, state, actions, hints, started_at, finished_at, points) VALUES ('bob', @1, 'g', @2, '[]', '[]', @3, @4, @5)`,
+          values: [utcDayKey(now), state, now, ended, points]
+        }
+      ];
+      await storage.runScript(
+        (function* (): Script<void> {
+          for (const statement of statements) yield statement;
+        })(),
+        () => true
+      );
+    };
     /** The coins that wait for each. */
     const waits = () => Promise.all(["bob", "ann"].map(async (id) => (await new ParcelStore(storage).waiting(id, [], now)).reduce((sum, { coins }) => sum + coins, 0)));
     const both = [{ userId: "bob", coins: INVITE_COINS.played }, { userId: "ann", coins: INVITE_COINS.inviter }];
@@ -108,6 +130,16 @@ describe.each([
       expect(await referrals.progress("bob")).toEqual({ games: 8, days: 8, atServer: false });
       expect(await referrals.played("bob")).toEqual([]);
       expect(await waits()).toEqual([5_000, 0]);
+    });
+
+    it("a finished game of the weekly league is one the server judged; one that ran out is no game", async () => {
+      await play("sp", 0, 0, 1, 2);
+      await league(3, "expired");
+      expect(await referrals.progress("bob")).toEqual({ games: 4, days: 3, atServer: false });
+      expect(await referrals.played("bob")).toEqual([]);
+      await league(4, "finished");
+      expect(await referrals.progress("bob")).toEqual({ games: 5, days: 4, atServer: true });
+      expect(await referrals.played("bob")).toEqual(both);
     });
 
     it("who came by nobody's link plays without a bonus", async () => {

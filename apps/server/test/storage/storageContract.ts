@@ -980,6 +980,60 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         }
       });
 
+      /** A run of the weekly league for each of these days, begun at noon. `endedAt`: when its last move was saved. */
+      const leagueRuns = async (runs: readonly { userId?: string; day: number; state: "playing" | "finished" | "expired"; endedAt?: number }[]) => {
+        await query(`INSERT INTO league_weeks (week, state, bands) VALUES ('20261221', 'open', '[]') RETURNING week`);
+        await query(`INSERT INTO league_groups (id, week, band, nr, seed) VALUES ('g', '20261221', 0, 0, 's') RETURNING id`);
+        for (const day of new Set(runs.map((run) => utcDayKey(run.day)))) {
+          await query(`INSERT INTO league_days (group_id, day, seed, dealers) VALUES ('g', '${day}', 's', '[]') RETURNING day`);
+        }
+        for (const { userId = "user-1", day, state, endedAt } of runs) {
+          await query(
+            `INSERT INTO league_runs (user_id, day, group_id, state, actions, hints, started_at, finished_at, points)
+             VALUES ('${userId}', '${utcDayKey(day)}', 'g', '${state}', '[]', '[]', ${day + DAY / 2}, ${endedAt ?? "NULL"}, ${endedAt === undefined ? "NULL" : -12}) RETURNING day`
+          );
+        }
+      };
+
+      it("has a finished game of the weekly league, and none that ran out or is still played", async () => {
+        const evening = TODAY + 20 * 3_600_000;
+        await leagueRuns([
+          { day: TODAY - DAY, state: "expired" },
+          { day: TODAY, state: "finished", endedAt: evening },
+          { day: TODAY + DAY, state: "playing" },
+          { userId: "user-2", day: TODAY, state: "expired" }
+        ]);
+        expect([await count(0, TODAY), await count(), await count(TODAY + DAY, TODAY + 9 * DAY)]).toEqual([0, 1, 0]);
+        expect([await count(TODAY, evening), await count(evening, evening + 1)]).toEqual([0, 1]);
+        expect([await count(0, TODAY + 9 * DAY, "user-2"), await storage.listPlayedDays("user-2", 0)]).toEqual([0, []]);
+        expect(await storage.listPlayedDays("user-1", 0)).toEqual(["20261224"]);
+        expect([await storage.countServerGames("user-1"), await storage.countServerGames("user-2")]).toEqual([1, 0]);
+      });
+
+      it("a game of the weekly league whose last move was saved in the moment of midnight belongs to its own day", async () => {
+        await leagueRuns([{ day: TODAY, state: "finished", endedAt: TODAY + DAY }, { day: TODAY + DAY, state: "finished", endedAt: TODAY + 2 * DAY - 1 }]);
+        expect([await count(), await count(TODAY + DAY, TODAY + 2 * DAY)]).toEqual([1, 1]);
+        expect(await storage.listPlayedDays("user-1", 0)).toEqual(["20261224", "20261225"]);
+      });
+
+      it("a game of the weekly league is no online game: not for the weekly tasks, the statistics or the Leaderboard", async () => {
+        await poker("mp:1:u", TODAY + 1);
+        await storage.recordUserMatchOutcome("m", "user-1", "win", TODAY + 1);
+        const others = () =>
+          Promise.all([
+            storage.countMpFinishedSince("user-1", 0, TODAY + DAY),
+            storage.getPlayerGameStats("user-1"),
+            storage.getResultsByWeek("user-1", TODAY),
+            storage.getUserStats("user-1"),
+            storage.getLeaderboard(10, 1)
+          ]);
+        const before = await others();
+        await leagueRuns([{ day: TODAY, state: "finished", endedAt: TODAY + 5 }]);
+        expect(await count()).toBe(2);
+        expect(await others()).toEqual(before);
+        expect(before[0]).toBe(1);
+      });
+
       it("believes a game against bots from 20 seconds a round", async () => {
         await alone("sp:fast", TODAY, 7 * 20_000 - 1);
         expect(await count()).toBe(0);
