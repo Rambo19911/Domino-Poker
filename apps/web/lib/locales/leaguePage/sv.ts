@@ -4,6 +4,7 @@ export const sv = {
   title: "{league}: gratis dagligt dominospel i {site}",
   description: "Så fungerar veckoligan i {site}: ett kort parti om dagen, samma brickor för hela gruppen, tio brickor som nivåer och vinst i mynt.",
   lead: "I {site}s veckoliga spelar du {rounds} ronder om dagen mot bottar. Alla i din grupp får samma brickor, så att resultaten kan jämföras.",
+  account: "Du behöver ett gratis konto för att spela i ligan.",
   contents: "Innehåll",
   coins: "Mynten är låtsaspengar. De kan inte köpas eller säljas och har inget värde utanför spelet.",
   play: "Öppna ligan",

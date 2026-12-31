@@ -4,6 +4,7 @@ export const ro = {
   title: "{league}: joc de domino zilnic gratuit în {site}",
   description: "Cum funcționează liga săptămânală din {site}: o partidă scurtă pe zi, aceleași piese pentru toată grupa, zece piese ca niveluri și un premiu în monede.",
   lead: "În liga săptămânală din {site} joci {rounds} runde pe zi împotriva boților. Toți jucătorii din grupa ta primesc aceleași piese, așa că rezultatele pot fi comparate.",
+  account: "Ai nevoie de un cont gratuit pentru a juca în ligă.",
   contents: "Cuprins",
   coins: "Monedele sunt bani virtuali. Nu pot fi cumpărate sau vândute și nu au nicio valoare în afara jocului.",
   play: "Deschide liga",

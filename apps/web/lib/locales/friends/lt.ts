@@ -102,7 +102,6 @@ export const lt = {
   rulesInvite: "Duokite draugui savo nuorodą arba savo stalo nuorodą. Jei draugas ją atidarys ir per {days} dienų susikurs paskyrą, iškart tapsite draugais, o draugo lauks {welcome} monetų dovana.",
   rulesInvitePlain: "Duokite draugui savo nuorodą arba nuorodą į savo stalą. Jei draugas ją atidarys ir per {days} dienų susikurs paskyrą, iškart tapsite draugais.",
   rulesInvitePlayed: "Kai draugas {played} skirtingomis dienomis iš viso užbaigs {games} partijas, iš kurių bent viena bus sužaista internetu arba lygoje, draugo lauks {friend} monetų dovana, o jūsų — {you} monetų. Per {days} dienų premija skiriama daugiausia už {paid} draugų; vėliau ji laukia savo eilės.",
-  rulesInvitePlayedFirst: "Kai draugas {played} skirtingomis dienomis iš viso užbaigs {games} partijas, iš kurių bent viena bus sužaista internetu, draugo lauks {friend} monetų dovana, o jūsų — {you} monetų. Per {days} dienų premija skiriama daugiausia už {paid} draugų; vėliau ji laukia savo eilės.",
   rulesInviteEarned: "Žaidžiantys draugai taip pat pelno jums tai, ko niekas negali nusipirkti: titulą už {title} draugus, rėmelį už {frame} ir trofėjų už {trophy}.",
   loadFailed: "Nepavyko įkelti jūsų draugų sąrašo.",
   failed: "Nepavyko. Bandykite dar kartą.",

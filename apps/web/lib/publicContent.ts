@@ -33,7 +33,7 @@
 // nozīmē, ka diviem pretiniekiem tā nav” — patiesībā garantē tikai vienu).
 
 import { FIVES_CONFIG } from "@domino-poker/core/classic";
-import { CRYSTAL_BACK, CRYSTAL_BONUSES, CRYSTAL_LEVELS, FIRST_BONUS_LEVEL, FRIENDS_CONFIG, INVITE_COINS, PYRAMID_CLEAR_COINS, TEAM_CONFIG, TEAM_PRICE, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
+import { CRYSTAL_BACK, CRYSTAL_BONUSES, CRYSTAL_LEVELS, FIRST_BONUS_LEVEL, FRIENDS_CONFIG, INVITE_COINS, league, leagueReward, PYRAMID_CLEAR_COINS, TEAM_CONFIG, TEAM_PRICE, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
 
 import { BUILD_PARTS } from "./publicPages";
 import { SCREENSHOT_FILES, type PublicImage } from "./publicScreenshots";
@@ -88,7 +88,7 @@ type ScreenshotText = { readonly alt: string; readonly caption: string };
 const SCREENSHOT_TEXT: Record<IndexedLocale, Readonly<Record<ScreenshotSlug, ScreenshotText>>> = {
   en: {
     "domino-poker-single-player-lobby": {
-      alt: "The Domino Poker lobby: the single-player and multiplayer wheel around the game's coin with the round counter at seven, the Daily Pyramid, the Weekly Cup with its countdown and the Boss Arena on the left, and on the right Classic Domino and a third game to switch to, beside the player's profile with the crest of their team on the rim of the picture. In the row of buttons at the top, Friends comes first and shows that five friends are online.",
+      alt: "The Domino Poker lobby: the single-player and multiplayer wheel around the game's coin with the round counter at seven, the Daily Pyramid, the Weekly Cup with its countdown and the Boss Arena on the left, and on the right Classic Domino and a third game to switch to, beside the player's profile with the crest of their team on the rim of the picture. In the row at the top stand the medal of the Weekly League, with the place in the group and the time left, and beside it Friends, which shows that five friends are online.",
       caption:
         "The lobby: pick single player or multiplayer, and choose how many rounds the match lasts."
     },
@@ -120,7 +120,7 @@ const SCREENSHOT_TEXT: Record<IndexedLocale, Readonly<Record<ScreenshotSlug, Scr
   },
   lv: {
     "domino-poker-single-player-lobby": {
-      alt: "Domino Poker lobijs: viena spēlētāja un daudzspēlētāju ripa ap spēles monētu ar raundu skaitītāju uz septiņiem, kreisajā pusē Daily Pyramid, Weekly Cup ar laika atskaiti un Boss Arena, labajā — Classic Domino un trešā spēle, uz kurām var pārslēgties, un spēlētāja profils ar komandas ģerboni uz attēla apmales. Augšā pogu rindā pirmā ir Draugi, un tā rāda, ka pieci draugi ir tiešsaistē.",
+      alt: "Domino Poker lobijs: viena spēlētāja un daudzspēlētāju ripa ap spēles monētu ar raundu skaitītāju uz septiņiem, kreisajā pusē Daily Pyramid, Weekly Cup ar laika atskaiti un Boss Arena, labajā — Classic Domino un trešā spēle, uz kurām var pārslēgties, un spēlētāja profils ar komandas ģerboni uz attēla apmales. Augšējā rindā ir Nedēļas līgas medaļa ar vietu grupā un atlikušo laiku, un tai blakus — Draugi, kur redzams, ka pieci draugi ir tiešsaistē.",
       caption:
         "Lobijs: izvēlies viena spēlētāja vai daudzspēlētāju režīmu un to, cik raundu ilgs partija."
     },
@@ -177,7 +177,7 @@ const HOW_TO_PLAY: Record<IndexedLocale, HowToPlayContent> = {
     steps: [
       {
         title: "Open the game",
-        body: "Single-player and free multiplayer rooms work without an account. You need a free account to earn gold coins, keep statistics, add friends, be in a team, use the Store, enter the Weekly Challenge or sit in rooms with a coin entry fee."
+        body: "Single-player and free multiplayer rooms work without an account. You need a free account to earn gold coins, keep statistics, add friends, be in a team, play in the Weekly League, use the Store, enter the Weekly Challenge or sit in rooms with a coin entry fee."
       },
       {
         title: "Pick a mode",
@@ -213,7 +213,7 @@ const HOW_TO_PLAY: Record<IndexedLocale, HowToPlayContent> = {
     steps: [
       {
         title: "Atver spēli",
-        body: "Viena spēlētāja režīms un bezmaksas daudzspēlētāju istabas darbojas bez konta. Bezmaksas konts vajadzīgs, lai krātu zelta monētas un statistiku, pievienotu draugus, būtu komandā, iepirktos veikalā, piedalītos Nedēļas izaicinājumā vai spēlētu istabās ar monētu dalības maksu."
+        body: "Viena spēlētāja režīms un bezmaksas daudzspēlētāju istabas darbojas bez konta. Bezmaksas konts vajadzīgs, lai krātu zelta monētas un statistiku, pievienotu draugus, būtu komandā, spēlētu Nedēļas līgā, iepirktos veikalā, piedalītos Nedēļas izaicinājumā vai spēlētu istabās ar monētu dalības maksu."
       },
       {
         title: "Izvēlies režīmu",
@@ -380,6 +380,13 @@ const [PLANTED, GROWN] = [TREE_STEPS[0]!, TREE_STEPS.at(-1)!];
 /** What has to be played before an invited friend brings more coins, for how long a link is remembered, and how many friends bring what coins cannot buy. */
 const { inviteGames, inviteDaysPlayed, inviteDays, hostSteps } = FRIENDS_CONFIG;
 
+/** The weekly league: its lowest and its highest level, by their tiles, and how it is played and paid. */
+const { LEAGUE_CONFIG, LEAGUE_LEVELS } = league;
+const [LOWEST, HIGHEST] = [LEAGUE_LEVELS[0]!.tile, LEAGUE_LEVELS.at(-1)!.tile];
+
+/** The whole prize of each level, from the lowest to the highest, with its tile: "5,000 (2-2), ... and 50,000 (0-0)". */
+const leaguePrizes = (locale: IndexedLocale): string => formatList(locale, LEAGUE_LEVELS.map(({ tile }, nth) => `${formatNumber(locale, leagueReward(nth + 1))} (${tile})`), "conjunction");
+
 /** The points a match of All Fives can be played to. */
 const { min: SHORTEST, max: LONGEST } = FIVES_CONFIG.target;
 
@@ -409,6 +416,10 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
         value: `Up to ${TEAM_CONFIG.maxMembers} players with a crest, a shared bank of coins, a crystal that pays into it and opens bonuses, and a chat of their own`
       },
       {
+        label: "League",
+        value: "The Weekly League: one short game a day, the same tiles for the whole group, ten levels, and a prize in coins at the end of the week"
+      },
+      {
         label: "Daily puzzle",
         value: "Daily Pyramid, the same deal for everyone, new every day"
       },
@@ -433,7 +444,8 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       }
     ],
     coinsNotes: [
-      `Gold coins are a virtual in-game currency. They are earned by playing, for example ${coins("en")} for clearing the day's Daily Pyramid, and by free spins of the Daily Wheel: a finished game, won or lost, gives an account one, up to ${WHEEL_SPINS_A_DAY} a day, and a spin can never be bought. They also come for inviting a friend, as gifts to open in the lobby: ${formatNumber("en", INVITE_COINS.joined)} for a friend who creates an account by your link, and once that friend has finished ${inviteGames} games on ${inviteDaysPlayed} different days, at least one of them online, ${formatNumber("en", INVITE_COINS.played)} more for the friend and ${formatNumber("en", INVITE_COINS.inviter)} for you.`,
+      `Gold coins are a virtual in-game currency. They are earned by playing, for example ${coins("en")} for clearing the day's Daily Pyramid, and by free spins of the Daily Wheel: a finished game, won or lost, gives an account one, up to ${WHEEL_SPINS_A_DAY} a day, and a spin can never be bought. They also come for inviting a friend, as gifts to open in the lobby: ${formatNumber("en", INVITE_COINS.joined)} for a friend who creates an account by your link, and once that friend has finished ${inviteGames} games on ${inviteDaysPlayed} different days, at least one of them online or in the Weekly League, ${formatNumber("en", INVITE_COINS.played)} more for the friend and ${formatNumber("en", INVITE_COINS.inviter)} for you.`,
+      `The Weekly League pays a prize for the level a player was on, at the end of each week, as a gift to open in the lobby. The whole prize, from the lowest level to the highest: ${leaguePrizes("en")}. Finished games on ${LEAGUE_CONFIG.prizeDays} days bring the whole prize, and each of them an equal part of it.`,
       `They are spent inside the game: in the Store on the look of your tiles, avatar, profile card and table, on sounds, stickers and gifts for other players, on optional coin-entry rooms, on tickets for games against the bosses, and on the prizes of the Weekly Challenge. They also plant the Domino Tree: once, for ${formatNumber("en", PLANTED.price)} coins, and from then on it gives a fruit with ${formatNumber("en", PLANTED.fruit)} coins for each day with a finished game. More played days and more coins let it grow, up to ${formatNumber("en", GROWN.fruit)} coins a day on its last step, which needs ${formatNumber("en", GROWN.days)} played days. A day without a game takes nothing away, and a tree is never sold back.`,
       `Creating a team costs ${formatNumber("en", TEAM_PRICE)} coins. Members can put coins into the bank of their team, and its leader gives them out to the members; what you put into the bank stays with the team, even if you leave it. They can also invest coins in the crystal of their team, which grows up to level ${CRYSTAL.levels}. For each day on which a member finished a game, it pays coins into the bank, more with every member who played: at most ${formatNumber("en", CRYSTAL.first)} a day at level 1, and at most ${formatNumber("en", CRYSTAL.most)} from level ${CRYSTAL.mostFrom} on. From level ${FIRST_BONUS_LEVEL} on each level opens a bonus for all members that is not sold in the Store. At the levels ${backLevels("en")} each member gets back ${CRYSTAL_BACK.percent}% of what they invested since the last of these levels, as a gift. What is invested stays in the crystal, even if the member leaves the team.`,
       `Two things in the Store do more than change looks. The Sage suggests a move a few times per round, also in multiplayer rooms, where the whole table sees how many hints a player has used; its higher levels explain your finished games. The slam Lightning turns one random tile of an opponent face up for the whole table, once per game. A bonus of a team does more too: with Crystal Eye, which the crystal opens at level ${EYE_LEVEL}, a member opens one hidden tile of another player each round, and the members of the team at the table see its value. Coins cannot be bought, cannot be paid out, and have no real-world value.`
@@ -467,6 +479,10 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
         value: `Līdz ${TEAM_CONFIG.maxMembers} spēlētājiem ar ģerboni, kopīgu monētu banku, kristālu, kas tai izmaksā monētas un atver bonusus, un savu čatu`
       },
       {
+        label: "Līga",
+        value: "Nedēļas līga — viena īsa spēle dienā, vienādi kauliņi visai grupai, desmit līmeņi un balva monētās nedēļas beigās"
+      },
+      {
         label: "Dienas mīkla",
         value: "Daily Pyramid — visiem vienādi izdalīti kauliņi, katru dienu no jauna"
       },
@@ -491,7 +507,8 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
       }
     ],
     coinsNotes: [
-      `Zelta monētas ir virtuāla spēles valūta. Tās nopelna spēlējot, piemēram, ${coins("lv")} par dienas piramīdas atrisināšanu spēlē Daily Pyramid, un ar bezmaksas rata griezieniem: par pabeigtu spēli, uzvarētu vai zaudētu, konts saņem vienu griezienu, līdz ${WHEEL_SPINS_A_DAY} dienā, un griezienu nekad nevar nopirkt. Tās var iegūt arī par drauga uzaicināšanu — kā dāvanas, kas jāatver lobijā: ${formatNumber("lv", INVITE_COINS.joined)} draugam, kas ar tavu saiti izveido kontu, un, kad draugs ${inviteDaysPlayed} dažādās dienās pabeidz ${inviteGames} spēles, no kurām vismaz viena ir tiešsaistē, vēl ${formatNumber("lv", INVITE_COINS.played)} draugam un ${formatNumber("lv", INVITE_COINS.inviter)} tev.`,
+      `Zelta monētas ir virtuāla spēles valūta. Tās nopelna spēlējot, piemēram, ${coins("lv")} par dienas piramīdas atrisināšanu spēlē Daily Pyramid, un ar bezmaksas rata griezieniem: par pabeigtu spēli, uzvarētu vai zaudētu, konts saņem vienu griezienu, līdz ${WHEEL_SPINS_A_DAY} dienā, un griezienu nekad nevar nopirkt. Tās var iegūt arī par drauga uzaicināšanu — kā dāvanas, kas jāatver lobijā: ${formatNumber("lv", INVITE_COINS.joined)} draugam, kas ar tavu saiti izveido kontu, un, kad draugs ${inviteDaysPlayed} dažādās dienās pabeidz ${inviteGames} spēles, no kurām vismaz viena ir tiešsaistē vai Nedēļas līgā, vēl ${formatNumber("lv", INVITE_COINS.played)} draugam un ${formatNumber("lv", INVITE_COINS.inviter)} tev.`,
+      `Nedēļas līga katras nedēļas beigās piešķir balvu par līmeni, kurā spēlētājs bija; tā ir dāvana, kas jāatver lobijā. Visa balva no zemākā līmeņa līdz augstākajam: ${leaguePrizes("lv")} monētu. Visu balvu dod ${LEAGUE_CONFIG.prizeDays} dienas ar pabeigtu spēli, katra diena — vienādu daļu.`,
       `Monētas tērē spēles iekšienē: veikalā kauliņu, avatāra, profila kartes un galda izskatam, skaņām, uzlīmēm un dāvanām citiem spēlētājiem, neobligātajām istabām ar monētu dalības maksu, biļetēm uz spēlēm pret bosiem un Nedēļas izaicinājuma balvām. Par monētām var arī iestādīt Domino koku: vienreiz, par ${formatNumber("lv", PLANTED.price)} monētām, un pēc tam tas par katru dienu ar pabeigtu spēli dod augli ar ${formatNumber("lv", PLANTED.fruit)} monētām. Vairāk spēles dienu un vairāk monētu ļauj tam augt, līdz pat ${formatNumber("lv", GROWN.fruit)} monētām dienā pēdējā posmā, kam vajag ${formatNumber("lv", GROWN.days)} spēles dienu. Diena bez spēles neko neatņem, un koku nekad nevar pārdot atpakaļ.`,
       `Komandas izveide maksā ${formatNumber("lv", TEAM_PRICE)} monētu. Dalībnieki var iemaksāt monētas savas komandas bankā, un līderis tās izsniedz dalībniekiem; tas, ko iemaksā bankā, paliek komandai, pat ja to pamet. Viņi var arī ieguldīt monētas savas komandas kristālā, kas aug līdz ${CRYSTAL.levels}. līmenim. Par katru dienu, kurā kāds dalībnieks pabeidza spēli, kristāls izmaksā monētas bankai, un ar katru spēlējušo dalībnieku summa ir lielāka: ne vairāk kā ${formatNumber("lv", CRYSTAL.first)} dienā 1. līmenī un ne vairāk kā ${formatNumber("lv", CRYSTAL.most)}, sākot no ${CRYSTAL.mostFrom}. līmeņa. Sākot no ${FIRST_BONUS_LEVEL}. līmeņa, katrs līmenis atver bonusu visiem dalībniekiem, un to veikalā nepārdod. Līmeņos ${backLevels("lv")} katrs dalībnieks kā dāvanu saņem atpakaļ ${CRYSTAL_BACK.percent}% no tā, ko ieguldījis kopš iepriekšējā šāda līmeņa. Ieguldītais paliek kristālā, pat ja dalībnieks pamet komandu.`,
       `Divas lietas veikalā maina ne tikai izskatu. The Sage dažas reizes raundā iesaka gājienu, arī istabās ar citiem spēlētājiem, un tur viss galds redz, cik padomu spēlētājs izmantojis; tā augstākie līmeņi izskaidro tavas pabeigtās spēles. Sitiens Lightning reizi spēlē atver visam galdam vienu nejaušu pretinieka kauliņu. Ne tikai izskatu maina arī viens komandas bonuss: ar Crystal Eye, ko kristāls atver ${EYE_LEVEL}. līmenī, dalībnieks katrā raundā atklāj vienu slēptu cita spēlētāja kauliņu, un tā vērtību redz komandas dalībnieki pie galda. Monētas nevar nopirkt, nevar izmaksāt, un tām nav reālas naudas vērtības.`
@@ -526,7 +543,7 @@ const HOME: Record<IndexedLocale, HomeContent> = {
         paragraphs: [
           "Multiplayer seats four players at a real-time table. The host can fill empty seats with bots, and can start the match once all four seats are taken.",
           "Free rooms are open to everyone; rooms with a gold-coin entry fee require an account.",
-          "At an online table you can react with an emoji or a sticker, give another player a gift, and press a player's picture to open their card with their team, trophies and wins."
+          "At an online table you can react with an emoji or a sticker, give another player a gift, and press a player's picture to open their card with their team, trophies, league level and wins."
         ]
       },
       {
@@ -545,6 +562,14 @@ const HOME: Record<IndexedLocale, HomeContent> = {
           "Members put coins into the bank, and the leader gives them out, for example for the entry fee of a room. The whole team sees every movement, and what you put in stays with the team.",
           `In the hall of the team stands its crystal. Members invest coins in it, it grows up to level ${CRYSTAL.levels}, and it pays coins into the bank for each day on which they play, up to ${formatNumber("en", CRYSTAL.most)} a day. What is invested stays in the crystal. At the levels ${backLevels("en")} each member gets back ${CRYSTAL_BACK.percent}% of what they invested since the last of these levels, as a gift, and the crest gets a richer setting. The crest is seen on the edge of a member's avatar at every table.`,
           `Each level from ${FIRST_BONUS_LEVEL} to ${CRYSTAL.levels} opens a bonus for all members, for as long as they are in the team. They are not sold in the Store: tile backs of crystal with the crest, a nameplate, a living frame, the crest in light over the table, a slam, a crystal gate through which you come to the table, tiles with light inside, a victory, and a look for the whole game. The last one, Crystal Eye at level ${EYE_LEVEL}, acts in Domino Poker: once a round you open one hidden tile of another player, and the members of your team at the table see its value. The rules are on the page about Teams.`
+        ]
+      },
+      {
+        heading: "Weekly League",
+        paragraphs: [
+          `Once a day you play ${LEAGUE_CONFIG.rounds} rounds of Domino Poker against bots, at any time of the day. Everybody in your group of up to ${LEAGUE_CONFIG.groupSize} players gets the same tiles, so the results can be compared.`,
+          `The points of a week decide whether you go up or down. There are ten levels, each with a domino tile as its sign, from ${LOWEST} to ${HIGHEST}. At the end of the week a prize in coins waits in the lobby, larger on each higher level. Whoever reaches ${HIGHEST} keeps a trophy, a title and a table emblem that coins cannot buy.`,
+          "You need an account. The rules are on the page about the Weekly League."
         ]
       },
       {
@@ -619,7 +644,7 @@ const HOME: Record<IndexedLocale, HomeContent> = {
         paragraphs: [
           "Daudzspēlētāju režīmā pie reāllaika galda ir četras vietas. Saimnieks tukšās vietas var aizpildīt ar botiem un var sākt partiju, kad visas četras vietas ir aizņemtas.",
           "Bezmaksas istabas ir pieejamas visiem; istabām ar zelta monētu dalības maksu vajag kontu.",
-          "Pie tiešsaistes galda vari reaģēt ar emocijzīmi vai uzlīmi, uzdāvināt citam spēlētājam dāvanu un, nospiežot uz spēlētāja attēla, atvērt kartīti ar komandu, trofejām un uzvarām."
+          "Pie tiešsaistes galda vari reaģēt ar emocijzīmi vai uzlīmi, uzdāvināt citam spēlētājam dāvanu un, nospiežot uz spēlētāja attēla, atvērt kartīti ar komandu, trofejām, līgas līmeni un uzvarām."
         ]
       },
       {
@@ -638,6 +663,14 @@ const HOME: Record<IndexedLocale, HomeContent> = {
           "Dalībnieki iemaksā monētas bankā, un līderis tās izsniedz, piemēram, istabas dalības maksai. Visa komanda redz katru darījumu, un tas, ko iemaksā, paliek komandai.",
           `Komandas zālē stāv tās kristāls. Dalībnieki tajā iegulda monētas, tas aug līdz ${CRYSTAL.levels}. līmenim, un par katru dienu, kurā viņi spēlē, tas izmaksā monētas bankai — līdz ${formatNumber("lv", CRYSTAL.most)} dienā. Ieguldītais paliek kristālā. Līmeņos ${backLevels("lv")} katrs dalībnieks kā dāvanu saņem atpakaļ ${CRYSTAL_BACK.percent}% no tā, ko ieguldījis kopš iepriekšējā šāda līmeņa, un ģerbonis iegūst greznāku ietvaru. Ģerbonis ir redzams dalībnieka avatara malā pie katra galda.`,
           `Katrs līmenis no ${FIRST_BONUS_LEVEL}. līdz ${CRYSTAL.levels}. atver bonusu visiem dalībniekiem uz tik ilgu laiku, kamēr viņi ir komandā. Tos veikalā nepārdod: kauliņu mugurpuses no kristāla ar ģerboni, vārda plāksne, dzīvs rāmis, ģerbonis gaismā virs galda, sitiens, kristāla vārti, pa kuriem ienāc pie galda, kauliņi ar gaismu iekšpusē, uzvaras skats un noformējums visai spēlei. Pēdējais, Crystal Eye ${EYE_LEVEL}. līmenī, darbojas spēlē Domino Poker: reizi raundā tu atklāj vienu slēptu cita spēlētāja kauliņu, un tā vērtību redz tavas komandas dalībnieki pie galda. Noteikumi ir lapā par Teams.`
+        ]
+      },
+      {
+        heading: "Nedēļas līga",
+        paragraphs: [
+          `Reizi dienā, jebkurā laikā, tu izspēlē ${LEAGUE_CONFIG.rounds} raundus Domino Poker pret botiem. Visi tavā grupā, līdz ${LEAGUE_CONFIG.groupSize} spēlētājiem, saņem vienādus kauliņus, tāpēc rezultātus var salīdzināt.`,
+          `Nedēļas punkti izšķir, vai pakāpies augstāk vai noslīdi zemāk. Ir desmit līmeņi, un katra zīme ir domino kauliņš, no ${LOWEST} līdz ${HIGHEST}. Nedēļas beigās lobijā gaida balva monētās, un katrā augstākā līmenī tā ir lielāka. Kas sasniedz ${HIGHEST}, patur trofeju, titulu un galda emblēmu, ko par monētām nevar nopirkt.`,
+          "Ir vajadzīgs konts. Noteikumi ir lapā par Nedēļas līgu."
         ]
       },
       {

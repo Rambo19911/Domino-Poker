@@ -4,6 +4,7 @@ export const nl = {
   title: "{league}: gratis dagelijks dominospel in {site}",
   description: "Hoe de weekcompetitie van {site} werkt: één kort potje per dag, dezelfde stenen voor de hele groep, tien stenen als levels en een prijs in munten.",
   lead: "In de weekcompetitie van {site} speel je {rounds} rondes per dag tegen bots. Iedereen in je groep krijgt dezelfde stenen, zodat de resultaten vergeleken kunnen worden.",
+  account: "Je hebt een gratis account nodig om in de competitie te spelen.",
   contents: "Inhoud",
   coins: "De munten zijn speelgeld. Ze kunnen niet worden gekocht of verkocht en hebben geen waarde buiten het spel.",
   play: "Open de competitie",

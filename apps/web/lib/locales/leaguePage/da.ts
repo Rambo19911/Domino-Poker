@@ -4,6 +4,7 @@ export const da = {
   title: "{league}: et gratis dagligt dominospil i {site}",
   description: "Sådan fungerer den ugentlige liga i {site}: ét kort spil om dagen, de samme brikker til hele gruppen, ti brikker som niveauer og en præmie i mønter.",
   lead: "I den ugentlige liga i {site} spiller du {rounds} runder om dagen mod bots. Alle i din gruppe får de samme brikker, så resultaterne kan sammenlignes.",
+  account: "Du skal have en gratis konto for at spille i ligaen.",
   contents: "Indhold",
   coins: "Mønterne er legepenge. De kan ikke købes eller sælges og har ingen værdi uden for spillet.",
   play: "Åbn ligaen",

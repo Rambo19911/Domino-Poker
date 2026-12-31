@@ -235,8 +235,8 @@ describe("the windows it leads to", () => {
     const { onClose } = await open();
     fireEvent.click(screen.getByRole("button", { name: "How friends work" }));
     const rules = screen.getByRole("dialog", { name: "How friends work" });
-    for (const said of ["within 30 days", "5,000 coins", "5 games on 3 different days", "10,000 coins", "25,000 coins", "10 friends in 30 days", "a trophy for 25"]) expect(rules.textContent).toContain(said);
-    expect(rules.textContent).not.toMatch(/league|letter|\{/iu);
+    for (const said of ["within 30 days", "5,000 coins", "5 games on 3 different days, with at least one game online or in the league", "10,000 coins", "25,000 coins", "10 friends in 30 days", "a trophy for 25"]) expect(rules.textContent).toContain(said);
+    expect(rules.textContent).not.toMatch(/letter|\{/iu);
     fireEvent.click(within(rules).getByRole("button", { name: "Close" }));
     await settle();
     expect(screen.getAllByRole("dialog")).toHaveLength(1);

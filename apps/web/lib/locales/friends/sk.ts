@@ -102,7 +102,6 @@ export const sk = {
   rulesInvite: "Pošlite priateľovi svoj odkaz alebo odkaz na svoj stôl. Ak ho otvorí a do {days} dní si vytvorí účet, hneď ste priatelia a na priateľa čaká darček v podobe {welcome} mincí.",
   rulesInvitePlain: "Pošlite priateľovi svoj odkaz alebo odkaz na svoj stôl. Ak ho otvorí a do {days} dní si vytvorí účet, hneď sa stanete priateľmi.",
   rulesInvitePlayed: "Keď váš priateľ dokončí {games} hier v {played} rôzne dni, z toho aspoň jednu hru online alebo v lige, čaká na priateľa darček v podobe {friend} mincí a na vás darček v podobe {you} mincí. Odmenu získate najviac za {paid} priateľov v priebehu {days} dní; potom bonus čaká na rad.",
-  rulesInvitePlayedFirst: "Keď váš priateľ dokončí {games} hier v {played} rôzne dni, z toho aspoň jednu hru online, čaká na priateľa darček v podobe {friend} mincí a na vás darček v podobe {you} mincí. Odmenu získate najviac za {paid} priateľov v priebehu {days} dní; potom bonus čaká na rad.",
   rulesInviteEarned: "Priatelia, ktorí hrajú, vám tiež prinesú veci, ktoré sa nedajú kúpiť: titul za {title} priateľov, rámik za {frame} a trofej za {trophy}.",
   loadFailed: "Priateľov sa nepodarilo načítať.",
   failed: "Nepodarilo sa to. Skúste to znova.",

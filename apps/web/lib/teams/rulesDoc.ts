@@ -85,7 +85,7 @@ export function teamRules(t: TeamTexts, locale: Locale, numbers: TeamRuleNumbers
     levelTable(t, locale, numbers.crystal.levels),
     bonusList(t),
     eyeRules(t),
-    ruleSection("who", t("rulesWhoTitle"), t("rulesWhoFirst", { days: trustDays, games: trustGames })),
+    ruleSection("who", t("rulesWhoTitle"), t("rulesWho", { days: trustDays, games: trustGames })),
     ruleSection("leader", t("leader"), t("rulesLeader", { days: awayDays })),
     ruleSection("leave", t("rulesLeaveTitle"), t("rulesLeave"), t("rulesLeaveWait", { days: rejoinDays }), t("rulesLeaveNoWait"), t("rulesLeaveRemoved"), t("rulesLeaveLast")),
     ruleSection("disband", t("rulesDisbandTitle"), t("rulesDisband", { days: disbandDays }), t("rulesDisbandUntil"), t("rulesDisbandSave"))

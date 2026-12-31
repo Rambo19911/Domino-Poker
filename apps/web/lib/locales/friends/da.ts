@@ -99,7 +99,6 @@ export const da = {
   rulesInvite: "Del dit link eller linket til dit bord med en ven. Hvis din ven åbner det og opretter en konto inden for {days} dage, bliver I venner med det samme, og en gave på {welcome} mønter venter på din ven.",
   rulesInvitePlain: "Del dit link eller linket til dit bord med en ven. Hvis din ven åbner det og opretter en konto inden for {days} dage, bliver I venner med det samme.",
   rulesInvitePlayed: "Når din ven har gennemført {games} spil fordelt på {played} forskellige dage, heraf mindst ét spil online eller i ligaen, venter der en gave på {friend} mønter til din ven og en på {you} mønter til dig. Du får bonus for op til {paid} venner på {days} dage; derefter venter bonussen på tur.",
-  rulesInvitePlayedFirst: "Når din ven har gennemført {games} spil fordelt på {played} forskellige dage, heraf mindst ét spil online, venter der en gave på {friend} mønter til din ven og en på {you} mønter til dig. Du får bonus for op til {paid} venner på {days} dage; derefter venter bonussen på tur.",
   rulesInviteEarned: "Venner, der spiller, giver dig også ting, som ingen kan købe: en titel ved {title} venner, en ramme ved {frame} og et trofæ ved {trophy}.",
   loadFailed: "Dine venner kunne ikke indlæses.",
   failed: "Det lykkedes ikke. Prøv igen.",

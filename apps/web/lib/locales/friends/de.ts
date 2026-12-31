@@ -99,7 +99,6 @@ export const de = {
   rulesInvite: "Gib einem Freund deinen Link oder den Link zu deinem Tisch. Wenn dein Freund ihn öffnet und innerhalb von {days} Tagen ein Konto erstellt, seid ihr sofort befreundet und ein Geschenk mit {welcome} Münzen wartet auf deinen Freund.",
   rulesInvitePlain: "Schicke einem Freund deinen Link oder den Link zu deinem Tisch. Wenn dein Freund ihn öffnet und innerhalb von {days} Tagen ein Konto erstellt, seid ihr sofort befreundet.",
   rulesInvitePlayed: "Wenn dein Freund insgesamt {games} Spiele an {played} verschiedenen Tagen abgeschlossen hat, davon mindestens ein Spiel online oder in der Liga, wartet ein Geschenk mit {friend} Münzen auf deinen Freund und eines mit {you} Münzen auf dich. Du bekommst den Bonus für bis zu {paid} Freunde in {days} Tagen; danach wartet der Bonus, bis er an der Reihe ist.",
-  rulesInvitePlayedFirst: "Wenn dein Freund insgesamt {games} Spiele an {played} verschiedenen Tagen abgeschlossen hat, davon mindestens ein Spiel online, wartet ein Geschenk mit {friend} Münzen auf deinen Freund und eines mit {you} Münzen auf dich. Du bekommst den Bonus für bis zu {paid} Freunde in {days} Tagen; danach wartet der Bonus, bis er an der Reihe ist.",
   rulesInviteEarned: "Freunde, die spielen, bringen dir außerdem Dinge, die niemand kaufen kann: einen Titel für {title} Freunde, einen Rahmen für {frame} und eine Trophäe für {trophy}.",
   loadFailed: "Deine Freundesliste konnte nicht geladen werden.",
   failed: "Das hat nicht geklappt. Versuche es erneut.",

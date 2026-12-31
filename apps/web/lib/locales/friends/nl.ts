@@ -99,7 +99,6 @@ export const nl = {
   rulesInvite: "Geef een vriend je link of de link naar je tafel. Als je vriend die opent en binnen {days} dagen een account aanmaakt, zijn jullie meteen vrienden en wacht er een cadeau van {welcome} munten op je vriend.",
   rulesInvitePlain: "Geef een vriend je link of de link naar je tafel. Als je vriend die opent en binnen {days} dagen een account aanmaakt, zijn jullie meteen vrienden.",
   rulesInvitePlayed: "Zodra je vriend {games} potjes verspreid over {played} verschillende dagen heeft uitgespeeld, waarvan minstens één potje online of in de competitie, wacht er een cadeau van {friend} munten op je vriend en een cadeau van {you} munten op jou. Je krijgt een bonus voor maximaal {paid} vrienden in {days} dagen; daarna wacht de bonus op zijn beurt.",
-  rulesInvitePlayedFirst: "Zodra je vriend {games} potjes verspreid over {played} verschillende dagen heeft uitgespeeld, waarvan minstens één potje online, wacht er een cadeau van {friend} munten op je vriend en een cadeau van {you} munten op jou. Je krijgt een bonus voor maximaal {paid} vrienden in {days} dagen; daarna wacht de bonus op zijn beurt.",
   rulesInviteEarned: "Vrienden die spelen leveren je ook dingen op die niemand kan kopen: een titel bij {title} vrienden, een kader bij {frame} en een trofee bij {trophy}.",
   loadFailed: "Je vriendenlijst kon niet worden geladen.",
   failed: "Dat is niet gelukt. Probeer het opnieuw.",

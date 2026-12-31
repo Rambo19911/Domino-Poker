@@ -102,7 +102,6 @@ export const ro = {
   rulesInvite: "Trimite-i unui prieten linkul tău sau linkul către masa ta. Dacă îl deschide și își creează un cont în cel mult {days} de zile, deveniți prieteni pe loc, iar pe prietenul tău îl așteaptă un cadou cu {welcome} de monede.",
   rulesInvitePlain: "Trimite-i unui prieten linkul tău sau linkul către masa ta. Dacă îl deschide și își creează un cont în cel mult {days} de zile, deveniți prieteni imediat.",
   rulesInvitePlayed: "Când prietenul tău termină {games} partide în {played} zile diferite, cu cel puțin o partidă online sau în ligă, pe prietenul tău îl așteaptă un cadou cu {friend} de monede, iar pe tine unul cu {you} de monede. Primești bonus pentru cel mult {paid} prieteni în {days} de zile; după aceea, bonusul își așteaptă rândul.",
-  rulesInvitePlayedFirst: "Când prietenul tău termină {games} partide în {played} zile diferite, cu cel puțin o partidă online, pe prietenul tău îl așteaptă un cadou cu {friend} de monede, iar pe tine unul cu {you} de monede. Primești bonus pentru cel mult {paid} prieteni în {days} de zile; după aceea, bonusul își așteaptă rândul.",
   rulesInviteEarned: "Prietenii care joacă îți aduc și lucruri pe care nu le poate cumpăra nimeni: un titlu pentru {title} prieteni, o ramă pentru {frame} și un trofeu pentru {trophy}.",
   loadFailed: "Lista ta de prieteni nu a putut fi încărcată.",
   failed: "Nu a funcționat. Încearcă din nou.",

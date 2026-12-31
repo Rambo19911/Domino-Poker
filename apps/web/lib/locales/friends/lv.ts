@@ -102,7 +102,6 @@ export const lv = {
   rulesInvite: "Nosūti draugam savu saiti vai saiti uz savu galdu. Ja draugs to atver un {days} dienu laikā izveido kontu, jūs uzreiz esat draugi un viņu gaida {welcome} monētu dāvana.",
   rulesInvitePlain: "Nosūti draugam savu saiti vai saiti uz savu galdu. Ja draugs to atver un {days} dienu laikā izveido kontu, jūs uzreiz esat draugi.",
   rulesInvitePlayed: "Kad draugs {played} dažādās dienās pabeidz kopumā {games} spēles, no kurām vismaz viena ir tiešsaistē vai līgā, viņu gaida {friend} monētu dāvana, bet tevi — {you} monētu dāvana. Bonusu piešķir par ne vairāk kā {paid} draugiem {days} dienu laikā; pēc tam bonuss gaida savu kārtu.",
-  rulesInvitePlayedFirst: "Kad draugs {played} dažādās dienās pabeidz kopumā {games} spēles, no kurām vismaz viena ir tiešsaistē, viņu gaida {friend} monētu dāvana, bet tevi — {you} monētu dāvana. Bonusu piešķir par ne vairāk kā {paid} draugiem {days} dienu laikā; pēc tam bonuss gaida savu kārtu.",
   rulesInviteEarned: "Par draugiem, kas spēlē, saņem arī balvas, ko nevar nopirkt: titulu par {title}, rāmi par {frame} un trofeju par {trophy} draugiem.",
   loadFailed: "Neizdevās ielādēt draugu sarakstu.",
   failed: "Neizdevās. Mēģini vēlreiz.",

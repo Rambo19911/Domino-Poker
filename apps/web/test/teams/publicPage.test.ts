@@ -177,10 +177,9 @@ describe("the public page about Teams", () => {
   it("says nothing of what a team does not have yet", async () => {
     const all = async (locale: string): Promise<string> => {
       const { title, description } = await route.generateMetadata(params(locale));
-      // The navigation over it names the page of the league.
       return [JSON.stringify(title), description, mainOf(await page(locale))].join("\n").toLowerCase();
     };
-    expect(await all("en")).not.toMatch(/league|rating|soon/u);
+    expect(await all("en")).not.toMatch(/rating|soon/u);
   });
 
   it("leaves no English in another language's page", async () => {

@@ -98,7 +98,6 @@ export const en = {
   rulesInvite: "Give a friend your link or the link to your table. If your friend opens it and creates an account within {days} days, you are friends at once and a gift of {welcome} coins waits for your friend.",
   rulesInvitePlain: "Give a friend your link or the link to your table. If your friend opens it and creates an account within {days} days, you are friends at once.",
   rulesInvitePlayed: "When your friend has finished {games} games on {played} different days, with at least one game online or in the league, a gift of {friend} coins waits for your friend and one of {you} coins for you. You are paid for up to {paid} friends in {days} days; after that the bonus waits its turn.",
-  rulesInvitePlayedFirst: "When your friend has finished {games} games on {played} different days, with at least one game online, a gift of {friend} coins waits for your friend and one of {you} coins for you. You are paid for up to {paid} friends in {days} days; after that the bonus waits its turn.",
   rulesInviteEarned: "Friends who play also bring you things nobody can buy: a title for {title} friends, a frame for {frame} and a trophy for {trophy}.",
   loadFailed: "Your friends could not be loaded.",
   failed: "That did not work. Try again.",

@@ -45,6 +45,22 @@ test.describe("the public page about the weekly league", () => {
   }
 });
 
+// A row of the menu more is a row of the page less, on every page. Windows takes 15 pixels of the window for its scroll bar.
+for (const width of [1366, 1920]) {
+  test(`the brand, the menu and the languages stand in one row at ${width}, in every language, whichever page is open`, async ({ page }) => {
+    await page.setViewportSize({ width: width - 15, height: 768 });
+    const rows: Record<string, number> = {};
+    for (const { path } of PUBLIC_DOCUMENTS) {
+      await page.goto(path);
+      rows[path] = await page.locator(".publicHeader").evaluate((header) => {
+        const middles = [...header.querySelectorAll(".publicBrand, .publicNav li, .publicLangLink:not(details *), summary")].map((part) => part.getBoundingClientRect()).map(({ top, height }) => top + height / 2);
+        return Math.max(...middles) - Math.min(...middles) < 10 ? 1 : 2;
+      });
+    }
+    expect(Object.entries(rows).filter(([, many]) => many > 1)).toEqual([]);
+  });
+}
+
 test("a guest who opens the league from its page is asked in the game to register", async ({ page }) => {
   await page.goto("/en/league");
   await page.locator(".publicPlayCta a").click();

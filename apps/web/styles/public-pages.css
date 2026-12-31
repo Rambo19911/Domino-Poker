@@ -90,6 +90,15 @@
   list-style: none;
 }
 
+/* On a window of a small computer eleven links stand beside the brand and the languages in one row only when they are a little smaller. */
+@media (min-width: 80rem) and (max-width: 100rem) {
+  .publicNav a,
+  .publicHeader > .publicLangLink,
+  .publicLangMenu summary {
+    font-size: 0.875rem;
+  }
+}
+
 .publicMain {
   flex: 1 1 auto;
   width: min(70ch, 100%);

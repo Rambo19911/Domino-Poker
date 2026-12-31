@@ -102,7 +102,6 @@ export const cs = {
   rulesInvite: "Pošlete příteli svůj odkaz nebo odkaz na svůj stůl. Pokud ho otevře a do {days} dní si vytvoří účet, jste hned přátelé a čeká na něj dárek s {welcome} mincemi.",
   rulesInvitePlain: "Pošlete příteli svůj odkaz nebo odkaz na svůj stůl. Pokud ho otevře a do {days} dní si vytvoří účet, jste hned přátelé.",
   rulesInvitePlayed: "Když váš přítel dokončí celkem {games} her ve {played} různých dnech, z toho alespoň jednu online nebo v lize, čeká na něj dárek s {friend} mincemi a na vás dárek s {you} mincemi. Odměnu získáte nejvýše za {paid} přátel během {days} dní; poté bonus čeká, až přijde na řadu.",
-  rulesInvitePlayedFirst: "Když váš přítel dokončí celkem {games} her ve {played} různých dnech, z toho alespoň jednu online, čeká na něj dárek s {friend} mincemi a na vás dárek s {you} mincemi. Odměnu získáte nejvýše za {paid} přátel během {days} dní; poté bonus čeká, až přijde na řadu.",
   rulesInviteEarned: "Přátelé, kteří hrají, vám přinesou i věci, které se nedají koupit: titul za {title} přátele, rámeček za {frame} a trofej za {trophy}.",
   loadFailed: "Přátele se nepodařilo načíst.",
   failed: "To se nepovedlo. Zkuste to znovu.",

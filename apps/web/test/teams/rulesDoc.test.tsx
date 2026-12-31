@@ -7,6 +7,7 @@ import { getAppStrings, locales, type Locale } from "../../lib/i18n";
 import { RING } from "../../lib/teams/bonuses";
 import { isBonusList, isLevelTable, TEAM_NUMBERS, teamRules, type BonusList, type LevelTable, type TeamRuleNumbers, type TeamRuleSection } from "../../lib/teams/rulesDoc";
 import { teamMessagesOf, teamTexts } from "../../lib/teams/texts";
+import { LEAGUE } from "../league/word";
 import { asMember } from "./answers";
 import { onClose, openLayer, play } from "./openLayer";
 import { server, startServer } from "./server";
@@ -29,8 +30,8 @@ const tableIn = (locale: Locale): LevelTable => rulesOf(locale).find(isLevelTabl
 /** Every number in the order it is read, however the language parts its thousands. */
 const numbersIn = (text: string): number[] => (text.replace(/(\d)[.,\s](?=\d{3}(?!\d))/gu, "$1").match(/\d+/gu) ?? []).map(Number);
 
-/** What the rules say once more is there: the league, the ratings. */
-const LATER = ["rulesRating", "rulesWho"];
+/** What the rules say once more is there: the ratings. */
+const LATER = ["rulesRating"];
 
 /** The first and the last level that opens something, and then the level of each bonus. */
 const BONUS_LEVELS = [21, 30, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30];
@@ -61,7 +62,7 @@ describe("the rules of Teams", () => {
     const said = template.flatMap((section) => (isLevelTable(section) ? linesOf({ ...section, rows: [] }) : isBonusList(section) ? [section.title, section.intro, ...section.bonuses.map(({ says }) => says)] : linesOf(section)));
     // Bank, Requests, Crystal and Leader are called as everywhere in Teams, and a level as in the presentation. The Eye has its name.
     expect([...said].sort()).toEqual([...[...now, "bank", "requests", "tabCrystal", "showCrystalLevel", "leader"].map((key) => messages[key as keyof typeof messages]), "Crystal Eye"].sort());
-    expect(read("en")).not.toMatch(/league|rating|soon/iu);
+    expect(read("en")).not.toMatch(/rating|soon/iu);
   });
 
   it("say the numbers Teams is played by", () => {
@@ -89,6 +90,15 @@ describe("the rules of Teams", () => {
 
   it("tell that an application, as a request, ends by itself, and that one may ask again", () => {
     expect(read("en")).toContain("Without an answer an application ends after 7 days, and you can apply again.");
+  });
+
+  it("say which games count before one may put coins in, those of the league among them, and that Crystal Eye works there too", () => {
+    expect(read("en")).toContain("you must have finished 20 games: in the online rooms of any game, in the league or in the Weekly Challenge.");
+    for (const { code } of locales) {
+      const [who, eye] = ["who", "eye"].map((id) => linesOf(rulesOf(code).find((section) => section.id === id)!).join("\n"));
+      expect(who, code).toMatch(LEAGUE);
+      expect(eye, code).toMatch(LEAGUE);
+    }
   });
 
   it("name the button for asking by the word that stands on it", () => {
@@ -162,7 +172,7 @@ describe("the rules of the bonuses", () => {
       "Crystal Eye",
       "Once each round, in your own turn, before you bid or play a tile, you can open one hidden tile of any other player, also of a member of your team. Press the eye beside your avatar and then the tile. On a phone press the avatar of the player in between.",
       "You and the members of your team at the table see its value until it is played. Its owner sees which tile was opened. Everybody else sees only that a tile was opened, and nobody is told by whom.",
-      "It works in Domino Poker: in online rooms, in the Weekly Challenge, against bots and in the Boss Arena. It does not work in Classic Domino and All Fives, nor in a game against bots that begins without a connection.",
+      "It works in Domino Poker: in online rooms, in the league, in the Weekly Challenge, against bots and in the Boss Arena. It does not work in Classic Domino and All Fives, nor in a game against bots that begins without a connection.",
       "Whoever has it when a game begins keeps it to the end of that game, also after leaving the team.",
       "The Sage takes an opened tile into account. Advice it gave earlier in that turn is taken back, and asking once more does not count as a hint. There is no Sage in the Weekly Challenge."
     ]);

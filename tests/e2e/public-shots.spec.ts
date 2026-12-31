@@ -9,6 +9,7 @@ import { weeklyTasks } from "../../apps/web/test/boss/weeklyTasks";
 import { chatHistory, KEY, seatFrame, seatsOf, type SeatFrameInput } from "../../apps/web/test/cup/table/messages";
 import { playedFrames } from "../../apps/web/test/cup/played";
 import { viewOf } from "../../apps/web/test/cup/views";
+import { tableFrame, view as leagueView } from "../../apps/web/test/league/leagueServer";
 import { dealt, NAMES as FOUR, OPENER, opens, playsAny, roomSnapshot, type Game } from "../../apps/web/test/eye/games";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { asLeader, outside } from "../../apps/web/test/teams/answers";
@@ -62,7 +63,7 @@ const BALANCE = 250_000;
 const WINTER = Date.UTC(2026, 11, 23, 9);
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", "content-type": "application/json" };
 
-/** What the server says of the player, who leads a team and has its crest on their picture, at these paths; `more` is said besides. */
+/** What the server says of the player, who leads a team, has its crest on their picture and plays in the league, at these paths; `more` is said besides. */
 function answers(more: Readonly<Record<string, unknown>> = {}): Readonly<Record<string, unknown>> {
   const { id: season, endsAt: seasonEndsAt } = seasonAt(WINTER);
   return {
@@ -70,6 +71,8 @@ function answers(more: Readonly<Record<string, unknown>> = {}): Readonly<Record<
     "/store/owned": { owned: [], season, seasonEndsAt, serverNow: WINTER },
     "/store/loadout": worn(),
     "/teams/mine": TEAM,
+    "/switches": { off: [] },
+    "/league/me": leagueWeek(WEDNESDAY),
     ...more
   };
 }
@@ -112,7 +115,10 @@ async function lobby(page: Page, size: { readonly width: number; readonly height
   await page.setViewportSize(size);
   await mockCup(page, who === "guest" ? { view: { guest: true } } : STATES.notRegistered);
   // Of the Store nothing is said: a red dot would lie on its button.
-  if (who === "player") await serve(page, { "/auth/me": answers()["/auth/me"], "/store/loadout": worn(), "/teams/mine": TEAM });
+  if (who === "player") {
+    const { "/store/owned": _owned, ...known } = answers();
+    await serve(page, known);
+  }
   await page.goto("/");
   await page.locator("[data-cup-branch]:visible").waitFor();
 }
@@ -375,7 +381,7 @@ async function openHall(page: Page, size: { readonly width: number; readonly hei
   await mockCup(page, STATES.notRegistered);
   const online = OWLS.filter(({ player, presence }) => presence.online && player.u !== PLAYER.publicKey).map(({ player: { u } }) => ({ u, friend: false, online: true as const, place: u === keyOf("Ilze") ? ({ kind: "poker", state: "playing" } as const) : null }));
   await mockSocial(page, { online });
-  await serve(page, answers({ "/teams/chat": CHAT, "/teams/chat/read": { readSeq: CHAT.readSeq }, "/switches": { off: [] }, ...more }));
+  await serve(page, answers({ "/teams/chat": CHAT, "/teams/chat/read": { readSeq: CHAT.readSeq }, ...more }));
   await page.goto("/#teams");
   await expect(page.locator(".teamsLayer h2")).toHaveText(TEAM.name);
   await expect(page.locator(".tmChat [data-seq]")).toHaveCount(CHAT.lines.length);
@@ -391,6 +397,7 @@ test("Teams: the screen of a team, with its bank, its people, its crystal and it
   await page.screenshot({ path: `${dir}/teams.png`, caret: "initial" });
 });
 
+const DAY = 86_400_000;
 const LEVEL_IN_LEAGUE = 7;
 /** The last afternoon of a week, before the player's own game of the day: whoever has played it shows a turned tile. */
 const SUNDAY = Date.UTC(2026, 11, 20, 14, 20);
@@ -423,27 +430,38 @@ const GROUP = ([
   ["Henrik", 6, 141, {}]
 ] as const);
 
-/** What the server says of the league to the player, as `leagueView` puts it together. */
-function leagueAnswers(): Readonly<Record<string, unknown>> {
+/** The player's week as the server says it at a moment of that week, before the game of the day: `leagueView` puts it together so. */
+function leagueWeek(now: number): league.MyLeague {
   const { up, down } = league.LEAGUE_LEVELS[LEVEL_IN_LEAGUE - 1]!;
-  const [today, week] = [league.dayOf(SUNDAY), league.weekOf(SUNDAY)];
+  const [today, week] = [league.dayOf(now), league.weekOf(now)];
   const [monday, midnight] = [Date.UTC(2026, 11, 14), Date.UTC(2026, 11, 21)];
+  const gone = Math.floor((now - monday) / DAY);
   const place = GROUP.findIndex(([name]) => name === PLAYER.username) + 1;
-  const points = GROUP[place - 1]![2];
+  const played = DAYS.slice(0, gone);
+  const points = played.reduce((sum, day) => sum + day.points, 0);
   const goal = (at: number) => ({ at, missing: Math.max(0, at - points) });
-  const { base, prizeDays, bestUp } = league.LEAGUE_CONFIG;
-  const me: league.MyLeague = {
-    ...{ status: "open", serverNow: SUNDAY, week, weekEndsAt: midnight, today, dayEndsAt: midnight, level: LEVEL_IN_LEAGUE, bestLevel: LEVEL_IN_LEAGUE, points, bestWeek: 842 },
+  const { base, prizeDays } = league.LEAGUE_CONFIG;
+  const done = Math.min(gone, prizeDays);
+  return {
+    ...{ status: "open", serverNow: now, week, weekEndsAt: midnight, today, dayEndsAt: monday + (gone + 1) * DAY, level: LEVEL_IN_LEAGUE, bestLevel: LEVEL_IN_LEAGUE, points, bestWeek: 842 },
     standing: { place, people: GROUP.length },
     up: { ...goal(up!), isLimited: league.isLimited(GROUP.length) },
     stay: goal(down!),
     days: [
-      ...DAYS.map(({ mine, club, points: counted }, nth) => ({ day: league.dayOf(monday + nth * 86_400_000), state: "counted" as const, points: counted, sum: { base, mine, bot: league.clubBotOf(LEVEL_IN_LEAGUE), club } })),
-      { day: today, state: "open" }
+      ...played.map(({ mine, club, points: counted }, nth) => ({ day: league.dayOf(monday + nth * DAY), state: "counted" as const, points: counted, sum: { base, mine, bot: league.clubBotOf(LEVEL_IN_LEAGUE), club } })),
+      { day: today, state: "open" },
+      ...DAYS.slice(gone).map((_day, nth) => ({ day: league.dayOf(now + (nth + 1) * DAY), state: "ahead" as const }))
     ],
-    prize: { done: prizeDays, days: prizeDays, earned: league.rewardOf(LEVEL_IN_LEAGUE, prizeDays), whole: league.rewardOf(LEVEL_IN_LEAGUE, prizeDays) },
+    prize: { done, days: prizeDays, earned: league.rewardOf(LEVEL_IN_LEAGUE, done), whole: league.rewardOf(LEVEL_IN_LEAGUE, prizeDays) },
     closed: null
   };
+}
+
+/** What the server says of the league to the player on that Sunday. */
+function leagueAnswers(): Readonly<Record<string, unknown>> {
+  const { up } = league.LEAGUE_LEVELS[LEVEL_IN_LEAGUE - 1]!;
+  const { base, bestUp } = league.LEAGUE_CONFIG;
+  const [today, week] = [league.dayOf(SUNDAY), league.weekOf(SUNDAY)];
   const people = GROUP.map(([name, face, sum, loadout], nth): league.LeagueRow => ({
     ...{ kind: "person", player: { u: name === PLAYER.username ? PLAYER.publicKey : keyOf(name), name, avatar: avatarOf(face) }, loadout, level: LEVEL_IN_LEAGUE, place: nth + 1, isMe: name === PLAYER.username },
     goesUp: nth < bestUp && sum >= up!,
@@ -453,7 +471,7 @@ function leagueAnswers(): Readonly<Record<string, unknown>> {
   // Who is measured by Epic has as many points as a day starts from, on every day, where Epic itself is the one measured.
   const bots = ([["epic", base * DAYS.length], ["hard", 716], ["medium", 583]] as const).map(([bot, sum]): league.LeagueRow => ({ kind: "bot", bot, today: { state: "hidden" }, points: sum }));
   const group: league.LeagueGroupTable = { week, today, rows: [...people, ...bots].sort((one, other) => other.points - one.points) };
-  return { "/league/me": me, "/league/group": group, "/switches": { off: [] } };
+  return { "/league/me": leagueWeek(SUNDAY), "/league/group": group };
 }
 
 /** The league's window, as `#league` opens it. */
@@ -473,6 +491,38 @@ test("the weekly league: its window on a Sunday, with the levels, the week and t
   await openLeague(page, WIDE);
   await settle(page);
   await page.screenshot({ path: `${dir}/league.png`, caret: "initial" });
+});
+
+/** The league's table in the player's turn, with a tile of a bot to follow. */
+test("README: a table of the weekly league, with the round, the group and the first of the week under the points (league-table)", async ({ page }) => {
+  await page.setViewportSize(WIDE);
+  await mockCup(page, STATES.notRegistered);
+  await mockSocial(page);
+  await serve(page, answers(leagueAnswers()));
+  const [points, bids, won, hands] = [[40, 25, 30, 15], [2, 1, 3, 1], [1, 1, 0, 0], [5, 5, 4, 4]] as const;
+  const frame = tableFrame({
+    ...{ phase: "playing", currentRound: 4, currentPlayerIndex: 0, turnId: "t1", trickLeaderIndex: 2, requiredNumber: 6, leadTile: tile([6, 4]) },
+    ...{ currentTrick: [{ playerIndex: 2, tile: tile([6, 4]), declaredNumber: 6 }, { playerIndex: 3, tile: tile([6, 3]) }], completedTricks: [TRICK_BEFORE, TRICK_BEFORE], trickWinners: [0, 1], eventSeq: 9 },
+    hand: ([[6, 2], [5, 4], [4, 1], [2, 0], [4, 3]] as const).map(tile),
+    players: leagueView().players.map((player, seat) => ({ ...player, totalScore: points[seat]!, bid: bids[seat]!, tricksWon: won[seat]!, handCount: hands[seat]! }))
+  });
+  const dayEndsAt = WEDNESDAY + DAY / 2;
+  await page.routeWebSocket(
+    (url) => Number(url.port) === serverPort && url.pathname === "/ws",
+    (ws) =>
+      ws.onMessage((data) => {
+        const { type, clientTime } = JSON.parse(String(data)) as { type: string; clientTime?: number };
+        if (type === "PING") ws.send(JSON.stringify({ type: "PONG", clientTime, serverNow: WEDNESDAY }));
+        if (type === "HELLO") ws.send(JSON.stringify({ type: "WELCOME", sessionId: "e2e", playerId: "e2e", displayId: "#1", reconnectToken: "e2e", serverNow: WEDNESDAY }));
+        if (type === "LEAGUE_OPEN") ws.send(JSON.stringify({ ...frame, serverNow: WEDNESDAY, dayEndsAt }));
+      })
+  );
+  await page.addInitScript((endsAt) => sessionStorage.setItem("domino-poker-screen", `league-table ${endsAt}`), dayEndsAt);
+  await page.goto("/");
+  await expect(page.locator(".humanTileButton")).toHaveCount(5);
+  await expect(page.locator(".aroundName")).toHaveCount(3);
+  await settle(page);
+  await page.screenshot({ path: `${dir}/league-table.png` });
 });
 
 test("the Weekly Cup: its lobby as a guest finds it", async ({ page }) => {
@@ -599,8 +649,7 @@ test.describe("with motion", () => {
       "/auth/me": { user: PLAYER, stats: { wins: 34, losses: 51, gamesPlayed: 85 }, rankBadge: null, balance: TEAM_PRICE + BALANCE },
       "/teams/mine": outside(),
       "/teams/list": { teams: [], isAnyTeam: false, joinAnotherFrom: null },
-      "/teams/free": { name: "free", tag: "free" },
-      "/switches": { off: [] }
+      "/teams/free": { name: "free", tag: "free" }
     });
     await serve(page, said);
     await page.route("**/teams/create", (route) => {
@@ -763,7 +812,10 @@ test("README: the wheel with the Weekly Challenge, and then with Classic Domino 
 test("README: the Weekly Challenge, registered", async ({ page }) => {
   await page.setViewportSize(WIDE);
   await mockCup(page, STATES.registered);
+  await serve(page, { "/switches": { off: [] }, "/league/me": leagueWeek(WEDNESDAY) });
   await page.goto("/");
+  // The signs of the row at the top come before the cup lies over the lobby.
+  await settle(page);
   await page.locator("[data-cup-branch]:visible").click();
   await page.locator(".cupYou").waitFor();
   await settle(page);
@@ -775,6 +827,7 @@ test("README: the tables of the Weekly Challenge, with the semifinals on", async
   const view = { state: "running", now: START + 40 * 60_000, entries: 64, checkedIn: 64 } as const;
   await mockLive(page, [playedFrames({ field: 64, drawn: 2, done: 1 }, viewOf(view).cup).map((frame) => ({ ...frame, now: view.now }))]);
   await mockCup(page, { view, signedIn: true });
+  await serve(page, { "/switches": { off: [] }, "/league/me": leagueWeek(view.now) });
   await page.goto("/");
   await page.locator("[data-cup-branch]:visible").click();
   await page.locator(".cupArena").getByRole("tab", { name: "Tables" }).click();
@@ -793,6 +846,14 @@ const people = (points: readonly number[], bids: readonly number[], won: readonl
     3: { control: "autopilot", points: points[3]!, bid: bids[3]!, tricksWon: won[3]!, handCount: hands[3]! }
   });
 const tile = ([side1, side2]: readonly [number, number]) => ({ side1, side2 });
+/** The heats of a field of 64 with the player at a table of theirs, some tables done, and the three who play best so far. */
+function heats(): ReturnType<typeof playedFrames> {
+  const { view } = STATES.playing;
+  const best = ([["Nora", 32, 0.4], ["Ilze", 5, 0.9], ["Tuisku", 35, 1.6]] as const).map(([n, face, lost]) => ({ u: keyOf(n), n, a: avatarOf(face), lost }));
+  const me = { status: { phase: "running", player: "playing" }, account: viewOf(view).me, seat: { stage: KEY.stage, tableNo: KEY.tableNo, seat: 0, control: "player", race: null } };
+  const frames = playedFrames({ field: 64, drawn: 1, done: 5 }, viewOf(view).cup, KEY.cupId).map((frame) => (frame.topic === "summary" ? { ...frame, data: { ...(frame.data as object), played: { ...(frame.data as { played: object }).played, best } } } : frame));
+  return [...frames, { type: "CUP_SNAPSHOT", topic: "me", v: 1, now: view.now, data: me }];
+}
 const TRICK_BEFORE = ([[1, 1], [5, 1], [2, 1], [3, 1]] as const).map((sides, playerIndex) => ({ playerIndex, tile: tile(sides) }));
 
 for (const [name, key, frame] of [
@@ -825,6 +886,7 @@ for (const [name, key, frame] of [
     await page.setViewportSize(WIDE);
     await mockCup(page, STATES.playing);
     await serve(page, answers());
+    const told = key === FINAL ? [] : heats();
     await page.routeWebSocket(
       (url) => Number(url.port) === serverPort && url.pathname === "/ws",
       (ws) =>
@@ -832,7 +894,7 @@ for (const [name, key, frame] of [
           const send = (message: object): void => ws.send(JSON.stringify(message));
           const { type, clientTime, topics = [] } = JSON.parse(String(data)) as { type: string; clientTime?: number; topics?: string[] };
           if (type === "PING") send({ type: "PONG", clientTime, serverNow: Date.now() });
-          for (const topic of topics) send({ type: "CUP_SNAPSHOT", v: 1, now: Date.now(), topic, data: null });
+          for (const topic of topics) send(told.find((one) => one.topic === topic) ?? { type: "CUP_SNAPSHOT", v: 1, now: Date.now(), topic, data: null });
           if (type !== "HELLO") return;
           send({ type: "WELCOME", sessionId: "e2e", playerId: "e2e", displayId: "#1", reconnectToken: "e2e", serverNow: Date.now() });
           // Nobody is brought to a table whose match is over: they were at it when it ended.
@@ -844,6 +906,7 @@ for (const [name, key, frame] of [
     );
     await page.goto("/");
     await page.locator(name.endsWith("final") ? ".cupTableEnd" : ".humanTileButton").first().waitFor();
+    if (key !== FINAL) await expect(page.locator(".aroundName")).toHaveCount(3);
     await settle(page);
     await page.screenshot({ path: `${dir}/${name}.png` });
   });
@@ -902,6 +965,12 @@ test("README: the window Friends of who came by a friend's link and invites frie
   await page.screenshot({ path: `${dir}/friends.png` });
 });
 
+/** How the league knows the player, who has been at the top: their level, and the rating after each of the last twelve weeks. */
+const LEAGUE_CARD: league.LeaguePlayerCard = {
+  league: { level: 9, bestLevel: 10 },
+  rating: { now: 1_184, weeks: [1_012, 1_030, 1_024, 1_051, 1_078, 1_070, 1_102, 1_131, 1_124, 1_156, 1_168, 1_184].map((rating, nth) => ({ week: league.weekOf(WEDNESDAY - (12 - nth) * 7 * DAY), rating })) }
+};
+
 /** The best of the site, by invented names: what each has won and lost, and the badge that gives. */
 const RANKED = [["ShadowFox", 12, 2], ["LunaVega", 14, 3], ["MaxThunder", 16, 4], ["DariusElm", 12, 3], ["PixelMaya", 14, 4], ["NoraKvist", 9, 3], ["OttoBrandt", 7, 3], ["KiraNovak", 9, 4], ["LeoFalcone", 11, 5], ["ZaraHolt", 13, 6], ["RhysMorgan", 11, 6], ["EvaCastellano", 9, 5]] as const;
 
@@ -947,12 +1016,13 @@ test.describe("windows, twice as sharp", () => {
       "/store/loadout": worn(loadout),
       "/friends": { friends: [], asked: [], asking: [], blocked: [], code: "K7QM2X" },
       "/profile/me": { publicStats: true, showcase: null, earned: TROPHY_IDS },
+      [`/league/player/${PLAYER.publicKey}`]: LEAGUE_CARD,
       [`/profile/${PLAYER.publicKey}`]: { username: PLAYER.username, avatar: PLAYER.avatar, loadout, trophies: TROPHY_IDS, patron: true, team: { name: TEAM.name, tag: TEAM.tag, crest: TEAM.crest }, stats: { wins: 1128, winRate: 0.4136, games: 2727, classicWins: 27 } }
     }));
     await page.goto("/");
     await page.locator(".lobbyProfile").click();
     await page.getByRole("button", { name: "My player card" }).click();
-    await page.locator(".cardHead").waitFor();
+    await expect(page.locator(".playerCard")).toHaveAttribute("aria-busy", "false");
     await settle(page);
     await windowOf(page, ".playerCardDialog", "player-card");
   });

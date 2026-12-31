@@ -4,6 +4,7 @@ export const et = {
   title: "{league}: tasuta igapäevane doominomäng – {site}",
   description: "Kuidas toimib nädala liiga mängus {site}: üks lühike mäng päevas, samad kivid kogu grupile, kümme kivi tasemetena ja auhind müntides.",
   lead: "Mängu {site} nädala liigas mängid iga päev {rounds} vooru botide vastu. Kõik sinu grupis saavad samad kivid, nii et tulemusi saab võrrelda.",
+  account: "Liigas mängimiseks on vaja tasuta kontot.",
   contents: "Sisukord",
   coins: "Mündid on mänguraha. Neid ei saa osta ega müüa ning neil pole väljaspool mängu väärtust.",
   play: "Ava liiga",

@@ -99,7 +99,6 @@ export const et = {
   rulesInvite: "Anna sõbrale oma link või oma laua link. Kui ta selle avab ja loob {days} päeva jooksul konto, olete kohe sõbrad ning teda ootab kingituseks {welcome} münti.",
   rulesInvitePlain: "Anna sõbrale oma link või oma laua link. Kui ta selle avab ja {days} päeva jooksul konto loob, olete kohe sõbrad.",
   rulesInvitePlayed: "Kui su sõber on lõpetanud kokku {games} mängu {played} erineval päeval, sealhulgas vähemalt ühe mängu võrgus või liigas, ootab sõpra kingituseks {friend} münti ja sind {you} münti. Tasu saad kuni {paid} sõbra eest {days} päeva jooksul; pärast seda ootab boonus oma järge.",
-  rulesInvitePlayedFirst: "Kui su sõber on lõpetanud kokku {games} mängu {played} erineval päeval, sealhulgas vähemalt ühe mängu võrgus, ootab sõpra kingituseks {friend} münti ja sind {you} münti. Tasu saad kuni {paid} sõbra eest {days} päeva jooksul; pärast seda ootab boonus oma järge.",
   rulesInviteEarned: "Mängivad sõbrad toovad sulle ka seda, mida keegi osta ei saa: {title} sõbra eest tiitli, {frame} eest raami ja {trophy} eest trofee.",
   loadFailed: "Sõpru ei õnnestunud laadida.",
   failed: "See ei õnnestunud. Proovi uuesti.",

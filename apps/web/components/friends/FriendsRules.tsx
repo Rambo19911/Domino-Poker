@@ -18,7 +18,7 @@ export function FriendsRules({ audio, labels, words, onClose }: { readonly audio
         {hasCoins ? (
           <>
             <p>{words("rulesInvite", { days: inviteDays, welcome: INVITE_COINS.joined })}</p>
-            <p>{words("rulesInvitePlayedFirst", { games: inviteGames, played: inviteDaysPlayed, friend: INVITE_COINS.played, you: INVITE_COINS.inviter, paid: paidFriends, days: paidDays })}</p>
+            <p>{words("rulesInvitePlayed", { games: inviteGames, played: inviteDaysPlayed, friend: INVITE_COINS.played, you: INVITE_COINS.inviter, paid: paidFriends, days: paidDays })}</p>
           </>
         ) : (
           <p>{words("rulesInvitePlain", { days: inviteDays })}</p>

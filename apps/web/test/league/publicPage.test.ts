@@ -10,6 +10,7 @@ import { leagueRules } from "../../lib/league/rulesDoc";
 import { leagueTexts } from "../../lib/league/texts";
 import { getPublicChrome } from "../../lib/publicNav";
 import { LANGUAGES, NOT_FOUND, html, linksIn, mainOf, params, tags, textsIn, unescape } from "../publicPageKit";
+import { LEAGUE } from "./word";
 
 /**
  * The public page about the weekly league as a visitor and a crawler get it: its address in the sitemap, its head and its
@@ -44,12 +45,13 @@ describe("the public page about the weekly league", () => {
     }
   });
 
-  it("says in English, under one h1, what the league is, that its coins are play money, and the rules", async () => {
+  it("says in English, under one h1, what the league is, that it needs a free account, that its coins are play money, and the rules", async () => {
     const markup = await page("en");
     expect(tags(markup, "h1")).toEqual(["Weekly League"]);
     expect(tags(markup, "h2")).toEqual(["Contents", "The week", "The day's game", "Points", "Up and down", "The group", "The prize", "Help", "Rating"]);
-    expect(tags(mainOf(markup), "p").slice(1, 3)).toEqual([
+    expect(tags(mainOf(markup), "p").slice(1, 4)).toEqual([
       "In the weekly league of Domino Poker you play 7 rounds a day against bots. Everybody in your group gets the same tiles, so the results can be compared.",
+      "You need a free account to play in the league.",
       "The coins are play money. They cannot be bought or sold and have no value outside the game."
     ]);
   });
@@ -57,13 +59,14 @@ describe("the public page about the weekly league", () => {
   it("says in every language the whole document, nothing left blank, and links each section of the rules from its contents", async () => {
     for (const locale of LANGUAGES) {
       const markup = await page(locale);
-      const { lead, coins, contents, footer } = leaguePageMessagesOf(locale);
+      const { lead, account, coins, contents, footer } = leaguePageMessagesOf(locale);
       const sections = rulesIn(locale);
       expect(tags(markup, "h1"), locale).toEqual([nameIn(locale)]);
       expect(tags(markup, "h2"), locale).toEqual([contents, ...sections.map(({ title }) => title)]);
       const main = textsIn(mainOf(markup));
       const rules = sections.flatMap(({ blocks }) => blocks.flatMap((block) => (block.kind === "text" ? [block.text] : block.items)));
-      expect(main, locale).toEqual(expect.arrayContaining([named(locale, lead), coins, ...rules]));
+      expect(main, locale).toEqual(expect.arrayContaining([named(locale, lead), account, coins, ...rules]));
+      expect(account, locale).toMatch(LEAGUE);
       expect(main.join("\n"), locale).not.toMatch(/[{}]/u);
       expect(tags(markup, "footer").map((foot) => tags(foot, "p")), locale).toEqual([[named(locale, footer)]]);
       const toc = /<nav class="publicToc"[^>]*>([\s\S]*?)<\/nav>/u.exec(markup)?.[1] ?? "";

@@ -114,7 +114,7 @@ const README_NAMES = {
 const README_OWN = [
   ...["season-winter-lobby", "season-spring-table", "season-summer-table", "season-autumn-table"],
   ...["weekly-challenge-lobby", "weekly-challenge-arena", "weekly-challenge-bracket", "weekly-challenge-table", "weekly-challenge-final"],
-  ...["classic-lobby", "multiplayer-lobby", "leaderboard", "settings", "rules-singleplayer", "rules-multiplayer", "friends", "teams", "teams-founding", "player-card", "crystal-cave-table", "crystal-cave-lobby"],
+  ...["league", "league-table", "classic-lobby", "multiplayer-lobby", "leaderboard", "settings", "rules-singleplayer", "rules-multiplayer", "friends", "teams", "teams-founding", "player-card", "crystal-cave-table", "crystal-cave-lobby"],
   ...["store-tiles", "store-frames", "store-themes", "profile-avatars", "statistics", "match-analyst"]
 ];
 

@@ -3,6 +3,7 @@ export const en = {
   title: "{league}: a Free Daily Domino Game in {site}",
   description: "How the weekly league of {site} works: one short game a day, the same tiles for the whole group, ten tiles as levels, and a prize in coins.",
   lead: "In the weekly league of {site} you play {rounds} rounds a day against bots. Everybody in your group gets the same tiles, so the results can be compared.",
+  account: "You need a free account to play in the league.",
   contents: "Contents",
   coins: "The coins are play money. They cannot be bought or sold and have no value outside the game.",
   play: "Open the league",

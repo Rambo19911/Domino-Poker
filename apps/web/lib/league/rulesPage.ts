@@ -14,6 +14,8 @@ import { leagueTexts } from "./texts";
 /** The weekly league as its public page says it: a lead, a picture of its window, and the rules behind the question mark there. */
 export interface LeaguePage {
   readonly lead: string;
+  /** What a reader needs to play in it: the page is read by many who have never opened the game. */
+  readonly account: string;
   readonly coins: string;
   readonly window: PublicImage;
   readonly sections: readonly ClassicRuleSection[];
@@ -26,6 +28,7 @@ export function leaguePage(locale: Locale): LeaguePage {
   const page = leaguePageTexts(locale);
   return {
     lead: page("lead", { site: SITE_NAME, rounds: league.LEAGUE_CONFIG.rounds }),
+    account: page("account"),
     coins: page("coins"),
     window: { ...SCREENSHOT_FILES.league, alt: page("tableImageAlt"), caption: page("tableImageCaption") },
     sections: leagueRules(leagueTexts(locale), locale)

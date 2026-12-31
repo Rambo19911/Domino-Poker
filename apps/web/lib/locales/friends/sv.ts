@@ -99,7 +99,6 @@ export const sv = {
   rulesInvite: "Ge en vän din länk eller länken till ditt bord. Om din vän öppnar den och skapar ett konto inom {days} dagar blir ni vänner direkt och en gåva med {welcome} mynt väntar på din vän.",
   rulesInvitePlain: "Dela din länk eller länken till ditt bord med en vän. Om din vän öppnar den och skapar ett konto inom {days} dagar blir ni vänner direkt.",
   rulesInvitePlayed: "När din vän har slutfört {games} partier under {played} olika dagar, varav minst ett parti online eller i ligan, väntar en gåva med {friend} mynt på din vän och en med {you} mynt på dig. Du belönas för upp till {paid} vänner på {days} dagar; därefter väntar bonusen på sin tur.",
-  rulesInvitePlayedFirst: "När din vän har slutfört {games} partier under {played} olika dagar, varav minst ett parti online, väntar en gåva med {friend} mynt på din vän och en med {you} mynt på dig. Du belönas för upp till {paid} vänner på {days} dagar; därefter väntar bonusen på sin tur.",
   rulesInviteEarned: "Vänner som spelar ger dig också saker som ingen kan köpa: en titel för {title} vänner, en ram för {frame} och en trofé för {trophy}.",
   loadFailed: "Din vänlista kunde inte laddas.",
   failed: "Det gick inte. Försök igen.",

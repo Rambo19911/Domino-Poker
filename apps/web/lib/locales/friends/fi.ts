@@ -99,7 +99,6 @@ export const fi = {
   rulesInvite: "Anna kaverille oma linkkisi tai pöytäsi linkki. Jos kaverisi avaa sen ja luo tilin {days} päivän kuluessa, olette heti kavereita ja kaveriasi odottaa {welcome} kolikon lahja.",
   rulesInvitePlain: "Anna kaverille oma linkkisi tai pöytäsi linkki. Jos hän avaa sen ja luo tilin {days} päivän kuluessa, olette heti kavereita.",
   rulesInvitePlayed: "Kun kaverisi on pelannut loppuun yhteensä {games} peliä {played} eri päivänä ja vähintään yhden peleistä verkossa tai liigassa, kaveriasi odottaa {friend} kolikon lahja ja sinua {you} kolikon lahja. Saat bonuksen enintään {paid} kaverista {days} päivässä; sen jälkeen bonus odottaa vuoroaan.",
-  rulesInvitePlayedFirst: "Kun kaverisi on pelannut loppuun yhteensä {games} peliä {played} eri päivänä ja vähintään yhden peleistä verkossa, kaveriasi odottaa {friend} kolikon lahja ja sinua {you} kolikon lahja. Saat bonuksen enintään {paid} kaverista {days} päivässä; sen jälkeen bonus odottaa vuoroaan.",
   rulesInviteEarned: "Pelaavat kaverit tuovat sinulle myös palkintoja, joita ei voi ostaa: arvonimen {title} kaverista, kehyksen {frame} kaverista ja pokaalin {trophy} kaverista.",
   loadFailed: "Kaverilistaasi ei voitu ladata.",
   failed: "Ei onnistunut. Yritä uudelleen.",

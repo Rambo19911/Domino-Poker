@@ -1,6 +1,6 @@
 import { TRUMPS } from "@domino-poker/core";
 import { FIVES_CONFIG } from "@domino-poker/core/classic";
-import { CRYSTAL_BACK, CRYSTAL_BONUSES, CRYSTAL_LEVELS, FRIENDS_CONFIG, INVITE_COINS, PYRAMID_CLEAR_COINS, TEAM_CONFIG, TEAM_PRICE, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
+import { CRYSTAL_BACK, CRYSTAL_BONUSES, CRYSTAL_LEVELS, FRIENDS_CONFIG, INVITE_COINS, league, PYRAMID_CLEAR_COINS, TEAM_CONFIG, TEAM_PRICE, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PUBLIC_DOCUMENTS } from "../lib/publicDocuments";
@@ -492,6 +492,39 @@ describe("Teams on the public pages", () => {
       expect(getHome(locale).sections.find(({ heading }) => heading === online)?.paragraphs.at(-1), locale).toContain(card);
       expect(getHowToPlay(locale).steps[0]?.body, locale).toContain(account);
       expect(getScreenshots(locale).find(({ slug }) => slug === SCREENSHOT_FILES.lobby.slug)?.alt, locale).toContain(crest);
+    }
+  });
+});
+
+describe("The weekly league on the public pages", () => {
+  const said = {
+    en: { heading: "Weekly League", fact: "League", rounds: "7 rounds", same: "the same tiles", levels: "ten levels", account: "need an account", howTo: "play in the Weekly League", card: "their team, trophies, league level", sign: "medal of the Weekly League", kept: "coins cannot buy", away: /rating|puzzle|letter|soon/iu },
+    lv: { heading: "Nedēļas līga", fact: "Līga", rounds: "7 raundus", same: "vienādus kauliņus", levels: "desmit līmeņi", account: "vajadzīgs konts", howTo: "spēlētu Nedēļas līgā", card: "komandu, trofejām, līgas līmeni", sign: "Nedēļas līgas medaļa", kept: "par monētām nevar nopirkt", away: /reiting|mīkl|vēstul|drīzumā/iu }
+  };
+  const { rounds, groupSize } = league.LEAGUE_CONFIG;
+  const [lowest, highest] = [league.LEAGUE_LEVELS[0]!.tile, league.LEAGUE_LEVELS.at(-1)!.tile];
+
+  it("is told of in both languages, after Teams: how much one plays a day, that a group gets the same tiles, the levels, what stays, and that it needs an account", () => {
+    expect(league.LEAGUE_LEVELS).toHaveLength(10);
+    for (const locale of INDEXED_LOCALES) {
+      const { heading, fact, rounds: played, same, levels, account, kept, away } = said[locale];
+      expect(played, locale).toMatch(new RegExp(`^${rounds} `, "u"));
+      const { sections } = getHome(locale);
+      const headings = sections.map((section) => section.heading);
+      expect(headings.indexOf(heading), locale).toBe(headings.indexOf("Teams") + 1);
+      const home = sections.find((section) => section.heading === heading)!.paragraphs.join(" ");
+      for (const words of [played, `${groupSize} `, same, levels, lowest, highest, kept, account]) expect(home, locale).toContain(words);
+      expect(home, locale).not.toMatch(away);
+      expect(getAbout(locale).facts.find(({ label }) => label === fact)?.value, locale).toContain(levels);
+    }
+  });
+
+  it("is on a player's card, needs an account, and is seen in the lobby", () => {
+    for (const locale of INDEXED_LOCALES) {
+      const { howTo, card, sign } = said[locale];
+      expect(getHome(locale).sections[2]?.paragraphs.at(-1), locale).toContain(card);
+      expect(getHowToPlay(locale).steps[0]?.body, locale).toContain(howTo);
+      expect(getScreenshots(locale).find(({ slug }) => slug === SCREENSHOT_FILES.lobby.slug)?.alt, locale).toContain(sign);
     }
   });
 });

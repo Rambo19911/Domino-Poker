@@ -29,6 +29,7 @@ export default async function LeaguePage({
   return (
     <PublicPageShell doc={doc}>
       <p className="publicLead">{page.lead}</p>
+      <p>{page.account}</p>
       <p className="publicNote">{page.coins}</p>
       <PublicToc label={leaguePageTexts(doc.locale)("contents")} sections={page.sections} />
       <PublicFigure image={page.window} />

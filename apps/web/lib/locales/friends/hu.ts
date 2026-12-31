@@ -99,7 +99,6 @@ export const hu = {
   rulesInvite: "Küldd el egy barátodnak a linkedet vagy az asztalod linkjét. Ha megnyitja, és {days} napon belül fiókot hoz létre, azonnal barátok lesztek, a barátodra pedig {welcome} érmés ajándék vár.",
   rulesInvitePlain: "Küldd el egy barátodnak a linkedet vagy az asztalod linkjét. Ha megnyitja, és {days} napon belül fiókot hoz létre, azonnal barátok lesztek.",
   rulesInvitePlayed: "Amint a barátod {played} különböző napon összesen {games} játszmát befejezett, amelyekből legalább egyet online vagy a ligában játszott, a barátodra {friend} érmés, rád pedig {you} érmés ajándék vár. {days} nap alatt legfeljebb {paid} barát után kapsz bónuszt; utána a bónusz a sorára vár.",
-  rulesInvitePlayedFirst: "Amint a barátod {played} különböző napon összesen {games} játszmát befejezett, amelyekből legalább egyet online játszott, a barátodra {friend} érmés, rád pedig {you} érmés ajándék vár. {days} nap alatt legfeljebb {paid} barát után kapsz bónuszt; utána a bónusz a sorára vár.",
   rulesInviteEarned: "Ha a meghívott barátaid játszanak, olyan jutalmakat is szerezhetsz, amelyeket nem lehet megvenni: {title} barát után egy titulust, {frame} után egy keretet, {trophy} után pedig egy trófeát.",
   loadFailed: "Nem sikerült betölteni a barátlistádat.",
   failed: "Ez most nem sikerült. Próbáld újra.",

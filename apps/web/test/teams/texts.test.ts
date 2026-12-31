@@ -43,10 +43,6 @@ const NARROW = {
   apply: 11, nameSign: 40, nameTwoAlphabets: 34, tagSign: 15, notAllowed: 16, rulesTableCosts: 12, rulesTableDays: 20, rulesTablePays: 22
 } as const satisfies Partial<Record<TeamKey, number>>;
 
-/** A text for now, and the one that also speaks of what is still to come. */
-const PAIRS = [
-  ["rulesWhoFirst", "rulesWho"]
-] as const satisfies readonly (readonly [TeamKey, TeamKey])[];
 const NEWS_PAIR = ["noticesSwitchFirst", "noticesSwitch"] as const satisfies readonly [NewsKey, NewsKey];
 
 /** The words of each kind of line in the team's chat; what a person wrote needs none. */
@@ -157,7 +153,6 @@ describe.each(CODES)("the words of teams: %s", (code) => {
   });
 
   it("says something else where more is still to come", () => {
-    for (const [now, later] of PAIRS) expect(messages[now], now).not.toBe(messages[later]);
     expect(teamNewsMessagesOf(code)[NEWS_PAIR[0]]).not.toBe(teamNewsMessagesOf(code)[NEWS_PAIR[1]]);
   });
 

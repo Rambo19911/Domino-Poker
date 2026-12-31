@@ -105,7 +105,6 @@ export const pl = {
   rulesInvite: "Wyślij znajomemu swój link lub link do swojego stołu. Jeśli otworzy go i założy konto w ciągu {days} dni, od razu zostaniecie znajomymi, a na znajomego będzie czekać prezent w postaci {welcome} monet.",
   rulesInvitePlain: "Wyślij znajomemu swój link lub link do swojego stołu. Jeśli go otworzy i założy konto w ciągu {days} dni, od razu będziecie znajomymi.",
   rulesInvitePlayed: "Gdy Twój znajomy rozegra łącznie {games} gier w {played} różne dni, w tym przynajmniej jedną grę online lub w lidze, na znajomego będzie czekać prezent w postaci {friend} monet, a na Ciebie — {you} monet. Nagrodę otrzymujesz maksymalnie za {paid} znajomych w ciągu {days} dni; potem bonus czeka na swoją kolej.",
-  rulesInvitePlayedFirst: "Gdy Twój znajomy rozegra łącznie {games} gier w {played} różne dni, w tym przynajmniej jedną grę online, na znajomego będzie czekać prezent w postaci {friend} monet, a na Ciebie — {you} monet. Nagrodę otrzymujesz maksymalnie za {paid} znajomych w ciągu {days} dni; potem bonus czeka na swoją kolej.",
   rulesInviteEarned: "Grający znajomi przynoszą Ci też rzeczy, których nie da się kupić: tytuł za {title} znajomych, ramkę za {frame} i trofeum za {trophy}.",
   loadFailed: "Nie udało się wczytać znajomych.",
   failed: "Nie udało się. Spróbuj ponownie.",

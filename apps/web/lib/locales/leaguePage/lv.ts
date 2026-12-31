@@ -4,6 +4,7 @@ export const lv = {
   title: "{league} spēlē {site}: bezmaksas domino katru dienu",
   description: "Kā darbojas spēles {site} nedēļas līga: viena īsa spēle dienā, vienādi kauliņi visai grupai, desmit kauliņi kā līmeņi un balva monētās.",
   lead: "Spēles {site} nedēļas līgā tu katru dienu izspēlē {rounds} raundus pret botiem. Visi tavā grupā saņem vienādus kauliņus, tāpēc rezultātus var salīdzināt.",
+  account: "Lai spēlētu līgā, ir vajadzīgs bezmaksas konts.",
   contents: "Saturs",
   coins: "Monētas ir spēles nauda. Tās nevar nopirkt vai pārdot, un ārpus spēles tām nav vērtības.",
   play: "Atvērt līgu",

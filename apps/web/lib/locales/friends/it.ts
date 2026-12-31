@@ -99,7 +99,6 @@ export const it = {
   rulesInvite: "Invia a un amico il tuo link o quello del tuo tavolo. Se lo apre e crea un account entro {days} giorni, diventate subito amici e un regalo di {welcome} monete aspetta il tuo amico.",
   rulesInvitePlain: "Invia a un amico il tuo link o quello del tuo tavolo. Se lo apre e crea un account entro {days} giorni, diventate subito amici.",
   rulesInvitePlayed: "Quando il tuo amico ha completato {games} partite in {played} giorni diversi, di cui almeno una online o nella lega, un regalo di {friend} monete aspetta il tuo amico e uno di {you} monete aspetta te. Puoi ricevere il bonus per un massimo di {paid} amici in {days} giorni; oltre questo limite, il bonus aspetta il suo turno.",
-  rulesInvitePlayedFirst: "Quando il tuo amico ha completato {games} partite in {played} giorni diversi, di cui almeno una online, un regalo di {friend} monete aspetta il tuo amico e uno di {you} monete aspetta te. Puoi ricevere il bonus per un massimo di {paid} amici in {days} giorni; oltre questo limite, il bonus aspetta il suo turno.",
   rulesInviteEarned: "Gli amici che giocano ti fanno guadagnare anche premi che non si possono comprare: un titolo per {title} amici, una cornice per {frame} e un trofeo per {trophy}.",
   loadFailed: "Impossibile caricare i tuoi amici.",
   failed: "Qualcosa non ha funzionato. Riprova.",

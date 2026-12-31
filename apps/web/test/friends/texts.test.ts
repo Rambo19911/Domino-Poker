@@ -25,7 +25,7 @@ const LONGEST_BUTTON = 24;
 
 /** A text for now, and the one that also speaks of what is still to come. */
 const PAIRS = [
-  ["titleFirst", "title"], ["blockMeansFirst", "blockMeans"], ["rulesFirst", "rules"], ["rulesInvitePlayedFirst", "rulesInvitePlayed"]
+  ["titleFirst", "title"], ["blockMeansFirst", "blockMeans"], ["rulesFirst", "rules"]
 ] as const satisfies readonly (readonly [Key, Key])[];
 
 const NAME = "W".repeat(24);

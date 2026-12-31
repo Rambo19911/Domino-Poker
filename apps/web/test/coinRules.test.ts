@@ -1,4 +1,4 @@
-import { CRYSTAL_BACK, CRYSTAL_LEVELS, FRIENDS_CONFIG, INVITE_COINS, TEAM_PRICE } from "@domino-poker/shared";
+import { CRYSTAL_BACK, CRYSTAL_LEVELS, FRIENDS_CONFIG, INVITE_COINS, league, leagueReward, TEAM_PRICE } from "@domino-poker/shared";
 import { describe, expect, it } from "vitest";
 
 import { getAppStrings, locales } from "../lib/i18n";
@@ -10,6 +10,7 @@ import { getSpRulesSections } from "../lib/rulesContent";
 import { INDEXED_LOCALES } from "../lib/site";
 import { teamMessagesOf } from "../lib/teams/texts";
 import { formatList, formatNumber } from "../lib/text/format";
+import { LEAGUE } from "./league/word";
 
 /** Saplacina MP noteikumu dokumentu vienā teksta virknē (sekciju + bloku meklēšanai). */
 function flattenMpRules(localeCode: string): string {
@@ -74,6 +75,10 @@ describe("Gold-coin rules content (Phase 5)", () => {
     }
   });
 
+  it.each(locales.map(({ code }) => code))("a game of the league counts for that as one online does: %s", (code) => {
+    expect(getAppStrings(code).rulesCoinsInvite).toMatch(LEAGUE);
+  });
+
   it("the coins for a friend come as gifts, and are there once a gift is opened", () => {
     expect(en.rulesCoinsInvite).toMatch(/gift.*open/iu);
     expect(lv.rulesCoinsInvite).toMatch(/dāvan.*atver/iu);
@@ -133,6 +138,20 @@ describe("Gold-coin rules content (Phase 5)", () => {
       expect(coinsNote, locale).toContain(formatList(locale, CRYSTAL_BACK.levels.map(String), "conjunction"));
       expect(coinsNote, locale).toContain(stays[locale]);
     }
+  });
+
+  it("the public words about gold coins say what the league pays on each of its levels, by the shared amounts, and what brings the whole prize", () => {
+    const { prizeDays } = league.LEAGUE_CONFIG;
+    const whole = { en: `Finished games on ${prizeDays} days bring the whole prize`, lv: `Visu balvu dod ${prizeDays} dienas ar pabeigtu spēli` };
+    const pays = { en: "The Weekly League pays a prize", lv: "Nedēļas līga katras nedēļas beigās piešķir balvu" };
+    const online = { en: "at least one of them online or in the Weekly League", lv: "vismaz viena ir tiešsaistē vai Nedēļas līgā" };
+    for (const locale of INDEXED_LOCALES) {
+      const coinsNote = getAbout(locale).coinsNotes.join(" ");
+      const prizes = league.LEAGUE_LEVELS.map(({ tile }, nth) => `${formatNumber(locale, leagueReward(nth + 1))} (${tile})`);
+      for (const words of [formatList(locale, prizes, "conjunction"), pays[locale], whole[locale], online[locale]]) expect(coinsNote, locale).toContain(words);
+    }
+    expect(getAbout("en").coinsNotes.join(" ")).toContain("5,000 (2-2), 10,000 (6-6)");
+    expect(getAbout("lv").coinsNotes.join(" ")).toContain("un 50\u00a0000 (0-0)");
   });
 
   it("the public words about gold coins say what creating a team costs, and that coins in its bank stay with the team", () => {
